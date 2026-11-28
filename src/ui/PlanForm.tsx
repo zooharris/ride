@@ -68,6 +68,10 @@ export function GoalFields({ goal, setGoal, profile, fixedKind = false, endDate,
           {goal.kind === 'ftp' && (
             <div class="field"><label>Target FTP (watts, now {knownFtp(profile) ?? 'not known yet: the test in week 1 finds it'})</label><input type="number" value={goal.targetWatts || ''} onInput={(e) => setGoal({ ...goal, targetWatts: Number((e.target as HTMLInputElement).value) || 0 })} /></div>
           )}
+          {goal.kind === 'weight' && (
+            <div class="field"><label>Target weight ({imperial ? 'lb' : 'kg'}{profile.weightKg > 0 ? `, now ${(profile.weightKg * (imperial ? 2.20462 : 1)).toFixed(1)}` : ''}). Optional: with one, Antogo can say whether you are on course</label>
+              <NumberBox decimals value={goal.targetKg ? Math.round(goal.targetKg * (imperial ? 2.20462 : 1) * 10) / 10 : undefined} onValue={(v) => setGoal({ ...goal, targetKg: v && v > 0 ? Math.round(v / (imperial ? 2.20462 : 1) * 10) / 10 : undefined })} /></div>
+          )}
           {goal.kind === 'endurance' && (
             <div class="field"><label>Ride this long comfortably (hours)</label><NumberBox decimals value={goal.targetHours} onValue={(v) => setGoal({ ...goal, targetHours: v || 3 })} /></div>
           )}

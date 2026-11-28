@@ -11,6 +11,8 @@ import { fetchPowerStream } from '../../sync/intervals';
 import { credentials } from '../../sync/syncService';
 import { weekStart } from '../derived';
 import { C, HZC } from './look';
+import { differences, firstPair, pairKind, sortedFor, workoutLinks } from '../../engine/compareRides';
+import { findWorkout } from '../store';
 import { ridePowerZones } from '../../engine/zones';
 import { knownFtp } from '../../engine/known';
 import { PedalMap, type PedalRead } from './PedalMap';
@@ -307,22 +309,16 @@ function halfMinutes(s: StreamSet): Array<{ t: number; w?: number; hr?: number }
   return out;
 }
 
-/** The pair offered first: the newest ride in the period that has an earlier ride of the same name, and the earliest such. */
-function defaultPair(rides: Ride[]): [string, string] | undefined {
-  const by = new Map<string, Ride[]>();
-  for (const r of rides) by.set(r.name, [...(by.get(r.name) ?? []), r]);
-  const groups = [...by.values()].filter((g) => g.length >= 2).map((g) => g.sort((a, b) => a.date.localeCompare(b.date)));
-  if (!groups.length) return rides.length >= 2 ? [rides[rides.length - 2].id, rides[rides.length - 1].id] : undefined;
-  const g = groups.sort((a, b) => b[b.length - 1].date.localeCompare(a[a.length - 1].date))[0];
-  return [g[0].id, g[g.length - 1].id];
-}
 const compareRides = (L: LabData) => L.rides.filter((r) => r.sport === 'ride' && r.date >= L.from && r.date <= L.to && (r.averageHr || r.averagePower)).sort((a, b) => a.date.localeCompare(b.date));
 
 const sameDay = (a?: { id: string }, b?: { id: string }) => !a || !b || a.id === b.id;
+/** A ride in the picker: its date, name, length and power, since the name alone does not tell rides apart. */
+const optionText = (r: Ride) => `${short(r.date)} · ${r.name} · ${hm((r.movingSeconds ?? r.seconds) / 3600)}${r.averagePower ? ` · ${Math.round(r.averagePower)} W` : ''}`;
 
 function ComparePage({ L }: { L: LabData }) {
   const rides = useMemo(() => compareRides(L), [L.rides, L.from, L.to]);
-  const first = useMemo(() => defaultPair(rides), [rides]);
+  const links = useMemo(() => workoutLinks(L.data.planned), [L.data.planned]);
+  const first = useMemo(() => firstPair(rides, links)?.ids, [rides, links]);
   const [ids, setIds] = useState<[string, string] | undefined>(first);
   useEffect(() => { setIds(first); }, [first?.[0], first?.[1]]);
   const [recs, setRecs] = useState<Record<string, ReturnType<typeof halfMinutes> | null>>({});
@@ -343,12 +339,16 @@ function ComparePage({ L }: { L: LabData }) {
   if (!ids) return <div class="lb-panel"><p class="lb-lead" style="margin:0">Two rides with power or heart rate in {periodWords(L)} are needed to compare.</p></div>;
   const [a, b] = ids.map((id) => rides.find((r) => r.id === id) ?? L.rides.find((r) => r.id === id));
   const ra = recs[ids[0]], rb = recs[ids[1]];
+  // What ties the two together: the same library workout, rides alike in every measure the app has, or nothing.
+  const kind = a && b ? pairKind(a, b, links) : 'different';
+  const differ = a && b && kind === 'different' ? differences(a, b) : [];
+  const workoutName = a && kind === 'same' ? findWorkout(L.data.mine, links.get(a.id)!)?.name : undefined;
   const end = Math.max(1, ...(ra ?? []).map((p) => p.t), ...(rb ?? []).map((p) => p.t));
   const ticks: Array<[number, string]> = Array.from({ length: Math.floor(end / (end > 120 ? 30 : end > 50 ? 10 : 5)) + 1 }, (_, i) => { const v = i * (end > 120 ? 30 : end > 50 ? 10 : 5); return [v, `${v} min`]; });
   const ser = (rec: typeof ra, key: 'w' | 'hr', color: string, later?: boolean): Series => ({ name: key, kind: 'line', pts: (rec ?? []).filter((p) => p[key] != null).map((p) => [p.t, p[key]!]), color, width: later ? 2 : 1.4, glow: later, area: later ? 0.1 : undefined });
   // Beats a minute the later ride ran below the earlier, half-minute by half-minute, where both have a reading.
   const hrB = new Map((rb ?? []).filter((p) => p.hr != null).map((p) => [p.t, p.hr!]));
-  const saved = sameDay(a, b) ? [] : (ra ?? []).filter((p) => p.hr != null && hrB.has(p.t)).map((p) => [p.t, (dayN(a!.date, b!.date) >= 0 ? p.hr! - hrB.get(p.t)! : hrB.get(p.t)! - p.hr!)] as [number, number]);
+  const saved = sameDay(a, b) || kind === 'different' ? [] : (ra ?? []).filter((p) => p.hr != null && hrB.has(p.t)).map((p) => [p.t, (dayN(a!.date, b!.date) >= 0 ? p.hr! - hrB.get(p.t)! : hrB.get(p.t)! - p.hr!)] as [number, number]);
   const savedAvg = saved.length ? saved.reduce((q, v) => q + v[1], 0) / saved.length : undefined;
   // The efforts of the later ride: stretches of two minutes or more at 90% of FTP or above, on the half-minute averages.
   const cmpFtp = knownFtp(L.profile) ?? 0;
@@ -366,7 +366,8 @@ function ComparePage({ L }: { L: LabData }) {
   const hasW = [ra, rb].some((r) => r?.some((p) => p.w != null)), hasHr = [ra, rb].some((r) => r?.some((p) => p.hr != null));
   const pick = (which: 0 | 1) => (
     <label class="lc-pick">{which ? 'against' : 'Compare'} <select value={ids[which]} onChange={(e) => { const v = (e.target as HTMLSelectElement).value; setIds(which ? [ids[0], v] : [v, ids[1]]); }}>
-      {[...rides].reverse().map((r) => <option key={r.id} value={r.id}>{short(r.date)} · {r.name}</option>)}</select></label>
+      {which === 0 || !a ? [...rides].reverse().map((r) => <option key={r.id} value={r.id}>{optionText(r)}</option>)
+        : (['same', 'alike', 'different'] as const).map((k) => { const l = sortedFor(a, rides, links).filter((x) => x.kind === k); return l.length ? <optgroup key={k} label={k === 'same' ? 'The same workout' : k === 'alike' ? 'Alike in place, length and effort' : 'Other rides (not a like-for-like comparison)'}>{l.map((x) => <option key={x.ride.id} value={x.ride.id}>{optionText(x.ride)}</option>)}</optgroup> : null; })}</select></label>
   );
   const pa = at != null ? ra?.find((p) => p.t === at) : undefined, pb = at != null ? rb?.find((p) => p.t === at) : undefined;
   const dW = a?.averagePower && b?.averagePower ? b.averagePower - a.averagePower : undefined, dH = a?.averageHr && b?.averageHr ? b.averageHr - a.averageHr : undefined;
@@ -374,7 +375,7 @@ function ComparePage({ L }: { L: LabData }) {
   return (
     <ChartShell
       context={<>Two rides compared</>}
-      lead={a && b ? <>{a.name === b.name ? <>The same ride, <b>{a.name}</b>, {plural(Math.abs(dayN(a.date, b.date)), 'day')} apart</> : <>{a.name} on {short(a.date)} against {b.name} on {short(b.date)}</>}{dW != null ? <>: average power {Math.abs(dW) < 1.5 ? 'the same' : `${Math.round(Math.abs(dW))} W ${dW > 0 ? 'higher' : 'lower'}`} the second time</> : null}{dH != null ? <>{dW != null ? ', ' : ': '}average heart rate <b>{Math.abs(dH) < 1 ? 'the same' : `${Math.round(Math.abs(dH))} beats ${dH > 0 ? 'higher' : 'lower'}`}</b></> : null}.</> : <>Choose two rides.</>}
+      lead={a && b ? <>{kind === 'same' ? <>The same workout{workoutName ? <>, <b>{workoutName}</b></> : null}, {plural(Math.abs(dayN(a.date, b.date)), 'day')} apart</> : kind === 'alike' ? <>Two rides alike in place, length and effort, {plural(Math.abs(dayN(a.date, b.date)), 'day')} apart</> : <>Two different rides, {short(a.date)} and {short(b.date)} ({differ.join('; ')})</>}{dW != null ? <>: average power {Math.abs(dW) < 1.5 ? 'the same' : `${Math.round(Math.abs(dW))} W ${dW > 0 ? 'higher' : 'lower'}`} the second time</> : null}{dH != null ? <>{dW != null ? ', ' : ': '}average heart rate <b>{Math.abs(dH) < 1 ? 'the same' : `${Math.round(Math.abs(dH))} beats ${dH > 0 ? 'higher' : 'lower'}`}</b></> : null}.</> : <>Choose two rides.</>}
       readout={<>
         <div class="lc-when">{at != null ? `${at} minutes in` : 'The whole of each ride'}</div>
         <Kv rows={[
@@ -387,7 +388,7 @@ function ComparePage({ L }: { L: LabData }) {
       </>}
       legend={<><Legend items={[{ name: a ? `${short(a.date)} · ${a.name}` : 'First', color: C.grey }, { name: b ? `${short(b.date)} · ${b.name}` : 'Second', color: C.gold }, ...(saved.length ? [{ name: 'Heartbeats saved', color: C.good, kind: 'block' as const }] : [])]} /><div class="lc-picks">{pick(0)}{pick(1)}</div></>}
       how={<>Two rides laid over each other from their starts, averaged over each half-minute so they can be read. The gray line is the first ride chosen, the colored line the second. Power is above, heart rate below, and beneath them the beats a minute the later ride ran under the earlier: green where it cost fewer, orange where more. Run a finger across to read both at any minute.</>}
-      plain={<>When the power lines sit together and the colored heart-rate line sits under the gray one, the same work cost your heart less the second time. That is fitness you can see. It is a fair comparison only for rides done the same way: the same workout, indoors, is best.</>}
+      plain={<>When the power lines sit together and the colored heart-rate line sits under the gray one, the same work cost your heart less the second time. That is fitness you can see. It is a fair comparison only for rides done the same way: the same workout, indoors, is best.{kind === 'different' ? ' These two were not ridden alike, so no beats saved are worked out for them.' : ''} Rides are never matched by name: a bike computer names every ride from one town alike.</>}
       question={{ id: 'fitter', ask: 'Am I getting fitter?' }}
     >
       {hasW && <div><h3 class="lc-sub">Power <em>half-minute averages</em></h3><Scope label="Power through the two rides" height={200} x0={0} x1={end} xTicks={ticks} yUnit="W" yMin={0} marks={efforts} series={[ser(ra, 'w', C.grey), ser(rb, 'w', C.gold, true)]} snap={(rb ?? ra ?? []).map((p) => p.t)} at={at} onAt={setAt} /></div>}
@@ -411,12 +412,13 @@ export const compareChart: LabChart = {
     return n >= 2 ? { state: 'ok' } : n ? { state: 'some', so: 'Your data so far: 1 of the 2 rides a comparison needs' } : { state: 'none', why: 'Needs two rides with power or heart rate' };
   },
   tile: (L) => {
-    const rides = compareRides(L), pair = defaultPair(rides);
+    const rides = compareRides(L), links = workoutLinks(L.data.planned), fp = firstPair(rides, links), pair = fp?.ids;
     const a = pair && rides.find((r) => r.id === pair[0]), b = pair && rides.find((r) => r.id === pair[1]);
-    const same = rides.filter((r) => a && r.name === (b ?? a).name);
+    // The rides that go with the newer one of the pair: the same workout, or alike. Never by name.
+    const same = b && fp?.kind !== 'different' ? rides.filter((r) => r.id === b.id || pairKind(r, b, links) === fp!.kind) : [];
     const dH = a?.averageHr && b?.averageHr ? b.averageHr - a.averageHr : undefined;
-    return { mini: <Mini label={same.length ? `Average heart rate each time you rode ${same[0].name}` : 'Nothing to compare in this period'} lines={[{ vals: same.map((r) => r.averageHr ?? null), color: C.gold, width: 1.8 }]} />,
-      figure: dH != null ? `${sg(dH)} bpm` : undefined, label: a && b ? (a.name === b.name ? `${a.name}: ${short(a.date)} against ${short(b.date)}` : `${short(a.date)} against ${short(b.date)}`) : 'fewer than two rides in this period' };
+    return { mini: <Mini label={same.length ? 'Average heart rate each time you rode this workout, or a ride like it' : 'Nothing alike to compare in this period'} lines={[{ vals: same.map((r) => r.averageHr ?? null), color: C.gold, width: 1.8 }]} />,
+      figure: dH != null && fp?.kind !== 'different' ? `${sg(dH)} bpm` : undefined, label: a && b ? `${fp?.kind === 'same' ? 'the same workout' : fp?.kind === 'alike' ? 'two rides alike' : 'two different rides'}: ${short(a.date)} against ${short(b.date)}` : 'fewer than two rides in this period' };
   },
   Page: ComparePage,
 };

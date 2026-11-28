@@ -106,6 +106,48 @@ export async function runTour(side: TourSide): Promise<void> {
     await press('button', /^Start/);
     await until('Today', () => location.hash.startsWith('#/today'), 30);
 
+    // The app's ordinary pages (28 Nov 2026), after an iPad showed them wider than its screen: each is opened, measured
+    // against the screen in Apple's own engine, and pictured. What is wider than the screen, and text cut off by its
+    // box, is written down with the picture.
+    const said1 = (e: Element) => `${e.tagName.toLowerCase()}${e.id ? `#${e.id}` : ''}.${String((e as HTMLElement).className && typeof (e as HTMLElement).className === 'string' ? (e as HTMLElement).className : (e.getAttribute('class') ?? '')).trim().split(/\s+/).slice(0, 2).join('.')}`;
+    const pageStop = async (name: string, sideways: boolean) => {
+      n++;
+      where = name;
+      await sleep(1500);
+      const rm = room();
+      const de = document.documentElement, vv = window.visualViewport;
+      const faults: string[] = [];
+      faults.push(`screen ${screen.width}x${screen.height}, window ${innerWidth}x${innerHeight}, page ${de.scrollWidth} wide, zoom ${vv ? vv.scale.toFixed(2) : '?'}, pixels ${devicePixelRatio}, text ${getComputedStyle(de).fontSize}`);
+      if (de.scrollWidth > innerWidth + 1) {
+        const wide = [...document.querySelectorAll('body *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > innerWidth + 1; });
+        const outer = wide.filter((e) => !wide.includes(e.parentElement as Element)).slice(0, 6);
+        faults.push(`WIDER THAN THE SCREEN by ${de.scrollWidth - innerWidth}: ${outer.map((e) => `${said1(e)} to ${Math.round(e.getBoundingClientRect().right)}`).join(', ')}`);
+      }
+      const cut: string[] = [];
+      for (const e of document.querySelectorAll<HTMLElement>('main *, nav *, .page *')) {
+        if (cut.length >= 10) break;
+        const own = [...e.childNodes].some((c) => c.nodeType === 3 && (c.textContent ?? '').trim().length > 1);
+        if (!own || !e.getClientRects().length) continue;
+        const cs = getComputedStyle(e);
+        if (e.scrollWidth > e.clientWidth + 2 && cs.overflowX !== 'visible' && cs.overflowX !== 'auto' && cs.overflowX !== 'scroll') cut.push(`${said1(e)} "${(e.textContent ?? '').trim().slice(0, 30)}" needs ${e.scrollWidth}, has ${e.clientWidth}`);
+        else { const p = e.parentElement; if (p && cs.position !== 'absolute' && cs.position !== 'fixed' && e.getBoundingClientRect().right > p.getBoundingClientRect().right + 3 && getComputedStyle(p).overflowX === 'visible' && p.getBoundingClientRect().width > 20) cut.push(`${said1(e)} "${(e.textContent ?? '').trim().slice(0, 30)}" runs ${Math.round(e.getBoundingClientRect().right - p.getBoundingClientRect().right)} past ${said1(p)}`); }
+      }
+      if (cut.length) faults.push(`TEXT THAT DOES NOT FIT: ${cut.join(' | ')}`);
+      const file = `antogo-tour-${String(n).padStart(2, '0')}-${name}.txt`;
+      await side.report({ name: file, text: JSON.stringify({ name, sideways, width: innerWidth, height: innerHeight, room: rm, faults }) });
+      await until('the picture to be taken', () => side.taken({ name: file }).then((r) => r.yes).catch(() => false), 60).catch(() => undefined);
+      await sleep(300);
+    };
+    try {
+      for (const [hash, name] of [['#/today', 'page-today'], ['#/calendar', 'page-calendar'], ['#/activities', 'page-activities'], ['#/insights?here=1', 'page-insights'], ['#/lab', 'page-lab'], ['#/lab/chart/overlay', 'page-lab-overlay'], ['#/lab/chart/fitness', 'page-lab-fitness'], ['#/plan', 'page-plan'], ['#/library', 'page-library'], ['#/settings', 'page-settings'], ['#/help', 'page-help']] as const) {
+        await goTo(hash);
+        await pageStop(name, false);
+      }
+      await turn(true);
+      for (const [hash, name] of [['#/today', 'page-today-side'], ['#/lab', 'page-lab-side'], ['#/plan', 'page-plan-side']] as const) { await goTo(hash); await pageStop(name, true); }
+      await turn(false);
+    } catch (e) { where = `the ordinary pages (${where}): ${(e as Error).message}`; }
+
     where = 'the simulated trainer';
     await goTo('#/settings');
     await press('button.fold-head', /Ride player/);

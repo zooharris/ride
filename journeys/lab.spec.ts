@@ -113,6 +113,8 @@ test('the Lab\'s designed charts: a tile each, drawn from the rider\'s own data,
   // The reading follows the finger, and the figures open as a table.
   await go(page, '#/lab/chart/fitness');
   const before = await page.locator('.lc-read .lc-when').innerText();
+  // Bring the plot to the middle of the screen first: on a small phone it starts below the fold, where no pointer reaches it.
+  await page.locator('.lc-plot svg').first().evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const box = (await page.locator('.lc-plot svg').first().boundingBox())!;
   await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.5);
   await expect(page.locator('.lc-read .lc-when')).not.toHaveText(before);

@@ -12,7 +12,7 @@ export type ShotVersion = 'computer' | 'iphone' | 'ipad';
 export const SHOT_VERSIONS: ShotVersion[] = ['computer', 'iphone', 'ipad'];
 
 /** Every picture Help uses, by name. */
-export const SHOTS = ['welcome', 'setup-you', 'today', 'plan-new', 'plan', 'calendar', 'library', 'workout', 'send', 'player-devices', 'device-boxes', 'choose-device', 'riding', 'ride-summary', 'activities', 'activity', 'progress', 'settings', 'settings-intervals', 'settings-devices', 'restore', 'other-devices', 'garmin-key', 'check'] as const;
+export const SHOTS = ['welcome', 'setup-you', 'today', 'plan-new', 'plan', 'calendar', 'library', 'workout', 'send', 'player-devices', 'device-boxes', 'choose-device', 'riding', 'ride-summary', 'activities', 'activity', 'progress', 'insights', 'lab', 'settings', 'settings-intervals', 'settings-devices', 'restore', 'other-devices', 'garmin-key', 'check'] as const;
 export type ShotName = typeof SHOTS[number];
 
 export function shotVersion(): ShotVersion {

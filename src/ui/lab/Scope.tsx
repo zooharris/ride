@@ -111,7 +111,7 @@ export function Scope(p: ScopeProps) {
   const H = p.height ?? Math.max(190, Math.min(300, Math.round(W / 3.4)));
   const series = p.series ?? [];
   const right = series.some((s) => s.axis === 1);
-  const padL = 46, padR = right ? 46 : 12, padT = p.strip ? 34 : 16, padB = 26;
+  const padL = 46, padR = right ? 46 : 12, padT = p.strip ? 34 : p.title ? 30 : 16, padB = 26;
   const pw = Math.max(10, W - padL - padR), ph = H - padT - padB;
   const lx = (v: number) => (p.xLog ? Math.log(Math.max(v, 1e-9)) : v);
   const X = (v: number) => padL + (lx(v) - lx(p.x0)) / (lx(p.x1) - lx(p.x0) || 1) * pw;
@@ -174,8 +174,8 @@ export function Scope(p: ScopeProps) {
         {right && s1.ticks.map((v) => <g key={`r${v}`}><line class="sc-tick" x1={padL + pw} x2={padL + pw + 4} y1={Y(v, 1)} y2={Y(v, 1)} /><text class="sc-num" x={padL + pw + 7} y={Y(v, 1) + 3.5}>{fmt1(v)}</text></g>)}
         {p.xTicks.filter(([x]) => x >= p.x0 && x <= p.x1).map(([x, l]) => <g key={`x${x}`}><line class="sc-tick" x1={X(x)} x2={X(x)} y1={padT + ph} y2={padT + ph + 5} /><text class="sc-num" x={X(x)} y={H - 6} text-anchor="middle">{l}</text></g>)}
         <rect class="sc-frame" x={padL} y={padT} width={pw} height={ph} />
-        {p.yUnit && <text class="sc-unit" x={padL - 7} y={10} text-anchor="end">{p.yUnit}</text>}
-        {right && p.y2Unit && <text class="sc-unit" x={padL + pw + 7} y={10}>{p.y2Unit}</text>}
+        {p.yUnit && <text class="sc-unit" x={padL - 7} y={p.title ? padT - 8 : 10} text-anchor="end">{p.yUnit}</text>}
+        {right && p.y2Unit && <text class="sc-unit" x={padL + pw + 7} y={p.title ? padT - 8 : 10}>{p.y2Unit}</text>}
         {p.mark && <rect class="sc-mark" x={X(p.mark[0])} width={Math.max(2, X(p.mark[1]) - X(p.mark[0]))} y={padT} height={ph} />}
         {(p.bands ?? []).map((b, k) => <g key={`b${k}`}><rect x={padL} width={pw} y={Y(b.y1, b.axis)} height={Math.max(0, Y(b.y0, b.axis) - Y(b.y1, b.axis))} fill={b.color} opacity={b.opacity ?? 0.1} />{b.label && Y(b.y0, b.axis) - Y(b.y1, b.axis) > 13 && <text class="sc-lab sc-bandl" x={padL + pw - 6} y={Y(b.y1, b.axis) + 12} text-anchor="end" style={`fill:${b.color}`}>{b.label}</text>}</g>)}
         {(p.ribbons ?? []).map((r, k) => { const pts = r.pts.filter(([x]) => x >= p.x0 && x <= p.x1); if (pts.length < 2) return null; const d = pts.map(([x, , hi], i) => `${i ? 'L' : 'M'}${X(x).toFixed(1)},${Y(hi, r.axis).toFixed(1)}`).join('') + [...pts].reverse().map(([x, lo]) => `L${X(x).toFixed(1)},${Y(lo, r.axis).toFixed(1)}`).join('') + 'Z'; return <path key={`rb${k}`} d={d} fill={r.color} opacity={r.opacity ?? 0.12} />; })}
@@ -205,7 +205,7 @@ export function Scope(p: ScopeProps) {
         {(p.rules ?? []).map((r, k) => r.y != null
           ? <g key={`r${k}`}><line x1={padL} x2={padL + pw} y1={Y(r.y, r.axis)} y2={Y(r.y, r.axis)} stroke={r.color ?? 'var(--ink-2)'} stroke-width="1" stroke-dasharray={r.dash ?? '5 4'} />{r.label && <text class="sc-lab" x={padL + pw - 5} y={Y(r.y, r.axis) - 4} text-anchor="end">{r.label}</text>}</g>
           : r.x != null && r.x >= p.x0 && r.x <= p.x1 ? <g key={`r${k}`}><line x1={X(r.x)} x2={X(r.x)} y1={padT} y2={padT + ph} stroke={r.color ?? 'var(--ink-2)'} stroke-width="1" stroke-dasharray={r.dash ?? '2 3'} />{r.label && <text class="sc-lab" x={X(r.x) + (X(r.x) > padL + pw - 90 ? -4 : 4)} y={padT + 11} text-anchor={X(r.x) > padL + pw - 90 ? 'end' : 'start'}>{r.label}</text>}</g> : null)}
-        {p.title && <text class="sc-title" x={padL + 8} y={padT + 14}>{p.title}</text>}
+        {p.title && <text class="sc-title" x={padL + (p.yUnit ? 4 : 0)} y={padT - 8}>{p.title}</text>}
         {(p.notes ?? []).filter((n) => n.x >= p.x0 && n.x <= p.x1).map((n, k) => { const nx = X(n.x), ny = Y(n.y, n.axis), left = nx > padL + pw * 0.6; return <g key={`n${k}`}><circle cx={nx} cy={ny} r="5" fill="none" stroke={n.color ?? 'var(--ink)'} stroke-width="1.5" /><line x1={nx} y1={ny + 6} x2={nx} y2={ny + 22} stroke={n.color ?? 'var(--ink)'} stroke-width="1" /><text class="sc-lab" x={nx + (left ? 4 : -4)} y={ny + 34} text-anchor={left ? 'end' : 'start'} style={`fill:${n.color ?? 'var(--ink)'}`}>{n.text}</text></g>; })}
         {at != null && <line class="sc-cross" x1={X(at)} x2={X(at)} y1={padT} y2={padT + ph} />}
         {at != null && series.filter((s) => s.kind !== 'raw' && s.kind !== 'bars').map((s, k) => { const pt = s.pts.find(([x]) => x === at); return pt ? <circle key={k} cx={X(at)} cy={Y(pt[1], s.axis ?? 0)} r="4" fill="var(--ink)" stroke="var(--bg-2)" stroke-width="1.6" /> : null; })}

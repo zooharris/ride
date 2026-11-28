@@ -79,6 +79,12 @@ export interface PowerCurve {
   hv?: number;
   /** Durability (11 Nov 2026): best 5- and 20-minute power before and after work equal to an hour at that day's FTP. */
   late?: import('../engine/progressMore').LateEfforts;
+  /** The Lab's fuller charts (28 Nov 2026): what the recording gives second by second (engine/rideDetail), and the reading it was made with. */
+  dv?: number;
+  bins?: number[];
+  cp?: Array<[number, number]>;
+  hrc?: number[];
+  hrDrop?: { n: number; drop: number };
 }
 
 export interface SyncState {

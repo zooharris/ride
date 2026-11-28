@@ -17,6 +17,7 @@ import { hrNumbers } from '../screens/Progress';
 import { ChartShell, Kv, Legend, Pill, Scope, type Series } from './Scope';
 import { C, HZC, KIND_C, KIND_NAME, ZC, type Kind } from './look';
 import { KIND_MINUTES, dayKindName, sessionKind } from '../../engine/labMore';
+import { BIN_N, BIN_W, sumBins } from '../../engine/rideDetail';
 import type { Ride } from '../../engine/types';
 import type { LabChart } from './types';
 import type { LabData } from './useLab';
@@ -49,7 +50,26 @@ function ZonesPage({ L }: { L: LabData }) {
   const chosen = weeks.slice(first, last + 1);
   const [ref, W] = useWidth<HTMLDivElement>(720);
   const top = (z: number) => (isFinite(ladder[z].high) ? ladder[z].high : ladder[z].low + (power ? 0.3 : 0.08));
-  const lo0 = power ? 0.3 : Math.max(0.5, ladder[0].high - 0.15), hiAll = top(nz - 1);
+  // Every 10 watts, where the rides' recordings have been read (28 Nov 2026): offered once four-fifths of the period's rides with power have been.
+  const ftpNow = knownFtp(L.profile) ?? 0;
+  const fineData = useMemo(() => {
+    const inP = L.curves.filter((c) => c.date >= weekStart(L.from) && c.date <= L.to && c.w?.some((v) => v > 0));
+    const read = inP.filter((c) => c.bins);
+    const by = new Map<string, number[][]>();
+    for (const c of read) { const k = weekStart(c.date); const l = by.get(k) ?? []; l.push(c.bins!); by.set(k, l); }
+    const ftpBy = new Map<string, number>();
+    for (const r of [...L.rides].sort((a, b) => (a.date < b.date ? -1 : 1))) if (r.ftpAtRide && r.date >= weekStart(L.from) && r.date <= L.to) ftpBy.set(weekStart(r.date), r.ftpAtRide);
+    return { rides: inP.length, read: read.length, weeks: new Map([...by].map(([k, l]) => [k, sumBins(l)])), ftpBy };
+  }, [L.curves, L.rides, L.from, L.to]);
+  const canFine = power && ftpNow > 0 && fineData.rides > 0 && fineData.read / fineData.rides >= 0.8;
+  const [wantFine, setWantFine] = useState(true);
+  const fine = canFine && wantFine;
+  const bLo = Math.max(1, Math.floor(0.3 * ftpNow / BIN_W)), bHi = Math.min(BIN_N, Math.ceil(1.5 * ftpNow / BIN_W));
+  const fineOf = (start: string) => { const b = fineData.weeks.get(start); const out: number[] = []; if (!b) return out; for (let k = bLo; k < bHi; k++) out.push(b[k] ?? 0); for (let k = bHi; k < BIN_N; k++) out[out.length - 1] += b[k] ?? 0; return out; };
+  const fineWeeks = useMemo(() => (fine ? weeks.map((wk) => fineOf(wk.start)) : []), [fine, weeks, fineData]);
+  const fineMax = Math.max(1, ...fineWeeks.flat());
+  const zoneOfFrac = (f: number) => { const k = ladder.findIndex((q) => f < q.high); return Math.min(nz - 1, k < 0 ? nz - 1 : k); };
+  const lo0 = fine ? bLo * BIN_W / ftpNow : power ? 0.3 : Math.max(0.5, ladder[0].high - 0.15), hiAll = fine ? bHi * BIN_W / ftpNow : top(nz - 1);
   const side = W >= 620 ? 120 : 0;
   const padL = 104, padR = 10 + side, padT = 30, padB = 24, H = 340, pw = Math.max(10, W - padL - padR), ph = H - padT - padB;
   const Y = (f: number) => padT + ph - (Math.max(lo0, Math.min(hiAll, f)) - lo0) / (hiAll - lo0) * ph;
@@ -106,7 +126,7 @@ function ZonesPage({ L }: { L: LabData }) {
         <Kv rows={done.slice(0, nz).map((s, z) => ({ name: `Zone ${z + 1} · ${ZONE_NAMES[z]}`, value: s ? `${hm(s / 3600)} · ${Math.round(s / Math.max(1, doneAll) * 100)}%` : '–', color: zc[z], kind: 'block' as const })).reverse()} />
         <p>Run a finger across the weeks to read any one.</p>
       </>}
-      how={<>Each column is a week and each row a zone, drawn as tall as the zone is wide, with the hardest at the top. The brighter a cell, the more time that week in that zone. The solid lines are your threshold{power && ftp ? ` (${ftp} W)` : ''} and the top of your endurance zone. Press a week to choose it; the weeks outlined in gold are the ones measured{side ? ', summed in the bars at the right,' : ''} and set against your calendar below.</>}
+      how={<>Each column is a week and each row {fine ? 'a step of 10 watts, coloured by the zone it falls in' : 'a zone, drawn as tall as the zone is wide'}, with the hardest at the top. The brighter a cell, the more time that week in that zone. The solid lines are your threshold{power && ftp ? ` (${ftp} W)` : ''} and the top of your endurance zone. Press a week to choose it; the weeks outlined in gold are the ones measured{side ? ', summed in the bars at the right,' : ''} and set against your calendar below.</>}
       plain={<>Fitness is built mostly in the lower rows, with a little time in the upper ones. Bright cells in the middle rows week after week mean a lot of riding that is neither easy nor hard. {power ? 'Rides with a power meter are sorted by power; a ride without one is sorted by heart rate.' : 'Your rides are sorted by heart rate, as none has power.'}</>}
       table={{ name: `Time in zones by week ${L.from} to ${L.to}`, head: ['Week starting', ...Array.from({ length: nz }, (_, z) => `Zone ${z + 1} (h)`), 'All (h)'], rows: weeks.map((x) => [x.start, ...x.seconds.slice(0, nz).map(h1), h1(x.seconds.reduce((a, b) => a + b, 0))]).reverse() }}
       question={{ id: L.plan ? 'plan' : 'mix', ask: L.plan ? 'Am I following my plan, and is it working?' : 'Am I doing the right mix of training?' }}
@@ -140,24 +160,43 @@ function ZonesPage({ L }: { L: LabData }) {
         <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Riding time in each zone, week by week" style="touch-action:pan-y" onPointerMove={move} onPointerDown={move} onPointerLeave={() => setAt(null)} onClick={() => { if (at != null) setEnd(at); }}>
           {Array.from({ length: nz }, (_, z) => {
             const y1 = Y(top(z)), y0 = Y(z === 0 ? lo0 : ladder[z].low);
+            if (y0 - y1 < 1) return null;
             return <g key={z}>
               <rect x={6} y={(y0 + y1) / 2 - 5} width="10" height="10" rx="2.5" fill={zc[z]} />
-              <text class="sc-num" x={22} y={(y0 + y1) / 2 + 3.5} style="fill:var(--ink-2)">Z{z + 1} {ZONE_NAMES[z]}</text>
-              {weeks.map((wk, k) => { const s = wk.seconds[z] ?? 0, inside = k >= first && k <= last; return <rect key={k} x={padL + k * cw + 0.8} width={Math.max(1, cw - 1.6)} y={y1 + 0.8} height={Math.max(1, y0 - y1 - 1.6)} rx={Math.min(3, cw / 5)} fill={s > 0 ? zc[z] : 'var(--lc-card)'} opacity={(s > 0 ? 0.16 + 0.84 * Math.sqrt(s / max) : 0.6) * (inside ? 1 : 0.38)} />; })}
-              {side > 0 && <g><rect x={padL + pw + 12} y={(y0 + y1) / 2 - 5} width={Math.max(1, done[z] / sideMax * (side - 54))} height="10" rx="3" fill={zc[z]} /><text class="sc-num" x={padL + pw + 16 + done[z] / sideMax * (side - 54)} y={(y0 + y1) / 2 + 3.5}>{done[z] ? `${h1(done[z])} h` : ''}</text></g>}
+              <text class="sc-num" x={22} y={(y0 + y1) / 2 + 3.5} style="fill:var(--ink-2)">Z{z + 1}{fine ? '' : ` ${ZONE_NAMES[z]}`}</text>
+              {!fine && weeks.map((wk, k) => { const s = wk.seconds[z] ?? 0, inside = k >= first && k <= last; return <rect key={k} x={padL + k * cw + 0.8} width={Math.max(1, cw - 1.6)} y={y1 + 0.8} height={Math.max(1, y0 - y1 - 1.6)} rx={Math.min(3, cw / 5)} fill={s > 0 ? zc[z] : 'var(--lc-card)'} opacity={(s > 0 ? 0.16 + 0.84 * Math.sqrt(s / max) : 0.6) * (inside ? 1 : 0.38)} />; })}
+              {!fine && side > 0 && <g><rect x={padL + pw + 12} y={(y0 + y1) / 2 - 5} width={Math.max(1, done[z] / sideMax * (side - 54))} height="10" rx="3" fill={zc[z]} /><text class="sc-num" x={padL + pw + 16 + done[z] / sideMax * (side - 54)} y={(y0 + y1) / 2 + 3.5}>{done[z] ? `${h1(done[z])} h` : ''}</text></g>}
             </g>;
           })}
+          {fine && (() => {
+            const rows = bHi - bLo, rh = ph / rows;
+            const chosenSum = new Array<number>(rows).fill(0);
+            fineWeeks.forEach((col, k) => { if (k >= first && k <= last) col.forEach((s, j) => { chosenSum[j] += s; }); });
+            const cMax = Math.max(1, ...chosenSum);
+            return <g>
+              {fineWeeks.map((col, k) => { const inside = k >= first && k <= last; return <g key={k} opacity={inside ? 1 : 0.38}>{col.map((s, j) => s > 0 && <rect key={j} x={padL + k * cw + 0.6} width={Math.max(1, cw - 1.2)} y={padT + ph - (j + 1) * rh + 0.4} height={Math.max(0.8, rh - 0.8)} rx={Math.min(2, rh / 3)} fill={zc[zoneOfFrac((bLo + j + 0.5) * BIN_W / ftpNow)]} opacity={0.14 + 0.86 * Math.sqrt(s / fineMax)} />)}</g>; })}
+              {side > 0 && chosenSum.map((s, j) => s > 0 && <rect key={j} x={padL + pw + 12} y={padT + ph - (j + 1) * rh + 0.4} width={Math.max(1, s / cMax * (side - 16))} height={Math.max(0.8, rh - 0.8)} fill={zc[zoneOfFrac((bLo + j + 0.5) * BIN_W / ftpNow)]} />)}
+              {[0.5, 0.75, 1, 1.25].map((f) => { const wv = Math.round(f * ftpNow / 10) * 10; return wv / ftpNow > lo0 && wv / ftpNow < hiAll ? <text key={f} class="sc-num" x={padL - 6} y={Y(wv / ftpNow) + 3.5} text-anchor="end">{wv} W</text> : null; })}
+              {/* Your FTP as it stood each week, and the top of endurance beneath it, stepping when it changed. */}
+              {[1, top(1)].map((f, i) => { let cur = ftpNow, d = ''; weeks.forEach((wk, k) => { cur = fineData.ftpBy.get(wk.start) ?? cur; const y = Y(f * cur / ftpNow).toFixed(1); d += `${k ? 'L' : 'M'}${(padL + k * cw).toFixed(1)},${y}H${(padL + (k + 1) * cw).toFixed(1)}`; }); return <path key={i} d={d} fill="none" stroke={C.white} stroke-width={i ? 1 : 1.5} opacity={i ? 0.7 : 1} />; })}
+            </g>;
+          })()}
           {side > 0 && <text class="sc-title" x={padL + pw + 12} y={padT - 12}>These weeks</text>}
-          <line x1={padL} x2={padL + pw} y1={Y(1)} y2={Y(1)} stroke={C.white} stroke-width="1.4" />
+          {!fine && <line x1={padL} x2={padL + pw} y1={Y(1)} y2={Y(1)} stroke={C.white} stroke-width="1.4" />}
           <text class="sc-lab" x={padL + 5} y={Y(1) - 4} style="fill:var(--ink);font-weight:600">{power ? `FTP${ftp ? ` · ${ftp} W` : ''}` : `Threshold${L.profile.lthr ? ` · ${L.profile.lthr} bpm` : ''}`}</text>
-          {nz > 2 && <><line x1={padL} x2={padL + pw} y1={Y(top(1))} y2={Y(top(1))} stroke={C.white} stroke-width="1" opacity="0.7" /><text class="sc-lab" x={padL + 5} y={Y(top(1)) - 4}>Top of endurance</text></>}
+          {nz > 2 && <>{!fine && <line x1={padL} x2={padL + pw} y1={Y(top(1))} y2={Y(top(1))} stroke={C.white} stroke-width="1" opacity="0.7" />}<text class="sc-lab" x={padL + 5} y={Y(top(1)) - 4}>Top of endurance</text></>}
           <rect x={padL + first * cw} width={Math.max(2, (last - first + 1) * cw)} y={padT - 3} height={ph + 6} rx="5" fill="none" stroke={C.gold} stroke-width="1.8" />
           <text class="sc-lab" x={Math.min(padL + pw - 4, padL + (last + 1) * cw)} y={padT - 9} text-anchor="end" style={`fill:${C.gold};font-weight:600`}>{chosenLabel}</text>
           {weeks.map((wk, k) => k % Math.max(1, Math.ceil(weeks.length / Math.max(3, Math.floor(pw / 62)))) === 0 && <text key={k} class="sc-num" x={padL + (k + 0.5) * cw} y={H - 6} text-anchor="middle">{short(wk.start)}</text>)}
           {at != null && <rect x={padL + at * cw} width={cw} y={padT} height={ph} fill="none" stroke={C.white} stroke-width="1" />}
         </svg>
       </div>
-      <Legend items={[{ name: 'Brighter means more time that week', color: C.end, kind: 'block' }, { name: 'Your threshold', color: C.white }, { name: 'The weeks chosen', color: C.gold, kind: 'ring' }]} />
+      <div class="lc-chips">
+        {canFine && <div class="seg lc-seg" style="margin:0" role="radiogroup" aria-label="Rows of the grid"><button role="radio" aria-checked={fine} class={fine ? 'on' : ''} onClick={() => setWantFine(true)}>Every 10 watts</button><button role="radio" aria-checked={!fine} class={!fine ? 'on' : ''} onClick={() => setWantFine(false)}>By zone</button></div>}
+        <Legend items={[{ name: 'Brighter means more time that week', color: C.end, kind: 'block' }, { name: fine ? 'Your FTP as it stood each week' : 'Your threshold', color: C.white }, { name: 'The weeks chosen', color: C.gold, kind: 'ring' }]} />
+      </div>
+      {power && !canFine && fineData.rides > 0 && <p class="lb-note" style="margin:0">{L.building ? `Reading your rides second by second: ${fineData.read} of ${fineData.rides} in this period so far. ` : `${fineData.read} of ${fineData.rides} rides in this period have been read second by second. `}Once four-fifths have, this grid can be shown in steps of 10 watts.</p>}
+      {fine && <p class="lb-note" style="margin:0">Drawn from {fineData.read} of {fineData.rides} rides with power in this period, read second by second. Riding under {bLo * BIN_W} W is left out of the grid; everything over {bHi * BIN_W} W is in the top row. The figures beside the grid and below still count whole zones from every ride.</p>}
     </ChartShell>
   );
 }
@@ -410,6 +449,13 @@ function WeightPage({ L }: { L: LabData }) {
   const d = at != null ? addDays(L.from, at) : lastA?.[0];
   const ch = lastA && firstA ? lastA[1] - firstA[1] : 0;
   const snaps = w.map(([dd]) => x(dd));
+  // Each time the FTP your rides were scored with changed inside the period, to mark on the power-to-weight line.
+  const ftpMoves = useMemo(() => {
+    const out: Array<{ date: string; ftp: number }> = [];
+    let prev = 0;
+    for (const r of [...L.rides].sort((a, b) => (a.date < b.date ? -1 : 1))) { if (!r.ftpAtRide || r.sport !== 'ride') continue; if (prev && r.ftpAtRide !== prev && r.date >= L.from && r.date <= L.to) out.push({ date: r.date, ftp: Math.round(r.ftpAtRide) }); prev = r.ftpAtRide; }
+    return out;
+  }, [L.rides, L.from, L.to]);
   return (
     <ChartShell
       lead={lastA ? <>Your weight is <b>{lastA[1].toFixed(1)} {unit}</b> on the 7-day average, {Math.abs(ch) < 0.05 ? 'unchanged' : `${ch < 0 ? 'down' : 'up'} ${Math.abs(ch).toFixed(1)} ${unit}`} over {periodWords(L)}.{goal ? ` Your goal is ${goal.toFixed(1)} ${unit}${L.plan ? ` by ${short(L.plan.goalDate)}` : ''}.` : ''}</> : <>No weighings in {periodWords(L)}.</>}
@@ -425,7 +471,7 @@ function WeightPage({ L }: { L: LabData }) {
       </> : null}
       context={<>Weight and power to weight · {periodWords(L)}</>}
       legend={<Legend items={[{ name: 'Each weighing', color: C.grey, kind: 'dot' }, { name: '7-day average', color: C.purple }, ...(goal ? [{ name: 'Your goal', color: C.good, kind: 'block' as const }] : []), ...(wkg.length >= 2 ? [{ name: 'Power to weight', color: C.gold }] : []), ...(fat.length >= 2 ? [{ name: 'Body fat', color: C.cyan, kind: 'dot' as const }] : [])]} />}
-      how={<>Each point is a weighing; the line is the average of the weighings in the seven days to it, which is the figure to follow.{goal ? ' The green band is your goal.' : ''}{wkg.length ? ' The plot beneath is your FTP divided by that average weight.' : ''}</>}
+      how={<>Each point is a weighing; the line is the average of the weighings in the seven days to it, which is the figure to follow.{goal ? ' The green band is your goal.' : ''}{wkg.length ? ' The plot beneath is your FTP divided by that average weight; a dotted line marks each day your FTP changed.' : ''}</>}
       plain={<>Weight wanders by a kilo or more from one morning to the next with food, water and salt, so a single weighing means little. The line moving steadily one way over several weeks is a real change.</>}
       table={{ name: `Weight ${L.from} to ${L.to}`, head: ['Date', `Weight (${unit})`, `7-day average (${unit})`, ...(wkg.length ? ['Power to weight (W/kg)'] : []), ...(fat.length ? ['Body fat (%)'] : [])], rows: w.map(([dd, v]) => [dd, v.toFixed(1), M.values('weight7').get(dd)?.toFixed(1) ?? '', ...(wkg.length ? [M.values('wkg').get(dd)?.toFixed(2) ?? ''] : []), ...(fat.length ? [M.values('bodyFat').get(dd)?.toFixed(1) ?? ''] : [])]).reverse() }}
       question={{ id: goalKg ? 'goal' : 'health', ask: goalKg ? 'Am I on course for my goal?' : 'Is my health improving?' }}
@@ -433,7 +479,7 @@ function WeightPage({ L }: { L: LabData }) {
       <Scope label="Weight: each weighing and the 7-day average" x0={0} x1={dayN(L.from, L.to)} xTicks={ticks} yUnit={unit} height={230}
         title="Weight" series={[{ name: 'Each weighing', kind: 'dots', pts: w.map(([dd, v]) => [x(dd), v]), color: C.grey, width: 2.2, opacity: 0.8 }, { name: '7-day average', kind: 'line', pts: w7.map(([dd, v]) => [x(dd), v]), color: C.purple, width: 2.6, smooth: true, glow: true, area: 0.12 }]}
         bands={goal ? [{ y0: goal - (unit === 'lb' ? 1 : 0.5), y1: goal + (unit === 'lb' ? 1 : 0.5), color: C.good, opacity: 0.2, label: `Goal · ${goal.toFixed(1)} ${unit}` }] : []} yMin={Math.min(...w.map((q) => q[1]), goal ?? Infinity) - 1} snap={snaps} at={at} onAt={setAt} />
-      {wkg.length >= 2 && <Scope title="Power to weight · FTP over your 7-day average weight" label="Power to weight over time" height={160} x0={0} x1={dayN(L.from, L.to)} xTicks={ticks} yUnit="W/kg" series={[{ name: 'Power to weight', kind: 'line', pts: wkg.map(([dd, v]) => [x(dd), v]), color: C.gold, width: 2.2, glow: true }]} snap={snaps} at={at} onAt={setAt} yFmt={(v) => v.toFixed(2)} />}
+      {wkg.length >= 2 && <Scope title="Power to weight · FTP over your 7-day average weight" label="Power to weight over time" height={160} x0={0} x1={dayN(L.from, L.to)} xTicks={ticks} yUnit="W/kg" series={[{ name: 'Power to weight', kind: 'line', pts: wkg.map(([dd, v]) => [x(dd), v]), color: C.gold, width: 2.2, glow: true }]} rules={ftpMoves.map((m) => ({ x: x(m.date), label: `FTP ${m.ftp} W`, color: C.white, dash: '1 4' }))} snap={snaps} at={at} onAt={setAt} yFmt={(v) => v.toFixed(2)} />}
       {fat.length >= 2 && <Scope title="Body fat · as your scale sends it" label="Body fat over time" height={150} x0={0} x1={dayN(L.from, L.to)} xTicks={ticks} yUnit="%" series={[{ name: 'Body fat', kind: 'dots', pts: fat.map(([dd, v]) => [x(dd), v]), color: C.cyan, width: 2.4 }]} snap={snaps} at={at} onAt={setAt} />}
     </ChartShell>
   );

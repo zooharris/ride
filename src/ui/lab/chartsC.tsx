@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { addDays } from '../../engine/load';
 import { inRange } from '../../engine/measures';
-import { PERIOD_LABEL, readings } from '../../engine/lab';
+import { PERIOD_LABEL, periodBefore, readings } from '../../engine/lab';
+import { CURVE_SECONDS } from '../../engine/progress';
+import { EFFORT } from '../../engine/rideDetail';
 import type { Ride } from '../../engine/types';
 import type { StreamSet } from '../../data/db';
 import { cachedRecording, corrected, recordingOf } from '../../sync/ownService';
@@ -9,6 +11,9 @@ import { fetchPowerStream } from '../../sync/intervals';
 import { credentials } from '../../sync/syncService';
 import { weekStart } from '../derived';
 import { C, HZC } from './look';
+import { ridePowerZones } from '../../engine/zones';
+import { knownFtp } from '../../engine/known';
+import { PedalMap, type PedalRead } from './PedalMap';
 import { go } from '../router';
 import { ChartShell, Kv, Legend, Scope, type Series } from './Scope';
 import type { LabChart } from './types';
@@ -55,6 +60,14 @@ function HeartPage({ L }: { L: LabData }) {
   const half = band && band.pts.length >= 6 ? Math.floor(band.pts.length / 2) : 0;
   const early = half ? mean(band!.pts.slice(0, half).map((p) => p.hr)) : 0, late = half ? mean(band!.pts.slice(half).map((p) => p.hr)) : 0;
   const rides = d ? L.rides.filter((r) => r.date === d && r.averageHr) : [];
+  // From the rides read second by second (28 Nov 2026): the heart-rate curve, and the fall after hard efforts.
+  const [atLen, setAtLen] = useState<number | null>(null);
+  const pb = periodBefore(L.from, L.to);
+  const hrIn = useMemo(() => L.curves.filter((c) => c.hrc && c.date >= L.from && c.date <= L.to), [L.curves, L.from, L.to]);
+  const bestHr = (cs: typeof hrIn) => CURVE_SECONDS.map((sec, k) => [sec, Math.max(0, ...cs.map((c) => c.hrc![k] ?? 0))] as [number, number]).filter((q) => q[0] >= 5 && q[1] > 0);
+  const hrNow = useMemo(() => bestHr(hrIn), [hrIn]);
+  const hrWas = useMemo(() => bestHr(L.curves.filter((c) => c.hrc && c.date >= pb.from && c.date <= pb.to)), [L.curves, pb.from, pb.to]);
+  const drops = useMemo(() => L.curves.filter((c) => c.hrDrop && c.date >= L.from && c.date <= L.to).sort((a, b) => (a.date < b.date ? -1 : 1)), [L.curves, L.from, L.to]);
   return (
     <ChartShell
       context={<>Heart rate in full · {periodWords(L)}</>}
@@ -70,11 +83,17 @@ function HeartPage({ L }: { L: LabData }) {
         <Kv rows={tot.slice(0, nz).map((s, z) => ({ name: `Heart-rate zone ${z + 1}`, value: s ? `${hm(s / 3600)} · ${Math.round(s / Math.max(1, all) * 100)}%` : '–', color: HZC[Math.min(z, HZC.length - 1)], kind: 'block' as const })).reverse()} />
         <p>Run a finger across any plot to read a day and its week.</p>
       </>}
-      how={<>The first plot stacks the hours your heart spent in each of your heart-rate zones, week by week, every activity with heart rate together. The second shows each ride: its average heart rate as a filled point and the highest it reached as a ring, against your threshold heart rate.{band ? ' The third shows what your heart did at one steady level of power, ride by ride.' : ''}</>}
+      how={<>{hrNow.length ? 'At the top, the highest heart rate you held for every length of effort, from five seconds to two hours, against the period before. Then: the ' : 'The '}first plot of weeks stacks the hours your heart spent in each of your heart-rate zones, week by week, every activity with heart rate together. The second shows each ride: its average heart rate as a filled point and the highest it reached as a ring, against your threshold heart rate.{band ? ' The third shows what your heart did at one steady level of power, ride by ride.' : ''}</>}
       plain={<>{band ? 'If the points in the third plot drift down over the weeks, the same power is costing you fewer heartbeats, which is one of the plainest signs of aerobic fitness. ' : ''}Heart rate also rises with heat, a poor night, caffeine and illness, so a single high ride means little.</>}
       table={{ name: `Heart-rate zones by week ${L.from} to ${L.to}`, head: ['Week starting', ...Array.from({ length: nz }, (_, z) => `Zone ${z + 1} (h)`)], rows: weeks.map((w) => [w.start, ...w.seconds.slice(0, nz).map((s) => (s / 3600).toFixed(1))]).reverse() }}
       question={{ id: 'fitter', ask: 'Am I getting fitter?' }}
     >
+      {hrNow.length > 0 && <Scope title={`The highest heart rate you held, for every length of effort · ${plural(hrIn.length, 'ride')} read`} label="Highest heart rate held for every length of effort" xLog x0={5} x1={7200} height={250} yUnit="bpm"
+        xTicks={[[5, '5 s'], [30, '30 s'], [60, '1 min'], [300, '5 min'], [1200, '20 min'], [3600, '1 h'], [7200, '2 h']]}
+        series={[...(hrWas.length ? [{ name: 'The period before', kind: 'line' as const, pts: hrWas, color: C.grey, width: 1.6, smooth: true }] : []), { name: 'This period', kind: 'line', pts: hrNow, color: C.sprint, width: 3, smooth: true, glow: true, area: 0.14 }]}
+        rules={L.profile.lthr ? [{ y: L.profile.lthr, label: `Threshold · ${L.profile.lthr} bpm`, color: C.white, dash: '1 5' }] : []} snap={hrNow.map((q) => q[0])} at={atLen} onAt={setAtLen}
+        notes={atLen != null ? hrNow.filter((q) => q[0] === atLen).map((q) => ({ x: q[0], y: q[1], text: `${Math.round(q[1])} bpm`, color: C.white })) : []} />}
+      {hrNow.length > 0 && <Legend items={[{ name: 'This period', color: C.sprint }, ...(hrWas.length ? [{ name: 'The period before', color: C.grey }] : []), ...(L.profile.lthr ? [{ name: 'Your threshold heart rate', color: C.white, dash: '1 4' }] : [])]} />}
       <div><h3 class="lc-sub">Hours in each heart-rate zone <em>by week</em></h3>
         <Scope label="Hours in each heart-rate zone, by week" height={210} x0={0} x1={dayN(L.from, L.to)} xTicks={ticks} yUnit="h" yMin={0}
           stack={{ xs: weeks.map((w) => x(w.start) + 3), barW: 5, parts: Array.from({ length: nz }, (_, z) => ({ name: `Zone ${z + 1}`, color: HZC[Math.min(z, HZC.length - 1)], vals: weeks.map((w) => w.seconds[z] / 3600) })) }}
@@ -88,6 +107,10 @@ function HeartPage({ L }: { L: LabData }) {
       {band && <div><h3 class="lc-sub">Heart rate at {Math.round(band.lo * 100)} to {Math.round(band.hi * 100)}% of FTP <em>the level of power most of your rides have; after the first ten minutes</em></h3>
         <Scope label="Heart rate at one steady level of power, ride by ride" height={170} x0={0} x1={dayN(L.from, L.to)} xTicks={ticks} yUnit="bpm"
           series={[{ name: 'Heart rate at that power', kind: 'dots', pts: band.pts.map((p) => [x(p.date), p.hr]), color: C.sprint, width: 3 }]} snap={band.pts.map((p) => x(p.date))} at={at} onAt={setAt} /></div>}
+      {drops.length >= 3 && <div><h3 class="lc-sub">Beats dropped in the first minute after a hard effort <em>each ride with one: two minutes at {Math.round(EFFORT.atLeast * 100)}% of FTP or more, then a minute at {Math.round(EFFORT.easyAtMost * 100)}% or less; more is better</em></h3>
+        <Scope label="Beats heart rate fell in the minute after hard efforts, ride by ride" height={180} x0={0} x1={dayN(L.from, L.to)} xTicks={ticks} yUnit="beats" yMin={0}
+          series={[{ name: 'Each ride', kind: 'dots', pts: drops.map((c) => [x(c.date), c.hrDrop!.drop]), color: C.good, width: 3, opacity: 0.8 }, ...(drops.length >= 5 ? [{ name: 'Trend: the average of five rides', kind: 'line' as const, pts: drops.map((c, k) => { const w5 = drops.slice(Math.max(0, k - 4), k + 1); return [x(c.date), mean(w5.map((q) => q.hrDrop!.drop))] as [number, number]; }), color: C.good, width: 2.2, smooth: true, glow: true }] : [])]}
+          snap={drops.map((c) => x(c.date))} at={at} onAt={setAt} /></div>}
     </ChartShell>
   );
 }
@@ -196,6 +219,14 @@ function PedalPage({ L }: { L: LabData }) {
   // Whether cadence rises with power across the rides: the least-squares slope, per 100 W.
   const slope = useMemo(() => { if (!useP || xs.length < 5) return undefined; const mx = mean(xs.map(xv)), my = mean(xs.map((q) => q.averageCadence!)); let a = 0, b = 0; for (const q of xs) { a += (xv(q) - mx) * (q.averageCadence! - my); b += (xv(q) - mx) ** 2; } return b > 0 ? a / b * 100 : undefined; }, [xs.length, useP]);
   const unit = useP ? 'W' : L.imperial ? 'mph' : 'km/h';
+  // The fuller picture (28 Nov 2026): every second of the rides read in this period, cadence against power.
+  const inP = useMemo(() => L.curves.filter((c) => c.date >= L.from && c.date <= L.to && c.w?.some((v) => v > 0)), [L.curves, L.from, L.to]);
+  const cps = useMemo(() => inP.filter((c) => c.cp?.length).map((c) => c.cp), [inP]);
+  const mapRides = inP.length;
+  const hasMap = cps.length >= 3;
+  const [read, setRead] = useState<PedalRead | null>(null);
+  const ladder = useMemo(() => ridePowerZones(L.profile), [L.profile]);
+  const zoneOf = (f: number) => { const z = ladder.findIndex((q) => f < q.high); return z < 0 ? Math.min(6, ladder.length - 1) : Math.min(6, z); };
   return (
     <ChartShell
       context={<>How you pedal · {periodWords(L)}</>}
@@ -206,10 +237,13 @@ function PedalPage({ L }: { L: LabData }) {
         <Kv rows={[...(r.averagePower ? [{ name: 'Average power', value: `${Math.round(r.averagePower)} W` }] : []), ...(r.averageSpeedMs ? [{ name: 'Average speed', value: `${(r.averageSpeedMs * k).toFixed(1)} ${L.imperial ? 'mph' : 'km/h'}` }] : []), ...(r.coastingSeconds && r.seconds ? [{ name: 'Coasting', value: `${Math.round(r.coastingSeconds / r.seconds * 100)}% of the ride` }] : [])]} />
         <p><a href={`#/rides/${r.id}`}>{r.name}</a></p>
       </> : null}
-      how={<>In the first plot each point is a whole ride: how hard it was on average, left to right, against how fast you pedalled, bottom to top. The second plot is the same rides in date order. Run a finger across to read a ride; press to open it.</>}
-      plain={<>Most riders spin a little faster as the effort rises. Points low and to the right are hard rides ground out at a slow cadence; high and to the left, easy rides spun quickly. This uses each ride’s averages. Where the time falls inside one ride is on that ride’s own page.</>}
+      how={<>{hasMap ? 'The map shows where your pedalling time fell: cadence left to right, power bottom to top, brighter where you spent more time. The bars along the top and side are the same time by cadence alone and by power alone. The solid lines are your FTP and your own average cadence; the dashed curves join points of equal force on the pedals. Beneath it, ' : ''}{hasMap ? 'in the next plot' : 'In the first plot'} each point is a whole ride: how hard it was on average, left to right, against how fast you pedalled, bottom to top. The second plot is the same rides in date order. Run a finger across to read a ride; press to open it.</>}
+      plain={<>Most riders spin a little faster as the effort rises. Points low and to the right are hard rides ground out at a slow cadence; high and to the left, easy rides spun quickly. {hasMap ? 'On the map, time bunched low and to the left of your average is easy spinning; time high and to the left is grinding.' : 'This uses each ride’s averages.'}</>}
       table={{ name: `Pedalling ${L.from} to ${L.to}`, head: ['Date', 'Ride', 'Cadence (rpm)', 'Average power (W)', `Average speed (${L.imperial ? 'mph' : 'km/h'})`, 'Coasting (%)'], rows: rides.map((q) => [q.date, q.name, Math.round(q.averageCadence!), q.averagePower ? Math.round(q.averagePower) : '', q.averageSpeedMs ? (q.averageSpeedMs * k).toFixed(1) : '', q.coastingSeconds && q.seconds ? Math.round(q.coastingSeconds / q.seconds * 100) : '']).reverse() }}
     >
+      {hasMap && <div><h3 class="lc-sub">Where your pedalling time fell <em>every second of {plural(cps.length, 'ride')} read in this period{read ? ` · ${read.cadence}–${read.cadence + 2.5} rpm at ${read.power}–${read.power + 20} W: ${read.seconds >= 60 ? `${Math.round(read.seconds / 60)} min` : `${Math.round(read.seconds)} s`}` : ''}</em></h3>
+        <PedalMap cps={cps} ftp={knownFtp(L.profile) ?? 0} zoneOf={zoneOf} onRead={setRead} /></div>}
+      {!hasMap && mapRides > 0 && <p class="lb-note" style="margin:0">{L.building ? 'Reading your rides second by second. ' : ''}The map of cadence against power appears once rides in this period have been read with cadence ({cps.length} of {mapRides} so far).</p>}
       {xs.length >= 3 && <div><h3 class="lc-sub">Cadence against {useP ? 'power' : 'speed'} <em>each point a whole ride</em></h3>
         <Scope label={`Average cadence against average ${useP ? 'power' : 'speed'}, each ride a point`} height={260} x0={lo - pad} x1={hi + pad} xTicks={Array.from({ length: 6 }, (_, i) => { const v = lo + (hi - lo) * i / 5; return [v, `${useP ? Math.round(v) : v.toFixed(1)} ${unit}`] as [number, string]; })} yUnit="rpm"
           series={[{ name: 'Each ride', kind: 'dots', pts: xs.map((q) => [xv(q), q.averageCadence!]), color: C.purple, width: 3.4, opacity: 0.8 }]} rules={[{ y: cad, label: `Your average · ${Math.round(cad)} rpm` }]}

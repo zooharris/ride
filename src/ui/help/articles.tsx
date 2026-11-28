@@ -328,18 +328,43 @@ export const ARTICLES: Article[] = [
     ),
   },
   {
-    id: 'progress', topic: 'after', title: 'Progress', summary: 'Fitness, fatigue and form over time.', thumb: 'progress', detail: 'progress',
-    related: ['numbers', 'activities'],
+    id: 'progress', topic: 'after', title: 'Fitness over time, and the cards from Progress', summary: 'Fitness, fatigue and form, with anything laid over them. Now in the Lab.', thumb: 'progress', detail: 'progress',
+    related: ['insights', 'numbers', 'activities'],
     body: () => (
       <>
-        <p class="h-lead">Progress shows where your training is taking you.</p>
-        <Shot name="progress" alt="Progress: fitness, fatigue and form over time" />
+        <p class="h-lead">What used to be the Progress page now lives in the Lab. Nothing it did has gone.</p>
+        <Shot name="progress" alt="Fitness, with anything laid over it: the chart from Progress, in the Lab" />
         <Facts items={[
+          { title: 'Where it is', text: 'Open the Lab. The first tile is “Fitness, with anything laid over it”: the chart with the chips beneath it for HRV, sleep, weight and the rest.' },
           { title: 'Fitness', text: 'How much training you have absorbed over about six weeks.' },
           { title: 'Fatigue', text: 'How much you have done in the last week.' },
           { title: 'Form', text: 'The gap between them: how fresh you are.' },
+          { title: 'The other cards', text: 'Weekly load against the plan, aerobic efficiency, totals month by month, fitness tests and key numbers each have a tile in the Lab. The power curve, records, zones, recovery and weight have new charts there.' },
         ]} />
-        <Note kind="tip">{tap()} any chart to open it large.</Note>
+        <Note kind="tip">{tap()} the arrows on the chart to open it large.</Note>
+      </>
+    ),
+  },
+  {
+    id: 'insights', topic: 'after', title: 'Insights and the Lab', summary: 'Your questions answered, and every figure behind the answers.', thumb: 'insights',
+    related: ['progress', 'numbers'],
+    body: () => (
+      <>
+        <p class="h-lead">Insights answers the questions riders ask. The Lab holds every chart and figure behind the answers.</p>
+        <Shot name="insights" alt="Insights: a card for each question, with its answer" />
+        <Facts items={[
+          { title: 'Insights', text: 'One card for each question that can be answered for you today, with the answer in a sentence and how strong the evidence is.' },
+          { title: 'Why it says so', text: 'Open a card to see the evidence for the answer and any against it. Each piece has See the data.' },
+          { title: 'The coach', text: 'With a coach connected in Settings, its summary and a box for your own question sit at the top of Insights.' },
+        ]} />
+        <Shot name="lab" alt="The Lab: a tile for each chart, then every measure by family" />
+        <Facts items={[
+          { title: 'The Lab', text: 'A tile for each chart, drawn from your own data, then every measure by family. Search it, and pin what you use most.' },
+          { title: 'A chart', text: 'Each opens with a sentence that says what it shows, how to read it, and its figures as a table you can download. Run a finger across to read any day.' },
+          { title: 'The period', text: 'Chosen at the top right, and the same on every chart: four weeks to all your history, or this plan.' },
+          { title: 'Laying one thing over another', text: 'Open “Fitness, with anything laid over it”, or open any measure large and add others to it.' },
+        ]} />
+        <Note kind="tip">A chart or measure you have no data for stays empty and says what it needs. Nothing is filled in from other riders.</Note>
       </>
     ),
   },

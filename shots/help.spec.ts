@@ -110,6 +110,14 @@ test('the pictures in Help', async ({ page, context, browser }, info) => {
   await page.waitForTimeout(1500);
   await page.evaluate(() => window.scrollTo(0, 0));
   await shot(page, 'progress');
+  await go(page, '#/insights?here=1');
+  await page.waitForTimeout(1200);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await shot(page, 'insights');
+  await go(page, '#/lab');
+  await page.waitForTimeout(1500);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await shot(page, 'lab');
 
   // Settings: how this device stands with the rider's others, and backup.
   await go(page, '#/settings');

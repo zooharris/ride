@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page, type TestInfo } from '@playwright/test';
-import { go, looksRight, makePlan, open, setUp, type Session } from './rider';
+import { answers, go, looksRight, makePlan, open, setUp, type Session } from './rider';
 import type { Ledger } from './standin';
 
 /**
@@ -15,7 +15,7 @@ const note = (l: Ledger) => l.events.find((e) => e.name === NOTE);
 async function otherDevice(browser: Browser, info: TestInfo): Promise<Page> {
   const fresh = await browser.newContext({ serviceWorkers: 'block', baseURL: info.project.use.baseURL, viewport: info.project.use.viewport ?? undefined });
   const page = await fresh.newPage();
-  page.on('dialog', (d) => void d.accept());
+  await answers(page);
   return page;
 }
 
@@ -56,6 +56,18 @@ const reloads = async (page: Page, step: () => Promise<unknown>) => { await Prom
 const hasPlan = async (page: Page) => { await go(page, '#/plan'); await expect(page.getByRole('heading', { name: 'Your plans' })).toBeVisible(); };
 const hasNoPlan = async (page: Page) => { await go(page, '#/plan'); await expect(page.getByText(/^As of today, /)).toBeVisible(); await expect(page.getByRole('heading', { name: 'Your plans' })).toHaveCount(0); };
 const standing = async (page: Page) => { await go(page, '#/settings'); return page.getByRole('button', { name: /^Across your devices, and backup/ }); };
+
+test('the numbers page takes what is typed a key at a time, the birth year included', async ({ page }) => {
+  await open(page, 'new');
+  await page.getByRole('button', { name: 'Set up Antogo' }).click();
+  // Typed as a rider types, one key at a time: filling a box in one go hid a fault in which each digit of the year was wiped.
+  const year = page.getByLabel('Birth year (optional)');
+  await year.pressSequentially('1968');
+  await expect(year).toHaveValue('1968');
+  const name = page.locator('#ob-name');
+  await name.pressSequentially('Nova');
+  await expect(name).toHaveValue('Nova');
+});
 
 test('the first screen asks for nothing: setup is one press away, and what can be connected is offered as optional', async ({ page }, info) => {
   const s = await open(page, 'new');
@@ -102,7 +114,7 @@ test('restore at first run from a backup file the rider picks: told what it hold
   const fresh = await browser.newContext({ serviceWorkers: 'block', baseURL: info.project.use.baseURL, viewport: info.project.use.viewport ?? undefined });
   const p2 = await fresh.newPage();
   const asked: string[] = [];
-  p2.on('dialog', (d) => { asked.push(d.message()); void d.accept(); });
+  await answers(p2, asked);
   const s2 = await open(p2, 'new');
   await reloads(p2, () => p2.getByLabel('Choose a backup file').setInputFiles(file));
   expect(asked[0]).toMatch(/^This backup was made on .+ \(today\)\./);
@@ -168,7 +180,7 @@ test('"keep this device separate": set up afresh, the saved copy untouched; turn
   expect(wrote).toEqual([]);
   // Turned on: the rider is told what happens, the plan from the other device arrives, and the note is written by this one too.
   const asked: string[] = [];
-  p2.on('dialog', (d) => asked.push(d.message()));
+  await answers(p2, asked);
   await p2.getByRole('button', { name: 'Keep in step with my other devices' }).click();
   await expect(p2.locator('main')).toContainText('In step with your other devices through Intervals.icu.');
   expect(asked[0]).toContain('are combined now with the saved copy');

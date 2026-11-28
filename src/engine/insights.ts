@@ -349,7 +349,7 @@ export function profile(f: InsightFacts): Answer | NotShown {
       id: p.key, points: below ? 'yes' : 'level', support: pp.confidence === 'good' && !stale ? 'good' : 'thin',
       title: below ? `${p.name} is below the line.` : `${p.name} is not holding you back.`,
       text: `Your best is ${p.x.toFixed(2)} times your FTP${p.when ? `, set on ${day(p.when)}` : ''}. Antogo’s plans treat anything under ${p.line.toFixed(2)} times as a limiter.${stale && below ? ` That best is more than six weeks old, so it may understate you: one all-out effort of that length would settle it.` : ''}`,
-      figure: { value: `×${p.x.toFixed(2)}`, label: `line ×${p.line.toFixed(2)}` }, see: { chart: 'records', label: 'records' },
+      figure: { value: `×${p.x.toFixed(2)}`, label: `usual mark ×${p.line.toFixed(2)}` }, see: { chart: 'records', label: 'records' },
     });
   }
   if (a.decoupling.confidence !== 'none') {
@@ -367,7 +367,7 @@ export function profile(f: InsightFacts): Answer | NotShown {
     answer: lims.length ? `${strong && strong.x >= strong.line ? `Your ${strong.name} is your strongest suit. ` : ''}What holds you back most is ${limWord}.` : `Nothing stands out as holding you back.${strong ? ` Your ${strong.name} is your strongest suit.` : ''}`,
     why: strength === 'clear' ? 'each effort is measured against your own FTP, on recent bests.' : stale ? 'a limiter rests on a best effort more than six weeks old, or on few rides, so it may understate you.' : 'there are few recent best efforts to judge from.',
     supporting: [...lims, ...pieces.filter((p) => p.points === 'level')], contra: [],
-    card: weak[0] ? { value: `×${weak[0].x.toFixed(2)}`, label: `${weak[0].name} against FTP · line ×${weak[0].line.toFixed(2)}` } : strong ? { value: `×${strong.x.toFixed(2)}`, label: `${strong.name} against FTP` } : undefined,
+    card: weak[0] ? { value: `×${weak[0].x.toFixed(2)}`, label: `${weak[0].name} against FTP · usual mark ×${weak[0].line.toFixed(2)}` } : strong ? { value: `×${strong.x.toFixed(2)}`, label: `${strong.name} against FTP` } : undefined,
     act: lims.length ? { title: stale ? 'Test it before you train it.' : `Train ${limWord}.`, text: stale ? 'One all-out effort at that length will show whether this is a real limiter.' : 'Plan my training builds around your limiter when you make a plan.', href: '#/plan', label: 'Open Plan' } : undefined,
     related: ['fitter', f.plan ? 'plan' : 'mix'],
   };

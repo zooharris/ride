@@ -67,6 +67,8 @@ export interface ScopeProps {
   label: string;
   /** A span of x picked out (the weeks chosen on the time-in-zones chart). */
   mark?: [number, number];
+  /** Stretches of x shaded and named (the efforts within a ride). */
+  marks?: Array<{ x0: number; x1: number; label?: string }>;
   ribbons?: Ribbon[];
   strip?: StripPart[];
   /** The lane's name, written inside its top-left corner. */
@@ -176,6 +178,7 @@ export function Scope(p: ScopeProps) {
         <rect class="sc-frame" x={padL} y={padT} width={pw} height={ph} />
         {p.yUnit && <text class="sc-unit" x={padL - 7} y={p.title ? padT - 8 : 10} text-anchor="end">{p.yUnit}</text>}
         {right && p.y2Unit && <text class="sc-unit" x={padL + pw + 7} y={p.title ? padT - 8 : 10}>{p.y2Unit}</text>}
+        {(p.marks ?? []).map((m, k) => <g key={`mk${k}`}><rect x={X(m.x0)} width={Math.max(1, X(m.x1) - X(m.x0))} y={padT} height={ph} fill="var(--lc-gold)" opacity="0.09" />{m.label && X(m.x1) - X(m.x0) > 14 && <text class="sc-lab" x={(X(m.x0) + X(m.x1)) / 2} y={padT + ph - 5} text-anchor="middle" style="fill:var(--lc-gold);font-weight:600">{m.label}</text>}</g>)}
         {p.mark && <rect class="sc-mark" x={X(p.mark[0])} width={Math.max(2, X(p.mark[1]) - X(p.mark[0]))} y={padT} height={ph} />}
         {(p.bands ?? []).map((b, k) => <g key={`b${k}`}><rect x={padL} width={pw} y={Y(b.y1, b.axis)} height={Math.max(0, Y(b.y0, b.axis) - Y(b.y1, b.axis))} fill={b.color} opacity={b.opacity ?? 0.1} />{b.label && Y(b.y0, b.axis) - Y(b.y1, b.axis) > 13 && <text class="sc-lab sc-bandl" x={padL + pw - 6} y={Y(b.y1, b.axis) + 12} text-anchor="end" style={`fill:${b.color}`}>{b.label}</text>}</g>)}
         {(p.ribbons ?? []).map((r, k) => { const pts = r.pts.filter(([x]) => x >= p.x0 && x <= p.x1); if (pts.length < 2) return null; const d = pts.map(([x, , hi], i) => `${i ? 'L' : 'M'}${X(x).toFixed(1)},${Y(hi, r.axis).toFixed(1)}`).join('') + [...pts].reverse().map(([x, lo]) => `L${X(x).toFixed(1)},${Y(lo, r.axis).toFixed(1)}`).join('') + 'Z'; return <path key={`rb${k}`} d={d} fill={r.color} opacity={r.opacity ?? 0.12} />; })}

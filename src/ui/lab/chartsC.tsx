@@ -3,7 +3,7 @@ import { addDays } from '../../engine/load';
 import { inRange } from '../../engine/measures';
 import { PERIOD_LABEL, periodBefore, readings } from '../../engine/lab';
 import { CURVE_SECONDS } from '../../engine/progress';
-import { EFFORT } from '../../engine/rideDetail';
+import { BIN_W, EFFORT } from '../../engine/rideDetail';
 import type { Ride } from '../../engine/types';
 import type { StreamSet } from '../../data/db';
 import { cachedRecording, corrected, recordingOf } from '../../sync/ownService';
@@ -150,6 +150,23 @@ function BreathPage({ L }: { L: LabData }) {
   const snaps = [...new Set([...ve, ...br, ...vt1, ...vt2].map((p) => x(p[0])))].sort((a, b) => a - b);
   const chg = (pts: Array<[string, number]>) => (pts.length >= 2 ? pts[pts.length - 1][1] - pts[0][1] : undefined);
   const val = (id: string) => (d ? M.values(id).get(d) : undefined);
+  // Time below, between and above the two thresholds (28 Nov 2026): each ride's time at every 10 watts, sorted with the
+  // thresholds of the newest test on or before it that read both. Nothing is drawn for a rider with no such test.
+  const bz = useMemo(() => {
+    const tests = L.tests.map((q) => ({ date: q.date, v1: q.result?.breath?.vt1?.watts, v2: q.result?.breath?.vt2?.watts })).filter((q): q is { date: string; v1: number; v2: number } => !!q.v1 && !!q.v2 && q.v2 > q.v1).sort((a, b) => (a.date < b.date ? -1 : 1));
+    const by = new Map<string, number[]>();
+    let rides = 0;
+    if (tests.length) for (const c of L.curves) {
+      if (!c.bins || c.date < weekStart(L.from) || c.date > L.to) continue;
+      const tt = [...tests].reverse().find((q) => q.date <= c.date);
+      if (!tt) continue;
+      rides++;
+      const e = by.get(weekStart(c.date)) ?? [0, 0, 0];
+      c.bins.forEach((sec, b) => { const mid = (b + 0.5) * BIN_W; if (mid >= 30) e[mid < tt.v1 ? 0 : mid < tt.v2 ? 1 : 2] += sec; });
+      by.set(weekStart(c.date), e);
+    }
+    return { rides, weeks: [...by].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([start, sec]) => ({ start, s: sec })) };
+  }, [L.tests, L.curves, L.from, L.to]);
   return (
     <ChartShell
       context={<>Breathing across the season · {periodWords(L)}</>}
@@ -178,6 +195,11 @@ function BreathPage({ L }: { L: LabData }) {
         <Scope label="Air breathed each minute at endurance power, ride by ride" height={180} x0={0} x1={dayN(L.from, L.to)} xTicks={ticks} yUnit="L/min" series={[{ name: 'Air breathed', kind: 'dots', pts: ve.map(([dd, v]) => [x(dd), v]), color: C.cyan, width: 2.8, opacity: 0.8 }, ...(ve.length >= 5 ? [{ name: 'Trend: the average of five rides', kind: 'line' as const, pts: ve.map(([dd], i) => { const w5 = ve.slice(Math.max(0, i - 4), i + 1); return [x(dd), w5.reduce((q, v) => q + v[1], 0) / w5.length] as [number, number]; }), color: C.cyan, width: 2.2, smooth: true, glow: true }] : [])]} snap={snaps} at={at} onAt={setAt} /></div>}
       {br.length > 0 && <div><h3 class="lc-sub">Breaths a minute at endurance power</h3>
         <Scope label="Breaths a minute at endurance power, ride by ride" height={150} x0={0} x1={dayN(L.from, L.to)} xTicks={ticks} yUnit="br/min" series={[{ name: 'Breaths a minute', kind: 'dots', pts: br.map(([dd, v]) => [x(dd), v]), color: C.purple, width: 2.8 }]} snap={snaps} at={at} onAt={setAt} /></div>}
+      {bz.weeks.length > 0 && <div><h3 class="lc-sub">Hours in three breathing zones <em>by week: riding below your first threshold, between the two, and above the second, sorted by power against the thresholds your tests read</em></h3>
+        <Scope label="Hours below, between and above your breathing thresholds, by week" height={200} x0={0} x1={dayN(L.from, L.to)} xTicks={ticks} yUnit="h" yMin={0}
+          stack={{ xs: bz.weeks.map((w) => x(w.start) + 3), barW: 5, parts: [{ name: 'Below the first', color: C.end, vals: bz.weeks.map((w) => w.s[0] / 3600) }, { name: 'Between', color: C.thr, vals: bz.weeks.map((w) => w.s[1] / 3600) }, { name: 'Above the second', color: C.sprint, vals: bz.weeks.map((w) => w.s[2] / 3600) }] }} />
+        <Legend items={[{ name: 'Below the first threshold', color: C.end, kind: 'block' }, { name: 'Between the two', color: C.thr, kind: 'block' }, { name: 'Above the second', color: C.sprint, kind: 'block' }]} />
+        <p class="lb-note" style="margin:6px 0 0">From {bz.rides} rides read second by second. Each ride is sorted with the thresholds of the newest test on or before it.</p></div>}
     </ChartShell>
   );
 }
@@ -328,6 +350,19 @@ function ComparePage({ L }: { L: LabData }) {
   const hrB = new Map((rb ?? []).filter((p) => p.hr != null).map((p) => [p.t, p.hr!]));
   const saved = sameDay(a, b) ? [] : (ra ?? []).filter((p) => p.hr != null && hrB.has(p.t)).map((p) => [p.t, (dayN(a!.date, b!.date) >= 0 ? p.hr! - hrB.get(p.t)! : hrB.get(p.t)! - p.hr!)] as [number, number]);
   const savedAvg = saved.length ? saved.reduce((q, v) => q + v[1], 0) / saved.length : undefined;
+  // The efforts of the later ride: stretches of two minutes or more at 90% of FTP or above, on the half-minute averages.
+  const cmpFtp = knownFtp(L.profile) ?? 0;
+  const later = a && b && dayN(a.date, b.date) >= 0 ? rb : ra, earlier = later === rb ? ra : rb;
+  const efforts = (() => {
+    const out: Array<{ x0: number; x1: number; label: string; w: number; hr?: number; w0?: number; hr0?: number; rise?: number }> = [];
+    if (!later || !(cmpFtp > 0)) return out;
+    const avg = (rec: typeof ra, x0: number, x1: number, key: 'w' | 'hr') => { const v = (rec ?? []).filter((q) => q.t >= x0 && q.t < x1 && q[key] != null).map((q) => q[key]!); return v.length ? v.reduce((q, z) => q + z, 0) / v.length : undefined; };
+    let start = -1;
+    const close = (end: number) => { if (start >= 0 && end - start >= 2) { const hrs = later.filter((q) => q.t >= start && q.t < end && q.hr != null).map((q) => q.hr!); out.push({ x0: start, x1: end, label: `${out.length + 1}`, w: avg(later, start, end, 'w')!, hr: avg(later, start, end, 'hr'), w0: avg(earlier, start, end, 'w'), hr0: avg(earlier, start, end, 'hr'), rise: hrs.length > 1 ? hrs[hrs.length - 1] - hrs[0] : undefined }); } start = -1; };
+    for (const q of later) { if ((q.w ?? 0) >= 0.9 * cmpFtp) { if (start < 0) start = q.t; } else close(q.t); }
+    close((later[later.length - 1]?.t ?? 0) + 0.5);
+    return out.slice(0, 24);
+  })();
   const hasW = [ra, rb].some((r) => r?.some((p) => p.w != null)), hasHr = [ra, rb].some((r) => r?.some((p) => p.hr != null));
   const pick = (which: 0 | 1) => (
     <label class="lc-pick">{which ? 'against' : 'Compare'} <select value={ids[which]} onChange={(e) => { const v = (e.target as HTMLSelectElement).value; setIds(which ? [ids[0], v] : [v, ids[1]]); }}>
@@ -355,9 +390,15 @@ function ComparePage({ L }: { L: LabData }) {
       plain={<>When the power lines sit together and the coloured heart-rate line sits under the grey one, the same work cost your heart less the second time. That is fitness you can see. It is a fair comparison only for rides done the same way: the same workout, indoors, is best.</>}
       question={{ id: 'fitter', ask: 'Am I getting fitter?' }}
     >
-      {hasW && <div><h3 class="lc-sub">Power <em>half-minute averages</em></h3><Scope label="Power through the two rides" height={200} x0={0} x1={end} xTicks={ticks} yUnit="W" yMin={0} title="Power" series={[ser(ra, 'w', C.grey), ser(rb, 'w', C.gold, true)]} snap={(rb ?? ra ?? []).map((p) => p.t)} at={at} onAt={setAt} /></div>}
-      {hasHr && <div><h3 class="lc-sub">Heart rate <em>half-minute averages</em></h3><Scope label="Heart rate through the two rides" height={200} x0={0} x1={end} xTicks={ticks} yUnit="bpm" title="Heart rate" series={[ser(ra, 'hr', C.grey), ser(rb, 'hr', C.sprint, true)]} snap={(rb ?? ra ?? []).map((p) => p.t)} at={at} onAt={setAt} /></div>}
+      {hasW && <div><h3 class="lc-sub">Power <em>half-minute averages</em></h3><Scope label="Power through the two rides" height={200} x0={0} x1={end} xTicks={ticks} yUnit="W" yMin={0} title="Power" marks={efforts} series={[ser(ra, 'w', C.grey), ser(rb, 'w', C.gold, true)]} snap={(rb ?? ra ?? []).map((p) => p.t)} at={at} onAt={setAt} /></div>}
+      {hasHr && <div><h3 class="lc-sub">Heart rate <em>half-minute averages</em></h3><Scope label="Heart rate through the two rides" height={200} x0={0} x1={end} xTicks={ticks} yUnit="bpm" title="Heart rate" marks={efforts.map((e) => ({ x0: e.x0, x1: e.x1 }))} series={[ser(ra, 'hr', C.grey), ser(rb, 'hr', C.sprint, true)]} snap={(rb ?? ra ?? []).map((p) => p.t)} at={at} onAt={setAt} /></div>}
       {saved.length > 4 && <Scope title={`Heartbeats saved · the later ride below the earlier${savedAvg != null ? ` · ${sg(savedAvg, 1)} a minute on average` : ''}`} label="Heart rate of the earlier ride less the later, through the ride" height={150} x0={0} x1={end} xTicks={ticks} yUnit="bpm" series={[{ name: 'Heartbeats saved', kind: 'bars', pts: saved, color: C.good, barW: 0.5, opacity: 0.85, colorAt: (y) => (y >= 0 ? C.good : C.watch) }]} rules={[{ y: 0, color: C.grey2, dash: '0' }]} snap={saved.map((p) => p[0])} at={at} onAt={setAt} yFmt={(v) => sg(v)} />}
+      {efforts.length > 0 && <div><h3 class="lc-sub">Effort by effort <em>the later ride’s stretches of two minutes or more at 90% of FTP or above, each against the same minutes of the earlier ride</em></h3>
+        <div class="lc-tw" style="margin:0"><table>
+          <thead><tr><th>Effort</th><th>Minutes</th><th>Power, later</th><th>Power, earlier</th><th>Heart rate, later</th><th>Heart rate, earlier</th><th>Beats saved</th><th>Rise within it</th></tr></thead>
+          <tbody>{efforts.map((e) => <tr key={e.label}><td>{e.label}</td><td>{e.x0}–{e.x1}</td><td>{Math.round(e.w)} W</td><td>{e.w0 != null ? `${Math.round(e.w0)} W` : '–'}</td><td>{e.hr != null ? `${Math.round(e.hr)} bpm` : '–'}</td><td>{e.hr0 != null ? `${Math.round(e.hr0)} bpm` : '–'}</td>
+            <td style={e.hr != null && e.hr0 != null ? `color:${e.hr0 - e.hr >= 0 ? C.good : C.watch};font-weight:600` : ''}>{e.hr != null && e.hr0 != null ? sg(e.hr0 - e.hr, 1) : '–'}</td><td>{e.rise != null ? `${sg(e.rise)} bpm` : '–'}</td></tr>)}</tbody>
+        </table></div></div>}
       {!hasW && !hasHr && !loading && <p class="lb-note">Neither ride has a recording that could be read.</p>}
     </ChartShell>
   );

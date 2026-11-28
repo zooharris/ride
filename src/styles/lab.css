@@ -334,7 +334,7 @@ svg .lc-day { cursor: pointer; }
 .lc-vsrow > b { color: var(--ink); font-weight: 600; text-align: right; white-space: nowrap; }
 .lc-vsrow > b.plan { color: var(--ink-2); }
 .lc-vsrow small { color: var(--ink-3); font-weight: 500; font-size: 12px; }
-@media (max-width: 700px) { .lc-vsrow { grid-template-columns: minmax(0, 1fr) 76px 76px 76px; gap: 8px; } .lc-vsbar { grid-column: 1 / -1; order: 5; } .lc-vsrow.head span:nth-child(2) { display: none; } .lc-vsrow small { display: block; } }
+@media (max-width: 700px) { .lc-vsrow { grid-template-columns: minmax(0, 1fr) 64px 64px 64px; gap: 6px; font-size: 12.5px; } .lc-vsname { white-space: normal; } .lc-vsbar { grid-column: 1 / -1; order: 5; } .lc-vsrow.head span:nth-child(2) { display: none; } .lc-vsrow small { display: block; } }
 .lc-chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 
 /* Progress cards brought into the Lab whole */

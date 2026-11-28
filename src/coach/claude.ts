@@ -299,7 +299,7 @@ export type ThresholdAdvice = FtpAdvice | ZoneAdvice;
 /** The question for each mode, after the coach's introduction and the evidence (the lines from `gatherEvidence`). */
 export function thresholdPrompt(profile: Profile, date: string, evidence: string[], mode: ThresholdMode): string {
   const ask = mode === 'ftp'
-    ? `Give your best estimate of the rider's FTP today, in whole watts, and say in two or three plain sentences which evidence you leaned on and why. If the sources disagree by more than 5%, say so in "needsTest" and say which a fresh ramp test would settle; otherwise leave "needsTest" empty. Never suggest a number above the best 20-minute power × 0.97 or below the best 60-minute power. Treat the critical power fit as the ceiling of what the rider has shown. Use the judged planned hard sessions to say whether the current FTP is working in training: held with heart rate low means it is set low; fell short, or held with heart rate high, means it is set high. Use the power at a steady heart rate only to say which way fitness is moving, never as a number for FTP. If there is too little evidence, say so plainly in "why", set "confidence" to "thin", and give your best number anyway only if one source is solid; otherwise give 0.`
+    ? `Give your best estimate of the rider's FTP today, in whole watts, and say in two or three plain sentences which evidence you leaned on and why. If the sources disagree by more than 5%, say so in "needsTest" and say which a fresh ramp test would settle; otherwise leave "needsTest" empty. A ramp test or 20-minute test in the last eight weeks is the anchor: start from its figure, and move away from it only when the evidence since shows it is wrong (best efforts since the test that prove more, or planned hard sessions that went the way described below), saying which. The best efforts on ordinary rides show what the rider has done, not the most they can do: most riders have not ridden an all-out 20 or 60 minutes lately, so the best 20-minute power × 0.95, the best 60-minute power and the critical power fit are each a floor under FTP, never a ceiling over it. Never give a number below the best 60-minute power. When there is no test in the last eight weeks, do not go above the best 20-minute power × 0.97 unless the planned hard sessions show the rider holding more, and say that a test would settle it. Use the judged planned hard sessions to say whether the current FTP is working in training: held with heart rate low means it is set low; fell short, or held with heart rate high, means it is set high. Use the power at a steady heart rate only to say which way fitness is moving, never as a number for FTP. If there is too little evidence, say so plainly in "why", set "confidence" to "thin", and give your best number anyway only if one source is solid; otherwise give 0.`
     : `Propose three zone tables for this rider: power (the tops of zones 1 to 6 in whole watts, each higher than the last), heart rate (the tops of zones 1 to 6 in whole bpm, each higher than the last, all below max heart rate; zone 7 runs to max) and breathing (the tops of zones 1 to 4 in liters of air a minute, to one decimal place, each higher than the last; zone 5 is open; zone 2's top is the first breathing threshold, VT1, and zone 3's top the second, VT2).
 
 How to weigh the evidence:
@@ -366,7 +366,7 @@ const str = (x: unknown): string | undefined => (typeof x === 'string' && x.trim
  * brought inside them; zone tables must be six rising tops (heart rate below
  * max) or they are dropped. A reply that can't be read says why.
  */
-export function readThreshold(mode: ThresholdMode, data: { content?: Array<{ type: string; text?: string }>; stop_reason?: string }, limits: { best20?: number; best60?: number; maxHr?: number } = {}): ThresholdAdvice {
+export function readThreshold(mode: ThresholdMode, data: { content?: Array<{ type: string; text?: string }>; stop_reason?: string }, limits: { best20?: number; best60?: number; maxHr?: number; test?: number } = {}): ThresholdAdvice {
   const raw = (data.content ?? []).filter((c) => c.type === 'text').map((c) => c.text ?? '').join('').trim();
   let v: Record<string, unknown> | undefined;
   if (data.stop_reason !== 'max_tokens') { try { const j = JSON.parse(raw); if (j && typeof j === 'object') v = j; } catch { /* below */ } }
@@ -375,7 +375,10 @@ export function readThreshold(mode: ThresholdMode, data: { content?: Array<{ typ
     if (!v) return { mode, why: '', confidence: 'thin', failed };
     let ftp = Math.round(Number(v.ftp));
     if (!(ftp > 0)) ftp = 0;
-    if (ftp && limits.best20) ftp = Math.min(ftp, Math.round(limits.best20 * 0.97));
+    // A guard against an invented number: nothing above what the rider has shown. What they have shown is the higher
+    // of their best 20 minutes × 0.97 and a test in the last eight weeks (28 Nov 2026: the best 20 minutes of ordinary
+    // rides alone cut a rider's estimate to 60 W under a fresh ramp test, since few riders ride 20 minutes all-out).
+    if (ftp && limits.best20) ftp = Math.min(ftp, Math.max(Math.round(limits.best20 * 0.97), limits.test ?? 0));
     if (ftp && limits.best60) ftp = Math.max(ftp, limits.best60);
     const why = str(v.why);
     if (!why) return { mode, why: '', confidence: 'thin', failed: 'the reply was missing its reasoning' };
@@ -391,7 +394,7 @@ export function readThreshold(mode: ThresholdMode, data: { content?: Array<{ typ
 }
 
 /** Ask the coach for an FTP estimate or a zone analysis, from the evidence lines. */
-export async function askThreshold(apiKey: CoachKey, profile: Profile, date: string, evidence: string[], mode: ThresholdMode, limits: { best20?: number; best60?: number; maxHr?: number } = {}): Promise<ThresholdAdvice> {
+export async function askThreshold(apiKey: CoachKey, profile: Profile, date: string, evidence: string[], mode: ThresholdMode, limits: { best20?: number; best60?: number; maxHr?: number; test?: number } = {}): Promise<ThresholdAdvice> {
   const r = await complete(cfgOf(apiKey), { messages: [{ role: 'user', content: thresholdPrompt(profile, date, evidence, mode) }], schema: (mode === 'ftp' ? FTP_SCHEMA : ZONE_SCHEMA) as unknown as Record<string, unknown>, maxTokens: 8000, think: 'medium' });
   return readThreshold(mode, r, limits);
 }

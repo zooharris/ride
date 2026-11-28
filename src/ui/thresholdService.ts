@@ -3,6 +3,7 @@
  * test results, notes, readiness) and builds the evidence. The AI call and the
  * periodic check live here too (Parts B and C).
  */
+import { addDays } from '../engine/load';
 import { coachConfig, coachKey } from './coachConfig';
 import { useEffect, useState } from 'preact/hooks';
 import { db, getSetting, setSetting } from '../data/db';
@@ -95,7 +96,7 @@ export async function askCoachThreshold(data: AppData, mode: ThresholdMode): Pro
   const ev = await loadEvidence(data);
   if (!ev || !data.profile) throw new Error('No profile on this device yet.');
   const best = (s: number) => ev.bests.find((b) => b.seconds === s)?.watts;
-  const advice = await askThreshold(key, data.profile, ev.today, ev.lines, mode, { best20: best(1200), best60: best(3600), maxHr: data.profile.maxHr });
+  const advice = await askThreshold(key, data.profile, ev.today, ev.lines, mode, { best20: best(1200), best60: best(3600), maxHr: data.profile.maxHr, test: ev.tests.find((t) => t.ftpEstimate && t.date >= addDays(ev.today, -56))?.ftpEstimate });
   const stored: StoredAdvice = { date: ev.today, advice };
   if (!advice.failed) await setSetting(adviceKey(mode), stored);
   return stored;

@@ -359,3 +359,9 @@ svg .lc-day { cursor: pointer; }
 @media (min-width: 620px) {
   .lc-read { position: sticky; top: calc(8px + env(safe-area-inset-top, 0px)); align-self: start; max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); overflow-y: auto; }
 }
+
+/* Seen in Apple's simulators (28 Nov 2026): the Lab's opening words sat hard against its title; a workout's subtitle
+   and a Settings section's summary were cut off with "…" on a phone. Each now has room, or runs to a second line. */
+.lb-lead { margin-top: 8px; }
+.wc-sub { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+@media (max-width: 520px) { .fold-head .fold-sum { white-space: normal; overflow: visible; font-size: 12.5px; line-height: 1.3; } }

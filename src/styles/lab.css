@@ -343,3 +343,19 @@ svg .lc-day { cursor: pointer; }
 .pe-cell { min-width: 0; }
 .in-coach { margin: 0 0 14px; }
 .in-coach:empty { display: none; }
+
+/*
+ * The figures beside the chart, and always in view (28 Nov 2026). On a phone turned on its side the figures used to
+ * drop below the chart, off the bottom of the screen, so a finger run across the chart showed nothing. From 620 wide
+ * (any phone on its side, an upright iPad) they sit beside the chart; and wherever they sit beside it they stay in
+ * view while the chart scrolls past. Below 620 they stay under the chart, as on an upright phone.
+ */
+@media (min-width: 620px) and (max-width: 900px) {
+  .lc-body, .lc-deep .lc-body { grid-template-columns: minmax(0, 1fr) 220px; gap: 12px; }
+  .lc-body.wide, .lc-deep .lc-body.wide { grid-template-columns: minmax(0, 1fr); }
+  .lc-deep .lc-read { padding: 12px; font-size: 12.5px; }
+  .lc-deep .lc-big, .lc-big { font-size: 24px; }
+}
+@media (min-width: 620px) {
+  .lc-read { position: sticky; top: calc(8px + env(safe-area-inset-top, 0px)); align-self: start; max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); overflow-y: auto; }
+}

@@ -81,7 +81,7 @@ describe('a ride by heart rate, in numbers', () => {
     expect(st[1].onTarget!).toBeGreaterThan(0.9);
     expect(observationHr(st)).toMatch(/^Power fell 12 W/);
   });
-  it('colours each step by its heart-rate zone', () => {
+  it('colors each step by its heart-rate zone', () => {
     expect(hrZoneOf(tl[1], profile)).toBe(2);
   });
 });

@@ -96,7 +96,7 @@ export const ARTICLES: Article[] = [
     related: ['today', 'trainer', 'activities'],
     body: () => (
       <>
-        <p class="h-lead">One habit carries the whole app: open Today, do what it shows, and look at it afterwards.</p>
+        <p class="h-lead">One habit carries the whole app: open Today, do what it shows, and look at it afterward.</p>
         <Steps>
           <Step title="Each morning, open Today" shot="today">It shows the day's session and how ready you are for it. If the plan has changed, it says why.</Step>
           <Step title="Do the session" shot="workout" alt="A ride's page">Indoors: <b>Ride indoors on the trainer</b>. Outdoors: <b>Send to my devices</b>, with Intervals.icu connected, or follow it from its page.</Step>
@@ -266,7 +266,7 @@ export const ARTICLES: Article[] = [
           <Note title="In a browser">The ride carries on in a tab that is not in front, keeping time by your devices' readings. Do not close the tab.</Note>
         )}
         {phoneScreen() && <Note title="On a phone, the ride is two pages">Ride and Workout each fit the screen, upright or on its side. Swipe sideways, or press a page's name at the foot. Ride has the big number, the step you are on with its time left in a ring, your other readings and the ride so far. Workout has the ride's profile, every step, the trainer's controls and Skip this step. When the ride ends, Ride complete is two pages in the same way: Summary, where you save the ride, and Details, with each effort and what the cues said.</Note>}
-        <Note kind="tip">With auto-pause on, the ride pauses when you stop pedalling and carries on when you start again.</Note>
+        <Note kind="tip">With auto-pause on, the ride pauses when you stop pedaling and carries on when you start again.</Note>
       </>
     ),
   },
@@ -300,7 +300,7 @@ export const ARTICLES: Article[] = [
         <Facts items={[
           { title: 'On your device', text: <>Send it, and the device shows each step and target. See <A to="sending">Send a session to your device</A>.</> },
           { title: 'By feel', text: 'Each step also says how it should feel, so you can ride it with no numbers at all.' },
-          { title: 'Afterwards', text: 'The recording comes in at the next Sync, or from its file, and is matched to the session.' },
+          { title: 'Afterward', text: 'The recording comes in at the next Sync, or from its file, and is matched to the session.' },
         ]} />
         <Note kind="warn">Obey traffic laws, and keep your eyes on the road, not on a screen.</Note>
       </>
@@ -514,7 +514,7 @@ export const ARTICLES: Article[] = [
           <Step title="Wake it">Pedal a few strokes for a trainer or power meter. Put a heart-rate strap on, with its contacts damp.</Step>
           <Step title="Free it from other apps">A device connected to another app, on any device, usually cannot be found. Close that app completely.</Step>
           <Step title="Check Bluetooth is on and allowed">{ios()
-            ? <>In the Settings app: Bluetooth on (Control Centre only pauses it), and under {APP_SHORT_NAME}, Bluetooth on.</>
+            ? <>In the Settings app: Bluetooth on (Control Center only pauses it), and under {APP_SHORT_NAME}, Bluetooth on.</>
             : mac() ? <>System Settings, Bluetooth: on. Privacy and Security, Bluetooth: {APP_SHORT_NAME} on.</>
             : <>The browser must be Chrome or Edge on a computer. On a Mac: System Settings, Privacy and Security, Bluetooth, with your browser on.</>}</Step>
           <Step title="Use the right box" shot="device-boxes" alt="The device boxes">The list shows only devices that box can use. A heart-rate strap is not listed under Smart trainer.</Step>
@@ -595,7 +595,7 @@ export const ARTICLES: Article[] = [
       <>
         <Facts items={[
           { title: '"This is not a backup file this app can read"', text: `The file was not made by Back up everything. Backups are named ${BACKUP_FILE_PREFIX}-backup- and the date.` },
-          { title: 'The file is greyed out', text: `It may not be downloaded to ${thisDevice()} yet. Open your cloud storage app, let it download, and choose it again.` },
+          { title: 'The file is grayed out', text: `It may not be downloaded to ${thisDevice()} yet. Open your cloud storage app, let it download, and choose it again.` },
           { title: 'The data is old', text: 'A backup holds what the device had when it was made. The question before a restore shows that date.' },
           { title: `${APP_SHORT_NAME} asks about your other devices`, text: 'It found your saved copy. Keep in step combines the two and keeps the newer of each thing.' },
           { title: 'Nothing changed', text: 'On a device in step, a restore replaces nothing newer. To go back on purpose, use Put everything back as it was.' },

@@ -29,7 +29,7 @@ export function StepsTable({ blocks, profile, breath = true }: { blocks: Workout
     <>
     {missing.length > 0 && <p class="faint small steps-missing">No {missing.join(' or ')}: each step shows its zone and its share of threshold. A test sets the number, and the targets appear here.</p>}
     <table class="steps">
-      <tr><td /><td class="faint small">Step</td><td class="r faint small">Time</td><td class="r faint small share-col">% of FTP</td>{have.watts && <td class="r faint small">Watts</td>}{have.bpm && <td class="r faint small">Heart rate<span class="u-head"> (bpm)</span></td>}{showBreath && <td class="r faint small" title={breathProvisional(profile) ? 'Provisional: your first breathing threshold is not yet known.' : 'Ventilation, as a share of your second breathing threshold and in litres a minute.'}>Breathing{breathProvisional(profile) ? ' (provisional)' : ''}</td>}</tr>
+      <tr><td /><td class="faint small">Step</td><td class="r faint small">Time</td><td class="r faint small share-col">% of FTP</td>{have.watts && <td class="r faint small">Watts</td>}{have.bpm && <td class="r faint small">Heart rate<span class="u-head"> (bpm)</span></td>}{showBreath && <td class="r faint small" title={breathProvisional(profile) ? 'Provisional: your first breathing threshold is not yet known.' : 'Ventilation, as a share of your second breathing threshold and in liters a minute.'}>Breathing{breathProvisional(profile) ? ' (provisional)' : ''}</td>}</tr>
       {rows.map(({ step, set, inSet, setLabel }, i) => {
         const t = stepTargets(step, profile);
         const z = powerZone(step.intensity, ladder);

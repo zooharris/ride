@@ -45,7 +45,7 @@ export function deviceRegion(langs: readonly string[] = typeof navigator !== 'un
 }
 
 /** Words for the coach: "distance in miles, weight in kilograms". */
-export const unitsWords = (p: P): string => `distance in ${miles(p) ? 'miles' : 'kilometres'}, weight in ${pounds(p) ? 'pounds' : 'kilograms'}`;
+export const unitsWords = (p: P): string => `distance in ${miles(p) ? 'miles' : 'kilometers'}, weight in ${pounds(p) ? 'pounds' : 'kilograms'}`;
 
 /**
  * Masters recovery for a new rider (12 Nov 2026): on from the age of 40, the usual start of the masters categories

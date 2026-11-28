@@ -49,7 +49,7 @@ export function PlanPage({ data, id, editing }: { data: AppData; id: string; edi
   useEffect(() => { load(); }, [id, data]);
 
   if (plan === undefined) return null;
-  if (!plan) return <Empty title="That plan is not here." action={<a class="btn sm" href="#/plan">Your plans</a>}>It may have been cancelled, or this device has not synced it yet.</Empty>;
+  if (!plan) return <Empty title="That plan is not here." action={<a class="btn sm" href="#/plan">Your plans</a>}>It may have been canceled, or this device has not synced it yet.</Empty>;
   if (editing) return <EditPlan data={data} plan={plan} />;
 
   const sessions = data.planned.filter((p) => p.planId === plan.id).sort((a, b) => a.date.localeCompare(b.date));
@@ -117,7 +117,7 @@ export function PlanPage({ data, id, editing }: { data: AppData; id: string; edi
           <h2 style="margin-bottom:12px">Weekly load</h2>
           <div class="panel">
             <PlanTimeline weeks={weeks} goalDate={plan.goalDate} event={plan.goal.kind === 'event' ? (plan.goal.name || 'Event') : undefined} bars />
-            <p class="faint small" style="margin-top:6px">Planned training load for each week as it stands on your calendar now, coloured by phase. Tap or hover over a week for its name and load.</p>
+            <p class="faint small" style="margin-top:6px">Planned training load for each week as it stands on your calendar now, colored by phase. Tap or hover over a week for its name and load.</p>
           </div>
         </section>
       )}
@@ -324,7 +324,7 @@ function EditPlan({ data, plan }: { data: AppData; plan: ActivePlan }) {
                 <p class="faint small" style="margin-top:4px">Unticked changes are declined: the daily re-check will not suggest them again. Changes to sessions you added or changed yourself start unticked.</p>
               </div>
             )}
-            {onGarmin > 0 && <p class="msg small" style="margin-top:10px">{onGarmin} session{onGarmin === 1 ? ' is' : 's are'} already sent and will be replaced; send the week again from the calendar afterwards.</p>}
+            {onGarmin > 0 && <p class="msg small" style="margin-top:10px">{onGarmin} session{onGarmin === 1 ? ' is' : 's are'} already sent and will be replaced; send the week again from the calendar afterward.</p>}
             <div class="row" style="gap:8px;margin-top:12px">
               <button class="btn primary" onClick={save} disabled={!!busy}>{busy === 'save' ? 'Saving…' : ticked.size ? `Save plan and make ${ticked.size} change${ticked.size === 1 ? '' : 's'}` : 'Save plan settings'}</button>
             </div>

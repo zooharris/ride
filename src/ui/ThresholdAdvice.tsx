@@ -92,7 +92,7 @@ export function CoachFtp({ profile, data, onChanged }: { profile: Profile; data?
 }
 
 /** "Analyse my zones", and the coach's proposed tables beside the current ones. */
-export function CoachZones({ profile, data, label = 'Analyse my zones', onEditFirst, onChanged }: { profile: Profile; data?: AppData; label?: string; onEditFirst?: (powerTops?: number[], hrTops?: number[]) => void; onChanged?: () => void }) {
+export function CoachZones({ profile, data, label = 'Analyze my zones', onEditFirst, onChanged }: { profile: Profile; data?: AppData; label?: string; onEditFirst?: (powerTops?: number[], hrTops?: number[]) => void; onChanged?: () => void }) {
   const { stored, busy, err, ask, choose } = useAsk('zones', data);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const a = stored?.advice as ZoneAdvice | undefined;
@@ -117,7 +117,7 @@ export function CoachZones({ profile, data, label = 'Analyse my zones', onEditFi
             <div class="coach-tables">
               {a.powerTops && <ZoneCompare title="Power zones (top of each, watts)" now={nowP} next={a.powerTops} unit="W" />}
               {a.hrTops && <ZoneCompare title="Heart-rate zones (top of each, bpm)" now={nowH} next={a.hrTops} unit="bpm" />}
-              {a.breathTops && <ZoneCompare title="Breathing zones (top of each, litres a minute)" now={nowB} next={a.breathTops} unit="L/min" names={BREATH_ZONE_NAMES} />}
+              {a.breathTops && <ZoneCompare title="Breathing zones (top of each, liters a minute)" now={nowB} next={a.breathTops} unit="L/min" names={BREATH_ZONE_NAMES} />}
             </div>
           )}
           {a.why.length > 0 && <ul class="small coach-why">{a.why.map((w, i) => <li key={i}>{w}</li>)}</ul>}

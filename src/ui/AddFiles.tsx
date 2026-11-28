@@ -106,7 +106,7 @@ export function AddFilesSheet({ onClose }: { onClose: () => void }) {
             )}
             {r.notRead.length > 0 && (
               <details style="margin-top:6px"><summary class="small">{r.notRead.length} other {r.notRead.length === 1 ? 'file' : 'files'} not used</summary>
-                <p class="faint small" style="margin:4px 0">Files that aren't activities, or wellness files this app doesn't recognise. Nothing was guessed from them.</p>
+                <p class="faint small" style="margin:4px 0">Files that aren't activities, or wellness files this app doesn't recognize. Nothing was guessed from them.</p>
                 <ul class="faint small" style="margin:4px 0 0;padding-left:18px">{r.notRead.slice(0, 50).map((n) => <li key={n}>{n}</li>)}</ul></details>
             )}
           </div>

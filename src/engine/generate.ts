@@ -148,7 +148,7 @@ export function generateSession(intent: SessionIntent): Workout {
 
 const PHYSIOLOGY: Record<SessionType, string> = {
   endurance: 'Aerobic base: mitochondria, capillaries, fat oxidation.',
-  long: 'Aerobic durability: holding form and fuelling late in a ride.',
+  long: 'Aerobic durability: holding form and fueling late in a ride.',
   tempo: 'Muscular endurance at a sustainable intensity.',
   sweetspot: 'Sub-threshold power with manageable fatigue; the efficient FTP builder.',
   threshold: 'Lactate threshold; raises FTP directly.',

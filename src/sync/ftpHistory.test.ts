@@ -207,7 +207,7 @@ describe('an activity you can correct (Part C)', () => {
   /** The activity as it stands, whatever order its fields are in. */
   const snapshot = async () => { const r = await ride('a'); return Object.fromEntries(Object.entries(r).sort(([a], [b]) => a.localeCompare(b))); };
 
-  it('C1: FTP for this ride only, labelled, and undone', async () => {
+  it('C1: FTP for this ride only, labeled, and undone', async () => {
     const before = await snapshot(), other = (await ride('other')).tss;
     await setFix({ id: 'a', date: '2026-08-15' }, { ftp: 240 });
     const r = await ride('a');

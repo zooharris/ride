@@ -129,7 +129,7 @@ describe('findings kept with the plan (B3)', () => {
 });
 
 describe('plans built before this build (B5)', () => {
-  it('worked out once from the history as it stood on the plan\'s first day, marked as worked out afterwards', async () => {
+  it('worked out once from the history as it stood on the plan\'s first day, marked as worked out afterward', async () => {
     const rides = history(200);
     const start = addDays(T, -20);
     const plan = { id: 'old', name: 'Old', goal: { kind: 'general', weeks: 8 }, availability: av, masters: false, start, goalDate: addDays(T, 30), requiredCtl: 50, projection: [], appliedAt: new Date().toISOString() } as unknown as ActivePlan;

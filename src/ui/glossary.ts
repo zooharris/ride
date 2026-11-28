@@ -35,7 +35,7 @@ export const GLOSSARY = {
   zones: {
     term: 'Zones',
     short: ZONE_KEY,
-    long: `Seven zones (${ZONE_NAMES.map((n, i) => `${i + 1} ${n}`).join(', ')}), by power and by heart rate as the zone tables set in Settings (on the bike, and on foot for runs and walks), always in the same colours: grey, blue, green, yellow, orange, red, purple. Charts write them Z1 to Z7 with the key underneath. Intervals.icu may report heart-rate zones of its own on an activity; those are shown as it gives them.`,
+    long: `Seven zones (${ZONE_NAMES.map((n, i) => `${i + 1} ${n}`).join(', ')}), by power and by heart rate as the zone tables set in Settings (on the bike, and on foot for runs and walks), always in the same colors: gray, blue, green, yellow, orange, red, purple. Charts write them Z1 to Z7 with the key underneath. Intervals.icu may report heart-rate zones of its own on an activity; those are shown as it gives them.`,
   },
   np: {
     term: 'Normalized power',
@@ -100,12 +100,12 @@ export const GLOSSARY = {
   vo2max: {
     term: 'VO2max estimate',
     short: 'The most oxygen your body can use, estimated from a Ramp Test',
-    long: 'The most oxygen your body can use at full effort, in millilitres per kilogram of body weight per minute. A lab measures it from your breath; Antogo estimates it from the peak power of a Ramp Test and your weight (Hawley and Noakes), so it tracks your trend from test to test rather than matching a lab number.',
+    long: 'The most oxygen your body can use at full effort, in milliliters per kilogram of body weight per minute. A lab measures it from your breath; Antogo estimates it from the peak power of a Ramp Test and your weight (Hawley and Noakes), so it tracks your trend from test to test rather than matching a lab number.',
   },
   vt: {
     term: 'Breathing thresholds (VT1, VT2)',
     short: 'Where your breathing turns more steeply upward on a ramp: VT1 the top of endurance, VT2 the most you can sustain',
-    long: 'On a Ramp Test ridden with a breathing strap, the litres of air you breathe a minute climb steadily, then bend upward twice. The first bend (VT1) is the top of all-day endurance riding; the second (VT2) is the most you can sustain for long. They stand in for your lactate thresholds (LT1 and LT2), which only a blood test measures, and they set the breathing zones: zone 2 ends at VT1 and zone 3 at VT2.',
+    long: 'On a Ramp Test ridden with a breathing strap, the liters of air you breathe a minute climb steadily, then bend upward twice. The first bend (VT1) is the top of all-day endurance riding; the second (VT2) is the most you can sustain for long. They stand in for your lactate thresholds (LT1 and LT2), which only a blood test measures, and they set the breathing zones: zone 2 ends at VT1 and zone 3 at VT2.',
   },
   readiness: {
     term: 'Readiness',

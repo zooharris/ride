@@ -106,7 +106,7 @@ describe('the shopper: a week filled from the Library', () => {
     const hardDays = r.sessions.filter((s) => ['sweetspot', 'threshold'].includes(s.type)).map((s) => s.date);
     expect(str.some((s) => hardDays.includes(s.date))).toBe(false);
   });
-  it('pins and nevers are honoured', () => {
+  it('pins and nevers are honored', () => {
     const r = shopWeek(needs(), slots(HOURS, { outdoor: [0, 6], pins: { 2: 'strength', 1: 'rest' }, never: { 4: ['ride'] } }), ctx());
     expect(r.sessions.filter((s) => s.date === dateOf(1))).toEqual([]);
     expect(r.sessions.filter((s) => s.date === dateOf(2)).map((s) => s.kind)).toContain('strength');

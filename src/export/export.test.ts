@@ -247,7 +247,7 @@ describe('where an activity came from', () => {
     expect(originOf({ id: 'y' }, [], [{ id: 'p', date: '', workoutId: 'w', basis: 'power', status: 'completed', manualActivityId: 'y' }], new Set()).antogo).toBe(true);
     expect(originOf({ id: 'z' }, [], [], new Set())).toEqual({ antogo: false, source: 'unknown source' });
   });
-  it('recognises an original file’s kind', () => {
+  it('recognizes an original file’s kind', () => {
     expect(originalKind(encodeFitActivity(ride, streams))).toBe('fit');
     expect(originalKind(new TextEncoder().encode(encodeTcx(ride, streams)))).toBe('tcx');
     expect(originalKind(new TextEncoder().encode(encodeGpx(ride, streams)))).toBe('gpx');

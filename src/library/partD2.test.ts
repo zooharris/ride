@@ -83,7 +83,7 @@ describe('the Includes filter', () => {
     expect(both.every((w) => sessionIncludes(w, 'pull') && sessionIncludes(w, 'posterior'))).toBe(true);
     expect(both.length).toBeLessThanOrEqual(pull.length);
   });
-  it('kept in the address, counted in "Filters · N", and labelled plainly', () => {
+  it('kept in the address, counted in "Filters · N", and labeled plainly', () => {
     const f = { ...NO_FILTERS, includes: ['trunk', 'push'] as const };
     const q = new URLSearchParams(Object.entries(filtersToQuery({ ...f, includes: [...f.includes] })).filter(([, v]) => v != null) as Array<[string, string]>);
     expect(filtersFromQuery(q).includes).toEqual(['trunk', 'push']);

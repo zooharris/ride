@@ -181,7 +181,7 @@ describe('the ride engine', () => {
     expect(e.timer).toBe(60);
   });
 
-  it('counts speed as pedalling, and resumes on it', () => {
+  it('counts speed as pedaling, and resumes on it', () => {
     const e = make();
     run(e, 1, 3);
     run(e, 4, 30, { speedKmh: 25 });
@@ -192,7 +192,7 @@ describe('the ride engine', () => {
     expect(e.phase).toBe('riding');
   });
 
-  it('pauses when pedalling stops even while a roller is still spinning (its speed is ignored when cadence or power is there)', () => {
+  it('pauses when pedaling stops even while a roller is still spinning (its speed is ignored when cadence or power is there)', () => {
     const e = make();
     run(e, 1, 3);
     run(e, 4, 20);
@@ -244,7 +244,7 @@ describe('the ride engine', () => {
     expect(e.step?.name).toBe('Sweet spot');
   });
 
-  it('pauses by itself after ten seconds without pedalling, lets the trainer go, and carries on after three seconds of pedalling', () => {
+  it('pauses by itself after ten seconds without pedaling, lets the trainer go, and carries on after three seconds of pedalling', () => {
     const e = make();
     run(e, 1, 3);
     run(e, 4, 20);

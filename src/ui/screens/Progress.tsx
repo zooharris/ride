@@ -771,7 +771,7 @@ function KeyCard({ rows, coach }: { rows: KeyRow[]; coach: ProgressCoachState })
   };
   return (
     <PCard id="key" title="Key numbers" coach={coach}
-      explain="Each number now, four weeks ago and the change, with its trend over the range shown. A change is green only when it moved the way training is meant to move it: fitness, FTP, watts per kilo, HRV, sleep and efficiency up; resting heart rate and drift down. Fatigue, form, load and weight are never coloured. HRV, resting heart rate, sleep and weight are 7-day averages; efficiency and drift the average of the last five steady rides. Tap a row to open that measure large.">
+      explain="Each number now, four weeks ago and the change, with its trend over the range shown. A change is green only when it moved the way training is meant to move it: fitness, FTP, watts per kilo, HRV, sleep and efficiency up; resting heart rate and drift down. Fatigue, form, load and weight are never colored. HRV, resting heart rate, sleep and weight are 7-day averages; efficiency and drift the average of the last five steady rides. Tap a row to open that measure large.">
       <div class="kn" style={`--kn-rows:${Math.ceil(rows.length / 2) + 1}`}>
         <div class="kn-h"><span>Metric</span><span>Now</span><span>4 wk ago</span><span>Change</span><span>Trend</span></div>
         {rows.slice(0, Math.ceil(rows.length / 2)).map((r) => <KeyRowEl key={r.key} r={r} spark={spark} />)}
@@ -834,7 +834,7 @@ function ZonesCard({ rides, from, to, readout, coach }: { rides: Ride[]; from: s
   const hours = (s: number) => Math.round((s / 3600) * 10) / 10;
   return (
     <PCard id="zones" title="Time in zone by week" coach={coach} readout={readout} big="zoneHard"
-      explain={<><p style="margin:0 0 8px">Ride time in each power zone (heart-rate zones for rides without power). Most of it in zones 1–2 with a little at 4 and above is the polarised pattern most riders do best on; a thick zone 3 is the 'grey zone'. The card says polarised when at least three quarters of the time is in zones 1–2, at least 5% is at zone 4 and above, and zone 3 has less time than zone 4 and above. Tap a week to open it on the Calendar.</p><p style="margin:0">{ZONE_KEY}</p></>}
+      explain={<><p style="margin:0 0 8px">Ride time in each power zone (heart-rate zones for rides without power). Most of it in zones 1–2 with a little at 4 and above is the polarised pattern most riders do best on; a thick zone 3 is the 'gray zone'. The card says polarised when at least three quarters of the time is in zones 1–2, at least 5% is at zone 4 and above, and zone 3 has less time than zone 4 and above. Tap a week to open it on the Calendar.</p><p style="margin:0">{ZONE_KEY}</p></>}
       aside={<div class="seg range sm"><button class={!share ? 'on' : ''} onClick={() => setShare(false)}>Hours</button><button class={share ? 'on' : ''} onClick={() => setShare(true)}>Share</button></div>}>
       <Fill initial={180}>{(h) => <BarChart
         categories={weeks.map((w) => w.start)}
@@ -1120,7 +1120,7 @@ function TotalsCard({ rides, imperial, readout, coach, wide }: { rides: Ride[]; 
           <div class={wide ? 'pmulti four' : 'pmulti two'}>
             {small('Hours', 'hours', (x) => Math.round(x.hours * 10) / 10, (v) => `${v} h`, each)}
             {small('Distance', imperial ? 'miles' : 'km', (x) => Math.round(imperial ? x.distanceM / 1609.344 : x.distanceM / 1000), (v) => `${v.toLocaleString()} ${imperial ? 'mi' : 'km'}`, each)}
-            {small('Climbing', imperial ? 'feet' : 'metres', (x) => Math.round(imperial ? x.climbingM * 3.28084 : x.climbingM), (v) => `${v.toLocaleString()} ${imperial ? 'ft' : 'm'}`, each)}
+            {small('Climbing', imperial ? 'feet' : 'meters', (x) => Math.round(imperial ? x.climbingM * 3.28084 : x.climbingM), (v) => `${v.toLocaleString()} ${imperial ? 'ft' : 'm'}`, each)}
             {small('Sessions', 'count', (x) => x.sessions, (v) => `${v}`, each)}
           </div>
         );
@@ -1321,7 +1321,7 @@ function MorningAfterCard({ data, from, to, readout, coach }: { data: AppData; f
   };
   return (
     <PCard id="morning" title="The morning after" coach={coach} readout={readout ? readout.split(':')[0] : undefined}
-      explain={<><p style="margin:0 0 8px">What HRV, resting heart rate and sleep look like on the mornings after each kind of day, against your normal for this range. The planner uses the same evidence when it spaces hard days.</p><p style="margin:0">A cell is green or red only when the difference is bigger than your normal day-to-day variation would give over that many mornings; grey otherwise. Rows resting on fewer than six mornings are thin evidence and stay grey. A hard ride is 40 minutes or more at 85% of FTP or above (or its heart-rate equivalent), a hard run 30 minutes or more at 85% of threshold heart rate; a long ride is 2½ hours or more; a rest day has nothing recorded. The run row appears once there are mornings after a run.</p></>}>
+      explain={<><p style="margin:0 0 8px">What HRV, resting heart rate and sleep look like on the mornings after each kind of day, against your normal for this range. The planner uses the same evidence when it spaces hard days.</p><p style="margin:0">A cell is green or red only when the difference is bigger than your normal day-to-day variation would give over that many mornings; gray otherwise. Rows resting on fewer than six mornings are thin evidence and stay gray. A hard ride is 40 minutes or more at 85% of FTP or above (or its heart-rate equivalent), a hard run 30 minutes or more at 85% of threshold heart rate; a long ride is 2½ hours or more; a rest day has nothing recorded. The run row appears once there are mornings after a run.</p></>}>
       {!any ? <div class="empty small">Draws once Intervals.icu has morning readings for this range.</div> : (
         <Rest>
           <table class="mtable mtable2">

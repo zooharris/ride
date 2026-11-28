@@ -198,7 +198,7 @@ describe('1D: read-back from Intervals.icu', () => {
     expect(st.ve).toBeUndefined();
     expect(urls.filter((u) => u.includes('/streams')).length).toBe(2);
   });
-  it('a Garmin data field\'s breath size in hundredths of a litre is read as litres; breathing rate alone is not a strap (Part A8)', async () => {
+  it('a Garmin data field\'s breath size in hundredths of a liter is read as liters; breathing rate alone is not a strap (Part A8)', async () => {
     vi.stubGlobal('fetch', async (url: string) => {
       const body = url.includes('/streams') ? [{ type: 'time', data: [0, 1, 2] }, { type: 'tidal_volume_min', data: [38, 40, 42] }, { type: 'respiration', data: [36, 35, 35] }, { type: 'tidal_volume', data: [106, 112, 119] }] : [];
       return new Response(JSON.stringify(body), { status: 200 });

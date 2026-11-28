@@ -215,7 +215,7 @@ export function LargeView({ measures: M, target, pageFrom, pageTo, pageRange, ri
                 <button class={!stacked ? 'on' : ''} aria-pressed={!stacked} onClick={() => setStacked(false)}>Together</button>
                 <button class={stacked ? 'on' : ''} aria-pressed={stacked} onClick={() => setStacked(true)}>Stacked</button>
               </div>
-              {!stacked && v.over.length >= 2 && <span class="faint small">Each measure has its own scale, in its own colour.</span>}
+              {!stacked && v.over.length >= 2 && <span class="faint small">Each measure has its own scale, in its own color.</span>}
             </div>
           )}
         </div>

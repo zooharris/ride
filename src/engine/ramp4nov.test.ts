@@ -90,7 +90,7 @@ describe('Part A pieces', () => {
     expect(j.allOut).toBe('no');
     expect(j.pastVt2).toBe('no');
   });
-  it('A1: with nothing to judge by, there is no judgement', () => {
+  it('A1: with nothing to judge by, there is no judgment', () => {
     const f = ramp4Nov();
     expect(judgeRamp({ ...f }).allOut).toBeUndefined();
   });

@@ -14,7 +14,7 @@ describe('a ride read second by second', () => {
     const d = rideDetail([0, 1, 2, 5, 600, 601], [100, 100, 100, 100, 100, 100], undefined, undefined, 250);
     expect(d.bins![10]).toBe(1 + 1 + 3 + 1 + 1 + 1);
   });
-  it('pairs cadence with power, only while pedalling', () => {
+  it('pairs cadence with power, only while pedaling', () => {
     const d = rideDetail(t(30), Array(30).fill(210), undefined, [...Array(20).fill(91), ...Array(10).fill(0)], 250);
     const cell = Math.floor(210 / PW_STEP) * CAD_N + Math.floor((91 - CAD0) / CAD_STEP);
     expect(d.cp).toEqual([[cell, 20]]);

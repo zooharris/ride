@@ -67,7 +67,7 @@ describe('reading the coach’s answer (B2)', () => {
     expect(bad.hrTops).toBeUndefined();
     expect(bad.failed).toBeUndefined(); // the reasons still show
   });
-  it('breathing tops: four rising values in litres a minute, one decimal; an empty or bad list is left out', () => {
+  it('breathing tops: four rising values in liters a minute, one decimal; an empty or bad list is left out', () => {
     const base = { powerTops: [124, 169, 203, 236, 270, 338], hrTops: [130, 142, 152, 160, 167, 172], why: ['x'], trust: '', confidence: 'settled', needsTest: '' };
     expect((readThreshold('zones', reply({ ...base, breathTops: [40.04, 55.2, 95, 110] })) as ZoneAdvice).breathTops).toEqual([40, 55.2, 95, 110]);
     expect((readThreshold('zones', reply({ ...base, breathTops: [] })) as ZoneAdvice).breathTops).toBeUndefined();

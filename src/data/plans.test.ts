@@ -100,7 +100,7 @@ describe('rebuilding a plan whose record is missing', () => {
     expect(await getActivePlan()).toBeNull();
   });
 
-  it('a cancelled plan, with nothing left to come, is not brought back', async () => {
+  it('a canceled plan, with nothing left to come, is not brought back', async () => {
     await db.planned.put(session('a', addDays(today(), -3), 'p1', { status: 'completed' }));
     expect(await getActivePlan()).toBeNull();
   });

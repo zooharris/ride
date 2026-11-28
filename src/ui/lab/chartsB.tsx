@@ -126,7 +126,7 @@ function ZonesPage({ L }: { L: LabData }) {
         <Kv rows={done.slice(0, nz).map((s, z) => ({ name: `Zone ${z + 1} · ${ZONE_NAMES[z]}`, value: s ? `${hm(s / 3600)} · ${Math.round(s / Math.max(1, doneAll) * 100)}%` : '–', color: zc[z], kind: 'block' as const })).reverse()} />
         <p>Run a finger across the weeks to read any one.</p>
       </>}
-      how={<>Each column is a week and each row {fine ? 'a step of 10 watts, coloured by the zone it falls in' : 'a zone, drawn as tall as the zone is wide'}, with the hardest at the top. The brighter a cell, the more time that week in that zone. The solid lines are your threshold{power && ftp ? ` (${ftp} W)` : ''} and the top of your endurance zone. Press a week to choose it; the weeks outlined in gold are the ones measured{side ? ', summed in the bars at the right,' : ''} and set against your calendar below.</>}
+      how={<>Each column is a week and each row {fine ? 'a step of 10 watts, colored by the zone it falls in' : 'a zone, drawn as tall as the zone is wide'}, with the hardest at the top. The brighter a cell, the more time that week in that zone. The solid lines are your threshold{power && ftp ? ` (${ftp} W)` : ''} and the top of your endurance zone. Press a week to choose it; the weeks outlined in gold are the ones measured{side ? ', summed in the bars at the right,' : ''} and set against your calendar below.</>}
       plain={<>Fitness is built mostly in the lower rows, with a little time in the upper ones. Bright cells in the middle rows week after week mean a lot of riding that is neither easy nor hard. {power ? 'Rides with a power meter are sorted by power; a ride without one is sorted by heart rate.' : 'Your rides are sorted by heart rate, as none has power.'}</>}
       table={{ name: `Time in zones by week ${L.from} to ${L.to}`, head: ['Week starting', ...Array.from({ length: nz }, (_, z) => `Zone ${z + 1} (h)`), 'All (h)'], rows: weeks.map((x) => [x.start, ...x.seconds.slice(0, nz).map(h1), h1(x.seconds.reduce((a, b) => a + b, 0))]).reverse() }}
       question={{ id: L.plan ? 'plan' : 'mix', ask: L.plan ? 'Am I following my plan, and is it working?' : 'Am I doing the right mix of training?' }}
@@ -293,17 +293,17 @@ function YearPage({ L }: { L: LabData }) {
         {d.names.length > 0 && <p><a href={`#/calendar?d=${d.date}`}>Open the day</a></p>}
       </> : null}
       legend={<div class="lc-chips">
-        <div class="seg lc-seg" style="margin:0" role="radiogroup" aria-label="Colour the days by"><button role="radio" aria-checked={by === 'kind'} class={by === 'kind' ? 'on' : ''} onClick={() => setBy('kind')}>Colour by kind</button><button role="radio" aria-checked={by === 'load'} class={by === 'load' ? 'on' : ''} onClick={() => setBy('load')}>Colour by load</button></div>
+        <div class="seg lc-seg" style="margin:0" role="radiogroup" aria-label="Color the days by"><button role="radio" aria-checked={by === 'kind'} class={by === 'kind' ? 'on' : ''} onClick={() => setBy('kind')}>Color by kind</button><button role="radio" aria-checked={by === 'load'} class={by === 'load' ? 'on' : ''} onClick={() => setBy('load')}>Color by load</button></div>
         {by === 'kind' ? <Legend items={used.map((k) => ({ name: KIND_NAME[k], color: KIND_C[k], kind: 'block' as const }))} />
           : <div class="sc-legend" style="margin:0"><span>Lightest</span>{[1, 2, 3, 4].map((k) => <i key={k} class="sc-key" style={`background:${C.gold};opacity:${LEVEL_O[k]}`} />)}<span>Heaviest quarter of your days</span></div>}
       </div>}
-      how={<>Each small square is a day; each column a week, with the newest on the right. The colour is the kind of training that day, and the brighter the square, the heavier the day against your own training days. Beneath, each bar is that week’s hours, split by kind. A ride is named for the hardest work it held a real amount of: {KIND_MINUTES.sprint} minutes above VO2max, {KIND_MINUTES.vo2} at VO2max, {KIND_MINUTES.threshold} at threshold or {KIND_MINUTES.tempo} at tempo; otherwise endurance, or recovery when short and easy. Run a finger over a square to read the day; press it to open it.</>}
-      plain={<>Look for columns with no colour at all (weeks off) and for runs of bright squares with no dim ones between (little recovery). A steady scatter, mostly blue with a few warmer squares each week, is what consistent training looks like.</>}
+      how={<>Each small square is a day; each column a week, with the newest on the right. The color is the kind of training that day, and the brighter the square, the heavier the day against your own training days. Beneath, each bar is that week’s hours, split by kind. A ride is named for the hardest work it held a real amount of: {KIND_MINUTES.sprint} minutes above VO2max, {KIND_MINUTES.vo2} at VO2max, {KIND_MINUTES.threshold} at threshold or {KIND_MINUTES.tempo} at tempo; otherwise endurance, or recovery when short and easy. Run a finger over a square to read the day; press it to open it.</>}
+      plain={<>Look for columns with no color at all (weeks off) and for runs of bright squares with no dim ones between (little recovery). A steady scatter, mostly blue with a few warmer squares each week, is what consistent training looks like.</>}
       table={{ name: `The year in days to ${L.t}`, head: ['Date', 'Kind', 'Stress (TSS)', 'Hours', 'Activities'], rows: days.filter((x) => x.names.length).map((x) => [x.date, KIND_NAME[x.kind ?? 'other'], Math.round(x.tss), (x.seconds / 3600).toFixed(2), x.names.join('; ')]).reverse() }}
       question={{ id: 'enough', ask: 'Am I riding enough, and regularly?' }}
     >
       <div ref={ref} class="sc">
-        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Each of the last 365 days, coloured by the kind of training, with each week’s hours beneath">
+        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Each of the last 365 days, colored by the kind of training, with each week’s hours beneath">
           {dayNames.map((n, k) => <text key={n} class="sc-num" x={padL - 6} y={padT + (k * 2 + 0.75) * cell} text-anchor="end">{n}</text>)}
           {days.map((x, i) => {
             const c = Math.floor(i / 7), r = weekStart(start) === start ? dow(x.date) : i % 7;
@@ -325,7 +325,7 @@ function YearPage({ L }: { L: LabData }) {
 }
 
 export const yearChart: LabChart = {
-  id: 'year', name: 'The year in days', about: 'Every day of the last year, coloured by the kind of training.', question: 'enough', words: 'calendar consistency streak training log heatmap',
+  id: 'year', name: 'The year in days', about: 'Every day of the last year, colored by the kind of training.', question: 'enough', words: 'calendar consistency streak training log heatmap',
   ready: (L) => {
     const n = new Set(L.rides.map((r) => r.date)).size;
     return n >= 7 ? { state: 'ok' } : n ? { state: 'some', so: `Your data so far: ${plural(n, 'day')} of training` } : { state: 'none', why: 'Needs recorded activities' };

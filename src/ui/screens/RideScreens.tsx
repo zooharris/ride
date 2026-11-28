@@ -188,7 +188,7 @@ function RidingWide({ ride, profile }: { ride: ActiveRide; profile: Profile }) {
               {hasPower && <span class="rd-key"><i class="ln" />Power</span>}
             </> : <>
               <span class="rd-key"><i class="ln" />Your power</span>
-              {tl.length > 0 && <span class="rd-key"><i class="bx" />Target, coloured by zone</span>}
+              {tl.length > 0 && <span class="rd-key"><i class="bx" />Target, colored by zone</span>}
               <span class="rd-key"><i class="ln hr" />Heart rate</span>
             </>}
             <span style="flex:1" />
@@ -198,12 +198,12 @@ function RidingWide({ ride, profile }: { ride: ActiveRide; profile: Profile }) {
         </section>
       </main>
 
-      {e.phase === 'countdown' && <div class="rd-overlay"><div class="rd-count num">{e.countdownLeft || 'Go'}</div><p>Get pedalling</p></div>}
+      {e.phase === 'countdown' && <div class="rd-overlay"><div class="rd-count num">{e.countdownLeft || 'Go'}</div><p>Get pedaling</p></div>}
       {paused && (
         <div class="rd-overlay" role="dialog" aria-label="Paused">
           <div class="rd-paused">
-            <h2>{e.isAutoPaused ? 'Paused: you stopped pedalling' : 'Paused'}</h2>
-            <p class="muted">{e.isAutoPaused ? 'Start pedalling and the ride carries on, or press Resume.' : 'The clock has stopped and the trainer has let go.'}</p>
+            <h2>{e.isAutoPaused ? 'Paused: you stopped pedaling' : 'Paused'}</h2>
+            <p class="muted">{e.isAutoPaused ? 'Start pedaling and the ride carries on, or press Resume.' : 'The clock has stopped and the trainer has let go.'}</p>
             <div class="row" style="gap:10px;justify-content:center;margin-top:16px">
               <button class="btn primary rd-resume" onClick={resumeRide}>Resume</button>
               <button class="btn" onClick={() => void askEnd()}>End ride</button>
@@ -464,12 +464,12 @@ function RideBoard({ ride, profile, shape }: { ride: ActiveRide; profile: Profil
     </div>
   );
   const overlays = <>
-    {e.phase === 'countdown' && <div class="rd-overlay"><div class="rd-count num">{e.countdownLeft || 'Go'}</div><p>Get pedalling</p></div>}
+    {e.phase === 'countdown' && <div class="rd-overlay"><div class="rd-count num">{e.countdownLeft || 'Go'}</div><p>Get pedaling</p></div>}
     {paused && (
       <div class="rd-overlay" role="dialog" aria-label="Paused">
         <div class="rd-paused">
-          <h2>{e.isAutoPaused ? 'Paused: you stopped pedalling' : 'Paused'}</h2>
-          <p class="muted">{e.isAutoPaused ? 'Start pedalling and the ride carries on, or press Resume.' : 'The clock has stopped and the trainer has let go.'}</p>
+          <h2>{e.isAutoPaused ? 'Paused: you stopped pedaling' : 'Paused'}</h2>
+          <p class="muted">{e.isAutoPaused ? 'Start pedaling and the ride carries on, or press Resume.' : 'The clock has stopped and the trainer has let go.'}</p>
           <div class="row" style="gap:10px;justify-content:center;margin-top:16px">
             <button class="btn primary rd-resume" onClick={resumeRide}>Resume</button>
             <button class="btn" onClick={() => void askEnd()}>End ride</button>
@@ -1165,7 +1165,7 @@ export function RideDone({ rec, workout, planned, timeline, profile, recovered }
           </> : byHr ? <>
             <span class="rd-key"><i class="ln hr" />Your heart rate</span>{timeline.length > 0 && <span class="rd-key"><i class="bx" />Target zone</span>}{hasPower && <span class="rd-key"><i class="ln" />Power</span>}
           </> : <>
-            <span class="rd-key"><i class="ln" />Your power</span>{timeline.length > 0 && <span class="rd-key"><i class="bx" />{brief ? 'Target' : 'Target, coloured by zone'}</span>}<span class="rd-key"><i class="ln hr" />Heart rate</span>
+            <span class="rd-key"><i class="ln" />Your power</span>{timeline.length > 0 && <span class="rd-key"><i class="bx" />{brief ? 'Target' : 'Target, colored by zone'}</span>}<span class="rd-key"><i class="ln hr" />Heart rate</span>
           </>}</div>
           <RideChart timeline={timeline} samples={rec.samples} profile={asRidden} by={by} />
         </section>

@@ -433,7 +433,7 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
           <section class="section">
             <h2>The recording</h2>
             {fromFile && <p class="small muted" style="margin:4px 0 0">Intervals.icu sent this activity without its detail, so it is shown from the original file kept on this device.</p>}
-            <p class="faint small" style="margin:4px 0 10px">{hasRoute ? 'The orange marker on the map follows the charts; moving along the route, or tapping it, moves the charts. Green dot: start. Red: finish. ' : ''}{targets ? 'Shaded steps are what was planned; the lines are what you rode.' : r.sport === 'ride' ? 'Rides done from a plan show the planned steps under the lines, in their zone colours.' : ''}</p>
+            <p class="faint small" style="margin:4px 0 10px">{hasRoute ? 'The orange marker on the map follows the charts; moving along the route, or tapping it, moves the charts. Green dot: start. Red: finish. ' : ''}{targets ? 'Shaded steps are what was planned; the lines are what you rode.' : r.sport === 'ride' ? 'Rides done from a plan show the planned steps under the lines, in their zone colors.' : ''}</p>
             <div class={`rec-layout${hasRoute ? ' with-map' : ''}`}>
               {hasRoute && <div class="rec-map"><RouteMap samples={samples} hover={hover} onHover={setHover} height="100%" /></div>}
               <div class="rec-charts"><ActivityCharts name={r.name} samples={samples} targets={targets} profile={profile} hover={hover} onHover={setHover} kind={r.sport} indoor={isIndoor(r)} breathStop={breathStop} extras={largeExtras} /></div>
@@ -494,7 +494,7 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
       {isRide && streams?.watts?.length ? (
         <section class="section">
           <h2>Power distribution</h2>
-          <p class="faint small" style="margin:4px 0 10px">Minutes spent in each 25-watt band, coloured by zone. A steady endurance ride is one tall hump; intervals show two.</p>
+          <p class="faint small" style="margin:4px 0 10px">Minutes spent in each 25-watt band, colored by zone. A steady endurance ride is one tall hump; intervals show two.</p>
           <div class="panel"><PowerDistribution streams={streams} ftp={r.ftpAtRide ?? profile.ftp} powerZones={ridePowerZones(profile)} /></div>
         </section>
       ) : null}

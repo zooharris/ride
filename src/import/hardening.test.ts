@@ -243,7 +243,7 @@ describe('a second copy of one recording, whatever each is called', () => {
 describe('a start that came from somewhere other than the file, and is an hour out', () => {
   const ride = fit({ start: START, records: every(1800, () => ({ w: 180, hr: 130, cad: 85, spd: 8 })), events: [{ t: 0, type: 'start' }] });
   const here: Ride = { id: 'i8', date: '2026-07-24', startTime: '2026-07-24T09:00:00', startUtc: new Date((START + 3600) * 1000).toISOString(), name: 'Loudoun', type: 'Ride', sport: 'ride', seconds: 1798, elapsedSeconds: 1799 };
-  it('does not stop the file being recognised as already here', async () => {
+  it('does not stop the file being recognized as already here', async () => {
     await db.rides.put(here);
     const r = await importFiles([fileOf('a.fit', ride)], () => {});
     expect(r).toMatchObject({ added: 0, already: 1 });

@@ -76,7 +76,7 @@ export function LapsTable({ intervals, ftp, lthr, hrZones = HR_ZONES, powerZones
           );
         })}
       </table>
-      <p class="faint small" style="margin-top:8px"><span class="wide-only">Each bar is the lap's average {byW ? 'power' : 'heart rate'}, coloured by its zone; the upright tick marks {byW ? 'your FTP' : 'your threshold heart rate'}, and the figure is the lap as a share of it.</span><span class="narrow-only">The square is the lap's zone, in the colours of Time in zone above; the figure is its average {byW ? `power as a share of your FTP (${ftp} W)` : `heart rate as a share of your threshold heart rate (${lthr} bpm)`}.</span>{names ? '' : ' Labels such as "Work" and "Recovery" are Intervals.icu\'s guess from the recording.'}</p>
+      <p class="faint small" style="margin-top:8px"><span class="wide-only">Each bar is the lap's average {byW ? 'power' : 'heart rate'}, colored by its zone; the upright tick marks {byW ? 'your FTP' : 'your threshold heart rate'}, and the figure is the lap as a share of it.</span><span class="narrow-only">The square is the lap's zone, in the colors of Time in zone above; the figure is its average {byW ? `power as a share of your FTP (${ftp} W)` : `heart rate as a share of your threshold heart rate (${lthr} bpm)`}.</span>{names ? '' : ' Labels such as "Work" and "Recovery" are Intervals.icu\'s guess from the recording.'}</p>
     </>
   );
 }

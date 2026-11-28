@@ -65,7 +65,7 @@ describe('the planned target (C2)', () => {
     const t = targetBands({ measure: 'watts', analysis: a, free: FREE }) as { bands: Array<{ start: number; low: number }> };
     expect(t.bands.find((b) => b.start === 600)!.low).toBe(220);
   });
-  it('greyed, with one plain reason, when a device recording\'s laps do not line up', () => {
+  it('grayed, with one plain reason, when a device recording\'s laps do not line up', () => {
     const a = analyseRide(workout, profile, 'power', time, watts, hr, [{ start: 0, end: total }]);
     const t = targetBands({ measure: 'watts', analysis: a, free: FREE });
     expect(t && 'unavailable' in t && t.unavailable).toMatch(/don’t line up/);

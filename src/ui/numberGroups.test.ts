@@ -76,7 +76,7 @@ describe('Numbers as compact cells', () => {
     const cells = groupNumbers(activityNumbers(full('ride'), profile)).flatMap((g) => g.cells);
     expect(cells.find((c) => c.label === 'Distance')!.explain).toBeUndefined();
     expect(cells.find((c) => c.label === 'Max heart rate')!.explain).toBeUndefined();
-    expect(cells.find((c) => c.label === 'Moving time')!.explain).toBe('Time pedalling, stops excluded');
+    expect(cells.find((c) => c.label === 'Moving time')!.explain).toBe('Time pedaling, stops excluded');
   });
 
   it('two across on a phone, three wider; a wide cell never starts in the last column', () => {

@@ -63,7 +63,7 @@ describe('which rides, and the player’s choice', () => {
     expect(chooseBreathMode([], { ve: { value: 40, from: 's', kind: 'breath' } }).mode).toBe('breath-self');
     expect(chooseBreathMode([trainer], {}).mode).toBeUndefined();
   });
-  it('Breathing appears only with a strap connected, and is greyed with its reason when it can’t be used', () => {
+  it('Breathing appears only with a strap connected, and is grayed with its reason when it can’t be used', () => {
     expect(playerSrc).toMatch(/strapOn && !workout\.test && <button[^>]*disabled=\{!!whyNotBreath\}/);
     expect(playerSrc).toMatch(/profile\.preferBreath && strapOn/);
     expect(settingsSrc).toMatch(/breathZones\(p\) && <div class="field"><label>In the ride player, start on/);
@@ -82,7 +82,7 @@ describe('which rides, and the player’s choice', () => {
 
 describe('the trainer follows the breathing', () => {
   const step: BreathStep = { seconds: 900, noFloor: false, zone: 3, low: 70, high: 78, plannedWatts: 220, hrHigh: 165 };
-  it('starts at learned watts, else a neighbour’s scaled, else the planned watts', () => {
+  it('starts at learned watts, else a neighbor’s scaled, else the planned watts', () => {
     expect(breathStartWatts({ 3: { watts: 231, at: 'x', n: 2 } }, 3, 220)).toEqual({ watts: 230, learned: true });
     expect(breathStartWatts({ 2: { watts: 200, at: 'x', n: 2 } }, 3, 220).watts).toBe(230);
     expect(breathStartWatts({}, 3, 222)).toEqual({ watts: 220, learned: false });

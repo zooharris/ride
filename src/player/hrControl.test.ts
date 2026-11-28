@@ -130,7 +130,7 @@ describe('the learned table', () => {
     expect(hrLearns({ ...st, inSince: undefined }, z2, 2400)).toBe(false);
     expect(hrLearns(st, { ...z2, seconds: 240 }, 240)).toBe(false);
   });
-  it('starts a step from its own zone, a neighbour scaled, the FTP, or 90 W', () => {
+  it('starts a step from its own zone, a neighbor scaled, the FTP, or 90 W', () => {
     const table: HrPowerTable = { 2: { watts: 140, at: '', n: 3 } };
     expect(startWatts(table, 2, noFtp)).toEqual({ watts: 140, learned: true });
     expect(startWatts(table, 3, noFtp).watts).toBe(160); // 140 × 1.15

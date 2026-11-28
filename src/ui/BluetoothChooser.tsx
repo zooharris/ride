@@ -50,7 +50,7 @@ function BluetoothProblemSheet({ problem, onClose }: { problem: BluetoothProblem
       ? `To reach your trainer and sensors, ${APP_SHORT_NAME} needs your permission. Open the Settings app on ${thisDevice()}, find ${APP_SHORT_NAME} in the list of apps, turn Bluetooth on there, then come back and try again.`
       : `Allow ${APP_SHORT_NAME} to use Bluetooth in this device's settings, then try again.`]
     : problem === 'off'
-      ? ['Bluetooth is turned off', `Turn Bluetooth on in the Settings app${ios ? ` on ${thisDevice()}` : ''} (not only in Control Centre, which pauses it rather than turning it on), then try again.`]
+      ? ['Bluetooth is turned off', `Turn Bluetooth on in the Settings app${ios ? ` on ${thisDevice()}` : ''} (not only in Control Center, which pauses it rather than turning it on), then try again.`]
       : ['Bluetooth isn\'t available here', `${thisDevice().replace(/^t/, 'T')} has no Bluetooth that ${APP_SHORT_NAME} can use.`];
   return (
     <div class="bt-back" onClick={onClose}>

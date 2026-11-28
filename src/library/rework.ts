@@ -71,7 +71,7 @@ function hardRework(w: Workout, p: Exclude<Pattern, 'easy-waves'>): Workout | un
     const a = Math.round((effort.seconds * 0.6) / 30) * 30, b = effort.seconds - a;
     out = [{ ...ms.set, steps: [
       { kind: 'step', seconds: a, ...range(pair[0]), label: `${label}, settle`, cues: own.length ? own : [cue(`Settle into ${word}: smooth and steady.`)] },
-      { kind: 'step', seconds: b, ...range(pair[1]), label: `${label}, lift`, cues: [cue(`Lift it a notch for the last part. Same smooth pedalling, just more pressure.`), { at: -Math.min(60, Math.round(b / 3)), text: 'Nearly there. Hold it to the end.', kind: 'hard' as const, rep: 'last' as const }] },
+      { kind: 'step', seconds: b, ...range(pair[1]), label: `${label}, lift`, cues: [cue(`Lift it a notch for the last part. Same smooth pedaling, just more pressure.`), { at: -Math.min(60, Math.round(b / 3)), text: 'Nearly there. Hold it to the end.', kind: 'hard' as const, rep: 'last' as const }] },
       rest,
     ] }];
     REWORKED[w.id] = `${n} × ${Math.round(effort.seconds / 60)} min of ${word}, each now ${Math.round(a / 60 * 10) / 10} min at ${Math.round(pair[0] * 100)}% then ${Math.round(b / 60 * 10) / 10} min at ${Math.round(pair[1] * 100)}%`;

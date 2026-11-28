@@ -47,7 +47,7 @@ export function phoneFaults({ room, side }: { room: Room; side: boolean }): stri
   }
   // On its side: no farther from one edge than the other, and the side margins not taken twice.
   if (side) {
-    if (Math.abs(top - (H - low)) > 10) out.push(`off centre: ${Math.round(top)}px above, ${Math.round(H - low)}px below`);
+    if (Math.abs(top - (H - low)) > 10) out.push(`off center: ${Math.round(top)}px above, ${Math.round(H - low)}px below`);
     const page = [...document.querySelectorAll('.rp-page, .pp')].find(seen);
     if (page && page.getBoundingClientRect().left > room.l + 1) out.push(`the side margin is taken twice (${Math.round(page.getBoundingClientRect().left)}px)`);
   }

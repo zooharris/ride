@@ -150,6 +150,7 @@ function ZonesPage({ L }: { L: LabData }) {
   const pLadder = ridePowerZones(L.profile), hLadder = rideHrZones(L.profile), lthr = L.profile.lthr ?? 0;
   const pTops = pLadder.slice(0, -1).map((z) => z.high), pTopsW = pTops.map((t) => t * ftp0), hTopsB = hLadder.slice(0, -1).map((z) => z.high * lthr);
   const matrix = useMemo(() => (hasPower && ftp0 > 0 && lthr > 0 ? zoneMatrix(grid, pTopsW, hTopsB) : []), [grid, ftp0, lthr, hasPower]);
+  const hCols = hLadder.map((_, hz) => hz).filter((hz) => matrix.some((row) => (row[hz] ?? 0) >= 30));
   const paired = matrix.reduce((t, r) => t + r.reduce((x, y) => x + y, 0), 0);
   const expectedHr = (pz: number) => Math.min(pz, hLadder.length - 1);
   // The disagreement worth naming: a power zone from endurance to threshold, with at least ZONE_ROW_MIN in it, where a single
@@ -227,24 +228,24 @@ function ZonesPage({ L }: { L: LabData }) {
               </div>); })}
           </div>
           {plannedAll > 0
-            ? <Legend items={[{ name: 'The share you rode', color: C.end, kind: 'dot' }, { name: 'The share your calendar asked for (white tick)', color: C.white, kind: 'block' }, { name: `${SHARE_GAP} points apart or more`, color: C.vo2 }]} />
+            ? <Legend items={[{ name: 'The share you rode', color: C.end, kind: 'dot' }, { name: 'The share your calendar asked for (the tick)', color: C.white, kind: 'block' }, { name: `${SHARE_GAP} points apart or more`, color: C.vo2 }]} />
             : <p class="lb-note" style="margin:4px 0 0">Nothing was on your calendar for these weeks, so there is no plan to measure against.</p>}
         </div>}
 
         {hasPower && <div class="lc-deep lc-vs">
           <h3 class="lc-sub">3 · Are my zones right? <em>{chosenLabel}, your power zones against your heart-rate zones on the same seconds</em></h3>
           {paired < ZONE_ROW_MIN ? <p class="lb-note" style="margin:0">{L.building ? 'Your rides are still being read second by second. ' : ''}This needs at least half an hour of riding with both power and heart rate in the weeks measured, read second by second{ftp0 > 0 && lthr > 0 ? '' : ', and your FTP and threshold heart rate set'}.</p> : <div class="zn-right">
-            <div class="zn-matrix" role="table" aria-label="Share of the time in each heart-rate zone, for each power zone" style={`grid-template-columns: minmax(118px, 1.5fr) repeat(${hLadder.length}, minmax(0, 1fr))`}>
-              <span />{hLadder.map((_, hz) => <b key={hz} class="zn-col">Heart Z{hz + 1}</b>)}
+            <div class="zn-matrix" role="table" aria-label="Share of the time in each heart-rate zone, for each power zone" style={`grid-template-columns: minmax(96px, 1.4fr) repeat(${hCols.length}, minmax(0, 1fr))`}>
+              <span />{hCols.map((hz) => <b key={hz} class="zn-col">Heart Z{hz + 1}</b>)}
               {matrix.map((row, pz) => { const tot = row.reduce((x, y) => x + y, 0); if (tot < 60) return null; return [
                 <b key={`n${pz}`} class="zn-rowname"><i class="sc-key" style={`background:${ZC[pz]}`} /><span>Power Z{pz + 1}<small>{mins(tot)}</small></span></b>,
-                ...row.map((sec, hz) => { const share = sec / tot, is = off && off.pz === pz && off.hz === hz, exp = hz === expectedHr(pz); return <span key={`${pz}-${hz}`} role="cell" class={`zn-cell${exp ? ' exp' : ''}${is ? ' off' : ''}`} style={is ? '' : `background:color-mix(in srgb, ${HZC[hz]} ${Math.round(share * 85)}%, transparent)`}>{share >= 0.005 ? `${Math.round(share * 100)}%` : '·'}</span>; }),
+                ...hCols.map((hz) => { const sec = row[hz] ?? 0, share = sec / tot, is = off && off.pz === pz && off.hz === hz, exp = hz === expectedHr(pz); return <span key={`${pz}-${hz}`} role="cell" class={`zn-cell${exp ? ' exp' : ''}${is ? ' off' : ''}`} style={is ? '' : `background:color-mix(in srgb, ${HZC[hz]} ${Math.round(share * 85)}%, transparent)`}>{share >= 0.005 ? `${Math.round(share * 100)}%` : '·'}</span>; }),
               ]; })}
             </div>
             <aside class="lc-read">
               {off ? <>
                 <div class="zn-find">In power zone {off.pz + 1} your heart is in zone {off.hz + 1} for <b>{Math.round(off.share * 100)}%</b> of the time.</div>
-                <p>When zones are well placed, a power zone's time sits mostly in the heart-rate zone of the same number (the outlined cells). Here it does not: {off.hz > expectedHr(off.pz) ? `either the top of heart-rate zone ${off.hz} is set a little low, or your heart rate climbs late in long rides` : `either the top of heart-rate zone ${off.hz + 1} is set a little high, or the top of power zone ${off.pz + 1} is`}.</p>
+                <p>When zones are well placed, a power zone's time sits mostly in the heart-rate zone of the same number (the outlined cells). Here it does not. {off.hz > expectedHr(off.pz) ? 'Your heart ran higher than this power zone expects: either your heart-rate zones are set too low for you, or your heart rate climbs late in long rides.' : 'Your heart ran lower than this power zone expects: either your heart-rate zones are set too high for you, or your time in this zone came in short bursts that your heart had no time to answer.'}{hCols.length < hLadder.length ? ` Heart-rate zones ${hLadder.map((_, hz) => hz).filter((hz) => !hCols.includes(hz)).map((hz) => hz + 1).join(', ')} held no time in these weeks and are left out of the table.` : ''}</p>
               </> : <>
                 <div class="zn-find">Your power zones and your heart-rate zones agree.</div>
                 <p>From endurance to threshold, each power zone's time sits mostly in the heart-rate zone of the same number (the outlined cells). No other heart-rate zone holds a third of any power zone's time.</p>
@@ -269,7 +270,7 @@ function ZonesPage({ L }: { L: LabData }) {
           </div>
           {basis === 'breath' ? <p class="lb-note" style="margin:0">Switch to Power or Heart rate to see the rides behind this time.</p> : zRides.length === 0 ? <p class="lb-note" style="margin:0">No riding in this zone in the weeks measured.</p> : <div class="zn-table"><table>
             <thead><tr><th>Ride</th><th>Date</th><th class="r">In zone {zs + 1}</th>{basis === 'power' && <><th class="r">Longest stretch</th><th class="r">Average there</th><th class="r">Heart rate</th></>}</tr></thead>
-            <tbody>{zRides.slice(0, 8).map((x) => <tr key={x.r.id}><td><a href={`#/rides/${x.r.id}`}>{x.r.name}</a></td><td>{short(x.r.date)}</td><td class="r num"><b>{mins(x.secs)}</b></td>{basis === 'power' && <><td class="r num">{x.stretch ? mins(x.stretch) : '–'}</td><td class="r num">{x.watts ? `${Math.round(x.watts)} W` : '–'}</td><td class="r num">{x.hr ? `${Math.round(x.hr)} bpm` : '–'}</td></>}</tr>)}</tbody>
+            <tbody>{zRides.slice(0, 8).map((x) => <tr key={x.r.id}><td><a href={`#/rides/${x.r.id}`}>{x.r.name}</a></td><td style="white-space:nowrap">{short(x.r.date)}</td><td class="r num"><b>{mins(x.secs)}</b></td>{basis === 'power' && <><td class="r num">{x.stretch ? mins(x.stretch) : '–'}</td><td class="r num">{x.watts ? `${Math.round(x.watts)} W` : '–'}</td><td class="r num">{x.hr ? `${Math.round(x.hr)} bpm` : '–'}</td></>}</tr>)}</tbody>
           </table></div>}
           {basis === 'power' && <p class="lb-note" style="margin:0">{zRides.length > 8 ? `The eight rides with the most time here, of ${zRides.length}. ` : ''}A stretch is unbroken while power, averaged over {RUN_SMOOTH} seconds, stays in the zone. It is shown for rides read with your zones as they are set now.</p>}
         </div>
@@ -277,7 +278,7 @@ function ZonesPage({ L }: { L: LabData }) {
     >
       <div class="zn-measure">
         <div><b>Measuring: <span>{chosenLabel || 'no weeks'}</span></b><small>One choice of weeks for the whole page: the gold bracket on the grid, the plan below, and the rides behind each zone.</small></div>
-        <div class="seg lc-seg" style="margin:0" role="radiogroup" aria-label="How many weeks to measure">{([1, 4, 8, 0] as const).map((n) => <button key={n} role="radio" aria-checked={span === n} class={span === n ? 'on' : ''} onClick={() => setSpan(n)}>{n === 0 ? 'The whole period' : n === 1 ? 'That week' : `${n} weeks to it`}</button>)}</div>
+        <div class="seg lc-seg" style="margin:0" role="radiogroup" aria-label="How many weeks to measure">{([1, 4, 8, 0] as const).map((n) => <button key={n} role="radio" aria-checked={span === n} class={span === n ? 'on' : ''} onClick={() => setSpan(n)}>{n === 0 ? 'Whole period' : n === 1 ? '1 week' : `${n} weeks`}</button>)}</div>
       </div>
       <div class="zn-head">
         <h3 class="lc-sub">1 · Where my time goes</h3>
@@ -315,12 +316,12 @@ function ZonesPage({ L }: { L: LabData }) {
           })()}
           {side > 0 && <text class="sc-title" x={padL + pw + 12} y={padT - 12}>Added up</text>}
           {!fine && <line x1={padL} x2={padL + pw} y1={Y(1)} y2={Y(1)} stroke={C.white} stroke-width="1.4" />}
-          <text class="sc-lab" x={padL + 5} y={Y(1) - 4} style="fill:var(--ink);font-weight:600">{basis === 'power' ? `FTP${ftp ? ` · ${ftp} W` : ''}` : basis === 'hr' ? `Threshold${L.profile.lthr ? ` · ${L.profile.lthr} bpm` : ''}` : `FTP${ftp ? ` · ${ftp} W` : ''}`}</text>
-          {nz > 2 && <>{!fine && <line x1={padL} x2={padL + pw} y1={Y(top(1))} y2={Y(top(1))} stroke={C.white} stroke-width="1" opacity="0.7" />}<text class="sc-lab" x={padL + 5} y={Y(top(1)) - 4}>{basis === 'breath' ? `Second threshold · ${Math.round(bNow.v2)} W` : 'Top of endurance'}</text></>}
+          <text class="sc-lab sc-halo" x={padL + 5} y={Y(1) - 7} style="fill:var(--ink);font-weight:600">{basis === 'power' ? `FTP${ftp ? ` · ${ftp} W` : ''}` : basis === 'hr' ? `Threshold${L.profile.lthr ? ` · ${L.profile.lthr} bpm` : ''}` : `FTP${ftp ? ` · ${ftp} W` : ''}`}</text>
+          {nz > 2 && <>{!fine && <line x1={padL} x2={padL + pw} y1={Y(top(1))} y2={Y(top(1))} stroke={C.white} stroke-width="1" opacity="0.7" />}<text class="sc-lab sc-halo" x={padL + 5} y={Y(top(1)) - 6}>{basis === 'breath' ? `Second threshold · ${Math.round(bNow.v2)} W` : 'Top of endurance'}</text></>}
           <rect x={padL + first * cw} width={Math.max(2, (last - first + 1) * cw)} y={padT - 3} height={ph + 6} rx="5" fill="none" stroke={C.gold} stroke-width="1.8" />
           <text class="sc-lab" x={Math.min(padL + pw - 4, padL + (last + 1) * cw)} y={padT - 9} text-anchor="end" style={`fill:${C.gold};font-weight:600`}>{chosenLabel}</text>
           {weeks.map((wk, k) => k % Math.max(1, Math.ceil(weeks.length / Math.max(3, Math.floor(pw / 62)))) === 0 && <text key={k} class="sc-num" x={padL + (k + 0.5) * cw} y={H - 6} text-anchor="middle">{short(wk.start)}</text>)}
-          {at != null && <rect x={padL + at * cw} width={cw} y={padT} height={ph} fill="none" stroke={C.white} stroke-width="1" />}
+          {at != null && <rect x={padL + at * cw} width={cw} y={padT} height={ph} fill="none" stroke="var(--ink-3)" stroke-width="1" stroke-dasharray="3 3" />}
         </svg>
       </div>
       <div class="lc-chips">

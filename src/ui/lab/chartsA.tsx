@@ -129,8 +129,8 @@ export const fitnessChart: LabChart = {
 const durWords = (s: number) => (s < 60 ? `${s} seconds` : s === 60 ? '1 minute' : s < 3600 ? `${s / 60} minutes` : s === 3600 ? '1 hour' : `${s / 3600} hours`);
 /** The kinds of effort along the curve, by length: general names, the same for every rider. */
 const EFFORT_BANDS = [
-  { x0: 1, x1: 15, label: 'Sprint', color: C.sprint }, { x0: 15, x1: 120, label: 'Short and hard', color: C.vo2 }, { x0: 120, x1: 480, label: 'VO2max', color: C.thr },
-  { x0: 480, x1: 2400, label: 'Threshold', color: C.tempo }, { x0: 2400, x1: 7200, label: 'Endurance', color: C.end },
+  { x0: 1, x1: 15, label: 'Sprint', color: C.sprint }, { x0: 15, x1: 120, label: 'Short and hard', short: 'Short', color: C.vo2 }, { x0: 120, x1: 480, label: 'VO2max', short: 'VO2', color: C.thr },
+  { x0: 480, x1: 2400, label: 'Threshold', short: 'Thr', color: C.tempo }, { x0: 2400, x1: 7200, label: 'Endurance', short: 'End', color: C.end },
 ];
 const CURVE_STOPS: Array<[number, string]> = [[1, C.sprint], [8, C.sprint], [45, C.vo2], [240, C.thr], [1100, C.tempo], [4200, C.end], [7200, C.end]];
 
@@ -158,7 +158,7 @@ function Recency({ when, to, from }: { when: string[]; to: string; from: string 
           const age = dayN(c.d, to), fresh = 1 - Math.min(1, age / span), wk = Math.round(age / 7);
           const wide = X(b) - X(a);
           return <g key={c.sec}><rect x={X(a) + 1.5} width={Math.max(2, wide - 3)} y={16} height={24} rx="6" fill={C.gold} opacity={0.14 + 0.8 * fresh} /><title>{`${CURVE_LABELS[c.k]}: set ${short(c.d)}`}</title>
-            {wide > 34 && <text class="sc-num" x={(X(a) + X(b)) / 2} y={32} text-anchor="middle" style={`fill:${fresh > 0.55 ? '#14100A' : 'var(--ink)'};font-weight:600`}>{wk < 1 ? 'this week' : `${wk} wk`}</text>}</g>;
+            {wide > 30 && <text class="sc-num" x={(X(a) + X(b)) / 2} y={32} text-anchor="middle" style={`fill:${fresh > 0.55 ? '#14100A' : 'var(--ink)'};font-weight:600`}>{wk < 1 ? (wide > 58 ? 'this week' : 'now') : `${wk} wk`}</text>}</g>;
         })}
       </svg>
     </div>

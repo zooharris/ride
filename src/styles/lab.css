@@ -357,7 +357,7 @@ svg .lc-day { cursor: pointer; }
   .lc-deep .lc-big, .lc-big { font-size: 24px; }
 }
 @media (min-width: 620px) {
-  .lc-read { position: sticky; top: calc(8px + env(safe-area-inset-top, 0px)); align-self: start; max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); overflow-y: auto; }
+  .lc-read { position: sticky; top: calc(8px + var(--safe-t)); align-self: start; max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); overflow-y: auto; }
 }
 
 /* Seen in Apple's simulators (28 Nov 2026): the Lab's opening words sat hard against its title; a workout's subtitle
@@ -431,7 +431,8 @@ svg .lc-day { cursor: pointer; }
  */
 @media (min-width: 700px) and (max-width: 1099px), (min-width: 700px) and (max-height: 540px) {
   :root { --rail-w: 78px; }
-  .nav { padding: calc(10px + var(--safe-t)) 6px 10px calc(6px + env(safe-area-inset-left, 0px)); width: calc(var(--rail-w) + env(safe-area-inset-left, 0px)); gap: 0; overflow-y: auto; scrollbar-width: none; }
+  /* The page already keeps clear of the notch at each side (the body's own padding): the strip must not allow for it a second time (29 Nov 2026). */
+  .nav { padding: calc(10px + var(--safe-t)) 6px 10px 6px; width: var(--rail-w); gap: 0; overflow-y: auto; scrollbar-width: none; }
   .nav .brand, .nav .side, .nav .side-foot, .nav .nav-sep { display: none; }
   .nav a { flex-direction: column; justify-content: center; gap: 3px; padding: 8px 2px; font-size: 10.5px; line-height: 1.15; text-align: center; }
   .nav a svg { width: 21px; height: 21px; }
@@ -441,7 +442,7 @@ svg .lc-day { cursor: pointer; }
 @media (min-width: 700px) and (max-height: 540px) {
   .nav a { padding: 5px 2px; font-size: 9.5px; }
   .nav a svg { width: 18px; height: 18px; }
-  .main { padding-top: calc(20px + var(--safe-t)); padding-left: 20px; padding-right: calc(20px + env(safe-area-inset-right, 0px)); }
+  .main { padding-top: calc(20px + var(--safe-t)); padding-left: 20px; padding-right: 20px; }
   .page-head { margin-top: -20px; padding-top: 12px; padding-bottom: 8px; }
 }
 /* One rule for how wide a page may grow, on every page (it was 1040 for most and wider for a few). */
@@ -539,3 +540,17 @@ svg .lc-day { cursor: pointer; }
 /* On a family's list: the designed page for the same subject (28 Nov 2026). */
 .lb-built { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; padding: 12px 14px; margin: 0 0 14px; border: 1.5px solid var(--accent); border-radius: 14px; background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .lb-built span { font-weight: 600; } .lb-built small { color: var(--ink-2); font-size: 12.5px; flex-basis: 100%; }
+
+/* Wide rows fit the panel they are in, not the screen (29 Nov 2026): a phone on its side has a wide screen and, with the
+   menu down the left, a narrow page, and these rows ran off its edge. */
+.lc-deep { container-type: inline-size; container-name: deep; }
+@container deep (max-width: 680px) {
+  .lc-body { grid-template-columns: minmax(0, 1fr) !important; }
+  .lc-vsrow { grid-template-columns: minmax(0, 1fr) 64px 64px 64px; gap: 6px; font-size: 12.5px; }
+  .lc-vsname { white-space: normal; } .lc-vsbar { grid-column: 1 / -1; order: 5; } .lc-vsrow.head span:nth-child(2) { display: none; } .lc-vsrow small { display: block; }
+  .wp-row { grid-template-columns: 46px repeat(3, minmax(0, 1fr)); gap: 8px; } .wp-bar, .wp-row.head span:nth-child(2) { display: none; } .wp-row small { display: block; } .wp-row.head b { font-size: 11px; }
+  .zn-right { grid-template-columns: minmax(0, 1fr); }
+}
+@container deep (max-width: 460px) { .zn-matrix { font-size: 12px; gap: 3px; } .zn-col { font-size: 10px; } .zn-cell { padding: 10px 0; } .zn-rowname { white-space: normal; font-size: 12.5px; } }
+.zn-cell { min-width: 0; overflow: hidden; }
+.sc-halo { paint-order: stroke; stroke: var(--lc-card); stroke-width: 4px; stroke-linejoin: round; }

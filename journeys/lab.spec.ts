@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { go, looksRight, setUp } from './rider';
+import { go, looksRight, makePlan, setUp } from './rider';
 
 /**
  * The Lab (27 Nov 2026): the front page with its families, search, pins and the opening choice; a family's full list;
@@ -148,4 +148,21 @@ test('the Lab\'s charts for a new rider: every tile an empty frame with its reas
   await expect(page.locator('.lb-tile.wait')).toHaveCount(TILES);
   await expect(page.locator('.lb-tile-pic path, .lb-tile-pic rect, .lb-tile-pic circle')).toHaveCount(0);
   await looksRight(s, info, 'The Lab, charts, a new rider');
+});
+
+test('a phone turned on its side: no Lab page runs off the edge of the screen', async ({ page }, info) => {
+  test.skip(!info.project.name.startsWith('phone'), 'a phone on its side');
+  test.setTimeout(240_000);
+  const s = await setUp(page, 'power');
+  await makePlan(page);
+  // An iPhone held sideways: wide and short, with the menu in a strip down the left, and the room the notch and the
+  // home bar take at each end, which a desktop browser does not have.
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.addStyleTag({ content: ':root{--safe-l:47px;--safe-r:47px}' });
+  for (const id of ['#/lab', '#/lab/zones', ...CHARTS.filter((c) => c !== 'breathing').map((c) => `#/lab/chart/${c}`), '#/lab/chart/key', '#/lab/chart/tests', '#/insights', '#/library', '#/settings', '#/plan']) {
+    await go(page, id);
+    await page.addStyleTag({ content: ':root{--safe-l:47px;--safe-r:47px}' });
+    await page.waitForTimeout(500);
+    await looksRight(s, info, `Sideways, ${id}`);
+  }
 });

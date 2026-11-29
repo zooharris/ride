@@ -4,7 +4,7 @@ import type { Profile, Ride, UnsureNumber } from '../../engine/types';
 import { notify } from '../store';
 import { StackedLogo } from '../Brand';
 import { NumberBox } from '../NumberBox';
-import { TAGLINE } from '../../appName';
+import { COPYRIGHT, TAGLINE } from '../../appName';
 import { applyAthleteNumbers, fetchRides, testConnection, type AthleteNumbers, type IntervalsCredentials } from '../../sync/intervals';
 import { syncAll } from '../../sync/syncService';
 import { backupSummaryOf, fetchAutoBackup, restoreBackup, restoreBackupFile } from '../../data/backup';
@@ -379,6 +379,7 @@ export function Onboarding() {
         </div>
       )}
       <p class="faint small ob-foot">Your data stays on {appKind() ? thisDevice() : 'this device'}. {APP_SHORT_NAME} contacts another service only when you connect it.</p>
+      <p class="faint small copyright" style="text-align:center;margin:22px 0 0">{COPYRIGHT}</p>
     </main>
   );
 }

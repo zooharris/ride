@@ -15,7 +15,7 @@ import { CHAR, SERVICE } from './player/ble/gatt';
  * use one interface for both.
  */
 /** How the Mac app's own download of a newer version stands. */
-export interface MacUpdate { state: 'idle' | 'starting' | 'downloading' | 'checking' | 'done' | 'failed'; name?: string; received?: number; total?: number; why?: string; already?: boolean }
+export interface MacUpdate { state: 'idle' | 'starting' | 'downloading' | 'checking' | 'done' | 'failed' | 'installing' | 'restarting'; name?: string; received?: number; total?: number; why?: string; already?: boolean; /** The app can put the newer one in its own place and start it (28 Nov 2026). */ canInstall?: boolean; /** Why it could not, after trying: the disk image is offered instead. */ installWhy?: string }
 
 interface AppSide {
   kind: 'mac' | 'ios';
@@ -33,6 +33,7 @@ interface AppSide {
   updateStart?(): Promise<boolean>;
   updateCancel?(): Promise<boolean>;
   updateOpen?(): Promise<boolean>;
+  updateInstall?(): Promise<boolean>;
   onUpdate?(fn: (s: MacUpdate) => void): void;
   /** Mac: open the full list of the engine's (Chromium's) licences in the rider's browser. */
   openEngineNotices?(): Promise<boolean>;
@@ -164,6 +165,7 @@ export const appUpdate = {
   start: async (): Promise<void> => { wireUpdate(); await side()?.updateStart?.(); },
   cancel: async (): Promise<void> => { await side()?.updateCancel?.(); },
   open: async (): Promise<boolean> => (await side()?.updateOpen?.()) ?? false,
+  install: async (): Promise<boolean> => (await side()?.updateInstall?.()) ?? false,
 };
 
 /** Where the web version is published, and where the newest file of the Mac app is always found. */

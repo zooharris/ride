@@ -44,11 +44,13 @@ function why(e) {
  * quit(): closes the app (after the downloaded file is opened, so it can be replaced);
  * openPath(p): opens a file as the Finder would; test: the app's own tests may name another place to ask.
  */
-function createUpdater({ net, folder, send, openPath, quit, test = {} }) {
+function createUpdater({ net, folder, send, openPath, quit, installer, test = {} }) {
   let current = { state: 'idle' };
   let busy = false;
   let ctl = null;
   const set = (s) => { current = s; try { send(s); } catch { /* no window to tell */ } };
+  // Whether this app can put the newer one in its own place (28 Nov 2026); when it cannot, the disk image is shown as before.
+  const self = () => (installer && installer.can() ? { canInstall: true } : {});
   const allowed = (url) => (test.latest ? true : typeof url === 'string' && url.startsWith(FROM));
 
   async function start() {
@@ -72,7 +74,7 @@ function createUpdater({ net, folder, send, openPath, quit, test = {} }) {
       const base = baseName(info && info.number);
       // Already downloaded, whole: nothing to fetch again.
       if (info && info.size && info.number && exists(base) && fs.statSync(path.join(dir, base)).size === info.size) {
-        set({ state: 'done', name: base, received: info.size, total: info.size, already: true });
+        set({ state: 'done', name: base, received: info.size, total: info.size, already: true, ...self() });
         return current;
       }
       const name = freeName(base, exists);
@@ -100,7 +102,7 @@ function createUpdater({ net, folder, send, openPath, quit, test = {} }) {
       if (info && info.sha256 && hash.digest('hex') !== info.sha256) throw new Error('the file that arrived was not the one published');
       fs.renameSync(tmp, path.join(dir, name));
       tmp = null;
-      set({ state: 'done', name, received, total: received });
+      set({ state: 'done', name, received, total: received, ...self() });
     } catch (e) {
       try { if (out) out.destroy(); } catch { /* already closed */ }
       set(signal.aborted ? { state: 'idle' } : { state: 'failed', why: why(e) });
@@ -111,9 +113,34 @@ function createUpdater({ net, folder, send, openPath, quit, test = {} }) {
     return current;
   }
 
+  /**
+   * Put the downloaded app in this one's place and start it (28 Nov 2026). The app closes only once the newer one is
+   * copied beside it and checked; if anything fails before that, nothing has changed and the banner says why, with
+   * the disk image still on offer.
+   */
+  async function install() {
+    if (busy || current.state !== 'done' || !current.name || !installer || !installer.can()) return false;
+    const was = current;
+    const p = path.join(folder(), current.name);
+    if (!fs.existsSync(p)) { set({ state: 'failed', why: 'the downloaded file is no longer in your Downloads folder' }); return false; }
+    busy = true;
+    set({ ...was, state: 'installing' });
+    try {
+      await installer.install(p);
+      set({ ...was, state: 'restarting' });
+      if (quit) setTimeout(quit, 400);
+      return true;
+    } catch (e) {
+      const { canInstall, ...rest } = was;
+      set({ ...rest, installWhy: String((e && e.message) || e) });
+      return false;
+    } finally { busy = false; }
+  }
+
   return {
     state: () => current,
     start,
+    install,
     cancel: () => { if (busy && ctl) ctl.abort(); return true; },
     /**
      * Open the downloaded file, as a double-click in the Finder would, then close this app (26 Nov 2026): a running

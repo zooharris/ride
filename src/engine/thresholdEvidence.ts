@@ -54,6 +54,9 @@ export interface TestInput {
   /** Part A1: the ramp's judgement, in the witnesses' own lines, and (A3) what its FTP was built from. */
   judgeLines?: string[];
   ftpBasis?: string;
+  /** What the rider answered on the test's own page about its zones and its second breathing threshold (28 Nov 2026). */
+  zonesAction?: 'applied' | 'kept';
+  vt2Action?: 'set' | 'kept';
 }
 
 export interface ThresholdEvidence {

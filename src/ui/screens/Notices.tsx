@@ -1,3 +1,4 @@
+import { COPYRIGHT } from '../../appName';
 import { useEffect, useState } from 'preact/hooks';
 import { PageHead } from '../PageHead';
 import { appKind, appNotices } from '../../shell';
@@ -25,6 +26,7 @@ export function Notices() {
       <PageHead help="settings" back={{ label: 'Settings', href: '#/settings' }} title="Open-source notices" />
       <p class="prose" style="margin-top:0">Antogo is built with open-source software, each part under its own license. These are the notices and licenses that come with them.</p>
       {kind === 'mac' && appNotices.canOpenEngine() && <p class="small"><button class="btn sm" onClick={() => { void appNotices.openEngine(); }}>Open the full list of Chromium's licenses</button> <span class="faint">· the engine inside the Mac app; it opens in your browser</span></p>}
+      <p class="small" style="margin:0 0 12px">Antogo itself: {COPYRIGHT}</p>
       <pre class="notices-text">{text ?? 'Reading…'}</pre>
     </div>
   );

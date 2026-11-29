@@ -446,3 +446,17 @@ svg .lc-day { cursor: pointer; }
 }
 /* One rule for how wide a page may grow, on every page (it was 1040 for most and wider for a few). */
 @media (min-width: 700px) { .main { max-width: 1280px; } }
+
+/* The thresholds in one place, at the top of Settings' thresholds (28 Nov 2026). */
+.th-sum { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; margin: 0 0 16px; background: var(--card, transparent); }
+.th-row { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(88px, auto) minmax(0, 1.6fr); gap: 4px 16px; align-items: baseline; width: 100%; padding: 11px 14px; border: 0; border-top: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.th-row:first-child { border-top: 0; }
+.th-row:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.th-name { font-size: 14px; color: var(--ink-2); }
+.th-val { font-size: 17px; font-weight: 650; white-space: nowrap; }
+.th-val.none { font-size: 14px; font-weight: 400; color: var(--ink-3); }
+.th-from { font-size: 13px; color: var(--ink-3); text-align: right; }
+@media (max-width: 619px) {
+  .th-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .th-from { grid-column: 1 / -1; text-align: left; }
+}

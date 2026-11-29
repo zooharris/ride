@@ -19,6 +19,7 @@ import { durationWords, noteSignature, type CoachContext } from '../../coach/cla
 import { runBandText } from '../../engine/run';
 import { CoachPanel } from '../CoachPanel';
 import { FtpCheckPanel } from '../FtpCheckPanel';
+import { BreathNoticePanel } from '../ThresholdStatus';
 import { FitnessChart, RangePicker, valueDaysAgo, type RangeKey } from '../FitnessChart';
 import { ReadinessDial, Sparkline, WeekStrip } from '../Glance';
 import { lastPlannedDate, projectFitness, weekSummary } from '../week';
@@ -323,6 +324,7 @@ export function Today({ data }: { data: AppData }) {
 
       {planRead && <CoachPanel ctx={coachCtx} date={date} daySig={daySig} data={data} check={check} />}
       {date === today() && <FtpCheckPanel data={data} />}
+      {date === today() && <BreathNoticePanel data={data} />}
       </div>
       <div class="today-side">
       <section class="section">

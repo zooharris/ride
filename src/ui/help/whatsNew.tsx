@@ -11,6 +11,19 @@ export interface NewsEntry { id: string; date: string; items: Array<{ title: str
 
 export const WHATS_NEW: NewsEntry[] = [
   {
+    id: '2026-11-28b', date: '28 November 2026, evening', items: [
+      { title: 'The Mac app updates itself', text: 'When a newer version has been downloaded, press Restart to update. The app closes, replaces itself and opens again in a few seconds. There is no disk image to drag. A copy older than this one updates the old way once more, and by itself from then on.' },
+      { title: 'Change a plan\'s goal', text: 'Edit plan now shows the plan\'s goal with its own fields, and Change goal lets you pick a different one. A weight goal has a target weight to fill in.' },
+      { title: 'Your thresholds in one place', text: 'Settings, Thresholds and zones, opens with every threshold, the day it was set and where it came from. When a test or your rides with the strap read a breathing threshold differently from the one set, Today says so and offers Use or Keep.' },
+      { title: 'Take one zone table and leave another', text: 'Analyze my zones now has a button under each table: power, heart rate and breathing can each be used on its own.' },
+      { title: 'iPad pages fit the screen', text: 'Page headings no longer slide down over the page on an iPad. A smaller iPad held upright has the menu down the side, charts are taller where there is room, and pages keep one width.' },
+      { title: 'The Lab in two columns on an iPhone', text: 'The Lab\'s charts sit two across on a phone; Insights stays one to a row. Turned sideways, a phone has the menu in a strip down the left.' },
+      { title: 'Compare two rides, matched properly', text: 'Rides are called the same only when your calendar ties both to one workout; otherwise they are matched by place, length, power, distance and climbing, never by name.' },
+      { title: 'U.S. spelling', text: 'The app now uses U.S. spelling throughout.' },
+      { title: 'Insights and the Lab', text: 'Since the last version: Insights answers how your training is going in plain sentences, and the Lab holds every chart, with Progress folded into it. Both are in the menu.' },
+    ],
+  },
+  {
     id: '2026-11-27b', date: '27 November 2026', items: [
       { title: 'The ride\'s profile is a bar chart on every ride', text: 'Each step is a bar in its zone color, on rides by heart rate and by breathing as well as by power. Steps to come are bright, the one you are riding is outlined, and finished ones are dimmed. By heart rate or breathing, the brighter cap of each bar is the target zone.', help: 'riding' },
       { title: 'The step\'s time is the big number', text: 'On iPhone and iPad the time left in the step is now the larger figure, in a bigger ring. The ride\'s own time sits beside it, smaller.' },

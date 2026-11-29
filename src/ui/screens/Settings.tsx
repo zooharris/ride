@@ -11,6 +11,7 @@ import { notify } from '../store';
 import { db, getSetting, loadProfile, saveProfile, setSetting } from '../../data/db';
 import { ThresholdHistoryPanel } from '../ThresholdHistory';
 import { readQuery } from '../router';
+import { ThresholdSummary } from '../ThresholdStatus';
 import { startChangeOver } from '../../sync/syncService';
 import { askToKeep, keepSafeState, type KeepSafe } from '../../data/keepSafe';
 import { importBatches, mergeFileCopies, undoImport, watchImport, type ImportBatch } from '../../import/importer';
@@ -21,7 +22,7 @@ import type { Basis, Profile } from '../../engine/types';
 import { breathZones, footHrZones, footLthr as footThreshold, ladderPcts, ladderTops, rideHrZones, ridePowerZones, standardBreathPcts, tableOf, validBreathTops, validTops, type Zone, type ZoneMode } from '../../engine/zones';
 import { applyAthleteNumbers, numbersToPush, pushAthleteNumbers, testConnection, type IntervalsCredentials } from '../../sync/intervals';
 import { runSelfTest, type CheckResult } from '../../sync/selfTest';
-import { APP_NAME, APP_SHORT_NAME } from '../../appName';
+import { APP_NAME, APP_SHORT_NAME, COPYRIGHT } from '../../appName';
 import { applyUpdate, buildTime, checkForUpdate, updateReady } from '../update';
 import { appKind, appUpdate, inApp, MAC_DOWNLOAD, thisDevice } from '../../shell';
 import { MacUpdateLine } from '../UpdateBanner';
@@ -95,6 +96,8 @@ export function Settings({ data }: { data: AppData }) {
   const [busy, setBusy] = useState(false);
   // One zone table at a time: Power, Heart rate (bike and foot) or Breathing. The other tabs stay mounted, so nothing typed is lost by switching.
   const [zoneTab, setZoneTab] = useState<'power' | 'hr' | 'breath'>('power');
+  // Today's card opens the page at the thresholds (28 Nov 2026).
+  useEffect(() => { if (readQuery().get('open') === 'thresholds') setTimeout(() => document.getElementById('thresholds')?.scrollIntoView({ block: 'start' }), 200); }, []);
   const pane = (t: typeof zoneTab) => `margin-top:12px${zoneTab === t ? '' : ';display:none'}`;
 
   useEffect(() => {
@@ -297,8 +300,10 @@ export function Settings({ data }: { data: AppData }) {
       </section>
 
       <section class="section">
-        <h2>Thresholds and zones</h2>
+        <h2 id="thresholds">Thresholds and zones</h2>
         <p class="muted small" style="margin-bottom:12px">Your numbers live here. Save sends them to Intervals.icu, which uses them for every workout it passes to your devices and for how it files your recordings. Set the same zones on your bike computer or watch once (it keeps its own copy), and all three agree. Each table can be entered as shares of its threshold, which move when the threshold changes, or as watts or beats per minute, which stay where you put them.</p>
+
+        <ThresholdSummary data={data} stamp={data.profile?.updatedAt} onTab={setZoneTab} />
 
         <div class="seg" role="tablist" aria-label="Zone tables">
           <button role="tab" aria-selected={zoneTab === 'power'} class={zoneTab === 'power' ? 'on' : ''} onClick={() => setZoneTab('power')}>Power</button>
@@ -480,6 +485,7 @@ export function Settings({ data }: { data: AppData }) {
 
       <Fold title="About and legal" summary="License agreement, privacy policy, open-source notices">
         <div class="stack" style="gap:12px">
+          <p class="small" style="margin:0"><b>{APP_NAME}</b><br /><span class="muted">{COPYRIGHT}</span></p>
           <p class="small" style="margin:0"><b>License agreement</b><br /><span class="muted">Draft in preparation. The license agreement for {APP_SHORT_NAME} will be here before it is released.</span></p>
           <p class="small" style="margin:0"><b>Privacy policy</b><br /><span class="muted">Draft in preparation. In short: {APP_SHORT_NAME} keeps your information on your own devices. It has no accounts, no ads, no analytics and no tracking, and it contacts other services only when you connect them.</span></p>
           <p class="small" style="margin:0"><b>Open-source notices</b><br /><span class="muted">{APP_SHORT_NAME} is built with open-source software, each part under its own license.</span> <a href="#/notices">Read the notices</a></p>
@@ -818,12 +824,14 @@ function UpdateCheck() {
   if (appKind() === 'ios') return (
     <div class="row wrap" style="gap:8px 14px;margin-top:28px;align-items:center">
       <p class="faint small" style="margin:0">This version of {APP_NAME} was built {buildTime()}.</p>
+      <p class="faint small copyright" style="margin:0;flex-basis:100%;order:9">{COPYRIGHT}</p>
       <p class="faint small" style="margin:0;flex-basis:100%">This is {APP_SHORT_NAME} for iPhone and iPad: every page is inside the app. New versions arrive through Apple's TestFlight or the App Store, which tell you when one is ready. Its data is its own, separate from the Mac app's and any browser's: see Help, Moving between your devices.</p>
     </div>
   );
   return (
     <div class="row wrap" style="gap:8px 14px;margin-top:28px;align-items:center">
       <p class="faint small" style="margin:0">This version of {APP_NAME} was built {buildTime()}.</p>
+      <p class="faint small copyright" style="margin:0;flex-basis:100%;order:9">{COPYRIGHT}</p>
       {state === 'ready'
         ? inApp()
           ? (appUpdate.can() ? <MacUpdateLine compact /> : <button class="btn primary sm" onClick={() => { void applyUpdate(); }}>A newer version is ready: download</button>)

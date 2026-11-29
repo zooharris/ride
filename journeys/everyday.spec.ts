@@ -175,3 +175,17 @@ test('export one activity; back up everything, then restore it into a fresh brow
   await fresh.close();
   void open;
 });
+
+test('Settings: every threshold in one place, with its value, and a row opens its tab', async ({ page }, info) => {
+  const s = await setUp(page, 'power');
+  await go(page, '#/settings?open=thresholds');
+  const table = page.getByRole('table', { name: 'Your thresholds' });
+  await expect(table).toBeVisible();
+  await expect(table.getByRole('row').filter({ hasText: 'FTP' }).first()).toContainText(/\d+ W/);
+  await expect(table.getByRole('row').filter({ hasText: 'Threshold heart rate, on the bike' })).toContainText(/\d+ bpm/);
+  // A rider with no breathing strap: the breathing rows say so plainly.
+  await expect(table.getByRole('row').filter({ hasText: 'Second breathing threshold' })).toContainText('Not set yet');
+  await table.getByRole('row').filter({ hasText: 'Second breathing threshold' }).click();
+  await expect(page.getByRole('tab', { name: 'Breathing' })).toHaveAttribute('aria-selected', 'true');
+  await looksRight(s, info, 'Thresholds in one place');
+});

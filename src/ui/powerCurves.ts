@@ -17,6 +17,7 @@ import { cachedRecording, corrected, recordingOf } from '../sync/ownService';
 import { bestMean } from '../engine/rampJudge';
 import { lateEfforts, LATE_VERSION } from '../engine/progressMore';
 import { DETAIL_VERSION, rideDetail } from '../engine/rideDetail';
+import { ridePowerZones } from '../engine/zones';
 
 /**
  * Builds the per-ride cache: for every ride with power, its mean-maximal curve and (Step 2b, 30 Oct 2026)
@@ -143,8 +144,8 @@ type StreamsIn = { time: number[]; watts?: number[]; heartrate?: number[]; caden
 export function curveRecord(r: Pick<Ride, 'id' | 'date'> & { ftpAtRide?: number }, s: StreamsIn, ctx?: CurveContext, laps?: RideLap[]): PowerCurve {
   const w = s.watts?.length ? meanMaxPower(s.time, s.watts, CURVE_SECONDS) : CURVE_SECONDS.map(() => 0);
   const h = s.heartrate?.length ? bestMean(s.time, s.heartrate, -Infinity, Infinity, 30) : undefined;
-  const hr: Pick<PowerCurve, 'hr30' | 'hv' | 'dv' | 'bins' | 'cp' | 'hrc' | 'hrDrop'> = { ...(h != null ? { hr30: Math.round(h) } : {}), hv: HR_VERSION,
-    ...rideDetail(s.time, s.watts, s.heartrate, s.cadence, r.ftpAtRide || ctx?.profile.ftp || 0), dv: DETAIL_VERSION };
+  const hr: Pick<PowerCurve, 'hr30' | 'hv' | 'dv' | 'bins' | 'cp' | 'hrc' | 'hrDrop' | 'ph' | 'zrun' | 'zt'> = { ...(h != null ? { hr30: Math.round(h) } : {}), hv: HR_VERSION,
+    ...rideDetail(s.time, s.watts, s.heartrate, s.cadence, r.ftpAtRide || ctx?.profile.ftp || 0, ctx?.profile ? ridePowerZones(ctx.profile).slice(0, -1).map((z) => z.high) : undefined), dv: DETAIL_VERSION };
   if (!ctx) return { id: r.id, date: r.date, w, ...hr };
   const p = ctx.profile;
   // Durability: late begins after work equal to an hour at the FTP of that day (the ride's own, else today's).

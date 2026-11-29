@@ -466,3 +466,41 @@ svg .lc-day { cursor: pointer; }
 
 /* A workout the rider made, among the library's own (28 Nov 2026). */
 .yours-tag { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .04em; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--ink); border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); vertical-align: middle; white-space: nowrap; }
+
+/* The Zones page (28 Nov 2026): the weeks measured, the two switches, what the grid is drawn from, zones against zones, and one zone opened. */
+.zn-measure { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; padding: 12px 14px; border: 1.5px solid var(--lc-gold); border-radius: 14px; background: color-mix(in srgb, var(--lc-gold) 8%, transparent); margin-bottom: 14px; }
+.zn-measure > div:first-child { display: grid; gap: 2px; flex: 1 1 260px; min-width: 0; }
+.zn-measure b { font-size: 15px; } .zn-measure b span { color: var(--lc-gold); }
+.zn-measure small { color: var(--ink-2); font-size: 12.5px; }
+.zn-head { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.zn-head .lc-sub { margin: 0; }
+.zn-cover { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; padding: 10px 14px; border-radius: 12px; background: color-mix(in srgb, var(--lc-card) 70%, transparent); border: 1px solid var(--lc-edge); }
+.zn-cover p { margin: 0; flex: 1 1 320px; color: var(--ink-2); font-size: 13px; }
+.zn-meter { flex: none; width: 120px; display: grid; gap: 3px; }
+.zn-meter::before { content: ''; grid-area: 1 / 1; height: 8px; border-radius: 999px; background: var(--lc-grey2); opacity: .5; }
+.zn-meter i { grid-area: 1 / 1; height: 8px; border-radius: 999px; background: var(--lc-good); }
+.zn-meter small { color: var(--ink-3); font-size: 12px; }
+.zn-right { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(240px, 1fr); gap: 20px; align-items: start; }
+.zn-matrix { display: grid; gap: 4px; font-size: 13px; }
+.zn-col { font-weight: 500; font-size: 12px; color: var(--ink-3); text-align: center; align-self: end; }
+.zn-rowname { display: flex; align-items: center; gap: 7px; font-weight: 600; white-space: nowrap; }
+.zn-rowname span { display: grid; line-height: 1.15; }
+.zn-rowname small { font-weight: 400; color: var(--ink-3); font-size: 11.5px; }
+.zn-cell { padding: 11px 4px; text-align: center; border-radius: 7px; font-variant-numeric: tabular-nums; border: 1.5px solid transparent; }
+.zn-cell.exp { border-color: var(--ink-3); font-weight: 700; }
+.zn-cell.off { background: var(--lc-tempo); color: #fff; font-weight: 700; }
+.zn-find { font: 600 17px/1.3 var(--font); }
+.zn-find b { color: var(--lc-tempo); }
+.zn-zones { flex-wrap: wrap; } .zn-zones button { display: inline-flex; align-items: center; gap: 6px; }
+.zn-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.zn-cards > div { border: 1px solid var(--lc-edge); border-radius: 14px; padding: 12px 14px; background: var(--lc-card); display: grid; gap: 2px; align-content: start; }
+.zn-cards span { color: var(--ink-3); font-size: 12.5px; } .zn-cards b { font-size: 24px; font-variant-numeric: tabular-nums; } .zn-cards small { color: var(--ink-2); font-size: 12.5px; }
+.zn-weeks > div { display: flex; align-items: flex-end; gap: 3px; height: 46px; margin-top: 4px; }
+.zn-weeks i { flex: 1; border-radius: 3px 3px 0 0; min-width: 2px; }
+.zn-table { overflow-x: auto; }
+.zn-table table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 520px; }
+.zn-table th { text-align: left; font-weight: 500; font-size: 12px; color: var(--ink-3); padding: 8px 6px; }
+.zn-table td { padding: 10px 6px; border-top: 1px solid var(--lc-edge); }
+.zn-table .r { text-align: right; }
+@media (max-width: 760px) { .zn-right { grid-template-columns: minmax(0, 1fr); } .zn-col { font-size: 10.5px; } }
+.zn-measure .seg, .zn-head .seg { flex-wrap: wrap; }

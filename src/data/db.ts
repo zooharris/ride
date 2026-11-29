@@ -85,6 +85,9 @@ export interface PowerCurve {
   cp?: Array<[number, number]>;
   hrc?: number[];
   hrDrop?: { n: number; drop: number };
+  ph?: Array<[number, number]>;
+  zrun?: number[];
+  zt?: number[];
 }
 
 export interface SyncState {

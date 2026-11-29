@@ -42,3 +42,30 @@ describe('a ride read second by second', () => {
     expect(sumBins([[1, 2], undefined, [3]]).slice(0, 2)).toEqual([4, 2]);
   });
 });
+
+import { PH_HR_N, PH_PW_N, hrAtPower, sumPh, zoneMatrix } from './rideDetail';
+
+describe('power against heart rate, and the longest stretch in a zone (28 Nov 2026)', () => {
+  const time = Array.from({ length: 1200 }, (_, i) => i);
+  // Ten minutes at 150 W and 130 bpm, then ten at 250 W and 160 bpm.
+  const watts = time.map((t) => (t < 600 ? 150 : 250)), hr = time.map((t) => (t < 600 ? 130 : 160));
+  const d = rideDetail(time, watts, hr, undefined, 250, [0.55, 0.75, 0.9, 1.05, 1.2, 1.5]);
+  it('pairs every second of power with its heart rate', () => {
+    const grid = sumPh([d.ph]);
+    expect(grid.length).toBe(PH_PW_N * PH_HR_N);
+    expect(grid.reduce((a, b) => a + b, 0)).toBe(1200);
+    expect(Math.round(hrAtPower(grid, 140, 160)!)).toBe(133);   // the middle of the 130 to 135 step
+    expect(hrAtPower(grid, 400, 500)).toBeUndefined();
+  });
+  it('sorts the pairs into power zones against heart-rate zones', () => {
+    const m = zoneMatrix(sumPh([d.ph]), [138, 188, 225, 263, 300, 375], [110, 135, 150, 165]);
+    expect(m[1][1]).toBe(600);   // 150 W in power zone 2, 130 bpm in heart-rate zone 2
+    expect(m[3][3]).toBe(600);   // 250 W in power zone 4, 160 bpm in heart-rate zone 4
+  });
+  it('finds the longest unbroken stretch in each zone, on power averaged over 30 seconds', () => {
+    expect(d.zrun![1]).toBeGreaterThan(560);
+    expect(d.zrun![3]).toBeGreaterThan(560);
+    expect(d.zrun![0]).toBe(0);
+    expect(d.zt).toEqual([0.55, 0.75, 0.9, 1.05, 1.2, 1.5]);
+  });
+});

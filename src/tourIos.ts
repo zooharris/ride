@@ -8,6 +8,8 @@
  * screen there. Those pictures show the screens with the real clock, notch and home bar, which no browser test has,
  * and are looked at before a phone build is called ready.
  */
+import { db } from './data/db';
+import { applyNumbers } from './ui/testService';
 import { registerPlugin } from '@capacitor/core';
 import { phoneFaults, type Room } from './ui/phoneFit';
 
@@ -207,6 +209,11 @@ export async function runTour(side: TourSide): Promise<void> {
     // The same ride by heart rate: heart rate is the big number, and power takes a reading's place.
     where = 'a ride by heart rate';
     await press('button', /^Discard ride/);
+    // The walk-through's rider answered "I don't know" at setup, so a ride by heart rate rightly cannot start: its
+    // targets come from the threshold heart rate. Give the rider one here, as a test would, so these screens are seen
+    // (28 Nov 2026: until now the walk-through stopped at this point, waiting for a button the app was right to hold back).
+    const me = await db.profile.get('me');
+    if (me?.unsure?.lthr) await applyNumbers({ lthr: 150, ...(me.unsure.maxHr ? { maxHr: 180 } : {}) }, 'the walk-through\'s threshold heart rate');
     await goTo('#/today');
     await goTo(`#/play/workout/${id}`);
     await until('the screen before the ride', () => document.querySelector('.pp'), 30);

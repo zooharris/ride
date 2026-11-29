@@ -90,7 +90,7 @@ test('Progress lives on in the Lab: the overlay chart and every card brought ove
   const s = await setUp(page, 'power');
   // An old link to Progress opens the fitness chart with its overlay chips, in the Lab.
   await go(page, '#/progress');
-  await expect(page.getByRole('heading', { name: 'Fitness, with anything laid over it', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Fitness Big Picture', level: 1 })).toBeVisible();
   await expect(page.locator('#fitness-card')).toBeVisible();
   await looksRight(s, info, 'The overlay chart in the Lab');
   for (const id of ['weekload', 'aerobic', 'totals', 'tests']) {

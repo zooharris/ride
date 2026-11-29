@@ -89,7 +89,7 @@ test('the Lab for a new rider: empty frames and reasons, never a line they did n
 });
 
 // Every tile on the Lab's front: the designed charts, then the Progress cards brought in whole (28 Nov 2026).
-const TILES = 18;
+const TILES = 19;
 const CHARTS = ['fitness', 'power', 'records', 'zones', 'heart', 'compare', 'breathing', 'durability', 'year', 'recovery', 'weight', 'pedal'];
 
 test('the Lab\'s designed charts: a tile each, drawn from the rider\'s own data, and each opens with its sentence, its reading and its figures', async ({ page }, info) => {
@@ -107,7 +107,8 @@ test('the Lab\'s designed charts: a tile each, drawn from the rider\'s own data,
     await go(page, `#/lab/chart/${id}`);
     await expect(page.locator('.lc-lead')).toBeVisible();
     await expect(page.locator('.lc-how').first()).toContainText('How to read this');
-    await expect(page.locator('.lc-deep').first()).toContainText('In plain words');
+    // The chart's own panel: on a page that opens with other panels (Have I improved?), it is not the first.
+    await expect(page.locator('.lc-deep').filter({ hasText: 'In plain words' }).first()).toBeVisible();
     await expect(page.locator('.lc-body').first()).toBeVisible();
     await looksRight(s, info, `The Lab, chart ${id}`);
   }

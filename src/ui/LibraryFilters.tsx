@@ -51,7 +51,7 @@ export const defaultSort = (kind: string): SortKey => (kind === 'ride' ? 'name' 
 /** The sort actually in force: the rider's choice when this kind offers it, else the kind's default. */
 export const sortIn = (f: Pick<Filters, 'sort'> & Partial<Pick<Filters, 'show'>>, kind: string): SortKey =>
   f.sort !== 'default' && sortsFor(kind).includes(f.sort) ? f.sort : f.show === 'recent' ? 'suggested' : defaultSort(kind);   // Recently done opens most recent first
-export type Show = 'all' | 'favorites' | 'recent';
+export type Show = 'all' | 'favorites' | 'recent' | 'mine';
 export interface Filters {
   query: string;
   purpose: Purpose | 'all';
@@ -127,6 +127,8 @@ export function applyFilters(list: Workout[], f: Filters, kind: string, mine: Mi
     const key = libraryKey(w);
     if (f.show === 'favorites' && !mine.favorites.has(key)) return false;
     if (f.show === 'recent' && !mine.recent.has(key)) return false;
+    // The rider's own workouts sit among the library's (28 Nov 2026): this shows only theirs.
+    if (f.show === 'mine' && w.source !== 'mine') return false;
     const m = minutesOf(w);
     if (m < lo || m >= hi) return false;
     if (kind === 'ride' && f.purpose !== 'all' && t.purpose !== f.purpose) return false;
@@ -185,7 +187,7 @@ export function filtersFromQuery(q: URLSearchParams): Filters {
     focus: FOCI.find((x) => x === q.get('focus')) ?? 'all',
     includes: (q.get('has') ?? '').split(',').filter((x): x is Includes => (INCLUDES as string[]).includes(x)),
     trains: (q.get('tr') ?? '').split(',').filter((x): x is TrainsKey => (TRAINS_KEYS as string[]).includes(x)),
-    show: (['favorites', 'recent'] as Show[]).find((x) => x === q.get('show')) ?? 'all',
+    show: (['favorites', 'recent', 'mine'] as Show[]).find((x) => x === q.get('show')) ?? 'all',
     duration: DURATIONS.find((d) => d[0] === q.get('len'))?.[0] ?? 'all',
     // An address saved with the old order (Shortest first, Longest first) opens as Length, the same way round.
     ...(q.get('sort') === 'short' ? { sort: 'length' as SortKey, desc: false } : q.get('sort') === 'long' ? { sort: 'length' as SortKey, desc: true }
@@ -205,14 +207,14 @@ export function useFilters(opts: { url?: boolean } = {}): [Filters, (next: Parti
   return [f, (next) => setF((prev) => ({ ...prev, ...next }))];
 }
 
-const SHOW_LABEL: Record<Show, string> = { all: 'All workouts', favorites: 'Favorites', recent: 'Recently done' };
+const SHOW_LABEL: Record<Show, string> = { all: 'All workouts', favorites: 'Favorites', recent: 'Recently done', mine: 'My workouts' };
 
 /**
  * The bar. For rides it opens with "What do you want to work on?": one chip per purpose. Below
  * it, the search and the menus: length, body focus (strength), which ones (all,
  * favourites, recently done), the order, and for rides the outdoor switch.
  */
-export function FilterBar({ kind, f, set }: { kind: string; f: Filters; set: (next: Partial<Filters>) => void }) {
+export function FilterBar({ kind, f, set, mineCount = 0 }: { kind: string; f: Filters; set: (next: Partial<Filters>) => void; /** How many of this kind the rider made: the My workouts choice is offered only when there are some. */ mineCount?: number }) {
   const [menu, setMenu] = useState<'length' | 'intensity' | 'focus' | 'show' | null>(null);
   // A sheet that switches kind keeps only what applies to the new one.
   useEffect(() => {
@@ -264,7 +266,8 @@ export function FilterBar({ kind, f, set }: { kind: string; f: Filters; set: (ne
         {kind === 'ride' && <span class="chips includes-chips" role="group" aria-label="Trains: choosing two shows rides that count toward both"><span class="faint small">Trains</span>{TRAINS_KEYS.map((x) => { const on = f.trains.includes(x); return <button key={x} class={`chip${on ? ' on' : ''}`} aria-pressed={on} onClick={() => set({ trains: on ? f.trains.filter((y) => y !== x) : [...f.trains, x] })}>{TRAINS_LABEL[x]}</button>; })}</span>}
         {kind === 'strength' && <span class="chips includes-chips" role="group" aria-label="Includes"><span class="faint small">Includes</span>{INCLUDES.map((x) => { const on = f.includes.includes(x); return <button key={x} class={`chip${on ? ' on' : ''}`} aria-pressed={on} onClick={() => set({ includes: on ? f.includes.filter((y) => y !== x) : [...f.includes, x] })}>{INCLUDES_LABEL[x]}</button>; })}</span>}
         <Menu label={SHOW_LABEL[f.show]} active={f.show !== 'all'} open={menu === 'show'} onOpen={open('show')} onClose={close} title="Show"
-          options={(Object.keys(SHOW_LABEL) as Show[]).map((x) => [x, SHOW_LABEL[x]] as [string, string])} value={f.show} onPick={(v) => set({ show: v as Show })} />
+          options={(Object.keys(SHOW_LABEL) as Show[]).filter((x) => x !== 'mine' || mineCount > 0 || f.show === 'mine').map((x) => [x, SHOW_LABEL[x]] as [string, string])} value={f.show} onPick={(v) => set({ show: v as Show })} />
+        {(mineCount > 0 || f.show === 'mine') && <button class={`chip${f.show === 'mine' ? ' on' : ''}`} aria-pressed={f.show === 'mine'} onClick={() => set({ show: f.show === 'mine' ? 'all' : 'mine' })}>My workouts ({mineCount})</button>}
         {kind === 'ride' && <button class={`chip${f.outdoor ? ' on' : ''}`} aria-pressed={f.outdoor} onClick={() => set({ outdoor: !f.outdoor })}>Rides well outdoors</button>}
         {kind === 'ride' && <button class={`chip${f.hrOnly ? ' on' : ''}`} aria-pressed={f.hrOnly} onClick={() => set({ hrOnly: !f.hrOnly })}>Works by heart rate</button>}
         {clear}
@@ -279,6 +282,7 @@ const activeCount = (f: Filters) => [f.purpose !== 'all', f.duration !== 'all', 
 /** The empty list, saying why in words that fit the filter that emptied it. */
 export function NothingMatches({ f }: { f: Filters }) {
   if (f.show === 'favorites') return <div class="empty small"><b>No favorites here yet.</b><span class="small muted">Tap the star on any workout to keep it in Favorites.</span></div>;
+  if (f.show === 'mine') return <div class="empty small"><b>None of yours match.</b><span class="small muted">Clear the other filters, or make one with New workout.</span></div>;
   if (f.show === 'recent') return <div class="empty small"><b>Nothing done here in the last 90 days.</b><span class="small muted">Workouts you complete from the calendar show up here.</span></div>;
   return <div class="empty small"><b>Nothing matches.</b><span class="small muted">Widen the length, choose another purpose, or clear the search.</span></div>;
 }

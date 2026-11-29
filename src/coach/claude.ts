@@ -411,7 +411,7 @@ export interface PageFacts {
   context: string[];
   /** The ticker's cells, one line each. */
   ticker: string[];
-  /** Key numbers, one line each: now, four weeks ago, change. */
+  /** Key numbers, one line each: now, at the start of the period shown, change. */
   key: string[];
   /** Each card that has numbers: its id (for the reply only), its title and its readout. */
   cards: Array<{ id: string; title: string; readout: string }>;
@@ -434,7 +434,7 @@ function pageBlock(f: PageFacts): string {
 ${f.context.map((l) => '- ' + l).join('\n')}
 The numbers at the top:
 ${f.ticker.map((l) => '- ' + l).join('\n') || '- none'}
-Key numbers (now · four weeks ago · change):
+Key numbers (now · at the start of the period shown · change):
 ${f.key.map((l) => '- ' + l).join('\n') || '- none'}
 The cards (id · title: what the card's numbers say):
 ${f.cards.map((c) => `- ${c.id} · ${c.title}: ${c.readout}`).join('\n') || '- none'}`;

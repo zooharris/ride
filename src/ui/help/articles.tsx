@@ -333,9 +333,9 @@ export const ARTICLES: Article[] = [
     body: () => (
       <>
         <p class="h-lead">What used to be the Progress page now lives in the Lab. Nothing it did has gone.</p>
-        <Shot name="progress" alt="Fitness, with anything laid over it: the chart from Progress, in the Lab" />
+        <Shot name="progress" alt="Fitness Big Picture: the chart from Progress, in the Lab" />
         <Facts items={[
-          { title: 'Where it is', text: 'Open the Lab. The first tile is “Fitness, with anything laid over it”: the chart with the chips beneath it for HRV, sleep, weight and the rest.' },
+          { title: 'Where it is', text: 'Open the Lab. The first tile is “Fitness Big Picture”: the chart with the chips beneath it for HRV, sleep, weight and the rest.' },
           { title: 'Fitness', text: 'How much training you have absorbed over about six weeks.' },
           { title: 'Fatigue', text: 'How much you have done in the last week.' },
           { title: 'Form', text: 'The gap between them: how fresh you are.' },
@@ -362,7 +362,7 @@ export const ARTICLES: Article[] = [
           { title: 'The Lab', text: 'A tile for each chart, drawn from your own data, then every measure by family. Search it, and pin what you use most.' },
           { title: 'A chart', text: 'Each opens with a sentence that says what it shows, how to read it, and its figures as a table you can download. Run a finger across to read any day.' },
           { title: 'The period', text: 'Chosen at the top right, and the same on every chart: four weeks to all your history, or this plan.' },
-          { title: 'Laying one thing over another', text: 'Open “Fitness, with anything laid over it”, or open any measure large and add others to it.' },
+          { title: 'Laying one thing over another', text: 'Open “Fitness Big Picture”, or open any measure large and add others to it.' },
         ]} />
         <Note kind="tip">A chart or measure you have no data for stays empty and says what it needs. Nothing is filled in from other riders.</Note>
       </>

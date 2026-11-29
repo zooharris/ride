@@ -378,3 +378,47 @@ svg .lc-day { cursor: pointer; }
 }
 /* A Lab tile reads the same whatever its width: the figure on its own line, its caption beneath. */
 .lb-tile .lb-fig { display: grid; gap: 3px; }
+
+/*
+ * A plan's goal (28 Nov 2026): the goal as a heading with "Change goal" beside it, six tiles to choose from, and each
+ * detail as a short name over its box, the unit beside the number and one quiet line of help beneath.
+ */
+.goal { grid-column: 1 / -1; display: grid; gap: 16px; }
+.goal-now { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.goal-now > div { display: grid; gap: 2px; min-width: 0; }
+.goal-eyebrow { font-size: 11.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+.goal-now b { font: 600 22px/1.2 var(--font); letter-spacing: -0.015em; color: var(--ink); }
+.goal-about { color: var(--ink-2); font-size: 13.5px; }
+.goal-kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.goal-kind { display: grid; gap: 3px; text-align: left; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line-2, var(--line)); background: var(--bg); color: var(--ink-2); cursor: pointer; font: inherit; transition: border-color .15s, background-color .15s; }
+.goal-kind b { color: var(--ink); font-weight: 600; font-size: 15px; }
+.goal-kind span { font-size: 12.5px; line-height: 1.35; }
+.goal-kind:hover { border-color: var(--ink-3); }
+.goal-kind.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--bg)); }
+.goal-kind.on b { color: var(--accent); }
+.goal-note { margin: 0; padding: 10px 14px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 9%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); color: var(--ink); font-size: 13.5px; }
+.goal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px 18px; align-items: start; }
+.goal-grid:empty { display: none; }
+.goal-box { display: grid; gap: 6px; min-width: 0; }
+.goal-box label { font-size: 13px; font-weight: 600; color: var(--ink); }
+.goal-box small { color: var(--ink-3); font-size: 12.5px; line-height: 1.4; }
+.goal-in { position: relative; display: flex; align-items: center; }
+.goal-in input, .goal-in select { width: 100%; min-width: 0; height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line-2, var(--line)); background: var(--bg); color: var(--ink); font: 500 16px var(--font); }
+.goal-in input:focus, .goal-in select:focus { outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: 1px; border-color: var(--accent); }
+.goal-in.has-unit input { padding-right: 62px; }
+.goal-unit { position: absolute; right: 12px; color: var(--ink-3); font-size: 13.5px; pointer-events: none; }
+.goal-in .seg { margin: 0; }
+
+/* The Lab on a phone: two columns of smaller tiles (approved 28 Nov 2026), each still with its picture. A caption runs
+   to two lines at most. Insights stays in one column, since an answer is a sentence. */
+@media (max-width: 619px) {
+  .lb-tiles { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .lb-tile { padding: 9px 10px 10px; gap: 4px; font-size: 12px; border-radius: 11px; min-width: 0; }
+  .lb-tile-pic { min-height: 50px; padding-bottom: 5px; }
+  .lb-tile-pic > svg { height: 46px; }
+  .lb-tile-h { align-items: flex-start; gap: 4px; }
+  .lb-tile-h b { font-size: 13px; line-height: 1.25; }
+  .lb-fig b { font-size: 17px; }
+  .lb-fig span, .lb-tile small { font-size: 11.5px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .lb-pin svg { width: 15px; height: 15px; }
+}

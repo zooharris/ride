@@ -16,7 +16,10 @@ for (const kind of ['power', 'hr', 'new'] as RiderKind[]) {
     if (process.env.PICTURE_VIEW) { const [w, h] = process.env.PICTURE_VIEW.split('x').map(Number); await page.setViewportSize({ width: w, height: h }); }
     if (kind === 'power' && process.env.PICTURE_PLAN) await makePlan(page);
     for (const [name, hash] of PAGES) {
-      await go(page, hash);
+      // "plan/PLANID/edit" opens the made-up rider's own plan, whatever it was called.
+      let to = hash;
+      if (to.includes('PLANID')) { await go(page, '#/plan'); const href = await page.locator('a[href*="#/plan/"]').first().getAttribute('href').catch(() => null); to = to.replace('PLANID', /#\/plan\/([^/?]+)/.exec(href ?? '')?.[1] ?? ''); }
+      await go(page, to);
       if (process.env.PICTURE_MEASURE) { await page.waitForTimeout(900); const m = await page.evaluate(() => { const de = document.documentElement; const wide = [...document.querySelectorAll('body *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > innerWidth + 1; }); const outer = wide.filter((e) => !wide.includes(e.parentElement as Element)).slice(0, 4).map((e) => `${e.tagName.toLowerCase()}.${String(e.getAttribute('class') ?? '').split(' ').slice(0, 2).join('.')}→${Math.round(e.getBoundingClientRect().right)}`); return `${innerWidth}x${innerHeight} page ${de.scrollWidth}x${de.scrollHeight}${de.scrollWidth > innerWidth + 1 ? ' WIDER: ' + outer.join(', ') : ''}`; }); console.log(`MEASURE ${name}: ${m}`); }
       if (process.env.PICTURE_CSS) await page.addStyleTag({ content: process.env.PICTURE_CSS });
       await page.waitForTimeout(Number(process.env.PICTURE_WAIT ?? 1500));

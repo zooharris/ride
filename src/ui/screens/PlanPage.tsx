@@ -281,7 +281,7 @@ function EditPlan({ data, plan }: { data: AppData; plan: ActivePlan }) {
         <h2 style="margin-bottom:12px">Goal and dates</h2>
         <div class="panel"><div class="form">
           {upcoming && <div class="field"><label>Starts on</label><input type="date" value={startDate} min={today()} onInput={(e) => setStartDate((e.target as HTMLInputElement).value || startDate)} /></div>}
-          <GoalFields goal={goal} setGoal={setGoal} profile={profile} fixedKind endDate={endDate} setEndDate={setEndDate} />
+          <GoalFields goal={goal} setGoal={setGoal} profile={profile} fixedKind was={plan.goal.kind} endDate={endDate} setEndDate={setEndDate} />
         </div></div>
       </section>
 

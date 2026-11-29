@@ -55,7 +55,7 @@ export function Insights({ data, parts, params }: { data: AppData; parts: string
   const [opens] = useOpensOn();
   // On a phone the menu has one entry for Insights and the Lab: it opens on whichever the rider chose.
   useEffect(() => {
-    if (opens === 'lab' && !parts[1] && !params.get('here') && typeof matchMedia === 'function' && matchMedia('(max-width: 899px)').matches) replaceRoute('lab');
+    if (opens === 'lab' && !parts[1] && !params.get('here') && typeof matchMedia === 'function' && matchMedia('(max-width: 699px)').matches) replaceRoute('lab');
   }, [opens]);
   const one = parts[1] ? all.answers.find((a) => a.id === parts[1]) : undefined;
   const missing = parts[1] && !one ? all.notShown.find((n) => n.id === parts[1]) : undefined;

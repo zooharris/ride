@@ -110,7 +110,9 @@ export function Scope(p: ScopeProps) {
   const idRef = useRef(0);
   if (!idRef.current) idRef.current = ++scopeN;
   const gid = `sc${idRef.current}`;
-  const H = p.height ?? Math.max(190, Math.min(300, Math.round(W / 3.4)));
+  // On a tall screen (an iPad, a desktop window) a chart is given more height, so it does not sit small in an empty panel.
+  const roomy = typeof window !== 'undefined' && window.innerHeight >= 1000 && W >= 560 ? 1.35 : 1;
+  const H = Math.round((p.height ?? Math.max(190, Math.min(300, Math.round(W / 3.4)))) * roomy);
   const series = p.series ?? [];
   const right = series.some((s) => s.axis === 1);
   const padL = 46, padR = right ? 46 : 12, padT = p.strip ? 34 : p.title ? 30 : 16, padB = 26;

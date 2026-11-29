@@ -6,7 +6,7 @@
  */
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-@media (min-width: 900px) { .main:has(> .lab), .main:has(> .insights) { max-width: 1240px; } }
+@media (min-width: 700px) { .main:has(> .lab), .main:has(> .insights) { max-width: 1240px; } }
 
 .lab, .insights { font-variant-numeric: tabular-nums; }
 .lb-lead { color: var(--ink-2); font-size: 15px; max-width: 78ch; margin: 0 0 16px; }
@@ -372,7 +372,7 @@ svg .lc-day { cursor: pointer; }
  * week strip on Today, the Lab's opening words, a chart's panel. The page now starts below the status bar, so the
  * heading sits where it is drawn; the bar it becomes on scrolling reaches up behind the status bar.
  */
-@media (min-width: 900px) {
+@media (min-width: 700px) {
   .main { padding-top: calc(36px + var(--safe-t)); }
   .page-head::before { top: calc(-1 * var(--safe-t)); }
 }
@@ -422,3 +422,27 @@ svg .lc-day { cursor: pointer; }
   .lb-fig span, .lb-tile small { font-size: 11.5px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .lb-pin svg { width: 15px; height: 15px; }
 }
+
+/*
+ * A narrow side menu (28 Nov 2026). The side menu now appears from 700 wide, so a small iPad held upright and a phone
+ * turned sideways get the wide layout instead of the phone's stretched across them. Where the screen is under 1100
+ * wide, or short (a phone on its side), the menu is a narrow strip: each entry an icon with its name beneath, no
+ * large logo and no side cards, so the page keeps the room.
+ */
+@media (min-width: 700px) and (max-width: 1099px), (min-width: 700px) and (max-height: 540px) {
+  :root { --rail-w: 78px; }
+  .nav { padding: calc(10px + var(--safe-t)) 6px 10px calc(6px + env(safe-area-inset-left, 0px)); width: calc(var(--rail-w) + env(safe-area-inset-left, 0px)); gap: 0; overflow-y: auto; scrollbar-width: none; }
+  .nav .brand, .nav .side, .nav .side-foot, .nav .nav-sep { display: none; }
+  .nav a { flex-direction: column; justify-content: center; gap: 3px; padding: 8px 2px; font-size: 10.5px; line-height: 1.15; text-align: center; }
+  .nav a svg { width: 21px; height: 21px; }
+  .main { padding-left: 28px; padding-right: 28px; }
+  .page-head { margin-left: -28px; margin-right: -28px; padding-left: 28px; padding-right: 28px; }
+}
+@media (min-width: 700px) and (max-height: 540px) {
+  .nav a { padding: 5px 2px; font-size: 9.5px; }
+  .nav a svg { width: 18px; height: 18px; }
+  .main { padding-top: calc(20px + var(--safe-t)); padding-left: 20px; padding-right: calc(20px + env(safe-area-inset-right, 0px)); }
+  .page-head { margin-top: -20px; padding-top: 12px; padding-bottom: 8px; }
+}
+/* One rule for how wide a page may grow, on every page (it was 1040 for most and wider for a few). */
+@media (min-width: 700px) { .main { max-width: 1280px; } }

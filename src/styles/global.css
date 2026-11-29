@@ -171,7 +171,7 @@ p { margin: 0; }
 .nav a.active svg { color: var(--accent); }
 .brand { display: none; }
 
-@media (min-width: 900px) {
+@media (min-width: 700px) {
   .shell { flex-direction: row; }
   .nav {
     position: sticky; top: 0; bottom: auto; height: 100dvh; width: var(--rail-w); flex-direction: column;
@@ -301,7 +301,7 @@ p { margin: 0; }
 /* A day opened from a link (?d=): scrolled to the top, clear of the sticky page head on a laptop, and outlined for a moment.
    The day row is display: contents, so its two cells draw one outline between them. */
 .cal-day .d { scroll-margin-top: 16px; }
-@media (min-width: 900px) { .cal-day .d { scroll-margin-top: 104px; } }
+@media (min-width: 700px) { .cal-day .d { scroll-margin-top: 104px; } }
 /* A soft rounded tint behind the whole day, with a short orange bar beside the date; no outline lines. */
 .cal-day .d, .cal-day .c { transition: box-shadow .6s ease, background-color .6s ease, padding .6s ease; }
 .cal-day.focused .d { background: color-mix(in srgb, var(--today) 7%, transparent); border-radius: var(--radius) 0 0 var(--radius); box-shadow: inset 3px 0 0 var(--today); padding-left: 8px; }
@@ -347,7 +347,7 @@ p { margin: 0; }
 /* modal */
 .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 20; display: flex; align-items: flex-end; justify-content: center; }
 .modal { background: var(--bg-2); border-top: 1px solid var(--line); border-radius: 16px 16px 0 0; width: 100%; max-width: 720px; max-height: 86dvh; overflow: auto; padding: 18px 16px calc(18px + var(--safe-b)); }
-@media (min-width: 900px) { .modal-bg { align-items: center; } .modal { border-radius: 14px; border: 1px solid var(--line); } }
+@media (min-width: 700px) { .modal-bg { align-items: center; } .modal { border-radius: 14px; border: 1px solid var(--line); } }
 
 /* motion: one reveal, respected */
 @keyframes rise { from { transform: scaleY(0.6); opacity: 0.3; } to { transform: scaleY(1); opacity: 1; } }
@@ -368,11 +368,11 @@ p { margin: 0; }
 .month-item span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .month-item.completed span, .month-item.done span { color: var(--ink); }
 .month-item.missed { opacity: 0.55; text-decoration: line-through; }
-@media (min-width: 900px) { .month-cell { min-height: 96px; } .month-item { font-size: 12px; } }
+@media (min-width: 700px) { .month-cell { min-height: 96px; } .month-item { font-size: 12px; } }
 
 /* ---- design pass ---- */
 .topbar { display: flex; align-items: center; gap: 9px; padding: calc(var(--safe-t) + 10px) 16px 4px; font-weight: 700; font-size: 15px; letter-spacing: -0.01em; color: var(--ink); }
-@media (min-width: 900px) { .topbar { display: none; } }
+@media (min-width: 700px) { .topbar { display: none; } }
 .kind-tile { border-radius: 6px; display: flex; align-items: center; justify-content: center; }
 
 .section { margin-top: 32px; }
@@ -420,7 +420,7 @@ p { margin: 0; }
 
 /* help */
 .nav a.rail-only { display: none; }
-@media (min-width: 900px) { .nav a.rail-only { display: flex; } .nav a.rail-first { margin-top: auto; } }
+@media (min-width: 700px) { .nav a.rail-only { display: flex; } .nav a.rail-first { margin-top: auto; } }
 .topbar .help-link { margin-left: auto; color: var(--ink-3); display: inline-flex; }
 .help { display: grid; gap: 24px; }
 .help-toc { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 10px 14px; }
@@ -429,7 +429,7 @@ p { margin: 0; }
 .help-toc a.dim { opacity: .4; }
 /* A section opened from a screen's "?" or the contents lands clear of the sticky page head on a laptop. */
 .help-body .section { scroll-margin-top: 16px; }
-@media (min-width: 900px) { .help-body .section { scroll-margin-top: 104px; } }
+@media (min-width: 700px) { .help-body .section { scroll-margin-top: 104px; } }
 @media (min-width: 1100px) {
   .help { grid-template-columns: 200px 1fr; align-items: start; }
   .help-toc { flex-direction: column; position: sticky; top: 24px; gap: 2px; }
@@ -497,7 +497,7 @@ a.eyebrow:hover, button.eyebrow:hover { color: var(--accent); }
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; margin-bottom: 24px; }
 .ph-title { min-width: 0; }
 .ph-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-@media (min-width: 900px) {
+@media (min-width: 700px) {
   /* the page header is pulled up 36px to sit flush at the top; the update banner above it leaves room for that */
   .main .update-banner { margin-bottom: 50px; }
   .page-head { position: sticky; top: 0; z-index: 6; margin: -36px -40px 24px; padding: 28px 40px 14px; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid transparent; }
@@ -506,7 +506,7 @@ a.eyebrow:hover, button.eyebrow:hover { color: var(--accent); }
 .nav a svg { color: var(--ink-3); }
 .nav a.active svg { color: var(--accent); }
 .nav a:hover { color: var(--ink-2); }
-@media (max-width: 899px) { .nav { background: color-mix(in srgb, var(--bg-2) 90%, transparent); } }
+@media (max-width: 699px) { .nav { background: color-mix(in srgb, var(--bg-2) 90%, transparent); } }
 
 .panel { border-radius: var(--radius); }
 .btn { border-radius: var(--radius-s); }
@@ -534,7 +534,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
 
 /* toasts: above the bottom nav on a phone, bottom-centre on a laptop */
 .toasts { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--nav-h) + var(--safe-b) + 12px); z-index: 40; display: flex; flex-direction: column; gap: 8px; width: min(560px, calc(100vw - 32px)); pointer-events: none; }
-@media (min-width: 900px) { .toasts { bottom: 24px; left: calc(50% + var(--rail-w) / 2); } }
+@media (min-width: 700px) { .toasts { bottom: 24px; left: calc(50% + var(--rail-w) / 2); } }
 .toast { pointer-events: auto; display: flex; align-items: flex-start; gap: 10px; padding: 10px 8px 10px 14px; background: var(--bg-3); border: 1px solid var(--line-2); border-radius: var(--radius); box-shadow: var(--shadow); font-size: 14px; line-height: 20px; animation: toast-in .2s cubic-bezier(.2,.8,.2,1) both; }
 .toast-text { flex: 1; padding-top: 2px; }
 .toast .toast-action { color: var(--accent); font-weight: 600; margin: -3px 0; flex: 0 0 auto; }
@@ -546,7 +546,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
 
 /* modal sheet: a grab handle on the phone */
 .modal { box-shadow: var(--shadow); }
-@media (max-width: 899px) { .modal::before { content: ''; display: block; width: 36px; height: 4px; border-radius: 2px; background: var(--line-2); margin: -6px auto 12px; } }
+@media (max-width: 699px) { .modal::before { content: ''; display: block; width: 36px; height: 4px; border-radius: 2px; background: var(--line-2); margin: -6px auto 12px; } }
 
 /* settings: appearance */
 .seg.theme button { padding: 8px 14px; }
@@ -612,7 +612,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
 .wb-stats b { color: var(--ink); }
 .wb-actions { display: flex; gap: 8px; }
 .cal-add { border-style: dashed; opacity: .75; }
-@media (hover: hover) and (min-width: 900px) {
+@media (hover: hover) and (min-width: 700px) {
   .cal-day .cal-add { opacity: 0; transition: opacity .12s ease; }
   .cal-day:hover .cal-add, .cal-day .cal-add:focus-visible { opacity: 1; }
   .cal-day .c > .cal-add:first-child { opacity: .6; }
@@ -632,7 +632,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
 .month-item .mi-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .month-item:has(.mi-prof) { border-left-color: transparent; padding-left: 0; }
 @media (max-width: 599px) { .month-item .mi-prof { width: 28px; } .month-item { font-size: 10px; } }
-@media (min-width: 900px) {
+@media (min-width: 700px) {
   .month.with-notes { grid-template-columns: repeat(7, 1fr) 76px; }
   .month-note, .month-note-head { display: flex; }
   .month-note { flex-direction: column; justify-content: center; align-items: flex-end; gap: 1px; padding: 4px 2px 4px 6px; font-size: 12px; line-height: 1.25; }
@@ -658,7 +658,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
 :root { --sticky-top: 0px; --map-h: 0px; }   /* --sticky-top is set from the page header's real height on a laptop (PageHead) */
 .rec-layout { position: relative; }
 .rec-layout.with-map { --map-h: 220px; }
-@media (min-width: 900px) { .rec-layout.with-map { --map-h: 300px; } }
+@media (min-width: 700px) { .rec-layout.with-map { --map-h: 300px; } }
 .rec-map { position: sticky; top: var(--sticky-top); z-index: 5; height: calc(var(--map-h) + 10px); padding-bottom: 10px; background: var(--bg); }
 .rec-readout { position: sticky; top: calc(var(--sticky-top) + var(--map-h) + 10px); z-index: 4; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; padding: 7px 12px; margin-bottom: 8px; min-height: 36px; background: color-mix(in srgb, var(--bg-2) 96%, transparent); }
 .rec-charts { position: relative; z-index: 1; }
@@ -847,7 +847,7 @@ body.dragging-session, body.dragging-session * { cursor: grabbing !important; us
 .ochip-none { font-size: 11px; }
 @media (max-width: 599px) { .ochip { height: 40px; } }
 #fitness-card { scroll-margin-top: 16px; }
-@media (min-width: 900px) { #fitness-card { scroll-margin-top: 104px; } }
+@media (min-width: 700px) { #fitness-card { scroll-margin-top: 104px; } }
 
 /* Today: readiness rows, the dial and the fitness tiles open Progress with that metric on the chart. */
 a.rd-row { color: inherit; text-decoration: none; margin: 0 -8px; padding-left: 8px; padding-right: 8px; border-radius: var(--radius-s); min-height: 44px; box-sizing: border-box; }
@@ -1445,7 +1445,7 @@ a.stat-link:hover .l, a.stat-link:focus-visible .l { color: var(--ink-2); }
 .month-cell { gap: 6px; }
 .month-cell.past:not(.today) { background: color-mix(in srgb, var(--bg-2) 45%, var(--bg)); }
 .month-item:hover .route-thumb, .month-item:hover .profile { filter: brightness(1.06); }
-@media (min-width: 900px) { .month-cell { min-height: 108px; padding: 6px 6px 7px; } .month-day { font-size: 12px; } }
+@media (min-width: 700px) { .month-cell { min-height: 108px; padding: 6px 6px 7px; } .month-day { font-size: 12px; } }
 @media (max-width: 599px) {
   .month-item .mi-diag .profile svg { height: 16px; }
   .month-item .route-thumb { height: 34px !important; }
@@ -1677,14 +1677,14 @@ body {
 .nav a.active svg { color: var(--accent); }
 .topbar { padding-bottom: 10px; }
 .topbar .help-link { color: var(--ink-2); }
-@media (min-width: 900px) {
+@media (min-width: 700px) {
   .nav a.active { background: color-mix(in srgb, var(--accent) 15%, var(--bg-2)); color: var(--sel-ink); font-weight: 600; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 48%, transparent); }
   .nav a.active svg { color: var(--sel-ink); }
 }
 
 /* The sidebar's blocks: live facts the page in front of the rider does not already show (laptop only). */
 .side, .side-foot { display: none; }
-@media (min-width: 900px) {
+@media (min-width: 700px) {
   .side { display: flex; flex-direction: column; gap: 8px; flex: 1 1 0; min-height: 0; overflow: hidden; margin: 14px 0 6px; }
   .nav a.rail-first { margin-top: 0; }
   .side-foot { display: flex; align-items: center; gap: 7px; font-size: 11.5px; line-height: 16px; color: var(--ink-2); padding: 10px 12px 0; }
@@ -1727,7 +1727,7 @@ body {
 }
 
 /* ---------- Progress, more data (11 Nov 2026) ---------- */
-@media (min-width: 900px) { .main:has(> .progress) { max-width: 1320px; } }
+@media (min-width: 700px) { .main:has(> .progress) { max-width: 1320px; } }
 .progress .ticker { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin: 0 0 14px; }
 .progress .tk { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px; padding: 9px 12px; background: var(--bg-2); cursor: pointer; min-width: 0; }
 .progress .tk:hover { background: var(--sub); }
@@ -1860,7 +1860,7 @@ body {
 /* The title (11 Nov 2026, as chosen): no bar and no rule. The title sits straight on the page's grid, which runs to
    the top of the window. On a laptop, once the page scrolls under it, it becomes a plain bar the full width of the
    content area with one fine line, so nothing shows through behind the title. */
-@media (min-width: 900px) {
+@media (min-width: 700px) {
   .shell { overflow-x: clip; }
   .page-head { border-bottom: 0; padding-bottom: 14px; margin-bottom: 10px; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
   .page-head::before { content: ''; position: absolute; top: 0; bottom: 0; left: -100vw; right: -100vw; z-index: -1; background: transparent; border-bottom: 1px solid transparent; transition: background-color .15s ease, border-color .15s ease; }
@@ -1869,7 +1869,7 @@ body {
 .kn-r span { white-space: nowrap; }
 
 /* Every page starts at the same place beside the sidebar (11 Nov 2026): content is no longer centred in whatever width is left, so titles line up from page to page. */
-@media (min-width: 900px) { .main { margin-left: 0; margin-right: auto; } .main.onboard { margin: 0 auto; } }
+@media (min-width: 700px) { .main { margin-left: 0; margin-right: auto; } .main.onboard { margin: 0 auto; } }
 
 /* Progress, third pass (11 Nov 2026): cards keep their own height and stack in columns; no chart is stretched to match a neighbour. */
 .pwrap { display: flex; flex-direction: column; gap: 14px; min-width: 0; max-width: 100%; }
@@ -2140,7 +2140,7 @@ body.lv-open { overflow: hidden; }
 /* An iPhone held sideways (the iPhone and iPad app, and the home-screen web app; 24 Nov 2026): the page and the bottom
    bar keep clear of the notch and the rounded corners. On a computer these insets are zero and nothing moves. */
 body { padding-left: var(--safe-l); padding-right: var(--safe-r); }
-@media (max-width: 899px) {
+@media (max-width: 699px) {
   .nav { padding-left: var(--safe-l); padding-right: var(--safe-r); }
 }
 
@@ -2167,7 +2167,7 @@ body { padding-left: var(--safe-l); padding-right: var(--safe-r); }
 .help-toc-group { display: contents; }
 .help-toc-head { flex-basis: 100%; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3, var(--ink-2)); opacity: .75; margin-top: 8px; }
 .help-toc-group:first-child .help-toc-head { margin-top: 0; }
-@media (min-width: 900px) { .help-toc { max-height: calc(100dvh - 48px); overflow-y: auto; flex-wrap: nowrap; } .help-toc-head { flex-basis: auto; margin-top: 12px; } }
+@media (min-width: 700px) { .help-toc { max-height: calc(100dvh - 48px); overflow-y: auto; flex-wrap: nowrap; } .help-toc-head { flex-basis: auto; margin-top: 12px; } }
 
 .help-shot { margin: 16px 0; }
 .help-shot img { display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line-2); box-shadow: var(--shadow); background: var(--bg-2); }
@@ -2302,7 +2302,7 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
 .rec-map { top: calc(var(--sticky-top) + var(--safe-t)); }
 .rec-readout { top: calc(var(--sticky-top) + var(--safe-t) + var(--map-h) + 10px); }
 /* A wide screen (an iPad): the side rail and the page's own heading. */
-@media (min-width: 900px) {
+@media (min-width: 700px) {
   .nav { padding-top: calc(24px + var(--safe-t)); }
   .page-head { top: var(--safe-t); }
 }

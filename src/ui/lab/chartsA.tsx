@@ -269,6 +269,9 @@ function RecordsPage({ L }: { L: LabData }) {
   const pw = Math.max(10, W - padL - padR);
   const X = (k: number) => padL + (months.length > 1 ? k / (months.length - 1) : 0.5) * pw;
   const news = rows.filter((r) => r.isNew);
+  // The period is the whole history (28 Nov 2026): every record was set in it, and none is "new" against something earlier.
+  const whole = L.from <= L.earliest;
+  const newest = whole ? rows.filter((r) => r.all > 0 && r.rangeDate).sort((p, q) => (p.rangeDate! < q.rangeDate! ? 1 : -1))[0] : undefined;
   const move = (e: PointerEvent) => {
     const box = (e.currentTarget as SVGElement).getBoundingClientRect();
     const px = (e.clientX - box.left) / box.width * W, py = (e.clientY - box.top) / box.height * H;
@@ -282,7 +285,8 @@ function RecordsPage({ L }: { L: LabData }) {
   return (
     <ChartShell
       context={<>Records · six lengths of effort, month by month, over {months.length > 1 ? plural(months.length, 'month') : 'your history'}</>}
-      lead={news.length ? <>You set <b>{plural(news.length, 'best')} on record</b> in {periodWords(L)}: {news.map((r) => r.label).join(', ')}.</> : <>No bests on record in {periodWords(L)}. The gold points show when each of your records was set.</>}
+      lead={whole ? (newest ? <>Your records across all your history. The newest is your best <b>{newest.label}</b>, <b>{newest.all} W</b>, set on {short(newest.rangeDate!)}.</> : <>Your records across all your history.</>)
+        : news.length ? <>You set <b>{plural(news.length, 'new best')}</b> in {periodWords(L)}: {news.map((r) => r.label).join(', ')}.</> : <>No new bests in {periodWords(L)}: your records were all set before it. The gold points show when.</>}
       readout={<>
         <div class="lc-when">{selLane.e.label} · {monthName(sel.month)}</div>
         <div class="lc-big">{selB ? `${Math.round(selB.best)} W` : '–'}</div>
@@ -330,8 +334,9 @@ export const recordsChart: LabChart = {
   ready: (L) => powerChart.ready(L),
   tile: (L) => {
     const rows = records(L.curves.filter((c) => c.w?.length), L.from, L.to, L.earliest);
-    const n = rows.filter((r) => r.isNew).length;
-    return { mini: <Mini label="This period’s best at six lengths, as a share of your best on record" bars={{ vals: rows.map((r) => (r.all ? r.range / r.all * 100 : 0)), colors: rows.map((r) => (r.isNew ? C.gold : C.grey2)) }} />, figure: `${n}`, label: `new ${n === 1 ? 'best' : 'bests'} on record in this period` };
+    const whole = L.from <= L.earliest;
+    const n = whole ? rows.filter((r) => r.all > 0).length : rows.filter((r) => r.isNew).length;
+    return { mini: <Mini label="This period’s best at six lengths, as a share of your best on record" bars={{ vals: rows.map((r) => (r.all ? r.range / r.all * 100 : 0)), colors: rows.map((r) => (r.isNew ? C.gold : C.grey2)) }} />, figure: `${n}`, label: whole ? `${n === 1 ? 'best' : 'bests'} on record, across all your history` : `new ${n === 1 ? 'best' : 'bests'} on record in this period` };
   },
   Page: RecordsPage,
 };

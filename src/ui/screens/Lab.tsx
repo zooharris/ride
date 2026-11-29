@@ -71,8 +71,8 @@ function Front({ L, pins, open }: { L: LabData; pins: Pins; open: (m: string) =>
         <label class="lb-search"><span class="sr-only">Search the Lab</span><Icon.search size={16} />
           <input type="search" value={q} placeholder="Search every chart and measure" onInput={(e) => setQ((e.target as HTMLInputElement).value)} /></label>
         <div class="lb-opens" title="Where the Insights tab takes you first on a phone, and where links from other pages land.">
-          <span>This part of Antogo opens on</span>
-          <div class="seg" role="radiogroup" aria-label="This part of Antogo opens on">
+          <span>The Insights tab opens on</span>
+          <div class="seg" role="radiogroup" aria-label="The Insights tab opens on">
             <button role="radio" aria-checked={opens === 'insights'} class={opens === 'insights' ? 'on' : ''} onClick={() => setOpens('insights')}>Insights</button>
             <button role="radio" aria-checked={opens === 'lab'} class={opens === 'lab' ? 'on' : ''} onClick={() => setOpens('lab')}>The Lab</button>
           </div>

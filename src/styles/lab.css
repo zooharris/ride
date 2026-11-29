@@ -460,3 +460,6 @@ svg .lc-day { cursor: pointer; }
   .th-row { grid-template-columns: minmax(0, 1fr) auto; }
   .th-from { grid-column: 1 / -1; text-align: left; }
 }
+
+/* The "opens on" choice is a phone's (28 Nov 2026): only there does the menu have one entry for Insights and the Lab. With both in the side menu it changed nothing, so it is not offered. */
+@media (min-width: 700px) { .lb-opens { display: none; } }

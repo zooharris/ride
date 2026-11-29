@@ -286,9 +286,9 @@ export function Settings({ data }: { data: AppData }) {
           {breathZones(p) && <div class="field"><label>In the ride player, start on</label>
             <div class="seg"><button class={!p.preferBreath ? 'on' : ''} onClick={() => upd('preferBreath', undefined)}>{p.basis === 'hr' ? 'Heart rate' : 'Power'}</button><button class={p.preferBreath ? 'on' : ''} onClick={() => upd('preferBreath', true)}>Breathing</button></div>
             {p.preferBreath && <span class="faint small">When a breathing strap is connected and the ride works by breathing; otherwise {p.basis === 'hr' ? 'heart rate' : 'power'}.</span>}</div>}
-          <div class="field"><label>Distance</label>
+          <div class="field"><label>Distances everywhere in {APP_SHORT_NAME}</label>
             <div class="seg"><button class={miles(p) ? 'on' : ''} aria-pressed={miles(p)} onClick={() => setP({ ...p, distUnits: 'mi', weightUnits: weightUnitsOf(p), units: legacyUnits('mi', weightUnitsOf(p)) })}>Miles</button><button class={!miles(p) ? 'on' : ''} aria-pressed={!miles(p)} onClick={() => setP({ ...p, distUnits: 'km', weightUnits: weightUnitsOf(p), units: legacyUnits('km', weightUnitsOf(p)) })}>Kilometers</button></div></div>
-          <div class="field"><label>Weight</label>
+          <div class="field"><label>Weights everywhere in {APP_SHORT_NAME}</label>
             <div class="seg"><button class={pounds(p) ? 'on' : ''} aria-pressed={pounds(p)} onClick={() => setP({ ...p, weightUnits: 'lb', distUnits: distUnitsOf(p), units: legacyUnits(distUnitsOf(p), 'lb') })}>Pounds</button><button class={!pounds(p) ? 'on' : ''} aria-pressed={!pounds(p)} onClick={() => setP({ ...p, weightUnits: 'kg', distUnits: distUnitsOf(p), units: legacyUnits(distUnitsOf(p), 'kg') })}>Kilograms</button></div></div>
           <div class="field"><label>Week starts on</label>
             <div class="seg"><button class={(p.weekStartsOn ?? 1) === 1 ? 'on' : ''} onClick={() => upd('weekStartsOn', 1)}>Monday</button><button class={p.weekStartsOn === 0 ? 'on' : ''} onClick={() => upd('weekStartsOn', 0)}>Sunday</button></div></div>

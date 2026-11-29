@@ -8,7 +8,7 @@ import type { Equipment, Profile, SessionKind } from '../engine/types';
 import { toast } from './Toast';
 import { NumberBox } from './NumberBox';
 import { dayOrder, fmtDate } from './derived';
-import { miles } from '../engine/units';
+import { miles, pounds } from '../engine/units';
 import { knownFtp } from '../engine/known';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -42,7 +42,8 @@ function GoalBox({ label, unit, hint, children }: { label: string; unit?: string
 export function GoalFields({ goal, setGoal, profile, fixedKind = false, endDate, setEndDate, was }: { goal: Goal; setGoal: (g: Goal) => void; profile: Profile; fixedKind?: boolean; endDate?: string; setEndDate?: (d: string) => void; was?: Goal['kind'] }) {
   const imperial = miles(profile);
   const [choosing, setChoosing] = useState(!fixedKind);
-  const lb = imperial ? 2.20462 : 1, wUnit = imperial ? 'lb' : 'kg';
+  // Weight follows the rider's weight setting, not the distance one (28 Nov 2026): miles with kilograms is a real choice.
+  const lb = pounds(profile) ? 2.20462 : 1, wUnit = pounds(profile) ? 'lb' : 'kg';
   const weeks = goal.kind === 'event' ? 12 : goal.weeks;
   const changed = fixedKind && was != null && was !== goal.kind;
   return (
@@ -69,7 +70,7 @@ export function GoalFields({ goal, setGoal, profile, fixedKind = false, endDate,
         {goal.kind !== 'event' && !setEndDate && <GoalBox label="Length" unit="weeks" hint="From 4 to 24."><input type="number" min="4" max="24" value={goal.weeks} onInput={(e) => setGoal({ ...goal, weeks: Number((e.target as HTMLInputElement).value) || 8 })} /></GoalBox>}
         {goal.kind === 'ftp' && <GoalBox label="Target FTP" unit="W" hint={knownFtp(profile) ? `Your FTP is ${knownFtp(profile)} W now.` : 'Your FTP is not known yet: the test in week 1 finds it.'}><input type="number" value={goal.targetWatts || ''} onInput={(e) => setGoal({ ...goal, targetWatts: Number((e.target as HTMLInputElement).value) || 0 })} /></GoalBox>}
         {goal.kind === 'weight' && <GoalBox label="Target weight" unit={wUnit} hint={<>Optional.{profile.weightKg > 0 ? ` You are ${(profile.weightKg * lb).toFixed(1)} ${wUnit} now.` : ''} With a target, Antogo can say whether you are on course.</>}>
-          <NumberBox decimals ariaLabel={`Target weight, ${wUnit}`} value={goal.targetKg ? Math.round(goal.targetKg * lb * 10) / 10 : undefined} onValue={(v) => setGoal({ ...goal, targetKg: v && v > 0 ? Math.round(v / lb * 10) / 10 : undefined })} /></GoalBox>}
+          <NumberBox decimals ariaLabel={`Target weight, ${wUnit}`} value={goal.targetKg ? Math.round(goal.targetKg * lb * 10) / 10 : undefined} onValue={(v) => setGoal({ ...goal, targetKg: v && v > 0 ? v / lb : undefined })} /></GoalBox>}
         {goal.kind === 'endurance' && <GoalBox label="Ride this long comfortably" unit="hours"><NumberBox decimals value={goal.targetHours} onValue={(v) => setGoal({ ...goal, targetHours: v || 3 })} /></GoalBox>}
       </div>
     </div>

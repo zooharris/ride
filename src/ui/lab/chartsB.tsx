@@ -365,10 +365,11 @@ function RecoveryPage({ L }: { L: LabData }) {
   const stress = useMemo(() => dailyLoad(L.rides), [L.rides]);
   const outside = day ? have.filter((n) => { const v = M.values(n.id).get(day), r = M.normal(n.id)?.get(day); return v != null && !!r && (n.lower ? v > r[1] : v < r[0]); }) : [];
   const judged = day ? have.filter((n) => M.values(n.id).get(day) != null && M.normal(n.id)?.get(day)).length : 0;
-  const leadBits = day ? have.map((n) => { const def = M.def(n.id)!, v = M.values(n.id).get(day); return v == null ? null : `${def.word} ${fmtValue(def, v)}, ${where(n.id, day)}`; }).filter(Boolean) : [];
+  // The headline stays on the newest morning (28 Nov 2026): it used to follow the pointer, and jumped about as it crossed the chart.
+  const leadBits = lastDay ? have.map((n) => { const def = M.def(n.id)!, v = M.values(n.id).get(lastDay); return v == null ? null : `${def.word} ${fmtValue(def, v)}, ${where(n.id, lastDay)}`; }).filter(Boolean) : [];
   return (
     <ChartShell
-      lead={leadBits.length ? <>{day === L.t ? 'This morning' : `On ${short(day!)}, your newest morning`}: {leadBits.join('; ')}.</> : <>Your overnight readings over {periodWords(L)}.</>}
+      lead={leadBits.length ? <>{lastDay === L.t ? 'This morning' : `On ${short(lastDay!)}, your newest morning`}: {leadBits.join('; ')}.</> : <>Your overnight readings over {periodWords(L)}.</>}
       readout={day ? <>
         <div class="lc-when">{longDay(day)}</div>
         {judged > 0 && <Pill color={outside.length === 0 ? C.good : outside.length === 1 ? C.gold : C.watch}>{outside.length === 0 ? 'Inside your normal range' : outside.length === 1 ? 'One reading outside your normal' : `${outside.length} readings outside your normal`}</Pill>}

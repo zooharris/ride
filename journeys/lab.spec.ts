@@ -52,7 +52,8 @@ test('the Lab: families, search, a pin, a family list, and a measure opened larg
   await page.goBack();
   await expect(page.getByRole('heading', { name: 'The Lab', level: 1 })).toBeVisible();
   await expect(page.locator('.lb-row[data-measure="restingHr"]')).toBeVisible();
-  // The opening choice is kept.
+  // The opening choice is a phone's, where the menu has one entry for both: with both in the side menu it is not offered.
+  if ((page.viewportSize()?.width ?? 0) >= 700) { await expect(page.getByRole('radio', { name: 'The Lab' })).toHaveCount(0); return; }
   await page.getByRole('radio', { name: 'The Lab' }).click();
   await expect(page.getByRole('radio', { name: 'The Lab' })).toHaveAttribute('aria-checked', 'true');
   // The choice is written to the device a moment after the press: let it land before the app is closed.

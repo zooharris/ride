@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'preact/hooks';
 import { addDays } from '../../engine/load';
 import { dailyLoad, rollingDays, weekStarts, weekStreak, weeklyZones } from '../../engine/progress';
-import { zoneMix } from '../../engine/progressMore';
+import { RECORD_EFFORTS, zoneMix } from '../../engine/progressMore';
+import { CLIMB, carried, climbSeconds, wkgSplit } from '../../engine/weightPower';
 import { morningsAfter } from '../../engine/mornings';
 import { workoutStats } from '../../engine/workout';
 import { rideHrZones, ridePowerZones } from '../../engine/zones';
@@ -594,9 +595,40 @@ function WeightPage({ L }: { L: LabData }) {
     for (const r of [...L.rides].sort((a, b) => (a.date < b.date ? -1 : 1))) { if (!r.ftpAtRide || r.sport !== 'ride') continue; if (prev && r.ftpAtRide !== prev && r.date >= L.from && r.date <= L.to) out.push({ date: r.date, ftp: Math.round(r.ftpAtRide) }); prev = r.ftpAtRide; }
     return out;
   }, [L.rides, L.from, L.to]);
+  // What moved your watts per kilo over the period (28 Nov 2026): the change, split exactly between FTP and weight.
+  const ftpOn = M.values('ftp');
+  const k0 = wkg[0], k1 = wkg[wkg.length - 1];
+  const f0 = k0 ? ftpOn.get(k0[0]) : undefined, f1 = k1 ? ftpOn.get(k1[0]) : undefined;
+  const split = k0 && k1 && k0[0] !== k1[0] && f0 && f1 ? wkgSplit(f0, f0 / k0[1], f1, f1 / k1[1]) : undefined;
+  const part = (v: number) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2)}`;
+  // Your power curve per kilo: each ride's best at each length over your weight at the time (the 7-day average, carried up to two weeks).
+  const toKg = unit === 'lb' ? 1 / 2.20462 : 1;
+  const kgBy = useMemo(() => new Map([...M.values('weight7')].map(([dd, v]) => [dd, v * toKg])), [M, toKg]);
+  const span = dayN(L.from, L.to) + 1, prevFrom = addDays(L.from, -span), prevTo = addDays(L.from, -1);
+  const perKg = useMemo(() => RECORD_EFFORTS.filter((e) => e.idx >= 0).map((e) => {
+    let now = 0, was = 0, ever = 0, everOn = '';
+    for (const c of L.curves) { const wv = c.w?.[e.idx] ?? 0; if (!(wv > 0)) continue; const kg = carried(kgBy, c.date, 14, addDays); if (!kg) continue; const v = wv / kg; if (v > ever) { ever = v; everOn = c.date; } if (c.date >= L.from && c.date <= L.to && v > now) now = v; if (c.date >= prevFrom && c.date <= prevTo && v > was) was = v; }
+    return { label: e.label, now, was, ever, everOn };
+  }).filter((r) => r.ever > 0), [L.curves, kgBy, L.from, L.to]);
+  // At a different weight: today's power, another weight, and what that is worth on a stated climb.
+  const nowKg = lastA ? lastA[1] * toKg : undefined, ftpNow = knownFtp(L.profile) ?? 0;
+  const lo = nowKg ? Math.min(nowKg * (goalKg && goalKg < nowKg ? 1 : 0.92), goalKg ?? Infinity) : 0, hi = nowKg ? Math.max(nowKg * (goalKg && goalKg > nowKg ? 1 : goalKg ? 1 : 1.04), goalKg ?? 0) : 0;
+  const [tryKg, setTryKg] = useState<number | null>(null);
+  const kgTry = nowKg ? Math.max(lo, Math.min(hi, tryKg ?? goalKg ?? nowKg * 0.97)) : 0;
+  const CLIMBS = [{ km: 2, grade: 8 }, { km: 5, grade: 6 }, { km: 10, grade: 5 }];
+  const [climbI, setClimbI] = useState(1);
+  const climb = CLIMBS[climbI];
+  const tNow = nowKg && ftpNow ? climbSeconds(ftpNow, nowKg, climb.km, climb.grade) : undefined, tTry = nowKg && ftpNow ? climbSeconds(ftpNow, kgTry, climb.km, climb.grade) : undefined;
+  const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`;
+  const show = (kg: number) => `${(kg / toKg).toFixed(1)} ${unit}`;
+  const imperialDist = L.imperial;
+  const climbName = (c: { km: number; grade: number }) => `${imperialDist ? `${(c.km / 1.609).toFixed(1)} mi` : `${c.km} km`} at ${c.grade}%`;
+  const bestIn = (idx: number) => Math.max(0, ...L.curves.filter((c) => c.date >= L.from && c.date <= L.to).map((c) => c.w?.[idx] ?? 0));
   return (
     <ChartShell
-      lead={lastA ? <>Your weight is <b>{lastA[1].toFixed(1)} {unit}</b> on the 7-day average, {Math.abs(ch) < 0.05 ? 'unchanged' : `${ch < 0 ? 'down' : 'up'} ${Math.abs(ch).toFixed(1)} ${unit}`} over {periodWords(L)}.{goal ? ` Your goal is ${goal.toFixed(1)} ${unit}${L.plan ? ` by ${short(L.plan.goalDate)}` : ''}.` : ''}</> : <>No weighings in {periodWords(L)}.</>}
+      lead={split && k1 && Math.abs(split.fromFtp) < 0.005 && Math.abs(split.fromWeight) < 0.005 ? <>Your power to weight is <b>{k1[1].toFixed(2)} W/kg</b>, unchanged over {periodWords(L)}: neither your FTP ({Math.round(f1!)} W) nor your weight{lastA ? ` (${lastA[1].toFixed(1)} ${unit})` : ''} has moved.{goal ? ` Your goal is ${goal.toFixed(1)} ${unit}${L.plan ? ` by ${short(L.plan.goalDate)}` : ''}.` : ''}</>
+        : split && k1 ? <>Your power to weight is <b>{k1[1].toFixed(2)} W/kg</b>, {Math.abs(split.change) < 0.005 ? 'unchanged' : `${split.change > 0 ? 'up' : 'down'} ${Math.abs(split.change).toFixed(2)}`} over {periodWords(L)}: <b style={`color:${C.gold}`}>{part(split.fromFtp)}</b> from your FTP ({Math.round(f0!)} to {Math.round(f1!)} W) and <b style={`color:${C.purple}`}>{part(split.fromWeight)}</b> from your weight{lastA && firstA ? ` (${firstA[1].toFixed(1)} to ${lastA[1].toFixed(1)} ${unit})` : ''}.{goal ? ` Your goal is ${goal.toFixed(1)} ${unit}${L.plan ? ` by ${short(L.plan.goalDate)}` : ''}.` : ''}</>
+        : lastA ? <>Your weight is <b>{lastA[1].toFixed(1)} {unit}</b> on the 7-day average, {Math.abs(ch) < 0.05 ? 'unchanged' : `${ch < 0 ? 'down' : 'up'} ${Math.abs(ch).toFixed(1)} ${unit}`} over {periodWords(L)}.{goal ? ` Your goal is ${goal.toFixed(1)} ${unit}${L.plan ? ` by ${short(L.plan.goalDate)}` : ''}.` : ''}</> : <>No weighings in {periodWords(L)}.</>}
       readout={d ? <>
         <div class="lc-when">{longDay(d)}</div>
         <div class="lc-big">{M.values('weight').get(d) != null ? fmtValue(def, M.values('weight').get(d)) : '–'}</div>
@@ -608,16 +640,51 @@ function WeightPage({ L }: { L: LabData }) {
         ]} />
       </> : null}
       context={<>Weight and power to weight · {periodWords(L)}</>}
+      extra={<>
+        {perKg.length > 0 && <div class="lc-deep lc-vs">
+          <h3 class="lc-sub">Your power curve, per kilo <em>each ride's best at each length, over your weight at the time</em></h3>
+          <div class="wp-rows" role="table" aria-label="Best watts per kilo at each length of effort">
+            <div class="wp-row head" role="row"><span /><span /><b>This period</b><b>The period before</b><b>Best ever</b></div>
+            {perKg.map((r) => { const max = Math.max(r.ever, r.now, r.was) || 1; return (
+              <div key={r.label} class="wp-row" role="row">
+                <b class="wp-name">{r.label}</b>
+                <span class="wp-bar" aria-hidden="true">{r.was > 0 && <s style={`width:${r.was / max * 100}%`} />}{r.now > 0 && <i style={`width:${r.now / max * 100}%`} />}<u style={`left:${r.ever / max * 100}%`} /></span>
+                <b>{r.now ? r.now.toFixed(2) : '–'} <small>W/kg</small></b>
+                <b class="plan">{r.was ? r.was.toFixed(2) : '–'}{r.now > 0 && r.was > 0 && <small> {part(r.now - r.was)}</small>}</b>
+                <b class="plan">{r.ever.toFixed(2)} <small>{short(r.everOn)}</small></b>
+              </div>); })}
+          </div>
+          <Legend items={[{ name: 'This period', color: C.gold, kind: 'block' }, { name: 'The period before (outline)', color: C.grey }, { name: 'Your best ever (tick)', color: C.white, kind: 'block' }]} />
+          <p class="lb-note" style="margin:0">A ride counts when there is a weighing within the two weeks before it. Your weight is the 7-day average on the day of the ride.</p>
+        </div>}
+        {nowKg && ftpNow > 0 && hi > lo && <div class="lc-deep lc-vs">
+          <h3 class="lc-sub">At a different weight <em>today's power, another weight</em></h3>
+          <div class="wp-try">
+            <div class="wp-slide">
+              <label for="wp-kg">If you weighed <b>{show(kgTry)}</b><small>{Math.abs(kgTry - nowKg) < 0.05 ? 'your weight now' : `${show(Math.abs(kgTry - nowKg))} ${kgTry < nowKg ? 'lighter' : 'heavier'} than now`}{goalKg && Math.abs(kgTry - goalKg) < 0.05 ? ' · your goal' : ''}</small></label>
+              <input id="wp-kg" type="range" min={lo} max={hi} step={0.1 * toKg} value={kgTry} onInput={(e) => setTryKg(Number((e.target as HTMLInputElement).value))} />
+              <div class="wp-ends"><span>{show(lo)}</span>{goalKg && <button class="btn sm quiet" onClick={() => setTryKg(goalKg)}>Your goal · {show(goalKg)}</button>}<span>{show(hi)}</span></div>
+            </div>
+            <div class="zn-cards">
+              <div><span>At your FTP ({ftpNow} W)</span><b>{(ftpNow / kgTry).toFixed(2)} <small>W/kg</small></b><small>{(ftpNow / nowKg).toFixed(2)} now · {part(ftpNow / kgTry - ftpNow / nowKg)}</small></div>
+              {[{ n: '5 minutes', s: 300 }, { n: '20 minutes', s: 1200 }].map((q) => { const idx = RECORD_EFFORTS.find((e) => e.seconds === q.s)?.idx ?? -1, wv = idx >= 0 ? bestIn(idx) : 0; return wv > 0 ? <div key={q.s}><span>Your best {q.n} this period ({Math.round(wv)} W)</span><b>{(wv / kgTry).toFixed(2)} <small>W/kg</small></b><small>{(wv / nowKg).toFixed(2)} now</small></div> : null; })}
+              {tNow && tTry && <div><span>A climb of {climbName(climb)}, at your FTP</span><b>{clock(tTry)}</b><small>{clock(tNow)} now · {Math.abs(tNow - tTry) < 0.5 ? 'the same' : `${Math.round(Math.abs(tNow - tTry))} seconds ${tTry < tNow ? 'quicker' : 'slower'}`}</small></div>}
+            </div>
+            <div class="seg lc-seg" style="margin:0" role="radiogroup" aria-label="The climb">{CLIMBS.map((c, i) => <button key={i} role="radio" aria-checked={climbI === i} class={climbI === i ? 'on' : ''} onClick={() => setClimbI(i)}>{climbName(c)}</button>)}</div>
+            <p class="lb-note" style="margin:0">Worked from physics, with nothing taken from other riders. It assumes the same power at the new weight, which holds for small changes and not for large or fast ones. The climb sum assumes a steady grade and effort at your FTP, a {unit === 'lb' ? `${Math.round(CLIMB.bikeKg * 2.20462)} lb` : `${CLIMB.bikeKg} kg`} bike, no wind, ordinary road tires (rolling resistance {CLIMB.rolling}), an upright road position (drag area {CLIMB.dragArea} m²), air at sea level, and {Math.round((1 - CLIMB.drivetrain) * 100)}% lost in the drivetrain.</p>
+          </div>
+        </div>}
+      </>}
       legend={<Legend items={[{ name: 'Each weighing', color: C.grey, kind: 'dot' }, { name: '7-day average', color: C.purple }, ...(goal ? [{ name: 'Your goal', color: C.good, kind: 'block' as const }] : []), ...(wkg.length >= 2 ? [{ name: 'Power to weight', color: C.gold }] : []), ...(fat.length >= 2 ? [{ name: 'Body fat', color: C.cyan, kind: 'dot' as const }] : [])]} />}
-      how={<>Each point is a weighing; the line is the average of the weighings in the seven days to it, which is the figure to follow.{goal ? ' The green band is your goal.' : ''}{wkg.length ? ' The plot beneath is your FTP divided by that average weight; a dotted line marks each day your FTP changed.' : ''}</>}
+      how={<>In the weight plot each point is a weighing; the line is the average of the weighings in the seven days to it, which is the figure to follow.{goal ? ' The green band is your goal.' : ''}{wkg.length ? ' The first plot is your FTP divided by that average weight; a dotted line marks each day your FTP changed.' : ''}</>}
       plain={<>Weight wanders by a kilo or more from one morning to the next with food, water and salt, so a single weighing means little. The line moving steadily one way over several weeks is a real change.</>}
       table={{ name: `Weight ${L.from} to ${L.to}`, head: ['Date', `Weight (${unit})`, `7-day average (${unit})`, ...(wkg.length ? ['Power to weight (W/kg)'] : []), ...(fat.length ? ['Body fat (%)'] : [])], rows: w.map(([dd, v]) => [dd, v.toFixed(1), M.values('weight7').get(dd)?.toFixed(1) ?? '', ...(wkg.length ? [M.values('wkg').get(dd)?.toFixed(2) ?? ''] : []), ...(fat.length ? [M.values('bodyFat').get(dd)?.toFixed(1) ?? ''] : [])]).reverse() }}
       question={{ id: goalKg ? 'goal' : 'health', ask: goalKg ? 'Am I on course for my goal?' : 'Is my health improving?' }}
     >
+      {wkg.length >= 2 && <Scope title="Power to weight · FTP over your 7-day average weight" label="Power to weight over time" height={160} x0={0} x1={dayN(L.from, L.to)} xTicks={ticks} yUnit="W/kg" series={[{ name: 'Power to weight', kind: 'line', pts: wkg.map(([dd, v]) => [x(dd), v]), color: C.gold, width: 2.2, glow: true }]} rules={ftpMoves.map((m) => ({ x: x(m.date), label: `FTP ${m.ftp} W`, color: C.white, dash: '1 4' }))} snap={snaps} at={at} onAt={setAt} yFmt={(v) => v.toFixed(2)} />}
       <Scope label="Weight: each weighing and the 7-day average" x0={0} x1={dayN(L.from, L.to)} xTicks={ticks} yUnit={unit} height={230}
         title="Weight" series={[{ name: 'Each weighing', kind: 'dots', pts: w.map(([dd, v]) => [x(dd), v]), color: C.grey, width: 2.2, opacity: 0.8 }, { name: '7-day average', kind: 'line', pts: w7.map(([dd, v]) => [x(dd), v]), color: C.purple, width: 2.6, smooth: true, glow: true, area: 0.12 }]}
         bands={goal ? [{ y0: goal - (unit === 'lb' ? 1 : 0.5), y1: goal + (unit === 'lb' ? 1 : 0.5), color: C.good, opacity: 0.2, label: `Goal · ${goal.toFixed(1)} ${unit}` }] : []} yMin={Math.min(...w.map((q) => q[1]), goal ?? Infinity) - 1} snap={snaps} at={at} onAt={setAt} />
-      {wkg.length >= 2 && <Scope title="Power to weight · FTP over your 7-day average weight" label="Power to weight over time" height={160} x0={0} x1={dayN(L.from, L.to)} xTicks={ticks} yUnit="W/kg" series={[{ name: 'Power to weight', kind: 'line', pts: wkg.map(([dd, v]) => [x(dd), v]), color: C.gold, width: 2.2, glow: true }]} rules={ftpMoves.map((m) => ({ x: x(m.date), label: `FTP ${m.ftp} W`, color: C.white, dash: '1 4' }))} snap={snaps} at={at} onAt={setAt} yFmt={(v) => v.toFixed(2)} />}
       {fat.length >= 2 && <Scope title="Body fat · as your scale sends it" label="Body fat over time" height={150} x0={0} x1={dayN(L.from, L.to)} xTicks={ticks} yUnit="%" series={[{ name: 'Body fat', kind: 'dots', pts: fat.map(([dd, v]) => [x(dd), v]), color: C.cyan, width: 2.4 }]} snap={snaps} at={at} onAt={setAt} />}
     </ChartShell>
   );

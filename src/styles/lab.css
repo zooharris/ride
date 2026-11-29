@@ -504,3 +504,20 @@ svg .lc-day { cursor: pointer; }
 .zn-table .r { text-align: right; }
 @media (max-width: 760px) { .zn-right { grid-template-columns: minmax(0, 1fr); } .zn-col { font-size: 10.5px; } }
 .zn-measure .seg, .zn-head .seg { flex-wrap: wrap; }
+
+/* Weight and power to weight (28 Nov 2026): the curve per kilo, and "at a different weight". */
+.wp-rows { display: grid; gap: 4px; }
+.wp-row { display: grid; grid-template-columns: 64px minmax(80px, 1fr) 104px 124px 124px; gap: 14px; align-items: center; padding: 9px 0; border-top: 1px solid var(--lc-edge); font-variant-numeric: tabular-nums; }
+.wp-row.head { border-top: 0; padding: 0 0 2px; } .wp-row.head b { color: var(--ink-3); font-weight: 500; font-size: 12px; text-align: right; }
+.wp-row > b { text-align: right; } .wp-row > b.wp-name { text-align: left; } .wp-row > b.plan { font-weight: 500; color: var(--ink-2); }
+.wp-row small { font-weight: 400; color: var(--ink-3); font-size: 12px; }
+.wp-bar { position: relative; height: 18px; }
+.wp-bar i { position: absolute; left: 0; top: 4px; height: 10px; border-radius: 5px; background: var(--lc-gold); }
+.wp-bar s { position: absolute; left: 0; top: 1px; height: 14px; border-radius: 7px; border: 1px solid var(--ink-3); }
+.wp-bar u { position: absolute; top: -2px; height: 22px; width: 3px; margin-left: -1.5px; background: var(--ink); border-radius: 2px; }
+.wp-try { display: grid; gap: 14px; }
+.wp-slide { display: grid; gap: 6px; max-width: 640px; }
+.wp-slide label { display: grid; gap: 2px; font-size: 17px; font-weight: 600; } .wp-slide label b { color: var(--lc-purple); } .wp-slide label small { font-size: 13px; font-weight: 400; color: var(--ink-2); }
+.wp-slide input[type=range] { width: 100%; accent-color: var(--lc-purple); min-height: 44px; }
+.wp-ends { display: flex; justify-content: space-between; align-items: center; color: var(--ink-3); font-size: 12.5px; }
+@media (max-width: 760px) { .wp-row { grid-template-columns: 52px minmax(40px, 1fr) 74px 82px 82px; gap: 8px; } .wp-row small { display: block; } }

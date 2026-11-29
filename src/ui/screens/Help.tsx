@@ -4,7 +4,7 @@ import { ARTICLES, articleFor, TOPICS, type Article } from '../help/articles';
 import { REFERENCE } from '../help/reference';
 import { matches, Query, textOf } from '../help/search';
 import { shotVersion } from '../help/Shot';
-import { APP_SHORT_NAME, TAGLINE } from '../../appName';
+import { APP_SHORT_NAME, COPYRIGHT, TAGLINE } from '../../appName';
 import { StackedLogo } from '../Brand';
 import { Icon } from '../icons';
 import { PageHead } from '../PageHead';
@@ -110,7 +110,7 @@ function Home() {
           <nav class="h-tools" aria-label="Tools">
             {TOOLS.map((id) => { const a = articleFor(id)!; return <a class="h-tool panel" key={id} href={`#/help/${id}`}><b>{a.title}</b><span>{a.summary}</span></a>; })}
           </nav>
-          <div class="help-about"><StackedLogo width={180} /><p class="help-tagline">{TAGLINE}</p></div>
+          <div class="help-about"><StackedLogo width={180} /><p class="help-tagline">{TAGLINE}</p><p class="faint small copyright" style="margin:10px 0 0">{COPYRIGHT}</p></div>
         </>
       )}
     </div>

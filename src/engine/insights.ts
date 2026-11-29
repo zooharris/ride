@@ -349,7 +349,7 @@ export function profile(f: InsightFacts): Answer | NotShown {
       id: p.key, points: below ? 'yes' : 'level', support: pp.confidence === 'good' && !stale ? 'good' : 'thin',
       title: below ? `${p.name} is below the line.` : `${p.name} is not holding you back.`,
       text: `Your best is ${p.x.toFixed(2)} times your FTP${p.when ? `, set on ${day(p.when)}` : ''}. Antogo’s plans treat anything under ${p.line.toFixed(2)} times as a limiter.${stale && below ? ` That best is more than six weeks old, so it may understate you: one all-out effort of that length would settle it.` : ''}`,
-      figure: { value: `×${p.x.toFixed(2)}`, label: `line ×${p.line.toFixed(2)}` }, see: { chart: 'records', label: 'records' },
+      figure: { value: `×${p.x.toFixed(2)}`, label: `usual mark ×${p.line.toFixed(2)}` }, see: { chart: 'records', label: 'records' },
     });
   }
   if (a.decoupling.confidence !== 'none') {
@@ -367,7 +367,7 @@ export function profile(f: InsightFacts): Answer | NotShown {
     answer: lims.length ? `${strong && strong.x >= strong.line ? `Your ${strong.name} is your strongest suit. ` : ''}What holds you back most is ${limWord}.` : `Nothing stands out as holding you back.${strong ? ` Your ${strong.name} is your strongest suit.` : ''}`,
     why: strength === 'clear' ? 'each effort is measured against your own FTP, on recent bests.' : stale ? 'a limiter rests on a best effort more than six weeks old, or on few rides, so it may understate you.' : 'there are few recent best efforts to judge from.',
     supporting: [...lims, ...pieces.filter((p) => p.points === 'level')], contra: [],
-    card: weak[0] ? { value: `×${weak[0].x.toFixed(2)}`, label: `${weak[0].name} against FTP · line ×${weak[0].line.toFixed(2)}` } : strong ? { value: `×${strong.x.toFixed(2)}`, label: `${strong.name} against FTP` } : undefined,
+    card: weak[0] ? { value: `×${weak[0].x.toFixed(2)}`, label: `${weak[0].name} against FTP · usual mark ×${weak[0].line.toFixed(2)}` } : strong ? { value: `×${strong.x.toFixed(2)}`, label: `${strong.name} against FTP` } : undefined,
     act: lims.length ? { title: stale ? 'Test it before you train it.' : `Train ${limWord}.`, text: stale ? 'One all-out effort at that length will show whether this is a real limiter.' : 'Plan my training builds around your limiter when you make a plan.', href: '#/plan', label: 'Open Plan' } : undefined,
     related: ['fitter', f.plan ? 'plan' : 'mix'],
   };
@@ -461,7 +461,7 @@ export function goal(f: InsightFacts): Answer | NotShown | undefined {
     const k = f.pounds ? 2.20462 : 1, u = f.pounds ? 'lb' : 'kg';
     const ws = f.wellness.filter((w) => pos(w.weightKg)).sort((a, b) => a.date.localeCompare(b.date));
     const recent = ws.filter((w) => w.date > addDays(t, -28));
-    if (recent.length < MIN_WEIGHINGS || !g.targetKg) return early('goal', g.targetKg ? `Antogo needs at least four weighings in the last four weeks to see a trend. You have ${recent.length}.` : 'Your weight goal has no target weight. Set one in Plan and Antogo can measure toward it.', ws.length ? `Your newest weighing is ${(ws[ws.length - 1].weightKg! * k).toFixed(1)} ${u}.` : 'No weighings are on record yet.', ['health', 'enough'], ws.length ? { value: `${(ws[ws.length - 1].weightKg! * k).toFixed(1)} ${u}`, label: g.targetKg ? `goal ${(g.targetKg * k).toFixed(1)} ${u}` : 'newest weighing' } : undefined);
+    if (recent.length < MIN_WEIGHINGS || !g.targetKg) return early('goal', g.targetKg ? `Antogo needs at least four weighings in the last four weeks to see a trend. You have ${recent.length}.` : 'Your weight goal has no target weight yet. Open your plan, choose Edit plan, and enter one under Goal and dates. Antogo can then measure toward it.', ws.length ? `Your newest weighing is ${(ws[ws.length - 1].weightKg! * k).toFixed(1)} ${u}.` : 'No weighings are on record yet.', ['health', 'enough'], ws.length ? { value: `${(ws[ws.length - 1].weightKg! * k).toFixed(1)} ${u}`, label: g.targetKg ? `goal ${(g.targetKg * k).toFixed(1)} ${u}` : 'newest weighing' } : undefined);
     const avg = (from: string, to: string) => { const l = ws.filter((w) => w.date > from && w.date <= to).map((w) => w.weightKg!); return l.length ? l.reduce((a, b) => a + b, 0) / l.length : undefined; };
     const nowKg = avg(addDays(t, -7), t) ?? ws[ws.length - 1].weightKg!;
     const before = ws.filter((w) => w.date > addDays(t, -56) && w.date <= addDays(t, -28)).map((w) => w.weightKg!);

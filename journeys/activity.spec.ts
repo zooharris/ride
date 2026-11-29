@@ -63,7 +63,7 @@ test('an activity\'s Numbers, for a ride, a walk and a strength session; an "i" 
   // An explanation behind an "i": a second tap closes it, as do Escape and a tap elsewhere.
   const i = page.getByRole('button', { name: 'What moving time means' });
   await i.click();
-  await expect(page.getByRole('note')).toContainText('Time pedalling, stops excluded');
+  await expect(page.getByRole('note')).toContainText('Time pedaling, stops excluded');
   await looksRight(s, info, 'An explanation open');
   await i.click();
   await expect(page.getByRole('note')).toHaveCount(0);

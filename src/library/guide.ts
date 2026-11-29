@@ -77,7 +77,7 @@ const wt = (top: 3 | 4, ssMin: number, ssN: number): WorkoutBlock[] => [
   ...warmHard(14),
   ...pyramid(top),
   rep(ssN, 'Sweet spot',
-    st(ssMin, 0.92, undefined, { label: 'Sweet spot', cues: [c('why', 0, 'The sharp work is done. This is steady work on used legs, which is how fitness is built.', 1), c('focus', 0, 'Firm but sustainable. Smooth pedalling, relaxed shoulders.'), c('hard', -120, 'Two minutes left. Hold it exactly where it is.', 'last')] }),
+    st(ssMin, 0.92, undefined, { label: 'Sweet spot', cues: [c('why', 0, 'The sharp work is done. This is steady work on used legs, which is how fitness is built.', 1), c('focus', 0, 'Firm but sustainable. Smooth pedaling, relaxed shoulders.'), c('hard', -120, 'Two minutes left. Hold it exactly where it is.', 'last')] }),
     easy(3, [c('next', -30, 'Another sweet-spot block next. Settle into it; no surge at the start.')])),
   cool(5),
 ];
@@ -105,7 +105,7 @@ const eg = (reps: number, tempoMin: number): WorkoutBlock[] => [
   easy(5, [c('why', 0, 'The rests were too short to recover, so breathing stayed high the whole set. That is the point.'), c('lesson', 90, 'Short rests keep the heart and lungs working near their top, for longer than one effort could.'), c('next', -30, 'Second set next. Same as the first.')]),
   onOff(reps, 'Set 2'),
   easy(4, [c('focus', 0, 'Easy. Breathe it all the way down.'), c('next', -30, `Next: ${tempoMin} minutes of tempo on loaded legs. Smooth, no surges.`)]),
-  st(tempoMin, 0.82, undefined, { label: 'Tempo', cues: [c('focus', 0, `${tempoMin === 15 ? 'Fifteen' : 'Twenty'} steady minutes. Smooth pedalling, relaxed shoulders, no surges.`), c('why', 90, 'Riding well on legs that have already worked is a skill of its own. This trains it.')] }),
+  st(tempoMin, 0.82, undefined, { label: 'Tempo', cues: [c('focus', 0, `${tempoMin === 15 ? 'Fifteen' : 'Twenty'} steady minutes. Smooth pedaling, relaxed shoulders, no surges.`), c('why', 90, 'Riding well on legs that have already worked is a skill of its own. This trains it.')] }),
   cool(4),
 ];
 
@@ -216,7 +216,7 @@ const ladder = (top: 110 | 120, x: number): WorkoutBlock => rep(3, 'Cadence ladd
 const bi = (top: 110 | 120, spins: 6 | 8, x: number): WorkoutBlock[] => [
   ...warmEasy(8, 90),
   ladder(top, x),
-  st(5, 0.6, undefined, { label: 'Endurance', cadence: 90, cues: [c('focus', 0, 'Five steady minutes at 90. Let the pedalling settle.'), c('next', -30, 'Spin-ups next: twenty seconds as fast as you can pedal smoothly.')] }),
+  st(5, 0.6, undefined, { label: 'Endurance', cadence: 90, cues: [c('focus', 0, 'Five steady minutes at 90. Let the pedaling settle.'), c('next', -30, 'Spin-ups next: twenty seconds as fast as you can pedal smoothly.')] }),
   rep(spins, 'Spin-ups',
     secs(20, x, { label: 'Spin-up', cues: [c('hard', 0, 'Wind it up over twenty seconds. Stop the moment it gets rough.')] }),
     secs(100, 0.5, { label: 'Easy', cues: [c('focus', 0, 'Easy, own cadence.')] })),
@@ -287,7 +287,7 @@ const FAMILIES: FamilyDef[] = [
   { key: 'edinburg-gap', name: 'Edinburg Gap', subtitle: '30/15s, then tempo on tired legs', bases: ['power'],
     purpose: 'Two sets of thirty seconds hard and fifteen easy, where breathing stays high the whole way, then a block of tempo on loaded legs.',
     physiology: 'Maximal oxygen uptake through short repeats; muscular endurance when tired.',
-    why: 'The rests are too short to recover, so breathing stays high for the whole set. The tempo block afterwards trains you to keep riding well on loaded legs.',
+    why: 'The rests are too short to recover, so breathing stays high for the whole set. The tempo block afterward trains you to keep riding well on loaded legs.',
     levels: [
       { change: 'sets of 9 repeats', blocks: eg(9, 15) },
       { change: 'sets of 12 repeats', blocks: eg(12, 15) },
@@ -347,8 +347,8 @@ const FAMILIES: FamilyDef[] = [
   { key: 'belle-isle', name: 'Belle Isle', subtitle: 'Leg speed', bases: ['power', 'hr'], easyDay: true, skills: ['leg-speed', 'smooth'],
     indoorWhy: 'Holding 120 rpm at light resistance needs the steady surface of a trainer.',
     purpose: 'Cadence ladders and spin-ups at light resistance: the legs learn speed without load. Nothing here is hard; all of it takes attention.',
-    physiology: 'Pedalling speed and smoothness; no energy system.',
-    why: 'Ladders first, to wake the legs up in steps; spin-ups last, once the pedalling is smooth. Light resistance throughout, so the legs learn speed without load.',
+    physiology: 'Pedaling speed and smoothness; no energy system.',
+    why: 'Ladders first, to wake the legs up in steps; spin-ups last, once the pedaling is smooth. Light resistance throughout, so the legs learn speed without load.',
     levels: [
       { change: 'ladders to 110 rpm', blocks: bi(110, 6, 0.55) },
       { change: 'ladders to 120 rpm', blocks: bi(120, 6, 0.55) },
@@ -366,9 +366,9 @@ const FAMILIES: FamilyDef[] = [
       { change: 'seated at 55 rpm', blocks: cf(4, 90, 55) },
     ] },
   { key: 'first-landing', name: 'First Landing', subtitle: 'Steady hands', bases: ['power', 'hr'], easyDay: true, skills: ['steady-power', 'single-leg', 'breathing'],
-    indoorWhy: 'Pedalling with one leg is not safe on the road.',
-    purpose: 'Easy riding that takes attention: holding power inside a narrow band, single-leg pedalling at no load, and breathing to a count.',
-    physiology: 'Pedalling control and breathing; no energy system.',
+    indoorWhy: 'Pedaling with one leg is not safe on the road.',
+    purpose: 'Easy riding that takes attention: holding power inside a narrow band, single-leg pedaling at no load, and breathing to a count.',
+    physiology: 'Pedaling control and breathing; no energy system.',
     why: 'Steadiness first while fresh, single-leg work in the middle at no load, breathing last when the mind is calm. Nothing here is hard; all of it takes attention.',
     levels: [
       { change: 'two steady blocks', blocks: fl(2, [0.64, 0.66], 30) },

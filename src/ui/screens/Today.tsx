@@ -19,6 +19,7 @@ import { durationWords, noteSignature, type CoachContext } from '../../coach/cla
 import { runBandText } from '../../engine/run';
 import { CoachPanel } from '../CoachPanel';
 import { FtpCheckPanel } from '../FtpCheckPanel';
+import { BreathNoticePanel } from '../ThresholdStatus';
 import { FitnessChart, RangePicker, valueDaysAgo, type RangeKey } from '../FitnessChart';
 import { ReadinessDial, Sparkline, WeekStrip } from '../Glance';
 import { lastPlannedDate, projectFitness, weekSummary } from '../week';
@@ -323,6 +324,7 @@ export function Today({ data }: { data: AppData }) {
 
       {planRead && <CoachPanel ctx={coachCtx} date={date} daySig={daySig} data={data} check={check} />}
       {date === today() && <FtpCheckPanel data={data} />}
+      {date === today() && <BreathNoticePanel data={data} />}
       </div>
       <div class="today-side">
       <section class="section">
@@ -412,7 +414,7 @@ function DayNoteEditor({ date, note, hasWellness }: { date: string; note?: DayNo
     <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
       <div class="field">
         <label>Your note about today <span class="faint">· the coach reads this before the numbers</span></label>
-        <textarea rows={3} value={text} placeholder="e.g. the watch was out of sleep mode overnight, so the sleep and HRV are wrong; or: travelling, legs heavy from yard work, a cold coming on" onInput={(e) => setText((e.target as HTMLTextAreaElement).value)} style="resize:vertical;min-height:64px" />
+        <textarea rows={3} value={text} placeholder="e.g. the watch was out of sleep mode overnight, so the sleep and HRV are wrong; or: traveling, legs heavy from yard work, a cold coming on" onInput={(e) => setText((e.target as HTMLTextAreaElement).value)} style="resize:vertical;min-height:64px" />
       </div>
       <label class="row small" style="gap:8px;margin-top:8px;align-items:flex-start;cursor:pointer">
         <input type="checkbox" checked={bad} onChange={() => setBad(!bad)} style="margin-top:3px" />

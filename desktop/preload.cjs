@@ -15,5 +15,6 @@ contextBridge.exposeInMainWorld('antogoApp', {
   updateStart: () => ipcRenderer.invoke('update:start'),
   updateCancel: () => ipcRenderer.invoke('update:cancel'),
   updateOpen: () => ipcRenderer.invoke('update:open'),
+  updateInstall: () => ipcRenderer.invoke('update:install'),
   onUpdate: (fn) => { ipcRenderer.on('update:state', (_e, s) => fn(s)); },
 });

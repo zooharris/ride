@@ -47,6 +47,9 @@ describe('reading the coach’s answer (B2)', () => {
   it('an FTP above what the best 20 minutes allow is brought down; below the best hour, up', () => {
     expect((readThreshold('ftp', reply({ ftp: 260, why: 'x', confidence: 'mixed', needsTest: '' }), { best20: 245, best60: 228 }) as FtpAdvice).ftp).toBe(238);
     expect((readThreshold('ftp', reply({ ftp: 200, why: 'x', confidence: 'mixed', needsTest: '' }), { best20: 245, best60: 228 }) as FtpAdvice).ftp).toBe(228);
+    // A test in the last eight weeks counts as what the rider has shown: ordinary rides' best 20 minutes do not cap it.
+    expect((readThreshold('ftp', reply({ ftp: 300, why: 'x', confidence: 'settled', needsTest: '' }), { best20: 245, best60: 228, test: 301 }) as FtpAdvice).ftp).toBe(300);
+    expect((readThreshold('ftp', reply({ ftp: 330, why: 'x', confidence: 'settled', needsTest: '' }), { best20: 245, best60: 228, test: 301 }) as FtpAdvice).ftp).toBe(301);
   });
   it('thin evidence: no number, the reason kept', () => {
     const a = readThreshold('ftp', reply({ ftp: 0, why: 'Only three rides with power.', confidence: 'thin', needsTest: 'A ramp test would give a number.' })) as FtpAdvice;
@@ -67,7 +70,7 @@ describe('reading the coach’s answer (B2)', () => {
     expect(bad.hrTops).toBeUndefined();
     expect(bad.failed).toBeUndefined(); // the reasons still show
   });
-  it('breathing tops: four rising values in litres a minute, one decimal; an empty or bad list is left out', () => {
+  it('breathing tops: four rising values in liters a minute, one decimal; an empty or bad list is left out', () => {
     const base = { powerTops: [124, 169, 203, 236, 270, 338], hrTops: [130, 142, 152, 160, 167, 172], why: ['x'], trust: '', confidence: 'settled', needsTest: '' };
     expect((readThreshold('zones', reply({ ...base, breathTops: [40.04, 55.2, 95, 110] })) as ZoneAdvice).breathTops).toEqual([40, 55.2, 95, 110]);
     expect((readThreshold('zones', reply({ ...base, breathTops: [] })) as ZoneAdvice).breathTops).toBeUndefined();

@@ -126,7 +126,7 @@ export function TestResults({ result, profile, onChange, compact, testDay }: { r
       {ramp && (r.vo2maxMlKgMin != null || r.vo2maxLmin != null) && (
         <div class="test-row">
           <p style="margin:0"><span class="caption">VO2max estimate</span>{' '}
-            {r.vo2maxAtLeast ? 'at least ' : 'about '}<b class="num">{r.vo2maxMlKgMin != null ? `${Math.round(r.vo2maxMlKgMin)}` : `${r.vo2maxLmin}`}</b> {r.vo2maxMlKgMin != null ? 'ml/kg/min' : 'litres a minute'}
+            {r.vo2maxAtLeast ? 'at least ' : 'about '}<b class="num">{r.vo2maxMlKgMin != null ? `${Math.round(r.vo2maxMlKgMin)}` : `${r.vo2maxLmin}`}</b> {r.vo2maxMlKgMin != null ? 'ml/kg/min' : 'liters a minute'}
             {r.vo2maxRange && !r.vo2maxAtLeast ? <span class="muted"> (likely {r.vo2maxRange[0]}–{r.vo2maxRange[1]})</span> : null}</p>
           <p class="faint small" style="margin:2px 0 0">{r.vo2maxAtLeast ? 'The test looks like it ended before you were all-out, so this is a floor rather than an estimate. ' : ''}Estimated from your peak power{r.peakWatts != null ? ` (${Math.round(r.peakWatts)} W)` : ''}{r.vo2maxMlKgMin != null ? ' and weight' : ''}. A lab measures it directly; this tracks your trend.{r.vo2maxMlKgMin == null ? <> <a href="#/settings">Add your weight in Settings</a> to see it per kilo.</> : null}</p>
         </div>
@@ -135,7 +135,7 @@ export function TestResults({ result, profile, onChange, compact, testDay }: { r
       {hasKey && r.ftpEstimate != null && (
         <div class="test-row">
           <p class="small" style="margin:0">{ramp && r.breath?.vt1 && r.breath.vt2 ? 'Want the coach to check these zones against your recent riding before you decide?' : 'Want the coach to check your zones against this test?'}</p>
-          <CoachZones profile={profile} label={ramp && r.breath?.vt1 && r.breath.vt2 ? 'Check them against my riding' : 'Analyse my zones with this test'} />
+          <CoachZones profile={profile} label={ramp && r.breath?.vt1 && r.breath.vt2 ? 'Check them against my riding' : 'Analyze my zones with this test'} />
         </div>
       )}
     </div>
@@ -209,7 +209,7 @@ function BreathSection({ b, allOut }: { b: BreathTest; allOut?: string }) {
       {b.vt1 && <VtRow name="First threshold (VT1)" sub="the top of all-day endurance riding" v={b.vt1} estimated={b.estimated} />}
       {b.vt2 && <VtRow name="Second threshold (VT2)" sub="the most you can sustain for long" v={b.vt2} estimated={b.estimated} />}
       {b.missing && b.missing !== 'none' || (!b.vt1 && !b.vt2) ? <p class="small" style="margin:6px 0 0">{missingWords(b, allOut)}</p> : null}
-      {b.readBy === 'br' && (b.vt1 || b.vt2) && <p class="muted small" style="margin:6px 0 0">Read from how fast you breathed: in this test the litres a minute barely rose, while the quickening of your breathing showed the threshold clearly.</p>}
+      {b.readBy === 'br' && (b.vt1 || b.vt2) && <p class="muted small" style="margin:6px 0 0">Read from how fast you breathed: in this test the liters a minute barely rose, while the quickening of your breathing showed the threshold clearly.</p>}
       {unsure && <p class="muted small" style="margin:6px 0 0">A threshold marked less certain was a gentle or unsteady bend in your breathing, or the strap missed some readings beside it; a later test, whenever it suits you, would firm it up{b.vt1?.certainty === 'unsure' ? ' (a smaller step gives the first threshold more room to show)' : ''}.</p>}
       {b.peakVe != null && breathCoveredRamp(b) && <p class="muted small" style="margin:6px 0 0">Peak breathing: <b class="num">{b.peakVe} L/min</b>{b.brPlateau != null ? `, breathing rate at least ${Math.round(b.brPlateau)} a minute (your strap’s readings stopped climbing there)` : b.peakBr != null ? `, ${b.peakBr} breaths a minute` : ''}. Compare it from test to test as a marker of your aerobic fitness.</p>}
       {(b.vt1 || b.vt2) && <p class="faint small" style="margin:6px 0 0">These stand in for your lactate thresholds (LT1 and LT2), which only a blood test measures.</p>}
@@ -283,7 +283,7 @@ function TestZones({ r, profile, onChange, hasKey }: { r: TestResult; profile: P
       <div class="coach-tables">
         {z.powerTops && <ZoneCompare title="Power zones (top of each, watts)" now={nowP} next={z.powerTops} unit="W" />}
         {z.hrTops && <ZoneCompare title="Heart-rate zones (top of each, bpm)" now={nowH} next={z.hrTops} unit="bpm" />}
-        {nextB && <ZoneCompare title="Breathing zones (top of each, litres a minute)" now={nowB} next={nextB} unit="L/min" names={BREATH_ZONE_NAMES} />}
+        {nextB && <ZoneCompare title="Breathing zones (top of each, liters a minute)" now={nowB} next={nextB} unit="L/min" names={BREATH_ZONE_NAMES} />}
       </div>
       {r.zonesAction === 'applied' ? <p class="small" style="margin:8px 0 0"><span class="rd-state on">Updated</span> {msg?.text ?? 'You’re using the zones from this test.'}</p>
         : <>

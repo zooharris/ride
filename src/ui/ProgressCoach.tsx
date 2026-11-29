@@ -150,7 +150,7 @@ export function useProgressCoach({ data, range, from, to, facts }: { data: AppDa
     if (!cfg || !question || cardBusy) return;
     setCardBusy(id); setCardError(null);
     const f = factsRef.current;
-    const readout = id === 'tests' && f.readouts.testsGoal ? `${f.readouts.tests} · ${f.readouts.testsGoal}` : id === 'key' ? f.key.map((k) => `${k.label}: ${k.now} now, ${k.was} four weeks ago, change ${k.change}`).join('; ') : f.readouts[id] ?? '';
+    const readout = id === 'tests' && f.readouts.testsGoal ? `${f.readouts.tests} · ${f.readouts.testsGoal}` : id === 'key' ? f.key.map((k) => `${k.label}: ${k.now} now, ${k.was} at the start of the period, change ${k.change}`).join('; ') : f.readouts[id] ?? '';
     askProgressCard(cfg, sentFacts(data, f, from, to), card ?? { title: CARD_TITLE[id] ?? id, readout, extra: extras.current[id] }, question).then(async (a) => {
       const saved: Answer = { q: question, a, at: new Date().toISOString() };
       const all = await getSetting<Record<string, Answer>>('progressCardAsk', {});

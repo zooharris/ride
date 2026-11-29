@@ -104,8 +104,8 @@ describe('zone mix', () => {
   });
 });
 
-describe('colouring changes', () => {
-  it('colours only numbers training is meant to move, and only the helpful way', () => {
+describe('coloring changes', () => {
+  it('colors only numbers training is meant to move, and only the helpful way', () => {
     expect(helpful('fitness', 5)).toBe(true);
     expect(helpful('rhr', -2)).toBe(true);
     expect(helpful('rhr', 2)).toBe(false);

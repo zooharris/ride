@@ -35,7 +35,7 @@ function byEffort(s: WorkoutStep, afterWork: boolean, first: boolean, last: bool
   }
   if (x < 0.76) return first ? 'Ease in at zone 2.' : 'Zone 2. Steady and conversational.';
   if (x < 0.84) return 'Tempo: steady pressure, breathing deeper but controlled.';
-  if (x < 0.91) return 'Sweet spot: firm but sustainable. Smooth pedalling, relaxed shoulders.';
+  if (x < 0.91) return 'Sweet spot: firm but sustainable. Smooth pedaling, relaxed shoulders.';
   if (x < 1.06) return s.seconds < 120 ? 'A short hard effort. Lift the pace and hold it.' : 'Threshold: hard and steady. Settle in; do not spike it.';
   if (x < 1.2) return s.seconds < 60 ? 'Hard and short. Go.' : 'VO2max: breathing hard. Hold it even; do not start too fast.';
   return s.seconds <= 20 ? 'Sprint! Everything, all the way through.' : 'Very hard. Commit to it, then hold on.';

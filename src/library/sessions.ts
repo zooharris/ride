@@ -116,7 +116,7 @@ export function readyMadeSessions(equipment: Equipment[]): Workout[] {
     { id: 'wake-up-10', name: 'Morning wake-up (10 min)', purpose: 'Ten minutes of moving stretches to start the day: spine, hips, ankles and shoulders.', ids: ['cat-cow', 'downward-dog', 'half-kneel-hip', 'ninety-ninety', 'ankle-rocks', 'thoracic-rotation', 'shoulder-rolls'], holdMax: 50 },
     { id: 'evening-12', name: 'Evening wind-down (12 min)', purpose: 'Slow, lying-down holds before bed: nothing that wakes you up.', ids: ['child-pose', 'knee-to-chest', 'figure-four', 'lying-it-band', 'hamstring-strap', 'seated-twist'], hold: 75 },
     { id: 'legs-back-12', name: 'Back of the legs (12 min)', purpose: 'Hamstrings, calves and glutes: for the rider who feels the saddle height in the back of the knee.', ids: ['hamstring-strap', 'standing-hamstring', 'downward-dog', 'calf-wall', 'pigeon', 'figure-four'], hold: 70 },
-    { id: 'legs-front-8', name: 'Front of the legs (8 min)', purpose: 'Quads and hip flexors, which do the most pedalling and get the least stretching.', ids: ['couch-stretch', 'quad-stretch', 'half-kneel-hip', 'frog'], hold: 60 },
+    { id: 'legs-front-8', name: 'Front of the legs (8 min)', purpose: 'Quads and hip flexors, which do the most pedaling and get the least stretching.', ids: ['couch-stretch', 'quad-stretch', 'half-kneel-hip', 'frog'], hold: 60 },
     { id: 'travel-10', name: 'Travel day (10 min)', purpose: 'After a flight or a long drive: hips, back and neck, all standing or on a hotel floor.', ids: ['standing-hamstring', 'quad-stretch', 'half-kneel-hip', 'cat-cow', 'seated-twist', 'neck-stretch', 'shoulder-rolls'], hold: 50 },
   ];
   for (const r of routines) {

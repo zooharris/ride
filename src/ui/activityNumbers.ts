@@ -58,7 +58,7 @@ export function activityNumbers(r: Ride, profile: Profile, tempF?: string, effor
     ['Brought in', r.via === 'garmin' ? 'From Garmin' : undefined, 'This app fetched it from Garmin with your personal key, as the original file your device recorded.'],
   ];
   if (r.sport === 'ride') return [
-    ['Moving time', clock(r.seconds), says.edit?.trim ? 'Time pedalling in the part you kept, stops excluded' : 'Time pedalling, stops excluded'],
+    ['Moving time', clock(r.seconds), says.edit?.trim ? 'Time pedaling in the part you kept, stops excluded' : 'Time pedaling, stops excluded'],
     ['Elapsed time', r.elapsedSeconds && r.elapsedSeconds - r.seconds >= 60 ? clock(r.elapsedSeconds) : undefined, 'Start to finish, stops included'],
     ['Distance', distance(r.distanceM, profile)],
     ['Total climbing', elevation(r.elevationM, profile)],
@@ -73,8 +73,8 @@ export function activityNumbers(r: Ride, profile: Profile, tempF?: string, effor
     ['Work above FTP', r.workAboveFtpKj ? `${Math.round(r.workAboveFtpKj)} kJ` : undefined, 'The part of the work done harder than your FTP: what the hard efforts added up to'],
     ['Deepest into your reserve', r.reserveUsedKj ? `${r.reserveUsedKj.toFixed(1)} kJ` : undefined, 'The most your reserve above FTP was drawn down at any moment; it refills when you ease off'],
     ...hr,
-    ['Average cadence', r.averageCadence ? `${Math.round(r.averageCadence)} rpm` : undefined, 'Over the whole ride, while pedalling'],
-    ['Time coasting', r.coastingSeconds && r.coastingSeconds >= 60 ? clock(r.coastingSeconds) : undefined, 'Time moving without pedalling'],
+    ['Average cadence', r.averageCadence ? `${Math.round(r.averageCadence)} rpm` : undefined, 'Over the whole ride, while pedaling'],
+    ['Time coasting', r.coastingSeconds && r.coastingSeconds >= 60 ? clock(r.coastingSeconds) : undefined, 'Time moving without pedaling'],
     ['Top speed', speed(r.maxSpeedMs)],
     ['Total descent', r.elevationLossM ? elevation(r.elevationLossM, profile) : undefined],
     ['Efficiency factor', r.efficiencyFactor?.toFixed(2), GLOSSARY.ef.short],

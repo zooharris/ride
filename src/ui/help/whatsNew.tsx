@@ -11,8 +11,25 @@ export interface NewsEntry { id: string; date: string; items: Array<{ title: str
 
 export const WHATS_NEW: NewsEntry[] = [
   {
+    id: '2026-11-28b', date: '28 November 2026, evening', items: [
+      { title: 'The Mac app updates itself', text: 'When a newer version has been downloaded, press Restart to update. The app closes, replaces itself and opens again in a few seconds. There is no disk image to drag. A copy older than this one updates the old way once more, and by itself from then on.' },
+      { title: 'Change a plan\'s goal', text: 'Edit plan now shows the plan\'s goal with its own fields, and Change goal lets you pick a different one. A weight goal has a target weight to fill in.' },
+      { title: 'Your thresholds in one place', text: 'Settings, Thresholds and zones, opens with every threshold, the day it was set and where it came from. When a test or your rides with the strap read a breathing threshold differently from the one set, Today says so and offers Use or Keep.' },
+      { title: 'Take one zone table and leave another', text: 'Analyze my zones now has a button under each table: power, heart rate and breathing can each be used on its own.' },
+      { title: 'iPad pages fit the screen', text: 'Page headings no longer slide down over the page on an iPad. A smaller iPad held upright has the menu down the side, charts are taller where there is room, and pages keep one width.' },
+      { title: 'The Lab in two columns on an iPhone', text: 'The Lab\'s charts sit two across on a phone; Insights stays one to a row. Turned sideways, a phone has the menu in a strip down the left.' },
+      { title: 'Have I improved?', text: 'In the Lab, in place of Two rides compared. It lists the things you have done more than once, shows every attempt in order, and lays any two over each other. Or start from one ride and Antogo puts forward the rides to compare it with. Rides are never matched by name.' },
+      { title: 'Zones, rebuilt', text: 'One choice of weeks drives the whole page. Sort by power, heart rate or breathing; see the weeks against your plan; check your power zones against your heart-rate zones; and open any zone for the rides behind it.' },
+      { title: 'What moved your watts per kilo', text: 'Weight and power to weight now says how much of the change came from FTP and how much from weight, shows your power curve per kilo, and has a slider for what a different weight is worth on a climb.' },
+      { title: 'One Library', text: 'Your own workouts sit among the rest, marked Yours, with a My workouts filter.' },
+      { title: 'Key numbers follow the period', text: 'Each number is compared with the start of the period you choose, and Key numbers and Fitness tests are now two tiles.' },
+      { title: 'U.S. spelling', text: 'The app now uses U.S. spelling throughout.' },
+      { title: 'Insights and the Lab', text: 'Since the last version: Insights answers how your training is going in plain sentences, and the Lab holds every chart, with Progress folded into it. Both are in the menu.' },
+    ],
+  },
+  {
     id: '2026-11-27b', date: '27 November 2026', items: [
-      { title: 'The ride\'s profile is a bar chart on every ride', text: 'Each step is a bar in its zone colour, on rides by heart rate and by breathing as well as by power. Steps to come are bright, the one you are riding is outlined, and finished ones are dimmed. By heart rate or breathing, the brighter cap of each bar is the target zone.', help: 'riding' },
+      { title: 'The ride\'s profile is a bar chart on every ride', text: 'Each step is a bar in its zone color, on rides by heart rate and by breathing as well as by power. Steps to come are bright, the one you are riding is outlined, and finished ones are dimmed. By heart rate or breathing, the brighter cap of each bar is the target zone.', help: 'riding' },
       { title: 'The step\'s time is the big number', text: 'On iPhone and iPad the time left in the step is now the larger figure, in a bigger ring. The ride\'s own time sits beside it, smaller.' },
       { title: 'ERG, Resistance, Free ride', text: 'The trainer choice has the same three names on every ride, in three equal parts, with a line under each where there is room. On a ride by heart rate or breathing, ERG means the trainer adjusts itself to keep you in the zone.' },
     ],
@@ -37,13 +54,13 @@ export const WHATS_NEW: NewsEntry[] = [
   },
   {
     id: '2026-11-26d', date: '26 November 2026, night', items: [
-      { title: 'Paused, said once', text: 'When you stop pedalling and the ride pauses itself, only the Paused panel appears: the extra message that said the same thing is gone, and so is the one that announced the ride carrying on. Start pedalling and the ride carries on, or press Resume.', help: 'riding' },
+      { title: 'Paused, said once', text: 'When you stop pedaling and the ride pauses itself, only the Paused panel appears: the extra message that said the same thing is gone, and so is the one that announced the ride carrying on. Start pedaling and the ride carries on, or press Resume.', help: 'riding' },
       { title: 'Save, Download and Discard on both pages after a ride', text: 'On a phone, Ride complete\'s Details page now ends with the same three buttons as Summary, in the same place.', help: 'riding' },
     ],
   },
   {
     id: '2026-11-26c', date: '26 November 2026, evening', items: [
-      { title: 'The phone\'s ride screens, put right', text: 'On an iPhone the screen before a ride now fits every size of iPhone, whatever it is waiting for. Held on its side, each screen sits centred, with the same margin above as below, and no longer leaves the notch\'s space twice. Labels are no longer cut off. On its side, the Workout page gives most of its width to the chart, with the trainer\'s controls on one line beneath it.', help: 'riding' },
+      { title: 'The phone\'s ride screens, put right', text: 'On an iPhone the screen before a ride now fits every size of iPhone, whatever it is waiting for. Held on its side, each screen sits centered, with the same margin above as below, and no longer leaves the notch\'s space twice. Labels are no longer cut off. On its side, the Workout page gives most of its width to the chart, with the trainer\'s controls on one line beneath it.', help: 'riding' },
       { title: 'Ride complete, on a phone', text: 'After a ride a phone now shows two pages that each fit the screen: Summary, with the ride\'s numbers, its chart, how it felt and Save ride; and Details, with each effort and what the cues said. Swipe between them, or press a page\'s name at the foot.', help: 'riding' },
     ],
   },

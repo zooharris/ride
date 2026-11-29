@@ -37,8 +37,8 @@ describe('the lock on the note', () => {
 
   it('writes the note encrypted once a lock is set, and reads it back on the same device', async () => {
     await db.planned.put(planned('a', '2026-11-01'));
-    await setLock('pass phrase', 'Favourite climb?', 'Mt Weather');
-    expect((await lockStatus()).question).toBe('Favourite climb?');
+    await setLock('pass phrase', 'Favorite climb?', 'Mt Weather');
+    expect((await lockStatus()).question).toBe('Favorite climb?');
     await writeRemote(creds);
     expect(isSealed(store.payload!)).toBe(true);
     expect(store.payload).not.toContain('2026-11-01');
@@ -49,7 +49,7 @@ describe('the lock on the note', () => {
 
   it('a device without the key sees the question, pushes nothing, and gets in with the answer', async () => {
     await db.planned.put(planned('laptop', '2026-11-01'));
-    await setLock('pass phrase', 'Favourite climb?', 'Mt Weather');
+    await setLock('pass phrase', 'Favorite climb?', 'Mt Weather');
     await writeRemote(creds);
     const sealedBefore = store.payload;
     // a second device: fresh database, its own data, no key
@@ -57,7 +57,7 @@ describe('the lock on the note', () => {
     await db.planned.put(planned('phone', '2026-11-02'));
     await expect(readRemote(creds)).rejects.toBeInstanceOf(NoteLockedError);
     const state = await syncDevices(creds);
-    expect(state.locked?.question).toBe('Favourite climb?');
+    expect(state.locked?.question).toBe('Favorite climb?');
     expect(state.error).toBeUndefined();
     expect(store.payload).toBe(sealedBefore);                      // nothing overwritten in the clear
     expect(await unlockNote(creds, 'no idea', 'passphrase')).toBe(false);

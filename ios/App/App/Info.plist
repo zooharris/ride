@@ -8,6 +8,8 @@
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
         <string>Antogo</string>
+	<key>NSHumanReadableCopyright</key>
+	<string>© Copyright 2026 Antogo, LLC. All rights reserved.</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>

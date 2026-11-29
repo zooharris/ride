@@ -30,7 +30,7 @@ const lib = (w: Omit<Workout, 'source' | 'setting' | 'kind'>): Workout => relaxF
 export const CORE: Workout[] = [
   // Recovery
   lib({ id: 'lib-spin-30', name: 'Easy Spin', family: 'recovery', phases: ['any'], bases: ['power', 'hr'],
-    purpose: 'Thirty minutes of light pedalling to move blood through tired legs the day after strength work or intervals. Keep the cadence high and the ego at home.',
+    purpose: 'Thirty minutes of light pedaling to move blood through tired legs the day after strength work or intervals. Keep the cadence high and the ego at home.',
     physiology: 'Circulation and neuromuscular refresh with almost no training stress.',
     blocks: [step(30, 0.45, { intensityHigh: 0.55, cadence: 95 })] }),
   lib({ id: 'lib-opener', name: 'Openers', family: 'recovery', phases: ['peak', 'taper'], bases: ['power'],
@@ -45,7 +45,7 @@ export const CORE: Workout[] = [
     blocks: [warm(10), step(45, 0.62, { intensityHigh: 0.72, label: 'Steady' }), cool(5)] }),
   lib({ id: 'lib-z2-90', name: 'Foundation 90', family: 'endurance', phases: ['base', 'build', 'any'], bases: ['power', 'hr'],
     purpose: 'Ninety minutes of zone 2 with three short cadence changes to keep the legs honest. Fuel from the first half hour.',
-    physiology: 'Aerobic base; practises fuelling for longer rides.',
+    physiology: 'Aerobic base; practices fueling for longer rides.',
     blocks: [warm(10), step(35, 0.62, { intensityHigh: 0.72 }), step(5, 0.68, { cadence: 100, label: 'High cadence' }), step(30, 0.62, { intensityHigh: 0.72 }), step(5, 0.68, { cadence: 100, label: 'High cadence' }), cool(5)] }),
   lib({ id: 'lib-long-150', name: 'Long Steady', family: 'endurance', phases: ['base', 'build'], bases: ['power', 'hr'],
     purpose: 'Two and a half hours in the aerobic zone. The weekly long ride that builds the engine for a century. Watch heart rate against power in the last hour: if it drifts up more than five percent, aerobic base is the next thing to build.',
@@ -59,7 +59,7 @@ export const CORE: Workout[] = [
     blocks: [warm(12), rep(2, 'Tempo', step(20, 0.8, { intensityHigh: 0.86 }), step(5, 0.5)), cool(8)] }),
   lib({ id: 'lib-force-3x8', name: 'Low Cadence Force', family: 'tempo', phases: ['base'], bases: ['power'],
     purpose: 'Three eight-minute tempo efforts at sixty rpm, seated. Strength work on the bike, and the closest thing to lifting you can do in the saddle.',
-    physiology: 'Muscular force production and pedalling economy.',
+    physiology: 'Muscular force production and pedaling economy.',
     blocks: [warm(12), rep(3, 'Force', step(8, 0.82, { cadence: 60 }), step(4, 0.5, { cadence: 95 })), cool(8)] }),
 
   // Sweet spot
@@ -103,7 +103,7 @@ export const CORE: Workout[] = [
   // Anaerobic and sprint
   lib({ id: 'lib-sprints', name: 'Neuromuscular Sprints', family: 'anaerobic', phases: ['build', 'peak', 'any'], bases: ['power'],
     purpose: 'Eight fifteen-second all-out sprints with long, lazy recoveries. Top-end power fades first without it, and this is the cheapest way to keep it. Fresh legs, full gas, long rests.',
-    physiology: 'Neuromuscular power and recruitment of fast-twitch fibres.',
+    physiology: 'Neuromuscular power and recruitment of fast-twitch fibers.',
     blocks: [warm(15), rep(8, 'Sprints', step(0.25, 1.8), step(4.75, 0.5)), cool(10)] }),
   lib({ id: 'lib-anaerobic-6x1', name: 'Anaerobic 6 x 1', family: 'anaerobic', phases: ['peak'], bases: ['power'],
     purpose: 'Six one-minute efforts far above threshold, with five minutes between. The capacity to attack, bridge, or survive a steep pitch on a group ride.',
@@ -112,7 +112,7 @@ export const CORE: Workout[] = [
 
   // Longer and extra sessions
   lib({ id: 'lib-spin-45', name: 'Easy Spin 45', family: 'recovery', phases: ['any'], bases: ['power', 'hr'],
-    purpose: 'Forty-five minutes of light pedalling with five one-minute spin-ups in the middle. For the day after the long ride when thirty minutes is not quite enough to feel loose.',
+    purpose: 'Forty-five minutes of light pedaling with five one-minute spin-ups in the middle. For the day after the long ride when thirty minutes is not quite enough to feel loose.',
     physiology: 'Circulation and neuromuscular refresh.',
     // Spin-ups inside one easy ceiling (10 Nov 2026, step rule): the change is cadence, said in a cue, never watts.
     blocks: [step(15, 0.45, { intensityHigh: 0.55, label: 'Easy' }), rep(4, 'Spin-ups', step(1, 0.5, { intensityHigh: 0.58, cadence: 105, label: 'Spin-up', cues: [{ at: 0, text: 'Spin up to 105 rpm. No extra effort: same light gear.' }] }), step(1, 0.45, { intensityHigh: 0.55, label: 'Easy', cues: [{ at: 0, text: 'Back to your own cadence.' }] })), step(1, 0.5, { intensityHigh: 0.58, cadence: 105, label: 'Spin-up', cues: [{ at: 0, text: 'The last spin-up. Same light gear.' }] }), step(21, 0.45, { intensityHigh: 0.55, label: 'Easy', cues: [{ at: 0, text: 'Easy to the end.' }] })] }),

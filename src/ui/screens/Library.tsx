@@ -36,8 +36,8 @@ export function Library({ data }: { data: AppData }) {
   const [f, setF] = useFilters({ url: true });
   const mineSets = useMine(data.planned, (id) => findWorkout(data.mine, id), data);
   const list = applyFilters(allWorkouts(data.mine).filter((w) => w.kind === tab && w.source !== 'generated'), f, tab, mineSets);
-  const mine = list.filter((w) => w.source === 'mine');
-  const ready = list.filter((w) => w.source === 'library');
+  const ready = list.filter((w) => w.source === 'mine' || w.source === 'library');
+  const mineCount = allWorkouts(data.mine).filter((w) => w.kind === tab && w.source === 'mine').length;
   // On a phone, rides are compact rows under folding headings (10 Nov 2026); a laptop keeps the cards.
   const phone = useNarrow(520);
   const rows = phone && tab === 'ride';
@@ -51,21 +51,13 @@ export function Library({ data }: { data: AppData }) {
           {TABS.map(([t, l]) => <button key={t} class={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{KIND_ICON[t]({ size: 15 })}<span>{l}</span></button>)}
         </div>
       </div>
-      <FilterBar kind={tab} f={f} set={setF} />
+      <FilterBar kind={tab} f={f} set={setF} mineCount={tab === 'strength' ? 0 : mineCount} />
       {tab !== 'strength' && <SortLine kind={tab} f={f} set={setF} count={list.length} noun={tab === 'ride' ? ['ride', 'rides'] : ['session', 'sessions']} />}
-      {rows ? <RideRows mine={mine} ready={ready} empty={<NothingMatches f={f} />} f={f} have={mineSets} /> : <>
-      {mine.length > 0 && (
-        <section style="margin-bottom:22px">
-          <h2 style="margin-bottom:10px">My {tab === 'ride' ? 'workouts' : KIND_LABEL[tab].toLowerCase() + ' sessions'}</h2>
-          <div class="grid">
-            {mine.map((w) => tab === 'ride' ? <Card key={w.id} w={w} basis={data.profile?.basis ?? 'power'} profile={data.profile ?? undefined} onPick={() => setAdding(w)} f={f} have={mineSets} /> : <SessionCard key={w.id} w={w} onAdd={() => setAdding(w)} profile={data.profile ?? undefined} f={f} have={mineSets} />)}
-          </div>
-        </section>
-      )}
-
+      {/* One library (28 Nov 2026): the rider's own workouts sit among the rest, each tagged "Yours", and the My workouts filter shows only them. */}
+      {rows ? <RideRows list={list} empty={<NothingMatches f={f} />} f={f} have={mineSets} /> : <>
       {tab === 'ride' ? (
         <>
-          {ready.length === 0 && mine.length === 0 && <NothingMatches f={f} />}
+          {ready.length === 0 && <NothingMatches f={f} />}
           <div class="grid">{ready.map((w) => <Card key={w.id} w={w} basis={data.profile?.basis ?? 'power'} profile={data.profile ?? undefined} onPick={() => setAdding(w)} f={f} have={mineSets} />)}</div>
         </>
       ) : tab === 'strength' ? (
@@ -77,7 +69,7 @@ export function Library({ data }: { data: AppData }) {
             {tab === 'walk' && 'Walks for days the bike is out, treadmill or outdoors, with or without a pack. Most are easy (no minimum, up to the top of zone 2); the Zone 2, Brisk, Hill and Incline walks get the heart rate up with speed or grade. Add one to any date, or make your own with New workout.'}
             {tab === 'run' && 'Runs by heart rate, sent to your devices as running workouts: easy, long, strides, tempo and hills. Add one to any date, whether or not your plan schedules runs; the plan itself only ever places the easy ones. With a threshold pace in Settings, each run also shows the pace its bands imply, as a guide.'}
           </p>
-          {ready.length === 0 && mine.length === 0 && <NothingMatches f={f} />}
+          {ready.length === 0 && <NothingMatches f={f} />}
           <div class="grid">{ready.map((w) => <SessionCard key={w.id} w={w} onAdd={() => setAdding(w)} profile={data.profile ?? undefined} f={f} have={mineSets} />)}</div>
         </>
       )}
@@ -87,6 +79,9 @@ export function Library({ data }: { data: AppData }) {
     </div>
   );
 }
+
+/** A workout the rider made, marked among the library's own (28 Nov 2026). */
+const YoursTag = () => <span class="yours-tag" title="A workout you made">Yours</span>;
 
 /**
  * A ride in the library: family and basis, the workout's shape, its place name
@@ -108,7 +103,7 @@ function Card({ w, basis, profile, onPick, f, have }: { w: Workout; basis: 'powe
     <div class="wcard ride">
       <a class="wcard-main" href={`#/workout/${w.id}?from=library`}>
         <div class="row between">
-          <span class="row" style="gap:6px"><span class="tag" style={`--c:var(--z${s.dominantZone})`}>{PURPOSE_LABEL[t.purpose]}</span>{w.trainerOnly && <TrainerOnlyTag />}</span>
+          <span class="row" style="gap:6px"><span class="tag" style={`--c:var(--z${s.dominantZone})`}>{PURPOSE_LABEL[t.purpose]}</span>{w.trainerOnly && <TrainerOnlyTag />}{w.source === 'mine' && <YoursTag />}</span>
           <span class="row" style="gap:8px">{!w.trainerOnly && <span class="faint small" style="white-space:nowrap">{w.bases.includes('hr') ? 'power or HR' : 'power only'}</span>}<Star w={w} /></span>
         </div>
         <div class="profile"><WorkoutProfile blocks={w.blocks} height={56} targets={profile ? { profile, basis } : undefined} /></div>
@@ -142,7 +137,7 @@ function SessionCard({ w, onAdd, profile, f, have }: { w: Workout; onAdd: () => 
     : `${w.minutes ?? '–'} min · ${n} ${w.kind === 'strength' ? 'exercises' : 'stretches'}`;
   return (
     <div class="wcard" style="display:flex;flex-direction:column;gap:8px">
-      <div class="row between"><span class="row" style="gap:8px"><KindDot kind={w.kind as SessionKind} big /><span class="faint small">{KIND_LABEL[w.kind]}</span></span><span class="row" style="gap:8px"><span class="faint small" title="Estimated training stress (TSS) for this session; it counts toward fitness and fatigue the way a ride’s TSS does.">{w.estimatedTss ? `≈ ${w.estimatedTss} TSS, estimated` : ''}</span><Star w={w} /></span></div>
+      <div class="row between"><span class="row" style="gap:8px"><KindDot kind={w.kind as SessionKind} big /><span class="faint small">{KIND_LABEL[w.kind]}</span>{w.source === 'mine' && <YoursTag />}</span><span class="row" style="gap:8px"><span class="faint small" title="Estimated training stress (TSS) for this session; it counts toward fitness and fatigue the way a ride’s TSS does.">{w.estimatedTss ? `≈ ${w.estimatedTss} TSS, estimated` : ''}</span><Star w={w} /></span></div>
       <a href={`#/workout/${w.id}?from=library`} style="color:inherit;text-decoration:none"><h3 style="margin:0">{w.name}</h3></a>
       <p class={`muted small${f?.sort === 'length' ? ' sorted-line' : ''}`} style="margin:0">{detail}</p>
       {f?.sort === 'tss' && <p class="small sorted-by" style="margin:0">≈ {w.estimatedTss ?? 0} TSS</p>}
@@ -181,10 +176,8 @@ export function AddToDate({ w, basis, onClose }: { w: Workout; basis: 'power' | 
  * Rides on a phone (10 Nov 2026): a compact row each, in one list (your own first), in the list's own order. The
  * filters, folded behind one button, narrow it.
  */
-function RideRows({ mine, ready, empty, f, have }: { mine: Workout[]; ready: Workout[]; empty: preact.ComponentChildren; f: Filters; have: Mine }) {
-  if (!mine.length && !ready.length) return <>{empty}</>;
-  // Your own first under Suggested; under any other sort, one list in that order.
-  const list = sortIn(f, 'ride') === 'suggested' ? [...mine, ...ready] : applyFilters([...mine, ...ready], { ...f, query: '', purpose: 'all', outdoor: false, hrOnly: false, duration: 'all', show: 'all' }, 'ride', have);
+function RideRows({ list, empty, f, have }: { list: Workout[]; empty: preact.ComponentChildren; f: Filters; have: Mine }) {
+  if (!list.length) return <>{empty}</>;
   return <div class="ride-rows">{list.map((w) => <RideRow key={w.id} w={w} f={f} have={have} />)}</div>;
 }
 
@@ -203,7 +196,7 @@ function RideRow({ w, f, have }: { w: Workout; f: Filters; have: Mine }) {
     <div class="ride-row">
       <a href={`#/workout/${w.id}?from=library`} class="ride-row-main">
         <span class="ride-row-shape"><WorkoutProfile blocks={w.blocks} height={30} ratio={2.2} /></span>
-        <span class="ride-row-t"><b>{w.name}</b><span><span class="ride-row-lead">{lead}</span>{rest ? ` · ${rest}` : ''}</span></span>
+        <span class="ride-row-t"><b>{w.name}{w.source === 'mine' && <> <YoursTag /></>}</b><span><span class="ride-row-lead">{lead}</span>{rest ? ` · ${rest}` : ''}</span></span>
       </a>
       <Star w={w} />
     </div>

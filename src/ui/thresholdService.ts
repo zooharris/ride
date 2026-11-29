@@ -3,6 +3,7 @@
  * test results, notes, readiness) and builds the evidence. The AI call and the
  * periodic check live here too (Parts B and C).
  */
+import { addDays } from '../engine/load';
 import { coachConfig, coachKey } from './coachConfig';
 import { useEffect, useState } from 'preact/hooks';
 import { db, getSetting, setSetting } from '../data/db';
@@ -35,7 +36,7 @@ export async function loadTests(data: AppData): Promise<TestInput[]> {
   const out: TestInput[] = [];
   const seen = new Set<string>();
   const take = (date: string, r: TestResult) => out.push({
-    date, kind: r.kind, ftpEstimate: r.ftpEstimate, lthrEstimate: r.lthrEstimate, vo2maxMlKgMin: r.vo2maxMlKgMin, ftpAction: r.ftpAction,
+    date, kind: r.kind, ftpEstimate: r.ftpEstimate, lthrEstimate: r.lthrEstimate, vo2maxMlKgMin: r.vo2maxMlKgMin, ftpAction: r.ftpAction, zonesAction: r.zonesAction, vt2Action: r.vt2Action,
     ...(r.breath ? { vt1: r.breath.vt1, vt2: r.breath.vt2, peakVe: r.breath.peakVe && breathCoveredRamp(r.breath) ? r.breath.peakVe : undefined, breathMissing: r.breath.estimated ? 'the rider chose a best estimate from imperfect strap readings; treat these thresholds as less certain' : BREATH_MISSING_FOR_COACH[r.breath.missing ?? ''] } : {}),
     ...(r.judge ? { judgeLines: [`All-out: ${r.judge.allOut ?? 'unknown'}; went past the second threshold: ${r.judge.pastVt2 ?? 'unknown'}.`, ...r.judge.lines] } : {}),
     ...(r.kind === 'ramp' && r.ftpEstimate != null ? { ftpBasis: `${ftpBasisWords(r)}${r.ftpDisagree ? ' (the witnesses disagreed by more than 8%, so the best-minute figure was offered)' : ''}${r.stepWatts ? `; ramp of ${r.stepWatts} W a minute` : ''}${r.hrAtFtp != null ? `; heart rate at that power ${r.hrAtFtp} bpm` : ''}` } : {}),
@@ -95,7 +96,7 @@ export async function askCoachThreshold(data: AppData, mode: ThresholdMode): Pro
   const ev = await loadEvidence(data);
   if (!ev || !data.profile) throw new Error('No profile on this device yet.');
   const best = (s: number) => ev.bests.find((b) => b.seconds === s)?.watts;
-  const advice = await askThreshold(key, data.profile, ev.today, ev.lines, mode, { best20: best(1200), best60: best(3600), maxHr: data.profile.maxHr });
+  const advice = await askThreshold(key, data.profile, ev.today, ev.lines, mode, { best20: best(1200), best60: best(3600), maxHr: data.profile.maxHr, test: ev.tests.find((t) => t.ftpEstimate && t.date >= addDays(ev.today, -56))?.ftpEstimate });
   const stored: StoredAdvice = { date: ev.today, advice };
   if (!advice.failed) await setSetting(adviceKey(mode), stored);
   return stored;

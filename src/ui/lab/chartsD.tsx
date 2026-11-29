@@ -24,7 +24,7 @@ const weekly = (L: LabData, of: (r: LabData['rides'][number]) => number) => {
 };
 
 export const overlayChart: LabChart = {
-  id: 'overlay', name: 'Fitness, with anything laid over it', about: 'Fitness, fatigue and form, with HRV, sleep, weight and more overlaid.', question: 'fitter', words: 'overlay compare stats progress chips lay over hrv sleep weight',
+  id: 'overlay', name: 'Fitness Big Picture', about: 'Fitness, fatigue and form, with HRV, sleep, weight and more overlaid.', question: 'fitter', words: 'overlay compare stats progress chips lay over hrv sleep weight',
   ready: (L) => { const n = new Set(L.rides.filter((r) => (r.tss ?? 0) > 0).map((r) => r.date)).size; return n >= 7 ? { state: 'ok' } : n ? { state: 'some', so: `Your data so far: ${plural(n, 'day')} of training` } : { state: 'none', why: 'Needs recorded activities' }; },
   tile: (L) => {
     const by = new Map(L.series.map((p) => [p.date, p])), last = L.series[L.series.length - 1];
@@ -65,11 +65,20 @@ export const aerobicChart: LabChart = {
 };
 
 export const testsChart: LabChart = {
-  id: 'tests', name: 'Fitness tests and key numbers', about: 'Every test you have ridden and what it found, with your key numbers.', question: 'fitter', words: 'ramp test ftp vo2max key numbers',
+  id: 'tests', name: 'Fitness tests', about: 'Every test you have ridden and what it found, against your FTP on record.', question: 'fitter', words: 'ramp test ftp vo2max 20 minute',
   ready: any,
   tile: (L) => ({ mini: <Mini label="The FTP each of your tests found" lines={[{ vals: L.tests.filter((x) => x.result?.ftpEstimate).map((x) => x.result!.ftpEstimate!), color: C.vo2, width: 2 }]} />, figure: plural(L.tests.length, 'test'), label: L.tests.length ? `the newest on ${short(L.tests.reduce((m, x) => (x.date > m ? x.date : m), ''))}` : 'none ridden yet' }),
   ownPeriod: true,
-  Page: card(['key', 'tests', 'body']),
+  Page: card(['tests', 'body']),
+};
+
+// Key numbers has a tile of its own (28 Nov 2026): it answers "what has moved", the tests answer "what did I measure".
+export const keyChart: LabChart = {
+  id: 'key', name: 'Key numbers', about: 'Each of your numbers now, at the start of the period, and the change.', question: 'fitter', words: 'summary now change fitness ftp hrv weight sleep',
+  ready: any,
+  tile: (L) => { const f = L.series.filter((x) => x.date >= L.from && x.date <= L.to); const a = f[0]?.ctl, b = f[f.length - 1]?.ctl; return { mini: <Mini label="Fitness over the period" lines={[{ vals: f.map((x) => x.ctl), color: C.gold, width: 2 }]} />, figure: a != null && b != null ? `${b - a >= 0 ? '+' : '−'}${Math.abs(Math.round(b - a))}` : undefined, label: 'fitness, over this period · every number inside' }; },
+  ownPeriod: true,
+  Page: card(['key']),
 };
 
 export const hrRecordsChart: LabChart = {

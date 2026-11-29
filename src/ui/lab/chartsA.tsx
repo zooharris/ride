@@ -86,7 +86,7 @@ function FitnessPage({ L }: { L: LabData }) {
         <hr /><p>Highest fitness in this period: {Math.round(peak.ctl)}, on {short(peak.date)}. Lowest: {Math.round(low.ctl)}, on {short(low.date)}.</p>
       </>}
       legend={<Legend items={[{ name: 'Fitness', color: C.gold }, { name: 'Fatigue', color: C.violet }, { name: 'Training stress each day (right-hand scale)', color: C.bar, kind: 'block' }, ...(proj.length ? [{ name: 'If the plan is ridden', color: C.gold, dash: '6 5' }] : []), ...FORM_ZONES.map((q, k) => ({ name: q.name, color: FORM_C[k], kind: 'block' as const })).reverse()]} />}
-      how={<>Three lanes share one span of days. On top, the gold line is fitness, your average daily training stress over about six weeks; the thin violet line is fatigue, the same over one week; the faint bars are each day’s stress.{proj.length ? ' Right of “Today”, the dashed lines are where both go if the rides on your calendar are ridden as written.' : ''} In the middle, form is fitness less fatigue, coloured by the band it sits in. At the bottom, each bar is the fitness gained or lost in a week; the dashed line marks +{RAMP_WISE}, above which a week is building faster than is wise for long. Run a finger across any lane to read a day in all three.</>}
+      how={<>Three lanes share one span of days. On top, the gold line is fitness, your average daily training stress over about six weeks; the thin violet line is fatigue, the same over one week; the faint bars are each day’s stress.{proj.length ? ' Right of “Today”, the dashed lines are where both go if the rides on your calendar are ridden as written.' : ''} In the middle, form is fitness less fatigue, colored by the band it sits in. At the bottom, each bar is the fitness gained or lost in a week; the dashed line marks +{RAMP_WISE}, above which a week is building faster than is wise for long. Run a finger across any lane to read a day in all three.</>}
       plain={<>Fitness climbs when the weeks are steady and falls when they stop. Form below zero is normal while you are building; it is “too much” only when it stays under {FORM_EDGES.much}. A week that adds more than {RAMP_WISE} to fitness is a general sign of building faster than is wise for long.</>}
       tiles={[
         { name: 'Fitness', value: Math.round(last.ctl), note: `${Math.abs(change) < 1 ? 'level' : sg(change)} over ${periodWords(L)}`, color: C.gold },
@@ -99,7 +99,7 @@ function FitnessPage({ L }: { L: LabData }) {
     >
       <Scope title="Fitness and fatigue" label="Fitness and fatigue, with each day’s training stress behind" x0={0} x1={x1} xTicks={ticks} series={top} y2Unit="TSS" yMin={0} y2Min={0} rules={todayRule}
         snap={all.map((p) => x(p.date))} at={at} onAt={setAt} onPick={(v) => { const d = addDays(L.from, v); if (load.get(d)?.names.length) go(`calendar?d=${d}`); }} />
-      <Scope title="Form" label="Form, coloured by its named band" height={170} x0={0} x1={x1} xTicks={ticks} yMin={fLo} yMax={fHi}
+      <Scope title="Form" label="Form, colored by its named band" height={170} x0={0} x1={x1} xTicks={ticks} yMin={fLo} yMax={fHi}
         series={[{ name: 'Form', kind: 'line', pts: s.map((p) => [x(p.date), p.tsb]), color: C.white, width: 2.2, colorAt: (y) => formColor(y) }, ...(proj.length ? [{ name: 'Form, if the plan is ridden', kind: 'line' as const, pts: join('tsb'), color: C.grey, width: 1.6, dash: '5 4' }] : [])]}
         bands={[{ y0: fLo, y1: FORM_EDGES.much, color: FORM_C[0], label: 'Too much', opacity: 0.13 }, { y0: FORM_EDGES.much, y1: FORM_EDGES.building, color: FORM_C[1], label: 'Building', opacity: 0.11 }, { y0: FORM_EDGES.building, y1: FORM_EDGES.fresh, color: FORM_C[2], label: 'Balanced', opacity: 0.12 }, { y0: FORM_EDGES.fresh, y1: fHi, color: FORM_C[3], label: 'Fresh', opacity: 0.12 }]}
         rules={todayRule.map((r) => ({ ...r, label: undefined }))} snap={all.map((p) => x(p.date))} at={at} onAt={setAt} yFmt={(v) => sg(v)} />
@@ -129,8 +129,8 @@ export const fitnessChart: LabChart = {
 const durWords = (s: number) => (s < 60 ? `${s} seconds` : s === 60 ? '1 minute' : s < 3600 ? `${s / 60} minutes` : s === 3600 ? '1 hour' : `${s / 3600} hours`);
 /** The kinds of effort along the curve, by length: general names, the same for every rider. */
 const EFFORT_BANDS = [
-  { x0: 1, x1: 15, label: 'Sprint', color: C.sprint }, { x0: 15, x1: 120, label: 'Short and hard', color: C.vo2 }, { x0: 120, x1: 480, label: 'VO2max', color: C.thr },
-  { x0: 480, x1: 2400, label: 'Threshold', color: C.tempo }, { x0: 2400, x1: 7200, label: 'Endurance', color: C.end },
+  { x0: 1, x1: 15, label: 'Sprint', color: C.sprint }, { x0: 15, x1: 120, label: 'Short and hard', short: 'Short', color: C.vo2 }, { x0: 120, x1: 480, label: 'VO2max', short: 'VO2', color: C.thr },
+  { x0: 480, x1: 2400, label: 'Threshold', short: 'Thr', color: C.tempo }, { x0: 2400, x1: 7200, label: 'Endurance', short: 'End', color: C.end },
 ];
 const CURVE_STOPS: Array<[number, string]> = [[1, C.sprint], [8, C.sprint], [45, C.vo2], [240, C.thr], [1100, C.tempo], [4200, C.end], [7200, C.end]];
 
@@ -158,7 +158,7 @@ function Recency({ when, to, from }: { when: string[]; to: string; from: string 
           const age = dayN(c.d, to), fresh = 1 - Math.min(1, age / span), wk = Math.round(age / 7);
           const wide = X(b) - X(a);
           return <g key={c.sec}><rect x={X(a) + 1.5} width={Math.max(2, wide - 3)} y={16} height={24} rx="6" fill={C.gold} opacity={0.14 + 0.8 * fresh} /><title>{`${CURVE_LABELS[c.k]}: set ${short(c.d)}`}</title>
-            {wide > 34 && <text class="sc-num" x={(X(a) + X(b)) / 2} y={32} text-anchor="middle" style={`fill:${fresh > 0.55 ? '#14100A' : 'var(--ink)'};font-weight:600`}>{wk < 1 ? 'this week' : `${wk} wk`}</text>}</g>;
+            {wide > 30 && <text class="sc-num" x={(X(a) + X(b)) / 2} y={32} text-anchor="middle" style={`fill:${fresh > 0.55 ? '#14100A' : 'var(--ink)'};font-weight:600`}>{wk < 1 ? (wide > 58 ? 'this week' : 'now') : `${wk} wk`}</text>}</g>;
         })}
       </svg>
     </div>
@@ -214,11 +214,11 @@ function PowerPage({ L }: { L: LabData }) {
         {!fit?.ok && c.now.length > 0 && <p>No prediction line is drawn: this period’s best 2- to 30-minute efforts do not fit one, which usually means they were not all-out.</p>}
       </>}
       legend={<>
-        <Legend items={[{ name: 'This period, coloured by the kind of effort', color: C.vo2 }, ...(c.before.length ? [{ name: 'The period before', color: C.grey }] : []), { name: 'All time', color: C.grey2 }, ...(fit?.ok ? [{ name: 'What your best 2- to 30-minute efforts predict', color: C.white, dash: '1 4' }] : [])]} />
+        <Legend items={[{ name: 'This period, colored by the kind of effort', color: C.vo2 }, ...(c.before.length ? [{ name: 'The period before', color: C.grey }] : []), { name: 'All time', color: C.grey2 }, ...(fit?.ok ? [{ name: 'What your best 2- to 30-minute efforts predict', color: C.white, dash: '1 4' }] : [])]} />
         {kg > 0 && <div class="seg lc-seg" role="radiogroup" aria-label="Show power as"><button role="radio" aria-checked={!perKg} class={!perKg ? 'on' : ''} onClick={() => setPerKg(false)}>Watts</button><button role="radio" aria-checked={perKg} class={perKg ? 'on' : ''} onClick={() => setPerKg(true)}>Watts per kilo</button></div>}
       </>}
-      how={<>Left to right is the length of an effort, from one second to two hours; both scales are squeezed so the short efforts have room. The height is the most power you held for that long. The coloured line is this period, its colour following the kind of effort named along the top; the grey lines are the period before and your whole history. The dotted line is what your best 2- to 30-minute efforts predict for the lengths between. The strip beneath shows how long ago each best was set. Run a finger across to read any length.</>}
-      plain={<>Where the coloured line sits on the grey ones, this period holds your best on record. Where it dips under the dotted line, you have probably not gone all-out at that length lately. A dim cell in the strip is an old best: it may be out of date.{perKg ? ` Watts per kilo uses the weight in your settings, ${kg} kg.` : ''}</>}
+      how={<>Left to right is the length of an effort, from one second to two hours; both scales are squeezed so the short efforts have room. The height is the most power you held for that long. The colored line is this period, its color following the kind of effort named along the top; the gray lines are the period before and your whole history. The dotted line is what your best 2- to 30-minute efforts predict for the lengths between. The strip beneath shows how long ago each best was set. Run a finger across to read any length.</>}
+      plain={<>Where the colored line sits on the gray ones, this period holds your best on record. Where it dips under the dotted line, you have probably not gone all-out at that length lately. A dim cell in the strip is an old best: it may be out of date.{perKg ? ` Watts per kilo uses the weight in your settings, ${kg} kg.` : ''}</>}
       tiles={[
         ...(c.now[i5s] ? [{ name: 'Sprint · best 5 seconds', value: f(c.now[i5s]), note: c.when[i5s] ? `set ${short(c.when[i5s])}` : undefined, color: C.sprint }] : []),
         ...(fit?.ok ? [{ name: 'Critical power', value: f(fit.cp), note: 'what you could hold for a long time', color: C.tempo }, { name: 'Reserve above it', value: `${(fit.wPrime / 1000).toFixed(1)} kJ`, note: 'work you can do above critical power', color: C.vo2 }] : []),
@@ -269,6 +269,9 @@ function RecordsPage({ L }: { L: LabData }) {
   const pw = Math.max(10, W - padL - padR);
   const X = (k: number) => padL + (months.length > 1 ? k / (months.length - 1) : 0.5) * pw;
   const news = rows.filter((r) => r.isNew);
+  // The period is the whole history (28 Nov 2026): every record was set in it, and none is "new" against something earlier.
+  const whole = L.from <= L.earliest;
+  const newest = whole ? rows.filter((r) => r.all > 0 && r.rangeDate).sort((p, q) => (p.rangeDate! < q.rangeDate! ? 1 : -1))[0] : undefined;
   const move = (e: PointerEvent) => {
     const box = (e.currentTarget as SVGElement).getBoundingClientRect();
     const px = (e.clientX - box.left) / box.width * W, py = (e.clientY - box.top) / box.height * H;
@@ -282,7 +285,8 @@ function RecordsPage({ L }: { L: LabData }) {
   return (
     <ChartShell
       context={<>Records · six lengths of effort, month by month, over {months.length > 1 ? plural(months.length, 'month') : 'your history'}</>}
-      lead={news.length ? <>You set <b>{plural(news.length, 'best')} on record</b> in {periodWords(L)}: {news.map((r) => r.label).join(', ')}.</> : <>No bests on record in {periodWords(L)}. The gold points show when each of your records was set.</>}
+      lead={whole ? (newest ? <>Your records across all your history. The newest is your best <b>{newest.label}</b>, <b>{newest.all} W</b>, set on {short(newest.rangeDate!)}.</> : <>Your records across all your history.</>)
+        : news.length ? <>You set <b>{plural(news.length, 'new best')}</b> in {periodWords(L)}: {news.map((r) => r.label).join(', ')}.</> : <>No new bests in {periodWords(L)}: your records were all set before it. The gold points show when.</>}
       readout={<>
         <div class="lc-when">{selLane.e.label} · {monthName(sel.month)}</div>
         <div class="lc-big">{selB ? `${Math.round(selB.best)} W` : '–'}</div>
@@ -330,8 +334,9 @@ export const recordsChart: LabChart = {
   ready: (L) => powerChart.ready(L),
   tile: (L) => {
     const rows = records(L.curves.filter((c) => c.w?.length), L.from, L.to, L.earliest);
-    const n = rows.filter((r) => r.isNew).length;
-    return { mini: <Mini label="This period’s best at six lengths, as a share of your best on record" bars={{ vals: rows.map((r) => (r.all ? r.range / r.all * 100 : 0)), colors: rows.map((r) => (r.isNew ? C.gold : C.grey2)) }} />, figure: `${n}`, label: `new ${n === 1 ? 'best' : 'bests'} on record in this period` };
+    const whole = L.from <= L.earliest;
+    const n = whole ? rows.filter((r) => r.all > 0).length : rows.filter((r) => r.isNew).length;
+    return { mini: <Mini label="This period’s best at six lengths, as a share of your best on record" bars={{ vals: rows.map((r) => (r.all ? r.range / r.all * 100 : 0)), colors: rows.map((r) => (r.isNew ? C.gold : C.grey2)) }} />, figure: `${n}`, label: whole ? `${n === 1 ? 'best' : 'bests'} on record, across all your history` : `new ${n === 1 ? 'best' : 'bests'} on record in this period` };
   },
   Page: RecordsPage,
 };

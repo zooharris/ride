@@ -1,3 +1,4 @@
+import { nominees, workoutLinks } from '../../engine/compareRides';
 import { breathPowerVersion } from '../../library/breathSend';
 import { useBreathTable } from '../SendButton';
 import { BREATH_ZONE_NAMES, breathProvisional, breathZoneOf, breathZones, footHrZones, footLthr, rideHrZones, ridePowerZones } from '../../engine/zones';
@@ -379,6 +380,7 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
     <div>
       <PageHead back={{ label: 'Activities', href: '#/rides' }} help="activities" title={shownName(r.name, w)} eyebrow={`${fmtDate(r.date)}${r.sport !== 'ride' ? ` · ${KIND_LABEL[r.sport]}` : ''}${recordedAs(r) ? ` · recorded as ${recordedAs(r)}` : ''}`}><button class="btn sm" onClick={() => setDownloading(true)}>Download</button></PageHead>
       <SummaryStrip items={items} />
+      <LikeThis ride={r} data={data} />
       <CorrectionsInForce ride={r} edit={edit} />
       <TwoRecordings edits={data.edits} rides={data.ridesAll} only={r.id} top />
       {w && p && !c && (
@@ -433,7 +435,7 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
           <section class="section">
             <h2>The recording</h2>
             {fromFile && <p class="small muted" style="margin:4px 0 0">Intervals.icu sent this activity without its detail, so it is shown from the original file kept on this device.</p>}
-            <p class="faint small" style="margin:4px 0 10px">{hasRoute ? 'The orange marker on the map follows the charts; moving along the route, or tapping it, moves the charts. Green dot: start. Red: finish. ' : ''}{targets ? 'Shaded steps are what was planned; the lines are what you rode.' : r.sport === 'ride' ? 'Rides done from a plan show the planned steps under the lines, in their zone colours.' : ''}</p>
+            <p class="faint small" style="margin:4px 0 10px">{hasRoute ? 'The orange marker on the map follows the charts; moving along the route, or tapping it, moves the charts. Green dot: start. Red: finish. ' : ''}{targets ? 'Shaded steps are what was planned; the lines are what you rode.' : r.sport === 'ride' ? 'Rides done from a plan show the planned steps under the lines, in their zone colors.' : ''}</p>
             <div class={`rec-layout${hasRoute ? ' with-map' : ''}`}>
               {hasRoute && <div class="rec-map"><RouteMap samples={samples} hover={hover} onHover={setHover} height="100%" /></div>}
               <div class="rec-charts"><ActivityCharts name={r.name} samples={samples} targets={targets} profile={profile} hover={hover} onHover={setHover} kind={r.sport} indoor={isIndoor(r)} breathStop={breathStop} extras={largeExtras} /></div>
@@ -494,7 +496,7 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
       {isRide && streams?.watts?.length ? (
         <section class="section">
           <h2>Power distribution</h2>
-          <p class="faint small" style="margin:4px 0 10px">Minutes spent in each 25-watt band, coloured by zone. A steady endurance ride is one tall hump; intervals show two.</p>
+          <p class="faint small" style="margin:4px 0 10px">Minutes spent in each 25-watt band, colored by zone. A steady endurance ride is one tall hump; intervals show two.</p>
           <div class="panel"><PowerDistribution streams={streams} ftp={r.ftpAtRide ?? profile.ftp} powerZones={ridePowerZones(profile)} /></div>
         </section>
       ) : null}
@@ -527,6 +529,18 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
  * Diagnostics brief, Part A (7 Nov 2026): the breathing strap's details saved when the ride ended, folded away,
  * with Copy. Only for a ride recorded by the player on this computer with a strap; nothing else on the screen reads it.
  */
+/**
+ * "Compare with earlier rides like this" (28 Nov 2026): on a ride with power or heart rate, how many rides Antogo
+ * would put beside it (the same workout by the calendar, or alike in place, length and effort), and the way there.
+ */
+function LikeThis({ ride: r, data }: { ride: Ride; data: AppData }) {
+  if (r.sport !== 'ride' || !(r.averageHr || r.averagePower)) return null;
+  const rides = data.rides.filter((x) => x.sport === 'ride' && (x.averageHr || x.averagePower));
+  const n = nominees(r, rides, workoutLinks(data.planned), 0).length;
+  if (!n) return null;
+  return <p class="small" style="margin:10px 0 0"><a class="btn sm" href={`#/lab/chart/compare?ride=${encodeURIComponent(r.id)}`}>Compare with {n === 1 ? 'the 1 ride' : `the ${n} rides`} like this</a></p>;
+}
+
 function StrapDetails({ activityId }: { activityId: string }) {
   const [text, setText] = useState<string | undefined>(undefined);
   useEffect(() => {

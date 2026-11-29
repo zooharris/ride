@@ -11,6 +11,7 @@ import { notify } from '../store';
 import { db, getSetting, loadProfile, saveProfile, setSetting } from '../../data/db';
 import { ThresholdHistoryPanel } from '../ThresholdHistory';
 import { readQuery } from '../router';
+import { ThresholdSummary } from '../ThresholdStatus';
 import { startChangeOver } from '../../sync/syncService';
 import { askToKeep, keepSafeState, type KeepSafe } from '../../data/keepSafe';
 import { importBatches, mergeFileCopies, undoImport, watchImport, type ImportBatch } from '../../import/importer';
@@ -21,7 +22,7 @@ import type { Basis, Profile } from '../../engine/types';
 import { breathZones, footHrZones, footLthr as footThreshold, ladderPcts, ladderTops, rideHrZones, ridePowerZones, standardBreathPcts, tableOf, validBreathTops, validTops, type Zone, type ZoneMode } from '../../engine/zones';
 import { applyAthleteNumbers, numbersToPush, pushAthleteNumbers, testConnection, type IntervalsCredentials } from '../../sync/intervals';
 import { runSelfTest, type CheckResult } from '../../sync/selfTest';
-import { APP_NAME, APP_SHORT_NAME } from '../../appName';
+import { APP_NAME, APP_SHORT_NAME, COPYRIGHT } from '../../appName';
 import { applyUpdate, buildTime, checkForUpdate, updateReady } from '../update';
 import { appKind, appUpdate, inApp, MAC_DOWNLOAD, thisDevice } from '../../shell';
 import { MacUpdateLine } from '../UpdateBanner';
@@ -95,6 +96,8 @@ export function Settings({ data }: { data: AppData }) {
   const [busy, setBusy] = useState(false);
   // One zone table at a time: Power, Heart rate (bike and foot) or Breathing. The other tabs stay mounted, so nothing typed is lost by switching.
   const [zoneTab, setZoneTab] = useState<'power' | 'hr' | 'breath'>('power');
+  // Today's card opens the page at the thresholds (28 Nov 2026).
+  useEffect(() => { if (readQuery().get('open') === 'thresholds') setTimeout(() => document.getElementById('thresholds')?.scrollIntoView({ block: 'start' }), 200); }, []);
   const pane = (t: typeof zoneTab) => `margin-top:12px${zoneTab === t ? '' : ';display:none'}`;
 
   useEffect(() => {
@@ -283,9 +286,9 @@ export function Settings({ data }: { data: AppData }) {
           {breathZones(p) && <div class="field"><label>In the ride player, start on</label>
             <div class="seg"><button class={!p.preferBreath ? 'on' : ''} onClick={() => upd('preferBreath', undefined)}>{p.basis === 'hr' ? 'Heart rate' : 'Power'}</button><button class={p.preferBreath ? 'on' : ''} onClick={() => upd('preferBreath', true)}>Breathing</button></div>
             {p.preferBreath && <span class="faint small">When a breathing strap is connected and the ride works by breathing; otherwise {p.basis === 'hr' ? 'heart rate' : 'power'}.</span>}</div>}
-          <div class="field"><label>Distance</label>
-            <div class="seg"><button class={miles(p) ? 'on' : ''} aria-pressed={miles(p)} onClick={() => setP({ ...p, distUnits: 'mi', weightUnits: weightUnitsOf(p), units: legacyUnits('mi', weightUnitsOf(p)) })}>Miles</button><button class={!miles(p) ? 'on' : ''} aria-pressed={!miles(p)} onClick={() => setP({ ...p, distUnits: 'km', weightUnits: weightUnitsOf(p), units: legacyUnits('km', weightUnitsOf(p)) })}>Kilometres</button></div></div>
-          <div class="field"><label>Weight</label>
+          <div class="field"><label>Distances everywhere in {APP_SHORT_NAME}</label>
+            <div class="seg"><button class={miles(p) ? 'on' : ''} aria-pressed={miles(p)} onClick={() => setP({ ...p, distUnits: 'mi', weightUnits: weightUnitsOf(p), units: legacyUnits('mi', weightUnitsOf(p)) })}>Miles</button><button class={!miles(p) ? 'on' : ''} aria-pressed={!miles(p)} onClick={() => setP({ ...p, distUnits: 'km', weightUnits: weightUnitsOf(p), units: legacyUnits('km', weightUnitsOf(p)) })}>Kilometers</button></div></div>
+          <div class="field"><label>Weights everywhere in {APP_SHORT_NAME}</label>
             <div class="seg"><button class={pounds(p) ? 'on' : ''} aria-pressed={pounds(p)} onClick={() => setP({ ...p, weightUnits: 'lb', distUnits: distUnitsOf(p), units: legacyUnits(distUnitsOf(p), 'lb') })}>Pounds</button><button class={!pounds(p) ? 'on' : ''} aria-pressed={!pounds(p)} onClick={() => setP({ ...p, weightUnits: 'kg', distUnits: distUnitsOf(p), units: legacyUnits(distUnitsOf(p), 'kg') })}>Kilograms</button></div></div>
           <div class="field"><label>Week starts on</label>
             <div class="seg"><button class={(p.weekStartsOn ?? 1) === 1 ? 'on' : ''} onClick={() => upd('weekStartsOn', 1)}>Monday</button><button class={p.weekStartsOn === 0 ? 'on' : ''} onClick={() => upd('weekStartsOn', 0)}>Sunday</button></div></div>
@@ -297,8 +300,10 @@ export function Settings({ data }: { data: AppData }) {
       </section>
 
       <section class="section">
-        <h2>Thresholds and zones</h2>
+        <h2 id="thresholds">Thresholds and zones</h2>
         <p class="muted small" style="margin-bottom:12px">Your numbers live here. Save sends them to Intervals.icu, which uses them for every workout it passes to your devices and for how it files your recordings. Set the same zones on your bike computer or watch once (it keeps its own copy), and all three agree. Each table can be entered as shares of its threshold, which move when the threshold changes, or as watts or beats per minute, which stay where you put them.</p>
+
+        <ThresholdSummary data={data} stamp={data.profile?.updatedAt} onTab={setZoneTab} />
 
         <div class="seg" role="tablist" aria-label="Zone tables">
           <button role="tab" aria-selected={zoneTab === 'power'} class={zoneTab === 'power' ? 'on' : ''} onClick={() => setZoneTab('power')}>Power</button>
@@ -350,7 +355,7 @@ export function Settings({ data }: { data: AppData }) {
         </div>
 
         <div class="panel" style={pane('breath')} role="tabpanel">
-          <p class="muted small" style="margin:0 0 10px">Your two breathing thresholds, in litres of air a minute, from a breathing strap. A Ramp Test ridden with the strap sets the second; your easy and steady rides with the strap find the first; you can also type them in. They stand in for your lactate thresholds: the first (VT1) is the top of all-day endurance riding, the second (VT2) the most you can sustain for long. Kept on your devices; Intervals.icu has no breathing zones.</p>
+          <p class="muted small" style="margin:0 0 10px">Your two breathing thresholds, in liters of air a minute, from a breathing strap. A Ramp Test ridden with the strap sets the second; your easy and steady rides with the strap find the first; you can also type them in. They stand in for your lactate thresholds: the first (VT1) is the top of all-day endurance riding, the second (VT2) the most you can sustain for long. Kept on your devices; Intervals.icu has no breathing zones.</p>
           <div class="form">
             <div class="field"><label>First threshold, VT1 (L/min)</label><NumberBox decimals value={p.vt1Ve} onValue={(v) => setP({ ...p, vt1Ve: v || undefined, breathSetOn: today() })} check={firstOf(within(5, 250, 'The first threshold'), (v) => p.vt2Ve && v >= p.vt2Ve ? `It must be below your second threshold (${p.vt2Ve} L/min).` : undefined)} /></div>
             <div class="field"><label>Second threshold, VT2 (L/min)</label><NumberBox decimals value={p.vt2Ve} onValue={(v) => setP({ ...p, vt2Ve: v || undefined, breathSetOn: today() })} check={firstOf(within(10, 300, 'The second threshold'), (v) => p.vt1Ve && v <= p.vt1Ve ? `It must be above your first threshold (${p.vt1Ve} L/min).` : undefined)} />
@@ -454,7 +459,7 @@ export function Settings({ data }: { data: AppData }) {
           </div>}
         </>)}
         {connected && standing !== 'separate' && standing !== 'waiting' && <NoteLock devices={devices} onChange={() => getSetting<DeviceSyncState | null>('deviceSync', null).then(setDevices)} busy={busy} setBusy={setBusy} setMsg={setMsg} />}
-        <p class="muted small" style="margin:16px 0 8px">A file copy of everything as well, for moving {APP_SHORT_NAME} to another device or keeping it safe: plans, calendar, workouts, settings, favourites, what the app has learned about you (such as the watts that hold each heart-rate zone), notes and efforts, ride recordings still on this device, and your whole history with each activity's original file. It is a .zip you can open to see them. Unlike the note, the file includes your API keys, so keep it where you keep passwords. {lastBackup ? `Last file backup ${new Date(lastBackup).toLocaleDateString()}.` : ''}</p>
+        <p class="muted small" style="margin:16px 0 8px">A file copy of everything as well, for moving {APP_SHORT_NAME} to another device or keeping it safe: plans, calendar, workouts, settings, favorites, what the app has learned about you (such as the watts that hold each heart-rate zone), notes and efforts, ride recordings still on this device, and your whole history with each activity's original file. It is a .zip you can open to see them. Unlike the note, the file includes your API keys, so keep it where you keep passwords. {lastBackup ? `Last file backup ${new Date(lastBackup).toLocaleDateString()}.` : ''}</p>
         <div class="row wrap">
           <button class="btn" onClick={() => downloadBackup().then(() => getSetting<string | null>('lastBackup', null).then(setLastBackup))}>Back up everything</button>
           <label class="btn" style="position:relative;overflow:hidden">Restore from a backup<input type="file" aria-label="Restore from a backup" accept="application/zip,.zip,application/json,.json" style="position:absolute;inset:0;opacity:0;cursor:pointer" onChange={(e) => restore(e)} /></label>
@@ -478,11 +483,12 @@ export function Settings({ data }: { data: AppData }) {
 
       <PlayerSettings />
 
-      <Fold title="About and legal" summary="Licence agreement, privacy policy, open-source notices">
+      <Fold title="About and legal" summary="License agreement, privacy policy, open-source notices">
         <div class="stack" style="gap:12px">
-          <p class="small" style="margin:0"><b>Licence agreement</b><br /><span class="muted">Draft in preparation. The licence agreement for {APP_SHORT_NAME} will be here before it is released.</span></p>
+          <p class="small" style="margin:0"><b>{APP_NAME}</b><br /><span class="muted">{COPYRIGHT}</span></p>
+          <p class="small" style="margin:0"><b>License agreement</b><br /><span class="muted">Draft in preparation. The license agreement for {APP_SHORT_NAME} will be here before it is released.</span></p>
           <p class="small" style="margin:0"><b>Privacy policy</b><br /><span class="muted">Draft in preparation. In short: {APP_SHORT_NAME} keeps your information on your own devices. It has no accounts, no ads, no analytics and no tracking, and it contacts other services only when you connect them.</span></p>
-          <p class="small" style="margin:0"><b>Open-source notices</b><br /><span class="muted">{APP_SHORT_NAME} is built with open-source software, each part under its own licence.</span> <a href="#/notices">Read the notices</a></p>
+          <p class="small" style="margin:0"><b>Open-source notices</b><br /><span class="muted">{APP_SHORT_NAME} is built with open-source software, each part under its own license.</span> <a href="#/notices">Read the notices</a></p>
           <p class="small" style="margin:0"><b>Maps</b><br /><span class="muted">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>.</span></p>
         </div>
       </Fold>
@@ -622,8 +628,8 @@ function Appearance() {
           </div>
         </div>
         <div class="row between wrap" style="gap:12px">
-          <p class="muted small" style="max-width:46ch">Season colours. The app's colours change with the seasons{s === 'auto' ? `; it is ${now.toLowerCase()} now` : ''}. Choose one season to keep it all year.</p>
-          <div class="seg theme wrap" role="radiogroup" aria-label="Season colours">
+          <p class="muted small" style="max-width:46ch">Season colors. The app's colors change with the seasons{s === 'auto' ? `; it is ${now.toLowerCase()} now` : ''}. Choose one season to keep it all year.</p>
+          <div class="seg theme wrap" role="radiogroup" aria-label="Season colors">
             {([['auto', 'Automatic'], ['spring', 'Spring'], ['summer', 'Summer'], ['autumn', 'Autumn'], ['winter', 'Winter']] as Array<[SeasonChoice, string]>).map(([c, l]) => (
               <button key={c} role="radio" aria-checked={s === c} class={s === c ? 'on' : ''} onClick={() => pickSeason(c)}>{l}</button>
             ))}
@@ -818,12 +824,14 @@ function UpdateCheck() {
   if (appKind() === 'ios') return (
     <div class="row wrap" style="gap:8px 14px;margin-top:28px;align-items:center">
       <p class="faint small" style="margin:0">This version of {APP_NAME} was built {buildTime()}.</p>
+      <p class="faint small copyright" style="margin:0;flex-basis:100%;order:9">{COPYRIGHT}</p>
       <p class="faint small" style="margin:0;flex-basis:100%">This is {APP_SHORT_NAME} for iPhone and iPad: every page is inside the app. New versions arrive through Apple's TestFlight or the App Store, which tell you when one is ready. Its data is its own, separate from the Mac app's and any browser's: see Help, Moving between your devices.</p>
     </div>
   );
   return (
     <div class="row wrap" style="gap:8px 14px;margin-top:28px;align-items:center">
       <p class="faint small" style="margin:0">This version of {APP_NAME} was built {buildTime()}.</p>
+      <p class="faint small copyright" style="margin:0;flex-basis:100%;order:9">{COPYRIGHT}</p>
       {state === 'ready'
         ? inApp()
           ? (appUpdate.can() ? <MacUpdateLine compact /> : <button class="btn primary sm" onClick={() => { void applyUpdate(); }}>A newer version is ready: download</button>)
@@ -990,7 +998,7 @@ function BreathEditor({ p, setP }: { p: Profile; setP: (p: Profile) => void }) {
         <b class="small">Breathing zones</b>
         <div class="seg">
           <button class={mode === 'pct' ? 'on' : ''} onClick={() => mode !== 'pct' && setP({ ...p, breathZoneMode: 'pct', breathZonePcts: pcts })}>% of VT2</button>
-          <button class={mode === 'abs' ? 'on' : ''} onClick={() => mode !== 'abs' && setP({ ...p, breathZoneMode: 'abs', breathZoneTops: tops.map(one) })}>Litres a minute</button>
+          <button class={mode === 'abs' ? 'on' : ''} onClick={() => mode !== 'abs' && setP({ ...p, breathZoneMode: 'abs', breathZoneTops: tops.map(one) })}>Liters a minute</button>
         </div>
       </div>
       <table class={`steps zone-ed mode-${mode}`}>
@@ -1007,7 +1015,7 @@ function BreathEditor({ p, setP }: { p: Profile; setP: (p: Profile) => void }) {
       </table>
       <div class="row wrap" style="margin-top:8px;gap:12px;align-items:center">
         {!ok && <span class="small" style="color:var(--bad)">Each top must be higher than the one before; until it is, the standard shares are used.</span>}
-        <span class="faint small">{mode === 'pct' ? 'Shares of VT2: change VT2 and these move with it.' : 'Litres a minute: these stay where you put them when VT2 changes.'}</span>
+        <span class="faint small">{mode === 'pct' ? 'Shares of VT2: change VT2 and these move with it.' : 'Liters a minute: these stay where you put them when VT2 changes.'}</span>
         {custom && std && <button class="btn sm quiet" style="margin-left:auto" onClick={() => setP({ ...p, breathZoneMode: undefined, breathZonePcts: undefined, breathZoneTops: undefined })}>Back to standard shares</button>}
       </div>
     </div>

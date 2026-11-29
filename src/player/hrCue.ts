@@ -58,7 +58,7 @@ export function hrCue(st: CueState, bpm: number | undefined, band: { low: number
 }
 
 export const CUE_WORDS: Record<Cue, { head: string; how: string; short: string }> = {
-  over: { head: 'Reduce intensity', how: 'Shift to an easier gear or soften your pedalling until your heart rate drops into the zone.', short: 'easier gear or softer legs' },
+  over: { head: 'Reduce intensity', how: 'Shift to an easier gear or soften your pedaling until your heart rate drops into the zone.', short: 'easier gear or softer legs' },
   under: { head: 'Increase intensity', how: 'Shift to a harder gear or pedal a little faster until your heart rate rises into the zone.', short: 'harder gear or faster legs' },
 };
 

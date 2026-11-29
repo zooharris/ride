@@ -45,6 +45,7 @@
   "author": "Antogo",
   "build": {
     "appId": "cycling.antogo.app",
+    "copyright": "© Copyright 2026 Antogo, LLC. All rights reserved.",
     "productName": "Antogo",
     "directories": {
       "output": "dist-app"
@@ -54,6 +55,7 @@
       "desktop/main.cjs",
       "desktop/preload.cjs",
       "desktop/update.cjs",
+      "desktop/install.cjs",
       "!**/node_modules/**"
     ],
     "npmRebuild": false,

@@ -299,15 +299,15 @@ export type ThresholdAdvice = FtpAdvice | ZoneAdvice;
 /** The question for each mode, after the coach's introduction and the evidence (the lines from `gatherEvidence`). */
 export function thresholdPrompt(profile: Profile, date: string, evidence: string[], mode: ThresholdMode): string {
   const ask = mode === 'ftp'
-    ? `Give your best estimate of the rider's FTP today, in whole watts, and say in two or three plain sentences which evidence you leaned on and why. If the sources disagree by more than 5%, say so in "needsTest" and say which a fresh ramp test would settle; otherwise leave "needsTest" empty. Never suggest a number above the best 20-minute power × 0.97 or below the best 60-minute power. Treat the critical power fit as the ceiling of what the rider has shown. Use the judged planned hard sessions to say whether the current FTP is working in training: held with heart rate low means it is set low; fell short, or held with heart rate high, means it is set high. Use the power at a steady heart rate only to say which way fitness is moving, never as a number for FTP. If there is too little evidence, say so plainly in "why", set "confidence" to "thin", and give your best number anyway only if one source is solid; otherwise give 0.`
-    : `Propose three zone tables for this rider: power (the tops of zones 1 to 6 in whole watts, each higher than the last), heart rate (the tops of zones 1 to 6 in whole bpm, each higher than the last, all below max heart rate; zone 7 runs to max) and breathing (the tops of zones 1 to 4 in litres of air a minute, to one decimal place, each higher than the last; zone 5 is open; zone 2's top is the first breathing threshold, VT1, and zone 3's top the second, VT2).
+    ? `Give your best estimate of the rider's FTP today, in whole watts, and say in two or three plain sentences which evidence you leaned on and why. If the sources disagree by more than 5%, say so in "needsTest" and say which a fresh ramp test would settle; otherwise leave "needsTest" empty. A ramp test or 20-minute test in the last eight weeks is the anchor: start from its figure, and move away from it only when the evidence since shows it is wrong (best efforts since the test that prove more, or planned hard sessions that went the way described below), saying which. The best efforts on ordinary rides show what the rider has done, not the most they can do: most riders have not ridden an all-out 20 or 60 minutes lately, so the best 20-minute power × 0.95, the best 60-minute power and the critical power fit are each a floor under FTP, never a ceiling over it. Never give a number below the best 60-minute power. When there is no test in the last eight weeks, do not go above the best 20-minute power × 0.97 unless the planned hard sessions show the rider holding more, and say that a test would settle it. Use the judged planned hard sessions to say whether the current FTP is working in training: held with heart rate low means it is set low; fell short, or held with heart rate high, means it is set high. Use the power at a steady heart rate only to say which way fitness is moving, never as a number for FTP. If there is too little evidence, say so plainly in "why", set "confidence" to "thin", and give your best number anyway only if one source is solid; otherwise give 0.`
+    : `Propose three zone tables for this rider: power (the tops of zones 1 to 6 in whole watts, each higher than the last), heart rate (the tops of zones 1 to 6 in whole bpm, each higher than the last, all below max heart rate; zone 7 runs to max) and breathing (the tops of zones 1 to 4 in liters of air a minute, to one decimal place, each higher than the last; zone 5 is open; zone 2's top is the first breathing threshold, VT1, and zone 3's top the second, VT2).
 
 How to weigh the evidence:
 - A test in the last eight weeks is the anchor. Where it has breathing thresholds, VT1 marks the top of endurance (power zone 2 and heart-rate zone 2) and VT2 the top of threshold (power zone 4 and heart-rate zone 4); place zone 3's top between them. Breathing thresholds stand in for the lactate thresholds (VT1 for LT1, VT2 for LT2).
 - The riding history checks the test. One test can be off: a tired day, a strap sitting differently, a ramp that suits the rider better or worse than steady riding. Use the heart rate and the breathing measured in each power band over the window, drift on steady rides and the judged hard sessions to confirm each anchored boundary; where weeks of riding clearly disagree with the test, follow the riding and say why in "why".
 - The current tables are only for comparison. Do not keep a boundary because it is the current one; keep it when the evidence supports it. With no recent test, the history decides; where it is too thin to move a boundary, leave that boundary as it is and say so.
 - Zones the evidence cannot see (power zones 5 and 6, heart-rate zones 5 and 6) keep the rider's own shares of the threshold.
-- Breathing: when the evidence shows the litres a minute rising little against power while breathing rate climbs, the strap recorded breath size faintly; then breathing rate is the witness for the second threshold and breath size levelling off is the witness for the first. Antogo's own read of the rides with the strap is evidence to weigh, not an instruction; where it found a first threshold and a test found the second, they are the anchors for the breathing table.
+- Breathing: when the evidence shows the liters a minute rising little against power while breathing rate climbs, the strap recorded breath size faintly; then breathing rate is the witness for the second threshold and breath size leveling off is the witness for the first. Antogo's own read of the rides with the strap is evidence to weigh, not an instruction; where it found a first threshold and a test found the second, they are the anchors for the breathing table.
 
 When you move a boundary, give one plain sentence for it in "why", naming the table, the zone and the number, from and to. Where the tables disagree about the same effort, say in "trust" which to trust and why, in one or two sentences; otherwise say they agree. Give breathing zones only when there is a test with breathing thresholds or at least four rides with breathing in the window; otherwise give an empty list for "breathTops" and say in "why" that there is not enough breathing data yet (and that a ramp test with the strap, or more rides with it, would settle them). If the evidence is too thin overall, set "confidence" to "thin" and say in "why" what would be enough. Say in "needsTest" if a ramp test would settle something; otherwise leave it empty.`;
   return `${coachIntro(profile, date)} You are reviewing the rider's training thresholds. Write to the rider in the second person, in plain English: every number with its unit, no abbreviations a non-specialist would not know (say "training load", not "CTL"). Answer in the JSON form given.
@@ -335,7 +335,7 @@ const ZONE_SCHEMA = {
   properties: {
     powerTops: { type: 'array', items: { type: 'integer' }, description: 'Tops of power zones 1-6 in watts.' },
     hrTops: { type: 'array', items: { type: 'integer' }, description: 'Tops of heart-rate zones 1-6 in bpm.' },
-    breathTops: { type: 'array', items: { type: 'number' }, description: 'Tops of breathing zones 1-4 in litres a minute; empty when there is not enough breathing data.' },
+    breathTops: { type: 'array', items: { type: 'number' }, description: 'Tops of breathing zones 1-4 in liters a minute; empty when there is not enough breathing data.' },
     why: { type: 'array', items: { type: 'string' }, description: 'One sentence per boundary moved; or what evidence would be enough.' },
     trust: { type: 'string', description: 'Where the two tables disagree, which to trust and why; or that they agree.' },
     confidence: CONFIDENCE,
@@ -366,7 +366,7 @@ const str = (x: unknown): string | undefined => (typeof x === 'string' && x.trim
  * brought inside them; zone tables must be six rising tops (heart rate below
  * max) or they are dropped. A reply that can't be read says why.
  */
-export function readThreshold(mode: ThresholdMode, data: { content?: Array<{ type: string; text?: string }>; stop_reason?: string }, limits: { best20?: number; best60?: number; maxHr?: number } = {}): ThresholdAdvice {
+export function readThreshold(mode: ThresholdMode, data: { content?: Array<{ type: string; text?: string }>; stop_reason?: string }, limits: { best20?: number; best60?: number; maxHr?: number; test?: number } = {}): ThresholdAdvice {
   const raw = (data.content ?? []).filter((c) => c.type === 'text').map((c) => c.text ?? '').join('').trim();
   let v: Record<string, unknown> | undefined;
   if (data.stop_reason !== 'max_tokens') { try { const j = JSON.parse(raw); if (j && typeof j === 'object') v = j; } catch { /* below */ } }
@@ -375,7 +375,10 @@ export function readThreshold(mode: ThresholdMode, data: { content?: Array<{ typ
     if (!v) return { mode, why: '', confidence: 'thin', failed };
     let ftp = Math.round(Number(v.ftp));
     if (!(ftp > 0)) ftp = 0;
-    if (ftp && limits.best20) ftp = Math.min(ftp, Math.round(limits.best20 * 0.97));
+    // A guard against an invented number: nothing above what the rider has shown. What they have shown is the higher
+    // of their best 20 minutes × 0.97 and a test in the last eight weeks (28 Nov 2026: the best 20 minutes of ordinary
+    // rides alone cut a rider's estimate to 60 W under a fresh ramp test, since few riders ride 20 minutes all-out).
+    if (ftp && limits.best20) ftp = Math.min(ftp, Math.max(Math.round(limits.best20 * 0.97), limits.test ?? 0));
     if (ftp && limits.best60) ftp = Math.max(ftp, limits.best60);
     const why = str(v.why);
     if (!why) return { mode, why: '', confidence: 'thin', failed: 'the reply was missing its reasoning' };
@@ -391,7 +394,7 @@ export function readThreshold(mode: ThresholdMode, data: { content?: Array<{ typ
 }
 
 /** Ask the coach for an FTP estimate or a zone analysis, from the evidence lines. */
-export async function askThreshold(apiKey: CoachKey, profile: Profile, date: string, evidence: string[], mode: ThresholdMode, limits: { best20?: number; best60?: number; maxHr?: number } = {}): Promise<ThresholdAdvice> {
+export async function askThreshold(apiKey: CoachKey, profile: Profile, date: string, evidence: string[], mode: ThresholdMode, limits: { best20?: number; best60?: number; maxHr?: number; test?: number } = {}): Promise<ThresholdAdvice> {
   const r = await complete(cfgOf(apiKey), { messages: [{ role: 'user', content: thresholdPrompt(profile, date, evidence, mode) }], schema: (mode === 'ftp' ? FTP_SCHEMA : ZONE_SCHEMA) as unknown as Record<string, unknown>, maxTokens: 8000, think: 'medium' });
   return readThreshold(mode, r, limits);
 }
@@ -408,7 +411,7 @@ export interface PageFacts {
   context: string[];
   /** The ticker's cells, one line each. */
   ticker: string[];
-  /** Key numbers, one line each: now, four weeks ago, change. */
+  /** Key numbers, one line each: now, at the start of the period shown, change. */
   key: string[];
   /** Each card that has numbers: its id (for the reply only), its title and its readout. */
   cards: Array<{ id: string; title: string; readout: string }>;
@@ -431,7 +434,7 @@ function pageBlock(f: PageFacts): string {
 ${f.context.map((l) => '- ' + l).join('\n')}
 The numbers at the top:
 ${f.ticker.map((l) => '- ' + l).join('\n') || '- none'}
-Key numbers (now · four weeks ago · change):
+Key numbers (now · at the start of the period shown · change):
 ${f.key.map((l) => '- ' + l).join('\n') || '- none'}
 The cards (id · title: what the card's numbers say):
 ${f.cards.map((c) => `- ${c.id} · ${c.title}: ${c.readout}`).join('\n') || '- none'}`;

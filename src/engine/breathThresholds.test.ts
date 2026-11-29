@@ -151,7 +151,7 @@ describe('zones from a test', () => {
   it('breathing shares need VT2 above VT1', () => {
     expect(standardBreathPcts(90, 60)).toBeUndefined();
   });
-  it('the breathing table: shares of VT2, litres a minute, or the standard shares', () => {
+  it('the breathing table: shares of VT2, liters a minute, or the standard shares', () => {
     expect(breathZones({})).toBeUndefined();
     const std = breathZones({ vt1Ve: 55, vt2Ve: 95 })!;
     expect(std.map((z) => z.high)).toEqual([43.7, 55.1, 95, 109.2, Infinity]);

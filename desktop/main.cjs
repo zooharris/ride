@@ -7,6 +7,7 @@ const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
 const { createUpdater } = require('./update.cjs');
+const { createInstaller } = require('./install.cjs');
 
 const PAGES = path.join(__dirname, '..', 'dist');
 const HOME = 'app://antogo/ride/';
@@ -64,6 +65,8 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  // The About window (Antogo menu → About Antogo) carries the copyright notice (28 Nov 2026).
+  try { app.setAboutPanelOptions({ applicationName: 'Antogo', copyright: '© Copyright 2026 Antogo, LLC. All rights reserved.' }); } catch { /* not every system has one */ }
   // A test machine with no password store of its own may stand one in; the built app never does.
   if (!app.isPackaged && process.env.ANTOGO_TEST_STORE && process.platform === 'linux') safeStorage.setUsePlainTextEncryption(true);
   protocol.handle('app', (req) => net.fetch(pathToFileURL(fileFor(req.url)).toString()));
@@ -78,12 +81,24 @@ app.whenReady().then(() => {
     send: (s) => { for (const w of BrowserWindow.getAllWindows()) w.webContents.send('update:state', s); },
     openPath: (p) => shell.openPath(p),
     quit: () => app.quit(),
+    // The app replaces itself with the downloaded one (28 Nov 2026). Only the built app on a Mac: a copy run from the
+    // project has no place of its own to replace.
+    installer: app.isPackaged && process.platform === 'darwin' ? createInstaller({
+      run: (cmd, args) => new Promise((ok) => require('child_process').execFile(cmd, args, { maxBuffer: 8e6 }, (err, out, errOut) => ok({ code: err ? (typeof err.code === 'number' ? err.code : 1) : 0, out: `${out || ''}${errOut || ''}` }))),
+      fs: require('fs'),
+      exe: app.getPath('exe'),
+      pid: process.pid,
+      platform: process.platform,
+      tmp: () => require('fs').mkdtempSync(path.join(app.getPath('temp'), 'antogo-update-')),
+      launch: (script) => { require('child_process').spawn('/bin/sh', [script], { detached: true, stdio: 'ignore' }).unref(); },
+    }) : undefined,
     test: !app.isPackaged && process.env.ANTOGO_UPDATE_LATEST ? { latest: process.env.ANTOGO_UPDATE_LATEST } : {},
   });
   ipcMain.handle('update:state', (e) => { fromApp(e); return updater.state(); });
   ipcMain.handle('update:start', (e) => { fromApp(e); void updater.start(); return true; });
   ipcMain.handle('update:cancel', (e) => { fromApp(e); return updater.cancel(); });
   ipcMain.handle('update:open', (e) => { fromApp(e); return updater.open(); });
+  ipcMain.handle('update:install', (e) => { fromApp(e); return updater.install(); });
   ipcMain.handle('garmin:fetch', async (e, url, init) => {
     fromApp(e);
     if (typeof url !== 'string' || !url.startsWith(GARMIN)) throw new Error('Only Garmin can be asked this way.');

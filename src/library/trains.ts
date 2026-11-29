@@ -34,7 +34,7 @@ export const SYSTEM: Record<System, SystemDef> = Object.fromEntries(SYSTEMS.map(
 /** Skills a ride can teach (guide, section 12). */
 export type Skill = 'leg-speed' | 'low-cadence' | 'smooth' | 'single-leg' | 'standing' | 'steady-power' | 'sprint-starts' | 'breathing';
 export const SKILL_NAME: Record<Skill, string> = {
-  'leg-speed': 'Leg speed', 'low-cadence': 'Low-cadence strength', smooth: 'Smooth pedalling', 'single-leg': 'Single-leg work',
+  'leg-speed': 'Leg speed', 'low-cadence': 'Low-cadence strength', smooth: 'Smooth pedaling', 'single-leg': 'Single-leg work',
   standing: 'Standing and seated climbing', 'steady-power': 'Holding power steady', 'sprint-starts': 'Sprint starts', breathing: 'Breathing control',
 };
 

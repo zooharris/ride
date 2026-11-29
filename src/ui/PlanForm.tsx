@@ -1,3 +1,5 @@
+import type { ComponentChildren } from 'preact';
+import { useState } from 'preact/hooks';
 import { addDays, today } from '../engine/load';
 import { mayOf, type Availability, type AwayRange, type MaySchedule } from '../engine/planner';
 import { DEFAULT_PREFS } from '../engine/shop';
@@ -6,7 +8,7 @@ import type { Equipment, Profile, SessionKind } from '../engine/types';
 import { toast } from './Toast';
 import { NumberBox } from './NumberBox';
 import { dayOrder, fmtDate } from './derived';
-import { miles } from '../engine/units';
+import { miles, pounds } from '../engine/units';
 import { knownFtp } from '../engine/known';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -16,62 +18,62 @@ const EVENT_TYPES: Array<[EventType, string]> = [
 ];
 export const GOAL_KIND_LABEL: Record<Goal['kind'], string> = { event: 'An event on a date', ftp: 'Raise FTP', vo2max: 'Raise VO2max', endurance: 'Ride longer comfortably', weight: 'Lose weight', general: 'General fitness' };
 
+const GOAL_KIND_ABOUT: Record<Goal['kind'], string> = {
+  event: 'Be ready for a ride on a date you name.', ftp: 'Lift the power you can hold for an hour.', vo2max: 'Lift your top-end aerobic power.',
+  endurance: 'Ride for longer without fading.', weight: 'Steady riding that supports losing weight.', general: 'Stay fit and well, with no finish line.',
+};
+const GOAL_KINDS: Array<Goal['kind']> = ['event', 'ftp', 'vo2max', 'endurance', 'weight', 'general'];
+const freshGoal = (k: Goal['kind'], profile: Profile, weeks: number): Goal =>
+  k === 'event' ? { kind: 'event', date: addDays(today(), 84), name: '', eventType: 'century', priority: 'A' }
+    : k === 'ftp' ? { kind: 'ftp', weeks, targetWatts: knownFtp(profile) ? Math.round(profile.ftp * 1.06) : 0 }
+    : k === 'endurance' ? { kind: 'endurance', weeks, targetHours: 4 }
+    : { kind: k, weeks } as Goal;
+
+/** One box of the goal's details: its name above, the box (with its unit beside it), and a line of help beneath. */
+function GoalBox({ label, unit, hint, children }: { label: string; unit?: string; hint?: ComponentChildren; children: ComponentChildren }) {
+  return <div class="goal-box"><label>{label}</label><div class={`goal-in${unit ? ' has-unit' : ''}`}>{children}{unit && <span class="goal-unit">{unit}</span>}</div>{hint && <small>{hint}</small>}</div>;
+}
+
 /**
- * What the plan is for. New plans choose the goal; an existing plan's goal kind
- * is fixed (a different goal is a different plan), and its length is set by an
- * end date instead of a number of weeks.
+ * What the plan is for. A new plan chooses its goal from six tiles. An existing plan shows its goal as a heading with
+ * "Change goal" beside it (28 Nov 2026): pressing it opens the same six tiles, and saving rebuilds only the sessions
+ * still to come. An existing plan's length is set by an end date instead of a number of weeks.
  */
-export function GoalFields({ goal, setGoal, profile, fixedKind = false, endDate, setEndDate }: { goal: Goal; setGoal: (g: Goal) => void; profile: Profile; fixedKind?: boolean; endDate?: string; setEndDate?: (d: string) => void }) {
+export function GoalFields({ goal, setGoal, profile, fixedKind = false, endDate, setEndDate, was }: { goal: Goal; setGoal: (g: Goal) => void; profile: Profile; fixedKind?: boolean; endDate?: string; setEndDate?: (d: string) => void; was?: Goal['kind'] }) {
   const imperial = miles(profile);
+  const [choosing, setChoosing] = useState(!fixedKind);
+  // Weight follows the rider's weight setting, not the distance one (28 Nov 2026): miles with kilograms is a real choice.
+  const lb = pounds(profile) ? 2.20462 : 1, wUnit = pounds(profile) ? 'lb' : 'kg';
+  const weeks = goal.kind === 'event' ? 12 : goal.weeks;
+  const changed = fixedKind && was != null && was !== goal.kind;
   return (
-    <>
-          {fixedKind ? (
-            <div class="field"><label>What you are training for</label><div style="padding:9px 0" class="small"><b>{GOAL_KIND_LABEL[goal.kind]}</b> <span class="faint">· a different goal is a new plan</span></div></div>
-          ) : (
-          <div class="field"><label>What you are training for</label>
-            <select value={goal.kind} onChange={(e) => {
-              const k = (e.target as HTMLSelectElement).value as Goal['kind'];
-              setGoal(k === 'event' ? { kind: 'event', date: addDays(today(), 84), name: '', eventType: 'century', priority: 'A' }
-                : k === 'ftp' ? { kind: 'ftp', weeks: 12, targetWatts: knownFtp(profile) ? Math.round(profile.ftp * 1.06) : 0 }
-                : k === 'endurance' ? { kind: 'endurance', weeks: 12, targetHours: 4 }
-                : { kind: k, weeks: 12 } as Goal);
-            }}>
-              <option value="event">An event on a date</option>
-              <option value="ftp">Raise FTP</option>
-              <option value="vo2max">Raise VO2max</option>
-              <option value="endurance">Ride longer comfortably</option>
-              <option value="weight">Lose weight</option>
-              <option value="general">General fitness</option>
-            </select>
-          </div>
-          )}
-          {goal.kind === 'event' && (
-            <>
-              <div class="field"><label>Event name</label><input value={goal.name} placeholder="Seagull Century" onInput={(e) => setGoal({ ...goal, name: (e.target as HTMLInputElement).value })} /></div>
-              <div class="field"><label>Date</label><input type="date" min={addDays(today(), 28)} value={goal.date} onInput={(e) => setGoal({ ...goal, date: (e.target as HTMLInputElement).value })} /></div>
-              <div class="field"><label>Kind of event</label>
-                <select value={goal.eventType} onChange={(e) => setGoal({ ...goal, eventType: (e.target as HTMLSelectElement).value as EventType })}>{EVENT_TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
-              <div class="field"><label>Distance ({imperial ? 'miles' : 'km'})</label>
-                <input type="number" value={goal.distanceKm != null ? Math.round(imperial ? goal.distanceKm / 1.609 : goal.distanceKm) : ''} placeholder={imperial ? '100' : '160'} onInput={(e) => { const v = Number((e.target as HTMLInputElement).value); setGoal({ ...goal, distanceKm: v ? (imperial ? v * 1.609 : v) : undefined }); }} /></div>
-              <div class="field"><label>Climbing ({imperial ? 'feet' : 'metres'})</label>
-                <input type="number" value={goal.climbingM != null ? Math.round(imperial ? goal.climbingM * 3.281 : goal.climbingM) : ''} placeholder="optional" onInput={(e) => { const v = Number((e.target as HTMLInputElement).value); setGoal({ ...goal, climbingM: v ? (imperial ? v / 3.281 : v) : undefined }); }} /></div>
-              <div class="field"><label>Priority</label>
-                <div class="seg">{(['A', 'B', 'C'] as const).map((p) => <button key={p} class={goal.priority === p ? 'on' : ''} onClick={() => setGoal({ ...goal, priority: p })}>{p}</button>)}</div></div>
-            </>
-          )}
-          {goal.kind !== 'event' && setEndDate && (
-            <div class="field"><label>Ends on</label><input type="date" min={addDays(today(), 7)} value={endDate} onInput={(e) => setEndDate((e.target as HTMLInputElement).value || endDate!)} /></div>
-          )}
-          {goal.kind !== 'event' && !setEndDate && (
-            <div class="field"><label>Weeks</label><input type="number" min="4" max="24" value={goal.weeks} onInput={(e) => setGoal({ ...goal, weeks: Number((e.target as HTMLInputElement).value) || 8 })} /></div>
-          )}
-          {goal.kind === 'ftp' && (
-            <div class="field"><label>Target FTP (watts, now {knownFtp(profile) ?? 'not known yet: the test in week 1 finds it'})</label><input type="number" value={goal.targetWatts || ''} onInput={(e) => setGoal({ ...goal, targetWatts: Number((e.target as HTMLInputElement).value) || 0 })} /></div>
-          )}
-          {goal.kind === 'endurance' && (
-            <div class="field"><label>Ride this long comfortably (hours)</label><NumberBox decimals value={goal.targetHours} onValue={(v) => setGoal({ ...goal, targetHours: v || 3 })} /></div>
-          )}
-    </>
+    <div class="goal">
+      {fixedKind && <div class="goal-now">
+        <div><span class="goal-eyebrow">This plan’s goal</span><b>{GOAL_KIND_LABEL[goal.kind]}</b><span class="goal-about">{GOAL_KIND_ABOUT[goal.kind]}</span></div>
+        <button type="button" class="btn sm" aria-expanded={choosing} onClick={() => setChoosing(!choosing)}>{choosing ? 'Keep this goal' : 'Change goal'}</button>
+      </div>}
+      {choosing && <div class="goal-kinds" role="radiogroup" aria-label="What you are training for">
+        {GOAL_KINDS.map((k) => <button key={k} type="button" role="radio" aria-checked={goal.kind === k} class={`goal-kind${goal.kind === k ? ' on' : ''}`} onClick={() => { if (goal.kind !== k) setGoal(freshGoal(k, profile, weeks)); }}>
+          <b>{GOAL_KIND_LABEL[k]}</b><span>{GOAL_KIND_ABOUT[k]}</span></button>)}
+      </div>}
+      {changed && <p class="goal-note">Changing the goal rebuilds the sessions still to come for the new goal. Sessions you have done stay, and so does anything you added or changed by hand. Use Preview below to see every change before it is made.</p>}
+      <div class="goal-grid">
+        {goal.kind === 'event' && <>
+          <GoalBox label="Event name"><input value={goal.name} placeholder="Seagull Century" onInput={(e) => setGoal({ ...goal, name: (e.target as HTMLInputElement).value })} /></GoalBox>
+          <GoalBox label="Date"><input type="date" min={addDays(today(), 28)} value={goal.date} onInput={(e) => setGoal({ ...goal, date: (e.target as HTMLInputElement).value })} /></GoalBox>
+          <GoalBox label="Kind of event"><select value={goal.eventType} onChange={(e) => setGoal({ ...goal, eventType: (e.target as HTMLSelectElement).value as EventType })}>{EVENT_TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></GoalBox>
+          <GoalBox label="Distance" unit={imperial ? 'miles' : 'km'}><input type="number" value={goal.distanceKm != null ? Math.round(imperial ? goal.distanceKm / 1.609 : goal.distanceKm) : ''} placeholder={imperial ? '100' : '160'} onInput={(e) => { const v = Number((e.target as HTMLInputElement).value); setGoal({ ...goal, distanceKm: v ? (imperial ? v * 1.609 : v) : undefined }); }} /></GoalBox>
+          <GoalBox label="Climbing" unit={imperial ? 'feet' : 'meters'} hint="Optional."><input type="number" value={goal.climbingM != null ? Math.round(imperial ? goal.climbingM * 3.281 : goal.climbingM) : ''} onInput={(e) => { const v = Number((e.target as HTMLInputElement).value); setGoal({ ...goal, climbingM: v ? (imperial ? v / 3.281 : v) : undefined }); }} /></GoalBox>
+          <GoalBox label="Priority" hint="A is the event the whole plan builds to."><div class="seg">{(['A', 'B', 'C'] as const).map((p) => <button key={p} type="button" class={goal.priority === p ? 'on' : ''} onClick={() => setGoal({ ...goal, priority: p })}>{p}</button>)}</div></GoalBox>
+        </>}
+        {goal.kind !== 'event' && setEndDate && <GoalBox label="Ends on"><input type="date" min={addDays(today(), 7)} value={endDate} onInput={(e) => setEndDate((e.target as HTMLInputElement).value || endDate!)} /></GoalBox>}
+        {goal.kind !== 'event' && !setEndDate && <GoalBox label="Length" unit="weeks" hint="From 4 to 24."><input type="number" min="4" max="24" value={goal.weeks} onInput={(e) => setGoal({ ...goal, weeks: Number((e.target as HTMLInputElement).value) || 8 })} /></GoalBox>}
+        {goal.kind === 'ftp' && <GoalBox label="Target FTP" unit="W" hint={knownFtp(profile) ? `Your FTP is ${knownFtp(profile)} W now.` : 'Your FTP is not known yet: the test in week 1 finds it.'}><input type="number" value={goal.targetWatts || ''} onInput={(e) => setGoal({ ...goal, targetWatts: Number((e.target as HTMLInputElement).value) || 0 })} /></GoalBox>}
+        {goal.kind === 'weight' && <GoalBox label="Target weight" unit={wUnit} hint={<>Optional.{profile.weightKg > 0 ? ` You are ${(profile.weightKg * lb).toFixed(1)} ${wUnit} now.` : ''} With a target, Antogo can say whether you are on course.</>}>
+          <NumberBox decimals ariaLabel={`Target weight, ${wUnit}`} value={goal.targetKg ? Math.round(goal.targetKg * lb * 10) / 10 : undefined} onValue={(v) => setGoal({ ...goal, targetKg: v && v > 0 ? v / lb : undefined })} /></GoalBox>}
+        {goal.kind === 'endurance' && <GoalBox label="Ride this long comfortably" unit="hours"><NumberBox decimals value={goal.targetHours} onValue={(v) => setGoal({ ...goal, targetHours: v || 3 })} /></GoalBox>}
+      </div>
+    </div>
   );
 }
 

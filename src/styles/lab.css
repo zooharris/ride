@@ -6,7 +6,7 @@
  */
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-@media (min-width: 900px) { .main:has(> .lab), .main:has(> .insights) { max-width: 1240px; } }
+@media (min-width: 700px) { .main:has(> .lab), .main:has(> .insights) { max-width: 1240px; } }
 
 .lab, .insights { font-variant-numeric: tabular-nums; }
 .lb-lead { color: var(--ink-2); font-size: 15px; max-width: 78ch; margin: 0 0 16px; }
@@ -334,7 +334,7 @@ svg .lc-day { cursor: pointer; }
 .lc-vsrow > b { color: var(--ink); font-weight: 600; text-align: right; white-space: nowrap; }
 .lc-vsrow > b.plan { color: var(--ink-2); }
 .lc-vsrow small { color: var(--ink-3); font-weight: 500; font-size: 12px; }
-@media (max-width: 700px) { .lc-vsrow { grid-template-columns: minmax(0, 1fr) 76px 76px 76px; gap: 8px; } .lc-vsbar { grid-column: 1 / -1; order: 5; } .lc-vsrow.head span:nth-child(2) { display: none; } .lc-vsrow small { display: block; } }
+@media (max-width: 700px) { .lc-vsrow { grid-template-columns: minmax(0, 1fr) 64px 64px 64px; gap: 6px; font-size: 12.5px; } .lc-vsname { white-space: normal; } .lc-vsbar { grid-column: 1 / -1; order: 5; } .lc-vsrow.head span:nth-child(2) { display: none; } .lc-vsrow small { display: block; } }
 .lc-chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 
 /* Progress cards brought into the Lab whole */
@@ -343,3 +343,214 @@ svg .lc-day { cursor: pointer; }
 .pe-cell { min-width: 0; }
 .in-coach { margin: 0 0 14px; }
 .in-coach:empty { display: none; }
+
+/*
+ * The figures beside the chart, and always in view (28 Nov 2026). On a phone turned on its side the figures used to
+ * drop below the chart, off the bottom of the screen, so a finger run across the chart showed nothing. From 620 wide
+ * (any phone on its side, an upright iPad) they sit beside the chart; and wherever they sit beside it they stay in
+ * view while the chart scrolls past. Below 620 they stay under the chart, as on an upright phone.
+ */
+@media (min-width: 620px) and (max-width: 900px) {
+  .lc-body, .lc-deep .lc-body { grid-template-columns: minmax(0, 1fr) 220px; gap: 12px; }
+  .lc-body.wide, .lc-deep .lc-body.wide { grid-template-columns: minmax(0, 1fr); }
+  .lc-deep .lc-read { padding: 12px; font-size: 12.5px; }
+  .lc-deep .lc-big, .lc-big { font-size: 24px; }
+}
+@media (min-width: 620px) {
+  .lc-read { position: sticky; top: calc(8px + var(--safe-t)); align-self: start; max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); overflow-y: auto; }
+}
+
+/* Seen in Apple's simulators (28 Nov 2026): the Lab's opening words sat hard against its title; a workout's subtitle
+   and a Settings section's summary were cut off with "…" on a phone. Each now has room, or runs to a second line. */
+.lb-lead { margin-top: 8px; }
+.wc-sub { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+@media (max-width: 520px) { .fold-head .fold-sum { white-space: normal; overflow: visible; font-size: 12.5px; line-height: 1.3; } }
+
+/*
+ * The page's heading inside the iPad app (28 Nov 2026). The heading sticks to the top of the screen, below the status
+ * bar. The page did not leave room for the status bar, so the heading was pushed down over whatever came next: the
+ * week strip on Today, the Lab's opening words, a chart's panel. The page now starts below the status bar, so the
+ * heading sits where it is drawn; the bar it becomes on scrolling reaches up behind the status bar.
+ */
+@media (min-width: 700px) {
+  .main { padding-top: calc(36px + var(--safe-t)); }
+  .page-head::before { top: calc(-1 * var(--safe-t)); }
+}
+/* A Lab tile reads the same whatever its width: the figure on its own line, its caption beneath. */
+.lb-tile .lb-fig { display: grid; gap: 3px; }
+
+/*
+ * A plan's goal (28 Nov 2026): the goal as a heading with "Change goal" beside it, six tiles to choose from, and each
+ * detail as a short name over its box, the unit beside the number and one quiet line of help beneath.
+ */
+.goal { grid-column: 1 / -1; display: grid; gap: 16px; }
+.goal-now { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.goal-now > div { display: grid; gap: 2px; min-width: 0; }
+.goal-eyebrow { font-size: 11.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+.goal-now b { font: 600 22px/1.2 var(--font); letter-spacing: -0.015em; color: var(--ink); }
+.goal-about { color: var(--ink-2); font-size: 13.5px; }
+.goal-kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.goal-kind { display: grid; gap: 3px; text-align: left; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line-2, var(--line)); background: var(--bg); color: var(--ink-2); cursor: pointer; font: inherit; transition: border-color .15s, background-color .15s; }
+.goal-kind b { color: var(--ink); font-weight: 600; font-size: 15px; }
+.goal-kind span { font-size: 12.5px; line-height: 1.35; }
+.goal-kind:hover { border-color: var(--ink-3); }
+.goal-kind.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--bg)); }
+.goal-kind.on b { color: var(--accent); }
+.goal-note { margin: 0; padding: 10px 14px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 9%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); color: var(--ink); font-size: 13.5px; }
+.goal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px 18px; align-items: start; }
+.goal-grid:empty { display: none; }
+.goal-box { display: grid; gap: 6px; min-width: 0; }
+.goal-box label { font-size: 13px; font-weight: 600; color: var(--ink); }
+.goal-box small { color: var(--ink-3); font-size: 12.5px; line-height: 1.4; }
+.goal-in { position: relative; display: flex; align-items: center; }
+.goal-in input, .goal-in select { width: 100%; min-width: 0; height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line-2, var(--line)); background: var(--bg); color: var(--ink); font: 500 16px var(--font); }
+.goal-in input:focus, .goal-in select:focus { outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: 1px; border-color: var(--accent); }
+.goal-in.has-unit input { padding-right: 62px; }
+.goal-unit { position: absolute; right: 12px; color: var(--ink-3); font-size: 13.5px; pointer-events: none; }
+.goal-in .seg { margin: 0; }
+
+/* The Lab on a phone: two columns of smaller tiles (approved 28 Nov 2026), each still with its picture. A caption runs
+   to two lines at most. Insights stays in one column, since an answer is a sentence. */
+@media (max-width: 619px) {
+  .lb-tiles { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .lb-tile { padding: 9px 10px 10px; gap: 4px; font-size: 12px; border-radius: 11px; min-width: 0; }
+  .lb-tile-pic { min-height: 50px; padding-bottom: 5px; }
+  .lb-tile-pic > svg { height: 46px; }
+  .lb-tile-h { align-items: flex-start; gap: 4px; }
+  .lb-tile-h b { font-size: 13px; line-height: 1.25; }
+  .lb-fig b { font-size: 17px; }
+  .lb-fig span, .lb-tile small { font-size: 11.5px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .lb-pin svg { width: 15px; height: 15px; }
+}
+
+/*
+ * A narrow side menu (28 Nov 2026). The side menu now appears from 700 wide, so a small iPad held upright and a phone
+ * turned sideways get the wide layout instead of the phone's stretched across them. Where the screen is under 1100
+ * wide, or short (a phone on its side), the menu is a narrow strip: each entry an icon with its name beneath, no
+ * large logo and no side cards, so the page keeps the room.
+ */
+@media (min-width: 700px) and (max-width: 1099px), (min-width: 700px) and (max-height: 540px) {
+  :root { --rail-w: 78px; }
+  /* The page already keeps clear of the notch at each side (the body's own padding): the strip must not allow for it a second time (29 Nov 2026). */
+  .nav { padding: calc(10px + var(--safe-t)) 6px 10px 6px; width: var(--rail-w); gap: 0; overflow-y: auto; scrollbar-width: none; }
+  .nav .brand, .nav .side, .nav .side-foot, .nav .nav-sep { display: none; }
+  .nav a { flex-direction: column; justify-content: center; gap: 3px; padding: 8px 2px; font-size: 10.5px; line-height: 1.15; text-align: center; }
+  .nav a svg { width: 21px; height: 21px; }
+  .main { padding-left: 28px; padding-right: 28px; }
+  .page-head { margin-left: -28px; margin-right: -28px; padding-left: 28px; padding-right: 28px; }
+}
+@media (min-width: 700px) and (max-height: 540px) {
+  .nav a { padding: 5px 2px; font-size: 9.5px; }
+  .nav a svg { width: 18px; height: 18px; }
+  .main { padding-top: calc(20px + var(--safe-t)); padding-left: 20px; padding-right: 20px; }
+  .page-head { margin-top: -20px; padding-top: 12px; padding-bottom: 8px; }
+}
+/* One rule for how wide a page may grow, on every page (it was 1040 for most and wider for a few). */
+@media (min-width: 700px) { .main { max-width: 1280px; } }
+
+/* The thresholds in one place, at the top of Settings' thresholds (28 Nov 2026). */
+.th-sum { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; margin: 0 0 16px; background: var(--card, transparent); }
+.th-row { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(88px, auto) minmax(0, 1.6fr); gap: 4px 16px; align-items: baseline; width: 100%; padding: 11px 14px; border: 0; border-top: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.th-row:first-child { border-top: 0; }
+.th-row:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.th-name { font-size: 14px; color: var(--ink-2); }
+.th-val { font-size: 17px; font-weight: 650; white-space: nowrap; }
+.th-val.none { font-size: 14px; font-weight: 400; color: var(--ink-3); }
+.th-from { font-size: 13px; color: var(--ink-3); text-align: right; }
+@media (max-width: 619px) {
+  .th-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .th-from { grid-column: 1 / -1; text-align: left; }
+}
+
+/* The "opens on" choice is a phone's (28 Nov 2026): only there does the menu have one entry for Insights and the Lab. With both in the side menu it changed nothing, so it is not offered. */
+@media (min-width: 700px) { .lb-opens { display: none; } }
+
+/* A workout the rider made, among the library's own (28 Nov 2026). */
+.yours-tag { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .04em; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--ink); border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); vertical-align: middle; white-space: nowrap; }
+
+/* The Zones page (28 Nov 2026): the weeks measured, the two switches, what the grid is drawn from, zones against zones, and one zone opened. */
+.zn-measure { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; padding: 12px 14px; border: 1.5px solid var(--lc-gold); border-radius: 14px; background: color-mix(in srgb, var(--lc-gold) 8%, transparent); margin-bottom: 14px; }
+.zn-measure > div:first-child { display: grid; gap: 2px; flex: 1 1 260px; min-width: 0; }
+.zn-measure b { font-size: 15px; } .zn-measure b span { color: var(--lc-gold); }
+.zn-measure small { color: var(--ink-2); font-size: 12.5px; }
+.zn-head { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.zn-head .lc-sub { margin: 0; }
+.zn-cover { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; padding: 10px 14px; border-radius: 12px; background: color-mix(in srgb, var(--lc-card) 70%, transparent); border: 1px solid var(--lc-edge); }
+.zn-cover p { margin: 0; flex: 1 1 320px; color: var(--ink-2); font-size: 13px; }
+.zn-meter { flex: none; width: 120px; display: grid; gap: 3px; }
+.zn-meter::before { content: ''; grid-area: 1 / 1; height: 8px; border-radius: 999px; background: var(--lc-grey2); opacity: .5; }
+.zn-meter i { grid-area: 1 / 1; height: 8px; border-radius: 999px; background: var(--lc-good); }
+.zn-meter small { color: var(--ink-3); font-size: 12px; }
+.zn-right { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(240px, 1fr); gap: 20px; align-items: start; }
+.zn-matrix { display: grid; gap: 4px; font-size: 13px; }
+.zn-col { font-weight: 500; font-size: 12px; color: var(--ink-3); text-align: center; align-self: end; }
+.zn-rowname { display: flex; align-items: center; gap: 7px; font-weight: 600; white-space: nowrap; }
+.zn-rowname span { display: grid; line-height: 1.15; }
+.zn-rowname small { font-weight: 400; color: var(--ink-3); font-size: 11.5px; }
+.zn-cell { padding: 11px 4px; text-align: center; border-radius: 7px; font-variant-numeric: tabular-nums; border: 1.5px solid transparent; }
+.zn-cell.exp { border-color: var(--ink-3); font-weight: 700; }
+.zn-cell.off { background: var(--lc-tempo); color: #fff; font-weight: 700; }
+.zn-find { font: 600 17px/1.3 var(--font); }
+.zn-find b { color: var(--lc-tempo); }
+.zn-zones { flex-wrap: wrap; } .zn-zones button { display: inline-flex; align-items: center; gap: 6px; }
+.zn-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.zn-cards > div { border: 1px solid var(--lc-edge); border-radius: 14px; padding: 12px 14px; background: var(--lc-card); display: grid; gap: 2px; align-content: start; }
+.zn-cards span { color: var(--ink-3); font-size: 12.5px; } .zn-cards b { font-size: 24px; font-variant-numeric: tabular-nums; } .zn-cards small { color: var(--ink-2); font-size: 12.5px; }
+.zn-weeks > div { display: flex; align-items: flex-end; gap: 3px; height: 46px; margin-top: 4px; }
+.zn-weeks i { flex: 1; border-radius: 3px 3px 0 0; min-width: 2px; }
+.zn-table { overflow-x: auto; }
+.zn-table table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 520px; }
+.zn-table th { text-align: left; font-weight: 500; font-size: 12px; color: var(--ink-3); padding: 8px 6px; }
+.zn-table td { padding: 10px 6px; border-top: 1px solid var(--lc-edge); }
+.zn-table .r { text-align: right; }
+@media (max-width: 760px) { .zn-right { grid-template-columns: minmax(0, 1fr); } .zn-col { font-size: 10.5px; } }
+.zn-measure .seg, .zn-head .seg { flex-wrap: wrap; }
+
+/* Weight and power to weight (28 Nov 2026): the curve per kilo, and "at a different weight". */
+.wp-rows { display: grid; gap: 4px; }
+.wp-row { display: grid; grid-template-columns: 64px minmax(80px, 1fr) 104px 124px 124px; gap: 14px; align-items: center; padding: 9px 0; border-top: 1px solid var(--lc-edge); font-variant-numeric: tabular-nums; }
+.wp-row.head { border-top: 0; padding: 0 0 2px; } .wp-row.head b { color: var(--ink-3); font-weight: 500; font-size: 12px; text-align: right; }
+.wp-row > b { text-align: right; } .wp-row > b.wp-name { text-align: left; } .wp-row > b.plan { font-weight: 500; color: var(--ink-2); }
+.wp-row small { font-weight: 400; color: var(--ink-3); font-size: 12px; }
+.wp-bar { position: relative; height: 18px; }
+.wp-bar i { position: absolute; left: 0; top: 4px; height: 10px; border-radius: 5px; background: var(--lc-gold); }
+.wp-bar s { position: absolute; left: 0; top: 1px; height: 14px; border-radius: 7px; border: 1px solid var(--ink-3); }
+.wp-bar u { position: absolute; top: -2px; height: 22px; width: 3px; margin-left: -1.5px; background: var(--ink); border-radius: 2px; }
+.wp-try { display: grid; gap: 14px; }
+.wp-slide { display: grid; gap: 6px; max-width: 640px; }
+.wp-slide label { display: grid; gap: 2px; font-size: 17px; font-weight: 600; } .wp-slide label b { color: var(--lc-purple); } .wp-slide label small { font-size: 13px; font-weight: 400; color: var(--ink-2); }
+.wp-slide input[type=range] { width: 100%; accent-color: var(--lc-purple); min-height: 44px; }
+.wp-ends { display: flex; justify-content: space-between; align-items: center; color: var(--ink-3); font-size: 12.5px; }
+@media (max-width: 760px) { .wp-row { grid-template-columns: 46px repeat(3, minmax(0, 1fr)); gap: 8px; } .wp-bar, .wp-row.head span:nth-child(2) { display: none; } .wp-row small { display: block; } .wp-row.head b { font-size: 11px; } }
+
+/* "Have I improved?" (28 Nov 2026): what has been done more than once, a ride's comparables, and every attempt in order. */
+.hi-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+.hi-group { display: grid; gap: 3px; text-align: left; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--lc-edge); background: var(--lc-card); color: inherit; font: inherit; cursor: pointer; min-height: 44px; }
+.hi-group.on { border-color: var(--lc-gold); box-shadow: inset 0 0 0 1px var(--lc-gold); }
+.hi-group b { font-size: 15px; } .hi-group span { color: var(--ink-2); font-size: 12.5px; } .hi-group small { color: var(--lc-gold); font-size: 13px; font-weight: 600; }
+.hi-noms { display: grid; gap: 6px; }
+.hi-nom { display: flex; gap: 10px; align-items: flex-start; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--lc-edge); background: var(--lc-card); cursor: pointer; min-height: 44px; }
+.hi-nom input { margin-top: 3px; width: 18px; height: 18px; accent-color: var(--lc-gold); flex: none; }
+.hi-nom span { display: grid; gap: 2px; min-width: 0; } .hi-nom b { font-size: 14px; font-weight: 600; } .hi-nom small { color: var(--ink-2); font-size: 12.5px; }
+.hi-nom.loose { border-style: dashed; } .hi-nom.loose small { color: var(--lc-watch); }
+.hi-trend { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.hi-lead { font: 600 clamp(19px, 2.2vw, 26px)/1.2 var(--font); letter-spacing: -0.02em; max-width: 34em; }
+.hi-lead b { color: var(--lc-gold); font-weight: 700; }
+
+/* On a family's list: the designed page for the same subject (28 Nov 2026). */
+.lb-built { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; padding: 12px 14px; margin: 0 0 14px; border: 1.5px solid var(--accent); border-radius: 14px; background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.lb-built span { font-weight: 600; } .lb-built small { color: var(--ink-2); font-size: 12.5px; flex-basis: 100%; }
+
+/* Wide rows fit the panel they are in, not the screen (29 Nov 2026): a phone on its side has a wide screen and, with the
+   menu down the left, a narrow page, and these rows ran off its edge. */
+.lc-deep { container-type: inline-size; container-name: deep; }
+@container deep (max-width: 680px) {
+  .lc-body { grid-template-columns: minmax(0, 1fr) !important; }
+  .lc-vsrow { grid-template-columns: minmax(0, 1fr) 64px 64px 64px; gap: 6px; font-size: 12.5px; }
+  .lc-vsname { white-space: normal; } .lc-vsbar { grid-column: 1 / -1; order: 5; } .lc-vsrow.head span:nth-child(2) { display: none; } .lc-vsrow small { display: block; }
+  .wp-row { grid-template-columns: 46px repeat(3, minmax(0, 1fr)); gap: 8px; } .wp-bar, .wp-row.head span:nth-child(2) { display: none; } .wp-row small { display: block; } .wp-row.head b { font-size: 11px; }
+  .zn-right { grid-template-columns: minmax(0, 1fr); }
+}
+@container deep (max-width: 460px) { .zn-matrix { font-size: 12px; gap: 3px; } .zn-col { font-size: 10px; } .zn-cell { padding: 10px 0; } .zn-rowname { white-space: normal; font-size: 12.5px; } }
+.zn-cell { min-width: 0; overflow: hidden; }
+.sc-halo { paint-order: stroke; stroke: var(--lc-card); stroke-width: 4px; stroke-linejoin: round; }

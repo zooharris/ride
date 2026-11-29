@@ -63,7 +63,7 @@ function century(opts: { id: string; name: string; total: number }): Workout {
   blocks.push(step(5, 0.5, { label: 'Cool down', cues: [{ at: 0, text: 'The work is done. Spin it out easy.' }] }));
   return { id: opts.id, name: opts.name, family: 'endurance', phases: ['build', 'peak'], bases: BOTH, blocks, source: 'library', setting: 'outdoor', kind: 'ride',
     purpose: 'A dress rehearsal for a century: five hours with three fifteen-minute sweet-spot blocks where the climbs would be and a tempo finish for the last twenty minutes. Eat and drink on the schedule you will use on the day.',
-    physiology: 'Event-specific durability; pacing and fuelling rehearsal.' };
+    physiology: 'Event-specific durability; pacing and fueling rehearsal.' };
 }
 
 /** A group ride, outdoors: tempo with surges, two climbs, a sprint, then zone 2 home. */
@@ -75,7 +75,7 @@ function group(opts: { id: string; name: string; total: number }): Workout {
   blocks.push(step(opts.total - used - 5, 0.6, { intensityHigh: 0.72, label: 'Zone 2 home' }));
   blocks.push(step(5, 0.5, { label: 'Cool down', cues: [{ at: 0, text: 'The work is done. Spin it out easy.' }] }));
   return { id: opts.id, name: opts.name, family: 'threshold', phases: ['build', 'peak'], bases: ['power'], blocks, source: 'library', setting: 'outdoor', kind: 'ride',
-    purpose: 'Two and a half hours shaped like a Saturday group ride: tempo in the bunch, surges, two climbs and a sprint, then zone 2 home. Ride it alone to practise the surges, or take it to the group and let the road set the timing.',
+    purpose: 'Two and a half hours shaped like a Saturday group ride: tempo in the bunch, surges, two climbs and a sprint, then zone 2 home. Ride it alone to practice the surges, or take it to the group and let the road set the timing.',
     physiology: 'Variable-intensity tolerance; surge recovery.' };
 }
 
@@ -105,8 +105,8 @@ export const OUTDOOR: Workout[] = [
     purpose: 'Same total work as 2 x 20, broken into four. Easier on the head, slightly harder on the legs because the recoveries are short.',
     physiology: 'Sub-threshold repeatability.' }),
   trail({ id: 'trail-ss-3x20', name: 'Sweet Spot 3 x 20', family: 'sweetspot', phases: ['build'], bases: BOTH, total: 150, set: ss(3, 20, 6),
-    purpose: 'An hour of sweet spot. The biggest sweet-spot day in the library and a real test of fuelling; eat from the first interval.',
-    physiology: 'Deep muscular endurance; fuelling under load.' }),
+    purpose: 'An hour of sweet spot. The biggest sweet-spot day in the library and a real test of fueling; eat from the first interval.',
+    physiology: 'Deep muscular endurance; fueling under load.' }),
 
   // Threshold progression
   trail({ id: 'trail-thr-3x8', name: 'Threshold 3 x 8', family: 'threshold', phases: ['build'], bases: BOTH, total: 90, set: thr(3, 8),
@@ -158,17 +158,17 @@ export const OUTDOOR: Workout[] = [
     purpose: 'Approaching three hours. Watch heart rate against power in the last forty minutes; a drift under five percent is a sign the base is built.',
     physiology: 'Aerobic durability.' }),
   trail({ id: 'trail-long-180', name: 'Long 3:00', family: 'endurance', phases: PH_BASE, bases: BOTH, total: 180,
-    purpose: 'Three hours. Half a century in time; everything you learn about fuelling and position here pays on event day.',
-    physiology: 'Aerobic durability; fuelling practice.' }),
+    purpose: 'Three hours. Half a century in time; everything you learn about fueling and position here pays on event day.',
+    physiology: 'Aerobic durability; fueling practice.' }),
   trail({ id: 'trail-long-195', name: 'Long 3:15', family: 'endurance', phases: PH_BASE, bases: BOTH, total: 195,
     purpose: 'The longest ride of a winter block. Plan the turnaround so the last hour is with the wind if there is one.',
     physiology: 'Aerobic durability.' }),
   trail({ id: 'trail-long-240', name: 'Long 4:00', family: 'endurance', phases: ['build', 'peak'], bases: BOTH, total: 240,
-    purpose: 'A century-prep ride. Four hours of zone 2 with real fuelling: seventy grams of carbohydrate an hour after the first forty-five minutes.',
+    purpose: 'A century-prep ride. Four hours of zone 2 with real fueling: seventy grams of carbohydrate an hour after the first forty-five minutes.',
     physiology: 'Event-specific durability.' }),
 
   trail({ id: 'trail-long-270', name: 'Long 4:30', family: 'endurance', phases: ['build', 'peak'], bases: BOTH, total: 270,
-    purpose: 'Four and a half hours of zone 2. Beyond four hours the limiter is usually fuelling and comfort, not fitness; practise both, and stop once for real food.',
+    purpose: 'Four and a half hours of zone 2. Beyond four hours the limiter is usually fueling and comfort, not fitness; practice both, and stop once for real food.',
     physiology: 'Event-specific durability; gut training.' }),
   trail({ id: 'trail-long-300', name: 'Long 5:00', family: 'endurance', phases: ['build', 'peak'], bases: BOTH, total: 300,
     purpose: 'Five hours: the longest steady ride before a century, three to four weeks out. Ride the whole thing in zone 2 even when the legs want to go; the point is the last ninety minutes.',
@@ -182,7 +182,7 @@ export const OUTDOOR: Workout[] = [
     physiology: 'Muscular endurance; sustained aerobic power.' }),
   trail({ id: 'trail-ss-4x15', name: 'Sweet Spot 4 x 15', family: 'sweetspot', phases: ['build'], bases: BOTH, total: 150,
     purpose: 'Four fifteen-minute efforts: an hour of sweet spot broken small enough to hold the target on every one. The last one is the one that counts.',
-    physiology: 'Sub-threshold repeatability; fuelling under load.' }),
+    physiology: 'Sub-threshold repeatability; fueling under load.' }),
   trail({ id: 'trail-thr-3x15', name: 'Threshold 3 x 15', family: 'threshold', phases: ['build', 'peak'], bases: BOTH, total: 120, set: thr(3, 15, 7),
     purpose: 'Forty-five minutes at FTP in three efforts. The hardest steady-state ride in the library; the day after must be easy.',
     physiology: 'Sustained threshold; time-trial tolerance.' }),

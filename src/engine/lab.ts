@@ -18,14 +18,14 @@ export type LabFamily = 'load' | 'power' | 'zones' | 'heart' | 'breathing' | 'du
 export const LAB_FAMILIES: Array<{ id: LabFamily; name: string; about: string }> = [
   { id: 'load', name: 'Load and form', about: 'How much training you carry, and how fresh you are.' },
   { id: 'power', name: 'Power', about: 'What your legs produce, ride by ride and at your best.' },
-  { id: 'zones', name: 'Zones', about: 'Where your riding time falls, week by week.' },
+  { id: 'zones', name: 'Zone measures', about: 'Each zone’s riding time as a measure of its own, week by week.' },
   { id: 'heart', name: 'Heart', about: 'Heart rate on your rides, and what it costs to make power.' },
   { id: 'breathing', name: 'Breathing', about: 'What a breathing sensor shows on your rides.' },
   { id: 'durability', name: 'Durability', about: 'How well your power holds late in a ride.' },
   { id: 'volume', name: 'Volume and consistency', about: 'How much you do, and how regularly.' },
   { id: 'body', name: 'Body and recovery', about: 'Your mornings: sleep, heart, weight and readiness.' },
   { id: 'estimates', name: 'Fitness estimates', about: 'Single figures that sum up your fitness.' },
-  { id: 'pedalling', name: 'Pedalling and speed', about: 'Cadence, coasting and speed on your rides.' },
+  { id: 'pedalling', name: 'Pedaling and speed', about: 'Cadence, coasting and speed on your rides.' },
 ];
 
 /** What a measure needs before it has anything to show, in the rider's words. */
@@ -120,7 +120,7 @@ export function labDefs(i: Pick<LabInput, 'distUnit' | 'weightUnit'>): Extra[] {
     x('maxHr', 'heart', NEEDS.hr, 'Highest heart rate, each ride', 'highest heart rate', 'The highest heart rate each ride reached.', 'bpm', 'day', 'dots', 0, 'Riding'),
     x('hr30', 'heart', NEEDS.hr, 'Highest 30-second heart rate, each ride', 'highest 30-second heart rate', 'The highest heart rate held for thirty seconds on each ride: steadier than a single peak reading.', 'bpm', 'day', 'dots', 0, 'Riding'),
     // Breathing
-    x('veEndurance', 'breathing', NEEDS.breath, 'Air breathed at endurance power', 'air breathed at endurance power', 'Litres of air a minute at 55–75% of FTP on each ride with a breathing sensor. Less for the same power over time is a sign of aerobic fitness.', 'L/min', 'day', 'dots', 1, 'Breathing'),
+    x('veEndurance', 'breathing', NEEDS.breath, 'Air breathed at endurance power', 'air breathed at endurance power', 'Liters of air a minute at 55–75% of FTP on each ride with a breathing sensor. Less for the same power over time is a sign of aerobic fitness.', 'L/min', 'day', 'dots', 1, 'Breathing'),
     x('vt1', 'breathing', NEEDS.breath, 'First breathing threshold', 'first breathing threshold', 'The power at your first breathing threshold, each time a test read it.', 'W', 'day', 'dots', 0, 'Breathing'),
     x('vt2', 'breathing', NEEDS.breath, 'Second breathing threshold', 'second breathing threshold', 'The power at your second breathing threshold, each time a test read it.', 'W', 'day', 'dots', 0, 'Breathing'),
     // Durability
@@ -145,8 +145,8 @@ export function labDefs(i: Pick<LabInput, 'distUnit' | 'weightUnit'>): Extra[] {
     x('ftpTest', 'estimates', NEEDS.test, 'FTP, from your tests', 'FTP from tests', 'The FTP each fitness test pointed to.', 'W', 'day', 'dots', 0, 'Riding'),
     x('steadyPower', 'estimates', NEEDS.powerHr, 'Power at a steady heart rate', 'power at a steady heart rate', 'Power while your heart sat at 70–80% of threshold heart rate, week by week over twelve weeks: the median of weeks with two or more such rides. Rising means a growing aerobic base.', 'W', 'week', 'line', 0, 'Riding'),
     // Pedalling
-    x('cadence', 'pedalling', NEEDS.cadence, 'Cadence, each ride', 'cadence', 'Average pedalling rate of each ride.', 'rpm', 'day', 'dots', 0, 'Riding'),
-    x('coasting', 'pedalling', NEEDS.cadence, 'Share of the ride spent coasting', 'coasting share', 'Time not pedalling as a share of each ride.', '%', 'day', 'dots', 0, 'Riding'),
+    x('cadence', 'pedalling', NEEDS.cadence, 'Cadence, each ride', 'cadence', 'Average pedaling rate of each ride.', 'rpm', 'day', 'dots', 0, 'Riding'),
+    x('coasting', 'pedalling', NEEDS.cadence, 'Share of the ride spent coasting', 'coasting share', 'Time not pedaling as a share of each ride.', '%', 'day', 'dots', 0, 'Riding'),
   ];
 }
 

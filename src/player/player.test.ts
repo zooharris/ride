@@ -144,7 +144,7 @@ describe('which sensor supplies each number', () => {
 });
 
 describe('the KICKR ROLLR check', () => {
-  it('warns after ten seconds of pedalling with no power, and only for a ROLLR', () => {
+  it('warns after ten seconds of pedaling with no power, and only for a ROLLR', () => {
     let st = rollrCheck('KICKR ROLLR 1234', { speedKmh: 25, at: 0 }, undefined, 0);
     expect(st).toEqual({ since: 0, warn: false });
     st = rollrCheck('KICKR ROLLR 1234', { speedKmh: 25, watts: 0, at: 10_000 }, st.since, 10_000);

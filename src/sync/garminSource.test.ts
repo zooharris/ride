@@ -81,7 +81,7 @@ describe('Garmin as a source', () => {
     expect(await db.rides.count()).toBe(2);
   });
 
-  it('an activity already here with its file is recognised without a download; one without its file gains it', async () => {
+  it('an activity already here with its file is recognized without a download; one without its file gains it', async () => {
     // Here from a file already.
     const s = standin({ list: [listed(2, '2026-11-21T09:00:00', 'Hill repeats'), listed(1, '2026-11-20T08:00:00', 'Morning loop')], files: { 1: fit('2026-11-20T08:00:00'), 2: fit('2026-11-21T09:00:00') } });
     await setGarminOn(true);

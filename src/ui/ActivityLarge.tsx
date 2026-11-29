@@ -260,7 +260,7 @@ export function ActivityLarge({ name, samples: rawSamples, panels, open, xOf, fm
                 <button class={!stacked ? 'on' : ''} aria-pressed={!stacked} onClick={() => setStacked(false)}>Together</button>
                 <button class={stacked ? 'on' : ''} aria-pressed={stacked} onClick={() => setStacked(true)}>Stacked</button>
               </div>
-              {!stacked && <span class="faint small">Each measure has its own scale, in its own colour.</span>}
+              {!stacked && <span class="faint small">Each measure has its own scale, in its own color.</span>}
             </div>
           )}
         </div>

@@ -246,7 +246,7 @@ export function Plan({ data }: { data: AppData }) {
             <h2 style="margin-bottom:12px">Weekly load</h2>
             <div class="panel">
               <PlanTimeline weeks={plan.weeks} goalDate={plan.goalDate} event={goal.kind === 'event' ? (goal.name || 'Event') : undefined} bars />
-              <p class="faint small" style="margin-top:6px">Planned training load (TSS) for each week, coloured by phase. Load climbs through each block and drops in the recovery weeks, so fitness can catch up with the work. Tap or hover over a week for its name and load.</p>
+              <p class="faint small" style="margin-top:6px">Planned training load (TSS) for each week, colored by phase. Load climbs through each block and drops in the recovery weeks, so fitness can catch up with the work. Tap or hover over a week for its name and load.</p>
             </div>
           </section>
 
@@ -432,7 +432,7 @@ function DataSay({ assessment, covering, saved }: { assessment: Assessment; cove
         <h2>What your data say</h2>
         <span class="faint small">As of today, {fmtDate(now.date, { month: 'short', day: 'numeric', year: 'numeric' })}</span>
       </div>
-      <p class="faint small" style="margin:4px 0 10px">Worked out from your rides and wellness as they stand today. The daily re-check uses these. Green: well supported by your data; amber: thin evidence; grey: a guess with no data behind it yet.</p>
+      <p class="faint small" style="margin:4px 0 10px">Worked out from your rides and wellness as they stand today. The daily re-check uses these. Green: well supported by your data; amber: thin evidence; gray: a guess with no data behind it yet.</p>
       <div class="panel"><div class="stack" style="gap:6px">
         {now.lines.map((e) => {
           const was = changed.get(e.key);
@@ -453,7 +453,7 @@ function DataSay({ assessment, covering, saved }: { assessment: Assessment; cove
       </div>
       {then && (
         <details class="planned-fold built-on">
-          <summary class="small">What this plan was built on, {builtOn}{then.afterwards ? <span class="faint"> · worked out afterwards from your history</span> : null}</summary>
+          <summary class="small">What this plan was built on, {builtOn}{then.afterwards ? <span class="faint"> · worked out afterward from your history</span> : null}</summary>
           <div class="stack" style="gap:6px;margin-top:10px">
             {then.lines.map((e) => (
               <div class="row" key={e.key} style="align-items:flex-start;gap:10px">
@@ -462,7 +462,7 @@ function DataSay({ assessment, covering, saved }: { assessment: Assessment; cove
               </div>
             ))}
             {then.limiters?.length ? <p class="small muted" style="margin:4px 0 0">Limiter worked on first: <b>{LIMITER_LABEL[then.limiters[0]]}</b>{then.limiters[1] ? `, then ${LIMITER_LABEL[then.limiters[1]]}` : ''}.</p> : null}
-            {then.afterwards && <p class="faint small" style="margin:4px 0 0">This plan was built before plans kept what they were built on, so this was worked out afterwards from your history as it stood when the plan started. Lines that could not honestly be worked out for that day are left out.</p>}
+            {then.afterwards && <p class="faint small" style="margin:4px 0 0">This plan was built before plans kept what they were built on, so this was worked out afterward from your history as it stood when the plan started. Lines that could not honestly be worked out for that day are left out.</p>}
           </div>
         </details>
       )}

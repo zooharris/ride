@@ -11,7 +11,7 @@ const rec = (id: string): Recording => ({ id, status: 'uploaded', startedAt: '20
 beforeEach(async () => { await db.delete(); await db.open(); });
 
 describe('back up everything (12 Nov 2026)', () => {
-  it('a round trip brings back the plans, calendar, workouts, settings, learned values, favourites, notes, efforts and recordings', async () => {
+  it('a round trip brings back the plans, calendar, workouts, settings, learned values, favorites, notes, efforts and recordings', async () => {
     await db.profile.put({ id: 'me', name: 'R', ftp: 250, lthr: 165, maxHr: 182, restingHr: 52, weightKg: 70, basis: 'power', masters: true, units: 'metric', rideDays: [1], hoursPerWeek: 6 });
     await db.workouts.put({ id: 'w1', name: 'Mine', kind: 'ride', family: 'endurance', purpose: '', phases: ['any'], bases: ['power'], setting: 'any', blocks: [], source: 'mine' });
     await db.planned.put({ id: 'p1', date: '2026-11-14', workoutId: 'w1', basis: 'power', status: 'planned' });

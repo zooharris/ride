@@ -151,6 +151,10 @@ jobs:
           xcrun stapler validate dist-app/Antogo.dmg
           xcrun stapler validate "$APP"
           hdiutil attach dist-app/Antogo.dmg -nobrowse -mountpoint /tmp/antogo-dmg && ls /tmp/antogo-dmg && hdiutil detach /tmp/antogo-dmg
+      # The app replaces itself (28 Nov 2026): a copy of the app, standing in for the one in Applications, is replaced
+      # from the signed disk image by the app's own code, and the new one is found running with its signature intact.
+      - name: The app replaces itself from the download, and starts again
+        run: node scripts/prove-self-update.cjs "dist-app/mac-universal/Antogo.app" "dist-app/Antogo.dmg" "$RUNNER_TEMP/self-update"
       # The built app itself, opened and used on a Mac.
       - name: Journeys in the built app
         run: npx playwright test -c playwright.shell.config.ts

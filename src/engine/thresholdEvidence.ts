@@ -54,6 +54,9 @@ export interface TestInput {
   /** Part A1: the ramp's judgement, in the witnesses' own lines, and (A3) what its FTP was built from. */
   judgeLines?: string[];
   ftpBasis?: string;
+  /** What the rider answered on the test's own page about its zones and its second breathing threshold (28 Nov 2026). */
+  zonesAction?: 'applied' | 'kept';
+  vt2Action?: 'set' | 'kept';
 }
 
 export interface ThresholdEvidence {
@@ -258,5 +261,5 @@ function historyLine(curves: CurveInput[], ftp: number, today: string): string {
   const curve = used.length ? ` Breathing in 5% bands of FTP, joined across rides (ventilation and breath size corrected for how the strap sat each day): ${used.map((b) => `${b.watts} W: ${b.ve} L/min${b.br != null ? `, ${b.br} breaths a minute` : ''}${b.tv != null ? `, ${b.tv} L a breath` : ''}${b.hr != null ? `, ${b.hr} bpm` : ''} (${Math.round(b.seconds / 60)} min)`).join('; ')}.` : '';
   const first = h.vt1 ? ` Antogo's own read: first breathing threshold about ${h.vt1.watts} W${h.vt1.hr ? `, ${h.vt1.hr} bpm` : ''}, ${h.vt1.ve} L/min (${h.vt1.certainty === 'clear' ? 'clear' : 'less certain'}; read from ${h.vt1.readBy === 've' ? 'ventilation' : 'breathing rate'}).` : ` Antogo's own read: no first breathing threshold yet. ${h.notYet ?? ''}`;
   const second = h.vt2Check != null ? ` The rides put the second threshold at about ${h.vt2Check} W.` : '';
-  return `Antogo's read of the rides with the breathing strap over the last 12 weeks (${h.rides} rides, ${h.minutes} minutes).${curve}${first}${second} Where the litres a minute rise little against power while breathing rate climbs, the strap recorded breath size faintly: then breathing rate is the witness for the second threshold and breath size's levelling-off for the first.`;
+  return `Antogo's read of the rides with the breathing strap over the last 12 weeks (${h.rides} rides, ${h.minutes} minutes).${curve}${first}${second} Where the liters a minute rise little against power while breathing rate climbs, the strap recorded breath size faintly: then breathing rate is the witness for the second threshold and breath size's leveling-off for the first.`;
 }

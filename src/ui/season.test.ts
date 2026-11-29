@@ -67,7 +67,7 @@ describe('every season reads, by day and by night', () => {
 });
 
 describe('the logo takes the season', () => {
-  it('uses the three colours as they are at night', () => {
+  it('uses the three colors as they are at night', () => {
     for (const s of SEASONS) {
       const [lead, second, third] = SEASON_COLOURS[s];
       const v = seasonVars(s, 'dark');

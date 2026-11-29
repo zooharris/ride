@@ -427,14 +427,14 @@ export function testLines(r: TestResult): string[] {
     if (r.bestMinuteWatts != null) out.push(`Best minute: ${r.bestMinuteWatts} W`);
     if (r.ftpEstimate != null) out.push(`FTP estimate: ${r.ftpEstimate} W (${ftpBasisWords(r)})`);
     const range = r.vo2maxRange ? ` (likely ${r.vo2maxRange[0]} to ${r.vo2maxRange[1]})` : '';
-    if (r.vo2maxMlKgMin != null) out.push(`VO2max estimate: ${r.vo2maxAtLeast ? 'at least ' : 'about '}${Math.round(r.vo2maxMlKgMin)} ml/kg/min${range}`); else if (r.vo2maxLmin != null) out.push(`VO2max estimate: ${r.vo2maxAtLeast ? 'at least ' : 'about '}${r.vo2maxLmin} litres a minute${range}`);
+    if (r.vo2maxMlKgMin != null) out.push(`VO2max estimate: ${r.vo2maxAtLeast ? 'at least ' : 'about '}${Math.round(r.vo2maxMlKgMin)} ml/kg/min${range}`); else if (r.vo2maxLmin != null) out.push(`VO2max estimate: ${r.vo2maxAtLeast ? 'at least ' : 'about '}${r.vo2maxLmin} liters a minute${range}`);
     if (r.hrAtFtp != null) out.push(`Heart rate when passing the new FTP: ${r.hrAtFtp} bpm`);
     const b = r.breath;
     const vt = (name: string, v?: import('../engine/breathThresholds').VtPoint) => v ? out.push(`${name}: ${v.watts} W${v.hr ? `, ${v.hr} bpm` : ''}, breathing ${Math.round(v.ve)} L/min${v.certainty === 'unsure' ? ' (less certain)' : ''}`) : undefined;
     vt('First breathing threshold (VT1, close to the first lactate threshold)', b?.vt1);
     vt('Second breathing threshold (VT2, close to the second lactate threshold)', b?.vt2);
     if (b?.peakVe != null && breathCoveredRamp(b)) out.push(`Peak breathing: ${b.peakVe} L/min${b.brPlateau != null ? `, breathing rate at least ${Math.round(b.brPlateau)} a minute` : ''}`);
-    if (b?.readBy === 'br' && (b.vt1 || b.vt2)) out.push('Breathing thresholds read from how fast you breathed (the litres a minute barely rose in this test)');
+    if (b?.readBy === 'br' && (b.vt1 || b.vt2)) out.push('Breathing thresholds read from how fast you breathed (the liters a minute barely rose in this test)');
     if (b?.missing === 'strap-stopped' && b.breathEndAt != null && b.rampEndAt != null) out.push(`Breathing strap stopped sending readings at ${clockOf(b.breathEndAt)}, ${spanWords(b.rampEndAt - b.breathEndAt)} before the ramp ended`);
     if (r.lthrEstimate != null) out.push(`Threshold heart rate estimate: ${r.lthrEstimate} bpm (from the second breathing threshold)`);
     if (r.stepWatts) out.push(`Step size: ${r.stepWatts} W a minute${r.endedBy ? `, ended ${r.endedBy === 'auto' ? 'by itself when the power fell away' : 'by the rider'}` : ''}`);

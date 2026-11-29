@@ -138,7 +138,7 @@ export function CorrectActivity({ ride: r, data, planned, workout, onDifferent, 
           </div>
           <button class="btn sm primary" disabled={busy || !val} onClick={() => saveThreshold(what)}>Save</button>
         </div>
-        <p class="faint small" style="margin:6px 0 0">{scope === 'one' ? `Only this ${noun} changes. It is labelled on this page and can be undone.` : `Adds an entry to your ${what === 'ftp' ? 'FTP' : 'threshold heart-rate'} history from ${fmtDate(r.date)}: every ${what === 'ftp' ? 'ride' : 'activity'} from then until the next entry is worked out again. You can change or remove the entry in Settings.`}</p>
+        <p class="faint small" style="margin:6px 0 0">{scope === 'one' ? `Only this ${noun} changes. It is labeled on this page and can be undone.` : `Adds an entry to your ${what === 'ftp' ? 'FTP' : 'threshold heart-rate'} history from ${fmtDate(r.date)}: every ${what === 'ftp' ? 'ride' : 'activity'} from then until the next entry is worked out again. You can change or remove the entry in Settings.`}</p>
         {own && <button class="btn quiet sm" style="margin-top:8px" disabled={busy} onClick={() => void run(() => setFix(r, { [what]: undefined }), `Back to what your ${what === 'ftp' ? 'FTP setting' : 'history'} gives for that day.`)}>Undo: {own} {unit} set for this {noun}</button>}
       </>
     );
@@ -155,7 +155,7 @@ export function CorrectActivity({ ride: r, data, planned, workout, onDifferent, 
   return (
     <section class="section correct">
       <h2>Correct this activity</h2>
-      <p class="faint small" style="margin:4px 0 10px">The recording itself is never changed. Each correction is labelled on this page, can be undone on its own, and stays with the activity through a sync, a restore and a move to another device. Corrections stay in {APP_SHORT_NAME}: they are not sent to Intervals.icu, whose own pages keep showing the activity as recorded.</p>
+      <p class="faint small" style="margin:4px 0 10px">The recording itself is never changed. Each correction is labeled on this page, can be undone on its own, and stays with the activity through a sync, a restore and a move to another device. Corrections stay in {APP_SHORT_NAME}: they are not sent to Intervals.icu, whose own pages keep showing the activity as recorded.</p>
       <div class="panel stack" style="gap:0">
         {isRide && hadPower && <Item cls="fix-ftp" title="FTP used for this ride" state={used.ftp ? `${used.ftp.value} W` : 'none'}>{thresholdBody('ftp')}</Item>}
         {hadHr && <Item cls="fix-lthr" title="Threshold heart rate used for this activity" state={used.lthr ? `${used.lthr.value} bpm` : 'none'}>{thresholdBody('lthr')}</Item>}

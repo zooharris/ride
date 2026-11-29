@@ -16,6 +16,8 @@ import { credentials } from '../sync/syncService';
 import { cachedRecording, corrected, recordingOf } from '../sync/ownService';
 import { bestMean } from '../engine/rampJudge';
 import { lateEfforts, LATE_VERSION } from '../engine/progressMore';
+import { DETAIL_VERSION, rideDetail } from '../engine/rideDetail';
+import { ridePowerZones } from '../engine/zones';
 
 /**
  * Builds the per-ride cache: for every ride with power, its mean-maximal curve and (Step 2b, 30 Oct 2026)
@@ -75,7 +77,7 @@ async function run(rides: Ride[], ctx0?: CurveContext): Promise<void> {
   // And (2A) rides of the last 12 weeks read before breathing was kept.
   const breathFrom = addDays(today(), -84);
   const hrFrom = addDays(today(), -365);
-  const stale = ctx0 ? withPower.filter((r) => { const c = have.get(r.id); return !!c && (c.v !== CURVE_VERSION || (!c.judged && !!ctx0.sessionOf(r.id)) || (!!c.judged && c.jv !== JUDGE_VERSION) || (r.date >= breathFrom && c.bv !== BREATH_VERSION) || (r.date >= hrFrom && c.hv !== HR_VERSION) || (r.date >= hrFrom && c.late?.v !== LATE_VERSION)); })
+  const stale = ctx0 ? withPower.filter((r) => { const c = have.get(r.id); return !!c && (c.v !== CURVE_VERSION || (!c.judged && !!ctx0.sessionOf(r.id)) || (!!c.judged && c.jv !== JUDGE_VERSION) || (r.date >= breathFrom && c.bv !== BREATH_VERSION) || (r.date >= hrFrom && c.hv !== HR_VERSION) || c.dv !== DETAIL_VERSION || (r.date >= hrFrom && c.late?.v !== LATE_VERSION)); })
     .sort((a, b) => Number(b.date >= recent) - Number(a.date >= recent) || b.date.localeCompare(a.date)) : [];
   const todo = [...missing, ...stale];
   const rebuilding = stale.length > 0;
@@ -94,9 +96,11 @@ async function run(rides: Ride[], ctx0?: CurveContext): Promise<void> {
       const fresh = !!full?.watts && (full.v === STREAMS_VERSION || hasBreathing(full));
       // Stage 1: the activity's own file kept on this device comes before asking the data service.
       const kept = fresh ? undefined : await recordingOf(r.id);
-      let s: StreamsIn | null = fresh ? { time: full!.time, watts: full!.watts, heartrate: full!.heartrate, ve: full!.ve, br: full!.br, tv: full!.tv }
-        : kept?.watts ? { time: kept.time, watts: kept.watts, heartrate: kept.heartrate, ve: kept.ve, br: kept.br, tv: kept.tv }
-        : c && r.source !== 'file' ? await corrected(r.id, await fetchPowerStream(c, r.id)) : full?.watts ? { time: full.time, watts: full.watts, heartrate: full.heartrate } : null;
+      let s: StreamsIn | null = fresh ? { time: full!.time, watts: full!.watts, heartrate: full!.heartrate, cadence: full!.cadence, ve: full!.ve, br: full!.br, tv: full!.tv }
+        : kept?.watts ? { time: kept.time, watts: kept.watts, heartrate: kept.heartrate, cadence: kept.cadence, ve: kept.ve, br: kept.br, tv: kept.tv }
+        : c && r.source !== 'file' ? await corrected(r.id, await fetchPowerStream(c, r.id)) : full?.watts ? { time: full.time, watts: full.watts, heartrate: full.heartrate, cadence: full.cadence } : null;
+      // A ride already read, wanted again only for a newer reading, is passed over when its recording cannot be reached now.
+      if (!s && have.has(r.id)) { done++; emit({ done, total: todo.length, rebuilding }); continue; }
       if (!s) { emit({ done, total: todo.length, rebuilding, error: 'Connect Intervals.icu to read your rides.' }); return; }
       // A player ride's breathing comes from its recording on this computer when Intervals.icu has none of it.
       const local = recordings.find((x) => x.activityId === r.id);
@@ -134,13 +138,14 @@ export async function relearnBreathNormal(ftp: number): Promise<BreathNormal | u
   return normal;
 }
 
-type StreamsIn = { time: number[]; watts?: number[]; heartrate?: number[]; ve?: number[]; br?: number[]; tv?: number[] };
+type StreamsIn = { time: number[]; watts?: number[]; heartrate?: number[]; cadence?: number[]; ve?: number[]; br?: number[]; tv?: number[] };
 
 /** One ride's record. Pure apart from the context's lookups. */
 export function curveRecord(r: Pick<Ride, 'id' | 'date'> & { ftpAtRide?: number }, s: StreamsIn, ctx?: CurveContext, laps?: RideLap[]): PowerCurve {
   const w = s.watts?.length ? meanMaxPower(s.time, s.watts, CURVE_SECONDS) : CURVE_SECONDS.map(() => 0);
   const h = s.heartrate?.length ? bestMean(s.time, s.heartrate, -Infinity, Infinity, 30) : undefined;
-  const hr: Pick<PowerCurve, 'hr30' | 'hv'> = { ...(h != null ? { hr30: Math.round(h) } : {}), hv: HR_VERSION };
+  const hr: Pick<PowerCurve, 'hr30' | 'hv' | 'dv' | 'bins' | 'cp' | 'hrc' | 'hrDrop' | 'ph' | 'zrun' | 'zt'> = { ...(h != null ? { hr30: Math.round(h) } : {}), hv: HR_VERSION,
+    ...rideDetail(s.time, s.watts, s.heartrate, s.cadence, r.ftpAtRide || ctx?.profile.ftp || 0, ctx?.profile ? ridePowerZones(ctx.profile).slice(0, -1).map((z) => z.high) : undefined), dv: DETAIL_VERSION };
   if (!ctx) return { id: r.id, date: r.date, w, ...hr };
   const p = ctx.profile;
   // Durability: late begins after work equal to an hour at the FTP of that day (the ride's own, else today's).

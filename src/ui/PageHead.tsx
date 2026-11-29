@@ -23,7 +23,7 @@ export function PageHead({ title, eyebrow, back, help, children }: {
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const set = () => document.documentElement.style.setProperty('--sticky-top', window.matchMedia('(min-width: 900px)').matches ? `${Math.round(el.getBoundingClientRect().height)}px` : '0px');
+    const set = () => document.documentElement.style.setProperty('--sticky-top', window.matchMedia('(min-width: 700px)').matches ? `${Math.round(el.getBoundingClientRect().height)}px` : '0px');
     const ro = new ResizeObserver(set);
     ro.observe(el);
     addEventListener('resize', set);

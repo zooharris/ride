@@ -26,7 +26,7 @@ describe('the strap’s command replies, as captured from the Tymewear app on 4 
     expect((parseStrapReply(hex('00800c00')) as { tag: number }).tag).toBe(0x0c);
     expect((parseStrapReply(hex('00802d00')) as { tag: number }).tag).toBe(tagOf(STRAP.start));
   });
-  it('recognises the minute beacon', () => {
+  it('recognizes the minute beacon', () => {
     expect(parseStrapReply(hex('02407a1c33550f01'))).toMatchObject({ type: 'beacon', counter: 0x7a });
   });
   it('reads a motion frame’s clock: advancing when healthy, frozen in the stall', () => {

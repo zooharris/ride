@@ -827,10 +827,10 @@ export interface FetchedStreams {
 }
 
 /** Just time and power for one activity: what the power curve needs, a fraction of the full recording. */
-export async function fetchPowerStream(c: IntervalsCredentials, activityId: string): Promise<{ time: number[]; watts?: number[]; heartrate?: number[]; ve?: number[]; br?: number[]; tv?: number[] }> {
-  const list = await streamList(c, activityId, ['time', 'watts', 'heartrate', ...Object.values(BREATH_STREAMS)]);
+export async function fetchPowerStream(c: IntervalsCredentials, activityId: string): Promise<{ time: number[]; watts?: number[]; heartrate?: number[]; cadence?: number[]; ve?: number[]; br?: number[]; tv?: number[] }> {
+  const list = await streamList(c, activityId, ['time', 'watts', 'heartrate', 'cadence', ...Object.values(BREATH_STREAMS)]);
   const by = (t: string) => list.find((x) => x.type === t)?.data;
-  return { time: by('time') ?? [], watts: by('watts'), heartrate: by('heartrate'), ...breathOf(by) };
+  return { time: by('time') ?? [], watts: by('watts'), heartrate: by('heartrate'), cadence: by('cadence'), ...breathOf(by) };
 }
 
 /**

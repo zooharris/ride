@@ -92,7 +92,7 @@ export function CoachFtp({ profile, data, onChanged }: { profile: Profile; data?
 }
 
 /** "Analyse my zones", and the coach's proposed tables beside the current ones. */
-export function CoachZones({ profile, data, label = 'Analyse my zones', onEditFirst, onChanged }: { profile: Profile; data?: AppData; label?: string; onEditFirst?: (powerTops?: number[], hrTops?: number[]) => void; onChanged?: () => void }) {
+export function CoachZones({ profile, data, label = 'Analyze my zones', onEditFirst, onChanged }: { profile: Profile; data?: AppData; label?: string; onEditFirst?: (powerTops?: number[], hrTops?: number[]) => void; onChanged?: () => void }) {
   const { stored, busy, err, ask, choose } = useAsk('zones', data);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const a = stored?.advice as ZoneAdvice | undefined;
@@ -102,6 +102,16 @@ export function CoachZones({ profile, data, label = 'Analyse my zones', onEditFi
   const nowB = breathTopsOf(profile);
   const changed = (a?.powerTops && a.powerTops.some((t, i) => t !== nowP[i])) || (a?.hrTops && a.hrTops.some((t, i) => t !== nowH[i])) || (a?.breathTops && (!nowB || a.breathTops.some((t, i) => t !== nowB[i])));
   const apply = async () => { setMsg(await applyZones(a?.powerTops, a?.hrTops, a?.breathTops ? { tops: a.breathTops, vt1Ve: a.breathTops[1], vt2Ve: a.breathTops[2] } : undefined)); await choose('applied'); onChanged?.(); };
+  // Each table can be taken on its own (28 Nov 2026): the three rest on different evidence, and a rider may trust one and not another.
+  const [used, setUsed] = useState<string[]>([]);
+  const differs = { power: !!a?.powerTops && a.powerTops.some((t, i) => t !== nowP[i]), hr: !!a?.hrTops && a.hrTops.some((t, i) => t !== nowH[i]), breath: !!a?.breathTops && (!nowB || a.breathTops.some((t, i) => t !== nowB[i])) };
+  const useOne = async (which: 'power' | 'hr' | 'breath') => {
+    const r = await applyZones(which === 'power' ? a?.powerTops : undefined, which === 'hr' ? a?.hrTops : undefined, which === 'breath' && a?.breathTops ? { tops: a.breathTops, vt1Ve: a.breathTops[1], vt2Ve: a.breathTops[2] } : undefined);
+    setMsg(r);
+    if (r.ok) setUsed((u) => [...u, which]);
+    onChanged?.();
+  };
+  const one = (which: 'power' | 'hr' | 'breath', words: string) => open && differs[which] ? (used.includes(which) ? <p class="small" style="margin:4px 0 0;color:var(--ink-2)">In use.</p> : <button class="btn sm" style="margin-top:6px" onClick={() => void useOne(which)}>Use these {words}</button>) : null;
   return (
     <div class="coach-adv">
       {busy ? <p class="muted small" style="margin:6px 0 0">Reading your rides…</p>
@@ -115,9 +125,9 @@ export function CoachZones({ profile, data, label = 'Analyse my zones', onEditFi
           <div class="row between wrap" style="gap:8px"><b>{changed ? 'The coach suggests these zones' : 'The coach would keep your zones'}</b></div>
           {changed && (
             <div class="coach-tables">
-              {a.powerTops && <ZoneCompare title="Power zones (top of each, watts)" now={nowP} next={a.powerTops} unit="W" />}
-              {a.hrTops && <ZoneCompare title="Heart-rate zones (top of each, bpm)" now={nowH} next={a.hrTops} unit="bpm" />}
-              {a.breathTops && <ZoneCompare title="Breathing zones (top of each, litres a minute)" now={nowB} next={a.breathTops} unit="L/min" names={BREATH_ZONE_NAMES} />}
+              {a.powerTops && <div><ZoneCompare title="Power zones (top of each, watts)" now={nowP} next={a.powerTops} unit="W" />{one('power', 'power zones')}</div>}
+              {a.hrTops && <div><ZoneCompare title="Heart-rate zones (top of each, bpm)" now={nowH} next={a.hrTops} unit="bpm" />{one('hr', 'heart-rate zones')}</div>}
+              {a.breathTops && <div><ZoneCompare title="Breathing zones (top of each, liters a minute)" now={nowB} next={a.breathTops} unit="L/min" names={BREATH_ZONE_NAMES} />{one('breath', 'breathing zones')}</div>}
             </div>
           )}
           {a.why.length > 0 && <ul class="small coach-why">{a.why.map((w, i) => <li key={i}>{w}</li>)}</ul>}
@@ -125,9 +135,9 @@ export function CoachZones({ profile, data, label = 'Analyse my zones', onEditFi
           <NeedsTest text={a.needsTest} />
           {open && changed && (
             <div class="row wrap" style="gap:8px;margin-top:10px">
-              <button class="btn primary" onClick={() => void apply()}>Apply these zones</button>
+              <button class="btn primary" onClick={() => void apply()}>Apply all of them</button>
               {onEditFirst ? <button class="btn" onClick={() => { onEditFirst(a.powerTops, a.hrTops); void choose('applied'); }}>Edit first</button> : <a class="btn" href="#/settings">Edit first in Settings</a>}
-              <button class="btn quiet" onClick={() => void choose('kept')}>Keep my zones</button>
+              <button class="btn quiet" onClick={() => void choose(used.length ? 'applied' : 'kept')}>{used.length ? 'Done' : 'Keep my zones'}</button>
             </div>
           )}
           {open && !changed && <div class="row" style="margin-top:8px"><button class="btn quiet sm" onClick={() => void choose('kept')}>Done</button></div>}

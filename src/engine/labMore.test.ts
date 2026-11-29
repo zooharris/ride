@@ -11,7 +11,15 @@ describe('the kind of a session', () => {
     expect(sessionKind(ride({ powerZoneSeconds: z(10, 30, 35, 5, 1, 0, 0) }))).toBe('tempo');
     expect(sessionKind(ride({ powerZoneSeconds: z(10, 30, 35, 16, 1, 0, 0) }))).toBe('threshold');
     expect(sessionKind(ride({ powerZoneSeconds: z(10, 30, 5, 16, 9, 1, 0) }))).toBe('vo2');
-    expect(sessionKind(ride({ powerZoneSeconds: z(10, 30, 5, 16, 9, 1.5, 1) }))).toBe('sprint');
+    expect(sessionKind(ride({ seconds: 3600, powerZoneSeconds: z(20, 30, 2, 2, 2, 2.5, 1.5) }))).toBe('sprint');
+  });
+  it('does not call a long road ride a sprint day for the surges it gathered (29 Nov 2026)', () => {
+    // Three hours, mostly endurance, with four minutes above VO2max over hills and out of junctions: 2% of the ride.
+    expect(sessionKind(ride({ seconds: 10800, powerZoneSeconds: z(40, 110, 15, 6, 4, 3, 1) }))).toBe('endurance');
+    // The same four minutes in a one-hour session are what the session was for.
+    expect(sessionKind(ride({ seconds: 3600, powerZoneSeconds: z(25, 28, 2, 1, 0, 3, 1) }))).toBe('sprint');
+    // Eight minutes at VO2max in a four-hour ride (3%) do not make it a VO2max day either.
+    expect(sessionKind(ride({ seconds: 14400, powerZoneSeconds: z(60, 150, 15, 6, 8, 1, 0) }))).toBe('endurance');
   });
   it('calls a short, easy ride recovery, and a long easy one endurance', () => {
     expect(sessionKind(ride({ seconds: 2400, powerZoneSeconds: z(30, 10) }))).toBe('recovery');

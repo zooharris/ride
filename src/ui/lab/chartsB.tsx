@@ -17,7 +17,7 @@ import { useWidth } from '../useWidth';
 import { hrNumbers } from '../screens/Progress';
 import { ChartShell, Kv, Legend, Pill, Scope, type Series } from './Scope';
 import { C, HZC, KIND_C, KIND_NAME, ZC, type Kind } from './look';
-import { KIND_MINUTES, dayKindName, sessionKind } from '../../engine/labMore';
+import { KIND_MINUTES, KIND_SHARE, dayKindName, sessionKind } from '../../engine/labMore';
 import { BIN_N, BIN_W, RUN_SMOOTH, hrAtPower, sumBins, sumPh, zoneMatrix } from '../../engine/rideDetail';
 import type { Ride } from '../../engine/types';
 import type { LabChart } from './types';
@@ -393,7 +393,7 @@ function YearPage({ L }: { L: LabData }) {
   const [by, setBy] = useState<'kind' | 'load'>('kind');
   const [ref, W] = useWidth<HTMLDivElement>(900);
   const cols = Math.ceil(days.length / 7);
-  const padL = 30, padT = 18, cell = Math.max(8, Math.min(18, (W - padL - 4) / cols)), gridH = cell * 7, barsT = padT + gridH + 26, barsH = 84, H = barsT + barsH + 8;
+  const padL = 30, padT = 18, cell = Math.max(4, Math.min(18, (W - padL - 4) / cols)), gridH = cell * 7, barsT = padT + gridH + 26, barsH = 84, H = barsT + barsH + 8;
   const d = days.find((x) => x.date === (at ?? L.t));
   const active = days.filter((x) => x.date >= addDays(L.t, -364) && x.names.length).length;
   const streak = weekStreak(L.rides, L.t, (x) => weekStart(x));
@@ -436,7 +436,7 @@ function YearPage({ L }: { L: LabData }) {
         {by === 'kind' ? <Legend items={used.map((k) => ({ name: KIND_NAME[k], color: KIND_C[k], kind: 'block' as const }))} />
           : <div class="sc-legend" style="margin:0"><span>Lightest</span>{[1, 2, 3, 4].map((k) => <i key={k} class="sc-key" style={`background:${C.gold};opacity:${LEVEL_O[k]}`} />)}<span>Heaviest quarter of your days</span></div>}
       </div>}
-      how={<>Each small square is a day; each column a week, with the newest on the right. The color is the kind of training that day, and the brighter the square, the heavier the day against your own training days. Beneath, each bar is that week’s hours, split by kind. A ride is named for the hardest work it held a real amount of: {KIND_MINUTES.sprint} minutes above VO2max, {KIND_MINUTES.vo2} at VO2max, {KIND_MINUTES.threshold} at threshold or {KIND_MINUTES.tempo} at tempo; otherwise endurance, or recovery when short and easy. Run a finger over a square to read the day; press it to open it.</>}
+      how={<>Each small square is a day; each column a week, with the newest on the right. The color is the kind of training that day, and the brighter the square, the heavier the day against your own training days. Beneath, each bar is that week’s hours, split by kind. A ride is named for the hardest work it was really about: {KIND_MINUTES.sprint} minutes above VO2max and {Math.round(KIND_SHARE.sprint * 100)}% of the ride, {KIND_MINUTES.vo2} minutes and {Math.round(KIND_SHARE.vo2 * 100)}% at VO2max, {KIND_MINUTES.threshold} and {Math.round(KIND_SHARE.threshold * 100)}% at threshold, or {KIND_MINUTES.tempo} and {Math.round(KIND_SHARE.tempo * 100)}% at tempo; otherwise endurance, or recovery when short and easy. Surges gathered over a long road ride do not make it a sprint day. Run a finger over a square to read the day; press it to open it.</>}
       plain={<>Look for columns with no color at all (weeks off) and for runs of bright squares with no dim ones between (little recovery). A steady scatter, mostly blue with a few warmer squares each week, is what consistent training looks like.</>}
       table={{ name: `The year in days to ${L.t}`, head: ['Date', 'Kind', 'Stress (TSS)', 'Hours', 'Activities'], rows: days.filter((x) => x.names.length).map((x) => [x.date, KIND_NAME[x.kind ?? 'other'], Math.round(x.tss), (x.seconds / 3600).toFixed(2), x.names.join('; ')]).reverse() }}
       question={{ id: 'enough', ask: 'Am I riding enough, and regularly?' }}

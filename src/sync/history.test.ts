@@ -51,12 +51,18 @@ describe('every device holds the same history', () => {
     expect(asked).toHaveLength(0);
   });
 
-  it('a device from before the shared date was kept is judged by what it holds', async () => {
+  it('a device from before the shared date was kept is judged by the activities it holds, and asks once for the whole span', async () => {
     const held = addDays(today(), -500);
     await db.rides.put(ride('r1', held) as never);
-    expect(await matchHistory()).toBeNull();
+    // Once on every device (29 Nov 2026) the whole span it believes it holds is asked for again, to fill what is missing.
+    const first = await matchHistory();
+    expect(first).toMatchObject({ from: held });
     expect(await getSetting('historyFrom', null)).toBe(held);
-    expect(asked).toHaveLength(0);
+    const askedOnce = asked.length;
+    expect(askedOnce).toBeGreaterThan(0);
+    // After that it is level, and asks for nothing more.
+    expect(await matchHistory()).toBeNull();
+    expect(asked).toHaveLength(askedOnce);
   });
 
   it('a device that has never synced loads nothing', async () => {

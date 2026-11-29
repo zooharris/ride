@@ -56,13 +56,15 @@ export function Library({ data }: { data: AppData }) {
       {rows ? <RideRows mine={mine} ready={ready} empty={<NothingMatches f={f} />} f={f} have={mineSets} /> : <>
       {mine.length > 0 && (
         <section style="margin-bottom:22px">
-          <h2 style="margin-bottom:10px">My {tab === 'ride' ? 'workouts' : KIND_LABEL[tab].toLowerCase() + ' sessions'}</h2>
+          <h2 style="margin-bottom:10px">My {tab === 'ride' ? 'workouts' : KIND_LABEL[tab].toLowerCase() + ' sessions'} <span class="faint small" style="font-weight:400">· {mine.length} that you made</span></h2>
           <div class="grid">
             {mine.map((w) => tab === 'ride' ? <Card key={w.id} w={w} basis={data.profile?.basis ?? 'power'} profile={data.profile ?? undefined} onPick={() => setAdding(w)} f={f} have={mineSets} /> : <SessionCard key={w.id} w={w} onAdd={() => setAdding(w)} profile={data.profile ?? undefined} f={f} have={mineSets} />)}
           </div>
         </section>
       )}
 
+      {/* A second heading, so the library's own sessions are not read as the rider's (28 Nov 2026). */}
+      {mine.length > 0 && <h2 style="margin-bottom:10px">Antogo’s library{tab === 'ride' ? <span class="faint small" style="font-weight:400"> · {ready.length} {ready.length === 1 ? 'ride' : 'rides'}</span> : null}</h2>}
       {tab === 'ride' ? (
         <>
           {ready.length === 0 && mine.length === 0 && <NothingMatches f={f} />}

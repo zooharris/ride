@@ -18,7 +18,7 @@ export type LabFamily = 'load' | 'power' | 'zones' | 'heart' | 'breathing' | 'du
 export const LAB_FAMILIES: Array<{ id: LabFamily; name: string; about: string }> = [
   { id: 'load', name: 'Load and form', about: 'How much training you carry, and how fresh you are.' },
   { id: 'power', name: 'Power', about: 'What your legs produce, ride by ride and at your best.' },
-  { id: 'zones', name: 'Zones', about: 'Where your riding time falls, week by week.' },
+  { id: 'zones', name: 'Zone measures', about: 'Each zone’s riding time as a measure of its own, week by week.' },
   { id: 'heart', name: 'Heart', about: 'Heart rate on your rides, and what it costs to make power.' },
   { id: 'breathing', name: 'Breathing', about: 'What a breathing sensor shows on your rides.' },
   { id: 'durability', name: 'Durability', about: 'How well your power holds late in a ride.' },

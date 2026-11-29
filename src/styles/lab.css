@@ -535,3 +535,7 @@ svg .lc-day { cursor: pointer; }
 .hi-trend { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
 .hi-lead { font: 600 clamp(19px, 2.2vw, 26px)/1.2 var(--font); letter-spacing: -0.02em; max-width: 34em; }
 .hi-lead b { color: var(--lc-gold); font-weight: 700; }
+
+/* On a family's list: the designed page for the same subject (28 Nov 2026). */
+.lb-built { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; padding: 12px 14px; margin: 0 0 14px; border: 1.5px solid var(--accent); border-radius: 14px; background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.lb-built span { font-weight: 600; } .lb-built small { color: var(--ink-2); font-size: 12.5px; flex-basis: 100%; }

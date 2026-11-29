@@ -153,6 +153,9 @@ function mostNeeded(M: LabData['measures'], list: MeasureDef[]): string {
 
 // ---------- a family's full list ----------
 
+/** The designed pages that cover each family's subject, offered at the top of its list. */
+const FAMILY_CHARTS: Partial<Record<LabFamily, string[]>> = { zones: ['zones'], load: ['overlay', 'fitness', 'weekload'], power: ['power', 'records'], heart: ['heart', 'zones'], breathing: ['breathing'], durability: ['durability'], body: ['recovery', 'weight'], pedalling: ['pedal'], volume: ['year', 'totals'], estimates: ['key', 'tests'] };
+
 function FamilyPage({ L, family, pins, open }: { L: LabData; family: LabFamily; pins: Pins; open: (m: string) => void }) {
   const M = L.measures;
   const f = LAB_FAMILIES.find((x) => x.id === family)!;
@@ -163,6 +166,8 @@ function FamilyPage({ L, family, pins, open }: { L: LabData; family: LabFamily; 
     <>
       <PageHead back={{ label: 'The Lab', href: '#/lab' }} eyebrow={`${have.length} of ${list.length} measures have data`} title={f.name} help="insights"><PeriodPicker L={L} /></PageHead>
       <p class="lb-lead">{f.about} Open any measure to see it large, lay others over it, mark days, compare periods and download its figures.</p>
+      {/* The page built for this subject (28 Nov 2026): a family's list of single measures was being taken for it. */}
+      {!!(FAMILY_CHARTS[family] ?? []).length && <div class="lb-built"><span>The {(FAMILY_CHARTS[family] ?? []).length === 1 ? 'page' : 'pages'} built for this:</span>{(FAMILY_CHARTS[family] ?? []).map((id) => { const c = chartById(id); return c ? <a key={id} class="btn sm primary" href={`#/lab/chart/${id}`}>{c.name} ›</a> : null; })}<small>This list is every single measure in the family, one at a time.</small></div>}
       {!!have.length && <div class="lb-rows">{have.map((d) => <MeasureRow key={d.id} L={L} def={d} pins={pins} open={open} />)}</div>}
       {!!none.length && (
         <>

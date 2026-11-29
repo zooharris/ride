@@ -32,3 +32,32 @@ describe('which two rides can be compared', () => {
     expect(s.map((x) => `${x.ride.id}:${x.kind}`)).toEqual(['w:same', 'k:alike', 'd:different']);
   });
 });
+
+import { improvement, improvementWords, nominees, repeatGroups } from './compareRides';
+
+describe('the things done more than once, and a ride\'s comparables (28 Nov 2026)', () => {
+  const ride = (id: string, date: string, o: Partial<Ride> = {}): Ride => ({ id, date, name: 'Morning Ride', sport: 'ride', type: 'VirtualRide', seconds: 3600, movingSeconds: 3600, averagePower: 200, normalizedPower: 205, averageHr: 140, ...o } as Ride);
+  const rides = [
+    ride('a', '2026-09-01'), ride('b', '2026-10-01', { normalizedPower: 214, averageHr: 136 }), ride('c', '2026-11-01', { normalizedPower: 220, averageHr: 135 }),
+    ride('x', '2026-09-10', { seconds: 7200, movingSeconds: 7200, type: 'Ride', distanceM: 60000, elevationM: 400, normalizedPower: 170 }),
+    ride('y', '2026-10-10', { seconds: 7400, movingSeconds: 7400, type: 'Ride', distanceM: 62000, elevationM: 430, normalizedPower: 176 }),
+    ride('z', '2026-10-20', { seconds: 1800, movingSeconds: 1800, type: 'Ride', distanceM: 14000, normalizedPower: 120, averagePower: 118, averageHr: 110 }),
+  ];
+  const links = new Map([['a', 'lib-ss'], ['b', 'lib-ss'], ['c', 'lib-ss']]);
+  it('groups a repeated workout by the calendar, and rides alike by what they were, never by name', () => {
+    const g = repeatGroups(rides, links);
+    expect(g.map((q) => [q.kind, q.rides.map((r) => r.id).join('')])).toEqual([['workout', 'abc'], ['alike', 'xy']]);
+  });
+  it('says the change between two attempts in a sentence', () => {
+    expect(improvementWords(improvement(rides[0], rides[2]))).toBe('15 W more at 5 beats lower');
+    expect(improvementWords(improvement(rides[0], rides[0]))).toBe('the same power at the same heart rate');
+  });
+  it('puts forward the same workout first, and offers loose matches only when little else exists', () => {
+    const n = nominees(rides[2], rides, links);
+    expect(n.slice(0, 2).map((q) => [q.ride.id, q.why])).toEqual([['b', 'the same workout'], ['a', 'the same workout']]);
+    expect(n[2].loose).toBe(true);
+    const far = nominees(rides[5], rides, links);
+    expect(far.every((q) => q.loose)).toBe(true);
+    expect(far[0].why).toMatch(/differ/);
+  });
+});

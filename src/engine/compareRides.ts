@@ -66,3 +66,63 @@ export function sortedFor(ride: Ride, rides: Ride[], links: Map<string, string>)
   const order = { same: 0, alike: 1, different: 2 };
   return rides.filter((r) => r.id !== ride.id).map((r) => ({ ride: r, kind: pairKind(ride, r, links) })).sort((x, y) => order[x.kind] - order[y.kind] || y.ride.date.localeCompare(x.ride.date));
 }
+
+// ---------- "Have I improved?" (28 Nov 2026): the things a rider has done more than once, and a ride's comparables ----------
+
+export interface RepeatGroup { key: string; kind: 'workout' | 'alike'; workoutId?: string; indoors: boolean; /** In date order, oldest first. */ rides: Ride[] }
+
+/**
+ * The things done more than once. First every library workout the calendar ties two or more rides to. Then, among the
+ * rides left, each set of rides alike in place, length and effort (and, outdoors, distance and climbing): taken from
+ * the newest ride back, each ride joining the first set whose newest ride it is alike to. The most repeated come first.
+ */
+export function repeatGroups(rides: Ride[], links: Map<string, string>): RepeatGroup[] {
+  const byDate = [...rides].sort((a, b) => a.date.localeCompare(b.date));
+  const out: RepeatGroup[] = [];
+  const taken = new Set<string>();
+  const byWorkout = new Map<string, Ride[]>();
+  for (const r of byDate) { const w = links.get(r.id); if (w) byWorkout.set(w, [...(byWorkout.get(w) ?? []), r]); }
+  for (const [w, list] of byWorkout) if (list.length >= 2) { out.push({ key: `w:${w}`, kind: 'workout', workoutId: w, indoors: indoors(list[list.length - 1]), rides: list }); list.forEach((r) => taken.add(r.id)); }
+  const rest = byDate.filter((r) => !taken.has(r.id)).reverse();
+  for (const seed of rest) {
+    if (taken.has(seed.id)) continue;
+    const members = rest.filter((r) => r.id !== seed.id && !taken.has(r.id) && differences(seed, r).length === 0);
+    if (!members.length) continue;
+    const list = [seed, ...members].sort((a, b) => a.date.localeCompare(b.date));
+    list.forEach((r) => taken.add(r.id));
+    out.push({ key: `a:${seed.id}`, kind: 'alike', indoors: indoors(seed), rides: list });
+  }
+  return out.sort((a, b) => b.rides.length - a.rides.length || b.rides[b.rides.length - 1].date.localeCompare(a.rides[a.rides.length - 1].date));
+}
+
+/** The later ride against the earlier: watts more (normalized power where both have it, else average) and beats a minute more. */
+export function improvement(earlier: Ride, later: Ride): { watts?: number; beats?: number } {
+  const both = earlier.normalizedPower && later.normalizedPower;
+  const wa = both ? earlier.normalizedPower : earlier.averagePower, wb = both ? later.normalizedPower : later.averagePower;
+  return { ...(wa && wb ? { watts: wb - wa } : {}), ...(earlier.averageHr && later.averageHr ? { beats: later.averageHr - earlier.averageHr } : {}) };
+}
+
+/** "9 W more at 4 beats lower", from an improvement; empty when there is nothing to say. */
+export function improvementWords(d: { watts?: number; beats?: number }): string {
+  const w = d.watts != null ? (Math.abs(d.watts) < 1 ? 'the same power' : `${Math.round(Math.abs(d.watts))} W ${d.watts > 0 ? 'more' : 'less'}`) : '';
+  const b = d.beats != null ? (Math.abs(d.beats) < 1 ? 'the same heart rate' : `${Math.round(Math.abs(d.beats))} ${Math.round(Math.abs(d.beats)) === 1 ? 'beat' : 'beats'} ${d.beats < 0 ? 'lower' : 'higher'}`) : '';
+  return w && b ? `${w} at ${b}` : w || b;
+}
+
+export interface Nominee { ride: Ride; kind: PairKind; why: string; /** Not a like-for-like match: offered only because nothing closer exists. */ loose?: boolean }
+
+/**
+ * The rides the app puts forward to compare with one ride, best match first, each with its reason: the same workout,
+ * then rides alike (saying how close in effort), and, only when there are fewer than `least` of those, the nearest
+ * others (those that differ in the fewest ways), marked as loose and saying how they differ.
+ */
+export function nominees(ride: Ride, rides: Ride[], links: Map<string, string>, least = 3): Nominee[] {
+  const sorted = sortedFor(ride, rides, links);
+  const near = (r: Ride) => { const a = effort(ride), b = effort(r); return a && b ? `${Math.round(Math.abs(a - b))} W apart` : ride.averageHr && r.averageHr ? `${Math.round(Math.abs(ride.averageHr - r.averageHr))} bpm apart` : ''; };
+  const out: Nominee[] = sorted.filter((x) => x.kind !== 'different').map((x) => ({ ride: x.ride, kind: x.kind, why: x.kind === 'same' ? 'the same workout' : `alike in place, length and effort${near(x.ride) ? `, ${near(x.ride)}` : ''}` }));
+  if (out.length < least) {
+    const others = sorted.filter((x) => x.kind === 'different').map((x) => ({ x, d: differences(ride, x.ride) })).sort((p, q) => p.d.length - q.d.length || q.x.ride.date.localeCompare(p.x.ride.date)).slice(0, least - out.length);
+    for (const o of others) out.push({ ride: o.x.ride, kind: 'different', why: o.d.join('; '), loose: true });
+  }
+  return out;
+}

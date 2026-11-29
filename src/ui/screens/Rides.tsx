@@ -1,3 +1,4 @@
+import { nominees, workoutLinks } from '../../engine/compareRides';
 import { breathPowerVersion } from '../../library/breathSend';
 import { useBreathTable } from '../SendButton';
 import { BREATH_ZONE_NAMES, breathProvisional, breathZoneOf, breathZones, footHrZones, footLthr, rideHrZones, ridePowerZones } from '../../engine/zones';
@@ -379,6 +380,7 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
     <div>
       <PageHead back={{ label: 'Activities', href: '#/rides' }} help="activities" title={shownName(r.name, w)} eyebrow={`${fmtDate(r.date)}${r.sport !== 'ride' ? ` · ${KIND_LABEL[r.sport]}` : ''}${recordedAs(r) ? ` · recorded as ${recordedAs(r)}` : ''}`}><button class="btn sm" onClick={() => setDownloading(true)}>Download</button></PageHead>
       <SummaryStrip items={items} />
+      <LikeThis ride={r} data={data} />
       <CorrectionsInForce ride={r} edit={edit} />
       <TwoRecordings edits={data.edits} rides={data.ridesAll} only={r.id} top />
       {w && p && !c && (
@@ -527,6 +529,18 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
  * Diagnostics brief, Part A (7 Nov 2026): the breathing strap's details saved when the ride ended, folded away,
  * with Copy. Only for a ride recorded by the player on this computer with a strap; nothing else on the screen reads it.
  */
+/**
+ * "Compare with earlier rides like this" (28 Nov 2026): on a ride with power or heart rate, how many rides Antogo
+ * would put beside it (the same workout by the calendar, or alike in place, length and effort), and the way there.
+ */
+function LikeThis({ ride: r, data }: { ride: Ride; data: AppData }) {
+  if (r.sport !== 'ride' || !(r.averageHr || r.averagePower)) return null;
+  const rides = data.rides.filter((x) => x.sport === 'ride' && (x.averageHr || x.averagePower));
+  const n = nominees(r, rides, workoutLinks(data.planned), 0).length;
+  if (!n) return null;
+  return <p class="small" style="margin:10px 0 0"><a class="btn sm" href={`#/lab/chart/compare?ride=${encodeURIComponent(r.id)}`}>Compare with {n === 1 ? 'the 1 ride' : `the ${n} rides`} like this</a></p>;
+}
+
 function StrapDetails({ activityId }: { activityId: string }) {
   const [text, setText] = useState<string | undefined>(undefined);
   useEffect(() => {

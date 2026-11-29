@@ -11,6 +11,15 @@ export interface NewsEntry { id: string; date: string; items: Array<{ title: str
 
 export const WHATS_NEW: NewsEntry[] = [
   {
+    id: '2026-11-29', date: '29 November 2026', items: [
+      { title: 'Are my zones right? now judged from steady riding', text: 'The grid of power zones against heart-rate zones is gone: it counted every short effort against a heart that had not yet caught up. In its place, each steady stretch of four minutes or more is a point, a line gives your settled heart rate at each power, and each boundary is read off it. The zones above threshold are left to your tests.' },
+      { title: 'Sprint days counted properly', text: 'A year in days called a day a sprint day when short surges added up to two minutes. Hard work must now also be a real share of the ride.' },
+      { title: 'The same history on every device', text: 'Each device asks Intervals.icu once more for your whole history, so a phone that stopped short now matches the Mac.' },
+      { title: 'See the suggested ride from Today', text: 'When Today suggests a different ride, you can open a short view of it there, with a link to its page in the Library.' },
+      { title: 'The Mac installer', text: 'The installer window comes to the front, and says what to do: drag the app onto Applications.' },
+    ],
+  },
+  {
     id: '2026-11-28b', date: '28 November 2026, evening', items: [
       { title: 'The Mac app updates itself', text: 'When a newer version has been downloaded, press Restart to update. The app closes, replaces itself and opens again in a few seconds. There is no disk image to drag. A copy older than this one updates the old way once more, and by itself from then on.' },
       { title: 'Change a plan\'s goal', text: 'Edit plan now shows the plan\'s goal with its own fields, and Change goal lets you pick a different one. A weight goal has a target weight to fill in.' },

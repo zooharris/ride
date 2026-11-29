@@ -88,6 +88,7 @@ export interface PowerCurve {
   ph?: Array<[number, number]>;
   zrun?: number[];
   zt?: number[];
+  steady?: Array<[number, number, number, number]>;
 }
 
 export interface SyncState {

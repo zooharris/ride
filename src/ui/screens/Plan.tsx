@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { useRecommended } from '../useRecommended';
 import { acceptRecommended } from '../judgeService';
 import type { AppData } from '../store';
-import { setCurrentEquipment } from '../store';
+import { allWorkouts, findWorkout, setCurrentEquipment } from '../store';
 
 import { assess, LIMITER_LABEL, type Assessment, type PowerCurve } from '../../engine/assessment';
 import { changedSince, findingsOf, limiterChanged, pastTense, type Finding, type PlanFindings } from '../../engine/findings';
@@ -12,13 +12,13 @@ import type { Availability, Plan as GeneratedPlan } from '../../engine/planner';
 import type { Goal } from '../../engine/goals';
 import { hoursText } from '../../engine/goals';
 import { addDays, today } from '../../engine/load';
-import { clock } from '../../engine/workout';
+import { clock, workoutStats } from '../../engine/workout';
 import { getSetting, setSetting } from '../../data/db';
 import { fmtDate } from '../derived';
 import { WorkoutProfile } from '../Profile';
 import { go } from '../router';
 import { FAMILY_LABEL } from '../../library/workouts';
-import type { Fitness, SessionKind } from '../../engine/types';
+import type { Fitness, SessionKind, Workout } from '../../engine/types';
 import { KIND_ICON } from '../icons';
 import { FORM_BANDS, LineChart } from '../LineChart';
 import { PageHead } from '../PageHead';
@@ -362,7 +362,35 @@ export const GOAL_LABEL_FULL: Record<string, string> = { ftp: 'Raise FTP', vo2ma
  * time) the app's own list with the app's own sentences. Nothing the coach set
  * aside reaches here. How last week went sits above: a fact, not a voice.
  */
-export function ReplanView({ check, rec, onAccept, onReject, busy }: { check: Replan; rec: Recommended; onAccept: (changes: Change[]) => void; onReject: (changes: Change[]) => void; busy: boolean }) {
+/**
+ * The ride a recommended change would put on the day, when it is one ride and it can be found (29 Nov 2026): by the
+ * coach's own choice, else in the revised plan on that date, else by its name among the rider's workouts and the Library.
+ */
+export function proposedWorkout(c: Change, check: Replan, rec: Recommended, mine: Workout[]): Workout | undefined {
+  if (!c.after || c.kind !== 'ride') return undefined;
+  const id = rec.judged?.get(changeSig(c))?.workoutId;
+  if (id) return findWorkout(mine, id);
+  const inPlan = (check.plan?.weeks ?? []).flatMap((w) => w.sessions).filter((x) => x.date === c.date && x.kind === c.kind && x.workout.name === c.after);
+  if (inPlan.length === 1) return inPlan[0].workout;
+  const named = allWorkouts(mine).filter((w) => w.kind === 'ride' && w.name === c.after);
+  return named.length === 1 ? named[0] : undefined;
+}
+
+/** A recommended ride in brief, without leaving the page: its shape, length, load, what it is for, and the way to its own page. */
+function ProposedRide({ w, date }: { w: Workout; date: string }) {
+  const st = workoutStats(w.blocks ?? []);
+  return (
+    <div class="rp-look">
+      <WorkoutProfile blocks={w.blocks ?? []} height={64} />
+      <div class="small" style="margin-top:8px"><b>{w.name}</b>{w.subtitle ? <span class="muted"> · {w.subtitle}</span> : null} <span class="muted">· {FAMILY_LABEL[w.family] ?? w.family} · {clock(st.seconds)} · load {st.tss} · intensity {st.intensityFactor.toFixed(2)}</span></div>
+      {w.purpose && <div class="muted small" style="margin-top:4px">{w.purpose}</div>}
+      <div style="margin-top:8px"><a class="btn sm quiet" href={`#/workout/${w.id}?from=today&date=${date}`}>Open its page in the Library</a></div>
+    </div>
+  );
+}
+
+export function ReplanView({ check, rec, onAccept, onReject, busy, mine }: { check: Replan; rec: Recommended; onAccept: (changes: Change[]) => void; onReject: (changes: Change[]) => void; busy: boolean; mine?: Workout[] }) {
+  const [look, setLook] = useState<string | null>(null);
   const r = check.review;
   const changes = rec.changes;
   const [all, setAll] = useState(false);
@@ -385,15 +413,19 @@ export function ReplanView({ check, rec, onAccept, onReject, busy }: { check: Re
         <div class="stack" style="margin-top:12px;gap:6px">
           {shown.map((c) => {
             const reason = rec.reasons.get(changeSig(c));
-            return (
-              <div class="row between wrap small" key={changeKey(c) + (c.before ?? '') + (c.after ?? '')} style="gap:8px;padding:6px 0;border-top:1px solid var(--line)">
+            const k = changeKey(c) + (c.before ?? '') + (c.after ?? '');
+            const w = mine ? proposedWorkout(c, check, rec, mine) : undefined;
+            return (<div key={k} style="border-top:1px solid var(--line)">
+              <div class="row between wrap small" style="gap:8px;padding:6px 0">
                 <span style="flex:1;min-width:200px"><span class="faint">{fmtDate(c.date, { weekday: 'short', month: 'short', day: 'numeric' })}</span> · {line(c)}{c.userEdited && <span class="faint"> · {c.userAdded ? 'you added this' : 'you changed this'}</span>}{reason && <div class="faint small" style="margin-top:2px">{reason}</div>}</span>
                 <span class="row" style="gap:6px">
+                  {w && <button class="btn sm quiet" aria-expanded={look === k} onClick={() => setLook(look === k ? null : k)}>{look === k ? 'Hide the ride' : 'See the ride'}</button>}
                   <button class="btn sm" onClick={() => onAccept([c])} disabled={busy}>Accept</button>
                   <button class="btn sm quiet" onClick={() => onReject([c])} disabled={busy}>Reject</button>
                 </span>
               </div>
-            );
+              {w && look === k && <ProposedRide w={w} date={c.date} />}
+            </div>);
           })}
           {changes.length > 6 && <button class="btn sm quiet" style="align-self:flex-start;margin-left:-10px" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${changes.length} changes`}</button>}
           {changes.length > 1 && (

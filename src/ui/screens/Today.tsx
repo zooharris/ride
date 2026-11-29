@@ -249,7 +249,7 @@ export function Today({ data }: { data: AppData }) {
               <button class="btn sm" aria-expanded={showSuggestions} onClick={() => setShowSuggestions(!showSuggestions)}>{showSuggestions ? 'Hide' : 'Review'}</button>
             </div>
           )}
-          {!coachChecking && check && rec && rec.changes.length > 0 && showSuggestions && <ReplanView check={check} rec={rec} onAccept={acceptChanges} onReject={rejectSuggested} busy={checking} />}
+          {!coachChecking && check && rec && rec.changes.length > 0 && showSuggestions && <ReplanView check={check} rec={rec} onAccept={acceptChanges} onReject={rejectSuggested} busy={checking} mine={data.mine} />}
         </section>
       )}
 
@@ -259,7 +259,7 @@ export function Today({ data }: { data: AppData }) {
             <span class="small"><b>{rec.changes.length === 1 ? '1 recommended change' : `${rec.changes.length} recommended changes`}</b> <span class="muted">to your calendar.</span></span>
             <button class="btn sm" aria-expanded={showSuggestions} onClick={() => setShowSuggestions(!showSuggestions)}>{showSuggestions ? 'Hide' : 'Review'}</button>
           </div>
-          {showSuggestions && <ReplanView check={NO_CHECK} rec={rec} onAccept={acceptChanges} onReject={rejectSuggested} busy={checking} />}
+          {showSuggestions && <ReplanView check={NO_CHECK} rec={rec} onAccept={acceptChanges} onReject={rejectSuggested} busy={checking} mine={data.mine} />}
         </section>
       )}
 

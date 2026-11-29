@@ -80,6 +80,8 @@ app.whenReady().then(() => {
     folder: () => downloadsTo || app.getPath('downloads'),
     send: (s) => { for (const w of BrowserWindow.getAllWindows()) w.webContents.send('update:state', s); },
     openPath: (p) => shell.openPath(p),
+    // Brings the Finder, and with it the installer's window, in front of everything else.
+    front: () => { if (process.platform === 'darwin') require('node:child_process').execFile('/usr/bin/open', ['-a', 'Finder'], () => {}); },
     quit: () => app.quit(),
     // The app replaces itself with the downloaded one (28 Nov 2026). Only the built app on a Mac: a copy run from the
     // project has no place of its own to replace.

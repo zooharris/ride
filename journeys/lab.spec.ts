@@ -166,3 +166,18 @@ test('a phone turned on its side: no Lab page runs off the edge of the screen', 
     await looksRight(s, info, `Sideways, ${id}`);
   }
 });
+
+test('Zones: "Are my zones right?" is judged from steady riding, and fits', async ({ page }, info) => {
+  test.setTimeout(240_000);
+  const s = await setUp(page, 'power');
+  await go(page, '#/lab/chart/zones');
+  // The rides are read second by second in the background; the chart appears once enough steady stretches are in.
+  const chart = page.locator('svg[aria-label^="Your settled heart rate"]');
+  await expect(chart).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByText('judged from steady riding only')).toBeVisible();
+  await expect(page.getByText('Zones above threshold').first()).toBeVisible();
+  // Every point drawn sits inside the chart.
+  const out = await chart.evaluate((el) => { const w = el.getBoundingClientRect().width; return [...el.querySelectorAll('circle')].filter((c) => Number(c.getAttribute('cx')) < 0 || Number(c.getAttribute('cx')) > w).length; });
+  expect(out).toBe(0);
+  await looksRight(s, info, 'Zones, are my zones right');
+});

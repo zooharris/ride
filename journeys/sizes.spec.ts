@@ -61,6 +61,9 @@ for (const size of SIZES) {
       await page.waitForTimeout(700);
       await looksRight(s, info, `${size.name}, ${id}`);
       for (const p of await strays(page)) problems.push(`${id}: ${p}`);
+      // No empty band beside the menu or the page: the first thing on the page begins where the side room ends.
+      const band = await page.evaluate(() => { const room = parseFloat(getComputedStyle(document.body).paddingLeft) || 0; const first = Math.min(...Array.from(document.querySelectorAll('.nav, .main')).map((e) => e.getBoundingClientRect().left)); return Math.round(first - room); });
+      if (band > 1) problems.push(`${id}: an empty band ${band} wide at the left edge`);
     }
     expect(problems, `${size.name}: things that do not fit`).toEqual([]);
   });

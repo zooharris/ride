@@ -10,7 +10,7 @@ import { useMemo, useState } from 'preact/hooks';
 import { useWidth } from '../useWidth';
 import { STEADY, STEADY_TRACE } from '../../engine/rideDetail';
 import { EARLY_SECONDS, GAP_BEATS, NEAR_COUNT } from '../../engine/zoneCheck';
-import { placeWords, zoneEfforts, type SteadyEffort, type ZoneEffort as Z } from '../../engine/zoneEffort';
+import { CURVE_MIN, placeWords, zoneEfforts, type SteadyEffort, type ZoneEffort as Z } from '../../engine/zoneEffort';
 import { C, HZC } from './look';
 
 export interface ZoneEffortProps {
@@ -22,6 +22,8 @@ export interface ZoneEffortProps {
   building?: boolean;
   /** The newest test, named as the evidence for the zones above threshold. */
   test?: { name: string; date: string };
+  /** Widens the weeks measured, where there are more to measure; offered when a zone has too little steady riding. */
+  onMore?: () => void; moreWords?: string;
   /** The exact gap at each boundary: the dots and the table, shown on request. */
   children?: ComponentChildren;
 }
@@ -40,7 +42,7 @@ function verdict(z: Z): string {
   return z.reading === 'close' ? `${beats(z.outside!)} ${way} heart zone ${z.zone}: close` : `${beats(z.outside!)} ${way} heart zone ${z.zone}: ${z.outside! < 0 ? 'still' : 'already'} in heart zone ${z.hrZone}`;
 }
 
-export function ZoneEffort({ efforts, powerTops, hrTops, ftp, ridingSeconds, label, building, test, children }: ZoneEffortProps) {
+export function ZoneEffort({ efforts, powerTops, hrTops, ftp, ridingSeconds, label, building, test, children, onMore, moreWords }: ZoneEffortProps) {
   const [ref, W] = useWidth<HTMLDivElement>(640);
   const [exact, setExact] = useState(false);
   const zones = useMemo(() => zoneEfforts(efforts, powerTops, hrTops, ftp), [efforts, powerTops, hrTops, ftp]);
@@ -51,7 +53,7 @@ export function ZoneEffort({ efforts, powerTops, hrTops, ftp, ridingSeconds, lab
   const minutes = Math.round(STEADY.min / 60), skip = Math.round(STEADY.settle / 60), span = Math.round(STEADY_TRACE.seconds / 60);
   const head = <h3 class="lc-sub">3 · Are my zones right? <em>{label}, your average steady effort in each power zone</em></h3>;
   const rules = <div class="zc-rules">
-    <p><b>A steady effort</b> is power, averaged over {STEADY.smooth} seconds, held within {Math.round(STEADY.within * 100)}% of its level for {minutes} minutes or more.</p>
+    <p><b>A steady effort</b> is power, averaged over {STEADY.smooth} seconds, that stays in one power zone for {minutes} minutes or more. It may stray {Math.round(STEADY.edge * 100)}% of your FTP past either edge, and a lapse of up to {STEADY.lapse} seconds is let pass.</p>
     <p><b>Where the heart settles</b> is its average from the {skip === 2 ? 'third' : `${skip + 1}th`} minute of the effort to its end.</p>
     <p><b>A zone is called off</b> when your heart settles more than {GAP_BEATS} beats outside the heart zone of the same number. Within {GAP_BEATS} beats it is called close. A zone needs {NEAR_COUNT} steady efforts to be judged.</p>
     <p><b>Only efforts that begin in the first {Math.round(EARLY_SECONDS / 60)} minutes</b> of a ride are used, so the upward drift late in long rides does not raise the line.</p>
@@ -66,7 +68,7 @@ export function ZoneEffort({ efforts, powerTops, hrTops, ftp, ridingSeconds, lab
 
   if (!judged.length) return <div class="lc-deep lc-vs">
     {head}
-    <p class="lb-note" style="margin:0">{building ? 'Your rides are still being read second by second. ' : ''}There is not yet enough steady riding in any power zone to judge it: it takes {NEAR_COUNT} steady efforts of {minutes} minutes or more in a zone, each with heart rate{used.length ? `, and the weeks measured hold ${used.length}` : ''}. Measure more weeks with the gold bar at the top, or ride some steady blocks at different efforts.</p>
+    <p class="lb-note" style="margin:0">{building ? 'Your rides are still being read second by second. ' : ''}There is not yet enough steady riding in any power zone to judge it: it takes {NEAR_COUNT} steady efforts of {minutes} minutes or more in a zone, each with heart rate{used.length ? `, and the weeks measured hold ${used.length}` : ''}. Measure more weeks with the gold bar at the top, or ride some steady blocks at different efforts.{onMore ? <> <button class="btn sm" onClick={onMore}>{moreWords}</button></> : null}</p>
     <p class="lb-note" style="margin:0">Short efforts are never used here: your heart answers your legs a minute or two late, so a surge says nothing about your zones.</p>
     {rules}
   </div>;
@@ -92,6 +94,7 @@ export function ZoneEffort({ efforts, powerTops, hrTops, ftp, ridingSeconds, lab
         ? <>In {fine.length} of the {judged.length} power zones judged, your heart settles in or close to the heart-rate zone of the same number. In power zone {worst.zone} it settles <b style={`color:${C.vo2}`}>{beats(worst.outside!)} {worst.outside! < 0 ? 'short of' : 'above'} heart zone {worst.zone}</b>.</>
         : <>In {judged.length === 1 ? 'the one power zone' : `all ${judged.length} power zones`} judged, your heart settles in{judged.some((z) => z.reading === 'close') ? ` or within ${GAP_BEATS} beats of` : ''} the heart-rate zone of the same number.</>}</p>
       <p class="lb-note" style="margin:0">Built from every steady effort in your rides, lined up at the moment each began and averaged. Short efforts are left out: the heart answers the legs a minute or two late, so a surge says nothing about your zones. <span class="num">{used.length} steady efforts from {rides} {rides === 1 ? 'ride' : 'rides'}{share ? ` · ${share}% of your riding time with power` : ''}.</span></p>
+      {onMore && zones.some((z) => z.reading === 'few') && <p class="ze-more"><span>{zones.filter((z) => z.reading === 'few').length === 1 ? 'One zone has' : `${zones.filter((z) => z.reading === 'few').length} zones have`} too little steady riding in the weeks measured to be judged. More weeks give more efforts.</span> <button class="btn sm" onClick={onMore}>{moreWords}</button></p>}
       <div class="ze-body">
         <div class="ze-how">{how}</div>
         <div class="ze-chart">
@@ -103,7 +106,7 @@ export function ZoneEffort({ efforts, powerTops, hrTops, ftp, ridingSeconds, lab
                 {k > 0 && <line x1={ax} x2={W} y1={Y(a)} y2={Y(a)} stroke={HZC[z]} stroke-opacity="0.55" stroke-width="1" />}
                 {Y(a) - Y(b) > fs + 6 && <text class="sc-num" x={W - 6} y={Y(b) + fs + 3} text-anchor="end" style={`fill:${HZC[z]};font-weight:650;font-size:${fs}px`}>{narrow ? 'HZ' : 'Heart zone '}{hzAt((a + b) / 2) + 1}</text>}
               </g>; })}
-              {yt.map((h) => <text key={h} class="sc-num" x={ax - 5} y={Y(h) + 4} text-anchor="end">{h}</text>)}
+              {yt.filter((h) => Y(h) > top + 16).map((h) => <text key={h} class="sc-num" x={ax - 5} y={Y(h) + 4} text-anchor="end">{h}</text>)}
               <text class="sc-num" x={2} y={top + 8}>bpm</text>
               <rect x={x5} y={top} width={nj} height={yb - top} fill="url(#ze-hat)" />
               <text class="sc-lab" x={x5 + nj / 2} y={hH + gap + (narrow ? 18 : 34)} text-anchor="middle" style={`font-weight:650;font-size:${narrow ? 10 : 13}px`}>{narrow ? `Z${n + 1}+` : `Zones ${n + 1} and up`}</text>
@@ -151,7 +154,7 @@ export function ZoneEffort({ efforts, powerTops, hrTops, ftp, ridingSeconds, lab
 
       <div>
         <div class="ze-h">Zone by zone, in detail</div>
-        <p class="lb-note" style="margin:2px 0 10px">The same efforts, one zone at a time. The heavy line is the average; the thin lines are a few of your own efforts. The band is the heart-rate zone of the same number.</p>
+        <p class="lb-note" style="margin:2px 0 10px">The same efforts, one zone at a time. The heavy line is the average, drawn for as long as at least {CURVE_MIN} efforts were still going; the thin lines are a few of your own efforts. The band is the heart-rate zone of the same number.</p>
         <div class="ze-panels">{judged.map((z) => <Panel key={z.zone} z={z} />)}</div>
       </div>
 

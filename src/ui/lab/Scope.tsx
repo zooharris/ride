@@ -166,7 +166,7 @@ export function Scope(p: ScopeProps) {
   return (
     <div class="sc" ref={ref}>
       <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={p.label} style="touch-action:pan-y"
-        onPointerMove={move} onPointerDown={move} onPointerLeave={() => p.onAt?.(null)} onClick={() => { if (at != null) p.onPick?.(at); }}>
+        onPointerMove={move} onPointerDown={move} onPointerLeave={(e) => { if (e.pointerType !== 'touch') p.onAt?.(null); }} onClick={() => { if (at != null) p.onPick?.(at); }}>
         <defs>
           <filter id={`${gid}-glow`} filterUnits="userSpaceOnUse" x="0" y="0" width={W} height={H}><feGaussianBlur stdDeviation="3.2" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
           {series.map((s, k) => s.stops && s.stops.length > 1

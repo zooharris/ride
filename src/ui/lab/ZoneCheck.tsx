@@ -49,7 +49,7 @@ export function ZoneCheck({ points, ridingSeconds, rides, boundaries, hrTops, ft
   const share = (sec: number) => (ridingSeconds > 0 ? Math.min(100, sec / ridingSeconds * 100) : 0);
   const minutes = Math.round(STEADY.min / 60), settle = Math.round(STEADY.settle / 60) + 1;
   const rules = <div class="zc-rules">
-    <p><b>Steady</b> means your power, averaged over {STEADY.smooth} seconds, stays within {Math.round(STEADY.within * 100)}% of its level for at least {minutes} minutes.</p>
+    <p><b>Steady</b> means your power, averaged over {STEADY.smooth} seconds, stays in one power zone for at least {minutes} minutes (it may stray {Math.round(STEADY.edge * 100)}% of your FTP past either edge, and a lapse of up to {STEADY.lapse} seconds is let pass).</p>
     <p><b>Settled heart rate</b> is the average from the {settle === 3 ? 'third' : `${settle}th`} minute of the stretch to its end.</p>
     <p><b>A boundary is called out</b> when the settled heart rate is more than {GAP_BEATS} beats from the boundary set, and at least {NEAR_COUNT} steady stretches lie within a tenth of its watts.</p>
     <p><b>The line</b> is drawn from stretches that begin in the first {Math.round(EARLY_SECONDS / 60)} minutes of a ride, so the upward drift of heart rate late in long rides does not tilt it.</p>

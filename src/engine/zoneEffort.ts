@@ -35,6 +35,8 @@ export interface ZoneEffort {
   reading: 'match' | 'close' | 'off' | 'few';
 }
 
+/** The average curve is drawn at each step where at least this many efforts were still going. */
+export const CURVE_MIN = 3;
 /** The average is called settled once it is within this many beats of where it ends up. */
 export const SETTLE_WITHIN = 2;
 
@@ -63,7 +65,7 @@ export function zoneEfforts(all: SteadyEffort[], powerTops: number[], hrTops: nu
     const steps = STEADY_TRACE.seconds / STEADY_TRACE.step;
     for (let i = 0; i < steps; i++) {
       const at = efforts.map((e) => e.trace?.[i] ?? 0).filter((h) => h > 0).sort((a, b) => a - b);
-      if (at.length < NEAR_COUNT) continue;
+      if (at.length < CURVE_MIN) continue;
       out.curve.push({ t: (i + 0.5) * STEADY_TRACE.step, hr: at.reduce((t, h) => t + h, 0) / at.length, low: pct(at, 0.1), high: pct(at, 0.9) });
     }
     // Settled: the first step from which the average stays within SETTLE_WITHIN beats of its level over the settled part.

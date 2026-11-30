@@ -187,3 +187,32 @@ test('Zones: "Are my zones right?" shows the average steady effort in each power
   await expect(page.getByText('Zones above threshold').first()).toBeVisible();
   await looksRight(s, info, 'Zones, the exact gap at each boundary');
 });
+
+test('Records: the chart follows the period, a chosen week stays chosen, and the panel lists every length', async ({ page }, info) => {
+  test.setTimeout(180_000);
+  const s = await setUp(page, 'power');
+  await go(page, '#/lab/chart/records');
+  const chart = page.locator('svg[aria-label^="Your best at six lengths of effort"]');
+  await expect(chart).toBeVisible({ timeout: 60_000 });
+  // A short period is drawn week by week; a year, month by month, and the points change with it.
+  await page.getByRole('radio', { name: '3 mo' }).click();
+  await expect(chart).toHaveAttribute('aria-label', /week by week/);
+  const weeks = await chart.locator('circle').count();
+  await page.getByRole('radio', { name: '1 yr' }).click();
+  await expect(chart).toHaveAttribute('aria-label', /month by month/);
+  expect(await chart.locator('circle').count()).not.toBe(weeks);
+  await page.getByRole('radio', { name: '3 mo' }).click();
+  // Press a week near the left: it is chosen, and stays chosen once the pointer has gone.
+  const box = (await chart.boundingBox())!;
+  const before = await page.locator('.lc-when').first().innerText();
+  await page.mouse.click(box.x + 58 + 30, box.y + 34 + 62 * 1.5);
+  await page.mouse.move(box.x + box.width / 2, box.y - 60);
+  const when = page.locator('.lc-when').first();
+  await expect(when).toContainText('chosen');
+  expect(await when.innerText()).not.toBe(before);
+  // The panel gives the best at all six lengths that week, each a way to its ride.
+  const panel = page.locator('.rc-list').first();
+  await expect(panel.locator('.rc-row')).toHaveCount(6);
+  await expect(panel.locator('.rc-row.on')).toContainText('15 s');
+  await looksRight(s, info, 'Records, a week chosen');
+});

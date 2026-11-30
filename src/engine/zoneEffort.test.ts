@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { placeWords, zoneEfforts, type SteadyEffort } from './zoneEffort';
-import { steadyTrace, STEADY_TRACE } from './rideDetail';
+import { steadyStretches, steadyTrace, STEADY_TRACE } from './rideDetail';
 
 // A heart that climbs to its level over about a minute.
 const trace = (from: number, to: number) => Array.from({ length: STEADY_TRACE.seconds / STEADY_TRACE.step }, (_, i) => Math.round(to - (to - from) * Math.exp(-((i + 0.5) * STEADY_TRACE.step) / 45)));
@@ -46,5 +46,31 @@ describe("one stretch's heart rate from its start", () => {
     const t = steadyTrace(hr, 100, 300);
     expect(t.length).toBe(15); expect(t[0]).toBe(120); expect(t[14]).toBe(134);
     expect(steadyTrace(hr, 0, 300)[0]).toBe(0);   // no heart rate there
+  });
+});
+
+describe('a steady effort is power that stays in one power zone', () => {
+  const zones = { tops: [140, 190, 230, 255], edge: 0.03 * 255 };
+  // Road riding: power that rolls 12% either side of 165 W, which the 5% rule never accepts.
+  const road = Array.from({ length: 1200 }, (_, i) => 165 + 20 * Math.sin(i / 40) + 8 * Math.sin(i / 7));
+  const hr = road.map(() => 130);
+  it('accepts rolling power that stays inside the zone, where the 5% rule finds nothing', () => {
+    expect(steadyStretches(road, hr)).toEqual([]);
+    const st = steadyStretches(road, hr, zones);
+    expect(st.length).toBe(1);
+    expect(st[0][0]).toBeGreaterThan(155); expect(st[0][0]).toBeLessThan(175);
+    expect(st[0][3]).toBeGreaterThan(1000);
+  });
+  it('lets a short lapse pass, and ends at a long one', () => {
+    const w = road.map((v, i) => (i >= 500 && i < 506 ? 320 : v));          // a 6-second kick
+    expect(steadyStretches(w, hr, zones).length).toBe(1);
+    const w2 = road.map((v, i) => (i >= 500 && i < 620 ? 300 : v));         // two minutes hard
+    const st = steadyStretches(w2, hr, zones);
+    expect(st.length).toBe(2);
+    expect(st[0][2] + st[0][3]).toBeLessThan(520);
+  });
+  it('still wants four minutes, and pedaling', () => {
+    expect(steadyStretches(road.slice(0, 200), hr.slice(0, 200), zones)).toEqual([]);
+    expect(steadyStretches(road.map(() => 20), hr, zones)).toEqual([]);
   });
 });

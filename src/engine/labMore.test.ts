@@ -55,3 +55,18 @@ describe('fitness gained each week', () => {
     expect(g).toEqual([{ start: '2026-05-04', gain: 7 }, { start: '2026-05-11', gain: 7 }]);
   });
 });
+
+describe('the best of each week or month, for the Records chart', () => {
+  const c = (id: string, date: string, v: number) => ({ id, date, w: [v] });
+  const month = (d: string) => d.slice(0, 7);
+  it('keeps the best of each span and marks the spans in which a record was set', async () => {
+    const { spanBests } = await import('./labMore');
+    const by = spanBests([c('a', '2026-01-05', 200), c('b', '2026-01-20', 210), c('c', '2026-02-03', 205), c('d', '2026-03-02', 220), c('e', '2026-03-20', 215)], 0, month);
+    expect([...by.values()].map((b) => [b.key, b.best, b.record, b.id])).toEqual([['2026-01', 210, false, 'b'], ['2026-02', 205, false, 'c'], ['2026-03', 220, true, 'd']]);
+  });
+  it('a span stays a record when a later ride in it is higher still, and when a lower ride follows', async () => {
+    const { spanBests } = await import('./labMore');
+    const by = spanBests([c('a', '2026-01-05', 200), c('b', '2026-02-01', 210), c('c', '2026-02-10', 230), c('d', '2026-02-20', 190)], 0, month);
+    expect(by.get('2026-02')).toMatchObject({ best: 230, record: true, id: 'c' });
+  });
+});

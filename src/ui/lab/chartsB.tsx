@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useState } from 'preact/hooks';
 import { addDays } from '../../engine/load';
 import { dailyLoad, rollingDays, weekStarts, weekStreak, weeklyZones } from '../../engine/progress';
 import { RECORD_EFFORTS, zoneMix } from '../../engine/progressMore';
@@ -69,7 +69,14 @@ function ZonesPage({ L }: { L: LabData }) {
   const zc = basis === 'breath' ? [C.end, C.thr, C.sprint] : nz > 5 ? ZC : HZC;
   const zname = (z: number) => (basis === 'breath' ? ladder[z].name : `Zone ${z + 1} · ${ZONE_NAMES[z]}`);
   const [at, setAt] = useState<number | null>(null);
-  const [end, setEnd] = useState<number>(weeks.length - 1);
+  // The week the measured weeks end at, kept by its date; none chosen means the newest week. It was kept as a place in
+  // the list, set once when the page opened, so changing the period (or the list growing as rides were read) left the
+  // bracket on whichever week now stood at that place: Todd found it on Aug 9 to Sep 5 without having chosen it
+  // (29 Nov 2026). A new period starts again at the newest week.
+  const [endWeek, setEndWeek] = useState<string | null>(null);
+  useEffect(() => { setEndWeek(null); }, [L.from, L.to]);
+  const endAt = endWeek ? weeks.findIndex((wk) => wk.start === endWeek) : -1, end = endAt >= 0 ? endAt : weeks.length - 1;
+  const setEnd = (k: number) => setEndWeek(k >= weeks.length - 1 ? null : weeks[k]?.start ?? null);
   // The weeks measured (28 Nov 2026): one choice for the whole page. 0 is every week of the period.
   const [span, setSpan] = useState<0 | 1 | 4 | 8>(4);
   const last = span === 0 ? weeks.length - 1 : Math.min(end, weeks.length - 1), first = span === 0 ? 0 : Math.max(0, last - span + 1);
@@ -225,7 +232,7 @@ function ZonesPage({ L }: { L: LabData }) {
             : <p class="lb-note" style="margin:4px 0 0">Nothing was on your calendar for these weeks, so there is no plan to measure against.</p>}
         </div>}
 
-        {hasPower && (zBounds.length ? <ZoneEffort efforts={steady} powerTops={pTopsW} hrTops={hTopsB} ftp={ftp0} ridingSeconds={ridingSec} label={chosenLabel} building={L.building} test={zTests.length ? { name: zTests[zTests.length - 1].name, date: short(zTests[zTests.length - 1].date) } : undefined}><ZoneCheck points={steady} ridingSeconds={ridingSec} rides={steadyRides} boundaries={zBounds} hrTops={hTopsB} ftp={ftp0} tests={zTests} label={chosenLabel} building={L.building}>
+        {hasPower && (zBounds.length ? <ZoneEffort onMore={span !== 0 && chosen.length < weeks.length ? () => setSpan(span === 1 ? 4 : span === 4 ? 8 : 0) : undefined} moreWords={span === 1 ? 'Measure 4 weeks' : span === 4 ? 'Measure 8 weeks' : 'Measure the whole period'} efforts={steady} powerTops={pTopsW} hrTops={hTopsB} ftp={ftp0} ridingSeconds={ridingSec} label={chosenLabel} building={L.building} test={zTests.length ? { name: zTests[zTests.length - 1].name, date: short(zTests[zTests.length - 1].date) } : undefined}><ZoneCheck points={steady} ridingSeconds={ridingSec} rides={steadyRides} boundaries={zBounds} hrTops={hTopsB} ftp={ftp0} tests={zTests} label={chosenLabel} building={L.building}>
             {bNow && pTopsW[1] > 0 && <p>Breathing, from your {short(bNow.date)} test: the first threshold was at {Math.round(bNow.v1)} W and the top of power zone 2 is {Math.round(pTopsW[1])} W ({Math.abs(bNow.v1 - pTopsW[1]) / pTopsW[1] <= 0.05 ? 'they agree' : 'more than 5% apart'}); the second was at {Math.round(bNow.v2)} W and your FTP is {ftp0} W ({Math.abs(bNow.v2 - ftp0) / ftp0 <= 0.05 ? 'they agree' : 'more than 5% apart'}).</p>}
           </ZoneCheck></ZoneEffort>
           : <div class="lc-deep lc-vs"><h3 class="lc-sub">3 · Are my zones right?</h3><p class="lb-note" style="margin:0">This needs your FTP and your threshold heart rate set, in Settings.</p></div>)}
@@ -262,7 +269,7 @@ function ZonesPage({ L }: { L: LabData }) {
         </div>}
       </div>
       <div ref={ref} class="sc">
-        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Riding time in each zone, week by week" style="touch-action:pan-y" onPointerMove={move} onPointerDown={move} onPointerLeave={() => setAt(null)} onClick={() => { if (at != null) setEnd(at); }}>
+        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Riding time in each zone, week by week" style="touch-action:pan-y" onPointerMove={move} onPointerDown={move} onPointerLeave={(e) => { if (e.pointerType !== 'touch') setAt(null); }} onClick={() => { if (at != null) setEnd(at); }}>
           {Array.from({ length: nz }, (_, z) => {
             const y1 = Y(top(z)), y0 = Y(z === 0 ? lo0 : ladder[z].low);
             if (y0 - y1 < 1) return null;

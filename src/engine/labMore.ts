@@ -73,6 +73,26 @@ export function monthlyBests(curves: Array<{ id: string; date: string; w: number
   return out;
 }
 
+export interface SpanBest { key: string; best: number; date: string; id: string; record: boolean }
+/**
+ * The best of each week or month at one length of effort (29 Nov 2026, so the Records chart can follow the period
+ * chosen: weeks for a short period, months for a long one). `keyOf` names the week or month a date falls in. A span is
+ * marked a record when it holds an effort that beat everything before it; the first span of all is not, as with months.
+ */
+export function spanBests(curves: Array<{ id: string; date: string; w: number[] }>, idx: number, keyOf: (date: string) => string): Map<string, SpanBest> {
+  const by = new Map<string, SpanBest>();
+  let top = 0, first: string | undefined;
+  for (const c of [...curves].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))) {
+    const v = c.w[idx] ?? 0;
+    if (!(v > 0)) continue;
+    const key = keyOf(c.date), e = by.get(key);
+    first ??= key;
+    if (!e || v > e.best) by.set(key, { key, best: v, date: c.date, id: c.id, record: e?.record ?? false });
+    if (v > top) { top = v; if (key !== first) by.get(key)!.record = true; }
+  }
+  return by;
+}
+
 /** Fitness gained or lost in each week (Monday's figure against the Monday before), for the weeks ending in the span. */
 export function weeklyGain(series: Fitness[], from: string, to: string, weekStartOf: (d: string) => string): Array<{ start: string; gain: number }> {
   const by = new Map(series.map((f) => [f.date, f.ctl]));

@@ -589,7 +589,8 @@ svg .lc-day { cursor: pointer; }
 .ze-tile-h span, .ze-sm { font-size: 13px; color: var(--ink-2); line-height: 1.45; }
 .ze-big { font-size: 22px; font-weight: 650; }
 .ze-h { font-weight: 650; font-size: 17px; }
-.ze-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; }
+.ze-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 320px)); gap: 14px; }
+.ze-more { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--lc-gold); background: color-mix(in srgb, var(--lc-gold) 8%, transparent); font-size: 14px; }
 .ze-panel { display: block; width: 100%; height: auto; border: 1px solid var(--lc-edge); border-radius: 8px; }
 .ze-mean { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 22px; }
 .ze-mean p { margin: 8px 0 0; font-size: 14.5px; line-height: 1.5; }
@@ -600,3 +601,12 @@ svg .lc-day { cursor: pointer; }
   .ze-how { order: 3; }
 }
 @container deep (max-width: 600px) { .ze-big { font-size: 20px; } }
+
+/* Records: the week or month chosen, with the best at each length in it (29 Nov 2026). */
+.rc-list { display: grid; gap: 2px; }
+.rc-row { display: grid; grid-template-columns: 50px 60px minmax(0, 1fr); align-items: baseline; gap: 8px; padding: 7px 8px; border-radius: 8px; text-decoration: none; color: var(--ink); font-size: 13px; }
+.rc-row span { font-weight: 600; } .rc-row b { text-align: right; font-weight: 650; } .rc-row em { font-style: normal; color: var(--ink-2); } .rc-row em i { font-style: normal; } .rc-row small { color: var(--ink-3); font-size: 12px; white-space: nowrap; }
+a.rc-row[href]:hover { background: color-mix(in srgb, var(--ink-3) 12%, transparent); }
+.rc-row.on { background: color-mix(in srgb, var(--lc-gold) 12%, transparent); }
+.rc-row.none b, .rc-row.none em { color: var(--ink-3); }
+.rc-row.head { font-size: 12px; color: var(--ink-2); padding-bottom: 2px; } .rc-row.head b, .rc-row.head em { font-weight: 600; color: var(--ink-2); }

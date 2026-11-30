@@ -6,7 +6,7 @@ import { CURVE_SECONDS, meanMaxPower } from './progress';
  * heart rate held for every length of effort, and how far heart rate fell in the minute after each hard effort.
  * All of it can be worked out again from the recording, so it is a cache and is not part of a backup.
  */
-export const DETAIL_VERSION = 5;
+export const DETAIL_VERSION = 6;
 /** Time at power: steps of 10 W, the last holding everything from 790 W up. */
 export const BIN_W = 10, BIN_N = 80;
 /** Cadence against power: 44 steps of 2.5 rpm from 30 rpm, 30 steps of 20 W from 0 W; the last of each holds the rest. */
@@ -30,7 +30,8 @@ export const RUN_SMOOTH = 30;
  * Where the rider's zones are not known, the first rule stands in: within `within` of its own level. Stated general
  * rules, written on the page.
  */
-export const STEADY = { smooth: 30, within: 0.05, min: 240, settle: 120, floor: 50, edge: 0.03, lapse: 30 };
+// Three minutes, with the first 90 seconds set aside (Todd, 29 Nov 2026, night): four and two before.
+export const STEADY = { smooth: 30, within: 0.05, min: 180, settle: 90, floor: 50, edge: 0.03, lapse: 30 };
 /**
  * The heart rate through the first minutes of each steady stretch (29 Nov 2026): its average in each `step` seconds,
  * for `seconds` from where the stretch begins, so many stretches can be lined up at their start and averaged.

@@ -50,11 +50,11 @@ export function ZoneEffort({ efforts, powerTops, hrTops, ftp, ridingSeconds, lab
   const worst = [...judged].filter((z) => z.reading === 'off').sort((a, b) => Math.abs(b.outside!) - Math.abs(a.outside!))[0];
   const used = zones.flatMap((z) => z.efforts), rides = new Set(used.map((e) => e.id)).size;
   const share = ridingSeconds > 0 ? Math.min(100, Math.round(used.reduce((t, e) => t + e.len, 0) / ridingSeconds * 100)) : 0;
-  const minutes = Math.round(STEADY.min / 60), skip = Math.round(STEADY.settle / 60), span = Math.round(STEADY_TRACE.seconds / 60);
+  const minutes = Math.round(STEADY.min / 60), skip = STEADY.settle % 60 ? `${STEADY.settle} seconds` : `${STEADY.settle / 60} minutes`, span = Math.round(STEADY_TRACE.seconds / 60);
   const head = <h3 class="lc-sub">3 · Are my zones right? <em>{label}, your average steady effort in each power zone</em></h3>;
   const rules = <div class="zc-rules">
     <p><b>A steady effort</b> is power, averaged over {STEADY.smooth} seconds, that stays in one power zone for {minutes} minutes or more. It may stray {Math.round(STEADY.edge * 100)}% of your FTP past either edge, and a lapse of up to {STEADY.lapse} seconds is let pass.</p>
-    <p><b>Where the heart settles</b> is its average from the {skip === 2 ? 'third' : `${skip + 1}th`} minute of the effort to its end.</p>
+    <p><b>Where the heart settles</b> is its average from {skip} into the effort to its end.</p>
     <p><b>A zone is called off</b> when your heart settles more than {GAP_BEATS} beats outside the heart zone of the same number. Within {GAP_BEATS} beats it is called close. A zone needs {NEAR_COUNT} steady efforts to be judged.</p>
     <p><b>Only efforts that begin in the first {Math.round(EARLY_SECONDS / 60)} minutes</b> of a ride are used, so the upward drift late in long rides does not raise the line.</p>
     <p><b>This is not one ride.</b> Each step is the average of many efforts, lined up at the moment each began. Each began from wherever you were riding before, so the climb is an average of different starts; the level part is the measure.</p>
@@ -130,10 +130,10 @@ export function ZoneEffort({ efforts, powerTops, hrTops, ftp, ridingSeconds, lab
                   {!narrow && h >= 40 && z.watts != null && <text x={x0 + sw / 2} y={yb - h / 2 + 11} text-anchor="middle" dominant-baseline="central" style="font-size:11px;fill:#fff;opacity:.85">{Math.round(z.watts)} W on average</text>}
                   {!narrow && (sw < 170 ? [0, 4, 8] : [0, 2, 4, 6, 8]).filter((m) => m * 60 <= STEADY_TRACE.seconds && (m < 8 || k === n - 1)).map((m) => <text key={m} class="sc-num" x={X(k, m * 60)} y={yb + 15} text-anchor={m ? 'middle' : 'start'}>{m ? (m === 4 && sw < 170 ? '4 min' : m) : sw < 170 ? '0' : '0 min'}</text>)}
                 </g>; })}
-              {!narrow && sw * STEADY.settle / STEADY_TRACE.seconds > 20 && <><text class="sc-num" x={ax + 6} y={top + 14} style="font-weight:650;fill:var(--ink)">First {skip} minutes:</text><text class="sc-num" x={ax + 6} y={top + 27}>settling, not counted</text></>}
+              {!narrow && sw * STEADY.settle / STEADY_TRACE.seconds > 20 && <><text class="sc-num" x={ax + 6} y={top + 14} style="font-weight:650;fill:var(--ink)">First {skip}:</text><text class="sc-num" x={ax + 6} y={top + 27}>settling, not counted</text></>}
             </svg>
           </div>
-          {narrow && <p class="lb-note" style="margin:6px 0 0">Each step is up to {span} minutes. PZ: power zone. HZ: heart-rate zone. Hatched: the first {skip} minutes, and the zones above threshold, are not counted.</p>}
+          {narrow && <p class="lb-note" style="margin:6px 0 0">Each step is up to {span} minutes. PZ: power zone. HZ: heart-rate zone. Hatched: the first {skip}, and the zones above threshold, are not counted.</p>}
         </div>
         <div class="ze-tiles" style={sw < 215 ? '' : `margin-left:${ax}px;margin-right:${nj}px;grid-template-columns:repeat(${n},minmax(0,1fr))`}>
           {zones.map((z) => <div class="ze-tile" key={z.zone}>

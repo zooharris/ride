@@ -174,7 +174,8 @@ p { margin: 0; }
 @media (min-width: 700px) {
   .shell { flex-direction: row; }
   .nav {
-    position: sticky; top: 0; bottom: auto; height: 100dvh; width: var(--rail-w); flex-direction: column;
+    /* One width on every page (29 Nov 2026): it could give up width to a page with wide rows, so on Activities the strip was half as wide and its words did not fit. */
+    position: sticky; top: 0; bottom: auto; height: 100dvh; width: var(--rail-w); flex: 0 0 var(--rail-w); flex-direction: column;
     justify-content: flex-start; padding: 24px 12px; border-top: 0; border-right: 1px solid var(--line);
     background: var(--bg-2); backdrop-filter: none; gap: 2px;
   }
@@ -183,7 +184,7 @@ p { margin: 0; }
   .nav-sep { display: block; height: 1px; background: var(--line); margin: 10px 12px; }
   .brand { display: flex; align-items: center; padding: 4px 12px 24px; }
   .brand { color: var(--ink); }
-  .main { padding: 36px 40px 60px; max-width: 1040px; }
+  .main { padding: 36px 40px 60px; max-width: 1040px; min-width: 0; }
 }
 
 /* page scaffolding */

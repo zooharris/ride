@@ -55,6 +55,7 @@ for (const size of SIZES) {
     await page.setViewportSize({ width: size.w, height: size.h });
     const safe = size.safe ? `:root{${size.safe}}` : '';
     const problems: string[] = [];
+    let menuWidth: number | undefined;
     for (const id of PAGES) {
       await go(page, id);
       if (safe) await page.addStyleTag({ content: safe });
@@ -64,6 +65,9 @@ for (const size of SIZES) {
       // No empty band beside the menu or the page: the first thing on the page begins where the side room ends.
       const band = await page.evaluate(() => { const room = parseFloat(getComputedStyle(document.body).paddingLeft) || 0; const first = Math.min(...Array.from(document.querySelectorAll('.nav, .main')).map((e) => e.getBoundingClientRect().left)); return Math.round(first - room); });
       if (band > 1) problems.push(`${id}: an empty band ${band} wide at the left edge`);
+      // The side menu is the same width on every page, and each of its names fits inside it.
+      const menu = await page.evaluate(() => { const nav = document.querySelector('.nav') as HTMLElement | null; if (!nav || getComputedStyle(nav).position !== 'sticky') return null; const box = nav.getBoundingClientRect(); const out = Array.from(nav.querySelectorAll('a')).filter((a) => { const r = a.getBoundingClientRect(); return r.width > 0 && (a.scrollWidth > a.clientWidth + 1 || r.left < box.left - 1 || r.right > box.right + 1); }).map((a) => (a.textContent ?? '').trim()); return { w: Math.round(box.width), out }; });
+      if (menu) { menuWidth ??= menu.w; if (menu.w !== menuWidth) problems.push(`${id}: the side menu is ${menu.w} wide here and ${menuWidth} on the first page`); if (menu.out.length) problems.push(`${id}: side menu names that do not fit: ${menu.out.join(', ')}`); }
     }
     expect(problems, `${size.name}: things that do not fit`).toEqual([]);
   });

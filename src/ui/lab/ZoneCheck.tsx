@@ -47,10 +47,10 @@ export function ZoneCheck({ points, ridingSeconds, rides, boundaries, hrTops, ft
   const worst = [...checks].filter((c) => c.reading === 'disagree').sort((a, b) => Math.abs(b.gap!) - Math.abs(a.gap!))[0];
   const used = early.reduce((t, p) => t + p.len, 0), lateSec = below.reduce((t, p) => t + (p.at >= EARLY_SECONDS ? p.len : 0), 0);
   const share = (sec: number) => (ridingSeconds > 0 ? Math.min(100, sec / ridingSeconds * 100) : 0);
-  const minutes = Math.round(STEADY.min / 60), settle = Math.round(STEADY.settle / 60) + 1;
+  const minutes = Math.round(STEADY.min / 60), settle = STEADY.settle % 60 ? `${STEADY.settle} seconds` : `${STEADY.settle / 60} minutes`;
   const rules = <div class="zc-rules">
     <p><b>Steady</b> means your power, averaged over {STEADY.smooth} seconds, stays in one power zone for at least {minutes} minutes (it may stray {Math.round(STEADY.edge * 100)}% of your FTP past either edge, and a lapse of up to {STEADY.lapse} seconds is let pass).</p>
-    <p><b>Settled heart rate</b> is the average from the {settle === 3 ? 'third' : `${settle}th`} minute of the stretch to its end.</p>
+    <p><b>Settled heart rate</b> is the average from {settle} into the stretch to its end.</p>
     <p><b>A boundary is called out</b> when the settled heart rate is more than {GAP_BEATS} beats from the boundary set, and at least {NEAR_COUNT} steady stretches lie within a tenth of its watts.</p>
     <p><b>The line</b> is drawn from stretches that begin in the first {Math.round(EARLY_SECONDS / 60)} minutes of a ride, so the upward drift of heart rate late in long rides does not tilt it.</p>
   </div>;

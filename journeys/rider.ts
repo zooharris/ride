@@ -68,9 +68,16 @@ export async function setUp(page: Page, kind: RiderKind): Promise<Session> {
     await page.getByRole('button', { name: 'Start', exact: true }).click();
   } else {
     await page.getByRole('button', { name: 'Connect Intervals.icu' }).click();
-    await page.getByLabel('Athlete ID').fill(kind === 'hr' ? 'i900001' : 'i900002');
-    await page.getByLabel('API key').fill('made-up-key');
-    await page.getByRole('button', { name: 'Connect', exact: true }).click();
+    // On the Apple engine under load a field filled the instant the form appears can lose what was typed, and
+    // Connect stays grey (30 Nov 2026). The fields are filled until the form has taken them, as a rider would retype.
+    const connect = page.getByRole('button', { name: 'Connect', exact: true });
+    for (let go = 0; go < 6; go++) {
+      await page.getByLabel('Athlete ID').fill(kind === 'hr' ? 'i900001' : 'i900002');
+      await page.getByLabel('API key').fill('made-up-key');
+      if (await connect.isEnabled().catch(() => false)) break;
+      await page.waitForTimeout(500);
+    }
+    await connect.click();
     await expect(page.getByRole('heading', { name: 'Your numbers' })).toBeVisible();
     await page.getByRole('button', { name: kind === 'hr' ? 'A heart-rate strap or a watch that reads heart rate' : 'A power meter or smart trainer' }).click();
     // What Intervals.icu doesn't hold, the rider doesn't know.

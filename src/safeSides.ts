@@ -8,10 +8,9 @@
  * (Todd's screenshot of 29 Nov: page starting 62 points in, menu another 60 beyond).
  *
  * The first cure measured the window after the turn and corrected. It worked, but late: the page drew with the band
- * and then stretched, a second step anyone could see. So the answer is now settled before the turn. Whether this is
- * a Safari tab is known when the page loads, and what Safari does there does not change from one turn to the next:
- * the moment the turn is announced, before the new width is even reported, the notch side's allowance is dropped.
- * The measurement still runs once the turn is over, as a check only. If it finds the page running edge to edge after
+ * and then stretched, a second step anyone could see. Acting on the turn's announcement was still a frame late with
+ * the notch on the left. So the sum is now done by the style sheet itself (html.safari-tab in global.css), in the pass
+ * that lays the turned page out. The measurement still runs once the turn is over, as a check only. If it finds the page running edge to edge after
  * all (an older iPhone's Safari), the allowance is put back and that is remembered, so the phone is never guessed
  * wrong twice.
  */
@@ -85,33 +84,33 @@ export function sideReport(): string {
   return `window ${window.innerWidth} by ${window.innerHeight}, screen ${screen.width} by ${screen.height}, turned ${f.angle}°, ${inSafariTab() ? `a Safari tab (${known() ?? 'not yet checked'})` : 'not a Safari tab'}, side room reported ${Math.round(f.envL)} and ${Math.round(f.envR)}, kept ${cs.getPropertyValue('--safe-l').trim() || '0'} and ${cs.getPropertyValue('--safe-r').trim() || '0'}`;
 }
 
-/** Keeps --safe-l and --safe-r right as the phone is turned and the window changes. */
+/**
+ * Sets the side room up. In a Safari tab nothing is done at the turn itself: the style sheet works the notch side out
+ * from the screen's long side (--long) and the window's width, in the same pass that lays the turned page out, so it
+ * is right in the first frame. This only says, once, that the page is in a Safari tab, and checks afterwards that the
+ * phone behaves as expected; one that runs the page edge to edge there is remembered and left to what it reports.
+ */
 export function watchSides(): void {
-  const s = document.documentElement.style, tab = inSafariTab();
-  const put = (l: string | null, r: string | null) => { if (l == null) s.removeProperty('--safe-l'); else s.setProperty('--safe-l', l); if (r == null) s.removeProperty('--safe-r'); else s.setProperty('--safe-r', r); };
-  // The moment the turn is announced: settled from what is already known, with nothing measured.
-  const ahead = () => {
-    const side = sideAhead({ tab, angle: angleNow(), known: known() });
-    if (side) put(side === 'l' ? '0px' : null, side === 'r' ? '0px' : null);
-    else if (tab && known() !== 'edge') put(null, null);
-    else measured();
-  };
-  // By measurement: everywhere but a Safari tab, and a Safari tab found to run edge to edge.
-  const measured = () => { const r = sideRoom(sideFacts()); if (r) put(`${r.l}px`, `${r.r}px`); else put(null, null); };
-  // Once the turn is over: the check. It changes something only where the answer settled ahead was wrong.
-  let timer = 0;
-  const check = () => {
-    if (!tab) { measured(); return; }
-    window.clearTimeout(timer);
-    timer = window.setTimeout(() => {
-      const found = sideFound(sideFacts());
-      if (found && found !== known()) { try { localStorage.setItem(KNOWN, found); } catch { /* private browsing: decided afresh each time */ } ahead(); }
-    }, 600);
-  };
-  ahead();
-  check();
-  window.addEventListener('orientationchange', () => { ahead(); check(); });
-  screen.orientation?.addEventListener?.('change', () => { ahead(); check(); });
-  window.matchMedia?.('(orientation: landscape)').addEventListener?.('change', () => { ahead(); check(); });
-  window.addEventListener('resize', check);
+  const root = document.documentElement, s = root.style, tab = inSafariTab();
+  if (tab) {
+    s.setProperty('--long', `${Math.max(screen.width, screen.height)}px`);
+    root.classList.toggle('safari-tab', known() !== 'edge');
+    let timer = 0;
+    const check = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        const found = sideFound(sideFacts());
+        if (found && found !== known()) { try { localStorage.setItem(KNOWN, found); } catch { /* private browsing: decided afresh each time */ } root.classList.toggle('safari-tab', found !== 'edge'); }
+      }, 600);
+    };
+    check();
+    window.addEventListener('resize', check);
+    window.addEventListener('orientationchange', check);
+    return;
+  }
+  // Anywhere else, by measurement; in the iPhone app and the home-screen web app this changes nothing.
+  const measured = () => { const r = sideRoom(sideFacts()); if (r) { s.setProperty('--safe-l', `${r.l}px`); s.setProperty('--safe-r', `${r.r}px`); } else { s.removeProperty('--safe-l'); s.removeProperty('--safe-r'); } };
+  measured();
+  window.addEventListener('resize', measured);
+  window.addEventListener('orientationchange', measured);
 }

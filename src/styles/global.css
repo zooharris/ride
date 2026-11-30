@@ -2140,6 +2140,15 @@ body.lv-open { overflow: hidden; }
 
 /* An iPhone held sideways (the iPhone and iPad app, and the home-screen web app; 24 Nov 2026): the page and the bottom
    bar keep clear of the notch and the rounded corners. On a computer these insets are zero and nothing moves. */
+/* In a Safari tab on an iPhone held sideways, Safari has already moved the page clear of the notch and still reports
+   it, so the page allowed for it twice. What Safari took is the screen's long side less the window's width, and that
+   is taken off here, in the style itself (29 Nov 2026, night): the browser works it out in the same pass that lays
+   the turned page out, so there is no first frame with the empty band. Doing it from the page's code came a frame or
+   more late, which Todd saw as a second step with the notch on the left. The class and --long are set when the page
+   loads (safeSides.ts). */
+html.safari-tab {
+  --safe-l: max(0px, env(safe-area-inset-left, 0px) - max(0px, var(--long, 0px) - 100vw));
+}
 body { padding-left: var(--safe-l); padding-right: var(--safe-r); }
 @media (max-width: 699px) {
   .nav { padding-left: var(--safe-l); padding-right: var(--safe-r); }

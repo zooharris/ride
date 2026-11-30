@@ -11,6 +11,8 @@ import { knownFtp } from '../../engine/known';
 import { fmtValue, inRange } from '../../engine/measures';
 import { PERIOD_LABEL, readings } from '../../engine/lab';
 import { findWorkout } from '../store';
+import { workoutLinks } from '../../engine/compareRides';
+import type { Family } from '../../engine/types';
 import { weekStart } from '../derived';
 import { go } from '../router';
 import { useWidth } from '../useWidth';
@@ -343,12 +345,18 @@ export const zonesChart: LabChart = {
 // ---------- the year in days ----------
 
 interface YearDay { date: string; tss: number; names: string[]; rides: Ride[]; kind?: Kind; seconds: number }
+/** The family of the library workout the calendar ties a ride to, if it ties it to one. */
+function familyLookup(L: LabData): (r: Ride) => Family | undefined {
+  const links = workoutLinks(L.data.planned);
+  return (r) => { const w = links.get(r.id); return w ? findWorkout(L.data.mine, w)?.family : undefined; };
+}
 function yearDays(L: LabData) {
+  const familyOf = familyLookup(L);
   const by = new Map<string, Ride[]>();
   for (const r of L.rides) { if (r.notTraining) continue; const l = by.get(r.date) ?? []; l.push(r); by.set(r.date, l); }
   const start = weekStart(addDays(L.t, -364));
   const days: YearDay[] = [];
-  for (let d = start; d <= L.t; d = addDays(d, 1)) { const l = by.get(d) ?? []; days.push({ date: d, tss: l.reduce((a, r) => a + (r.tss ?? 0), 0), names: l.map((r) => r.name), rides: l, kind: dayKindName(l), seconds: l.reduce((a, r) => a + r.seconds, 0) }); }
+  for (let d = start; d <= L.t; d = addDays(d, 1)) { const l = by.get(d) ?? []; days.push({ date: d, tss: l.reduce((a, r) => a + (r.tss ?? 0), 0), names: l.map((r) => r.name), rides: l, kind: dayKindName(l, familyOf), seconds: l.reduce((a, r) => a + r.seconds, 0) }); }
   return { days, start };
 }
 /** Four levels of a day's load, against the rider's own days: the quarters of their training days' loads. */
@@ -367,7 +375,8 @@ const dayFill = (x: YearDay, lv: number[], by: 'kind' | 'load') => {
 };
 
 function YearPage({ L }: { L: LabData }) {
-  const { days, start } = useMemo(() => yearDays(L), [L.rides, L.t]);
+  const { days, start } = useMemo(() => yearDays(L), [L.rides, L.t, L.data.planned]);
+  const familyOf = useMemo(() => familyLookup(L), [L.data.planned]);
   const lv = useMemo(() => levels(days.map((d) => d.tss)), [days]);
   const [at, setAt] = useState<string | null>(null);
   const [by, setBy] = useState<'kind' | 'load'>('kind');
@@ -382,7 +391,7 @@ function YearPage({ L }: { L: LabData }) {
   let bestRun = 0, run = 0;
   for (let w = start; w <= L.t; w = addDays(w, 7)) { if (byWeek.get(w)) { run++; bestRun = Math.max(bestRun, run); } else run = 0; }
   // Hours in each week, by the kind of each session.
-  const weeks = useMemo(() => Array.from({ length: cols }, (_, c) => { const h: Partial<Record<Kind, number>> = {}; for (const x of days.slice(c * 7, c * 7 + 7)) for (const r of x.rides) { const k = sessionKind(r); h[k] = (h[k] ?? 0) + r.seconds / 3600; } return h; }), [days, cols]);
+  const weeks = useMemo(() => Array.from({ length: cols }, (_, c) => { const h: Partial<Record<Kind, number>> = {}; for (const x of days.slice(c * 7, c * 7 + 7)) for (const r of x.rides) { const k = sessionKind(r, familyOf(r)); h[k] = (h[k] ?? 0) + r.seconds / 3600; } return h; }), [days, cols]);
   const weekTotal = (h: Partial<Record<Kind, number>>) => Object.values(h).reduce((a, b) => a + (b ?? 0), 0);
   const maxWeek = Math.max(1, ...weeks.map(weekTotal));
   const used = KIND_ORDER.filter((k) => days.some((x) => x.kind === k) || weeks.some((h) => h[k]));
@@ -416,7 +425,7 @@ function YearPage({ L }: { L: LabData }) {
         {by === 'kind' ? <Legend items={used.map((k) => ({ name: KIND_NAME[k], color: KIND_C[k], kind: 'block' as const }))} />
           : <div class="sc-legend" style="margin:0"><span>Lightest</span>{[1, 2, 3, 4].map((k) => <i key={k} class="sc-key" style={`background:${C.gold};opacity:${LEVEL_O[k]}`} />)}<span>Heaviest quarter of your days</span></div>}
       </div>}
-      how={<>Each small square is a day; each column a week, with the newest on the right. The color is the kind of training that day, and the brighter the square, the heavier the day against your own training days. Beneath, each bar is that week’s hours, split by kind. A ride is named for the hardest work it was really about: {KIND_MINUTES.sprint} minutes above VO2max and {Math.round(KIND_SHARE.sprint * 100)}% of the ride, {KIND_MINUTES.vo2} minutes and {Math.round(KIND_SHARE.vo2 * 100)}% at VO2max, {KIND_MINUTES.threshold} and {Math.round(KIND_SHARE.threshold * 100)}% at threshold, or {KIND_MINUTES.tempo} and {Math.round(KIND_SHARE.tempo * 100)}% at tempo; otherwise endurance, or recovery when short and easy. Surges gathered over a long road ride do not make it a sprint day. Run a finger over a square to read the day; press it to open it.</>}
+      how={<>Each small square is a day; each column a week, with the newest on the right. The color is the kind of training that day, and the brighter the square, the heavier the day against your own training days. Beneath, each bar is that week’s hours, split by kind. A ride your calendar ties to a workout is the kind that workout is. Any other ride is named for where its work mostly was: the hardest kind that was a real part of it, which means {KIND_MINUTES.sprint} minutes and {Math.round(KIND_SHARE.sprint * 100)}% of the ride above VO2max, {KIND_MINUTES.vo2} minutes and {Math.round(KIND_SHARE.vo2 * 1000) / 10}% at VO2max, {KIND_MINUTES.threshold} and {Math.round(KIND_SHARE.threshold * 100)}% at threshold, or {KIND_MINUTES.tempo} and {Math.round(KIND_SHARE.tempo * 100)}% at tempo; otherwise endurance, or recovery when short and easy. A few minutes of hard starts and hills in a long ride do not make it a sprint day. Run a finger over a square to read the day; press it to open it.</>}
       plain={<>Look for columns with no color at all (weeks off) and for runs of bright squares with no dim ones between (little recovery). A steady scatter, mostly blue with a few warmer squares each week, is what consistent training looks like.</>}
       table={{ name: `The year in days to ${L.t}`, head: ['Date', 'Kind', 'Stress (TSS)', 'Hours', 'Activities'], rows: days.filter((x) => x.names.length).map((x) => [x.date, KIND_NAME[x.kind ?? 'other'], Math.round(x.tss), (x.seconds / 3600).toFixed(2), x.names.join('; ')]).reverse() }}
       question={{ id: 'enough', ask: 'Am I riding enough, and regularly?' }}

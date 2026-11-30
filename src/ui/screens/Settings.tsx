@@ -1,3 +1,4 @@
+import { activitySources } from '../../sync/keeper';
 import { PlayerSettings } from '../PlayerSettings';
 import { NumberBox } from '../NumberBox';
 import { Fold } from '../Fold';
@@ -660,15 +661,18 @@ function HistoryLoader() {
   const [cov, setCov] = useState<{ from?: string; wellnessFrom?: string; activities: number } | null>(null);
   const [prog, setProg] = useState<{ done: number; total: number } | null>(null);
   const [custom, setCustom] = useState('');
-  const refresh = () => historyCoverage().then(setCov);
-  useEffect(() => { refresh(); }, []);
+  const [src, setSrc] = useState<{ garmin: number; files: number; service: number } | null>(null);
+  const refresh = () => { void historyCoverage().then(setCov); void activitySources().then(setSrc); };
+  // Counted again every few seconds while this is open (30 Nov 2026): an import from Garmin or from files, or the
+  // keeping in the background, adds activities while the rider watches, and the line used to stay as it was on opening.
+  useEffect(() => { refresh(); const id = setInterval(refresh, 4000); return () => clearInterval(id); }, []);
   const t = today();
   async function load(back: string) {
     setProg({ done: 0, total: 1 });
     try {
       const r = await loadHistory(back, (done, total) => setProg({ done, total }));
       notify();
-      toast({ ok: true, text: r.activities || r.wellness ? `Loaded ${r.activities} more activities and ${r.wellness} more days of wellness.` : 'Nothing new: this device already has everything Intervals.icu holds for that span. If a history import from your device’s maker is still running there, try again once it has finished.' });
+      toast({ ok: true, text: r.activities || r.wellness ? `Loaded ${r.activities} more activities and ${r.wellness} more days of wellness.` : 'Nothing new: this device already has everything Intervals.icu holds for that span. Intervals.icu may hold less than your device’s maker does: older activities can be brought straight from Garmin with your personal key, below.' });
     } catch (e) {
       toast({ ok: false, text: `Stopped part-way: ${(e as Error).message} What arrived is kept; try again to continue.` });
     } finally { setProg(null); refresh(); }
@@ -681,9 +685,9 @@ function HistoryLoader() {
     : cov?.from ? `${cov.activities} activities, back to ${fmtDate(cov.from, { month: 'short', year: 'numeric' })}` : 'Nothing synced yet';
   return (
     <Fold title="History" summary={summary}>
-      <p class="muted small" style="margin:4px 0 12px;max-width:70ch">The first sync brings the last 120 days; every sync after that brings the last two weeks. Load older history for the long ranges in the Lab, a fuller power curve, and a fitness number built on your whole record. It only adds what this device does not have, so it is safe to run again, for example after importing older history into Intervals.icu. <b>Your other devices follow</b>: load history on one and the rest load back to the same date on their own the next time they open, so fitness, readiness and the plan's suggestions are the same everywhere.</p>
+      <p class="muted small" style="margin:4px 0 12px;max-width:70ch">The first sync brings the last 120 days; every sync after that brings the last two weeks. Load older history for the long ranges in the Lab, a fuller power curve, and a fitness number built on your whole record. It only adds what this device does not have, so it is safe to run again, for example after importing older history into Intervals.icu. <b>Your other devices follow</b>: load history from Intervals.icu on one and the rest load back to the same date on their own the next time they open, so fitness, readiness and the plan's suggestions are the same everywhere. Activities brought straight from Garmin, or from files, are on the device that brought them only: bring them on each device.</p>
       <div class="panel">
-        <p class="small" style="margin-bottom:10px">{cov?.from ? <>This device has <b>{cov.activities}</b> activities, back to <b>{fmtDate(cov.from, { month: 'long', day: 'numeric', year: 'numeric' })}</b>{cov.wellnessFrom ? <>, and wellness (sleep, HRV, resting heart rate) back to <b>{fmtDate(cov.wellnessFrom, { month: 'long', day: 'numeric', year: 'numeric' })}</b></> : ''}.</> : 'Nothing synced yet. Press Sync on Today first.'}</p>
+        <p class="small" style="margin-bottom:10px">{cov?.from ? <>This device has <b>{cov.activities}</b> activities, back to <b>{fmtDate(cov.from, { month: 'long', day: 'numeric', year: 'numeric' })}</b>{cov.wellnessFrom ? <>, and wellness (sleep, HRV, resting heart rate) back to <b>{fmtDate(cov.wellnessFrom, { month: 'long', day: 'numeric', year: 'numeric' })}</b></> : ''}.</> : 'Nothing synced yet. Press Sync on Today first.'}{cov?.from && src && (src.garmin > 0 || src.files > 0) ? <> Of the activities, <b>{src.service}</b> came from Intervals.icu{src.garmin ? <>, <b>{src.garmin}</b> straight from Garmin</> : null}{src.files ? <>, <b>{src.files}</b> from files you added</> : null}.</> : null}</p>
         <div class="row wrap" style="gap:8px">
           <button class="btn sm" disabled={busy || !cov?.from} onClick={() => load(addDays(t, -365))}>Back one year</button>
           <button class="btn sm" disabled={busy || !cov?.from} onClick={() => load(addDays(t, -730))}>Back two years</button>
@@ -731,7 +735,7 @@ function KeepingLine() {
     <div class="keeping" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
       <p class="small" style="margin:0 0 4px"><b>Kept on this device</b>, in case Intervals.icu stops passing on Garmin's detail</p>
       <p class="small muted" style="margin:0">
-        {k.from ? <>Your whole history, back to <b>{fmtDate(k.from, { month: 'long', day: 'numeric', year: 'numeric' })}</b>. </> : 'Your whole history, once it has been found. '}
+        {k.from ? <>Everything Intervals.icu holds for you, which starts on <b>{fmtDate(k.from, { month: 'long', day: 'numeric', year: 'numeric' })}</b> (its first activity or day of wellness, whichever is earlier), with anything you have brought from Garmin or from files. </> : 'Everything Intervals.icu holds for you, once its start has been found. '}
         Original files: <b>{k.kept}</b> of <b>{k.total}</b> activities{k.kept ? ` (${mb(k.bytes)})` : ''}{k.none ? `; ${k.none} have no file at Intervals.icu (entered by hand, or shared only by another service)` : ''}.
       </p>
       {doing && <p class="faint small" style="margin:4px 0 0">{doing}</p>}

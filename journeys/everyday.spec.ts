@@ -218,3 +218,28 @@ test('after an update, the notice says how much changed and keeps the list behin
   await page.reload();
   await expect(page.getByRole('dialog', { name: /What's new/ })).toHaveCount(0);
 });
+
+test('an activity that arrives from Intervals.icu without its detail: Today says so once, with why and what to do', async ({ page }, info) => {
+  const s = await setUp(page, 'power');
+  // The entry as Intervals.icu sends one it may not pass on: the fact of it and when it began, nothing else.
+  const d = new Date(); d.setDate(d.getDate() - 1);
+  const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  s.ledger.extra = [{ id: 'i-empty-1', start_date_local: `${day}T08:00:00`, source: 'GARMIN_CONNECT', _note: 'not available via the API' }];
+  await page.getByRole('button', { name: /^Sync/ }).first().click();
+  const note = page.getByRole('status').filter({ hasText: 'arrived without its detail' });
+  await expect(note).toBeVisible();
+  await expect(note).toContainText('Garmin now limits what Intervals.icu may pass on');
+  await expect(note).toContainText('fitness, load and readiness do not count it');
+  // In a browser there is no Garmin key to use: the way round is the original file.
+  await expect(note.getByRole('link', { name: 'Add activity files in Settings' })).toBeVisible();
+  await looksRight(s, info, 'Today, an activity arrived without its detail');
+  // The list says so too, where its length would be.
+  await go(page, '#/rides');
+  await expect(page.locator('.cal-item.act').filter({ hasText: 'detail missing' }).first()).toBeVisible();
+  // Said once: dismissed, it does not come back for the same activity.
+  await go(page, '#/today');
+  await note.getByRole('button', { name: 'Dismiss' }).click();
+  await expect(note).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText('arrived without its detail')).toHaveCount(0);
+});

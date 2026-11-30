@@ -13,6 +13,8 @@ import { weekStart } from '../derived';
 import { C, HZC } from './look';
 import { differences, firstPair, improvement, improvementWords, nominees, pairKind, repeatGroups, sortedFor, workoutLinks, type RepeatGroup } from '../../engine/compareRides';
 import { findWorkout } from '../store';
+import { improved } from '../../engine/improved';
+import { ImprovedPage } from './Improved';
 import { ridePowerZones } from '../../engine/zones';
 import { knownFtp } from '../../engine/known';
 import { PedalMap, type PedalRead } from './PedalMap';
@@ -322,7 +324,7 @@ const effortOf = (r: Ride) => r.normalizedPower || r.averagePower || 0;
  * the rides the app puts forward for it; it shows every attempt in order, and lays any two over each other. It looks
  * across all the rider's history: the period above does not narrow it.
  */
-function ComparePage({ L }: { L: LabData }) {
+export function RepeatsPanel({ L }: { L: LabData }) {
   const rides = useMemo(() => allRides(L), [L.rides]);
   const links = useMemo(() => workoutLinks(L.data.planned), [L.data.planned]);
   const groups = useMemo(() => repeatGroups(rides, links), [rides, links]);
@@ -436,16 +438,16 @@ function ComparePage({ L }: { L: LabData }) {
         {attempts.some((r) => r.averageHr) && <Scope title="Heart rate · each attempt" label="Average heart rate of each attempt, in order" height={150} x0={0} x1={attempts.length - 1} xTicks={attempts.map((r, i) => [i, short(r.date)] as [number, string]).filter((_, i) => attempts.length <= 8 || i % Math.ceil(attempts.length / 8) === 0)} yUnit="bpm" series={[{ name: 'Heart rate', kind: 'line', pts: attempts.filter((r) => r.averageHr).map((r) => [attempts.indexOf(r), r.averageHr!] as [number, number]), color: C.sprint, width: 2.2, glow: true }, { name: 'Heart rate', kind: 'dots', pts: attempts.filter((r) => r.averageHr).map((r) => [attempts.indexOf(r), r.averageHr!] as [number, number]), color: C.sprint, width: 3 }]} />}
       </div>
       <div class="zn-table"><table>
-        <thead><tr><th>Date</th><th>Ride</th><th class="r">Length</th><th class="r">Power</th><th class="r">Heart rate</th><th class="r">Watts per beat</th><th class="r">Lay over</th></tr></thead>
+        <thead><tr><th>Date</th><th>Ride</th><th class="r">Length</th><th class="r">Power</th><th class="r">Heart rate</th><th class="r">Watts per beat</th><th class="r">Display</th></tr></thead>
         <tbody>{(allRows || attempts.length <= 12 ? attempts : attempts.slice(-12)).map((r) => <tr key={r.id}><td>{short(r.date)}{r.date.slice(0, 4) !== L.t.slice(0, 4) ? ` ${r.date.slice(0, 4)}` : ''}</td><td><a href={`#/rides/${r.id}`}>{r.name}</a></td><td class="r num">{hm((r.movingSeconds ?? r.seconds) / 3600)}</td><td class="r num"><b>{effortOf(r) ? `${Math.round(effortOf(r))} W` : '–'}</b></td><td class="r num">{r.averageHr ? `${Math.round(r.averageHr)} bpm` : '–'}</td><td class="r num">{wpb(r) ? wpb(r)!.toFixed(2) : '–'}</td>
-          <td class="r"><button class={`btn sm${ids.includes(r.id) ? ' primary' : ' quiet'}`} aria-pressed={ids.includes(r.id)} onClick={() => lay(r.id)}>{ids.includes(r.id) ? 'Shown below' : 'Lay over'}</button></td></tr>)}</tbody>
+          <td class="r"><button class={`btn sm${ids.includes(r.id) ? ' primary' : ' quiet'}`} aria-pressed={ids.includes(r.id)} onClick={() => lay(r.id)}>{ids.includes(r.id) ? 'Shown below' : 'Display'}</button></td></tr>)}</tbody>
       </table></div>
       {attempts.length > 12 && <p style="margin:0"><button class="btn sm quiet" onClick={() => setAllRows(!allRows)}>{allRows ? 'Show the newest 12' : `Show all ${attempts.length}`}</button>{!allRows && <span class="lb-note"> The newest 12 are listed; the charts above show every one.</span>}</p>}
-      <p class="lb-note" style="margin:0">Power is normalized power where the ride has it, else average power. Watts per beat is that power over average heart rate: rising across attempts of the same work is fitness. Two attempts are laid over each other below; press Lay over on another to swap it in.</p>
+      <p class="lb-note" style="margin:0">Power is normalized power where the ride has it, else average power. Watts per beat is that power over average heart rate: rising across attempts of the same work is fitness. Two attempts are displayed over each other below; press Display on another to swap it in.</p>
     </div>}
 
     <ChartShell
-      context={<>Two attempts, laid over each other</>}
+      context={<>Two efforts, displayed over each other</>}
       lead={a && b ? <>{kind === 'same' ? <>The same workout{workoutName ? <>, <b>{workoutName}</b></> : null}, {plural(Math.abs(dayN(a.date, b.date)), 'day')} apart</> : kind === 'alike' ? <>Two rides alike in place, length and effort, {plural(Math.abs(dayN(a.date, b.date)), 'day')} apart</> : <>Two different rides, {short(a.date)} and {short(b.date)} ({differ.join('; ')})</>}{dW != null ? <>: average power {Math.abs(dW) < 1.5 ? 'the same' : `${Math.round(Math.abs(dW))} W ${dW > 0 ? 'higher' : 'lower'}`} the second time</> : null}{dH != null ? <>{dW != null ? ', ' : ': '}average heart rate <b>{Math.abs(dH) < 1 ? 'the same' : `${Math.round(Math.abs(dH))} beats ${dH > 0 ? 'higher' : 'lower'}`}</b></> : null}.</> : <>Choose two rides.</>}
       readout={<>
         <div class="lc-when">{at != null ? `${at} minutes in` : 'The whole of each ride'}</div>
@@ -458,7 +460,7 @@ function ComparePage({ L }: { L: LabData }) {
         {missing && <p>A ride here has no recording that could be read, so only its totals can be compared.</p>}
       </>}
       legend={<><Legend items={[{ name: a ? `${short(a.date)} · ${a.name}` : 'First', color: C.grey }, { name: b ? `${short(b.date)} · ${b.name}` : 'Second', color: C.gold }, ...(saved.length ? [{ name: 'Heartbeats saved', color: C.good, kind: 'block' as const }] : [])]} /><div class="lc-picks">{pick(0)}{pick(1)}</div></>}
-      how={<>Two rides laid over each other from their starts, averaged over each half-minute so they can be read. The gray line is the first ride chosen, the colored line the second. Power is above, heart rate below, and beneath them the beats a minute the later ride ran under the earlier: green where it cost fewer, orange where more. Run a finger across to read both at any minute.</>}
+      how={<>Two rides displayed over each other from their starts, averaged over each half-minute so they can be read. The gray line is the first ride chosen, the colored line the second. Power is above, heart rate below, and beneath them the beats a minute the later ride ran under the earlier: green where it cost fewer, orange where more. Run a finger across to read both at any minute.</>}
       plain={<>When the power lines sit together and the colored heart-rate line sits under the gray one, the same work cost your heart less the second time. That is fitness you can see. It is a fair comparison only for rides done the same way: the same workout, indoors, is best.{kind === 'different' ? ' These two were not ridden alike, so no beats saved are worked out for them.' : ''} Rides are never matched by name: a bike computer names every ride from one town alike.</>}
       question={{ id: 'fitter', ask: 'Am I getting fitter?' }}
     >
@@ -477,21 +479,19 @@ function ComparePage({ L }: { L: LabData }) {
 }
 
 export const compareChart: LabChart = {
-  id: 'compare', name: 'Have I improved?', about: 'The things you have done more than once, every attempt in order, and any two laid over each other.', question: 'fitter', words: 'compare two rides same workout repeat overlay against earlier comparable',
-  ownPeriod: true,
+  id: 'compare', name: 'Have I improved?', about: 'A plain answer for the period you choose against the one before it, on four kinds of evidence: the power you hold, what the same work costs, how you last, and the same thing done again.', question: 'fitter', words: 'compare two rides same workout repeat overlay against earlier comparable improved better fitter progress',
   ready: (L) => {
     const n = L.rides.filter((r) => r.sport === 'ride' && (r.averageHr || r.averagePower)).length;
     return n >= 2 ? { state: 'ok' } : n ? { state: 'some', so: 'Your data so far: 1 of the 2 rides a comparison needs' } : { state: 'none', why: 'Needs two rides with power or heart rate' };
   },
   tile: (L) => {
-    const rides = allRides(L), links = workoutLinks(L.data.planned), fp = firstPair(rides, links), pair = fp?.ids;
-    const a = pair && rides.find((r) => r.id === pair[0]), b = pair && rides.find((r) => r.id === pair[1]);
-    // The rides that go with the newer one of the pair: the same workout, or alike. Never by name.
-    const same = b && fp?.kind !== 'different' ? rides.filter((r) => r.id === b.id || pairKind(r, b, links) === fp!.kind) : [];
-    const dH = a?.averageHr && b?.averageHr ? b.averageHr - a.averageHr : undefined;
-    return { mini: <Mini label={same.length ? 'Average heart rate each time you rode this workout, or a ride like it' : 'Nothing alike to compare yet'} lines={[{ vals: same.map((r) => r.averageHr ?? null), color: C.gold, width: 1.8 }]} />,
-      figure: dH != null && fp?.kind !== 'different' ? `${sg(dH)} bpm` : undefined, label: a && b ? `${fp?.kind === 'same' ? 'the same workout' : fp?.kind === 'alike' ? 'two rides alike' : 'two different rides'}: ${short(a.date)} against ${short(b.date)}` : 'fewer than two rides' };
+    const R = improved(L.rides, L.curves, workoutLinks(L.data.planned), L.from, L.to, L.earliest);
+    const judged = R.lines.filter((l) => l.reading !== 'few');
+    const score = (r: string) => (r === 'up' ? 1 : r === 'down' ? -1 : 0);
+    return { mini: <Mini label="Each kind of evidence: above the line improved, below it slipped" lines={[{ vals: R.lines.map((l) => (l.reading === 'few' ? null : score(l.reading))), color: C.gold, width: 1.8 }]} />,
+      figure: R.verdict === 'yes' ? 'Yes' : R.verdict === 'no' ? 'No' : R.verdict === 'part' ? 'In part' : R.verdict === 'same' ? 'The same' : undefined,
+      label: judged.length ? `${periodWords(L)} against the same time before, on ${plural(judged.length, 'kind')} of evidence` : 'not enough like-for-like riding to judge yet' };
   },
-  Page: ComparePage,
+  Page: ImprovedPage,
 };
 

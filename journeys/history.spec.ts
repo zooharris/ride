@@ -14,7 +14,7 @@ test('the whole history kept; an activity with no detail shown from its kept fil
   const keeping = page.locator('.keeping');
   await expect(keeping).toContainText('Kept on this device');
   // The keeping starts a little after the sync and works through the files one at a time.
-  await expect(keeping).toContainText(/Your whole history, back to/, { timeout: 60_000 });
+  await expect(keeping).toContainText(/Everything Intervals\.icu holds for you, which starts on/, { timeout: 60_000 });
   await expect(keeping).toContainText(/Original files: [1-9]\d* of/, { timeout: 60_000 });
   await looksRight(s, info, 'Settings, kept on this device');
   // The evening walk came back with no detail, but its file was kept: its recording is shown from it.

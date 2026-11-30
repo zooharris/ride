@@ -637,3 +637,55 @@ button.rk-row:hover { background: color-mix(in srgb, var(--ink-3) 10%, transpare
 /* "How to read this", closed until asked for (30 Nov 2026). */
 .lc-howto { display: grid; gap: 8px; justify-items: start; }
 .lc-howto .lc-how { grid-template-columns: 1fr; justify-self: stretch; }
+
+/* "Have I improved?", answered (30 Nov 2026): the verdict, four kinds of evidence, each line's chart. */
+.hv { display: flex; flex-direction: column; gap: 12px; }
+.hv-two { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.hv-list { display: grid; }
+.hv-row { display: grid; grid-template-columns: minmax(0, 1fr) 62px 62px 116px auto; align-items: center; gap: 0 12px; padding: 12px 10px; border: 0; border-top: 1px solid var(--lc-edge); border-radius: 10px; background: none; color: inherit; font: inherit; text-align: left; width: 100%; cursor: pointer; }
+.hv-row.head { cursor: default; border-top: 0; padding: 0 10px 4px; font-size: 11.5px; color: var(--ink-2); } .hv-row.head b { font-weight: 600; text-align: right; }
+.hv-row.on { background: color-mix(in srgb, var(--lc-gold) 13%, transparent); }
+button.hv-row:hover { background: color-mix(in srgb, var(--ink-3) 10%, transparent); } button.hv-row.on:hover { background: color-mix(in srgb, var(--lc-gold) 17%, transparent); }
+.hv-n { font-size: 15.5px; font-weight: 650; line-height: 1.25; min-width: 0; } .hv-n small { display: block; font-weight: 400; font-size: 12.5px; color: var(--ink-2); margin-top: 2px; line-height: 1.35; } .hv-n em { display: block; font-style: normal; font-weight: 400; font-size: 11.5px; color: var(--ink-2); margin-top: 5px; }
+.hv-v { text-align: right; line-height: 1.25; min-width: 0; } .hv-v b { font-size: 15.5px; font-weight: 650; white-space: nowrap; } .hv-v small { display: block; font-size: 10.5px; color: var(--ink-2); margin-top: 2px; white-space: nowrap; }
+.hv-v.none { grid-column: span 3; }
+.hv-c { text-align: right; white-space: nowrap; }
+.hv-chip { display: inline-block; padding: 5px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 650; white-space: nowrap; background: color-mix(in srgb, var(--ink-3) 16%, transparent); color: var(--ink-2); }
+.hv-chip.up { background: color-mix(in srgb, var(--lc-good) 18%, transparent); color: var(--lc-good); }
+.hv-chip.down { background: color-mix(in srgb, var(--lc-watch) 18%, transparent); color: var(--lc-watch); }
+.hv-chip.mixed { background: color-mix(in srgb, var(--lc-gold) 18%, transparent); color: var(--lc-gold); }
+.hv-chip.few { background: none; border: 1px dashed var(--ink-3); }
+.hv-mini { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 7px; } .hv-mini span { font-size: 11.5px; font-weight: 400; padding: 3px 8px; border-radius: 7px; background: color-mix(in srgb, var(--ink-3) 12%, transparent); color: var(--ink-2); white-space: nowrap; } .hv-mini b { font-weight: 650; color: var(--ink); }
+.hv-side { display: grid; gap: 8px; min-width: 0; border: 1px solid var(--lc-edge); border-radius: 14px; padding: 14px; }
+.hv-hh { display: flex; justify-content: space-between; align-items: center; gap: 8px; } .hv-hh > b { font-size: 17px; font-weight: 650; }
+.hv-key { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--ink-2); } .hv-key i { display: inline-block; width: 18px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+.hv-keynote { margin: 0; font-size: 11.5px; color: var(--ink-2); }
+.hv-read { border: 1px solid var(--lc-edge); border-radius: 12px; padding: 9px 12px; display: grid; gap: 2px; } .hv-read b { font-size: 14.5px; } .hv-read span { font-size: 12.5px; color: var(--ink-2); line-height: 1.4; }
+.hv-btns { display: flex; flex-wrap: wrap; gap: 7px; } .hv-btns .btn { border-color: var(--line-2, var(--line)); background: var(--lc-card); color: var(--ink); }
+.hv-rides { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; flex: 1 1 100%; font-size: 13px; max-height: 220px; overflow: auto; }
+.hv-groups { list-style: none; margin: 0; padding: 0; display: grid; } .hv-groups li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 2px; border-top: 1px solid var(--lc-edge); } .hv-groups li:first-child { border-top: 0; }
+.hv-groups b { display: block; font-size: 13.5px; font-weight: 650; } .hv-groups small { font-size: 11.5px; color: var(--ink-2); } .hv-groups em { font-style: normal; font-weight: 650; font-size: 14px; white-space: nowrap; }
+/* An upright phone: each kind of evidence is a card that opens where it is. */
+.hv-cards { display: grid; gap: 9px; }
+.hv-card { border: 1px solid var(--line-2, var(--line)); border-radius: 12px; background: var(--lc-card); padding: 11px 11px 0; min-width: 0; }
+.hv-card.on { border-color: var(--lc-gold); box-shadow: 0 0 0 1px var(--lc-gold); }
+.hv-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; } .hv-top > b { font-size: 15px; font-weight: 650; line-height: 1.2; } .hv-top .hv-chip { font-size: 11.5px; padding: 4px 9px; }
+.hv-sub { margin: 2px 0 0; font-size: 12px; color: var(--ink-2); line-height: 1.35; }
+.hv-nums { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-top: 7px; } .hv-nums b { font-size: 15.5px; font-weight: 650; } .hv-nums i { font-style: normal; color: var(--ink-3); } .hv-nums em { font-style: normal; font-weight: 650; font-size: 14px; }
+.hv-cb { margin: 2px 0 0; font-size: 11px; color: var(--ink-2); line-height: 1.35; }
+.hv-in { display: grid; gap: 8px; margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--lc-edge); min-width: 0; }
+.hv-in .hv-btns { flex-direction: column; } .hv-in .hv-btns .btn { width: 100%; min-height: 40px; }
+.hv-act { display: flex; justify-content: space-between; align-items: center; width: calc(100% + 22px); margin: 10px -11px 0; padding: 10px 11px; min-height: 44px; border: 0; border-top: 1px solid var(--lc-edge); border-radius: 0 0 11px 11px; background: color-mix(in srgb, var(--lc-gold) 7%, transparent); color: var(--accent); font: inherit; font-size: 13.5px; font-weight: 650; cursor: pointer; text-align: left; }
+.hv-act span { font-size: 15px; }
+.hv-repeats { display: grid; gap: var(--lc-gap, 14px); scroll-margin-top: 70px; }
+/* A phone on its side: short, so the lines and the chart are closer set and both fit the screen. */
+@media (max-height: 540px) and (min-width: 700px) {
+  .hv { gap: 7px; } .lc-deep.hv { padding: 10px 14px; } .hv .lc-lead { font-size: 15px; } .hv .lc-ctx { display: none; }
+  .hv-two { gap: 12px; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); }
+  .hv-row { padding: 5px 6px; gap: 0 8px; grid-template-columns: minmax(0, 1fr) auto auto; } .hv-row.head { display: none; }
+  .hv-n { font-size: 12.5px; } .hv-n small, .hv-n em, .hv-mini { display: none; }
+  .hv-row .hv-v:nth-of-type(2), .hv-row .hv-v:nth-of-type(3) { display: none; }
+  .hv-v b { font-size: 13px; } .hv-v.none { grid-column: auto; } .hv-chip { font-size: 10.5px; padding: 3px 8px; }
+  .hv-side { padding: 8px 12px; gap: 4px; } .hv-hh > b { font-size: 15px; } .hv-keynote { display: none; } .hv-key { font-size: 11px; }
+  .hv-read { padding: 5px 10px; } .hv-read b { font-size: 13.5px; } .hv-read span { display: none; } .hv-side .hv-btns { display: none; }
+}

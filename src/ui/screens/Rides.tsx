@@ -1,3 +1,4 @@
+import { arrivedEmpty } from '../../engine/emptyArrivals';
 import { nominees, workoutLinks } from '../../engine/compareRides';
 import { breathPowerVersion } from '../../library/breathSend';
 import { useBreathTable } from '../SendButton';
@@ -90,7 +91,8 @@ function RideList({ data, mph }: { data: AppData; mph: (ms?: number) => string }
   const [showAll, setShowAll] = useState(q0.get('all') === '1');
   useUrlSync({ v: view === 'month' ? 'month' : undefined, m: month !== monthOf(today()) ? month : undefined, all: showAll ? '1' : undefined });
   const hidden = data.ridesAll.length - data.rides.length;
-  const list = showAll ? data.ridesAll : data.rides;
+  // An activity that arrived without its detail is a real one, so it stays in the list, marked, though nothing counts it yet.
+  const list = showAll ? data.ridesAll : data.ridesAll.filter((r) => !r.notTraining || arrivedEmpty(r));
   // Activities always opens as the list (the rider's preference); the switch changes it for this visit only.
   const pickView = (v: 'list' | 'month') => setView(v);
   return (
@@ -135,7 +137,7 @@ function RideList({ data, mph }: { data: AppData; mph: (ms?: number) => string }
                       <ActivityPicture ride={r} w={w} profile={profile} height={56} width={96} />
                       <div class="t">
                         <b>{shownName(r.name, w)}{r.sport !== 'ride' ? <span class="faint" style="font-weight:400"> · {KIND_LABEL[r.sport]}</span> : null}</b>
-                        <span>{[fmtDate(r.date, { weekday: 'short', month: 'short', day: 'numeric' }), clock(r.seconds), r.distanceM ? distance(r.distanceM, profile) : '', r.sport === 'ride' ? mph(r.averageSpeedMs) : ''].filter(Boolean).map((s) => s.replace(/ /g, '\u00a0')).join(' · ')}</span>
+                        <span>{[fmtDate(r.date, { weekday: 'short', month: 'short', day: 'numeric' }), arrivedEmpty(r) ? 'detail missing' : clock(r.seconds), r.distanceM ? distance(r.distanceM, profile) : '', r.sport === 'ride' ? mph(r.averageSpeedMs) : ''].filter(Boolean).map((s) => s.replace(/ /g, '\u00a0')).join(' · ')}</span>
                       </div>
                       {zones && zones.some((z) => z > 0) && <ZoneStrip seconds={zones} power={!!r.powerZoneSeconds?.length} />}
                       <div class="act-load">
@@ -225,7 +227,7 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
         const st = await fetchStreams(cred, r.id);
         // Stage 0 (22 Nov 2026): an activity that comes back with no detail (Garmin's limit on what Intervals.icu may
         // pass on) is read from its original file kept on this device; failing that, the page says why.
-        if (st.time.length < 2 && Math.max(r.seconds, r.elapsedSeconds ?? 0) >= 120) {
+        if (st.time.length < 2 && (Math.max(r.seconds, r.elapsedSeconds ?? 0) >= 120 || arrivedEmpty(r))) {
           const kept = await fromKeptFile(r.id);
           if (alive) { if (kept) { setFromFile(true); setStreams(kept); } else { setStreams(null); setStreamErr(NO_DETAIL); } }
           return;

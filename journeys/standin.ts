@@ -108,7 +108,7 @@ function walkFile(a: Record<string, unknown>): Uint8Array {
 }
 
 /** What the stand-in has been sent, for checks. */
-export interface Ledger { events: Array<Record<string, unknown>>; requests: string[] }
+export interface Ledger { events: Array<Record<string, unknown>>; requests: string[]; /** Activities a journey adds to what the stand-in answers with (an entry that arrives with no detail). */ extra?: Array<Record<string, unknown>> }
 
 const json = (route: Route, body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
@@ -140,7 +140,7 @@ export async function standIn(page: Page, kind: RiderKind, shared?: Ledger): Pro
     }
     if (/\/activities$/.test(path) && method === 'GET') {
       const oldest = url.searchParams.get('oldest') ?? '0000', newest = url.searchParams.get('newest') ?? '9999';
-      return json(route, r.activities.filter((a) => { const d = String(a.start_date_local).slice(0, 10); return d >= oldest && d <= newest; }));
+      return json(route, [...r.activities, ...(ledger.extra ?? [])].filter((a) => { const d = String(a.start_date_local).slice(0, 10); return d >= oldest && d <= newest; }));
     }
     if (/\/wellness$/.test(path)) {
       const oldest = url.searchParams.get('oldest') ?? '0000', newest = url.searchParams.get('newest') ?? '9999';

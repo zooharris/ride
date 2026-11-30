@@ -11,13 +11,18 @@ describe('the kind of a session', () => {
     expect(sessionKind(ride({ powerZoneSeconds: z(10, 30, 35, 5, 1, 0, 0) }))).toBe('tempo');
     expect(sessionKind(ride({ powerZoneSeconds: z(10, 30, 35, 16, 1, 0, 0) }))).toBe('threshold');
     expect(sessionKind(ride({ powerZoneSeconds: z(10, 30, 5, 16, 9, 1, 0) }))).toBe('vo2');
-    expect(sessionKind(ride({ seconds: 3600, powerZoneSeconds: z(20, 30, 2, 2, 2, 2.5, 1.5) }))).toBe('sprint');
+    expect(sessionKind(ride({ seconds: 3600, powerZoneSeconds: z(20, 30, 2, 2, 2, 4.5, 2) }))).toBe('sprint');
   });
   it('does not call a long road ride a sprint day for the surges it gathered (29 Nov 2026)', () => {
     // Three hours, mostly endurance, with four minutes above VO2max over hills and out of junctions: 2% of the ride.
     expect(sessionKind(ride({ seconds: 10800, powerZoneSeconds: z(40, 110, 15, 6, 4, 3, 1) }))).toBe('endurance');
-    // The same four minutes in a one-hour session are what the session was for.
-    expect(sessionKind(ride({ seconds: 3600, powerZoneSeconds: z(25, 28, 2, 1, 0, 3, 1) }))).toBe('sprint');
+    // Two hours on rolling roads with six minutes of hard starts and hills (5%) is still an endurance ride (30 Nov 2026).
+    expect(sessionKind(ride({ seconds: 7200, powerZoneSeconds: z(20, 75, 12, 5, 2, 4, 2) }))).toBe('endurance');
+    // A sprint session is brief by design: it is known by the workout the calendar ties it to.
+    expect(sessionKind(ride({ seconds: 3600, powerZoneSeconds: z(25, 28, 2, 1, 0, 3, 1) }), 'anaerobic')).toBe('sprint');
+    expect(sessionKind(ride({ seconds: 3600, powerZoneSeconds: z(25, 28, 2, 1, 0, 3, 1) }))).toBe('endurance');
+    // And a planned endurance ride with a few hard minutes in it is an endurance ride.
+    expect(sessionKind(ride({ seconds: 5400, powerZoneSeconds: z(10, 50, 10, 5, 3, 9, 3) }), 'endurance')).toBe('endurance');
     // Eight minutes at VO2max in a four-hour ride (3%) do not make it a VO2max day either.
     expect(sessionKind(ride({ seconds: 14400, powerZoneSeconds: z(60, 150, 15, 6, 8, 1, 0) }))).toBe('endurance');
   });

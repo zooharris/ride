@@ -1,4 +1,4 @@
-import type { Fitness, Ride } from './types';
+import type { Family, Fitness, Ride } from './types';
 import { addDays } from './load';
 
 /**
@@ -13,22 +13,28 @@ export type SessionKindName = 'recovery' | 'endurance' | 'tempo' | 'threshold' |
 /** Minutes of a kind of work that make a ride that kind of ride. Stated on the chart. */
 export const KIND_MINUTES = { sprint: 2, vo2: 8, threshold: 15, tempo: 30 };
 /**
- * And the share of the ride that work must also be (29 Nov 2026). Minutes alone named almost every outdoor ride a
- * sprint day: two or three hours on the road gather two minutes of surges over hills and out of junctions without
- * the ride being about them. So the work must be both the minutes above and this share of the ride's time in zones:
- * a one-hour session with four minutes of sprints is a sprint day; a three-hour ride with four minutes of surges is not.
+ * And the share of the ride that work must also be. Minutes alone named almost every outdoor ride a sprint day (29
+ * Nov 2026), and a small share still did (30 Nov 2026): two hours on rolling roads gather five or six minutes of
+ * surges over hills and out of junctions, 4% of the ride, without the ride being about them. A ride is named for
+ * where its work mostly was, so the hard work must be a real part of it: a tenth of the ride above VO2max, an eighth
+ * at VO2max, 15% at threshold, a quarter at tempo. A structured session whose hard work is brief by design (eight
+ * 30-second sprints) is known by the workout the calendar ties it to, not by these shares.
  */
-export const KIND_SHARE = { sprint: 0.04, vo2: 0.08, threshold: 0.12, tempo: 0.25 };
+export const KIND_SHARE = { sprint: 0.10, vo2: 0.125, threshold: 0.15, tempo: 0.25 };
+
+/** The kind of ride each family of library workout is. A test is left to its recording. */
+const FAMILY_KIND: Partial<Record<Family, SessionKindName>> = { recovery: 'recovery', endurance: 'endurance', tempo: 'tempo', sweetspot: 'tempo', threshold: 'threshold', vo2max: 'vo2', anaerobic: 'sprint' };
 
 /**
- * The kind of a session. A ride is named for the hardest kind of work it held a real amount of: two minutes above
- * VO2max (zones 6 and 7), eight at VO2max, fifteen at threshold, thirty at tempo, and in each case at least the
- * share of the ride in KIND_SHARE. Otherwise it is endurance, or
- * recovery when it was under an hour and mostly in the lowest zone. Sorted by power where the ride has it, by heart
- * rate where it has not; a ride with neither is "other".
+ * The kind of a session. A ride the calendar ties to a library workout is the kind that workout is (`family`).
+ * Any other ride is named for the hardest kind of work that was a real part of it: both the minutes in KIND_MINUTES
+ * and the share of the ride in KIND_SHARE. Otherwise it is endurance, or recovery when it was under an hour and
+ * mostly in the lowest zone. Sorted by power where the ride has it, by heart rate where it has not; a ride with
+ * neither is "other".
  */
-export function sessionKind(r: Ride): SessionKindName {
+export function sessionKind(r: Ride, family?: Family): SessionKindName {
   if (r.sport !== 'ride') return r.sport === 'run' || r.sport === 'strength' || r.sport === 'walk' || r.sport === 'mobility' ? r.sport : 'other';
+  if (family && FAMILY_KIND[family]) return FAMILY_KIND[family]!;
   const pz = r.powerZoneSeconds, hz = r.hrZoneSeconds;
   const m = (l: number[] | undefined, from: number, to = from) => { let s = 0; for (let z = from; z <= to; z++) s += l?.[z] ?? 0; return s / 60; };
   const real = (min: number, all: number, k: keyof typeof KIND_MINUTES) => min >= KIND_MINUTES[k] && all > 0 && min / all >= KIND_SHARE[k];
@@ -51,10 +57,10 @@ export function sessionKind(r: Ride): SessionKindName {
 }
 
 /** The kind of a day: that of its session with the most training load (the longest, when none has load). */
-export function dayKindName(onDay: Ride[]): SessionKindName | undefined {
+export function dayKindName(onDay: Ride[], familyOf?: (r: Ride) => Family | undefined): SessionKindName | undefined {
   if (!onDay.length) return undefined;
   const top = [...onDay].sort((a, b) => (b.tss ?? 0) - (a.tss ?? 0) || b.seconds - a.seconds)[0];
-  return sessionKind(top);
+  return sessionKind(top, familyOf?.(top));
 }
 
 export interface MonthBest { month: string; best: number; date: string; id: string; record: boolean }

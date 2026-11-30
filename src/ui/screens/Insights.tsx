@@ -1,4 +1,5 @@
 import { ProgressCoach } from '../ProgressCoach';
+import { workoutLinks } from '../../engine/compareRides';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { AppData } from '../store';
 import { findWorkout } from '../store';
@@ -44,6 +45,7 @@ function useInsights(L: LabData) {
       plan: L.plan ? { goal: L.plan.goal, start: L.plan.start, goalDate: L.plan.goalDate, requiredCtl: L.plan.requiredCtl, projection: L.plan.projection ?? [], name: L.plan.name } : null,
       planned: data.planned.filter((p) => p.planId && findWorkout(data.mine, p.workoutId)).map((p) => ({ date: p.plannedFor ?? p.date, status: p.status })),
       weekStartOf: (d) => weekStart(d), pounds: pounds(profile),
+      links: workoutLinks(data.planned),
     };
     return insights(facts);
   }, [L.data, L.series, L.curves, L.tests, L.plan, L.measures, curve]);

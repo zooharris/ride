@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 // The Lab's sheet and the main sheet are loaded together, so a name used in both styles both places.
 // On 29 Nov 2026 the Records page's "rb" turned the ride screen (also "rb") into a grid and pushed its buttons off a phone.
 // A name may be shared only on purpose, by being listed here.
-const SHARED = ['brand', 'dot', 'fold-head', 'fold-sum', 'main', 'nav', 'nav-sep', 'num', 'off', 'on', 'page-head', 'plan', 'progress', 'r', 'seg', 'side', 'side-foot', 'sm', 'th-row', 'wait', 'wc-sub', 'wide'];
+const SHARED = ['brand', 'btn', 'dot', 'fold-head', 'fold-sum', 'main', 'nav', 'nav-sep', 'num', 'off', 'on', 'page-head', 'plan', 'progress', 'r', 'seg', 'side', 'side-foot', 'sm', 'th-row', 'wait', 'wc-sub', 'wide'];
 
 function names(file: string): Set<string> {
   const css = readFileSync(new URL(file, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');

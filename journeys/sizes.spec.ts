@@ -16,7 +16,7 @@ const SIZES: Array<{ name: string; w: number; h: number; safe?: string }> = [
   { name: 'a small Mac window', w: 1024, h: 680 },
   { name: 'a large Mac window', w: 1680, h: 1000 },
 ];
-const LAB = ['aerobic', 'compare', 'durability', 'enough', 'fitness', 'fitter', 'heart', 'hrv', 'key', 'overlay', 'pedal', 'power', 'profile', 'ready', 'records', 'recovery', 'sleep', 'tests', 'totals', 'weekload', 'weight', 'year', 'zones'];
+const LAB = ['overlay', 'fitness', 'power', 'records', 'zones', 'heart', 'compare', 'breathing', 'durability', 'year', 'recovery', 'weight', 'pedal', 'weekload', 'aerobic', 'totals', 'key', 'tests'];
 const PAGES = ['#/today', '#/calendar', '#/rides', '#/insights', '#/library', '#/plan', '#/settings', '#/help', '#/export', '#/lab', '#/lab/zones', ...LAB.map((c) => `#/lab/chart/${c}`)];
 
 /** Words a chart draws outside its own frame, and text that sits beyond the screen's edge. */

@@ -210,6 +210,11 @@ test('after an update, the notice says how much changed and keeps the list behin
   await expect(sheet.locator('.news')).toContainText('See the suggested ride from Today');
   await sheet.getByRole('button', { name: 'Got it' }).first().click();
   await expect(sheet).toHaveCount(0);
+  // The dismissal is written a moment after the sheet goes; wait for it, as a rider's next opening would.
+  await expect.poll(() => page.evaluate(() => new Promise<string>((done) => {
+    const open = indexedDB.open('ride');
+    open.onsuccess = () => { const q = open.result.transaction('settings').objectStore('settings').get('whatsNewSeen'); q.onsuccess = () => { open.result.close(); done(String(q.result?.value ?? '')); }; };
+  }))).not.toBe('2026-11-27b');
   await page.reload();
   await expect(page.getByRole('dialog', { name: /What's new/ })).toHaveCount(0);
 });

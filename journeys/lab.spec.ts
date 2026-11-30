@@ -220,7 +220,9 @@ test('Records: a scoreboard in four groups, and the history of a record one choi
   const chart = page.locator('svg[aria-label^="Best 20 minutes of power"]');
   await expect(chart).toBeVisible();
   await expect(page.locator('.rk-hh')).toContainText('Best 20 minutes of power');
-  if (info.project.name.startsWith('phone')) {
+  // By the screen's width, not the project's name: the Apple-engine iPhone is a phone too (30 Nov 2026).
+  const narrow = (page.viewportSize()?.width ?? 999) < 540;
+  if (narrow) {
     // On an upright phone the history takes the scoreboard's place, with the group still marked and a way back.
     await expect(page.locator('.rk-groups button.on')).toHaveText('Power');
     await expect(page.locator('.rk-crumb')).toContainText('Power › Best 20 min');
@@ -235,7 +237,7 @@ test('Records: a scoreboard in four groups, and the history of a record one choi
   await expect(page.locator('.rk-read small')).not.toHaveText(before);
   await expect(page.locator('.rk-read')).toContainText(/\d+ W/);
   await looksRight(s, info, 'Records, a record opened');
-  if (info.project.name.startsWith('phone')) { await page.getByRole('button', { name: /All power records/ }).click(); await expect(rows).toHaveCount(6); }
+  if (narrow) { await page.getByRole('button', { name: /All power records/ }).click(); await expect(rows).toHaveCount(6); }
   // The other groups: rides with both speeds, weeks and months, heart rate.
   await page.getByRole('radio', { name: 'Rides' }).click();
   await expect(page.locator('.rk-row').filter({ hasText: 'Longest ride' }).first()).toBeVisible();

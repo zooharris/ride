@@ -89,8 +89,8 @@ test('the Lab for a new rider: empty frames and reasons, never a line they did n
 });
 
 // Every tile on the Lab's front: the designed charts, then the Progress cards brought in whole (28 Nov 2026).
-const TILES = 19;
-const CHARTS = ['fitness', 'power', 'records', 'zones', 'heart', 'compare', 'breathing', 'durability', 'year', 'recovery', 'weight', 'pedal'];
+const TILES = 18;
+const CHARTS = ['fitness', 'power', 'zones', 'heart', 'compare', 'breathing', 'durability', 'year', 'recovery', 'weight', 'pedal'];
 
 test('the Lab\'s designed charts: a tile each, drawn from the rider\'s own data, and each opens with its sentence, its reading and its figures', async ({ page }, info) => {
   test.setTimeout(240_000);
@@ -133,7 +133,14 @@ test('the Lab\'s charts for a rider by heart rate and for a new rider: nothing d
   test.setTimeout(150_000);
   const s = await setUp(page, 'hr');
   await go(page, '#/lab');
-  for (const id of ['power', 'records', 'durability']) await expect(page.locator(`.lb-tile[data-chart="${id}"]`)).toContainText('Needs a power meter');
+  for (const id of ['power', 'durability']) await expect(page.locator(`.lb-tile[data-chart="${id}"]`)).toContainText('Needs a power meter');
+  // Records are for every rider (29 Nov 2026): one without a power meter has their rides, weeks and heart rate, and no power group.
+  await expect(page.locator('.lb-tile[data-chart="records"]')).not.toContainText('Needs a power meter');
+  await go(page, '#/lab/chart/records');
+  await expect(page.locator('.rc-groups button')).toHaveText(['Rides', 'Weeks and months', 'Heart rate']);
+  await expect(page.locator('.rb-row').filter({ hasText: 'Longest ride' }).first()).toBeVisible();
+  await looksRight(s, info, 'Records, a rider without power');
+  await go(page, '#/lab');
   for (const id of ['fitness', 'zones', 'heart', 'year', 'recovery']) {
     await go(page, `#/lab/chart/${id}`);
     await expect(page.locator('.lc-lead')).toBeVisible();
@@ -188,31 +195,53 @@ test('Zones: "Are my zones right?" shows the average steady effort in each power
   await looksRight(s, info, 'Zones, the exact gap at each boundary');
 });
 
-test('Records: the chart follows the period, a chosen week stays chosen, and the panel lists every length', async ({ page }, info) => {
+test('Records: a scoreboard in four groups, and the history of a record one choice away', async ({ page }, info) => {
   test.setTimeout(180_000);
   const s = await setUp(page, 'power');
   await go(page, '#/lab/chart/records');
-  const chart = page.locator('svg[aria-label^="Your best at six lengths of effort"]');
-  await expect(chart).toBeVisible({ timeout: 60_000 });
-  // A short period is drawn week by week; a year, month by month, and the points change with it.
-  await page.getByRole('radio', { name: '3 mo' }).click();
-  await expect(chart).toHaveAttribute('aria-label', /week by week/);
-  const weeks = await chart.locator('circle').count();
+  // Four groups, power first for a rider with a power meter; each row a record beside the best in the period.
+  await expect(page.locator('.rc-groups button')).toHaveText(['Power', 'Rides', 'Weeks and months', 'Heart rate']);
+  await expect(page.locator('.rc-groups button.on')).toHaveText('Power');
+  const rows = page.locator('button.rb-row');
+  await expect(rows).toHaveCount(6);
+  await expect(rows.first()).toContainText(/\d+ W/);
+  // The period changes the middle column's heading, and nothing needs choosing first.
   await page.getByRole('radio', { name: '1 yr' }).click();
-  await expect(chart).toHaveAttribute('aria-label', /month by month/);
-  expect(await chart.locator('circle').count()).not.toBe(weeks);
+  await expect(page.locator('.rb-row.head')).toContainText('Last 1 yr');
   await page.getByRole('radio', { name: '3 mo' }).click();
-  // Press a week near the left: it is chosen, and stays chosen once the pointer has gone.
+  await expect(page.locator('.rb-row.head')).toContainText('Last 3 mo');
+  // Choosing a row shows how that record has moved, and says which record it is.
+  await rows.filter({ hasText: '20 min' }).click();
+  const chart = page.locator('svg[aria-label^="Best 20 minutes of power"]');
+  await expect(chart).toBeVisible();
+  await expect(page.locator('.rc-hh')).toContainText('Best 20 minutes of power');
+  if (info.project.name.startsWith('phone')) {
+    // On an upright phone the history takes the scoreboard's place, with the group still marked and a way back.
+    await expect(page.locator('.rc-groups button.on')).toHaveText('Power');
+    await expect(page.locator('.rc-crumb')).toContainText('Power › Best 20 min');
+    await expect(rows).toHaveCount(0);
+  } else await expect(rows.filter({ hasText: '20 min' })).toHaveClass(/on/);
+  // A week pressed stays chosen once the pointer has gone.
+  await chart.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const box = (await chart.boundingBox())!;
-  const before = await page.locator('.lc-when').first().innerText();
-  await page.mouse.click(box.x + 58 + 30, box.y + 34 + 62 * 1.5);
-  await page.mouse.move(box.x + box.width / 2, box.y - 60);
-  const when = page.locator('.lc-when').first();
-  await expect(when).toContainText('chosen');
-  expect(await when.innerText()).not.toBe(before);
-  // The panel gives the best at all six lengths that week, each a way to its ride.
-  const panel = page.locator('.rc-list').first();
-  await expect(panel.locator('.rc-row')).toHaveCount(6);
-  await expect(panel.locator('.rc-row.on')).toContainText('15 s');
-  await looksRight(s, info, 'Records, a week chosen');
+  const before = await page.locator('.rc-read small').innerText();
+  await page.mouse.click(box.x + 44 + 30, box.y + box.height / 2);
+  await page.mouse.move(box.x + box.width / 2, box.y - 40);
+  await expect(page.locator('.rc-read small')).not.toHaveText(before);
+  await expect(page.locator('.rc-read')).toContainText(/\d+ W/);
+  await looksRight(s, info, 'Records, a record opened');
+  if (info.project.name.startsWith('phone')) { await page.getByRole('button', { name: /All power records/ }).click(); await expect(rows).toHaveCount(6); }
+  // The other groups: rides with both speeds, weeks and months, heart rate.
+  await page.getByRole('radio', { name: 'Rides' }).click();
+  await expect(page.locator('.rb-row').filter({ hasText: 'Longest ride' }).first()).toBeVisible();
+  await expect(page.locator('.rb-row').filter({ hasText: 'Biggest load' })).toBeVisible();
+  await looksRight(s, info, 'Records, rides');
+  await page.getByRole('radio', { name: 'Weeks and months' }).click();
+  await expect(page.locator('.rb-row').filter({ hasText: 'Biggest week' }).first()).toBeVisible();
+  await page.getByRole('radio', { name: 'Heart rate' }).click();
+  await expect(page.locator('.rb-row').filter({ hasText: 'Highest reached' })).toBeVisible();
+  await looksRight(s, info, 'Records, heart rate');
+  // The page that used to hold heart-rate records now lands here.
+  await go(page, '#/lab/chart/hrrecords');
+  await expect(page.getByRole('heading', { name: 'Records', level: 1 })).toBeVisible();
 });

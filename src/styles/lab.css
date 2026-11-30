@@ -602,11 +602,34 @@ svg .lc-day { cursor: pointer; }
 }
 @container deep (max-width: 600px) { .ze-big { font-size: 20px; } }
 
-/* Records: the week or month chosen, with the best at each length in it (29 Nov 2026). */
-.rc-list { display: grid; gap: 2px; }
-.rc-row { display: grid; grid-template-columns: 50px 60px minmax(0, 1fr); align-items: baseline; gap: 8px; padding: 7px 8px; border-radius: 8px; text-decoration: none; color: var(--ink); font-size: 13px; }
-.rc-row span { font-weight: 600; } .rc-row b { text-align: right; font-weight: 650; } .rc-row em { font-style: normal; color: var(--ink-2); } .rc-row em i { font-style: normal; } .rc-row small { color: var(--ink-3); font-size: 12px; white-space: nowrap; }
-a.rc-row[href]:hover { background: color-mix(in srgb, var(--ink-3) 12%, transparent); }
-.rc-row.on { background: color-mix(in srgb, var(--lc-gold) 12%, transparent); }
-.rc-row.none b, .rc-row.none em { color: var(--ink-3); }
-.rc-row.head { font-size: 12px; color: var(--ink-2); padding-bottom: 2px; } .rc-row.head b, .rc-row.head em { font-weight: 600; color: var(--ink-2); }
+/* Records as a scoreboard (29 Nov 2026, night). */
+.rc { display: flex; flex-direction: column; gap: 12px; }
+.rc-groups { display: flex; gap: 6px; flex-wrap: wrap; }
+.rc-groups button { font: inherit; font-size: 13.5px; padding: 7px 13px; border-radius: 999px; border: 1px solid var(--line-2, var(--line)); background: var(--lc-card); color: var(--ink-2); cursor: pointer; white-space: nowrap; }
+.rc-groups button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 650; }
+.rc-two { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.rb { display: grid; }
+.rb-row { display: grid; grid-template-columns: minmax(64px, 1.1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(74px, .9fr); align-items: center; gap: 0 10px; padding: 9px 8px; border: 0; border-top: 1px solid var(--lc-edge); border-radius: 8px; background: none; color: inherit; font: inherit; text-align: left; width: 100%; cursor: pointer; }
+.rb-row.head { cursor: default; border-top: 0; padding: 2px 8px 5px; font-size: 11.5px; color: var(--ink-2); } .rb-row.head b { font-weight: 600; text-align: right; }
+.rb-row.on { background: color-mix(in srgb, var(--lc-gold) 13%, transparent); }
+button.rb-row:hover { background: color-mix(in srgb, var(--ink-3) 10%, transparent); } button.rb-row.on:hover { background: color-mix(in srgb, var(--lc-gold) 17%, transparent); }
+.rb-n { font-size: 13.5px; font-weight: 650; line-height: 1.2; min-width: 0; } .rb-n small { display: block; font-weight: 400; font-size: 11px; color: var(--ink-2); }
+.rb-v { text-align: right; line-height: 1.2; white-space: nowrap; min-width: 0; } .rb-v b { font-size: 15px; font-weight: 650; } .rb-v em { font-style: normal; font-size: 11.5px; font-weight: 600; } .rb-v small { display: block; font-size: 11px; color: var(--ink-2); }
+.rb-gap { display: flex; flex-direction: column; gap: 3px; align-items: flex-end; min-width: 0; } .rb-gap i { display: block; width: 100%; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--ink-3) 25%, transparent); overflow: hidden; } .rb-gap u { display: block; height: 100%; border-radius: 3px; }
+.rb-gap small { font-size: 11px; color: var(--ink-2); white-space: nowrap; }
+.lnk { font: inherit; font-size: 13.5px; font-weight: 600; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: none; }
+.rc-crumb { margin: 0; font-size: 13px; color: var(--ink-2); } .rc-crumb b { color: var(--ink); }
+.rc-hist { display: grid; gap: 8px; min-width: 0; border: 1px solid var(--lc-edge); border-radius: 14px; padding: 14px; }
+.rc-hh { display: flex; justify-content: space-between; align-items: baseline; gap: 6px 12px; flex-wrap: wrap; } .rc-hh > b { font-size: 17px; font-weight: 650; } .rc-hh span { font-size: 12.5px; color: var(--ink-2); }
+.rc-read { display: flex; justify-content: space-between; align-items: center; gap: 10px; border: 1px solid var(--lc-edge); border-radius: 12px; padding: 9px 12px; }
+.rc-read small { display: block; font-size: 11.5px; color: var(--ink-2); } .rc-read b { font-size: 17px; } .rc-read em { font-style: normal; font-size: 12.5px; color: var(--ink-2); }
+/* A phone on its side: short, so the rows and the chart are closer set and both fit the screen. */
+@media (max-height: 540px) and (min-width: 700px) {
+  .rb-row { padding: 4px 8px; } .rb-v b { font-size: 13.5px; } .rb-n { font-size: 12.5px; } .rb-n small, .rb-v small { font-size: 10px; }
+  .rc { gap: 8px; } .rc-hist { padding: 8px 12px; gap: 5px; } .rc-hh > b { font-size: 15px; } .rc .lc-lead { font-size: 16px; }
+  .rc-groups button { padding: 4px 10px; font-size: 12.5px; }
+  .rc .lc-ctx, .rc .rc-rules { display: none; }   /* said under "How to read this", which is one tap away */
+  .rb-row.head { padding-bottom: 2px; } .rc-read { padding: 5px 10px; } .rc-read b { font-size: 15px; }
+  .rc-two { gap: 12px; } .rb-row { gap: 0 6px; padding-left: 4px; padding-right: 4px; grid-template-columns: minmax(46px, .8fr) minmax(0, 1fr) minmax(0, 1fr) minmax(66px, .9fr); }
+  .lc-deep.rc { padding: 12px 14px; }
+}

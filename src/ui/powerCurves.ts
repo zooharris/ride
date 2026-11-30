@@ -14,6 +14,7 @@ import { upsertEdit } from '../sync/records';
 import { getSetting, setSetting, STREAMS_VERSION } from '../data/db';
 import { credentials } from '../sync/syncService';
 import { cachedRecording, corrected, recordingOf } from '../sync/ownService';
+import { topSpeed } from '../engine/recordBoard';
 import { bestMean } from '../engine/rampJudge';
 import { lateEfforts, LATE_VERSION } from '../engine/progressMore';
 import { DETAIL_VERSION, rideDetail } from '../engine/rideDetail';
@@ -96,8 +97,9 @@ async function run(rides: Ride[], ctx0?: CurveContext): Promise<void> {
       const fresh = !!full?.watts && (full.v === STREAMS_VERSION || hasBreathing(full));
       // Stage 1: the activity's own file kept on this device comes before asking the data service.
       const kept = fresh ? undefined : await recordingOf(r.id);
-      let s: StreamsIn | null = fresh ? { time: full!.time, watts: full!.watts, heartrate: full!.heartrate, cadence: full!.cadence, ve: full!.ve, br: full!.br, tv: full!.tv }
-        : kept?.watts ? { time: kept.time, watts: kept.watts, heartrate: kept.heartrate, cadence: kept.cadence, ve: kept.ve, br: kept.br, tv: kept.tv }
+      // Speed (for top speed, 29 Nov 2026) is taken only from a recording already on this device: nothing more is asked of the data service for it.
+      let s: StreamsIn | null = fresh ? { time: full!.time, watts: full!.watts, heartrate: full!.heartrate, cadence: full!.cadence, ve: full!.ve, br: full!.br, tv: full!.tv, velocity: full!.velocity }
+        : kept?.watts ? { time: kept.time, watts: kept.watts, heartrate: kept.heartrate, cadence: kept.cadence, ve: kept.ve, br: kept.br, tv: kept.tv, velocity: kept.velocity }
         : c && r.source !== 'file' ? await corrected(r.id, await fetchPowerStream(c, r.id)) : full?.watts ? { time: full.time, watts: full.watts, heartrate: full.heartrate, cadence: full.cadence } : null;
       // A ride already read, wanted again only for a newer reading, is passed over when its recording cannot be reached now.
       if (!s && have.has(r.id)) { done++; emit({ done, total: todo.length, rebuilding }); continue; }
@@ -138,14 +140,14 @@ export async function relearnBreathNormal(ftp: number): Promise<BreathNormal | u
   return normal;
 }
 
-type StreamsIn = { time: number[]; watts?: number[]; heartrate?: number[]; cadence?: number[]; ve?: number[]; br?: number[]; tv?: number[] };
+type StreamsIn = { time: number[]; watts?: number[]; heartrate?: number[]; cadence?: number[]; ve?: number[]; br?: number[]; tv?: number[]; velocity?: number[] };
 
 /** One ride's record. Pure apart from the context's lookups. */
 export function curveRecord(r: Pick<Ride, 'id' | 'date'> & { ftpAtRide?: number }, s: StreamsIn, ctx?: CurveContext, laps?: RideLap[]): PowerCurve {
   const w = s.watts?.length ? meanMaxPower(s.time, s.watts, CURVE_SECONDS) : CURVE_SECONDS.map(() => 0);
   const h = s.heartrate?.length ? bestMean(s.time, s.heartrate, -Infinity, Infinity, 30) : undefined;
-  const hr: Pick<PowerCurve, 'hr30' | 'hv' | 'dv' | 'bins' | 'cp' | 'hrc' | 'hrDrop' | 'ph' | 'zrun' | 'zt' | 'steady' | 'sth'> = { ...(h != null ? { hr30: Math.round(h) } : {}), hv: HR_VERSION,
-    ...rideDetail(s.time, s.watts, s.heartrate, s.cadence, r.ftpAtRide || ctx?.profile.ftp || 0, ctx?.profile ? ridePowerZones(ctx.profile).slice(0, -1).map((z) => z.high) : undefined), dv: DETAIL_VERSION };
+  const hr: Pick<PowerCurve, 'hr30' | 'hv' | 'dv' | 'bins' | 'cp' | 'hrc' | 'hrDrop' | 'ph' | 'zrun' | 'zt' | 'steady' | 'sth' | 'vmax'> = { ...(h != null ? { hr30: Math.round(h) } : {}), hv: HR_VERSION,
+    ...rideDetail(s.time, s.watts, s.heartrate, s.cadence, r.ftpAtRide || ctx?.profile.ftp || 0, ctx?.profile ? ridePowerZones(ctx.profile).slice(0, -1).map((z) => z.high) : undefined), dv: DETAIL_VERSION, ...(s.velocity?.length ? (() => { const v = topSpeed(s.time, s.velocity!); return v ? { vmax: v } : {}; })() : {}) };
   if (!ctx) return { id: r.id, date: r.date, w, ...hr };
   const p = ctx.profile;
   // Durability: late begins after work equal to an hour at the FTP of that day (the ride's own, else today's).

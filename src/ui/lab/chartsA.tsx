@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'preact/hooks';
 import { addDays } from '../../engine/load';
 import { CURVE_LABELS, CURVE_SECONDS, bestCurve, dailyLoad } from '../../engine/progress';
-import { DURABILITY_MIN_RIDES, RECORD_EFFORTS, durability, records } from '../../engine/progressMore';
+import { DURABILITY_MIN_RIDES, durability } from '../../engine/progressMore';
+import { boardRow, recordLines } from '../../engine/recordBoard';
+import { RecordsPage, recordValue } from './Records';
 import { fitCp, FIT_SECONDS } from '../../engine/cpFit';
 import { formZone, FORM_EDGES, FORM_ZONES } from '../../engine/formZones';
 import { hasPowerHistory } from '../../engine/hrRecords';
 import { periodBefore, PERIOD_LABEL } from '../../engine/lab';
-import { RAMP_WISE, spanBests, weeklyGain, type SpanBest } from '../../engine/labMore';
+import { RAMP_WISE, weeklyGain } from '../../engine/labMore';
 import { knownFtp } from '../../engine/known';
 import { go } from '../router';
 import { findWorkout } from '../store';
@@ -250,122 +252,20 @@ export const powerChart: LabChart = {
   Page: PowerPage,
 };
 
-// ---------- records: six lengths, month by month ----------
-
-function RecordsPage({ L }: { L: LabData }) {
-  const curves = useMemo(() => L.curves.filter((c) => c.w?.length), [L.curves]);
-  const rows = useMemo(() => records(curves, L.from, L.to, L.earliest), [curves, L.from, L.to, L.earliest]);
-  // The chart covers the period chosen (29 Nov 2026: it always showed the whole history, so choosing 4 weeks or a year
-  // changed nothing Todd could see): a point for each week of a short period, each month of a longer one. A record is
-  // still judged against the whole history, wherever the chart begins.
-  const first = useMemo(() => curves.reduce((m, c) => (c.date < m ? c.date : m), L.t), [curves, L.t]);
-  const from = L.from < first ? first : L.from, byWeek = dayN(from, L.to) <= 100;
-  const keyOf = useMemo(() => (byWeek ? (d: string) => weekStart(d) : (d: string) => d.slice(0, 7)), [byWeek]);
-  const spans = useMemo(() => {
-    const out: string[] = [];
-    if (byWeek) for (let d = weekStart(from); d <= L.to; d = addDays(d, 7)) out.push(d);
-    else { let y = +from.slice(0, 4), m = +from.slice(5, 7); for (let k = 0; k < 600; k++) { const id = `${y}-${String(m).padStart(2, '0')}`; if (id > L.to.slice(0, 7)) break; out.push(id); m += 1; if (m > 12) { m = 1; y += 1; } } }
-    return out.length ? out : [keyOf(L.to)];
-  }, [byWeek, from, L.to, keyOf]);
-  const lanes = useMemo(() => RECORD_EFFORTS.map((e) => ({ e, by: spanBests(curves, e.idx, keyOf) })), [curves, keyOf]);
-  // What is chosen stays chosen (it reverted the moment a finger lifted); a mouse passing over shows that week or month for as long as it is there.
-  const [pick, setPick] = useState<{ row: number; key: string } | null>(null);
-  const [hover, setHover] = useState<{ row: number; key: string } | null>(null);
-  const [ref, W] = useWidth<HTMLDivElement>(820);
-  const narrow = W < 620;
-  const padL = 58, padR = narrow ? 8 : 300, padT = 34, rowH = 62, H = padT + rowH * lanes.length + 22;
-  const pw = Math.max(10, W - padL - padR);
-  const X = (k: number) => padL + (spans.length > 1 ? k / (spans.length - 1) : 0.5) * pw;
-  const news = rows.filter((r) => r.isNew);
-  // The period is the whole history (28 Nov 2026): every record was set in it, and none is "new" against something earlier.
-  const whole = L.from <= L.earliest;
-  const newest = whole ? rows.filter((r) => r.all > 0 && r.rangeDate).sort((p, q) => (p.rangeDate! < q.rangeDate! ? 1 : -1))[0] : undefined;
-  const where = (e: PointerEvent) => {
-    const box = (e.currentTarget as SVGElement).getBoundingClientRect();
-    const px = (e.clientX - box.left) / box.width * W, py = (e.clientY - box.top) / box.height * H;
-    const row = Math.max(0, Math.min(lanes.length - 1, Math.floor((py - padT) / rowH)));
-    const k = Math.max(0, Math.min(spans.length - 1, Math.round((px - padL) / pw * (spans.length - 1))));
-    return { row, key: spans[k] };
-  };
-  const chosen = pick && spans.includes(pick.key) ? pick : null;
-  const sel = hover ?? chosen ?? { row: 4, key: spans[spans.length - 1] };
-  const spanName = (k: string) => (byWeek ? `The week of ${short(k)}` : new Date(`${k}-15T00:00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }));
-  const inPeriod = L.period === 'custom' ? 'these dates' : L.period === 'plan' ? 'this plan' : L.period === 'all' ? 'all time' : `last ${PERIOD_LABEL[L.period]}`;
-  const each = byWeek ? 'week' : 'month';
-  const tick = Math.max(1, Math.ceil(spans.length / Math.max(2, Math.floor(pw / 64))));
-  return (
-    <ChartShell
-      context={<>Records · six lengths of effort, {each} by {each}, over {periodWords(L)}</>}
-      lead={whole ? (newest ? <>Your records across all your history. The newest is your best <b>{newest.label}</b>, <b>{newest.all} W</b>, set on {short(newest.rangeDate!)}.</> : <>Your records across all your history.</>)
-        : news.length ? <>You set <b>{plural(news.length, 'new best')}</b> in {periodWords(L)}: {news.map((r) => r.label).join(', ')}.</> : <>No new bests in {periodWords(L)}: your records were all set before it.</>}
-      readout={<>
-        <div class="lc-when">{spanName(sel.key)}{hover ? '' : chosen ? ' · chosen' : ` · the newest ${each}`}</div>
-        <p style="margin:0">Your best at each length that {each}. Press a row to open the ride.</p>
-        <div class="rc-list" role="table" aria-label={`Your best at each length, ${spanName(sel.key)}`}>
-          {lanes.map((lane, r) => { const b = lane.by.get(sel.key), all = rows[r].all, rec = !!b && (b.record || b.best >= all); return (
-            <a key={lane.e.label} role="row" class={`rc-row${r === sel.row ? ' on' : ''}${b ? '' : ' none'}`} href={b ? `#/rides/${b.id}` : undefined}>
-              <span>{lane.e.label}</span>
-              <b class="num">{b ? `${Math.round(b.best)} W` : '–'}</b>
-              <em><i style={rec ? `color:${C.gold};font-weight:600` : ''}>{!b ? 'no effort' : rec ? 'a record' : all ? `${((1 - b.best / all) * 100).toFixed(1)}% under your best` : ''}</i>{b ? <small> · {short(b.date)}</small> : null}</em>
-            </a>); })}
-        </div>
-        {narrow && <><hr /><div class="rc-list" role="table" aria-label="Your best ever and your best in this period">
-          <div class="rc-row head" role="row"><span /><b>Best ever</b><em>Best, {inPeriod}</em></div>
-          {rows.map((r) => <div class="rc-row" role="row" key={r.label}><span>{r.label}</span><b class="num">{r.all ? `${r.all} W` : '–'}</b><em><i style={r.isNew || (r.range > 0 && r.range >= r.all) ? `color:${C.gold};font-weight:600` : ''}>{r.range ? `${r.range} W${r.range >= r.all ? ', a record' : ''}` : '–'}</i>{r.rangeDate ? <small> · {short(r.rangeDate)}</small> : null}</em></div>)}
-        </div></>}
-      </>}
-      legend={<Legend items={[{ name: `Best of each ${each}`, color: C.grey, kind: 'dot' }, { name: `A ${each} in which you set a record`, color: C.gold, kind: 'dot' }, { name: 'Your best ever', color: C.white, dash: '1 4' }]} />}
-      how={<>The chart covers the period chosen at the top: a point for each {each}, one row for each length of effort. A gold point is a {each} in which you beat everything you had done before, in all your history. The dotted line across each row is your best ever at that length, where it falls within the row. Each row has its own scale, so read a row against its own dotted line and not against the row above. Press anywhere on the chart to choose a {each}: the panel then lists your best at all six lengths in it.{narrow ? '' : ` The columns on the right do not change with the ${each} chosen: they set your best ever beside your best in the period.`}</>}
-      plain={<>Gold points close to the right-hand edge mean you are setting records now. A row whose points sit well under its dotted line is a length you have been stronger at, or have not gone all-out at lately.</>}
-      table={{ name: `Records ${L.from} to ${L.to}`, head: ['Length', 'This period (W)', 'Set on', `${L.to.slice(0, 4)} (W)`, 'All time (W)', 'New'], rows: rows.map((r) => [r.label, r.range || '', r.rangeDate ?? '', r.year || '', r.all || '', r.isNew ? 'yes' : '']) }}
-      question={{ id: 'profile', ask: 'What am I good at, and what holds me back?' }}
-    >
-      <div ref={ref} class="sc">
-        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Your best at six lengths of effort, ${each} by ${each}`} style="touch-action:pan-y;cursor:pointer"
-          onPointerMove={(e) => { if (e.pointerType === 'mouse') setHover(where(e)); }} onPointerLeave={() => setHover(null)} onClick={(e) => { setPick(where(e as unknown as PointerEvent)); setHover(null); }}>
-          {!narrow && <g class="sc-num">
-            <text x={W - 232} y={12} text-anchor="end" style="font-weight:650;fill:var(--ink)">Best ever</text>
-            <text x={W - 4} y={12} text-anchor="end" style="font-weight:650;fill:var(--ink)">Best, {inPeriod}</text>
-            <text x={W - 232} y={25} text-anchor="end">all your history</text>
-            <text x={W - 4} y={25} text-anchor="end">watts · against your best ever · when</text>
-          </g>}
-          {spans.map((m, k) => (byWeek ? k % tick === 0 : m.endsWith('-01') || k === 0 || (spans.length <= 14 && k % tick === 0)) ? <g key={m}><line class="sc-grid" x1={X(k)} x2={X(k)} y1={padT} y2={H - 20} /><text class="sc-num" x={X(k)} y={H - 6} text-anchor={k === 0 ? 'start' : X(k) + 22 > padL + pw + (narrow ? 0 : 20) ? 'end' : 'middle'}>{byWeek ? short(m) : m.endsWith('-01') ? m.slice(0, 4) : new Date(`${m}-15T00:00:00`).toLocaleDateString(undefined, { month: 'short', year: '2-digit' })}</text></g> : null)}
-          {lanes.map((lane, r) => {
-            const y0 = padT + r * rowH, vals = spans.map((m) => lane.by.get(m)), have = vals.filter(Boolean) as SpanBest[];
-            const row = rows[r], off = row.all && row.range ? (1 - row.range / row.all) * 100 : undefined;
-            // The row's scale runs from the lowest point shown to the best ever when that is within a fifth above the highest shown; further off, the dotted line is left out and the columns give the figure.
-            const top = Math.max(1, ...have.map((b) => b.best)), near = row.all > 0 && row.all <= top * 1.2, hi = near ? Math.max(top, row.all) : top, lo = Math.min(hi, ...have.map((b) => b.best));
-            const Y = (v: number) => y0 + rowH - 12 - (hi > lo ? (v - lo) / (hi - lo) : 0.5) * (rowH - 26);
-            const line = vals.map((b, k) => (b ? [X(k), Y(b.best)] as [number, number] : null)).filter(Boolean) as Array<[number, number]>;
-            return <g key={lane.e.label}>
-              {sel.row === r && <rect x={0} y={y0 + 1} width={padL + pw + 6} height={rowH - 2} fill="var(--lc-gold)" opacity="0.07" rx="4" />}
-              <line x1={padL} x2={padL + pw} y1={y0 + rowH} y2={y0 + rowH} stroke="var(--lc-edge)" />
-              <text x={padL - 10} y={y0 + rowH / 2 + 4} text-anchor="end" style="fill:var(--ink);font:600 13px var(--font)">{lane.e.label}</text>
-              {near && <line x1={padL} x2={padL + pw} y1={Y(row.all)} y2={Y(row.all)} stroke={C.white} stroke-width="1" stroke-dasharray="1 4" opacity="0.7" />}
-              <path d={line.map(([px, py], i) => `${i ? 'L' : 'M'}${px.toFixed(1)},${py.toFixed(1)}`).join('')} fill="none" stroke={C.grey} stroke-width="1.2" opacity="0.8" />
-              {vals.map((b, k) => b && <circle key={k} cx={X(k)} cy={Y(b.best)} r={b.record ? 4.6 : spans.length > 40 ? 2 : 2.8} fill={b.record ? C.gold : C.grey} filter={b.record ? 'drop-shadow(0 0 4px var(--lc-gold))' : undefined} />)}
-              {lane.by.get(sel.key) && <circle cx={X(spans.indexOf(sel.key))} cy={Y(lane.by.get(sel.key)!.best)} r={sel.row === r ? 6.5 : 5} fill="none" stroke={C.white} stroke-width={sel.row === r ? 2 : 1.2} />}
-              {!narrow && <g style="font:600 13px var(--font)"><text x={W - 232} y={y0 + rowH / 2 + 4} text-anchor="end" style="fill:var(--ink)">{row.all ? `${row.all} W` : '–'}</text>
-                <text x={W - 150} y={y0 + rowH / 2 + 4} text-anchor="end" style="fill:var(--ink)">{row.range ? `${row.range} W` : '–'}</text>
-                <text x={W - 58} y={y0 + rowH / 2 + 4} text-anchor="end" style={`fill:${row.isNew || off === 0 ? C.gold : 'var(--ink-2)'};font-weight:500;font-size:12px`}>{off == null ? '' : row.isNew || off < 0.05 ? 'a record' : `${off.toFixed(1)}% under`}</text>
-                <text x={W - 4} y={y0 + rowH / 2 + 4} text-anchor="end" style="fill:var(--ink-3);font-weight:500;font-size:12px">{row.rangeDate ? short(row.rangeDate) : ''}</text></g>}
-            </g>;
-          })}
-          <line class="sc-cross" x1={X(spans.indexOf(sel.key))} x2={X(spans.indexOf(sel.key))} y1={padT} y2={H - 20} />
-        </svg>
-      </div>
-    </ChartShell>
-  );
-}
+// ---------- records: a scoreboard of every kind of record, in Records.tsx ----------
 
 export const recordsChart: LabChart = {
-  id: 'records', name: 'Records', about: 'Your best at six lengths, month by month.', question: 'profile', words: 'peak power bests personal',
-  ready: (L) => powerChart.ready(L),
+  id: 'records', name: 'Records', about: 'Your records, and how close you are to them now.', question: 'profile', words: 'peak power bests personal fastest speed top speed longest distance climbing biggest week month heart rate days in a row',
+  // Any rider with a ride has records (29 Nov 2026): it used to need a power meter.
+  ready: (L) => (L.rides.some((r) => r.sport === 'ride' && !r.notTraining) ? { state: 'ok' } : { state: 'none', why: L.building ? 'Your rides are still being read' : 'Needs a ride' }),
   tile: (L) => {
-    const rows = records(L.curves.filter((c) => c.w?.length), L.from, L.to, L.earliest);
-    const whole = L.from <= L.earliest;
-    const n = whole ? rows.filter((r) => r.all > 0).length : rows.filter((r) => r.isNew).length;
-    return { mini: <Mini label="This period’s best at six lengths, as a share of your best on record" bars={{ vals: rows.map((r) => (r.all ? r.range / r.all * 100 : 0)), colors: rows.map((r) => (r.isNew ? C.gold : C.grey2)) }} />, figure: `${n}`, label: whole ? `${n === 1 ? 'best' : 'bests'} on record, across all your history` : `new ${n === 1 ? 'best' : 'bests'} on record in this period` };
+    const lines = recordLines(L.rides, L.curves, (d) => weekStart(d)).filter((l) => l.group === 'power' || l.group === 'rides');
+    const rows = lines.map((l) => boardRow(l, L.from, L.to, L.earliest));
+    const whole = L.from <= L.earliest, n = rows.filter((r) => r.isNew).length;
+    const newest = [...rows].sort((a, b) => (a.record.date < b.record.date ? 1 : -1))[0];
+    return { mini: <Mini label="This period's best for each record, as a share of the record" bars={{ vals: rows.map((r) => (r.share ?? 0) * 100), colors: rows.map((r) => (r.period && r.period.value >= r.record.value ? C.gold : C.grey2)) }} />,
+      figure: whole || !n ? (newest ? recordValue(newest.record.value, newest.line.unit, L.imperial).filter(Boolean).join(' ') : undefined) : `${n}`,
+      label: whole || !n ? (newest ? `your newest record: ${newest.line.label.toLowerCase()}${newest.line.group === 'power' ? ' of power' : ''}, ${short(newest.record.date)}` : 'no records yet') : `new ${n === 1 ? 'best' : 'bests'} in this period` };
   },
   Page: RecordsPage,
 };

@@ -6,7 +6,7 @@ import { CURVE_SECONDS, meanMaxPower } from './progress';
  * heart rate held for every length of effort, and how far heart rate fell in the minute after each hard effort.
  * All of it can be worked out again from the recording, so it is a cache and is not part of a backup.
  */
-export const DETAIL_VERSION = 6;
+export const DETAIL_VERSION = 7;
 /** Time at power: steps of 10 W, the last holding everything from 790 W up. */
 export const BIN_W = 10, BIN_N = 80;
 /** Cadence against power: 44 steps of 2.5 rpm from 30 rpm, 30 steps of 20 W from 0 W; the last of each holds the rest. */

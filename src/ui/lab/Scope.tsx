@@ -253,7 +253,7 @@ export function ChartShell({ lead, context, tiles, children, readout, legend, ho
       <div class="lc-deep">
         {context && <p class="lc-ctx">{context}</p>}
         <p class="lc-lead">{lead}</p>
-        <div class="lc-how"><b>How to read this</b><span>{how}</span></div>
+        <How>{how}</How>
         <div class={`lc-body${readout ? '' : ' wide'}`}>
           <div class="lc-plot">{children}{legend}</div>
           {readout && <aside class="lc-read" aria-live="polite">{readout}<hr /><p class="lc-words"><b>In plain words:</b> {words}</p></aside>}
@@ -264,6 +264,20 @@ export function ChartShell({ lead, context, tiles, children, readout, legend, ho
       {extra}
       {table && <Figures {...table} />}
       {question && <div class="lc-up"><a class="lb-jump" href={`#/insights/${question.id}`}>What does this mean? {question.ask}</a></div>}
+    </div>
+  );
+}
+
+/**
+ * "How to read this", closed until asked for (Todd, 30 Nov 2026): open, it stood between the page's sentence and its
+ * chart, and on an iPhone pushed the chart off the screen on every Lab page.
+ */
+export function How({ children }: { children: ComponentChildren }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div class="lc-howto">
+      <button class="lnk" aria-expanded={open} onClick={() => setOpen(!open)}>How to read this {open ? '‹' : '›'}</button>
+      {open && <div class="lc-how"><span>{children}</span></div>}
     </div>
   );
 }

@@ -80,6 +80,20 @@ async function run(rides: Ride[], ctx0?: CurveContext): Promise<void> {
   const hrFrom = addDays(today(), -365);
   const stale = ctx0 ? withPower.filter((r) => { const c = have.get(r.id); return !!c && (c.v !== CURVE_VERSION || (!c.judged && !!ctx0.sessionOf(r.id)) || (!!c.judged && c.jv !== JUDGE_VERSION) || (r.date >= breathFrom && c.bv !== BREATH_VERSION) || (r.date >= hrFrom && c.hv !== HR_VERSION) || c.dv !== DETAIL_VERSION || (r.date >= hrFrom && c.late?.v !== LATE_VERSION)); })
     .sort((a, b) => Number(b.date >= recent) - Number(a.date >= recent) || b.date.localeCompare(a.date)) : [];
+  // Rides with no power meter (30 Nov 2026): their top speed and the heart rate they held, for Records, read only from
+  // a recording already on this device (its cached copy, or its own file). Nothing is asked of the data service, and a
+  // ride whose recording is not here yet is simply tried again next time.
+  for (const r of rides.filter((x) => x.sport === 'ride' && !x.notTraining && !(x.normalizedPower || x.averagePower) && have.get(x.id)?.dv !== DETAIL_VERSION)) {
+    try {
+      const s = (await cachedRecording(r.id)) ?? (await recordingOf(r.id));
+      if (!s?.time?.length) continue;
+      const hrc = s.heartrate?.some((v) => v > 0) ? meanMaxPower(s.time, s.heartrate.map((v) => (v > 0 ? v : 0)), CURVE_SECONDS).map((v) => Math.round(v)) : undefined;
+      const vmax = s.velocity?.length ? topSpeed(s.time, s.velocity) : undefined;
+      const rec: PowerCurve = { id: r.id, date: r.date, w: [], dv: DETAIL_VERSION, ...(hrc ? { hrc } : {}), ...(vmax ? { vmax } : {}) };
+      await db.powerCurves.put(rec);
+      have.set(r.id, rec);
+    } catch { /* an unreadable recording: left for another time */ }
+  }
   const todo = [...missing, ...stale];
   const rebuilding = stale.length > 0;
   if (!todo.length) { emit({ done: 0, total: 0 }); return; }

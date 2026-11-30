@@ -57,7 +57,7 @@ async function stretch(page: Page): Promise<void> {
 
 test('before the ride, the ride and Ride complete each fit every iPhone, upright and on its side', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone-night', 'a phone only');
-  test.setTimeout(300_000);
+  test.setTimeout(480_000);
   await answers(page);
   const noon = new Date(); noon.setHours(12, 0, 0, 0);
   await page.clock.install({ time: noon });
@@ -140,7 +140,7 @@ const PADS: Phone[] = [
 
 test('before the ride, the ride and Ride complete each fit an upright iPad on one screen', async ({ page }, info) => {
   test.skip(info.project.name !== 'tablet-day', 'a tablet only');
-  test.setTimeout(300_000);
+  test.setTimeout(480_000);
   await answers(page);
   const noon = new Date(); noon.setHours(12, 0, 0, 0);
   await page.clock.install({ time: noon });

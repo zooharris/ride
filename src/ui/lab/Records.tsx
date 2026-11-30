@@ -63,16 +63,16 @@ export function RecordsPage({ L }: { L: LabData }) {
 
   const name = (r: BoardRow) => (r.line.group === 'power' ? r.line.label : `${r.line.label.toLowerCase()}${r.line.sub ? ` (${r.line.sub.split(',')[0]})` : ''}`);
   const board = (
-    <div class="rb" role="table" aria-label={`${GROUP_NAME[group]} records`}>
-      <div class="rb-row head" role="row"><span /><b>Your record</b><b>{inPeriod(L)}</b><b>How close</b></div>
+    <div class="rk" role="table" aria-label={`${GROUP_NAME[group]} records`}>
+      <div class="rk-row head" role="row"><span /><b>Your record</b><b>{inPeriod(L)}</b><b>How close</b></div>
       {rows.map((r) => { const [rv, ru] = recordValue(r.record.value, r.line.unit, L.imperial), p = r.period ? recordValue(r.period.value, r.line.unit, L.imperial) : undefined;
         const top = !!r.period && r.period.value >= r.record.value, set = top && r.record.date >= L.from, fill = r.share != null ? Math.max(4, Math.min(100, (r.share - 0.7) / 0.3 * 100)) : 0;
         return (
-          <button key={r.line.key} role="row" class={`rb-row${open?.line.key === r.line.key ? ' on' : ''}`} aria-pressed={open?.line.key === r.line.key} onClick={() => setOpen(r.line.key)}>
-            <span class="rb-n">{r.line.label}{r.line.sub && <small>{r.line.sub}</small>}</span>
-            <span class="rb-v"><b class="num">{rv}{ru && <em> {ru}</em>}</b><small>{when(r.record.date, L.t)}</small></span>
-            <span class="rb-v">{p ? <><b class="num">{p[0]}{p[1] && <em> {p[1]}</em>}</b><small>{when(r.period!.date, L.t)}</small></> : <><b>–</b><small>none</small></>}</span>
-            <span class="rb-gap"><i><u style={`width:${fill}%;background:${set ? C.gold : C.grey}`} /></i><small style={set ? `color:${C.gold};font-weight:650` : ''}>{!r.period ? 'nothing in the period' : set ? 'a record' : top ? 'matches it' : `${Math.max(1, Math.round((1 - r.share!) * 100))}% under`}{!wide && <span aria-hidden="true"> ›</span>}</small></span>
+          <button key={r.line.key} role="row" class={`rk-row${open?.line.key === r.line.key ? ' on' : ''}`} aria-pressed={open?.line.key === r.line.key} onClick={() => setOpen(r.line.key)}>
+            <span class="rk-n">{r.line.label}{r.line.sub && <small>{r.line.sub}</small>}</span>
+            <span class="rk-v"><b class="num">{rv}{ru && <em> {ru}</em>}</b><small>{when(r.record.date, L.t)}</small></span>
+            <span class="rk-v">{p ? <><b class="num">{p[0]}{p[1] && <em> {p[1]}</em>}</b><small>{when(r.period!.date, L.t)}</small></> : <><b>–</b><small>none</small></>}</span>
+            <span class="rk-gap"><i><u style={`width:${fill}%;background:${set ? C.gold : C.grey}`} /></i><small style={set ? `color:${C.gold};font-weight:650` : ''}>{!r.period ? 'nothing in the period' : set ? 'a record' : top ? 'matches it' : `${Math.max(1, Math.round((1 - r.share!) * 100))}% under`}{!wide && <span aria-hidden="true"> ›</span>}</small></span>
           </button>); })}
     </div>
   );
@@ -83,15 +83,15 @@ export function RecordsPage({ L }: { L: LabData }) {
 
   return (
     <div class="lc">
-      <div class="lc-deep rc" ref={ref}>
+      <div class="lc-deep rkp" ref={ref}>
         <p class="lc-ctx">Records · your best set beside your best in {periodWords(L)}</p>
         <p class="lc-lead">{whole ? <>Your {GROUP_NAME[group].toLowerCase()} records across all your history.</>
           : news.length ? <>You set <b style={`color:${C.gold}`}>{plural(news.length, 'new best')}</b> in {periodWords(L)}: {news.map(name).join(', ')}.</>
           : <>No new {group === 'power' ? 'power ' : group === 'heart' ? 'heart-rate ' : ''}bests in {periodWords(L)}: these records were all set before it.</>}</p>
-        <div class="rc-groups" role="radiogroup" aria-label="Which records">{have.map((g) => <button key={g} role="radio" aria-checked={g === group} class={g === group ? 'on' : ''} onClick={() => setGroup(g)}>{GROUP_NAME[g]}</button>)}</div>
-        {wide ? <div class="rc-two"><div style="min-width:0">{board}<p class="lb-note rc-rules" style="margin:8px 4px 0">{rules} Choose a row to see how it has moved.</p></div>{open && <History L={L} row={open} />}</div>
+        <div class="rk-groups" role="radiogroup" aria-label="Which records">{have.map((g) => <button key={g} role="radio" aria-checked={g === group} class={g === group ? 'on' : ''} onClick={() => setGroup(g)}>{GROUP_NAME[g]}</button>)}</div>
+        {wide ? <div class="rk-two"><div style="min-width:0">{board}<p class="lb-note rk-rules" style="margin:8px 4px 0">{rules} Choose a row to see how it has moved.</p></div>{open && <History L={L} row={open} />}</div>
           : open ? <>
-            <p class="rc-crumb"><button class="lnk" onClick={() => setOpen(null)}>‹ All {GROUP_NAME[group].toLowerCase()} records</button><span> · {GROUP_NAME[group]} › <b>{crumb(open.line)}</b></span></p>
+            <p class="rk-crumb"><button class="lnk" onClick={() => setOpen(null)}>‹ All {GROUP_NAME[group].toLowerCase()} records</button><span> · {GROUP_NAME[group]} › <b>{crumb(open.line)}</b></span></p>
             <History L={L} row={open} />
           </> : <>{board}<p class="lb-note" style="margin:8px 4px 0">{rules} Tap a row to see how it has moved.</p></>}
         <div><button class="lnk" aria-expanded={how} onClick={() => setHow(!how)}>How to read this {how ? '‹' : '›'}</button>
@@ -137,8 +137,8 @@ function History({ L, row }: { L: LabData; row: BoardRow }) {
   const pts = vals.map((x, k) => (x ? `${X(k).toFixed(1)},${Y(x.best).toFixed(1)}` : '')).filter(Boolean).join(' ');
   const isRec = !!b && (b.record || b.date === row.record.date);
   return (
-    <div class="rc-hist">
-      <div class="rc-hh"><b>{title(line)}</b><span>record <b style={`color:${C.gold}`} class="num">{rv}{ru ? ` ${ru}` : ''}</b> · {when(row.record.date, L.t)}</span></div>
+    <div class="rk-hist">
+      <div class="rk-hh"><b>{title(line)}</b><span>record <b style={`color:${C.gold}`} class="num">{rv}{ru ? ` ${ru}` : ''}</b> · {when(row.record.date, L.t)}</span></div>
       {have.length === 0 ? <p class="lb-note" style="margin:0">Nothing for this record in {periodWords(L)}. A longer period at the top shows more.</p> : <>
         <div ref={ref} class="sc">
           <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${title(line)}: the best of each ${each}`} style="touch-action:pan-y;cursor:pointer"
@@ -152,11 +152,11 @@ function History({ L, row }: { L: LabData; row: BoardRow }) {
             {spans.map((m, k) => k % tick === 0 ? <text key={m} class="sc-num" x={X(k)} y={H - 6} text-anchor={k === 0 ? 'start' : X(k) + 20 > W - padR ? 'end' : 'middle'}>{byWeek ? short(m) : new Date(`${m}-15T00:00:00`).toLocaleDateString(undefined, spans.length > 14 ? { month: 'short', year: '2-digit' } : { month: 'short' })}</text> : null)}
           </svg>
         </div>
-        <div class="rc-read" aria-live="polite">
+        <div class="rk-read" aria-live="polite">
           <div><small>{spanName(sel)}</small><span><b class="num">{b ? words(b.best, line.unit, L.imperial) : '–'}</b>{b ? <em style={isRec ? `color:${C.gold};font-weight:650` : ''}> {isRec ? (b.date === row.record.date ? 'your record' : 'a record then') : b.best >= rec ? 'matches your record' : `${Math.max(1, Math.round((1 - b.best / rec) * 100))}% under your record`}</em> : <em> nothing that {each}</em>}</span></div>
           {b?.id && <a class="lnk" href={`#/rides/${b.id}`}>Open the ride ›</a>}
         </div>
-        <p class="lb-note rc-rules" style="margin:0">The best of each {each}; gold is a record when it was set. Drag or tap the chart to read a {each}. The period at the top sets how far back it goes.</p>
+        <p class="lb-note rk-rules" style="margin:0">The best of each {each}; gold is a record when it was set. Drag or tap the chart to read a {each}. The period at the top sets how far back it goes.</p>
       </>}
     </div>
   );

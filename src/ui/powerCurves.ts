@@ -82,7 +82,10 @@ async function run(rides: Ride[], ctx0?: CurveContext): Promise<void> {
     .sort((a, b) => Number(b.date >= recent) - Number(a.date >= recent) || b.date.localeCompare(a.date)) : [];
   // Rides with no power meter (30 Nov 2026): their top speed and the heart rate they held, for Records, read only from
   // a recording already on this device (its cached copy, or its own file). Nothing is asked of the data service, and a
-  // ride whose recording is not here yet is simply tried again next time.
+  // ride whose recording is not here yet is simply tried again next time. It comes after the rides with power, so it
+  // never holds up the power curves that Today and the plan's findings read.
+  const noPower = async (): Promise<void> => {
+  let wrote = false;
   for (const r of rides.filter((x) => x.sport === 'ride' && !x.notTraining && !(x.normalizedPower || x.averagePower) && have.get(x.id)?.dv !== DETAIL_VERSION)) {
     try {
       const s = (await cachedRecording(r.id)) ?? (await recordingOf(r.id));
@@ -92,11 +95,15 @@ async function run(rides: Ride[], ctx0?: CurveContext): Promise<void> {
       const rec: PowerCurve = { id: r.id, date: r.date, w: [], dv: DETAIL_VERSION, ...(hrc ? { hrc } : {}), ...(vmax ? { vmax } : {}) };
       await db.powerCurves.put(rec);
       have.set(r.id, rec);
+      wrote = true;
     } catch { /* an unreadable recording: left for another time */ }
   }
+  // Pages that show records read again once these are in.
+  if (wrote) emit({ done: last?.done ?? 0, total: last?.total ?? 0 });
+  };
   const todo = [...missing, ...stale];
   const rebuilding = stale.length > 0;
-  if (!todo.length) { emit({ done: 0, total: 0 }); return; }
+  if (!todo.length) { emit({ done: 0, total: 0 }); await noPower(); return; }
   const c = await credentials();
   let done = 0;
   emit({ done, total: todo.length, rebuilding });
@@ -145,6 +152,7 @@ async function run(rides: Ride[], ctx0?: CurveContext): Promise<void> {
     emit({ done, total: todo.length, rebuilding });
   }
   if (breathSeen && ctx) await relearnBreathNormal(ctx.profile.ftp);
+  await noPower();
 }
 
 /** The rider's normal breathing, learned again from every ride's record (2A). */

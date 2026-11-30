@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest';
+import { placeWords, zoneEfforts, type SteadyEffort } from './zoneEffort';
+import { steadyTrace, STEADY_TRACE } from './rideDetail';
+
+// A heart that climbs to its level over about a minute.
+const trace = (from: number, to: number) => Array.from({ length: STEADY_TRACE.seconds / STEADY_TRACE.step }, (_, i) => Math.round(to - (to - from) * Math.exp(-((i + 0.5) * STEADY_TRACE.step) / 45)));
+const effort = (watts: number, hr: number, at = 600): SteadyEffort => ({ watts, hr, at, len: 600, trace: trace(hr - 20, hr) });
+const powerTops = [140, 190, 230, 255, 300], hrTops = [122, 140, 152, 166], ftp = 255;
+
+describe('the average steady effort in each power zone', () => {
+  it('sorts efforts into zones up to threshold, and leaves riding above it and late in a ride out', () => {
+    const all = [...Array.from({ length: 6 }, () => effort(130, 117)), ...Array.from({ length: 6 }, () => effort(170, 128)), effort(280, 172), ...Array.from({ length: 6 }, () => effort(170, 150, 6000))];
+    const z = zoneEfforts(all, powerTops, hrTops, ftp);
+    expect(z.map((x) => x.zone)).toEqual([1, 2, 3, 4]);
+    expect(z.map((x) => x.efforts.length)).toEqual([6, 6, 0, 0]);
+    expect(z[1].settles).toBe(128);
+  });
+  it('reads a zone as a match, close or off by how far the heart settles outside the heart zone of the same number', () => {
+    const six = (w: number, hr: number) => Array.from({ length: 6 }, () => effort(w, hr));
+    const z = zoneEfforts([...six(130, 117), ...six(170, 128), ...six(210, 134), ...six(245, 149)], powerTops, hrTops, ftp);
+    expect(z.map((x) => x.reading)).toEqual(['match', 'match', 'off', 'close']);
+    expect(z[2].outside).toBe(-6); expect(z[2].hrZone).toBe(2);
+    expect(z[3].outside).toBe(-3);
+  });
+  it('does not judge a zone with too few efforts', () => {
+    const z = zoneEfforts([effort(170, 128), effort(175, 129)], powerTops, hrTops, ftp);
+    expect(z[1].reading).toBe('few'); expect(z[1].settles).toBeUndefined(); expect(z[1].watts).toBe(172.5);
+  });
+  it('averages the climb, and says how long the heart took to settle', () => {
+    const z = zoneEfforts(Array.from({ length: 8 }, (_, i) => effort(170, 126 + i)), powerTops, hrTops, ftp)[1];
+    expect(z.curve.length).toBe(24);
+    expect(z.curve[0].hr).toBeLessThan(z.curve[23].hr - 10);
+    expect(z.curve[23].low).toBeLessThan(z.curve[23].high);
+    expect(z.settleSeconds).toBeGreaterThan(60); expect(z.settleSeconds).toBeLessThan(240);
+  });
+  it('says which third of the power zone the efforts sat in', () => {
+    const z = zoneEfforts(Array.from({ length: 6 }, () => effort(180, 130)), powerTops, hrTops, ftp);
+    expect(placeWords(z[1])).toBe('in the upper third of this power zone');
+    expect(placeWords(z[0])).toBe('');
+  });
+});
+
+describe("one stretch's heart rate from its start", () => {
+  it('is averaged in steps and stops where the stretch does', () => {
+    const hr = Array.from({ length: 1000 }, (_, i) => (i < 100 ? 0 : 120 + Math.floor((i - 100) / 20)));
+    const t = steadyTrace(hr, 100, 300);
+    expect(t.length).toBe(15); expect(t[0]).toBe(120); expect(t[14]).toBe(134);
+    expect(steadyTrace(hr, 0, 300)[0]).toBe(0);   // no heart rate there
+  });
+});

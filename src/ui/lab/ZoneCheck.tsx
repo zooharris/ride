@@ -55,8 +55,8 @@ export function ZoneCheck({ points, ridingSeconds, rides, boundaries, hrTops, ft
     <p><b>The line</b> is drawn from stretches that begin in the first {Math.round(EARLY_SECONDS / 60)} minutes of a ride, so the upward drift of heart rate late in long rides does not tilt it.</p>
   </div>;
 
-  if (!line) return <div class="lc-deep lc-vs">
-    <h3 class="lc-sub">3 · Are my zones right? <em>{label}, judged from steady riding only</em></h3>
+  if (!line) return <div class="zc-in">
+    <div class="ze-h">The exact gap at each boundary <em class="ze-sm" style="font-weight:400;font-style:normal">{label}</em></div>
     <p class="lb-note" style="margin:0">{building ? 'Your rides are still being read second by second. ' : ''}{early.length ? `${early.length} steady ${early.length === 1 ? 'stretch was' : 'stretches were'} found in the weeks measured. ` : 'No steady stretches were found in the weeks measured. '}This needs at least {LINE_MIN} of them, spread over at least 40 watts, each with heart rate. Measure more weeks with the gold bar at the top, or ride some steady blocks of {minutes} minutes or more at different efforts.</p>
     <p class="lb-note" style="margin:0">Short efforts are never used here: your heart answers your legs a minute or two late, so a surge says nothing about where a boundary belongs.</p>
     {rules}
@@ -68,7 +68,7 @@ export function ZoneCheck({ points, ridingSeconds, rides, boundaries, hrTops, ft
   const x0 = Math.floor((Math.min(line.from, boundaries[0]?.watts ?? line.from) - 15) / 10) * 10, x1 = Math.ceil((Math.max(line.to, top, ...points.map((p) => p.watts), ...testsIn.map((t) => t.watts)) + 25) / 10) * 10;
   const hrs = [...points.map((p) => p.hr), ...boundaries.map((b) => b.hr), ...testsIn.map((t) => t.hr), hrOnLine(line, x0), hrOnLine(line, Math.min(x1, line.to))];
   const y0 = Math.floor((Math.min(...hrs) - 6) / 10) * 10, y1 = Math.ceil((Math.max(...hrs) + 6) / 10) * 10;
-  const padL = 46, padR = 10, padT = 10, padB = 30, H = Math.max(280, Math.min(420, W * 0.56));
+  const padL = 46, padR = 10, padT = 30, padB = 30, H = Math.max(280, Math.min(420, W * 0.56));
   const X = (w: number) => padL + (w - x0) / (x1 - x0) * (W - padL - padR), Y = (h: number) => padT + (y1 - h) / (y1 - y0) * (H - padT - padB);
   const edges = [y0, ...hrTops.filter((t) => t > y0 && t < y1), y1];
   const zoneAt = (h: number) => { const k = hrTops.findIndex((t) => h < t); return k < 0 ? hrTops.length : k; };
@@ -78,12 +78,19 @@ export function ZoneCheck({ points, ridingSeconds, rides, boundaries, hrTops, ft
   const sel = at != null ? points[at] : undefined;
 
   return (
-    <div class="lc-deep lc-vs">
-      <h3 class="lc-sub">3 · Are my zones right? <em>{label}, judged from steady riding only</em></h3>
-      <p class="hi-lead" style="margin:0">{judged.length === 0 ? <>There are not yet enough steady stretches near any boundary to judge it.</>
+    <div class="zc-in">
+      <div class="ze-h">The exact gap at each boundary <em class="ze-sm" style="font-weight:400;font-style:normal">{label}</em></div>
+      <p class="lb-note" style="margin:0">Every steady effort as a dot, and where the line through them crosses the top of each power zone. This checks the boundaries themselves, where the page above checks whole zones. </p>
+      <p style="margin:0;font-weight:600">{judged.length === 0 ? <>There are not yet enough steady stretches near any boundary to judge it.</>
         : worst ? <>{judged.length - checks.filter((c) => c.reading === 'disagree').length} of the {judged.length} boundaries judged agree. At the {worst.name.toLowerCase()} your heart settles <b style={`color:${C.vo2}`}>{Math.abs(worst.gap!)} beats {worst.gap! > 0 ? 'above' : 'below'}</b> the heart-rate boundary you have set.</>
         : <>The {judged.length === 1 ? 'boundary' : `${judged.length} boundaries`} judged {judged.length === 1 ? 'agrees' : 'agree'}: where your power zones end, your heart-rate zones end within {GAP_BEATS} beats.</>}</p>
       <p class="lb-note" style="margin:0">Judged only from steady riding, where your heart had time to settle. Short efforts are left out: the heart answers the legs a minute or two late, so a surge says nothing about where a boundary belongs.</p>
+      <ol class="zc-how">
+        <li><b>Each dot is a steady stretch of one ride:</b> power held even for {minutes} minutes or more, set at the heart rate you settled to. The further right, the more power; the higher, the faster your heart.</li>
+        <li><b>The dark line runs through the dots.</b> It answers: held steadily at this power, where does my heart settle?</li>
+        <li><b>Your power zones run across the top,</b> divided by the dashed uprights. <b>Your heart-rate zones are the colored bands,</b> stacked up the side.</li>
+        <li><b>Each ringed number is your heart rate at the top of a power zone.</b> If your zones match, it sits on the edge between the two heart-rate bands of the same numbers: at the top of power zone 2, the edge between heart zones 2 and 3. If it sits well inside a band, the two boundaries disagree.</li>
+      </ol>
       <div class="zn-right">
         <div style="min-width:0">
           <div ref={ref} class="sc">
@@ -93,10 +100,15 @@ export function ZoneCheck({ points, ridingSeconds, rides, boundaries, hrTops, ft
                 {Y(lo) - Y(hi) > 15 && <text class="sc-num" x={narrow ? W - padR - 5 : padL + 6} y={Y(hi) + 12} text-anchor={narrow ? 'end' : 'start'} style={`fill:${HZC[Math.min(HZC.length - 1, z)]};font-weight:600`}>Heart Z{z + 1}</text>}
               </g>; })}
               {top < x1 && <g><rect x={X(top)} width={Math.max(0, W - padR - X(top))} y={padT} height={H - padT - padB} fill="var(--ink-3)" opacity="0.10" />
-                {!narrow && W - padR - X(top) > 90 && <text class="sc-num" x={X(top) + 6} y={padT + 14} style="fill:var(--ink-2);font-weight:600">Above threshold: not judged</text>}</g>}
+</g>}
               {yt.map((h) => <g key={h}><line x1={padL} x2={W - padR} y1={Y(h)} y2={Y(h)} stroke="var(--lc-edge)" stroke-width="0.6" /><text class="sc-num" x={padL - 6} y={Y(h) + 3.5} text-anchor="end">{h}</text></g>)}
               {xt.map((w) => <text key={w} class="sc-num" x={X(w)} y={H - 10} text-anchor="middle">{w} W</text>)}
               <text class="sc-num" x={4} y={padT + 8}>bpm</text>
+              {/* The power zones named along the top, each between its uprights (Todd, 29 Nov 2026). */}
+              {[x0, ...boundaries.map((b) => b.watts), x1].slice(0, -1).map((lo, k, all) => { const hi = k + 1 < all.length ? all[k + 1] : x1, w = X(hi) - X(lo), last = k === boundaries.length; if (w < 26) return null; return <g key={`pz${k}`}>
+                <rect x={X(lo) + 2} y={4} width={w - 4} height={19} rx="5" fill="var(--ink-3)" opacity={last ? 0.10 : 0.18} />
+                <text class="sc-num" x={X(lo) + w / 2} y={17.5} text-anchor="middle" style="fill:var(--ink);font-weight:650">{last ? (w > 150 ? 'Above threshold: not judged' : w > 60 ? 'Above' : '') : w > 74 ? `Power zone ${k + 1}` : `Z${k + 1}`}</text>
+              </g>; })}
               {boundaries.map((b) => <line key={b.name} x1={X(b.watts)} x2={X(b.watts)} y1={padT} y2={H - padB} stroke="var(--ink-2)" stroke-width="1.2" stroke-dasharray="5 4" />)}
               {points.map((p, i) => <circle key={i} cx={X(p.watts)} cy={Y(p.hr)} r={at === i ? 6 : 4} fill={C.end} opacity={p.at < EARLY_SECONDS && p.watts <= ceiling ? 0.85 : 0.28} onPointerEnter={() => setAt(i)} onClick={() => setAt(i)}><title>{`${p.watts} W, ${Math.round(p.hr)} bpm, ${Math.round(p.len / 60)} minutes${p.date ? `, ${short(p.date)}` : ''}`}</title></circle>)}
               <line x1={X(line.from)} x2={X(Math.min(line.to, x1))} y1={Y(hrOnLine(line, line.from))} y2={Y(hrOnLine(line, Math.min(line.to, x1)))} stroke="var(--ink)" stroke-width="2.4" stroke-linecap="round" />
@@ -111,7 +123,7 @@ export function ZoneCheck({ points, ridingSeconds, rides, boundaries, hrTops, ft
             <span><i style={`background:${C.end}`} />A steady stretch, in the first {Math.round(EARLY_SECONDS / 60)} minutes of a ride</span>
             {(late > 0 || above > 0) && <span><i style={`background:${C.end};opacity:.3`} />{late > 0 && above > 0 ? 'Later in a long ride, or above threshold (not used)' : late > 0 ? 'Later in a long ride (not used for the line)' : 'Above threshold (not used)'}</span>}
             {testsIn.length > 0 && <span><i style={`background:var(--lc-card);border:2px solid ${C.gold};border-radius:0;transform:rotate(45deg)`} />A test: threshold power and its heart rate</span>}
-            <span><i class="zc-dash" />The tops of your power zones</span>
+            <span><i class="zc-dash" />The top of each power zone (named along the top)</span>
             <span><i class="zc-line" />Your settled heart rate at each power</span>
           </div>
         </div>

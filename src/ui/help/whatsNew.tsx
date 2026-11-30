@@ -12,10 +12,11 @@ export interface NewsEntry { id: string; date: string; items: Array<{ title: str
 export const WHATS_NEW: NewsEntry[] = [
   {
     id: '2026-11-29', date: '29 November 2026', items: [
-      { title: 'Are my zones right? now judged from steady riding', text: 'The grid of power zones against heart-rate zones is gone: it counted every short effort against a heart that had not yet caught up. In its place, each steady stretch of four minutes or more is a point, a line gives your settled heart rate at each power, and each boundary is read off it. The zones above threshold are left to your tests.' },
+      { title: 'Are my zones right? rebuilt around your average steady effort', text: 'The grid of power zones against heart-rate zones is gone: it counted every short effort against a heart that had not yet caught up. In its place, your steady efforts in each power zone are lined up and averaged, and the page shows where your heart settles against the heart-rate zone of the same number. The exact gap at each boundary is one tap further in. The zones above threshold are left to your tests.' },
       { title: 'Sprint days counted properly', text: 'A year in days called a day a sprint day when short surges added up to two minutes. Hard work must now also be a real share of the ride.' },
       { title: 'The same history on every device', text: 'Each device asks Intervals.icu once more for your whole history, so a phone that stopped short now matches the Mac.' },
       { title: 'See the suggested ride from Today', text: 'When Today suggests a different ride, you can open a short view of it there, with a link to its page in the Library.' },
+      { title: 'A shorter update notice', text: 'When Antogo has been updated, the opening notice now says how many things changed and keeps the list behind "See what changed", so it can be dismissed at once.' },
       { title: 'The Mac installer', text: 'The installer window comes to the front, and says what to do: drag the app onto Applications.' },
     ],
   },
@@ -140,14 +141,22 @@ export function WhatsNewSheet() {
       setShow(unseen(seen));
     })().catch(() => undefined);
   }, []);
+  // The list itself stays closed until asked for (Todd, 29 Nov 2026): a long list had to be scrolled through before
+  // the sheet could be dismissed. The sheet says how much changed, and the buttons are always in reach.
+  const [open, setOpen] = useState(false);
   if (!show?.length) return null;
   const close = () => { setShow(null); void setSetting(SEEN, latestNews().id); };
+  const count = show.reduce((t, e) => t + e.items.length, 0);
   return (
     <div class="bt-back" onClick={close}>
       <div class="bt-sheet panel" role="dialog" aria-modal="true" aria-label={`What's new in ${APP_SHORT_NAME}`} style="max-width:560px" onClick={(e) => e.stopPropagation()}>
         <h2 style="margin:0 0 10px">What's new in {APP_SHORT_NAME}</h2>
-        <div class="prose" onClick={(e) => { if ((e.target as HTMLElement).tagName === 'A') close(); }}><NewsList entries={show} /></div>
-        <div class="row" style="margin-top:14px;justify-content:flex-end;gap:8px"><a class="btn quiet" href="#/help?s=new" onClick={close}>All of it, in Help</a><button class="btn primary" onClick={close}>Got it</button></div>
+        <p style="margin:0">{APP_SHORT_NAME} has been updated, with {count === 1 ? 'one change' : `${count} changes`} since you last opened it.</p>
+        <div class="row wrap" style="margin-top:14px;justify-content:flex-end;gap:8px"><button class="btn quiet" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Hide the list' : 'See what changed'}</button><button class="btn primary" onClick={close}>Got it</button></div>
+        {open && <>
+          <div class="prose" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)" onClick={(e) => { if ((e.target as HTMLElement).tagName === 'A') close(); }}><NewsList entries={show} /></div>
+          <div class="row" style="margin-top:12px;justify-content:flex-end;gap:8px"><a class="btn quiet" href="#/help?s=new" onClick={close}>All of it, in Help</a><button class="btn primary" onClick={close}>Got it</button></div>
+        </>}
       </div>
     </div>
   );

@@ -6,7 +6,7 @@ import { CURVE_SECONDS, meanMaxPower } from './progress';
  * heart rate held for every length of effort, and how far heart rate fell in the minute after each hard effort.
  * All of it can be worked out again from the recording, so it is a cache and is not part of a backup.
  */
-export const DETAIL_VERSION = 3;
+export const DETAIL_VERSION = 4;
 /** Time at power: steps of 10 W, the last holding everything from 790 W up. */
 export const BIN_W = 10, BIN_N = 80;
 /** Cadence against power: 44 steps of 2.5 rpm from 30 rpm, 30 steps of 20 W from 0 W; the last of each holds the rest. */
@@ -29,6 +29,11 @@ export const RUN_SMOOTH = 30;
  * `settle` seconds in to the end. Stated general rules, written on the page.
  */
 export const STEADY = { smooth: 30, within: 0.05, min: 240, settle: 120, floor: 50 };
+/**
+ * The heart rate through the first minutes of each steady stretch (29 Nov 2026): its average in each `step` seconds,
+ * for `seconds` from where the stretch begins, so many stretches can be lined up at their start and averaged.
+ */
+export const STEADY_TRACE = { step: 20, seconds: 480 };
 
 export interface RideDetail {
   /** Seconds in each 10 W step. */
@@ -46,6 +51,8 @@ export interface RideDetail {
   zt?: number[];
   /** Each steady stretch: [watts held, heart rate once settled, seconds into the ride it began, its length in seconds]. */
   steady?: Array<[number, number, number, number]>;
+  /** For each steady stretch, in the same order: its heart rate in each STEADY_TRACE.step seconds from its start (0 where there was none). */
+  sth?: number[][];
 }
 
 /** A recording laid on a one-second grid; a gap of more than ten seconds is a pause and is left out. NaN where nothing was read. */
@@ -102,7 +109,7 @@ export function rideDetail(time: number[], watts: number[] | undefined, heartrat
     }
     out.zrun = runs; out.zt = zoneTops.map((t) => Math.round(t * 1000) / 1000);
   }
-  if (w && hr) { const st = steadyStretches(w, hr); if (st.length) out.steady = st; }
+  if (w && hr) { const st = steadyStretches(w, hr); if (st.length) { out.steady = st; out.sth = st.map(([, , at, len]) => steadyTrace(hr, at, len)); } }
   if (heartrate?.some((v) => v > 0)) {
     out.hrc = meanMaxPower(time, heartrate.map((v) => (v > 0 ? v : 0)), CURVE_SECONDS).map((v) => Math.round(v));
     if (w && hr && ftp > 0) {
@@ -165,6 +172,17 @@ export function hrAtPower(grid: number[], lo: number, hi: number): number | unde
   let sec = 0, sum = 0;
   for (let p = 0; p < PH_PW_N; p++) { const mid = (p + 0.5) * PH_PW; if (mid < lo || mid >= hi) continue; for (let h = 0; h < PH_HR_N; h++) { const x = grid[p * PH_HR_N + h]; sec += x; sum += x * (PH_HR0 + (h + 0.5) * PH_HR_STEP); } }
   return sec >= 60 ? sum / sec : undefined;
+}
+
+/** One steady stretch's heart rate from its start, in steps (see STEADY_TRACE); it stops where the stretch does. */
+export function steadyTrace(hr: number[], at: number, len: number): number[] {
+  const out: number[] = [];
+  for (let t = 0; t + STEADY_TRACE.step <= Math.min(len, STEADY_TRACE.seconds); t += STEADY_TRACE.step) {
+    let sum = 0, n = 0;
+    for (let k = at + t; k < at + t + STEADY_TRACE.step && k < hr.length; k++) if (hr[k] > 0) { sum += hr[k]; n++; }
+    out.push(n >= STEADY_TRACE.step / 2 ? Math.round(sum / n) : 0);
+  }
+  return out;
 }
 
 /** The steady stretches of one ride, from its power and heart rate second by second (see STEADY). */

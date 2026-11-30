@@ -1,0 +1,67 @@
+import { expect, test } from '@playwright/test';
+import { go, looksRight, makePlan, setUp } from './rider';
+
+/**
+ * Every page at six sizes, on every build (decided by Todd, 29 Nov 2026, after formatting faults kept reaching him):
+ * an iPhone upright and on its side, an iPad upright and on its side, a small Mac window and a large one. At each,
+ * no page may scroll sideways, no chart may draw its words outside its own frame, and nothing with text may sit
+ * wholly or partly beyond the edge of the screen. The phone on its side and both iPads carry the room the notch, the
+ * home bar and the rounded corners take, which a desktop browser does not have on its own.
+ */
+const SIZES: Array<{ name: string; w: number; h: number; safe?: string }> = [
+  { name: 'iPhone upright', w: 390, h: 844, safe: '--safe-t:47px;--safe-b:34px' },
+  { name: 'iPhone on its side', w: 844, h: 390, safe: '--safe-l:47px;--safe-r:47px;--safe-b:21px' },
+  { name: 'iPad upright', w: 820, h: 1180, safe: '--safe-t:24px;--safe-b:20px' },
+  { name: 'iPad on its side', w: 1180, h: 820, safe: '--safe-t:24px;--safe-b:20px' },
+  { name: 'a small Mac window', w: 1024, h: 680 },
+  { name: 'a large Mac window', w: 1680, h: 1000 },
+];
+const LAB = ['aerobic', 'compare', 'durability', 'enough', 'fitness', 'fitter', 'heart', 'hrrecords', 'hrv', 'key', 'overlay', 'pedal', 'power', 'profile', 'ready', 'records', 'recovery', 'sleep', 'tests', 'totals', 'weekload', 'weight', 'year', 'zones'];
+const PAGES = ['#/today', '#/calendar', '#/rides', '#/insights', '#/library', '#/plan', '#/settings', '#/help', '#/export', '#/lab', '#/lab/zones', ...LAB.map((c) => `#/lab/chart/${c}`)];
+
+/** Words a chart draws outside its own frame, and text that sits beyond the screen's edge. */
+async function strays(page: import('@playwright/test').Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const out: string[] = [], W = document.documentElement.clientWidth;
+    for (const svg of Array.from(document.querySelectorAll('main svg, .app svg'))) {
+      const box = svg.getBoundingClientRect();
+      if (box.width < 120) continue;                                   // icons
+      for (const t of Array.from(svg.querySelectorAll('text'))) {
+        const r = t.getBoundingClientRect();
+        if (!r.width || !(t.textContent ?? '').trim()) continue;
+        if (r.left < box.left - 2 || r.right > box.right + 2) out.push(`chart words outside the chart: "${(t.textContent ?? '').trim().slice(0, 30)}" (${Math.round(r.left - box.left)} to ${Math.round(r.right - box.left)} of ${Math.round(box.width)})`);
+      }
+    }
+    for (const el of Array.from(document.querySelectorAll('main h1, main h2, main h3, main p, main button, main a.btn, main td, main th, main li'))) {
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      // Inside something that scrolls sideways on purpose (a wide table) it is reached by scrolling, not lost.
+      let p = el.parentElement, scrolls = false;
+      for (; p && p !== document.body; p = p.parentElement) { const o = getComputedStyle(p).overflowX; if (o === 'auto' || o === 'scroll') { scrolls = true; break; } }
+      if (!scrolls && (r.right > W + 1 || r.left < -1)) out.push(`beyond the screen's edge: ${el.tagName.toLowerCase()} "${(el.textContent ?? '').trim().slice(0, 30)}" (${Math.round(r.left)} to ${Math.round(r.right)} of ${W})`);
+    }
+    return out.slice(0, 8);
+  });
+}
+
+for (const size of SIZES) {
+  test(`every page fits ${size.name} (${size.w} by ${size.h})`, async ({ page }, info) => {
+    // One browser does all six sizes; the other projects would only repeat it.
+    test.skip(info.project.name !== 'laptop-day', 'sized here, whatever the project');
+    test.setTimeout(420_000);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const s = await setUp(page, 'power');
+    await makePlan(page);
+    await page.setViewportSize({ width: size.w, height: size.h });
+    const safe = size.safe ? `:root{${size.safe}}` : '';
+    const problems: string[] = [];
+    for (const id of PAGES) {
+      await go(page, id);
+      if (safe) await page.addStyleTag({ content: safe });
+      await page.waitForTimeout(700);
+      await looksRight(s, info, `${size.name}, ${id}`);
+      for (const p of await strays(page)) problems.push(`${id}: ${p}`);
+    }
+    expect(problems, `${size.name}: things that do not fit`).toEqual([]);
+  });
+}

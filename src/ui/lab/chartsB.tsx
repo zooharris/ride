@@ -20,6 +20,7 @@ import { C, HZC, KIND_C, KIND_NAME, ZC, type Kind } from './look';
 import { KIND_MINUTES, KIND_SHARE, dayKindName, sessionKind } from '../../engine/labMore';
 import { BIN_N, BIN_W, RUN_SMOOTH, hrAtPower, sumBins, sumPh } from '../../engine/rideDetail';
 import { ZoneCheck } from './ZoneCheck';
+import { ZoneEffort } from './ZoneEffort';
 import type { Ride } from '../../engine/types';
 import type { LabChart } from './types';
 import type { LabData } from './useLab';
@@ -149,7 +150,7 @@ function ZonesPage({ L }: { L: LabData }) {
   const pLadder = ridePowerZones(L.profile), hLadder = rideHrZones(L.profile), lthr = L.profile.lthr ?? 0;
   const pTops = pLadder.slice(0, -1).map((z) => z.high), pTopsW = pTops.map((t) => t * ftp0), hTopsB = hLadder.slice(0, -1).map((z) => z.high * lthr);
   // Judged from steady riding only (29 Nov 2026): each steady stretch of the weeks measured, and the boundaries to read off them.
-  const steady = useMemo(() => L.curves.filter((c) => c.date >= a0 && c.date <= b0 && c.steady?.length).flatMap((c) => c.steady!.map(([watts, hr, at, len]) => ({ watts, hr, at, len, id: c.id, date: c.date }))), [L.curves, a0, b0]);
+  const steady = useMemo(() => L.curves.filter((c) => c.date >= a0 && c.date <= b0 && c.steady?.length).flatMap((c) => c.steady!.map(([watts, hr, at, len], i) => ({ watts, hr, at, len, trace: c.sth?.[i], id: c.id, date: c.date }))), [L.curves, a0, b0]);
   const steadyRides = useMemo(() => new Set(steady.map((p) => p.id)).size, [steady]);
   const ridingSec = useMemo(() => L.curves.filter((c) => c.date >= a0 && c.date <= b0).reduce((t, c) => t + (c.bins ?? []).reduce((x, y) => x + y, 0), 0), [L.curves, a0, b0]);
   const zBounds = ftp0 > 0 && lthr > 0 ? [...[0, 1, 2].filter((k) => pTopsW[k] > 0 && hTopsB[k] > 0 && pTops[k] < 1).map((k) => ({ name: `Top of zone ${k + 1}`, watts: pTopsW[k], hr: hTopsB[k] })), { name: 'Threshold (FTP)', watts: ftp0, hr: lthr }] : [];
@@ -224,9 +225,9 @@ function ZonesPage({ L }: { L: LabData }) {
             : <p class="lb-note" style="margin:4px 0 0">Nothing was on your calendar for these weeks, so there is no plan to measure against.</p>}
         </div>}
 
-        {hasPower && (zBounds.length ? <ZoneCheck points={steady} ridingSeconds={ridingSec} rides={steadyRides} boundaries={zBounds} hrTops={hTopsB} ftp={ftp0} tests={zTests} label={chosenLabel} building={L.building}>
+        {hasPower && (zBounds.length ? <ZoneEffort efforts={steady} powerTops={pTopsW} hrTops={hTopsB} ftp={ftp0} ridingSeconds={ridingSec} label={chosenLabel} building={L.building} test={zTests.length ? { name: zTests[zTests.length - 1].name, date: short(zTests[zTests.length - 1].date) } : undefined}><ZoneCheck points={steady} ridingSeconds={ridingSec} rides={steadyRides} boundaries={zBounds} hrTops={hTopsB} ftp={ftp0} tests={zTests} label={chosenLabel} building={L.building}>
             {bNow && pTopsW[1] > 0 && <p>Breathing, from your {short(bNow.date)} test: the first threshold was at {Math.round(bNow.v1)} W and the top of power zone 2 is {Math.round(pTopsW[1])} W ({Math.abs(bNow.v1 - pTopsW[1]) / pTopsW[1] <= 0.05 ? 'they agree' : 'more than 5% apart'}); the second was at {Math.round(bNow.v2)} W and your FTP is {ftp0} W ({Math.abs(bNow.v2 - ftp0) / ftp0 <= 0.05 ? 'they agree' : 'more than 5% apart'}).</p>}
-          </ZoneCheck>
+          </ZoneCheck></ZoneEffort>
           : <div class="lc-deep lc-vs"><h3 class="lc-sub">3 · Are my zones right?</h3><p class="lb-note" style="margin:0">This needs your FTP and your threshold heart rate set, in Settings.</p></div>)}
 
         <div class="lc-deep lc-vs">

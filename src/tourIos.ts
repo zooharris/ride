@@ -141,12 +141,16 @@ export async function runTour(side: TourSide): Promise<void> {
       await sleep(300);
     };
     try {
-      for (const [hash, name] of [['#/today', 'page-today'], ['#/calendar', 'page-calendar'], ['#/activities', 'page-activities'], ['#/insights?here=1', 'page-insights'], ['#/lab', 'page-lab'], ['#/lab/chart/overlay', 'page-lab-overlay'], ['#/lab/chart/fitness', 'page-lab-fitness'], ['#/plan', 'page-plan'], ['#/library', 'page-library'], ['#/settings', 'page-settings'], ['#/help', 'page-help']] as const) {
+      // Every page, and every chart of the Lab, upright and then on its side (29 Nov 2026: formatting faults reached
+      // Todd's own devices that a desktop browser never showed; these pictures are looked through before each release).
+      const LAB_CHARTS = ['overlay', 'fitness', 'aerobic', 'compare', 'durability', 'enough', 'fitter', 'heart', 'hrrecords', 'hrv', 'key', 'pedal', 'power', 'profile', 'ready', 'records', 'recovery', 'sleep', 'tests', 'totals', 'weekload', 'weight', 'year', 'zones'];
+      const PAGES: Array<[string, string]> = [['#/today', 'page-today'], ['#/calendar', 'page-calendar'], ['#/activities', 'page-activities'], ['#/insights?here=1', 'page-insights'], ['#/lab', 'page-lab'], ...LAB_CHARTS.map((c): [string, string] => [`#/lab/chart/${c}`, `page-lab-${c}`]), ['#/plan', 'page-plan'], ['#/library', 'page-library'], ['#/settings', 'page-settings'], ['#/help', 'page-help']];
+      for (const [hash, name] of PAGES) {
         await goTo(hash);
         await pageStop(name, false);
       }
       await turn(true);
-      for (const [hash, name] of [['#/today', 'page-today-side'], ['#/lab', 'page-lab-side'], ['#/plan', 'page-plan-side']] as const) { await goTo(hash); await pageStop(name, true); }
+      for (const [hash, name] of PAGES) { await goTo(hash); await pageStop(`${name}-side`, true); }
       await turn(false);
     } catch (e) { where = `the ordinary pages (${where}): ${(e as Error).message}`; }
 

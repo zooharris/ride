@@ -167,17 +167,23 @@ test('a phone turned on its side: no Lab page runs off the edge of the screen', 
   }
 });
 
-test('Zones: "Are my zones right?" is judged from steady riding, and fits', async ({ page }, info) => {
+test('Zones: "Are my zones right?" shows the average steady effort in each power zone, with the exact gap one level down, and fits', async ({ page }, info) => {
   test.setTimeout(240_000);
   const s = await setUp(page, 'power');
   await go(page, '#/lab/chart/zones');
-  // The rides are read second by second in the background; the chart appears once enough steady stretches are in.
-  const chart = page.locator('svg[aria-label^="Your settled heart rate"]');
+  // The rides are read second by second in the background; the chart appears once enough steady efforts are in.
+  const chart = page.locator('svg[aria-label^="Your average steady effort"]');
   await expect(chart).toBeVisible({ timeout: 90_000 });
-  await expect(page.getByText('judged from steady riding only')).toBeVisible();
-  await expect(page.getByText('Zones above threshold').first()).toBeVisible();
-  // Every point drawn sits inside the chart.
-  const out = await chart.evaluate((el) => { const w = el.getBoundingClientRect().width; return [...el.querySelectorAll('circle')].filter((c) => Number(c.getAttribute('cx')) < 0 || Number(c.getAttribute('cx')) > w).length; });
+  await expect(page.getByText('your average steady effort in each power zone')).toBeVisible();
+  await expect(page.locator('.ze-tile').first()).toContainText('where your heart settles');
+  await expect(page.locator('.ze-panel').first()).toBeVisible();
+  // Nothing drawn runs outside the chart.
+  const out = await chart.evaluate((el) => { const w = el.getBoundingClientRect().width; return [...el.querySelectorAll('rect')].filter((c) => Number(c.getAttribute('x')) < -0.5 || Number(c.getAttribute('x')) + Number(c.getAttribute('width')) > w + 0.5).length; });
   expect(out).toBe(0);
   await looksRight(s, info, 'Zones, are my zones right');
+  // The dots chart and the boundary table are kept, one level down.
+  await page.getByRole('button', { name: 'The exact gap at each boundary' }).click();
+  await expect(page.locator('svg[aria-label^="Your settled heart rate"]')).toBeVisible();
+  await expect(page.getByText('Zones above threshold').first()).toBeVisible();
+  await looksRight(s, info, 'Zones, the exact gap at each boundary');
 });

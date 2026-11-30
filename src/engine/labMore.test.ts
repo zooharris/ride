@@ -11,7 +11,15 @@ describe('the kind of a session', () => {
     expect(sessionKind(ride({ powerZoneSeconds: z(10, 30, 35, 5, 1, 0, 0) }))).toBe('tempo');
     expect(sessionKind(ride({ powerZoneSeconds: z(10, 30, 35, 16, 1, 0, 0) }))).toBe('threshold');
     expect(sessionKind(ride({ powerZoneSeconds: z(10, 30, 5, 16, 9, 1, 0) }))).toBe('vo2');
-    expect(sessionKind(ride({ powerZoneSeconds: z(10, 30, 5, 16, 9, 1.5, 1) }))).toBe('sprint');
+    expect(sessionKind(ride({ seconds: 3600, powerZoneSeconds: z(20, 30, 2, 2, 2, 2.5, 1.5) }))).toBe('sprint');
+  });
+  it('does not call a long road ride a sprint day for the surges it gathered (29 Nov 2026)', () => {
+    // Three hours, mostly endurance, with four minutes above VO2max over hills and out of junctions: 2% of the ride.
+    expect(sessionKind(ride({ seconds: 10800, powerZoneSeconds: z(40, 110, 15, 6, 4, 3, 1) }))).toBe('endurance');
+    // The same four minutes in a one-hour session are what the session was for.
+    expect(sessionKind(ride({ seconds: 3600, powerZoneSeconds: z(25, 28, 2, 1, 0, 3, 1) }))).toBe('sprint');
+    // Eight minutes at VO2max in a four-hour ride (3%) do not make it a VO2max day either.
+    expect(sessionKind(ride({ seconds: 14400, powerZoneSeconds: z(60, 150, 15, 6, 8, 1, 0) }))).toBe('endurance');
   });
   it('calls a short, easy ride recovery, and a long easy one endurance', () => {
     expect(sessionKind(ride({ seconds: 2400, powerZoneSeconds: z(30, 10) }))).toBe('recovery');
@@ -45,5 +53,20 @@ describe('fitness gained each week', () => {
     const series = Array.from({ length: 21 }, (_, k) => ({ date: `2026-05-${String(k + 1).padStart(2, '0')}`, ctl: 50 + k, atl: 0, tsb: 0 }));
     const g = weeklyGain(series, '2026-05-04', '2026-05-17', (d) => d <= '2026-05-10' ? '2026-05-04' : '2026-05-11');
     expect(g).toEqual([{ start: '2026-05-04', gain: 7 }, { start: '2026-05-11', gain: 7 }]);
+  });
+});
+
+describe('the best of each week or month, for the Records chart', () => {
+  const c = (id: string, date: string, v: number) => ({ id, date, w: [v] });
+  const month = (d: string) => d.slice(0, 7);
+  it('keeps the best of each span and marks the spans in which a record was set', async () => {
+    const { spanBests } = await import('./labMore');
+    const by = spanBests([c('a', '2026-01-05', 200), c('b', '2026-01-20', 210), c('c', '2026-02-03', 205), c('d', '2026-03-02', 220), c('e', '2026-03-20', 215)], 0, month);
+    expect([...by.values()].map((b) => [b.key, b.best, b.record, b.id])).toEqual([['2026-01', 210, false, 'b'], ['2026-02', 205, false, 'c'], ['2026-03', 220, true, 'd']]);
+  });
+  it('a span stays a record when a later ride in it is higher still, and when a lower ride follows', async () => {
+    const { spanBests } = await import('./labMore');
+    const by = spanBests([c('a', '2026-01-05', 200), c('b', '2026-02-01', 210), c('c', '2026-02-10', 230), c('d', '2026-02-20', 190)], 0, month);
+    expect(by.get('2026-02')).toMatchObject({ best: 230, record: true, id: 'c' });
   });
 });

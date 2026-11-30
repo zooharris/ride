@@ -88,6 +88,10 @@ export interface PowerCurve {
   ph?: Array<[number, number]>;
   zrun?: number[];
   zt?: number[];
+  steady?: Array<[number, number, number, number]>;
+  sth?: number[][];
+  /** Top speed: the fastest speed held for three seconds, in metres a second, where the recording on this device has speed. */
+  vmax?: number;
 }
 
 export interface SyncState {

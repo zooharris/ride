@@ -16,7 +16,7 @@ import { weekSummary } from '../week';
 import { replaceRoute } from '../router';
 import { useLab, useOpensOn, type LabData } from '../lab/useLab';
 import { Spark } from '../lab/Spark';
-import { Legend, Scope } from '../lab/Scope';
+import { How, Legend, Scope } from '../lab/Scope';
 import { chartById } from '../lab/charts';
 import { dayN, short } from '../lab/util';
 
@@ -216,8 +216,8 @@ function BuiltFitness({ L }: { L: LabData }) {
         <div class="lc-kv">{kinds.map((k) => <div key={k.k}><span><i class="sc-key" style={`background:${k.color}`} />{k.name}</span><b>{Math.round(wk.byKind[k.k as keyof typeof wk.byKind] ?? 0)}</b></div>)}</div>
         <p>Fitness at the end of that week: {Math.round(fAt(addDays(wk.start, 6) > to ? to : addDays(wk.start, 6)) ?? 0)}.</p>
       </> : <p>Run a finger across the weeks to read any one.</p>}</aside></div>
-      <div class="lc-how"><b>How to read this</b><span>Each bar is a week of training, split by kind of session; taller means more training load. The line is your fitness, on the right-hand scale. Fitness follows the bars, late and smoothed: it is the average of about six weeks of them.</span>
-        <b>In plain words</b><span>Fitness rises while the bars stay as tall as, or taller than, the weeks before, and falls after short ones. A single tall week barely moves the line; several in a row do.</span></div>
+      <How>Each bar is a week of training, split by kind of session; taller means more training load. The line is your fitness, on the right-hand scale. Fitness follows the bars, late and smoothed: it is the average of about six weeks of them.</How>
+        <div class="lc-how"><b>In plain words</b><span>Fitness rises while the bars stay as tall as, or taller than, the weeks before, and falls after short ones. A single tall week barely moves the line; several in a row do.</span></div>
       <a class="in-see" href="#/lab/chart/fitness">See the data: fitness, fatigue and form</a>
     </section>
   );
@@ -249,8 +249,8 @@ function AgainstPlan({ L }: { L: LabData }) {
         <div class="lc-big">{Math.round(wk.doneTss)} <small>TSS done</small></div>
         <div class="lc-kv"><div><span>Asked for</span><b>{Math.round(wk.plannedTss)} TSS</b></div><div><span>Sessions done</span><b>{wk.sessionsDone} of {wk.sessionsPlanned}</b></div></div>
       </> : <p>Run a finger across the weeks to read any one.</p>}</aside></div>
-      <div class="lc-how"><b>How to read this</b><span>Each bar is the training load you did in a week. The stepped line is what your calendar asked for that week. A bar that reaches the line is a week done as planned.</span>
-        <b>In plain words</b><span>Bars a little under the line now and then are normal life. Bars well under it for weeks running mean the plan is asking for more than you are doing, and Check the plan will rebuild it from where you are.</span></div>
+      <How>Each bar is the training load you did in a week. The stepped line is what your calendar asked for that week. A bar that reaches the line is a week done as planned.</How>
+        <div class="lc-how"><b>In plain words</b><span>Bars a little under the line now and then are normal life. Bars well under it for weeks running mean the plan is asking for more than you are doing, and Check the plan will rebuild it from where you are.</span></div>
       <a class="in-see" href="#/lab/chart/zones">See the data: time in zones, against the plan</a>
     </section>
   );

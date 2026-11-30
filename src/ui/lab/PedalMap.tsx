@@ -56,7 +56,7 @@ export function PedalMap({ cps, ftp, zoneOf, onRead }: { cps: Array<Array<[numbe
   const cadLo = CAD0 + c0 * CAD_STEP, cadHi = cadLo + cols * CAD_STEP, pHi = rows * PW_STEP;
   return (
     <div ref={ref} class="sc">
-      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Where your pedaling time fell: cadence against power" style="touch-action:pan-y" onPointerMove={move} onPointerDown={move} onPointerLeave={() => { setAt(null); onRead?.(null); }}>
+      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Where your pedaling time fell: cadence against power" style="touch-action:pan-y" onPointerMove={move} onPointerDown={move} onPointerLeave={(e) => { if (e.pointerType !== 'touch') { setAt(null); onRead?.(null); } }}>
         <rect x={padL} y={top} width={pw} height={ph} fill="var(--lc-card)" opacity="0.6" />
         {grid.map((s, cell) => { const r = Math.floor(cell / CAD_N), c = cell % CAD_N - c0; return s > 0 && r < rows && c >= 0 && c < cols ? <rect key={cell} x={padL + c * cw + 0.4} y={top + ph - (r + 1) * rh + 0.4} width={Math.max(0.8, cw - 0.8)} height={Math.max(0.8, rh - 0.8)} rx="1.5" fill={heat(Math.sqrt(s / max))} /> : null; })}
         {/* the marginals: where the time fell by cadence alone, and by power alone */}

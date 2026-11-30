@@ -11,6 +11,22 @@ export interface NewsEntry { id: string; date: string; items: Array<{ title: str
 
 export const WHATS_NEW: NewsEntry[] = [
   {
+    id: '2026-11-29', date: '29 November 2026', items: [
+      { title: 'Are my zones right? rebuilt around your average steady effort', text: 'The grid of power zones against heart-rate zones is gone: it counted every short effort against a heart that had not yet caught up. In its place, your steady efforts in each power zone are lined up and averaged, and the page shows where your heart settles against the heart-rate zone of the same number. The exact gap at each boundary is one tap further in. The zones above threshold are left to your tests.' },
+      { title: 'Sprint days counted properly', text: 'A year in days called a day a sprint day when short surges added up to two minutes. Hard work must now also be a real share of the ride.' },
+      { title: 'The same history on every device', text: 'Each device asks Intervals.icu once more for your whole history, so a phone that stopped short now matches the Mac.' },
+      { title: 'See the suggested ride from Today', text: 'When Today suggests a different ride, you can open a short view of it there, with a link to its page in the Library.' },
+      { title: 'Records, rebuilt as a scoreboard', text: 'Records now sets each record beside your best in the period chosen, with how close the two are. It has four groups: power, rides (longest, most climbing, fastest, top speed), weeks and months, and heart rate. Choose a row to see how that record has moved. A rider without a power meter now has a full page. Heart-rate records have moved here from their own tile.' },
+      { title: 'Readings stay put on a phone', text: 'On every Lab chart, the reading now stays on the day you last touched; it used to snap back when your finger lifted.' },
+      { title: 'The measured weeks no longer wander', text: 'On Zones, the gold bracket could end up on old weeks after the period was changed. It now starts at the newest weeks whenever the period changes.' },
+      { title: 'A shorter update notice', text: 'When Antogo has been updated, the opening notice now says how many things changed and keeps the list behind "See what changed", so it can be dismissed at once.' },
+      { title: '"How to read this" opens when asked', text: 'On every Lab chart and on Insights, the explanation of how to read the chart is now behind a "How to read this" link, so the chart comes first on a phone.' },
+      { title: 'Records for rides without a power meter', text: 'Top speed and the heart rate you held are now read for rides that have no power, from the copy of the ride already on your device.' },
+      { title: 'Steady efforts judged from two minutes in', text: 'On Are my zones right?, a steady effort\'s heart rate is now averaged from two minutes in, when the heart has more nearly settled. Each device reads its rides once more to apply this.' },
+      { title: 'The Mac installer', text: 'The installer window comes to the front, and says what to do: drag the app onto Applications.' },
+    ],
+  },
+  {
     id: '2026-11-28b', date: '28 November 2026, evening', items: [
       { title: 'The Mac app updates itself', text: 'When a newer version has been downloaded, press Restart to update. The app closes, replaces itself and opens again in a few seconds. There is no disk image to drag. A copy older than this one updates the old way once more, and by itself from then on.' },
       { title: 'Change a plan\'s goal', text: 'Edit plan now shows the plan\'s goal with its own fields, and Change goal lets you pick a different one. A weight goal has a target weight to fill in.' },
@@ -131,14 +147,22 @@ export function WhatsNewSheet() {
       setShow(unseen(seen));
     })().catch(() => undefined);
   }, []);
+  // The list itself stays closed until asked for (Todd, 29 Nov 2026): a long list had to be scrolled through before
+  // the sheet could be dismissed. The sheet says how much changed, and the buttons are always in reach.
+  const [open, setOpen] = useState(false);
   if (!show?.length) return null;
   const close = () => { setShow(null); void setSetting(SEEN, latestNews().id); };
+  const count = show.reduce((t, e) => t + e.items.length, 0);
   return (
     <div class="bt-back" onClick={close}>
       <div class="bt-sheet panel" role="dialog" aria-modal="true" aria-label={`What's new in ${APP_SHORT_NAME}`} style="max-width:560px" onClick={(e) => e.stopPropagation()}>
         <h2 style="margin:0 0 10px">What's new in {APP_SHORT_NAME}</h2>
-        <div class="prose" onClick={(e) => { if ((e.target as HTMLElement).tagName === 'A') close(); }}><NewsList entries={show} /></div>
-        <div class="row" style="margin-top:14px;justify-content:flex-end;gap:8px"><a class="btn quiet" href="#/help?s=new" onClick={close}>All of it, in Help</a><button class="btn primary" onClick={close}>Got it</button></div>
+        <p style="margin:0">{APP_SHORT_NAME} has been updated, with {count === 1 ? 'one change' : `${count} changes`} since you last opened it.</p>
+        <div class="row wrap" style="margin-top:14px;justify-content:flex-end;gap:8px"><button class="btn quiet" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Hide the list' : 'See what changed'}</button><button class="btn primary" onClick={close}>Got it</button></div>
+        {open && <>
+          <div class="prose" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)" onClick={(e) => { if ((e.target as HTMLElement).tagName === 'A') close(); }}><NewsList entries={show} /></div>
+          <div class="row" style="margin-top:12px;justify-content:flex-end;gap:8px"><a class="btn quiet" href="#/help?s=new" onClick={close}>All of it, in Help</a><button class="btn primary" onClick={close}>Got it</button></div>
+        </>}
       </div>
     </div>
   );

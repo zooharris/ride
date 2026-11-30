@@ -189,3 +189,32 @@ test('Settings: every threshold in one place, with its value, and a row opens it
   await expect(page.getByRole('tab', { name: 'Breathing' })).toHaveAttribute('aria-selected', 'true');
   await looksRight(s, info, 'Thresholds in one place');
 });
+
+test('after an update, the notice says how much changed and keeps the list behind a button', async ({ page }, info) => {
+  const s = await setUp(page, 'power');
+  // The rider last saw the news of 27 November.
+  await page.evaluate(() => new Promise<void>((done, fail) => {
+    const open = indexedDB.open('ride');
+    open.onerror = () => fail(open.error);
+    open.onsuccess = () => { const tx = open.result.transaction('settings', 'readwrite'); tx.objectStore('settings').put({ key: 'whatsNewSeen', value: '2026-11-27b' }); tx.oncomplete = () => { open.result.close(); done(); }; tx.onerror = () => fail(tx.error); };
+  }));
+  await page.reload();
+  const sheet = page.getByRole('dialog', { name: /What's new/ });
+  await expect(sheet).toBeVisible();
+  await expect(sheet).toContainText(/\d+ changes since you last opened it/);
+  // The list is not there until asked for, and the sheet can be dismissed without scrolling.
+  await expect(sheet.locator('.news')).toHaveCount(0);
+  await expect(sheet.getByRole('button', { name: 'Got it' })).toBeInViewport();
+  await looksRight(s, info, 'The update notice, closed');
+  await sheet.getByRole('button', { name: 'See what changed' }).click();
+  await expect(sheet.locator('.news')).toContainText('See the suggested ride from Today');
+  await sheet.getByRole('button', { name: 'Got it' }).first().click();
+  await expect(sheet).toHaveCount(0);
+  // The dismissal is written a moment after the sheet goes; wait for it, as a rider's next opening would.
+  await expect.poll(() => page.evaluate(() => new Promise<string>((done) => {
+    const open = indexedDB.open('ride');
+    open.onsuccess = () => { const q = open.result.transaction('settings').objectStore('settings').get('whatsNewSeen'); q.onsuccess = () => { open.result.close(); done(String(q.result?.value ?? '')); }; };
+  }))).not.toBe('2026-11-27b');
+  await page.reload();
+  await expect(page.getByRole('dialog', { name: /What's new/ })).toHaveCount(0);
+});

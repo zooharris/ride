@@ -174,7 +174,8 @@ p { margin: 0; }
 @media (min-width: 700px) {
   .shell { flex-direction: row; }
   .nav {
-    position: sticky; top: 0; bottom: auto; height: 100dvh; width: var(--rail-w); flex-direction: column;
+    /* One width on every page (29 Nov 2026): it could give up width to a page with wide rows, so on Activities the strip was half as wide and its words did not fit. */
+    position: sticky; top: 0; bottom: auto; height: 100dvh; width: var(--rail-w); flex: 0 0 var(--rail-w); flex-direction: column;
     justify-content: flex-start; padding: 24px 12px; border-top: 0; border-right: 1px solid var(--line);
     background: var(--bg-2); backdrop-filter: none; gap: 2px;
   }
@@ -183,7 +184,7 @@ p { margin: 0; }
   .nav-sep { display: block; height: 1px; background: var(--line); margin: 10px 12px; }
   .brand { display: flex; align-items: center; padding: 4px 12px 24px; }
   .brand { color: var(--ink); }
-  .main { padding: 36px 40px 60px; max-width: 1040px; }
+  .main { padding: 36px 40px 60px; max-width: 1040px; min-width: 0; }
 }
 
 /* page scaffolding */
@@ -2139,6 +2140,15 @@ body.lv-open { overflow: hidden; }
 
 /* An iPhone held sideways (the iPhone and iPad app, and the home-screen web app; 24 Nov 2026): the page and the bottom
    bar keep clear of the notch and the rounded corners. On a computer these insets are zero and nothing moves. */
+/* In a Safari tab on an iPhone held sideways, Safari has already moved the page clear of the notch and still reports
+   it, so the page allowed for it twice. What Safari took is the screen's long side less the window's width, and that
+   is taken off here, in the style itself (29 Nov 2026, night): the browser works it out in the same pass that lays
+   the turned page out, so there is no first frame with the empty band. Doing it from the page's code came a frame or
+   more late, which Todd saw as a second step with the notch on the left. The class and --long are set when the page
+   loads (safeSides.ts). */
+html.safari-tab {
+  --safe-l: max(0px, env(safe-area-inset-left, 0px) - max(0px, var(--long, 0px) - 100vw));
+}
 body { padding-left: var(--safe-l); padding-right: var(--safe-r); }
 @media (max-width: 699px) {
   .nav { padding-left: var(--safe-l); padding-right: var(--safe-r); }

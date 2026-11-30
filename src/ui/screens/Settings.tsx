@@ -23,6 +23,7 @@ import { breathZones, footHrZones, footLthr as footThreshold, ladderPcts, ladder
 import { applyAthleteNumbers, numbersToPush, pushAthleteNumbers, testConnection, type IntervalsCredentials } from '../../sync/intervals';
 import { runSelfTest, type CheckResult } from '../../sync/selfTest';
 import { APP_NAME, APP_SHORT_NAME, COPYRIGHT } from '../../appName';
+import { sideReport } from '../../safeSides';
 import { applyUpdate, buildTime, checkForUpdate, updateReady } from '../update';
 import { appKind, appUpdate, inApp, MAC_DOWNLOAD, thisDevice } from '../../shell';
 import { MacUpdateLine } from '../UpdateBanner';
@@ -825,6 +826,8 @@ function UpdateCheck() {
     <div class="row wrap" style="gap:8px 14px;margin-top:28px;align-items:center">
       <p class="faint small" style="margin:0">This version of {APP_NAME} was built {buildTime()}.</p>
       <p class="faint small copyright" style="margin:0;flex-basis:100%;order:9">{COPYRIGHT}</p>
+      {/* What this device reports about its screen, for a screenshot when a page does not fit (29 Nov 2026). */}
+      <p class="faint small" style="margin:0;flex-basis:100%;order:10">This screen: {sideReport()}.</p>
       <p class="faint small" style="margin:0;flex-basis:100%">This is {APP_SHORT_NAME} for iPhone and iPad: every page is inside the app. New versions arrive through Apple's TestFlight or the App Store, which tell you when one is ready. Its data is its own, separate from the Mac app's and any browser's: see Help, Moving between your devices.</p>
     </div>
   );
@@ -832,6 +835,8 @@ function UpdateCheck() {
     <div class="row wrap" style="gap:8px 14px;margin-top:28px;align-items:center">
       <p class="faint small" style="margin:0">This version of {APP_NAME} was built {buildTime()}.</p>
       <p class="faint small copyright" style="margin:0;flex-basis:100%;order:9">{COPYRIGHT}</p>
+      {/* What this device reports about its screen, for a screenshot when a page does not fit (29 Nov 2026). */}
+      <p class="faint small" style="margin:0;flex-basis:100%;order:10">This screen: {sideReport()}.</p>
       {state === 'ready'
         ? inApp()
           ? (appUpdate.can() ? <MacUpdateLine compact /> : <button class="btn primary sm" onClick={() => { void applyUpdate(); }}>A newer version is ready: download</button>)

@@ -166,7 +166,7 @@ export function Scope(p: ScopeProps) {
   return (
     <div class="sc" ref={ref}>
       <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={p.label} style="touch-action:pan-y"
-        onPointerMove={move} onPointerDown={move} onPointerLeave={() => p.onAt?.(null)} onClick={() => { if (at != null) p.onPick?.(at); }}>
+        onPointerMove={move} onPointerDown={move} onPointerLeave={(e) => { if (e.pointerType !== 'touch') p.onAt?.(null); }} onClick={() => { if (at != null) p.onPick?.(at); }}>
         <defs>
           <filter id={`${gid}-glow`} filterUnits="userSpaceOnUse" x="0" y="0" width={W} height={H}><feGaussianBlur stdDeviation="3.2" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
           {series.map((s, k) => s.stops && s.stops.length > 1
@@ -210,7 +210,9 @@ export function Scope(p: ScopeProps) {
         {(p.rules ?? []).map((r, k) => r.y != null
           ? <g key={`r${k}`}><line x1={padL} x2={padL + pw} y1={Y(r.y, r.axis)} y2={Y(r.y, r.axis)} stroke={r.color ?? 'var(--ink-2)'} stroke-width="1" stroke-dasharray={r.dash ?? '5 4'} />{r.label && <text class="sc-lab" x={padL + pw - 5} y={Y(r.y, r.axis) - 4} text-anchor="end">{r.label}</text>}</g>
           : r.x != null && r.x >= p.x0 && r.x <= p.x1 ? <g key={`r${k}`}><line x1={X(r.x)} x2={X(r.x)} y1={padT} y2={padT + ph} stroke={r.color ?? 'var(--ink-2)'} stroke-width="1" stroke-dasharray={r.dash ?? '2 3'} />{r.label && <text class="sc-lab" x={X(r.x) + (X(r.x) > padL + pw - 90 ? -4 : 4)} y={padT + 11} text-anchor={X(r.x) > padL + pw - 90 ? 'end' : 'start'}>{r.label}</text>}</g> : null)}
-        {p.title && <text class="sc-title" x={padL + (p.yUnit ? 4 : 0)} y={padT - 8}>{p.title}</text>}
+        {/* A title too long for a narrow chart keeps as many of its parts as fit (29 Nov 2026: titles ran off a phone's chart); the first part alone is squeezed if it must be. */}
+        {p.title && (() => { const room = pw - (p.yUnit ? 4 : 0) - 4, wide = (t: string) => t.length * 8.4; const parts = p.title!.split(' · '); while (parts.length > 1 && wide(parts.join(' · ')) > room) parts.pop(); const t = parts.join(' · ');
+          return <text class="sc-title" x={padL + (p.yUnit ? 4 : 0)} y={padT - 8} {...(wide(t) > room ? { textLength: room, lengthAdjust: 'spacingAndGlyphs' } : {})}><title>{p.title}</title>{t}</text>; })()}
         {(p.notes ?? []).filter((n) => n.x >= p.x0 && n.x <= p.x1).map((n, k) => { const nx = X(n.x), ny = Y(n.y, n.axis), left = nx > padL + pw * 0.6; return <g key={`n${k}`}><circle cx={nx} cy={ny} r="5" fill="none" stroke={n.color ?? 'var(--ink)'} stroke-width="1.5" /><line x1={nx} y1={ny + 6} x2={nx} y2={ny + 22} stroke={n.color ?? 'var(--ink)'} stroke-width="1" /><text class="sc-lab" x={nx + (left ? 4 : -4)} y={ny + 34} text-anchor={left ? 'end' : 'start'} style={`fill:${n.color ?? 'var(--ink)'}`}>{n.text}</text></g>; })}
         {at != null && <line class="sc-cross" x1={X(at)} x2={X(at)} y1={padT} y2={padT + ph} />}
         {at != null && series.filter((s) => s.kind !== 'raw' && s.kind !== 'bars').map((s, k) => { const pt = s.pts.find(([x]) => x === at); return pt ? <circle key={k} cx={X(at)} cy={Y(pt[1], s.axis ?? 0)} r="4" fill="var(--ink)" stroke="var(--bg-2)" stroke-width="1.6" /> : null; })}
@@ -251,7 +253,7 @@ export function ChartShell({ lead, context, tiles, children, readout, legend, ho
       <div class="lc-deep">
         {context && <p class="lc-ctx">{context}</p>}
         <p class="lc-lead">{lead}</p>
-        <div class="lc-how"><b>How to read this</b><span>{how}</span></div>
+        <How>{how}</How>
         <div class={`lc-body${readout ? '' : ' wide'}`}>
           <div class="lc-plot">{children}{legend}</div>
           {readout && <aside class="lc-read" aria-live="polite">{readout}<hr /><p class="lc-words"><b>In plain words:</b> {words}</p></aside>}
@@ -262,6 +264,20 @@ export function ChartShell({ lead, context, tiles, children, readout, legend, ho
       {extra}
       {table && <Figures {...table} />}
       {question && <div class="lc-up"><a class="lb-jump" href={`#/insights/${question.id}`}>What does this mean? {question.ask}</a></div>}
+    </div>
+  );
+}
+
+/**
+ * "How to read this", closed until asked for (Todd, 30 Nov 2026): open, it stood between the page's sentence and its
+ * chart, and on an iPhone pushed the chart off the screen on every Lab page.
+ */
+export function How({ children }: { children: ComponentChildren }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div class="lc-howto">
+      <button class="lnk" aria-expanded={open} onClick={() => setOpen(!open)}>How to read this {open ? '‹' : '›'}</button>
+      {open && <div class="lc-how"><span>{children}</span></div>}
     </div>
   );
 }

@@ -72,14 +72,24 @@ function streamsOf(a: Record<string, unknown>): Array<{ type: string; data: numb
   const t = Array.from({ length: secs }, (_, i) => i);
   const hard = a.name === 'Intervals';
   const base = Number(a.icu_average_watts ?? 0);
+  // Easy rides are ridden in 20-minute blocks at different efforts, and differ from one ride to the next, so the rider
+  // has steady riding across a range of power, as real riders do.
+  const vary = 0.8 + (String(a.id).split('').reduce((x, ch) => x + ch.charCodeAt(0), 0) % 5) * 0.1;
+  const level = (i: number) => (hard ? (Math.floor(i / 300) % 2 === 1 ? 1.4 : 0.9) : vary * [0.8, 0.95, 1.1, 0.9][Math.floor(i / 1200) % 4]);
+  const watts = base ? t.map((i) => Math.round(base * level(i) + 6 * Math.sin(i / 17))) : null;
+  // With power, the heart follows the legs as a real one does (29 Nov 2026): it closes on the rate that power asks for
+  // over about a minute, and drifts up a little through a long ride. A flat made-up trace could not show a lagging heart.
+  let hr = 100;
+  const heart = watts ? watts.map((w, i) => { hr += (95 + w * 0.27 + Math.min(8, i / 900) - hr) / 45; return Math.round(hr); })
+    : t.map((i) => Math.round(118 + Math.min(30, i / 90) + (hard && Math.floor(i / 300) % 2 === 1 ? 18 : 0)));
   const out: Array<{ type: string; data: number[] }> = [
     { type: 'time', data: t },
-    { type: 'heartrate', data: t.map((i) => Math.round(118 + Math.min(30, i / 90) + (hard && Math.floor(i / 300) % 2 === 1 ? 18 : 0))) },
+    { type: 'heartrate', data: heart },
     { type: 'cadence', data: t.map((i) => 84 + (i % 7)) },
     { type: 'distance', data: t.map((i) => i * 8) },
     { type: 'altitude', data: t.map((i) => Math.round((100 + 25 * Math.sin(i / 400)) * 10) / 10) },
   ];
-  if (base) out.push({ type: 'watts', data: t.map((i) => Math.round(base * (hard && Math.floor(i / 300) % 2 === 1 ? 1.4 : 0.9) + 15 * Math.sin(i / 17))) });
+  if (watts) out.push({ type: 'watts', data: watts });
   return out;
 }
 function lapsOf(a: Record<string, unknown>): Array<Record<string, unknown>> {

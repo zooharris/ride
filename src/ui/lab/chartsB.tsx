@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useState } from 'preact/hooks';
 import { addDays } from '../../engine/load';
 import { dailyLoad, rollingDays, weekStarts, weekStreak, weeklyZones } from '../../engine/progress';
 import { RECORD_EFFORTS, zoneMix } from '../../engine/progressMore';
@@ -17,8 +17,10 @@ import { useWidth } from '../useWidth';
 import { hrNumbers } from '../screens/Progress';
 import { ChartShell, Kv, Legend, Pill, Scope, type Series } from './Scope';
 import { C, HZC, KIND_C, KIND_NAME, ZC, type Kind } from './look';
-import { KIND_MINUTES, dayKindName, sessionKind } from '../../engine/labMore';
-import { BIN_N, BIN_W, RUN_SMOOTH, hrAtPower, sumBins, sumPh, zoneMatrix } from '../../engine/rideDetail';
+import { KIND_MINUTES, KIND_SHARE, dayKindName, sessionKind } from '../../engine/labMore';
+import { BIN_N, BIN_W, RUN_SMOOTH, hrAtPower, sumBins, sumPh } from '../../engine/rideDetail';
+import { ZoneCheck } from './ZoneCheck';
+import { ZoneEffort } from './ZoneEffort';
 import type { Ride } from '../../engine/types';
 import type { LabChart } from './types';
 import type { LabData } from './useLab';
@@ -37,8 +39,6 @@ const KINDS5 = [
 ];
 /** Points of difference between what was ridden and what was asked that are worth a headline. A stated general rule. */
 const SHARE_GAP = 2.5;
-/** "Are my zones right?": a power zone is judged once it holds half an hour in the weeks measured, and a disagreement is named when one other heart-rate zone holds a third of that time or more. Stated general rules. */
-const ZONE_ROW_MIN = 1800, ZONE_OFF = 1 / 3;
 
 function ZonesPage({ L }: { L: LabData }) {
   // Sorted by power, by heart rate or by breathing (28 Nov 2026). Power is offered to a rider with a power meter;
@@ -69,7 +69,14 @@ function ZonesPage({ L }: { L: LabData }) {
   const zc = basis === 'breath' ? [C.end, C.thr, C.sprint] : nz > 5 ? ZC : HZC;
   const zname = (z: number) => (basis === 'breath' ? ladder[z].name : `Zone ${z + 1} · ${ZONE_NAMES[z]}`);
   const [at, setAt] = useState<number | null>(null);
-  const [end, setEnd] = useState<number>(weeks.length - 1);
+  // The week the measured weeks end at, kept by its date; none chosen means the newest week. It was kept as a place in
+  // the list, set once when the page opened, so changing the period (or the list growing as rides were read) left the
+  // bracket on whichever week now stood at that place: Todd found it on Aug 9 to Sep 5 without having chosen it
+  // (29 Nov 2026). A new period starts again at the newest week.
+  const [endWeek, setEndWeek] = useState<string | null>(null);
+  useEffect(() => { setEndWeek(null); }, [L.from, L.to]);
+  const endAt = endWeek ? weeks.findIndex((wk) => wk.start === endWeek) : -1, end = endAt >= 0 ? endAt : weeks.length - 1;
+  const setEnd = (k: number) => setEndWeek(k >= weeks.length - 1 ? null : weeks[k]?.start ?? null);
   // The weeks measured (28 Nov 2026): one choice for the whole page. 0 is every week of the period.
   const [span, setSpan] = useState<0 | 1 | 4 | 8>(4);
   const last = span === 0 ? weeks.length - 1 : Math.min(end, weeks.length - 1), first = span === 0 ? 0 : Math.max(0, last - span + 1);
@@ -149,19 +156,12 @@ function ZonesPage({ L }: { L: LabData }) {
   const gridWas = useMemo(() => sumPh(L.curves.filter((c) => !!p0 && c.date >= p0 && c.date <= p1).map((c) => c.ph)), [L.curves, p0, p1]);
   const pLadder = ridePowerZones(L.profile), hLadder = rideHrZones(L.profile), lthr = L.profile.lthr ?? 0;
   const pTops = pLadder.slice(0, -1).map((z) => z.high), pTopsW = pTops.map((t) => t * ftp0), hTopsB = hLadder.slice(0, -1).map((z) => z.high * lthr);
-  const matrix = useMemo(() => (hasPower && ftp0 > 0 && lthr > 0 ? zoneMatrix(grid, pTopsW, hTopsB) : []), [grid, ftp0, lthr, hasPower]);
-  const hCols = hLadder.map((_, hz) => hz).filter((hz) => matrix.some((row) => (row[hz] ?? 0) >= 30));
-  const paired = matrix.reduce((t, r) => t + r.reduce((x, y) => x + y, 0), 0);
-  const expectedHr = (pz: number) => Math.min(pz, hLadder.length - 1);
-  // The disagreement worth naming: a power zone from endurance to threshold, with at least ZONE_ROW_MIN in it, where a single
-  // other heart-rate zone holds ZONE_OFF of the time or more. Above threshold the heart lags the legs, and in zone 1 (coasting,
-  // soft pedaling) it stays where the ride has put it, so those rows are shown and not judged.
-  const off = (() => {
-    let best: { pz: number; hz: number; share: number } | undefined;
-    matrix.forEach((row, pz) => { if (pz < 1 || pz > 3) return; const tot = row.reduce((x, y) => x + y, 0); if (tot < ZONE_ROW_MIN) return; row.forEach((sec, hz) => { const share = sec / tot; if (hz !== expectedHr(pz) && share >= ZONE_OFF && (!best || share > best.share)) best = { pz, hz, share }; }); });
-    return best as { pz: number; hz: number; share: number } | undefined;
-  })();
-  const near = (x: number, y: number) => Math.abs(x - y) / y <= 0.05;
+  // Judged from steady riding only (29 Nov 2026): each steady stretch of the weeks measured, and the boundaries to read off them.
+  const steady = useMemo(() => L.curves.filter((c) => c.date >= a0 && c.date <= b0 && c.steady?.length).flatMap((c) => c.steady!.map(([watts, hr, at, len], i) => ({ watts, hr, at, len, trace: c.sth?.[i], id: c.id, date: c.date }))), [L.curves, a0, b0]);
+  const steadyRides = useMemo(() => new Set(steady.map((p) => p.id)).size, [steady]);
+  const ridingSec = useMemo(() => L.curves.filter((c) => c.date >= a0 && c.date <= b0).reduce((t, c) => t + (c.bins ?? []).reduce((x, y) => x + y, 0), 0), [L.curves, a0, b0]);
+  const zBounds = ftp0 > 0 && lthr > 0 ? [...[0, 1, 2].filter((k) => pTopsW[k] > 0 && hTopsB[k] > 0 && pTops[k] < 1).map((k) => ({ name: `Top of zone ${k + 1}`, watts: pTopsW[k], hr: hTopsB[k] })), { name: 'Threshold (FTP)', watts: ftp0, hr: lthr }] : [];
+  const zTests = useMemo(() => L.tests.filter((q) => q.result?.ftpEstimate && q.result?.lthrEstimate).map((q) => ({ date: q.date, watts: q.result!.ftpEstimate!, hr: q.result!.lthrEstimate!, name: q.kind === '20min' ? '20-minute test' : 'Ramp Test' })).sort((x, y) => (x.date < y.date ? -1 : 1)), [L.tests]);
 
   // 4 · What made up this time: one zone, opened.
   const zs = zsel >= 0 && zsel < nz ? zsel : Math.min(nz - 1, basis === 'breath' ? 1 : 3);
@@ -232,30 +232,10 @@ function ZonesPage({ L }: { L: LabData }) {
             : <p class="lb-note" style="margin:4px 0 0">Nothing was on your calendar for these weeks, so there is no plan to measure against.</p>}
         </div>}
 
-        {hasPower && <div class="lc-deep lc-vs">
-          <h3 class="lc-sub">3 · Are my zones right? <em>{chosenLabel}, your power zones against your heart-rate zones on the same seconds</em></h3>
-          {paired < ZONE_ROW_MIN ? <p class="lb-note" style="margin:0">{L.building ? 'Your rides are still being read second by second. ' : ''}This needs at least half an hour of riding with both power and heart rate in the weeks measured, read second by second{ftp0 > 0 && lthr > 0 ? '' : ', and your FTP and threshold heart rate set'}.</p> : <div class="zn-right">
-            <div class="zn-matrix" role="table" aria-label="Share of the time in each heart-rate zone, for each power zone" style={`grid-template-columns: minmax(96px, 1.4fr) repeat(${hCols.length}, minmax(0, 1fr))`}>
-              <span />{hCols.map((hz) => <b key={hz} class="zn-col">Heart Z{hz + 1}</b>)}
-              {matrix.map((row, pz) => { const tot = row.reduce((x, y) => x + y, 0); if (tot < 60) return null; return [
-                <b key={`n${pz}`} class="zn-rowname"><i class="sc-key" style={`background:${ZC[pz]}`} /><span>Power Z{pz + 1}<small>{mins(tot)}</small></span></b>,
-                ...hCols.map((hz) => { const sec = row[hz] ?? 0, share = sec / tot, is = off && off.pz === pz && off.hz === hz, exp = hz === expectedHr(pz); return <span key={`${pz}-${hz}`} role="cell" class={`zn-cell${exp ? ' exp' : ''}${is ? ' off' : ''}`} style={is ? '' : `background:color-mix(in srgb, ${HZC[hz]} ${Math.round(share * 85)}%, transparent)`}>{share >= 0.005 ? `${Math.round(share * 100)}%` : '·'}</span>; }),
-              ]; })}
-            </div>
-            <aside class="lc-read">
-              {off ? <>
-                <div class="zn-find">In power zone {off.pz + 1} your heart is in zone {off.hz + 1} for <b>{Math.round(off.share * 100)}%</b> of the time.</div>
-                <p>When zones are well placed, a power zone's time sits mostly in the heart-rate zone of the same number (the outlined cells). Here it does not. {off.hz > expectedHr(off.pz) ? 'Your heart ran higher than this power zone expects: either your heart-rate zones are set too low for you, or your heart rate climbs late in long rides.' : 'Your heart ran lower than this power zone expects: either your heart-rate zones are set too high for you, or your time in this zone came in short bursts that your heart had no time to answer.'}{hCols.length < hLadder.length ? ` Heart-rate zones ${hLadder.map((_, hz) => hz).filter((hz) => !hCols.includes(hz)).map((hz) => hz + 1).join(', ')} held no time in these weeks and are left out of the table.` : ''}</p>
-              </> : <>
-                <div class="zn-find">Your power zones and your heart-rate zones agree.</div>
-                <p>From endurance to threshold, each power zone's time sits mostly in the heart-rate zone of the same number (the outlined cells). No other heart-rate zone holds a third of any power zone's time.</p>
-              </>}
-              {bNow && pTopsW[1] > 0 && <p>Breathing, from your {short(bNow.date)} test: the first threshold was at {Math.round(bNow.v1)} W and the top of power zone 2 is {Math.round(pTopsW[1])} W ({near(bNow.v1, pTopsW[1]) ? 'they agree' : 'more than 5% apart'}); the second was at {Math.round(bNow.v2)} W and your FTP is {ftp0} W ({near(bNow.v2, ftp0) ? 'they agree' : 'more than 5% apart'}).</p>}
-              <p>Zones 2 to 4 are judged. Above threshold the heart is still catching up with the legs in short efforts, and in zone 1 (coasting, soft pedaling) it stays where the ride has put it, so those rows are shown and not judged.</p>
-              <p><a class="btn sm" href="#/settings?open=thresholds">Review my zones in Settings</a></p>
-            </aside>
-          </div>}
-        </div>}
+        {hasPower && (zBounds.length ? <ZoneEffort onMore={span !== 0 && chosen.length < weeks.length ? () => setSpan(span === 1 ? 4 : span === 4 ? 8 : 0) : undefined} moreWords={span === 1 ? 'Measure 4 weeks' : span === 4 ? 'Measure 8 weeks' : 'Measure the whole period'} efforts={steady} powerTops={pTopsW} hrTops={hTopsB} ftp={ftp0} ridingSeconds={ridingSec} label={chosenLabel} building={L.building} test={zTests.length ? { name: zTests[zTests.length - 1].name, date: short(zTests[zTests.length - 1].date) } : undefined}><ZoneCheck points={steady} ridingSeconds={ridingSec} rides={steadyRides} boundaries={zBounds} hrTops={hTopsB} ftp={ftp0} tests={zTests} label={chosenLabel} building={L.building}>
+            {bNow && pTopsW[1] > 0 && <p>Breathing, from your {short(bNow.date)} test: the first threshold was at {Math.round(bNow.v1)} W and the top of power zone 2 is {Math.round(pTopsW[1])} W ({Math.abs(bNow.v1 - pTopsW[1]) / pTopsW[1] <= 0.05 ? 'they agree' : 'more than 5% apart'}); the second was at {Math.round(bNow.v2)} W and your FTP is {ftp0} W ({Math.abs(bNow.v2 - ftp0) / ftp0 <= 0.05 ? 'they agree' : 'more than 5% apart'}).</p>}
+          </ZoneCheck></ZoneEffort>
+          : <div class="lc-deep lc-vs"><h3 class="lc-sub">3 · Are my zones right?</h3><p class="lb-note" style="margin:0">This needs your FTP and your threshold heart rate set, in Settings.</p></div>)}
 
         <div class="lc-deep lc-vs">
           <div class="lc-zhead">
@@ -289,7 +269,7 @@ function ZonesPage({ L }: { L: LabData }) {
         </div>}
       </div>
       <div ref={ref} class="sc">
-        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Riding time in each zone, week by week" style="touch-action:pan-y" onPointerMove={move} onPointerDown={move} onPointerLeave={() => setAt(null)} onClick={() => { if (at != null) setEnd(at); }}>
+        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Riding time in each zone, week by week" style="touch-action:pan-y" onPointerMove={move} onPointerDown={move} onPointerLeave={(e) => { if (e.pointerType !== 'touch') setAt(null); }} onClick={() => { if (at != null) setEnd(at); }}>
           {Array.from({ length: nz }, (_, z) => {
             const y1 = Y(top(z)), y0 = Y(z === 0 ? lo0 : ladder[z].low);
             if (y0 - y1 < 1) return null;
@@ -393,7 +373,7 @@ function YearPage({ L }: { L: LabData }) {
   const [by, setBy] = useState<'kind' | 'load'>('kind');
   const [ref, W] = useWidth<HTMLDivElement>(900);
   const cols = Math.ceil(days.length / 7);
-  const padL = 30, padT = 18, cell = Math.max(8, Math.min(18, (W - padL - 4) / cols)), gridH = cell * 7, barsT = padT + gridH + 26, barsH = 84, H = barsT + barsH + 8;
+  const padL = 30, padT = 18, cell = Math.max(4, Math.min(18, (W - padL - 4) / cols)), gridH = cell * 7, barsT = padT + gridH + 26, barsH = 84, H = barsT + barsH + 8;
   const d = days.find((x) => x.date === (at ?? L.t));
   const active = days.filter((x) => x.date >= addDays(L.t, -364) && x.names.length).length;
   const streak = weekStreak(L.rides, L.t, (x) => weekStart(x));
@@ -436,7 +416,7 @@ function YearPage({ L }: { L: LabData }) {
         {by === 'kind' ? <Legend items={used.map((k) => ({ name: KIND_NAME[k], color: KIND_C[k], kind: 'block' as const }))} />
           : <div class="sc-legend" style="margin:0"><span>Lightest</span>{[1, 2, 3, 4].map((k) => <i key={k} class="sc-key" style={`background:${C.gold};opacity:${LEVEL_O[k]}`} />)}<span>Heaviest quarter of your days</span></div>}
       </div>}
-      how={<>Each small square is a day; each column a week, with the newest on the right. The color is the kind of training that day, and the brighter the square, the heavier the day against your own training days. Beneath, each bar is that week’s hours, split by kind. A ride is named for the hardest work it held a real amount of: {KIND_MINUTES.sprint} minutes above VO2max, {KIND_MINUTES.vo2} at VO2max, {KIND_MINUTES.threshold} at threshold or {KIND_MINUTES.tempo} at tempo; otherwise endurance, or recovery when short and easy. Run a finger over a square to read the day; press it to open it.</>}
+      how={<>Each small square is a day; each column a week, with the newest on the right. The color is the kind of training that day, and the brighter the square, the heavier the day against your own training days. Beneath, each bar is that week’s hours, split by kind. A ride is named for the hardest work it was really about: {KIND_MINUTES.sprint} minutes above VO2max and {Math.round(KIND_SHARE.sprint * 100)}% of the ride, {KIND_MINUTES.vo2} minutes and {Math.round(KIND_SHARE.vo2 * 100)}% at VO2max, {KIND_MINUTES.threshold} and {Math.round(KIND_SHARE.threshold * 100)}% at threshold, or {KIND_MINUTES.tempo} and {Math.round(KIND_SHARE.tempo * 100)}% at tempo; otherwise endurance, or recovery when short and easy. Surges gathered over a long road ride do not make it a sprint day. Run a finger over a square to read the day; press it to open it.</>}
       plain={<>Look for columns with no color at all (weeks off) and for runs of bright squares with no dim ones between (little recovery). A steady scatter, mostly blue with a few warmer squares each week, is what consistent training looks like.</>}
       table={{ name: `The year in days to ${L.t}`, head: ['Date', 'Kind', 'Stress (TSS)', 'Hours', 'Activities'], rows: days.filter((x) => x.names.length).map((x) => [x.date, KIND_NAME[x.kind ?? 'other'], Math.round(x.tss), (x.seconds / 3600).toFixed(2), x.names.join('; ')]).reverse() }}
       question={{ id: 'enough', ask: 'Am I riding enough, and regularly?' }}

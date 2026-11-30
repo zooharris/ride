@@ -44,7 +44,7 @@ function why(e) {
  * quit(): closes the app (after the downloaded file is opened, so it can be replaced);
  * openPath(p): opens a file as the Finder would; test: the app's own tests may name another place to ask.
  */
-function createUpdater({ net, folder, send, openPath, quit, installer, test = {} }) {
+function createUpdater({ net, folder, send, openPath, quit, front, installer, test = {} }) {
   let current = { state: 'idle' };
   let busy = false;
   let ctl = null;
@@ -151,8 +151,10 @@ function createUpdater({ net, folder, send, openPath, quit, installer, test = {}
       const p = path.join(folder(), current.name);
       if (!fs.existsSync(p)) { set({ state: 'failed', why: 'the downloaded file is no longer in your Downloads folder' }); return false; }
       const ok = (await openPath(p)) === '';
-      // Long enough for the disk image's window to appear before this one goes.
-      if (ok && quit) setTimeout(quit, 1500);
+      // The installer's window opened behind whatever was in front (Todd, 29 Nov 2026): once the disk image has had
+      // time to open, the Finder is brought forward, and only then does this app go, so the Finder stays in front.
+      if (ok && front) setTimeout(front, 1500);
+      if (ok && quit) setTimeout(quit, front ? 2200 : 1500);
       return ok;
     },
   };

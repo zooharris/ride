@@ -18,7 +18,7 @@ vi.mock('../data/devicesync', async (orig) => ({ ...(await orig<typeof import('.
 
 const { db, setSetting } = await import('../data/db');
 const { addDays, today } = await import('../engine/load');
-const { autoSync, autoSyncDue, AUTO_SYNC_GAP_MS, lastSyncAt, syncAll, syncRunning } = await import('./syncService');
+const { autoSync, autoSyncDue, AUTO_SYNC_GAP_MS, lastSyncAt, matchHistory, syncAll, syncRunning } = await import('./syncService');
 
 const now = Date.parse('2026-10-25T15:00:00Z');
 const ago = (ms: number) => new Date(now - ms).toISOString();
@@ -41,8 +41,13 @@ describe('when an automatic pull is due', () => {
 describe('the automatic pull', () => {
   beforeEach(async () => {
     fail = false; served = []; calls.rides = 0;
+    // A history check from the test before is let finish first: it runs on after a sync, and would meet a closed database.
+    await matchHistory();
     await db.delete(); await db.open();
     await setSetting('intervals', { athleteId: 'i1', apiKey: 'k' });
+    // The once-only re-ask for the whole history (29 Nov 2026) is not what these tests are about: it runs after a sync,
+    // and would take in a ride served a moment later before the pull that is meant to find it.
+    await setSetting('historyLevelV1', true);
     await db.profile.put({ id: 'me', name: 'T', ftp: 200, lthr: 160 } as never);
   });
 

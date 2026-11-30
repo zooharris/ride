@@ -634,7 +634,9 @@ export async function loadedFrom(): Promise<string | undefined> {
   const kept = await getSetting<string | null>('historyLoadedFrom', null);
   if (kept) return kept;
   const cov = await historyCoverage();
-  const held = [cov.from, cov.wellnessFrom].filter((d): d is string => !!d).sort()[0];
+  // By its activities, not its wellness (29 Nov 2026): wellness often reaches further back, and a device judged by it
+  // believed it held history it had never loaded, so it never caught up with the rider's other devices.
+  const held = cov.from ?? cov.wellnessFrom;
   if (held) await setSetting('historyLoadedFrom', held);
   return held;
 }
@@ -654,6 +656,18 @@ export function matchHistory(): Promise<{ activities: number; wellness: number; 
       const mine = await loadedFrom();
       if (!mine) return null;                       // never synced: the first Sync comes first
       const shared = await getSetting<string | null>('historyFrom', null);
+      // Once on every device (29 Nov 2026): the whole span is asked for again, whatever this device believes it holds.
+      // Todd's Mac showed 138 training days in the year and his iPad and iPhone 105, with nothing before March: a
+      // device can believe it is level when it is not, and asking again fills whatever is missing (nothing already
+      // here is overwritten).
+      const levelled = await getSetting<boolean>('historyLevelV1', false);
+      if (!levelled) {
+        const from = shared && shared < mine ? shared : mine;
+        const r0 = await loadHistory(from, () => {});
+        await setSetting('historyLevelV1', true);
+        if (r0.activities || r0.wellness) for (const l of historyListeners) l(r0);
+        return { ...r0, from };
+      }
       if (!shared || mine < shared) { await shareHistoryFrom(mine); return null; }
       if (shared >= mine) return null;
       const r = await loadHistory(shared, () => {});

@@ -113,8 +113,11 @@ test('the Lab\'s designed charts: a tile each, drawn from the rider\'s own data,
     await how.getByRole('button', { name: /How to read this/ }).click();
     await expect(how.locator('.lc-how')).toBeVisible();
     // The chart's own panel: on a page that opens with other panels (Have I improved?), it is not the first.
-    await expect(page.locator('.lc-deep').filter({ hasText: 'In plain words' }).first()).toBeVisible();
-    await expect(page.locator('.lc-body').first()).toBeVisible();
+    // "Have I improved?" opens on an answer and its evidence; its charts have a journey of their own below.
+    if (id !== 'compare') {
+      await expect(page.locator('.lc-deep').filter({ hasText: 'In plain words' }).first()).toBeVisible();
+      await expect(page.locator('.lc-body').first()).toBeVisible();
+    }
     await looksRight(s, info, `The Lab, chart ${id}`);
   }
   // The reading follows the finger, and the figures open as a table.
@@ -198,6 +201,48 @@ test('Zones: "Are my zones right?" shows the average steady effort in each power
   await expect(page.locator('svg[aria-label^="Your settled heart rate"]')).toBeVisible();
   await expect(page.getByText('Zones above threshold').first()).toBeVisible();
   await looksRight(s, info, 'Zones, the exact gap at each boundary');
+});
+
+test('Have I improved?: an answer, four kinds of evidence, each one\'s chart a press away, and the repeats beneath', async ({ page }, info) => {
+  test.setTimeout(240_000);
+  const s = await setUp(page, 'power');
+  await go(page, '#/lab/chart/compare');
+  // The answer comes first, for the period chosen against the one before it.
+  await expect(page.locator('.hv .lc-lead')).toContainText(/Yes\.|No\.|In part\.|About the same\.|Not enough to say yet\./);
+  await expect(page.locator('.hv .lc-ctx')).toContainText('against');
+  const narrow = (page.viewportSize()?.width ?? 999) < 700;
+  if (narrow) {
+    // An upright phone: four cards on one page, each ending in a bar that says what it does. Nothing leads to another screen.
+    await expect(page.locator('.hv-card')).toHaveCount(4);
+    await expect(page.locator('.hv-in')).toHaveCount(0);
+    const card = page.locator('.hv-card').filter({ hasText: 'What the same work costs' });
+    await card.getByRole('button', { name: /Show the chart/ }).click();
+    await expect(card.locator('.hv-in svg').first()).toBeVisible();
+    await expect(card.getByRole('button', { name: 'Display two efforts over each other' })).toBeVisible();
+    await looksRight(s, info, 'Have I improved?, a card opened where it is');
+    await card.getByRole('button', { name: /Hide the chart/ }).click();
+    await expect(page.locator('.hv-in')).toHaveCount(0);
+    await expect(page.locator('.hv-card').last().getByRole('button', { name: /Show the \d+ repeats?/ })).toBeVisible();
+  } else {
+    // With room: the four lines as a list, and the chosen line's chart beside it.
+    await expect(page.locator('button.hv-row')).toHaveCount(4);
+    await expect(page.locator('.hv-side svg').first()).toBeVisible();
+    await page.locator('button.hv-row').filter({ hasText: 'What the same work costs' }).click();
+    await expect(page.locator('.hv-side .hv-hh')).toContainText('What the same work costs');
+    await expect(page.locator('.hv-side')).toContainText(/steady efforts? now/);
+    await looksRight(s, info, 'Have I improved?, the list and a line\'s chart');
+  }
+  // Each line says what a change must pass to count, or what it still needs.
+  await expect(page.locator('.hv').getByText(/counts beyond|are needed/).first()).toBeVisible();
+  // The repeated workouts and rides, every attempt, and two efforts displayed over each other, are one press away on the same page.
+  await page.getByRole('button', { name: /Every repeated workout and ride/ }).click();
+  await expect(page.locator('.hv-repeats')).toContainText('Things you have done more than once');
+  await expect(page.locator('.hv-repeats')).toContainText('displayed over each other');
+  // A different period changes what is compared.
+  const ctx = await page.locator('.hv .lc-ctx').innerText();
+  await page.getByRole('radio', { name: /^4 w/ }).click().catch(() => page.getByRole('button', { name: /^4 w/ }).click());
+  await expect(page.locator('.hv .lc-ctx')).not.toHaveText(ctx);
+  await looksRight(s, info, 'Have I improved?');
 });
 
 test('Records: a scoreboard in four groups, and the history of a record one choice away', async ({ page }, info) => {

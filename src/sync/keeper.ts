@@ -16,6 +16,8 @@ export const FILE_GAP_MS = 1500;
 export const BACKOFF_MS = 60_000;
 /** Years with nothing at all, one after another, before the search for the start of the history stops (a year or two off the bike, and off the watch, happens). */
 const EMPTY_YEARS = 3;
+/** How the whole history was settled; a device on an older way settles it once more. */
+export const WHOLE_VERSION = 2;
 /** The furthest back the search goes. */
 const MAX_YEARS = 30;
 
@@ -40,6 +42,13 @@ export async function keepCounts(): Promise<Pick<KeepState, 'kept' | 'none' | 't
   let kept = 0, none = 0, bytes = 0;
   await db.files.each((f) => { if (f.status === 'kept') { kept++; bytes += f.size ?? 0; } else none++; });
   return { kept, none, total, bytes };
+}
+
+/** Where this device's activities came from: its maker (Garmin, with the rider's key), files the rider added, or Intervals.icu. */
+export async function activitySources(): Promise<{ garmin: number; files: number; service: number }> {
+  const out = { garmin: 0, files: 0, service: 0 };
+  await db.rides.each((r) => { if (r.source === 'file') { if (r.via === 'garmin') out.garmin++; else out.files++; } else out.service++; });
+  return out;
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -80,16 +89,19 @@ export function keepHistory(c: IntervalsCredentials, deps: { loadHistory: (back:
   running = (async () => {
     try {
       emit({ ...(await keepCounts()), error: undefined });
-      // 1. The whole history, once: activities and wellness back to where Intervals.icu's record starts.
-      const whole = await getSetting<{ from: string; at: string } | null>('historyWhole', null);
-      if (!whole) {
+      // 1. The whole history, once: activities and wellness back to where Intervals.icu's record starts. Activities
+      // and wellness are checked apart (30 Nov 2026): wellness often reaches further back than rides, and an early
+      // wellness day used to vouch for both, so a device with old wellness and newer rides never asked for the rides
+      // between. A device that settled this the old way settles it once more.
+      const whole = await getSetting<{ from: string; at: string; v?: number } | null>('historyWhole', null);
+      if (!whole || whole.v !== WHOLE_VERSION) {
         emit({ phase: 'history' });
         const firstR = await db.rides.orderBy('date').first();
         const firstW = await db.wellness.orderBy('date').first();
         const here = [firstR?.date, firstW?.date, today()].filter((d): d is string => !!d).sort()[0];
-        const from = await findHistoryStart(c, here);
-        if (from < here) await deps.loadHistory(from);
-        await setSetting('historyWhole', { from, at: new Date().toISOString() });
+        const from = whole?.from && whole.from <= here ? whole.from : await findHistoryStart(c, here);
+        if (from < (firstR?.date ?? today()) || from < (firstW?.date ?? today())) await deps.loadHistory(from);
+        await setSetting('historyWhole', { from, at: new Date().toISOString(), v: WHOLE_VERSION });
         emit({ from, ...(await keepCounts()) });
       } else emit({ from: whole.from });
       // 2. Each activity's original file, newest first.

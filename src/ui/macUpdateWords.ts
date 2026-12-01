@@ -22,6 +22,6 @@ export function updateWords(s: MacUpdate, app: string): { head: string; text: st
       if (s.installWhy) return { head: `${app} could not update itself:`, text: `${s.installWhy}. Nothing was changed. Press Quit and open the installer instead: ${app} closes and the disk image opens. Drag ${app} into Applications, choose Replace, then open it again.` };
       return { head: s.already ? `The newer ${app} is already downloaded.` : `The newer ${app} is downloaded.`, text: `It is in your Downloads folder as ${s.name ?? 'Antogo.dmg'}. Press Quit and open the installer: ${app} closes and the disk image opens. Drag ${app} into Applications, choose Replace, and open it again. Your data stays.` };
     case 'failed': return { head: 'The download did not finish:', text: `${s.why ?? 'something went wrong'}.` };
-    default: return { head: `A newer ${app} for the Mac is ready.`, text: 'Download it, then replace this one in Applications. Your data stays.' };
+    default: return { head: `A newer ${app} for the Mac is ready.`, text: `Download it here: ${app} then restarts as the newer version. Your data stays.` };
   }
 }

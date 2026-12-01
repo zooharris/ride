@@ -61,6 +61,19 @@ describe('keeping each activity\'s original file', () => {
     await keepHistory(c, { loadHistory: async (b) => { loaded.push(b); }, gapMs: 0 }).catch(() => {});
     expect(loaded).toEqual([]);
   });
+  it('wellness reaching further back than the rides does not vouch for them: the rides between are asked for (30 Nov 2026)', async () => {
+    const loaded: string[] = [];
+    await db.rides.put(ride('a', '2026-03-01'));
+    await db.wellness.put({ date: '2024-04-29', restingHr: 50 } as Wellness);
+    // Settled the old way, by the earliest wellness day: settled once more, and the rides back to that day are loaded.
+    await db.settings.put({ key: 'historyWhole', value: { from: '2024-04-29', at: 'x' } });
+    await keepHistory(c, { loadHistory: async (b) => { loaded.push(b); }, gapMs: 0 }).catch(() => {});
+    expect(loaded).toEqual(['2024-04-29']);
+    expect((await db.settings.get('historyWhole'))?.value).toMatchObject({ from: '2024-04-29', v: 2 });
+    // And not again.
+    await keepHistory(c, { loadHistory: async (b) => { loaded.push(b); }, gapMs: 0 }).catch(() => {});
+    expect(loaded).toHaveLength(1);
+  });
   it('says what a refusal means', () => {
     expect(fileRefusal(new IntervalsError('x', 404)).kind).toBe('none');
     expect(fileRefusal(new IntervalsError('x', 429)).kind).toBe('slow');

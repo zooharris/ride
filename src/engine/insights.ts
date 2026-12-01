@@ -3,6 +3,8 @@ import { LIMITER_LABEL } from './assessment';
 import { aerobicTrend } from './aerobicTrend';
 import { formZone } from './formZones';
 import type { Goal } from './goals';
+import { improved } from './improved';
+import type { PowerCurve } from '../data/db';
 import { addDays } from './load';
 import { CURVE_SECONDS, weekStreak, weeklyZones } from './progress';
 import { ftpGoal, zoneMix } from './progressMore';
@@ -158,7 +160,7 @@ export function compare(earlier: number[], recent: number[]): { diff: number; mo
 
 // ---------- what the rules read ----------
 
-export interface InsightCurve { id: string; date: string; w?: number[]; steadyAtHr?: { watts: number; seconds: number }; lthrAtBuild?: number; late?: { b5?: number; a5?: number; b20?: number; a20?: number } }
+export interface InsightCurve { id: string; date: string; w?: number[]; steady?: Array<[number, number, number, number]>; steadyAtHr?: { watts: number; seconds: number }; lthrAtBuild?: number; late?: { b5?: number; a5?: number; b20?: number; a20?: number } }
 export interface InsightPlan { goal: Goal; start: string; goalDate: string; requiredCtl: number; projection: Fitness[]; name?: string }
 
 export interface InsightFacts {
@@ -181,6 +183,8 @@ export interface InsightFacts {
   planned: Array<{ date: string; status: string }>;
   weekStartOf: (d: string) => string;
   pounds?: boolean;
+  /** The workout each ride followed, from the calendar: ride id to workout id (for the same thing done again). */
+  links?: Map<string, string>;
 }
 
 const pos = (v: unknown): v is number => typeof v === 'number' && isFinite(v) && v > 0;
@@ -259,6 +263,32 @@ export function fitter(f: InsightFacts): Answer {
         text: `With your heart at 70 to 80% of threshold you rode at about ${tr.earlier} W six weeks back and ${tr.recent} W in the last three weeks counted. A move of 5% either way counts.`,
         figure: { value: `${tr.recent} W`, label: `was ${tr.earlier} W` }, see: { measure: 'steadyPower', label: 'power at a steady heart rate' }, spark: 'steadyPower',
       });
+    }
+  }
+  // 3b. The like-for-like evidence of "Have I improved?" (30 Nov 2026), for the same two six weeks: what steady work
+  // costs the heart, how the rider lasts, and the same thing done again. Each joins only when it could be judged.
+  const im = improved(f.rides, f.curves as PowerCurve[], f.links ?? new Map(), addDays(mid, 1), t, firstDay(f));
+  const way = (r: string): Piece['points'] => (r === 'up' ? 'yes' : r === 'down' ? 'no' : 'level');
+  const seeIt = { chart: 'compare', label: 'have I improved?' };
+  for (const l of im.lines) {
+    if (l.reading === 'few' || l.before == null || l.now == null || l.change == null || l.beyond == null) continue;
+    if (l.key === 'cost') {
+      const n = r0(Math.abs(l.change)), hb = n === 1 ? 'heartbeat' : 'heartbeats', lim = Math.max(1, r0(l.beyond));
+      pieces.push({ id: 'cost', points: way(l.reading), support: 'good',
+        title: l.reading === 'up' ? `The same steady work costs you ${n} fewer ${hb}.` : l.reading === 'down' ? `The same steady work costs you ${n} more ${hb}.` : 'The same steady work costs your heart the same.',
+        text: `At ${l.at} W in steady riding your heart rate averaged ${r0(l.before)} in the six weeks to ${day(mid)} and ${r0(l.now)} since, from ${l.nNow} steady efforts now and ${l.nBefore} before. With that many, a change counts beyond ${lim} ${lim === 1 ? 'beat' : 'beats'}.`,
+        figure: { value: `${r0(l.now)} bpm`, label: `was ${r0(l.before)} bpm` }, see: seeIt });
+    } else if (l.key === 'last') {
+      pieces.push({ id: 'last', points: way(l.reading), support: l.nNow >= 5 ? 'good' : 'thin',
+        title: l.reading === 'up' ? 'You last better on long rides.' : l.reading === 'down' ? 'You fade more on long rides.' : 'How you last on long rides is unchanged.',
+        text: `After an hour's worth of work your best 20 minutes was ${r0(l.before)}% of your best before it in the six weeks to ${day(mid)}, and ${r0(l.now)}% since, over ${l.nNow} long rides now and ${l.nBefore} before.`,
+        figure: { value: `${r0(l.now)}%`, label: `was ${r0(l.before)}%` }, see: seeIt });
+    } else if (l.key === 'repeat') {
+      const pc = (Math.round(Math.abs(l.change) * 10) / 10).toString();
+      pieces.push({ id: 'repeat', points: way(l.reading), support: 'good',
+        title: l.reading === 'up' ? `The rides you repeat give ${pc}% more power for each heartbeat.` : l.reading === 'down' ? `The rides you repeat give ${pc}% less power for each heartbeat.` : 'The rides you repeat cost you the same.',
+        text: `${l.nNow} workouts or rides alike were done in both six weeks. This is the most direct comparison there is: the same work, done again.`,
+        figure: { value: `${l.now.toFixed(2)} W a beat`, label: `was ${l.before.toFixed(2)}` }, see: seeIt });
     }
   }
   // 4. Breathing thresholds, when tests have read them more than once.

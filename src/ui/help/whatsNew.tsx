@@ -11,6 +11,16 @@ export interface NewsEntry { id: string; date: string; items: Array<{ title: str
 
 export const WHATS_NEW: NewsEntry[] = [
   {
+    id: '2026-11-30', date: '30 November 2026', items: [
+      { title: 'Have I improved? now answers', text: 'The Lab page opens on a plain answer for the period you choose against the one before it, with four kinds of evidence: the power you can hold, what the same work costs your heart, how you last, and the same thing done again. Each gives before, now and the change, and the size a change must pass to count, worked from your own riding. On an upright phone each is a card that opens where it is.' },
+      { title: 'Am I getting fitter? draws on it', text: 'The Insights answer now also weighs what steady work costs your heart, how you last on long rides, and the rides you repeat.' },
+      { title: 'A day is named for where its work mostly was', text: 'On The year in days, a ride with a few minutes of hard starts and hills is no longer called a sprint day. A ride your calendar ties to a workout is the kind that workout is.' },
+      { title: 'History said as it is', text: 'Settings, History now says where your activities came from (Intervals.icu, straight from Garmin, or files), counts them again while an import runs, and checks activities and wellness separately when it works out whether a device has everything Intervals.icu holds.' },
+      { title: 'An activity that arrives without its detail', text: 'If Intervals.icu sends an activity as an empty entry, Today says so once and why, and offers to bring it from Garmin with your key, or to add the key. The activity is marked "detail missing" and nothing counts it until it is filled.' },
+      { title: '"Display", not "Lay over"', text: 'Two efforts are now "displayed over each other".' },
+    ],
+  },
+  {
     id: '2026-11-29', date: '29 November 2026', items: [
       { title: 'Are my zones right? rebuilt around your average steady effort', text: 'The grid of power zones against heart-rate zones is gone: it counted every short effort against a heart that had not yet caught up. In its place, your steady efforts in each power zone are lined up and averaged, and the page shows where your heart settles against the heart-rate zone of the same number. The exact gap at each boundary is one tap further in. The zones above threshold are left to your tests.' },
       { title: 'Sprint days counted properly', text: 'A year in days called a day a sprint day when short surges added up to two minutes. Hard work must now also be a real share of the ride.' },

@@ -325,7 +325,9 @@ export function durationFor(kind: SessionKind, moving?: number, elapsed?: number
 /** Every activity Intervals.icu holds for the window, whatever recorded it. */
 export async function fetchRides(c: IntervalsCredentials, oldest: string, newest: string): Promise<Ride[]> {
   const list = await call<IcuActivity[]>(c, `/athlete/${c.athleteId}/activities?oldest=${oldest}&newest=${newest}`);
-  return list.map(toRide);
+  // An entry with no start time cannot be placed on a day at all; it is left out so one such entry never stops a
+  // whole sync (30 Nov 2026). An entry with a start time and nothing else is kept, and said to have arrived empty.
+  return list.filter((a) => typeof a?.start_date_local === 'string' && a.start_date_local.length >= 10).map(toRide);
 }
 
 export function toRide(a: IcuActivity): Ride {

@@ -1,3 +1,5 @@
+import { BackLink } from '../BackLink';
+import { canGoBack } from '../router';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { ARTICLES, articleFor, TOPICS, type Article } from '../help/articles';
@@ -120,6 +122,7 @@ function Home() {
 function Crumbs({ topic }: { topic?: { id: string; title: string } }) {
   return (
     <nav class="h-crumbs" aria-label="Where you are">
+      {canGoBack() && <BackLink class="ph-back" fallback="#/help" style="margin:0 6px 0 0" />}
       <a href="#/help">Help</a>
       {topic && <><span aria-hidden="true">›</span><a href={`#/help/t-${topic.id}`}>{topic.title}</a></>}
     </nav>

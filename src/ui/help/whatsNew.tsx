@@ -11,8 +11,21 @@ export interface NewsEntry { id: string; date: string; items: Array<{ title: str
 
 export const WHATS_NEW: NewsEntry[] = [
   {
+    id: '2026-12-02', date: '2 December 2026', items: [
+      { title: 'Your numbers, kept between devices one by one', text: 'Each of your numbers (FTP, thresholds, zone tables, weight and the rest) now carries the time it last changed, and your devices keep the latest of each. Before, a device that had sat unused could put every number back to what it held, and breathing thresholds set elsewhere were lost.' },
+      { title: 'Edit first carries all three zone tables', text: 'When the coach suggests zones and you press Edit first, the breathing table goes into Settings with the power and heart-rate tables, and nothing is called taken until you press Save. A suggestion you have answered can be opened again with "Show that suggestion again".' },
+      { title: 'A Back button on every page', text: 'In the same place on every page, whenever there is a page behind this one. It returns you to where you were, as you left it: the open chart, its period, your filters and your place on the page. On a Mac keyboard, Command and [ does the same.' },
+      { title: 'Pressing a point on a large chart stays on the chart', text: 'It selects that day and shows the day in full beside the chart: each measure showing, how it sits against your normal, and your other readings of the same kind. An activity is offered as a link, and only for a measure an activity explains.' },
+      { title: 'Have I improved? over your whole history', text: 'A period with nothing the same length before it, such as "All", is judged in two halves, the later against the earlier, and says so.' },
+      { title: 'A reading that stops arriving is said', text: 'When a morning reading that used to arrive has stopped for a week while your others still come, Today says so, with what to check.' },
+      { title: 'Help: two devices measuring the same thing', text: 'Why a chart can jump when a watch and a ring both feed Intervals.icu, with a made-up example, and how to give each reading one source.' },
+      { title: 'Nothing of yours is removed by the app', text: 'The last update removed a few scattered mornings from long before your record once on each device. That rule is gone: such days are passed over by the charts and left where they are.' },
+      { title: 'Zones: Week by week fits its box', text: 'However many weeks the period holds.' },
+    ],
+  },
+  {
     id: '2026-12-01', date: '1 December 2026', items: [
-      { title: 'One start of your history, everywhere', text: 'The Lab\u2019s pages and the large view of a measure now agree on where your history begins. A few scattered mornings from years before your first activity no longer stretch "All" over empty years, and such mornings loaded by the last update are removed from each device once; Settings, History says what was removed.' },
+      { title: 'One start of your history, everywhere', text: 'The Lab\u2019s pages and the large view of a measure now agree on where your history begins. A few scattered mornings from years before your first activity no longer stretch "All" over empty years.' },
       { title: 'Fitness from your first activity', text: 'The fitness line is worked from your first activity, however long ago. It used to stop two years back.' },
       { title: 'Have I improved? lines up', text: 'Before, Now and Change sit under their headings on every row, the panel beside the list keeps its contents inside it, and when the lengths of effort disagree the power line says which improved, slipped or held.' },
       { title: 'Charts keep inside their axes', text: 'In the large view, weekly bars are drawn over whole weeks so none runs past either end, each date names the week above it, long spans say the year in full, and "your normal" is named above the chart instead of over the line.' },

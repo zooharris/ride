@@ -75,16 +75,22 @@ async function pageFaults(page: Page): Promise<string[]> {
           out.push(`${el.tagName} drawn outside its chart by ${Math.round(Math.max(box.left - r.left, r.right - box.right, box.top - r.top, r.bottom - box.bottom))} px`);
       }
     }
-    // A panel's contents stay inside the panel.
-    for (const panel of Array.from(document.querySelectorAll('main .hv-side, main .lc-panel, main .lb-panel, main .hv-card'))) {
-      const pb = panel.getBoundingClientRect();
-      for (const el of Array.from(panel.querySelectorAll('b, em, span, small, p, button, li'))) {
-        const r = el.getBoundingClientRect();
-        if (!r.width || !r.height) continue;
-        let p = el.parentElement, scrolls = false;
-        for (; p && p !== panel; p = p.parentElement) { const o = getComputedStyle(p).overflowX; if (o === 'auto' || o === 'scroll') { scrolls = true; break; } }
-        if (!scrolls && (r.right > pb.right + 1.5 || r.left < pb.left - 1.5)) out.push(`outside its panel: ${el.tagName.toLowerCase()} "${(el.textContent ?? '').trim().slice(0, 30)}"`);
+    // Whatever sits in a box stays inside the box: the nearest bordered thing around it (a panel, a card, a tile),
+    // whatever it is called (1 Dec 2026: the check knew panels by name, and a row of bars in an unnamed box ran out of it).
+    for (const el of Array.from(document.querySelectorAll('main b, main em, main span, main small, main p, main button, main li, main i, main a, main svg, main td, main th'))) {
+      const r = el.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) continue;
+      const own = getComputedStyle(el);
+      if (own.visibility === 'hidden' || own.position === 'absolute' || own.position === 'fixed') continue;
+      let p = el.parentElement, box: Element | null = null, skip = false;
+      for (; p && p.tagName !== 'MAIN'; p = p.parentElement) {
+        const st = getComputedStyle(p);
+        if (st.position === 'absolute' || st.position === 'fixed' || st.overflowX === 'auto' || st.overflowX === 'scroll' || st.overflowX === 'hidden' || st.overflowX === 'clip') { skip = true; break; }
+        if (parseFloat(st.borderLeftWidth) > 0 && parseFloat(st.borderRightWidth) > 0 && st.borderLeftStyle !== 'none') { box = p; break; }
       }
+      if (skip || !box) continue;
+      const pb = box.getBoundingClientRect();
+      if (r.right > pb.right + 1.5 || r.left < pb.left - 1.5) out.push(`outside its box (${(box.className || box.tagName).toString().slice(0, 24)}): ${el.tagName.toLowerCase()} "${(el.textContent ?? '').trim().slice(0, 30)}" by ${Math.round(Math.max(r.right - pb.right, pb.left - r.left))} px`);
     }
     return [...new Set(out)].slice(0, 6);
   });

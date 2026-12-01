@@ -34,7 +34,7 @@ import { PageHead } from '../PageHead';
 import { getHemisphere, getSeasonChoice, getThemeChoice, setHemisphere, setSeasonChoice, setThemeChoice, type Hemisphere, type SeasonChoice, type ThemeChoice } from '../theme';
 import { activeSeason, SEASON_NAME } from '../season';
 import { breathHistory, type BreathHistory } from '../../engine/breathHistory';
-import { applyNumbers } from '../testService';
+import { applyNumbers, breathProfile } from '../testService';
 import { historyCoverage, loadHistory } from '../../sync/syncService';
 import { keepCounts, keepState, watchKeeping, type KeepState } from '../../sync/keeper';
 import { watchChangeOver, type ChangeOverState } from '../../sync/ownService';
@@ -367,10 +367,12 @@ export function Settings({ data }: { data: AppData }) {
           {p.vt2Ve ? <BreathEditor p={p} setP={setP} /> : <p class="faint small" style="margin:8px 0 0">The breathing zone table appears once the second threshold is set.</p>}
         </div>
 
-        {hasKey && <CoachZones profile={data.profile!} data={data} onChanged={() => void takeSaved()} onEditFirst={(pt, ht) => {
-          setP({ ...p, ...(pt ? { powerZoneMode: 'abs' as const, powerZoneWatts: pt } : {}), ...(ht ? { hrZoneMode: 'abs' as const, hrZoneTops: ht } : {}) });
-          setZoneTab(pt ? 'power' : 'hr');
-          toast({ ok: true, text: 'The suggested zones are in the Power and Heart rate tabs above. Change any number, then press Save.' });
+        {hasKey && <CoachZones profile={data.profile!} data={data} onChanged={() => void takeSaved()} onEditFirst={(pt, ht, bt) => {
+          // All three tables, breathing too (1 Dec 2026: only power and heart rate were carried over, so a rider who
+          // pressed Edit first and then Save lost the breathing thresholds the suggestion held, with the card saying "taken").
+          setP({ ...p, ...(pt ? { powerZoneMode: 'abs' as const, powerZoneWatts: pt } : {}), ...(ht ? { hrZoneMode: 'abs' as const, hrZoneTops: ht } : {}), ...breathProfile(bt ? { tops: bt, vt1Ve: bt[1], vt2Ve: bt[2] } : undefined) });
+          setZoneTab(pt ? 'power' : ht ? 'hr' : 'breath');
+          toast({ ok: true, text: `The suggested zones are in the ${[pt ? 'Power' : '', ht ? 'Heart rate' : '', bt ? 'Breathing' : ''].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' and $1')} ${[pt, ht, bt].filter(Boolean).length > 1 ? 'tabs' : 'tab'} above. Change any number, then press Save: nothing is saved until you do.` });
         }} />}
       </section>
 

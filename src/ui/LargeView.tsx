@@ -3,7 +3,7 @@ import { addDays, today } from '../engine/load';
 import { fmtValue, inRange, MEASURE_GROUPS, type MeasureDef, type Measures, type Values } from '../engine/measures';
 import { correlation, ends, linkWords, meanOver, MIN_PAIRED, pairUp, slid, slideWords, summary, trendLine, weekly, type Pair } from '../engine/compare';
 import { fmtDate, weekStart } from './derived';
-import { go, readQuery, replaceQuery } from './router';
+import { readQuery, replaceQuery } from './router';
 import { getSetting, setSetting } from '../data/db';
 import { deliver } from '../export/deliver';
 import { safeName } from '../export/names';
@@ -156,7 +156,12 @@ export function LargeView({ measures: M, target, pageFrom, pageTo, pageRange, ri
   const vals: Values[] = defs.map((d, i) => (i === 0 ? M.values(d.id) : slid(M.values(d.id), v.slides[i - 1] ?? 0, d.cadence)));
   const [pointer, setPointer] = useState<string | null>(null);
   const lastWith = useMemo(() => { const pts = inRange(vals[0], view.cadence === 'week' ? weekStart(v.from) : v.from, v.to); return pts.length ? pts[pts.length - 1][0] : v.to; }, [vals[0], v.from, v.to]);
-  const at = pointer && pointer >= v.from && pointer <= v.to ? pointer : lastWith < v.from ? v.from : lastWith;
+  // Pressing a point selects that day and stays on the chart (1 Dec 2026: it used to leave for that day's activity,
+  // which says nothing about a weighing or a night's sleep). The day's own details open beside the reading; an
+  // activity is offered as a link, and only for a measure an activity explains.
+  const [pinned, setPinned] = useState<string | null>(null);
+  const inView = (d: string | null): d is string => !!d && d >= (view.cadence === 'week' ? weekStart(v.from) : v.from) && d <= v.to;
+  const at = inView(pointer) ? pointer : inView(pinned) ? pinned : lastWith < v.from ? v.from : lastWith;
 
   // A measure read ride by ride, with only a few readings in the range, is also listed reading by reading under the
   // chart; with fewer than three and nothing laid over it, the list stands in place of the chart (30 Nov 2026).
@@ -171,12 +176,7 @@ export function LargeView({ measures: M, target, pageFrom, pageTo, pageRange, ri
   ].filter((m) => m.days.length > 0);
   const shownMarks = marks.filter((m) => v.marks.includes(m.k));
 
-  const openDay = (d: string) => {
-    const onDay = rides.filter((r) => r.date === d);
-    if (defs.every((x) => x.cadence === 'week')) { go(`calendar?v=list&w=${weekStart(d)}`); return; }
-    if (onDay.length === 1) go(`rides/${onDay[0].id}`);
-    else if (onDay.length > 1) go(`calendar?d=${d}`);
-  };
+  const openDay = (d: string) => setPinned((cur) => (cur === d ? null : d));
 
   const [wrap, wrapW] = useWidth<HTMLDivElement>(900);
   const phone = typeof window !== 'undefined' && window.innerWidth < 760;
@@ -238,6 +238,7 @@ export function LargeView({ measures: M, target, pageFrom, pageTo, pageRange, ri
         <div class="lv-main">
           <div class="lv-chartcol" ref={wrap}>
             <Reading defs={defs} vals={vals} at={at} rides={rides} normal={M.normal(view.id)?.get(at)} band={!!M.normal(view.id)} />
+            {inView(pinned) && <DayPanel day={pinned} view={view} defs={defs} vals={vals} M={M} rides={rides} onClose={() => setPinned(null)} />}
             {tooFew ? <p class="lv-few">{readings.length === 0 ? `No reading of ${view.word ?? view.name.toLowerCase()} in this range.` : `${readings.length === 1 ? 'One reading' : `${readings.length} readings`} in this range: too few to draw as a chart. ${readings.length === 1 ? 'It is' : 'They are'} listed below. A longer range shows more.`}</p>
               : <Chart defs={defs} vals={vals} M={M} from={v.from} to={v.to} stacked={stacked} width={Math.max(260, wrapW)} phone={phone}
               marks={shownMarks} at={at} setPointer={setPointer} openDay={openDay}
@@ -332,7 +333,35 @@ function Reading({ defs, vals, at, rides, normal, band }: { defs: MeasureDef[]; 
       <b>{weekOnly ? `Week of ${short(weekStart(at))}` : longDay(at)}</b>
       {defs.map((d, i) => <span key={d.id} class="pr-item"><LineKey i={i} bars={d.style === 'bars'} />{d.name} <b>{fmtValue(d, valueAt(d, vals[i], at))}</b></span>)}
       {(normal || band) && <span class="pr-item faint"><i class="lv-band" aria-hidden="true" />{normal ? <>your normal {fmtValue(defs[0], normal[0], false)}–{fmtValue(defs[0], normal[1])}</> : 'shaded: your normal'}</span>}
-      {!weekOnly && onDay.length > 0 && <span class="pr-item faint">· {onDay.length === 1 ? onDay[0].name : `${onDay.length} activities`}</span>}
+      {!weekOnly && defs[0].group !== 'Body' && onDay.length > 0 && <span class="pr-item faint">· {onDay.length === 1 ? onDay[0].name : `${onDay.length} activities`}</span>}
+    </div>
+  );
+}
+
+/**
+ * The day pressed on the chart, in full: each measure showing, the rider's other readings of the same kind that day,
+ * and, only for a measure an activity explains (anything but a body reading), a link to that day's activities.
+ */
+function DayPanel({ day, view, defs, vals, M, rides, onClose }: { day: string; view: MeasureDef; defs: MeasureDef[]; vals: Values[]; M: Measures; rides: Array<{ id: string; date: string; name: string }>; onClose: () => void }) {
+  const week = defs.every((d) => d.cadence === 'week');
+  const body = view.group === 'Body';
+  const shown = new Set(defs.map((d) => d.id));
+  // Others of the same group with a value that day, in the order the app lists them.
+  const others = week ? [] : M.defs.filter((d) => !shown.has(d.id) && d.group === view.group && d.cadence === 'day' && M.values(d.id).get(day) != null).slice(0, 10);
+  const onDay = week ? [] : rides.filter((r) => r.date === day);
+  const normal = M.normal(view.id)?.get(day);
+  const x = valueAt(view, vals[0], day);
+  const against = normal && x != null ? (x < normal[0] ? 'below your normal' : x > normal[1] ? 'above your normal' : 'within your normal') : null;
+  return (
+    <div class="lv-day" role="group" aria-label={week ? `Week of ${short(weekStart(day))}` : longDay(day)}>
+      <div class="row between" style="gap:8px;align-items:baseline"><b>{week ? `Week of ${short(weekStart(day))}` : longDay(day)}</b><button class="btn quiet sm" onClick={onClose}>Done</button></div>
+      <dl>
+        {defs.map((d, i) => <div key={d.id}><dt>{d.name}</dt><dd><b>{fmtValue(d, valueAt(d, vals[i], day))}</b>{i === 0 && against ? <small> {against} ({fmtValue(d, normal![0], false)}–{fmtValue(d, normal![1])})</small> : null}</dd></div>)}
+        {others.map((d) => <div key={d.id} class="other"><dt>{d.name}</dt><dd>{fmtValue(d, M.values(d.id).get(day))}</dd></div>)}
+      </dl>
+      {x == null && <p class="faint small" style="margin:0">No reading of {view.word ?? view.name.toLowerCase()} {week ? 'this week' : 'that day'}.</p>}
+      {!body && onDay.length > 0 && <p class="small" style="margin:0">{onDay.length === 1 ? 'The activity that day: ' : 'The activities that day: '}{onDay.map((r, j) => <>{j ? ', ' : ''}<a href={`#/rides/${r.id}`}>{r.name}</a></>)}</p>}
+      {!body && week && <p class="small" style="margin:0"><a href={`#/calendar?v=list&w=${weekStart(day)}`}>This week on the calendar</a></p>}
     </div>
   );
 }
@@ -481,9 +510,9 @@ function Chart({ defs, vals, M, from: from0, to: to0, stacked, width, phone, mar
     touches.current.delete(e.pointerId);
     if (touches.current.size === 0) {
       if (g && !g.moved) {
-        // A tap reads the day; a second tap on the same day opens it.
+        // A tap selects the day and shows its details; a second tap on the same day lets it go.
         const d = dayAt(xIn(e));
-        if (lastTap.current === d) openDay(d); else { setPointer(d); lastTap.current = d; }
+        setPointer(d); lastTap.current = d; openDay(d);
       }
       gesture.current = null;
     }
@@ -495,7 +524,7 @@ function Chart({ defs, vals, M, from: from0, to: to0, stacked, width, phone, mar
     else if (e.key === 'End') { e.preventDefault(); setPointer(to); }
     else if (e.key === 'Enter') { e.preventDefault(); openDay(at); }
   };
-  const label = `${defs[0].name}${defs.length > 1 ? ` with ${defs.slice(1).map((d) => d.name.toLowerCase()).join(', ')}` : ''}, ${short(from)} to ${short(to)}. Arrow keys move a day, Enter opens it.`;
+  const label = `${defs[0].name}${defs.length > 1 ? ` with ${defs.slice(1).map((d) => d.name.toLowerCase()).join(', ')}` : ''}, ${short(from)} to ${short(to)}. Arrow keys move a day, Enter selects it.`;
 
   return (
     <svg ref={svg} class="lv-svg" width={W} height={H} viewBox={`0 0 ${W} ${H}`} tabIndex={0} role="img" aria-label={label}

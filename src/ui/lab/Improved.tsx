@@ -9,7 +9,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { workoutLinks } from '../../engine/compareRides';
-import { IMPROVED, costAt, improved, type ImprovedLine, type LineKey, type Reading } from '../../engine/improved';
+import { IMPROVED, costAt, improved, periodBefore, type ImprovedLine, type LineKey, type Reading } from '../../engine/improved';
 import { PERIOD_LABEL } from '../../engine/lab';
 import { readQuery } from '../router';
 import { fmtDate } from '../derived';
@@ -20,6 +20,7 @@ import { Figures, How, Scope, type Series } from './Scope';
 import { C } from './look';
 import type { LabData } from './useLab';
 import { dayN, plural, short } from './util';
+import { addDays } from '../../engine/load';
 
 const NAME: Record<LineKey, string> = { power: 'Power you can hold', cost: 'What the same work costs', last: 'How you last', repeat: 'The same thing, done again' };
 const CHIP: Record<Reading, string> = { up: 'Improved', same: 'Held', down: 'Slipped', mixed: 'Mixed', few: 'Not enough to say' };
@@ -93,7 +94,12 @@ function verdictWords(lines: ImprovedLine[]): string {
 
 export function ImprovedPage({ L }: { L: LabData }) {
   const links = useMemo(() => workoutLinks(L.data.planned), [L.data.planned]);
-  const R = useMemo(() => improved(L.rides, L.curves, links, L.from, L.to, L.earliest), [L.rides, L.curves, links, L.from, L.to, L.earliest]);
+  // A period with nothing the same length before it (the whole history, or a year on eighteen months of record) is
+  // judged in two halves, the later against the earlier, and says so (1 Dec 2026: it answered "not enough to say").
+  const start = L.from < L.earliest ? L.earliest : L.from;
+  const halved = periodBefore(L.from, L.to).to < L.earliest && dayN(start, L.to) + 1 >= 28;
+  const from = halved ? addDays(start, Math.ceil((dayN(start, L.to) + 1) / 2)) : L.from;
+  const R = useMemo(() => improved(L.rides, L.curves, links, from, L.to, L.earliest), [L.rides, L.curves, links, from, L.to, L.earliest]);
   const [ref, W] = useWidth<HTMLDivElement>(900);
   // The list with a chart beside it needs real width for five columns (30 Nov 2026: at 700 to 900 the names were
   // squeezed into a sliver). Below that it is the cards, except a phone on its side, whose short screen has its own closer-set list.
@@ -107,7 +113,7 @@ export function ImprovedPage({ L }: { L: LabData }) {
   // Beside the list a chart is always showing: the line chosen, else the first that could be judged.
   const dflt = R.lines.find((l) => l.reading !== 'few') ?? R.lines[0];
   const open = R.lines.find((l) => l.key === openKey) ?? (wide ? dflt : undefined);
-  const days = dayN(L.from, L.to) + 1;
+  const days = dayN(from, L.to) + 1;
   // With the year whenever a span leaves this year, so "Jan 17 to Nov 30" is never two different years unsaid.
   const dated = (d: string) => (R.before.from.slice(0, 4) === R.now.to.slice(0, 4) ? short(d) : fmtDate(d, { month: 'short', day: 'numeric', year: 'numeric' }));
   const span = (p: { from: string; to: string }) => `${dated(p.from)} to ${dated(p.to)}`;
@@ -167,7 +173,7 @@ export function ImprovedPage({ L }: { L: LabData }) {
   return (
     <div class="lc">
       <div class="lc-deep hv" ref={ref}>
-        <p class="lc-ctx">{R.comparable ? <>{span(R.now)}, against {span(R.before)}{L.period !== 'custom' && L.period !== 'all' && L.period !== 'plan' ? ` · ${PERIOD_LABEL[L.period]} against the ${PERIOD_LABEL[L.period]} before` : ` · ${plural(days, 'day')} against the ${days} before`}</> : <>{span(R.now)}</>}</p>
+        <p class="lc-ctx">{R.comparable ? <>{span(R.now)}, against {span(R.before)}{halved ? (L.from <= L.earliest ? ' · the later half of your history against the earlier half' : ' · the later half of this period against the earlier half: your history does not reach a full period further back') : L.period !== 'custom' && L.period !== 'all' && L.period !== 'plan' ? ` · ${PERIOD_LABEL[L.period]} against the ${PERIOD_LABEL[L.period]} before` : ` · ${plural(days, 'day')} against the ${days} before`}</> : <>{span(R.now)}</>}</p>
         <p class="lc-lead"><b style={`color:${headColor}`}>{head}</b> {lead}</p>
         <How>
           The period chosen at the top is set against the same length of time just before it, on four kinds of evidence. Each line gives the figure before, the figure now and the change, in its own unit.

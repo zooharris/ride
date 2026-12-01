@@ -72,39 +72,15 @@ describe('every device holds the same history', () => {
   });
 });
 
-describe('scattered mornings from long before the record are not kept (30 Nov 2026)', () => {
+describe('scattered mornings from long before the record are passed over, never deleted (1 Dec 2026)', () => {
   const strays = ['2015-01-02', '2015-01-03', '2015-01-04', '2015-01-05', '2015-01-07', '2015-01-08', '2024-01-17', '2024-01-18', '2024-01-19'];
-  const fill = async () => {
+  it('they are counted apart in Settings, wellness is said from where the record begins, and a sync and a load of history leave them be', async () => {
     const { addDays: add } = await import('../engine/load');
+    const { historyCoverage } = await import('./syncService');
     await db.wellness.bulkPut([...strays.map((date) => ({ date, steps: 4000 })), ...Array.from({ length: 200 }, (_, i) => ({ date: add('2024-04-29', i), restingHr: 50 }))] as never);
     await db.rides.put(ride('r1', '2024-05-03') as never);
-  };
-  it('removes exactly the stray days, once, says so, and keeps the note of it on this device only', async () => {
-    const { dropStrayWellnessOnce, historyCoverage } = await import('./syncService');
-    await fill();
-    expect((await historyCoverage()).strayWellness).toBe(9);
-    await dropStrayWellnessOnce();
-    expect(await db.wellness.count()).toBe(200);
-    expect((await db.wellness.orderBy('date').first())?.date).toBe('2024-04-29');
-    const cov = await historyCoverage();
-    expect(cov).toMatchObject({ wellnessFrom: '2024-04-29', strayWellness: 0, activities: 1 });
-    expect(cov.removed?.days).toEqual(strays);
-    const keys = (await localDoc()).settings.map((s) => s.key);
-    expect(keys).not.toContain('strayWellnessV1');
-    expect(keys).not.toContain('strayWellnessRemoved');
-    // Once only: a morning the rider brings in later is theirs to keep.
-    await db.wellness.put({ date: '2016-03-01', weightKg: 70 } as never);
-    await dropStrayWellnessOnce();
-    expect(await db.wellness.get('2016-03-01')).toBeTruthy();
-  });
-  it('a load of older history does not keep stray days it brought, nor touch ones already here', async () => {
-    const intervals = await import('./intervals');
-    await fill();
-    await db.wellness.bulkDelete(strays.slice(0, 6));          // the 2015 days are not here yet; the 2024 ones are
-    vi.mocked(intervals.fetchWellness).mockImplementation(async (_c, from, to) => strays.slice(0, 6).filter((d) => d >= from && d <= to).map((date) => ({ date, steps: 4000 })) as never);
-    const r = await loadHistory('2015-01-01', () => {});
-    vi.mocked(intervals.fetchWellness).mockImplementation(async () => []);
-    expect(r.wellness).toBe(0);
-    expect(((await db.wellness.orderBy('date').primaryKeys()) as string[]).filter((d) => d < '2024-04-29')).toEqual(strays.slice(6));
+    await loadHistory('2015-01-01', () => {});
+    expect(await db.wellness.count()).toBe(209);
+    expect(await historyCoverage()).toMatchObject({ wellnessFrom: '2024-04-29', strayWellness: 9, activities: 1 });
   });
 });

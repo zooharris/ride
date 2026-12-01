@@ -3,7 +3,7 @@ import { Notices } from './screens/Notices';
 import { db, loadProfile, saveProfile } from '../data/db';
 import { isUnknown, markMine } from '../engine/known';
 import { maxHrSeen } from './maxHrSeen';
-import { arrival, useRoute } from './router';
+import { arrival, canGoBack, useRoute } from './router';
 import { loadAppData, notify, useAppData } from './store';
 import { useEffect, useRef } from 'preact/hooks';
 import { startChangeOver } from '../sync/syncService';
@@ -64,6 +64,17 @@ export function App() {
   // then bring this device's history level with theirs.
   // The rider's record lives on this device, so the browser is asked to keep it for good (22 Nov 2026).
   useEffect(() => { void askToKeep(); }, []);
+  // Back and forward from the keyboard, as in a browser: Command and [ or ] (Control on other keyboards). The Mac app
+  // has no browser around it to do this (1 Dec 2026).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || (e.key !== '[' && e.key !== ']')) return;
+      e.preventDefault();
+      if (e.key === '[') { if (canGoBack()) history.back(); } else history.forward();
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, []);
   useEffect(() => {
     let last = 0;
     const run = async () => {

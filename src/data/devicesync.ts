@@ -1,3 +1,4 @@
+import { mergeProfile } from '../engine/profileMerge';
 import { APP_NAME } from '../appName';
 import { db, getSetting, setSetting, untracked, type Settings, type Tombstone } from './db';
 import { readBackupNote, writeBackupNote, type IntervalsCredentials } from '../sync/intervals';
@@ -38,7 +39,7 @@ export interface SyncDoc {
 }
 
 /** Settings that belong to one device, or come from Intervals.icu anyway. */
-export const LOCAL_ONLY = new Set(['powerCurve', 'lastAutoBackup', 'lastBackup', 'deviceSync', 'deviceId', 'noteKey', 'noteLock', 'coachChat', 'historyLoadedFrom', 'strayWellnessV1', 'strayWellnessRemoved', 'scoringRules', 'progressOverlays', 'chartChat', 'retargetLog', 'coachRecheck', 'playerDevices', 'playerSim', 'playerSound', 'playerAutoPause', 'playerGuard', 'playerSmoothing', 'playerSlots', 'wellnessFieldsV2', 'rampStep', 'coachModelFailures', 'hr20Best',
+export const LOCAL_ONLY = new Set(['powerCurve', 'lastAutoBackup', 'lastBackup', 'deviceSync', 'deviceId', 'noteKey', 'noteLock', 'coachChat', 'historyLoadedFrom', 'strayWellnessRemoved', 'scoringRules', 'progressOverlays', 'chartChat', 'retargetLog', 'coachRecheck', 'playerDevices', 'playerSim', 'playerSound', 'playerAutoPause', 'playerGuard', 'playerSmoothing', 'playerSlots', 'wellnessFieldsV2', 'rampStep', 'coachModelFailures', 'hr20Best',
   // 22 Nov 2026: what an activity's chart opened large shows (laps, target, zones; power smoothing) is remembered on each device.
   'activityShow', 'activitySmoothing',
   // Stage 0: whether this device has loaded the whole history.
@@ -210,8 +211,14 @@ export async function mergeRemote(remote: SyncDoc): Promise<{ applied: number; l
 
     if (remote.profile) {
       const mine = await db.profile.get('me');
-      if (!mine || t(remote.profile.updatedAt) > t(mine.updatedAt)) { await db.profile.put(remote.profile); applied++; }
-      else if (t(mine.updatedAt) > t(remote.profile.updatedAt) || (!mine.updatedAt && JSON.stringify(mine) !== JSON.stringify(remote.profile))) localNewer = true;
+      if (!mine) { await db.profile.put(remote.profile); applied++; }
+      else {
+        // Number by number, the later change to each winning: never one device's whole profile over another's
+        // (1 Dec 2026: a copy that had sat unused put breathing thresholds set elsewhere back to nothing).
+        const m = mergeProfile(mine, remote.profile);
+        if (m.changedHere) { await db.profile.put(m.merged); applied++; }
+        if (m.localNewer) localNewer = true;
+      }
     } else if (await db.profile.get('me')) localNewer = true;
     // Antogo's threshold histories (22 Nov 2026) are merged day by day, never one device's whole list over another's:
     // an entry added on the phone and one corrected on the laptop both stand.

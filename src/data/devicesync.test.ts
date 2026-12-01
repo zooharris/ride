@@ -169,3 +169,24 @@ describe('a completion beats a state a device worked out for itself', () => {
     expect((await db.planned.get('s'))?.status).toBe('completed');
   });
 });
+
+describe('the profile is merged number by number (1 Dec 2026)', () => {
+  it('a device that sat unused and then saved a weight by itself keeps what was set elsewhere since', async () => {
+    const { saveProfile } = await import('./db');
+    const old = { id: 'me' as const, name: 'T', ftp: 238, lthr: 154, maxHr: 180, restingHr: 50, weightKg: 80, basis: 'power', units: 'metric', hoursPerWeek: 8, rideDays: [0, 2], masters: false, updatedAt: '2026-11-01T00:00:00.000Z' };
+    // Elsewhere, on 29 Nov: breathing thresholds and a zone table set, and the FTP changed.
+    const elsewhere = { ...old, ftp: 232, vt1Ve: 37.5, vt2Ve: 40.4, breathZoneMode: 'abs', breathZoneTops: [33, 37.5, 40.4, 48.5], updatedAt: '2026-11-29T05:03:58.000Z', changed: { '*': '2026-11-01T00:00:00.000Z', ftp: '2026-11-29T05:03:58.000Z', vt1Ve: '2026-11-29T05:03:58.000Z', vt2Ve: '2026-11-29T05:03:58.000Z', breathZoneMode: '2026-11-29T05:03:58.000Z', breathZoneTops: '2026-11-29T05:03:58.000Z' } };
+    // Here: the old copy, and this device's own sync now saves a new weight (the record is stamped now).
+    const { untracked } = await import('./db');
+    await untracked(() => db.profile.put(old as never));
+    const { id: _id, ...mine } = (await db.profile.get('me'))!;
+    await saveProfile({ ...mine, weightKg: 81 } as never);
+    expect(Date.parse((await db.profile.get('me'))!.updatedAt!)).toBeGreaterThan(Date.parse(elsewhere.updatedAt));
+    const r = await mergeRemote(doc({ profile: elsewhere as never }));
+    const after = await db.profile.get('me');
+    expect(after).toMatchObject({ ftp: 232, vt1Ve: 37.5, vt2Ve: 40.4, breathZoneTops: [33, 37.5, 40.4, 48.5], weightKg: 81 });
+    expect(r.localNewer).toBe(true);                          // the weight still has to reach the others
+    // And the other way: the note built here, merged again, changes nothing.
+    expect((await mergeRemote(doc({ profile: after as never }))).applied).toBe(0);
+  });
+});

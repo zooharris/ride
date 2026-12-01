@@ -7,6 +7,8 @@ export type UnsureNumber = 'ftp' | 'lthr' | 'maxHr' | 'weightKg';
 
 export interface Profile {
   updatedAt?: string;       // set by the database on every write; drives the sync across devices
+  /** When each number last changed (see profileMerge): devices merge the profile number by number, the later change winning. */
+  changed?: Record<string, string>;
   name: string;
   ftp: number;          // watts
   /** The day the FTP last changed (YYYY-MM-DD), stamped by the database whenever it does. */

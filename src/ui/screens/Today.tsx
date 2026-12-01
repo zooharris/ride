@@ -1,4 +1,5 @@
 import { EmptyArrivals } from '../EmptyArrivals';
+import { StoppedReadings } from '../StoppedReadings';
 import { APP_SHORT_NAME } from '../../appName';
 import { inApp } from '../../shell';
 import { useEffect, useState } from 'preact/hooks';
@@ -222,6 +223,7 @@ export function Today({ data }: { data: AppData }) {
       )}
 
       <EmptyArrivals rides={data.ridesAll} today={date} />
+      <StoppedReadings wellness={data.wellness} today={date} />
       {copyWaiting && (
         <div class="panel accent" style="margin-bottom:14px">
           <b>{APP_SHORT_NAME} found its saved copy from another device</b>

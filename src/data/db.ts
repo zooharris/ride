@@ -1,3 +1,4 @@
+import { stampChanges } from '../engine/profileMerge';
 import type { ActivePlan } from '../ui/planService';
 import type { Recording } from '../player/types';
 import type { Thumb } from './thumbs';
@@ -263,7 +264,10 @@ export async function saveProfile(p: Profile, why: ChangeWhy = {}): Promise<void
     ...(before && before.ftp !== p.ftp && p.ftpSetOn === before.ftpSetOn ? { ftpSetOn: localDay() } : {}),
     ...(before && before.lthr !== p.lthr && p.lthrSetOn === before.lthrSetOn ? { lthrSetOn: localDay() } : {}),
   };
-  await db.profile.put({ ...p, ...stamp, id: 'me' });
+  // Each number that changed is stamped with the time, so another device's copy can be merged number by number
+  // and a copy that sat unused can never put the rest back (1 Dec 2026, see profileMerge).
+  const next = { ...p, ...stamp, id: 'me' as const };
+  await db.profile.put({ ...next, changed: stampChanges(before, next, new Date().toISOString()) });
   // Antogo's own history (22 Nov 2026): a threshold that changed adds an entry from that day, saying how it changed.
   // Only a number that is the rider's own: an unknown one, or the app's estimate, is not history.
   if (before) {

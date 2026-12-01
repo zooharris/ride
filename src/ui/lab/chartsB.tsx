@@ -437,7 +437,10 @@ function YearPage({ L }: { L: LabData }) {
             const c = Math.floor(i / 7), r = weekStart(start) === start ? dow(x.date) : i % 7;
             const first = x.date.slice(8) === '01', f = dayFill(x, lv, by);
             return <g key={x.date}>
-              {first && <text class="sc-num" x={padL + c * cell} y={11}>{new Date(x.date + 'T00:00:00').toLocaleDateString(undefined, { month: 'short' })}</text>}
+              {/* A month that begins in the last column or two has no room for its name to the right, so the name ends at the grid's edge there (1 Dec 2026: "Dec" ran off the chart on the first day of the month). */}
+              {first && (padL + c * cell + 26 > padL + Math.ceil(days.length / 7) * cell
+                ? <text class="sc-num" x={padL + Math.ceil(days.length / 7) * cell} y={11} text-anchor="end">{new Date(x.date + 'T00:00:00').toLocaleDateString(undefined, { month: 'short' })}</text>
+                : <text class="sc-num" x={padL + c * cell} y={11}>{new Date(x.date + 'T00:00:00').toLocaleDateString(undefined, { month: 'short' })}</text>)}
               <rect class={`lc-yd${x.date >= L.from && x.date <= L.to ? ' in' : ''}`} x={padL + c * cell + 1} y={padT + r * cell + 1} width={cell - 2} height={cell - 2} rx={Math.min(3.5, cell / 4)} fill={f.fill} opacity={f.opacity} stroke={x.date === (at ?? '') ? 'var(--ink)' : f.stroke} stroke-width={x.date === (at ?? '') ? 1.6 : 1}
                 onPointerEnter={() => setAt(x.date)} onClick={() => { if (x.names.length) go(`calendar?d=${x.date}`); }}><title>{`${short(x.date)}: ${x.names.length ? `${KIND_NAME[x.kind ?? 'other']}, ${Math.round(x.tss)} TSS` : 'nothing recorded'}`}</title></rect>
             </g>;

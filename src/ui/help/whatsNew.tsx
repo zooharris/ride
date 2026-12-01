@@ -12,6 +12,11 @@ export interface NewsEntry { id: string; date: string; items: Array<{ title: str
 export const WHATS_NEW: NewsEntry[] = [
   {
     id: '2026-12-02', date: '2 December 2026', items: [
+      { title: 'A pressed point stays', text: 'On every chart in the Lab, pressing a point holds it, so its reading beside the chart can be read. The reading box now stays in view below the page heading as you scroll, and the way to a ride or a day is a link inside it. Pressing the held point again lets it go.' },
+      { title: 'Large charts: only the title stays pinned', text: 'The description, "How to read this", the range, Overlay, Mark and Show rows now scroll with the chart, so the chart has the screen.' },
+      { title: '"Overlay", not "Lay over it"', text: 'The row that puts another measure on a chart is now called Overlay.' },
+      { title: 'Setting a morning aside', text: 'The box in the note on Today now reads "Set this morning\'s numbers aside", for any morning you do not want counted, whatever the reason.' },
+      { title: '"How to read this" outside the Lab', text: 'Today\'s fitness chart, the plan pages and a ride\'s charts now explain themselves behind the same link as the Lab.' },
       { title: 'Breathing: your thresholds on your power zones', text: 'A new chart on Breathing across the season runs across power: your heart rate and the air you breathe as two lines, your power zones as colored bands behind them, and each breathing threshold you have set as an upright line at the power where your breathing reaches it. It needs rides with a breathing strap and a power meter.' },
       { title: 'Durability, answer first', text: 'A dial for the share of your fresh power you hold late in a ride, with the period before beside it; one bar for each ride against the 90% line; and fresh against late at 5 and at 20 minutes under By length. Pressing a bar reads that ride beside the chart.' },
       { title: 'Have I improved? Choose the length on the power line', text: 'The lengths run along the foot of the power line. Press one and the figures, the label, the chart and its note all show that length.' },

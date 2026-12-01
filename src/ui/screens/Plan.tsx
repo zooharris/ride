@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
+import { How } from '../lab/Scope';
 import { useRecommended } from '../useRecommended';
 import { acceptRecommended } from '../judgeService';
 import type { AppData } from '../store';
@@ -319,11 +320,11 @@ function Projection({ series, required, taperStart, goalDate }: { series: Fitnes
   const first = series[0];
   return (
     <div>
-      <p class="muted small" style="margin:4px 0 10px;max-width:68ch">
+      <How>
         What your fitness, fatigue and form would do if every session in this plan is done as written, day by day from today to the goal.
         Fitness is the same number as on the Today page: a 42-day weighted average of daily training load (TSS). Fatigue is the 7-day average; form is fitness minus fatigue. Fitness only rises while fatigue sits above it, so form is negative through a build (the shaded "building" band) and comes back up in recovery weeks and the taper; above zero is where you want to be on an event day, not every day.
         {required > 0 && ' The dashed line is the fitness the goal asks for.'}
-      </p>
+      </How>
       <LineChart
         series={[
           { name: 'fitness', color: 'var(--info)', values: series.map((f) => Math.round(f.ctl)), width: 2.2, explain: '42-day weighted average of daily training load' },

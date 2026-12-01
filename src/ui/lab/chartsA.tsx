@@ -84,7 +84,7 @@ function FitnessPage({ L }: { L: LabData }) {
           { name: future ? 'Planned stress that day' : 'Training stress that day', value: `${Math.round(future ? ahead.tss.get(f.date) ?? 0 : day?.tss ?? 0)} TSS`, color: C.bar, kind: 'block' },
           { name: 'Fitness gained in the 7 days to it', value: wk ? sg(f.ctl - wk.ctl, 1) : '–' },
         ]} />
-        {!future && (day?.names.length ? <p>{day.names.join(', ')} · <a href={`#/calendar?d=${f.date}`}>Open this day on the calendar ›</a></p> : <p>Nothing recorded that day.</p>)}
+        {!future && (day?.names.length ? <><ul class="lc-acts">{L.rides.filter((q) => q.date === f.date).map((q) => <li key={q.id}><a href={`#/rides/${q.id}`}>{q.name} ›</a></li>)}</ul><p><a href={`#/calendar?d=${f.date}`}>This day on the calendar ›</a></p></> : <p>Nothing recorded that day.</p>)}
         <hr /><p>Highest fitness in this period: {Math.round(peak.ctl)}, on {short(peak.date)}. Lowest: {Math.round(low.ctl)}, on {short(low.date)}.</p>
       </>}
       legend={<Legend items={[{ name: 'Fitness', color: C.gold }, { name: 'Fatigue', color: C.violet }, { name: 'Training stress each day (right-hand scale)', color: C.bar, kind: 'block' }, ...(proj.length ? [{ name: 'If the plan is ridden', color: C.gold, dash: '6 5' }] : []), ...FORM_ZONES.map((q, k) => ({ name: q.name, color: FORM_C[k], kind: 'block' as const })).reverse()]} />}

@@ -130,7 +130,7 @@ test('every measure in the Lab, opened large at every range: nothing outside its
           }
         }
         // With other measures laid over it, together on one chart and stacked in lanes.
-        const chips = page.locator('[aria-label="Lay over it"] > button.chip:not([disabled])');
+        const chips = page.locator('[aria-label="Overlay"] > button.chip:not([disabled])');
         const laid = Math.min(2, await chips.count());
         for (let k = 0; k < laid; k++) await chips.nth(k).click();
         if (laid) {

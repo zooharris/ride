@@ -202,17 +202,19 @@ export function LargeView({ measures: M, target, pageFrom, pageTo, pageRange, ri
         <div class="lv-head">
           <div class="lv-title">
             <h2 id="lv-title">{view.name}</h2>
-            <p class="small muted">{view.desc}</p>
-            <How>
-              <b>How it is drawn.</b> {view.cadence === 'week' ? `One ${view.style === 'bars' ? 'bar' : 'point'} for each week, placed at the week’s first day${view.style === 'bars' ? '' : ', each joined to the next'}.` : view.style === 'dots' ? 'One dot for each reading, on the day it was taken. Days with no reading are left empty; nothing is filled in between.' : view.style === 'bars' ? 'One bar for each day.' : 'One point for each day with a reading, joined in a line. Where readings are missing for several days the line breaks, so a gap is never drawn as if it were measured.'}
-              {M.normal(view.id) ? <>{' '}<b>The shaded band</b> is your own normal: the average and usual spread of the 28 mornings before each day, the same range readiness uses. A reading outside it is unusual for you.</> : null}
-              {' '}<b>The figure above the chart</b> is the reading under your pointer or finger, or the newest in the range. Press a point to hold that day: its details open beside the reading{view.group === 'Body' ? '' : ', with the way to that day’s activity where one explains the reading'}, and the chart stays where it is.
-              {' '}<b>Range</b> chooses how far back the chart reaches. On a wide screen the strip beneath the chart moves through time; on a phone, drag the chart and pinch to zoom. <b>Lay over it</b> adds another measure to the same chart, each on its own scale in its own color, so you can see whether the two move together.
-              {marks.length > 0 ? <>{' '}<b>Mark</b> draws upright marks on chosen days:{marks.some((m) => m.k === 'hard') ? ' Hard days are days whose training was hard by your own zones.' : ''}{marks.some((m) => m.k === 'tests') ? ' Tests are the days you rode a fitness test.' : ''}{marks.some((m) => m.k === 'aside') ? ' Mornings you set aside are mornings when you told Antogo, in that day’s note on Today, not to use its HRV, sleep and resting heart rate, for whatever reason: a poor or broken night, a watch that was not measuring you, or other circumstances. Those mornings’ readings are left out of this chart, of your normal range and of readiness, and the mark shows where they were.' : ''}</> : null}
-              {' '}<b>Download these numbers</b> saves what is drawn as a table.
-            </How>
           </div>
           <button class="btn sm lv-close" onClick={onClose} aria-label={`Close ${view.name}`}>Close</button>
+        </div>
+        <div class="lv-about">
+          <p class="small muted">{view.desc}</p>
+          <How>
+            <b>How it is drawn.</b> {view.cadence === 'week' ? `One ${view.style === 'bars' ? 'bar' : 'point'} for each week, placed at the week’s first day${view.style === 'bars' ? '' : ', each joined to the next'}.` : view.style === 'dots' ? 'One dot for each reading, on the day it was taken. Days with no reading are left empty; nothing is filled in between.' : view.style === 'bars' ? 'One bar for each day.' : 'One point for each day with a reading, joined in a line. Where readings are missing for several days the line breaks, so a gap is never drawn as if it were measured.'}
+            {M.normal(view.id) ? <>{' '}<b>The shaded band</b> is your own normal: the average and usual spread of the 28 mornings before each day, the same range readiness uses. A reading outside it is unusual for you.</> : null}
+            {' '}<b>The figure above the chart</b> is the reading under your pointer or finger, or the newest in the range. Press a point to hold that day: its details open beside the reading{view.group === 'Body' ? '' : ', with the way to that day’s activity where one explains the reading'}, and the chart stays where it is.
+            {' '}<b>Range</b> chooses how far back the chart reaches. On a wide screen the strip beneath the chart moves through time; on a phone, drag the chart and pinch to zoom. <b>Overlay</b> puts another measure on the same chart, each on its own scale in its own color, so you can see whether the two move together.
+            {marks.length > 0 ? <>{' '}<b>Mark</b> draws upright marks on chosen days:{marks.some((m) => m.k === 'hard') ? ' Hard days are days whose training was hard by your own zones.' : ''}{marks.some((m) => m.k === 'tests') ? ' Tests are the days you rode a fitness test.' : ''}{marks.some((m) => m.k === 'aside') ? ' Mornings you set aside are mornings when you told Antogo, in that day’s note on Today, not to use its HRV, sleep and resting heart rate, for whatever reason: a poor or broken night, a watch that was not measuring you, or other circumstances. Those mornings’ readings are left out of this chart, of your normal range and of readiness, and the mark shows where they were.' : ''}</> : null}
+            {' '}<b>Download these numbers</b> saves what is drawn as a table.
+          </How>
         </div>
         <div class="lv-tools">
           <div class="seg range sm" role="group" aria-label="Range">
@@ -296,14 +298,14 @@ function LayOver({ M, view, over, from, to, onChange }: { M: Measures; view: Mea
     </button>;
   };
   return (
-    <div class="lv-row" role="group" aria-label="Lay over it">
-      <span class="lv-lab">Lay over it</span>
+    <div class="lv-row" role="group" aria-label="Overlay">
+      <span class="lv-lab">Overlay</span>
       {sugg.map(chip)}
       {extra.map(chip)}
       <div class="lv-more">
         <button class={`chip sm${more ? ' on' : ''}`} aria-expanded={more} onClick={() => setMore(!more)}>More…</button>
         {more && (
-          <div class="lv-more-list panel" role="dialog" aria-label="More measures to lay over" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setMore(false); } }}>
+          <div class="lv-more-list panel" role="dialog" aria-label="More measures to overlay" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setMore(false); } }}>
             {MEASURE_GROUPS.map((g) => {
               const items = list.filter((d) => d.group === g);
               if (!items.length) return null;

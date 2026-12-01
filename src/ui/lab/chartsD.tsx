@@ -34,7 +34,7 @@ export const overlayChart: LabChart = {
     const top = Math.max(1, ...L.series.filter((p) => p.date >= L.from).map((p) => p.ctl));
     let cur: number | undefined;
     return { mini: <Mini label="Your fitness with another measure laid over it" lines={[...(o ? [{ vals: sample((d) => { const v = o.get(d); if (v != null) cur = (v - lo) / (hi - lo || 1) * top; return cur; }, L.from, L.to), color: C.cyan, width: 1.2 }] : []), { vals: sample((d) => by.get(d)?.tsb != null ? by.get(d)!.ctl + by.get(d)!.tsb : undefined, L.from, L.to), color: C.violet, width: 1 }, { vals: sample((d) => by.get(d)?.ctl, L.from, L.to), color: C.gold, width: 2 }]} />,
-      figure: last ? `${Math.round(last.ctl)}` : undefined, label: last ? `fitness · form ${sg(last.tsb)} · choose what to lay over it` : undefined };
+      figure: last ? `${Math.round(last.ctl)}` : undefined, label: last ? `fitness · form ${sg(last.tsb)} · choose what to overlay` : undefined };
   },
   ownPeriod: true,
   Page: card(['fitness']),

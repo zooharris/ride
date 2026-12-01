@@ -235,8 +235,8 @@ export function ActivityLarge({ name, samples: rawSamples, panels, open, xOf, fm
         </div>
         <div class="lv-ctl">
           {others.length > 0 && (
-            <div class="lv-row" role="group" aria-label="Lay over it">
-              <span class="lv-lab">Lay over it</span>
+            <div class="lv-row" role="group" aria-label="Overlay">
+              <span class="lv-lab">Overlay</span>
               {others.map((c) => { const i = over.indexOf(c.key); const on = i >= 0; return <button key={c.key} class={`chip sm${on ? ' on' : ''}`} aria-pressed={on} disabled={!on && full} onClick={() => toggle(c.key)}>{on && <LineKey i={i + 1} />}{c.title}</button>; })}
               {full && <span class="faint small">Three at once is the most.</span>}
             </div>

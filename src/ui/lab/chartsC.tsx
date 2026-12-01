@@ -19,7 +19,7 @@ import { ImprovedPage } from './Improved';
 import { ridePowerZones } from '../../engine/zones';
 import { knownFtp } from '../../engine/known';
 import { PedalMap, type PedalRead } from './PedalMap';
-import { go, readQuery } from '../router';
+import { readQuery } from '../router';
 import { ChartShell, Kv, Legend, Scope, type Series } from './Scope';
 import type { LabChart } from './types';
 import type { LabData } from './useLab';
@@ -80,7 +80,7 @@ function HeartPage({ L }: { L: LabData }) {
         : <>Heart rate on your rides over {periodWords(L)}.</>}
       readout={d ? <>
         <div class="lc-when">{longDay(d)}</div>
-        {rides.length ? <Kv rows={rides.flatMap((r) => [{ name: r.name, value: `${Math.round(r.averageHr!)} bpm avg` }, ...(r.maxHr ? [{ name: 'Highest', value: `${Math.round(r.maxHr)} bpm` }] : [])])} /> : <p>No ride with heart rate that day.</p>}
+        {rides.length ? <Kv rows={rides.flatMap((r) => [{ name: <a href={`#/rides/${r.id}`}>{r.name} ›</a>, value: `${Math.round(r.averageHr!)} bpm avg` }, ...(r.maxHr ? [{ name: 'Highest', value: `${Math.round(r.maxHr)} bpm` }] : [])])} /> : <p>No ride with heart rate that day.</p>}
         {wk && <><hr /><div class="lc-when">Week of {short(wk.start)}</div><Kv rows={wk.seconds.slice(0, nz).map((s, z) => ({ name: `Heart-rate zone ${z + 1}`, value: s ? hm(s / 3600) : '–', color: HZC[Math.min(z, HZC.length - 1)], kind: 'block' as const })).reverse()} /></>}
       </> : <>
         <div class="lc-when">The whole period</div>
@@ -107,7 +107,7 @@ function HeartPage({ L }: { L: LabData }) {
       <div><h3 class="lc-sub">Each ride <em>average, and the highest it reached</em></h3>
         <Scope label="Average and highest heart rate, ride by ride" height={190} x0={0} x1={dayN(L.from, L.to)} xTicks={ticks} yUnit="bpm"
           series={[{ name: 'Highest', kind: 'dots', pts: top.map(([dd, v]) => [x(dd), v]), color: C.watch, hollow: true, width: 2.8 }, { name: 'Average', kind: 'dots', pts: avg.map(([dd, v]) => [x(dd), v]), color: C.sprint, width: 2.8 }]}
-          rules={L.profile.lthr ? [{ y: L.profile.lthr, label: `Threshold · ${L.profile.lthr} bpm` }] : []} snap={avg.map(([dd]) => x(dd))} at={at} onAt={setAt} onPick={(v) => { const r = L.rides.find((q) => q.date === addDays(L.from, v) && q.averageHr); if (r) go(`rides/${r.id}`); }} />
+          rules={L.profile.lthr ? [{ y: L.profile.lthr, label: `Threshold · ${L.profile.lthr} bpm` }] : []} snap={avg.map(([dd]) => x(dd))} at={at} onAt={setAt} />
         <Legend items={[{ name: 'Average of the ride', color: C.sprint, kind: 'dot' }, { name: peak.length ? 'Highest held for 30 seconds' : 'Highest reached', color: C.watch, kind: 'ring' }, { name: 'Your threshold heart rate', color: C.white, dash: '5 4' }]} /></div>
       {band && <div><h3 class="lc-sub">Heart rate at {Math.round(band.lo * 100)} to {Math.round(band.hi * 100)}% of FTP <em>the level of power most of your rides have; after the first ten minutes</em></h3>
         <Scope label="Heart rate at one steady level of power, ride by ride" height={170} x0={0} x1={dayN(L.from, L.to)} xTicks={ticks} yUnit="bpm"
@@ -263,7 +263,7 @@ function PedalPage({ L }: { L: LabData }) {
         <div class="lc-when">{longDay(r.date)}</div>
         <div class="lc-big">{Math.round(r.averageCadence!)} <small>rpm</small></div>
         <Kv rows={[...(r.averagePower ? [{ name: 'Average power', value: `${Math.round(r.averagePower)} W` }] : []), ...(r.averageSpeedMs ? [{ name: 'Average speed', value: `${(r.averageSpeedMs * k).toFixed(1)} ${L.imperial ? 'mph' : 'km/h'}` }] : []), ...(r.coastingSeconds && r.seconds ? [{ name: 'Coasting', value: `${Math.round(r.coastingSeconds / r.seconds * 100)}% of the ride` }] : [])]} />
-        <p><a href={`#/rides/${r.id}`}>{r.name}</a></p>
+        <p><a href={`#/rides/${r.id}`}>Open this ride: {r.name} ›</a></p>
       </> : null}
       how={<>{hasMap ? 'The map shows where your pedaling time fell: cadence left to right, power bottom to top, brighter where you spent more time. The bars along the top and side are the same time by cadence alone and by power alone. The solid lines are your FTP and your own average cadence; the dashed curves join points of equal force on the pedals. Beneath it, ' : ''}{hasMap ? 'in the next plot' : 'In the first plot'} each point is a whole ride: how hard it was on average, left to right, against how fast you pedaled, bottom to top. The second plot is the same rides in date order. Run a finger across to read a ride; press to open it.</>}
       plain={<>Most riders spin a little faster as the effort rises. Points low and to the right are hard rides ground out at a slow cadence; high and to the left, easy rides spun quickly. {hasMap ? 'On the map, time bunched low and to the left of your average is easy spinning; time high and to the left is grinding.' : 'This uses each ride’s averages.'}</>}
@@ -275,7 +275,7 @@ function PedalPage({ L }: { L: LabData }) {
       {xs.length >= 3 && <div><h3 class="lc-sub">Cadence against {useP ? 'power' : 'speed'} <em>each point a whole ride</em></h3>
         <Scope label={`Average cadence against average ${useP ? 'power' : 'speed'}, each ride a point`} height={260} x0={lo - pad} x1={hi + pad} xTicks={Array.from({ length: 6 }, (_, i) => { const v = lo + (hi - lo) * i / 5; return [v, `${useP ? Math.round(v) : v.toFixed(1)} ${unit}`] as [number, string]; })} yUnit="rpm"
           series={[{ name: 'Each ride', kind: 'dots', pts: xs.map((q) => [xv(q), q.averageCadence!]), color: C.purple, width: 3.4, opacity: 0.8 }]} rules={[{ y: cad, label: `Your average · ${Math.round(cad)} rpm` }]}
-          snap={xs.map(xv)} at={at} onAt={(v) => { setAt(v); if (v != null) setAtDay(null); }} onPick={() => { if (r) go(`rides/${r.id}`); }} /></div>}
+          snap={xs.map(xv)} at={at} onAt={(v) => { setAt(v); if (v != null) setAtDay(null); }} /></div>}
       <div><h3 class="lc-sub">Cadence, ride by ride</h3>
         <Scope label="Average cadence, ride by ride" height={160} x0={0} x1={dayN(L.from, L.to)} xTicks={dayTicks(L.from, L.to)} yUnit="rpm" series={[{ name: 'Cadence', kind: 'dots', pts: rides.map((q) => [x(q.date), q.averageCadence!]), color: C.purple, width: 2.8, opacity: 0.8 }]}
           snap={rides.map((q) => x(q.date))} at={atDay} onAt={(v) => { setAtDay(v); if (v != null) setAt(null); }} /></div>

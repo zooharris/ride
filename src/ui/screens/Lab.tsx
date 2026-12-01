@@ -103,7 +103,7 @@ function Front({ L, pins, open }: { L: LabData; pins: Pins; open: (m: string) =>
             </section>
           )}
           <section>
-            <h2 class="lb-h">Every measure, by family <em>each opens as a chart and a table, and can be laid over any other</em></h2>
+            <h2 class="lb-h">Every measure, by family <em>each opens as a chart and a table, and can be overlaid on any other</em></h2>
             <div class="lb-fams">{LAB_FAMILIES.map((f) => <FamilyTile key={f.id} L={L} family={f.id} />)}</div>
             <p class="lb-note">A single ride is examined on its own page: open it from <a href="#/rides">Activities</a>.</p>
           </section>

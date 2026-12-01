@@ -3033,3 +3033,11 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
 .h-exs { margin: 14px 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg-2); display: grid; gap: 8px; min-width: 0; }
 .h-exs > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; min-width: 0; }
 .h-exs p { margin: 0; } .h-ex { margin: 0; min-width: 0; } .h-ex figcaption { font-size: 13px; margin-bottom: 4px; } .h-ex svg { display: block; width: 100%; height: auto; }
+
+/* The large view (1 Dec 2026): only the title and Close stay pinned; the description, "How to read this", the range,
+   Overlay, Mark and Show rows all scroll with the chart, so the chart is never squeezed under a stack of pinned rows. */
+.lv { display: block; overflow: auto; }
+.lv-head { position: sticky; top: 0; z-index: 3; border-bottom: 1px solid var(--line); padding-bottom: 8px; align-items: center; }
+.lv-main { overflow: visible; }
+.lv-about { padding: 8px 16px 8px; display: grid; gap: 4px; } .lv-about p { margin: 0; }
+@media (max-width: 760px) { .lv-about { padding: 8px 12px 4px; } }

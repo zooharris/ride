@@ -357,7 +357,9 @@ svg .lc-day { cursor: pointer; }
   .lc-deep .lc-big, .lc-big { font-size: 24px; }
 }
 @media (min-width: 620px) {
-  .lc-read { position: sticky; top: calc(8px + var(--safe-t)); align-self: start; max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); overflow-y: auto; }
+  /* Below the pinned page heading, whose height PageHead measures (1 Dec 2026: it stuck 8px from the top, underneath
+     the heading on a laptop, so the reading for a chart lower down the page could not be seen). */
+  .lc-read { position: sticky; top: calc(var(--sticky-top, 0px) + 8px + var(--safe-t)); align-self: start; max-height: calc(100vh - var(--sticky-top, 0px) - 16px); max-height: calc(100dvh - var(--sticky-top, 0px) - 16px); overflow-y: auto; }
 }
 
 /* Seen in Apple's simulators (28 Nov 2026): the Lab's opening words sat hard against its title; a workout's subtitle
@@ -713,3 +715,5 @@ button.hv-row:hover { background: color-mix(in srgb, var(--ink-3) 10%, transpare
 .ba-ax { font: 650 11.5px var(--font); fill: var(--ink-2); } .ba-ax.ba-h, .sc-num.ba-h { fill: var(--lc-hrline); font-weight: 650; } .ba-ax.ba-v, .sc-num.ba-v { fill: var(--lc-air); font-weight: 650; }
 .ba-zn { font: 650 11.5px var(--font); fill: var(--ink); } .ba-pt { cursor: pointer; outline: none; }
 .ba-read { margin: 0; font-size: 13px; color: var(--ink-2); min-height: 18px; } .ba-read b { color: var(--ink); } .ba-read span { font-weight: 650; }
+
+.lc-acts { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }

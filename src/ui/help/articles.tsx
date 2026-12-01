@@ -363,7 +363,7 @@ export const ARTICLES: Article[] = [
     ),
   },
   {
-    id: 'progress', topic: 'after', title: 'Fitness over time, and the cards from Progress', summary: 'Fitness, fatigue and form, with anything laid over them. Now in the Lab.', thumb: 'progress', detail: 'progress',
+    id: 'progress', topic: 'after', title: 'Fitness over time, and the cards from Progress', summary: 'Fitness, fatigue and form, with anything overlaid on them. Now in the Lab.', thumb: 'progress', detail: 'progress',
     related: ['insights', 'numbers', 'activities'],
     body: () => (
       <>

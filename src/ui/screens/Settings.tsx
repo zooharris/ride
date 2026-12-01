@@ -658,7 +658,7 @@ function Appearance() {
  * power curve and a fitness number built on the full record.
  */
 function HistoryLoader() {
-  const [cov, setCov] = useState<{ from?: string; wellnessFrom?: string; activities: number } | null>(null);
+  const [cov, setCov] = useState<{ from?: string; wellnessFrom?: string; activities: number; strayWellness?: number } | null>(null);
   const [prog, setProg] = useState<{ done: number; total: number } | null>(null);
   const [custom, setCustom] = useState('');
   const [src, setSrc] = useState<{ garmin: number; files: number; service: number } | null>(null);
@@ -687,7 +687,7 @@ function HistoryLoader() {
     <Fold title="History" summary={summary}>
       <p class="muted small" style="margin:4px 0 12px;max-width:70ch">The first sync brings the last 120 days; every sync after that brings the last two weeks. Load older history for the long ranges in the Lab, a fuller power curve, and a fitness number built on your whole record. It only adds what this device does not have, so it is safe to run again, for example after importing older history into Intervals.icu. <b>Your other devices follow</b>: load history from Intervals.icu on one and the rest load back to the same date on their own the next time they open, so fitness, readiness and the plan's suggestions are the same everywhere. Activities brought straight from Garmin, or from files, are on the device that brought them only: bring them on each device.</p>
       <div class="panel">
-        <p class="small" style="margin-bottom:10px">{cov?.from ? <>This device has <b>{cov.activities}</b> activities, back to <b>{fmtDate(cov.from, { month: 'long', day: 'numeric', year: 'numeric' })}</b>{cov.wellnessFrom ? <>, and wellness (sleep, HRV, resting heart rate) back to <b>{fmtDate(cov.wellnessFrom, { month: 'long', day: 'numeric', year: 'numeric' })}</b></> : ''}.</> : 'Nothing synced yet. Press Sync on Today first.'}{cov?.from && src && (src.garmin > 0 || src.files > 0) ? <> Of the activities, <b>{src.service}</b> came from Intervals.icu{src.garmin ? <>, <b>{src.garmin}</b> straight from Garmin</> : null}{src.files ? <>, <b>{src.files}</b> from files you added</> : null}.</> : null}</p>
+        <p class="small" style="margin-bottom:10px">{cov?.from ? <>This device has <b>{cov.activities}</b> activities, back to <b>{fmtDate(cov.from, { month: 'long', day: 'numeric', year: 'numeric' })}</b>{cov.wellnessFrom ? <>, and wellness (sleep, HRV, resting heart rate) back to <b>{fmtDate(cov.wellnessFrom, { month: 'long', day: 'numeric', year: 'numeric' })}</b>{cov.strayWellness ? <> (with {cov.strayWellness} scattered earlier {cov.strayWellness === 1 ? 'day' : 'days'}, which “All” leaves out)</> : null}</> : ''}.</> : 'Nothing synced yet. Press Sync on Today first.'}{cov?.from && src && (src.garmin > 0 || src.files > 0) ? <> Of the activities, <b>{src.service}</b> came from Intervals.icu{src.garmin ? <>, <b>{src.garmin}</b> straight from Garmin</> : null}{src.files ? <>, <b>{src.files}</b> from files you added</> : null}.</> : null}</p>
         <div class="row wrap" style="gap:8px">
           <button class="btn sm" disabled={busy || !cov?.from} onClick={() => load(addDays(t, -365))}>Back one year</button>
           <button class="btn sm" disabled={busy || !cov?.from} onClick={() => load(addDays(t, -730))}>Back two years</button>

@@ -336,26 +336,31 @@ export const PERIOD_LABEL: Record<LabPeriod, string> = { '4w': '4 weeks', '3m': 
 const PERIOD_DAYS: Record<'4w' | '3m' | '6m' | '1y', number> = { '4w': 28, '3m': 91, '6m': 182, '1y': 365 };
 
 /** The first and last day of a period. `plan` needs the plan's days; `custom` the two typed; either falls back to 3 months. */
-/** The days a year must hold for a rider's record to count as begun (see recordStart). */
+/** A run of recorded days counts as the record once it holds this many days; a break longer than RECORD_GAP ends a run. */
 export const RECORD_DAYS = 30;
+export const RECORD_GAP = 60;
 
 /**
- * Where a rider's record begins, for "All". It is not simply the earliest day anything was recorded: a handful of
- * stray days years before (a step count from an old watch, one weighing) would stretch every chart over a decade of
- * nothing and squash the real history into its last sliver (30 Nov 2026: nine step counts from 2015 did exactly
- * that). The record begins at the first recorded day that is followed, within a year, by at least RECORD_DAYS days
- * with something recorded. A break of any length later on does not cut the record, and a rider with fewer days
- * than that in all simply begins at their first.
+ * Where a rider's record begins, for "All". It is not simply the earliest day anything was recorded: a few stray
+ * days long before (step counts from an old watch, one weighing) would stretch every chart over years of nothing
+ * and squash the real history into its last sliver (30 Nov 2026: six step counts from January 2015 and three from
+ * January 2024 did exactly that to a record that begins in April 2024).
+ *
+ * The recorded days are read as runs, a run ending at any break longer than RECORD_GAP days. Leading runs of fewer
+ * than RECORD_DAYS days are strays and are passed over; the record begins at the first day of the first run that
+ * holds RECORD_DAYS days or more. A long break later on does not cut the record, because the run before it was
+ * already long enough. A rider with no run that long simply begins at their first day.
  */
 export function recordStart(dates: string[], today: string): string {
   const days = [...new Set(dates.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= today))].sort();
   if (!days.length) return today;
-  const year = (d: string) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + 365); return x.toISOString().slice(0, 10); };
-  for (let i = 0, j = 0; i < days.length; i++) {
-    const end = year(days[i]);
-    if (j < i) j = i;
-    while (j + 1 < days.length && days[j + 1] <= end) j++;
-    if (j - i + 1 >= RECORD_DAYS) return days[i];
+  const gap = (a: string, b: string) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000);
+  let start = 0;
+  for (let i = 1; i <= days.length; i++) {
+    if (i === days.length || gap(days[i - 1], days[i]) > RECORD_GAP) {
+      if (i - start >= RECORD_DAYS) return days[start];
+      start = i;
+    }
   }
   return days[0];
 }

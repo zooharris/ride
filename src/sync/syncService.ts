@@ -1,3 +1,4 @@
+import { recordStart } from '../engine/lab';
 import { applyOwnTo, changeOne, changeOver } from './ownService';
 import { mergeFileCopies } from '../import/importer';
 import { keepHistory } from './keeper';
@@ -510,12 +511,15 @@ async function backfillMoreFields(c: IntervalsCredentials): Promise<void> {
 }
 
 /** The earliest day this device has activities or wellness for, or undefined before the first sync. */
-export async function historyCoverage(): Promise<{ from?: string; wellnessFrom?: string; activities: number }> {
+export async function historyCoverage(): Promise<{ from?: string; wellnessFrom?: string; activities: number; strayWellness?: number }> {
   const first = await db.rides.orderBy('date').first();
-  const firstW = await db.wellness.orderBy('date').first();
   // Activities and wellness are reported apart: wellness often reaches further back (a ring or watch
   // worn before rides were recorded), and must not make the activity history look complete.
-  return { from: first?.date, wellnessFrom: firstW?.date, activities: await db.rides.count() };
+  // Wellness is said from where its record begins; a few scattered days long before are counted, not made the start (30 Nov 2026).
+  const days = (await db.wellness.orderBy('date').primaryKeys()) as string[];
+  const wellnessFrom = days.length ? recordStart(days, today()) : undefined;
+  const strayWellness = wellnessFrom ? days.filter((d) => d < wellnessFrom).length : 0;
+  return { from: first?.date, wellnessFrom, activities: await db.rides.count(), strayWellness };
 }
 
 /**

@@ -12,6 +12,7 @@ import { workoutLinks } from '../../engine/compareRides';
 import { IMPROVED, costAt, improved, type ImprovedLine, type LineKey, type Reading } from '../../engine/improved';
 import { PERIOD_LABEL } from '../../engine/lab';
 import { readQuery } from '../router';
+import { fmtDate } from '../derived';
 import { findWorkout } from '../store';
 import { useWidth } from '../useWidth';
 import { RepeatsPanel } from './chartsC';
@@ -52,7 +53,7 @@ function about(l: ImprovedLine): string {
 
 /** What a line rests on, or what it still needs. */
 function rests(l: ImprovedLine, comparable: boolean): string {
-  if (!comparable) return 'The history on this device does not reach the period before.';
+  if (!comparable) return 'Nothing before this period to compare with.';
   const few = l.reading === 'few';
   switch (l.key) {
     case 'power': return few ? `${plural(l.nNow, 'ride')} with power now and ${l.nBefore} before. ${IMPROVED.best} are needed in each, at the same length.` : `${plural(l.nNow, 'ride')} with power`;
@@ -107,11 +108,14 @@ export function ImprovedPage({ L }: { L: LabData }) {
   const dflt = R.lines.find((l) => l.reading !== 'few') ?? R.lines[0];
   const open = R.lines.find((l) => l.key === openKey) ?? (wide ? dflt : undefined);
   const days = dayN(L.from, L.to) + 1;
-  const span = (p: { from: string; to: string }) => `${short(p.from)} to ${short(p.to)}`;
+  // With the year whenever a span leaves this year, so "Jan 17 to Nov 30" is never two different years unsaid.
+  const dated = (d: string) => (R.before.from.slice(0, 4) === R.now.to.slice(0, 4) ? short(d) : fmtDate(d, { month: 'short', day: 'numeric', year: 'numeric' }));
+  const span = (p: { from: string; to: string }) => `${dated(p.from)} to ${dated(p.to)}`;
+  const whole = L.from <= L.earliest;
   const head = R.verdict === 'yes' ? 'Yes.' : R.verdict === 'no' ? 'No.' : R.verdict === 'part' ? 'In part.' : R.verdict === 'same' ? 'About the same.' : 'Not enough to say yet.';
   const headColor = R.verdict === 'yes' ? C.good : R.verdict === 'no' ? C.watch : R.verdict === 'part' ? C.gold : 'var(--ink)';
   const lead = R.verdict === 'few'
-    ? (!R.comparable ? 'The history on this device does not reach the period before this one, so there is nothing fair to compare with. Choose a shorter period, or load older history in Settings.' : L.building ? 'Your rides are still being read.' : 'There are too few like-for-like efforts in the two periods to judge. Each line says what it needs.')
+    ? (!R.comparable ? (whole ? 'This period is your whole history, so there is nothing before it to compare with. Choose a shorter period at the top: 3 months sets the last three against the three before.' : 'Your history does not reach back far enough to cover the same length of time before this period. Choose a shorter period.') : L.building ? 'Your rides are still being read.' : 'There are too few like-for-like efforts in the two periods to judge. Each line says what it needs.')
     : verdictWords(R.lines);
 
   const chip = (l: ImprovedLine) => <span class={`hv-chip ${l.reading}`}>{CHIP[l.reading]}</span>;
@@ -149,7 +153,7 @@ export function ImprovedPage({ L }: { L: LabData }) {
   return (
     <div class="lc">
       <div class="lc-deep hv" ref={ref}>
-        <p class="lc-ctx">{span(R.now)}, against {span(R.before)}{L.period !== 'custom' && L.period !== 'all' && L.period !== 'plan' ? ` · ${PERIOD_LABEL[L.period]} against the ${PERIOD_LABEL[L.period]} before` : ` · ${plural(days, 'day')} against the ${days} before`}</p>
+        <p class="lc-ctx">{R.comparable ? <>{span(R.now)}, against {span(R.before)}{L.period !== 'custom' && L.period !== 'all' && L.period !== 'plan' ? ` · ${PERIOD_LABEL[L.period]} against the ${PERIOD_LABEL[L.period]} before` : ` · ${plural(days, 'day')} against the ${days} before`}</> : <>{span(R.now)}</>}</p>
         <p class="lc-lead"><b style={`color:${headColor}`}>{head}</b> {lead}</p>
         <How>
           The period chosen at the top is set against the same length of time just before it, on four kinds of evidence. Each line gives the figure before, the figure now and the change, in its own unit.

@@ -1,3 +1,4 @@
+import { recordStart } from '../engine/lab';
 import { db, getSetting, setSetting, type KeptFile } from '../data/db';
 import { addDays, today } from '../engine/load';
 import { fetchActivityFile, fetchRides, fetchWellness, IntervalsError, type IntervalsCredentials } from './intervals';
@@ -58,17 +59,23 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * until three years in a row have no activity and no wellness at all.
  */
 export async function findHistoryStart(c: IntervalsCredentials, earliestHere: string, fetch = { rides: fetchRides, wellness: fetchWellness }): Promise<string> {
-  let earliest = earliestHere;
+  // Every activity found is history, however long ago and however alone. Wellness is taken from where its record
+  // begins (see recordStart): a few step counts or one weighing years before are not history worth loading back to
+  // (30 Nov 2026: six step counts from 2015 were).
+  const rideDays: string[] = [], wellDays: string[] = [];
   let empty = 0;
   let to = addDays(earliestHere, -1);
   for (let y = 0; y < MAX_YEARS && empty < EMPTY_YEARS; y++) {
     const from = addDays(to, -364);
     const [rides, well] = await Promise.all([fetch.rides(c, from, to), fetch.wellness(c, from, to)]);
-    const dates = [...rides.map((r) => r.date), ...well.filter((w) => hasAnyWellness(w)).map((w) => w.date)];
-    if (dates.length) { empty = 0; earliest = dates.reduce((m, d) => (d < m ? d : m), earliest); } else empty++;
+    const r = rides.map((x) => x.date), w = well.filter((x) => hasAnyWellness(x)).map((x) => x.date);
+    if (r.length || w.length) { empty = 0; rideDays.push(...r); wellDays.push(...w); } else empty++;
     to = addDays(from, -1);
   }
-  return earliest;
+  // What this device already holds from `earliestHere` on stands as a run long enough, so days found just before it join it.
+  const held = Array.from({ length: 30 }, (_, i) => addDays(earliestHere, i));
+  const wellStart = wellDays.length ? recordStart([...wellDays, ...held], addDays(earliestHere, 400)) : earliestHere;
+  return [earliestHere, wellStart, ...rideDays].sort()[0];
 }
 const hasAnyWellness = (w: object) => Object.entries(w).some(([k, v]) => k !== 'date' && k !== 'id' && v != null && v !== 0);
 
@@ -99,7 +106,9 @@ export function keepHistory(c: IntervalsCredentials, deps: { loadHistory: (back:
         const firstR = await db.rides.orderBy('date').first();
         const firstW = await db.wellness.orderBy('date').first();
         const here = [firstR?.date, firstW?.date, today()].filter((d): d is string => !!d).sort()[0];
-        const from = whole?.from && whole.from <= here ? whole.from : await findHistoryStart(c, here);
+        // A start already found is kept: the search is made once in a device's life, never again (30 Nov 2026: a
+        // second search reached stray step counts from 2015 and loaded them).
+        const from = whole?.from ?? await findHistoryStart(c, here);
         if (from < (firstR?.date ?? today()) || from < (firstW?.date ?? today())) await deps.loadHistory(from);
         await setSetting('historyWhole', { from, at: new Date().toISOString(), v: WHOLE_VERSION });
         emit({ from, ...(await keepCounts()) });

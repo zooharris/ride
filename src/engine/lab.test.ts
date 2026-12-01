@@ -126,13 +126,16 @@ describe('the Lab: one period choice', () => {
 });
 
 describe('where a rider\'s record begins', () => {
-  const run = (from: string, n: number) => Array.from({ length: n }, (_, i) => { const d = new Date(from + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + i * 2); return d.toISOString().slice(0, 10); });
-  it('is not moved back a decade by a handful of stray days (30 Nov 2026)', () => {
-    const stray = ['2015-01-02', '2015-01-03', '2015-01-04', '2015-01-05', '2015-01-07', '2018-06-01', '2021-03-09'];
-    expect(recordStart([...stray, ...run('2024-04-29', 200)], '2026-11-30')).toBe('2024-04-29');
+  const run = (from: string, n: number, every = 2) => Array.from({ length: n }, (_, i) => { const d = new Date(from + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + i * every); return d.toISOString().slice(0, 10); });
+  it('passes over stray days, long before or only months before (30 Nov 2026, Todd\'s own record)', () => {
+    const stray = ['2015-01-02', '2015-01-03', '2015-01-04', '2015-01-05', '2015-01-07', '2015-01-08', '2024-01-17', '2024-01-18', '2024-01-19'];
+    expect(recordStart([...stray, ...run('2024-04-29', 400)], '2026-11-30')).toBe('2024-04-29');
   });
   it('is not cut by a long break later on', () => {
     expect(recordStart([...run('2019-03-01', 60), ...run('2024-04-29', 200)], '2026-11-30')).toBe('2019-03-01');
+  });
+  it('holds for a rider who rides once a week', () => {
+    expect(recordStart(run('2025-01-05', 60, 7), '2026-11-30')).toBe('2025-01-05');
   });
   it('is the first day for a rider with only a few days, and today with none', () => {
     expect(recordStart(['2026-11-20', '2026-11-25'], '2026-11-30')).toBe('2026-11-20');

@@ -442,12 +442,17 @@ function Chart({ defs, vals, M, from: from0, to: to0, stacked, width, phone, mar
         return <rect key={k} x={x0} y={Math.min(y, base)} width={bw} height={Math.max(0.5, Math.abs(base - y))} fill={c} fill-opacity={i === 0 ? 0.75 : 0.22} stroke={i === 0 ? 'none' : c} stroke-width="1.2" stroke-dasharray={dash} />;
       })}</g>;
     }
-    const gapDays = d.style === 'dots' ? 10 : 3;
+    // How far apart two readings may sit and still be joined: a few days for a daily measure, and for a weekly one
+    // two weeks, so each week joins the next and one missing week is bridged (1 Dec 2026: weekly lines were held to
+    // the daily gap, so no week ever joined another and the chart drew nothing at all).
+    const gapDays = d.cadence === 'week' ? 14 : d.style === 'dots' ? 10 : 3;
     // Readings few and far between (fewer than one a week over the range) are drawn as dots alone: a line joining
     // the two that happen to fall close together, and no others, says nothing true (30 Nov 2026).
     const sparse = isSparse(d, pts.length, N);
     return <g key={d.id}>
       {!sparse && <path d={path(i, pts, gapDays)} fill="none" stroke={c} stroke-width={i === 0 ? 2.2 : 1.8} stroke-dasharray={dash} stroke-linejoin="round" opacity={d.style === 'dots' ? 0.8 : 1} />}
+      {/* A reading with no neighbor near enough to join is still drawn, as a dot: a line of one point is nothing. */}
+      {d.style !== 'dots' && pts.filter(([k], j) => (j === 0 || daysBetween(pts[j - 1][0], k) > gapDays) && (j === pts.length - 1 || daysBetween(k, pts[j + 1][0]) > gapDays)).map(([k, x]) => <circle key={k} class="lv-dot" cx={xOf(k)} cy={yOf(i, x)} r="2.4" fill={c} />)}
       {d.style === 'dots' && (sparse || N <= 400) && pts.map(([k, x]) => <circle key={k} class="lv-dot" cx={xOf(k)} cy={yOf(i, x)} r={sparse ? (pts.length > 60 ? 2.4 : 3.6) : N > 200 ? 1.6 : 2.4} fill={i === 0 ? c : 'var(--bg-2)'} stroke={c} stroke-width="1.2" />)}
     </g>;
   };
@@ -527,7 +532,7 @@ function Chart({ defs, vals, M, from: from0, to: to0, stacked, width, phone, mar
   const label = `${defs[0].name}${defs.length > 1 ? ` with ${defs.slice(1).map((d) => d.name.toLowerCase()).join(', ')}` : ''}, ${short(from)} to ${short(to)}. Arrow keys move a day, Enter selects it.`;
 
   return (
-    <svg ref={svg} class="lv-svg" width={W} height={H} viewBox={`0 0 ${W} ${H}`} tabIndex={0} role="img" aria-label={label}
+    <svg ref={svg} class="lv-svg" data-readings={scales[0].pts.length} width={W} height={H} viewBox={`0 0 ${W} ${H}`} tabIndex={0} role="img" aria-label={label}
       onPointerMove={onMove} onPointerDown={onDown} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={(e) => { if (e.pointerType !== 'touch') setPointer(null); }}
       onClick={(e) => { if ((e as unknown as PointerEvent).pointerType === 'touch') return; const r = svg.current!.getBoundingClientRect(); openDay(dayAt(((e.clientX - r.left) / r.width) * W)); }}
       onKeyDown={onKey} style="touch-action:pan-y;cursor:pointer">

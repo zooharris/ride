@@ -19,6 +19,12 @@ async function largeFaults(page: Page): Promise<string[]> {
     const svg = document.querySelector('.lv-svg');
     if (!svg) return out;                                              // too few readings: a list stands in for the chart
     const box = svg.getBoundingClientRect();
+    // 0. Readings in the range are drawn: something to see, and two or more joined or dotted, never a blank chart
+    //    (1 Dec 2026: weekly lines drew nothing at all, and a check of what lies outside the axes cannot see nothing).
+    const readings = Number(svg.getAttribute('data-readings') ?? 0);
+    const seen = Array.from(svg.querySelectorAll('.lv-data rect, .lv-data circle, .lv-data path')).filter((e) => { const r = e.getBoundingClientRect(); return r.width > 1.5 || r.height > 1.5; }).length;
+    if (readings > 0 && !seen) out.push(`a blank chart with readings in the range`);
+    if (readings > 1 && seen < 2 && !Array.from(svg.querySelectorAll('.lv-data path')).some((e) => e.getBoundingClientRect().width > 3)) out.push(`readings in the range and only one mark drawn`);
     const plots = Array.from(svg.querySelectorAll('.lv-plot')).map((p) => p.getBoundingClientRect());
     const L = Math.min(...plots.map((p) => p.left)), R = Math.max(...plots.map((p) => p.right));
     // 1. Everything drawn from the data sits inside the axes (a dot may overhang by its own radius).

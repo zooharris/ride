@@ -210,7 +210,9 @@ test('Have I improved?: an answer, four kinds of evidence, each one\'s chart a p
   // The answer comes first, for the period chosen against the one before it.
   await expect(page.locator('.hv .lc-lead')).toContainText(/Yes\.|No\.|In part\.|About the same\.|Not enough to say yet\./);
   await expect(page.locator('.hv .lc-ctx')).toContainText('against');
-  const narrow = (page.viewportSize()?.width ?? 999) < 700;
+  // The cards wherever the list would be squeezed (an upright phone, an upright iPad, a narrow window); the list beside a chart where there is real room.
+  await expect(page.locator('.hv-card, button.hv-row').first()).toBeVisible();
+  const narrow = (await page.locator('.hv-card').count()) > 0;
   if (narrow) {
     // An upright phone: four cards on one page, each ending in a bar that says what it does. Nothing leads to another screen.
     await expect(page.locator('.hv-card')).toHaveCount(4);

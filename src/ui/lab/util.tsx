@@ -11,12 +11,14 @@ export const sg = (v: number, digits = 0) => { const r = Math.round(v * 10 ** di
 export const hm = (h: number) => `${Math.floor(h)} h ${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-/** Tick marks for a span of days: weeks for a short span, months for a longer one, quarters beyond two years. */
+/** Tick marks for a span of days: weeks for a short span, months for a longer one, then quarters, half-years and years. */
 export function dayTicks(from: string, to: string): Array<[number, string]> {
   const n = dayN(from, to);
   const out: Array<[number, string]> = [];
   if (n <= 45) { for (let d = from; d <= to; d = addDays(d, 7)) out.push([dayN(from, d), short(d)]); return out; }
-  const step = n > 800 ? 3 : n > 420 ? 2 : 1;
+  // Quarters beyond two years, half-years beyond five, years beyond ten: a long history keeps a handful of labels,
+  // never a row of them printed over one another (30 Nov 2026).
+  const step = n > 3650 ? 12 : n > 1825 ? 6 : n > 800 ? 3 : n > 420 ? 2 : 1;
   let y = +from.slice(0, 4), m = +from.slice(5, 7);
   for (;;) {
     m += 1; if (m > 12) { m = 1; y += 1; }

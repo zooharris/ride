@@ -94,7 +94,10 @@ export function ImprovedPage({ L }: { L: LabData }) {
   const links = useMemo(() => workoutLinks(L.data.planned), [L.data.planned]);
   const R = useMemo(() => improved(L.rides, L.curves, links, L.from, L.to, L.earliest), [L.rides, L.curves, links, L.from, L.to, L.earliest]);
   const [ref, W] = useWidth<HTMLDivElement>(900);
-  const wide = W >= 640;
+  // The list with a chart beside it needs real width for five columns (30 Nov 2026: at 700 to 900 the names were
+  // squeezed into a sliver). Below that it is the cards, except a phone on its side, whose short screen has its own closer-set list.
+  const sideways = typeof window !== 'undefined' && window.innerHeight <= 540 && window.innerWidth >= 700;
+  const wide = W >= 860 || (sideways && W >= 560);
   const asked = readQuery().get('ride');
   const [openKey, setOpen] = useState<LineKey | null>(asked ? 'repeat' : null);
   const [repeats, setRepeats] = useState(!!asked);
@@ -122,8 +125,8 @@ export function ImprovedPage({ L }: { L: LabData }) {
       <div class="hv-row head" aria-hidden="true"><span /><b>Before</b><b>Now</b><b>Change</b><span /></div>
       {R.lines.map((l) => { const f = figures(l); return (
         <button key={l.key} role="listitem" class={`hv-row${open?.key === l.key ? ' on' : ''}`} aria-pressed={open?.key === l.key} onClick={() => setOpen(l.key)}>
-          <span class="hv-n">{NAME[l.key]}<small>{about(l)}</small>{mini(l)}<em>{rests(l, R.comparable)}</em></span>
-          {f ? <><span class="hv-v"><b class="num">{f.before}</b></span><span class="hv-v"><b class="num">{f.now}</b></span><span class="hv-v"><b class="num" style={`color:${tone(l.reading)}`}>{f.change}</b><small>counts beyond {f.beyond}</small></span></> : <span class="hv-v none" />}
+          <span class={`hv-n${f ? '' : ' all'}`}>{NAME[l.key]}<small>{about(l)}</small>{mini(l)}<em>{rests(l, R.comparable)}</em></span>
+          {f ? <><span class="hv-v"><b class="num">{f.before}</b></span><span class="hv-v"><b class="num">{f.now}</b></span><span class="hv-v"><b class="num" style={`color:${tone(l.reading)}`}>{f.change}</b><small>counts beyond {f.beyond}</small></span></> : null}
           <span class="hv-c">{chip(l)}</span>
         </button>); })}
     </div>

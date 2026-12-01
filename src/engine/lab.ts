@@ -336,6 +336,30 @@ export const PERIOD_LABEL: Record<LabPeriod, string> = { '4w': '4 weeks', '3m': 
 const PERIOD_DAYS: Record<'4w' | '3m' | '6m' | '1y', number> = { '4w': 28, '3m': 91, '6m': 182, '1y': 365 };
 
 /** The first and last day of a period. `plan` needs the plan's days; `custom` the two typed; either falls back to 3 months. */
+/** The days a year must hold for a rider's record to count as begun (see recordStart). */
+export const RECORD_DAYS = 30;
+
+/**
+ * Where a rider's record begins, for "All". It is not simply the earliest day anything was recorded: a handful of
+ * stray days years before (a step count from an old watch, one weighing) would stretch every chart over a decade of
+ * nothing and squash the real history into its last sliver (30 Nov 2026: nine step counts from 2015 did exactly
+ * that). The record begins at the first recorded day that is followed, within a year, by at least RECORD_DAYS days
+ * with something recorded. A break of any length later on does not cut the record, and a rider with fewer days
+ * than that in all simply begins at their first.
+ */
+export function recordStart(dates: string[], today: string): string {
+  const days = [...new Set(dates.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= today))].sort();
+  if (!days.length) return today;
+  const year = (d: string) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + 365); return x.toISOString().slice(0, 10); };
+  for (let i = 0, j = 0; i < days.length; i++) {
+    const end = year(days[i]);
+    if (j < i) j = i;
+    while (j + 1 < days.length && days[j + 1] <= end) j++;
+    if (j - i + 1 >= RECORD_DAYS) return days[i];
+  }
+  return days[0];
+}
+
 export function periodDays(p: LabPeriod, today: string, o: { earliest: string; plan?: { start: string; end: string }; custom?: { from: string; to: string } }): { from: string; to: string } {
   if (p === 'all') return { from: o.earliest < today ? o.earliest : addDays(today, -41), to: today };
   if (p === 'plan' && o.plan) return { from: o.plan.start, to: o.plan.end < today ? o.plan.end : today };

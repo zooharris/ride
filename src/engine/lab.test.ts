@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Measures, type MeasureInput } from './measures';
-import { LAB_FAMILIES, enduranceVentilation, familyMeasures, labExtra, labMeta, newest, periodBefore, periodDays, readings, searchMeasures, type LabInput } from './lab';
+import { LAB_FAMILIES, enduranceVentilation, familyMeasures, labExtra, labMeta, newest, periodBefore, periodDays, readings, recordStart, searchMeasures, type LabInput } from './lab';
 import { addDays } from './load';
 import type { Ride, Wellness } from './types';
 
@@ -122,5 +122,20 @@ describe('the Lab: one period choice', () => {
     expect(periodDays('plan', T, { earliest: '2025-01-01' })).toEqual(periodDays('3m', T, { earliest: '2025-01-01' }));
     expect(periodDays('custom', T, { earliest: '2025-01-01', custom: { from: '2026-06-01', to: '2026-06-30' } })).toEqual({ from: '2026-06-01', to: '2026-06-30' });
     expect(periodBefore('2026-10-31', T)).toEqual({ from: '2026-10-03', to: '2026-10-30' });
+  });
+});
+
+describe('where a rider\'s record begins', () => {
+  const run = (from: string, n: number) => Array.from({ length: n }, (_, i) => { const d = new Date(from + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + i * 2); return d.toISOString().slice(0, 10); });
+  it('is not moved back a decade by a handful of stray days (30 Nov 2026)', () => {
+    const stray = ['2015-01-02', '2015-01-03', '2015-01-04', '2015-01-05', '2015-01-07', '2018-06-01', '2021-03-09'];
+    expect(recordStart([...stray, ...run('2024-04-29', 200)], '2026-11-30')).toBe('2024-04-29');
+  });
+  it('is not cut by a long break later on', () => {
+    expect(recordStart([...run('2019-03-01', 60), ...run('2024-04-29', 200)], '2026-11-30')).toBe('2019-03-01');
+  });
+  it('is the first day for a rider with only a few days, and today with none', () => {
+    expect(recordStart(['2026-11-20', '2026-11-25'], '2026-11-30')).toBe('2026-11-20');
+    expect(recordStart([], '2026-11-30')).toBe('2026-11-30');
   });
 });

@@ -176,7 +176,8 @@ export function Scope(p: ScopeProps) {
         {/* the ruled plot */}
         {s0.ticks.map((v) => <g key={`y${v}`}><line class="sc-grid" x1={padL} x2={padL + pw} y1={Y(v)} y2={Y(v)} /><line class="sc-tick" x1={padL - 4} x2={padL} y1={Y(v)} y2={Y(v)} /><text class="sc-num" x={padL - 7} y={Y(v) + 3.5} text-anchor="end">{fmt0(v)}</text></g>)}
         {right && s1.ticks.map((v) => <g key={`r${v}`}><line class="sc-tick" x1={padL + pw} x2={padL + pw + 4} y1={Y(v, 1)} y2={Y(v, 1)} /><text class="sc-num" x={padL + pw + 7} y={Y(v, 1) + 3.5}>{fmt1(v)}</text></g>)}
-        {p.xTicks.filter(([x]) => x >= p.x0 && x <= p.x1).map(([x, l]) => <g key={`x${x}`}><line class="sc-tick" x1={X(x)} x2={X(x)} y1={padT + ph} y2={padT + ph + 5} /><text class="sc-num" x={X(x)} y={H - 6} text-anchor="middle">{l}</text></g>)}
+        {/* Whatever ticks a chart is given, a label that would print over the one before it is left out; its tick mark stays. */}
+        {(() => { let edge = -Infinity; return p.xTicks.filter(([x]) => x >= p.x0 && x <= p.x1).map(([x, l]) => { const half = (String(l).length * 6.4) / 2 + 3, show = X(x) - half >= edge; if (show) edge = X(x) + half; return <g key={`x${x}`}><line class="sc-tick" x1={X(x)} x2={X(x)} y1={padT + ph} y2={padT + ph + 5} />{show && <text class="sc-num" x={X(x)} y={H - 6} text-anchor="middle">{l}</text>}</g>; }); })()}
         <rect class="sc-frame" x={padL} y={padT} width={pw} height={ph} />
         {p.yUnit && <text class="sc-unit" x={padL - 7} y={p.title ? padT - 8 : 10} text-anchor="end">{p.yUnit}</text>}
         {right && p.y2Unit && <text class="sc-unit" x={padL + pw + 7} y={p.title ? padT - 8 : 10}>{p.y2Unit}</text>}

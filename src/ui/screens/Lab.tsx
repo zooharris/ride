@@ -3,9 +3,9 @@ import type { AppData } from '../store';
 import { PageHead } from '../PageHead';
 import { Icon } from '../icons';
 import { fmtDate } from '../derived';
-import { fmtValue, type MeasureDef } from '../../engine/measures';
+import { fmtValue, inRange, type MeasureDef } from '../../engine/measures';
 import { LAB_FAMILIES, PERIOD_LABEL, familyMeasures, labMeta, newest, readings, searchMeasures, type LabFamily } from '../../engine/lab';
-import { LargeView, URL_KEYS, type LargeRange, type LargeTarget } from '../LargeView';
+import { LargeView, URL_KEYS, isSparse, type LargeRange, type LargeTarget } from '../LargeView';
 import { readQuery, replaceQuery } from '../router';
 import { useLab, useOpensOn, usePins, type LabData } from '../lab/useLab';
 import { PeriodPicker } from '../lab/PeriodPicker';
@@ -188,6 +188,10 @@ function MeasureRow({ L, def, pins, open, showFamily }: { L: LabData; def: Measu
   const meta = labMeta(M, def.id);
   const fam = showFamily && meta ? LAB_FAMILIES.find((x) => x.id === meta.family)?.name : undefined;
   const unit = def.cadence === 'week' ? 'week' : 'reading';
+  // A few scattered readings say little as dots in a row: their average is said beside the count (30 Nov 2026).
+  const days = Math.round((Date.parse(L.to) - Date.parse(L.from)) / 864e5) + 1;
+  const few = inPeriod >= 2 && def.cadence === 'day' && meta?.family !== 'estimates' && isSparse(def, inPeriod, days) ? inRange(M.values(def.id), L.from, L.to) : [];
+  const avg = few.length ? few.reduce((a, [, x]) => a + x, 0) / few.length : undefined;
   if (!all) {
     return (
       <div class="lb-row wait" data-measure={def.id}>
@@ -202,7 +206,7 @@ function MeasureRow({ L, def, pins, open, showFamily }: { L: LabData; def: Measu
       <div class="lb-row-t"><b>{def.name}</b>{fam && <u>{fam}</u>}<p>{def.desc}</p></div>
       <div class="lb-row-pic">
         <Spark def={def} values={M.values(def.id)} from={L.from} to={L.to} />
-        <small class={all < 3 ? 'lb-st part' : ''}>{all < 3 ? `Your data so far: ${all} ${unit}${all === 1 ? '' : 's'}` : inPeriod ? `${inPeriod} ${unit}${inPeriod === 1 ? '' : 's'} in ${PERIOD_LABEL[L.period].toLowerCase()}` : `None in ${PERIOD_LABEL[L.period].toLowerCase()}: the newest is from ${dated(n!.date, L.t)}`}</small>
+        <small class={all < 3 ? 'lb-st part' : ''}>{all < 3 ? `Your data so far: ${all} ${unit}${all === 1 ? '' : 's'}` : inPeriod ? `${inPeriod} ${unit}${inPeriod === 1 ? '' : 's'} in ${PERIOD_LABEL[L.period].toLowerCase()}${avg != null ? `, averaging ${fmtValue(def, avg)}` : ''}` : `None in ${PERIOD_LABEL[L.period].toLowerCase()}: the newest is from ${dated(n!.date, L.t)}`}</small>
       </div>
       <div class="lb-row-v"><em>{fmtValue(def, n!.value)}</em><small>{def.cadence === 'week' ? `week of ${dated(n!.date, L.t)}` : dated(n!.date, L.t)}</small></div>
       <PinButton pins={pins} k={`m:${def.id}`} name={def.name} />

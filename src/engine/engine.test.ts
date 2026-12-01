@@ -432,11 +432,35 @@ describe('no minimum on recovery', () => {
 });
 
 describe('historyStart', () => {
-  it('starts at least 120 days back, at the earliest activity, never more than two years', async () => {
+  it('starts at least 120 days back, at the earliest activity, however long ago', async () => {
     const { historyStart } = await import('./load');
     expect(historyStart([], '2026-10-19')).toBe('2026-06-21');
     expect(historyStart(['2026-09-01'], '2026-10-19')).toBe('2026-06-21');
     expect(historyStart(['2026-01-05', '2026-09-01'], '2026-10-19')).toBe('2026-01-05');
-    expect(historyStart(['2023-01-01', '2025-03-01'], '2026-10-19')).toBe('2025-03-01');
+    expect(historyStart(['2023-01-01', '2025-03-01'], '2026-10-19')).toBe('2023-01-01');
+    expect(historyStart(['', 'nonsense', '2019-05-02'], '2026-10-19')).toBe('2019-05-02');
+  });
+});
+
+describe('recordBegins: the one start of a history', () => {
+  const run = (from: string, n: number) => Array.from({ length: n }, (_, i) => { const d = new Date(from + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + i); return d.toISOString().slice(0, 10); });
+  const strays = ['2015-01-02', '2015-01-03', '2015-01-04', '2015-01-05', '2015-01-07', '2015-01-08', '2024-01-17', '2024-01-18', '2024-01-19'];
+  it('passes over scattered mornings, and removes exactly those', async () => {
+    const { recordBegins, strayDays } = await import('./load');
+    const well = [...strays, ...run('2024-04-29', 900)], rides = run('2024-05-03', 40);
+    expect(recordBegins(rides, well, '2026-11-30')).toBe('2024-04-29');
+    expect(strayDays(rides, well, '2026-11-30')).toEqual(strays);
+  });
+  it('counts every activity, however long ago and however alone', async () => {
+    const { recordBegins, strayDays } = await import('./load');
+    const well = [...strays, ...run('2024-04-29', 900)];
+    expect(recordBegins(['2019-06-01', ...run('2024-05-03', 40)], well, '2026-11-30')).toBe('2019-06-01');
+    expect(strayDays(['2019-06-01'], well, '2026-11-30')).toEqual(strays.slice(0, 6));
+  });
+  it('has nothing to remove on a short or empty record', async () => {
+    const { recordBegins, strayDays } = await import('./load');
+    expect(strayDays([], [], '2026-11-30')).toEqual([]);
+    expect(strayDays(run('2026-11-01', 5), run('2026-10-20', 12), '2026-11-30')).toEqual([]);
+    expect(recordBegins(run('2026-11-01', 5), run('2026-10-20', 12), '2026-11-30')).toBe('2026-10-20');
   });
 });

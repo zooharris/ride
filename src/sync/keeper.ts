@@ -1,6 +1,5 @@
-import { recordStart } from '../engine/lab';
 import { db, getSetting, setSetting, type KeptFile } from '../data/db';
-import { addDays, today } from '../engine/load';
+import { addDays, recordStart, today } from '../engine/load';
 import { fetchActivityFile, fetchRides, fetchWellness, IntervalsError, type IntervalsCredentials } from './intervals';
 
 /**

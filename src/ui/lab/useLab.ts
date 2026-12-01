@@ -5,7 +5,7 @@ import { getSetting, setSetting, type PowerCurve } from '../../data/db';
 import { addDays, today } from '../../engine/load';
 import { fitnessFromRides, loadRatio, readinessSeries, weekStart } from '../derived';
 import { Measures } from '../../engine/measures';
-import { labExtra, periodDays, recordStart, type LabPeriod } from '../../engine/lab';
+import { labExtra, periodDays, recordBegins, type LabPeriod } from '../../engine/lab';
 import { dayKind } from '../../engine/mornings';
 import type { Fitness, Profile, Ride } from '../../engine/types';
 import { miles, pounds } from '../../engine/units';
@@ -55,8 +55,8 @@ export function useLab(data: AppData): LabData {
   const tests = useTests(data);
   const [plan, setPlan] = useState<ActivePlan | null>(null);
   useEffect(() => { getActivePlan().then(setPlan); }, [data.planned.length]);
-  // Where the record begins, not the earliest stray day (see recordStart).
-  const earliest = useMemo(() => recordStart([...data.rides.map((r) => r.date), ...data.wellness.map((w) => w.date)], t), [data.rides, data.wellness, t]);
+  // Where the record begins, not the earliest stray day: the one start every chart shares (see recordBegins).
+  const earliest = useMemo(() => recordBegins(data.rides.map((r) => r.date), data.wellness.map((w) => w.date), t), [data.rides, data.wellness, t]);
 
   // The period lives in the address (so Back returns to it) and is remembered on this device.
   const q0 = useMemo(() => readQuery(), []);

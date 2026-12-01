@@ -119,6 +119,19 @@ export function ImprovedPage({ L }: { L: LabData }) {
     : verdictWords(R.lines);
 
   const chip = (l: ImprovedLine) => <span class={`hv-chip ${l.reading}`}>{CHIP[l.reading]}</span>;
+  // The figure on the power line is one length's; its colour is that length's own reading, and when the lengths
+  // disagree the line says which decided its label (30 Nov 2026: "−4 W, counts beyond 10 W" sat beside "Slipped").
+  const shownTone = (l: ImprovedLine) => tone(l.key === 'power' ? l.lengths?.find((x) => x.seconds === l.at)?.reading ?? l.reading : l.reading);
+  const why = (l: ImprovedLine) => {
+    if (l.key !== 'power') return null;
+    const ls = (l.lengths ?? []).filter((x) => x.reading !== 'few');
+    const names = (r: Reading) => ls.filter((x) => x.reading === r).map((x) => lengthName(x.seconds, true));
+    const up = names('up'), down = names('down'), same = names('same');
+    if ((up.length ? 1 : 0) + (down.length ? 1 : 0) + (same.length ? 1 : 0) < 2) return null;
+    const parts = [up.length ? `improved at ${list(up)}` : '', down.length ? `slipped at ${list(down)}` : '', same.length ? `held at ${list(same)}` : ''].filter(Boolean);
+    const words = parts.join('; ');
+    return <span class="hv-why">{words[0].toUpperCase() + words.slice(1)}.</span>;
+  };
   const mini = (l: ImprovedLine) => l.key === 'power' && l.lengths?.some((x) => x.reading !== 'few') ? (
     <div class="hv-mini">{l.lengths.filter((x) => x.reading !== 'few').map((x) => <span key={x.seconds}>{lengthName(x.seconds)} <b style={x.reading === 'same' ? '' : `color:${tone(x.reading)}`}>{x.reading === 'same' ? 'same' : `${x.change! > 0 ? '+' : '−'}${Math.round(Math.abs(x.change!))}${wide ? ' W' : ''}`}</b></span>)}</div>
   ) : null;
@@ -129,8 +142,8 @@ export function ImprovedPage({ L }: { L: LabData }) {
       <div class="hv-row head" aria-hidden="true"><span /><b>Before</b><b>Now</b><b>Change</b><span /></div>
       {R.lines.map((l) => { const f = figures(l); return (
         <button key={l.key} role="listitem" class={`hv-row${open?.key === l.key ? ' on' : ''}`} aria-pressed={open?.key === l.key} onClick={() => setOpen(l.key)}>
-          <span class={`hv-n${f ? '' : ' all'}`}>{NAME[l.key]}<small>{about(l)}</small>{mini(l)}<em>{rests(l, R.comparable)}</em></span>
-          {f ? <><span class="hv-v"><b class="num">{f.before}</b></span><span class="hv-v"><b class="num">{f.now}</b></span><span class="hv-v"><b class="num" style={`color:${tone(l.reading)}`}>{f.change}</b><small>counts beyond {f.beyond}</small></span></> : null}
+          <span class={`hv-n${f ? '' : ' all'}`}>{NAME[l.key]}<small>{about(l)}</small>{mini(l)}{why(l)}<em>{rests(l, R.comparable)}</em></span>
+          {f ? <><span class="hv-v"><b class="num">{f.before}</b></span><span class="hv-v"><b class="num">{f.now}</b></span><span class="hv-v"><b class="num" style={`color:${shownTone(l)}`}>{f.change}</b><small>counts beyond {f.beyond}</small></span></> : null}
           <span class="hv-c">{chip(l)}</span>
         </button>); })}
     </div>
@@ -141,7 +154,8 @@ export function ImprovedPage({ L }: { L: LabData }) {
         <div key={l.key} class={`hv-card${on ? ' on' : ''}`}>
           <div class="hv-top"><b>{NAME[l.key]}</b>{chip(l)}</div>
           <p class="hv-sub">{about(l)}</p>
-          {f && <div class="hv-nums"><b class="num">{f.before}</b><i>→</i><b class="num">{f.now}</b><em style={`color:${tone(l.reading)}`}>{f.change}</em></div>}
+          {f && <div class="hv-nums"><b class="num">{f.before}</b><i>→</i><b class="num">{f.now}</b><em style={`color:${shownTone(l)}`}>{f.change}</em></div>}
+          {why(l) && <p class="hv-cb">{why(l)}</p>}
           <p class="hv-cb">{f ? `counts beyond ${f.beyond} · ` : ''}{rests(l, R.comparable)}</p>
           {mini(l)}
           {on && <div class="hv-in">{detail(l)}</div>}

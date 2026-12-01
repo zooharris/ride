@@ -1,9 +1,8 @@
-import { recordStart } from '../engine/lab';
 import { applyOwnTo, changeOne, changeOver } from './ownService';
 import { mergeFileCopies } from '../import/importer';
 import { keepHistory } from './keeper';
 import { db, getSetting, saveProfile, setSetting } from '../data/db';
-import { addDays, estimatedRideTss, hrTss, looksLikeADrive, rideTss, today } from '../engine/load';
+import { addDays, estimatedRideTss, hrTss, looksLikeADrive, rideTss, strayDays, today } from '../engine/load';
 import type { ActivityEdit, DoneRecord, PlannedWorkout, Profile, Ride, Wellness, Workout } from '../engine/types';
 import { buildDoneRecord, mayWriteDescription, recordText, recordTss } from '../engine/record';
 import { LIBRARY } from '../library/workouts';
@@ -176,6 +175,7 @@ async function pullAll(): Promise<SyncResult> {
   // Antogo's own FTP and threshold heart-rate histories are filled in once, after the first merge (so a device takes
   // the history the rider's others already have); then whatever is out of step with them is worked out again.
   void ensureHistories().then(() => startChangeOver()).catch(() => {});
+  void dropStrayWellnessOnce().catch(() => {});
   // A new device catches up to the history the rider's other devices hold, in the background.
   void matchHistory();
   // Stage 0 (22 Nov 2026): keep the whole history and each activity's original file on this device, in the
@@ -511,15 +511,44 @@ async function backfillMoreFields(c: IntervalsCredentials): Promise<void> {
 }
 
 /** The earliest day this device has activities or wellness for, or undefined before the first sync. */
-export async function historyCoverage(): Promise<{ from?: string; wellnessFrom?: string; activities: number; strayWellness?: number }> {
+export async function historyCoverage(): Promise<{ from?: string; wellnessFrom?: string; activities: number; strayWellness?: number; removed?: StrayRemoval }> {
   const first = await db.rides.orderBy('date').first();
   // Activities and wellness are reported apart: wellness often reaches further back (a ring or watch
   // worn before rides were recorded), and must not make the activity history look complete.
-  // Wellness is said from where its record begins; a few scattered days long before are counted, not made the start (30 Nov 2026).
+  // Wellness is said from where the record begins (see recordBegins); scattered days before it are counted apart.
   const days = (await db.wellness.orderBy('date').primaryKeys()) as string[];
-  const wellnessFrom = days.length ? recordStart(days, today()) : undefined;
-  const strayWellness = wellnessFrom ? days.filter((d) => d < wellnessFrom).length : 0;
-  return { from: first?.date, wellnessFrom, activities: await db.rides.count(), strayWellness };
+  const rideDays = (await db.rides.orderBy('date').keys()) as string[];
+  const stray = new Set(strayDays(rideDays, days, today()));
+  const wellnessFrom = days.find((d) => !stray.has(d));
+  return { from: first?.date, wellnessFrom, activities: rideDays.length, strayWellness: stray.size, removed: (await getSetting<StrayRemoval | null>('strayWellnessRemoved', null)) ?? undefined };
+}
+
+/** What a removal of scattered mornings took away, kept so Settings can say so. */
+export interface StrayRemoval { days: string[]; at: string }
+
+/**
+ * Remove mornings dated before the record begins (see recordBegins): scattered days, years before the first activity,
+ * that no chart shows. 30 Nov 2026: a history search loaded nine step counts from 2015 and early 2024 onto a record
+ * that begins in April 2024. `only` limits the removal to days just loaded, so a rider's own import is never touched
+ * by a later load. Returns the days removed.
+ */
+export async function dropStrayWellness(only?: Set<string>): Promise<string[]> {
+  const days = (await db.wellness.orderBy('date').primaryKeys()) as string[];
+  const rideDays = (await db.rides.orderBy('date').keys()) as string[];
+  const gone = strayDays(rideDays, days, today()).filter((d) => !only || only.has(d));
+  if (!gone.length) return [];
+  await db.wellness.bulkDelete(gone);
+  const before = await getSetting<StrayRemoval | null>('strayWellnessRemoved', null);
+  await setSetting('strayWellnessRemoved', { days: [...new Set([...(before?.days ?? []), ...gone])].sort(), at: new Date().toISOString() });
+  return gone;
+}
+
+/** Once on each device (30 Nov 2026): the scattered mornings the history search of that day loaded are removed. */
+export async function dropStrayWellnessOnce(): Promise<void> {
+  if (await getSetting<boolean>('strayWellnessV1', false)) return;
+  const gone = await dropStrayWellness();
+  await setSetting('strayWellnessV1', true);
+  if (gone.length) void import('../ui/store').then((m) => m.notify());
 }
 
 /**
@@ -587,6 +616,7 @@ export async function loadHistory(back: string, onProgress: (done: number, total
     pieces.push([from, to]);
   }
   let acts = 0, well = 0;
+  const loadedDays = new Set<string>();
   onProgress(0, pieces.length);
   for (let i = 0; i < pieces.length; i++) {
     const [from, to] = pieces[i];
@@ -602,9 +632,12 @@ export async function loadHistory(back: string, onProgress: (done: number, total
     const haveW = new Set((await db.wellness.where('date').between(from, to, true, true).primaryKeys()) as string[]);
     const newW = wellness.filter((w) => !haveW.has(w.date));
     await db.wellness.bulkPut(newW);
+    newW.forEach((w) => loadedDays.add(w.date));
     acts += fresh.length; well += newW.length;
     onProgress(i + 1, pieces.length);
   }
+  // Scattered mornings this load brought from long before the record begins are not kept (see dropStrayWellness).
+  well -= (await dropStrayWellness(loadedDays)).length;
   // Only a load that reached today counts: one stopped part-way is carried on by the next.
   await noteLoadedFrom(back);
   await shareHistoryFrom(back);

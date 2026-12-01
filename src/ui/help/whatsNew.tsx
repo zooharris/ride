@@ -11,6 +11,16 @@ export interface NewsEntry { id: string; date: string; items: Array<{ title: str
 
 export const WHATS_NEW: NewsEntry[] = [
   {
+    id: '2026-12-01', date: '1 December 2026', items: [
+      { title: 'One start of your history, everywhere', text: 'The Lab\u2019s pages and the large view of a measure now agree on where your history begins. A few scattered mornings from years before your first activity no longer stretch "All" over empty years, and such mornings loaded by the last update are removed from each device once; Settings, History says what was removed.' },
+      { title: 'Fitness from your first activity', text: 'The fitness line is worked from your first activity, however long ago. It used to stop two years back.' },
+      { title: 'Have I improved? lines up', text: 'Before, Now and Change sit under their headings on every row, the panel beside the list keeps its contents inside it, and when the lengths of effort disagree the power line says which improved, slipped or held.' },
+      { title: 'Charts keep inside their axes', text: 'In the large view, weekly bars are drawn over whole weeks so none runs past either end, each date names the week above it, long spans say the year in full, and "your normal" is named above the chart instead of over the line.' },
+      { title: 'A few readings are shown as what they are', text: 'A measure with only a few readings in the range (how your power holds late in a ride, for one) is drawn as dots with no line between them, and each reading is listed beneath with its ride. With fewer than three, the list stands in place of the chart.' },
+      { title: 'Durability measures', text: 'The family of single durability measures in the Lab is now called "Durability measures", so only the page built for the subject is called "Durability".' },
+    ],
+  },
+  {
     id: '2026-11-30', date: '30 November 2026', items: [
       { title: 'Have I improved? now answers', text: 'The Lab page opens on a plain answer for the period you choose against the one before it, with four kinds of evidence: the power you can hold, what the same work costs your heart, how you last, and the same thing done again. Each gives before, now and the change, and the size a change must pass to count, worked from your own riding. On an upright phone each is a card that opens where it is.' },
       { title: 'Am I getting fitter? draws on it', text: 'The Insights answer now also weighs what steady work costs your heart, how you last on long rides, and the rides you repeat.' },

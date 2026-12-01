@@ -1,5 +1,5 @@
 import type { Fitness, Profile, Ride, Wellness } from './types';
-import { addDays } from './load';
+import { addDays, recordBegins } from './load';
 import { aerobicPoints, dailyLoad, ftpByDay, weeklyLoad, weeklyZones } from './progress';
 import { enduranceBreathRate } from './progressMore';
 import type { Zone } from './zones';
@@ -111,15 +111,13 @@ export class Measures {
   readonly byId: Map<string, MeasureDef>;
   private cache = new Map<string, Values>();
   private normals = new Map<string, Map<string, [number, number]>>();
-  /** The first day of the rider's history (a ride or a morning). */
+  /** The first day of the rider's history: where the record begins (see recordBegins), the same day the Lab's "All" starts. */
   readonly start: string;
   constructor(readonly input: MeasureInput, private extra?: MeasureExtra) {
     this.defs = extra ? [...measureDefs(input), ...extra.defs] : measureDefs(input);
     this.byId = new Map(this.defs.map((d) => [d.id, d]));
-    // Rides and mornings may arrive in any order: take the true earliest of either.
-    let first = '';
-    for (const x of [...input.rides, ...input.wellness]) if (!first || x.date < first) first = x.date;
-    this.start = first || addDays(input.today, -42);
+    // Not simply the earliest day of either: a few stray mornings years before would stretch every chart (30 Nov 2026).
+    this.start = input.rides.length || input.wellness.length ? recordBegins(input.rides.map((r) => r.date), input.wellness.map((w) => w.date), input.today) : addDays(input.today, -42);
   }
 
   def(id: string): MeasureDef | undefined { return this.byId.get(id); }

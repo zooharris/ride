@@ -189,11 +189,13 @@ export function Scope(p: ScopeProps) {
         {p.stack && p.stack.xs.map((x, k) => {
           let base = 0;
           const bw = Math.max(1.5, X(p.x0 + p.stack!.barW) - X(p.x0));
-          return <g key={`s${x}`}>{p.stack!.parts.map((q, j) => { const v = q.vals[k] ?? 0; if (!(v > 0)) return null; const y1 = Y(base + v), y0 = Y(base); base += v; return <rect key={j} x={X(x) - bw / 2} width={bw} y={y1} height={Math.max(0.5, y0 - y1 - 0.6)} fill={q.color} opacity="0.86" />; })}</g>;
+          return <g key={`s${x}`}>{p.stack!.parts.map((q, j) => { const v = q.vals[k] ?? 0; if (!(v > 0)) return null; const y1 = Y(base + v), y0 = Y(base); base += v; // A bar that reaches past either end of the axes (a week begun before the period) is cut at the axis, never drawn outside it (30 Nov 2026).
+            const xa = Math.max(padL, X(x) - bw / 2), xb = Math.min(padL + pw, X(x) + bw / 2); if (xb - xa < 0.5) return null;
+            return <rect key={j} x={xa} width={xb - xa} y={y1} height={Math.max(0.5, y0 - y1 - 0.6)} fill={q.color} opacity="0.86" />; })}</g>;
         })}
         {series.map((s, k) => {
           const ax = s.axis ?? 0;
-          if (s.kind === 'bars') { const bw = Math.max(1.2, X(p.x0 + (s.barW ?? 1)) - X(p.x0)); return <g key={k}>{s.pts.filter(([x]) => x >= p.x0 && x <= p.x1).map(([x, y]) => <rect key={x} x={X(x) - bw / 2} width={bw} y={Math.min(Y(y, ax), Y(0, ax))} height={Math.max(0.5, Math.abs(Y(0, ax) - Y(y, ax)))} rx={bw > 5 ? 1.5 : 0} fill={s.colorAt ? s.colorAt(y, x) : s.color} opacity={s.opacity ?? 0.8} />)}</g>; }
+          if (s.kind === 'bars') { const bw = Math.max(1.2, X(p.x0 + (s.barW ?? 1)) - X(p.x0)); return <g key={k}>{s.pts.filter(([x]) => x >= p.x0 && x <= p.x1).map(([x, y]) => <rect key={x} x={Math.max(padL, X(x) - bw / 2)} width={Math.max(0.5, Math.min(padL + pw, X(x) + bw / 2) - Math.max(padL, X(x) - bw / 2))} y={Math.min(Y(y, ax), Y(0, ax))} height={Math.max(0.5, Math.abs(Y(0, ax) - Y(y, ax)))} rx={bw > 5 ? 1.5 : 0} fill={s.colorAt ? s.colorAt(y, x) : s.color} opacity={s.opacity ?? 0.8} />)}</g>; }
           if (s.kind === 'dots') return <g key={k}>{s.pts.filter(([x]) => x >= p.x0 && x <= p.x1).map(([x, y], j) => { const col = s.colorAt ? s.colorAt(y, x) : s.color; return <circle key={j} cx={X(x)} cy={Y(y, ax)} r={s.sizeAt ? s.sizeAt(y, x) : s.width ?? 2.6} fill={s.hollow ? 'var(--bg-2)' : col} stroke={col} stroke-width={s.hollow ? 1.3 : 0} opacity={s.hollow ? 1 : s.opacity ?? 0.9} />; })}</g>;
           const inx = s.pts.filter(([x]) => x >= p.x0 && x <= p.x1);
           if (!inx.length) return null;

@@ -115,16 +115,63 @@ export function addDays(date: string, n: number): string {
 }
 
 /**
- * Where a fitness series should start: the earliest activity on record, but no
- * more than two years back and never less than 120 days (fitness needs about
- * that long to settle from zero). Every screen starts from the same day, so the
- * fitness number agrees everywhere.
+ * Where a fitness series should start: the rider's earliest activity, however long ago, and never less than 120
+ * days back (fitness needs about that long to settle from zero). Every screen starts from the same day, so the
+ * fitness number agrees everywhere. Until 30 Nov 2026 this stopped two years back, which cut the fitness line
+ * short on a longer history for no reason the rider could see.
  */
 export function historyStart(dates: string[], to: string): string {
-  const floor = addDays(to, -730), ceil = addDays(to, -120);
-  let earliest = ceil;
-  for (const d of dates) if (d < earliest && d >= floor) earliest = d;
+  let earliest = addDays(to, -120);
+  for (const d of dates) if (/^\d{4}-\d{2}-\d{2}$/.test(d) && d < earliest) earliest = d;
   return earliest;
+}
+
+/** A run of recorded days counts as the record once it holds this many days; a break longer than RECORD_GAP ends a run. */
+export const RECORD_DAYS = 30;
+export const RECORD_GAP = 60;
+
+/**
+ * Where a rider's record begins, for "All". It is not simply the earliest day anything was recorded: a few stray
+ * days long before (step counts from an old watch, one weighing) would stretch every chart over years of nothing
+ * and squash the real history into its last sliver (30 Nov 2026: six step counts from January 2015 and three from
+ * January 2024 did exactly that to a record that begins in April 2024).
+ *
+ * The recorded days are read as runs, a run ending at any break longer than RECORD_GAP days. Leading runs of fewer
+ * than RECORD_DAYS days are strays and are passed over; the record begins at the first day of the first run that
+ * holds RECORD_DAYS days or more. A long break later on does not cut the record, because the run before it was
+ * already long enough. A rider with no run that long simply begins at their first day.
+ */
+export function recordStart(dates: string[], today: string): string {
+  const days = [...new Set(dates.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= today))].sort();
+  if (!days.length) return today;
+  const gap = (a: string, b: string) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000);
+  let start = 0;
+  for (let i = 1; i <= days.length; i++) {
+    if (i === days.length || gap(days[i - 1], days[i]) > RECORD_GAP) {
+      if (i - start >= RECORD_DAYS) return days[start];
+      start = i;
+    }
+  }
+  return days[0];
+}
+
+/**
+ * The one start of a rider's history, used by every chart, period and count (30 Nov 2026: the Lab's pages and the
+ * large view each worked it out their own way, and disagreed). Every activity is history, however long ago and
+ * however alone; mornings (wellness) count from where the record begins, so scattered days long before the first
+ * activity are passed over.
+ */
+export function recordBegins(rideDates: string[], wellnessDates: string[], today: string): string {
+  let start = recordStart([...rideDates, ...wellnessDates], today);
+  for (const d of rideDates) if (/^\d{4}-\d{2}-\d{2}$/.test(d) && d < start) start = d;
+  return start;
+}
+
+/** Mornings dated before the record begins: scattered days no chart shows. */
+export function strayDays(rideDates: string[], wellnessDates: string[], today: string): string[] {
+  if (!wellnessDates.length) return [];
+  const start = recordBegins(rideDates, wellnessDates, today);
+  return wellnessDates.filter((d) => d < start);
 }
 
 export function today(): string {

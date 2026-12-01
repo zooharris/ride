@@ -1962,6 +1962,10 @@ body.lv-open { overflow: hidden; }
 .lv-read .pr-item { display: inline-flex; gap: 5px; align-items: center; }
 .lv-svg { display: block; max-width: 100%; outline-offset: 2px; user-select: none; -webkit-user-select: none; }
 .lv-svg:focus-visible { outline: 2px solid var(--accent); }
+.lv-band { display: inline-block; width: 16px; height: 10px; border-radius: 2px; background: color-mix(in srgb, var(--info) 18%, transparent); }
+.lv-few { margin: 0; padding: 18px 16px; border: 1px dashed var(--line); border-radius: 10px; color: var(--ink-2); font-size: 14px; max-width: 70ch; }
+.lv-list { display: grid; gap: 6px; margin-top: 6px; min-width: 0; } .lv-list table { border-collapse: collapse; width: 100%; max-width: 640px; font-size: 13.5px; }
+.lv-list td { padding: 6px 10px 6px 0; border-top: 1px solid var(--line); vertical-align: baseline; } .lv-list td.num { text-align: right; white-space: nowrap; padding-right: 0; } .lv-list td:first-child { white-space: nowrap; color: var(--ink-2); }
 .lv-strip { display: block; max-width: 100%; cursor: grab; touch-action: none; }
 .lv-strip:focus-visible { outline: 2px solid var(--accent); }
 .lv-win { fill: var(--accent); fill-opacity: .16; stroke: var(--accent); stroke-width: 1.2; cursor: grab; }

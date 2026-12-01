@@ -83,6 +83,13 @@ interface Props {
 interface View { over: string[]; slides: number[]; stacked: boolean; marks: string[]; from: string; to: string; rk: LargeRange; cmp: string[] }
 
 const parseList = (s: string | null) => (s ? s.split(',').filter(Boolean) : []);
+/** The most readings listed one by one under a chart. */
+export const LIST_MAX = 12;
+/**
+ * Readings too few to join with a line: fewer than one a week over the days shown, or, for a measure read ride by
+ * ride (anything but a morning's reading), no more than LIST_MAX of them. They are drawn as dots alone, and listed.
+ */
+export const isSparse = (d: { style: string; group?: string }, n: number, days: number) => d.style === 'dots' && (n < days / 7 || (d.group !== 'Body' && n <= LIST_MAX));
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 864e5);
 const short = (d: string) => fmtDate(d, { month: 'short', day: 'numeric' });
 const longDay = (d: string) => fmtDate(d, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
@@ -102,6 +109,8 @@ export function LargeView({ measures: M, target, pageFrom, pageTo, pageRange, ri
     }
     return { over: [], slides: [], stacked: false, marks: [], from: pageFrom, to: pageTo, rk: pageRange, cmp: [] };
   });
+  // "All", and any range kept in an address from before, never reaches back past where the record begins (30 Nov 2026).
+  useEffect(() => { if (v.from < M.start && M.start <= v.to) setV((s) => ({ ...s, from: M.start })); }, [v.from, v.to, M.start]);
   // Remembered between visits: what was laid over this measure, and Together or Stacked.
   useEffect(() => {
     if (fromUrl) return;
@@ -148,6 +157,12 @@ export function LargeView({ measures: M, target, pageFrom, pageTo, pageRange, ri
   const [pointer, setPointer] = useState<string | null>(null);
   const lastWith = useMemo(() => { const pts = inRange(vals[0], view.cadence === 'week' ? weekStart(v.from) : v.from, v.to); return pts.length ? pts[pts.length - 1][0] : v.to; }, [vals[0], v.from, v.to]);
   const at = pointer && pointer >= v.from && pointer <= v.to ? pointer : lastWith < v.from ? v.from : lastWith;
+
+  // A measure read ride by ride, with only a few readings in the range, is also listed reading by reading under the
+  // chart; with fewer than three and nothing laid over it, the list stands in place of the chart (30 Nov 2026).
+  const readings = useMemo(() => inRange(vals[0], view.cadence === 'week' ? weekStart(v.from) : v.from, v.to), [vals[0], v.from, v.to]);
+  const listed = view.style === 'dots' && view.cadence === 'day' && readings.length <= LIST_MAX && isSparse(view, readings.length, daysBetween(v.from, v.to) + 1);
+  const tooFew = listed && readings.length < 3 && defs.length === 1 && v.cmp.length === 0;
 
   const marks = [
     { k: 'hard', label: 'Hard days', days: [...hardDays] },
@@ -222,12 +237,20 @@ export function LargeView({ measures: M, target, pageFrom, pageTo, pageRange, ri
 
         <div class="lv-main">
           <div class="lv-chartcol" ref={wrap}>
-            <Reading defs={defs} vals={vals} at={at} rides={rides} normal={M.normal(view.id)?.get(at)} />
-            <Chart defs={defs} vals={vals} M={M} from={v.from} to={v.to} stacked={stacked} width={Math.max(260, wrapW)} phone={phone}
+            <Reading defs={defs} vals={vals} at={at} rides={rides} normal={M.normal(view.id)?.get(at)} band={!!M.normal(view.id)} />
+            {tooFew ? <p class="lv-few">{readings.length === 0 ? `No reading of ${view.word ?? view.name.toLowerCase()} in this range.` : `${readings.length === 1 ? 'One reading' : `${readings.length} readings`} in this range: too few to draw as a chart. ${readings.length === 1 ? 'It is' : 'They are'} listed below. A longer range shows more.`}</p>
+              : <Chart defs={defs} vals={vals} M={M} from={v.from} to={v.to} stacked={stacked} width={Math.max(260, wrapW)} phone={phone}
               marks={shownMarks} at={at} setPointer={setPointer} openDay={openDay}
-              cmp={v.cmp} onPan={(from, to) => set({ from, to, rk: 'custom' })} />
+              cmp={v.cmp} onPan={(from, to) => set({ from, to, rk: 'custom' })} />}
             {!phone && <Strip M={M} view={view} from={v.from} to={v.to} width={Math.max(260, wrapW)} onChange={(from, to) => set({ from, to, rk: 'custom' })} />}
-            {phone && <p class="faint small" style="margin:4px 0 0">Drag the chart to move through time; pinch to zoom.</p>}
+            {phone && !tooFew && <p class="faint small" style="margin:4px 0 0">Drag the chart to move through time; pinch to zoom.</p>}
+            {listed && readings.length > 0 && (
+              <div class="lv-list">
+                <b class="small">{readings.length === 1 ? 'The one reading in this range' : `The ${readings.length} readings in this range`}</b>
+                <table><tbody>{readings.slice().reverse().map(([d, x]) => { const on = rides.filter((r) => r.date === d); return (
+                  <tr key={d}><td>{longDay(d)}</td><td>{on.length === 1 ? <a href={`#/rides/${on[0].id}`}>{on[0].name}</a> : on.length > 1 ? on.map((r, j) => <>{j ? ', ' : ''}<a href={`#/rides/${r.id}`}>{r.name}</a></>) : ''}</td><td class="num"><b>{fmtValue(view, x)}</b></td></tr>); })}</tbody></table>
+              </div>
+            )}
           </div>
           <Panels defs={defs} vals={vals} M={M} from={v.from} to={v.to} at={at} slides={v.slides} cmp={v.cmp} setCmp={(cmp) => set({ cmp })}
             coach={coach} card={target.card} />
@@ -301,14 +324,14 @@ export function LineKey({ i, bars }: { i: number; bars?: boolean }) {
 
 // ---------- the reading line ----------
 
-function Reading({ defs, vals, at, rides, normal }: { defs: MeasureDef[]; vals: Values[]; at: string; rides: Array<{ date: string; name: string }>; normal?: [number, number] }) {
+function Reading({ defs, vals, at, rides, normal, band }: { defs: MeasureDef[]; vals: Values[]; at: string; rides: Array<{ date: string; name: string }>; normal?: [number, number]; band?: boolean }) {
   const onDay = rides.filter((r) => r.date === at);
   const weekOnly = defs.every((d) => d.cadence === 'week');
   return (
     <div class="lv-read small" aria-live="polite">
       <b>{weekOnly ? `Week of ${short(weekStart(at))}` : longDay(at)}</b>
       {defs.map((d, i) => <span key={d.id} class="pr-item"><LineKey i={i} bars={d.style === 'bars'} />{d.name} <b>{fmtValue(d, valueAt(d, vals[i], at))}</b></span>)}
-      {normal && <span class="pr-item faint">your normal {fmtValue(defs[0], normal[0], false)}–{fmtValue(defs[0], normal[1])}</span>}
+      {(normal || band) && <span class="pr-item faint"><i class="lv-band" aria-hidden="true" />{normal ? <>your normal {fmtValue(defs[0], normal[0], false)}–{fmtValue(defs[0], normal[1])}</> : 'shaded: your normal'}</span>}
       {!weekOnly && onDay.length > 0 && <span class="pr-item faint">· {onDay.length === 1 ? onDay[0].name : `${onDay.length} activities`}</span>}
     </div>
   );
@@ -318,16 +341,21 @@ function Reading({ defs, vals, at, rides, normal }: { defs: MeasureDef[]; vals: 
 
 interface Mark { k: string; label: string; days: string[] }
 
-function Chart({ defs, vals, M, from, to, stacked, width, phone, marks, at, setPointer, openDay, cmp, onPan }: {
+function Chart({ defs, vals, M, from: from0, to: to0, stacked, width, phone, marks, at, setPointer, openDay, cmp, onPan }: {
   defs: MeasureDef[]; vals: Values[]; M: Measures; from: string; to: string; stacked: boolean; width: number; phone: boolean;
   marks: Mark[]; at: string; setPointer: (d: string | null) => void; openDay: (d: string) => void; cmp: string[]; onPan: (from: string, to: string) => void;
 }) {
+  // A week's bar is a week wide, so with a weekly measure showing the chart is drawn over whole weeks: every bar,
+  // the first and the current week's too, sits inside the axes (30 Nov 2026: they ran out past both ends).
+  const weekly = defs.some((d) => d.cadence === 'week');
+  const from = weekly ? weekStart(from0) : from0, to = weekly ? addDays(weekStart(to0), 6) : to0;
   const N = Math.max(1, daysBetween(from, to) + 1);
   const lanes = stacked ? defs.map((_, i) => [i]) : [defs.map((_, i) => i)];
   const together = !stacked && defs.length >= 2;
   // Together: the measure viewed has its scale on the left; each one laid over has its own column of numbers on the right.
   const col = phone ? 38 : 46;
-  const padL = 46, padR = together ? col * (defs.length - 1) : 12, padT = 8, padB = 22, gap = 18;
+  // Stacked, each lane's name is written above the lane, in room kept for it, not inside over the data (30 Nov 2026).
+  const padL = 46, padR = together ? col * (defs.length - 1) : 12, padT = stacked ? 20 : 8, padB = 22, gap = stacked ? 24 : 18;
   // A wide, low chart at a fixed height (13 Nov 2026): about a quarter as tall as it is wide; stacked lanes are short.
   const laneH = lanes.length > 1 ? LANE_H : chartHeight(width);
   const H = padT + padB + lanes.length * laneH + (lanes.length - 1) * gap;
@@ -386,16 +414,27 @@ function Chart({ defs, vals, M, from, to, stacked, width, phone, marks, at, setP
       })}</g>;
     }
     const gapDays = d.style === 'dots' ? 10 : 3;
+    // Readings few and far between (fewer than one a week over the range) are drawn as dots alone: a line joining
+    // the two that happen to fall close together, and no others, says nothing true (30 Nov 2026).
+    const sparse = isSparse(d, pts.length, N);
     return <g key={d.id}>
-      <path d={path(i, pts, gapDays)} fill="none" stroke={c} stroke-width={i === 0 ? 2.2 : 1.8} stroke-dasharray={dash} stroke-linejoin="round" opacity={d.style === 'dots' ? 0.8 : 1} />
-      {d.style === 'dots' && N <= 400 && pts.map(([k, x]) => <circle key={k} cx={xOf(k)} cy={yOf(i, x)} r={N > 200 ? 1.6 : 2.4} fill={i === 0 ? c : 'var(--bg-2)'} stroke={c} stroke-width="1.2" />)}
+      {!sparse && <path d={path(i, pts, gapDays)} fill="none" stroke={c} stroke-width={i === 0 ? 2.2 : 1.8} stroke-dasharray={dash} stroke-linejoin="round" opacity={d.style === 'dots' ? 0.8 : 1} />}
+      {d.style === 'dots' && (sparse || N <= 400) && pts.map(([k, x]) => <circle key={k} class="lv-dot" cx={xOf(k)} cy={yOf(i, x)} r={sparse ? (pts.length > 60 ? 2.4 : 3.6) : N > 200 ? 1.6 : 2.4} fill={i === 0 ? c : 'var(--bg-2)'} stroke={c} stroke-width="1.2" />)}
     </g>;
   };
 
   const ticks = (i: number) => { const s = scales[i]; return [s.lo + (s.hi - s.lo) * 0.1, (s.lo + s.hi) / 2, s.hi - (s.hi - s.lo) * 0.1]; };
-  const xTicks: string[] = [];
-  const every = Math.max(1, Math.ceil(N / Math.max(2, Math.floor(plotW / 90))));
-  for (let k = 0; k < N; k += every) xTicks.push(addDays(from, k));
+  // Date labels. With weeks showing, each label names a week and sits under the middle of that week's bar.
+  const xTicks: Array<{ d: string; x: number }> = [];
+  const room = Math.max(2, Math.floor(plotW / 90));
+  if (weekly) {
+    const weeksN = Math.round(N / 7), everyW = Math.max(1, Math.ceil(weeksN / room));
+    for (let k = 0; k < weeksN; k += everyW) { const d = addDays(from, k * 7); xTicks.push({ d, x: xOf(d) + 3 * dayW }); }
+  } else {
+    const every = Math.max(1, Math.ceil(N / room));
+    for (let k = 0; k < N; k += every) { const d = addDays(from, k); xTicks.push({ d, x: xOf(d) }); }
+  }
+  const years = from.slice(0, 4) !== to.slice(0, 4);
 
   // Pointer, keyboard, a click to open, and (on a touch screen) drag to move through time and pinch to zoom.
   const svg = useRef<SVGSVGElement>(null);
@@ -466,7 +505,7 @@ function Chart({ defs, vals, M, from, to, stacked, width, phone, marks, at, setP
       {lanes.map((ids, l) => {
         const top = laneTop(l);
         return <g key={l}>
-          <rect x={padL} y={top} width={plotW} height={laneH} fill="none" stroke="var(--line)" />
+          <rect class="lv-plot" x={padL} y={top} width={plotW} height={laneH} fill="none" stroke="var(--line)" />
           {/* marks run through every lane */}
           {marks.map((m) => m.days.filter((d) => d >= from && d <= to).map((d) => m.k === 'tests'
             ? <line key={m.k + d} x1={xOf(d)} x2={xOf(d)} y1={top} y2={top + laneH} stroke="var(--today)" stroke-width="1.6" stroke-dasharray="3 2" />
@@ -476,23 +515,25 @@ function Chart({ defs, vals, M, from, to, stacked, width, phone, marks, at, setP
             <text x={padL - 5} y={yOf(i, tv) + 3} text-anchor="end" font-size="10" fill={COLORS[i]}>{fmtValue(defs[i], tv, false)}</text>
           </g>))}
           {together && ids.filter((i) => i > 0).map((i) => ticks(i).map((tv, k) => <text key={`r${i}-${k}`} x={padL + plotW + 5 + (i - 1) * col} y={yOf(i, tv) + 3} font-size="10" fill={COLORS[i]}>{fmtValue(defs[i], tv, false)}</text>))}
-          {stacked && <text x={padL + 6} y={top + 13} font-size="11" font-weight="600" fill={COLORS[ids[0]]}>{defs[ids[0]].name}{defs[ids[0]].unit ? ` (${defs[ids[0]].unit})` : ''}</text>}
+           {stacked && <text x={padL} y={top - 6} font-size="11" font-weight="600" fill={COLORS[ids[0]]}>{defs[ids[0]].name}{defs[ids[0]].unit ? ` (${defs[ids[0]].unit})` : ''}</text>}
           {/* the normal band, under the measure viewed */}
           {ids.includes(0) && normal && (() => {
             const ks = [...normal.keys()].filter((k) => k >= from && k <= to).sort();
             if (ks.length < 2) return null;
             const upper = ks.map((k, j) => `${j ? 'L' : 'M'}${xOf(k).toFixed(1)},${yOf(0, normal.get(k)![1]).toFixed(1)}`).join('');
             const lower = ks.slice().reverse().map((k) => `L${xOf(k).toFixed(1)},${yOf(0, normal.get(k)![0]).toFixed(1)}`).join('');
-            return <g><path d={`${upper}${lower}Z`} fill={COLORS[0]} fill-opacity="0.1" /><text x={padL + 4} y={yOf(0, normal.get(ks[0])![0]) + 11} font-size="10" fill="var(--ink-3)">your normal</text></g>;
+            // The band is named in the reading line above the chart, not in the chart, where the words sat on the line itself.
+            return <g><path d={`${upper}${lower}Z`} fill={COLORS[0]} fill-opacity="0.1" /></g>;
           })()}
           {ids.includes(0) && cmpPts.map((c) => <path key={c.c} d={path(0, c.pts, defs[0].style === 'dots' ? 10 : 8)} fill="none" stroke="var(--ink-3)" stroke-width="1.4" stroke-dasharray={c.c === 'prev' ? '5 3' : '1 3'} opacity="0.75" />)}
-          {ids.map((i) => draw(defs[i], i))}
+          <g class="lv-data">{ids.map((i) => draw(defs[i], i))}</g>
           {/* the pointer */}
           {at >= from && at <= to && <line x1={xOf(at)} x2={xOf(at)} y1={top} y2={top + laneH} stroke="var(--ink-2)" stroke-width="1" />}
           {ids.map((i) => { const x = valueAt(defs[i], vals[i], at); return x == null ? null : <circle key={`p${i}`} cx={defs[i].cadence === 'week' ? xOf(weekStart(at)) + 3 * dayW : xOf(at)} cy={yOf(i, x)} r="3.6" fill={COLORS[i]} stroke="var(--bg-2)" stroke-width="1.5" />; })}
         </g>;
       })}
-      {xTicks.map((d) => <text key={d} x={xOf(d)} y={H - 6} text-anchor="middle" font-size="10" fill="var(--ink-3)">{N > 500 ? fmtDate(d, { month: 'short', year: '2-digit' }) : short(d)}</text>)}
+      {/* A long span is labeled by month with the year in full ("Jan 2015": "Jan 15" read as a day); a shorter one that crosses New Year says the year at its first label and at each January. */}
+      {xTicks.map(({ d, x }, j) => <text key={d} class="lv-xt" x={Math.max(padL + 2, Math.min(padL + plotW - 2, x))} y={H - 6} text-anchor={x < padL + 24 ? 'start' : x > padL + plotW - 24 ? 'end' : 'middle'} font-size="10" fill="var(--ink-3)">{N > 500 ? fmtDate(d, { month: 'short', year: 'numeric' }) : years && (j === 0 || d.slice(0, 4) !== xTicks[j - 1].d.slice(0, 4)) ? fmtDate(d, { month: 'short', day: 'numeric', year: 'numeric' }) : short(d)}</text>)}
     </svg>
   );
 }
@@ -504,10 +545,10 @@ function Strip({ M, view, from, to, width, onChange }: { M: Measures; view: Meas
   const start = M.start;
   const N = Math.max(1, daysBetween(start, t) + 1);
   const H = 36, padL = 46, padR = 12, plotW = width - padL - padR;
-  const xOf = (d: string) => padL + (daysBetween(start, d) / N) * plotW;
+  const xOf = (d: string) => padL + Math.max(0, Math.min(1, daysBetween(start, d) / N)) * plotW;
   // A week at a time is plenty at this size, and quick with years of history.
   const wk = view.cadence === 'week' ? M.values(view.id) : weekly(M.values(view.id), (d) => weekStart(d));
-  const pts = [...wk].sort((a, b) => a[0].localeCompare(b[0]));
+  const pts = [...wk].filter(([k]) => k >= weekStart(start) && k <= t).sort((a, b) => a[0].localeCompare(b[0]));
   let lo = Infinity, hi = -Infinity; for (const [, x] of pts) { lo = Math.min(lo, x); hi = Math.max(hi, x); }
   if (!isFinite(lo)) { lo = 0; hi = 1; } if (hi === lo) hi = lo + 1;
   const y = (x: number) => 4 + (H - 8) * (1 - (x - lo) / (hi - lo));

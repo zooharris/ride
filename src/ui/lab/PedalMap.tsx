@@ -66,8 +66,9 @@ export function PedalMap({ cps, ftp, zoneOf, onRead }: { cps: Array<Array<[numbe
         {ftp > 0 && ftp < pHi && <g><line x1={padL} x2={padL + pw} y1={Y(ftp)} y2={Y(ftp)} stroke={C.white} stroke-width="1.2" /><text class="sc-lab" x={padL + 5} y={Y(ftp) - 4} style="fill:var(--ink);font-weight:600">FTP · {Math.round(ftp)} W</text></g>}
         {meanCad > 0 && <g><line x1={X(meanCad)} x2={X(meanCad)} y1={top} y2={top + ph} stroke={C.white} stroke-width="1.2" /><text class="sc-lab" x={X(meanCad) + 4} y={top + ph - 6} style="fill:var(--ink);font-weight:600">Your average · {Math.round(meanCad)} rpm</text></g>}
         {ftp > 0 && ftp < pHi && meanCad > 0 && <g class="sc-title">
-          <text x={padL + 8} y={top + 14}>Hard and slow: grinding</text><text x={padL + pw - 8} y={top + 14} text-anchor="end">Hard and fast</text>
-          <text x={padL + 8} y={top + ph - 22}>Easy and slow</text><text x={padL + pw - 8} y={top + ph - 22} text-anchor="end">Easy and fast: spinning</text></g>}
+          {/* On a narrow chart (an upright phone) the two long corner names met in the middle (30 Nov 2026): each is said shortly there. */}
+          <text x={padL + 8} y={top + 14}>{pw < 360 ? 'Grinding' : 'Hard and slow: grinding'}</text><text x={padL + pw - 8} y={top + 14} text-anchor="end">Hard and fast</text>
+          <text x={padL + 8} y={top + ph - 22}>Easy and slow</text><text x={padL + pw - 8} y={top + ph - 22} text-anchor="end">{pw < 360 ? 'Spinning' : 'Easy and fast: spinning'}</text></g>}
         {Array.from({ length: Math.floor((cadHi - cadLo) / 10) + 1 }, (_, i) => Math.ceil(cadLo / 10) * 10 + i * 10).filter((v) => v <= cadHi).map((v) => <text key={v} class="sc-num" x={X(v)} y={H - 8} text-anchor="middle">{v}{v === Math.ceil(cadLo / 10) * 10 ? ' rpm' : ''}</text>)}
         {Array.from({ length: Math.floor(pHi / 100) + 1 }, (_, i) => i * 100).map((v) => <text key={v} class="sc-num" x={padL - 6} y={Y(v) + 3.5} text-anchor="end">{v}{v === 0 ? ' W' : ''}</text>)}
         {at != null && (() => { const r = Math.floor(at / CAD_N), c = at % CAD_N - c0; return <rect x={padL + c * cw} y={top + ph - (r + 1) * rh} width={cw} height={rh} fill="none" stroke={C.white} stroke-width="1.5" />; })()}

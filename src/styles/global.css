@@ -3041,3 +3041,11 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
 .lv-main { overflow: visible; }
 .lv-about { padding: 8px 16px 8px; display: grid; gap: 4px; } .lv-about p { margin: 0; }
 @media (max-width: 760px) { .lv-about { padding: 8px 12px 4px; } }
+
+/* The boxes beneath a large chart (1 Dec 2026): two columns, wide then narrow, in a fixed order, each row one height. */
+.lv-panels { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: stretch; }
+.lv-panels > * { min-width: 0; display: flex; flex-direction: column; }
+.lv-p h3 em { font-style: normal; font-weight: 400; color: var(--ink-3); font-size: 12px; }
+.lv-tw { overflow-x: auto; } .lv-t .gp { border-left: 1px solid var(--line-2); padding-left: 12px; }
+.lv-end { margin-top: auto; padding-top: 6px; }
+@media (max-width: 760px) { .lv-panels { grid-template-columns: minmax(0, 1fr); } }

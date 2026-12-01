@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { addDays } from '../../engine/load';
 import { inRange } from '../../engine/measures';
 import { PERIOD_LABEL, periodBefore, readings } from '../../engine/lab';
@@ -10,7 +10,7 @@ import { cachedRecording, corrected, recordingOf } from '../../sync/ownService';
 import { fetchPowerStream } from '../../sync/intervals';
 import { credentials } from '../../sync/syncService';
 import { weekStart } from '../derived';
-import { BreathAcrossChart } from './BreathAcross';
+import { BreathZones } from './BreathZones';
 import { C, HZC } from './look';
 import { differences, firstPair, improvement, improvementWords, nominees, pairKind, repeatGroups, sortedFor, workoutLinks, type RepeatGroup } from '../../engine/compareRides';
 import { findWorkout } from '../store';
@@ -186,12 +186,12 @@ function BreathPage({ L }: { L: LabData }) {
           { name: 'Second threshold', value: val('vt2') != null ? `${Math.round(val('vt2')!)} W` : '–' },
         ]} />
       </> : null}
-      how={<><b>The first chart runs across power, not time.</b> Each dot is the middle of your steady riding at that power, from every ride with the strap in the period: the red line is your heart rate (left scale), the green line the air you breathed each minute (right scale). The colored bands behind are your power zones, named along the foot. Each upright dashed line is a breathing threshold you have set, drawn at the power where your air line reaches it, so you can see which zone it falls in. Where the air line bends upward is what the thresholds mark. <b>Beneath it,</b> the plots run across time. {vt1.length || vt2.length ? 'The first plot marks each test that read your breathing thresholds: the power where breathing first quickens, and the power where it runs away. ' : ''}The {vt1.length || vt2.length ? 'second' : 'first'} plot is one point for each ride with a breathing sensor: the air you breathed each minute while riding at 55 to 75% of FTP, and beneath it how many breaths a minute that took.</>}
+      how={<><b>The two strips at the top</b> set your breathing thresholds against your zones. The upper strip is your zones as they stand in Settings. The lower is the same zones as your two breathing thresholds would set them: the first threshold as the top of zone 2, the second as the top of zone 4, the others kept in proportion. The dashed uprights are the thresholds themselves, each placed where your breathing in steady riding reaches the rate of air you set for it. A line joins each boundary to where it would go, and the table gives every figure. “Show the breathing behind this” opens the curve the placing rests on. <b>Beneath it,</b> the plots run across time. {vt1.length || vt2.length ? 'The first plot marks each test that read your breathing thresholds: the power where breathing first quickens, and the power where it runs away. ' : ''}The {vt1.length || vt2.length ? 'second' : 'first'} plot is one point for each ride with a breathing sensor: the air you breathed each minute while riding at 55 to 75% of FTP, and beneath it how many breaths a minute that took.</>}
       plain={<>Thresholds moving up mean you can ride harder before breathing becomes the limit. Less air for the same endurance power, over weeks, is a sign of a growing aerobic base. A ride needs five minutes at endurance power to give a point.</>}
       table={{ name: `Breathing ${L.from} to ${L.to}`, head: ['Date', 'Air at endurance power (L/min)', 'Breaths a minute', 'First threshold (W)', 'Second threshold (W)'], rows: snaps.map((k) => { const dd = addDays(L.from, k); const v = (id: string, n = 1) => M.values(id).get(dd)?.toFixed(n) ?? ''; return [dd, v('veEndurance'), v('breath'), v('vt1', 0), v('vt2', 0)]; }).reverse() }}
       question={{ id: 'fitter', ask: 'Am I getting fitter?' }}
     >
-      <BreathAcrossChart L={L} />
+      <BreathZones L={L} />
       {(vt1.length > 0 || vt2.length > 0) && <div><h3 class="lc-sub">Both thresholds <em>each test that read them</em></h3>
         <Scope label="Breathing thresholds, each test" height={190} x0={0} x1={dayN(L.from, L.to)} xTicks={ticks} yUnit="W"
           series={[{ name: 'Second', kind: 'step', pts: vt2.map(([dd, v]) => [x(dd), v]), color: C.sprint, width: 1.8 }, { name: 'First', kind: 'step', pts: vt1.map(([dd, v]) => [x(dd), v]), color: C.end, width: 1.8 },
@@ -330,6 +330,12 @@ export function RepeatsPanel({ L }: { L: LabData }) {
   const rides = useMemo(() => allRides(L), [L.rides]);
   const links = useMemo(() => workoutLinks(L.data.planned), [L.data.planned]);
   const groups = useMemo(() => repeatGroups(rides, links), [rides, links]);
+  /** A tile's two lines: the kind of thing, and a heading short enough never to wrap. */
+  const groupTile = (g: RepeatGroup): { kind: string; head: string } => {
+    if (g.kind === 'workout') return { kind: 'The same workout', head: findWorkout(L.data.mine, g.workoutId!)?.name ?? 'From your calendar' };
+    const t = median(g.rides.map((r) => (r.movingSeconds ?? r.seconds) / 3600)), w = median(g.rides.map(effortOf).filter((v) => v > 0));
+    return { kind: `${g.indoors ? 'Indoor' : 'Outdoor'} rides`, head: `${t < 1 ? `${Math.round(t * 60)} min` : hm(t)}${w ? ` at ${Math.round(w / 5) * 5} W` : ''}` };
+  };
   const groupName = (g: RepeatGroup) => {
     if (g.kind === 'workout') return findWorkout(L.data.mine, g.workoutId!)?.name ?? 'A workout from your calendar';
     const t = median(g.rides.map((r) => (r.movingSeconds ?? r.seconds) / 3600)), w = median(g.rides.map(effortOf).filter((v) => v > 0));
@@ -343,12 +349,21 @@ export function RepeatsPanel({ L }: { L: LabData }) {
   const [ticked, setTicked] = useState<string[]>([]);
   useEffect(() => { setTicked(noms.filter((n) => !n.loose).slice(0, 6).map((n) => n.ride.id)); }, [fromId, noms.length]);
   // The attempts on show: a repeated thing, or the ride started from with the ones ticked.
-  const [sel, setSel] = useState<{ key: string; name: string; ids: string[] } | undefined>(undefined);
-  useEffect(() => { if (!sel && !fromId && groups[0]) setSel({ key: groups[0].key, name: groupName(groups[0]), ids: groups[0].rides.map((r) => r.id) }); }, [groups.length]);
+  // One path in three steps (approved from the mockups, 1 Dec 2026): 1 choose what to look at, 2 every attempt,
+  // 3 two of them over each other. Step 1 has two ways of choosing, and each remembers its own choice, so going to
+  // "Start from one ride" and back returns to the tile last shown.
+  type Sel = { key: string; name: string; ids: string[] };
+  const [mode, setMode] = useState<'groups' | 'ride'>(asked && rides.some((r) => r.id === asked) ? 'ride' : 'groups');
+  const [selG, setSelG] = useState<Sel | undefined>(undefined), [selR, setSelR] = useState<Sel | undefined>(undefined);
+  const sel = mode === 'groups' ? selG : selR;
+  useEffect(() => { if (!selG && groups[0]) setSelG({ key: groups[0].key, name: groupName(groups[0]), ids: groups[0].rides.map((r) => r.id) }); }, [groups.length]);
+  const step2 = useRef<HTMLDivElement>(null);
+  const toStep2 = () => setTimeout(() => step2.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+  const [how, setHow] = useState(false);
   const attempts = useMemo(() => (sel ? sel.ids.map((id) => rides.find((r) => r.id === id)).filter((r): r is Ride => !!r).sort((a, b) => a.date.localeCompare(b.date)) : []), [sel, rides]);
   const [showAll, setShowAll] = useState(false);
   const [allRows, setAllRows] = useState(false);
-  const first = useMemo(() => (attempts.length >= 2 ? [attempts[0].id, attempts[attempts.length - 1].id] as [string, string] : firstPair(rides, links)?.ids), [attempts, rides, links]);
+  const first = useMemo(() => (attempts.length >= 2 ? [attempts[0].id, attempts[attempts.length - 1].id] as [string, string] : mode === 'groups' ? firstPair(rides, links)?.ids : undefined), [attempts, rides, links, mode]);
   const [ids, setIds] = useState<[string, string] | undefined>(first);
   useEffect(() => { setIds(first); }, [first?.[0], first?.[1]]);
   const [recs, setRecs] = useState<Record<string, ReturnType<typeof halfMinutes> | null>>({});
@@ -366,9 +381,9 @@ export function RepeatsPanel({ L }: { L: LabData }) {
     }
     return () => { alive = false; };
   }, [ids?.[0], ids?.[1]]);
-  if (!ids) return <div class="lb-panel"><p class="lb-lead" style="margin:0">Two rides with power or heart rate are needed to compare.</p></div>;
-  const [a, b] = ids.map((id) => rides.find((r) => r.id === id) ?? L.rides.find((r) => r.id === id));
-  const ra = recs[ids[0]], rb = recs[ids[1]];
+  const idsOr = ids ?? (['', ''] as [string, string]);
+  const [a, b] = idsOr.map((id) => rides.find((r) => r.id === id) ?? L.rides.find((r) => r.id === id));
+  const ra = recs[idsOr[0]], rb = recs[idsOr[1]];
   // What ties the two together: the same library workout, rides alike in every measure the app has, or nothing.
   const kind = a && b ? pairKind(a, b, links) : 'different';
   const differ = a && b && kind === 'different' ? differences(a, b) : [];
@@ -395,7 +410,7 @@ export function RepeatsPanel({ L }: { L: LabData }) {
   })();
   const hasW = [ra, rb].some((r) => r?.some((p) => p.w != null)), hasHr = [ra, rb].some((r) => r?.some((p) => p.hr != null));
   const pick = (which: 0 | 1) => (
-    <label class="lc-pick">{which ? 'against' : 'Compare'} <select value={ids[which]} onChange={(e) => { const v = (e.target as HTMLSelectElement).value; setIds(which ? [ids[0], v] : [v, ids[1]]); }}>
+    <label class="lc-pick">{which ? 'against' : 'Compare'} <select value={idsOr[which]} onChange={(e) => { const v = (e.target as HTMLSelectElement).value; setIds(which ? [idsOr[0], v] : [v, idsOr[1]]); }}>
       {which === 0 || !a ? [...rides].reverse().map((r) => <option key={r.id} value={r.id}>{optionText(r)}</option>)
         : (['same', 'alike', 'different'] as const).map((k) => { const l = sortedFor(a, rides, links).filter((x) => x.kind === k); return l.length ? <optgroup key={k} label={k === 'same' ? 'The same workout' : k === 'alike' ? 'Alike in place, length and effort' : 'Other rides (not a like-for-like comparison)'}>{l.map((x) => <option key={x.ride.id} value={x.ride.id}>{optionText(x.ride)}</option>)}</optgroup> : null; })}</select></label>
   );
@@ -404,22 +419,25 @@ export function RepeatsPanel({ L }: { L: LabData }) {
   const loading = ra === undefined || rb === undefined, missing = ra === null || rb === null;
   const span = (l: Ride[]) => (l.length ? `${short(l[0].date)} to ${short(l[l.length - 1].date)}` : '');
   const wpb = (r: Ride) => (effortOf(r) && r.averageHr ? effortOf(r) / r.averageHr : undefined);
-  const lay = (id: string) => { if (ids.includes(id)) return; const next = [ids[1], id].sort((x, y) => (rides.find((r) => r.id === x)?.date ?? '').localeCompare(rides.find((r) => r.id === y)?.date ?? '')) as [string, string]; setIds(next); };
+  const lay = (id: string) => { if (idsOr.includes(id)) return; const next = [idsOr[1], id].sort((x, y) => (rides.find((r) => r.id === x)?.date ?? '').localeCompare(rides.find((r) => r.id === y)?.date ?? '')) as [string, string]; setIds(next); };
   const change = attempts.length >= 2 ? improvementWords(improvement(attempts[0], attempts[attempts.length - 1])) : '';
   return (<>
-    <div class="lc-deep lc-vs">
-      <h3 class="lc-sub">Things you have done more than once <em>across all your history; a workout by your calendar, other rides by place, length and effort, never by name</em></h3>
-      {groups.length === 0 ? <p class="lb-note" style="margin:0">Nothing yet: no workout has been ridden twice from your calendar, and no two rides are alike in place, length and effort. Start from a ride below and the nearest ones are offered, marked as loose matches.</p> : <div class="hi-groups">
-        {(showAll ? groups : groups.slice(0, 6)).map((g) => { const words = improvementWords(improvement(g.rides[0], g.rides[g.rides.length - 1])); return (
-          <button key={g.key} class={`hi-group${sel?.key === g.key ? ' on' : ''}`} aria-pressed={sel?.key === g.key} onClick={() => { setSel({ key: g.key, name: groupName(g), ids: g.rides.map((r) => r.id) }); }}>
-            <b>{groupName(g)}</b><span>{g.kind === 'workout' ? 'The same workout' : 'Rides alike'} · {g.rides.length} times · {span(g.rides)}</span>{words && <small>First to last: {words}</small>}
-          </button>); })}
-      </div>}
-      {groups.length > 6 && <p style="margin:0"><button class="btn sm quiet" onClick={() => setShowAll(!showAll)}>{showAll ? 'Show fewer' : `Show all ${groups.length}`}</button></p>}
-    </div>
-
-    <div class="lc-deep lc-vs">
-      <h3 class="lc-sub">Or start from a ride <em>and Antogo puts forward the rides to compare it with</em></h3>
+    <div class="lc-deep lc-vs hi-step">
+      <p class="lc-ctx" style="margin:0">Things you have done more than once · every attempt, and two of them displayed over each other</p>
+      <h3 class="hi-h"><i>1</i>Choose what to look at <em>{mode === 'groups' ? 'Press one. Steps 2 and 3 below show it. Lengths and watts are about.' : 'Pick a ride and Antogo puts forward the rides to compare it with.'}</em></h3>
+      <div class="seg lc-seg" style="margin:0" role="radiogroup" aria-label="Choose by"><button role="radio" aria-checked={mode === 'groups'} class={mode === 'groups' ? 'on' : ''} onClick={() => setMode('groups')}>Something I have repeated</button><button role="radio" aria-checked={mode === 'ride'} class={mode === 'ride' ? 'on' : ''} onClick={() => setMode('ride')}>Start from one ride</button></div>
+      <div class="lc-howto"><button class="lnk" aria-expanded={how} onClick={() => setHow(!how)}>How to read this {how ? '‹' : '›'}</button>
+        {how && <div class="lc-how"><span><b>Something I have repeated</b> lists the things you have done more than once, across all your history: a workout tied to rides by your calendar, or rides alike in place, length and effort. Rides are never matched by name. Each tile gives how many times, the dates of the first and the latest, and a last line such as <b>“15 W more at 10 beats higher”</b>. That line sets your <b>latest</b> attempt against your <b>first</b>: here the latest was ridden at 15 W more power, with an average heart rate 10 beats higher. More power at the same or a lower heart rate is fitness; more power at a higher heart rate is simply a harder ride. <b>Start from one ride</b> lets you pick any ride, and Antogo puts forward the rides most like it. <b>Step 2</b> lists every attempt of what you chose, in order. <b>Step 3</b> draws two of them over each other; press Display on a row in step 2 to swap one in.</span></div>}
+      </div>
+      {mode === 'groups' ? (groups.length === 0 ? <p class="lb-note" style="margin:0">Nothing yet: no workout has been ridden twice from your calendar, and no two rides are alike in place, length and effort. “Start from one ride” offers the nearest rides, marked as loose matches.</p> : <>
+        <div class="hi-groups">
+          {(showAll ? groups : groups.slice(0, 8)).map((g) => { const words = improvementWords(improvement(g.rides[0], g.rides[g.rides.length - 1])), on = selG?.key === g.key, t = groupTile(g); return (
+            <button key={g.key} class={`hi-group${on ? ' on' : ''}`} aria-pressed={on} onClick={() => { setSelG({ key: g.key, name: groupName(g), ids: g.rides.map((r) => r.id) }); toStep2(); }}>
+              {on && <i class="hi-tag">Showing</i>}<u>{t.kind} · {g.rides.length} times</u><b>{t.head}</b><span>{span(g.rides)}</span>{words && <small>{words}</small>}
+            </button>); })}
+        </div>
+        {groups.length > 8 && <p style="margin:0"><button class="btn sm quiet" onClick={() => setShowAll(!showAll)}>{showAll ? 'Show fewer' : `Show all ${groups.length}`}</button></p>}
+      </>) : <>
       <label class="lc-pick">Start from <select value={fromId} onChange={(e) => setFromId((e.target as HTMLSelectElement).value)}><option value="">Choose a ride…</option>{[...rides].reverse().map((r) => <option key={r.id} value={r.id}>{optionText(r)}</option>)}</select></label>
       {fromRide && (noms.length === 0 ? <p class="lb-note" style="margin:0">There is no other ride to set beside this one yet.</p> : <>
         <div class="hi-noms" role="group" aria-label="Rides put forward to compare">
@@ -428,12 +446,14 @@ export function RepeatsPanel({ L }: { L: LabData }) {
               <span><b>{optionText(n.ride)}</b><small>{n.loose ? `A loose match: ${n.why}` : n.why.charAt(0).toUpperCase() + n.why.slice(1)}</small></span></label>); })}
         </div>
         {noms.every((n) => n.loose) && <p class="lb-note" style="margin:0">Antogo looked through all your rides and found none like this one in place, length and effort. These are the nearest, and a comparison with them is not like for like.</p>}
-        <p style="margin:0"><button class="btn sm primary" disabled={!ticked.length} onClick={() => setSel({ key: `r:${fromId}:${ticked.join(',')}`, name: `${short(fromRide.date)} · ${fromRide.name}, and the rides chosen`, ids: [fromId, ...ticked] })}>Compare {ticked.length === 1 ? 'these two' : `these ${ticked.length + 1}`}</button></p>
+        <p style="margin:0"><button class="btn sm primary" disabled={!ticked.length} onClick={() => { setSelR({ key: `r:${fromId}:${ticked.join(',')}`, name: `${short(fromRide.date)} · ${fromRide.name}, and the rides chosen`, ids: [fromId, ...ticked] }); toStep2(); }}>Compare {ticked.length === 1 ? 'these two' : `these ${ticked.length + 1}`}</button></p>
       </>)}
+      </>}
     </div>
 
-    {attempts.length >= 2 && <div class="lc-deep lc-vs">
-      <h3 class="lc-sub">Every attempt, in order <em>{sel!.name}</em></h3>
+    {attempts.length < 2 && <div class="lc-deep lc-vs hi-step wait" ref={step2}><h3 class="hi-h"><i>2</i>Every attempt, in order</h3><p class="lb-note" style="margin:0">{mode === 'ride' ? 'Choose a ride in step 1, then press Compare.' : 'Choose a tile in step 1.'}</p></div>}
+    {attempts.length >= 2 && <div class="lc-deep lc-vs hi-step" ref={step2}>
+      <h3 class="hi-h"><i>2</i>Every attempt, in order <em>{sel!.name} · {attempts.length} attempts</em></h3>
       <p class="hi-lead" style="margin:0">{plural(attempts.length, 'ride')}, {plural(Math.abs(dayN(attempts[0].date, attempts[attempts.length - 1].date)), 'day')} from first to last{change ? <>: <b>{change}</b>.</> : '.'}</p>
       <div class="hi-trend">
         {attempts.some(effortOf) && <Scope title="Power · each attempt" label="Power of each attempt, in order" height={150} x0={0} x1={attempts.length - 1} xTicks={attempts.map((r, i) => [i, short(r.date)] as [number, string]).filter((_, i) => attempts.length <= 8 || i % Math.ceil(attempts.length / 8) === 0)} yUnit="W" series={[{ name: 'Power', kind: 'line', pts: attempts.map((r, i) => [i, effortOf(r)] as [number, number]).filter((q) => q[1] > 0), color: C.gold, width: 2.2, glow: true }, { name: 'Power', kind: 'dots', pts: attempts.map((r, i) => [i, effortOf(r)] as [number, number]).filter((q) => q[1] > 0), color: C.gold, width: 3 }]} />}
@@ -442,12 +462,17 @@ export function RepeatsPanel({ L }: { L: LabData }) {
       <div class="zn-table"><table>
         <thead><tr><th>Date</th><th>Ride</th><th class="r">Length</th><th class="r">Power</th><th class="r">Heart rate</th><th class="r">Watts per beat</th><th class="r">Display</th></tr></thead>
         <tbody>{(allRows || attempts.length <= 12 ? attempts : attempts.slice(-12)).map((r) => <tr key={r.id}><td>{short(r.date)}{r.date.slice(0, 4) !== L.t.slice(0, 4) ? ` ${r.date.slice(0, 4)}` : ''}</td><td><a href={`#/rides/${r.id}`}>{r.name}</a></td><td class="r num">{hm((r.movingSeconds ?? r.seconds) / 3600)}</td><td class="r num"><b>{effortOf(r) ? `${Math.round(effortOf(r))} W` : '–'}</b></td><td class="r num">{r.averageHr ? `${Math.round(r.averageHr)} bpm` : '–'}</td><td class="r num">{wpb(r) ? wpb(r)!.toFixed(2) : '–'}</td>
-          <td class="r"><button class={`btn sm${ids.includes(r.id) ? ' primary' : ' quiet'}`} aria-pressed={ids.includes(r.id)} onClick={() => lay(r.id)}>{ids.includes(r.id) ? 'Shown below' : 'Display'}</button></td></tr>)}</tbody>
+          <td class="r"><button class={`btn sm${idsOr.includes(r.id) ? ' primary' : ' quiet'}`} aria-pressed={idsOr.includes(r.id)} onClick={() => lay(r.id)}>{idsOr.includes(r.id) ? 'Shown below' : 'Display'}</button></td></tr>)}</tbody>
       </table></div>
       {attempts.length > 12 && <p style="margin:0"><button class="btn sm quiet" onClick={() => setAllRows(!allRows)}>{allRows ? 'Show the newest 12' : `Show all ${attempts.length}`}</button>{!allRows && <span class="lb-note"> The newest 12 are listed; the charts above show every one.</span>}</p>}
-      <p class="lb-note" style="margin:0">Power is normalized power where the ride has it, else average power. Watts per beat is that power over average heart rate: rising across attempts of the same work is fitness. Two attempts are displayed over each other below; press Display on another to swap it in.</p>
+      <p class="lb-note" style="margin:0">Power is normalized power where the ride has it, else average power. Watts per beat is that power over average heart rate: rising across attempts of the same work is fitness. Two attempts are displayed over each other in step 3; press Display on another row to swap it in.</p>
     </div>}
 
+    {!ids ? <div class="lc-deep lc-vs hi-step wait"><h3 class="hi-h"><i>3</i>Two attempts, displayed over each other</h3><p class="lb-note" style="margin:0">{mode === 'ride' ? 'Choose a ride in step 1, then press Compare.' : 'Two rides with power or heart rate are needed to compare.'}</p></div> : <>
+    <div class="lc-deep lc-vs hi-step" style="padding-bottom:10px"><h3 class="hi-h"><i>3</i>Two attempts, displayed over each other</h3>
+      {sel && attempts.length >= 2 && first && ids.some((id) => !sel.ids.includes(id)) && <div class="hi-ban"><span><b>{ids.filter((id) => !sel.ids.includes(id)).map((id) => { const r = rides.find((q) => q.id === id); return r ? `${short(r.date)} · ${r.name}` : 'A ride'; }).join(' and ')}</b> {ids.filter((id) => !sel.ids.includes(id)).length > 1 ? 'are' : 'is'} not among these {attempts.length} attempts.</span><button class="btn sm" onClick={() => setIds(first)}>‹ Back to the first and latest of these</button></div>}
+      <div class="lc-picks" style="margin-top:0">{pick(0)}{pick(1)}<span class="faint small">Either can be changed to any ride.</span></div>
+    </div>
     <ChartShell
       context={<>Two efforts, displayed over each other</>}
       lead={a && b ? <>{kind === 'same' ? <>The same workout{workoutName ? <>, <b>{workoutName}</b></> : null}, {plural(Math.abs(dayN(a.date, b.date)), 'day')} apart</> : kind === 'alike' ? <>Two rides alike in place, length and effort, {plural(Math.abs(dayN(a.date, b.date)), 'day')} apart</> : <>Two different rides, {short(a.date)} and {short(b.date)} ({differ.join('; ')})</>}{dW != null ? <>: average power {Math.abs(dW) < 1.5 ? 'the same' : `${Math.round(Math.abs(dW))} W ${dW > 0 ? 'higher' : 'lower'}`} the second time</> : null}{dH != null ? <>{dW != null ? ', ' : ': '}average heart rate <b>{Math.abs(dH) < 1 ? 'the same' : `${Math.round(Math.abs(dH))} beats ${dH > 0 ? 'higher' : 'lower'}`}</b></> : null}.</> : <>Choose two rides.</>}
@@ -461,7 +486,7 @@ export function RepeatsPanel({ L }: { L: LabData }) {
         {loading && <p>Reading the two recordings…</p>}
         {missing && <p>A ride here has no recording that could be read, so only its totals can be compared.</p>}
       </>}
-      legend={<><Legend items={[{ name: a ? `${short(a.date)} · ${a.name}` : 'First', color: C.grey }, { name: b ? `${short(b.date)} · ${b.name}` : 'Second', color: C.gold }, ...(saved.length ? [{ name: 'Heartbeats saved', color: C.good, kind: 'block' as const }] : [])]} /><div class="lc-picks">{pick(0)}{pick(1)}</div></>}
+      legend={<><Legend items={[{ name: a ? `${short(a.date)} · ${a.name}` : 'First', color: C.grey }, { name: b ? `${short(b.date)} · ${b.name}` : 'Second', color: C.gold }, ...(saved.length ? [{ name: 'Heartbeats saved', color: C.good, kind: 'block' as const }] : [])]} /></>}
       how={<>Two rides displayed over each other from their starts, averaged over each half-minute so they can be read. The gray line is the first ride chosen, the colored line the second. Power is above, heart rate below, and beneath them the beats a minute the later ride ran under the earlier: green where it cost fewer, orange where more. Run a finger across to read both at any minute.</>}
       plain={<>When the power lines sit together and the colored heart-rate line sits under the gray one, the same work cost your heart less the second time. That is fitness you can see. It is a fair comparison only for rides done the same way: the same workout, indoors, is best.{kind === 'different' ? ' These two were not ridden alike, so no beats saved are worked out for them.' : ''} Rides are never matched by name: a bike computer names every ride from one town alike.</>}
       question={{ id: 'fitter', ask: 'Am I getting fitter?' }}
@@ -476,7 +501,7 @@ export function RepeatsPanel({ L }: { L: LabData }) {
             <td style={e.hr != null && e.hr0 != null ? `color:${e.hr0 - e.hr >= 0 ? C.good : C.watch};font-weight:600` : ''}>{e.hr != null && e.hr0 != null ? sg(e.hr0 - e.hr, 1) : '–'}</td><td>{e.rise != null ? `${sg(e.rise)} bpm` : '–'}</td></tr>)}</tbody>
         </table></div></div>}
       {!hasW && !hasHr && !loading && <p class="lb-note">Neither ride has a recording that could be read.</p>}
-    </ChartShell>
+    </ChartShell></>}
   </>);
 }
 

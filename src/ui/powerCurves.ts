@@ -7,7 +7,7 @@ import type { Basis, Profile, Ride, Workout } from '../engine/types';
 import { fetchIntervals, fetchPowerStream } from '../sync/intervals';
 import type { RideLap } from '../engine/analysis';
 import { breathingOf } from '../engine/breathFreeze';
-import { breathAtPower, learnNormal, todayOffset, veAtPower, type BreathNormal } from '../engine/breathOffset';
+import { breathAtHr, breathAtPower, learnNormal, todayOffset, veAtPower, type BreathNormal } from '../engine/breathOffset';
 import { breathFromRecording, hasBreathing, noteBreathingDate } from '../player/breathRead';
 import { patchRecording } from '../player/rides';
 import { upsertEdit } from '../sync/records';
@@ -33,7 +33,7 @@ export const CURVE_VERSION = 2;
 export const JUDGE_VERSION = 2;
 /** 1 (31 Oct): breathing read alongside power, for the strap's normal (2A). Records of the last 12 weeks without it are read again once. */
 /** 2 (7 Nov 2026, Step 2c): breathing in finer bands with breathing rate, breath size and heart rate. */
-export const BREATH_VERSION = 2;
+export const BREATH_VERSION = 3;
 /** 1 (4 Nov, Part A5): the ride's highest 30-second heart rate kept, for the max heart rate learned from rides. Records of the last 12 months without it are read again once. */
 export const HR_VERSION = 1;
 /** The rider's normal breathing at each effort, learned from their rides (2A). */
@@ -78,7 +78,7 @@ async function run(rides: Ride[], ctx0?: CurveContext): Promise<void> {
   // And (2A) rides of the last 12 weeks read before breathing was kept.
   const breathFrom = addDays(today(), -84);
   const hrFrom = addDays(today(), -365);
-  const stale = ctx0 ? withPower.filter((r) => { const c = have.get(r.id); return !!c && (c.v !== CURVE_VERSION || (!c.judged && !!ctx0.sessionOf(r.id)) || (!!c.judged && c.jv !== JUDGE_VERSION) || (r.date >= breathFrom && c.bv !== BREATH_VERSION) || (r.date >= hrFrom && c.hv !== HR_VERSION) || c.dv !== DETAIL_VERSION || (r.date >= hrFrom && c.late?.v !== LATE_VERSION)); })
+  const stale = ctx0 ? withPower.filter((r) => { const c = have.get(r.id); return !!c && (c.v !== CURVE_VERSION || (!c.judged && !!ctx0.sessionOf(r.id)) || (!!c.judged && c.jv !== JUDGE_VERSION) || (c.bv !== BREATH_VERSION && (r.date >= breathFrom || !!c.veAtPower?.length)) || (r.date >= hrFrom && c.hv !== HR_VERSION) || c.dv !== DETAIL_VERSION || (r.date >= hrFrom && c.late?.v !== LATE_VERSION)); })
     .sort((a, b) => Number(b.date >= recent) - Number(a.date >= recent) || b.date.localeCompare(a.date)) : [];
   // Rides with no power meter (30 Nov 2026): their top speed and the heart rate they held, for Records, read only from
   // a recording already on this device (its cached copy, or its own file). Nothing is asked of the data service, and a
@@ -86,13 +86,16 @@ async function run(rides: Ride[], ctx0?: CurveContext): Promise<void> {
   // never holds up the power curves that Today and the plan's findings read.
   const noPower = async (): Promise<void> => {
   let wrote = false;
-  for (const r of rides.filter((x) => x.sport === 'ride' && !x.notTraining && !(x.normalizedPower || x.averagePower) && have.get(x.id)?.dv !== DETAIL_VERSION)) {
+  for (const r of rides.filter((x) => x.sport === 'ride' && !x.notTraining && !(x.normalizedPower || x.averagePower) && (have.get(x.id)?.dv !== DETAIL_VERSION || have.get(x.id)?.bv !== BREATH_VERSION))) {
     try {
       const s = (await cachedRecording(r.id)) ?? (await recordingOf(r.id));
       if (!s?.time?.length) continue;
       const hrc = s.heartrate?.some((v) => v > 0) ? meanMaxPower(s.time, s.heartrate.map((v) => (v > 0 ? v : 0)), CURVE_SECONDS).map((v) => Math.round(v)) : undefined;
       const vmax = s.velocity?.length ? topSpeed(s.time, s.velocity) : undefined;
-      const rec: PowerCurve = { id: r.id, date: r.date, w: [], dv: DETAIL_VERSION, ...(hrc ? { hrc } : {}), ...(vmax ? { vmax } : {}) };
+      // A rider with no power meter who wears the strap: breathing against heart rate (1 Dec 2026).
+      const bb = s.ve ? breathingOf(s) : undefined;
+      const byHr = bb ? breathAtHr(s.time, s.heartrate, bb.ve, bb.br, bb.tv) : [];
+      const rec: PowerCurve = { id: r.id, date: r.date, w: [], dv: DETAIL_VERSION, bv: BREATH_VERSION, ...(hrc ? { hrc } : {}), ...(vmax ? { vmax } : {}), ...(byHr.length ? { breathAtHr: byHr } : {}) };
       await db.powerCurves.put(rec);
       have.set(r.id, rec);
       wrote = true;
@@ -183,12 +186,13 @@ export function curveRecord(r: Pick<Ride, 'id' | 'date'> & { ftpAtRide?: number 
   const b = s.ve ? breathingOf(s) : undefined;
   const ve = b ? veAtPower(s.time, s.watts, b.ve, p.ftp) : [];
   const fine = b ? breathAtPower(s.time, s.watts, b.ve, b.br, b.tv, s.heartrate, p.ftp) : [];
+  const byHr = b ? breathAtHr(s.time, s.heartrate, b.ve, b.br, b.tv, s.watts) : [];
   const offset = ve.length ? todayOffset(s.time, s.watts, b!.ve, ctx.breathNormal, p.ftp) : undefined;
   return {
     id: r.id, date: r.date, w, v: CURVE_VERSION, ftpAtBuild: p.ftp, lthrAtBuild: p.lthr,
     ...(bands.length ? { hrAtPower: bands } : {}), ...(steady ? { steadyAtHr: steady } : {}),
     ...(verdict ? { verdict } : {}), ...(session ? { judged: true, jv: JUDGE_VERSION } : {}),
-    bv: BREATH_VERSION, ...(ve.length ? { veAtPower: ve } : {}), ...(fine.length ? { breathAtPower: fine } : {}), ...(offset != null ? { breathOffset: offset } : {}), ...hr,
+    bv: BREATH_VERSION, ...(ve.length ? { veAtPower: ve } : {}), ...(fine.length ? { breathAtPower: fine } : {}), ...(byHr.length ? { breathAtHr: byHr } : {}), ...(offset != null ? { breathOffset: offset } : {}), ...hr,
     ...(late ? { late } : {}),
   };
 }

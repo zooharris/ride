@@ -25,6 +25,8 @@ export interface ZoneEffortProps {
   test?: { name: string; date: string };
   /** Widens the weeks measured, where there are more to measure; offered when a zone has too little steady riding. */
   onMore?: () => void; moreWords?: string;
+  /** The choice of how far back to look, shown under the heading. */
+  lookback?: ComponentChildren;
   /** The exact gap at each boundary: the dots and the table, shown on request. */
   children?: ComponentChildren;
 }
@@ -37,13 +39,14 @@ const hrBand = (z: Z) => (z.hrFrom > 0 ? (Number.isFinite(z.hrTo) ? `${Math.roun
 const wattBand = (z: Z) => (z.from > 0 ? `${Math.round(z.from) + 1} to ${Math.round(z.to)} W` : `up to ${Math.round(z.to)} W`);
 
 function verdict(z: Z): string {
-  if (z.reading === 'few') return z.efforts.length ? `Not judged: ${z.efforts.length} steady ${z.efforts.length === 1 ? 'effort' : 'efforts'}, and it takes ${NEAR_COUNT}` : 'Not judged: no steady riding here';
-  if (z.reading === 'match') return `Inside heart zone ${z.zone}: they match`;
+  if (z.reading === 'few') return 'No steady riding here in the weeks measured';
+  const t = z.sure === 'tentative' ? ` (tentative: ${z.efforts.length} steady ${z.efforts.length === 1 ? 'effort' : 'efforts'})` : '';
+  if (z.reading === 'match') return `Inside heart zone ${z.zone}: they match${t}`;
   const way = z.outside! < 0 ? 'short of' : 'above';
-  return z.reading === 'close' ? `${beats(z.outside!)} ${way} heart zone ${z.zone}: close` : `${beats(z.outside!)} ${way} heart zone ${z.zone}: ${z.outside! < 0 ? 'still' : 'already'} in heart zone ${z.hrZone}`;
+  return (z.reading === 'close' ? `${beats(z.outside!)} ${way} heart zone ${z.zone}: close` : `${beats(z.outside!)} ${way} heart zone ${z.zone}: ${z.outside! < 0 ? 'still' : 'already'} in heart zone ${z.hrZone}`) + t;
 }
 
-export function ZoneEffort({ efforts, powerTops, hrTops, ftp, ridingSeconds, label, building, test, children, onMore, moreWords }: ZoneEffortProps) {
+export function ZoneEffort({ efforts, powerTops, hrTops, ftp, ridingSeconds, label, building, test, children, onMore, moreWords, lookback }: ZoneEffortProps) {
   const [ref, W] = useWidth<HTMLDivElement>(640);
   const [exact, setExact] = useState(false);
   const zones = useMemo(() => zoneEfforts(efforts, powerTops, hrTops, ftp), [efforts, powerTops, hrTops, ftp]);
@@ -69,7 +72,8 @@ export function ZoneEffort({ efforts, powerTops, hrTops, ftp, ridingSeconds, lab
 
   if (!judged.length) return <div class="lc-deep lc-vs">
     {head}
-    <p class="lb-note" style="margin:0">{building ? 'Your rides are still being read second by second. ' : ''}There is not yet enough steady riding in any power zone to judge it: it takes {NEAR_COUNT} steady efforts of {minutes} minutes or more in a zone, each with heart rate{used.length ? `, and the weeks measured hold ${used.length}` : ''}. Measure more weeks with the gold bar at the top, or ride some steady blocks at different efforts.{onMore ? <> <button class="btn sm" onClick={onMore}>{moreWords}</button></> : null}</p>
+    <p class="lb-note" style="margin:0">{building ? 'Your rides are still being read second by second. ' : ''}There is no steady riding with heart rate in the weeks measured: a steady effort is {minutes} minutes or more in one power zone. Look further back below, or ride some steady blocks at different efforts.</p>
+    {lookback}
     <p class="lb-note" style="margin:0">Short efforts are never used here: your heart answers your legs a minute or two late, so a surge says nothing about your zones.</p>
     {rules}
   </div>;
@@ -95,6 +99,8 @@ export function ZoneEffort({ efforts, powerTops, hrTops, ftp, ridingSeconds, lab
         ? <>In {fine.length} of the {judged.length} power zones judged, your heart settles in or close to the heart-rate zone of the same number. In power zone {worst.zone} it settles <b style={`color:${C.vo2}`}>{beats(worst.outside!)} {worst.outside! < 0 ? 'short of' : 'above'} heart zone {worst.zone}</b>.</>
         : <>In {judged.length === 1 ? 'the one power zone' : `all ${judged.length} power zones`} judged, your heart settles in{judged.some((z) => z.reading === 'close') ? ` or within ${GAP_BEATS} beats of` : ''} the heart-rate zone of the same number.</>}</p>
       <p class="lb-note" style="margin:0">Built from every steady effort in your rides, lined up at the moment each began and averaged. Short efforts are left out: the heart answers the legs a minute or two late, so a surge says nothing about your zones. <span class="num">{used.length} steady efforts from {rides} {rides === 1 ? 'ride' : 'rides'}{share ? ` · ${share}% of your riding time with power` : ''}.</span></p>
+      {lookback}
+      {zones.some((z) => z.sure === 'tentative') && <p class="lb-note" style="margin:0">A reading marked tentative rests on fewer than {NEAR_COUNT} steady efforts. It is given because it is what your riding shows so far, and it will firm up with more rides.</p>}
       {onMore && zones.some((z) => z.reading === 'few') && <p class="ze-more"><span>{zones.filter((z) => z.reading === 'few').length === 1 ? 'One zone has' : `${zones.filter((z) => z.reading === 'few').length} zones have`} too little steady riding in the weeks measured to be judged. More weeks give more efforts.</span> <button class="btn sm" onClick={onMore}>{moreWords}</button></p>}
       <div class="ze-body">
         <div class="ze-how">{how}</div>
@@ -164,7 +170,7 @@ export function ZoneEffort({ efforts, powerTops, hrTops, ftp, ridingSeconds, lab
           {worst ? <p>Riding steadily in power zone {worst.zone}, your heart is {worst.outside! < 0 ? 'still' : 'already'} in heart zone {worst.hrZone}. So on a steady ride your power zones and your heart-rate zones name different zones for the same effort. {worst.outside! < 0
             ? <>Either the top of power zone {worst.zone - 1} is set too low, or the top of heart zone {worst.zone - 1} is set too high.</>
             : <>Either the top of power zone {worst.zone} is set too high, or the top of heart zone {worst.zone} is set too low.</>} This page cannot tell you which; a test can.</p>
-            : <p>Where they could be judged, your power zones and your heart-rate zones name the same zone for the same steady effort.{zones.some((z) => z.reading === 'few') ? ' Zones marked "not judged" need more steady riding before anything can be said.' : ''}</p>}
+            : <p>Where they could be judged, your power zones and your heart-rate zones name the same zone for the same steady effort.{zones.some((z) => z.reading === 'few') ? ' A zone with no steady riding in the weeks measured cannot be read; looking further back may fill it.' : ''}</p>}
           <p class="ze-sm">The zones above threshold are not judged: efforts up there are too short for the heart to settle. {test ? `Your ${test.name} of ${test.date} is the evidence for those.` : 'A ramp test is the evidence for those.'}</p>
           <div class="row wrap" style="gap:8px;margin-top:10px">
             <a class="btn sm" href="#/settings?open=thresholds">Review my zones in Settings</a>

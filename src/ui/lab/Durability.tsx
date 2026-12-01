@@ -6,9 +6,9 @@
 import { useMemo, useState } from 'preact/hooks';
 import { IMPROVED, lateLine, periodBefore } from '../../engine/improved';
 import { PERIOD_LABEL } from '../../engine/lab';
-import { DURABILITY_MIN_RIDES, durability } from '../../engine/progressMore';
+import { DURABILITY_MIN_RIDES, LATE_LENGTHS, durability, type LateLength } from '../../engine/progressMore';
 import { useWidth } from '../useWidth';
-import { ChartShell, Kv, Legend, Scope } from './Scope';
+import { ChartShell, Kv, Legend } from './Scope';
 import { C } from './look';
 import type { LabData } from './useLab';
 import { longDay, mean, plural, short } from './util';
@@ -39,13 +39,13 @@ function Dial({ value, label, color }: { value: number; label: string; color: st
 
 export function DurabilityPage({ L }: { L: LabData }) {
   const [sel, setSel] = useState<string | null>(null);
-  const [effort, setEffort] = useState<300 | 1200>(1200);
+  const [effort, setEffort] = useState<LateLength>(1200);
   const [view, setView] = useState<'rides' | 'lengths'>('rides');
   const pb = periodBefore(L.from, L.to);
   const d = useMemo(() => durability(L.curves, L.from, L.to, effort), [L.curves, L.from, L.to, effort]);
   const line = useMemo(() => lateLine(L.curves, [L.from, L.to], [pb.from, pb.to], effort), [L.curves, L.from, L.to, effort]);
   const held = d.rides.map((r) => ({ ...r, share: (r.after / r.before) * 100, ride: L.rides.find((q) => q.id === r.id) }));
-  const len = effort === 300 ? '5-minute' : '20-minute';
+  const len = `${effort / 60}-minute`;
   const kj = L.profile.ftp > 0 ? Math.round(L.profile.ftp * 3.6) : 0;
   const enough = held.length >= DURABILITY_MIN_RIDES;
   const avg = held.length ? mean(held.map((h) => h.share)) : 0;
@@ -54,7 +54,7 @@ export function DurabilityPage({ L }: { L: LabData }) {
   const judged = line.before != null && line.now != null && line.beyond != null;
   const reads = line.reading === 'up' ? 'improved' : line.reading === 'down' ? 'slipped' : 'held';
   // Fresh against late at each length the rides are read at: the averages of the rides that made both efforts.
-  const lengths = useMemo(() => ([300, 1200] as const).map((e) => { const rs = durability(L.curves, L.from, L.to, e).rides; return { e, n: rs.length, fresh: rs.length ? mean(rs.map((q) => q.before)) : 0, late: rs.length ? mean(rs.map((q) => q.after)) : 0, share: rs.length ? mean(rs.map((q) => (q.after / q.before) * 100)) : 0 }; }).filter((q) => q.n >= DURABILITY_MIN_RIDES), [L.curves, L.from, L.to]);
+  const lengths = useMemo(() => LATE_LENGTHS.map((e) => { const rs = durability(L.curves, L.from, L.to, e).rides; return { e, n: rs.length, fresh: rs.length ? mean(rs.map((q) => q.before)) : 0, late: rs.length ? mean(rs.map((q) => q.after)) : 0, share: rs.length ? mean(rs.map((q) => (q.after / q.before) * 100)) : 0 }; }).filter((q) => q.n >= DURABILITY_MIN_RIDES), [L.curves, L.from, L.to]);
 
   const [ref, W] = useWidth<HTMLDivElement>(720);
   const H = 300, padL = 44, padR = 8, padT = 26, padB = 46, pw = Math.max(60, W - padL - padR), ph = H - padT - padB;
@@ -98,7 +98,7 @@ export function DurabilityPage({ L }: { L: LabData }) {
         </div>
       </div>}
       <div class="du-ctl">
-        <div class="seg lc-seg" style="margin:0" role="radiogroup" aria-label="Length of effort"><button role="radio" aria-checked={effort === 300} class={effort === 300 ? 'on' : ''} onClick={() => setEffort(300)}>5 minutes</button><button role="radio" aria-checked={effort === 1200} class={effort === 1200 ? 'on' : ''} onClick={() => setEffort(1200)}>20 minutes</button></div>
+        {view === 'rides' && <div class="seg lc-seg" style="margin:0" role="radiogroup" aria-label="Length of effort">{LATE_LENGTHS.map((e) => <button key={e} role="radio" aria-checked={effort === e} class={effort === e ? 'on' : ''} onClick={() => setEffort(e)}>{e === 60 ? '1 minute' : `${e / 60} minutes`}</button>)}</div>}
         <div class="seg lc-seg" style="margin:0" role="radiogroup" aria-label="Show"><button role="radio" aria-checked={view === 'rides'} class={view === 'rides' ? 'on' : ''} onClick={() => setView('rides')}>Ride by ride</button><button role="radio" aria-checked={view === 'lengths'} class={view === 'lengths' ? 'on' : ''} onClick={() => setView('lengths')}>By length</button></div>
       </div>
       {view === 'rides' && held.length > 0 && <div>
@@ -121,15 +121,43 @@ export function DurabilityPage({ L }: { L: LabData }) {
       </div>}
       {view === 'lengths' && (lengths.length ? <div class="du-len">
         {lengths.length > 1 && <div style="min-width:0">
-          <Legend items={[{ name: 'Fresh', color: C.grey }, { name: 'After an hour’s work', color: C.gold }]} />
-          <Scope label="Average fresh power and average late power at each length" height={230} x0={240} x1={1500} xLog xTicks={lengths.map((q) => [q.e, `${q.e / 60} min`])} yUnit="W"
-            series={[{ name: 'Fresh', kind: 'line', pts: lengths.map((q) => [q.e, q.fresh]), color: C.grey, width: 1.8 }, { name: 'Fresh', kind: 'dots', pts: lengths.map((q) => [q.e, q.fresh]), color: C.grey, hollow: true, width: 3.6 },
-              { name: 'Late', kind: 'line', pts: lengths.map((q) => [q.e, q.late]), color: C.gold, width: 2.4 }, { name: 'Late', kind: 'dots', pts: lengths.map((q) => [q.e, q.late]), color: C.gold, width: 4 }]} />
+          <p class="du-fade">{(() => { const lo = lengths.reduce((m, q) => (q.share < m.share ? q : m)), hi = lengths.reduce((m, q) => (q.share > m.share ? q : m)); const nm = (q: typeof lo) => (q.e === 60 ? '1 minute' : `${q.e / 60} minutes`);
+            return Math.round(hi.share) - Math.round(lo.share) < 2 ? <>You fade about the same at every length: <b style={`color:${toneOf(lo.share)}`}>{Math.round(lo.share)}%</b> to <b style={`color:${toneOf(hi.share)}`}>{Math.round(hi.share)}%</b> held.</>
+              : <>You fade most on {lo.e < hi.e ? 'shorter, harder' : 'longer'} efforts: <b style={`color:${toneOf(lo.share)}`}>{Math.round(lo.share)}%</b> held at {nm(lo)}, <b style={`color:${toneOf(hi.share)}`}>{Math.round(hi.share)}%</b> at {nm(hi)}.</>; })()}</p>
+          <Legend items={[{ name: 'Fresh', color: C.grey }, { name: 'After an hour’s work', color: C.gold }, { name: 'The fade', color: C.gold, kind: 'block' }]} />
+          <FadeChart lengths={lengths} />
         </div>}
         <table class="du-table"><thead><tr><th>Length</th><th>Fresh</th><th>Late</th><th>Held</th><th>Rides</th></tr></thead>
-          <tbody>{lengths.map((q) => <tr key={q.e}><td>{q.e / 60} minutes</td><td class="num">{Math.round(q.fresh)} W</td><td class="num">{Math.round(q.late)} W</td><td class="num"><b style={`color:${toneOf(q.share)}`}>{Math.round(q.share)}%</b></td><td class="num">{q.n}</td></tr>)}</tbody></table>
-        <p class="lb-note" style="margin:0;grid-column:1/-1">Averages of the rides that made a hard effort of that length both early and late. Rides are read at 5 and at 20 minutes.</p>
+          <tbody>{lengths.map((q) => <tr key={q.e}><td>{q.e === 60 ? '1 minute' : `${q.e / 60} minutes`}</td><td class="num">{Math.round(q.fresh)} W</td><td class="num">{Math.round(q.late)} W</td><td class="num"><b style={`color:${toneOf(q.share)}`}>{Math.round(q.share)}%</b></td><td class="num">{q.n}</td></tr>)}</tbody></table>
+        <p class="lb-note" style="margin:0;grid-column:1/-1">Averages of the rides that made a hard effort of that length both early and late, so each length rests on its own rides. Rides are read at 1, 5, 10 and 20 minutes; a length with fewer than {DURABILITY_MIN_RIDES} such rides is left out.</p>
       </div> : <p class="lb-note" style="margin:0">A length appears here once {DURABILITY_MIN_RIDES} rides in {periodWords(L)} have a hard effort of that length both early and late.</p>)}
     </ChartShell>
+  );
+}
+
+/** Fresh against late at each length, the gap between them shaded: the gap is the fade (the mockup of 1 Dec 2026). */
+function FadeChart({ lengths }: { lengths: Array<{ e: number; fresh: number; late: number; share: number }> }) {
+  const [ref, W] = useWidth<HTMLDivElement>(520);
+  const H = 270, padL = 44, padR = 22, padT = 14, padB = 30, pw = Math.max(60, W - padL - padR), ph = H - padT - padB;
+  const all = lengths.flatMap((q) => [q.fresh, q.late]), step = Math.max(...all) - Math.min(...all) > 160 ? 50 : 25;
+  const lo = Math.floor((Math.min(...all) - 12) / step) * step, hi = Math.ceil((Math.max(...all) + 8) / step) * step;
+  const X = (i: number) => padL + (lengths.length === 1 ? pw / 2 : (i / (lengths.length - 1)) * pw), Y = (v: number) => padT + (1 - (v - lo) / (hi - lo)) * ph;
+  const line = (k: 'fresh' | 'late') => lengths.map((q, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(q[k]).toFixed(1)}`).join(' ');
+  const area = `${line('fresh')} ${lengths.map((q, i) => `L${X(lengths.length - 1 - i).toFixed(1)},${Y(lengths[lengths.length - 1 - i].late).toFixed(1)}`).join(' ')} Z`;
+  const yt: number[] = []; for (let v = lo; v <= hi; v += step) yt.push(v);
+  return (
+    <div ref={ref} class="sc">
+      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" data-readings={lengths.length} aria-label="Average fresh power and average late power at each length, with the gap between them shaded">
+        <rect x={padL} y={padT} width={pw} height={ph} fill="none" stroke="var(--lc-edge)" />
+        {yt.map((v) => <g key={v}><line x1={padL} x2={padL + pw} y1={Y(v)} y2={Y(v)} stroke="var(--lc-edge)" stroke-width="0.6" /><text class="sc-num" x={padL - 6} y={Y(v) + 3.5} text-anchor="end">{v}</text></g>)}
+        <path d={area} fill={C.gold} opacity="0.16" />
+        <path d={line('fresh')} fill="none" stroke={C.grey} stroke-width="2" /><path d={line('late')} fill="none" stroke={C.gold} stroke-width="2.6" />
+        {lengths.map((q, i) => { const mid = (Y(q.fresh) + Y(q.late)) / 2, tall = Y(q.late) - Y(q.fresh) >= 15, end = i === lengths.length - 1, first = i === 0; return <g key={q.e}>
+          <circle cx={X(i)} cy={Y(q.fresh)} r="4" fill="var(--lc-card)" stroke={C.grey} stroke-width="2" /><circle cx={X(i)} cy={Y(q.late)} r="4" fill={C.gold} />
+          <text x={X(i) + (end ? -8 : 8)} y={tall ? mid + 4 : Y(q.late) + 16} text-anchor={end ? 'end' : 'start'} style={`font-size:12px;font-weight:650;fill:${toneOf(q.share)}`}>{Math.round(q.share)}%</text>
+          <text class="sc-num" x={X(i)} y={H - 8} text-anchor={first ? 'start' : end ? 'end' : 'middle'}>{q.e / 60} min</text>
+        </g>; })}
+      </svg>
+    </div>
   );
 }

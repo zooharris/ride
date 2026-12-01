@@ -276,7 +276,7 @@ export const durabilityChart: LabChart = {
   id: 'durability', name: 'Durability', about: 'How well your power holds late in a ride.', question: 'profile', words: 'fatigue resistance fade late stamina',
   ready: (L) => {
     if (!hasPowerHistory(L.rides)) return { state: 'none', why: 'Needs a power meter' };
-    const n = L.curves.filter((c) => (c.late?.a20 && c.late?.b20) || (c.late?.a5 && c.late?.b5)).length;
+    const n = L.curves.filter((c) => (c.late?.a20 && c.late?.b20) || (c.late?.a5 && c.late?.b5) || (c.late?.a10 && c.late?.b10) || (c.late?.a1 && c.late?.b1)).length;
     return n >= DURABILITY_MIN_RIDES ? { state: 'ok' } : n ? { state: 'some', so: `Your data so far: ${n} of ${DURABILITY_MIN_RIDES} long rides with a hard effort early and late` } : { state: 'none', why: L.building ? 'Your rides are still being read' : 'Needs long rides with a hard effort early and late' };
   },
   tile: (L) => {

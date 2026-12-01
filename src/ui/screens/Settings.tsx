@@ -5,7 +5,7 @@ import { Fold } from '../Fold';
 import { useHasKey } from '../thresholdService';
 import { CoachFtp, CoachZones } from '../ThresholdAdvice';
 import { DAY_SHORT, dayOrder, setFirstDay, fmtDate } from '../derived';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { formatPace, parsePace } from '../../engine/run';
 import type { AppData } from '../store';
 import { notify } from '../store';
@@ -100,6 +100,20 @@ export function Settings({ data }: { data: AppData }) {
   const [zoneTab, setZoneTab] = useState<'power' | 'hr' | 'breath'>('power');
   // Today's card opens the page at the thresholds (28 Nov 2026).
   useEffect(() => { if (readQuery().get('open') === 'thresholds') setTimeout(() => document.getElementById('thresholds')?.scrollIntoView({ block: 'start' }), 200); }, []);
+  // Zones offered by the Lab's breathing page (1 Dec 2026): put into the table for the rider to edit, never saved here.
+  const offered = useRef(false);
+  useEffect(() => {
+    if (offered.current || !p || readQuery().get('take') !== 'zones') return;
+    offered.current = true;
+    try {
+      const o = JSON.parse(sessionStorage.getItem('antogo.zoneOffer') ?? 'null') as { table?: 'power' | 'hr'; tops?: number[] } | null;
+      sessionStorage.removeItem('antogo.zoneOffer');
+      if (!o?.tops?.length || !o.tops.every((v, i) => typeof v === 'number' && v > 0 && (i === 0 || v > o.tops![i - 1]))) return;
+      setP({ ...p, ...(o.table === 'power' ? { powerZoneMode: 'abs' as const, powerZoneWatts: o.tops } : { hrZoneMode: 'abs' as const, hrZoneTops: o.tops }) });
+      setZoneTab(o.table === 'power' ? 'power' : 'hr');
+      toast({ ok: true, text: `The zones your breathing thresholds suggest are in the ${o.table === 'power' ? 'Power' : 'Heart rate'} tab below. Change any number, then press Save: nothing is saved until you do.` });
+    } catch { /* nothing offered */ }
+  }, [p]);
   const pane = (t: typeof zoneTab) => `margin-top:12px${zoneTab === t ? '' : ';display:none'}`;
 
   useEffect(() => {

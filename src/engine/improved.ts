@@ -1,4 +1,5 @@
 import type { PowerCurve } from '../data/db';
+import { lateAt, type LateEfforts, type LateLength } from './progressMore';
 import { CURVE_SECONDS } from './progress';
 import { repeatGroups, type RepeatGroup } from './compareRides';
 import type { Ride } from './types';
@@ -138,9 +139,8 @@ function costLine(curves: PowerCurve[], now: [string, string], before: [string, 
  * Late power as a share of fresh power, this period against the one before, at 20 minutes (the "How you last" line) or
  * at 5 (the Durability page, which reads both with the one rule so the two pages never disagree).
  */
-export function lateLine(curves: Array<{ id: string; date: string; late?: { b5?: number; a5?: number; b20?: number; a20?: number } }>, now: [string, string], before: [string, string], effort: 300 | 1200 = 1200): ImprovedLine {
-  const fresh = (c: { late?: { b5?: number; b20?: number } }) => (effort === 300 ? c.late?.b5 : c.late?.b20) ?? 0, late = (c: { late?: { a5?: number; a20?: number } }) => (effort === 300 ? c.late?.a5 : c.late?.a20) ?? 0;
-  const set = (p: [string, string]): Sample[] => curves.filter((c) => within(c.date, p[0], p[1]) && fresh(c) > 0 && late(c) > 0).map((c) => ({ v: (late(c) / fresh(c)) * 100, id: c.id, date: c.date }));
+export function lateLine(curves: Array<{ id: string; date: string; late?: LateEfforts }>, now: [string, string], before: [string, string], effort: LateLength = 1200): ImprovedLine {
+  const set = (p: [string, string]): Sample[] => curves.filter((c) => within(c.date, p[0], p[1])).map((c) => { const [fresh, late] = lateAt(c.late, effort); return fresh && late ? { v: (late / fresh) * 100, id: c.id, date: c.date } : null; }).filter((x): x is Sample => !!x);
   const b = set(before), n = set(now);
   const out: ImprovedLine = { key: 'last', reading: 'few', nBefore: b.length, nNow: n.length, samplesBefore: b, samplesNow: n, rideIds: [...n].sort((x, y) => y.date.localeCompare(x.date)).map((s) => s.id) };
   if (b.length < IMPROVED.minLong || n.length < IMPROVED.minLong) return out;

@@ -75,6 +75,8 @@ export interface PowerCurve {
   breathOffset?: number;
   /** Step 2c (7 Nov 2026): breathing in finer bands (5% of FTP), with breathing rate, breath size and heart rate. */
   breathAtPower?: import('../engine/breathOffset').BreathAtPower[];
+  /** Breathing in 5-beat slices of heart rate (1 Dec 2026): for the rider with no power meter, and a second view for the rider with one. */
+  breathAtHr?: import('../engine/breathOffset').BreathAtHr[];
   /** Part A5 (4 Nov 2026): the highest 30-second mean heart rate of the ride, and the reading it was made with (powerCurves HR_VERSION). */
   hr30?: number;
   hv?: number;

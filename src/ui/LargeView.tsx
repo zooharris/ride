@@ -668,25 +668,25 @@ function Panels({ defs, vals, M, from, to, at, slides, cmp, setCmp, coach, card 
   const periods = defs.map((d, i) => ({ now: meanOver(vals[i], from, to), prev: meanOver(vals[i], prevFrom, prevTo), year: meanOver(vals[i], yFrom, yTo) }));
   const hasPrev = periods.some((p) => p.prev != null), hasYear = periods.some((p) => p.year != null);
   return (
+    // Two rows, always the same places (approved from the mockups, 1 Dec 2026): the wide box on the left and the narrow
+    // on the right, each row one height. "Over this range" and "Against another time" are one table, The numbers, so a
+    // measure is read along one line. With nothing overlaid the second row is not needed, and the Coach takes its place.
     <div class="lv-panels">
       <section class="lv-p">
-        <h3>Over this range</h3>
-        <table class="lv-t small">
-          <thead><tr><th /><th class="r">Low</th><th class="r">High</th><th class="r">Average</th><th class="r">Change</th></tr></thead>
+        <h3>The numbers <em>this range{hasPrev || hasYear ? ', and against another time' : ''}</em></h3>
+        <div class="lv-tw"><table class="lv-t small">
+          <thead><tr><th /><th class="r">Low</th><th class="r">High</th><th class="r">Average</th><th class="r">Change</th>{hasPrev && <th class="r gp">The range before</th>}{hasYear && <th class={`r${hasPrev ? '' : ' gp'}`}>A year ago</th>}</tr></thead>
           <tbody>{defs.map((d, i) => { const s = sums[i]; return <tr key={d.id}><td><LineKey i={i} bars={d.style === 'bars'} /> {d.name}</td>
-            {s ? <><td class="r">{fmtValue(d, s.low, false)}</td><td class="r">{fmtValue(d, s.high, false)}</td><td class="r">{fmtValue(d, s.avg, false)}</td><td class="r">{s.change != null ? signed(d, s.change) : '–'}</td></> : <td class="r faint" colSpan={4}>no values</td>}
+            {s ? <><td class="r">{fmtValue(d, s.low, false)}</td><td class="r">{fmtValue(d, s.high, false)}</td><td class="r"><b>{fmtValue(d, s.avg, false)}</b></td><td class="r">{s.change != null ? signed(d, s.change) : '–'}</td></> : <td class="r faint" colSpan={4}>no values</td>}
+            {hasPrev && <td class="r gp">{fmtValue(d, periods[i].prev, false)}</td>}{hasYear && <td class={`r${hasPrev ? '' : ' gp'}`}>{fmtValue(d, periods[i].year, false)}</td>}
           </tr>; })}</tbody>
-        </table>
-        <p class="faint small lv-foot">Change compares the first {view.cadence === 'week' ? 'week' : 'seven days with a value'} of the range with the last.</p>
+        </table></div>
+        <p class="faint small lv-foot">Change compares the first {view.cadence === 'week' ? 'week' : 'seven days with a value'} of the range with the last.{hasPrev || hasYear ? ` The ${hasPrev && hasYear ? 'two right-hand columns are' : 'right-hand column is'} averages: ${hasPrev ? `the range before is the ${N} days before this range` : ''}${hasPrev && hasYear ? '; ' : ''}${hasYear ? 'a year ago is the same dates a year earlier' : ''}.` : ''}</p>
+        {(periods[0].prev != null || periods[0].year != null) && <div class="lv-row lv-end">
+          {periods[0].prev != null && <button class={`chip sm${cmp.includes('prev') ? ' on' : ''}`} aria-pressed={cmp.includes('prev')} onClick={() => setCmp(cmp.includes('prev') ? cmp.filter((c) => c !== 'prev') : [...cmp, 'prev'])}>Draw the range before</button>}
+          {periods[0].year != null && <button class={`chip sm${cmp.includes('year') ? ' on' : ''}`} aria-pressed={cmp.includes('year')} onClick={() => setCmp(cmp.includes('year') ? cmp.filter((c) => c !== 'year') : [...cmp, 'year'])}>Draw a year ago</button>}
+        </div>}
       </section>
-
-      {other && pr && (
-        <section class="lv-p">
-          <h3>Do they move together?</h3>
-          {defs.length > 2 && <div class="lv-row" style="margin-bottom:6px">{defs.slice(1).map((d, k) => <button key={d.id} class={`chip sm${k === j ? ' on' : ''}`} aria-pressed={k === j} onClick={() => setPairWith(k)}><LineKey i={k + 1} bars={d.style === 'bars'} />{d.name}</button>)}</div>}
-          <Together view={view} other={other} pairs={pr.pairs} cadence={pr.cadence} slide={slides[j] ?? 0} oi={j + 1} />
-        </section>
-      )}
 
       {other && pr && (
         <section class="lv-p">
@@ -695,18 +695,11 @@ function Panels({ defs, vals, M, from, to, at, slides, cmp, setCmp, coach, card 
         </section>
       )}
 
-      {(hasPrev || hasYear) && (
-        <section class="lv-p">
-          <h3>Against another time</h3>
-          <table class="lv-t small">
-            <thead><tr><th /><th class="r">This range</th>{hasPrev && <th class="r">The range before</th>}{hasYear && <th class="r">A year ago</th>}</tr></thead>
-            <tbody>{defs.map((d, i) => <tr key={d.id}><td><LineKey i={i} bars={d.style === 'bars'} /> {d.name}</td><td class="r">{fmtValue(d, periods[i].now, false)}</td>{hasPrev && <td class="r">{fmtValue(d, periods[i].prev, false)}</td>}{hasYear && <td class="r">{fmtValue(d, periods[i].year, false)}</td>}</tr>)}</tbody>
-          </table>
-          <p class="faint small lv-foot">Averages. The range before is the {N} days before this range; a year ago is the same dates a year earlier.</p>
-          <div class="lv-row" style="margin-top:6px">
-            {periods[0].prev != null && <button class={`chip sm${cmp.includes('prev') ? ' on' : ''}`} aria-pressed={cmp.includes('prev')} onClick={() => setCmp(cmp.includes('prev') ? cmp.filter((c) => c !== 'prev') : [...cmp, 'prev'])}>Draw the range before</button>}
-            {periods[0].year != null && <button class={`chip sm${cmp.includes('year') ? ' on' : ''}`} aria-pressed={cmp.includes('year')} onClick={() => setCmp(cmp.includes('year') ? cmp.filter((c) => c !== 'year') : [...cmp, 'year'])}>Draw a year ago</button>}
-          </div>
+      {other && pr && (
+        <section class="lv-p lv-tog">
+          <h3>Do they move together?</h3>
+          {defs.length > 2 && <div class="lv-row" style="margin-bottom:6px">{defs.slice(1).map((d, k) => <button key={d.id} class={`chip sm${k === j ? ' on' : ''}`} aria-pressed={k === j} onClick={() => setPairWith(k)}><LineKey i={k + 1} bars={d.style === 'bars'} />{d.name}</button>)}</div>}
+          <Together view={view} other={other} pairs={pr.pairs} cadence={pr.cadence} slide={slides[j] ?? 0} oi={j + 1} />
         </section>
       )}
 

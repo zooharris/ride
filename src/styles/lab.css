@@ -717,3 +717,23 @@ button.hv-row:hover { background: color-mix(in srgb, var(--ink-3) 10%, transpare
 .ba-read { margin: 0; font-size: 13px; color: var(--ink-2); min-height: 18px; } .ba-read b { color: var(--ink); } .ba-read span { font-weight: 650; }
 
 .lc-acts { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+
+.du-fade { margin: 0 0 8px; font-size: 17px; font-weight: 650; line-height: 1.3; }
+
+/* Breathing thresholds against the zones (1 Dec 2026). */
+.bz { display: grid; gap: 10px; min-width: 0; } .bz-top { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: flex-start; justify-content: space-between; } .bz-top .ba-lead { flex: 1 1 320px; }
+.bz-foot { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 14px 26px; align-items: start; } .bz-say { display: grid; gap: 8px; min-width: 0; } .bz-why { color: var(--ink-2); font-size: 12.5px; }
+@media (max-width: 760px) { .bz-foot { grid-template-columns: minmax(0, 1fr); } }
+
+/* Things you have done more than once, in three numbered steps (1 Dec 2026). */
+.hi-h { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 16.5px; font-weight: 650; } .hi-h > i { font-style: normal; width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: var(--lc-card); font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex: none; } .hi-h em { font-style: normal; font-weight: 400; font-size: 13px; color: var(--ink-2); }
+.hi-step.wait { opacity: .55; }
+.hi-groups { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.hi-group { position: relative; gap: 2px; } .hi-group u { text-decoration: none; font-size: 11px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .hi-group b { font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .hi-group small { font-size: 12.5px; }
+.hi-group.on { background: color-mix(in srgb, var(--lc-gold) 15%, var(--lc-card)); border-color: var(--lc-gold); box-shadow: inset 0 0 0 1px var(--lc-gold); }
+.hi-tag { position: absolute; top: -9px; right: 10px; font-style: normal; background: var(--lc-gold); color: #fff; font-size: 10.5px; font-weight: 700; border-radius: 999px; padding: 2px 9px; letter-spacing: .04em; text-transform: uppercase; }
+.hi-ban { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; background: color-mix(in srgb, var(--lc-thr) 18%, var(--lc-card)); border: 1px solid color-mix(in srgb, var(--lc-thr) 55%, transparent); border-radius: 10px; padding: 9px 12px; font-size: 13px; }
+
+.zn-look { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.bz-foot { grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); } .bz-foot .zn-table td.bz-why, .bz-foot .zn-table th:last-child { white-space: normal; min-width: 120px; }
+@media (max-width: 760px) { .bz-foot { grid-template-columns: minmax(0, 1fr); } }

@@ -35,7 +35,7 @@ export function steadyLine(points: SteadyPoint[]): SteadyLine | undefined {
 
 export const hrOnLine = (l: SteadyLine, watts: number) => l.at0 + l.slope * watts;
 
-export interface BoundaryCheck { name: string; watts: number; set: number; settles?: number; gap?: number; near: number; reading: 'agree' | 'disagree' | 'few' | 'beyond' }
+export interface BoundaryCheck { name: string; watts: number; set: number; settles?: number; gap?: number; near: number; reading: 'agree' | 'disagree' | 'few' | 'beyond'; tentative?: boolean }
 
 /**
  * Each boundary read off the line. `boundaries` are the power boundaries up to threshold with the heart-rate boundary
@@ -48,7 +48,7 @@ export function checkBoundaries(points: SteadyPoint[], line: SteadyLine | undefi
     if (!line) return { name: b.name, watts: b.watts, set: b.hr, near, reading: 'few' as const };
     if (b.watts < line.from * (1 - NEAR) || b.watts > line.to * (1 + NEAR)) return { name: b.name, watts: b.watts, set: b.hr, near, reading: 'beyond' as const };
     const settles = Math.round(hrOnLine(line, b.watts)), gap = settles - Math.round(b.hr);
-    if (near < NEAR_COUNT) return { name: b.name, watts: b.watts, set: b.hr, settles, gap, near, reading: 'few' as const };
-    return { name: b.name, watts: b.watts, set: b.hr, settles, gap, near, reading: Math.abs(gap) > GAP_BEATS ? 'disagree' as const : 'agree' as const };
+    // Judged on what there is (1 Dec 2026); fewer than NEAR_COUNT stretches near the boundary makes it tentative, not unjudged.
+    return { name: b.name, watts: b.watts, set: b.hr, settles, gap, near, tentative: near < NEAR_COUNT, reading: Math.abs(gap) > GAP_BEATS ? 'disagree' as const : 'agree' as const };
   });
 }

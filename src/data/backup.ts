@@ -228,7 +228,9 @@ export async function restoreBackup(text: string, mode: RestoreMode = 'device'):
         });
         return;
       }
-      await db.profile.put(strip(data.profile as never));
+      // The profile is put back as a deliberate change of every number, now: merged number by number with the
+      // rider's other devices (see profileMerge), the backup's numbers are then the latest of each, and win.
+      await db.profile.put({ ...(strip(data.profile as never) as object), changed: { '*': new Date().toISOString() } } as never);
       await db.settings.bulkPut((data.settings as never[]).map(strip));
       if (keptSecrets.length) await untracked(() => db.settings.bulkPut(keptSecrets));
       // Plans, sessions and workouts are marked as restored: that is the one thing that brings back a

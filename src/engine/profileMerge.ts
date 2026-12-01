@@ -45,8 +45,11 @@ export function mergeProfile<T extends Stamped>(mine: T, theirs: T): { merged: T
   const rest = [at(mine, REST + REST), at(theirs, REST + REST)].sort()[0] ?? '';       // the older of the two whole-record times
   for (const k of keysOf(mine, theirs)) {
     const am = at(mine, k), ath = at(theirs, k);
-    // The later change wins; at the same instant, a fixed rule both devices reach alike.
-    const takeTheirs = ath > am || (ath === am && !same(m[k], t[k]) && JSON.stringify(t[k] ?? null) > JSON.stringify(m[k] ?? null));
+    // The later change wins. With the same time on both and different values, one side changed the number without
+    // stamping it: a version of the app from before numbers carried times. Its record was then written later as a
+    // whole, so the record written later is taken; and failing that, a fixed rule both devices reach alike.
+    const whole = (theirs.updatedAt ?? '') === (mine.updatedAt ?? '') ? JSON.stringify(t[k] ?? null) > JSON.stringify(m[k] ?? null) : (theirs.updatedAt ?? '') > (mine.updatedAt ?? '');
+    const takeTheirs = ath > am || (ath === am && !same(m[k], t[k]) && whole);
     const v = takeTheirs ? t[k] : m[k];
     if (v !== undefined) out[k] = v;
     const stamp = takeTheirs ? ath : am;

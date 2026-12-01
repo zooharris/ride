@@ -55,4 +55,13 @@ describe('the profile, merged number by number (1 Dec 2026)', () => {
     const again = stampChanges(once, { ...once }, '2026-11-11T00:00:00.000Z');
     expect(again).toEqual(once.changed);
   });
+
+  it('a change made by an older version of the app, which stamps nothing, is still taken: its record was written later', () => {
+    const old: P = { ...base, updatedAt: '2026-11-01T00:00:00.000Z' };
+    const here = save(old, { ...old, hoursPerWeek: 9 }, '2026-12-01T10:00:00.000Z');
+    // An older version receives that record, then changes the FTP: the times ride along untouched, the record is stamped later.
+    const older: P = { ...here, ftp: 250, updatedAt: '2026-12-01T12:00:00.000Z' };
+    expect(mergeProfile(here, older)).toMatchObject({ merged: { ftp: 250, hoursPerWeek: 9 }, changedHere: true, localNewer: false });
+    expect(mergeProfile(older, here)).toMatchObject({ merged: { ftp: 250, hoursPerWeek: 9 }, changedHere: false });
+  });
 });

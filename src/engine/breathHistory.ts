@@ -75,8 +75,8 @@ function weightedMedian(pairs: Array<{ v: number; w: number }>): number | undefi
 }
 
 /** The bands of today's FTP, joined across rides. */
-export function historyBands(rides: HistoryRide[], ftp: number, today: string): { bands: HistoryBand[]; rides: number; minutes: number } {
-  const from = addDays(today, -NORMAL_DAYS);
+export function historyBands(rides: HistoryRide[], ftp: number, today: string, since?: string): { bands: HistoryBand[]; rides: number; minutes: number } {
+  const from = since ?? addDays(today, -NORMAL_DAYS);
   const used = rides.filter((r) => r.date >= from && r.date <= today && r.breathAtPower?.length);
   const acc = FINE_BANDS.map(() => ({ s: 0, rides: new Set<string>(), perRide: [] as number[], ve: [] as Array<{ v: number; w: number }>, br: [] as Array<{ v: number; w: number }>, tv: [] as Array<{ v: number; w: number }>, hr: [] as Array<{ v: number; w: number }> }));
   let total = 0;

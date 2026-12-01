@@ -14,6 +14,11 @@ import type { Zone } from './zones';
 
 export type MeasureGroup = 'Training' | 'Body' | 'Riding' | 'Breathing';
 export const MEASURE_GROUPS: MeasureGroup[] = ['Training', 'Body', 'Riding', 'Breathing'];
+/**
+ * The measures read from a morning's numbers. A morning the rider set aside ("today's wellness numbers are not real
+ * measurements") is left out of exactly these, so only their charts offer to mark those mornings.
+ */
+export const MORNING_MEASURES = new Set(['hrv', 'restingHr', 'sleep', 'sleepScore', 'sleepingHr', 'respiration', 'spo2', 'deviceReadiness', 'readiness']);
 export type Cadence = 'day' | 'week';
 /** How a measure is drawn on its own: a line, a bar per day or week, or a dot per ride joined by its average. */
 export type MeasureStyle = 'line' | 'bars' | 'dots';

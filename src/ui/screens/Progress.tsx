@@ -349,7 +349,7 @@ function PCard({ id, title, explain, readout, aside, children, coach, foot, big 
     <section class="pc" id={`${id}-card`}>
       <div class="pc-head">
         <h2>{title}</h2>
-        {explain && <button ref={btn} class="pc-i" aria-label={`What ${title.toLowerCase()} shows`} aria-expanded={open} aria-controls={`${id}-explain`} onClick={() => info.set(open ? null : id)}>i</button>}
+        {explain && <button ref={btn} class="lnk pc-how" aria-expanded={open} aria-controls={`${id}-explain`} onClick={() => info.set(open ? null : id)}>How to read this {open ? '‹' : '›'}</button>}
         {aside && <div class="pc-aside">{aside}</div>}
         {canBig && <button class="pc-big" aria-label={`Open ${title.toLowerCase()} large`} title="Open large" onClick={() => bigApi.open({ id: big!, card: id })}><BigIcon /></button>}
       </div>

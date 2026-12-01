@@ -134,8 +134,13 @@ function costLine(curves: PowerCurve[], now: [string, string], before: [string, 
   return out;
 }
 
-function lastLine(curves: PowerCurve[], now: [string, string], before: [string, string]): ImprovedLine {
-  const set = (p: [string, string]): Sample[] => curves.filter((c) => within(c.date, p[0], p[1]) && (c.late?.b20 ?? 0) > 0 && (c.late?.a20 ?? 0) > 0).map((c) => ({ v: (c.late!.a20! / c.late!.b20!) * 100, id: c.id, date: c.date }));
+/**
+ * Late power as a share of fresh power, this period against the one before, at 20 minutes (the "How you last" line) or
+ * at 5 (the Durability page, which reads both with the one rule so the two pages never disagree).
+ */
+export function lateLine(curves: Array<{ id: string; date: string; late?: { b5?: number; a5?: number; b20?: number; a20?: number } }>, now: [string, string], before: [string, string], effort: 300 | 1200 = 1200): ImprovedLine {
+  const fresh = (c: { late?: { b5?: number; b20?: number } }) => (effort === 300 ? c.late?.b5 : c.late?.b20) ?? 0, late = (c: { late?: { a5?: number; a20?: number } }) => (effort === 300 ? c.late?.a5 : c.late?.a20) ?? 0;
+  const set = (p: [string, string]): Sample[] => curves.filter((c) => within(c.date, p[0], p[1]) && fresh(c) > 0 && late(c) > 0).map((c) => ({ v: (late(c) / fresh(c)) * 100, id: c.id, date: c.date }));
   const b = set(before), n = set(now);
   const out: ImprovedLine = { key: 'last', reading: 'few', nBefore: b.length, nNow: n.length, samplesBefore: b, samplesNow: n, rideIds: [...n].sort((x, y) => y.date.localeCompare(x.date)).map((s) => s.id) };
   if (b.length < IMPROVED.minLong || n.length < IMPROVED.minLong) return out;
@@ -175,7 +180,7 @@ export function improved(rides: Ride[], curves: PowerCurve[], links: Map<string,
   const before = periodBefore(from, to);
   const comparable = before.to >= earliest;
   const n: [string, string] = [from, to], b: [string, string] = [before.from, before.to];
-  const lines = [powerLine(curves, n, b), costLine(curves, n, b), lastLine(curves, n, b), repeatLine(rides, links, n, b)];
+  const lines = [powerLine(curves, n, b), costLine(curves, n, b), lateLine(curves, n, b), repeatLine(rides, links, n, b)];
   if (!comparable) for (const l of lines) l.reading = 'few';
   const judged = lines.filter((l) => l.reading !== 'few');
   const ups = judged.filter((l) => l.reading === 'up' || l.reading === 'mixed').length;

@@ -1750,6 +1750,7 @@ body {
 .pc { display: flex; flex-direction: column; min-width: 0; min-height: 0; flex: 1; scroll-margin-top: 16px; }
 .pc-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 6px; min-height: 28px; position: relative; }
 .pc-head h2 { font-size: 15px; margin: 0; letter-spacing: 0; }
+.pc-how { font-size: 12.5px; }
 .pc-i { width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--line-2); background: transparent; color: var(--ink-3); font: italic 600 12px/1 Georgia, serif; cursor: pointer; padding: 0; flex: none; }
 .pc-i[aria-expanded="true"] { background: color-mix(in srgb, var(--accent) 13%, var(--bg-2)); color: var(--sel-ink); border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
 .pc-aside { margin-left: auto; display: flex; gap: 6px; align-items: center; }

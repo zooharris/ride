@@ -273,14 +273,14 @@ svg .lc-day { cursor: pointer; }
 :root {
   --lc-gold: #F5A524; --lc-violet: #A78BFA; --lc-good: #3DD68C; --lc-watch: #FF8A65;
   --lc-rec: #7C8798; --lc-end: #3B9BFF; --lc-tempo: #2FD08A; --lc-thr: #FFD23F; --lc-vo2: #FF8A1E; --lc-sprint: #FF4D6D;
-  --lc-cyan: #4FD8E8; --lc-purple: #B07CF5; --lc-sleep: #7C8CF8; --lc-balanced: #6E8BB8; --lc-grey: #8A93A6; --lc-grey2: #4A5364; --lc-bar: #C9D1DE;
+  --lc-hrline: #FF4D73; --lc-air: #22D3BF; --lc-cyan: #4FD8E8; --lc-purple: #B07CF5; --lc-sleep: #7C8CF8; --lc-balanced: #6E8BB8; --lc-grey: #8A93A6; --lc-grey2: #4A5364; --lc-bar: #C9D1DE;
   --lc-panel: radial-gradient(1100px 520px at 12% -10%, rgba(59, 155, 255, .10), transparent 60%), linear-gradient(180deg, #10151C, #0B0F15);
   --lc-card: #151A22; --lc-edge: #262D3A; --lc-glow: 1;
 }
 :root[data-theme="light"] {
   --lc-gold: #B26E00; --lc-violet: #6D4FD6; --lc-good: #1A8A52; --lc-watch: #D4552B;
   --lc-rec: #7B8798; --lc-end: #1F6FE0; --lc-tempo: #1F9D5C; --lc-thr: #C9931A; --lc-vo2: #E6730A; --lc-sprint: #D63A57;
-  --lc-cyan: #0E8FA3; --lc-purple: #8E5BE0; --lc-sleep: #5562D8; --lc-balanced: #5C78A8; --lc-grey: #6B7483; --lc-grey2: #A9B1BD; --lc-bar: #5F6775;
+  --lc-hrline: #E11D48; --lc-air: #0A9B8A; --lc-cyan: #0E8FA3; --lc-purple: #8E5BE0; --lc-sleep: #5562D8; --lc-balanced: #5C78A8; --lc-grey: #6B7483; --lc-grey2: #A9B1BD; --lc-bar: #5F6775;
   --lc-panel: radial-gradient(1100px 520px at 12% -10%, rgba(31, 111, 224, .08), transparent 60%), linear-gradient(180deg, #FFFFFF, #F6F8FB);
   --lc-card: #FFFFFF; --lc-edge: #D7DBE2;
 }
@@ -288,7 +288,7 @@ svg .lc-day { cursor: pointer; }
   :root:not([data-theme="dark"]) {
     --lc-gold: #B26E00; --lc-violet: #6D4FD6; --lc-good: #1A8A52; --lc-watch: #D4552B;
     --lc-rec: #7B8798; --lc-end: #1F6FE0; --lc-tempo: #1F9D5C; --lc-thr: #C9931A; --lc-vo2: #E6730A; --lc-sprint: #D63A57;
-    --lc-cyan: #0E8FA3; --lc-purple: #8E5BE0; --lc-sleep: #5562D8; --lc-balanced: #5C78A8; --lc-grey: #6B7483; --lc-grey2: #A9B1BD; --lc-bar: #5F6775;
+    --lc-hrline: #E11D48; --lc-air: #0A9B8A; --lc-cyan: #0E8FA3; --lc-purple: #8E5BE0; --lc-sleep: #5562D8; --lc-balanced: #5C78A8; --lc-grey: #6B7483; --lc-grey2: #A9B1BD; --lc-bar: #5F6775;
     --lc-panel: radial-gradient(1100px 520px at 12% -10%, rgba(31, 111, 224, .08), transparent 60%), linear-gradient(180deg, #FFFFFF, #F6F8FB);
     --lc-card: #FFFFFF; --lc-edge: #D7DBE2;
   }
@@ -655,12 +655,14 @@ button.hv-row:hover { background: color-mix(in srgb, var(--ink-3) 10%, transpare
 .hv-n.all { grid-column: span 4; }
 .hv-c { text-align: left; white-space: nowrap; }
 .hv-why { display: block; font-weight: 400; font-size: 12px; color: var(--ink-2); margin-top: 6px; line-height: 1.35; }
-.hv-chip { display: inline-block; padding: 5px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 650; white-space: nowrap; background: color-mix(in srgb, var(--ink-3) 16%, transparent); color: var(--ink-2); }
+.hv-chip { display: inline-block; min-width: 84px; box-sizing: border-box; text-align: center; padding: 5px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 650; white-space: nowrap; background: color-mix(in srgb, var(--ink-3) 16%, transparent); color: var(--ink-2); }
 .hv-chip.up { background: color-mix(in srgb, var(--lc-good) 18%, transparent); color: var(--lc-good); }
 .hv-chip.down { background: color-mix(in srgb, var(--lc-watch) 18%, transparent); color: var(--lc-watch); }
 .hv-chip.mixed { background: color-mix(in srgb, var(--lc-gold) 18%, transparent); color: var(--lc-gold); }
 .hv-chip.few { background: none; border: 1px dashed var(--ink-3); }
-.hv-mini { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 7px; } .hv-mini span { font-size: 11.5px; font-weight: 400; padding: 3px 8px; border-radius: 7px; background: color-mix(in srgb, var(--ink-3) 12%, transparent); color: var(--ink-2); white-space: nowrap; } .hv-mini b { font-weight: 650; color: var(--ink); }
+.hv-mini { display: flex; gap: 2px; flex-wrap: wrap; margin-top: 7px; } .hv-mini button { font: inherit; font-size: 12px; font-weight: 500; padding: 3px 8px; border: 0; border-radius: 7px; background: none; color: var(--ink-2); white-space: nowrap; cursor: pointer; } .hv-mini b { font-weight: 500; color: var(--ink); } .hv-mini button.on { background: color-mix(in srgb, var(--lc-gold) 26%, transparent); color: var(--ink); } .hv-mini button:hover { background: color-mix(in srgb, var(--ink-3) 14%, transparent); } .hv-mini button.on:hover { background: color-mix(in srgb, var(--lc-gold) 32%, transparent); }
+.hv-under { grid-column: 1 / -1; display: flex; justify-content: flex-end; padding: 0 6px 8px; border-radius: 0 0 10px 10px; min-width: 0; } .hv-under .hv-mini { margin-top: 0; justify-content: flex-end; } .hv-under.on { background: color-mix(in srgb, var(--lc-gold) 13%, transparent); }
+.hv-row.has { padding-bottom: 6px; } .hv-row.has.on { border-radius: 10px 10px 0 0; }
 .hv-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; border: 1px solid var(--lc-edge); border-radius: 14px; padding: 14px; }
 .hv-hh { display: flex; justify-content: space-between; align-items: center; gap: 8px; } .hv-hh > b { font-size: 17px; font-weight: 650; }
 .hv-key { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--ink-2); } .hv-key i { display: inline-block; width: 18px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
@@ -694,3 +696,20 @@ button.hv-row:hover { background: color-mix(in srgb, var(--ink-3) 10%, transpare
   .hv-side { padding: 8px 12px; gap: 4px; } .hv-hh > b { font-size: 15px; } .hv-keynote { display: none; } .hv-key { font-size: 11px; }
   .hv-read { padding: 5px 10px; } .hv-read b { font-size: 13.5px; } .hv-read span { display: none; } .hv-side .hv-btns { display: none; }
 }
+
+/* Durability (1 Dec 2026): the dial and what it says, the controls, and fresh against late by length. */
+.du-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; margin-bottom: 10px; }
+.du-dials { display: flex; gap: 6px; flex: 0 0 auto; }
+.du-say { flex: 1 1 260px; min-width: 0; display: grid; gap: 6px; } .du-say > b { font-size: 19px; font-weight: 650; line-height: 1.25; } .du-say > span { font-size: 13px; color: var(--ink-2); line-height: 1.45; } .du-say > span b { color: var(--ink); }
+.du-ctl { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 4px 0 10px; }
+.du-bar { cursor: pointer; outline: none; } .du-bar:focus-visible rect:nth-child(2) { stroke: var(--ink); stroke-width: 2; }
+.du-len { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 14px 24px; align-items: center; }
+.du-table { border-collapse: collapse; width: 100%; font-size: 13.5px; } .du-table th { text-align: right; font-size: 11.5px; font-weight: 600; color: var(--ink-2); padding: 4px 6px; } .du-table th:first-child, .du-table td:first-child { text-align: left; } .du-table td { padding: 7px 6px; border-top: 1px solid var(--lc-edge); text-align: right; white-space: nowrap; }
+@media (max-width: 700px) { .du-len { grid-template-columns: minmax(0, 1fr); } .du-dial { width: 132px; height: 124px; } }
+
+/* Breathing across power (1 Dec 2026). The two lines are bright and unlike each other; each scale's name and numbers take its line's color. */
+.ba { display: grid; gap: 8px; min-width: 0; } .ba-lead { margin: 0; font-size: 17px; font-weight: 650; line-height: 1.3; }
+.ba-key { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: var(--ink-2); } .ba-key i { display: inline-block; width: 18px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; } .ba-key i.dash { height: 0; border-top: 2px dashed var(--ink); background: none; }
+.ba-ax { font: 650 11.5px var(--font); fill: var(--ink-2); } .ba-ax.ba-h, .sc-num.ba-h { fill: var(--lc-hrline); font-weight: 650; } .ba-ax.ba-v, .sc-num.ba-v { fill: var(--lc-air); font-weight: 650; }
+.ba-zn { font: 650 11.5px var(--font); fill: var(--ink); } .ba-pt { cursor: pointer; outline: none; }
+.ba-read { margin: 0; font-size: 13px; color: var(--ink-2); min-height: 18px; } .ba-read b { color: var(--ink); } .ba-read span { font-weight: 650; }

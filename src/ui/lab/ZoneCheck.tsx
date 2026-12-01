@@ -9,6 +9,7 @@ import { useMemo, useState } from 'preact/hooks';
 import { useWidth } from '../useWidth';
 import { STEADY } from '../../engine/rideDetail';
 import { EARLY_SECONDS, GAP_BEATS, LINE_MIN, NEAR_COUNT, checkBoundaries, hrOnLine, steadyLine, type SteadyPoint } from '../../engine/zoneCheck';
+import { BandAcross } from './ZoneBands';
 import { C, HZC } from './look';
 import { short } from './util';
 
@@ -96,8 +97,8 @@ export function ZoneCheck({ points, ridingSeconds, rides, boundaries, hrTops, ft
           <div ref={ref} class="sc">
             <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Your settled heart rate against the power held, one point for each steady stretch, with your zone boundaries">
               {edges.slice(0, -1).map((lo, k) => { const hi = edges[k + 1], z = zoneAt((lo + hi) / 2); return <g key={k}>
-                <rect x={padL} width={W - padL - padR} y={Y(hi)} height={Math.max(0, Y(lo) - Y(hi))} fill={HZC[Math.min(HZC.length - 1, z)]} opacity="0.13" />
-                {Y(lo) - Y(hi) > 15 && <text class="sc-num" x={narrow ? W - padR - 5 : padL + 6} y={Y(hi) + 12} text-anchor={narrow ? 'end' : 'start'} style={`fill:${HZC[Math.min(HZC.length - 1, z)]};font-weight:600`}>Heart Z{z + 1}</text>}
+                <BandAcross left={padL} right={W - padL - padR + padL} y0={Y(lo)} y1={Y(hi)} color={HZC[Math.min(HZC.length - 1, z)]} first={k === 0} />
+                {Y(lo) - Y(hi) > 15 && <text class="sc-num" x={narrow ? W - padR - 5 : padL + 12} y={Y(hi) + 12} text-anchor={narrow ? 'end' : 'start'} style={`fill:${HZC[Math.min(HZC.length - 1, z)]};font-weight:600`}>Heart Z{z + 1}</text>}
               </g>; })}
               {top < x1 && <g><rect x={X(top)} width={Math.max(0, W - padR - X(top))} y={padT} height={H - padT - padB} fill="var(--ink-3)" opacity="0.10" />
 </g>}

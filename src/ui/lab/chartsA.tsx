@@ -4,13 +4,13 @@ import { CURVE_LABELS, CURVE_SECONDS, bestCurve, dailyLoad } from '../../engine/
 import { DURABILITY_MIN_RIDES, durability } from '../../engine/progressMore';
 import { boardRow, recordLines } from '../../engine/recordBoard';
 import { RecordsPage, recordValue } from './Records';
+import { DurabilityPage, HOLDS } from './Durability';
 import { fitCp, FIT_SECONDS } from '../../engine/cpFit';
 import { formZone, FORM_EDGES, FORM_ZONES } from '../../engine/formZones';
 import { hasPowerHistory } from '../../engine/hrRecords';
 import { periodBefore, PERIOD_LABEL } from '../../engine/lab';
 import { RAMP_WISE, weeklyGain } from '../../engine/labMore';
 import { knownFtp } from '../../engine/known';
-import { go } from '../router';
 import { findWorkout } from '../store';
 import { weekStart } from '../derived';
 import { plannedTss, projectFitness } from '../week';
@@ -19,7 +19,7 @@ import { ChartShell, Kv, Legend, Pill, Scope, type Series } from './Scope';
 import { C, FORM_C } from './look';
 import type { LabChart } from './types';
 import type { LabData } from './useLab';
-import { Mini, dayN, dayTicks, longDay, median, plural, sample, sg, short } from './util';
+import { Mini, dayN, dayTicks, longDay, plural, sample, sg, short } from './util';
 
 const periodWords = (L: LabData) => (L.period === 'custom' ? 'these dates' : L.period === 'plan' ? 'this plan' : L.period === 'all' ? 'all your history' : `these ${PERIOD_LABEL[L.period]}`);
 const formColor = (tsb: number) => FORM_C[FORM_ZONES.indexOf(formZone(tsb))];
@@ -84,7 +84,7 @@ function FitnessPage({ L }: { L: LabData }) {
           { name: future ? 'Planned stress that day' : 'Training stress that day', value: `${Math.round(future ? ahead.tss.get(f.date) ?? 0 : day?.tss ?? 0)} TSS`, color: C.bar, kind: 'block' },
           { name: 'Fitness gained in the 7 days to it', value: wk ? sg(f.ctl - wk.ctl, 1) : '–' },
         ]} />
-        {!future && (day?.names.length ? <p>{day.names.join(', ')}</p> : <p>Nothing recorded that day.</p>)}
+        {!future && (day?.names.length ? <p>{day.names.join(', ')} · <a href={`#/calendar?d=${f.date}`}>Open this day on the calendar ›</a></p> : <p>Nothing recorded that day.</p>)}
         <hr /><p>Highest fitness in this period: {Math.round(peak.ctl)}, on {short(peak.date)}. Lowest: {Math.round(low.ctl)}, on {short(low.date)}.</p>
       </>}
       legend={<Legend items={[{ name: 'Fitness', color: C.gold }, { name: 'Fatigue', color: C.violet }, { name: 'Training stress each day (right-hand scale)', color: C.bar, kind: 'block' }, ...(proj.length ? [{ name: 'If the plan is ridden', color: C.gold, dash: '6 5' }] : []), ...FORM_ZONES.map((q, k) => ({ name: q.name, color: FORM_C[k], kind: 'block' as const })).reverse()]} />}
@@ -100,7 +100,7 @@ function FitnessPage({ L }: { L: LabData }) {
       question={{ id: 'fitter', ask: 'Am I getting fitter?' }}
     >
       <Scope title="Fitness and fatigue" label="Fitness and fatigue, with each day’s training stress behind" x0={0} x1={x1} xTicks={ticks} series={top} y2Unit="TSS" yMin={0} y2Min={0} rules={todayRule}
-        snap={all.map((p) => x(p.date))} at={at} onAt={setAt} onPick={(v) => { const d = addDays(L.from, v); if (load.get(d)?.names.length) go(`calendar?d=${d}`); }} />
+        snap={all.map((p) => x(p.date))} at={at} onAt={setAt} />
       <Scope title="Form" label="Form, colored by its named band" height={170} x0={0} x1={x1} xTicks={ticks} yMin={fLo} yMax={fHi}
         series={[{ name: 'Form', kind: 'line', pts: s.map((p) => [x(p.date), p.tsb]), color: C.white, width: 2.2, colorAt: (y) => formColor(y) }, ...(proj.length ? [{ name: 'Form, if the plan is ridden', kind: 'line' as const, pts: join('tsb'), color: C.grey, width: 1.6, dash: '5 4' }] : [])]}
         bands={[{ y0: fLo, y1: FORM_EDGES.much, color: FORM_C[0], label: 'Too much', opacity: 0.13 }, { y0: FORM_EDGES.much, y1: FORM_EDGES.building, color: FORM_C[1], label: 'Building', opacity: 0.11 }, { y0: FORM_EDGES.building, y1: FORM_EDGES.fresh, color: FORM_C[2], label: 'Balanced', opacity: 0.12 }, { y0: FORM_EDGES.fresh, y1: fHi, color: FORM_C[3], label: 'Fresh', opacity: 0.12 }]}
@@ -272,49 +272,6 @@ export const recordsChart: LabChart = {
 
 // ---------- durability ----------
 
-function DurabilityPage({ L }: { L: LabData }) {
-  const [at, setAt] = useState<number | null>(null);
-  const [effort, setEffort] = useState<300 | 1200>(1200);
-  const pb = periodBefore(L.from, L.to);
-  const d = useMemo(() => durability(L.curves, L.from, L.to, effort, pb.from), [L.curves, L.from, L.to, effort]);
-  const x = (day: string) => dayN(L.from, day);
-  const held = d.rides.map((r) => ({ ...r, share: r.after / r.before * 100 }));
-  const mid = held.length ? median(held.map((r) => r.share)) : 0;
-  const r = at != null ? held.find((h) => x(h.date) === at) : held[held.length - 1];
-  const ride = r ? L.rides.find((q) => q.id === r.id) : undefined;
-  const len = effort === 300 ? '5-minute' : '20-minute';
-  const kj = L.profile.ftp > 0 ? Math.round(L.profile.ftp * 3.6) : 0;
-  return (
-    <ChartShell
-      context={<>Durability · {periodWords(L)}</>}
-      lead={held.length >= DURABILITY_MIN_RIDES ? <>Late in a ride you hold <b>{Math.round(mid)}%</b> of your fresh {len} power: the middle of {plural(held.length, 'ride')} in {periodWords(L)}.{d.fadeBefore != null && d.fade != null ? ` Best against best, the fade is ${d.fade}%; in the period before it was ${d.fadeBefore}%.` : ''}</>
-        : <>Durability compares your best {len} effort late in a ride with your best before it. {held.length ? `There ${held.length === 1 ? 'is' : 'are'} ${plural(held.length, 'such ride')} in ${periodWords(L)}; a headline figure needs ${DURABILITY_MIN_RIDES}.` : `No ride in ${periodWords(L)} went that far with a ${len} effort on both sides.`}</>}
-      readout={r ? <>
-        <div class="lc-when">{longDay(r.date)}</div>
-        <div class="lc-big">{Math.round(r.share)}% <small>held late</small></div>
-        <Kv rows={[{ name: `Best ${len}, fresh`, value: `${r.before} W`, color: C.grey, kind: 'ring' }, { name: `Best ${len}, late`, value: `${r.after} W`, color: C.gold, kind: 'dot' }]} />
-        {ride && <p><a href={`#/rides/${ride.id}`}>{ride.name}</a></p>}
-      </> : <p>Nothing to read out yet.</p>}
-      legend={<>
-        <Legend items={[{ name: `Best ${len}, late in the ride`, color: C.gold, kind: 'dot' }, { name: 'Fresh, earlier the same ride', color: C.grey, kind: 'ring' }]} />
-        <div class="seg lc-seg" role="radiogroup" aria-label="Length of effort"><button role="radio" aria-checked={effort === 300} class={effort === 300 ? 'on' : ''} onClick={() => setEffort(300)}>5 minutes</button><button role="radio" aria-checked={effort === 1200} class={effort === 1200 ? 'on' : ''} onClick={() => setEffort(1200)}>20 minutes</button></div>
-      </>}
-      how={<>Each ride that went long enough is a pair of points joined top to bottom: the ring is your best {len} power while fresh, the filled point your best after {kj ? `${kj} kJ of work, an hour’s worth at your FTP` : 'an hour’s worth of work at your FTP'}. The shorter the drop between them, the less you fade.</>}
-      plain={<>A rider who holds nine-tenths or more of their fresh power late in a ride fades very little. This counts only rides where you made a hard {len} effort both early and late, so easy long rides do not appear.</>}
-      table={{ name: `Durability ${len} ${L.from} to ${L.to}`, head: ['Date', 'Fresh (W)', 'Late (W)', 'Held (%)'], rows: held.map((h) => [h.date, h.before, h.after, h.share.toFixed(0)]).reverse() }}
-      question={{ id: 'profile', ask: 'What am I good at, and what holds me back?' }}
-    >
-      <Scope label={`Best ${len} power fresh and late, ride by ride`} x0={0} x1={dayN(L.from, L.to)} xTicks={dayTicks(L.from, L.to)} yUnit="W"
-        series={[
-          ...held.map((h) => ({ name: '', kind: 'raw' as const, pts: [[x(h.date), h.before], [x(h.date), h.after]] as Array<[number, number]>, color: C.grey })),
-          { name: 'Fresh', kind: 'dots', pts: held.map((h) => [x(h.date), h.before]), color: C.grey, hollow: true, width: 3.4 },
-          { name: 'Late', kind: 'dots', pts: held.map((h) => [x(h.date), h.after]), color: C.gold, width: 4, colorAt: (y, xx) => { const h = held.find((q) => x(q.date) === xx); return h && h.share >= 90 ? C.good : C.gold; } },
-        ]}
-        snap={held.map((h) => x(h.date))} at={at} onAt={(v) => { if (v != null) setAt(v); }} onPick={() => { if (r) go(`rides/${r.id}`); }} />
-    </ChartShell>
-  );
-}
-
 export const durabilityChart: LabChart = {
   id: 'durability', name: 'Durability', about: 'How well your power holds late in a ride.', question: 'profile', words: 'fatigue resistance fade late stamina',
   ready: (L) => {
@@ -326,7 +283,7 @@ export const durabilityChart: LabChart = {
     const d = durability(L.curves, L.from, L.to, 1200), d5 = durability(L.curves, L.from, L.to, 300);
     const use = d.rides.length >= d5.rides.length ? d : d5;
     const shares = use.rides.map((r) => r.after / r.before * 100);
-    return { mini: <Mini label="Share of fresh power held late, ride by ride" bars={{ vals: shares, colors: shares.map((v) => (v >= 90 ? C.good : C.gold)) }} />, figure: shares.length ? `${Math.round(median(shares))}%` : undefined, label: shares.length ? `of fresh ${use.effort === 300 ? '5' : '20'}-minute power held late · ${plural(shares.length, 'ride')}` : 'no such rides in this period' };
+    return { mini: <Mini label="Share of fresh power held late, ride by ride" bars={{ vals: shares, colors: shares.map((v) => (v >= HOLDS ? C.good : v >= HOLDS - 10 ? C.gold : C.watch)) }} />, figure: shares.length ? `${Math.round(shares.reduce((a, b) => a + b, 0) / shares.length)}%` : undefined, label: shares.length ? `of fresh ${use.effort === 300 ? '5' : '20'}-minute power held late · ${plural(shares.length, 'ride')}` : 'no such rides in this period' };
   },
   Page: DurabilityPage,
 };

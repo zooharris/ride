@@ -10,6 +10,7 @@ import { cachedRecording, corrected, recordingOf } from '../../sync/ownService';
 import { fetchPowerStream } from '../../sync/intervals';
 import { credentials } from '../../sync/syncService';
 import { weekStart } from '../derived';
+import { BreathAcrossChart } from './BreathAcross';
 import { C, HZC } from './look';
 import { differences, firstPair, improvement, improvementWords, nominees, pairKind, repeatGroups, sortedFor, workoutLinks, type RepeatGroup } from '../../engine/compareRides';
 import { findWorkout } from '../store';
@@ -185,11 +186,12 @@ function BreathPage({ L }: { L: LabData }) {
           { name: 'Second threshold', value: val('vt2') != null ? `${Math.round(val('vt2')!)} W` : '–' },
         ]} />
       </> : null}
-      how={<>{vt1.length || vt2.length ? 'The first plot marks each test that read your breathing thresholds: the power where breathing first quickens, and the power where it runs away. ' : ''}The {vt1.length || vt2.length ? 'second' : 'first'} plot is one point for each ride with a breathing sensor: the air you breathed each minute while riding at 55 to 75% of FTP, and beneath it how many breaths a minute that took.</>}
+      how={<><b>The first chart runs across power, not time.</b> Each dot is the middle of your steady riding at that power, from every ride with the strap in the period: the red line is your heart rate (left scale), the green line the air you breathed each minute (right scale). The colored bands behind are your power zones, named along the foot. Each upright dashed line is a breathing threshold you have set, drawn at the power where your air line reaches it, so you can see which zone it falls in. Where the air line bends upward is what the thresholds mark. <b>Beneath it,</b> the plots run across time. {vt1.length || vt2.length ? 'The first plot marks each test that read your breathing thresholds: the power where breathing first quickens, and the power where it runs away. ' : ''}The {vt1.length || vt2.length ? 'second' : 'first'} plot is one point for each ride with a breathing sensor: the air you breathed each minute while riding at 55 to 75% of FTP, and beneath it how many breaths a minute that took.</>}
       plain={<>Thresholds moving up mean you can ride harder before breathing becomes the limit. Less air for the same endurance power, over weeks, is a sign of a growing aerobic base. A ride needs five minutes at endurance power to give a point.</>}
       table={{ name: `Breathing ${L.from} to ${L.to}`, head: ['Date', 'Air at endurance power (L/min)', 'Breaths a minute', 'First threshold (W)', 'Second threshold (W)'], rows: snaps.map((k) => { const dd = addDays(L.from, k); const v = (id: string, n = 1) => M.values(id).get(dd)?.toFixed(n) ?? ''; return [dd, v('veEndurance'), v('breath'), v('vt1', 0), v('vt2', 0)]; }).reverse() }}
       question={{ id: 'fitter', ask: 'Am I getting fitter?' }}
     >
+      <BreathAcrossChart L={L} />
       {(vt1.length > 0 || vt2.length > 0) && <div><h3 class="lc-sub">Both thresholds <em>each test that read them</em></h3>
         <Scope label="Breathing thresholds, each test" height={190} x0={0} x1={dayN(L.from, L.to)} xTicks={ticks} yUnit="W"
           series={[{ name: 'Second', kind: 'step', pts: vt2.map(([dd, v]) => [x(dd), v]), color: C.sprint, width: 1.8 }, { name: 'First', kind: 'step', pts: vt1.map(([dd, v]) => [x(dd), v]), color: C.end, width: 1.8 },

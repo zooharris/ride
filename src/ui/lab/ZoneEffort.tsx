@@ -11,6 +11,7 @@ import { useWidth } from '../useWidth';
 import { STEADY, STEADY_TRACE } from '../../engine/rideDetail';
 import { EARLY_SECONDS, GAP_BEATS, NEAR_COUNT } from '../../engine/zoneCheck';
 import { CURVE_MIN, placeWords, zoneEfforts, type SteadyEffort, type ZoneEffort as Z } from '../../engine/zoneEffort';
+import { BandAcross } from './ZoneBands';
 import { C, HZC } from './look';
 
 export interface ZoneEffortProps {
@@ -102,8 +103,7 @@ export function ZoneEffort({ efforts, powerTops, hrTops, ftp, ridingSeconds, lab
             <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Your average steady effort in each power zone: power steps up, and your average heart rate rises and levels off on each step, drawn over your heart-rate zones">
               <defs><pattern id="ze-hat" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="8" fill="var(--ink-3)" opacity="0.22" /></pattern></defs>
               {edges.slice(0, -1).map((a, k) => { const b = edges[k + 1], z = Math.min(HZC.length - 1, hzAt((a + b) / 2)); return <g key={k}>
-                <rect x={ax} width={W - ax} y={Y(b)} height={Math.max(0, Y(a) - Y(b))} fill={HZC[z]} opacity="0.24" />
-                {k > 0 && <line x1={ax} x2={W} y1={Y(a)} y2={Y(a)} stroke={HZC[z]} stroke-opacity="0.55" stroke-width="1" />}
+                <BandAcross left={ax} right={W} y0={Y(a)} y1={Y(b)} color={HZC[z]} first={k === 0} />
                 {Y(a) - Y(b) > fs + 6 && <text class="sc-num" x={W - 6} y={Y(b) + fs + 3} text-anchor="end" style={`fill:${HZC[z]};font-weight:650;font-size:${fs}px`}>{narrow ? 'HZ' : 'Heart zone '}{hzAt((a + b) / 2) + 1}</text>}
               </g>; })}
               {yt.filter((h) => Y(h) > top + 16).map((h) => <text key={h} class="sc-num" x={ax - 5} y={Y(h) + 4} text-anchor="end">{h}</text>)}
@@ -192,7 +192,7 @@ function Panel({ z }: { z: Z }) {
     <div style="min-width:0">
       <div style="font-weight:600;font-size:14px;margin-bottom:6px">Power zone {z.zone} <span class="ze-sm" style="font-weight:400">· {z.efforts.length} efforts</span></div>
       <svg viewBox={`0 0 ${W} ${H}`} class="ze-panel" role="img" aria-label={`Power zone ${z.zone}: your average heart rate across ${z.efforts.length} steady efforts`}>
-        {y2 > y1 && <rect x="0" y={y1} width={W} height={y2 - y1} fill={col} opacity="0.24" />}
+        {y2 > y1 && <BandAcross left={0} right={W} y0={y1} y1={y2} color={col} first />}
         <text x={W - 6} y={Math.min(H - 6, Math.max(14, y1 + 14))} text-anchor="end" style={`font-size:11px;font-weight:650;fill:${col}`}>Heart zone {z.zone}</text>
         {some.map((e, i) => <polyline key={i} fill="none" stroke={HEART} stroke-width="1" opacity="0.3" points={e.trace!.map((h, k) => (h > 0 ? `${X((k + 0.5) * STEADY_TRACE.step).toFixed(1)},${Y(Math.max(lo, Math.min(hi, h))).toFixed(1)}` : '')).filter(Boolean).join(' ')} />)}
         {z.curve.length > 1 && <polyline fill="none" stroke={HEART} stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points={z.curve.map((c) => `${X(c.t).toFixed(1)},${Y(c.hr).toFixed(1)}`).join(' ')} />}

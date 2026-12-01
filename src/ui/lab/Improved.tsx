@@ -45,7 +45,7 @@ function figures(l: ImprovedLine): { before: string; now: string; change: string
 /** What a line compares, in a sentence. */
 function about(l: ImprovedLine): string {
   switch (l.key) {
-    case 'power': return `The average of your ${IMPROVED.best} best rides at each length, this period against the one before.${l.at ? ` Shown: ${lengthName(l.at, true)}.` : ''}`;
+    case 'power': return `The average of your ${IMPROVED.best} best rides at each length.`;
     case 'cost': return `Your heart rate at ${l.at ? `${l.at} W` : 'the same power'}, in steady riding.`;
     case 'last': return 'Your best 20 minutes after an hour’s worth of work, as a share of your best 20 minutes before it.';
     case 'repeat': return 'Watts for each heartbeat on the workouts and rides you have repeated.';
@@ -107,6 +107,10 @@ export function ImprovedPage({ L }: { L: LabData }) {
   const wide = W >= 860 || (sideways && W >= 560);
   const asked = readQuery().get('ride');
   const [openKey, setOpen] = useState<LineKey | null>(asked ? 'repeat' : null);
+  // The length the power line is showing (approved 1 Dec 2026): pressed in the line of lengths or read off the chart,
+  // and the figures, the label, the chart's marker and its note all follow the one choice.
+  const [len, setLen] = useState<number | null>(null);
+  useEffect(() => setLen(null), [L.from, L.to]);
   const [repeats, setRepeats] = useState(!!asked);
   const repeatsRef = useRef<HTMLDivElement>(null);
   const showRepeats = () => { setRepeats(true); setTimeout(() => repeatsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); };
@@ -124,29 +128,35 @@ export function ImprovedPage({ L }: { L: LabData }) {
     ? (!R.comparable ? (whole ? 'This period is your whole history, so there is nothing before it to compare with. Choose a shorter period at the top: 3 months sets the last three against the three before.' : 'Your history does not reach back far enough to cover the same length of time before this period. Choose a shorter period.') : L.building ? 'Your rides are still being read.' : 'There are too few like-for-like efforts in the two periods to judge. Each line says what it needs.')
     : verdictWords(R.lines);
 
-  const chip = (l: ImprovedLine) => <span class={`hv-chip ${l.reading}`}>{CHIP[l.reading]}</span>;
+  const lenOf = (l: ImprovedLine) => (l.key === 'power' ? (l.lengths ?? []).filter((x) => x.reading !== 'few').find((x) => x.seconds === (len ?? l.at)) : undefined);
+  /** The power line as its chosen length reads: that length's figures and its own label. */
+  const shown = (l: ImprovedLine): ImprovedLine => { const x = lenOf(l); return x ? { ...l, at: x.seconds, before: x.before, now: x.now, change: x.change, beyond: x.beyond, reading: x.reading } : l; };
+  const chip = (l0: ImprovedLine) => { const l = shown(l0); return <span class={`hv-chip ${l.reading}`}>{CHIP[l.reading]}</span>; };
   // The figure on the power line is one length's; its colour is that length's own reading. The chips beneath say
   // each length's change, which is what decides the label (30 Nov 2026: "−4 W, counts beyond 10 W" sat beside "Slipped").
-  const shownTone = (l: ImprovedLine) => tone(l.key === 'power' ? l.lengths?.find((x) => x.seconds === l.at)?.reading ?? l.reading : l.reading);
+  const shownTone = (l: ImprovedLine) => tone(shown(l).reading);
   const mini = (l: ImprovedLine) => l.key === 'power' && l.lengths?.some((x) => x.reading !== 'few') ? (
-    <div class="hv-mini">{l.lengths.filter((x) => x.reading !== 'few').map((x) => <span key={x.seconds}>{lengthName(x.seconds)} <b style={x.reading === 'same' ? '' : `color:${tone(x.reading)}`}>{x.reading === 'same' ? 'same' : `${x.change! > 0 ? '+' : '−'}${Math.round(Math.abs(x.change!))}${wide ? ' W' : ''}`}</b></span>)}</div>
+    <div class="hv-mini" role="group" aria-label="The length shown">{l.lengths.filter((x) => x.reading !== 'few').map((x) => <button key={x.seconds} type="button" class={x.seconds === (len ?? l.at) ? 'on' : ''} aria-pressed={x.seconds === (len ?? l.at)} onClick={() => { setLen(x.seconds); if (wide) setOpen('power'); }}>{lengthName(x.seconds)} <b style={x.reading === 'same' ? '' : `color:${tone(x.reading)}`}>{x.reading === 'same' ? 'same' : `${x.change! > 0 ? '+' : '−'}${Math.round(Math.abs(x.change!))} W`}</b></button>)}</div>
   ) : null;
-  const detail = (l: ImprovedLine) => <Detail L={L} line={l} R={R} onRepeats={showRepeats} />;
+  const detail = (l: ImprovedLine) => <Detail L={L} line={l} R={R} onRepeats={showRepeats} len={lenOf(l)?.seconds ?? null} onLen={setLen} />;
+  const under = (l: ImprovedLine) => `${about(l).replace(/\.$/, '')} · ${rests(l, R.comparable)}`;
 
   const board = (
     <div class="hv-list" role="list">
       <div class="hv-row head" aria-hidden="true"><span /><b>Before</b><b>Now</b><b>Change</b><span /></div>
-      {R.lines.map((l) => { const f = figures(l); return (
-        <button key={l.key} role="listitem" class={`hv-row${open?.key === l.key ? ' on' : ''}`} aria-pressed={open?.key === l.key} onClick={() => setOpen(l.key)}>
-          <span class={`hv-n${f ? '' : ' all'}`}>{NAME[l.key]}<small>{about(l)}</small>{mini(l)}<em>{rests(l, R.comparable)}</em></span>
-          {f ? <><span class="hv-v"><b class="num">{f.before}</b></span><span class="hv-v"><b class="num">{f.now}</b></span><span class="hv-v"><b class="num" style={`color:${shownTone(l)}`}>{f.change}</b><small>counts beyond {f.beyond}</small></span></> : null}
+      {R.lines.map((l) => { const f = figures(shown(l)), on = open?.key === l.key, m = mini(l), x = lenOf(l); return (<>
+        <button key={l.key} role="listitem" class={`hv-row${on ? ' on' : ''}${m ? ' has' : ''}`} aria-pressed={on} onClick={() => setOpen(l.key)}>
+          <span class={`hv-n${f ? '' : ' all'}`}>{NAME[l.key]}{f ? <small>{under(l)}</small> : <><small>{about(l)}</small><em>{rests(l, R.comparable)}</em></>}</span>
+          {f ? <><span class="hv-v"><b class="num">{f.before}</b></span><span class="hv-v"><b class="num">{f.now}</b></span><span class="hv-v"><b class="num" style={`color:${shownTone(l)}`}>{f.change}</b><small>{x ? `${lengthName(x.seconds, true)} · ` : ''}counts beyond {f.beyond}</small></span></> : null}
           <span class="hv-c">{chip(l)}</span>
-        </button>); })}
+        </button>
+        {m && <div key={`${l.key}-lengths`} class={`hv-under${on ? ' on' : ''}`}>{m}</div>}
+      </>); })}
     </div>
   );
   const cards = (
     <div class="hv-cards">
-      {R.lines.map((l) => { const f = figures(l), on = openKey === l.key; return (
+      {R.lines.map((l) => { const f = figures(shown(l)), on = openKey === l.key; return (
         <div key={l.key} class={`hv-card${on ? ' on' : ''}`}>
           <div class="hv-top"><b>{NAME[l.key]}</b>{chip(l)}</div>
           <p class="hv-sub">{about(l)}</p>
@@ -183,7 +193,7 @@ export function ImprovedPage({ L }: { L: LabData }) {
 }
 
 /** One line's chart and reading: beside the list on a wide screen, inside its card on an upright phone. */
-function Detail({ L, line: l, R, onRepeats }: { L: LabData; line: ImprovedLine; R: ReturnType<typeof improved>; onRepeats: () => void }) {
+function Detail({ L, line: l, R, onRepeats, len, onLen }: { L: LabData; line: ImprovedLine; R: ReturnType<typeof improved>; onRepeats: () => void; len: number | null; onLen: (s: number) => void }) {
   const [at, setAt] = useState<number | null>(null);
   const [rides, setRides] = useState(false);
   useEffect(() => { setAt(null); setRides(false); }, [l.key, L.from, L.to]);
@@ -202,14 +212,14 @@ function Detail({ L, line: l, R, onRepeats }: { L: LabData; line: ImprovedLine; 
   if (l.key === 'power') {
     const ls = (l.lengths ?? []).filter((x) => x.reading !== 'few');
     if (!ls.length) return <><p class="lb-note" style="margin:0">{`A chart appears once ${IMPROVED.best} rides with power in each period reach the same length of effort.`}</p>{links}</>;
-    const xs = ls.map((x) => x.seconds), pick = ls.find((x) => x.seconds === at) ?? ls.find((x) => x.seconds === l.at) ?? ls[ls.length - 1];
+    const xs = ls.map((x) => x.seconds), pick = ls.find((x) => x.seconds === len) ?? ls.find((x) => x.seconds === l.at) ?? ls[ls.length - 1];
     const series: Series[] = [
       { name: 'Before', kind: 'line', pts: ls.map((x) => [x.seconds, x.before!]), color: C.grey, width: 1.8 }, { name: 'Before', kind: 'dots', pts: ls.map((x) => [x.seconds, x.before!]), color: C.grey },
       { name: 'Now', kind: 'line', pts: ls.map((x) => [x.seconds, x.now!]), color: C.gold, width: 2.4 }, { name: 'Now', kind: 'dots', pts: ls.map((x) => [x.seconds, x.now!]), color: C.gold },
     ];
     return (<>
       {keys}
-      <Scope label="The power you can hold at each length, before and now" height={H} x0={Math.min(...xs) * 0.8} x1={Math.max(...xs) * 1.2} xLog xTicks={ls.map((x) => [x.seconds, lengthName(x.seconds)])} yUnit="W" series={series} snap={xs} at={pick.seconds} onAt={setAt} />
+      <Scope label="The power you can hold at each length, before and now" height={H} x0={Math.min(...xs) * 0.8} x1={Math.max(...xs) * 1.2} xLog xTicks={ls.map((x) => [x.seconds, lengthName(x.seconds)])} yUnit="W" series={series} snap={xs} at={pick.seconds} onAt={(v) => { if (v != null) onLen(v); }} />
       <div class="hv-read" aria-live="polite"><b>For {lengthName(pick.seconds, true)}: {Math.round(pick.now!)} W now, {Math.round(pick.before!)} W before.</b><span>{CHIP[pick.reading]}: a change counts beyond {Math.max(1, Math.round(pick.beyond!))} W. Drag or tap the chart to read another length.</span></div>
       {links}
     </>);

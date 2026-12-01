@@ -118,6 +118,8 @@ test('every measure in the Lab, opened large at every range: nothing outside its
         await page.locator(`.lb-row[data-measure="${id}"]`).click();
         await expect(page.locator('.lv-read')).toBeVisible();
         opened++;
+        // "How to read this" stands on every chart (Todd, 1 Dec 2026).
+        if (!(await page.locator('.lv button', { hasText: 'How to read this' }).count())) problems.push(`${size.w} wide, ${fam} › ${id}: no "How to read this"`);
         for (const range of ['6 wk', '3 mo', '6 mo', '1 yr', 'All']) {
           await page.getByRole('button', { name: range, exact: true }).first().click();
           for (const show of ['Together', 'Stacked']) {
@@ -165,6 +167,7 @@ test('every page built in the Lab, at every period: nothing outside its chart or
     await page.setViewportSize({ width: size.w, height: size.h });
     for (const id of LAB) {
       await go(page, `#/lab/chart/${id}`);
+      if (!(await page.locator('main button', { hasText: 'How to read this' }).count()) && !(await page.locator('main', { hasText: 'There is nothing to draw here yet' }).count())) problems.push(`${size.w} wide, ${id}: no "How to read this"`);
       const picker = page.locator('.lb-period .seg button');
       const periods = (await picker.count()) ? ['4 wk', '3 mo', '6 mo', '1 yr', 'All'] : [''];
       for (const p of periods) {
@@ -198,6 +201,17 @@ test('Have I improved?: Before, Now and Change sit in the same columns on every 
       if (p === '3 mo') expect(withFigures.length, `${w} wide: rows with figures at 3 months`).toBeGreaterThan(0);
       for (const r of withFigures) for (let i = 0; i < 3; i++) expect(Math.abs(r.v[i] - cols.heads[i]), `${w} wide, ${p}: column ${i + 1} of ${JSON.stringify(cols)}`).toBeLessThanOrEqual(1);
       for (const r of cols.rows) expect(Math.abs(r.chip - cols.rows[0].chip), `${w} wide, ${p}: the labels of ${JSON.stringify(cols)}`).toBeLessThanOrEqual(1);
+      // The power row's line of lengths ends at the row's right edge, under the label (approved 1 Dec 2026), and a
+      // length pressed is the one the figures name.
+      const under = page.locator('.hv-under .hv-mini button');
+      if (await under.count()) {
+        const ends = await page.evaluate(() => ({ line: Math.round(document.querySelector('.hv-under .hv-mini button:last-child')!.getBoundingClientRect().right), chip: Math.round(document.querySelector('button.hv-row:not(.head)')!.getBoundingClientRect().right) - 10 }));
+        expect(Math.abs(ends.line - ends.chip), `${w} wide, ${p}: the lengths end ${JSON.stringify(ends)}`).toBeLessThanOrEqual(8);
+        await under.first().click();
+        await expect(under.first()).toHaveAttribute('aria-pressed', 'true');
+        const first = (await under.first().innerText()).split(' ').slice(0, 2).join(' ');
+        await expect(page.locator('button.hv-row').first().locator('.hv-v small')).toContainText(first.startsWith('5 s') ? '5 seconds' : first.replace('min', 'minute').replace(/ s$/, ' seconds').split(' ')[0]);
+      }
     }
   }
 });

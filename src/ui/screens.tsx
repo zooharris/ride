@@ -35,12 +35,6 @@ export function Home({ go, recovered, onRecovered }: { go: Go; recovered?: RideR
           <div class="pair"><button class="btn go" onClick={() => onRecovered(true)}>Save it</button><button class="btn" onClick={() => onRecovered(false)}>Discard</button></div>
         </div>
       ) : null}
-      {!hub.settings.welcomed ? (
-        <button class="card tap" onClick={() => go('settings')}>
-          <div class="cap"><span>Before your first ride</span><span>Open ›</span></div>
-          <p>Set your FTP, maximum heart rate and units, so the zones and colours are your own.</p>
-        </button>
-      ) : null}
       <div class="ready">
         <button class="card tap" onClick={() => go('sensors')}>
           <div class="cap"><span>Sensors</span><span>{sensors.length ? `${linked} of ${sensors.length} connected` : 'None chosen ›'}</span></div>
@@ -280,10 +274,9 @@ export const removeRide = (id: string) => deleteRide(id);
 
 const THEMES: Array<[Theme, string, string]> = [['night', 'Antogo Night', 'Deep navy'], ['day', 'Daylight', 'White, for direct sun'], ['black', 'Black', 'Deepest contrast']];
 
-export function SettingsScreen({ back }: { back: () => void }) {
+export function SettingsScreen({ back, setup }: { back: () => void; setup: () => void }) {
   useHub();
   const s = hub.settings;
-  useEffect(() => { if (!s.welcomed) hub.update({ welcomed: true }); }, []);
   const num = (label: string, value: number, unit: string, set: (v: number) => void, min: number, max: number, help?: string) => (
     <label class="field"><span>{label}</span>
       <div class="with-unit"><input type="number" inputMode="decimal" value={value} min={min} max={max} onChange={(e) => { const v = Number((e.target as HTMLInputElement).value); if (Number.isFinite(v) && v >= min && v <= max) set(v); }} /><i>{unit}</i></div>
@@ -305,6 +298,7 @@ export function SettingsScreen({ back }: { back: () => void }) {
       <div class="cap pad"><span>Riding</span></div>
       <div class="choice">{[true, false].map((v) => <button class={s.autoPause === v ? 'on' : ''} onClick={() => hub.update({ autoPause: v })}>{v ? 'Stop the timer when I stop' : 'Timer runs until I pause'}</button>)}</div>
       {num('Wheel circumference', s.wheelMm, 'mm', (v) => hub.update({ wheelMm: Math.round(v) }), 1000, 2600, 'Only used with a wheel speed sensor. A 700 × 25c road tyre is about 2105 mm.')}
+      <button class="btn" onClick={setup}>Show the welcome and setup again</button>
       <p class="hint">Antogo Ride · test build · {__BUILD__.slice(0, 10)}</p>
     </div>
   );
@@ -314,7 +308,7 @@ export function SettingsScreen({ back }: { back: () => void }) {
 
 const HELP: Array<[string, string[]]> = [
   ['Before your first ride', [
-    'Open Settings and enter your FTP and maximum heart rate. They set your zones, and the zones set the colours you see while riding.',
+    'The setup on first open asks for your FTP and maximum heart rate. They set your zones, and the zones set the colours you see while riding. Change them at any time in Settings, where the setup can also be run again.',
     'Open Sensors, wake your sensors (turn the cranks, put the strap on) and press Search. Add each one once; after that they connect by themselves.',
     'A ride works with no sensors at all: the phone gives speed, distance, climbing and the map.',
   ]],

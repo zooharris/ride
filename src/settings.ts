@@ -19,6 +19,8 @@ export interface Settings {
   sensors: KnownSensor[];
   /** Whether the rider has been through the first-run questions. */
   welcomed: boolean;
+  /** Whether the rider has finished (or skipped) the welcome and setup shown on first open. */
+  setupDone: boolean;
   /** Which set of built-in pages these settings have been offered. */
   version: number;
 }
@@ -51,7 +53,7 @@ const tpl = (name: string): Page => ({ id: newId(), name, blocks: TEMPLATES.find
 export const defaults = (): Settings => ({
   ftp: 200, maxHr: 180, weightKg: 75, units: 'imperial', theme: 'night', autoPause: true, wheelMm: 2105,
   pages: [tpl('Ring'), tpl('Map and four'), tpl('Flight deck'), tpl('Ride chart'), tpl('Simple'), tpl('Climbing')],
-  sensors: [], welcomed: false, version: VERSION,
+  sensors: [], welcomed: false, setupDone: false, version: VERSION,
 });
 
 const KEY = 'antogoRideSettings';

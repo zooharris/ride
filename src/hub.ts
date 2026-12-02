@@ -57,17 +57,30 @@ export class Hub {
     this.tell();
   }
 
-  /** Begin listening: Bluetooth for the sensors chosen before, the phone's position, and the regular look at what has arrived. */
-  async begin(): Promise<void> {
-    if (this.timer != null) return;
-    this.timer = window.setInterval(() => void this.poll(), POLL_MS);
-    if (!native) { this.location = 'none'; return; }
-    native.addListener('btFound', (e) => { this.found = e.devices; this.tell(); });
+  /** Begin listening: the regular look at what has arrived and, unless the welcome is still to ask for them itself, Bluetooth and the phone's position. */
+  async begin(ask = true): Promise<void> {
+    if (this.timer == null) {
+      this.timer = window.setInterval(() => void this.poll(), POLL_MS);
+      if (!native) { this.location = 'none'; return; }
+      native.addListener('btFound', (e) => { this.found = e.devices; this.tell(); });
+    }
+    if (!native || !ask) return;
+    await this.askBluetooth();
+    await this.askLocation();
+  }
+  /** Bluetooth's state. The first time, iOS asks the rider's permission here. Sensors chosen before are reached for. */
+  async askBluetooth(): Promise<void> {
+    if (!native) return;
     try {
       this.bluetooth = (await native.btState()).state;
       // Asked for whatever Bluetooth's state: a sensor chosen before is reached for as soon as Bluetooth allows.
       for (const s of this.settings.sensors) void native.btUse({ id: s.id }).catch(() => undefined);
     } catch { this.bluetooth = 'unknown'; }
+    this.tell();
+  }
+  /** The phone's position. The first time, iOS asks the rider's permission here. */
+  async askLocation(): Promise<void> {
+    if (!native) return;
     try { this.location = (await native.locStart()).allowed; } catch { this.location = 'denied'; }
     this.tell();
   }

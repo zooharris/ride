@@ -271,3 +271,23 @@ select { -webkit-appearance: none; appearance: none; background-image: linear-gr
 [data-theme='black'] .num.zoned { color: var(--ink); }
 
 .tv.centred { justify-content: center; }
+
+/* ── first open: the welcome, then setup ── */
+.hero { position: relative; height: 100dvh; overflow: hidden; color: #ffffff; background-color: #040914; background-image: linear-gradient(rgba(120,160,255,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(120,160,255,.05) 1px, transparent 1px); background-size: 26px 26px; }
+.hero-ring { position: absolute; left: 0; top: 0; width: 100%; height: min(120.5vw, 62dvh); }
+.hero-brand { position: absolute; left: 0; right: 0; top: min(50vw, 25dvh); display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.hero-ride { font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 600; letter-spacing: .46em; font-size: 18px; color: #FFB877; padding-left: .46em; }
+.hero-foot { position: absolute; left: 24px; right: 24px; bottom: calc(env(safe-area-inset-bottom, 0px) + 28px); display: flex; flex-direction: column; gap: 18px; }
+.hero-foot h1 { font-size: min(46px, 11.8vw, 6.4dvh); font-weight: 700; line-height: 1.02; letter-spacing: -.035em; }
+.hero-foot p { font-size: 17px; line-height: 1.4; color: #c9d6ee; }
+.hero-go { margin-top: 6px; height: 66px; border-radius: 22px; border: 0; background: #FF9636; color: #04101f; font-weight: 700; font-size: 20px; box-shadow: 0 10px 34px rgba(255,150,54,.4); }
+.hero-go:active { filter: brightness(0.92); }
+.setup-wrap { background: var(--bg); color: var(--ink); }
+.setup { gap: 12px; padding-left: 18px; padding-right: 18px; }
+[data-theme='night'] .screen.setup { background-image: radial-gradient(80% 30% at 50% 0%, rgba(255,150,54,.18), rgba(255,150,54,0) 70%), linear-gradient(rgba(120,160,255,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(120,160,255,.05) 1px, transparent 1px); background-size: auto, 26px 26px, 26px 26px; }
+.setup-top { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+.setup-head { display: flex; flex-direction: column; gap: 6px; padding: 6px 0 8px; }
+.setup-head h1 { font-size: 30px; font-weight: 700; line-height: 1.1; letter-spacing: -.025em; }
+.setup-head p { font-size: 16px; color: var(--mute); line-height: 1.4; }
+.setup .card p b { color: var(--ink); }
+.btn.big { min-height: 62px; font-size: 19px; border-radius: 20px; font-weight: 700; }

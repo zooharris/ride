@@ -12,7 +12,7 @@ const page = await browser.newPage({ viewport: { width: 393, height: 852 }, devi
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => { if (m.type() === 'error' && !/tile\.openstreetmap|ERR_/.test(m.text())) errors.push(m.text()); });
-await page.addInitScript((t) => { if (!localStorage.getItem('antogoRideSettings')) localStorage.setItem('antogoRideSettings', JSON.stringify({ theme: t, ftp: 264, maxHr: 182, welcomed: true })); }, theme);
+await page.addInitScript((t) => { if (!localStorage.getItem('antogoRideSettings')) localStorage.setItem('antogoRideSettings', JSON.stringify({ theme: t, ftp: 264, maxHr: 182, welcomed: true, setupDone: true })); }, theme);
 await page.goto('http://localhost:4179/');
 const shot = async (name) => { await page.waitForTimeout(350); await page.screenshot({ path: `${out}/${theme}-${name}.png` }); };
 await shot('01-home');
@@ -48,6 +48,26 @@ await shot('11-settings');
 await page.getByRole('button', { name: 'Back' }).click();
 await page.locator('.ready .card.tap').click();
 await shot('12-sensors');
+if (theme === 'night') {
+  // First open, with nothing stored: the welcome and the three setup steps.
+  const fresh = await (await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2 })).newPage();
+  fresh.on('pageerror', (e) => errors.push(String(e)));
+  await fresh.goto('http://localhost:4179/');
+  const first = async (name) => { await fresh.waitForTimeout(350); await fresh.screenshot({ path: `${out}/first-${name}.png` }); };
+  await first('1-welcome');
+  await fresh.getByRole('button', { name: 'Set up in a minute' }).click();
+  await first('2-numbers');
+  await fresh.getByRole('button', { name: 'Continue' }).click();
+  await first('3-sensors');
+  await fresh.getByRole('button', { name: 'Skip for now' }).click();
+  await first('4-location');
+  await fresh.getByRole('button', { name: 'Finish' }).click();
+  await first('5-home');
+  await fresh.setViewportSize({ width: 375, height: 667 });
+  await fresh.evaluate(() => localStorage.clear());
+  await fresh.reload();
+  await first('6-welcome-small');
+}
 console.log(errors.length ? `ERRORS:\n${errors.join('\n')}` : 'no page errors');
 await browser.close();
 await server.httpServer.close();

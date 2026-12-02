@@ -144,6 +144,26 @@ export const heartChart: LabChart = {
 
 // ---------- breathing across the season ----------
 
+/** A trend line through rides scattered in time (1 Dec 2026). */
+const TREND_NAME = 'Trend: the average of the rides in the 8 weeks to each, where there are 3 or more';
+/**
+ * The average of the rides in the 56 days to each ride, given only where 3 or more rides lie in them, and broken into
+ * separate lines wherever more than 45 days pass between two such points. Five rides spread over a year used to be
+ * joined into one swooping line as though they were a season of riding; now rides far apart are left as dots.
+ */
+function trend(pts: Array<[number, number]>): Array<Array<[number, number]>> {
+  const out: Array<Array<[number, number]>> = []; let cur: Array<[number, number]> = [];
+  for (const [d] of pts) {
+    const w = pts.filter(([q]) => q <= d && q > d - 56);
+    if (w.length < 3) continue;
+    const p: [number, number] = [d, w.reduce((t, q) => t + q[1], 0) / w.length];
+    if (cur.length && d - cur[cur.length - 1][0] > 45) { if (cur.length > 1) out.push(cur); cur = []; }
+    cur.push(p);
+  }
+  if (cur.length > 1) out.push(cur);
+  return out;
+}
+
 function BreathPage({ L }: { L: LabData }) {
   const M = L.measures;
   const [at, setAt] = useState<number | null>(null);
@@ -192,13 +212,14 @@ function BreathPage({ L }: { L: LabData }) {
       question={{ id: 'fitter', ask: 'Am I getting fitter?' }}
     >
       <BreathZones L={L} />
+      {ve.length > 0 && ve.length < 8 && <p class="lb-note" style="margin:0">The plots below run across time and have few points yet: {plural(ve.length, 'ride')} with the strap in {periodWords(L)} held 5 minutes of steady riding at endurance power, and each gives one point. With so few, they are shown as separate dots, not joined into a line.{vt1.length + vt2.length > 0 ? ' The thresholds plot has a point only for each test that read one.' : ''}</p>}
       {(vt1.length > 0 || vt2.length > 0) && <div><h3 class="lc-sub">Both thresholds <em>each test that read them</em></h3>
         <Scope label="Breathing thresholds, each test" height={190} x0={0} x1={dayN(L.from, L.to)} xTicks={ticks} yUnit="W"
           series={[{ name: 'Second', kind: 'step', pts: vt2.map(([dd, v]) => [x(dd), v]), color: C.sprint, width: 1.8 }, { name: 'First', kind: 'step', pts: vt1.map(([dd, v]) => [x(dd), v]), color: C.end, width: 1.8 },
             { name: 'Second', kind: 'dots', pts: vt2.map(([dd, v]) => [x(dd), v]), color: C.sprint, width: 4 }, { name: 'First', kind: 'dots', pts: vt1.map(([dd, v]) => [x(dd), v]), color: C.end, width: 4 }]} snap={snaps} at={at} onAt={setAt} />
         <Legend items={[{ name: 'First threshold', color: C.end, kind: 'dot' }, { name: 'Second threshold', color: C.sprint, kind: 'dot' }]} /></div>}
       {ve.length > 0 && <div><h3 class="lc-sub">Air breathed at endurance power <em>each ride with a sensor</em></h3>
-        <Scope label="Air breathed each minute at endurance power, ride by ride" height={180} x0={0} x1={dayN(L.from, L.to)} xTicks={ticks} yUnit="L/min" series={[{ name: 'Air breathed', kind: 'dots', pts: ve.map(([dd, v]) => [x(dd), v]), color: C.cyan, width: 2.8, opacity: 0.8 }, ...(ve.length >= 5 ? [{ name: 'Trend: the average of five rides', kind: 'line' as const, pts: ve.map(([dd], i) => { const w5 = ve.slice(Math.max(0, i - 4), i + 1); return [x(dd), w5.reduce((q, v) => q + v[1], 0) / w5.length] as [number, number]; }), color: C.cyan, width: 2.2, smooth: true, glow: true }] : [])]} snap={snaps} at={at} onAt={setAt} /></div>}
+        <Scope label="Air breathed each minute at endurance power, ride by ride" height={180} x0={0} x1={dayN(L.from, L.to)} xTicks={ticks} yUnit="L/min" series={[{ name: 'Air breathed', kind: 'dots', pts: ve.map(([dd, v]) => [x(dd), v]), color: C.cyan, width: ve.length <= 12 ? 4.2 : 2.8, opacity: 0.9 }, ...trend(ve.map(([dd, v]) => [x(dd), v] as [number, number])).map((pts) => ({ name: TREND_NAME, kind: 'line' as const, pts, color: C.cyan, width: 2.2, smooth: true, glow: true }))]} snap={snaps} at={at} onAt={setAt} /></div>}
       {br.length > 0 && <div><h3 class="lc-sub">Breaths a minute at endurance power</h3>
         <Scope label="Breaths a minute at endurance power, ride by ride" height={150} x0={0} x1={dayN(L.from, L.to)} xTicks={ticks} yUnit="br/min" series={[{ name: 'Breaths a minute', kind: 'dots', pts: br.map(([dd, v]) => [x(dd), v]), color: C.purple, width: 2.8 }]} snap={snaps} at={at} onAt={setAt} /></div>}
       {bz.weeks.length > 0 && <div><h3 class="lc-sub">Hours in three breathing zones <em>by week: riding below your first threshold, between the two, and above the second, sorted by power against the thresholds your tests read</em></h3>

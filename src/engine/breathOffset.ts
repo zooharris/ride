@@ -34,8 +34,13 @@ export const FINE_BANDS: Array<[number, number]> = Array.from({ length: 14 }, (_
 export const FINE_BAND_FLOOR = 120;
 /** Breathing answers the legs about half a minute late: each second is judged by the average power of the 30 seconds to it. */
 export const STEADY_SECONDS = 30;
-/** A second is steady when that half-minute average has moved less than this share of FTP from the half-minute before. */
-export const STEADY_MOVE = 0.05;
+/**
+ * A second is steady when that half-minute average has moved less than this share of FTP from the half-minute before.
+ * A tenth, not a twentieth (1 Dec 2026, evening): on the road the half-minute average itself wanders by more than a
+ * twentieth of FTP while a rider holds one effort, and at a twentieth a rider's real rides kept about a quarter of
+ * their riding and many rides nothing at all. A tenth still leaves out the surge, the hill's start and the easing off.
+ */
+export const STEADY_MOVE = 0.1;
 /** Breathing against heart rate: slices this many beats wide, and steady when the half-minute average heart rate has moved less than STEADY_BEATS. */
 export const HR_SLICE = 5;
 export const STEADY_BEATS = 3;

@@ -33,7 +33,7 @@ export const CURVE_VERSION = 2;
 export const JUDGE_VERSION = 2;
 /** 1 (31 Oct): breathing read alongside power, for the strap's normal (2A). Records of the last 12 weeks without it are read again once. */
 /** 2 (7 Nov 2026, Step 2c): breathing in finer bands with breathing rate, breath size and heart rate. */
-export const BREATH_VERSION = 3;
+export const BREATH_VERSION = 4;
 /** 1 (4 Nov, Part A5): the ride's highest 30-second heart rate kept, for the max heart rate learned from rides. Records of the last 12 months without it are read again once. */
 export const HR_VERSION = 1;
 /** The rider's normal breathing at each effort, learned from their rides (2A). */

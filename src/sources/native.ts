@@ -20,7 +20,7 @@ export interface RideNative {
   riding(o: { on: boolean }): Promise<void>;
   drain(): Promise<{ events: NativeEvent[]; now: number }>;
   share(o: { files: Array<{ name: string; data: string }> }): Promise<{ completed: boolean }>;
-  device(): Promise<{ battery: number; charging: boolean }>;
+  device(): Promise<{ battery: number; charging: boolean; /** Test build on the publishing machine only. */ tour?: boolean }>;
   addListener(event: 'btFound', fn: (e: { devices: FoundSensor[] }) => void): unknown;
 }
 

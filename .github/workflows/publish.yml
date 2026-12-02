@@ -42,6 +42,32 @@ jobs:
           set -o pipefail
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -derivedDataPath build/sim CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO build 2>&1 | tee build-sim.log | grep -E "error|warning: unre|BUILD|\*\*" || true
           grep -q "BUILD SUCCEEDED" build-sim.log || { echo "::error::The app did not build."; grep -E "error:" build-sim.log | head -40; exit 1; }
+      # The test build is run in Apple's simulator with a pretend road, and pictures are taken of the screens. This proves
+      # the pages draw in Apple's web engine and that the phone's position reaches them. It never holds up a publish.
+      - name: Pictures from Apple's simulator
+        continue-on-error: true
+        timeout-minutes: 12
+        run: |
+          DEV=$(xcrun simctl list devices available | grep -E "iPhone (1[5-9]|[2-9][0-9])" | grep -v -i "plus\|max\|mini\| e\b" | head -1 | grep -oE "[0-9A-F]{8}-[0-9A-F-]{27}")
+          echo "Simulator: $DEV"; xcrun simctl list devices available | grep "$DEV"
+          xcrun simctl boot "$DEV" || true
+          xcrun simctl bootstatus "$DEV" -b
+          xcrun simctl install "$DEV" build/sim/Build/Products/Debug-iphonesimulator/App.app
+          xcrun simctl privacy "$DEV" grant location cycling.antogo.ride || true
+          xcrun simctl location "$DEV" start --speed=8 38.9500,-77.3500 38.9560,-77.3490 38.9620,-77.3440 38.9680,-77.3460 38.9740,-77.3400 || xcrun simctl location "$DEV" set 38.9500,-77.3500 || true
+          SIMCTL_CHILD_ANTOGO_TOUR=1 xcrun simctl launch "$DEV" cycling.antogo.ride
+          mkdir -p sim-pictures
+          sleep 5; xcrun simctl io "$DEV" screenshot sim-pictures/0-home.png
+          sleep 9
+          for i in 1 2 3 4 5 6; do xcrun simctl io "$DEV" screenshot "sim-pictures/$i-ride.png"; sleep 10; done
+          for f in sim-pictures/*.png; do sips -Z 1400 "$f" >/dev/null; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        continue-on-error: true
+        with:
+          name: sim-pictures
+          path: sim-pictures
+          retention-days: 14
       - name: The signing secrets are all there
         run: |
           missing=""

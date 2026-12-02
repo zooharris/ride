@@ -213,3 +213,6 @@ select { -webkit-appearance: none; appearance: none; background-image: linear-gr
 .last { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .last div { display: flex; flex-direction: column; gap: 4px; }
 .last small { color: var(--mute); font-size: 12px; }
+
+/* Daylight: the iPhone's own clock and battery are drawn in white, so the strip behind them stays navy. */
+[data-theme='day'] body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top, 0px); background: #0B1D3A; z-index: 3000; }

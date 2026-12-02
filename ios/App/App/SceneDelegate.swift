@@ -128,7 +128,12 @@ public class RideNativePlugin: CAPPlugin, CAPBridgedPlugin {
             UIDevice.current.isBatteryMonitoringEnabled = true
             let level = UIDevice.current.batteryLevel
             let state = UIDevice.current.batteryState
-            call.resolve(["battery": level < 0 ? -1 : Double(level), "charging": state == .charging || state == .full])
+            var out: [String: Any] = ["battery": level < 0 ? -1 : Double(level), "charging": state == .charging || state == .full]
+            #if DEBUG
+            // The test build only, on the publishing machine's simulator: start a ride by itself and turn through the pages, for pictures.
+            out["tour"] = ProcessInfo.processInfo.environment["ANTOGO_TOUR"] == "1"
+            #endif
+            call.resolve(out)
         }
     }
 

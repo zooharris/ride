@@ -7,6 +7,7 @@ import { render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import type { RideRecord } from './engine/recorder';
 import { hub } from './hub';
+import { native } from './sources/native';
 import { clearLive, getLive, saveRide } from './store/db';
 import { Ride } from './ui/Ride';
 import { EditPage, History, Home, Pages, Sensors, SettingsScreen, removeRide } from './ui/screens';
@@ -24,6 +25,13 @@ function App() {
     void hub.begin();
     // A ride that was being recorded when the app last closed is offered back, never silently dropped.
     void getLive().then((r) => { if (r && r.samples.t.length > 30) setRecovered(r); else if (r) void clearLive(); }).catch(() => undefined);
+    // The publishing machine's test build only: a ride started by itself and the pages turned, so pictures can be taken.
+    void native?.device().then((d) => {
+      if (!d.tour) return;
+      window.setTimeout(() => { hub.startRide(false); setScreen({ at: 'ride' }); }, 6000);
+      let i = 0;
+      window.setInterval(() => { const el = document.querySelector('.strip'); if (el) el.scrollTo({ left: (++i % hub.settings.pages.length) * el.clientWidth }); }, 10000);
+    }).catch(() => undefined);
     return hub.subscribe(() => setTheme(hub.settings.theme));
   }, []);
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);

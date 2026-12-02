@@ -44,6 +44,7 @@ export class Hub {
   private inbox = new Map<string, Array<{ c: string; b: Uint8Array }>>();
   private session = new Map<string, number>();
   private places = new Map<string, string[]>();
+  private tailSaid = new Map<string, number>();
   private wasBehind = false;
   private audio?: AudioContext;
   charging = false;
@@ -205,7 +206,13 @@ export class Hub {
         // The camera light says which of its modes it is in, counted from nought; the tail light names the type of its mode last.
         const l = this.lights.get(e.id);
         if (l?.kind === 'camera' && bytes.length >= 2 && bytes[0] === 0x01) this.lights.set(e.id, { ...l, mode: bytes[1] + 1 });
-        if (l?.kind === 'tail' && bytes.length >= 4 && bytes[0] === 0x01 && TAIL_MODES.some((m) => m.mode === bytes[3])) this.lights.set(e.id, { ...l, mode: bytes[3] });
+        // The tail light reports the mode its own button last chose, not what the app last told it. So the report is
+        // taken only when it changes (the rider pressed the button), or when the app has not yet chosen a mode itself.
+        if (l?.kind === 'tail' && bytes.length >= 4 && bytes[0] === 0x01 && TAIL_MODES.some((m) => m.mode === bytes[3])) {
+          const was = this.tailSaid.get(e.id);
+          this.tailSaid.set(e.id, bytes[3]);
+          if (l.mode == null || (was != null && was !== bytes[3])) this.lights.set(e.id, { ...l, mode: bytes[3] });
+        }
         return;
       }
       // Anything else a Garmin or Trek device says is part of an exchange, not a sensor's reading.

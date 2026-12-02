@@ -10,7 +10,8 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  # write: the simulator's pictures are kept on a branch of their own, where they can be looked at.
+  contents: write
 
 concurrency:
   group: antogo-ride
@@ -68,6 +69,18 @@ jobs:
           name: sim-pictures
           path: sim-pictures
           retention-days: 14
+      - name: The simulator's pictures, kept where they can be looked at
+        if: always()
+        continue-on-error: true
+        run: |
+          rm -rf /tmp/pictures && mkdir -p /tmp/pictures && cp -R sim-pictures/. /tmp/pictures/
+          cd /tmp/pictures
+          git init -q -b ride-computer-pictures
+          git config user.name "Antogo publishing"
+          git config user.email "publishing@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Pictures from Apple's simulator: run ${{ github.run_number }}"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ride-computer-pictures
       - name: The signing secrets are all there
         run: |
           missing=""

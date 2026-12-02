@@ -2,12 +2,13 @@
 // hosted and nothing is fetched to run. The app's own side does the few things a web page may not: it keeps the
 // Garmin personal key in the computer's password store, and asks Garmin on the pages' behalf. It reaches Garmin's
 // address only; it is not a general way out to the internet.
-const { app, BrowserWindow, protocol, net, ipcMain, shell, safeStorage, Menu, session } = require('electron');
+const { app, BrowserWindow, protocol, net, ipcMain, shell, safeStorage, Menu, session, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
 const { createUpdater } = require('./update.cjs');
 const { createInstaller } = require('./install.cjs');
+const { createFolder } = require('./folder.cjs');
 
 const PAGES = path.join(__dirname, '..', 'dist');
 const HOME = 'app://antogo/ride/';
@@ -115,6 +116,26 @@ app.whenReady().then(() => {
     if (!fs.existsSync(file)) return false;
     return (await shell.openPath(file)) === '';
   });
+  // The folder that keeps the rider's devices in step (2 Dec 2026): chosen in the Mac's own window, and from then on
+  // the pages may list, read and write only inside it. A fault carries its kind, so the pages can say it plainly.
+  const folder = createFolder({
+    fs,
+    keptFile: path.join(app.getPath('userData'), 'devices-folder'),
+    // For the app's own tests only: the folder is given, since nobody is there to choose it.
+    choose: async () => {
+      if (!app.isPackaged && process.env.ANTOGO_FOLDER) return process.env.ANTOGO_FOLDER;
+      const r = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0], { title: 'Choose the folder that keeps your devices in step', buttonLabel: 'Use this folder', properties: ['openDirectory', 'createDirectory'] });
+      return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
+    },
+    download: (full) => require('node:child_process').execFile('/usr/bin/brctl', ['download', full], () => {}),
+  });
+  const guarded = (fn) => async (e, ...args) => { fromApp(e); try { return { ok: true, value: await fn(...args) }; } catch (err) { return { ok: false, kind: err.kind || 'unreachable', message: err.message }; } };
+  ipcMain.handle('folder:choose', guarded(() => folder.choose()));
+  ipcMain.handle('folder:held', guarded(() => folder.held()));
+  ipcMain.handle('folder:forget', guarded(() => folder.forget()));
+  ipcMain.handle('folder:list', guarded((dir) => folder.list(dir)));
+  ipcMain.handle('folder:read', guarded((rel) => folder.read(rel)));
+  ipcMain.handle('folder:write', guarded((rel, text) => folder.write(rel, text)));
   ipcMain.handle('key:can', (e) => { fromApp(e); return safeStorage.isEncryptionAvailable(); });
   ipcMain.handle('key:read', (e) => { fromApp(e); return readKey(); });
   // A key kept by an earlier, unsigned copy is sealed with a secret this signed copy is not given: say so, never fail silently.

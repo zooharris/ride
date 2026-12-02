@@ -6,7 +6,8 @@ import { LIBRARY } from '../library/workouts';
 import { readyMadeSessions } from '../library/sessions';
 import { newId } from '../engine/workout';
 import { dayPossessive, setFirstDay } from './derived';
-import { onDeviceSync, schedulePush } from '../data/devicesync';
+import { onDeviceSync } from '../data/devicesync';
+import { stepSoon } from '../data/inStep';
 import { credentials, onSyncRunning, recheckMatches, syncRunning } from '../sync/syncService';
 import { setLastWeightLookup } from '../sync/intervals';
 import { lastDone, weightText } from '../engine/record';
@@ -18,7 +19,7 @@ import { learnWalkRates, setWalkRates, WALK_RATES_KEY, type WalkRates } from '..
 const listeners = new Set<() => void>();
 /** Hear of any change to the data; returns the way to stop hearing. */
 export function subscribe(fn: () => void): () => void { listeners.add(fn); return () => { listeners.delete(fn); }; }
-export function notify(): void { listeners.forEach((l) => l()); schedulePush(credentials); }
+export function notify(): void { listeners.forEach((l) => l()); stepSoon(credentials); }
 // Changes merged in from another device re-read the screens without scheduling a push of their own.
 onDeviceSync(() => listeners.forEach((l) => l()));
 

@@ -1,0 +1,95 @@
+import { expect, test, type Page } from '@playwright/test';
+import { go, looksRight, setUp } from './rider';
+
+/**
+ * Keeping devices in step through a folder, as a rider meets it in Settings (2 Dec 2026). A browser's own window for
+ * choosing a folder cannot be pressed by a test, so the folder here is one the browser keeps privately for the page;
+ * it is held, listed, read and written exactly as a chosen folder is. What two and three devices do to one another
+ * through a folder is acted out in the unit tests (src/data/folderSync.test.ts).
+ */
+async function withAFolder(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const folder = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('Antogo', { create: true });
+    (window as unknown as { showDirectoryPicker: unknown }).showDirectoryPicker = folder;
+    // The test browser cannot take a private folder's hold back out of its store (it stops altogether), so the hold is
+    // kept as a mark and the folder found again from it, which is what holding a folder across a fresh start amounts to.
+    (window as unknown as { __antogoFolderKeeper: unknown }).__antogoFolderKeeper = {
+      put: async () => { localStorage.setItem('antogo-test-folder', '1'); },
+      get: async () => (localStorage.getItem('antogo-test-folder') ? folder() : undefined),
+      drop: async () => { localStorage.removeItem('antogo-test-folder'); },
+    };
+  });
+}
+const section = async (page: Page) => { await go(page, '#/settings?open=devices'); return page.locator('.stepways'); };
+const files = (page: Page) => page.evaluate(async () => {
+  const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('Antogo', { create: true });
+  const out: string[] = [];
+  const walk = async (d: FileSystemDirectoryHandle, pre: string) => { for await (const [name, h] of (d as unknown as { entries(): AsyncIterable<[string, FileSystemHandle]> }).entries()) { if (h.kind === 'directory') await walk(h as FileSystemDirectoryHandle, `${pre}${name}/`); else out.push(`${pre}${name}`); } };
+  await walk(root, '');
+  return out.sort();
+});
+
+test('a folder is chosen, checked, backed up first, and this device is in step through it; then switched off', async ({ page, browserName }, info) => {
+  // Apple's web engine cannot hold a folder from a page (the app says so there: the next journey). On iPhone and iPad
+  // the folder is reached by the app's own side, which the app's self-test in Apple's simulator runs.
+  test.skip(browserName === 'webkit', 'A page in Apple\'s web engine cannot hold a folder.');
+  await withAFolder(page);
+  const s = await setUp(page, 'power');
+  const ways = await section(page);
+  // One choice, with the three settings; the folder's own words say what it holds and what it never holds.
+  await expect(ways.getByRole('radiogroup', { name: 'Keep my devices in step' })).toBeVisible();
+  await ways.getByRole('radio', { name: 'Through a folder' }).click();
+  await expect(ways).toContainText('never your keys');
+  await expect(ways).toContainText('a backup of this device is saved before anything is combined');
+  const [backup] = await Promise.all([page.waitForEvent('download'), ways.getByRole('button', { name: 'Choose the folder…' }).click()]);
+  expect(backup.suggestedFilename()).toMatch(/\.zip$/);
+  // The check, in plain words, each step passed.
+  const check = ways.getByRole('status', { name: 'The folder check' });
+  await expect(check).toContainText('A file was written to the folder.');
+  await expect(check).toContainText('It was read back unchanged.');
+  await expect(check).toContainText('kept hold of the folder');
+  await expect(check.getByText('Failed:')).toHaveCount(0);
+  await expect(ways).toContainText('In step through Antogo.');
+  await expect(ways).toContainText('A backup of this device was saved first.');
+  // This device wrote only its own file, the folder's mark, and its check; no key is in any of them.
+  const list = await files(page);
+  expect(list.filter((f) => f.startsWith('devices/'))).toHaveLength(1);
+  expect(list).toContain('antogo-folder.json');
+  const text = await page.evaluate(async () => {
+    const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('Antogo');
+    const dir = await root.getDirectoryHandle('devices');
+    let all = '';
+    for await (const [, h] of (dir as unknown as { entries(): AsyncIterable<[string, FileSystemFileHandle]> }).entries()) all += await (await h.getFile()).text();
+    return all;
+  });
+  expect(text).toContain('"workouts"');
+  expect(text).not.toContain('made-up-key');
+  expect(text).not.toContain('apiKey');
+  await looksRight(s, info, 'In step through a folder');
+  // The saved copy in Intervals.icu is no longer offered alongside: one way at a time.
+  await expect(ways.getByRole('button', { name: 'Keep this device separate' })).toHaveCount(0);
+  // Sync now and the check again both work from what is held, with nothing to choose.
+  await ways.getByRole('button', { name: 'Sync now' }).click();
+  await expect(ways).toContainText('Last combined');
+  await ways.getByRole('button', { name: 'Check this folder' }).click();
+  await expect(check.getByText('Failed:')).toHaveCount(0);
+  // Held across a fresh start of the app.
+  await page.reload();
+  await expect((await section(page))).toContainText('In step through Antogo.');
+  // Switched off: said first, then this device stands alone, and the folder's files are left as they are.
+  const again = await section(page);
+  await again.getByRole('radio', { name: 'Off' }).click();
+  await again.getByRole('button', { name: 'Switch off on this device' }).click();
+  await expect(again).toContainText('now stands alone, with everything it holds');
+  expect((await files(page)).filter((f) => f.startsWith('devices/'))).toHaveLength(1);
+  expect(s.problems).toEqual([]);
+});
+
+test('where a folder cannot be held, the app says why and offers none', async ({ page }) => {
+  await page.addInitScript(() => { delete (window as unknown as { showDirectoryPicker?: unknown }).showDirectoryPicker; Object.defineProperty(window, 'showDirectoryPicker', { value: undefined, configurable: true }); });
+  await setUp(page, 'power');
+  const ways = await section(page);
+  await ways.getByRole('radio', { name: 'Through a folder' }).click();
+  await expect(ways).toContainText('This browser cannot keep hold of a folder');
+  await expect(ways.getByRole('button', { name: 'Choose the folder…' })).toHaveCount(0);
+});

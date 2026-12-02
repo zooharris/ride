@@ -1,0 +1,63 @@
+import { getSetting, setSetting } from './db';
+import { DEVICE_CHOICE, DEVICE_VIA, MOVED, deviceId, deviceVia, syncDevices, tellDeviceSync, type DeviceVia, type Moved } from './devicesync';
+import { forgetFolder, heldFolder } from './folder/hold';
+import type { FolderStore } from './folder/store';
+import { folderRound, leaveFolder, type FolderState } from './folderSync';
+import type { IntervalsCredentials } from '../sync/intervals';
+
+/**
+ * Keeping this device in step with the rider's others, whichever way it is set (2 Dec 2026): through a folder,
+ * through the note in Intervals.icu, or not at all. Everything that used to call the note's round calls this, so a
+ * rider with no Intervals.icu connection is kept in step through a folder all the same.
+ */
+export async function keepInStep(c: IntervalsCredentials | null | undefined): Promise<void> {
+  const via = await deviceVia();
+  if (via === 'folder') {
+    const store = await heldFolder();
+    if (store) await folderRound(store);
+    return;
+  }
+  if (via === 'note' && c) await syncDevices(c);
+}
+
+/** A round a few seconds after the last change here, so edits reach the other devices without a press. */
+let timer: ReturnType<typeof setTimeout> | undefined;
+export function stepSoon(getCredentials: () => Promise<IntervalsCredentials | null>, delayMs = 4000): void {
+  clearTimeout(timer);
+  timer = setTimeout(async () => { await keepInStep(await getCredentials()).catch(() => undefined); }, delayMs);
+}
+
+/**
+ * The rider's choice of way, on this device. One at a time: choosing one switches the others off here.
+ *
+ * To the folder from the note: first a mark is left in the note saying this rider has moved, in one last round, so
+ * every device still on the note hears of it, says so and stops writing the note. The note itself is left as it is.
+ * Back to the note: the mark is cleared. Off: this device stands alone with everything it holds.
+ */
+export async function chooseWay(via: DeviceVia, o: { store?: FolderStore | null; credentials?: IntervalsCredentials | null; join?: boolean } = {}): Promise<FolderState | undefined> {
+  const was = await deviceVia();
+  if (via === 'folder') {
+    const store = o.store ?? await heldFolder();
+    if (!store) throw new Error('No folder is chosen on this device.');
+    if (was === 'note' && o.credentials) {
+      const moved: Moved = { at: new Date().toISOString(), device: await deviceId() };
+      await setSetting(MOVED, moved);
+      await syncDevices(o.credentials).catch(() => undefined);
+    }
+    await setSetting(DEVICE_VIA, 'folder');
+    return folderRound(store, { join: o.join });
+  }
+  await leaveFolder();
+  await forgetFolder();
+  if (via === 'note') {
+    if (await getSetting<Moved | null>(MOVED, null)) await setSetting(MOVED, null);
+    await setSetting(DEVICE_VIA, 'note');
+    await setSetting(DEVICE_CHOICE, 'sync');
+    if (o.credentials) await syncDevices(o.credentials);
+  } else {
+    await setSetting(DEVICE_VIA, 'off');
+    await setSetting(DEVICE_CHOICE, 'separate');
+  }
+  tellDeviceSync();
+  return undefined;
+}

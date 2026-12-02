@@ -1,0 +1,58 @@
+import type { FaultKind } from '../data/folder/store';
+import type { FolderProblem, FolderState, Preview } from '../data/folderSync';
+
+/** The words for each kind of thing a device holds, one and many. */
+const THINGS: Record<string, [string, string]> = {
+  profile: ['your numbers', 'your numbers'], settings: ['setting', 'settings'], workouts: ['workout', 'workouts'], planned: ['calendar entry', 'calendar entries'],
+  dayNotes: ['day note', 'day notes'], plans: ['plan', 'plans'], activityEdits: ['correction to an activity', 'corrections to activities'],
+};
+/** "3 workouts, 12 calendar entries and your numbers", or "nothing". */
+export function thingsWords(m: Record<string, number>): string {
+  const parts = Object.entries(m).filter(([, n]) => n > 0).map(([k, n]) => (k === 'profile' ? THINGS.profile[0] : `${n} ${(THINGS[k] ?? [k, k])[n === 1 ? 0 : 1]}`));
+  if (!parts.length) return 'nothing';
+  return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+}
+
+/** A fault with the folder, in plain words with what to do. */
+export function faultWords(kind: FaultKind, label = 'the folder'): string {
+  switch (kind) {
+    case 'permission': return `This browser must be allowed into ${label} again. Browsers ask each time they are opened unless you tell them to remember.`;
+    case 'unwritable': return `${label} can be seen but not written to. Check that its storage app is signed in and has room, then try again.`;
+    case 'arriving': return `Files in ${label} are still arriving on this device. Nothing is lost; it is tried again by itself.`;
+    case 'unreadable': return `A file in ${label} could not be read. Nothing is lost; it is tried again by itself.`;
+    default: return `${label} cannot be reached. It may have been moved or renamed, its storage app may be signed out, or this device may be offline. Nothing is lost: this device keeps everything, and it is tried again by itself.`;
+  }
+}
+
+/** A file set aside in a round, in plain words. */
+export function problemWords(p: FolderProblem): string {
+  if (p.kind === 'conflict') return `Your storage service made a second copy of a device's file (“${p.file}”). Antogo has read both, so nothing is lost. You can delete that copy from the folder.`;
+  if (p.kind === 'arriving') return `“${p.file}” has not fully arrived on this device yet. It is read as soon as it has.`;
+  return `“${p.file}” is not one of Antogo's files, and is left alone.`;
+}
+
+/** What joining would do, for the preview before a first combine. */
+export function previewWords(p: Preview, device: string): { here: string; removed?: string; there: string } {
+  const added = thingsWords(p.added), changed = thingsWords(p.changed);
+  const here = added === 'nothing' && changed === 'nothing' ? `Nothing on ${device} would change.` : `On ${device}: ${added === 'nothing' ? '' : `${added} would be added`}${added !== 'nothing' && changed !== 'nothing' ? ', and ' : ''}${changed === 'nothing' ? '' : `${changed} would be replaced by a newer version`}.`;
+  const removed = thingsWords(p.removed);
+  return { here, ...(removed !== 'nothing' ? { removed: `${removed} deleted on another device would be removed here too.` } : {}), there: p.adds ? `${device.replace(/^t/, 'T')} holds things the folder lacks; they would be written for your other devices.` : `${device.replace(/^t/, 'T')} holds nothing the folder lacks.` };
+}
+
+/** One line on how the folder stands, for the fold's summary and Today. */
+export function folderLine(s: FolderState): { words: string; tone: 'ok' | 'warn' | 'bad' } {
+  if (s.waiting) return { words: 'The folder holds your other devices’ data: your choice is needed', tone: 'warn' };
+  if (s.held) return { words: 'Waiting for your say before removing things', tone: 'warn' };
+  if (s.fault) return { words: s.fault.kind === 'permission' ? 'The folder must be allowed again' : s.fault.kind === 'arriving' ? 'In step · files still arriving' : 'The folder cannot be reached', tone: s.fault.kind === 'arriving' ? 'warn' : 'bad' };
+  if (s.joined && s.last) return { words: `In step through a folder · last combined ${new Date(s.last).toLocaleString()}`, tone: 'ok' };
+  return { words: 'A folder is chosen · first combine still to come', tone: 'warn' };
+}
+
+/** "2 minutes ago", "3 days ago". */
+export function ago(iso: string, now = Date.now()): string {
+  const s = Math.max(0, Math.round((now - Date.parse(iso)) / 1000));
+  if (s < 90) return 'just now';
+  const m = Math.round(s / 60); if (m < 90) return `${m} minutes ago`;
+  const h = Math.round(m / 60); if (h < 36) return `${h} hours ago`;
+  return `${Math.round(h / 24)} days ago`;
+}

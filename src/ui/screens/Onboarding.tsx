@@ -244,9 +244,13 @@ export function Onboarding() {
               {filePick('Choose a backup file')}
             </div>
             <div>
-              <b class="small">Use Intervals.icu? Connect it</b>
-              <p class="muted small" style="margin:2px 0 8px">Intervals.icu is a free service many riders already use. Connected, it brings your history and your numbers, takes in recordings from many makes of bike computer and watch (Garmin, Wahoo, Polar, Coros, Suunto and others), sends your sessions to those devices, and can keep {APP_SHORT_NAME} in step between your own devices. {APP_SHORT_NAME} works without it.</p>
+              <b class="small">Use another platform? Connect it</b>
+              <p class="muted small" style="margin:2px 0 8px">{APP_SHORT_NAME} holds everything on your own devices and works with nothing connected. A connection is your choice. Today it can connect to Intervals.icu, a free service that passes along recordings and readings from many makes of bike computer and watch (Garmin, Wahoo, Polar, Coros, Suunto and others) and passes your sessions on to those devices; and, in the apps, straight to Garmin with a personal key (below). More direct connections are on the way.</p>
               <button class="btn" onClick={() => { setErr(null); setStep('connect'); }} disabled={busy}>Connect Intervals.icu</button>
+            </div>
+            <div>
+              <b class="small">More than one device? Keep them in step through a folder</b>
+              <p class="muted small" style="margin:2px 0 0">After setup, in Settings, under Across your devices: pick a folder in cloud storage you already have, the same one on each device. No account anywhere, and nothing for {APP_SHORT_NAME} to hold.</p>
             </div>
             <div>
               <b class="small">Have a Garmin personal key? Bring your activities straight from Garmin</b>
@@ -283,7 +287,7 @@ export function Onboarding() {
       ) : step === 'connect' ? (
         <div class="panel ob-card">
           <h2>Connect Intervals.icu</h2>
-          <p class="muted small" style="margin:6px 0 14px">Intervals.icu is the free service that links the app to your devices: workouts go out through it to the bike computers and watches you connect there, and your recordings, sleep and HRV come back through it. If it already has your FTP and heart rates, the app uses them. On intervals.icu, open <b>Settings</b> and scroll to <b>Developer</b>: your athlete ID is there, and a button makes the API key.</p>
+          <p class="muted small" style="margin:6px 0 14px">Intervals.icu is one of the platforms {APP_SHORT_NAME} can connect to, if you choose. It is a free service: workouts go out through it to the bike computers and watches you connect there, and your recordings, sleep and HRV come back through it. If it already has your FTP and heart rates, the app uses them. On intervals.icu, open <b>Settings</b> and scroll to <b>Developer</b>: your athlete ID is there, and a button makes the API key.</p>
           <details class="ob-help">
             <summary>New to Intervals.icu? How to set it up</summary>
             <ol class="small muted">

@@ -6,10 +6,10 @@ import { useState } from 'preact/hooks';
  * open. The content stays mounted while folded, so anything running inside
  * (a history load, a sync) carries on and nothing typed is lost.
  */
-export function Fold({ title, summary, children, later }: { title: string; summary?: ComponentChildren; children: ComponentChildren; later?: ComponentChildren }) {
-  const [open, setOpen] = useState(false);
+export function Fold({ title, summary, children, later, startOpen }: { title: string; summary?: ComponentChildren; children: ComponentChildren; later?: ComponentChildren; /** Open from the start: a link came here for this section. */ startOpen?: boolean }) {
+  const [open, setOpen] = useState(!!startOpen);
   // `later` is made only once the fold has been opened (13 Nov 2026): what it reads from a service is read then, not on every visit.
-  const [seen, setSeen] = useState(false);
+  const [seen, setSeen] = useState(!!startOpen);
   return (
     <section class="section">
       <h2>

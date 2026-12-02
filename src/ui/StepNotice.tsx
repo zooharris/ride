@@ -1,0 +1,37 @@
+import { useEffect, useState } from 'preact/hooks';
+import { getSetting } from '../data/db';
+import { deviceVia, onDeviceSync, type DeviceSyncState, type DeviceVia } from '../data/devicesync';
+import { folderState, type FolderState } from '../data/folderSync';
+import { thisDevice } from '../shell';
+import { faultWords } from './stepWords';
+
+/**
+ * On Today: anything about keeping devices in step that needs the rider (2 Dec 2026). A folder that cannot be reached,
+ * a choice waiting, removals held for their say, or another device having moved to a folder. Nothing is shown when
+ * all is well: a fault is never silent, and good news is not a notice.
+ */
+export function StepNotice() {
+  const [via, setVia] = useState<DeviceVia>('off');
+  const [f, setF] = useState<FolderState>({});
+  const [n, setN] = useState<DeviceSyncState | null>(null);
+  useEffect(() => {
+    const look = () => { void deviceVia().then(setVia); void folderState().then(setF); void getSetting<DeviceSyncState | null>('deviceSync', null).then(setN); };
+    look();
+    return onDeviceSync(look);
+  }, []);
+  const device = thisDevice();
+  let head = '', words = '';
+  if (via === 'folder') {
+    if (f.waiting) { head = 'The folder holds your other devices’ data'; words = `Nothing has been combined. Choose whether ${device} is kept in step with them, or kept separate.`; }
+    else if (f.held) { head = `Things would be removed from ${device}`; words = 'Another device deleted more than a few things at once, so nothing has been removed here until you say.'; }
+    else if (f.fault && f.fault.kind !== 'arriving') { head = f.fault.kind === 'permission' ? 'The folder must be allowed again' : 'The folder that keeps your devices in step cannot be reached'; words = faultWords(f.fault.kind, f.label); }
+  } else if (via === 'note' && n?.moved) { head = 'Another of your devices has moved to a folder'; words = `${n.moved.device} now keeps in step through a folder. Choose the same folder on ${device} to be in step again.`; }
+  if (!head) return null;
+  return (
+    <div class="panel accent" style="margin-bottom:14px" role="status">
+      <b>{head}</b>
+      <p class="muted small" style="margin-top:4px">{words}</p>
+      <a class="btn sm" href="#/settings?open=devices" style="margin-top:10px">Open Settings</a>
+    </div>
+  );
+}

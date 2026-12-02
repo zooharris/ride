@@ -10,7 +10,8 @@ import { workoutStats } from '../engine/workout';
 import { footHrZones, footLthr, rideLadders, ridePowerZones } from '../engine/zones';
 import type { IntervalsCredentials } from './intervals';
 import { applyAthleteNumbers, durationFor, fetchPowerCurve, fetchRides, fetchWellness, deleteEvent, ICU_TYPE_FOR_KIND, sportOf, testConnection, updateActivityDescription, updateActivityType } from './intervals';
-import { onDeviceSync, schedulePush, syncDevices } from '../data/devicesync';
+import { onDeviceSync } from '../data/devicesync';
+import { keepInStep, stepSoon } from '../data/inStep';
 import { ensureHistories, refreshThresholds } from '../data/thresholds';
 import { getThresholdCtx, thresholdsOf } from '../engine/thresholdCtx';
 import { weightSystem } from '../engine/units';
@@ -170,8 +171,8 @@ async function pullAll(): Promise<SyncResult> {
   if (first) await noteLoadedFrom(oldest);
 
   await db.sync.put({ key: 'intervals', athleteId: c.athleteId, lastActivitySync: new Date().toISOString(), lastWellnessSync: new Date().toISOString(), lastError: undefined, lastErrorAt: undefined });
-  // Plans, calendar and workouts: merge with the rider's other devices through the note in Intervals.icu.
-  await syncDevices(c);
+  // Plans, calendar and workouts: combined with the rider's other devices, whichever way this device is kept in step.
+  await keepInStep(c);
   // Antogo's own FTP and threshold heart-rate histories are filled in once, after the first merge (so a device takes
   // the history the rider's others already have); then whatever is out of step with them is worked out again.
   void ensureHistories().then(() => startChangeOver()).catch(() => {});
@@ -638,7 +639,7 @@ async function shareHistoryFrom(from: string): Promise<void> {
   const shared = await getSetting<string | null>('historyFrom', null);
   if (shared && shared <= from) return;
   await setSetting('historyFrom', from);
-  schedulePush(credentials);
+  stepSoon(credentials);
 }
 
 /** How far back this device has loaded. Devices from before this was kept are judged by what they hold. */

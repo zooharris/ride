@@ -204,3 +204,19 @@ describe('pages and fields', () => {
     expect(rows.map((r) => r.length)).toEqual([1, 2, 2, 3]);
   });
 });
+
+describe('last lap averages', () => {
+  it('gives the lap just finished for heart rate, speed and cadence as well as power', () => {
+    const r = new Recorder({ ftp: 250, maxHr: 180, weightKg: 70, autoPause: false });
+    const t0 = 1_700_000_000_000;
+    r.start(t0);
+    for (let i = 1; i <= 60; i++) r.reading(t0 + i * 1000, { power: 200, hr: 140, cad: 85 });
+    r.markLap(t0 + 60_000);
+    for (let i = 61; i <= 90; i++) r.reading(t0 + i * 1000, { power: 300, hr: 165, cad: 95 });
+    const l = r.live(t0 + 90_000);
+    expect(l.lastLapP).toBeCloseTo(200, 0);
+    expect(l.lastLapHr).toBeCloseTo(140, 0);
+    expect(l.lastLapCad).toBeCloseTo(85, 0);
+    expect(l.lapHr).toBeGreaterThan(160);
+  });
+});

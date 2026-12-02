@@ -1,6 +1,7 @@
 /** Small pieces every screen uses. */
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
+import type { Family } from '../engine/fields';
 import { hub } from '../hub';
 
 /** The Antogo logo, from the approved artwork: the reverse version on dark grounds, the standard one on white. */
@@ -46,4 +47,32 @@ export function NumberField({ label, value, unit, set, min, max, help }: { label
       {bad ? <small class="bad">Enter a number from {min} to {max}.</small> : help ? <small>{help}</small> : null}
     </label>
   );
+}
+
+/** One small picture for each group of fields: the same picture marks the group in the chooser and the field on the page. */
+const GROUP_ICON: Record<Family, { d: string; solid?: boolean }> = {
+  'Power': { d: 'M13 2L5 14h6l-1 8 8-12h-6z', solid: true },
+  'Heart rate': { d: 'M12 20s-7-4.4-7-9.6A4 4 0 0 1 12 8a4 4 0 0 1 7 2.4C19 15.6 12 20 12 20z', solid: true },
+  'Speed': { d: 'M4 17a8 8 0 1 1 16 0M12 17l4-6' },
+  'Cadence': { d: 'M12 5a7 7 0 1 0 0 14a7 7 0 1 0 0-14M12 12l5 5' },
+  'Distance and time': { d: 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16M12 8v4l3 2' },
+  'Climbing': { d: 'M3 19l6-11 4 6 3-4 5 9z' },
+  'Laps': { d: 'M6 21V4M6 5h11l-2 3.5 2 3.5H6' },
+  'Other': { d: 'M5 12h.01M12 12h.01M19 12h.01' },
+};
+export function GroupIcon({ family, size = 22 }: { family: Family; size?: number }) {
+  const g = GROUP_ICON[family];
+  return <svg class={`gicon g-${family.split(' ')[0].toLowerCase()}`} width={size} height={size} viewBox="0 0 24 24" fill={g.solid ? 'currentColor' : 'none'} stroke={g.solid ? 'none' : 'currentColor'} stroke-width={family === 'Other' ? 3.5 : 2} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={g.d} /></svg>;
+}
+
+/** Calls back when a finger rests on something for about half a second without moving off: the app's "press and hold". */
+export function holdHandlers(onHold: () => void, ms = 480) {
+  let timer: number | undefined, x = 0, y = 0;
+  const stop = () => { if (timer != null) { window.clearTimeout(timer); timer = undefined; } };
+  return {
+    onPointerDown: (e: PointerEvent) => { stop(); x = e.clientX; y = e.clientY; timer = window.setTimeout(() => { timer = undefined; onHold(); }, ms); },
+    onPointerMove: (e: PointerEvent) => { if (timer != null && Math.hypot(e.clientX - x, e.clientY - y) > 10) stop(); },
+    onPointerUp: stop, onPointerCancel: stop, onPointerLeave: stop,
+    onContextMenu: (e: Event) => e.preventDefault(),
+  };
 }

@@ -3,7 +3,7 @@
  * to the recorder in the order it happened, and tells the screens when there is something new to draw.
  */
 import { Recorder, toRecord, type Live, type RideRecord } from './engine/recorder';
-import { loadSettings, saveSettings, type Settings } from './settings';
+import { loadSettings, saveSettings, switchProfile, withProfiles, type Settings } from './settings';
 import { SensorDecoder, type SensorKind } from './sources/decode';
 import { fromBase64, isNative, native, type FoundSensor, type NativeEvent } from './sources/native';
 import { PracticeRide } from './sources/sim';
@@ -21,6 +21,8 @@ export class Hub {
   bluetooth: 'on' | 'off' | 'denied' | 'unsupported' | 'unknown' = 'unknown';
   location: 'allowed' | 'denied' | 'restricted' | 'notAsked' | 'none' = 'notAsked';
   battery?: number;
+  charging = false;
+  private batteryFrom?: { level: number; at: number };
   /** A practice ride is running: pretend sensors, never mixed with a real ride. */
   practice = false;
   /** The route ridden so far, thinned for the map: [lat, lon, power zone or 0]. */
@@ -51,11 +53,30 @@ export class Hub {
   private tell() { this.listeners.forEach((fn) => fn()); }
 
   update(change: Partial<Settings>): void {
-    this.settings = { ...this.settings, ...change };
+    this.settings = withProfiles({ ...this.settings, ...change });
     saveSettings(this.settings);
+    if (change.keepAwake != null && this.rec.state !== 'idle') void native?.riding({ on: true, awake: change.keepAwake }).catch(() => undefined);
     this.rec.cfg = this.riderConfig();
     this.tell();
   }
+
+  /** Change to another set of pages. */
+  useProfile(id: string): void { this.settings = switchProfile(this.settings, id); saveSettings(this.settings); this.tell(); }
+
+  /** Battery saver is on when the rider set it so, or by itself once the battery is under 30% and not charging. */
+  get saving(): boolean {
+    const m = this.settings.saver;
+    return m === 'on' || (m === 'auto' && this.battery != null && this.battery < 0.3 && !this.charging);
+  }
+  /** Hours of battery left at the rate this ride has used it, once enough has been used to tell. */
+  get hoursLeft(): number | undefined {
+    const from = this.batteryFrom;
+    if (!from || this.battery == null || this.charging) return undefined;
+    const used = from.level - this.battery, hours = (Date.now() - from.at) / 3600000;
+    return used >= 0.03 && hours > 0.15 ? this.battery / (used / hours) : undefined;
+  }
+  /** The screen's brightness, 0 to 1; a negative number hands it back to the iPhone. Also whether the top and bottom edges ask for a second swipe. */
+  screen(o: { brightness?: number; holdEdges?: boolean }): void { void native?.screen(o).catch(() => undefined); }
 
   /** Begin listening: the regular look at what has arrived and, unless the welcome is still to ask for them itself, Bluetooth and the phone's position. */
   async begin(ask = true): Promise<void> {
@@ -108,7 +129,7 @@ export class Hub {
       }
       if (native && now - this.lastDevice > 60000) {
         this.lastDevice = now;
-        void native.device().then((d) => { this.battery = d.battery >= 0 ? d.battery : undefined; }).catch(() => undefined);
+        void native.device().then((d) => { this.battery = d.battery >= 0 ? d.battery : undefined; this.charging = d.charging; if (this.rec.state !== 'idle' && !this.batteryFrom && this.battery != null) this.batteryFrom = { level: this.battery, at: Date.now() }; }).catch(() => undefined);
       }
     } finally { this.busy = false; }
     this.tell();
@@ -194,20 +215,24 @@ export class Hub {
     this.chartAt = 0;
     this.rec.start(Date.now());
     this.lastSave = Date.now();
-    void native?.riding({ on: true }).catch(() => undefined);
+    this.batteryFrom = this.battery != null ? { level: this.battery, at: Date.now() } : undefined;
+    void native?.riding({ on: true, awake: this.settings.keepAwake }).catch(() => undefined);
+    this.screen({ holdEdges: true });
     this.tell();
   }
   pause(): void { this.rec.pause(Date.now()); this.tell(); }
   resume(): void { this.rec.resume(Date.now()); this.tell(); }
   lap(): void { this.rec.markLap(Date.now()); this.tell(); }
 
-  /** The ride is over. A real ride is kept on the phone; a practice ride is only shown. */
-  async endRide(): Promise<RideRecord> {
+  /** The ride is over. A real ride is kept on the phone, unless the rider chose to discard it; a practice ride is only shown. */
+  async endRide(keep = true): Promise<RideRecord> {
     this.rec.stop(Date.now());
     const record = toRecord(this.rec);
     const wasPractice = this.practice;
     void native?.riding({ on: false }).catch(() => undefined);
-    if (!wasPractice && record.samples.t.length > 0) await saveRide(record).catch(() => undefined);
+    this.screen({ brightness: -1, holdEdges: false });
+    this.batteryFrom = undefined;
+    if (keep && !wasPractice && record.samples.t.length > 0) await saveRide(record).catch(() => undefined);
     await clearLive().catch(() => undefined);
     this.practice = false;
     this.sim = undefined;

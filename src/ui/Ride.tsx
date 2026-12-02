@@ -1,80 +1,193 @@
-/** The screen a rider looks at while riding: their pages side by side (swipe to change), and Lap, Pause and End beneath. */
+/**
+ * The screen a rider looks at while riding: their pages side by side. Swipe sideways to change page, down for the quick
+ * panel, up for the ride controls; press and hold a field to change it. Every swipe has a button as well.
+ */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { clockText } from '../engine/fields';
 import type { RideRecord } from '../engine/recorder';
 import { ZONE_COLOURS, hrZoneColourIndex } from '../engine/zones';
-import { hub } from '../hub';
-import { Logo } from './bits';
+import { hub, isNative } from '../hub';
+import type { Settings, Theme } from '../settings';
+import { Logo, holdHandlers } from './bits';
+import { FieldChooser } from './FieldChooser';
 import { PageView } from './PageView';
 
-export function Ride({ onEnd }: { onEnd: (r: RideRecord) => void }) {
+type Sheet = 'none' | 'quick' | 'controls' | 'end' | 'discard';
+const THEMES: Array<[Theme, string]> = [['night', 'Night'], ['day', 'Daylight'], ['black', 'Black']];
+const hoursText = (h: number) => `${Math.floor(h)} h ${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
+
+export function Ride({ onEnd }: { onEnd: (r: RideRecord | undefined) => void }) {
   const [, redraw] = useState(0);
   const [at, setAt] = useState(0);
-  const [ending, setEnding] = useState(false);
+  const [sheet, setSheet] = useState<Sheet>('none');
+  const [choosing, setChoosing] = useState<{ page: string; block: string } | undefined>();
+  const [locked, setLocked] = useState(false);
+  const [resting, setResting] = useState(false);
+  const [dimmed, setDimmed] = useState(false);
   const strip = useRef<HTMLDivElement>(null);
+  const touchedAt = useRef(Date.now());
+  const swipe = useRef<{ x: number; y: number } | undefined>();
   useEffect(() => hub.subscribe(() => redraw((n) => n + 1)), []);
 
-  const { live, settings, rec, track } = hub;
-  const pages = settings.pages;
-  const onScroll = () => {
-    const el = strip.current;
-    if (el && el.clientWidth) setAt(Math.round(el.scrollLeft / el.clientWidth));
-  };
+  const { live, rec, track } = hub;
+  const saving = hub.saving;
+  // Battery saver rides in the black colours whatever the rider's own choice, and dims after 15 seconds.
+  const settings: Settings = saving ? { ...hub.settings, theme: 'black' } : hub.settings;
+  const dimAfter = saving ? 15 : settings.dimAfter;
+  const pages = settings.pages.filter((p) => !p.hidden);
+  const shown = pages.length ? pages : settings.pages;
+
+  // The screen dims when it has not been touched for the time the rider chose, and brightens at a touch.
+  const touched = () => { touchedAt.current = Date.now(); if (dimmed) setDimmed(false); };
+  useEffect(() => {
+    const t = window.setInterval(() => { if (dimAfter && !dimmed && Date.now() - touchedAt.current > dimAfter * 1000) setDimmed(true); }, 1000);
+    return () => window.clearInterval(t);
+  }, [dimAfter, dimmed]);
+  const level = resting ? 0.02 : dimmed ? Math.min(settings.brightness ?? 0.5, 0.12) : settings.brightness;
+  useEffect(() => { if (level != null) hub.screen({ brightness: level }); else hub.screen({ brightness: -1 }); }, [level]);
+  // Coming back to the app, the ride's brightness is put back (iOS was handed its own while the app was away).
+  useEffect(() => {
+    const back = () => { if (!document.hidden && level != null) hub.screen({ brightness: level }); };
+    document.addEventListener('visibilitychange', back);
+    return () => document.removeEventListener('visibilitychange', back);
+  }, [level]);
+
+  const onScroll = () => { const el = strip.current; if (el && el.clientWidth) setAt(Math.round(el.scrollLeft / el.clientWidth)); };
   const go = (i: number) => strip.current?.scrollTo({ left: i * strip.current.clientWidth, behavior: 'smooth' });
-  const end = async () => onEnd(await hub.endRide());
+  const end = async (keep: boolean) => { const r = await hub.endRide(keep); onEnd(keep ? r : undefined); };
 
   const paused = live.state === 'paused';
   const status = paused ? 'Paused' : live.moving ? 'Recording' : 'Stopped · timer waiting';
   const now = new Date();
-  // The whole screen takes a faint tint of the zone the rider is in: effort read from the corner of the eye.
   const zoneCols = settings.theme === 'day' ? ZONE_COLOURS.light : ZONE_COLOURS.dark;
   const glow = live.pZone ? zoneCols[live.pZone - 1] : live.hrZone ? zoneCols[hrZoneColourIndex(live.hrZone)] : 'transparent';
   const gps = live.gpsAcc == null ? 'none' : live.gpsAcc <= 12 ? 'good' : 'fair';
+  const sensors = hub.sensors();
+  const hours = hub.hoursLeft;
+
+  // An up or down swipe across the pages opens a sheet; sideways is left to the pages themselves.
+  const swipeStart = (e: TouchEvent) => { swipe.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; };
+  const swipeEnd = (e: TouchEvent) => {
+    const s = swipe.current; swipe.current = undefined;
+    if (!s || sheet !== 'none' || choosing) return;
+    const dx = e.changedTouches[0].clientX - s.x, dy = e.changedTouches[0].clientY - s.y;
+    if (Math.abs(dy) > 70 && Math.abs(dy) > Math.abs(dx) * 2) setSheet(dy > 0 ? 'quick' : 'controls');
+  };
+  const toggle = (label: string, hint: string, on: boolean, set: () => void) => (
+    <button class={`qp-tile${on ? ' on' : ''}`} role="switch" aria-checked={on} onClick={set}><span class="qp-row"><b>{label}</b><i class="sw" /></span><small>{hint}</small></button>
+  );
+  const closeSheet = () => setSheet('none');
+
   return (
-    <div class="screen ride" style={{ '--glow': glow }}>
-      <div class="topbar">
-        <Logo height={22} />
+    <div class="screen ride" data-theme={saving ? 'black' : undefined} style={{ '--glow': glow }} onPointerDown={touched}>
+      <button class="topbar" aria-label="Open the quick panel" onClick={() => setSheet('quick')}>
+        <Logo height={22} onDark={settings.theme !== 'day'} />
         <div class={`status ${paused ? 'paused' : live.moving ? 'rec' : 'wait'}`}><i />{status} · {clockText(live.movSecs)}</div>
         <div class="top-right">
-          <span>{`${now.getHours() % 12 || 12}:${String(now.getMinutes()).padStart(2, '0')}`}</span>
+          {saving ? <span class="saver-badge">SAVER</span> : <span>{`${now.getHours() % 12 || 12}:${String(now.getMinutes()).padStart(2, '0')}`}</span>}
           <span class={`gps ${gps}`}>GPS</span>
           {hub.battery != null ? <span>{Math.round(hub.battery * 100)}%</span> : null}
         </div>
-      </div>
+      </button>
       {hub.practice ? <div class="practice-note">Practice ride · pretend sensors · not saved</div> : null}
-      <div class="strip" ref={strip} onScroll={onScroll}>
-        {pages.map((p, i) => (
+      <div class="strip" ref={strip} onScroll={onScroll} onTouchStart={swipeStart} onTouchEnd={swipeEnd}>
+        {shown.map((p, i) => (
           <div class="strip-page" key={p.id}>
             {/* Pages next to the one in view are kept drawn, so a swipe shows them at once; the rest wait. */}
-            {Math.abs(i - at) <= 1 ? <PageView page={p} live={live} settings={settings} recent={rec.recent} track={track} chart={hub.chart()} /> : null}
+            {Math.abs(i - at) <= 1 ? <PageView page={p} live={live} settings={settings} recent={rec.recent} track={track} chart={hub.chart()} slowMap={saving} onHold={(block) => setChoosing({ page: p.id, block })} /> : null}
           </div>
         ))}
       </div>
       <div class="dots" role="tablist" aria-label="Pages">
-        {pages.map((p, i) => <button role="tab" aria-selected={i === at} aria-label={p.name} class={i === at ? 'on' : ''} onClick={() => go(i)} key={p.id} />)}
-        <span class="page-name">{pages[at]?.name}</span>
+        {shown.map((p, i) => <button role="tab" aria-selected={i === at} aria-label={p.name} class={i === at ? 'on' : ''} onClick={() => go(i)} key={p.id} />)}
+        <span class="page-name">{shown[at]?.name}</span>
       </div>
       <div class="controls">
-        {paused ? (
-          <>
-            <button class="btn" onClick={() => setEnding(true)}>End ride</button>
-            <button class="btn go wide" onClick={() => hub.resume()}>Resume</button>
-          </>
-        ) : (
-          <>
-            <button class="btn" onClick={() => hub.lap()}>Lap {live.lapN}</button>
-            <button class="btn go wide" onClick={() => hub.pause()}>Pause</button>
-          </>
-        )}
+        {paused ? <button class="btn" onClick={() => setSheet('end')}>End ride</button> : <button class="btn" onClick={() => hub.lap()}>Lap {live.lapN}</button>}
+        {paused ? <button class="btn go wide" onClick={() => hub.resume()}>Resume</button> : <button class="btn go wide" onClick={() => hub.pause()}>Pause</button>}
+        <button class="btn more" aria-label="Ride controls" onClick={() => setSheet('controls')}>•••</button>
       </div>
-      {ending ? (
-        <div class="sheet-back" onClick={() => setEnding(false)}>
+
+      {choosing ? <FieldChooser pageId={choosing.page} blockId={choosing.block} close={() => setChoosing(undefined)} retarget={(block) => setChoosing({ page: choosing.page, block })} /> : null}
+
+      {sheet === 'quick' ? (
+        <div class="sheet-back top" onClick={closeSheet}>
+          <div class="sheet quick" onClick={(e) => e.stopPropagation()}>
+            <div class="ch-head"><div class="cap"><span>Quick panel</span></div><button class="btn small go" onClick={closeSheet}>Done</button></div>
+            <label class="bright"><span class="sun small" />
+              <input type="range" min="0.05" max="1" step="0.01" aria-label="Screen brightness" value={settings.brightness ?? 0.6} onInput={(e) => hub.update({ brightness: Number((e.target as HTMLInputElement).value) })} />
+              <span class="sun" /></label>
+            {!isNative ? <p class="hint">Brightness changes the iPhone's screen; a browser cannot show it.</p> : settings.brightness == null ? <p class="hint">Following the iPhone's own brightness until you move the slider.</p> : <button class="link" onClick={() => hub.update({ brightness: undefined })}>Follow the iPhone's own brightness</button>}
+            <div class="qp-grid">
+              {toggle('Battery saver', saving && settings.saver !== 'on' ? 'On by itself: battery under 30%' : 'Black, dimmed, slower map', saving, () => hub.update({ saver: saving ? 'off' : 'on' }))}
+              {toggle('Touch lock', 'For rain and sweat. Hold to unlock', locked, () => { setLocked(true); closeSheet(); })}
+              {toggle('Dim when idle', dimAfter ? `After ${dimAfter} s. Tap to brighten` : 'Screen stays bright', !!dimAfter, () => hub.update({ dimAfter: settings.dimAfter ? 0 : 15 }))}
+              {toggle('Keep screen on', settings.keepAwake ? 'The iPhone will not lock' : 'The iPhone locks as usual', settings.keepAwake, () => hub.update({ keepAwake: !settings.keepAwake }))}
+            </div>
+            <div class="seg">{THEMES.map(([t, name]) => <button class={hub.settings.theme === t ? 'on' : ''} disabled={saving} onClick={() => hub.update({ theme: t })}>{name}</button>)}</div>
+            <div class="qp-tile flat">
+              <span class="qp-row"><span class="cap"><span>Battery</span></span><span class="cap"><span>{hub.charging ? 'Charging' : hours != null ? 'At this ride\'s rate' : 'Measuring'}</span></span></span>
+              <span class="qp-batt"><b class="mid">{hub.battery != null ? `${Math.round(hub.battery * 100)}%` : '––'}</b><span>{hub.battery == null ? 'The iPhone app shows the battery here.' : hub.charging ? 'On charge.' : hours != null ? `about ${hoursText(hours)} left` : 'Time left appears once a few per cent have been used.'}</span></span>
+              {hub.battery != null ? <span class="meter"><i style={{ width: `${hub.battery * 100}%` }} /></span> : null}
+            </div>
+            <div class="qp-tile flat">
+              <span class="qp-row"><span class="cap"><span>Sensors</span></span><span class="cap"><span>{sensors.length ? `${sensors.filter((s) => s.connected).length} of ${sensors.length} connected` : 'None chosen'}</span></span></span>
+              {sensors.map((s) => <span class="sensor-line"><i class={s.connected ? 'dot on' : 'dot'} />{s.name || 'Sensor'}<b>{s.connected ? [s.power != null ? `${Math.round(s.power)} W` : '', s.hr != null ? `${s.hr} bpm` : '', s.cad != null ? `${Math.round(s.cad)} rpm` : ''].filter(Boolean)[0] ?? 'Connected' : 'Searching…'}</b></span>)}
+            </div>
+            {settings.profiles.length > 1 ? (<><div class="cap"><span>Profile</span></div><div class="chips">{settings.profiles.map((p) => <button class={`chip${p.id === settings.profileId ? ' on' : ''}`} onClick={() => { hub.useProfile(p.id); setAt(0); strip.current?.scrollTo({ left: 0 }); }}>{p.name}</button>)}</div></>) : null}
+            <div class="grab" />
+          </div>
+        </div>
+      ) : null}
+
+      {sheet === 'controls' ? (
+        <div class="sheet-back" onClick={closeSheet}>
+          <div class="sheet" onClick={(e) => e.stopPropagation()}>
+            <div class="grab" />
+            <div class="ch-head"><div class="cap"><span>Ride controls</span></div><div class="cap"><span>Lap {live.lapN} · {clockText(live.lapSecs)}</span></div></div>
+            <div class="pair">
+              <button class="btn big" onClick={() => { hub.lap(); closeSheet(); }}>Lap</button>
+              {paused ? <button class="btn go big" onClick={() => { hub.resume(); closeSheet(); }}>Resume</button> : <button class="btn go big" onClick={() => { hub.pause(); closeSheet(); }}>Pause</button>}
+            </div>
+            <div class="qp-grid">
+              <button class="qp-tile" onClick={() => { setLocked(true); closeSheet(); }}><b>Touch lock</b><small>Hold to unlock</small></button>
+              <button class="qp-tile" onClick={() => { setResting(true); closeSheet(); }}><b>Rest the screen</b><small>Dark until you tap. The ride keeps recording</small></button>
+            </div>
+            <button class="btn" onClick={() => { hub.pause(); setSheet('end'); }}>End ride…</button>
+          </div>
+        </div>
+      ) : null}
+
+      {sheet === 'end' ? (
+        <div class="sheet-back" onClick={closeSheet}>
           <div class="sheet" onClick={(e) => e.stopPropagation()}>
             <h2>End this ride?</h2>
             <p>{clockText(live.movSecs)} ridden{hub.practice ? '. A practice ride is not saved.' : '. It will be saved on this phone.'}</p>
-            <button class="btn go" onClick={() => void end()}>{hub.practice ? 'End practice ride' : 'End and save'}</button>
-            <button class="btn" onClick={() => { setEnding(false); hub.resume(); }}>Keep riding</button>
+            <button class="btn go" onClick={() => void end(true)}>{hub.practice ? 'End practice ride' : 'End and save'}</button>
+            <button class="btn" onClick={() => { closeSheet(); hub.resume(); }}>Keep riding</button>
+            {hub.practice ? null : <button class="btn quiet danger" onClick={() => setSheet('discard')}>Discard this ride</button>}
           </div>
+        </div>
+      ) : null}
+      {sheet === 'discard' ? (
+        <div class="sheet-back" onClick={() => setSheet('end')}>
+          <div class="sheet" onClick={(e) => e.stopPropagation()}>
+            <h2>Discard this ride?</h2>
+            <p>{clockText(live.movSecs)} of riding will not be saved. This cannot be undone.</p>
+            <button class="btn danger-fill" onClick={() => void end(false)}>Discard it</button>
+            <button class="btn" onClick={() => setSheet('end')}>Go back</button>
+          </div>
+        </div>
+      ) : null}
+
+      {dimmed && !isNative ? <div class="dimmer" /> : null}
+      {resting ? <button class="rest" aria-label="Wake the screen" onClick={() => { setResting(false); touched(); }}><span>{clockText(live.movSecs)}</span><small>Recording · tap to wake</small></button> : null}
+      {locked ? (
+        <div class="lock">
+          <button class="lock-pill" {...holdHandlers(() => setLocked(false), 900)}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
+            Touch locked · hold to unlock
+          </button>
         </div>
       ) : null}
     </div>

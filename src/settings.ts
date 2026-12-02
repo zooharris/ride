@@ -6,8 +6,12 @@ export type Theme = 'night' | 'day' | 'black';
 /** S a third of the width, M half, L full width, XL full width and tall. FULL is the map filling the page. */
 export type Size = 'S' | 'M' | 'L' | 'XL' | 'FULL';
 
-export interface Block { id: string; kind: 'field' | 'map' | 'chart'; field?: string; look?: Look; size: Size }
-export interface Page { id: string; name: string; blocks: Block[] }
+/** How dials and gauges are drawn: plain lines, the live part lit, or a bevelled rim with a shadowed needle. */
+export type Finish = 'flat' | 'glow' | 'depth';
+export interface Block { id: string; kind: 'field' | 'map' | 'chart'; field?: string; look?: Look; size: Size; /** This field's own finish, when it differs from the app's. */ finish?: Finish }
+export interface Page { id: string; name: string; blocks: Block[]; /** Kept in the set but skipped while riding. */ hidden?: boolean }
+/** A named set of pages. The one in use is also held in Settings.pages, where every screen reads it. */
+export interface Profile { id: string; name: string; pages: Page[] }
 export interface KnownSensor { id: string; name: string }
 
 export interface Settings {
@@ -16,6 +20,20 @@ export interface Settings {
   /** Wheel circumference in millimetres, for speed from a wheel sensor. */
   wheelMm: number;
   pages: Page[];
+  profiles: Profile[];
+  /** Which profile's pages are in Settings.pages. */
+  profileId: string;
+  finish: Finish;
+  /** Seconds without a touch before the screen dims on a ride; 0 never. */
+  dimAfter: 0 | 15 | 30 | 60;
+  /** Whether the screen is kept on for the whole ride. Off lets the iPhone lock itself as usual; the ride still records. */
+  keepAwake: boolean;
+  /** Battery saver: off, on, or by itself once the battery is under 30%. */
+  saver: 'off' | 'on' | 'auto';
+  /** The brightness the rider set for riding, 0 to 1. Unset leaves the iPhone's own. */
+  brightness?: number;
+  /** The fields last chosen, newest first, offered again at the top of the chooser. */
+  recent: string[];
   sensors: KnownSensor[];
   /** Whether the rider has been through the first-run questions. */
   welcomed: boolean;
@@ -26,7 +44,7 @@ export interface Settings {
 }
 
 /** Raised when new built-in pages arrive, so a rider who already has pages is given the new ones as well. */
-const VERSION = 2;
+const VERSION = 3;
 
 let seq = 0;
 export const newId = () => `${Date.now().toString(36)}${(seq++).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -39,6 +57,7 @@ export const TEMPLATES: Array<{ name: string; hint: string; make: () => Block[] 
   { name: 'Ring', hint: 'A glowing ring of zones, five minutes as bars', make: () => [f('p3', 'XL', 'ring'), f('p3', 'L', 'bars'), f('hr', 'S'), f('cad', 'S'), f('spd', 'S'), f('np', 'S'), f('if', 'S'), f('dist', 'S')] },
   { name: 'Flight deck', hint: 'Power and heart rate as sliding tapes', make: () => [f('p3', 'XL', 'tape'), f('hr', 'L', 'tape'), f('spd', 'S'), f('cad', 'S'), f('grade', 'S'), f('np', 'S'), f('if', 'S'), f('dist', 'S')] },
   { name: 'Ride chart', hint: 'The ride so far: the road and your power', make: () => [chart('XL'), f('p3', 'L'), f('hr', 'S'), f('cad', 'S'), f('spd', 'S'), f('np', 'S'), f('if', 'S'), f('asc', 'S')] },
+  { name: 'Instruments', hint: 'Zone dial, speedometer, compass, clock, tilt', make: () => [f('p3', 'M', 'zonedial'), f('spd', 'M', 'speedo'), f('hr', 'M', 'zonedial'), f('grade', 'M', 'tilt'), f('heading', 'M', 'compass'), f('clock', 'M', 'clock')] },
   { name: 'Simple', hint: '3 fields · speed, distance, time', make: () => [f('spd', 'XL', 'fill'), f('dist', 'L'), f('movTime', 'L')] },
   { name: 'Power', hint: 'Dial, heart rate and the key numbers', make: () => [f('p3', 'XL', 'dial'), f('hr', 'M', 'trend'), f('cad', 'M', 'dial'), f('spd', 'M', 'bar'), f('dist', 'M'), f('np', 'S'), f('if', 'S'), f('movTime', 'S')] },
   { name: 'Power, in full', hint: '10 fields', make: () => [f('p3', 'M', 'fill'), f('pctFtp', 'M'), f('pAvg', 'M'), f('np', 'M'), f('if', 'M'), f('hr', 'M'), f('cad', 'M'), f('spd', 'M'), f('dist', 'M'), f('movTime', 'M')] },
@@ -52,25 +71,46 @@ const tpl = (name: string): Page => ({ id: newId(), name, blocks: TEMPLATES.find
 
 export const defaults = (): Settings => ({
   ftp: 200, maxHr: 180, weightKg: 75, units: 'imperial', theme: 'night', autoPause: true, wheelMm: 2105,
-  pages: [tpl('Ring'), tpl('Map and four'), tpl('Flight deck'), tpl('Ride chart'), tpl('Simple'), tpl('Climbing')],
+  pages: starterPages(), profiles: [], profileId: '', finish: 'depth', dimAfter: 0, keepAwake: true, saver: 'off', recent: [],
   sensors: [], welcomed: false, setupDone: false, version: VERSION,
 });
+/** The pages a new rider, or a new profile, starts with. */
+export const starterPages = (): Page[] => [tpl('Ring'), tpl('Map and four'), tpl('Flight deck'), tpl('Ride chart'), tpl('Instruments'), tpl('Simple'), tpl('Climbing')];
+
+/** Every set of settings has at least one profile, and the pages in use are that profile's. The rider's existing pages become "Road". */
+export function withProfiles(s: Settings): Settings {
+  let profiles = Array.isArray(s.profiles) ? s.profiles.filter((p) => p && Array.isArray(p.pages) && p.pages.length) : [];
+  let profileId = s.profileId;
+  if (!profiles.length) { profileId = newId(); profiles = [{ id: profileId, name: 'Road', pages: s.pages }]; }
+  if (!profiles.some((p) => p.id === profileId)) profileId = profiles[0].id;
+  // The profile in use always mirrors the pages on screen, so a change to a page is a change to its profile.
+  profiles = profiles.map((p) => (p.id === profileId ? { ...p, pages: s.pages } : p));
+  return { ...s, profiles, profileId };
+}
+/** Change to another profile: its pages come back exactly as they were left. */
+export function switchProfile(s: Settings, id: string): Settings {
+  const kept = withProfiles(s);
+  const next = kept.profiles.find((p) => p.id === id);
+  return next ? { ...kept, profileId: id, pages: next.pages } : kept;
+}
 
 const KEY = 'antogoRideSettings';
 export function loadSettings(): Settings {
   try {
     const raw = localStorage.getItem(KEY);
-    if (!raw) return defaults();
+    if (!raw) return withProfiles(defaults());
     const s = { ...defaults(), ...(JSON.parse(raw) as Partial<Settings>) };
     if (!Array.isArray(s.pages) || !s.pages.length) s.pages = defaults().pages;
     if ((JSON.parse(raw) as Partial<Settings>).version !== VERSION) {
       // The rider's own pages are kept exactly as they are; the new looks arrive as extra pages in front of them.
       const have = new Set(s.pages.map((p) => p.name));
-      s.pages = [...['Ring', 'Flight deck', 'Ride chart'].filter((n) => !have.has(n)).map(tpl), ...s.pages];
+      if (((JSON.parse(raw) as Partial<Settings>).version ?? 0) < 2) s.pages = [...['Ring', 'Flight deck', 'Ride chart'].filter((n) => !have.has(n)).map(tpl), ...s.pages];
+      // The new instrument looks arrive as one extra page at the end.
+      if (!s.pages.some((p) => p.name === 'Instruments')) s.pages = [...s.pages, tpl('Instruments')];
       s.version = VERSION;
     }
-    return s;
-  } catch { return defaults(); }
+    return withProfiles(s);
+  } catch { return withProfiles(defaults()); }
 }
 export function saveSettings(s: Settings): void {
   try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* kept for this session only */ }

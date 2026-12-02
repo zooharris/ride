@@ -17,9 +17,10 @@ export interface RideNative {
   btDrop(o: { id: string }): Promise<void>;
   locStart(): Promise<{ allowed: 'allowed' | 'denied' | 'restricted' | 'notAsked' }>;
   locStop(): Promise<void>;
-  riding(o: { on: boolean }): Promise<void>;
+  riding(o: { on: boolean; awake?: boolean }): Promise<void>;
   drain(): Promise<{ events: NativeEvent[]; now: number }>;
   share(o: { files: Array<{ name: string; data: string }> }): Promise<{ completed: boolean }>;
+  screen(o: { brightness?: number; holdEdges?: boolean }): Promise<{ brightness: number }>;
   device(): Promise<{ battery: number; charging: boolean; /** Test build on the publishing machine only. */ tour?: boolean }>;
   addListener(event: 'btFound', fn: (e: { devices: FoundSensor[] }) => void): unknown;
 }

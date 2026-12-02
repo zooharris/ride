@@ -38,6 +38,10 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 }
 
 class RideBridgeViewController: CAPBridgeViewController {
+    /// While a ride is on, the top and bottom edges ask for a second swipe before iOS takes over, so a stray swipe does not leave the ride.
+    var holdEdges = false { didSet { setNeedsUpdateOfScreenEdgesDeferringSystemGestures() } }
+    override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { holdEdges ? [.top, .bottom] : [] }
+
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(RideNativePlugin())
     }
@@ -88,7 +92,37 @@ public class RideNativePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "drain", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "share", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "device", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "screen", returnType: CAPPluginReturnPromise),
     ]
+
+    /// The brightness the iPhone had before the app changed it, so it can be handed back.
+    private var brightnessBefore: CGFloat?
+    private var watchingActive = false
+
+    /// Sets the screen's brightness for riding (a negative number hands it back), and whether the edges ask for a second swipe.
+    @objc func screen(_ call: CAPPluginCall) {
+        let level = call.getDouble("brightness")
+        let hold = call.getBool("holdEdges")
+        onMain {
+            if !self.watchingActive {
+                self.watchingActive = true
+                // Leaving the app hands the brightness back: the rest of the phone is never left dim.
+                NotificationCenter.default.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
+                    if let was = self?.brightnessBefore { UIScreen.main.brightness = was; self?.brightnessBefore = nil }
+                }
+            }
+            if let level = level {
+                if level < 0 {
+                    if let was = self.brightnessBefore { UIScreen.main.brightness = was; self.brightnessBefore = nil }
+                } else {
+                    if self.brightnessBefore == nil { self.brightnessBefore = UIScreen.main.brightness }
+                    UIScreen.main.brightness = CGFloat(max(0.02, min(1.0, level)))
+                }
+            }
+            if let hold = hold, let vc = self.bridge?.viewController as? RideBridgeViewController { vc.holdEdges = hold }
+            call.resolve(["brightness": Double(UIScreen.main.brightness)])
+        }
+    }
 
     private let queue = RideQueue()
     private lazy var bluetooth: RideBluetooth = {
@@ -112,8 +146,10 @@ public class RideNativePlugin: CAPPlugin, CAPBridgedPlugin {
     /// A ride is on, or over: the screen stays awake and the phone's position keeps coming with the app not in front.
     @objc func riding(_ call: CAPPluginCall) {
         let on = call.getBool("on") ?? false
+        // The rider may let the iPhone lock itself during a ride; recording carries on either way.
+        let awake = call.getBool("awake") ?? true
         onMain {
-            UIApplication.shared.isIdleTimerDisabled = on
+            UIApplication.shared.isIdleTimerDisabled = on && awake
             self.place.background(on)
             call.resolve()
         }

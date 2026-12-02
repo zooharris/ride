@@ -2,7 +2,9 @@
 import { field, type FieldDef, type Look } from '../engine/fields';
 import type { Live } from '../engine/recorder';
 import { HR_BOUNDS, POWER_BOUNDS, ZONE_COLOURS, hrZone, hrZoneColourIndex, powerZone } from '../engine/zones';
-import type { Settings } from '../settings';
+import type { Finish, Settings } from '../settings';
+import { GroupIcon } from './bits';
+import { Clock, Compass, Speedo, Tilt, ZoneDial } from './gauges';
 import { Bars, Ring, Tape } from './looks';
 
 export interface Recent { pw: number[]; hr: number[]; spd: number[]; cad: number[]; alt: number[] }
@@ -82,7 +84,8 @@ function Trend({ data, scale, colour }: { data: number[]; scale: number; colour:
 /** A label cut to the words that matter, for a tile too narrow for the whole of it. */
 const shorten = (label: string) => label.replace('Lap weighted', 'Lap wtd.').replace(/^Weighted power$/, 'Weighted').replace('Average', 'Avg').replace('Maximum', 'Max').replace(/heart rate/i, 'HR').replace('cadence', 'cad.').replace('% of max', '% max');
 
-export function Tile({ id, look, live, settings, recent, across = 1 }: { id: string | undefined; look: Look | undefined; live: Live; settings: Settings; recent: Recent; /** How many tiles share the row. */ across?: number }) {
+export function Tile({ id, look, finish, live, settings, recent, across = 1 }: { id: string | undefined; look: Look | undefined; /** This field's own finish, if it has one. */ finish?: Finish; live: Live; settings: Settings; recent: Recent; /** How many tiles share the row. */ across?: number }) {
+  const fin = finish ?? settings.finish;
   const compact = across >= 3;
   const f = field(id);
   const v = f.value(live, settings);
@@ -99,7 +102,26 @@ export function Tile({ id, look, live, settings, recent, across = 1 }: { id: str
   const num = (extra = '') => <span class={`num ${extra}${empty ? ' empty' : ''}`} style={{ '--ch': widthOf(text) }}>{text}</span>;
   let body;
   const shareOf = () => { const [min, max] = f.range!(settings); return v == null ? undefined : (v - min) / (max - min); };
-  if (wanted === 'ring' && f.range) {
+  const gauge = (g: preact.ComponentChildren) => <div class="tv gaugev"><div class="gauge-box">{g}</div></div>;
+  let bare = false;
+  if (wanted === 'zonedial' && f.zone) {
+    const cols = palette(settings);
+    bare = true;
+    body = gauge(<ZoneDial finish={fin} colours={f.zone === 'power' ? cols : [1, 2, 3, 4, 5].map((z) => cols[hrZoneColourIndex(z)])} zone={zone?.[0]} label={f.zone === 'power' ? 'Power zone' : 'Heart rate zone'} />);
+  } else if (wanted === 'speedo' && f.range) {
+    const [min, max] = f.range(settings);
+    bare = true;
+    body = gauge(<Speedo finish={fin} min={min} max={max} value={empty ? undefined : v} text={text} unit={unit} colour={accent} />);
+  } else if (wanted === 'compass') {
+    bare = true;
+    body = gauge(<Compass finish={fin} heading={empty ? undefined : v} text={text} />);
+  } else if (wanted === 'clock') {
+    bare = true;
+    body = gauge(<Clock finish={fin} minutes={v ?? 0} />);
+  } else if (wanted === 'tilt') {
+    bare = true;
+    body = gauge(<Tilt finish={fin} grade={empty ? undefined : v} text={text} colour={v != null && v >= 6 ? 'var(--z5)' : v != null && v >= 3 ? 'var(--z4)' : v != null && v < -1 ? 'var(--z2)' : 'var(--z3)'} />);
+  } else if (wanted === 'ring' && f.range) {
     body = (
       <div class="tv ringv"><div class="ring-box">
         <Ring segs={f.zone ? segments(f, settings) : undefined} share={shareOf()} colour={accent} />
@@ -145,8 +167,8 @@ export function Tile({ id, look, live, settings, recent, across = 1 }: { id: str
     body = <div class="tv">{num(zone && !fill ? 'zoned' : '')}</div>;
   }
   return (
-    <div class={`tile${fill ? ' filled' : ''}${compact ? ' compact' : ''}`} style={{ '--z': accent }}>
-      <div class="tl"><span>{label}</span><span class="tu">{right}</span></div>
+    <div class={`tile fin-${fin}${fill ? ' filled' : ''}${compact ? ' compact' : ''}`} style={{ '--z': accent }}>
+      <div class="tl"><span><GroupIcon family={f.family} size={compact ? 10 : 11} />{label}</span><span class="tu">{bare ? '' : right}</span></div>
       {body}
     </div>
   );

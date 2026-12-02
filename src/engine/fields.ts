@@ -5,10 +5,10 @@
 import type { Live } from './recorder';
 import type { Settings } from '../settings';
 
-export type Look = 'number' | 'fill' | 'ring' | 'dial' | 'tape' | 'zonebar' | 'bars' | 'trend' | 'bar';
-export const LOOK_NAMES: Record<Look, string> = { number: 'Number', fill: 'Colour fill', ring: 'Ring', dial: 'Dial', tape: 'Sliding tape', zonebar: 'Zone bar', bars: 'Bars · last 5 min', trend: 'Trend line', bar: 'Bar' };
+export type Look = 'number' | 'fill' | 'ring' | 'dial' | 'zonedial' | 'speedo' | 'tape' | 'zonebar' | 'bars' | 'trend' | 'bar' | 'compass' | 'clock' | 'tilt';
+export const LOOK_NAMES: Record<Look, string> = { number: 'Number', fill: 'Colour fill', ring: 'Ring', dial: 'Dial', zonedial: 'Zone dial', speedo: 'Speedometer', compass: 'Compass', clock: 'Analogue clock', tilt: 'Tilt gauge', tape: 'Sliding tape', zonebar: 'Zone bar', bars: 'Bars · last 5 min', trend: 'Trend line', bar: 'Bar' };
 export const LOOK_HINTS: Record<Look, string> = {
-  number: 'Plain and largest', fill: 'The whole tile is the zone', ring: 'A full ring of zones, glowing where you are', dial: 'Zones round an arc', tape: 'A ruler sliding behind a fixed pointer',
+  number: 'Plain and largest', fill: 'The whole tile is the zone', ring: 'A full ring of zones, glowing where you are', dial: 'Zones round an arc', zonedial: 'Which zone you are in, on a dial', speedo: 'A needle round a numbered rim', compass: 'A rose that turns with you', clock: 'A clock face', tilt: 'The road tipping as it steepens', tape: 'A ruler sliding behind a fixed pointer',
   zonebar: 'A marker along the zones', bars: 'Five minutes as bars in zone colours', trend: 'The last five minutes', bar: 'Now against your average',
 };
 
@@ -17,6 +17,10 @@ export const FAMILIES: Family[] = ['Power', 'Heart rate', 'Speed', 'Cadence', 'D
 
 export interface FieldDef {
   id: string; label: string; family: Family;
+  /** Other groups the chooser also lists it under: a lap average belongs with its measure as well as with the laps. */
+  also?: Family[];
+  /** What it is called inside its group in the chooser, where the group's name need not be repeated. */
+  short?: string;
   unit: (s: Settings) => string;
   /** The value in the units the rider reads it in. */
   value: (l: Live, s: Settings) => number | undefined;
@@ -50,22 +54,22 @@ export function clockText(secs: number): string {
 const none = () => '';
 const W = () => 'W', BPM = () => 'bpm', RPM = () => 'rpm';
 
-const power = (id: string, label: string, get: (l: Live) => number | undefined, looks: Look[] = ['number', 'fill', 'ring', 'dial', 'tape', 'zonebar', 'bar'], withTrend = false): FieldDef => ({
+const power = (id: string, label: string, get: (l: Live) => number | undefined, looks: Look[] = ['number', 'fill', 'ring', 'dial', 'zonedial', 'speedo', 'tape', 'zonebar', 'bar'], withTrend = false): FieldDef => ({
   id, label, family: 'Power', unit: W, value: get, text: int, zone: 'power', looks: withTrend ? [...looks, 'bars', 'trend'] : looks,
   range: (s) => [0, Math.round(s.ftp * 1.6)], average: (l) => l.pAvg, trend: withTrend ? { of: 'pw', scale: () => 1 } : undefined,
 });
 const heart = (id: string, label: string, get: (l: Live) => number | undefined, withTrend = false): FieldDef => ({
-  id, label, family: 'Heart rate', unit: BPM, value: get, text: int, zone: 'hr', looks: withTrend ? ['number', 'fill', 'ring', 'dial', 'tape', 'zonebar', 'bars', 'trend'] : ['number', 'fill', 'ring', 'dial', 'tape', 'zonebar'],
+  id, label, family: 'Heart rate', unit: BPM, value: get, text: int, zone: 'hr', looks: withTrend ? ['number', 'fill', 'ring', 'dial', 'zonedial', 'speedo', 'tape', 'zonebar', 'bars', 'trend'] : ['number', 'fill', 'ring', 'dial', 'zonedial', 'tape', 'zonebar'],
   range: (s) => [Math.round(s.maxHr * 0.45), s.maxHr], trend: withTrend ? { of: 'hr', scale: () => 1 } : undefined,
 });
 const speed = (id: string, label: string, get: (l: Live) => number | undefined, live = false): FieldDef => ({
   id, label, family: id.startsWith('lap') ? 'Laps' : 'Speed', unit: (s) => (s.units === 'imperial' ? 'mph' : 'km/h'), value: (l, s) => mul(get(l), speedK(s)), text: dp1,
-  looks: live ? ['number', 'fill', 'ring', 'dial', 'tape', 'bar', 'bars', 'trend'] : ['number'], range: (s) => [0, s.units === 'imperial' ? 40 : 65],
+  looks: live ? ['number', 'fill', 'ring', 'dial', 'speedo', 'tape', 'bar', 'bars', 'trend'] : ['number'], range: (s) => [0, s.units === 'imperial' ? 40 : 60],
   average: (l, s) => mul(l.spdAvg, speedK(s)), trend: live ? { of: 'spd', scale: speedK } : undefined,
 });
 const cadence = (id: string, label: string, get: (l: Live) => number | undefined, live = false): FieldDef => ({
   id, label, family: id.startsWith('lap') ? 'Laps' : 'Cadence', unit: RPM, value: get, text: int,
-  looks: live ? ['number', 'ring', 'dial', 'tape', 'bar', 'bars', 'trend'] : ['number'], range: () => [40, 130], average: (l) => l.cadAvg, trend: live ? { of: 'cad', scale: () => 1 } : undefined,
+  looks: live ? ['number', 'ring', 'dial', 'speedo', 'tape', 'bar', 'bars', 'trend'] : ['number'], range: () => [40, 130], average: (l) => l.cadAvg, trend: live ? { of: 'cad', scale: () => 1 } : undefined,
 });
 const plain = (id: string, label: string, family: Family, unit: (s: Settings) => string, value: FieldDef['value'], text: FieldDef['text'] = int): FieldDef =>
   ({ id, label, family, unit, value, text, looks: ['number'] });
@@ -81,7 +85,7 @@ export const FIELDS: FieldDef[] = [
   power('np', 'Weighted power', (l) => l.np, ['number', 'fill', 'zonebar']),
   { ...plain('if', 'Intensity', 'Power', none, (l) => l.intensity, dp2), zone: 'power', zoneOf: (l) => l.np, looks: ['number', 'fill'] },
   { ...plain('pctFtp', '% of FTP', 'Power', () => '%', (l) => l.pctFtp), zone: 'power', zoneOf: (l) => l.p3, looks: ['number', 'fill'] },
-  { ...plain('pZone', 'Power zone', 'Power', none, (l) => l.pZone), zone: 'power', zoneOf: (l) => l.p3, looks: ['number', 'fill'] },
+  { ...plain('pZone', 'Power zone', 'Power', none, (l) => l.pZone), zone: 'power', zoneOf: (l) => l.p3, looks: ['number', 'fill', 'zonedial'] },
   plain('wkg', 'Watts per kilo', 'Power', () => 'W/kg', (l) => l.wkg, dp2),
   plain('kj', 'Work', 'Power', () => 'kJ', (l) => l.kj),
   plain('load', 'Load', 'Power', none, (l) => l.load),
@@ -91,7 +95,7 @@ export const FIELDS: FieldDef[] = [
   heart('hrAvg', 'Average heart rate', (l) => l.hrAvg),
   { ...heart('hrMax', 'Maximum heart rate', (l) => l.hrMax), looks: ['number'] },
   { ...plain('hrPct', '% of max heart rate', 'Heart rate', () => '%', (l) => l.hrPct), zone: 'hr', zoneOf: (l) => l.hr, looks: ['number', 'fill'] },
-  { ...plain('hrZone', 'Heart rate zone', 'Heart rate', none, (l) => l.hrZone), zone: 'hr', zoneOf: (l) => l.hr, looks: ['number', 'fill'] },
+  { ...plain('hrZone', 'Heart rate zone', 'Heart rate', none, (l) => l.hrZone), zone: 'hr', zoneOf: (l) => l.hr, looks: ['number', 'fill', 'zonedial'] },
 
   speed('spd', 'Speed', (l) => l.spd, true),
   speed('spdAvg', 'Average speed', (l) => l.spdAvg),
@@ -104,29 +108,34 @@ export const FIELDS: FieldDef[] = [
   plain('dist', 'Distance', 'Distance and time', (s) => (s.units === 'imperial' ? 'mi' : 'km'), (l, s) => l.dist * distK(s), (v) => (v >= 100 ? dp1(v) : dp2(v))),
   plain('movTime', 'Ride time', 'Distance and time', none, (l) => l.movSecs, clockText),
   plain('elapsed', 'Elapsed time', 'Distance and time', none, (l) => l.elapsed, clockText),
-  plain('clock', 'Time of day', 'Distance and time', none, () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); }, (v) => `${Math.floor(v / 60) % 12 || 12}:${String(Math.round(v) % 60).padStart(2, '0')}`),
+  { ...plain('clock', 'Time of day', 'Distance and time', none, () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); }, (v) => `${Math.floor(v / 60) % 12 || 12}:${String(Math.round(v) % 60).padStart(2, '0')}`), looks: ['number', 'clock'] },
 
   { ...plain('alt', 'Height', 'Climbing', (s) => (s.units === 'imperial' ? 'ft' : 'm'), (l, s) => mul(l.alt, altK(s))), looks: ['number', 'trend'], trend: { of: 'alt', scale: altK } },
   plain('asc', 'Climbed', 'Climbing', (s) => (s.units === 'imperial' ? 'ft' : 'm'), (l, s) => l.asc * altK(s)),
   plain('desc', 'Descended', 'Climbing', (s) => (s.units === 'imperial' ? 'ft' : 'm'), (l, s) => l.desc * altK(s)),
-  plain('grade', 'Gradient', 'Climbing', () => '%', (l) => l.grade, dp1),
+  { ...plain('grade', 'Gradient', 'Climbing', () => '%', (l) => l.grade, dp1), looks: ['number', 'tilt'] },
   plain('vam', 'Climbing rate', 'Climbing', (s) => (s.units === 'imperial' ? 'ft/h' : 'm/h'), (l, s) => mul(l.vam, altK(s))),
 
   plain('lapN', 'Lap', 'Laps', none, (l) => l.lapN),
   plain('lapTime', 'Lap time', 'Laps', none, (l) => l.lapSecs, clockText),
   plain('lapDist', 'Lap distance', 'Laps', (s) => (s.units === 'imperial' ? 'mi' : 'km'), (l, s) => l.lapDist * distK(s), dp2),
-  { ...power('lapP', 'Lap power', (l) => l.lapP, ['number', 'fill', 'zonebar']), family: 'Laps' },
-  { ...power('lapNp', 'Lap weighted power', (l) => l.lapNp, ['number', 'fill']), family: 'Laps' },
+  { ...power('lapP', 'Lap power', (l) => l.lapP, ['number', 'fill', 'zonebar']), family: 'Laps', also: ['Power'], short: 'Lap average' },
+  { ...power('lapNp', 'Lap weighted power', (l) => l.lapNp, ['number', 'fill']), family: 'Laps', also: ['Power'], short: 'Lap weighted' },
   { ...power('lapPMax', 'Lap maximum power', (l) => l.lapPMax, ['number']), family: 'Laps' },
-  { ...power('lastLapP', 'Last lap power', (l) => l.lastLapP, ['number', 'fill']), family: 'Laps' },
-  { ...heart('lapHr', 'Lap heart rate', (l) => l.lapHr), family: 'Laps', looks: ['number', 'fill'] },
-  speed('lapSpd', 'Lap speed', (l) => l.lapSpd),
-  cadence('lapCad', 'Lap cadence', (l) => l.lapCad),
+  { ...power('lastLapP', 'Last lap power', (l) => l.lastLapP, ['number', 'fill']), family: 'Laps', also: ['Power'], short: 'Last lap average' },
+  { ...heart('lapHr', 'Lap heart rate', (l) => l.lapHr), family: 'Laps', also: ['Heart rate'], short: 'Lap average', looks: ['number', 'fill'] },
+  { ...heart('lastLapHr', 'Last lap heart rate', (l) => l.lastLapHr), family: 'Laps', also: ['Heart rate'], short: 'Last lap average', looks: ['number', 'fill'] },
+  { ...speed('lapSpd', 'Lap speed', (l) => l.lapSpd), also: ['Speed'], short: 'Lap average' },
+  { ...speed('lastLapSpd', 'Last lap speed', (l) => l.lastLapSpd), family: 'Laps', also: ['Speed'], short: 'Last lap average' },
+  { ...cadence('lapCad', 'Lap cadence', (l) => l.lapCad), also: ['Cadence'], short: 'Lap average' },
+  { ...cadence('lastLapCad', 'Last lap cadence', (l) => l.lastLapCad), family: 'Laps', also: ['Cadence'], short: 'Last lap average' },
 
   plain('kcal', 'Calories', 'Other', () => 'kcal', (l) => l.kcal),
-  plain('heading', 'Heading', 'Other', none, (l) => l.heading, (v) => ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(v / 45) % 8]),
-  plain('gpsAcc', 'GPS accuracy', 'Other', (s) => (s.units === 'imperial' ? 'ft' : 'm'), (l, s) => mul(l.gpsAcc, altK(s))),
+  { ...plain('heading', 'Heading', 'Other', none, (l) => l.heading, (v) => ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(v / 45) % 8]), looks: ['number', 'compass'] },
 ];
 
 const byId = new Map(FIELDS.map((f) => [f.id, f]));
 export const field = (id: string | undefined): FieldDef => byId.get(id ?? '') ?? FIELDS[0];
+
+/** The fields the chooser lists under a group: its own, then those of other groups that also belong with it. */
+export const fieldsIn = (fam: Family): FieldDef[] => [...FIELDS.filter((f) => f.family === fam), ...FIELDS.filter((f) => f.family !== fam && f.also?.includes(fam))];

@@ -1,11 +1,12 @@
 /** The screens around the ride: home, sensors, the list of pages and the page editor, past rides, and settings. */
-import { useEffect, useState } from 'preact/hooks';
-import { FAMILIES, FIELDS, LOOK_NAMES, clockText, field, type Look } from '../engine/fields';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { clockText } from '../engine/fields';
 import type { Live, RideRecord } from '../engine/recorder';
 import { hub, isNative } from '../hub';
-import { TEMPLATES, newId, type Block, type Page, type Size, type Theme, type Units } from '../settings';
+import { TEMPLATES, newId, starterPages, type Block, type Finish, type Page, type Theme, type Units } from '../settings';
 import { deleteRide, listRides } from '../store/db';
 import { Header, Logo, NumberField, dateText, timeText } from './bits';
+import { FieldChooser } from './FieldChooser';
 import { rowWeight, rowsOf } from './layout';
 import { PageView } from './PageView';
 
@@ -13,7 +14,7 @@ const useHub = () => { const [, redraw] = useState(0); useEffect(() => hub.subsc
 
 // ── Home ────────────────────────────────────────────────────────────────────
 
-export type Go = (to: 'ride' | 'sensors' | 'pages' | 'history' | 'settings' | 'help') => void;
+export type Go = (to: 'ride' | 'sensors' | 'pages' | 'profiles' | 'history' | 'settings' | 'help') => void;
 
 export function Home({ go, recovered, onRecovered }: { go: Go; recovered?: RideRecord; onRecovered: (keep: boolean) => void }) {
   useHub();
@@ -45,7 +46,7 @@ export function Home({ go, recovered, onRecovered }: { go: Go; recovered?: RideR
         <div class="trio">
           <div class="card"><div class="cap"><span>GPS</span></div><div class={`mid ${gps === 'Strong' ? 'good' : ''}`}>{gps}</div></div>
           <div class="card"><div class="cap"><span>Battery</span></div><div class="mid">{hub.battery != null ? `${Math.round(hub.battery * 100)}%` : '––'}</div></div>
-          <div class="card"><div class="cap"><span>Pages</span></div><div class="mid">{hub.settings.pages.length}</div></div>
+          <div class="card"><div class="cap"><span>Pages</span></div><div class="mid">{hub.settings.pages.filter((p) => !p.hidden).length}</div></div>
         </div>
       </div>
       {last ? (
@@ -59,9 +60,9 @@ export function Home({ go, recovered, onRecovered }: { go: Go; recovered?: RideR
         </button>
       ) : null}
       <div class="spacer" />
+      <button class="profile-line" onClick={() => go('profiles')}><span class="cap"><span>Profile</span></span><b>{hub.settings.profiles.find((p) => p.id === hub.settings.profileId)?.name ?? 'Road'}</b><span class="mute">{hub.settings.pages.filter((p) => !p.hidden).length} pages ›</span></button>
       <button class="btn go start" onClick={() => start(false)}>Start ride</button>
-      <div class="nav">
-        <button class="btn" onClick={() => go('pages')}>Pages</button>
+      <div class="nav three">
         <button class="btn" onClick={() => go('history')}>Rides</button>
         <button class="btn" onClick={() => go('settings')}>Settings</button>
         <button class="btn" onClick={() => go('help')}>Help</button>
@@ -120,51 +121,6 @@ export function Sensors({ back }: { back: () => void }) {
 
 // ── Pages ───────────────────────────────────────────────────────────────────
 
-/** A small picture of a page's layout: its rows and blocks, with the map in the brand blue. */
-function Thumb({ blocks }: { blocks: Block[] }) {
-  return (
-    <div class="thumb" aria-hidden="true">
-      {rowsOf(blocks).map((row) => <div style={{ flex: `${rowWeight(row)} 1 0` }}>{row.map((b) => <i class={b.kind === 'map' ? 'm' : b.kind === 'chart' ? 'c' : b.look && b.look !== 'number' ? 'g' : ''} style={{ flex: b.kind !== 'field' ? 6 : b.size === 'S' ? 2 : b.size === 'M' ? 3 : 6 }} />)}</div>)}
-    </div>
-  );
-}
-
-export function Pages({ back, edit }: { back: () => void; edit: (id: string) => void }) {
-  useHub();
-  const [adding, setAdding] = useState(false);
-  const pages = hub.settings.pages;
-  const set = (next: Page[]) => hub.update({ pages: next });
-  const move = (i: number, by: number) => { const j = i + by; if (j < 0 || j >= pages.length) return; const next = [...pages]; [next[i], next[j]] = [next[j], next[i]]; set(next); };
-  const add = (name: string, blocks: Block[]) => { const p: Page = { id: newId(), name, blocks }; set([...pages, p]); setAdding(false); edit(p.id); };
-  return (
-    <div class="screen scroll">
-      <Header title="Your pages" onBack={back} />
-      <p class="hint top">You swipe between these while riding, in this order. Make as many as you like.</p>
-      {pages.map((p, i) => (
-        <div class="card line page-line">
-          <button class="page-open" onClick={() => edit(p.id)}>
-            <Thumb blocks={p.blocks} />
-            <div class="grow"><div class="strong">{p.name}</div><div class="mute">{p.blocks.some((b) => b.kind === 'map') ? 'Map · ' : ''}{p.blocks.some((b) => b.kind === 'chart') ? 'Ride chart · ' : ''}{p.blocks.filter((b) => b.kind === 'field').length} fields</div></div>
-          </button>
-          <button class="btn small" aria-label={`Move ${p.name} up`} disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
-          <button class="btn small" aria-label={`Move ${p.name} down`} disabled={i === pages.length - 1} onClick={() => move(i, 1)}>↓</button>
-        </div>
-      ))}
-      {adding ? (
-        <>
-          <div class="cap pad"><span>Start from a layout</span></div>
-          <div class="templates">
-            {TEMPLATES.map((t) => { const blocks = t.make(); return <button class="card tap tpl" onClick={() => add(t.name, blocks)}><Thumb blocks={blocks} /><div class="strong">{t.name}</div><div class="mute">{t.hint}</div></button>; })}
-            <button class="card tap tpl" onClick={() => add('New page', [{ id: newId(), kind: 'field', field: 'spd', look: 'number', size: 'L' }])}><div class="thumb" /><div class="strong">Blank</div><div class="mute">One field to start</div></button>
-          </div>
-        </>
-      ) : <button class="btn go" onClick={() => setAdding(true)}>New page</button>}
-    </div>
-  );
-}
-
-const SIZES: Array<[Size, string]> = [['S', 'Small · a third'], ['M', 'Medium · half'], ['L', 'Wide'], ['XL', 'Hero · wide and tall']];
-const MAP_SIZES: Array<[Size, string]> = [['L', 'A third of the page'], ['XL', 'Half the page'], ['FULL', 'As much as fits']];
 /** A sample ride for the chart block's preview: a road that rises and falls, and power that follows it. */
 const sampleChart = () => ({ alt: Array.from({ length: 120 }, (_, i) => 120 + 40 * Math.sin(i / 19) + 14 * Math.sin(i / 6)), pw: Array.from({ length: 120 }, (_, i) => hub.settings.ftp * (0.78 + 0.2 * Math.cos(i / 19) + 0.06 * Math.sin(i / 3))) });
 /** Sample readings so a page being edited shows what it will look like, whether or not sensors are connected. */
@@ -189,62 +145,144 @@ const sampleRecent = () => {
   return { pw: wave(ftp * 0.85, ftp * 0.12, 40), hr: wave(maxHr * 0.8, maxHr * 0.04, 60), spd: wave(8.2, 1.2, 50), cad: wave(88, 5, 30), alt: wave(130, 14, 80) };
 };
 
-export function EditPage({ id, back }: { id: string; back: () => void }) {
+/** A small picture of a page's layout: its rows and blocks, with the map in the brand blue. */
+function Thumb({ blocks }: { blocks: Block[] }) {
+  return (
+    <div class="thumb" aria-hidden="true">
+      {rowsOf(blocks).map((row) => <div style={{ flex: `${rowWeight(row)} 1 0` }}>{row.map((b) => <i class={b.kind === 'map' ? 'm' : b.kind === 'chart' ? 'c' : b.look && b.look !== 'number' ? 'g' : ''} style={{ flex: b.kind !== 'field' ? 6 : b.size === 'S' ? 2 : b.size === 'M' ? 3 : 6 }} />)}</div>)}
+    </div>
+  );
+}
+
+export function Pages({ back, profiles }: { back: () => void; profiles: () => void }) {
   useHub();
   const pages = hub.settings.pages;
-  const page = pages.find((p) => p.id === id);
-  if (!page) return <div class="screen"><Header title="Page" onBack={back} /></div>;
-  const save = (next: Page) => hub.update({ pages: pages.map((p) => (p.id === id ? next : p)) });
-  const setBlock = (bid: string, change: Partial<Block>) => save({ ...page, blocks: page.blocks.map((b) => (b.id === bid ? { ...b, ...change } : b)) });
-  const move = (i: number, by: number) => { const j = i + by; if (j < 0 || j >= page.blocks.length) return; const next = [...page.blocks]; [next[i], next[j]] = [next[j], next[i]]; save({ ...page, blocks: next }); };
-  const remove = (bid: string) => save({ ...page, blocks: page.blocks.filter((b) => b.id !== bid) });
-  const add = (b: Block) => save({ ...page, blocks: [...page.blocks, b] });
-  const removePage = () => { if (pages.length > 1) { hub.update({ pages: pages.filter((p) => p.id !== id) }); back(); } };
-  const hasMap = page.blocks.some((b) => b.kind === 'map');
+  const [sel, setSel] = useState(0);
+  const [adding, setAdding] = useState(false);
+  const [naming, setNaming] = useState(false);
+  const [choosing, setChoosing] = useState<string | undefined>();
+  const [confirming, setConfirming] = useState(false);
+  const rail = useRef<HTMLDivElement>(null);
+  const i = Math.min(sel, pages.length - 1);
+  const page = pages[i];
+  const set = (next: Page[]) => hub.update({ pages: next });
+  const show = (n: number, smooth = true) => { setSel(n); const el = rail.current?.children[n] as HTMLElement | undefined; el?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', inline: 'center', block: 'nearest' }); };
+  const onScroll = () => {
+    const el = rail.current; if (!el) return;
+    const mid = el.scrollLeft + el.clientWidth / 2;
+    let best = 0, gap = Infinity;
+    Array.from(el.children).forEach((c, n) => { const h = c as HTMLElement; const d = Math.abs(h.offsetLeft + h.offsetWidth / 2 - mid); if (d < gap) { gap = d; best = n; } });
+    if (best !== sel && best < pages.length) setSel(best);
+  };
+  const move = (by: number) => { const j = i + by; if (j < 0 || j >= pages.length) return; const next = [...pages]; [next[i], next[j]] = [next[j], next[i]]; set(next); window.setTimeout(() => show(j), 30); };
+  const add = (name: string, blocks: Block[]) => { set([...pages.slice(0, i + 1), { id: newId(), name, blocks }, ...pages.slice(i + 1)]); setAdding(false); window.setTimeout(() => show(i + 1), 30); };
+  const copy = () => { set([...pages.slice(0, i + 1), { ...page, id: newId(), name: `${page.name} copy`.slice(0, 24), blocks: page.blocks.map((b) => ({ ...b, id: newId() })) }, ...pages.slice(i + 1)]); window.setTimeout(() => show(i + 1), 30); };
+  const remove = () => { if (pages.length > 1) { set(pages.filter((p) => p.id !== page.id)); setConfirming(false); window.setTimeout(() => show(Math.max(0, i - 1)), 30); } };
+  const visible = pages.filter((p) => !p.hidden).length;
+  // The previews are the real page, drawn at phone size and scaled to leave room for the controls beneath.
+  const k = Math.max(0.34, Math.min(0.56, (window.innerHeight * 0.4) / 640));
+  const left = pages[i - 1], right = pages[i + 1];
+  const where = left && right ? `Between ${left.name} and ${right.name}` : left ? `Last, after ${left.name}` : right ? `First, before ${right.name}` : 'Your only page';
+  const profile = hub.settings.profiles.find((p) => p.id === hub.settings.profileId);
+  return (
+    <div class="screen pages">
+      <Header title="Pages" onBack={back} right={<button class="back right" onClick={profiles}>{profile?.name ?? 'Profile'} ›</button>} />
+      <div class="card order">
+        <div class="cap"><span>All pages, in riding order</span><span>{visible} shown{visible < pages.length ? ` · ${pages.length - visible} hidden` : ''}</span></div>
+        <div class="order-strip">
+          {pages.map((p, n) => (
+            <button class={`order-item${n === i ? ' on' : ''}${p.hidden ? ' hidden' : ''}`} onClick={() => show(n)} aria-label={`Page ${n + 1}, ${p.name}`}>
+              <Thumb blocks={p.blocks} /><span>{n + 1} · {p.name}</span>
+            </button>
+          ))}
+          <button class="order-item add" onClick={() => setAdding(true)} aria-label="Add a page"><div class="thumb plus">+</div><span>Add</span></button>
+        </div>
+      </div>
+      <div class="rail" ref={rail} onScroll={onScroll} style={{ padding: `0 calc(50% - ${(366 * k) / 2}px)` }}>
+        {pages.map((p, n) => (
+          <div class={`rail-card${n === i ? ' on' : ''}${p.hidden ? ' hidden' : ''}`} key={p.id} style={{ width: `${366 * k}px`, height: `${640 * k}px` }} onClick={() => { if (n !== i) show(n); }}>
+            <div class="rail-in" style={{ transform: `scale(${k})` }}><PageView page={p} live={sampleLive()} settings={hub.settings} recent={sampleRecent()} track={[]} still chart={sampleChart()} onHold={n === i ? (b) => setChoosing(b) : undefined} /></div>
+          </div>
+        ))}
+      </div>
+      <div class="rail-foot">
+        {naming ? <input class="rename" value={page.name} maxLength={24} aria-label="Page name" autofocus onInput={(e) => set(pages.map((p) => (p.id === page.id ? { ...p, name: (e.target as HTMLInputElement).value } : p)))} onBlur={() => setNaming(false)} onKeyDown={(e) => { if (e.key === 'Enter') setNaming(false); }} /> : <b>{i + 1} · {page.name}{page.hidden ? ' · hidden' : ''}</b>}
+        <span class="cap"><span>{where}</span></span>
+        <span class="mute">Press and hold a field to change it</span>
+      </div>
+      <div class="pair"><button class="btn" disabled={i === 0} onClick={() => move(-1)}>‹ Move left</button><button class="btn" disabled={i === pages.length - 1} onClick={() => move(1)}>Move right ›</button></div>
+      <div class="quad">
+        <button class="btn" onClick={() => setNaming(true)}>Rename</button>
+        <button class="btn" disabled={!page.hidden && visible <= 1} onClick={() => set(pages.map((p) => (p.id === page.id ? { ...p, hidden: !p.hidden } : p)))}>{page.hidden ? 'Show' : 'Hide'}</button>
+        <button class="btn" onClick={copy}>Copy</button>
+        <button class="btn danger" disabled={pages.length <= 1} onClick={() => setConfirming(true)}>Delete</button>
+      </div>
+      {choosing ? <FieldChooser pageId={page.id} blockId={choosing} close={() => setChoosing(undefined)} retarget={setChoosing} /> : null}
+      {confirming ? (
+        <div class="sheet-back" onClick={() => setConfirming(false)}><div class="sheet" onClick={(e) => e.stopPropagation()}>
+          <h2>Delete “{page.name}”?</h2><p>The page and its layout are removed from this profile. Hide keeps it for later.</p>
+          <button class="btn danger-fill" onClick={remove}>Delete it</button><button class="btn" onClick={() => setConfirming(false)}>Keep it</button>
+        </div></div>
+      ) : null}
+      {adding ? (
+        <div class="sheet-back" onClick={() => setAdding(false)}><div class="sheet tall" onClick={(e) => e.stopPropagation()}>
+          <div class="ch-head"><h2>Add a page after “{page.name}”</h2><button class="btn small" onClick={() => setAdding(false)}>Cancel</button></div>
+          <div class="templates">
+            {TEMPLATES.map((t) => { const blocks = t.make(); return <button class="card tap tpl" onClick={() => add(t.name, blocks)}><Thumb blocks={blocks} /><div class="strong">{t.name}</div><div class="mute">{t.hint}</div></button>; })}
+            <button class="card tap tpl" onClick={() => add('New page', [{ id: newId(), kind: 'field', field: 'spd', look: 'number', size: 'L' }])}><div class="thumb" /><div class="strong">Blank</div><div class="mute">One field to start</div></button>
+          </div>
+        </div></div>
+      ) : null}
+    </div>
+  );
+}
+
+// ── Profiles ────────────────────────────────────────────────────────────────
+
+export function Profiles({ back }: { back: () => void }) {
+  useHub();
+  const { profiles, profileId } = hub.settings;
+  const [naming, setNaming] = useState<string | undefined>();
+  const [removing, setRemoving] = useState<string | undefined>();
+  const fresh = (name: string, pages: Page[]) => { const id = newId(); hub.update({ profiles: [...profiles, { id, name, pages }] }); hub.useProfile(id); setNaming(id); };
+  const clone = (pages: Page[]) => pages.map((p) => ({ ...p, id: newId(), blocks: p.blocks.map((b) => ({ ...b, id: newId() })) }));
+  const current = profiles.find((p) => p.id === profileId);
+  const rename = (id: string, name: string) => hub.update({ profiles: profiles.map((p) => (p.id === id ? { ...p, name } : p)) });
+  const remove = (id: string) => {
+    if (profiles.length <= 1) return;
+    if (id === profileId) hub.useProfile(profiles.find((p) => p.id !== id)!.id);
+    hub.update({ profiles: hub.settings.profiles.filter((p) => p.id !== id) });
+    setRemoving(undefined);
+  };
   return (
     <div class="screen scroll">
-      <Header title="Edit page" onBack={back} />
-      <label class="field"><span>Name</span><input value={page.name} maxLength={24} onInput={(e) => save({ ...page, name: (e.target as HTMLInputElement).value })} /></label>
-      <div class="cap pad"><span>How it will look</span><span>Sample readings</span></div>
-      <div class="preview"><div class="preview-in"><PageView page={page} live={sampleLive()} settings={hub.settings} recent={sampleRecent()} track={[]} still chart={sampleChart()} /></div></div>
-      <div class="cap pad"><span>Blocks, top to bottom</span><span>{page.blocks.length}</span></div>
-      {page.blocks.map((b, i) => {
-        const f = field(b.field);
+      <Header title="Profiles" onBack={back} />
+      <p class="hint top">A profile is a set of pages. Pick one and all its pages are back exactly as you left them.</p>
+      {profiles.map((p) => {
+        const on = p.id === profileId;
+        const shown = p.pages.filter((x) => !x.hidden);
         return (
-          <div class="card block">
-            <div class="block-top">
-              {b.kind !== 'field' ? <div class="strong grow">{b.kind === 'map' ? 'Map' : 'Ride chart'}</div> : (
-                <select class="grow" aria-label="What this block shows" value={b.field} onChange={(e) => { const nf = field((e.target as HTMLSelectElement).value); setBlock(b.id, { field: nf.id, look: nf.looks.includes(b.look ?? 'number') ? b.look : 'number' }); }}>
-                  {FAMILIES.map((fam) => <optgroup label={fam}>{FIELDS.filter((x) => x.family === fam).map((x) => <option value={x.id}>{x.label}</option>)}</optgroup>)}
-                </select>
-              )}
-              <button class="btn small" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
-              <button class="btn small" aria-label="Move down" disabled={i === page.blocks.length - 1} onClick={() => move(i, 1)}>↓</button>
-              <button class="btn small" aria-label="Remove" disabled={page.blocks.length <= 1} onClick={() => remove(b.id)}>✕</button>
+          <div class={`card line profile${on ? ' on' : ''}`}>
+            <div class="grow">
+              {naming === p.id ? <input class="rename" value={p.name} maxLength={20} aria-label="Profile name" autofocus onInput={(e) => rename(p.id, (e.target as HTMLInputElement).value)} onBlur={() => setNaming(undefined)} onKeyDown={(e) => { if (e.key === 'Enter') setNaming(undefined); }} /> : <div class="strong">{p.name || 'Unnamed'}</div>}
+              <div class="mute">{shown.length} pages · {shown.slice(0, 3).map((x) => x.name).join(', ')}{shown.length > 3 ? '…' : ''}</div>
+              <div class="profile-acts"><button class="link" onClick={() => setNaming(p.id)}>Rename</button><button class="link danger" disabled={profiles.length <= 1} onClick={() => setRemoving(p.id)}>Delete</button></div>
             </div>
-            <div class="block-opts">
-              {b.kind === 'field' ? (
-                <label><span>Look</span>
-                  <select value={f.looks.includes(b.look ?? 'number') ? b.look : 'number'} onChange={(e) => setBlock(b.id, { look: (e.target as HTMLSelectElement).value as Look })}>
-                    {f.looks.map((k) => <option value={k}>{LOOK_NAMES[k]}</option>)}
-                  </select>
-                </label>
-              ) : null}
-              <label><span>Size</span>
-                <select value={b.size} onChange={(e) => setBlock(b.id, { size: (e.target as HTMLSelectElement).value as Size })}>
-                  {(b.kind !== 'field' ? MAP_SIZES : SIZES).map(([v, name]) => <option value={v}>{name}</option>)}
-                </select>
-              </label>
-            </div>
+            {on ? <span class="chip on">In use</span> : <button class="btn small" onClick={() => hub.useProfile(p.id)}>Use</button>}
           </div>
         );
       })}
       <div class="pair">
-        <button class="btn go" onClick={() => add({ id: newId(), kind: 'field', field: 'spd', look: 'number', size: 'M' })}>Add a field</button>
-        <button class="btn" disabled={hasMap} onClick={() => add({ id: newId(), kind: 'map', size: 'XL' })}>Add the map</button>
+        <button class="btn go" onClick={() => fresh('New profile', starterPages())}>New profile</button>
+        <button class="btn" onClick={() => current && fresh(`${current.name} copy`.slice(0, 20), clone(current.pages))}>Copy “{current?.name}”</button>
       </div>
-      <button class="btn" disabled={page.blocks.some((b) => b.kind === 'chart')} onClick={() => add({ id: newId(), kind: 'chart', size: 'XL' })}>Add the ride chart</button>
-      <button class="btn quiet danger" disabled={pages.length <= 1} onClick={removePage}>Delete this page</button>
+      <p class="hint">The profile in use is named on the home screen, above Start ride. With more than one, it can also be changed mid-ride from the quick panel.</p>
+      {removing ? (
+        <div class="sheet-back" onClick={() => setRemoving(undefined)}><div class="sheet" onClick={(e) => e.stopPropagation()}>
+          <h2>Delete “{profiles.find((p) => p.id === removing)?.name}”?</h2><p>Its pages are removed with it. This cannot be undone.</p>
+          <button class="btn danger-fill" onClick={() => remove(removing)}>Delete it</button><button class="btn" onClick={() => setRemoving(undefined)}>Keep it</button>
+        </div></div>
+      ) : null}
     </div>
   );
 }
@@ -274,7 +312,10 @@ export const removeRide = (id: string) => deleteRide(id);
 
 const THEMES: Array<[Theme, string, string]> = [['night', 'Antogo Night', 'Deep navy'], ['day', 'Daylight', 'White, for direct sun'], ['black', 'Black', 'Deepest contrast']];
 
-export function SettingsScreen({ back, setup }: { back: () => void; setup: () => void }) {
+const FINISHES: Array<[Finish, string, string]> = [['flat', 'Flat', 'Plain lines'], ['glow', 'Glow', 'The live part lit'], ['depth', 'Depth', 'Bevelled, with shadow']];
+const DIMS: Array<[0 | 15 | 30 | 60, string]> = [[0, 'Never'], [15, '15 s'], [30, '30 s'], [60, '1 min']];
+
+export function SettingsScreen({ back, setup, go }: { back: () => void; setup: () => void; go: Go }) {
   useHub();
   const s = hub.settings;
   const num = (label: string, value: number, unit: string, set: (v: number) => void, min: number, max: number, help?: string) => <NumberField label={label} value={value} unit={unit} set={set} min={min} max={max} help={help} />;
@@ -282,6 +323,12 @@ export function SettingsScreen({ back, setup }: { back: () => void; setup: () =>
   return (
     <div class="screen scroll">
       <Header title="Settings" onBack={back} />
+      <div class="cap pad"><span>Ride screens</span></div>
+      <button class="card tap line" onClick={() => go('pages')}><div class="grow"><div class="strong">Pages</div><div class="mute">{s.pages.filter((p) => !p.hidden).length} shown while riding · arrange, hide, add</div></div><span class="mute">›</span></button>
+      <button class="card tap line" onClick={() => go('profiles')}><div class="grow"><div class="strong">Profiles</div><div class="mute">In use: {s.profiles.find((p) => p.id === s.profileId)?.name} · {s.profiles.length} saved</div></div><span class="mute">›</span></button>
+      <button class="card tap line" onClick={() => go('sensors')}><div class="grow"><div class="strong">Sensors</div><div class="mute">{s.sensors.length ? `${s.sensors.length} chosen` : 'None chosen'}</div></div><span class="mute">›</span></button>
+      <div class="cap pad"><span>Dials and gauges</span></div>
+      <div class="choice three">{FINISHES.map(([f, name, hint]) => <button class={s.finish === f ? 'on' : ''} onClick={() => hub.update({ finish: f })}><b>{name}</b><small>{hint}</small></button>)}</div>
       <div class="cap pad"><span>You</span></div>
       {num('FTP', s.ftp, 'W', (v) => hub.update({ ftp: Math.round(v) }), 50, 600, 'Sets your power zones and their colours.')}
       {num('Maximum heart rate', s.maxHr, 'bpm', (v) => hub.update({ maxHr: Math.round(v) }), 100, 230, 'Sets your heart-rate zones.')}
@@ -290,6 +337,10 @@ export function SettingsScreen({ back, setup }: { back: () => void; setup: () =>
       <div class="choice">{(['imperial', 'metric'] as Units[]).map((u) => <button class={s.units === u ? 'on' : ''} onClick={() => hub.update({ units: u })}>{u === 'imperial' ? 'Miles and feet' : 'Kilometres and metres'}</button>)}</div>
       <div class="cap pad"><span>Colours</span></div>
       <div class="choice three">{THEMES.map(([t, name, hint]) => <button class={s.theme === t ? 'on' : ''} onClick={() => hub.update({ theme: t })}><b>{name}</b><small>{hint}</small></button>)}</div>
+      <div class="cap pad"><span>Screen and battery, while riding</span></div>
+      <div class="choice">{[true, false].map((v) => <button class={s.keepAwake === v ? 'on' : ''} onClick={() => hub.update({ keepAwake: v })}><b>{v ? 'Keep the screen on' : 'Let the iPhone lock'}</b><small>{v ? 'For the whole ride' : 'The ride still records'}</small></button>)}</div>
+      <label class="field"><span>Dim when not touched for</span><div class="seg">{DIMS.map(([v, name]) => <button class={s.dimAfter === v ? 'on' : ''} onClick={() => hub.update({ dimAfter: v })}>{name}</button>)}</div><small>A touch anywhere brightens it again.</small></label>
+      <label class="field"><span>Battery saver</span><div class="seg">{(['off', 'on', 'auto'] as const).map((v) => <button class={s.saver === v ? 'on' : ''} onClick={() => hub.update({ saver: v })}>{v === 'off' ? 'Off' : v === 'on' ? 'On' : 'Below 30%'}</button>)}</div><small>Black colours, the screen dimmed after 15 seconds, and the map moved less often. Recording and sensors are unchanged.</small></label>
       <div class="cap pad"><span>Riding</span></div>
       <div class="choice">{[true, false].map((v) => <button class={s.autoPause === v ? 'on' : ''} onClick={() => hub.update({ autoPause: v })}>{v ? 'Stop the timer when I stop' : 'Timer runs until I pause'}</button>)}</div>
       {num('Wheel circumference', s.wheelMm, 'mm', (v) => hub.update({ wheelMm: Math.round(v) }), 1000, 2600, 'Only used with a wheel speed sensor. A 700 × 25c road tyre is about 2105 mm.')}
@@ -309,15 +360,22 @@ const HELP: Array<[string, string[]]> = [
   ]],
   ['During a ride', [
     'Swipe sideways to change page. The dots beneath show where you are.',
-    'Lap marks a lap. Pause stops recording; End ride appears once you have paused.',
+    'Swipe down, or tap the top bar, for the quick panel: brightness, battery saver, touch lock, colours, battery and sensors.',
+    'Swipe up, or tap the three dots, for the ride controls: lap, pause, touch lock, rest the screen, and end ride.',
+    'Press and hold any field to change what it shows, how it looks and how large it is. The ride carries on behind.',
+    'Touch lock ignores every touch, for rain and sweat. Press and hold its bar to unlock.',
+    'Lap marks a lap. Pause stops recording; End ride appears once you have paused. Ending a ride offers Save or Discard.',
+    'At the very top and bottom edges the iPhone asks for a second swipe during a ride, so a stray swipe does not leave the app.',
     'When you stop at a junction the timer waits by itself and starts again when you move. This can be turned off in Settings.',
     'The screen stays awake while a ride is on. You can lock the phone or take a call: the ride carries on recording.',
   ]],
   ['Pages, blocks and looks', [
     'A page is made of blocks. A block is a data field, the map, or the chart of the ride so far.',
-    'In Pages, open a page to change it. Each field can show any of the measures in the list, at four sizes.',
-    'Each field also has a look: a plain number, a colour fill, a ring, a dial, a sliding tape, a zone bar, bars for the last five minutes, a trend line, or a bar against your average. A field offers only the looks that suit it.',
-    'New page starts from a ready-made layout. Every part of it can then be changed.',
+    'Pages are in Settings. Swipe through them, move one left or right, hide it, copy it or delete it. The strip at the top shows every page in riding order.',
+    'Press and hold a field to change it. Measures are in groups: Power, Heart rate, Speed, Cadence, Distance and time, Climbing, Laps and Other. Lap averages are listed with their own measure as well as under Laps.',
+    'Each field also has a look: a number, colour fill, ring, dial, zone dial, speedometer, sliding tape, zone bar, bars, trend line, compass, clock or tilt gauge. A field offers only the looks that suit it.',
+    'Dials and gauges come in three finishes: Flat, Glow and Depth. Choose one for the app in Settings, or a different one for a single field.',
+    'A profile is a set of pages, such as Road or Climbing day. Choosing a profile brings all its pages back as you left them.',
   ]],
   ['After a ride', [
     'The ride is kept on this phone, under Rides.',

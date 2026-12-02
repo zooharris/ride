@@ -25,7 +25,8 @@ export function runs(track: Array<[number, number, number]>): Array<{ zone: numb
   return out;
 }
 
-export function MapBlock({ live, settings, track }: { live: Live; settings: Settings; track: Array<[number, number, number]> }) {
+export function MapBlock({ live, settings, track, slow }: { live: Live; settings: Settings; track: Array<[number, number, number]>; /** Battery saver: the map is moved every few seconds, not every fix. */ slow?: boolean }) {
+  const moved = useRef(0);
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map>();
   const lines = useRef<L.LayerGroup>();
@@ -50,6 +51,8 @@ export function MapBlock({ live, settings, track }: { live: Live; settings: Sett
     const m = map.current;
     if (!m || live.lat == null || live.lon == null) return;
     const at: L.LatLngExpression = [live.lat, live.lon];
+    if (slow && me.current && Date.now() - moved.current < 5000) return;
+    moved.current = Date.now();
     if (!me.current) {
       me.current = L.marker(at, { interactive: false, icon: L.divIcon({ className: 'me', html: '<div class="me-ring"></div><div class="me-arrow"></div>', iconSize: [44, 44], iconAnchor: [22, 22] }) }).addTo(m);
       m.setView(at, Math.max(m.getZoom(), 16), { animate: false });

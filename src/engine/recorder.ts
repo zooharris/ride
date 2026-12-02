@@ -42,9 +42,9 @@ export interface Live {
   power?: number; p3?: number; p5?: number; p10?: number; p30?: number; pAvg?: number; pMax?: number; np?: number;
   intensity?: number; pctFtp?: number; pZone?: number; wkg?: number; kj?: number; load?: number;
   lapP?: number; lapNp?: number; lapPMax?: number; lastLapP?: number; balance?: number;
-  hr?: number; hrAvg?: number; hrMax?: number; hrPct?: number; hrZone?: number; lapHr?: number;
-  spd?: number; spdAvg?: number; spdMax?: number; lapSpd?: number;
-  cad?: number; cadAvg?: number; cadMax?: number; lapCad?: number;
+  hr?: number; hrAvg?: number; hrMax?: number; hrPct?: number; hrZone?: number; lapHr?: number; lastLapHr?: number;
+  spd?: number; spdAvg?: number; spdMax?: number; lapSpd?: number; lastLapSpd?: number;
+  cad?: number; cadAvg?: number; cadMax?: number; lapCad?: number; lastLapCad?: number;
   dist: number; lapDist: number; movSecs: number; elapsed: number; lapSecs: number; lapN: number;
   alt?: number; asc: number; desc: number; grade?: number; vam?: number;
   heading?: number; kcal?: number; gpsAcc?: number; lat?: number; lon?: number;
@@ -283,9 +283,9 @@ export class Recorder {
       load: np != null && intensity != null && ftp > 0 ? (this.ride.movSecs * np * intensity) / (ftp * 3600) * 100 : undefined,
       lapP: avgPower(this.lap), lapNp: normPower(this.lap), lapPMax: this.lap.pwN ? this.lap.pwMax : undefined, lastLapP: last ? avgPower(last) : undefined,
       balance: this.fresh(this.cur.balance, now, FRESH_MS.power),
-      hr, hrAvg: avgHr(this.ride), hrMax: this.ride.hrN ? this.ride.hrMax : undefined, hrPct: hr != null && maxHr > 0 ? (hr / maxHr) * 100 : undefined, hrZone: hrZone(hr, maxHr), lapHr: avgHr(this.lap),
-      spd, spdAvg: avgSpeed(this.ride), spdMax: this.ride.spdMax > 0 ? this.ride.spdMax : undefined, lapSpd: avgSpeed(this.lap),
-      cad, cadAvg: avgCad(this.ride), cadMax: this.ride.cadN ? this.ride.cadMax : undefined, lapCad: avgCad(this.lap),
+      hr, hrAvg: avgHr(this.ride), hrMax: this.ride.hrN ? this.ride.hrMax : undefined, hrPct: hr != null && maxHr > 0 ? (hr / maxHr) * 100 : undefined, hrZone: hrZone(hr, maxHr), lapHr: avgHr(this.lap), lastLapHr: last ? avgHr(last) : undefined,
+      spd, spdAvg: avgSpeed(this.ride), spdMax: this.ride.spdMax > 0 ? this.ride.spdMax : undefined, lapSpd: avgSpeed(this.lap), lastLapSpd: last ? avgSpeed(last) : undefined,
+      cad, cadAvg: avgCad(this.ride), cadMax: this.ride.cadN ? this.ride.cadMax : undefined, lapCad: avgCad(this.lap), lastLapCad: last ? avgCad(last) : undefined,
       dist: this.ride.dist, lapDist: this.lap.dist, movSecs: this.ride.movSecs,
       elapsed: on ? Math.max(0, Math.round((now - this.startMs) / 1000)) : 0, lapSecs: this.lap.movSecs, lapN: this.laps.length + 1,
       alt: this.alt, asc: this.ride.asc, desc: this.ride.desc, grade: this.grade, vam,

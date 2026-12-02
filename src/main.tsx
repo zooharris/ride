@@ -10,12 +10,12 @@ import { hub } from './hub';
 import { native } from './sources/native';
 import { clearLive, getLive, saveRide } from './store/db';
 import { Ride } from './ui/Ride';
-import { EditPage, Help, History, Home, Pages, Sensors, SettingsScreen, removeRide } from './ui/screens';
+import { Help, History, Home, Pages, Profiles, Sensors, SettingsScreen, removeRide } from './ui/screens';
 import { Summary } from './ui/Summary';
 import { Welcome } from './ui/Welcome';
 
 type Screen =
-  | { at: 'welcome' } | { at: 'home' } | { at: 'ride' } | { at: 'sensors' } | { at: 'pages' } | { at: 'edit'; id: string } | { at: 'history' } | { at: 'settings' } | { at: 'help' }
+  | { at: 'welcome' } | { at: 'home' } | { at: 'ride' } | { at: 'sensors'; from?: 'settings' } | { at: 'pages' } | { at: 'profiles'; from: 'home' | 'pages' | 'settings' } | { at: 'history' } | { at: 'settings' } | { at: 'help' }
   | { at: 'summary'; ride: RideRecord; from: 'ride' | 'history' };
 
 function App() {
@@ -34,13 +34,14 @@ function App() {
       void hub.begin();
       window.setTimeout(() => { hub.startRide(false); setScreen({ at: 'ride' }); }, 6000);
       let i = 0;
-      window.setInterval(() => { const el = document.querySelector('.strip'); if (el) el.scrollTo({ left: (++i % hub.settings.pages.length) * el.clientWidth }); }, 10000);
+      window.setInterval(() => { const el = document.querySelector('.strip'); if (el) el.scrollTo({ left: (++i % hub.settings.pages.filter((p) => !p.hidden).length) * el.clientWidth }); }, 10000);
     }).catch(() => undefined);
     return hub.subscribe(() => setTheme(hub.settings.theme));
   }, []);
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
 
   const home = () => setScreen({ at: 'home' });
+  const settings = () => setScreen({ at: 'settings' });
   const onRecovered = (keep: boolean) => {
     const r = recovered;
     setRecovered(undefined);
@@ -49,19 +50,19 @@ function App() {
   };
   switch (screen.at) {
     case 'welcome': return <Welcome done={() => { hub.update({ setupDone: true, welcomed: true }); void hub.begin(); home(); }} />;
-    case 'ride': return <Ride onEnd={(ride) => setScreen({ at: 'summary', ride, from: 'ride' })} />;
+    case 'ride': return <Ride onEnd={(ride) => setScreen(ride ? { at: 'summary', ride, from: 'ride' } : { at: 'home' })} />;
     case 'summary': {
       const back = () => setScreen(screen.from === 'history' ? { at: 'history' } : { at: 'home' });
       const saved = screen.ride.name !== 'Practice ride';
       return <Summary ride={screen.ride} onDone={back} onDelete={saved ? () => void removeRide(screen.ride.id).then(back) : undefined} />;
     }
-    case 'sensors': return <Sensors back={home} />;
-    case 'pages': return <Pages back={home} edit={(id) => setScreen({ at: 'edit', id })} />;
-    case 'edit': return <EditPage id={screen.id} back={() => setScreen({ at: 'pages' })} />;
+    case 'sensors': return <Sensors back={screen.from === 'settings' ? settings : home} />;
+    case 'pages': return <Pages back={settings} profiles={() => setScreen({ at: 'profiles', from: 'pages' })} />;
+    case 'profiles': return <Profiles back={screen.from === 'pages' ? () => setScreen({ at: 'pages' }) : screen.from === 'settings' ? settings : home} />;
     case 'history': return <History back={home} open={(ride) => setScreen({ at: 'summary', ride, from: 'history' })} />;
-    case 'settings': return <SettingsScreen back={home} setup={() => setScreen({ at: 'welcome' })} />;
+    case 'settings': return <SettingsScreen back={home} setup={() => setScreen({ at: 'welcome' })} go={(to) => setScreen(to === 'profiles' ? { at: 'profiles', from: 'settings' } : to === 'sensors' ? { at: 'sensors', from: 'settings' } : { at: to } as Screen)} />;
     case 'help': return <Help back={home} />;
-    default: return <Home go={(to) => setScreen({ at: to })} recovered={recovered} onRecovered={onRecovered} />;
+    default: return <Home go={(to) => setScreen(to === 'profiles' ? { at: 'profiles', from: 'home' } : { at: to } as Screen)} recovered={recovered} onRecovered={onRecovered} />;
   }
 }
 

@@ -11,8 +11,9 @@ import type { Settings, Theme } from '../settings';
 import { Logo, holdHandlers } from './bits';
 import { FieldChooser } from './FieldChooser';
 import { PageView } from './PageView';
+import { Sensors } from './screens';
 
-type Sheet = 'none' | 'quick' | 'controls' | 'end' | 'discard';
+type Sheet = 'none' | 'quick' | 'controls' | 'end' | 'discard' | 'devices';
 const THEMES: Array<[Theme, string]> = [['night', 'Night'], ['day', 'Daylight'], ['black', 'Black']];
 const hoursText = (h: number) => `${Math.floor(h)} h ${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
 
@@ -26,7 +27,7 @@ export function Ride({ onEnd }: { onEnd: (r: RideRecord | undefined) => void }) 
   const [dimmed, setDimmed] = useState(false);
   const strip = useRef<HTMLDivElement>(null);
   const touchedAt = useRef(Date.now());
-  const swipe = useRef<{ x: number; y: number } | undefined>();
+  const swipe = useRef<{ x: number; y: number; dx: number; dy: number } | undefined>();
   useEffect(() => hub.subscribe(() => redraw((n) => n + 1)), []);
 
   const { live, rec, track } = hub;
@@ -65,14 +66,20 @@ export function Ride({ onEnd }: { onEnd: (r: RideRecord | undefined) => void }) 
   const sensors = hub.sensors();
   const hours = hub.hoursLeft;
 
-  // An up or down swipe across the pages opens a sheet; sideways is left to the pages themselves.
-  const swipeStart = (e: TouchEvent) => { swipe.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; };
-  const swipeEnd = (e: TouchEvent) => {
+  // An up or down swipe that starts on the page opens a sheet; sideways is left to the pages. The finger is followed as it
+  // moves, so the swipe is known even if iOS takes the touch away before it lifts.
+  const swipeStart = (e: TouchEvent) => { const t = e.touches[0]; swipe.current = { x: t.clientX, y: t.clientY, dx: 0, dy: 0 }; };
+  const swipeMove = (e: TouchEvent) => { const s = swipe.current, t = e.touches[0]; if (s && t) { s.dx = t.clientX - s.x; s.dy = t.clientY - s.y; } };
+  const swipeEnd = () => {
     const s = swipe.current; swipe.current = undefined;
-    if (!s || sheet !== 'none' || choosing) return;
-    const dx = e.changedTouches[0].clientX - s.x, dy = e.changedTouches[0].clientY - s.y;
-    if (Math.abs(dy) > 70 && Math.abs(dy) > Math.abs(dx) * 2) setSheet(dy > 0 ? 'quick' : 'controls');
+    if (!s || sheet !== 'none' || choosing || locked) return;
+    if (Math.abs(s.dy) > 56 && Math.abs(s.dy) > Math.abs(s.dx) * 1.6) setSheet(s.dy > 0 ? 'quick' : 'controls');
   };
+  // Vehicles behind, from a rear radar: the one that will arrive first leads.
+  const cars = hub.vehicles;
+  const first = cars[0];
+  const etaText = first?.eta != null ? `${Math.max(1, Math.round(first.eta))} s` : first ? `${Math.round(first.dist * (settings.units === 'imperial' ? 1.0936 : 1))} ${settings.units === 'imperial' ? 'yd' : 'm'}` : '';
+  const urgent = first?.eta != null && first.eta < 5;
   const toggle = (label: string, hint: string, on: boolean, set: () => void) => (
     <button class={`qp-tile${on ? ' on' : ''}`} role="switch" aria-checked={on} onClick={set}><span class="qp-row"><b>{label}</b><i class="sw" /></span><small>{hint}</small></button>
   );
@@ -90,14 +97,27 @@ export function Ride({ onEnd }: { onEnd: (r: RideRecord | undefined) => void }) 
         </div>
       </button>
       {hub.practice ? <div class="practice-note">Practice ride · pretend sensors · not saved</div> : null}
-      <div class="strip" ref={strip} onScroll={onScroll} onTouchStart={swipeStart} onTouchEnd={swipeEnd}>
+      <button class="pull" onClick={() => setSheet('quick')}><i class="chev down" />Quick panel</button>
+      <div class="strip" ref={strip} onScroll={onScroll} onTouchStart={swipeStart} onTouchMove={swipeMove} onTouchEnd={swipeEnd} onTouchCancel={swipeEnd}>
         {shown.map((p, i) => (
           <div class="strip-page" key={p.id}>
             {/* Pages next to the one in view are kept drawn, so a swipe shows them at once; the rest wait. */}
-            {Math.abs(i - at) <= 1 ? <PageView page={p} live={live} settings={settings} recent={rec.recent} track={track} chart={hub.chart()} slowMap={saving} onHold={(block) => setChoosing({ page: p.id, block })} /> : null}
+            {Math.abs(i - at) <= 1 ? <PageView page={p} live={live} settings={settings} recent={rec.recent} track={track} chart={hub.chart()} slowMap={saving} onHold={(block) => { if (p.blocks.find((b) => b.id === block)?.kind === 'field') setChoosing({ page: p.id, block }); }} /> : null}
           </div>
         ))}
       </div>
+      {first ? (
+        <div class={`radar${urgent ? ' urgent' : ''}`} role="status" aria-label={`${cars.length} behind`}>
+          <div class="radar-text"><span class="cap"><span>Behind you</span></span><b class="mid">{etaText}</b><small>{first.eta != null ? 'until the first reaches you' : 'behind, speed not yet known'}</small></div>
+          <svg class="radar-arcs" viewBox="0 0 200 100" aria-hidden="true">
+            {[25, 50, 75, 100].map((r) => <path d={`M${100 - r} 100 A${r} ${r} 0 0 1 ${100 + r} 100`} class="ring" />)}
+            {cars.slice(0, 4).map((c) => { const r = Math.max(8, Math.min(100, ((c.eta ?? c.dist / 8) / 12) * 100)); const a = 0.5; const x = r * Math.sin(a), y = r * Math.cos(a); return <path d={`M${100 - x} ${100 - y} A${r} ${r} 0 0 1 ${100 + x} ${100 - y}`} class={`car${c.eta != null && c.eta < 5 ? ' near' : ''}`} />; })}
+            <circle cx="100" cy="98" r="4" class="me-dot" />
+          </svg>
+          <div class="radar-count"><b class="mid">{cars.length}</b><small>{cars.length === 1 ? 'vehicle' : 'vehicles'}</small></div>
+        </div>
+      ) : null}
+      <button class="pull" onClick={() => setSheet('controls')}><i class="chev up" />Ride controls</button>
       <div class="dots" role="tablist" aria-label="Pages">
         {shown.map((p, i) => <button role="tab" aria-selected={i === at} aria-label={p.name} class={i === at ? 'on' : ''} onClick={() => go(i)} key={p.id} />)}
         <span class="page-name">{shown[at]?.name}</span>
@@ -108,7 +128,7 @@ export function Ride({ onEnd }: { onEnd: (r: RideRecord | undefined) => void }) 
         <button class="btn more" aria-label="Ride controls" onClick={() => setSheet('controls')}>•••</button>
       </div>
 
-      {choosing ? <FieldChooser pageId={choosing.page} blockId={choosing.block} close={() => setChoosing(undefined)} retarget={(block) => setChoosing({ page: choosing.page, block })} /> : null}
+      {choosing ? <FieldChooser pageId={choosing.page} blockId={choosing.block} close={() => setChoosing(undefined)} /> : null}
 
       {sheet === 'quick' ? (
         <div class="sheet-back top" onClick={closeSheet}>
@@ -130,10 +150,11 @@ export function Ride({ onEnd }: { onEnd: (r: RideRecord | undefined) => void }) 
               <span class="qp-batt"><b class="mid">{hub.battery != null ? `${Math.round(hub.battery * 100)}%` : '––'}</b><span>{hub.battery == null ? 'The iPhone app shows the battery here.' : hub.charging ? 'On charge.' : hours != null ? `about ${hoursText(hours)} left` : 'Time left appears once a few per cent have been used.'}</span></span>
               {hub.battery != null ? <span class="meter"><i style={{ width: `${hub.battery * 100}%` }} /></span> : null}
             </div>
-            <div class="qp-tile flat">
-              <span class="qp-row"><span class="cap"><span>Sensors</span></span><span class="cap"><span>{sensors.length ? `${sensors.filter((s) => s.connected).length} of ${sensors.length} connected` : 'None chosen'}</span></span></span>
+            <button class="qp-tile flat" onClick={() => setSheet('devices')}>
+              <span class="qp-row"><span class="cap"><span>Devices</span></span><span class="cap"><span>{sensors.length ? `${sensors.filter((s) => s.connected).length} of ${sensors.length} connected` : 'None chosen'}</span></span></span>
               {sensors.map((s) => <span class="sensor-line"><i class={s.connected ? 'dot on' : 'dot'} />{s.name || 'Sensor'}<b>{s.connected ? [s.power != null ? `${Math.round(s.power)} W` : '', s.hr != null ? `${s.hr} bpm` : '', s.cad != null ? `${Math.round(s.cad)} rpm` : ''].filter(Boolean)[0] ?? 'Connected' : 'Searching…'}</b></span>)}
-            </div>
+              <span class="link-line">Add a sensor, radar or light ›</span>
+            </button>
             {settings.profiles.length > 1 ? (<><div class="cap"><span>Profile</span></div><div class="chips">{settings.profiles.map((p) => <button class={`chip${p.id === settings.profileId ? ' on' : ''}`} onClick={() => { hub.useProfile(p.id); setAt(0); strip.current?.scrollTo({ left: 0 }); }}>{p.name}</button>)}</div></>) : null}
             <div class="grab" />
           </div>
@@ -180,6 +201,8 @@ export function Ride({ onEnd }: { onEnd: (r: RideRecord | undefined) => void }) 
         </div>
       ) : null}
 
+      {sheet === 'devices' ? <div class="overlay-screen"><Sensors back={closeSheet} /></div> : null}
+      {first ? <div class={`radar-glow${urgent ? ' urgent' : ''}`} /> : null}
       {dimmed && !isNative ? <div class="dimmer" /> : null}
       {resting ? <button class="rest" aria-label="Wake the screen" onClick={() => { setResting(false); touched(); }}><span>{clockText(live.movSecs)}</span><small>Recording · tap to wake</small></button> : null}
       {locked ? (

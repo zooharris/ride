@@ -39,8 +39,10 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
 class RideBridgeViewController: CAPBridgeViewController {
     /// While a ride is on, the top and bottom edges ask for a second swipe before iOS takes over, so a stray swipe does not leave the ride.
-    var holdEdges = false { didSet { setNeedsUpdateOfScreenEdgesDeferringSystemGestures() } }
+    /// iOS honours that at the top only when its own status strip is hidden, so the strip is hidden for the ride; the app's top bar shows the time and battery.
+    var holdEdges = false { didSet { setNeedsUpdateOfScreenEdgesDeferringSystemGestures(); setNeedsStatusBarAppearanceUpdate() } }
     override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { holdEdges ? [.top, .bottom] : [] }
+    override var prefersStatusBarHidden: Bool { holdEdges || super.prefersStatusBarHidden }
 
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(RideNativePlugin())
@@ -86,6 +88,8 @@ public class RideNativePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "btStopScan", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "btUse", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "btDrop", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "btWrite", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "btInspect", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "locStart", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "locStop", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "riding", returnType: CAPPluginReturnPromise),
@@ -139,6 +143,8 @@ public class RideNativePlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func btStopScan(_ call: CAPPluginCall) { onMain { self.bluetooth.stopScan(call) } }
     @objc func btUse(_ call: CAPPluginCall) { onMain { self.bluetooth.use(call) } }
     @objc func btDrop(_ call: CAPPluginCall) { onMain { self.bluetooth.drop(call) } }
+    @objc func btWrite(_ call: CAPPluginCall) { onMain { self.bluetooth.write(call) } }
+    @objc func btInspect(_ call: CAPPluginCall) { onMain { self.bluetooth.inspect(call) } }
 
     @objc func locStart(_ call: CAPPluginCall) { onMain { self.place.start(call) } }
     @objc func locStop(_ call: CAPPluginCall) { onMain { self.place.stop(); call.resolve() } }
@@ -210,9 +216,11 @@ public class RideNativePlugin: CAPPlugin, CAPBridgedPlugin {
 }
 
 /*
- Bluetooth sensors. This side knows only the three standard measurements a bike sensor sends (heart rate, cycling
- power, speed and cadence): it finds devices that offer them, holds a link to the ones the rider chose, asks each for
- its measurements, and puts every packet in the queue as it comes. What the bytes mean is the pages' business.
+ Bluetooth sensors and devices. This side knows the three standard measurements a bike sensor sends (heart rate,
+ cycling power, speed and cadence), the stream a rear radar of the Varia family sends, and the mode of a Bontrager RT
+ light. It finds devices, holds a link to the ones the rider chose, asks each for what it sends, and puts every packet
+ in the queue as it comes. What the bytes mean is the pages' business. A device can also be "inspected": everything
+ it offers is listed and listened to, for the device log.
  */
 final class RideBluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     var found: (([[String: Any]]) -> Void)?
@@ -232,14 +240,26 @@ final class RideBluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDeleg
     private static let heartService = CBUUID(string: "180D")
     private static let powerService = CBUUID(string: "1818")
     private static let speedService = CBUUID(string: "1816")
-    private static let services: [CBUUID] = [heartService, powerService, speedService]
-    /// The measurement each service sends.
+    /// Rear radars of the Varia family, as described in public notes: one stream of vehicles behind.
+    private static let radarService = CBUUID(string: "6A4E3200-667B-11E3-949A-0800200C9A66")
+    /// Bontrager RT lights, as described in public notes: one place that holds, and sets, the light's mode.
+    private static let lightService = CBUUID(string: "71261000-3692-AE93-E711-472BA41689C9")
+    private static let battService = CBUUID(string: "180F")
+    private static let services: [CBUUID] = [heartService, powerService, speedService, radarService, lightService]
+    /// What is listened to in each service.
     private static let measurement: [CBUUID: CBUUID] = [
         heartService: CBUUID(string: "2A37"),
         powerService: CBUUID(string: "2A63"),
         speedService: CBUUID(string: "2A5B"),
+        radarService: CBUUID(string: "6A4E3203-667B-11E3-949A-0800200C9A66"),
+        lightService: CBUUID(string: "71261001-3692-AE93-E711-472BA41689C9"),
+        battService: CBUUID(string: "2A19"),
     ]
-    private static let kind: [CBUUID: String] = [heartService: "hr", powerService: "power", speedService: "speed"]
+    private static let kind: [CBUUID: String] = [heartService: "hr", powerService: "power", speedService: "speed", radarService: "radar", lightService: "light"]
+    /// Devices being inspected for the device log: everything they offer is listed, read and listened to.
+    private var inspecting: Set<UUID> = []
+    /// A search for everything nearby, not only the devices known to be sensors.
+    private var wide = false
 
     init(queue: RideQueue) {
         self.queue = queue
@@ -301,11 +321,13 @@ final class RideBluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDeleg
             self.foundName = [:]
             self.foundKinds = [:]
             self.scanning = true
+            self.wide = call.getBool("all") ?? false
             // A sensor this iPhone already holds a link to (through another app) does not announce itself: it is asked for by service.
             for service in RideBluetooth.services {
                 for p in c.retrieveConnectedPeripherals(withServices: [service]) { self.note(p, name: p.name, services: [service]) }
             }
-            c.scanForPeripherals(withServices: RideBluetooth.services, options: [CBCentralManagerScanOptionAllowDuplicatesKey: false])
+            // A light may not announce what it offers, so a wide search lists every named device nearby.
+            c.scanForPeripherals(withServices: self.wide ? nil : RideBluetooth.services, options: [CBCentralManagerScanOptionAllowDuplicatesKey: false])
             call.resolve()
             self.publish()
         }
@@ -338,6 +360,8 @@ final class RideBluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDeleg
         if let a = advertisementData[CBAdvertisementDataServiceUUIDsKey] as? [CBUUID] { services += a }
         if let a = advertisementData[CBAdvertisementDataOverflowServiceUUIDsKey] as? [CBUUID] { services += a }
         let name = (advertisementData[CBAdvertisementDataLocalNameKey] as? String) ?? peripheral.name
+        // In a wide search, devices with no name and nothing known on offer are left out: there are dozens in any street.
+        if wide, (name ?? "").isEmpty, !services.contains(where: { RideBluetooth.kind[$0] != nil }) { return }
         note(peripheral, name: name, services: services)
         publish()
     }
@@ -349,7 +373,7 @@ final class RideBluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDeleg
         peripherals[p.identifier] = p
         p.delegate = self
         if p.state == .connected {
-            p.discoverServices(RideBluetooth.services)
+            p.discoverServices(nil)
         } else {
             // No time limit: iOS completes this whenever the sensor is next in reach.
             c.connect(p, options: nil)
@@ -380,7 +404,7 @@ final class RideBluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDeleg
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
         peripheral.delegate = self
         queue.put(["t": RideQueue.nowMs(), "k": "link", "id": peripheral.identifier.uuidString, "on": true, "name": peripheral.name ?? ""])
-        peripheral.discoverServices(RideBluetooth.services)
+        peripheral.discoverServices(nil)
     }
 
     func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
@@ -399,15 +423,71 @@ final class RideBluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDeleg
     }
 
     func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
+        let all = inspecting.contains(peripheral.identifier)
+        var kinds: [String] = []
         for svc in peripheral.services ?? [] {
-            if let m = RideBluetooth.measurement[svc.uuid] { peripheral.discoverCharacteristics([m], for: svc) }
+            if let k = RideBluetooth.kind[svc.uuid] { kinds.append(k) }
+            if all { peripheral.discoverCharacteristics(nil, for: svc) }
+            else if let m = RideBluetooth.measurement[svc.uuid] { peripheral.discoverCharacteristics([m], for: svc) }
         }
+        // What the device turned out to be, now that it has said what it offers.
+        queue.put(["t": RideQueue.nowMs(), "k": "kinds", "id": peripheral.identifier.uuidString, "kinds": kinds])
     }
 
     func peripheral(_ peripheral: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: Error?) {
+        let id = peripheral.identifier
+        if inspecting.contains(id) {
+            for c in service.characteristics ?? [] {
+                var props: [String] = []
+                if c.properties.contains(.read) { props.append("read") }
+                if c.properties.contains(.write) { props.append("write") }
+                if c.properties.contains(.writeWithoutResponse) { props.append("writeNoReply") }
+                if c.properties.contains(.notify) { props.append("notify") }
+                if c.properties.contains(.indicate) { props.append("indicate") }
+                queue.put(["t": RideQueue.nowMs(), "k": "gatt", "id": id.uuidString, "s": service.uuid.uuidString.lowercased(), "c": c.uuid.uuidString.lowercased(), "p": props.joined(separator: ",")])
+                if c.properties.contains(.notify) || c.properties.contains(.indicate) { peripheral.setNotifyValue(true, for: c) }
+                if c.properties.contains(.read) { peripheral.readValue(for: c) }
+            }
+            return
+        }
         guard let m = RideBluetooth.measurement[service.uuid] else { return }
         for c in service.characteristics ?? [] where c.uuid == m {
-            peripheral.setNotifyValue(true, for: c)
+            if c.properties.contains(.notify) || c.properties.contains(.indicate) { peripheral.setNotifyValue(true, for: c) }
+            // A light's mode and a battery's level are also asked for once, so they are known before they next change.
+            if c.properties.contains(.read), service.uuid == RideBluetooth.lightService || service.uuid == RideBluetooth.battService { peripheral.readValue(for: c) }
+        }
+    }
+
+    /// Sends bytes to one place on a held device: how a light is told its mode.
+    func write(_ call: CAPPluginCall) {
+        guard let raw = call.getString("id"), let id = UUID(uuidString: raw), let p = peripherals[id], p.state == .connected,
+              let sv = call.getString("service"), let ch = call.getString("characteristic"),
+              let b64 = call.getString("data"), let data = Data(base64Encoded: b64) else { call.reject("Not connected."); return }
+        let su = CBUUID(string: sv), cu = CBUUID(string: ch)
+        guard let c = p.services?.first(where: { $0.uuid == su })?.characteristics?.first(where: { $0.uuid == cu }) else { call.reject("The device does not offer that."); return }
+        p.writeValue(data, for: c, type: c.properties.contains(.write) ? .withResponse : .withoutResponse)
+        if c.properties.contains(.read) { DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { p.readValue(for: c) } }
+        call.resolve()
+    }
+
+    /// Starts or stops inspecting a device for the device log. Inspecting connects to it if need be and lists all it offers.
+    func inspect(_ call: CAPPluginCall) {
+        guard let raw = call.getString("id"), let id = UUID(uuidString: raw) else { call.reject("No device named."); return }
+        let on = call.getBool("on") ?? true
+        whenKnown { s in
+            guard s == .poweredOn, let c = self.central else { call.reject(RideBluetooth.word(s)); return }
+            if on {
+                self.inspecting.insert(id)
+                self.wanted.insert(id)
+                if let p = self.peripherals[id] ?? c.retrievePeripherals(withIdentifiers: [id]).first { self.reach(p) }
+            } else {
+                self.inspecting.remove(id)
+                if !(call.getBool("keep") ?? false) {
+                    self.wanted.remove(id)
+                    if let p = self.peripherals[id] { c.cancelPeripheralConnection(p) }
+                }
+            }
+            call.resolve()
         }
     }
 
@@ -416,6 +496,7 @@ final class RideBluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDeleg
         queue.put([
             "t": RideQueue.nowMs(), "k": "ble", "id": peripheral.identifier.uuidString,
             "c": characteristic.uuid.uuidString.lowercased(), "d": value.base64EncodedString(),
+            "s": characteristic.service?.uuid.uuidString.lowercased() ?? "",
         ])
     }
 }

@@ -1,11 +1,13 @@
 /** The screens around the ride: home, sensors, the list of pages and the page editor, past rides, and settings. */
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { clockText } from '../engine/fields';
+import { clockText, field, looksFor } from '../engine/fields';
+import { sunTimes } from '../engine/sun';
+import { LIGHT_MODES } from '../sources/radar';
 import type { Live, RideRecord } from '../engine/recorder';
 import { hub, isNative } from '../hub';
-import { TEMPLATES, newId, starterPages, type Block, type Finish, type Page, type Theme, type Units } from '../settings';
+import { LAYOUTS, TEMPLATES, applyLayout, layoutEffect, layoutOf, newId, starterPages, type Block, type Finish, type Layout, type Page, type Size, type Theme, type Units } from '../settings';
 import { deleteRide, listRides } from '../store/db';
-import { Header, Logo, NumberField, dateText, timeText } from './bits';
+import { GroupIcon, Header, Logo, NumberField, dateText, timeText } from './bits';
 import { FieldChooser } from './FieldChooser';
 import { rowWeight, rowsOf } from './layout';
 import { PageView } from './PageView';
@@ -16,19 +18,62 @@ const useHub = () => { const [, redraw] = useState(0); useEffect(() => hub.subsc
 
 export type Go = (to: 'ride' | 'sensors' | 'pages' | 'profiles' | 'history' | 'settings' | 'help') => void;
 
+const KIND_WORD: Record<string, string> = { power: 'Power', hr: 'Heart rate', cadence: 'Cadence', speed: 'Speed', radar: 'Radar', light: 'Light' };
+const clock12 = (d: Date) => `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`;
+
+/** The picture at the top of the opening page: hills, a road, and the sun where it is in the sky now. */
+function Sky({ share }: { share: number | undefined }) {
+  const day = share != null && share >= 0 && share <= 1;
+  const x = 20 + 322 * (day ? share! : 0.5), y = 120 - 52 * Math.sin(Math.PI * (day ? share! : 0.5));
+  return (
+    <svg class="sky" viewBox="0 0 362 236" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="sky-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color={day ? '#0a2150' : '#050b1c'} /><stop offset=".6" stop-color={day ? '#1c4f8f' : '#0b1c3d'} /><stop offset="1" stop-color="#FF9636" stop-opacity={day ? 0.75 : 0.25} /></linearGradient>
+        <radialGradient id="sun-g" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFE9B8" /><stop offset=".35" stop-color="#FFC53D" /><stop offset="1" stop-color="#FFC53D" stop-opacity="0" /></radialGradient>
+      </defs>
+      <rect width="362" height="150" fill="url(#sky-g)" />
+      <path d="M20 120 A161 52 0 0 1 342 120" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.5" stroke-dasharray="2 6" />
+      {day ? [<circle cx={x} cy={y} r="30" fill="url(#sun-g)" />, <circle cx={x} cy={y} r="9" fill="#FFE9B8" />] : <circle cx="286" cy="52" r="10" fill="#dfe8ff" opacity=".85" />}
+      <path d="M0 132 Q60 96 120 122 T240 108 T362 124 V236 H0Z" fill="#123a6b" />
+      <path d="M0 150 Q80 118 170 142 T362 132 V236 H0Z" fill="#0a2548" />
+      <path d="M0 172 Q100 146 200 164 T362 156 V236 H0Z" fill="#061630" />
+      <path d="M150 236 Q176 190 214 172 Q250 156 300 150" fill="none" stroke="#FF9636" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 9" />
+    </svg>
+  );
+}
+
 export function Home({ go, recovered, onRecovered }: { go: Go; recovered?: RideRecord; onRecovered: (keep: boolean) => void }) {
   useHub();
   const sensors = hub.sensors();
-  const linked = sensors.filter((s) => s.connected).length;
+  const on = sensors.filter((s) => s.connected);
   const l = hub.live;
-  const gps = hub.location === 'none' ? '–' : hub.location === 'denied' || hub.location === 'restricted' ? 'Not allowed' : l.gpsAcc == null ? 'Looking…' : l.gpsAcc <= 12 ? 'Strong' : 'Fair';
   const start = (practice: boolean) => { hub.startRide(practice); go('ride'); };
-  const [last, setLast] = useState<RideRecord | undefined>();
-  useEffect(() => { void listRides().then((r) => setLast(r[0])).catch(() => undefined); }, []);
+  const [rides, setRides] = useState<RideRecord[]>([]);
+  useEffect(() => { void listRides().then(setRides).catch(() => undefined); }, []);
   const u = hub.settings.units === 'imperial';
+  const now = new Date();
+  const hour = now.getHours();
+  const greeting = hour < 5 ? 'Good night.' : hour < 12 ? 'Good morning.' : hour < 18 ? 'Good afternoon.' : 'Good evening.';
+  // Sunrise and sunset are worked out from where the phone is; no weather service is used yet.
+  const sun = l.lat != null && l.lon != null ? sunTimes(l.lat, l.lon, now) : undefined;
+  const share = sun ? (now.getTime() - sun.rise.getTime()) / (sun.set.getTime() - sun.rise.getTime()) : hour >= 7 && hour <= 17 ? (hour - 7) / 10 : undefined;
+  const left = sun ? (sun.set.getTime() - now.getTime()) / 60000 : undefined;
+  const line = sun ? (left! > 0 && now > sun.rise ? `Light for ${Math.floor(left! / 60)} h ${String(Math.round(left! % 60)).padStart(2, '0')} · sunset ${clock12(sun.set)}` : now < sun.rise ? `Sunrise ${clock12(sun.rise)}` : `The sun set at ${clock12(sun.set)}`) : 'Ready when you are.';
+  // This week's rides, Monday to Sunday, as seven bars of distance.
+  const monday = new Date(now); monday.setHours(0, 0, 0, 0); monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+  const days = Array.from({ length: 7 }, () => 0);
+  for (const r of rides) { const d = Math.floor((r.start - monday.getTime()) / 86400000); if (d >= 0 && d < 7) days[d] += r.summary.dist; }
+  const week = rides.filter((r) => r.start >= monday.getTime());
+  const weekDist = week.reduce((a, r) => a + r.summary.dist, 0);
+  const top = Math.max(...days, 1);
+  const profile = hub.settings.profiles.find((p) => p.id === hub.settings.profileId);
+  const tile = (to: Parameters<Go>[0], icon: preact.ComponentChildren, name: string, text: string, extra?: preact.ComponentChildren) => (
+    <button class="card tap home-tile" onClick={() => go(to)}>{icon}<b>{name}</b><small>{text}</small>{extra}</button>
+  );
+  const ic = (d: string) => <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={d} /></svg>;
   return (
-    <div class="screen home">
-      <div class="home-top"><Logo height={34} /><div class="product">RIDE</div></div>
+    <div class="screen scroll home">
+      <div class="home-top"><Logo height={30} /><div class="product">RIDE</div></div>
       {recovered ? (
         <div class="card warn">
           <div class="cap"><span>An unfinished ride was found</span></div>
@@ -36,36 +81,24 @@ export function Home({ go, recovered, onRecovered }: { go: Go; recovered?: RideR
           <div class="pair"><button class="btn go" onClick={() => onRecovered(true)}>Save it</button><button class="btn" onClick={() => onRecovered(false)}>Discard</button></div>
         </div>
       ) : null}
-      <div class="ready">
-        <button class="card tap" onClick={() => go('sensors')}>
-          <div class="cap"><span>Sensors</span><span>{sensors.length ? `${linked} of ${sensors.length} connected` : 'None chosen ›'}</span></div>
-          {sensors.length ? sensors.map((s) => (
-            <div class="sensor-line"><i class={s.connected ? 'dot on' : 'dot'} />{s.name || 'Sensor'}<b>{s.connected ? [s.power != null ? `${Math.round(s.power)} W` : '', s.hr != null ? `${s.hr} bpm` : '', s.cad != null ? `${Math.round(s.cad)} rpm` : ''].filter(Boolean).join(' · ') || 'Connected' : 'Searching…'}</b></div>
-          )) : <p>Add a power meter, heart-rate strap or speed and cadence sensor. A ride works with none: the phone gives speed, distance and the map.</p>}
-        </button>
-        <div class="trio">
-          <div class="card"><div class="cap"><span>GPS</span></div><div class={`mid ${gps === 'Strong' ? 'good' : ''}`}>{gps}</div></div>
-          <div class="card"><div class="cap"><span>Battery</span></div><div class="mid">{hub.battery != null ? `${Math.round(hub.battery * 100)}%` : '––'}</div></div>
-          <div class="card"><div class="cap"><span>Pages</span></div><div class="mid">{hub.settings.pages.filter((p) => !p.hidden).length}</div></div>
-        </div>
+      <div class="hero-card">
+        <Sky share={share} />
+        <div class="hero-words"><h1>{greeting}</h1><p>{line}</p></div>
+        <button class="hero-start" onClick={() => start(false)}>Start ride</button>
       </div>
-      {last ? (
-        <button class="card tap" onClick={() => go('history')}>
-          <div class="cap"><span>Last ride</span><span>{dateText(last.start)} ›</span></div>
-          <div class="last">
-            <div><b class="mid">{(u ? last.summary.dist / 1609.344 : last.summary.dist / 1000).toFixed(1)}</b><small>{u ? 'mi' : 'km'}</small></div>
-            <div><b class="mid">{clockText(last.summary.movSecs)}</b><small>ride time</small></div>
-            {last.summary.pAvg != null ? <div><b class="mid">{Math.round(last.summary.pAvg)}</b><small>avg W</small></div> : <div><b class="mid">{Math.round(u ? last.summary.asc * 3.28084 : last.summary.asc)}</b><small>{u ? 'ft climbed' : 'm climbed'}</small></div>}
-          </div>
-        </button>
-      ) : null}
-      <div class="spacer" />
-      <button class="profile-line" onClick={() => go('profiles')}><span class="cap"><span>Profile</span></span><b>{hub.settings.profiles.find((p) => p.id === hub.settings.profileId)?.name ?? 'Road'}</b><span class="mute">{hub.settings.pages.filter((p) => !p.hidden).length} pages ›</span></button>
-      <button class="btn go start" onClick={() => start(false)}>Start ride</button>
-      <div class="nav three">
-        <button class="btn" onClick={() => go('history')}>Rides</button>
-        <button class="btn" onClick={() => go('settings')}>Settings</button>
-        <button class="btn" onClick={() => go('help')}>Help</button>
+      <div class="cap pad"><span>Ride with</span></div>
+      <div class="pair">
+        <div class="card soon"><div class="cap"><span>Workout</span><GroupIcon family="Laps" size={16} /></div><b>Free ride</b><small>Workouts are being built. They will appear here, with today's from Antogo Cycling.</small></div>
+        <div class="card soon"><div class="cap"><span>Route</span><GroupIcon family="Climbing" size={16} /></div><b>Riding free</b><small>Routes and our own map are being built. The map follows you meanwhile.</small></div>
+      </div>
+      <div class="home-tiles">
+        {tile('history', ic('M5 6h14M5 12h14M5 18h14'), 'Rides', rides.length ? (week.length ? `This week · ${week.length} ${week.length === 1 ? 'ride' : 'rides'} · ${(u ? weekDist / 1609.344 : weekDist / 1000).toFixed(0)} ${u ? 'mi' : 'km'}` : `Last: ${dateText(rides[0].start)}`) : 'Your first ride will appear here',
+          rides.length ? <span class="week">{days.map((d) => <i style={{ height: `${Math.max(8, (d / top) * 100)}%` }} class={d > 0 ? 'on' : ''} />)}</span> : undefined)}
+        {tile('pages', ic('M5 4h6v16H5zM14 4h5v7h-5zM14 14h5v6h-5z'), 'Pages', `${hub.settings.pages.filter((p) => !p.hidden).length} for riding`)}
+        {tile('profiles', ic('M4 7h16M4 12h16M4 17h10'), 'Profiles', `In use · ${profile?.name ?? 'Road'}`)}
+        {tile('sensors', ic('M12 12h.01M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.5 5.5a9 9 0 0 0 0 13M18.5 5.5a9 9 0 0 1 0 13'), 'Devices', on.length ? `${on.map((s) => s.name || 'Sensor').slice(0, 2).join(' and ')}${on.length > 2 ? ` and ${on.length - 2} more` : ''} connected` : sensors.length ? 'Yours are asleep or out of reach' : 'None yet · add a sensor')}
+        {tile('settings', ic('M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2'), 'Settings', 'You, screen, battery')}
+        {tile('help', ic('M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01'), 'Help', 'How everything works')}
       </div>
       <button class="btn quiet" onClick={() => start(true)}>Practice ride, with pretend sensors</button>
     </div>
@@ -74,47 +107,68 @@ export function Home({ go, recovered, onRecovered }: { go: Go; recovered?: RideR
 
 // ── Sensors ─────────────────────────────────────────────────────────────────
 
-const KIND_WORD: Record<string, string> = { power: 'Power', hr: 'Heart rate', cadence: 'Cadence', speed: 'Speed' };
-
 export function Sensors({ back }: { back: () => void }) {
   useHub();
-  const [searching, setSearching] = useState(false);
+  const [searching, setSearching] = useState<'no' | 'sensors' | 'all'>('no');
   useEffect(() => () => { void hub.scan(false); }, []);
   const known = hub.sensors();
   const fresh = hub.found.filter((f) => !known.some((k) => k.id === f.id));
-  const toggle = () => { const on = !searching; setSearching(on); void hub.scan(on); };
+  const search = (mode: 'no' | 'sensors' | 'all') => { setSearching(mode); void hub.scan(mode !== 'no', mode === 'all'); };
   const bt = hub.bluetooth;
+  const logged = hub.logging;
+  const reading = (s: (typeof known)[number]) => (s.connected ? [s.power != null ? `${Math.round(s.power)} W` : '', s.hr != null ? `${s.hr} bpm` : '', s.cad != null ? `${Math.round(s.cad)} rpm` : ''].filter(Boolean)[0] ?? '' : '');
   return (
     <div class="screen scroll">
-      <Header title="Sensors" onBack={back} />
-      {!isNative ? <div class="note">Sensors connect in the iPhone app. In a browser, use a practice ride to see the screens working.</div> : null}
+      <Header title="Devices" onBack={back} />
+      {!isNative ? <div class="note">Devices connect in the iPhone app. In a browser, use a practice ride to see the screens working.</div> : null}
       {isNative && bt === 'off' ? <div class="note warn">Bluetooth is turned off. Turn it on in the iPhone's Control Centre, then search again.</div> : null}
       {isNative && bt === 'denied' ? <div class="note warn">Antogo Ride is not allowed to use Bluetooth. Allow it in Settings › Privacy &amp; Security › Bluetooth.</div> : null}
-      <div class="cap pad"><span>Your sensors</span></div>
-      {known.length ? known.map((s) => (
-        <div class="card line">
-          <i class={s.connected ? 'dot on' : 'dot'} />
-          <div class="grow">
-            <div class="strong">{s.name || 'Sensor'}</div>
-            <div class="mute">{s.connected ? (s.kinds.map((k) => KIND_WORD[k]).join(', ') || 'Connected') : 'Not in reach yet. It connects by itself when it wakes.'}</div>
+      <div class="cap pad"><span>Yours</span></div>
+      {known.length ? known.map((s) => {
+        const light = s.kinds.includes('light') ? hub.lights.get(s.id) ?? {} : undefined;
+        return (
+          <div class="card device">
+            <div class="device-top">
+              <i class={s.connected ? 'dot on' : 'dot'} />
+              <div class="grow">
+                <div class="strong">{s.name || 'Device'}</div>
+                <div class="mute">{s.connected ? (s.kinds.map((k) => KIND_WORD[k] ?? k).join(', ') || 'Connected') : 'Not in reach yet. It connects by itself when it wakes.'}{light?.battery != null ? ` · battery ${light.battery}%` : ''}</div>
+              </div>
+              <div class="reading">{s.kinds.includes('radar') && s.connected ? (hub.vehicles.length ? `${hub.vehicles.length} behind` : 'Clear') : reading(s)}</div>
+            </div>
+            {light && s.connected ? <div class="seg wrap">{LIGHT_MODES.map(([m, name]) => <button class={light.mode === m ? 'on' : ''} onClick={() => hub.setLight(s.id, m)}>{name}</button>)}</div> : null}
+            <div class="device-acts">
+              <button class="link" onClick={() => void hub.inspect(logged === s.id ? undefined : s.id)}>{logged === s.id ? 'Stop the device log' : 'Record a device log'}</button>
+              <button class="link danger" onClick={() => void hub.forgetSensor(s.id)}>Forget</button>
+            </div>
           </div>
-          <div class="reading">{s.connected ? [s.power != null ? `${Math.round(s.power)} W` : '', s.hr != null ? `${s.hr} bpm` : '', s.cad != null ? `${Math.round(s.cad)} rpm` : ''].filter(Boolean)[0] ?? '' : ''}</div>
-          <button class="btn small" onClick={() => void hub.forgetSensor(s.id)}>Forget</button>
+        );
+      }) : <div class="note">None yet. Wake your sensors (turn the cranks, put the strap on, switch the light or radar on), then search.</div>}
+      {logged ? (
+        <div class="card warn">
+          <div class="cap"><span>Device log · recording</span><span>{hub.log.length} lines</span></div>
+          <p>Everything this device announces and sends is being written down. Ride or use it for a minute or two, then share the log.</p>
+          <pre class="logview">{hub.log.slice(-6).join('\n')}</pre>
+          <div class="pair"><button class="btn go" disabled={!isNative} onClick={() => void hub.shareLog()}>Share the log</button><button class="btn" onClick={() => void hub.inspect(undefined)}>Stop</button></div>
         </div>
-      )) : <div class="note">None yet. Wake your sensors (turn the cranks, put the strap on), then search.</div>}
-      <button class="btn go" onClick={toggle} disabled={!isNative}>{searching ? 'Stop searching' : 'Search for sensors'}</button>
-      {searching ? (
+      ) : null}
+      <div class="pair">
+        <button class="btn go" disabled={!isNative} onClick={() => search(searching === 'sensors' ? 'no' : 'sensors')}>{searching === 'sensors' ? 'Stop searching' : 'Search for sensors'}</button>
+        <button class="btn" disabled={!isNative} onClick={() => search(searching === 'all' ? 'no' : 'all')}>{searching === 'all' ? 'Stop searching' : 'Search for anything'}</button>
+      </div>
+      {searching !== 'no' ? (
         <>
           <div class="cap pad"><span>Found nearby</span><span>{fresh.length ? '' : 'Searching…'}</span></div>
           {fresh.map((f) => (
             <div class="card line">
-              <div class="grow"><div class="strong">{f.name || 'Unnamed sensor'}</div><div class="mute">{f.kinds.map((k) => KIND_WORD[k] ?? k).join(', ')}</div></div>
+              <div class="grow"><div class="strong">{f.name || 'Unnamed device'}</div><div class="mute">{f.kinds.map((k) => KIND_WORD[k] ?? k).join(', ') || 'Not recognised yet'}</div></div>
               <button class="btn small go" onClick={() => void hub.useSensor(f)}>Add</button>
             </div>
           ))}
         </>
       ) : null}
-      <p class="hint">Heart-rate straps, power meters and speed and cadence sensors that use standard Bluetooth all work. A sensor can usually talk to only one or two apps at once: close other cycling apps if it will not appear.</p>
+      <p class="hint">Sensors, rear radars of the Garmin Varia kind and Bontrager RT lights are recognised. "Search for anything" lists every named Bluetooth device nearby, for a light that does not announce itself. A device can usually talk to only one or two apps at once: close its own app if it will not appear.</p>
+      <p class="hint">Radar and light control were built from other riders' published notes, not from the makers, and have not been tried on a device before this build. A device log shows what your own unit really sends.</p>
     </div>
   );
 }
@@ -146,15 +200,15 @@ const sampleRecent = () => {
 };
 
 /** A small picture of a page's layout: its rows and blocks, with the map in the brand blue. */
-function Thumb({ blocks }: { blocks: Block[] }) {
+function Thumb({ blocks, empty }: { blocks: Block[]; empty?: boolean }) {
   return (
-    <div class="thumb" aria-hidden="true">
+    <div class={`thumb${empty ? ' blank' : ''}`} aria-hidden="true">
       {rowsOf(blocks).map((row) => <div style={{ flex: `${rowWeight(row)} 1 0` }}>{row.map((b) => <i class={b.kind === 'map' ? 'm' : b.kind === 'chart' ? 'c' : b.look && b.look !== 'number' ? 'g' : ''} style={{ flex: b.kind !== 'field' ? 6 : b.size === 'S' ? 2 : b.size === 'M' ? 3 : 6 }} />)}</div>)}
     </div>
   );
 }
 
-export function Pages({ back, profiles }: { back: () => void; profiles: () => void }) {
+export function Pages({ back, profiles, edit }: { back: () => void; profiles: () => void; edit: (id: string) => void }) {
   useHub();
   const pages = hub.settings.pages;
   const [sel, setSel] = useState(0);
@@ -175,7 +229,7 @@ export function Pages({ back, profiles }: { back: () => void; profiles: () => vo
     if (best !== sel && best < pages.length) setSel(best);
   };
   const move = (by: number) => { const j = i + by; if (j < 0 || j >= pages.length) return; const next = [...pages]; [next[i], next[j]] = [next[j], next[i]]; set(next); window.setTimeout(() => show(j), 30); };
-  const add = (name: string, blocks: Block[]) => { set([...pages.slice(0, i + 1), { id: newId(), name, blocks }, ...pages.slice(i + 1)]); setAdding(false); window.setTimeout(() => show(i + 1), 30); };
+  const add = (name: string, blocks: Block[], thenEdit = false) => { const id = newId(); set([...pages.slice(0, i + 1), { id, name, blocks }, ...pages.slice(i + 1)]); setAdding(false); if (thenEdit) edit(id); else window.setTimeout(() => show(i + 1), 30); };
   const copy = () => { set([...pages.slice(0, i + 1), { ...page, id: newId(), name: `${page.name} copy`.slice(0, 24), blocks: page.blocks.map((b) => ({ ...b, id: newId() })) }, ...pages.slice(i + 1)]); window.setTimeout(() => show(i + 1), 30); };
   const remove = () => { if (pages.length > 1) { set(pages.filter((p) => p.id !== page.id)); setConfirming(false); window.setTimeout(() => show(Math.max(0, i - 1)), 30); } };
   const visible = pages.filter((p) => !p.hidden).length;
@@ -201,7 +255,7 @@ export function Pages({ back, profiles }: { back: () => void; profiles: () => vo
       <div class="rail" ref={rail} onScroll={onScroll} style={{ padding: `0 calc(50% - ${(366 * k) / 2}px)` }}>
         {pages.map((p, n) => (
           <div class={`rail-card${n === i ? ' on' : ''}${p.hidden ? ' hidden' : ''}`} key={p.id} style={{ width: `${366 * k}px`, height: `${640 * k}px` }} onClick={() => { if (n !== i) show(n); }}>
-            <div class="rail-in" style={{ transform: `scale(${k})` }}><PageView page={p} live={sampleLive()} settings={hub.settings} recent={sampleRecent()} track={[]} still chart={sampleChart()} onHold={n === i ? (b) => setChoosing(b) : undefined} /></div>
+            <div class="rail-in" style={{ transform: `scale(${k})` }}><PageView page={p} live={sampleLive()} settings={hub.settings} recent={sampleRecent()} track={[]} still chart={sampleChart()} onHold={n === i ? (b) => { if (p.blocks.find((x) => x.id === b)?.kind === 'field') setChoosing(b); } : undefined} /></div>
           </div>
         ))}
       </div>
@@ -210,14 +264,14 @@ export function Pages({ back, profiles }: { back: () => void; profiles: () => vo
         <span class="cap"><span>{where}</span></span>
         <span class="mute">Press and hold a field to change it</span>
       </div>
-      <div class="pair"><button class="btn" disabled={i === 0} onClick={() => move(-1)}>‹ Move left</button><button class="btn" disabled={i === pages.length - 1} onClick={() => move(1)}>Move right ›</button></div>
+      <div class="trio-btn"><button class="btn" disabled={i === 0} onClick={() => move(-1)}>‹ Move left</button><button class="btn go" onClick={() => edit(page.id)}>Edit</button><button class="btn" disabled={i === pages.length - 1} onClick={() => move(1)}>Move right ›</button></div>
       <div class="quad">
         <button class="btn" onClick={() => setNaming(true)}>Rename</button>
         <button class="btn" disabled={!page.hidden && visible <= 1} onClick={() => set(pages.map((p) => (p.id === page.id ? { ...p, hidden: !p.hidden } : p)))}>{page.hidden ? 'Show' : 'Hide'}</button>
         <button class="btn" onClick={copy}>Copy</button>
         <button class="btn danger" disabled={pages.length <= 1} onClick={() => setConfirming(true)}>Delete</button>
       </div>
-      {choosing ? <FieldChooser pageId={page.id} blockId={choosing} close={() => setChoosing(undefined)} retarget={setChoosing} /> : null}
+      {choosing ? <FieldChooser pageId={page.id} blockId={choosing} close={() => setChoosing(undefined)} /> : null}
       {confirming ? (
         <div class="sheet-back" onClick={() => setConfirming(false)}><div class="sheet" onClick={(e) => e.stopPropagation()}>
           <h2>Delete “{page.name}”?</h2><p>The page and its layout are removed from this profile. Hide keeps it for later.</p>
@@ -227,9 +281,53 @@ export function Pages({ back, profiles }: { back: () => void; profiles: () => vo
       {adding ? (
         <div class="sheet-back" onClick={() => setAdding(false)}><div class="sheet tall" onClick={(e) => e.stopPropagation()}>
           <div class="ch-head"><h2>Add a page after “{page.name}”</h2><button class="btn small" onClick={() => setAdding(false)}>Cancel</button></div>
-          <div class="templates">
+          <div><div class="strong">Ready-made</div><div class="mute">Fields already chosen. Change any of them afterwards.</div></div>
+          <div class="templates three">
             {TEMPLATES.map((t) => { const blocks = t.make(); return <button class="card tap tpl" onClick={() => add(t.name, blocks)}><Thumb blocks={blocks} /><div class="strong">{t.name}</div><div class="mute">{t.hint}</div></button>; })}
-            <button class="card tap tpl" onClick={() => add('New page', [{ id: newId(), kind: 'field', field: 'spd', look: 'number', size: 'L' }])}><div class="thumb" /><div class="strong">Blank</div><div class="mute">One field to start</div></button>
+          </div>
+          <div><div class="strong">Empty layouts</div><div class="mute">Pick a shape, then tap each place to choose its field.</div></div>
+          <div class="templates three">
+            {LAYOUTS.map((l) => { const blank = applyLayout({ id: '', name: '', blocks: [] }, l, () => ['number'], true); return <button class="card tap tpl" onClick={() => add('New page', blank.blocks, true)}><Thumb blocks={blank.blocks} empty /><div class="strong">{l.name}</div><div class="mute">{l.places.filter(([k]) => k === 'field').length} places</div></button>; })}
+          </div>
+        </div></div>
+      ) : null}
+    </div>
+  );
+}
+
+// ── Editing one page ────────────────────────────────────────────────────────
+
+const looksOf = (id: string | undefined, size: Size) => looksFor(field(id), size);
+
+export function EditPage({ id, back }: { id: string; back: () => void }) {
+  useHub();
+  const pages = hub.settings.pages;
+  const page = pages.find((p) => p.id === id);
+  const [choosing, setChoosing] = useState<string | undefined>();
+  const [picking, setPicking] = useState(false);
+  if (!page) return <div class="screen"><Header title="Page" onBack={back} /></div>;
+  const save = (next: Page) => hub.update({ pages: pages.map((p) => (p.id === id ? next : p)) });
+  const current = layoutOf(page);
+  const effect = (l: Layout) => { const e = layoutEffect(page, l); return l.id === current?.id ? 'In use' : [`Keeps ${e.keeps}`, e.drops ? `drops ${e.drops}` : '', e.adds ? `adds ${e.adds}` : ''].filter(Boolean).join(' · '); };
+  const k = Math.max(0.5, Math.min(1, (window.innerHeight - 250) / 640));
+  return (
+    <div class="screen editing">
+      <Header title="Edit page" onBack={back} right={<button class="btn small go" onClick={back}>Done</button>} />
+      <div class="pair">
+        <button class="card tap edit-top" onClick={() => setPicking(true)}><Thumb blocks={page.blocks} /><span><span class="cap"><span>Layout</span></span><b>{current?.name ?? 'Your own'} ›</b></span></button>
+        <label class="card edit-top"><span class="grow"><span class="cap"><span>Name</span></span><input class="bare" value={page.name} maxLength={24} aria-label="Page name" onInput={(e) => save({ ...page, name: (e.target as HTMLInputElement).value })} /></span></label>
+      </div>
+      <p class="hint centre">Tap any field to change it</p>
+      <div class="edit-stage" style={{ width: `${366 * k}px`, height: `${640 * k}px` }}>
+        <div class="rail-in" style={{ transform: `scale(${k})` }}><PageView page={page} live={sampleLive()} settings={hub.settings} recent={sampleRecent()} track={[]} still chart={sampleChart()} onTap={(b) => { if (page.blocks.find((x) => x.id === b)?.kind === 'field') setChoosing(b); }} /></div>
+      </div>
+      {choosing ? <FieldChooser pageId={page.id} blockId={choosing} close={() => setChoosing(undefined)} /> : null}
+      {picking ? (
+        <div class="sheet-back" onClick={() => setPicking(false)}><div class="sheet tall" onClick={(e) => e.stopPropagation()}>
+          <div class="ch-head"><h2>Pick a layout for “{page.name}”</h2><button class="btn small" onClick={() => setPicking(false)}>Cancel</button></div>
+          <p>Your fields move into the new layout in the order they are in now. Empty places are filled for you, and dropped fields come back if you change back.</p>
+          <div class="templates three">
+            {LAYOUTS.map((l) => <button class={`card tap tpl${l.id === current?.id ? ' on' : ''}`} onClick={() => { save(applyLayout(page, l, looksOf)); setPicking(false); }}><Thumb blocks={applyLayout({ id: '', name: '', blocks: [] }, l, () => ['number'], true).blocks} empty /><div class="strong">{l.name}</div><div class="mute">{effect(l)}</div></button>)}
           </div>
         </div></div>
       ) : null}
@@ -360,9 +458,11 @@ const HELP: Array<[string, string[]]> = [
   ]],
   ['During a ride', [
     'Swipe sideways to change page. The dots beneath show where you are.',
-    'Swipe down, or tap the top bar, for the quick panel: brightness, battery saver, touch lock, colours, battery and sensors.',
-    'Swipe up, or tap the three dots, for the ride controls: lap, pause, touch lock, rest the screen, and end ride.',
-    'Press and hold any field to change what it shows, how it looks and how large it is. The ride carries on behind.',
+    'Swipe down from the "Quick panel" tab, or tap it, for the quick panel: brightness, battery saver, touch lock, colours, battery and sensors.',
+    'Swipe up from the "Ride controls" tab, or tap it, for the ride controls: lap, pause, touch lock, rest the screen, and end ride.',
+    'Press and hold any field to change what it shows and how it looks. The ride carries on behind.',
+    'A swipe that starts at the very top or bottom edge of the glass belongs to the iPhone. Start on the page itself.',
+    'With a rear radar connected, a panel shows the seconds until the first vehicle reaches you, how many are behind, and arcs that close in as they approach. Two rising tones mean a vehicle has appeared; one low tone means the road is clear.',
     'Touch lock ignores every touch, for rain and sweat. Press and hold its bar to unlock.',
     'Lap marks a lap. Pause stops recording; End ride appears once you have paused. Ending a ride offers Save or Discard.',
     'At the very top and bottom edges the iPhone asks for a second swipe during a ride, so a stray swipe does not leave the app.',
@@ -372,6 +472,8 @@ const HELP: Array<[string, string[]]> = [
   ['Pages, blocks and looks', [
     'A page is made of blocks. A block is a data field, the map, or the chart of the ride so far.',
     'Pages are in Settings. Swipe through them, move one left or right, hide it, copy it or delete it. The strip at the top shows every page in riding order.',
+    'Edit opens a page full size. Tap a field to change it, or change the page\'s layout: your fields move into the new shape in order, and any with no place come back if you change back.',
+    'Add a page offers ready-made pages, and empty layouts to fill yourself.',
     'Press and hold a field to change it. Measures are in groups: Power, Heart rate, Speed, Cadence, Distance and time, Climbing, Laps and Other. Lap averages are listed with their own measure as well as under Laps.',
     'Each field also has a look: a number, colour fill, ring, dial, zone dial, speedometer, sliding tape, zone bar, bars, trend line, compass, clock or tilt gauge. A field offers only the looks that suit it.',
     'Dials and gauges come in three finishes: Flat, Glow and Depth. Choose one for the app in Settings, or a different one for a single field.',

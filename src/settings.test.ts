@@ -50,3 +50,53 @@ describe('the field chooser\'s groups', () => {
     expect(field('spd').looks).toContain('speedo');
   });
 });
+
+import { LAYOUTS, applyLayout, layoutEffect, layoutOf, TEMPLATES } from './settings';
+import { looksFor } from './engine/fields';
+const looks = (id: string | undefined, size: string) => looksFor(field(id), size);
+
+describe('changing a page\'s layout', () => {
+  const ring = () => ({ id: 'p', name: 'Ring', blocks: TEMPLATES.find((t) => t.name === 'Ring')!.make() });
+  it('recognises the layout a page is in', () => {
+    expect(layoutOf(ring())?.id).toBe('hero7');
+  });
+  it('moves fields across in order, drops the surplus, and brings them back on changing back', () => {
+    const before = ring();
+    const order = before.blocks.map((b) => b.field);
+    const small = applyLayout(before, LAYOUTS.find((l) => l.id === 'hero3')!, looks);
+    expect(small.blocks.map((b) => b.field)).toEqual(order.slice(0, 4));
+    expect(small.spare).toHaveLength(4);
+    const back = applyLayout(small, LAYOUTS.find((l) => l.id === 'hero7')!, looks);
+    expect(back.blocks.map((b) => b.field)).toEqual(order);
+    expect(back.spare).toBeUndefined();
+  });
+  it('fills places it has nothing for with fields the page does not already show', () => {
+    const ten = applyLayout(ring(), LAYOUTS.find((l) => l.id === 'ten')!, looks);
+    const ids = ten.blocks.map((b) => b.field);
+    expect(ids).toHaveLength(10);
+    expect(new Set(ids.slice(8)).size).toBe(2);
+    expect(layoutEffect(ring(), LAYOUTS.find((l) => l.id === 'ten')!)).toEqual({ keeps: 8, drops: 0, adds: 2 });
+  });
+  it('gives up a look the new place is too small for', () => {
+    const p = applyLayout(ring(), LAYOUTS.find((l) => l.id === 'eight')!, looks);
+    expect(p.blocks[0].look).toBe('ring');
+    const tiny = applyLayout({ ...ring(), blocks: [{ id: 'a', kind: 'field' as const, field: 'p3', look: 'ring' as const, size: 'XL' as const }] }, { id: 'x', name: 'x', places: [['field', 'S']] }, looks);
+    expect(tiny.blocks[0].look).toBe('number');
+  });
+  it('adds the map when a layout has one, and leaves places empty for a page built from scratch', () => {
+    const m = applyLayout(ring(), LAYOUTS.find((l) => l.id === 'map4')!, looks);
+    expect(m.blocks[0].kind).toBe('map');
+    const blank = applyLayout({ id: 'n', name: 'New', blocks: [] }, LAYOUTS.find((l) => l.id === 'six')!, looks, true);
+    expect(blank.blocks.every((b) => b.field === 'none')).toBe(true);
+  });
+});
+
+import { sunTimes } from './engine/sun';
+describe('sunrise and sunset', () => {
+  it('is within a few minutes of the almanac for Washington, DC on 2 December', () => {
+    const s = sunTimes(38.9, -77.04, new Date(Date.UTC(2026, 11, 2, 17, 0)))!;
+    // Almanac: sunrise about 12:08 UTC, sunset about 21:47 UTC.
+    expect(Math.abs(s.rise.getTime() - Date.UTC(2026, 11, 2, 12, 8)) / 60000).toBeLessThan(6);
+    expect(Math.abs(s.set.getTime() - Date.UTC(2026, 11, 2, 21, 47)) / 60000).toBeLessThan(6);
+  });
+});

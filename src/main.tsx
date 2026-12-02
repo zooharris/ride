@@ -10,12 +10,12 @@ import { hub } from './hub';
 import { native } from './sources/native';
 import { clearLive, getLive, saveRide } from './store/db';
 import { Ride } from './ui/Ride';
-import { Help, History, Home, Pages, Profiles, Sensors, SettingsScreen, removeRide } from './ui/screens';
+import { EditPage, Help, History, Home, Pages, Profiles, Sensors, SettingsScreen, removeRide } from './ui/screens';
 import { Summary } from './ui/Summary';
 import { Welcome } from './ui/Welcome';
 
 type Screen =
-  | { at: 'welcome' } | { at: 'home' } | { at: 'ride' } | { at: 'sensors'; from?: 'settings' } | { at: 'pages' } | { at: 'profiles'; from: 'home' | 'pages' | 'settings' } | { at: 'history' } | { at: 'settings' } | { at: 'help' }
+  | { at: 'welcome' } | { at: 'home' } | { at: 'ride' } | { at: 'sensors'; from?: 'settings' } | { at: 'pages'; from?: 'home' } | { at: 'edit'; id: string; from?: 'home' } | { at: 'profiles'; from: 'home' | 'pages' | 'settings' } | { at: 'history' } | { at: 'settings' } | { at: 'help' }
   | { at: 'summary'; ride: RideRecord; from: 'ride' | 'history' };
 
 function App() {
@@ -57,12 +57,13 @@ function App() {
       return <Summary ride={screen.ride} onDone={back} onDelete={saved ? () => void removeRide(screen.ride.id).then(back) : undefined} />;
     }
     case 'sensors': return <Sensors back={screen.from === 'settings' ? settings : home} />;
-    case 'pages': return <Pages back={settings} profiles={() => setScreen({ at: 'profiles', from: 'pages' })} />;
+    case 'pages': return <Pages back={screen.from === 'home' ? home : settings} profiles={() => setScreen({ at: 'profiles', from: 'pages' })} edit={(id) => setScreen({ at: 'edit', id, from: screen.from })} />;
+    case 'edit': return <EditPage id={screen.id} back={() => setScreen({ at: 'pages', from: screen.from })} />;
     case 'profiles': return <Profiles back={screen.from === 'pages' ? () => setScreen({ at: 'pages' }) : screen.from === 'settings' ? settings : home} />;
     case 'history': return <History back={home} open={(ride) => setScreen({ at: 'summary', ride, from: 'history' })} />;
     case 'settings': return <SettingsScreen back={home} setup={() => setScreen({ at: 'welcome' })} go={(to) => setScreen(to === 'profiles' ? { at: 'profiles', from: 'settings' } : to === 'sensors' ? { at: 'sensors', from: 'settings' } : { at: to } as Screen)} />;
     case 'help': return <Help back={home} />;
-    default: return <Home go={(to) => setScreen(to === 'profiles' ? { at: 'profiles', from: 'home' } : { at: to } as Screen)} recovered={recovered} onRecovered={onRecovered} />;
+    default: return <Home go={(to) => setScreen(to === 'profiles' ? { at: 'profiles', from: 'home' } : to === 'pages' ? { at: 'pages', from: 'home' } : { at: to } as Screen)} recovered={recovered} onRecovered={onRecovered} />;
   }
 }
 

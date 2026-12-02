@@ -9,7 +9,7 @@ export type Size = 'S' | 'M' | 'L' | 'XL' | 'FULL';
 /** How dials and gauges are drawn: plain lines, the live part lit, or a bevelled rim with a shadowed needle. */
 export type Finish = 'flat' | 'glow' | 'depth';
 export interface Block { id: string; kind: 'field' | 'map' | 'chart'; field?: string; look?: Look; size: Size; /** This field's own finish, when it differs from the app's. */ finish?: Finish }
-export interface Page { id: string; name: string; blocks: Block[]; /** Kept in the set but skipped while riding. */ hidden?: boolean }
+export interface Page { id: string; name: string; blocks: Block[]; /** Kept in the set but skipped while riding. */ hidden?: boolean; /** Fields a change of layout had no place for, kept so that changing back restores them. */ spare?: Block[] }
 /** A named set of pages. The one in use is also held in Settings.pages, where every screen reads it. */
 export interface Profile { id: string; name: string; pages: Page[] }
 export interface KnownSensor { id: string; name: string }
@@ -34,6 +34,8 @@ export interface Settings {
   brightness?: number;
   /** The fields last chosen, newest first, offered again at the top of the chooser. */
   recent: string[];
+  /** Tones when a vehicle appears behind and when the road clears. */
+  radarSound: boolean;
   sensors: KnownSensor[];
   /** Whether the rider has been through the first-run questions. */
   welcomed: boolean;
@@ -67,11 +69,59 @@ export const TEMPLATES: Array<{ name: string; hint: string; make: () => Block[] 
   { name: 'Laps', hint: 'This lap against the ride', make: () => [f('lapTime', 'L'), f('lapP', 'M'), f('lapNp', 'M'), f('lapSpd', 'M'), f('lapDist', 'M'), f('lapHr', 'M'), f('lapCad', 'M'), f('lastLapP', 'M'), f('lapN', 'M')] },
   { name: 'Heart rate', hint: 'For rides without a power meter', make: () => [f('hr', 'XL', 'dial'), f('spd', 'M', 'bar'), f('cad', 'M'), f('dist', 'M'), f('movTime', 'M'), f('hrAvg', 'S'), f('hrMax', 'S'), f('asc', 'S')] },
 ];
+/** A layout is the shape of a page: its places, top to bottom, each a size. Fields are moved into it, in order. */
+export interface Layout { id: string; name: string; places: Array<[Block['kind'], Size]> }
+const P = (...sizes: Size[]): Layout['places'] => sizes.map((z) => ['field', z]);
+export const LAYOUTS: Layout[] = [
+  { id: 'hero7', name: 'Hero and seven', places: P('XL', 'L', 'S', 'S', 'S', 'S', 'S', 'S') },
+  { id: 'hero6', name: 'Hero and six', places: P('XL', 'S', 'S', 'S', 'S', 'S', 'S') },
+  { id: 'hero4', name: 'Hero and four', places: P('XL', 'M', 'M', 'M', 'M') },
+  { id: 'hero3', name: 'Hero and three', places: P('XL', 'S', 'S', 'S') },
+  { id: 'six', name: 'Six, even', places: P('M', 'M', 'M', 'M', 'M', 'M') },
+  { id: 'eight', name: 'Eight, even', places: P('M', 'M', 'M', 'M', 'M', 'M', 'M', 'M') },
+  { id: 'ten', name: 'Ten', places: P('M', 'M', 'M', 'M', 'M', 'M', 'M', 'M', 'M', 'M') },
+  { id: 'three', name: 'Three, large', places: P('XL', 'L', 'L') },
+  { id: 'wide2', name: 'Two wide and three', places: P('L', 'L', 'S', 'S', 'S') },
+  { id: 'map4', name: 'Half map and four', places: [['map', 'XL'], ...P('M', 'M', 'M', 'M')] },
+  { id: 'map3', name: 'Map and three', places: [['map', 'FULL'], ...P('S', 'S', 'S')] },
+  { id: 'chart6', name: 'Ride chart and six', places: [['chart', 'XL'], ...P('L', 'S', 'S', 'S', 'S', 'S')] },
+];
+const shape = (blocks: Block[]) => blocks.map((b) => `${b.kind[0]}${b.size}`).join(' ');
+/** The layout a page is in now, if it is one of the named ones. */
+export const layoutOf = (page: Page): Layout | undefined => LAYOUTS.find((l) => shape(l.places.map(([kind, size]) => ({ id: '', kind, size }))) === shape(page.blocks));
+/** What a change of layout would do to a page's fields: how many are kept, dropped and added. */
+export function layoutEffect(page: Page, layout: Layout): { keeps: number; drops: number; adds: number } {
+  const have = page.blocks.filter((b) => b.kind === 'field' && b.field !== 'none').length + (page.spare?.length ?? 0);
+  const places = layout.places.filter(([k]) => k === 'field').length;
+  return { keeps: Math.min(have, places), drops: Math.max(0, page.blocks.filter((b) => b.kind === 'field' && b.field !== 'none').length - places), adds: Math.max(0, places - have) };
+}
+/** Fields that fill places a page has nothing for, in the order a rider is most likely to want them. */
+const FILLERS = ['spd', 'dist', 'movTime', 'hr', 'p3', 'cad', 'pAvg', 'asc', 'np', 'if', 'grade', 'spdAvg', 'hrAvg', 'kcal'];
+/**
+ * Move a page into a layout. Its fields go into the new places in their present order, each keeping its look where the
+ * new place is large enough for it. Places left over are filled (or left empty, for a page being built from scratch);
+ * fields with no place are kept aside, and come back if the rider changes to a layout with room.
+ */
+export function applyLayout(page: Page, layout: Layout, looks: (field: string | undefined, size: Size) => Look[], blank = false): Page {
+  const fields = [...page.blocks.filter((b) => b.kind === 'field' && b.field !== 'none'), ...(page.spare ?? [])];
+  const used = new Set(fields.map((b) => b.field));
+  const blocks: Block[] = layout.places.map(([kind, size]) => {
+    if (kind !== 'field') return page.blocks.find((b) => b.kind === kind) ? { ...page.blocks.find((b) => b.kind === kind)!, size } : { id: newId(), kind, size };
+    const from = fields.shift();
+    if (from) return { ...from, kind: 'field', size, look: looks(from.field, size).includes(from.look ?? 'number') ? from.look : 'number' };
+    if (blank) return { id: newId(), kind: 'field', field: 'none', look: 'number', size };
+    const fill = FILLERS.find((id) => !used.has(id)) ?? 'spd';
+    used.add(fill);
+    return { id: newId(), kind: 'field', field: fill, look: 'number', size };
+  });
+  return { ...page, blocks, spare: fields.length ? fields : undefined };
+}
+
 const tpl = (name: string): Page => ({ id: newId(), name, blocks: TEMPLATES.find((t) => t.name === name)!.make() });
 
 export const defaults = (): Settings => ({
   ftp: 200, maxHr: 180, weightKg: 75, units: 'imperial', theme: 'night', autoPause: true, wheelMm: 2105,
-  pages: starterPages(), profiles: [], profileId: '', finish: 'depth', dimAfter: 0, keepAwake: true, saver: 'off', recent: [],
+  pages: starterPages(), profiles: [], profileId: '', finish: 'depth', dimAfter: 0, keepAwake: true, saver: 'off', recent: [], radarSound: true,
   sensors: [], welcomed: false, setupDone: false, version: VERSION,
 });
 /** The pages a new rider, or a new profile, starts with. */

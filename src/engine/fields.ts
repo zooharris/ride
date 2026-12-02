@@ -134,7 +134,18 @@ export const FIELDS: FieldDef[] = [
   { ...plain('heading', 'Heading', 'Other', none, (l) => l.heading, (v) => ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(v / 45) % 8]), looks: ['number', 'compass'] },
 ];
 
-const byId = new Map(FIELDS.map((f) => [f.id, f]));
+/** A place in a page that has not been given a field yet. It is not offered in the chooser. */
+export const EMPTY: FieldDef = { id: 'none', label: 'Choose a field', family: 'Other', unit: none, value: () => undefined, text: () => '', looks: ['number'] };
+
+/** The smallest place each look can be drawn in: S a third of the width, M half, L the full width. */
+const LOOK_NEEDS: Record<Look, number> = { number: 0, fill: 0, zonebar: 0, bar: 0, ring: 1, dial: 1, zonedial: 1, speedo: 1, compass: 1, clock: 1, tilt: 1, trend: 1, bars: 1, tape: 2 };
+const SIZE_RANK: Record<string, number> = { S: 0, M: 1, L: 2, XL: 3, FULL: 3 };
+/** The looks a field can take in a place of this size. */
+export const looksFor = (f: FieldDef, size: string): Look[] => f.looks.filter((k) => LOOK_NEEDS[k] <= (SIZE_RANK[size] ?? 0));
+/** The looks that are drawn as an instrument, and so have a finish (flat, glow or depth). */
+export const HAS_FINISH: Look[] = ['ring', 'dial', 'zonedial', 'speedo', 'compass', 'clock', 'tilt', 'tape'];
+
+const byId = new Map([...FIELDS, EMPTY].map((f) => [f.id, f]));
 export const field = (id: string | undefined): FieldDef => byId.get(id ?? '') ?? FIELDS[0];
 
 /** The fields the chooser lists under a group: its own, then those of other groups that also belong with it. */

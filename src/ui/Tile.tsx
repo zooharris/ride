@@ -88,6 +88,7 @@ export function Tile({ id, look, finish, live, settings, recent, across = 1 }: {
   const fin = finish ?? settings.finish;
   const compact = across >= 3;
   const f = field(id);
+  if (f.id === 'none') return <div class="tile empty-place"><span>＋</span><small>Choose a field</small></div>;
   const v = f.value(live, settings);
   const empty = v == null || Number.isNaN(v);
   const text = empty ? '–' : f.text(v, settings);

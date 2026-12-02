@@ -422,3 +422,69 @@ button.topbar { background: none; border: 0; width: 100%; text-align: left; colo
 .nav.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .field .seg { margin-top: 0; }
 .choice button b { font-weight: 600; }
+
+/* ── the ride screen: tabs that mark where a swipe starts, and the radar ── */
+.strip { touch-action: pan-x; }
+.pull { align-self: center; display: flex; align-items: center; gap: 7px; min-height: 26px; padding: 0 14px; border-radius: 13px; border: 1px solid var(--line); background: var(--panel2); color: var(--mute); font-size: 10.5px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; flex-shrink: 0; }
+.chev { width: 8px; height: 8px; border: solid var(--go); border-width: 0 2.5px 2.5px 0; }
+.chev.down { transform: rotate(45deg) translate(-2px, -2px); } .chev.up { transform: rotate(-135deg) translate(-2px, -2px); }
+.radar { margin: 0 12px; display: grid; grid-template-columns: 1fr 120px auto; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 18px; border: 1px solid var(--warn); background: color-mix(in srgb, var(--warn) 10%, var(--panel)); flex-shrink: 0; }
+.radar.urgent { border-color: var(--z6); background: color-mix(in srgb, var(--z6) 14%, var(--panel)); box-shadow: 0 0 22px color-mix(in srgb, var(--z6) 40%, transparent); }
+.radar-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.radar-text b { font-size: 40px; color: var(--warn); } .radar.urgent .radar-text b { color: var(--z6); }
+.radar-text small, .radar-count small { font-size: 11px; color: var(--mute); }
+.radar-count { text-align: right; display: flex; flex-direction: column; }
+.radar-arcs { width: 120px; height: 60px; }
+.radar-arcs .ring { fill: none; stroke: var(--line); stroke-width: 1; stroke-dasharray: 2 4; }
+.radar-arcs .car { fill: none; stroke: var(--warn); stroke-width: 5; stroke-linecap: round; }
+.radar-arcs .car.near { stroke: var(--z6); stroke-width: 7; }
+.radar-arcs .me-dot { fill: var(--ink); }
+.radar-glow { position: fixed; left: 0; right: 0; bottom: 0; height: 150px; pointer-events: none; z-index: 5; background: linear-gradient(0deg, color-mix(in srgb, var(--warn) 22%, transparent), transparent); }
+.radar-glow.urgent { background: linear-gradient(0deg, color-mix(in srgb, var(--z6) 34%, transparent), transparent); }
+.overlay-screen { position: fixed; inset: 0; z-index: 2100; background: var(--bg); color: var(--ink); }
+.link-line { color: var(--accent); font-size: 13px; font-weight: 600; }
+button.qp-tile.flat { width: 100%; }
+.tile.empty-place { align-items: center; justify-content: center; border-style: dashed; color: var(--accent); gap: 4px; }
+.tile.empty-place span { font-size: 28px; line-height: 1; } .tile.empty-place small { font-size: 11px; font-weight: 600; color: var(--mute); }
+
+/* ── the opening page ── */
+.screen.home { gap: 10px; }
+.hero-card { position: relative; height: 236px; border-radius: 26px; overflow: hidden; border: 1px solid var(--line); flex-shrink: 0; color: #fff; }
+.sky { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hero-words { position: absolute; left: 16px; right: 16px; top: 14px; }
+.hero-words h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5); }
+.hero-words p { font-size: 13.5px; font-weight: 600; color: #e6eefc; margin-top: 4px; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6); }
+.hero-start { position: absolute; left: 14px; right: 14px; bottom: 14px; height: 66px; border-radius: 22px; border: 0; background: #FF9636; color: #04101f; font-weight: 700; font-size: 23px; box-shadow: 0 10px 30px rgba(255, 150, 54, 0.45); }
+.hero-start:active { filter: brightness(0.92); }
+.card.soon { gap: 5px; opacity: 0.85; border-style: dashed; }
+.card.soon b { font-size: 15px; } .card.soon small { font-size: 12px; color: var(--mute); line-height: 1.35; }
+.home-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.home-tile { gap: 5px; padding: 12px; min-height: 96px; color: var(--ink); align-items: flex-start; }
+.home-tile svg { color: var(--accent); }
+.home-tile b { font-size: 15px; } .home-tile small { font-size: 12px; color: var(--mute); line-height: 1.3; text-align: left; }
+.week { display: flex; align-items: flex-end; gap: 3px; height: 18px; width: 100%; margin-top: auto; }
+.week i { flex: 1; border-radius: 2px; background: var(--line); } .week i.on { background: var(--accent); }
+
+/* ── devices ── */
+.card.device { gap: 10px; }
+.device-top { display: flex; align-items: center; gap: 12px; }
+.device-acts { display: flex; justify-content: space-between; }
+.device-acts .link { min-height: 32px; font-size: 13px; }
+.seg.wrap { flex-wrap: wrap; } .seg.wrap button { flex: 1 0 30%; }
+.logview { margin: 0; padding: 8px; border-radius: 10px; background: var(--bg); color: var(--mute); font: 10px/1.4 ui-monospace, Menlo, monospace; white-space: pre; overflow: hidden; }
+
+/* ── editing a page by layout ── */
+.trio-btn { display: grid; grid-template-columns: 1fr 0.8fr 1fr; gap: 8px; }
+.trio-btn .btn { padding: 0 6px; font-size: 15px; }
+.templates.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.templates.three .tpl { padding: 10px; } .templates.three .strong { font-size: 13.5px; white-space: normal; } .templates.three .mute { font-size: 11px; }
+.tpl.on { border-color: var(--go); }
+.thumb.blank i { background: none; border: 1px dashed var(--mute); }
+.screen.editing { overflow-y: auto; }
+.screen.editing > * { flex-shrink: 0; }
+.edit-top { flex-direction: row; align-items: center; gap: 10px; padding: 10px 12px; color: var(--ink); }
+.edit-top b { display: block; font-size: 14px; margin-top: 2px; }
+input.bare { border: 0; background: none; padding: 0; min-height: 26px; font-weight: 700; font-size: 14px; width: 100%; }
+.hint.centre { text-align: center; }
+.edit-stage { align-self: center; border-radius: 22px; border: 2px solid var(--go); background: var(--bg); overflow: hidden; }
+.edit-stage .tile:not(.map) { outline: 1.5px dashed color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: -3px; }

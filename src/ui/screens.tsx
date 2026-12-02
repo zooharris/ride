@@ -13,7 +13,7 @@ const useHub = () => { const [, redraw] = useState(0); useEffect(() => hub.subsc
 
 // ── Home ────────────────────────────────────────────────────────────────────
 
-export type Go = (to: 'ride' | 'sensors' | 'pages' | 'history' | 'settings') => void;
+export type Go = (to: 'ride' | 'sensors' | 'pages' | 'history' | 'settings' | 'help') => void;
 
 export function Home({ go, recovered, onRecovered }: { go: Go; recovered?: RideRecord; onRecovered: (keep: boolean) => void }) {
   useHub();
@@ -70,6 +70,7 @@ export function Home({ go, recovered, onRecovered }: { go: Go; recovered?: RideR
         <button class="btn" onClick={() => go('pages')}>Pages</button>
         <button class="btn" onClick={() => go('history')}>Rides</button>
         <button class="btn" onClick={() => go('settings')}>Settings</button>
+        <button class="btn" onClick={() => go('help')}>Help</button>
       </div>
       <button class="btn quiet" onClick={() => start(true)}>Practice ride, with pretend sensors</button>
     </div>
@@ -129,7 +130,7 @@ export function Sensors({ back }: { back: () => void }) {
 function Thumb({ blocks }: { blocks: Block[] }) {
   return (
     <div class="thumb" aria-hidden="true">
-      {rowsOf(blocks).map((row) => <div style={{ flex: `${rowWeight(row)} 1 0` }}>{row.map((b) => <i class={b.kind === 'map' ? 'm' : b.look && b.look !== 'number' ? 'g' : ''} style={{ flex: b.size === 'S' ? 2 : b.size === 'M' ? 3 : 6 }} />)}</div>)}
+      {rowsOf(blocks).map((row) => <div style={{ flex: `${rowWeight(row)} 1 0` }}>{row.map((b) => <i class={b.kind === 'map' ? 'm' : b.kind === 'chart' ? 'c' : b.look && b.look !== 'number' ? 'g' : ''} style={{ flex: b.kind !== 'field' ? 6 : b.size === 'S' ? 2 : b.size === 'M' ? 3 : 6 }} />)}</div>)}
     </div>
   );
 }
@@ -149,7 +150,7 @@ export function Pages({ back, edit }: { back: () => void; edit: (id: string) => 
         <div class="card line page-line">
           <button class="page-open" onClick={() => edit(p.id)}>
             <Thumb blocks={p.blocks} />
-            <div class="grow"><div class="strong">{p.name}</div><div class="mute">{p.blocks.some((b) => b.kind === 'map') ? 'Map · ' : ''}{p.blocks.filter((b) => b.kind === 'field').length} fields</div></div>
+            <div class="grow"><div class="strong">{p.name}</div><div class="mute">{p.blocks.some((b) => b.kind === 'map') ? 'Map · ' : ''}{p.blocks.some((b) => b.kind === 'chart') ? 'Ride chart · ' : ''}{p.blocks.filter((b) => b.kind === 'field').length} fields</div></div>
           </button>
           <button class="btn small" aria-label={`Move ${p.name} up`} disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
           <button class="btn small" aria-label={`Move ${p.name} down`} disabled={i === pages.length - 1} onClick={() => move(i, 1)}>↓</button>
@@ -170,6 +171,8 @@ export function Pages({ back, edit }: { back: () => void; edit: (id: string) => 
 
 const SIZES: Array<[Size, string]> = [['S', 'Small · a third'], ['M', 'Medium · half'], ['L', 'Wide'], ['XL', 'Hero · wide and tall']];
 const MAP_SIZES: Array<[Size, string]> = [['L', 'A third of the page'], ['XL', 'Half the page'], ['FULL', 'As much as fits']];
+/** A sample ride for the chart block's preview: a road that rises and falls, and power that follows it. */
+const sampleChart = () => ({ alt: Array.from({ length: 120 }, (_, i) => 120 + 40 * Math.sin(i / 19) + 14 * Math.sin(i / 6)), pw: Array.from({ length: 120 }, (_, i) => hub.settings.ftp * (0.78 + 0.2 * Math.cos(i / 19) + 0.06 * Math.sin(i / 3))) });
 /** Sample readings so a page being edited shows what it will look like, whether or not sensors are connected. */
 const SAMPLE: Live = {
   state: 'recording', moving: true, power: 246, p3: 248, p5: 247, p10: 244, p30: 239, pAvg: 214, pMax: 612, np: 231, intensity: 0.88, pctFtp: 94, pZone: 4, wkg: 3.3, kj: 946, load: 96,
@@ -209,14 +212,14 @@ export function EditPage({ id, back }: { id: string; back: () => void }) {
       <Header title="Edit page" onBack={back} />
       <label class="field"><span>Name</span><input value={page.name} maxLength={24} onInput={(e) => save({ ...page, name: (e.target as HTMLInputElement).value })} /></label>
       <div class="cap pad"><span>How it will look</span><span>Sample readings</span></div>
-      <div class="preview"><div class="preview-in"><PageView page={page} live={sampleLive()} settings={hub.settings} recent={sampleRecent()} track={[]} still /></div></div>
+      <div class="preview"><div class="preview-in"><PageView page={page} live={sampleLive()} settings={hub.settings} recent={sampleRecent()} track={[]} still chart={sampleChart()} /></div></div>
       <div class="cap pad"><span>Blocks, top to bottom</span><span>{page.blocks.length}</span></div>
       {page.blocks.map((b, i) => {
         const f = field(b.field);
         return (
           <div class="card block">
             <div class="block-top">
-              {b.kind === 'map' ? <div class="strong grow">Map</div> : (
+              {b.kind !== 'field' ? <div class="strong grow">{b.kind === 'map' ? 'Map' : 'Ride chart'}</div> : (
                 <select class="grow" aria-label="What this block shows" value={b.field} onChange={(e) => { const nf = field((e.target as HTMLSelectElement).value); setBlock(b.id, { field: nf.id, look: nf.looks.includes(b.look ?? 'number') ? b.look : 'number' }); }}>
                   {FAMILIES.map((fam) => <optgroup label={fam}>{FIELDS.filter((x) => x.family === fam).map((x) => <option value={x.id}>{x.label}</option>)}</optgroup>)}
                 </select>
@@ -235,7 +238,7 @@ export function EditPage({ id, back }: { id: string; back: () => void }) {
               ) : null}
               <label><span>Size</span>
                 <select value={b.size} onChange={(e) => setBlock(b.id, { size: (e.target as HTMLSelectElement).value as Size })}>
-                  {(b.kind === 'map' ? MAP_SIZES : SIZES).map(([v, name]) => <option value={v}>{name}</option>)}
+                  {(b.kind !== 'field' ? MAP_SIZES : SIZES).map(([v, name]) => <option value={v}>{name}</option>)}
                 </select>
               </label>
             </div>
@@ -246,6 +249,7 @@ export function EditPage({ id, back }: { id: string; back: () => void }) {
         <button class="btn go" onClick={() => add({ id: newId(), kind: 'field', field: 'spd', look: 'number', size: 'M' })}>Add a field</button>
         <button class="btn" disabled={hasMap} onClick={() => add({ id: newId(), kind: 'map', size: 'XL' })}>Add the map</button>
       </div>
+      <button class="btn" disabled={page.blocks.some((b) => b.kind === 'chart')} onClick={() => add({ id: newId(), kind: 'chart', size: 'XL' })}>Add the ride chart</button>
       <button class="btn quiet danger" disabled={pages.length <= 1} onClick={removePage}>Delete this page</button>
     </div>
   );
@@ -301,11 +305,50 @@ export function SettingsScreen({ back }: { back: () => void }) {
       <div class="cap pad"><span>Riding</span></div>
       <div class="choice">{[true, false].map((v) => <button class={s.autoPause === v ? 'on' : ''} onClick={() => hub.update({ autoPause: v })}>{v ? 'Stop the timer when I stop' : 'Timer runs until I pause'}</button>)}</div>
       {num('Wheel circumference', s.wheelMm, 'mm', (v) => hub.update({ wheelMm: Math.round(v) }), 1000, 2600, 'Only used with a wheel speed sensor. A 700 × 25c road tyre is about 2105 mm.')}
-      <div class="cap pad"><span>The names we use</span></div>
-      <div class="note">
-        <b>Weighted power</b> is the measure TrainingPeaks calls Normalized Power®. <b>Intensity</b> is the one it calls Intensity Factor®, and <b>Load</b> the one it calls Training Stress Score®. The arithmetic is the same; those names are trademarks of TrainingPeaks, LLC, so Antogo uses its own.
-      </div>
       <p class="hint">Antogo Ride · test build · {__BUILD__.slice(0, 10)}</p>
+    </div>
+  );
+}
+
+// ── Help ────────────────────────────────────────────────────────────────────
+
+const HELP: Array<[string, string[]]> = [
+  ['Before your first ride', [
+    'Open Settings and enter your FTP and maximum heart rate. They set your zones, and the zones set the colours you see while riding.',
+    'Open Sensors, wake your sensors (turn the cranks, put the strap on) and press Search. Add each one once; after that they connect by themselves.',
+    'A ride works with no sensors at all: the phone gives speed, distance, climbing and the map.',
+  ]],
+  ['During a ride', [
+    'Swipe sideways to change page. The dots beneath show where you are.',
+    'Lap marks a lap. Pause stops recording; End ride appears once you have paused.',
+    'When you stop at a junction the timer waits by itself and starts again when you move. This can be turned off in Settings.',
+    'The screen stays awake while a ride is on. You can lock the phone or take a call: the ride carries on recording.',
+  ]],
+  ['Pages, blocks and looks', [
+    'A page is made of blocks. A block is a data field, the map, or the chart of the ride so far.',
+    'In Pages, open a page to change it. Each field can show any of the measures in the list, at four sizes.',
+    'Each field also has a look: a plain number, a colour fill, a ring, a dial, a sliding tape, a zone bar, bars for the last five minutes, a trend line, or a bar against your average. A field offers only the looks that suit it.',
+    'New page starts from a ready-made layout. Every part of it can then be changed.',
+  ]],
+  ['After a ride', [
+    'The ride is kept on this phone, under Rides.',
+    'Share the ride file sends a .fit file, which Intervals.icu, Strava, Garmin Connect and TrainingPeaks all read.',
+  ]],
+  ['The names we use', [
+    'Some bike computers and training apps use the terms Normalized Power®, Intensity Factor® and Training Stress Score®, which are registered trademarks of TrainingPeaks. Antogo uses its own terms for those concepts: Weighted power, Intensity, and Load.',
+  ]],
+];
+
+export function Help({ back }: { back: () => void }) {
+  return (
+    <div class="screen scroll">
+      <Header title="Help" onBack={back} />
+      {HELP.map(([title, lines]) => (
+        <div class="card">
+          <div class="strong">{title}</div>
+          {lines.map((l) => <p class="help-line">{l}</p>)}
+        </div>
+      ))}
     </div>
   );
 }

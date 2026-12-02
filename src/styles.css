@@ -216,3 +216,58 @@ select { -webkit-appearance: none; appearance: none; background-image: linear-gr
 
 /* Daylight: the iPhone's own clock and battery are drawn in white, so the strip behind them stays navy. */
 [data-theme='day'] body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top, 0px); background: #0B1D3A; z-index: 3000; }
+
+/* ── the richer looks ── */
+:root, [data-theme='night'] { --dw: 0.535; }
+.num { font-size: min(96cqh, calc(100cqw / (var(--ch) * var(--dw, 0.535)))); }
+.num.glow { text-shadow: 0 0 22px color-mix(in srgb, var(--z) 45%, transparent); }
+.tv.ringv { justify-content: center; }
+.ring-box { position: relative; width: min(100cqw, calc(100cqh * 1.124)); aspect-ratio: 200 / 178; }
+.ring-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ring-svg .track { stroke: var(--line); }
+.ring-svg .marker { stroke: var(--ink); }
+.ring-num { position: absolute; left: 22%; right: 22%; top: 27%; height: 44%; container-type: size; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3cqh; }
+.ring-num .num { font-size: min(74cqh, calc(100cqw / (var(--ch) * var(--dw, 0.535)))); }
+.ring-num small { font-size: max(10px, 11cqh); font-weight: 600; color: var(--mute); white-space: nowrap; }
+.graphic.tape { aspect-ratio: 360 / 62; }
+.graphic.tape.narrow { aspect-ratio: 200 / 62; }
+.tape-svg { display: block; width: 100%; height: 100%; }
+.tape-svg .tick { fill: var(--mute); opacity: 0.6; }
+.tape-svg .tick.big { fill: var(--ink); opacity: 0.85; }
+.tape-svg .pointer { fill: var(--ink); }
+.tape-label { font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 600; font-size: 12px; fill: var(--mute); }
+.graphic.barsbox { margin: 4px 0 0; }
+.bars { position: absolute; inset: 0; display: flex; align-items: flex-end; gap: 2px; }
+.bars i { flex: 1; min-width: 0; border-radius: 2px 2px 0 0; background: var(--line); }
+.chart-tile { gap: 6px; }
+.chart-box { position: relative; flex: 1; min-height: 0; }
+.chart-box svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.chart-box .grid path { stroke: var(--line); stroke-width: 1; fill: none; opacity: 0.7; }
+.chart-box .alt-fill { fill: color-mix(in srgb, var(--blue) 26%, var(--panel)); }
+.chart-box .alt-line { stroke: var(--accent); stroke-width: 2; }
+.chart-box .pw-line { stroke: var(--z4); stroke-width: 2; }
+.chart-box .ftp-line { stroke: var(--mute); stroke-width: 1; stroke-dasharray: 2 4; }
+.chart-key { display: flex; gap: 12px; font-size: 11px; font-weight: 600; color: var(--mute); }
+.chart-key .k-pw { color: var(--z4); } .chart-key .k-alt { color: var(--accent); }
+.thumb i.c { background: var(--accent); }
+.nav { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.nav .btn { padding: 0 6px; font-size: 15px; }
+.help-line { color: var(--ink) !important; font-size: 14px !important; line-height: 1.5 !important; opacity: 0.86; }
+
+/* Antogo Night: a fine drafting grid, and a faint tint of the zone the rider is in. */
+[data-theme='night'] .screen { background-image: linear-gradient(rgba(120,160,255,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(120,160,255,.05) 1px, transparent 1px); background-size: 26px 26px; }
+[data-theme='night'] .screen.ride { background-image: radial-gradient(75% 36% at 50% 24%, color-mix(in srgb, var(--glow, transparent) 20%, transparent), transparent 72%), linear-gradient(rgba(120,160,255,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(120,160,255,.05) 1px, transparent 1px); background-size: auto, 26px 26px, 26px 26px; }
+[data-theme='night'] .tile, [data-theme='night'] .card { background: #0a1630; border-color: #1b2f55; box-shadow: inset 0 1px 0 rgba(255,255,255,.06); }
+
+/* Black: the Obsidian look. No boxes, only hairlines; plain tight numerals; colour only where it means something. */
+[data-theme='black'] { --dw: 0.68; }
+[data-theme='black'] .num, [data-theme='black'] .big, [data-theme='black'] .mid, [data-theme='black'] .reading { font-family: 'Inter Variable', Inter, sans-serif; font-weight: 600; letter-spacing: -0.045em; }
+[data-theme='black'] .tile:not(.filled):not(.map) { background: none; border: 0; border-top: 1px solid #23272e; border-radius: 0; box-shadow: none; padding-left: 4px; padding-right: 4px; }
+[data-theme='black'] .cell + .cell .tile:not(.filled):not(.map) { border-left: 1px solid #23272e; padding-left: 12px; }
+[data-theme='black'] .row, [data-theme='black'] .page { gap: 0; }
+[data-theme='black'] .strip-page { padding: 0 14px; }
+[data-theme='black'] .btn { border-radius: 12px; }
+[data-theme='black'] .btn.go { background: #ffffff; border-color: #ffffff; color: #000000; }
+[data-theme='black'] .num.zoned { color: var(--ink); }
+
+.tv.centred { justify-content: center; }

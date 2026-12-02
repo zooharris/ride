@@ -10,7 +10,7 @@ export function rowsOf(blocks: Block[]): Block[][] {
   const rows: Block[][] = [];
   let row: Block[] = [], used = 0;
   for (const b of blocks) {
-    const span = b.kind === 'map' ? 6 : SPAN[b.size];
+    const span = b.kind === 'field' ? SPAN[b.size] : 6;
     if (used + span > 6 && row.length) { rows.push(row); row = []; used = 0; }
     row.push(b);
     used += span;
@@ -19,5 +19,5 @@ export function rowsOf(blocks: Block[]): Block[][] {
   if (row.length) rows.push(row);
   return rows;
 }
-export const rowWeight = (row: Block[]) => Math.max(...row.map((b) => (b.kind === 'map' ? MAP_WEIGHT[b.size] : WEIGHT[b.size])));
+export const rowWeight = (row: Block[]) => Math.max(...row.map((b) => (b.kind === 'field' ? WEIGHT[b.size] : MAP_WEIGHT[b.size])));
 

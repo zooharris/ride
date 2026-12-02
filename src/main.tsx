@@ -10,11 +10,11 @@ import { hub } from './hub';
 import { native } from './sources/native';
 import { clearLive, getLive, saveRide } from './store/db';
 import { Ride } from './ui/Ride';
-import { EditPage, History, Home, Pages, Sensors, SettingsScreen, removeRide } from './ui/screens';
+import { EditPage, Help, History, Home, Pages, Sensors, SettingsScreen, removeRide } from './ui/screens';
 import { Summary } from './ui/Summary';
 
 type Screen =
-  | { at: 'home' } | { at: 'ride' } | { at: 'sensors' } | { at: 'pages' } | { at: 'edit'; id: string } | { at: 'history' } | { at: 'settings' }
+  | { at: 'home' } | { at: 'ride' } | { at: 'sensors' } | { at: 'pages' } | { at: 'edit'; id: string } | { at: 'history' } | { at: 'settings' } | { at: 'help' }
   | { at: 'summary'; ride: RideRecord; from: 'ride' | 'history' };
 
 function App() {
@@ -55,6 +55,7 @@ function App() {
     case 'edit': return <EditPage id={screen.id} back={() => setScreen({ at: 'pages' })} />;
     case 'history': return <History back={home} open={(ride) => setScreen({ at: 'summary', ride, from: 'history' })} />;
     case 'settings': return <SettingsScreen back={home} />;
+    case 'help': return <Help back={home} />;
     default: return <Home go={(to) => setScreen({ at: to })} recovered={recovered} onRecovered={onRecovered} />;
   }
 }

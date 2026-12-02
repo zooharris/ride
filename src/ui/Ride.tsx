@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { clockText } from '../engine/fields';
 import type { RideRecord } from '../engine/recorder';
+import { ZONE_COLOURS, hrZoneColourIndex } from '../engine/zones';
 import { hub } from '../hub';
 import { Logo } from './bits';
 import { PageView } from './PageView';
@@ -25,9 +26,12 @@ export function Ride({ onEnd }: { onEnd: (r: RideRecord) => void }) {
   const paused = live.state === 'paused';
   const status = paused ? 'Paused' : live.moving ? 'Recording' : 'Stopped · timer waiting';
   const now = new Date();
+  // The whole screen takes a faint tint of the zone the rider is in: effort read from the corner of the eye.
+  const zoneCols = settings.theme === 'day' ? ZONE_COLOURS.light : ZONE_COLOURS.dark;
+  const glow = live.pZone ? zoneCols[live.pZone - 1] : live.hrZone ? zoneCols[hrZoneColourIndex(live.hrZone)] : 'transparent';
   const gps = live.gpsAcc == null ? 'none' : live.gpsAcc <= 12 ? 'good' : 'fair';
   return (
-    <div class="screen ride">
+    <div class="screen ride" style={{ '--glow': glow }}>
       <div class="topbar">
         <Logo height={22} />
         <div class={`status ${paused ? 'paused' : live.moving ? 'rec' : 'wait'}`}><i />{status} · {clockText(live.movSecs)}</div>
@@ -42,7 +46,7 @@ export function Ride({ onEnd }: { onEnd: (r: RideRecord) => void }) {
         {pages.map((p, i) => (
           <div class="strip-page" key={p.id}>
             {/* Pages next to the one in view are kept drawn, so a swipe shows them at once; the rest wait. */}
-            {Math.abs(i - at) <= 1 ? <PageView page={p} live={live} settings={settings} recent={rec.recent} track={track} /> : null}
+            {Math.abs(i - at) <= 1 ? <PageView page={p} live={live} settings={settings} recent={rec.recent} track={track} chart={hub.chart()} /> : null}
           </div>
         ))}
       </div>

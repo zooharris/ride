@@ -5,11 +5,11 @@
 import type { Live } from './recorder';
 import type { Settings } from '../settings';
 
-export type Look = 'number' | 'fill' | 'dial' | 'zonebar' | 'trend' | 'bar';
-export const LOOK_NAMES: Record<Look, string> = { number: 'Number', fill: 'Colour fill', dial: 'Dial', zonebar: 'Zone bar', trend: 'Trend', bar: 'Bar' };
+export type Look = 'number' | 'fill' | 'ring' | 'dial' | 'tape' | 'zonebar' | 'bars' | 'trend' | 'bar';
+export const LOOK_NAMES: Record<Look, string> = { number: 'Number', fill: 'Colour fill', ring: 'Ring', dial: 'Dial', tape: 'Sliding tape', zonebar: 'Zone bar', bars: 'Bars · last 5 min', trend: 'Trend line', bar: 'Bar' };
 export const LOOK_HINTS: Record<Look, string> = {
-  number: 'Plain and largest', fill: 'The whole tile is the zone', dial: 'Zones round an arc', zonebar: 'A marker along the zones',
-  trend: 'The last five minutes', bar: 'Now against your average',
+  number: 'Plain and largest', fill: 'The whole tile is the zone', ring: 'A full ring of zones, glowing where you are', dial: 'Zones round an arc', tape: 'A ruler sliding behind a fixed pointer',
+  zonebar: 'A marker along the zones', bars: 'Five minutes as bars in zone colours', trend: 'The last five minutes', bar: 'Now against your average',
 };
 
 export type Family = 'Power' | 'Heart rate' | 'Speed' | 'Cadence' | 'Distance and time' | 'Climbing' | 'Laps' | 'Other';
@@ -50,22 +50,22 @@ export function clockText(secs: number): string {
 const none = () => '';
 const W = () => 'W', BPM = () => 'bpm', RPM = () => 'rpm';
 
-const power = (id: string, label: string, get: (l: Live) => number | undefined, looks: Look[] = ['number', 'fill', 'dial', 'zonebar', 'bar'], withTrend = false): FieldDef => ({
-  id, label, family: 'Power', unit: W, value: get, text: int, zone: 'power', looks: withTrend ? [...looks, 'trend'] : looks,
+const power = (id: string, label: string, get: (l: Live) => number | undefined, looks: Look[] = ['number', 'fill', 'ring', 'dial', 'tape', 'zonebar', 'bar'], withTrend = false): FieldDef => ({
+  id, label, family: 'Power', unit: W, value: get, text: int, zone: 'power', looks: withTrend ? [...looks, 'bars', 'trend'] : looks,
   range: (s) => [0, Math.round(s.ftp * 1.6)], average: (l) => l.pAvg, trend: withTrend ? { of: 'pw', scale: () => 1 } : undefined,
 });
 const heart = (id: string, label: string, get: (l: Live) => number | undefined, withTrend = false): FieldDef => ({
-  id, label, family: 'Heart rate', unit: BPM, value: get, text: int, zone: 'hr', looks: withTrend ? ['number', 'fill', 'dial', 'zonebar', 'trend'] : ['number', 'fill', 'dial', 'zonebar'],
+  id, label, family: 'Heart rate', unit: BPM, value: get, text: int, zone: 'hr', looks: withTrend ? ['number', 'fill', 'ring', 'dial', 'tape', 'zonebar', 'bars', 'trend'] : ['number', 'fill', 'ring', 'dial', 'tape', 'zonebar'],
   range: (s) => [Math.round(s.maxHr * 0.45), s.maxHr], trend: withTrend ? { of: 'hr', scale: () => 1 } : undefined,
 });
 const speed = (id: string, label: string, get: (l: Live) => number | undefined, live = false): FieldDef => ({
   id, label, family: id.startsWith('lap') ? 'Laps' : 'Speed', unit: (s) => (s.units === 'imperial' ? 'mph' : 'km/h'), value: (l, s) => mul(get(l), speedK(s)), text: dp1,
-  looks: live ? ['number', 'fill', 'dial', 'bar', 'trend'] : ['number'], range: (s) => [0, s.units === 'imperial' ? 40 : 65],
+  looks: live ? ['number', 'fill', 'ring', 'dial', 'tape', 'bar', 'bars', 'trend'] : ['number'], range: (s) => [0, s.units === 'imperial' ? 40 : 65],
   average: (l, s) => mul(l.spdAvg, speedK(s)), trend: live ? { of: 'spd', scale: speedK } : undefined,
 });
 const cadence = (id: string, label: string, get: (l: Live) => number | undefined, live = false): FieldDef => ({
   id, label, family: id.startsWith('lap') ? 'Laps' : 'Cadence', unit: RPM, value: get, text: int,
-  looks: live ? ['number', 'dial', 'bar', 'trend'] : ['number'], range: () => [40, 130], average: (l) => l.cadAvg, trend: live ? { of: 'cad', scale: () => 1 } : undefined,
+  looks: live ? ['number', 'ring', 'dial', 'tape', 'bar', 'bars', 'trend'] : ['number'], range: () => [40, 130], average: (l) => l.cadAvg, trend: live ? { of: 'cad', scale: () => 1 } : undefined,
 });
 const plain = (id: string, label: string, family: Family, unit: (s: Settings) => string, value: FieldDef['value'], text: FieldDef['text'] = int): FieldDef =>
   ({ id, label, family, unit, value, text, looks: ['number'] });

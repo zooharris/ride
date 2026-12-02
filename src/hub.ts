@@ -124,6 +124,19 @@ export class Hub {
     this.track.push([l.lat, l.lon, l.pZone ?? 0]);
   }
 
+  private chartAt = 0;
+  private chartData = { alt: [] as number[], pw: [] as number[] };
+  /** The ride so far, thinned to what a chart can show. Worked out afresh every few seconds, not on every draw. */
+  chart(): { alt: number[]; pw: number[] } {
+    const now = Date.now();
+    if (now - this.chartAt < 4000) return this.chartData;
+    this.chartAt = now;
+    const s = this.rec.samples, n = s.t.length, per = Math.max(1, Math.ceil(n / 170));
+    const thin = (a: number[]) => { const out: number[] = []; for (let i = 0; i < n; i += per) { let sum = 0, c = 0; for (let j = i; j < Math.min(n, i + per); j++) if (!Number.isNaN(a[j])) { sum += a[j]; c++; } out.push(c ? sum / c : NaN); } return out; };
+    this.chartData = { alt: thin(s.alt), pw: thin(s.pw) };
+    return this.chartData;
+  }
+
   // ── sensors ──────────────────────────────────────────────────────────────
 
   sensors(): SensorState[] {
@@ -165,6 +178,7 @@ export class Hub {
     this.sim = undefined;
     if (practice) this.rec = new Recorder(this.riderConfig());
     this.track = [];
+    this.chartAt = 0;
     this.rec.start(Date.now());
     this.lastSave = Date.now();
     void native?.riding({ on: true }).catch(() => undefined);

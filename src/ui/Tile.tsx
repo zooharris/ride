@@ -3,6 +3,7 @@ import { field, type FieldDef, type Look } from '../engine/fields';
 import type { Live } from '../engine/recorder';
 import { HR_BOUNDS, POWER_BOUNDS, ZONE_COLOURS, hrZone, hrZoneColourIndex, powerZone } from '../engine/zones';
 import type { Settings } from '../settings';
+import { Bars, Ring, Tape } from './looks';
 
 export interface Recent { pw: number[]; hr: number[]; spd: number[]; cad: number[]; alt: number[] }
 
@@ -79,7 +80,7 @@ function Trend({ data, scale, colour }: { data: number[]; scale: number; colour:
 }
 
 /** A label cut to the words that matter, for a tile too narrow for the whole of it. */
-const shorten = (label: string) => label.replace('Lap weighted', 'Lap wtd.').replace('Average', 'Avg').replace('Maximum', 'Max').replace(/heart rate/i, 'HR').replace('cadence', 'cad.').replace('% of max', '% max');
+const shorten = (label: string) => label.replace('Lap weighted', 'Lap wtd.').replace(/^Weighted power$/, 'Weighted').replace('Average', 'Avg').replace('Maximum', 'Max').replace(/heart rate/i, 'HR').replace('cadence', 'cad.').replace('% of max', '% max');
 
 export function Tile({ id, look, live, settings, recent, across = 1 }: { id: string | undefined; look: Look | undefined; live: Live; settings: Settings; recent: Recent; /** How many tiles share the row. */ across?: number }) {
   const compact = across >= 3;
@@ -97,7 +98,26 @@ export function Tile({ id, look, live, settings, recent, across = 1 }: { id: str
   const fill = wanted === 'fill' && !empty;
   const num = (extra = '') => <span class={`num ${extra}${empty ? ' empty' : ''}`} style={{ '--ch': widthOf(text) }}>{text}</span>;
   let body;
-  if (wanted === 'dial' && f.range) {
+  const shareOf = () => { const [min, max] = f.range!(settings); return v == null ? undefined : (v - min) / (max - min); };
+  if (wanted === 'ring' && f.range) {
+    body = (
+      <div class="tv ringv"><div class="ring-box">
+        <Ring segs={f.zone ? segments(f, settings) : undefined} share={shareOf()} colour={accent} />
+        <div class="ring-num">{num(zone ? 'zoned glow' : '')}<small>{zone ? `Zone ${zone[0]}${unit ? ` · ${unit}` : ''}` : unit}</small></div>
+      </div></div>
+    );
+  } else if (wanted === 'tape' && f.range) {
+    const [min, max] = f.range(settings);
+    body = [<div class="tv centred">{num(zone ? 'zoned glow' : '')}</div>, <div class={`graphic tape${across === 1 ? '' : ' narrow'}`}><Tape min={min} max={max} value={v} segs={f.zone ? segments(f, settings) : undefined} colour={accent} wide={across === 1} /></div>];
+  } else if (wanted === 'bars' && f.trend) {
+    const cols = palette(settings);
+    const colourOf = (x: number) => {
+      if (f.zone === 'power') { const z = powerZone(x, settings.ftp); return z ? cols[z - 1] : 'var(--accent)'; }
+      if (f.zone === 'hr') { const z = hrZone(x, settings.maxHr); return z ? cols[hrZoneColourIndex(z)] : 'var(--accent)'; }
+      return 'var(--accent)';
+    };
+    body = [<div class="tv short">{num()}</div>, <div class="graphic tall barsbox"><Bars data={recent[f.trend.of]} colourOf={colourOf} top={f.zone === 'power' ? settings.ftp * 1.1 : 0} /></div>];
+  } else if (wanted === 'dial' && f.range) {
     body = <div class="tv dial"><div class="dial-box"><Dial f={f} s={settings} v={v} colour={accent} /><div class="dial-num">{num(zone ? 'zoned' : '')}</div></div></div>;
   } else if (wanted === 'trend' && f.trend) {
     body = [<div class="tv short">{num()}</div>, <div class="graphic tall"><Trend data={recent[f.trend.of]} scale={f.trend.scale(settings)} colour={accent} /></div>];

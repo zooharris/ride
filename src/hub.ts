@@ -31,6 +31,7 @@ export class Hub {
   private listeners = new Set<() => void>();
   private timer?: number;
   private sim?: PracticeRide;
+  private simFrom?: [number, number];
   private busy = false;
   private lastSave = 0;
   private lastTrackAt = 0;
@@ -64,7 +65,8 @@ export class Hub {
     native.addListener('btFound', (e) => { this.found = e.devices; this.tell(); });
     try {
       this.bluetooth = (await native.btState()).state;
-      if (this.bluetooth === 'on') for (const s of this.settings.sensors) void native.btUse({ id: s.id });
+      // Asked for whatever Bluetooth's state: a sensor chosen before is reached for as soon as Bluetooth allows.
+      for (const s of this.settings.sensors) void native.btUse({ id: s.id }).catch(() => undefined);
     } catch { this.bluetooth = 'unknown'; }
     try { this.location = (await native.locStart()).allowed; } catch { this.location = 'denied'; }
     this.tell();
@@ -76,7 +78,7 @@ export class Hub {
     try {
       const now = Date.now();
       if (this.practice) {
-        const s = (this.sim ??= new PracticeRide(this.settings.ftp)).step(now);
+        const s = (this.sim ??= new PracticeRide(this.settings.ftp, this.simFrom?.[0], this.simFrom?.[1])).step(now);
         this.rec.reading(s.t, s.reading);
         this.rec.fix(s.t, s.fix);
         this.rec.baro(s.t, s.baro);
@@ -157,6 +159,8 @@ export class Hub {
   // ── the ride ─────────────────────────────────────────────────────────────
 
   startRide(practice = false): void {
+    // A practice ride sets off from where the phone is, when the phone knows.
+    this.simFrom = this.live.lat != null && this.live.lon != null ? [this.live.lat, this.live.lon] : undefined;
     this.practice = practice;
     this.sim = undefined;
     if (practice) this.rec = new Recorder(this.riderConfig());

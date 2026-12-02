@@ -93,8 +93,8 @@ export function Tile({ id, look, live, settings, recent, across = 1 }: { id: str
   const accent = zone?.[1] ?? 'var(--accent)';
   const unit = f.unit(settings);
   const right = zone ? `Z${zone[0]}${unit ? ` · ${unit}` : ''}` : unit;
-  // A field without zones fills in the app's own accent colour.
-  const fill = wanted === 'fill';
+  // A field without zones fills in the app's own accent colour; with nothing to show yet, the tile stays plain.
+  const fill = wanted === 'fill' && !empty;
   const num = (extra = '') => <span class={`num ${extra}${empty ? ' empty' : ''}`} style={{ '--ch': widthOf(text) }}>{text}</span>;
   let body;
   if (wanted === 'dial' && f.range) {

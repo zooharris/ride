@@ -1456,13 +1456,19 @@ function TestsCard({ data, tests, from, to, plan, series, readout, coach }: { da
         <ul class="tests-list">{tests.map((x) => {
           const when = fmtDate(x.date, x.date.slice(0, 4) === to.slice(0, 4) ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' });
           const chose = x.result?.ftpAction === 'updated' ? 'you updated your FTP' : x.result?.ftpAction === 'kept' ? 'you kept your FTP' : '';
-          const breath = x.result?.breath?.vt1 || x.result?.breath?.vt2 ? `breathing thresholds ${[x.result.breath.vt1, x.result.breath.vt2].filter(Boolean).map((v) => `${v!.watts} W`).join(' and ')}${x.result.breath.estimated ? ' (estimated)' : ''}` : '';
+          const b1 = x.result?.breath?.vt1, b2 = x.result?.breath?.vt2;
+          const breath = b1 || b2 ? `${b1 && b2 ? `breathing thresholds ${b1.watts} W and ${b2.watts} W` : b1 ? `first breathing threshold ${b1.watts} W` : `second breathing threshold ${b2!.watts} W`}${x.result!.breath!.estimated ? ' (estimated)' : ''}` : '';
           const numbers = [x.result?.ftpEstimate != null ? <>FTP estimate <b>{x.result.ftpEstimate} W</b></> : null, x.kind === 'ramp' && vo2(x.result) !== '\u2014' ? <>VO2max estimate <b>{vo2(x.result)}</b>{x.result?.vo2maxMlKgMin != null ? ' ml/kg/min' : ''}</> : null].filter(Boolean);
           return (
             <li key={x.key}>
-              <div class="tl-head">{x.rideId ? <a href={`#/rides/${x.rideId}`}>{when} · {label(x.kind)} ›</a> : <span>{when} · {label(x.kind)}</span>}</div>
-              <div class="small">{numbers.length ? numbers.map((n, i) => <span key={i}>{i > 0 ? ' · ' : ''}{n}</span>) : x.result ? 'no estimate from this test' : 'open it to see its results'}</div>
-              {(chose || breath) && <div class="faint small">{[chose, breath].filter(Boolean).join(' · ')}</div>}
+              {(() => {
+                const body = <>
+                  <div class="tl-head"><span>{when} · {label(x.kind)}</span>{x.rideId && <span class="tl-open">Open the activity ›</span>}</div>
+                  <div class="small">{numbers.length ? numbers.map((n, i) => <span key={i}>{i > 0 ? ' · ' : ''}{n}</span>) : x.result ? 'no estimate from this test' : 'open the activity to see its results'}</div>
+                  {(chose || breath) && <div class="faint small">{[chose, breath].filter(Boolean).join(' · ')}</div>}
+                </>;
+                return x.rideId ? <a class="tl-row" href={`#/rides/${x.rideId}`} aria-label={`${when}, ${label(x.kind)}: open the activity`}>{body}</a> : body;
+              })()}
             </li>
           );
         })}</ul>

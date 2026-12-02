@@ -159,7 +159,7 @@ export function App() {
       if (!seen || !p?.unsure?.maxHr) return;
       const shown = !isUnknown(p, 'maxHr');
       if (shown && seen.bpm <= p.maxHr) return;
-      await saveProfile(markMine({ ...p, maxHr: seen.bpm }, ['maxHr']));
+      await saveProfile(markMine({ ...p, maxHr: seen.bpm }, ['maxHr']), {}, p);
       notify();
     }).catch(() => { /* tried again at the next start */ });
   }, [unsureMax, data.rides.length]);

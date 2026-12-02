@@ -665,7 +665,10 @@ function Panels({ defs, vals, M, from, to, at, slides, cmp, setCmp, coach, card 
   const N = daysBetween(from, to) + 1;
   const prevFrom = addDays(from, -N), prevTo = addDays(from, -1);
   const yFrom = addDays(from, -365), yTo = addDays(to, -365);
-  const periods = defs.map((d, i) => ({ now: meanOver(vals[i], from, to), prev: meanOver(vals[i], prevFrom, prevTo), year: meanOver(vals[i], yFrom, yTo) }));
+  // Another time is only worth setting beside this one when history reaches it: the range before needs at least half
+  // its days inside the history (on "All" there is nothing before), and a year ago needs a range of a year or less.
+  const okPrev = addDays(prevFrom, Math.floor(N / 2)) >= M.start, okYear = N <= 366 && yTo >= M.start;
+  const periods = defs.map((d, i) => ({ now: meanOver(vals[i], from, to), prev: okPrev ? meanOver(vals[i], prevFrom, prevTo) : null, year: okYear ? meanOver(vals[i], yFrom, yTo) : null }));
   const hasPrev = periods.some((p) => p.prev != null), hasYear = periods.some((p) => p.year != null);
   return (
     // Two rows, always the same places (approved from the mockups, 1 Dec 2026): the wide box on the left and the narrow

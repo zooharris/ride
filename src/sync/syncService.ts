@@ -115,7 +115,7 @@ async function pullAll(): Promise<SyncResult> {
   if (profile) {
     const next = { ...applyAthleteNumbers(profile, numbers), id: 'me' as const };
     // A threshold that arrives changed from Intervals.icu adds an entry to Antogo's history from today, saying so.
-    if (JSON.stringify(next) !== JSON.stringify(profile)) { await saveProfile(next, { from: 'service' }); profile = (await db.profile.get('me')) ?? next; }
+    if (JSON.stringify(next) !== JSON.stringify(profile)) { await saveProfile(next, { from: 'service' }, profile); profile = (await db.profile.get('me')) ?? next; }
   }
   // Antogo's histories and the rider's corrections, as they stand now, are what the activities are scored with.
   await refreshThresholds();

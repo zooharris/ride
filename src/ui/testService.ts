@@ -67,7 +67,7 @@ export async function applyNumbers(change: Partial<Profile>, what: string, why?:
   const before = await db.profile.get('me');
   if (!before) return { ok: false, text: 'No profile on this device yet.' };
   const next: Profile = { ...before, ...change };
-  await saveProfile(next, why);
+  await saveProfile(next, why, before);
   await setSetting('coachNote', null);
   void startChangeOver().catch(() => {});
   notify();

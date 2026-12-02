@@ -15,7 +15,7 @@ import { findWorkout } from '../store';
 import { weekStart } from '../derived';
 import { plannedTss, projectFitness } from '../week';
 import { useWidth } from '../useWidth';
-import { ChartShell, Kv, Legend, Pill, Scope, type Series } from './Scope';
+import { ChartShell, Kv, Legend, Pill, Scope, type Band, type Series } from './Scope';
 import { C, FORM_C } from './look';
 import type { LabChart } from './types';
 import type { LabData } from './useLab';
@@ -103,7 +103,7 @@ function FitnessPage({ L }: { L: LabData }) {
         snap={all.map((p) => x(p.date))} at={at} onAt={setAt} />
       <Scope title="Form" label="Form, colored by its named band" height={170} x0={0} x1={x1} xTicks={ticks} yMin={fLo} yMax={fHi}
         series={[{ name: 'Form', kind: 'line', pts: s.map((p) => [x(p.date), p.tsb]), color: C.white, width: 2.2, colorAt: (y) => formColor(y) }, ...(proj.length ? [{ name: 'Form, if the plan is ridden', kind: 'line' as const, pts: join('tsb'), color: C.grey, width: 1.6, dash: '5 4' }] : [])]}
-        bands={[{ y0: fLo, y1: FORM_EDGES.much, color: FORM_C[0], label: 'Too much', opacity: 0.13 }, { y0: FORM_EDGES.much, y1: FORM_EDGES.building, color: FORM_C[1], label: 'Building', opacity: 0.11 }, { y0: FORM_EDGES.building, y1: FORM_EDGES.fresh, color: FORM_C[2], label: 'Balanced', opacity: 0.12 }, { y0: FORM_EDGES.fresh, y1: fHi, color: FORM_C[3], label: 'Fresh', opacity: 0.12 }]}
+        bands={clearOfLine([{ y0: fLo, y1: FORM_EDGES.much, color: FORM_C[0], label: 'Too much', opacity: 0.13 }, { y0: FORM_EDGES.much, y1: FORM_EDGES.building, color: FORM_C[1], label: 'Building', opacity: 0.11 }, { y0: FORM_EDGES.building, y1: FORM_EDGES.fresh, color: FORM_C[2], label: 'Balanced', opacity: 0.12 }, { y0: FORM_EDGES.fresh, y1: fHi, color: FORM_C[3], label: 'Fresh', opacity: 0.12 }], [...s.map((p) => [x(p.date), p.tsb] as [number, number]), ...(proj.length ? join('tsb') : [])], x1, fHi - fLo)}
         rules={todayRule.map((r) => ({ ...r, label: undefined }))} snap={all.map((p) => x(p.date))} at={at} onAt={setAt} yFmt={(v) => sg(v)} />
       {gains.length > 1 && <Scope title="Fitness gained each week" label="Fitness gained or lost each week" height={140} x0={0} x1={x1} xTicks={ticks}
         series={[{ name: 'Gained in the week', kind: 'bars', pts: gains.map((g) => [x(g.start) + 3, g.gain] as [number, number]), color: C.good, barW: 5, opacity: 0.9, colorAt: (y) => (y > RAMP_WISE ? C.vo2 : y < 0 ? C.grey : C.good) }]}
@@ -287,3 +287,14 @@ export const durabilityChart: LabChart = {
   },
   Page: DurabilityPage,
 };
+
+/**
+ * Each band's name put at the end of the band the line leaves clear: the right, unless the line runs through the
+ * name's strip there and not at the left. The strip is the top eighth of the chart's height and the last sixth of
+ * its width, which is about what a name covers.
+ */
+export function clearOfLine(bands: Band[], pts: Array<[number, number]>, x1: number, span: number): Band[] {
+  const deep = span / 8, wide = x1 / 6;
+  const hit = (b: Band, left: boolean) => pts.some(([px, py]) => (left ? px <= wide : px >= x1 - wide) && py <= b.y1 && py >= b.y1 - deep);
+  return bands.map((b) => ({ ...b, labelAt: hit(b, false) && !hit(b, true) ? 'left' as const : 'right' as const }));
+}

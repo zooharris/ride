@@ -5,7 +5,7 @@ import type { Ride, Wellness } from '../engine/types';
 import { today } from '../engine/load';
 
 import { LOCAL_ONLY, localDoc, mergeRemote, readRemote, SECRET_SETTINGS, syncDevices, type SyncDoc } from './devicesync';
-import { untracked } from './db';
+import { duringRestore, untracked } from './db';
 import type { IntervalsCredentials } from '../sync/intervals';
 import type { Recording } from '../player/types';
 import { zipEntries, zipRead, zipStore } from '../import/zip';
@@ -200,7 +200,7 @@ export async function restoreBackup(text: string, mode: RestoreMode = 'device'):
     // This device's keys, and what belongs to the device itself (its paired sensors, its id, the note's key), are kept when the backup brings none.
     const keptSecrets = (await db.settings.toArray()).filter((s) => (SECRET_SETTINGS.has(s.key) || LOCAL_ONLY.has(s.key)) && !incomingKeys.has(s.key));
     const ids = (rows: unknown[] | undefined, table: string) => (rows ?? []).map((r) => `${table}:${(r as { id: string }).id}`);
-    await db.transaction('rw', [db.profile, db.settings, db.workouts, db.planned, db.dayNotes, db.plans, db.activityEdits, db.sync, db.tombstones], async () => {
+    await duringRestore(() => db.transaction('rw', [db.profile, db.settings, db.workouts, db.planned, db.dayNotes, db.plans, db.activityEdits, db.sync, db.tombstones], async () => {
       await untracked(async () => {
         await db.profile.clear();
         await db.settings.clear();
@@ -244,7 +244,7 @@ export async function restoreBackup(text: string, mode: RestoreMode = 'device'):
       if (data.plans) await db.plans.bulkPut((data.plans as never[]).map(restore));
       if (data.activityEdits) await db.activityEdits.bulkPut((data.activityEdits as never[]).map(strip));
       if (data.sync) await db.sync.bulkPut(data.sync as never[]);
-    });
+    }));
   }
   // Ride recordings belong to this device and are never cleared by a restore: the backup's are added where this device lacks them.
   if (data.recordings?.length) {

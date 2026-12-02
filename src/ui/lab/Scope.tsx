@@ -53,7 +53,8 @@ export interface Ribbon { pts: Array<[number, number, number]>; color: string; o
 /** A labelled, coloured strip along the top of a plot (the kinds of effort on the power curve). */
 export interface StripPart { x0: number; x1: number; label: string; color: string; /** Written when the label does not fit. */ short?: string }
 export interface Stack { xs: number[]; barW: number; parts: Array<{ name: string; color: string; vals: number[] }> }
-export interface Band { y0: number; y1: number; label?: string; color: string; axis?: 0 | 1; opacity?: number }
+/** `labelAt`: which end of the band its name sits at (the right unless a line runs through it there). */
+export interface Band { y0: number; y1: number; label?: string; color: string; axis?: 0 | 1; opacity?: number; labelAt?: 'left' | 'right' }
 export interface Rule { y?: number; x?: number; label?: string; dash?: string; color?: string; axis?: 0 | 1 }
 
 export interface ScopeProps {
@@ -210,7 +211,7 @@ export function Scope(p: ScopeProps) {
         {right && p.y2Unit && <text class="sc-unit" x={padL + pw + 7} y={p.title ? padT - 8 : 10}>{p.y2Unit}</text>}
         {(p.marks ?? []).map((m, k) => <g key={`mk${k}`}><rect x={X(m.x0)} width={Math.max(1, X(m.x1) - X(m.x0))} y={padT} height={ph} fill="var(--lc-gold)" opacity="0.09" />{m.label && X(m.x1) - X(m.x0) > 14 && <text class="sc-lab" x={(X(m.x0) + X(m.x1)) / 2} y={padT + ph - 5} text-anchor="middle" style="fill:var(--lc-gold);font-weight:600">{m.label}</text>}</g>)}
         {p.mark && <rect class="sc-mark" x={X(p.mark[0])} width={Math.max(2, X(p.mark[1]) - X(p.mark[0]))} y={padT} height={ph} />}
-        {(p.bands ?? []).map((b, k) => <g key={`b${k}`}><rect x={padL} width={pw} y={Y(b.y1, b.axis)} height={Math.max(0, Y(b.y0, b.axis) - Y(b.y1, b.axis))} fill={b.color} opacity={b.opacity ?? 0.1} />{b.label && Y(b.y0, b.axis) - Y(b.y1, b.axis) > 13 && <text class="sc-lab sc-bandl" x={padL + pw - 6} y={Y(b.y1, b.axis) + 12} text-anchor="end" style={`fill:${b.color}`}>{b.label}</text>}</g>)}
+        {(p.bands ?? []).map((b, k) => <g key={`b${k}`}><rect x={padL} width={pw} y={Y(b.y1, b.axis)} height={Math.max(0, Y(b.y0, b.axis) - Y(b.y1, b.axis))} fill={b.color} opacity={b.opacity ?? 0.1} />{b.label && Y(b.y0, b.axis) - Y(b.y1, b.axis) > 13 && <text class="sc-lab sc-bandl" x={b.labelAt === 'left' ? padL + 6 : padL + pw - 6} y={Y(b.y1, b.axis) + 12} text-anchor={b.labelAt === 'left' ? 'start' : 'end'} style={`fill:${b.color}`}>{b.label}</text>}</g>)}
         {(p.ribbons ?? []).map((r, k) => { const pts = r.pts.filter(([x]) => x >= p.x0 && x <= p.x1); if (pts.length < 2) return null; const d = pts.map(([x, , hi], i) => `${i ? 'L' : 'M'}${X(x).toFixed(1)},${Y(hi, r.axis).toFixed(1)}`).join('') + [...pts].reverse().map(([x, lo]) => `L${X(x).toFixed(1)},${Y(lo, r.axis).toFixed(1)}`).join('') + 'Z'; return <path key={`rb${k}`} d={d} fill={r.color} opacity={r.opacity ?? 0.12} />; })}
         {(p.strip ?? []).map((q, k) => { const a = X(Math.max(p.x0, q.x0)), b = X(Math.min(p.x1, q.x1)); return b - a > 4 ? <g key={`st${k}`}><rect x={a + 1} width={b - a - 2} y={6} height={18} rx="4" fill={q.color} opacity="0.2" /><rect x={a + 1} width={b - a - 2} y={22} height={2} fill={q.color} />{(b - a > q.label.length * 5.6 || (q.short && b - a > q.short.length * 5.6)) && <text class="sc-strip" x={(a + b) / 2} y={18.5} text-anchor="middle" style={`fill:${q.color}`}>{b - a > q.label.length * 5.6 ? q.label : q.short}</text>}</g> : null; })}
         {p.stack && p.stack.xs.map((x, k) => {

@@ -243,7 +243,7 @@ async function historyChanged(key: HistoryKey, h: ThresholdHistory): Promise<{ r
     const { id: _id, ...rest } = p;
     const next = { ...rest, [field]: now };
     if (field !== 'footLthr' && next.unsure?.[field]) { const { [field]: _u, ...others } = next.unsure; next.unsure = Object.keys(others).length ? others : undefined; }
-    await saveProfile(next);
+    await saveProfile(next, {}, p);
     told = now;
     const c = await credentials();
     if (c) { try { await pushAthleteNumbers(c, numbersToPush(next)); } catch { /* Settings, Save sends it again */ } }

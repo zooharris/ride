@@ -146,7 +146,10 @@ export function Settings({ data }: { data: AppData }) {
   const upd = <K extends keyof Profile>(k: K, v: Profile[K]) => setP({ ...p, [k]: v });
   const [savedKey, setSavedKey] = useState('');
   const [savedAuto, setSavedAuto] = useState(false);
-  const dirty = JSON.stringify(p) !== JSON.stringify(data.profile) || claudeKey !== savedKey || coachAuto !== savedAuto || provider !== savedProvider || model !== savedModel;
+  // The page has unsaved changes when a number differs from the stored copy. The record's own bookkeeping (when each
+  // number last changed) is not a number: a round with the rider's other devices can rewrite it just after a save.
+  const bare = (q: Profile | null | undefined) => { const { changed: _c, updatedAt: _u, id: _i, ...rest } = (q ?? {}) as Profile & { changed?: unknown; updatedAt?: unknown; id?: unknown }; return JSON.stringify(rest); };
+  const dirty = bare(p) !== bare(data.profile) || claudeKey !== savedKey || coachAuto !== savedAuto || provider !== savedProvider || model !== savedModel;
   async function discard() {
     if (!await ask('Discard the changes on this page?')) return;
     setP(data.profile!); setClaudeKey(savedKey); setCoachAuto(savedAuto); setProvider(savedProvider); setModel(savedModel); setMsg(null);

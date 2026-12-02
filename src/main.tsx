@@ -1,0 +1,54 @@
+import '@fontsource/barlow-semi-condensed/600.css';
+import '@fontsource/barlow-semi-condensed/700.css';
+import '@fontsource-variable/inter';
+import 'leaflet/dist/leaflet.css';
+import './styles.css';
+import { render } from 'preact';
+import { useEffect, useState } from 'preact/hooks';
+import type { RideRecord } from './engine/recorder';
+import { hub } from './hub';
+import { clearLive, getLive, saveRide } from './store/db';
+import { Ride } from './ui/Ride';
+import { EditPage, History, Home, Pages, Sensors, SettingsScreen, removeRide } from './ui/screens';
+import { Summary } from './ui/Summary';
+
+type Screen =
+  | { at: 'home' } | { at: 'ride' } | { at: 'sensors' } | { at: 'pages' } | { at: 'edit'; id: string } | { at: 'history' } | { at: 'settings' }
+  | { at: 'summary'; ride: RideRecord; from: 'ride' | 'history' };
+
+function App() {
+  const [screen, setScreen] = useState<Screen>({ at: 'home' });
+  const [recovered, setRecovered] = useState<RideRecord | undefined>();
+  const [theme, setTheme] = useState(hub.settings.theme);
+  useEffect(() => {
+    void hub.begin();
+    // A ride that was being recorded when the app last closed is offered back, never silently dropped.
+    void getLive().then((r) => { if (r && r.samples.t.length > 30) setRecovered(r); else if (r) void clearLive(); }).catch(() => undefined);
+    return hub.subscribe(() => setTheme(hub.settings.theme));
+  }, []);
+  useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
+
+  const home = () => setScreen({ at: 'home' });
+  const onRecovered = (keep: boolean) => {
+    const r = recovered;
+    setRecovered(undefined);
+    if (r && keep) void saveRide(r).then(() => clearLive()).then(() => setScreen({ at: 'summary', ride: r, from: 'history' }));
+    else void clearLive();
+  };
+  switch (screen.at) {
+    case 'ride': return <Ride onEnd={(ride) => setScreen({ at: 'summary', ride, from: 'ride' })} />;
+    case 'summary': {
+      const back = () => setScreen(screen.from === 'history' ? { at: 'history' } : { at: 'home' });
+      const saved = screen.ride.name !== 'Practice ride';
+      return <Summary ride={screen.ride} onDone={back} onDelete={saved ? () => void removeRide(screen.ride.id).then(back) : undefined} />;
+    }
+    case 'sensors': return <Sensors back={home} />;
+    case 'pages': return <Pages back={home} edit={(id) => setScreen({ at: 'edit', id })} />;
+    case 'edit': return <EditPage id={screen.id} back={() => setScreen({ at: 'pages' })} />;
+    case 'history': return <History back={home} open={(ride) => setScreen({ at: 'summary', ride, from: 'history' })} />;
+    case 'settings': return <SettingsScreen back={home} />;
+    default: return <Home go={(to) => setScreen({ at: to })} recovered={recovered} onRecovered={onRecovered} />;
+  }
+}
+
+render(<App />, document.getElementById('app')!);

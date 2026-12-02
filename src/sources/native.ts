@@ -1,0 +1,35 @@
+/** The iPhone app's own side (ios/App/App/SceneDelegate.swift), as the pages see it. In a browser there is none. */
+import { Capacitor, registerPlugin } from '@capacitor/core';
+
+export type NativeEvent =
+  | { t: number; k: 'ble'; id: string; c: string; d: string }
+  | { t: number; k: 'link'; id: string; on: boolean; name?: string }
+  | { t: number; k: 'loc'; lat: number; lon: number; acc: number; alt?: number; vacc?: number; spd?: number; crs?: number }
+  | { t: number; k: 'baro'; rel: number };
+
+export interface FoundSensor { id: string; name: string; kinds: string[] }
+
+export interface RideNative {
+  btState(): Promise<{ state: 'on' | 'off' | 'denied' | 'unsupported' | 'unknown' }>;
+  btScan(): Promise<void>;
+  btStopScan(): Promise<void>;
+  btUse(o: { id: string }): Promise<{ state: string; known?: boolean }>;
+  btDrop(o: { id: string }): Promise<void>;
+  locStart(): Promise<{ allowed: 'allowed' | 'denied' | 'restricted' | 'notAsked' }>;
+  locStop(): Promise<void>;
+  riding(o: { on: boolean }): Promise<void>;
+  drain(): Promise<{ events: NativeEvent[]; now: number }>;
+  share(o: { files: Array<{ name: string; data: string }> }): Promise<{ completed: boolean }>;
+  device(): Promise<{ battery: number; charging: boolean }>;
+  addListener(event: 'btFound', fn: (e: { devices: FoundSensor[] }) => void): unknown;
+}
+
+export const isNative = Capacitor.isNativePlatform();
+export const native: RideNative | undefined = isNative ? registerPlugin<RideNative>('RideNative') : undefined;
+
+export const toBase64 = (bytes: Uint8Array): string => {
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+};
+export const fromBase64 = (s: string): Uint8Array => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));

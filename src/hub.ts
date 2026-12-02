@@ -1,0 +1,191 @@
+/**
+ * The middle of the app: it takes what the phone and the sensors report (or what a practice ride pretends), hands it
+ * to the recorder in the order it happened, and tells the screens when there is something new to draw.
+ */
+import { Recorder, toRecord, type Live, type RideRecord } from './engine/recorder';
+import { loadSettings, saveSettings, type Settings } from './settings';
+import { SensorDecoder, type SensorKind } from './sources/decode';
+import { fromBase64, isNative, native, type FoundSensor, type NativeEvent } from './sources/native';
+import { PracticeRide } from './sources/sim';
+import { clearLive, saveLive, saveRide } from './store/db';
+
+export interface SensorState { id: string; name: string; connected: boolean; kinds: SensorKind[]; hr?: number; power?: number; cad?: number; wheelSpd?: number }
+
+const POLL_MS = 250;
+
+export class Hub {
+  settings: Settings = loadSettings();
+  rec: Recorder;
+  live: Live;
+  found: FoundSensor[] = [];
+  bluetooth: 'on' | 'off' | 'denied' | 'unsupported' | 'unknown' = 'unknown';
+  location: 'allowed' | 'denied' | 'restricted' | 'notAsked' | 'none' = 'notAsked';
+  battery?: number;
+  /** A practice ride is running: pretend sensors, never mixed with a real ride. */
+  practice = false;
+  /** The route ridden so far, thinned for the map: [lat, lon, power zone or 0]. */
+  track: Array<[number, number, number]> = [];
+
+  private decoders = new Map<string, SensorDecoder>();
+  private linked = new Set<string>();
+  private listeners = new Set<() => void>();
+  private timer?: number;
+  private sim?: PracticeRide;
+  private busy = false;
+  private lastSave = 0;
+  private lastTrackAt = 0;
+  private lastDevice = 0;
+
+  constructor() {
+    this.rec = new Recorder(this.riderConfig());
+    this.live = this.rec.live(Date.now());
+  }
+
+  private riderConfig() {
+    const { ftp, maxHr, weightKg, autoPause } = this.settings;
+    return { ftp, maxHr, weightKg, autoPause };
+  }
+
+  subscribe(fn: () => void): () => void { this.listeners.add(fn); return () => this.listeners.delete(fn); }
+  private tell() { this.listeners.forEach((fn) => fn()); }
+
+  update(change: Partial<Settings>): void {
+    this.settings = { ...this.settings, ...change };
+    saveSettings(this.settings);
+    this.rec.cfg = this.riderConfig();
+    this.tell();
+  }
+
+  /** Begin listening: Bluetooth for the sensors chosen before, the phone's position, and the regular look at what has arrived. */
+  async begin(): Promise<void> {
+    if (this.timer != null) return;
+    this.timer = window.setInterval(() => void this.poll(), POLL_MS);
+    if (!native) { this.location = 'none'; return; }
+    native.addListener('btFound', (e) => { this.found = e.devices; this.tell(); });
+    try {
+      this.bluetooth = (await native.btState()).state;
+      if (this.bluetooth === 'on') for (const s of this.settings.sensors) void native.btUse({ id: s.id });
+    } catch { this.bluetooth = 'unknown'; }
+    try { this.location = (await native.locStart()).allowed; } catch { this.location = 'denied'; }
+    this.tell();
+  }
+
+  private async poll(): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    try {
+      const now = Date.now();
+      if (this.practice) {
+        const s = (this.sim ??= new PracticeRide(this.settings.ftp)).step(now);
+        this.rec.reading(s.t, s.reading);
+        this.rec.fix(s.t, s.fix);
+        this.rec.baro(s.t, s.baro);
+      } else if (native) {
+        const { events } = await native.drain();
+        for (const e of events) this.take(e);
+      }
+      this.rec.advanceTo(Date.now());
+      this.live = this.rec.live(Date.now());
+      this.followTrack(now);
+      if (this.rec.state !== 'idle' && !this.practice && now - this.lastSave > 30000) {
+        this.lastSave = now;
+        void saveLive(toRecord(this.rec)).catch(() => undefined);
+      }
+      if (native && now - this.lastDevice > 60000) {
+        this.lastDevice = now;
+        void native.device().then((d) => { this.battery = d.battery >= 0 ? d.battery : undefined; }).catch(() => undefined);
+      }
+    } finally { this.busy = false; }
+    this.tell();
+  }
+
+  private take(e: NativeEvent): void {
+    if (e.k === 'ble') {
+      const d = this.decoders.get(e.id) ?? new SensorDecoder();
+      this.decoders.set(e.id, d);
+      this.linked.add(e.id);
+      this.rec.reading(e.t, d.decode(e.c, fromBase64(e.d), e.t, this.settings.wheelMm / 1000));
+    } else if (e.k === 'link') {
+      if (e.on) this.linked.add(e.id); else { this.linked.delete(e.id); this.decoders.delete(e.id); }
+      if (e.on && e.name) this.rename(e.id, e.name);
+    } else if (e.k === 'loc') {
+      this.rec.fix(e.t, e);
+    } else if (e.k === 'baro') {
+      this.rec.baro(e.t, e.rel);
+    }
+  }
+
+  private followTrack(now: number): void {
+    const l = this.live;
+    if (l.state !== 'recording' || l.lat == null || l.lon == null || now - this.lastTrackAt < 2000) return;
+    this.lastTrackAt = now;
+    this.track.push([l.lat, l.lon, l.pZone ?? 0]);
+  }
+
+  // ── sensors ──────────────────────────────────────────────────────────────
+
+  sensors(): SensorState[] {
+    return this.settings.sensors.map((s) => {
+      const d = this.decoders.get(s.id);
+      return { id: s.id, name: s.name, connected: this.linked.has(s.id), kinds: d ? [...d.kinds] : [], ...(this.linked.has(s.id) ? d?.last : {}) };
+    });
+  }
+  private rename(id: string, name: string): void {
+    const known = this.settings.sensors.find((s) => s.id === id);
+    if (known && !known.name && name) this.update({ sensors: this.settings.sensors.map((s) => (s.id === id ? { ...s, name } : s)) });
+  }
+  async scan(on: boolean): Promise<void> {
+    if (!native) return;
+    this.found = [];
+    try {
+      if (on) { this.bluetooth = (await native.btState()).state; if (this.bluetooth === 'on') await native.btScan(); }
+      else await native.btStopScan();
+    } catch { /* the screen shows Bluetooth's state */ }
+    this.tell();
+  }
+  async useSensor(s: FoundSensor): Promise<void> {
+    if (!this.settings.sensors.some((k) => k.id === s.id)) this.update({ sensors: [...this.settings.sensors, { id: s.id, name: s.name }] });
+    await native?.btUse({ id: s.id }).catch(() => undefined);
+  }
+  async forgetSensor(id: string): Promise<void> {
+    this.update({ sensors: this.settings.sensors.filter((s) => s.id !== id) });
+    this.linked.delete(id);
+    this.decoders.delete(id);
+    await native?.btDrop({ id }).catch(() => undefined);
+  }
+
+  // ── the ride ─────────────────────────────────────────────────────────────
+
+  startRide(practice = false): void {
+    this.practice = practice;
+    this.sim = undefined;
+    if (practice) this.rec = new Recorder(this.riderConfig());
+    this.track = [];
+    this.rec.start(Date.now());
+    this.lastSave = Date.now();
+    void native?.riding({ on: true }).catch(() => undefined);
+    this.tell();
+  }
+  pause(): void { this.rec.pause(Date.now()); this.tell(); }
+  resume(): void { this.rec.resume(Date.now()); this.tell(); }
+  lap(): void { this.rec.markLap(Date.now()); this.tell(); }
+
+  /** The ride is over. A real ride is kept on the phone; a practice ride is only shown. */
+  async endRide(): Promise<RideRecord> {
+    this.rec.stop(Date.now());
+    const record = toRecord(this.rec);
+    const wasPractice = this.practice;
+    void native?.riding({ on: false }).catch(() => undefined);
+    if (!wasPractice && record.samples.t.length > 0) await saveRide(record).catch(() => undefined);
+    await clearLive().catch(() => undefined);
+    this.practice = false;
+    this.sim = undefined;
+    // A fresh recorder, so nothing of this ride (or of a practice ride) carries into the next.
+    this.rec = new Recorder(this.riderConfig());
+    this.tell();
+    return wasPractice ? { ...record, name: 'Practice ride' } : record;
+  }
+}
+
+export const hub = new Hub();
+export { isNative };

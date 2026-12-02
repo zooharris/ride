@@ -1,0 +1,133 @@
+/** One data field drawn in the look the rider chose. Every look shows the number; the graphic is there to be read at a glance. */
+import { field, type FieldDef, type Look } from '../engine/fields';
+import type { Live } from '../engine/recorder';
+import { HR_BOUNDS, POWER_BOUNDS, ZONE_COLOURS, hrZone, hrZoneColourIndex, powerZone } from '../engine/zones';
+import type { Settings } from '../settings';
+
+export interface Recent { pw: number[]; hr: number[]; spd: number[]; cad: number[]; alt: number[] }
+
+const palette = (s: Settings) => (s.theme === 'day' ? ZONE_COLOURS.light : ZONE_COLOURS.dark);
+
+/** The zone a field's value falls in, as [number from 1, colour], or nothing when the field has no zones or no value. */
+function zoneOf(f: FieldDef, l: Live, s: Settings, v: number | undefined): [number, string] | undefined {
+  if (!f.zone) return undefined;
+  const raw = f.zoneOf ? f.zoneOf(l) : v;
+  if (raw == null) return undefined;
+  const cols = palette(s);
+  if (f.zone === 'power') { const z = powerZone(raw, s.ftp); return z ? [z, cols[z - 1]] : undefined; }
+  const z = hrZone(raw, s.maxHr);
+  return z ? [z, cols[hrZoneColourIndex(z)]] : undefined;
+}
+
+/** How wide a value's text is, in digit-widths, so the number can be sized to fit its tile exactly. */
+const widthOf = (t: string) => { let w = 0; for (const c of t) w += c === '.' || c === ':' || c === ',' ? 0.5 : c === '-' ? 0.7 : 1; return Math.max(w, 2); };
+
+/** Zone edges along a field's range, as [from, to, colour] in shares of the range. */
+function segments(f: FieldDef, s: Settings): Array<[number, number, string]> {
+  const [min, max] = f.range!(s);
+  const cols = palette(s);
+  const bounds = f.zone === 'power' ? POWER_BOUNDS.map((b) => b * s.ftp) : HR_BOUNDS.map((b) => b * s.maxHr);
+  const idx = (i: number) => (f.zone === 'power' ? i : hrZoneColourIndex(i + 1));
+  const edges = [min, ...bounds.filter((b) => b > min && b < max), max];
+  const first = bounds.filter((b) => b <= min).length;
+  return edges.slice(0, -1).map((e, i) => [(e - min) / (max - min), (edges[i + 1] - min) / (max - min), cols[idx(first + i)]]);
+}
+
+const polar = (cx: number, cy: number, r: number, share: number): [number, number] => {
+  const a = Math.PI * (1 - share);
+  return [cx + r * Math.cos(a), cy - r * Math.sin(a)];
+};
+const arc = (cx: number, cy: number, r: number, from: number, to: number) => {
+  const [x0, y0] = polar(cx, cy, r, from), [x1, y1] = polar(cx, cy, r, to);
+  return `M${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`;
+};
+
+function Dial({ f, s, v, colour }: { f: FieldDef; s: Settings; v: number | undefined; colour: string }) {
+  const [min, max] = f.range!(s);
+  const share = v == null ? undefined : Math.max(0.012, Math.min(0.988, (v - min) / (max - min)));
+  const segs = f.zone ? segments(f, s) : undefined;
+  const gap = 0.006;
+  const m0 = share == null ? undefined : polar(100, 100, 66, share), m1 = share == null ? undefined : polar(100, 100, 98, share);
+  return (
+    <svg class="dial-svg" viewBox="0 0 200 106" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+      {segs
+        ? segs.map(([a, b, c]) => <path d={arc(100, 100, 84, a + gap, Math.max(a + gap, b - gap))} stroke={c} stroke-width="13" fill="none" />)
+        : [<path d={arc(100, 100, 84, 0, 1)} class="track" stroke-width="13" fill="none" />, share != null && share > 0.01 ? <path d={arc(100, 100, 84, 0, share)} stroke={colour} stroke-width="13" fill="none" stroke-linecap="round" /> : null]}
+      {m0 && m1 && segs ? <line x1={m0[0]} y1={m0[1]} x2={m1[0]} y2={m1[1]} class="marker" stroke-width="5" stroke-linecap="round" /> : null}
+    </svg>
+  );
+}
+
+function Trend({ data, scale, colour }: { data: number[]; scale: number; colour: string }) {
+  const pts: Array<[number, number]> = [];
+  const n = data.length, stride = Math.max(1, Math.floor(n / 100));
+  for (let i = 0; i < n; i += stride) if (!Number.isNaN(data[i])) pts.push([i, data[i] * scale]);
+  if (pts.length < 2) return <svg class="trend-svg" viewBox="0 0 300 100" preserveAspectRatio="none" aria-hidden="true" />;
+  let lo = Infinity, hi = -Infinity;
+  for (const [, y] of pts) { if (y < lo) lo = y; if (y > hi) hi = y; }
+  const pad = Math.max((hi - lo) * 0.15, hi * 0.03, 1);
+  lo -= pad; hi += pad;
+  // The newest reading sits at the right edge however little has been recorded.
+  const x0 = Math.max(0, 300 - n), line = pts.map(([x, y]) => `${(x0 + (x / Math.max(1, n - 1)) * (300 - x0)).toFixed(1)} ${(100 - ((y - lo) / (hi - lo)) * 100).toFixed(1)}`);
+  const first = line[0].split(' ')[0], last = line[line.length - 1].split(' ')[0];
+  return (
+    <svg class="trend-svg" viewBox="0 0 300 100" preserveAspectRatio="none" aria-hidden="true">
+      <path d={`M${line.join(' L')} L${last} 100 L${first} 100Z`} fill={colour} fill-opacity="0.2" />
+      <path d={`M${line.join(' L')}`} fill="none" stroke={colour} stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round" />
+    </svg>
+  );
+}
+
+/** A label cut to the words that matter, for a tile too narrow for the whole of it. */
+const shorten = (label: string) => label.replace('Normalized', 'Norm.').replace('Average', 'Avg').replace('Maximum', 'Max').replace(/heart rate/i, 'HR').replace('cadence', 'cad.').replace('% of max', '% max');
+
+export function Tile({ id, look, live, settings, recent, across = 1 }: { id: string | undefined; look: Look | undefined; live: Live; settings: Settings; recent: Recent; /** How many tiles share the row. */ across?: number }) {
+  const compact = across >= 3;
+  const f = field(id);
+  const v = f.value(live, settings);
+  const empty = v == null || Number.isNaN(v);
+  const text = empty ? '–' : f.text(v, settings);
+  const label = across >= 3 || (across === 2 && f.label.length > 13) ? shorten(f.label) : f.label;
+  const zone = zoneOf(f, live, settings, v);
+  const wanted = look && f.looks.includes(look) ? look : 'number';
+  const accent = zone?.[1] ?? 'var(--accent)';
+  const unit = f.unit(settings);
+  const right = zone ? `Z${zone[0]}${unit ? ` · ${unit}` : ''}` : unit;
+  // A field without zones fills in the app's own accent colour.
+  const fill = wanted === 'fill';
+  const num = (extra = '') => <span class={`num ${extra}${empty ? ' empty' : ''}`} style={{ '--ch': widthOf(text) }}>{text}</span>;
+  let body;
+  if (wanted === 'dial' && f.range) {
+    body = <div class="tv dial"><div class="dial-box"><Dial f={f} s={settings} v={v} colour={accent} /><div class="dial-num">{num(zone ? 'zoned' : '')}</div></div></div>;
+  } else if (wanted === 'trend' && f.trend) {
+    body = [<div class="tv short">{num()}</div>, <div class="graphic tall"><Trend data={recent[f.trend.of]} scale={f.trend.scale(settings)} colour={accent} /></div>];
+  } else if (wanted === 'zonebar' && f.range && f.zone) {
+    const [min, max] = f.range(settings);
+    const share = v == null ? undefined : Math.max(0, Math.min(1, (v - min) / (max - min)));
+    body = [<div class="tv">{num()}</div>, (
+      <div class="graphic bar">
+        <div class="zb">{segments(f, settings).map(([a, b, c]) => <i style={{ flex: `${Math.max(0.001, b - a)}`, background: c }} />)}</div>
+        {share != null ? <b class="mk" style={{ left: `${share * 100}%` }} /> : null}
+      </div>
+    )];
+  } else if (wanted === 'bar' && f.range) {
+    const [min, max] = f.range(settings);
+    const share = v == null ? 0 : Math.max(0, Math.min(1, (v - min) / (max - min)));
+    const avg = f.average?.(live, settings);
+    const avgShare = avg == null ? undefined : Math.max(0, Math.min(1, (avg - min) / (max - min)));
+    body = [<div class="tv">{num()}</div>, (
+      <div class="graphic bar">
+        <div class="track-bar"><i style={{ width: `${share * 100}%`, background: accent }} /></div>
+        {avgShare != null ? <b class="mk" style={{ left: `${avgShare * 100}%` }} /> : null}
+      </div>
+    )];
+  } else {
+    body = <div class="tv">{num(zone && !fill ? 'zoned' : '')}</div>;
+  }
+  return (
+    <div class={`tile${fill ? ' filled' : ''}${compact ? ' compact' : ''}`} style={{ '--z': accent }}>
+      <div class="tl"><span>{label}</span><span class="tu">{right}</span></div>
+      {body}
+    </div>
+  );
+}

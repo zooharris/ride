@@ -1,0 +1,83 @@
+name: Antogo Ride — build the iPhone app and send it to TestFlight
+
+# Antogo Ride (2 Dec 2026) lives on this branch by itself: none of Antogo Cycling's files are here, and nothing here
+# touches Antogo Cycling's web version, Mac app or releases. It borrows only the repository's Apple signing secrets.
+# Every push to this branch tests the pages, builds the app for Apple's simulator (which proves the app's own side
+# compiles), signs it, and uploads it to TestFlight. A commit message containing [no upload] signs and stops there.
+on:
+  push:
+    branches: [ride-computer]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: antogo-ride
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    runs-on: macos-latest
+    env:
+      APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+      APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+      APPLE_API_KEY_TEXT: ${{ secrets.APPLE_API_KEY }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: The pages into the iOS app
+        run: |
+          npx cap sync ios
+          xcodebuild -version
+      - name: The test build, for Apple's simulators
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -derivedDataPath build/sim CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO build 2>&1 | tee build-sim.log | grep -E "error|warning: unre|BUILD|\*\*" || true
+          grep -q "BUILD SUCCEEDED" build-sim.log || { echo "::error::The app did not build."; grep -E "error:" build-sim.log | head -40; exit 1; }
+      - name: The signing secrets are all there
+        run: |
+          missing=""
+          for n in APPLE_API_ISSUER_ID APPLE_API_KEY_ID APPLE_API_KEY_TEXT APPLE_TEAM_ID; do
+            [ -n "${!n}" ] || missing="$missing ${n/APPLE_API_KEY_TEXT/APPLE_API_KEY}"
+          done
+          if [ -n "$missing" ]; then echo "::error::These GitHub secrets are missing or empty:$missing. Nothing was uploaded."; exit 1; fi
+          printf '%s\n' "$APPLE_API_KEY_TEXT" > "$RUNNER_TEMP/AuthKey.p8"
+      - name: Archive for the App Store
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath build/AntogoRide.xcarchive CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" -quiet archive
+      - name: Sign, and upload to TestFlight
+        env:
+          DESTINATION: ${{ contains(github.event.head_commit.message, '[no upload]') && 'export' || 'upload' }}
+        run: |
+          cat > build/ExportOptions.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>$DESTINATION</string>
+            <key>teamID</key><string>$APPLE_TEAM_ID</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>uploadSymbols</key><true/>
+          </dict></plist>
+          PLIST
+          set -o pipefail
+          xcodebuild -exportArchive -archivePath build/AntogoRide.xcarchive -exportOptionsPlist build/ExportOptions.plist -exportPath build/export \
+            -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" -authenticationKeyID "$APPLE_API_KEY_ID" -authenticationKeyIssuerID "$APPLE_API_ISSUER_ID" 2>&1 | tee build/upload.log || {
+            if grep -qi "no suitable application records\|app record" build/upload.log; then
+              echo "::error::App Store Connect has no listing for cycling.antogo.ride yet. Make the listing (Apps, +, New App), then publish again."
+            else
+              echo "::error::The iPhone app could not be signed or uploaded to TestFlight; the log above says why."
+            fi
+            exit 1; }
+          echo "Finished: $DESTINATION"

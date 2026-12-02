@@ -1,0 +1,321 @@
+/**
+ * The ride recorder. It is driven only by what it is told and when (every input carries its own time), never by the
+ * clock on the wall, so a ride recorded live and the same ride replayed after the phone slept come out the same.
+ *
+ * Each whole second it takes the latest readings, works out speed, distance and climbing, and (while a ride is on)
+ * keeps one sample and adds to the ride's and the lap's totals.
+ */
+import { hrZone, powerZone } from './zones';
+
+export interface RiderConfig { ftp: number; maxHr: number; weightKg: number; autoPause: boolean }
+
+export interface Fix { lat: number; lon: number; alt?: number; acc: number; vacc?: number; spd?: number; crs?: number }
+export interface Reading { power?: number; hr?: number; cad?: number; wheelSpd?: number; balance?: number }
+
+interface Timed { v: number; t: number }
+
+/** Totals for the ride or for a lap. */
+export interface Totals {
+  start: number; secs: number; movSecs: number; dist: number;
+  pwSum: number; pwN: number; pwMax: number; np4: number; npN: number; kj: number;
+  hrSum: number; hrN: number; hrMax: number;
+  cadSum: number; cadN: number; cadMax: number;
+  spdMax: number; asc: number; desc: number;
+}
+const newTotals = (start: number): Totals => ({ start, secs: 0, movSecs: 0, dist: 0, pwSum: 0, pwN: 0, pwMax: 0, np4: 0, npN: 0, kj: 0, hrSum: 0, hrN: 0, hrMax: 0, cadSum: 0, cadN: 0, cadMax: 0, spdMax: 0, asc: 0, desc: 0 });
+
+export const avgPower = (a: Totals) => (a.pwN ? a.pwSum / a.pwN : undefined);
+export const normPower = (a: Totals) => (a.npN ? Math.pow(a.np4 / a.npN, 0.25) : undefined);
+export const avgHr = (a: Totals) => (a.hrN ? a.hrSum / a.hrN : undefined);
+export const avgCad = (a: Totals) => (a.cadN ? a.cadSum / a.cadN : undefined);
+export const avgSpeed = (a: Totals) => (a.movSecs > 0 && a.dist > 0 ? a.dist / a.movSecs : undefined);
+
+/** One number a second, for the whole ride. Missing readings are NaN so the columns stay plain number arrays. */
+export interface Samples { t: number[]; lat: number[]; lon: number[]; alt: number[]; dist: number[]; spd: number[]; pw: number[]; hr: number[]; cad: number[]; mov: number[] }
+const newSamples = (): Samples => ({ t: [], lat: [], lon: [], alt: [], dist: [], spd: [], pw: [], hr: [], cad: [], mov: [] });
+
+/** Everything a data field can show, as plain numbers. Undefined means "nothing to show yet". */
+export interface Live {
+  state: 'idle' | 'recording' | 'paused';
+  moving: boolean;
+  power?: number; p3?: number; p5?: number; p10?: number; p30?: number; pAvg?: number; pMax?: number; np?: number;
+  intensity?: number; pctFtp?: number; pZone?: number; wkg?: number; kj?: number; load?: number;
+  lapP?: number; lapNp?: number; lapPMax?: number; lastLapP?: number; balance?: number;
+  hr?: number; hrAvg?: number; hrMax?: number; hrPct?: number; hrZone?: number; lapHr?: number;
+  spd?: number; spdAvg?: number; spdMax?: number; lapSpd?: number;
+  cad?: number; cadAvg?: number; cadMax?: number; lapCad?: number;
+  dist: number; lapDist: number; movSecs: number; elapsed: number; lapSecs: number; lapN: number;
+  alt?: number; asc: number; desc: number; grade?: number; vam?: number;
+  heading?: number; kcal?: number; gpsAcc?: number; lat?: number; lon?: number;
+}
+
+const RECENT = 300;
+const FRESH_MS = { power: 4000, hr: 8000, cad: 4000, wheel: 4000, fix: 5000 };
+const nan = (v: number | undefined) => (v == null ? NaN : v);
+const mean = (a: number[], n: number): number | undefined => {
+  let s = 0, c = 0;
+  for (let i = Math.max(0, a.length - n); i < a.length; i++) if (!Number.isNaN(a[i])) { s += a[i]; c++; }
+  return c ? s / c : undefined;
+};
+
+export class Recorder {
+  state: 'idle' | 'recording' | 'paused' = 'idle';
+  startMs = 0;
+  samples = newSamples();
+  ride = newTotals(0);
+  lap = newTotals(0);
+  laps: Totals[] = [];
+  /** The last five minutes, a value a second, for the small trend pictures. */
+  recent: { pw: number[]; hr: number[]; spd: number[]; cad: number[]; alt: number[] } = { pw: [], hr: [], spd: [], cad: [], alt: [] };
+
+  private cur: { power?: Timed; hr?: Timed; cad?: Timed; wheel?: Timed; balance?: Timed } = {};
+  private fixAt = 0;
+  private lastFix?: Fix;
+  private baroRel?: number;
+  private baroOffset?: number;
+  private baroN = 0;
+  private gpsAlt?: number;
+  private alt?: number;
+  private altMark?: number;
+  private clock = 0; // the last whole second handled, ms
+  private moving = true;
+  private stillFor = 0;
+  private np30: number[] = [];
+  private gradeRing: Array<{ d: number; a: number }> = [];
+  private grade?: number;
+  private vamRing: number[] = [];
+  private totalDist = 0; // runs even before a ride starts, for gradient
+  private pausedMs = 0;
+  private pausedAt = 0;
+
+  constructor(public cfg: RiderConfig) {}
+
+  // ── what the recorder is told ────────────────────────────────────────────
+
+  reading(t: number, r: Reading): void {
+    this.advanceTo(t);
+    if (r.power != null) this.cur.power = { v: Math.max(0, r.power), t };
+    if (r.hr != null && r.hr > 0) this.cur.hr = { v: r.hr, t };
+    if (r.cad != null) this.cur.cad = { v: Math.max(0, r.cad), t };
+    if (r.wheelSpd != null) this.cur.wheel = { v: Math.max(0, r.wheelSpd), t };
+    if (r.balance != null) this.cur.balance = { v: r.balance, t };
+  }
+
+  fix(t: number, f: Fix): void {
+    this.advanceTo(t);
+    // A fix the phone itself calls poor is not a position worth drawing or measuring from.
+    if (!(f.acc >= 0) || f.acc > 65) return;
+    this.lastFix = f;
+    this.fixAt = t;
+    if (f.alt != null && f.vacc != null && f.vacc > 0 && f.vacc <= 25) {
+      this.gpsAlt = this.gpsAlt == null ? f.alt : this.gpsAlt + 0.2 * (f.alt - this.gpsAlt);
+      if (this.baroRel != null) {
+        // The barometer follows changes well but does not know the true height: the GPS height, averaged slowly, sets it.
+        const off = f.alt - this.baroRel;
+        this.baroN = Math.min(this.baroN + 1, 240);
+        this.baroOffset = this.baroOffset == null ? off : this.baroOffset + (off - this.baroOffset) / this.baroN;
+      }
+    }
+  }
+
+  baro(t: number, rel: number): void {
+    this.advanceTo(t);
+    this.baroRel = rel;
+  }
+
+  start(t: number): void {
+    this.advanceTo(t);
+    this.state = 'recording';
+    this.startMs = t;
+    this.samples = newSamples();
+    this.ride = newTotals(0);
+    this.lap = newTotals(0);
+    this.laps = [];
+    this.np30 = [];
+    this.altMark = undefined;
+    this.pausedMs = 0;
+    this.moving = true;
+    this.clock = Math.floor(t / 1000) * 1000;
+  }
+  pause(t: number): void { this.advanceTo(t); if (this.state === 'recording') { this.state = 'paused'; this.pausedAt = t; } }
+  resume(t: number): void { this.advanceTo(t); if (this.state === 'paused') { this.state = 'recording'; this.pausedMs += t - this.pausedAt; this.clock = Math.floor(t / 1000) * 1000; } }
+  markLap(t: number): void {
+    this.advanceTo(t);
+    if (this.state === 'idle') return;
+    this.laps.push(this.lap);
+    this.lap = newTotals(this.ride.secs);
+  }
+  /** The ride is over: the last lap is closed and nothing more is kept. */
+  stop(t: number): void {
+    this.advanceTo(t);
+    if (this.state === 'idle') return;
+    if (this.lap.secs > 0 || !this.laps.length) this.laps.push(this.lap);
+    this.state = 'idle';
+  }
+
+  /** Handle every whole second up to this time. Called with each input's time, and once more after the newest input. */
+  advanceTo(t: number): void {
+    if (!this.clock) { this.clock = Math.floor(t / 1000) * 1000; return; }
+    // A long silence (the phone slept with nothing arriving) is not walked through second by second without data.
+    if (t - this.clock > 6 * 3600 * 1000) this.clock = Math.floor(t / 1000) * 1000 - 1000;
+    while (this.clock + 1000 <= t) {
+      this.clock += 1000;
+      this.second(this.clock);
+    }
+  }
+
+  // ── one second ───────────────────────────────────────────────────────────
+
+  private fresh(x: Timed | undefined, now: number, ms: number): number | undefined {
+    return x && now - x.t <= ms ? x.v : undefined;
+  }
+
+  private second(now: number): void {
+    const power = this.fresh(this.cur.power, now, FRESH_MS.power);
+    const hr = this.fresh(this.cur.hr, now, FRESH_MS.hr);
+    const cad = this.fresh(this.cur.cad, now, FRESH_MS.cad);
+    const wheel = this.fresh(this.cur.wheel, now, FRESH_MS.wheel);
+    const fix = this.lastFix && now - this.fixAt <= FRESH_MS.fix ? this.lastFix : undefined;
+    const gpsSpd = fix && fix.spd != null && fix.spd >= 0 ? fix.spd : undefined;
+    const spd = wheel ?? gpsSpd;
+
+    // Moving or stopped. With no speed to go by, pedalling counts as moving; with nothing at all, the timer runs.
+    if (!this.cfg.autoPause) this.moving = true;
+    else if (spd != null) {
+      if (spd >= 1.1) { this.moving = true; this.stillFor = 0; }
+      else if (spd < 0.6) { this.stillFor++; if (this.stillFor >= 2) this.moving = false; }
+    } else if (power != null || cad != null) this.moving = (power ?? 0) > 0 || (cad ?? 0) > 0;
+    else this.moving = true;
+
+    const step = this.moving && spd != null ? spd : 0;
+    this.totalDist += step;
+
+    // Height: the barometer set against GPS where the phone has one, otherwise GPS smoothed.
+    const alt = this.baroRel != null && this.baroOffset != null ? this.baroOffset + this.baroRel : this.gpsAlt;
+    this.alt = alt;
+
+    // Gradient from the last stretch of road, once there is enough of it to trust.
+    if (alt != null) {
+      this.gradeRing.push({ d: this.totalDist, a: alt });
+      if (this.gradeRing.length > 12) this.gradeRing.shift();
+      const first = this.gradeRing[0];
+      const run = this.totalDist - first.d;
+      if (run >= 15) {
+        const g = Math.max(-30, Math.min(30, ((alt - first.a) / run) * 100));
+        this.grade = this.grade == null ? g : this.grade + 0.4 * (g - this.grade);
+      } else if (!this.moving) this.grade = undefined;
+      this.vamRing.push(alt);
+      if (this.vamRing.length > 31) this.vamRing.shift();
+    }
+
+    const r = this.recent;
+    r.pw.push(nan(power)); r.hr.push(nan(hr)); r.spd.push(nan(spd)); r.cad.push(nan(cad)); r.alt.push(nan(alt));
+    for (const a of [r.pw, r.hr, r.spd, r.cad, r.alt]) if (a.length > RECENT) a.shift();
+
+    if (this.state !== 'recording') return;
+
+    const s = this.samples;
+    s.t.push(Math.round((now - this.startMs) / 1000));
+    s.lat.push(nan(fix?.lat)); s.lon.push(nan(fix?.lon)); s.alt.push(nan(alt));
+    s.spd.push(nan(spd)); s.pw.push(nan(power)); s.hr.push(nan(hr)); s.cad.push(nan(cad)); s.mov.push(this.moving ? 1 : 0);
+
+    // Climbing counts once the height has moved by more than the reading's own wobble.
+    let up = 0, down = 0;
+    if (alt != null) {
+      if (this.altMark == null) this.altMark = alt;
+      const need = this.baroRel != null ? 1 : 3;
+      const d = alt - this.altMark;
+      if (d >= need) { up = d; this.altMark = alt; } else if (d <= -need) { down = -d; this.altMark = alt; }
+    }
+
+    let np4: number | undefined;
+    if (this.moving && power != null) {
+      this.np30.push(power);
+      if (this.np30.length > 30) this.np30.shift();
+      if (this.np30.length === 30) { const m = this.np30.reduce((a, b) => a + b, 0) / 30; np4 = m ** 4; }
+    }
+
+    for (const a of [this.ride, this.lap]) {
+      a.secs++;
+      a.asc += up; a.desc += down;
+      if (hr != null) { a.hrSum += hr; a.hrN++; if (hr > a.hrMax) a.hrMax = hr; }
+      if (!this.moving) continue;
+      a.movSecs++;
+      a.dist += step;
+      if (spd != null && spd > a.spdMax) a.spdMax = spd;
+      if (power != null) { a.pwSum += power; a.pwN++; a.kj += power / 1000; if (power > a.pwMax) a.pwMax = power; }
+      if (np4 != null) { a.np4 += np4; a.npN++; }
+      // Cadence averages leave out coasting, as riders expect.
+      if (cad != null && cad > 0) { a.cadSum += cad; a.cadN++; if (cad > a.cadMax) a.cadMax = cad; }
+    }
+    s.dist.push(this.ride.dist);
+  }
+
+  // ── what the fields read ─────────────────────────────────────────────────
+
+  live(now: number): Live {
+    const { ftp, maxHr, weightKg } = this.cfg;
+    const power = this.fresh(this.cur.power, now, FRESH_MS.power);
+    const hr = this.fresh(this.cur.hr, now, FRESH_MS.hr);
+    const cad = this.fresh(this.cur.cad, now, FRESH_MS.cad);
+    const wheel = this.fresh(this.cur.wheel, now, FRESH_MS.wheel);
+    const fix = this.lastFix && now - this.fixAt <= FRESH_MS.fix ? this.lastFix : undefined;
+    const spd = wheel ?? (fix && fix.spd != null && fix.spd >= 0 ? fix.spd : undefined);
+    const r = this.recent;
+    const hasPower = this.cur.power != null && power != null;
+    const p3 = hasPower ? mean(r.pw, 3) ?? power : undefined;
+    const np = normPower(this.ride);
+    const intensity = np != null && ftp > 0 ? np / ftp : undefined;
+    const last = this.laps[this.laps.length - 1];
+    let vam: number | undefined;
+    if (this.vamRing.length >= 20 && this.moving) {
+      const d = this.vamRing[this.vamRing.length - 1] - this.vamRing[0];
+      vam = d > 0.5 ? (d / (this.vamRing.length - 1)) * 3600 : 0;
+    }
+    const on = this.state !== 'idle';
+    return {
+      state: this.state, moving: this.moving,
+      power, p3, p5: hasPower ? mean(r.pw, 5) : undefined, p10: hasPower ? mean(r.pw, 10) : undefined, p30: hasPower ? mean(r.pw, 30) : undefined,
+      pAvg: avgPower(this.ride), pMax: this.ride.pwN ? this.ride.pwMax : undefined, np,
+      intensity, pctFtp: p3 != null && ftp > 0 ? (p3 / ftp) * 100 : undefined, pZone: powerZone(p3, ftp),
+      wkg: p3 != null && weightKg > 0 ? p3 / weightKg : undefined, kj: this.ride.pwN ? this.ride.kj : undefined,
+      load: np != null && intensity != null && ftp > 0 ? (this.ride.movSecs * np * intensity) / (ftp * 3600) * 100 : undefined,
+      lapP: avgPower(this.lap), lapNp: normPower(this.lap), lapPMax: this.lap.pwN ? this.lap.pwMax : undefined, lastLapP: last ? avgPower(last) : undefined,
+      balance: this.fresh(this.cur.balance, now, FRESH_MS.power),
+      hr, hrAvg: avgHr(this.ride), hrMax: this.ride.hrN ? this.ride.hrMax : undefined, hrPct: hr != null && maxHr > 0 ? (hr / maxHr) * 100 : undefined, hrZone: hrZone(hr, maxHr), lapHr: avgHr(this.lap),
+      spd, spdAvg: avgSpeed(this.ride), spdMax: this.ride.spdMax > 0 ? this.ride.spdMax : undefined, lapSpd: avgSpeed(this.lap),
+      cad, cadAvg: avgCad(this.ride), cadMax: this.ride.cadN ? this.ride.cadMax : undefined, lapCad: avgCad(this.lap),
+      dist: this.ride.dist, lapDist: this.lap.dist, movSecs: this.ride.movSecs,
+      elapsed: on ? Math.max(0, Math.round((now - this.startMs) / 1000)) : 0, lapSecs: this.lap.movSecs, lapN: this.laps.length + 1,
+      alt: this.alt, asc: this.ride.asc, desc: this.ride.desc, grade: this.grade, vam,
+      heading: fix && fix.crs != null && fix.crs >= 0 && (spd ?? 0) > 1 ? fix.crs : undefined,
+      kcal: this.ride.pwN ? this.ride.kj : undefined, gpsAcc: fix?.acc, lat: fix?.lat, lon: fix?.lon,
+    };
+  }
+}
+
+/** What is kept of a finished ride. */
+export interface RideSummary {
+  secs: number; movSecs: number; dist: number; asc: number; desc: number;
+  pAvg?: number; pMax?: number; np?: number; intensity?: number; load?: number; kj?: number;
+  hrAvg?: number; hrMax?: number; cadAvg?: number; spdAvg?: number; spdMax?: number; ftp: number;
+}
+export interface RideRecord { id: string; start: number; summary: RideSummary; laps: Totals[]; samples: Samples; name?: string }
+
+export function summarise(rec: Recorder): RideSummary {
+  const a = rec.ride, { ftp } = rec.cfg;
+  const np = normPower(a);
+  const intensity = np != null && ftp > 0 ? np / ftp : undefined;
+  const n = rec.samples.t.length;
+  return {
+    secs: n ? rec.samples.t[n - 1] : 0, movSecs: a.movSecs, dist: a.dist, asc: a.asc, desc: a.desc,
+    pAvg: avgPower(a), pMax: a.pwN ? a.pwMax : undefined, np, intensity,
+    load: np != null && intensity != null ? (a.movSecs * np * intensity) / (ftp * 3600) * 100 : undefined, kj: a.pwN ? a.kj : undefined,
+    hrAvg: avgHr(a), hrMax: a.hrN ? a.hrMax : undefined, cadAvg: avgCad(a), spdAvg: avgSpeed(a), spdMax: a.spdMax || undefined, ftp,
+  };
+}
+
+export function toRecord(rec: Recorder): RideRecord {
+  const laps = rec.state === 'idle' ? rec.laps : [...rec.laps, rec.lap];
+  return { id: `ride-${rec.startMs}`, start: rec.startMs, summary: summarise(rec), laps, samples: rec.samples };
+}

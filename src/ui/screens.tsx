@@ -18,6 +18,8 @@ const useHub = () => { const [, redraw] = useState(0); useEffect(() => hub.subsc
 
 export type Go = (to: 'ride' | 'sensors' | 'pages' | 'profiles' | 'history' | 'settings' | 'help') => void;
 
+/** Values tried on the older radar's setting: the mode numbers its light uses on ANT+ (0 off, 4 to 7), their neighbours, and the newer radar's mode codes. */
+const TRIALS = [0, 1, 2, 3, 4, 5, 6, 7, 0x11, 0x12, 0x13, 0x14, 0x1f];
 const KIND_WORD: Record<string, string> = { power: 'Power', hr: 'Heart rate', cadence: 'Cadence', speed: 'Speed', radar: 'Radar', light: 'Light', garmin: 'Garmin' };
 const clock12 = (d: Date) => `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`;
 
@@ -140,6 +142,12 @@ export function Sensors({ back }: { back: () => void }) {
             </div>
             {light && s.connected ? <div class="seg wrap">{modes.map((m) => <button class={light.mode === m.mode ? 'on' : ''} onClick={() => hub.setLight(s.id, m.mode)}>{m.name}</button>)}</div> : null}
             {light && s.connected && light.kind === 'tail' ? <div class="mute">Tail light control is experimental: tell me if a button does something other than it says.</div> : null}
+            {s.connected && hub.hasTrial(s.id) ? (
+              <>
+                <div class="mute">Light trial. Nobody has published how this radar's light is told its mode, so these buttons try values on the one setting it lets an app change. Tap one, watch the light for a few seconds, and tell me what each did. It last read: <b>{hub.trial.get(s.id) ?? 'not yet'}</b>. To undo anything, switch the radar off and on.</div>
+                <div class="seg wrap">{TRIALS.map((v) => <button onClick={() => hub.tryRadarSetting(s.id, v)}>{v.toString(16).toUpperCase().padStart(2, '0')}</button>)}</div>
+              </>
+            ) : null}
             <div class="device-acts">
               <button class="link" onClick={() => void hub.inspect(logged === s.id ? undefined : s.id)}>{logged === s.id ? 'Stop the device log' : 'Record a device log'}</button>
               <button class="link danger" onClick={() => void hub.forgetSensor(s.id)}>Forget</button>

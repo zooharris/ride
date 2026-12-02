@@ -106,6 +106,8 @@ export const TAIL_MODES: LightMode[] = [{ mode: 0x1f, name: 'Off' }, { mode: 0x1
 export const RADAR_SERVICE = '6a4e3200-667b-11e3-949a-0800200c9a66';
 export const RADAR_STREAM = '6a4e3203-667b-11e3-949a-0800200c9a66';
 export const RADAR_FULL = '6a4e3204-667b-11e3-949a-0800200c9a66';
+/** On the older radar only: one place that can be read and written, of unknown purpose. */
+export const RADAR_SETTING = '6a4e3205-667b-11e3-949a-0800200c9a66';
 export const LIGHT_SERVICE = '71261000-3692-ae93-e711-472ba41689c9';
 export const LIGHT_MODE = '71261001-3692-ae93-e711-472ba41689c9';
 

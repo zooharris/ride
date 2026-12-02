@@ -7,7 +7,7 @@ import { loadSettings, saveSettings, switchProfile, withProfiles, type Settings 
 import { SensorDecoder } from './sources/decode';
 import { fromBase64, isNative, native, toBase64, type FoundSensor, type NativeEvent } from './sources/native';
 import { BATTERY, BATTERY_SERVICE, CONTROL, CONTROL_IO, CONTROL_STATE, G, cameraLightCommand, openCameraLight, openRadar, tailLightCommand, type Link } from './sources/garmin';
-import { LIGHT_MODE, LIGHT_SERVICE, RADAR_FULL, RADAR_SERVICE, RADAR_STREAM, RadarDecoder, RadarFull, TAIL_MODES, VUE_MODES, isLightList, lightMode, sortModes, type LightMode, type Vehicle } from './sources/radar';
+import { LIGHT_MODE, LIGHT_SERVICE, RADAR_FULL, RADAR_SERVICE, RADAR_SETTING, RADAR_STREAM, RadarDecoder, RadarFull, TAIL_MODES, VUE_MODES, isLightList, lightMode, sortModes, type LightMode, type Vehicle } from './sources/radar';
 import { PracticeRide } from './sources/sim';
 import { clearLive, saveLive, saveRide } from './store/db';
 
@@ -45,6 +45,8 @@ export class Hub {
   private session = new Map<string, number>();
   private places = new Map<string, string[]>();
   private tailSaid = new Map<string, number>();
+  /** A trial, for the older Varia radar: what its one changeable setting last read as, by device id. Nobody has published what it is. */
+  trial = new Map<string, string>();
   private wasBehind = false;
   private audio?: AudioContext;
   charging = false;
@@ -215,6 +217,7 @@ export class Hub {
         }
         return;
       }
+      if (e.c === RADAR_SETTING) { this.trial.set(e.id, Array.from(bytes, (x) => x.toString(16).padStart(2, '0')).join(' ')); return; }
       // Anything else a Garmin or Trek device says is part of an exchange, not a sensor's reading.
       if (e.c.startsWith('6a4e') || e.c.startsWith('7126') || (e.s ?? '') === '180a') return;
     }
@@ -270,6 +273,12 @@ export class Hub {
       : { service: CONTROL, characteristic: CONTROL_IO, data: toBase64(l.kind === 'camera' ? cameraLightCommand(mode) : tailLightCommand(mode)) };
     void native?.btWrite({ id, ...send }).catch(() => undefined);
     this.tell();
+  }
+
+  /** Whether a held device has the older radar's one changeable setting, and a trial write of one value to it (read back a moment later). */
+  hasTrial(id: string): boolean { return (this.places.get(id) ?? []).includes(RADAR_SETTING) && !this.lights.has(id); }
+  tryRadarSetting(id: string, value: number): void {
+    void native?.btWrite({ id, service: RADAR_SERVICE, characteristic: RADAR_SETTING, data: toBase64(Uint8Array.from([value])), readBack: true }).catch(() => undefined);
   }
 
   /** What an exchange with one held device needs: to write, listen, read, wait, and be handed the device's answers. */

@@ -11,6 +11,7 @@ import { fetchPowerStream } from '../../sync/intervals';
 import { credentials } from '../../sync/syncService';
 import { weekStart } from '../derived';
 import { BreathZones } from './BreathZones';
+import { RampChart, rampTests } from './RampChart';
 import { C, HZC } from './look';
 import { differences, firstPair, improvement, improvementWords, nominees, pairKind, repeatGroups, sortedFor, workoutLinks, type RepeatGroup } from '../../engine/compareRides';
 import { findWorkout } from '../store';
@@ -165,6 +166,9 @@ function trend(pts: Array<[number, number]>): Array<Array<[number, number]>> {
 }
 
 function BreathPage({ L }: { L: LabData }) {
+  // The ramp test leads the page (1 Dec 2026); where no ramp test with breathing is on this device, the two strips of zones do.
+  const [noRamp, setNoRamp] = useState(() => rampTests(L).length === 0);
+  useEffect(() => { if (rampTests(L).length) setNoRamp(false); }, [L.tests.length]);
   const M = L.measures;
   const [at, setAt] = useState<number | null>(null);
   const x = (d: string) => dayN(L.from, d);
@@ -206,12 +210,12 @@ function BreathPage({ L }: { L: LabData }) {
           { name: 'Second threshold', value: val('vt2') != null ? `${Math.round(val('vt2')!)} W` : '–' },
         ]} />
       </> : null}
-      how={<><b>The two strips at the top</b> set your breathing thresholds against your zones. The upper strip is your zones as they stand in Settings. The lower is the same zones as your two breathing thresholds would set them: the first threshold as the top of zone 2, the second as the top of zone 4, the others kept in proportion. The dashed uprights are the thresholds themselves, each placed where your breathing in steady riding reaches the rate of air you set for it. A line joins each boundary to where it would go, and the table gives every figure. “Show the breathing behind this” opens the curve the placing rests on. <b>Beneath it,</b> the plots run across time. {vt1.length || vt2.length ? 'The first plot marks each test that read your breathing thresholds: the power where breathing first quickens, and the power where it runs away. ' : ''}The {vt1.length || vt2.length ? 'second' : 'first'} plot is one point for each ride with a breathing sensor: the air you breathed each minute while riding at 55 to 75% of FTP, and beneath it how many breaths a minute that took.</>}
+      how={<>{!noRamp ? <><b>Your ramp test, at the top,</b> runs across the minutes of the test. The green line is the air you breathed, smoothed over about two minutes so the rise and the bends show; the faint dots are the quarter-minute readings it is smoothed from. The grey steps are the power you rode (or, by the switch, your heart rate). Each threshold is a dot on the green line with a line dropped through the three bars beneath: a solid line for a threshold the test itself read from the bend in your breathing, a dashed one for a threshold placed where the line reaches the rate of air you have set. The bars are your zones laid along the test: as this test suggests, as set now, and as your rides suggest, so you can see in which zone each threshold lands on each. </> : null}<b>{noRamp ? 'The two strips at the top' : 'Where there is no ramp test, two strips'}</b> set your breathing thresholds against your zones. The upper strip is your zones as they stand in Settings. The lower is the same zones as your two breathing thresholds would set them: the first threshold as the top of zone 2, the second as the top of zone 4, the others kept in proportion. The dashed uprights are the thresholds themselves, each placed where your breathing in steady riding reaches the rate of air you set for it. A line joins each boundary to where it would go, and the table gives every figure. “Show the breathing behind this” opens the curve the placing rests on. <b>Beneath it,</b> the plots run across time. {vt1.length || vt2.length ? 'The first plot marks each test that read your breathing thresholds: the power where breathing first quickens, and the power where it runs away. ' : ''}The {vt1.length || vt2.length ? 'second' : 'first'} plot is one point for each ride with a breathing sensor: the air you breathed each minute while riding at 55 to 75% of FTP, and beneath it how many breaths a minute that took.</>}
       plain={<>Thresholds moving up mean you can ride harder before breathing becomes the limit. Less air for the same endurance power, over weeks, is a sign of a growing aerobic base. A ride needs five minutes at endurance power to give a point.</>}
       table={{ name: `Breathing ${L.from} to ${L.to}`, head: ['Date', 'Air at endurance power (L/min)', 'Breaths a minute', 'First threshold (W)', 'Second threshold (W)'], rows: snaps.map((k) => { const dd = addDays(L.from, k); const v = (id: string, n = 1) => M.values(id).get(dd)?.toFixed(n) ?? ''; return [dd, v('veEndurance'), v('breath'), v('vt1', 0), v('vt2', 0)]; }).reverse() }}
       question={{ id: 'fitter', ask: 'Am I getting fitter?' }}
     >
-      <BreathZones L={L} />
+      {noRamp ? <BreathZones L={L} /> : <RampChart L={L} onNone={() => setNoRamp(true)} />}
       {ve.length > 0 && ve.length < 8 && <p class="lb-note" style="margin:0">The plots below run across time and have few points yet: {plural(ve.length, 'ride')} with the strap in {periodWords(L)} held 5 minutes of steady riding at endurance power, and each gives one point. With so few, they are shown as separate dots, not joined into a line.{vt1.length + vt2.length > 0 ? ' The thresholds plot has a point only for each test that read one.' : ''}</p>}
       {(vt1.length > 0 || vt2.length > 0) && <div><h3 class="lc-sub">Both thresholds <em>each test that read them</em></h3>
         <Scope label="Breathing thresholds, each test" height={190} x0={0} x1={dayN(L.from, L.to)} xTicks={ticks} yUnit="W"

@@ -79,7 +79,7 @@ function Trend({ data, scale, colour }: { data: number[]; scale: number; colour:
 }
 
 /** A label cut to the words that matter, for a tile too narrow for the whole of it. */
-const shorten = (label: string) => label.replace('Normalized', 'Norm.').replace('Average', 'Avg').replace('Maximum', 'Max').replace(/heart rate/i, 'HR').replace('cadence', 'cad.').replace('% of max', '% max');
+const shorten = (label: string) => label.replace('Lap weighted', 'Lap wtd.').replace('Average', 'Avg').replace('Maximum', 'Max').replace(/heart rate/i, 'HR').replace('cadence', 'cad.').replace('% of max', '% max');
 
 export function Tile({ id, look, live, settings, recent, across = 1 }: { id: string | undefined; look: Look | undefined; live: Live; settings: Settings; recent: Recent; /** How many tiles share the row. */ across?: number }) {
   const compact = across >= 3;

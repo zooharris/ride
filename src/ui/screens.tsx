@@ -301,7 +301,11 @@ export function SettingsScreen({ back }: { back: () => void }) {
       <div class="cap pad"><span>Riding</span></div>
       <div class="choice">{[true, false].map((v) => <button class={s.autoPause === v ? 'on' : ''} onClick={() => hub.update({ autoPause: v })}>{v ? 'Stop the timer when I stop' : 'Timer runs until I pause'}</button>)}</div>
       {num('Wheel circumference', s.wheelMm, 'mm', (v) => hub.update({ wheelMm: Math.round(v) }), 1000, 2600, 'Only used with a wheel speed sensor. A 700 × 25c road tyre is about 2105 mm.')}
-      <p class="hint">Antogo Ride · first test build · {__BUILD__.slice(0, 10)}</p>
+      <div class="cap pad"><span>The names we use</span></div>
+      <div class="note">
+        <b>Weighted power</b> is the measure TrainingPeaks calls Normalized Power®. <b>Intensity</b> is the one it calls Intensity Factor®, and <b>Load</b> the one it calls Training Stress Score®. The arithmetic is the same; those names are trademarks of TrainingPeaks, LLC, so Antogo uses its own.
+      </div>
+      <p class="hint">Antogo Ride · test build · {__BUILD__.slice(0, 10)}</p>
     </div>
   );
 }

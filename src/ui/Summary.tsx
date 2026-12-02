@@ -75,7 +75,7 @@ export function Summary({ ride, onDone, onDelete }: { ride: RideRecord; onDone: 
   const stats: Array<[string, string, string]> = [
     ['Distance', dist(m.dist), u ? 'mi' : 'km'], ['Ride time', clockText(m.movSecs), ''], ['Climbed', alt(m.asc), u ? 'ft' : 'm'],
     ['Avg speed', spd(m.spdAvg), u ? 'mph' : 'km/h'], ['Max speed', spd(m.spdMax), u ? 'mph' : 'km/h'], ['Elapsed', clockText(m.secs), ''],
-    ['Avg power', n0(m.pAvg), 'W'], ['Norm. power', n0(m.np), 'W'], ['Intensity', m.intensity == null ? '––' : m.intensity.toFixed(2), ''],
+    ['Avg power', n0(m.pAvg), 'W'], ['Weighted power', n0(m.np), 'W'], ['Intensity', m.intensity == null ? '––' : m.intensity.toFixed(2), ''],
     ['Max power', n0(m.pMax), 'W'], ['Work', n0(m.kj), 'kJ'], ['Load', n0(m.load), ''],
     ['Avg heart', n0(m.hrAvg), 'bpm'], ['Max heart', n0(m.hrMax), 'bpm'], ['Avg cadence', n0(m.cadAvg), 'rpm'],
   ];

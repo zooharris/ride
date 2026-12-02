@@ -25,6 +25,7 @@ export interface Totals {
 const newTotals = (start: number): Totals => ({ start, secs: 0, movSecs: 0, dist: 0, pwSum: 0, pwN: 0, pwMax: 0, np4: 0, npN: 0, kj: 0, hrSum: 0, hrN: 0, hrMax: 0, cadSum: 0, cadN: 0, cadMax: 0, spdMax: 0, asc: 0, desc: 0 });
 
 export const avgPower = (a: Totals) => (a.pwN ? a.pwSum / a.pwN : undefined);
+/** Weighted power: the fourth-power mean of 30-second average power, which weights hard efforts as the body feels them. */
 export const normPower = (a: Totals) => (a.npN ? Math.pow(a.np4 / a.npN, 0.25) : undefined);
 export const avgHr = (a: Totals) => (a.hrN ? a.hrSum / a.hrN : undefined);
 export const avgCad = (a: Totals) => (a.cadN ? a.cadSum / a.cadN : undefined);

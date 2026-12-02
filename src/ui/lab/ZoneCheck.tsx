@@ -9,6 +9,7 @@ import { useMemo, useState } from 'preact/hooks';
 import { useWidth } from '../useWidth';
 import { STEADY } from '../../engine/rideDetail';
 import { EARLY_SECONDS, GAP_BEATS, LINE_MIN, NEAR_COUNT, checkBoundaries, hrOnLine, steadyLine, type SteadyPoint } from '../../engine/zoneCheck';
+import { BandAcross } from './ZoneBands';
 import { C, HZC } from './look';
 import { short } from './util';
 
@@ -31,7 +32,7 @@ export interface ZoneCheckProps {
   children?: ComponentChildren;
 }
 
-const readingWords = (r: string) => (r === 'agree' ? 'They agree' : r === 'disagree' ? 'They disagree' : r === 'beyond' ? 'Not judged: no steady riding near this power' : `Not judged: fewer than ${NEAR_COUNT} steady stretches near it`);
+const readingWords = (r: string) => (r === 'agree' ? 'They agree' : r === 'disagree' ? 'They disagree' : r === 'beyond' ? 'Not judged: no steady riding near this power' : 'Not judged: too little steady riding to draw the line');
 
 export function ZoneCheck({ points, ridingSeconds, rides, boundaries, hrTops, ftp, tests, label, building, children }: ZoneCheckProps) {
   const [ref, W] = useWidth<HTMLDivElement>(640);
@@ -51,7 +52,7 @@ export function ZoneCheck({ points, ridingSeconds, rides, boundaries, hrTops, ft
   const rules = <div class="zc-rules">
     <p><b>Steady</b> means your power, averaged over {STEADY.smooth} seconds, stays in one power zone for at least {minutes} minutes (it may stray {Math.round(STEADY.edge * 100)}% of your FTP past either edge, and a lapse of up to {STEADY.lapse} seconds is let pass).</p>
     <p><b>Settled heart rate</b> is the average from {settle} into the stretch to its end.</p>
-    <p><b>A boundary is called out</b> when the settled heart rate is more than {GAP_BEATS} beats from the boundary set, and at least {NEAR_COUNT} steady stretches lie within a tenth of its watts.</p>
+    <p><b>A boundary is called out</b> when the settled heart rate is more than {GAP_BEATS} beats from the boundary set, . With fewer than {NEAR_COUNT} steady stretches within a tenth of its watts the reading is given as tentative.</p>
     <p><b>The line</b> is drawn from stretches that begin in the first {Math.round(EARLY_SECONDS / 60)} minutes of a ride, so the upward drift of heart rate late in long rides does not tilt it.</p>
   </div>;
 
@@ -96,8 +97,8 @@ export function ZoneCheck({ points, ridingSeconds, rides, boundaries, hrTops, ft
           <div ref={ref} class="sc">
             <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Your settled heart rate against the power held, one point for each steady stretch, with your zone boundaries">
               {edges.slice(0, -1).map((lo, k) => { const hi = edges[k + 1], z = zoneAt((lo + hi) / 2); return <g key={k}>
-                <rect x={padL} width={W - padL - padR} y={Y(hi)} height={Math.max(0, Y(lo) - Y(hi))} fill={HZC[Math.min(HZC.length - 1, z)]} opacity="0.13" />
-                {Y(lo) - Y(hi) > 15 && <text class="sc-num" x={narrow ? W - padR - 5 : padL + 6} y={Y(hi) + 12} text-anchor={narrow ? 'end' : 'start'} style={`fill:${HZC[Math.min(HZC.length - 1, z)]};font-weight:600`}>Heart Z{z + 1}</text>}
+                <BandAcross left={padL} right={W - padL - padR + padL} y0={Y(lo)} y1={Y(hi)} color={HZC[Math.min(HZC.length - 1, z)]} first={k === 0} />
+                {Y(lo) - Y(hi) > 15 && <text class="sc-num" x={narrow ? W - padR - 5 : padL + 12} y={Y(hi) + 12} text-anchor={narrow ? 'end' : 'start'} style={`fill:${HZC[Math.min(HZC.length - 1, z)]};font-weight:600`}>Heart Z{z + 1}</text>}
               </g>; })}
               {top < x1 && <g><rect x={X(top)} width={Math.max(0, W - padR - X(top))} y={padT} height={H - padT - padB} fill="var(--ink-3)" opacity="0.10" />
 </g>}
@@ -150,7 +151,7 @@ export function ZoneCheck({ points, ridingSeconds, rides, boundaries, hrTops, ft
         {checks.map((c) => { const col = c.reading === 'disagree' ? C.vo2 : c.reading === 'agree' ? C.good : 'var(--ink-3)'; return <div class="zc-card" key={c.name}>
           <div class="zc-card-h"><b>{c.name}</b><span class="num">{Math.round(c.watts)} W</span></div>
           <div class="zc-card-n"><span>Your heart settles at <b class="num">{c.settles != null ? `${c.settles} bpm` : '–'}</b></span><span>Boundary set <b class="num">{Math.round(c.set)} bpm</b></span></div>
-          <div style={`color:${col};font-weight:600`}>{readingWords(c.reading)}{c.gap != null && (c.reading === 'agree' || c.reading === 'disagree') ? ` (${c.gap > 0 ? '+' : c.gap < 0 ? '−' : ''}${Math.abs(c.gap)} bpm)` : ''} <span class="zc-near">· {c.near} steady {c.near === 1 ? 'stretch' : 'stretches'} near it</span></div>
+          <div style={`color:${col};font-weight:600`}>{readingWords(c.reading)}{c.tentative ? ', tentative' : ''}{c.gap != null && (c.reading === 'agree' || c.reading === 'disagree') ? ` (${c.gap > 0 ? '+' : c.gap < 0 ? '−' : ''}${Math.abs(c.gap)} bpm)` : ''} <span class="zc-near">· {c.near} steady {c.near === 1 ? 'stretch' : 'stretches'} near it</span></div>
         </div>; })}
         <div class="zc-card"><div class="zc-card-h"><b>Zones above threshold</b><span class="num">over {Math.round(top)} W</span></div><div style="color:var(--ink-3);font-weight:600">Not judged from rides; a test is the evidence</div></div>
       </div>
@@ -160,7 +161,7 @@ export function ZoneCheck({ points, ridingSeconds, rides, boundaries, hrTops, ft
           {checks.map((c) => { const col = c.reading === 'disagree' ? C.vo2 : c.reading === 'agree' ? C.good : 'var(--ink-3)'; return <tr key={c.name}>
             <td><b>{c.name}</b></td><td class="r num">{Math.round(c.watts)} W</td><td class="r num"><b>{c.settles != null ? `${c.settles} bpm` : '–'}</b></td><td class="r num">{Math.round(c.set)} bpm</td>
             <td class="r num" style={`color:${col};font-weight:650`}>{c.gap != null ? `${c.gap > 0 ? '+' : c.gap < 0 ? '−' : ''}${Math.abs(c.gap)} bpm` : '–'}</td><td class="r num">{c.near}</td>
-            <td style={`color:${col};font-weight:600`}>{readingWords(c.reading)}</td>
+            <td style={`color:${col};font-weight:600`}>{readingWords(c.reading)}{c.tentative ? ', tentative' : ''}</td>
           </tr>; })}
           <tr><td><b>Zones above threshold</b></td><td class="r num">over {Math.round(top)} W</td><td class="r">–</td><td class="r">–</td><td class="r">–</td><td class="r">–</td><td style="color:var(--ink-3);font-weight:600">Not judged from rides; a test is the evidence</td></tr>
         </tbody>

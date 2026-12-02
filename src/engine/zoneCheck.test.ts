@@ -47,6 +47,6 @@ describe('zones judged from steady riding', () => {
     expect(steadyLine(pts.slice(0, 5))).toBeUndefined();
     expect(steadyLine(pts.slice(0, 7).map((p) => ({ ...p, watts: 150 })))).toBeUndefined();
     const sparse = checkBoundaries(pts.filter((p) => p.watts < 150 || p.watts > 250), line, [{ name: 'Top of zone 2', watts: 188, hr: 134 }]);
-    expect(sparse[0].reading).toBe('few');
+    expect(sparse[0].reading).not.toBe('few'); expect(sparse[0].tentative).toBe(true);   // judged on what there is, and said to be tentative
   });
 });

@@ -19,6 +19,12 @@ async function largeFaults(page: Page): Promise<string[]> {
     const svg = document.querySelector('.lv-svg');
     if (!svg) return out;                                              // too few readings: a list stands in for the chart
     const box = svg.getBoundingClientRect();
+    // 0. Readings in the range are drawn: something to see, and two or more joined or dotted, never a blank chart
+    //    (1 Dec 2026: weekly lines drew nothing at all, and a check of what lies outside the axes cannot see nothing).
+    const readings = Number(svg.getAttribute('data-readings') ?? 0);
+    const seen = Array.from(svg.querySelectorAll('.lv-data rect, .lv-data circle, .lv-data path')).filter((e) => { const r = e.getBoundingClientRect(); return r.width > 1.5 || r.height > 1.5; }).length;
+    if (readings > 0 && !seen) out.push(`a blank chart with readings in the range`);
+    if (readings > 1 && seen < 2 && !Array.from(svg.querySelectorAll('.lv-data path')).some((e) => e.getBoundingClientRect().width > 3)) out.push(`readings in the range and only one mark drawn`);
     const plots = Array.from(svg.querySelectorAll('.lv-plot')).map((p) => p.getBoundingClientRect());
     const L = Math.min(...plots.map((p) => p.left)), R = Math.max(...plots.map((p) => p.right));
     // 1. Everything drawn from the data sits inside the axes (a dot may overhang by its own radius).
@@ -75,16 +81,22 @@ async function pageFaults(page: Page): Promise<string[]> {
           out.push(`${el.tagName} drawn outside its chart by ${Math.round(Math.max(box.left - r.left, r.right - box.right, box.top - r.top, r.bottom - box.bottom))} px`);
       }
     }
-    // A panel's contents stay inside the panel.
-    for (const panel of Array.from(document.querySelectorAll('main .hv-side, main .lc-panel, main .lb-panel, main .hv-card'))) {
-      const pb = panel.getBoundingClientRect();
-      for (const el of Array.from(panel.querySelectorAll('b, em, span, small, p, button, li'))) {
-        const r = el.getBoundingClientRect();
-        if (!r.width || !r.height) continue;
-        let p = el.parentElement, scrolls = false;
-        for (; p && p !== panel; p = p.parentElement) { const o = getComputedStyle(p).overflowX; if (o === 'auto' || o === 'scroll') { scrolls = true; break; } }
-        if (!scrolls && (r.right > pb.right + 1.5 || r.left < pb.left - 1.5)) out.push(`outside its panel: ${el.tagName.toLowerCase()} "${(el.textContent ?? '').trim().slice(0, 30)}"`);
+    // Whatever sits in a box stays inside the box: the nearest bordered thing around it (a panel, a card, a tile),
+    // whatever it is called (1 Dec 2026: the check knew panels by name, and a row of bars in an unnamed box ran out of it).
+    for (const el of Array.from(document.querySelectorAll('main b, main em, main span, main small, main p, main button, main li, main i, main a, main svg, main td, main th'))) {
+      const r = el.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) continue;
+      const own = getComputedStyle(el);
+      if (own.visibility === 'hidden' || own.position === 'absolute' || own.position === 'fixed') continue;
+      let p = el.parentElement, box: Element | null = null, skip = false;
+      for (; p && p.tagName !== 'MAIN'; p = p.parentElement) {
+        const st = getComputedStyle(p);
+        if (st.position === 'absolute' || st.position === 'fixed' || st.overflowX === 'auto' || st.overflowX === 'scroll' || st.overflowX === 'hidden' || st.overflowX === 'clip') { skip = true; break; }
+        if (parseFloat(st.borderLeftWidth) > 0 && parseFloat(st.borderRightWidth) > 0 && st.borderLeftStyle !== 'none') { box = p; break; }
       }
+      if (skip || !box) continue;
+      const pb = box.getBoundingClientRect();
+      if (r.right > pb.right + 1.5 || r.left < pb.left - 1.5) out.push(`outside its box (${(box.className || box.tagName).toString().slice(0, 24)}): ${el.tagName.toLowerCase()} "${(el.textContent ?? '').trim().slice(0, 30)}" by ${Math.round(Math.max(r.right - pb.right, pb.left - r.left))} px`);
     }
     return [...new Set(out)].slice(0, 6);
   });
@@ -106,6 +118,8 @@ test('every measure in the Lab, opened large at every range: nothing outside its
         await page.locator(`.lb-row[data-measure="${id}"]`).click();
         await expect(page.locator('.lv-read')).toBeVisible();
         opened++;
+        // "How to read this" stands on every chart (Todd, 1 Dec 2026).
+        if (!(await page.locator('.lv button', { hasText: 'How to read this' }).count())) problems.push(`${size.w} wide, ${fam} › ${id}: no "How to read this"`);
         for (const range of ['6 wk', '3 mo', '6 mo', '1 yr', 'All']) {
           await page.getByRole('button', { name: range, exact: true }).first().click();
           for (const show of ['Together', 'Stacked']) {
@@ -116,7 +130,7 @@ test('every measure in the Lab, opened large at every range: nothing outside its
           }
         }
         // With other measures laid over it, together on one chart and stacked in lanes.
-        const chips = page.locator('[aria-label="Lay over it"] > button.chip:not([disabled])');
+        const chips = page.locator('[aria-label="Overlay"] > button.chip:not([disabled])');
         const laid = Math.min(2, await chips.count());
         for (let k = 0; k < laid; k++) await chips.nth(k).click();
         if (laid) {
@@ -153,6 +167,7 @@ test('every page built in the Lab, at every period: nothing outside its chart or
     await page.setViewportSize({ width: size.w, height: size.h });
     for (const id of LAB) {
       await go(page, `#/lab/chart/${id}`);
+      if (!(await page.locator('main button', { hasText: 'How to read this' }).count()) && !(await page.locator('main', { hasText: 'There is nothing to draw here yet' }).count())) problems.push(`${size.w} wide, ${id}: no "How to read this"`);
       const picker = page.locator('.lb-period .seg button');
       const periods = (await picker.count()) ? ['4 wk', '3 mo', '6 mo', '1 yr', 'All'] : [''];
       for (const p of periods) {
@@ -186,6 +201,17 @@ test('Have I improved?: Before, Now and Change sit in the same columns on every 
       if (p === '3 mo') expect(withFigures.length, `${w} wide: rows with figures at 3 months`).toBeGreaterThan(0);
       for (const r of withFigures) for (let i = 0; i < 3; i++) expect(Math.abs(r.v[i] - cols.heads[i]), `${w} wide, ${p}: column ${i + 1} of ${JSON.stringify(cols)}`).toBeLessThanOrEqual(1);
       for (const r of cols.rows) expect(Math.abs(r.chip - cols.rows[0].chip), `${w} wide, ${p}: the labels of ${JSON.stringify(cols)}`).toBeLessThanOrEqual(1);
+      // The power row's line of lengths ends at the row's right edge, under the label (approved 1 Dec 2026), and a
+      // length pressed is the one the figures name.
+      const under = page.locator('.hv-under .hv-mini button');
+      if (await under.count()) {
+        const ends = await page.evaluate(() => ({ line: Math.round(document.querySelector('.hv-under .hv-mini button:last-child')!.getBoundingClientRect().right), chip: Math.round(document.querySelector('button.hv-row:not(.head)')!.getBoundingClientRect().right) - 10 }));
+        expect(Math.abs(ends.line - ends.chip), `${w} wide, ${p}: the lengths end ${JSON.stringify(ends)}`).toBeLessThanOrEqual(8);
+        await under.first().click();
+        await expect(under.first()).toHaveAttribute('aria-pressed', 'true');
+        const first = (await under.first().innerText()).split(' ').slice(0, 2).join(' ');
+        await expect(page.locator('button.hv-row').first().locator('.hv-v small')).toContainText(first.startsWith('5 s') ? '5 seconds' : first.replace('min', 'minute').replace(/ s$/, ' seconds').split(' ')[0]);
+      }
     }
   }
 });

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
+import { How } from '../lab/Scope';
 import type { AppData } from '../store';
 import { findWorkout, sessionHref, setCurrentEquipment } from '../store';
 import { applyPlan, buildPlan, cancelPlan, changeSig, freshData, getActivePlan, getPlans, plannedTss, putPlan, rejectChanges, renamePlan, replan, type ActivePlan, type PlanWeekSummary } from '../planService';
@@ -117,7 +118,7 @@ export function PlanPage({ data, id, editing }: { data: AppData; id: string; edi
           <h2 style="margin-bottom:12px">Weekly load</h2>
           <div class="panel">
             <PlanTimeline weeks={weeks} goalDate={plan.goalDate} event={plan.goal.kind === 'event' ? (plan.goal.name || 'Event') : undefined} bars />
-            <p class="faint small" style="margin-top:6px">Planned training load for each week as it stands on your calendar now, colored by phase. Tap or hover over a week for its name and load.</p>
+            <How>Planned training load for each week as it stands on your calendar now, colored by phase. Tap or hover over a week for its name and load.</How>
           </div>
         </section>
       )}
@@ -126,6 +127,7 @@ export function PlanPage({ data, id, editing }: { data: AppData; id: string; edi
         <h2 style="margin-bottom:12px">Fitness</h2>
         <div class="panel">
           <FitnessChart series={series} projection={projection} events={plan.goal.kind === 'event' ? [{ date: plan.goalDate, label: 'event' }] : []} />
+          <How>The solid lines are your fitness and fatigue to today, each day’s training load averaged over about six weeks and over one. The dashed lines carry them forward as the plan would take them, every session done as written. Form is fitness minus fatigue. Hover or touch the chart to read any day.</How>
           <p class="faint small" style="margin-top:6px">
             {now != null && expected != null ? `Fitness today ${Math.round(now)}; the plan expected about ${Math.round(expected)} by now. ` : now != null ? `Fitness today ${Math.round(now)}. ` : ''}
             {projection.length ? 'The dashed line is where the plan, as built, takes it.' : 'No fitness forecast is saved for this plan; editing it, or the next re-check you accept, adds one.'}

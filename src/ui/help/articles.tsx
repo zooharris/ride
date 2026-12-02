@@ -51,6 +51,41 @@ const tap = () => (touch() ? 'Tap' : 'Click');
 const Device = () => thisDevice().replace(/^t/, 'T');
 const A = ({ to, children }: { to: string; children: ComponentChildren }) => <a href={`#/help/${to}`}>{children}</a>;
 
+/**
+ * A made-up example, said to be one: four weeks of heart-rate variability from a watch alone, and the same weeks
+ * with a ring's lower readings landing on some days. The numbers are invented to show the shape, and name no maker.
+ */
+function TwoSourcesExample() {
+  const watch = [44, 46, 43, 45, 47, 44, 46, 45, 43, 46, 48, 45, 44, 46, 47, 45, 43, 46, 44, 47, 45, 46, 44, 45, 47, 46, 44, 45];
+  const ringDays = new Set([3, 4, 9, 13, 14, 15, 20, 24, 25]);
+  const mixed = watch.map((v, i) => (ringDays.has(i) ? v - 13 : v));
+  const W = 320, H = 150, pl = 30, pr = 8, pt = 12, pb = 22, lo = 25, hi = 55;
+  const x = (i: number) => pl + (i / (watch.length - 1)) * (W - pl - pr), y = (v: number) => pt + (1 - (v - lo) / (hi - lo)) * (H - pt - pb);
+  const path = (vs: number[]) => vs.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join('');
+  const chart = (vs: number[], title: string, ring: boolean) => (
+    <figure class="h-ex">
+      <figcaption><b>{title}</b></figcaption>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={ring ? 'A line that drops sharply on nine scattered days and returns' : 'A steady line between 43 and 48'}>
+        {[30, 40, 50].map((v) => <g key={v}><line x1={pl} x2={W - pr} y1={y(v)} y2={y(v)} stroke="var(--line)" stroke-dasharray="2 3" /><text x={pl - 5} y={y(v) + 3.5} text-anchor="end" font-size="10" fill="var(--ink-3)">{v}</text></g>)}
+        <rect x={pl} y={pt} width={W - pl - pr} height={H - pt - pb} fill="none" stroke="var(--line)" />
+        <path d={path(vs)} fill="none" stroke="var(--info)" stroke-width="2" stroke-linejoin="round" />
+        {vs.map((v, i) => <circle key={i} cx={x(i)} cy={y(v)} r={ring && ringDays.has(i) ? 3.4 : 2} fill={ring && ringDays.has(i) ? 'var(--warn, #b4541f)' : 'var(--info)'} />)}
+        <text x={pl} y={H - 6} font-size="10" fill="var(--ink-3)">Week 1</text><text x={W - pr} y={H - 6} text-anchor="end" font-size="10" fill="var(--ink-3)">Week 4</text>
+      </svg>
+    </figure>
+  );
+  return (
+    <div class="h-exs">
+      <p class="small"><b>A made-up example.</b> Four weeks of heart-rate variability, in milliseconds. The rider did nothing different between the two pictures.</p>
+      <div>
+        {chart(watch, 'From the watch alone', false)}
+        {chart(mixed, 'The same weeks, with a ring’s readings arriving last on nine days', true)}
+      </div>
+      <p class="small faint">In the second picture the larger dots are the ring’s readings. They sit lower because that device reads lower, not because the rider was run down. Anything worked out from this record, such as readiness or “your normal”, would be misled the same way.</p>
+    </div>
+  );
+}
+
 export const ARTICLES: Article[] = [
   // ---- Getting started -----------------------------------------------------------------------------------------------
   {
@@ -328,7 +363,7 @@ export const ARTICLES: Article[] = [
     ),
   },
   {
-    id: 'progress', topic: 'after', title: 'Fitness over time, and the cards from Progress', summary: 'Fitness, fatigue and form, with anything laid over them. Now in the Lab.', thumb: 'progress', detail: 'progress',
+    id: 'progress', topic: 'after', title: 'Fitness over time, and the cards from Progress', summary: 'Fitness, fatigue and form, with anything overlaid on them. Now in the Lab.', thumb: 'progress', detail: 'progress',
     related: ['insights', 'numbers', 'activities'],
     body: () => (
       <>
@@ -601,6 +636,29 @@ export const ARTICLES: Article[] = [
           { title: 'Nothing changed', text: 'On a device in step, a restore replaces nothing newer. To go back on purpose, use Put everything back as it was.' },
           { title: 'I want to undo Put everything back', text: 'Use it again with a backup made just before. This is why it asks you to make one first.' },
         ]} />
+      </>
+    ),
+  },
+  {
+    id: 'two-sources', topic: 'devices', title: 'Two devices measuring the same thing', summary: 'Why a chart can jump when a watch and a ring both feed Intervals.icu, and how to stop it.',
+    related: ['connect-intervals', 'garmin-key', 'fix-intervals'],
+    body: () => (
+      <>
+        <p class="h-lead">If more than one maker's device feeds your Intervals.icu account (a watch and a ring, say), they can overwrite each other's readings there. {APP_SHORT_NAME} then charts a mixture, and the chart shows rises and falls that never happened.</p>
+        <Facts items={[
+          { title: 'One place for each reading', text: 'Intervals.icu keeps one record for each day, with one place for each reading: one for heart-rate variability, one for resting heart rate, one for sleep, and so on.' },
+          { title: 'The last to arrive wins', text: 'When two devices both send the same reading for a day, whichever sends last replaces the other. Which that is can differ from day to day.' },
+          { title: 'Devices measure differently', text: 'Two good devices can read the same night differently, each consistently. Neither is wrong, but their numbers are not on the same scale.' },
+        ]} />
+        <TwoSourcesExample />
+        <Steps>
+          <Step title="Give each reading one source">In Intervals.icu's Settings, each connected maker has its own list of the wellness readings it may send. Tick a reading for one maker only. If your watch sends heart-rate variability, untick it for the ring, or the other way round.</Step>
+          <Step title="Check the list before you connect a second device">Set its ticks first, then press Connect.</Step>
+          <Step title="Then press Sync in the app">{APP_SHORT_NAME} reads the last two weeks again each time, so days put right at Intervals.icu are put right here.</Step>
+        </Steps>
+        <Note kind="warn" title="Connecting a device again loads its whole history">When a maker is connected, or disconnected and connected again, Intervals.icu loads everything that maker holds, over whatever is there for the readings you have ticked. Untick the readings you want kept from your other device before you connect.</Note>
+        <Note title="A reading that only one device sends">Some readings come from one device only. Disconnect that device and the reading stops, and its chart shows a gap from that day. {APP_SHORT_NAME} tells you on Today when a reading that used to arrive has stopped while your others still come.</Note>
+        <Note title="Without Intervals.icu in between">{inApp() ? <>With <A to="garmin-key">a personal key from Garmin</A>, {APP_SHORT_NAME} brings a Garmin device's readings straight from Garmin, and fills in only what a day does not already have.</> : <>In the {APP_SHORT_NAME} app, <A to="garmin-key">a personal key from Garmin</A> brings a Garmin device's readings straight from Garmin, and fills in only what a day does not already have.</>}</Note>
       </>
     ),
   },

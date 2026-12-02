@@ -81,7 +81,7 @@ export function useEvidence(data: AppData): ThresholdEvidence | undefined {
 }
 
 /** The last advice of each kind, with its date and what the rider did with it (synced like other settings). */
-export interface StoredAdvice { date: string; advice: ThresholdAdvice; choice?: 'updated' | 'applied' | 'kept' }
+export interface StoredAdvice { date: string; advice: ThresholdAdvice; choice?: 'updated' | 'applied' | 'kept' | 'editing' }
 export const adviceKey = (mode: ThresholdMode) => `thresholdAdvice:${mode}`;
 export const getAdvice = (mode: ThresholdMode) => getSetting<StoredAdvice | null>(adviceKey(mode), null);
 export async function setAdviceChoice(mode: ThresholdMode, choice: StoredAdvice['choice']): Promise<void> {

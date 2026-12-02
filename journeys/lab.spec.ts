@@ -43,7 +43,7 @@ test('the Lab: families, search, a pin, a family list, and a measure opened larg
   await page.locator('.lb-row[data-measure="fitness"]').click();
   const large = page.getByRole('dialog').first();
   await expect(large).toContainText('Fitness');
-  await expect(large.getByRole('group', { name: 'Lay over it' })).toBeVisible();
+  await expect(large.getByRole('group', { name: 'Overlay' })).toBeVisible();
   await expect(page).toHaveURL(/big=fitness/);
   await looksRight(s, info, 'The Lab, a measure opened large');
   await page.keyboard.press('Escape');

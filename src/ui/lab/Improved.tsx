@@ -9,7 +9,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { workoutLinks } from '../../engine/compareRides';
-import { IMPROVED, costAt, improved, type ImprovedLine, type LineKey, type Reading } from '../../engine/improved';
+import { IMPROVED, costAt, improved, periodBefore, type ImprovedLine, type LineKey, type Reading } from '../../engine/improved';
 import { PERIOD_LABEL } from '../../engine/lab';
 import { readQuery } from '../router';
 import { fmtDate } from '../derived';
@@ -20,6 +20,7 @@ import { Figures, How, Scope, type Series } from './Scope';
 import { C } from './look';
 import type { LabData } from './useLab';
 import { dayN, plural, short } from './util';
+import { addDays } from '../../engine/load';
 
 const NAME: Record<LineKey, string> = { power: 'Power you can hold', cost: 'What the same work costs', last: 'How you last', repeat: 'The same thing, done again' };
 const CHIP: Record<Reading, string> = { up: 'Improved', same: 'Held', down: 'Slipped', mixed: 'Mixed', few: 'Not enough to say' };
@@ -44,7 +45,7 @@ function figures(l: ImprovedLine): { before: string; now: string; change: string
 /** What a line compares, in a sentence. */
 function about(l: ImprovedLine): string {
   switch (l.key) {
-    case 'power': return `The average of your ${IMPROVED.best} best rides at each length, this period against the one before.${l.at ? ` Shown: ${lengthName(l.at, true)}.` : ''}`;
+    case 'power': return `The average of your ${IMPROVED.best} best rides at each length.`;
     case 'cost': return `Your heart rate at ${l.at ? `${l.at} W` : 'the same power'}, in steady riding.`;
     case 'last': return 'Your best 20 minutes after an hour’s worth of work, as a share of your best 20 minutes before it.';
     case 'repeat': return 'Watts for each heartbeat on the workouts and rides you have repeated.';
@@ -93,7 +94,12 @@ function verdictWords(lines: ImprovedLine[]): string {
 
 export function ImprovedPage({ L }: { L: LabData }) {
   const links = useMemo(() => workoutLinks(L.data.planned), [L.data.planned]);
-  const R = useMemo(() => improved(L.rides, L.curves, links, L.from, L.to, L.earliest), [L.rides, L.curves, links, L.from, L.to, L.earliest]);
+  // A period with nothing the same length before it (the whole history, or a year on eighteen months of record) is
+  // judged in two halves, the later against the earlier, and says so (1 Dec 2026: it answered "not enough to say").
+  const start = L.from < L.earliest ? L.earliest : L.from;
+  const halved = periodBefore(L.from, L.to).to < L.earliest && dayN(start, L.to) + 1 >= 28;
+  const from = halved ? addDays(start, Math.ceil((dayN(start, L.to) + 1) / 2)) : L.from;
+  const R = useMemo(() => improved(L.rides, L.curves, links, from, L.to, L.earliest), [L.rides, L.curves, links, from, L.to, L.earliest]);
   const [ref, W] = useWidth<HTMLDivElement>(900);
   // The list with a chart beside it needs real width for five columns (30 Nov 2026: at 700 to 900 the names were
   // squeezed into a sliver). Below that it is the cards, except a phone on its side, whose short screen has its own closer-set list.
@@ -101,13 +107,17 @@ export function ImprovedPage({ L }: { L: LabData }) {
   const wide = W >= 860 || (sideways && W >= 560);
   const asked = readQuery().get('ride');
   const [openKey, setOpen] = useState<LineKey | null>(asked ? 'repeat' : null);
+  // The length the power line is showing (approved 1 Dec 2026): pressed in the line of lengths or read off the chart,
+  // and the figures, the label, the chart's marker and its note all follow the one choice.
+  const [len, setLen] = useState<number | null>(null);
+  useEffect(() => setLen(null), [L.from, L.to]);
   const [repeats, setRepeats] = useState(!!asked);
   const repeatsRef = useRef<HTMLDivElement>(null);
   const showRepeats = () => { setRepeats(true); setTimeout(() => repeatsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); };
   // Beside the list a chart is always showing: the line chosen, else the first that could be judged.
   const dflt = R.lines.find((l) => l.reading !== 'few') ?? R.lines[0];
   const open = R.lines.find((l) => l.key === openKey) ?? (wide ? dflt : undefined);
-  const days = dayN(L.from, L.to) + 1;
+  const days = dayN(from, L.to) + 1;
   // With the year whenever a span leaves this year, so "Jan 17 to Nov 30" is never two different years unsaid.
   const dated = (d: string) => (R.before.from.slice(0, 4) === R.now.to.slice(0, 4) ? short(d) : fmtDate(d, { month: 'short', day: 'numeric', year: 'numeric' }));
   const span = (p: { from: string; to: string }) => `${dated(p.from)} to ${dated(p.to)}`;
@@ -118,44 +128,39 @@ export function ImprovedPage({ L }: { L: LabData }) {
     ? (!R.comparable ? (whole ? 'This period is your whole history, so there is nothing before it to compare with. Choose a shorter period at the top: 3 months sets the last three against the three before.' : 'Your history does not reach back far enough to cover the same length of time before this period. Choose a shorter period.') : L.building ? 'Your rides are still being read.' : 'There are too few like-for-like efforts in the two periods to judge. Each line says what it needs.')
     : verdictWords(R.lines);
 
-  const chip = (l: ImprovedLine) => <span class={`hv-chip ${l.reading}`}>{CHIP[l.reading]}</span>;
-  // The figure on the power line is one length's; its colour is that length's own reading, and when the lengths
-  // disagree the line says which decided its label (30 Nov 2026: "−4 W, counts beyond 10 W" sat beside "Slipped").
-  const shownTone = (l: ImprovedLine) => tone(l.key === 'power' ? l.lengths?.find((x) => x.seconds === l.at)?.reading ?? l.reading : l.reading);
-  const why = (l: ImprovedLine) => {
-    if (l.key !== 'power') return null;
-    const ls = (l.lengths ?? []).filter((x) => x.reading !== 'few');
-    const names = (r: Reading) => ls.filter((x) => x.reading === r).map((x) => lengthName(x.seconds, true));
-    const up = names('up'), down = names('down'), same = names('same');
-    if ((up.length ? 1 : 0) + (down.length ? 1 : 0) + (same.length ? 1 : 0) < 2) return null;
-    const parts = [up.length ? `improved at ${list(up)}` : '', down.length ? `slipped at ${list(down)}` : '', same.length ? `held at ${list(same)}` : ''].filter(Boolean);
-    const words = parts.join('; ');
-    return <span class="hv-why">{words[0].toUpperCase() + words.slice(1)}.</span>;
-  };
+  const lenOf = (l: ImprovedLine) => (l.key === 'power' ? (l.lengths ?? []).filter((x) => x.reading !== 'few').find((x) => x.seconds === (len ?? l.at)) : undefined);
+  /** The power line as its chosen length reads: that length's figures and its own label. */
+  const shown = (l: ImprovedLine): ImprovedLine => { const x = lenOf(l); return x ? { ...l, at: x.seconds, before: x.before, now: x.now, change: x.change, beyond: x.beyond, reading: x.reading } : l; };
+  const chip = (l0: ImprovedLine) => { const l = shown(l0); return <span class={`hv-chip ${l.reading}`}>{CHIP[l.reading]}</span>; };
+  // The figure on the power line is one length's; its colour is that length's own reading. The chips beneath say
+  // each length's change, which is what decides the label (30 Nov 2026: "−4 W, counts beyond 10 W" sat beside "Slipped").
+  const shownTone = (l: ImprovedLine) => tone(shown(l).reading);
   const mini = (l: ImprovedLine) => l.key === 'power' && l.lengths?.some((x) => x.reading !== 'few') ? (
-    <div class="hv-mini">{l.lengths.filter((x) => x.reading !== 'few').map((x) => <span key={x.seconds}>{lengthName(x.seconds)} <b style={x.reading === 'same' ? '' : `color:${tone(x.reading)}`}>{x.reading === 'same' ? 'same' : `${x.change! > 0 ? '+' : '−'}${Math.round(Math.abs(x.change!))}${wide ? ' W' : ''}`}</b></span>)}</div>
+    <div class="hv-mini" role="group" aria-label="The length shown">{l.lengths.filter((x) => x.reading !== 'few').map((x) => <button key={x.seconds} type="button" class={x.seconds === (len ?? l.at) ? 'on' : ''} aria-pressed={x.seconds === (len ?? l.at)} onClick={() => { setLen(x.seconds); if (wide) setOpen('power'); }}>{lengthName(x.seconds)} <b style={x.reading === 'same' ? '' : `color:${tone(x.reading)}`}>{x.reading === 'same' ? 'same' : `${x.change! > 0 ? '+' : '−'}${Math.round(Math.abs(x.change!))} W`}</b></button>)}</div>
   ) : null;
-  const detail = (l: ImprovedLine) => <Detail L={L} line={l} R={R} onRepeats={showRepeats} />;
+  const detail = (l: ImprovedLine) => <Detail L={L} line={l} R={R} onRepeats={showRepeats} len={lenOf(l)?.seconds ?? null} onLen={setLen} />;
+  const under = (l: ImprovedLine) => `${about(l).replace(/\.$/, '')} · ${rests(l, R.comparable)}`;
 
   const board = (
     <div class="hv-list" role="list">
       <div class="hv-row head" aria-hidden="true"><span /><b>Before</b><b>Now</b><b>Change</b><span /></div>
-      {R.lines.map((l) => { const f = figures(l); return (
-        <button key={l.key} role="listitem" class={`hv-row${open?.key === l.key ? ' on' : ''}`} aria-pressed={open?.key === l.key} onClick={() => setOpen(l.key)}>
-          <span class={`hv-n${f ? '' : ' all'}`}>{NAME[l.key]}<small>{about(l)}</small>{mini(l)}{why(l)}<em>{rests(l, R.comparable)}</em></span>
-          {f ? <><span class="hv-v"><b class="num">{f.before}</b></span><span class="hv-v"><b class="num">{f.now}</b></span><span class="hv-v"><b class="num" style={`color:${shownTone(l)}`}>{f.change}</b><small>counts beyond {f.beyond}</small></span></> : null}
+      {R.lines.map((l) => { const f = figures(shown(l)), on = open?.key === l.key, m = mini(l), x = lenOf(l); return (<>
+        <button key={l.key} role="listitem" class={`hv-row${on ? ' on' : ''}${m ? ' has' : ''}`} aria-pressed={on} onClick={() => setOpen(l.key)}>
+          <span class={`hv-n${f ? '' : ' all'}`}>{NAME[l.key]}{f ? <small>{under(l)}</small> : <><small>{about(l)}</small><em>{rests(l, R.comparable)}</em></>}</span>
+          {f ? <><span class="hv-v"><b class="num">{f.before}</b></span><span class="hv-v"><b class="num">{f.now}</b></span><span class="hv-v"><b class="num" style={`color:${shownTone(l)}`}>{f.change}</b><small>{x ? `${lengthName(x.seconds, true)} · ` : ''}counts beyond {f.beyond}</small></span></> : null}
           <span class="hv-c">{chip(l)}</span>
-        </button>); })}
+        </button>
+        {m && <div key={`${l.key}-lengths`} class={`hv-under${on ? ' on' : ''}`}>{m}</div>}
+      </>); })}
     </div>
   );
   const cards = (
     <div class="hv-cards">
-      {R.lines.map((l) => { const f = figures(l), on = openKey === l.key; return (
+      {R.lines.map((l) => { const f = figures(shown(l)), on = openKey === l.key; return (
         <div key={l.key} class={`hv-card${on ? ' on' : ''}`}>
           <div class="hv-top"><b>{NAME[l.key]}</b>{chip(l)}</div>
           <p class="hv-sub">{about(l)}</p>
           {f && <div class="hv-nums"><b class="num">{f.before}</b><i>→</i><b class="num">{f.now}</b><em style={`color:${shownTone(l)}`}>{f.change}</em></div>}
-          {why(l) && <p class="hv-cb">{why(l)}</p>}
           <p class="hv-cb">{f ? `counts beyond ${f.beyond} · ` : ''}{rests(l, R.comparable)}</p>
           {mini(l)}
           {on && <div class="hv-in">{detail(l)}</div>}
@@ -167,7 +172,7 @@ export function ImprovedPage({ L }: { L: LabData }) {
   return (
     <div class="lc">
       <div class="lc-deep hv" ref={ref}>
-        <p class="lc-ctx">{R.comparable ? <>{span(R.now)}, against {span(R.before)}{L.period !== 'custom' && L.period !== 'all' && L.period !== 'plan' ? ` · ${PERIOD_LABEL[L.period]} against the ${PERIOD_LABEL[L.period]} before` : ` · ${plural(days, 'day')} against the ${days} before`}</> : <>{span(R.now)}</>}</p>
+        <p class="lc-ctx">{R.comparable ? <>{span(R.now)}, against {span(R.before)}{halved ? (L.from <= L.earliest ? ' · the later half of your history against the earlier half' : ' · the later half of this period against the earlier half: your history does not reach a full period further back') : L.period !== 'custom' && L.period !== 'all' && L.period !== 'plan' ? ` · ${PERIOD_LABEL[L.period]} against the ${PERIOD_LABEL[L.period]} before` : ` · ${plural(days, 'day')} against the ${days} before`}</> : <>{span(R.now)}</>}</p>
         <p class="lc-lead"><b style={`color:${headColor}`}>{head}</b> {lead}</p>
         <How>
           The period chosen at the top is set against the same length of time just before it, on four kinds of evidence. Each line gives the figure before, the figure now and the change, in its own unit.
@@ -188,7 +193,7 @@ export function ImprovedPage({ L }: { L: LabData }) {
 }
 
 /** One line's chart and reading: beside the list on a wide screen, inside its card on an upright phone. */
-function Detail({ L, line: l, R, onRepeats }: { L: LabData; line: ImprovedLine; R: ReturnType<typeof improved>; onRepeats: () => void }) {
+function Detail({ L, line: l, R, onRepeats, len, onLen }: { L: LabData; line: ImprovedLine; R: ReturnType<typeof improved>; onRepeats: () => void; len: number | null; onLen: (s: number) => void }) {
   const [at, setAt] = useState<number | null>(null);
   const [rides, setRides] = useState(false);
   useEffect(() => { setAt(null); setRides(false); }, [l.key, L.from, L.to]);
@@ -207,14 +212,14 @@ function Detail({ L, line: l, R, onRepeats }: { L: LabData; line: ImprovedLine; 
   if (l.key === 'power') {
     const ls = (l.lengths ?? []).filter((x) => x.reading !== 'few');
     if (!ls.length) return <><p class="lb-note" style="margin:0">{`A chart appears once ${IMPROVED.best} rides with power in each period reach the same length of effort.`}</p>{links}</>;
-    const xs = ls.map((x) => x.seconds), pick = ls.find((x) => x.seconds === at) ?? ls.find((x) => x.seconds === l.at) ?? ls[ls.length - 1];
+    const xs = ls.map((x) => x.seconds), pick = ls.find((x) => x.seconds === len) ?? ls.find((x) => x.seconds === l.at) ?? ls[ls.length - 1];
     const series: Series[] = [
       { name: 'Before', kind: 'line', pts: ls.map((x) => [x.seconds, x.before!]), color: C.grey, width: 1.8 }, { name: 'Before', kind: 'dots', pts: ls.map((x) => [x.seconds, x.before!]), color: C.grey },
       { name: 'Now', kind: 'line', pts: ls.map((x) => [x.seconds, x.now!]), color: C.gold, width: 2.4 }, { name: 'Now', kind: 'dots', pts: ls.map((x) => [x.seconds, x.now!]), color: C.gold },
     ];
     return (<>
       {keys}
-      <Scope label="The power you can hold at each length, before and now" height={H} x0={Math.min(...xs) * 0.8} x1={Math.max(...xs) * 1.2} xLog xTicks={ls.map((x) => [x.seconds, lengthName(x.seconds)])} yUnit="W" series={series} snap={xs} at={pick.seconds} onAt={setAt} />
+      <Scope label="The power you can hold at each length, before and now" height={H} x0={Math.min(...xs) * 0.8} x1={Math.max(...xs) * 1.2} xLog xTicks={ls.map((x) => [x.seconds, lengthName(x.seconds)])} yUnit="W" series={series} snap={xs} at={pick.seconds} onAt={(v) => { if (v != null) onLen(v); }} />
       <div class="hv-read" aria-live="polite"><b>For {lengthName(pick.seconds, true)}: {Math.round(pick.now!)} W now, {Math.round(pick.before!)} W before.</b><span>{CHIP[pick.reading]}: a change counts beyond {Math.max(1, Math.round(pick.beyond!))} W. Drag or tap the chart to read another length.</span></div>
       {links}
     </>);

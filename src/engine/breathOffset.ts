@@ -32,26 +32,60 @@ export interface BreathAtPower { lo: number; hi: number; seconds: number; ve: nu
 export const FINE_BANDS: Array<[number, number]> = Array.from({ length: 14 }, (_, k) => [Math.round((0.45 + k * 0.05) * 100) / 100, Math.round((0.5 + k * 0.05) * 100) / 100]);
 /** Step 2c: a fine band needs this much riding in one ride to count. */
 export const FINE_BAND_FLOOR = 120;
-/** A second counts toward a band only once power has sat in that band this long (breathing lags the legs; the ramp read uses the same lag). */
+/** Breathing answers the legs about half a minute late: each second is judged by the average power of the 30 seconds to it. */
 export const STEADY_SECONDS = 30;
+/**
+ * A second is steady when that half-minute average has moved less than this share of FTP from the half-minute before.
+ * A tenth, not a twentieth (1 Dec 2026, evening): on the road the half-minute average itself wanders by more than a
+ * twentieth of FTP while a rider holds one effort, and at a twentieth a rider's real rides kept about a quarter of
+ * their riding and many rides nothing at all. A tenth still leaves out the surge, the hill's start and the easing off.
+ */
+export const STEADY_MOVE = 0.1;
+/** Breathing against heart rate: slices this many beats wide, and steady when the half-minute average heart rate has moved less than STEADY_BEATS. */
+export const HR_SLICE = 5;
+export const STEADY_BEATS = 3;
+export interface BreathAtHr { lo: number; hi: number; seconds: number; ve: number; br?: number; watts?: number }
+
+/** The average of `vals` over the STEADY_SECONDS up to each sample (by the clock, so gaps and uneven recording are honoured). */
+function trailing(time: number[], vals: number[], n: number): Float64Array {
+  const out = new Float64Array(n);
+  let sum = 0, cnt = 0, j = 0;
+  for (let i = 0; i < n; i++) {
+    const v = vals[i];
+    if (ok(v) && v >= 0) { sum += v; cnt++; }
+    while (j < i && time[i] - time[j] >= STEADY_SECONDS) { const q = vals[j]; if (ok(q) && q >= 0) { sum -= q; cnt--; } j++; }
+    out[i] = cnt > 0 && time[i] - time[j] >= STEADY_SECONDS * 0.6 ? sum / cnt : NaN;
+  }
+  return out;
+}
+/** The value of a trailing average STEADY_SECONDS before sample i. */
+function before(time: number[], avg: Float64Array, i: number, from: { k: number }): number {
+  while (from.k < i && time[i] - time[from.k + 1] >= STEADY_SECONDS) from.k++;
+  return time[i] - time[from.k] >= STEADY_SECONDS ? avg[from.k] : NaN;
+}
 
 /**
  * Step 2c (7 Nov 2026): median ventilation, breathing rate, breath size and heart rate in each 5% band of FTP,
  * after the first 10 minutes, the strap's placeholder readings left out. Breathing reaches here through
  * breathingOf, so frozen stretches are already cut. Ventilation and breath size are as the strap read them (the
  * day's offset is applied when the history is read); breathing rate needs none.
+ *
+ * Steady riding (1 Dec 2026): a second used to count only once the power of that very second had sat inside one 5%
+ * band for 30 seconds, which power on the road almost never does, so a rider's outdoor rides gave nothing at all. Now
+ * each second is placed by the average power of the half-minute to it (what the breathing is answering), and counts
+ * when that average has moved less than STEADY_MOVE of FTP from the half-minute before: riding that is holding, not
+ * surging or easing.
  */
 export function breathAtPower(time: number[], watts: number[] | undefined, ve: number[] | undefined, br: number[] | undefined, tv: number[] | undefined, hr: number[] | undefined, ftp: number): BreathAtPower[] {
   if (!watts?.length || !ve?.length || ftp <= 0) return [];
   const n = Math.min(time.length, watts.length, ve.length);
   const per = FINE_BANDS.map(() => ({ ve: [] as Array<{ v: number; w: number }>, br: [] as Array<{ v: number; w: number }>, tv: [] as Array<{ v: number; w: number }>, hr: [] as Array<{ v: number; w: number }>, s: 0 }));
-  // Steady state only: the band power has been in, and since when.
-  let inBand = -1, since = 0;
+  const avg = trailing(time, watts, n), at = { k: 0 };
   for (let i = 0; i < n; i++) {
-    const w = watts[i];
-    const k = w > 0 ? FINE_BANDS.findIndex(([lo, hi]) => w / ftp >= lo && w / ftp < hi) : -1;
-    if (k !== inBand) { inBand = k; since = time[i]; }
-    if (time[i] < SKIP_SECONDS || k < 0 || time[i] - since < STEADY_SECONDS) continue;
+    const w = avg[i], was = before(time, avg, i, at);
+    if (time[i] < SKIP_SECONDS || !(w > 0) || !isFinite(was) || Math.abs(w - was) > STEADY_MOVE * ftp) continue;
+    const k = FINE_BANDS.findIndex(([lo, hi]) => w / ftp >= lo && w / ftp < hi);
+    if (k < 0) continue;
     const v = ve[i], dt = dtAt(time, i, n);
     if (!ok(v) || v <= 0 || dt <= 0) continue;
     if (isPlaceholder(v, br?.[i], tv?.[i])) continue;
@@ -74,6 +108,40 @@ export function breathAtPower(time: number[], watts: number[] | undefined, ve: n
     const brM = weightedMedian(b.br), tvM = weightedMedian(b.tv), hrM = weightedMedian(b.hr);
     out.push({ lo, hi, seconds: Math.round(b.s), ve: r1(veM)!, ...(brM != null ? { br: r1(brM) } : {}), ...(tvM != null ? { tv: r2(tvM) } : {}), ...(hrM != null ? { hr: Math.round(hrM) } : {}) });
   });
+  return out;
+}
+
+/**
+ * Breathing against heart rate (1 Dec 2026), for the rider with no power meter and as a second view for the rider
+ * with one: median ventilation and breathing rate in each HR_SLICE of heart rate, after the first 10 minutes, while
+ * the half-minute average heart rate is holding (moved less than STEADY_BEATS from the half-minute before). Heart
+ * rate lags effort, so this is blurrier than breathing against power; steady riding only keeps the blur small.
+ */
+export function breathAtHr(time: number[], hr: number[] | undefined, ve: number[] | undefined, br: number[] | undefined, tv: number[] | undefined, watts?: number[]): BreathAtHr[] {
+  if (!hr?.length || !ve?.length) return [];
+  const n = Math.min(time.length, hr.length, ve.length);
+  const avg = trailing(time, hr, n), at = { k: 0 };
+  const per = new Map<number, { ve: Array<{ v: number; w: number }>; br: Array<{ v: number; w: number }>; w: Array<{ v: number; w: number }>; s: number }>();
+  for (let i = 0; i < n; i++) {
+    const h = avg[i], was = before(time, avg, i, at);
+    if (time[i] < SKIP_SECONDS || !(h > 0) || !isFinite(was) || Math.abs(h - was) > STEADY_BEATS) continue;
+    const v = ve[i], dt = dtAt(time, i, n);
+    if (!ok(v) || v <= 0 || dt <= 0 || isPlaceholder(v, br?.[i], tv?.[i])) continue;
+    const lo = Math.floor(h / HR_SLICE) * HR_SLICE;
+    const b = per.get(lo) ?? { ve: [], br: [], w: [], s: 0 };
+    b.s += dt; b.ve.push({ v, w: dt });
+    const r = br?.[i], p = watts?.[i];
+    if (ok(r) && r > 0) b.br.push({ v: r, w: dt });
+    if (ok(p) && p > 0) b.w.push({ v: p, w: dt });
+    per.set(lo, b);
+  }
+  const out: BreathAtHr[] = [];
+  for (const [lo, b] of [...per].sort((x, y) => x[0] - y[0])) {
+    if (b.s < FINE_BAND_FLOOR) continue;
+    const veM = weightedMedian(b.ve); if (veM == null) continue;
+    const brM = weightedMedian(b.br), wM = weightedMedian(b.w);
+    out.push({ lo, hi: lo + HR_SLICE, seconds: Math.round(b.s), ve: Math.round(veM * 10) / 10, ...(brM != null ? { br: Math.round(brM * 10) / 10 } : {}), ...(wM != null ? { watts: Math.round(wM) } : {}) });
+  }
   return out;
 }
 export interface BreathNormal { ftp: number; bands: Array<{ lo: number; hi: number; ve: number; seconds: number }>; rides: number; updated: string }

@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact';
-import { useRef, useState } from 'preact/hooks';
+import { createContext } from 'preact';
+import { useContext, useRef, useState } from 'preact/hooks';
 import { useWidth } from '../useWidth';
 import { deliver } from '../../export/deliver';
 import { safeName } from '../../export/names';
@@ -9,6 +10,16 @@ import { safeName } from '../../export/names';
  * units on both scales, fine lines, the raw signal faint behind the smoothed one, and a crosshair that reads out
  * the point under the finger. Every designed chart is drawn with it, so they all behave the same way.
  */
+/**
+ * A pressed point stays (Todd, 1 Dec 2026): the reading beside a chart used to follow the pointer and clear the moment
+ * the pointer left, so it could never be read. Now a press holds the point; the pointer still reads others while it is
+ * over a chart, and on leaving, the held point comes back. Charts on one page that share a span share the held point,
+ * and the page remembers which chart was pressed last so its reading returns after the pointer has crossed another.
+ * Pressing the held point again lets it go.
+ */
+export interface Pins { held: Map<string, number>; last?: { key: string; restore: () => void } }
+export const PinCtx = createContext<Pins | null>(null);
+
 export interface Series {
   name: string;
   kind: 'line' | 'raw' | 'bars' | 'dots' | 'step';
@@ -42,7 +53,8 @@ export interface Ribbon { pts: Array<[number, number, number]>; color: string; o
 /** A labelled, coloured strip along the top of a plot (the kinds of effort on the power curve). */
 export interface StripPart { x0: number; x1: number; label: string; color: string; /** Written when the label does not fit. */ short?: string }
 export interface Stack { xs: number[]; barW: number; parts: Array<{ name: string; color: string; vals: number[] }> }
-export interface Band { y0: number; y1: number; label?: string; color: string; axis?: 0 | 1; opacity?: number }
+/** `labelAt`: which end of the band its name sits at (the right unless a line runs through it there). */
+export interface Band { y0: number; y1: number; label?: string; color: string; axis?: 0 | 1; opacity?: number; labelAt?: 'left' | 'right' }
 export interface Rule { y?: number; x?: number; label?: string; dash?: string; color?: string; axis?: 0 | 1 }
 
 export interface ScopeProps {
@@ -86,7 +98,9 @@ export function curve(pts: Array<[number, number]>): string {
   let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
   for (let i = 0; i < pts.length - 1; i++) {
     const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
-    const c1x = p1[0] + (p2[0] - p0[0]) / 6, c2x = p2[0] - (p3[0] - p1[0]) / 6;
+    // The handles never reach past the two points they join (1 Dec 2026): with points unevenly spaced, a neighbor
+    // months away pulled a handle beyond the next point and the line doubled back on itself in a loop.
+    const c1x = Math.min(p2[0], Math.max(p1[0], p1[0] + (p2[0] - p0[0]) / 6)), c2x = Math.max(p1[0], Math.min(p2[0], p2[0] - (p3[0] - p1[0]) / 6));
     const lo = Math.min(p1[1], p2[1]), hi = Math.max(p1[1], p2[1]);
     const c1y = Math.max(lo, Math.min(hi, p1[1] + (p2[1] - p0[1]) / 6)), c2y = Math.max(lo, Math.min(hi, p2[1] - (p3[1] - p1[1]) / 6));
     d += `C${c1x.toFixed(1)},${c1y.toFixed(1)} ${c2x.toFixed(1)},${c2y.toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
@@ -163,10 +177,24 @@ export function Scope(p: ScopeProps) {
     p.onAt(best);
   };
   const at = p.at != null && p.at >= p.x0 && p.at <= p.x1 ? p.at : null;
+  const shared = useContext(PinCtx), own = useRef<Pins>({ held: new Map() }), pins = shared ?? own.current;
+  const pinKey = `${p.xLog ? 'log' : 'lin'}:${p.x0}:${p.x1}`;
+  const press = () => {
+    if (at == null || !p.onAt) return;
+    if (pins.held.get(pinKey) === at) { pins.held.delete(pinKey); if (pins.last?.key === pinKey) pins.last = undefined; }
+    else { pins.held.set(pinKey, at); const onAt = p.onAt, v = at; pins.last = { key: pinKey, restore: () => onAt(v) }; }
+    p.onPick?.(at);
+  };
+  const leave = () => {
+    const held = pins.held.get(pinKey);
+    if (held != null) { p.onAt?.(held); return; }
+    p.onAt?.(null);
+    if (pins.last && pins.last.key !== pinKey) pins.last.restore();
+  };
   return (
     <div class="sc" ref={ref}>
       <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={p.label} style="touch-action:pan-y"
-        onPointerMove={move} onPointerDown={move} onPointerLeave={(e) => { if (e.pointerType !== 'touch') p.onAt?.(null); }} onClick={() => { if (at != null) p.onPick?.(at); }}>
+        onPointerMove={move} onPointerDown={move} onPointerLeave={(e) => { if (e.pointerType !== 'touch') leave(); }} onClick={press}>
         <defs>
           <filter id={`${gid}-glow`} filterUnits="userSpaceOnUse" x="0" y="0" width={W} height={H}><feGaussianBlur stdDeviation="3.2" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
           {series.map((s, k) => s.stops && s.stops.length > 1
@@ -183,7 +211,7 @@ export function Scope(p: ScopeProps) {
         {right && p.y2Unit && <text class="sc-unit" x={padL + pw + 7} y={p.title ? padT - 8 : 10}>{p.y2Unit}</text>}
         {(p.marks ?? []).map((m, k) => <g key={`mk${k}`}><rect x={X(m.x0)} width={Math.max(1, X(m.x1) - X(m.x0))} y={padT} height={ph} fill="var(--lc-gold)" opacity="0.09" />{m.label && X(m.x1) - X(m.x0) > 14 && <text class="sc-lab" x={(X(m.x0) + X(m.x1)) / 2} y={padT + ph - 5} text-anchor="middle" style="fill:var(--lc-gold);font-weight:600">{m.label}</text>}</g>)}
         {p.mark && <rect class="sc-mark" x={X(p.mark[0])} width={Math.max(2, X(p.mark[1]) - X(p.mark[0]))} y={padT} height={ph} />}
-        {(p.bands ?? []).map((b, k) => <g key={`b${k}`}><rect x={padL} width={pw} y={Y(b.y1, b.axis)} height={Math.max(0, Y(b.y0, b.axis) - Y(b.y1, b.axis))} fill={b.color} opacity={b.opacity ?? 0.1} />{b.label && Y(b.y0, b.axis) - Y(b.y1, b.axis) > 13 && <text class="sc-lab sc-bandl" x={padL + pw - 6} y={Y(b.y1, b.axis) + 12} text-anchor="end" style={`fill:${b.color}`}>{b.label}</text>}</g>)}
+        {(p.bands ?? []).map((b, k) => <g key={`b${k}`}><rect x={padL} width={pw} y={Y(b.y1, b.axis)} height={Math.max(0, Y(b.y0, b.axis) - Y(b.y1, b.axis))} fill={b.color} opacity={b.opacity ?? 0.1} />{b.label && Y(b.y0, b.axis) - Y(b.y1, b.axis) > 13 && <text class="sc-lab sc-bandl" x={b.labelAt === 'left' ? padL + 6 : padL + pw - 6} y={Y(b.y1, b.axis) + 12} text-anchor={b.labelAt === 'left' ? 'start' : 'end'} style={`fill:${b.color}`}>{b.label}</text>}</g>)}
         {(p.ribbons ?? []).map((r, k) => { const pts = r.pts.filter(([x]) => x >= p.x0 && x <= p.x1); if (pts.length < 2) return null; const d = pts.map(([x, , hi], i) => `${i ? 'L' : 'M'}${X(x).toFixed(1)},${Y(hi, r.axis).toFixed(1)}`).join('') + [...pts].reverse().map(([x, lo]) => `L${X(x).toFixed(1)},${Y(lo, r.axis).toFixed(1)}`).join('') + 'Z'; return <path key={`rb${k}`} d={d} fill={r.color} opacity={r.opacity ?? 0.12} />; })}
         {(p.strip ?? []).map((q, k) => { const a = X(Math.max(p.x0, q.x0)), b = X(Math.min(p.x1, q.x1)); return b - a > 4 ? <g key={`st${k}`}><rect x={a + 1} width={b - a - 2} y={6} height={18} rx="4" fill={q.color} opacity="0.2" /><rect x={a + 1} width={b - a - 2} y={22} height={2} fill={q.color} />{(b - a > q.label.length * 5.6 || (q.short && b - a > q.short.length * 5.6)) && <text class="sc-strip" x={(a + b) / 2} y={18.5} text-anchor="middle" style={`fill:${q.color}`}>{b - a > q.label.length * 5.6 ? q.label : q.short}</text>}</g> : null; })}
         {p.stack && p.stack.xs.map((x, k) => {
@@ -251,7 +279,9 @@ export function ChartShell({ lead, context, tiles, children, readout, legend, ho
   question?: { id: string; ask: string };
   extra?: ComponentChildren;
 }) {
+  const pins = useRef<Pins>({ held: new Map() });
   return (
+    <PinCtx.Provider value={pins.current}>
     <div class="lc">
       <div class="lc-deep">
         {context && <p class="lc-ctx">{context}</p>}
@@ -268,6 +298,7 @@ export function ChartShell({ lead, context, tiles, children, readout, legend, ho
       {table && <Figures {...table} />}
       {question && <div class="lc-up"><a class="lb-jump" href={`#/insights/${question.id}`}>What does this mean? {question.ask}</a></div>}
     </div>
+    </PinCtx.Provider>
   );
 }
 

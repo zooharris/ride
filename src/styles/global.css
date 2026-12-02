@@ -495,6 +495,10 @@ p { margin: 0; }
 .eyebrow { font-size: 11.5px; line-height: 16px; font-weight: 500; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); margin: 0 0 4px; }
 button.eyebrow, a.eyebrow { background: none; border: 0; padding: 0; cursor: pointer; text-decoration: none; color: var(--ink-2); display: inline-block; }
 a.eyebrow:hover, button.eyebrow:hover { color: var(--accent); }
+/* The Back on every page: a real button, where the small grey line used to be. */
+.ph-back { display: inline-flex; align-items: center; gap: 2px; margin: 0 0 8px -2px; padding: 5px 12px 5px 9px; min-height: 30px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg-2); color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; line-height: 18px; text-decoration: none; cursor: pointer; white-space: nowrap; }
+.ph-back:hover { border-color: var(--accent); color: var(--accent); }
+.ph-back:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; margin-bottom: 24px; }
 .ph-title { min-width: 0; }
 .ph-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -1746,6 +1750,7 @@ body {
 .pc { display: flex; flex-direction: column; min-width: 0; min-height: 0; flex: 1; scroll-margin-top: 16px; }
 .pc-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 6px; min-height: 28px; position: relative; }
 .pc-head h2 { font-size: 15px; margin: 0; letter-spacing: 0; }
+.pc-how { font-size: 12.5px; }
 .pc-i { width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--line-2); background: transparent; color: var(--ink-3); font: italic 600 12px/1 Georgia, serif; cursor: pointer; padding: 0; flex: none; }
 .pc-i[aria-expanded="true"] { background: color-mix(in srgb, var(--accent) 13%, var(--bg-2)); color: var(--sel-ink); border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
 .pc-aside { margin-left: auto; display: flex; gap: 6px; align-items: center; }
@@ -1891,8 +1896,11 @@ body {
 .tests-list { list-style: none; margin: 8px 0 0; padding: 0; }
 .tests-list li { padding: 7px 0; border-top: 1px solid var(--line); }
 .tests-list .tl-head { font-size: 13px; font-weight: 600; }
-.tests-list .tl-head a { color: inherit; text-decoration: none; }
-.tests-list .tl-head a:hover { color: var(--accent); }
+.tests-list .tl-head { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.tests-list .tl-open { color: var(--accent); font-weight: 600; white-space: nowrap; }
+.tests-list a.tl-row { display: block; color: inherit; text-decoration: none; margin: -7px -8px; padding: 7px 8px; border-radius: 8px; }
+.tests-list a.tl-row:hover, .tests-list a.tl-row:focus-visible { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.tests-list a.tl-row:hover .tl-open { text-decoration: underline; }
 .tests-list b { font-variant-numeric: tabular-nums; }
 .rtable td, .rtable th, .mtable2 td, .mtable2 th { white-space: nowrap; }
 .rtable .r { padding-left: 6px; }
@@ -1962,6 +1970,9 @@ body.lv-open { overflow: hidden; }
 .lv-read .pr-item { display: inline-flex; gap: 5px; align-items: center; }
 .lv-svg { display: block; max-width: 100%; outline-offset: 2px; user-select: none; -webkit-user-select: none; }
 .lv-svg:focus-visible { outline: 2px solid var(--accent); }
+.lv-day { display: grid; gap: 8px; margin: 2px 0 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg-2); max-width: 640px; min-width: 0; }
+.lv-day dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, max-content); gap: 3px 16px; margin: 0; font-size: 13.5px; } .lv-day dl > div { display: contents; }
+.lv-day dt { color: var(--ink-2); min-width: 0; } .lv-day dd { margin: 0; text-align: right; } .lv-day dd small { font-weight: 400; color: var(--ink-3); } .lv-day .other dt, .lv-day .other dd { color: var(--ink-3); }
 .lv-band { display: inline-block; width: 16px; height: 10px; border-radius: 2px; background: color-mix(in srgb, var(--info) 18%, transparent); }
 .lv-few { margin: 0; padding: 18px 16px; border: 1px dashed var(--line); border-radius: 10px; color: var(--ink-2); font-size: 14px; max-width: 70ch; }
 .lv-list { display: grid; gap: 6px; margin-top: 6px; min-width: 0; } .lv-list table { border-collapse: collapse; width: 100%; max-width: 640px; font-size: 13.5px; }
@@ -3020,3 +3031,24 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
 .rcpad .rd-note p { font-size: 13.5px; }
 .rcpad .rc-act { justify-content: flex-end; }
 .rcpad .rd-effort .chip { min-height: 48px; }
+
+/* Help's made-up example of two devices feeding one record (1 Dec 2026). */
+.h-exs { margin: 14px 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg-2); display: grid; gap: 8px; min-width: 0; }
+.h-exs > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; min-width: 0; }
+.h-exs p { margin: 0; } .h-ex { margin: 0; min-width: 0; } .h-ex figcaption { font-size: 13px; margin-bottom: 4px; } .h-ex svg { display: block; width: 100%; height: auto; }
+
+/* The large view (1 Dec 2026): only the title and Close stay pinned; the description, "How to read this", the range,
+   Overlay, Mark and Show rows all scroll with the chart, so the chart is never squeezed under a stack of pinned rows. */
+.lv { display: block; overflow: auto; }
+.lv-head { position: sticky; top: 0; z-index: 3; border-bottom: 1px solid var(--line); padding-bottom: 8px; align-items: center; }
+.lv-main { overflow: visible; }
+.lv-about { padding: 8px 16px 8px; display: grid; gap: 4px; } .lv-about p { margin: 0; }
+@media (max-width: 760px) { .lv-about { padding: 8px 12px 4px; } }
+
+/* The boxes beneath a large chart (1 Dec 2026): two columns, wide then narrow, in a fixed order, each row one height. */
+.lv-panels { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: stretch; }
+.lv-panels > * { min-width: 0; display: flex; flex-direction: column; }
+.lv-p h3 em { font-style: normal; font-weight: 400; color: var(--ink-3); font-size: 12px; }
+.lv-tw { overflow-x: auto; } .lv-t .gp { border-left: 1px solid var(--line-2); padding-left: 12px; }
+.lv-end { margin-top: auto; padding-top: 6px; }
+@media (max-width: 760px) { .lv-panels { grid-template-columns: minmax(0, 1fr); } }

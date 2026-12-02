@@ -94,6 +94,7 @@ function Home({ L, answers, notShown }: { L: LabData; answers: Answer[]; notShow
     <>
       <PageHead eyebrow={fmtDate(L.t)} title="Insights" help="insights"><a class="lb-jump" href="#/lab">The Lab: every chart and measure</a></PageHead>
       <p class="in-hello">{hello} {answers.length ? (can ? `Here is what your data can answer today.` : 'It is early days: here is what Antogo will answer as your rides come in.') : 'Nothing is recorded yet.'}</p>
+      <How>Each card is one question about your training, with Antogo’s answer worked out on this device from your own rides and readings. <b>The three small bars</b> beside “Evidence” say how much stands behind the answer: more bars filled, more of your data agrees and the surer the answer. A card marked early has too little data to answer yet and says what it needs. <b>The large figure</b> is the one number the answer rests on most. <b>The small chart</b> is that measure over the last twelve weeks, to show its direction; it has no scale because only its shape matters here. Press a card to see the evidence for and against, each with the way to its full chart in the Lab.</How>
       <div class="progress in-coach"><ProgressCoach coach={L.coach} /></div>
       <div class="in-cards">
         {answers.map((a) => (
@@ -159,6 +160,7 @@ function Explain({ L, a, all }: { L: LabData; a: Answer; all: Answer[] }) {
       <p class="in-big" data-strength={a.strength}>{a.answer}</p>
       <p class="in-sure"><Meter s={a.strength} /><b>{STRENGTH_SENTENCE[a.strength]}</b> {a.why}</p>
       {a.caution && <p class="in-caution">{a.caution}</p>}
+      <How>The sentence at the top is the answer; the line under it says how sure Antogo is and why. <b>Each box below is one piece of evidence:</b> a measure from your own data, what it shows in words, and its figure. “Supporting” evidence agrees with the answer; “Contra” evidence speaks against it and is shown so you can weigh it yourself. “Thinly supported” means that piece rests on few readings; “indirect” means it bears on the question without measuring it outright. <b>The small chart</b> in a box is that measure over the last twelve weeks, for its direction only. “See the data” opens the full chart in the Lab, with its scales and every reading.</How>
       {a.strength === 'early' ? (
         <div class="in-ev-grid">
           <div class="in-ev"><div class="in-ev-k">What Antogo needs</div><p>{a.needs}</p></div>

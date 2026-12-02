@@ -16,6 +16,8 @@ export interface ZoneEffort {
   /** The zone's edges in watts (the first zone starts at 0). */
   from: number; to: number;
   efforts: SteadyEffort[];
+  /** How far the reading can be leaned on, from the number of efforts behind it (1 Dec 2026: every zone with any steady riding is judged, and says how surely). */
+  sure?: 'tentative' | 'fair' | 'firm';
   /** Their average power, and where that sits in the zone: 0 at its foot, 1 at its top. */
   watts?: number; place?: number;
   /** Where the heart settles: the average of each effort's settled heart rate. */
@@ -45,7 +47,7 @@ const pct = (sorted: number[], q: number) => { const i = (sorted.length - 1) * q
 /**
  * The rider's average steady effort in each power zone up to threshold. `powerTops` are the tops of the power zones in
  * watts, lowest first, and `hrTops` the tops of the heart-rate zones in beats; only zones whose top is at or below
- * `ftp` are judged. A zone with fewer than NEAR_COUNT efforts reads 'few'.
+ * `ftp` are judged. Every zone with a steady effort in it is judged (Todd, 1 Dec 2026: judge what there is, and say when it is tentative); only a zone with none reads 'few'.
  */
 export function zoneEfforts(all: SteadyEffort[], powerTops: number[], hrTops: number[], ftp: number): ZoneEffort[] {
   const tops = powerTops.filter((t) => t > 0 && t <= ftp * 1.001);
@@ -58,14 +60,14 @@ export function zoneEfforts(all: SteadyEffort[], powerTops: number[], hrTops: nu
     if (!efforts.length) return out;
     out.watts = efforts.reduce((t, e) => t + e.watts, 0) / efforts.length;
     out.place = (out.watts - from) / (to - from);
-    if (efforts.length < NEAR_COUNT) return out;
+    out.sure = efforts.length < NEAR_COUNT ? 'tentative' : efforts.length < NEAR_COUNT * 4 ? 'fair' : 'firm';
     const settled = efforts.map((e) => e.hr).sort((a, b) => a - b);
     out.settles = settled.reduce((t, h) => t + h, 0) / settled.length;
     out.low = pct(settled, 0.1); out.high = pct(settled, 0.9);
     const steps = STEADY_TRACE.seconds / STEADY_TRACE.step;
     for (let i = 0; i < steps; i++) {
       const at = efforts.map((e) => e.trace?.[i] ?? 0).filter((h) => h > 0).sort((a, b) => a - b);
-      if (at.length < CURVE_MIN) continue;
+      if (at.length < Math.min(CURVE_MIN, efforts.length)) continue;
       out.curve.push({ t: (i + 0.5) * STEADY_TRACE.step, hr: at.reduce((t, h) => t + h, 0) / at.length, low: pct(at, 0.1), high: pct(at, 0.9) });
     }
     // Settled: the first step from which the average stays within SETTLE_WITHIN beats of its level over the settled part.

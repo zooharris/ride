@@ -16,7 +16,7 @@ import { db } from '../data/db';
 import { fmtDate } from './derived';
 import { toast } from './Toast';
 
-const choiceWords = (a: StoredAdvice) => (a.choice === 'updated' || a.choice === 'applied' ? 'taken' : a.choice === 'kept' ? 'kept' : 'not decided');
+const choiceWords = (a: StoredAdvice) => (a.choice === 'updated' || a.choice === 'applied' ? 'taken' : a.choice === 'kept' ? 'kept' : a.choice === 'editing' ? 'put in the tables to edit; it counts once you press Save' : 'not decided');
 
 /** Ask, keep the answer, and the stored answer on mount. */
 function useAsk(mode: ThresholdMode, data?: AppData) {
@@ -92,16 +92,18 @@ export function CoachFtp({ profile, data, onChanged }: { profile: Profile; data?
 }
 
 /** "Analyse my zones", and the coach's proposed tables beside the current ones. */
-export function CoachZones({ profile, data, label = 'Analyze my zones', onEditFirst, onChanged }: { profile: Profile; data?: AppData; label?: string; onEditFirst?: (powerTops?: number[], hrTops?: number[]) => void; onChanged?: () => void }) {
+export function CoachZones({ profile, data, label = 'Analyze my zones', onEditFirst, onChanged }: { profile: Profile; data?: AppData; label?: string; onEditFirst?: (powerTops?: number[], hrTops?: number[], breathTops?: number[]) => void; onChanged?: () => void }) {
   const { stored, busy, err, ask, choose } = useAsk('zones', data);
+  // A suggestion already answered can be opened again without asking afresh (1 Dec 2026).
+  const [again, setAgain] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const a = stored?.advice as ZoneAdvice | undefined;
-  const open = !!a && !stored?.choice;
+  const open = !!a && (!stored?.choice || again);
   const nowP = ladderTops(ridePowerZones(profile), profile.ftp);
   const nowH = ladderTops(rideHrZones(profile), profile.lthr);
   const nowB = breathTopsOf(profile);
   const changed = (a?.powerTops && a.powerTops.some((t, i) => t !== nowP[i])) || (a?.hrTops && a.hrTops.some((t, i) => t !== nowH[i])) || (a?.breathTops && (!nowB || a.breathTops.some((t, i) => t !== nowB[i])));
-  const apply = async () => { setMsg(await applyZones(a?.powerTops, a?.hrTops, a?.breathTops ? { tops: a.breathTops, vt1Ve: a.breathTops[1], vt2Ve: a.breathTops[2] } : undefined)); await choose('applied'); onChanged?.(); };
+  const apply = async () => { setAgain(false); setMsg(await applyZones(a?.powerTops, a?.hrTops, a?.breathTops ? { tops: a.breathTops, vt1Ve: a.breathTops[1], vt2Ve: a.breathTops[2] } : undefined)); await choose('applied'); onChanged?.(); };
   // Each table can be taken on its own (28 Nov 2026): the three rest on different evidence, and a rider may trust one and not another.
   const [used, setUsed] = useState<string[]>([]);
   const differs = { power: !!a?.powerTops && a.powerTops.some((t, i) => t !== nowP[i]), hr: !!a?.hrTops && a.hrTops.some((t, i) => t !== nowH[i]), breath: !!a?.breathTops && (!nowB || a.breathTops.some((t, i) => t !== nowB[i])) };
@@ -118,6 +120,7 @@ export function CoachZones({ profile, data, label = 'Analyze my zones', onEditFi
         : <div class="row wrap" style="gap:8px;align-items:center;margin-top:6px">
             <button class="btn sm" onClick={() => void ask()}>{label}</button>
             {stored && !open && !msg && <span class="faint small">Last asked {fmtDate(stored.date, { month: 'long', day: 'numeric' })}: {choiceWords(stored)}.</span>}
+            {stored && a && !open && <button class="btn quiet sm" onClick={() => { setMsg(null); setAgain(true); }}>Show that suggestion again</button>}
           </div>}
       {err && <p class="small" style="color:var(--bad);margin:6px 0 0">{err}</p>}
       {a && (open || msg) && (
@@ -136,11 +139,11 @@ export function CoachZones({ profile, data, label = 'Analyze my zones', onEditFi
           {open && changed && (
             <div class="row wrap" style="gap:8px;margin-top:10px">
               <button class="btn primary" onClick={() => void apply()}>Apply all of them</button>
-              {onEditFirst ? <button class="btn" onClick={() => { onEditFirst(a.powerTops, a.hrTops); void choose('applied'); }}>Edit first</button> : <a class="btn" href="#/settings">Edit first in Settings</a>}
-              <button class="btn quiet" onClick={() => void choose(used.length ? 'applied' : 'kept')}>{used.length ? 'Done' : 'Keep my zones'}</button>
+              {onEditFirst ? <button class="btn" onClick={() => { onEditFirst(a.powerTops, a.hrTops, a.breathTops); setAgain(false); void choose('editing'); }}>Edit first</button> : <a class="btn" href="#/settings">Edit first in Settings</a>}
+              <button class="btn quiet" onClick={() => { if (again && stored?.choice) { setAgain(false); if (used.length) void choose('applied'); } else void choose(used.length ? 'applied' : 'kept'); }}>{used.length || (again && stored?.choice) ? 'Done' : 'Keep my zones'}</button>
             </div>
           )}
-          {open && !changed && <div class="row" style="margin-top:8px"><button class="btn quiet sm" onClick={() => void choose('kept')}>Done</button></div>}
+          {open && !changed && <div class="row" style="margin-top:8px"><button class="btn quiet sm" onClick={() => { if (again && stored?.choice) setAgain(false); else void choose('kept'); }}>Done</button></div>}
           {msg && <p class="small" style={`margin:8px 0 0;color:${msg.ok ? 'var(--ink-2)' : 'var(--bad)'}`}>{msg.text}</p>}
         </div>
       )}

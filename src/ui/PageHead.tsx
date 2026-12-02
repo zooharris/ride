@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import { Mark } from './Brand';
 import { Icon } from './icons';
 import { BackLink, backLabel } from './BackLink';
+import { canGoBack } from './router';
 
 /**
  * The one header every screen uses: a small line above the title (the date,
@@ -38,14 +39,18 @@ export function PageHead({ title, eyebrow, back, help, children }: {
     addEventListener('scroll', mark, { passive: true });
     return () => removeEventListener('scroll', mark);
   }, []);
+  // Every page has a Back, in the same place, whenever there is a page behind it (1 Dec 2026: only pages opened
+  // from another carried one, small and grey, and a rider sent somewhere unexpected had to find the way round again).
+  // It returns to the page left, as it was left: its open chart, period, filters and scroll.
+  const way = back ?? (canGoBack() ? { label: 'Back', href: '#/today' } : undefined);
   return (
     <header class="page-head" ref={ref}>
       <div class="ph-title">
-        {back
-          ? (back.href ? <BackLink class="eyebrow back" fallback={back.href} label={backLabel(back.label)} /> : <button class="eyebrow back" onClick={back.onClick}>‹ {backLabel(back.label)}</button>)
+        {way
+          ? (way.href ? <BackLink class="ph-back" fallback={way.href} label={backLabel(way.label)} /> : <button class="ph-back" onClick={way.onClick}>‹ {backLabel(way.label)}</button>)
           : eyebrow != null && <p class="eyebrow">{eyebrow}</p>}
         <h1>{title}</h1>
-        {back && eyebrow != null && <p class="eyebrow" style="margin-top:4px">{eyebrow}</p>}
+        {way && eyebrow != null && <p class="eyebrow" style="margin-top:4px">{eyebrow}</p>}
       </div>
       {(children || help) && <div class="ph-actions">{children}{help && <a class="icon-btn ph-help" href={`#/help?s=${help}`} aria-label="Help for this screen" title="Help for this screen"><Icon.help size={18} /></a>}</div>}
     </header>

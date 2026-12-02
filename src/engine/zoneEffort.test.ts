@@ -22,9 +22,10 @@ describe('the average steady effort in each power zone', () => {
     expect(z[2].outside).toBe(-6); expect(z[2].hrZone).toBe(2);
     expect(z[3].outside).toBe(-3);
   });
-  it('does not judge a zone with too few efforts', () => {
+  it('judges a zone on what there is, marked tentative; only a zone with nothing is left unread', () => {
     const z = zoneEfforts([effort(170, 128), effort(175, 129)], powerTops, hrTops, ftp);
-    expect(z[1].reading).toBe('few'); expect(z[1].settles).toBeUndefined(); expect(z[1].watts).toBe(172.5);
+    expect(z[1].reading).not.toBe('few'); expect(z[1].sure).toBe('tentative'); expect(z[1].settles).toBe(128.5); expect(z[1].watts).toBe(172.5);
+    expect(z[0].reading).toBe('few'); expect(z[0].sure).toBeUndefined();
   });
   it('averages the climb, and says how long the heart took to settle', () => {
     const z = zoneEfforts(Array.from({ length: 8 }, (_, i) => effort(170, 126 + i)), powerTops, hrTops, ftp)[1];

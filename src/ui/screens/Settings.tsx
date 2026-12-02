@@ -5,7 +5,7 @@ import { Fold } from '../Fold';
 import { useHasKey } from '../thresholdService';
 import { CoachFtp, CoachZones } from '../ThresholdAdvice';
 import { DAY_SHORT, dayOrder, setFirstDay, fmtDate } from '../derived';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { formatPace, parsePace } from '../../engine/run';
 import type { AppData } from '../store';
 import { notify } from '../store';
@@ -34,7 +34,7 @@ import { PageHead } from '../PageHead';
 import { getHemisphere, getSeasonChoice, getThemeChoice, setHemisphere, setSeasonChoice, setThemeChoice, type Hemisphere, type SeasonChoice, type ThemeChoice } from '../theme';
 import { activeSeason, SEASON_NAME } from '../season';
 import { breathHistory, type BreathHistory } from '../../engine/breathHistory';
-import { applyNumbers } from '../testService';
+import { applyNumbers, breathProfile } from '../testService';
 import { historyCoverage, loadHistory } from '../../sync/syncService';
 import { keepCounts, keepState, watchKeeping, type KeepState } from '../../sync/keeper';
 import { watchChangeOver, type ChangeOverState } from '../../sync/ownService';
@@ -100,6 +100,20 @@ export function Settings({ data }: { data: AppData }) {
   const [zoneTab, setZoneTab] = useState<'power' | 'hr' | 'breath'>('power');
   // Today's card opens the page at the thresholds (28 Nov 2026).
   useEffect(() => { if (readQuery().get('open') === 'thresholds') setTimeout(() => document.getElementById('thresholds')?.scrollIntoView({ block: 'start' }), 200); }, []);
+  // Zones offered by the Lab's breathing page (1 Dec 2026): put into the table for the rider to edit, never saved here.
+  const offered = useRef(false);
+  useEffect(() => {
+    if (offered.current || !p || readQuery().get('take') !== 'zones') return;
+    offered.current = true;
+    try {
+      const o = JSON.parse(sessionStorage.getItem('antogo.zoneOffer') ?? 'null') as { table?: 'power' | 'hr'; tops?: number[] } | null;
+      sessionStorage.removeItem('antogo.zoneOffer');
+      if (!o?.tops?.length || !o.tops.every((v, i) => typeof v === 'number' && v > 0 && (i === 0 || v > o.tops![i - 1]))) return;
+      setP({ ...p, ...(o.table === 'power' ? { powerZoneMode: 'abs' as const, powerZoneWatts: o.tops } : { hrZoneMode: 'abs' as const, hrZoneTops: o.tops }) });
+      setZoneTab(o.table === 'power' ? 'power' : 'hr');
+      toast({ ok: true, text: `The zones your breathing thresholds suggest are in the ${o.table === 'power' ? 'Power' : 'Heart rate'} tab below. Change any number, then press Save: nothing is saved until you do.` });
+    } catch { /* nothing offered */ }
+  }, [p]);
   const pane = (t: typeof zoneTab) => `margin-top:12px${zoneTab === t ? '' : ';display:none'}`;
 
   useEffect(() => {
@@ -132,7 +146,10 @@ export function Settings({ data }: { data: AppData }) {
   const upd = <K extends keyof Profile>(k: K, v: Profile[K]) => setP({ ...p, [k]: v });
   const [savedKey, setSavedKey] = useState('');
   const [savedAuto, setSavedAuto] = useState(false);
-  const dirty = JSON.stringify(p) !== JSON.stringify(data.profile) || claudeKey !== savedKey || coachAuto !== savedAuto || provider !== savedProvider || model !== savedModel;
+  // The page has unsaved changes when a number differs from the stored copy. The record's own bookkeeping (when each
+  // number last changed) is not a number: a round with the rider's other devices can rewrite it just after a save.
+  const bare = (q: Profile | null | undefined) => { const { changed: _c, updatedAt: _u, id: _i, ...rest } = (q ?? {}) as Profile & { changed?: unknown; updatedAt?: unknown; id?: unknown }; return JSON.stringify(rest); };
+  const dirty = bare(p) !== bare(data.profile) || claudeKey !== savedKey || coachAuto !== savedAuto || provider !== savedProvider || model !== savedModel;
   async function discard() {
     if (!await ask('Discard the changes on this page?')) return;
     setP(data.profile!); setClaudeKey(savedKey); setCoachAuto(savedAuto); setProvider(savedProvider); setModel(savedModel); setMsg(null);
@@ -367,10 +384,12 @@ export function Settings({ data }: { data: AppData }) {
           {p.vt2Ve ? <BreathEditor p={p} setP={setP} /> : <p class="faint small" style="margin:8px 0 0">The breathing zone table appears once the second threshold is set.</p>}
         </div>
 
-        {hasKey && <CoachZones profile={data.profile!} data={data} onChanged={() => void takeSaved()} onEditFirst={(pt, ht) => {
-          setP({ ...p, ...(pt ? { powerZoneMode: 'abs' as const, powerZoneWatts: pt } : {}), ...(ht ? { hrZoneMode: 'abs' as const, hrZoneTops: ht } : {}) });
-          setZoneTab(pt ? 'power' : 'hr');
-          toast({ ok: true, text: 'The suggested zones are in the Power and Heart rate tabs above. Change any number, then press Save.' });
+        {hasKey && <CoachZones profile={data.profile!} data={data} onChanged={() => void takeSaved()} onEditFirst={(pt, ht, bt) => {
+          // All three tables, breathing too (1 Dec 2026: only power and heart rate were carried over, so a rider who
+          // pressed Edit first and then Save lost the breathing thresholds the suggestion held, with the card saying "taken").
+          setP({ ...p, ...(pt ? { powerZoneMode: 'abs' as const, powerZoneWatts: pt } : {}), ...(ht ? { hrZoneMode: 'abs' as const, hrZoneTops: ht } : {}), ...breathProfile(bt ? { tops: bt, vt1Ve: bt[1], vt2Ve: bt[2] } : undefined) });
+          setZoneTab(pt ? 'power' : ht ? 'hr' : 'breath');
+          toast({ ok: true, text: `The suggested zones are in the ${[pt ? 'Power' : '', ht ? 'Heart rate' : '', bt ? 'Breathing' : ''].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' and $1')} ${[pt, ht, bt].filter(Boolean).length > 1 ? 'tabs' : 'tab'} above. Change any number, then press Save: nothing is saved until you do.` });
         }} />}
       </section>
 

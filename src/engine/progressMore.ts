@@ -17,8 +17,16 @@ const daysBetween = (a: string, b: string) => Math.round((Date.parse(b + 'T00:00
  * (FTP in watts × 3.6 is that work in kilojoules). Before and after that point: the best 5-minute and
  * 20-minute power, each window wholly on its own side. 0 where that side is too short for the effort.
  */
-export interface LateEfforts { v: number; at: number; b5?: number; a5?: number; b20?: number; a20?: number }
-export const LATE_VERSION = 1;
+export interface LateEfforts { v: number; at: number; b1?: number; a1?: number; b5?: number; a5?: number; b10?: number; a10?: number; b20?: number; a20?: number }
+/** 2 (1 Dec 2026): read at 1 and 10 minutes as well as 5 and 20, so fresh against late can be shown by length. */
+export const LATE_VERSION = 2;
+/** The lengths a ride's late efforts are read at, in seconds. */
+export const LATE_LENGTHS = [60, 300, 600, 1200] as const;
+export type LateLength = (typeof LATE_LENGTHS)[number];
+/** A ride's best before and after the late point at one length. */
+export function lateAt(l: LateEfforts | undefined, len: LateLength): [number | undefined, number | undefined] {
+  return len === 60 ? [l?.b1, l?.a1] : len === 300 ? [l?.b5, l?.a5] : len === 600 ? [l?.b10, l?.a10] : [l?.b20, l?.a20];
+}
 export function lateKj(ftp: number): number { return Math.round(ftp * 3.6); }
 
 export function lateEfforts(time: number[], watts: number[], ftp: number): LateEfforts {
@@ -49,6 +57,11 @@ export function lateEfforts(time: number[], watts: number[], ftp: number): LateE
     return Math.round(m);
   };
   const b5 = best(0, split, 300), a5 = best(split, len, 300), b20 = best(0, split, 1200), a20 = best(split, len, 1200);
+  const b1 = best(0, split, 60), a1 = best(split, len, 60), b10 = best(0, split, 600), a10 = best(split, len, 600);
+  if (b1) out.b1 = b1;
+  if (a1) out.a1 = a1;
+  if (b10) out.b10 = b10;
+  if (a10) out.a10 = a10;
   if (b5) out.b5 = b5;
   if (a5) out.a5 = a5;
   if (b20) out.b20 = b20;
@@ -59,7 +72,7 @@ export function lateEfforts(time: number[], watts: number[], ftp: number): LateE
 export interface DurabilityRide { id: string; date: string; before: number; after: number }
 export interface Durability {
   /** The effort compared, seconds. */
-  effort: 300 | 1200;
+  effort: LateLength;
   /** Rides in the range that went past the late point with the effort to spare on both sides. */
   rides: DurabilityRide[];
   /** Best before and after across the range, and the fade between them as a percentage of before. */
@@ -71,8 +84,8 @@ export interface Durability {
 }
 export const DURABILITY_MIN_RIDES = 3;
 
-export function durability(curves: Array<{ id: string; date: string; late?: LateEfforts }>, from: string, to: string, effort: 300 | 1200, prevFrom?: string): Durability {
-  const pick = (c: { late?: LateEfforts }) => (effort === 300 ? [c.late?.b5, c.late?.a5] : [c.late?.b20, c.late?.a20]);
+export function durability(curves: Array<{ id: string; date: string; late?: LateEfforts }>, from: string, to: string, effort: LateLength, prevFrom?: string): Durability {
+  const pick = (c: { late?: LateEfforts }) => lateAt(c.late, effort);
   const within = (a: string, b: string) => curves.filter((c) => c.date >= a && c.date <= b).map((c) => { const [x, y] = pick(c); return x && y ? { id: c.id, date: c.date, before: x, after: y } : null; }).filter((x): x is DurabilityRide => !!x).sort((a, b) => a.date.localeCompare(b.date));
   const summary = (rs: DurabilityRide[]) => {
     if (rs.length < DURABILITY_MIN_RIDES) return undefined;

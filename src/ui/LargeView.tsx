@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { addDays, today } from '../engine/load';
-import { fmtValue, inRange, MEASURE_GROUPS, type MeasureDef, type Measures, type Values } from '../engine/measures';
+import { fmtValue, inRange, MEASURE_GROUPS, MORNING_MEASURES, type MeasureDef, type Measures, type Values } from '../engine/measures';
 import { correlation, ends, linkWords, meanOver, MIN_PAIRED, pairUp, slid, slideWords, summary, trendLine, weekly, type Pair } from '../engine/compare';
 import { fmtDate, weekStart } from './derived';
-import { go, readQuery, replaceQuery } from './router';
+import { readQuery, replaceQuery } from './router';
 import { getSetting, setSetting } from '../data/db';
 import { deliver } from '../export/deliver';
 import { safeName } from '../export/names';
 import type { ProgressCoachState } from './ProgressCoach';
 import { useWidth } from './useWidth';
+import { How } from './lab/Scope';
 
 /**
  * A Progress chart opened large (12 Nov 2026, large charts, Part A). One measure, with up to three others laid
@@ -156,7 +157,12 @@ export function LargeView({ measures: M, target, pageFrom, pageTo, pageRange, ri
   const vals: Values[] = defs.map((d, i) => (i === 0 ? M.values(d.id) : slid(M.values(d.id), v.slides[i - 1] ?? 0, d.cadence)));
   const [pointer, setPointer] = useState<string | null>(null);
   const lastWith = useMemo(() => { const pts = inRange(vals[0], view.cadence === 'week' ? weekStart(v.from) : v.from, v.to); return pts.length ? pts[pts.length - 1][0] : v.to; }, [vals[0], v.from, v.to]);
-  const at = pointer && pointer >= v.from && pointer <= v.to ? pointer : lastWith < v.from ? v.from : lastWith;
+  // Pressing a point selects that day and stays on the chart (1 Dec 2026: it used to leave for that day's activity,
+  // which says nothing about a weighing or a night's sleep). The day's own details open beside the reading; an
+  // activity is offered as a link, and only for a measure an activity explains.
+  const [pinned, setPinned] = useState<string | null>(null);
+  const inView = (d: string | null): d is string => !!d && d >= (view.cadence === 'week' ? weekStart(v.from) : v.from) && d <= v.to;
+  const at = inView(pointer) ? pointer : inView(pinned) ? pinned : lastWith < v.from ? v.from : lastWith;
 
   // A measure read ride by ride, with only a few readings in the range, is also listed reading by reading under the
   // chart; with fewer than three and nothing laid over it, the list stands in place of the chart (30 Nov 2026).
@@ -167,16 +173,13 @@ export function LargeView({ measures: M, target, pageFrom, pageTo, pageRange, ri
   const marks = [
     { k: 'hard', label: 'Hard days', days: [...hardDays] },
     { k: 'tests', label: 'Tests', days: testDays },
-    { k: 'aside', label: 'Days set aside', days: asideDays },
+    // Offered only where it applies: on a chart showing a measure read from the morning's numbers (1 Dec 2026: it stood
+    // on "Share of riding that was easy", where it means nothing).
+    { k: 'aside', label: 'Mornings you set aside', days: defs.some((d) => MORNING_MEASURES.has(d.id)) ? asideDays : [] },
   ].filter((m) => m.days.length > 0);
   const shownMarks = marks.filter((m) => v.marks.includes(m.k));
 
-  const openDay = (d: string) => {
-    const onDay = rides.filter((r) => r.date === d);
-    if (defs.every((x) => x.cadence === 'week')) { go(`calendar?v=list&w=${weekStart(d)}`); return; }
-    if (onDay.length === 1) go(`rides/${onDay[0].id}`);
-    else if (onDay.length > 1) go(`calendar?d=${d}`);
-  };
+  const openDay = (d: string) => setPinned((cur) => (cur === d ? null : d));
 
   const [wrap, wrapW] = useWidth<HTMLDivElement>(900);
   const phone = typeof window !== 'undefined' && window.innerWidth < 760;
@@ -199,9 +202,19 @@ export function LargeView({ measures: M, target, pageFrom, pageTo, pageRange, ri
         <div class="lv-head">
           <div class="lv-title">
             <h2 id="lv-title">{view.name}</h2>
-            <p class="small muted">{view.desc}</p>
           </div>
           <button class="btn sm lv-close" onClick={onClose} aria-label={`Close ${view.name}`}>Close</button>
+        </div>
+        <div class="lv-about">
+          <p class="small muted">{view.desc}</p>
+          <How>
+            <b>How it is drawn.</b> {view.cadence === 'week' ? `One ${view.style === 'bars' ? 'bar' : 'point'} for each week, placed at the week’s first day${view.style === 'bars' ? '' : ', each joined to the next'}.` : view.style === 'dots' ? 'One dot for each reading, on the day it was taken. Days with no reading are left empty; nothing is filled in between.' : view.style === 'bars' ? 'One bar for each day.' : 'One point for each day with a reading, joined in a line. Where readings are missing for several days the line breaks, so a gap is never drawn as if it were measured.'}
+            {M.normal(view.id) ? <>{' '}<b>The shaded band</b> is your own normal: the average and usual spread of the 28 mornings before each day, the same range readiness uses. A reading outside it is unusual for you.</> : null}
+            {' '}<b>The figure above the chart</b> is the reading under your pointer or finger, or the newest in the range. Press a point to hold that day: its details open beside the reading{view.group === 'Body' ? '' : ', with the way to that day’s activity where one explains the reading'}, and the chart stays where it is.
+            {' '}<b>Range</b> chooses how far back the chart reaches. On a wide screen the strip beneath the chart moves through time; on a phone, drag the chart and pinch to zoom. <b>Overlay</b> puts another measure on the same chart, each on its own scale in its own color, so you can see whether the two move together.
+            {marks.length > 0 ? <>{' '}<b>Mark</b> draws upright marks on chosen days:{marks.some((m) => m.k === 'hard') ? ' Hard days are days whose training was hard by your own zones.' : ''}{marks.some((m) => m.k === 'tests') ? ' Tests are the days you rode a fitness test.' : ''}{marks.some((m) => m.k === 'aside') ? ' Mornings you set aside are mornings when you told Antogo, in that day’s note on Today, not to use its HRV, sleep and resting heart rate, for whatever reason: a poor or broken night, a watch that was not measuring you, or other circumstances. Those mornings’ readings are left out of this chart, of your normal range and of readiness, and the mark shows where they were.' : ''}</> : null}
+            {' '}<b>Download these numbers</b> saves what is drawn as a table.
+          </How>
         </div>
         <div class="lv-tools">
           <div class="seg range sm" role="group" aria-label="Range">
@@ -238,6 +251,7 @@ export function LargeView({ measures: M, target, pageFrom, pageTo, pageRange, ri
         <div class="lv-main">
           <div class="lv-chartcol" ref={wrap}>
             <Reading defs={defs} vals={vals} at={at} rides={rides} normal={M.normal(view.id)?.get(at)} band={!!M.normal(view.id)} />
+            {inView(pinned) && <DayPanel day={pinned} view={view} defs={defs} vals={vals} M={M} rides={rides} onClose={() => setPinned(null)} />}
             {tooFew ? <p class="lv-few">{readings.length === 0 ? `No reading of ${view.word ?? view.name.toLowerCase()} in this range.` : `${readings.length === 1 ? 'One reading' : `${readings.length} readings`} in this range: too few to draw as a chart. ${readings.length === 1 ? 'It is' : 'They are'} listed below. A longer range shows more.`}</p>
               : <Chart defs={defs} vals={vals} M={M} from={v.from} to={v.to} stacked={stacked} width={Math.max(260, wrapW)} phone={phone}
               marks={shownMarks} at={at} setPointer={setPointer} openDay={openDay}
@@ -284,14 +298,14 @@ function LayOver({ M, view, over, from, to, onChange }: { M: Measures; view: Mea
     </button>;
   };
   return (
-    <div class="lv-row" role="group" aria-label="Lay over it">
-      <span class="lv-lab">Lay over it</span>
+    <div class="lv-row" role="group" aria-label="Overlay">
+      <span class="lv-lab">Overlay</span>
       {sugg.map(chip)}
       {extra.map(chip)}
       <div class="lv-more">
         <button class={`chip sm${more ? ' on' : ''}`} aria-expanded={more} onClick={() => setMore(!more)}>More…</button>
         {more && (
-          <div class="lv-more-list panel" role="dialog" aria-label="More measures to lay over" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setMore(false); } }}>
+          <div class="lv-more-list panel" role="dialog" aria-label="More measures to overlay" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setMore(false); } }}>
             {MEASURE_GROUPS.map((g) => {
               const items = list.filter((d) => d.group === g);
               if (!items.length) return null;
@@ -332,7 +346,35 @@ function Reading({ defs, vals, at, rides, normal, band }: { defs: MeasureDef[]; 
       <b>{weekOnly ? `Week of ${short(weekStart(at))}` : longDay(at)}</b>
       {defs.map((d, i) => <span key={d.id} class="pr-item"><LineKey i={i} bars={d.style === 'bars'} />{d.name} <b>{fmtValue(d, valueAt(d, vals[i], at))}</b></span>)}
       {(normal || band) && <span class="pr-item faint"><i class="lv-band" aria-hidden="true" />{normal ? <>your normal {fmtValue(defs[0], normal[0], false)}–{fmtValue(defs[0], normal[1])}</> : 'shaded: your normal'}</span>}
-      {!weekOnly && onDay.length > 0 && <span class="pr-item faint">· {onDay.length === 1 ? onDay[0].name : `${onDay.length} activities`}</span>}
+      {!weekOnly && defs[0].group !== 'Body' && onDay.length > 0 && <span class="pr-item faint">· {onDay.length === 1 ? onDay[0].name : `${onDay.length} activities`}</span>}
+    </div>
+  );
+}
+
+/**
+ * The day pressed on the chart, in full: each measure showing, the rider's other readings of the same kind that day,
+ * and, only for a measure an activity explains (anything but a body reading), a link to that day's activities.
+ */
+function DayPanel({ day, view, defs, vals, M, rides, onClose }: { day: string; view: MeasureDef; defs: MeasureDef[]; vals: Values[]; M: Measures; rides: Array<{ id: string; date: string; name: string }>; onClose: () => void }) {
+  const week = defs.every((d) => d.cadence === 'week');
+  const body = view.group === 'Body';
+  const shown = new Set(defs.map((d) => d.id));
+  // Others of the same group with a value that day, in the order the app lists them.
+  const others = week ? [] : M.defs.filter((d) => !shown.has(d.id) && d.group === view.group && d.cadence === 'day' && M.values(d.id).get(day) != null).slice(0, 10);
+  const onDay = week ? [] : rides.filter((r) => r.date === day);
+  const normal = M.normal(view.id)?.get(day);
+  const x = valueAt(view, vals[0], day);
+  const against = normal && x != null ? (x < normal[0] ? 'below your normal' : x > normal[1] ? 'above your normal' : 'within your normal') : null;
+  return (
+    <div class="lv-day" role="group" aria-label={week ? `Week of ${short(weekStart(day))}` : longDay(day)}>
+      <div class="row between" style="gap:8px;align-items:baseline"><b>{week ? `Week of ${short(weekStart(day))}` : longDay(day)}</b><button class="btn quiet sm" onClick={onClose}>Done</button></div>
+      <dl>
+        {defs.map((d, i) => <div key={d.id}><dt>{d.name}</dt><dd><b>{fmtValue(d, valueAt(d, vals[i], day))}</b>{i === 0 && against ? <small> {against} ({fmtValue(d, normal![0], false)}–{fmtValue(d, normal![1])})</small> : null}</dd></div>)}
+        {others.map((d) => <div key={d.id} class="other"><dt>{d.name}</dt><dd>{fmtValue(d, M.values(d.id).get(day))}</dd></div>)}
+      </dl>
+      {x == null && <p class="faint small" style="margin:0">No reading of {view.word ?? view.name.toLowerCase()} {week ? 'this week' : 'that day'}.</p>}
+      {!body && onDay.length > 0 && <p class="small" style="margin:0">{onDay.length === 1 ? 'The activity that day: ' : 'The activities that day: '}{onDay.map((r, j) => <>{j ? ', ' : ''}<a href={`#/rides/${r.id}`}>{r.name}</a></>)}</p>}
+      {!body && week && <p class="small" style="margin:0"><a href={`#/calendar?v=list&w=${weekStart(day)}`}>This week on the calendar</a></p>}
     </div>
   );
 }
@@ -413,12 +455,17 @@ function Chart({ defs, vals, M, from: from0, to: to0, stacked, width, phone, mar
         return <rect key={k} x={x0} y={Math.min(y, base)} width={bw} height={Math.max(0.5, Math.abs(base - y))} fill={c} fill-opacity={i === 0 ? 0.75 : 0.22} stroke={i === 0 ? 'none' : c} stroke-width="1.2" stroke-dasharray={dash} />;
       })}</g>;
     }
-    const gapDays = d.style === 'dots' ? 10 : 3;
+    // How far apart two readings may sit and still be joined: a few days for a daily measure, and for a weekly one
+    // two weeks, so each week joins the next and one missing week is bridged (1 Dec 2026: weekly lines were held to
+    // the daily gap, so no week ever joined another and the chart drew nothing at all).
+    const gapDays = d.cadence === 'week' ? 14 : d.style === 'dots' ? 10 : 3;
     // Readings few and far between (fewer than one a week over the range) are drawn as dots alone: a line joining
     // the two that happen to fall close together, and no others, says nothing true (30 Nov 2026).
     const sparse = isSparse(d, pts.length, N);
     return <g key={d.id}>
       {!sparse && <path d={path(i, pts, gapDays)} fill="none" stroke={c} stroke-width={i === 0 ? 2.2 : 1.8} stroke-dasharray={dash} stroke-linejoin="round" opacity={d.style === 'dots' ? 0.8 : 1} />}
+      {/* A reading with no neighbor near enough to join is still drawn, as a dot: a line of one point is nothing. */}
+      {d.style !== 'dots' && pts.filter(([k], j) => (j === 0 || daysBetween(pts[j - 1][0], k) > gapDays) && (j === pts.length - 1 || daysBetween(k, pts[j + 1][0]) > gapDays)).map(([k, x]) => <circle key={k} class="lv-dot" cx={xOf(k)} cy={yOf(i, x)} r="2.4" fill={c} />)}
       {d.style === 'dots' && (sparse || N <= 400) && pts.map(([k, x]) => <circle key={k} class="lv-dot" cx={xOf(k)} cy={yOf(i, x)} r={sparse ? (pts.length > 60 ? 2.4 : 3.6) : N > 200 ? 1.6 : 2.4} fill={i === 0 ? c : 'var(--bg-2)'} stroke={c} stroke-width="1.2" />)}
     </g>;
   };
@@ -481,9 +528,9 @@ function Chart({ defs, vals, M, from: from0, to: to0, stacked, width, phone, mar
     touches.current.delete(e.pointerId);
     if (touches.current.size === 0) {
       if (g && !g.moved) {
-        // A tap reads the day; a second tap on the same day opens it.
+        // A tap selects the day and shows its details; a second tap on the same day lets it go.
         const d = dayAt(xIn(e));
-        if (lastTap.current === d) openDay(d); else { setPointer(d); lastTap.current = d; }
+        setPointer(d); lastTap.current = d; openDay(d);
       }
       gesture.current = null;
     }
@@ -495,10 +542,10 @@ function Chart({ defs, vals, M, from: from0, to: to0, stacked, width, phone, mar
     else if (e.key === 'End') { e.preventDefault(); setPointer(to); }
     else if (e.key === 'Enter') { e.preventDefault(); openDay(at); }
   };
-  const label = `${defs[0].name}${defs.length > 1 ? ` with ${defs.slice(1).map((d) => d.name.toLowerCase()).join(', ')}` : ''}, ${short(from)} to ${short(to)}. Arrow keys move a day, Enter opens it.`;
+  const label = `${defs[0].name}${defs.length > 1 ? ` with ${defs.slice(1).map((d) => d.name.toLowerCase()).join(', ')}` : ''}, ${short(from)} to ${short(to)}. Arrow keys move a day, Enter selects it.`;
 
   return (
-    <svg ref={svg} class="lv-svg" width={W} height={H} viewBox={`0 0 ${W} ${H}`} tabIndex={0} role="img" aria-label={label}
+    <svg ref={svg} class="lv-svg" data-readings={scales[0].pts.length} width={W} height={H} viewBox={`0 0 ${W} ${H}`} tabIndex={0} role="img" aria-label={label}
       onPointerMove={onMove} onPointerDown={onDown} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={(e) => { if (e.pointerType !== 'touch') setPointer(null); }}
       onClick={(e) => { if ((e as unknown as PointerEvent).pointerType === 'touch') return; const r = svg.current!.getBoundingClientRect(); openDay(dayAt(((e.clientX - r.left) / r.width) * W)); }}
       onKeyDown={onKey} style="touch-action:pan-y;cursor:pointer">
@@ -618,28 +665,31 @@ function Panels({ defs, vals, M, from, to, at, slides, cmp, setCmp, coach, card 
   const N = daysBetween(from, to) + 1;
   const prevFrom = addDays(from, -N), prevTo = addDays(from, -1);
   const yFrom = addDays(from, -365), yTo = addDays(to, -365);
-  const periods = defs.map((d, i) => ({ now: meanOver(vals[i], from, to), prev: meanOver(vals[i], prevFrom, prevTo), year: meanOver(vals[i], yFrom, yTo) }));
+  // Another time is only worth setting beside this one when history reaches it: the range before needs at least half
+  // its days inside the history (on "All" there is nothing before), and a year ago needs a range of a year or less.
+  const okPrev = addDays(prevFrom, Math.floor(N / 2)) >= M.start, okYear = N <= 366 && yTo >= M.start;
+  const periods = defs.map((d, i) => ({ now: meanOver(vals[i], from, to), prev: okPrev ? meanOver(vals[i], prevFrom, prevTo) : null, year: okYear ? meanOver(vals[i], yFrom, yTo) : null }));
   const hasPrev = periods.some((p) => p.prev != null), hasYear = periods.some((p) => p.year != null);
   return (
+    // Two rows, always the same places (approved from the mockups, 1 Dec 2026): the wide box on the left and the narrow
+    // on the right, each row one height. "Over this range" and "Against another time" are one table, The numbers, so a
+    // measure is read along one line. With nothing overlaid the second row is not needed, and the Coach takes its place.
     <div class="lv-panels">
       <section class="lv-p">
-        <h3>Over this range</h3>
-        <table class="lv-t small">
-          <thead><tr><th /><th class="r">Low</th><th class="r">High</th><th class="r">Average</th><th class="r">Change</th></tr></thead>
+        <h3>The numbers <em>this range{hasPrev || hasYear ? ', and against another time' : ''}</em></h3>
+        <div class="lv-tw"><table class="lv-t small">
+          <thead><tr><th /><th class="r">Low</th><th class="r">High</th><th class="r">Average</th><th class="r">Change</th>{hasPrev && <th class="r gp">The range before</th>}{hasYear && <th class={`r${hasPrev ? '' : ' gp'}`}>A year ago</th>}</tr></thead>
           <tbody>{defs.map((d, i) => { const s = sums[i]; return <tr key={d.id}><td><LineKey i={i} bars={d.style === 'bars'} /> {d.name}</td>
-            {s ? <><td class="r">{fmtValue(d, s.low, false)}</td><td class="r">{fmtValue(d, s.high, false)}</td><td class="r">{fmtValue(d, s.avg, false)}</td><td class="r">{s.change != null ? signed(d, s.change) : '–'}</td></> : <td class="r faint" colSpan={4}>no values</td>}
+            {s ? <><td class="r">{fmtValue(d, s.low, false)}</td><td class="r">{fmtValue(d, s.high, false)}</td><td class="r"><b>{fmtValue(d, s.avg, false)}</b></td><td class="r">{s.change != null ? signed(d, s.change) : '–'}</td></> : <td class="r faint" colSpan={4}>no values</td>}
+            {hasPrev && <td class="r gp">{fmtValue(d, periods[i].prev, false)}</td>}{hasYear && <td class={`r${hasPrev ? '' : ' gp'}`}>{fmtValue(d, periods[i].year, false)}</td>}
           </tr>; })}</tbody>
-        </table>
-        <p class="faint small lv-foot">Change compares the first {view.cadence === 'week' ? 'week' : 'seven days with a value'} of the range with the last.</p>
+        </table></div>
+        <p class="faint small lv-foot">Change compares the first {view.cadence === 'week' ? 'week' : 'seven days with a value'} of the range with the last.{hasPrev || hasYear ? ` The ${hasPrev && hasYear ? 'two right-hand columns are' : 'right-hand column is'} averages: ${hasPrev ? `the range before is the ${N} days before this range` : ''}${hasPrev && hasYear ? '; ' : ''}${hasYear ? 'a year ago is the same dates a year earlier' : ''}.` : ''}</p>
+        {(periods[0].prev != null || periods[0].year != null) && <div class="lv-row lv-end">
+          {periods[0].prev != null && <button class={`chip sm${cmp.includes('prev') ? ' on' : ''}`} aria-pressed={cmp.includes('prev')} onClick={() => setCmp(cmp.includes('prev') ? cmp.filter((c) => c !== 'prev') : [...cmp, 'prev'])}>Draw the range before</button>}
+          {periods[0].year != null && <button class={`chip sm${cmp.includes('year') ? ' on' : ''}`} aria-pressed={cmp.includes('year')} onClick={() => setCmp(cmp.includes('year') ? cmp.filter((c) => c !== 'year') : [...cmp, 'year'])}>Draw a year ago</button>}
+        </div>}
       </section>
-
-      {other && pr && (
-        <section class="lv-p">
-          <h3>Do they move together?</h3>
-          {defs.length > 2 && <div class="lv-row" style="margin-bottom:6px">{defs.slice(1).map((d, k) => <button key={d.id} class={`chip sm${k === j ? ' on' : ''}`} aria-pressed={k === j} onClick={() => setPairWith(k)}><LineKey i={k + 1} bars={d.style === 'bars'} />{d.name}</button>)}</div>}
-          <Together view={view} other={other} pairs={pr.pairs} cadence={pr.cadence} slide={slides[j] ?? 0} oi={j + 1} />
-        </section>
-      )}
 
       {other && pr && (
         <section class="lv-p">
@@ -648,18 +698,11 @@ function Panels({ defs, vals, M, from, to, at, slides, cmp, setCmp, coach, card 
         </section>
       )}
 
-      {(hasPrev || hasYear) && (
-        <section class="lv-p">
-          <h3>Against another time</h3>
-          <table class="lv-t small">
-            <thead><tr><th /><th class="r">This range</th>{hasPrev && <th class="r">The range before</th>}{hasYear && <th class="r">A year ago</th>}</tr></thead>
-            <tbody>{defs.map((d, i) => <tr key={d.id}><td><LineKey i={i} bars={d.style === 'bars'} /> {d.name}</td><td class="r">{fmtValue(d, periods[i].now, false)}</td>{hasPrev && <td class="r">{fmtValue(d, periods[i].prev, false)}</td>}{hasYear && <td class="r">{fmtValue(d, periods[i].year, false)}</td>}</tr>)}</tbody>
-          </table>
-          <p class="faint small lv-foot">Averages. The range before is the {N} days before this range; a year ago is the same dates a year earlier.</p>
-          <div class="lv-row" style="margin-top:6px">
-            {periods[0].prev != null && <button class={`chip sm${cmp.includes('prev') ? ' on' : ''}`} aria-pressed={cmp.includes('prev')} onClick={() => setCmp(cmp.includes('prev') ? cmp.filter((c) => c !== 'prev') : [...cmp, 'prev'])}>Draw the range before</button>}
-            {periods[0].year != null && <button class={`chip sm${cmp.includes('year') ? ' on' : ''}`} aria-pressed={cmp.includes('year')} onClick={() => setCmp(cmp.includes('year') ? cmp.filter((c) => c !== 'year') : [...cmp, 'year'])}>Draw a year ago</button>}
-          </div>
+      {other && pr && (
+        <section class="lv-p lv-tog">
+          <h3>Do they move together?</h3>
+          {defs.length > 2 && <div class="lv-row" style="margin-bottom:6px">{defs.slice(1).map((d, k) => <button key={d.id} class={`chip sm${k === j ? ' on' : ''}`} aria-pressed={k === j} onClick={() => setPairWith(k)}><LineKey i={k + 1} bars={d.style === 'bars'} />{d.name}</button>)}</div>}
+          <Together view={view} other={other} pairs={pr.pairs} cadence={pr.cadence} slide={slides[j] ?? 0} oi={j + 1} />
         </section>
       )}
 

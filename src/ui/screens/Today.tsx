@@ -1,4 +1,6 @@
 import { EmptyArrivals } from '../EmptyArrivals';
+import { How } from '../lab/Scope';
+import { StoppedReadings } from '../StoppedReadings';
 import { APP_SHORT_NAME } from '../../appName';
 import { inApp } from '../../shell';
 import { useEffect, useState } from 'preact/hooks';
@@ -222,6 +224,7 @@ export function Today({ data }: { data: AppData }) {
       )}
 
       <EmptyArrivals rides={data.ridesAll} today={date} />
+      <StoppedReadings wellness={data.wellness} today={date} />
       {copyWaiting && (
         <div class="panel accent" style="margin-bottom:14px">
           <b>{APP_SHORT_NAME} found its saved copy from another device</b>
@@ -356,7 +359,7 @@ export function Today({ data }: { data: AppData }) {
           <FitnessTiles series={series} />
           <FitnessChart series={series} range={range} projection={projection} events={events} />
         </div>
-        <p class="faint small" style="margin-top:8px">Hover or touch the chart to read any day. Form is fitness minus fatigue. It runs below zero while fitness is being built (the blue band), returns toward zero in a recovery week, and should sit above zero on an event day. Dashed lines carry all three forward over what is on your calendar, every session done as planned; form is the mirror of fatigue because fitness moves slowly. Tap or hover over a band or a line for more.</p>
+        <How>Hover or touch the chart to read any day. Form is fitness minus fatigue. It runs below zero while fitness is being built (the blue band), returns toward zero in a recovery week, and should sit above zero on an event day. Dashed lines carry all three forward over what is on your calendar, every session done as planned; form is the mirror of fatigue because fitness moves slowly. Tap or hover over a band or a line for more.</How>
       </section>
       </div>
       </div>
@@ -420,9 +423,9 @@ function DayNoteEditor({ date, note, hasWellness }: { date: string; note?: DayNo
       </div>
       <label class="row small" style="gap:8px;margin-top:8px;align-items:flex-start;cursor:pointer">
         <input type="checkbox" checked={bad} onChange={() => setBad(!bad)} style="margin-top:3px" />
-        <span>Today's wellness numbers are not real measurements</span>
+        <span>Set this morning's numbers aside</span>
       </label>
-      <p class="faint small" style="margin-top:6px">Ticked, today's HRV, sleep and resting heart rate are left out of readiness and out of your averages{!hasWellness ? ' (none synced for today yet; the flag will apply when they arrive)' : ''}. Tick only when the watch was not measuring you (out of sleep mode, on the nightstand). Real numbers with a reason behind them, a late glass of wine, a flight, a cold coming on, stay in: just write the note. The coach reads your notes before the numbers, the last three months of them.</p>
+      <p class="faint small" style="margin-top:6px">Ticked, this morning's HRV, sleep and resting heart rate are left out of readiness, of your normal range and of the charts{!hasWellness ? ' (none synced for today yet; they will be set aside when they arrive)' : ''}. Tick it on any morning you do not want counted, whatever the reason: a poor or broken night, a watch that was not measuring you, or other circumstances. The numbers themselves are kept, and unticking brings them back. The coach reads your notes before the numbers, the last three months of them.</p>
       <div class="row" style="gap:8px;margin-top:10px">
         <button class="btn sm primary" onClick={save} disabled={!dirty || saving}>{saving ? 'Saving…' : 'Save'}</button>
         <button class="btn sm quiet" onClick={() => { setText(note?.text ?? ''); setBad(!!note?.badWellness); if (!dirty) setOpen(false); }} disabled={saving}>{dirty ? 'Reset' : 'Close'}</button>

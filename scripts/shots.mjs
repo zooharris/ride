@@ -14,7 +14,7 @@ const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => { if (m.type() === 'error' && !/tile\.openstreetmap|ERR_/.test(m.text())) errors.push(m.text()); });
 await page.addInitScript((t) => { if (!localStorage.getItem('antogoRideSettings')) localStorage.setItem('antogoRideSettings', JSON.stringify({ theme: t, ftp: 264, maxHr: 182, welcomed: true, setupDone: true })); }, theme);
-await page.goto('http://localhost:4179/');
+await page.goto('http://localhost:4179/?nosplash');
 const shot = async (name) => { await page.waitForTimeout(400); await page.screenshot({ path: `${out}/${theme}-${name}.png` }); };
 const hold = async (locator) => { const b = await locator.boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up(); };
 await shot('01-home');
@@ -86,7 +86,7 @@ if (theme === 'night') {
   // First open, with nothing stored: the welcome and the three setup steps.
   const fresh = await (await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2 })).newPage();
   fresh.on('pageerror', (e) => errors.push(String(e)));
-  await fresh.goto('http://localhost:4179/');
+  await fresh.goto('http://localhost:4179/?nosplash');
   await fresh.getByRole('button', { name: 'Set up in a minute' }).click();
   await fresh.getByRole('button', { name: 'Continue' }).click();
   await fresh.getByRole('button', { name: 'Skip for now' }).click();

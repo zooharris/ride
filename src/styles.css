@@ -324,7 +324,7 @@ input.bad { border-color: var(--bad); }
 .seg button.on { background: var(--go); color: var(--go-ink); }
 .seg button:disabled { opacity: 0.4; }
 .gicon { flex-shrink: 0; color: var(--mute); }
-.gicon.g-power { color: var(--z4); } .gicon.g-heart { color: var(--hr); } .gicon.g-speed { color: var(--accent); } .gicon.g-climbing { color: var(--good); }
+.gicon.g-power { color: var(--z4); } .gicon.g-heart { color: var(--hr); } .gicon.g-speed { color: var(--accent); } .gicon.g-climbing { color: var(--good); } .gicon.g-radar { color: var(--go); }
 .tl .gicon { margin-right: 4px; vertical-align: -1px; }
 .tile.filled .tl .gicon { color: var(--fill-ink); }
 
@@ -438,6 +438,7 @@ button.topbar { background: none; border: 0; width: 100%; text-align: left; colo
 .radar-arcs .ring { fill: none; stroke: var(--line); stroke-width: 1; stroke-dasharray: 2 4; }
 .radar-arcs .car { fill: none; stroke: var(--warn); stroke-width: 5; stroke-linecap: round; }
 .radar-arcs .car.near { stroke: var(--z6); stroke-width: 7; }
+.radar-arcs .car.large { stroke-width: 9; } .radar-arcs .car.large.near { stroke-width: 11; }
 .radar-arcs .me-dot { fill: var(--ink); }
 .radar-glow { position: fixed; left: 0; right: 0; bottom: 0; height: 150px; pointer-events: none; z-index: 5; background: linear-gradient(0deg, color-mix(in srgb, var(--warn) 22%, transparent), transparent); }
 .radar-glow.urgent { background: linear-gradient(0deg, color-mix(in srgb, var(--z6) 34%, transparent), transparent); }
@@ -488,3 +489,33 @@ input.bare { border: 0; background: none; padding: 0; min-height: 26px; font-wei
 .hint.centre { text-align: center; }
 .edit-stage { align-self: center; border-radius: 22px; border: 2px solid var(--go); background: var(--bg); overflow: hidden; }
 .edit-stage .tile:not(.map) { outline: 1.5px dashed color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: -3px; }
+
+/* The moment of welcome on opening. Always on the night ground. */
+.splash { position: fixed; inset: 0; z-index: 200; background: #030812; color: #fff; overflow: hidden; transition: opacity .45s ease, transform .45s ease; }
+.splash.leaving { opacity: 0; transform: scale(1.04); pointer-events: none; }
+.splash-art { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sp-stars circle { animation: sp-twinkle 2.4s ease-in-out infinite alternate; }
+.sp-stars circle:nth-child(3n) { animation-delay: -.8s; } .sp-stars circle:nth-child(3n+1) { animation-delay: -1.6s; }
+.sp-dawn { animation: sp-rise 2.6s ease-out both; transform-origin: 195px 620px; }
+.sp-halo { animation: sp-fade 1.2s ease-out .2s both; }
+.sp-sweep { stroke-dasharray: 0 1; animation: sp-sweep 1.5s cubic-bezier(.3, .7, .2, 1) .25s forwards; }
+.sp-ticks { animation: sp-fade .8s ease-out .1s both; }
+.sp-road { stroke-dasharray: 1; stroke-dashoffset: 1; animation: sp-draw 1.6s ease-out .5s forwards; }
+.splash-mid { position: absolute; left: 0; right: 0; top: calc(50% - 50px); transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 12px; }
+@supports (aspect-ratio: 1) { .splash-mid { top: 44.1%; } }
+.splash-greet { font-size: 13px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: #9fb2d4; animation: sp-up .7s ease-out .5s both; }
+.splash-logo { animation: sp-logo .9s cubic-bezier(.2, .8, .2, 1) .15s both; filter: drop-shadow(0 6px 22px rgba(25, 198, 232, .35)); }
+.splash-ride { font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 600; font-size: 22px; letter-spacing: .62em; margin-right: -.62em; color: #19C6E8; animation: sp-spread 1.1s cubic-bezier(.2, .8, .2, 1) .55s both; }
+.splash-foot { position: absolute; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom, 0px) + 46px); display: flex; flex-direction: column; align-items: center; gap: 16px; font-size: 17px; font-weight: 600; animation: sp-up .8s ease-out 1s both; }
+.splash-foot i { width: 120px; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, .16); overflow: hidden; position: relative; }
+.splash-foot i::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #19C6E8, #FF9636); transform-origin: left; animation: sp-load 2.3s ease-in-out .2s both; }
+@keyframes sp-twinkle { from { opacity: .25; } to { opacity: .95; } }
+@keyframes sp-rise { from { opacity: 0; transform: scaleY(.5); } to { opacity: 1; transform: none; } }
+@keyframes sp-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sp-sweep { to { stroke-dasharray: .75 1; } }
+@keyframes sp-draw { to { stroke-dashoffset: 0; } }
+@keyframes sp-up { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes sp-logo { from { opacity: 0; transform: scale(.82); } to { opacity: 1; transform: none; } }
+@keyframes sp-spread { from { opacity: 0; letter-spacing: .1em; margin-right: -.1em; } to { opacity: 1; letter-spacing: .62em; margin-right: -.62em; } }
+@keyframes sp-load { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) { .splash *, .splash { animation-duration: .01s !important; animation-delay: 0s !important; } }

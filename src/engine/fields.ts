@@ -12,8 +12,8 @@ export const LOOK_HINTS: Record<Look, string> = {
   zonebar: 'A marker along the zones', bars: 'Five minutes as bars in zone colours', trend: 'The last five minutes', bar: 'Now against your average',
 };
 
-export type Family = 'Power' | 'Heart rate' | 'Speed' | 'Cadence' | 'Distance and time' | 'Climbing' | 'Laps' | 'Other';
-export const FAMILIES: Family[] = ['Power', 'Heart rate', 'Speed', 'Cadence', 'Distance and time', 'Climbing', 'Laps', 'Other'];
+export type Family = 'Power' | 'Heart rate' | 'Speed' | 'Cadence' | 'Distance and time' | 'Climbing' | 'Laps' | 'Radar' | 'Other';
+export const FAMILIES: Family[] = ['Power', 'Heart rate', 'Speed', 'Cadence', 'Distance and time', 'Climbing', 'Laps', 'Radar', 'Other'];
 
 export interface FieldDef {
   id: string; label: string; family: Family;
@@ -129,6 +129,12 @@ export const FIELDS: FieldDef[] = [
   { ...speed('lastLapSpd', 'Last lap speed', (l) => l.lastLapSpd), family: 'Laps', also: ['Speed'], short: 'Last lap average' },
   { ...cadence('lapCad', 'Lap cadence', (l) => l.lapCad), also: ['Cadence'], short: 'Lap average' },
   { ...cadence('lastLapCad', 'Last lap cadence', (l) => l.lastLapCad), family: 'Laps', also: ['Cadence'], short: 'Last lap average' },
+
+  // From a rear radar. Empty when none is connected.
+  { ...plain('rdEta', 'Seconds to the nearest vehicle', 'Radar', () => 's', (l) => l.rdEta), short: 'Seconds until it reaches you' },
+  { ...plain('rdCount', 'Vehicles behind', 'Radar', none, (l) => l.rdCount), short: 'Vehicles behind' },
+  { ...plain('rdDist', 'Distance to the nearest vehicle', 'Radar', (s) => (s.units === 'imperial' ? 'yd' : 'm'), (l, s) => mul(l.rdDist, s.units === 'imperial' ? 1.0936 : 1)), short: 'Distance to the nearest' },
+  { ...plain('rdClosing', 'Closing speed', 'Radar', (s) => (s.units === 'imperial' ? 'mph' : 'km/h'), (l, s) => mul(l.rdClosing != null ? Math.max(0, l.rdClosing) : undefined, speedK(s))), short: 'How fast it is gaining' },
 
   plain('kcal', 'Calories', 'Other', () => 'kcal', (l) => l.kcal),
   { ...plain('heading', 'Heading', 'Other', none, (l) => l.heading, (v) => ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(v / 45) % 8]), looks: ['number', 'compass'] },

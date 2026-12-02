@@ -4,6 +4,8 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 export type NativeEvent =
   | { t: number; k: 'ble'; id: string; c: string; d: string; s?: string }
   | { t: number; k: 'kinds'; id: string; kinds: string[] }
+  /** Everything a held device offers has been found; c lists the places it has. */
+  | { t: number; k: 'ready'; id: string; c: string[] }
   | { t: number; k: 'gatt'; id: string; s: string; c: string; p: string }
   | { t: number; k: 'link'; id: string; on: boolean; name?: string }
   | { t: number; k: 'loc'; lat: number; lon: number; acc: number; alt?: number; vacc?: number; spd?: number; crs?: number }
@@ -17,7 +19,9 @@ export interface RideNative {
   btStopScan(): Promise<void>;
   btUse(o: { id: string }): Promise<{ state: string; known?: boolean }>;
   btDrop(o: { id: string }): Promise<void>;
-  btWrite(o: { id: string; service: string; characteristic: string; data: string }): Promise<void>;
+  btWrite(o: { id: string; service: string; characteristic: string; data: string; noReply?: boolean; readBack?: boolean }): Promise<void>;
+  btNotify(o: { id: string; service: string; characteristic: string; on?: boolean }): Promise<void>;
+  btRead(o: { id: string; service: string; characteristic: string }): Promise<void>;
   btInspect(o: { id: string; on: boolean; keep?: boolean }): Promise<void>;
   locStart(): Promise<{ allowed: 'allowed' | 'denied' | 'restricted' | 'notAsked' }>;
   locStop(): Promise<void>;

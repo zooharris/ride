@@ -90,6 +90,8 @@ public class RideNativePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "btDrop", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "btWrite", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "btInspect", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "btNotify", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "btRead", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "locStart", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "locStop", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "riding", returnType: CAPPluginReturnPromise),
@@ -145,6 +147,8 @@ public class RideNativePlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func btDrop(_ call: CAPPluginCall) { onMain { self.bluetooth.drop(call) } }
     @objc func btWrite(_ call: CAPPluginCall) { onMain { self.bluetooth.write(call) } }
     @objc func btInspect(_ call: CAPPluginCall) { onMain { self.bluetooth.inspect(call) } }
+    @objc func btNotify(_ call: CAPPluginCall) { onMain { self.bluetooth.listen(call) } }
+    @objc func btRead(_ call: CAPPluginCall) { onMain { self.bluetooth.read(call) } }
 
     @objc func locStart(_ call: CAPPluginCall) { onMain { self.place.start(call) } }
     @objc func locStop(_ call: CAPPluginCall) { onMain { self.place.stop(); call.resolve() } }
@@ -245,7 +249,15 @@ final class RideBluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDeleg
     /// Bontrager RT lights, as described in public notes: one place that holds, and sets, the light's mode.
     private static let lightService = CBUUID(string: "71261000-3692-AE93-E711-472BA41689C9")
     private static let battService = CBUUID(string: "180F")
-    private static let services: [CBUUID] = [heartService, powerService, speedService, radarService, lightService]
+    /// Garmin's own control and set-up services, on the Varia radar and camera light. The pages drive these themselves.
+    private static let controlService = CBUUID(string: "6A4E2F00-667B-11E3-949A-0800200C9A66")
+    private static let setupService = CBUUID(string: "6A4E2800-667B-11E3-949A-0800200C9A66")
+    /// What a Varia camera light announces; it names none of its services in its announcement.
+    private static let garminAdvert = CBUUID(string: "FE1F")
+    private static let services: [CBUUID] = [heartService, powerService, speedService, radarService, lightService, garminAdvert]
+    private static let infoService = CBUUID(string: "180A")
+    /// How many services of a device are still being looked through; when none are, the pages are told it is ready.
+    private var pending: [UUID: Int] = [:]
     /// What is listened to in each service.
     private static let measurement: [CBUUID: CBUUID] = [
         heartService: CBUUID(string: "2A37"),
@@ -255,7 +267,7 @@ final class RideBluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDeleg
         lightService: CBUUID(string: "71261001-3692-AE93-E711-472BA41689C9"),
         battService: CBUUID(string: "2A19"),
     ]
-    private static let kind: [CBUUID: String] = [heartService: "hr", powerService: "power", speedService: "speed", radarService: "radar", lightService: "light"]
+    private static let kind: [CBUUID: String] = [heartService: "hr", powerService: "power", speedService: "speed", radarService: "radar", lightService: "light", controlService: "garmin", garminAdvert: "garmin"]
     /// Devices being inspected for the device log: everything they offer is listed, read and listened to.
     private var inspecting: Set<UUID> = []
     /// A search for everything nearby, not only the devices known to be sensors.
@@ -423,19 +435,35 @@ final class RideBluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDeleg
     }
 
     func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
-        let all = inspecting.contains(peripheral.identifier)
+        let id = peripheral.identifier
+        let all = inspecting.contains(id)
         var kinds: [String] = []
+        var asked = 0
+        let garmin = RideBluetooth.isGarmin(peripheral)
         for svc in peripheral.services ?? [] {
             if let k = RideBluetooth.kind[svc.uuid] { kinds.append(k) }
-            if all { peripheral.discoverCharacteristics(nil, for: svc) }
-            else if let m = RideBluetooth.measurement[svc.uuid] { peripheral.discoverCharacteristics([m], for: svc) }
+            // A light's whole service is read (it lists its own modes there), and Garmin's two are opened for the pages to use.
+            let whole = all || svc.uuid == RideBluetooth.lightService || svc.uuid == RideBluetooth.controlService || svc.uuid == RideBluetooth.setupService || svc.uuid == RideBluetooth.radarService || (garmin && svc.uuid == RideBluetooth.infoService)
+            if whole { peripheral.discoverCharacteristics(nil, for: svc); asked += 1 }
+            else if let m = RideBluetooth.measurement[svc.uuid] { peripheral.discoverCharacteristics([m], for: svc); asked += 1 }
         }
+        pending[id] = asked
+        if asked == 0 { queue.put(["t": RideQueue.nowMs(), "k": "ready", "id": id.uuidString, "c": [String]()]) }
         // What the device turned out to be, now that it has said what it offers.
-        queue.put(["t": RideQueue.nowMs(), "k": "kinds", "id": peripheral.identifier.uuidString, "kinds": kinds])
+        queue.put(["t": RideQueue.nowMs(), "k": "kinds", "id": id.uuidString, "kinds": kinds])
     }
 
     func peripheral(_ peripheral: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: Error?) {
         let id = peripheral.identifier
+        defer {
+            let left = (pending[id] ?? 1) - 1
+            pending[id] = left
+            if left == 0 {
+                // Everything the device offers has been found: the pages are told what there is, and take it from there.
+                let all = (peripheral.services ?? []).flatMap { $0.characteristics ?? [] }.map { $0.uuid.uuidString.lowercased() }
+                queue.put(["t": RideQueue.nowMs(), "k": "ready", "id": id.uuidString, "c": all])
+            }
+        }
         if inspecting.contains(id) {
             for c in service.characteristics ?? [] {
                 var props: [String] = []
@@ -450,23 +478,57 @@ final class RideBluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDeleg
             }
             return
         }
+        // A Garmin radar or camera light is left alone here, battery and all: the pages listen, read and write in the
+        // order those devices need. (Listening to such a radar's plain stream first would keep it from offering the fuller one.)
+        if RideBluetooth.isGarmin(peripheral) { return }
+        if service.uuid == RideBluetooth.lightService {
+            // A Trek light lists its own modes, each in a place of its own; all are read, and the mode in use is listened to.
+            for c in service.characteristics ?? [] {
+                if c.uuid == RideBluetooth.measurement[service.uuid], c.properties.contains(.notify) { peripheral.setNotifyValue(true, for: c) }
+                if c.properties.contains(.read) { peripheral.readValue(for: c) }
+            }
+            return
+        }
         guard let m = RideBluetooth.measurement[service.uuid] else { return }
         for c in service.characteristics ?? [] where c.uuid == m {
             if c.properties.contains(.notify) || c.properties.contains(.indicate) { peripheral.setNotifyValue(true, for: c) }
-            // A light's mode and a battery's level are also asked for once, so they are known before they next change.
-            if c.properties.contains(.read), service.uuid == RideBluetooth.lightService || service.uuid == RideBluetooth.battService { peripheral.readValue(for: c) }
+            if c.properties.contains(.read), service.uuid == RideBluetooth.battService { peripheral.readValue(for: c) }
         }
+    }
+
+    private static func isGarmin(_ p: CBPeripheral) -> Bool {
+        (p.services ?? []).contains { $0.uuid == controlService || $0.uuid == setupService }
+    }
+
+    private func place(_ call: CAPPluginCall) -> (CBPeripheral, CBCharacteristic)? {
+        guard let raw = call.getString("id"), let id = UUID(uuidString: raw), let p = peripherals[id], p.state == .connected,
+              let sv = call.getString("service"), let ch = call.getString("characteristic") else { call.reject("Not connected."); return nil }
+        let su = CBUUID(string: sv), cu = CBUUID(string: ch)
+        guard let c = p.services?.first(where: { $0.uuid == su })?.characteristics?.first(where: { $0.uuid == cu }) else { call.reject("The device does not offer that."); return nil }
+        return (p, c)
+    }
+
+    /// Starts or stops listening to one place on a held device.
+    func listen(_ call: CAPPluginCall) {
+        guard let (p, c) = place(call) else { return }
+        p.setNotifyValue(call.getBool("on") ?? true, for: c)
+        call.resolve()
+    }
+
+    /// Asks a held device for the value at one place; it arrives in the queue like any other packet.
+    func read(_ call: CAPPluginCall) {
+        guard let (p, c) = place(call) else { return }
+        p.readValue(for: c)
+        call.resolve()
     }
 
     /// Sends bytes to one place on a held device: how a light is told its mode.
     func write(_ call: CAPPluginCall) {
-        guard let raw = call.getString("id"), let id = UUID(uuidString: raw), let p = peripherals[id], p.state == .connected,
-              let sv = call.getString("service"), let ch = call.getString("characteristic"),
-              let b64 = call.getString("data"), let data = Data(base64Encoded: b64) else { call.reject("Not connected."); return }
-        let su = CBUUID(string: sv), cu = CBUUID(string: ch)
-        guard let c = p.services?.first(where: { $0.uuid == su })?.characteristics?.first(where: { $0.uuid == cu }) else { call.reject("The device does not offer that."); return }
-        p.writeValue(data, for: c, type: c.properties.contains(.write) ? .withResponse : .withoutResponse)
-        if c.properties.contains(.read) { DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { p.readValue(for: c) } }
+        guard let (p, c) = place(call) else { return }
+        guard let b64 = call.getString("data"), let data = Data(base64Encoded: b64) else { call.reject("Nothing to send."); return }
+        let noReply = (call.getBool("noReply") ?? false) && c.properties.contains(.writeWithoutResponse)
+        p.writeValue(data, for: c, type: !noReply && c.properties.contains(.write) ? .withResponse : .withoutResponse)
+        if call.getBool("readBack") ?? false, c.properties.contains(.read) { DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { p.readValue(for: c) } }
         call.resolve()
     }
 

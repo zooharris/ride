@@ -38,6 +38,8 @@ const newSamples = (): Samples => ({ t: [], lat: [], lon: [], alt: [], dist: [],
 /** Everything a data field can show, as plain numbers. Undefined means "nothing to show yet". */
 export interface Live {
   state: 'idle' | 'recording' | 'paused';
+  /** From a rear radar, filled in by the hub: seconds until the first vehicle arrives, how many are behind, how far the nearest is (metres), and how fast it is gaining (metres a second). */
+  rdEta?: number; rdCount?: number; rdDist?: number; rdClosing?: number;
   moving: boolean;
   power?: number; p3?: number; p5?: number; p10?: number; p30?: number; pAvg?: number; pMax?: number; np?: number;
   intensity?: number; pctFtp?: number; pZone?: number; wkg?: number; kj?: number; load?: number;

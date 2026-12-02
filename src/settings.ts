@@ -36,6 +36,8 @@ export interface Settings {
   recent: string[];
   /** Tones when a vehicle appears behind and when the road clears. */
   radarSound: boolean;
+  /** Ask a radar that can for its fuller stream (each vehicle's speed, size and side of the road). */
+  radarFull: boolean;
   sensors: KnownSensor[];
   /** Whether the rider has been through the first-run questions. */
   welcomed: boolean;
@@ -121,7 +123,7 @@ const tpl = (name: string): Page => ({ id: newId(), name, blocks: TEMPLATES.find
 
 export const defaults = (): Settings => ({
   ftp: 200, maxHr: 180, weightKg: 75, units: 'imperial', theme: 'night', autoPause: true, wheelMm: 2105,
-  pages: starterPages(), profiles: [], profileId: '', finish: 'depth', dimAfter: 0, keepAwake: true, saver: 'off', recent: [], radarSound: true,
+  pages: starterPages(), profiles: [], profileId: '', finish: 'depth', dimAfter: 0, keepAwake: true, saver: 'off', recent: [], radarSound: true, radarFull: true,
   sensors: [], welcomed: false, setupDone: false, version: VERSION,
 });
 /** The pages a new rider, or a new profile, starts with. */

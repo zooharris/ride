@@ -12,11 +12,18 @@ import { clearLive, getLive, saveRide } from './store/db';
 import { Ride } from './ui/Ride';
 import { EditPage, Help, History, Home, Pages, Profiles, Sensors, SettingsScreen, removeRide } from './ui/screens';
 import { Summary } from './ui/Summary';
+import { Splash } from './ui/Splash';
 import { Welcome } from './ui/Welcome';
 
 type Screen =
   | { at: 'welcome' } | { at: 'home' } | { at: 'ride' } | { at: 'sensors'; from?: 'settings' } | { at: 'pages'; from?: 'home' } | { at: 'edit'; id: string; from?: 'home' } | { at: 'profiles'; from: 'home' | 'pages' | 'settings' } | { at: 'history' } | { at: 'settings' } | { at: 'help' }
   | { at: 'summary'; ride: RideRecord; from: 'ride' | 'history' };
+
+/** The momentary welcome sits over whichever screen the app opens on, and leaves by itself. */
+function Root() {
+  const [splash, setSplash] = useState(!new URLSearchParams(location.search).has('nosplash'));
+  return <>{<App />}{splash ? <Splash done={() => setSplash(false)} /> : null}</>;
+}
 
 function App() {
   const [screen, setScreen] = useState<Screen>(hub.settings.setupDone ? { at: 'home' } : { at: 'welcome' });
@@ -67,4 +74,4 @@ function App() {
   }
 }
 
-render(<App />, document.getElementById('app')!);
+render(<Root />, document.getElementById('app')!);

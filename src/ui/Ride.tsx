@@ -111,7 +111,7 @@ export function Ride({ onEnd }: { onEnd: (r: RideRecord | undefined) => void }) 
           <div class="radar-text"><span class="cap"><span>Behind you</span></span><b class="mid">{etaText}</b><small>{first.eta != null ? 'until the first reaches you' : 'behind, speed not yet known'}</small></div>
           <svg class="radar-arcs" viewBox="0 0 200 100" aria-hidden="true">
             {[25, 50, 75, 100].map((r) => <path d={`M${100 - r} 100 A${r} ${r} 0 0 1 ${100 + r} 100`} class="ring" />)}
-            {cars.slice(0, 4).map((c) => { const r = Math.max(8, Math.min(100, ((c.eta ?? c.dist / 8) / 12) * 100)); const a = 0.5; const x = r * Math.sin(a), y = r * Math.cos(a); return <path d={`M${100 - x} ${100 - y} A${r} ${r} 0 0 1 ${100 + x} ${100 - y}`} class={`car${c.eta != null && c.eta < 5 ? ' near' : ''}`} />; })}
+            {cars.slice(0, 4).map((c) => { const r = Math.max(8, Math.min(100, ((c.eta ?? c.dist / 8) / 12) * 100)); /* With full detail the arc leans to the side the vehicle is on, and a large vehicle's arc is wider and heavier. */ const lean = Math.max(-0.5, Math.min(0.5, (c.side ?? 0) / 6)); const half = c.size === 'large' ? 0.62 : c.size === 'small' ? 0.3 : 0.5; const p = (t: number) => `${100 + r * Math.sin(t)} ${100 - r * Math.cos(t)}`; return <path d={`M${p(lean - half)} A${r} ${r} 0 0 1 ${p(lean + half)}`} class={`car${c.eta != null && c.eta < 5 ? ' near' : ''}${c.size === 'large' ? ' large' : ''}`} />; })}
             <circle cx="100" cy="98" r="4" class="me-dot" />
           </svg>
           <div class="radar-count"><b class="mid">{cars.length}</b><small>{cars.length === 1 ? 'vehicle' : 'vehicles'}</small></div>

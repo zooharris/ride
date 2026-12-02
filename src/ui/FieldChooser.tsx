@@ -9,7 +9,7 @@ import type { Block, Finish, Page } from '../settings';
 import { GroupIcon } from './bits';
 
 const FINISHES: Array<[Finish | undefined, string]> = [[undefined, 'App'], ['flat', 'Flat'], ['glow', 'Glow'], ['depth', 'Depth']];
-const HINT: Record<Family, string> = { 'Power': 'Now, averages, lap, weighted, zone', 'Heart rate': 'Now, averages, lap, zone', 'Speed': 'Now, average, lap, maximum', 'Cadence': 'Now, average, lap, maximum', 'Distance and time': 'Distance, ride time, clock', 'Climbing': 'Gradient, climbed, height', 'Laps': 'Every lap measure', 'Other': 'Calories, heading' };
+const HINT: Record<Family, string> = { 'Power': 'Now, averages, lap, weighted, zone', 'Heart rate': 'Now, averages, lap, zone', 'Speed': 'Now, average, lap, maximum', 'Cadence': 'Now, average, lap, maximum', 'Distance and time': 'Distance, ride time, clock', 'Climbing': 'Gradient, climbed, height', 'Laps': 'Every lap measure', 'Radar': 'Seconds to the nearest vehicle, how many behind', 'Other': 'Calories, heading' };
 
 export function FieldChooser({ pageId, blockId, close }: { pageId: string; blockId: string; close: () => void }) {
   const page = hub.settings.pages.find((p) => p.id === pageId);

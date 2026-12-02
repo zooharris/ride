@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { hub, isNative } from '../hub';
 import type { Units } from '../settings';
-import { Logo } from './bits';
+import { Logo, NumberField } from './bits';
 
 const useHub = () => { const [, redraw] = useState(0); useEffect(() => hub.subscribe(() => redraw((n) => n + 1)), []); };
 const KIND_WORD: Record<string, string> = { power: 'Power', hr: 'Heart rate', cadence: 'Cadence', speed: 'Speed' };
@@ -46,12 +46,7 @@ export function Welcome({ done }: { done: () => void }) {
   const s = hub.settings;
   const lb = s.units === 'imperial';
 
-  const num = (label: string, value: number, unit: string, set: (v: number) => void, min: number, max: number, help: string) => (
-    <label class="field"><span>{label}</span>
-      <div class="with-unit"><input type="number" inputMode="decimal" value={value} min={min} max={max} onChange={(e) => { const v = Number((e.target as HTMLInputElement).value); if (Number.isFinite(v) && v >= min && v <= max) set(v); }} /><i>{unit}</i></div>
-      <small>{help}</small>
-    </label>
-  );
+  const num = (label: string, value: number, unit: string, set: (v: number) => void, min: number, max: number, help?: string) => <NumberField label={label} value={value} unit={unit} set={set} min={min} max={max} help={help} />;
 
   /** iOS asks about Bluetooth the first time; the search starts as soon as the rider has answered. */
   const search = async () => {
@@ -88,7 +83,7 @@ export function Welcome({ done }: { done: () => void }) {
           <div class="choice">{(['imperial', 'metric'] as Units[]).map((u) => <button class={s.units === u ? 'on' : ''} onClick={() => hub.update({ units: u })}>{u === 'imperial' ? 'Miles and feet' : 'Kilometres and metres'}</button>)}</div>
           {num('FTP', s.ftp, 'W', (v) => hub.update({ ftp: Math.round(v) }), 50, 600, 'The power you can hold for about an hour. It sets your power zones.')}
           {num('Maximum heart rate', s.maxHr, 'bpm', (v) => hub.update({ maxHr: Math.round(v) }), 100, 230, 'It sets your heart-rate zones.')}
-          {num('Weight', Math.round((lb ? s.weightKg * 2.20462 : s.weightKg) * 10) / 10, lb ? 'lb' : 'kg', (v) => hub.update({ weightKg: lb ? v / 2.20462 : v }), 30, 500, 'For watts per kilo and energy.')}
+          {num('Weight', Math.round((lb ? s.weightKg * 2.20462 : s.weightKg) * 10) / 10, lb ? 'lb' : 'kg', (v) => hub.update({ weightKg: lb ? v / 2.20462 : v }), lb ? 66 : 30, lb ? 660 : 300, 'For watts per kilo and energy.')}
           <p class="hint">Not sure of a number? Leave it as it is. All of these can be changed later in Settings.</p>
           <div class="spacer" />
           <button class="btn go big" onClick={() => setStep(2)}>Continue</button>

@@ -291,3 +291,5 @@ select { -webkit-appearance: none; appearance: none; background-image: linear-gr
 .setup-head p { font-size: 16px; color: var(--mute); line-height: 1.4; }
 .setup .card p b { color: var(--ink); }
 .btn.big { min-height: 62px; font-size: 19px; border-radius: 20px; font-weight: 700; }
+input.bad { border-color: var(--bad); }
+.field small.bad { color: var(--bad); }

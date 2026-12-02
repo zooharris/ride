@@ -5,7 +5,7 @@ import type { Live, RideRecord } from '../engine/recorder';
 import { hub, isNative } from '../hub';
 import { TEMPLATES, newId, type Block, type Page, type Size, type Theme, type Units } from '../settings';
 import { deleteRide, listRides } from '../store/db';
-import { Header, Logo, dateText, timeText } from './bits';
+import { Header, Logo, NumberField, dateText, timeText } from './bits';
 import { rowWeight, rowsOf } from './layout';
 import { PageView } from './PageView';
 
@@ -277,12 +277,7 @@ const THEMES: Array<[Theme, string, string]> = [['night', 'Antogo Night', 'Deep 
 export function SettingsScreen({ back, setup }: { back: () => void; setup: () => void }) {
   useHub();
   const s = hub.settings;
-  const num = (label: string, value: number, unit: string, set: (v: number) => void, min: number, max: number, help?: string) => (
-    <label class="field"><span>{label}</span>
-      <div class="with-unit"><input type="number" inputMode="decimal" value={value} min={min} max={max} onChange={(e) => { const v = Number((e.target as HTMLInputElement).value); if (Number.isFinite(v) && v >= min && v <= max) set(v); }} /><i>{unit}</i></div>
-      {help ? <small>{help}</small> : null}
-    </label>
-  );
+  const num = (label: string, value: number, unit: string, set: (v: number) => void, min: number, max: number, help?: string) => <NumberField label={label} value={value} unit={unit} set={set} min={min} max={max} help={help} />;
   const lb = s.units === 'imperial';
   return (
     <div class="screen scroll">
@@ -290,7 +285,7 @@ export function SettingsScreen({ back, setup }: { back: () => void; setup: () =>
       <div class="cap pad"><span>You</span></div>
       {num('FTP', s.ftp, 'W', (v) => hub.update({ ftp: Math.round(v) }), 50, 600, 'Sets your power zones and their colours.')}
       {num('Maximum heart rate', s.maxHr, 'bpm', (v) => hub.update({ maxHr: Math.round(v) }), 100, 230, 'Sets your heart-rate zones.')}
-      {num('Weight', Math.round((lb ? s.weightKg * 2.20462 : s.weightKg) * 10) / 10, lb ? 'lb' : 'kg', (v) => hub.update({ weightKg: lb ? v / 2.20462 : v }), 30, 500, 'For watts per kilo.')}
+      {num('Weight', Math.round((lb ? s.weightKg * 2.20462 : s.weightKg) * 10) / 10, lb ? 'lb' : 'kg', (v) => hub.update({ weightKg: lb ? v / 2.20462 : v }), lb ? 66 : 30, lb ? 660 : 300, 'For watts per kilo.')}
       <div class="cap pad"><span>Units</span></div>
       <div class="choice">{(['imperial', 'metric'] as Units[]).map((u) => <button class={s.units === u ? 'on' : ''} onClick={() => hub.update({ units: u })}>{u === 'imperial' ? 'Miles and feet' : 'Kilometres and metres'}</button>)}</div>
       <div class="cap pad"><span>Colours</span></div>

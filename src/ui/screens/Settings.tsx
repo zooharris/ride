@@ -18,7 +18,10 @@ import { askToKeep, keepSafeState, type KeepSafe } from '../../data/keepSafe';
 import { importBatches, mergeFileCopies, undoImport, watchImport, type ImportBatch } from '../../import/importer';
 import { autoBackup, backupSummaryOf, downloadBackup, restoreBackupFile, type RestoreMode } from '../../data/backup';
 import { ADDED_WORDS, backupMade } from '../../data/restoreWords';
-import { chooseDevices, clearLock, deviceStanding, lockStatus, setLock, syncDevices, unlockNote, type DeviceChoice, type DeviceSyncState } from '../../data/devicesync';
+import { chooseDevices, clearLock, deviceStanding, deviceVia, lockStatus, setLock, syncDevices, unlockNote, type DeviceChoice, type DeviceSyncState, type DeviceVia } from '../../data/devicesync';
+import { folderState, type FolderState } from '../../data/folderSync';
+import { StepWays } from '../StepWays';
+import { folderLine } from '../stepWords';
 import type { Basis, Profile } from '../../engine/types';
 import { breathZones, footHrZones, footLthr as footThreshold, ladderPcts, ladderTops, rideHrZones, ridePowerZones, standardBreathPcts, tableOf, validBreathTops, validTops, type Zone, type ZoneMode } from '../../engine/zones';
 import { applyAthleteNumbers, numbersToPush, pushAthleteNumbers, testConnection, type IntervalsCredentials } from '../../sync/intervals';
@@ -69,6 +72,8 @@ export function Settings({ data }: { data: AppData }) {
   };
   const [creds, setCreds] = useState<IntervalsCredentials>({ athleteId: '', apiKey: '' });
   const [standing, setStanding] = useState<'sync' | 'separate' | 'waiting' | 'none'>('none');
+  const [via, setVia] = useState<DeviceVia>('off');
+  const [folder, setFolder] = useState<FolderState>({});
   const [connected, setConnected] = useState(false);
   /** The rider's choice for this device: in step with their others, or separate. Said plainly before it takes effect. */
   async function choose(choice: DeviceChoice) {
@@ -126,6 +131,7 @@ export function Settings({ data }: { data: AppData }) {
     getSetting<string | null>('lastBackup', null).then(setLastBackup);
     getSetting<DeviceSyncState | null>('deviceSync', null).then(setDevices);
     deviceStanding().then(setStanding);
+    void deviceVia().then(setVia); void folderState().then(setFolder);
   }, []);
 
   // The provider's own list of models, read when there is a key (the known names otherwise).
@@ -260,7 +266,7 @@ export function Settings({ data }: { data: AppData }) {
     try {
       const sum = await backupSummaryOf(f);
       if (!sum.ok) { setMsg({ ok: false, text: sum.words }); input.value = ''; return; }
-      const inStep = connected && standing === 'sync';
+      const inStep = via === 'folder' ? !!folder.joined : connected && standing === 'sync';
       const mode: RestoreMode = everywhere ? 'everywhere' : inStep ? 'add' : 'device';
       const head = `${backupMade(sum.exportedAt)}\n\nIt holds ${sum.words}.\n\n`;
       const words = mode === 'everywhere'
@@ -425,8 +431,10 @@ export function Settings({ data }: { data: AppData }) {
           <p class="faint small" style="margin-top:6px">On: each morning, and whenever a new activity arrives or the calendar or your notes change, the coach looks at how you have been riding, your overnight numbers, your notes and your plan, and recommends changes only when the evidence calls for them, saying why beside each. Off: the app's own check of the day recommends changes instead, with its reasons. Either way, nothing changes on the plan until you accept it.</p></div>
       </section>
 
-      <Fold title="Intervals.icu" summary={creds.apiKey && creds.athleteId ? (p.name ? `Connected as ${p.name}` : 'Connected') : 'Not connected yet'} later={creds.apiKey && creds.athleteId ? <WhereWorkoutsGo /> : undefined}>
-        <p class="muted small" style="margin-bottom:12px">The link to your devices: workouts go out through it and recordings come back. Find both values on intervals.icu under Settings, in the Developer section near the bottom. Stored only on this device. FTP, threshold heart rates, max heart rate and the zone tables are kept in step both ways: change them here and Save sends them to Intervals.icu; change them there and the next sync brings them here.</p>
+      <Fold title="Connections" summary={creds.apiKey && creds.athleteId ? (p.name ? `Intervals.icu: connected as ${p.name}` : 'Intervals.icu: connected') : 'Nothing connected (optional)'} later={creds.apiKey && creds.athleteId ? <WhereWorkoutsGo /> : undefined}>
+        <p class="muted small" style="margin-bottom:12px">{APP_SHORT_NAME} holds everything on your own devices and works with nothing connected. A connection to another platform is your choice: it can bring recordings and readings in, and send your sessions out. Intervals.icu is below; a Garmin personal key, in the apps, is under History. More direct connections are on the way.</p>
+        <h3 style="margin:0 0 6px;font-size:15px">Intervals.icu</h3>
+        <p class="muted small" style="margin-bottom:12px">A free service that passes recordings and readings from many makes of bike computer and watch to {APP_SHORT_NAME}, and passes your sessions on to the devices you connect there. Find both values on intervals.icu under Settings, in the Developer section near the bottom. Stored only on this device. FTP, threshold heart rates, max heart rate and the zone tables are kept in step both ways: change them here and Save sends them to Intervals.icu; change them there and the next sync brings them here.</p>
         <div class="form">
           <div class="field"><label>Athlete ID</label><input placeholder="i123456" value={creds.athleteId} onInput={(e) => setCreds({ ...creds, athleteId: (e.target as HTMLInputElement).value })} /></div>
           <div class="field"><label>API key</label><input type="password" autocomplete="off" value={creds.apiKey} onInput={(e) => setCreds({ ...creds, apiKey: (e.target as HTMLInputElement).value })} /></div>
@@ -453,10 +461,9 @@ export function Settings({ data }: { data: AppData }) {
       </Fold>
 
 
-      <Fold title="Across your devices, and backup" summary={!connected ? 'Backup and restore' : standing === 'waiting' ? <span style="color:var(--warn)">A saved copy was found: your choice is needed</span> : standing === 'separate' ? 'Separate: this device keeps its own data' : devices?.error && (!devices.last || devices.error > devices.last) ? <span style="color:var(--bad)">The last sync failed</span> : devices?.locked && !devices?.last ? <span style="color:var(--warn)">The note is encrypted and not unlocked here</span> : devices?.last ? `In step · last merged ${new Date(devices.last).toLocaleString()}` : standing === 'sync' ? 'In step · first merge still to come' : 'Not merged with the note yet'}>
-        {!connected ? (
-          <p class="muted small" style="margin-bottom:12px"><b>Keeping your devices in step.</b> Each copy of {APP_SHORT_NAME} (on a phone, a tablet, a computer) keeps its own data. Today they can be kept in step by themselves through Intervals.icu: connect the same Intervals.icu account on each device, under Intervals.icu above, and {APP_SHORT_NAME} keeps a private saved copy there that each device reads and writes. Without Intervals.icu, move your data between devices with the backup file below.</p>
-        ) : (<>
+      <Fold title="Across your devices, and backup" startOpen={readQuery().get('open') === 'devices'} summary={via === 'folder' ? <span style={`color:var(--${folderLine(folder).tone === 'ok' ? 'ink-2' : folderLine(folder).tone})`}>{folderLine(folder).words}</span> : !connected ? 'Backup and restore' : standing === 'waiting' ? <span style="color:var(--warn)">A saved copy was found: your choice is needed</span> : standing === 'separate' ? 'Separate: this device keeps its own data' : devices?.error && (!devices.last || devices.error > devices.last) ? <span style="color:var(--bad)">The last sync failed</span> : devices?.locked && !devices?.last ? <span style="color:var(--warn)">The note is encrypted and not unlocked here</span> : devices?.last ? `In step · last merged ${new Date(devices.last).toLocaleString()}` : standing === 'sync' ? 'In step · first merge still to come' : 'Not merged with the note yet'}>
+        <StepWays connected={connected} credentials={async () => { const c = await getSetting<IntervalsCredentials | null>('intervals', null); return c?.apiKey ? c : null; }} onChanged={() => { void deviceStanding().then(setStanding); void getSetting<DeviceSyncState | null>('deviceSync', null).then(setDevices); void deviceVia().then(setVia); void folderState().then(setFolder); }}>
+          <>
           <p class="muted small" style="margin-bottom:12px"><b>Keeping your devices in step, through Intervals.icu.</b> {APP_SHORT_NAME} keeps a private saved copy in your own Intervals.icu account: a note in your calendar dated 31 Dec 2099. It holds your profile, settings, plans, calendar, workouts and day notes; not your rides and recordings, which each device fetches for itself, and never your keys. A device kept in step reads and writes that note when the app opens, comes back to the front, syncs, and a few seconds after any change; the newest change to each thing wins, and deletions carry across. A device kept separate never reads or writes it.</p>
           {standing === 'waiting' && devices?.waiting ? (
             <div class="panel accent" style="margin-bottom:12px">
@@ -478,17 +485,18 @@ export function Settings({ data }: { data: AppData }) {
             <button class="btn" onClick={backupNow} disabled={busy}>Sync now</button>
             <button class="btn quiet" onClick={() => choose('separate')} disabled={busy}>Keep this device separate</button>
           </div>}
-        </>)}
-        {connected && standing !== 'separate' && standing !== 'waiting' && <NoteLock devices={devices} onChange={() => getSetting<DeviceSyncState | null>('deviceSync', null).then(setDevices)} busy={busy} setBusy={setBusy} setMsg={setMsg} />}
-        <p class="muted small" style="margin:16px 0 8px">A file copy of everything as well, for moving {APP_SHORT_NAME} to another device or keeping it safe: plans, calendar, workouts, settings, favorites, what the app has learned about you (such as the watts that hold each heart-rate zone), notes and efforts, ride recordings still on this device, and your whole history with each activity's original file. It is a .zip you can open to see them. Unlike the note, the file includes your API keys, so keep it where you keep passwords. {lastBackup ? `Last file backup ${new Date(lastBackup).toLocaleDateString()}.` : ''}</p>
+          {standing !== 'separate' && standing !== 'waiting' && <NoteLock devices={devices} onChange={() => getSetting<DeviceSyncState | null>('deviceSync', null).then(setDevices)} busy={busy} setBusy={setBusy} setMsg={setMsg} />}
+          </>
+        </StepWays>
+        <p class="muted small" style="margin:16px 0 8px">A file copy of everything as well, for moving {APP_SHORT_NAME} to another device or keeping it safe: plans, calendar, workouts, settings, favorites, what the app has learned about you (such as the watts that hold each heart-rate zone), notes and efforts, ride recordings still on this device, and your whole history with each activity's original file. It is a .zip you can open to see them. Unlike what is kept in step between your devices, the file includes your API keys, so keep it where you keep passwords. {lastBackup ? `Last file backup ${new Date(lastBackup).toLocaleDateString()}.` : ''}</p>
         <div class="row wrap">
           <button class="btn" onClick={() => downloadBackup().then(() => getSetting<string | null>('lastBackup', null).then(setLastBackup))}>Back up everything</button>
           <label class="btn" style="position:relative;overflow:hidden">Restore from a backup<input type="file" aria-label="Restore from a backup" accept="application/zip,.zip,application/json,.json" style="position:absolute;inset:0;opacity:0;cursor:pointer" onChange={(e) => restore(e)} /></label>
         </div>
-        <p class="muted small" style="margin:8px 0 0">{connected && standing === 'sync'
+        <p class="muted small" style="margin:8px 0 0">{(via === 'folder' ? !!folder.joined : connected && standing === 'sync')
           ? <><b>Restore from a backup</b> never replaces anything newer: the backup is combined with what you have, the newer version of each thing kept. You are shown the backup's date first.</>
           : <><b>Restore from a backup</b> replaces what is on {thisDevice()} with the backup's, as it was when the backup was made. You are shown its date first. Your other devices are not changed by it.</>}</p>
-        {connected && standing === 'sync' && <div style="margin-top:14px">
+        {(via === 'folder' ? !!folder.joined : connected && standing === 'sync') && <div style="margin-top:14px">
           <label class="btn quiet" style="position:relative;overflow:hidden">Put everything back as it was…<input type="file" aria-label="Put everything back as it was" accept="application/zip,.zip,application/json,.json" style="position:absolute;inset:0;opacity:0;cursor:pointer" onChange={(e) => restore(e, true)} /></label>
           <p class="muted small" style="margin:6px 0 0">For undoing a mistake. You choose a backup, and your profile, settings, calendar, workouts, plans and day notes go back to how they were in it, <b>on every device kept in step</b>. Changes since are lost and what was deleted since comes back. It asks first.</p>
         </div>}

@@ -2,6 +2,7 @@ import UIKit
 import Capacitor
 import Security
 import CoreBluetooth
+import UniformTypeIdentifiers
 
 /*
  Antogo for iPhone and iPad (24 Nov 2026). Every page is packed inside the app (App/public, copied from the same pages
@@ -18,6 +19,8 @@ import CoreBluetooth
    connecting, reading, writing and listening. Apple's web engine has no Bluetooth, so the pages reach it here; the
    pages decide what to say to a device (src/player/ble), this side only carries it.
  - keepAwake: keeps the screen on during a ride, and lets it dim again afterwards.
+ - folder… : the folder the rider chose to keep their devices in step (2 Dec 2026): chosen in Apple's own Files
+   window, held from then on, and listed, read and written only inside it. The pages never name a place outside it.
  - tour / turn: the same test build's tour of the phone's ride screens, and the screen turned for it.
  - selfTest / report: only in the test build the publishing machine runs in Apple's simulator (never in the app riders
    get): whether a self-test was asked for, and where its result is written.
@@ -82,6 +85,12 @@ public class AntogoNativePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "btKeep", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "btTake", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "keepAwake", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "folderChoose", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "folderHeld", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "folderForget", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "folderList", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "folderRead", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "folderWrite", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "selfTest", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "report", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "tour", returnType: CAPPluginReturnPromise),
@@ -261,6 +270,21 @@ public class AntogoNativePlugin: CAPPlugin, CAPBridgedPlugin {
             call.resolve()
         }
     }
+
+    // MARK: the folder that keeps the rider's devices in step
+
+    private lazy var folder = AntogoFolder()
+    @objc func folderChoose(_ call: CAPPluginCall) {
+        onMain {
+            guard let vc = self.bridge?.viewController else { call.reject("No window to show the Files window in.", "unreachable"); return }
+            self.folder.choose(from: vc, call)
+        }
+    }
+    @objc func folderHeld(_ call: CAPPluginCall) { folder.held(call) }
+    @objc func folderForget(_ call: CAPPluginCall) { folder.forget(call) }
+    @objc func folderList(_ call: CAPPluginCall) { folder.list(call) }
+    @objc func folderRead(_ call: CAPPluginCall) { folder.read(call) }
+    @objc func folderWrite(_ call: CAPPluginCall) { folder.write(call) }
 
     // MARK: the simulator self-test (test build only)
 
@@ -840,6 +864,215 @@ final class AntogoBluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDel
                 keepNote(entry)
                 writeDue()
             }
+        }
+    }
+}
+
+
+// MARK: - The folder that keeps the rider's devices in step (2 Dec 2026)
+
+/// A fault with the folder, in one of the kinds the pages have words for: unreachable, permission, arriving,
+/// unreadable, unwritable.
+struct FolderFault: Error {
+    let kind: String
+    let message: String
+}
+
+/// The folder the rider chose in Apple's Files window: iCloud Drive, or any storage app that offers its folders there.
+/// The choice is kept as a bookmark (Apple's way of keeping an app's permission to a folder between one opening and
+/// the next), on this device only. Every read and write goes through Apple's file coordinator, so a storage app is
+/// told to fetch a file before it is read and to carry one away after it is written.
+final class AntogoFolder: NSObject, UIDocumentPickerDelegate {
+    private static let kept = "antogo.devicesFolder.bookmark"
+    private var asking: CAPPluginCall?
+    private let queue = DispatchQueue(label: "antogo.folder", qos: .utility)
+
+    private static func label(_ url: URL) -> String {
+        let name = url.lastPathComponent
+        let path = url.path
+        if path.contains("com~apple~CloudDocs") { return "\(name), in iCloud Drive" }
+        if path.range(of: "dropbox", options: .caseInsensitive) != nil { return "\(name), in Dropbox" }
+        if path.range(of: "onedrive", options: .caseInsensitive) != nil { return "\(name), in OneDrive" }
+        if path.range(of: "google", options: .caseInsensitive) != nil { return "\(name), in Google Drive" }
+        return name
+    }
+
+    private func fail(_ call: CAPPluginCall, _ error: Error) {
+        if let f = error as? FolderFault { call.reject(f.message, f.kind) }
+        else { call.reject(error.localizedDescription, "unreachable") }
+    }
+
+    // Choosing, holding and letting go
+
+    func choose(from vc: UIViewController, _ call: CAPPluginCall) {
+        asking?.resolve(["chosen": false])
+        asking = call
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [UTType.folder])
+        picker.delegate = self
+        picker.allowsMultipleSelection = false
+        vc.present(picker, animated: true)
+    }
+
+    func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+        guard let call = asking else { return }
+        asking = nil
+        guard let url = urls.first else { call.resolve(["chosen": false]); return }
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        do {
+            let mark = try url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil)
+            UserDefaults.standard.set(mark, forKey: AntogoFolder.kept)
+            call.resolve(["chosen": true, "label": AntogoFolder.label(url)])
+        } catch {
+            call.reject("This device cannot keep hold of that folder: \(error.localizedDescription)", "unreachable")
+        }
+    }
+
+    func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+        asking?.resolve(["chosen": false])
+        asking = nil
+    }
+
+    func held(_ call: CAPPluginCall) {
+        queue.async {
+            guard UserDefaults.standard.data(forKey: AntogoFolder.kept) != nil else { call.resolve(["held": false]); return }
+            do { let url = try self.root(); call.resolve(["held": true, "label": AntogoFolder.label(url)]) }
+            catch { self.fail(call, error) }
+        }
+    }
+
+    func forget(_ call: CAPPluginCall) {
+        UserDefaults.standard.removeObject(forKey: AntogoFolder.kept)
+        call.resolve()
+    }
+
+    /// The folder, from the bookmark kept when it was chosen.
+    private func root() throws -> URL {
+        guard let mark = UserDefaults.standard.data(forKey: AntogoFolder.kept) else { throw FolderFault(kind: "unreachable", message: "No folder is chosen on this device.") }
+        var stale = false
+        let url: URL
+        do { url = try URL(resolvingBookmarkData: mark, options: [], relativeTo: nil, bookmarkDataIsStale: &stale) }
+        catch { throw FolderFault(kind: "unreachable", message: "The folder cannot be found. It may have been moved or renamed, or its storage app may be signed out.") }
+        if stale, url.startAccessingSecurityScopedResource() {
+            if let fresh = try? url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil) { UserDefaults.standard.set(fresh, forKey: AntogoFolder.kept) }
+            url.stopAccessingSecurityScopedResource()
+        }
+        return url
+    }
+
+    /// Work done inside the folder, with Apple's permission to it taken up for just that long.
+    private func within<T>(_ work: (URL) throws -> T) throws -> T {
+        let url = try root()
+        guard url.startAccessingSecurityScopedResource() else { throw FolderFault(kind: "permission", message: "This device is no longer allowed into the folder. Choose it again.") }
+        defer { url.stopAccessingSecurityScopedResource() }
+        return try work(url)
+    }
+
+    /// A file inside the folder: never a name that climbs out of it.
+    private func place(_ root: URL, _ rel: String) throws -> URL {
+        var u = root
+        for part in rel.split(separator: "/", omittingEmptySubsequences: true).map(String.init) {
+            if part == ".." || part == "." || part.contains("\0") { throw FolderFault(kind: "unreadable", message: "Not a file name.") }
+            u.appendPathComponent(part)
+        }
+        return u
+    }
+
+    // Listing, reading and writing
+
+    func list(_ call: CAPPluginCall) {
+        let rel = call.getString("dir") ?? ""
+        queue.async {
+            do {
+                let entries: [[String: Any]] = try self.within { (root: URL) -> [[String: Any]] in
+                    let dir = try self.place(root, rel)
+                    var out: [[String: Any]] = []
+                    var coordError: NSError?
+                    var inner: Error?
+                    NSFileCoordinator().coordinate(readingItemAt: dir, options: [], error: &coordError) { u in
+                        var isDir: ObjCBool = false
+                        guard FileManager.default.fileExists(atPath: u.path, isDirectory: &isDir), isDir.boolValue else { return }
+                        do {
+                            let keys: [URLResourceKey] = [.isDirectoryKey, .fileSizeKey, .contentModificationDateKey, .ubiquitousItemDownloadingStatusKey]
+                            for item in try FileManager.default.contentsOfDirectory(at: u, includingPropertiesForKeys: keys, options: []) {
+                                var name = item.lastPathComponent
+                                var cloudOnly = false
+                                // iCloud Drive lists a file it has taken off this device as ".name.icloud".
+                                if name.hasPrefix("."), name.hasSuffix(".icloud") { name = String(name.dropFirst().dropLast(7)); cloudOnly = true }
+                                else if name.hasPrefix(".") || name.hasSuffix(".tmp") { continue }
+                                let v = try? item.resourceValues(forKeys: Set(keys))
+                                if let status = v?.ubiquitousItemDownloadingStatus, status == .notDownloaded { cloudOnly = true }
+                                var e: [String: Any] = ["name": name]
+                                if v?.isDirectory == true { e["dir"] = true }
+                                if let size = v?.fileSize { e["size"] = size }
+                                if let when = v?.contentModificationDate { e["modified"] = when.timeIntervalSince1970 * 1000 }
+                                if cloudOnly { e["cloudOnly"] = true }
+                                out.append(e)
+                            }
+                        } catch { inner = error }
+                    }
+                    if let e = coordError { throw FolderFault(kind: "unreachable", message: "The folder cannot be reached: \(e.localizedDescription)") }
+                    if let e = inner { throw FolderFault(kind: "unreachable", message: "The folder's files cannot be listed: \(e.localizedDescription)") }
+                    return out
+                }
+                call.resolve(["entries": entries])
+            } catch { self.fail(call, error) }
+        }
+    }
+
+    func read(_ call: CAPPluginCall) {
+        guard let rel = call.getString("path") else { call.reject("No file named.", "unreadable"); return }
+        queue.async {
+            do {
+                let text: String? = try self.within { (root: URL) -> String? in
+                    let u = try self.place(root, rel)
+                    let fm = FileManager.default
+                    if !fm.fileExists(atPath: u.path) {
+                        let stub = u.deletingLastPathComponent().appendingPathComponent("." + u.lastPathComponent + ".icloud")
+                        if fm.fileExists(atPath: stub.path) {
+                            try? fm.startDownloadingUbiquitousItem(at: u)
+                            throw FolderFault(kind: "arriving", message: "This file has not arrived on this device yet.")
+                        }
+                        return nil
+                    }
+                    if let status = try? u.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]).ubiquitousItemDownloadingStatus, status == .notDownloaded {
+                        try? fm.startDownloadingUbiquitousItem(at: u)
+                        throw FolderFault(kind: "arriving", message: "This file has not arrived on this device yet.")
+                    }
+                    var coordError: NSError?
+                    var got: String?
+                    var inner: Error?
+                    NSFileCoordinator().coordinate(readingItemAt: u, options: [], error: &coordError) { r in
+                        do { got = try String(contentsOf: r, encoding: .utf8) } catch { inner = error }
+                    }
+                    if let e = coordError { throw FolderFault(kind: "arriving", message: "This file cannot be read yet: \(e.localizedDescription)") }
+                    if let e = inner { throw FolderFault(kind: "unreadable", message: "This file cannot be read: \(e.localizedDescription)") }
+                    return got
+                }
+                if let text = text { call.resolve(["found": true, "text": text]) } else { call.resolve(["found": false]) }
+            } catch { self.fail(call, error) }
+        }
+    }
+
+    func write(_ call: CAPPluginCall) {
+        guard let rel = call.getString("path"), let text = call.getString("text") else { call.reject("Nothing to write.", "unwritable"); return }
+        queue.async {
+            do {
+                try self.within { (root: URL) -> Void in
+                    let u = try self.place(root, rel)
+                    do { try FileManager.default.createDirectory(at: u.deletingLastPathComponent(), withIntermediateDirectories: true) }
+                    catch { throw FolderFault(kind: "unwritable", message: "The folder cannot be written to: \(error.localizedDescription)") }
+                    var coordError: NSError?
+                    var inner: Error?
+                    NSFileCoordinator().coordinate(writingItemAt: u, options: .forReplacing, error: &coordError) { w in
+                        // Written whole and moved into place, so no other device is ever handed half a file.
+                        do { try Data(text.utf8).write(to: w, options: .atomic) } catch { inner = error }
+                    }
+                    if let e = coordError { throw FolderFault(kind: "unwritable", message: "The folder cannot be written to: \(e.localizedDescription)") }
+                    if let e = inner { throw FolderFault(kind: "unwritable", message: "The folder cannot be written to: \(e.localizedDescription)") }
+                }
+                call.resolve()
+            } catch { self.fail(call, error) }
         }
     }
 }

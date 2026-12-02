@@ -49,7 +49,19 @@ interface AppSide {
   bluetoothStanding?(): Promise<BluetoothStanding>;
   /** iPhone and iPad: keep the screen on (a ride in progress), or let it dim again. */
   keepAwake?(on: boolean): Promise<void>;
+  /**
+   * The folder that keeps the rider's devices in step (2 Dec 2026), on the Mac and on iPhone and iPad: chosen in the
+   * system's own window, held from then on, and reached only by paths inside it. A fault comes back with its kind.
+   */
+  folder?(what: 'choose'): Promise<FolderReply<{ label: string } | null>>;
+  folder?(what: 'held'): Promise<FolderReply<{ label: string } | null>>;
+  folder?(what: 'forget'): Promise<FolderReply<boolean>>;
+  folder?(what: 'list', dir: string): Promise<FolderReply<Array<{ name: string; size?: number; modified?: number; cloudOnly?: boolean; dir?: boolean }>>>;
+  folder?(what: 'read', path: string): Promise<FolderReply<string | null>>;
+  folder?(what: 'write', path: string, text: string): Promise<FolderReply<boolean>>;
 }
+/** What the app's own side answers about the folder: the value, or the kind of fault and its words. */
+export type FolderReply<T> = { ok: true; value: T } | { ok: false; kind: string; message: string };
 interface NetInit { method?: string; headers?: Record<string, string>; body?: Uint8Array }
 interface NetReply { status: number; type: string; body: Uint8Array }
 /** The trainer's coming targets for a ride in progress: which trainer, each command with its moment, and what a trainer that dropped and returned is told first. Empty writes: only keep what the devices send. */
@@ -69,6 +81,12 @@ interface NativePlugin extends NativeBluetooth {
   keySave(o: { saved: string }): Promise<void>;
   keyForget(): Promise<void>;
   share(o: { files: Array<{ name: string; data: string }> }): Promise<{ completed: boolean }>;
+  folderChoose(): Promise<{ chosen: boolean; label?: string }>;
+  folderHeld(): Promise<{ held: boolean; label?: string }>;
+  folderForget(): Promise<void>;
+  folderList(o: { dir: string }): Promise<{ entries: Array<{ name: string; size?: number; modified?: number; cloudOnly?: boolean; dir?: boolean }> }>;
+  folderRead(o: { path: string }): Promise<{ found: boolean; text?: string }>;
+  folderWrite(o: { path: string; text: string }): Promise<void>;
 }
 
 const b64 = (bytes: Uint8Array): string => {
@@ -119,6 +137,21 @@ function iOS(): AppSide | null {
         writes: plan.writes.map((w) => ({ at: w.at, data: b64(w.bytes) })), rejoin: plan.rejoin.map((r) => b64(r)) });
     },
     rideTake: async () => { const r = await plugin.btTake(); return { held: r.held, packets: r.packets, wrote: r.wrote.length }; },
+    // The folder: the plugin's own calls, answered in the one shape the Mac's side uses.
+    folder: (async (what: string, a?: string, b?: string) => {
+      try {
+        if (what === 'choose') { const r = await plugin.folderChoose(); return { ok: true, value: r.chosen ? { label: r.label ?? 'the folder' } : null }; }
+        if (what === 'held') { const r = await plugin.folderHeld(); return { ok: true, value: r.held ? { label: r.label ?? 'the folder' } : null }; }
+        if (what === 'forget') { await plugin.folderForget(); return { ok: true, value: true }; }
+        if (what === 'list') return { ok: true, value: (await plugin.folderList({ dir: a ?? '' })).entries };
+        if (what === 'read') { const r = await plugin.folderRead({ path: a ?? '' }); return { ok: true, value: r.found ? r.text ?? '' : null }; }
+        await plugin.folderWrite({ path: a ?? '', text: b ?? '' });
+        return { ok: true, value: true };
+      } catch (e) {
+        const err = e as { code?: string; message?: string };
+        return { ok: false, kind: err.code ?? 'unreachable', message: err.message ?? 'The folder could not be reached.' };
+      }
+    }) as AppSide['folder'],
     bluetoothStanding: async () => {
       const { allowed } = await plugin.btAllowed();
       if (allowed === 'notAsked') return 'notAsked';
@@ -134,6 +167,9 @@ const side = (): AppSide | undefined => {
   if (typeof window === 'undefined') return undefined;
   return (window as unknown as { antogoApp?: AppSide }).antogoApp ?? iOS() ?? undefined;
 };
+
+/** The app's own way to the folder that keeps devices in step, or undefined in a browser and in a copy of the app from before it. */
+export const appFolder = (): AppSide['folder'] | undefined => { const a = side(); return typeof a?.folder === 'function' ? a.folder.bind(a) as AppSide['folder'] : undefined; };
 
 /** True inside an installed app (Mac, iPhone or iPad), false in a browser. */
 export const inApp = (): boolean => !!side();

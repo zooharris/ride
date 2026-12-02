@@ -56,6 +56,7 @@
       "desktop/preload.cjs",
       "desktop/update.cjs",
       "desktop/install.cjs",
+      "desktop/folder.cjs",
       "!**/node_modules/**"
     ],
     "npmRebuild": false,
@@ -76,6 +77,9 @@
       "artifactName": "Antogo.${ext}",
       "extendInfo": {
         "NSBluetoothAlwaysUsageDescription": "Antogo connects to your smart trainer, power meter, heart-rate strap and other sensors when you ride indoors.",
+        "NSDocumentsFolderUsageDescription": "Antogo reads and writes its own files in the folder you chose to keep your devices in step.",
+        "NSDesktopFolderUsageDescription": "Antogo reads and writes its own files in the folder you chose to keep your devices in step.",
+        "NSFileProviderDomainUsageDescription": "Antogo reads and writes its own files in the folder you chose to keep your devices in step.",
         "NSDownloadsFolderUsageDescription": "Antogo saves the files you download or export, and a newer version of itself when you ask for one, in your Downloads folder."
       },
       "entitlements": "desktop/entitlements.mac.plist",

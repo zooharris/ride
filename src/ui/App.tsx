@@ -8,7 +8,7 @@ import { loadAppData, notify, useAppData } from './store';
 import { useEffect, useRef } from 'preact/hooks';
 import { startChangeOver } from '../sync/syncService';
 import { askToKeep } from '../data/keepSafe';
-import { syncDevices } from '../data/devicesync';
+import { keepInStep } from '../data/inStep';
 import { autoSync, credentials, matchHistory, onHistoryMatched, onSyncRunning, syncRunning } from '../sync/syncService';
 import { fillPlanReasons, moveSessionsToLibrary, nameRideSessions, retargetFootSessions, retireCreatedWorkouts } from './planService';
 import { Today } from './screens/Today';
@@ -81,7 +81,7 @@ export function App() {
       if (Date.now() - last < 60_000) return;
       last = Date.now();
       const c = await credentials();
-      if (c) { await syncDevices(c); void matchHistory(); }
+      await keepInStep(c); if (c) void matchHistory();
       // Stage 1 (22 Nov 2026): activities not yet on Antogo's own numbers change over, in the background.
       void startChangeOver();
       // Batch 6: walks and runs on the calendar move to their new targets once, after the merge, so a
@@ -89,7 +89,7 @@ export function App() {
       try {
         const r = await retargetFootSessions(c);
         if (r.walks || r.runs) {
-          if (c) await syncDevices(c);
+          await keepInStep(c);
           const parts = [r.walks ? `${r.walks} walk${r.walks === 1 ? '' : 's'} now easy (no minimum, up to the top of zone 2)` : '', r.runs ? `${r.runs} run${r.runs === 1 ? '' : 's'} now on your foot zones` : ''].filter(Boolean).join(' and ');
           const sent = r.resent ? ` ${r.resent} re-sent to your devices with the new targets.` : '';
           const failed = r.failed ? ` ${r.failed} could not be re-sent: use Send on the Calendar.` : '';
@@ -98,17 +98,17 @@ export function App() {
       } catch { /* the conversion runs again at the next start */ }
       // Batch 6 B4: rides the plan put on the calendar before plans were built from the Library take
       // their Library names, after the walk re-target above.
-      try { if (await nameRideSessions() && c) await syncDevices(c); } catch { /* runs again at the next start */ }
+      try { if (await nameRideSessions()) await keepInStep(c); } catch { /* runs again at the next start */ }
       // 30 Oct 2026 (the plan engine): strength the planner built itself moves onto the Library's sessions, once.
       try {
         const r = await moveSessionsToLibrary();
         if (r.moves.length) {
-          if (c) await syncDevices(c);
+          await keepInStep(c);
           toast({ ok: !r.failed, text: `Your plan’s sessions now come from the Library.${r.resent ? ` ${r.resent} re-sent to your devices.` : ''}${r.failed ? ` ${r.failed} could not be re-sent: use Send on the Calendar.` : ''}` });
         }
       } catch { /* runs again at the next start */ }
       // 30 Oct 2026: sessions of a plan placed before reasons were stored get theirs, once.
-      try { if (await fillPlanReasons() && c) await syncDevices(c); } catch { /* runs again at the next start */ }
+      try { if (await fillPlanReasons()) await keepInStep(c); } catch { /* runs again at the next start */ }
       // Batch 6 B2.6: workouts Part B briefly let a plan add to the Library are retired.
       // Rides recorded by the player that are not saved yet, or not yet sent on to Intervals.icu, are tried now (quietly; Today shows any not saved).
       try { const r = await sendWaitingRides(); if (r.sent) { notify(); toast({ ok: true, text: `${r.sent} recorded ride${r.sent === 1 ? '' : 's'} saved.` }); } await tidyRecordings(); } catch { /* tried again next time */ }
@@ -119,7 +119,7 @@ export function App() {
       try { if (await db.settings.get('coachReview')) await db.settings.delete('coachReview'); } catch { /* next start */ }
       // The re-check thinks (1 Nov 2026): every activity of the last 12 weeks is read once, planned or not.
       try { const d = await loadAppData(); void buildReads(readsInput(d)).then((n) => { if (n) notify(); }); } catch { /* tried again next time */ }
-      try { const n = await retireCreatedWorkouts(); if (n) { if (c) await syncDevices(c); toast({ ok: true, text: `${n} session${n === 1 ? '' : 's'} on your calendar now use${n === 1 ? 's' : ''} the nearest Library workout.` }); } } catch { /* runs again at the next start */ }
+      try { const n = await retireCreatedWorkouts(); if (n) { await keepInStep(c); toast({ ok: true, text: `${n} session${n === 1 ? '' : 's'} on your calendar now use${n === 1 ? 's' : ''} the nearest Library workout.` }); } } catch { /* runs again at the next start */ }
     };
     const off = onHistoryMatched((r) => {
       notify();

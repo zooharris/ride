@@ -51,7 +51,9 @@ export const LOCAL_ONLY = new Set(['powerCurve', 'lastAutoBackup', 'lastBackup',
   // 25 Nov 2026: after a backup file is restored here, a saved copy from other devices is asked about at once.
   'devicesAsk',
   // What's new is shown once on each device.
-  'whatsNewSeen']);
+  'whatsNewSeen',
+  // 2 Dec 2026: which way this device is kept in step (off, a folder, or the note), how the folder stands, and its hold on the folder.
+  'deviceVia', 'folderSync', 'folderHold']);
 /**
  * Secrets never leave the device in the sync note: the Intervals.icu key and the
  * Claude key are pasted once on each device. A file backup may carry them, at
@@ -69,6 +71,8 @@ export interface DeviceSyncState {
   waiting?: { savedAt: string; device?: string };
   /** How large the saved copy is as Intervals.icu stores it, in characters, when last read or written here. */
   size?: number;
+  /** Another of the rider's devices has moved to a folder (2 Dec 2026): this one says so and no longer writes the note. */
+  moved?: Moved;
 }
 
 /**
@@ -89,9 +93,34 @@ export async function deviceStanding(): Promise<'sync' | 'separate' | 'waiting' 
   return st?.last ? 'sync' : st?.waiting ? 'waiting' : 'none';
 }
 
+/**
+ * Which way this device is kept in step with the rider's others (2 Dec 2026): not at all, through a folder in cloud
+ * storage the rider already has, or through the note in Intervals.icu (the earlier way, kept for now). One at a time:
+ * choosing one switches the others off on this device. Unset on a device from before the choice existed: it is on the
+ * note unless it was kept separate.
+ */
+export type DeviceVia = 'off' | 'folder' | 'note';
+export const DEVICE_VIA = 'deviceVia';
+export async function deviceVia(): Promise<DeviceVia> {
+  const v = await getSetting<DeviceVia | null>(DEVICE_VIA, null);
+  if (v) return v;
+  // From before the choice existed: on the note (which does nothing until Intervals.icu is connected), unless kept separate.
+  return (await getSetting<DeviceChoice | null>(DEVICE_CHOICE, null)) === 'separate' ? 'off' : 'note';
+}
+/**
+ * The mark a device leaves in the note when it moves to a folder: a setting that travels like any other, so every
+ * device still on the note hears of it at its next round, says so, and stops writing the note. Without it a rider's
+ * devices could drift apart with nothing said, some on the folder and some on the note. Cleared when the rider
+ * chooses the note again.
+ */
+export const MOVED = 'movedToFolder';
+export interface Moved { at: string; device: string }
+
 /** The rider's choice for this device. Choosing to be in step runs a round at once (this device and the note are combined). */
 export async function chooseDevices(choice: DeviceChoice, c: IntervalsCredentials | null): Promise<DeviceSyncState> {
   await setSetting(DEVICE_CHOICE, choice);
+  // The same choice, said as a way: in step through the note, or off. (A device on a folder is moved by chooseWay.)
+  await setSetting(DEVICE_VIA, choice === 'sync' ? 'note' : 'off');
   const prev = (await getSetting<DeviceSyncState | null>('deviceSync', null)) ?? {};
   if (choice === 'separate' || !c) {
     const state: DeviceSyncState = { ...prev, waiting: undefined, error: undefined };
@@ -162,7 +191,12 @@ export function completionWins(mine: PlannedWorkout, remote: PlannedWorkout): 'm
   return winner === mine ? 'mine' : 'remote';
 }
 
-export async function mergeRemote(remote: SyncDoc): Promise<{ applied: number; localNewer: boolean }> {
+/** What a merge did to this device, by kind of thing: for the preview before a first combine, and the guard on removals. */
+export interface Tally { added: Record<string, number>; changed: Record<string, number>; removed: Record<string, number> }
+export const newTally = (): Tally => ({ added: {}, changed: {}, removed: {} });
+const count = (m: Record<string, number> | undefined, name: string) => { if (m) m[name] = (m[name] ?? 0) + 1; };
+
+export async function mergeRemote(remote: SyncDoc, tally?: Tally): Promise<{ applied: number; localNewer: boolean }> {
   let applied = 0;
   let localNewer = false;
   const remoteTomb = new Map((remote.tombstones ?? []).map((x) => [x.id, x.at]));
@@ -193,9 +227,9 @@ export async function mergeRemote(remote: SyncDoc): Promise<{ applied: number; l
         if (tomb && FOREVER.has(name) && restoredAfter(r, tomb)) { await db.tombstones.delete(`${name}:${key}`); localTomb.delete(`${name}:${key}`); }
         else if (tomb && (FOREVER.has(name) || t(tomb) >= t(r.updatedAt))) { if (FOREVER.has(name)) localNewer = true; continue; }   // deleted here
         const mine = await table.get(key);
-        if (!mine) { await table.put(r); applied++; continue; }
+        if (!mine) { await table.put(r); applied++; count(tally?.added, name); continue; }
         const verdict = name === 'planned' ? completionWins(mine as unknown as PlannedWorkout, r as unknown as PlannedWorkout) : undefined;
-        if (verdict === 'remote' || (verdict == null && t(r.updatedAt) > t(mine.updatedAt))) { await table.put(r); applied++; }
+        if (verdict === 'remote' || (verdict == null && t(r.updatedAt) > t(mine.updatedAt))) { await table.put(r); applied++; count(tally?.changed, name); }
         else if (verdict === 'mine' || t(mine.updatedAt) > t(r.updatedAt)) localNewer = true;
         else if (JSON.stringify(mine) !== JSON.stringify(r)) localNewer = true;   // both unstamped (older builds) and different: this device's copy goes up
       }
@@ -204,19 +238,19 @@ export async function mergeRemote(remote: SyncDoc): Promise<{ applied: number; l
         if (remoteKeys.has(key)) continue;
         const tomb = remoteTomb.get(`${name}:${key}`);
         const restored = t((mine as { restoredAt?: string }).restoredAt) > t(tomb);
-        if (tomb && !restored && (FOREVER.has(name) || t(tomb) >= t(mine.updatedAt))) { await table.delete(key); applied++; }
+        if (tomb && !restored && (FOREVER.has(name) || t(tomb) >= t(mine.updatedAt))) { await table.delete(key); applied++; count(tally?.removed, name); }
         else localNewer = true;                                      // made here, not yet in the note
       }
     };
 
     if (remote.profile) {
       const mine = await db.profile.get('me');
-      if (!mine) { await db.profile.put(remote.profile); applied++; }
+      if (!mine) { await db.profile.put(remote.profile); applied++; count(tally?.added, 'profile'); }
       else {
         // Number by number, the later change to each winning: never one device's whole profile over another's
         // (1 Dec 2026: a copy that had sat unused put breathing thresholds set elsewhere back to nothing).
         const m = mergeProfile(mine, remote.profile);
-        if (m.changedHere) { await db.profile.put(m.merged); applied++; }
+        if (m.changedHere) { await db.profile.put(m.merged); applied++; count(tally?.changed, 'profile'); }
         if (m.localNewer) localNewer = true;
       }
     } else if (await db.profile.get('me')) localNewer = true;
@@ -338,6 +372,8 @@ export async function unlockNote(c: IntervalsCredentials, secret: string, by: 'p
 
 let running: Promise<DeviceSyncState> | null = null;
 let listeners: Array<() => void> = [];
+/** Told after a round through the folder changed something here, as after one through the note. */
+export function tellDeviceSync(): void { listeners.forEach((l) => l()); }
 /** Screens re-read after a merge changed something here. */
 export function onDeviceSync(fn: () => void): () => void { listeners.push(fn); return () => { listeners = listeners.filter((l) => l !== fn); }; }
 
@@ -352,8 +388,10 @@ export function syncDevices(c: IntervalsCredentials): Promise<DeviceSyncState> {
     const prev = (await getSetting<DeviceSyncState | null>('deviceSync', null)) ?? {};
     try {
       const choice = await getSetting<DeviceChoice | null>(DEVICE_CHOICE, null);
-      // A device kept separate neither reads nor writes the note.
+      // A device kept separate neither reads nor writes the note; nor does one kept in step through a folder, or switched off.
       if (choice === 'separate') return prev;
+      const via = await getSetting<DeviceVia | null>(DEVICE_VIA, null);
+      if (via === 'folder' || via === 'off') return prev;
       const remote = await readRemote(c);
       // A device that has never been in step, finding a saved copy: nothing is combined until the rider says so.
       if (!choice && !prev.last && remote) {
@@ -369,10 +407,13 @@ export function syncDevices(c: IntervalsCredentials): Promise<DeviceSyncState> {
       }
       const now = new Date().toISOString();
       const state: DeviceSyncState = { last: now, pushed: prev.pushed, device: from };
+      // Another device has moved to a folder: this one has taken in what the note held, says so, and writes no more.
+      const moved = await getSetting<Moved | null>(MOVED, null);
+      if (moved && moved.device !== (await deviceId())) { state.moved = moved; push = false; }
       if (push) { await writeRemote(c); state.pushed = now; }
       if (noteSize != null) state.size = noteSize;
       await setSetting('deviceSync', state);
-      if (applied) listeners.forEach((l) => l());
+      if (applied || !!state.moved !== !!prev.moved) listeners.forEach((l) => l());
       return state;
     } catch (e) {
       if (e instanceof NoteLockedError) {

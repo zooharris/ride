@@ -1,3 +1,4 @@
+import { StepNotice } from '../StepNotice';
 import { EmptyArrivals } from '../EmptyArrivals';
 import { How } from '../lab/Scope';
 import { StoppedReadings } from '../StoppedReadings';
@@ -225,6 +226,7 @@ export function Today({ data }: { data: AppData }) {
 
       <EmptyArrivals rides={data.ridesAll} today={date} />
       <StoppedReadings wellness={data.wellness} today={date} />
+      <StepNotice />
       {copyWaiting && (
         <div class="panel accent" style="margin-bottom:14px">
           <b>{APP_SHORT_NAME} found its saved copy from another device</b>

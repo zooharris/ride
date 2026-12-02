@@ -90,17 +90,17 @@ export const ARTICLES: Article[] = [
   // ---- Getting started -----------------------------------------------------------------------------------------------
   {
     id: 'start', topic: 'start', title: `What ${APP_SHORT_NAME} does`, summary: 'A coach for your cycling, on your own device.', thumb: 'today',
-    related: ['first-run', 'first-week'],
+    related: ['first-run', 'first-week', 'connections'],
     body: () => (
       <>
         <p class="h-lead">{APP_SHORT_NAME} plans your training around the hours you have, takes you through each session, reads back what you did, and adjusts the plan as you go.</p>
         <Shot name="today" alt="Today: the day's session, the week so far and your readiness" />
         <Facts items={[
           { title: 'It plans', text: 'Rides, strength, mobility and walking, around your goal and your week.' },
-          { title: 'It rides with you', text: 'Indoors it runs the session on your trainer. Outdoors it sends it to your bike computer or watch.' },
+          { title: 'It rides with you', text: 'Indoors it runs the session on your trainer. Outdoors you follow it from its page, or send it to a bike computer or watch through a platform you have connected.' },
           { title: 'It learns', text: 'It reads each ride and your recovery, and changes the plan when you need it changed.' },
         ]} />
-        <Note title="Your data stays with you">There is no account to make. Everything is kept on {thisDevice()}, not with us. {APP_SHORT_NAME} contacts another service only when you connect one.</Note>
+        <Note title="It stands alone, and your data stays with you">There is no account to make and nothing you have to connect. Everything is kept on your own devices, not with us. You can plan, ride, record and review with {APP_SHORT_NAME} alone. Connecting another platform is your choice: see <A to="connections">Connect other platforms</A>.</Note>
         <Facts items={[
           { title: 'iPhone and iPad', text: `The ${APP_SHORT_NAME} app, with the device's own Bluetooth for your trainer.` },
           { title: 'Mac', text: 'The app for the Mac. It is signed by its maker and checked by Apple, so it opens with a double-click. Download it from Settings, at the foot, in the browser version.' },
@@ -112,7 +112,7 @@ export const ARTICLES: Article[] = [
   },
   {
     id: 'first-run', topic: 'start', title: `Set up ${APP_SHORT_NAME}`, summary: 'A few questions, then your first plan.', thumb: 'welcome',
-    related: ['first-week', 'connect-intervals', 'backup'],
+    related: ['first-week', 'connections', 'backup'],
     body: () => (
       <>
         <p class="h-lead">You need nothing but the app. Setup takes a few minutes.</p>
@@ -122,7 +122,7 @@ export const ARTICLES: Article[] = [
           <Step title="Plan your training" shot="plan-new" alt="Plan my training">On Plan, give your goal, the hours you have each day and your equipment. Read the plan, then put it on your calendar.</Step>
           <Step title="Open Today" shot="today" alt="Today">Your first session is there.</Step>
         </Steps>
-        <Note kind="tip" title="Used it before, or use Intervals.icu?">On the first screen, <b>Choose a backup file</b> brings back a backup, and <b>Connect Intervals.icu</b> brings your history and fills in your numbers. See <A to="backup">Back up and restore</A> and <A to="connect-intervals">Connect Intervals.icu</A>.</Note>
+        <Note kind="tip" title="Used it before, or use another platform?">On the first screen, <b>Choose a backup file</b> brings back a backup. Connecting a platform is optional and can wait: see <A to="backup">Back up and restore</A> and <A to="connections">Connect other platforms</A>.</Note>
       </>
     ),
   },
@@ -134,7 +134,7 @@ export const ARTICLES: Article[] = [
         <p class="h-lead">One habit carries the whole app: open Today, do what it shows, and look at it afterward.</p>
         <Steps>
           <Step title="Each morning, open Today" shot="today">It shows the day's session and how ready you are for it. If the plan has changed, it says why.</Step>
-          <Step title="Do the session" shot="workout" alt="A ride's page">Indoors: <b>Ride indoors on the trainer</b>. Outdoors: <b>Send to my devices</b>, with Intervals.icu connected, or follow it from its page.</Step>
+          <Step title="Do the session" shot="workout" alt="A ride's page">Indoors: <b>Ride indoors on the trainer</b>. Outdoors: follow it from its page, or <b>Send to my devices</b> if you have connected a platform that passes sessions on.</Step>
           <Step title="Look at what you did" shot="activity" alt="An activity's page">A ride from the ride player is saved by itself. Others arrive at the next Sync, or from their files.</Step>
           <Step title="Check the week on the Calendar" shot="calendar">Move a session to another day if you need to. The plan re-checks itself around what you change.</Step>
         </Steps>
@@ -143,21 +143,44 @@ export const ARTICLES: Article[] = [
     ),
   },
   {
-    id: 'connect-intervals', topic: 'start', title: 'Connect Intervals.icu', summary: 'Optional: your history, your devices and sync.', thumb: 'settings-intervals', detail: 'setup',
-    related: ['sending', 'devices', 'fix-intervals'],
+    id: 'connections', topic: 'start', title: 'Connect other platforms', summary: 'Optional: what a connection brings, and how to choose.', thumb: 'settings-intervals',
+    related: ['connect-intervals', 'garmin-key', 'two-sources', 'devices'],
     body: () => (
       <>
-        <p class="h-lead">Intervals.icu is a free service many riders already use. {APP_SHORT_NAME} works without it. Connected, it adds three things.</p>
+        <p class="h-lead">{APP_SHORT_NAME} needs no other service. A connection is a choice you make, to bring recordings and readings in from equipment you already use, or to send your sessions out to it.</p>
+        <Facts items={[
+          { title: 'With nothing connected', text: 'Plan, ride indoors with the ride player, record, review, and bring in rides as files from any app or device.' },
+          { title: 'A connection brings in', text: 'Rides recorded elsewhere, and readings such as sleep, HRV, resting heart rate and weight.' },
+          { title: 'A connection sends out', text: 'Your sessions, to a bike computer or watch that can follow them.' },
+        ]} />
+        <h3>What you can connect today</h3>
+        <Facts items={[
+          { title: 'Intervals.icu', text: 'A free service that many makers feed. Connected, it passes their recordings and readings on to you, and your sessions on to their devices.' },
+          { title: 'Garmin, with a personal key', text: 'In the apps for Mac, iPhone and iPad: your activities straight from Garmin, with a key Garmin gives you.' },
+          { title: 'Files', text: 'Any ride file (.fit, .tcx, .gpx) from any app or device, brought in under Activities. No connection at all.' },
+        ]} />
+        <p>More direct connections are being built. Each will be offered the same way: yours to switch on, and never required.</p>
+        <Note title="A go-between, if you want one">Some platforms pass along data from others. Intervals.icu does this for many makers of bike computers and watches. Apple Health does it for some makers of rings and watches, and will be offered the same way when {APP_SHORT_NAME} connects to it. Using a go-between is your choice: it is convenient, and it means your data passes through that platform on its way to you.</Note>
+        <Note title="The same thing from two places">If two of your connections both supply the same reading, see <A to="two-sources">Two devices measuring the same thing</A>.</Note>
+        <Note kind="tip">Connections are in Settings, under Connections. Keeping your own devices in step with each other is a separate matter and needs no connection: see <A to="devices">Use more than one device</A>.</Note>
+      </>
+    ),
+  },
+  {
+    id: 'connect-intervals', topic: 'start', title: 'Connect Intervals.icu', summary: 'One of the platforms you can connect: your history and your devices.', thumb: 'settings-intervals', detail: 'setup',
+    related: ['connections', 'sending', 'fix-intervals'],
+    body: () => (
+      <>
+        <p class="h-lead">Intervals.icu is one of the platforms you can connect, and a free service many riders already use. {APP_SHORT_NAME} works without it. Connected, it adds two things.</p>
         <Facts items={[
           { title: 'Your history', text: 'Past rides and wellness, from the makers you have connected there.' },
           { title: 'Your devices', text: 'Sessions sent to your bike computer or watch, and recordings brought back.' },
-          { title: 'Sync', text: `${APP_SHORT_NAME} kept in step between your own devices.` },
         ]} />
         <Steps>
           <Step title="Make an Intervals.icu account">At intervals.icu. It is free.</Step>
           <Step title="Connect your device's maker there">In Intervals.icu's Settings: Garmin, Wahoo, Polar, COROS, Suunto and others. Tick <b>Upload planned workouts</b> if you want sessions sent to the device.</Step>
           <Step title="Find your athlete ID and API key">In Intervals.icu's Settings, in the Developer section near the bottom. The ID starts with the letter i.</Step>
-          <Step title={`Enter them in ${APP_SHORT_NAME}`} shot="settings-intervals" alt="Settings, Intervals.icu">On a new installation: <b>Connect Intervals.icu</b> on the first screen. Otherwise: Settings, Intervals.icu. Then press Connect.</Step>
+          <Step title={`Enter them in ${APP_SHORT_NAME}`} shot="settings-intervals" alt="Settings, Connections">On a new installation: <b>Connect Intervals.icu</b> on the first screen. Otherwise: Settings, Connections. Then press Connect.</Step>
         </Steps>
         <Note>The key is kept on {thisDevice()} and sent only to Intervals.icu.</Note>
       </>
@@ -306,7 +329,7 @@ export const ARTICLES: Article[] = [
     ),
   },
   {
-    id: 'sending', topic: 'riding', title: 'Send a session to your device', summary: 'Bike computers and watches, through Intervals.icu.', thumb: 'send', detail: 'sending',
+    id: 'sending', topic: 'riding', title: 'Send a session to your device', summary: 'Bike computers and watches, through a platform you have connected.', thumb: 'send', detail: 'sending',
     related: ['connect-intervals', 'outdoors', 'fix-intervals'],
     body: () => (
       <>
@@ -440,18 +463,34 @@ export const ARTICLES: Article[] = [
     related: ['backup', 'new-device', 'fix-in-step'],
     body: () => (
       <>
-        <p class="h-lead">Each copy of {APP_SHORT_NAME} keeps its own data on its own device. Connect the same Intervals.icu account on each, and they keep in step by themselves.</p>
+        <p class="h-lead">Each copy of {APP_SHORT_NAME} keeps everything of its own and works with no connection. To have a change on one reach the others, choose a folder in cloud storage you already have, and choose the same folder on each device.</p>
         <Steps>
-          <Step title="Connect Intervals.icu on each device" shot="settings-intervals" alt="Settings, Intervals.icu">The same athlete ID and API key on all of them.</Step>
-          <Step title="Choose for each device" shot="other-devices" alt="Your other devices">The first time a device finds your saved copy, it asks. Nothing is combined until you answer.</Step>
+          <Step title="Open Settings, Across your devices, and backup" shot="other-devices" alt="Keeping your devices in step">Under <b>Keeping your devices in step</b>, choose <b>Through a folder</b>.</Step>
+          <Step title="Choose the folder">A new folder of its own, for example one named Antogo in iCloud Drive, Dropbox, OneDrive or Google Drive. The folder is checked first, and a backup of the device is saved before anything is combined.</Step>
+          <Step title="Do the same on each other device">Choose the same folder. A device that finds your other devices' data there shows what joining would add, change and remove, and waits for your answer.</Step>
         </Steps>
         <Facts items={[
-          { title: 'Keep in step', text: 'A change on any device reaches the others. The newest change to each thing wins.' },
-          { title: 'Keep separate', text: 'The device keeps its own data and never reads or changes the saved copy.' },
+          { title: 'What the folder holds', text: 'Your plan, calendar, settings, corrections and thresholds. Each device writes only its own file there and reads the others.' },
+          { title: 'What it never holds', text: 'Your keys. Each device keeps its own.' },
+          { title: 'Who holds it', text: `You do, in your own storage. ${APP_SHORT_NAME} and its makers hold nothing.` },
         ]} />
-        <Note title="Where the saved copy is">A private note in your own Intervals.icu calendar, dated 31 December 2099. It holds your profile, settings, plans, calendar, workouts and day notes.</Note>
-        <Note title="What does not travel">Activities and recordings: each device fetches its own. Your keys: each device keeps its own.</Note>
-        <Note kind="tip">Change your mind at any time in Settings, under Across your devices, and backup.</Note>
+        <Note title="Every device still keeps everything">The folder is one more copy, never the only one. With no connection the app works as usual, and the device catches up when it next reaches the folder. Where two devices changed the same thing while apart, the later change wins.</Note>
+        <Note title="How quickly a change arrives">When your storage service delivers it: usually within seconds to a minute.</Note>
+        <Note title="Deletions are guarded">A deletion travels as a marker; no device ever removes another's files. If a round would remove more than a few things from a device, it stops and asks you first.</Note>
+        <h3>Which storage, on which device</h3>
+        <Facts items={[
+          { title: 'Mac app', text: 'Any folder the Mac can see: iCloud Drive, Dropbox, OneDrive, Google Drive.' },
+          { title: 'iPhone and iPad app', text: 'A folder chosen in the Files window. Whether a storage app lets a folder be held there is shown by the folder check.' },
+          { title: 'A web browser', text: 'Chrome and Edge on a computer can hold a folder, and may ask you to allow it again when opened. Safari, Firefox and browsers on a phone cannot.' },
+        ]} />
+        <Note kind="tip" title="The folder check">Settings runs it when you choose a folder, and whenever you press <b>Check this folder</b>. It writes a small file, reads it back, takes hold of the folder again as a fresh start would, and lists the other devices that have checked the same folder. Each step says in plain words whether it passed.</Note>
+        <h3>The other two settings</h3>
+        <Facts items={[
+          { title: 'Off', text: 'The device stands alone. Move data with a backup file.' },
+          { title: 'Through Intervals.icu', text: 'The earlier way, for a rider who has connected Intervals.icu: a private note in your own Intervals.icu calendar. It carries the plan, calendar and settings only, and will be removed in time.' },
+        ]} />
+        <Note title="One way at a time">Choosing one switches the others off on that device. When one device moves to a folder, your devices still on the Intervals.icu note are told, and stop writing the note until you choose the same folder on them.</Note>
+        <Note title="What does not travel yet">Activities and their recordings: each device still fetches or imports its own. A backup file carries them.</Note>
       </>
     ),
   },
@@ -484,12 +523,13 @@ export const ARTICLES: Article[] = [
     related: ['backup', 'devices', 'trainer'],
     body: () => (
       <>
-        <p class="h-lead">Two ways, depending on whether your devices use Intervals.icu.</p>
+        <p class="h-lead">Two ways, depending on whether your devices are kept in step.</p>
         <Flow label="Setting up a new device" steps={[
-          { kind: 'ask', title: 'Do your other devices use Intervals.icu?', paths: [
+          { kind: 'ask', title: 'Are your other devices kept in step through a folder?', paths: [
             { answer: 'Yes', steps: [
-              { title: 'Connect Intervals.icu on the first screen' },
-              { kind: 'end', title: 'Keep this device in step with my others', text: 'It opens with your plan and settings.' },
+              { title: 'Set up the new device, or restore a backup file on it' },
+              { title: 'In Settings, choose Through a folder, and the same folder' },
+              { kind: 'end', title: 'Keep this device in step', text: 'It shows what joining adds first, then takes your plan and settings.' },
             ] },
             { answer: 'No', steps: [
               { title: 'On the old device: Back up everything' },
@@ -497,7 +537,8 @@ export const ARTICLES: Article[] = [
             ] },
           ] },
         ]} />
-        <Shot name="welcome" alt="The first screen, with Choose a backup file and Connect Intervals.icu" />
+        <Note title="Devices on the earlier way, through Intervals.icu">Connect Intervals.icu on the new device's first screen, then choose <b>Keep this device in step with my others</b>.</Note>
+        <Shot name="welcome" alt="The first screen, with Choose a backup file" />
         <Note kind="tip" title="Make a backup file either way">It is the only thing that carries your ride recordings and original activity files. On a device in step, restoring it replaces nothing newer.</Note>
         <Note title="Do again on the new device">Enter your Garmin key, and choose your trainer and sensors on the ride screen. Each device keeps those for itself.</Note>
         <Note>The browser version and the apps are separate copies. Moving between them is the same: back up in one, restore in the other.</Note>
@@ -506,7 +547,7 @@ export const ARTICLES: Article[] = [
   },
   {
     id: 'settings', topic: 'devices', title: 'Settings', summary: 'You, your connections, the ride player and the look.', thumb: 'settings', detail: 'settings',
-    related: ['connect-intervals', 'backup', 'garmin-key'],
+    related: ['connections', 'devices', 'backup'],
     body: () => (
       <>
         <p class="h-lead">Settings holds everything about you and how the app behaves, in sections that open when pressed.</p>
@@ -514,8 +555,8 @@ export const ARTICLES: Article[] = [
         <Facts items={[
           { title: 'You, and Thresholds and zones', text: 'Your numbers and your week. Change them and press Save.' },
           { title: 'Coach', text: 'Your AI provider and key. Optional.' },
-          { title: 'Intervals.icu', text: 'Connect, disconnect and check the connection.' },
-          { title: 'Across your devices, and backup', text: 'How this device stands, Back up and Restore.' },
+          { title: 'Connections', text: 'Other platforms you choose to connect, such as Intervals.icu. Optional.' },
+          { title: 'Across your devices, and backup', text: 'Keeping your devices in step through a folder, Back up and Restore.' },
           { title: 'History', text: 'Bring in older activities, files and a Garmin key.' },
           { title: 'Ride player', text: 'Your remembered devices and how the player behaves.' },
           { title: 'Appearance', text: 'Light, dark, or as your device is set.' },
@@ -598,7 +639,7 @@ export const ARTICLES: Article[] = [
       <>
         <Steps>
           <Step title="Read what it says">Today, under Sync, says when the last sync was and why it failed. <A to="check">Check my setup</A> asks Intervals.icu now.</Step>
-          <Step title="Run the connection checks" shot="settings-intervals" alt="Settings, Intervals.icu">Settings, Intervals.icu, <b>Run connection checks</b> says which part fails.</Step>
+          <Step title="Run the connection checks" shot="settings-intervals" alt="Settings, Connections">Settings, Connections, <b>Run connection checks</b> says which part fails.</Step>
           <Step title="Check the ID and key">The athlete ID starts with the letter i. If you made a new API key in Intervals.icu, the old one stopped working: paste the new one and press Connect.</Step>
           <Step title="Check the internet connection, then press Sync" />
         </Steps>
@@ -668,12 +709,18 @@ export const ARTICLES: Article[] = [
     body: () => (
       <>
         <Steps>
-          <Step title="See how each device stands" shot="settings-devices" alt="Settings: Across your devices, and backup">It says In step, Separate, or that a choice is needed. Only a device in step receives changes.</Step>
+          <Step title="See how each device stands" shot="settings-devices" alt="Settings: Across your devices, and backup">It says Off, In step through a folder, or In step through Intervals.icu. Devices are in step with each other only when they use the same way, and for a folder, the same folder.</Step>
           <Step title="Press Sync now on each">The one with the newer data first.</Step>
-          <Step title="Does one ask for a passphrase?">Your saved copy is encrypted. Until that device has the passphrase, it neither sends nor receives.</Step>
-          <Step title="Check they use the same Intervals.icu account" />
+          <Step title="On a folder: press Check this folder on each">The last line lists the other devices that have checked the same folder. A device missing from that list is looking at a different folder, or its storage app has not delivered yet.</Step>
         </Steps>
-        <Note title="Activities differ">Activities do not travel in the saved copy. Press Sync on Today on the device that is behind.</Note>
+        <Facts items={[
+          { title: 'The folder cannot be reached', text: 'It was moved or renamed, its storage app is signed out, or the device is offline. Nothing is lost. Put it right, or choose the folder again.' },
+          { title: 'Files still arriving', text: 'The storage service lists a file before delivering it. The app reads it as soon as it has arrived.' },
+          { title: 'A second copy of a device’s file', text: 'Your storage service made it when it could not decide between two versions. The app has read both. You can delete the copy.' },
+          { title: 'A browser asks to be allowed again', text: 'Browsers ask each time unless told to remember. Press Allow this browser again.' },
+        ]} />
+        <Note title="On the Intervals.icu note: does one ask for a passphrase?">Your saved copy is encrypted. Until that device has the passphrase, it neither sends nor receives. Check too that each device uses the same Intervals.icu account.</Note>
+        <Note title="Activities differ">Activities do not travel between devices yet. Press Sync on Today on the device that is behind, or bring the file in.</Note>
         <Note title="Readiness differs first thing in the morning">One device looked before your watch's maker had finished the night's numbers. Press Sync a few minutes later.</Note>
       </>
     ),

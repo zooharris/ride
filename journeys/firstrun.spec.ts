@@ -74,7 +74,7 @@ test('the first screen asks for nothing: setup is one press away, and what can b
   await expect(page.getByRole('heading', { name: 'Welcome' })).toBeVisible();
   await expect(page.locator('main')).toContainText('There is no account to make and nothing you have to connect.');
   await expect(page.getByRole('button', { name: 'Set up Antogo' })).toBeEnabled();
-  for (const offer of ['Restore from a backup file', 'Use Intervals.icu? Connect it', 'Have a Garmin personal key?']) await expect(page.locator('main')).toContainText(offer);
+  for (const offer of ['Restore from a backup file', 'Use another platform? Connect it', 'Keep them in step through a folder', 'Have a Garmin personal key?']) await expect(page.locator('main')).toContainText(offer);
   // Nothing was asked of Intervals.icu, or of anyone, to get this far.
   expect(s.ledger.requests).toEqual([]);
   await looksRight(s, info, 'Welcome');
@@ -96,7 +96,7 @@ test('a rider with nothing connected: a plan, Settings that say what is true for
   const fold = await standing(page);
   await expect(fold).toContainText('Backup and restore');
   await fold.click();
-  await expect(page.locator('main')).toContainText('Without Intervals.icu, move your data between devices with the backup file below.');
+  await expect(page.locator('main')).toContainText('Move data between devices with the backup file below.');
   await expect(page.getByRole('button', { name: 'Sync now' })).toHaveCount(0);
   await expect(page.locator('main')).toContainText('your data stays on your devices');
   await expect(page.locator('main')).not.toContainText('in your own Intervals.icu account');
@@ -216,7 +216,7 @@ test('a device used on its own, then connected in Settings: nothing is combined 
   await expect(p2).toHaveURL(/#\/today/);
   // Later, Intervals.icu is connected in Settings.
   await go(p2, '#/settings');
-  await p2.getByRole('button', { name: /^Intervals\.icu/ }).click();
+  await p2.getByRole('button', { name: /^Connections/ }).click();
   await p2.getByPlaceholder('i123456').fill('i900002');
   await p2.locator('.field:has(input[placeholder="i123456"]) + .field input').fill('made-up-key');
   await p2.getByRole('button', { name: 'Connect', exact: true }).click();

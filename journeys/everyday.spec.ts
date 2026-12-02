@@ -57,7 +57,7 @@ test('nothing set to receive workouts: the app says what to change, before sendi
   await page.route('https://intervals.icu/**/connections', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ wahoo_connected: true }) }));
   await page.route('https://intervals.icu/api/v1/athlete/i900001', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ id: 'i900001', wahoo_upload_workouts: false }) }));
   await go(page, '#/settings');
-  await page.getByRole('button', { name: /^Intervals\.icu/ }).click();
+  await page.getByRole('button', { name: /^Connections/ }).click();
   await page.getByRole('button', { name: 'Check again' }).click();
   await expect(page.getByText('Wahoo: connected, uploads off')).toBeVisible();
   await looksRight(s, info, 'Settings, where your workouts go');

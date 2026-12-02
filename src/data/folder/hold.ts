@@ -1,0 +1,189 @@
+import { appFolder, appKind } from '../../shell';
+import { getSetting, setSetting } from '../db';
+import { FolderFault, type FaultKind, type FolderEntry, type FolderStore } from './store';
+
+/**
+ * This device's hold on the folder the rider chose (2 Dec 2026). Three ways, one per kind of device:
+ *
+ * - The Mac app and the iPhone and iPad app: the app's own side chooses the folder in the system's own window and
+ *   keeps hold of it.
+ * - A browser on a computer that can hold a folder (Chrome, Edge): the browser's own hold, kept in this device's
+ *   store. The browser may ask the rider to allow it again when the app is next opened.
+ * - Any other browser (Safari, Firefox, every browser on a phone): it cannot hold a folder, and the app says so.
+ */
+export type FolderWay = 'app' | 'browser' | 'none';
+export function folderWay(): FolderWay {
+  if (appFolder()) return 'app';
+  if (appKind()) return 'none';                                    // an installed copy from before the folder
+  return typeof window !== 'undefined' && typeof (window as unknown as { showDirectoryPicker?: unknown }).showDirectoryPicker === 'function' ? 'browser' : 'none';
+}
+/** Why a folder is not offered here, in words for the page; undefined where it is. */
+export function whyNoFolder(): string | undefined {
+  const way = folderWay();
+  if (way !== 'none') return undefined;
+  if (appKind()) return 'This copy of the app is from before folders. Update it, and the choice appears here.';
+  return 'This browser cannot keep hold of a folder, so a folder cannot be offered here. Chrome and Edge on a computer can; so can the Antogo apps for Mac, iPhone and iPad.';
+}
+
+const HOLD = 'folderHold';
+const FAULTS = new Set<FaultKind>(['unreachable', 'permission', 'arriving', 'unreadable', 'unwritable']);
+const fault = (kind: string, message: string) => new FolderFault(FAULTS.has(kind as FaultKind) ? kind as FaultKind : 'unreachable', message);
+
+// ---- the installed apps --------------------------------------------------------------------------------------------
+
+function appStore(label: string): FolderStore {
+  const ask = appFolder()!;
+  const value = async <T>(p: Promise<{ ok: true; value: T } | { ok: false; kind: string; message: string }>): Promise<T> => { const r = await p; if (!r.ok) throw fault(r.kind, r.message); return r.value; };
+  let name = label;
+  return {
+    label: async () => name,
+    list: (dir) => value(ask('list', dir)) as Promise<FolderEntry[]>,
+    read: (path) => value(ask('read', path)),
+    write: async (path, text) => { await value(ask('write', path, text)); },
+    reopen: async () => { const held = await value(ask('held')); if (!held) throw fault('unreachable', 'The folder is no longer held.'); name = held.label; },
+  };
+}
+
+// ---- a browser that can hold a folder ------------------------------------------------------------------------------
+
+interface DirHandle {
+  name: string;
+  queryPermission(o: { mode: 'readwrite' }): Promise<'granted' | 'denied' | 'prompt'>;
+  requestPermission(o: { mode: 'readwrite' }): Promise<'granted' | 'denied' | 'prompt'>;
+  getDirectoryHandle(name: string, o?: { create?: boolean }): Promise<DirHandle>;
+  getFileHandle(name: string, o?: { create?: boolean }): Promise<{ getFile(): Promise<File>; createWritable(): Promise<{ write(t: string): Promise<void>; close(): Promise<void> }> }>;
+  values(): AsyncIterable<{ kind: 'file' | 'directory'; name: string; getFile?: () => Promise<File> }>;
+}
+const missing = (e: unknown) => (e as { name?: string }).name === 'NotFoundError';
+const parts = (path: string) => path.split('/').filter(Boolean);
+
+function browserStore(first: DirHandle): FolderStore {
+  let root = first;
+  const allowed = async () => {
+    let p: string;
+    try { p = await root.queryPermission({ mode: 'readwrite' }); } catch { throw fault('unreachable', 'The folder cannot be found. It may have been moved or renamed.'); }
+    if (p !== 'granted') throw fault('permission', 'This browser must be allowed into the folder again.');
+  };
+  const dirOf = async (segs: string[], create: boolean): Promise<DirHandle | null> => {
+    let d = root;
+    for (const s of segs) {
+      try { d = await d.getDirectoryHandle(s, { create }); } catch (e) { if (missing(e)) return null; throw fault(create ? 'unwritable' : 'unreachable', (e as Error).message); }
+    }
+    return d;
+  };
+  return {
+    label: async () => root.name,
+    async list(dir) {
+      await allowed();
+      const d = await dirOf(parts(dir), false);
+      if (!d) return [];
+      const out: FolderEntry[] = [];
+      try {
+        for await (const e of d.values()) {
+          if (e.name.startsWith('.') || e.name.endsWith('.tmp') || e.name.endsWith('.crswap')) continue;
+          if (e.kind === 'directory') { out.push({ name: e.name, dir: true }); continue; }
+          const f = await e.getFile?.().catch(() => null);
+          out.push({ name: e.name, ...(f ? { size: f.size, modified: f.lastModified } : {}) });
+        }
+      } catch (e) { throw fault('unreachable', `The folder's files cannot be listed: ${(e as Error).message}`); }
+      return out;
+    },
+    async read(path) {
+      await allowed();
+      const segs = parts(path), name = segs.pop()!;
+      const d = await dirOf(segs, false);
+      if (!d) return null;
+      try { return await (await (await d.getFileHandle(name)).getFile()).text(); }
+      catch (e) { if (missing(e)) return null; throw fault('arriving', `This file cannot be read yet: ${(e as Error).message}`); }
+    },
+    async write(path, text) {
+      await allowed();
+      const segs = parts(path), name = segs.pop()!;
+      const d = await dirOf(segs, true);
+      try { const w = await (await d!.getFileHandle(name, { create: true })).createWritable(); await w.write(text); await w.close(); }
+      catch (e) { throw fault('unwritable', `The folder cannot be written to: ${(e as Error).message}`); }
+    },
+    async reopen() {
+      const kept = await keptHandle();
+      if (!kept) throw fault('unreachable', 'The folder is no longer held.');
+      root = kept;
+      await allowed();
+    },
+  };
+}
+
+/**
+ * A browser's hold on a folder is kept in a small store of its own, beside the app's: it is the browser's own object,
+ * not data, and is put away and taken out whole, never read into or compared (2 Dec 2026).
+ */
+const KEEP_DB = 'antogo-folder';
+function keepStore<T>(mode: IDBTransactionMode, work: (s: IDBObjectStore) => IDBRequest<T> | void): Promise<T | undefined> {
+  return new Promise((done, fail) => {
+    const open = indexedDB.open(KEEP_DB, 1);
+    open.onupgradeneeded = () => { open.result.createObjectStore('hold'); };
+    open.onerror = () => fail(open.error);
+    open.onsuccess = () => {
+      const t = open.result.transaction('hold', mode);
+      const r = work(t.objectStore('hold'));
+      t.oncomplete = () => { open.result.close(); done(r ? r.result : undefined); };
+      t.onerror = () => { open.result.close(); fail(t.error); };
+    };
+  });
+}
+/**
+ * For the app's own journeys only: the test browser stands a private folder in for a chosen one, and that browser
+ * cannot take such a hold back out of its store. A journey may supply its own keeper; nothing else ever does.
+ */
+interface Keeper { put(h: DirHandle): Promise<void>; get(): Promise<DirHandle | undefined>; drop(): Promise<void> }
+const testKeeper = (): Keeper | undefined => (globalThis as unknown as { __antogoFolderKeeper?: Keeper }).__antogoFolderKeeper;
+const keepHandle = async (h: DirHandle) => { const k = testKeeper(); if (k) return k.put(h); await keepStore('readwrite', (s) => { s.put(h, 'folder'); }); };
+const keptHandle = async () => { const k = testKeeper(); if (k) return k.get(); return keepStore<DirHandle>('readonly', (s) => s.get('folder') as IDBRequest<DirHandle>).catch(() => undefined); };
+const dropHandle = async () => { const k = testKeeper(); if (k) return k.drop(); await keepStore('readwrite', (s) => { s.delete('folder'); }).catch(() => undefined); };
+
+// ---- choosing, holding, letting go ---------------------------------------------------------------------------------
+
+/** Ask the rider to choose the folder, in the system's own window. Null when they close it without choosing. */
+export async function chooseFolder(): Promise<FolderStore | null> {
+  const way = folderWay();
+  if (way === 'app') {
+    const r = await appFolder()!('choose');
+    if (!r.ok) throw fault(r.kind, r.message);
+    if (!r.value) return null;
+    await setSetting(HOLD, { way: 'app', label: r.value.label });
+    return appStore(r.value.label);
+  }
+  if (way === 'browser') {
+    let handle: DirHandle;
+    try { handle = await (window as unknown as { showDirectoryPicker(o: object): Promise<DirHandle> }).showDirectoryPicker({ mode: 'readwrite', id: 'antogo-devices' }); }
+    catch (e) { if ((e as { name?: string }).name === 'AbortError') return null; throw fault('unreachable', (e as Error).message); }
+    await keepHandle(handle);
+    await setSetting(HOLD, { way: 'browser', label: handle.name });
+    return browserStore(handle);
+  }
+  throw fault('unreachable', whyNoFolder() ?? 'A folder cannot be held here.');
+}
+
+/** The folder this device already holds, or null when none is chosen. Says nothing to the rider. */
+export async function heldFolder(): Promise<FolderStore | null> {
+  const kept = await getSetting<{ way: 'app' | 'browser'; label: string } | null>(HOLD, null);
+  if (!kept) return null;
+  if (kept.way === 'app') return appFolder() ? appStore(kept.label) : null;
+  const handle = folderWay() === 'browser' ? await keptHandle() : undefined;
+  return handle ? browserStore(handle) : null;
+}
+
+/** A browser asks again each time it is opened: this, from a press by the rider, has it ask. True when allowed. */
+export async function allowAgain(): Promise<boolean> {
+  const kept = await getSetting<{ way: string } | null>(HOLD, null);
+  const handle = kept?.way === 'browser' ? await keptHandle() : undefined;
+  if (!handle) return true;
+  try { return (await handle.requestPermission({ mode: 'readwrite' })) === 'granted'; } catch { return false; }
+}
+
+/** Let go of the folder on this device. Nothing in the folder is touched. */
+export async function forgetFolder(): Promise<void> {
+  const kept = await getSetting<{ way: string } | null>(HOLD, null);
+  if (kept?.way === 'app') await appFolder()?.('forget').catch(() => undefined);
+  if (kept?.way === 'browser') await dropHandle();
+  await setSetting(HOLD, null);
+}

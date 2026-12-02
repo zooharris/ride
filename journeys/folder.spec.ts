@@ -29,7 +29,10 @@ const files = (page: Page) => page.evaluate(async () => {
   return out.sort();
 });
 
-test('a folder is chosen, checked, backed up first, and this device is in step through it; then switched off', async ({ page }, info) => {
+test('a folder is chosen, checked, backed up first, and this device is in step through it; then switched off', async ({ page, browserName }, info) => {
+  // Apple's web engine cannot hold a folder from a page (the app says so there: the next journey). On iPhone and iPad
+  // the folder is reached by the app's own side, which the app's self-test in Apple's simulator runs.
+  test.skip(browserName === 'webkit', 'A page in Apple\'s web engine cannot hold a folder.');
   await withAFolder(page);
   const s = await setUp(page, 'power');
   const ways = await section(page);

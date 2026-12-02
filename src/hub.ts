@@ -275,11 +275,8 @@ export class Hub {
     this.tell();
   }
 
-  /** Whether a held device has the older radar's one changeable setting, and a trial write of one value to it (read back a moment later). */
+  /** Whether a held device has the older radar's one changeable setting, which marks it as the radar whose light an app cannot control. */
   hasTrial(id: string): boolean { return (this.places.get(id) ?? []).includes(RADAR_SETTING) && !this.lights.has(id); }
-  tryRadarSetting(id: string, value: number): void {
-    void native?.btWrite({ id, service: RADAR_SERVICE, characteristic: RADAR_SETTING, data: toBase64(Uint8Array.from([value])), readBack: true }).catch(() => undefined);
-  }
 
   /** What an exchange with one held device needs: to write, listen, read, wait, and be handed the device's answers. */
   private link(id: string): Link {

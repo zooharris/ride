@@ -1,8 +1,10 @@
 import { getSetting, setSetting } from './db';
-import { DEVICE_CHOICE, DEVICE_VIA, MOVED, deviceId, deviceVia, syncDevices, tellDeviceSync, type DeviceVia, type Moved } from './devicesync';
+import { DEVICE_CHOICE, DEVICE_VIA, MOVED, deviceId, deviceName, deviceVia, syncDevices, tellDeviceSync, type DeviceVia, type Moved } from './devicesync';
 import { forgetFolder, heldFolder } from './folder/hold';
 import type { FolderStore } from './folder/store';
 import { folderRound, leaveFolder, type FolderState } from './folderSync';
+import { forgetRides, ridesPump } from './folderRides';
+import { wellnessPass } from './folderWellness';
 import type { IntervalsCredentials } from '../sync/intervals';
 
 /**
@@ -14,10 +16,22 @@ export async function keepInStep(c: IntervalsCredentials | null | undefined): Pr
   const via = await deviceVia();
   if (via === 'folder') {
     const store = await heldFolder();
-    if (store) await folderRound(store);
+    if (store) { const s = await folderRound(store); afterRound(store, s); }
     return;
   }
   if (via === 'note' && c) await syncDevices(c);
+}
+
+/**
+ * After a round that left this device in step: wellness days and activities follow through the same folder, in the
+ * background (stage two, 2 Dec 2026). Not while a choice is waiting or the folder is at fault.
+ */
+export function afterRound(store: FolderStore, s: FolderState | undefined): void {
+  if (!s?.joined || s.fault || s.waiting || s.held) return;
+  void (async () => {
+    try { const w = await wellnessPass(store); if (w.filled) tellDeviceSync(); } catch { /* tried again at the next round */ }
+    await ridesPump(store, tellDeviceSync);
+  })();
 }
 
 /** A round a few seconds after the last change here, so edits reach the other devices without a press. */
@@ -40,15 +54,21 @@ export async function chooseWay(via: DeviceVia, o: { store?: FolderStore | null;
     const store = o.store ?? await heldFolder();
     if (!store) throw new Error('No folder is chosen on this device.');
     if (was === 'note' && o.credentials) {
-      const moved: Moved = { at: new Date().toISOString(), device: await deviceId() };
+      const moved: Moved = { at: new Date().toISOString(), device: await deviceId(), name: await deviceName() };
       await setSetting(MOVED, moved);
       await syncDevices(o.credentials).catch(() => undefined);
     }
     await setSetting(DEVICE_VIA, 'folder');
-    return folderRound(store, { join: o.join });
+    // A folder newly chosen: what this device had dealt with belonged to the folder before it, if any.
+    if (o.store) { await forgetRides(); await setSetting('folderWellnessWrote', null); }
+    const s = await folderRound(store, { join: o.join });
+    afterRound(store, s);
+    return s;
   }
   await leaveFolder();
   await forgetFolder();
+  await forgetRides();
+  await setSetting('folderWellnessWrote', null);
   if (via === 'note') {
     if (await getSetting<Moved | null>(MOVED, null)) await setSetting(MOVED, null);
     await setSetting(DEVICE_VIA, 'note');

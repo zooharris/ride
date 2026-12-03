@@ -91,6 +91,8 @@ public class AntogoNativePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "folderList", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "folderRead", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "folderWrite", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "folderReadBytes", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "folderWriteBytes", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "selfTest", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "report", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "tour", returnType: CAPPluginReturnPromise),
@@ -273,18 +275,23 @@ public class AntogoNativePlugin: CAPPlugin, CAPBridgedPlugin {
 
     // MARK: the folder that keeps the rider's devices in step
 
-    private lazy var folder = AntogoFolder()
+    // Two holds: the folder the rider keeps in step through, and another one being tried by the folder check only.
+    private lazy var folder = AntogoFolder(key: "antogo.devicesFolder.bookmark")
+    private lazy var folderProbe = AntogoFolder(key: "antogo.devicesFolder.check.bookmark")
+    private func folderFor(_ call: CAPPluginCall) -> AntogoFolder { return call.getString("slot") == "probe" ? folderProbe : folder }
     @objc func folderChoose(_ call: CAPPluginCall) {
         onMain {
             guard let vc = self.bridge?.viewController else { call.reject("No window to show the Files window in.", "unreachable"); return }
-            self.folder.choose(from: vc, call)
+            self.folderFor(call).choose(from: vc, call)
         }
     }
-    @objc func folderHeld(_ call: CAPPluginCall) { folder.held(call) }
-    @objc func folderForget(_ call: CAPPluginCall) { folder.forget(call) }
-    @objc func folderList(_ call: CAPPluginCall) { folder.list(call) }
-    @objc func folderRead(_ call: CAPPluginCall) { folder.read(call) }
-    @objc func folderWrite(_ call: CAPPluginCall) { folder.write(call) }
+    @objc func folderHeld(_ call: CAPPluginCall) { folderFor(call).held(call) }
+    @objc func folderForget(_ call: CAPPluginCall) { folderFor(call).forget(call) }
+    @objc func folderList(_ call: CAPPluginCall) { folderFor(call).list(call) }
+    @objc func folderRead(_ call: CAPPluginCall) { folderFor(call).read(call, bytes: false) }
+    @objc func folderWrite(_ call: CAPPluginCall) { folderFor(call).write(call, bytes: false) }
+    @objc func folderReadBytes(_ call: CAPPluginCall) { folderFor(call).read(call, bytes: true) }
+    @objc func folderWriteBytes(_ call: CAPPluginCall) { folderFor(call).write(call, bytes: true) }
 
     // MARK: the simulator self-test (test build only)
 
@@ -883,7 +890,8 @@ struct FolderFault: Error {
 /// the next), on this device only. Every read and write goes through Apple's file coordinator, so a storage app is
 /// told to fetch a file before it is read and to carry one away after it is written.
 final class AntogoFolder: NSObject, UIDocumentPickerDelegate {
-    private static let kept = "antogo.devicesFolder.bookmark"
+    private let kept: String
+    init(key: String) { self.kept = key; super.init() }
     private var asking: CAPPluginCall?
     private let queue = DispatchQueue(label: "antogo.folder", qos: .utility)
 
@@ -921,7 +929,7 @@ final class AntogoFolder: NSObject, UIDocumentPickerDelegate {
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         do {
             let mark = try url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil)
-            UserDefaults.standard.set(mark, forKey: AntogoFolder.kept)
+            UserDefaults.standard.set(mark, forKey: self.kept)
             call.resolve(["chosen": true, "label": AntogoFolder.label(url)])
         } catch {
             call.reject("This device cannot keep hold of that folder: \(error.localizedDescription)", "unreachable")
@@ -935,26 +943,26 @@ final class AntogoFolder: NSObject, UIDocumentPickerDelegate {
 
     func held(_ call: CAPPluginCall) {
         queue.async {
-            guard UserDefaults.standard.data(forKey: AntogoFolder.kept) != nil else { call.resolve(["held": false]); return }
+            guard UserDefaults.standard.data(forKey: self.kept) != nil else { call.resolve(["held": false]); return }
             do { let url = try self.root(); call.resolve(["held": true, "label": AntogoFolder.label(url)]) }
             catch { self.fail(call, error) }
         }
     }
 
     func forget(_ call: CAPPluginCall) {
-        UserDefaults.standard.removeObject(forKey: AntogoFolder.kept)
+        UserDefaults.standard.removeObject(forKey: self.kept)
         call.resolve()
     }
 
     /// The folder, from the bookmark kept when it was chosen.
     private func root() throws -> URL {
-        guard let mark = UserDefaults.standard.data(forKey: AntogoFolder.kept) else { throw FolderFault(kind: "unreachable", message: "No folder is chosen on this device.") }
+        guard let mark = UserDefaults.standard.data(forKey: self.kept) else { throw FolderFault(kind: "unreachable", message: "No folder is chosen on this device.") }
         var stale = false
         let url: URL
         do { url = try URL(resolvingBookmarkData: mark, options: [], relativeTo: nil, bookmarkDataIsStale: &stale) }
         catch { throw FolderFault(kind: "unreachable", message: "The folder cannot be found. It may have been moved or renamed, or its storage app may be signed out.") }
         if stale, url.startAccessingSecurityScopedResource() {
-            if let fresh = try? url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil) { UserDefaults.standard.set(fresh, forKey: AntogoFolder.kept) }
+            if let fresh = try? url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil) { UserDefaults.standard.set(fresh, forKey: self.kept) }
             url.stopAccessingSecurityScopedResource()
         }
         return url
@@ -1020,7 +1028,8 @@ final class AntogoFolder: NSObject, UIDocumentPickerDelegate {
         }
     }
 
-    func read(_ call: CAPPluginCall) {
+    /// A file's text, or with `bytes` its contents as base64 (a ride's original file).
+    func read(_ call: CAPPluginCall, bytes: Bool) {
         guard let rel = call.getString("path") else { call.reject("No file named.", "unreadable"); return }
         queue.async {
             do {
@@ -1043,7 +1052,7 @@ final class AntogoFolder: NSObject, UIDocumentPickerDelegate {
                     var got: String?
                     var inner: Error?
                     NSFileCoordinator().coordinate(readingItemAt: u, options: [], error: &coordError) { r in
-                        do { got = try String(contentsOf: r, encoding: .utf8) } catch { inner = error }
+                        do { got = bytes ? try Data(contentsOf: r).base64EncodedString() : try String(contentsOf: r, encoding: .utf8) } catch { inner = error }
                     }
                     if let e = coordError { throw FolderFault(kind: "arriving", message: "This file cannot be read yet: \(e.localizedDescription)") }
                     if let e = inner { throw FolderFault(kind: "unreadable", message: "This file cannot be read: \(e.localizedDescription)") }
@@ -1054,8 +1063,11 @@ final class AntogoFolder: NSObject, UIDocumentPickerDelegate {
         }
     }
 
-    func write(_ call: CAPPluginCall) {
+    /// Write a whole file from its text, or with `bytes` from base64.
+    func write(_ call: CAPPluginCall, bytes: Bool) {
         guard let rel = call.getString("path"), let text = call.getString("text") else { call.reject("Nothing to write.", "unwritable"); return }
+        let payload: Data
+        if bytes { guard let d = Data(base64Encoded: text) else { call.reject("Nothing to write.", "unwritable"); return }; payload = d } else { payload = Data(text.utf8) }
         queue.async {
             do {
                 try self.within { (root: URL) -> Void in
@@ -1066,7 +1078,7 @@ final class AntogoFolder: NSObject, UIDocumentPickerDelegate {
                     var inner: Error?
                     NSFileCoordinator().coordinate(writingItemAt: u, options: .forReplacing, error: &coordError) { w in
                         // Written whole and moved into place, so no other device is ever handed half a file.
-                        do { try Data(text.utf8).write(to: w, options: .atomic) } catch { inner = error }
+                        do { try payload.write(to: w, options: .atomic) } catch { inner = error }
                     }
                     if let e = coordError { throw FolderFault(kind: "unwritable", message: "The folder cannot be written to: \(e.localizedDescription)") }
                     if let e = inner { throw FolderFault(kind: "unwritable", message: "The folder cannot be written to: \(e.localizedDescription)") }

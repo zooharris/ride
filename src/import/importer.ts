@@ -263,11 +263,17 @@ export async function playerMadeIds(): Promise<Set<string>> {
  * `own` (23 Nov 2026): the ride player's own recording, saved by the rider. It is always added as an activity of its
  * own, under an id of its own, whatever else was recorded at that time.
  */
-export async function addActivity(parsed: ParsedActivity, bytes: Uint8Array, p: Profile | undefined, opts: { defer?: boolean; own?: string } = {}): Promise<Ride | 'already'> {
+/**
+ * `fromFolder` (stage two, 2 Dec 2026): a file arriving through the rider's folder from another of their devices. It
+ * may be the very recording of an activity the ride player made, which this device already has from elsewhere; so
+ * here the duplicate rule looks at those too. Without that, a ride ridden in the player on one device arrived on the
+ * others as a second activity.
+ */
+export async function addActivity(parsed: ParsedActivity, bytes: Uint8Array, p: Profile | undefined, opts: { defer?: boolean; own?: string; fromFolder?: boolean } = {}): Promise<Ride | 'already'> {
   const ride = opts.own ? { ...rideFromParsed(parsed), id: opts.own } : rideFromParsed(parsed);
   const day = ride.date;
   const mine = await playerMadeIds();
-  const near = opts.own ? [] : await withStarts((await db.rides.where('date').between(prevDay(day), nextDay(day), true, true).toArray()).filter((x) => !mine.has(x.id)));
+  const near = opts.own ? [] : await withStarts((await db.rides.where('date').between(prevDay(day), nextDay(day), true, true).toArray()).filter((x) => opts.fromFolder || !mine.has(x.id)));
   const same = near.find((x) => sameActivity(x, ride));
   const file = (id: string, date: string): KeptFile => ({ id, date, status: 'kept', bytes, size: bytes.byteLength, at: new Date().toISOString() });
   if (same) {

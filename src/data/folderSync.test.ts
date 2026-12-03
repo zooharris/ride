@@ -156,6 +156,25 @@ describe('two and three devices in step', () => {
   });
 });
 
+describe('a device that has not joined, and files that have not arrived', () => {
+  it('waits, joins nothing, and shows the preview once the file is here', async () => {
+    await at('Mac');
+    await db.workouts.bulkPut([workout('w1', 'Hills'), workout('w2', 'Flats')]);
+    await folderRound(folder);
+    await at('iPhone');
+    folder.arriving.add('devices/Mac-aaaa.json');
+    const s = await folderRound(folder);
+    expect(s.joined).toBeUndefined();
+    expect(s.arriving).toEqual(['Mac-aaaa.json']);
+    expect([...folder.files.keys()]).not.toContain('devices/iPhone-aaaa.json');
+    folder.arriving.clear();
+    const t = await folderRound(folder);
+    expect(t.joined).toBeUndefined();
+    expect(t.waiting?.added.workouts).toBe(2);
+    expect((await folderRound(folder, { join: true })).joined).toBeTruthy();
+  });
+});
+
 describe('faults in the storage', () => {
   it('a file still arriving, or cut short, is set aside and named; the round carries on', async () => {
     await two();

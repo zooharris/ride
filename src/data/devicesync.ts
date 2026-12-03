@@ -23,6 +23,8 @@ export interface SyncDoc {
   schema: 2;
   exportedAt: string;
   device?: string;
+  /** The device's name as its rider knows it ("iPad", or one they typed), shown wherever devices are listed. */
+  deviceName?: string;
   profile: (Profile & { id: 'me' }) | undefined;
   settings: Settings[];
   workouts: Workout[];
@@ -53,7 +55,7 @@ export const LOCAL_ONLY = new Set(['powerCurve', 'lastAutoBackup', 'lastBackup',
   // What's new is shown once on each device.
   'whatsNewSeen',
   // 2 Dec 2026: which way this device is kept in step (off, a folder, or the note), how the folder stands, and its hold on the folder.
-  'deviceVia', 'folderSync', 'folderHold']);
+  'deviceVia', 'folderSync', 'folderHold', 'deviceName', 'folderRides', 'folderWellnessWrote']);
 /**
  * Secrets never leave the device in the sync note: the Intervals.icu key and the
  * Claude key are pasted once on each device. A file backup may carry them, at
@@ -114,7 +116,7 @@ export async function deviceVia(): Promise<DeviceVia> {
  * chooses the note again.
  */
 export const MOVED = 'movedToFolder';
-export interface Moved { at: string; device: string }
+export interface Moved { at: string; device: string; /** The device's name for its rider, when it has one. */ name?: string }
 
 /** The rider's choice for this device. Choosing to be in step runs a round at once (this device and the note are combined). */
 export async function chooseDevices(choice: DeviceChoice, c: IntervalsCredentials | null): Promise<DeviceSyncState> {
@@ -147,6 +149,27 @@ export async function deviceId(): Promise<string> {
   return id;
 }
 
+/**
+ * The device's name for its rider (2 Dec 2026): the one they typed in Settings, or what it is. An iPad tells a page it
+ * is a Mac (so that sites give it their full pages) and so named itself "Mac-…"; it is told apart by its touch screen.
+ * In a browser the name says so, since a browser copy and the app on the same computer are two devices.
+ */
+export const DEVICE_NAME = 'deviceName';
+export function deviceKind(app: 'mac' | 'ios' | null = null): string {
+  const ua = typeof navigator === 'undefined' ? '' : navigator.userAgent;
+  const touch = typeof navigator !== 'undefined' && (navigator.maxTouchPoints ?? 0) > 1;
+  const what = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) || (/Macintosh/.test(ua) && touch) ? 'iPad' : /Android/.test(ua) ? 'Android device' : /Mac/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows PC' : /Linux|CrOS/.test(ua) ? 'computer' : 'device';
+  if (app) return what;
+  const browser = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'A browser';
+  return `${browser} on ${/^[AEIOU]/.test(what) ? 'an' : 'a'} ${what}`;
+}
+let appKindNow: () => 'mac' | 'ios' | null = () => null;
+/** Told by the app at its start which installed app this is, if any (the data layer does not reach into the shell). */
+export function setAppKind(fn: () => 'mac' | 'ios' | null): void { appKindNow = fn; }
+export async function deviceName(): Promise<string> {
+  return (await getSetting<string | null>(DEVICE_NAME, null))?.trim() || deviceKind(appKindNow());
+}
+
 export async function localDoc(opts: { withSecrets?: boolean } = {}): Promise<SyncDoc> {
   const cutoff = new Date(Date.now() - TOMBSTONE_DAYS * 864e5).toISOString();
   const keep = opts.withSecrets ? (s: Settings) => !LOCAL_ONLY.has(s.key) : inNote;
@@ -155,6 +178,7 @@ export async function localDoc(opts: { withSecrets?: boolean } = {}): Promise<Sy
     schema: 2,
     exportedAt: new Date().toISOString(),
     device: await deviceId(),
+    deviceName: await deviceName(),
     profile: await db.profile.get('me'),
     settings: (await db.settings.toArray()).filter(keep),
     workouts: await db.workouts.toArray(),

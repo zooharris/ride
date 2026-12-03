@@ -53,13 +53,16 @@ interface AppSide {
    * The folder that keeps the rider's devices in step (2 Dec 2026), on the Mac and on iPhone and iPad: chosen in the
    * system's own window, held from then on, and reached only by paths inside it. A fault comes back with its kind.
    */
-  folder?(what: 'choose'): Promise<FolderReply<{ label: string } | null>>;
-  folder?(what: 'held'): Promise<FolderReply<{ label: string } | null>>;
-  folder?(what: 'forget'): Promise<FolderReply<boolean>>;
-  folder?(what: 'list', dir: string): Promise<FolderReply<Array<{ name: string; size?: number; modified?: number; cloudOnly?: boolean; dir?: boolean }>>>;
-  folder?(what: 'read', path: string): Promise<FolderReply<string | null>>;
-  folder?(what: 'write', path: string, text: string): Promise<FolderReply<boolean>>;
+  folder?(what: 'choose' | 'held', a?: undefined, b?: undefined, slot?: FolderSlot): Promise<FolderReply<{ label: string } | null>>;
+  folder?(what: 'forget', a?: undefined, b?: undefined, slot?: FolderSlot): Promise<FolderReply<boolean>>;
+  folder?(what: 'list', dir: string, b?: undefined, slot?: FolderSlot): Promise<FolderReply<Array<{ name: string; size?: number; modified?: number; cloudOnly?: boolean; dir?: boolean }>>>;
+  folder?(what: 'read', path: string, b?: undefined, slot?: FolderSlot): Promise<FolderReply<string | null>>;
+  folder?(what: 'write', path: string, text: string, slot?: FolderSlot): Promise<FolderReply<boolean>>;
+  folder?(what: 'readBytes', path: string, b?: undefined, slot?: FolderSlot): Promise<FolderReply<Uint8Array | null>>;
+  folder?(what: 'writeBytes', path: string, bytes: Uint8Array, slot?: FolderSlot): Promise<FolderReply<boolean>>;
 }
+/** Which hold: the folder the rider keeps in step through, or another being tried by the folder check only. */
+export type FolderSlot = 'main' | 'probe';
 /** What the app's own side answers about the folder: the value, or the kind of fault and its words. */
 export type FolderReply<T> = { ok: true; value: T } | { ok: false; kind: string; message: string };
 interface NetInit { method?: string; headers?: Record<string, string>; body?: Uint8Array }
@@ -81,12 +84,14 @@ interface NativePlugin extends NativeBluetooth {
   keySave(o: { saved: string }): Promise<void>;
   keyForget(): Promise<void>;
   share(o: { files: Array<{ name: string; data: string }> }): Promise<{ completed: boolean }>;
-  folderChoose(): Promise<{ chosen: boolean; label?: string }>;
-  folderHeld(): Promise<{ held: boolean; label?: string }>;
-  folderForget(): Promise<void>;
-  folderList(o: { dir: string }): Promise<{ entries: Array<{ name: string; size?: number; modified?: number; cloudOnly?: boolean; dir?: boolean }> }>;
-  folderRead(o: { path: string }): Promise<{ found: boolean; text?: string }>;
-  folderWrite(o: { path: string; text: string }): Promise<void>;
+  folderChoose(o: { slot?: string }): Promise<{ chosen: boolean; label?: string }>;
+  folderHeld(o: { slot?: string }): Promise<{ held: boolean; label?: string }>;
+  folderForget(o: { slot?: string }): Promise<void>;
+  folderList(o: { dir: string; slot?: string }): Promise<{ entries: Array<{ name: string; size?: number; modified?: number; cloudOnly?: boolean; dir?: boolean }> }>;
+  folderRead(o: { path: string; slot?: string }): Promise<{ found: boolean; text?: string }>;
+  folderWrite(o: { path: string; text: string; slot?: string }): Promise<void>;
+  folderReadBytes(o: { path: string; slot?: string }): Promise<{ found: boolean; text?: string }>;
+  folderWriteBytes(o: { path: string; text: string; slot?: string }): Promise<void>;
 }
 
 const b64 = (bytes: Uint8Array): string => {
@@ -138,14 +143,17 @@ function iOS(): AppSide | null {
     },
     rideTake: async () => { const r = await plugin.btTake(); return { held: r.held, packets: r.packets, wrote: r.wrote.length }; },
     // The folder: the plugin's own calls, answered in the one shape the Mac's side uses.
-    folder: (async (what: string, a?: string, b?: string) => {
+    folder: (async (what: string, a?: string | Uint8Array, b?: string | Uint8Array, slot?: FolderSlot) => {
+      const at = slot ? { slot } : {};
       try {
-        if (what === 'choose') { const r = await plugin.folderChoose(); return { ok: true, value: r.chosen ? { label: r.label ?? 'the folder' } : null }; }
-        if (what === 'held') { const r = await plugin.folderHeld(); return { ok: true, value: r.held ? { label: r.label ?? 'the folder' } : null }; }
-        if (what === 'forget') { await plugin.folderForget(); return { ok: true, value: true }; }
-        if (what === 'list') return { ok: true, value: (await plugin.folderList({ dir: a ?? '' })).entries };
-        if (what === 'read') { const r = await plugin.folderRead({ path: a ?? '' }); return { ok: true, value: r.found ? r.text ?? '' : null }; }
-        await plugin.folderWrite({ path: a ?? '', text: b ?? '' });
+        if (what === 'choose') { const r = await plugin.folderChoose(at); return { ok: true, value: r.chosen ? { label: r.label ?? 'the folder' } : null }; }
+        if (what === 'held') { const r = await plugin.folderHeld(at); return { ok: true, value: r.held ? { label: r.label ?? 'the folder' } : null }; }
+        if (what === 'forget') { await plugin.folderForget(at); return { ok: true, value: true }; }
+        if (what === 'list') return { ok: true, value: (await plugin.folderList({ dir: (a as string) ?? '', ...at })).entries };
+        if (what === 'read') { const r = await plugin.folderRead({ path: (a as string) ?? '', ...at }); return { ok: true, value: r.found ? r.text ?? '' : null }; }
+        if (what === 'readBytes') { const r = await plugin.folderReadBytes({ path: (a as string) ?? '', ...at }); return { ok: true, value: r.found ? unb64(r.text ?? '') : null }; }
+        if (what === 'writeBytes') { await plugin.folderWriteBytes({ path: (a as string) ?? '', text: b64(b as Uint8Array), ...at }); return { ok: true, value: true }; }
+        await plugin.folderWrite({ path: (a as string) ?? '', text: (b as string) ?? '', ...at });
         return { ok: true, value: true };
       } catch (e) {
         const err = e as { code?: string; message?: string };

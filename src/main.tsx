@@ -1,3 +1,4 @@
+import { setAppKind } from './data/devicesync';
 import { render } from 'preact';
 import { registerSW } from 'virtual:pwa-register';
 import { App } from './ui/App';
@@ -48,4 +49,5 @@ if (appKind() === 'ios') setTimeout(() => { void import('./selfTestIos').then((m
 if (appKind() === 'ios') setTimeout(() => { void import('./tourIos').then((m) => m.runIosTour()); }, 2500);
 // The installed app shows its own list for choosing a Bluetooth device, over whatever screen asked for one.
 watchSides();
+setAppKind(appKind);
 render(<><App />{appBluetooth.can() && <BluetoothChooser />}<DevicesQuestion /><WhatsNewSheet /><AskHost /></>, document.getElementById('app')!);

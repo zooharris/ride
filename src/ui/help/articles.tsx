@@ -460,37 +460,64 @@ export const ARTICLES: Article[] = [
   // ---- Your devices and data -----------------------------------------------------------------------------------------
   {
     id: 'devices', topic: 'devices', title: 'Use more than one device', summary: 'The same data on your phone, tablet and computer.', thumb: 'other-devices',
-    related: ['backup', 'new-device', 'fix-in-step'],
+    related: ['folder-holds', 'folder-where', 'backup', 'fix-in-step'],
     body: () => (
       <>
         <p class="h-lead">Each copy of {APP_SHORT_NAME} keeps everything of its own and works with no connection. To have a change on one reach the others, choose a folder in cloud storage you already have, and choose the same folder on each device.</p>
         <Steps>
           <Step title="Open Settings, Across your devices, and backup" shot="other-devices" alt="Keeping your devices in step">Under <b>Keeping your devices in step</b>, choose <b>Through a folder</b>.</Step>
-          <Step title="Choose the folder">A new folder of its own, for example one named Antogo in iCloud Drive, Dropbox, OneDrive or Google Drive. The folder is checked first, and a backup of the device is saved before anything is combined.</Step>
+          <Step title="Choose the folder">A new folder of its own, for example one named Antogo. The folder is checked first, and a backup of the device is saved before anything is combined.</Step>
           <Step title="Do the same on each other device">Choose the same folder. A device that finds your other devices' data there shows what joining would add, change and remove, and waits for your answer.</Step>
+          <Step title="Name each device, if you like">Under the same heading, <b>This device is called</b>. The name is what your other devices show.</Step>
         </Steps>
         <Facts items={[
-          { title: 'What the folder holds', text: 'Your plan, calendar, settings, corrections and thresholds. Each device writes only its own file there and reads the others.' },
+          { title: 'What the folder holds', text: 'Your plan and settings, your activities and your wellness days.' },
           { title: 'What it never holds', text: 'Your keys. Each device keeps its own.' },
           { title: 'Who holds it', text: `You do, in your own storage. ${APP_SHORT_NAME} and its makers hold nothing.` },
         ]} />
-        <Note title="Every device still keeps everything">The folder is one more copy, never the only one. With no connection the app works as usual, and the device catches up when it next reaches the folder. Where two devices changed the same thing while apart, the later change wins.</Note>
-        <Note title="How quickly a change arrives">When your storage service delivers it: usually within seconds to a minute.</Note>
-        <Note title="Deletions are guarded">A deletion travels as a marker; no device ever removes another's files. If a round would remove more than a few things from a device, it stops and asks you first.</Note>
-        <h3>Which storage, on which device</h3>
+        <Note title="Every device still keeps everything">The folder is one more copy, never the only one. With no connection the app works as usual, and the device catches up when it next reaches the folder.</Note>
+        <p>More: <A to="folder-holds">What travels through the folder</A>, and <A to="folder-where">Which storage works where, and the other settings</A>.</p>
+      </>
+    ),
+  },
+  {
+    id: 'folder-holds', topic: 'devices', title: 'What travels through the folder', summary: 'Your plan and settings, your activities, your wellness days.', thumb: 'other-devices',
+    related: ['devices', 'folder-where', 'backup'],
+    body: () => (
+      <>
+        <p class="h-lead">With your devices kept in step through a folder, three kinds of thing travel between them. Each device writes only its own files there and reads the others'.</p>
         <Facts items={[
-          { title: 'Mac app', text: 'Any folder the Mac can see: iCloud Drive, Dropbox, OneDrive, Google Drive.' },
-          { title: 'iPhone and iPad app', text: 'A folder chosen in the Files window. Whether a storage app lets a folder be held there is shown by the folder check.' },
+          { title: 'Plan and settings', text: 'Your plan, calendar, workouts, settings, corrections and thresholds. Where two devices changed the same thing while apart, the later change wins.' },
+          { title: 'Activities', text: 'As their original files (.fit, .tcx, .gpx), stored once.' },
+          { title: 'Wellness days', text: 'Weight, resting heart rate, HRV, sleep and the rest.' },
+        ]} />
+        <Note title="How activities travel">Each device puts the original files it keeps into the folder, once each, and takes in the ones it lacks. Taking one in is the same as Add files on Activities: an activity already there is never added twice, and its file is kept with it. So a history fetched once, from anywhere, reaches every device. A long history takes a while the first time; Settings says how far it has got.</Note>
+        <Note title="Any ride file put in the folder is taken in">A file placed in the folder's <b>rides</b> folder by you or by another app, under any name, is brought in on every device.</Note>
+        <Note title="How wellness days travel">Each device shares the days it holds. Another takes only what it lacks: a day it does not have, or a reading missing from a day it has. It never replaces a reading it already holds.</Note>
+        <Note title="How quickly a change arrives">When your storage service delivers it: usually within seconds to a minute. A file is sometimes listed before it is delivered; the app waits for it and says so.</Note>
+        <Note title="Deletions are guarded">A deleted plan, session or workout travels as a marker; no device ever removes another's files. If a round would remove more than a few things from a device, it stops and asks you first.</Note>
+        <Note title="What does not travel">An activity a device knows only as a line from a service, with no file kept. Deleting an activity on one device does not delete it on the others. Your keys.</Note>
+      </>
+    ),
+  },
+  {
+    id: 'folder-where', topic: 'devices', title: 'Which storage works where, and the other settings', summary: 'Each kind of device, the folder check, Off and Intervals.icu.', thumb: 'other-devices',
+    related: ['devices', 'folder-holds', 'fix-in-step'],
+    body: () => (
+      <>
+        <p class="h-lead">Any cloud storage that shows its folders on your device can be used: iCloud Drive, Dropbox, OneDrive, Google Drive. Whether it works on a given device is shown by the folder check.</p>
+        <Facts items={[
+          { title: 'Mac app', text: 'Any folder the Mac can see.' },
+          { title: 'iPhone and iPad app', text: 'A folder chosen in the Files window.' },
           { title: 'A web browser', text: 'Chrome and Edge on a computer can hold a folder, and may ask you to allow it again when opened. Safari, Firefox and browsers on a phone cannot.' },
         ]} />
-        <Note kind="tip" title="The folder check">Settings runs it when you choose a folder, and whenever you press <b>Check this folder</b>. It writes a small file, reads it back, takes hold of the folder again as a fresh start would, and lists the other devices that have checked the same folder. Each step says in plain words whether it passed.</Note>
+        <Note kind="tip" title="The folder check">Settings runs it when you choose a folder, and whenever you press <b>Check this folder</b>. It writes a small file, reads it back, takes hold of the folder again as a fresh start would, and lists the other devices that have checked the same folder. Each step says in plain words whether it passed. <b>Check another folder</b> tries a storage service with the check alone, without moving to it.</Note>
         <h3>The other two settings</h3>
         <Facts items={[
           { title: 'Off', text: 'The device stands alone. Move data with a backup file.' },
-          { title: 'Through Intervals.icu', text: 'The earlier way, for a rider who has connected Intervals.icu: a private note in your own Intervals.icu calendar. It carries the plan, calendar and settings only, and will be removed in time.' },
+          { title: 'Through Intervals.icu', text: 'The earlier way, for a rider who has connected Intervals.icu: a private note in your own Intervals.icu calendar. It carries the plan, calendar and settings only.' },
         ]} />
         <Note title="One way at a time">Choosing one switches the others off on that device. When one device moves to a folder, your devices still on the Intervals.icu note are told, and stop writing the note until you choose the same folder on them.</Note>
-        <Note title="What does not travel yet">Activities and their recordings: each device still fetches or imports its own. A backup file carries them.</Note>
       </>
     ),
   },
@@ -670,7 +697,7 @@ export const ARTICLES: Article[] = [
     body: () => (
       <>
         <Facts items={[
-          { title: '"This is not a backup file this app can read"', text: `The file was not made by Back up everything. Backups are named ${BACKUP_FILE_PREFIX}-backup- and the date.` },
+          { title: '"This is not a backup file this app can read"', text: `The file was not made by Back up everything. Backups are named ${BACKUP_FILE_PREFIX}-backup-, the date and the time of day.` },
           { title: 'The file is grayed out', text: `It may not be downloaded to ${thisDevice()} yet. Open your cloud storage app, let it download, and choose it again.` },
           { title: 'The data is old', text: 'A backup holds what the device had when it was made. The question before a restore shows that date.' },
           { title: `${APP_SHORT_NAME} asks about your other devices`, text: 'It found your saved copy. Keep in step combines the two and keeps the newer of each thing.' },
@@ -720,7 +747,7 @@ export const ARTICLES: Article[] = [
           { title: 'A browser asks to be allowed again', text: 'Browsers ask each time unless told to remember. Press Allow this browser again.' },
         ]} />
         <Note title="On the Intervals.icu note: does one ask for a passphrase?">Your saved copy is encrypted. Until that device has the passphrase, it neither sends nor receives. Check too that each device uses the same Intervals.icu account.</Note>
-        <Note title="Activities differ">Activities do not travel between devices yet. Press Sync on Today on the device that is behind, or bring the file in.</Note>
+        <Note title="Activities differ">On a folder, activities travel as their original files, a few at a time; Settings says how many are still to go. An activity with no file kept does not travel: press Sync on Today on the device that is behind, or bring the file in.</Note>
         <Note title="Readiness differs first thing in the morning">One device looked before your watch's maker had finished the night's numbers. Press Sync a few minutes later.</Note>
       </>
     ),

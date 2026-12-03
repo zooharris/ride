@@ -155,6 +155,16 @@ export function Settings({ data }: { data: AppData }) {
   // The page has unsaved changes when a number differs from the stored copy. The record's own bookkeeping (when each
   // number last changed) is not a number: a round with the rider's other devices can rewrite it just after a save.
   const bare = (q: Profile | null | undefined) => { const { changed: _c, updatedAt: _u, id: _i, ...rest } = (q ?? {}) as Profile & { changed?: unknown; updatedAt?: unknown; id?: unknown }; return JSON.stringify(rest); };
+  // The page follows the stored numbers while nothing on it has been changed (2 Dec 2026): another device's newer
+  // numbers arriving, or a restore, used to leave the page showing what it held when it opened, and a Save then put
+  // those back. Once the rider has typed something, the page is theirs until Save or Discard.
+  const taken = useRef(bare(data.profile));
+  useEffect(() => {
+    const now = bare(data.profile);
+    if (now === taken.current || !data.profile) return;
+    if (bare(p) === taken.current) setP(data.profile);
+    taken.current = now;
+  }, [data.profile]);
   const dirty = bare(p) !== bare(data.profile) || claudeKey !== savedKey || coachAuto !== savedAuto || provider !== savedProvider || model !== savedModel;
   async function discard() {
     if (!await ask('Discard the changes on this page?')) return;

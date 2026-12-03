@@ -240,6 +240,8 @@ test('an activity that arrives from Intervals.icu without its detail: Today says
   await go(page, '#/today');
   await note.getByRole('button', { name: 'Dismiss' }).click();
   await expect(note).toHaveCount(0);
+  // The dismissal is kept in the device's store a moment after the press; a rider cannot reload faster than that, a test can.
+  await expect.poll(() => page.evaluate(() => new Promise<number>((res) => { const o = indexedDB.open('ride'); o.onsuccess = () => { const g = o.result.transaction('settings').objectStore('settings').get('emptyArrivalsSeen'); g.onsuccess = () => { o.result.close(); res(((g.result?.value as unknown[]) ?? []).length); }; }; }))).toBeGreaterThan(0);
   await page.reload();
   await expect(page.getByText('arrived without its detail')).toHaveCount(0);
 });

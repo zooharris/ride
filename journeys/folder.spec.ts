@@ -88,8 +88,9 @@ test('a folder is chosen, checked, backed up first, and this device is in step t
   await expect((await section(page))).toContainText('Your activities.');
   await expect((await section(page))).toContainText('Up to date.');
   // A workout sent to the bike computer without a day on the calendar: on its list, in this device's file, and off again.
-  await page.evaluate(() => { location.hash = '#/library'; });
-  await page.locator('.wcard.ride .wcard-main').first().click();
+  await go(page, '#/library');
+  const href = await page.locator('a[href^="#/workout/"]').first().getAttribute('href');
+  await go(page, href!);
   const send = page.getByRole('button', { name: /^Send to Antogo/ });
   await send.click();
   await expect(page.getByRole('button', { name: /list · take it off$/ })).toBeVisible();

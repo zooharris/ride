@@ -144,7 +144,10 @@ describe('zones', () => {
     expect(powerZone(400, 250)).toBe(7);
     expect(powerZone(undefined, 250)).toBeUndefined();
     expect(hrZone(100, 185)).toBe(1);
-    expect(hrZone(180, 185)).toBe(5);
+    // Seven heart-rate zones, set from a threshold at nine tenths of maximum until the rider gives their own.
+    expect(hrZone(160, 185)).toBe(4);
+    expect(hrZone(180, 185)).toBe(6);
+    expect(hrZone(184, 185)).toBe(7);
   });
 });
 

@@ -10,12 +10,13 @@ import { GroupIcon, Header, Logo, NumberField, dateText, timeText } from './bits
 import { FieldChooser } from './FieldChooser';
 import { rowWeight, rowsOf } from './layout';
 import { PageView } from './PageView';
+import { FolderCard } from './Workouts';
 
 const useHub = () => { const [, redraw] = useState(0); useEffect(() => hub.subscribe(() => redraw((n) => n + 1)), []); };
 
 // ── Home ────────────────────────────────────────────────────────────────────
 
-export type Go = (to: 'ride' | 'routes' | 'sensors' | 'pages' | 'profiles' | 'history' | 'settings' | 'help') => void;
+export type Go = (to: 'ride' | 'routes' | 'workouts' | 'sensors' | 'pages' | 'profiles' | 'history' | 'settings' | 'help') => void;
 
 const clock12 = (d: Date) => `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`;
 
@@ -86,7 +87,9 @@ export function Home({ go, recovered, onRecovered }: { go: Go; recovered?: RideR
       </div>
       <div class="cap pad"><span>Ride with</span></div>
       <div class="pair">
-        <div class="card soon"><div class="cap"><span>Workout</span><GroupIcon family="Laps" size={16} /></div><b>Free ride</b><small>Workouts are being built. They will appear here, with today's from Antogo Cycling.</small></div>
+        {(() => { const t = hub.todays(), w = hub.workout; return (
+          <button class={`card${w || t ? '' : ' soon'}`} style={{ textAlign: 'left' }} onClick={() => go('workouts')}><div class="cap"><span>Workout</span><GroupIcon family="Laps" size={16} /></div><b>{w ? w.workout.name : t ? t.workout.name : 'Free ride'}</b><small>{w ? 'Chosen for this ride · tap to change' : t ? 'Planned for today in Antogo Cycling · tap to choose it' : hub.settings.folder ? 'Nothing planned today · tap to see what is coming' : 'Tap to bring in your planned rides from Antogo Cycling.'}</small></button>
+        ); })()}
         <button class={`card${hub.route ? '' : ' soon'}`} style={{ textAlign: 'left' }} onClick={() => go('routes')}><div class="cap"><span>Route</span><GroupIcon family="Route" size={16} /></div><b>{hub.route ? hub.route.name : 'Riding free'}</b><small>{hub.route ? `${(hub.route.length * (u ? 1 / 1609.344 : 0.001)).toFixed(1)} ${u ? 'mi' : 'km'}${hub.route.hasEle ? ` · ${Math.round(hub.route.ascent * (u ? 3.28084 : 1)).toLocaleString('en-US')} ${u ? 'ft' : 'm'} of climbing` : ''} · tap to change` : 'Tap to choose a route, or bring one in from a file.'}</small></button>
       </div>
       <div class="home-tiles">
@@ -362,11 +365,16 @@ export function SettingsScreen({ back, setup, go }: { back: () => void; setup: (
       <div class="cap pad"><span>Dials and gauges</span></div>
       <div class="choice three">{FINISHES.map(([f, name, hint]) => <button class={s.finish === f ? 'on' : ''} onClick={() => hub.update({ finish: f })}><b>{name}</b><small>{hint}</small></button>)}</div>
       <div class="cap pad"><span>You</span></div>
+      {s.folder ? <div class="seg">{(['cycling', 'hand'] as const).map((v) => <button class={s.numbers === v ? 'on' : ''} onClick={() => hub.useNumbers(v)}>{v === 'cycling' ? 'From Antogo Cycling' : 'Set here'}</button>)}</div> : null}
+      <FolderCard />
+      {s.numbers === 'cycling' ? <div class="card"><div class="cap"><span>From Antogo Cycling</span></div><div class="mute">FTP {s.ftp} W · maximum heart rate {s.maxHr} bpm · weight {(lb ? s.weightKg * 2.20462 : s.weightKg).toFixed(1)} {lb ? 'lb' : 'kg'} · {s.units === 'imperial' ? 'miles and feet' : 'kilometres and metres'}. Your zones are Cycling's own. Change them in Antogo Cycling, or choose "Set here" to use numbers of your own on this phone.</div></div> : null}
+      {s.numbers === 'cycling' ? null : <>
       {num('FTP', s.ftp, 'W', (v) => hub.update({ ftp: Math.round(v) }), 50, 600, 'Sets your power zones and their colours.')}
       {num('Maximum heart rate', s.maxHr, 'bpm', (v) => hub.update({ maxHr: Math.round(v) }), 100, 230, 'Sets your heart-rate zones.')}
       {num('Weight', Math.round((lb ? s.weightKg * 2.20462 : s.weightKg) * 10) / 10, lb ? 'lb' : 'kg', (v) => hub.update({ weightKg: lb ? v / 2.20462 : v }), lb ? 66 : 30, lb ? 660 : 300, 'For watts per kilo.')}
       <div class="cap pad"><span>Units</span></div>
       <div class="choice">{(['imperial', 'metric'] as Units[]).map((u) => <button class={s.units === u ? 'on' : ''} onClick={() => hub.update({ units: u })}>{u === 'imperial' ? 'Miles and feet' : 'Kilometres and metres'}</button>)}</div>
+      </>}
       <div class="cap pad"><span>Colours</span></div>
       <div class="choice three">{THEMES.map(([t, name, hint]) => <button class={s.theme === t ? 'on' : ''} onClick={() => hub.update({ theme: t })}><b>{name}</b><small>{hint}</small></button>)}</div>
       <div class="cap pad"><span>Screen and battery, while riding</span></div>
@@ -396,6 +404,8 @@ const HELP: Array<[string, string[]]> = [
     'Swipe up from the "Ride controls" tab, or tap it, for the ride controls: lap, pause, touch lock, rest the screen, and end ride.',
     'Press and hold any field to change what it shows and how it looks. The ride carries on behind.',
     'A swipe that starts at the very top or bottom edge of the glass belongs to the iPhone. Start on the page itself.',
+    'Antogo Cycling: if you use Antogo Cycling with a folder that keeps your devices in step, choose the same folder in Settings under You. Your FTP, zones, heart rates, weight and units then come from Cycling each time Ride opens, and your planned bike rides appear under Workout on the opening screen. "Set here" goes back to numbers of your own on this phone; nothing is ever written back to Cycling\'s numbers.',
+    'Workouts: tap Workout on the opening screen and choose a planned ride. While riding, a strip above the pages shows the step, its target, the time left and what comes next; the clock runs on riding time, so it waits when you stop. In Ride controls you can make the whole workout up to 10% easier or harder in 1% steps, begin a step again, skip one, or stop following the workout.',
     'Routes: on the opening screen, tap Route to bring in a GPX or TCX file (save it to Files on the phone first), look it over, and choose "Ride this route". The map then shows the route in orange, the next turn and how far it is, and warns when you have left the route. Route readings can be placed on any page: press and hold a field and choose Route. Two ready-made pages, Route and Climb ahead, are in Pages under Add a page.',
     'The map is Antogo\'s own drawing, with cycle paths picked out in green. The button below the zoom buttons chooses whether the way you are heading is up, or north is up.',
     'With a rear radar connected, a panel shows the seconds until the first vehicle reaches you, how many are behind, and arcs that close in as they approach. Two rising tones mean a vehicle has appeared; one low tone means the road is clear.',

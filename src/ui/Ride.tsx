@@ -12,6 +12,7 @@ import { Logo, holdHandlers } from './bits';
 import { FieldChooser } from './FieldChooser';
 import { PageView } from './PageView';
 import { RideDevices } from './Devices';
+import { WorkoutStrip } from './Workouts';
 
 type Sheet = 'none' | 'quick' | 'controls' | 'end' | 'discard' | 'devices';
 const THEMES: Array<[Theme, string]> = [['night', 'Night'], ['day', 'Daylight'], ['black', 'Black']];
@@ -98,6 +99,7 @@ export function Ride({ onEnd }: { onEnd: (r: RideRecord | undefined) => void }) 
       </button>
       {hub.practice ? <div class="practice-note">Practice ride · pretend sensors · not saved</div> : null}
       <button class="pull" onClick={() => setSheet('quick')}><i class="chev down" />Quick panel</button>
+      <WorkoutStrip />
       <div class="strip" ref={strip} onScroll={onScroll} onTouchStart={swipeStart} onTouchMove={swipeMove} onTouchEnd={swipeEnd} onTouchCancel={swipeEnd}>
         {shown.map((p, i) => (
           <div class="strip-page" key={p.id}>
@@ -170,6 +172,18 @@ export function Ride({ onEnd }: { onEnd: (r: RideRecord | undefined) => void }) 
               <button class="btn big" onClick={() => { hub.lap(); closeSheet(); }}>Lap</button>
               {paused ? <button class="btn go big" onClick={() => { hub.resume(); closeSheet(); }}>Resume</button> : <button class="btn go big" onClick={() => { hub.pause(); closeSheet(); }}>Pause</button>}
             </div>
+            {hub.run && !hub.workoutNow?.done ? (
+              <>
+                <div class="ch-head"><div class="cap"><span>Workout · {hub.run.workout.name}</span></div><div class="cap"><span>{hub.run.scale === 1 ? 'As planned' : `${hub.run.scale > 1 ? '+' : '−'}${Math.round(Math.abs(hub.run.scale - 1) * 100)}%`}</span></div></div>
+                <div class="wk-controls">
+                  <button onClick={() => hub.workoutNudge(-1)} disabled={hub.run.basis !== 'power' || hub.run.scale <= 0.9}>1% easier</button>
+                  <button onClick={() => hub.workoutNudge(1)} disabled={hub.run.basis !== 'power' || hub.run.scale >= 1.1}>1% harder</button>
+                  <button onClick={() => hub.workoutAgain()}>Step again</button>
+                  <button onClick={() => hub.workoutSkip()}>Skip step</button>
+                </div>
+                <button class="btn quiet" onClick={() => { hub.workoutDrop(); closeSheet(); }}>Stop following the workout</button>
+              </>
+            ) : null}
             <div class="qp-grid">
               <button class="qp-tile" onClick={() => { setLocked(true); closeSheet(); }}><b>Touch lock</b><small>Hold to unlock</small></button>
               <button class="qp-tile" onClick={() => { setResting(true); closeSheet(); }}><b>Rest the screen</b><small>Dark until you tap. The ride keeps recording</small></button>

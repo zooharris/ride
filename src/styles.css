@@ -589,3 +589,22 @@ input.bare { border: 0; background: none; padding: 0; min-height: 26px; font-wei
 .rd-small { flex: 1 1 40%; min-height: 52px; border-radius: 18px; background: #0b0f18; border: 1.5px solid #26324a; padding: 0 14px; display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 700; }
 .rd-small .batt { margin-left: auto; }
 .rd-add { width: 64px; min-height: 52px; border-radius: 18px; border: 1.5px dashed #3B8FFF; background: none; color: #8fc0ff; font-size: 26px; }
+
+/* Workouts. */
+.wk-name { font-size: 18px; display: block; }
+.wk-bars { width: 100%; display: block; border-radius: 6px; }
+.wk-strip { margin: 0 8px 6px; padding: 10px 14px; border-radius: 18px; background: var(--panel); border: 2px solid var(--line); display: flex; flex-direction: column; gap: 5px; }
+.wk-strip.in { border-color: var(--good); } .wk-strip.under { border-color: var(--accent); } .wk-strip.over { border-color: var(--z6); }
+.wk-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.wk-step { font-size: 16px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk-left { font-family: 'Barlow Semi Condensed', sans-serif; font-size: 34px; font-weight: 700; line-height: 1; }
+.wk-target { font-family: 'Barlow Semi Condensed', sans-serif; font-size: 24px; font-weight: 700; color: var(--go); white-space: nowrap; }
+.wk-now { font-size: 14px; font-weight: 700; white-space: nowrap; }
+.wk-strip.in .wk-now { color: var(--good); } .wk-strip.under .wk-now { color: var(--accent); } .wk-strip.over .wk-now { color: var(--z6); }
+.wk-gauge { position: relative; height: 12px; border-radius: 6px; background: var(--panel2); }
+.wk-gauge .band { position: absolute; top: 0; bottom: 0; border-radius: 6px; background: color-mix(in srgb, var(--good) 55%, transparent); }
+.wk-gauge .mark { position: absolute; top: -4px; bottom: -4px; width: 5px; margin-left: -2.5px; border-radius: 3px; background: var(--ink); box-shadow: 0 0 0 2px var(--bg); transition: left .4s; }
+.wk-next { font-size: 12.5px; font-weight: 600; color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk-strip.done { border-color: var(--good); } .wk-strip.done span { font-size: 13px; color: var(--mute); }
+.wk-controls { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 8px; }
+.wk-controls button { min-height: 58px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel2); color: var(--ink); font-size: 14px; font-weight: 700; }

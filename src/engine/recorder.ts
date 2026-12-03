@@ -41,6 +41,8 @@ export interface Live {
   /** From a rear radar, filled in by the hub: seconds until the first vehicle arrives, how many are behind, how far the nearest is (metres), and how fast it is gaining (metres a second). */
   rdEta?: number; rdCount?: number; rdDist?: number; rdClosing?: number;
   /** From the route being followed, filled in by the hub (metres, and per cent for the gradient ahead): what is left of it, climbing left, the next turn, the next climb, and what is left of the climb the rider is on. */
+  /** From the workout being followed, filled in by the hub: the target's low and high (watts or beats), seconds left in the step and in the workout. */
+  wkLow?: number; wkHigh?: number; wkLeft?: number; wkTotalLeft?: number;
   rtLeft?: number; rtAscLeft?: number; rtTurnIn?: number; rtGrade?: number; clIn?: number; clLeft?: number; clGainLeft?: number;
   moving: boolean;
   power?: number; p3?: number; p5?: number; p10?: number; p30?: number; pAvg?: number; pMax?: number; np?: number;

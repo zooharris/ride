@@ -1,0 +1,213 @@
+/**
+ * A workout laid out as the player rides it: every step in order (repeats
+ * unrolled), with when it starts and ends, its name and its target. Pure.
+ */
+import type { Basis, Profile, Workout, WorkoutStep } from '../engine/types';
+import { flattenStepsWithSets, stepTargets } from '../engine/workout';
+import { breathTargetOf, breathTargetWords, hrZone, powerZone, rideHrZones, ridePowerZones } from '../engine/zones';
+
+export interface TimelineStep {
+  index: number;
+  /** The step's share of threshold (its low end), for telling steady blocks from easy ones. */
+  intensity: number;
+  start: number;            // seconds from the start of the workout
+  end: number;
+  seconds: number;
+  name: string;
+  /** "Set 2 of 3" when the step is part of a repeated set. */
+  setNote?: string;
+  /** The repetition this step belongs to in a repeated set (1-based) and how many there are. */
+  rep?: number;
+  reps?: number;
+  zone: number;             // power zone 1..7, for colour
+  /** Target as a share of threshold: low and high (equal for a single value). */
+  low: number;
+  high: number;
+  noFloor: boolean;
+  cadence?: number;
+  /** A work step (not warm-up, recovery or cool-down): the ones the summary tables. */
+  work: boolean;
+  step: WorkoutStep;
+  /** The Ramp Test: this step's number on the ramp (1, 2, …). */
+  ramp?: number;
+  /** The Ramp Test's cool-down while the ramp is still open (before the test ends): it is moved up when it does. */
+  rampOpen?: boolean;
+}
+
+/** A step without a name of its own: inside a set, the set's name for the work and "Recovery" for the easy part; elsewhere, its zone. */
+export function stepName(st: WorkoutStep, zone: number, setLabel?: string): string {
+  return st.label ?? (setLabel ? (st.intensity < 0.6 ? 'Recovery' : setLabel) : `Zone ${zone}`);
+}
+
+const EASY = /warm|cool|recover|easy|spin/i;
+
+export interface TimelineOptions {
+  /** The Ramp Test: watts added each minute (default 20). */
+  rampStep?: number;
+  /** The Ramp Test ended at this point of the workout (seconds): the ramp stops there and the cool-down follows. */
+  rampEndAt?: number;
+}
+
+export function buildTimeline(workout: Workout, profile: Profile, opts: TimelineOptions = {}): TimelineStep[] {
+  if (workout.test === 'ramp') {
+    const ref = rampRef(profile.ftp);
+    const tl = plainTimeline({ ...workout, blocks: rampBlocks(profile.ftp, opts.rampStep ?? 20, RAMP_STEPS_MAX) }, { ...profile, ftp: ref });
+    tl.forEach((s, i) => { if (i > 0 && i < tl.length - 1) s.ramp = i; });
+    tl[tl.length - 1].rampOpen = true;
+    if (opts.rampEndAt != null) { const at = stepAt(tl, opts.rampEndAt); if (at?.ramp) return endRamp(tl, opts.rampEndAt); }
+    return tl;
+  }
+  return plainTimeline(workout, profile);
+}
+
+function plainTimeline(workout: Workout, profile: Profile): TimelineStep[] {
+  const ladder = ridePowerZones(profile);
+  let t = 0;
+  return flattenStepsWithSets(workout.blocks).map(({ step, set }, index) => {
+    const zone = powerZone(step.intensity, ladder);
+    const name = stepName(step, zone, set?.label);
+    const low = step.intensity;
+    const high = step.intensityHigh ?? step.intensity;
+    const s: TimelineStep = {
+      index, intensity: step.intensity, start: t, end: t + step.seconds, seconds: step.seconds, name,
+      setNote: set && set.times > 1 ? `set ${set.rep} of ${set.times}` : undefined,
+      rep: set?.rep, reps: set?.times,
+      zone, low, high, noFloor: !!step.noFloor, cadence: step.cadence,
+      work: step.intensity >= 0.75 && !EASY.test(name),
+      step,
+    };
+    t += step.seconds;
+    return s;
+  });
+}
+
+export function totalSeconds(tl: TimelineStep[]): number { return tl.length ? tl[tl.length - 1].end : 0; }
+
+/** The step under a moment of the workout, or undefined after the end. */
+export function stepAt(tl: TimelineStep[], at: number): TimelineStep | undefined {
+  return tl.find((s) => at >= s.start && at < s.end);
+}
+
+/**
+ * What the trainer holds for a step in ERG, in watts: the middle of a range,
+ * the expected effort for a no-minimum recovery step, scaled by the rider's
+ * workout intensity.
+ */
+export function ergWatts(s: TimelineStep, ftp: number, scale = 1): number {
+  const share = s.noFloor ? s.low : (s.low + s.high) / 2;
+  return Math.round(share * ftp * scale);
+}
+
+/** The band shown around a target, in watts or bpm: the range itself, or 5% either side of a single value. */
+export function targetBand(s: TimelineStep, basis: Basis, profile: Profile, scale = 1): { low: number; high: number; mid: number; text: string } {
+  // All out: no target, in any mode (12 Nov 2026).
+  if (s.step.allOut) return { low: 0, high: 0, mid: 0, text: 'All out' };
+  if (basis === 'power') {
+    const lo = s.low * profile.ftp * scale, hi = s.high * profile.ftp * scale;
+    const mid = ergWatts(s, profile.ftp, scale);
+    const low = Math.round(s.noFloor ? 0 : s.low === s.high ? mid * 0.95 : lo);
+    const high = Math.round(s.low === s.high ? mid * 1.05 : hi);
+    const text = s.noFloor ? `up to ${Math.round(hi)} W` : s.low === s.high ? `${mid} W` : `${Math.round(lo)}–${Math.round(hi)} W`;
+    return { low, high, mid, text };
+  }
+  const t = stepTargets(s.step, profile).bpm; // "136" or "130–142" or "up to 135"
+  const nums = (t.match(/\d+/g) ?? []).map(Number);
+  const low = s.noFloor ? 0 : nums[0] ?? 0;
+  const high = nums[nums.length - 1] ?? low;
+  return { low, high, mid: Math.round((low + high) / 2), text: `${t} bpm` };
+}
+
+/**
+ * Step 5 (11 Nov 2026): a step's breathing band in litres a minute, from its power target (a single value is a band
+ * of 3% either side, as on the ride's page), with its words and breathing zone; undefined with no breathing zones.
+ */
+export function breathBand(s: TimelineStep, profile: Profile, scale = 1): { low: number; high: number; mid: number; text: string; zone: number } | undefined {
+  const lo = s.low * scale, hi = s.high * scale;
+  const t = s.noFloor || s.low !== s.high ? breathTargetOf(lo, hi, s.noFloor, profile) : breathTargetOf(lo * 0.97, hi * 1.03, false, profile);
+  if (!t) return undefined;
+  return { low: t.lo, high: t.hi, mid: (t.lo + t.hi) / 2, text: breathTargetWords(t), zone: t.zone };
+}
+
+/** The heart-rate zone a step's band sits in (its middle), for colour and the zone pill on a ride by heart rate. */
+export function hrZoneOf(s: TimelineStep, profile: Profile): number {
+  const b = targetBand(s, 'hr', profile);
+  const mid = s.noFloor ? b.high * 0.97 : b.mid;
+  return hrZone(mid / profile.lthr, rideHrZones(profile));
+}
+
+/** The Ramp Test's first ramp step in watts: 46% of FTP plus one step, or a fixed 100 W with no FTP. */
+export function rampFirstStep(ftp: number, step: number): number {
+  return ftp > 0 ? Math.round(ftp * 0.46) + step : 100;
+}
+
+// ── The Ramp Test ──────────────────────────────────────────────────────────
+
+/** Ramp steps laid out ahead: far more than anyone rides, so in practice the ramp never runs out. */
+export const RAMP_STEPS_MAX = 60;
+/** With no FTP the ramp is built in watts against this reference, so the trainer still gets its watts. */
+export const RAMP_REF = 200;
+export const rampRef = (ftp: number): number => (ftp > 0 ? ftp : RAMP_REF);
+
+/**
+ * The Ramp Test as blocks: five minutes' warm-up (46% of FTP, or 60 W with no
+ * FTP), then `count` one-minute steps from the first step up by `step` watts,
+ * then ten minutes' cool-down at 40%. Intensities are shares of FTP (or of the
+ * 200 W reference with no FTP), so the trainer holds exact watts.
+ */
+export function rampBlocks(ftp: number, step: number, count: number): WorkoutStep[] {
+  const ref = rampRef(ftp);
+  const first = rampFirstStep(ftp, step);
+  const warm = ftp > 0 ? 0.46 : 60 / ref;
+  const out: WorkoutStep[] = [{ kind: 'step', seconds: 300, intensity: warm, label: 'Warm up' }];
+  for (let n = 1; n <= count; n++) out.push({ kind: 'step', seconds: 60, intensity: (first + (n - 1) * step) / ref, label: `Step ${n}` });
+  out.push({ kind: 'step', seconds: 600, intensity: 0.4, label: 'Cool down' });
+  return out;
+}
+
+/** How many ramp steps a typical rider reaches: up to about 135% of FTP (the best minute of a ramp is usually 125–140%). For the picture before the ride. */
+export function rampExpectedSteps(ftp: number, step: number): number {
+  const ref = rampRef(ftp);
+  const first = rampFirstStep(ftp, step);
+  return Math.max(5, Math.ceil((ref * 1.35 - first) / step) + 1);
+}
+
+/**
+ * The test is over at `at` (seconds into the workout): the step being ridden
+ * ends there, the steps not reached are dropped, and the cool-down starts at
+ * once. Indices stay continuous, so the recording's steps and laps still match.
+ */
+export function endRamp(tl: TimelineStep[], at: number): TimelineStep[] {
+  const cur = stepAt(tl, at);
+  if (!cur?.ramp) return tl;
+  const kept = tl.slice(0, cur.index + 1).map((s) => ({ ...s }));
+  const last = kept[kept.length - 1];
+  if (at <= last.start) kept.pop(); else { last.end = at; last.seconds = at - last.start; }
+  const coolSrc = tl[tl.length - 1];
+  const cool: TimelineStep = { ...coolSrc, index: kept.length, start: at, end: at + coolSrc.seconds, rampOpen: undefined };
+  return [...kept, cool];
+}
+
+/** What a chart shows of a ramp while it is open: the warm-up, the steps ridden and the next three, not the sixty laid out ahead. */
+export function rampView(tl: TimelineStep[], at: number): TimelineStep[] {
+  const cool = tl[tl.length - 1];
+  if (!cool?.rampOpen) return tl;
+  const cur = stepAt(tl, at);
+  const upTo = Math.max(cur?.index ?? 0, 1) + 3;
+  return tl.filter((s) => !s.rampOpen && s.index <= upTo);
+}
+
+/**
+ * The ride's own line for this moment of a step (9 Nov 2026): the latest of the step's cues that has
+ * come up, kept until the next one or the step's end. Undefined when the step has none yet.
+ */
+export function cueAt(step: TimelineStep, secondsIntoStep: number): string | undefined {
+  const cues = step.step.cues;
+  if (!cues?.length) return undefined;
+  let best: { t: number; text: string } | undefined;
+  for (const c of cues) {
+    if (c.rep === 'last' ? step.rep !== step.reps : c.rep != null && c.rep !== step.rep) continue;
+    const t = c.at >= 0 ? c.at : step.seconds + c.at;
+    if (t <= secondsIntoStep && (!best || t >= best.t)) best = { t, text: c.text };
+  }
+  return best?.text;
+}

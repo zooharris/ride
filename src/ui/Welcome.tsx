@@ -1,5 +1,6 @@
 /** First open: one welcome screen, then three short steps (your numbers, your sensors, the phone's position). */
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { FolderCard } from './Workouts';
 import { hub, isNative } from '../hub';
 import type { Units } from '../settings';
 import { Logo, NumberField } from './bits';
@@ -80,11 +81,14 @@ export function Welcome({ done }: { done: () => void }) {
     <div data-theme="night" class="setup-wrap">
       {step === 1 ? (
         <Step n={1} title="First, your numbers." sub="Zones and colours are only right when they are yours." back={() => setStep(0)}>
+          <FolderCard />
+          {s.numbers === 'cycling' ? <p class="hint">Your numbers are coming from Antogo Cycling: FTP {s.ftp} W, maximum heart rate {s.maxHr} bpm. You can change this later in Settings.</p> : <>
           <div class="choice">{(['imperial', 'metric'] as Units[]).map((u) => <button class={s.units === u ? 'on' : ''} onClick={() => hub.update({ units: u })}>{u === 'imperial' ? 'Miles and feet' : 'Kilometres and metres'}</button>)}</div>
           {num('FTP', s.ftp, 'W', (v) => hub.update({ ftp: Math.round(v) }), 50, 600, 'The power you can hold for about an hour. It sets your power zones.')}
           {num('Maximum heart rate', s.maxHr, 'bpm', (v) => hub.update({ maxHr: Math.round(v) }), 100, 230, 'It sets your heart-rate zones.')}
           {num('Weight', Math.round((lb ? s.weightKg * 2.20462 : s.weightKg) * 10) / 10, lb ? 'lb' : 'kg', (v) => hub.update({ weightKg: lb ? v / 2.20462 : v }), lb ? 66 : 30, lb ? 660 : 300, 'For watts per kilo and energy.')}
           <p class="hint">Not sure of a number? Leave it as it is. All of these can be changed later in Settings.</p>
+          </>}
           <div class="spacer" />
           <button class="btn go big" onClick={() => setStep(2)}>Continue</button>
         </Step>

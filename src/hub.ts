@@ -9,13 +9,19 @@ import { fromBase64, isNative, native, toBase64, type FoundSensor, type NativeEv
 import { BATTERY, BATTERY_SERVICE, CONTROL, CONTROL_IO, CONTROL_STATE, G, cameraLightCommand, openCameraLight, openRadar, tailLightCommand, type Link } from './sources/garmin';
 import { LIGHT_MODE, LIGHT_SERVICE, RADAR_FULL, RADAR_SERVICE, RADAR_SETTING, RADAR_STREAM, RadarDecoder, RadarFull, TAIL_MODES, VUE_MODES, isLightList, lightMode, sortModes, type LightMode, type Vehicle } from './sources/radar';
 import { PracticeRide } from './sources/sim';
+import { FolderFault } from './cycling/data/folder/store';
+import type { Basis, Profile, Workout } from './cycling/engine/types';
 import { ahead, nearest, type Ahead, type Route } from './engine/route';
+import { WorkoutRun, type WorkoutNow } from './engine/workoutRun';
+import { setOwnZones } from './engine/zones';
+import { leaveCheck, numbersFrom, phoneFolder, readShared, type Shared } from './link';
 import { clearLive, getRoute, saveLive, saveRide } from './store/db';
 
 /** A light the app holds: whose it is (each kind is spoken to differently), the mode it is in, and the modes it has. */
 export interface LightState { kind: 'trek' | 'camera' | 'tail'; mode?: number; modes: LightMode[] }
 export interface SensorState { id: string; name: string; /** The rider's own name for it, else the device's. */ title: string; place?: 'front' | 'rear'; connected: boolean; kinds: string[]; battery?: number; hr?: number; power?: number; cad?: number; wheelSpd?: number }
 
+const SHARED_KEY = 'antogoRideShared';
 const POLL_MS = 250;
 
 export class Hub {
@@ -28,6 +34,15 @@ export class Hub {
   battery?: number;
   /** Vehicles behind, nearest in time first, from a rear radar. */
   vehicles: Vehicle[] = [];
+  /** What the Antogo folder last gave: the rider's numbers and coming rides from Antogo Cycling. Kept between openings. */
+  shared?: Shared;
+  /** Where reading the folder stands, in words for the rider. */
+  folderSaid?: { ok: boolean; text: string };
+  folderBusy = false;
+  /** The workout chosen for the next ride, the one being followed, and where it stands. */
+  workout?: { workout: Workout; basis: Basis; plannedId?: string };
+  run?: WorkoutRun;
+  workoutNow?: WorkoutNow;
   /** The route being followed, and what lies ahead on it from where the rider is. */
   route?: Route;
   ahead?: Ahead;
@@ -88,6 +103,10 @@ export class Hub {
       const a = this.ahead;
       if (a) l = { ...l, rtLeft: a.left, rtAscLeft: this.route.hasEle ? a.ascentLeft : undefined, rtTurnIn: a.cueIn, rtGrade: a.gradeAhead, clIn: a.climbIn, clLeft: a.climbLeft, clGainLeft: a.climbGainLeft };
     }
+    if (this.run && l.state !== 'idle') {
+      const n = this.workoutNow = this.run.at(l.movSecs, this.run.basis === 'power' ? l.p3 : l.hr);
+      if (n) l = { ...l, wkLow: n.band.low, wkHigh: n.band.high, wkLeft: n.left, wkTotalLeft: n.totalLeft };
+    }
     if (!this.practice && this.radars.size + this.fulls.size === 0) return l;
     const first = this.vehicles[0];
     return { ...l, rdCount: this.vehicles.length, rdEta: first?.eta, rdDist: first ? Math.min(...this.vehicles.map((v) => v.dist)) : undefined, rdClosing: first?.closing };
@@ -131,6 +150,11 @@ export class Hub {
   async begin(ask = true): Promise<void> {
     if (this.timer == null) {
       this.timer = window.setInterval(() => void this.poll(), POLL_MS);
+      // What the folder gave last time is used at once; the folder is then read afresh.
+      try { const kept = localStorage.getItem(SHARED_KEY); if (kept) this.shared = JSON.parse(kept) as Shared; } catch { /* read afresh below */ }
+      this.applyShared();
+      if (this.settings.folder) void this.readFolder();
+      document.addEventListener('visibilitychange', () => { if (!document.hidden && this.settings.folder && Date.now() - (this.shared?.at ?? 0) > 60_000) void this.readFolder(); });
       // The route chosen last time is still the route.
       if (this.settings.routeId) void getRoute(this.settings.routeId).then((r) => { this.route = r; this.tell(); }).catch(() => undefined);
       if (!native) { this.location = 'none'; return; }
@@ -280,6 +304,80 @@ export class Hub {
       if (arriving) { note(660, 0, 0.16); note(990, 0.18, 0.22); } else note(330, 0, 0.3);
     } catch { /* no sound on this device */ }
   }
+  // ── Antogo Cycling, through the Antogo folder ────────────────────────────
+
+  /** The rider's profile as Cycling holds it, or one made from the numbers set here. */
+  profile(): Profile {
+    const s = this.settings, p = this.settings.numbers === 'cycling' ? this.shared?.profile : undefined;
+    return p ?? ({ name: '', ftp: s.ftp, lthr: Math.round(s.maxHr * 0.9), maxHr: s.maxHr, restingHr: 55, weightKg: s.weightKg, units: s.units } as Profile);
+  }
+  /** Put Cycling's numbers and zone tables to use, when the rider has chosen them; otherwise Ride's own stand. */
+  private applyShared(): void {
+    const p = this.shared?.profile;
+    if (this.settings.numbers !== 'cycling' || !p) { setOwnZones({}); return; }
+    const n = numbersFrom(p), s = this.settings;
+    const next = { ftp: n.ftp ?? s.ftp, maxHr: n.maxHr ?? s.maxHr, weightKg: n.weightKg ?? s.weightKg, units: n.units ?? s.units };
+    setOwnZones({ power: n.powerTops && next.ftp > 0 ? n.powerTops.map((w) => w / next.ftp) : undefined, hr: n.hrTops && next.maxHr > 0 ? n.hrTops.map((b) => b / next.maxHr) : undefined });
+    if (next.ftp !== s.ftp || next.maxHr !== s.maxHr || next.weightKg !== s.weightKg || next.units !== s.units) this.update(next);
+  }
+  /** Choose the Antogo folder in Apple's Files window, read it, and leave the folder check's file there. */
+  async chooseFolder(): Promise<void> {
+    if (!native) { this.folderSaid = { ok: false, text: 'The folder is chosen in the iPhone app.' }; this.tell(); return; }
+    try {
+      const r = await native.folderChoose();
+      if (!r.chosen) return;
+      this.update({ folder: r.label ?? 'the folder', deviceId: this.settings.deviceId ?? `Ride-${Math.random().toString(36).slice(2, 6).padEnd(4, '0')}` });
+      if (await this.readFolder()) {
+        const store = phoneFolder();
+        if (store && this.settings.deviceId) void leaveCheck(store, this.settings.deviceId);
+        if (this.settings.numbers !== 'cycling') this.useNumbers('cycling');
+      }
+    } catch (e) { this.folderSaid = { ok: false, text: (e as Error).message || 'The folder could not be chosen.' }; this.tell(); }
+  }
+  /** Read the folder afresh. True when it was read; what happened is said in `folderSaid`, never silently. */
+  async readFolder(): Promise<boolean> {
+    const store = phoneFolder();
+    if (!store || this.folderBusy) return false;
+    this.folderBusy = true; this.tell();
+    try {
+      const shared = await readShared(store);
+      this.shared = shared;
+      try { localStorage.setItem(SHARED_KEY, JSON.stringify(shared)); } catch { /* kept for this opening only */ }
+      this.applyShared();
+      this.folderSaid = shared.arriving.length ? { ok: false, text: `Some of your devices' files have not arrived on this phone yet (${shared.arriving.join(', ')}). It usually takes under a minute; read again then.` }
+        : shared.devices.length ? { ok: true, text: `Read from ${shared.devices.join(', ')}.` } : { ok: false, text: "The folder holds no device's file yet. Open Antogo Cycling and let it sync, then read again." };
+      return true;
+    } catch (e) {
+      const kind = e instanceof FolderFault ? e.kind : 'unreachable';
+      this.folderSaid = { ok: false, text: kind === 'permission' ? 'This phone must be allowed into the folder again: choose it once more.' : (e as Error).message || 'The folder cannot be reached.' };
+      return false;
+    } finally { this.folderBusy = false; this.tell(); }
+  }
+  /** Let go of the folder. Everything on this phone stays; the numbers go back to those set here. */
+  async leaveFolder(): Promise<void> {
+    await native?.folderForget().catch(() => undefined);
+    this.useNumbers('hand');
+    this.shared = undefined; this.folderSaid = undefined;
+    try { localStorage.removeItem(SHARED_KEY); } catch { /* nothing kept */ }
+    this.update({ folder: undefined });
+  }
+  /** Take the rider's numbers from Antogo Cycling, or go back to the ones set here (which are kept meanwhile). */
+  useNumbers(from: 'hand' | 'cycling'): void {
+    const s = this.settings;
+    if (from === s.numbers) return;
+    if (from === 'cycling') { this.update({ numbers: 'cycling', hand: { ftp: s.ftp, maxHr: s.maxHr, weightKg: s.weightKg, units: s.units } }); this.applyShared(); }
+    else { this.update({ numbers: 'hand', ...(s.hand ?? {}) }); setOwnZones({}); }
+  }
+  /** Today's planned ride from Antogo Cycling, if there is one not yet done. */
+  todays() { const d = new Date(), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; return this.shared?.coming.find((c) => c.date === day && c.status !== 'completed'); }
+  /** Follow a workout on the next ride, or none. */
+  useWorkout(w: { workout: Workout; basis: Basis; plannedId?: string } | undefined): void { this.workout = w; this.tell(); }
+  workoutSkip(): void { this.run?.skip(this.live.movSecs); this.tell(); }
+  workoutAgain(): void { this.run?.again(this.live.movSecs); this.tell(); }
+  workoutNudge(by: -1 | 1): void { this.run?.nudge(by); this.tell(); }
+  /** Stop following the workout; the ride carries on. */
+  workoutDrop(): void { this.run = undefined; this.workoutNow = undefined; this.tell(); }
+
   /** Follow a route on the next ride, or none. The choice is remembered. */
   useRoute(r: Route | undefined): void {
     this.route = r; this.ahead = undefined; this.routeFix = '';
@@ -481,6 +579,9 @@ export class Hub {
     this.track = [];
     this.chartAt = 0;
     this.rec.start(Date.now());
+    // The workout chosen is followed from the first second of riding.
+    this.run = this.workout ? new WorkoutRun(this.workout.workout, this.profile(), this.workout.basis) : undefined;
+    this.workoutNow = undefined;
     // Started from a tap, which is when a phone lets an app make sound: the radar's tones are readied here.
     try { this.audio ??= new AudioContext(); void this.audio.resume(); } catch { /* no sound */ }
     this.lastSave = Date.now();
@@ -504,6 +605,7 @@ export class Hub {
     if (keep && !wasPractice && record.samples.t.length > 0) await saveRide(record).catch(() => undefined);
     await clearLive().catch(() => undefined);
     this.practice = false;
+    this.run = undefined; this.workoutNow = undefined; this.workout = undefined;
     this.sim = undefined;
     this.vehicles = [];
     this.wasBehind = false;

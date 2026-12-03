@@ -22,6 +22,12 @@ export interface RideNative {
   btWrite(o: { id: string; service: string; characteristic: string; data: string; noReply?: boolean; readBack?: boolean }): Promise<void>;
   btNotify(o: { id: string; service: string; characteristic: string; on?: boolean }): Promise<void>;
   btRead(o: { id: string; service: string; characteristic: string }): Promise<void>;
+  folderChoose(): Promise<{ chosen: boolean; label?: string }>;
+  folderHeld(): Promise<{ held: boolean; label?: string }>;
+  folderForget(): Promise<void>;
+  folderList(o: { dir: string }): Promise<{ entries: Array<{ name: string; size?: number; modified?: number; cloudOnly?: boolean; dir?: boolean }> }>;
+  folderRead(o: { path: string }): Promise<{ found: boolean; text?: string }>;
+  folderWrite(o: { path: string; text: string }): Promise<void>;
   btInspect(o: { id: string; on: boolean; keep?: boolean }): Promise<void>;
   locStart(): Promise<{ allowed: 'allowed' | 'denied' | 'restricted' | 'notAsked' }>;
   locStop(): Promise<void>;

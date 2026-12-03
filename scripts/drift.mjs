@@ -1,0 +1,16 @@
+// Lists the files copied from Antogo Cycling (src/cycling) that no longer match Cycling's own on the main line.
+// Run with: node scripts/drift.mjs   (after `git fetch origin main`). Exits 1 when any differ.
+import { execFileSync } from 'node:child_process';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+const root = 'src/cycling';
+const walk = (d) => readdirSync(d).flatMap((n) => { const p = join(d, n); return statSync(p).isDirectory() ? walk(p) : [p]; });
+let differ = 0;
+for (const f of walk(root).filter((p) => /\.tsx?$/.test(p))) {
+  const rel = relative(root, f);
+  let theirs = null;
+  try { theirs = execFileSync('git', ['show', `origin/main:src/${rel}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 26 }); } catch { /* gone from Cycling */ }
+  if (theirs !== readFileSync(f, 'utf8')) { differ++; console.log(`${theirs == null ? 'removed in Cycling' : 'changed in Cycling'}: ${rel}`); }
+}
+console.log(differ ? `${differ} file(s) differ from Antogo Cycling.` : 'All shared files match Antogo Cycling.');
+process.exit(differ ? 1 : 0);

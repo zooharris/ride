@@ -14,10 +14,11 @@ import { EditPage, Help, History, Home, Pages, Profiles, Sensors, SettingsScreen
 import { Summary } from './ui/Summary';
 import { Routes } from './ui/Routes';
 import { Splash } from './ui/Splash';
+import { Workouts } from './ui/Workouts';
 import { Welcome } from './ui/Welcome';
 
 type Screen =
-  | { at: 'welcome' } | { at: 'home' } | { at: 'routes' } | { at: 'ride' } | { at: 'sensors'; from?: 'settings' } | { at: 'pages'; from?: 'home' } | { at: 'edit'; id: string; from?: 'home' } | { at: 'profiles'; from: 'home' | 'pages' | 'settings' } | { at: 'history' } | { at: 'settings' } | { at: 'help' }
+  | { at: 'welcome' } | { at: 'home' } | { at: 'routes' } | { at: 'workouts' } | { at: 'ride' } | { at: 'sensors'; from?: 'settings' } | { at: 'pages'; from?: 'home' } | { at: 'edit'; id: string; from?: 'home' } | { at: 'profiles'; from: 'home' | 'pages' | 'settings' } | { at: 'history' } | { at: 'settings' } | { at: 'help' }
   | { at: 'summary'; ride: RideRecord; from: 'ride' | 'history' };
 
 /** The momentary welcome sits over whichever screen the app opens on, and leaves by itself. */
@@ -72,6 +73,7 @@ function App() {
     case 'settings': return <SettingsScreen back={home} setup={() => setScreen({ at: 'welcome' })} go={(to) => setScreen(to === 'profiles' ? { at: 'profiles', from: 'settings' } : to === 'sensors' ? { at: 'sensors', from: 'settings' } : { at: to } as Screen)} />;
     case 'help': return <Help back={home} />;
     case 'routes': return <Routes back={home} />;
+    case 'workouts': return <Workouts back={home} />;
     default: return <Home go={(to) => setScreen(to === 'profiles' ? { at: 'profiles', from: 'home' } : to === 'pages' ? { at: 'pages', from: 'home' } : { at: to } as Screen)} recovered={recovered} onRecovered={onRecovered} />;
   }
 }

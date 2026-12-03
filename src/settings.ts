@@ -47,6 +47,12 @@ export interface Settings {
   radarFull: boolean;
   sensors: KnownSensor[];
   lightSets: LightSet[];
+  /** Where the rider's numbers come from: set here by hand, or read from Antogo Cycling through the Antogo folder. */
+  numbers: 'hand' | 'cycling';
+  /** The rider's own numbers, kept while Cycling's are in use, so that "set here" brings them back. */
+  hand?: { ftp: number; maxHr: number; weightKg: number; units: 'imperial' | 'metric' };
+  /** The Antogo folder's name once one is chosen, and this copy's name in it ("Ride-x7k2"). */
+  folder?: string; deviceId?: string;
   /** The set last chosen, until a light is changed by itself. */
   lightSet?: string;
   /** Whether the rider has been through the first-run questions. */
@@ -136,7 +142,7 @@ const tpl = (name: string): Page => ({ id: newId(), name, blocks: TEMPLATES.find
 export const defaults = (): Settings => ({
   ftp: 200, maxHr: 180, weightKg: 75, units: 'imperial', theme: 'night', autoPause: true, wheelMm: 2105,
   pages: starterPages(), profiles: [], profileId: '', finish: 'depth', dimAfter: 0, keepAwake: true, saver: 'off', recent: [], radarSound: true, mapUp: 'heading', radarFull: true,
-  sensors: [], lightSets: [{ id: 'day', name: 'Day', icon: 'day', modes: {} }, { id: 'night', name: 'Night', icon: 'night', modes: {} }, { id: 'off', name: 'Off', icon: 'off', modes: {} }], welcomed: false, setupDone: false, version: VERSION,
+  sensors: [], numbers: 'hand', lightSets: [{ id: 'day', name: 'Day', icon: 'day', modes: {} }, { id: 'night', name: 'Night', icon: 'night', modes: {} }, { id: 'off', name: 'Off', icon: 'off', modes: {} }], welcomed: false, setupDone: false, version: VERSION,
 });
 /** The pages a new rider, or a new profile, starts with. */
 export const starterPages = (): Page[] => [tpl('Ring'), tpl('Map and four'), tpl('Flight deck'), tpl('Ride chart'), tpl('Instruments'), tpl('Simple'), tpl('Climbing')];

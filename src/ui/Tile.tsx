@@ -1,7 +1,7 @@
 /** One data field drawn in the look the rider chose. Every look shows the number; the graphic is there to be read at a glance. */
 import { field, type FieldDef, type Look } from '../engine/fields';
 import type { Live } from '../engine/recorder';
-import { HR_BOUNDS, POWER_BOUNDS, ZONE_COLOURS, hrZone, hrZoneColourIndex, powerZone } from '../engine/zones';
+import { ZONE_COLOURS, hrBounds, hrZone, hrZoneColourIndex, powerBounds, powerZone } from '../engine/zones';
 import type { Finish, Settings } from '../settings';
 import { GroupIcon } from './bits';
 import { Clock, Compass, Speedo, Tilt, ZoneDial } from './gauges';
@@ -29,7 +29,7 @@ const widthOf = (t: string) => { let w = 0; for (const c of t) w += c === '.' ||
 function segments(f: FieldDef, s: Settings): Array<[number, number, string]> {
   const [min, max] = f.range!(s);
   const cols = palette(s);
-  const bounds = f.zone === 'power' ? POWER_BOUNDS.map((b) => b * s.ftp) : HR_BOUNDS.map((b) => b * s.maxHr);
+  const bounds = f.zone === 'power' ? powerBounds().map((b) => b * s.ftp) : hrBounds().map((b) => b * s.maxHr);
   const idx = (i: number) => (f.zone === 'power' ? i : hrZoneColourIndex(i + 1));
   const edges = [min, ...bounds.filter((b) => b > min && b < max), max];
   const first = bounds.filter((b) => b <= min).length;
@@ -108,7 +108,7 @@ export function Tile({ id, look, finish, live, settings, recent, across = 1 }: {
   if (wanted === 'zonedial' && f.zone) {
     const cols = palette(settings);
     bare = true;
-    body = gauge(<ZoneDial finish={fin} colours={f.zone === 'power' ? cols : [1, 2, 3, 4, 5].map((z) => cols[hrZoneColourIndex(z)])} zone={zone?.[0]} label={f.zone === 'power' ? 'Power zone' : 'Heart rate zone'} />);
+    body = gauge(<ZoneDial finish={fin} colours={f.zone === 'power' ? cols : [...hrBounds(), 0].map((_, i) => cols[hrZoneColourIndex(i + 1)])} zone={zone?.[0]} label={f.zone === 'power' ? 'Power zone' : 'Heart rate zone'} />);
   } else if (wanted === 'speedo' && f.range) {
     const [min, max] = f.range(settings);
     bare = true;

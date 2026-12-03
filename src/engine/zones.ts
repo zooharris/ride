@@ -14,12 +14,22 @@ export const ZONE_COLOURS = {
   light: ['#6b7689', '#0575F6', '#0a8f5f', '#b57a00', '#d95f00', '#c2183f', '#8a2fc9'],
 };
 
+/**
+ * The rider's own zone tables, when they come from Antogo Cycling: the top of each zone but the last, as a share of FTP
+ * and of maximum heart rate. Cycling's heart-rate zones are seven, like its power zones, where Ride's own are five.
+ */
+let own: { power?: number[]; hr?: number[] } = {};
+export function setOwnZones(z: { power?: number[]; hr?: number[] }): void { own = z; }
+export const powerBounds = (): number[] => own.power ?? POWER_BOUNDS;
+export const hrBounds = (): number[] => own.hr ?? HR_BOUNDS;
+
 /** Zone number from 1, or undefined when there is nothing to judge by. */
 export function powerZone(watts: number | undefined, ftp: number): number | undefined {
   if (watts == null || !(ftp > 0)) return undefined;
   const r = watts / ftp;
   let z = 0;
-  while (z < POWER_BOUNDS.length && r > POWER_BOUNDS[z]) z++;
+  const b = powerBounds();
+  while (z < b.length && r > b[z]) z++;
   return z + 1;
 }
 
@@ -27,9 +37,10 @@ export function hrZone(bpm: number | undefined, maxHr: number): number | undefin
   if (bpm == null || !(maxHr > 0)) return undefined;
   const r = bpm / maxHr;
   let z = 0;
-  while (z < HR_BOUNDS.length && r > HR_BOUNDS[z]) z++;
+  const b = hrBounds();
+  while (z < b.length && r > b[z]) z++;
   return z + 1;
 }
 
 /** Power zones are seven and heart zones five: a heart zone is drawn in the colour of the matching effort. */
-export const hrZoneColourIndex = (z: number) => [0, 1, 2, 4, 5][Math.max(0, Math.min(4, z - 1))];
+export const hrZoneColourIndex = (z: number) => (hrBounds().length === 6 ? Math.max(0, Math.min(6, z - 1)) : [0, 1, 2, 4, 5][Math.max(0, Math.min(4, z - 1))]);

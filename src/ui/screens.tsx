@@ -2,9 +2,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { clockText, field, looksFor } from '../engine/fields';
 import { sunTimes } from '../engine/sun';
-import { LIGHT_BASICS } from '../sources/radar';
 import type { Live, RideRecord } from '../engine/recorder';
-import { hub, isNative } from '../hub';
+import { hub } from '../hub';
 import { LAYOUTS, TEMPLATES, applyLayout, layoutEffect, layoutOf, newId, starterPages, type Block, type Finish, type Layout, type Page, type Size, type Theme, type Units } from '../settings';
 import { deleteRide, listRides } from '../store/db';
 import { GroupIcon, Header, Logo, NumberField, dateText, timeText } from './bits';
@@ -18,7 +17,6 @@ const useHub = () => { const [, redraw] = useState(0); useEffect(() => hub.subsc
 
 export type Go = (to: 'ride' | 'routes' | 'sensors' | 'pages' | 'profiles' | 'history' | 'settings' | 'help') => void;
 
-const KIND_WORD: Record<string, string> = { power: 'Power', hr: 'Heart rate', cadence: 'Cadence', speed: 'Speed', radar: 'Radar', light: 'Light', garmin: 'Garmin' };
 const clock12 = (d: Date) => `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`;
 
 /** The picture at the top of the opening page: hills, a road, and the sun where it is in the sky now. */
@@ -107,81 +105,7 @@ export function Home({ go, recovered, onRecovered }: { go: Go; recovered?: RideR
 
 // ── Sensors ─────────────────────────────────────────────────────────────────
 
-export function Sensors({ back }: { back: () => void }) {
-  useHub();
-  const [searching, setSearching] = useState<'no' | 'sensors' | 'all'>('no');
-  useEffect(() => () => { void hub.scan(false); }, []);
-  const known = hub.sensors();
-  const fresh = hub.found.filter((f) => !known.some((k) => k.id === f.id));
-  const search = (mode: 'no' | 'sensors' | 'all') => { setSearching(mode); void hub.scan(mode !== 'no', mode === 'all'); };
-  const bt = hub.bluetooth;
-  const logged = hub.logging;
-  const reading = (s: (typeof known)[number]) => (s.connected ? [s.power != null ? `${Math.round(s.power)} W` : '', s.hr != null ? `${s.hr} bpm` : '', s.cad != null ? `${Math.round(s.cad)} rpm` : ''].filter(Boolean)[0] ?? '' : '');
-  return (
-    <div class="screen scroll">
-      <Header title="Devices" onBack={back} />
-      {!isNative ? <div class="note">Devices connect in the iPhone app. In a browser, use a practice ride to see the screens working.</div> : null}
-      {isNative && bt === 'off' ? <div class="note warn">Bluetooth is turned off. Turn it on in the iPhone's Control Centre, then search again.</div> : null}
-      {isNative && bt === 'denied' ? <div class="note warn">Antogo Ride is not allowed to use Bluetooth. Allow it in Settings › Privacy &amp; Security › Bluetooth.</div> : null}
-      <div class="cap pad"><span>Yours</span></div>
-      {known.length ? known.map((s) => {
-        const light = hub.lights.get(s.id);
-        const detail = hub.radarDetail.get(s.id);
-        const modes = light ? (light.modes.length ? light.modes : LIGHT_BASICS) : [];
-        return (
-          <div class="card device">
-            <div class="device-top">
-              <i class={s.connected ? 'dot on' : 'dot'} />
-              <div class="grow">
-                <div class="strong">{s.name || 'Device'}</div>
-                <div class="mute">{s.connected ? (s.kinds.map((k) => KIND_WORD[k] ?? k).join(', ') || 'Connected') : 'Not in reach yet. It connects by itself when it wakes.'}{s.connected && detail ? (detail === 'full' ? ' · full detail' : detail === 'asking' ? ' · asking for full detail…' : ' · basic detail') : ''}{s.connected && s.battery != null ? ` · battery ${s.battery}%` : ''}</div>
-              </div>
-              <div class="reading">{s.kinds.includes('radar') && s.connected ? (hub.vehicles.length ? `${hub.vehicles.length} behind` : 'Clear') : reading(s)}</div>
-            </div>
-            {light && s.connected ? <div class="seg wrap">{modes.map((m) => <button class={light.mode === m.mode ? 'on' : ''} onClick={() => hub.setLight(s.id, m.mode)}>{m.name}</button>)}</div> : null}
-            {light && s.connected && light.kind === 'tail' ? <div class="mute">Tail light control is experimental: tell me if a button does something other than it says.</div> : null}
-            {s.connected && hub.hasTrial(s.id) ? <div class="mute">This radar's light cannot be told its mode over Bluetooth; use the button on the unit.</div> : null}
-            <div class="device-acts">
-              <button class="link" onClick={() => void hub.inspect(logged === s.id ? undefined : s.id)}>{logged === s.id ? 'Stop the device log' : 'Record a device log'}</button>
-              <button class="link danger" onClick={() => void hub.forgetSensor(s.id)}>Forget</button>
-            </div>
-          </div>
-        );
-      }) : <div class="note">None yet. Wake your sensors (turn the cranks, put the strap on, switch the light or radar on), then search.</div>}
-      {logged ? (
-        <div class="card warn">
-          <div class="cap"><span>Device log · recording</span><span>{hub.log.length} lines</span></div>
-          <p>Everything this device announces and sends is being written down. Ride or use it for a minute or two, then share the log.</p>
-          <pre class="logview">{hub.log.slice(-6).join('\n')}</pre>
-          <div class="pair"><button class="btn go" disabled={!isNative} onClick={() => void hub.shareLog()}>Share the log</button><button class="btn" onClick={() => void hub.inspect(undefined)}>Stop</button></div>
-        </div>
-      ) : null}
-      <div class="pair">
-        <button class="btn go" disabled={!isNative} onClick={() => search(searching === 'sensors' ? 'no' : 'sensors')}>{searching === 'sensors' ? 'Stop searching' : 'Search for sensors'}</button>
-        <button class="btn" disabled={!isNative} onClick={() => search(searching === 'all' ? 'no' : 'all')}>{searching === 'all' ? 'Stop searching' : 'Search for anything'}</button>
-      </div>
-      {searching !== 'no' ? (
-        <>
-          <div class="cap pad"><span>Found nearby</span><span>{fresh.length ? '' : 'Searching…'}</span></div>
-          {fresh.map((f) => (
-            <div class="card line">
-              <div class="grow"><div class="strong">{f.name || 'Unnamed device'}</div><div class="mute">{f.kinds.map((k) => KIND_WORD[k] ?? k).join(', ') || 'Not recognised yet'}</div></div>
-              <button class="btn small go" onClick={() => void hub.useSensor(f)}>Add</button>
-            </div>
-          ))}
-        </>
-      ) : null}
-      {known.some((s) => s.kinds.includes('radar')) ? (
-        <>
-          <div class="cap pad"><span>Radar detail</span></div>
-          <div class="choice">{[true, false].map((v) => <button class={hub.settings.radarFull === v ? 'on' : ''} onClick={() => hub.update({ radarFull: v })}><b>{v ? 'Full' : 'Basic'}</b><small>{v ? 'Speed, size and side of each vehicle, where the radar can' : 'Distance only. Choose this if the radar misbehaves'}</small></button>)}</div>
-        </>
-      ) : null}
-      <p class="hint">Sensors, Garmin Varia rear radars, the Varia camera light and Bontrager RT lights are recognised. "Search for anything" lists every named Bluetooth device nearby, for a device that does not announce itself. A device can usually talk to only one or two apps at once: close its own app if it will not appear.</p>
-      <p class="hint">A radar that has been used with an earlier build, or with a device log, keeps to basic detail until it is next switched off and on. Radar and light control were built from other riders' published notes, not from the makers.</p>
-    </div>
-  );
-}
+export { Devices as Sensors } from './Devices';
 
 // ── Pages ───────────────────────────────────────────────────────────────────
 
@@ -476,7 +400,8 @@ const HELP: Array<[string, string[]]> = [
     'The map is Antogo\'s own drawing, with cycle paths picked out in green. The button below the zoom buttons chooses whether the way you are heading is up, or north is up.',
     'With a rear radar connected, a panel shows the seconds until the first vehicle reaches you, how many are behind, and arcs that close in as they approach. Two rising tones mean a vehicle has appeared; one low tone means the road is clear.',
     'The newest Varia radar can also tell the app each vehicle\'s speed, size and side of the road: the panel\'s arcs then lean to that side, and a large vehicle\'s arc is heavier. Radar readings can be placed on any page too: press and hold a field and choose Radar.',
-    'Lights are controlled from Devices: Bontrager RT lights show their own modes by their own names, and the Varia camera light and the radar\'s tail light have their modes as buttons.',
+    'Devices shows only the devices you have added, each under its own name. Tap a device to rename it, mark it Front or Rear, record a device log, or forget it. "Add a device" searches for sensors, radars and lights the app can use.',
+    'Lights: each light shows its own modes as buttons. A light set (Day, Night, Off, or one of your own) holds your choice of mode for each light; one tap sends every connected light its own. Choose the modes under Devices, Edit. While riding, open the Quick panel and tap Devices for large controls on a black screen.',
     'Touch lock ignores every touch, for rain and sweat. Press and hold its bar to unlock.',
     'Lap marks a lap. Pause stops recording; End ride appears once you have paused. Ending a ride offers Save or Discard.',
     'At the very top and bottom edges the iPhone asks for a second swipe during a ride, so a stray swipe does not leave the app.',

@@ -11,7 +11,7 @@ import type { Settings, Theme } from '../settings';
 import { Logo, holdHandlers } from './bits';
 import { FieldChooser } from './FieldChooser';
 import { PageView } from './PageView';
-import { Sensors } from './screens';
+import { RideDevices } from './Devices';
 
 type Sheet = 'none' | 'quick' | 'controls' | 'end' | 'discard' | 'devices';
 const THEMES: Array<[Theme, string]> = [['night', 'Night'], ['day', 'Daylight'], ['black', 'Black']];
@@ -151,7 +151,7 @@ export function Ride({ onEnd }: { onEnd: (r: RideRecord | undefined) => void }) 
               {hub.battery != null ? <span class="meter"><i style={{ width: `${hub.battery * 100}%` }} /></span> : null}
             </div>
             <button class="qp-tile flat" onClick={() => setSheet('devices')}>
-              <span class="qp-row"><span class="cap"><span>Devices</span></span><span class="cap"><span>{sensors.length ? `${sensors.filter((s) => s.connected).length} of ${sensors.length} connected` : 'None chosen'}</span></span></span>
+              <span class="qp-row"><span class="cap"><span>Devices</span></span><span class="cap"><span>{sensors.length ? (sensors.every((s) => s.connected) ? 'All connected' : `${sensors.filter((s) => !s.connected).map((s) => s.title).slice(0, 2).join(', ')} not connected`) : 'None added'}</span></span></span>
               {sensors.map((s) => <span class="sensor-line"><i class={s.connected ? 'dot on' : 'dot'} />{s.name || 'Sensor'}<b>{s.connected ? [s.power != null ? `${Math.round(s.power)} W` : '', s.hr != null ? `${s.hr} bpm` : '', s.cad != null ? `${Math.round(s.cad)} rpm` : ''].filter(Boolean)[0] ?? 'Connected' : 'Searching…'}</b></span>)}
               <span class="link-line">Add a sensor, radar or light ›</span>
             </button>
@@ -201,7 +201,7 @@ export function Ride({ onEnd }: { onEnd: (r: RideRecord | undefined) => void }) 
         </div>
       ) : null}
 
-      {sheet === 'devices' ? <div class="overlay-screen"><Sensors back={closeSheet} /></div> : null}
+      {sheet === 'devices' ? <div class="overlay-screen"><RideDevices back={closeSheet} /></div> : null}
       {first ? <div class={`radar-glow${urgent ? ' urgent' : ''}`} /> : null}
       {dimmed && !isNative ? <div class="dimmer" /> : null}
       {resting ? <button class="rest" aria-label="Wake the screen" onClick={() => { setResting(false); touched(); }}><span>{clockText(live.movSecs)}</span><small>Recording · tap to wake</small></button> : null}

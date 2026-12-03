@@ -538,3 +538,54 @@ input.bare { border: 0; background: none; padding: 0; min-height: 26px; font-wei
 .climb-row i { width: 8px; height: 34px; border-radius: 4px; flex-shrink: 0; }
 .climb-row b { font-family: 'Barlow Semi Condensed', sans-serif; font-size: 20px; }
 .gicon.g-route { color: var(--go); }
+
+/* Devices. */
+.card.dev { display: flex; flex-direction: column; gap: 11px; padding: 13px 14px; }
+.card.dev.asleep { opacity: .62; }
+.dev-top { display: flex; align-items: center; gap: 11px; background: none; border: 0; padding: 0; color: var(--ink); text-align: left; width: 100%; }
+.dev-top .grow { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.dev-top .strong { font-size: 16.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dev-ico { width: 42px; height: 42px; border-radius: 13px; background: var(--panel2); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.dev-line { display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; color: var(--mute); flex-wrap: wrap; }
+.dev-top .reading { font-family: 'Barlow Semi Condensed', sans-serif; font-size: 30px; font-weight: 700; }
+.batt { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 600; color: var(--mute); white-space: nowrap; }
+.modes { display: flex; gap: 6px; flex-wrap: wrap; }
+.modes button { flex: 1 1 30%; min-width: 0; min-height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); color: var(--ink); font-size: 13.5px; font-weight: 700; white-space: nowrap; padding: 0 6px; }
+.modes button.on { background: var(--go); border-color: var(--go); color: var(--go-ink); }
+.modes button.more { flex: 0 0 auto; padding: 0 14px; color: var(--mute); }
+.modes.big button { min-height: 58px; font-size: 17px; border-radius: 14px; flex-basis: 40%; }
+.modes.big button.more { flex: 1 1 100%; min-height: 40px; font-size: 14px; background: none; border-style: dashed; }
+.sets { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
+.sets button { min-height: 64px; border-radius: 16px; border: 1px solid var(--line); background: var(--panel2); color: var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 14px; font-weight: 700; }
+.sets button svg { color: var(--go); }
+.sets button.on { background: var(--go); border-color: var(--go); color: var(--go-ink); } .sets button.on svg { color: var(--go-ink); }
+.sets.big button { min-height: 78px; font-size: 17px; }
+.btn.dashed { background: none; border: 1.5px dashed var(--accent); color: var(--accent); }
+.found { display: flex; align-items: center; gap: 11px; padding: 11px 0; border-top: 1px solid var(--line); }
+.found:first-of-type { border-top: 0; }
+.found .dev-ico { width: 38px; height: 38px; border-radius: 12px; }
+.searching { display: flex; align-items: center; justify-content: center; gap: 9px; font-size: 13px; color: var(--mute); padding: 6px 0; }
+.searching i { width: 16px; height: 16px; border-radius: 50%; border: 2.5px solid var(--accent); border-right-color: transparent; animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.field { min-height: 50px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); font: inherit; font-size: 17px; padding: 0 14px; width: 100%; box-sizing: border-box; }
+.set-head { display: flex; align-items: center; gap: 10px; padding-bottom: 8px; }
+.set-name { flex: 1; min-width: 0; background: none; border: 0; border-bottom: 1px dashed var(--line); color: var(--ink); font: inherit; font-size: 18px; font-weight: 700; padding: 4px 0; }
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 46px; padding: 6px 0; border: 0; border-top: 1px solid var(--line); background: none; color: var(--ink); font: inherit; font-size: 14.5px; font-weight: 600; text-align: left; }
+.set-mode { display: flex; flex-direction: column; align-items: flex-end; color: var(--go); font-weight: 700; }
+.set-mode small { font-size: 10.5px; font-weight: 600; color: var(--mute); letter-spacing: .06em; text-transform: uppercase; }
+.set-row:disabled .set-mode { color: var(--mute); }
+.choice.col { display: flex; flex-direction: column; }
+/* Devices while riding: always black, for contrast in sunlight. */
+.ride-devices { position: absolute; inset: 0; background: #000; color: #fff; padding: calc(env(safe-area-inset-top, 0px) + 14px) 12px calc(env(safe-area-inset-bottom, 0px) + 14px); display: flex; flex-direction: column; gap: 10px; overflow-y: auto; --line: #26324a; --panel2: #141b2a; --ink: #fff; --mute: #9aa7c0; }
+.rd-head { display: flex; align-items: center; justify-content: space-between; font-size: 26px; font-weight: 700; letter-spacing: -.02em; }
+.rd-head button { min-height: 46px; padding: 0 22px; border-radius: 14px; background: #1a2233; border: 1.5px solid #3a4763; color: #fff; font-size: 16px; font-weight: 700; }
+.rd-tile { border-radius: 22px; background: #0b0f18; border: 1.5px solid #26324a; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.rd-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.rd-name { display: flex; align-items: center; gap: 10px; font-size: 21px; font-weight: 700; min-width: 0; }
+.rd-tile.lost { flex-direction: row; align-items: center; background: #2a0d10; border-color: var(--z6); }
+.rd-lost { font-size: 19px; font-weight: 700; } .rd-sub { font-size: 13.5px; color: #c9b1b3; margin-top: 2px; }
+.rd-tile.lost button { min-height: 52px; padding: 0 18px; border-radius: 14px; border: 0; background: var(--z6); color: #000; font-size: 16px; font-weight: 700; }
+.rd-rest { display: flex; gap: 8px; flex-wrap: wrap; }
+.rd-small { flex: 1 1 40%; min-height: 52px; border-radius: 18px; background: #0b0f18; border: 1.5px solid #26324a; padding: 0 14px; display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 700; }
+.rd-small .batt { margin-left: auto; }
+.rd-add { width: 64px; min-height: 52px; border-radius: 18px; border: 1.5px dashed #3B8FFF; background: none; color: #8fc0ff; font-size: 26px; }

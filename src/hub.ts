@@ -3,7 +3,7 @@
  * to the recorder in the order it happened, and tells the screens when there is something new to draw.
  */
 import { Recorder, toRecord, type Live, type RideRecord } from './engine/recorder';
-import { loadSettings, saveSettings, switchProfile, withProfiles, type Settings } from './settings';
+import { loadSettings, saveSettings, suggestMode, switchProfile, withProfiles, type Settings } from './settings';
 import { SensorDecoder } from './sources/decode';
 import { fromBase64, isNative, native, toBase64, type FoundSensor, type NativeEvent } from './sources/native';
 import { BATTERY, BATTERY_SERVICE, CONTROL, CONTROL_IO, CONTROL_STATE, G, cameraLightCommand, openCameraLight, openRadar, tailLightCommand, type Link } from './sources/garmin';
@@ -14,7 +14,7 @@ import { clearLive, getRoute, saveLive, saveRide } from './store/db';
 
 /** A light the app holds: whose it is (each kind is spoken to differently), the mode it is in, and the modes it has. */
 export interface LightState { kind: 'trek' | 'camera' | 'tail'; mode?: number; modes: LightMode[] }
-export interface SensorState { id: string; name: string; connected: boolean; kinds: string[]; battery?: number; hr?: number; power?: number; cad?: number; wheelSpd?: number }
+export interface SensorState { id: string; name: string; /** The rider's own name for it, else the device's. */ title: string; place?: 'front' | 'rear'; connected: boolean; kinds: string[]; battery?: number; hr?: number; power?: number; cad?: number; wheelSpd?: number }
 
 const POLL_MS = 250;
 
@@ -50,6 +50,7 @@ export class Hub {
   private session = new Map<string, number>();
   private places = new Map<string, string[]>();
   private tailSaid = new Map<string, number>();
+  private remembered = 0;
   /** A trial, for the older Varia radar: what its one changeable setting last read as, by device id. Nobody has published what it is. */
   trial = new Map<string, string>();
   private wasBehind = false;
@@ -172,6 +173,7 @@ export class Hub {
       } else if (native) {
         const { events } = await native.drain();
         for (const e of events) this.take(e);
+        if (events.length && now - this.remembered > 2000) { this.remembered = now; this.remember(); }
       }
       this.rec.advanceTo(Date.now());
       this.live = this.reading();
@@ -285,14 +287,40 @@ export class Hub {
   }
 
   /** Tell a held light its mode. Each maker's light is told in its own way. */
-  setLight(id: string, mode: number): void {
+  setLight(id: string, mode: number, fromSet = false): void {
     const l = this.lights.get(id);
     if (!l) return;
     this.lights.set(id, { ...l, mode });
+    // A light changed by itself is no longer "in" the set last chosen; and the mode is counted, so the ones used most come first while riding.
+    this.update({ ...(fromSet ? {} : { lightSet: undefined }), sensors: this.settings.sensors.map((k) => (k.id === id ? { ...k, used: { ...k.used, [mode]: (k.used?.[mode] ?? 0) + 1 } } : k)) });
     const send = l.kind === 'trek' ? { service: LIGHT_SERVICE, characteristic: LIGHT_MODE, data: toBase64(Uint8Array.from([mode])), readBack: true }
       : { service: CONTROL, characteristic: CONTROL_IO, data: toBase64(l.kind === 'camera' ? cameraLightCommand(mode) : tailLightCommand(mode)) };
     void native?.btWrite({ id, ...send }).catch(() => undefined);
     this.tell();
+  }
+
+  /** Choose a light set: each connected light is sent its own mode from the set (or, where none is chosen yet, the one suggested for it). */
+  useLightSet(id: string): void {
+    const set = this.settings.lightSets.find((x) => x.id === id);
+    if (!set) return;
+    for (const [light, l] of this.lights) {
+      if (!this.linked.has(light)) continue;
+      const mode = set.modes[light] ?? suggestMode(set.icon, l.modes);
+      if (mode != null) this.setLight(light, mode, true);
+    }
+    this.update({ lightSet: id });
+  }
+  /** What is remembered about each added device is kept up to date as devices say what they are: their kinds, and a light's own modes. */
+  private remember(): void {
+    let changed = false;
+    const sensors = this.settings.sensors.map((k) => {
+      const kinds = this.sensors().find((x) => x.id === k.id)?.kinds ?? [], l = this.lights.get(k.id);
+      const lightKind = l?.kind ?? (this.hasTrial(k.id) ? 'unit' as const : k.lightKind);
+      const next = { ...k, kinds: kinds.length ? kinds : k.kinds, modes: l && l.modes.length ? l.modes : k.modes, lightKind };
+      if (JSON.stringify(next) !== JSON.stringify(k)) changed = true;
+      return next;
+    });
+    if (changed) this.update({ sensors });
   }
 
   /** Whether a held device has the older radar's one changeable setting, which marks it as the radar whose light an app cannot control. */
@@ -414,7 +442,8 @@ export class Hub {
   sensors(): SensorState[] {
     return this.settings.sensors.map((s) => {
       const d = this.decoders.get(s.id);
-      return { id: s.id, name: s.name, connected: this.linked.has(s.id), kinds: [...new Set<string>([...(d ? d.kinds : []), ...(this.offers.get(s.id) ?? []).filter((k) => k === 'radar'), ...(this.lights.has(s.id) ? ['light'] : [])])], battery: this.batteries.get(s.id), ...(this.linked.has(s.id) ? d?.last : {}) };
+      const now = [...new Set<string>([...(d ? d.kinds : []), ...(this.offers.get(s.id) ?? []).filter((k) => k === 'radar'), ...(this.lights.has(s.id) ? ['light'] : [])])];
+      return { id: s.id, name: s.name, title: s.label || s.name || 'Device', place: s.place, connected: this.linked.has(s.id), kinds: now.length ? now : s.kinds ?? [], battery: this.batteries.get(s.id), ...(this.linked.has(s.id) ? d?.last : {}) };
     });
   }
   private rename(id: string, name: string): void {
@@ -487,3 +516,6 @@ export class Hub {
 
 export const hub = new Hub();
 export { isNative };
+
+// In a browser only, for taking pictures of screens that need devices.
+if (!native && typeof window !== 'undefined') (window as unknown as { antogoHub: Hub }).antogoHub = hub;

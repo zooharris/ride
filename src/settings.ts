@@ -12,7 +12,10 @@ export interface Block { id: string; kind: 'field' | 'map' | 'chart'; field?: st
 export interface Page { id: string; name: string; blocks: Block[]; /** Kept in the set but skipped while riding. */ hidden?: boolean; /** Fields a change of layout had no place for, kept so that changing back restores them. */ spare?: Block[] }
 /** A named set of pages. The one in use is also held in Settings.pages, where every screen reads it. */
 export interface Profile { id: string; name: string; pages: Page[] }
-export interface KnownSensor { id: string; name: string }
+/** A device the rider has added. What it is (`kinds`) and a light's own modes are remembered from when it was last connected, so it can be shown and its sets edited while it is asleep. */
+export interface KnownSensor { id: string; name: string; /** The rider's own name for it. */ label?: string; /** Where the rider says it is mounted; the app never guesses. */ place?: 'front' | 'rear'; kinds?: string[]; modes?: Array<{ mode: number; name: string }>; /** False for a light the app cannot tell its mode. */ lightKind?: 'trek' | 'camera' | 'tail' | 'unit'; /** How often each mode has been chosen, so the ones used most are offered first while riding. */ used?: Record<string, number> }
+/** A light set: the rider's own choice of mode for each light, sent to all of them with one tap. */
+export interface LightSet { id: string; name: string; icon: 'day' | 'night' | 'off' | 'own'; modes: Record<string, number> }
 
 export interface Settings {
   ftp: number; maxHr: number; weightKg: number;
@@ -43,6 +46,9 @@ export interface Settings {
   /** Ask a radar that can for its fuller stream (each vehicle's speed, size and side of the road). */
   radarFull: boolean;
   sensors: KnownSensor[];
+  lightSets: LightSet[];
+  /** The set last chosen, until a light is changed by itself. */
+  lightSet?: string;
   /** Whether the rider has been through the first-run questions. */
   welcomed: boolean;
   /** Whether the rider has finished (or skipped) the welcome and setup shown on first open. */
@@ -130,7 +136,7 @@ const tpl = (name: string): Page => ({ id: newId(), name, blocks: TEMPLATES.find
 export const defaults = (): Settings => ({
   ftp: 200, maxHr: 180, weightKg: 75, units: 'imperial', theme: 'night', autoPause: true, wheelMm: 2105,
   pages: starterPages(), profiles: [], profileId: '', finish: 'depth', dimAfter: 0, keepAwake: true, saver: 'off', recent: [], radarSound: true, mapUp: 'heading', radarFull: true,
-  sensors: [], welcomed: false, setupDone: false, version: VERSION,
+  sensors: [], lightSets: [{ id: 'day', name: 'Day', icon: 'day', modes: {} }, { id: 'night', name: 'Night', icon: 'night', modes: {} }, { id: 'off', name: 'Off', icon: 'off', modes: {} }], welcomed: false, setupDone: false, version: VERSION,
 });
 /** The pages a new rider, or a new profile, starts with. */
 export const starterPages = (): Page[] => [tpl('Ring'), tpl('Map and four'), tpl('Flight deck'), tpl('Ride chart'), tpl('Instruments'), tpl('Simple'), tpl('Climbing')];
@@ -172,4 +178,17 @@ export function loadSettings(): Settings {
 }
 export function saveSettings(s: Settings): void {
   try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* kept for this session only */ }
+}
+
+/**
+ * The mode suggested for a light in a set, read from the light's own list of modes. Only a suggestion: the rider
+ * confirms or changes it. Day: a daytime flash, else the brightest steady mode. Night: a night flash, else a middling
+ * or low steady mode. Off: the light's own off.
+ */
+export function suggestMode(icon: LightSet['icon'], modes: Array<{ mode: number; name: string }>): number | undefined {
+  const find = (...tests: RegExp[]) => { for (const t of tests) { const m = modes.find((x) => t.test(x.name)); if (m) return m.mode; } return undefined; };
+  if (icon === 'off') return find(/^off$/i);
+  if (icon === 'day') return find(/^day flash$/i, /day.*flash/i, /^high$/i, /^solid$/i);
+  if (icon === 'night') return find(/^night flash$/i, /night.*flash/i, /^medium/i, /^low$/i, /^solid$/i, /^high$/i);
+  return undefined;
 }

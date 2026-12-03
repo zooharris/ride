@@ -16,7 +16,7 @@ const useHub = () => { const [, redraw] = useState(0); useEffect(() => hub.subsc
 
 // ── Home ────────────────────────────────────────────────────────────────────
 
-export type Go = (to: 'ride' | 'sensors' | 'pages' | 'profiles' | 'history' | 'settings' | 'help') => void;
+export type Go = (to: 'ride' | 'routes' | 'sensors' | 'pages' | 'profiles' | 'history' | 'settings' | 'help') => void;
 
 const KIND_WORD: Record<string, string> = { power: 'Power', hr: 'Heart rate', cadence: 'Cadence', speed: 'Speed', radar: 'Radar', light: 'Light', garmin: 'Garmin' };
 const clock12 = (d: Date) => `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`;
@@ -89,7 +89,7 @@ export function Home({ go, recovered, onRecovered }: { go: Go; recovered?: RideR
       <div class="cap pad"><span>Ride with</span></div>
       <div class="pair">
         <div class="card soon"><div class="cap"><span>Workout</span><GroupIcon family="Laps" size={16} /></div><b>Free ride</b><small>Workouts are being built. They will appear here, with today's from Antogo Cycling.</small></div>
-        <div class="card soon"><div class="cap"><span>Route</span><GroupIcon family="Climbing" size={16} /></div><b>Riding free</b><small>Routes and our own map are being built. The map follows you meanwhile.</small></div>
+        <button class={`card${hub.route ? '' : ' soon'}`} style={{ textAlign: 'left' }} onClick={() => go('routes')}><div class="cap"><span>Route</span><GroupIcon family="Route" size={16} /></div><b>{hub.route ? hub.route.name : 'Riding free'}</b><small>{hub.route ? `${(hub.route.length * (u ? 1 / 1609.344 : 0.001)).toFixed(1)} ${u ? 'mi' : 'km'}${hub.route.hasEle ? ` · ${Math.round(hub.route.ascent * (u ? 3.28084 : 1)).toLocaleString('en-US')} ${u ? 'ft' : 'm'} of climbing` : ''} · tap to change` : 'Tap to choose a route, or bring one in from a file.'}</small></button>
       </div>
       <div class="home-tiles">
         {tile('history', ic('M5 6h14M5 12h14M5 18h14'), 'Rides', rides.length ? (week.length ? `This week · ${week.length} ${week.length === 1 ? 'ride' : 'rides'} · ${(u ? weekDist / 1609.344 : weekDist / 1000).toFixed(0)} ${u ? 'mi' : 'km'}` : `Last: ${dateText(rides[0].start)}`) : 'Your first ride will appear here',
@@ -472,6 +472,8 @@ const HELP: Array<[string, string[]]> = [
     'Swipe up from the "Ride controls" tab, or tap it, for the ride controls: lap, pause, touch lock, rest the screen, and end ride.',
     'Press and hold any field to change what it shows and how it looks. The ride carries on behind.',
     'A swipe that starts at the very top or bottom edge of the glass belongs to the iPhone. Start on the page itself.',
+    'Routes: on the opening screen, tap Route to bring in a GPX or TCX file (save it to Files on the phone first), look it over, and choose "Ride this route". The map then shows the route in orange, the next turn and how far it is, and warns when you have left the route. Route readings can be placed on any page: press and hold a field and choose Route. Two ready-made pages, Route and Climb ahead, are in Pages under Add a page.',
+    'The map is Antogo\'s own drawing, with cycle paths picked out in green. The button below the zoom buttons chooses whether the way you are heading is up, or north is up.',
     'With a rear radar connected, a panel shows the seconds until the first vehicle reaches you, how many are behind, and arcs that close in as they approach. Two rising tones mean a vehicle has appeared; one low tone means the road is clear.',
     'The newest Varia radar can also tell the app each vehicle\'s speed, size and side of the road: the panel\'s arcs then lean to that side, and a large vehicle\'s arc is heavier. Radar readings can be placed on any page too: press and hold a field and choose Radar.',
     'Lights are controlled from Devices: Bontrager RT lights show their own modes by their own names, and the Varia camera light and the radar\'s tail light have their modes as buttons.',

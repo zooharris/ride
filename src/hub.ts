@@ -9,7 +9,8 @@ import { fromBase64, isNative, native, toBase64, type FoundSensor, type NativeEv
 import { BATTERY, BATTERY_SERVICE, CONTROL, CONTROL_IO, CONTROL_STATE, G, cameraLightCommand, openCameraLight, openRadar, tailLightCommand, type Link } from './sources/garmin';
 import { LIGHT_MODE, LIGHT_SERVICE, RADAR_FULL, RADAR_SERVICE, RADAR_SETTING, RADAR_STREAM, RadarDecoder, RadarFull, TAIL_MODES, VUE_MODES, isLightList, lightMode, sortModes, type LightMode, type Vehicle } from './sources/radar';
 import { PracticeRide } from './sources/sim';
-import { clearLive, saveLive, saveRide } from './store/db';
+import { ahead, nearest, type Ahead, type Route } from './engine/route';
+import { clearLive, getRoute, saveLive, saveRide } from './store/db';
 
 /** A light the app holds: whose it is (each kind is spoken to differently), the mode it is in, and the modes it has. */
 export interface LightState { kind: 'trek' | 'camera' | 'tail'; mode?: number; modes: LightMode[] }
@@ -27,6 +28,10 @@ export class Hub {
   battery?: number;
   /** Vehicles behind, nearest in time first, from a rear radar. */
   vehicles: Vehicle[] = [];
+  /** The route being followed, and what lies ahead on it from where the rider is. */
+  route?: Route;
+  ahead?: Ahead;
+  private routeFix = '';
   /** Each held light, by device id. */
   lights = new Map<string, LightState>();
   /** Each held device's battery, per cent, where it reports one. */
@@ -74,7 +79,14 @@ export class Hub {
 
   /** The recorder's readings, with the radar's beside them for the pages. */
   private reading(): Live {
-    const l = this.rec.live(Date.now());
+    let l = this.rec.live(Date.now());
+    if (this.route && l.lat != null && l.lon != null) {
+      // Where the rider is on the route is worked out afresh only when the position has changed.
+      const fix = `${this.route.id} ${l.lat} ${l.lon}`;
+      if (fix !== this.routeFix) { this.routeFix = fix; this.ahead = ahead(this.route, nearest(this.route, l.lat, l.lon, this.ahead?.along)); }
+      const a = this.ahead;
+      if (a) l = { ...l, rtLeft: a.left, rtAscLeft: this.route.hasEle ? a.ascentLeft : undefined, rtTurnIn: a.cueIn, rtGrade: a.gradeAhead, clIn: a.climbIn, clLeft: a.climbLeft, clGainLeft: a.climbGainLeft };
+    }
     if (!this.practice && this.radars.size + this.fulls.size === 0) return l;
     const first = this.vehicles[0];
     return { ...l, rdCount: this.vehicles.length, rdEta: first?.eta, rdDist: first ? Math.min(...this.vehicles.map((v) => v.dist)) : undefined, rdClosing: first?.closing };
@@ -118,6 +130,8 @@ export class Hub {
   async begin(ask = true): Promise<void> {
     if (this.timer == null) {
       this.timer = window.setInterval(() => void this.poll(), POLL_MS);
+      // The route chosen last time is still the route.
+      if (this.settings.routeId) void getRoute(this.settings.routeId).then((r) => { this.route = r; this.tell(); }).catch(() => undefined);
       if (!native) { this.location = 'none'; return; }
       native.addListener('btFound', (e) => { this.found = e.devices; this.tell(); });
     }
@@ -264,6 +278,12 @@ export class Hub {
       if (arriving) { note(660, 0, 0.16); note(990, 0.18, 0.22); } else note(330, 0, 0.3);
     } catch { /* no sound on this device */ }
   }
+  /** Follow a route on the next ride, or none. The choice is remembered. */
+  useRoute(r: Route | undefined): void {
+    this.route = r; this.ahead = undefined; this.routeFix = '';
+    this.update({ routeId: r?.id });
+  }
+
   /** Tell a held light its mode. Each maker's light is told in its own way. */
   setLight(id: string, mode: number): void {
     const l = this.lights.get(id);

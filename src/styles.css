@@ -139,14 +139,19 @@ h1, h2, p { margin: 0; }
 /* ── map ── */
 .tile.map { padding: 0; }
 .map-box { position: absolute; inset: 0; background: var(--panel); }
-.map-box .leaflet-tile-pane { filter: var(--map-filter); }
-.leaflet-container { background: var(--panel); font: inherit; }
-.leaflet-control-attribution { background: color-mix(in srgb, var(--bg) 70%, transparent) !important; color: var(--mute) !important; font-size: 9px; }
-.leaflet-control-attribution a { color: var(--mute) !important; }
-.map-wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--mute); font-size: 13px; z-index: 500; pointer-events: none; }
-.map-zoom { position: absolute; right: 8px; top: 8px; z-index: 600; display: flex; flex-direction: column; gap: 6px; }
+.maplibregl-map { font: inherit; }
+.maplibregl-ctrl-attrib { background: color-mix(in srgb, var(--bg) 70%, transparent) !important; color: var(--mute) !important; font-size: 9px; }
+.maplibregl-ctrl-attrib a { color: var(--mute) !important; }
+.map-turn { position: absolute; left: 8px; top: 8px; right: 62px; z-index: 5; display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 14px; background: color-mix(in srgb, var(--panel) 92%, transparent); border: 1px solid var(--line); color: var(--ink); }
+.map-turn svg { color: var(--go); flex-shrink: 0; }
+.map-turn b { font-family: 'Barlow Semi Condensed', sans-serif; font-size: 26px; font-weight: 700; white-space: nowrap; }
+.map-turn span { font-size: 13px; font-weight: 600; color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.map-turn.near { background: var(--go); border-color: var(--go); color: #04101f; } .map-turn.near svg, .map-turn.near span { color: #04101f; }
+.map-turn.off { background: var(--z6); border-color: var(--z6); color: #fff; } .map-turn.off span { color: #fff; } .map-turn.off b { font-size: 20px; }
+.map-up { font-size: 15px !important; font-weight: 700; }
+.map-zoom { position: absolute; right: 8px; top: 8px; z-index: 5; display: flex; flex-direction: column; gap: 6px; }
 .map-zoom button { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: color-mix(in srgb, var(--panel) 88%, transparent); color: var(--ink); font-size: 22px; font-weight: 600; line-height: 1; }
-.me { position: relative; }
+.me { width: 44px; height: 44px; }
 .me-ring { position: absolute; inset: 6px; border-radius: 50%; background: color-mix(in srgb, #19C6E8 28%, transparent); border: 2px solid #19C6E8; }
 .me-arrow { position: absolute; inset: 0; transition: transform 0.3s; }
 .me-arrow::after { content: ''; position: absolute; left: 14px; top: 6px; border: 8px solid transparent; border-bottom: 20px solid #ffffff; border-top: 0; filter: drop-shadow(0 0 2px #04101f); }
@@ -519,3 +524,17 @@ input.bare { border: 0; background: none; padding: 0; min-height: 26px; font-wei
 @keyframes sp-spread { from { opacity: 0; letter-spacing: .1em; margin-right: -.1em; } to { opacity: 1; letter-spacing: .62em; margin-right: -.62em; } }
 @keyframes sp-load { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @media (prefers-reduced-motion: reduce) { .splash *, .splash { animation-duration: .01s !important; animation-delay: 0s !important; } }
+
+/* Routes. */
+.route-card { display: flex; flex-direction: column; gap: 6px; text-align: left; width: 100%; }
+.route-card b { font-size: 17px; }
+.route-facts { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; font-weight: 600; color: var(--mute); }
+.route-facts em { font-style: normal; color: var(--ink); font-family: 'Barlow Semi Condensed', sans-serif; font-size: 19px; font-weight: 700; margin-right: 3px; }
+.route-map { position: relative; height: 300px; border-radius: 18px; overflow: hidden; border: 1px solid var(--line); }
+.route-map .tile.map { position: absolute; inset: 0; border: 0; border-radius: 0; }
+.profile { width: 100%; height: 120px; display: block; }
+.in-use { align-self: flex-start; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #04101f; background: var(--go); border-radius: 8px; padding: 3px 8px; }
+.climb-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.climb-row i { width: 8px; height: 34px; border-radius: 4px; flex-shrink: 0; }
+.climb-row b { font-family: 'Barlow Semi Condensed', sans-serif; font-size: 20px; }
+.gicon.g-route { color: var(--go); }

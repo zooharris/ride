@@ -12,8 +12,8 @@ export const LOOK_HINTS: Record<Look, string> = {
   zonebar: 'A marker along the zones', bars: 'Five minutes as bars in zone colours', trend: 'The last five minutes', bar: 'Now against your average',
 };
 
-export type Family = 'Power' | 'Heart rate' | 'Speed' | 'Cadence' | 'Distance and time' | 'Climbing' | 'Laps' | 'Radar' | 'Other';
-export const FAMILIES: Family[] = ['Power', 'Heart rate', 'Speed', 'Cadence', 'Distance and time', 'Climbing', 'Laps', 'Radar', 'Other'];
+export type Family = 'Power' | 'Heart rate' | 'Speed' | 'Cadence' | 'Distance and time' | 'Climbing' | 'Laps' | 'Route' | 'Radar' | 'Other';
+export const FAMILIES: Family[] = ['Power', 'Heart rate', 'Speed', 'Cadence', 'Distance and time', 'Climbing', 'Laps', 'Route', 'Radar', 'Other'];
 
 export interface FieldDef {
   id: string; label: string; family: Family;
@@ -52,6 +52,8 @@ export function clockText(secs: number): string {
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`;
 }
 const none = () => '';
+const distU = (s: Settings) => (s.units === 'imperial' ? 'mi' : 'km'), altU = (s: Settings) => (s.units === 'imperial' ? 'ft' : 'm');
+const far = (v: number) => (v >= 100 ? int(v) : v >= 10 ? dp1(v) : dp2(v));
 const W = () => 'W', BPM = () => 'bpm', RPM = () => 'rpm';
 
 const power = (id: string, label: string, get: (l: Live) => number | undefined, looks: Look[] = ['number', 'fill', 'ring', 'dial', 'zonedial', 'speedo', 'tape', 'zonebar', 'bar'], withTrend = false): FieldDef => ({
@@ -129,6 +131,15 @@ export const FIELDS: FieldDef[] = [
   { ...speed('lastLapSpd', 'Last lap speed', (l) => l.lastLapSpd), family: 'Laps', also: ['Speed'], short: 'Last lap average' },
   { ...cadence('lapCad', 'Lap cadence', (l) => l.lapCad), also: ['Cadence'], short: 'Lap average' },
   { ...cadence('lastLapCad', 'Last lap cadence', (l) => l.lastLapCad), family: 'Laps', also: ['Cadence'], short: 'Last lap average' },
+
+  // From the route being followed. Empty when riding free.
+  { ...plain('rtLeft', 'Distance left on the route', 'Route', distU, (l, s) => mul(l.rtLeft, distK(s)), far), short: 'Route: distance left' },
+  { ...plain('rtAscLeft', 'Climbing left on the route', 'Route', altU, (l, s) => mul(l.rtAscLeft, altK(s))), short: 'Route: climbing left' },
+  { ...plain('rtTurnIn', 'Distance to the next turn', 'Route', distU, (l, s) => mul(l.rtTurnIn, distK(s)), far), short: 'Next turn in' },
+  { ...plain('rtGrade', 'Gradient of the next 100 m', 'Route', () => '%', (l) => l.rtGrade, dp1), short: 'Gradient ahead' },
+  { ...plain('clIn', 'Distance to the next climb', 'Route', distU, (l, s) => mul(l.clIn, distK(s)), far), short: 'Next climb in' },
+  { ...plain('clLeft', 'This climb: distance left', 'Route', distU, (l, s) => mul(l.clLeft, distK(s)), far), short: 'Climb: distance left' },
+  { ...plain('clGainLeft', 'This climb: climbing left', 'Route', altU, (l, s) => mul(l.clGainLeft, altK(s))), short: 'Climb: climbing left' },
 
   // From a rear radar. Empty when none is connected.
   { ...plain('rdEta', 'Seconds to the nearest vehicle', 'Radar', () => 's', (l) => l.rdEta), short: 'Seconds until it reaches you' },

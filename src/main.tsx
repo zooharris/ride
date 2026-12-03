@@ -1,7 +1,7 @@
 import '@fontsource/barlow-semi-condensed/600.css';
 import '@fontsource/barlow-semi-condensed/700.css';
 import '@fontsource-variable/inter';
-import 'leaflet/dist/leaflet.css';
+import 'maplibre-gl/dist/maplibre-gl.css';
 import './styles.css';
 import { render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
@@ -12,11 +12,12 @@ import { clearLive, getLive, saveRide } from './store/db';
 import { Ride } from './ui/Ride';
 import { EditPage, Help, History, Home, Pages, Profiles, Sensors, SettingsScreen, removeRide } from './ui/screens';
 import { Summary } from './ui/Summary';
+import { Routes } from './ui/Routes';
 import { Splash } from './ui/Splash';
 import { Welcome } from './ui/Welcome';
 
 type Screen =
-  | { at: 'welcome' } | { at: 'home' } | { at: 'ride' } | { at: 'sensors'; from?: 'settings' } | { at: 'pages'; from?: 'home' } | { at: 'edit'; id: string; from?: 'home' } | { at: 'profiles'; from: 'home' | 'pages' | 'settings' } | { at: 'history' } | { at: 'settings' } | { at: 'help' }
+  | { at: 'welcome' } | { at: 'home' } | { at: 'routes' } | { at: 'ride' } | { at: 'sensors'; from?: 'settings' } | { at: 'pages'; from?: 'home' } | { at: 'edit'; id: string; from?: 'home' } | { at: 'profiles'; from: 'home' | 'pages' | 'settings' } | { at: 'history' } | { at: 'settings' } | { at: 'help' }
   | { at: 'summary'; ride: RideRecord; from: 'ride' | 'history' };
 
 /** The momentary welcome sits over whichever screen the app opens on, and leaves by itself. */
@@ -70,6 +71,7 @@ function App() {
     case 'history': return <History back={home} open={(ride) => setScreen({ at: 'summary', ride, from: 'history' })} />;
     case 'settings': return <SettingsScreen back={home} setup={() => setScreen({ at: 'welcome' })} go={(to) => setScreen(to === 'profiles' ? { at: 'profiles', from: 'settings' } : to === 'sensors' ? { at: 'sensors', from: 'settings' } : { at: to } as Screen)} />;
     case 'help': return <Help back={home} />;
+    case 'routes': return <Routes back={home} />;
     default: return <Home go={(to) => setScreen(to === 'profiles' ? { at: 'profiles', from: 'home' } : to === 'pages' ? { at: 'pages', from: 'home' } : { at: to } as Screen)} recovered={recovered} onRecovered={onRecovered} />;
   }
 }

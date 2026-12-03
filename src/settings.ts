@@ -36,6 +36,10 @@ export interface Settings {
   recent: string[];
   /** Tones when a vehicle appears behind and when the road clears. */
   radarSound: boolean;
+  /** Which way is up on the map while riding. */
+  mapUp: 'heading' | 'north';
+  /** The route chosen for the next ride, if any. */
+  routeId?: string;
   /** Ask a radar that can for its fuller stream (each vehicle's speed, size and side of the road). */
   radarFull: boolean;
   sensors: KnownSensor[];
@@ -67,6 +71,8 @@ export const TEMPLATES: Array<{ name: string; hint: string; make: () => Block[] 
   { name: 'Power, in full', hint: '10 fields', make: () => [f('p3', 'M', 'fill'), f('pctFtp', 'M'), f('pAvg', 'M'), f('np', 'M'), f('if', 'M'), f('hr', 'M'), f('cad', 'M'), f('spd', 'M'), f('dist', 'M'), f('movTime', 'M')] },
   { name: 'Map and four', hint: 'Half map · 4 fields', make: () => [map('XL'), f('p3', 'M', 'fill'), f('spd', 'M'), f('hr', 'M'), f('dist', 'M')] },
   { name: 'Map', hint: 'Full map · 3 fields', make: () => [map('FULL'), f('spd', 'S'), f('dist', 'S'), f('movTime', 'S')] },
+  { name: 'Route', hint: 'Map with the next turn · what is left of the route', make: () => [map('XL'), f('rtTurnIn', 'M'), f('rtLeft', 'M'), f('rtAscLeft', 'M'), f('spd', 'M')] },
+  { name: 'Climb ahead', hint: 'The climb you are on, or the next one', make: () => [f('clLeft', 'L'), f('clGainLeft', 'L'), f('grade', 'M', 'tilt'), f('rtGrade', 'M'), f('clIn', 'M'), f('p3', 'M', 'zonebar'), f('hr', 'M'), f('vam', 'M')] },
   { name: 'Climbing', hint: 'Gradient, height and effort', make: () => [f('grade', 'XL'), f('asc', 'M'), f('vam', 'M'), f('p3', 'M', 'zonebar'), f('hr', 'M'), f('alt', 'M', 'trend'), f('spd', 'M')] },
   { name: 'Laps', hint: 'This lap against the ride', make: () => [f('lapTime', 'L'), f('lapP', 'M'), f('lapNp', 'M'), f('lapSpd', 'M'), f('lapDist', 'M'), f('lapHr', 'M'), f('lapCad', 'M'), f('lastLapP', 'M'), f('lapN', 'M')] },
   { name: 'Heart rate', hint: 'For rides without a power meter', make: () => [f('hr', 'XL', 'dial'), f('spd', 'M', 'bar'), f('cad', 'M'), f('dist', 'M'), f('movTime', 'M'), f('hrAvg', 'S'), f('hrMax', 'S'), f('asc', 'S')] },
@@ -123,7 +129,7 @@ const tpl = (name: string): Page => ({ id: newId(), name, blocks: TEMPLATES.find
 
 export const defaults = (): Settings => ({
   ftp: 200, maxHr: 180, weightKg: 75, units: 'imperial', theme: 'night', autoPause: true, wheelMm: 2105,
-  pages: starterPages(), profiles: [], profileId: '', finish: 'depth', dimAfter: 0, keepAwake: true, saver: 'off', recent: [], radarSound: true, radarFull: true,
+  pages: starterPages(), profiles: [], profileId: '', finish: 'depth', dimAfter: 0, keepAwake: true, saver: 'off', recent: [], radarSound: true, mapUp: 'heading', radarFull: true,
   sensors: [], welcomed: false, setupDone: false, version: VERSION,
 });
 /** The pages a new rider, or a new profile, starts with. */

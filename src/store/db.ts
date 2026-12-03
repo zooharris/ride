@@ -1,22 +1,23 @@
 /** Rides kept on this phone, in the browser's own database. One entry per ride, and one for a ride still being recorded. */
 import type { RideRecord } from '../engine/recorder';
+import type { Route } from '../engine/route';
 
-const NAME = 'antogo-ride', STORE = 'rides', LIVE = 'live';
+const NAME = 'antogo-ride', STORE = 'rides', ROUTES = 'routes', LIVE = 'live';
 
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(NAME, 1);
-    req.onupgradeneeded = () => { req.result.createObjectStore(STORE, { keyPath: 'id' }); };
+    const req = indexedDB.open(NAME, 2);
+    req.onupgradeneeded = () => { for (const name of [STORE, ROUTES]) if (!req.result.objectStoreNames.contains(name)) req.result.createObjectStore(name, { keyPath: 'id' }); };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });
 }
-async function run<T>(mode: IDBTransactionMode, work: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+async function run<T>(mode: IDBTransactionMode, work: (s: IDBObjectStore) => IDBRequest<T>, store = STORE): Promise<T> {
   const db = await open();
   try {
     return await new Promise<T>((resolve, reject) => {
-      const tx = db.transaction(STORE, mode);
-      const req = work(tx.objectStore(STORE));
+      const tx = db.transaction(store, mode);
+      const req = work(tx.objectStore(store));
       tx.oncomplete = () => resolve(req.result);
       tx.onerror = () => reject(tx.error);
       tx.onabort = () => reject(tx.error);
@@ -39,4 +40,12 @@ export const clearLive = () => run('readwrite', (s) => s.delete(LIVE));
 export async function getLive(): Promise<RideRecord | undefined> {
   const r = await getRide(LIVE);
   return r ? { ...r, id: r.name ?? `ride-${r.start}`, name: undefined } : undefined;
+}
+
+/** Routes kept on this phone, newest first. */
+export const saveRoute = (r: Route) => run('readwrite', (s) => s.put(r), ROUTES);
+export const deleteRoute = (id: string) => run('readwrite', (s) => s.delete(id), ROUTES);
+export const getRoute = (id: string) => run<Route | undefined>('readonly', (s) => s.get(id), ROUTES);
+export async function listRoutes(): Promise<Route[]> {
+  return (await run<Route[]>('readonly', (s) => s.getAll(), ROUTES)).sort((a, b) => b.added - a.added);
 }

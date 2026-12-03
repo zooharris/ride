@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MemoryFolder } from './cycling/data/folder/store';
 import type { Profile } from './cycling/engine/types';
 import { LIBRARY } from './cycling/library/workouts';
-import { WorkoutRun } from './engine/workoutRun';
+import { WorkoutRun, standingOf } from './engine/workoutRun';
 import { leaveCheck, numbersFrom, readShared } from './link';
 
 const profile = (over: Partial<Profile>): Profile => ({ name: 'Rider', ftp: 232, lthr: 160, maxHr: 178, restingHr: 50, weightKg: 80, units: 'imperial', ...over } as Profile);
@@ -87,5 +87,46 @@ describe('a workout on the road', () => {
     expect(before.at(work.start + 1)!.band.mid).toBeGreaterThanOrEqual(Math.floor(b0 * 1.09));
     for (let i = 0; i < 30; i++) before.nudge(-1);
     expect(before.scale).toBe(0.9);
+  });
+  it('is green, yellow or red against the target', () => {
+    const band = { low: 204, high: 216, mid: 210, text: '' };
+    expect(standingOf(210, band)).toBe('on');
+    expect(standingOf(205, band)).toBe('edge');
+    expect(standingOf(215.5, band)).toBe('edge');
+    expect(standingOf(203, band)).toBe('off');
+    expect(standingOf(230, band)).toBe('off');
+    // "Up to" targets have no bottom edge to be near.
+    expect(standingOf(40, { low: 0, high: 150, mid: 75, text: '' })).toBe('on');
+  });
+  it('holds a step with its clock stopped, and starts it on a tap or when the target is held for three seconds', () => {
+    const run = new WorkoutRun(ride, profile({}), 'power');
+    const first = run.timeline[0], second = run.timeline[1];
+    run.hold(first.seconds - 10);
+    expect(run.at(first.seconds + 500)!.left).toBe(10);
+    expect(run.at(first.seconds + 500)!.held).toBe(true);
+    run.release(first.seconds + 500);
+    expect(run.at(first.seconds + 505)!.left).toBe(5);
+    // Steps that wait: the next step is held at its start, then begins once its target is held.
+    const wait = new WorkoutRun(ride, profile({}), 'power');
+    wait.start = 'every';
+    wait.tick(first.seconds - 1, 100); wait.tick(first.seconds + 1, 100);
+    const held = wait.at(first.seconds + 60)!;
+    expect(held.held).toBe(true);
+    expect(held.step.index).toBe(1);
+    expect(held.into).toBe(0);
+    const need = wait.band(second).low || 1;
+    for (let t = 61; t <= 66; t++) wait.tick(first.seconds + t, need + 1);
+    expect(wait.at(first.seconds + 66)!.held).toBe(false);
+    expect(wait.at(first.seconds + 66)!.into).toBeLessThan(4);
+  });
+  it('keeps each step\'s average and its share of time on target', () => {
+    const run = new WorkoutRun(ride, profile({}), 'power');
+    const b = run.band(run.timeline[0]);
+    for (let t = 0; t <= 20; t++) run.tick(t, t <= 10 ? b.mid : b.high + 50);
+    const r = run.results()[0];
+    expect(r.secs).toBe(20);
+    expect(r.onTarget).toBeCloseTo(0.5, 1);
+    expect(r.average!).toBeGreaterThan(b.mid);
+    expect(run.at(20)!.average!).toBeCloseTo(r.average!, 5);
   });
 });

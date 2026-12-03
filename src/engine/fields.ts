@@ -12,8 +12,8 @@ export const LOOK_HINTS: Record<Look, string> = {
   zonebar: 'A marker along the zones', bars: 'Five minutes as bars in zone colours', trend: 'The last five minutes', bar: 'Now against your average',
 };
 
-export type Family = 'Power' | 'Heart rate' | 'Speed' | 'Cadence' | 'Distance and time' | 'Climbing' | 'Laps' | 'Route' | 'Radar' | 'Other';
-export const FAMILIES: Family[] = ['Power', 'Heart rate', 'Speed', 'Cadence', 'Distance and time', 'Climbing', 'Laps', 'Route', 'Radar', 'Other'];
+export type Family = 'Power' | 'Heart rate' | 'Speed' | 'Cadence' | 'Distance and time' | 'Climbing' | 'Laps' | 'Workout' | 'Route' | 'Radar' | 'Other';
+export const FAMILIES: Family[] = ['Power', 'Heart rate', 'Speed', 'Cadence', 'Distance and time', 'Climbing', 'Laps', 'Workout', 'Route', 'Radar', 'Other'];
 
 export interface FieldDef {
   id: string; label: string; family: Family;
@@ -131,6 +131,11 @@ export const FIELDS: FieldDef[] = [
   { ...speed('lastLapSpd', 'Last lap speed', (l) => l.lastLapSpd), family: 'Laps', also: ['Speed'], short: 'Last lap average' },
   { ...cadence('lapCad', 'Lap cadence', (l) => l.lapCad), also: ['Cadence'], short: 'Lap average' },
   { ...cadence('lastLapCad', 'Last lap cadence', (l) => l.lastLapCad), family: 'Laps', also: ['Cadence'], short: 'Last lap average' },
+
+  // From the workout being followed. Empty when riding free.
+  { ...plain('wkAvg', 'Step average', 'Workout', (s) => (void s, ''), (l) => l.wkAvg), short: 'Average of this step' },
+  { ...plain('wkLeft', 'Time left in the step', 'Workout', none, (l) => l.wkLeft, clockText), short: 'Step: time left' },
+  { ...plain('wkTotalLeft', 'Time left in the workout', 'Workout', none, (l) => l.wkTotalLeft, clockText), short: 'Workout: time left' },
 
   // From the route being followed. Empty when riding free.
   { ...plain('rtLeft', 'Distance left on the route', 'Route', distU, (l, s) => mul(l.rtLeft, distK(s)), far), short: 'Route: distance left' },

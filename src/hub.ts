@@ -3,7 +3,7 @@
  * to the recorder in the order it happened, and tells the screens when there is something new to draw.
  */
 import { Recorder, toRecord, type Live, type RideRecord } from './engine/recorder';
-import { loadSettings, saveSettings, suggestMode, switchProfile, withProfiles, type Settings } from './settings';
+import { WORKOUT_FIELDS, loadSettings, saveSettings, suggestMode, switchProfile, withProfiles, workoutFieldsPage, type Page, type Settings } from './settings';
 import { SensorDecoder } from './sources/decode';
 import { fromBase64, isNative, native, toBase64, type FoundSensor, type NativeEvent } from './sources/native';
 import { BATTERY, BATTERY_SERVICE, CONTROL, CONTROL_IO, CONTROL_STATE, G, cameraLightCommand, openCameraLight, openRadar, tailLightCommand, type Link } from './sources/garmin';
@@ -40,7 +40,7 @@ export class Hub {
   folderSaid?: { ok: boolean; text: string };
   folderBusy = false;
   /** The workout chosen for the next ride, the one being followed, and where it stands. */
-  workout?: { workout: Workout; basis: Basis; plannedId?: string };
+  workout?: { workout: Workout; basis: Basis; plannedId?: string; scale?: number };
   run?: WorkoutRun;
   workoutNow?: WorkoutNow;
   /** The route being followed, and what lies ahead on it from where the rider is. */
@@ -104,8 +104,15 @@ export class Hub {
       if (a) l = { ...l, rtLeft: a.left, rtAscLeft: this.route.hasEle ? a.ascentLeft : undefined, rtTurnIn: a.cueIn, rtGrade: a.gradeAhead, clIn: a.climbIn, clLeft: a.climbLeft, clGainLeft: a.climbGainLeft };
     }
     if (this.run && l.state !== 'idle') {
-      const n = this.workoutNow = this.run.at(l.movSecs, this.run.basis === 'power' ? l.p3 : l.hr);
-      if (n) l = { ...l, wkLow: n.band.low, wkHigh: n.band.high, wkLeft: n.left, wkTotalLeft: n.totalLeft };
+      const reading = this.run.basis === 'power' ? l.p3 : l.hr, was = this.workoutNow;
+      if (l.state === 'recording') this.run.tick(l.movSecs, reading);
+      const n = this.workoutNow = this.run.at(l.movSecs, reading);
+      if (n) {
+        l = { ...l, wkLow: n.band.low, wkHigh: n.band.high, wkLeft: n.left, wkTotalLeft: n.totalLeft, wkAvg: n.average };
+        // Three ticks as a step's last five seconds begin, and a higher note as the next one starts.
+        if (was && !n.held && !n.done) { if (was.step.index !== n.step.index) this.chime([880], 0.25); else if (was.left > 5 && n.left <= 5 && n.next) this.chime([660, 660, 660], 0.09, 1); }
+        if (was && !was.done && n.done) this.chime([660, 880, 1100], 0.16, 0.18);
+      }
     }
     if (!this.practice && this.radars.size + this.fulls.size === 0) return l;
     const first = this.vehicles[0];
@@ -291,6 +298,19 @@ export class Hub {
     if (behind !== this.wasBehind && this.settings.radarSound) this.tone(behind);
     this.wasBehind = behind;
   }
+  /** Plain notes for the workout: each a pitch, one after another. Silent when the phone will not allow sound. */
+  private chime(notes: number[], len: number, gap = 0.2): void {
+    try {
+      const a = (this.audio ??= new AudioContext());
+      void a.resume();
+      notes.forEach((hz, i) => {
+        const o = a.createOscillator(), g = a.createGain(), at = a.currentTime + i * gap;
+        o.frequency.value = hz; o.connect(g); g.connect(a.destination);
+        g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.45, at + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+        o.start(at); o.stop(at + len + 0.02);
+      });
+    } catch { /* no sound */ }
+  }
   /** Two rising notes when a vehicle first appears behind; one low note when the road is clear again. */
   private tone(arriving: boolean): void {
     try {
@@ -375,7 +395,11 @@ export class Hub {
   /** Today's planned ride from Antogo Cycling, if there is one not yet done. */
   todays() { const d = new Date(), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; return this.shared?.coming.find((c) => c.date === day && c.status !== 'completed'); }
   /** Follow a workout on the next ride, or none. */
-  useWorkout(w: { workout: Workout; basis: Basis; plannedId?: string } | undefined): void { this.workout = w; this.tell(); }
+  useWorkout(w: { workout: Workout; basis: Basis; plannedId?: string; scale?: number } | undefined): void { this.workout = w; this.tell(); }
+  /** Hold the present step with its clock stopped, or start a held one. */
+  workoutHold(): void { const n = this.workoutNow; if (!this.run || !n) return; if (n.held) this.run.release(this.live.movSecs); else this.run.hold(this.live.movSecs); this.tell(); }
+  /** The page whose six fields sit beneath the workout: made the first time it is wanted, then the rider's own. */
+  workoutFields(): Page { const p = this.settings.pages.find((x) => x.id === WORKOUT_FIELDS); if (p) return p; const made = workoutFieldsPage(); this.update({ pages: [...this.settings.pages, made] }); return made; }
   workoutSkip(): void { this.run?.skip(this.live.movSecs); this.tell(); }
   workoutAgain(): void { this.run?.again(this.live.movSecs); this.tell(); }
   workoutNudge(by: -1 | 1): void { this.run?.nudge(by); this.tell(); }
@@ -584,7 +608,8 @@ export class Hub {
     this.chartAt = 0;
     this.rec.start(Date.now());
     // The workout chosen is followed from the first second of riding.
-    this.run = this.workout ? new WorkoutRun(this.workout.workout, this.profile(), this.workout.basis) : undefined;
+    this.run = this.workout ? new WorkoutRun(this.workout.workout, this.profile(), this.workout.basis, this.workout.scale ?? 1) : undefined;
+    if (this.run) this.run.start = this.settings.stepStart;
     this.workoutNow = undefined;
     // Started from a tap, which is when a phone lets an app make sound: the radar's tones are readied here.
     try { this.audio ??= new AudioContext(); void this.audio.resume(); } catch { /* no sound */ }

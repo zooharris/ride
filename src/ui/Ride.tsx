@@ -12,7 +12,7 @@ import { Logo, holdHandlers } from './bits';
 import { FieldChooser } from './FieldChooser';
 import { PageView } from './PageView';
 import { RideDevices } from './Devices';
-import { WorkoutStrip } from './Workouts';
+import { WorkoutPage, WorkoutStrip } from './Workouts';
 
 type Sheet = 'none' | 'quick' | 'controls' | 'end' | 'discard' | 'devices';
 const THEMES: Array<[Theme, string]> = [['night', 'Night'], ['day', 'Daylight'], ['black', 'Black']];
@@ -38,6 +38,10 @@ export function Ride({ onEnd }: { onEnd: (r: RideRecord | undefined) => void }) 
   const dimAfter = saving ? 15 : settings.dimAfter;
   const pages = settings.pages.filter((p) => !p.hidden);
   const shown = pages.length ? pages : settings.pages;
+  // While a workout is being followed, its own page comes first; the rider's pages follow.
+  const wk = hub.run && hub.workoutNow ? hub.workoutNow : undefined, lead = wk ? 1 : 0;
+  // The workout page is the one in view when a workout begins (and the rider's first page when it is dropped).
+  useEffect(() => { const el = strip.current; if (el) { el.scrollTo({ left: 0 }); setAt(0); } }, [lead]);
 
   // The screen dims when it has not been touched for the time the rider chose, and brightens at a touch.
   const touched = () => { touchedAt.current = Date.now(); if (dimmed) setDimmed(false); };
@@ -99,14 +103,15 @@ export function Ride({ onEnd }: { onEnd: (r: RideRecord | undefined) => void }) 
       </button>
       {hub.practice ? <div class="practice-note">Practice ride · pretend sensors · not saved</div> : null}
       <button class="pull" onClick={() => setSheet('quick')}><i class="chev down" />Quick panel</button>
-      <WorkoutStrip />
+      {wk && at === 0 ? null : <WorkoutStrip />}
       <div class="strip" ref={strip} onScroll={onScroll} onTouchStart={swipeStart} onTouchMove={swipeMove} onTouchEnd={swipeEnd} onTouchCancel={swipeEnd}>
-        {shown.map((p, i) => (
+        {wk ? <div class="strip-page workout" key="workout"><WorkoutPage live={live} settings={settings} n={wk} onHoldField={(page, block) => setChoosing({ page, block })} endRide={() => { hub.pause(); setSheet('end'); }} /></div> : null}
+        {shown.map((p, j) => { const i = j + lead; return (
           <div class="strip-page" key={p.id}>
             {/* Pages next to the one in view are kept drawn, so a swipe shows them at once; the rest wait. */}
             {Math.abs(i - at) <= 1 ? <PageView page={p} live={live} settings={settings} recent={rec.recent} track={track} chart={hub.chart()} slowMap={saving} onHold={(block) => { if (p.blocks.find((b) => b.id === block)?.kind === 'field') setChoosing({ page: p.id, block }); }} /> : null}
           </div>
-        ))}
+        ); })}
       </div>
       {first ? (
         <div class={`radar${urgent ? ' urgent' : ''}`} role="status" aria-label={`${cars.length} behind`}>
@@ -121,8 +126,9 @@ export function Ride({ onEnd }: { onEnd: (r: RideRecord | undefined) => void }) 
       ) : null}
       <button class="pull" onClick={() => setSheet('controls')}><i class="chev up" />Ride controls</button>
       <div class="dots" role="tablist" aria-label="Pages">
-        {shown.map((p, i) => <button role="tab" aria-selected={i === at} aria-label={p.name} class={i === at ? 'on' : ''} onClick={() => go(i)} key={p.id} />)}
-        <span class="page-name">{shown[at]?.name}</span>
+        {wk ? <button role="tab" aria-selected={at === 0} aria-label="Workout" class={at === 0 ? 'on' : ''} onClick={() => go(0)} key="workout" /> : null}
+        {shown.map((p, j) => <button role="tab" aria-selected={j + lead === at} aria-label={p.name} class={j + lead === at ? 'on' : ''} onClick={() => go(j + lead)} key={p.id} />)}
+        <span class="page-name">{wk && at === 0 ? 'Workout' : shown[at - lead]?.name}</span>
       </div>
       <div class="controls">
         {paused ? <button class="btn" onClick={() => setSheet('end')}>End ride</button> : <button class="btn" onClick={() => hub.lap()}>Lap {live.lapN}</button>}

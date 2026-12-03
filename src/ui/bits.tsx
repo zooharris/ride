@@ -58,6 +58,7 @@ const GROUP_ICON: Record<Family, { d: string; solid?: boolean }> = {
   'Distance and time': { d: 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16M12 8v4l3 2' },
   'Climbing': { d: 'M3 19l6-11 4 6 3-4 5 9z' },
   'Laps': { d: 'M6 21V4M6 5h11l-2 3.5 2 3.5H6' },
+  'Workout': { d: 'M4 20V13M9 20V6M14 20V6M19 20v-7' },
   'Route': { d: 'M6 20V11a4 4 0 0 1 4-4h8M15 3l4 4-4 4' },
   'Radar': { d: 'M12 20h.01M8.5 16.5a5 5 0 0 1 7 0M5.5 13a9.5 9.5 0 0 1 13 0M2.5 9.5a14 14 0 0 1 19 0' },
   'Other': { d: 'M5 12h.01M12 12h.01M19 12h.01' },

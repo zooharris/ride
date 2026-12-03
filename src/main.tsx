@@ -73,7 +73,7 @@ function App() {
     case 'settings': return <SettingsScreen back={home} setup={() => setScreen({ at: 'welcome' })} go={(to) => setScreen(to === 'profiles' ? { at: 'profiles', from: 'settings' } : to === 'sensors' ? { at: 'sensors', from: 'settings' } : { at: to } as Screen)} />;
     case 'help': return <Help back={home} />;
     case 'routes': return <Routes back={home} />;
-    case 'workouts': return <Workouts back={home} />;
+    case 'workouts': return <Workouts back={home} start={() => setScreen({ at: 'ride' })} />;
     default: return <Home go={(to) => setScreen(to === 'profiles' ? { at: 'profiles', from: 'home' } : to === 'pages' ? { at: 'pages', from: 'home' } : { at: to } as Screen)} recovered={recovered} onRecovered={onRecovered} />;
   }
 }

@@ -49,6 +49,9 @@ export interface Settings {
   radarFull: boolean;
   sensors: KnownSensor[];
   lightSets: LightSet[];
+  /** How a workout's steps begin on the road, and which gauge the workout page shows. */
+  stepStart: 'clock' | 'hard' | 'every';
+  workoutGauge: 'bar' | 'dial';
   /** Where the rider's numbers come from: set here by hand, or read from Antogo Cycling through the Antogo folder. */
   numbers: 'hand' | 'cycling';
   /** The rider's own numbers, kept while Cycling's are in use, so that "set here" brings them back. */
@@ -144,12 +147,16 @@ const tpl = (name: string): Page => ({ id: newId(), name, blocks: TEMPLATES.find
 export const defaults = (): Settings => ({
   ftp: 200, maxHr: 180, lthr: 162, weightKg: 75, units: 'imperial', theme: 'night', autoPause: true, wheelMm: 2105,
   pages: starterPages(), profiles: [], profileId: '', finish: 'depth', dimAfter: 0, keepAwake: true, saver: 'off', recent: [], radarSound: true, mapUp: 'heading', radarFull: true,
-  sensors: [], numbers: 'hand', lightSets: [{ id: 'day', name: 'Day', icon: 'day', modes: {} }, { id: 'night', name: 'Night', icon: 'night', modes: {} }, { id: 'off', name: 'Off', icon: 'off', modes: {} }], welcomed: false, setupDone: false, version: VERSION,
+  sensors: [], numbers: 'hand', stepStart: 'clock', workoutGauge: 'bar', lightSets: [{ id: 'day', name: 'Day', icon: 'day', modes: {} }, { id: 'night', name: 'Night', icon: 'night', modes: {} }, { id: 'off', name: 'Off', icon: 'off', modes: {} }], welcomed: false, setupDone: false, version: VERSION,
 });
 /** The pages a new rider, or a new profile, starts with. */
 export const starterPages = (): Page[] => [tpl('Ring'), tpl('Map and four'), tpl('Flight deck'), tpl('Ride chart'), tpl('Instruments'), tpl('Simple'), tpl('Climbing')];
 
 /** Every set of settings has at least one profile, and the pages in use are that profile's. The rider's existing pages become "Road". */
+/** The six fields beneath the workout on the workout page. A page like any other (so its fields are chosen the same way), kept out of the pages swiped through. */
+export const WORKOUT_FIELDS = 'workout-fields';
+export const workoutFieldsPage = (): Page => ({ id: WORKOUT_FIELDS, name: 'Workout page fields', hidden: true, blocks: ['hr', 'cad', 'spd', 'wkAvg', 'dist', 'clock'].map((x) => f(x, 'S')) });
+
 export function withProfiles(s: Settings): Settings {
   let profiles = Array.isArray(s.profiles) ? s.profiles.filter((p) => p && Array.isArray(p.pages) && p.pages.length) : [];
   let profileId = s.profileId;

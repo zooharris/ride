@@ -537,7 +537,7 @@ input.bare { border: 0; background: none; padding: 0; min-height: 26px; font-wei
 .climb-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; }
 .climb-row i { width: 8px; height: 34px; border-radius: 4px; flex-shrink: 0; }
 .climb-row b { font-family: 'Barlow Semi Condensed', sans-serif; font-size: 20px; }
-.gicon.g-route { color: var(--go); }
+.gicon.g-route { color: var(--go); } .gicon.g-workout { color: var(--z4); }
 
 /* Devices. */
 .card.dev { display: flex; flex-direction: column; gap: 11px; padding: 13px 14px; }
@@ -594,13 +594,13 @@ input.bare { border: 0; background: none; padding: 0; min-height: 26px; font-wei
 .wk-name { font-size: 18px; display: block; }
 .wk-bars { width: 100%; display: block; border-radius: 6px; }
 .wk-strip { margin: 0 8px 6px; padding: 10px 14px; border-radius: 18px; background: var(--panel); border: 2px solid var(--line); display: flex; flex-direction: column; gap: 5px; }
-.wk-strip.in { border-color: var(--good); } .wk-strip.under { border-color: var(--accent); } .wk-strip.over { border-color: var(--z6); }
+.wk-strip.on { border-color: var(--good); } .wk-strip.edge { border-color: var(--z4); } .wk-strip.off { border-color: var(--z6); } .wk-strip.held { border-color: var(--z4); border-style: dashed; }
 .wk-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .wk-step { font-size: 16px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wk-left { font-family: 'Barlow Semi Condensed', sans-serif; font-size: 34px; font-weight: 700; line-height: 1; }
 .wk-target { font-family: 'Barlow Semi Condensed', sans-serif; font-size: 24px; font-weight: 700; color: var(--go); white-space: nowrap; }
 .wk-now { font-size: 14px; font-weight: 700; white-space: nowrap; }
-.wk-strip.in .wk-now { color: var(--good); } .wk-strip.under .wk-now { color: var(--accent); } .wk-strip.over .wk-now { color: var(--z6); }
+.wk-strip.on .wk-now { color: var(--good); } .wk-strip.edge .wk-now { color: var(--z4); } .wk-strip.off .wk-now { color: var(--z6); }
 .wk-gauge { position: relative; height: 12px; border-radius: 6px; background: var(--panel2); }
 .wk-gauge .band { position: absolute; top: 0; bottom: 0; border-radius: 6px; background: color-mix(in srgb, var(--good) 55%, transparent); }
 .wk-gauge .mark { position: absolute; top: -4px; bottom: -4px; width: 5px; margin-left: -2.5px; border-radius: 3px; background: var(--ink); box-shadow: 0 0 0 2px var(--bg); transition: left .4s; }
@@ -609,3 +609,40 @@ input.bare { border: 0; background: none; padding: 0; min-height: 26px; font-wei
 .wk-controls { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 8px; }
 .wk-controls.two { grid-template-columns: 1fr 1fr; }
 .wk-controls button { min-height: 58px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel2); color: var(--ink); font-size: 14px; font-weight: 700; }
+
+/* The workout looked over, and the workout page. Green, yellow, red: --wk is the colour of how the rider is doing. */
+.wk-title { font-size: 24px; letter-spacing: -.02em; display: block; }
+.wk-scale { display: flex; justify-content: space-between; font-size: 11px; color: var(--mute); margin-top: 4px; }
+.wk-facts { display: flex; gap: 10px; } .wk-facts > div { flex: 1; } .wk-facts b { font-family: 'Barlow Semi Condensed', sans-serif; font-size: 26px; display: block; } .wk-facts small { font-size: 10.5px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--mute); }
+.wk-steps { padding-top: 4px; padding-bottom: 4px; gap: 0; } .wk-steps.scrolls { overflow-y: auto; min-height: 0; flex: 0 1 auto; }
+.wk-step-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); } .wk-step-row:first-child { border-top: 0; }
+.wk-step-row i { width: 6px; height: 34px; border-radius: 3px; flex-shrink: 0; }
+.wk-step-nums { text-align: right; } .wk-step-nums b { font-family: 'Barlow Semi Condensed', sans-serif; font-size: 19px; display: block; } .wk-step-nums small { font-size: 12px; color: var(--mute); }
+.wk-step-nums small.good { color: var(--good); } .wk-step-nums small.fair { color: var(--z4); } .wk-step-nums small.poor { color: var(--z6); }
+.wk-intensity { display: flex; align-items: center; justify-content: space-between; font-weight: 600; } .wk-intensity > span:last-child { display: flex; align-items: center; gap: 12px; }
+.wk-intensity button { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); color: var(--ink); font-size: 22px; } .wk-intensity b { font-family: 'Barlow Semi Condensed', sans-serif; font-size: 24px; min-width: 62px; text-align: center; }
+.strip-page.workout { padding: 0 8px; }
+.wk-page { --wk: var(--line); flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 7px; }
+.wk-page.on { --wk: var(--good); } .wk-page.edge { --wk: var(--z4); } .wk-page.off { --wk: var(--z6); } .wk-page.held { --wk: var(--z4); }
+.wk-main { border-radius: 20px; border: 3px solid var(--wk); background: color-mix(in srgb, var(--wk) 14%, var(--panel)); padding: 10px 14px; display: flex; flex-direction: column; gap: 6px; transition: border-color .3s, background .3s; }
+.wk-page.none .wk-main { background: var(--panel); }
+.wk-row.end { align-items: flex-end; }
+.wk-page .wk-step { font-size: 19px; }
+.wk-leftbox { text-align: right; } .wk-leftbox b { font-family: 'Barlow Semi Condensed', sans-serif; font-size: 46px; line-height: .95; display: block; } .wk-leftbox small { font-size: 10.5px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--mute); }
+.wk-progress { height: 6px; border-radius: 3px; background: var(--panel2); overflow: hidden; } .wk-progress i { display: block; height: 100%; background: var(--go); }
+.wk-reading { font-family: 'Barlow Semi Condensed', sans-serif; font-size: 84px; line-height: .9; color: var(--wk); display: block; } .wk-page.none .wk-reading { color: var(--ink); }
+.wk-side { text-align: right; padding-bottom: 4px; } .wk-word { display: block; font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--wk); min-height: 15px; }
+.wk-page .wk-target { font-size: 30px; display: block; margin-top: 3px; } .wk-target small { font-size: 14px; color: var(--mute); }
+.wk-bar { position: relative; height: 58px; margin: 2px 4px 0; }
+.wk-bar .track { position: absolute; left: 0; right: 0; top: 12px; height: 22px; border-radius: 11px; background: var(--panel2); }
+.wk-bar .band { position: absolute; top: 12px; height: 22px; border-radius: 6px; background: color-mix(in srgb, var(--good) 55%, transparent); border: 1.5px solid var(--good); box-sizing: border-box; }
+.wk-bar .needle { position: absolute; top: 2px; width: 7px; height: 42px; margin-left: -3.5px; border-radius: 4px; background: var(--ink); box-shadow: 0 0 0 3px var(--bg); transition: left .35s; }
+.wk-bar span { position: absolute; top: 40px; transform: translateX(-50%); font-size: 11px; font-weight: 600; color: var(--mute); }
+.wk-dial { width: 100%; max-height: 118px; display: block; } .wk-dial path { fill: none; stroke-linecap: round; }
+.wk-dial .track { stroke: var(--panel2); stroke-width: 16; } .wk-dial .band { stroke: var(--good); stroke-width: 16; } .wk-dial .needle { stroke: var(--ink); stroke-width: 5; } .wk-dial text { fill: var(--mute); font-size: 10px; font-weight: 600; }
+.wk-nextrow { display: flex; align-items: center; gap: 10px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); padding: 8px 12px; } .wk-nextrow b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .wk-nextrow .cap span { color: var(--go); }
+.card.slim { padding: 8px 10px 6px; }
+.wk-fields { flex: 1; min-height: 110px; display: flex; }
+.wk-acts { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 7px; } .wk-acts button { min-height: 50px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel2); color: var(--ink); font-size: 14.5px; font-weight: 700; }
+.wk-soon { border-radius: 14px; background: var(--z4); color: #04101f; padding: 8px 14px; display: flex; align-items: center; justify-content: space-between; font-size: 15px; font-weight: 700; } .wk-soon b { font-family: 'Barlow Semi Condensed', sans-serif; font-size: 26px; }
+.center { text-align: center; }

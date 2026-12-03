@@ -13,7 +13,7 @@ import { FolderFault } from './cycling/data/folder/store';
 import type { Basis, Profile, Workout } from './cycling/engine/types';
 import { ahead, nearest, type Ahead, type Route } from './engine/route';
 import { WorkoutRun, type WorkoutNow } from './engine/workoutRun';
-import { setOwnZones } from './engine/zones';
+import { HR_LADDER, setOwnZones } from './engine/zones';
 import { leaveCheck, numbersFrom, phoneFolder, readShared, type Shared } from './link';
 import { clearLive, getRoute, saveLive, saveRide } from './store/db';
 
@@ -125,6 +125,7 @@ export class Hub {
     saveSettings(this.settings);
     if (change.keepAwake != null && this.rec.state !== 'idle') void native?.riding({ on: true, awake: change.keepAwake }).catch(() => undefined);
     this.rec.cfg = this.riderConfig();
+    if (this.settings.numbers !== 'cycling' && (change.lthr != null || change.maxHr != null)) this.handZones();
     this.tell();
   }
 
@@ -309,17 +310,20 @@ export class Hub {
   /** The rider's profile as Cycling holds it, or one made from the numbers set here. */
   profile(): Profile {
     const s = this.settings, p = this.settings.numbers === 'cycling' ? this.shared?.profile : undefined;
-    return p ?? ({ name: '', ftp: s.ftp, lthr: Math.round(s.maxHr * 0.9), maxHr: s.maxHr, restingHr: 55, weightKg: s.weightKg, units: s.units } as Profile);
+    return p ?? ({ name: '', ftp: s.ftp, lthr: s.lthr, maxHr: s.maxHr, restingHr: 55, weightKg: s.weightKg, units: s.units } as Profile);
   }
   /** Put Cycling's numbers and zone tables to use, when the rider has chosen them; otherwise Ride's own stand. */
   private applyShared(): void {
     const p = this.shared?.profile;
-    if (this.settings.numbers !== 'cycling' || !p) { setOwnZones({}); return; }
+    if (this.settings.numbers !== 'cycling' || !p) { this.handZones(); return; }
     const n = numbersFrom(p), s = this.settings;
-    const next = { ftp: n.ftp ?? s.ftp, maxHr: n.maxHr ?? s.maxHr, weightKg: n.weightKg ?? s.weightKg, units: n.units ?? s.units };
+    const next = { ftp: n.ftp ?? s.ftp, maxHr: n.maxHr ?? s.maxHr, lthr: n.lthr ?? s.lthr, weightKg: n.weightKg ?? s.weightKg, units: n.units ?? s.units };
     setOwnZones({ power: n.powerTops && next.ftp > 0 ? n.powerTops.map((w) => w / next.ftp) : undefined, hr: n.hrTops && next.maxHr > 0 ? n.hrTops.map((b) => b / next.maxHr) : undefined });
-    if (next.ftp !== s.ftp || next.maxHr !== s.maxHr || next.weightKg !== s.weightKg || next.units !== s.units) this.update(next);
+    if (next.ftp !== s.ftp || next.maxHr !== s.maxHr || next.lthr !== s.lthr || next.weightKg !== s.weightKg || next.units !== s.units) this.update(next);
   }
+  /** With numbers set here: the seven heart-rate zones from the rider's threshold heart rate, by Cycling's own ladder. */
+  private handZones(): void { const s = this.settings; setOwnZones(s.maxHr > 0 && s.lthr > 0 ? { hr: HR_LADDER.map((f) => (f * s.lthr) / s.maxHr) } : {}); }
+
   /** Choose the Antogo folder in Apple's Files window, read it, and leave the folder check's file there. */
   async chooseFolder(): Promise<void> {
     if (!native) { this.folderSaid = { ok: false, text: 'The folder is chosen in the iPhone app.' }; this.tell(); return; }
@@ -365,8 +369,8 @@ export class Hub {
   useNumbers(from: 'hand' | 'cycling'): void {
     const s = this.settings;
     if (from === s.numbers) return;
-    if (from === 'cycling') { this.update({ numbers: 'cycling', hand: { ftp: s.ftp, maxHr: s.maxHr, weightKg: s.weightKg, units: s.units } }); this.applyShared(); }
-    else { this.update({ numbers: 'hand', ...(s.hand ?? {}) }); setOwnZones({}); }
+    if (from === 'cycling') { this.update({ numbers: 'cycling', hand: { ftp: s.ftp, maxHr: s.maxHr, lthr: s.lthr, weightKg: s.weightKg, units: s.units } }); this.applyShared(); }
+    else { this.update({ numbers: 'hand', ...(s.hand ?? {}) }); this.handZones(); }
   }
   /** Today's planned ride from Antogo Cycling, if there is one not yet done. */
   todays() { const d = new Date(), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; return this.shared?.coming.find((c) => c.date === day && c.status !== 'completed'); }

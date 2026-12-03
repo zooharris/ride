@@ -19,6 +19,8 @@ export interface LightSet { id: string; name: string; icon: 'day' | 'night' | 'o
 
 export interface Settings {
   ftp: number; maxHr: number; weightKg: number;
+  /** Threshold heart rate: what the seven heart-rate zones are set from, as in Antogo Cycling. */
+  lthr: number;
   units: Units; theme: Theme; autoPause: boolean;
   /** Wheel circumference in millimetres, for speed from a wheel sensor. */
   wheelMm: number;
@@ -50,7 +52,7 @@ export interface Settings {
   /** Where the rider's numbers come from: set here by hand, or read from Antogo Cycling through the Antogo folder. */
   numbers: 'hand' | 'cycling';
   /** The rider's own numbers, kept while Cycling's are in use, so that "set here" brings them back. */
-  hand?: { ftp: number; maxHr: number; weightKg: number; units: 'imperial' | 'metric' };
+  hand?: { ftp: number; maxHr: number; lthr?: number; weightKg: number; units: 'imperial' | 'metric' };
   /** The Antogo folder's name once one is chosen, and this copy's name in it ("Ride-x7k2"). */
   folder?: string; deviceId?: string;
   /** The set last chosen, until a light is changed by itself. */
@@ -140,7 +142,7 @@ export function applyLayout(page: Page, layout: Layout, looks: (field: string | 
 const tpl = (name: string): Page => ({ id: newId(), name, blocks: TEMPLATES.find((t) => t.name === name)!.make() });
 
 export const defaults = (): Settings => ({
-  ftp: 200, maxHr: 180, weightKg: 75, units: 'imperial', theme: 'night', autoPause: true, wheelMm: 2105,
+  ftp: 200, maxHr: 180, lthr: 162, weightKg: 75, units: 'imperial', theme: 'night', autoPause: true, wheelMm: 2105,
   pages: starterPages(), profiles: [], profileId: '', finish: 'depth', dimAfter: 0, keepAwake: true, saver: 'off', recent: [], radarSound: true, mapUp: 'heading', radarFull: true,
   sensors: [], numbers: 'hand', lightSets: [{ id: 'day', name: 'Day', icon: 'day', modes: {} }, { id: 'night', name: 'Night', icon: 'night', modes: {} }, { id: 'off', name: 'Off', icon: 'off', modes: {} }], welcomed: false, setupDone: false, version: VERSION,
 });
@@ -171,6 +173,8 @@ export function loadSettings(): Settings {
     if (!raw) return withProfiles(defaults());
     const s = { ...defaults(), ...(JSON.parse(raw) as Partial<Settings>) };
     if (!Array.isArray(s.pages) || !s.pages.length) s.pages = defaults().pages;
+    // A rider set up before heart-rate zones were set from threshold starts at nine tenths of their maximum, as Antogo Cycling does for a threshold not yet known.
+    if (!((JSON.parse(raw) as Partial<Settings>).lthr! > 0)) s.lthr = Math.round(s.maxHr * 0.9);
     if ((JSON.parse(raw) as Partial<Settings>).version !== VERSION) {
       // The rider's own pages are kept exactly as they are; the new looks arrive as extra pages in front of them.
       const have = new Set(s.pages.map((p) => p.name));

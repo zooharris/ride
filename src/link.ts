@@ -86,11 +86,11 @@ export async function readShared(store: FolderStore, day = today()): Promise<Sha
 }
 
 /** The rider's numbers as Ride uses them, taken from Cycling's profile. A number the rider left unknown at setup is not taken. */
-export function numbersFrom(p: Profile): { ftp?: number; maxHr?: number; weightKg?: number; units?: 'imperial' | 'metric'; powerTops?: number[]; hrTops?: number[] } {
+export function numbersFrom(p: Profile): { ftp?: number; maxHr?: number; lthr?: number; weightKg?: number; units?: 'imperial' | 'metric'; powerTops?: number[]; hrTops?: number[] } {
   const known = (k: 'ftp' | 'lthr' | 'maxHr' | 'weightKg') => !(p.unsure && k in p.unsure) && p[k] > 0;
   const tops = (basis: 'power' | 'hr') => zoneTable(p, basis).slice(0, -1).map((r) => r.high ?? Infinity);
   return {
-    ftp: known('ftp') ? p.ftp : undefined, maxHr: known('maxHr') ? p.maxHr : undefined, weightKg: known('weightKg') ? p.weightKg : undefined,
+    ftp: known('ftp') ? p.ftp : undefined, maxHr: known('maxHr') ? p.maxHr : undefined, lthr: known('lthr') ? p.lthr : undefined, weightKg: known('weightKg') ? p.weightKg : undefined,
     units: p.distUnits ? (p.distUnits === 'mi' ? 'imperial' : 'metric') : p.units,
     powerTops: known('ftp') ? tops('power') : undefined, hrTops: known('lthr') ? tops('hr') : undefined,
   };

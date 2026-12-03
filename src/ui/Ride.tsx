@@ -175,9 +175,9 @@ export function Ride({ onEnd }: { onEnd: (r: RideRecord | undefined) => void }) 
             {hub.run && !hub.workoutNow?.done ? (
               <>
                 <div class="ch-head"><div class="cap"><span>Workout · {hub.run.workout.name}</span></div><div class="cap"><span>{hub.run.scale === 1 ? 'As planned' : `${hub.run.scale > 1 ? '+' : '−'}${Math.round(Math.abs(hub.run.scale - 1) * 100)}%`}</span></div></div>
-                <div class="wk-controls">
-                  <button onClick={() => hub.workoutNudge(-1)} disabled={hub.run.basis !== 'power' || hub.run.scale <= 0.9}>1% easier</button>
-                  <button onClick={() => hub.workoutNudge(1)} disabled={hub.run.basis !== 'power' || hub.run.scale >= 1.1}>1% harder</button>
+                <div class={`wk-controls${hub.run.basis === 'power' ? '' : ' two'}`}>
+                  {hub.run.basis === 'power' ? <button onClick={() => hub.workoutNudge(-1)} disabled={hub.run.scale <= 0.9}>1% easier</button> : null}
+                  {hub.run.basis === 'power' ? <button onClick={() => hub.workoutNudge(1)} disabled={hub.run.scale >= 1.1}>1% harder</button> : null}
                   <button onClick={() => hub.workoutAgain()}>Step again</button>
                   <button onClick={() => hub.workoutSkip()}>Skip step</button>
                 </div>

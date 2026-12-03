@@ -3,10 +3,16 @@
 /** Upper bound of each power zone as a share of FTP (the classic seven). The last zone has no upper bound. */
 export const POWER_BOUNDS = [0.55, 0.75, 0.9, 1.05, 1.2, 1.5];
 /** Upper bound of each heart-rate zone as a share of maximum heart rate (five zones). */
-export const HR_BOUNDS = [0.6, 0.7, 0.8, 0.9];
+/**
+ * Heart-rate zones are seven, as in Antogo Cycling, and are set from the threshold heart rate: these are the tops of
+ * zones one to six as shares of it (Cycling's own ladder). As shares of maximum heart rate they depend on the rider's
+ * threshold, so the hub supplies them (setOwnZones); these stand in for a threshold at nine tenths of maximum.
+ */
+export const HR_LADDER = [0.82, 0.89, 0.94, 1.0, 1.06, 1.1];
+export const HR_BOUNDS = HR_LADDER.map((f) => f * 0.9);
 
 export const POWER_ZONE_NAMES = ['Recovery', 'Endurance', 'Tempo', 'Threshold', 'VO2max', 'Anaerobic', 'Sprint'];
-export const HR_ZONE_NAMES = ['Easy', 'Endurance', 'Tempo', 'Threshold', 'Maximum'];
+export const HR_ZONE_NAMES = ['Recovery', 'Endurance', 'Tempo', 'Threshold', 'VO2max', 'Anaerobic', 'Neuromuscular'];
 
 /** Zone colours, one set per ground: bright on dark, deeper on white, so each stays readable. */
 export const ZONE_COLOURS = {
@@ -16,7 +22,7 @@ export const ZONE_COLOURS = {
 
 /**
  * The rider's own zone tables, when they come from Antogo Cycling: the top of each zone but the last, as a share of FTP
- * and of maximum heart rate. Cycling's heart-rate zones are seven, like its power zones, where Ride's own are five.
+ * and of maximum heart rate.
  */
 let own: { power?: number[]; hr?: number[] } = {};
 export function setOwnZones(z: { power?: number[]; hr?: number[] }): void { own = z; }
@@ -42,5 +48,5 @@ export function hrZone(bpm: number | undefined, maxHr: number): number | undefin
   return z + 1;
 }
 
-/** Power zones are seven and heart zones five: a heart zone is drawn in the colour of the matching effort. */
-export const hrZoneColourIndex = (z: number) => (hrBounds().length === 6 ? Math.max(0, Math.min(6, z - 1)) : [0, 1, 2, 4, 5][Math.max(0, Math.min(4, z - 1))]);
+/** Power zones and heart-rate zones are both seven: a heart-rate zone is drawn in the colour of the same-numbered effort. */
+export const hrZoneColourIndex = (z: number) => Math.max(0, Math.min(6, z - 1));

@@ -83,8 +83,10 @@ export function backupSummary(text: string): { ok: boolean; words: string; expor
   } catch { return { ok: false, words: 'This is not a backup file this app can read.' }; }
 }
 
-export function backupFileName(): string {
-  return `${BACKUP_FILE_PREFIX}-backup-${today()}.zip`;
+/** The backup's suggested name carries the time of day as well as the date (2 Dec 2026), so two made on one day sit side by side: antogo-backup-2026-12-02-2105.zip. */
+export function backupFileName(now = new Date()): string {
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${BACKUP_FILE_PREFIX}-backup-${today()}-${two(now.getHours())}${two(now.getMinutes())}.zip`;
 }
 
 /** The backup's own document inside the archive, and the folder its original activity files sit in. */

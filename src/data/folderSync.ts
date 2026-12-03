@@ -27,7 +27,7 @@ export const REMOVALS_ASKED_ABOVE = 5;
 export interface FolderProblem { file: string; kind: FaultKind | 'conflict'; device?: string }
 export interface Preview {
   /** The devices whose files are in the folder, and when each last wrote. */
-  devices: Array<{ id: string; at: string }>;
+  devices: Array<{ id: string; name?: string; at: string }>;
   /** What joining would add here, change here and remove here, by kind of thing; and whether this device has anything the folder lacks. */
   added: Record<string, number>; changed: Record<string, number>; removed: Record<string, number>;
   adds: boolean;
@@ -40,13 +40,15 @@ export interface FolderState {
   last?: string; pushed?: string;
   /** A fingerprint of what this device last wrote, so nothing is written when nothing changed. */
   wrote?: string;
-  devices?: Array<{ id: string; at: string }>;
+  devices?: Array<{ id: string; name?: string; at: string }>;
   /** A fault with the folder itself, in a kind the app has words for. */
   fault?: { kind: FaultKind; at: string; message: string };
   /** Files that could not be used this round; the round carried on without them. */
   problems?: FolderProblem[];
   /** The folder holds other devices' data and the rider has not yet said whether this device joins it. */
   waiting?: Preview;
+  /** Other devices' files are listed in the folder but have not arrived here, and this device has not joined: it waits, so the rider sees what joining would do. */
+  arriving?: string[];
   /** A round would have removed more than a few things here; nothing was removed, and the rider is asked. */
   held?: { removed: Record<string, number>; at: string };
 }
@@ -115,7 +117,7 @@ async function combine(docs: SyncDoc[], keep: (t: Tally) => boolean): Promise<{ 
   return { tally, kept, localNewer };
 }
 
-const devicesOf = (docs: SyncDoc[]) => docs.filter((d) => d.device).map((d) => ({ id: d.device!, at: d.exportedAt })).sort((a, b) => b.at.localeCompare(a.at));
+const devicesOf = (docs: SyncDoc[]) => docs.filter((d) => d.device).map((d) => ({ id: d.device!, ...(d.deviceName ? { name: d.deviceName } : {}), at: d.exportedAt })).sort((a, b) => b.at.localeCompare(a.at));
 
 async function writeMine(store: FolderStore, prev: FolderState, mineThere: boolean): Promise<{ wrote: string; pushed: boolean }> {
   const doc = await localDoc();
@@ -149,7 +151,17 @@ export function folderRound(store: FolderStore, opts: { join?: boolean; allowRem
       // what it would do and said so.
       if (!prev.joined && !opts.join && docs.length) {
         const dry = await combine(docs, () => false);
-        const state: FolderState = { ...prev, label, fault: undefined, problems, devices: devicesOf(docs), waiting: { devices: devicesOf(docs), added: dry.tally.added, changed: dry.tally.changed, removed: dry.tally.removed, adds: dry.localNewer } };
+        const state: FolderState = { ...prev, label, fault: undefined, arriving: undefined, problems, devices: devicesOf(docs), waiting: { devices: devicesOf(docs), added: dry.tally.added, changed: dry.tally.changed, removed: dry.tally.removed, adds: dry.localNewer } };
+        await setSetting(FOLDER_STATE, state);
+        tellDeviceSync();
+        return state;
+      }
+      // A device that has not joined, with another device's file listed but not yet delivered by the storage service
+      // (2 Dec 2026: an iPhone joined as if the folder were empty, and its rider never saw what joining would do).
+      // It waits, says so, and looks again; the file has been asked for, so it is usually here within a minute.
+      const notHere = problems.filter((p) => p.kind === 'arriving').map((p) => p.file);
+      if (!prev.joined && !opts.join && notHere.length) {
+        const state: FolderState = { ...prev, label, fault: undefined, problems, devices: [], waiting: undefined, arriving: notHere };
         await setSetting(FOLDER_STATE, state);
         tellDeviceSync();
         return state;
@@ -159,7 +171,7 @@ export function folderRound(store: FolderStore, opts: { join?: boolean; allowRem
       // first join is never held here; its preview has already shown what it removes.
       const r = await combine(docs, (t) => first || !!opts.allowRemovals || total(t.removed) <= REMOVALS_ASKED_ABOVE);
       if (!r.kept) {
-        const state: FolderState = { ...prev, label, last: now, fault: undefined, problems, devices: devicesOf(docs), held: { removed: r.tally.removed, at: now } };
+        const state: FolderState = { ...prev, label, last: now, fault: undefined, arriving: undefined, problems, devices: devicesOf(docs), held: { removed: r.tally.removed, at: now } };
         await setSetting(FOLDER_STATE, state);
         tellDeviceSync();
         return state;

@@ -62,6 +62,28 @@ function createFolder({ fs, keptFile, choose, download }) {
         return null;
       }
     },
+    /** A file's bytes (a ride's original file), or null when there is no such file. */
+    readBytes(rel) {
+      const full = inside(root(), rel);
+      try { return new Uint8Array(fs.readFileSync(full)); }
+      catch (e) {
+        if (e.code !== 'ENOENT') throw e;
+        const stub = path.join(path.dirname(full), `.${path.basename(full)}.icloud`);
+        if (fs.existsSync(stub)) { try { download(full); } catch { /* asked again next round */ } const err = new Error('This file has not arrived on this Mac yet.'); err.kind = 'arriving'; throw err; }
+        return null;
+      }
+    },
+    writeBytes(rel, bytes) {
+      if (!bytes || typeof bytes.byteLength !== 'number') throw new Error('Nothing to write.');
+      const full = inside(root(), rel);
+      try {
+        fs.mkdirSync(path.dirname(full), { recursive: true });
+        const tmp = `${full}.tmp`;
+        fs.writeFileSync(tmp, Buffer.from(bytes.buffer ? new Uint8Array(bytes.buffer, bytes.byteOffset || 0, bytes.byteLength) : bytes));
+        fs.renameSync(tmp, full);
+      } catch (e) { const err = new Error(`The folder cannot be written to (${e.code || e.message}).`); err.kind = 'unwritable'; throw err; }
+      return true;
+    },
     write(rel, text) {
       if (typeof text !== 'string') throw new Error('Nothing to write.');
       const full = inside(root(), rel);

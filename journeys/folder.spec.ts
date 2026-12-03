@@ -42,7 +42,8 @@ test('a folder is chosen, checked, backed up first, and this device is in step t
   await expect(ways).toContainText('never your keys');
   await expect(ways).toContainText('a backup of this device is saved before anything is combined');
   const [backup] = await Promise.all([page.waitForEvent('download'), ways.getByRole('button', { name: 'Choose the folder…' }).click()]);
-  expect(backup.suggestedFilename()).toMatch(/\.zip$/);
+  // The backup's name carries the date and the time of day.
+  expect(backup.suggestedFilename()).toMatch(/-\d{4}-\d{2}-\d{2}-\d{4}\.zip$/);
   // The check, in plain words, each step passed.
   const check = ways.getByRole('status', { name: 'The folder check' });
   await expect(check).toContainText('A file was written to the folder.');
@@ -65,6 +66,13 @@ test('a folder is chosen, checked, backed up first, and this device is in step t
   expect(text).toContain('"workouts"');
   expect(text).not.toContain('made-up-key');
   expect(text).not.toContain('apiKey');
+  // Wellness days follow through the same folder, in this device's own file.
+  await expect.poll(async () => (await files(page)).filter((f) => f.startsWith('wellness/')).length).toBe(1);
+  // The device has a plain name, which the rider can change; and another folder can be tried with the check alone.
+  await expect(ways.getByLabel('This device is called')).toHaveValue(/Chrome on a/);
+  await ways.getByRole('button', { name: 'Check another folder…' }).click();
+  await expect(ways).toContainText('That was a check only.');
+  await expect(ways).toContainText('In step through Antogo.');
   await looksRight(s, info, 'In step through a folder');
   // The saved copy in Intervals.icu is no longer offered alongside: one way at a time.
   await expect(ways.getByRole('button', { name: 'Keep this device separate' })).toHaveCount(0);

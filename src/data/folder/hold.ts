@@ -1,4 +1,4 @@
-import { appFolder, appKind } from '../../shell';
+import { appFolder, appKind, type FolderSlot } from '../../shell';
 import { getSetting, setSetting } from '../db';
 import { FolderFault, type FaultKind, type FolderEntry, type FolderStore } from './store';
 
@@ -31,16 +31,18 @@ const fault = (kind: string, message: string) => new FolderFault(FAULTS.has(kind
 
 // ---- the installed apps --------------------------------------------------------------------------------------------
 
-function appStore(label: string): FolderStore {
+function appStore(label: string, slot: FolderSlot = 'main'): FolderStore {
   const ask = appFolder()!;
   const value = async <T>(p: Promise<{ ok: true; value: T } | { ok: false; kind: string; message: string }>): Promise<T> => { const r = await p; if (!r.ok) throw fault(r.kind, r.message); return r.value; };
   let name = label;
   return {
     label: async () => name,
-    list: (dir) => value(ask('list', dir)) as Promise<FolderEntry[]>,
-    read: (path) => value(ask('read', path)),
-    write: async (path, text) => { await value(ask('write', path, text)); },
-    reopen: async () => { const held = await value(ask('held')); if (!held) throw fault('unreachable', 'The folder is no longer held.'); name = held.label; },
+    list: (dir) => value(ask('list', dir, undefined, slot)) as Promise<FolderEntry[]>,
+    read: (path) => value(ask('read', path, undefined, slot)),
+    write: async (path, text) => { await value(ask('write', path, text, slot)); },
+    readBytes: async (path) => { const b = await value(ask('readBytes', path, undefined, slot)); return b ? new Uint8Array(b) : null; },
+    writeBytes: async (path, bytes) => { await value(ask('writeBytes', path, bytes, slot)); },
+    reopen: async () => { const held = await value(ask('held', undefined, undefined, slot)); if (!held) throw fault('unreachable', 'The folder is no longer held.'); name = held.label; },
   };
 }
 
@@ -57,7 +59,7 @@ interface DirHandle {
 const missing = (e: unknown) => (e as { name?: string }).name === 'NotFoundError';
 const parts = (path: string) => path.split('/').filter(Boolean);
 
-function browserStore(first: DirHandle): FolderStore {
+function browserStore(first: DirHandle, probe = false): FolderStore {
   let root = first;
   const allowed = async () => {
     let p: string;
@@ -103,7 +105,24 @@ function browserStore(first: DirHandle): FolderStore {
       try { const w = await (await d!.getFileHandle(name, { create: true })).createWritable(); await w.write(text); await w.close(); }
       catch (e) { throw fault('unwritable', `The folder cannot be written to: ${(e as Error).message}`); }
     },
+    async readBytes(path) {
+      await allowed();
+      const segs = parts(path), name = segs.pop()!;
+      const d = await dirOf(segs, false);
+      if (!d) return null;
+      try { return new Uint8Array(await (await (await d.getFileHandle(name)).getFile()).arrayBuffer()); }
+      catch (e) { if (missing(e)) return null; throw fault('arriving', `This file cannot be read yet: ${(e as Error).message}`); }
+    },
+    async writeBytes(path, bytes) {
+      await allowed();
+      const segs = parts(path), name = segs.pop()!;
+      const d = await dirOf(segs, true);
+      try { const w = await (await d!.getFileHandle(name, { create: true })).createWritable(); await w.write(bytes as unknown as string); await w.close(); }
+      catch (e) { throw fault('unwritable', `The folder cannot be written to: ${(e as Error).message}`); }
+    },
     async reopen() {
+      // A folder only being checked is not kept: whether the browser can keep a hold is shown by the folder in use.
+      if (probe) { await allowed(); return; }
       const kept = await keptHandle();
       if (!kept) throw fault('unreachable', 'The folder is no longer held.');
       root = kept;
@@ -159,6 +178,24 @@ export async function chooseFolder(): Promise<FolderStore | null> {
     await keepHandle(handle);
     await setSetting(HOLD, { way: 'browser', label: handle.name });
     return browserStore(handle);
+  }
+  throw fault('unreachable', whyNoFolder() ?? 'A folder cannot be held here.');
+}
+
+/**
+ * Ask for another folder to be checked only (2 Dec 2026): nothing about the folder in use changes, and nothing but
+ * the check's own small file is written there. For trying a storage service before trusting it with anything.
+ */
+export async function chooseFolderToCheck(): Promise<FolderStore | null> {
+  const way = folderWay();
+  if (way === 'app') {
+    const r = await appFolder()!('choose', undefined, undefined, 'probe');
+    if (!r.ok) throw fault(r.kind, r.message);
+    return r.value ? appStore(r.value.label, 'probe') : null;
+  }
+  if (way === 'browser') {
+    try { return browserStore(await (window as unknown as { showDirectoryPicker(o: object): Promise<DirHandle> }).showDirectoryPicker({ mode: 'readwrite', id: 'antogo-check' }), true); }
+    catch (e) { if ((e as { name?: string }).name === 'AbortError') return null; throw fault('unreachable', (e as Error).message); }
   }
   throw fault('unreachable', whyNoFolder() ?? 'A folder cannot be held here.');
 }

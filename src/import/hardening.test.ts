@@ -148,6 +148,22 @@ describe('bringing files in, hardened', () => {
     // Which figure scores it is the rule's (Antogo's FTP history, or the device's): see sync/ftpHistory.test.ts.
     expect(own.tss).toBeGreaterThan(0);
   });
+  it('a ride-player ride whose recording arrives through the folder is the same activity, not a second one', async () => {
+    // On another of the rider's devices the ride is already here (it came from their service), marked as the player's.
+    const made = await addActivity((await readActivityFile('a.fit', ride())) as ParsedActivity, ride(), profile) as Ride;
+    await db.rides.delete(made.id); await db.files.delete(made.id);
+    const first = { ...made, id: 'i555' };
+    await db.rides.put(first);
+    await db.activityEdits.put({ id: first.id, date: first.date, source: 'veloiq' });
+    // Brought in by hand it stays apart (which copy is kept is the player's own rule)...
+    const byHand = await addActivity((await readActivityFile('a.fit', ride())) as ParsedActivity, ride(), profile);
+    expect(byHand).not.toBe('already');
+    await db.rides.delete((byHand as Ride).id); await db.files.delete((byHand as Ride).id);
+    // ...but arriving through the folder it is that activity's own recording, kept with it.
+    expect(await addActivity((await readActivityFile('a.fit', ride())) as ParsedActivity, ride(), profile, { fromFolder: true })).toBe('already');
+    expect((await db.files.get(first.id))?.status).toBe('kept');
+    expect((await db.rides.toArray()).map((r) => r.id)).toEqual(['i555']);
+  });
   it('a run of bringing files in can be undone: its activities and the wellness it added go, what was here stays', async () => {
     await db.wellness.put({ date: '2026-07-01', restingHr: 50 });
     const well = new TextEncoder().encode(JSON.stringify([{ calendarDate: '2026-07-01', restingHeartRate: 61, totalSteps: 9000 }, { calendarDate: '2026-07-02', restingHeartRate: 49 }]));

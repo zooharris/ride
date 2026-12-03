@@ -27,6 +27,10 @@ export interface FolderStore {
   read(path: string): Promise<string | null>;
   /** Write a whole file, making its folder if need be. */
   write(path: string, text: string): Promise<void>;
+  /** A file's bytes (a ride's original file), or null when there is no such file. */
+  readBytes(path: string): Promise<Uint8Array | null>;
+  /** Write a whole file from bytes, making its folder if need be. */
+  writeBytes(path: string, bytes: Uint8Array): Promise<void>;
   /** Let go of the folder and take hold of it again from what was kept, as a fresh start of the app would. */
   reopen?(): Promise<void>;
 }
@@ -46,11 +50,11 @@ export class MemoryFolder implements FolderStore {
     this.check();
     const pre = dir ? `${dir.replace(/\/$/, '')}/` : '';
     const seen = new Map<string, FolderEntry>();
-    for (const [path, text] of this.files) {
+    for (const [path, size] of [...[...this.files].map(([k, v]) => [k, v.length] as [string, number]), ...[...this.bytes].map(([k, v]) => [k, v.byteLength] as [string, number])]) {
       if (!path.startsWith(pre)) continue;
       const rest = path.slice(pre.length), cut = rest.indexOf('/');
       if (cut >= 0) seen.set(rest.slice(0, cut), { name: rest.slice(0, cut), dir: true });
-      else seen.set(rest, { name: rest, size: text.length, cloudOnly: this.arriving.has(path) });
+      else seen.set(rest, { name: rest, size, cloudOnly: this.arriving.has(path) });
     }
     return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
   }
@@ -63,6 +67,18 @@ export class MemoryFolder implements FolderStore {
     this.check();
     if (this.readOnly) throw new FolderFault('unwritable', 'The folder cannot be written to.', path);
     this.files.set(path, text);
+    this.writes.push(path);
+  }
+  bytes = new Map<string, Uint8Array>();
+  async readBytes(path: string): Promise<Uint8Array | null> {
+    this.check();
+    if (this.arriving.has(path)) throw new FolderFault('arriving', 'This file has not arrived on this device yet.', path);
+    return this.bytes.get(path) ?? null;
+  }
+  async writeBytes(path: string, bytes: Uint8Array): Promise<void> {
+    this.check();
+    if (this.readOnly) throw new FolderFault('unwritable', 'The folder cannot be written to.', path);
+    this.bytes.set(path, bytes);
     this.writes.push(path);
   }
   async reopen() { this.check(); }

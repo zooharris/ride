@@ -118,24 +118,28 @@ app.whenReady().then(() => {
   });
   // The folder that keeps the rider's devices in step (2 Dec 2026): chosen in the Mac's own window, and from then on
   // the pages may list, read and write only inside it. A fault carries its kind, so the pages can say it plainly.
-  const folder = createFolder({
-    fs,
-    keptFile: path.join(app.getPath('userData'), 'devices-folder'),
+  const chooseFolderWindow = async (title) => {
     // For the app's own tests only: the folder is given, since nobody is there to choose it.
-    choose: async () => {
-      if (!app.isPackaged && process.env.ANTOGO_FOLDER) return process.env.ANTOGO_FOLDER;
-      const r = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0], { title: 'Choose the folder that keeps your devices in step', buttonLabel: 'Use this folder', properties: ['openDirectory', 'createDirectory'] });
-      return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
-    },
-    download: (full) => require('node:child_process').execFile('/usr/bin/brctl', ['download', full], () => {}),
-  });
+    if (!app.isPackaged && process.env.ANTOGO_FOLDER) return process.env.ANTOGO_FOLDER;
+    const r = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0], { title, buttonLabel: 'Use this folder', properties: ['openDirectory', 'createDirectory'] });
+    return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
+  };
+  const download = (full) => require('node:child_process').execFile('/usr/bin/brctl', ['download', full], () => {});
+  // Two holds: the folder the rider keeps in step through, and another one being tried by the folder check only.
+  const folders = {
+    main: createFolder({ fs, keptFile: path.join(app.getPath('userData'), 'devices-folder'), choose: () => chooseFolderWindow('Choose the folder that keeps your devices in step'), download }),
+    probe: createFolder({ fs, keptFile: path.join(app.getPath('userData'), 'devices-folder-check'), choose: () => chooseFolderWindow('Choose a folder to check'), download }),
+  };
   const guarded = (fn) => async (e, ...args) => { fromApp(e); try { return { ok: true, value: await fn(...args) }; } catch (err) { return { ok: false, kind: err.kind || 'unreachable', message: err.message }; } };
-  ipcMain.handle('folder:choose', guarded(() => folder.choose()));
-  ipcMain.handle('folder:held', guarded(() => folder.held()));
-  ipcMain.handle('folder:forget', guarded(() => folder.forget()));
-  ipcMain.handle('folder:list', guarded((dir) => folder.list(dir)));
-  ipcMain.handle('folder:read', guarded((rel) => folder.read(rel)));
-  ipcMain.handle('folder:write', guarded((rel, text) => folder.write(rel, text)));
+  const slot = (name) => (name === 'probe' ? folders.probe : folders.main);
+  ipcMain.handle('folder:choose', guarded((a, b, s) => slot(s).choose()));
+  ipcMain.handle('folder:held', guarded((a, b, s) => slot(s).held()));
+  ipcMain.handle('folder:forget', guarded((a, b, s) => slot(s).forget()));
+  ipcMain.handle('folder:list', guarded((dir, b, s) => slot(s).list(dir)));
+  ipcMain.handle('folder:read', guarded((rel, b, s) => slot(s).read(rel)));
+  ipcMain.handle('folder:write', guarded((rel, text, s) => slot(s).write(rel, text)));
+  ipcMain.handle('folder:readBytes', guarded((rel, b, s) => slot(s).readBytes(rel)));
+  ipcMain.handle('folder:writeBytes', guarded((rel, bytes, s) => slot(s).writeBytes(rel, bytes)));
   ipcMain.handle('key:can', (e) => { fromApp(e); return safeStorage.isEncryptionAvailable(); });
   ipcMain.handle('key:read', (e) => { fromApp(e); return readKey(); });
   // A key kept by an earlier, unsigned copy is sealed with a secret this signed copy is not given: say so, never fail silently.

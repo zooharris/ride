@@ -41,6 +41,7 @@ export function previewWords(p: Preview, device: string): { here: string; remove
 
 /** One line on how the folder stands, for the fold's summary and Today. */
 export function folderLine(s: FolderState): { words: string; tone: 'ok' | 'warn' | 'bad' } {
+  if (s.arriving?.length && !s.joined) return { words: 'Waiting for your other devices’ files to arrive', tone: 'warn' };
   if (s.waiting) return { words: 'The folder holds your other devices’ data: your choice is needed', tone: 'warn' };
   if (s.held) return { words: 'Waiting for your say before removing things', tone: 'warn' };
   if (s.fault) return { words: s.fault.kind === 'permission' ? 'The folder must be allowed again' : s.fault.kind === 'arriving' ? 'In step · files still arriving' : 'The folder cannot be reached', tone: s.fault.kind === 'arriving' ? 'warn' : 'bad' };

@@ -11,6 +11,17 @@ export interface NewsEntry { id: string; date: string; items: Array<{ title: str
 
 export const WHATS_NEW: NewsEntry[] = [
   {
+    id: '2026-12-03', date: '3 December 2026', items: [
+      { title: 'Your activities travel through the folder', text: 'A device kept in step through a folder now puts the original files of its activities there, once each, and takes in the ones it lacks. An activity already on a device is never added twice; its file is kept with it. A history fetched once, from anywhere, reaches every device. A long history takes a while the first time, and Settings says how far it has got. Any ride file put in the folder\'s rides folder, under any name, is taken in the same way.' },
+      { title: 'Wellness days travel too', text: 'Each device shares the days it holds; another takes only the days and readings it lacks, and never replaces one it has.' },
+      { title: 'A device waits for files that have not arrived', text: 'A storage service lists a file before delivering it. A device choosing a folder used to join as if the folder were empty; now it waits, says so, and shows what joining would do once the file is there.' },
+      { title: 'Devices have plain names', text: 'An iPad no longer calls itself a Mac. In Settings, "This device is called" names it for your other devices.' },
+      { title: 'Check another folder', text: 'Tries a storage service with the folder check alone, without moving to it. Only the check\'s own small file is written there.' },
+      { title: 'A backup\'s name carries the time of day', text: 'Two backups made on the same day sit side by side.' },
+      { title: 'Breathing across the season says what the period changes', text: 'The ramp test is one test, so the period at the top does not change it; a line under the bars says what it does change.' },
+    ],
+  },
+  {
     id: '2026-12-02', date: '2 December 2026', items: [
       { title: 'Keep your devices in step through a folder', text: 'In Settings, under Across your devices, and backup: one choice with three settings. Through a folder: pick a folder in cloud storage you already have (iCloud Drive, Dropbox, OneDrive, Google Drive), the same one on each device. It holds your plan, calendar, settings, corrections and thresholds, never your keys, and needs no account anywhere. The folder is checked first, a backup is saved before it is first used, and a device that finds your other devices\' data there shows what joining would do and waits for your answer. Off by default: nothing changes until you choose a folder. Activities do not travel through it yet.' },
       { title: 'Antogo stands alone', text: 'Setup, Settings and Help now say plainly that nothing has to be connected. Intervals.icu is one of the platforms you may connect, under Connections in Settings. Help has a new page, Connect other platforms.' },

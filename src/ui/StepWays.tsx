@@ -20,6 +20,13 @@ import { ago, faultWords, previewWords, problemWords, thingsWords } from './step
  * the earlier way, kept for now for a rider who has connected Intervals.icu; it carries the plan, calendar and
  * settings only. Choosing one switches the others off on this device.
  */
+/** What last moved, kept on screen after the next round finds nothing to do. */
+function ridesLast(l?: { sent: number; taken: number; added: number; at: string }): string {
+  if (!l) return '';
+  const parts = [l.sent ? `${l.sent} put in the folder` : '', l.taken ? `${l.taken} taken in from your other devices (${l.added} new to this device, ${l.taken - l.added} it already had)` : ''].filter(Boolean);
+  return parts.length ? `Last moved ${new Date(l.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}: ${parts.join('; ')}.` : '';
+}
+
 export function StepWays({ connected, credentials, onChanged, children }: { connected: boolean; credentials: () => Promise<IntervalsCredentials | null>; onChanged: () => void; children?: preact.ComponentChildren }) {
   const [via, setVia] = useState<DeviceVia>('off');
   const [st, setSt] = useState<FolderState>({});
@@ -133,11 +140,11 @@ export function StepWays({ connected, credentials, onChanged, children }: { conn
             <button class="btn quiet" onClick={recheck} disabled={busy}>Check this folder</button>
             <button class="btn quiet" onClick={choose} disabled={busy}>Choose a different folder…</button>
           </div>}
-          {!pv && st.joined && (rides.running || rides.toSend + rides.toTake + rides.waiting > 0 || rides.sent + rides.taken > 0 || rides.fault) && (
+          {!pv && st.joined && (
             <p class="small" role="status" style={`margin-bottom:12px${rides.fault ? ';color:var(--bad)' : ''}`}>
               <b>Your activities.</b> {rides.fault ? `Stopped for now: ${rides.fault} It is tried again at the next round.`
                 : rides.running ? `Working through them: ${rides.toSend} still to put in the folder, ${rides.toTake} still to take in. This carries on in the background.`
-                : `${rides.sent ? `${rides.sent} put in the folder. ` : ''}${rides.taken ? `${rides.taken} taken in from your other devices. ` : ''}${rides.waiting ? `${rides.waiting} listed but not yet delivered by your storage service; they are taken in as they arrive.` : !rides.sent && !rides.taken ? 'Up to date.' : ''}`}
+                : `${rides.waiting ? `${rides.waiting} listed but not yet delivered by your storage service; they are taken in as they arrive. ` : 'Up to date. '}${ridesLast(rides.last)}`}
             </p>
           )}
         </>)}

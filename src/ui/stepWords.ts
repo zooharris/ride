@@ -4,7 +4,7 @@ import type { FolderProblem, FolderState, Preview } from '../data/folderSync';
 /** The words for each kind of thing a device holds, one and many. */
 const THINGS: Record<string, [string, string]> = {
   profile: ['your numbers', 'your numbers'], settings: ['setting', 'settings'], workouts: ['workout', 'workouts'], planned: ['calendar entry', 'calendar entries'],
-  dayNotes: ['day note', 'day notes'], plans: ['plan', 'plans'], activityEdits: ['correction to an activity', 'corrections to activities'],
+  dayNotes: ['day note', 'day notes'], plans: ['plan', 'plans'], activityEdits: ['correction to an activity', 'corrections to activities'], activities: ['activity', 'activities'],
 };
 /** "3 workouts, 12 calendar entries and your numbers", or "nothing". */
 export function thingsWords(m: Record<string, number>): string {

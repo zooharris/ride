@@ -84,6 +84,23 @@ test('a folder is chosen, checked, backed up first, and this device is in step t
   // Held across a fresh start of the app.
   await page.reload();
   await expect((await section(page))).toContainText('In step through Antogo.');
+  // The activities line is always there, and says so when nothing is left to move.
+  await expect((await section(page))).toContainText('Your activities.');
+  await expect((await section(page))).toContainText('Up to date.');
+  // A workout sent to the bike computer without a day on the calendar: on its list, in this device's file, and off again.
+  await page.evaluate(() => { location.hash = '#/library'; });
+  await page.locator('.wcard.ride .wcard-main').first().click();
+  const send = page.getByRole('button', { name: /^Send to Antogo/ });
+  await send.click();
+  await expect(page.getByRole('button', { name: /list · take it off$/ })).toBeVisible();
+  await expect.poll(async () => page.evaluate(async () => {
+    const root = await navigator.storage.getDirectory();
+    const dir = await (await root.getDirectoryHandle('Antogo')).getDirectoryHandle('devices');
+    for await (const [, h] of (dir as unknown as { entries: () => AsyncIterable<[string, FileSystemFileHandle]> }).entries()) { const d = JSON.parse(await (await h.getFile()).text()); if ((d.sent ?? []).some((x: { gone?: boolean }) => !x.gone)) return true; }
+    return false;
+  }), { timeout: 15000 }).toBe(true);
+  await page.getByRole('button', { name: /list · take it off$/ }).click();
+  await expect(page.getByRole('button', { name: /^Send to Antogo/ })).toBeVisible();
   // Switched off: said first, then this device stands alone, and the folder's files are left as they are.
   const again = await section(page);
   await again.getByRole('radio', { name: 'Off' }).click();

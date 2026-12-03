@@ -1,3 +1,4 @@
+import { BIKE_COMPUTER_NAME } from '../../appName';
 import { useEffect, useState } from 'preact/hooks';
 import { db, getSetting, setSetting } from '../../data/db';
 import { APP_SHORT_NAME } from '../../appName';
@@ -10,6 +11,14 @@ import { APP_SHORT_NAME } from '../../appName';
 export interface NewsEntry { id: string; date: string; items: Array<{ title: string; text: string; help?: string }> }
 
 export const WHATS_NEW: NewsEntry[] = [
+  {
+    id: '2026-12-03b', date: '3 December 2026, evening', items: [
+      { title: 'Deleting an activity travels', text: 'An activity you delete on one device now goes from your other devices kept in step, and stays gone: it is not taken in again from the folder or from a connected service. If a round would remove more than a few things from a device, it stops and asks first. Adding the activity\'s file again with Add files brings it back everywhere.' },
+      { title: 'Fixed: deleted activities coming back through the folder', text: 'A device could hold the file of an activity that had since been deleted, and this morning\'s build put such files in the folder, so the activity returned on other devices. A device now puts only the files of activities it still has. To clear one that came back, delete it once, on any device.' },
+      { title: 'The activities line in Settings stays put', text: 'It says "Up to date" when there is nothing to move, and keeps what last moved, with how many were new to this device and how many it already had.' },
+      { title: 'Send a workout to the bike computer', text: `On a ride's page, on a device kept in step through a folder: Send to ${BIKE_COMPUTER_NAME} puts the workout on the bike computer's list without placing it on a day.` },
+    ],
+  },
   {
     id: '2026-12-03', date: '3 December 2026', items: [
       { title: 'Your activities travel through the folder', text: 'A device kept in step through a folder now puts the original files of its activities there, once each, and takes in the ones it lacks. An activity already on a device is never added twice; its file is kept with it. A history fetched once, from anywhere, reaches every device. A long history takes a while the first time, and Settings says how far it has got. Any ride file put in the folder\'s rides folder, under any name, is taken in the same way.' },

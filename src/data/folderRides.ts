@@ -31,7 +31,11 @@ interface Kept {
   /** Every file in the folder this device has dealt with: put there, or taken in, or looked at and found not to be an activity. */
   seen: string[];
 }
-export interface RidesProgress { toSend: number; toTake: number; sent: number; taken: number; waiting: number; running: boolean; fault?: string }
+export interface RidesProgress { toSend: number; toTake: number; sent: number; taken: number; waiting: number; running: boolean; fault?: string;
+  /** Of those taken in, how many were activities this device did not have. */
+  added?: number;
+  /** The last time anything moved: kept on screen, so pressing Sync again does not wipe what the rider wanted to read. */
+  last?: { sent: number; taken: number; added: number; at: string } }
 let progress: RidesProgress = { toSend: 0, toTake: 0, sent: 0, taken: 0, waiting: 0, running: false };
 export const ridesProgress = (): RidesProgress => progress;
 const watchers = new Set<(p: RidesProgress) => void>();
@@ -76,7 +80,10 @@ export function ridesPass(store: FolderStore, onChanged: () => void = () => {}):
     try {
       const there = await listAll(store);
       // ---- put this device's files there ----
-      const mine = (await db.files.where('status').equals('kept').primaryKeys()) as string[];
+      // Only the files of activities that are still here (3 Dec 2026: files left behind by activities since deleted
+      // were put in the folder, and the deleted activities came back on the rider's other devices).
+      const here = new Set((await db.rides.toCollection().primaryKeys()) as string[]);
+      const mine = ((await db.files.where('status').equals('kept').primaryKeys()) as string[]).filter((id) => here.has(id));
       const unnamed = mine.filter((id) => !kept.names[id]);
       const toName = unnamed.slice(0, PER_PASS * 3);
       for (const id of toName) {
@@ -94,6 +101,10 @@ export function ridesPass(store: FolderStore, onChanged: () => void = () => {}):
       // A file of ours that is already there (another device put the same recording) is dealt with.
       for (const id of mine) { const n = kept.names[id]; if (n && there.has(n)) seen.add(n); }
       // ---- take in what this device has not seen ----
+      // The file of an activity the rider deleted is left where it is and never taken in.
+      const { ridesRemoved, standing } = await import('./marks');
+      const goneNames = new Set(standing(await ridesRemoved()).flatMap((g) => g.files ?? []));
+      for (const [name] of there) if (goneNames.has(name)) seen.add(name);
       const fresh = [...there].filter(([name]) => !seen.has(name));
       const added: string[] = [];
       if (fresh.length) {
@@ -129,7 +140,7 @@ export function ridesPass(store: FolderStore, onChanged: () => void = () => {}):
         onChanged();
       }
       const left = { toSend: Math.max(0, owed.length - sent) + Math.max(0, unnamed.length - toName.length), toTake: Math.max(0, fresh.length - handled - waiting) };
-      progress = { ...left, sent: progress.sent + sent, taken: progress.taken + taken, waiting, running: left.toSend + left.toTake > 0 };
+      progress = { ...progress, ...left, sent: progress.sent + sent, taken: progress.taken + taken, added: (progress.added ?? 0) + added.length, waiting, running: left.toSend + left.toTake > 0 };
     } catch (e) {
       await setSetting(KEPT, { names: kept.names, seen: [...seen] }).catch(() => undefined);
       progress = { ...progress, running: false, fault: (e as Error).message };
@@ -146,13 +157,18 @@ export async function ridesPump(store: FolderStore, onChanged: () => void = () =
   if (pumping) return;
   pumping = true;
   try {
-    progress = { ...progress, sent: 0, taken: 0, fault: undefined };
+    progress = { ...progress, sent: 0, taken: 0, added: 0, fault: undefined };
     for (let i = 0; i < 400; i++) {
       const p = await ridesPass(store, onChanged);
       if (p.fault || p.toSend + p.toTake === 0) break;
       await new Promise((r) => setTimeout(r, 400));
     }
-  } finally { pumping = false; progress = { ...progress, running: false }; say(); }
+  } finally {
+    pumping = false;
+    const moved = progress.sent + progress.taken > 0;
+    progress = { ...progress, running: false, ...(moved ? { last: { sent: progress.sent, taken: progress.taken, added: progress.added ?? 0, at: new Date().toISOString() } } : {}) };
+    say();
+  }
 }
 
 /** Forget what this device has dealt with in a folder: it has left it, or moved to another. Nothing in any folder is touched. */

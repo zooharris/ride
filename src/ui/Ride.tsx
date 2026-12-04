@@ -13,15 +13,18 @@ import { FieldChooser } from './FieldChooser';
 import { PageView } from './PageView';
 import { RideDevices } from './Devices';
 import { WorkoutPage, WorkoutStrip } from './Workouts';
+import { workoutSeconds } from '../cycling/engine/workout';
 
 type Sheet = 'none' | 'quick' | 'controls' | 'end' | 'discard' | 'devices';
+type Tab = 'status' | 'quick' | 'workout' | 'route';
 const THEMES: Array<[Theme, string]> = [['night', 'Night'], ['day', 'Daylight'], ['black', 'Black']];
 const hoursText = (h: number) => `${Math.floor(h)} h ${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
 
-export function Ride({ onEnd }: { onEnd: (r: RideRecord | undefined) => void }) {
+export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undefined) => void; onLeave: () => void; onPick: (what: 'workouts' | 'routes') => void }) {
   const [, redraw] = useState(0);
   const [at, setAt] = useState(0);
   const [sheet, setSheet] = useState<Sheet>('none');
+  const [tab, setTab] = useState<Tab>('status');
   const [choosing, setChoosing] = useState<{ page: string; block: string } | undefined>();
   const [locked, setLocked] = useState(false);
   const [resting, setResting] = useState(false);
@@ -63,12 +66,14 @@ export function Ride({ onEnd }: { onEnd: (r: RideRecord | undefined) => void }) 
   const end = async (keep: boolean) => { const r = await hub.endRide(keep); onEnd(keep ? r : undefined); };
 
   const paused = live.state === 'paused';
-  const status = paused ? 'Paused' : live.moving ? 'Recording' : 'Stopped · timer waiting';
+  // Before Start: the ride screens of the chosen profile, live, with nothing recorded until Start.
+  const before = hub.rec.state === 'idle';
+  const profileName = settings.profiles.find((p) => p.id === settings.profileId)?.name ?? 'Road';
+  const status = before ? `Not recording · ${profileName}` : paused ? 'Paused' : live.moving ? 'Recording' : 'Stopped · timer waiting';
   const now = new Date();
   const zoneCols = settings.theme === 'day' ? ZONE_COLOURS.light : ZONE_COLOURS.dark;
   const glow = live.pZone ? zoneCols[live.pZone - 1] : live.hrZone ? zoneCols[hrZoneColourIndex(live.hrZone)] : 'transparent';
   const gps = live.gpsAcc == null ? 'none' : live.gpsAcc <= 12 ? 'good' : 'fair';
-  const sensors = hub.sensors();
   const hours = hub.hoursLeft;
 
   // An up or down swipe that starts on the page opens a sheet; sideways is left to the pages. The finger is followed as it
@@ -78,7 +83,7 @@ export function Ride({ onEnd }: { onEnd: (r: RideRecord | undefined) => void }) 
   const swipeEnd = () => {
     const s = swipe.current; swipe.current = undefined;
     if (!s || sheet !== 'none' || choosing || locked) return;
-    if (Math.abs(s.dy) > 56 && Math.abs(s.dy) > Math.abs(s.dx) * 1.6) setSheet(s.dy > 0 ? 'quick' : 'controls');
+    if (Math.abs(s.dy) > 56 && Math.abs(s.dy) > Math.abs(s.dx) * 1.6) { if (s.dy > 0) setSheet('quick'); else if (hub.rec.state !== 'idle') setSheet('controls'); }
   };
   // Vehicles behind, from a rear radar: the one that will arrive first leads.
   const cars = hub.vehicles;
@@ -94,7 +99,7 @@ export function Ride({ onEnd }: { onEnd: (r: RideRecord | undefined) => void }) 
     <div class="screen ride" data-theme={saving ? 'black' : undefined} style={{ '--glow': glow }} onPointerDown={touched}>
       <button class="topbar" aria-label="Open the quick panel" onClick={() => setSheet('quick')}>
         <Logo height={22} onDark={settings.theme !== 'day'} />
-        <div class={`status ${paused ? 'paused' : live.moving ? 'rec' : 'wait'}`}><i />{status} · {clockText(live.movSecs)}</div>
+        <div class={`status ${before ? 'before' : paused ? 'paused' : live.moving ? 'rec' : 'wait'}`}><i />{status}{before ? '' : ` · ${clockText(live.movSecs)}`}</div>
         <div class="top-right">
           {saving ? <span class="saver-badge">SAVER</span> : <span>{`${now.getHours() % 12 || 12}:${String(now.getMinutes()).padStart(2, '0')}`}</span>}
           <span class={`gps ${gps}`}>GPS</span>
@@ -102,7 +107,8 @@ export function Ride({ onEnd }: { onEnd: (r: RideRecord | undefined) => void }) 
         </div>
       </button>
       {hub.practice ? <div class="practice-note">Practice ride · pretend sensors · not saved</div> : null}
-      <button class="pull" onClick={() => setSheet('quick')}><i class="chev down" />Quick panel</button>
+      <button class="pull" onClick={() => setSheet('quick')}><i class="chev down" />{before ? 'Sensors, workout and route' : 'Quick panel'}</button>
+      {hub.runWaiting && hub.workout ? <div class="wk-wait">{hub.workout.workout.name} begins when you press Lap</div> : null}
       {wk && at === 0 ? null : <WorkoutStrip />}
       <div class="strip" ref={strip} onScroll={onScroll} onTouchStart={swipeStart} onTouchMove={swipeMove} onTouchEnd={swipeEnd} onTouchCancel={swipeEnd}>
         {wk ? <div class="strip-page workout" key="workout"><WorkoutPage live={live} settings={settings} n={wk} onHoldField={(page, block) => setChoosing({ page, block })} endRide={() => { hub.pause(); setSheet('end'); }} /></div> : null}
@@ -124,24 +130,36 @@ export function Ride({ onEnd }: { onEnd: (r: RideRecord | undefined) => void }) 
           <div class="radar-count"><b class="mid">{cars.length}</b><small>{cars.length === 1 ? 'vehicle' : 'vehicles'}</small></div>
         </div>
       ) : null}
-      <button class="pull" onClick={() => setSheet('controls')}><i class="chev up" />Ride controls</button>
+      {before ? null : <button class="pull" onClick={() => setSheet('controls')}><i class="chev up" />Ride controls</button>}
       <div class="dots" role="tablist" aria-label="Pages">
         {wk ? <button role="tab" aria-selected={at === 0} aria-label="Workout" class={at === 0 ? 'on' : ''} onClick={() => go(0)} key="workout" /> : null}
         {shown.map((p, j) => <button role="tab" aria-selected={j + lead === at} aria-label={p.name} class={j + lead === at ? 'on' : ''} onClick={() => go(j + lead)} key={p.id} />)}
         <span class="page-name">{wk && at === 0 ? 'Workout' : shown[at - lead]?.name}</span>
       </div>
-      <div class="controls">
+      {before ? (
+        <div class="before">
+          <div class="before-row">
+            <button class="btn leave" onClick={() => { hub.screen({ brightness: -1 }); onLeave(); }}><span aria-hidden="true">✕</span>Leave</button>
+            <button class="btn go start" onClick={() => hub.startRide(false)}>Start</button>
+          </div>
+          <div class="before-hint">Swipe down for sensors, workout and route</div>
+        </div>
+      ) : <div class="controls">
         {paused ? <button class="btn" onClick={() => setSheet('end')}>End ride</button> : <button class="btn" onClick={() => hub.lap()}>Lap {live.lapN}</button>}
         {paused ? <button class="btn go wide" onClick={() => hub.resume()}>Resume</button> : <button class="btn go wide" onClick={() => hub.pause()}>Pause</button>}
         <button class="btn more" aria-label="Ride controls" onClick={() => setSheet('controls')}>•••</button>
-      </div>
+      </div>}
 
       {choosing ? <FieldChooser pageId={choosing.page} blockId={choosing.block} close={() => setChoosing(undefined)} /> : null}
 
       {sheet === 'quick' ? (
         <div class="sheet-back top" onClick={closeSheet}>
           <div class="sheet quick" onClick={(e) => e.stopPropagation()}>
-            <div class="ch-head"><div class="cap"><span>Quick panel</span></div><button class="btn small go" onClick={closeSheet}>Done</button></div>
+            <div class="ch-head"><div class="tabs">{(['status', 'quick', 'workout', 'route'] as Tab[]).map((t) => <button class={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{t === 'status' ? 'Status' : t === 'quick' ? 'Quick' : t === 'workout' ? 'Workout' : 'Route'}</button>)}</div></div>
+            {tab === 'status' ? <StatusTab openDevices={() => setSheet('devices')} /> : null}
+            {tab === 'workout' ? <WorkoutTab before={before} pick={() => { closeSheet(); onPick('workouts'); }} /> : null}
+            {tab === 'route' ? <RouteTab before={before} pick={() => { closeSheet(); onPick('routes'); }} /> : null}
+            {tab === 'quick' ? <>
             <label class="bright"><span class="sun small" />
               <input type="range" min="0.05" max="1" step="0.01" aria-label="Screen brightness" value={settings.brightness ?? 0.6} onInput={(e) => hub.update({ brightness: Number((e.target as HTMLInputElement).value) })} />
               <span class="sun" /></label>
@@ -158,12 +176,9 @@ export function Ride({ onEnd }: { onEnd: (r: RideRecord | undefined) => void }) 
               <span class="qp-batt"><b class="mid">{hub.battery != null ? `${Math.round(hub.battery * 100)}%` : '––'}</b><span>{hub.battery == null ? 'The iPhone app shows the battery here.' : hub.charging ? 'On charge.' : hours != null ? `about ${hoursText(hours)} left` : 'Time left appears once a few per cent have been used.'}</span></span>
               {hub.battery != null ? <span class="meter"><i style={{ width: `${hub.battery * 100}%` }} /></span> : null}
             </div>
-            <button class="qp-tile flat" onClick={() => setSheet('devices')}>
-              <span class="qp-row"><span class="cap"><span>Devices</span></span><span class="cap"><span>{sensors.length ? (sensors.every((s) => s.connected) ? 'All connected' : `${sensors.filter((s) => !s.connected).map((s) => s.title).slice(0, 2).join(', ')} not connected`) : 'None added'}</span></span></span>
-              {sensors.map((s) => <span class="sensor-line"><i class={s.connected ? 'dot on' : 'dot'} />{s.name || 'Sensor'}<b>{s.connected ? [s.power != null ? `${Math.round(s.power)} W` : '', s.hr != null ? `${s.hr} bpm` : '', s.cad != null ? `${Math.round(s.cad)} rpm` : ''].filter(Boolean)[0] ?? 'Connected' : 'Searching…'}</b></span>)}
-              <span class="link-line">Add a sensor, radar or light ›</span>
-            </button>
-            {settings.profiles.length > 1 ? (<><div class="cap"><span>Profile</span></div><div class="chips">{settings.profiles.map((p) => <button class={`chip${p.id === settings.profileId ? ' on' : ''}`} onClick={() => { hub.useProfile(p.id); setAt(0); strip.current?.scrollTo({ left: 0 }); }}>{p.name}</button>)}</div></>) : null}
+            </> : null}
+            {tab === 'quick' && settings.profiles.length > 1 ? (<><div class="cap"><span>Profile</span></div><div class="chips">{settings.profiles.map((p) => <button class={`chip${p.id === settings.profileId ? ' on' : ''}`} onClick={() => { hub.useProfile(p.id); setAt(0); strip.current?.scrollTo({ left: 0 }); }}>{p.name}</button>)}</div></>) : null}
+            <button class="btn" onClick={closeSheet}>Done</button>
             <div class="grab" />
           </div>
         </div>
@@ -233,6 +248,55 @@ export function Ride({ onEnd }: { onEnd: (r: RideRecord | undefined) => void }) 
           </button>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+// ── The swipe-down tabs: status, the workout and the route ─────────────────
+
+const dotClass = (c: 'good' | 'wait' | 'bad') => `st-dot ${c}`;
+function StatusRow({ name, state, word, onClick }: { name: string; state: 'good' | 'wait' | 'bad'; word: string; onClick?: () => void }) {
+  return <button class={`st-row ${state}`} onClick={onClick} disabled={!onClick}><span class="st-name"><i class={dotClass(state)} />{name}</span><span class="st-word">{word}</span></button>;
+}
+/** Everything the ride depends on, each green, yellow or red with one word. */
+function StatusTab({ openDevices }: { openDevices: () => void }) {
+  const l = hub.live, s = hub.settings, sh = hub.shared;
+  const gps: ['good' | 'wait' | 'bad', string] = l.gpsAcc == null ? ['bad', 'No fix yet'] : l.gpsAcc <= 12 ? ['good', 'Strong'] : ['wait', 'Weak'];
+  const hhmm = (ms: number) => { const d = new Date(ms); return `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  return (
+    <div class="st-list">
+      <StatusRow name="GPS" state={gps[0]} word={gps[1]} />
+      {hub.sensors().map((d) => <StatusRow name={d.name || d.title || 'Sensor'} state={d.connected ? 'good' : 'wait'} word={d.connected ? 'Ready' : 'Searching'} onClick={openDevices} />)}
+      {hub.sensors().length ? null : <StatusRow name="Sensors" state="wait" word="None added" onClick={openDevices} />}
+      <StatusRow name="Antogo" state={!s.folder ? 'wait' : sh ? 'good' : 'wait'} word={!s.folder ? 'No folder' : sh ? `Read ${hhmm(sh.at)}` : 'Not read yet'} />
+      <div class="st-batt"><span>Phone battery {hub.battery != null ? `${Math.round(hub.battery * 100)}%` : '––'}</span><span>{hub.charging ? 'Charging' : hub.hoursLeft != null ? `about ${Math.floor(hub.hoursLeft)} h ${String(Math.round((hub.hoursLeft % 1) * 60)).padStart(2, '0')}` : ''}</span></div>
+    </div>
+  );
+}
+const lengthOf = (secs: number) => `${Math.floor(secs / 3600)}:${String(Math.round((secs % 3600) / 60)).padStart(2, '0')}`;
+/** The workout loaded for this ride: change it or clear it before Start; stop following it during the ride. */
+function WorkoutTab({ before, pick }: { before: boolean; pick: () => void }) {
+  const s = hub.settings, w = hub.workout;
+  const routeSecs = hub.route && hub.live.spdAvg ? hub.route.length / Math.max(4, hub.live.spdAvg) : hub.route ? hub.route.length / 7 : undefined;
+  return (
+    <div class="tab-body">
+      <div class="tb-name">{w ? w.workout.name : 'No workout · riding free'}</div>
+      {w ? <div class="tb-sub">{lengthOf(workoutSeconds(w.workout.blocks))} · by {w.basis === 'power' ? 'power' : 'heart rate'}{routeSecs ? ` · route about ${lengthOf(routeSecs)}` : ''}</div> : null}
+      {before ? <div class="pair"><button class="btn big" onClick={pick}>{w ? 'Change' : 'Choose a workout'}</button>{w ? <button class="btn big" onClick={() => hub.useWorkout(undefined)}>Clear</button> : null}</div>
+        : hub.run || hub.runWaiting ? <button class="btn big" onClick={() => hub.workoutDrop()}>Stop following the workout</button> : null}
+      <div class="cap"><span>The workout begins</span></div>
+      <div class="seg big">{([['start', 'At Start'], ['lap', 'At my first Lap']] as const).map(([v, name]) => <button class={(s.workoutAt ?? 'start') === v ? 'on' : ''} disabled={!before} onClick={() => hub.update({ workoutAt: v })}>{name}</button>)}</div>
+    </div>
+  );
+}
+/** The route loaded for this ride: change it or clear it before Start. */
+function RouteTab({ before, pick }: { before: boolean; pick: () => void }) {
+  const r = hub.route, u = hub.settings.units === 'imperial';
+  return (
+    <div class="tab-body">
+      <div class="tb-name">{r ? r.name : 'No route · riding free'}</div>
+      {r ? <div class="tb-sub">{(r.length * (u ? 1 / 1609.344 : 0.001)).toFixed(1)} {u ? 'mi' : 'km'}{r.hasEle ? ` · ${Math.round(r.ascent * (u ? 3.28084 : 1)).toLocaleString('en-US')} ${u ? 'ft' : 'm'} up` : ''}{hub.workout ? ` · workout ${lengthOf(workoutSeconds(hub.workout.workout.blocks))}` : ''}</div> : null}
+      {before ? <div class="pair"><button class="btn big" onClick={pick}>{r ? 'Change' : 'Choose a route'}</button>{r ? <button class="btn big" onClick={() => hub.useRoute(undefined)}>Clear</button> : null}</div> : <div class="tb-sub">Routes are chosen before Start.</div>}
     </div>
   );
 }

@@ -10,15 +10,16 @@ import { hub } from './hub';
 import { native } from './sources/native';
 import { clearLive, getLive } from './store/db';
 import { Ride } from './ui/Ride';
-import { EditPage, Help, History, Home, Pages, Profiles, Sensors, SettingsScreen } from './ui/screens';
+import { EditPage, Help, History, Home, Menu, Pages, Profiles, Sensors, SettingsScreen, type Look, type Part } from './ui/screens';
 import { Summary } from './ui/Summary';
 import { Routes } from './ui/Routes';
 import { Splash } from './ui/Splash';
-import { Workouts } from './ui/Workouts';
+import { Preview, Workouts } from './ui/Workouts';
 import { Welcome } from './ui/Welcome';
 
 type Screen =
-  | { at: 'welcome' } | { at: 'home' } | { at: 'routes' } | { at: 'workouts' } | { at: 'ride' } | { at: 'sensors'; from?: 'settings' } | { at: 'pages'; from?: 'home' } | { at: 'edit'; id: string; from?: 'home' } | { at: 'profiles'; from: 'home' | 'pages' | 'settings' } | { at: 'history' } | { at: 'settings' } | { at: 'help' }
+  | { at: 'welcome' } | { at: 'home' } | { at: 'routes'; from?: 'ride' } | { at: 'workouts'; from?: 'ride' } | { at: 'ride' } | { at: 'sensors'; only?: 'sensors' | 'lights' } | { at: 'pages' } | { at: 'edit'; id: string } | { at: 'profiles' } | { at: 'history' } | { at: 'settings'; part: Part } | { at: 'help' } | { at: 'menu' }
+  | { at: 'look'; look: Look }
   | { at: 'summary'; ride: RideRecord; from: 'ride' | 'history' };
 
 /** The momentary welcome sits over whichever screen the app opens on, and leaves by itself. */
@@ -50,7 +51,7 @@ function App() {
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
 
   const home = () => setScreen({ at: 'home' });
-  const settings = () => setScreen({ at: 'settings' });
+  const menu = () => setScreen({ at: 'menu' });
   const onRecovered = (keep: boolean) => {
     const r = recovered;
     setRecovered(undefined);
@@ -59,22 +60,30 @@ function App() {
   };
   switch (screen.at) {
     case 'welcome': return <Welcome done={() => { hub.update({ setupDone: true, welcomed: true }); void hub.begin(); home(); }} />;
-    case 'ride': return <Ride onEnd={(ride) => setScreen(ride ? { at: 'summary', ride, from: 'ride' } : { at: 'home' })} />;
+    case 'ride': return <Ride onEnd={(ride) => setScreen(ride ? { at: 'summary', ride, from: 'ride' } : { at: 'home' })} onLeave={home} onPick={(what) => setScreen({ at: what, from: 'ride' })} />;
+    case 'look': return <Preview workout={screen.look.workout} basis={screen.look.basis} plannedId={screen.look.plannedId} when={screen.look.when} back={home} start={() => setScreen({ at: 'ride' })} />;
+    case 'menu': return <Menu back={home} go={(to) => {
+      if (to === 'practice') { hub.startRide(true); setScreen({ at: 'ride' }); }
+      else if (to === 'sensors' || to === 'lights') setScreen({ at: 'sensors', only: to });
+      else if (to === 'profiles') setScreen({ at: 'pages' });
+      else if (to === 'help') setScreen({ at: 'help' });
+      else setScreen({ at: 'settings', part: to === 'settings' ? 'settings' : to });
+    }} />;
     case 'summary': {
       const back = () => setScreen(screen.from === 'history' ? { at: 'history' } : { at: 'home' });
       const saved = screen.ride.name !== 'Practice ride';
       return <Summary ride={screen.ride} onDone={back} onDelete={saved ? () => void hub.deleteOnPurpose(screen.ride.id).then(back) : undefined} />;
     }
-    case 'sensors': return <Sensors back={screen.from === 'settings' ? settings : home} />;
-    case 'pages': return <Pages back={screen.from === 'home' ? home : settings} profiles={() => setScreen({ at: 'profiles', from: 'pages' })} edit={(id) => setScreen({ at: 'edit', id, from: screen.from })} />;
-    case 'edit': return <EditPage id={screen.id} back={() => setScreen({ at: 'pages', from: screen.from })} />;
-    case 'profiles': return <Profiles back={screen.from === 'pages' ? () => setScreen({ at: 'pages' }) : screen.from === 'settings' ? settings : home} />;
+    case 'sensors': return <Sensors back={menu} only={screen.only} />;
+    case 'pages': return <Pages back={menu} profiles={() => setScreen({ at: 'profiles' })} edit={(id) => setScreen({ at: 'edit', id })} />;
+    case 'edit': return <EditPage id={screen.id} back={() => setScreen({ at: 'pages' })} />;
+    case 'profiles': return <Profiles back={() => setScreen({ at: 'pages' })} />;
     case 'history': return <History back={home} open={(ride) => setScreen({ at: 'summary', ride, from: 'history' })} />;
-    case 'settings': return <SettingsScreen back={home} setup={() => setScreen({ at: 'welcome' })} go={(to) => setScreen(to === 'profiles' ? { at: 'profiles', from: 'settings' } : to === 'sensors' ? { at: 'sensors', from: 'settings' } : { at: to } as Screen)} />;
-    case 'help': return <Help back={home} />;
-    case 'routes': return <Routes back={home} />;
-    case 'workouts': return <Workouts back={home} start={() => setScreen({ at: 'ride' })} />;
-    default: return <Home go={(to) => setScreen(to === 'profiles' ? { at: 'profiles', from: 'home' } : to === 'pages' ? { at: 'pages', from: 'home' } : { at: to } as Screen)} recovered={recovered} onRecovered={onRecovered} />;
+    case 'settings': return <SettingsScreen back={menu} part={screen.part} setup={() => setScreen({ at: 'welcome' })} />;
+    case 'help': return <Help back={menu} />;
+    case 'routes': return <Routes back={screen.from === 'ride' ? () => setScreen({ at: 'ride' }) : home} ride={() => setScreen({ at: 'ride' })} />;
+    case 'workouts': return <Workouts back={screen.from === 'ride' ? () => setScreen({ at: 'ride' }) : home} start={() => setScreen({ at: 'ride' })} />;
+    default: return <Home go={(to) => setScreen(to === 'settings' ? { at: 'settings', part: 'settings' } : to === 'sensors' ? { at: 'sensors' } : { at: to } as Screen)} look={(look) => setScreen({ at: 'look', look })} recovered={recovered} onRecovered={onRecovered} />;
   }
 }
 

@@ -72,7 +72,7 @@ export function FolderCard() {
 }
 
 /** A workout looked over before riding it: its shape, its totals, every step with its target and length, and the choices. */
-function Preview({ workout, basis: planned, plannedId, when, back, start }: { workout: Workout; basis: Basis; plannedId?: string; when?: string; back: () => void; start: () => void }) {
+export function Preview({ workout, basis: planned, plannedId, when, back, start }: { workout: Workout; basis: Basis; plannedId?: string; when?: string; back: () => void; start: () => void }) {
   const both = workout.bases.includes('power') && workout.bases.includes('hr');
   const [basis, setBasis] = useState<Basis>(planned);
   const [scale, setScale] = useState(1);
@@ -97,7 +97,7 @@ function Preview({ workout, basis: planned, plannedId, when, back, start }: { wo
       {workout.purpose ? <div class="mute">{workout.purpose}</div> : null}
       {both ? <div class="seg">{(['power', 'hr'] as Basis[]).map((b) => <button class={basis === b ? 'on' : ''} onClick={() => setBasis(b)}>{b === 'power' ? 'By power' : 'By heart rate'}</button>)}</div> : null}
       {basis === 'power' ? <div class="wk-intensity"><span>Intensity</span><span><button aria-label="1% easier" disabled={scale <= 0.9} onClick={() => nudge(-1)}>−</button><b>{Math.round(scale * 100)}%</b><button aria-label="1% harder" disabled={scale >= 1.1} onClick={() => nudge(1)}>+</button></span></div> : null}
-      <button class="btn go big" onClick={() => { hub.useWorkout({ workout, basis, plannedId, scale }); hub.startRide(false); start(); }}>Start ride with this workout</button>
+      <button class="btn go big" onClick={() => { hub.useWorkout({ workout, basis, plannedId, scale }); start(); }}>Ride</button>
       <button class="btn quiet" onClick={() => { hub.useWorkout({ workout, basis, plannedId, scale }); back(); }}>Choose it, and start later</button>
     </div>
   );

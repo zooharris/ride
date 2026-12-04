@@ -5,18 +5,22 @@ import { sunTimes } from '../engine/sun';
 import type { Live, RideRecord } from '../engine/recorder';
 import { hub } from '../hub';
 import { LAYOUTS, TEMPLATES, applyLayout, layoutEffect, layoutOf, newId, starterPages, type Block, type Finish, type Layout, type Page, type Size, type Theme, type Units } from '../settings';
-import { listRides } from '../store/db';
-import { GroupIcon, Header, Logo, NumberField, dateText, timeText } from './bits';
+import { listRides, listRoutes } from '../store/db';
+import type { Route } from '../engine/route';
+import type { Workout } from '../cycling/engine/types';
+import { workoutSeconds } from '../cycling/engine/workout';
+import { suggestToday, type SuggestCard } from '../engine/suggest';
+import { Header, Logo, NumberField, dateText, timeText } from './bits';
 import { FieldChooser } from './FieldChooser';
 import { rowWeight, rowsOf } from './layout';
 import { PageView } from './PageView';
-import { FolderCard } from './Workouts';
+import { FolderCard, WorkoutBars } from './Workouts';
 
 const useHub = () => { const [, redraw] = useState(0); useEffect(() => hub.subscribe(() => redraw((n) => n + 1)), []); };
 
 // ── Home ────────────────────────────────────────────────────────────────────
 
-export type Go = (to: 'ride' | 'routes' | 'workouts' | 'sensors' | 'pages' | 'profiles' | 'history' | 'settings' | 'help') => void;
+export type Go = (to: 'ride' | 'routes' | 'workouts' | 'sensors' | 'pages' | 'profiles' | 'history' | 'settings' | 'help' | 'menu') => void;
 
 const clock12 = (d: Date) => `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`;
 
@@ -41,38 +45,92 @@ function Sky({ share }: { share: number | undefined }) {
   );
 }
 
-export function Home({ go, recovered, onRecovered }: { go: Go; recovered?: RideRecord; onRecovered: (keep: boolean) => void }) {
+export interface Look { workout: Workout; basis: 'power' | 'hr'; plannedId?: string; when: string }
+
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const lenText = (w: Workout) => { const m = Math.round(workoutSeconds(w.blocks) / 60); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; };
+
+/** A row of cards that swipe sideways, with dots: today's rides, or a suggestion and its alternatives. */
+function Swiper({ children, colour }: { children: preact.ComponentChildren[]; colour: string }) {
+  const [at, setAt] = useState(0);
+  const ref = useRef<HTMLDivElement>(null);
+  return (
+    <div class="swiper" style={{ '--tc': colour }}>
+      <div class="swiper-row" ref={ref} onScroll={() => { const el = ref.current; if (el && el.clientWidth) setAt(Math.round(el.scrollLeft / el.clientWidth)); }}>{children}</div>
+      {children.length > 1 ? <div class="swiper-dots">{children.map((_, i) => <i class={i === at ? 'on' : ''} />)}</div> : null}
+    </div>
+  );
+}
+
+/** One card of Home's Today tile. */
+function TodayCard({ cap, title, w, by, reason, onOpen }: { cap: string; title: string; w?: Workout; by?: string; reason?: string; onOpen?: () => void }) {
+  return (
+    <button class="today-card" onClick={onOpen} disabled={!onOpen}>
+      <span class="today-cap">{cap}</span>
+      <span class="today-line"><b>{title}</b>{w ? <span class="today-len"><span class="mid">{lenText(w)}</span> {by}</span> : null}</span>
+      {w ? <WorkoutBars workout={w} height={24} /> : null}
+      {reason ? <small>{reason}</small> : null}
+    </button>
+  );
+}
+
+/** A small drawing of a route's line, for the Routes tile. */
+function RouteLine({ r }: { r: Route }) {
+  const n = r.lat.length, step = Math.max(1, Math.floor(n / 80));
+  const la = r.lat.filter((_, i) => i % step === 0), lo = r.lon.filter((_, i) => i % step === 0);
+  const [a, b, c, d] = [Math.min(...la), Math.max(...la), Math.min(...lo), Math.max(...lo)];
+  const k = Math.cos(((a + b) / 2) * Math.PI / 180), w = (d - c) * k || 1e-6, h = b - a || 1e-6, s = Math.min(88 / w, 40 / h);
+  const pts = la.map((y, i) => `${(4 + (lo[i] - c) * k * s + (88 - w * s) / 2).toFixed(1)},${(4 + (b - y) * s + (40 - h * s) / 2).toFixed(1)}`).join(' ');
+  return <svg class="tile-art" viewBox="0 0 96 48" aria-hidden="true"><polyline points={pts} fill="none" stroke="#04101f" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" /><polyline points={pts} fill="none" stroke="#FF9636" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" /></svg>;
+}
+
+export function Home({ go, look, recovered, onRecovered }: { go: Go; look: (l: Look) => void; recovered?: RideRecord; onRecovered: (keep: boolean) => void }) {
   useHub();
-  const sensors = hub.sensors();
-  const on = sensors.filter((s) => s.connected);
-  const l = hub.live;
-  const start = (practice: boolean) => { hub.startRide(practice); go('ride'); };
+  const l = hub.live, s = hub.settings;
   const [rides, setRides] = useState<RideRecord[]>([]);
-  useEffect(() => { void listRides().then(setRides).catch(() => undefined); }, []);
-  const u = hub.settings.units === 'imperial';
-  const now = new Date();
+  const [routes, setRoutes] = useState<Route[]>([]);
+  useEffect(() => { void listRides().then(setRides).catch(() => undefined); void listRoutes().then(setRoutes).catch(() => undefined); }, []);
+  const u = s.units === 'imperial';
+  const now = new Date(), day = today();
   const hour = now.getHours();
   const greeting = hour < 5 ? 'Good night.' : hour < 12 ? 'Good morning.' : hour < 18 ? 'Good afternoon.' : 'Good evening.';
-  // Sunrise and sunset are worked out from where the phone is; no weather service is used yet.
+  // Sunrise and sunset are worked out from where the phone is; the weather service comes in a later version.
   const sun = l.lat != null && l.lon != null ? sunTimes(l.lat, l.lon, now) : undefined;
   const share = sun ? (now.getTime() - sun.rise.getTime()) / (sun.set.getTime() - sun.rise.getTime()) : hour >= 7 && hour <= 17 ? (hour - 7) / 10 : undefined;
   const left = sun ? (sun.set.getTime() - now.getTime()) / 60000 : undefined;
-  const line = sun ? (left! > 0 && now > sun.rise ? `Light for ${Math.floor(left! / 60)} h ${String(Math.round(left! % 60)).padStart(2, '0')} · sunset ${clock12(sun.set)}` : now < sun.rise ? `Sunrise ${clock12(sun.rise)}` : `The sun set at ${clock12(sun.set)}`) : 'Ready when you are.';
-  // This week's rides, Monday to Sunday, as seven bars of distance.
-  const monday = new Date(now); monday.setHours(0, 0, 0, 0); monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
-  const days = Array.from({ length: 7 }, () => 0);
-  for (const r of rides) { const d = Math.floor((r.start - monday.getTime()) / 86400000); if (d >= 0 && d < 7) days[d] += r.summary.dist; }
-  const week = rides.filter((r) => r.start >= monday.getTime());
-  const weekDist = week.reduce((a, r) => a + r.summary.dist, 0);
-  const top = Math.max(...days, 1);
-  const profile = hub.settings.profiles.find((p) => p.id === hub.settings.profileId);
-  const tile = (to: Parameters<Go>[0], icon: preact.ComponentChildren, name: string, text: string, extra?: preact.ComponentChildren) => (
-    <button class="card tap home-tile" onClick={() => go(to)}>{icon}<b>{name}</b><small>{text}</small>{extra}</button>
-  );
-  const ic = (d: string) => <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={d} /></svg>;
+  const light = sun ? (left! > 0 && now > sun.rise ? `Light for ${Math.floor(left! / 60)} h ${String(Math.round(left! % 60)).padStart(2, '0')} · sunset ${clock12(sun.set)}` : now < sun.rise ? `Sunrise ${clock12(sun.rise)}` : `The sun set at ${clock12(sun.set)}`) : 'Ready when you are.';
+
+  // Today: the rides on Antogo's calendar for today; one done; or, with nothing planned, a suggestion.
+  const sh = hub.shared;
+  const planned = (sh?.coming ?? []).filter((c) => c.date === day);
+  const open = planned.filter((c) => c.status !== 'completed');
+  const by = (b: 'power' | 'hr') => (b === 'power' ? 'by power' : 'by heart rate');
+  let todayTile: preact.ComponentChildren = null;
+  if (open.length) {
+    todayTile = <Swiper colour="#FFB877">{open.map((c, i) => <TodayCard cap={`Today · from Antogo${open.length > 1 ? ` · ${i + 1} of ${open.length}` : ''}`} title={c.workout.name} w={c.workout} by={by(c.basis)} onOpen={() => look({ workout: c.workout, basis: c.basis, plannedId: c.id, when: 'planned for today in Antogo' })} />)}</Swiper>;
+  } else if (planned.length) {
+    todayTile = <div class="today-done">Today’s ride is done: {planned[0].workout.name}.</div>;
+  } else if (s.suggest !== false) {
+    const cards = suggestToday({ day, rides, near: sh?.near ?? [], dayReads: sh?.dayReads ?? [], onPhone: [...(sh?.sent ?? []), ...(sh?.coming ?? []).filter((c) => c.date > day)], ftp: s.ftp, hasFolder: !!s.folder });
+    const colour = (c: SuggestCard) => (c.words ? '#C77DFF' : c.who === 'antogo' ? '#6fd6ef' : c.who === 'phone' ? '#2EE6A6' : '#FFC53D');
+    const capOf = (c: SuggestCard) => (c.who === 'phone' ? 'On your phone · fits today' : `Suggested today · by ${c.who === 'antogo' ? 'Antogo' : 'Cockpit'}${c.asOf ? ` · as of ${new Date(`${c.asOf}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long' })}` : ''}`);
+    if (cards.length) todayTile = <Swiper colour={colour(cards[0])}>{cards.map((c) => <TodayCard cap={capOf(c)} title={c.title} w={c.words ? undefined : c.workout} by={by(c.basis)} reason={c.reason} onOpen={c.workout && !c.words ? () => look({ workout: c.workout!, basis: c.basis, when: c.who === 'phone' ? 'on your phone' : `suggested by ${c.who === 'antogo' ? 'Antogo' : 'Cockpit'}` }) : undefined} />)}</Swiper>;
+  }
+
+  // The tiles, each with its own drawing.
+  const onPhone = (sh?.sent?.length ?? 0) + (sh?.coming?.filter((c) => c.status !== 'completed').length ?? 0);
+  const firstWk = sh?.coming?.find((c) => c.status !== 'completed')?.workout ?? sh?.sent?.[0]?.workout;
+  const last = rides[0];
+  const profiles = s.profiles.length ? s.profiles : [{ id: '', name: 'Road' }];
+  const pi = Math.max(0, profiles.findIndex((p) => p.id === s.profileId));
+  const ic = (d: string, c = 'currentColor', size = 30) => <svg class="tile-icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={c} stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={d} /></svg>;
+  // The Ride bar: one control. A sideways swipe changes the profile; a tap goes to the ride screens, ready to start.
+  const sw = useRef<{ x: number; dx: number } | undefined>();
+  const swiped = useRef(false);
+  const turn = (by: number) => { if (profiles.length > 1) hub.useProfile(profiles[(pi + by + profiles.length) % profiles.length].id); };
   return (
     <div class="screen scroll home">
-      <div class="home-top"><Logo height={30} /><div class="product">COCKPIT</div></div>
+      <div class="home-top"><Logo height={28} /><div class="product">COCKPIT</div><div class="home-date">{now.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', month: 'short' })}</div></div>
       {recovered ? (
         <div class="card warn">
           <div class="cap"><span>An unfinished ride was found</span></div>
@@ -80,28 +138,59 @@ export function Home({ go, recovered, onRecovered }: { go: Go; recovered?: RideR
           <div class="pair"><button class="btn go" onClick={() => onRecovered(true)}>Save it</button><button class="btn" onClick={() => onRecovered(false)}>Discard</button></div>
         </div>
       ) : null}
-      <div class="hero-card">
+      <div class="hero-card scene">
         <Sky share={share} />
-        <div class="hero-words"><h1>{greeting}</h1><p>{line}</p></div>
-        <button class="hero-start" onClick={() => start(false)}>Start ride</button>
+        <div class="hero-words"><h1>{greeting}</h1><p>{light}</p></div>
       </div>
-      <div class="cap pad"><span>Ride with</span></div>
-      <div class="pair">
-        {(() => { const t = hub.todays(), w = hub.workout; return (
-          <button class={`card${w || t ? '' : ' soon'}`} style={{ textAlign: 'left' }} onClick={() => go('workouts')}><div class="cap"><span>Workout</span><GroupIcon family="Laps" size={16} /></div><b>{w ? w.workout.name : t ? t.workout.name : 'Free ride'}</b><small>{w ? 'Chosen for this ride · tap to change' : t ? 'Planned for today in Antogo · tap to choose it' : hub.settings.folder ? (hub.shared?.sent?.length ? `Nothing planned today · ${hub.shared.sent.length} sent from Antogo · tap to choose` : 'Nothing planned today · tap to see what is coming') : 'Tap to bring in your planned rides from Antogo.'}</small></button>
-        ); })()}
-        <button class={`card${hub.route ? '' : ' soon'}`} style={{ textAlign: 'left' }} onClick={() => go('routes')}><div class="cap"><span>Route</span><GroupIcon family="Route" size={16} /></div><b>{hub.route ? hub.route.name : 'Riding free'}</b><small>{hub.route ? `${(hub.route.length * (u ? 1 / 1609.344 : 0.001)).toFixed(1)} ${u ? 'mi' : 'km'}${hub.route.hasEle ? ` · ${Math.round(hub.route.ascent * (u ? 3.28084 : 1)).toLocaleString('en-US')} ${u ? 'ft' : 'm'} of climbing` : ''} · tap to change` : 'Tap to choose a route, or bring one in from a file.'}</small></button>
-      </div>
+      {todayTile}
       <div class="home-tiles">
-        {tile('history', ic('M5 6h14M5 12h14M5 18h14'), 'Rides', rides.length ? (week.length ? `This week · ${week.length} ${week.length === 1 ? 'ride' : 'rides'} · ${(u ? weekDist / 1609.344 : weekDist / 1000).toFixed(0)} ${u ? 'mi' : 'km'}` : `Last: ${dateText(rides[0].start)}`) : 'Your first ride will appear here',
-          rides.length ? <span class="week">{days.map((d) => <i style={{ height: `${Math.max(8, (d / top) * 100)}%` }} class={d > 0 ? 'on' : ''} />)}</span> : undefined)}
-        {tile('pages', ic('M5 4h6v16H5zM14 4h5v7h-5zM14 14h5v6h-5z'), 'Pages', `${hub.settings.pages.filter((p) => !p.hidden).length} for riding`)}
-        {tile('profiles', ic('M4 7h16M4 12h16M4 17h10'), 'Profiles', `In use · ${profile?.name ?? 'Road'}`)}
-        {tile('sensors', ic('M12 12h.01M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.5 5.5a9 9 0 0 0 0 13M18.5 5.5a9 9 0 0 1 0 13'), 'Devices', on.length ? `${on.map((s) => s.name || 'Sensor').slice(0, 2).join(' and ')}${on.length > 2 ? ` and ${on.length - 2} more` : ''} connected` : sensors.length ? 'Yours are asleep or out of reach' : 'None yet · add a sensor')}
-        {tile('settings', ic('M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2'), 'Settings', 'You, screen, battery')}
-        {tile('help', ic('M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01'), 'Help', 'How everything works')}
+        <button class="home-tile" onClick={() => go('routes')}>{routes[0] ? <RouteLine r={routes[0]} /> : ic('M5 19c3-6 6 2 9-4s4-6 5-9', '#FF9636', 40)}<b>Routes</b><small>{routes.length ? `${routes.length} on this phone` : 'Add a route file'}</small></button>
+        <button class="home-tile" onClick={() => go('workouts')}>{firstWk ? <div class="tile-art"><WorkoutBars workout={firstWk} height={40} /></div> : ic('M4 18V9M9 18V5M14 18v-7M19 18V8', '#FFC53D', 40)}<b>Workouts</b><small>{onPhone ? `${onPhone} on this phone` : s.folder ? 'None planned' : 'From Antogo'}</small></button>
+        <button class="home-tile" onClick={() => go('history')}>{ic('M3 12h4l3-7 4 14 3-7h4', '#2EE6A6', 40)}<b>Activities</b><small>{last ? `${dateText(last.start).split(',')[0]} · ${(u ? last.summary.dist / 1609.344 : last.summary.dist / 1000).toFixed(1)} ${u ? 'mi' : 'km'} · ${clockText(last.summary.movSecs)}` : 'Your rides appear here'}</small></button>
+        <div class="home-tile wide wx"><span class="today-cap" style={{ color: '#6fd6ef' }}>Weather</span><b>{light}</b><small>The hour-by-hour forecast arrives in a coming version.</small></div>
+        <button class="home-tile" onClick={() => go('menu')}>{ic('M4 7h16M4 12h16M4 17h16', '#c9d6ee', 34)}<b>Menu</b></button>
       </div>
-      <button class="btn quiet" onClick={() => start(true)}>Practice ride, with pretend sensors</button>
+      <div class="ride-bar-space" />
+      <div class="ride-bar-dock">
+        <button class="ride-bar" aria-label={`Ride with the ${profiles[pi].name} profile`}
+          onTouchStart={(e) => { sw.current = { x: e.touches[0].clientX, dx: 0 }; swiped.current = false; }}
+          onTouchMove={(e) => { const t = sw.current; if (t) t.dx = e.touches[0].clientX - t.x; }}
+          onTouchEnd={() => { const t = sw.current; sw.current = undefined; if (t && Math.abs(t.dx) > 40) { swiped.current = true; turn(t.dx < 0 ? 1 : -1); } }}
+          onClick={() => { if (swiped.current) { swiped.current = false; return; } go('ride'); }}>
+          <span class="rb-arrow" onClick={(e) => { e.stopPropagation(); turn(-1); }}>‹</span>
+          <span class="rb-mid"><span class="rb-words"><b>Ride</b><span>{profiles[pi].name}</span></span>{profiles.length > 1 ? <span class="rb-dots">{profiles.map((_, i) => <i class={i === pi ? 'on' : ''} />)}</span> : null}</span>
+          <span class="rb-arrow" onClick={(e) => { e.stopPropagation(); turn(1); }}>›</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ── Menu ────────────────────────────────────────────────────────────────────
+
+export type MenuTo = 'settings' | 'profile' | 'sensors' | 'lights' | 'sound' | 'screen' | 'profiles' | 'help' | 'practice';
+export function Menu({ back, go }: { back: () => void; go: (to: MenuTo) => void }) {
+  useHub();
+  const s = hub.settings;
+  const row = (to: MenuTo, colour: string, d: string, name: string, sub: string) => (
+    <button class="menu-row" onClick={() => go(to)}>
+      <span class="menu-icon" style={{ background: `${colour}22` }}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={colour} stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={d} /></svg></span>
+      <span class="grow"><b>{name}</b><small>{sub}</small></span><span class="mute">›</span>
+    </button>
+  );
+  const lights = s.sensors.filter((k) => (k.modes?.length ?? 0) > 0 || k.lightKind).length;
+  return (
+    <div class="screen scroll">
+      <Header title="Menu" onBack={back} />
+      {row('settings', '#c9d6ee', 'M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2', 'Settings', `${s.units === 'imperial' ? 'Miles' : 'Kilometres'} · auto-pause · rides kept · Antogo folder`)}
+      {row('profile', '#FF9636', 'M12 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8M4 21c1-4 4.5-6 8-6s7 2 8 6', 'My profile', `FTP ${s.ftp} W · heart rates · zones · weight${s.numbers === 'cycling' ? ' · from Antogo' : ''}`)}
+      {row('sensors', '#19C6E8', 'M12 12h.01M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.5 5.5a9 9 0 0 0 0 13M18.5 5.5a9 9 0 0 1 0 13', 'Sensors', 'Power · heart rate · speed · cadence · radar')}
+      {row('lights', '#FFC53D', 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z', 'Lights', lights ? `${lights} ${lights === 1 ? 'light' : 'lights'} · light sets` : 'Your lights and light sets')}
+      {row('sound', '#C77DFF', 'M4 10v4h4l5 4V6L8 10zM16 9a4 4 0 0 1 0 6', 'Sound', 'Workout and radar tones')}
+      {row('screen', '#3B8FFF', 'M7 3h10a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 17 21H7a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 7 3zM10 18h4', 'Screen', 'Brightness · colours · stay awake · battery saver')}
+      {row('profiles', '#2EE6A6', 'M4 4h7v16H4zM13 4h7v7h-7zM13 13h7v7h-7z', 'Ride profiles', `${(s.profiles.length || 1)} saved · their pages and fields`)}
+      {row('help', '#93a7cc', 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01', 'Help and About', 'How everything works')}
+      <button class="btn quiet" onClick={() => go('practice')}>Practice ride, with pretend sensors</button>
     </div>
   );
 }
@@ -330,7 +419,7 @@ export function History({ back, open }: { back: () => void; open: (r: RideRecord
   const u = hub.settings.units === 'imperial';
   return (
     <div class="screen scroll">
-      <Header title="Rides" onBack={back} />
+      <Header title="Activities" onBack={back} />
       {rides == null ? null : rides.length === 0 ? <div class="note">No rides yet. Your rides are kept here, on this phone, after you end them.</div> : rides.map((r) => (
         <button class="card tap line" onClick={() => open(r)}>
           <div class="grow"><div class="strong">{dateText(r.start)}</div><div class="mute">{timeText(r.start)} · {clockText(r.summary.movSecs)}{r.folder ? ' · in Antogo' : r.toAntogo && hub.settings.folder ? ' · going to Antogo' : ''}</div></div>
@@ -349,45 +438,65 @@ const THEMES: Array<[Theme, string, string]> = [['night', 'Antogo Night', 'Deep 
 const FINISHES: Array<[Finish, string, string]> = [['flat', 'Flat', 'Plain lines'], ['glow', 'Glow', 'The live part lit'], ['depth', 'Depth', 'Bevelled, with shadow']];
 const DIMS: Array<[0 | 15 | 30 | 60, string]> = [[0, 'Never'], [15, '15 s'], [30, '30 s'], [60, '1 min']];
 
-export function SettingsScreen({ back, setup, go }: { back: () => void; setup: () => void; go: Go }) {
+export type Part = 'settings' | 'profile' | 'screen' | 'sound';
+const PART_TITLE: Record<Part, string> = { settings: 'Settings', profile: 'My profile', screen: 'Screen', sound: 'Sound' };
+
+/** The Menu's pages: Settings, My profile, Screen and Sound, each its own part of the rider's settings. */
+export function SettingsScreen({ back, setup, part = 'settings' }: { back: () => void; setup: () => void; part?: Part }) {
   useHub();
   const s = hub.settings;
   const num = (label: string, value: number, unit: string, set: (v: number) => void, min: number, max: number, help?: string) => <NumberField label={label} value={value} unit={unit} set={set} min={min} max={max} help={help} />;
   const lb = s.units === 'imperial';
+  const two = (on: boolean, set: (v: boolean) => void, yes: string, no: string, yesHint?: string, noHint?: string) => <div class="choice">{[true, false].map((v) => <button class={on === v ? 'on' : ''} onClick={() => set(v)}><b>{v ? yes : no}</b>{(v ? yesHint : noHint) ? <small>{v ? yesHint : noHint}</small> : null}</button>)}</div>;
   return (
     <div class="screen scroll">
-      <Header title="Settings" onBack={back} />
-      <div class="cap pad"><span>Ride screens</span></div>
-      <button class="card tap line" onClick={() => go('pages')}><div class="grow"><div class="strong">Pages</div><div class="mute">{s.pages.filter((p) => !p.hidden).length} shown while riding · arrange, hide, add</div></div><span class="mute">›</span></button>
-      <button class="card tap line" onClick={() => go('profiles')}><div class="grow"><div class="strong">Profiles</div><div class="mute">In use: {s.profiles.find((p) => p.id === s.profileId)?.name} · {s.profiles.length} saved</div></div><span class="mute">›</span></button>
-      <button class="card tap line" onClick={() => go('sensors')}><div class="grow"><div class="strong">Sensors</div><div class="mute">{s.sensors.length ? `${s.sensors.length} chosen` : 'None chosen'}</div></div><span class="mute">›</span></button>
-      <div class="cap pad"><span>Dials and gauges</span></div>
-      <div class="choice three">{FINISHES.map(([f, name, hint]) => <button class={s.finish === f ? 'on' : ''} onClick={() => hub.update({ finish: f })}><b>{name}</b><small>{hint}</small></button>)}</div>
-      <div class="cap pad"><span>You</span></div>
-      {s.folder ? <div class="seg">{(['cycling', 'hand'] as const).map((v) => <button class={s.numbers === v ? 'on' : ''} onClick={() => hub.useNumbers(v)}>{v === 'cycling' ? 'From Antogo' : 'Set here'}</button>)}</div> : null}
-      <FolderCard />
-      {s.numbers === 'cycling' ? <div class="card"><div class="cap"><span>From Antogo</span></div><div class="mute">FTP {s.ftp} W · maximum heart rate {s.maxHr} bpm · weight {(lb ? s.weightKg * 2.20462 : s.weightKg).toFixed(1)} {lb ? 'lb' : 'kg'} · {s.units === 'imperial' ? 'miles and feet' : 'kilometres and metres'}. Your zones are the ones Antogo uses. Change them in the Antogo app, or choose "Set here" to use numbers of your own on this phone.</div></div> : null}
-      {s.numbers === 'cycling' ? null : <>
-      {num('FTP', s.ftp, 'W', (v) => hub.update({ ftp: Math.round(v) }), 50, 600, 'Sets your power zones and their colours.')}
-      {num('Maximum heart rate', s.maxHr, 'bpm', (v) => hub.update({ maxHr: Math.round(v) }), 100, 230, 'Sets your heart-rate zones.')}
-      {num('Threshold heart rate', s.lthr, 'bpm', (v) => hub.update({ lthr: Math.round(v) }), 80, 220, 'Sets your seven heart-rate zones. If you do not know it, nine tenths of your maximum is a fair start.')}
-      {num('Weight', Math.round((lb ? s.weightKg * 2.20462 : s.weightKg) * 10) / 10, lb ? 'lb' : 'kg', (v) => hub.update({ weightKg: lb ? v / 2.20462 : v }), lb ? 66 : 30, lb ? 660 : 300, 'For watts per kilo.')}
-      <div class="cap pad"><span>Units</span></div>
-      <div class="choice">{(['imperial', 'metric'] as Units[]).map((u) => <button class={s.units === u ? 'on' : ''} onClick={() => hub.update({ units: u })}>{u === 'imperial' ? 'Miles and feet' : 'Kilometres and metres'}</button>)}</div>
-      </>}
-      <div class="cap pad"><span>Workouts: how steps start</span></div>
-      <div class="choice three">{([['clock', 'On the clock', 'As planned'], ['hard', 'Hard steps wait', 'For a tap, or the target held'], ['every', 'Every step waits', 'You start each one']] as const).map(([v, name, hint]) => <button class={s.stepStart === v ? 'on' : ''} onClick={() => hub.update({ stepStart: v })}><b>{name}</b><small>{hint}</small></button>)}</div>
-      <div class="cap pad"><span>Colours</span></div>
-      <div class="choice three">{THEMES.map(([t, name, hint]) => <button class={s.theme === t ? 'on' : ''} onClick={() => hub.update({ theme: t })}><b>{name}</b><small>{hint}</small></button>)}</div>
-      <div class="cap pad"><span>Screen and battery, while riding</span></div>
-      <div class="choice">{[true, false].map((v) => <button class={s.keepAwake === v ? 'on' : ''} onClick={() => hub.update({ keepAwake: v })}><b>{v ? 'Keep the screen on' : 'Let the iPhone lock'}</b><small>{v ? 'For the whole ride' : 'The ride still records'}</small></button>)}</div>
-      <label class="field"><span>Dim when not touched for</span><div class="seg">{DIMS.map(([v, name]) => <button class={s.dimAfter === v ? 'on' : ''} onClick={() => hub.update({ dimAfter: v })}>{name}</button>)}</div><small>A touch anywhere brightens it again.</small></label>
-      <label class="field"><span>Battery saver</span><div class="seg">{(['off', 'on', 'auto'] as const).map((v) => <button class={s.saver === v ? 'on' : ''} onClick={() => hub.update({ saver: v })}>{v === 'off' ? 'Off' : v === 'on' ? 'On' : 'Below 30%'}</button>)}</div><small>Black colours, the screen dimmed after 15 seconds, and the map moved less often. Recording and sensors are unchanged.</small></label>
-      <div class="cap pad"><span>Riding</span></div>
-      <div class="choice">{[true, false].map((v) => <button class={s.autoPause === v ? 'on' : ''} onClick={() => hub.update({ autoPause: v })}>{v ? 'Stop the timer when I stop' : 'Timer runs until I pause'}</button>)}</div>
-      {num('Wheel circumference', s.wheelMm, 'mm', (v) => hub.update({ wheelMm: Math.round(v) }), 1000, 2600, 'Only used with a wheel speed sensor. A 700 × 25c road tyre is about 2105 mm.')}
-      <button class="btn" onClick={setup}>Show the welcome and setup again</button>
-      <p class="hint">Antogo Cockpit · test build · {__BUILD__.slice(0, 10)}</p>
+      <Header title={PART_TITLE[part]} onBack={back} />
+      {part === 'profile' ? <>
+        {s.folder ? <div class="seg">{(['cycling', 'hand'] as const).map((v) => <button class={s.numbers === v ? 'on' : ''} onClick={() => hub.useNumbers(v)}>{v === 'cycling' ? 'From Antogo' : 'Set here'}</button>)}</div> : null}
+        {s.numbers === 'cycling' ? <div class="card"><div class="cap"><span>From Antogo</span></div><div class="mute">FTP {s.ftp} W · maximum heart rate {s.maxHr} bpm · weight {(lb ? s.weightKg * 2.20462 : s.weightKg).toFixed(1)} {lb ? 'lb' : 'kg'}{s.age ? ` · age ${s.age}` : ''}. Your zones are the ones Antogo uses. Change them in the Antogo app, or choose "Set here" to use numbers of your own on this phone.</div></div> : <>
+          {num('FTP', s.ftp, 'W', (v) => hub.update({ ftp: Math.round(v) }), 50, 600, 'Sets your power zones and their colours.')}
+          {num('Maximum heart rate', s.maxHr, 'bpm', (v) => hub.update({ maxHr: Math.round(v) }), 100, 230, 'Sets your heart-rate zones.')}
+          {num('Threshold heart rate', s.lthr, 'bpm', (v) => hub.update({ lthr: Math.round(v) }), 80, 220, 'Sets your seven heart-rate zones. If you do not know it, nine tenths of your maximum is a fair start.')}
+          {num('Weight', Math.round((lb ? s.weightKg * 2.20462 : s.weightKg) * 10) / 10, lb ? 'lb' : 'kg', (v) => hub.update({ weightKg: lb ? v / 2.20462 : v }), lb ? 66 : 30, lb ? 660 : 300, 'For watts per kilo.')}
+          {num('Age', s.age ?? 40, 'years', (v) => hub.update({ age: Math.round(v) }), 12, 99)}
+        </>}
+      </> : null}
+      {part === 'settings' ? <>
+        <div class="cap pad"><span>Units</span></div>
+        <div class="choice">{(['imperial', 'metric'] as Units[]).map((u) => <button class={s.units === u ? 'on' : ''} disabled={s.numbers === 'cycling'} onClick={() => hub.update({ units: u })}>{u === 'imperial' ? 'Miles and feet' : 'Kilometres and metres'}</button>)}</div>
+        {s.numbers === 'cycling' ? <p class="hint">Units come from Antogo while your numbers do.</p> : null}
+        <div class="cap pad"><span>Riding</span></div>
+        {two(s.autoPause, (v) => hub.update({ autoPause: v }), 'Stop the timer when I stop', 'Timer runs until I pause')}
+        {num('Wheel circumference', s.wheelMm, 'mm', (v) => hub.update({ wheelMm: Math.round(v) }), 1000, 2600, 'Only used with a wheel speed sensor. A 700 × 25c road tyre is about 2105 mm.')}
+        <div class="cap pad"><span>Workouts</span></div>
+        <label class="field"><span>How steps start</span><div class="seg">{([['clock', 'On the clock'], ['hard', 'Hard steps wait'], ['every', 'Every step waits']] as const).map(([v, name]) => <button class={s.stepStart === v ? 'on' : ''} onClick={() => hub.update({ stepStart: v })}>{name}</button>)}</div></label>
+        <label class="field"><span>A loaded workout begins</span><div class="seg">{([['start', 'At Start'], ['lap', 'At my first Lap']] as const).map(([v, name]) => <button class={(s.workoutAt ?? 'start') === v ? 'on' : ''} onClick={() => hub.update({ workoutAt: v })}>{name}</button>)}</div><small>"At my first Lap" lets you ride out of town before the intervals begin.</small></label>
+        <label class="field"><span>Today’s suggestion on Home</span>{two(s.suggest !== false, (v) => hub.update({ suggest: v }), 'Show it', 'Leave it off', 'When nothing is planned today')}</label>
+        <div class="cap pad"><span>Antogo</span></div>
+        <FolderCard />
+        <button class="btn" onClick={setup}>Show the welcome and setup again</button>
+        <p class="hint">Antogo Cockpit · test build · {__BUILD__.slice(0, 10)}</p>
+      </> : null}
+      {part === 'screen' ? <>
+        <div class="cap pad"><span>Brightness while riding</span></div>
+        {two(s.brightness == null, (v) => hub.update({ brightness: v ? undefined : 0.8 }), 'Auto', 'Hold it at a level', 'Left to the iPhone', s.brightness != null ? `${Math.round(s.brightness * 100)}%` : undefined)}
+        {s.brightness != null ? <label class="bright"><span class="sun small" /><input type="range" min="0.05" max="1" step="0.01" aria-label="Screen brightness" value={s.brightness} onInput={(e) => hub.update({ brightness: Number((e.target as HTMLInputElement).value) })} /><span class="sun" /></label> : null}
+        <div class="cap pad"><span>Colours</span></div>
+        <div class="choice three">{THEMES.map(([t, name, hint]) => <button class={s.theme === t ? 'on' : ''} onClick={() => hub.update({ theme: t })}><b>{name}</b><small>{hint}</small></button>)}</div>
+        <div class="cap pad"><span>Dials and gauges</span></div>
+        <div class="choice three">{FINISHES.map(([f, name, hint]) => <button class={s.finish === f ? 'on' : ''} onClick={() => hub.update({ finish: f })}><b>{name}</b><small>{hint}</small></button>)}</div>
+        <div class="cap pad"><span>Staying awake</span></div>
+        {two(s.keepAwake, (v) => hub.update({ keepAwake: v }), 'Keep the screen on', 'Let the iPhone lock', 'For the whole ride', 'The ride still records')}
+        <label class="field"><span>Dim when not touched for</span><div class="seg">{DIMS.map(([v, name]) => <button class={s.dimAfter === v ? 'on' : ''} onClick={() => hub.update({ dimAfter: v })}>{name}</button>)}</div><small>A touch anywhere brightens it again.</small></label>
+        <label class="field"><span>Battery saver</span><div class="seg">{(['off', 'on', 'auto'] as const).map((v) => <button class={s.saver === v ? 'on' : ''} onClick={() => hub.update({ saver: v })}>{v === 'off' ? 'Off' : v === 'on' ? 'On' : 'Below 30%'}</button>)}</div><small>Black colours, the screen dimmed after 15 seconds, and the map moved less often. Recording and sensors are unchanged.</small></label>
+      </> : null}
+      {part === 'sound' ? <>
+        <div class="cap pad"><span>Workout</span></div>
+        {two(s.workoutSound !== false, (v) => hub.update({ workoutSound: v }), 'Tones on', 'Tones off', 'Three ticks before a step ends; a note as the next begins')}
+        <div class="cap pad"><span>Radar</span></div>
+        {two(s.radarSound, (v) => hub.update({ radarSound: v }), 'Tones on', 'Tones off', 'When a vehicle appears behind, and when the road clears')}
+        <p class="hint">Spoken directions and warnings come in a later version.</p>
+      </> : null}
     </div>
   );
 }
@@ -400,9 +509,19 @@ const HELP: Array<[string, string[]]> = [
     'Open Sensors, wake your sensors (turn the cranks, put the strap on) and press Search. Add each one once; after that they connect by themselves.',
     'A ride works with no sensors at all: the phone gives speed, distance, climbing and the map.',
   ]],
+  ['Home', [
+    'The orange Ride bar at the foot of Home takes you into the ride screens of the profile it names, ready to start. Swipe the bar sideways to choose another profile; the dots show how many you have.',
+    'Under the scene is today: the ride Antogo has planned for today, or, with nothing planned, a suggestion. A suggestion comes from Antogo\'s own read of the day when the folder has one; otherwise from Cockpit\'s, which looks at the week either side on the calendar and your recent rides. Its reason is always shown. Swipe it sideways for a workout on your phone that fits. A suggestion is never put on Antogo\'s calendar. It can be turned off under Menu, Settings.',
+    'Routes, Workouts and Activities open your lists. Menu holds Settings, My profile, Sensors, Lights, Sound, Screen, Ride profiles, and Help.',
+  ]],
+  ['Starting a ride', [
+    'Tap Ride on Home. Your ride pages appear with live numbers; nothing is recorded until you press Start. Leave goes back to Home.',
+    'Before Start, swipe down for Status (GPS, each sensor, lights, the Antogo folder and the battery, each green, yellow or red), and for Workout and Route, to choose or clear either.',
+    'A workout can begin at Start, or at your first Lap, so you can ride out of town before the intervals begin.',
+  ]],
   ['During a ride', [
     'Swipe sideways to change page. The dots beneath show where you are.',
-    'Swipe down from the "Quick panel" tab, or tap it, for the quick panel: brightness, battery saver, touch lock, colours, battery and sensors.',
+    'Swipe down from the page, or tap the tab at the top, for Status, Quick (brightness, battery saver, touch lock, colours, battery), Workout and Route.',
     'Swipe up from the "Ride controls" tab, or tap it, for the ride controls: lap, pause, touch lock, rest the screen, and end ride.',
     'Press and hold any field to change what it shows and how it looks. The ride carries on behind.',
     'A swipe that starts at the very top or bottom edge of the glass belongs to the iPhone. Start on the page itself.',
@@ -411,10 +530,10 @@ const HELP: Array<[string, string[]]> = [
     'In the Antogo app\'s list of devices this phone is shown by the name you give it under Settings, You.',
     'Rides go to Antogo by themselves: when you end and save a ride, it is kept on this phone and its file is put in your Antogo folder, once, as soon as the folder can be reached. Every copy of Antogo then takes it in, and matches it to the session planned for that day. A ride\'s page says "In Antogo" once it is there. Rides saved before this version can be sent from their page with "Send this ride to Antogo".',
     'Deleting a ride that is in Antogo deletes it in Antogo too, on all your devices; and a ride deleted in Antogo is deleted here too. If more than five go at once, Cockpit asks first. A practice ride never goes to Antogo.',
-    'Workouts: tap Workout on the opening screen, then "Look it over" on a planned ride. You see its shape, its riding time and load, and every step with its target and length; choose power or heart rate, set the intensity, and start.',
+    'Workouts: open Workouts from Home, then "Look it over" on a planned ride. You see its shape, its riding time and load, and every step with its target and length; choose power or heart rate, set the intensity, and tap Ride.',
     'While riding a workout, its own page comes first. It shows the step and the time left in it, your power or heart rate against the target, what comes next, the whole workout with a marker for where you are, and six fields you choose by pressing and holding one. The page goes green when you are on target, yellow when you are on target but near its edge, and red when you are off it. Press and hold the gauge to show the target as a bar or a dial. On your other pages a slim strip carries the same colours.',
     'On the road a step does not always suit the moment. "Hold step" stops the step\'s clock while the ride keeps recording; it starts again at a tap, or by itself once you hold its target for three seconds. "Step again" begins it afresh and "Skip" moves on. In Settings you can choose whether steps start on the clock, or wait for you. Three ticks sound five seconds before a step ends.',
-    'Routes: on the opening screen, tap Route to bring in a GPX or TCX file (save it to Files on the phone first), look it over, and choose "Ride this route". The map then shows the route in orange, the next turn and how far it is, and warns when you have left the route. Route readings can be placed on any page: press and hold a field and choose Route. Two ready-made pages, Route and Climb ahead, are in Pages under Add a page.',
+    'Routes: open Routes from Home to bring in a GPX or TCX file (save it to Files on the phone first), look it over, and choose "Ride this route". The map then shows the route in orange, the next turn and how far it is, and warns when you have left the route. Route readings can be placed on any page: press and hold a field and choose Route. Two ready-made pages, Route and Climb ahead, are in Pages under Add a page.',
     'The map is Antogo\'s own drawing, with cycle paths picked out in green. The button below the zoom buttons chooses whether the way you are heading is up, or north is up.',
     'With a rear radar connected, a panel shows the seconds until the first vehicle reaches you, how many are behind, and arcs that close in as they approach. Two rising tones mean a vehicle has appeared; one low tone means the road is clear.',
     'The newest Varia radar can also tell the app each vehicle\'s speed, size and side of the road: the panel\'s arcs then lean to that side, and a large vehicle\'s arc is heavier. Radar readings can be placed on any page too: press and hold a field and choose Radar.',
@@ -437,7 +556,7 @@ const HELP: Array<[string, string[]]> = [
     'A profile is a set of pages, such as Road or Climbing day. Choosing a profile brings all its pages back as you left them.',
   ]],
   ['After a ride', [
-    'The ride is kept on this phone, under Rides.',
+    'The ride is kept on this phone, under Activities.',
     'Share the ride file sends a .fit file, which Intervals.icu, Strava, Garmin Connect and TrainingPeaks all read.',
   ]],
   ['The names we use', [

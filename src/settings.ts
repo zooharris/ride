@@ -53,6 +53,14 @@ export interface Settings {
   /** How a workout's steps begin on the road, and which gauge the workout page shows. */
   stepStart: 'clock' | 'hard' | 'every';
   workoutGauge: 'bar' | 'dial';
+  /** When a loaded workout begins: as the ride starts, or at the rider's first Lap (to ride out of town first). */
+  workoutAt?: 'start' | 'lap';
+  /** Tones for a workout's steps. */
+  workoutSound?: boolean;
+  /** The rider's age, set here or read from Antogo when Antogo holds it. */
+  age?: number;
+  /** Offer a suggestion on Home when nothing is planned for today. */
+  suggest?: boolean;
   /** Where the rider's numbers come from: set here by hand, or read from Antogo through the Antogo folder. */
   numbers: 'hand' | 'cycling';
   /** The rider's own numbers, kept while Cycling's are in use, so that "set here" brings them back. */

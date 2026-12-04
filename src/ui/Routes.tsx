@@ -45,7 +45,7 @@ function ClimbRow({ c, n, imperial }: { c: Climb; n: number; imperial: boolean }
   return <div class="climb-row"><i style={{ background: climbColour(c.grade) }} /><div class="grow"><div class="strong">Climb {n} · {c.from < 100 ? 'from the start' : `at ${farText(c.from, imperial)}`}</div><div class="mute">{farText(c.to - c.from, imperial)} · {up(c.gain, imperial)} · steepest {c.steepest.toFixed(0)}%</div></div><b>{c.grade.toFixed(1)}%</b></div>;
 }
 
-export function Routes({ back }: { back: () => void }) {
+export function Routes({ back, ride }: { back: () => void; ride?: () => void }) {
   useHub();
   const [routes, setRoutes] = useState<Route[]>([]);
   const [open, setOpen] = useState<Route | undefined>();
@@ -71,7 +71,7 @@ export function Routes({ back }: { back: () => void }) {
         <div class="route-map"><MapBlock live={{ ...hub.live, lat: undefined, lon: undefined }} settings={hub.settings} track={[]} route={open} preview /></div>
         {open.hasEle ? <div class="card"><div class="cap"><span>Profile</span></div><Profile route={open} />{open.climbs.map((c, i) => <ClimbRow c={c} n={i + 1} imperial={imperial} />)}{open.climbs.length ? null : <div class="mute">No climb on this route is long and steep enough to name.</div>}</div> : null}
         <div class="mute">{open.cues.length ? `${open.cues.length} turns will be called as you reach them.` : 'No turns were found on this route.'}</div>
-        <button class={inUse ? 'btn' : 'btn go'} onClick={() => { hub.useRoute(inUse ? undefined : open); back(); }}>{inUse ? 'Stop using this route' : 'Ride this route'}</button>
+        <button class={inUse ? 'btn' : 'btn go'} onClick={() => { hub.useRoute(inUse ? undefined : open); if (!inUse && ride) ride(); else back(); }}>{inUse ? 'Stop using this route' : 'Ride this route'}</button>
         <button class="btn quiet" onClick={() => { if (inUse) hub.useRoute(undefined); void deleteRoute(open.id).then(() => { setOpen(undefined); load(); }); }}>Remove from this phone</button>
       </div>
     );

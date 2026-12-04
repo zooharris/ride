@@ -83,6 +83,9 @@ export class Hub {
   private audio?: AudioContext;
   charging = false;
   private batteryFrom?: { level: number; at: number };
+  /** A workout loaded to begin at the first Lap, not begun yet; and the riding time it began at. */
+  runWaiting = false;
+  runFrom = 0;
   /** A practice ride is running: pretend sensors, never mixed with a real ride. */
   practice = false;
   /** The route ridden so far, thinned for the map: [lat, lon, power zone or 0]. */
@@ -115,9 +118,9 @@ export class Hub {
       if (a) l = { ...l, rtLeft: a.left, rtAscLeft: this.route.hasEle ? a.ascentLeft : undefined, rtTurnIn: a.cueIn, rtGrade: a.gradeAhead, clIn: a.climbIn, clLeft: a.climbLeft, clGainLeft: a.climbGainLeft };
     }
     if (this.run && l.state !== 'idle') {
-      const reading = this.run.basis === 'power' ? l.p3 : l.hr, was = this.workoutNow;
-      if (l.state === 'recording') this.run.tick(l.movSecs, reading);
-      const n = this.workoutNow = this.run.at(l.movSecs, reading);
+      const reading = this.run.basis === 'power' ? l.p3 : l.hr, was = this.workoutNow, rode = l.movSecs - this.runFrom;
+      if (l.state === 'recording') this.run.tick(rode, reading);
+      const n = this.workoutNow = this.run.at(rode, reading);
       if (n) {
         l = { ...l, wkLow: n.band.low, wkHigh: n.band.high, wkLeft: n.left, wkTotalLeft: n.totalLeft, wkAvg: n.average };
         // Three ticks as a step's last five seconds begin, and a higher note as the next one starts.
@@ -311,6 +314,7 @@ export class Hub {
   }
   /** Plain notes for the workout: each a pitch, one after another. Silent when the phone will not allow sound. */
   private chime(notes: number[], len: number, gap = 0.2): void {
+    if (this.settings.workoutSound === false) return;
     try {
       const a = (this.audio ??= new AudioContext());
       void a.resume();
@@ -348,9 +352,9 @@ export class Hub {
     const p = this.shared?.profile;
     if (this.settings.numbers !== 'cycling' || !p) { this.handZones(); return; }
     const n = numbersFrom(p), s = this.settings;
-    const next = { ftp: n.ftp ?? s.ftp, maxHr: n.maxHr ?? s.maxHr, lthr: n.lthr ?? s.lthr, weightKg: n.weightKg ?? s.weightKg, units: n.units ?? s.units };
+    const next = { ftp: n.ftp ?? s.ftp, maxHr: n.maxHr ?? s.maxHr, lthr: n.lthr ?? s.lthr, weightKg: n.weightKg ?? s.weightKg, units: n.units ?? s.units, age: n.age ?? s.age };
     setOwnZones({ power: n.powerTops && next.ftp > 0 ? n.powerTops.map((w) => w / next.ftp) : undefined, hr: n.hrTops && next.maxHr > 0 ? n.hrTops.map((b) => b / next.maxHr) : undefined });
-    if (next.ftp !== s.ftp || next.maxHr !== s.maxHr || next.lthr !== s.lthr || next.weightKg !== s.weightKg || next.units !== s.units) this.update(next);
+    if (next.ftp !== s.ftp || next.maxHr !== s.maxHr || next.lthr !== s.lthr || next.weightKg !== s.weightKg || next.units !== s.units || next.age !== s.age) this.update(next);
   }
   /** With numbers set here: the seven heart-rate zones from the rider's threshold heart rate, by Cycling's own ladder. */
   private handZones(): void { const s = this.settings; setOwnZones(s.maxHr > 0 && s.lthr > 0 ? { hr: HR_LADDER.map((f) => (f * s.lthr) / s.maxHr) } : {}); }
@@ -532,14 +536,16 @@ export class Hub {
   /** Follow a workout on the next ride, or none. */
   useWorkout(w: { workout: Workout; basis: Basis; plannedId?: string; scale?: number } | undefined): void { this.workout = w; this.tell(); }
   /** Hold the present step with its clock stopped, or start a held one. */
-  workoutHold(): void { const n = this.workoutNow; if (!this.run || !n) return; if (n.held) this.run.release(this.live.movSecs); else this.run.hold(this.live.movSecs); this.tell(); }
+  /** Riding time as the workout counts it: from Start, or from the Lap it began at. */
+  private get rodeInWorkout(): number { return this.live.movSecs - this.runFrom; }
+  workoutHold(): void { const n = this.workoutNow; if (!this.run || !n) return; if (n.held) this.run.release(this.rodeInWorkout); else this.run.hold(this.rodeInWorkout); this.tell(); }
   /** The page whose six fields sit beneath the workout: made the first time it is wanted, then the rider's own. */
   workoutFields(): Page { const p = this.settings.pages.find((x) => x.id === WORKOUT_FIELDS); if (p) return p; const made = workoutFieldsPage(); this.update({ pages: [...this.settings.pages, made] }); return made; }
-  workoutSkip(): void { this.run?.skip(this.live.movSecs); this.tell(); }
-  workoutAgain(): void { this.run?.again(this.live.movSecs); this.tell(); }
+  workoutSkip(): void { this.run?.skip(this.rodeInWorkout); this.tell(); }
+  workoutAgain(): void { this.run?.again(this.rodeInWorkout); this.tell(); }
   workoutNudge(by: -1 | 1): void { this.run?.nudge(by); this.tell(); }
   /** Stop following the workout; the ride carries on. */
-  workoutDrop(): void { this.run = undefined; this.workoutNow = undefined; this.tell(); }
+  workoutDrop(): void { this.run = undefined; this.workoutNow = undefined; this.runWaiting = false; this.tell(); }
 
   /** Follow a route on the next ride, or none. The choice is remembered. */
   useRoute(r: Route | undefined): void {
@@ -742,9 +748,10 @@ export class Hub {
     this.track = [];
     this.chartAt = 0;
     this.rec.start(Date.now());
-    // The workout chosen is followed from the first second of riding.
-    this.run = this.workout ? new WorkoutRun(this.workout.workout, this.profile(), this.workout.basis, this.workout.scale ?? 1) : undefined;
-    if (this.run) this.run.start = this.settings.stepStart;
+    // The workout chosen is followed from the first second of riding, or from the first Lap if the rider chose that.
+    this.runFrom = 0;
+    this.runWaiting = !!this.workout && this.settings.workoutAt === 'lap';
+    this.run = this.workout && !this.runWaiting ? this.newRun() : undefined;
     this.workoutNow = undefined;
     // Started from a tap, which is when a phone lets an app make sound: the radar's tones are readied here.
     try { this.audio ??= new AudioContext(); void this.audio.resume(); } catch { /* no sound */ }
@@ -756,7 +763,18 @@ export class Hub {
   }
   pause(): void { this.rec.pause(Date.now()); this.tell(); }
   resume(): void { this.rec.resume(Date.now()); this.tell(); }
-  lap(): void { this.rec.markLap(Date.now()); this.tell(); }
+  lap(): void {
+    this.rec.markLap(Date.now());
+    // The workout waiting for the first Lap begins now, its clock from this moment.
+    if (this.runWaiting && this.workout) { this.runWaiting = false; this.runFrom = this.live.movSecs; this.run = this.newRun(); this.chime([880], 0.25); }
+    this.tell();
+  }
+  private newRun(): WorkoutRun | undefined {
+    if (!this.workout) return undefined;
+    const r = new WorkoutRun(this.workout.workout, this.profile(), this.workout.basis, this.workout.scale ?? 1);
+    r.start = this.settings.stepStart;
+    return r;
+  }
 
   /** The ride is over. A real ride is kept on the phone, unless the rider chose to discard it; a practice ride is only shown. */
   async endRide(keep = true): Promise<RideRecord> {
@@ -769,7 +787,7 @@ export class Hub {
     if (keep && !wasPractice && record.samples.t.length > 0) await this.keepRide(record).catch(() => undefined);
     await clearLive().catch(() => undefined);
     this.practice = false;
-    this.run = undefined; this.workoutNow = undefined; this.workout = undefined;
+    this.run = undefined; this.workoutNow = undefined; this.workout = undefined; this.runWaiting = false; this.runFrom = 0;
     this.sim = undefined;
     this.vehicles = [];
     this.wasBehind = false;

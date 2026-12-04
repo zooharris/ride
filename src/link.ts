@@ -13,6 +13,9 @@ import type { PlannedWorkout, Profile, Workout } from './cycling/engine/types';
 import { zoneTable } from './cycling/engine/zones';
 import { LIBRARY } from './cycling/library/workouts';
 import { native } from './sources/native';
+import { workoutSeconds } from './cycling/engine/workout';
+
+const totalMinutes = (w: Workout) => workoutSeconds(w.blocks) / 60;
 import { combineRemovals, standing, type RideRemoval } from './folderRides';
 
 /** The folder layout this build understands. A folder with a higher number is left unread: "update Antogo Cockpit". */
@@ -31,8 +34,20 @@ export const DEFAULT_DEVICE_NAME = 'Antogo Cockpit on iPhone';
 export interface SentEntry { id: string; at: string; gone?: boolean }
 export interface SentWorkout { id: string; at: string; workout: Workout; basis: 'power' | 'hr' }
 
-interface DeviceDoc { device?: string; deviceName?: string; exportedAt?: string; profile?: Profile; workouts?: Workout[]; planned?: PlannedWorkout[]; tombstones?: Array<{ id: string; at: string }>; sent?: SentEntry[]; ridesRemoved?: RideRemoval[] }
+interface DeviceDoc { device?: string; deviceName?: string; exportedAt?: string; profile?: Profile; workouts?: Workout[]; planned?: PlannedWorkout[]; tombstones?: Array<{ id: string; at: string }>; sent?: SentEntry[]; ridesRemoved?: RideRemoval[]; dayReads?: DayRead[] }
 export interface ComingRide { id: string; date: string; workout: Workout; basis: 'power' | 'hr'; status: PlannedWorkout['status'] }
+/**
+ * The platform's read of a day, if it writes one (asked of the platform on 4 Dec 2026; not yet built there). Read
+ * safely: every part may be missing. The kinds of session are the platform's own (endurance, sweetspot, recovery…).
+ */
+export interface DayRead {
+  date: string; at: string;
+  stance?: string; band?: string; reasons?: string[]; phase?: string;
+  session?: { type: string; minutes: number; progression?: number; reason?: string } | null;
+}
+/** A planned bike ride near today, with what kind of work it is: what the suggestion reads on a day with nothing planned. */
+export interface NearRide { date: string; family: string; minutes: number; status: PlannedWorkout['status'] }
+
 export interface Shared {
   at: number; label: string;
   profile?: Profile;
@@ -46,6 +61,10 @@ export interface Shared {
   devices: string[];
   /** Files listed in the folder that have not arrived on this phone yet. */
   arriving: string[];
+  /** Planned bike rides from seven days back to three days ahead. */
+  near?: NearRide[];
+  /** The platform's latest read of each day it has written one for. */
+  dayReads?: DayRead[];
 }
 
 // Bytes cross to the iPhone's side as base64, as the platform's own app sends them.
@@ -112,7 +131,14 @@ export async function readShared(store: FolderStore, day = today(), me?: string,
   };
   const mine = latest('workouts', docs.map((d) => d.workouts));
   const planned = latest('planned', docs.map((d) => d.planned));
-  const coming: ComingRide[] = [];
+  const coming: ComingRide[] = [], near: NearRide[] = [];
+  const shift = (d: string, n: number) => { const t = new Date(`${d}T12:00:00`); t.setDate(t.getDate() + n); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };
+  const from = shift(day, -7), to = shift(day, 3);
+  for (const p of planned.values()) {
+    if (p.date < from || p.date > to) continue;
+    const w = mine.get(p.workoutId) ?? LIBRARY.find((x) => x.id === p.workoutId);
+    if (w && w.kind === 'ride') near.push({ date: p.date, family: w.family, minutes: Math.round(totalMinutes(w)), status: p.status });
+  }
   for (const p of planned.values()) {
     if (p.date < day) continue;
     // Found among the rider's own first, then in the Library, as the platform does. Bike rides only.
@@ -132,17 +158,24 @@ export async function readShared(store: FolderStore, day = today(), me?: string,
   }
   sent.sort((a, b) => b.at.localeCompare(a.at));
   const removed = standing(combineRemovals([...docs.map((d) => d.ridesRemoved), myRemoved]));
-  return { at: Date.now(), label: await store.label(), profile, coming, sent, removed, devices: docs.map((d) => d.deviceName ?? d.device ?? 'A device'), arriving };
+  // The platform's read of each day: of several copies' reads of one day, the latest written stands.
+  const reads = new Map<string, DayRead>();
+  for (const d of docs) for (const r of Array.isArray(d.dayReads) ? d.dayReads : []) {
+    if (!r || typeof r.date !== 'string' || typeof r.at !== 'string') continue;
+    const was = reads.get(r.date); if (!was || was.at < r.at) reads.set(r.date, r);
+  }
+  return { at: Date.now(), label: await store.label(), profile, coming, sent, removed, near, dayReads: [...reads.values()].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 14), devices: docs.map((d) => d.deviceName ?? d.device ?? 'A device'), arriving };
 }
 
 /** The rider's numbers as Cockpit uses them, taken from the platform's profile. A number the rider left unknown at setup is not taken. */
-export function numbersFrom(p: Profile): { ftp?: number; maxHr?: number; lthr?: number; weightKg?: number; units?: 'imperial' | 'metric'; powerTops?: number[]; hrTops?: number[] } {
+export function numbersFrom(p: Profile): { ftp?: number; maxHr?: number; lthr?: number; weightKg?: number; units?: 'imperial' | 'metric'; powerTops?: number[]; hrTops?: number[]; age?: number } {
   const known = (k: 'ftp' | 'lthr' | 'maxHr' | 'weightKg') => !(p.unsure && k in p.unsure) && p[k] > 0;
   const tops = (basis: 'power' | 'hr') => zoneTable(p, basis).slice(0, -1).map((r) => r.high ?? Infinity);
   return {
     ftp: known('ftp') ? p.ftp : undefined, maxHr: known('maxHr') ? p.maxHr : undefined, lthr: known('lthr') ? p.lthr : undefined, weightKg: known('weightKg') ? p.weightKg : undefined,
     units: p.distUnits ? (p.distUnits === 'mi' ? 'imperial' : 'metric') : p.units,
     powerTops: known('ftp') ? tops('power') : undefined, hrTops: known('lthr') ? tops('hr') : undefined,
+    age: p.birthYear && p.birthYear > 1900 ? new Date().getFullYear() - p.birthYear : undefined,
   };
 }
 

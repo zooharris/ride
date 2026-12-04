@@ -213,7 +213,7 @@ function Card({ s, open }: { s: SensorState; open: () => void }) {
   );
 }
 
-export function Devices({ back }: { back: () => void }) {
+export function Devices({ back, only }: { back: () => void; only?: 'sensors' | 'lights' }) {
   useHub();
   const [at, setAt] = useState<{ on: 'list' | 'add' | 'sets' } | { on: 'device'; id: string }>({ on: 'list' });
   const list = () => setAt({ on: 'list' });
@@ -221,8 +221,24 @@ export function Devices({ back }: { back: () => void }) {
   if (at.on === 'sets') return <LightSets back={list} />;
   if (at.on === 'device') return <Device id={at.id} back={list} />;
   const all = hub.sensors();
-  const sensors = all.filter((s) => !s.kinds.includes('radar') && !s.kinds.includes('light')), others = all.filter((s) => !sensors.includes(s));
   const group = (title: string, items: SensorState[]): ComponentChildren => (items.length ? <><div class="cap pad"><span>{title}</span></div>{items.map((s) => <Card s={s} open={() => setAt({ on: 'device', id: s.id })} />)}</> : null);
+  // Sensors (radar among them) and lights, each on its own page from the Menu; both together otherwise.
+  const isLight = (s: SensorState) => s.kinds.includes('light') && !s.kinds.includes('radar');
+  const sensors = all.filter((s) => !s.kinds.includes('radar') && !s.kinds.includes('light')), others = all.filter((s) => !sensors.includes(s));
+  if (only) {
+    const mine = all.filter((s) => (only === 'lights' ? isLight(s) : !isLight(s)));
+    return (
+      <div class="screen scroll">
+        <Header title={only === 'lights' ? 'Lights' : 'Sensors'} onBack={back} />
+        <BluetoothNotes />
+        {only === 'lights' ? <SetsRow edit={() => setAt({ on: 'sets' })} /> : null}
+        {group(only === 'lights' ? 'Your lights' : 'Your sensors', mine)}
+        {mine.length ? null : <div class="card"><div class="strong">{only === 'lights' ? 'No lights yet' : 'No sensors yet'}</div><div class="mute">{only === 'lights' ? 'Add your Bluetooth lights. Each connects by itself from then on.' : 'Add your power meter, heart rate strap, speed or cadence sensor, or a rear radar. Each connects by itself from then on.'}</div></div>}
+        <div class="grow" />
+        <button class="btn dashed" onClick={() => setAt({ on: 'add' })}>+ Add a {only === 'lights' ? 'light' : 'sensor or radar'}</button>
+      </div>
+    );
+  }
   return (
     <div class="screen scroll">
       <Header title="Devices" onBack={back} />

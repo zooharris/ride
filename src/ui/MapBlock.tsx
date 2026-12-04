@@ -165,7 +165,8 @@ export function MapBlock({ live, settings, track, slow, route, ahead, preview }:
     <div class={`tile map${exploring ? ' exploring' : ''}`}>
       <div class="map-box" ref={box} onTouchStart={exploring ? (e) => e.stopPropagation() : undefined} onTouchMove={exploring ? (e) => e.stopPropagation() : undefined} onTouchEnd={exploring ? (e) => e.stopPropagation() : undefined} />
       {failed ? <div class="map-wait">The map could not be drawn on this device.</div> : !preview && live.lat == null ? <div class="map-wait">Finding where you are…</div> : null}
-      {!preview && ahead?.offRoute ? <div class="map-turn off"><b>Off the route</b><span>{farText(ahead.off, imperial)} away</span></div>
+      {!preview && route && hub.routePhase() === 'toStart' && hub.pointer ? <div class="map-turn start"><b>To the start</b><span>{farText(hub.pointer.dist, imperial)}</span></div>
+        : !preview && route && hub.routePhase() === 'off' ? <div class="map-turn off"><b>Off the route</b><span>{farText(ahead?.off ?? hub.pointer?.dist ?? 0, imperial)} away</span></div>
         : !preview && ahead?.cue && ahead.cueIn != null ? <div class={`map-turn${ahead.cueIn < 150 ? ' near' : ''}`}><TurnArrow kind={ahead.cue.kind} /><b>{farText(ahead.cueIn, imperial)}</b><span>{ahead.cue.text ?? turnWord(ahead.cue.kind)}</span></div> : null}
       <div class="map-zoom">
         <button aria-label="Zoom in" onClick={() => zoom(1)}>+</button>

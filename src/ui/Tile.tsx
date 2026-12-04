@@ -4,6 +4,9 @@ import type { Live } from '../engine/recorder';
 import { ZONE_COLOURS, hrBounds, hrZone, hrZoneColourIndex, powerBounds, powerZone } from '../engine/zones';
 import type { Finish, Settings } from '../settings';
 import { GroupIcon } from './bits';
+import { hub } from '../hub';
+import { TurnArrow, farText, turnWord } from './MapBlock';
+import { sideWords } from '../engine/guide';
 import { Clock, Compass, Speedo, Tilt, ZoneDial } from './gauges';
 import { Bars, Ring, Tape } from './looks';
 
@@ -82,6 +85,8 @@ function Trend({ data, scale, colour }: { data: number[]; scale: number; colour:
 }
 
 /** A label cut to the words that matter, for a tile too narrow for the whole of it. */
+/** On the smallest tiles (three across), the plainest short names, so the label is never cut. */
+const TINY: Record<string, string> = { 'Distance left on the route': 'Distance left', 'Time left on the route': 'Time left', 'Climbing left on the route': 'Climbing left', 'Arrival at the end of the route': 'Arrival', 'Distance to the next turn': 'Next turn in', 'Heart rate': 'HR', Cadence: 'Cad', Distance: 'Dist', Intensity: 'IF', 'Weighted power': 'NP', 'Climbing rate': 'VAM', Climbed: 'Climb', 'Ride time': 'Time', 'Time of day': 'Clock', Gradient: 'Grade', Temperature: 'Temp', 'Power to weight': 'W/kg', Weight: 'Weight' };
 const shorten = (label: string) => label.replace('Lap weighted', 'Lap wtd.').replace(/^Weighted power$/, 'Weighted').replace('Average', 'Avg').replace('Maximum', 'Max').replace(/heart rate/i, 'HR').replace('cadence', 'cad.').replace('% of max', '% max');
 
 export function Tile({ id, look, finish, live, settings, recent, across = 1 }: { id: string | undefined; look: Look | undefined; /** This field's own finish, if it has one. */ finish?: Finish; live: Live; settings: Settings; recent: Recent; /** How many tiles share the row. */ across?: number }) {
@@ -89,15 +94,17 @@ export function Tile({ id, look, finish, live, settings, recent, across = 1 }: {
   const compact = across >= 3;
   const f = field(id);
   if (f.id === 'none') return <div class="tile empty-place"><span>＋</span><small>Choose a field</small></div>;
+  if (f.id === 'rtNext') return <NextTurn live={live} settings={settings} compact={compact} />;
   const v = f.value(live, settings);
   const empty = v == null || Number.isNaN(v);
   const text = empty ? '–' : f.text(v, settings);
-  const label = across >= 3 || (across === 2 && f.label.length > 13) ? shorten(f.label) : f.label;
+  const label = across >= 3 ? (TINY[f.label] ?? shorten(f.label)) : across === 2 && f.label.length > 13 ? (TINY[f.label] ?? shorten(f.label)) : f.label;
   const zone = zoneOf(f, live, settings, v);
   const wanted = look && f.looks.includes(look) ? look : 'number';
   const accent = zone?.[1] ?? 'var(--accent)';
   const unit = f.unit(settings);
-  const right = zone ? `Z${zone[0]}${unit ? ` · ${unit}` : ''}` : unit;
+  // Three across, the zone is shown by the number's colour alone, leaving the room for the label and unit.
+  const right = zone && !compact ? `Z${zone[0]}${unit ? ` · ${unit}` : ''}` : unit;
   // A field without zones fills in the app's own accent colour; with nothing to show yet, the tile stays plain.
   const fill = wanted === 'fill' && !empty;
   const num = (extra = '') => <span class={`num ${extra}${empty ? ' empty' : ''}`} style={{ '--ch': widthOf(text) }}>{text}</span>;
@@ -169,8 +176,37 @@ export function Tile({ id, look, finish, live, settings, recent, across = 1 }: {
   }
   return (
     <div class={`tile fin-${fin}${fill ? ' filled' : ''}${compact ? ' compact' : ''}`} style={{ '--z': accent }}>
-      <div class="tl"><span><GroupIcon family={f.family} size={compact ? 10 : 11} />{label}</span><span class="tu">{bare ? '' : right}</span></div>
+      <div class="tl"><span>{compact ? null : <GroupIcon family={f.family} size={11} />}{label}</span><span class="tu">{bare ? '' : right}</span></div>
       {body}
+    </div>
+  );
+}
+
+/**
+ * The next turn as a field: its arrow, how far, and the road (from the route file) or the turn in words. Before the
+ * route is joined, or off it, the arrow points the way to the start or back to the route, as the turn line does.
+ */
+function NextTurn({ live, settings, compact }: { live: Live; settings: Settings; compact: boolean }) {
+  const imperial = settings.units === 'imperial', a = hub.ahead, phase = hub.routePhase(), p = hub.pointer;
+  let arrow: preact.ComponentChildren = null, far = '–', words = hub.route ? '' : 'No route chosen';
+  let tone = '';
+  if (hub.route && p && (phase === 'toStart' || phase === 'off')) {
+    const rel = live.heading != null ? p.bearing - live.heading : p.bearing;
+    arrow = <svg class="nt-arrow" viewBox="0 0 24 24" style={{ transform: `rotate(${rel}deg)` }} aria-hidden="true"><path d="M12 2l7 18-7-4-7 4z" fill="currentColor" /></svg>;
+    far = farText(p.dist, imperial);
+    words = `${phase === 'off' ? 'Back to the route' : 'To the start'} · ${sideWords(p.bearing, live.heading)}`;
+    tone = phase === 'off' ? ' off' : ' start';
+  } else if (a?.cue && a.cueIn != null) {
+    arrow = <TurnArrow kind={a.cue.kind} size={64} />;
+    far = farText(a.cueIn, imperial);
+    words = (a.cue.text ?? '').trim() || turnWord(a.cue.kind);
+    tone = a.cueIn < 150 ? ' near' : a.cueIn <= 400 ? ' soon' : '';
+  } else if (a) { far = farText(a.left, imperial); words = 'No more turns: to the end of the route'; }
+  return (
+    <div class={`tile next-turn${tone}${compact ? ' compact' : ''}`}>
+      <div class="tl"><span>Next turn</span><span class="tu" /></div>
+      <div class="nt-body">{arrow ? <span class="nt-icon">{arrow}</span> : null}{(() => { const [n, u] = far.split(' '); return <span class="num nt-far" style={{ '--ch': Math.max(2.5, n.length + (u ? 0.9 : 0)) }}>{n}{u ? <small>{u}</small> : null}</span>; })()}</div>
+      {words ? <div class="nt-words">{words}</div> : null}
     </div>
   );
 }

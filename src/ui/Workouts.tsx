@@ -78,6 +78,8 @@ export function FolderCard() {
 
 /** A workout looked over before riding it: its shape, its totals, every step with its target and length, and the choices. */
 export function Preview({ workout, basis: planned, plannedId, when, back, start }: { workout: Workout; basis: Basis; plannedId?: string; when?: string; back: () => void; start: () => void }) {
+  // The steps start folded away: the shape above says most of it, and Ride stays in reach.
+  const [stepsOpen, setStepsOpen] = useState(false);
   const both = workout.bases.includes('power') && workout.bases.includes('hr');
   const [basis, setBasis] = useState<Basis>(planned);
   const [scale, setScale] = useState(1);
@@ -95,7 +97,8 @@ export function Preview({ workout, basis: planned, plannedId, when, back, start 
       <div class="card"><WorkoutBars workout={workout} height={92} /><div class="wk-scale"><span>0</span><span>{lengthText(total / 2)}</span><span>{lengthText(total)}</span></div></div>
       <div class="wk-facts"><div><b>{lengthText(total)}</b><small>riding time</small></div>{hard ? <div><b>{lengthText(hard)}</b><small>of hard work</small></div> : null}<div><b>{stats.tss}</b><small>load</small></div></div>
       <div class="card wk-steps">
-        {rows.map((s) => (
+        <button class="wk-steps-head" aria-expanded={stepsOpen} onClick={() => setStepsOpen(!stepsOpen)}><span>{rows.length} {rows.length === 1 ? 'step' : 'steps'}</span><span class="mute">{stepsOpen ? 'Hide' : 'Show'}</span><i class={`chev ${stepsOpen ? 'up' : 'down'}`} /></button>
+        {stepsOpen && rows.map((s) => (
           <div class="wk-step-row"><i style={{ background: cols[Math.max(0, Math.min(6, s.zone - 1))] }} /><div class="grow"><div class="strong">{s.name}{s.reps ? ` × ${s.reps}` : ''}</div>{s.cadence ? <div class="mute">{s.cadence} rpm</div> : null}</div><div class="wk-step-nums"><b>{band(s)}</b><small>{lengthText(s.seconds)}{s.reps ? ' each' : ''}</small></div></div>
         ))}
       </div>

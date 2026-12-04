@@ -120,11 +120,11 @@ export const TEMPLATES: Array<{ name: string; hint: string; make: () => Block[] 
   { name: 'Map and four', hint: 'Half map · 4 fields', make: () => [map('XL'), f('p3', 'M', 'fill'), f('spd', 'M'), f('hr', 'M'), f('dist', 'M')] },
   { name: 'Map', hint: 'Full map · 3 fields', make: () => [map('FULL'), f('spd', 'S'), f('dist', 'S'), f('movTime', 'S')] },
   { name: 'Map only', hint: 'The map, the whole screen', make: () => [map('FULL')] },
-  { name: 'Route', hint: 'Half map · next turn, arrival, what is left', make: () => [map('XL'), f('rtTurnIn', 'M'), f('rtEta', 'M'), f('rtLeft', 'M'), f('rtTimeLeft', 'M'), f('rtAscLeft', 'M'), f('spd', 'M')] },
+  { name: 'Route', hint: 'Half map · next turn, arrival, what is left', make: () => [map('XL'), f('rtNext', 'M'), f('rtEta', 'M'), f('rtLeft', 'M'), f('rtTimeLeft', 'M'), f('rtAscLeft', 'M'), f('spd', 'M')] },
   { name: 'Climb ahead', hint: 'The climb you are on, or the next one', make: () => [f('clLeft', 'L'), f('clGainLeft', 'L'), f('grade', 'M', 'tilt'), f('rtGrade', 'M'), f('clIn', 'M'), f('p3', 'M', 'zonebar'), f('hr', 'M'), f('vam', 'M')] },
   { name: 'Climbing', hint: 'Gradient, height and effort', make: () => [f('grade', 'XL'), f('asc', 'M'), f('vam', 'M'), f('p3', 'M', 'zonebar'), f('hr', 'M'), f('alt', 'M', 'trend'), f('spd', 'M')] },
   { name: 'Laps', hint: 'This lap against the ride', make: () => [f('lapTime', 'L'), f('lapP', 'M'), f('lapNp', 'M'), f('lapSpd', 'M'), f('lapDist', 'M'), f('lapHr', 'M'), f('lapCad', 'M'), f('lastLapP', 'M'), f('lapN', 'M')] },
-  { name: 'Music', hint: 'Apple Music: the song, the controls, the volume, what comes next', make: () => [{ id: newId(), kind: 'music', size: 'FULL' }] },
+  { name: 'Music', hint: 'Apple Music: the song, the controls, the volume · 2 fields', make: () => [{ id: newId(), kind: 'music', size: 'XL' }, f('clock', 'M'), f('movTime', 'M')] },
   { name: 'Heart rate', hint: 'For rides without a power meter', make: () => [f('hr', 'XL', 'dial'), f('spd', 'M', 'bar'), f('cad', 'M'), f('dist', 'M'), f('movTime', 'M'), f('hrAvg', 'S'), f('hrMax', 'S'), f('asc', 'S')] },
 ];
 /** A layout is the shape of a page: its places, top to bottom, each a size. Fields are moved into it, in order. */

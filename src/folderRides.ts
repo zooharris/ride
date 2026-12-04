@@ -61,20 +61,20 @@ export const localIso = (ms: number) => { const d = new Date(ms); return `${d.ge
 const within = (a: number, b: number) => Math.abs(a - b) <= 0.1 * Math.max(a, b);
 
 /**
- * Whether a removal names this ride. The platform's rule, stricter than its duplicate rule on purpose (a wrong match
- * deletes a different ride): the ride's file name among `files` matches outright; otherwise the same sport, begun
- * within two minutes (the exact start where the entry has one, else its clock time), and lasting within a tenth.
+ * Whether a removal names this ride. The platform's rule (`same` in its src/data/marks.ts, build 424), stricter than
+ * its duplicate rule on purpose, since a wrong match deletes a different ride: the ride's file name among `files`
+ * matches outright; otherwise the same kind, begun within two minutes (the exact start where the entry has one, else
+ * its clock time), and lasting within a tenth, like with like: start to finish against start to finish, time moving
+ * against time moving, or the length the platform counts for a ride (time moving) against the same.
  */
 export function removalMatches(x: RideRemoval, ride: RideRecord & { folder?: string }): boolean {
   if (ride.folder && x.files?.includes(ride.folder)) return true;
-  if (x.sport && x.sport !== 'ride') return false;
+  if (x.sport !== 'ride') return false;
   const began = x.startUtc ? Date.parse(x.startUtc) : x.startTime ? new Date(x.startTime.slice(0, 19)).getTime() : NaN;
   if (!Number.isFinite(began) || Math.abs(began - ride.start) > 120_000) return false;
-  const m = ride.summary;
-  const moving = x.seconds ?? x.movingSeconds;
-  if (moving != null && m.movSecs > 0) return within(moving, m.movSecs);
-  if (x.elapsedSeconds != null && m.secs > 0) return within(x.elapsedSeconds, m.secs);
-  return false;
+  const m = ride.summary, counted = m.movSecs || m.secs;
+  const pairs: Array<[number | undefined, number]> = [[x.elapsedSeconds, m.secs], [x.movingSeconds, m.movSecs], [x.seconds, counted]];
+  return pairs.some(([theirs, mine]) => !!theirs && !!mine && within(theirs, mine));
 }
 
 /** The entry Cockpit writes when the rider deletes, on purpose, a ride that is in the folder. */

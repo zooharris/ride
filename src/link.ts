@@ -117,7 +117,8 @@ export async function readShared(store: FolderStore, day = today(), me?: string,
     if (p.date < day) continue;
     // Found among the rider's own first, then in the Library, as the platform does. Bike rides only.
     const workout = mine.get(p.workoutId) ?? LIBRARY.find((w) => w.id === p.workoutId);
-    if (!workout || workout.kind !== 'ride' || !workout.blocks.length) continue;
+    // A trainer-only workout goes on until the rider cannot: the platform keeps those off bike computers, and so does Cockpit.
+    if (!workout || workout.kind !== 'ride' || workout.trainerOnly || !workout.blocks.length) continue;
     coming.push({ id: p.id, date: p.date, workout, basis: p.basis, status: p.status });
   }
   coming.sort((a, b) => a.date.localeCompare(b.date));
@@ -126,7 +127,7 @@ export async function readShared(store: FolderStore, day = today(), me?: string,
   for (const x of combineSent([...docs.map((d) => d.sent), mySent]).values()) {
     if (x.gone) continue;
     const workout = mine.get(x.id) ?? LIBRARY.find((w) => w.id === x.id);
-    if (!workout || workout.kind !== 'ride' || !workout.blocks.length) continue;
+    if (!workout || workout.kind !== 'ride' || workout.trainerOnly || !workout.blocks.length) continue;
     sent.push({ id: x.id, at: x.at, workout, basis: basisFor(workout) });
   }
   sent.sort((a, b) => b.at.localeCompare(a.at));

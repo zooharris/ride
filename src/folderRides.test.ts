@@ -37,6 +37,14 @@ describe('rides deleted on purpose', () => {
     expect(removalMatches({ ...base, sport: 'run', startUtc: at, seconds: 3600 }, r)).toBe(false);
     expect(removalMatches({ ...base, startTime: localIso(r.start), seconds: 3600 }, r)).toBe(true);
     expect(removalMatches({ ...base, seconds: 3600 }, r)).toBe(false);
+    // An entry that names no kind names no ride, as in the platform.
+    expect(removalMatches({ ...base, sport: undefined, startUtc: at, seconds: 3600 }, r)).toBe(false);
+    // Like with like, any pair agreeing: another recorder's copy of the same ride counts its moving time its own way,
+    // but lasted as long from start to finish.
+    const stops = { ...r, summary: { ...r.summary, secs: 5000, movSecs: 3600 } };
+    expect(removalMatches({ ...base, startUtc: at, seconds: 2800, elapsedSeconds: 5030 }, stops)).toBe(true);
+    expect(removalMatches({ ...base, startUtc: at, seconds: 2800, movingSeconds: 2800, elapsedSeconds: 6000 }, stops)).toBe(false);
+    expect(removalMatches({ ...base, startUtc: at, seconds: 5000 }, stops)).toBe(false);
   });
   it('combine by key, the later standing; one taken back no longer stands', () => {
     const all = combineRemovals([[{ ...base }], [{ ...base, at: '2026-12-04T08:00:00Z', back: true }], [{ ...base, k: 'b2' }]]);

@@ -9,6 +9,7 @@ import { ZONE_COLOURS, hrZoneColourIndex } from '../engine/zones';
 import { hub, isNative } from '../hub';
 import type { Settings, Theme } from '../settings';
 import { holdHandlers } from './bits';
+import { MusicPanel } from './Music';
 import { RADAR, fuseShare } from '../engine/radarMoments';
 import { FieldChooser } from './FieldChooser';
 import { PageView } from './PageView';
@@ -23,7 +24,7 @@ export const TURN_BAND_M = 400;
 export const MIDDLE_BAND = [0.22, 0.82] as const;
 
 type Sheet = 'none' | 'quick' | 'controls' | 'end' | 'discard' | 'devices';
-type Tab = 'status' | 'quick' | 'workout' | 'route';
+type Tab = 'status' | 'quick' | 'workout' | 'route' | 'music';
 const THEMES: Array<[Theme, string]> = [['night', 'Night'], ['day', 'Daylight'], ['black', 'Black']];
 const hoursText = (h: number) => `${Math.floor(h)} h ${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
 
@@ -78,6 +79,13 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
 
   const onScroll = () => { const el = strip.current; if (el && el.clientWidth) setAt(Math.round(el.scrollLeft / el.clientWidth)); };
   const go = (i: number) => strip.current?.scrollTo({ left: i * strip.current.clientWidth, behavior: 'smooth' });
+  // A Di2 button (or any other) asking for the next or previous page; past the last page it comes round to the first.
+  const nudge = hub.pageNudge?.at;
+  useEffect(() => {
+    const n = hub.pageNudge, count = (wk ? 1 : 0) + shown.length;
+    if (!n || Date.now() - n.at > 2000 || count < 2) return;
+    go((at + n.by + count) % count);
+  }, [nudge]);
   const end = async (keep: boolean) => { const r = await hub.endRide(keep); onEnd(keep ? r : undefined); };
 
   const paused = live.state === 'paused';
@@ -159,9 +167,10 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
       {sheet === 'quick' ? (
         <div class="sheet-back top" onClick={closeSheet}>
           <div class="sheet quick" onClick={(e) => e.stopPropagation()}>
-            <div class="ch-head"><div class="tabs">{(['status', 'quick', 'workout', 'route'] as Tab[]).map((t) => <button class={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{t === 'status' ? 'Status' : t === 'quick' ? 'Quick' : t === 'workout' ? 'Workout' : 'Route'}</button>)}</div></div>
+            <div class="ch-head"><div class="tabs">{(['status', 'quick', 'workout', 'route', 'music'] as Tab[]).map((t) => <button class={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{t === 'status' ? 'Status' : t === 'quick' ? 'Quick' : t === 'workout' ? 'Workout' : t === 'route' ? 'Route' : 'Music'}</button>)}</div></div>
             {tab === 'status' ? <StatusTab openDevices={() => setSheet('devices')} /> : null}
             {tab === 'workout' ? <WorkoutTab before={before} pick={() => { closeSheet(); onPick('workouts'); }} /> : null}
+            {tab === 'music' ? <MusicPanel /> : null}
             {tab === 'route' ? <RouteTab before={before} pick={() => { closeSheet(); onPick('routes'); }} /> : null}
             {tab === 'quick' ? <>
             <label class="bright"><span class="sun small" />

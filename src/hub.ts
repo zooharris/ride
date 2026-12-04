@@ -17,6 +17,7 @@ import { HR_LADDER, setOwnZones } from './engine/zones';
 import { DEFAULT_DEVICE_NAME, leaveCheck, newDeviceId, numbersFrom, phoneFolder, readShared, takeOff, writeOwn, type OwnEntries, type Shared } from './link';
 import { clearLive, deleteRide, deleteWorkout, getRide, getRoute, listRides, listWorkouts, saveLive, saveRide, saveRoute, saveWorkout, type StoredWorkout } from './store/db';
 import { extOf, readWorkoutFile } from './files/workoutFiles';
+import { DI2_BUTTONS, DI2_DEFAULT, Di2Decoder, type Di2Job, type Di2Press } from './sources/di2';
 import { loadWeatherFrom, wantsFresh, type Weather } from './weather';
 import { RADAR, startMoments, stepMoments, type Moment, type MomentState } from './engine/radarMoments';
 import { readRideFile } from './files/rideFile';
@@ -223,6 +224,29 @@ export class Hub {
     this.tell();
   }
 
+  // ── Di2 buttons and music ───────────────────────────────────────────────
+
+  private di2s = new Map<string, Di2Decoder>();
+  /** The last Di2 press heard, for the setup page to show that the buttons reach the phone. */
+  di2Heard?: Di2Press & { at: number };
+  /** A page turn asked for by a button: the ride screens follow it. */
+  pageNudge?: { by: 1 | -1; at: number };
+  private di2Press(p: Di2Press): void {
+    this.di2Heard = { ...p, at: Date.now() };
+    const job = (this.settings.di2Jobs ?? {})[`${p.ch}.${p.press}`] ?? DI2_DEFAULT[`${p.ch}.${p.press}`] ?? 'none';
+    this.doJob(job);
+    this.tell();
+  }
+  doJob(job: Di2Job): void {
+    if (job === 'nextPage' || job === 'prevPage') this.pageNudge = { by: job === 'nextPage' ? 1 : -1, at: Date.now() };
+    else if (job === 'playPause') this.music('toggle');
+    else if (job === 'nextSong') this.music('next');
+    else if (job === 'prevSong') this.music('prev');
+    else if (job === 'lap' && this.rec.state === 'recording') this.lap();
+  }
+  /** Steer the Music app: play, pause, toggle, next, prev. */
+  music(what: 'play' | 'pause' | 'toggle' | 'next' | 'prev'): void { if (native) void native.musicDo({ do: what }).catch(() => undefined); }
+
   // ── Weather ─────────────────────────────────────────────────────────────
 
   /** The last weather had, kept between openings; and why the last asking failed, if it did. */
@@ -301,6 +325,13 @@ export class Hub {
           this.radars.set(e.id, r);
           this.setVehicles(r.packet(bytes, e.t));
         }
+        return;
+      }
+      if (e.c === DI2_BUTTONS) {
+        this.linked.add(e.id);
+        const d = this.di2s.get(e.id) ?? new Di2Decoder();
+        this.di2s.set(e.id, d);
+        for (const p of d.packet(bytes)) this.di2Press(p);
         return;
       }
       if (e.c === BATTERY) { if (bytes.length) this.batteries.set(e.id, bytes[0]); this.linked.add(e.id); return; }

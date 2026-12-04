@@ -883,3 +883,33 @@ html body .screen.ride.m-clear { background-size: auto; animation: clearsweep 2s
 .wx-credit img { height: 16px; width: auto; }
 .home-tile.wx .wx-col b { font-size: 18px; }
 .wx-col span { font-size: 12px; }
+
+/* ── Music and Di2 (4 Dec, build 5) ─────────────────────────────────────── */
+.music { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+.music.big { height: 100%; padding: 2px 0; min-height: 0; overflow: hidden; }
+.music-card { background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
+.music-title { font-size: 26px; font-weight: 800; line-height: 1.1; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.music.big .music-title { font-size: 30px; }
+.music-artist { font-size: 19px; font-weight: 600; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.music-prog { height: 8px; border-radius: 4px; background: var(--panel2); margin-top: 8px; overflow: hidden; } .music-prog i { display: block; height: 100%; background: var(--go); border-radius: 4px; }
+.music-times { display: flex; justify-content: space-between; font-family: 'Barlow Semi Condensed', sans-serif; font-size: 16px; font-weight: 700; color: var(--mute); }
+.music-keys { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.music-keys button { width: 84px; height: 84px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel2); color: var(--ink); display: grid; place-items: center; }
+.music-keys button.play { width: 104px; height: 104px; background: linear-gradient(135deg, #FFA04D, #FF8A24); color: #04101f; border: 0; }
+.music-vol { position: relative; height: 60px; border-radius: 18px; border: 1px solid var(--line); background: var(--panel2); overflow: hidden; display: flex; align-items: center; justify-content: space-between; padding: 0 18px; touch-action: none; }
+.music-vol i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #3d64a8, #6fd6ef); }
+.music-vol b, .music-vol span { position: relative; font-size: 20px; font-weight: 800; } .music-vol span { font-family: 'Barlow Semi Condensed', sans-serif; font-size: 26px; }
+.music-next { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 10px 14px; min-height: 0; overflow: hidden; }
+.mn-row { display: flex; align-items: center; gap: 12px; padding: 6px 0; border-top: 1px solid var(--line); }
+.mn-row em { font-style: normal; font-family: 'Barlow Semi Condensed', sans-serif; font-size: 22px; font-weight: 700; color: var(--mute); width: 18px; }
+.mn-row b { display: block; font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .mn-row small { color: var(--mute); font-size: 14px; }
+.music-why { color: var(--mute); font-size: 14px; line-height: 1.35; margin: 0 4px; }
+.music.big .music-choose { margin-top: auto; }
+@media (max-height: 700px) { .music.big .music-keys button { width: 70px; height: 70px; } .music.big .music-keys button.play { width: 88px; height: 88px; } .music.big .mn-row:nth-child(n+3) { display: none; } .music.big .music-title { font-size: 26px; } }
+.check { display: flex; align-items: center; gap: 10px; font-weight: 600; min-height: 44px; }
+.di2-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; border-top: 1px solid var(--line); font-weight: 600; }
+.di2-row select { min-height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); color: var(--ink); padding: 0 10px; font-size: 15px; }
+.di2-heard { padding: 10px 12px; border-radius: 12px; background: var(--panel2); color: var(--mute); font-weight: 600; }
+.di2-heard.on { background: color-mix(in srgb, var(--good) 22%, var(--panel2)); color: var(--ink); }
+.steps { margin: 6px 0 0 18px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.4; }
+.di2 details summary { color: var(--accent); font-weight: 600; min-height: 40px; display: flex; align-items: center; }

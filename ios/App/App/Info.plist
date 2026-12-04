@@ -64,6 +64,8 @@
 		<string>bluetooth-central</string>
 		<string>location</string>
 	</array>
+	<key>NSAppleMusicUsageDescription</key>
+	<string>Antogo Cockpit shows the song playing in Apple Music, plays your playlists, and lets you skip, pause and set the volume while you ride.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Antogo Cockpit uses your location to show the map, measure your speed and distance, and record the route of your ride.</string>
 	<key>NSMotionUsageDescription</key>

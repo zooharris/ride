@@ -7,23 +7,25 @@
  */
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
+import { DI2_DEFAULT, DI2_JOBS, type Di2Job, type Press } from '../sources/di2';
 import { hub, isNative, type SensorState } from '../hub';
 import { suggestMode, type KnownSensor, type LightSet } from '../settings';
 import { LIGHT_BASICS, type LightMode } from '../sources/radar';
 import { Header } from './bits';
 
 const useHub = () => { const [, redraw] = useState(0); useEffect(() => hub.subscribe(() => redraw((n) => n + 1)), []); };
-const KIND_WORD: Record<string, string> = { power: 'Power', hr: 'Heart rate', cadence: 'Cadence', speed: 'Speed', radar: 'Radar', light: 'Light', garmin: 'Garmin' };
+const KIND_WORD: Record<string, string> = { power: 'Power', hr: 'Heart rate', cadence: 'Cadence', speed: 'Speed', radar: 'Radar', light: 'Light', garmin: 'Garmin', di2: 'Di2 buttons (trial)' };
 const ICON: Record<string, [string, string]> = {
   power: ['M13 2L5 14h6l-1 8 8-12h-6z', 'var(--z4)'], hr: ['M12 20s-7-4.4-7-9.6A4 4 0 0 1 12 8a4 4 0 0 1 7 2.4C19 15.6 12 20 12 20z', 'var(--z6)'],
   cadence: ['M12 5a7 7 0 1 0 0 14a7 7 0 1 0 0-14M12 12l5 5', 'var(--accent)'], speed: ['M4 17a8 8 0 1 1 16 0M12 17l4-6', 'var(--accent)'],
   radar: ['M12 20h.01M8.5 16.5a5 5 0 0 1 7 0M5.5 13a9.5 9.5 0 0 1 13 0M2.5 9.5a14 14 0 0 1 19 0', 'var(--good)'],
   light: ['M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z', 'var(--accent)'],
+  di2: ['M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8', 'var(--blue)'],
   other: ['M7 7l10 10-5 5V2l5 5L7 17', 'var(--mute)'],
 };
 const SET_ICON: Record<LightSet['icon'], string> = { day: 'M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2', night: 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z', off: 'M12 3v9M6.5 7a8 8 0 1 0 11 0', own: 'M12 3l2.6 5.6 6 .8-4.4 4.2 1.1 6L12 16.8 6.7 19.6l1.1-6L3.4 9.4l6-.8z' };
 const Ico = ({ d, colour, size = 24 }: { d: string; colour?: string; size?: number }) => <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={colour ?? 'currentColor'} stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style={{ flexShrink: 0 }}><path d={d} /></svg>;
-const mainKind = (kinds: string[]) => ['radar', 'power', 'hr', 'cadence', 'speed', 'light'].find((k) => kinds.includes(k)) ?? 'other';
+const mainKind = (kinds: string[]) => ['radar', 'power', 'hr', 'cadence', 'speed', 'light', 'di2'].find((k) => kinds.includes(k)) ?? 'other';
 function Battery({ pct }: { pct: number }) {
   return <span class="batt"><svg aria-hidden="true" width="24" height="12" viewBox="0 0 24 12"><rect x=".75" y=".75" width="19.5" height="10.5" rx="3" fill="none" stroke="var(--mute)" stroke-width="1.5" /><rect x="2.5" y="2.5" width={(16 * pct) / 100} height="7" rx="1.5" fill={pct > 30 ? 'var(--good)' : pct > 15 ? 'var(--go)' : 'var(--bad)'} /><rect x="21.5" y="3.5" width="2" height="5" rx="1" fill="var(--mute)" /></svg>{pct}%</span>;
 }
@@ -123,6 +125,7 @@ function AddDevice({ back }: { back: () => void }) {
   const groups: Array<[string, (kinds: string[]) => boolean]> = [
     ['Sensors', (k) => k.some((x) => ['power', 'hr', 'cadence', 'speed'].includes(x))],
     ['Radar', (k) => k.includes('radar')],
+    ['Di2 shifters', (k) => k.includes('di2')],
     ['Lights', (k) => k.includes('light') || (k.includes('garmin') && !k.includes('radar'))],
   ];
   const placed = new Set<string>();
@@ -233,6 +236,7 @@ export function Devices({ back, only }: { back: () => void; only?: 'sensors' | '
         <BluetoothNotes />
         {only === 'lights' ? <SetsRow edit={() => setAt({ on: 'sets' })} /> : null}
         {group(only === 'lights' ? 'Your lights' : 'Your sensors', mine)}
+        {only === 'sensors' ? <Di2Card has={mine.some((s) => s.kinds.includes('di2'))} /> : null}
         {mine.length ? null : <div class="card"><div class="strong">{only === 'lights' ? 'No lights yet' : 'No sensors yet'}</div><div class="mute">{only === 'lights' ? 'Add your Bluetooth lights. Each connects by itself from then on.' : 'Add your power meter, heart rate strap, speed or cadence sensor, or a rear radar. Each connects by itself from then on.'}</div></div>}
         <div class="grow" />
         <button class="btn dashed" onClick={() => setAt({ on: 'add' })}>+ Add a {only === 'lights' ? 'light' : 'sensor or radar'}</button>
@@ -246,6 +250,7 @@ export function Devices({ back, only }: { back: () => void; only?: 'sensors' | '
       <SetsRow edit={() => setAt({ on: 'sets' })} />
       {group('Sensors', sensors)}
       {group('Radar and lights', others)}
+      <Di2Card has={sensors.some((s) => s.kinds.includes('di2'))} />
       {all.length ? null : <div class="card"><div class="strong">No devices yet</div><div class="mute">Add your power meter, heart rate strap, radar or lights. Each connects by itself from then on.</div></div>}
       <div class="grow" />
       <button class="btn dashed" onClick={() => setAt({ on: 'add' })}>+ Add a device</button>
@@ -283,6 +288,46 @@ export function RideDevices({ back }: { back: () => void }) {
         <button class="rd-add" aria-label="Add a device" onClick={() => setAdding(true)}>+</button>
       </div>
       {all.length === 0 ? <div class="rd-sub" style={{ textAlign: 'center' }}>No devices yet. Tap + to add one.</div> : null}
+    </div>
+  );
+}
+
+/**
+ * Di2 buttons (a trial, 4 Dec): what each button does, and the last press heard, so the rider can see the buttons
+ * reach the phone. With no Di2 added yet, the steps to set the buttons up in Shimano's E-Tube app.
+ */
+function Di2Card({ has }: { has: boolean }) {
+  const [more, setMore] = useState(false);
+  const jobs = { ...DI2_DEFAULT, ...(hub.settings.di2Jobs ?? {}) };
+  const heard = hub.di2Heard && Date.now() - hub.di2Heard.at < 10000 ? hub.di2Heard : undefined;
+  const set = (key: string, job: Di2Job) => hub.update({ di2Jobs: { ...(hub.settings.di2Jobs ?? {}), [key]: job } });
+  const PRESS: Array<[Press, string]> = [['short', 'Press'], ['long', 'Hold'], ['double', 'Press twice']];
+  const rows = (ch: number) => PRESS.map(([p, word]) => (
+    <label class="di2-row"><span>Channel {ch} · {word}</span>
+      <select value={jobs[`${ch}.${p}`]} onChange={(e) => set(`${ch}.${p}`, (e.target as HTMLSelectElement).value as Di2Job)}>{DI2_JOBS.map(([k, w]) => <option value={k}>{w}</option>)}</select>
+    </label>
+  ));
+  const steps = (
+    <ol class="steps">
+      <li>In Shimano's E-Tube Project Cyclist app, connect to the bike, then Customize, then Switch function settings.</li>
+      <li>Give each spare button you want to use a D-Fly channel (1 to 4) instead of a shifting job, and save it to the bike.</li>
+      <li>Close E-Tube completely: while it is open it holds the bike, and Antogo Cockpit cannot hear the buttons.</li>
+      <li>Press a shifter button to wake the bike, then add it here: "Add a sensor", and it appears under Di2 shifters.</li>
+    </ol>
+  );
+  return (
+    <div class="card di2">
+      <div class="cap"><span>Di2 buttons · trial</span></div>
+      {has ? <>
+        <div class={`di2-heard${heard ? ' on' : ''}`}>{heard ? `Heard: channel ${heard.ch}, ${heard.press === 'short' ? 'press' : heard.press === 'long' ? 'hold' : 'press twice'}` : 'Press a D-Fly button: it shows here when the phone hears it.'}</div>
+        {rows(1)}{rows(2)}
+        {more ? <>{rows(3)}{rows(4)}</> : <button class="btn quiet" onClick={() => setMore(true)}>Channels 3 and 4</button>}
+        <p class="hint">Only buttons set to D-Fly channels in Shimano's E-Tube app reach the phone; shifting is never touched. This is a trial until it has worked on a real ride.</p>
+        <details><summary>Setting the buttons up</summary>{steps}</details>
+      </> : <>
+        <p class="mute">Your Di2 shifter buttons can turn pages, play or pause music, skip songs, or mark a lap. Shimano's 12-speed Di2, and 11-speed Di2 with the EW-WU111 wireless unit.</p>
+        {steps}
+      </>}
     </div>
   );
 }

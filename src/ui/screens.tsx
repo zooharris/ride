@@ -479,6 +479,16 @@ const HELP: Array<[string, string[]]> = [
     'Under the scene is today: the ride Antogo has planned for today, or, with nothing planned, a suggestion. A suggestion comes from Antogo\'s own read of the day when the folder has one; otherwise from Cockpit\'s, which looks at the week either side on the calendar and your recent rides. Its reason is always shown. Swipe it sideways for a workout on your phone that fits. A suggestion is never put on Antogo\'s calendar. It can be turned off under Menu, Settings.',
     'Routes, Workouts and Activities open your lists. Menu holds Settings, My profile, Sensors, Lights, Sound, Screen, Ride profiles, and Help.',
   ]],
+  ['Music', [
+    'Apple Music only. Add the Music page to a ride profile (Ride profiles, a profile, Add a page, Music), or swipe down while riding and choose Music.',
+    'It shows the song playing in the Music app in large type, with back, play or pause, forward, and a wide volume bar: slide along it.',
+    'Apple tells other apps only the song playing. Choose a playlist in Antogo Cockpit and the next songs show as well.',
+  ]],
+  ['Di2 buttons (trial)', [
+    'Shimano 12-speed Di2, and 11-speed Di2 with the EW-WU111 wireless unit. Only buttons set to a D-Fly channel in Shimano\'s E-Tube app reach the phone; shifting is never touched.',
+    'Set up: in E-Tube Project Cyclist, Customize, Switch function settings, give spare buttons D-Fly channels, save, then close E-Tube. Press a shifter button to wake the bike, and add it under Menu, Sensors.',
+    'Each channel can do one job for a press, a hold, and a double press: next or previous page, play or pause, next or previous song, or lap. Under Menu, Sensors, the Di2 card shows each press as the phone hears it.',
+  ]],
   ['Weather', [
     'The scene on Home follows the time of day and the weather where you are, with tonight\'s moon in its phase on a clear night. The line under the greeting says what the sky is doing.',
     'The Weather tile shows the next hours; swipe it for the next days. Tap it for the weather page: now, hour by hour with the chance of rain and the wind, and day by day.',

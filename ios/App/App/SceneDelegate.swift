@@ -5,6 +5,8 @@ import CoreLocation
 import CoreMotion
 import UniformTypeIdentifiers
 import WeatherKit
+import MediaPlayer
+import AVFoundation
 
 /*
  Antogo Cockpit for iPhone (2 Dec 2026). The pages are packed inside the app and run in Apple's own web engine. This file
@@ -141,7 +143,21 @@ public class RideNativePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "screen", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "openedFiles", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "weather", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "musicState", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "musicAllow", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "musicDo", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "musicVolume", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "musicPlaylists", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "musicPlay", returnType: CAPPluginReturnPromise),
     ]
+
+    // Apple Music (4 Dec, build 5): what is playing in the Music app, the controls, the volume, and playlists.
+    @objc func musicState(_ call: CAPPluginCall) { onMain { RideMusic.shared.state(call) } }
+    @objc func musicAllow(_ call: CAPPluginCall) { onMain { RideMusic.shared.allow(call) } }
+    @objc func musicDo(_ call: CAPPluginCall) { onMain { RideMusic.shared.act(call) } }
+    @objc func musicVolume(_ call: CAPPluginCall) { onMain { RideMusic.shared.volume(call) } }
+    @objc func musicPlaylists(_ call: CAPPluginCall) { onMain { RideMusic.shared.playlists(call) } }
+    @objc func musicPlay(_ call: CAPPluginCall) { onMain { RideMusic.shared.play(call) } }
 
     /// The weather where the rider is, from Apple's weather service: now, the next 24 hours, the next 10 days, and the
     /// credit Apple asks to be shown. The pages ask a few times an hour at most and keep the last answer.
@@ -329,7 +345,12 @@ final class RideBluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDeleg
     private static let setupService = CBUUID(string: "6A4E2800-667B-11E3-949A-0800200C9A66")
     /// What a Varia camera light announces; it names none of its services in its announcement.
     private static let garminAdvert = CBUUID(string: "FE1F")
-    private static let services: [CBUUID] = [heartService, powerService, speedService, radarService, lightService, garminAdvert]
+    /// Shimano Di2: the D-Fly service and its button presses (12-speed Di2, and 11-speed with the EW-WU111 wireless unit).
+    /// Shimano publishes nothing; these are as several open projects found them. The Di2 seldom announces the service,
+    /// so it is also known by Shimano's maker number in what it announces, or a name beginning RDR or EWWU.
+    private static let di2Service = CBUUID(string: "000018EF-5348-494D-414E-4F5F424C4500")
+    private static let di2Buttons = CBUUID(string: "00002AC2-5348-494D-414E-4F5F424C4500")
+    private static let services: [CBUUID] = [heartService, powerService, speedService, radarService, lightService, garminAdvert, di2Service]
     private static let infoService = CBUUID(string: "180A")
     /// How many services of a device are still being looked through; when none are, the pages are told it is ready.
     private var pending: [UUID: Int] = [:]
@@ -341,8 +362,9 @@ final class RideBluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDeleg
         radarService: CBUUID(string: "6A4E3203-667B-11E3-949A-0800200C9A66"),
         lightService: CBUUID(string: "71261001-3692-AE93-E711-472BA41689C9"),
         battService: CBUUID(string: "2A19"),
+        di2Service: di2Buttons,
     ]
-    private static let kind: [CBUUID: String] = [heartService: "hr", powerService: "power", speedService: "speed", radarService: "radar", lightService: "light", controlService: "garmin", garminAdvert: "garmin"]
+    private static let kind: [CBUUID: String] = [heartService: "hr", powerService: "power", speedService: "speed", radarService: "radar", lightService: "light", controlService: "garmin", garminAdvert: "garmin", di2Service: "di2"]
     /// Devices being inspected for the device log: everything they offer is listed, read and listened to.
     private var inspecting: Set<UUID> = []
     /// A search for everything nearby, not only the devices known to be sensors.
@@ -414,7 +436,8 @@ final class RideBluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDeleg
                 for p in c.retrieveConnectedPeripherals(withServices: [service]) { self.note(p, name: p.name, services: [service]) }
             }
             // A light may not announce what it offers, so a wide search lists every named device nearby.
-            c.scanForPeripherals(withServices: self.wide ? nil : RideBluetooth.services, options: [CBCentralManagerScanOptionAllowDuplicatesKey: false])
+            // The search is not limited to known services, because a Di2 rarely announces its own; what is listed is sorted below.
+            c.scanForPeripherals(withServices: nil, options: [CBCentralManagerScanOptionAllowDuplicatesKey: false])
             call.resolve()
             self.publish()
         }
@@ -447,8 +470,15 @@ final class RideBluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDeleg
         if let a = advertisementData[CBAdvertisementDataServiceUUIDsKey] as? [CBUUID] { services += a }
         if let a = advertisementData[CBAdvertisementDataOverflowServiceUUIDsKey] as? [CBUUID] { services += a }
         let name = (advertisementData[CBAdvertisementDataLocalNameKey] as? String) ?? peripheral.name
-        // In a wide search, devices with no name and nothing known on offer are left out: there are dozens in any street.
-        if wide, (name ?? "").isEmpty, !services.contains(where: { RideBluetooth.kind[$0] != nil }) { return }
+        // A Shimano Di2: Shimano's maker number (0x044A) in what it announces, or its usual names.
+        let maker = advertisementData[CBAdvertisementDataManufacturerDataKey] as? Data
+        let shimano = (maker.map { $0.count >= 2 && $0[$0.startIndex] == 0x4A && $0[$0.startIndex + 1] == 0x04 } ?? false)
+            || (name ?? "").hasPrefix("RDR") || (name ?? "").hasPrefix("EWWU")
+        if shimano, !services.contains(RideBluetooth.di2Service) { services.append(RideBluetooth.di2Service) }
+        let known = services.contains(where: { RideBluetooth.kind[$0] != nil })
+        // A plain search lists only what the app can use; a wide one also lists every named device (a light may not say
+        // what it offers). Devices with no name and nothing known on offer are always left out: there are dozens in any street.
+        if !known && (!wide || (name ?? "").isEmpty) { return }
         note(peripheral, name: name, services: services)
         publish()
     }
@@ -1009,5 +1039,101 @@ enum AntogoWeather {
         } catch {
             call.reject("weather: \(error.localizedDescription)")
         }
+    }
+}
+
+// MARK: - Apple Music (4 Dec 2026, build 5 of the brief)
+
+/// The Music app's player, seen and steered from Cockpit. Apple tells another app only the song playing, not what comes
+/// after it, so "what's next" is known only for a playlist Cockpit itself started: Cockpit keeps that list and its place.
+final class RideMusic {
+    static let shared = RideMusic()
+    private let player = MPMusicPlayerController.systemMusicPlayer
+    /// The songs of the playlist Cockpit started, in the order they play.
+    private var ours: [MPMediaItem] = []
+    private var artKey: UInt64 = 0
+    private var art: String?
+    /// The system's volume slider, off screen: the only way an app may set the volume.
+    private lazy var slider: UISlider? = {
+        let v = MPVolumeView(frame: CGRect(x: -2000, y: -2000, width: 10, height: 10))
+        UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.windows.first }.first?.addSubview(v)
+        return v.subviews.compactMap { $0 as? UISlider }.first
+    }()
+
+    private func word(_ s: MPMediaLibraryAuthorizationStatus) -> String {
+        switch s { case .authorized: return "allowed"; case .denied: return "denied"; case .restricted: return "restricted"; default: return "notAsked" }
+    }
+
+    func allow(_ call: CAPPluginCall) {
+        MPMediaLibrary.requestAuthorization { s in DispatchQueue.main.async { call.resolve(["allowed": self.word(s)]) } }
+    }
+
+    func state(_ call: CAPPluginCall) {
+        var out: [String: Any] = ["allowed": word(MPMediaLibrary.authorizationStatus()), "volume": AVAudioSession.sharedInstance().outputVolume]
+        out["playing"] = player.playbackState == .playing
+        guard MPMediaLibrary.authorizationStatus() == .authorized, let item = player.nowPlayingItem else { call.resolve(out); return }
+        out["title"] = item.title ?? ""
+        out["artist"] = item.artist ?? ""
+        out["album"] = item.albumTitle ?? ""
+        out["id"] = String(item.persistentID)
+        out["duration"] = item.playbackDuration
+        let t = player.currentPlaybackTime
+        if t.isFinite { out["position"] = t }
+        if item.persistentID != artKey {
+            artKey = item.persistentID
+            art = item.artwork?.image(at: CGSize(width: 160, height: 160))?.jpegData(compressionQuality: 0.7)?.base64EncodedString()
+        }
+        if let a = art { out["art"] = a }
+        // What comes next, when the playlist playing is the one Cockpit started.
+        if !ours.isEmpty, let at = ours.firstIndex(where: { $0.persistentID == item.persistentID }) {
+            out["fromCockpit"] = true
+            out["next"] = ours[(at + 1)..<min(ours.count, at + 4)].map { ["title": $0.title ?? "", "artist": $0.artist ?? ""] }
+        }
+        call.resolve(out)
+    }
+
+    func act(_ call: CAPPluginCall) {
+        switch call.getString("do") ?? "" {
+        case "play": player.play()
+        case "pause": player.pause()
+        case "toggle": if player.playbackState == .playing { player.pause() } else { player.play() }
+        case "next": player.skipToNextItem()
+        case "prev":
+            // As in the Music app: back to the start of the song, unless it has only just begun.
+            if player.currentPlaybackTime > 4 { player.skipToBeginning() } else { player.skipToPreviousItem() }
+        default: break
+        }
+        call.resolve()
+    }
+
+    func volume(_ call: CAPPluginCall) {
+        guard let v = call.getDouble("v") else { call.resolve(); return }
+        slider?.setValue(Float(max(0, min(1, v))), animated: false)
+        slider?.sendActions(for: .valueChanged)
+        call.resolve()
+    }
+
+    func playlists(_ call: CAPPluginCall) {
+        guard MPMediaLibrary.authorizationStatus() == .authorized else { call.resolve(["allowed": word(MPMediaLibrary.authorizationStatus()), "lists": []]); return }
+        let lists = (MPMediaQuery.playlists().collections ?? []).compactMap { c -> [String: Any]? in
+            guard let p = c as? MPMediaPlaylist, p.count > 0 else { return nil }
+            return ["id": String(p.persistentID), "name": p.name ?? "Playlist", "count": p.count]
+        }
+        call.resolve(["allowed": "allowed", "lists": lists])
+    }
+
+    func play(_ call: CAPPluginCall) {
+        guard let raw = call.getString("id"), let pid = UInt64(raw) else { call.reject("No playlist named."); return }
+        let q = MPMediaQuery.playlists()
+        q.addFilterPredicate(MPMediaPropertyPredicate(value: NSNumber(value: pid), forProperty: MPMediaPlaylistPropertyPersistentID))
+        guard let list = q.collections?.first, list.count > 0 else { call.reject("That playlist is not on this phone."); return }
+        var items = list.items
+        // Shuffled here, not by the Music app, so Cockpit knows the order and can show what comes next.
+        if call.getBool("shuffle") ?? false { items.shuffle() }
+        ours = items
+        player.shuffleMode = .off
+        player.setQueue(with: MPMediaItemCollection(items: items))
+        player.play()
+        call.resolve()
     }
 }

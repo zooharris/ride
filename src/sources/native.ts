@@ -42,6 +42,13 @@ export interface RideNative {
   openedFiles(): Promise<{ files: Array<{ name: string; data: string }> }>;
   /** Apple's weather service where the rider is (see src/weather.ts for the shape). */
   weather(o: { lat: number; lon: number }): Promise<unknown>;
+  /** Apple Music: what is playing, the controls, the volume, playlists. */
+  musicState(): Promise<MusicState>;
+  musicAllow(): Promise<{ allowed: string }>;
+  musicDo(o: { do: string }): Promise<void>;
+  musicVolume(o: { v: number }): Promise<void>;
+  musicPlaylists(): Promise<{ allowed: string; lists: Array<{ id: string; name: string; count: number }> }>;
+  musicPlay(o: { id: string; shuffle?: boolean }): Promise<void>;
   device(): Promise<{ battery: number; charging: boolean; /** Test build on the publishing machine only. */ tour?: boolean }>;
   addListener(event: 'btFound', fn: (e: { devices: FoundSensor[] }) => void): unknown;
 }
@@ -55,3 +62,5 @@ export const toBase64 = (bytes: Uint8Array): string => {
   return btoa(s);
 };
 export const fromBase64 = (s: string): Uint8Array => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+
+export interface MusicState { allowed: string; playing: boolean; volume: number; title?: string; artist?: string; album?: string; id?: string; duration?: number; position?: number; art?: string; fromCockpit?: boolean; next?: Array<{ title: string; artist: string }> }

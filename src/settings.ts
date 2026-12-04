@@ -9,7 +9,7 @@ export type Size = 'S' | 'M' | 'L' | 'XL' | 'FULL';
 
 /** How dials and gauges are drawn: plain lines, the live part lit, or a bevelled rim with a shadowed needle. */
 export type Finish = 'flat' | 'glow' | 'depth';
-export interface Block { id: string; kind: 'field' | 'map' | 'chart'; field?: string; look?: Look; size: Size; /** This field's own finish, when it differs from the app's. */ finish?: Finish }
+export interface Block { id: string; kind: 'field' | 'map' | 'chart' | 'music'; field?: string; look?: Look; size: Size; /** This field's own finish, when it differs from the app's. */ finish?: Finish }
 export interface Page { id: string; name: string; blocks: Block[]; /** Kept in the set but skipped while riding. */ hidden?: boolean; /** Fields a change of layout had no place for, kept so that changing back restores them. */ spare?: Block[] }
 /** A named set of pages. The one in use is also held in Settings.pages, where every screen reads it. */
 export interface Profile { id: string; name: string; pages: Page[] }
@@ -46,6 +46,8 @@ export interface Settings {
   radarVoice?: boolean;
   /** How radar shows: the page warms with the countdown and the fuse, or the page warms and the tones sound, with no fuse. */
   radarLook?: 'fuse' | 'color';
+  /** What each Di2 button does, by channel and press ("1.short"); unset ones keep the defaults. */
+  di2Jobs?: Record<string, import('./sources/di2').Di2Job>;
   /** The two swipes have been shown once, on the first ride. */
   swipeHintSeen?: boolean;
   /** Which way is up on the map while riding. */
@@ -117,6 +119,7 @@ export const TEMPLATES: Array<{ name: string; hint: string; make: () => Block[] 
   { name: 'Climb ahead', hint: 'The climb you are on, or the next one', make: () => [f('clLeft', 'L'), f('clGainLeft', 'L'), f('grade', 'M', 'tilt'), f('rtGrade', 'M'), f('clIn', 'M'), f('p3', 'M', 'zonebar'), f('hr', 'M'), f('vam', 'M')] },
   { name: 'Climbing', hint: 'Gradient, height and effort', make: () => [f('grade', 'XL'), f('asc', 'M'), f('vam', 'M'), f('p3', 'M', 'zonebar'), f('hr', 'M'), f('alt', 'M', 'trend'), f('spd', 'M')] },
   { name: 'Laps', hint: 'This lap against the ride', make: () => [f('lapTime', 'L'), f('lapP', 'M'), f('lapNp', 'M'), f('lapSpd', 'M'), f('lapDist', 'M'), f('lapHr', 'M'), f('lapCad', 'M'), f('lastLapP', 'M'), f('lapN', 'M')] },
+  { name: 'Music', hint: 'Apple Music: the song, the controls, the volume, what comes next', make: () => [{ id: newId(), kind: 'music', size: 'FULL' }] },
   { name: 'Heart rate', hint: 'For rides without a power meter', make: () => [f('hr', 'XL', 'dial'), f('spd', 'M', 'bar'), f('cad', 'M'), f('dist', 'M'), f('movTime', 'M'), f('hrAvg', 'S'), f('hrMax', 'S'), f('asc', 'S')] },
 ];
 /** A layout is the shape of a page: its places, top to bottom, each a size. Fields are moved into it, in order. */

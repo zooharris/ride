@@ -351,9 +351,9 @@ export function EditPage({ id, back }: { id: string; back: () => void }) {
         <button class="card tap edit-top" onClick={() => setPicking(true)}><Thumb blocks={page.blocks} /><span><span class="cap"><span>Layout</span></span><b>{current?.name ?? 'Your own'} ›</b></span></button>
         <label class="card edit-top"><span class="grow"><span class="cap"><span>Name</span></span><input class="bare" value={page.name} maxLength={24} aria-label="Page name" onInput={(e) => save({ ...page, name: (e.target as HTMLInputElement).value })} /></span></label>
       </div>
-      <p class="hint centre">Tap any field to change it</p>
+      <p class="hint centre">Press and hold any field to change it</p>
       <div class="edit-stage" style={{ width: `${366 * k}px`, height: `${640 * k}px` }}>
-        <div class="rail-in" style={{ transform: `scale(${k})` }}><PageView page={page} live={sampleLive()} settings={hub.settings} recent={sampleRecent()} track={[]} still chart={sampleChart()} onTap={(b) => { if (page.blocks.find((x) => x.id === b)?.kind === 'field') setChoosing(b); }} /></div>
+        <div class="rail-in" style={{ transform: `scale(${k})` }}><PageView page={page} live={sampleLive()} settings={hub.settings} recent={sampleRecent()} track={[]} still chart={sampleChart()} onHold={(b) => { if (page.blocks.find((x) => x.id === b)?.kind === 'field') setChoosing(b); }} /></div>
       </div>
       {choosing ? <FieldChooser pageId={page.id} blockId={choosing} close={() => setChoosing(undefined)} /> : null}
       {picking ? (
@@ -579,7 +579,7 @@ const HELP: Array<[string, string[]]> = [
   ['Pages, blocks and looks', [
     'A page is made of blocks. A block is a data field, the map, or the chart of the ride so far.',
     'Pages are in Settings. Swipe through them, move one left or right, hide it, copy it or delete it. The strip at the top shows every page in riding order.',
-    'Edit opens a page full size. Tap a field to change it, or change the page\'s layout: your fields move into the new shape in order, and any with no place come back if you change back.',
+    'Edit opens a page full size. Press and hold a field to change it, or change the page\'s layout: your fields move into the new shape in order, and any with no place come back if you change back.',
     'Add a page offers ready-made pages, and empty layouts to fill yourself.',
     'Press and hold a field to change it. Measures are in groups: Power, Heart rate, Speed, Cadence, Distance and time, Climbing, Laps and Other. Lap averages are listed with their own measure as well as under Laps.',
     'Each field also has a look: a number, colour fill, ring, dial, zone dial, speedometer, sliding tape, zone bar, bars, trend line, compass, clock or tilt gauge. A field offers only the looks that suit it.',
@@ -591,7 +591,7 @@ const HELP: Array<[string, string[]]> = [
     'Share the ride file sends a .fit file, which Intervals.icu, Strava, Garmin Connect and TrainingPeaks all read.',
   ]],
   ['The names we use', [
-    'Some bike computers and training apps use the terms Normalized Power®, Intensity Factor® and Training Stress Score®, which are registered trademarks of TrainingPeaks. Antogo uses its own terms for those concepts: Weighted power, Intensity, and Load.',
+    'Some bike computers and training apps use the terms Normalized Power®, Intensity Factor® and Training Stress Score®, which are registered trademarks of TrainingPeaks. Antogo uses its own terms for those concepts: Weighted power (WP for short, where a field is small), Intensity, and Load.',
   ]],
 ];
 

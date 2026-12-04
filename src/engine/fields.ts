@@ -122,7 +122,7 @@ export const FIELDS: FieldDef[] = [
   plain('lapTime', 'Lap time', 'Laps', none, (l) => l.lapSecs, clockText),
   plain('lapDist', 'Lap distance', 'Laps', (s) => (s.units === 'imperial' ? 'mi' : 'km'), (l, s) => l.lapDist * distK(s), dp2),
   { ...power('lapP', 'Lap power', (l) => l.lapP, ['number', 'fill', 'zonebar']), family: 'Laps', also: ['Power'], short: 'Lap average' },
-  { ...power('lapNp', 'Lap weighted power', (l) => l.lapNp, ['number', 'fill']), family: 'Laps', also: ['Power'], short: 'Lap weighted' },
+  { ...power('lapNp', 'Lap weighted power', (l) => l.lapNp, ['number', 'fill']), family: 'Laps', also: ['Power'], short: 'Lap WP' },
   { ...power('lapPMax', 'Lap maximum power', (l) => l.lapPMax, ['number']), family: 'Laps' },
   { ...power('lastLapP', 'Last lap power', (l) => l.lastLapP, ['number', 'fill']), family: 'Laps', also: ['Power'], short: 'Last lap average' },
   { ...heart('lapHr', 'Lap heart rate', (l) => l.lapHr), family: 'Laps', also: ['Heart rate'], short: 'Lap average', looks: ['number', 'fill'] },

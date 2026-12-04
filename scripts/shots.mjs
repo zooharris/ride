@@ -16,7 +16,7 @@ page.on('console', (m) => { if (m.type() === 'error' && !/tile\.openstreetmap|ER
 await page.addInitScript((t) => { if (!localStorage.getItem('antogoRideSettings')) localStorage.setItem('antogoRideSettings', JSON.stringify({ theme: t, ftp: 264, maxHr: 182, welcomed: true, setupDone: true })); }, theme);
 await page.goto('http://localhost:4179/?nosplash');
 const shot = async (name) => { await page.waitForTimeout(400); await page.screenshot({ path: `${out}/${theme}-${name}.png` }); };
-const hold = async (locator) => { const b = await locator.boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up(); };
+const hold = async (locator) => { const b = await locator.boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.waitForTimeout(1000); await page.mouse.up(); };
 await shot('01-home');
 await page.getByRole('button', { name: /^Menu/ }).click();
 await shot('01b-menu');
@@ -67,7 +67,7 @@ await page.getByRole('button', { name: /^Ride profiles/ }).click();
 await shot('12-pages');
 await page.getByRole('button', { name: 'Edit', exact: true }).click();
 await shot('12b-edit');
-await page.locator('.edit-stage .cell').nth(2).click();
+await hold(page.locator('.edit-stage .cell').nth(2));
 await shot('12c-edit-chooser');
 await page.getByRole('button', { name: 'Done' }).last().click();
 await page.getByRole('button', { name: /Layout/ }).click();

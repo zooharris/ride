@@ -69,7 +69,9 @@ export function GroupIcon({ family, size = 22 }: { family: Family; size?: number
 }
 
 /** Calls back when a finger rests on something for about half a second without moving off: the app's "press and hold". */
-export function holdHandlers(onHold: () => void, ms = 480) {
+/** How long a finger must rest on a field before its chooser opens: long enough that a brush or a bump never opens it. */
+export const HOLD_MS = 700;
+export function holdHandlers(onHold: () => void, ms = HOLD_MS) {
   let timer: number | undefined, x = 0, y = 0;
   const stop = () => { if (timer != null) { window.clearTimeout(timer); timer = undefined; } };
   return {

@@ -918,3 +918,11 @@ html body .screen.ride.m-clear { background-size: auto; animation: clearsweep 2s
 .turn-band.start .point-arrow { color: #2EE6A6; } .turn-band.off .point-arrow { color: #fff; }
 button.turn-band { font: inherit; }
 .point-arrow { flex-shrink: 0; transition: transform .4s; }
+.editing-banner { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin: 0 0 6px; padding: 10px 14px; border-radius: 16px; border: 1.5px solid var(--go); background: color-mix(in srgb, var(--go) 12%, var(--panel)); color: var(--ink); text-align: left; flex-shrink: 0; }
+.editing-banner b { font-size: 22px; font-weight: 800; } .editing-banner small { color: var(--mute); font-size: 13px; }
+.hidden-tag { font-style: normal; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--warn); }
+.pick-row.on { border-color: var(--go); }
+.editing-banner { flex-direction: row; align-items: baseline; justify-content: space-between; padding: 8px 14px; gap: 10px; }
+.editing-banner b { font-size: 19px; } .eb-cap { font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--go); }
+.editing-banner small { text-align: right; }
+.screen.pages { overflow-y: auto; }

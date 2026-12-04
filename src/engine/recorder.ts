@@ -43,7 +43,7 @@ export interface Live {
   /** From the route being followed, filled in by the hub (metres, and per cent for the gradient ahead): what is left of it, climbing left, the next turn, the next climb, and what is left of the climb the rider is on. */
   /** From the workout being followed, filled in by the hub: the target's low and high (watts or beats), seconds left in the step and in the workout. */
   wkLow?: number; wkHigh?: number; wkLeft?: number; wkTotalLeft?: number; wkAvg?: number;
-  rtLeft?: number; rtAscLeft?: number; rtTurnIn?: number; rtGrade?: number; clIn?: number; clLeft?: number; clGainLeft?: number;
+  rtLeft?: number; rtAscLeft?: number; /** Time left to the route's end, and the clock time of arriving (minutes past midnight). */ rtTimeLeft?: number; rtEta?: number; rtTurnIn?: number; rtGrade?: number; clIn?: number; clLeft?: number; clGainLeft?: number;
   moving: boolean;
   power?: number; p3?: number; p5?: number; p10?: number; p30?: number; pAvg?: number; pMax?: number; np?: number;
   intensity?: number; pctFtp?: number; pZone?: number; wkg?: number; kj?: number; load?: number;

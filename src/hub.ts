@@ -15,7 +15,7 @@ import { ahead, nearest, type Ahead, type Route } from './engine/route';
 import { WorkoutRun, type WorkoutNow } from './engine/workoutRun';
 import { HR_LADDER, setOwnZones } from './engine/zones';
 import { DEFAULT_DEVICE_NAME, leaveCheck, newDeviceId, numbersFrom, phoneFolder, readShared, takeOff, writeOwn, type OwnEntries, type Shared } from './link';
-import { clearLive, deleteRide, deleteWorkout, getRide, getRoute, listRides, listWorkouts, saveLive, saveRide, saveRoute, saveWorkout, type StoredWorkout } from './store/db';
+import { clearLive, deleteRide, deleteWorkout, getRide, listRides, listWorkouts, saveLive, saveRide, saveRoute, saveWorkout, type StoredWorkout } from './store/db';
 import { extOf, readWorkoutFile } from './files/workoutFiles';
 import { SETUP_DIR, readSetup, setupBody, setupPath, withSetup, type SetupFile } from './setupBackup';
 import { startGuide, stepGuide, type GuideState, type Phase, type Pointer, type Say } from './engine/guide';
@@ -141,6 +141,10 @@ export class Hub {
         else this.guidePhase = g.state.phase;
       }
       const a = this.ahead;
+      // Time left and arrival: at this ride's own moving average once it has one (5 minutes and a kilometre), else at the speed now.
+      const pace = l.movSecs >= 300 && l.dist >= 1000 ? l.dist / l.movSecs : l.spd != null && l.spd >= 2 ? l.spd : undefined;
+      const timeLeft = a && pace ? a.left / pace : undefined;
+      if (timeLeft != null) { const d = new Date(Date.now() + timeLeft * 1000); l = { ...l, rtTimeLeft: timeLeft, rtEta: d.getHours() * 60 + d.getMinutes() }; }
       if (a) l = { ...l, rtLeft: a.left, rtAscLeft: this.route.hasEle ? a.ascentLeft : undefined, rtTurnIn: a.cueIn, rtGrade: a.gradeAhead, clIn: a.climbIn, clLeft: a.climbLeft, clGainLeft: a.climbGainLeft };
     }
     if (this.run && l.state !== 'idle') {
@@ -211,7 +215,8 @@ export class Hub {
       void this.takeOpened();
       document.addEventListener('visibilitychange', () => { if (!document.hidden) void this.takeOpened(); });
       // The route chosen last time is still the route.
-      if (this.settings.routeId) void getRoute(this.settings.routeId).then((r) => { this.route = r; this.tell(); }).catch(() => undefined);
+      // Every ride is a free ride unless a route is chosen for it (Todd, 4 Dec): the last route is not brought back on opening.
+      if (this.settings.routeId) this.update({ routeId: undefined });
       if (!native) { this.location = 'none'; return; }
       native.addListener('btFound', (e) => { this.found = e.devices; this.tell(); });
     }
@@ -789,10 +794,10 @@ export class Hub {
   /** Stop following the workout; the ride carries on. */
   workoutDrop(): void { this.run = undefined; this.workoutNow = undefined; this.runWaiting = false; this.tell(); }
 
-  /** Follow a route on the next ride, or none. The choice is remembered. */
+  /** Follow a route on the next ride, or none. It holds for that one ride: once the ride ends, the next is free again. */
   useRoute(r: Route | undefined): void {
     this.route = r; this.ahead = undefined; this.routeFix = ''; this.guide = startGuide(); this.pointer = undefined; this.guidePhase = undefined;
-    this.update({ routeId: r?.id });
+    this.tell();
   }
 
   /** Tell a held light its mode. Each maker's light is told in its own way. */
@@ -1031,6 +1036,8 @@ export class Hub {
     await clearLive().catch(() => undefined);
     this.practice = false;
     this.run = undefined; this.workoutNow = undefined; this.workout = undefined; this.runWaiting = false; this.runFrom = 0;
+    // A practice ride leaves the route chosen, so the real ride can follow it; a real ride's end frees the next.
+    if (!wasPractice) this.useRoute(undefined); else this.useRoute(this.route);
     this.sim = undefined;
     this.vehicles = [];
     this.moment = startMoments();

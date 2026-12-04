@@ -139,6 +139,8 @@ export const FIELDS: FieldDef[] = [
 
   // From the route being followed. Empty when riding free.
   { ...plain('rtLeft', 'Distance left on the route', 'Route', distU, (l, s) => mul(l.rtLeft, distK(s)), far), short: 'Route: distance left' },
+  { ...plain('rtEta', 'Arrival at the end of the route', 'Route', none, (l) => l.rtEta, (v) => `${Math.floor(v / 60) % 24 % 12 || 12}:${String(Math.floor(v) % 60).padStart(2, '0')}`), short: 'Arrival' },
+  { ...plain('rtTimeLeft', 'Time left on the route', 'Route', none, (l) => l.rtTimeLeft, clockText), short: 'Route: time left' },
   { ...plain('rtAscLeft', 'Climbing left on the route', 'Route', altU, (l, s) => mul(l.rtAscLeft, altK(s))), short: 'Route: climbing left' },
   { ...plain('rtTurnIn', 'Distance to the next turn', 'Route', distU, (l, s) => mul(l.rtTurnIn, distK(s)), far), short: 'Next turn in' },
   { ...plain('rtGrade', 'Gradient of the next 100 m', 'Route', () => '%', (l) => l.rtGrade, dp1), short: 'Gradient ahead' },

@@ -82,7 +82,7 @@ await shot('13-pages-moved');
 await page.getByRole('button', { name: 'Add a page' }).click();
 await shot('14-add-page');
 await page.getByRole('button', { name: 'Cancel' }).click();
-await page.locator('.back.right').click();
+await page.getByRole('button', { name: /^(Profiles|Select Profile)$/ }).click(); if (await page.getByText('New, copy, rename or delete profiles').count()) await page.getByText('New, copy, rename or delete profiles').click();
 await shot('15-profiles');
 await page.getByRole('button', { name: 'Back' }).click();
 await page.getByRole('button', { name: 'Back' }).click();

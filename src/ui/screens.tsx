@@ -242,19 +242,42 @@ export function Pages({ back, profiles, edit }: { back: () => void; profiles: ()
   const remove = () => { if (pages.length > 1) { set(pages.filter((p) => p.id !== page.id)); setConfirming(false); window.setTimeout(() => show(Math.max(0, i - 1)), 30); } };
   const visible = pages.filter((p) => !p.hidden).length;
   // The previews are the real page, drawn at phone size and scaled to leave room for the controls beneath.
-  const k = Math.max(0.34, Math.min(0.56, (window.innerHeight * 0.4) / 640));
+  const k = Math.max(0.3, Math.min(0.56, (window.innerHeight * 0.4 - 56) / 640));
   const left = pages[i - 1], right = pages[i + 1];
   const where = left && right ? `Between ${left.name} and ${right.name}` : left ? `Last, after ${left.name}` : right ? `First, before ${right.name}` : 'Your only page';
-  const profile = hub.settings.profiles.find((p) => p.id === hub.settings.profileId);
+  const { profiles: all, profileId } = hub.settings;
+  const profile = all.find((p) => p.id === profileId);
+  // The profile ridden with is chosen on Home's Ride bar. Editing another one here shows it while it is edited, and the
+  // one ridden with is put back on leaving.
+  if (!editing.ridden) editing.ridden = profileId;
+  const [picking, setPicking] = useState(false);
+  const leave = () => { const r = editing.ridden; editing.ridden = undefined; if (r && r !== hub.settings.profileId && hub.settings.profiles.some((p) => p.id === r)) hub.useProfile(r); back(); };
+  const ridden = all.find((p) => p.id === editing.ridden);
   return (
     <div class="screen pages">
-      <Header title="Pages" onBack={back} right={<button class="back right" onClick={profiles}>{profile?.name ?? 'Profile'} ›</button>} />
+      <Header title="Ride profiles" onBack={leave} right={all.length > 1 ? <button class="btn small" onClick={() => setPicking(true)}>Select Profile</button> : <button class="btn small" onClick={profiles}>Profiles</button>} />
+      <button class="editing-banner" onClick={() => setPicking(true)}>
+        <span><span class="eb-cap">Editing</span> <b>{profile?.name || 'Unnamed'}</b></span>
+        <small>{profile?.id === editing.ridden ? 'The profile you ride with' : `You ride with ${ridden?.name ?? 'another'}`}</small>
+      </button>
+      {picking ? (
+        <div class="sheet-back" onClick={() => setPicking(false)}><div class="sheet" onClick={(e) => e.stopPropagation()}>
+          <h2>Select a profile to edit</h2>
+          <div class="pick-list">{all.map((p) => (
+            <button class={`pick-row${p.id === profileId ? ' on' : ''}`} onClick={() => { hub.useProfile(p.id); setPicking(false); window.setTimeout(() => show(0, false), 30); }}>
+              <span class="grow"><b>{p.name || 'Unnamed'}</b><small>{p.pages.filter((x) => !x.hidden).length} pages{p.pages.some((x) => x.hidden) ? ` · ${p.pages.filter((x) => x.hidden).length} hidden` : ''}{p.id === editing.ridden ? ' · ridden with' : ''}</small></span>
+              {p.id === profileId ? <span class="chip on">Editing</span> : null}
+            </button>
+          ))}</div>
+          <button class="btn" onClick={() => { setPicking(false); profiles(); }}>New, copy, rename or delete profiles ›</button>
+        </div></div>
+      ) : null}
       <div class="card order">
-        <div class="cap"><span>All pages, in riding order</span><span>{visible} shown{visible < pages.length ? ` · ${pages.length - visible} hidden` : ''}</span></div>
+        <div class="cap"><span>Pages in riding order</span><span>{visible} shown{visible < pages.length ? ` · ${pages.length - visible} hidden` : ''}</span></div>
         <div class="order-strip">
           {pages.map((p, n) => (
             <button class={`order-item${n === i ? ' on' : ''}${p.hidden ? ' hidden' : ''}`} onClick={() => show(n)} aria-label={`Page ${n + 1}, ${p.name}`}>
-              <Thumb blocks={p.blocks} /><span>{n + 1} · {p.name}</span>
+              <Thumb blocks={p.blocks} /><span>{n + 1} · {p.name}</span>{p.hidden ? <em class="hidden-tag">Hidden</em> : null}
             </button>
           ))}
           <button class="order-item add" onClick={() => setAdding(true)} aria-label="Add a page"><div class="thumb plus">+</div><span>Add</span></button>
@@ -275,7 +298,7 @@ export function Pages({ back, profiles, edit }: { back: () => void; profiles: ()
       <div class="trio-btn"><button class="btn" disabled={i === 0} onClick={() => move(-1)}>‹ Move left</button><button class="btn go" onClick={() => edit(page.id)}>Edit</button><button class="btn" disabled={i === pages.length - 1} onClick={() => move(1)}>Move right ›</button></div>
       <div class="quad">
         <button class="btn" onClick={() => setNaming(true)}>Rename</button>
-        <button class="btn" disabled={!page.hidden && visible <= 1} onClick={() => set(pages.map((p) => (p.id === page.id ? { ...p, hidden: !p.hidden } : p)))}>{page.hidden ? 'Show' : 'Hide'}</button>
+        <button class="btn" disabled={!page.hidden && visible <= 1} onClick={() => set(pages.map((p) => (p.id === page.id ? { ...p, hidden: !p.hidden } : p)))}>{page.hidden ? 'Show in rides' : 'Hide in rides'}</button>
         <button class="btn" onClick={copy}>Copy</button>
         <button class="btn danger" disabled={pages.length <= 1} onClick={() => setConfirming(true)}>Delete</button>
       </div>
@@ -302,6 +325,9 @@ export function Pages({ back, profiles, edit }: { back: () => void; profiles: ()
     </div>
   );
 }
+
+/** Which profile is ridden with, kept while another is being edited (the editing screens come and go). */
+const editing: { ridden?: string } = {};
 
 // ── Editing one page ────────────────────────────────────────────────────────
 
@@ -374,7 +400,7 @@ export function Profiles({ back }: { back: () => void }) {
               <div class="mute">{shown.length} pages · {shown.slice(0, 3).map((x) => x.name).join(', ')}{shown.length > 3 ? '…' : ''}</div>
               <div class="profile-acts"><button class="link" onClick={() => setNaming(p.id)}>Rename</button><button class="link danger" disabled={profiles.length <= 1} onClick={() => setRemoving(p.id)}>Delete</button></div>
             </div>
-            {on ? <span class="chip on">In use</span> : <button class="btn small" onClick={() => hub.useProfile(p.id)}>Use</button>}
+            {on ? <span class="chip on">Editing</span> : <button class="btn small" onClick={() => hub.useProfile(p.id)}>Edit</button>}
           </div>
         );
       })}
@@ -382,7 +408,7 @@ export function Profiles({ back }: { back: () => void }) {
         <button class="btn go" onClick={() => fresh('New profile', starterPages())}>New profile</button>
         <button class="btn" onClick={() => current && fresh(`${current.name} copy`.slice(0, 20), clone(current.pages))}>Copy “{current?.name}”</button>
       </div>
-      <p class="hint">The profile in use is named on the home screen, above Start ride. With more than one, it can also be changed mid-ride from the quick panel.</p>
+      <p class="hint">The profile you ride with is chosen on Home: swipe the Ride bar. Here you choose which one to edit.</p>
       {removing ? (
         <div class="sheet-back" onClick={() => setRemoving(undefined)}><div class="sheet" onClick={(e) => e.stopPropagation()}>
           <h2>Delete “{profiles.find((p) => p.id === removing)?.name}”?</h2><p>Its pages are removed with it. This cannot be undone.</p>

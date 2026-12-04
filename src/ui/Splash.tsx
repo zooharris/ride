@@ -69,6 +69,7 @@ export function Splash({ done }: { done: () => void }) {
           <linearGradient id="sp-road" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#FF9636" /><stop offset="1" stop-color="#FFC53D" stop-opacity=".2" /></linearGradient>
           <linearGradient id="sp-shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0" /><stop offset="1" stop-color="#000" stop-opacity=".45" /></linearGradient>
           <filter id="sp-glow" filterUnits="userSpaceOnUse" x="-40" y="140" width="470" height="470"><feGaussianBlur stdDeviation="7" /></filter>
+          <filter id="sp-glow2" filterUnits="userSpaceOnUse" x="-60" y="120" width="510" height="510"><feGaussianBlur stdDeviation="16" /></filter>
         </defs>
         <rect width="390" height="620" fill="url(#sp-sky)" />
         {L.stars ? <g class="sp-stars" fill="#dfe8ff" opacity={L.stars}>{STARS.map(([x, y, r]) => <circle cx={x} cy={y} r={r} />)}</g> : null}
@@ -107,8 +108,11 @@ export function Splash({ done }: { done: () => void }) {
         </g>
         <g transform="rotate(135 195 372)">
           <circle cx="195" cy="372" r="150" fill="none" stroke={L.track} stroke-width="3" pathLength="1" stroke-dasharray=".75 1" stroke-linecap="round" />
-          <circle class="sp-sweep" cx="195" cy="372" r="150" fill="none" stroke="url(#sp-ring)" stroke-width="12" pathLength="1" stroke-linecap="round" filter="url(#sp-glow)" opacity=".7" />
+          <circle class="sp-sweep sp-aura" cx="195" cy="372" r="150" fill="none" stroke="url(#sp-ring)" stroke-width="26" pathLength="1" stroke-linecap="round" filter="url(#sp-glow2)" />
+          <circle class="sp-sweep sp-glowring" cx="195" cy="372" r="150" fill="none" stroke="url(#sp-ring)" stroke-width="12" pathLength="1" stroke-linecap="round" filter="url(#sp-glow)" />
           <circle class="sp-sweep" cx="195" cy="372" r="150" fill="none" stroke="url(#sp-ring)" stroke-width="5" pathLength="1" stroke-linecap="round" />
+          <circle class="sp-glint" cx="195" cy="372" r="150" fill="none" stroke="#fff" stroke-width="4" pathLength="1" stroke-linecap="round" filter="url(#sp-glow)" />
+          <circle class="sp-glint" cx="195" cy="372" r="150" fill="none" stroke="#fff" stroke-width="2.5" pathLength="1" stroke-linecap="round" />
         </g>
         <g class="sp-ticks" stroke={L.ticks} stroke-width="1.5" stroke-linecap="round">
           {Array.from({ length: 31 }, (_, i) => { const a = ((135 + i * 9) * Math.PI) / 180, r1 = i % 5 === 0 ? 126 : 132, r2 = 138; return <line x1={195 + r1 * Math.cos(a)} y1={372 + r1 * Math.sin(a)} x2={195 + r2 * Math.cos(a)} y2={372 + r2 * Math.sin(a)} opacity={i % 5 === 0 ? 0.7 : 0.3} />; })}

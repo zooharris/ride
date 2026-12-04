@@ -1,7 +1,7 @@
 /** A page of blocks, laid out to fill the screen exactly: blocks are packed into rows, and rows share the height by weight. */
 import type { Live } from '../engine/recorder';
 import type { Page, Settings } from '../settings';
-import { SPAN, rowWeight, rowsOf } from './layout';
+import { SPAN, rowMinPx, rowWeight, rowsOf } from './layout';
 import { holdHandlers } from './bits';
 import { hub } from '../hub';
 import { MapBlock } from './MapBlock';
@@ -13,7 +13,7 @@ export function PageView({ page, live, settings, recent, track, still, chart, on
   return (
     <div class="page">
       {rows.map((row) => (
-        <div class="row" style={{ flex: `${rowWeight(row)} 1 0` }}>
+        <div class="row" style={{ flex: `${rowWeight(row)} 1 0`, minHeight: row.some((b) => b.kind === 'field') ? `${rowMinPx(row)}px` : undefined }}>
           {row.map((b) => (
             <div class="cell" style={{ flex: `${b.kind === 'field' ? SPAN[b.size] : 6} 1 0` }} key={b.id} {...(onHold ? holdHandlers(() => onHold(b.id)) : {})} onClick={onTap ? () => onTap(b.id) : undefined}>
               {b.kind === 'chart' ? <RideChart data={chart ?? { alt: [], pw: [] }} ftp={settings.ftp} caption={`${(live.dist * (settings.units === 'imperial' ? 1 / 1609.344 : 0.001)).toFixed(1)} ${settings.units === 'imperial' ? 'mi' : 'km'}`} /> : b.kind === 'map'

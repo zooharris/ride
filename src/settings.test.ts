@@ -100,3 +100,17 @@ describe('sunrise and sunset', () => {
     expect(Math.abs(s.set.getTime() - Date.UTC(2026, 11, 2, 21, 47)) / 60000).toBeLessThan(6);
   });
 });
+
+import { SMALLEST_PAGE_PX, fitsSmallest, pageMinPx } from './ui/layout';
+
+describe('the ride screens fit the smallest iPhone', () => {
+  it('every layout, every template and every built-in page fits without scrolling or small text', () => {
+    const shapes = [
+      ...LAYOUTS.map((l) => [l.name, l.places.map(([kind, size], i) => ({ id: `${i}`, kind, size }))] as const),
+      ...TEMPLATES.map((t) => [t.name, t.make()] as const),
+      ...defaults().pages.map((p) => [p.name, p.blocks] as const),
+    ];
+    for (const [name, blocks] of shapes) expect([name, pageMinPx(blocks as never) <= SMALLEST_PAGE_PX]).toEqual([name, true]);
+    expect(fitsSmallest([])).toBe(true);
+  });
+});

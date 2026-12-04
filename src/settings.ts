@@ -42,6 +42,12 @@ export interface Settings {
   recent: string[];
   /** Tones when a vehicle appears behind and when the road clears. */
   radarSound: boolean;
+  /** The spoken warning as a vehicle closes ("Car behind, six seconds"). Off unless the rider turns it on. */
+  radarVoice?: boolean;
+  /** How radar shows: the page warms with the countdown and the fuse, or the page warms and the tones sound, with no fuse. */
+  radarLook?: 'fuse' | 'color';
+  /** The two swipes have been shown once, on the first ride. */
+  swipeHintSeen?: boolean;
   /** Which way is up on the map while riding. */
   mapUp: 'heading' | 'north';
   /** The route chosen for the next ride, if any. */

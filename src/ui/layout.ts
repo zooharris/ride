@@ -21,3 +21,20 @@ export function rowsOf(blocks: Block[]): Block[][] {
 }
 export const rowWeight = (row: Block[]) => Math.max(...row.map((b) => (b.kind === 'field' ? WEIGHT[b.size] : MAP_WEIGHT[b.size])));
 
+
+/**
+ * The ride screens' rules (4 Dec, board 78): no scrolling, and no small text. Every row of fields keeps at least the
+ * height its biggest field needs for numbers of NUMBER_MIN_PX and labels of LABEL_MIN_PX; a map or chart gives way to
+ * them. Every layout must fit the page's height on the smallest iPhone (SE, 667 points tall, with the top line kept
+ * tall for radar): that is checked by the tests, so no layout can hold more fields than fit.
+ */
+export const RIDE_TEXT = { numberMinPx: 40, labelMinPx: 12 } as const;
+export const ROW_MIN_PX: Record<Size, number> = { S: 76, M: 78, L: 90, XL: 112, FULL: 120 };
+export const VISUAL_MIN_PX = 120;
+export const ROW_GAP_PX = 8;
+/** The page's height on the smallest iPhone: 667 less the status strip, the top line kept tall for radar, the page dots and the two grab lines. */
+export const SMALLEST_PAGE_PX = 667 - 20 - 86 - 22 - 2 * 14 - 10;
+export const rowMinPx = (row: Block[]) => Math.max(...row.map((b) => (b.kind === 'field' ? ROW_MIN_PX[b.size] : VISUAL_MIN_PX)));
+/** The height the page's rows need at the least, gaps included. */
+export const pageMinPx = (blocks: Block[]) => { const rows = rowsOf(blocks); return rows.reduce((n, r) => n + rowMinPx(r), 0) + ROW_GAP_PX * Math.max(0, rows.length - 1); };
+export const fitsSmallest = (blocks: Block[]) => pageMinPx(blocks) <= SMALLEST_PAGE_PX;

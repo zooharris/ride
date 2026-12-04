@@ -474,8 +474,11 @@ export function SettingsScreen({ back, setup, part = 'settings' }: { back: () =>
         <div class="cap pad"><span>Workout</span></div>
         {two(s.workoutSound !== false, (v) => hub.update({ workoutSound: v }), 'Tones on', 'Tones off', 'Three ticks before a step ends; a note as the next begins')}
         <div class="cap pad"><span>Radar</span></div>
-        {two(s.radarSound, (v) => hub.update({ radarSound: v }), 'Tones on', 'Tones off', 'When a vehicle appears behind, and when the road clears')}
-        <p class="hint">Spoken directions and warnings come in a later version.</p>
+        {two(s.radarSound, (v) => hub.update({ radarSound: v }), 'Tones on', 'Tones off', 'A soft tone when a vehicle is spotted, a firmer one as it closes, a rising one when the road is clear')}
+        {two(!!s.radarVoice, (v) => hub.update({ radarVoice: v }), 'Voice on', 'Voice off', 'As a vehicle closes: “Car behind, six seconds”')}
+        <div class="cap pad"><span>How radar shows</span></div>
+        {two(s.radarLook !== 'color', (v) => hub.update({ radarLook: v ? 'fuse' : 'color' }), 'The countdown and the fuse', 'Color only', 'The page warms; the top line shows the seconds and a fuse burning down toward now', 'The page warms and the tones sound; the top line stays as it is')}
+        <p class="hint">The radar field and the radar page are still there to add to any profile, as extras.</p>
       </> : null}
     </div>
   );
@@ -501,8 +504,10 @@ const HELP: Array<[string, string[]]> = [
   ]],
   ['During a ride', [
     'Swipe sideways to change page. The dots beneath show where you are.',
-    'Swipe down from the page, or tap the tab at the top, for Status, Quick (brightness, battery saver, touch lock, colours, battery), Workout and Route.',
-    'Swipe up from the "Ride controls" tab, or tap it, for the ride controls: lap, pause, touch lock, rest the screen, and end ride.',
+    'The top line shows the ride\'s time and the clock. There are no buttons on the ride pages: everything is a swipe begun in the middle of the screen.',
+    'Swipe down from the middle (or tap the thin line at the top) for Status, Quick (brightness, battery saver, touch lock, colors, battery), Workout and Route.',
+    'Swipe up from the middle (or tap the thin line at the foot) for Lap, Pause, touch lock, rest the screen, and End ride.',
+    'A map follows you as you ride. Tap Explore to drag and zoom it; it follows you again after 20 seconds untouched, or at once with Follow.',
     'Press and hold any field to change what it shows and how it looks. The ride carries on behind.',
     'A swipe that starts at the very top or bottom edge of the glass belongs to the iPhone. Start on the page itself.',
     'Antogo: if you use the Antogo app with a folder that keeps your devices in step, choose the same folder in Settings under You. Your FTP, zones, heart rates, weight and units then come from Antogo each time Cockpit opens, and your planned bike rides appear under Workout on the opening screen. "Set here" goes back to numbers of your own on this phone; nothing is ever written back to Antogo\'s numbers.',
@@ -515,8 +520,8 @@ const HELP: Array<[string, string[]]> = [
     'On the road a step does not always suit the moment. "Hold step" stops the step\'s clock while the ride keeps recording; it starts again at a tap, or by itself once you hold its target for three seconds. "Step again" begins it afresh and "Skip" moves on. In Settings you can choose whether steps start on the clock, or wait for you. Three ticks sound five seconds before a step ends.',
     'Routes: open Routes from Home and tap "Add a file" for a GPX or TCX file. You can also choose "Open in Antogo Cockpit" from another app (Files, Mail, Safari, Ride with GPS and the like), or put route files in a folder named "routes" inside your Antogo folder: Antogo Cockpit takes each one in once. Tap a route to look it over, then tap Ride. Swipe one left to delete it. The map then shows the route in orange, the next turn and how far it is, and warns when you have left the route. Route readings can be placed on any page: press and hold a field and choose Route. Two ready-made pages, Route and Climb ahead, are in Pages under Add a page.',
     'The map is Antogo\'s own drawing, with cycle paths picked out in green. The button below the zoom buttons chooses whether the way you are heading is up, or north is up.',
-    'With a rear radar connected, a panel shows the seconds until the first vehicle reaches you, how many are behind, and arcs that close in as they approach. Two rising tones mean a vehicle has appeared; one low tone means the road is clear.',
-    'The newest Varia radar can also tell the app each vehicle\'s speed, size and side of the road: the panel\'s arcs then lean to that side, and a large vehicle\'s arc is heavier. Radar readings can be placed on any page too: press and hold a field and choose Radar.',
+    'With a rear radar in use, a car behind is told in four moments. Spotted: the page warms amber, with one soft tone. Closing: the page turns red and the count runs down, with a firmer tone (sharper for a fast car), and if you turn it on a voice: "Car behind, six seconds". Passing: a bright pulse, "Passing, now". Clear behind: a green sweep and a rising tone.',
+    'While a car is behind, the top line shows "Car behind", how far and how many, the seconds until the first reaches you, and the fuse: a line from now to 20 seconds that burns down as it closes. Your fields never move. Under Menu, Sound you can turn the tones and the voice on or off, or choose "Color only" for no fuse. Radar readings can also be placed on any page: press and hold a field and choose Radar.',
     'Devices shows only the devices you have added, each under its own name. Tap a device to rename it, mark it Front or Rear, record a device log, or forget it. "Add a device" searches for sensors, radars and lights the app can use.',
     'Lights: each light shows its own modes as buttons. A light set (Day, Night, Off, or one of your own) holds your choice of mode for each light; one tap sends every connected light its own. Choose the modes under Devices, Edit. While riding, open the Quick panel and tap Devices for large controls on a black screen.',
     'Touch lock ignores every touch, for rain and sweat. Press and hold its bar to unlock.',

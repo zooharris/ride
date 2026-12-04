@@ -17,6 +17,7 @@ import { HR_LADDER, setOwnZones } from './engine/zones';
 import { DEFAULT_DEVICE_NAME, leaveCheck, newDeviceId, numbersFrom, phoneFolder, readShared, takeOff, writeOwn, type OwnEntries, type Shared } from './link';
 import { clearLive, deleteRide, deleteWorkout, getRide, getRoute, listRides, listWorkouts, saveLive, saveRide, saveRoute, saveWorkout, type StoredWorkout } from './store/db';
 import { extOf, readWorkoutFile } from './files/workoutFiles';
+import { RADAR, startMoments, stepMoments, type Moment, type MomentState } from './engine/radarMoments';
 import { readRideFile } from './files/rideFile';
 import { readFit, num as fitNum } from './files/fitRead';
 import { readRoute } from './engine/route';
@@ -83,7 +84,10 @@ export class Hub {
   private remembered = 0;
   /** A trial, for the older Varia radar: what its one changeable setting last read as, by device id. Nobody has published what it is. */
   trial = new Map<string, string>();
-  private wasBehind = false;
+  /** Whether a radar is in use (one added in Sensors, or the practice ride's pretend one): the ride screens keep room for it. */
+  radarInUse(): boolean { return this.practice || this.radars.size + this.fulls.size > 0 || this.settings.sensors.some((s) => (s.kinds ?? []).includes('radar')); }
+  /** Radar's moment: Spotted, Closing, Passing, Clear behind, or nothing. */
+  moment: MomentState = startMoments();
   private audio?: AudioContext;
   charging = false;
   private batteryFrom?: { level: number; at: number };
@@ -234,6 +238,7 @@ export class Hub {
         if (events.length && now - this.remembered > 2000) { this.remembered = now; this.remember(); }
       }
       this.rec.advanceTo(Date.now());
+      if (this.moment.moment !== 'none') this.stepMoment(now);
       this.live = this.reading();
       this.followTrack(now);
       if (this.rec.state !== 'idle' && !this.practice && now - this.lastSave > 30000) {
@@ -320,9 +325,13 @@ export class Hub {
 
   private setVehicles(v: Vehicle[]): void {
     this.vehicles = v;
-    const behind = v.length > 0;
-    if (behind !== this.wasBehind && this.settings.radarSound) this.tone(behind);
-    this.wasBehind = behind;
+    this.stepMoment(Date.now());
+  }
+  /** Which of the four moments it is: worked out with each picture from the radar, and on each look as time passes. */
+  private stepMoment(now: number): void {
+    const r = stepMoments(this.moment, this.vehicles, now);
+    this.moment = r.state;
+    if (r.entered && r.entered !== 'none') this.sayMoment(r.entered);
   }
   /** Plain notes for the workout: each a pitch, one after another. Silent when the phone will not allow sound. */
   private chime(notes: number[], len: number, gap = 0.2): void {
@@ -339,18 +348,32 @@ export class Hub {
     } catch { /* no sound */ }
   }
   /** Two rising notes when a vehicle first appears behind; one low note when the road is clear again. */
-  private tone(arriving: boolean): void {
-    try {
-      const a = (this.audio ??= new AudioContext());
-      void a.resume();
-      const note = (hz: number, at: number, len: number) => {
-        const o = a.createOscillator(), g = a.createGain();
-        o.frequency.value = hz; o.connect(g); g.connect(a.destination);
-        g.gain.setValueAtTime(0.0001, a.currentTime + at); g.gain.exponentialRampToValueAtTime(0.5, a.currentTime + at + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + at + len);
-        o.start(a.currentTime + at); o.stop(a.currentTime + at + len + 0.02);
-      };
-      if (arriving) { note(660, 0, 0.16); note(990, 0.18, 0.22); } else note(330, 0, 0.3);
-    } catch { /* no sound on this device */ }
+  /** The tone and words for each moment: a soft tone when a vehicle is spotted, a firmer one (sharper for a fast one) as it closes, a rising one when the road is clear. */
+  private sayMoment(m: Moment): void {
+    const s = this.settings, first = this.vehicles[0];
+    if (s.radarSound) {
+      try {
+        const a = (this.audio ??= new AudioContext());
+        void a.resume();
+        const note = (hz: number, at: number, len: number, loud = 0.5) => {
+          const o = a.createOscillator(), g = a.createGain();
+          o.frequency.value = hz; o.connect(g); g.connect(a.destination);
+          g.gain.setValueAtTime(0.0001, a.currentTime + at); g.gain.exponentialRampToValueAtTime(loud, a.currentTime + at + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + at + len);
+          o.start(a.currentTime + at); o.stop(a.currentTime + at + len + 0.02);
+        };
+        if (m === 'spotted') note(660, 0, 0.28, 0.25);
+        else if (m === 'closing') { const fast = (first?.closing ?? 0) >= RADAR.fastClosingMs; note(fast ? 1175 : 880, 0, 0.14); note(fast ? 1175 : 880, 0.18, 0.14); if (fast) note(1175, 0.36, 0.14); }
+        else if (m === 'clear') { note(523, 0, 0.14, 0.35); note(659, 0.15, 0.14, 0.35); note(784, 0.3, 0.24, 0.35); }
+      } catch { /* no sound on this device */ }
+    }
+    if (s.radarVoice && m === 'closing' && first) {
+      try {
+        const n = this.vehicles.length, secs = first.eta != null ? Math.max(1, Math.round(first.eta)) : undefined;
+        const words = `${n > 1 ? `${n} cars` : 'Car'} behind${secs ? `, ${secs} ${secs === 1 ? 'second' : 'seconds'}` : ''}`;
+        speechSynthesis.cancel();
+        speechSynthesis.speak(new SpeechSynthesisUtterance(words));
+      } catch { /* no voice on this device */ }
+    }
   }
   // ── Antogo, through the Antogo folder ────────────────────────────
 
@@ -873,7 +896,7 @@ export class Hub {
     this.run = undefined; this.workoutNow = undefined; this.workout = undefined; this.runWaiting = false; this.runFrom = 0;
     this.sim = undefined;
     this.vehicles = [];
-    this.wasBehind = false;
+    this.moment = startMoments();
     // A fresh recorder, so nothing of this ride (or of a practice ride) carries into the next.
     this.rec = new Recorder(this.riderConfig());
     this.tell();

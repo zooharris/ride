@@ -34,6 +34,9 @@ export function TurnArrow({ kind, size = 28 }: { kind: Cue['kind']; size?: numbe
 export const turnWord = (k: Cue['kind']) => ({ left: 'Turn left', right: 'Turn right', 'sharp-left': 'Sharp left', 'sharp-right': 'Sharp right', 'slight-left': 'Bear left', 'slight-right': 'Bear right', 'u-turn': 'Turn around', straight: 'Straight on', note: 'Note' })[k];
 export const farText = (m: number, imperial: boolean) => (imperial ? (m < 300 ? `${Math.round((m * 3.28084) / 50) * 50} ft` : `${(m / 1609.344).toFixed(m < 16000 ? 1 : 0)} mi`) : m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(m < 10000 ? 1 : 0)} km`);
 
+/** How long an explored map waits, untouched, before it follows the rider again. */
+export const EXPLORE_MS = 20000;
+
 const line = (points: Array<[number, number]>, props: Record<string, unknown> = {}) => ({ type: 'Feature' as const, properties: props, geometry: { type: 'LineString' as const, coordinates: points.map(([lat, lon]) => [lon, lat]) } });
 const none = { type: 'FeatureCollection' as const, features: [] };
 
@@ -44,6 +47,10 @@ export function MapBlock({ live, settings, track, slow, route, ahead, preview }:
   const me = useRef<maplibregl.Marker>();
   const ready = useRef(false);
   const [failed, setFailed] = useState(false);
+  // While riding the map follows the rider. "Explore" frees it to be dragged and zoomed; it returns to following on its
+  // own after EXPLORE_MS without a touch, or at once with "Follow".
+  const [exploring, setExploring] = useState(false);
+  const lastTouch = useRef(0);
   const [, redraw] = useState(0);
   const headingUp = settings.mapUp !== 'north' && !preview;
 
@@ -103,10 +110,23 @@ export function MapBlock({ live, settings, track, slow, route, ahead, preview }:
     m.fitBounds(b, { padding: 36, animate: false });
   }, [route?.id, preview, ready.current, track.length]);
 
+  // Exploring: the map takes the finger (and a swipe on it no longer turns the page) until it is left alone a while.
+  useEffect(() => {
+    const m = map.current;
+    if (!m || preview) return;
+    if (!exploring) { m.dragPan.disable(); m.touchZoomRotate.disable(); m.scrollZoom.disable(); return; }
+    m.dragPan.enable(); m.touchZoomRotate.enable(); m.touchZoomRotate.disableRotation(); m.scrollZoom.enable();
+    lastTouch.current = Date.now();
+    const poke = () => { lastTouch.current = Date.now(); };
+    m.on('movestart', poke); m.on('touchstart', poke);
+    const t = window.setInterval(() => { if (Date.now() - lastTouch.current > EXPLORE_MS) setExploring(false); }, 1000);
+    return () => { m.off('movestart', poke); m.off('touchstart', poke); window.clearInterval(t); };
+  }, [exploring]);
+
   // Following the rider.
   useEffect(() => {
     const m = map.current;
-    if (!m || preview || live.lat == null || live.lon == null) return;
+    if (!m || preview || exploring || live.lat == null || live.lon == null) return;
     if (slow && me.current && Date.now() - moved.current < 5000) return;
     moved.current = Date.now();
     const at: [number, number] = [live.lon, live.lat];
@@ -122,19 +142,20 @@ export function MapBlock({ live, settings, track, slow, route, ahead, preview }:
     if (arrow) { arrow.style.transform = `rotate(${(live.heading ?? 0) - turnTo}deg)`; arrow.style.opacity = live.heading == null ? '0' : '1'; }
     // With the heading at the top, the rider sits below the middle so that more of the road ahead shows.
     m.easeTo({ center: at, bearing: turnTo, duration: slow ? 0 : 600, offset: headingUp ? [0, m.getContainer().clientHeight * 0.18] : [0, 0], easing: (t) => t });
-  }, [live.lat, live.lon, live.heading, headingUp]);
+  }, [live.lat, live.lon, live.heading, headingUp, exploring]);
 
   const zoom = (by: number) => map.current?.easeTo({ zoom: map.current.getZoom() + by, duration: 200 });
   const imperial = settings.units === 'imperial';
   return (
-    <div class="tile map">
-      <div class="map-box" ref={box} />
+    <div class={`tile map${exploring ? ' exploring' : ''}`}>
+      <div class="map-box" ref={box} onTouchStart={exploring ? (e) => e.stopPropagation() : undefined} onTouchMove={exploring ? (e) => e.stopPropagation() : undefined} onTouchEnd={exploring ? (e) => e.stopPropagation() : undefined} />
       {failed ? <div class="map-wait">The map could not be drawn on this device.</div> : !preview && live.lat == null ? <div class="map-wait">Finding where you are…</div> : null}
       {!preview && ahead?.offRoute ? <div class="map-turn off"><b>Off the route</b><span>{farText(ahead.off, imperial)} away</span></div>
         : !preview && ahead?.cue && ahead.cueIn != null ? <div class={`map-turn${ahead.cueIn < 150 ? ' near' : ''}`}><TurnArrow kind={ahead.cue.kind} /><b>{farText(ahead.cueIn, imperial)}</b><span>{ahead.cue.text ?? turnWord(ahead.cue.kind)}</span></div> : null}
       <div class="map-zoom">
         <button aria-label="Zoom in" onClick={() => zoom(1)}>+</button>
         <button aria-label="Zoom out" onClick={() => zoom(-1)}>−</button>
+        {preview ? null : <button class={`map-explore${exploring ? ' on' : ''}`} onClick={() => setExploring(!exploring)}>{exploring ? 'Follow' : 'Explore'}</button>}
         {preview ? null : <button aria-label={headingUp ? 'Heading is up. Tap for north up' : 'North is up. Tap for heading up'} class="map-up" onClick={() => hub.update({ mapUp: headingUp ? 'north' : 'heading' })}>{headingUp ? '▲' : 'N'}</button>}
       </div>
     </div>

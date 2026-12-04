@@ -8,7 +8,8 @@ import type { RideRecord } from '../engine/recorder';
 import { ZONE_COLOURS, hrZoneColourIndex } from '../engine/zones';
 import { hub, isNative } from '../hub';
 import type { Settings, Theme } from '../settings';
-import { Logo, holdHandlers } from './bits';
+import { holdHandlers } from './bits';
+import { RADAR, fuseShare } from '../engine/radarMoments';
 import { FieldChooser } from './FieldChooser';
 import { PageView } from './PageView';
 import { RideDevices } from './Devices';
@@ -18,6 +19,8 @@ import { TurnArrow, farText, turnWord } from './MapBlock';
 
 /** A turn this near is shown as a band on any page without a map. */
 export const TURN_BAND_M = 400;
+/** A swipe up or down counts only when it begins between these shares of the screen's height. */
+export const MIDDLE_BAND = [0.22, 0.82] as const;
 
 type Sheet = 'none' | 'quick' | 'controls' | 'end' | 'discard' | 'devices';
 type Tab = 'status' | 'quick' | 'workout' | 'route';
@@ -33,6 +36,14 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
   const [locked, setLocked] = useState(false);
   const [resting, setResting] = useState(false);
   const [dimmed, setDimmed] = useState(false);
+  // The two swipes are shown once, on the first ride, for a few seconds.
+  const [hint, setHint] = useState(false);
+  useEffect(() => {
+    if (hub.rec.state === 'idle' || hub.settings.swipeHintSeen) return;
+    setHint(true); hub.update({ swipeHintSeen: true });
+    const t = window.setTimeout(() => setHint(false), 7000);
+    return () => window.clearTimeout(t);
+  }, [hub.rec.state === 'idle']);
   const strip = useRef<HTMLDivElement>(null);
   const touchedAt = useRef(Date.now());
   const swipe = useRef<{ x: number; y: number; dx: number; dy: number } | undefined>();
@@ -73,11 +84,8 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
   // Before Start: the ride screens of the chosen profile, live, with nothing recorded until Start.
   const before = hub.rec.state === 'idle';
   const profileName = settings.profiles.find((p) => p.id === settings.profileId)?.name ?? 'Road';
-  const status = before ? `Not recording · ${profileName}` : paused ? 'Paused' : live.moving ? 'Recording' : 'Stopped · timer waiting';
-  const now = new Date();
   const zoneCols = settings.theme === 'day' ? ZONE_COLOURS.light : ZONE_COLOURS.dark;
   const glow = live.pZone ? zoneCols[live.pZone - 1] : live.hrZone ? zoneCols[hrZoneColourIndex(live.hrZone)] : 'transparent';
-  const gps = live.gpsAcc == null ? 'none' : live.gpsAcc <= 12 ? 'good' : 'fair';
   const hours = hub.hoursLeft;
 
   // An up or down swipe that starts on the page opens a sheet; sideways is left to the pages. The finger is followed as it
@@ -87,31 +95,26 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
   const swipeEnd = () => {
     const s = swipe.current; swipe.current = undefined;
     if (!s || sheet !== 'none' || choosing || locked) return;
+    // Only a swipe begun in the middle band of the screen counts, so the edges stay iOS's own and a stray brush does nothing.
+    const h = window.innerHeight;
+    if (s.y < h * MIDDLE_BAND[0] || s.y > h * MIDDLE_BAND[1]) return;
     if (Math.abs(s.dy) > 56 && Math.abs(s.dy) > Math.abs(s.dx) * 1.6) { if (s.dy > 0) setSheet('quick'); else if (hub.rec.state !== 'idle') setSheet('controls'); }
   };
   // Vehicles behind, from a rear radar: the one that will arrive first leads.
-  const cars = hub.vehicles;
-  const first = cars[0];
-  const etaText = first?.eta != null ? `${Math.max(1, Math.round(first.eta))} s` : first ? `${Math.round(first.dist * (settings.units === 'imperial' ? 1.0936 : 1))} ${settings.units === 'imperial' ? 'yd' : 'm'}` : '';
-  const urgent = first?.eta != null && first.eta < 5;
+  // Radar: the page warms by the moment (Spotted, Closing, Passing, Clear behind). With a radar in use, the top line is
+  // kept tall for the whole ride, so the countdown and the fuse take its place without moving a field.
+  const moment = hub.moment.moment;
+  const radarReserve = settings.radarLook !== 'color' && hub.radarInUse();
   const toggle = (label: string, hint: string, on: boolean, set: () => void) => (
     <button class={`qp-tile${on ? ' on' : ''}`} role="switch" aria-checked={on} onClick={set}><span class="qp-row"><b>{label}</b><i class="sw" /></span><small>{hint}</small></button>
   );
   const closeSheet = () => setSheet('none');
 
   return (
-    <div class="screen ride" data-theme={saving ? 'black' : undefined} style={{ '--glow': glow }} onPointerDown={touched}>
-      <button class="topbar" aria-label="Open the quick panel" onClick={() => setSheet('quick')}>
-        <Logo height={22} onDark={settings.theme !== 'day'} />
-        <div class={`status ${before ? 'before' : paused ? 'paused' : live.moving ? 'rec' : 'wait'}`}><i />{status}{before ? '' : ` · ${clockText(live.movSecs)}`}</div>
-        <div class="top-right">
-          {saving ? <span class="saver-badge">SAVER</span> : <span>{`${now.getHours() % 12 || 12}:${String(now.getMinutes()).padStart(2, '0')}`}</span>}
-          <span class={`gps ${gps}`}>GPS</span>
-          {hub.battery != null ? <span>{Math.round(hub.battery * 100)}%</span> : null}
-        </div>
-      </button>
+    <div class={`screen ride m-${moment}`} data-theme={saving ? 'black' : undefined} style={{ '--glow': glow }} onPointerDown={touched}>
+      <button class="grab-line top" aria-label="Open the menu: status, quick settings, workout and route" onClick={() => setSheet('quick')}><i /></button>
+      <TopLine before={before} paused={paused} profileName={profileName} reserve={radarReserve} />
       {hub.practice ? <div class="practice-note">Practice ride · pretend sensors · not saved</div> : null}
-      <button class="pull" onClick={() => setSheet('quick')}><i class="chev down" />{before ? 'Sensors, workout and route' : 'Quick panel'}</button>
       {hub.runWaiting && hub.workout ? <div class="wk-wait">{hub.workout.workout.name} begins when you press Lap</div> : null}
       {wk && at === 0 ? null : <WorkoutStrip />}
       <div class="strip" ref={strip} onScroll={onScroll} onTouchStart={swipeStart} onTouchMove={swipeMove} onTouchEnd={swipeEnd} onTouchCancel={swipeEnd}>
@@ -124,27 +127,18 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
         ); })}
       </div>
       {(() => {
-        // The next turn, as a band on whatever page is up, when that page has no map to show it.
-        const a = hub.ahead, page = wk && at === 0 ? undefined : shown[at - lead];
+        // With a route, the next turn has its own line under the pages wherever the page in view has no map. Its place
+        // is kept for the whole ride, so no field moves when a turn comes near; it lights up when the turn does.
+        const page = wk && at === 0 ? undefined : shown[at - lead];
         const hasMap = wk && at === 0 ? !!hub.route : !!page?.blocks.some((b) => b.kind === 'map');
-        if (!hub.route || !a || hasMap) return null;
-        const imperial = settings.units === 'imperial';
+        if (!hub.route || hasMap) return null;
+        const a = hub.ahead, imperial = settings.units === 'imperial';
+        if (!a) return <div class="turn-band quiet" role="status"><b>Route</b><span>{hub.route.name}</span></div>;
         if (a.offRoute) return <div class="turn-band off" role="status"><b>Off the route</b><span>{farText(a.off, imperial)} away</span></div>;
-        if (!a.cue || a.cueIn == null || a.cueIn > TURN_BAND_M) return null;
-        return <div class={`turn-band${a.cueIn < 150 ? ' near' : ''}`} role="status"><TurnArrow kind={a.cue.kind} size={34} /><b>{farText(a.cueIn, imperial)}</b><span>{a.cue.text ?? turnWord(a.cue.kind)}</span></div>;
+        if (!a.cue || a.cueIn == null) return <div class="turn-band quiet" role="status"><b>{farText(a.left, imperial)}</b><span>to the end of the route</span></div>;
+        const near = a.cueIn <= TURN_BAND_M;
+        return <div class={`turn-band${near ? '' : ' quiet'}${a.cueIn < 150 ? ' near' : ''}`} role="status"><TurnArrow kind={a.cue.kind} size={34} /><b>{farText(a.cueIn, imperial)}</b><span>{a.cue.text ?? turnWord(a.cue.kind)}</span></div>;
       })()}
-      {first ? (
-        <div class={`radar${urgent ? ' urgent' : ''}`} role="status" aria-label={`${cars.length} behind`}>
-          <div class="radar-text"><span class="cap"><span>Behind you</span></span><b class="mid">{etaText}</b><small>{first.eta != null ? 'until the first reaches you' : 'behind, speed not yet known'}</small></div>
-          <svg class="radar-arcs" viewBox="0 0 200 100" aria-hidden="true">
-            {[25, 50, 75, 100].map((r) => <path d={`M${100 - r} 100 A${r} ${r} 0 0 1 ${100 + r} 100`} class="ring" />)}
-            {cars.slice(0, 4).map((c) => { const r = Math.max(8, Math.min(100, ((c.eta ?? c.dist / 8) / 12) * 100)); /* With full detail the arc leans to the side the vehicle is on, and a large vehicle's arc is wider and heavier. */ const lean = Math.max(-0.5, Math.min(0.5, (c.side ?? 0) / 6)); const half = c.size === 'large' ? 0.62 : c.size === 'small' ? 0.3 : 0.5; const p = (t: number) => `${100 + r * Math.sin(t)} ${100 - r * Math.cos(t)}`; return <path d={`M${p(lean - half)} A${r} ${r} 0 0 1 ${p(lean + half)}`} class={`car${c.eta != null && c.eta < 5 ? ' near' : ''}${c.size === 'large' ? ' large' : ''}`} />; })}
-            <circle cx="100" cy="98" r="4" class="me-dot" />
-          </svg>
-          <div class="radar-count"><b class="mid">{cars.length}</b><small>{cars.length === 1 ? 'vehicle' : 'vehicles'}</small></div>
-        </div>
-      ) : null}
-      {before ? null : <button class="pull" onClick={() => setSheet('controls')}><i class="chev up" />Ride controls</button>}
       <div class="dots" role="tablist" aria-label="Pages">
         {wk ? <button role="tab" aria-selected={at === 0} aria-label="Workout" class={at === 0 ? 'on' : ''} onClick={() => go(0)} key="workout" /> : null}
         {shown.map((p, j) => <button role="tab" aria-selected={j + lead === at} aria-label={p.name} class={j + lead === at ? 'on' : ''} onClick={() => go(j + lead)} key={p.id} />)}
@@ -158,11 +152,7 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
           </div>
           <div class="before-hint">Swipe down for sensors, workout and route</div>
         </div>
-      ) : <div class="controls">
-        {paused ? <button class="btn" onClick={() => setSheet('end')}>End ride</button> : <button class="btn" onClick={() => hub.lap()}>Lap {live.lapN}</button>}
-        {paused ? <button class="btn go wide" onClick={() => hub.resume()}>Resume</button> : <button class="btn go wide" onClick={() => hub.pause()}>Pause</button>}
-        <button class="btn more" aria-label="Ride controls" onClick={() => setSheet('controls')}>•••</button>
-      </div>}
+      ) : <button class="grab-line bottom" aria-label="Ride controls: lap, pause and end" onClick={() => setSheet('controls')}><i /></button>}
 
       {choosing ? <FieldChooser pageId={choosing.page} blockId={choosing.block} close={() => setChoosing(undefined)} /> : null}
 
@@ -251,7 +241,7 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
       ) : null}
 
       {sheet === 'devices' ? <div class="overlay-screen"><RideDevices back={closeSheet} /></div> : null}
-      {first ? <div class={`radar-glow${urgent ? ' urgent' : ''}`} /> : null}
+      {hint ? <button class="swipe-hint" onClick={() => setHint(false)}><span><i class="chev down" />Swipe down from the middle for the menu</span><span><i class="chev up" />Swipe up from the middle for Lap, Pause and End</span></button> : null}
       {dimmed && !isNative ? <div class="dimmer" /> : null}
       {resting ? <button class="rest" aria-label="Wake the screen" onClick={() => { setResting(false); touched(); }}><span>{clockText(live.movSecs)}</span><small>Recording · tap to wake</small></button> : null}
       {locked ? (
@@ -311,6 +301,59 @@ function RouteTab({ before, pick }: { before: boolean; pick: () => void }) {
       <div class="tb-name">{r ? r.name : 'No route · riding free'}</div>
       {r ? <div class="tb-sub">{(r.length * (u ? 1 / 1609.344 : 0.001)).toFixed(1)} {u ? 'mi' : 'km'}{r.hasEle ? ` · ${Math.round(r.ascent * (u ? 3.28084 : 1)).toLocaleString('en-US')} ${u ? 'ft' : 'm'} up` : ''}{hub.workout ? ` · workout ${lengthOf(workoutSeconds(hub.workout.workout.blocks))}` : ''}</div> : null}
       {before ? <div class="pair"><button class="btn big" onClick={pick}>{r ? 'Change' : 'Choose a route'}</button>{r ? <button class="btn big" onClick={() => hub.useRoute(undefined)}>Clear</button> : null}</div> : <div class="tb-sub">Routes are chosen before Start.</div>}
+    </div>
+  );
+}
+
+// ── The top line: the ride's time and the clock, or radar's countdown and fuse ──
+
+const hm = () => { const d = new Date(); return `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`; };
+
+/**
+ * The line at the top of the ride screens. Before Start: "Not recording" and the profile. Riding: the ride's time and
+ * the clock, in large figures. While a vehicle is behind (with the fuse chosen): "CAR BEHIND", how far and how many,
+ * the seconds until the first arrives in very large figures, and the fuse burning down toward "now". With a radar in
+ * use the line keeps the fuse's height all ride, so nothing below it moves.
+ */
+function TopLine({ before, paused, profileName, reserve }: { before: boolean; paused: boolean; profileName: string; reserve: boolean }) {
+  const live = hub.live, m = hub.moment.moment, cars = hub.vehicles, first = cars[0], imperial = hub.settings.units === 'imperial';
+  const far = (d: number) => (imperial ? `${Math.round((d * 3.28084) / 10) * 10} ft` : `${Math.round(d / 5) * 5} m`);
+  const many = (n: number) => `${n} ${n === 1 ? 'car' : 'cars'}`;
+  const showRadar = reserve && (m === 'spotted' || m === 'closing' || m === 'passing');
+  if (showRadar) {
+    const passing = m === 'passing' || !first;
+    const secs = first?.eta != null ? Math.max(1, Math.round(first.eta)) : undefined;
+    const share = passing ? 0 : fuseShare(first?.eta);
+    return (
+      <div class={`topline tall radar-line ${m}`} role="status" aria-live="assertive">
+        <div class="tl-row">
+          <div class="tl-words"><b>{passing ? 'Passing' : 'Car behind'}</b><span>{passing ? (cars.length ? `${many(cars.length)} still behind` : 'hold your line') : `${far(Math.min(...cars.map((c) => c.dist)))} · ${many(cars.length)}`}</span></div>
+          <b class="tl-secs">{passing ? 'NOW' : secs != null ? <>{secs}<small>s</small></> : far(first!.dist)}</b>
+        </div>
+        <Fuse share={share} lit />
+      </div>
+    );
+  }
+  const clear = reserve && m === 'clear';
+  return (
+    <div class={`topline${reserve ? ' tall' : ''}${clear ? ' radar-line clear' : ''}`}>
+      <div class="tl-row">
+        {before ? <div class="tl-state"><i class="dot before" />Not recording · {profileName}</div>
+          : <div class="tl-time"><i class={`dot ${paused ? 'paused' : live.moving ? 'rec' : 'wait'}`} />{paused ? <span class="tl-paused">Paused</span> : null}<b>{clockText(live.movSecs)}</b></div>}
+        {clear ? <div class="tl-clear"><b>Clear behind</b><svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5" /></svg></div> : <b class="tl-clock">{hm()}</b>}
+      </div>
+      {reserve ? <Fuse share={1} /> : null}
+    </div>
+  );
+}
+
+/** The fuse: a line on a scale from "now" to RADAR.scaleS seconds that burns down toward "now", with a spark at its end. */
+function Fuse({ share, lit }: { share: number; lit?: boolean }) {
+  const ticks = [0.25, 0.5, 0.75];
+  return (
+    <div class={`fuse${lit ? ' lit' : ''}`} aria-hidden="true">
+      <div class="fuse-track">{ticks.map((t) => <i class="tick" style={{ left: `${t * 100}%` }} />)}{lit ? <><i class="burn" style={{ width: `${share * 100}%` }} /><i class="spark" style={{ left: `${share * 100}%` }} /></> : null}</div>
+      <div class="fuse-scale"><span>Now</span>{ticks.map((t) => <span>{Math.round(t * RADAR.scaleS)} s</span>)}<span>{RADAR.scaleS} s</span></div>
     </div>
   );
 }

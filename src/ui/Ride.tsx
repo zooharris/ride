@@ -14,6 +14,10 @@ import { PageView } from './PageView';
 import { RideDevices } from './Devices';
 import { WorkoutPage, WorkoutStrip } from './Workouts';
 import { workoutSeconds } from '../cycling/engine/workout';
+import { TurnArrow, farText, turnWord } from './MapBlock';
+
+/** A turn this near is shown as a band on any page without a map. */
+export const TURN_BAND_M = 400;
 
 type Sheet = 'none' | 'quick' | 'controls' | 'end' | 'discard' | 'devices';
 type Tab = 'status' | 'quick' | 'workout' | 'route';
@@ -119,6 +123,16 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
           </div>
         ); })}
       </div>
+      {(() => {
+        // The next turn, as a band on whatever page is up, when that page has no map to show it.
+        const a = hub.ahead, page = wk && at === 0 ? undefined : shown[at - lead];
+        const hasMap = wk && at === 0 ? !!hub.route : !!page?.blocks.some((b) => b.kind === 'map');
+        if (!hub.route || !a || hasMap) return null;
+        const imperial = settings.units === 'imperial';
+        if (a.offRoute) return <div class="turn-band off" role="status"><b>Off the route</b><span>{farText(a.off, imperial)} away</span></div>;
+        if (!a.cue || a.cueIn == null || a.cueIn > TURN_BAND_M) return null;
+        return <div class={`turn-band${a.cueIn < 150 ? ' near' : ''}`} role="status"><TurnArrow kind={a.cue.kind} size={34} /><b>{farText(a.cueIn, imperial)}</b><span>{a.cue.text ?? turnWord(a.cue.kind)}</span></div>;
+      })()}
       {first ? (
         <div class={`radar${urgent ? ' urgent' : ''}`} role="status" aria-label={`${cars.length} behind`}>
           <div class="radar-text"><span class="cap"><span>Behind you</span></span><b class="mid">{etaText}</b><small>{first.eta != null ? 'until the first reaches you' : 'behind, speed not yet known'}</small></div>

@@ -30,11 +30,41 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window = UIWindow(windowScene: windowScene)
         window?.rootViewController = RideBridgeViewController()
         window?.makeKeyAndVisible()
+        OpenedFiles.take(connectionOptions.urlContexts)
         SceneDelegateProxy.shared.scene(scene, willConnectTo: session, options: connectionOptions)
     }
 
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+        OpenedFiles.take(URLContexts)
         SceneDelegateProxy.shared.scene(scene, openURLContexts: URLContexts)
+    }
+}
+
+/// Files another app handed to Antogo Cockpit ("Open in Antogo Cockpit": a route, a workout or a ride). Each is read at
+/// once and held here until the pages ask for it; iOS's own copy in the app's Inbox is then removed.
+enum OpenedFiles {
+    private static var pending: [[String: String]] = []
+    private static let limit = 40 * 1024 * 1024
+
+    static func take(_ contexts: Set<UIOpenURLContext>) {
+        for c in contexts {
+            let url = c.url
+            guard url.isFileURL else { continue }
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            var data: Data?
+            var coordError: NSError?
+            NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &coordError) { u in data = try? Data(contentsOf: u) }
+            guard let bytes = data, bytes.count > 0, bytes.count <= limit else { continue }
+            pending.append(["name": url.lastPathComponent, "data": bytes.base64EncodedString()])
+            if url.path.contains("/Inbox/") { try? FileManager.default.removeItem(at: url) }
+        }
+    }
+
+    static func drain() -> [[String: String]] {
+        let out = pending
+        pending = []
+        return out
     }
 }
 
@@ -108,7 +138,13 @@ public class RideNativePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "share", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "device", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "screen", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "openedFiles", returnType: CAPPluginReturnPromise),
     ]
+
+    /// The files handed over by other apps since the pages last asked, each given once.
+    @objc func openedFiles(_ call: CAPPluginCall) {
+        onMain { call.resolve(["files": OpenedFiles.drain()]) }
+    }
 
     /// The brightness the iPhone had before the app changed it, so it can be handed back.
     private var brightnessBefore: CGFloat?

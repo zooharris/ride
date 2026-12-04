@@ -1,13 +1,14 @@
 /** Rides kept on this phone, in the browser's own database. One entry per ride, and one for a ride still being recorded. */
 import type { RideRecord } from '../engine/recorder';
 import type { Route } from '../engine/route';
+import type { Basis, Workout } from '../cycling/engine/types';
 
-const NAME = 'antogo-ride', STORE = 'rides', ROUTES = 'routes', LIVE = 'live';
+const NAME = 'antogo-ride', STORE = 'rides', ROUTES = 'routes', WORKOUTS = 'workouts', LIVE = 'live';
 
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(NAME, 2);
-    req.onupgradeneeded = () => { for (const name of [STORE, ROUTES]) if (!req.result.objectStoreNames.contains(name)) req.result.createObjectStore(name, { keyPath: 'id' }); };
+    const req = indexedDB.open(NAME, 3);
+    req.onupgradeneeded = () => { for (const name of [STORE, ROUTES, WORKOUTS]) if (!req.result.objectStoreNames.contains(name)) req.result.createObjectStore(name, { keyPath: 'id' }); };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });
@@ -48,4 +49,12 @@ export const deleteRoute = (id: string) => run('readwrite', (s) => s.delete(id),
 export const getRoute = (id: string) => run<Route | undefined>('readonly', (s) => s.get(id), ROUTES);
 export async function listRoutes(): Promise<Route[]> {
   return (await run<Route[]>('readonly', (s) => s.getAll(), ROUTES)).sort((a, b) => b.added - a.added);
+}
+
+/** A workout brought in as a file (.zwo, .erg, .mrc, .fit): kept on this phone until the rider deletes it. */
+export interface StoredWorkout { id: string; added: number; fileName: string; workout: Workout; basis: Basis; notes?: string[] }
+export const saveWorkout = (w: StoredWorkout) => run('readwrite', (s) => s.put(w), WORKOUTS);
+export const deleteWorkout = (id: string) => run('readwrite', (s) => s.delete(id), WORKOUTS);
+export async function listWorkouts(): Promise<StoredWorkout[]> {
+  return (await run<StoredWorkout[]>('readonly', (s) => s.getAll(), WORKOUTS)).sort((a, b) => b.added - a.added);
 }

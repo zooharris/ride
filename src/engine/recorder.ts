@@ -313,6 +313,10 @@ export interface RideRecord {
   toAntogo?: boolean;
   /** The ride's file name in the Antogo folder, once it is there. Written once; never rewritten. */
   folder?: string;
+  /** The workout followed and the route ridden, by name, when there were any. */
+  workout?: string; route?: string;
+  /** Brought in as a file rather than recorded on this phone. */
+  from?: 'file';
 }
 
 export function summarise(rec: Recorder): RideSummary {

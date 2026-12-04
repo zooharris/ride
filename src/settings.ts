@@ -75,6 +75,8 @@ export interface Settings {
   ridesRemovedMine?: RideRemoval[];
   /** Deletions from Antogo the rider chose not to follow here, by their keys, so they are not asked about again. */
   removalsKept?: string[];
+  /** Route files already taken from the routes place in the Antogo folder ("name|size"), so one deleted here is not brought back. */
+  routesTaken?: string[];
   /** The set last chosen, until a light is changed by itself. */
   lightSet?: string;
   /** Whether the rider has been through the first-run questions. */

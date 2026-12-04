@@ -38,6 +38,8 @@ export interface RideNative {
   drain(): Promise<{ events: NativeEvent[]; now: number }>;
   share(o: { files: Array<{ name: string; data: string }> }): Promise<{ completed: boolean }>;
   screen(o: { brightness?: number; holdEdges?: boolean }): Promise<{ brightness: number }>;
+  /** Files another app handed to Antogo Cockpit ("Open in Antogo Cockpit"), each once: name and bytes as base64. */
+  openedFiles(): Promise<{ files: Array<{ name: string; data: string }> }>;
   device(): Promise<{ battery: number; charging: boolean; /** Test build on the publishing machine only. */ tour?: boolean }>;
   addListener(event: 'btFound', fn: (e: { devices: FoundSensor[] }) => void): unknown;
 }

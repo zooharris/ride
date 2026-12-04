@@ -10,7 +10,7 @@ import type { Route } from '../engine/route';
 import type { Workout } from '../cycling/engine/types';
 import { workoutSeconds } from '../cycling/engine/workout';
 import { suggestToday, type SuggestCard } from '../engine/suggest';
-import { Header, Logo, NumberField, dateText, timeText } from './bits';
+import { Header, Logo, NumberField, dateText } from './bits';
 import { FieldChooser } from './FieldChooser';
 import { rowWeight, rowsOf } from './layout';
 import { PageView } from './PageView';
@@ -411,26 +411,6 @@ export function Profiles({ back }: { back: () => void }) {
   );
 }
 
-// ── Past rides ──────────────────────────────────────────────────────────────
-
-export function History({ back, open }: { back: () => void; open: (r: RideRecord) => void }) {
-  const [rides, setRides] = useState<RideRecord[] | undefined>();
-  useEffect(() => { void listRides().then(setRides).catch(() => setRides([])); }, []);
-  const u = hub.settings.units === 'imperial';
-  return (
-    <div class="screen scroll">
-      <Header title="Activities" onBack={back} />
-      {rides == null ? null : rides.length === 0 ? <div class="note">No rides yet. Your rides are kept here, on this phone, after you end them.</div> : rides.map((r) => (
-        <button class="card tap line" onClick={() => open(r)}>
-          <div class="grow"><div class="strong">{dateText(r.start)}</div><div class="mute">{timeText(r.start)} · {clockText(r.summary.movSecs)}{r.folder ? ' · in Antogo' : r.toAntogo && hub.settings.folder ? ' · going to Antogo' : ''}</div></div>
-          <div class="reading">{(u ? r.summary.dist / 1609.344 : r.summary.dist / 1000).toFixed(1)} {u ? 'mi' : 'km'}</div>
-          {r.summary.pAvg != null ? <div class="reading">{Math.round(r.summary.pAvg)} W</div> : null}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 // ── Settings ────────────────────────────────────────────────────────────────
 
 const THEMES: Array<[Theme, string, string]> = [['night', 'Antogo Night', 'Deep navy'], ['day', 'Daylight', 'White, for direct sun'], ['black', 'Black', 'Deepest contrast']];
@@ -530,10 +510,10 @@ const HELP: Array<[string, string[]]> = [
     'In the Antogo app\'s list of devices this phone is shown by the name you give it under Settings, You.',
     'Rides go to Antogo by themselves: when you end and save a ride, it is kept on this phone and its file is put in your Antogo folder, once, as soon as the folder can be reached. Every copy of Antogo then takes it in, and matches it to the session planned for that day. A ride\'s page says "In Antogo" once it is there. Rides saved before this version can be sent from their page with "Send this ride to Antogo".',
     'Deleting a ride that is in Antogo deletes it in Antogo too, on all your devices; and a ride deleted in Antogo is deleted here too. If more than five go at once, Cockpit asks first. A practice ride never goes to Antogo.',
-    'Workouts: open Workouts from Home, then "Look it over" on a planned ride. You see its shape, its riding time and load, and every step with its target and length; choose power or heart rate, set the intensity, and tap Ride.',
+    'Workouts: open Workouts from Home. It lists the rides on your Antogo calendar, the workouts sent from Antogo, and workout files you added (.zwo, .erg, .mrc or .fit). Search, or use the chips to show one kind. Tap a workout for its shape, its riding time and load, and every step with its target and length; choose power or heart rate, set the intensity, add a route to follow if you like, and tap Ride. Swipe a workout left to take it off the list (a sent one goes off the list in Antogo too) or to delete a file; a calendar workout is changed in Antogo.',
     'While riding a workout, its own page comes first. It shows the step and the time left in it, your power or heart rate against the target, what comes next, the whole workout with a marker for where you are, and six fields you choose by pressing and holding one. The page goes green when you are on target, yellow when you are on target but near its edge, and red when you are off it. Press and hold the gauge to show the target as a bar or a dial. On your other pages a slim strip carries the same colours.',
     'On the road a step does not always suit the moment. "Hold step" stops the step\'s clock while the ride keeps recording; it starts again at a tap, or by itself once you hold its target for three seconds. "Step again" begins it afresh and "Skip" moves on. In Settings you can choose whether steps start on the clock, or wait for you. Three ticks sound five seconds before a step ends.',
-    'Routes: open Routes from Home to bring in a GPX or TCX file (save it to Files on the phone first), look it over, and choose "Ride this route". The map then shows the route in orange, the next turn and how far it is, and warns when you have left the route. Route readings can be placed on any page: press and hold a field and choose Route. Two ready-made pages, Route and Climb ahead, are in Pages under Add a page.',
+    'Routes: open Routes from Home and tap "Add a file" for a GPX or TCX file. You can also choose "Open in Antogo Cockpit" from another app (Files, Mail, Safari, Ride with GPS and the like), or put route files in a folder named "routes" inside your Antogo folder: Antogo Cockpit takes each one in once. Tap a route to look it over, then tap Ride. Swipe one left to delete it. The map then shows the route in orange, the next turn and how far it is, and warns when you have left the route. Route readings can be placed on any page: press and hold a field and choose Route. Two ready-made pages, Route and Climb ahead, are in Pages under Add a page.',
     'The map is Antogo\'s own drawing, with cycle paths picked out in green. The button below the zoom buttons chooses whether the way you are heading is up, or north is up.',
     'With a rear radar connected, a panel shows the seconds until the first vehicle reaches you, how many are behind, and arcs that close in as they approach. Two rising tones mean a vehicle has appeared; one low tone means the road is clear.',
     'The newest Varia radar can also tell the app each vehicle\'s speed, size and side of the road: the panel\'s arcs then lean to that side, and a large vehicle\'s arc is heavier. Radar readings can be placed on any page too: press and hold a field and choose Radar.',
@@ -556,7 +536,7 @@ const HELP: Array<[string, string[]]> = [
     'A profile is a set of pages, such as Road or Climbing day. Choosing a profile brings all its pages back as you left them.',
   ]],
   ['After a ride', [
-    'The ride is kept on this phone, under Activities.',
+    'The ride is kept on this phone, under Activities. A ride recorded on another device can be added there as a .fit file, or opened in Antogo Cockpit from another app. Swipe a ride left to delete it; one that is in Antogo is deleted there too, and you are asked first.',
     'Share the ride file sends a .fit file, which Intervals.icu, Strava, Garmin Connect and TrainingPeaks all read.',
   ]],
   ['The names we use', [

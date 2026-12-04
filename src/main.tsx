@@ -10,15 +10,17 @@ import { hub } from './hub';
 import { native } from './sources/native';
 import { clearLive, getLive } from './store/db';
 import { Ride } from './ui/Ride';
-import { EditPage, Help, History, Home, Menu, Pages, Profiles, Sensors, SettingsScreen, type Look, type Part } from './ui/screens';
+import { EditPage, Help, Home, Menu, Pages, Profiles, Sensors, SettingsScreen, type Look, type Part } from './ui/screens';
 import { Summary } from './ui/Summary';
 import { Routes } from './ui/Routes';
+import { Activities } from './ui/Activities';
+import { getRide } from './store/db';
 import { Splash } from './ui/Splash';
 import { Preview, Workouts } from './ui/Workouts';
 import { Welcome } from './ui/Welcome';
 
 type Screen =
-  | { at: 'welcome' } | { at: 'home' } | { at: 'routes'; from?: 'ride' } | { at: 'workouts'; from?: 'ride' } | { at: 'ride' } | { at: 'sensors'; only?: 'sensors' | 'lights' } | { at: 'pages' } | { at: 'edit'; id: string } | { at: 'profiles' } | { at: 'history' } | { at: 'settings'; part: Part } | { at: 'help' } | { at: 'menu' }
+  | { at: 'welcome' } | { at: 'home' } | { at: 'routes'; from?: 'ride'; open?: string } | { at: 'workouts'; from?: 'ride'; open?: string } | { at: 'ride' } | { at: 'sensors'; only?: 'sensors' | 'lights' } | { at: 'pages' } | { at: 'edit'; id: string } | { at: 'profiles' } | { at: 'history' } | { at: 'settings'; part: Part } | { at: 'help' } | { at: 'menu' }
   | { at: 'look'; look: Look }
   | { at: 'summary'; ride: RideRecord; from: 'ride' | 'history' };
 
@@ -46,7 +48,19 @@ function App() {
       let i = 0;
       window.setInterval(() => { const el = document.querySelector('.strip'); if (el) el.scrollTo({ left: (++i % hub.settings.pages.filter((p) => !p.hidden).length) * el.clientWidth }); }, 10000);
     }).catch(() => undefined);
-    return hub.subscribe(() => setTheme(hub.settings.theme));
+    // A file handed over by another app ("Open in Antogo Cockpit") opens where it now lives, unless a ride is on.
+    let seen = 0;
+    return hub.subscribe(() => {
+      setTheme(hub.settings.theme);
+      const b = hub.brought;
+      if (!b?.opened || b.at === seen) return;
+      seen = b.at;
+      if (hub.rec.state !== 'idle') return;
+      if (b.kind === 'route') setScreen({ at: 'routes', open: b.fault ? undefined : b.id });
+      else if (b.kind === 'workout') setScreen({ at: 'workouts', open: b.fault ? undefined : b.id });
+      else if (b.kind === 'ride' && b.id) void getRide(b.id).then((ride) => setScreen(ride ? { at: 'summary', ride, from: 'history' } : { at: 'history' }));
+      else setScreen({ at: 'history' });
+    });
   }, []);
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
 
@@ -78,11 +92,11 @@ function App() {
     case 'pages': return <Pages back={menu} profiles={() => setScreen({ at: 'profiles' })} edit={(id) => setScreen({ at: 'edit', id })} />;
     case 'edit': return <EditPage id={screen.id} back={() => setScreen({ at: 'pages' })} />;
     case 'profiles': return <Profiles back={() => setScreen({ at: 'pages' })} />;
-    case 'history': return <History back={home} open={(ride) => setScreen({ at: 'summary', ride, from: 'history' })} />;
+    case 'history': return <Activities back={home} open={(ride) => setScreen({ at: 'summary', ride, from: 'history' })} onDelete={(r) => hub.deleteOnPurpose(r.id)} />;
     case 'settings': return <SettingsScreen back={menu} part={screen.part} setup={() => setScreen({ at: 'welcome' })} />;
     case 'help': return <Help back={menu} />;
-    case 'routes': return <Routes back={screen.from === 'ride' ? () => setScreen({ at: 'ride' }) : home} ride={() => setScreen({ at: 'ride' })} />;
-    case 'workouts': return <Workouts back={screen.from === 'ride' ? () => setScreen({ at: 'ride' }) : home} start={() => setScreen({ at: 'ride' })} />;
+    case 'routes': return <Routes key={screen.open} openId={screen.open} back={screen.from === 'ride' ? () => setScreen({ at: 'ride' }) : home} ride={() => setScreen({ at: 'ride' })} />;
+    case 'workouts': return <Workouts key={screen.open} openId={screen.open} back={screen.from === 'ride' ? () => setScreen({ at: 'ride' }) : home} start={() => setScreen({ at: 'ride' })} />;
     default: return <Home go={(to) => setScreen(to === 'settings' ? { at: 'settings', part: 'settings' } : to === 'sensors' ? { at: 'sensors' } : { at: to } as Screen)} look={(look) => setScreen({ at: 'look', look })} recovered={recovered} onRecovered={onRecovered} />;
   }
 }

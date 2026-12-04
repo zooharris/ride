@@ -8,34 +8,25 @@ import { hub } from '../hub';
 import { native, toBase64 } from '../sources/native';
 import { Header, dateText, timeText } from './bits';
 import { getRide } from '../store/db';
+import { build, type Climb } from '../engine/route';
+import { MapBlock } from './MapBlock';
+import { ClimbRow } from './Routes';
+import { rideTitle } from './Activities';
 
 const fin = (v: number) => !Number.isNaN(v);
 
-function Route({ r, cols }: { r: RideRecord; cols: string[] }) {
-  const s = r.samples;
-  const pts: Array<[number, number, number]> = [];
-  const stride = Math.max(1, Math.floor(s.t.length / 600));
-  for (let i = 0; i < s.t.length; i += stride) if (fin(s.lat[i]) && fin(s.lon[i])) pts.push([s.lat[i], s.lon[i], powerZone(fin(s.pw[i]) ? s.pw[i] : undefined, r.summary.ftp) ?? 0]);
-  if (pts.length < 2) return null;
-  let a = Infinity, b = -Infinity, c = Infinity, d = -Infinity;
-  for (const [la, lo] of pts) { a = Math.min(a, la); b = Math.max(b, la); c = Math.min(c, lo); d = Math.max(d, lo); }
-  const k = Math.cos(((a + b) / 2) * Math.PI / 180);
-  const w = Math.max((d - c) * k, 1e-5), h = Math.max(b - a, 1e-5);
-  const W = 340, H = 170, scale = Math.min((W - 24) / w, (H - 24) / h);
-  const x = (lo: number) => (W - w * scale) / 2 + (lo - c) * k * scale, y = (la: number) => (H + h * scale) / 2 - (la - a) * scale;
-  const segs: Array<{ z: number; d: string }> = [];
-  for (let i = 1; i < pts.length; i++) {
-    const z = pts[i][2], p = `${x(pts[i][1]).toFixed(1)} ${y(pts[i][0]).toFixed(1)}`;
-    const last = segs[segs.length - 1];
-    if (last && last.z === z) last.d += ` L${p}`;
-    else segs.push({ z, d: `M${x(pts[i - 1][1]).toFixed(1)} ${y(pts[i - 1][0]).toFixed(1)} L${p}` });
-  }
-  return (
-    <svg class="route" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="The route ridden, coloured by effort">
-      {segs.map((g) => <path d={g.d} fill="none" stroke={g.z ? cols[g.z - 1] : 'var(--accent)'} stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />)}
-      <circle cx={x(pts[0][1])} cy={y(pts[0][0])} r="6" fill="var(--ink)" />
-    </svg>
-  );
+/** The road ridden, thinned for the map: [lat, lon, power zone or 0]. */
+function trackOf(r: RideRecord): Array<[number, number, number]> {
+  const s = r.samples, out: Array<[number, number, number]> = [], stride = Math.max(1, Math.floor(s.t.length / 1500));
+  for (let i = 0; i < s.t.length; i += stride) if (fin(s.lat[i]) && fin(s.lon[i])) out.push([s.lat[i], s.lon[i], powerZone(fin(s.pw[i]) ? s.pw[i] : undefined, r.summary.ftp) ?? 0]);
+  return out;
+}
+/** The climbs of the ride, found as they are on a route: from its positions and heights. */
+function climbsOf(r: RideRecord): Climb[] {
+  const s = r.samples, pts: Array<{ lat: number; lon: number; ele?: number }> = [];
+  for (let i = 0; i < s.t.length; i += 3) if (fin(s.lat[i]) && fin(s.lon[i])) pts.push({ lat: s.lat[i], lon: s.lon[i], ele: fin(s.alt[i]) ? s.alt[i] : undefined });
+  if (pts.length < 20) return [];
+  try { return build('ride', pts, [], 'ride').climbs; } catch { return []; }
 }
 
 function Chart({ r }: { r: RideRecord }) {
@@ -74,6 +65,8 @@ export function Summary({ ride, onDone, onDelete }: { ride: RideRecord; onDone: 
   const spd = (v: number | undefined) => (v == null ? '––' : (v * (u ? 2.236936 : 3.6)).toFixed(1));
   const alt = (v: number) => Math.round(u ? v * 3.28084 : v).toLocaleString('en-US');
   const n0 = (v: number | undefined) => (v == null ? '––' : Math.round(v).toLocaleString('en-US'));
+  const [track] = useState(() => trackOf(ride));
+  const [climbs] = useState(() => climbsOf(ride));
   const zoneSecs = new Array(7).fill(0) as number[];
   for (let i = 0; i < s.t.length; i++) { const z = s.mov[i] && fin(s.pw[i]) ? powerZone(s.pw[i], m.ftp) : undefined; if (z) zoneSecs[z - 1]++; }
   const zoneTotal = zoneSecs.reduce((a, b) => a + b, 0);
@@ -99,9 +92,9 @@ export function Summary({ ride, onDone, onDelete }: { ride: RideRecord; onDone: 
   };
   return (
     <div class="screen scroll">
-      <Header title={ride.name ?? 'Ride complete'} onBack={onDone} />
-      <div class="sub">{dateText(ride.start)} · {timeText(ride.start)}</div>
-      <div class="card flush"><Route r={ride} cols={cols} /></div>
+      <Header title={ride.name === 'Practice ride' ? 'Practice ride' : rideTitle(ride)} onBack={onDone} />
+      <div class="sub sub-badge"><span>{dateText(ride.start)} · {timeText(ride.start)}{ride.route && ride.workout ? ` · ${ride.route}` : ''}</span>{kept?.folder ? <span class="badge in">In Antogo</span> : kept?.toAntogo && folder ? <span class="badge going">Going to Antogo</span> : kept?.from === 'file' ? <span class="badge file">From a file</span> : null}</div>
+      {track.length > 1 ? <div class="route-map ride-map"><MapBlock live={{ ...hub.live, lat: undefined, lon: undefined }} settings={hub.settings} track={track} preview /></div> : null}
       <div class="stats">{stats.map(([label, value, unit]) => <div class="stat"><div class="cap">{label}</div><div class="big">{value}<small>{unit ? ` ${unit}` : ''}</small></div></div>)}</div>
       {zoneTotal ? (
         <div class="card">
@@ -120,6 +113,7 @@ export function Summary({ ride, onDone, onDelete }: { ride: RideRecord; onDone: 
           </table>
         </div>
       ) : null}
+      {climbs.length ? <div class="card"><div class="cap"><span>Climbs · {climbs.length}</span></div>{climbs.map((c, i) => <ClimbRow c={c} n={i + 1} imperial={u} />)}</div> : null}
       {note ? <div class="note warn">{note}</div> : null}
       <div class="foot">
         {kept?.folder ? <div class="note"><b>In Antogo.</b> This ride is in your Antogo folder; every copy of Antogo takes it in.</div>

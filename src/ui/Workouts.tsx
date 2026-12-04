@@ -15,6 +15,9 @@ import type { Band, WorkoutNow } from '../engine/workoutRun';
 import { hub, isNative } from '../hub';
 import type { Settings } from '../settings';
 import { Header, holdHandlers } from './bits';
+import { BroughtLine, Chips, ListHead, SearchBox, SwipeRow, bringFiles } from './Lists';
+import { RoutePick } from './RoutePick';
+import { MapBlock } from './MapBlock';
 import { PageView } from './PageView';
 
 const useHub = () => { const [, redraw] = useState(0); useEffect(() => hub.subscribe(() => redraw((n) => n + 1)), []); };
@@ -28,6 +31,8 @@ const sentText = (at: string) => {
   const days = Math.round((start(now) - start(d)) / 864e5);
   return days <= 0 ? 'Sent today' : days === 1 ? 'Sent yesterday' : `Sent ${d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}`;
 };
+/** Hours and minutes as a clock reads them: "1:16", "0:45". */
+export const hmText = (secs: number) => { const m = Math.round(secs / 60); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; };
 export const lengthText = (secs: number) => { const m = Math.round(secs / 60); return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`; };
 
 /** The workout drawn as bars: each step as wide as it is long and as tall as it is hard, in its zone's colour. */
@@ -95,54 +100,66 @@ export function Preview({ workout, basis: planned, plannedId, when, back, start 
         ))}
       </div>
       {workout.purpose ? <div class="mute">{workout.purpose}</div> : null}
+      <RoutePick workoutSeconds={total} />
       {both ? <div class="seg">{(['power', 'hr'] as Basis[]).map((b) => <button class={basis === b ? 'on' : ''} onClick={() => setBasis(b)}>{b === 'power' ? 'By power' : 'By heart rate'}</button>)}</div> : null}
       {basis === 'power' ? <div class="wk-intensity"><span>Intensity</span><span><button aria-label="1% easier" disabled={scale <= 0.9} onClick={() => nudge(-1)}>−</button><b>{Math.round(scale * 100)}%</b><button aria-label="1% harder" disabled={scale >= 1.1} onClick={() => nudge(1)}>+</button></span></div> : null}
       <button class="btn go big" onClick={() => { hub.useWorkout({ workout, basis, plannedId, scale }); start(); }}>Ride</button>
-      <button class="btn quiet" onClick={() => { hub.useWorkout({ workout, basis, plannedId, scale }); back(); }}>Choose it, and start later</button>
+
     </div>
   );
 }
 
-export function Workouts({ back, start }: { back: () => void; start: () => void }) {
+type WFilter = 'all' | 'calendar' | 'sent' | 'files';
+interface Row { key: string; source: 'calendar' | 'sent' | 'file'; workout: Workout; basis: Basis; cap: string; plannedId?: string; when: string; date?: string; done?: boolean; added: number; fileId?: string; sentId?: string; ext?: string }
+
+/** The day a calendar ride is for, in capitals for the row's line: "TODAY", "TOMORROW", "SAT 5 DEC". */
+const dayCap = (date: string) => { const t = dayText(date); return t === 'Today' || t === 'Tomorrow' ? t : new Date(`${date}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }); };
+
+export function Workouts({ back, start, openId }: { back: () => void; start: () => void; openId?: string }) {
   useHub();
-  const [open, setOpen] = useState<string | undefined>();
+  const [open, setOpen] = useState<string | undefined>(openId ? `file:${openId}` : undefined);
+  const [q, setQ] = useState('');
+  const [filter, setFilter] = useState<WFilter>('all');
   const coming = hub.shared?.coming ?? [], sent = hub.shared?.sent ?? [], chosen = hub.workout;
-  const looked = coming.find((c) => c.id === open), lookedSent = open?.startsWith('sent:') ? sent.find((x) => `sent:${x.id}` === open) : undefined;
-  if (looked) return <Preview workout={looked.workout} basis={looked.basis} plannedId={looked.id} when={`planned for ${dayText(looked.date).toLowerCase()} in Antogo`} back={() => setOpen(undefined)} start={start} />;
-  if (lookedSent) return <Preview workout={lookedSent.workout} basis={lookedSent.basis} when="sent from Antogo" back={() => setOpen(undefined)} start={start} />;
+  useEffect(() => { if (hub.brought?.kind === 'workout' && hub.brought.id && !hub.brought.fault && hub.brought.opened) setOpen(`file:${hub.brought.id}`); }, [hub.brought?.at]);
+  const rows: Row[] = [
+    ...coming.map((c): Row => ({ key: `cal:${c.id}`, source: 'calendar', workout: c.workout, basis: c.basis, plannedId: c.id, cap: `${dayCap(c.date)} · Antogo calendar`, when: `planned for ${dayText(c.date).toLowerCase()} in Antogo`, date: c.date, done: c.status === 'completed', added: 0 })),
+    ...sent.map((x): Row => ({ key: `sent:${x.id}`, source: 'sent', workout: x.workout, basis: x.basis, sentId: x.id, cap: `Sent from Antogo · ${sentText(x.at).replace(/^Sent /, '')}`, when: 'sent from Antogo', added: Date.parse(x.at) || 0 })),
+    ...hub.fileWorkouts.map((f): Row => ({ key: `file:${f.id}`, source: 'file', workout: f.workout, basis: f.basis, fileId: f.id, ext: (/\.([a-z0-9]+)$/i.exec(f.fileName)?.[1] ?? '').toLowerCase(), cap: `From a file · .${(/\.([a-z0-9]+)$/i.exec(f.fileName)?.[1] ?? '').toLowerCase()}`, when: `from the file ${f.fileName}`, added: f.added })),
+  ];
+  const looked = rows.find((r) => r.key === open);
+  if (looked) return <Preview workout={looked.workout} basis={looked.basis} plannedId={looked.plannedId} when={looked.when} back={() => setOpen(undefined)} start={start} />;
+  const words = q.trim().toLowerCase();
+  const shown = rows
+    .filter((r) => filter === 'all' || (filter === 'calendar' && r.source === 'calendar') || (filter === 'sent' && r.source === 'sent') || (filter === 'files' && r.source === 'file'))
+    .filter((r) => !words || r.workout.name.toLowerCase().includes(words) || (r.workout.subtitle ?? '').toLowerCase().includes(words));
+  const action = (r: Row) => r.source === 'file'
+    ? { label: 'Delete', title: `Delete “${r.workout.name}”?`, text: 'The workout file is deleted from this phone. This cannot be undone.', yes: 'Delete it', act: () => void hub.deleteFileWorkout(r.fileId!) }
+    : r.source === 'sent' ? { label: 'Take off the list', title: `Take “${r.workout.name}” off the list?`, text: 'It is taken off this list here and in Antogo, on all your devices. The workout itself stays in Antogo.', yes: 'Take it off', act: () => hub.takeOffSent(r.sentId!) }
+    : undefined;
   return (
     <div class="screen scroll">
-      <Header title="Workouts" onBack={back} />
-      {chosen ? <div class="card"><span class="in-use">For the next ride</span><b class="wk-name">{chosen.workout.name}</b><WorkoutBars workout={chosen.workout} /><button class="btn" onClick={() => hub.useWorkout(undefined)}>Ride free instead</button></div> : null}
+      <ListHead title="Workouts" back={back} add={(f) => void bringFiles(f)} />
+      <SearchBox value={q} set={setQ} hint="Search workouts" />
+      <Chips filters={[['all', 'All'], ['calendar', 'Calendar'], ['sent', 'Sent from Antogo'], ['files', 'Files']] as Array<[WFilter, string]>} filter={filter} setFilter={setFilter} />
+      <BroughtLine kinds={['workout', 'unknown']} />
+      {chosen ? <div class="chosen-line"><span><b>For the next ride:</b> {chosen.workout.name}</span><button onClick={() => hub.useWorkout(undefined)}>Ride free</button></div> : null}
+      {rows.length === 0 ? <div class="card"><div class="strong">No workouts yet</div><div class="mute">{hub.settings.folder ? "Antogo has no bike rides on the calendar from today on, and none has been sent to Antogo Cockpit. Plan one there, or use “Send to Antogo Cockpit” on a workout, and it appears here." : 'Choose your Antogo folder in Settings and the rides on your Antogo calendar appear here by themselves.'} You can also add a workout file: .zwo, .erg, .mrc or .fit.</div></div> : null}
+      {rows.length && !shown.length ? <div class="note">No workout fits{words ? ` “${q.trim()}”` : ''} with this filter.</div> : null}
+      {shown.map((r) => {
+        const secs = totalSeconds(buildTimeline(r.workout, hub.profile())), on = r.plannedId ? chosen?.plannedId === r.plannedId : !chosen?.plannedId && chosen?.workout.id === r.workout.id;
+        return (
+          <SwipeRow onTap={() => setOpen(r.key)} action={action(r)}>
+            <div class={`row-card wk-row-card${r.done ? ' asleep' : ''}`}>
+              <div class="wk-row-top"><b class="row-title">{r.workout.name}</b><b class="row-len">{hmText(secs)}</b></div>
+              <WorkoutBars workout={r.workout} height={28} />
+              <div class="wk-row-foot"><span class={`src ${r.source}`}>{on ? 'Chosen · ' : ''}{r.cap}{r.done ? ' · done' : ''}</span><span class="mute">by {r.basis === 'power' ? 'power' : 'heart rate'}</span></div>
+            </div>
+          </SwipeRow>
+        );
+      })}
+      {rows.length ? <p class="hint center">Calendar workouts change in Antogo. A sent one is taken off the list in Antogo too. A file is deleted.</p> : null}
       {hub.settings.folder ? null : <FolderCard />}
-      {hub.settings.folder && !coming.length && !sent.length ? <div class="card"><div class="strong">Nothing planned</div><div class="mute">Antogo has no bike rides on the calendar from today on. Plan one there and it appears here.</div></div> : null}
-      {coming.length ? <div class="cap pad"><span>From Antogo's calendar</span></div> : null}
-      {coming.map((c) => {
-        const secs = totalSeconds(buildTimeline(c.workout, hub.profile())), on = chosen?.plannedId === c.id;
-        return (
-          <div class={`card${c.status === 'completed' ? ' asleep' : ''}`}>
-            <div class="cap"><span>{dayText(c.date)}</span><span>{lengthText(secs)} · by {c.basis === 'power' ? 'power' : 'heart rate'}{c.status === 'completed' ? ' · done' : ''}</span></div>
-            <b class="wk-name">{c.workout.name}</b>
-            {c.workout.subtitle ? <div class="mute">{c.workout.subtitle}</div> : null}
-            <WorkoutBars workout={c.workout} />
-            <button class={on ? 'btn' : 'btn go'} onClick={() => setOpen(c.id)}>{on ? 'Chosen · look it over' : 'Look it over'}</button>
-          </div>
-        );
-      })}
-      {sent.length ? <div class="cap pad"><span>Sent from Antogo</span></div> : null}
-      {sent.map((x) => {
-        const secs = totalSeconds(buildTimeline(x.workout, hub.profile())), on = !chosen?.plannedId && chosen?.workout.id === x.id;
-        return (
-          <div class="card">
-            <div class="cap"><span>{sentText(x.at)}</span><span>{lengthText(secs)}</span></div>
-            <b class="wk-name">{x.workout.name}</b>
-            {x.workout.subtitle ? <div class="mute">{x.workout.subtitle}</div> : null}
-            <WorkoutBars workout={x.workout} />
-            <div class="pair"><button class={on ? 'btn' : 'btn go'} onClick={() => setOpen(`sent:${x.id}`)}>{on ? 'Chosen · look it over' : 'Look it over'}</button><button class="btn quiet" onClick={() => hub.takeOffSent(x.id)}>Take it off the list</button></div>
-          </div>
-        );
-      })}
-      <p class="hint">Workouts come from Antogo's calendar, and from "Send to Antogo Cockpit" on a workout in the Antogo app, through your Antogo folder. Taking one off the list here takes it off in Antogo too. Workout files are still to come.</p>
     </div>
   );
 }
@@ -239,7 +256,9 @@ export function WorkoutPage({ live, settings, n, onHoldField, endRide }: { live:
       </div>
       <div class="wk-nextrow"><span class="cap"><span>Next</span></span><b>{n.next ? `${n.next.step.name} · ${n.next.band.text} · ${lengthText(n.next.step.seconds)}` : 'Last step'}</b></div>
       <div class="card slim"><WorkoutBars workout={run.workout} at={n.at} height={46} /></div>
-      <div class="wk-fields"><PageView page={fields} live={live} settings={settings} recent={hub.rec.recent} track={[]} onHold={(b) => onHoldField(fields.id, b)} /></div>
+      {/* With a route loaded, the map takes the lower half and leads the way; otherwise the rider's own fields. */}
+      {hub.route ? <div class="wk-map"><MapBlock live={live} settings={settings} track={hub.track} route={hub.route} ahead={hub.ahead} slow={hub.saving} /></div>
+        : <div class="wk-fields"><PageView page={fields} live={live} settings={settings} recent={hub.rec.recent} track={[]} onHold={(b) => onHoldField(fields.id, b)} /></div>}
       <div class="wk-acts"><button onClick={() => hub.workoutHold()}>{n.held ? 'Start step' : 'Hold step'}</button><button onClick={() => hub.workoutAgain()}>Step again</button><button onClick={() => hub.workoutSkip()}>Skip</button></div>
       {pick ? (
         <div class="sheet-back" onClick={() => setPick(false)}><div class="sheet" onClick={(e) => e.stopPropagation()}>

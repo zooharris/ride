@@ -15,7 +15,11 @@ import { ahead, nearest, type Ahead, type Route } from './engine/route';
 import { WorkoutRun, type WorkoutNow } from './engine/workoutRun';
 import { HR_LADDER, setOwnZones } from './engine/zones';
 import { DEFAULT_DEVICE_NAME, leaveCheck, newDeviceId, numbersFrom, phoneFolder, readShared, takeOff, writeOwn, type OwnEntries, type Shared } from './link';
-import { clearLive, deleteRide, getRide, getRoute, listRides, saveLive, saveRide } from './store/db';
+import { clearLive, deleteRide, deleteWorkout, getRide, getRoute, listRides, listWorkouts, saveLive, saveRide, saveRoute, saveWorkout, type StoredWorkout } from './store/db';
+import { extOf, readWorkoutFile } from './files/workoutFiles';
+import { readRideFile } from './files/rideFile';
+import { readFit, num as fitNum } from './files/fitRead';
+import { readRoute } from './engine/route';
 import { encodeFit } from './export/fit';
 import { nameOf, removalFor, removalMatches, rideFilePath } from './folderRides';
 
@@ -86,6 +90,10 @@ export class Hub {
   /** A workout loaded to begin at the first Lap, not begun yet; and the riding time it began at. */
   runWaiting = false;
   runFrom = 0;
+  /** Workouts brought in as files, newest first. */
+  fileWorkouts: StoredWorkout[] = [];
+  /** A file just brought in (opened from another app, or from a list), for the screens to show; and its fault, if any. */
+  brought?: Brought;
   /** A practice ride is running: pretend sensors, never mixed with a real ride. */
   practice = false;
   /** The route ridden so far, thinned for the map: [lat, lon, power zone or 0]. */
@@ -177,6 +185,10 @@ export class Hub {
       this.applyShared();
       if (this.settings.folder) void this.readFolder();
       document.addEventListener('visibilitychange', () => { if (!document.hidden && this.settings.folder && Date.now() - (this.shared?.at ?? 0) > 60_000) void this.readFolder(); });
+      void this.loadWorkouts();
+      // Files opened in Antogo Cockpit from another app (Files, Mail, Safari, Ride with GPS...) are taken in on opening and on coming back.
+      void this.takeOpened();
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) void this.takeOpened(); });
       // The route chosen last time is still the route.
       if (this.settings.routeId) void getRoute(this.settings.routeId).then((r) => { this.route = r; this.tell(); }).catch(() => undefined);
       if (!native) { this.location = 'none'; return; }
@@ -385,7 +397,7 @@ export class Hub {
       const shared = await readShared(store, undefined, s.deviceId, s.sentMine ?? [], s.ridesRemovedMine ?? [], (w) => (w.bases.includes('power') && (s.ftp > 0 || !w.bases.includes('hr')) ? 'power' : 'hr'));
       this.shared = shared;
       // Deletions first, so that a ride deleted elsewhere is never put in the folder; then this phone's own file; then its rides.
-      void this.followRemovals().then(() => this.writeOwnFile()).then(() => this.sendRides());
+      void this.followRemovals().then(() => this.writeOwnFile()).then(() => this.sendRides()).then(() => this.takeFolderRoutes());
       try { localStorage.setItem(SHARED_KEY, JSON.stringify(shared)); } catch { /* kept for this opening only */ }
       this.applyShared();
       this.folderSaid = shared.arriving.length ? { ok: false, text: `Some of your devices' files have not arrived on this phone yet (${shared.arriving.join(', ')}). It usually takes under a minute; read again then.` }
@@ -406,6 +418,77 @@ export class Hub {
     try { const body = await writeOwn(store, s.deviceId, this.deviceName(), this.own(), last); if (body) localStorage.setItem(OWN_FILE_KEY, body); } catch { /* the folder could not be reached: the next read tries again */ }
   }
   private own(): OwnEntries { return { sent: this.settings.sentMine ?? [], ridesRemoved: this.settings.ridesRemovedMine ?? [] }; }
+
+  // ── Files: workouts, routes and rides brought in ───────────────────────
+
+  async loadWorkouts(): Promise<void> { this.fileWorkouts = await listWorkouts().catch(() => []); this.tell(); }
+  async deleteFileWorkout(id: string): Promise<void> {
+    if (this.workout?.workout.id === id) this.useWorkout(undefined);
+    await deleteWorkout(id).catch(() => undefined);
+    await this.loadWorkouts();
+  }
+  /**
+   * Bring in one file, whatever it is: a route (.gpx, .tcx), a workout (.zwo, .erg, .mrc, or a FIT workout) or a ride
+   * (a FIT activity). What came of it is put in `brought` for the screens; never throws.
+   */
+  async bring(name: string, bytes: Uint8Array): Promise<Brought> {
+    let out: Brought;
+    try {
+      const ext = extOf(name);
+      let kind: Brought['kind'] = ext === 'gpx' || ext === 'tcx' ? 'route' : ext === 'zwo' || ext === 'erg' || ext === 'mrc' ? 'workout' : ext === 'fit' ? 'unknown' : 'unknown';
+      if (ext === 'fit') { const id = readFit(bytes).find((m) => m.global === 0); kind = id && fitNum(id, 0) === 5 ? 'workout' : 'ride'; }
+      if (kind === 'route') {
+        const r = { ...readRoute(new TextDecoder().decode(bytes), name), from: 'file' as const };
+        await saveRoute(r);
+        out = { kind, id: r.id, name: r.name, at: Date.now() };
+      } else if (kind === 'workout') {
+        const f = readWorkoutFile(name, bytes, this.profile());
+        await saveWorkout({ id: f.workout.id, added: Date.now(), fileName: name, workout: f.workout, basis: this.settings.ftp > 0 ? f.basis : 'hr', notes: f.notes });
+        await this.loadWorkouts();
+        out = { kind, id: f.workout.id, name: f.workout.name, notes: f.notes, at: Date.now() };
+      } else if (kind === 'ride') {
+        const r = readRideFile(bytes, this.riderConfig());
+        if (await getRide(r.id)) out = { kind, id: r.id, name: dateWords(r.start), fault: 'That ride is already here.', at: Date.now() };
+        else { await saveRide(r); out = { kind, id: r.id, name: dateWords(r.start), at: Date.now() }; }
+      } else out = { kind, name, fault: 'Antogo Cockpit takes routes (.gpx, .tcx), workouts (.zwo, .erg, .mrc, .fit) and rides (.fit).', at: Date.now() };
+    } catch (e) { out = { kind: 'unknown', name, fault: (e as Error).message || 'That file could not be read.', at: Date.now() }; }
+    this.brought = out;
+    this.tell();
+    return out;
+  }
+  /** Files handed to Antogo Cockpit by another app ("Open in Antogo Cockpit"), waiting on the iPhone's side. */
+  private async takeOpened(): Promise<void> {
+    if (!native) return;
+    try {
+      const { files } = await native.openedFiles();
+      for (const f of files) { const b = await this.bring(f.name, fromBase64(f.data)); this.brought = { ...b, opened: true }; this.tell(); }
+    } catch { /* an older build of the iPhone side, or nothing waiting */ }
+  }
+  /**
+   * Route files the rider has put in the routes place of the Antogo folder ("routes", beside "rides"): each is taken
+   * onto this phone once. Cockpit only reads there; it never writes or deletes in it.
+   */
+  private async takeFolderRoutes(): Promise<void> {
+    const store = phoneFolder();
+    if (!store || !this.settings.folder) return;
+    try {
+      const taken = new Set(this.settings.routesTaken ?? []);
+      let added = 0;
+      for (const e of await store.list('routes')) {
+        const key = `${e.name}|${e.size ?? ''}`;
+        if (e.dir || !/\.(gpx|tcx)$/i.test(e.name) || taken.has(key)) continue;
+        try {
+          const text = await store.read(`routes/${e.name}`);
+          if (text == null) continue;
+          await saveRoute({ ...readRoute(text, e.name), from: 'folder', folderName: e.name });
+          added++;
+        } catch (err) { if (err instanceof FolderFault && err.kind === 'arriving') continue; /* a file that is not a route is passed over, once */ }
+        taken.add(key);
+      }
+      this.update({ routesTaken: [...taken].slice(-500) });
+      if (added) { this.brought = { kind: 'route', name: added === 1 ? 'A route' : `${added} routes`, folder: added, at: Date.now() }; this.tell(); }
+    } catch { /* the folder could not be reached: the next read tries again */ }
+  }
 
   // ── Rides to and from Antogo, through the folder ────────────────────────
 
@@ -779,7 +862,7 @@ export class Hub {
   /** The ride is over. A real ride is kept on the phone, unless the rider chose to discard it; a practice ride is only shown. */
   async endRide(keep = true): Promise<RideRecord> {
     this.rec.stop(Date.now());
-    const record = toRecord(this.rec);
+    const record: RideRecord = { ...toRecord(this.rec), workout: this.workout?.workout.name, route: this.route?.name };
     const wasPractice = this.practice;
     void native?.riding({ on: false }).catch(() => undefined);
     this.screen({ brightness: -1, holdEdges: false });
@@ -797,6 +880,10 @@ export class Hub {
     return wasPractice ? { ...record, name: 'Practice ride' } : record;
   }
 }
+
+/** What came of bringing in a file. */
+export interface Brought { kind: 'route' | 'workout' | 'ride' | 'unknown'; id?: string; name: string; notes?: string[]; fault?: string; /** Routes taken from the folder's routes place. */ folder?: number; /** Handed over by another app. */ opened?: boolean; at: number }
+const dateWords = (ms: number) => new Date(ms).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
 
 export const hub = new Hub();
 export { isNative };

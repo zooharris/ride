@@ -95,11 +95,13 @@ export function MapBlock({ live, settings, track, slow, route, ahead, preview }:
   // A preview shows the whole route.
   useEffect(() => {
     const m = map.current;
-    if (!m || !preview || !route) return;
+    if (!m || !preview || (!route && track.length < 2)) return;
     const b = new maplibregl.LngLatBounds();
-    for (let i = 0; i < route.lat.length; i += Math.max(1, Math.floor(route.lat.length / 400))) b.extend([route.lon[i], route.lat[i]]);
+    // A route shows whole; with no route, the road ridden does (a finished ride).
+    if (route) for (let i = 0; i < route.lat.length; i += Math.max(1, Math.floor(route.lat.length / 400))) b.extend([route.lon[i], route.lat[i]]);
+    else for (let i = 0; i < track.length; i += Math.max(1, Math.floor(track.length / 400))) b.extend([track[i][1], track[i][0]]);
     m.fitBounds(b, { padding: 36, animate: false });
-  }, [route?.id, preview, ready.current]);
+  }, [route?.id, preview, ready.current, track.length]);
 
   // Following the rider.
   useEffect(() => {

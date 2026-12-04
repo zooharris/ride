@@ -585,7 +585,10 @@ final class RideBluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDeleg
         }
         // A Garmin radar or camera light is left alone here, battery and all: the pages listen, read and write in the
         // order those devices need. (Listening to such a radar's plain stream first would keep it from offering the fuller one.)
-        if RideBluetooth.isGarmin(peripheral) { return }
+        // The standard measurements are still listened to on any Garmin device: a Garmin watch broadcasting heart rate,
+        // or a Garmin heart-rate strap, carries Garmin's own services too, and its heart rate must not be left unheard.
+        let standard = service.uuid == RideBluetooth.heartService || service.uuid == RideBluetooth.powerService || service.uuid == RideBluetooth.speedService
+        if RideBluetooth.isGarmin(peripheral) && !standard { return }
         if service.uuid == RideBluetooth.lightService {
             // A Trek light lists its own modes, each in a place of its own; all are read, and the mode in use is listened to.
             for c in service.characteristics ?? [] {

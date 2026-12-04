@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { db, setSetting, untracked } from './db';
 import { DEVICE_VIA } from './devicesync';
 import { MemoryFolder } from './folder/store';
+import { isBikeComputer } from '../appName';
 import { folderRound, REMOVALS_ASKED_ABOVE } from './folderSync';
 import { nameOf, ridesPass, forgetRides } from './folderRides';
 import { noteRideRemoved, removalOf, ridesRemoved, sendToComputer, sentNow, takeBackRemoval, unsend, dropRideHere } from './marks';
@@ -177,7 +178,9 @@ describe('the bike computer in the folder', () => {
     const s = await folderRound(folder);
     expect(s.fault).toBeUndefined();
     expect(s.problems ?? []).toEqual([]);
-    expect(s.devices?.find((d) => d.id === 'Ride-ab12')?.name).toBe('Antogo Ride');
+    expect(s.devices?.find((d) => d.id === 'Ride-ab12')?.name).toBe('Antogo Cockpit');
+    for (const id of ['Cockpit-zz99', 'Pilot-zz99']) expect(isBikeComputer(id)).toBe(true);
+    expect(isBikeComputer('Mac-l8ud')).toBe(false);
     expect((await db.workouts.toArray()).length).toBe(1);
     expect(await ids()).toEqual(['i1']);
     expect(folder.files.get('routes/loop.gpx')).toBe(before.get('routes/loop.gpx'));

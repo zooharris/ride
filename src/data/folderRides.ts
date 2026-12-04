@@ -11,7 +11,7 @@ import { FolderFault, type FolderStore } from './folder/store';
  *
  * A file Antogo puts there is named from its own contents (its size and a fingerprint), so two devices holding the
  * same recording write the same name and the same bytes, and nothing is stored twice. A file put there by anything
- * else, under any name (the rider, another app of the rider's, Antogo Ride), is taken in the same way.
+ * else, under any name (the rider, another app of the rider's, Antogo Cockpit), is taken in the same way.
  *
  * Taking a file in is the same act as "Add files" on Activities: the duplicate rule decides whether it is an activity
  * already here (its file is then kept with that one) or a new one, and Antogo works its numbers out from the

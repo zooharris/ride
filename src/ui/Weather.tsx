@@ -47,8 +47,8 @@ export function Sky({ period, sky, sunShare, moon, south }: { period: Period; sk
         <radialGradient id="moon-glow" cx=".5" cy=".5" r=".5"><stop offset=".55" stop-color="#cfdcff" stop-opacity=".25" /><stop offset="1" stop-color="#cfdcff" stop-opacity="0" /></radialGradient>
       </defs>
       <rect width="362" height="180" fill="url(#sky-g)" />
-      {night && !grey ? stars.map(([x, y], i) => <circle cx={x} cy={y} r={i % 3 ? 1 : 1.6} fill="#fff" opacity={i % 2 ? 0.55 : 0.85} />) : null}
-      {!night && !grey ? <g><circle cx={sx} cy={sy} r="34" fill="url(#sun-g)" /><circle cx={sx} cy={sy} r="13" fill="#FFF1C4" /></g> : null}
+      {night && !grey ? <g class="sky-stars">{stars.map(([x, y], i) => <circle cx={x} cy={y} r={i % 3 ? 1 : 1.6} fill="#fff" opacity={i % 2 ? 0.55 : 0.85} />)}</g> : null}
+      {!night && !grey ? <g><circle class="sky-sunglow" cx={sx} cy={sy} r="34" fill="url(#sun-g)" style={{ transformOrigin: `${sx}px ${sy}px` }} /><circle cx={sx} cy={sy} r="13" fill="#FFF1C4" /></g> : null}
       {!night && grey && sky !== 'fog' ? <circle cx={sx} cy={sy} r="13" fill="#fff" opacity=".18" /> : null}
       {night && !grey && moon != null ? (
         <g transform={south ? 'translate(572 0) scale(-1 1)' : undefined}>
@@ -57,11 +57,11 @@ export function Sky({ period, sky, sunShare, moon, south }: { period: Period; sk
           <path d={moonPath(moon, 286, 48, 14)} fill="#e8eeff" />
         </g>
       ) : null}
-      {sky === 'partly' ? [<Cloud x={212} y={82} s={1} fill={cloudFill} opacity={night ? 0.8 : 0.95} />, <Cloud x={322} y={98} s={0.7} fill={cloudFill} opacity={night ? 0.7 : 0.9} />] : null}
-      {sky === 'overcast' || sky === 'rain' || sky === 'snow' || sky === 'storm' ? [<Cloud x={110} y={24} s={0.9} fill={cloudFill} opacity={0.45} />, <Cloud x={236} y={70} s={1.3} fill={cloudFill} opacity={0.85} />, <Cloud x={328} y={52} s={1.5} fill={cloudFill} opacity={0.9} />] : null}
-      {sky === 'rain' || sky === 'storm' ? <g stroke={night ? '#8fa6d6' : '#e6edf7'} stroke-width="2" stroke-linecap="round" opacity=".75">{Array.from({ length: 22 }, (_, i) => { const x = 10 + i * 16.5, y = 88 + (i % 3) * 12; return <line x1={x} y1={y} x2={x - 6} y2={y + 18} />; })}</g> : null}
+      {sky === 'partly' ? <g class="sky-drift">{[<Cloud x={212} y={82} s={1} fill={cloudFill} opacity={night ? 0.8 : 0.95} />, <Cloud x={322} y={98} s={0.7} fill={cloudFill} opacity={night ? 0.7 : 0.9} />]}</g> : null}
+      {sky === 'overcast' || sky === 'rain' || sky === 'snow' || sky === 'storm' ? <g class="sky-drift">{[<Cloud x={110} y={24} s={0.9} fill={cloudFill} opacity={0.45} />, <Cloud x={236} y={70} s={1.3} fill={cloudFill} opacity={0.85} />, <Cloud x={328} y={52} s={1.5} fill={cloudFill} opacity={0.9} />]}</g> : null}
+      {sky === 'rain' || sky === 'storm' ? <g class="sky-rain" stroke={night ? '#8fa6d6' : '#e6edf7'} stroke-width="2" stroke-linecap="round" opacity=".75">{Array.from({ length: 22 }, (_, i) => { const x = 10 + i * 16.5, y = 88 + (i % 3) * 12; return <line x1={x} y1={y} x2={x - 6} y2={y + 18} />; })}</g> : null}
       {sky === 'storm' ? <path d="M200 66 L188 96 H200 L192 122 L216 86 H204 L212 66Z" fill="#FFE38A" /> : null}
-      {sky === 'snow' ? <g fill="#fff" opacity=".9">{Array.from({ length: 26 }, (_, i) => <circle cx={8 + i * 14} cy={86 + ((i * 37) % 56)} r={i % 3 ? 2 : 2.8} />)}</g> : null}
+      {sky === 'snow' ? <g class="sky-snow" fill="#fff" opacity=".9">{Array.from({ length: 26 }, (_, i) => <circle cx={8 + i * 14} cy={86 + ((i * 37) % 56)} r={i % 3 ? 2 : 2.8} />)}</g> : null}
       <path d="M0 132 Q60 96 120 122 T240 108 T362 124 V236 H0Z" fill={hills[0]} />
       <path d="M0 150 Q80 118 170 142 T362 132 V236 H0Z" fill={hills[1]} />
       <path d="M0 172 Q100 146 200 164 T362 156 V236 H0Z" fill={hills[2]} />

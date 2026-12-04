@@ -130,7 +130,7 @@ describe('opening a Garmin device', () => {
     expect(log.some((l) => l.includes(RADAR_STREAM.slice(4, 8)))).toBe(false);
     // The app names itself in the first of the five closing frames.
     const named = log[at('write 2821 e04000023f')];
-    expect(named).toContain(Array.from('Antogo Ride', (ch) => ch.charCodeAt(0).toString(16)).join(''));
+    expect(named).toContain(Array.from('Antogo Cockpit', (ch) => ch.charCodeAt(0).toString(16)).join(''));
     expect(named.endsWith('01148400')).toBe(true);
   });
   it('gives up cleanly when the radar does not answer', async () => {

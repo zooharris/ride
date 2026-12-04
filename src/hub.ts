@@ -14,14 +14,17 @@ import type { Basis, Profile, Workout } from './cycling/engine/types';
 import { ahead, nearest, type Ahead, type Route } from './engine/route';
 import { WorkoutRun, type WorkoutNow } from './engine/workoutRun';
 import { HR_LADDER, setOwnZones } from './engine/zones';
-import { leaveCheck, numbersFrom, phoneFolder, readShared, type Shared } from './link';
+import { DEFAULT_DEVICE_NAME, leaveCheck, newDeviceId, numbersFrom, phoneFolder, readShared, takeOff, writeOwn, type Shared } from './link';
 import { clearLive, getRoute, saveLive, saveRide } from './store/db';
 
 /** A light the app holds: whose it is (each kind is spoken to differently), the mode it is in, and the modes it has. */
 export interface LightState { kind: 'trek' | 'camera' | 'tail'; mode?: number; modes: LightMode[] }
 export interface SensorState { id: string; name: string; /** The rider's own name for it, else the device's. */ title: string; place?: 'front' | 'rear'; connected: boolean; kinds: string[]; battery?: number; hr?: number; power?: number; cad?: number; wheelSpd?: number }
 
+// Names kept from before the renaming (3 Dec 2026): what is saved on the phone stays where it is.
 const SHARED_KEY = 'antogoRideShared';
+/** What this phone's own device file last said in the folder, so it is written only when that changes. */
+const OWN_FILE_KEY = 'antogoRideOwnFile';
 const POLL_MS = 250;
 
 export class Hub {
@@ -34,7 +37,7 @@ export class Hub {
   battery?: number;
   /** Vehicles behind, nearest in time first, from a rear radar. */
   vehicles: Vehicle[] = [];
-  /** What the Antogo folder last gave: the rider's numbers and coming rides from Antogo Cycling. Kept between openings. */
+  /** What the Antogo folder last gave: the rider's numbers and coming rides from Antogo. Kept between openings. */
   shared?: Shared;
   /** Where reading the folder stands, in words for the rider. */
   folderSaid?: { ok: boolean; text: string };
@@ -159,7 +162,7 @@ export class Hub {
     if (this.timer == null) {
       this.timer = window.setInterval(() => void this.poll(), POLL_MS);
       // What the folder gave last time is used at once; the folder is then read afresh.
-      try { const kept = localStorage.getItem(SHARED_KEY); if (kept) this.shared = JSON.parse(kept) as Shared; } catch { /* read afresh below */ }
+      try { const kept = localStorage.getItem(SHARED_KEY); if (kept) { this.shared = JSON.parse(kept) as Shared; this.shared.sent ??= []; } } catch { /* read afresh below */ }
       this.applyShared();
       if (this.settings.folder) void this.readFolder();
       document.addEventListener('visibilitychange', () => { if (!document.hidden && this.settings.folder && Date.now() - (this.shared?.at ?? 0) > 60_000) void this.readFolder(); });
@@ -325,7 +328,7 @@ export class Hub {
       if (arriving) { note(660, 0, 0.16); note(990, 0.18, 0.22); } else note(330, 0, 0.3);
     } catch { /* no sound on this device */ }
   }
-  // ── Antogo Cycling, through the Antogo folder ────────────────────────────
+  // ── Antogo, through the Antogo folder ────────────────────────────
 
   /** The rider's profile as Cycling holds it, or one made from the numbers set here. */
   profile(): Profile {
@@ -350,7 +353,9 @@ export class Hub {
     try {
       const r = await native.folderChoose();
       if (!r.chosen) return;
-      this.update({ folder: r.label ?? 'the folder', deviceId: this.settings.deviceId ?? `Ride-${Math.random().toString(36).slice(2, 6).padEnd(4, '0')}` });
+      // A folder chosen afresh gets this phone's own file written afresh.
+      try { localStorage.removeItem(OWN_FILE_KEY); } catch { /* nothing kept */ }
+      this.update({ folder: r.label ?? 'the folder', deviceId: this.settings.deviceId ?? newDeviceId() });
       if (await this.readFolder()) {
         const store = phoneFolder();
         if (store && this.settings.deviceId) void leaveCheck(store, this.settings.deviceId);
@@ -364,12 +369,14 @@ export class Hub {
     if (!store || this.folderBusy) return false;
     this.folderBusy = true; this.tell();
     try {
-      const shared = await readShared(store);
+      const s = this.settings;
+      const shared = await readShared(store, undefined, s.deviceId, s.sentMine ?? [], (w) => (w.bases.includes('power') && (s.ftp > 0 || !w.bases.includes('hr')) ? 'power' : 'hr'));
       this.shared = shared;
+      void this.writeOwnFile();
       try { localStorage.setItem(SHARED_KEY, JSON.stringify(shared)); } catch { /* kept for this opening only */ }
       this.applyShared();
       this.folderSaid = shared.arriving.length ? { ok: false, text: `Some of your devices' files have not arrived on this phone yet (${shared.arriving.join(', ')}). It usually takes under a minute; read again then.` }
-        : shared.devices.length ? { ok: true, text: `Read from ${shared.devices.join(', ')}.` } : { ok: false, text: "The folder holds no device's file yet. Open Antogo Cycling and let it sync, then read again." };
+        : shared.devices.length ? { ok: true, text: `Read from ${shared.devices.join(', ')}.` } : { ok: false, text: "The folder holds no device's file yet. Open the Antogo app and let it sync, then read again." };
       return true;
     } catch (e) {
       const kind = e instanceof FolderFault ? e.kind : 'unreachable';
@@ -377,22 +384,44 @@ export class Hub {
       return false;
     } finally { this.folderBusy = false; this.tell(); }
   }
+  /** This phone's own file in the folder: its name and the entries it made. Written only when that has changed; a failure is tried again next time. */
+  private async writeOwnFile(): Promise<void> {
+    const store = phoneFolder(), s = this.settings;
+    if (!store || !s.folder || !s.deviceId) return;
+    let last: string | undefined;
+    try { last = localStorage.getItem(OWN_FILE_KEY) ?? undefined; } catch { /* written afresh */ }
+    try { const body = await writeOwn(store, s.deviceId, this.deviceName(), s.sentMine ?? [], last); if (body) localStorage.setItem(OWN_FILE_KEY, body); } catch { /* the folder could not be reached: the next read tries again */ }
+  }
+  /** What this phone is called in the Antogo app's list of devices. */
+  deviceName(): string { return this.settings.deviceName?.trim() || DEFAULT_DEVICE_NAME; }
+  setDeviceName(name: string): void { const n = name.trim().slice(0, 40); if (n === (this.settings.deviceName ?? '')) return; this.update({ deviceName: n || undefined }); void this.writeOwnFile(); }
+  /** Take a workout off the bike computer's list, here and in every copy of Antogo. */
+  takeOffSent(id: string): void {
+    const standing = this.shared?.sent.find((x) => x.id === id);
+    // Later than the entry it replaces, even if this phone's clock is behind the device that sent it.
+    const at = new Date(Math.max(Date.now(), standing ? Date.parse(standing.at) + 1 : 0)).toISOString();
+    this.update({ sentMine: takeOff(this.settings.sentMine ?? [], id, at) });
+    if (this.shared) { this.shared = { ...this.shared, sent: this.shared.sent.filter((x) => x.id !== id) }; try { localStorage.setItem(SHARED_KEY, JSON.stringify(this.shared)); } catch { /* kept for this opening */ } }
+    if (this.workout && !this.workout.plannedId && this.workout.workout.id === id && !this.run) this.workout = undefined;
+    this.tell();
+    void this.writeOwnFile();
+  }
   /** Let go of the folder. Everything on this phone stays; the numbers go back to those set here. */
   async leaveFolder(): Promise<void> {
     await native?.folderForget().catch(() => undefined);
     this.useNumbers('hand');
     this.shared = undefined; this.folderSaid = undefined;
-    try { localStorage.removeItem(SHARED_KEY); } catch { /* nothing kept */ }
+    try { localStorage.removeItem(SHARED_KEY); localStorage.removeItem(OWN_FILE_KEY); } catch { /* nothing kept */ }
     this.update({ folder: undefined });
   }
-  /** Take the rider's numbers from Antogo Cycling, or go back to the ones set here (which are kept meanwhile). */
+  /** Take the rider's numbers from Antogo, or go back to the ones set here (which are kept meanwhile). */
   useNumbers(from: 'hand' | 'cycling'): void {
     const s = this.settings;
     if (from === s.numbers) return;
     if (from === 'cycling') { this.update({ numbers: 'cycling', hand: { ftp: s.ftp, maxHr: s.maxHr, lthr: s.lthr, weightKg: s.weightKg, units: s.units } }); this.applyShared(); }
     else { this.update({ numbers: 'hand', ...(s.hand ?? {}) }); this.handZones(); }
   }
-  /** Today's planned ride from Antogo Cycling, if there is one not yet done. */
+  /** Today's planned ride from Antogo, if there is one not yet done. */
   todays() { const d = new Date(), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; return this.shared?.coming.find((c) => c.date === day && c.status !== 'completed'); }
   /** Follow a workout on the next ride, or none. */
   useWorkout(w: { workout: Workout; basis: Basis; plannedId?: string; scale?: number } | undefined): void { this.workout = w; this.tell(); }
@@ -525,7 +554,7 @@ export class Hub {
     const was = this.logging;
     if (was && was !== id) await native?.btInspect({ id: was, on: false, keep: this.settings.sensors.some((s) => s.id === was) }).catch(() => undefined);
     this.logging = id;
-    if (id) { this.log = [`Antogo Ride device log · ${new Date().toISOString()} · device ${id}`]; await native?.btInspect({ id, on: true }).catch(() => undefined); }
+    if (id) { this.log = [`Antogo Cockpit device log · ${new Date().toISOString()} · device ${id}`]; await native?.btInspect({ id, on: true }).catch(() => undefined); }
     this.tell();
   }
   private logLine(e: NativeEvent): void {

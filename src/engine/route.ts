@@ -79,7 +79,7 @@ export function readRoute(text: string, fileName = 'Route'): Route {
     // A route's own points carry its turn notes; so do waypoints that say which way to go.
     marks = (trk.length >= 2 ? rte : rte.filter((p) => p.text)).concat(gpxPoints(text, 'wpt').filter((w) => kindOf(w.type, w.text) !== 'note'));
   }
-  if (pts.length < 2) throw new Error('There is no route in that file. Antogo Ride reads GPX and TCX files.');
+  if (pts.length < 2) throw new Error('There is no route in that file. Antogo Cockpit reads GPX and TCX files.');
   const name = plain(tcx ? tag(tag(text, 'Course') ?? '', 'Name') : tag(tag(text, 'trk') ?? tag(text, 'rte') ?? tag(text, 'metadata') ?? '', 'name')) || fileName.replace(/\.(gpx|tcx)$/i, '');
   return build(name, pts, marks);
 }

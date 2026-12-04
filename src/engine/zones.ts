@@ -4,7 +4,7 @@
 export const POWER_BOUNDS = [0.55, 0.75, 0.9, 1.05, 1.2, 1.5];
 /** Upper bound of each heart-rate zone as a share of maximum heart rate (five zones). */
 /**
- * Heart-rate zones are seven, as in Antogo Cycling, and are set from the threshold heart rate: these are the tops of
+ * Heart-rate zones are seven, as in Antogo, and are set from the threshold heart rate: these are the tops of
  * zones one to six as shares of it (Cycling's own ladder). As shares of maximum heart rate they depend on the rider's
  * threshold, so the hub supplies them (setOwnZones); these stand in for a threshold at nine tenths of maximum.
  */
@@ -21,7 +21,7 @@ export const ZONE_COLOURS = {
 };
 
 /**
- * The rider's own zone tables, when they come from Antogo Cycling: the top of each zone but the last, as a share of FTP
+ * The rider's own zone tables, when they come from Antogo: the top of each zone but the last, as a share of FTP
  * and of maximum heart rate.
  */
 let own: { power?: number[]; hr?: number[] } = {};

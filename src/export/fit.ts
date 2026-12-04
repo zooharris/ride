@@ -1,5 +1,5 @@
 /**
- * A ride as a FIT activity file: the format Garmin, Strava, Intervals.icu, TrainingPeaks and Antogo Cycling all read.
+ * A ride as a FIT activity file: the format Garmin, Strava, Intervals.icu, TrainingPeaks and Antogo all read.
  * One record a second, a lap message per lap, then the ride's totals. Written from the public FIT protocol description.
  */
 import { avgCad, avgHr, avgPower, type RideRecord, type Totals } from '../engine/recorder';
@@ -30,7 +30,7 @@ export function encodeFit(r: RideRecord): Uint8Array {
   const at = (sec: number) => fitTime(r.start + sec * 1000);
   const end = n ? s.t[n - 1] : 0;
   const f = new FitWriter();
-  f.write(FILE_ID, { 0: 4, 1: MANUFACTURER_DEVELOPMENT, 2: 0, 3: (r.start / 1000) >>> 0, 4: at(0), 8: 'Antogo Ride' });
+  f.write(FILE_ID, { 0: 4, 1: MANUFACTURER_DEVELOPMENT, 2: 0, 3: (r.start / 1000) >>> 0, 4: at(0), 8: 'Antogo Cockpit' });
   f.write(EVENT, { 253: at(0), 0: 0, 1: 0 });
   for (let i = 0; i < n; i++) {
     const lat = ok(s.lat[i]), lon = ok(s.lon[i]), alt = ok(s.alt[i]), spd = ok(s.spd[i]);

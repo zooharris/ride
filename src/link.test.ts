@@ -3,7 +3,7 @@ import { MemoryFolder } from './cycling/data/folder/store';
 import type { Profile } from './cycling/engine/types';
 import { LIBRARY } from './cycling/library/workouts';
 import { WorkoutRun, standingOf } from './engine/workoutRun';
-import { leaveCheck, numbersFrom, readShared } from './link';
+import { FOLDER_APP, bodyOf, deviceDoc, leaveCheck, newDeviceId, numbersFrom, readShared, takeOff, writeOwn } from './link';
 
 const profile = (over: Partial<Profile>): Profile => ({ name: 'Rider', ftp: 232, lthr: 160, maxHr: 178, restingHr: 50, weightKg: 80, units: 'imperial', ...over } as Profile);
 import { buildTimeline } from './cycling/player/timeline';
@@ -36,10 +36,10 @@ describe('reading the Antogo folder', () => {
     f.arriving.add('devices/Mac-aaaa.json');
     expect((await readShared(f, '2026-12-02')).arriving).toEqual(['Mac-aaaa.json']);
     f.files.set('antogo-folder.json', JSON.stringify({ layout: 2 }));
-    await expect(readShared(f)).rejects.toThrow(/Update Antogo Ride/);
-    await expect(readShared(new MemoryFolder())).rejects.toThrow(/not the folder Antogo Cycling uses/);
+    await expect(readShared(f)).rejects.toThrow(/Update Antogo Cockpit/);
+    await expect(readShared(new MemoryFolder())).rejects.toThrow(/not the folder Antogo uses/);
   });
-  it('turns the profile into Ride\'s numbers and zone tops, leaving out a number the rider did not know', () => {
+  it('turns the profile into Cockpit\'s numbers and zone tops, leaving out a number the rider did not know', () => {
     const n = numbersFrom(profile({}));
     expect(n).toMatchObject({ ftp: 232, maxHr: 178, weightKg: 80, units: 'imperial' });
     expect(n.powerTops).toHaveLength(6);
@@ -50,7 +50,42 @@ describe('reading the Antogo folder', () => {
     expect(u.powerTops).toBeUndefined();
     expect(u.units).toBe('metric');
   });
-  it('leaves the folder check\'s file, named for Ride', async () => {
+  it('shows the workouts sent to Cockpit: the later entry stands, those taken off and those not found are left out', async () => {
+    const f = folder(), other = LIBRARY.filter((w) => w.kind === 'ride' && w.blocks.length && w.id !== ride.id)[0];
+    const mac = JSON.parse(f.files.get('devices/Mac-aaaa.json')!);
+    mac.sent = [{ id: ride.id, at: '2026-12-01T10:00:00Z' }, { id: other.id, at: '2026-12-02T10:00:00Z' }, { id: 'no-such-workout', at: '2026-12-02T11:00:00Z' }];
+    f.files.set('devices/Mac-aaaa.json', JSON.stringify(mac));
+    // The iPad took the first off the list later.
+    const ipad = JSON.parse(f.files.get('devices/iPad-bbbb.json')!);
+    ipad.sent = [{ id: ride.id, at: '2026-12-01T12:00:00Z', gone: true }];
+    f.files.set('devices/iPad-bbbb.json', JSON.stringify(ipad));
+    expect((await readShared(f, '2026-12-02', 'Cockpit-zzzz')).sent.map((x) => x.id)).toEqual([other.id]);
+    // Sent again from the Mac, later still: it is back.
+    mac.sent[0].at = '2026-12-03T09:00:00Z';
+    f.files.set('devices/Mac-aaaa.json', JSON.stringify(mac));
+    expect((await readShared(f, '2026-12-02', 'Cockpit-zzzz')).sent.map((x) => x.id)).toEqual([ride.id, other.id]);
+    // This phone's own entry counts too.
+    const mine = takeOff([], other.id, '2026-12-03T10:00:00Z');
+    expect((await readShared(f, '2026-12-02', 'Cockpit-zzzz', mine)).sent.map((x) => x.id)).toEqual([ride.id]);
+  });
+  it('writes its own device file in the shape every copy of the platform accepts, only when it has changed, and does not read it back', async () => {
+    const f = folder(), id = newDeviceId();
+    expect(id).toMatch(/^Cockpit-[a-z0-9]{4}$/);
+    const mine = takeOff([], ride.id, '2026-12-03T10:00:00Z');
+    const body = await writeOwn(f, id, 'Antogo Cockpit on iPhone', mine);
+    const doc = JSON.parse(f.files.get(`devices/${id}.json`)!);
+    expect(doc).toMatchObject({ app: FOLDER_APP, schema: 2, device: id, deviceName: 'Antogo Cockpit on iPhone', settings: [], workouts: [], planned: [], tombstones: [], sent: mine });
+    expect(FOLDER_APP).toBe('Antogo Cycling');
+    expect(doc.profile).toBeUndefined();
+    expect(await writeOwn(f, id, 'Antogo Cockpit on iPhone', mine, body)).toBeUndefined();
+    expect(await writeOwn(f, id, 'My iPhone', mine, body)).toBe(bodyOf(deviceDoc(id, 'My iPhone', mine)));
+    // Read by this phone it is passed over; another bike computer's file is read, and adds no devices' numbers.
+    const s = await readShared(f, '2026-12-02', id);
+    expect(s.devices).not.toContain('My iPhone');
+    expect((await readShared(f, '2026-12-02', 'Cockpit-other')).devices).toContain('My iPhone');
+    expect(s.profile?.ftp).toBe(232);
+  });
+  it('leaves the folder check\'s file, named for this phone', async () => {
     const f = folder();
     expect(await leaveCheck(f, 'Ride-x7k2')).toBe(true);
     expect(f.files.get('checks/Ride-x7k2.txt')).toMatch(/^Antogo folder check, Ride-x7k2, /);

@@ -19,7 +19,7 @@ export interface LightSet { id: string; name: string; icon: 'day' | 'night' | 'o
 
 export interface Settings {
   ftp: number; maxHr: number; weightKg: number;
-  /** Threshold heart rate: what the seven heart-rate zones are set from, as in Antogo Cycling. */
+  /** Threshold heart rate: what the seven heart-rate zones are set from, as in Antogo. */
   lthr: number;
   units: Units; theme: Theme; autoPause: boolean;
   /** Wheel circumference in millimetres, for speed from a wheel sensor. */
@@ -52,12 +52,16 @@ export interface Settings {
   /** How a workout's steps begin on the road, and which gauge the workout page shows. */
   stepStart: 'clock' | 'hard' | 'every';
   workoutGauge: 'bar' | 'dial';
-  /** Where the rider's numbers come from: set here by hand, or read from Antogo Cycling through the Antogo folder. */
+  /** Where the rider's numbers come from: set here by hand, or read from Antogo through the Antogo folder. */
   numbers: 'hand' | 'cycling';
   /** The rider's own numbers, kept while Cycling's are in use, so that "set here" brings them back. */
   hand?: { ftp: number; maxHr: number; lthr?: number; weightKg: number; units: 'imperial' | 'metric' };
-  /** The Antogo folder's name once one is chosen, and this copy's name in it ("Ride-x7k2"). */
+  /** The Antogo folder's name once one is chosen, and this copy's name in it ("Cockpit-x7k2"; a copy made before 3 Dec keeps "Ride-x7k2"). */
   folder?: string; deviceId?: string;
+  /** What this phone is called in the Antogo app's list of devices; "Antogo Cockpit on iPhone" until the rider names it. */
+  deviceName?: string;
+  /** The "sent" entries this phone made (workouts it took off the list), kept for good and written in its own device file. */
+  sentMine?: Array<{ id: string; at: string; gone?: boolean }>;
   /** The set last chosen, until a light is changed by itself. */
   lightSet?: string;
   /** Whether the rider has been through the first-run questions. */
@@ -180,7 +184,7 @@ export function loadSettings(): Settings {
     if (!raw) return withProfiles(defaults());
     const s = { ...defaults(), ...(JSON.parse(raw) as Partial<Settings>) };
     if (!Array.isArray(s.pages) || !s.pages.length) s.pages = defaults().pages;
-    // A rider set up before heart-rate zones were set from threshold starts at nine tenths of their maximum, as Antogo Cycling does for a threshold not yet known.
+    // A rider set up before heart-rate zones were set from threshold starts at nine tenths of their maximum, as Antogo does for a threshold not yet known.
     if (!((JSON.parse(raw) as Partial<Settings>).lthr! > 0)) s.lthr = Math.round(s.maxHr * 0.9);
     if ((JSON.parse(raw) as Partial<Settings>).version !== VERSION) {
       // The rider's own pages are kept exactly as they are; the new looks arrive as extra pages in front of them.

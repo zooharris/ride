@@ -17,7 +17,7 @@ export function Splash({ done }: { done: () => void }) {
   const hour = new Date().getHours();
   const greeting = hour < 5 ? 'Welcome back' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   return (
-    <div class={`splash${leaving ? ' leaving' : ''}`} onPointerDown={() => { setLeaving(true); window.setTimeout(done, 260); }} role="img" aria-label="Antogo Ride">
+    <div class={`splash${leaving ? ' leaving' : ''}`} onPointerDown={() => { setLeaving(true); window.setTimeout(done, 260); }} role="img" aria-label="Antogo Cockpit">
       <svg class="splash-art" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
         <defs>
           <linearGradient id="sp-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#030812" /><stop offset=".55" stop-color="#0a1c3c" /><stop offset=".82" stop-color="#16407a" /><stop offset="1" stop-color="#FF9636" stop-opacity=".55" /></linearGradient>
@@ -50,7 +50,7 @@ export function Splash({ done }: { done: () => void }) {
       <div class="splash-mid">
         <div class="splash-greet">{greeting}</div>
         <div class="splash-logo"><Logo height={46} onDark /></div>
-        <div class="splash-ride">RIDE</div>
+        <div class="splash-ride">COCKPIT</div>
       </div>
       <div class="splash-foot"><span>Leave the bike computer at home.</span><i /></div>
     </div>

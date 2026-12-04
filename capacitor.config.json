@@ -1,6 +1,6 @@
 {
   "appId": "cycling.antogo.ride",
-  "appName": "Antogo Ride",
+  "appName": "Antogo Cockpit",
   "webDir": "dist",
   "ios": { "contentInset": "never" }
 }

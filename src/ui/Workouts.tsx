@@ -1,5 +1,6 @@
 /**
- * Workouts: what Antogo Cycling has planned for the coming days, to choose from before a ride; the Antogo folder card
+ * Workouts: what Antogo has planned for the coming days, and the workouts sent to Cockpit with no date, to choose from
+ * before a ride; the Antogo folder card
  * used in Settings and setup; and the strip that shows the workout being followed while riding.
  */
 import { useEffect, useState } from 'preact/hooks';
@@ -20,6 +21,12 @@ const useHub = () => { const [, redraw] = useState(0); useEffect(() => hub.subsc
 const dayText = (date: string) => {
   const d = new Date(`${date}T12:00:00`), now = new Date(), days = Math.round((d.getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12).getTime()) / 864e5);
   return days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+};
+/** When a workout was sent, in the rider's own day: "Sent today", "Sent yesterday", "Sent Mon, Dec 1". */
+const sentText = (at: string) => {
+  const d = new Date(at), now = new Date(), start = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((start(now) - start(d)) / 864e5);
+  return days <= 0 ? 'Sent today' : days === 1 ? 'Sent yesterday' : `Sent ${d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}`;
 };
 export const lengthText = (secs: number) => { const m = Math.round(secs / 60); return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`; };
 
@@ -42,8 +49,8 @@ export function FolderCard() {
   const s = hub.settings, sh = hub.shared, said = hub.folderSaid;
   if (!s.folder) return (
     <div class="card">
-      <div class="strong">Use my settings from Antogo Cycling</div>
-      <div class="mute">If you use Antogo Cycling with a folder that keeps your devices in step, choose that same folder here. Your FTP, zones, heart rates, weight and units then come from Cycling, and your planned rides appear here by themselves.</div>
+      <div class="strong">Use my settings from Antogo</div>
+      <div class="mute">If you use the Antogo app with a folder that keeps your devices in step, choose that same folder here. Your FTP, zones, heart rates, weight and units then come from Antogo, and your planned rides appear here by themselves.</div>
       <button class="btn go" disabled={!isNative} onClick={() => void hub.chooseFolder()}>Choose the folder…</button>
       {said && !said.ok ? <div class="note warn">{said.text}</div> : null}
     </div>
@@ -53,7 +60,8 @@ export function FolderCard() {
       <div class="cap"><span>Antogo folder</span><span>{hub.folderBusy ? 'Reading…' : sh ? `Read ${new Date(sh.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}` : ''}</span></div>
       <div class="strong">{s.folder}</div>
       {said ? <div class={said.ok ? 'mute' : 'note warn'}>{said.text}</div> : null}
-      {sh ? <div class="mute">{sh.coming.length ? `${sh.coming.length} planned ${sh.coming.length === 1 ? 'ride' : 'rides'} coming` : 'No bike rides planned from today on'}{s.deviceId ? ` · this phone is ${s.deviceId} in the folder` : ''}</div> : null}
+      {sh ? <div class="mute">{sh.coming.length ? `${sh.coming.length} planned ${sh.coming.length === 1 ? 'ride' : 'rides'} coming` : 'No bike rides planned from today on'}{sh.sent?.length ? ` · ${sh.sent.length} sent to Cockpit` : ''}</div> : null}
+      <label class="field"><span>This phone's name in Antogo</span><input type="text" maxLength={40} value={hub.deviceName()} onChange={(ev) => hub.setDeviceName((ev.target as HTMLInputElement).value)} /><small>How the Antogo app lists this phone among your devices.{s.deviceId ? ` In the folder it is ${s.deviceId}.` : ''}</small></label>
       <div class="pair"><button class="btn" disabled={hub.folderBusy} onClick={() => void hub.readFolder()}>Read again</button><button class="btn" onClick={() => void hub.chooseFolder()}>Choose another</button></div>
       <button class="btn quiet" onClick={() => void hub.leaveFolder()}>Stop using the folder</button>
     </div>
@@ -95,16 +103,17 @@ function Preview({ workout, basis: planned, plannedId, when, back, start }: { wo
 export function Workouts({ back, start }: { back: () => void; start: () => void }) {
   useHub();
   const [open, setOpen] = useState<string | undefined>();
-  const coming = hub.shared?.coming ?? [], chosen = hub.workout;
-  const looked = coming.find((c) => c.id === open);
-  if (looked) return <Preview workout={looked.workout} basis={looked.basis} plannedId={looked.id} when={`planned for ${dayText(looked.date).toLowerCase()} in Antogo Cycling`} back={() => setOpen(undefined)} start={start} />;
+  const coming = hub.shared?.coming ?? [], sent = hub.shared?.sent ?? [], chosen = hub.workout;
+  const looked = coming.find((c) => c.id === open), lookedSent = open?.startsWith('sent:') ? sent.find((x) => `sent:${x.id}` === open) : undefined;
+  if (looked) return <Preview workout={looked.workout} basis={looked.basis} plannedId={looked.id} when={`planned for ${dayText(looked.date).toLowerCase()} in Antogo`} back={() => setOpen(undefined)} start={start} />;
+  if (lookedSent) return <Preview workout={lookedSent.workout} basis={lookedSent.basis} when="sent from Antogo" back={() => setOpen(undefined)} start={start} />;
   return (
     <div class="screen scroll">
       <Header title="Workouts" onBack={back} />
       {chosen ? <div class="card"><span class="in-use">For the next ride</span><b class="wk-name">{chosen.workout.name}</b><WorkoutBars workout={chosen.workout} /><button class="btn" onClick={() => hub.useWorkout(undefined)}>Ride free instead</button></div> : null}
       {hub.settings.folder ? null : <FolderCard />}
-      {hub.settings.folder && !coming.length ? <div class="card"><div class="strong">Nothing planned</div><div class="mute">Antogo Cycling has no bike rides on the calendar from today on. Plan one there and it appears here.</div></div> : null}
-      {coming.length ? <div class="cap pad"><span>From Antogo Cycling's calendar</span></div> : null}
+      {hub.settings.folder && !coming.length && !sent.length ? <div class="card"><div class="strong">Nothing planned</div><div class="mute">Antogo has no bike rides on the calendar from today on. Plan one there and it appears here.</div></div> : null}
+      {coming.length ? <div class="cap pad"><span>From Antogo's calendar</span></div> : null}
       {coming.map((c) => {
         const secs = totalSeconds(buildTimeline(c.workout, hub.profile())), on = chosen?.plannedId === c.id;
         return (
@@ -117,7 +126,20 @@ export function Workouts({ back, start }: { back: () => void; start: () => void 
           </div>
         );
       })}
-      <p class="hint">Workouts come from Antogo Cycling's calendar through your Antogo folder. Workouts sent to Ride without a date, and workout files, are still to come.</p>
+      {sent.length ? <div class="cap pad"><span>Sent from Antogo</span></div> : null}
+      {sent.map((x) => {
+        const secs = totalSeconds(buildTimeline(x.workout, hub.profile())), on = !chosen?.plannedId && chosen?.workout.id === x.id;
+        return (
+          <div class="card">
+            <div class="cap"><span>{sentText(x.at)}</span><span>{lengthText(secs)}</span></div>
+            <b class="wk-name">{x.workout.name}</b>
+            {x.workout.subtitle ? <div class="mute">{x.workout.subtitle}</div> : null}
+            <WorkoutBars workout={x.workout} />
+            <div class="pair"><button class={on ? 'btn' : 'btn go'} onClick={() => setOpen(`sent:${x.id}`)}>{on ? 'Chosen · look it over' : 'Look it over'}</button><button class="btn quiet" onClick={() => hub.takeOffSent(x.id)}>Take it off the list</button></div>
+          </div>
+        );
+      })}
+      <p class="hint">Workouts come from Antogo's calendar, and from "Send to Antogo Cockpit" on a workout in the Antogo app, through your Antogo folder. Taking one off the list here takes it off in Antogo too. Workout files are still to come.</p>
     </div>
   );
 }

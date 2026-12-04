@@ -1,4 +1,4 @@
-/* Antogo Ride. Three grounds (Antogo Night, Daylight, Black), each with its own ink and zone colours. */
+/* Antogo Cockpit. Three grounds (Antogo Night, Daylight, Black), each with its own ink and zone colours. */
 :root, [data-theme='night'] {
   --bg: #050b16; --panel: #0d1c36; --panel2: #12264a; --line: #1e3358; --ink: #ffffff; --mute: #9fb2d4;
   --accent: #19C6E8; --blue: #3B8FFF; --go: #FF9636; --go-ink: #04101f; --hr: #FF8FA5; --good: #2EE6A6; --warn: #FFC53D; --bad: #FF8FA5;

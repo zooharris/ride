@@ -6,7 +6,7 @@ import CoreMotion
 import UniformTypeIdentifiers
 
 /*
- Antogo Ride for iPhone (2 Dec 2026). The pages are packed inside the app and run in Apple's own web engine. This file
+ Antogo Cockpit for iPhone (2 Dec 2026). The pages are packed inside the app and run in Apple's own web engine. This file
  is the app's own small side: the things a page may not do, offered to the pages as the "RideNative" plugin.
 
  Everything the phone and the sensors report (a sensor's bytes, a position, the barometer) is put in one queue with the
@@ -157,7 +157,7 @@ public class RideNativePlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func btNotify(_ call: CAPPluginCall) { onMain { self.bluetooth.listen(call) } }
     @objc func btRead(_ call: CAPPluginCall) { onMain { self.bluetooth.read(call) } }
 
-    // MARK: the Antogo folder, shared with Antogo Cycling (the code for it is Cycling's own, at the foot of this file)
+    // MARK: the Antogo folder, shared with Antogo (the code for it is Cycling's own, at the foot of this file)
 
     private lazy var folder = AntogoFolder()
     @objc func folderChoose(_ call: CAPPluginCall) {
@@ -685,7 +685,7 @@ final class RidePlace: NSObject, CLLocationManagerDelegate {
     }
 }
 
-// Copied unchanged from Antogo Cycling's iPhone side (main line, build 414), so that both apps hold a folder the same way.
+// Copied unchanged from Antogo's iPhone side (main line, build 414), so that both apps hold a folder the same way.
 // MARK: - The folder that keeps the rider's devices in step (2 Dec 2026)
 
 /// A fault with the folder, in one of the kinds the pages have words for: unreachable, permission, arriving,

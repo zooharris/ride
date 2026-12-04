@@ -65,7 +65,7 @@ export function Welcome({ done }: { done: () => void }) {
     return (
       <div class="hero" data-theme="night">
         <HeroRing />
-        <div class="hero-brand"><Logo height={52} onDark /><div class="hero-ride">RIDE</div></div>
+        <div class="hero-brand"><Logo height={52} onDark /><div class="hero-ride">COCKPIT</div></div>
         <div class="hero-foot">
           <h1>Leave the bike computer at home.</h1>
           <p>Every number, every road and every workout, on the screen you already carry. Laid out your way.</p>
@@ -82,7 +82,7 @@ export function Welcome({ done }: { done: () => void }) {
       {step === 1 ? (
         <Step n={1} title="First, your numbers." sub="Zones and colours are only right when they are yours." back={() => setStep(0)}>
           <FolderCard />
-          {s.numbers === 'cycling' ? <p class="hint">Your numbers are coming from Antogo Cycling: FTP {s.ftp} W, maximum heart rate {s.maxHr} bpm. You can change this later in Settings.</p> : <>
+          {s.numbers === 'cycling' ? <p class="hint">Your numbers are coming from Antogo: FTP {s.ftp} W, maximum heart rate {s.maxHr} bpm. You can change this later in Settings.</p> : <>
           <div class="choice">{(['imperial', 'metric'] as Units[]).map((u) => <button class={s.units === u ? 'on' : ''} onClick={() => hub.update({ units: u })}>{u === 'imperial' ? 'Miles and feet' : 'Kilometres and metres'}</button>)}</div>
           {num('FTP', s.ftp, 'W', (v) => hub.update({ ftp: Math.round(v) }), 50, 600, 'The power you can hold for about an hour. It sets your power zones.')}
           {num('Maximum heart rate', s.maxHr, 'bpm', (v) => hub.update({ maxHr: Math.round(v) }), 100, 230, 'It sets your heart-rate zones.')}
@@ -98,7 +98,7 @@ export function Welcome({ done }: { done: () => void }) {
           <div class="note">The app uses Bluetooth to read your power meter, heart-rate strap and speed and cadence sensors. The iPhone will ask you to allow it. Nothing is sent anywhere.</div>
           {!isNative ? <div class="note">Sensors connect in the iPhone app, not in a browser.</div> : null}
           {isNative && bt === 'off' ? <div class="note warn">Bluetooth is turned off. Turn it on in the iPhone's Control Centre, then search again.</div> : null}
-          {isNative && bt === 'denied' ? <div class="note warn">Antogo Ride is not allowed to use Bluetooth. Allow it in Settings › Privacy &amp; Security › Bluetooth.</div> : null}
+          {isNative && bt === 'denied' ? <div class="note warn">Antogo Cockpit is not allowed to use Bluetooth. Allow it in Settings › Privacy &amp; Security › Bluetooth.</div> : null}
           {known.map((k) => (
             <div class="card line"><i class={k.connected ? 'dot on' : 'dot'} /><div class="grow"><div class="strong">{k.name || 'Sensor'}</div><div class="mute">{k.connected ? (k.kinds.map((x) => KIND_WORD[x]).join(', ') || 'Connected') : 'Added. It connects by itself when it wakes.'}</div></div></div>
           ))}

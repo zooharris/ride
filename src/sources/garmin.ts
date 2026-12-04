@@ -67,7 +67,7 @@ export async function openRadar(l: Link, radarFull: string, radarService: string
   await say(join(Uint8Array.from([cmd]), hex('0119000000')));
   await l.wait(15);
   // What this app is, as the radar expects to be told: who is asking, and on what.
-  const who = join(text('Antogo Ride'), text('Apple'), text('iPhone'), hex('01148400'));
+  const who = join(text('Antogo Cockpit'), text('Apple'), text('iPhone'), hex('01148400'));
   const frames: Array<[number, string, number, Uint8Array?]> = [
     [e0, '4000023f058813a013029608ffffffffffff9b2fffff', 180, who],
     [e0, '81000209010481ba13039de900', 130],

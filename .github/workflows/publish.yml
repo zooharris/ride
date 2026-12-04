@@ -1,7 +1,7 @@
-name: Antogo Ride — build the iPhone app and send it to TestFlight
+name: Antogo Cockpit — build the iPhone app and send it to TestFlight
 
-# Antogo Ride (2 Dec 2026) lives on this branch by itself: none of Antogo Cycling's files are here, and nothing here
-# touches Antogo Cycling's web version, Mac app or releases. It borrows only the repository's Apple signing secrets.
+# Antogo Cockpit (2 Dec 2026) lives on this branch by itself: none of Antogo's files are here, and nothing here
+# touches Antogo's web version, Mac app or releases. It borrows only the repository's Apple signing secrets.
 # Every push to this branch tests the pages, builds the app for Apple's simulator (which proves the app's own side
 # compiles), signs it, and uploads it to TestFlight. A commit message containing [no upload] signs and stops there.
 on:
@@ -92,7 +92,7 @@ jobs:
       - name: Archive for the App Store
         run: |
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' \
-            -archivePath build/AntogoRide.xcarchive CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            -archivePath build/AntogoCockpit.xcarchive CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" -quiet archive
       - name: Sign, and upload to TestFlight
         env:
@@ -111,7 +111,7 @@ jobs:
           </dict></plist>
           PLIST
           set -o pipefail
-          xcodebuild -exportArchive -archivePath build/AntogoRide.xcarchive -exportOptionsPlist build/ExportOptions.plist -exportPath build/export \
+          xcodebuild -exportArchive -archivePath build/AntogoCockpit.xcarchive -exportOptionsPlist build/ExportOptions.plist -exportPath build/export \
             -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" -authenticationKeyID "$APPLE_API_KEY_ID" -authenticationKeyIssuerID "$APPLE_API_ISSUER_ID" 2>&1 | tee build/upload.log || {
             if grep -qi "no suitable application records\|app record" build/upload.log; then
               echo "::error::App Store Connect has no listing for cycling.antogo.ride yet. Make the listing (Apps, +, New App), then publish again."

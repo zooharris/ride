@@ -72,7 +72,7 @@ export function Home({ go, recovered, onRecovered }: { go: Go; recovered?: RideR
   const ic = (d: string) => <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={d} /></svg>;
   return (
     <div class="screen scroll home">
-      <div class="home-top"><Logo height={30} /><div class="product">RIDE</div></div>
+      <div class="home-top"><Logo height={30} /><div class="product">COCKPIT</div></div>
       {recovered ? (
         <div class="card warn">
           <div class="cap"><span>An unfinished ride was found</span></div>
@@ -88,7 +88,7 @@ export function Home({ go, recovered, onRecovered }: { go: Go; recovered?: RideR
       <div class="cap pad"><span>Ride with</span></div>
       <div class="pair">
         {(() => { const t = hub.todays(), w = hub.workout; return (
-          <button class={`card${w || t ? '' : ' soon'}`} style={{ textAlign: 'left' }} onClick={() => go('workouts')}><div class="cap"><span>Workout</span><GroupIcon family="Laps" size={16} /></div><b>{w ? w.workout.name : t ? t.workout.name : 'Free ride'}</b><small>{w ? 'Chosen for this ride · tap to change' : t ? 'Planned for today in Antogo Cycling · tap to choose it' : hub.settings.folder ? 'Nothing planned today · tap to see what is coming' : 'Tap to bring in your planned rides from Antogo Cycling.'}</small></button>
+          <button class={`card${w || t ? '' : ' soon'}`} style={{ textAlign: 'left' }} onClick={() => go('workouts')}><div class="cap"><span>Workout</span><GroupIcon family="Laps" size={16} /></div><b>{w ? w.workout.name : t ? t.workout.name : 'Free ride'}</b><small>{w ? 'Chosen for this ride · tap to change' : t ? 'Planned for today in Antogo · tap to choose it' : hub.settings.folder ? (hub.shared?.sent?.length ? `Nothing planned today · ${hub.shared.sent.length} sent from Antogo · tap to choose` : 'Nothing planned today · tap to see what is coming') : 'Tap to bring in your planned rides from Antogo.'}</small></button>
         ); })()}
         <button class={`card${hub.route ? '' : ' soon'}`} style={{ textAlign: 'left' }} onClick={() => go('routes')}><div class="cap"><span>Route</span><GroupIcon family="Route" size={16} /></div><b>{hub.route ? hub.route.name : 'Riding free'}</b><small>{hub.route ? `${(hub.route.length * (u ? 1 / 1609.344 : 0.001)).toFixed(1)} ${u ? 'mi' : 'km'}${hub.route.hasEle ? ` · ${Math.round(hub.route.ascent * (u ? 3.28084 : 1)).toLocaleString('en-US')} ${u ? 'ft' : 'm'} of climbing` : ''} · tap to change` : 'Tap to choose a route, or bring one in from a file.'}</small></button>
       </div>
@@ -365,9 +365,9 @@ export function SettingsScreen({ back, setup, go }: { back: () => void; setup: (
       <div class="cap pad"><span>Dials and gauges</span></div>
       <div class="choice three">{FINISHES.map(([f, name, hint]) => <button class={s.finish === f ? 'on' : ''} onClick={() => hub.update({ finish: f })}><b>{name}</b><small>{hint}</small></button>)}</div>
       <div class="cap pad"><span>You</span></div>
-      {s.folder ? <div class="seg">{(['cycling', 'hand'] as const).map((v) => <button class={s.numbers === v ? 'on' : ''} onClick={() => hub.useNumbers(v)}>{v === 'cycling' ? 'From Antogo Cycling' : 'Set here'}</button>)}</div> : null}
+      {s.folder ? <div class="seg">{(['cycling', 'hand'] as const).map((v) => <button class={s.numbers === v ? 'on' : ''} onClick={() => hub.useNumbers(v)}>{v === 'cycling' ? 'From Antogo' : 'Set here'}</button>)}</div> : null}
       <FolderCard />
-      {s.numbers === 'cycling' ? <div class="card"><div class="cap"><span>From Antogo Cycling</span></div><div class="mute">FTP {s.ftp} W · maximum heart rate {s.maxHr} bpm · weight {(lb ? s.weightKg * 2.20462 : s.weightKg).toFixed(1)} {lb ? 'lb' : 'kg'} · {s.units === 'imperial' ? 'miles and feet' : 'kilometres and metres'}. Your zones are Cycling's own. Change them in Antogo Cycling, or choose "Set here" to use numbers of your own on this phone.</div></div> : null}
+      {s.numbers === 'cycling' ? <div class="card"><div class="cap"><span>From Antogo</span></div><div class="mute">FTP {s.ftp} W · maximum heart rate {s.maxHr} bpm · weight {(lb ? s.weightKg * 2.20462 : s.weightKg).toFixed(1)} {lb ? 'lb' : 'kg'} · {s.units === 'imperial' ? 'miles and feet' : 'kilometres and metres'}. Your zones are the ones Antogo uses. Change them in the Antogo app, or choose "Set here" to use numbers of your own on this phone.</div></div> : null}
       {s.numbers === 'cycling' ? null : <>
       {num('FTP', s.ftp, 'W', (v) => hub.update({ ftp: Math.round(v) }), 50, 600, 'Sets your power zones and their colours.')}
       {num('Maximum heart rate', s.maxHr, 'bpm', (v) => hub.update({ maxHr: Math.round(v) }), 100, 230, 'Sets your heart-rate zones.')}
@@ -388,7 +388,7 @@ export function SettingsScreen({ back, setup, go }: { back: () => void; setup: (
       <div class="choice">{[true, false].map((v) => <button class={s.autoPause === v ? 'on' : ''} onClick={() => hub.update({ autoPause: v })}>{v ? 'Stop the timer when I stop' : 'Timer runs until I pause'}</button>)}</div>
       {num('Wheel circumference', s.wheelMm, 'mm', (v) => hub.update({ wheelMm: Math.round(v) }), 1000, 2600, 'Only used with a wheel speed sensor. A 700 × 25c road tyre is about 2105 mm.')}
       <button class="btn" onClick={setup}>Show the welcome and setup again</button>
-      <p class="hint">Antogo Ride · test build · {__BUILD__.slice(0, 10)}</p>
+      <p class="hint">Antogo Cockpit · test build · {__BUILD__.slice(0, 10)}</p>
     </div>
   );
 }
@@ -407,7 +407,9 @@ const HELP: Array<[string, string[]]> = [
     'Swipe up from the "Ride controls" tab, or tap it, for the ride controls: lap, pause, touch lock, rest the screen, and end ride.',
     'Press and hold any field to change what it shows and how it looks. The ride carries on behind.',
     'A swipe that starts at the very top or bottom edge of the glass belongs to the iPhone. Start on the page itself.',
-    'Antogo Cycling: if you use Antogo Cycling with a folder that keeps your devices in step, choose the same folder in Settings under You. Your FTP, zones, heart rates, weight and units then come from Cycling each time Ride opens, and your planned bike rides appear under Workout on the opening screen. "Set here" goes back to numbers of your own on this phone; nothing is ever written back to Cycling\'s numbers.',
+    'Antogo: if you use the Antogo app with a folder that keeps your devices in step, choose the same folder in Settings under You. Your FTP, zones, heart rates, weight and units then come from Antogo each time Cockpit opens, and your planned bike rides appear under Workout on the opening screen. "Set here" goes back to numbers of your own on this phone; nothing is ever written back to Antogo\'s numbers.',
+    'Workouts sent from Antogo: on a ride workout\'s page in the Antogo app, "Send to Antogo Cockpit" puts it on Cockpit\'s list with no date. It appears under Workout, in "Sent from Antogo", until you take it off the list in either app.',
+    'In the Antogo app\'s list of devices this phone is shown by the name you give it under Settings, You.',
     'Workouts: tap Workout on the opening screen, then "Look it over" on a planned ride. You see its shape, its riding time and load, and every step with its target and length; choose power or heart rate, set the intensity, and start.',
     'While riding a workout, its own page comes first. It shows the step and the time left in it, your power or heart rate against the target, what comes next, the whole workout with a marker for where you are, and six fields you choose by pressing and holding one. The page goes green when you are on target, yellow when you are on target but near its edge, and red when you are off it. Press and hold the gauge to show the target as a bar or a dial. On your other pages a slim strip carries the same colours.',
     'On the road a step does not always suit the moment. "Hold step" stops the step\'s clock while the ride keeps recording; it starts again at a tap, or by itself once you hold its target for three seconds. "Step again" begins it afresh and "Skip" moves on. In Settings you can choose whether steps start on the clock, or wait for you. Three ticks sound five seconds before a step ends.',

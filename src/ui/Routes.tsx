@@ -92,7 +92,7 @@ export function Routes({ back }: { back: () => void }) {
       <input ref={file} type="file" accept=".gpx,.tcx,application/gpx+xml,application/xml,text/xml" style={{ display: 'none' }} onChange={(e) => void bring((e.target as HTMLInputElement).files?.[0])} />
       <button class="btn go" onClick={() => file.current?.click()}>Add a route file</button>
       {hub.route ? <button class="btn quiet" onClick={() => hub.useRoute(undefined)}>Ride free next time</button> : null}
-      <p class="hint">Building a route inside the app, and routes arriving by themselves from Antogo Cycling, are still to come.</p>
+      <p class="hint">Building a route inside the app, and routes arriving by themselves through your Antogo folder, are still to come.</p>
     </div>
   );
 }

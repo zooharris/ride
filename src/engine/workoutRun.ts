@@ -1,5 +1,5 @@
 /**
- * A workout followed on the road. The steps and their targets come from Antogo Cycling's own code (buildTimeline,
+ * A workout followed on the road. The steps and their targets come from Antogo's own code (buildTimeline,
  * targetBand), so a step means the same in both apps; what is Ride's own is how it is followed outdoors:
  *  - on riding time (the clock stops when the rider does);
  *  - the whole workout made up to 10% easier or harder in 1% steps (power targets);

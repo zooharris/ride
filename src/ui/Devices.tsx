@@ -72,7 +72,7 @@ function BluetoothNotes() {
     <>
       {!isNative ? <div class="note">Devices connect in the iPhone app. In a browser, use a practice ride to see the screens working.</div> : null}
       {isNative && bt === 'off' ? <div class="note warn">Bluetooth is turned off. Turn it on in the iPhone's Control Centre.</div> : null}
-      {isNative && bt === 'denied' ? <div class="note warn">Antogo Ride is not allowed to use Bluetooth. Allow it in Settings › Privacy &amp; Security › Bluetooth.</div> : null}
+      {isNative && bt === 'denied' ? <div class="note warn">Antogo Cockpit is not allowed to use Bluetooth. Allow it in Settings › Privacy &amp; Security › Bluetooth.</div> : null}
     </>
   );
 }
@@ -137,7 +137,7 @@ function AddDevice({ back }: { back: () => void }) {
     <div class="screen scroll">
       <Header title="Add a device" onBack={back} />
       <BluetoothNotes />
-      <div class="mute">Wake the device, or switch it on: turn the cranks, put the strap on, press the light's button. Only devices Antogo Ride can use are listed.</div>
+      <div class="mute">Wake the device, or switch it on: turn the cranks, put the strap on, press the light's button. Only devices Antogo Cockpit can use are listed.</div>
       {groups.map(([title, test]) => {
         const here = fresh.filter((f) => !placed.has(f.id) && test(f.kinds));
         for (const f of here) placed.add(f.id);

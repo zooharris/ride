@@ -1,7 +1,9 @@
 /**
- * Antogo Ride as one more copy in the rider's Antogo folder (2 Dec 2026): the folder Antogo Cycling keeps its devices
- * in step through. Ride reads what the Cycling copies share (the rider's numbers, the calendar, their own workouts)
- * by Cycling's own rules, and for now writes nothing but the folder check's small file. Ride works with no folder.
+ * Antogo Cockpit as one more copy in the rider's Antogo folder (2 Dec 2026): the folder the Antogo platform keeps its devices
+ * in step through. Cockpit reads what the platform's copies share (the rider's numbers, the calendar, their own workouts,
+ * the workouts sent to it) by the platform's own rules. It writes the folder check's small file and its own device file,
+ * which carries its name and the "sent" entries it made, and nothing of the rider's numbers or calendar. Cockpit works
+ * with no folder.
  *
  * The folder's shape is Cycling's (src/data/folderSync.ts there): antogo-folder.json, devices/<device>.json, checks/.
  */
@@ -12,17 +14,32 @@ import { zoneTable } from './cycling/engine/zones';
 import { LIBRARY } from './cycling/library/workouts';
 import { native } from './sources/native';
 
-/** The folder layout this build understands. A folder with a higher number is left unread: "update Antogo Ride". */
+/** The folder layout this build understands. A folder with a higher number is left unread: "update Antogo Cockpit". */
 export const LAYOUT = 1;
+/**
+ * What a device file's `app` field must say, exactly. The platform accepts a device file only with this value; it is an
+ * internal mark, never shown to a rider, and stays as it is through any renaming (3 Dec 2026 brief).
+ */
+export const FOLDER_APP = 'Antogo Cycling';
+/** This copy's name in the folder, made once: "Cockpit-" and four characters. A copy made before the renaming keeps its "Ride-" name. */
+export const newDeviceId = () => `Cockpit-${Math.random().toString(36).slice(2, 6).padEnd(4, '0')}`;
+/** The name this phone gives itself in the platform's list of devices, until the rider gives it another. */
+export const DEFAULT_DEVICE_NAME = 'Antogo Cockpit on iPhone';
 
-interface DeviceDoc { device?: string; deviceName?: string; exportedAt?: string; profile?: Profile; workouts?: Workout[]; planned?: PlannedWorkout[]; tombstones?: Array<{ id: string; at: string }> }
+/** A workout on the bike computer's list ("sent"): `gone` when taken off. Of two copies of an entry the later `at` stands. */
+export interface SentEntry { id: string; at: string; gone?: boolean }
+export interface SentWorkout { id: string; at: string; workout: Workout; basis: 'power' | 'hr' }
+
+interface DeviceDoc { device?: string; deviceName?: string; exportedAt?: string; profile?: Profile; workouts?: Workout[]; planned?: PlannedWorkout[]; tombstones?: Array<{ id: string; at: string }>; sent?: SentEntry[] }
 export interface ComingRide { id: string; date: string; workout: Workout; basis: 'power' | 'hr'; status: PlannedWorkout['status'] }
 export interface Shared {
   at: number; label: string;
   profile?: Profile;
   /** Planned bike rides from today on, soonest first, each with its workout found. */
   coming: ComingRide[];
-  /** The Cycling copies whose files were read, by the name each gives itself. */
+  /** Workouts sent to the bike computer with no date, newest first. */
+  sent: SentWorkout[];
+  /** The other copies whose files were read, by the name each gives itself. */
   devices: string[];
   /** Files listed in the folder that have not arrived on this phone yet. */
   arriving: string[];
@@ -45,17 +62,29 @@ export function phoneFolder(): FolderStore | undefined {
 
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
-/** Read everything the Cycling copies share. Throws a FolderFault, in plain words, when the folder cannot be used. */
-export async function readShared(store: FolderStore, day = today()): Promise<Shared> {
+/** Combine "sent" entries from every file: by workout id, the later `at` standing. */
+export function combineSent(lists: Array<SentEntry[] | undefined>): Map<string, SentEntry> {
+  const out = new Map<string, SentEntry>();
+  for (const list of lists) for (const x of list ?? []) { if (!x || typeof x.id !== 'string' || typeof x.at !== 'string') continue; const was = out.get(x.id); if (!was || was.at < x.at) out.set(x.id, x); }
+  return out;
+}
+
+/**
+ * Read everything the other copies share. `me` is this phone's own name in the folder, whose file is not read back, and
+ * `mySent` the "sent" entries this phone made, which count alongside everyone else's. Throws a FolderFault, in plain
+ * words, when the folder cannot be used.
+ */
+export async function readShared(store: FolderStore, day = today(), me?: string, mySent: SentEntry[] = [], basisFor: (w: Workout) => 'power' | 'hr' = (w) => (w.bases.includes('power') ? 'power' : 'hr')): Promise<Shared> {
   const mark = await store.read('antogo-folder.json');
-  if (mark == null) throw new FolderFault('unreadable', 'This is not the folder Antogo Cycling uses. Choose the same folder you chose in Antogo Cycling.');
+  if (mark == null) throw new FolderFault('unreadable', 'This is not the folder Antogo uses. Choose the same folder you chose in the Antogo app.');
   let layout = 0;
   try { layout = Number((JSON.parse(mark) as { layout?: number }).layout ?? 0); } catch { throw new FolderFault('unreadable', 'The folder\'s label cannot be read.'); }
-  if (layout > LAYOUT) throw new FolderFault('unreadable', 'This folder was written by a newer Antogo Cycling. Update Antogo Ride to read it.');
+  if (layout > LAYOUT) throw new FolderFault('unreadable', 'This folder was written by a newer version of Antogo. Update Antogo Cockpit to read it.');
   const docs: DeviceDoc[] = [], arriving: string[] = [];
   for (const e of await store.list('devices')) {
-    // Ride's own file, when it comes to write one, holds nothing Ride needs to read back.
-    if (e.dir || !/\.json$/.test(e.name) || /^Ride-/.test(e.name)) continue;
+    // This phone's own file holds nothing it needs to read back. Another bike computer's file is read like any other:
+    // it holds no numbers or calendar, only its name and its entries, which combine as "nothing to add".
+    if (e.dir || !/\.json$/.test(e.name) || (me && e.name === `${me}.json`)) continue;
     try { const text = await store.read(`devices/${e.name}`); if (text) docs.push(JSON.parse(text) as DeviceDoc); }
     catch (err) { if (err instanceof FolderFault && err.kind === 'arriving') arriving.push(e.name); /* a file cut short is passed over this time */ }
   }
@@ -76,16 +105,25 @@ export async function readShared(store: FolderStore, day = today()): Promise<Sha
   const coming: ComingRide[] = [];
   for (const p of planned.values()) {
     if (p.date < day) continue;
-    // Found among the rider's own first, then in the Library, as Cycling does. Bike rides only.
+    // Found among the rider's own first, then in the Library, as the platform does. Bike rides only.
     const workout = mine.get(p.workoutId) ?? LIBRARY.find((w) => w.id === p.workoutId);
     if (!workout || workout.kind !== 'ride' || !workout.blocks.length) continue;
     coming.push({ id: p.id, date: p.date, workout, basis: p.basis, status: p.status });
   }
   coming.sort((a, b) => a.date.localeCompare(b.date));
-  return { at: Date.now(), label: await store.label(), profile, coming, devices: docs.map((d) => d.deviceName ?? d.device ?? 'A device'), arriving };
+  // The bike computer's list: entries from every file and this phone's own, the later standing; those taken off are not shown.
+  const sent: SentWorkout[] = [];
+  for (const x of combineSent([...docs.map((d) => d.sent), mySent]).values()) {
+    if (x.gone) continue;
+    const workout = mine.get(x.id) ?? LIBRARY.find((w) => w.id === x.id);
+    if (!workout || workout.kind !== 'ride' || !workout.blocks.length) continue;
+    sent.push({ id: x.id, at: x.at, workout, basis: basisFor(workout) });
+  }
+  sent.sort((a, b) => b.at.localeCompare(a.at));
+  return { at: Date.now(), label: await store.label(), profile, coming, sent, devices: docs.map((d) => d.deviceName ?? d.device ?? 'A device'), arriving };
 }
 
-/** The rider's numbers as Ride uses them, taken from Cycling's profile. A number the rider left unknown at setup is not taken. */
+/** The rider's numbers as Cockpit uses them, taken from the platform's profile. A number the rider left unknown at setup is not taken. */
 export function numbersFrom(p: Profile): { ftp?: number; maxHr?: number; lthr?: number; weightKg?: number; units?: 'imperial' | 'metric'; powerTops?: number[]; hrTops?: number[] } {
   const known = (k: 'ftp' | 'lthr' | 'maxHr' | 'weightKg') => !(p.unsure && k in p.unsure) && p[k] > 0;
   const tops = (basis: 'power' | 'hr') => zoneTable(p, basis).slice(0, -1).map((r) => r.high ?? Infinity);
@@ -96,8 +134,30 @@ export function numbersFrom(p: Profile): { ftp?: number; maxHr?: number; lthr?: 
   };
 }
 
-/** The folder check's own small file, as each Cycling copy writes one: so the rider's other devices can see Ride has been here. */
+/** The folder check's own small file, as each platform copy writes one: so the rider's other devices can see Cockpit has been here. */
 export async function leaveCheck(store: FolderStore, deviceId: string): Promise<boolean> {
   const file = `checks/${deviceId}.txt`, text = `Antogo folder check, ${deviceId}, ${new Date().toISOString()}`;
   try { await store.write(file, text); return (await store.read(file)) === text; } catch { return false; }
+}
+
+/**
+ * This phone's own device file, `devices/<id>.json`: the whole of what it says to the other copies. It has the shape
+ * every copy's file has, so that any version of the platform reads it, with every list of the rider's data empty (empty
+ * combines as "nothing to add", never as "remove"), its name, and the "sent" entries this phone made, kept for good.
+ * Written only when what it says has changed; returns the file's text, or undefined when nothing needed writing.
+ */
+export function deviceDoc(deviceId: string, deviceName: string, sent: SentEntry[], exportedAt = new Date().toISOString()): string {
+  return JSON.stringify({ app: FOLDER_APP, schema: 2, exportedAt, device: deviceId, deviceName, settings: [], workouts: [], planned: [], tombstones: [], sent });
+}
+/** What a device file says, without the moment it was written: two files with the same body say the same thing. */
+export const bodyOf = (text: string) => { const { exportedAt: _at, ...rest } = JSON.parse(text) as Record<string, unknown>; return JSON.stringify(rest); };
+export async function writeOwn(store: FolderStore, deviceId: string, deviceName: string, sent: SentEntry[], lastBody?: string): Promise<string | undefined> {
+  const text = deviceDoc(deviceId, deviceName, sent), body = bodyOf(text);
+  if (body === lastBody) return undefined;
+  await store.write(`devices/${deviceId}.json`, text);
+  return body;
+}
+/** Take a workout off the list: this phone's own entry for it, rewritten with `gone` and a later moment. */
+export function takeOff(mine: SentEntry[], id: string, at = new Date().toISOString()): SentEntry[] {
+  return [...mine.filter((x) => x.id !== id), { id, at, gone: true }];
 }

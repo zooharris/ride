@@ -1,4 +1,5 @@
 /** The screens around the ride: home, sensors, the list of pages and the page editor, past rides, and settings. */
+import { Sky, WeatherTile, sceneOf, sceneWords } from './Weather';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { clockText, field, looksFor } from '../engine/fields';
 import { sunTimes } from '../engine/sun';
@@ -20,31 +21,11 @@ const useHub = () => { const [, redraw] = useState(0); useEffect(() => hub.subsc
 
 // ── Home ────────────────────────────────────────────────────────────────────
 
-export type Go = (to: 'ride' | 'routes' | 'workouts' | 'sensors' | 'pages' | 'profiles' | 'history' | 'settings' | 'help' | 'menu') => void;
+export type Go = (to: 'ride' | 'routes' | 'workouts' | 'sensors' | 'pages' | 'profiles' | 'history' | 'settings' | 'help' | 'menu' | 'weather') => void;
 
 const clock12 = (d: Date) => `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`;
 
 /** The picture at the top of the opening page: hills, a road, and the sun where it is in the sky now. */
-function Sky({ share }: { share: number | undefined }) {
-  const day = share != null && share >= 0 && share <= 1;
-  const x = 20 + 322 * (day ? share! : 0.5), y = 120 - 52 * Math.sin(Math.PI * (day ? share! : 0.5));
-  return (
-    <svg class="sky" viewBox="0 0 362 236" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      <defs>
-        <linearGradient id="sky-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color={day ? '#0a2150' : '#050b1c'} /><stop offset=".6" stop-color={day ? '#1c4f8f' : '#0b1c3d'} /><stop offset="1" stop-color="#FF9636" stop-opacity={day ? 0.75 : 0.25} /></linearGradient>
-        <radialGradient id="sun-g" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFE9B8" /><stop offset=".35" stop-color="#FFC53D" /><stop offset="1" stop-color="#FFC53D" stop-opacity="0" /></radialGradient>
-      </defs>
-      <rect width="362" height="150" fill="url(#sky-g)" />
-      <path d="M20 120 A161 52 0 0 1 342 120" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.5" stroke-dasharray="2 6" />
-      {day ? [<circle cx={x} cy={y} r="30" fill="url(#sun-g)" />, <circle cx={x} cy={y} r="9" fill="#FFE9B8" />] : <circle cx="286" cy="52" r="10" fill="#dfe8ff" opacity=".85" />}
-      <path d="M0 132 Q60 96 120 122 T240 108 T362 124 V236 H0Z" fill="#123a6b" />
-      <path d="M0 150 Q80 118 170 142 T362 132 V236 H0Z" fill="#0a2548" />
-      <path d="M0 172 Q100 146 200 164 T362 156 V236 H0Z" fill="#061630" />
-      <path d="M150 236 Q176 190 214 172 Q250 156 300 150" fill="none" stroke="#FF9636" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 9" />
-    </svg>
-  );
-}
-
 export interface Look { workout: Workout; basis: 'power' | 'hr'; plannedId?: string; when: string }
 
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -94,9 +75,10 @@ export function Home({ go, look, recovered, onRecovered }: { go: Go; look: (l: L
   const now = new Date(), day = today();
   const hour = now.getHours();
   const greeting = hour < 5 ? 'Good night.' : hour < 12 ? 'Good morning.' : hour < 18 ? 'Good afternoon.' : 'Good evening.';
-  // Sunrise and sunset are worked out from where the phone is; the weather service comes in a later version.
+  // Sunrise and sunset are worked out from where the phone is, until the forecast brings Apple's own.
   const sun = l.lat != null && l.lon != null ? sunTimes(l.lat, l.lon, now) : undefined;
-  const share = sun ? (now.getTime() - sun.rise.getTime()) / (sun.set.getTime() - sun.rise.getTime()) : hour >= 7 && hour <= 17 ? (hour - 7) / 10 : undefined;
+  // The scene: the time of day, the weather now and tonight's moon, from Apple's weather service when there is a forecast.
+  const scene = sceneOf(hub.weather, sun?.rise.getTime(), sun?.set.getTime(), now.getTime());
   const left = sun ? (sun.set.getTime() - now.getTime()) / 60000 : undefined;
   const light = sun ? (left! > 0 && now > sun.rise ? `Light for ${Math.floor(left! / 60)} h ${String(Math.round(left! % 60)).padStart(2, '0')} · sunset ${clock12(sun.set)}` : now < sun.rise ? `Sunrise ${clock12(sun.rise)}` : `The sun set at ${clock12(sun.set)}`) : 'Ready when you are.';
 
@@ -139,15 +121,15 @@ export function Home({ go, look, recovered, onRecovered }: { go: Go; look: (l: L
         </div>
       ) : null}
       <div class="hero-card scene">
-        <Sky share={share} />
-        <div class="hero-words"><h1>{greeting}</h1><p>{light}</p></div>
+        <Sky period={scene.period} sky={scene.sky} sunShare={scene.sunShare} moon={scene.moon} south={(l.lat ?? hub.weather?.lat ?? 1) < 0} />
+        <div class={`hero-words ${scene.period}${scene.sky !== 'clear' && scene.sky !== 'partly' ? ' grey' : ''}`}><h1>{greeting}</h1><p>{sceneWords(hub.weather, scene, u, light)}</p></div>
       </div>
       {todayTile}
       <div class="home-tiles">
         <button class="home-tile" onClick={() => go('routes')}>{routes[0] ? <RouteLine r={routes[0]} /> : ic('M5 19c3-6 6 2 9-4s4-6 5-9', '#FF9636', 40)}<b>Routes</b><small>{routes.length ? `${routes.length} on this phone` : 'Add a route file'}</small></button>
         <button class="home-tile" onClick={() => go('workouts')}>{firstWk ? <div class="tile-art"><WorkoutBars workout={firstWk} height={40} /></div> : ic('M4 18V9M9 18V5M14 18v-7M19 18V8', '#FFC53D', 40)}<b>Workouts</b><small>{onPhone ? `${onPhone} on this phone` : s.folder ? 'None planned' : 'From Antogo'}</small></button>
         <button class="home-tile" onClick={() => go('history')}>{ic('M3 12h4l3-7 4 14 3-7h4', '#2EE6A6', 40)}<b>Activities</b><small>{last ? `${dateText(last.start).split(',')[0]} · ${(u ? last.summary.dist / 1609.344 : last.summary.dist / 1000).toFixed(1)} ${u ? 'mi' : 'km'} · ${clockText(last.summary.movSecs)}` : 'Your rides appear here'}</small></button>
-        <div class="home-tile wide wx"><span class="today-cap" style={{ color: '#6fd6ef' }}>Weather</span><b>{light}</b><small>The hour-by-hour forecast arrives in a coming version.</small></div>
+        <WeatherTile open={() => go('weather')} fallback={light} />
         <button class="home-tile" onClick={() => go('menu')}>{ic('M4 7h16M4 12h16M4 17h16', '#c9d6ee', 34)}<b>Menu</b></button>
       </div>
       <div class="ride-bar-space" />
@@ -496,6 +478,11 @@ const HELP: Array<[string, string[]]> = [
     'The orange Ride bar at the foot of Home takes you into the ride screens of the profile it names, ready to start. Swipe the bar sideways to choose another profile; the dots show how many you have.',
     'Under the scene is today: the ride Antogo has planned for today, or, with nothing planned, a suggestion. A suggestion comes from Antogo\'s own read of the day when the folder has one; otherwise from Cockpit\'s, which looks at the week either side on the calendar and your recent rides. Its reason is always shown. Swipe it sideways for a workout on your phone that fits. A suggestion is never put on Antogo\'s calendar. It can be turned off under Menu, Settings.',
     'Routes, Workouts and Activities open your lists. Menu holds Settings, My profile, Sensors, Lights, Sound, Screen, Ride profiles, and Help.',
+  ]],
+  ['Weather', [
+    'The scene on Home follows the time of day and the weather where you are, with tonight\'s moon in its phase on a clear night. The line under the greeting says what the sky is doing.',
+    'The Weather tile shows the next hours; swipe it for the next days. Tap it for the weather page: now, hour by hour with the chance of rain and the wind, and day by day.',
+    'The forecast comes from Apple\'s weather service, asked a few times an hour at most. With no connection, the last forecast is shown with its time.',
   ]],
   ['Starting a ride', [
     'Tap Ride on Home. Your ride pages appear with live numbers; nothing is recorded until you press Start. Leave goes back to Home.',

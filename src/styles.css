@@ -842,3 +842,44 @@ html body .screen.ride.m-clear { background-size: auto; animation: clearsweep 2s
 .map-explore.on { background: var(--accent) !important; color: #04101f !important; }
 .tile.map.exploring .map-box { touch-action: none; }
 .map-zoom .map-explore { width: auto; }
+
+/* ── Weather (4 Dec, build 4) ───────────────────────────────────────────── */
+.hero-words.day h1, .hero-words.dawn h1 { color: #08142c; text-shadow: none; }
+.hero-words.day p, .hero-words.dawn p { color: #13284d; text-shadow: none; font-size: 15px; }
+.hero-words.day.grey h1, .hero-words.day.grey p { color: #0d1626; }
+.hero-words p { font-size: 15px; }
+.home-tile.wx { align-items: stretch; text-align: left; gap: 6px; cursor: pointer; }
+.wx-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.wx-dots { position: static; }
+.wx-dots i.on { background: #6fd6ef; }
+.wx-panes { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.wx-panes::-webkit-scrollbar { display: none; }
+.wx-pane { flex: 0 0 100%; scroll-snap-align: start; display: flex; justify-content: space-between; }
+.wx-col { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
+.wx-col span { font-size: 13px; color: var(--mute); font-weight: 600; }
+.home-tile.wx .wx-col b { font-family: 'Barlow Semi Condensed', sans-serif; font-size: 20px; font-weight: 700; }
+.wx-col em { font-style: normal; font-size: 14px; color: var(--mute); font-weight: 600; }
+.home-tile.wx > small { font-size: 13px; }
+.wx-now { flex-direction: row; display: flex; align-items: center; gap: 14px; }
+.wx-temp { font-family: 'Barlow Semi Condensed', sans-serif; font-size: 52px; font-weight: 700; line-height: 1; }
+.wx-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.wx-facts > div { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
+.wx-facts small { color: var(--mute); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
+.wx-facts b { display: flex; align-items: center; gap: 4px; font-size: 17px; }
+.wx-facts em { font-style: normal; color: var(--mute); font-size: 13px; }
+.wind-arrow { color: var(--accent); flex-shrink: 0; }
+.wx-hours { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 4px; margin: 0 -4px; }
+.wx-hour { flex: 0 0 54px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0; border-radius: 12px; background: var(--panel2); }
+.wx-hour span { font-size: 13px; color: var(--mute); font-weight: 600; }
+.wx-hour b { font-family: 'Barlow Semi Condensed', sans-serif; font-size: 20px; }
+.wx-hour em, .wx-day em { font-style: normal; font-size: 13px; color: var(--mute); font-weight: 600; }
+.wx-hour em.wet, .wx-day em.wet { color: #6fd6ef; }
+.wx-hour small { display: flex; align-items: center; font-size: 13px; color: var(--mute); } .wx-hour .wind-arrow { width: 14px; height: 14px; }
+.wx-day { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); }
+.wx-day:first-of-type { border-top: 0; }
+.wx-dname { flex: 1; font-weight: 600; } .wx-day em { width: 40px; text-align: right; }
+.wx-range { width: 92px; text-align: right; } .wx-range b { font-family: 'Barlow Semi Condensed', sans-serif; font-size: 20px; } .wx-range small { color: var(--mute); font-size: 16px; }
+.wx-credit { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 4px; color: var(--mute); font-size: 13px; }
+.wx-credit img { height: 16px; width: auto; }
+.home-tile.wx .wx-col b { font-size: 18px; }
+.wx-col span { font-size: 12px; }

@@ -17,6 +17,7 @@ import { HR_LADDER, setOwnZones } from './engine/zones';
 import { DEFAULT_DEVICE_NAME, leaveCheck, newDeviceId, numbersFrom, phoneFolder, readShared, takeOff, writeOwn, type OwnEntries, type Shared } from './link';
 import { clearLive, deleteRide, deleteWorkout, getRide, getRoute, listRides, listWorkouts, saveLive, saveRide, saveRoute, saveWorkout, type StoredWorkout } from './store/db';
 import { extOf, readWorkoutFile } from './files/workoutFiles';
+import { loadWeatherFrom, wantsFresh, type Weather } from './weather';
 import { RADAR, startMoments, stepMoments, type Moment, type MomentState } from './engine/radarMoments';
 import { readRideFile } from './files/rideFile';
 import { readFit, num as fitNum } from './files/fitRead';
@@ -190,6 +191,9 @@ export class Hub {
       if (this.settings.folder) void this.readFolder();
       document.addEventListener('visibilitychange', () => { if (!document.hidden && this.settings.folder && Date.now() - (this.shared?.at ?? 0) > 60_000) void this.readFolder(); });
       void this.loadWorkouts();
+      window.setTimeout(() => void this.refreshWeather(), 2500);
+      window.setInterval(() => { if (!document.hidden) void this.refreshWeather(); }, 60000);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) window.setTimeout(() => void this.refreshWeather(), 1500); });
       // Files opened in Antogo Cockpit from another app (Files, Mail, Safari, Ride with GPS...) are taken in on opening and on coming back.
       void this.takeOpened();
       document.addEventListener('visibilitychange', () => { if (!document.hidden) void this.takeOpened(); });
@@ -217,6 +221,30 @@ export class Hub {
     if (!native) return;
     try { this.location = (await native.locStart()).allowed; } catch { this.location = 'denied'; }
     this.tell();
+  }
+
+  // ── Weather ─────────────────────────────────────────────────────────────
+
+  /** The last weather had, kept between openings; and why the last asking failed, if it did. */
+  weather: Weather | undefined = loadWeather();
+  weatherFault?: string;
+  private wxAsking = false;
+  /**
+   * Ask Apple's weather service for the weather where the rider is, if the last answer is older than WX.everyMin or the
+   * rider has moved WX.movedKm. Called on opening, on coming back to the app, and once a minute (which asks only when due).
+   */
+  async refreshWeather(force = false): Promise<void> {
+    const lat = this.live.lat ?? this.weather?.lat, lon = this.live.lon ?? this.weather?.lon;
+    if (lat == null || lon == null || this.wxAsking || (!force && !wantsFresh(this.weather, lat, lon))) return;
+    const pretend = (globalThis as { antogoPretendWeather?: Weather }).antogoPretendWeather;
+    if (!native && !pretend) return;
+    this.wxAsking = true;
+    try {
+      const w = pretend ? { ...pretend, at: Date.now() } : ((await native!.weather({ lat, lon })) as Weather);
+      this.weather = w; this.weatherFault = undefined;
+      try { localStorage.setItem(WEATHER_KEY, JSON.stringify(w)); } catch { /* full: kept in memory */ }
+    } catch (e) { this.weatherFault = (e as Error).message || 'The weather could not be had.'; }
+    finally { this.wxAsking = false; this.tell(); }
   }
 
   private async poll(): Promise<void> {
@@ -906,6 +934,8 @@ export class Hub {
 
 /** What came of bringing in a file. */
 export interface Brought { kind: 'route' | 'workout' | 'ride' | 'unknown'; id?: string; name: string; notes?: string[]; fault?: string; /** Routes taken from the folder's routes place. */ folder?: number; /** Handed over by another app. */ opened?: boolean; at: number }
+const WEATHER_KEY = 'antogoWeather';
+const loadWeather = (): Weather | undefined => { try { return loadWeatherFrom(localStorage.getItem(WEATHER_KEY)); } catch { return undefined; } };
 const dateWords = (ms: number) => new Date(ms).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
 
 export const hub = new Hub();

@@ -40,6 +40,8 @@ export interface RideNative {
   screen(o: { brightness?: number; holdEdges?: boolean }): Promise<{ brightness: number }>;
   /** Files another app handed to Antogo Cockpit ("Open in Antogo Cockpit"), each once: name and bytes as base64. */
   openedFiles(): Promise<{ files: Array<{ name: string; data: string }> }>;
+  /** Apple's weather service where the rider is (see src/weather.ts for the shape). */
+  weather(o: { lat: number; lon: number }): Promise<unknown>;
   device(): Promise<{ battery: number; charging: boolean; /** Test build on the publishing machine only. */ tour?: boolean }>;
   addListener(event: 'btFound', fn: (e: { devices: FoundSensor[] }) => void): unknown;
 }

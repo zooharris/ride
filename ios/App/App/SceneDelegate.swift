@@ -4,6 +4,7 @@ import CoreBluetooth
 import CoreLocation
 import CoreMotion
 import UniformTypeIdentifiers
+import WeatherKit
 
 /*
  Antogo Cockpit for iPhone (2 Dec 2026). The pages are packed inside the app and run in Apple's own web engine. This file
@@ -139,7 +140,19 @@ public class RideNativePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "device", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "screen", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "openedFiles", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "weather", returnType: CAPPluginReturnPromise),
     ]
+
+    /// The weather where the rider is, from Apple's weather service: now, the next 24 hours, the next 10 days, and the
+    /// credit Apple asks to be shown. The pages ask a few times an hour at most and keep the last answer.
+    @objc func weather(_ call: CAPPluginCall) {
+        guard let lat = call.getDouble("lat"), let lon = call.getDouble("lon") else { call.reject("noLocation"); return }
+        if #available(iOS 16.0, *) {
+            Task { await AntogoWeather.fetch(lat: lat, lon: lon, call: call) }
+        } else {
+            call.reject("unsupported")
+        }
+    }
 
     /// The files handed over by other apps since the pages last asked, each given once.
     @objc func openedFiles(_ call: CAPPluginCall) {
@@ -935,6 +948,66 @@ final class AntogoFolder: NSObject, UIDocumentPickerDelegate {
                 }
                 call.resolve()
             } catch { self.fail(call, error) }
+        }
+    }
+}
+
+// MARK: - Weather (4 Dec 2026, build 4 of the brief)
+
+/// Apple's weather service, put in plain numbers for the pages: temperatures in Celsius, speeds in metres a second,
+/// directions in degrees, times in milliseconds since 1970. The pages convert for the rider.
+@available(iOS 16.0, *)
+enum AntogoWeather {
+    private static func ms(_ d: Date) -> Double { d.timeIntervalSince1970 * 1000 }
+    private static func c(_ t: Measurement<UnitTemperature>) -> Double { t.converted(to: .celsius).value }
+    private static func mps(_ s: Measurement<UnitSpeed>) -> Double { s.converted(to: .metersPerSecond).value }
+    private static func deg(_ a: Measurement<UnitAngle>) -> Double { a.converted(to: .degrees).value }
+
+    static func fetch(lat: Double, lon: Double, call: CAPPluginCall) async {
+        let spot = CLLocation(latitude: lat, longitude: lon)
+        do {
+            let (now, hourly, daily) = try await WeatherService.shared.weather(for: spot, including: .current, .hourly, .daily)
+            let start = Date().addingTimeInterval(-3600)
+            let hours: [[String: Any]] = hourly.forecast.filter { $0.date >= start }.prefix(25).map { h in
+                var o: [String: Any] = [
+                    "t": ms(h.date), "cond": h.condition.rawValue, "symbol": h.symbolName, "tempC": c(h.temperature),
+                    "windMs": mps(h.wind.speed), "windDeg": deg(h.wind.direction), "rain": h.precipitationChance, "day": h.isDaylight,
+                ]
+                if let g = h.wind.gust { o["gustMs"] = mps(g) }
+                return o
+            }
+            let days: [[String: Any]] = daily.forecast.prefix(10).map { d in
+                var o: [String: Any] = [
+                    "t": ms(d.date), "cond": d.condition.rawValue, "symbol": d.symbolName,
+                    "hiC": c(d.highTemperature), "loC": c(d.lowTemperature), "rain": d.precipitationChance,
+                    "windMs": mps(d.wind.speed), "windDeg": deg(d.wind.direction),
+                ]
+                if let r = d.sun.sunrise { o["rise"] = ms(r) }
+                if let s = d.sun.sunset { o["set"] = ms(s) }
+                return o
+            }
+            var out: [String: Any] = [
+                "at": ms(Date()), "lat": lat, "lon": lon,
+                "now": [
+                    "t": ms(now.date), "cond": now.condition.rawValue, "symbol": now.symbolName, "tempC": c(now.temperature),
+                    "feelsC": c(now.apparentTemperature), "windMs": mps(now.wind.speed), "windDeg": deg(now.wind.direction),
+                    "day": now.isDaylight, "cloud": now.cloudCover, "humidity": now.humidity,
+                ] as [String: Any],
+                "hours": hours, "days": days,
+            ]
+            if let g = now.wind.gust, var n = out["now"] as? [String: Any] { n["gustMs"] = mps(g); out["now"] = n }
+            if let a = try? await WeatherService.shared.attribution {
+                out["service"] = a.serviceName
+                out["markDark"] = a.combinedMarkDarkURL.absoluteString
+                out["markLight"] = a.combinedMarkLightURL.absoluteString
+                out["legal"] = a.legalPageURL.absoluteString
+            }
+            if let p = try? await CLGeocoder().reverseGeocodeLocation(spot).first {
+                if let name = p.locality ?? p.subAdministrativeArea ?? p.name { out["place"] = name }
+            }
+            call.resolve(out)
+        } catch {
+            call.reject("weather: \(error.localizedDescription)")
         }
     }
 }

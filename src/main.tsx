@@ -14,13 +14,14 @@ import { EditPage, Help, Home, Menu, Pages, Profiles, Sensors, SettingsScreen, t
 import { Summary } from './ui/Summary';
 import { Routes } from './ui/Routes';
 import { Activities } from './ui/Activities';
+import { WeatherPage } from './ui/Weather';
 import { getRide } from './store/db';
 import { Splash } from './ui/Splash';
 import { Preview, Workouts } from './ui/Workouts';
 import { Welcome } from './ui/Welcome';
 
 type Screen =
-  | { at: 'welcome' } | { at: 'home' } | { at: 'routes'; from?: 'ride'; open?: string } | { at: 'workouts'; from?: 'ride'; open?: string } | { at: 'ride' } | { at: 'sensors'; only?: 'sensors' | 'lights' } | { at: 'pages' } | { at: 'edit'; id: string } | { at: 'profiles' } | { at: 'history' } | { at: 'settings'; part: Part } | { at: 'help' } | { at: 'menu' }
+  | { at: 'welcome' } | { at: 'home' } | { at: 'weather' } | { at: 'routes'; from?: 'ride'; open?: string } | { at: 'workouts'; from?: 'ride'; open?: string } | { at: 'ride' } | { at: 'sensors'; only?: 'sensors' | 'lights' } | { at: 'pages' } | { at: 'edit'; id: string } | { at: 'profiles' } | { at: 'history' } | { at: 'settings'; part: Part } | { at: 'help' } | { at: 'menu' }
   | { at: 'look'; look: Look }
   | { at: 'summary'; ride: RideRecord; from: 'ride' | 'history' };
 
@@ -76,6 +77,7 @@ function App() {
     case 'welcome': return <Welcome done={() => { hub.update({ setupDone: true, welcomed: true }); void hub.begin(); home(); }} />;
     case 'ride': return <Ride onEnd={(ride) => setScreen(ride ? { at: 'summary', ride, from: 'ride' } : { at: 'home' })} onLeave={home} onPick={(what) => setScreen({ at: what, from: 'ride' })} />;
     case 'look': return <Preview workout={screen.look.workout} basis={screen.look.basis} plannedId={screen.look.plannedId} when={screen.look.when} back={home} start={() => setScreen({ at: 'ride' })} />;
+    case 'weather': return <WeatherPage back={home} />;
     case 'menu': return <Menu back={home} go={(to) => {
       if (to === 'practice') { hub.startRide(true); setScreen({ at: 'ride' }); }
       else if (to === 'sensors' || to === 'lights') setScreen({ at: 'sensors', only: to });

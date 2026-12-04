@@ -94,6 +94,14 @@ jobs:
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' \
             -archivePath build/AntogoCockpit.xcarchive CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" -quiet archive
+      - name: Carry the app's entitlements (Apple's weather service) into the archive
+        run: |
+          # The archive is made unsigned; signing for the App Store happens at export, which keeps the entitlements the
+          # app already carries. So the app is signed here, locally and without a certificate, with its entitlements.
+          APP=build/AntogoCockpit.xcarchive/Products/Applications/App.app
+          if [ -d "$APP/Frameworks" ]; then find "$APP/Frameworks" -maxdepth 1 \( -name "*.framework" -o -name "*.dylib" \) -exec codesign --force --sign - {} \; ; fi
+          codesign --force --sign - --entitlements ios/App/App/App.entitlements "$APP"
+          codesign -d --entitlements - "$APP" 2>/dev/null | grep -q weatherkit && echo "WeatherKit entitlement carried" || echo "::warning::The WeatherKit entitlement could not be confirmed in the archive."
       - name: Sign, and upload to TestFlight
         env:
           DESTINATION: ${{ contains(github.event.head_commit.message, '[no upload]') && 'export' || 'upload' }}

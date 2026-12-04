@@ -847,7 +847,7 @@ input.bare { border: 0; background: none; padding: 0; min-height: 26px; font-wei
 .fuse:not(.lit) { opacity: .45; }
 .topline.spotted .fuse-track .burn { background: linear-gradient(90deg, #fff, #FFC53D); box-shadow: 0 0 10px rgba(255, 197, 61, .7); }
 .ride { transition: background-color .6s; }
-html body .screen.ride.m-spotted { background-color: #4a3208; background-image: linear-gradient(180deg, #3a2806, #7a5410); background-size: auto; }
+html body .screen.ride.m-spotted { background-color: #7c560e; background-image: linear-gradient(180deg, #6a480c, #bd8618); background-size: auto; }
 html body .screen.ride.m-closing { background-color: #9a1c25; background-image: linear-gradient(180deg, #84161e, #d42e38); background-size: auto; }
 html body .screen.ride.m-passing { background-image: none; background-color: #e0343e; animation: passing 1.5s ease-out forwards; }
 html body .screen.ride.m-clear { background-size: auto; animation: clearsweep 2s ease-out forwards; }

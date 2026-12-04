@@ -39,6 +39,9 @@ export const SPLASH_LOOKS: Record<SplashKind, SplashLook> = {
     track: '#1e3358', halo: '150,190,230', ticks: '#9fb2d4', greet: '#9fb2d4', word: '#19C6E8', lightLogo: false },
 };
 
+/** Motion: how often a clear night's splash has a shooting star (0 to 1). */
+export const SPLASH_MOTION = { shootingStarChance: 0.5 } as const;
+
 /** Skies counted as wet for the splash: rain, storms, snow, fog and heavy cloud. */
 const WET: Sky[] = ['rain', 'storm', 'snow', 'fog', 'overcast'];
 /** Skies that also get falling rain drawn. */

@@ -9,7 +9,7 @@ import { hub } from '../hub';
 import { sunTimes } from '../engine/sun';
 import { moonPath } from '../weather';
 import { sceneOf } from './Weather';
-import { RAINING, SPLASH_LOOKS, splashKind } from './splashLook';
+import { RAINING, SPLASH_LOOKS, SPLASH_MOTION, splashKind } from './splashLook';
 
 const STARS: [number, number, number][] = [[42, 70, 1.2], [96, 132, 0.9], [318, 58, 1.3], [352, 148, 0.8], [228, 96, 1], [150, 44, 0.8], [64, 214, 0.9], [300, 232, 1.1], [20, 300, 0.8], [372, 318, 0.9], [186, 168, 0.7], [262, 24, 0.9], [120, 250, 0.7], [340, 280, 0.8], [80, 30, 0.9], [210, 20, 0.7]];
 
@@ -52,13 +52,14 @@ export function Splash({ done }: { done: () => void }) {
     return { kind: splashKind(scene.period, scene.sky, scene.fresh), sky: scene.sky, moon: scene.moon };
   }, []);
   const L = SPLASH_LOOKS[kind];
+  const shooting = useMemo(() => kind === 'night' && Math.random() < SPLASH_MOTION.shootingStarChance, []);
   const wet = kind === 'wet' || kind === 'wetNight';
   const raining = wet && RAINING.includes(sky);
   const edge = L.lightLogo ? '0 0 2px rgba(255,255,255,.95), 0 0 10px rgba(255,255,255,.8)' : '0 1px 2px rgba(0,0,0,.8), 0 2px 12px rgba(0,0,0,.6)';
   const logoEdge = L.lightLogo ? 'drop-shadow(0 0 1.5px rgba(255,255,255,.95)) drop-shadow(0 0 10px rgba(255,255,255,.75))' : 'drop-shadow(0 1px 1.5px rgba(0,0,0,.7)) drop-shadow(0 2px 12px rgba(0,0,0,.55))';
   const cloudCol = kind === 'wetNight' ? ['rgba(70,82,104,.7)', 'rgba(60,72,94,.75)', 'rgba(52,62,82,.6)'] : ['rgba(230,236,245,.55)', 'rgba(215,224,236,.6)', 'rgba(200,210,226,.5)'];
   return (
-    <div class={`splash sp-${kind}${leaving ? ' leaving' : ''}`} style={{ background: L.hills[3] }} onPointerDown={() => { setLeaving(true); window.setTimeout(done, 260); }} role="img" aria-label="Antogo Cockpit">
+    <div class={`splash spk-${kind}${leaving ? ' leaving' : ''}`} style={{ background: L.hills[3] }} onPointerDown={() => { setLeaving(true); window.setTimeout(done, 260); }} role="img" aria-label="Antogo Cockpit">
       <svg class="splash-art" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
         <defs>
           <linearGradient id="sp-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color={L.sky[0]} /><stop offset=".45" stop-color={L.sky[1]} /><stop offset=".78" stop-color={L.sky[2]} /><stop offset="1" stop-color={L.sky[3]} /></linearGradient>
@@ -73,7 +74,7 @@ export function Splash({ done }: { done: () => void }) {
         {L.stars ? <g class="sp-stars" fill="#dfe8ff" opacity={L.stars}>{STARS.map(([x, y, r]) => <circle cx={x} cy={y} r={r} />)}</g> : null}
         {kind === 'dawn' ? <Sun cx={286} cy={520} r={22} core="#ffe2b0" glow="255,190,120" rays /> : null}
         {kind === 'day' ? <><Sun cx={318} cy={96} r={24} core="#fff3c4" glow="255,220,140" /><g class="sp-drift"><Cloud x={78} y={150} s={1.1} c="rgba(255,255,255,.85)" /><Cloud x={300} y={210} s={0.7} c="rgba(255,255,255,.7)" /></g></> : null}
-        {kind === 'dusk' ? <Sun cx={110} cy={548} r={24} core="#ffc27a" glow="255,140,70" rays /> : null}
+        {kind === 'dusk' ? <g class="sp-sink"><Sun cx={110} cy={548} r={24} core="#ffc27a" glow="255,140,70" rays /></g> : null}
         {kind === 'night' ? (
           <g class="sp-orb">
             <circle cx="300" cy="120" r="60" fill="rgba(220,230,255,.07)" />
@@ -81,6 +82,7 @@ export function Splash({ done }: { done: () => void }) {
             <path d={moonPath(moon, 300, 120, 20)} fill="#f4efd8" />
           </g>
         ) : null}
+        {shooting ? <line class="sp-shoot" x1="80" y1="60" x2="150" y2="96" stroke="#fff" stroke-width="2" stroke-linecap="round" pathLength="1" /> : null}
         {wet ? (
           <g class="sp-drift">
             <Cloud x={70} y={110} s={1.8} c={cloudCol[0]} /><Cloud x={300} y={80} s={2} c={cloudCol[1]} /><Cloud x={200} y={190} s={1.5} c={cloudCol[2]} />
@@ -92,12 +94,12 @@ export function Splash({ done }: { done: () => void }) {
           </g>
         ) : null}
         <ellipse class="sp-dawn" cx="195" cy="620" rx="330" ry="210" fill="url(#sp-dawn)" />
-        <path d="M0 560 L58 500 L104 532 L170 462 L232 520 L286 478 L346 526 L390 496 V844 H0Z" fill={L.hills[0]} />
-        <path d="M0 610 Q70 556 150 590 T300 566 T390 584 V844 H0Z" fill={L.hills[1]} />
-        <path d="M0 668 Q110 618 210 648 T390 632 V844 H0Z" fill={L.hills[2]} />
-        <path d="M0 730 Q120 690 240 712 T390 700 V844 H0Z" fill={L.hills[3]} />
+        <path d="M0 560 L58 500 L104 532 L170 462 L232 520 L286 478 L346 526 L390 496 V844 H0Z" fill={L.hills[0]} class="sp-hill" style={{ animationDelay: '0.00s' }} />
+        <path d="M0 610 Q70 556 150 590 T300 566 T390 584 V844 H0Z" fill={L.hills[1]} class="sp-hill" style={{ animationDelay: '0.12s' }} />
+        <path d="M0 668 Q110 618 210 648 T390 632 V844 H0Z" fill={L.hills[2]} class="sp-hill" style={{ animationDelay: '0.24s' }} />
+        <path d="M0 730 Q120 690 240 712 T390 700 V844 H0Z" fill={L.hills[3]} class="sp-hill" style={{ animationDelay: '0.36s' }} />
         <rect y="700" width="390" height="144" fill="url(#sp-shade)" />
-        <path class="sp-road" pathLength="1" d="M118 748 C150 730 236 736 232 706 C228 680 166 676 176 646 C184 622 226 618 236 598" fill="none" stroke="url(#sp-road)" stroke-width="4" stroke-linecap="round" />
+        <g class="sp-hill" style={{ animationDelay: '0.36s' }}><path class="sp-road" pathLength="1" d="M118 748 C150 730 236 736 232 706 C228 680 166 676 176 646 C184 622 226 618 236 598" fill="none" stroke="url(#sp-road)" stroke-width="4" stroke-linecap="round" /></g>
         <circle class="sp-halo" cx="195" cy="372" r="230" fill="url(#sp-halo)" />
         <g class="sp-ticks">
           <circle cx="195" cy="372" r="166" fill="none" stroke={L.ticks} stroke-opacity=".28" stroke-width="1.2" />

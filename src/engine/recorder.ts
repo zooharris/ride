@@ -315,6 +315,8 @@ export interface RideRecord {
   folder?: string;
   /** The workout followed and the route ridden, by name, when there were any. */
   workout?: string; route?: string;
+  /** Its second-by-second detail was cleared from the phone after the months chosen (it is safely in the folder). */
+  trimmed?: boolean;
   /** Brought in as a file rather than recorded on this phone. */
   from?: 'file';
 }

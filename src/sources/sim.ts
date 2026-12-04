@@ -4,6 +4,11 @@
  */
 import type { Fix, Reading } from '../engine/recorder';
 
+/** A route for the practice ride to follow: the points, their distance from the start, and heights if any. */
+export interface SimPath { lat: number[]; lon: number[]; dist: number[]; ele: number[]; hasEle: boolean; length: number }
+/** With a route, the pretend rider begins this far from its start (to the south-west) and rides to it, so the way to the start is shown too. */
+export const SIM_APPROACH_M = 600;
+
 export interface SimStep { t: number; reading: Reading; fix: Fix; baro: number }
 
 /** A loop of rolling road. Position, height and effort all follow from how far round the loop the rider is. */
@@ -13,9 +18,30 @@ export class PracticeRide {
   private hr = 95;
   private spd = 0;
   /** Any starting point serves; the default is only somewhere for the map to open. */
-  constructor(private readonly ftp: number, private readonly lat0 = 38.95, private readonly lon0 = -77.35) {}
+  constructor(private readonly ftp: number, private readonly lat0 = 38.95, private readonly lon0 = -77.35, private readonly path?: SimPath) {}
+
+  /** Where the pretend rider is with a route: first on the way to its start, then along it, round again at its end. */
+  private onPath(d: number): { lat: number; lon: number; alt: number; crs: number } {
+    const p = this.path!, k = 111320, cos = Math.cos((p.lat[0] * Math.PI) / 180);
+    const fromLat = p.lat[0] - (SIM_APPROACH_M * 0.7) / k, fromLon = p.lon[0] - (SIM_APPROACH_M * 0.7) / (k * cos);
+    const at = (along: number) => {
+      let lo = 0, hi = p.dist.length - 1;
+      while (lo < hi) { const m = (lo + hi) >> 1; if (p.dist[m] < along) lo = m + 1; else hi = m; }
+      const i = Math.max(1, lo), f = p.dist[i] > p.dist[i - 1] ? (along - p.dist[i - 1]) / (p.dist[i] - p.dist[i - 1]) : 0;
+      return { lat: p.lat[i - 1] + f * (p.lat[i] - p.lat[i - 1]), lon: p.lon[i - 1] + f * (p.lon[i] - p.lon[i - 1]), alt: p.hasEle ? p.ele[i - 1] + f * (p.ele[i] - p.ele[i - 1]) : this.height(along) };
+    };
+    const crsOf = (a: { lat: number; lon: number }, b: { lat: number; lon: number }) => ((Math.atan2((b.lon - a.lon) * cos, b.lat - a.lat) * 180) / Math.PI + 360) % 360;
+    if (d < SIM_APPROACH_M) {
+      const f = d / SIM_APPROACH_M, here = { lat: fromLat + f * (p.lat[0] - fromLat), lon: fromLon + f * (p.lon[0] - fromLon) };
+      return { ...here, alt: (p.hasEle ? p.ele[0] : this.height(0)), crs: crsOf({ lat: fromLat, lon: fromLon }, { lat: p.lat[0], lon: p.lon[0] }) };
+    }
+    const along = (d - SIM_APPROACH_M) % Math.max(1, p.length);
+    const here = at(along), next = at(Math.min(p.length, along + 15));
+    return { ...here, crs: crsOf(here, next) };
+  }
 
   private height(d: number): number {
+    if (this.path?.hasEle) { const a = Math.max(0, d - SIM_APPROACH_M) % Math.max(1, this.path.length); return this.onPath(a + SIM_APPROACH_M).alt; }
     return 90 + 38 * Math.sin(d / 900) + 12 * Math.sin(d / 330 + 1);
   }
 
@@ -41,10 +67,11 @@ export class PracticeRide {
     const r = 5200 / (2 * Math.PI);
     const north = r * Math.sin(a) + 140 * Math.sin(3 * a);
     const east = r * (1 - Math.cos(a)) + 180 * Math.sin(2 * a);
-    const lat = this.lat0 + north / 111320;
-    const lon = this.lon0 + east / (111320 * Math.cos((this.lat0 * Math.PI) / 180));
-    const crs = ((Math.atan2(Math.sin(a) + 0.2 * Math.cos(2 * a), Math.cos(a) + 0.24 * Math.cos(3 * a)) * 180) / Math.PI + 360) % 360;
-    const alt = this.height(this.dist);
+    let lat = this.lat0 + north / 111320;
+    let lon = this.lon0 + east / (111320 * Math.cos((this.lat0 * Math.PI) / 180));
+    let crs = ((Math.atan2(Math.sin(a) + 0.2 * Math.cos(2 * a), Math.cos(a) + 0.24 * Math.cos(3 * a)) * 180) / Math.PI + 360) % 360;
+    let alt = this.height(this.dist);
+    if (this.path) ({ lat, lon, alt, crs } = this.onPath(this.dist));
     return {
       t,
       reading: { power: Math.round(power), hr: Math.round(this.hr), cad: Math.max(0, Math.round(cad)), balance: 49 + Math.sin(t / 9000) },

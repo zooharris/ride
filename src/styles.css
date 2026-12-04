@@ -913,3 +913,8 @@ html body .screen.ride.m-clear { background-size: auto; animation: clearsweep 2s
 .di2-heard.on { background: color-mix(in srgb, var(--good) 22%, var(--panel2)); color: var(--ink); }
 .steps { margin: 6px 0 0 18px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.4; }
 .di2 details summary { color: var(--accent); font-weight: 600; min-height: 40px; display: flex; align-items: center; }
+.link { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; font-weight: 700; text-decoration: underline; }
+.turn-band.start { background: color-mix(in srgb, #2EE6A6 18%, var(--panel)); border-color: #2EE6A6; color: var(--ink); width: calc(100% - 24px); text-align: left; }
+.turn-band.start .point-arrow { color: #2EE6A6; } .turn-band.off .point-arrow { color: #fff; }
+button.turn-band { font: inherit; }
+.point-arrow { flex-shrink: 0; transition: transform .4s; }

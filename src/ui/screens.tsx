@@ -168,11 +168,11 @@ export function Menu({ back, go }: { back: () => void; go: (to: MenuTo) => void 
       {row('profile', '#FF9636', 'M12 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8M4 21c1-4 4.5-6 8-6s7 2 8 6', 'My profile', `FTP ${s.ftp} W · heart rates · zones · weight${s.numbers === 'cycling' ? ' · from Antogo' : ''}`)}
       {row('sensors', '#19C6E8', 'M12 12h.01M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.5 5.5a9 9 0 0 0 0 13M18.5 5.5a9 9 0 0 1 0 13', 'Sensors', 'Power · heart rate · speed · cadence · radar')}
       {row('lights', '#FFC53D', 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z', 'Lights', lights ? `${lights} ${lights === 1 ? 'light' : 'lights'} · light sets` : 'Your lights and light sets')}
-      {row('sound', '#C77DFF', 'M4 10v4h4l5 4V6L8 10zM16 9a4 4 0 0 1 0 6', 'Sound', 'Workout and radar tones')}
+      {row('sound', '#C77DFF', 'M4 10v4h4l5 4V6L8 10zM16 9a4 4 0 0 1 0 6', 'Sound', 'Workout, radar and route: tones and voice')}
       {row('screen', '#3B8FFF', 'M7 3h10a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 17 21H7a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 7 3zM10 18h4', 'Screen', 'Brightness · colours · stay awake · battery saver')}
       {row('profiles', '#2EE6A6', 'M4 4h7v16H4zM13 4h7v7h-7zM13 13h7v7h-7z', 'Ride profiles', `${(s.profiles.length || 1)} saved · their pages and fields`)}
       {row('help', '#93a7cc', 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01', 'Help and About', 'How everything works')}
-      <button class="btn quiet" onClick={() => go('practice')}>Practice ride, with pretend sensors</button>
+      {row('practice', '#FF5A5F', 'M5 3l14 9-14 9z', 'Practice ride', hub.route ? `Pretend sensors and radar, riding “${hub.route.name}” from just off its start` : 'Pretend sensors, radar and road: see every screen working')}
     </div>
   );
 }
@@ -434,8 +434,17 @@ export function SettingsScreen({ back, setup, part = 'settings' }: { back: () =>
         <label class="field"><span>How steps start</span><div class="seg">{([['clock', 'On the clock'], ['hard', 'Hard steps wait'], ['every', 'Every step waits']] as const).map(([v, name]) => <button class={s.stepStart === v ? 'on' : ''} onClick={() => hub.update({ stepStart: v })}>{name}</button>)}</div></label>
         <label class="field"><span>A loaded workout begins</span><div class="seg">{([['start', 'At Start'], ['lap', 'At my first Lap']] as const).map(([v, name]) => <button class={(s.workoutAt ?? 'start') === v ? 'on' : ''} onClick={() => hub.update({ workoutAt: v })}>{name}</button>)}</div><small>"At my first Lap" lets you ride out of town before the intervals begin.</small></label>
         <label class="field"><span>Today’s suggestion on Home</span>{two(s.suggest !== false, (v) => hub.update({ suggest: v }), 'Show it', 'Leave it off', 'When nothing is planned today')}</label>
+        <div class="cap pad"><span>Rides kept on this phone</span></div>
+        <label class="field"><span>Second-by-second detail</span><div class="seg">{([[3, '3 months'], [12, '1 year'], [0, 'Always']] as const).map(([v, name]) => <button class={(s.detailMonths ?? 12) === v ? 'on' : ''} onClick={() => hub.update({ detailMonths: v })}>{name}</button>)}</div><small>A summary of every ride is kept for good. The detail (map, chart, every second) of an older ride is cleared from the phone only once the ride is safely in your Antogo folder; never without a folder.</small></label>
         <div class="cap pad"><span>Antogo</span></div>
         <FolderCard />
+        {s.folder ? (
+          <div class="card">
+            <div class="strong">Your setup</div>
+            <div class="mute">Pages, ride profiles, light sets, sounds, screen choices and Di2 buttons are saved in your Antogo folder{hub.setupSavedAt ? `, last on ${new Date(hub.setupSavedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} at ${new Date(hub.setupSavedAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).toLowerCase()}` : ''}, so a new phone can take them. Your numbers come from Antogo or are set by hand, and sensors are added on each phone.</div>
+            {hub.otherSetups.map((f) => <button class="btn" onClick={() => { if (confirm(`Replace this phone's pages, profiles and choices with those saved by ${f.deviceName}?`)) hub.restoreSetup(f); }}>Use the setup from {f.deviceName}{f.savedAt ? ` (${new Date(f.savedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })})` : ''}</button>)}
+          </div>
+        ) : null}
         <button class="btn" onClick={setup}>Show the welcome and setup again</button>
         <p class="hint">Antogo Cockpit · test build · {__BUILD__.slice(0, 10)}</p>
       </> : null}
@@ -455,6 +464,10 @@ export function SettingsScreen({ back, setup, part = 'settings' }: { back: () =>
       {part === 'sound' ? <>
         <div class="cap pad"><span>Workout</span></div>
         {two(s.workoutSound !== false, (v) => hub.update({ workoutSound: v }), 'Tones on', 'Tones off', 'Three ticks before a step ends; a note as the next begins')}
+        <div class="cap pad"><span>Route</span></div>
+        {two(s.routeVoice !== false, (v) => hub.update({ routeVoice: v }), 'Voice on', 'Voice off', 'Turns as they come (“In 600 feet, right onto Snickersville Turnpike”), the way to the start, off and back on the route')}
+        {two(s.routeTones !== false, (v) => hub.update({ routeTones: v }), 'Tones on', 'Tones off', 'A tone before each turn, and two at the turn')}
+        {two(s.climbAlert !== false, (v) => hub.update({ climbAlert: v }), 'Climbs called', 'Climbs not called', 'Before each named climb: its length and gradient')}
         <div class="cap pad"><span>Radar</span></div>
         {two(s.radarSound, (v) => hub.update({ radarSound: v }), 'Tones on', 'Tones off', 'A soft tone when a vehicle is spotted, a firmer one as it closes, a rising one when the road is clear')}
         {two(!!s.radarVoice, (v) => hub.update({ radarVoice: v }), 'Voice on', 'Voice off', 'As a vehicle closes: “Car behind, six seconds”')}
@@ -478,6 +491,16 @@ const HELP: Array<[string, string[]]> = [
     'The orange Ride bar at the foot of Home takes you into the ride screens of the profile it names, ready to start. Swipe the bar sideways to choose another profile; the dots show how many you have.',
     'Under the scene is today: the ride Antogo has planned for today, or, with nothing planned, a suggestion. A suggestion comes from Antogo\'s own read of the day when the folder has one; otherwise from Cockpit\'s, which looks at the week either side on the calendar and your recent rides. Its reason is always shown. Swipe it sideways for a workout on your phone that fits. A suggestion is never put on Antogo\'s calendar. It can be turned off under Menu, Settings.',
     'Routes, Workouts and Activities open your lists. Menu holds Settings, My profile, Sensors, Lights, Sound, Screen, Ride profiles, and Help.',
+  ]],
+  ['Following a route', [
+    'Choose a route (Routes on Home, or Route in the swipe-down menu) and ride. Antogo Cockpit calls each turn about 200 metres (600 feet) ahead and again at the turn, naming the road when the route file does, and calls each named climb before it begins.',
+    'Starting away from the route: an arrow and distance point to the start as the crow flies, on every page, and a dashed line on the map. Tap the arrow for road directions in Apple Maps; the ride keeps recording. When you reach the start, or ride onto the route anywhere along it, Cockpit says so and follows from there.',
+    'Leaving the route: "Off route", and an arrow back to the nearest point of it, then "Back on route" when you rejoin.',
+    'Voice, tones and climb calls can each be turned off under Menu, Sound.',
+  ]],
+  ['Practice ride', [
+    'Menu, Practice ride (or the link under Start): pretend power, heart rate, cadence, speed and radar, so every page and the radar can be seen working. Nothing from it is saved.',
+    'With a route chosen, the practice rider starts about 600 metres from its start, rides to it, and follows the route, so the guidance can be seen and heard too.',
   ]],
   ['Music', [
     'Apple Music only. Add the Music page to a ride profile (Ride profiles, a profile, Add a page, Music), or swipe down while riding and choose Music.',

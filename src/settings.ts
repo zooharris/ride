@@ -48,6 +48,10 @@ export interface Settings {
   radarLook?: 'fuse' | 'color';
   /** What each Di2 button does, by channel and press ("1.short"); unset ones keep the defaults. */
   di2Jobs?: Record<string, import('./sources/di2').Di2Job>;
+  /** Route guidance: spoken words (turns, the start, off and back on the route), tones, and the call before a climb. All on unless turned off. */
+  routeVoice?: boolean; routeTones?: boolean; climbAlert?: boolean;
+  /** How long a ride's second-by-second detail is kept on the phone, in months (0: always). A summary is kept for good. */
+  detailMonths?: 3 | 12 | 0;
   /** The two swipes have been shown once, on the first ride. */
   swipeHintSeen?: boolean;
   /** Which way is up on the map while riding. */

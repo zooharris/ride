@@ -99,6 +99,21 @@ export function MapBlock({ live, settings, track, slow, route, ahead, preview }:
     ]);
   }, [track.length, route?.id, settings.theme, ready.current]);
 
+  // The way to the start of the route, or back to it: a dashed line from the rider, as the crow flies, with a flag.
+  const toward = !preview && route && hub.pointer && (hub.routePhase() === 'toStart' || hub.routePhase() === 'off') && live.lat != null && live.lon != null ? hub.pointer : undefined;
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !ready.current) return;
+    const id = 'toward', data = toward ? { type: 'FeatureCollection', features: [line([[live.lat!, live.lon!], [toward.lat, toward.lon]]), { type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [toward.lon, toward.lat] } }] } : { type: 'FeatureCollection', features: [] };
+    const src = m.getSource(id) as maplibregl.GeoJSONSource | undefined;
+    if (src) src.setData(data as never);
+    else {
+      m.addSource(id, { type: 'geojson', data: data as never });
+      m.addLayer({ id: 'toward-line', type: 'line', source: id, filter: ['==', '$type', 'LineString'], layout: { 'line-cap': 'round' }, paint: { 'line-color': '#2EE6A6', 'line-width': 4, 'line-dasharray': [1, 2] } });
+      m.addLayer({ id: 'toward-flag', type: 'circle', source: id, filter: ['==', '$type', 'Point'], paint: { 'circle-radius': 9, 'circle-color': '#2EE6A6', 'circle-stroke-color': '#04101f', 'circle-stroke-width': 3 } });
+    }
+  }, [toward?.lat, toward?.lon, Math.round((live.lat ?? 0) * 1e4), Math.round((live.lon ?? 0) * 1e4), ready.current]);
+
   // A preview shows the whole route.
   useEffect(() => {
     const m = map.current;

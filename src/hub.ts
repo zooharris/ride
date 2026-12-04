@@ -17,6 +17,8 @@ import { HR_LADDER, setOwnZones } from './engine/zones';
 import { DEFAULT_DEVICE_NAME, leaveCheck, newDeviceId, numbersFrom, phoneFolder, readShared, takeOff, writeOwn, type OwnEntries, type Shared } from './link';
 import { clearLive, deleteRide, deleteWorkout, getRide, getRoute, listRides, listWorkouts, saveLive, saveRide, saveRoute, saveWorkout, type StoredWorkout } from './store/db';
 import { extOf, readWorkoutFile } from './files/workoutFiles';
+import { SETUP_DIR, readSetup, setupBody, setupPath, withSetup, type SetupFile } from './setupBackup';
+import { startGuide, stepGuide, type GuideState, type Phase, type Pointer, type Say } from './engine/guide';
 import { DI2_BUTTONS, DI2_DEFAULT, Di2Decoder, type Di2Job, type Di2Press } from './sources/di2';
 import { loadWeatherFrom, wantsFresh, type Weather } from './weather';
 import { RADAR, startMoments, stepMoments, type Moment, type MomentState } from './engine/radarMoments';
@@ -127,7 +129,17 @@ export class Hub {
     if (this.route && l.lat != null && l.lon != null) {
       // Where the rider is on the route is worked out afresh only when the position has changed.
       const fix = `${this.route.id} ${l.lat} ${l.lon}`;
-      if (fix !== this.routeFix) { this.routeFix = fix; this.ahead = ahead(this.route, nearest(this.route, l.lat, l.lon, this.ahead?.along)); }
+      if (fix !== this.routeFix) {
+        this.routeFix = fix;
+        // Until the route is joined, where the rider is on it is looked for along the whole of it.
+        const w = nearest(this.route, l.lat, l.lon, this.guide.phase === 'toStart' ? undefined : this.ahead?.along);
+        this.ahead = ahead(this.route, w);
+        // Guidance: spoken and kept only while a ride is on; before Start it only points the way.
+        const g = stepGuide(this.guide, this.route, l.lat, l.lon, w, this.ahead, this.settings.units === 'imperial');
+        this.pointer = g.pointer;
+        if (l.state !== 'idle') { this.guide = g.state; for (const s of g.say) this.sayGuide(s); }
+        else this.guidePhase = g.state.phase;
+      }
       const a = this.ahead;
       if (a) l = { ...l, rtLeft: a.left, rtAscLeft: this.route.hasEle ? a.ascentLeft : undefined, rtTurnIn: a.cueIn, rtGrade: a.gradeAhead, clIn: a.climbIn, clLeft: a.climbLeft, clGainLeft: a.climbGainLeft };
     }
@@ -277,7 +289,7 @@ export class Hub {
     try {
       const now = Date.now();
       if (this.practice) {
-        const s = (this.sim ??= new PracticeRide(this.settings.ftp, this.simFrom?.[0], this.simFrom?.[1])).step(now);
+        const s = (this.sim ??= new PracticeRide(this.settings.ftp, this.simFrom?.[0], this.simFrom?.[1], this.route)).step(now);
         this.rec.reading(s.t, s.reading);
         this.rec.fix(s.t, s.fix);
         this.rec.baro(s.t, s.baro);
@@ -393,8 +405,8 @@ export class Hub {
     if (r.entered && r.entered !== 'none') this.sayMoment(r.entered);
   }
   /** Plain notes for the workout: each a pitch, one after another. Silent when the phone will not allow sound. */
-  private chime(notes: number[], len: number, gap = 0.2): void {
-    if (this.settings.workoutSound === false) return;
+  private chime(notes: number[], len: number, gap = 0.2, route = false): void {
+    if (!route && this.settings.workoutSound === false) return;
     try {
       const a = (this.audio ??= new AudioContext());
       void a.resume();
@@ -407,6 +419,24 @@ export class Hub {
     } catch { /* no sound */ }
   }
   /** Two rising notes when a vehicle first appears behind; one low note when the road is clear again. */
+  /** Guidance along the route: where it stands, and where it points (the start, or back to the route). */
+  guide: GuideState = startGuide();
+  guidePhase?: Phase;
+  pointer?: Pointer;
+  /** Where the rider stands with the route: on the way to its start, on it, or off it. */
+  routePhase(): Phase { return this.rec.state === 'idle' ? this.guidePhase ?? 'toStart' : this.guide.phase; }
+  /** Each piece of guidance: a tone, and the words if the rider has the voice on. */
+  private sayGuide(s: Say): void {
+    const st = this.settings;
+    if (s.kind === 'climb' && st.climbAlert === false) return;
+    if (st.routeTones !== false) {
+      const tones: Record<Say['kind'], number[]> = { start: [660], atStart: [660, 880], joined: [660, 880], turnSoon: [740], turnNow: [880, 880], off: [440, 330], back: [523, 784], climb: [523, 659] };
+      this.chime(tones[s.kind], 0.16, 0.18, true);
+    }
+    if (st.routeVoice !== false) {
+      try { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(s.words)); } catch { /* no voice on this device */ }
+    }
+  }
   /** The tone and words for each moment: a soft tone when a vehicle is spotted, a firmer one (sharper for a fast one) as it closes, a rising one when the road is clear. */
   private sayMoment(m: Moment): void {
     const s = this.settings, first = this.vehicles[0];
@@ -479,7 +509,7 @@ export class Hub {
       const shared = await readShared(store, undefined, s.deviceId, s.sentMine ?? [], s.ridesRemovedMine ?? [], (w) => (w.bases.includes('power') && (s.ftp > 0 || !w.bases.includes('hr')) ? 'power' : 'hr'));
       this.shared = shared;
       // Deletions first, so that a ride deleted elsewhere is never put in the folder; then this phone's own file; then its rides.
-      void this.followRemovals().then(() => this.writeOwnFile()).then(() => this.sendRides()).then(() => this.takeFolderRoutes());
+      void this.followRemovals().then(() => this.writeOwnFile()).then(() => this.sendRides()).then(() => this.takeFolderRoutes()).then(() => this.backupSetup()).then(() => this.trimOld());
       try { localStorage.setItem(SHARED_KEY, JSON.stringify(shared)); } catch { /* kept for this opening only */ }
       this.applyShared();
       this.folderSaid = shared.arriving.length ? { ok: false, text: `Some of your devices' files have not arrived on this phone yet (${shared.arriving.join(', ')}). It usually takes under a minute; read again then.` }
@@ -500,6 +530,53 @@ export class Hub {
     try { const body = await writeOwn(store, s.deviceId, this.deviceName(), this.own(), last); if (body) localStorage.setItem(OWN_FILE_KEY, body); } catch { /* the folder could not be reached: the next read tries again */ }
   }
   private own(): OwnEntries { return { sent: this.settings.sentMine ?? [], ridesRemoved: this.settings.ridesRemovedMine ?? [] }; }
+
+  // ── Cockpit's own setup, backed up into the folder; and old ride detail trimmed ──
+
+  /** Setups other phones have saved in the folder, newest first, for a new phone to restore. */
+  otherSetups: SetupFile[] = [];
+  setupSavedAt?: string;
+  /** Write this phone's setup into the folder when it has changed; and look for other phones' setups. */
+  private async backupSetup(): Promise<void> {
+    const store = phoneFolder(), s = this.settings;
+    if (!store || !s.folder || !s.deviceId) return;
+    try {
+      const body = setupBody(s.deviceId, this.deviceName(), s);
+      if (localStorage.getItem(SETUP_KEY) !== body) {
+        const savedAt = new Date().toISOString();
+        await store.write(setupPath(s.deviceId), JSON.stringify({ ...JSON.parse(body), savedAt }, null, 1));
+        localStorage.setItem(SETUP_KEY, body); localStorage.setItem(SETUP_AT_KEY, savedAt);
+      }
+      this.setupSavedAt = localStorage.getItem(SETUP_AT_KEY) ?? undefined;
+      const others: SetupFile[] = [];
+      for (const e of await store.list(SETUP_DIR)) {
+        if (e.dir || !/^setup-.+\.json$/.test(e.name) || e.name === `setup-${s.deviceId}.json`) continue;
+        const f = readSetup(await store.read(`${SETUP_DIR}/${e.name}`).catch(() => null));
+        if (f) others.push(f);
+      }
+      this.otherSetups = others.sort((a, b) => (b.savedAt ?? '').localeCompare(a.savedAt ?? ''));
+      this.tell();
+    } catch { /* the folder could not be reached: the next read tries again */ }
+  }
+  /** Take another phone's setup onto this one: its pages, profiles and choices. The rider's numbers and pairings stay. */
+  restoreSetup(f: SetupFile): void { this.update(withSetup(f)); void this.backupSetup(); }
+
+  /**
+   * Trim old rides (Todd's decision of 2 Dec): a summary of every ride is kept for good; its second-by-second detail is
+   * kept for `detailMonths` (12 unless the rider chose 3 or always), and never cleared from a ride that is not safely
+   * in the Antogo folder, or at all when there is no folder. Trimming deletes nothing in the folder.
+   */
+  private async trimOld(): Promise<void> {
+    const s = this.settings, months = s.detailMonths ?? 12;
+    if (!s.folder || months === 0) return;
+    const before = new Date(); before.setMonth(before.getMonth() - months);
+    try {
+      for (const r of await listRides()) {
+        if (r.start >= before.getTime() || !r.folder || r.trimmed || !r.samples.t.length) continue;
+        await saveRide(trimmed(r));
+      }
+    } catch { /* tried again at the next read */ }
+  }
 
   // ── Files: workouts, routes and rides brought in ───────────────────────
 
@@ -714,7 +791,7 @@ export class Hub {
 
   /** Follow a route on the next ride, or none. The choice is remembered. */
   useRoute(r: Route | undefined): void {
-    this.route = r; this.ahead = undefined; this.routeFix = '';
+    this.route = r; this.ahead = undefined; this.routeFix = ''; this.guide = startGuide(); this.pointer = undefined; this.guidePhase = undefined;
     this.update({ routeId: r?.id });
   }
 
@@ -909,6 +986,7 @@ export class Hub {
     this.simFrom = this.live.lat != null && this.live.lon != null ? [this.live.lat, this.live.lon] : undefined;
     this.practice = practice;
     this.sim = undefined;
+    this.guide = startGuide(); this.routeFix = '';
     if (practice) this.rec = new Recorder(this.riderConfig());
     this.track = [];
     this.chartAt = 0;
@@ -965,7 +1043,9 @@ export class Hub {
 
 /** What came of bringing in a file. */
 export interface Brought { kind: 'route' | 'workout' | 'ride' | 'unknown'; id?: string; name: string; notes?: string[]; fault?: string; /** Routes taken from the folder's routes place. */ folder?: number; /** Handed over by another app. */ opened?: boolean; at: number }
-const WEATHER_KEY = 'antogoWeather';
+const WEATHER_KEY = 'antogoWeather', SETUP_KEY = 'antogoSetupLast', SETUP_AT_KEY = 'antogoSetupAt';
+/** A ride with its second-by-second detail cleared, its summary and laps kept. */
+export const trimmed = (r: RideRecord): RideRecord => ({ ...r, trimmed: true, samples: Object.fromEntries(Object.keys(r.samples).map((k) => [k, []])) as unknown as RideRecord['samples'] });
 const loadWeather = (): Weather | undefined => { try { return loadWeatherFrom(localStorage.getItem(WEATHER_KEY)); } catch { return undefined; } };
 const dateWords = (ms: number) => new Date(ms).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
 

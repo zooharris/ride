@@ -94,6 +94,7 @@ export function Summary({ ride, onDone, onDelete }: { ride: RideRecord; onDone: 
     <div class="screen scroll">
       <Header title={ride.name === 'Practice ride' ? 'Practice ride' : rideTitle(ride)} onBack={onDone} />
       <div class="sub sub-badge"><span>{dateText(ride.start)} · {timeText(ride.start)}{ride.route && ride.workout ? ` · ${ride.route}` : ''}</span>{kept?.folder ? <span class="badge in">In Antogo</span> : kept?.toAntogo && folder ? <span class="badge going">Going to Antogo</span> : kept?.from === 'file' ? <span class="badge file">From a file</span> : null}</div>
+      {ride.trimmed ? <div class="note">This ride’s second-by-second detail was cleared from the phone after {(hub.settings.detailMonths ?? 12) === 3 ? 'three months' : 'a year'}. It is whole in Antogo; the summary and laps are kept here.</div> : null}
       {track.length > 1 ? <div class="route-map ride-map"><MapBlock live={{ ...hub.live, lat: undefined, lon: undefined }} settings={hub.settings} track={track} preview /></div> : null}
       <div class="stats">{stats.map(([label, value, unit]) => <div class="stat"><div class="cap">{label}</div><div class="big">{value}<small>{unit ? ` ${unit}` : ''}</small></div></div>)}</div>
       {zoneTotal ? (

@@ -17,6 +17,7 @@ import { RideDevices } from './Devices';
 import { WorkoutPage, WorkoutStrip } from './Workouts';
 import { workoutSeconds } from '../cycling/engine/workout';
 import { TurnArrow, farText, turnWord } from './MapBlock';
+import { sideWords } from '../engine/guide';
 
 /** A turn this near is shown as a band on any page without a map. */
 export const TURN_BAND_M = 400;
@@ -37,6 +38,8 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
   const [locked, setLocked] = useState(false);
   const [resting, setResting] = useState(false);
   const [dimmed, setDimmed] = useState(false);
+  // Road directions to the start (or back to the route) are left to Apple Maps, one tap away; the ride keeps recording.
+  const [mapsAsk, setMapsAsk] = useState(false);
   // The two swipes are shown once, on the first ride, for a few seconds.
   const [hint, setHint] = useState(false);
   useEffect(() => {
@@ -140,9 +143,19 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
         const page = wk && at === 0 ? undefined : shown[at - lead];
         const hasMap = wk && at === 0 ? !!hub.route : !!page?.blocks.some((b) => b.kind === 'map');
         if (!hub.route || hasMap) return null;
-        const a = hub.ahead, imperial = settings.units === 'imperial';
+        const a = hub.ahead, imperial = settings.units === 'imperial', phase = hub.routePhase(), p = hub.pointer;
+        // To the start, or back to the route: an arrow turned the way to go, the distance, and the side it lies on.
+        if (p && (phase === 'toStart' || phase === 'off')) {
+          const rel = live.heading != null ? p.bearing - live.heading : p.bearing;
+          return (
+            <button class={`turn-band ${phase === 'off' ? 'off' : 'start'}`} role="status" onClick={() => setMapsAsk(true)}>
+              <svg class="point-arrow" width="34" height="34" viewBox="0 0 24 24" style={{ transform: `rotate(${rel}deg)` }} aria-hidden="true"><path d="M12 2l7 18-7-4-7 4z" fill="currentColor" /></svg>
+              <b>{farText(p.dist, imperial)}</b>
+              <span>{phase === 'off' ? 'back to the route' : 'to the start'} · {sideWords(p.bearing, live.heading)}</span>
+            </button>
+          );
+        }
         if (!a) return <div class="turn-band quiet" role="status"><b>Route</b><span>{hub.route.name}</span></div>;
-        if (a.offRoute) return <div class="turn-band off" role="status"><b>Off the route</b><span>{farText(a.off, imperial)} away</span></div>;
         if (!a.cue || a.cueIn == null) return <div class="turn-band quiet" role="status"><b>{farText(a.left, imperial)}</b><span>to the end of the route</span></div>;
         const near = a.cueIn <= TURN_BAND_M;
         return <div class={`turn-band${near ? '' : ' quiet'}${a.cueIn < 150 ? ' near' : ''}`} role="status"><TurnArrow kind={a.cue.kind} size={34} /><b>{farText(a.cueIn, imperial)}</b><span>{a.cue.text ?? turnWord(a.cue.kind)}</span></div>;
@@ -158,7 +171,7 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
             <button class="btn leave" onClick={() => { hub.screen({ brightness: -1 }); onLeave(); }}><span aria-hidden="true">✕</span>Leave</button>
             <button class="btn go start" onClick={() => hub.startRide(false)}>Start</button>
           </div>
-          <div class="before-hint">Swipe down for sensors, workout and route</div>
+          <div class="before-hint">Swipe down for sensors, workout and route · <button class="link" onClick={() => hub.startRide(true)}>Practice ride</button></div>
         </div>
       ) : <button class="grab-line bottom" aria-label="Ride controls: lap, pause and end" onClick={() => setSheet('controls')}><i /></button>}
 
@@ -250,6 +263,14 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
       ) : null}
 
       {sheet === 'devices' ? <div class="overlay-screen"><RideDevices back={closeSheet} /></div> : null}
+      {mapsAsk && hub.pointer ? (
+        <div class="sheet-back" onClick={() => setMapsAsk(false)}><div class="sheet" onClick={(e) => e.stopPropagation()}>
+          <h2>{hub.routePhase() === 'off' ? 'Directions back to the route' : 'Directions to the start'}</h2>
+          <p>Antogo Cockpit points the way as the crow flies. For road directions, Apple Maps can take you there; your ride {hub.rec.state === 'idle' ? 'is waiting here' : 'keeps recording'}, and Cockpit picks up the route as soon as you reach it.</p>
+          <button class="btn go" onClick={() => { const p = hub.pointer!; setMapsAsk(false); window.open(`https://maps.apple.com/?daddr=${p.lat.toFixed(6)},${p.lon.toFixed(6)}&q=${encodeURIComponent(hub.route?.name ?? 'Route start')}`, '_blank'); }}>Open Apple Maps</button>
+          <button class="btn" onClick={() => setMapsAsk(false)}>Not now</button>
+        </div></div>
+      ) : null}
       {hint ? <button class="swipe-hint" onClick={() => setHint(false)}><span><i class="chev down" />Swipe down from the middle for the menu</span><span><i class="chev up" />Swipe up from the middle for Lap, Pause and End</span></button> : null}
       {dimmed && !isNative ? <div class="dimmer" /> : null}
       {resting ? <button class="rest" aria-label="Wake the screen" onClick={() => { setResting(false); touched(); }}><span>{clockText(live.movSecs)}</span><small>Recording · tap to wake</small></button> : null}

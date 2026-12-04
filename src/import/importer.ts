@@ -1,3 +1,4 @@
+import { noteRideRemoved, removalOf, ridesRemoved, takeBackRemoval } from '../data/marks';
 import { db, getSetting, type KeptFile } from '../data/db';
 import type { Profile, Ride, Wellness } from '../engine/types';
 import { durationFor, sportOf, uploadActivityFile } from '../sync/intervals';
@@ -19,41 +20,8 @@ import { periodsOf, type Period } from '../engine/thresholdHistory';
 export const UPLOAD_IMPORTS = 'uploadImports';
 
 /** The duplicate rule: the same kind, starting within 2 minutes, lasting within 10% of each other. */
-type Same = Pick<Ride, 'sport' | 'startTime' | 'seconds' | 'elapsedSeconds'> & Partial<Pick<Ride, 'startUtc' | 'startFromFile' | 'distanceM' | 'movingSeconds'>>;
-/**
- * The duplicate rule: the same kind, starting within 2 minutes, lasting within 10% of each other. The start is compared
- * as a moment in time where both say it. Where one gives only a clock time (an older activity, or a file that names no
- * time zone, read on a device in another zone than the ride), the clocks may differ by a whole time-zone step; then the
- * two are the same only if they also last the same (within 1%) and went as far (within 1%).
- */
-export function sameActivity(a: Same, b: Same): boolean {
-  // Lasting the same, like with like: start to finish against start to finish, or time moving against time moving. One
-  // copy may carry only its moving time and the other both (22 Nov 2026: on a real history, moving time set against
-  // start-to-finish time on rides with long stops left second copies), so any like pair that agrees will do.
-  const pairs: Array<[number | undefined, number | undefined]> = [[a.elapsedSeconds, b.elapsedSeconds], [a.movingSeconds, b.movingSeconds], [a.seconds, b.seconds], [a.seconds, b.movingSeconds], [a.movingSeconds, b.seconds]];
-  const within = (f: number) => pairs.some(([x, y]) => !!x && !!y && Math.abs(x - y) <= Math.max(x, y) * f);
-  const da = a.elapsedSeconds || a.seconds, dbb = b.elapsedSeconds || b.seconds;
-  if (a.startUtc && b.startUtc) {
-    const d = Math.abs(Date.parse(a.startUtc) - Date.parse(b.startUtc));
-    // Two files that begin at the very same moment are the same recording, whatever kind each copy is now called and
-    // however each counts its length.
-    if (d <= 5_000 && (within(0.1) || (a.startFromFile && b.startFromFile))) return true;
-    if (a.sport === b.sport && d <= 120_000 && within(0.1)) return true;
-    // Both read from the activities' own files: they are different moments, and that settles it. A start from anywhere
-    // else is only a hint (22 Nov 2026: trusting one that was off left second copies on a real history), so the clocks decide.
-    if (a.startFromFile && b.startFromFile) return false;
-  }
-  if (a.sport !== b.sport) return false;
-  const ta = Date.parse(a.startTime), tb = Date.parse(b.startTime);
-  if (!isFinite(ta) || !isFinite(tb)) return false;
-  const diff = Math.abs(ta - tb);
-  if (diff <= 120_000) return within(0.1);
-  // A whole time-zone step apart (zones are quarter-hours), up to 14 hours.
-  const step = 900_000, off = Math.abs(diff - Math.round(diff / step) * step);
-  if (diff > 14 * 3600_000 + 60_000 || off > 60_000 || !within(0.01)) return false;
-  if (a.distanceM && b.distanceM) return Math.abs(a.distanceM - b.distanceM) <= Math.max(a.distanceM, b.distanceM) * 0.01;
-  return !a.distanceM && !b.distanceM && Math.abs(da - dbb) <= 2;
-}
+export { sameActivity, type Same } from './same';
+import { sameActivity } from './same';
 
 const PART: Array<[number, string]> = [[5, 'Night'], [12, 'Morning'], [17, 'Afternoon'], [21, 'Evening'], [24, 'Night']];
 const NOUN: Record<Ride['sport'], string> = { ride: 'ride', walk: 'walk', run: 'run', strength: 'strength session', mobility: 'mobility session', other: 'activity' };
@@ -272,6 +240,9 @@ export async function playerMadeIds(): Promise<Set<string>> {
 export async function addActivity(parsed: ParsedActivity, bytes: Uint8Array, p: Profile | undefined, opts: { defer?: boolean; own?: string; fromFolder?: boolean } = {}): Promise<Ride | 'already'> {
   const ride = opts.own ? { ...rideFromParsed(parsed), id: opts.own } : rideFromParsed(parsed);
   const day = ride.date;
+  // An activity the rider deleted is not taken in again from the folder; added again by hand, the deletion is taken back.
+  if (opts.fromFolder) { if (removalOf(ride, await ridesRemoved())) return 'already'; }
+  else await takeBackRemoval(ride);
   const mine = await playerMadeIds();
   const near = opts.own ? [] : await withStarts((await db.rides.where('date').between(prevDay(day), nextDay(day), true, true).toArray()).filter((x) => opts.fromFolder || !mine.has(x.id)));
   const same = near.find((x) => sameActivity(x, ride));
@@ -403,6 +374,7 @@ export async function undoImport(id: string): Promise<{ rides: number; days: num
   for (const rid of b.rides) {
     const r = await db.rides.get(rid);
     if (!r || r.source !== 'file') continue;
+    { const kept = await db.files.get(rid); const { nameOf } = await import('../data/folderRides'); await noteRideRemoved(r, kept?.status === 'kept' && kept.bytes ? nameOf(kept.bytes) : undefined); }
     for (const pl of planned.filter((x) => x.activityId === rid)) {
       await db.planned.update(pl.id, { status: pl.date < new Date().toISOString().slice(0, 10) ? 'missed' : pl.icuEventId ? 'sent' : 'planned', activityId: undefined, relabelled: undefined, done: undefined, rpe: undefined });
     }

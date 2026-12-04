@@ -1,5 +1,6 @@
 import { mergeProfile } from '../engine/profileMerge';
 import { APP_NAME } from '../appName';
+import { mergeRemoved, mergeSent, ridesRemoved, sentAll, RIDE_TABLES, RIDES_REMOVED, SENT, type RideGone, type Sent } from './marks';
 import { db, getSetting, setSetting, untracked, type Settings, type Tombstone } from './db';
 import { readBackupNote, writeBackupNote, type IntervalsCredentials } from '../sync/intervals';
 import type { DayNote, PlannedWorkout, Profile, Workout, ActivityEdit } from '../engine/types';
@@ -36,6 +37,10 @@ export interface SyncDoc {
   /** Absent in notes written before activity edits existed. */
   activityEdits?: ActivityEdit[];
   tombstones: Tombstone[];
+  /** Activities the rider deleted, so they go from every device and stay gone (3 Dec 2026). Absent before then. */
+  ridesRemoved?: RideGone[];
+  /** Workouts sent to the bike computer without a day on the calendar (3 Dec 2026). Absent before then. */
+  sent?: Sent[];
   /** Present on schema-1 (backup-only) notes written by older builds. */
   sync?: unknown[];
 }
@@ -50,6 +55,8 @@ export const LOCAL_ONLY = new Set(['powerCurve', 'lastAutoBackup', 'lastBackup',
   'garminSource', 'garminProgress',
   // 25 Nov 2026: whether this device is kept in step with the rider's others is this device's own choice.
   'deviceChoice', 'connectOfferDone',
+  // 3 Dec 2026: these two travel as lists of their own, combined entry by entry, never as one setting over another.
+  RIDES_REMOVED, SENT,
   // 25 Nov 2026: after a backup file is restored here, a saved copy from other devices is asked about at once.
   'devicesAsk',
   // What's new is shown once on each device.
@@ -187,6 +194,8 @@ export async function localDoc(opts: { withSecrets?: boolean } = {}): Promise<Sy
     plans: await db.plans.toArray(),
     activityEdits: await db.activityEdits.toArray(),
     tombstones: (await db.tombstones.toArray()).filter((t) => t.at >= cutoff),
+    ridesRemoved: await ridesRemoved(),
+    sent: await sentAll(),
   };
 }
 
@@ -226,7 +235,7 @@ export async function mergeRemote(remote: SyncDoc, tally?: Tally): Promise<{ app
   const remoteTomb = new Map((remote.tombstones ?? []).map((x) => [x.id, x.at]));
   const localTomb = new Map((await db.tombstones.toArray()).map((x) => [x.id, x.at]));
 
-  await untracked(() => db.transaction('rw', [db.profile, db.settings, db.workouts, db.planned, db.dayNotes, db.plans, db.activityEdits, db.tombstones], async () => {
+  await untracked(() => db.transaction('rw', [db.profile, db.settings, db.workouts, db.planned, db.dayNotes, db.plans, db.activityEdits, db.tombstones, ...RIDE_TABLES()], async () => {
     // Tombstones: union; a remote tombstone newer than a local record deletes it.
     for (const [id, at] of remoteTomb) {
       const have = localTomb.get(id);
@@ -297,6 +306,14 @@ export async function mergeRemote(remote: SyncDoc, tally?: Tally): Promise<{ app
     await mergeTable<DayNote>('dayNotes', db.dayNotes, remote.dayNotes ?? [], (n) => n.date);
     await mergeTable<ActivePlan>('plans', db.plans, remote.plans ?? [], (p) => p.id);
     await mergeTable<ActivityEdit>('activityEdits', db.activityEdits, remote.activityEdits ?? [], (e) => e.id);
+    // Activities deleted on purpose, and workouts sent to the bike computer: entry by entry, the later standing.
+    // A document from before these existed says nothing about them, and is not owed them back.
+    const gone = await mergeRemoved(remote.ridesRemoved, tally);
+    applied += gone.applied;
+    if (gone.localNewer && remote.ridesRemoved) localNewer = true;
+    const sent = await mergeSent(remote.sent);
+    applied += sent.applied;
+    if (sent.localNewer && remote.sent) localNewer = true;
   }));
   return { applied, localNewer };
 }

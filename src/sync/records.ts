@@ -1,3 +1,4 @@
+import { noteRideRemoved } from '../data/marks';
 import { db } from '../data/db';
 import { today } from '../engine/load';
 import { buildDoneRecord, recordTss } from '../engine/record';
@@ -96,6 +97,12 @@ export async function deleteRecording(rideId: string): Promise<void> {
       status: p.date < today() ? 'missed' : p.icuEventId ? 'sent' : 'planned',
       activityId: undefined, relabelled: undefined, done: undefined, rpe: undefined,
     });
+  }
+  // Remembered as removed, so it goes from the rider's other devices too and is not brought back by the folder.
+  if (own) {
+    const kept = await db.files.get(rideId);
+    const { nameOf } = await import('../data/folderRides');
+    await noteRideRemoved(own, kept?.status === 'kept' && kept.bytes ? nameOf(kept.bytes) : undefined);
   }
   await db.rides.delete(rideId);
   await db.files.delete(rideId);

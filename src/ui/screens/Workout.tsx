@@ -1,4 +1,5 @@
 import { RideTrains } from '../RideTrains';
+import { SendToComputer } from '../SendToComputer';
 import { canSendByBreath, shapedForSend } from '../../library/breathSend';
 import { breathZones } from '../../engine/zones';
 import { footLthr } from '../../engine/zones';
@@ -115,6 +116,7 @@ export function WorkoutScreen({ data, id, params }: { data: AppData; id: string;
         {/* The same Add to a date sheet as every other page (10 Nov 2026): a hidden date box over a label opened nothing on a laptop. */}
         <button class="btn" onClick={() => setAdding(true)}>Pick a date</button>
         {canDownload && !(plannedEntry && plannedEntry.status !== 'completed') && <button class="btn" onClick={() => setDownloading(true)}>Download workout file</button>}
+        {w.kind === 'ride' && !w.trainerOnly && <SendToComputer workoutId={w.id} name={w.name} />}
       </div>
       {w.trainerOnly && <p class="faint small" style="margin-top:-8px;margin-bottom:14px">Ridden on the trainer in {APP_SHORT_NAME}, not sent to your devices: a workout on a bike computer or watch is a fixed list of steps, and this one goes on until you can't.{playerOffered() ? '' : ` ${TRAINER_ONLY_ELSEWHERE}`}</p>}
       {plannedEntry && (<>

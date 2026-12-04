@@ -495,8 +495,8 @@ export const ARTICLES: Article[] = [
         <Note title="Any ride file put in the folder is taken in">A file placed in the folder's <b>rides</b> folder by you or by another app, under any name, is brought in on every device.</Note>
         <Note title="How wellness days travel">Each device shares the days it holds. Another takes only what it lacks: a day it does not have, or a reading missing from a day it has. It never replaces a reading it already holds.</Note>
         <Note title="How quickly a change arrives">When your storage service delivers it: usually within seconds to a minute. A file is sometimes listed before it is delivered; the app waits for it and says so.</Note>
-        <Note title="Deletions are guarded">A deleted plan, session or workout travels as a marker; no device ever removes another's files. If a round would remove more than a few things from a device, it stops and asks you first.</Note>
-        <Note title="What does not travel">An activity a device knows only as a line from a service, with no file kept. Deleting an activity on one device does not delete it on the others. Your keys.</Note>
+        <Note title="Deleting travels, and is guarded">A plan, session, workout or activity you delete on one device goes from your others too. If a round would remove more than a few things from a device, it stops and asks you first. A deleted activity's file stays in the folder, untouched and never taken in again; add the file with Add files to bring the activity back everywhere.</Note>
+        <Note title="What does not travel">An activity a device knows only as a line from a service, with no file kept. Your keys.</Note>
       </>
     ),
   },

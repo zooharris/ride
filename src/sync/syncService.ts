@@ -1,3 +1,4 @@
+import { removalOf, ridesRemoved, standing } from '../data/marks';
 import { applyOwnTo, changeOne, changeOver } from './ownService';
 import { mergeFileCopies } from '../import/importer';
 import { keepHistory } from './keeper';
@@ -122,14 +123,16 @@ async function pullAll(): Promise<SyncResult> {
   await refreshThresholds();
 
   // Stage 1 (22 Nov 2026): Antogo's own numbers laid over what the data service sent, where they are kept.
-  const rides = await applyOwnTo(await fetchRides(c, oldest, newest));
+  // An activity the rider deleted on a device that could not tell the data service is not accepted from it again.
+  const removed = standing(await ridesRemoved());
+  const rides = (await applyOwnTo(await fetchRides(c, oldest, newest))).filter((r) => !removed.length || !removalOf(r, removed));
   // Activities brought in as files are this device's own: the data service not having them says nothing.
   // Nor does it for an activity whose start the rider moved into these days from outside them: it was not asked for.
   const outside = (d?: string) => !!d && (d < oldest || d > newest);
   const known = new Set((await db.rides.where('date').between(oldest, newest, true, true).toArray()).filter((r) => r.source !== 'file' && !outside(r.setAside?.start?.date)).map((r) => r.id));
   // An activity deleted in Intervals.icu (or on another device) goes from this one too.
   const gone = [...known].filter((id) => !rides.some((r) => r.id === id));
-  if (gone.length) { await db.rides.bulkDelete(gone); await db.streams.bulkDelete(gone); await db.powerCurves.bulkDelete(gone); await db.thumbs.bulkDelete(gone); await db.reads.bulkDelete(gone); }
+  if (gone.length) { await db.rides.bulkDelete(gone); await db.files.bulkDelete(gone); await db.own.bulkDelete(gone); await db.streams.bulkDelete(gone); await db.powerCurves.bulkDelete(gone); await db.thumbs.bulkDelete(gone); await db.reads.bulkDelete(gone); }
   // New means not on this device at all: an activity whose start the rider moved out of these days is here already.
   const here = new Set((await db.rides.bulkGet(rides.map((r) => r.id))).filter((r): r is Ride => !!r).map((r) => r.id));
   const newIds = first ? [] : rides.filter((r) => !known.has(r.id) && !here.has(r.id)).map((r) => r.id);

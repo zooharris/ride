@@ -1,3 +1,5 @@
+import { RIDE_TABLES } from './marks';
+import { BIKE_COMPUTER_NAME, isBikeComputer } from '../appName';
 import { db, getSetting, setSetting } from './db';
 import { DEVICE_VIA, deviceId, localDoc, mergeRemote, newTally, tellDeviceSync, type SyncDoc, type Tally } from './devicesync';
 import { APP_NAME } from '../appName';
@@ -69,7 +71,10 @@ const isOwnName = (name: string) => /^[A-Za-z]+-[a-z0-9]{4}\.json$/.test(name);
 function parseDoc(text: string, file: string): SyncDoc {
   let doc: SyncDoc;
   try { doc = JSON.parse(text) as SyncDoc; } catch { throw new FolderFault('arriving', 'This file is not whole yet.', file); }
-  if (!doc || doc.app !== APP_NAME || !Array.isArray(doc.settings) || !Array.isArray(doc.workouts) || !Array.isArray(doc.planned)) throw new FolderFault('unreadable', 'This file is not one of Antogo\'s.', file);
+  if (!doc || typeof doc !== 'object' || doc.app !== APP_NAME) throw new FolderFault('unreadable', 'This file is not one of Antogo\'s.', file);
+  // A copy that keeps less than this one (the bike computer holds no calendar of its own) says nothing about the
+  // parts it lacks: they read as empty, which combines as "nothing to add", never as "remove".
+  for (const part of ['settings', 'workouts', 'planned'] as const) if (!Array.isArray(doc[part])) (doc as unknown as Record<string, unknown>)[part] = [];
   if (!doc.tombstones) doc.tombstones = [];
   return doc;
 }
@@ -99,7 +104,7 @@ async function readOthers(store: FolderStore, me: string): Promise<{ docs: SyncD
 }
 
 class Undo extends Error {}
-const TABLES = () => [db.profile, db.settings, db.workouts, db.planned, db.dayNotes, db.plans, db.activityEdits, db.tombstones];
+const TABLES = () => [db.profile, db.settings, db.workouts, db.planned, db.dayNotes, db.plans, db.activityEdits, db.tombstones, ...RIDE_TABLES()];
 /**
  * Combine the other devices' data with this one's, as one step that can be taken back: `keep` sees what the combine
  * did and says whether it stands. Used three ways: to preview a first join (never kept), to guard removals (kept
@@ -117,7 +122,7 @@ async function combine(docs: SyncDoc[], keep: (t: Tally) => boolean): Promise<{ 
   return { tally, kept, localNewer };
 }
 
-const devicesOf = (docs: SyncDoc[]) => docs.filter((d) => d.device).map((d) => ({ id: d.device!, ...(d.deviceName ? { name: d.deviceName } : {}), at: d.exportedAt })).sort((a, b) => b.at.localeCompare(a.at));
+const devicesOf = (docs: SyncDoc[]) => docs.filter((d) => d.device).map((d) => ({ id: d.device!, ...(d.deviceName ? { name: d.deviceName } : isBikeComputer(d.device) ? { name: BIKE_COMPUTER_NAME } : {}), at: d.exportedAt })).sort((a, b) => b.at.localeCompare(a.at));
 
 async function writeMine(store: FolderStore, prev: FolderState, mineThere: boolean): Promise<{ wrote: string; pushed: boolean }> {
   const doc = await localDoc();

@@ -364,7 +364,7 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
   const hubActions = null;
   const deleteIt = async () => {
     const also = p && w ? `\n\n${w.name} goes back to to-do${p.plannedFor ? ` on ${shortDay(p.plannedFor)}` : ''}${(p.plannedFor ?? p.date) < today() ? ' (missed, as its day has passed)' : ''}.` : '';
-    if (!await ask(`Delete ${r.name} (${fmtDate(r.date)}, ${clock(r.seconds)})?\n\nIt is deleted from Intervals.icu and from this app, and cannot be brought back here.${also}`)) return;
+    if (!await ask(`Delete ${r.name} (${fmtDate(r.date)}, ${clock(r.seconds)})?\n\nIt is deleted from ${r.source === 'file' ? 'this app' : 'this app, and from Intervals.icu if it is connected'}. Your other devices kept in step remove it too. To bring it back, add its file again with Add files.${also}`)) return;
     setBusy(true);
     try {
       await deleteRecording(r.id);

@@ -28,6 +28,9 @@ export interface RideNative {
   folderList(o: { dir: string }): Promise<{ entries: Array<{ name: string; size?: number; modified?: number; cloudOnly?: boolean; dir?: boolean }> }>;
   folderRead(o: { path: string }): Promise<{ found: boolean; text?: string }>;
   folderWrite(o: { path: string; text: string }): Promise<void>;
+  /** A file's bytes as base64 (a ride's file), and writing one from base64. */
+  folderReadBytes(o: { path: string }): Promise<{ found: boolean; text?: string }>;
+  folderWriteBytes(o: { path: string; text: string }): Promise<void>;
   btInspect(o: { id: string; on: boolean; keep?: boolean }): Promise<void>;
   locStart(): Promise<{ allowed: 'allowed' | 'denied' | 'restricted' | 'notAsked' }>;
   locStop(): Promise<void>;

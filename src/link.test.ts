@@ -71,10 +71,10 @@ describe('reading the Antogo folder', () => {
   it('writes its own device file in the shape every copy of the platform accepts, only when it has changed, and does not read it back', async () => {
     const f = folder(), id = newDeviceId();
     expect(id).toMatch(/^Cockpit-[a-z0-9]{4}$/);
-    const mine = takeOff([], ride.id, '2026-12-03T10:00:00Z');
+    const mine = { sent: takeOff([], ride.id, '2026-12-03T10:00:00Z'), ridesRemoved: [] };
     const body = await writeOwn(f, id, 'Antogo Cockpit on iPhone', mine);
     const doc = JSON.parse(f.files.get(`devices/${id}.json`)!);
-    expect(doc).toMatchObject({ app: FOLDER_APP, schema: 2, device: id, deviceName: 'Antogo Cockpit on iPhone', settings: [], workouts: [], planned: [], tombstones: [], sent: mine });
+    expect(doc).toMatchObject({ app: FOLDER_APP, schema: 2, device: id, deviceName: 'Antogo Cockpit on iPhone', settings: [], workouts: [], planned: [], tombstones: [], sent: mine.sent, ridesRemoved: [] });
     expect(FOLDER_APP).toBe('Antogo Cycling');
     expect(doc.profile).toBeUndefined();
     expect(await writeOwn(f, id, 'Antogo Cockpit on iPhone', mine, body)).toBeUndefined();

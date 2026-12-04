@@ -307,7 +307,13 @@ export interface RideSummary {
   pAvg?: number; pMax?: number; np?: number; intensity?: number; load?: number; kj?: number;
   hrAvg?: number; hrMax?: number; cadAvg?: number; spdAvg?: number; spdMax?: number; ftp: number;
 }
-export interface RideRecord { id: string; start: number; summary: RideSummary; laps: Totals[]; samples: Samples; name?: string }
+export interface RideRecord {
+  id: string; start: number; summary: RideSummary; laps: Totals[]; samples: Samples; name?: string;
+  /** Owed to Antogo: to be put in the Antogo folder when it can be reached (every ride saved from 3 Dec 2026, and older ones the rider sends). */
+  toAntogo?: boolean;
+  /** The ride's file name in the Antogo folder, once it is there. Written once; never rewritten. */
+  folder?: string;
+}
 
 export function summarise(rec: Recorder): RideSummary {
   const a = rec.ride, { ftp } = rec.cfg;

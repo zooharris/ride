@@ -12,5 +12,13 @@ for (const f of walk(root).filter((p) => /\.tsx?$/.test(p))) {
   try { theirs = execFileSync('git', ['show', `origin/main:src/${rel}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 26 }); } catch { /* gone from Cycling */ }
   if (theirs !== readFileSync(f, 'utf8')) { differ++; console.log(`${theirs == null ? 'removed in Cycling' : 'changed in Cycling'}: ${rel}`); }
 }
+// Pieces copied into Cockpit's own files: one function each, compared with the platform's.
+const fnText = (src, name) => { const m = src.match(new RegExp(`export function ${name}\\([\\s\\S]*?\\n}\\n`)); return m ? m[0] : null; };
+for (const [mine, theirsPath, fn] of [['src/folderRides.ts', 'src/data/folderRides.ts', 'nameOf']]) {
+  let theirs = null;
+  try { theirs = execFileSync('git', ['show', `origin/main:${theirsPath}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch { /* gone */ }
+  const a = theirs && fnText(theirs, fn), b = fnText(readFileSync(mine, 'utf8'), fn);
+  if (!a || a !== b) { differ++; console.log(`${a ? 'changed in Cycling' : 'removed in Cycling'}: ${fn} (${theirsPath})`); }
+}
 console.log(differ ? `${differ} file(s) differ from Antogo Cycling.` : 'All shared files match Antogo Cycling.');
 process.exit(differ ? 1 : 0);

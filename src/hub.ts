@@ -14,8 +14,10 @@ import type { Basis, Profile, Workout } from './cycling/engine/types';
 import { ahead, nearest, type Ahead, type Route } from './engine/route';
 import { WorkoutRun, type WorkoutNow } from './engine/workoutRun';
 import { HR_LADDER, setOwnZones } from './engine/zones';
-import { DEFAULT_DEVICE_NAME, leaveCheck, newDeviceId, numbersFrom, phoneFolder, readShared, takeOff, writeOwn, type Shared } from './link';
-import { clearLive, getRoute, saveLive, saveRide } from './store/db';
+import { DEFAULT_DEVICE_NAME, leaveCheck, newDeviceId, numbersFrom, phoneFolder, readShared, takeOff, writeOwn, type OwnEntries, type Shared } from './link';
+import { clearLive, deleteRide, getRide, getRoute, listRides, saveLive, saveRide } from './store/db';
+import { encodeFit } from './export/fit';
+import { nameOf, removalFor, removalMatches, rideFilePath } from './folderRides';
 
 /** A light the app holds: whose it is (each kind is spoken to differently), the mode it is in, and the modes it has. */
 export interface LightState { kind: 'trek' | 'camera' | 'tail'; mode?: number; modes: LightMode[] }
@@ -42,6 +44,12 @@ export class Hub {
   /** Where reading the folder stands, in words for the rider. */
   folderSaid?: { ok: boolean; text: string };
   folderBusy = false;
+  /** How putting rides in the folder stands, in words for the rider. */
+  ridesSaid?: { ok: boolean; text: string };
+  /** More than five rides here were deleted in Antogo: held until the rider says whether to delete them here too. */
+  removalsAsked?: { rides: RideRecord[]; keys: string[] };
+  private sending?: Promise<void>;
+  private sendAgain = false;
   /** The workout chosen for the next ride, the one being followed, and where it stands. */
   workout?: { workout: Workout; basis: Basis; plannedId?: string; scale?: number };
   run?: WorkoutRun;
@@ -370,9 +378,10 @@ export class Hub {
     this.folderBusy = true; this.tell();
     try {
       const s = this.settings;
-      const shared = await readShared(store, undefined, s.deviceId, s.sentMine ?? [], (w) => (w.bases.includes('power') && (s.ftp > 0 || !w.bases.includes('hr')) ? 'power' : 'hr'));
+      const shared = await readShared(store, undefined, s.deviceId, s.sentMine ?? [], s.ridesRemovedMine ?? [], (w) => (w.bases.includes('power') && (s.ftp > 0 || !w.bases.includes('hr')) ? 'power' : 'hr'));
       this.shared = shared;
-      void this.writeOwnFile();
+      // Deletions first, so that a ride deleted elsewhere is never put in the folder; then this phone's own file; then its rides.
+      void this.followRemovals().then(() => this.writeOwnFile()).then(() => this.sendRides());
       try { localStorage.setItem(SHARED_KEY, JSON.stringify(shared)); } catch { /* kept for this opening only */ }
       this.applyShared();
       this.folderSaid = shared.arriving.length ? { ok: false, text: `Some of your devices' files have not arrived on this phone yet (${shared.arriving.join(', ')}). It usually takes under a minute; read again then.` }
@@ -390,7 +399,104 @@ export class Hub {
     if (!store || !s.folder || !s.deviceId) return;
     let last: string | undefined;
     try { last = localStorage.getItem(OWN_FILE_KEY) ?? undefined; } catch { /* written afresh */ }
-    try { const body = await writeOwn(store, s.deviceId, this.deviceName(), s.sentMine ?? [], last); if (body) localStorage.setItem(OWN_FILE_KEY, body); } catch { /* the folder could not be reached: the next read tries again */ }
+    try { const body = await writeOwn(store, s.deviceId, this.deviceName(), this.own(), last); if (body) localStorage.setItem(OWN_FILE_KEY, body); } catch { /* the folder could not be reached: the next read tries again */ }
+  }
+  private own(): OwnEntries { return { sent: this.settings.sentMine ?? [], ridesRemoved: this.settings.ridesRemovedMine ?? [] }; }
+
+  // ── Rides to and from Antogo, through the folder ────────────────────────
+
+  /** Keep a finished ride on this phone, owed to Antogo, and put it in the folder if the folder can be reached. */
+  async keepRide(r: RideRecord): Promise<void> {
+    await saveRide({ ...r, toAntogo: true });
+    void this.sendRides();
+  }
+  /** Send an older ride (saved before rides went to Antogo by themselves) when the rider asks. */
+  async sendToAntogo(id: string): Promise<void> {
+    const r = await getRide(id);
+    if (!r || r.folder) return;
+    await saveRide({ ...r, toAntogo: true });
+    this.tell();
+    await this.sendRides();
+  }
+  /**
+   * Put every ride owed to Antogo into the folder: its .fit file, written once into rides/<year>/ under its content
+   * name. A ride is written only if it is still on this phone and no deletion names it. Never throws.
+   */
+  sendRides(): Promise<void> {
+    // A ride kept while a pass is under way goes in a further pass straight after.
+    if (this.sending) { this.sendAgain = true; return this.sending; }
+    this.sending = (async () => { do { this.sendAgain = false; await this.sendPass(); } while (this.sendAgain); })().finally(() => { this.sending = undefined; });
+    return this.sending;
+  }
+  private async sendPass(): Promise<void> {
+    {
+      const store = phoneFolder();
+      if (!store || !this.settings.folder) return;
+      try {
+        const owed = (await listRides()).filter((r) => r.toAntogo && !r.folder);
+        if (!owed.length) return;
+        const removed = this.shared?.removed ?? [], there = new Map<number, Set<string>>();
+        let put = 0;
+        for (const r of owed) {
+          const now = await getRide(r.id);
+          if (!now || now.folder || !now.toAntogo || removed.some((x) => removalMatches(x, now))) continue;
+          const year = new Date(now.start).getFullYear();
+          if (!there.has(year)) there.set(year, new Set((await store.list(`rides/${year}`)).map((e) => e.name)));
+          const bytes = encodeFit(now), name = nameOf(bytes);
+          if (!there.get(year)!.has(name)) await store.writeBytes(rideFilePath(now.start, name), bytes);
+          // Kept as in the folder only if the rider has not deleted it meanwhile.
+          if (await getRide(r.id)) await saveRide({ ...now, toAntogo: false, folder: name });
+          put++;
+        }
+        if (put) this.ridesSaid = { ok: true, text: `${put === 1 ? 'A ride was' : `${put} rides were`} put in your Antogo folder. Antogo takes ${put === 1 ? 'it' : 'them'} in on its next round.` };
+      } catch (e) {
+        this.ridesSaid = { ok: false, text: `Rides could not be put in the folder just now (${(e as Error).message || 'it could not be reached'}). They are safe on this phone and go when the folder is read again.` };
+      } finally { this.tell(); }
+    }
+  }
+  /** Follow the rides deleted on purpose in any app: delete them here too. More than five at once waits for the rider. */
+  private async followRemovals(): Promise<void> {
+    const removed = this.shared?.removed ?? [], kept = new Set(this.settings.removalsKept ?? []);
+    if (!removed.length) return;
+    try {
+      const keys = new Set<string>(), rides: RideRecord[] = [];
+      for (const r of await listRides()) {
+        const hit = removed.filter((x) => !kept.has(x.k) && removalMatches(x, r));
+        if (hit.length) { rides.push(r); hit.forEach((x) => keys.add(x.k)); }
+      }
+      if (!rides.length) return;
+      if (rides.length > 5) { this.removalsAsked = { rides, keys: [...keys] }; this.tell(); return; }
+      for (const r of rides) await deleteRide(r.id);
+      this.ridesSaid = { ok: true, text: `${rides.length === 1 ? 'A ride' : `${rides.length} rides`} deleted in Antogo ${rides.length === 1 ? 'was' : 'were'} deleted here too.` };
+      this.tell();
+    } catch { /* tried again at the next read */ }
+  }
+  /** The rider's answer when more than five rides were deleted in Antogo at once. */
+  async answerRemovals(follow: boolean): Promise<void> {
+    const asked = this.removalsAsked;
+    if (!asked) return;
+    this.removalsAsked = undefined;
+    if (follow) { for (const r of asked.rides) await deleteRide(r.id).catch(() => undefined); this.ridesSaid = { ok: true, text: `${asked.rides.length} rides deleted in Antogo were deleted here too.` }; }
+    else {
+      // Kept here, and never put in the folder: Antogo has them deleted.
+      this.update({ removalsKept: [...new Set([...(this.settings.removalsKept ?? []), ...asked.keys])] });
+      for (const r of asked.rides) if (r.toAntogo) await saveRide({ ...r, toAntogo: false }).catch(() => undefined);
+    }
+    this.tell();
+  }
+  /**
+   * Delete a ride on purpose. One that is in the folder is deleted in every copy of Antogo too: an entry naming it goes
+   * in this phone's own device file. Its file in the folder stays where it is; no app deletes from rides/.
+   */
+  async deleteOnPurpose(id: string): Promise<void> {
+    await this.sending;
+    const r = await getRide(id);
+    if (r?.folder) {
+      this.update({ ridesRemovedMine: [...(this.settings.ridesRemovedMine ?? []), removalFor(r, r.folder, `cockpit-${r.start}-${Math.random().toString(36).slice(2, 6)}`)] });
+      void this.writeOwnFile();
+    }
+    await deleteRide(id);
+    this.tell();
   }
   /** What this phone is called in the Antogo app's list of devices. */
   deviceName(): string { return this.settings.deviceName?.trim() || DEFAULT_DEVICE_NAME; }
@@ -660,7 +766,7 @@ export class Hub {
     void native?.riding({ on: false }).catch(() => undefined);
     this.screen({ brightness: -1, holdEdges: false });
     this.batteryFrom = undefined;
-    if (keep && !wasPractice && record.samples.t.length > 0) await saveRide(record).catch(() => undefined);
+    if (keep && !wasPractice && record.samples.t.length > 0) await this.keepRide(record).catch(() => undefined);
     await clearLive().catch(() => undefined);
     this.practice = false;
     this.run = undefined; this.workoutNow = undefined; this.workout = undefined;

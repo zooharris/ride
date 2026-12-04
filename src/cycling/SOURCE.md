@@ -3,7 +3,7 @@
 Everything in this folder is copied, unchanged, from Antogo Cycling (the `main` line of this repository), so that a zone,
 a workout step and a folder mean the same in both apps. Do not edit these files here: change them in Cycling and copy again.
 
-Copied from commit `b79d2f042c440a47336e93881c869f432b7b4e01` (build 414, 2 December 2026). Each file sits at the same path it has under Cycling's `src/`.
+Copied from commit `2374bd3e385f755459f1a84e8a38961a6ba1d231` (release of 3 December 2026, build 418; first copied at build 414). Each file sits at the same path it has under Cycling's `src/`.
 
 `scripts/drift.mjs` lists any file here that no longer matches Cycling's.
 
@@ -26,3 +26,5 @@ Files:
 - `library/trains.ts`
 - `library/workouts.ts`
 - `player/timeline.ts`
+
+Also copied, as single functions inside Cockpit's own files (checked by the same script): `nameOf` from `src/data/folderRides.ts`, in `src/folderRides.ts`; and the iPhone side's `AntogoFolder` class, at the foot of `ios/App/App/SceneDelegate.swift`.

@@ -8,9 +8,9 @@ import { useEffect, useState } from 'preact/hooks';
 import type { RideRecord } from './engine/recorder';
 import { hub } from './hub';
 import { native } from './sources/native';
-import { clearLive, getLive, saveRide } from './store/db';
+import { clearLive, getLive } from './store/db';
 import { Ride } from './ui/Ride';
-import { EditPage, Help, History, Home, Pages, Profiles, Sensors, SettingsScreen, removeRide } from './ui/screens';
+import { EditPage, Help, History, Home, Pages, Profiles, Sensors, SettingsScreen } from './ui/screens';
 import { Summary } from './ui/Summary';
 import { Routes } from './ui/Routes';
 import { Splash } from './ui/Splash';
@@ -54,7 +54,7 @@ function App() {
   const onRecovered = (keep: boolean) => {
     const r = recovered;
     setRecovered(undefined);
-    if (r && keep) void saveRide(r).then(() => clearLive()).then(() => setScreen({ at: 'summary', ride: r, from: 'history' }));
+    if (r && keep) void hub.keepRide(r).then(() => clearLive()).then(() => setScreen({ at: 'summary', ride: r, from: 'history' }));
     else void clearLive();
   };
   switch (screen.at) {
@@ -63,7 +63,7 @@ function App() {
     case 'summary': {
       const back = () => setScreen(screen.from === 'history' ? { at: 'history' } : { at: 'home' });
       const saved = screen.ride.name !== 'Practice ride';
-      return <Summary ride={screen.ride} onDone={back} onDelete={saved ? () => void removeRide(screen.ride.id).then(back) : undefined} />;
+      return <Summary ride={screen.ride} onDone={back} onDelete={saved ? () => void hub.deleteOnPurpose(screen.ride.id).then(back) : undefined} />;
     }
     case 'sensors': return <Sensors back={screen.from === 'settings' ? settings : home} />;
     case 'pages': return <Pages back={screen.from === 'home' ? home : settings} profiles={() => setScreen({ at: 'profiles', from: 'pages' })} edit={(id) => setScreen({ at: 'edit', id, from: screen.from })} />;

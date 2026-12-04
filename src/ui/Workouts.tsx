@@ -62,6 +62,9 @@ export function FolderCard() {
       {said ? <div class={said.ok ? 'mute' : 'note warn'}>{said.text}</div> : null}
       {sh ? <div class="mute">{sh.coming.length ? `${sh.coming.length} planned ${sh.coming.length === 1 ? 'ride' : 'rides'} coming` : 'No bike rides planned from today on'}{sh.sent?.length ? ` · ${sh.sent.length} sent to Cockpit` : ''}</div> : null}
       <label class="field"><span>This phone's name in Antogo</span><input type="text" maxLength={40} value={hub.deviceName()} onChange={(ev) => hub.setDeviceName((ev.target as HTMLInputElement).value)} /><small>How the Antogo app lists this phone among your devices.{s.deviceId ? ` In the folder it is ${s.deviceId}.` : ''}</small></label>
+      {hub.ridesSaid ? <div class={hub.ridesSaid.ok ? 'mute' : 'note warn'}>{hub.ridesSaid.text}</div> : null}
+      {hub.removalsAsked ? <div class="note warn"><div><b>{hub.removalsAsked.rides.length} rides recorded on this phone were deleted in Antogo.</b> Delete them here too?</div>
+        <div class="pair"><button class="btn danger-fill" onClick={() => void hub.answerRemovals(true)}>Delete them here</button><button class="btn" onClick={() => void hub.answerRemovals(false)}>Keep them here</button></div></div> : null}
       <div class="pair"><button class="btn" disabled={hub.folderBusy} onClick={() => void hub.readFolder()}>Read again</button><button class="btn" onClick={() => void hub.chooseFolder()}>Choose another</button></div>
       <button class="btn quiet" onClick={() => void hub.leaveFolder()}>Stop using the folder</button>
     </div>

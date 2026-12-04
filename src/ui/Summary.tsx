@@ -1,5 +1,5 @@
 /** A finished ride: the route coloured by effort, the figures, time in zones, the ride as a chart, the laps, and the file to share. */
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { clockText } from '../engine/fields';
 import { avgHr, avgPower, avgSpeed, type RideRecord } from '../engine/recorder';
 import { POWER_ZONE_NAMES, ZONE_COLOURS, powerZone } from '../engine/zones';
@@ -7,6 +7,7 @@ import { encodeFit, fitName } from '../export/fit';
 import { hub } from '../hub';
 import { native, toBase64 } from '../sources/native';
 import { Header, dateText, timeText } from './bits';
+import { getRide } from '../store/db';
 
 const fin = (v: number) => !Number.isNaN(v);
 
@@ -61,6 +62,11 @@ function Chart({ r }: { r: RideRecord }) {
 
 export function Summary({ ride, onDone, onDelete }: { ride: RideRecord; onDone: () => void; onDelete?: () => void }) {
   const [note, setNote] = useState('');
+  const [confirming, setConfirming] = useState(false);
+  // How this ride stands with Antogo, as kept on the phone (read afresh as the folder is worked through).
+  const [kept, setKept] = useState<RideRecord | undefined>();
+  useEffect(() => { const look = () => void getRide(ride.id).then(setKept).catch(() => undefined); look(); return hub.subscribe(look); }, [ride.id]);
+  const folder = hub.settings.folder;
   const u = hub.settings.units === 'imperial';
   const m = ride.summary, s = ride.samples;
   const cols = hub.settings.theme === 'day' ? ZONE_COLOURS.light : ZONE_COLOURS.dark;
@@ -116,11 +122,21 @@ export function Summary({ ride, onDone, onDelete }: { ride: RideRecord; onDone: 
       ) : null}
       {note ? <div class="note warn">{note}</div> : null}
       <div class="foot">
+        {kept?.folder ? <div class="note"><b>In Antogo.</b> This ride is in your Antogo folder; every copy of Antogo takes it in.</div>
+          : kept?.toAntogo ? <div class="note">{folder ? 'Going to Antogo: it is put in your Antogo folder as soon as the folder can be reached.' : 'Kept for Antogo: choose your Antogo folder in Settings and this ride goes there.'}</div>
+          : kept && folder ? <button class="btn" onClick={() => void hub.sendToAntogo(ride.id)}>Send this ride to Antogo</button> : null}
         <button class="btn go" onClick={() => void share()}>Share the ride file</button>
         <p class="hint">The file (.fit) opens in Intervals.icu, Strava, Garmin Connect and TrainingPeaks.</p>
         <button class="btn" onClick={onDone}>Done</button>
-        {onDelete ? <button class="btn quiet danger" onClick={onDelete}>Delete this ride</button> : null}
+        {onDelete && kept ? <button class="btn quiet danger" onClick={() => setConfirming(true)}>Delete this ride</button> : null}
       </div>
+      {confirming && onDelete ? (
+        <div class="sheet-back" onClick={() => setConfirming(false)}><div class="sheet" onClick={(e) => e.stopPropagation()}>
+          <h2>Delete this ride?</h2>
+          <p>{kept?.folder ? 'It is deleted here and in Antogo, on all your devices. This cannot be undone here; in Antogo, adding its file again brings it back.' : 'It is deleted from this phone. This cannot be undone.'}</p>
+          <button class="btn danger-fill" onClick={() => { setConfirming(false); onDelete(); }}>Delete it</button><button class="btn" onClick={() => setConfirming(false)}>Keep it</button>
+        </div></div>
+      ) : null}
     </div>
   );
 }

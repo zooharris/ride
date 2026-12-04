@@ -13,6 +13,7 @@ import type { PlannedWorkout, Profile, Workout } from './cycling/engine/types';
 import { zoneTable } from './cycling/engine/zones';
 import { LIBRARY } from './cycling/library/workouts';
 import { native } from './sources/native';
+import { combineRemovals, standing, type RideRemoval } from './folderRides';
 
 /** The folder layout this build understands. A folder with a higher number is left unread: "update Antogo Cockpit". */
 export const LAYOUT = 1;
@@ -30,7 +31,7 @@ export const DEFAULT_DEVICE_NAME = 'Antogo Cockpit on iPhone';
 export interface SentEntry { id: string; at: string; gone?: boolean }
 export interface SentWorkout { id: string; at: string; workout: Workout; basis: 'power' | 'hr' }
 
-interface DeviceDoc { device?: string; deviceName?: string; exportedAt?: string; profile?: Profile; workouts?: Workout[]; planned?: PlannedWorkout[]; tombstones?: Array<{ id: string; at: string }>; sent?: SentEntry[] }
+interface DeviceDoc { device?: string; deviceName?: string; exportedAt?: string; profile?: Profile; workouts?: Workout[]; planned?: PlannedWorkout[]; tombstones?: Array<{ id: string; at: string }>; sent?: SentEntry[]; ridesRemoved?: RideRemoval[] }
 export interface ComingRide { id: string; date: string; workout: Workout; basis: 'power' | 'hr'; status: PlannedWorkout['status'] }
 export interface Shared {
   at: number; label: string;
@@ -39,16 +40,23 @@ export interface Shared {
   coming: ComingRide[];
   /** Workouts sent to the bike computer with no date, newest first. */
   sent: SentWorkout[];
+  /** Rides deleted on purpose in any app, the removals that stand (not taken back). */
+  removed: RideRemoval[];
   /** The other copies whose files were read, by the name each gives itself. */
   devices: string[];
   /** Files listed in the folder that have not arrived on this phone yet. */
   arriving: string[];
 }
 
+// Bytes cross to the iPhone's side as base64, as the platform's own app sends them.
+const b64 = (bytes: Uint8Array): string => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
+const unb64 = (s: string): Uint8Array => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+
 /** The folder as the iPhone app's own side holds it. */
 export function phoneFolder(): FolderStore | undefined {
   const n = native;
-  if (!n) return undefined;
+  // In a browser only, for checking the screens and the folder's rules: a pretend folder a check has put there.
+  if (!n) return (globalThis as { antogoPretendFolder?: FolderStore }).antogoPretendFolder;
   const guard = async <T>(work: () => Promise<T>, file?: string): Promise<T> => {
     try { return await work(); } catch (e) { const err = e as { code?: string; message?: string }; throw new FolderFault((err.code as FolderFault['kind']) ?? 'unreachable', err.message ?? 'The folder could not be reached.', file); }
   };
@@ -57,6 +65,8 @@ export function phoneFolder(): FolderStore | undefined {
     list: (dir) => guard(async () => (await n.folderList({ dir })).entries),
     read: (path) => guard(async () => { const r = await n.folderRead({ path }); return r.found ? r.text ?? '' : null; }, path),
     write: (path, text) => guard(() => n.folderWrite({ path, text }), path),
+    readBytes: (path) => guard(async () => { const r = await n.folderReadBytes({ path }); return r.found ? unb64(r.text ?? '') : null; }, path),
+    writeBytes: (path, bytes) => guard(() => n.folderWriteBytes({ path, text: b64(bytes) }), path),
   };
 }
 
@@ -74,7 +84,7 @@ export function combineSent(lists: Array<SentEntry[] | undefined>): Map<string, 
  * `mySent` the "sent" entries this phone made, which count alongside everyone else's. Throws a FolderFault, in plain
  * words, when the folder cannot be used.
  */
-export async function readShared(store: FolderStore, day = today(), me?: string, mySent: SentEntry[] = [], basisFor: (w: Workout) => 'power' | 'hr' = (w) => (w.bases.includes('power') ? 'power' : 'hr')): Promise<Shared> {
+export async function readShared(store: FolderStore, day = today(), me?: string, mySent: SentEntry[] = [], myRemoved: RideRemoval[] = [], basisFor: (w: Workout) => 'power' | 'hr' = (w) => (w.bases.includes('power') ? 'power' : 'hr')): Promise<Shared> {
   const mark = await store.read('antogo-folder.json');
   if (mark == null) throw new FolderFault('unreadable', 'This is not the folder Antogo uses. Choose the same folder you chose in the Antogo app.');
   let layout = 0;
@@ -120,7 +130,8 @@ export async function readShared(store: FolderStore, day = today(), me?: string,
     sent.push({ id: x.id, at: x.at, workout, basis: basisFor(workout) });
   }
   sent.sort((a, b) => b.at.localeCompare(a.at));
-  return { at: Date.now(), label: await store.label(), profile, coming, sent, devices: docs.map((d) => d.deviceName ?? d.device ?? 'A device'), arriving };
+  const removed = standing(combineRemovals([...docs.map((d) => d.ridesRemoved), myRemoved]));
+  return { at: Date.now(), label: await store.label(), profile, coming, sent, removed, devices: docs.map((d) => d.deviceName ?? d.device ?? 'A device'), arriving };
 }
 
 /** The rider's numbers as Cockpit uses them, taken from the platform's profile. A number the rider left unknown at setup is not taken. */
@@ -143,16 +154,18 @@ export async function leaveCheck(store: FolderStore, deviceId: string): Promise<
 /**
  * This phone's own device file, `devices/<id>.json`: the whole of what it says to the other copies. It has the shape
  * every copy's file has, so that any version of the platform reads it, with every list of the rider's data empty (empty
- * combines as "nothing to add", never as "remove"), its name, and the "sent" entries this phone made, kept for good.
+ * combines as "nothing to add", never as "remove"), its name, and the "sent" and "ridesRemoved" entries this phone
+ * made, kept for good.
  * Written only when what it says has changed; returns the file's text, or undefined when nothing needed writing.
  */
-export function deviceDoc(deviceId: string, deviceName: string, sent: SentEntry[], exportedAt = new Date().toISOString()): string {
-  return JSON.stringify({ app: FOLDER_APP, schema: 2, exportedAt, device: deviceId, deviceName, settings: [], workouts: [], planned: [], tombstones: [], sent });
+export interface OwnEntries { sent: SentEntry[]; ridesRemoved: RideRemoval[] }
+export function deviceDoc(deviceId: string, deviceName: string, own: OwnEntries, exportedAt = new Date().toISOString()): string {
+  return JSON.stringify({ app: FOLDER_APP, schema: 2, exportedAt, device: deviceId, deviceName, settings: [], workouts: [], planned: [], tombstones: [], sent: own.sent, ridesRemoved: own.ridesRemoved });
 }
 /** What a device file says, without the moment it was written: two files with the same body say the same thing. */
 export const bodyOf = (text: string) => { const { exportedAt: _at, ...rest } = JSON.parse(text) as Record<string, unknown>; return JSON.stringify(rest); };
-export async function writeOwn(store: FolderStore, deviceId: string, deviceName: string, sent: SentEntry[], lastBody?: string): Promise<string | undefined> {
-  const text = deviceDoc(deviceId, deviceName, sent), body = bodyOf(text);
+export async function writeOwn(store: FolderStore, deviceId: string, deviceName: string, own: OwnEntries, lastBody?: string): Promise<string | undefined> {
+  const text = deviceDoc(deviceId, deviceName, own), body = bodyOf(text);
   if (body === lastBody) return undefined;
   await store.write(`devices/${deviceId}.json`, text);
   return body;

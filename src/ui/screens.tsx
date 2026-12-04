@@ -5,7 +5,7 @@ import { sunTimes } from '../engine/sun';
 import type { Live, RideRecord } from '../engine/recorder';
 import { hub } from '../hub';
 import { LAYOUTS, TEMPLATES, applyLayout, layoutEffect, layoutOf, newId, starterPages, type Block, type Finish, type Layout, type Page, type Size, type Theme, type Units } from '../settings';
-import { deleteRide, listRides } from '../store/db';
+import { listRides } from '../store/db';
 import { GroupIcon, Header, Logo, NumberField, dateText, timeText } from './bits';
 import { FieldChooser } from './FieldChooser';
 import { rowWeight, rowsOf } from './layout';
@@ -333,7 +333,7 @@ export function History({ back, open }: { back: () => void; open: (r: RideRecord
       <Header title="Rides" onBack={back} />
       {rides == null ? null : rides.length === 0 ? <div class="note">No rides yet. Your rides are kept here, on this phone, after you end them.</div> : rides.map((r) => (
         <button class="card tap line" onClick={() => open(r)}>
-          <div class="grow"><div class="strong">{dateText(r.start)}</div><div class="mute">{timeText(r.start)} · {clockText(r.summary.movSecs)}</div></div>
+          <div class="grow"><div class="strong">{dateText(r.start)}</div><div class="mute">{timeText(r.start)} · {clockText(r.summary.movSecs)}{r.folder ? ' · in Antogo' : r.toAntogo && hub.settings.folder ? ' · going to Antogo' : ''}</div></div>
           <div class="reading">{(u ? r.summary.dist / 1609.344 : r.summary.dist / 1000).toFixed(1)} {u ? 'mi' : 'km'}</div>
           {r.summary.pAvg != null ? <div class="reading">{Math.round(r.summary.pAvg)} W</div> : null}
         </button>
@@ -341,7 +341,6 @@ export function History({ back, open }: { back: () => void; open: (r: RideRecord
     </div>
   );
 }
-export const removeRide = (id: string) => deleteRide(id);
 
 // ── Settings ────────────────────────────────────────────────────────────────
 
@@ -410,6 +409,8 @@ const HELP: Array<[string, string[]]> = [
     'Antogo: if you use the Antogo app with a folder that keeps your devices in step, choose the same folder in Settings under You. Your FTP, zones, heart rates, weight and units then come from Antogo each time Cockpit opens, and your planned bike rides appear under Workout on the opening screen. "Set here" goes back to numbers of your own on this phone; nothing is ever written back to Antogo\'s numbers.',
     'Workouts sent from Antogo: on a ride workout\'s page in the Antogo app, "Send to Antogo Cockpit" puts it on Cockpit\'s list with no date. It appears under Workout, in "Sent from Antogo", until you take it off the list in either app.',
     'In the Antogo app\'s list of devices this phone is shown by the name you give it under Settings, You.',
+    'Rides go to Antogo by themselves: when you end and save a ride, it is kept on this phone and its file is put in your Antogo folder, once, as soon as the folder can be reached. Every copy of Antogo then takes it in, and matches it to the session planned for that day. A ride\'s page says "In Antogo" once it is there. Rides saved before this version can be sent from their page with "Send this ride to Antogo".',
+    'Deleting a ride that is in Antogo deletes it in Antogo too, on all your devices; and a ride deleted in Antogo is deleted here too. If more than five go at once, Cockpit asks first. A practice ride never goes to Antogo.',
     'Workouts: tap Workout on the opening screen, then "Look it over" on a planned ride. You see its shape, its riding time and load, and every step with its target and length; choose power or heart rate, set the intensity, and start.',
     'While riding a workout, its own page comes first. It shows the step and the time left in it, your power or heart rate against the target, what comes next, the whole workout with a marker for where you are, and six fields you choose by pressing and holding one. The page goes green when you are on target, yellow when you are on target but near its edge, and red when you are off it. Press and hold the gauge to show the target as a bar or a dial. On your other pages a slim strip carries the same colours.',
     'On the road a step does not always suit the moment. "Hold step" stops the step\'s clock while the ride keeps recording; it starts again at a tap, or by itself once you hold its target for three seconds. "Step again" begins it afresh and "Skip" moves on. In Settings you can choose whether steps start on the clock, or wait for you. Three ticks sound five seconds before a step ends.',

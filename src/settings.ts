@@ -1,5 +1,6 @@
 /** The rider's settings and pages, kept on this phone. Defaults suit a new rider and are replaced by what they choose. */
 import type { Look } from './engine/fields';
+import type { RideRemoval } from './folderRides';
 
 export type Units = 'imperial' | 'metric';
 export type Theme = 'night' | 'day' | 'black';
@@ -62,6 +63,10 @@ export interface Settings {
   deviceName?: string;
   /** The "sent" entries this phone made (workouts it took off the list), kept for good and written in its own device file. */
   sentMine?: Array<{ id: string; at: string; gone?: boolean }>;
+  /** The rides this phone's rider deleted on purpose after they reached the folder ("ridesRemoved"), kept for good and written in its own device file. */
+  ridesRemovedMine?: RideRemoval[];
+  /** Deletions from Antogo the rider chose not to follow here, by their keys, so they are not asked about again. */
+  removalsKept?: string[];
   /** The set last chosen, until a light is changed by itself. */
   lightSet?: string;
   /** Whether the rider has been through the first-run questions. */

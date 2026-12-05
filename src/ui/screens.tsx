@@ -569,7 +569,7 @@ const HELP: Array<[string, string[]]> = [
   ['During a ride', [
     'Swipe sideways to change page. The dots beneath show where you are.',
     'The top line shows the ride\'s time and the clock. There are no buttons on the ride pages: everything is a swipe begun in the middle of the screen.',
-    'Swipe down from the middle (or tap the thin line at the top) for Status, Quick (brightness, battery saver, touch lock, colors, battery), Workout and Route.',
+    'Swipe down from the middle (or tap the thin line at the top) for Status, Quick (brightness, battery saver, touch lock, sound, look, battery), Profile (hide or show pages, or edit the profile you ride with, while the ride records on), Workout and Route.',
     'Swipe up from the middle (or tap the thin line at the foot) for Lap, Pause, touch lock, rest the screen, and End ride.',
     'A map follows you as you ride. Tap Explore to drag and zoom it; it follows you again after 20 seconds untouched, or at once with Follow.',
     'Press and hold any field to change what it shows and how it looks. The ride carries on behind.',

@@ -1090,3 +1090,8 @@ button.turn-band { font: inherit; }
 .ride .dots { min-height: 12px; }
 .ride .dots button { height: 12px; }
 .ride .dots button::after { top: 4px; height: 4px; }
+
+/* The Profile tab of the ride menu (5 Dec). */
+.profile-tab { display: flex; flex-direction: column; gap: 10px; }
+.pt-pages { display: flex; flex-wrap: wrap; gap: 6px; }
+.pt-note { font-size: 13px; color: var(--mute); line-height: 1.4; }

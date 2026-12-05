@@ -21,7 +21,7 @@ import { Preview, Workouts } from './ui/Workouts';
 import { Welcome } from './ui/Welcome';
 
 type Screen =
-  | { at: 'welcome' } | { at: 'home' } | { at: 'weather' } | { at: 'routes'; from?: 'ride'; open?: string } | { at: 'workouts'; from?: 'ride'; open?: string } | { at: 'ride' } | { at: 'sensors'; only?: 'sensors' | 'lights' } | { at: 'pages' } | { at: 'edit'; id: string } | { at: 'profiles' } | { at: 'history' } | { at: 'settings'; part: Part } | { at: 'help' } | { at: 'menu' }
+  | { at: 'welcome' } | { at: 'home' } | { at: 'weather' } | { at: 'routes'; from?: 'ride'; open?: string } | { at: 'workouts'; from?: 'ride'; open?: string } | { at: 'ride' } | { at: 'sensors'; only?: 'sensors' | 'lights' } | { at: 'pages'; from?: 'ride' } | { at: 'edit'; id: string; from?: 'ride' } | { at: 'profiles'; from?: 'ride' } | { at: 'history' } | { at: 'settings'; part: Part } | { at: 'help' } | { at: 'menu' }
   | { at: 'look'; look: Look }
   | { at: 'summary'; ride: RideRecord; from: 'ride' | 'history' };
 
@@ -91,9 +91,10 @@ function App() {
       return <Summary ride={screen.ride} onDone={back} onDelete={saved ? () => void hub.deleteOnPurpose(screen.ride.id).then(back) : undefined} />;
     }
     case 'sensors': return <Sensors back={menu} only={screen.only} />;
-    case 'pages': return <Pages back={menu} profiles={() => setScreen({ at: 'profiles' })} edit={(id) => setScreen({ at: 'edit', id })} />;
-    case 'edit': return <EditPage id={screen.id} back={() => setScreen({ at: 'pages' })} />;
-    case 'profiles': return <Profiles back={() => setScreen({ at: 'pages' })} />;
+    // From a ride, the profile editor goes back to the ride; the ride records on underneath (Todd, 5 Dec).
+    case 'pages': return <Pages back={screen.from === 'ride' ? () => setScreen({ at: 'ride' }) : menu} profiles={() => setScreen({ at: 'profiles', from: screen.from })} edit={(id) => setScreen({ at: 'edit', id, from: screen.from })} />;
+    case 'edit': return <EditPage id={screen.id} back={() => setScreen({ at: 'pages', from: screen.from })} />;
+    case 'profiles': return <Profiles back={() => setScreen({ at: 'pages', from: screen.from })} />;
     case 'history': return <Activities back={home} open={(ride) => setScreen({ at: 'summary', ride, from: 'history' })} onDelete={(r) => hub.deleteOnPurpose(r.id)} />;
     case 'settings': return <SettingsScreen back={menu} part={screen.part} setup={() => setScreen({ at: 'welcome' })} />;
     case 'help': return <Help back={menu} />;

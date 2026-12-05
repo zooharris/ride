@@ -1,3 +1,4 @@
+import { WORKOUT_FIELDS } from '../settings';
 /**
  * The screen a rider looks at while riding: their pages side by side. Swipe sideways to change page, down for the quick
  * panel, up for the ride controls; press and hold a field to change it. Every swipe has a button as well.
@@ -26,11 +27,11 @@ export const MIDDLE_BAND = [0.22, 0.82] as const;
 export const SHEET_SWIPE = { minPx: 80, steepness: 3 } as const;
 
 type Sheet = 'none' | 'quick' | 'controls' | 'end' | 'discard' | 'devices';
-type Tab = 'status' | 'quick' | 'workout' | 'route';
+type Tab = 'status' | 'quick' | 'profile' | 'workout' | 'route';
 const THEMES: Array<[Theme | 'auto', string]> = [['auto', 'Auto'], ['night', 'Night'], ['day', 'Day'], ['black', 'Black'], ['red', 'Red']];
 const hoursText = (h: number) => `${Math.floor(h)} h ${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
 
-export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undefined) => void; onLeave: () => void; onPick: (what: 'workouts' | 'routes') => void }) {
+export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undefined) => void; onLeave: () => void; onPick: (what: 'workouts' | 'routes' | 'pages') => void }) {
   const [, redraw] = useState(0);
   const [at, setAt] = useState(0);
   const [sheet, setSheet] = useState<Sheet>('none');
@@ -187,8 +188,9 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
       {sheet === 'quick' ? (
         <div class="sheet-back top" onClick={closeSheet}>
           <div class="sheet quick" onClick={(e) => e.stopPropagation()}>
-            <div class="ch-head"><div class="tabs">{(['status', 'quick', 'workout', 'route'] as Tab[]).map((t) => <button class={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{t === 'status' ? 'Status' : t === 'quick' ? 'Quick' : t === 'workout' ? 'Workout' : 'Route'}</button>)}</div></div>
+            <div class="ch-head"><div class="tabs">{(['status', 'quick', 'profile', 'workout', 'route'] as Tab[]).map((t) => <button class={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{t === 'status' ? 'Status' : t === 'quick' ? 'Quick' : t === 'profile' ? 'Profile' : t === 'workout' ? 'Workout' : 'Route'}</button>)}</div></div>
             {tab === 'status' ? <StatusTab openDevices={() => setSheet('devices')} /> : null}
+            {tab === 'profile' ? <ProfileTab edit={() => { closeSheet(); onPick('pages'); }} /> : null}
             {tab === 'workout' ? <WorkoutTab before={before} pick={() => { closeSheet(); onPick('workouts'); }} /> : null}
             {tab === 'route' ? <RouteTab before={before} pick={() => { closeSheet(); onPick('routes'); }} /> : null}
             {tab === 'quick' ? <>
@@ -201,6 +203,14 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
               {toggle('Touch lock', 'For rain and sweat. Hold to unlock', locked, () => { setLocked(true); closeSheet(); })}
               {toggle('Dim when idle', dimAfter ? `After ${dimAfter} s. Tap to brighten` : 'Screen stays bright', !!dimAfter, () => hub.update({ dimAfter: settings.dimAfter ? 0 : 15 }))}
               {toggle('Keep screen on', settings.keepAwake ? 'The iPhone will not lock' : 'The iPhone locks as usual', settings.keepAwake, () => hub.update({ keepAwake: !settings.keepAwake }))}
+            </div>
+            <div class="cap"><span>Sound</span></div>
+            <div class="qp-grid">
+              {toggle('Route voice', settings.routeVoice !== false ? 'Turns spoken' : 'Silent', settings.routeVoice !== false, () => hub.update({ routeVoice: settings.routeVoice === false }))}
+              {toggle('Route tones', settings.routeTones !== false ? 'A tone before each turn' : 'Silent', settings.routeTones !== false, () => hub.update({ routeTones: settings.routeTones === false }))}
+              {toggle('Radar tones', settings.radarSound ? 'As a car comes and goes' : 'Silent', settings.radarSound, () => hub.update({ radarSound: !settings.radarSound }))}
+              {toggle('Radar voice', settings.radarVoice ? '"Car behind, six seconds"' : 'Silent', !!settings.radarVoice, () => hub.update({ radarVoice: !settings.radarVoice }))}
+              {toggle('Rain called', settings.rainAlert !== false ? 'Once, when rain is near' : 'Silent', settings.rainAlert !== false, () => hub.update({ rainAlert: settings.rainAlert === false }))}
             </div>
             <div class="seg">{THEMES.map(([t, name]) => <button class={(t === 'auto' ? hub.settings.autoLook : !hub.settings.autoLook && hub.settings.theme === t) ? 'on' : ''} disabled={saving} onClick={() => hub.chooseLook(t)}>{name}</button>)}</div>
             <div class="qp-tile flat">
@@ -416,6 +426,21 @@ function AlertStrip({ open, setOpen }: { open: boolean; setOpen: (v: boolean) =>
     <div class={`alert-strip ${first.level}${open ? ' open' : ''}`} role="alert">
       <button class="as-main" onClick={() => (list.length > 1 ? setOpen(!open) : hub.clearAlert(first.key))} aria-label={list.length > 1 ? 'Show every alert' : 'Clear this alert'}>{row(first, open ? undefined : list.length - 1)}</button>
       {open ? list.map((a) => <button class="as-item" onClick={() => { hub.clearAlert(a.key); if (list.length <= 2) setOpen(false); }} aria-label={`Clear: ${a.word}`}>{row(a)}</button>) : null}
+    </div>
+  );
+}
+
+/** The profile being ridden, during a ride: its pages at a glance, shown or hidden with a tap, and the full editor a tap away.
+ *  The ride records on underneath (Todd, 5 Dec). */
+function ProfileTab({ edit }: { edit: () => void }) {
+  const s = hub.settings, prof = s.profiles.find((p) => p.id === s.profileId);
+  const toggle = (id: string) => hub.update({ pages: s.pages.map((p) => (p.id === id ? { ...p, hidden: !p.hidden } : p)) });
+  return (
+    <div class="profile-tab">
+      <div class="cap"><span>Riding with {prof?.name || 'this profile'}</span><span>Tap a page to hide or show it</span></div>
+      <div class="pt-pages">{s.pages.filter((p) => p.id !== WORKOUT_FIELDS).map((p) => <button class={`chip${p.hidden ? '' : ' on'}`} aria-pressed={!p.hidden} onClick={() => toggle(p.id)}>{p.name}{p.hidden ? ' · hidden' : ''}</button>)}</div>
+      <button class="btn" onClick={edit}>Edit this profile: add pages, change fields…</button>
+      <small class="pt-note">The ride keeps recording while you edit. Fields can also be changed right on the page: press and hold one.</small>
     </div>
   );
 }

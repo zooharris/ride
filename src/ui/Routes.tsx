@@ -2,6 +2,8 @@
  * Routes: the ones kept on this phone, bringing one in from a file, and looking one over before riding it: the map,
  * the profile with its climbs marked, and the numbers. "Ride this route" makes it the route for the next ride.
  */
+import { RouteClimbs } from './ClimbFields';
+import { climbsAt, routeClimbs } from '../engine/climb';
 import { useEffect, useState } from 'preact/hooks';
 import { heightAt, type Climb, type Route } from '../engine/route';
 import { hub } from '../hub';
@@ -31,6 +33,9 @@ export function Profile({ route, at }: { route: Route; at?: number }) {
   );
 }
 
+/** A route's climbs at the size the rider chose (5 Dec): joined where a short dip splits one. */
+const countedClimbs = (r: Route): Climb[] => climbsAt(routeClimbs(r), hub.settings.climbCount ?? 'medium');
+
 function Facts({ r }: { r: Route }) {
   const imperial = hub.settings.units === 'imperial';
   const [n, unit] = farText(r.length, imperial).split(' ');
@@ -38,7 +43,7 @@ function Facts({ r }: { r: Route }) {
     <div class="route-facts">
       <span><em>{n}</em>{unit}</span>
       {r.hasEle ? <span><em>{up(r.ascent, imperial).split(' ')[0]}</em>{imperial ? 'ft' : 'm'} of climbing</span> : <span>No heights in the file</span>}
-      {r.climbs.length ? <span><em>{r.climbs.length}</em>{r.climbs.length === 1 ? 'climb' : 'climbs'}</span> : null}
+      {(() => { const n = countedClimbs(r).length; return n ? <span><em>{n}</em>{n === 1 ? 'climb' : 'climbs'}</span> : null; })()}
     </div>
   );
 }
@@ -88,7 +93,7 @@ export function Routes({ back, ride, openId }: { back: () => void; ride?: () => 
         <Header title={open.name} onBack={() => setOpen(undefined)} />
         <Facts r={open} />
         <div class="route-map"><MapBlock live={{ ...hub.live, lat: undefined, lon: undefined }} settings={hub.settings} track={[]} route={open} preview /></div>
-        {open.hasEle ? <div class="card"><div class="cap"><span>Profile</span></div><Profile route={open} />{open.climbs.map((c, i) => <ClimbRow c={c} n={i + 1} imperial={imperial} />)}{open.climbs.length ? null : <div class="mute">No climb on this route is long and steep enough to name.</div>}</div> : null}
+        <RouteClimbs route={open} climbs={countedClimbs(open)} settings={hub.settings} />
         <div class="mute">{open.cues.length ? `${open.cues.length} turns will be called as you reach them.` : 'No turns were found on this route.'}{hub.workout ? ` It is ridden with the workout “${hub.workout.workout.name}”.` : ''}</div>
         <div class="grow" />
         <button class="btn go big" onClick={() => { hub.useRoute(open); if (ride) ride(); else back(); }}>Ride</button>

@@ -29,7 +29,7 @@ await tabs.nth(0).click(); await page.waitForTimeout(1600);
 // Press and hold a field: the chooser, in its group, then the groups.
 await hold(page.locator('.strip-page').first().locator('.cell').nth(2));
 await shot('03-chooser-measure');
-await page.getByRole('button', { name: '‹ Groups' }).click();
+await page.getByRole('button', { name: 'Back to the groups' }).click();
 await shot('04-chooser-groups');
 await page.getByRole('button', { name: 'Done' }).click();
 await page.waitForFunction(() => document.querySelector('.radar-line:not(.clear)'), null, { timeout: 45000 });

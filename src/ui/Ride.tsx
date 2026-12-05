@@ -17,7 +17,8 @@ import { RideDevices } from './Devices';
 import { WorkoutPage, WorkoutStrip } from './Workouts';
 import { workoutSeconds } from '../cycling/engine/workout';
 import { TurnArrow, farText, turnWord } from './MapBlock';
-import { sideWords } from '../engine/guide';
+import { GUIDE, sideWords } from '../engine/guide';
+import { ClimbDrawer } from './ClimbFields';
 
 /** A turn this near is shown as a band on any page without a map. */
 export const TURN_BAND_M = 400;
@@ -129,6 +130,23 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
   );
   const closeSheet = () => setSheet('none');
 
+  // Climbs (5 Dec): the Climb page, if the profile has one; the drawer over the page in view, or the Climb page brought
+  // forward and back at the top. Radar and a turn being called come first; a workout's hard step is never interrupted.
+  const climbIdx = shown.findIndex((p) => p.blocks.some((b) => b.kind === 'field' && b.field === 'climb'));
+  const climbAt = climbIdx < 0 ? -1 : climbIdx + lead;
+  const climb = hub.climbNow();
+  const climbing = climb.kind === 'on' || climb.kind === 'free';
+  const turnCalled = !!hub.route && hub.ahead?.cueIn != null && hub.ahead.cueIn <= GUIDE.turnSoonM;
+  const hardStep = !!wk && !!wk.step?.work;
+  const mode = settings.climbShow ?? 'drawer';
+  const backTo = useRef<number | undefined>();
+  useEffect(() => {
+    if (mode !== 'page' || climbAt < 0 || before) return;
+    if (climbing && at !== climbAt && !hardStep && moment === 'none') { backTo.current = at; go(climbAt); }
+    if (!climbing && backTo.current != null) { if (at === climbAt) go(backTo.current); backTo.current = undefined; }
+  }, [climbing, climb.kind]);
+  const drawer = mode !== 'off' && !(mode === 'page' && climbAt >= 0) && climb.kind !== 'none' && moment === 'none' && !turnCalled && at !== climbAt && !(wk && at === 0) && !before;
+
   return (
     <div class={`screen ride m-${moment}`} data-theme={saving ? 'black' : undefined} style={{ '--glow': glow }} onPointerDown={touched}>
       <button class="grab-line top" aria-label="Open the menu: status, quick settings, workout and route" onClick={() => setSheet('quick')}><i /></button>
@@ -146,6 +164,7 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
           </div>
         ); })}
       </div>
+      <div class="cd-anchor">{drawer ? <ClimbDrawer settings={settings} open={climbAt >= 0 ? () => go(climbAt) : undefined} /> : null}</div>
       {(() => {
         // With a route, the next turn has its own line under the pages wherever the page in view has no map. Its place
         // is kept for the whole ride, so no field moves when a turn comes near; it lights up when the turn does.

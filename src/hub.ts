@@ -11,14 +11,15 @@ import { LIGHT_MODE, LIGHT_SERVICE, RADAR_FULL, RADAR_SERVICE, RADAR_SETTING, RA
 import { PracticeRide } from './sources/sim';
 import { FolderFault } from './cycling/data/folder/store';
 import type { Basis, Profile, Workout } from './cycling/engine/types';
-import { ahead, nearest, type Ahead, type Route } from './engine/route';
+import { ahead, nearest, heightAt, type Ahead, type Climb, type Route } from './engine/route';
+import { CLIMB, begin, climbsAt, extend, result, routeClimbs, routeGradeAt, startFree, stepFree, type ClimbResult, type FreeState, type Ongoing } from './engine/climb';
 import { WorkoutRun, type WorkoutNow } from './engine/workoutRun';
 import { HR_LADDER, setOwnZones } from './engine/zones';
 import { DEFAULT_DEVICE_NAME, leaveCheck, newDeviceId, numbersFrom, phoneFolder, readShared, takeOff, writeOwn, type OwnEntries, type Shared } from './link';
 import { clearLive, deleteRide, deleteWorkout, getRide, listRides, listWorkouts, saveLive, saveRide, saveRoute, saveWorkout, type StoredWorkout } from './store/db';
 import { extOf, readWorkoutFile } from './files/workoutFiles';
 import { SETUP_DIR, readSetup, setupBody, setupPath, withSetup, type SetupFile } from './setupBackup';
-import { startGuide, stepGuide, type GuideState, type Phase, type Pointer, type Say } from './engine/guide';
+import { GUIDE, startGuide, stepGuide, type GuideState, type Phase, type Pointer, type Say } from './engine/guide';
 import { DI2_BUTTONS, DI2_DEFAULT, Di2Decoder, type Di2Job, type Di2Press } from './sources/di2';
 import { loadWeatherFrom, wantsFresh, type Weather } from './weather';
 import { AUTO_LOOK, autoLookFor } from './engine/autoLook';
@@ -130,6 +131,14 @@ export class Hub {
   private rainSaidAt?: number;
   /** The alert strip: what is showing, and what it remembers. */
   alerts: Alert[] = [];
+  /** Climbs (5 Dec): every climb of the route, the one under way, one noticed with no route, and what each one took. */
+  climbsAll: Climb[] = [];
+  climbOn?: { key: string; o: Ongoing; n: number; of: number };
+  free: FreeState = startFree();
+  climbResults: ClimbResult[] = [];
+  /** The last climb's result, shown for a while at the top. */
+  climbTop?: { r: ClimbResult; at: number };
+  private climbTickDist = -1;
   private alertState: AlertState = startAlerts();
 
   constructor() {
@@ -160,7 +169,10 @@ export class Hub {
       const timeLeft = a && pace ? a.left / pace : undefined;
       if (timeLeft != null) { const d = new Date(Date.now() + timeLeft * 1000); l = { ...l, rtTimeLeft: timeLeft, rtEta: d.getHours() * 60 + d.getMinutes() }; }
       if (a) l = { ...l, rtLeft: a.left, rtAscLeft: this.route.hasEle ? a.ascentLeft : undefined, rtTurnIn: a.cueIn, rtGrade: a.gradeAhead, clIn: a.climbIn, clLeft: a.climbLeft, clGainLeft: a.climbGainLeft };
+      // On the route, the gradient now is the route's own, so it agrees with the climb's colours (Fable, 5 Dec).
+      if (a && this.route.hasEle && this.routePhase() === 'onRoute') l = { ...l, grade: routeGradeAt(this.route, a.along) };
     }
+    l = this.stepClimbs(l);
     // The weather as the rider feels it, from the kept forecast.
     if (l.heading != null && (l.spd ?? 0) >= WXR.headingMinMs) this.heading = l.heading;
     const w = this.weather;
@@ -183,6 +195,45 @@ export class Hub {
     if (!this.practice && this.radars.size + this.fulls.size === 0) return l;
     const first = this.vehicles[0];
     return { ...l, rdCount: this.vehicles.length, rdEta: first?.eta, rdDist: first ? Math.min(...this.vehicles.map((v) => v.dist)) : undefined, rdClosing: first?.closing };
+  }
+
+  /**
+   * Climbs as they are ridden: on a route, each counted climb from its foot to its top, in the route's own heights; with
+   * no route, a climb noticed from the phone's height. At the top, what it took is kept for the ride and shown a while.
+   */
+  private stepClimbs(l: Live): Live {
+    const r = this.route, a = this.ahead;
+    if (l.state === 'recording' && l.dist !== this.climbTickDist) {
+      this.climbTickDist = l.dist;
+      const onRoute = !!(r && a && r.hasEle && this.routePhase() === 'onRoute');
+      const tick = { t: l.movSecs, dist: l.dist, alt: onRoute ? heightAt(r!, a!.along) : l.alt, power: l.power };
+      const done = (res: ClimbResult) => { this.climbResults.push(res); this.climbTop = { r: res, at: Date.now() }; };
+      if (onRoute) {
+        const c = a!.onClimb ? a!.climb : undefined, key = c ? String(Math.round(c.from)) : '';
+        if (this.climbOn && this.climbOn.key !== key) { const res = result(this.climbOn.o, { n: this.climbOn.n, of: this.climbOn.of }); if (res.gain > 3) done(res); this.climbOn = undefined; }
+        if (c) this.climbOn = this.climbOn ? { ...this.climbOn, o: extend(this.climbOn.o, tick) } : { key, o: begin(tick), n: r!.climbs.indexOf(c) + 1, of: r!.climbs.length };
+      } else if (!r) {
+        const out = stepFree(this.free, tick);
+        this.free = out.state;
+        if (out.done) done(out.done);
+      }
+    }
+    const o = this.climbOn?.o ?? (!r ? this.free.climb : undefined);
+    if (!o) return l;
+    const nowAlt = this.climbOn && r && a ? heightAt(r, a.along) : l.alt ?? o.maxAlt, climbed = Math.max(0, nowAlt - o.startAlt), run = l.dist - o.startDist;
+    return { ...l, clClimbed: climbed, clSecs: Math.max(0, l.movSecs - o.startT), clAvg: run > 50 ? (climbed / run) * 100 : undefined };
+  }
+  /** What the climb drawer and the Climb page show: the climb ahead or under way, or the last one's result. */
+  climbNow(): { kind: 'ahead' | 'on' | 'free' | 'top' | 'none'; climb?: Climb; n?: number; of?: number } {
+    const r = this.route, a = this.ahead;
+    if (this.climbTop && Date.now() - this.climbTop.at < CLIMB.topSecs * 1000 && !this.climbOn) return { kind: 'top' };
+    if (r && a && this.routePhase() !== 'off' && a.climb) {
+      const n = r.climbs.indexOf(a.climb) + 1;
+      if (a.onClimb) return { kind: 'on', climb: a.climb, n, of: r.climbs.length };
+      if (a.climbIn != null && a.climbIn <= GUIDE.climbSoonM) return { kind: 'ahead', climb: a.climb, n, of: r.climbs.length };
+    }
+    if (!r && this.free.climb) return { kind: 'free' };
+    return { kind: 'none' };
   }
 
   private riderConfig() {
@@ -213,6 +264,7 @@ export class Hub {
     if (change.keepAwake != null && this.rec.state !== 'idle') void native?.riding({ on: true, awake: change.keepAwake }).catch(() => undefined);
     this.rec.cfg = this.riderConfig();
     if (this.settings.numbers !== 'cycling' && (change.lthr != null || change.maxHr != null)) this.handZones();
+    if (change.climbCount && this.route) { this.route = { ...this.route, climbs: climbsAt(this.climbsAll, change.climbCount) }; this.routeFix = ''; }
     this.tell();
   }
 
@@ -880,7 +932,10 @@ export class Hub {
 
   /** Follow a route on the next ride, or none. It holds for that one ride: once the ride ends, the next is free again. */
   useRoute(r: Route | undefined): void {
-    this.route = r; this.ahead = undefined; this.routeFix = ''; this.guide = startGuide(); this.pointer = undefined; this.guidePhase = undefined;
+    this.climbsAll = r ? routeClimbs(r) : [];
+    this.route = r ? { ...r, climbs: climbsAt(this.climbsAll, this.settings.climbCount ?? 'medium') } : undefined;
+    this.ahead = undefined; this.routeFix = ''; this.guide = startGuide(); this.pointer = undefined; this.guidePhase = undefined;
+    this.climbOn = undefined;
     this.tell();
   }
 
@@ -1111,7 +1166,8 @@ export class Hub {
   /** The ride is over. A real ride is kept on the phone, unless the rider chose to discard it; a practice ride is only shown. */
   async endRide(keep = true): Promise<RideRecord> {
     this.rec.stop(Date.now());
-    const record: RideRecord = { ...toRecord(this.rec), workout: this.workout?.workout.name, route: this.route?.name };
+    const record: RideRecord = { ...toRecord(this.rec), workout: this.workout?.workout.name, route: this.route?.name, ...(this.climbResults.length ? { climbs: this.climbResults } : {}) };
+    this.climbResults = []; this.climbOn = undefined; this.free = startFree(); this.climbTop = undefined; this.climbTickDist = -1;
     const wasPractice = this.practice;
     void native?.riding({ on: false }).catch(() => undefined);
     this.screen({ brightness: -1, holdEdges: false });

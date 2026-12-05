@@ -6,12 +6,13 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { hub } from '../hub';
+import { BackButton } from './bits';
 
 export function ListHead({ title, back, add, accept }: { title: string; back: () => void; /** Called with each file chosen. */ add?: (files: File[]) => void; accept?: string }) {
   const input = useRef<HTMLInputElement>(null);
   return (
     <div class="list-head">
-      <button class="list-back" onClick={back} aria-label="Back"><i class="chev left" /></button>
+      <BackButton onClick={back} />
       <h1>{title}</h1>
       {add ? <button class="add-file" onClick={() => input.current?.click()}><b>+</b> Add a file</button> : null}
       {add ? <input ref={input} type="file" multiple accept={accept} style={{ display: 'none' }} onChange={(e) => { const el = e.target as HTMLInputElement; const files = [...(el.files ?? [])]; el.value = ''; if (files.length) add(files); }} /> : null}

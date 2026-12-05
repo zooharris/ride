@@ -175,7 +175,7 @@ export function Menu({ back, go }: { back: () => void; go: (to: MenuTo) => void 
       {row('sensors', '#19C6E8', 'M12 12h.01M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.5 5.5a9 9 0 0 0 0 13M18.5 5.5a9 9 0 0 1 0 13', 'Sensors', 'Power · heart rate · speed · cadence · radar')}
       {row('lights', '#FFC53D', 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z', 'Lights', lights ? `${lights} ${lights === 1 ? 'light' : 'lights'} · light sets` : 'Your lights and light sets')}
       {row('sound', '#C77DFF', 'M4 10v4h4l5 4V6L8 10zM16 9a4 4 0 0 1 0 6', 'Sound', 'Workout, radar and route: tones and voice')}
-      {row('screen', '#3B8FFF', 'M7 3h10a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 17 21H7a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 7 3zM10 18h4', 'Screen', 'Brightness · colours · stay awake · battery saver')}
+      {row('screen', '#3B8FFF', 'M7 3h10a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 17 21H7a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 7 3zM10 18h4', 'Screen', 'Brightness · colours · stay awake · battery saver · climbs')}
       {row('profiles', '#2EE6A6', 'M4 4h7v16H4zM13 4h7v7h-7zM13 13h7v7h-7z', 'Ride profiles', `${(s.profiles.length || 1)} saved · their pages and fields`)}
       {row('help', '#93a7cc', 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01', 'Help and About', 'How everything works')}
       {row('practice', '#FF5A5F', 'M5 3l14 9-14 9z', 'Practice ride', hub.route ? `Pretend sensors and radar, riding “${hub.route.name}” from just off its start` : 'Pretend sensors, radar and road: see every screen working')}
@@ -492,6 +492,9 @@ export function SettingsScreen({ back, setup, part = 'settings' }: { back: () =>
         {two(s.keepAwake, (v) => hub.update({ keepAwake: v }), 'Keep the screen on', 'Let the iPhone lock', 'For the whole ride', 'The ride still records')}
         <label class="field"><span>Dim when not touched for</span><div class="seg">{DIMS.map(([v, name]) => <button class={s.dimAfter === v ? 'on' : ''} onClick={() => hub.update({ dimAfter: v })}>{name}</button>)}</div><small>A touch anywhere brightens it again.</small></label>
         <label class="field"><span>Battery saver</span><div class="seg">{(['off', 'on', 'auto'] as const).map((v) => <button class={s.saver === v ? 'on' : ''} onClick={() => hub.update({ saver: v })}>{v === 'off' ? 'Off' : v === 'on' ? 'On' : 'Below 30%'}</button>)}</div><small>Black colours, the screen dimmed after 15 seconds, and the map moved less often. Recording and sensors are unchanged.</small></label>
+        <div class="cap pad"><span>Climbs</span></div>
+        <label class="field"><span>Which climbs count</span><div class="seg">{([['all', 'All'], ['medium', 'Medium and up'], ['big', 'Big only']] as const).map(([v, name]) => <button class={(s.climbCount ?? 'medium') === v ? 'on' : ''} onClick={() => hub.update({ climbCount: v })}>{name}</button>)}</div><small>On rolling roads, All can mean a climb every few minutes. Medium is about half a mile at 5%, or steeper and shorter; Big about a mile at 5%.</small></label>
+        <label class="field"><span>When a climb comes</span><div class="seg">{([['drawer', 'Show the drawer'], ['page', 'Open the Climb page'], ['off', 'Nothing']] as const).map(([v, name]) => <button class={(s.climbShow ?? 'drawer') === v ? 'on' : ''} onClick={() => hub.update({ climbShow: v })}>{name}</button>)}</div><small>The drawer comes over the page you are on. The Climb page comes forward and goes back at the top; it needs a Climb page in the profile. Neither interrupts radar, a turn being called, or a workout's hard step.</small></label>
       </> : null}
       {part === 'sound' ? <>
         <div class="cap pad"><span>Workout</span></div>
@@ -556,6 +559,15 @@ const HELP: Array<[string, string[]]> = [
     'Weather ahead: rain or storms coming. Where Apple offers a minute-by-minute forecast (the US, the UK, Ireland, Australia and Japan when this was written) it says "Rain in 12 min"; elsewhere it uses the hourly forecast ("Rain likely this hour"). Storms are only ever from the hourly forecast.',
     'On a route it also checks the forecast at the points you should reach in about 15 and 35 minutes, and adds how far ahead the rain is.',
     'When rain is first expected within 15 minutes, a tone sounds, the words are spoken once and the alert strip shows it. Turn it off in Settings, Sound.',
+  ]],
+  ['Climbs', [
+    'The Climb page: add it to a profile from the ready-made pages (Climb). It draws the climb you are on, colored by steepness: green under 3%, yellow 3 to 6, orange 6 to 9, red 9 to 12 and purple 12 and up. The part you have ridden turns grey, you are the white dot, the steepest stretch still to come is marked with its gradient, and the flag is the top. Below are the distance to the top, the climbing left, the gradient now and just ahead, and your effort.',
+    'On a route, every number comes from the route\'s own heights, so the gradient now always agrees with the colors. Before a climb, the page shows the next one and how far it is.',
+    'With no route, Cockpit notices a climb once the road has risen about 25 feet over 200 yards, so a bridge or an overpass does not count. The page then shows the road so far, how much you have climbed and for how long. Without a route the top is not known, so there is no flag.',
+    'The drawer: about 250 yards before a climb, with the spoken call, a drawer comes up over the page you are on, showing the climb and its steepest point. After ten seconds it shrinks to a small one with the distance to the top and the gradient now. Swipe it down to put it away for that climb; tap it to open the Climb page. Radar, a turn being called and a workout\'s own page come first.',
+    'At the top, what the climb took shows for 20 seconds: the time, your average power and how fast you climbed. Each climb\'s result is kept with the ride and listed on its page.',
+    'Which climbs count, and whether the drawer shows, the Climb page comes forward or nothing happens, are under Menu, Screen. Colors in Red night are steps of brightness; the numbers say it all.',
+    'A route\'s own page lists its climbs before you ride, numbered on its profile.',
   ]],
   ['Alerts during a ride', [
     'One strip, under the top line, for everything worth a glance: a sensor lost, a sensor battery low, weak GPS, and rain coming. Amber means look when you can.',

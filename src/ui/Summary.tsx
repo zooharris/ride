@@ -1,4 +1,5 @@
 /** A finished ride: the route coloured by effort, the figures, time in zones, the ride as a chart, the laps, and the file to share. */
+import { ClimbResults } from './ClimbFields';
 import { useEffect, useState } from 'preact/hooks';
 import { clockText } from '../engine/fields';
 import { avgHr, avgPower, avgSpeed, type RideRecord } from '../engine/recorder';
@@ -114,7 +115,7 @@ export function Summary({ ride, onDone, onDelete }: { ride: RideRecord; onDone: 
           </table>
         </div>
       ) : null}
-      {climbs.length ? <div class="card"><div class="cap"><span>Climbs · {climbs.length}</span></div>{climbs.map((c, i) => <ClimbRow c={c} n={i + 1} imperial={u} />)}</div> : null}
+      {ride.climbs?.length ? <ClimbResults list={ride.climbs} imperial={u} /> : climbs.length ? <div class="card"><div class="cap"><span>Climbs · {climbs.length}</span></div>{climbs.map((c, i) => <ClimbRow c={c} n={i + 1} imperial={u} />)}</div> : null}
       {note ? <div class="note warn">{note}</div> : null}
       <div class="foot">
         {kept?.folder ? <div class="note"><b>In Antogo.</b> This ride is in your Antogo folder; every copy of Antogo takes it in.</div>

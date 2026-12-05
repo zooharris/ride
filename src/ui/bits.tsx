@@ -10,10 +10,15 @@ export function Logo({ height, onDark }: { height: number; onDark?: boolean }) {
   return <img class="logo" src={dark ? './logo-dark.svg' : './logo-light.svg'} alt="Antogo" style={{ height: `${height}px`, width: `${Math.round(height * 4.37)}px` }} />;
 }
 
+/** The one way back on every page (Todd, 5 Dec): a large chevron, easy to hit while riding. */
+export function BackButton({ onClick, label = 'Back' }: { onClick: () => void; label?: string }) {
+  return <button class="list-back" onClick={onClick} aria-label={label}><i class="chev left" /></button>;
+}
+
 export function Header({ title, onBack, right }: { title: string; onBack?: () => void; right?: ComponentChildren }) {
   return (
     <div class="header">
-      {onBack ? <button class="back" onClick={onBack} aria-label="Back">‹ Back</button> : <span class="back" />}
+      {onBack ? <BackButton onClick={onBack} /> : null}
       <h1>{title}</h1>
       <span class="header-right">{right}</span>
     </div>

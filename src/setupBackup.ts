@@ -12,7 +12,7 @@ export const SETUP_APP = 'Antogo Cockpit setup';
 /** What travels: everything about how Cockpit looks, sounds and is laid out, and nothing about the rider or the phone. */
 export const SETUP_KEYS = [
   'pages', 'profiles', 'profileId', 'finish', 'theme', 'units', 'autoPause', 'dimAfter', 'keepAwake', 'saver', 'mapUp',
-  'radarSound', 'radarVoice', 'radarLook', 'routeVoice', 'routeTones', 'climbAlert', 'workoutAt', 'workoutSound', 'workoutGauge',
+  'radarSound', 'radarVoice', 'radarLook', 'routeVoice', 'routeTones', 'climbAlert', 'climbCount', 'climbShow', 'workoutAt', 'workoutSound', 'workoutGauge',
   'stepStart', 'suggest', 'di2Jobs', 'lightSets', 'detailMonths', 'autoLook', 'rainAlert',
 ] as const;
 

@@ -5,6 +5,7 @@
  * Each whole second it takes the latest readings, works out speed, distance and climbing, and (while a ride is on)
  * keeps one sample and adds to the ride's and the lap's totals.
  */
+import { stepSensorGrade, type SensorGrade } from './climb';
 import { hrZone, powerZone } from './zones';
 
 export interface RiderConfig { ftp: number; maxHr: number; weightKg: number; autoPause: boolean }
@@ -44,6 +45,7 @@ export interface Live {
   /** From the workout being followed, filled in by the hub: the target's low and high (watts or beats), seconds left in the step and in the workout. */
   wkLow?: number; wkHigh?: number; wkLeft?: number; wkTotalLeft?: number; wkAvg?: number;
   rtLeft?: number; rtAscLeft?: number; /** Time left to the route's end, and the clock time of arriving (minutes past midnight). */ rtTimeLeft?: number; rtEta?: number; rtTurnIn?: number; rtGrade?: number; clIn?: number; clLeft?: number; clGainLeft?: number;
+  /** The climb under way: climbed so far, seconds on it, its average gradient so far. */ clClimbed?: number; clSecs?: number; clAvg?: number;
   moving: boolean;
   power?: number; p3?: number; p5?: number; p10?: number; p30?: number; pAvg?: number; pMax?: number; np?: number;
   intensity?: number; pctFtp?: number; pZone?: number; wkg?: number; kj?: number; load?: number;
@@ -92,8 +94,8 @@ export class Recorder {
   private moving = true;
   private stillFor = 0;
   private np30: number[] = [];
-  private gradeRing: Array<{ d: number; a: number }> = [];
-  private grade?: number;
+  private sensorGrade: SensorGrade = { ring: [] };
+  private get grade(): number | undefined { return this.sensorGrade.grade; }
   private vamRing: number[] = [];
   private totalDist = 0; // runs even before a ride starts, for gradient
   private pausedMs = 0;
@@ -205,16 +207,9 @@ export class Recorder {
     const alt = this.baroRel != null && this.baroOffset != null ? this.baroOffset + this.baroRel : this.gpsAlt;
     this.alt = alt;
 
-    // Gradient from the last stretch of road, once there is enough of it to trust.
+    // Gradient from the last stretch of road, once there is enough of it to trust (steadied in climb.ts).
     if (alt != null) {
-      this.gradeRing.push({ d: this.totalDist, a: alt });
-      if (this.gradeRing.length > 12) this.gradeRing.shift();
-      const first = this.gradeRing[0];
-      const run = this.totalDist - first.d;
-      if (run >= 15) {
-        const g = Math.max(-30, Math.min(30, ((alt - first.a) / run) * 100));
-        this.grade = this.grade == null ? g : this.grade + 0.4 * (g - this.grade);
-      } else if (!this.moving) this.grade = undefined;
+      this.sensorGrade = this.moving ? stepSensorGrade(this.sensorGrade, this.totalDist, alt, spd) : { ring: this.sensorGrade.ring, grade: undefined };
       this.vamRing.push(alt);
       if (this.vamRing.length > 31) this.vamRing.shift();
     }
@@ -323,6 +318,8 @@ export interface RideRecord {
   trimmed?: boolean;
   /** Brought in as a file rather than recorded on this phone. */
   from?: 'file';
+  /** What each climb took, from its foot to the top (5 Dec). */
+  climbs?: import('./climb').ClimbResult[];
 }
 
 export function summarise(rec: Recorder): RideSummary {

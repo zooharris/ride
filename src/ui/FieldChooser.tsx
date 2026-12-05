@@ -6,7 +6,7 @@ import { useState } from 'preact/hooks';
 import { FAMILIES, HAS_FINISH, LOOK_NAMES, field, fieldsIn, looksFor, type Family, type Look } from '../engine/fields';
 import { hub } from '../hub';
 import type { Block, Finish, Page } from '../settings';
-import { GroupIcon } from './bits';
+import { BackButton, GroupIcon } from './bits';
 
 const FINISHES: Array<[Finish | undefined, string]> = [[undefined, 'App'], ['flat', 'Flat'], ['glow', 'Glow'], ['depth', 'Depth']];
 const HINT: Record<Family, string> = { 'Power': 'Now, averages, lap, weighted, zone', 'Heart rate': 'Now, averages, lap, zone', 'Speed': 'Now, average, lap, maximum', 'Cadence': 'Now, average, lap, maximum', 'Distance and time': 'Distance, ride time, clock', 'Climbing': 'Gradient, climbed, height', 'Laps': 'Every lap measure', 'Workout': 'This step\'s average and time left', 'Route': 'Distance left, next turn, the climb ahead', 'Weather': 'Wind as you feel it, rain coming, temperature', 'Radar': 'Seconds to the nearest vehicle, how many behind', 'Other': 'Calories, heading' };
@@ -39,7 +39,7 @@ export function FieldChooser({ pageId, blockId, close }: { pageId: string; block
           </>
         ) : (
           <>
-            <div class="ch-head"><div class="ch-title"><button class="link" onClick={() => setGroup(undefined)}>‹ Groups</button><GroupIcon family={group} size={22} /><h2>{group}</h2></div><button class="btn small go" onClick={close}>Done</button></div>
+            <div class="ch-head"><div class="ch-title"><BackButton onClick={() => setGroup(undefined)} label="Back to the groups" /><GroupIcon family={group} size={22} /><h2>{group}</h2></div><button class="btn small go" onClick={close}>Done</button></div>
             <div class="measures">{fieldsIn(group).map((x) => <button class={x.id === f.id ? 'on' : ''} onClick={() => pick(x.id)}><span>{x.family === group ? x.label : `${x.short ?? x.label}`}</span>{x.id === f.id ? <span>✓</span> : null}</button>)}</div>
             {/* Only the looks that fit a place this size are offered, and a finish only for a look that has one. */}
             {f.id !== 'none' && fits.length > 1 ? (<><div class="cap"><span>Look</span></div><div class="chips">{fits.map((k: Look) => <button class={`chip${look === k ? ' on' : ''}`} onClick={() => set({ look: k })}>{LOOK_NAMES[k]}</button>)}</div></>) : null}

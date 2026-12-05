@@ -4,7 +4,7 @@
  * with no signal and no map service.
  */
 export interface Cue { /** Metres from the start. */ at: number; kind: 'left' | 'right' | 'sharp-left' | 'sharp-right' | 'slight-left' | 'slight-right' | 'u-turn' | 'straight' | 'note'; text?: string }
-export interface Climb { /** Metres from the start to its foot and its top. */ from: number; to: number; /** Metres climbed. */ gain: number; /** Average gradient, per cent. */ grade: number; /** Steepest 100 metres, per cent. */ steepest: number }
+export interface Climb { /** Metres from the start to its foot and its top. */ from: number; to: number; /** Metres climbed. */ gain: number; /** Average gradient, per cent. */ grade: number; /** Steepest 100 metres, per cent, and where it begins. */ steepest: number; steepAt?: number }
 export interface Route {
   id: string; name: string; added: number;
   /** Latitude, longitude, and height in metres where the file gives it. */

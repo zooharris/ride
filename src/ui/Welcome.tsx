@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { FolderCard } from './Workouts';
 import { hub, isNative } from '../hub';
 import type { Units } from '../settings';
-import { Logo, NumberField } from './bits';
+import { BackButton, Logo, NumberField } from './bits';
 
 const useHub = () => { const [, redraw] = useState(0); useEffect(() => hub.subscribe(() => redraw((n) => n + 1)), []); };
 const KIND_WORD: Record<string, string> = { power: 'Power', hr: 'Heart rate', cadence: 'Cadence', speed: 'Speed' };
@@ -30,7 +30,7 @@ function HeroRing() {
 function Step({ n, title, sub, back, children }: { n: number; title: string; sub: string; back: () => void; children: preact.ComponentChildren }) {
   return (
     <div class="screen scroll setup">
-      <div class="setup-top"><button class="back" onClick={back}>‹ Back</button><span class="cap"><span>Step {n} of 3</span></span></div>
+      <div class="setup-top"><BackButton onClick={back} /><span class="cap"><span>Step {n} of 3</span></span></div>
       <div class="setup-head"><h1>{title}</h1><p>{sub}</p></div>
       {children}
     </div>

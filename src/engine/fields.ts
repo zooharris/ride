@@ -5,11 +5,11 @@
 import type { Live } from './recorder';
 import type { Settings } from '../settings';
 
-export type Look = 'number' | 'fill' | 'ring' | 'dial' | 'zonedial' | 'speedo' | 'tape' | 'zonebar' | 'bars' | 'trend' | 'bar' | 'compass' | 'clock' | 'tilt' | 'windpic';
-export const LOOK_NAMES: Record<Look, string> = { number: 'Number', fill: 'Colour fill', ring: 'Ring', dial: 'Dial', zonedial: 'Zone dial', speedo: 'Speedometer', compass: 'Compass', clock: 'Analogue clock', tilt: 'Tilt gauge', tape: 'Sliding tape', zonebar: 'Zone bar', bars: 'Bars · last 5 min', trend: 'Trend line', bar: 'Bar', windpic: 'Wind arrow' };
+export type Look = 'number' | 'fill' | 'ring' | 'dial' | 'zonedial' | 'speedo' | 'tape' | 'zonebar' | 'bars' | 'trend' | 'bar' | 'compass' | 'clock' | 'tilt' | 'windpic' | 'climbpic';
+export const LOOK_NAMES: Record<Look, string> = { number: 'Number', fill: 'Colour fill', ring: 'Ring', dial: 'Dial', zonedial: 'Zone dial', speedo: 'Speedometer', compass: 'Compass', clock: 'Analogue clock', tilt: 'Tilt gauge', tape: 'Sliding tape', zonebar: 'Zone bar', bars: 'Bars · last 5 min', trend: 'Trend line', bar: 'Bar', windpic: 'Wind arrow', climbpic: 'Climb profile' };
 export const LOOK_HINTS: Record<Look, string> = {
   number: 'Plain and largest', fill: 'The whole tile is the zone', ring: 'A full ring of zones, glowing where you are', dial: 'Zones round an arc', zonedial: 'Which zone you are in, on a dial', speedo: 'A needle round a numbered rim', compass: 'A rose that turns with you', clock: 'A clock face', tilt: 'The road tipping as it steepens', tape: 'A ruler sliding behind a fixed pointer',
-  windpic: 'The wind blowing at you, as you ride', zonebar: 'A marker along the zones', bars: 'Five minutes as bars in zone colours', trend: 'The last five minutes', bar: 'Now against your average',
+  windpic: 'The wind blowing at you, as you ride', climbpic: 'The climb colored by steepness, with you on it', zonebar: 'A marker along the zones', bars: 'Five minutes as bars in zone colours', trend: 'The last five minutes', bar: 'Now against your average',
 };
 
 export type Family = 'Power' | 'Heart rate' | 'Speed' | 'Cadence' | 'Distance and time' | 'Climbing' | 'Laps' | 'Workout' | 'Route' | 'Weather' | 'Radar' | 'Other';
@@ -151,6 +151,11 @@ export const FIELDS: FieldDef[] = [
   { ...plain('clIn', 'Distance to the next climb', 'Route', distU, (l, s) => mul(l.clIn, distK(s)), far), short: 'Next climb in' },
   { ...plain('clLeft', 'This climb: distance left', 'Route', distU, (l, s) => mul(l.clLeft, distK(s)), far), short: 'Climb: distance left' },
   { ...plain('clGainLeft', 'This climb: climbing left', 'Route', altU, (l, s) => mul(l.clGainLeft, altK(s))), short: 'Climb: climbing left' },
+  // The climb itself (5 Dec): drawn colored by steepness, with or without a route.
+  { ...plain('climb', 'Climb', 'Climbing', none, () => 0), also: ['Route'], short: 'Climb profile', looks: ['climbpic'] },
+  { ...plain('clClimbed', 'This climb: climbed so far', 'Climbing', altU, (l, s) => mul(l.clClimbed, altK(s))), short: 'Climb: climbed' },
+  { ...plain('clSecs', 'This climb: time on it', 'Climbing', none, (l) => l.clSecs, clockText), short: 'Climb: time on it' },
+  { ...plain('clAvg', 'This climb: average gradient so far', 'Climbing', () => '%', (l) => l.clAvg, dp1), short: 'Climb: average' },
 
   // From the kept forecast (4 Dec, night). The wind is the area forecast, updated hourly: it does not know about shelter.
   { ...plain('wind', 'Wind', 'Weather', (s) => (s.units === 'imperial' ? 'mph' : 'km/h'), (l, s) => mul(l.wxWindMs, speedK(s))), short: 'Wind', looks: ['windpic', 'number'] },
@@ -175,7 +180,7 @@ export const FIELDS: FieldDef[] = [
 export const EMPTY: FieldDef = { id: 'none', label: 'Choose a field', family: 'Other', unit: none, value: () => undefined, text: () => '', looks: ['number'] };
 
 /** The smallest place each look can be drawn in: S a third of the width, M half, L the full width. */
-const LOOK_NEEDS: Record<Look, number> = { windpic: 0, number: 0, fill: 0, zonebar: 0, bar: 0, ring: 1, dial: 1, zonedial: 1, speedo: 1, compass: 1, clock: 1, tilt: 1, trend: 1, bars: 1, tape: 2 };
+const LOOK_NEEDS: Record<Look, number> = { windpic: 0, climbpic: 1, number: 0, fill: 0, zonebar: 0, bar: 0, ring: 1, dial: 1, zonedial: 1, speedo: 1, compass: 1, clock: 1, tilt: 1, trend: 1, bars: 1, tape: 2 };
 const SIZE_RANK: Record<string, number> = { S: 0, M: 1, L: 2, XL: 3, FULL: 3 };
 /** The looks a field can take in a place of this size. */
 export const looksFor = (f: FieldDef, size: string): Look[] => f.looks.filter((k) => LOOK_NEEDS[k] <= (SIZE_RANK[size] ?? 0));

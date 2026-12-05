@@ -56,6 +56,9 @@ export interface Settings {
   di2Jobs?: Record<string, import('./sources/di2').Di2Job>;
   /** Route guidance: spoken words (turns, the start, off and back on the route), tones, and the call before a climb. All on unless turned off. */
   routeVoice?: boolean; routeTones?: boolean; climbAlert?: boolean;
+  /** Climbs (5 Dec): which count (all, medium and up, or big only; medium unless chosen), and what happens when one comes: the
+   *  drawer over the page in view (the default), the Climb page brought forward and back at the top, or nothing. */
+  climbCount?: 'all' | 'medium' | 'big'; climbShow?: 'drawer' | 'page' | 'off';
   /** How long a ride's second-by-second detail is kept on the phone, in months (0: always). A summary is kept for good. */
   detailMonths?: 3 | 12 | 0;
   /** The two swipes have been shown once, on the first ride. */
@@ -127,7 +130,7 @@ export const TEMPLATES: Array<{ name: string; hint: string; make: () => Block[] 
   { name: 'Map', hint: 'Full map · 3 fields', make: () => [map('FULL'), f('spd', 'S'), f('dist', 'S'), f('movTime', 'S')] },
   { name: 'Map only', hint: 'The map, the whole screen', make: () => [map('FULL')] },
   { name: 'Route', hint: 'Half map · next turn, arrival, what is left', make: () => [map('XL'), f('rtNext', 'M'), f('rtEta', 'M'), f('rtLeft', 'M'), f('rtTimeLeft', 'M'), f('rtAscLeft', 'M'), f('spd', 'M')] },
-  { name: 'Climb ahead', hint: 'The climb you are on, or the next one', make: () => [f('clLeft', 'L'), f('clGainLeft', 'L'), f('grade', 'M', 'tilt'), f('rtGrade', 'M'), f('clIn', 'M'), f('p3', 'M', 'zonebar'), f('hr', 'M'), f('vam', 'M')] },
+  { name: 'Climb', hint: 'The climb colored by steepness, with you on it; to the top, gradient now', make: () => [f('climb', 'XL', 'climbpic'), f('clLeft', 'M'), f('clGainLeft', 'M'), f('grade', 'M'), f('rtGrade', 'M'), f('p3', 'S'), f('hr', 'S'), f('clSecs', 'S')] },
   { name: 'Climbing', hint: 'Gradient, height and effort', make: () => [f('grade', 'XL'), f('asc', 'M'), f('vam', 'M'), f('p3', 'M', 'zonebar'), f('hr', 'M'), f('alt', 'M', 'trend'), f('spd', 'M')] },
   { name: 'Laps', hint: 'This lap against the ride', make: () => [f('lapTime', 'L'), f('lapP', 'M'), f('lapNp', 'M'), f('lapSpd', 'M'), f('lapDist', 'M'), f('lapHr', 'M'), f('lapCad', 'M'), f('lastLapP', 'M'), f('lapN', 'M')] },
   { name: 'Weather', hint: 'The wind as you feel it, weather ahead, temperature', make: () => [f('wind', 'XL', 'windpic'), f('wxAhead', 'L'), f('wxTemp', 'M'), f('wxFeels', 'M')] },

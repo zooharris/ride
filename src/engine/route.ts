@@ -16,7 +16,7 @@ export interface Route {
   /** Where it came from: a file the rider added or opened here, or the routes place in the Antogo folder (with its file name there). */
   from?: 'file' | 'folder'; folderName?: string;
   /** A small picture of the route over the map, made once when there is a connection (a data URL). */
-  thumb?: string; thumbTheme?: 'night' | 'day' | 'black';
+  thumb?: string; thumbTheme?: 'night' | 'day' | 'black' | 'red';
 }
 
 const R = 6371008.8, rad = Math.PI / 180;

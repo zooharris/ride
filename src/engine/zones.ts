@@ -16,9 +16,13 @@ export const HR_ZONE_NAMES = ['Recovery', 'Endurance', 'Tempo', 'Threshold', 'VO
 
 /** Zone colours, one set per ground: bright on dark, deeper on white, so each stays readable. */
 export const ZONE_COLOURS = {
-  dark: ['#8a98b4', '#3B8FFF', '#2EE6A6', '#FFC53D', '#FF9636', '#FF4D6A', '#D17BFF'],
-  light: ['#6b7689', '#0575F6', '#0a8f5f', '#b57a00', '#d95f00', '#c2183f', '#8a2fc9'],
+  dark: ['#d3dcec', '#3B8FFF', '#2EE6A6', '#FFC53D', '#FF9636', '#FF4D6A', '#D17BFF'],
+  light: ['#3e4757', '#0057d8', '#007a4d', '#8f6100', '#c04f00', '#b3002d', '#7a1fc0'],
+  /** Red night: no color can be spared for zones, so they climb from dim red to bright red, and the zone number says which. */
+  red: ['#7a241d', '#8f2a22', '#a32e26', '#b8342a', '#d03b30', '#ff4a3d', '#ff7466'],
 };
+/** The zone colors for a look. */
+export const zoneColoursFor = (theme: string): string[] => (theme === 'day' ? ZONE_COLOURS.light : theme === 'red' ? ZONE_COLOURS.red : ZONE_COLOURS.dark);
 
 /**
  * The rider's own zone tables, when they come from Antogo: the top of each zone but the last, as a share of FTP

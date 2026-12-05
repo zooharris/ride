@@ -3,7 +3,7 @@ import type { Look } from './engine/fields';
 import type { RideRemoval } from './folderRides';
 
 export type Units = 'imperial' | 'metric';
-export type Theme = 'night' | 'day' | 'black';
+export type Theme = 'night' | 'day' | 'black' | 'red';
 /** S a third of the width, M half, L full width, XL full width and tall. FULL is the map filling the page. */
 export type Size = 'S' | 'M' | 'L' | 'XL' | 'FULL';
 
@@ -23,6 +23,12 @@ export interface Settings {
   /** Threshold heart rate: what the seven heart-rate zones are set from, as in Antogo. */
   lthr: number;
   units: Units; theme: Theme; autoPause: boolean;
+  /** Auto look: Daylight from sunrise to sunset, Antogo Night after dark. Choosing a look by hand turns it off. */
+  autoLook?: boolean;
+  /** The rain alert: shown in the alert strip and said once when rain is first expected within fifteen minutes. On unless turned off. */
+  rainAlert?: boolean;
+  /** Set once the Auto look has been switched on for a rider who had a look before Auto existed (4 Dec). */
+  autoLookSet?: boolean;
   /** Wheel circumference in millimetres, for speed from a wheel sensor. */
   wheelMm: number;
   pages: Page[];
@@ -124,6 +130,7 @@ export const TEMPLATES: Array<{ name: string; hint: string; make: () => Block[] 
   { name: 'Climb ahead', hint: 'The climb you are on, or the next one', make: () => [f('clLeft', 'L'), f('clGainLeft', 'L'), f('grade', 'M', 'tilt'), f('rtGrade', 'M'), f('clIn', 'M'), f('p3', 'M', 'zonebar'), f('hr', 'M'), f('vam', 'M')] },
   { name: 'Climbing', hint: 'Gradient, height and effort', make: () => [f('grade', 'XL'), f('asc', 'M'), f('vam', 'M'), f('p3', 'M', 'zonebar'), f('hr', 'M'), f('alt', 'M', 'trend'), f('spd', 'M')] },
   { name: 'Laps', hint: 'This lap against the ride', make: () => [f('lapTime', 'L'), f('lapP', 'M'), f('lapNp', 'M'), f('lapSpd', 'M'), f('lapDist', 'M'), f('lapHr', 'M'), f('lapCad', 'M'), f('lastLapP', 'M'), f('lapN', 'M')] },
+  { name: 'Weather', hint: 'The wind as you feel it, weather ahead, temperature', make: () => [f('wind', 'XL', 'windpic'), f('wxAhead', 'L'), f('wxTemp', 'M'), f('wxFeels', 'M')] },
   { name: 'Music', hint: 'Apple Music: the song, the controls, the volume · 2 fields', make: () => [{ id: newId(), kind: 'music', size: 'XL' }, f('clock', 'M'), f('movTime', 'M')] },
   { name: 'Heart rate', hint: 'For rides without a power meter', make: () => [f('hr', 'XL', 'dial'), f('spd', 'M', 'bar'), f('cad', 'M'), f('dist', 'M'), f('movTime', 'M'), f('hrAvg', 'S'), f('hrMax', 'S'), f('asc', 'S')] },
 ];
@@ -178,7 +185,7 @@ export function applyLayout(page: Page, layout: Layout, looks: (field: string | 
 const tpl = (name: string): Page => ({ id: newId(), name, blocks: TEMPLATES.find((t) => t.name === name)!.make() });
 
 export const defaults = (): Settings => ({
-  ftp: 200, maxHr: 180, lthr: 162, weightKg: 75, units: 'imperial', theme: 'night', autoPause: true, wheelMm: 2105,
+  ftp: 200, maxHr: 180, lthr: 162, weightKg: 75, units: 'imperial', theme: 'night', autoLook: true, autoLookSet: true, autoPause: true, wheelMm: 2105,
   pages: starterPages(), profiles: [], profileId: '', finish: 'depth', dimAfter: 0, keepAwake: true, saver: 'off', recent: [], radarSound: true, mapUp: 'heading', radarFull: true,
   sensors: [], numbers: 'hand', stepStart: 'clock', workoutGauge: 'bar', lightSets: [{ id: 'day', name: 'Day', icon: 'day', modes: {} }, { id: 'night', name: 'Night', icon: 'night', modes: {} }, { id: 'off', name: 'Off', icon: 'off', modes: {} }], welcomed: false, setupDone: false, version: VERSION,
 });
@@ -213,6 +220,8 @@ export function loadSettings(): Settings {
     if (!raw) return withProfiles(defaults());
     const s = { ...defaults(), ...(JSON.parse(raw) as Partial<Settings>) };
     if (!Array.isArray(s.pages) || !s.pages.length) s.pages = defaults().pages;
+    // Riders from before Auto existed are switched to it once (Todd, 4 Dec); a look they choose afterwards is kept.
+    if (!(JSON.parse(raw) as Partial<Settings>).autoLookSet) { s.autoLook = true; s.autoLookSet = true; }
     // A rider set up before heart-rate zones were set from threshold starts at nine tenths of their maximum, as Antogo does for a threshold not yet known.
     if (!((JSON.parse(raw) as Partial<Settings>).lthr! > 0)) s.lthr = Math.round(s.maxHr * 0.9);
     if ((JSON.parse(raw) as Partial<Settings>).version !== VERSION) {

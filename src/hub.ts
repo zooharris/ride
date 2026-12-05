@@ -21,6 +21,9 @@ import { SETUP_DIR, readSetup, setupBody, setupPath, withSetup, type SetupFile }
 import { startGuide, stepGuide, type GuideState, type Phase, type Pointer, type Say } from './engine/guide';
 import { DI2_BUTTONS, DI2_DEFAULT, Di2Decoder, type Di2Job, type Di2Press } from './sources/di2';
 import { loadWeatherFrom, wantsFresh, type Weather } from './weather';
+import { AUTO_LOOK, autoLookFor } from './engine/autoLook';
+import { WXR, aheadNow, hourAt, rainAlertDue, windNow, type AheadNow, type Spot } from './engine/wxRide';
+import { dismissAlert, startAlerts, stepAlerts, type Alert, type AlertState } from './engine/alerts';
 import { RADAR, startMoments, stepMoments, type Moment, type MomentState } from './engine/radarMoments';
 import { readRideFile } from './files/rideFile';
 import { readFit, num as fitNum } from './files/fitRead';
@@ -118,6 +121,17 @@ export class Hub {
   private lastTrackAt = 0;
   private lastDevice = 0;
 
+  /** The last trusted direction of travel, held while stopped so the wind arrow does not swing. */
+  heading?: number;
+  /** The forecast at points ahead on the route, for Weather ahead. */
+  wxSpots: Spot[] = [];
+  /** What Weather ahead says now. */
+  wxAhead?: AheadNow;
+  private rainSaidAt?: number;
+  /** The alert strip: what is showing, and what it remembers. */
+  alerts: Alert[] = [];
+  private alertState: AlertState = startAlerts();
+
   constructor() {
     this.rec = new Recorder(this.riderConfig());
     this.live = this.rec.live(Date.now());
@@ -147,6 +161,14 @@ export class Hub {
       if (timeLeft != null) { const d = new Date(Date.now() + timeLeft * 1000); l = { ...l, rtTimeLeft: timeLeft, rtEta: d.getHours() * 60 + d.getMinutes() }; }
       if (a) l = { ...l, rtLeft: a.left, rtAscLeft: this.route.hasEle ? a.ascentLeft : undefined, rtTurnIn: a.cueIn, rtGrade: a.gradeAhead, clIn: a.climbIn, clLeft: a.climbLeft, clGainLeft: a.climbGainLeft };
     }
+    // The weather as the rider feels it, from the kept forecast.
+    if (l.heading != null && (l.spd ?? 0) >= WXR.headingMinMs) this.heading = l.heading;
+    const w = this.weather;
+    if (w) {
+      const wind = windNow(w, this.heading), h = hourAt(w, Date.now());
+      l = { ...l, wxTempC: h?.tempC ?? w.now.tempC, wxFeelsC: w.now.feelsC, wxWindMs: wind?.speedMs, wxGustMs: wind?.gustMs, wxRel: wind?.rel, wxHeadMs: wind?.headMs, wxRain: h?.rain };
+    }
+    this.wxAhead = aheadNow(w, this.route ? this.wxSpots : [], this.settings.units === 'imperial');
     if (this.run && l.state !== 'idle') {
       const reading = this.run.basis === 'power' ? l.p3 : l.hr, was = this.workoutNow, rode = l.movSecs - this.runFrom;
       if (l.state === 'recording') this.run.tick(rode, reading);
@@ -170,6 +192,20 @@ export class Hub {
 
   subscribe(fn: () => void): () => void { this.listeners.add(fn); return () => this.listeners.delete(fn); }
   private tell() { this.listeners.forEach((fn) => fn()); }
+
+  /** With the Auto look on, sets Daylight or Antogo Night for the time of day where the rider is. */
+  applyAutoLook(): void {
+    if (!this.settings.autoLook) return;
+    // Never change the look while a car is behind; the next check after the road is clear does it.
+    if (this.moment.moment !== 'none') return;
+    const want = autoLookFor(new Date(), this.live.lat ?? this.weather?.lat, this.live.lon ?? this.weather?.lon);
+    if (this.settings.theme !== want) this.update({ theme: want });
+  }
+
+  /** Chooses a look by hand (which turns Auto off), or turns Auto on. */
+  chooseLook(look: Settings['theme'] | 'auto'): void {
+    if (look === 'auto') { this.update({ autoLook: true }); this.applyAutoLook(); } else this.update({ theme: look, autoLook: false });
+  }
 
   update(change: Partial<Settings>): void {
     this.settings = withProfiles({ ...this.settings, ...change });
@@ -210,6 +246,8 @@ export class Hub {
       void this.loadWorkouts();
       window.setTimeout(() => void this.refreshWeather(), 2500);
       window.setInterval(() => { if (!document.hidden) void this.refreshWeather(); }, 60000);
+      this.applyAutoLook();
+      window.setInterval(() => this.applyAutoLook(), AUTO_LOOK.checkEveryMs);
       document.addEventListener('visibilitychange', () => { if (!document.hidden) window.setTimeout(() => void this.refreshWeather(), 1500); });
       // Files opened in Antogo Cockpit from another app (Files, Mail, Safari, Ride with GPS...) are taken in on opening and on coming back.
       void this.takeOpened();
@@ -274,15 +312,60 @@ export class Hub {
    * Ask Apple's weather service for the weather where the rider is, if the last answer is older than WX.everyMin or the
    * rider has moved WX.movedKm. Called on opening, on coming back to the app, and once a minute (which asks only when due).
    */
+  /** The alert strip, moved on: lost sensors, low sensor batteries, weak GPS, and rain coming (said once). */
+  private stepAlerts(now: number): void {
+    const l = this.live, riding = l.state !== 'idle';
+    let rain: { line: string; sub: string } | undefined;
+    const a = this.wxAhead;
+    if (riding && a && rainAlertDue(a, this.rainSaidAt, now)) {
+      this.rainSaidAt = now;
+      if (this.settings.rainAlert !== false) {
+        rain = { line: a.line, sub: a.sub };
+        this.chime([587, 494], 0.18, 0.2, true);
+        { try { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(`${a.line}. ${a.sub.split('·').pop()?.trim() ?? ''}`)); } catch { /* no voice on this device */ } }
+      }
+    }
+    // A practice ride's pretend strap drops out for half a minute every two minutes, so the alert strip can be seen.
+    const sensors = this.settings.sensors.map((s) => { const d = this.sensors().find((x) => x.id === s.id); return { id: s.id, title: d?.title ?? s.label ?? s.name ?? 'Sensor', connected: !!d?.connected, battery: d?.battery }; });
+    const r = stepAlerts(this.alertState, { now, riding, rideSecs: l.elapsed, sensors: this.practice ? [{ id: 'practice', title: 'Pretend strap', connected: !((now / 1000) % 120 >= 60 && (now / 1000) % 120 < 95) }] : sensors, gpsAcc: this.practice ? 5 : l.gpsAcc, rain });
+    this.alertState = r.state; this.alerts = r.alerts;
+    if (!riding) this.rainSaidAt = undefined;
+  }
+  /** A tap on an alert clears it until its cause comes back. */
+  clearAlert(key: string): void { this.alertState = dismissAlert(this.alertState, key); this.alerts = this.alerts.filter((x) => x.key !== key); this.tell(); }
+
+  /** On a route, the forecast at the points the rider should reach in a quarter and a little over half an hour. */
+  private async refreshSpots(): Promise<void> {
+    const r = this.route, a = this.ahead, l = this.live;
+    const pretend = (globalThis as { antogoPretendWeather?: Weather }).antogoPretendWeather;
+    if (!r || !a || l.state === 'idle' || (!native && !pretend)) { this.wxSpots = []; return; }
+    const pace = l.movSecs >= 300 && l.dist >= 1000 ? l.dist / l.movSecs : l.spd != null && l.spd >= 2 ? l.spd : undefined;
+    if (!pace) return;
+    const spots: Spot[] = [];
+    for (const m of WXR.aheadAtMin) {
+      const along = Math.min(r.length, a.along + pace * m * 60);
+      if (along - a.along < 500) break;
+      let i = r.dist.findIndex((d) => d >= along);
+      if (i < 0) i = r.dist.length - 1;
+      try {
+        const w = pretend ?? ((await native!.weather({ lat: r.lat[i], lon: r.lon[i], brief: true })) as Weather);
+        spots.push({ inMin: Math.round((along - a.along) / pace / 60), distM: along - a.along, w });
+      } catch { break; }
+      if (along >= r.length) break;
+    }
+    this.wxSpots = spots;
+  }
+
   async refreshWeather(force = false): Promise<void> {
     const lat = this.live.lat ?? this.weather?.lat, lon = this.live.lon ?? this.weather?.lon;
-    if (lat == null || lon == null || this.wxAsking || (!force && !wantsFresh(this.weather, lat, lon))) return;
+    if (lat == null || lon == null || this.wxAsking || (!force && !wantsFresh(this.weather, lat, lon, Date.now(), this.live.state !== 'idle'))) return;
     const pretend = (globalThis as { antogoPretendWeather?: Weather }).antogoPretendWeather;
     if (!native && !pretend) return;
     this.wxAsking = true;
     try {
       const w = pretend ? { ...pretend, at: Date.now() } : ((await native!.weather({ lat, lon })) as Weather);
       this.weather = w; this.weatherFault = undefined;
+      void this.refreshSpots();
       try { localStorage.setItem(WEATHER_KEY, JSON.stringify(w)); } catch { /* full: kept in memory */ }
     } catch (e) { this.weatherFault = (e as Error).message || 'The weather could not be had.'; }
     finally { this.wxAsking = false; this.tell(); }
@@ -309,6 +392,7 @@ export class Hub {
       this.rec.advanceTo(Date.now());
       if (this.moment.moment !== 'none') this.stepMoment(now);
       this.live = this.reading();
+      this.stepAlerts(now);
       this.followTrack(now);
       if (this.rec.state !== 'idle' && !this.practice && now - this.lastSave > 30000) {
         this.lastSave = now;

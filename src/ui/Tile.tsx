@@ -1,7 +1,7 @@
 /** One data field drawn in the look the rider chose. Every look shows the number; the graphic is there to be read at a glance. */
 import { field, type FieldDef, type Look } from '../engine/fields';
 import type { Live } from '../engine/recorder';
-import { ZONE_COLOURS, hrBounds, hrZone, hrZoneColourIndex, powerBounds, powerZone } from '../engine/zones';
+import { hrBounds, hrZone, hrZoneColourIndex, powerBounds, powerZone, zoneColoursFor } from '../engine/zones';
 import type { Finish, Settings } from '../settings';
 import { GroupIcon } from './bits';
 import { hub } from '../hub';
@@ -9,10 +9,11 @@ import { TurnArrow, farText, turnWord } from './MapBlock';
 import { sideWords } from '../engine/guide';
 import { Clock, Compass, Speedo, Tilt, ZoneDial } from './gauges';
 import { Bars, Ring, Tape } from './looks';
+import { WeatherAhead, WindField } from './WeatherFields';
 
 export interface Recent { pw: number[]; hr: number[]; spd: number[]; cad: number[]; alt: number[] }
 
-const palette = (s: Settings) => (s.theme === 'day' ? ZONE_COLOURS.light : ZONE_COLOURS.dark);
+const palette = (s: Settings) => zoneColoursFor(s.theme);
 
 /** The zone a field's value falls in, as [number from 1, colour], or nothing when the field has no zones or no value. */
 function zoneOf(f: FieldDef, l: Live, s: Settings, v: number | undefined): [number, string] | undefined {
@@ -28,9 +29,18 @@ function zoneOf(f: FieldDef, l: Live, s: Settings, v: number | undefined): [numb
 /** How wide a value's text is, in digit-widths, so the number can be sized to fit its tile exactly. */
 const widthOf = (t: string) => { let w = 0; for (const c of t) w += c === '.' || c === ':' || c === ',' ? 0.5 : c === '-' ? 0.7 : 1; return Math.max(w, 2); };
 
+/** A gauge's scale: the field's own range, widened when a reading falls outside it, so a needle or pointer is never off the scale. */
+export const SCALE_PAD = 0.1;
+function rangeOf(f: FieldDef, s: Settings, v?: number): [number, number] {
+  const [a, b] = f.range!(s);
+  if (v == null || !Number.isFinite(v)) return [a, b];
+  const pad = (b - a) * SCALE_PAD;
+  return [v < a ? v - pad : a, v > b ? v + pad : b];
+}
+
 /** Zone edges along a field's range, as [from, to, colour] in shares of the range. */
-function segments(f: FieldDef, s: Settings): Array<[number, number, string]> {
-  const [min, max] = f.range!(s);
+function segments(f: FieldDef, s: Settings, v?: number): Array<[number, number, string]> {
+  const [min, max] = rangeOf(f, s, v);
   const cols = palette(s);
   const bounds = f.zone === 'power' ? powerBounds().map((b) => b * s.ftp) : hrBounds().map((b) => b * s.maxHr);
   const idx = (i: number) => (f.zone === 'power' ? i : hrZoneColourIndex(i + 1));
@@ -49,9 +59,9 @@ const arc = (cx: number, cy: number, r: number, from: number, to: number) => {
 };
 
 function Dial({ f, s, v, colour }: { f: FieldDef; s: Settings; v: number | undefined; colour: string }) {
-  const [min, max] = f.range!(s);
+  const [min, max] = rangeOf(f, s, v);
   const share = v == null ? undefined : Math.max(0.012, Math.min(0.988, (v - min) / (max - min)));
-  const segs = f.zone ? segments(f, s) : undefined;
+  const segs = f.zone ? segments(f, s, v) : undefined;
   const gap = 0.006;
   const m0 = share == null ? undefined : polar(100, 100, 66, share), m1 = share == null ? undefined : polar(100, 100, 98, share);
   return (
@@ -86,7 +96,7 @@ function Trend({ data, scale, colour }: { data: number[]; scale: number; colour:
 
 /** A label cut to the words that matter, for a tile too narrow for the whole of it. */
 /** On the smallest tiles (three across), the plainest short names, so the label is never cut. */
-const TINY: Record<string, string> = { 'Distance left on the route': 'Distance left', 'Time left on the route': 'Time left', 'Climbing left on the route': 'Climbing left', 'Arrival at the end of the route': 'Arrival', 'Distance to the next turn': 'Next turn in', 'Heart rate': 'HR', Cadence: 'Cad', Distance: 'Dist', Intensity: 'IF', 'Weighted power': 'WP', 'Climbing rate': 'VAM', Climbed: 'Climb', 'Ride time': 'Time', 'Time of day': 'Clock', Gradient: 'Grade', Temperature: 'Temp', 'Power to weight': 'W/kg', Weight: 'Weight' };
+const TINY: Record<string, string> = { 'Distance left on the route': 'Distance left', 'Time left on the route': 'Time left', 'Climbing left on the route': 'Climbing left', 'Arrival at the end of the route': 'Arrival', 'Distance to the next turn': 'Next turn in', 'Heart rate': 'HR', Cadence: 'Cad', Distance: 'Dist', Intensity: 'IF', 'Weighted power': 'WP', 'Climbing rate': 'VAM', Climbed: 'Climb', 'Ride time': 'Time', 'Time of day': 'Clock', Gradient: 'Grade', Temperature: 'Temp', Headwind: 'Head', 'Feels like': 'Feels', 'Chance of rain': 'Rain', 'Power to weight': 'W/kg', Weight: 'Weight' };
 const shorten = (label: string) => label.replace(/^Lap weighted( power)?$/, 'Lap WP').replace(/^Weighted power$/, 'WP').replace('Average', 'Avg').replace('Maximum', 'Max').replace(/heart rate/i, 'HR').replace('cadence', 'cad.').replace('% of max', '% max');
 
 export function Tile({ id, look, finish, live, settings, recent, across = 1 }: { id: string | undefined; look: Look | undefined; /** This field's own finish, if it has one. */ finish?: Finish; live: Live; settings: Settings; recent: Recent; /** How many tiles share the row. */ across?: number }) {
@@ -95,6 +105,8 @@ export function Tile({ id, look, finish, live, settings, recent, across = 1 }: {
   const f = field(id);
   if (f.id === 'none') return <div class="tile empty-place"><span>＋</span><small>Choose a field</small></div>;
   if (f.id === 'rtNext') return <NextTurn live={live} settings={settings} compact={compact} />;
+  if (f.id === 'wind') return <WindField live={live} settings={settings} compact={compact} picture={(look ?? 'windpic') === 'windpic'} />;
+  if (f.id === 'wxAhead') return <WeatherAhead compact={compact} />;
   const v = f.value(live, settings);
   const empty = v == null || Number.isNaN(v);
   const text = empty ? '–' : f.text(v, settings);
@@ -104,12 +116,13 @@ export function Tile({ id, look, finish, live, settings, recent, across = 1 }: {
   const accent = zone?.[1] ?? 'var(--accent)';
   const unit = f.unit(settings);
   // Three across, the zone is shown by the number's colour alone, leaving the room for the label and unit.
-  const right = zone && !compact ? `Z${zone[0]}${unit ? ` · ${unit}` : ''}` : unit;
+  // In red night every zone is a red, so the zone number is always written out.
+  const right = zone && (!compact || settings.theme === 'red') ? `Z${zone[0]}${unit ? ` · ${unit}` : ''}` : unit;
   // A field without zones fills in the app's own accent colour; with nothing to show yet, the tile stays plain.
   const fill = wanted === 'fill' && !empty;
   const num = (extra = '') => <span class={`num ${extra}${empty ? ' empty' : ''}`} style={{ '--ch': widthOf(text) }}>{text}</span>;
   let body;
-  const shareOf = () => { const [min, max] = f.range!(settings); return v == null ? undefined : (v - min) / (max - min); };
+  const shareOf = () => { const [min, max] = rangeOf(f, settings, v); return v == null ? undefined : (v - min) / (max - min); };
   const gauge = (g: preact.ComponentChildren) => <div class="tv gaugev"><div class="gauge-box">{g}</div></div>;
   let bare = false;
   if (wanted === 'zonedial' && f.zone) {
@@ -117,7 +130,7 @@ export function Tile({ id, look, finish, live, settings, recent, across = 1 }: {
     bare = true;
     body = gauge(<ZoneDial finish={fin} colours={f.zone === 'power' ? cols : [...hrBounds(), 0].map((_, i) => cols[hrZoneColourIndex(i + 1)])} zone={zone?.[0]} label={f.zone === 'power' ? 'Power zone' : 'Heart rate zone'} />);
   } else if (wanted === 'speedo' && f.range) {
-    const [min, max] = f.range(settings);
+    const [min, max] = rangeOf(f, settings, v);
     bare = true;
     body = gauge(<Speedo finish={fin} min={min} max={max} value={empty ? undefined : v} text={text} unit={unit} colour={accent} />);
   } else if (wanted === 'compass') {
@@ -132,13 +145,13 @@ export function Tile({ id, look, finish, live, settings, recent, across = 1 }: {
   } else if (wanted === 'ring' && f.range) {
     body = (
       <div class="tv ringv"><div class="ring-box">
-        <Ring segs={f.zone ? segments(f, settings) : undefined} share={shareOf()} colour={accent} />
+        <Ring segs={f.zone ? segments(f, settings, v) : undefined} share={shareOf()} colour={accent} />
         <div class="ring-num">{num(zone ? 'zoned glow' : '')}<small>{zone ? `Zone ${zone[0]}${unit ? ` · ${unit}` : ''}` : unit}</small></div>
       </div></div>
     );
   } else if (wanted === 'tape' && f.range) {
-    const [min, max] = f.range(settings);
-    body = [<div class="tv centred">{num(zone ? 'zoned glow' : '')}</div>, <div class={`graphic tape${across === 1 ? '' : ' narrow'}`}><Tape min={min} max={max} value={v} segs={f.zone ? segments(f, settings) : undefined} colour={accent} wide={across === 1} /></div>];
+    const [min, max] = rangeOf(f, settings, v);
+    body = [<div class="tv centred">{num(zone ? 'zoned glow' : '')}</div>, <div class={`graphic tape${across === 1 ? '' : ' narrow'}`}><Tape min={min} max={max} value={v} segs={f.zone ? segments(f, settings, v) : undefined} colour={accent} wide={across === 1} /></div>];
   } else if (wanted === 'bars' && f.trend) {
     const cols = palette(settings);
     const colourOf = (x: number) => {
@@ -152,16 +165,16 @@ export function Tile({ id, look, finish, live, settings, recent, across = 1 }: {
   } else if (wanted === 'trend' && f.trend) {
     body = [<div class="tv short">{num()}</div>, <div class="graphic tall"><Trend data={recent[f.trend.of]} scale={f.trend.scale(settings)} colour={accent} /></div>];
   } else if (wanted === 'zonebar' && f.range && f.zone) {
-    const [min, max] = f.range(settings);
+    const [min, max] = rangeOf(f, settings, v);
     const share = v == null ? undefined : Math.max(0, Math.min(1, (v - min) / (max - min)));
     body = [<div class="tv">{num()}</div>, (
       <div class="graphic bar">
-        <div class="zb">{segments(f, settings).map(([a, b, c]) => <i style={{ flex: `${Math.max(0.001, b - a)}`, background: c }} />)}</div>
+        <div class="zb">{segments(f, settings, v).map(([a, b, c]) => <i style={{ flex: `${Math.max(0.001, b - a)}`, background: c }} />)}</div>
         {share != null ? <b class="mk" style={{ left: `${share * 100}%` }} /> : null}
       </div>
     )];
   } else if (wanted === 'bar' && f.range) {
-    const [min, max] = f.range(settings);
+    const [min, max] = rangeOf(f, settings, v);
     const share = v == null ? 0 : Math.max(0, Math.min(1, (v - min) / (max - min)));
     const avg = f.average?.(live, settings);
     const avgShare = avg == null ? undefined : Math.max(0, Math.min(1, (avg - min) / (max - min)));

@@ -8,9 +8,9 @@ import maplibregl from 'maplibre-gl';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Live } from '../engine/recorder';
 import type { Ahead, Cue, Route } from '../engine/route';
-import { ZONE_COLOURS } from '../engine/zones';
+import { zoneColoursFor } from '../engine/zones';
 import { hub } from '../hub';
-import { mapStyle } from '../map/style';
+import { ROUTE_INK, mapStyle } from '../map/style';
 import type { Settings } from '../settings';
 
 /** Runs of the track that share a zone, so each is one line in that zone's colour. */
@@ -82,7 +82,7 @@ export function MapBlock({ live, settings, track, slow, route, ahead, preview }:
   useEffect(() => {
     const m = map.current;
     if (!m || !ready.current) return;
-    const cols = settings.theme === 'day' ? ZONE_COLOURS.light : ZONE_COLOURS.dark;
+    const cols = zoneColoursFor(settings.theme);
     const put = (id: string, data: unknown, layers: () => maplibregl.LayerSpecification[]) => {
       const src = m.getSource(id) as maplibregl.GeoJSONSource | undefined;
       if (src) src.setData(data as never);
@@ -90,11 +90,11 @@ export function MapBlock({ live, settings, track, slow, route, ahead, preview }:
     };
     const round = { 'line-cap': 'round' as const, 'line-join': 'round' as const };
     put('route', route ? line(route.lat.map((la, i) => [la, route.lon[i]])) : none, () => [
-      { id: 'route-edge', type: 'line', source: 'route', layout: round, paint: { 'line-color': settings.theme === 'day' ? '#ffffff' : '#04101f', 'line-width': 10, 'line-opacity': 0.9 } },
-      { id: 'route', type: 'line', source: 'route', layout: round, paint: { 'line-color': '#FF9636', 'line-width': 5.5 } },
+      { id: 'route-edge', type: 'line', source: 'route', layout: round, paint: { 'line-color': ROUTE_INK[settings.theme].edge, 'line-width': 10, 'line-opacity': 0.9 } },
+      { id: 'route', type: 'line', source: 'route', layout: round, paint: { 'line-color': ROUTE_INK[settings.theme].route, 'line-width': 5.5 } },
     ]);
-    put('ridden', { type: 'FeatureCollection', features: runs(track).filter((r) => r.points.length > 1).map((r) => line(r.points, { colour: r.zone ? cols[r.zone - 1] : '#19C6E8' })) }, () => [
-      { id: 'ridden-edge', type: 'line', source: 'ridden', layout: round, paint: { 'line-color': '#04101f', 'line-width': 9, 'line-opacity': 0.55 } },
+    put('ridden', { type: 'FeatureCollection', features: runs(track).filter((r) => r.points.length > 1).map((r) => line(r.points, { colour: r.zone ? cols[r.zone - 1] : ROUTE_INK[settings.theme].ridden })) }, () => [
+      { id: 'ridden-edge', type: 'line', source: 'ridden', layout: round, paint: { 'line-color': ROUTE_INK[settings.theme].edge, 'line-width': 9, 'line-opacity': 0.55 } },
       { id: 'ridden', type: 'line', source: 'ridden', layout: round, paint: { 'line-color': ['get', 'colour'], 'line-width': 5 } },
     ]);
   }, [track.length, route?.id, settings.theme, ready.current]);

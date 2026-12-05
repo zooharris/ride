@@ -5,15 +5,15 @@
 import type { Live } from './recorder';
 import type { Settings } from '../settings';
 
-export type Look = 'number' | 'fill' | 'ring' | 'dial' | 'zonedial' | 'speedo' | 'tape' | 'zonebar' | 'bars' | 'trend' | 'bar' | 'compass' | 'clock' | 'tilt';
-export const LOOK_NAMES: Record<Look, string> = { number: 'Number', fill: 'Colour fill', ring: 'Ring', dial: 'Dial', zonedial: 'Zone dial', speedo: 'Speedometer', compass: 'Compass', clock: 'Analogue clock', tilt: 'Tilt gauge', tape: 'Sliding tape', zonebar: 'Zone bar', bars: 'Bars · last 5 min', trend: 'Trend line', bar: 'Bar' };
+export type Look = 'number' | 'fill' | 'ring' | 'dial' | 'zonedial' | 'speedo' | 'tape' | 'zonebar' | 'bars' | 'trend' | 'bar' | 'compass' | 'clock' | 'tilt' | 'windpic';
+export const LOOK_NAMES: Record<Look, string> = { number: 'Number', fill: 'Colour fill', ring: 'Ring', dial: 'Dial', zonedial: 'Zone dial', speedo: 'Speedometer', compass: 'Compass', clock: 'Analogue clock', tilt: 'Tilt gauge', tape: 'Sliding tape', zonebar: 'Zone bar', bars: 'Bars · last 5 min', trend: 'Trend line', bar: 'Bar', windpic: 'Wind arrow' };
 export const LOOK_HINTS: Record<Look, string> = {
   number: 'Plain and largest', fill: 'The whole tile is the zone', ring: 'A full ring of zones, glowing where you are', dial: 'Zones round an arc', zonedial: 'Which zone you are in, on a dial', speedo: 'A needle round a numbered rim', compass: 'A rose that turns with you', clock: 'A clock face', tilt: 'The road tipping as it steepens', tape: 'A ruler sliding behind a fixed pointer',
-  zonebar: 'A marker along the zones', bars: 'Five minutes as bars in zone colours', trend: 'The last five minutes', bar: 'Now against your average',
+  windpic: 'The wind blowing at you, as you ride', zonebar: 'A marker along the zones', bars: 'Five minutes as bars in zone colours', trend: 'The last five minutes', bar: 'Now against your average',
 };
 
-export type Family = 'Power' | 'Heart rate' | 'Speed' | 'Cadence' | 'Distance and time' | 'Climbing' | 'Laps' | 'Workout' | 'Route' | 'Radar' | 'Other';
-export const FAMILIES: Family[] = ['Power', 'Heart rate', 'Speed', 'Cadence', 'Distance and time', 'Climbing', 'Laps', 'Workout', 'Route', 'Radar', 'Other'];
+export type Family = 'Power' | 'Heart rate' | 'Speed' | 'Cadence' | 'Distance and time' | 'Climbing' | 'Laps' | 'Workout' | 'Route' | 'Weather' | 'Radar' | 'Other';
+export const FAMILIES: Family[] = ['Power', 'Heart rate', 'Speed', 'Cadence', 'Distance and time', 'Climbing', 'Laps', 'Workout', 'Route', 'Weather', 'Radar', 'Other'];
 
 export interface FieldDef {
   id: string; label: string; family: Family;
@@ -60,9 +60,12 @@ const power = (id: string, label: string, get: (l: Live) => number | undefined, 
   id, label, family: 'Power', unit: W, value: get, text: int, zone: 'power', looks: withTrend ? [...looks, 'bars', 'trend'] : looks,
   range: (s) => [0, Math.round(s.ftp * 1.6)], average: (l) => l.pAvg, trend: withTrend ? { of: 'pw', scale: () => 1 } : undefined,
 });
+/** Where heart-rate meters start: low enough for any rider's heart at rest or easy riding. The top is the rider's own maximum. */
+export const HR_SCALE_FLOOR_BPM = 40;
+
 const heart = (id: string, label: string, get: (l: Live) => number | undefined, withTrend = false): FieldDef => ({
   id, label, family: 'Heart rate', unit: BPM, value: get, text: int, zone: 'hr', looks: withTrend ? ['number', 'fill', 'ring', 'dial', 'zonedial', 'speedo', 'tape', 'zonebar', 'bars', 'trend'] : ['number', 'fill', 'ring', 'dial', 'zonedial', 'tape', 'zonebar'],
-  range: (s) => [Math.round(s.maxHr * 0.45), s.maxHr], trend: withTrend ? { of: 'hr', scale: () => 1 } : undefined,
+  range: (s) => [HR_SCALE_FLOOR_BPM, s.maxHr], trend: withTrend ? { of: 'hr', scale: () => 1 } : undefined,
 });
 const speed = (id: string, label: string, get: (l: Live) => number | undefined, live = false): FieldDef => ({
   id, label, family: id.startsWith('lap') ? 'Laps' : 'Speed', unit: (s) => (s.units === 'imperial' ? 'mph' : 'km/h'), value: (l, s) => mul(get(l), speedK(s)), text: dp1,
@@ -149,6 +152,15 @@ export const FIELDS: FieldDef[] = [
   { ...plain('clLeft', 'This climb: distance left', 'Route', distU, (l, s) => mul(l.clLeft, distK(s)), far), short: 'Climb: distance left' },
   { ...plain('clGainLeft', 'This climb: climbing left', 'Route', altU, (l, s) => mul(l.clGainLeft, altK(s))), short: 'Climb: climbing left' },
 
+  // From the kept forecast (4 Dec, night). The wind is the area forecast, updated hourly: it does not know about shelter.
+  { ...plain('wind', 'Wind', 'Weather', (s) => (s.units === 'imperial' ? 'mph' : 'km/h'), (l, s) => mul(l.wxWindMs, speedK(s))), short: 'Wind', looks: ['windpic', 'number'] },
+  { ...plain('wxAhead', 'Weather ahead', 'Weather', none, () => 0), short: 'Weather ahead' },
+  { ...plain('wxHead', 'Headwind', 'Weather', (s) => (s.units === 'imperial' ? 'mph' : 'km/h'), (l, s) => mul(l.wxHeadMs, speedK(s))), short: 'Headwind' },
+  { ...plain('wxTemp', 'Temperature', 'Weather', (s) => (s.units === 'imperial' ? '°F' : '°C'), (l, s) => (l.wxTempC == null ? undefined : s.units === 'imperial' ? l.wxTempC * 1.8 + 32 : l.wxTempC), (v) => `${Math.round(v)}°`), short: 'Temperature' },
+  { ...plain('wxFeels', 'Feels like', 'Weather', (s) => (s.units === 'imperial' ? '°F' : '°C'), (l, s) => (l.wxFeelsC == null ? undefined : s.units === 'imperial' ? l.wxFeelsC * 1.8 + 32 : l.wxFeelsC), (v) => `${Math.round(v)}°`), short: 'Feels like' },
+  { ...plain('wxRain', 'Chance of rain', 'Weather', () => '%', (l) => mul(l.wxRain, 100)), short: 'Chance of rain', looks: ['number', 'bar'], range: () => [0, 100] },
+  { ...plain('wxGust', 'Gusts', 'Weather', (s) => (s.units === 'imperial' ? 'mph' : 'km/h'), (l, s) => mul(l.wxGustMs, speedK(s))), short: 'Gusts' },
+
   // From a rear radar. Empty when none is connected.
   { ...plain('rdEta', 'Seconds to the nearest vehicle', 'Radar', () => 's', (l) => l.rdEta), short: 'Seconds until it reaches you' },
   { ...plain('rdCount', 'Vehicles behind', 'Radar', none, (l) => l.rdCount), short: 'Vehicles behind' },
@@ -163,7 +175,7 @@ export const FIELDS: FieldDef[] = [
 export const EMPTY: FieldDef = { id: 'none', label: 'Choose a field', family: 'Other', unit: none, value: () => undefined, text: () => '', looks: ['number'] };
 
 /** The smallest place each look can be drawn in: S a third of the width, M half, L the full width. */
-const LOOK_NEEDS: Record<Look, number> = { number: 0, fill: 0, zonebar: 0, bar: 0, ring: 1, dial: 1, zonedial: 1, speedo: 1, compass: 1, clock: 1, tilt: 1, trend: 1, bars: 1, tape: 2 };
+const LOOK_NEEDS: Record<Look, number> = { windpic: 0, number: 0, fill: 0, zonebar: 0, bar: 0, ring: 1, dial: 1, zonedial: 1, speedo: 1, compass: 1, clock: 1, tilt: 1, trend: 1, bars: 1, tape: 2 };
 const SIZE_RANK: Record<string, number> = { S: 0, M: 1, L: 2, XL: 3, FULL: 3 };
 /** The looks a field can take in a place of this size. */
 export const looksFor = (f: FieldDef, size: string): Look[] => f.looks.filter((k) => LOOK_NEEDS[k] <= (SIZE_RANK[size] ?? 0));

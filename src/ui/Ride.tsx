@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { clockText } from '../engine/fields';
 import type { RideRecord } from '../engine/recorder';
-import { ZONE_COLOURS, hrZoneColourIndex } from '../engine/zones';
+import { hrZoneColourIndex, zoneColoursFor } from '../engine/zones';
 import { hub, isNative } from '../hub';
 import type { Settings, Theme } from '../settings';
 import { holdHandlers } from './bits';
@@ -26,13 +26,14 @@ export const MIDDLE_BAND = [0.22, 0.82] as const;
 
 type Sheet = 'none' | 'quick' | 'controls' | 'end' | 'discard' | 'devices';
 type Tab = 'status' | 'quick' | 'workout' | 'route' | 'music';
-const THEMES: Array<[Theme, string]> = [['night', 'Night'], ['day', 'Daylight'], ['black', 'Black']];
+const THEMES: Array<[Theme | 'auto', string]> = [['auto', 'Auto'], ['night', 'Night'], ['day', 'Day'], ['black', 'Black'], ['red', 'Red']];
 const hoursText = (h: number) => `${Math.floor(h)} h ${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
 
 export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undefined) => void; onLeave: () => void; onPick: (what: 'workouts' | 'routes') => void }) {
   const [, redraw] = useState(0);
   const [at, setAt] = useState(0);
   const [sheet, setSheet] = useState<Sheet>('none');
+  const [alertsOpen, setAlertsOpen] = useState(false);
   const [tab, setTab] = useState<Tab>('status');
   const [choosing, setChoosing] = useState<{ page: string; block: string } | undefined>();
   const [locked, setLocked] = useState(false);
@@ -95,7 +96,7 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
   // Before Start: the ride screens of the chosen profile, live, with nothing recorded until Start.
   const before = hub.rec.state === 'idle';
   const profileName = settings.profiles.find((p) => p.id === settings.profileId)?.name ?? 'Road';
-  const zoneCols = settings.theme === 'day' ? ZONE_COLOURS.light : ZONE_COLOURS.dark;
+  const zoneCols = zoneColoursFor(settings.theme);
   const glow = live.pZone ? zoneCols[live.pZone - 1] : live.hrZone ? zoneCols[hrZoneColourIndex(live.hrZone)] : 'transparent';
   const hours = hub.hoursLeft;
 
@@ -126,6 +127,7 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
       <button class="grab-line top" aria-label="Open the menu: status, quick settings, workout and route" onClick={() => setSheet('quick')}><i /></button>
       <TopLine before={before} paused={paused} profileName={profileName} reserve={radarReserve} />
       {hub.practice ? <div class="practice-note">Practice ride · pretend sensors · not saved</div> : null}
+      {hub.alerts.length && moment === 'none' && hub.routePhase() !== 'off' ? <AlertStrip open={alertsOpen} setOpen={setAlertsOpen} /> : null}
       {hub.runWaiting && hub.workout ? <div class="wk-wait">{hub.workout.workout.name} begins when you press Lap</div> : null}
       {wk && at === 0 ? null : <WorkoutStrip />}
       <div class="strip" ref={strip} onScroll={onScroll} onTouchStart={swipeStart} onTouchMove={swipeMove} onTouchEnd={swipeEnd} onTouchCancel={swipeEnd}>
@@ -196,7 +198,7 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
               {toggle('Dim when idle', dimAfter ? `After ${dimAfter} s. Tap to brighten` : 'Screen stays bright', !!dimAfter, () => hub.update({ dimAfter: settings.dimAfter ? 0 : 15 }))}
               {toggle('Keep screen on', settings.keepAwake ? 'The iPhone will not lock' : 'The iPhone locks as usual', settings.keepAwake, () => hub.update({ keepAwake: !settings.keepAwake }))}
             </div>
-            <div class="seg">{THEMES.map(([t, name]) => <button class={hub.settings.theme === t ? 'on' : ''} disabled={saving} onClick={() => hub.update({ theme: t })}>{name}</button>)}</div>
+            <div class="seg">{THEMES.map(([t, name]) => <button class={(t === 'auto' ? hub.settings.autoLook : !hub.settings.autoLook && hub.settings.theme === t) ? 'on' : ''} disabled={saving} onClick={() => hub.chooseLook(t)}>{name}</button>)}</div>
             <div class="qp-tile flat">
               <span class="qp-row"><span class="cap"><span>Battery</span></span><span class="cap"><span>{hub.charging ? 'Charging' : hours != null ? 'At this ride\'s rate' : 'Measuring'}</span></span></span>
               <span class="qp-batt"><b class="mid">{hub.battery != null ? `${Math.round(hub.battery * 100)}%` : '––'}</b><span>{hub.battery == null ? 'The iPhone app shows the battery here.' : hub.charging ? 'On charge.' : hours != null ? `about ${hoursText(hours)} left` : 'Time left appears once a few per cent have been used.'}</span></span>
@@ -384,6 +386,32 @@ function Fuse({ share, lit }: { share: number; lit?: boolean }) {
     <div class={`fuse${lit ? ' lit' : ''}`} aria-hidden="true">
       <div class="fuse-track">{ticks.map((t) => <i class="tick" style={{ left: `${t * 100}%` }} />)}{lit ? <><i class="burn" style={{ width: `${share * 100}%` }} /><i class="spark" style={{ left: `${share * 100}%` }} /></> : null}</div>
       <div class="fuse-scale"><span>Now</span>{ticks.map((t) => <span>{Math.round(t * RADAR.scaleS)} s</span>)}<span>{RADAR.scaleS} s</span></div>
+    </div>
+  );
+}
+
+const ALERT_ICON: Record<string, string> = {
+  sensor: 'M3 12h4l3-7 4 14 3-7h4',
+  battery: 'M3 7h16v10H3zM21 10v4M6 10v4',
+  gps: 'M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6M12 2v4M12 18v4M2 12h4M18 12h4',
+  rain: 'M7 15a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 8 4 4 0 0 1 18 15.9H7zM8 19l-1 2M12 19l-1 2M16 19l-1 2',
+};
+/** The alert strip (4 Dec, night): one band under the top line for everything worth a glance. The most important shows,
+ *  the rest are counted; a tap opens them all, and a tap on one clears it. */
+function AlertStrip({ open, setOpen }: { open: boolean; setOpen: (v: boolean) => void }) {
+  const list = hub.alerts, first = list[0];
+  if (!first) return null;
+  const row = (a: typeof first, more?: number) => (
+    <span class="as-row">
+      <svg class="as-icon" viewBox="0 0 24 24" aria-hidden="true"><path d={ALERT_ICON[a.kind]} /></svg>
+      <span class="as-words"><b>{a.word}</b><span>{a.detail}</span></span>
+      {more ? <span class="as-more">{more} more ›</span> : null}
+    </span>
+  );
+  return (
+    <div class={`alert-strip ${first.level}${open ? ' open' : ''}`} role="alert">
+      <button class="as-main" onClick={() => (list.length > 1 ? setOpen(!open) : hub.clearAlert(first.key))} aria-label={list.length > 1 ? 'Show every alert' : 'Clear this alert'}>{row(first, open ? undefined : list.length - 1)}</button>
+      {open ? list.map((a) => <button class="as-item" onClick={() => { hub.clearAlert(a.key); if (list.length <= 2) setOpen(false); }} aria-label={`Clear: ${a.word}`}>{row(a)}</button>) : null}
     </div>
   );
 }

@@ -5,7 +5,7 @@
  */
 import { useEffect, useState } from 'preact/hooks';
 import { clockText } from '../engine/fields';
-import { ZONE_COLOURS } from '../engine/zones';
+import { zoneColoursFor } from '../engine/zones';
 import { buildTimeline, totalSeconds } from '../cycling/player/timeline';
 import type { Basis, Workout } from '../cycling/engine/types';
 import { targetBand, type TimelineStep } from '../cycling/player/timeline';
@@ -38,7 +38,7 @@ export const lengthText = (secs: number) => { const m = Math.round(secs / 60); r
 /** The workout drawn as bars: each step as wide as it is long and as tall as it is hard, in its zone's colour. */
 export function WorkoutBars({ workout, at, height = 56 }: { workout: Workout; at?: number; height?: number }) {
   const tl = buildTimeline(workout, hub.profile()), total = totalSeconds(tl) || 1;
-  const cols = hub.settings.theme === 'day' ? ZONE_COLOURS.light : ZONE_COLOURS.dark;
+  const cols = zoneColoursFor(hub.settings.theme);
   const top = Math.max(1.2, ...tl.map((s) => Math.min(1.6, s.high)));
   return (
     <svg class="wk-bars" viewBox={`0 0 300 ${height}`} preserveAspectRatio="none" style={{ height: `${height}px` }} aria-hidden="true">
@@ -85,7 +85,7 @@ export function Preview({ workout, basis: planned, plannedId, when, back, start 
   const [scale, setScale] = useState(1);
   const profile = hub.profile(), tl = buildTimeline(workout, profile), total = totalSeconds(tl), stats = workoutStats(workout.blocks);
   const hard = tl.filter((s) => s.work).reduce((n, s) => n + s.seconds, 0);
-  const cols = hub.settings.theme === 'day' ? ZONE_COLOURS.light : ZONE_COLOURS.dark;
+  const cols = zoneColoursFor(hub.settings.theme);
   const band = (s: TimelineStep) => targetBand(s, basis, profile, basis === 'power' ? scale : 1).text;
   // A repeated set is listed once, with how many times it comes round.
   const rows = tl.filter((s) => !s.rep || s.rep === 1);

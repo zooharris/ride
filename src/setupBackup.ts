@@ -13,7 +13,7 @@ export const SETUP_APP = 'Antogo Cockpit setup';
 export const SETUP_KEYS = [
   'pages', 'profiles', 'profileId', 'finish', 'theme', 'units', 'autoPause', 'dimAfter', 'keepAwake', 'saver', 'mapUp',
   'radarSound', 'radarVoice', 'radarLook', 'routeVoice', 'routeTones', 'climbAlert', 'workoutAt', 'workoutSound', 'workoutGauge',
-  'stepStart', 'suggest', 'di2Jobs', 'lightSets', 'detailMonths',
+  'stepStart', 'suggest', 'di2Jobs', 'lightSets', 'detailMonths', 'autoLook', 'rainAlert',
 ] as const;
 
 export interface SetupFile { app: typeof SETUP_APP; schema: 1; device: string; deviceName: string; savedAt: string; setup: Partial<Settings> }

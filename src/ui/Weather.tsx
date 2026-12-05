@@ -13,13 +13,13 @@ const clock = (ms: number) => new Date(ms).toLocaleTimeString('en-US', { hour: '
 // ── The scene ──────────────────────────────────────────────────────────────
 
 const SKY: Record<Period, Record<'fair' | 'grey', [string, string]>> = {
-  dawn: { fair: ['#2c3f7a', '#f0a070'], grey: ['#4a4f63', '#9a8a86'] },
-  day: { fair: ['#2f6fd0', '#a8d0f2'], grey: ['#5c6879', '#9aa4b2'] },
-  dusk: { fair: ['#1d2a63', '#ef8a4c'], grey: ['#3a3c52', '#7d6c70'] },
-  night: { fair: ['#040a1a', '#0e2048'], grey: ['#0f141f', '#1e2533'] },
+  dawn: { fair: ['#3d5cb8', '#ffb07a'], grey: ['#5f6a90', '#c8aaa2'] },
+  day: { fair: ['#2a7cf0', '#b8e0ff'], grey: ['#6f88aa', '#bccadc'] },
+  dusk: { fair: ['#2a3596', '#ff9150'], grey: ['#4f5080', '#ac868a'] },
+  night: { fair: ['#081638', '#1c3e80'], grey: ['#1a253c', '#30405e'] },
 };
 const HILLS: Record<Period, [string, string, string]> = {
-  dawn: ['#3a5a4c', '#2c4a3e', '#1f3a30'], day: ['#3f7d4a', '#336b3e', '#265a31'], dusk: ['#2e3f45', '#233338', '#18262b'], night: ['#123a6b', '#0a2548', '#061630'],
+  dawn: ['#4f7c68', '#3d6856', '#2c5444'], day: ['#4fa65e', '#3f8d4e', '#2f763e'], dusk: ['#3f5c80', '#2f4a6a', '#213854'], night: ['#1a5096', '#10386c', '#08244c'],
 };
 
 function Cloud({ x, y, s, fill, opacity = 1 }: { x: number; y: number; s: number; fill: string; opacity?: number }) {
@@ -34,7 +34,7 @@ export function Sky({ period, sky, sunShare, moon, south }: { period: Period; sk
   const grey = sky === 'overcast' || sky === 'rain' || sky === 'snow' || sky === 'storm' || sky === 'fog';
   const [top, bottom] = SKY[period][grey ? 'grey' : 'fair'];
   const night = period === 'night';
-  const hills = grey && !night ? HILLS[period].map((c) => `color-mix(in srgb, ${c} 70%, #59606b)`) : HILLS[period];
+  const hills = grey && !night ? HILLS[period].map((c) => `color-mix(in srgb, ${c} 80%, #6b7686)`) : HILLS[period];
   const sh = Math.max(0, Math.min(1, sunShare ?? (period === 'dawn' ? 0.06 : period === 'dusk' ? 0.94 : 0.5)));
   const sx = 30 + 302 * sh, sy = 118 - 70 * Math.sin(Math.PI * sh);
   const cloudFill = night ? '#3a4766' : grey ? '#c9ced8' : '#ffffff';
@@ -118,7 +118,7 @@ export function WeatherTile({ open, fallback }: { open: () => void; fallback: st
   if (!w) {
     return (
       <button class="home-tile wide wx" onClick={open}>
-        <span class="today-cap" style={{ color: '#6fd6ef' }}>Weather</span>
+        <span class="today-cap wx-cap">Weather</span>
         <b>{fallback}</b>
         <small>{hub.weatherFault ? 'The forecast could not be had just now. It is asked for again shortly.' : 'The forecast comes when the phone has a connection and knows where it is.'}</small>
       </button>

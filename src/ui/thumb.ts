@@ -4,7 +4,7 @@
  */
 import maplibregl from 'maplibre-gl';
 import type { Route } from '../engine/route';
-import { mapStyle, type MapTheme } from '../map/style';
+import { mapStyle, type MapTheme, ROUTE_INK } from '../map/style';
 import { saveRoute } from '../store/db';
 
 const W = 240, H = 160, WAIT_MS = 12000;
@@ -26,8 +26,8 @@ export function routePicture(r: Route, theme: MapTheme): Promise<string | undefi
       const step = Math.max(1, Math.floor(r.lat.length / 300));
       const coords = r.lat.filter((_, i) => i % step === 0).map((la, j) => [r.lon[j * step], la]);
       m!.addSource('r', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: coords } } });
-      m!.addLayer({ id: 'r-edge', type: 'line', source: 'r', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': theme === 'day' ? '#ffffff' : '#04101f', 'line-width': 6 } });
-      m!.addLayer({ id: 'r', type: 'line', source: 'r', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#FF9636', 'line-width': 3 } });
+      m!.addLayer({ id: 'r-edge', type: 'line', source: 'r', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ROUTE_INK[theme].edge, 'line-width': 6 } });
+      m!.addLayer({ id: 'r', type: 'line', source: 'r', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ROUTE_INK[theme].route, 'line-width': 3 } });
       const b = new maplibregl.LngLatBounds();
       for (const c of coords) b.extend(c as [number, number]);
       m!.fitBounds(b, { padding: 18, animate: false });

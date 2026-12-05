@@ -13,7 +13,7 @@ const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => { if (m.type() === 'error' && !/tile\.openstreetmap|ERR_/.test(m.text())) errors.push(m.text()); });
-await page.addInitScript((t) => { if (!localStorage.getItem('antogoRideSettings')) localStorage.setItem('antogoRideSettings', JSON.stringify({ theme: t, ftp: 264, maxHr: 182, welcomed: true, setupDone: true })); }, theme);
+await page.addInitScript((t) => { if (!localStorage.getItem('antogoRideSettings')) localStorage.setItem('antogoRideSettings', JSON.stringify({ theme: t, autoLook: false, autoLookSet: true, ftp: 264, maxHr: 182, welcomed: true, setupDone: true })); }, theme);
 await page.goto('http://localhost:4179/?nosplash');
 const shot = async (name) => { await page.waitForTimeout(400); await page.screenshot({ path: `${out}/${theme}-${name}.png` }); };
 const hold = async (locator) => { const b = await locator.boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.waitForTimeout(1000); await page.mouse.up(); };

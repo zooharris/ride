@@ -164,7 +164,8 @@ public class RideNativePlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func weather(_ call: CAPPluginCall) {
         guard let lat = call.getDouble("lat"), let lon = call.getDouble("lon") else { call.reject("noLocation"); return }
         if #available(iOS 16.0, *) {
-            Task { await AntogoWeather.fetch(lat: lat, lon: lon, call: call) }
+            let brief = call.getBool("brief") ?? false
+            Task { await AntogoWeather.fetch(lat: lat, lon: lon, brief: brief, call: call) }
         } else {
             call.reject("unsupported")
         }
@@ -996,7 +997,8 @@ enum AntogoWeather {
     private static func mps(_ s: Measurement<UnitSpeed>) -> Double { s.converted(to: .metersPerSecond).value }
     private static func deg(_ a: Measurement<UnitAngle>) -> Double { a.converted(to: .degrees).value }
 
-    static func fetch(lat: Double, lon: Double, call: CAPPluginCall) async {
+    /// `brief` is for points ahead on a route: the forecast only, without the place name or Apple's credit.
+    static func fetch(lat: Double, lon: Double, brief: Bool, call: CAPPluginCall) async {
         let spot = CLLocation(latitude: lat, longitude: lon)
         do {
             let (now, hourly, daily) = try await WeatherService.shared.weather(for: spot, including: .current, .hourly, .daily)
@@ -1029,6 +1031,19 @@ enum AntogoWeather {
                 "hours": hours, "days": days,
             ]
             if let g = now.wind.gust, var n = out["now"] as? [String: Any] { n["gustMs"] = mps(g); out["now"] = n }
+            // The next hour minute by minute, asked for on its own: Apple offers it only in some countries, and when it
+            // is missing or fails, everything else still comes back and the pages fall back to the hourly forecast.
+            let minute: Forecast<MinuteWeather>? = try? await WeatherService.shared.weather(for: spot, including: .minute)
+            if let f = minute {
+                out["minutes"] = f.forecast.prefix(61).map { m -> [String: Any] in
+                    [
+                        "t": ms(m.date), "chance": m.precipitationChance,
+                        "mmh": m.precipitationIntensity.converted(to: .metersPerSecond).value * 3_600_000,
+                        "kind": m.precipitation.rawValue,
+                    ]
+                }
+            }
+            if brief { call.resolve(out); return }
             if let a = try? await WeatherService.shared.attribution {
                 out["service"] = a.serviceName
                 out["markDark"] = a.combinedMarkDarkURL.absoluteString

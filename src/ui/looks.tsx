@@ -31,7 +31,9 @@ export function Ring({ segs, share, colour }: { segs?: Segments; share?: number;
 const STEPS = [1, 2, 5, 10, 20, 25, 50, 100, 200, 500];
 
 /** A ruler that slides behind a fixed pointer, with the zones as a band beneath it. */
-export function Tape({ min, max, value, segs, colour, wide }: { min: number; max: number; value?: number; segs?: Segments; colour: string; wide: boolean }) {
+export function Tape({ min: lo, max: hi, value, segs, colour, wide }: { min: number; max: number; value?: number; segs?: Segments; colour: string; wide: boolean }) {
+  // A reading outside the scale widens the ruler to take it in, so the pointer always sits on a number.
+  const min = value != null && value < lo ? value - (hi - lo) * 0.1 : lo, max = value != null && value > hi ? value + (hi - lo) * 0.1 : hi;
   const W = wide ? 360 : 200;
   const window = (max - min) * (wide ? 0.5 : 0.36);
   const centre = value ?? (min + max) / 2;
@@ -55,7 +57,7 @@ export function Tape({ min, max, value, segs, colour, wide }: { min: number; max
       {ticks.filter((t) => t.big).map((t) => <text x={x(t.v)} y="12" text-anchor="middle" class="tape-label">{Math.round(t.v)}</text>)}
       {segs
         ? segs.map(([a, b, c]) => {
-          const x0 = Math.max(0, x(min + a * (max - min)) + 1), x1 = Math.min(W, x(min + b * (max - min)) - 1);
+          const x0 = Math.max(0, x(lo + a * (hi - lo)) + 1), x1 = Math.min(W, x(lo + b * (hi - lo)) - 1);
           return x1 > x0 ? <rect x={x0} y="44" width={x1 - x0} height="9" fill={c} /> : null;
         })
         : <rect x={Math.max(0, x(min))} y="44" width={Math.max(0, Math.min(W, x(centre)) - Math.max(0, x(min)))} height="9" fill={colour} />}

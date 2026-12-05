@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { clockText } from '../engine/fields';
 import { avgHr, avgPower, avgSpeed, type RideRecord } from '../engine/recorder';
-import { POWER_ZONE_NAMES, ZONE_COLOURS, powerZone } from '../engine/zones';
+import { POWER_ZONE_NAMES, powerZone, zoneColoursFor } from '../engine/zones';
 import { encodeFit, fitName } from '../export/fit';
 import { hub } from '../hub';
 import { native, toBase64 } from '../sources/native';
@@ -60,7 +60,7 @@ export function Summary({ ride, onDone, onDelete }: { ride: RideRecord; onDone: 
   const folder = hub.settings.folder;
   const u = hub.settings.units === 'imperial';
   const m = ride.summary, s = ride.samples;
-  const cols = hub.settings.theme === 'day' ? ZONE_COLOURS.light : ZONE_COLOURS.dark;
+  const cols = zoneColoursFor(hub.settings.theme);
   const dist = (v: number) => (u ? v / 1609.344 : v / 1000).toFixed(1);
   const spd = (v: number | undefined) => (v == null ? '––' : (v * (u ? 2.236936 : 3.6)).toFixed(1));
   const alt = (v: number) => Math.round(u ? v * 3.28084 : v).toLocaleString('en-US');

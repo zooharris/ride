@@ -4,7 +4,7 @@
  */
 import { useEffect, useState } from 'preact/hooks';
 import type { RideRecord } from '../engine/recorder';
-import { ZONE_COLOURS, powerZone } from '../engine/zones';
+import { powerZone, zoneColoursFor } from '../engine/zones';
 import { hub } from '../hub';
 import { listRides } from '../store/db';
 import { BroughtLine, Chips, ListHead, SearchBox, SwipeRow, bringFiles, whenWords } from './Lists';
@@ -15,7 +15,7 @@ type Filter = 'all' | 'month' | 'workout' | 'route';
 
 /** The ride's power as a row of small bars, each coloured by its zone. */
 function PowerBars({ r, n = 26 }: { r: RideRecord; n?: number }) {
-  const pw = r.samples.pw, per = Math.max(1, Math.floor(pw.length / n)), cols = hub.settings.theme === 'day' ? ZONE_COLOURS.light : ZONE_COLOURS.dark;
+  const pw = r.samples.pw, per = Math.max(1, Math.floor(pw.length / n)), cols = zoneColoursFor(hub.settings.theme);
   const bars: number[] = [];
   for (let i = 0; i + per <= pw.length && bars.length < n; i += per) { let s = 0, c = 0; for (let j = i; j < i + per; j++) if (!Number.isNaN(pw[j])) { s += pw[j]; c++; } bars.push(c ? s / c : NaN); }
   const top = Math.max(1, ...bars.filter((x) => !Number.isNaN(x)));

@@ -421,7 +421,7 @@ export function Profiles({ back }: { back: () => void }) {
 
 // ── Settings ────────────────────────────────────────────────────────────────
 
-const THEMES: Array<[Theme, string, string]> = [['night', 'Antogo Night', 'Deep navy'], ['day', 'Daylight', 'White, for direct sun'], ['black', 'Black', 'Deepest contrast']];
+const THEMES: Array<[Theme | 'auto', string, string]> = [['auto', 'Auto', 'Daylight by day, Night after dark'], ['night', 'Antogo Night', 'Bright blue'], ['day', 'Daylight', 'White, for direct sun'], ['black', 'Black', 'Deepest contrast'], ['red', 'Red night', 'For real darkness; kind to night vision']];
 
 const FINISHES: Array<[Finish, string, string]> = [['flat', 'Flat', 'Plain lines'], ['glow', 'Glow', 'The live part lit'], ['depth', 'Depth', 'Bevelled, with shadow']];
 const DIMS: Array<[0 | 15 | 30 | 60, string]> = [[0, 'Never'], [15, '15 s'], [30, '30 s'], [60, '1 min']];
@@ -479,7 +479,7 @@ export function SettingsScreen({ back, setup, part = 'settings' }: { back: () =>
         {two(s.brightness == null, (v) => hub.update({ brightness: v ? undefined : 0.8 }), 'Auto', 'Hold it at a level', 'Left to the iPhone', s.brightness != null ? `${Math.round(s.brightness * 100)}%` : undefined)}
         {s.brightness != null ? <label class="bright"><span class="sun small" /><input type="range" min="0.05" max="1" step="0.01" aria-label="Screen brightness" value={s.brightness} onInput={(e) => hub.update({ brightness: Number((e.target as HTMLInputElement).value) })} /><span class="sun" /></label> : null}
         <div class="cap pad"><span>Colours</span></div>
-        <div class="choice three">{THEMES.map(([t, name, hint]) => <button class={s.theme === t ? 'on' : ''} onClick={() => hub.update({ theme: t })}><b>{name}</b><small>{hint}</small></button>)}</div>
+        <div class="choice">{THEMES.map(([t, name, hint]) => <button class={(t === 'auto' ? s.autoLook : !s.autoLook && s.theme === t) ? 'on' : ''} onClick={() => hub.chooseLook(t)}><b>{name}</b><small>{hint}</small></button>)}</div>
         <div class="cap pad"><span>Dials and gauges</span></div>
         <div class="choice three">{FINISHES.map(([f, name, hint]) => <button class={s.finish === f ? 'on' : ''} onClick={() => hub.update({ finish: f })}><b>{name}</b><small>{hint}</small></button>)}</div>
         <div class="cap pad"><span>Staying awake</span></div>
@@ -494,6 +494,8 @@ export function SettingsScreen({ back, setup, part = 'settings' }: { back: () =>
         {two(s.routeVoice !== false, (v) => hub.update({ routeVoice: v }), 'Voice on', 'Voice off', 'Turns as they come (“In 600 feet, right onto Snickersville Turnpike”), the way to the start, off and back on the route')}
         {two(s.routeTones !== false, (v) => hub.update({ routeTones: v }), 'Tones on', 'Tones off', 'A tone before each turn, and two at the turn')}
         {two(s.climbAlert !== false, (v) => hub.update({ climbAlert: v }), 'Climbs called', 'Climbs not called', 'Before each named climb: its length and gradient')}
+        <div class="cap pad"><span>Weather</span></div>
+        {two(s.rainAlert !== false, (v) => hub.update({ rainAlert: v }), 'Rain called', 'Rain not called', 'Once, when rain is first expected within 15 minutes: a tone, the words, and the alert strip')}
         <div class="cap pad"><span>Radar</span></div>
         {two(s.radarSound, (v) => hub.update({ radarSound: v }), 'Tones on', 'Tones off', 'A soft tone when a vehicle is spotted, a firmer one as it closes, a rising one when the road is clear')}
         {two(!!s.radarVoice, (v) => hub.update({ radarVoice: v }), 'Voice on', 'Voice off', 'As a vehicle closes: “Car behind, six seconds”')}
@@ -541,7 +543,23 @@ const HELP: Array<[string, string[]]> = [
   ['Weather', [
     'The scene on Home follows the time of day and the weather where you are, with tonight\'s moon in its phase on a clear night. The line under the greeting says what the sky is doing.',
     'The Weather tile shows the next hours; swipe it for the next days. Tap it for the weather page: now, hour by hour with the chance of rain and the wind, and day by day.',
-    'The forecast comes from Apple\'s weather service, asked a few times an hour at most. With no connection, the last forecast is shown with its time.',
+    'The forecast comes from Apple\'s weather service, asked a few times an hour at most (every 10 minutes during a ride). With no connection, the last forecast is shown with its time.',
+    'Weather fields: choose them under Weather when you press and hold a field, or add the ready-made Weather page.',
+    'Wind: the white pointer in the middle is you, always riding up the screen; the arrow is the wind blowing at you. It says Headwind, Crosswind or Tailwind, and the color agrees: orange, yellow, green. It needs you moving to know which way you face, and holds the last direction while you stop.',
+    'The wind is the forecast for the area, hour by hour. It does not know about trees, hills or buildings sheltering you, so the wind you feel can be less, or gustier.',
+    'Weather ahead: rain or storms coming. Where Apple offers a minute-by-minute forecast (the US, the UK, Ireland, Australia and Japan when this was written) it says "Rain in 12 min"; elsewhere it uses the hourly forecast ("Rain likely this hour"). Storms are only ever from the hourly forecast.',
+    'On a route it also checks the forecast at the points you should reach in about 15 and 35 minutes, and adds how far ahead the rain is.',
+    'When rain is first expected within 15 minutes, a tone sounds, the words are spoken once and the alert strip shows it. Turn it off in Settings, Sound.',
+  ]],
+  ['Alerts during a ride', [
+    'One strip, under the top line, for everything worth a glance: a sensor lost, a sensor battery low, weak GPS, and rain coming. Amber means look when you can.',
+    'When several are waiting, the strip shows the most important and counts the rest. Tap it to see them all, and tap one to clear it. They also clear themselves when the cause is gone.',
+    'A car behind takes the whole page as before, and the strip steps aside until the road is clear. Off route keeps its own band, with the arrow back to the route.',
+  ]],
+  ['Looks', [
+    'Auto: Daylight from sunrise to sunset, Antogo Night after dark, from where you are. Choosing a look yourself turns Auto off. It never changes while a car is behind.',
+    'Antogo Night is a bright blue, Daylight white for direct sun, Black the deepest contrast.',
+    'Red night is deep red on black, for riding in real darkness: red light spares your night vision. Nothing on it is white or blue. Zones are told by their number, since every zone is a red, and a car behind shows as a red band (filled when it is closing) and a pulsing edge round the screen.',
   ]],
   ['Starting a ride', [
     'Tap Ride on Home. Your ride pages appear with live numbers; nothing is recorded until you press Start. Leave goes back to Home.',

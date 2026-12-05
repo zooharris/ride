@@ -25,18 +25,18 @@ export interface SplashLook {
 }
 
 export const SPLASH_LOOKS: Record<SplashKind, SplashLook> = {
-  dawn: { sky: ['#3a5da8', '#8c86c4', '#f0a8a4', '#ffd9a0'], glow: ['255,215,150', 0.8], hills: ['#6a6fa6', '#4f5690', '#3a4176', '#262c58'], stars: 0.2,
+  dawn: { sky: ['#3f66cc', '#9a8ce0', '#ffa0a8', '#ffd68c'], glow: ['255,210,140', 0.9], hills: ['#6f74b8', '#555ca2', '#40478a', '#2b3268'], stars: 0.2,
     track: 'rgba(255,255,255,.22)', halo: '255,200,150', ticks: '#fff3ea', greet: '#ffe9dc', word: '#ffd9b0', lightLogo: false },
-  day: { sky: ['#1f63c7', '#4e93e3', '#9cc9f2', '#e6f3ff'], glow: ['255,250,220', 0.45], hills: ['#4f86a8', '#3f7a5c', '#2f6447', '#1f4a34'], stars: 0,
+  day: { sky: ['#1a6ff0', '#47a0ff', '#9cd3ff', '#e8f6ff'], glow: ['255,250,215', 0.5], hills: ['#5a98c4', '#44a066', '#338553', '#22663c'], stars: 0,
     track: 'rgba(255,255,255,.35)', halo: '255,255,255', ticks: '#0b2a55', greet: '#0b2a55', word: '#08537a', lightLogo: true },
-  dusk: { sky: ['#0d1440', '#3b2a66', '#a3486a', '#ff8a4b'], glow: ['255,140,70', 0.8], hills: ['#2b2450', '#1f1a3e', '#16122e', '#0c0a1e'], stars: 0.55,
+  dusk: { sky: ['#1a2478', '#55369e', '#d4507c', '#ffa055'], glow: ['255,145,70', 0.95], hills: ['#3c3278', '#2e2764', '#221d50', '#17133c'], stars: 0.55,
     track: '#2a2a5a', halo: '255,150,90', ticks: '#e8c6d6', greet: '#e8c6d6', word: '#FF9636', lightLogo: false },
-  night: { sky: ['#020611', '#06122a', '#0b2147', '#123063'], glow: ['120,160,255', 0.18], hills: ['#0b2147', '#081a3a', '#06142e', '#030b1c'], stars: 1,
-    track: '#1e3358', halo: '25,198,232', ticks: '#9fb2d4', greet: '#9fb2d4', word: '#19C6E8', lightLogo: false },
-  wet: { sky: ['#3d4a5e', '#5b6a80', '#7f8ea3', '#a8b5c6'], glow: ['220,230,245', 0.25], hills: ['#4c5a66', '#3e4c57', '#303d47', '#222d36'], stars: 0,
+  night: { sky: ['#050c26', '#0b1e4c', '#133576', '#1d4a98'], glow: ['130,175,255', 0.3], hills: ['#14397a', '#0e2d64', '#0a2250', '#06183c'], stars: 1,
+    track: '#2a4470', halo: '25,198,232', ticks: '#b9c9e6', greet: '#c9d6ee', word: '#2fd8ff', lightLogo: false },
+  wet: { sky: ['#4a6896', '#6e8cba', '#9db6d8', '#c9d8ec'], glow: ['225,235,250', 0.35], hills: ['#4f7488', '#3f6276', '#305064', '#223e50'], stars: 0,
     track: 'rgba(255,255,255,.25)', halo: '220,235,255', ticks: '#eef3fa', greet: '#f4f7fc', word: '#9fe6ff', lightLogo: false },
-  wetNight: { sky: ['#0a0f1a', '#141c2b', '#1e2a3d', '#2a3850'], glow: ['150,170,210', 0.15], hills: ['#1a2433', '#141c28', '#0e141e', '#080c14'], stars: 0,
-    track: '#1e3358', halo: '150,190,230', ticks: '#9fb2d4', greet: '#9fb2d4', word: '#19C6E8', lightLogo: false },
+  wetNight: { sky: ['#0f1a36', '#1c2d54', '#2a426e', '#3a5888'], glow: ['150,180,230', 0.25], hills: ['#20385a', '#192e4e', '#122440', '#0b1a30'], stars: 0,
+    track: '#2a4470', halo: '150,190,230', ticks: '#b9c9e6', greet: '#c9d6ee', word: '#2fd8ff', lightLogo: false },
 };
 
 /** Motion: how often a clear night's splash has a shooting star (0 to 1). */

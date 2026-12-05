@@ -6,16 +6,20 @@
 
 export interface WxNow { t: number; cond: string; symbol: string; tempC: number; feelsC: number; windMs: number; windDeg: number; gustMs?: number; day: boolean; cloud: number; humidity: number }
 export interface WxHour { t: number; cond: string; symbol: string; tempC: number; windMs: number; windDeg: number; gustMs?: number; rain: number; day: boolean }
+/** One minute of Apple's next-hour rain forecast, where it is offered: the chance, and how hard (millimetres an hour). */
+export interface WxMinute { t: number; chance: number; mmh: number; kind?: string }
 export interface WxDay { t: number; cond: string; symbol: string; hiC: number; loC: number; rain: number; windMs: number; windDeg: number; rise?: number; set?: number }
 export interface Weather {
   at: number; lat: number; lon: number; place?: string;
   now: WxNow; hours: WxHour[]; days: WxDay[];
+  /** The next hour minute by minute, only where Apple offers it (the US, the UK, Ireland, Australia and Japan when written). */
+  minutes?: WxMinute[];
   /** Apple's credit, which must be shown with the forecast: its mark (for dark and light backgrounds) and its legal page. */
   service?: string; markDark?: string; markLight?: string; legal?: string;
 }
 
 /** How often the weather is asked for, and how old it may be before it is called out of date. */
-export const WX = { everyMin: 20, movedKm: 10, staleHours: 3 } as const;
+export const WX = { everyMin: 20, ridingEveryMin: 10, movedKm: 10, staleHours: 3 } as const;
 
 // ── The sky the weather makes ──────────────────────────────────────────────
 
@@ -108,9 +112,9 @@ export function windLine(w: Weather, imperial: boolean): string {
 }
 
 /** Whether to ask again: never asked, older than WX.everyMin, or the rider has moved WX.movedKm since. */
-export function wantsFresh(w: Weather | undefined, lat: number, lon: number, now = Date.now()): boolean {
+export function wantsFresh(w: Weather | undefined, lat: number, lon: number, now = Date.now(), riding = false): boolean {
   if (!w) return true;
-  if (now - w.at > WX.everyMin * 60e3) return true;
+  if (now - w.at > (riding ? WX.ridingEveryMin : WX.everyMin) * 60e3) return true;
   const k = Math.cos((lat * Math.PI) / 180), dx = (lon - w.lon) * 111.32 * k, dy = (lat - w.lat) * 110.57;
   return Math.hypot(dx, dy) > WX.movedKm;
 }

@@ -1,18 +1,47 @@
 /* Antogo Cockpit. Three grounds (Antogo Night, Daylight, Black), each with its own ink and zone colours. */
 :root, [data-theme='night'] {
-  --bg: #050b16; --panel: #0d1c36; --panel2: #12264a; --line: #1e3358; --ink: #ffffff; --mute: #9fb2d4;
+  --bg: #13285a; --panel: #1f3e7c; --panel2: #2a4c90; --line: #5378c4; --ink: #ffffff; --mute: #e4ecfb;
   --accent: #19C6E8; --blue: #3B8FFF; --go: #FF9636; --go-ink: #04101f; --hr: #FF8FA5; --good: #2EE6A6; --warn: #FFC53D; --bad: #FF8FA5;
-  --z1: #8a98b4; --z2: #3B8FFF; --z3: #2EE6A6; --z4: #FFC53D; --z5: #FF9636; --z6: #FF4D6A; --z7: #D17BFF;
+  --z1: #d3dcec; --z2: #3B8FFF; --z3: #2EE6A6; --z4: #FFC53D; --z5: #FF9636; --z6: #FF4D6A; --z7: #D17BFF;
   --fill-ink: #04101f; --map-filter: brightness(0.62) invert(1) contrast(3) hue-rotate(200deg) saturate(0.3) brightness(0.7);
   --shade: 0 1px 0 rgba(255,255,255,0.04) inset;
 }
 [data-theme='black'] {
-  --bg: #000000; --panel: #0a0a0c; --panel2: #16171b; --line: #3a3f4a; --ink: #ffffff; --mute: #b4bcc9; --accent: #33E1FF; --go: #FF9F1C;
+  --bg: #000000; --panel: #0a0a0c; --panel2: #16171b; --line: #5a6170; --ink: #ffffff; --mute: #eef1f5; --z1: #e4e8ee; --accent: #33E1FF; --go: #FF9F1C;
 }
+/* Red night (4 Dec): deep red on black for riding in real darkness. Nothing white, nothing blue: every color is a red,
+   and a red wash over the whole screen catches anything drawn in a fixed color, maps included. */
+[data-theme='red'] {
+  --bg: #000000; --panel: #140303; --panel2: #1f0505; --line: #5a1512; --ink: #ff4a3d; --mute: #b3332a; --accent: #ff4a3d; --blue: #d03b30; --go: #ff4a3d; --go-ink: #000000;
+  --hr: #ff4a3d; --good: #d03b30; --warn: #ff4a3d; --bad: #ff4a3d; --fill-ink: #000000; --map-filter: none; --shade: none;
+  --z1: #7a241d; --z2: #8f2a22; --z3: #a32e26; --z4: #b8342a; --z5: #d03b30; --z6: #ff4a3d; --z7: #ff7466;
+}
+html[data-theme='red'] body::after { content: ''; position: fixed; inset: 0; background: #ff4a3d; mix-blend-mode: multiply; pointer-events: none; z-index: 2147483647; }
+/* Radar in red night: color cannot warn, so the band and the screen's edge do. */
+html[data-theme='red'] body .screen.ride.m-spotted, html[data-theme='red'] body .screen.ride.m-closing, html[data-theme='red'] body .screen.ride.m-passing, html[data-theme='red'] body .screen.ride.m-clear { background: #000; animation: none; }
+[data-theme='red'] .ride.m-spotted .topline { border: 3px solid #ff4a3d; border-radius: 16px; padding: 0 10px; }
+[data-theme='red'] .ride.m-closing .topline, [data-theme='red'] .ride.m-passing .topline { background: #ff4a3d; color: #000; border-radius: 16px; padding: 0 10px; border: 3px solid #ff4a3d; }
+[data-theme='red'] .ride.m-closing .fuse-scale, [data-theme='red'] .ride.m-passing .fuse-scale { color: #000; }
+[data-theme='red'] .ride.m-spotted .fuse-scale { color: #ff4a3d; }
+[data-theme='red'] .fuse-track .burn { background: #ff4a3d; box-shadow: none; }
+[data-theme='red'] .ride.m-closing .fuse-track .burn, [data-theme='red'] .ride.m-passing .fuse-track .burn { background: #000; }
+[data-theme='red'] .fuse-track .spark { background: #ff4a3d; }
+[data-theme='red'] .ride.m-closing .fuse-track .spark { background: #000; }
+[data-theme='red'] .ride.m-closing::after, [data-theme='red'] .ride.m-passing::after { content: ''; position: fixed; inset: 0; border: 7px solid #ff4a3d; border-radius: 44px; pointer-events: none; z-index: 50; }
+[data-theme='red'] .ride.m-closing::after { animation: red-edge .5s ease-in-out infinite alternate; }
+[data-theme='red'] .ride.m-passing::after { animation: red-flash .6s ease-out 1 forwards; }
+@keyframes red-edge { from { opacity: .25; } to { opacity: 1; } }
+@keyframes red-flash { 0% { opacity: 1; border-width: 14px; } 100% { opacity: 0; border-width: 7px; } }
+/* Every zone is a red here, so numbers are always the brightest red; the zone is named in the label. */
+[data-theme='red'] .num.zoned { color: var(--ink); }
+[data-theme='red'] .topline.tall { height: 96px; }
+[data-theme='red'] .ride.m-spotted .tile, [data-theme='red'] .ride.m-closing .tile, [data-theme='red'] .ride.m-passing .tile { background: var(--panel); }
+@media (prefers-reduced-motion: reduce) { [data-theme='red'] .ride.m-closing::after { animation: none; } }
+
 [data-theme='day'] {
-  --bg: #ffffff; --panel: #f1f4f9; --panel2: #e4e9f1; --line: #c5cedd; --ink: #06142b; --mute: #3c4a63;
+  --bg: #ffffff; --panel: #eef2f8; --panel2: #dfe6f0; --line: #8fa2bf; --ink: #000814; --mute: #1b2740;
   --accent: #00708a; --blue: #0575F6; --go: #0575F6; --go-ink: #ffffff; --hr: #c2183f; --good: #0a8f5f; --warn: #8a5d00; --bad: #c2183f;
-  --z1: #6b7689; --z2: #0575F6; --z3: #0a8f5f; --z4: #b57a00; --z5: #d95f00; --z6: #c2183f; --z7: #8a2fc9;
+  --z1: #3e4757; --z2: #0057d8; --z3: #007a4d; --z4: #8f6100; --z5: #c04f00; --z6: #b3002d; --z7: #7a1fc0;
   --fill-ink: #ffffff; --map-filter: none; --shade: none;
 }
 
@@ -260,15 +289,15 @@ select { -webkit-appearance: none; appearance: none; background-image: linear-gr
 .help-line { color: var(--ink) !important; font-size: 14px !important; line-height: 1.5 !important; opacity: 0.86; }
 
 /* Antogo Night: a fine drafting grid, and a faint tint of the zone the rider is in. */
-[data-theme='night'] .screen { background-image: linear-gradient(rgba(120,160,255,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(120,160,255,.05) 1px, transparent 1px); background-size: 26px 26px; }
+[data-theme='night'] .screen { background-image: none; }
 [data-theme='night'] .screen.ride { background-image: radial-gradient(75% 36% at 50% 24%, color-mix(in srgb, var(--glow, transparent) 20%, transparent), transparent 72%), linear-gradient(rgba(120,160,255,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(120,160,255,.05) 1px, transparent 1px); background-size: auto, 26px 26px, 26px 26px; }
-[data-theme='night'] .tile, [data-theme='night'] .card { background: #0a1630; border-color: #1b2f55; box-shadow: inset 0 1px 0 rgba(255,255,255,.06); }
+[data-theme='night'] .tile, [data-theme='night'] .card { background: #1f3e7c; border-color: #5a80cc; box-shadow: none; }
 
 /* Black: the Obsidian look. No boxes, only hairlines; plain tight numerals; colour only where it means something. */
 [data-theme='black'] { --dw: 0.68; }
 [data-theme='black'] .num, [data-theme='black'] .big, [data-theme='black'] .mid, [data-theme='black'] .reading { font-family: 'Inter Variable', Inter, sans-serif; font-weight: 600; letter-spacing: -0.045em; }
-[data-theme='black'] .tile:not(.filled):not(.map) { background: none; border: 0; border-top: 1px solid #23272e; border-radius: 0; box-shadow: none; padding-left: 4px; padding-right: 4px; }
-[data-theme='black'] .cell + .cell .tile:not(.filled):not(.map) { border-left: 1px solid #23272e; padding-left: 12px; }
+[data-theme='black'] .tile:not(.filled):not(.map) { background: none; border: 0; border-top: 1px solid #4a505c; border-radius: 0; box-shadow: none; padding-left: 4px; padding-right: 4px; }
+[data-theme='black'] .cell + .cell .tile:not(.filled):not(.map) { border-left: 1px solid #4a505c; padding-left: 12px; }
 [data-theme='black'] .row, [data-theme='black'] .page { gap: 0; }
 [data-theme='black'] .strip-page { padding: 0 14px; }
 [data-theme='black'] .btn { border-radius: 12px; }
@@ -351,8 +380,9 @@ input.bad { border-color: var(--bad); }
 .fin-flat .num.glow { text-shadow: none; }
 .fin-flat .ring-svg [filter] { display: none; }
 .fin-depth .ring-svg, .fin-depth .dial-svg { filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.55)); }
-[data-theme='night'] .tile.fin-depth:not(.filled) { background: linear-gradient(180deg, #10224a 0%, #0a1630 34%, #071027 100%); box-shadow: inset 0 1px 0 rgba(255,255,255,.13), inset 0 -3px 8px rgba(0,0,0,.45), 0 3px 8px rgba(0,0,0,.45); }
-[data-theme='day'] .tile.fin-depth:not(.filled) { background: linear-gradient(180deg, #ffffff 0%, #f1f4f9 40%, #e2e8f1 100%); box-shadow: inset 0 1px 0 #fff, 0 2px 5px rgba(6, 20, 43, 0.18); }
+[data-theme='night'] .tile.fin-depth:not(.filled) { background: #1f3e7c; box-shadow: none; }
+[data-theme='day'] .tile.fin-depth:not(.filled) { background: #eef2f8; box-shadow: none; }
+[data-theme='day'] .tile, [data-theme='day'] .card { border-width: 1.5px; border-color: #8fa2bf; }
 
 /* ── the ride screen's panels ── */
 .screen.ride { background-color: var(--bg); color: var(--ink); position: relative; }
@@ -995,3 +1025,62 @@ button.turn-band { font: inherit; }
 .ride-bar::after { content: ''; position: absolute; top: 0; bottom: 0; left: -40%; width: 35%; pointer-events: none; background: linear-gradient(100deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, .38), rgba(255, 255, 255, 0)); transform: skewX(-18deg); animation: bar-sheen 7s ease-in-out 1.5s infinite; }
 @keyframes bar-sheen { 0% { left: -40%; } 18% { left: 120%; } 100% { left: 120%; } }
 @media (prefers-reduced-motion: reduce) { .sky *, .home-tiles > *, .ride-bar::after { animation: none !important; } .ride-bar::after { display: none; } }
+
+/* ── Weather fields (4 Dec, night): the wind as the rider feels it, and the weather ahead ─────────────────
+   Readable without color: the arrow's direction, the word and the number carry them; color only confirms. */
+:root, [data-theme='night'] { --wx-head: #FF9636; --wx-cross: #FFE04D; --wx-tail: #2EE6A6; --wx-edge: #0b1830; --wx-face: rgba(10, 24, 52, .45); --wx-me: #ffffff; --wx-rain: #19C6E8; --wx-storm: #FF5A5F; --wx-dry: #2EE6A6; }
+[data-theme='black'] { --wx-edge: #000000; --wx-face: #0a0a0c; }
+[data-theme='day'] { --wx-edge: #0b1830; --wx-face: #ffffff; --wx-me: #000814; --wx-rain: #0057d8; --wx-storm: #b3002d; --wx-dry: #007a4d; }
+[data-theme='red'] { --wx-head: #ff4a3d; --wx-cross: #ff4a3d; --wx-tail: #ff4a3d; --wx-edge: #000000; --wx-face: #000000; --wx-me: #ff4a3d; --wx-rain: #ff4a3d; --wx-storm: #ff4a3d; --wx-dry: #b3332a; }
+.tile.wind-field { display: flex; flex-direction: column; gap: 2px; container-type: size; }
+.wf-body { flex: 1; min-height: 0; display: flex; align-items: center; gap: 10px; }
+.wx-dial { height: min(96cqh, 54cqw); aspect-ratio: 1; flex-shrink: 0; overflow: visible; }
+.wx-face { fill: var(--wx-face); stroke: var(--line); stroke-width: 1.5; }
+.wx-tick { stroke: var(--mute); }
+.wx-me { fill: var(--wx-me); stroke: var(--wx-edge); }
+.wx-edge { stroke: var(--wx-edge); fill: var(--wx-edge); }
+.wx-arrow.head .wx-shaft { stroke: var(--wx-head); } .wx-arrow.head .wx-head { fill: var(--wx-head); }
+.wx-arrow.cross .wx-shaft { stroke: var(--wx-cross); } .wx-arrow.cross .wx-head { fill: var(--wx-cross); }
+.wx-arrow.tail .wx-shaft { stroke: var(--wx-tail); } .wx-arrow.tail .wx-head { fill: var(--wx-tail); }
+[data-theme='day'] .wx-face { stroke: var(--wx-edge); stroke-width: 2.5; } [data-theme='day'] .wx-tick { stroke: var(--wx-edge); }
+.wf-side { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.wf-n { font-size: min(52cqh, calc(40cqw / (var(--ch) * 0.535))); line-height: .9; }
+.wind-field.plain .wf-side { align-items: flex-start; }
+.wind-field.plain .wf-n { font-size: min(56cqh, calc(80cqw / (var(--ch) * 0.535))); }
+.wf-word { font-size: 17px; font-weight: 800; letter-spacing: .05em; }
+.wf-word.head { color: var(--wx-head); } .wf-word.cross { color: var(--wx-cross); } .wf-word.tail { color: var(--wx-tail); }
+[data-theme='day'] .wf-word.head, [data-theme='day'] .wf-word.cross, [data-theme='day'] .wf-word.tail { color: #0b1830; border: 2px solid #0b1830; border-radius: 9px; padding: 1px 8px; }
+[data-theme='day'] .wf-word.head { background: var(--wx-head); } [data-theme='day'] .wf-word.cross { background: var(--wx-cross); } [data-theme='day'] .wf-word.tail { background: var(--wx-tail); }
+.wf-sub { font-size: 13px; font-weight: 600; color: var(--mute); text-align: right; }
+.wind-field.compact .wf-word { font-size: 13px; }
+.tile.wx-ahead { display: flex; flex-direction: column; gap: 2px; container-type: size; }
+.wa-body { flex: 1; min-height: 0; display: flex; align-items: center; gap: 12px; }
+.wa-icon { height: min(60cqh, 22cqw); aspect-ratio: 1; flex-shrink: 0; fill: none; stroke: var(--wx-rain); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.wx-ahead.storm .wa-icon { stroke: var(--wx-storm); } .wx-ahead.dry .wa-icon { stroke: var(--wx-dry); } .wx-ahead.none .wa-icon { stroke: var(--mute); }
+.wa-words { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.wa-words b { font-size: min(34cqh, 9cqw, 30px); font-weight: 800; line-height: 1.05; color: var(--wx-rain); }
+.wx-ahead.storm .wa-words b { color: var(--wx-storm); } .wx-ahead.dry .wa-words b { color: var(--wx-dry); } .wx-ahead.none .wa-words b { color: var(--mute); }
+.wa-words span { font-size: 14px; font-weight: 600; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ── The alert strip (4 Dec, night): one band, one look for every alert ──────────────────────────────── */
+:root, [data-theme='night'], [data-theme='black'] { --as-amber: #FFC53D; --as-amber-bg: #5a400a; --as-red: #FF5A5F; --as-red-bg: #5a1016; --as-ink: #ffffff; }
+[data-theme='day'] { --as-amber: #0b1830; --as-amber-bg: #FFC400; --as-red: #0b1830; --as-red-bg: #ff6b6b; --as-ink: #0b1830; }
+[data-theme='red'] { --as-amber: #ff4a3d; --as-amber-bg: #000000; --as-red: #000000; --as-red-bg: #ff4a3d; --as-ink: #ff4a3d; }
+.alert-strip { flex-shrink: 0; margin: 0 12px; border-radius: 14px; border: 2px solid var(--as-amber); background: repeating-linear-gradient(135deg, var(--as-amber-bg) 0 14px, color-mix(in srgb, var(--as-amber-bg) 82%, #000) 14px 28px); color: var(--as-amber); overflow: hidden; }
+.alert-strip.red { border-color: var(--as-red); background: var(--as-red-bg); color: var(--as-red); }
+.alert-strip button { display: block; width: 100%; border: 0; background: none; color: inherit; padding: 0; text-align: left; font: inherit; }
+.as-item { border-top: 1px solid color-mix(in srgb, currentColor 35%, transparent) !important; }
+.as-row { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 4px 12px; }
+.as-icon { width: 28px; height: 28px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.as-words { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.as-words b { font-size: 17px; font-weight: 800; letter-spacing: .08em; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.as-words span { font-size: 13.5px; font-weight: 600; color: var(--as-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.as-more { font-size: 13px; font-weight: 700; color: var(--as-ink); flex-shrink: 0; }
+
+/* Daylight (4 Dec, night): the light accent labels on Home are deepened so they read on white in the sun. */
+.wx-cap { color: #6fd6ef; }
+[data-theme='day'] .wx-cap { color: #00708a; }
+[data-theme='day'] .today-cap { color: color-mix(in srgb, var(--tc, var(--mute)) 40%, #1b2740); }
+[data-theme='red'] .wx-cap, [data-theme='red'] .today-cap { color: var(--mute); }
+/* A filled field keeps its own fill and ink while a car is behind. */
+.ride.m-spotted .tile.filled, .ride.m-closing .tile.filled, .ride.m-passing .tile.filled { background: var(--z); }

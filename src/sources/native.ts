@@ -41,7 +41,7 @@ export interface RideNative {
   /** Files another app handed to Antogo Cockpit ("Open in Antogo Cockpit"), each once: name and bytes as base64. */
   openedFiles(): Promise<{ files: Array<{ name: string; data: string }> }>;
   /** Apple's weather service where the rider is (see src/weather.ts for the shape). */
-  weather(o: { lat: number; lon: number }): Promise<unknown>;
+  weather(o: { lat: number; lon: number; brief?: boolean }): Promise<unknown>;
   /** Apple Music: what is playing, the controls, the volume, playlists. */
   musicState(): Promise<MusicState>;
   musicAllow(): Promise<{ allowed: string }>;

@@ -54,6 +54,10 @@ export interface Live {
   dist: number; lapDist: number; movSecs: number; elapsed: number; lapSecs: number; lapN: number;
   alt?: number; asc: number; desc: number; grade?: number; vam?: number;
   heading?: number; kcal?: number; gpsAcc?: number; lat?: number; lon?: number;
+  /** From the kept forecast, filled in by the hub: temperature and feels-like (Celsius), wind and gusts (metres a second),
+   *  where the wind comes from against the way the rider faces (degrees, negative from the left), how much of it is against
+   *  the rider (metres a second, negative when it helps), and the chance of rain this hour (0 to 1). */
+  wxTempC?: number; wxFeelsC?: number; wxWindMs?: number; wxGustMs?: number; wxRel?: number; wxHeadMs?: number; wxRain?: number;
 }
 
 const RECENT = 300;

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { BIKE_COMPUTER_NAME } from '../appName';
+import { BIKE_COMPUTER_NAME, isBikeComputer } from '../appName';
 import { folderState } from '../data/folderSync';
 import { sendToComputer, sentNow, unsend } from '../data/marks';
 import { stepSoon } from '../data/inStep';
@@ -8,11 +8,12 @@ import { toast } from './Toast';
 
 /**
  * A workout put on the bike computer's list without a day on the calendar (3 Dec 2026). The list travels through the
- * rider's folder, so the button is there only on a device kept in step through one.
+ * rider's folder. The button is there only when this device is kept in step through a folder AND a copy of the bike
+ * computer has joined that same folder (5 Dec 2026, Todd's rule): a rider without the bike computer never sees it.
  */
 export function SendToComputer({ workoutId, name }: { workoutId: string; name: string }) {
   const [state, setState] = useState<{ joined: boolean; on: boolean } | null>(null);
-  const load = () => { void Promise.all([folderState(), sentNow()]).then(([f, s]) => setState({ joined: !!f.joined, on: s.some((x) => x.id === workoutId) })).catch(() => setState(null)); };
+  const load = () => { void Promise.all([folderState(), sentNow()]).then(([f, s]) => setState({ joined: !!f.joined && !!f.devices?.some((d) => isBikeComputer(d.id)), on: s.some((x) => x.id === workoutId) })).catch(() => setState(null)); };
   useEffect(load, [workoutId]);
   if (!state?.joined) return null;
   const flip = async () => {

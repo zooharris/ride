@@ -16,7 +16,7 @@ export const WHATS_NEW: NewsEntry[] = [
       { title: 'Deleting an activity travels', text: 'An activity you delete on one device now goes from your other devices kept in step, and stays gone: it is not taken in again from the folder or from a connected service. If a round would remove more than a few things from a device, it stops and asks first. Adding the activity\'s file again with Add files brings it back everywhere.' },
       { title: 'Fixed: deleted activities coming back through the folder', text: 'A device could hold the file of an activity that had since been deleted, and this morning\'s build put such files in the folder, so the activity returned on other devices. A device now puts only the files of activities it still has. To clear one that came back, delete it once, on any device.' },
       { title: 'The activities line in Settings stays put', text: 'It says "Up to date" when there is nothing to move, and keeps what last moved, with how many were new to this device and how many it already had.' },
-      { title: 'Send a workout to the bike computer', text: `On a ride's page, on a device kept in step through a folder: Send to ${BIKE_COMPUTER_NAME} puts the workout on the bike computer's list without placing it on a day.` },
+      { title: 'Send a workout to the bike computer', text: `On a ride's page, when your folder also holds ${BIKE_COMPUTER_NAME}: Send to ${BIKE_COMPUTER_NAME} puts the workout on the bike computer's list without placing it on a day.` },
     ],
   },
   {

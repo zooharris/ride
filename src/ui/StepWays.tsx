@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { APP_SHORT_NAME, BIKE_COMPUTER_NAME } from '../appName';
+import { APP_SHORT_NAME } from '../appName';
 import { downloadBackup } from '../data/backup';
 import { getSetting } from '../data/db';
 import { DEVICE_NAME, deviceName, deviceVia, onDeviceSync, type DeviceSyncState, type DeviceVia } from '../data/devicesync';
@@ -158,7 +158,7 @@ export function StepWays({ connected, credentials, onChanged, children }: { conn
 
       {open === 'note' && eff !== 'note' && connected && (
         <div class="panel" style="margin-bottom:12px">
-          <p class="small" style="margin:0 0 8px"><b>Through Intervals.icu, the earlier way.</b> {APP_SHORT_NAME} keeps a private saved copy in your own Intervals.icu account. It carries your plan, calendar, settings and corrections only: never your rides or their files, and it cannot serve {BIKE_COMPUTER_NAME}. A folder carries more and needs no account anywhere. This way is kept for now and will be removed.</p>
+          <p class="small" style="margin:0 0 8px"><b>Through Intervals.icu, the earlier way.</b> {APP_SHORT_NAME} keeps a private saved copy in your own Intervals.icu account. It carries your plan, calendar, settings and corrections only: never your rides or their files. A folder carries more and needs no account anywhere. This way is kept for now and will be removed.</p>
           <button class="btn sm" onClick={toNote} disabled={busy}>Use Intervals.icu on this device</button> <button class="btn sm quiet" onClick={() => setShow(null)} disabled={busy}>Leave it as it is</button>
         </div>
       )}

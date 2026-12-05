@@ -1095,7 +1095,7 @@ export class Hub {
   sensors(): SensorState[] {
     return this.settings.sensors.map((s) => {
       const d = this.decoders.get(s.id);
-      const now = [...new Set<string>([...(d ? d.kinds : []), ...(this.offers.get(s.id) ?? []).filter((k) => k === 'radar'), ...(this.lights.has(s.id) ? ['light'] : [])])];
+      const now = [...new Set<string>([...(d ? d.kinds : []), ...(this.offers.get(s.id) ?? []).filter((k) => k === 'radar' || k === 'di2'), ...(this.lights.has(s.id) ? ['light'] : []), ...(this.di2s.has(s.id) || (s.kinds ?? []).includes('di2') ? ['di2'] : [])])];
       return { id: s.id, name: s.name, title: s.label || s.name || 'Device', place: s.place, connected: this.linked.has(s.id), kinds: now.length ? now : s.kinds ?? [], battery: this.batteries.get(s.id), ...(this.linked.has(s.id) ? d?.last : {}) };
     });
   }

@@ -236,7 +236,7 @@ export function Devices({ back, only }: { back: () => void; only?: 'sensors' | '
         <BluetoothNotes />
         {only === 'lights' ? <SetsRow edit={() => setAt({ on: 'sets' })} /> : null}
         {group(only === 'lights' ? 'Your lights' : 'Your sensors', mine)}
-        {only === 'sensors' ? <Di2Card has={mine.some((s) => s.kinds.includes('di2'))} /> : null}
+        {only === 'sensors' ? <Di2Card has={!!hub.di2Heard || mine.some((s) => s.kinds.includes('di2'))} /> : null}
         {mine.length ? null : <div class="card"><div class="strong">{only === 'lights' ? 'No lights yet' : 'No sensors yet'}</div><div class="mute">{only === 'lights' ? 'Add your Bluetooth lights. Each connects by itself from then on.' : 'Add your power meter, heart rate strap, speed or cadence sensor, or a rear radar. Each connects by itself from then on.'}</div></div>}
         <div class="grow" />
         <button class="btn dashed" onClick={() => setAt({ on: 'add' })}>+ Add a {only === 'lights' ? 'light' : 'sensor or radar'}</button>
@@ -250,7 +250,7 @@ export function Devices({ back, only }: { back: () => void; only?: 'sensors' | '
       <SetsRow edit={() => setAt({ on: 'sets' })} />
       {group('Sensors', sensors)}
       {group('Radar and lights', others)}
-      <Di2Card has={sensors.some((s) => s.kinds.includes('di2'))} />
+      <Di2Card has={!!hub.di2Heard || sensors.some((s) => s.kinds.includes('di2'))} />
       {all.length ? null : <div class="card"><div class="strong">No devices yet</div><div class="mute">Add your power meter, heart rate strap, radar or lights. Each connects by itself from then on.</div></div>}
       <div class="grow" />
       <button class="btn dashed" onClick={() => setAt({ on: 'add' })}>+ Add a device</button>

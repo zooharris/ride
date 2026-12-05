@@ -87,9 +87,23 @@ test('a folder is chosen, checked, backed up first, and this device is in step t
   // The activities line is always there, and says so when nothing is left to move.
   await expect((await section(page))).toContainText('Your activities.');
   await expect((await section(page))).toContainText('Up to date.');
-  // A workout sent to the bike computer without a day on the calendar: on its list, in this device's file, and off again.
+  // A workout sent to the bike computer without a day on the calendar. With no bike computer in the folder there is
+  // no button at all (Todd's rule, 5 Dec 2026): a rider without Antogo Cockpit never sees it.
   await go(page, '#/library');
   const href = await page.locator('a[href^="#/workout/"]').first().getAttribute('href');
+  await go(page, href!);
+  await expect(page.getByRole('heading').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Send to Antogo/ })).toHaveCount(0);
+  // A copy of the bike computer joins the folder: after the next round, the button is there.
+  await page.evaluate(async () => {
+    const root = await navigator.storage.getDirectory();
+    const dir = await (await root.getDirectoryHandle('Antogo')).getDirectoryHandle('devices');
+    const f = await (await dir.getFileHandle('Cockpit-ab12.json', { create: true })).createWritable();
+    await f.write(JSON.stringify({ app: 'Antogo Cycling', schema: 2, exportedAt: new Date().toISOString(), device: 'Cockpit-ab12', deviceName: 'Antogo Cockpit on iPhone', settings: [], workouts: [], planned: [], tombstones: [], sent: [], ridesRemoved: [] }));
+    await f.close();
+  });
+  await (await section(page)).getByRole('button', { name: 'Sync now' }).click();
+  await expect((await section(page))).toContainText('Antogo Cockpit on iPhone');
   await go(page, href!);
   const send = page.getByRole('button', { name: /^Send to Antogo/ });
   await send.click();
@@ -107,7 +121,8 @@ test('a folder is chosen, checked, backed up first, and this device is in step t
   await again.getByRole('radio', { name: 'Off' }).click();
   await again.getByRole('button', { name: 'Switch off on this device' }).click();
   await expect(again).toContainText('now stands alone, with everything it holds');
-  expect((await files(page)).filter((f) => f.startsWith('devices/'))).toHaveLength(1);
+  // Its own file stays where it is, beside the bike computer's.
+  expect((await files(page)).filter((f) => f.startsWith('devices/') && !f.includes('Cockpit-'))).toHaveLength(1);
   expect(s.problems).toEqual([]);
 });
 

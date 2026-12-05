@@ -115,10 +115,10 @@ export function drawerKey(): string | undefined {
 }
 
 /**
- * The climb drawer: as a climb is called it comes over the page in view, tall for ten seconds, then small; a swipe
- * down puts it away for that climb, a tap opens the Climb page (when the profile has one).
+ * The climb drawer: as a climb is called it comes over the page in view, tall for ten seconds, then small; a tap or a
+ * swipe puts it away for that climb.
  */
-export function ClimbDrawer({ settings, open }: { settings: Settings; open?: () => void }) {
+export function ClimbDrawer({ settings }: { settings: Settings }) {
   const [, tick] = useState(0);
   const key = drawerKey();
   const start = useRef<number | undefined>();
@@ -130,7 +130,9 @@ export function ClimbDrawer({ settings, open }: { settings: Settings; open?: () 
   const away = () => { dismissed.add(key); tick((n) => n + 1); };
   const touch = {
     onTouchStart: (e: TouchEvent) => { e.stopPropagation(); start.current = e.touches[0]?.clientY; },
-    onTouchEnd: (e: TouchEvent) => { e.stopPropagation(); const y = e.changedTouches[0]?.clientY; if (start.current != null && y != null && y - start.current > 40) away(); else open?.(); start.current = undefined; },
+    // A tap or a swipe puts it away for this climb (Todd, 5 Dec, 12:05).
+    onTouchEnd: (e: TouchEvent) => { e.stopPropagation(); start.current = undefined; away(); },
+    onClick: away,
   };
   if (now.kind === 'top' && hub.climbTop) {
     const res = hub.climbTop.r;

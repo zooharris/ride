@@ -164,7 +164,7 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
           </div>
         ); })}
       </div>
-      <div class="cd-anchor">{drawer ? <ClimbDrawer settings={settings} open={climbAt >= 0 ? () => go(climbAt) : undefined} /> : null}</div>
+      <div class="cd-anchor">{drawer ? <ClimbDrawer settings={settings} /> : null}</div>
       {(() => {
         // With a route, the next turn has its own line under the pages wherever the page in view has no map. Its place
         // is kept for the whole ride, so no field moves when a turn comes near; it lights up when the turn does.

@@ -41,6 +41,11 @@ export interface SyncDoc {
   ridesRemoved?: RideGone[];
   /** Workouts sent to the bike computer without a day on the calendar (3 Dec 2026). Absent before then. */
   sent?: Sent[];
+  /**
+   * This device's read of the last few days (5 Dec 2026), for the bike computer's suggestion on a day with nothing
+   * planned. Written by each device for itself; never combined into another device.
+   */
+  dayReads?: unknown[];
   /** Present on schema-1 (backup-only) notes written by older builds. */
   sync?: unknown[];
 }
@@ -57,6 +62,8 @@ export const LOCAL_ONLY = new Set(['powerCurve', 'lastAutoBackup', 'lastBackup',
   'deviceChoice', 'connectOfferDone',
   // 3 Dec 2026: these two travel as lists of their own, combined entry by entry, never as one setting over another.
   RIDES_REMOVED, SENT,
+  // 5 Dec 2026: each device's own read of the day, in its own file only.
+  'dayReads',
   // 25 Nov 2026: after a backup file is restored here, a saved copy from other devices is asked about at once.
   'devicesAsk',
   // What's new is shown once on each device.
@@ -196,6 +203,7 @@ export async function localDoc(opts: { withSecrets?: boolean } = {}): Promise<Sy
     tombstones: (await db.tombstones.toArray()).filter((t) => t.at >= cutoff),
     ridesRemoved: await ridesRemoved(),
     sent: await sentAll(),
+    dayReads: (await getSetting<unknown[] | null>('dayReads', null)) ?? [],
   };
 }
 

@@ -3,7 +3,7 @@ import { DEVICE_CHOICE, DEVICE_VIA, MOVED, deviceId, deviceName, deviceVia, sync
 import { forgetFolder, heldFolder } from './folder/hold';
 import type { FolderStore } from './folder/store';
 import { folderRound, leaveFolder, type FolderState } from './folderSync';
-import { forgetRides, ridesPump } from './folderRides';
+import { forgetRides, ridesProgress, ridesPump } from './folderRides';
 import { wellnessPass } from './folderWellness';
 import type { IntervalsCredentials } from '../sync/intervals';
 
@@ -12,11 +12,18 @@ import type { IntervalsCredentials } from '../sync/intervals';
  * through the note in Intervals.icu, or not at all. Everything that used to call the note's round calls this, so a
  * rider with no Intervals.icu connection is kept in step through a folder all the same.
  */
+/**
+ * Work done just before this device writes its file in the folder (5 Dec 2026: the day's read). Handed over at the
+ * app's start, since what it needs lives above this file.
+ */
+let beforeRound: () => Promise<void> = async () => undefined;
+export function setBeforeRound(fn: () => Promise<void>): void { beforeRound = fn; }
+
 export async function keepInStep(c: IntervalsCredentials | null | undefined): Promise<void> {
   const via = await deviceVia();
   if (via === 'folder') {
     const store = await heldFolder();
-    if (store) { const s = await folderRound(store); afterRound(store, s); }
+    if (store) { await beforeRound().catch(() => undefined); const s = await folderRound(store); afterRound(store, s); }
     return;
   }
   if (via === 'note' && c) await syncDevices(c);
@@ -29,8 +36,13 @@ export async function keepInStep(c: IntervalsCredentials | null | undefined): Pr
 export function afterRound(store: FolderStore, s: FolderState | undefined): void {
   if (!s?.joined || s.fault || s.waiting || s.held) return;
   void (async () => {
-    try { const w = await wellnessPass(store); if (w.filled) tellDeviceSync(); } catch { /* tried again at the next round */ }
+    let arrived = false;
+    try { const w = await wellnessPass(store); if (w.filled) { arrived = true; tellDeviceSync(); } } catch { /* tried again at the next round */ }
     await ridesPump(store, tellDeviceSync);
+    // Rides or wellness days that arrived change how the day is judged: the read is worked out again and written.
+    if (arrived || ridesProgress().taken > 0) {
+      try { await beforeRound(); await folderRound(store); } catch { /* written at the next round */ }
+    }
   })();
 }
 

@@ -1,3 +1,5 @@
+import { setBeforeRound } from './data/inStep';
+import { refreshDayReads } from './ui/dayReads';
 import { setAppKind } from './data/devicesync';
 import { render } from 'preact';
 import { registerSW } from 'virtual:pwa-register';
@@ -50,4 +52,6 @@ if (appKind() === 'ios') setTimeout(() => { void import('./tourIos').then((m) =>
 // The installed app shows its own list for choosing a Bluetooth device, over whatever screen asked for one.
 watchSides();
 setAppKind(appKind);
+// The day's read is worked out before each round through the folder, so the bike computer can read it (5 Dec 2026).
+setBeforeRound(refreshDayReads);
 render(<><App />{appBluetooth.can() && <BluetoothChooser />}<DevicesQuestion /><WhatsNewSheet /><AskHost /></>, document.getElementById('app')!);

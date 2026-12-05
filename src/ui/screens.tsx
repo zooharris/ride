@@ -135,7 +135,7 @@ export function Home({ go, look, recovered, onRecovered }: { go: Go; look: (l: L
         <button class="home-tile" onClick={() => go('routes')}>{routes[0] ? <RouteLine r={routes[0]} /> : ic('M5 19c3-6 6 2 9-4s4-6 5-9', '#FF9636', 40)}<b>Routes</b><small>{routes.length ? `${routes.length} on this phone` : 'Add a route file'}</small></button>
         <button class="home-tile" onClick={() => go('workouts')}>{firstWk ? <div class="tile-art"><WorkoutBars workout={firstWk} height={40} /></div> : ic('M4 18V9M9 18V5M14 18v-7M19 18V8', '#FFC53D', 40)}<b>Workouts</b><small>{onPhone ? `${onPhone} on this phone` : s.folder ? 'None planned' : 'From Antogo'}</small></button>
         <button class="home-tile" onClick={() => go('history')}>{ic('M3 12h4l3-7 4 14 3-7h4', '#2EE6A6', 40)}<b>Activities</b><small>{last ? `${dateText(last.start).split(',')[0]} · ${(u ? last.summary.dist / 1609.344 : last.summary.dist / 1000).toFixed(1)} ${u ? 'mi' : 'km'} · ${clockText(last.summary.movSecs)}` : 'Your rides appear here'}</small></button>
-        <WeatherTile open={() => go('weather')} fallback={light} words={sceneWords(hub.weather, scene, u, light)} light={sun ? light : undefined} />
+        <WeatherTile open={() => go('weather')} fallback={light} words={sceneWords(hub.weather, scene, u, light)} />
         <button class="home-tile" onClick={() => go('menu')}>{ic('M4 7h16M4 12h16M4 17h16', '#c9d6ee', 34)}<b>Menu</b></button>
       </div>
       <div class="ride-bar-space" />

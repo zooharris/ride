@@ -176,7 +176,7 @@ export function WxIcon({ cond, day = true, size = 26 }: { cond: string; day?: bo
 // ── Home's Weather tile ────────────────────────────────────────────────────
 
 /** Hour by hour, swipe for day by day; tap for the weather page. Shows the last forecast with its time when it is old. */
-export function WeatherTile({ open, fallback, words, light }: { open: () => void; fallback: string; words?: string; light?: string }) {
+export function WeatherTile({ open, fallback, words }: { open: () => void; fallback: string; words?: string }) {
   const w = hub.weather, imperial = hub.settings.units === 'imperial';
   const [pane, setPane] = useState(0);
   const row = useRef<HTMLDivElement>(null);
@@ -194,13 +194,13 @@ export function WeatherTile({ open, fallback, words, light }: { open: () => void
   const days = w.days.slice(0, 7);
   return (
     <div class="home-tile wide wx" role="button" tabIndex={0} onClick={open} onKeyDown={(e) => { if (e.key === 'Enter') open(); }}>
-      <div class="wx-head"><span class="today-cap" style={{ color: '#6fd6ef' }}>Weather · {pane === 0 ? 'hour by hour' : 'day by day'}{old ? ` · as of ${clock(w.at)}` : ''}</span><span class="swiper-dots wx-dots"><i class={pane === 0 ? 'on' : ''} /><i class={pane === 1 ? 'on' : ''} /></span></div>
-      {words ? <div class="wx-now">{words}</div> : null}
+      <div class="wx-head"><span class="today-cap" style={{ color: '#6fd6ef' }}>Weather{pane === 1 ? ' · days' : ''}{old ? ` · as of ${clock(w.at)}` : ''}</span><span class="swiper-dots wx-dots"><i class={pane === 0 ? 'on' : ''} /><i class={pane === 1 ? 'on' : ''} /></span></div>
+      {words ? <div class="wx-sky">{words}</div> : null}
       <div class="wx-panes" ref={row} onScroll={() => { const el = row.current; if (el && el.clientWidth) setPane(Math.round(el.scrollLeft / el.clientWidth)); }}>
         <div class="wx-pane">{hours.map((h, i) => <div class="wx-col"><span>{i === 0 ? 'Now' : hourText(h.t)}</span><WxIcon cond={h.cond} day={h.day} /><b>{degText(i === 0 ? w.now.tempC : h.tempC, imperial)}</b></div>)}</div>
         <div class="wx-pane">{days.map((d, i) => <div class="wx-col"><span>{i === 0 ? 'Today' : new Date(d.t).toLocaleDateString('en-US', { weekday: 'short' })}</span><WxIcon cond={d.cond} /><b>{degText(d.hiC, imperial)}</b><em>{degText(d.loC, imperial)}</em></div>)}</div>
       </div>
-      <small>{windLine(w, imperial)}{light ? ` · ${light}` : ''}</small>
+      <small>{windLine(w, imperial)}</small>
     </div>
   );
 }

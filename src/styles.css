@@ -704,7 +704,7 @@ input.bare { border: 0; background: none; padding: 0; min-height: 26px; font-wei
 /* ── Home, 4 Dec: the scene, today, the tiles, and the Ride bar at the foot ── */
 .home-top { gap: 12px; justify-content: flex-start; }
 .home-top .home-date { margin-left: auto; white-space: nowrap; font-size: 13px; font-weight: 600; color: var(--mute); }
-.hero-card.scene { height: min(236px, 28dvh); min-height: 176px; border: 0; box-shadow: 0 8px 22px rgba(0, 0, 0, .3); }
+.screen.home > .hero-card.scene { flex: 1 1 0; height: auto; min-height: 120px; max-height: 190px; border: 0; box-shadow: 0 8px 22px rgba(0, 0, 0, .3); }
 .swiper { position: relative; }
 .swiper-row { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 10px; scrollbar-width: none; }
 .swiper-row::-webkit-scrollbar { display: none; }
@@ -904,7 +904,7 @@ html body .screen.ride.m-clear { background-size: auto; animation: clearsweep 2s
 /* a clear day: navy words with a light glow, as on board 142 */
 .hero-card.scene .hero-words.day:not(.grey) h1 { color: #06204a; text-shadow: 0 0 2px rgba(255, 255, 255, .9), 0 0 10px rgba(255, 255, 255, .8); }
 .hero-card.scene .hero-words.day:not(.grey) p { color: #0b2d63; text-shadow: 0 0 2px rgba(255, 255, 255, .9), 0 0 10px rgba(255, 255, 255, .8); }
-.wx-now { font-size: 16px; font-weight: 700; }
+.wx-sky { font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .home-tile.wx { align-items: stretch; text-align: left; gap: 6px; cursor: pointer; }
 .wx-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .wx-dots { position: static; }
@@ -1113,3 +1113,19 @@ button.turn-band { font: inherit; }
 .profile-tab { display: flex; flex-direction: column; gap: 10px; }
 .pt-pages { display: flex; flex-wrap: wrap; gap: 6px; }
 .pt-note { font-size: 13px; color: var(--mute); line-height: 1.4; }
+
+/* Home fits the screen with no scrolling (Todd, 5 Dec): the scene gives way first, then the tiles tighten on shorter phones. */
+.screen.home .home-tile { min-height: 104px; }
+.screen.home .home-tile .tile-icon { height: 36px; }
+@media (max-height: 780px) {
+  .screen.home { gap: 8px; }
+  .screen.home > .hero-card.scene { min-height: 100px; }
+  .screen.home .home-tile { min-height: 90px; padding: 10px 12px; }
+  .screen.home .home-tile .tile-icon { height: 28px; }
+  .screen.home .today-card { gap: 5px; padding: 9px 12px; }
+}
+@media (max-height: 680px) {
+  .screen.home > .hero-card.scene { min-height: 84px; }
+  .screen.home .home-tile small { display: none; }
+  .screen.home .home-tile { min-height: 76px; }
+}

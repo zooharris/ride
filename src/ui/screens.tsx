@@ -1,5 +1,6 @@
 /** The screens around the ride: home, sensors, the list of pages and the page editor, past rides, and settings. */
 import { Sky, WeatherTile, sceneOf, sceneWords } from './Weather';
+import { homeLine } from '../engine/homeLine';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { clockText, field, looksFor } from '../engine/fields';
 import { sunTimes } from '../engine/sun';
@@ -88,6 +89,7 @@ export function Home({ go, look, recovered, onRecovered }: { go: Go; look: (l: L
   const open = planned.filter((c) => c.status !== 'completed');
   const by = (b: 'power' | 'hr') => (b === 'power' ? 'by power' : 'by heart rate');
   let todayTile: preact.ComponentChildren = null;
+  let shownReason: string | undefined;
   if (open.length) {
     todayTile = <Swiper colour="#FFB877">{open.map((c, i) => <TodayCard cap={`Today · from Antogo${open.length > 1 ? ` · ${i + 1} of ${open.length}` : ''}`} title={c.workout.name} w={c.workout} by={by(c.basis)} onOpen={() => look({ workout: c.workout, basis: c.basis, plannedId: c.id, when: 'planned for today in Antogo' })} />)}</Swiper>;
   } else if (planned.length) {
@@ -96,8 +98,12 @@ export function Home({ go, look, recovered, onRecovered }: { go: Go; look: (l: L
     const cards = suggestToday({ day, rides, near: sh?.near ?? [], dayReads: sh?.dayReads ?? [], onPhone: [...(sh?.sent ?? []), ...(sh?.coming ?? []).filter((c) => c.date > day)], ftp: s.ftp, hasFolder: !!s.folder });
     const colour = (c: SuggestCard) => (c.words ? '#C77DFF' : c.who === 'antogo' ? '#6fd6ef' : c.who === 'phone' ? '#2EE6A6' : '#FFC53D');
     const capOf = (c: SuggestCard) => (c.who === 'phone' ? 'On your phone · fits today' : `Suggested today · by ${c.who === 'antogo' ? 'Antogo' : 'Cockpit'}${c.asOf ? ` · as of ${new Date(`${c.asOf}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long' })}` : ''}`);
+    shownReason = cards[0]?.reason;
     if (cards.length) todayTile = <Swiper colour={colour(cards[0])}>{cards.map((c) => <TodayCard cap={capOf(c)} title={c.title} w={c.words ? undefined : c.workout} by={by(c.basis)} reason={c.reason} onOpen={c.workout && !c.words ? () => look({ workout: c.workout!, basis: c.basis, when: c.who === 'phone' ? 'on your phone' : `suggested by ${c.who === 'antogo' ? 'Antogo' : 'Cockpit'}` }) : undefined} />)}</Swiper>;
   }
+
+  // The line under the greeting: Antogo's read of today, the plan, the forecast, then your own rides (homeLine).
+  const message = homeLine({ day, now: now.getTime(), dayReads: sh?.dayReads ?? [], planned: open[0] ? { name: open[0].workout.name, minutes: Math.round(workoutSeconds(open[0].workout.blocks) / 60) || undefined } : undefined, weather: hub.weather, rideStarts: rides.map((r) => r.start), suggestionReason: shownReason });
 
   // The tiles, each with its own drawing.
   const onPhone = (sh?.sent?.length ?? 0) + (sh?.coming?.filter((c) => c.status !== 'completed').length ?? 0);
@@ -121,15 +127,15 @@ export function Home({ go, look, recovered, onRecovered }: { go: Go; look: (l: L
         </div>
       ) : null}
       <div class="hero-card scene">
-        <Sky period={scene.period} sky={scene.sky} sunShare={scene.sunShare} moon={scene.moon} south={(l.lat ?? hub.weather?.lat ?? 1) < 0} />
-        <div class={`hero-words ${scene.period}${scene.sky !== 'clear' && scene.sky !== 'partly' ? ' grey' : ''}`}><h1>{greeting}</h1><p>{sceneWords(hub.weather, scene, u, light)}</p></div>
+        <Sky period={scene.period} sky={scene.sky} sunShare={scene.sunShare} nightShare={scene.nightShare} moon={scene.moon} south={(l.lat ?? hub.weather?.lat ?? 1) < 0} windMs={scene.windMs} windDeg={scene.windDeg} />
+        <div class={`hero-words ${scene.period}${scene.sky !== 'clear' && scene.sky !== 'partly' ? ' grey' : ''}`}><h1>{greeting}</h1><p>{message}</p></div>
       </div>
       {todayTile}
       <div class="home-tiles">
         <button class="home-tile" onClick={() => go('routes')}>{routes[0] ? <RouteLine r={routes[0]} /> : ic('M5 19c3-6 6 2 9-4s4-6 5-9', '#FF9636', 40)}<b>Routes</b><small>{routes.length ? `${routes.length} on this phone` : 'Add a route file'}</small></button>
         <button class="home-tile" onClick={() => go('workouts')}>{firstWk ? <div class="tile-art"><WorkoutBars workout={firstWk} height={40} /></div> : ic('M4 18V9M9 18V5M14 18v-7M19 18V8', '#FFC53D', 40)}<b>Workouts</b><small>{onPhone ? `${onPhone} on this phone` : s.folder ? 'None planned' : 'From Antogo'}</small></button>
         <button class="home-tile" onClick={() => go('history')}>{ic('M3 12h4l3-7 4 14 3-7h4', '#2EE6A6', 40)}<b>Activities</b><small>{last ? `${dateText(last.start).split(',')[0]} · ${(u ? last.summary.dist / 1609.344 : last.summary.dist / 1000).toFixed(1)} ${u ? 'mi' : 'km'} · ${clockText(last.summary.movSecs)}` : 'Your rides appear here'}</small></button>
-        <WeatherTile open={() => go('weather')} fallback={light} />
+        <WeatherTile open={() => go('weather')} fallback={light} words={sceneWords(hub.weather, scene, u, light)} light={sun ? light : undefined} />
         <button class="home-tile" onClick={() => go('menu')}>{ic('M4 7h16M4 12h16M4 17h16', '#c9d6ee', 34)}<b>Menu</b></button>
       </div>
       <div class="ride-bar-space" />
@@ -541,7 +547,7 @@ const HELP: Array<[string, string[]]> = [
     'Each channel can do one job for a press, a hold, and a double press: next or previous page, play or pause, next or previous song, or lap. Under Menu, Sensors, the Di2 card shows each press as the phone hears it.',
   ]],
   ['Weather', [
-    'The scene on Home follows the time of day and the weather where you are, with tonight\'s moon in its phase on a clear night. The line under the greeting says what the sky is doing.',
+    'The scene on Home follows the time of day and the weather where you are, with tonight\'s moon in its phase on a clear night. The colors stay bright at every hour and in every weather, and the scene is always quietly alive: clouds move with the real wind, and the sun and moon sit where they are in the sky. Reduce Motion, in the iPhone\'s settings, stills it. The line under the greeting is Antogo\'s read of your day when Antogo has one; otherwise today\'s planned ride, a word from the forecast, or your own week of rides. What the sky is doing now is at the top of the Weather tile.',
     'The Weather tile shows the next hours; swipe it for the next days. Tap it for the weather page: now, hour by hour with the chance of rain and the wind, and day by day.',
     'The forecast comes from Apple\'s weather service, asked a few times an hour at most (every 10 minutes during a ride). With no connection, the last forecast is shown with its time.',
     'Weather fields: choose them under Weather when you press and hold a field, or add the ready-made Weather page.',

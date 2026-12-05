@@ -12,61 +12,120 @@ const clock = (ms: number) => new Date(ms).toLocaleTimeString('en-US', { hour: '
 
 // ── The scene ──────────────────────────────────────────────────────────────
 
-const SKY: Record<Period, Record<'fair' | 'grey', [string, string]>> = {
-  dawn: { fair: ['#3d5cb8', '#ffb07a'], grey: ['#5f6a90', '#c8aaa2'] },
-  day: { fair: ['#2a7cf0', '#b8e0ff'], grey: ['#6f88aa', '#bccadc'] },
-  dusk: { fair: ['#2a3596', '#ff9150'], grey: ['#4f5080', '#ac868a'] },
-  night: { fair: ['#081638', '#1c3e80'], grey: ['#1a253c', '#30405e'] },
+/** Vivid at every hour and in every weather (5 Dec, boards 141 to 146): four-stop skies and three hills for each look. */
+type Look = 'dawn' | 'day' | 'rain' | 'dusk' | 'night' | 'wetnight';
+const LOOKS: Record<Look, { sky: [string, string, string, string]; hills: [string, string, string]; glow: string }> = {
+  dawn: { sky: ['#2d5ce0', '#9a62e0', '#ff6f9c', '#ffc75e'], hills: ['#6a4fd0', '#4f3fb4', '#382f98'], glow: '255,200,120' },
+  day: { sky: ['#0066ff', '#2e9bff', '#7fd0ff', '#d6f1ff'], hills: ['#38c86a', '#22a855', '#148a42'], glow: '255,255,220' },
+  rain: { sky: ['#2f63d8', '#4f86e8', '#86b2f2', '#bcd6fa'], hills: ['#2fae7a', '#20926a', '#147a58'], glow: '220,235,255' },
+  dusk: { sky: ['#2632c4', '#7a34d6', '#ff4f8e', '#ffa244'], hills: ['#4a34b0', '#38279a', '#271c80'], glow: '255,150,80' },
+  night: { sky: ['#08217a', '#1440b0', '#2266e0', '#3a86ff'], hills: ['#1c5ad8', '#1448b8', '#0c3696'], glow: '120,180,255' },
+  wetnight: { sky: ['#12307e', '#22489e', '#3664c0', '#4a7ad6'], hills: ['#1e5aa8', '#16498e', '#0e3874'], glow: '150,190,255' },
 };
-const HILLS: Record<Period, [string, string, string]> = {
-  dawn: ['#4f7c68', '#3d6856', '#2c5444'], day: ['#4fa65e', '#3f8d4e', '#2f763e'], dusk: ['#3f5c80', '#2f4a6a', '#213854'], night: ['#1a5096', '#10386c', '#08244c'],
+/** The scene's own timings and limits, in one place. */
+export const SCENE = {
+  /** The sun and moon ride an arc kept below the words: highest point and horizon, in the drawing's units. */
+  arcTop: 100, arcLow: 152,
+  /** Clouds cross the tile in this many seconds in still air, and no faster than the quickest, in a strong wind. */
+  cloudCalmSecs: 240, cloudFastSecs: 45, cloudFastMs: 12,
 };
+/** Which look the scene wears: grey weather keeps its colour, as the rain looks by day and after dark. */
+export function lookOf(period: Period, sky: SkyKind): Look {
+  const grey = sky === 'overcast' || sky === 'rain' || sky === 'snow' || sky === 'storm' || sky === 'fog';
+  if (period === 'night') return grey ? 'wetnight' : 'night';
+  if (period === 'day') return grey ? 'rain' : 'day';
+  return period;
+}
 
-function Cloud({ x, y, s, fill, opacity = 1 }: { x: number; y: number; s: number; fill: string; opacity?: number }) {
-  return <g transform={`translate(${x} ${y}) scale(${s})`} opacity={opacity}><ellipse cx="0" cy="8" rx="30" ry="11" fill={fill} /><circle cx="-11" cy="2" r="12" fill={fill} /><circle cx="6" cy="-3" r="15" fill={fill} /><circle cx="20" cy="4" r="10" fill={fill} /></g>;
+function Cloud({ x, y, s, fill }: { x: number; y: number; s: number; fill: string }) {
+  return <g transform={`translate(${x} ${y}) scale(${s})`} fill={fill}><ellipse cx="0" cy="0" rx="34" ry="14" /><ellipse cx="-16" cy="-8" rx="18" ry="14" /><ellipse cx="10" cy="-14" rx="22" ry="18" /><ellipse cx="30" cy="-4" rx="16" ry="11" /></g>;
+}
+
+// The road the little rider follows, and points along it for the ride across (worked out once).
+const ROAD = 'M-20 214 C60 200 120 206 180 190 S300 168 390 176';
+const ROAD_KEYS = (() => {
+  const seg = (p: number[][], t: number) => { const u = 1 - t; return [0, 1].map((k) => u * u * u * p[0][k] + 3 * u * u * t * p[1][k] + 3 * u * t * t * p[2][k] + t * t * t * p[3][k]); };
+  const a = [[-20, 214], [60, 200], [120, 206], [180, 190]], b = [[180, 190], [240, 174], [300, 168], [390, 176]];
+  const pts: number[][] = [];
+  for (let i = 0; i <= 10; i++) pts.push(seg(a, i / 10));
+  for (let i = 1; i <= 10; i++) pts.push(seg(b, i / 10));
+  const frames = pts.map((q, i) => {
+    const n = pts[Math.min(i + 1, pts.length - 1)], pv = pts[Math.max(i - 1, 0)];
+    const ang = (Math.atan2(n[1] - pv[1], n[0] - pv[0]) * 180) / Math.PI;
+    return `${((i / (pts.length - 1)) * 55).toFixed(2)}% { transform: translate(${q[0].toFixed(1)}px, ${q[1].toFixed(1)}px) rotate(${ang.toFixed(1)}deg); }`;
+  });
+  const end = pts[pts.length - 1];
+  return `@keyframes sky-ride { ${frames.join(' ')} 100% { transform: translate(${end[0]}px, ${end[1]}px); } }`;
+})();
+
+function Rider() {
+  return (
+    <g class="sky-rider">
+      <g fill="none" stroke="#111d3a" stroke-width="1.6" stroke-linecap="round"><circle cx="-6" cy="0" r="4.2" /><circle cx="7" cy="0" r="4.2" /><path d="M-6 0 L0 -6 L7 0 M0 -6 L-2 -10 M0 -6 L5 -7" /><path d="M-1 -10 L3 -15" stroke-width="2.4" /></g>
+      <circle cx="4" cy="-17" r="2" fill="#111d3a" />
+    </g>
+  );
 }
 
 /**
- * Home's scene: the sky of the time of day and the weather now, the sun along its arc by day, and at night under a
- * clear or partly cloudy sky the stars and tonight's moon in its phase. With no weather yet, the time of day alone.
+ * Home's scene: the time of day and the weather now, always in clear, vivid colour. It is always quietly alive: a band
+ * of light drifts across, the sky breathes, stars twinkle, and a small rider rides the road now and then. Clouds move
+ * with the real wind; the sun and the moon sit where they are in the sky; birds at dawn, mist in fog, and now and then
+ * a shooting star on a clear night. Everything stays clear of the words. Reduce Motion stills it.
  */
-export function Sky({ period, sky, sunShare, moon, south }: { period: Period; sky: SkyKind; sunShare?: number; moon?: number; south?: boolean }) {
-  const grey = sky === 'overcast' || sky === 'rain' || sky === 'snow' || sky === 'storm' || sky === 'fog';
-  const [top, bottom] = SKY[period][grey ? 'grey' : 'fair'];
+export function Sky({ period, sky, sunShare, nightShare, moon, south, windMs, windDeg }: { period: Period; sky: SkyKind; sunShare?: number; nightShare?: number; moon?: number; south?: boolean; windMs?: number; windDeg?: number }) {
+  const look = lookOf(period, sky), L = LOOKS[look];
+  const grey = look === 'rain' || look === 'wetnight' || ((period === 'dawn' || period === 'dusk') && sky !== 'clear' && sky !== 'partly');
   const night = period === 'night';
-  const hills = grey && !night ? HILLS[period].map((c) => `color-mix(in srgb, ${c} 80%, #6b7686)`) : HILLS[period];
-  const sh = Math.max(0, Math.min(1, sunShare ?? (period === 'dawn' ? 0.06 : period === 'dusk' ? 0.94 : 0.5)));
-  const sx = 30 + 302 * sh, sy = 118 - 70 * Math.sin(Math.PI * sh);
-  const cloudFill = night ? '#3a4766' : grey ? '#c9ced8' : '#ffffff';
-  const stars = [[24, 20], [64, 54], [98, 14], [140, 40], [176, 18], [214, 60], [248, 26], [300, 16], [330, 46], [352, 22], [120, 72], [196, 84]];
+  const arc = (share: number | undefined, fallback: number) => {
+    const sh = Math.max(0, Math.min(1, share ?? fallback));
+    const x = 30 + 302 * sh, y = SCENE.arcLow - (SCENE.arcLow - SCENE.arcTop) * Math.sin(Math.PI * sh);
+    return south ? [362 - x, y] : [x, y];
+  };
+  const [sx, sy] = arc(sunShare, period === 'dawn' ? 0.06 : period === 'dusk' ? 0.94 : 0.5);
+  const [mx, my] = arc(nightShare, 0.5);
+  // Clouds: their colour, how many, and which way and how fast the wind carries them (wind is named for where it comes from).
+  const cloudFill = night ? 'rgba(190,210,245,.7)' : 'rgba(255,255,255,.9)';
+  const clouds: [number, number, number][] = sky === 'partly' ? [[90, 118, 0.9], [232, 104, 0.6]] : grey && sky !== 'fog' ? [[70, 116, 1.1], [300, 108, 1.3], [190, 126, 0.9]] : sky === 'clear' && !night ? [[250, 112, 0.5]] : [];
+  const ms = windMs ?? 2, east = windDeg == null ? 1 : -Math.sin((windDeg * Math.PI) / 180);
+  const secs = Math.round(SCENE.cloudCalmSecs - (SCENE.cloudCalmSecs - SCENE.cloudFastSecs) * Math.min(1, ms / SCENE.cloudFastMs));
+  const stars: [number, number, number][] = [[32, 26, 1.3], [70, 58, 0.9], [118, 20, 1], [160, 48, 0.8], [206, 30, 1.2], [250, 62, 0.9], [292, 22, 1], [334, 52, 1.3], [354, 18, 0.8], [140, 80, 0.7]];
+  const starCount = night && !grey ? 10 : (period === 'dawn' || period === 'dusk') && !grey ? 4 : 0;
+  const [a, b, c, d] = L.sky, [h1, h2, h3] = L.hills;
   return (
-    <svg class="sky" viewBox="0 0 362 236" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <svg class="sky" viewBox="0 0 362 236" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <style>{ROAD_KEYS}{`.sky-clouds { animation-duration: ${secs}s; animation-direction: ${east >= 0 ? 'normal' : 'reverse'}; }`}</style>
       <defs>
-        <linearGradient id="sky-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color={top} /><stop offset="1" stop-color={bottom} /></linearGradient>
-        <radialGradient id="sun-g" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFF4D6" /><stop offset=".4" stop-color="#FFE38A" stop-opacity=".9" /><stop offset="1" stop-color="#FFE38A" stop-opacity="0" /></radialGradient>
-        <radialGradient id="moon-glow" cx=".5" cy=".5" r=".5"><stop offset=".55" stop-color="#cfdcff" stop-opacity=".25" /><stop offset="1" stop-color="#cfdcff" stop-opacity="0" /></radialGradient>
+        <linearGradient id="sky-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color={a} /><stop offset=".45" stop-color={b} /><stop offset=".8" stop-color={c} /><stop offset="1" stop-color={d} /></linearGradient>
+        <radialGradient id="sky-glow" cx=".5" cy="1" r=".75"><stop offset="0" stop-color={`rgb(${L.glow})`} stop-opacity=".7" /><stop offset=".6" stop-color={`rgb(${L.glow})`} stop-opacity=".15" /><stop offset="1" stop-color={`rgb(${L.glow})`} stop-opacity="0" /></radialGradient>
+        <linearGradient id="sky-shine" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0" /><stop offset=".5" stop-color="#fff" stop-opacity=".22" /><stop offset="1" stop-color="#fff" stop-opacity="0" /></linearGradient>
       </defs>
-      <rect width="362" height="180" fill="url(#sky-g)" />
-      {night && !grey ? <g class="sky-stars">{stars.map(([x, y], i) => <circle cx={x} cy={y} r={i % 3 ? 1 : 1.6} fill="#fff" opacity={i % 2 ? 0.55 : 0.85} />)}</g> : null}
-      {!night && !grey ? <g><circle class="sky-sunglow" cx={sx} cy={sy} r="34" fill="url(#sun-g)" style={{ transformOrigin: `${sx}px ${sy}px` }} /><circle cx={sx} cy={sy} r="13" fill="#FFF1C4" /></g> : null}
-      {!night && grey && sky !== 'fog' ? <circle cx={sx} cy={sy} r="13" fill="#fff" opacity=".18" /> : null}
+      <rect width="362" height="236" fill={a} />
+      <rect class="sky-breath" width="362" height="236" fill="url(#sky-g)" />
+      {starCount ? <g class="sky-stars" fill="#fff">{stars.slice(0, starCount).map(([x, y, r]) => <circle cx={x} cy={y} r={r} opacity={night ? 0.9 : 0.55} />)}</g> : null}
+      {night && sky === 'clear' ? <path class="sky-shoot" d="M250 70 L300 92" stroke="#fff" stroke-width="1.6" stroke-linecap="round" /> : null}
+      {!night && !grey ? <g><circle class="sky-sunglow" cx={sx} cy={sy} r="46" fill="rgba(255,250,210,.3)" style={{ transformOrigin: `${sx}px ${sy}px` }} /><circle cx={sx} cy={sy} r="17" fill="#fff6c8" /></g> : null}
+      {!night && grey && sky !== 'fog' ? <circle cx={sx} cy={sy} r="17" fill="#fff" opacity=".35" /> : null}
       {night && !grey && moon != null ? (
-        <g transform={south ? 'translate(572 0) scale(-1 1)' : undefined}>
-          <circle cx="286" cy="48" r="26" fill="url(#moon-glow)" />
-          <circle cx="286" cy="48" r="14" fill="#1b2744" />
-          <path d={moonPath(moon, 286, 48, 14)} fill="#e8eeff" />
+        <g transform={south ? `translate(${2 * mx} 0) scale(-1 1)` : undefined}>
+          <circle cx={mx} cy={my} r="40" fill="rgba(220,235,255,.14)" />
+          <circle cx={mx} cy={my} r="15" fill={b} />
+          <path d={moonPath(moon, mx, my, 15)} fill="#fff6d8" />
         </g>
       ) : null}
-      {sky === 'partly' ? <g class="sky-drift">{[<Cloud x={212} y={82} s={1} fill={cloudFill} opacity={night ? 0.8 : 0.95} />, <Cloud x={322} y={98} s={0.7} fill={cloudFill} opacity={night ? 0.7 : 0.9} />]}</g> : null}
-      {sky === 'overcast' || sky === 'rain' || sky === 'snow' || sky === 'storm' ? <g class="sky-drift">{[<Cloud x={110} y={24} s={0.9} fill={cloudFill} opacity={0.45} />, <Cloud x={236} y={70} s={1.3} fill={cloudFill} opacity={0.85} />, <Cloud x={328} y={52} s={1.5} fill={cloudFill} opacity={0.9} />]}</g> : null}
-      {sky === 'rain' || sky === 'storm' ? <g class="sky-rain" stroke={night ? '#8fa6d6' : '#e6edf7'} stroke-width="2" stroke-linecap="round" opacity=".75">{Array.from({ length: 22 }, (_, i) => { const x = 10 + i * 16.5, y = 88 + (i % 3) * 12; return <line x1={x} y1={y} x2={x - 6} y2={y + 18} />; })}</g> : null}
-      {sky === 'storm' ? <path d="M200 66 L188 96 H200 L192 122 L216 86 H204 L212 66Z" fill="#FFE38A" /> : null}
-      {sky === 'snow' ? <g class="sky-snow" fill="#fff" opacity=".9">{Array.from({ length: 26 }, (_, i) => <circle cx={8 + i * 14} cy={86 + ((i * 37) % 56)} r={i % 3 ? 2 : 2.8} />)}</g> : null}
-      <path d="M0 132 Q60 96 120 122 T240 108 T362 124 V236 H0Z" fill={hills[0]} />
-      <path d="M0 150 Q80 118 170 142 T362 132 V236 H0Z" fill={hills[1]} />
-      <path d="M0 172 Q100 146 200 164 T362 156 V236 H0Z" fill={hills[2]} />
-      {sky === 'fog' ? <g fill="#fff">{[96, 122, 148, 174].map((y, i) => <rect x={-20 + (i % 2) * 30} y={y} width="400" height="14" rx="7" opacity={0.18 + i * 0.05} />)}</g> : null}
-      <path d="M150 236 Q176 190 214 172 Q250 156 300 150" fill="none" stroke={night ? '#FF9636' : '#f4d6a8'} stroke-width="3" stroke-linecap="round" stroke-dasharray="1 9" />
+      {period === 'dawn' && !grey ? <g class="sky-birds" fill="none" stroke="#2a1d5a" stroke-width="1.4" stroke-linecap="round">{[[180, 96], [196, 88], [206, 100]].map(([x, y]) => <path d={`M${x - 5} ${y - 2} Q${x - 2} ${y - 4} ${x} ${y} Q${x + 2} ${y - 4} ${x + 5} ${y - 2}`} />)}</g> : null}
+      {clouds.length ? <g class="sky-clouds">{[0, -362].map((dx) => clouds.map(([x, y, sc]) => <Cloud x={x + dx} y={y} s={sc} fill={cloudFill} />))}</g> : null}
+      {sky === 'rain' || sky === 'storm' ? <g class="sky-rain" stroke={night ? 'rgba(200,220,255,.6)' : 'rgba(255,255,255,.75)'} stroke-width="1.6" stroke-linecap="round">{Array.from({ length: 21 }, (_, i) => { const x = 10 + i * 17, y = ((x * 37) % 60) + 124; return <line x1={x} y1={y} x2={x - 6} y2={y + 18} />; })}</g> : null}
+      {sky === 'storm' ? <path d="M200 100 L188 130 H200 L192 156 L216 120 H204 L212 100Z" fill="#FFE38A" /> : null}
+      {sky === 'snow' ? <g class="sky-snow" fill="#fff" opacity=".9">{Array.from({ length: 26 }, (_, i) => <circle cx={8 + i * 14} cy={110 + ((i * 37) % 50)} r={i % 3 ? 2 : 2.8} />)}</g> : null}
+      <ellipse class="sky-glowband" cx="181" cy="236" rx="300" ry="150" fill="url(#sky-glow)" />
+      <path d="M0 170 L50 132 L96 156 L160 116 L214 150 L268 124 L322 152 L362 134 V236 H0Z" fill={h1} />
+      <path d="M0 196 Q70 158 150 184 T300 168 T362 176 V236 H0Z" fill={h2} />
+      <path d="M0 222 Q110 192 210 210 T362 202 V236 H0Z" fill={h3} />
+      {sky === 'fog' ? <g class="sky-mist" fill="#fff">{[126, 150, 174, 198].map((y, i) => <rect x={-40 + (i % 2) * 30} y={y} width="440" height="14" rx="7" opacity={0.2 + i * 0.05} />)}</g> : null}
+      <path d={ROAD} fill="none" stroke="#FF9636" stroke-width="3.5" stroke-linecap="round" opacity=".95" />
+      <Rider />
+      <g transform="skewX(-18)"><rect class="sky-glimmer" x="-160" y="-20" width="140" height="276" fill="url(#sky-shine)" /></g>
     </svg>
   );
 }
@@ -79,10 +138,16 @@ export function sceneOf(w: Weather | undefined, rise?: number, set?: number, now
   const fresh = w && now - w.at < WX.staleHours * 3600e3;
   const sky: SkyKind = fresh ? skyOf(w!.now.cond) : 'clear';
   const sunShare = r != null && s != null ? (now - r) / (s - r) : undefined;
-  return { period, sky, sunShare, moon: moonAge(now), rise: r, set: s, fresh: !!fresh };
+  // How far through the night: from sunset to the next sunrise (a day's sun times, moved by a day either side as needed).
+  let nightShare: number | undefined;
+  if (r != null && s != null) {
+    const [from, to] = now >= s ? [s, r + 86400e3] : [s - 86400e3, r];
+    nightShare = (now - from) / (to - from);
+  }
+  return { period, sky, sunShare, nightShare, moon: moonAge(now), rise: r, set: s, fresh: !!fresh, windMs: fresh ? w!.now.windMs : undefined, windDeg: fresh ? w!.now.windDeg : undefined };
 }
 
-/** The line under the greeting: "Clear and 54° in Purcellville", or at night "Partly cloudy, 41° · waning crescent". */
+/** The sky in words, at the top of the Weather tile: "Clear and 54° in Purcellville", or at night "Partly cloudy, 41° · waning crescent". */
 export function sceneWords(w: Weather | undefined, scene: ReturnType<typeof sceneOf>, imperial: boolean, fallback: string): string {
   if (!w || !scene.fresh) return fallback;
   const cond = condWords(w.now.cond), t = degText(w.now.tempC, imperial);
@@ -111,7 +176,7 @@ export function WxIcon({ cond, day = true, size = 26 }: { cond: string; day?: bo
 // ── Home's Weather tile ────────────────────────────────────────────────────
 
 /** Hour by hour, swipe for day by day; tap for the weather page. Shows the last forecast with its time when it is old. */
-export function WeatherTile({ open, fallback }: { open: () => void; fallback: string }) {
+export function WeatherTile({ open, fallback, words, light }: { open: () => void; fallback: string; words?: string; light?: string }) {
   const w = hub.weather, imperial = hub.settings.units === 'imperial';
   const [pane, setPane] = useState(0);
   const row = useRef<HTMLDivElement>(null);
@@ -130,11 +195,12 @@ export function WeatherTile({ open, fallback }: { open: () => void; fallback: st
   return (
     <div class="home-tile wide wx" role="button" tabIndex={0} onClick={open} onKeyDown={(e) => { if (e.key === 'Enter') open(); }}>
       <div class="wx-head"><span class="today-cap" style={{ color: '#6fd6ef' }}>Weather · {pane === 0 ? 'hour by hour' : 'day by day'}{old ? ` · as of ${clock(w.at)}` : ''}</span><span class="swiper-dots wx-dots"><i class={pane === 0 ? 'on' : ''} /><i class={pane === 1 ? 'on' : ''} /></span></div>
+      {words ? <div class="wx-now">{words}</div> : null}
       <div class="wx-panes" ref={row} onScroll={() => { const el = row.current; if (el && el.clientWidth) setPane(Math.round(el.scrollLeft / el.clientWidth)); }}>
         <div class="wx-pane">{hours.map((h, i) => <div class="wx-col"><span>{i === 0 ? 'Now' : hourText(h.t)}</span><WxIcon cond={h.cond} day={h.day} /><b>{degText(i === 0 ? w.now.tempC : h.tempC, imperial)}</b></div>)}</div>
         <div class="wx-pane">{days.map((d, i) => <div class="wx-col"><span>{i === 0 ? 'Today' : new Date(d.t).toLocaleDateString('en-US', { weekday: 'short' })}</span><WxIcon cond={d.cond} /><b>{degText(d.hiC, imperial)}</b><em>{degText(d.loC, imperial)}</em></div>)}</div>
       </div>
-      <small>{windLine(w, imperial)}</small>
+      <small>{windLine(w, imperial)}{light ? ` · ${light}` : ''}</small>
     </div>
   );
 }

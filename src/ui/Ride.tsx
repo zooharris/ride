@@ -8,8 +8,7 @@ import type { RideRecord } from '../engine/recorder';
 import { hrZoneColourIndex, zoneColoursFor } from '../engine/zones';
 import { hub, isNative } from '../hub';
 import type { Settings, Theme } from '../settings';
-import { holdHandlers } from './bits';
-import { MusicPanel } from './Music';
+import { HOLD_STILL_PX, cancelHolds, holdHandlers } from './bits';
 import { RADAR, fuseShare } from '../engine/radarMoments';
 import { FieldChooser } from './FieldChooser';
 import { PageView } from './PageView';
@@ -23,9 +22,11 @@ import { sideWords } from '../engine/guide';
 export const TURN_BAND_M = 400;
 /** A swipe up or down counts only when it begins between these shares of the screen's height. */
 export const MIDDLE_BAND = [0.22, 0.82] as const;
+/** An up or down swipe opens a sheet only when it travels this far (pixels) and is this many times steeper than it is wide. */
+export const SHEET_SWIPE = { minPx: 80, steepness: 3 } as const;
 
 type Sheet = 'none' | 'quick' | 'controls' | 'end' | 'discard' | 'devices';
-type Tab = 'status' | 'quick' | 'workout' | 'route' | 'music';
+type Tab = 'status' | 'quick' | 'workout' | 'route';
 const THEMES: Array<[Theme | 'auto', string]> = [['auto', 'Auto'], ['night', 'Night'], ['day', 'Day'], ['black', 'Black'], ['red', 'Red']];
 const hoursText = (h: number) => `${Math.floor(h)} h ${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
 
@@ -51,7 +52,7 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
   }, [hub.rec.state === 'idle']);
   const strip = useRef<HTMLDivElement>(null);
   const touchedAt = useRef(Date.now());
-  const swipe = useRef<{ x: number; y: number; dx: number; dy: number } | undefined>();
+  const swipe = useRef<{ x: number; y: number; dx: number; dy: number; left: number } | undefined>();
   useEffect(() => hub.subscribe(() => redraw((n) => n + 1)), []);
 
   const { live, rec, track } = hub;
@@ -81,7 +82,7 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
     return () => document.removeEventListener('visibilitychange', back);
   }, [level]);
 
-  const onScroll = () => { const el = strip.current; if (el && el.clientWidth) setAt(Math.round(el.scrollLeft / el.clientWidth)); };
+  const onScroll = () => { cancelHolds(); const el = strip.current; if (el && el.clientWidth) setAt(Math.round(el.scrollLeft / el.clientWidth)); };
   const go = (i: number) => strip.current?.scrollTo({ left: i * strip.current.clientWidth, behavior: 'smooth' });
   // A Di2 button (or any other) asking for the next or previous page; past the last page it comes round to the first.
   const nudge = hub.pageNudge?.at;
@@ -102,15 +103,20 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
 
   // An up or down swipe that starts on the page opens a sheet; sideways is left to the pages. The finger is followed as it
   // moves, so the swipe is known even if iOS takes the touch away before it lifts.
-  const swipeStart = (e: TouchEvent) => { const t = e.touches[0]; swipe.current = { x: t.clientX, y: t.clientY, dx: 0, dy: 0 }; };
-  const swipeMove = (e: TouchEvent) => { const s = swipe.current, t = e.touches[0]; if (s && t) { s.dx = t.clientX - s.x; s.dy = t.clientY - s.y; } };
+  const swipeStart = (e: TouchEvent) => { const t = e.touches[0]; swipe.current = { x: t.clientX, y: t.clientY, dx: 0, dy: 0, left: strip.current?.scrollLeft ?? 0 }; };
+  const swipeMove = (e: TouchEvent) => {
+    const s = swipe.current, t = e.touches[0];
+    if (s && t) { s.dx = t.clientX - s.x; s.dy = t.clientY - s.y; if (Math.hypot(s.dx, s.dy) > HOLD_STILL_PX) cancelHolds(); }
+  };
   const swipeEnd = () => {
     const s = swipe.current; swipe.current = undefined;
     if (!s || sheet !== 'none' || choosing || locked) return;
     // Only a swipe begun in the middle band of the screen counts, so the edges stay iOS's own and a stray brush does nothing.
     const h = window.innerHeight;
     if (s.y < h * MIDDLE_BAND[0] || s.y > h * MIDDLE_BAND[1]) return;
-    if (Math.abs(s.dy) > 56 && Math.abs(s.dy) > Math.abs(s.dx) * 1.6) { if (s.dy > 0) setSheet('quick'); else if (hub.rec.state !== 'idle') setSheet('controls'); }
+    // A clearly up-or-down swipe only: if the pages slid at all, it was a sideways swipe, whatever its angle.
+    if (Math.abs((strip.current?.scrollLeft ?? 0) - s.left) > 4) return;
+    if (Math.abs(s.dy) > SHEET_SWIPE.minPx && Math.abs(s.dy) > Math.abs(s.dx) * SHEET_SWIPE.steepness) { if (s.dy > 0) setSheet('quick'); else if (hub.rec.state !== 'idle') setSheet('controls'); }
   };
   // Vehicles behind, from a rear radar: the one that will arrive first leads.
   // Radar: the page warms by the moment (Spotted, Closing, Passing, Clear behind). With a radar in use, the top line is
@@ -165,7 +171,6 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
       <div class="dots" role="tablist" aria-label="Pages">
         {wk ? <button role="tab" aria-selected={at === 0} aria-label="Workout" class={at === 0 ? 'on' : ''} onClick={() => go(0)} key="workout" /> : null}
         {shown.map((p, j) => <button role="tab" aria-selected={j + lead === at} aria-label={p.name} class={j + lead === at ? 'on' : ''} onClick={() => go(j + lead)} key={p.id} />)}
-        <span class="page-name">{wk && at === 0 ? 'Workout' : shown[at - lead]?.name}</span>
       </div>
       {before ? (
         <div class="before">
@@ -182,10 +187,9 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
       {sheet === 'quick' ? (
         <div class="sheet-back top" onClick={closeSheet}>
           <div class="sheet quick" onClick={(e) => e.stopPropagation()}>
-            <div class="ch-head"><div class="tabs">{(['status', 'quick', 'workout', 'route', 'music'] as Tab[]).map((t) => <button class={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{t === 'status' ? 'Status' : t === 'quick' ? 'Quick' : t === 'workout' ? 'Workout' : t === 'route' ? 'Route' : 'Music'}</button>)}</div></div>
+            <div class="ch-head"><div class="tabs">{(['status', 'quick', 'workout', 'route'] as Tab[]).map((t) => <button class={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{t === 'status' ? 'Status' : t === 'quick' ? 'Quick' : t === 'workout' ? 'Workout' : 'Route'}</button>)}</div></div>
             {tab === 'status' ? <StatusTab openDevices={() => setSheet('devices')} /> : null}
             {tab === 'workout' ? <WorkoutTab before={before} pick={() => { closeSheet(); onPick('workouts'); }} /> : null}
-            {tab === 'music' ? <MusicPanel /> : null}
             {tab === 'route' ? <RouteTab before={before} pick={() => { closeSheet(); onPick('routes'); }} /> : null}
             {tab === 'quick' ? <>
             <label class="bright"><span class="sun small" />

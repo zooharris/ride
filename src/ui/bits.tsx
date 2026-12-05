@@ -72,12 +72,29 @@ export function GroupIcon({ family, size = 22 }: { family: Family; size?: number
 /** Calls back when a finger rests on something for about half a second without moving off: the app's "press and hold". */
 /** How long a finger must rest on a field before its chooser opens: long enough that a brush or a bump never opens it. */
 export const HOLD_MS = 700;
+/** A finger this far from where it landed (pixels) is a swipe, not a hold. */
+export const HOLD_STILL_PX = 6;
+/** After the pages move, no hold starts or fires for this long (milliseconds). */
+export const HOLD_QUIET_MS = 500;
+let quietUntil = 0;
+const pending = new Set<() => void>();
+/** Called whenever the pages slide or a swipe begins: every hold in progress is dropped, and none starts for a moment.
+ *  (Once the pages slide, iOS stops telling a field the finger has moved, so a field cannot tell by itself.) */
+export function cancelHolds(): void {
+  quietUntil = Date.now() + HOLD_QUIET_MS;
+  for (const stop of [...pending]) stop();
+}
 export function holdHandlers(onHold: () => void, ms = HOLD_MS) {
   let timer: number | undefined, x = 0, y = 0;
-  const stop = () => { if (timer != null) { window.clearTimeout(timer); timer = undefined; } };
+  const stop = () => { if (timer != null) { window.clearTimeout(timer); timer = undefined; } pending.delete(stop); };
   return {
-    onPointerDown: (e: PointerEvent) => { stop(); x = e.clientX; y = e.clientY; timer = window.setTimeout(() => { timer = undefined; onHold(); }, ms); },
-    onPointerMove: (e: PointerEvent) => { if (timer != null && Math.hypot(e.clientX - x, e.clientY - y) > 10) stop(); },
+    onPointerDown: (e: PointerEvent) => {
+      stop(); x = e.clientX; y = e.clientY;
+      if (Date.now() < quietUntil) return;
+      pending.add(stop);
+      timer = window.setTimeout(() => { timer = undefined; pending.delete(stop); if (Date.now() >= quietUntil) onHold(); }, ms);
+    },
+    onPointerMove: (e: PointerEvent) => { if (timer != null && Math.hypot(e.clientX - x, e.clientY - y) > HOLD_STILL_PX) stop(); },
     onPointerUp: stop, onPointerCancel: stop, onPointerLeave: stop,
     onContextMenu: (e: Event) => e.preventDefault(),
   };

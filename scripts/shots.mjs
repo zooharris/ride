@@ -25,7 +25,7 @@ await page.waitForTimeout(9000);
 const tabs = page.getByRole('tab');
 const n = await tabs.count();
 for (let i = 0; i < n; i++) { await tabs.nth(i).click(); await page.waitForTimeout(900); await shot(`02-ride-${i + 1}`); }
-await tabs.nth(0).click(); await page.waitForTimeout(700);
+await tabs.nth(0).click(); await page.waitForTimeout(1600);
 // Press and hold a field: the chooser, in its group, then the groups.
 await hold(page.locator('.strip-page').first().locator('.cell').nth(2));
 await shot('03-chooser-measure');

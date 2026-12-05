@@ -254,7 +254,8 @@ select { -webkit-appearance: none; appearance: none; background-image: linear-gr
 /* ── the richer looks ── */
 :root, [data-theme='night'] { --dw: 0.535; }
 .num { font-size: min(96cqh, calc(100cqw / (var(--ch) * var(--dw, 0.535)))); }
-.num.glow { text-shadow: 0 0 22px color-mix(in srgb, var(--z) 45%, transparent); }
+/* Numbers are never haloed: a glow softens their edges (Todd, 5 Dec). Only a dial's lit part glows, with the Glow finish. */
+.num.glow { text-shadow: none; }
 .tv.ringv { justify-content: center; }
 .ring-box { position: relative; width: min(100cqw, calc(100cqh * 1.124)); aspect-ratio: 200 / 178; }
 .ring-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -290,7 +291,7 @@ select { -webkit-appearance: none; appearance: none; background-image: linear-gr
 
 /* Antogo Night: a fine drafting grid, and a faint tint of the zone the rider is in. */
 [data-theme='night'] .screen { background-image: none; }
-[data-theme='night'] .screen.ride { background-image: radial-gradient(75% 36% at 50% 24%, color-mix(in srgb, var(--glow, transparent) 20%, transparent), transparent 72%), linear-gradient(rgba(120,160,255,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(120,160,255,.05) 1px, transparent 1px); background-size: auto, 26px 26px, 26px 26px; }
+[data-theme='night'] .screen.ride { background-image: none; }
 [data-theme='night'] .tile, [data-theme='night'] .card { background: #1f3e7c; border-color: #5a80cc; box-shadow: none; }
 
 /* Black: the Obsidian look. No boxes, only hairlines; plain tight numerals; colour only where it means something. */
@@ -318,7 +319,7 @@ select { -webkit-appearance: none; appearance: none; background-image: linear-gr
 .hero-go:active { filter: brightness(0.92); }
 .setup-wrap { background: var(--bg); color: var(--ink); }
 .setup { gap: 12px; padding-left: 18px; padding-right: 18px; }
-[data-theme='night'] .screen.setup { background-image: radial-gradient(80% 30% at 50% 0%, rgba(255,150,54,.18), rgba(255,150,54,0) 70%), linear-gradient(rgba(120,160,255,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(120,160,255,.05) 1px, transparent 1px); background-size: auto, 26px 26px, 26px 26px; }
+[data-theme='night'] .screen.setup { background-image: radial-gradient(80% 30% at 50% 0%, rgba(255,150,54,.18), rgba(255,150,54,0) 70%); }
 .setup-top { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
 .setup-head { display: flex; flex-direction: column; gap: 6px; padding: 6px 0 8px; }
 .setup-head h1 { font-size: 30px; font-weight: 700; line-height: 1.1; letter-spacing: -.025em; }
@@ -1084,3 +1085,8 @@ button.turn-band { font: inherit; }
 [data-theme='red'] .wx-cap, [data-theme='red'] .today-cap { color: var(--mute); }
 /* A filled field keeps its own fill and ink while a car is behind. */
 .ride.m-spotted .tile.filled, .ride.m-closing .tile.filled, .ride.m-passing .tile.filled { background: var(--z); }
+
+/* The ride's page dots, kept small: no page name, and as little height as a finger can still find (Todd, 5 Dec). */
+.ride .dots { min-height: 12px; }
+.ride .dots button { height: 12px; }
+.ride .dots button::after { top: 4px; height: 4px; }

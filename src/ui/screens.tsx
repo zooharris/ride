@@ -531,7 +531,7 @@ const HELP: Array<[string, string[]]> = [
     'With a route chosen, the practice rider starts about 600 metres from its start, rides to it, and follows the route, so the guidance can be seen and heard too.',
   ]],
   ['Music', [
-    'Apple Music only. Add the Music page to a ride profile (Ride profiles, a profile, Add a page, Music), or swipe down while riding and choose Music.',
+    'Apple Music only. Add the Music page to a ride profile (Ride profiles, a profile, Add a page, Music). It is a page like any other: swipe to it during a ride.',
     'It shows the song playing in the Music app in large type, with back, play or pause, forward, and a wide volume bar: slide along it.',
     'Apple tells other apps only the song playing. Choose a playlist in Antogo Cockpit and the next songs show as well.',
   ]],

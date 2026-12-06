@@ -149,7 +149,7 @@ export function Tile({ id, look, finish, live, settings, recent, across = 1 }: {
     body = (
       <div class="tv ringv"><div class="ring-box">
         <Ring segs={f.zone ? segments(f, settings, v) : undefined} share={shareOf()} colour={accent} />
-        <div class="ring-num">{num()}<small>{zone ? `Zone ${zone[0]}${unit ? ` · ${unit}` : ''}` : unit}</small></div>
+        <div class="ring-num">{num()}{unit ? <small>{unit}</small> : null}</div>
       </div></div>
     );
   } else if (wanted === 'tape' && f.range) {

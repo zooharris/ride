@@ -32,4 +32,9 @@ export const THRESHOLDS = {
   climbSteepness: [3, 6, 9, 12] as const,
   /** Instrument scales: room left above the rider's best, as a share of it. */
   scaleRoomAbove: 0.1,
+  /** Music: after the rider moves the volume bar, the bar keeps the rider's setting this long while the phone catches
+   *  up, then follows the phone again (headphone buttons included). */
+  musicVolumeHoldMs: 2500,
+  /** Music: the phone counts as agreeing with the rider's setting within this share of full volume. */
+  musicVolumeAgree: 0.03,
 } as const;

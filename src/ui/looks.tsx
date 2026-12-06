@@ -54,7 +54,7 @@ export function Tape({ min: lo, max: hi, value, segs, colour, wide }: { min: num
         </linearGradient>
       </defs>
       {ticks.map((t) => <rect x={x(t.v) - 0.75} y={t.big ? 18 : 26} width={t.big ? 2 : 1.5} height={t.big ? 18 : 10} class={t.big ? 'tick big' : 'tick'} />)}
-      {ticks.filter((t) => t.big).map((t) => <text x={x(t.v)} y="12" text-anchor="middle" class="tape-label">{Math.round(t.v)}</text>)}
+      {ticks.filter((t) => t.big && x(t.v) > 18 && x(t.v) < W - 18).map((t) => <text x={x(t.v)} y="14" text-anchor="middle" class="tape-label">{Math.round(t.v)}</text>)}
       {segs
         ? segs.map(([a, b, c]) => {
           const x0 = Math.max(0, x(lo + a * (hi - lo)) + 1), x1 = Math.min(W, x(lo + b * (hi - lo)) - 1);

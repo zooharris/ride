@@ -92,7 +92,7 @@ export function LapStrip() {
 /** Every light connected now (a radar's tail light among them, when it is on Full), and a practice ride's pretend ones. */
 const connectedLights = (): Array<{ id: string; title: string }> => [
   ...hub.sensors().filter((s) => s.connected && hub.lights.has(s.id)),
-  ...[...hub.lights.keys()].filter((id) => id.startsWith('practice-')).map((id) => ({ id, title: PRACTICE_LIGHT_NAMES[id] ?? 'Pretend light' })),
+  ...[...hub.lights.keys()].filter((id) => id.startsWith('practice-') && !hub.sensors().some((s) => s.id === id)).map((id) => ({ id, title: PRACTICE_LIGHT_NAMES[id] ?? 'Pretend light' })),
 ];
 const modesOf = (id: string): LightMode[] => { const l = hub.lights.get(id), kept = hub.settings.sensors.find((k) => k.id === id)?.modes; return l?.modes.length ? l.modes : kept?.length ? kept : LIGHT_BASICS; };
 /** Every connected light off: the rider's "off" set if there is one, otherwise each light's own Off. */

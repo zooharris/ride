@@ -221,11 +221,52 @@ const sampleRecent = () => {
 /** A small picture of a page's layout: its rows and blocks, with the map in the brand blue. */
 
 /** A page's picture with its fields named (board 194): rows as on the page, each place showing what it holds. */
-function NamedThumb({ blocks, big }: { blocks: Block[]; big?: boolean }) {
+/** How wide a word is at the pictures' own size (15 points, weight 800), so a word that would be cut off is left out. */
+let measureCtx: CanvasRenderingContext2D | null | undefined;
+function wordWidth(w: string): number {
+  if (measureCtx === undefined) { try { measureCtx = document.createElement('canvas').getContext('2d'); } catch { measureCtx = null; } }
+  if (!measureCtx) return w.length * 9.5;
+  measureCtx.font = '800 15px Inter, system-ui, sans-serif';
+  return measureCtx.measureText(w).width;
+}
+const THUMB_GAP = 4, THUMB_WORD_H = 19, THUMB_WORD_PAD = 6;
+
+/**
+ * A page's picture (board 194), naming its fields. A name appears only where it fits whole at 15 points; a block too
+ * small for its name shows as a plain block, never as a cut-off word.
+ */
+function NamedThumb({ blocks }: { blocks: Block[] }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
+  useEffect(() => {
+    const el = ref.current; if (!el) return;
+    const read = () => setBox({ w: el.clientWidth, h: el.clientHeight });
+    read();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(read); ro.observe(el); return () => ro.disconnect();
+  }, []);
   const name = (b: Block) => (b.kind === 'map' ? 'Map' : b.kind === 'chart' ? 'Chart' : b.kind === 'music' ? 'Music' : b.field && b.field !== 'none' ? tinyLabel(b.field) : '+');
+  const rows = rowsOf(blocks);
+  const totalWeight = rows.reduce((t, r) => t + rowWeight(r), 0) || 1;
+  const rowsH = box.h - THUMB_GAP * (rows.length - 1);
   return (
-    <div class={`nthumb${big ? ' big' : ''}`} aria-hidden="true">
-      {rowsOf(blocks).map((row) => <div style={{ flex: `${rowWeight(row)} 1 0` }}>{row.map((b) => <i class={b.kind !== 'field' ? 'v' : b.field === 'none' ? 'e' : ''} style={{ flex: b.kind !== 'field' ? 6 : SPAN_OF[b.size] }}>{name(b)}</i>)}</div>)}
+    <div class="nthumb" ref={ref} aria-hidden="true">
+      {rows.map((row) => {
+        const h = (rowsH * rowWeight(row)) / totalWeight;
+        const flexes = row.map((b) => (b.kind !== 'field' ? 6 : SPAN_OF[b.size]));
+        const sum = flexes.reduce((t, f) => t + f, 0);
+        const rowW = box.w - THUMB_GAP * (row.length - 1);
+        return (
+          <div style={{ flex: `${rowWeight(row)} 1 0` }}>
+            {row.map((b, i) => {
+              const w = (rowW * flexes[i]) / sum;
+              const word = name(b);
+              const fits = box.w > 0 && h >= THUMB_WORD_H && wordWidth(word) + THUMB_WORD_PAD <= w;
+              return <i class={b.kind !== 'field' ? 'v' : b.field === 'none' ? 'e' : ''} style={{ flex: flexes[i] }}>{fits ? word : ''}</i>;
+            })}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -233,8 +274,9 @@ const SPAN_OF: Record<Size, number> = { S: 2, M: 3, L: 6, XL: 6, FULL: 6 };
 
 /**
  * The profile's pages (board 194): each a picture naming its fields, in riding order, and "+ Add a page". A tap opens
- * the page itself (board 195). A list, so it may scroll when a profile has many pages.
+ * the page itself (board 195). Three across: twelve pages fit with no scrolling; a profile with more scrolls.
  */
+const PAGES_FIT = 12;
 export function Pages({ back, profiles, edit }: { back: () => void; profiles: () => void; edit: (id: string) => void }) {
   useHub();
   const [adding, setAdding] = useState(false);
@@ -245,7 +287,7 @@ export function Pages({ back, profiles, edit }: { back: () => void; profiles: ()
   const leave = () => { const r = editing.ridden; editing.ridden = undefined; if (r && r !== hub.settings.profileId && hub.settings.profiles.some((p) => p.id === r)) hub.useProfile(r); back(); };
   if (adding) return <AddPage back={() => setAdding(false)} done={(id) => { setAdding(false); if (id) edit(id); }} />;
   return (
-    <div class="screen scroll still">
+    <div class={`screen still pg-screen${pages.length > PAGES_FIT ? ' scroll many' : ''}`}>
       <Header title={`${profile?.name || 'Road'} pages`} onBack={leave} right={<button class="btn small" onClick={profiles}>Profiles</button>} />
       <div class="pg-grid">
         {pages.map((p, n) => (
@@ -254,8 +296,8 @@ export function Pages({ back, profiles, edit }: { back: () => void; profiles: ()
             <b>{n + 1} · {p.name}</b>{p.hidden ? <small>Hidden on rides</small> : null}
           </button>
         ))}
-        <button class="pg-card add" onClick={() => setAdding(true)}><span>+</span><b>Add a page</b></button>
       </div>
+      <button class="btn big go pg-add" onClick={() => setAdding(true)}>+ Add a page</button>
     </div>
   );
 }
@@ -345,14 +387,15 @@ export function EditPage({ id, back }: { id: string; back: () => void }) {
   const n = pages.findIndex((p) => p.id === id);
   const move = (by: number) => { const j = n + by; if (j < 0 || j >= pages.length) return; const order = [...pages]; [order[n], order[j]] = [order[j], order[n]]; hub.update({ pages: [...order, ...all.filter((p) => p.id === WORKOUT_FIELDS)] }); };
   if (sheet === 'layout') return <Builder back={() => setSheet('none')} from={page} make={(blocks) => { save({ ...page, blocks, spare: undefined }); setSheet('none'); }} />;
-  const k = Math.max(0.5, Math.min(0.86, (window.innerHeight - 230) / 700));
   const pick = (b: string) => { if (page.blocks.find((x) => x.id === b)?.kind === 'field') setChoosing(b); };
   return (
     <div class="screen still editing2">
       <Header title={`${n + 1} · ${page.name}`} onBack={back} right={<button class="btn small go" onClick={back}>Done</button>} />
       {page.hidden ? <button class="ep-hidden" onClick={() => save({ ...page, hidden: false })}>Hidden on rides · tap to show it again</button> : null}
-      <div class="ep-stage" style={{ width: `${393 * k}px`, height: `${700 * k}px` }}>
-        <div class="rail-in" style={{ transform: `scale(${k})`, width: '393px', height: '700px' }}><PageView page={page} live={sampleLive()} settings={hub.settings} recent={sampleRecent()} track={[]} still chart={sampleChart()} onTap={pick} onHold={pick} /></div>
+      {/* The page at its own size in the room there is, as it lays itself out on a smaller screen: never shrunk as a
+          picture, so every word stays at least 15 points (Fable, stage 3). */}
+      <div class="ep-stage">
+        <div class="rail-in ep-live"><PageView page={page} live={sampleLive()} settings={hub.settings} recent={sampleRecent()} track={[]} still chart={sampleChart()} onTap={pick} onHold={pick} /></div>
       </div>
       <div class="ep-acts">
         <button onClick={() => setSheet('layout')}>Layout</button>

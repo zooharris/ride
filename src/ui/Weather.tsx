@@ -58,11 +58,61 @@ const ROAD_KEYS = (() => {
   return `@keyframes sky-ride { ${frames.join(' ')} 100% { transform: translate(${end[0]}px, ${end[1]}px); } }`;
 })();
 
+// The little rider (board 259, option B): a road bike with drop bars, a rider leaning forward in an orange jersey and a
+// white helmet, legs that pedal and wheels that turn. Drawn round the bottom bracket; worked out once.
+const RIDER_SCALE = 0.72;
+const BB = [-2, -9], HIP = [-6, -29.5], CRANK = 4.6, THIGH = 13.2, SHIN = 13.4;
+function legAt(a: number): string {
+  const px = BB[0] + CRANK * Math.cos(a), py = BB[1] + CRANK * Math.sin(a);
+  const dx = px - HIP[0], dy = py - HIP[1], d = Math.hypot(dx, dy);
+  const x = (THIGH * THIGH - SHIN * SHIN + d * d) / (2 * d), h = Math.sqrt(Math.max(THIGH * THIGH - x * x, 0));
+  const ux = dx / d, uy = dy / d;
+  const kx = HIP[0] + ux * x + uy * h, ky = HIP[1] + uy * x - ux * h; // the knee forward
+  return `M${HIP[0]} ${HIP[1]} L${kx.toFixed(2)} ${ky.toFixed(2)} L${px.toFixed(2)} ${py.toFixed(2)} l2.4 .3`;
+}
+const turn = (from: number, f: (a: number) => string) => Array.from({ length: 13 }, (_, i) => f(from + (i * 2 * Math.PI) / 12));
+const NEAR_LEG = turn(0, legAt), FAR_LEG = turn(Math.PI, legAt);
+const CRANK_ARM = turn(0, (a) => `M${BB[0]} ${BB[1]} L${(BB[0] + CRANK * Math.cos(a)).toFixed(2)} ${(BB[1] + CRANK * Math.sin(a)).toFixed(2)}`);
+const SPOKES = Array.from({ length: 8 }, (_, k) => [9.2 * Math.cos((k * Math.PI) / 4), 9.2 * Math.sin((k * Math.PI) / 4)]);
+const PEDAL_S = '0.9s', WHEEL_S = '0.7s';
+const INK = '#0b1530';
+// With Reduce Motion on, the rider stands still, as the rest of the scene does.
+const STILL = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function Wheel({ cx }: { cx: number }) {
+  return (
+    <g transform={`translate(${cx} -10)`}>
+      <circle r="9.4" fill="none" stroke={INK} stroke-width="1.7" />
+      <g stroke={INK} stroke-width=".45" opacity=".75">
+        {SPOKES.map(([x, y]) => <line x1="0" y1="0" x2={x.toFixed(2)} y2={y.toFixed(2)} />)}
+        {STILL ? null : <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur={WHEEL_S} repeatCount="indefinite" />}
+      </g>
+    </g>
+  );
+}
+
 function Rider() {
   return (
     <g class="sky-rider">
-      <g fill="none" stroke="#111d3a" stroke-width="1.6" stroke-linecap="round"><circle cx="-6" cy="0" r="4.2" /><circle cx="7" cy="0" r="4.2" /><path d="M-6 0 L0 -6 L7 0 M0 -6 L-2 -10 M0 -6 L5 -7" /><path d="M-1 -10 L3 -15" stroke-width="2.4" /></g>
-      <circle cx="4" cy="-17" r="2" fill="#111d3a" />
+      <g transform={`scale(${RIDER_SCALE})`}>
+        <path fill="none" stroke={INK} stroke-opacity=".6" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d={FAR_LEG[0]}>
+          {STILL ? null : <animate attributeName="d" dur={PEDAL_S} repeatCount="indefinite" values={FAR_LEG.join(';')} />}
+        </path>
+        <Wheel cx={-15} /><Wheel cx={15} />
+        <g fill="none" stroke={INK} stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M-15 -10 L-2 -9 L-6.6 -25 L10 -25.5 L-2 -9 M-6.2 -23.5 L-15 -10 M10 -25.5 L11.2 -21 L15 -10 M-6.6 -25 L-7.1 -27.4" />
+          <path d="M-9.6 -27.6 L-4.6 -27.6" stroke-width="2" />
+          <path d="M10 -25.5 L12.6 -27.6 L16 -27.4 C18.2 -26.6 18 -23.2 15.2 -23" />
+          <path d={CRANK_ARM[0]} stroke-width="1.3">{STILL ? null : <animate attributeName="d" dur={PEDAL_S} repeatCount="indefinite" values={CRANK_ARM.join(';')} />}</path>
+        </g>
+        <path fill="none" stroke={INK} stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round" d={NEAR_LEG[0]}>
+          {STILL ? null : <animate attributeName="d" dur={PEDAL_S} repeatCount="indefinite" values={NEAR_LEG.join(';')} />}
+        </path>
+        <path d="M-8.2 -28.2 C-6.5 -33.5 2 -39.6 7.2 -40.6 C9.4 -40.8 10 -38.2 8.4 -37 C4 -34.4 -1 -30 -3.4 -26.6 Z" fill="#FF9636" />
+        <path d="M7.2 -38.4 L11.4 -32.4 L15.6 -27.6" fill="none" stroke="#FF9636" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+        <circle cx="11.6" cy="-42.6" r="2.9" fill="#f2c9a0" />
+        <path d="M8.2 -43.2 C8.4 -47.2 14.2 -47.8 15.2 -43.6 L14.6 -42.9 C12.6 -44.2 10.2 -44 8.2 -43.2 Z" fill="#ffffff" />
+      </g>
     </g>
   );
 }

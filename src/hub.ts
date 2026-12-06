@@ -1129,6 +1129,22 @@ export class Hub {
   // ── sensors ──────────────────────────────────────────────────────────────
 
   sensors(): SensorState[] {
+    return [...this.realSensors(), ...this.practiceSensors()];
+  }
+  /** A practice ride's pretend devices, shown connected in Sensors, Lights and Di2 buttons so those screens can be tried. */
+  private practiceSensors(): SensorState[] {
+    if (!this.practice) return [];
+    const l = this.live;
+    const lights = PRACTICE_LIGHTS.map(([id]) => ({ id, name: PRACTICE_LIGHT_NAMES[id], title: PRACTICE_LIGHT_NAMES[id], connected: true, kinds: ['light'], battery: 64 }));
+    return [
+      { id: 'practice-power', name: 'Pretend power meter', title: 'Pretend power meter', connected: true, kinds: ['power', 'cadence'], battery: 82, power: l.power, cad: l.cad },
+      { id: 'practice-hr', name: 'Pretend heart strap', title: 'Pretend heart strap', connected: true, kinds: ['hr'], battery: 90, hr: l.hr },
+      { id: 'practice-radar', name: 'Pretend radar', title: 'Pretend radar', connected: true, kinds: ['radar'], battery: 71 },
+      { id: 'practice-di2', name: 'Pretend Di2', title: 'Pretend Di2', connected: true, kinds: ['di2'], battery: 55 },
+      ...lights,
+    ];
+  }
+  private realSensors(): SensorState[] {
     return this.settings.sensors.map((s) => {
       const d = this.decoders.get(s.id);
       const now = [...new Set<string>([...(d ? d.kinds : []), ...(this.offers.get(s.id) ?? []).filter((k) => k === 'radar' || k === 'di2'), ...(this.lights.has(s.id) ? ['light'] : []), ...(this.di2s.has(s.id) || (s.kinds ?? []).includes('di2') ? ['di2'] : [])])];
@@ -1194,8 +1210,9 @@ export class Hub {
     this.screen({ holdEdges: true });
     this.tell();
   }
-  pause(): void { this.rec.pause(Date.now()); this.tell(); }
-  resume(): void { this.rec.resume(Date.now()); this.tell(); }
+  // Each pause starts its own count towards riding off, so an earlier one can never resume a new pause at once.
+  pause(): void { this.ridingOffSince = undefined; this.rec.pause(Date.now()); this.tell(); }
+  resume(): void { this.ridingOffSince = undefined; this.rec.resume(Date.now()); this.tell(); }
   /** The lap just marked, for the strip with Undo: when, and its number. Cleared when undone or after the strip's time. */
   lapMarked?: { at: number; n: number };
   /** Since when a paused rider has been riding off at speed. */

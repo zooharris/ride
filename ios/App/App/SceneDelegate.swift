@@ -1071,12 +1071,27 @@ final class RideMusic {
     private var ours: [MPMediaItem] = []
     private var artKey: UInt64 = 0
     private var art: String?
-    /// The system's volume slider, off screen: the only way an app may set the volume.
-    private lazy var slider: UISlider? = {
-        let v = MPVolumeView(frame: CGRect(x: -2000, y: -2000, width: 10, height: 10))
-        UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.windows.first }.first?.addSubview(v)
-        return v.subviews.compactMap { $0 as? UISlider }.first
-    }()
+    /// The system's volume control, kept off screen: the only way an app may set the volume, and a reading of it that
+    /// stays current. It is made as soon as music is first asked about, and put back in the window if it has left, so it
+    /// is ready before the rider first reaches for it (5 Dec: the first touch did nothing, as the control was not ready).
+    private var volumeView: MPVolumeView?
+    private func volumeSlider() -> UISlider? {
+        if volumeView?.window == nil {
+            guard let w = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.windows.first }).first else { return nil }
+            let v = volumeView ?? MPVolumeView(frame: CGRect(x: -2000, y: -2000, width: 40, height: 40))
+            w.addSubview(v)
+            volumeView = v
+        }
+        volumeView?.setNeedsLayout()
+        volumeView?.layoutIfNeeded()
+        return volumeView?.subviews.compactMap { $0 as? UISlider }.first
+    }
+    /// The phone's volume now. The system control follows every change, from the buttons on the phone or on headphones;
+    /// the sound session's own figure goes stale while Cockpit's sound is idle, so it is used only if the control is not there.
+    private func volumeNow() -> Float {
+        if let s = volumeSlider() { return s.value }
+        return AVAudioSession.sharedInstance().outputVolume
+    }
 
     private func word(_ s: MPMediaLibraryAuthorizationStatus) -> String {
         switch s { case .authorized: return "allowed"; case .denied: return "denied"; case .restricted: return "restricted"; default: return "notAsked" }
@@ -1087,7 +1102,7 @@ final class RideMusic {
     }
 
     func state(_ call: CAPPluginCall) {
-        var out: [String: Any] = ["allowed": word(MPMediaLibrary.authorizationStatus()), "volume": AVAudioSession.sharedInstance().outputVolume]
+        var out: [String: Any] = ["allowed": word(MPMediaLibrary.authorizationStatus()), "volume": volumeNow()]
         out["playing"] = player.playbackState == .playing
         guard MPMediaLibrary.authorizationStatus() == .authorized, let item = player.nowPlayingItem else { call.resolve(out); return }
         out["title"] = item.title ?? ""
@@ -1126,9 +1141,17 @@ final class RideMusic {
 
     func volume(_ call: CAPPluginCall) {
         guard let v = call.getDouble("v") else { call.resolve(); return }
-        slider?.setValue(Float(max(0, min(1, v))), animated: false)
-        slider?.sendActions(for: .valueChanged)
+        setVolume(Float(max(0, min(1, v))), tries: 4)
         call.resolve()
+    }
+    /// Sets the volume through the system control; if the control is not ready yet, tries again a moment later.
+    private func setVolume(_ v: Float, tries: Int) {
+        if let s = volumeSlider() {
+            s.setValue(v, animated: false)
+            s.sendActions(for: .valueChanged)
+        } else if tries > 0 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { self.setVolume(v, tries: tries - 1) }
+        }
     }
 
     func playlists(_ call: CAPPluginCall) {

@@ -7,7 +7,7 @@
  */
 import { useEffect, useState } from 'preact/hooks';
 import { DI2_DEFAULT, DI2_JOBS, type Di2Job, type Press } from '../sources/di2';
-import { hub, isNative, type SensorState } from '../hub';
+import { PRACTICE_LIGHT_NAMES, hub, isNative, type SensorState } from '../hub';
 import { suggestMode, type KnownSensor, type LightSet } from '../settings';
 import { LIGHT_BASICS, type LightMode } from '../sources/radar';
 import { Header } from './bits';
@@ -32,7 +32,11 @@ const what = (s: SensorState) => [...s.kinds.filter((k) => k !== 'garmin').map((
 const reading = (s: SensorState) => (!s.connected ? '' : s.kinds.includes('radar') ? '' : s.power != null ? `${Math.round(s.power)}` : s.hr != null ? `${s.hr}` : s.cad != null ? `${Math.round(s.cad)}` : '');
 /** A light's modes: its own list once read (kept from last time while it sleeps), else the two every light has. */
 const modesOf = (id: string): LightMode[] => { const l = hub.lights.get(id), kept = hub.settings.sensors.find((k) => k.id === id)?.modes; return l?.modes.length ? l.modes : kept?.length ? kept : LIGHT_BASICS; };
-const lightsKnown = (): KnownSensor[] => hub.settings.sensors.filter((k) => hub.lights.has(k.id) || (k.modes?.length ?? 0) > 0 || k.lightKind === 'unit');
+const lightsKnown = (): KnownSensor[] => [
+  ...hub.settings.sensors.filter((k) => hub.lights.has(k.id) || (k.modes?.length ?? 0) > 0 || k.lightKind === 'unit'),
+  // A practice ride's pretend lights, so the light sets can be tried and edited.
+  ...[...hub.lights.keys()].filter((id) => id.startsWith('practice-')).map((id) => ({ id, name: PRACTICE_LIGHT_NAMES[id] ?? 'Pretend light' }) as KnownSensor),
+];
 
 function ModeButtons({ id, big, few }: { id: string; big?: boolean; few?: boolean }) {
   const light = hub.lights.get(id);
@@ -167,7 +171,7 @@ function AddDevice({ back, forget }: { back: () => void; forget?: () => void }) 
 function ForgetList({ back }: { back: () => void }) {
   useHub();
   const [asking, setAsking] = useState<SensorState | undefined>();
-  const all = hub.sensors();
+  const all = hub.sensors().filter((d) => !d.id.startsWith('practice-'));
   return (
     <div class="screen scroll still">
       <Header title="Forget a device" onBack={back} />
@@ -206,28 +210,27 @@ export function LightSets({ back }: { back: () => void }) {
     const choose = (mode: number | undefined) => { const modes = { ...s.modes }; if (mode == null) delete modes[k.id]; else modes[k.id] = mode; save(sets.map((x) => (x.id === s.id ? { ...x, modes } : x))); setPick(undefined); };
     return (
       <div class="screen scroll">
-        <Header title={`${titleOf(k)} in "${s.name}"`} onBack={() => setPick(undefined)} />
+        <Header title={`${s.name}: ${titleOf(k)}`} onBack={() => setPick(undefined)} />
         <div class="mute">These are this light's own modes.</div>
         <div class="choice col">{modesOf(k.id).map((m) => <button class={now === m.mode ? 'on' : ''} onClick={() => choose(m.mode)}><b>{m.name}</b></button>)}</div>
       </div>
     );
   }
   return (
-    <div class="screen scroll still">
+    <div class="screen scroll still ls-screen">
       <Header title="Light sets" onBack={back} />
-      <div class="mute">A set is your own choice of mode for each light. One tap sends each light its own.</div>
+      <div class="mute">Your choice of mode for each light. Tap a mode to change it.</div>
       {sets.map((s) => (
         <div class="card">
           <div class="set-head"><Ico d={SET_ICON[s.icon]} colour="var(--go)" /><input class="set-name" value={s.name} aria-label="Name of this set" onInput={(e) => save(sets.map((x) => (x.id === s.id ? { ...x, name: (e.target as HTMLInputElement).value.slice(0, 16) } : x)))} />{s.icon === 'own' ? <button class="link danger" onClick={() => save(sets.filter((x) => x.id !== s.id))}>Remove</button> : null}</div>
           {lights.length ? lights.map((k) => { const c = chosen(s, k); return (
             <button class="set-row" disabled={k.lightKind === 'unit'} onClick={() => setPick({ set: s.id, light: k.id })}>
-              <span>{titleOf(k)}</span><span class="set-mode">{c.text}{c.suggested ? <small>suggested</small> : null}</span>
+              <span>{titleOf(k)}</span><span class="set-mode">{c.text}{c.suggested ? <small> · suggested</small> : null}</span>
             </button>
           ); }) : <div class="mute">Add a light and it appears here.</div>}
         </div>
       ))}
       <button class="btn dashed" onClick={() => save([...sets, { id: `set${Date.now().toString(36)}`, name: 'My set', icon: 'own', modes: {} }])}>+ Add a set of your own</button>
-      <div class="hint">When a light is added, a mode is suggested for each set from the light's own list; tap it to confirm or change it. A light the app cannot control is shown as "set on the unit".</div>
     </div>
   );
 }
@@ -290,7 +293,7 @@ export function Devices({ back, only }: { back: () => void; only?: 'sensors' | '
         <Header title="Lights" onBack={back} />
         <BluetoothNotes />
         <SetsRow edit={() => setAt({ on: 'sets' })} />
-        {mine.length ? <><div class="cap pad"><span>Connected now</span></div>{mine.map((d) => <Card s={d} open={() => setAt({ on: 'device', id: d.id })} />)}</> : <p class="mute">No lights are connected now. Switch a light on, or add one.</p>}
+        {mine.length ? <><div class="cap pad"><span>Connected now</span></div>{mine.map((d) => <Card s={d} open={() => { if (!d.id.startsWith('practice-')) setAt({ on: 'device', id: d.id }); }} />)}</> : <p class="mute">No lights are connected now. Switch a light on, or add one.</p>}
         <div class="grow" />
         <button class="btn big add-dev" onClick={() => setAt({ on: 'add' })}>+ Add a light</button>
       </div>
@@ -304,7 +307,7 @@ export function Devices({ back, only }: { back: () => void; only?: 'sensors' | '
       <Header title="Sensors" onBack={back} />
       <BluetoothNotes />
       {pairing.map((d) => <PairAgain d={d} />)}
-      <div class="sn-list">{now.map((d) => d.kinds.includes('di2') ? <SensorCard s={d} open={() => setAt({ on: 'di2' })} /> : <SensorCard s={d} open={() => setAt({ on: 'device', id: d.id })} />)}</div>
+      <div class="sn-list">{now.map((d) => d.kinds.includes('di2') ? <SensorCard s={d} open={() => setAt({ on: 'di2' })} /> : <SensorCard s={d} open={() => { if (!d.id.startsWith('practice-')) setAt({ on: 'device', id: d.id }); }} />)}</div>
       {now.length ? <p class="mute">Your devices connect by themselves when they are switched on and near.</p> : <p class="mute">Nothing is connected now. Switch your sensors on, or add one.</p>}
       <div class="grow" />
       <button class="btn big add-dev" onClick={() => setAt({ on: 'add' })}>+ Add a device</button>

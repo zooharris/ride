@@ -51,3 +51,6 @@ export const rowMinPx = (row: Block[]) => Math.max(...row.map((b) => (b.kind ===
 /** The height the page's rows need at the least, gaps included. */
 export const pageMinPx = (blocks: Block[]) => { const rows = rowsOf(blocks); return rows.reduce((n, r) => n + rowMinPx(r), 0) + ROW_GAP_PX * Math.max(0, rows.length - 1); };
 export const fitsSmallest = (blocks: Block[]) => pageMinPx(blocks) <= SMALLEST_PAGE_PX;
+
+/** The brightness slider (board 265): its range, where it starts when leaving Auto, and the step a tap on a sun moves it. */
+export const BRIGHT = { min: 0.05, max: 1, start: 0.6, step: 0.1 } as const;

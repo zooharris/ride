@@ -6,13 +6,14 @@
  *  - swipe up: during a workout Easier, Skip step and Harder; End ride and More (boards 255 and 258); More (board 188).
  */
 import type { ComponentChildren } from 'preact';
-import { useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { clockText } from '../engine/fields';
 import { avgPower } from '../engine/recorder';
 import { fuseShare } from '../engine/radarMoments';
 import { THRESHOLDS } from '../engine/thresholds';
 import { PRACTICE_LIGHT_NAMES, hub, isNative } from '../hub';
-import { suggestMode } from '../settings';
+import { suggestMode, type Theme } from '../settings';
+import { BRIGHT } from './layout';
 import { LIGHT_BASICS, type LightMode } from '../sources/radar';
 
 /** A button that acts only on a clean tap: a finger that moves more than a few points is a swipe, never a press. */
@@ -102,19 +103,34 @@ function allOff(): void {
   for (const s of connectedLights()) { const off = modesOf(s.id).find((m) => /^off$/i.test(m.name)) ?? { mode: suggestMode('off', modesOf(s.id)) ?? 0 }; hub.setLight(s.id, off.mode); }
 }
 
-/** Board 244. */
-export function TopMenu({ close, eachLight, lock }: { close: () => void; eachLight: () => void; lock: () => void }) {
+/** Board 244, and board 265 (6 Dec): the one pull-down, on the ride pages and on Home, Menu and Settings. Brightness
+ *  (a slider, with a sun at each end that moves it one step; Auto hands it to iOS), the look, the lights, Sound, and
+ *  Lock on a ride page or Help elsewhere. */
+export function TopMenu({ close, eachLight, lock, help }: { close: () => void; eachLight: () => void; lock?: () => void; help?: () => void }) {
+  // Drawn afresh whenever the settings change, wherever it is opened (Home has no ride screen redrawing it).
+  const [, redraw] = useState(0);
+  useEffect(() => hub.subscribe(() => redraw((n) => n + 1)), []);
   const s = hub.settings, lights = connectedLights();
   const offSet = s.lightSets.find((x) => x.icon === 'off');
   const sets = s.lightSets.filter((x) => x !== offSet).slice(0, 3);
   const inUse = s.lightSet ? s.lightSets.find((x) => x.id === s.lightSet) : undefined;
+  const auto = s.brightness == null, level = s.brightness ?? BRIGHT.start;
+  const step = (by: number) => hub.update({ brightness: Math.round(Math.min(BRIGHT.max, Math.max(BRIGHT.min, level + by)) * 100) / 100 });
+  const looks: Array<[Theme | 'auto', string]> = [['auto', 'Auto'], ['night', 'Night'], ['day', 'Day'], ['black', 'Black'], ['red', 'Red']];
+  const lookOn = (t: Theme | 'auto') => (t === 'auto' ? !!s.autoLook : !s.autoLook && s.theme === t);
   return (
     <div class="rm-back top" onClick={close}>
       <div class="rm-sheet top" onClick={(e) => e.stopPropagation()}>
-        <label class="rm-bright"><span class="sun small" aria-hidden="true" />
-          <input type="range" min="0.05" max="1" step="0.01" aria-label="Screen brightness" value={s.brightness ?? 0.6} onInput={(e) => hub.update({ brightness: Number((e.target as HTMLInputElement).value) })} />
-        </label>
+        <div class="rm-cap"><span>Brightness</span><span class="rm-inuse">{auto ? 'Auto' : `${Math.round(level * 100)}%`}</span></div>
+        <div class={`rm-bright2${auto ? ' auto' : ''}`}>
+          <TapButton cls="rm-sun" onTap={() => step(-BRIGHT.step)}><span class="sun small" aria-hidden="true" /><span class="sr-only">Dimmer</span></TapButton>
+          <input type="range" min={BRIGHT.min} max={BRIGHT.max} step="0.01" aria-label="Screen brightness" value={level} onInput={(e) => hub.update({ brightness: Number((e.target as HTMLInputElement).value) })} />
+          <TapButton cls="rm-sun" onTap={() => step(BRIGHT.step)}><span class="sun" aria-hidden="true" /><span class="sr-only">Brighter</span></TapButton>
+        </div>
+        <div class="rm-bright-foot"><span>Drag, or tap a sun for one step.</span><TapButton cls={`rm-btn rm-auto${auto ? ' on' : ''}`} onTap={() => hub.update({ brightness: undefined })}>Auto</TapButton></div>
         {!isNative ? <p class="rm-note">Brightness changes the iPhone's screen; a browser cannot show it.</p> : null}
+        <div class="rm-cap"><span>Look</span></div>
+        <div class="rm-looks">{looks.map(([k, name]) => <TapButton cls={`rm-btn${lookOn(k) ? ' on' : ''}`} onTap={() => hub.chooseLook(k)}>{name}</TapButton>)}</div>
         {lights.length ? (
           <>
             <div class="rm-cap"><span>Lights · {lights.length} connected</span>{inUse ? <span class="rm-inuse">{inUse.name}</span> : null}</div>
@@ -127,7 +143,8 @@ export function TopMenu({ close, eachLight, lock }: { close: () => void; eachLig
         ) : null}
         <div class="rm-grid">
           <TapButton cls={`rm-btn tall${s.soundOff ? '' : ' lit'}`} onTap={() => hub.update({ soundOff: !s.soundOff })}><b>Sound</b><small>{s.soundOff ? 'off' : 'on'}</small></TapButton>
-          <TapButton cls="rm-btn tall" onTap={() => { close(); lock(); }}><b>Lock</b><small>screen</small></TapButton>
+          {lock ? <TapButton cls="rm-btn tall" onTap={() => { close(); lock(); }}><b>Lock</b><small>screen</small></TapButton>
+            : <TapButton cls="rm-btn tall" onTap={() => { close(); help?.(); }}><b>Help</b><small>gestures</small></TapButton>}
         </div>
         <button class="rm-grab" aria-label="Close" onClick={close}><i /></button>
       </div>
@@ -206,6 +223,29 @@ export function MoreMenu({ close, go }: { close: () => void; go: (to: 'pages' | 
         {row('routes', 'Route', hub.route ? hub.route.name : 'No route on this ride')}
         {row('sensors', 'Sensors', 'What is connected now')}
         {row('settings', 'Settings', 'Units, look and sound')}
+      </div>
+    </div>
+  );
+}
+
+/** Board 267 (6 Dec): ending a ride asks once more: save it, discard it (with a press and hold), or keep riding. A
+ *  discarded ride is never written, never placed in the folder and never sent. Antogo and a planned workout are spoken
+ *  of only when this copy is connected to Antogo's folder. */
+export function EndSheet({ close, save, discard }: { close: () => void; save: () => void; discard: () => void }) {
+  const l = hub.live, imperial = hub.settings.units === 'imperial';
+  const dist = imperial ? `${(l.dist / 1609.344).toFixed(1)} mi` : `${(l.dist / 1000).toFixed(1)} km`;
+  const name = hub.workout?.workout.name ?? hub.route?.name;
+  const linked = !!hub.settings.folder;
+  const planned = linked && !!hub.workout?.plannedId;
+  return (
+    <div class="rm-back" onClick={close}>
+      <div class="rm-sheet bottom end-sheet" role="dialog" aria-label="End this ride?" onClick={(e) => e.stopPropagation()}>
+        <h2 class="es-title">End this ride?</h2>
+        <p class="es-facts">{clockText(l.elapsed)} · {dist}{name ? ` · ${name}` : ''}</p>
+        <TapButton cls="es-btn save" onTap={save}>Save the ride</TapButton>
+        <HoldButton cls="es-btn discard" label="Hold to discard the ride" onDone={discard}>Hold to discard</HoldButton>
+        <TapButton cls="es-btn keep" onTap={close}>Keep riding</TapButton>
+        <p class="es-note">A discarded ride cannot be brought back.{linked ? ` It is never sent to Antogo${planned ? ', and today’s planned workout stays open' : ''}.` : ''}</p>
       </div>
     </div>
   );

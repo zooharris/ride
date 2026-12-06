@@ -13,7 +13,7 @@ import { THRESHOLDS } from '../engine/thresholds';
 import { FieldChooser } from './FieldChooser';
 import { PageView } from './PageView';
 import { LightSets, RideDevices } from './Devices';
-import { BottomMenu, CarBand, EachLight, HoldButton, LapStrip, MoreMenu, PausedStrip, TapButton, TopMenu } from './RideMenus';
+import { BottomMenu, CarBand, EachLight, EndSheet, HoldButton, LapStrip, MoreMenu, PausedStrip, TapButton, TopMenu } from './RideMenus';
 import { StepsSheet, WorkoutPage, WorkoutStrip } from './Workouts';
 import { TurnArrow, farText, turnWord } from './MapBlock';
 import { GUIDE, sideWords } from '../engine/guide';
@@ -26,7 +26,7 @@ export const MIDDLE_BAND = [0.22, 0.82] as const;
 /** An up or down swipe opens a sheet only when it travels this far (pixels) and is this many times steeper than it is wide. */
 export const SHEET_SWIPE = { minPx: 80, steepness: 3 } as const;
 
-type Sheet = 'none' | 'top' | 'lights' | 'sets' | 'bottom' | 'more' | 'devices' | 'steps';
+type Sheet = 'none' | 'top' | 'lights' | 'sets' | 'bottom' | 'more' | 'devices' | 'steps' | 'end';
 
 export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undefined) => void; onLeave: () => void; onPick: (what: 'workouts' | 'routes' | 'pages' | 'settings') => void }) {
   const [, redraw] = useState(0);
@@ -90,14 +90,30 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
 
   const onScroll = () => { cancelHolds(); const el = strip.current; if (el && el.clientWidth) setAt(Math.round(el.scrollLeft / el.clientWidth)); };
   const go = (i: number) => strip.current?.scrollTo({ left: i * strip.current.clientWidth, behavior: 'smooth' });
+  // The pages go round in a circle (Todd, 6 Dec): on from the last comes the first, back from the first comes the last.
+  // The jump is made at once and the new page slides in from the side the swipe was heading, so it never rewinds
+  // across every page in between.
+  const [wrapping, setWrapping] = useState<'' | 'fwd' | 'back'>('');
+  const wrapTo = (i: number, dir: 'fwd' | 'back') => {
+    const el = strip.current; if (!el) return;
+    // The swipe's own glide is stopped first (overflow off for a moment), so the jump is not pulled back by it.
+    el.style.overflowX = 'hidden'; el.style.scrollSnapType = 'none';
+    el.scrollTo({ left: i * el.clientWidth, behavior: 'instant' as ScrollBehavior });
+    window.setTimeout(() => { el.style.overflowX = ''; el.style.scrollSnapType = ''; el.scrollTo({ left: i * el.clientWidth, behavior: 'instant' as ScrollBehavior }); }, THRESHOLDS.pageWrapMs);
+    setAt(i); cancelHolds(); lastTap.current = undefined;
+    setWrapping(dir); window.setTimeout(() => setWrapping(''), THRESHOLDS.pageWrapMs);
+  };
   // A Di2 button (or any other) asking for the next or previous page; past the last page it comes round to the first.
   const nudge = hub.pageNudge?.at;
   useEffect(() => {
     const n = hub.pageNudge, count = (wk ? 1 : 0) + shown.length;
     if (!n || Date.now() - n.at > 2000 || count < 2) return;
-    go((at + n.by + count) % count);
+    const to = (at + n.by + count) % count;
+    if (at + n.by >= count) wrapTo(to, 'fwd'); else if (at + n.by < 0) wrapTo(to, 'back'); else go(to);
   }, [nudge]);
   const end = async (keep: boolean) => { const r = await hub.endRide(keep); onEnd(keep ? r : undefined); };
+  // Ending a real ride asks once more: save, discard or keep riding (board 267). A practice ride is never saved, so it simply ends.
+  const askEnd = () => { if (hub.practice) void end(true); else setSheet('end'); };
 
   const paused = live.state === 'paused';
   // Before Start: the ride screens of the chosen profile, live, with nothing recorded until Start.
@@ -140,6 +156,13 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
       return;
     }
     lastTap.current = undefined;
+    // A sideways swipe past the last page, or back past the first, goes round to the other end.
+    const el = strip.current, count = lead + shown.length;
+    if (el && count > 1 && Math.abs(g.dx) > THRESHOLDS.pageWrapSwipePx && Math.abs(g.dx) > Math.abs(g.dy) * SHEET_SWIPE.steepness) {
+      const max = el.scrollWidth - el.clientWidth, w = el.clientWidth;
+      if (g.dx < 0 && g.left >= max - 4 && el.scrollLeft >= max - w / 4) { wrapTo(0, 'fwd'); return; }
+      if (g.dx > 0 && g.left <= 4 && el.scrollLeft <= w / 4) { wrapTo(count - 1, 'back'); return; }
+    }
     // Only a swipe begun in the middle band of the screen counts, so the edges stay iOS's own and a stray brush does nothing.
     const h = window.innerHeight;
     if (g.y < h * MIDDLE_BAND[0] || g.y > h * MIDDLE_BAND[1]) return;
@@ -152,6 +175,8 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
   const carBehind = moment === 'spotted' || moment === 'closing' || moment === 'passing';
   const closeSheet = () => setSheet('none');
   const lapShown = !!hub.lapMarked && Date.now() - hub.lapMarked.at <= THRESHOLDS.lapStripMs;
+  // A change of source (board 267): "Heart rate now from Forerunner 965 · Polar H10 lost", for a few seconds.
+  const srcNote = hub.sourceNote && Date.now() - hub.sourceNote.at <= THRESHOLDS.sourceNoteMs ? hub.sourceNote.text : undefined;
   const buttons = settings.lapPauseButtons !== false && !before;
 
   // Climbs (5 Dec): the Climb page, if the profile has one; the drawer over the page in view, or the Climb page brought
@@ -175,16 +200,16 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
   );
 
   return (
-    <div class={`screen ride m-${moment}${carBehind ? ' car' : ''}${paused ? ' paused' : ''}${paused || lapShown || carBehind || moment === 'clear' || (hub.alerts.length > 0 && hub.routePhase() !== 'off') ? ' striped' : ''}`} data-theme={saving ? 'black' : undefined} style={{ '--glow': glow }} onPointerDown={touched}>
+    <div class={`screen ride m-${moment}${carBehind ? ' car' : ''}${paused ? ' paused' : ''}${paused || lapShown || srcNote || carBehind || moment === 'clear' || (hub.alerts.length > 0 && hub.routePhase() !== 'off') ? ' striped' : ''}`} data-theme={saving ? 'black' : undefined} style={{ '--glow': glow }} onPointerDown={touched}>
       {/* The two menus have buttons too, kept out of sight, for VoiceOver and switch control. */}
       <button class="sr-only" aria-label="Open lights, sound and lock" onClick={() => setSheet('top')} />
       <TopLine before={before} paused={paused} profileName={profileName} />
       {carBehind || moment === 'clear' ? <CarBand /> : null}
-      {paused ? <PausedStrip /> : lapShown ? <LapStrip /> : !carBehind && hub.alerts.length && hub.routePhase() !== 'off' ? <AlertStrip open={alertsOpen} setOpen={setAlertsOpen} /> : null}
+      {paused ? <PausedStrip /> : lapShown ? <LapStrip /> : srcNote && !carBehind ? <div class="source-strip" role="status">{srcNote}</div> : !carBehind && hub.alerts.length && hub.routePhase() !== 'off' ? <AlertStrip open={alertsOpen} setOpen={setAlertsOpen} /> : null}
       {/* The practice note gives way to any strip, so the fields keep their room on the smallest phones. */}
-      {hub.practice && !paused && !carBehind && !lapShown ? <div class="practice-note">Practice ride · pretend sensors · not saved</div> : null}
+      {hub.practice && !paused && !carBehind && !lapShown && !srcNote ? <div class="practice-note">Practice ride · pretend sensors · not saved</div> : null}
       {wk && at === 0 ? null : <WorkoutStrip />}
-      <div class="strip" ref={strip} onScroll={onScroll} onTouchStart={gestStart} onTouchMove={gestMove} onTouchEnd={gestEnd} onTouchCancel={gestEnd}>
+      <div class={`strip${wrapping ? ` wrap-${wrapping}` : ''}`} ref={strip} onScroll={onScroll} onTouchStart={gestStart} onTouchMove={gestMove} onTouchEnd={gestEnd} onTouchCancel={gestEnd}>
         {wk ? <div class="strip-page workout" key="workout"><WorkoutPage live={live} settings={settings} n={wk} onHoldField={(page, block) => setChoosing({ page, block })} endRide={() => setSheet('bottom')} openSteps={openSteps} /></div> : null}
         {shown.map((p, j) => { const i = j + lead; return (
           <div class="strip-page" key={p.id}>
@@ -233,7 +258,7 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
         // Board 251: Lap at the left, Pause at the right, the dots between. Paused (board 256): Hold to end and Resume.
         <div class="lp-row">
           {paused
-            ? <HoldButton cls="lp-btn end" label="Hold to end the ride" onDone={() => void end(true)}>Hold to end</HoldButton>
+            ? <HoldButton cls="lp-btn end" label="Hold to end the ride" onDone={askEnd}>Hold to end</HoldButton>
             : <TapButton cls="lp-btn lap" onTap={() => hub.lap()}>Lap</TapButton>}
           {dots}
           <TapButton cls={`lp-btn ${paused ? 'resume' : 'pause'}`} onTap={pauseOrResume}>{paused ? 'Resume' : 'Pause'}</TapButton>
@@ -246,7 +271,8 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
       {sheet === 'top' ? <TopMenu close={closeSheet} eachLight={() => setSheet('lights')} lock={() => setLocked(true)} /> : null}
       {sheet === 'lights' ? <div class="overlay-screen"><EachLight back={() => setSheet('top')} editSets={() => setSheet('sets')} /></div> : null}
       {sheet === 'sets' ? <div class="overlay-screen plain"><LightSets back={() => setSheet('lights')} /></div> : null}
-      {sheet === 'bottom' ? <BottomMenu close={closeSheet} paused={paused} more={() => setSheet('more')} end={() => void end(true)} /> : null}
+      {sheet === 'bottom' ? <BottomMenu close={closeSheet} paused={paused} more={() => setSheet('more')} end={askEnd} /> : null}
+      {sheet === 'end' ? <EndSheet close={closeSheet} save={() => { closeSheet(); void end(true); }} discard={() => { closeSheet(); void end(false); }} /> : null}
       {sheet === 'more' ? <MoreMenu close={closeSheet} go={(to) => { closeSheet(); if (to === 'sensors') setSheet('devices'); else onPick(to); }} /> : null}
       {sheet === 'steps' ? <StepsSheet close={closeSheet} /> : null}
       {sheet === 'devices' ? <div class="overlay-screen"><RideDevices back={closeSheet} /></div> : null}

@@ -338,6 +338,8 @@ export interface RideRecord {
   from?: 'file';
   /** What each climb took, from its foot to the top (5 Dec). */
   climbs?: import('./climb').ClimbResult[];
+  /** The devices the ride used and what each provided (board 267), the iPhone last. Rides before 6 Dec have none. */
+  devices?: Array<{ name: string; what: string }>;
 }
 
 export function summarise(rec: Recorder): RideSummary {

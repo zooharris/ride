@@ -1936,3 +1936,137 @@ button.wk-pic { border: 0; background: none; width: 100%; display: block; }
 @container (max-height: 100px) { .screen.home .home-tile { padding: 8px 12px; gap: 4px; } .screen.home .home-tile .tile-icon, .screen.home .home-tile .tile-art, .screen.home .home-tile > svg { height: 28px !important; } }
 @media (max-height: 830px) and (min-height: 701px) { .screen.home > .hero-card.scene { height: 156px; } }
 .wx-hilo { gap: 5px; }
+
+/* ── Profiles (board 266, 6 Dec): each card grows to fit; one row of three full-size buttons; "Editing" is a tag. ── */
+.card.profile2 { display: flex; flex-direction: column; gap: 6px; padding: 14px; border-radius: 20px; background: var(--lk-tile); border: 0; box-shadow: var(--lk-sh); color: var(--lk-num); flex-shrink: 0; }
+.profile2 .pf-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 30px; }
+.profile2 .pf-head > b, .profile2 .pf-head > .strong, .profile2 .pf-head > div:first-child { font-size: 20px; font-weight: 800; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.profile2 .pf-head .rename { flex: 1; min-width: 0; font-size: 18px; }
+.pf-tag { flex: none; font-size: 15px; font-weight: 800; color: #06204a; background: #19C6E8; border-radius: 10px; padding: 3px 10px; }
+.profile2 .pf-pages { font-size: 15px; color: var(--lk-unit); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.profile2 .pf-acts { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 8px; margin-top: 6px; }
+.profile2 .pf-acts .btn { min-height: 48px; margin: 0; padding: 0 8px; font-size: 16px; font-weight: 800; white-space: nowrap; border-radius: 14px; background: rgba(255,255,255,.1); border: 0; box-shadow: inset 0 0 0 1.5px #4a5162; color: var(--lk-num); }
+.profile2 .pf-acts .pf-del { color: #ff9db0; }
+.profile2 .pf-acts .pf-del:disabled { opacity: .4; }
+[data-theme='day'] .profile2 .pf-acts .btn { background: #e9eef6; box-shadow: inset 0 0 0 1.5px #c3cddd; }
+[data-theme='day'] .profile2 .pf-acts .pf-del { color: #c4153a; }
+[data-theme='day'] .pf-tag { background: #0a6aa3; color: #fff; }
+.pf-new .btn { min-height: 60px; font-size: 18px; font-weight: 900; }
+.pf-new .pf-copy { background: rgba(255,255,255,.08); border: 0; box-shadow: inset 0 0 0 1.5px #5b6477; color: var(--lk-num); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+[data-theme='day'] .pf-new .pf-copy { background: #fff; box-shadow: inset 0 0 0 1.5px #9fb0c8; }
+/* Ride pages in a circle (6 Dec): the page met by going round slides in from the side the swipe was heading. */
+.strip.wrap-fwd > .strip-page { animation: wrap-fwd .26s cubic-bezier(.2, .8, .2, 1); }
+.strip.wrap-back > .strip-page { animation: wrap-back .26s cubic-bezier(.2, .8, .2, 1); }
+@keyframes wrap-fwd { from { transform: translateX(42%); opacity: .3; } to { transform: none; opacity: 1; } }
+@keyframes wrap-back { from { transform: translateX(-42%); opacity: .3; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .strip.wrap-fwd > .strip-page, .strip.wrap-back > .strip-page { animation: none; } }
+/* End this ride? (board 267) */
+.end-sheet { gap: 12px; padding: 20px 16px calc(env(safe-area-inset-bottom, 0px) + 18px); }
+.end-sheet .es-title { font-size: 24px; font-weight: 800; color: var(--lk-num); margin: 0; }
+.end-sheet .es-facts { font-size: 16px; color: var(--lk-unit); margin: 0; }
+.end-sheet .es-btn { width: 100%; min-height: 58px; border: 0; border-radius: 18px; font-size: 18px; font-weight: 800; white-space: nowrap; background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 1.5px #4a5162; color: var(--lk-num); position: relative; overflow: hidden; }
+.end-sheet .es-btn.save { min-height: 64px; font-size: 20px; font-weight: 900; background: linear-gradient(135deg, #FFA04D, #FF8A24); color: #04101f; box-shadow: none; }
+.end-sheet .es-btn.discard { color: #ff9db0; }
+[data-theme='day'] .end-sheet .es-btn:not(.save) { background: #e9eef6; box-shadow: inset 0 0 0 1.5px #c3cddd; }
+[data-theme='day'] .end-sheet .es-btn.discard { color: #c4153a; }
+.end-sheet .es-note { font-size: 15px; line-height: 1.35; color: var(--lk-unit); margin: 0; }
+/* The one pull-down (board 265): brightness with a sun at each end, Auto, the look, the lights, Sound and Lock or Help.
+   Compact enough to fit the smallest iPhone with lights connected. */
+.rm-sheet.top { gap: 8px; max-height: 100dvh; overflow-y: auto; }
+.rm-bright2 { display: flex; align-items: center; gap: 10px; }
+.rm-bright2 input { flex: 1; min-width: 0; height: 44px; accent-color: #ffffff; }
+.rm-bright2.auto input { opacity: .45; }
+.rm-sun { width: 56px; height: 52px; flex: none; border: 0; border-radius: 14px; background: rgba(0,0,0,.32); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.22); display: grid; place-items: center; color: #fff; }
+.rm-bright-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 15px; font-weight: 600; color: #dfe7f7; }
+.rm-sheet.top .rm-btn.rm-auto { min-height: 40px; padding: 0 20px; font-size: 16px; border-radius: 14px; flex: none; }
+.rm-looks { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.rm-sheet.top .rm-looks .rm-btn { min-height: 48px; font-size: 15px; font-weight: 800; border-radius: 14px; padding: 0 2px; }
+.rm-sheet.top .rm-grid .rm-btn { min-height: 56px; font-size: 18px; border-radius: 16px; }
+.rm-sheet.top .rm-btn.wide { min-height: 50px; font-size: 17px; border-radius: 16px; }
+.rm-sheet.top .rm-btn.tall { min-height: 60px; }
+.rm-sheet.top .rm-btn.tall b { font-size: 18px; }
+.rm-sun .sun { --ink: #ffffff; }
+/* A change of source (board 267). */
+.source-strip { flex-shrink: 0; border-radius: 16px; padding: 10px 16px; background: #FFCB3D; color: #2a1c00; font-size: 17px; font-weight: 800; line-height: 1.25; box-shadow: 0 8px 18px rgba(0,0,0,.35); }
+html[data-theme='red'] .source-strip { background: #3a0000; color: #ff4a3d; box-shadow: inset 0 0 0 2px #ff4a3d; }
+/* Which device to use for each measure (board 267). */
+.src-choice { display: flex; flex-direction: column; gap: 10px; flex-shrink: 0; }
+.src-choice > p { margin: 0; font-size: 15px; line-height: 1.35; }
+.src-group { border-radius: 20px; background: var(--lk-tile); box-shadow: var(--lk-sh); padding: 9px 14px; }
+.src-cap { font-size: 15px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #19C6E8; margin-bottom: 2px; }
+[data-theme='day'] .src-cap { color: #0a6aa3; } [data-theme='red'] .src-cap { color: #ff4a3d; }
+.src-row { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 48px; border: 0; background: none; color: var(--lk-num); padding: 0; text-align: left; font: inherit; }
+.src-mark { width: 28px; height: 28px; border-radius: 14px; flex: none; display: grid; place-items: center; box-shadow: inset 0 0 0 2.5px #5b6477; color: #06204a; }
+.src-row.on .src-mark { background: #19C6E8; box-shadow: none; }
+[data-theme='day'] .src-row.on .src-mark { background: #0a6aa3; color: #fff; }
+[data-theme='red'] .src-row.on .src-mark { background: #ff4a3d; color: #000; }
+.src-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.src-name b { font-size: 17px; font-weight: 700; }
+.src-state { flex: none; font-size: 15px; font-weight: 700; color: var(--lk-unit); white-space: nowrap; }
+.src-state.live { color: #2EE6A6; font-weight: 800; }
+[data-theme='day'] .src-state.live { color: #0a7a4f; } [data-theme='red'] .src-state.live { color: #ff4a3d; }
+/* The devices a ride used (board 267). */
+.devs-used .du-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; min-height: 34px; padding: 4px 0; }
+.devs-used .du-row b { font-size: 16px; font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
+.devs-used .du-row span { font-size: 15px; color: var(--lk-unit, var(--mute)); text-align: right; }
+
+/* ── The ride's page on one screen (board 268, 6 Dec). The map takes what is left, so nothing scrolls. ── */
+.screen.sumv2 { gap: 8px; overflow: hidden; }
+.sumv2 > * { flex-shrink: 0; }
+.sumv2 .header h1 { font-size: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.sum-bin { border: 0; background: none; color: #ff9db0; width: 44px; height: 44px; display: grid; place-items: center; margin-left: auto; flex: none; }
+[data-theme='day'] .sum-bin { color: #c4153a; }
+.sum-sub { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 15px; color: var(--lk-unit, var(--mute)); white-space: nowrap; }
+.sum-sub > span:first-child { overflow: hidden; text-overflow: ellipsis; }
+.sum-sub .badge { flex: none; font-size: 13px; }
+.sum-sub .badge.send { border: 1.5px solid #19C6E8; color: #19C6E8; background: none; border-radius: 12px; padding: 3px 8px; font-weight: 800; }
+.sum-note { font-size: 15px; color: var(--lk-unit, var(--mute)); }
+.sumv2 .sum-map { flex: 1 1 0; min-height: 56px; max-height: 200px; height: auto; margin: 0; border-radius: 20px; overflow: hidden; }
+.sumv2 .sum-map.empty { visibility: hidden; max-height: 0; min-height: 0; flex: 1 1 0; }
+.sum-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 12px; padding: 4px 14px 8px; border-radius: 20px; background: var(--lk-tile); box-shadow: var(--lk-sh); }
+.sum-stats .ss { padding: 4px 0 2px; border-top: 1px solid rgba(140, 160, 200, .18); min-width: 0; }
+.sum-stats .ss:nth-child(-n+3) { border-top: 0; }
+.sum-stats .ss span { display: block; font-size: 13px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--lk-unit, var(--mute)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sum-stats .ss b { display: block; font-family: 'Barlow Semi Condensed', sans-serif; font-size: 22px; font-weight: 800; line-height: 1.05; color: var(--lk-num); white-space: nowrap; }
+.sum-stats .ss b small { font-family: Inter, sans-serif; font-size: 14px; font-weight: 700; color: var(--lk-unit, var(--mute)); }
+.sum-elev { padding: 8px 12px 6px; border-radius: 20px; background: var(--lk-tile); box-shadow: var(--lk-sh); border: 0; margin: 0; }
+.se-cap { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--lk-unit, var(--mute)); margin-bottom: 2px; }
+.se-key { display: flex; gap: 8px; letter-spacing: 0; text-transform: none; font-weight: 700; white-space: nowrap; }
+.se-key span { display: flex; align-items: center; gap: 4px; } .se-key i { width: 10px; height: 10px; border-radius: 2px; }
+.se-box { height: 104px; overflow: hidden; }
+.se-box svg { display: block; }
+.se-grid { stroke: rgba(140, 160, 200, .22); stroke-width: 1; }
+.se-line { stroke: #ffffff; } [data-theme='day'] .se-line { stroke: #0b1830; }
+.se-climb { stroke: var(--lk-num); }
+.se-t { font-family: Inter, sans-serif; font-size: 13px; font-weight: 700; fill: var(--lk-unit, #c9d6ee); }
+.se-t.strong { fill: var(--lk-num); font-weight: 800; font-size: 12px; }
+.sum-more { display: flex; gap: 8px; }
+.sum-more .btn { flex: 1; min-height: 44px; margin: 0; padding: 0 6px; font-size: 16px; font-weight: 800; white-space: nowrap; border-radius: 14px; }
+.sum-foot { display: flex; gap: 8px; }
+.sum-foot .btn { margin: 0; min-height: 56px; font-size: 18px; font-weight: 900; border-radius: 18px; }
+.sum-foot .btn.go { flex: 1.3; } .sum-foot .btn:not(.go) { flex: 1; }
+.sum-toast { position: fixed; left: 14px; right: 14px; bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); z-index: 50; border-radius: 16px; padding: 12px 14px; background: #FFCB3D; color: #2a1c00; font-size: 16px; font-weight: 700; }
+.sum-sheet { max-height: 80dvh; overflow-y: auto; }
+@media (max-height: 700px) {
+  .screen.sumv2 { gap: 6px; }
+  .sum-stats .ss b { font-size: 18px; } .sum-stats .ss { padding: 3px 0 1px; }
+  .se-box { height: 74px; }
+  .sum-more .btn { min-height: 40px; }
+  .sum-foot .btn { min-height: 48px; }
+}
+/* A short ride map keeps its zoom buttons only where they fit. */
+.sumv2 .sum-map .map-zoom { transform: scale(.8); transform-origin: top right; }
+@media (max-height: 830px) { .sumv2 .sum-map .map-zoom { display: none; } }
+.sum-more .btn { background: rgba(255,255,255,.08); border: 0; box-shadow: inset 0 0 0 1.5px #4a5162; color: var(--lk-num); }
+.sum-foot .btn:not(.go) { background: rgba(255,255,255,.08); border: 0; box-shadow: inset 0 0 0 1.5px #4a5162; color: var(--lk-num); }
+[data-theme='day'] .sum-more .btn, [data-theme='day'] .sum-foot .btn:not(.go) { background: #fff; box-shadow: inset 0 0 0 1.5px #c3cddd; }
+html .sumv2 .sum-more .btn, html .sumv2 .sum-foot .btn:not(.go) { background: rgba(255,255,255,.08); border: 0; box-shadow: inset 0 0 0 1.5px #4a5162; color: var(--lk-num); }
+html[data-theme='day'] .sumv2 .sum-more .btn, html[data-theme='day'] .sumv2 .sum-foot .btn:not(.go) { background: #fff; box-shadow: inset 0 0 0 1.5px #c3cddd; }
+@media (max-height: 700px) { .sum-more .btn { font-size: 15px; padding: 0 4px; } }
+html .pf-new .pf-copy { background: rgba(255,255,255,.08); border: 0; box-shadow: inset 0 0 0 1.5px #5b6477; color: var(--lk-num); }
+html[data-theme='day'] .pf-new .pf-copy { background: #fff; box-shadow: inset 0 0 0 1.5px #9fb0c8; }
+/* The ride page after a ride is not a riding screen: its small labels stay at 13 points, as on board 268, so it fits. */
+.se-box { height: 104px; }
+@media (max-height: 700px) { .se-box { height: 76px; } }
+html[data-theme='black'] .pf-new .pf-copy, html[data-theme='red'] .pf-new .pf-copy { box-shadow: inset 0 0 0 2px #7d8799; }
+html[data-theme='red'] .pf-new .pf-copy { box-shadow: inset 0 0 0 2px #ff4a3d; }

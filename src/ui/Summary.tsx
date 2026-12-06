@@ -1,10 +1,11 @@
 /** A finished ride: the route coloured by effort, the figures, time in zones, the ride as a chart, the laps, and the file to share. */
 import { ClimbResults } from './ClimbFields';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { clockText } from '../engine/fields';
 import { avgHr, avgPower, avgSpeed, type RideRecord } from '../engine/recorder';
 import { POWER_ZONE_NAMES, powerZone, zoneColoursFor } from '../engine/zones';
 import { encodeFit, fitName } from '../export/fit';
+import { THRESHOLDS } from '../engine/thresholds';
 import { hub } from '../hub';
 import { native, toBase64 } from '../sources/native';
 import { Header, dateText, timeText } from './bits';
@@ -14,7 +15,8 @@ import { MapBlock } from './MapBlock';
 import { ClimbRow } from './Routes';
 import { rideTitle } from './Activities';
 
-const fin = (v: number) => !Number.isNaN(v);
+const fin = (v: number) => typeof v === "number" && !Number.isNaN(v);
+const ELEVATION_BANDS = THRESHOLDS.elevationBands;
 
 /** The road ridden, thinned for the map: [lat, lon, power zone or 0]. */
 function trackOf(r: RideRecord): Array<[number, number, number]> {
@@ -30,24 +32,66 @@ function climbsOf(r: RideRecord): Climb[] {
   try { return build('ride', pts, [], 'ride').climbs; } catch { return []; }
 }
 
-function Chart({ r }: { r: RideRecord }) {
+/** Board 268: the ride's height against its distance, the ground colored by how steep it is, the scale on both edges,
+ *  and the biggest climb named with its length and average gradient. */
+function Elevation({ r, climbs, imperial }: { r: RideRecord; climbs: Climb[]; imperial: boolean }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [w, setW] = useState(340);
+  useEffect(() => {
+    const el = box.current; if (!el || typeof ResizeObserver === 'undefined') return;
+    const read = () => setW(Math.max(200, Math.round(el.clientWidth)));
+    read(); const ro = new ResizeObserver(read); ro.observe(el); return () => ro.disconnect();
+  }, []);
   const s = r.samples, n = s.t.length;
-  if (n < 30) return null;
-  const W = 340, H = 120, buckets = 170, per = Math.max(1, Math.ceil(n / buckets));
-  const col = (a: number[]) => { const out: number[] = []; for (let i = 0; i < n; i += per) { let sum = 0, c = 0; for (let j = i; j < Math.min(n, i + per); j++) if (fin(a[j])) { sum += a[j]; c++; } out.push(c ? sum / c : NaN); } return out; };
-  const line = (a: number[], lo: number, hi: number) => { let d = '', pen = false; a.forEach((v, i) => { if (!fin(v)) { pen = false; return; } d += `${pen ? 'L' : 'M'}${((i / (a.length - 1)) * W).toFixed(1)} ${(H - ((v - lo) / Math.max(1e-6, hi - lo)) * (H - 8) - 4).toFixed(1)} `; pen = true; }); return d; };
-  const range = (a: number[]) => { const v = a.filter(fin); return v.length ? [Math.min(...v), Math.max(...v)] : undefined; };
-  const pw = col(s.pw), hr = col(s.hr), alt = col(s.alt);
-  const rp = range(pw), rh = range(hr), ra = range(alt);
-  const altArea = ra ? `${line(alt, ra[0] - 2, ra[1] + 2)}L${W} ${H} L0 ${H}Z` : '';
+  // Height by distance, in up to 160 even steps of distance.
+  const total = s.dist[n - 1] ?? 0;
+  if (!(total > 200)) return null;
+  const steps = 160, xs: number[] = [], hs: number[] = [];
+  let k = 0;
+  for (let b = 0; b <= steps; b++) {
+    const at = (b / steps) * total;
+    while (k < n - 1 && s.dist[k] < at) k++;
+    let j = k; while (j >= 0 && !fin(s.alt[j])) j--;
+    if (j >= 0) { xs.push(at); hs.push(s.alt[j]); }
+  }
+  if (hs.length < 10) return null;
+  const lo = Math.min(...hs), hi = Math.max(...hs), span = Math.max(hi - lo, 10);
+  const H = box.current && box.current.clientHeight > 40 ? box.current.clientHeight : 96;
+  const left = 48, right = 4, top = 22, bot = H - 20;
+  const X = (d: number) => left + (d / total) * (w - left - right), Y = (h: number) => bot - ((h - lo) / span) * (bot - top);
+  const grade = (i: number) => { const a = Math.max(0, i - 2), b = Math.min(hs.length - 1, i + 3); return xs[b] > xs[a] ? ((hs[b] - hs[a]) / (xs[b] - xs[a])) * 100 : 0; };
+  const colour = (g: number) => (g < ELEVATION_BANDS[0] ? '#2EE6A6' : g < ELEVATION_BANDS[1] ? '#FFC53D' : g < ELEVATION_BANDS[2] ? '#FF8A24' : '#F0284F');
+  const parts: preact.JSX.Element[] = [];
+  for (let i = 0; i < hs.length - 1;) {
+    const c = colour(grade(i)); let j = i;
+    while (j < hs.length - 1 && colour(grade(j)) === c) j++;
+    let d = `M${X(xs[i]).toFixed(1)} ${bot}`;
+    for (let q = i; q <= j; q++) d += ` L${X(xs[q]).toFixed(1)} ${Y(hs[q]).toFixed(1)}`;
+    parts.push(<path d={`${d} L${X(xs[j]).toFixed(1)} ${bot}Z`} fill={c} opacity=".9" />);
+    i = j;
+  }
+  const line = hs.map((h, i) => `${i ? 'L' : 'M'}${X(xs[i]).toFixed(1)} ${Y(h).toFixed(1)}`).join(' ');
+  const hText = (m: number) => Math.round(imperial ? (m * 3.28084) / 10 : m / 5) * (imperial ? 10 : 5);
+  const dWord = (m: number, end: boolean) => { const v = imperial ? m / 1609.344 : m / 1000; return `${v < 10 && v % 1 ? v.toFixed(1) : Math.round(v)}${end ? (imperial ? ' mi' : ' km') : ''}`; };
+  const kept = r.climbs?.length ? r.climbs.map((c) => ({ from: c.at, to: c.at + c.len, gain: c.gain, grade: c.grade })) : climbs;
+  const big = kept.length ? kept.reduce((a, b) => (b.gain > a.gain ? b : a)) : undefined;
   return (
-    <div class="card">
-      <div class="cap"><span>The ride</span><span class="legend">{rp ? <b style={{ color: 'var(--z4)' }}>Power</b> : null}{rh ? <b style={{ color: 'var(--hr)' }}>Heart rate</b> : null}{ra ? <b style={{ color: 'var(--mute)' }}>Height</b> : null}</span></div>
-      <svg class="chart" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label="Power, heart rate and height through the ride">
-        {ra && altArea.startsWith('M') ? <path d={altArea} fill="var(--line)" /> : null}
-        {rp ? <path d={line(pw, 0, rp[1])} fill="none" stroke="var(--z4)" stroke-width="1.6" vector-effect="non-scaling-stroke" /> : null}
-        {rh ? <path d={line(hr, rh[0] - 5, rh[1] + 5)} fill="none" stroke="var(--hr)" stroke-width="1.6" vector-effect="non-scaling-stroke" /> : null}
-      </svg>
+    <div class="card sum-elev">
+      <div class="se-cap"><span>Elevation · {imperial ? 'ft' : 'm'}</span><span class="se-key">{['under 3%', '3–6', '6–9', '9+'].map((t, i) => <span><i style={{ background: ['#2EE6A6', '#FFC53D', '#FF8A24', '#F0284F'][i] }} />{t}</span>)}</span></div>
+      <div class="se-box" ref={box}>
+        <svg width={w} height={H} viewBox={`0 0 ${w} ${H}`} role="img" aria-label={`Elevation from ${hText(lo)} to ${hText(hi)} ${imperial ? 'feet' : 'metres'}`}>
+          {[top, (top + bot) / 2, bot].map((y) => <line x1={left} x2={w - right} y1={y} y2={y} class="se-grid" />)}
+          {parts}
+          <path d={line} fill="none" class="se-line" stroke-width="1.6" />
+          <text x={left - 6} y={top + 5} text-anchor="end" class="se-t">{hText(hi).toLocaleString('en-US')}</text>
+          <text x={left - 6} y={bot} text-anchor="end" class="se-t">{hText(lo).toLocaleString('en-US')}</text>
+          {[0, 0.25, 0.5, 0.75, 1].map((f) => <text x={X(f * total)} y={H - 3} text-anchor={f === 0 ? 'start' : f === 1 ? 'end' : 'middle'} class="se-t">{dWord(f * total, f === 1)}</text>)}
+          {big && big.gain > THRESHOLDS.elevationClimbMinM ? (() => {
+            const a = X(big.from), b = X(big.to), mid = Math.min(Math.max((a + b) / 2, left + 70), w - 70);
+            return <g><line x1={a} x2={b} y1={top + 1} y2={top + 1} class="se-climb" stroke-width="2" /><text x={mid} y={top - 7} text-anchor="middle" class="se-t strong">Biggest climb · {dWord(big.to - big.from, true)} · {big.grade.toFixed(1)}%</text></g>;
+          })() : null}
+        </svg>
+      </div>
     </div>
   );
 }
@@ -75,9 +119,9 @@ export function Summary({ ride, onDone, onDelete }: { ride: RideRecord; onDone: 
   const stats: Array<[string, string, string]> = [
     ['Distance', dist(m.dist), u ? 'mi' : 'km'], ['Ride time', clockText(m.movSecs), ''], ['Climbed', alt(m.asc), u ? 'ft' : 'm'],
     ['Avg speed', spd(m.spdAvg), u ? 'mph' : 'km/h'], ['Max speed', spd(m.spdMax), u ? 'mph' : 'km/h'], ['Elapsed', clockText(m.secs), ''],
-    ['Avg power', n0(m.pAvg), 'W'], ['Weighted power', n0(m.np), 'W'], ['Intensity', m.intensity == null ? '––' : m.intensity.toFixed(2), ''],
+    ['Avg power', n0(m.pAvg), 'W'], ['Weighted', n0(m.np), 'W'], ['Intensity', m.intensity == null ? '––' : m.intensity.toFixed(2), ''],
     ['Max power', n0(m.pMax), 'W'], ['Work', n0(m.kj), 'kJ'], ['Load', n0(m.load), ''],
-    ['Avg heart', n0(m.hrAvg), 'bpm'], ['Max heart', n0(m.hrMax), 'bpm'], ['Avg cadence', n0(m.cadAvg), 'rpm'],
+    ['Avg heart', n0(m.hrAvg), 'bpm'], ['Max heart', n0(m.hrMax), 'bpm'], ['Cadence', n0(m.cadAvg), 'rpm'],
   ];
   const share = async () => {
     try {
@@ -91,45 +135,57 @@ export function Summary({ ride, onDone, onDelete }: { ride: RideRecord; onDone: 
       }
     } catch { setNote('The ride file could not be made. The ride itself is still saved on this phone.'); }
   };
+  // Board 268 (6 Dec): the whole ride on one screen. Only the figures the ride has are listed, three to a row.
+  const shown = stats.filter(([, v]) => v !== '––');
+  const elevation = s.alt.some(fin) && s.dist.length > 30;
+  const [open, setOpen] = useState<'' | 'laps' | 'zones' | 'devices' | 'climbs'>('');
+  const climbCount = ride.climbs?.length ?? climbs.length;
+  const sheet = (title: string, body: preact.ComponentChildren) => (
+    <div class="sheet-back" onClick={() => setOpen('')}><div class="sheet sum-sheet" onClick={(e) => e.stopPropagation()}>
+      <h2>{title}</h2>{body}<button class="btn" onClick={() => setOpen('')}>Close</button>
+    </div></div>
+  );
   return (
-    <div class="screen scroll">
-      <Header title={ride.name === 'Practice ride' ? 'Practice ride' : rideTitle(ride)} onBack={onDone} />
-      <div class="sub sub-badge"><span>{dateText(ride.start)} · {timeText(ride.start)}{ride.route && ride.workout ? ` · ${ride.route}` : ''}</span>{kept?.folder ? <span class="badge in">In Antogo</span> : kept?.toAntogo && folder ? <span class="badge going">Going to Antogo</span> : kept?.from === 'file' ? <span class="badge file">From a file</span> : null}</div>
-      {ride.trimmed ? <div class="note">This ride’s second-by-second detail was cleared from the phone after {(hub.settings.detailMonths ?? 12) === 3 ? 'three months' : 'a year'}. It is whole in Antogo; the summary and laps are kept here.</div> : null}
-      {track.length > 1 ? <div class="route-map ride-map"><MapBlock live={{ ...hub.live, lat: undefined, lon: undefined }} settings={hub.settings} track={track} preview /></div> : null}
-      <div class="stats">{stats.map(([label, value, unit]) => <div class="stat"><div class="cap">{label}</div><div class="big">{value}<small>{unit ? ` ${unit}` : ''}</small></div></div>)}</div>
-      {zoneTotal ? (
-        <div class="card">
-          <div class="cap"><span>Time in power zones</span><span>Most: {POWER_ZONE_NAMES[most]}</span></div>
+    <div class="screen sumv2">
+      <Header title={ride.name === 'Practice ride' ? 'Practice ride' : rideTitle(ride)} onBack={onDone} right={onDelete && kept ? <button class="sum-bin" aria-label="Delete this ride" onClick={() => setConfirming(true)}><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg></button> : undefined} />
+      <div class="sum-sub"><span>{dateText(ride.start).replace(/, \d{4}$/, '')} · {timeText(ride.start)}</span>
+        {kept?.folder && folder ? <span class="badge in">In Antogo</span> : kept?.toAntogo && folder ? <span class="badge going">Going to Antogo</span> : kept && folder ? <button class="badge send" onClick={() => void hub.sendToAntogo(ride.id)}>Send to Antogo</button> : kept?.from === 'file' ? <span class="badge file">From a file</span> : null}</div>
+      {ride.trimmed ? <div class="sum-note">Second-by-second detail was cleared after {(hub.settings.detailMonths ?? 12) === 3 ? 'three months' : 'a year'}{folder ? '; it is whole in Antogo' : ''}.</div> : null}
+      {track.length > 1 ? <div class="route-map ride-map sum-map"><MapBlock live={{ ...hub.live, lat: undefined, lon: undefined }} settings={hub.settings} track={track} preview /></div> : <div class="sum-map empty" />}
+      <div class="sum-stats">{shown.map(([label, value, unit]) => <div class="ss"><span>{label}</span><b>{value}{unit ? <small> {unit}</small> : null}</b></div>)}</div>
+      {elevation ? <Elevation r={ride} climbs={climbs} imperial={u} /> : null}
+      {ride.laps.length > 1 || zoneTotal || ride.devices?.length || climbCount ? (
+        <div class="sum-more">
+          {ride.laps.length > 1 ? <button class="btn" onClick={() => setOpen('laps')}>Laps · {ride.laps.length}</button> : null}
+          {climbCount ? <button class="btn" onClick={() => setOpen('climbs')}>Climbs · {climbCount}</button> : null}
+          {zoneTotal ? <button class="btn" onClick={() => setOpen('zones')}>Zones</button> : null}
+          {ride.devices?.length ? <button class="btn" onClick={() => setOpen('devices')}>Devices</button> : null}
+        </div>
+      ) : null}
+      <div class="sum-foot">
+        <button class="btn go" onClick={() => void share()}>Share the file</button>
+        <button class="btn" onClick={onDone}>Done</button>
+      </div>
+      {note ? <div class="sum-toast" role="status" onClick={() => setNote('')}>{note}</div> : null}
+      {open === 'laps' ? sheet('Laps', (
+        <table class="laps">
+          <thead><tr><th>Lap</th><th>Time</th><th>{u ? 'mi' : 'km'}</th><th>W</th><th>bpm</th><th>{u ? 'mph' : 'km/h'}</th></tr></thead>
+          <tbody>{ride.laps.map((l, i) => <tr><td>{i + 1}</td><td>{clockText(l.movSecs)}</td><td>{dist(l.dist)}</td><td>{n0(avgPower(l))}</td><td>{n0(avgHr(l))}</td><td>{spd(avgSpeed(l))}</td></tr>)}</tbody>
+        </table>
+      )) : null}
+      {open === 'zones' ? sheet('Time in power zones', (
+        <>
           <div class="zb tall">{zoneSecs.map((v, i) => (v ? <i style={{ flex: `${v}`, background: cols[i] }} /> : null))}</div>
           <div class="zone-list">{zoneSecs.map((v, i) => (v ? <div><i style={{ background: cols[i] }} />Z{i + 1} {POWER_ZONE_NAMES[i]}<b>{clockText(v)}</b></div> : null))}</div>
-        </div>
-      ) : null}
-      <Chart r={ride} />
-      {ride.laps.length > 1 ? (
-        <div class="card">
-          <div class="cap"><span>Laps</span></div>
-          <table class="laps">
-            <thead><tr><th>Lap</th><th>Time</th><th>{u ? 'mi' : 'km'}</th><th>W</th><th>bpm</th><th>{u ? 'mph' : 'km/h'}</th></tr></thead>
-            <tbody>{ride.laps.map((l, i) => <tr><td>{i + 1}</td><td>{clockText(l.movSecs)}</td><td>{dist(l.dist)}</td><td>{n0(avgPower(l))}</td><td>{n0(avgHr(l))}</td><td>{spd(avgSpeed(l))}</td></tr>)}</tbody>
-          </table>
-        </div>
-      ) : null}
-      {ride.climbs?.length ? <ClimbResults list={ride.climbs} imperial={u} /> : climbs.length ? <div class="card"><div class="cap"><span>Climbs · {climbs.length}</span></div>{climbs.map((c, i) => <ClimbRow c={c} n={i + 1} imperial={u} />)}</div> : null}
-      {note ? <div class="note warn">{note}</div> : null}
-      <div class="foot">
-        {kept?.folder ? <div class="note"><b>In Antogo.</b> This ride is in your Antogo folder; every copy of Antogo takes it in.</div>
-          : kept?.toAntogo ? <div class="note">{folder ? 'Going to Antogo: it is put in your Antogo folder as soon as the folder can be reached.' : 'Kept for Antogo: choose your Antogo folder in Settings and this ride goes there.'}</div>
-          : kept && folder ? <button class="btn" onClick={() => void hub.sendToAntogo(ride.id)}>Send this ride to Antogo</button> : null}
-        <button class="btn go" onClick={() => void share()}>Share the ride file</button>
-        <p class="hint">The file (.fit) opens in Intervals.icu, Strava, Garmin Connect and TrainingPeaks.</p>
-        <button class="btn" onClick={onDone}>Done</button>
-        {onDelete && kept ? <button class="btn quiet danger" onClick={() => setConfirming(true)}>Delete this ride</button> : null}
-      </div>
+          <p class="mute">Most: {POWER_ZONE_NAMES[most]}</p>
+        </>
+      )) : null}
+      {open === 'climbs' ? sheet('Climbs', ride.climbs?.length ? <ClimbResults list={ride.climbs} imperial={u} /> : <div>{climbs.map((c, i) => <ClimbRow c={c} n={i + 1} imperial={u} />)}</div>) : null}
+      {open === 'devices' && ride.devices ? sheet('Devices used', <div class="devs-used">{ride.devices.map((d) => <div class="du-row"><b>{d.name}</b><span>{d.what}</span></div>)}</div>) : null}
       {confirming && onDelete ? (
         <div class="sheet-back" onClick={() => setConfirming(false)}><div class="sheet" onClick={(e) => e.stopPropagation()}>
           <h2>Delete this ride?</h2>
-          <p>{kept?.folder ? 'It is deleted here and in Antogo, on all your devices. This cannot be undone here; in Antogo, adding its file again brings it back.' : 'It is deleted from this phone. This cannot be undone.'}</p>
+          <p>{kept?.folder && folder ? 'It is deleted here and in Antogo, on all your devices. This cannot be undone here; in Antogo, adding its file again brings it back.' : 'It is deleted from this phone. This cannot be undone.'}</p>
           <button class="btn danger-fill" onClick={() => { setConfirming(false); onDelete(); }}>Delete it</button><button class="btn" onClick={() => setConfirming(false)}>Keep it</button>
         </div></div>
       ) : null}

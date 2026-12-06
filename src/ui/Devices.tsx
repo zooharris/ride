@@ -11,6 +11,7 @@ import { PRACTICE_LIGHT_NAMES, hub, isNative, type SensorState } from '../hub';
 import { suggestMode, type KnownSensor, type LightSet } from '../settings';
 import { LIGHT_BASICS, type LightMode } from '../sources/radar';
 import { Header } from './bits';
+import type { Measure } from '../engine/sources';
 
 const useHub = () => { const [, redraw] = useState(0); useEffect(() => hub.subscribe(() => redraw((n) => n + 1)), []); };
 const KIND_WORD: Record<string, string> = { power: 'Power', hr: 'Heart rate', cadence: 'Cadence', speed: 'Speed', radar: 'Radar', light: 'Light', garmin: 'Garmin', di2: 'Di2 buttons (trial)' };
@@ -302,15 +303,49 @@ export function Devices({ back, only }: { back: () => void; only?: 'sensors' | '
   // Sensors (board 189): only what is connected now; a radar that needs pairing again says so here.
   const now = all.filter((d) => d.connected && !isLight(d));
   const pairing = all.filter((d) => hub.needsPairing.has(d.id));
+  const groups = SOURCE_MEASURES.map((m) => ({ m, ids: hub.sendersOf(m) })).filter((g) => g.ids.length > 1);
   return (
-    <div class="screen still">
+    <div class={`screen still${groups.length ? ' scroll' : ''}`}>
       <Header title="Sensors" onBack={back} />
       <BluetoothNotes />
       {pairing.map((d) => <PairAgain d={d} />)}
+      {groups.length ? <SourceChoice groups={groups} all={all} /> : null}
       <div class="sn-list">{now.map((d) => d.kinds.includes('di2') ? <SensorCard s={d} open={() => setAt({ on: 'di2' })} /> : <SensorCard s={d} open={() => { if (!d.id.startsWith('practice-')) setAt({ on: 'device', id: d.id }); }} />)}</div>
       {now.length ? <p class="mute">Your devices connect by themselves when they are switched on and near.</p> : <p class="mute">Nothing is connected now. Switch your sensors on, or add one.</p>}
       <div class="grow" />
       <button class="btn big add-dev" onClick={() => setAt({ on: 'add' })}>+ Add a device</button>
+    </div>
+  );
+}
+
+const SOURCE_MEASURES: Measure[] = ['hr', 'power', 'cadence', 'speed', 'radar'];
+const SOURCE_TITLES: Record<Measure, string> = { hr: 'Heart rate', power: 'Power', cadence: 'Cadence', speed: 'Speed', radar: 'Radar' };
+/** Board 267: where two devices send the same measure, a tap chooses the one to use; the check marks it. The others
+ *  stand by and take over if it is lost. */
+function SourceChoice({ groups, all }: { groups: Array<{ m: Measure; ids: string[] }>; all: SensorState[] }) {
+  const name = (id: string) => all.find((d) => d.id === id)?.title ?? hub.settings.sensors.find((k) => k.id === id)?.name ?? 'Device';
+  return (
+    <div class="src-choice">
+      <p class="mute">Where two devices send the same measure, tap the one to use. The other stands by and takes over if the first is lost.</p>
+      {groups.map(({ m, ids }) => {
+        const chosen = hub.chosenFor(m), inUse = hub.sourceNow(m);
+        return (
+          <div class="src-group">
+            <div class="src-cap">{SOURCE_TITLES[m]}</div>
+            {ids.map((id) => {
+              const on = id === chosen, connected = all.find((d) => d.id === id)?.connected;
+              const state = inUse === id ? 'in use' : connected ? 'standing by' : 'not connected';
+              return (
+                <button class={`src-row${on ? ' on' : ''}`} aria-pressed={on} onClick={() => hub.update({ sources: { ...hub.settings.sources, [m]: id } })}>
+                  <span class="src-mark" aria-hidden="true">{on ? <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l6 6 10-12" /></svg> : null}</span>
+                  <span class="src-name"><b>{name(id)}</b></span>
+                  <span class={`src-state${inUse === id ? ' live' : ''}`}>{state}</span>
+                </button>
+              );
+            })}
+          </div>
+        );
+      })}
     </div>
   );
 }

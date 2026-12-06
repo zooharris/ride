@@ -148,10 +148,10 @@ export function Workouts({ back, start, openId }: { back: () => void; start: () 
     <div class="screen scroll">
       <ListHead title="Workouts" back={back} add={(f) => void bringFiles(f)} />
       <SearchBox value={q} set={setQ} hint="Search workouts" />
-      <Chips filters={[['all', 'All'], ['calendar', 'Calendar'], ['sent', 'Sent from Antogo'], ['files', 'Files']] as Array<[WFilter, string]>} filter={filter} setFilter={setFilter} />
+      <Chips filters={(hub.settings.folder ? [['all', 'All'], ['calendar', 'Calendar'], ['sent', 'Sent from Antogo'], ['files', 'Files']] : [['all', 'All'], ['files', 'Files']]) as Array<[WFilter, string]>} filter={filter} setFilter={setFilter} />
       <BroughtLine kinds={['workout', 'unknown']} />
       {chosen ? <div class="chosen-line"><span><b>For the next ride:</b> {chosen.workout.name}</span><button onClick={() => hub.useWorkout(undefined)}>Ride free</button></div> : null}
-      {rows.length === 0 ? <div class="card"><div class="strong">No workouts yet</div><div class="mute">{hub.settings.folder ? "Antogo has no bike rides on the calendar from today on, and none has been sent to Antogo Cockpit. Plan one there, or use “Send to Antogo Cockpit” on a workout, and it appears here." : 'Choose your Antogo folder in Settings and the rides on your Antogo calendar appear here by themselves.'} You can also add a workout file: .zwo, .erg, .mrc or .fit.</div></div> : null}
+      {rows.length === 0 ? <div class="card"><div class="strong">No workouts yet</div><div class="mute">{hub.settings.folder ? "Antogo has no bike rides on the calendar from today on, and none has been sent to Antogo Cockpit. Plan one there, or use “Send to Antogo Cockpit” on a workout, and it appears here." + ' You can also add a workout file: .zwo, .erg, .mrc or .fit.' : 'Add a workout file: .zwo, .erg, .mrc or .fit. Open it on your phone and choose Antogo Cockpit, or tap Add.'}</div></div> : null}
       {rows.length && !shown.length ? <div class="note">No workout fits{words ? ` “${q.trim()}”` : ''} with this filter.</div> : null}
       {shown.map((r) => {
         const secs = totalSeconds(buildTimeline(r.workout, hub.profile())), on = r.plannedId ? chosen?.plannedId === r.plannedId : !chosen?.plannedId && chosen?.workout.id === r.workout.id;
@@ -165,7 +165,7 @@ export function Workouts({ back, start, openId }: { back: () => void; start: () 
           </SwipeRow>
         );
       })}
-      {rows.length ? <p class="hint center">Calendar workouts change in Antogo. A sent one is taken off the list in Antogo too. A file is deleted.</p> : null}
+      {rows.length ? <p class="hint center">{hub.settings.folder ? 'Calendar workouts change in Antogo. A sent one is taken off the list in Antogo too. A file is deleted.' : 'Swipe a workout to the left to delete it.'}</p> : null}
       {hub.settings.folder ? null : <FolderCard />}
     </div>
   );

@@ -22,6 +22,15 @@ export const THRESHOLDS = {
   doubleTapMs: 350,
   /** The steps sheet closes when the list, scrolled to its top, is pulled down this far (points). */
   sheetPullClosePx: 60,
+  /** Ride pages go round in a circle: a sideways swipe this long (points) past the last page or before the first goes
+   *  to the other end, and the new page slides in over this long (milliseconds). */
+  pageWrapSwipePx: 40, pageWrapMs: 260,
+  /** One source per measure: the device in use may be silent this long (milliseconds) before the next takes over; the
+   *  strip saying so stays this long. */
+  sourceSilentMs: 5000, sourceNoteMs: 6000,
+  /** The ride page's elevation profile: where its colors change (gradient, per cent), and the least height gained
+   *  (metres) for a climb to be named on it. */
+  elevationBands: [3, 6, 9] as const, elevationClimbMinM: 15,
   /** A touch on a list row is a tap only within this much travel (points), and not while the list is moving: within
    *  listSettleMs of the list last scrolling when the finger lands, or listAfterScrollMs when it lifts. The mouse
    *  events a phone makes up after a touch are ignored for listMouseAfterTouchMs. */

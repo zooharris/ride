@@ -2,7 +2,8 @@
  * The middle of the app: it takes what the phone and the sensors report (or what a practice ride pretends), hands it
  * to the recorder in the order it happened, and tells the screens when there is something new to draw.
  */
-import { Recorder, toRecord, type Live, type RideRecord } from './engine/recorder';
+import { Recorder, toRecord, type Live, type Reading, type RideRecord } from './engine/recorder';
+import { clockText } from './engine/fields';
 import { OLD_WORKOUT_FIELD_IDS, TWO_WORKOUT_FIELD_IDS, WORKOUT_FIELDS, loadSettings, saveSettings, suggestMode, switchProfile, withProfiles, workoutFieldsPage, type Page, type Settings } from './settings';
 import { SensorDecoder } from './sources/decode';
 import { fromBase64, isNative, native, toBase64, type FoundSensor, type NativeEvent } from './sources/native';
@@ -23,6 +24,7 @@ import { GUIDE, startGuide, stepGuide, type GuideState, type Phase, type Pointer
 import { DI2_BUTTONS, DI2_DEFAULT, DI2_VOLUME_STEP, Di2Decoder, type Di2Job, type Di2Press } from './sources/di2';
 import { loadWeatherFrom, wantsFresh, type Weather } from './weather';
 import { AUTO_LOOK, autoLookFor } from './engine/autoLook';
+import { MEASURE_WORDS, Sources, devicesUsed, type Measure } from './engine/sources';
 import { WXR, aheadNow, hourAt, rainAlertDue, windNow, type AheadNow, type Spot } from './engine/wxRide';
 import { dismissAlert, startAlerts, stepAlerts, type Alert, type AlertState } from './engine/alerts';
 import { THRESHOLDS } from './engine/thresholds';
@@ -442,7 +444,15 @@ export class Hub {
       const now = Date.now();
       if (this.practice) {
         const s = (this.sim ??= new PracticeRide(this.settings.ftp, this.simFrom?.[0], this.simFrom?.[1], this.route)).step(now);
-        this.rec.reading(s.t, s.reading);
+        // The pretend devices go through the same one-source rule: a power meter, a heart strap, and a watch that also
+        // sends heart rate, standing by (antogoHub.practiceQuiet silences one, to try falling back).
+        const q = this.practiceQuiet, pr = s.reading;
+        const r: Reading = {
+          ...(q !== 'practice-power' ? this.fromSources('practice-power', s.t, { power: pr.power, cad: pr.cad, balance: pr.balance }) : {}),
+          ...(q !== 'practice-hr' && pr.hr != null ? this.fromSources('practice-hr', s.t, { hr: pr.hr }) : {}),
+          ...(q !== 'practice-watch' && pr.hr != null ? this.fromSources('practice-watch', s.t, { hr: pr.hr + 2 }) : {}),
+        };
+        if (Object.keys(r).length) this.rec.reading(s.t, r);
         this.rec.fix(s.t, s.fix);
         this.rec.baro(s.t, s.baro);
         // A pretend vehicle comes up from behind every forty seconds or so.
@@ -489,6 +499,8 @@ export class Hub {
       this.inbox.get(e.id)?.push({ c: e.c, b: bytes });
       if (e.c === RADAR_STREAM || e.c === RADAR_FULL) {
         this.linked.add(e.id);
+        // One radar at a time: a second is heard only if the first is lost (board 267).
+        if (!this.takeFrom(e.id, 'radar', e.t)) return;
         if (e.c === RADAR_FULL) {
           const r = this.fulls.get(e.id) ?? new RadarFull();
           this.fulls.set(e.id, r);
@@ -503,6 +515,7 @@ export class Hub {
       }
       if (e.c === DI2_BUTTONS) {
         this.linked.add(e.id);
+        if (this.rec.state !== 'idle') this.usedOther.set(e.id, 'Di2 buttons');
         const d = this.di2s.get(e.id) ?? new Di2Decoder();
         this.di2s.set(e.id, d);
         for (const p of d.packet(bytes)) this.di2Press(p);
@@ -537,7 +550,8 @@ export class Hub {
       const d = this.decoders.get(e.id) ?? new SensorDecoder();
       this.decoders.set(e.id, d);
       this.linked.add(e.id);
-      this.rec.reading(e.t, d.decode(e.c, fromBase64(e.d), e.t, this.settings.wheelMm / 1000));
+      const r = this.fromSources(e.id, e.t, d.decode(e.c, fromBase64(e.d), e.t, this.settings.wheelMm / 1000));
+      if (Object.keys(r).length) this.rec.reading(e.t, r);
     } else if (e.k === 'link') {
       if (e.on) { this.linked.add(e.id); this.linkedAt.set(e.id, e.t ?? Date.now()); }
       else {
@@ -551,8 +565,10 @@ export class Hub {
           if (n >= THRESHOLDS.radarDropsBeforePairing) { this.needsPairing.add(e.id); void native?.btDrop({ id: e.id }).catch(() => undefined); }
         }
         // Gone: nothing it was showing stays on the screen, and an exchange in progress with it is given up.
+        const wasRadar = this.src.now('radar', Date.now()) === e.id;
+        this.src.lost(e.id);
         this.linked.delete(e.id); this.decoders.delete(e.id); this.inbox.delete(e.id); this.session.set(e.id, (this.session.get(e.id) ?? 0) + 1);
-        if (this.radars.delete(e.id) || this.fulls.delete(e.id)) this.setVehicles([]);
+        if ((this.radars.delete(e.id) || this.fulls.delete(e.id)) && wasRadar) this.setVehicles([]);
         this.radarDetail.delete(e.id);
       }
       if (e.on && e.name) this.rename(e.id, e.name);
@@ -1138,7 +1154,8 @@ export class Hub {
     const lights = PRACTICE_LIGHTS.map(([id]) => ({ id, name: PRACTICE_LIGHT_NAMES[id], title: PRACTICE_LIGHT_NAMES[id], connected: true, kinds: ['light'], battery: 64 }));
     return [
       { id: 'practice-power', name: 'Pretend power meter', title: 'Pretend power meter', connected: true, kinds: ['power', 'cadence'], battery: 82, power: l.power, cad: l.cad },
-      { id: 'practice-hr', name: 'Pretend heart strap', title: 'Pretend heart strap', connected: true, kinds: ['hr'], battery: 90, hr: l.hr },
+      { id: 'practice-hr', name: 'Pretend heart strap', title: 'Pretend heart strap', connected: this.practiceQuiet !== 'practice-hr', kinds: ['hr'], battery: 90, hr: l.hr },
+      { id: 'practice-watch', name: 'Pretend watch', title: 'Pretend watch', connected: this.practiceQuiet !== 'practice-watch', kinds: ['hr'], battery: 60 },
       { id: 'practice-radar', name: 'Pretend radar', title: 'Pretend radar', connected: true, kinds: ['radar'], battery: 71 },
       { id: 'practice-di2', name: 'Pretend Di2', title: 'Pretend Di2', connected: true, kinds: ['di2'], battery: 55 },
       ...lights,
@@ -1195,6 +1212,7 @@ export class Hub {
     if (practice) for (const [id, modes] of PRACTICE_LIGHTS) this.lights.set(id, { kind: id === 'practice-tail' ? 'tail' : 'camera', modes, mode: modes[0].mode });
     this.track = [];
     this.chartAt = 0;
+    this.src = new Sources(THRESHOLDS.sourceSilentMs); this.srcChanges = 0; this.sourceNote = undefined; this.usedOther = new Map();
     this.rec.start(Date.now());
     resetRideScale();
     // The workout chosen is followed from the first second of riding, or from the first Lap if the rider chose that.
@@ -1215,6 +1233,50 @@ export class Hub {
   resume(): void { this.ridingOffSince = undefined; this.rec.resume(Date.now()); this.tell(); }
   /** The lap just marked, for the strip with Undo: when, and its number. Cleared when undone or after the strip's time. */
   lapMarked?: { at: number; n: number };
+  /** For trying the practice ride: a pretend device made silent, to see the next take over. */
+  practiceQuiet?: string;
+  /** One source for each measure (board 267): which device's readings are taken, and the strip when that changes. */
+  private src = new Sources(THRESHOLDS.sourceSilentMs);
+  private srcChanges = 0;
+  /** Lights and Di2 heard from during this ride, for the ride's list of devices. */
+  private usedOther = new Map<string, string>();
+  sourceNote?: { at: number; text: string };
+  /** The device to use for a measure: the rider's choice where that device sends it, else the first added that does. */
+  chosenFor(m: Measure): string | undefined {
+    const sends = (id: string) => this.src.senders(m).includes(id) || (this.settings.sensors.find((k) => k.id === id)?.kinds ?? []).includes(m);
+    const c = this.settings.sources?.[m];
+    if (c && sends(c)) return c;
+    return this.sourceOrder().find(sends);
+  }
+  private sourceOrder(): string[] { return this.practice ? PRACTICE_SOURCES : this.settings.sensors.map((k) => k.id); }
+  /** The device whose readings for a measure are being taken now, if any. */
+  sourceNow(m: Measure): string | undefined { return this.src.now(m, Date.now()); }
+  /** Every device known to send a measure, in the order they were added: the remembered, and any heard from now. */
+  sendersOf(m: Measure): string[] {
+    const known = this.settings.sensors.filter((k) => (k.kinds ?? []).includes(m)).map((k) => k.id);
+    return [...new Set([...known, ...this.src.senders(m).filter((id) => !id.startsWith('practice-') || this.practice)])];
+  }
+  /** A device sending a measure: true when its reading is the one to take. A change of source is told in a strip. */
+  private takeFrom(id: string, m: Measure, t: number): boolean {
+    const ok = this.src.offer(id, m, t, this.chosenFor(m), this.sourceOrder());
+    if (this.src.changes.length > this.srcChanges) {
+      const c = this.src.changes[this.src.changes.length - 1];
+      this.srcChanges = this.src.changes.length;
+      const name = (x?: string) => (x ? this.sensors().find((d) => d.id === x)?.title ?? this.settings.sensors.find((k) => k.id === x)?.name ?? 'a device' : 'a device');
+      const w = MEASURE_WORDS[c.m].charAt(0).toUpperCase() + MEASURE_WORDS[c.m].slice(1);
+      this.sourceNote = { at: Date.now(), text: c.back ? `${w} back on ${name(c.to)}` : `${w} now from ${name(c.to)} · ${name(c.from)} lost` };
+    }
+    return ok;
+  }
+  /** A reading from one device, with only the measures it is the source of. Balance follows power. */
+  private fromSources(id: string, t: number, r: Reading): Reading {
+    const out: Reading = {};
+    if (r.hr != null && this.takeFrom(id, 'hr', t)) out.hr = r.hr;
+    if (r.power != null && this.takeFrom(id, 'power', t)) { out.power = r.power; if (r.balance != null) out.balance = r.balance; }
+    if (r.cad != null && this.takeFrom(id, 'cadence', t)) out.cad = r.cad;
+    if (r.wheelSpd != null && this.takeFrom(id, 'speed', t)) out.wheelSpd = r.wheelSpd;
+    return out;
+  }
   /** Since when a paused rider has been riding off at speed. */
   private ridingOffSince?: number;
   lap(): void {
@@ -1224,6 +1286,21 @@ export class Hub {
     // The workout waiting for the first Lap begins now, its clock from this moment.
     if (this.runWaiting && this.workout) { this.runWaiting = false; this.runFrom = this.live.movSecs; this.run = this.newRun(); this.chime([880], 0.25); }
     this.tell();
+  }
+  private devicesUsed(r: RideRecord): Array<{ name: string; what: string }> {
+    const known = (id: string) => this.settings.sensors.find((k) => k.id === id);
+    const name = (id: string) => this.sensors().find((d) => d.id === id)?.title ?? known(id)?.label ?? known(id)?.name ?? 'Device';
+    const extra: Array<{ id: string; what: string }> = [];
+    for (const [id, what] of this.usedOther) extra.push({ id, what });
+    for (const id of this.lights.keys()) {
+      if (id.startsWith('practice-') || !this.linked.has(id)) continue;
+      const place = known(id)?.place;
+      extra.push({ id, what: place === 'front' ? 'front light' : place === 'rear' ? 'tail light' : 'light' });
+    }
+    const uses = this.src.used();
+    const list = devicesUsed(uses, r.start, name, extra, clockText);
+    const phone = ['position', ...(uses.some((u) => u.m === 'speed') ? [] : ['speed']), 'height'];
+    return [...list, { name: 'iPhone', what: phone.join(', ') }];
   }
   /** Undo the lap just marked (within the strip's time). */
   lapUndo(): void { if (this.rec.undoLap(Date.now())) this.lapMarked = undefined; this.tell(); }
@@ -1238,6 +1315,8 @@ export class Hub {
   async endRide(keep = true): Promise<RideRecord> {
     this.rec.stop(Date.now());
     const record: RideRecord = { ...toRecord(this.rec), workout: this.workout?.workout.name, route: this.route?.name, ...(this.climbResults.length ? { climbs: this.climbResults } : {}) };
+    // The devices this ride used (board 267): each and what it provided, and the iPhone for what it gave.
+    record.devices = this.devicesUsed(record);
     this.climbResults = []; this.climbOn = undefined; this.free = startFree(); this.climbTop = undefined; this.climbTickDist = -1;
     const wasPractice = this.practice;
     void native?.riding({ on: false }).catch(() => undefined);
@@ -1282,3 +1361,5 @@ export { isNative };
 
 // In a browser only, for taking pictures of screens that need devices.
 if (!native && typeof window !== 'undefined') (window as unknown as { antogoHub: Hub }).antogoHub = hub;
+/** The practice ride's pretend devices that send readings, in the order they count as added. */
+const PRACTICE_SOURCES = ['practice-power', 'practice-hr', 'practice-watch', 'practice-radar'];

@@ -137,7 +137,7 @@ export function Home({ go, look, recovered, onRecovered }: { go: Go; look: (l: L
       <WeatherTile open={() => go('weather')} fallback={light} words={sceneWords(hub.weather, scene, u, light)} />
       <div class="home-tiles">
         <button class="home-tile" onClick={() => go('routes')}>{routes[0] ? <RouteLine r={routes[0]} /> : ic('M5 19c3-6 6 2 9-4s4-6 5-9', '#FF9636', 40)}<b>Routes</b><small>{routes.length ? `${routes.length} on this phone` : 'Add a route file'}</small></button>
-        <button class="home-tile" onClick={() => go('workouts')}>{firstWk ? <div class="tile-art"><WorkoutBars workout={firstWk} height={40} /></div> : ic('M4 18V9M9 18V5M14 18v-7M19 18V8', '#FFC53D', 40)}<b>Workouts</b><small>{onPhone ? `${onPhone} on this phone` : s.folder ? 'None planned' : 'From Antogo'}</small></button>
+        <button class="home-tile" onClick={() => go('workouts')}>{firstWk ? <div class="tile-art"><WorkoutBars workout={firstWk} height={40} /></div> : ic('M4 18V9M9 18V5M14 18v-7M19 18V8', '#FFC53D', 40)}<b>Workouts</b><small>{onPhone ? `${onPhone} on this phone` : s.folder ? 'None planned' : 'Add a workout file'}</small></button>
         <button class="home-tile" onClick={() => go('history')}>{ic('M3 12h4l3-7 4 14 3-7h4', '#2EE6A6', 40)}<b>Activities</b><small>{last ? `${dateText(last.start).split(',')[0]} · ${(u ? last.summary.dist / 1609.344 : last.summary.dist / 1000).toFixed(1)} ${u ? 'mi' : 'km'} · ${clockText(last.summary.movSecs)}` : 'Your rides appear here'}</small></button>
       </div>
       <div class="ride-bar-space" />
@@ -454,19 +454,20 @@ export function Profiles({ back }: { back: () => void }) {
         const on = p.id === profileId;
         const shown = p.pages.filter((x) => !x.hidden);
         return (
-          <div class={`card line profile${on ? ' on' : ''}`}>
-            <div class="grow">
-              {naming === p.id ? <input class="rename" value={p.name} maxLength={20} aria-label="Profile name" autofocus onInput={(e) => rename(p.id, (e.target as HTMLInputElement).value)} onBlur={() => setNaming(undefined)} onKeyDown={(e) => { if (e.key === 'Enter') setNaming(undefined); }} /> : <div class="strong">{p.name || 'Unnamed'}</div>}
-              <div class="mute">{shown.length} pages · {shown.slice(0, 3).map((x) => x.name).join(', ')}{shown.length > 3 ? '…' : ''}</div>
-              <div class="profile-acts"><button class="link" onClick={() => setNaming(p.id)}>Rename</button><button class="link danger" disabled={profiles.length <= 1} onClick={() => setRemoving(p.id)}>Delete</button></div>
+          <div class={`card profile2${on ? ' on' : ''}`}>
+            <div class="pf-head">{naming === p.id ? <input class="rename" value={p.name} maxLength={20} aria-label="Profile name" autofocus onInput={(e) => rename(p.id, (e.target as HTMLInputElement).value)} onBlur={() => setNaming(undefined)} onKeyDown={(e) => { if (e.key === 'Enter') setNaming(undefined); }} /> : <div class="strong">{p.name || 'Unnamed'}</div>}{on ? <span class="pf-tag">Editing</span> : null}</div>
+            <div class="pf-pages">{shown.length} pages · {shown.map((x) => x.name).join(', ')}</div>
+            <div class="pf-acts">
+              <button class="btn pf-edit" onClick={() => { hub.useProfile(p.id); back(); }}>Edit pages</button>
+              <button class="btn" onClick={() => setNaming(p.id)}>Rename</button>
+              <button class="btn pf-del" disabled={profiles.length <= 1} onClick={() => setRemoving(p.id)}>Delete</button>
             </div>
-            {on ? <span class="chip on">Editing</span> : <button class="btn small" onClick={() => hub.useProfile(p.id)}>Edit</button>}
           </div>
         );
       })}
-      <div class="pair">
+      <div class="pair pf-new">
         <button class="btn go" onClick={() => fresh('New profile', starterPages())}>New profile</button>
-        <button class="btn" onClick={() => current && fresh(`${current.name} copy`.slice(0, 20), clone(current.pages))}>Copy “{current?.name}”</button>
+        <button class="btn pf-copy" onClick={() => current && fresh(`${current.name} copy`.slice(0, 20), clone(current.pages))}>Copy “{current?.name}”</button>
       </div>
       <p class="hint">The profile you ride with is chosen on Home: swipe the Ride bar. Here you choose which one to edit.</p>
       {removing ? (
@@ -574,11 +575,19 @@ export function SettingsScreen({ back, setup, part = 'settings' }: { back: () =>
  * Help (5 Dec, rewritten): organized for a rider who has never seen the app, in plain English. A list of topics; each
  * opens on its own page. Both may scroll.
  */
+/** Lines that speak of Antogo as if it were connected, and what a rider standing alone reads instead (6 Dec). */
+const ALONE: Record<string, string> = {
+  'Below it is today\'s ride: what Antogo has planned for you today, or, if nothing is planned, a suggestion with its reason. Tap it to see the workout and start it.': 'Below it is today\'s ride: a suggestion with its reason. Tap it to see the workout and start it.',
+  'Workouts come from Antogo (planned for a day, or sent to the phone), or from a workout file. Open Workouts on Home to see them, and tap one to ride it.': 'Workouts come from workout files: open one on your phone and choose Antogo Cockpit, or tap Add in Workouts. Tap one to ride it.',
+  'Activities on Home lists your rides. Tap one for its map, numbers and laps, to share the file, or to send it to Antogo.': 'Activities on Home lists your rides. Tap one for its map, numbers and laps, or to share the file.',
+};
+const helpFor = (linked: boolean): Array<[string, string, string[]]> => (linked ? HELP : HELP.map(([a, b, lines]) => [a, b, lines.map((x) => ALONE[x] ?? x)]));
 const HELP: Array<[string, string, string[]]> = [
   ['Getting started', 'What Cockpit is, and the first few minutes', [
     'Antogo Cockpit turns your iPhone into a bike computer. Mount the phone on your handlebars, and it shows your speed, distance, time and climbing from the phone itself, and your power, heart rate and cadence from any Bluetooth sensors you add.',
     'The first time you open it, Cockpit asks for your FTP (the power you can hold for about an hour) and your maximum heart rate. These set your training zones, and the zones set the colors you see. If you do not know them, the starting values are fine; change them any time in Menu, then My profile.',
     'To add a sensor, open Menu, then Sensors, then "+ Add a device". Wake the sensor first: turn the cranks for a power meter, put on a heart-rate strap. Tap Add. Once added, a sensor connects by itself whenever it is switched on and near.',
+    'Two devices that send the same thing, such as a heart strap and a watch, are never mixed. On Sensors, tap the one to use for each measure; the other stands by and takes over if the first is lost, and a strip says so while you ride.',
     'You can ride with no sensors at all. The phone alone gives speed, distance, time, climbing and the map.',
     'To try everything without going outside, open Menu, then Practice ride. It uses pretend sensors, a pretend radar and pretend lights, and nothing is saved.',
   ]],
@@ -609,7 +618,10 @@ const HELP: Array<[string, string, string[]]> = [
     'Press and hold on a field still changes what it shows, paused or not.',
   ]],
   ['The two menus', 'Swipe down and swipe up', [
-    'Swipe down from the middle of the screen for the things about your phone and bike: screen brightness, your lights, Sound (every sound on or off at once) and Lock (so rain or a glove cannot press anything; hold to unlock).',
+    'Swipe down from the middle of the screen for the things about your phone and bike: screen brightness, the look, your lights, Sound (every sound on or off at once) and Lock (so rain or a glove cannot press anything; hold to unlock).',
+    'Brightness: drag the slider, or tap a sun at either end to move it one step. Auto hands brightness back to your iPhone. The brightness you choose holds while Cockpit is open; leaving Cockpit gives your iPhone its own back.',
+    'The same pull-down opens from the middle of Home, Menu and Settings, with Help in place of Lock.',
+    'The pages go round in a circle: swipe on from the last page to come to the first, or back from the first to come to the last.',
     'Swipe up from the middle of the screen for the ride itself: End ride (hold it for a second and a half) and More. During a workout, Easier, Skip step and Harder are there too.',
     'More holds what needs a moment\'s attention: Pages, Workout, Route, Sensors and Settings. These are best used when stopped.',
     'Swipes begin in the middle of the screen, so the edges stay the iPhone\'s own.',
@@ -678,7 +690,7 @@ const HELP: Array<[string, string, string[]]> = [
     'The volume follows your phone\'s and your headphones\' volume.',
   ]],
   ['Ending a ride', 'Saving, and your activities', [
-    'Swipe up and hold End ride, or pause and hold "Hold to end". The ride is saved on this phone and a summary appears.',
+    'Swipe up and hold End ride, or pause and hold "Hold to end". Then choose Save the ride; press and hold Hold to discard to throw it away (a discarded ride cannot be brought back); or Keep riding.',
     'If you ended a ride by mistake, you can delete it from the summary.',
     'Activities on Home lists your rides. Tap one for its map, numbers and laps, to share the file, or to send it to Antogo.',
     'If the app closed during a ride, Home offers to save what was recorded.',
@@ -696,6 +708,7 @@ const HELP: Array<[string, string, string[]]> = [
 
 export function Help({ back }: { back: () => void }) {
   const [open, setOpen] = useState<number | undefined>();
+  const HELP = helpFor(!!hub.settings.folder);
   const t = open != null ? HELP[open] : undefined;
   if (t) {
     return (

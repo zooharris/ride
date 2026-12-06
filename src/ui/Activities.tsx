@@ -28,7 +28,7 @@ function PowerBars({ r, n = 26 }: { r: RideRecord; n?: number }) {
 }
 
 /** How the ride stands with Antogo, as a small badge. */
-const standing = (r: RideRecord): [string, string] | undefined => (r.folder ? ['in', 'In Antogo'] : r.toAntogo && hub.settings.folder ? ['going', 'Going to Antogo'] : r.from === 'file' ? ['file', 'From a file'] : undefined);
+const standing = (r: RideRecord): [string, string] | undefined => (r.folder && hub.settings.folder ? ['in', 'In Antogo'] : r.toAntogo && hub.settings.folder ? ['going', 'Going to Antogo'] : r.from === 'file' ? ['file', 'From a file'] : undefined);
 export const rideTitle = (r: RideRecord) => r.workout ?? r.route ?? (r.from === 'file' ? 'Ride from a file' : 'Ride');
 
 export function Activities({ back, open, onDelete }: { back: () => void; open: (r: RideRecord) => void; onDelete: (r: RideRecord) => Promise<void> }) {
@@ -45,7 +45,7 @@ export function Activities({ back, open, onDelete }: { back: () => void; open: (
     .filter((r) => filter === 'all' || (filter === 'month' && new Date(r.start).getMonth() === now.getMonth() && new Date(r.start).getFullYear() === now.getFullYear()) || (filter === 'workout' && !!r.workout) || (filter === 'route' && !!r.route))
     .filter((r) => !words || [rideTitle(r), r.route ?? '', new Date(r.start).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })].some((t) => t.toLowerCase().includes(words)))
     .sort((a, b) => (sort === 'long' ? b.summary.movSecs - a.summary.movSecs : sort === 'far' ? b.summary.dist - a.summary.dist : sort === 'hard' ? (b.summary.load ?? 0) - (a.summary.load ?? 0) : b.start - a.start));
-  const removeText = (r: RideRecord) => (r.folder ? 'It is deleted here and in Antogo, on all your devices. This cannot be undone here; in Antogo, adding its file again brings it back.' : 'It is deleted from this phone. This cannot be undone.');
+  const removeText = (r: RideRecord) => (r.folder && hub.settings.folder ? 'It is deleted here and in Antogo, on all your devices. This cannot be undone here; in Antogo, adding its file again brings it back.' : 'It is deleted from this phone. This cannot be undone.');
   return (
     <div class="screen scroll">
       <ListHead title="Activities" back={back} accept=".fit" add={(f) => void bringFiles(f)} />
@@ -72,7 +72,7 @@ export function Activities({ back, open, onDelete }: { back: () => void; open: (
           </SwipeRow>
         );
       })}
-      {rides?.length ? <p class="hint center">Rides recorded on this phone. Deleting one that is in Antogo deletes it there too; you are asked first.</p> : null}
+      {rides?.length ? <p class="hint center">Rides recorded on this phone.{hub.settings.folder ? ' Deleting one that is in Antogo deletes it there too; you are asked first.' : ''}</p> : null}
     </div>
   );
 }

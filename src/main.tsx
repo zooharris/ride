@@ -21,6 +21,7 @@ import { Splash } from './ui/Splash';
 import { Preview, Workouts } from './ui/Workouts';
 import { Welcome } from './ui/Welcome';
 import { Di2Screen } from './ui/Devices';
+import { PullDown } from './ui/PullDown';
 
 type Screen =
   | { at: 'welcome' } | { at: 'home' } | { at: 'weather' } | { at: 'routes'; from?: 'ride'; open?: string } | { at: 'workouts'; from?: 'ride'; open?: string } | { at: 'ride' } | { at: 'sensors'; only?: 'sensors' | 'lights' } | { at: 'pages'; from?: 'ride' } | { at: 'edit'; id: string; from?: 'ride' } | { at: 'profiles'; from?: 'ride' } | { at: 'history' } | { at: 'settings'; part: Part; from?: 'ride' } | { at: 'di2' } | { at: 'help' } | { at: 'menu' }
@@ -37,6 +38,7 @@ function App() {
   const [screen, setScreen] = useState<Screen>(hub.settings.setupDone ? { at: 'home' } : { at: 'welcome' });
   const [recovered, setRecovered] = useState<RideRecord | undefined>();
   const [theme, setTheme] = useState(hub.settings.theme);
+  const [, setBright] = useState(hub.settings.brightness);
   useEffect(() => {
     // On first open the welcome asks for Bluetooth and location itself, each after saying why.
     void hub.begin(hub.settings.setupDone);
@@ -54,7 +56,7 @@ function App() {
     // A file handed over by another app ("Open in Antogo Cockpit") opens where it now lives, unless a ride is on.
     let seen = 0;
     return hub.subscribe(() => {
-      setTheme(hub.settings.theme);
+      setTheme(hub.settings.theme); setBright(hub.settings.brightness);
       const b = hub.brought;
       if (!b?.opened || b.at === seen) return;
       seen = b.at;
@@ -75,6 +77,20 @@ function App() {
     if (r && keep) void hub.keepRide(r).then(() => clearLive()).then(() => setScreen({ at: 'summary', ride: r, from: 'history' }));
     else void clearLive();
   };
+  // The one pull-down (board 265): a swipe down from the middle of Home, Menu or Settings opens it, as on a ride page.
+  const pullHere = screen.at === 'home' || screen.at === 'menu' || (screen.at === 'settings' && screen.part === 'settings');
+  // The rider's brightness holds on every screen while Cockpit is open; the ride screen sets its own (battery saver dims it).
+  const bright = hub.settings.brightness;
+  useEffect(() => { if (screen.at !== 'ride') hub.screen({ brightness: bright ?? -1 }); }, [screen.at, bright]);
+  useEffect(() => {
+    const back = () => { if (!document.hidden && screen.at !== 'ride') hub.screen({ brightness: hub.settings.brightness ?? -1 }); };
+    document.addEventListener('visibilitychange', back);
+    return () => document.removeEventListener('visibilitychange', back);
+  }, [screen.at]);
+  const body = page();
+  return <>{body}{pullHere ? <PullDown eachLight={() => setScreen({ at: 'sensors', only: 'lights' })} help={() => setScreen({ at: 'help' })} /> : null}</>;
+
+  function page() {
   switch (screen.at) {
     case 'welcome': return <Welcome done={() => { hub.update({ setupDone: true, welcomed: true }); void hub.begin(); home(); }} />;
     case 'ride': return <Ride onEnd={(ride) => setScreen(ride ? { at: 'summary', ride, from: 'ride' } : { at: 'home' })} onLeave={home} onPick={(what) => setScreen(what === 'settings' ? { at: 'settings', part: 'settings', from: 'ride' } : { at: what, from: 'ride' })} />;
@@ -105,6 +121,7 @@ function App() {
     case 'routes': return <Routes key={screen.open} openId={screen.open} back={screen.from === 'ride' ? () => setScreen({ at: 'ride' }) : home} ride={() => setScreen({ at: 'ride' })} />;
     case 'workouts': return <Workouts key={screen.open} openId={screen.open} back={screen.from === 'ride' ? () => setScreen({ at: 'ride' }) : home} start={() => setScreen({ at: 'ride' })} />;
     default: return <Home go={(to) => setScreen(to === 'settings' ? { at: 'settings', part: 'settings' } : to === 'sensors' ? { at: 'sensors' } : { at: to } as Screen)} look={(look) => setScreen({ at: 'look', look })} recovered={recovered} onRecovered={onRecovered} />;
+  }
   }
 }
 

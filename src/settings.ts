@@ -45,6 +45,8 @@ export interface Settings {
   saver: 'off' | 'on' | 'auto';
   /** The brightness the rider set for riding, 0 to 1. Unset leaves the iPhone's own. */
   brightness?: number;
+  /** Which device to use for each measure where two send it (board 267): the rider's tap on Sensors. Unset: the first added. */
+  sources?: Partial<Record<'hr' | 'power' | 'cadence' | 'speed' | 'radar', string>>;
   /** The fields last chosen, newest first, offered again at the top of the chooser. */
   recent: string[];
   /** Tones when a vehicle appears behind and when the road clears. */

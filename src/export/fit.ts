@@ -3,12 +3,15 @@
  * One record a second, a lap message per lap, then the ride's totals. Written from the public FIT protocol description.
  */
 import { avgCad, avgHr, avgPower, type RideRecord, type Totals } from '../engine/recorder';
-import { ENUM, FILE_ID, FitWriter, MANUFACTURER_DEVELOPMENT, SINT32, UINT16, UINT32, UINT8, fitTime, type MesgDef } from './fitWriter';
+import { ENUM, FILE_ID, FitWriter, MANUFACTURER_DEVELOPMENT, SINT32, STRING, UINT16, UINT32, UINT8, fitTime, type MesgDef } from './fitWriter';
 
 const SEMI = 2 ** 31 / 180;
 const RECORD: MesgDef = { global: 20, local: 3, fields: [
   { num: 253, type: UINT32 }, { num: 0, type: SINT32 }, { num: 1, type: SINT32 }, { num: 2, type: UINT16 }, { num: 3, type: UINT8 },
   { num: 4, type: UINT8 }, { num: 5, type: UINT32 }, { num: 6, type: UINT16 }, { num: 7, type: UINT16 }] };
+/** Device information (global 23), one for each device the ride used (board 267): its index, a Bluetooth source, its
+ *  name as the product name, and what it provided as the descriptor. Index 0 is the phone that made the file. */
+const DEVICE_INFO: MesgDef = { global: 23, local: 10, fields: [{ num: 253, type: UINT32 }, { num: 0, type: UINT8 }, { num: 25, type: ENUM }, { num: 2, type: UINT16 }, { num: 27, type: STRING(32) }, { num: 19, type: STRING(48) }] };
 const EVENT: MesgDef = { global: 21, local: 1, fields: [{ num: 253, type: UINT32 }, { num: 0, type: ENUM }, { num: 1, type: ENUM }] };
 const LAP: MesgDef = { global: 19, local: 7, fields: [
   { num: 254, type: UINT16 }, { num: 253, type: UINT32 }, { num: 0, type: ENUM }, { num: 1, type: ENUM }, { num: 2, type: UINT32 },
@@ -32,6 +35,11 @@ export function encodeFit(r: RideRecord): Uint8Array {
   const f = new FitWriter();
   f.write(FILE_ID, { 0: 4, 1: MANUFACTURER_DEVELOPMENT, 2: 0, 3: (r.start / 1000) >>> 0, 4: at(0), 8: 'Antogo Cockpit' });
   f.write(EVENT, { 253: at(0), 0: 0, 1: 0 });
+  // Bluetooth low energy is source type 3; the phone itself, index 0, is "local" (5).
+  (r.devices ?? []).forEach((d, i) => {
+    const phone = d.name === 'iPhone';
+    f.write(DEVICE_INFO, { 253: at(0), 0: phone ? 0 : i + 1, 25: phone ? 5 : 3, 2: MANUFACTURER_DEVELOPMENT, 27: phone ? 'Antogo Cockpit (iPhone)' : d.name, 19: d.what });
+  });
   for (let i = 0; i < n; i++) {
     const lat = ok(s.lat[i]), lon = ok(s.lon[i]), alt = ok(s.alt[i]), spd = ok(s.spd[i]);
     f.write(RECORD, {

@@ -1814,9 +1814,9 @@ html[data-theme] .tile.empty-place { background: rgba(0,0,0,.18) !important; box
 @container (min-height: 401px) { .music.big .music-title { -webkit-line-clamp: 3 !important; } }
 /* A long song title is set a size smaller, so it fits whole in its lines in every look. */
 .music .music-title.long, .music.big .music-title.long { font-size: 23px; }
-/* The splash's line (Todd, 6 Dec): "Engineered to elevate your ride." on one line, on a soft dark panel so it stands
-   clear of the animated road that runs behind it. */
-.splash-foot span { max-width: none; padding: 9px 18px; border-radius: 14px; white-space: nowrap; background: rgba(3, 8, 22, .62); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); box-shadow: 0 4px 18px rgba(0, 0, 0, .45), inset 0 0 0 1px rgba(255, 255, 255, .08); text-shadow: 0 1px 2px rgba(0, 0, 0, .9); position: relative; z-index: 2; }
+/* The splash's line (Todd, 6 Dec): "Engineered to elevate your ride." on one line, with no panel: the words stand out
+   from the animated road by a soft dark shadow around them alone. */
+.splash-foot span { max-width: none; padding: 0 18px; white-space: nowrap; font-size: 20px; font-weight: 800; color: #fff; text-shadow: 0 0 2px rgba(0,0,0,.95), 0 1px 3px rgba(0,0,0,.9), 0 0 12px rgba(0,0,0,.85), 0 0 26px rgba(0,0,0,.7); position: relative; z-index: 2; }
 /* Fable's final review (6 Dec): with a car behind, tiles go dark in every look, so the tape's marks and numbers go
    light with them (they stayed dark in Day); Red night keeps its red. An empty reading's dash is never under 15 points. */
 html[data-theme] .screen.ride.car .tape-svg .tick, html[data-theme] .screen.ride.car .tape-svg .pointer { fill: #ffffff; }
@@ -1917,3 +1917,22 @@ button.wk-pic { border: 0; background: none; width: 100%; display: block; }
 .tape-body.beside > .graphic.tape { flex: 1 1 0; min-width: 0; height: 62px; max-height: 100%; align-self: center; }
 .fc-note { font-size: 15px; line-height: 1.35; color: var(--lk-unit, var(--mute)); padding: 2px 6px; }
 @media (max-height: 780px) { .screen.home .today-card { padding-bottom: 12px; } }
+
+/* ── Home fits the real phone (Todd, 6 Dec 11:30). The screen's own safe-area padding was not in the earlier checks, so the
+   Ride bar covered the tiles. Now the Ride bar sits in the column as its last item, the three tiles take only what is
+   left, and the days pane of the weather is as short as the hours pane (high and low side by side). ── */
+.screen.home .ride-bar-space { display: none; }
+.screen.home .ride-bar-dock { position: static; padding: 0; background: none; margin-top: auto; flex-shrink: 0; z-index: auto; }
+.screen.home .home-tiles { flex: 1 1 0; flex-shrink: 1; min-height: 78px; }
+.screen.home .home-tiles .home-tile { min-height: 0; overflow: hidden; }
+.wx-hilo { display: flex; align-items: baseline; gap: 2px; white-space: nowrap; }
+.screen.home .home-tile.wx .wx-hilo em { font-family: 'Barlow Semi Condensed', sans-serif; font-size: 15px; font-weight: 700; }
+@media (max-height: 760px) { .screen.home .home-tile small { display: none; } }
+
+/* The three tiles fit the room they are given: the line under the name goes first, then the pictures get smaller. */
+.screen.home .home-tiles { container-type: size; min-height: 70px; }
+.screen.home .home-tiles .home-tile { height: 100%; }
+@container (max-height: 128px) { .screen.home .home-tile small { display: none; } .screen.home .home-tile { justify-content: center; } }
+@container (max-height: 100px) { .screen.home .home-tile { padding: 8px 12px; gap: 4px; } .screen.home .home-tile .tile-icon, .screen.home .home-tile .tile-art, .screen.home .home-tile > svg { height: 28px !important; } }
+@media (max-height: 830px) and (min-height: 701px) { .screen.home > .hero-card.scene { height: 156px; } }
+.wx-hilo { gap: 5px; }

@@ -157,7 +157,7 @@ function AddDevice({ back }: { back: () => void }) {
 }
 
 /** The rider's sets: for each, the mode chosen for each light. */
-function LightSets({ back }: { back: () => void }) {
+export function LightSets({ back }: { back: () => void }) {
   const sets = hub.settings.lightSets, lights = lightsKnown();
   const [pick, setPick] = useState<{ set: string; light: string } | undefined>();
   const save = (next: LightSet[]) => hub.update({ lightSets: next });

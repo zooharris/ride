@@ -33,8 +33,9 @@ export const RIDE_TEXT = { numberMinPx: 40, labelMinPx: 15 } as const;
 export const ROW_MIN_PX: Record<Size, number> = { S: 100, M: 100, L: 110, XL: 140, FULL: 140 };
 export const VISUAL_MIN_PX = 120;
 export const ROW_GAP_PX = 10;
-/** The page's height on the smallest iPhone: 667 less the status strip, the top line kept tall for radar, the page dots and the two grab lines. */
-export const SMALLEST_PAGE_PX = 667 - 20 - 86 - 22 - 2 * 14 - 10;
+/** The page's height on the smallest iPhone (5 Dec): 667 less the status strip, the top line, the Lap and Pause row, the
+ *  gaps between them and the foot. A car behind adds its band only while the car is there, and the fields give way to it. */
+export const SMALLEST_PAGE_PX = 667 - 20 - 44 - 40 - 3 * 10 - 12;
 export const rowMinPx = (row: Block[]) => Math.max(...row.map((b) => (b.kind === 'field' ? ROW_MIN_PX[b.size] : VISUAL_MIN_PX)));
 /** The height the page's rows need at the least, gaps included. */
 export const pageMinPx = (blocks: Block[]) => { const rows = rowsOf(blocks); return rows.reduce((n, r) => n + rowMinPx(r), 0) + ROW_GAP_PX * Math.max(0, rows.length - 1); };

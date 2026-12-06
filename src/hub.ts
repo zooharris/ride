@@ -25,6 +25,7 @@ import { loadWeatherFrom, wantsFresh, type Weather } from './weather';
 import { AUTO_LOOK, autoLookFor } from './engine/autoLook';
 import { WXR, aheadNow, hourAt, rainAlertDue, windNow, type AheadNow, type Spot } from './engine/wxRide';
 import { dismissAlert, startAlerts, stepAlerts, type Alert, type AlertState } from './engine/alerts';
+import { THRESHOLDS } from './engine/thresholds';
 import { keepRideBests, noteRide, resetRideScale, rideHigh } from './engine/scales';
 import { RADAR, startMoments, stepMoments, type Moment, type MomentState } from './engine/radarMoments';
 import { readRideFile } from './files/rideFile';
@@ -272,10 +273,9 @@ export class Hub {
   /** Change to another set of pages. */
   useProfile(id: string): void { this.settings = switchProfile(this.settings, id); saveSettings(this.settings); this.tell(); }
 
-  /** Battery saver is on when the rider set it so, or by itself once the battery is under 30% and not charging. */
+  /** Battery saver comes on by itself once the battery is under 30% and not charging (decided once, 5 Dec: no setting). */
   get saving(): boolean {
-    const m = this.settings.saver;
-    return m === 'on' || (m === 'auto' && this.battery != null && this.battery < 0.3 && !this.charging);
+    return this.battery != null && this.battery < THRESHOLDS.saverBelow && !this.charging;
   }
   /** Hours of battery left at the rate this ride has used it, once enough has been used to tell. */
   get hoursLeft(): number | undefined {
@@ -375,7 +375,7 @@ export class Hub {
       if (this.settings.rainAlert !== false) {
         rain = { line: a.line, sub: a.sub };
         this.chime([587, 494], 0.18, 0.2, true);
-        { try { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(`${a.line}. ${a.sub.split('·').pop()?.trim() ?? ''}`)); } catch { /* no voice on this device */ } }
+        if (!this.settings.soundOff) { try { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(`${a.line}. ${a.sub.split('·').pop()?.trim() ?? ''}`)); } catch { /* no voice on this device */ } }
       }
     }
     // A practice ride's pretend strap drops out for half a minute every two minutes, so the alert strip can be seen.
@@ -445,6 +445,13 @@ export class Hub {
       this.rec.advanceTo(Date.now());
       if (this.moment.moment !== 'none') this.stepMoment(now);
       this.live = this.reading();
+      // A paused ride starts again by itself when the rider rides off, so a pause by mistake costs nothing.
+      if (this.rec.state === 'paused') {
+        const v = this.live.spd ?? 0;
+        if (v < THRESHOLDS.resumeRidingOffMps) this.ridingOffSince = undefined;
+        else if (this.ridingOffSince == null) this.ridingOffSince = now;
+        else if (now - this.ridingOffSince >= THRESHOLDS.resumeRidingOffS * 1000) { this.ridingOffSince = undefined; this.resume(); }
+      } else this.ridingOffSince = undefined;
       // Each second's readings carry the instrument scales up, and keep them there for the ride.
       if (this.rec.state === 'recording') { const l = this.live; noteRide('pw', l.p3); noteRide('hr', l.hr); noteRide('spd', l.spd); noteRide('cad', l.cad); }
       this.stepAlerts(now);
@@ -550,6 +557,7 @@ export class Hub {
   }
   /** Plain notes for the workout: each a pitch, one after another. Silent when the phone will not allow sound. */
   private chime(notes: number[], len: number, gap = 0.2, route = false): void {
+    if (this.settings.soundOff) return;
     if (!route && this.settings.workoutSound === false) return;
     try {
       const a = (this.audio ??= new AudioContext());
@@ -577,14 +585,14 @@ export class Hub {
       const tones: Record<Say['kind'], number[]> = { start: [660], atStart: [660, 880], joined: [660, 880], turnSoon: [740], turnNow: [880, 880], off: [440, 330], back: [523, 784], climb: [523, 659] };
       this.chime(tones[s.kind], 0.16, 0.18, true);
     }
-    if (st.routeVoice !== false) {
+    if (st.routeVoice !== false && !st.soundOff) {
       try { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(s.words)); } catch { /* no voice on this device */ }
     }
   }
   /** The tone and words for each moment: a soft tone when a vehicle is spotted, a firmer one (sharper for a fast one) as it closes, a rising one when the road is clear. */
   private sayMoment(m: Moment): void {
     const s = this.settings, first = this.vehicles[0];
-    if (s.radarSound) {
+    if (s.radarSound && !s.soundOff) {
       try {
         const a = (this.audio ??= new AudioContext());
         void a.resume();
@@ -599,7 +607,7 @@ export class Hub {
         else if (m === 'clear') { note(523, 0, 0.14, 0.35); note(659, 0.15, 0.14, 0.35); note(784, 0.3, 0.24, 0.35); }
       } catch { /* no sound on this device */ }
     }
-    if (s.radarVoice && m === 'closing' && first) {
+    if (s.radarVoice && !s.soundOff && m === 'closing' && first) {
       try {
         const n = this.vehicles.length, secs = first.eta != null ? Math.max(1, Math.round(first.eta)) : undefined;
         const words = `${n > 1 ? `${n} cars` : 'Car'} behind${secs ? `, ${secs} ${secs === 1 ? 'second' : 'seconds'}` : ''}`;
@@ -956,7 +964,7 @@ export class Hub {
     this.update({ ...(fromSet ? {} : { lightSet: undefined }), sensors: this.settings.sensors.map((k) => (k.id === id ? { ...k, used: { ...k.used, [mode]: (k.used?.[mode] ?? 0) + 1 } } : k)) });
     const send = l.kind === 'trek' ? { service: LIGHT_SERVICE, characteristic: LIGHT_MODE, data: toBase64(Uint8Array.from([mode])), readBack: true }
       : { service: CONTROL, characteristic: CONTROL_IO, data: toBase64(l.kind === 'camera' ? cameraLightCommand(mode) : tailLightCommand(mode)) };
-    void native?.btWrite({ id, ...send }).catch(() => undefined);
+    if (!id.startsWith('practice-')) void native?.btWrite({ id, ...send }).catch(() => undefined);
     this.tell();
   }
 
@@ -965,7 +973,7 @@ export class Hub {
     const set = this.settings.lightSets.find((x) => x.id === id);
     if (!set) return;
     for (const [light, l] of this.lights) {
-      if (!this.linked.has(light)) continue;
+      if (!this.linked.has(light) && !light.startsWith('practice-')) continue;
       const mode = set.modes[light] ?? suggestMode(set.icon, l.modes);
       if (mode != null) this.setLight(light, mode, true);
     }
@@ -1140,6 +1148,8 @@ export class Hub {
     this.sim = undefined;
     this.guide = startGuide(); this.routeFix = '';
     if (practice) this.rec = new Recorder(this.riderConfig());
+    // A practice ride has two pretend lights, so the light sets and the swipe-down menu can be tried (nothing is sent).
+    if (practice) for (const [id, modes] of PRACTICE_LIGHTS) this.lights.set(id, { kind: id === 'practice-tail' ? 'tail' : 'camera', modes, mode: modes[0].mode });
     this.track = [];
     this.chartAt = 0;
     this.rec.start(Date.now());
@@ -1153,18 +1163,26 @@ export class Hub {
     try { this.audio ??= new AudioContext(); void this.audio.resume(); } catch { /* no sound */ }
     this.lastSave = Date.now();
     this.batteryFrom = this.battery != null ? { level: this.battery, at: Date.now() } : undefined;
-    void native?.riding({ on: true, awake: this.settings.keepAwake }).catch(() => undefined);
+    void native?.riding({ on: true, awake: true }).catch(() => undefined);
     this.screen({ holdEdges: true });
     this.tell();
   }
   pause(): void { this.rec.pause(Date.now()); this.tell(); }
   resume(): void { this.rec.resume(Date.now()); this.tell(); }
+  /** The lap just marked, for the strip with Undo: when, and its number. Cleared when undone or after the strip's time. */
+  lapMarked?: { at: number; n: number };
+  /** Since when a paused rider has been riding off at speed. */
+  private ridingOffSince?: number;
   lap(): void {
+    if (this.rec.state === 'idle') return;
     this.rec.markLap(Date.now());
+    this.lapMarked = { at: Date.now(), n: this.rec.laps.length };
     // The workout waiting for the first Lap begins now, its clock from this moment.
     if (this.runWaiting && this.workout) { this.runWaiting = false; this.runFrom = this.live.movSecs; this.run = this.newRun(); this.chime([880], 0.25); }
     this.tell();
   }
+  /** Undo the lap just marked (within the strip's time). */
+  lapUndo(): void { if (this.rec.undoLap(Date.now())) this.lapMarked = undefined; this.tell(); }
   private newRun(): WorkoutRun | undefined {
     if (!this.workout) return undefined;
     const r = new WorkoutRun(this.workout.workout, this.profile(), this.workout.basis, this.workout.scale ?? 1);
@@ -1193,6 +1211,7 @@ export class Hub {
     // A practice ride leaves the route chosen, so the real ride can follow it; a real ride's end frees the next.
     if (!wasPractice) this.useRoute(undefined); else this.useRoute(this.route);
     this.sim = undefined;
+    for (const [id] of PRACTICE_LIGHTS) this.lights.delete(id);
     this.vehicles = [];
     this.moment = startMoments();
     // A fresh recorder, so nothing of this ride (or of a practice ride) carries into the next.
@@ -1209,6 +1228,10 @@ const WEATHER_KEY = 'antogoWeather', SETUP_KEY = 'antogoSetupLast', SETUP_AT_KEY
 export const trimmed = (r: RideRecord): RideRecord => ({ ...r, trimmed: true, samples: Object.fromEntries(Object.keys(r.samples).map((k) => [k, []])) as unknown as RideRecord['samples'] });
 const loadWeather = (): Weather | undefined => { try { return loadWeatherFrom(localStorage.getItem(WEATHER_KEY)); } catch { return undefined; } };
 const dateWords = (ms: number) => new Date(ms).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+
+/** The practice ride's pretend lights: a radar's tail light and a front light. */
+export const PRACTICE_LIGHTS: Array<[string, LightMode[]]> = [['practice-tail', TAIL_MODES], ['practice-front', VUE_MODES]];
+export const PRACTICE_LIGHT_NAMES: Record<string, string> = { 'practice-tail': 'Pretend radar · tail light', 'practice-front': 'Pretend front light' };
 
 export const hub = new Hub();
 export { isNative };

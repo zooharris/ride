@@ -20,6 +20,10 @@ export const THRESHOLDS = {
   lapStripMs: 5000,
   /** A double-tap's two taps must come within this long of each other. */
   doubleTapMs: 350,
+  /** A paused ride starts again by itself once the rider has been riding this fast (metres a second, 5 mph) for this
+   *  many seconds in a row. */
+  resumeRidingOffMps: 2.2,
+  resumeRidingOffS: 3,
   /** A radar that connects and drops this many times in a row is told to be paired again. */
   radarDropsBeforePairing: 3,
   /** Battery saver comes on by itself below this share of charge. */

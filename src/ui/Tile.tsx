@@ -109,7 +109,8 @@ export function Tile({ id, look, finish, live, settings, recent, across = 1 }: {
   const v = f.value(live, settings);
   const empty = v == null || Number.isNaN(v);
   const text = empty ? '–' : f.text(v, settings);
-  const label = across >= 3 ? (TINY[f.label] ?? shorten(f.label)) : across === 2 && f.label.length > 12 ? (TINY[f.label] ?? shorten(f.label)) : f.label;
+  // Live power is always 3-second now, so its caption says only "Power" (Fable, stage 1 review); the chooser keeps the full name.
+  const label = f.id === 'p3' ? 'Power' : across >= 3 ? (TINY[f.label] ?? shorten(f.label)) : across === 2 && f.label.length > 12 ? (TINY[f.label] ?? shorten(f.label)) : f.label;
   const zone = zoneOf(f, live, settings, v);
   const wanted = look && f.looks.includes(look) ? look : 'number';
   const accent = zone?.[1] ?? 'var(--accent)';

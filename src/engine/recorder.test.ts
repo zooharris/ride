@@ -223,3 +223,20 @@ describe('last lap averages', () => {
     expect(l.lapHr).toBeGreaterThan(160);
   });
 });
+
+describe('undoing a lap', () => {
+  it('joins the lap just marked to the one before, as if it had never been marked', () => {
+    const rec = new Recorder(cfg);
+    rec.start(T0);
+    ride(rec, T0, 120, 200, 8);
+    rec.markLap(T0 + 120000);
+    ride(rec, T0 + 120000, 4, 300, 8);
+    expect(rec.live(T0 + 124000).lapN).toBe(2);
+    expect(rec.undoLap(T0 + 124000)).toBe(true);
+    const l = rec.live(T0 + 124000);
+    expect(l.lapN).toBe(1);
+    expect(l.lapSecs).toBe(124);
+    expect(l.lapDist).toBeCloseTo(992, 0);
+    expect(rec.undoLap(T0 + 124000)).toBe(false);
+  });
+});

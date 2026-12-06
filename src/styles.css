@@ -1220,7 +1220,7 @@ button.turn-band { font: inherit; }
   --lk-page: #000000;
   --lk-tile: linear-gradient(165deg, #2a0503 0%, #140201 100%);
   --lk-sh: inset 0 0 0 1.5px #5a100b;
-  --lk-cap: #d93a2e; --lk-unit: #a82a20; --lk-num: #ff4a3d;
+  --lk-cap: #d93a2e; --lk-unit: #d93a2e; --lk-num: #ff4a3d;
   --lk-edge-cap: none; --lk-edge-num: none;
   --lk-dot: #5a100b; --lk-dot-on: #ff4a3d; --lk-rec: #ff4a3d;
 }
@@ -1267,7 +1267,7 @@ html[data-theme] .tile .num { font-family: 'Barlow Semi Condensed', sans-serif; 
 html[data-theme] .tile.filled .num { color: var(--fill-ink); text-shadow: none; }
 html[data-theme] .tile .tv:not(.dial):not(.ringv):not(.gaugev):not(.centred) { align-items: flex-end; justify-content: flex-start; }
 /* The last minute of power, faint, in the right 29% of a full-width tile, clear of the number. */
-.tile .trace { position: absolute; right: 0; top: 0; bottom: 0; width: 29%; height: 100%; z-index: 0; pointer-events: none; }
+.tile .trace { position: absolute; right: 0; bottom: 0; width: 29%; height: 40%; z-index: 0; pointer-events: none; opacity: .8; }
 /* With the trace beside it, the number keeps to the left 71% of the tile. */
 html[data-theme] .tile.traced > .tv { margin-right: 29%; }
 /* A caption never runs out of its tile: on a narrow tile it takes a second line rather than being cut. */
@@ -1308,3 +1308,145 @@ html[data-theme] .tile:not(.map) .tl .tcap .gicon { display: inline-block; verti
 [data-theme='red'] .wk-bar2 .band { background: #ff4a3d; } [data-theme='red'] .wk-bar2 .sofar { background: #000; border-color: #ff4a3d; }
 /* No text under 15 points on the ride screens (brief, rule 3). */
 .screen.ride .practice-note { font-size: 15px; }
+
+/* ═══ Stage 2 of the 5 Dec brief: Lap and Pause, the strips under the top line, the two menus ═══════════════════════ */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); border: 0; }
+.screen.ride { gap: 10px; }
+.screen.ride .topline { height: 44px; }
+.screen.ride .tl-time.is-paused b { color: #FFCB3D; }
+.pause-mark { display: flex; gap: 4px; } .pause-mark b { width: 5px; height: 16px; border-radius: 2px; background: #FFCB3D; }
+[data-theme='red'] .screen.ride .tl-time.is-paused b { color: #ff4a3d; }
+.screen.ride .tl-time .pause-mark b, [data-theme='red'] .screen.ride .tl-time .pause-mark b { width: 5px; height: 16px; }
+[data-theme='red'] .pause-mark b { background: #ff4a3d; }
+[data-theme='day'] .screen.ride .tl-time.is-paused b { color: #9a6400; } [data-theme='day'] .pause-mark b { background: #9a6400; }
+/* With a car behind, the top line keeps the timer and clock (board 226): the older red-night top-line fill is gone. */
+html[data-theme] .screen.ride.car .topline { background: none; border: 0; padding: 0; color: inherit; }
+html[data-theme='red'] .screen.ride.car .tl-time b, html[data-theme='red'] .screen.ride.car .tl-clock { color: #ff4a3d; }
+html[data-theme]:not([data-theme='red']) .screen.ride.car .tl-time b, html[data-theme]:not([data-theme='red']) .screen.ride.car .tl-clock { color: #ffffff; }
+
+/* Board 251: Lap at the left, Pause at the right, the dots between. 108 by 40, radius 20, 17 points, weight 900. */
+.lp-row { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 40px; }
+.lp-row.only-dots { justify-content: center; height: 18px; }
+.lp-row .dots { flex: 1; min-width: 0; }
+.lp-btn { flex-shrink: 0; width: 108px; height: 40px; border: 0; border-radius: 20px; font-size: 17px; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; position: relative; overflow: hidden; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+.lp-btn.lap { background: linear-gradient(160deg, #19C6E8, #0b9cc0); color: #06204a; box-shadow: 0 6px 14px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.45); }
+.lp-btn.pause { background: linear-gradient(160deg, #FFA14D, #F26A0C); color: #1a0c00; box-shadow: 0 6px 14px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.45); }
+.lp-btn.resume { width: 150px; background: linear-gradient(160deg, #17C37B, #0A8F52); color: #ffffff; box-shadow: 0 6px 14px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.4); }
+.lp-btn.end { width: 150px; background: rgba(0,0,0,.45); color: #ffffff; box-shadow: inset 0 0 0 2px #FF6B6B; font-size: 15px; }
+[data-theme='day'] .lp-btn.end { background: #ffffff; color: #b3002d; box-shadow: inset 0 0 0 2px #b3002d; }
+[data-theme='red'] .lp-btn { background: #000 !important; color: #ff4a3d !important; box-shadow: inset 0 0 0 2px #ff4a3d !important; }
+[data-theme='red'] .lp-btn.pause, [data-theme='red'] .lp-btn.resume { background: #ff4a3d !important; color: #000 !important; }
+/* Hold to end: the button fills as it is held. */
+.hold { position: relative; overflow: hidden; }
+.hold .hold-fill { position: absolute; inset: 0; background: rgba(255,107,107,.55); transform: scaleX(0); transform-origin: left; pointer-events: none; }
+.hold.holding .hold-fill { animation: hold-fill var(--hold) linear forwards; }
+.hold .hold-words { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+@keyframes hold-fill { to { transform: scaleX(1); } }
+
+/* Paused (board 256): the fields dim to 55%; a strip in amber. */
+.screen.ride.paused .strip { opacity: .55; }
+.paused-strip, .lap-strip, .alert-strip.amber2 { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; border-radius: 16px; padding: 10px 16px; box-shadow: 0 8px 18px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.4); }
+.paused-strip { background: linear-gradient(160deg, #FFCB3D, #F5A000); color: #3a2400; }
+.paused-strip b { font-size: 22px; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; }
+.paused-strip span { font-size: 15px; font-weight: 800; text-align: right; }
+/* A lap marked: the cyan strip, Undo for a few seconds. */
+.lap-strip { background: linear-gradient(160deg, #19C6E8, #0b9cc0); color: #06204a; }
+.ls-words { display: flex; flex-direction: column; min-width: 0; }
+.ls-words b { font-size: 20px; font-weight: 900; }
+.ls-words span { font-size: 16px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ls-undo { flex-shrink: 0; border: 0; border-radius: 12px; background: rgba(0,0,0,.2); color: inherit; padding: 10px 14px; font-size: 17px; font-weight: 900; }
+[data-theme='red'] .paused-strip, [data-theme='red'] .lap-strip { background: #000; color: #ff4a3d; box-shadow: inset 0 0 0 2px #ff4a3d; }
+[data-theme='red'] .ls-undo { background: #ff4a3d; color: #000; }
+
+/* The alert strip (board 220): one amber strip under the top line, tap to dismiss. */
+.screen.ride .alert-strip { margin: 0; border: 0; border-radius: 16px; background: linear-gradient(160deg, #FFCB3D, #F5A000); color: #3a2400; box-shadow: 0 8px 18px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.4); }
+.screen.ride .alert-strip .as-row { min-height: 50px; padding: 6px 14px; }
+.screen.ride .alert-strip .as-words b { font-size: 18px; letter-spacing: 0; color: #3a2400; }
+.screen.ride .alert-strip .as-words span, .screen.ride .alert-strip .as-more { font-size: 15px; color: #3a2400; }
+.screen.ride .alert-strip .as-more::before { content: 'Tap to dismiss · '; }
+.screen.ride .alert-strip.open .as-more::before { content: ''; }
+[data-theme='red'] .screen.ride .alert-strip { background: #000; color: #ff4a3d; box-shadow: inset 0 0 0 2px #ff4a3d; }
+[data-theme='red'] .screen.ride .alert-strip .as-words b, [data-theme='red'] .screen.ride .alert-strip .as-words span, [data-theme='red'] .screen.ride .alert-strip .as-more { color: #ff4a3d; }
+
+/* A car behind (board 226): the page warms; tiles darken; the band under the top line counts down. */
+html body .screen.ride.car { background-color: #5a0f0a; background-image: radial-gradient(120% 60% at 50% -10%, #ff5a4a 0%, #b3261b 40%, #5a0f0a 100%); animation: none; }
+html[data-theme] .screen.ride.car .tile:not(.filled):not(.map):not(.empty-place) { background: linear-gradient(165deg, rgba(0,0,0,.42), rgba(0,0,0,.55)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
+html[data-theme] .screen.ride.car .tile .tl, html[data-theme] .screen.ride.car .tile .num { color: #ffffff; }
+html[data-theme] .screen.ride.car .tile .tunit { color: #ffe3df; }
+.car-band { flex-shrink: 0; border-radius: 20px; background: rgba(0,0,0,.35); box-shadow: inset 0 0 0 2px rgba(255,255,255,.35); padding: 10px 16px 12px; color: #ffffff; }
+.cb-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.cb-words { display: flex; flex-direction: column; min-width: 0; }
+.cb-words b { font-size: 16px; font-weight: 900; letter-spacing: .1em; text-transform: uppercase; text-shadow: var(--lk-edge-cap); }
+.cb-words span { font-size: 17px; font-weight: 700; color: #ffe3df; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cb-secs { font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 800; font-size: 64px; line-height: .9; font-variant-numeric: tabular-nums; text-shadow: 0 2px 0 rgba(0,0,0,.55), 0 5px 12px rgba(0,0,0,.55); }
+.cb-secs small { font-size: 22px; }
+.cb-fuse { position: relative; height: 12px; border-radius: 6px; background: rgba(0,0,0,.4); margin-top: 8px; }
+.cb-fuse .burn { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px; background: #ffffff; transition: width .5s linear; }
+.cb-fuse .spark { position: absolute; top: 50%; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; background: #FFE04D; box-shadow: 0 0 12px #FFE04D; transition: left .5s linear; }
+.car-band.clear { display: flex; align-items: center; justify-content: space-between; background: linear-gradient(160deg, #17C37B, #0A8F52); box-shadow: none; }
+.car-band.clear b { font-size: 18px; font-weight: 900; letter-spacing: .1em; text-transform: uppercase; }
+/* Red night: color cannot warn, so the band and the screen's edge do (as before). */
+[data-theme='red'] html body .screen.ride.car, html[data-theme='red'] body .screen.ride.car { background: #000; }
+[data-theme='red'] .car-band { background: #ff4a3d; color: #000; box-shadow: none; }
+[data-theme='red'] .car-band .cb-words span, [data-theme='red'] .car-band .cb-secs { color: #000; text-shadow: none; }
+[data-theme='red'] .cb-fuse { background: rgba(0,0,0,.35); } [data-theme='red'] .cb-fuse .burn, [data-theme='red'] .cb-fuse .spark { background: #000; box-shadow: none; }
+html[data-theme='red'] .screen.ride.car .tile .tl, html[data-theme='red'] .screen.ride.car .tile .num, html[data-theme='red'] .screen.ride.car .tile .tunit { color: #ff4a3d; }
+
+/* The menus (boards 244, 245, 255, 258, 188): sheets over the page, which dims behind them. */
+.rm-back { position: fixed; inset: 0; z-index: 2000; background: rgba(3,8,20,.62); display: flex; flex-direction: column; justify-content: flex-end; }
+.rm-back.top { justify-content: flex-start; }
+.rm-sheet { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px calc(env(safe-area-inset-bottom, 0px) + 22px); background: linear-gradient(170deg, #1d3f86, #0f2452); box-shadow: 0 10px 40px rgba(0,0,0,.6), inset 0 0 0 1.5px rgba(140,180,255,.35); color: #ffffff; }
+.rm-sheet.top { border-radius: 0 0 28px 28px; padding-top: calc(env(safe-area-inset-top, 0px) + 14px); padding-bottom: 12px; }
+.rm-sheet.bottom { border-radius: 28px 28px 0 0; }
+.rm-grab { align-self: center; width: 120px; height: 18px; border: 0; background: none; display: grid; place-items: center; }
+.rm-grab i { width: 54px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.45); }
+.rm-bright { display: flex; align-items: center; gap: 12px; }
+.rm-bright input { flex: 1; height: 44px; accent-color: #ffffff; }
+.rm-note { margin: 0; font-size: 15px; color: #dfe7f7; }
+.rm-cap { display: flex; justify-content: space-between; font-size: 15px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; text-shadow: var(--lk-edge-cap); }
+.rm-inuse { color: #FFE04D; }
+.rm-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.rm-grid.three { grid-template-columns: 1fr 1fr 1fr; }
+.rm-btn { min-height: 84px; border: 0; border-radius: 20px; background: rgba(0,0,0,.32); color: #ffffff; font-size: 22px; font-weight: 900; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; box-shadow: inset 0 1px 0 rgba(255,255,255,.18); touch-action: manipulation; }
+.rm-btn.wide { min-height: 64px; font-size: 20px; width: 100%; }
+.rm-btn.tall { min-height: 92px; }
+.rm-btn small { font-size: 15px; font-weight: 700; opacity: .85; }
+.rm-btn.on { background: #FFE04D; color: #1a0c00; }
+.rm-btn.skip { background: #19C6E8; color: #06204a; }
+.rm-btn.lap { background: linear-gradient(160deg, #19C6E8, #0b9cc0); color: #06204a; }
+.rm-btn.pause { background: linear-gradient(160deg, #FFA14D, #F26A0C); color: #1a0c00; }
+.rm-btn.outline { background: rgba(0,0,0,.3); box-shadow: inset 0 0 0 2px rgba(255,255,255,.3); }
+.rm-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 64px; border: 0; border-radius: 18px; background: rgba(0,0,0,.28); color: #ffffff; padding: 10px 16px; text-align: left; }
+.rm-row span { display: flex; flex-direction: column; } .rm-row b { font-size: 19px; font-weight: 800; } .rm-row small { font-size: 15px; font-weight: 600; color: #dfe7f7; } .rm-row i { font-style: normal; font-size: 24px; color: #dfe7f7; }
+/* Each light (board 245): a list that may scroll. */
+.rm-page { height: 100%; display: flex; flex-direction: column; gap: 10px; padding: calc(env(safe-area-inset-top, 0px) + 10px) 14px calc(env(safe-area-inset-bottom, 0px) + 20px); background: var(--lk-page), var(--bg); color: var(--lk-num); }
+.rm-head { display: flex; align-items: center; gap: 6px; min-height: 48px; } .rm-head b { font-size: 26px; font-weight: 800; }
+.rm-back-btn { border: 0; background: none; color: inherit; padding: 0; }
+.rm-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+.rm-light { border-radius: 20px; background: var(--lk-tile); box-shadow: var(--lk-sh); padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.rm-light > b { font-size: 18px; font-weight: 800; text-shadow: var(--lk-edge-cap); }
+.rm-modes { display: flex; flex-wrap: wrap; gap: 6px; }
+.rm-mode { flex: 1 1 22%; min-width: 0; min-height: 48px; border: 0; border-radius: 12px; background: rgba(0,0,0,.32); color: inherit; font-size: 15px; font-weight: 800; white-space: nowrap; }
+.rm-mode.on { background: #FFE04D; color: #1a0c00; }
+[data-theme='day'] .rm-mode { background: #e3e9f3; }
+.overlay-screen.plain { overflow-y: auto; }
+[data-theme='red'] .rm-sheet { background: #000; color: #ff4a3d; box-shadow: inset 0 0 0 1.5px #ff4a3d; }
+[data-theme='red'] .rm-btn, [data-theme='red'] .rm-row, [data-theme='red'] .rm-mode { background: #140303; color: #ff4a3d; box-shadow: inset 0 0 0 1.5px #5a100b; }
+[data-theme='red'] .rm-btn.on, [data-theme='red'] .rm-mode.on, [data-theme='red'] .rm-btn.skip, [data-theme='red'] .rm-btn.lap, [data-theme='red'] .rm-btn.pause { background: #ff4a3d; color: #000; }
+[data-theme='red'] .rm-inuse, [data-theme='red'] .rm-note, [data-theme='red'] .rm-row small, [data-theme='red'] .rm-row i { color: #ff4a3d; }
+
+/* The climb drawer (boards 220 and 253): rises above the turn line and the Lap and Pause row, never over them. */
+.climb-drawer { left: 0; right: 0; bottom: 10px; border: 0; border-radius: 20px; background: linear-gradient(165deg, #0f2452, #081634); box-shadow: 0 -6px 30px rgba(0,0,0,.6), inset 0 0 0 2px #FFE04D; padding: 12px 14px; }
+.climb-drawer.small { box-shadow: 0 -6px 30px rgba(0,0,0,.6), inset 0 0 0 2px #FF9636; }
+.climb-drawer.top { box-shadow: 0 -6px 30px rgba(0,0,0,.6), inset 0 0 0 2px #2EE6A6; }
+.climb-drawer .cd-cap { font-size: 15px; font-weight: 900; letter-spacing: .06em; }
+.climb-drawer .cd-head, .climb-drawer small, .climb-drawer .cd-side, .climb-drawer small small, .climb-drawer .cd-big small, .climb-drawer .cd-grade small { font-size: 15px; }
+.climb-drawer .cd-title { font-size: 22px; }
+
+/* The first ride's hint: the two swipes and the two taps. */
+.swipe-hint .hint-tap { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; background: var(--accent); color: #04101f; font-size: 15px; font-weight: 900; flex-shrink: 0; }
+/* The workout's strip on the rider's other pages: kept short (the next step is on the workout page), no text under 15. */
+.screen.ride .wk-strip { margin: 0; flex-shrink: 0; border-radius: 16px; background: var(--lk-tile); box-shadow: var(--lk-sh); }
+.screen.ride .wk-strip .wk-next { display: none; }
+.screen.ride .wk-strip .wk-now, .screen.ride .wk-strip.done span { font-size: 15px; }
+.screen.ride .wk-strip .wk-step { font-size: 17px; }

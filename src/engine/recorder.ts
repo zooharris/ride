@@ -25,6 +25,16 @@ export interface Totals {
 }
 const newTotals = (start: number): Totals => ({ start, secs: 0, movSecs: 0, dist: 0, pwSum: 0, pwN: 0, pwMax: 0, np4: 0, npN: 0, kj: 0, hrSum: 0, hrN: 0, hrMax: 0, cadSum: 0, cadN: 0, cadMax: 0, spdMax: 0, asc: 0, desc: 0 });
 
+/** Two laps, one after the other, as one. */
+export function mergeTotals(a: Totals, b: Totals): Totals {
+  return {
+    start: a.start, secs: a.secs + b.secs, movSecs: a.movSecs + b.movSecs, dist: a.dist + b.dist,
+    pwSum: a.pwSum + b.pwSum, pwN: a.pwN + b.pwN, pwMax: Math.max(a.pwMax, b.pwMax), np4: a.np4 + b.np4, npN: a.npN + b.npN, kj: a.kj + b.kj,
+    hrSum: a.hrSum + b.hrSum, hrN: a.hrN + b.hrN, hrMax: Math.max(a.hrMax, b.hrMax),
+    cadSum: a.cadSum + b.cadSum, cadN: a.cadN + b.cadN, cadMax: Math.max(a.cadMax, b.cadMax),
+    spdMax: Math.max(a.spdMax, b.spdMax), asc: a.asc + b.asc, desc: a.desc + b.desc,
+  };
+}
 export const avgPower = (a: Totals) => (a.pwN ? a.pwSum / a.pwN : undefined);
 /** Weighted power: the fourth-power mean of 30-second average power, which weights hard efforts as the body feels them. */
 export const normPower = (a: Totals) => (a.npN ? Math.pow(a.np4 / a.npN, 0.25) : undefined);
@@ -157,6 +167,14 @@ export class Recorder {
     if (this.state === 'idle') return;
     this.laps.push(this.lap);
     this.lap = newTotals(this.ride.secs);
+  }
+  /** Undo the lap just marked: the lap before it and the one since become one lap again (brief of 5 Dec, the lap strip). */
+  undoLap(t: number): boolean {
+    this.advanceTo(t);
+    const prev = this.laps.pop();
+    if (!prev) return false;
+    this.lap = mergeTotals(prev, this.lap);
+    return true;
   }
   /** The ride is over: the last lap is closed and nothing more is kept. */
   stop(t: number): void {

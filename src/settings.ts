@@ -100,6 +100,10 @@ export interface Settings {
   routesTaken?: string[];
   /** The set last chosen, until a light is changed by itself. */
   lightSet?: string;
+  /** Every sound of the ride off at once (the Sound button on the swipe-down menu). */
+  soundOff?: boolean;
+  /** Lap and Pause as buttons beside the page dots on every ride page (on unless turned off). */
+  lapPauseButtons?: boolean;
   /** Each recent ride's highest readings, newest first: what the tops of the instrument scales are set from (5 Dec). */
   scaleRides?: import('./engine/scales').RideBests[];
   /** Whether the rider has been through the first-run questions. */

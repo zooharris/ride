@@ -22,7 +22,7 @@ import { Preview, Workouts } from './ui/Workouts';
 import { Welcome } from './ui/Welcome';
 
 type Screen =
-  | { at: 'welcome' } | { at: 'home' } | { at: 'weather' } | { at: 'routes'; from?: 'ride'; open?: string } | { at: 'workouts'; from?: 'ride'; open?: string } | { at: 'ride' } | { at: 'sensors'; only?: 'sensors' | 'lights' } | { at: 'pages'; from?: 'ride' } | { at: 'edit'; id: string; from?: 'ride' } | { at: 'profiles'; from?: 'ride' } | { at: 'history' } | { at: 'settings'; part: Part } | { at: 'help' } | { at: 'menu' }
+  | { at: 'welcome' } | { at: 'home' } | { at: 'weather' } | { at: 'routes'; from?: 'ride'; open?: string } | { at: 'workouts'; from?: 'ride'; open?: string } | { at: 'ride' } | { at: 'sensors'; only?: 'sensors' | 'lights' } | { at: 'pages'; from?: 'ride' } | { at: 'edit'; id: string; from?: 'ride' } | { at: 'profiles'; from?: 'ride' } | { at: 'history' } | { at: 'settings'; part: Part; from?: 'ride' } | { at: 'help' } | { at: 'menu' }
   | { at: 'look'; look: Look }
   | { at: 'summary'; ride: RideRecord; from: 'ride' | 'history' };
 
@@ -76,7 +76,7 @@ function App() {
   };
   switch (screen.at) {
     case 'welcome': return <Welcome done={() => { hub.update({ setupDone: true, welcomed: true }); void hub.begin(); home(); }} />;
-    case 'ride': return <Ride onEnd={(ride) => setScreen(ride ? { at: 'summary', ride, from: 'ride' } : { at: 'home' })} onLeave={home} onPick={(what) => setScreen({ at: what, from: 'ride' })} />;
+    case 'ride': return <Ride onEnd={(ride) => setScreen(ride ? { at: 'summary', ride, from: 'ride' } : { at: 'home' })} onLeave={home} onPick={(what) => setScreen(what === 'settings' ? { at: 'settings', part: 'settings', from: 'ride' } : { at: what, from: 'ride' })} />;
     case 'look': return <Preview workout={screen.look.workout} basis={screen.look.basis} plannedId={screen.look.plannedId} when={screen.look.when} back={home} start={() => setScreen({ at: 'ride' })} />;
     case 'weather': return <WeatherPage back={home} />;
     case 'menu': return <Menu back={home} go={(to) => {
@@ -97,7 +97,7 @@ function App() {
     case 'edit': return <EditPage id={screen.id} back={() => setScreen({ at: 'pages', from: screen.from })} />;
     case 'profiles': return <Profiles back={() => setScreen({ at: 'pages', from: screen.from })} />;
     case 'history': return <Activities back={home} open={(ride) => setScreen({ at: 'summary', ride, from: 'history' })} onDelete={(r) => hub.deleteOnPurpose(r.id)} />;
-    case 'settings': return <SettingsScreen back={menu} part={screen.part} setup={() => setScreen({ at: 'welcome' })} />;
+    case 'settings': return <SettingsScreen back={screen.from === 'ride' ? () => setScreen({ at: 'ride' }) : menu} part={screen.part} setup={() => setScreen({ at: 'welcome' })} />;
     case 'help': return <Help back={menu} />;
     case 'routes': return <Routes key={screen.open} openId={screen.open} back={screen.from === 'ride' ? () => setScreen({ at: 'ride' }) : home} ride={() => setScreen({ at: 'ride' })} />;
     case 'workouts': return <Workouts key={screen.open} openId={screen.open} back={screen.from === 'ride' ? () => setScreen({ at: 'ride' }) : home} start={() => setScreen({ at: 'ride' })} />;

@@ -11,10 +11,10 @@ import type { Basis, Workout } from '../cycling/engine/types';
 import { targetBand, type TimelineStep } from '../cycling/player/timeline';
 import { workoutStats } from '../cycling/engine/workout';
 import type { Live } from '../engine/recorder';
-import type { Band, WorkoutNow } from '../engine/workoutRun';
+import type { WorkoutNow } from '../engine/workoutRun';
 import { hub, isNative } from '../hub';
 import type { Settings } from '../settings';
-import { Header, holdHandlers } from './bits';
+import { Header } from './bits';
 import { BroughtLine, Chips, ListHead, SearchBox, SwipeRow, bringFiles } from './Lists';
 import { RoutePick } from './RoutePick';
 import { MapBlock } from './MapBlock';
@@ -36,14 +36,16 @@ export const hmText = (secs: number) => { const m = Math.round(secs / 60); retur
 export const lengthText = (secs: number) => { const m = Math.round(secs / 60); return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`; };
 
 /** The workout drawn as bars: each step as wide as it is long and as tall as it is hard, in its zone's colour. */
-export function WorkoutBars({ workout, at, height = 56 }: { workout: Workout; at?: number; height?: number }) {
+/** On the ride's workout page the picture is in three blues, not zone colors: done, now, to come (board 225). */
+const RIDE_BARS = { done: '#5f86d6', now: '#19C6E8', next: '#33559e' };
+export function WorkoutBars({ workout, at, height = 56, ride }: { workout: Workout; at?: number; height?: number; ride?: boolean }) {
   const tl = buildTimeline(workout, hub.profile()), total = totalSeconds(tl) || 1;
   const cols = zoneColoursFor(hub.settings.theme);
   const top = Math.max(1.2, ...tl.map((s) => Math.min(1.6, s.high)));
   return (
     <svg class="wk-bars" viewBox={`0 0 300 ${height}`} preserveAspectRatio="none" style={{ height: `${height}px` }} aria-hidden="true">
-      {tl.map((s) => { const h = Math.max(4, (Math.min(1.6, s.step.allOut ? 1.5 : (s.low + s.high) / 2) / top) * (height - 2)); return <rect x={(s.start / total) * 300} y={height - h} width={Math.max(0.6, (s.seconds / total) * 300 - 0.6)} height={h} fill={cols[Math.max(0, Math.min(6, s.zone - 1))]} opacity={at != null && s.end <= at ? 0.35 : 1} />; })}
-      {at != null ? <rect x={Math.min(299, (at / total) * 300)} y="0" width="2" height={height} fill="var(--ink)" /> : null}
+      {tl.map((s) => { const h = Math.max(4, (Math.min(1.6, s.step.allOut ? 1.5 : (s.low + s.high) / 2) / top) * (height - 2)); return <rect x={(s.start / total) * 300} y={height - h} width={Math.max(0.6, (s.seconds / total) * 300 - 0.6)} height={h} fill={ride && at != null ? (s.end <= at ? RIDE_BARS.done : s.start <= at ? RIDE_BARS.now : RIDE_BARS.next) : cols[Math.max(0, Math.min(6, s.zone - 1))]} opacity={!ride && at != null && s.end <= at ? 0.35 : 1} rx={ride ? 3 : 0} />; })}
+      {at != null && !ride ? <rect x={Math.min(299, (at / total) * 300)} y="0" width="2" height={height} fill="var(--ink)" /> : null}
     </svg>
   );
 }
@@ -188,40 +190,13 @@ export function WorkoutStrip() {
 
 // ── the workout page, while riding ─────────────────────────────────────────
 
-const WORD = { on: 'On target', edge: 'On target, near the edge', off: '' } as const;
-/** The target as a band on a scale, and a marker for the reading: a straight bar, or a dial. Press and hold to change which. */
-function Gauge({ band, reading, look }: { band: Band; reading?: number; look: 'bar' | 'dial' }) {
-  const span = Math.max(band.high - band.low, band.high * 0.08), from = Math.max(0, band.low - span * 2.2), to = band.high + span * 2.2;
-  const share = (v: number) => Math.max(0, Math.min(1, (v - from) / (to - from)));
-  if (look === 'dial') {
-    const pt = (f: number, r: number) => { const a = Math.PI * (1 - f); return `${100 + r * Math.cos(a)} ${96 - r * Math.sin(a)}`; };
-    return (
-      <svg class="wk-dial" viewBox="0 0 200 104" aria-hidden="true">
-        <path d={`M${pt(0, 84)} A84 84 0 0 1 ${pt(1, 84)}`} class="track" />
-        <path d={`M${pt(share(band.low), 84)} A84 84 0 0 1 ${pt(share(band.high), 84)}`} class="band" />
-        {reading != null ? <path d={`M${pt(share(reading), 74)} L${pt(share(reading), 98)}`} class="needle" /> : null}
-        <text x={Number(pt(share(band.low), 66).split(' ')[0]) - 4} y={pt(share(band.low), 66).split(' ')[1]} text-anchor="end">{band.low || ''}</text>
-        <text x={Number(pt(share(band.high), 66).split(' ')[0]) + 4} y={pt(share(band.high), 66).split(' ')[1]} text-anchor="start">{band.high}</text>
-      </svg>
-    );
-  }
-  return (
-    <div class="wk-bar">
-      <i class="track" /><i class="band" style={{ left: `${share(band.low) * 100}%`, width: `${(share(band.high) - share(band.low)) * 100}%` }} />
-      {reading != null ? <i class="needle" style={{ left: `${share(reading) * 100}%` }} /> : null}
-      <span style={{ left: `${share(band.low) * 100}%` }}>{band.low || ''}</span><span style={{ left: `${share(band.high) * 100}%` }}>{band.high}</span>
-    </div>
-  );
-}
-
 /**
- * The workout page: the step and its time left, the reading against the target with the page itself going green,
- * yellow or red, what comes next, the whole workout with a marker, and six fields of the rider's choosing.
+ * The workout page (board 225): the step and its time left, one large tile judged by the step so far in five tones, the
+ * rider's fields beneath (heart rate and cadence unless chosen otherwise), and the whole workout with the step lit.
  */
-export function WorkoutPage({ live, settings, n, onHoldField, endRide }: { live: Live; settings: Settings; n: WorkoutNow; onHoldField: (page: string, block: string) => void; endRide: () => void }) {
+export function WorkoutPage({ live: live2, settings, n, onHoldField, endRide }: { live: Live; settings: Settings; n: WorkoutNow; onHoldField: (page: string, block: string) => void; endRide: () => void }) {
   const run = hub.run!;
-  const [pick, setPick] = useState(false);
-  const power = run.basis === 'power', reading = power ? live.p3 : live.hr, unit = power ? 'W' : 'bpm';
+  const power = run.basis === 'power', reading = power ? live2.p3 : live2.hr, unit = power ? 'W' : 'bpm';
   const fields = hub.workoutFields();
   if (n.done) {
     const sets = run.results().filter((r) => r.work && r.secs > 5), all = sets.reduce((a, r) => a + r.secs, 0);
@@ -241,34 +216,41 @@ export function WorkoutPage({ live, settings, n, onHoldField, endRide }: { live:
       </div>
     );
   }
-  const state = n.held ? 'held' : n.standing ?? 'none';
-  const soon = !n.held && n.left <= 5 && n.next;
+  // Board 225 (5 Dec): the step and its time left with a ring that empties; one large tile with live power, the target
+  // written once, the step so far and the bar, colored by the step so far in five tones; the rider's fields; the workout.
+  const soon = n.left <= 5 && n.next;
+  const tone = n.tone ?? 'none', band = n.band, targeted = band.high > 0;
+  const half = Math.max((band.high - band.low), band.mid * 0.125);
+  const lo = band.mid - half * 2 > 0 ? band.mid - half * 2 : 0, hi = band.mid + half * 2;
+  const at = (v: number | undefined) => (v == null ? undefined : Math.max(0, Math.min(100, ((v - lo) / Math.max(1, hi - lo)) * 100)));
+  const live = at(reading), so = at(n.soFar);
+  const ring = 2 * Math.PI * 31, share = n.step.seconds ? n.left / n.step.seconds : 0;
   return (
-    <div class={`wk-page ${state}`}>
+    <div class="wk-page v2">
       {soon ? <div class="wk-soon"><span>In {Math.ceil(n.left)} s · {n.next!.step.name} · {n.next!.band.text}</span><b>{clockText(n.left)}</b></div> : null}
-      <div class="wk-main">
-        <div class="wk-row"><div><div class="wk-step">{n.step.name}</div><div class="mute">{n.held ? 'Held · the ride is still recording' : n.step.setNote ?? `Step ${n.step.index + 1} of ${run.timeline.length}`}</div></div><div class="wk-leftbox"><b>{clockText(n.left)}</b><small>left in step</small></div></div>
-        <div class="wk-progress"><i style={{ width: `${(n.into / Math.max(1, n.step.seconds)) * 100}%` }} /></div>
-        <div class="wk-row end">
-          <div><div class="cap"><span>{power ? 'Power · 3 s' : 'Heart rate'}</span></div><b class="wk-reading">{reading != null ? Math.round(reading) : '–'}</b></div>
-          <div class="wk-side"><span class="wk-word">{n.held ? 'Waiting for you' : n.standing === 'off' ? (n.against === 'under' ? 'Below · push' : 'Above · ease') : n.standing ? WORD[n.standing] : n.band.high > 0 ? '' : 'All out'}</span><b class="wk-target">{n.band.text}{run.scale !== 1 ? <small> {run.scale > 1 ? '+' : '−'}{Math.round(Math.abs(run.scale - 1) * 100)}%</small> : null}</b></div>
-        </div>
-        {n.band.high > 0 && !n.held ? <div {...holdHandlers(() => setPick(true))}><Gauge band={n.band} reading={reading} look={settings.workoutGauge} /></div> : null}
-        {n.held ? <button class="btn go big" onClick={() => hub.workoutHold()}>Start the step now</button> : null}
-        {n.held && n.band.low > 0 ? <div class="mute center">or it starts by itself when you hold {n.band.low} {unit} for 3 seconds</div> : null}
+      <div class="wk-stepcard">
+        <div class="wk-sc-words"><span class="wk-sc-of">Step {n.step.index + 1} of {run.timeline.length}</span><b class="wk-sc-name">{n.step.name}</b></div>
+        <b class="wk-sc-left">{clockText(n.left)}</b>
+        <svg class="wk-sc-ring" width="74" height="74" viewBox="0 0 74 74" aria-hidden="true"><circle cx="37" cy="37" r="31" class="track" stroke-width="8" fill="none" /><circle cx="37" cy="37" r="31" class="left" stroke-width="8" fill="none" stroke-linecap="round" stroke-dasharray={`${(share * ring).toFixed(1)} ${ring.toFixed(1)}`} transform="rotate(-90 37 37)" /></svg>
       </div>
-      <div class="wk-nextrow"><span class="cap"><span>Next</span></span><b>{n.next ? `${n.next.step.name} · ${n.next.band.text} · ${lengthText(n.next.step.seconds)}` : 'Last step'}</b></div>
-      <div class="card slim"><WorkoutBars workout={run.workout} at={n.at} height={46} /></div>
+      <div class={`wk-tile tone-${tone}`}>
+        <div class="wk-tcap"><span>{power ? 'Power · 3 s' : 'Heart rate'}</span><span>{targeted ? `Target ${band.text}` : band.text}</span></div>
+        <b class="wk-live">{reading != null ? Math.round(reading) : '–'}</b>
+        {targeted ? (
+          <div class="wk-so">
+            <div class="wk-so-words"><span>Step so far · {n.soFarKind === 'weighted' ? 'weighted' : 'average'}</span><span>{n.soFar != null ? `${Math.round(n.soFar)} ${unit}` : '–'}</span></div>
+            <div class="wk-bar2">
+              <i class="band" style={{ left: `${at(band.low)}%`, width: `${at(band.high)! - at(band.low)!}%` }} />
+              {live != null ? <i class="live" style={{ left: `${live}%` }} /> : null}
+              {so != null ? <i class="sofar" style={{ left: `${so}%` }} /> : null}
+            </div>
+          </div>
+        ) : null}
+      </div>
       {/* With a route loaded, the map takes the lower half and leads the way; otherwise the rider's own fields. */}
-      {hub.route ? <div class="wk-map"><MapBlock live={live} settings={settings} track={hub.track} route={hub.route} ahead={hub.ahead} slow={hub.saving} /></div>
-        : <div class="wk-fields"><PageView page={fields} live={live} settings={settings} recent={hub.rec.recent} track={[]} onHold={(b) => onHoldField(fields.id, b)} /></div>}
-      <div class="wk-acts"><button onClick={() => hub.workoutHold()}>{n.held ? 'Start step' : 'Hold step'}</button><button onClick={() => hub.workoutAgain()}>Step again</button><button onClick={() => hub.workoutSkip()}>Skip</button></div>
-      {pick ? (
-        <div class="sheet-back" onClick={() => setPick(false)}><div class="sheet" onClick={(e) => e.stopPropagation()}>
-          <div class="grab" /><div class="ch-head"><div class="cap"><span>How the target is shown</span></div></div>
-          <div class="choice">{(['bar', 'dial'] as const).map((g) => <button class={settings.workoutGauge === g ? 'on' : ''} onClick={() => { hub.update({ workoutGauge: g }); setPick(false); }}><b>{g === 'bar' ? 'Bar' : 'Dial'}</b><small>{g === 'bar' ? 'The target as a band on a straight scale' : 'The target as an arc, with a needle'}</small></button>)}</div>
-        </div></div>
-      ) : null}
+      {hub.route ? <div class="wk-map"><MapBlock live={live2} settings={settings} track={hub.track} route={hub.route} ahead={hub.ahead} slow={hub.saving} /></div>
+        : <div class="wk-fields"><PageView page={fields} live={live2} settings={settings} recent={hub.rec.recent} track={[]} onHold={(b) => onHoldField(fields.id, b)} /></div>}
+      <div class="wk-pic"><WorkoutBars workout={run.workout} at={n.at} height={34} ride /></div>
     </div>
   );
 }

@@ -1188,3 +1188,123 @@ button.turn-band { font: inherit; }
 .rc-row b { display: block; font-size: 16px; font-weight: 800; } .rc-row small { font-size: 13px; color: var(--mute); }
 [data-theme='day'] .rc-n { background: #fff; color: #8f6100; border-color: #8f6100; }
 [data-theme='red'] .rc-n { background: #000; color: var(--ink); border-color: var(--ink); }
+
+/* ═══ The approved look (brief of 5 Dec 2026, section 2) ═══════════════════════════════════════════════════════════════
+   Version B: one caption color, color only where it means something; white captions and numbers with a black edge in
+   Night and Black; each unit on a line of its own under its caption. Every value here is the brief's. */
+:root, [data-theme='night'] {
+  --lk-page: radial-gradient(120% 60% at 50% -10%, #2f66d8 0%, #16306e 38%, #0c1c47 100%);
+  --lk-tile: linear-gradient(165deg, #2b59ad 0%, #1a3a7c 55%, #142d64 100%);
+  --lk-sh: 0 8px 20px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.22), inset 0 0 0 1px rgba(120,160,255,.25);
+  --lk-cap: #ffffff; --lk-unit: #dfe7f7; --lk-num: #ffffff;
+  --lk-edge-cap: 0 1px 0 rgba(0,0,0,.9), 0 2px 3px rgba(0,0,0,.75); --lk-edge-num: 0 2px 0 rgba(0,0,0,.55), 0 5px 12px rgba(0,0,0,.55);
+  --lk-dot: #5a80cc; --lk-dot-on: #19C6E8; --lk-rec: #FF3B4E;
+}
+[data-theme='black'] {
+  --lk-page: #000000;
+  --lk-tile: linear-gradient(165deg, #1b1e26 0%, #0e1016 100%);
+  --lk-sh: inset 0 1px 0 rgba(255,255,255,.14), inset 0 0 0 1.5px #343a48;
+  --lk-cap: #ffffff; --lk-unit: #d0d6e2; --lk-num: #ffffff;
+  --lk-edge-cap: 0 1px 0 rgba(0,0,0,.9), 0 2px 3px rgba(0,0,0,.75); --lk-edge-num: 0 2px 0 rgba(0,0,0,.55), 0 5px 12px rgba(0,0,0,.55);
+  --lk-dot: #4a5162; --lk-dot-on: #ffffff; --lk-rec: #FF3B4E;
+}
+[data-theme='day'] {
+  --lk-page: linear-gradient(180deg, #dfeaff 0%, #f6f8fc 22%, #f6f8fc 100%);
+  --lk-tile: linear-gradient(165deg, #ffffff, #f1f5fb);
+  --lk-sh: 0 6px 16px rgba(10,30,70,.16), inset 0 0 0 1.5px #c9d4e6;
+  --lk-cap: #2b3a55; --lk-unit: #51607d; --lk-num: #06122b;
+  --lk-edge-cap: none; --lk-edge-num: none;
+  --lk-dot: #b5c2d8; --lk-dot-on: #0a6aa3; --lk-rec: #e0283a;
+}
+[data-theme='red'] {
+  --lk-page: #000000;
+  --lk-tile: linear-gradient(165deg, #2a0503 0%, #140201 100%);
+  --lk-sh: inset 0 0 0 1.5px #5a100b;
+  --lk-cap: #d93a2e; --lk-unit: #a82a20; --lk-num: #ff4a3d;
+  --lk-edge-cap: none; --lk-edge-num: none;
+  --lk-dot: #5a100b; --lk-dot-on: #ff4a3d; --lk-rec: #ff4a3d;
+}
+
+/* The ride page's frame: sides 12, tiles 10 apart, the top line 44 high with the timer and clock at 32 points. */
+.screen.ride { background-image: var(--lk-page); background-size: auto; }
+.screen.ride .strip-page, .screen.ride .strip-page.workout { padding: 0; }
+.screen.ride .page, .screen.ride .row { gap: 10px; }
+.screen.ride .topline { margin: 0 6px; }
+.screen.ride .tl-time b, .screen.ride .tl-clock { font-size: 32px; font-weight: 800; }
+.screen.ride .tl-time b { color: var(--lk-num); }
+.screen.ride .tl-clock { color: var(--lk-num); opacity: .85; }
+.screen.ride .dot { width: 12px; height: 12px; }
+.screen.ride .dot.rec { background: var(--lk-rec); }
+.screen.ride .dots { gap: 0; min-height: 18px; }
+.screen.ride .dots button { width: 16px; height: 18px; }
+.screen.ride .dots button.on { width: 30px; }
+.screen.ride .dots button::after { left: 4px; top: 5px; width: 8px; height: 8px; border-radius: 4px; background: var(--lk-dot); }
+.screen.ride .dots button.on::after { left: 4px; width: 22px; background: var(--lk-dot-on); }
+
+/* The tile: radius 20, padding 12 / 14 / 12 / 16, lit from above. */
+html[data-theme] .tile:not(.filled):not(.map):not(.empty-place) { background: var(--lk-tile); border: 0; border-radius: 20px; box-shadow: var(--lk-sh); }
+html[data-theme] .tile:not(.map) { gap: 0; border-radius: 20px; --dw: 0.56; }
+html[data-theme] .tile:not(.map):not(.empty-place):not(.x), html[data-theme] .cell + .cell .tile:not(.map):not(.empty-place) { padding: 12px 14px 12px 16px; }
+html[data-theme] .tile.striped:not(.map):not(.empty-place):not(.x), html[data-theme] .cell + .cell .tile.striped:not(.map) { padding-left: 20px; }
+html[data-theme] .tile.striped::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 7px; background: var(--z); }
+html[data-theme] .tile > .tl, html[data-theme] .tile > .tunit, html[data-theme] .tile > .tv, html[data-theme] .tile > .graphic { position: relative; z-index: 1; }
+/* The caption: 15 points, weight 800, capitals, with its icon; never the color of a zone. */
+html[data-theme] .tile:not(.map) .tl { align-items: center; font-size: 15px; font-weight: 800; letter-spacing: .05em; color: var(--lk-cap); text-shadow: var(--lk-edge-cap); line-height: 1.25; }
+html[data-theme] .tile .tl .tcap { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+html[data-theme] .tile .tl .gicon { color: var(--lk-cap); margin: 0; flex-shrink: 0; stroke-width: 2.4; filter: drop-shadow(0 1px 0 rgba(0,0,0,.35)); }
+[data-theme='day'] .tile .tl .gicon, [data-theme='red'] .tile .tl .gicon { filter: none; }
+html[data-theme] .tile.filled .tl, html[data-theme] .tile.filled .tl .gicon, html[data-theme] .tile.filled .tunit { color: var(--fill-ink); text-shadow: none; filter: none; }
+/* The unit: a line of its own, one step quieter, lined up with the caption's words. */
+html[data-theme] .tile .tunit { font-size: 15px; font-weight: 700; color: var(--lk-unit); margin: 1px 0 0 25px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html[data-theme] .tile.compact .tunit { margin-left: 0; }
+/* The zone chip (power): 14 points, weight 900, in the zone's color. In red night an outline, for one color only. */
+.zchip { flex-shrink: 0; background: var(--z); color: #1a0c00; border-radius: 8px; padding: 3px 8px; font-size: 14px; font-weight: 900; letter-spacing: .04em; line-height: 1.2; text-transform: uppercase; text-shadow: none; }
+[data-theme='day'] .zchip { color: #ffffff; }
+[data-theme='red'] .zchip { background: transparent; color: #ff4a3d; box-shadow: inset 0 0 0 1.5px #ff4a3d; }
+[data-theme='red'] .tile.striped::before { background: #ff4a3d; }
+/* The number: weight 800, at the foot of the tile, as large as the tile allows; never a zone's color, never a glow. */
+html[data-theme] .tile .num { font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 800; color: var(--lk-num); text-shadow: var(--lk-edge-num); letter-spacing: -0.02em; line-height: .95; }
+html[data-theme] .tile.filled .num { color: var(--fill-ink); text-shadow: none; }
+html[data-theme] .tile .tv:not(.dial):not(.ringv):not(.gaugev):not(.centred) { align-items: flex-end; justify-content: flex-start; }
+/* The last minute of power, faint, in the right 29% of a full-width tile, clear of the number. */
+.tile .trace { position: absolute; right: 0; top: 0; bottom: 0; width: 29%; height: 100%; z-index: 0; pointer-events: none; }
+/* With the trace beside it, the number keeps to the left 71% of the tile. */
+html[data-theme] .tile.traced > .tv { margin-right: 29%; }
+/* A caption never runs out of its tile: on a narrow tile it takes a second line rather than being cut. */
+html[data-theme] .tile:not(.map) .tl .tcap { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+html[data-theme] .tile:not(.map) .tl .tcap .gicon { display: inline-block; vertical-align: -3px; margin-right: 6px; }
+
+/* ── The workout page (board 225; brief section 3) ── */
+.wk-page.v2 { gap: 10px; }
+.wk-stepcard { flex-shrink: 0; display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 16px; border-radius: 20px; background: var(--lk-tile); box-shadow: var(--lk-sh); }
+.wk-sc-words { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.wk-sc-of { font-size: 15px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #19C6E8; }
+.wk-sc-name { font-size: 22px; font-weight: 800; color: var(--lk-num); text-shadow: var(--lk-edge-cap); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wk-sc-left { font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 800; font-size: 56px; line-height: 1; color: var(--lk-num); text-shadow: var(--lk-edge-num); font-variant-numeric: tabular-nums; }
+.wk-sc-ring { flex-shrink: 0; }
+.wk-sc-ring .track { stroke: rgba(255,255,255,.18); } .wk-sc-ring .left { stroke: #19C6E8; transition: stroke-dasharray 1s linear; }
+[data-theme='day'] .wk-sc-ring .track { stroke: #d5deec; } [data-theme='day'] .wk-sc-of { color: #0a6aa3; }
+/* The tile: five tones by the step so far (emerald, spring green, amber, burnt orange, crimson). */
+.wk-tile { flex: 1.7 1 0; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 12px 18px 18px; border-radius: 20px; color: #fff; background: var(--lk-tile); box-shadow: 0 10px 24px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.4); container-type: size; }
+.wk-tile.tone-none { color: var(--lk-num); box-shadow: var(--lk-sh); }
+.wk-tile.tone-inside { background: linear-gradient(160deg, #17C37B, #0A8F52); color: #ffffff; }
+.wk-tile.tone-close { background: linear-gradient(160deg, #9BE24A, #6FC222); color: #10300a; }
+.wk-tile.tone-drifting { background: linear-gradient(160deg, #FFCB3D, #F5A000); color: #3a2400; }
+.wk-tile.tone-off { background: linear-gradient(160deg, #FF8A3D, #EE5A0C); color: #2a0d00; }
+.wk-tile.tone-wellOff { background: linear-gradient(160deg, #F0284F, #B80F33); color: #ffffff; }
+.wk-tcap, .wk-so-words { display: flex; justify-content: space-between; gap: 10px; font-size: 16px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+.wk-tcap span:first-child, .wk-so-words span:first-child { overflow: hidden; text-overflow: ellipsis; }
+.wk-live { font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 800; font-size: min(132px, 58cqh); line-height: .9; font-variant-numeric: tabular-nums; }
+.wk-tile.tone-none .wk-live { text-shadow: var(--lk-edge-num); }
+.wk-bar2 { position: relative; height: 28px; border-radius: 14px; background: rgba(0,0,0,.3); margin-top: 8px; box-shadow: inset 0 2px 4px rgba(0,0,0,.35); }
+.wk-bar2 .band { position: absolute; top: 3px; bottom: 3px; background: rgba(255,255,255,.92); border-radius: 8px; }
+.wk-bar2 .live { position: absolute; top: -5px; bottom: -5px; width: 4px; margin-left: -2px; border-radius: 2px; background: currentColor; opacity: .5; transition: left .5s linear; }
+.wk-bar2 .sofar { position: absolute; top: -8px; width: 28px; height: 44px; margin-left: -14px; border-radius: 10px; background: #0b1830; border: 3px solid #fff; box-sizing: border-box; box-shadow: 0 4px 10px rgba(0,0,0,.45); transition: left 1s linear; }
+.wk-page.v2 .wk-fields { flex: 1 1 0; min-height: 0; }
+.wk-pic { flex-shrink: 0; height: 34px; padding: 0 4px; }
+.wk-pic .wk-bars { border-radius: 4px; }
+[data-theme='red'] .wk-tile[class*='tone-'] { background: var(--lk-tile); color: #ff4a3d; box-shadow: inset 0 0 0 1.5px #ff4a3d; }
+[data-theme='red'] .wk-tile.tone-inside { box-shadow: inset 0 0 0 3px #ff4a3d; }
+[data-theme='red'] .wk-bar2 .band { background: #ff4a3d; } [data-theme='red'] .wk-bar2 .sofar { background: #000; border-color: #ff4a3d; }
+/* No text under 15 points on the ride screens (brief, rule 3). */
+.screen.ride .practice-note { font-size: 15px; }

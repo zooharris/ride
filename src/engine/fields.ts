@@ -4,6 +4,7 @@
  */
 import type { Live } from './recorder';
 import type { Settings } from '../settings';
+import { scaleTop } from './scales';
 
 export type Look = 'number' | 'fill' | 'ring' | 'dial' | 'zonedial' | 'speedo' | 'tape' | 'zonebar' | 'bars' | 'trend' | 'bar' | 'compass' | 'clock' | 'tilt' | 'windpic' | 'climbpic';
 export const LOOK_NAMES: Record<Look, string> = { number: 'Number', fill: 'Colour fill', ring: 'Ring', dial: 'Dial', zonedial: 'Zone dial', speedo: 'Speedometer', compass: 'Compass', clock: 'Analogue clock', tilt: 'Tilt gauge', tape: 'Sliding tape', zonebar: 'Zone bar', bars: 'Bars · last 5 min', trend: 'Trend line', bar: 'Bar', windpic: 'Wind arrow', climbpic: 'Climb profile' };
@@ -30,7 +31,7 @@ export interface FieldDef {
   /** The watts or beats the zone is judged from, when the value itself is in other units (a percentage, say). */
   zoneOf?: (l: Live) => number | undefined;
   /** Range for a dial or bar, and the average a bar marks. */
-  range?: (s: Settings) => [number, number];
+  range?: (s: Settings, now?: number) => [number, number];
   average?: (l: Live, s: Settings) => number | undefined;
   /** Which of the recorder's recent series draws its trend, and how to bring it to display units. */
   trend?: { of: 'pw' | 'hr' | 'spd' | 'cad' | 'alt'; scale: (s: Settings) => number };
@@ -58,23 +59,21 @@ const W = () => 'W', BPM = () => 'bpm', RPM = () => 'rpm';
 
 const power = (id: string, label: string, get: (l: Live) => number | undefined, looks: Look[] = ['number', 'fill', 'ring', 'dial', 'zonedial', 'speedo', 'tape', 'zonebar', 'bar'], withTrend = false): FieldDef => ({
   id, label, family: 'Power', unit: W, value: get, text: int, zone: 'power', looks: withTrend ? [...looks, 'bars', 'trend'] : looks,
-  range: (s) => [0, Math.round(s.ftp * 1.6)], average: (l) => l.pAvg, trend: withTrend ? { of: 'pw', scale: () => 1 } : undefined,
+  range: (s, now) => [0, scaleTop('pw', { rides: s.scaleRides, ftp: s.ftp, maxHr: s.maxHr, now })], average: (l) => l.pAvg, trend: withTrend ? { of: 'pw', scale: () => 1 } : undefined,
 });
-/** Where heart-rate meters start: low enough for any rider's heart at rest or easy riding. The top is the rider's own maximum. */
-export const HR_SCALE_FLOOR_BPM = 40;
 
 const heart = (id: string, label: string, get: (l: Live) => number | undefined, withTrend = false): FieldDef => ({
   id, label, family: 'Heart rate', unit: BPM, value: get, text: int, zone: 'hr', looks: withTrend ? ['number', 'fill', 'ring', 'dial', 'zonedial', 'speedo', 'tape', 'zonebar', 'bars', 'trend'] : ['number', 'fill', 'ring', 'dial', 'zonedial', 'tape', 'zonebar'],
-  range: (s) => [HR_SCALE_FLOOR_BPM, s.maxHr], trend: withTrend ? { of: 'hr', scale: () => 1 } : undefined,
+  range: (s, now) => [0, scaleTop('hr', { rides: s.scaleRides, ftp: s.ftp, maxHr: s.maxHr, now })], trend: withTrend ? { of: 'hr', scale: () => 1 } : undefined,
 });
 const speed = (id: string, label: string, get: (l: Live) => number | undefined, live = false): FieldDef => ({
   id, label, family: id.startsWith('lap') ? 'Laps' : 'Speed', unit: (s) => (s.units === 'imperial' ? 'mph' : 'km/h'), value: (l, s) => mul(get(l), speedK(s)), text: dp1,
-  looks: live ? ['number', 'fill', 'ring', 'dial', 'speedo', 'tape', 'bar', 'bars', 'trend'] : ['number'], range: (s) => [0, s.units === 'imperial' ? 40 : 60],
+  looks: live ? ['number', 'fill', 'ring', 'dial', 'speedo', 'tape', 'bar', 'bars', 'trend'] : ['number'], range: (s, now) => [0, scaleTop('spd', { rides: s.scaleRides, ftp: s.ftp, maxHr: s.maxHr, now, toShown: (v) => v * speedK(s) })],
   average: (l, s) => mul(l.spdAvg, speedK(s)), trend: live ? { of: 'spd', scale: speedK } : undefined,
 });
 const cadence = (id: string, label: string, get: (l: Live) => number | undefined, live = false): FieldDef => ({
   id, label, family: id.startsWith('lap') ? 'Laps' : 'Cadence', unit: RPM, value: get, text: int,
-  looks: live ? ['number', 'ring', 'dial', 'speedo', 'tape', 'bar', 'bars', 'trend'] : ['number'], range: () => [40, 130], average: (l) => l.cadAvg, trend: live ? { of: 'cad', scale: () => 1 } : undefined,
+  looks: live ? ['number', 'ring', 'dial', 'speedo', 'tape', 'bar', 'bars', 'trend'] : ['number'], range: (s, now) => [0, scaleTop('cad', { rides: s.scaleRides, ftp: s.ftp, maxHr: s.maxHr, now })], average: (l) => l.cadAvg, trend: live ? { of: 'cad', scale: () => 1 } : undefined,
 });
 const plain = (id: string, label: string, family: Family, unit: (s: Settings) => string, value: FieldDef['value'], text: FieldDef['text'] = int): FieldDef =>
   ({ id, label, family, unit, value, text, looks: ['number'] });

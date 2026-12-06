@@ -3,7 +3,7 @@
  * to the recorder in the order it happened, and tells the screens when there is something new to draw.
  */
 import { Recorder, toRecord, type Live, type RideRecord } from './engine/recorder';
-import { WORKOUT_FIELDS, loadSettings, saveSettings, suggestMode, switchProfile, withProfiles, workoutFieldsPage, type Page, type Settings } from './settings';
+import { OLD_WORKOUT_FIELD_IDS, WORKOUT_FIELDS, loadSettings, saveSettings, suggestMode, switchProfile, withProfiles, workoutFieldsPage, type Page, type Settings } from './settings';
 import { SensorDecoder } from './sources/decode';
 import { fromBase64, isNative, native, toBase64, type FoundSensor, type NativeEvent } from './sources/native';
 import { BATTERY, BATTERY_SERVICE, CONTROL, CONTROL_IO, CONTROL_STATE, G, cameraLightCommand, openCameraLight, openRadar, tailLightCommand, type Link } from './sources/garmin';
@@ -25,6 +25,7 @@ import { loadWeatherFrom, wantsFresh, type Weather } from './weather';
 import { AUTO_LOOK, autoLookFor } from './engine/autoLook';
 import { WXR, aheadNow, hourAt, rainAlertDue, windNow, type AheadNow, type Spot } from './engine/wxRide';
 import { dismissAlert, startAlerts, stepAlerts, type Alert, type AlertState } from './engine/alerts';
+import { keepRideBests, noteRide, resetRideScale, rideHigh } from './engine/scales';
 import { RADAR, startMoments, stepMoments, type Moment, type MomentState } from './engine/radarMoments';
 import { readRideFile } from './files/rideFile';
 import { readFit, num as fitNum } from './files/fitRead';
@@ -183,7 +184,7 @@ export class Hub {
     this.wxAhead = aheadNow(w, this.route ? this.wxSpots : [], this.settings.units === 'imperial');
     if (this.run && l.state !== 'idle') {
       const reading = this.run.basis === 'power' ? l.p3 : l.hr, was = this.workoutNow, rode = l.movSecs - this.runFrom;
-      if (l.state === 'recording') this.run.tick(rode, reading);
+      if (l.state === 'recording') this.run.tick(rode, reading, l.power);
       const n = this.workoutNow = this.run.at(rode, reading);
       if (n) {
         l = { ...l, wkLow: n.band.low, wkHigh: n.band.high, wkLeft: n.left, wkTotalLeft: n.totalLeft, wkAvg: n.average };
@@ -444,6 +445,8 @@ export class Hub {
       this.rec.advanceTo(Date.now());
       if (this.moment.moment !== 'none') this.stepMoment(now);
       this.live = this.reading();
+      // Each second's readings carry the instrument scales up, and keep them there for the ride.
+      if (this.rec.state === 'recording') { const l = this.live; noteRide('pw', l.p3); noteRide('hr', l.hr); noteRide('spd', l.spd); noteRide('cad', l.cad); }
       this.stepAlerts(now);
       this.followTrack(now);
       if (this.rec.state !== 'idle' && !this.practice && now - this.lastSave > 30000) {
@@ -923,7 +926,12 @@ export class Hub {
   private get rodeInWorkout(): number { return this.live.movSecs - this.runFrom; }
   workoutHold(): void { const n = this.workoutNow; if (!this.run || !n) return; if (n.held) this.run.release(this.rodeInWorkout); else this.run.hold(this.rodeInWorkout); this.tell(); }
   /** The page whose six fields sit beneath the workout: made the first time it is wanted, then the rider's own. */
-  workoutFields(): Page { const p = this.settings.pages.find((x) => x.id === WORKOUT_FIELDS); if (p) return p; const made = workoutFieldsPage(); this.update({ pages: [...this.settings.pages, made] }); return made; }
+  workoutFields(): Page {
+    const p = this.settings.pages.find((x) => x.id === WORKOUT_FIELDS);
+    // A rider still on the six fields the workout page began with gets the two of board 225; a rider who chose their own keeps them.
+    if (p && p.blocks.map((b) => b.field).join() === OLD_WORKOUT_FIELD_IDS.join()) { const made = workoutFieldsPage(); this.update({ pages: this.settings.pages.map((x) => (x.id === WORKOUT_FIELDS ? made : x)) }); return made; }
+    if (p) return p;
+    const made = workoutFieldsPage(); this.update({ pages: [...this.settings.pages, made] }); return made; }
   workoutSkip(): void { this.run?.skip(this.rodeInWorkout); this.tell(); }
   workoutAgain(): void { this.run?.again(this.rodeInWorkout); this.tell(); }
   workoutNudge(by: -1 | 1): void { this.run?.nudge(by); this.tell(); }
@@ -1135,9 +1143,10 @@ export class Hub {
     this.track = [];
     this.chartAt = 0;
     this.rec.start(Date.now());
+    resetRideScale();
     // The workout chosen is followed from the first second of riding, or from the first Lap if the rider chose that.
     this.runFrom = 0;
-    this.runWaiting = !!this.workout && this.settings.workoutAt === 'lap';
+    this.runWaiting = false;
     this.run = this.workout && !this.runWaiting ? this.newRun() : undefined;
     this.workoutNow = undefined;
     // Started from a tap, which is when a phone lets an app make sound: the radar's tones are readied here.
@@ -1159,7 +1168,7 @@ export class Hub {
   private newRun(): WorkoutRun | undefined {
     if (!this.workout) return undefined;
     const r = new WorkoutRun(this.workout.workout, this.profile(), this.workout.basis, this.workout.scale ?? 1);
-    r.start = this.settings.stepStart;
+    r.start = 'clock';
     return r;
   }
 
@@ -1172,7 +1181,12 @@ export class Hub {
     void native?.riding({ on: false }).catch(() => undefined);
     this.screen({ brightness: -1, holdEdges: false });
     this.batteryFrom = undefined;
-    if (keep && !wasPractice && record.samples.t.length > 0) await this.keepRide(record).catch(() => undefined);
+    if (keep && !wasPractice && record.samples.t.length > 0) {
+      // The ride's highest readings set the instrument scales' tops for the rides that follow.
+      this.update({ scaleRides: keepRideBests(this.settings.scaleRides, { at: Date.now(), pw: rideHigh('pw'), hr: rideHigh('hr'), spd: rideHigh('spd'), cad: rideHigh('cad') }) });
+      await this.keepRide(record).catch(() => undefined);
+    }
+    resetRideScale();
     await clearLive().catch(() => undefined);
     this.practice = false;
     this.run = undefined; this.workoutNow = undefined; this.workout = undefined; this.runWaiting = false; this.runFrom = 0;

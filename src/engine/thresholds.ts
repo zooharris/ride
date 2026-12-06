@@ -1,0 +1,31 @@
+/**
+ * The table of thresholds added with the cleaned-up interface (brief of 5 Dec 2026, section 14). Every number the ride
+ * screens judge by is here, by name, so it can be tuned after a test ride without touching anything else. Older tables
+ * (CLIMB, RADAR, ALERT, GUIDE and the rest) keep their own numbers where they always were.
+ */
+export const THRESHOLDS = {
+  /** Workout: a step is judged by its average power for this many seconds, then by its weighted power. A step this
+   *  short or shorter is judged by its average throughout. */
+  workoutWeightedAfterS: 30,
+  /** Workout: how far the step so far is outside the target range, as shares of the target, at each change of the
+   *  tile's color (spring green, amber, burnt orange; beyond the last, crimson). */
+  workoutBands: [0.03, 0.06, 0.1] as const,
+  /** Live power is smoothed over this many seconds wherever it is the big number. */
+  livePowerS: 3,
+  /** A finger that moves this far (CSS points) after touching down is a swipe, never a press. */
+  swipeNotPressPx: 10,
+  /** End ride needs the finger held still on the button this long. */
+  holdToEndMs: 1500,
+  /** A lap's strip, with Undo, stays this long. */
+  lapStripMs: 5000,
+  /** A double-tap's two taps must come within this long of each other. */
+  doubleTapMs: 350,
+  /** A radar that connects and drops this many times in a row is told to be paired again. */
+  radarDropsBeforePairing: 3,
+  /** Battery saver comes on by itself below this share of charge. */
+  saverBelow: 0.3,
+  /** The climb picture's colors change at these gradients (percent): green, yellow, orange, red; steeper is violet. */
+  climbSteepness: [3, 6, 9, 12] as const,
+  /** Instrument scales: room left above the rider's best, as a share of it. */
+  scaleRoomAbove: 0.1,
+} as const;

@@ -100,6 +100,8 @@ export interface Settings {
   routesTaken?: string[];
   /** The set last chosen, until a light is changed by itself. */
   lightSet?: string;
+  /** Each recent ride's highest readings, newest first: what the tops of the instrument scales are set from (5 Dec). */
+  scaleRides?: import('./engine/scales').RideBests[];
   /** Whether the rider has been through the first-run questions. */
   welcomed: boolean;
   /** Whether the rider has finished (or skipped) the welcome and setup shown on first open. */
@@ -125,14 +127,14 @@ export const TEMPLATES: Array<{ name: string; hint: string; make: () => Block[] 
   { name: 'Instruments', hint: 'Zone dial, speedometer, compass, clock, tilt', make: () => [f('p3', 'M', 'zonedial'), f('spd', 'M', 'speedo'), f('hr', 'M', 'zonedial'), f('grade', 'M', 'tilt'), f('heading', 'M', 'compass'), f('clock', 'M', 'clock')] },
   { name: 'Simple', hint: '3 fields · speed, distance, time', make: () => [f('spd', 'XL', 'fill'), f('dist', 'L'), f('movTime', 'L')] },
   { name: 'Power', hint: 'Dial, heart rate and the key numbers', make: () => [f('p3', 'XL', 'dial'), f('hr', 'M', 'trend'), f('cad', 'M', 'dial'), f('spd', 'M', 'bar'), f('dist', 'M'), f('np', 'S'), f('if', 'S'), f('movTime', 'S')] },
-  { name: 'Power, in full', hint: '10 fields', make: () => [f('p3', 'M', 'fill'), f('pctFtp', 'M'), f('pAvg', 'M'), f('np', 'M'), f('if', 'M'), f('hr', 'M'), f('cad', 'M'), f('spd', 'M'), f('dist', 'M'), f('movTime', 'M')] },
+  { name: 'Power, in full', hint: '10 fields', make: () => [f('p3', 'M', 'fill'), f('pctFtp', 'M'), f('pAvg', 'M'), f('np', 'M'), f('if', 'S'), f('hr', 'S'), f('cad', 'S'), f('spd', 'S'), f('dist', 'S'), f('movTime', 'S')] },
   { name: 'Map and four', hint: 'Half map · 4 fields', make: () => [map('XL'), f('p3', 'M', 'fill'), f('spd', 'M'), f('hr', 'M'), f('dist', 'M')] },
   { name: 'Map', hint: 'Full map · 3 fields', make: () => [map('FULL'), f('spd', 'S'), f('dist', 'S'), f('movTime', 'S')] },
   { name: 'Map only', hint: 'The map, the whole screen', make: () => [map('FULL')] },
   { name: 'Route', hint: 'Half map · next turn, arrival, what is left', make: () => [map('XL'), f('rtNext', 'M'), f('rtEta', 'M'), f('rtLeft', 'M'), f('rtTimeLeft', 'M'), f('rtAscLeft', 'M'), f('spd', 'M')] },
   { name: 'Climb', hint: 'The climb colored by steepness, with you on it; to the top, gradient now', make: () => [f('climb', 'XL', 'climbpic'), f('clLeft', 'M'), f('clGainLeft', 'M'), f('grade', 'M'), f('rtGrade', 'M'), f('p3', 'S'), f('hr', 'S'), f('clSecs', 'S')] },
   { name: 'Climbing', hint: 'Gradient, height and effort', make: () => [f('grade', 'XL'), f('asc', 'M'), f('vam', 'M'), f('p3', 'M', 'zonebar'), f('hr', 'M'), f('alt', 'M', 'trend'), f('spd', 'M')] },
-  { name: 'Laps', hint: 'This lap against the ride', make: () => [f('lapTime', 'L'), f('lapP', 'M'), f('lapNp', 'M'), f('lapSpd', 'M'), f('lapDist', 'M'), f('lapHr', 'M'), f('lapCad', 'M'), f('lastLapP', 'M'), f('lapN', 'M')] },
+  { name: 'Laps', hint: 'This lap against the ride', make: () => [f('lapTime', 'L'), f('lapN', 'M'), f('lapP', 'M'), f('lapNp', 'M'), f('lapHr', 'M'), f('lapSpd', 'M'), f('lastLapP', 'M')] },
   { name: 'Weather', hint: 'The wind as you feel it, weather ahead, temperature', make: () => [f('wind', 'XL', 'windpic'), f('wxAhead', 'L'), f('wxTemp', 'M'), f('wxFeels', 'M')] },
   { name: 'Music', hint: 'Apple Music: the song, the controls, the volume · 2 fields', make: () => [{ id: newId(), kind: 'music', size: 'XL' }, f('clock', 'M'), f('movTime', 'M')] },
   { name: 'Heart rate', hint: 'For rides without a power meter', make: () => [f('hr', 'XL', 'dial'), f('spd', 'M', 'bar'), f('cad', 'M'), f('dist', 'M'), f('movTime', 'M'), f('hrAvg', 'S'), f('hrMax', 'S'), f('asc', 'S')] },
@@ -147,7 +149,8 @@ export const LAYOUTS: Layout[] = [
   { id: 'hero3', name: 'Hero and three', places: P('XL', 'S', 'S', 'S') },
   { id: 'six', name: 'Six, even', places: P('M', 'M', 'M', 'M', 'M', 'M') },
   { id: 'eight', name: 'Eight, even', places: P('M', 'M', 'M', 'M', 'M', 'M', 'M', 'M') },
-  { id: 'ten', name: 'Ten', places: P('M', 'M', 'M', 'M', 'M', 'M', 'M', 'M', 'M', 'M') },
+  // Ten in rows of two, two, three and three: five rows of two no longer fit the smallest iPhone with the 5 Dec captions.
+  { id: 'ten', name: 'Ten', places: P('M', 'M', 'M', 'M', 'S', 'S', 'S', 'S', 'S', 'S') },
   { id: 'three', name: 'Three, large', places: P('XL', 'L', 'L') },
   { id: 'wide2', name: 'Two wide and three', places: P('L', 'L', 'S', 'S', 'S') },
   { id: 'map4', name: 'Half map and four', places: [['map', 'XL'], ...P('M', 'M', 'M', 'M')] },
@@ -198,7 +201,10 @@ export const starterPages = (): Page[] => [tpl('Ring'), tpl('Map and four'), tpl
 /** Every set of settings has at least one profile, and the pages in use are that profile's. The rider's existing pages become "Road". */
 /** The six fields beneath the workout on the workout page. A page like any other (so its fields are chosen the same way), kept out of the pages swiped through. */
 export const WORKOUT_FIELDS = 'workout-fields';
-export const workoutFieldsPage = (): Page => ({ id: WORKOUT_FIELDS, name: 'Workout page fields', hidden: true, blocks: ['hr', 'cad', 'spd', 'wkAvg', 'dist', 'clock'].map((x) => f(x, 'S')) });
+export const workoutFieldsPage = (): Page => ({ id: WORKOUT_FIELDS, name: 'Workout page fields', hidden: true, blocks: WORKOUT_FIELD_IDS.map((x) => f(x, 'M')) });
+/** The workout page's fields to start with (board 225), and the six it began with before 5 Dec. */
+export const WORKOUT_FIELD_IDS = ['hr', 'cad'];
+export const OLD_WORKOUT_FIELD_IDS = ['hr', 'cad', 'spd', 'wkAvg', 'dist', 'clock'];
 
 export function withProfiles(s: Settings): Settings {
   let profiles = Array.isArray(s.profiles) ? s.profiles.filter((p) => p && Array.isArray(p.pages) && p.pages.length) : [];

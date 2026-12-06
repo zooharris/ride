@@ -28,10 +28,11 @@ export const rowWeight = (row: Block[]) => Math.max(...row.map((b) => (b.kind ==
  * them. Every layout must fit the page's height on the smallest iPhone (SE, 667 points tall, with the top line kept
  * tall for radar): that is checked by the tests, so no layout can hold more fields than fit.
  */
-export const RIDE_TEXT = { numberMinPx: 40, labelMinPx: 12 } as const;
-export const ROW_MIN_PX: Record<Size, number> = { S: 76, M: 78, L: 90, XL: 112, FULL: 120 };
+export const RIDE_TEXT = { numberMinPx: 40, labelMinPx: 15 } as const;
+/** A field's least height (5 Dec look): padding 24, a 15-point caption and its unit line below (about 38), and a number of at least 40. */
+export const ROW_MIN_PX: Record<Size, number> = { S: 100, M: 100, L: 110, XL: 140, FULL: 140 };
 export const VISUAL_MIN_PX = 120;
-export const ROW_GAP_PX = 8;
+export const ROW_GAP_PX = 10;
 /** The page's height on the smallest iPhone: 667 less the status strip, the top line kept tall for radar, the page dots and the two grab lines. */
 export const SMALLEST_PAGE_PX = 667 - 20 - 86 - 22 - 2 * 14 - 10;
 export const rowMinPx = (row: Block[]) => Math.max(...row.map((b) => (b.kind === 'field' ? ROW_MIN_PX[b.size] : VISUAL_MIN_PX)));

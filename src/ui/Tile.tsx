@@ -2,7 +2,7 @@
 import { ClimbField } from './ClimbFields';
 import { field, type FieldDef, type Look } from '../engine/fields';
 import type { Live } from '../engine/recorder';
-import { hrBounds, hrZone, hrZoneColourIndex, powerBounds, powerZone, zoneColoursFor } from '../engine/zones';
+import { POWER_ZONE_NAMES, hrBounds, hrZone, hrZoneColourIndex, powerBounds, powerZone, zoneColoursFor } from '../engine/zones';
 import type { Finish, Settings } from '../settings';
 import { GroupIcon } from './bits';
 import { hub } from '../hub';
@@ -30,13 +30,10 @@ function zoneOf(f: FieldDef, l: Live, s: Settings, v: number | undefined): [numb
 /** How wide a value's text is, in digit-widths, so the number can be sized to fit its tile exactly. */
 const widthOf = (t: string) => { let w = 0; for (const c of t) w += c === '.' || c === ':' || c === ',' ? 0.5 : c === '-' ? 0.7 : 1; return Math.max(w, 2); };
 
-/** A gauge's scale: the field's own range, widened when a reading falls outside it, so a needle or pointer is never off the scale. */
-export const SCALE_PAD = 0.1;
+/** A gauge's scale: from zero to the rider's own best with room above, stepping up at once if this ride goes past it
+ *  (brief of 5 Dec, section 11). The reading on screen is passed in, so a needle is never off the end. */
 function rangeOf(f: FieldDef, s: Settings, v?: number): [number, number] {
-  const [a, b] = f.range!(s);
-  if (v == null || !Number.isFinite(v)) return [a, b];
-  const pad = (b - a) * SCALE_PAD;
-  return [v < a ? v - pad : a, v > b ? v + pad : b];
+  return f.range!(s, v != null && Number.isFinite(v) ? v : undefined);
 }
 
 /** Zone edges along a field's range, as [from, to, colour] in shares of the range. */
@@ -97,7 +94,7 @@ function Trend({ data, scale, colour }: { data: number[]; scale: number; colour:
 
 /** A label cut to the words that matter, for a tile too narrow for the whole of it. */
 /** On the smallest tiles (three across), the plainest short names, so the label is never cut. */
-const TINY: Record<string, string> = { 'This climb: distance left': 'To the top', 'This climb: climbing left': 'Climb left', 'Gradient of the next 100 m': 'Grade ahead', 'This climb: time on it': 'On climb', 'This climb: climbed so far': 'Climbed', 'This climb: average gradient so far': 'Climb avg', 'Distance to the next climb': 'Next climb', 'Distance left on the route': 'Distance left', 'Time left on the route': 'Time left', 'Climbing left on the route': 'Climbing left', 'Arrival at the end of the route': 'Arrival', 'Distance to the next turn': 'Next turn in', 'Heart rate': 'HR', Cadence: 'Cad', Distance: 'Dist', Intensity: 'IF', 'Weighted power': 'WP', 'Climbing rate': 'VAM', Climbed: 'Climb', 'Ride time': 'Time', 'Time of day': 'Clock', Gradient: 'Grade', Temperature: 'Temp', Headwind: 'Head', 'Feels like': 'Feels', 'Chance of rain': 'Rain', 'Power to weight': 'W/kg', Weight: 'Weight' };
+const TINY: Record<string, string> = { 'Power · 3 s': 'Power', 'Average power': 'Avg power', 'This climb: distance left': 'To the top', 'This climb: climbing left': 'Climb left', 'Gradient of the next 100 m': 'Grade ahead', 'This climb: time on it': 'On climb', 'This climb: climbed so far': 'Climbed', 'This climb: average gradient so far': 'Climb avg', 'Distance to the next climb': 'Next climb', 'Distance left on the route': 'Distance left', 'Time left on the route': 'Time left', 'Climbing left on the route': 'Climbing left', 'Arrival at the end of the route': 'Arrival', 'Distance to the next turn': 'Next turn in', 'Heart rate': 'HR', Cadence: 'Cad', Distance: 'Dist', Intensity: 'IF', 'Weighted power': 'WP', 'Climbing rate': 'VAM', Climbed: 'Climb', 'Ride time': 'Time', 'Time of day': 'Clock', Gradient: 'Grade', Temperature: 'Temp', Headwind: 'Head', 'Feels like': 'Feels', 'Chance of rain': 'Rain', 'Power to weight': 'W/kg', Weight: 'Weight' };
 const shorten = (label: string) => label.replace(/^Lap weighted( power)?$/, 'Lap WP').replace(/^Weighted power$/, 'WP').replace('Average', 'Avg').replace('Maximum', 'Max').replace(/heart rate/i, 'HR').replace('cadence', 'cad.').replace('% of max', '% max');
 
 export function Tile({ id, look, finish, live, settings, recent, across = 1 }: { id: string | undefined; look: Look | undefined; /** This field's own finish, if it has one. */ finish?: Finish; live: Live; settings: Settings; recent: Recent; /** How many tiles share the row. */ across?: number }) {
@@ -112,14 +109,13 @@ export function Tile({ id, look, finish, live, settings, recent, across = 1 }: {
   const v = f.value(live, settings);
   const empty = v == null || Number.isNaN(v);
   const text = empty ? '–' : f.text(v, settings);
-  const label = across >= 3 ? (TINY[f.label] ?? shorten(f.label)) : across === 2 && f.label.length > 13 ? (TINY[f.label] ?? shorten(f.label)) : f.label;
+  const label = across >= 3 ? (TINY[f.label] ?? shorten(f.label)) : across === 2 && f.label.length > 12 ? (TINY[f.label] ?? shorten(f.label)) : f.label;
   const zone = zoneOf(f, live, settings, v);
   const wanted = look && f.looks.includes(look) ? look : 'number';
   const accent = zone?.[1] ?? 'var(--accent)';
   const unit = f.unit(settings);
   // Three across, the zone is shown by the number's colour alone, leaving the room for the label and unit.
   // In red night every zone is a red, so the zone number is always written out.
-  const right = zone && (!compact || settings.theme === 'red') ? `Z${zone[0]}${unit ? ` · ${unit}` : ''}` : unit;
   // A field without zones fills in the app's own accent colour; with nothing to show yet, the tile stays plain.
   const fill = wanted === 'fill' && !empty;
   const num = (extra = '') => <span class={`num ${extra}${empty ? ' empty' : ''}`} style={{ '--ch': widthOf(text) }}>{text}</span>;
@@ -148,12 +144,12 @@ export function Tile({ id, look, finish, live, settings, recent, across = 1 }: {
     body = (
       <div class="tv ringv"><div class="ring-box">
         <Ring segs={f.zone ? segments(f, settings, v) : undefined} share={shareOf()} colour={accent} />
-        <div class="ring-num">{num(zone ? 'zoned glow' : '')}<small>{zone ? `Zone ${zone[0]}${unit ? ` · ${unit}` : ''}` : unit}</small></div>
+        <div class="ring-num">{num()}<small>{zone ? `Zone ${zone[0]}${unit ? ` · ${unit}` : ''}` : unit}</small></div>
       </div></div>
     );
   } else if (wanted === 'tape' && f.range) {
     const [min, max] = rangeOf(f, settings, v);
-    body = [<div class="tv centred">{num(zone ? 'zoned glow' : '')}</div>, <div class={`graphic tape${across === 1 ? '' : ' narrow'}`}><Tape min={min} max={max} value={v} segs={f.zone ? segments(f, settings, v) : undefined} colour={accent} wide={across === 1} /></div>];
+    body = [<div class="tv centred">{num()}</div>, <div class={`graphic tape${across === 1 ? '' : ' narrow'}`}><Tape min={min} max={max} value={v} segs={f.zone ? segments(f, settings, v) : undefined} colour={accent} wide={across === 1} /></div>];
   } else if (wanted === 'bars' && f.trend) {
     const cols = palette(settings);
     const colourOf = (x: number) => {
@@ -161,9 +157,9 @@ export function Tile({ id, look, finish, live, settings, recent, across = 1 }: {
       if (f.zone === 'hr') { const z = hrZone(x, settings.maxHr); return z ? cols[hrZoneColourIndex(z)] : 'var(--accent)'; }
       return 'var(--accent)';
     };
-    body = [<div class="tv short">{num()}</div>, <div class="graphic tall barsbox"><Bars data={recent[f.trend.of]} colourOf={colourOf} top={f.zone === 'power' ? settings.ftp * 1.1 : 0} /></div>];
+    body = [<div class="tv short">{num()}</div>, <div class="graphic tall barsbox"><Bars data={recent[f.trend.of]} colourOf={colourOf} top={f.range ? rangeOf(f, settings, v)[1] / f.trend.scale(settings) : 0} /></div>];
   } else if (wanted === 'dial' && f.range) {
-    body = <div class="tv dial"><div class="dial-box"><Dial f={f} s={settings} v={v} colour={accent} /><div class="dial-num">{num(zone ? 'zoned' : '')}</div></div></div>;
+    body = <div class="tv dial"><div class="dial-box"><Dial f={f} s={settings} v={v} colour={accent} /><div class="dial-num">{num()}</div></div></div>;
   } else if (wanted === 'trend' && f.trend) {
     body = [<div class="tv short">{num()}</div>, <div class="graphic tall"><Trend data={recent[f.trend.of]} scale={f.trend.scale(settings)} colour={accent} /></div>];
   } else if (wanted === 'zonebar' && f.range && f.zone) {
@@ -187,13 +183,35 @@ export function Tile({ id, look, finish, live, settings, recent, across = 1 }: {
       </div>
     )];
   } else {
-    body = <div class="tv">{num(zone && !fill ? 'zoned' : '')}</div>;
+    body = <div class="tv">{num()}</div>;
   }
+  // The approved look (5 Dec): the caption with its icon; the unit on a line of its own under it; the number at the foot.
+  // Color only where it means something: a power field carries its zone as a chip, a stripe and, full width, a trace.
+  const powerZoned = f.zone === 'power' && zone != null;
+  const chip = powerZoned && across === 1 ? <span class="zchip">Z{zone![0]} {POWER_ZONE_NAMES[zone![0] - 1]}</span> : null;
+  const unitLine = unit && !bare && wanted !== 'ring';
+  const trace = powerZoned && across === 1 && wanted === 'number' && f.trend ? <Trace data={recent[f.trend.of]} colour={zone![1]} /> : null;
   return (
-    <div class={`tile fin-${fin}${fill ? ' filled' : ''}${compact ? ' compact' : ''}`} style={{ '--z': accent }}>
-      <div class="tl"><span>{compact ? null : <GroupIcon family={f.family} size={11} />}{label}</span><span class="tu">{bare ? '' : right}</span></div>
+    <div class={`tile fin-${fin}${fill ? ' filled' : ''}${compact ? ' compact' : ''}${powerZoned ? ' striped' : ''}${unitLine ? '' : ' no-unit'}${trace ? ' traced' : ''}`} style={{ '--z': accent }}>
+      {trace}
+      <div class="tl"><span class="tcap">{compact ? null : <GroupIcon family={f.family} size={19} />}{label}</span>{chip}</div>
+      {unitLine ? <div class="tunit">{unit === 'W' ? 'watts' : unit}</div> : null}
       {body}
     </div>
+  );
+}
+
+/** The last minute of a reading, faint, in the right part of a full-width tile, clear of the number. */
+function Trace({ data, colour }: { data: number[]; colour: string }) {
+  const last = data.slice(-60).filter((x) => !Number.isNaN(x));
+  if (last.length < 2) return null;
+  const lo = Math.min(...last), hi = Math.max(...last), span = Math.max(hi - lo, hi * 0.1, 1);
+  const pts = last.map((y, i) => `${((i / (last.length - 1)) * 100).toFixed(1)} ${(92 - ((y - lo) / span) * 72).toFixed(1)}`);
+  return (
+    <svg class="trace" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <path d={`M${pts.join(' L')} L100 100 L0 100Z`} fill={colour} fill-opacity="0.22" />
+      <path d={`M${pts.join(' L')}`} fill="none" stroke={colour} stroke-opacity="0.55" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round" />
+    </svg>
   );
 }
 

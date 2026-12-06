@@ -54,3 +54,6 @@ export const fitsSmallest = (blocks: Block[]) => pageMinPx(blocks) <= SMALLEST_P
 
 /** The brightness slider (board 265): its range, where it starts when leaving Auto, and the step a tap on a sun moves it. */
 export const BRIGHT = { min: 0.05, max: 1, start: 0.6, step: 0.1 } as const;
+
+/** A turn sign's road name goes to the sign's left once the sign is past this share of the map's width. */
+export const SIGN_FLIP_AT = 0.55;

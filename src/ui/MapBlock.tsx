@@ -10,7 +10,9 @@ import type { Live } from '../engine/recorder';
 import type { Ahead, Cue, Route } from '../engine/route';
 import { zoneColoursFor } from '../engine/zones';
 import { hub } from '../hub';
-import { ROUTE_INK, mapStyle } from '../map/style';
+import { THRESHOLDS } from '../engine/thresholds';
+import { LINE_PX, ROUTE_INK, mapStyle } from '../map/style';
+import { SIGN_FLIP_AT } from './layout';
 import type { Settings } from '../settings';
 
 /** Runs of the track that share a zone, so each is one line in that zone's colour. */
@@ -34,6 +36,52 @@ export function TurnArrow({ kind, size = 28 }: { kind: Cue['kind']; size?: numbe
 export const turnWord = (k: Cue['kind']) => ({ left: 'Turn left', right: 'Turn right', 'sharp-left': 'Sharp left', 'sharp-right': 'Sharp right', 'slight-left': 'Bear left', 'slight-right': 'Bear right', 'u-turn': 'Turn around', straight: 'Straight on', note: 'Note' })[k];
 export const farText = (m: number, imperial: boolean) => (imperial ? (m < 300 ? `${Math.round((m * 3.28084) / 50) * 50} ft` : `${(m / 1609.344).toFixed(m < 16000 ? 1 : 0)} mi`) : m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(m < 10000 ? 1 : 0)} km`);
 
+/** The route from a distance along it to its end, starting exactly at that distance (so the route ahead never reaches
+ * back behind the rider, however far apart the route's points are). */
+export function aheadPoints(route: Pick<Route, 'lat' | 'lon' | 'dist'>, along: number): Array<[number, number]> {
+  const all = route.lat.map((la, i) => [la, route.lon[i]] as [number, number]);
+  if (along <= 0) return all;
+  const i = route.dist.findIndex((d) => d >= along);
+  if (i < 0) return [];
+  if (i === 0) return all;
+  const d0 = route.dist[i - 1], d1 = route.dist[i], f = d1 > d0 ? (along - d0) / (d1 - d0) : 0;
+  const start: [number, number] = [route.lat[i - 1] + (route.lat[i] - route.lat[i - 1]) * f, route.lon[i - 1] + (route.lon[i] - route.lon[i - 1]) * f];
+  return [start, ...all.slice(i)];
+}
+
+/** The road a turn leads onto, from the route's own instruction: "Turn right onto Market St" gives "Market St". Nothing
+ *  is returned unless the instruction names the road after "onto" or "on"; a side ("on the Right") or a distance
+ *  ("on 12 miles") is never taken for a road. */
+export function roadName(text?: string): string | undefined {
+  // A full stop after a short form ("St. Mary St.") does not end the name.
+  const t = text?.replace(/\b(St|Mt|Ft|Ave|Rd|Dr|Ln|Blvd|Hwy|Pkwy|Ct|Pl|Sq|Ter|N|S|E|W|NE|NW|SE|SW)\.(?=\s|$)/g, '$1');
+  const m = t?.match(/\b(?:onto|on to|on)\s+((?:the\s+)?[A-Z0-9][^.,;:!?()]{1,40}?)\s*(?:[.,;:!?(]|$|\s+(?:for|toward|towards|and|then)\b)/);
+  const name = m?.[1].trim();
+  if (!name || /^(the\s+)?(left|right)$/i.test(name) || /^\d+(\.\d+)?\s*(mi|miles?|km|kilomet(er|re)s?|m|met(er|re)s?|ft|feet|yards?|yd)$/i.test(name)) return undefined;
+  return name;
+}
+
+/** The last still picture of the riding map, kept every few seconds while it is drawn, for the copy of its page that
+ *  shows while the pages go round (only one live map is ever drawn). */
+let snap: { url: string; theme: string } | undefined;
+let snapAt = 0;
+function keepSnap(m: maplibregl.Map, theme: string) {
+  if (Date.now() - snapAt < THRESHOLDS.mapSnapMs) return;
+  snapAt = Date.now();
+  try {
+    // Read during the map's own drawing, while the picture is still there; made small and handed off, so the ride never waits on it.
+    const src = m.getCanvas(), w = src.clientWidth, h = src.clientHeight;
+    if (!w || !h) return;
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    c.getContext('2d')?.drawImage(src, 0, 0, w, h);
+    c.toBlob((b) => { if (!b) return; if (snap) URL.revokeObjectURL(snap.url); snap = { url: URL.createObjectURL(b), theme }; }, 'image/jpeg', 0.7);
+  } catch { /* a still picture is only a nicety */ }
+}
+/** The map as last seen, for a page's copy; a plain panel until the map has been drawn once in this look. */
+export function MapStill({ theme }: { theme: string }) {
+  return <div class="tile map-still">{snap && snap.theme === theme ? <img src={snap.url} alt="" /> : <div class="tl"><span>Map</span></div>}</div>;
+}
+
 /** How long an explored map waits, untouched, before it follows the rider again. */
 export const EXPLORE_MS = 20000;
 
@@ -54,6 +102,7 @@ export function MapBlock({ live, settings, track, slow, route, ahead, preview }:
   const [, redraw] = useState(0);
   const headingUp = settings.mapUp !== 'north' && !preview;
 
+  const look = useRef(settings.theme); look.current = settings.theme;
   useEffect(() => {
     if (!box.current) return;
     let m: maplibregl.Map;
@@ -63,6 +112,7 @@ export function MapBlock({ live, settings, track, slow, route, ahead, preview }:
     m.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
     // 'style.load' arrives as soon as the drawing rules are in, with or without a signal, so the route and the road ridden show even where the map itself cannot be fetched.
     m.on('style.load', () => { ready.current = true; redraw((n) => n + 1); });
+    if (!preview) m.on('render', () => keepSnap(m, look.current));
     map.current = m;
     const ro = new ResizeObserver(() => m.resize());
     ro.observe(box.current);
@@ -89,15 +139,46 @@ export function MapBlock({ live, settings, track, slow, route, ahead, preview }:
       else { m.addSource(id, { type: 'geojson', data: data as never }); for (const l of layers()) m.addLayer(l); }
     };
     const round = { 'line-cap': 'round' as const, 'line-join': 'round' as const };
-    put('route', route ? line(route.lat.map((la, i) => [la, route.lon[i]])) : none, () => [
-      { id: 'route-edge', type: 'line', source: 'route', layout: round, paint: { 'line-color': ROUTE_INK[settings.theme].edge, 'line-width': 10, 'line-opacity': 0.9 } },
-      { id: 'route', type: 'line', source: 'route', layout: round, paint: { 'line-color': ROUTE_INK[settings.theme].route, 'line-width': 5.5 } },
+    const ink = ROUTE_INK[settings.theme], red = settings.theme === 'red';
+    // The road ridden first, the route ahead over it (board 271): where the two share a road (an out-and-back, a loop),
+    // what is left to ride is never hidden. On the ride's page after a ride the road ridden keeps its effort colors.
+    put('ridden', { type: 'FeatureCollection', features: runs(track).filter((r) => r.points.length > 1).map((r) => line(r.points, { colour: preview && r.zone ? cols[r.zone - 1] : ink.ridden })) }, () => [
+      { id: 'ridden-glow', type: 'line', source: 'ridden', layout: round, paint: { 'line-color': ['get', 'colour'], 'line-width': LINE_PX.riddenGlow, 'line-opacity': ink.glow, 'line-blur': 4 } },
+      { id: 'ridden-edge', type: 'line', source: 'ridden', layout: round, paint: { 'line-color': ink.riddenEdge, 'line-width': red ? LINE_PX.redRiddenEdge : LINE_PX.riddenEdge } },
+      { id: 'ridden', type: 'line', source: 'ridden', layout: round, paint: { 'line-color': ['get', 'colour'], 'line-width': red ? LINE_PX.redRidden : LINE_PX.ridden } },
     ]);
-    put('ridden', { type: 'FeatureCollection', features: runs(track).filter((r) => r.points.length > 1).map((r) => line(r.points, { colour: r.zone ? cols[r.zone - 1] : ROUTE_INK[settings.theme].ridden })) }, () => [
-      { id: 'ridden-edge', type: 'line', source: 'ridden', layout: round, paint: { 'line-color': ROUTE_INK[settings.theme].edge, 'line-width': 9, 'line-opacity': 0.55 } },
-      { id: 'ridden', type: 'line', source: 'ridden', layout: round, paint: { 'line-color': ['get', 'colour'], 'line-width': 5 } },
+    // The route ahead: from where the rider is along it to its end (the whole route before the start, and in a preview).
+    // Until the rider is following the route (before the start, on the way to it, or off it), all of it shows.
+    const whole = !route || preview || ahead == null || ahead.offRoute || hub.routePhase() !== 'onRoute';
+    const left = route ? aheadPoints(route, whole ? 0 : ahead!.along) : [];
+    put('route', left.length > 1 ? line(left) : none, () => [
+      { id: 'route-glow', type: 'line', source: 'route', layout: round, paint: { 'line-color': ink.route, 'line-width': LINE_PX.routeGlow, 'line-opacity': ink.glow, 'line-blur': 4 } },
+      { id: 'route-edge', type: 'line', source: 'route', layout: round, paint: { 'line-color': ink.edge, 'line-width': LINE_PX.routeEdge } },
+      { id: 'route', type: 'line', source: 'route', layout: round, paint: { 'line-color': ink.route, 'line-width': LINE_PX.route } },
     ]);
-  }, [track.length, route?.id, settings.theme, ready.current]);
+  }, [track.length, route?.id, settings.theme, ready.current, Math.floor((ahead?.along ?? 0) / THRESHOLDS.routeTrimM), ahead?.offRoute, hub.routePhase()]);
+
+  // The next turn, marked on the route with its sign (board 271), and the name of the road turned onto, bright, where the
+  // route's own turn instructions give one ("Turn right onto Market St"). No name is ever guessed.
+  const sign = useRef<maplibregl.Marker>();
+  const cue = !preview && route && ahead?.cue && ahead.cue.kind !== 'note' && !ahead.offRoute ? ahead.cue : undefined;
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !ready.current || !cue || !route) { sign.current?.remove(); sign.current = undefined; return; }
+    const k = Math.max(0, route.dist.findIndex((d) => d >= cue.at));
+    const el = document.createElement('div');
+    el.className = `map-sign ${settings.theme}`;
+    const name = roadName(cue.text);
+    el.innerHTML = `<i><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="${ARROW[cue.kind]}"/></svg></i>${name ? `<b></b>` : ''}`;
+    if (name) el.querySelector('b')!.textContent = name;
+    sign.current?.remove();
+    const at: [number, number] = [route.lon[k], route.lat[k]];
+    sign.current = new maplibregl.Marker({ element: el, anchor: 'center', rotationAlignment: 'viewport' }).setLngLat(at).addTo(m);
+    // The name goes on whichever side of the sign has room, so it is never cut off at the map's edge.
+    const side = () => { el.classList.toggle('flip', m.project(at).x > m.getContainer().clientWidth * SIGN_FLIP_AT); };
+    side(); m.on('move', side);
+    return () => { m.off('move', side); sign.current?.remove(); sign.current = undefined; };
+  }, [cue?.at, cue?.kind, route?.id, settings.theme, ready.current]);
 
   // The way to the start of the route, or back to it: a dashed line from the rider, as the crow flies, with a flag.
   const toward = !preview && route && hub.pointer && (hub.routePhase() === 'toStart' || hub.routePhase() === 'off') && live.lat != null && live.lon != null ? hub.pointer : undefined;

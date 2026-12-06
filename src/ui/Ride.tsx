@@ -31,6 +31,8 @@ type Sheet = 'none' | 'top' | 'lights' | 'sets' | 'bottom' | 'more' | 'devices' 
 export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undefined) => void; onLeave: () => void; onPick: (what: 'workouts' | 'routes' | 'pages' | 'settings') => void }) {
   const [, redraw] = useState(0);
   const [at, setAt] = useState(0);
+  /** Where the strip itself rests, counting the copy at each end (the copy of the last page is 0). */
+  const [ph, setPh] = useState(1);
   const [sheet, setSheet] = useState<Sheet>('none');
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [choosing, setChoosing] = useState<{ page: string; block: string } | undefined>();
@@ -71,7 +73,11 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
   // While a workout is being followed, its own page comes first; the rider's pages follow.
   const wk = hub.run && hub.workoutNow ? hub.workoutNow : undefined, lead = wk ? 1 : 0;
   // The workout page is the one in view when a workout begins (and the rider's first page when it is dropped).
-  useEffect(() => { const el = strip.current; if (el) { el.scrollTo({ left: 0 }); setAt(0); } }, [lead]);
+  // The pages are a true loop (6 Dec): a copy of the last page sits before the first and a copy of the first after the
+  // last, so going round follows the finger like any other page change; once the pages rest on a copy, the real page
+  // takes its place without a visible move. With one page there is nothing to go round.
+  const count = lead + shown.length, loop = count > 1, off = loop ? 1 : 0;
+  useEffect(() => { const el = strip.current; if (el) { el.scrollTo({ left: off * el.clientWidth, behavior: 'instant' as ScrollBehavior }); setAt(0); setPh(off); } }, [lead, loop, count]);
 
   // In battery saver the screen dims when it has not been touched for a while, and brightens at a touch.
   const touched = () => { touchedAt.current = Date.now(); if (dimmed) setDimmed(false); };
@@ -88,28 +94,44 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
     return () => document.removeEventListener('visibilitychange', back);
   }, [level]);
 
-  const onScroll = () => { cancelHolds(); const el = strip.current; if (el && el.clientWidth) setAt(Math.round(el.scrollLeft / el.clientWidth)); };
-  const go = (i: number) => strip.current?.scrollTo({ left: i * strip.current.clientWidth, behavior: 'smooth' });
-  // The pages go round in a circle (Todd, 6 Dec): on from the last comes the first, back from the first comes the last.
-  // The jump is made at once and the new page slides in from the side the swipe was heading, so it never rewinds
-  // across every page in between.
-  const [wrapping, setWrapping] = useState<'' | 'fwd' | 'back'>('');
-  const wrapTo = (i: number, dir: 'fwd' | 'back') => {
+  const settle = useRef<number>();
+  const physical = () => { const el = strip.current; return el && el.clientWidth ? Math.round(el.scrollLeft / el.clientWidth) : off; };
+  const logical = (p: number) => (loop ? (p - 1 + count) % count : p);
+  const restOnReal = () => {
+    const el = strip.current; if (!el || !loop) return;
+    if (gest.current) { settle.current = window.setTimeout(restOnReal, THRESHOLDS.pageSettleMs); return; }
+    const w = el.clientWidth, p = Math.round(el.scrollLeft / w);
+    // Still moving: the next scroll comes back here.
+    if (Math.abs(el.scrollLeft / w - p) > 0.02) return;
+    if (p === 0) el.scrollTo({ left: count * w, behavior: 'instant' as ScrollBehavior });
+    else if (p === count + 1) el.scrollTo({ left: w, behavior: 'instant' as ScrollBehavior });
+  };
+  const onScroll = () => {
+    cancelHolds();
+    const el = strip.current; if (!el || !el.clientWidth) return;
+    const p = physical(); setPh(p); setAt(logical(p));
+    window.clearTimeout(settle.current);
+    settle.current = window.setTimeout(restOnReal, THRESHOLDS.pageSettleMs);
+  };
+  /** To a page by its place among the rider's pages; `round` goes on past the last (or back before the first) by way of the copy. */
+  const aim = useRef<{ i: number; t: number }>();
+  const go = (i: number, round?: 'on' | 'back') => {
     const el = strip.current; if (!el) return;
-    // The swipe's own glide is stopped first (overflow off for a moment), so the jump is not pulled back by it.
-    el.style.overflowX = 'hidden'; el.style.scrollSnapType = 'none';
-    el.scrollTo({ left: i * el.clientWidth, behavior: 'instant' as ScrollBehavior });
-    window.setTimeout(() => { el.style.overflowX = ''; el.style.scrollSnapType = ''; el.scrollTo({ left: i * el.clientWidth, behavior: 'instant' as ScrollBehavior }); }, THRESHOLDS.pageWrapMs);
-    setAt(i); cancelHolds(); lastTap.current = undefined;
-    setWrapping(dir); window.setTimeout(() => setWrapping(''), THRESHOLDS.pageWrapMs);
+    aim.current = { i, t: Date.now() };
+    const w = el.clientWidth;
+    // Resting on (or heading for) a copy, the real page takes its place first, so a second press moves one page, not round them all.
+    if (loop && w) { if (el.scrollLeft > (count + 0.5) * w) el.scrollTo({ left: el.scrollLeft - count * w, behavior: 'instant' as ScrollBehavior }); else if (el.scrollLeft < 0.5 * w) el.scrollTo({ left: el.scrollLeft + count * w, behavior: 'instant' as ScrollBehavior }); }
+    const p = round === 'on' ? count + 1 : round === 'back' ? 0 : i + off;
+    el.scrollTo({ left: p * w, behavior: 'smooth' });
   };
   // A Di2 button (or any other) asking for the next or previous page; past the last page it comes round to the first.
   const nudge = hub.pageNudge?.at;
   useEffect(() => {
-    const n = hub.pageNudge, count = (wk ? 1 : 0) + shown.length;
+    const n = hub.pageNudge;
     if (!n || Date.now() - n.at > 2000 || count < 2) return;
-    const to = (at + n.by + count) % count;
-    if (at + n.by >= count) wrapTo(to, 'fwd'); else if (at + n.by < 0) wrapTo(to, 'back'); else go(to);
+    // A second press while the pages are still moving counts on from where the first was going.
+    const from = aim.current && Date.now() - aim.current.t < THRESHOLDS.pageSettleMs * 5 ? aim.current.i : at;
+    if (from + n.by >= count) go(0, 'on'); else if (from + n.by < 0) go(count - 1, 'back'); else go(from + n.by);
   }, [nudge]);
   const end = async (keep: boolean) => { const r = await hub.endRide(keep); onEnd(keep ? r : undefined); };
   // Ending a real ride asks once more: save, discard or keep riding (board 267). A practice ride is never saved, so it simply ends.
@@ -156,13 +178,6 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
       return;
     }
     lastTap.current = undefined;
-    // A sideways swipe past the last page, or back past the first, goes round to the other end.
-    const el = strip.current, count = lead + shown.length;
-    if (el && count > 1 && Math.abs(g.dx) > THRESHOLDS.pageWrapSwipePx && Math.abs(g.dx) > Math.abs(g.dy) * SHEET_SWIPE.steepness) {
-      const max = el.scrollWidth - el.clientWidth, w = el.clientWidth;
-      if (g.dx < 0 && g.left >= max - 4 && el.scrollLeft >= max - w / 4) { wrapTo(0, 'fwd'); return; }
-      if (g.dx > 0 && g.left <= 4 && el.scrollLeft <= w / 4) { wrapTo(count - 1, 'back'); return; }
-    }
     // Only a swipe begun in the middle band of the screen counts, so the edges stay iOS's own and a stray brush does nothing.
     const h = window.innerHeight;
     if (g.y < h * MIDDLE_BAND[0] || g.y > h * MIDDLE_BAND[1]) return;
@@ -199,6 +214,12 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
     </div>
   );
 
+  // One page, by its place; a copy shows a still map, so going round never costs a second live map.
+  const pageAt = (i: number, copy: boolean) => {
+    if (wk && i === 0) return <WorkoutPage live={live} settings={settings} n={wk} still={copy} onHoldField={(page, block) => setChoosing({ page, block })} endRide={() => setSheet('bottom')} openSteps={openSteps} />;
+    const p = shown[i - lead];
+    return <PageView page={p} live={live} settings={settings} recent={rec.recent} track={track} chart={hub.chart()} slowMap={saving} still={copy} onHold={(block) => { if (p.blocks.find((b) => b.id === block)?.kind === 'field') setChoosing({ page: p.id, block }); }} />;
+  };
   return (
     <div class={`screen ride m-${moment}${carBehind ? ' car' : ''}${paused ? ' paused' : ''}${paused || lapShown || srcNote || carBehind || moment === 'clear' || (hub.alerts.length > 0 && hub.routePhase() !== 'off') ? ' striped' : ''}`} data-theme={saving ? 'black' : undefined} style={{ '--glow': glow }} onPointerDown={touched}>
       {/* The two menus have buttons too, kept out of sight, for VoiceOver and switch control. */}
@@ -209,14 +230,16 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
       {/* The practice note gives way to any strip, so the fields keep their room on the smallest phones. */}
       {hub.practice && !paused && !carBehind && !lapShown && !srcNote ? <div class="practice-note">Practice ride · pretend sensors · not saved</div> : null}
       {wk && at === 0 ? null : <WorkoutStrip />}
-      <div class={`strip${wrapping ? ` wrap-${wrapping}` : ''}`} ref={strip} onScroll={onScroll} onTouchStart={gestStart} onTouchMove={gestMove} onTouchEnd={gestEnd} onTouchCancel={gestEnd}>
-        {wk ? <div class="strip-page workout" key="workout"><WorkoutPage live={live} settings={settings} n={wk} onHoldField={(page, block) => setChoosing({ page, block })} endRide={() => setSheet('bottom')} openSteps={openSteps} /></div> : null}
-        {shown.map((p, j) => { const i = j + lead; return (
-          <div class="strip-page" key={p.id}>
-            {/* Pages next to the one in view are kept drawn, so a swipe shows them at once; the rest wait. */}
-            {Math.abs(i - at) <= 1 ? <PageView page={p} live={live} settings={settings} recent={rec.recent} track={track} chart={hub.chart()} slowMap={saving} onHold={(block) => { if (p.blocks.find((b) => b.id === block)?.kind === 'field') setChoosing({ page: p.id, block }); }} /> : null}
+      <div class="strip" ref={strip} onScroll={onScroll} onTouchStart={gestStart} onTouchMove={gestMove} onTouchEnd={gestEnd} onTouchCancel={gestEnd}>
+        {loop ? <div class="strip-page copy" key="copy-last" aria-hidden="true" inert>{ph <= 1 ? pageAt(count - 1, true) : null}</div> : null}
+        {Array.from({ length: count }, (_, i) => (
+          <div class={`strip-page${wk && i === 0 ? ' workout' : ''}`} key={wk && i === 0 ? 'workout' : shown[i - lead].id}>
+            {/* Pages next to the one in view are kept drawn, so a swipe shows them at once; the rest wait. Going round,
+                the copy at the end stands in for the page on the far side. */}
+            {Math.abs(i + off - ph) <= 1 ? pageAt(i, false) : null}
           </div>
-        ); })}
+        ))}
+        {loop ? <div class="strip-page copy" key="copy-first" aria-hidden="true" inert>{ph >= count ? pageAt(0, true) : null}</div> : null}
       </div>
       {/* The climb drawer rises from here: above the turn line, the dots and the Lap and Pause buttons, never over them. */}
       <div class="cd-anchor">{drawer ? <ClimbDrawer settings={settings} /> : null}</div>

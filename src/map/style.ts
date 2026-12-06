@@ -7,11 +7,13 @@ import type { StyleSpecification } from 'maplibre-gl';
 
 export type MapTheme = 'night' | 'day' | 'black' | 'red';
 interface Ink { ground: string; green: string; wood: string; water: string; waterLine: string; building: string; casing: string; minor: string; mid: string; major: string; motorway: string; path: string; cycle: string; rail: string; label: string; halo: string; place: string; boundary: string }
+// Map D (boards 270 and 271, 6 Dec): soft color and faint buildings, thin roads with no dark outline, few names. Nothing
+// on the map is as bright or as wide as the route ahead and the road ridden, which are drawn on top (see ROUTE_INK).
 const INK: Record<MapTheme, Ink> = {
-  night: { ground: '#22407a', green: '#2a6458', wood: '#24604c', water: '#2f7ae0', waterLine: '#4a92ee', building: '#35558f', casing: '#0b1830', minor: '#b4c8ee', mid: '#e2ecff', major: '#ffffff', motorway: '#ffc56a', path: '#c6d4ef', cycle: '#4dffc2', rail: '#7d93c0', label: '#ffffff', halo: '#0b1830', place: '#ffffff', boundary: '#8aa2d2' },
-  black: { ground: '#1e2128', green: '#23402f', wood: '#1f4430', water: '#2563c4', waterLine: '#3a78d8', building: '#30353f', casing: '#000000', minor: '#d6dbe4', mid: '#f1f3f6', major: '#ffffff', motorway: '#ffc56a', path: '#aab2c0', cycle: '#4dffc2', rail: '#6a7384', label: '#ffffff', halo: '#000000', place: '#ffffff', boundary: '#6a7384' },
-  red: { ground: '#000000', green: '#120302', wood: '#160403', water: '#2a0806', waterLine: '#3a0c09', building: '#1a0504', casing: '#000000', minor: '#5a1512', mid: '#8a2620', major: '#b3332a', motorway: '#d03b30', path: '#6a1a15', cycle: '#b3332a', rail: '#3a0c09', label: '#ff4a3d', halo: '#000000', place: '#ff4a3d', boundary: '#3a0c09' },
-  day: { ground: '#eee9dd', green: '#c8e3b4', wood: '#a9d394', water: '#6fb6ec', waterLine: '#4f9fe0', building: '#d6cfbe', casing: '#6e6656', minor: '#ffffff', mid: '#ffe58a', major: '#ffc23d', motorway: '#f08a2c', path: '#8a7f68', cycle: '#00875a', rail: '#8f8676', label: '#14120a', halo: '#ffffff', place: '#000814', boundary: '#8f8164' },
+  night: { ground: '#1a2c55', green: '#2a3b4a', wood: '#1f4a45', water: '#2f7ae0', waterLine: '#3f86e6', building: '#243a66', casing: '#1a2c55', minor: '#3f5788', mid: '#6680b3', major: '#93a8d4', motorway: '#a7b8dc', path: '#34497a', cycle: '#4dffc2', rail: '#3a5084', label: '#b4c4e6', halo: '#0b1830', place: '#d2dcf2', boundary: '#4a6094' },
+  black: { ground: '#1a1d22', green: '#2a3022', wood: '#21452f', water: '#2563c4', waterLine: '#3270d0', building: '#2c313b', casing: '#1a1d22', minor: '#474d59', mid: '#6b7280', major: '#8c93a1', motorway: '#a0a7b4', path: '#3b414c', cycle: '#2EE6A6', rail: '#3d434e', label: '#a3aab8', halo: '#000000', place: '#c4cad6', boundary: '#4a505c' },
+  red: { ground: '#000000', green: '#0e0302', wood: '#120403', water: '#1e0605', waterLine: '#2a0907', building: '#140403', casing: '#000000', minor: '#3a0d0b', mid: '#561310', major: '#721a15', motorway: '#7e1d17', path: '#2a0907', cycle: '#4a110e', rail: '#260807', label: '#8a2620', halo: '#000000', place: '#a32d25', boundary: '#260807' },
+  day: { ground: '#efebe2', green: '#e4e6cc', wood: '#cfe3c0', water: '#9cc9ee', waterLine: '#86bce8', building: '#e0dacb', casing: '#efebe2', minor: '#ffffff', mid: '#f7df96', major: '#f5d272', motorway: '#f0c462', path: '#d6ccb4', cycle: '#00875a', rail: '#c9c0aa', label: '#6b6455', halo: '#ffffff', place: '#3f3a2e', boundary: '#c9bfa6' },
 };
 
 const zoomed = (stops: Array<[number, number]>) => ['interpolate', ['exponential', 1.5], ['zoom'], ...stops.flat()] as unknown as number;
@@ -21,17 +23,20 @@ const road = (id: string, classes: string[], colour: string, widths: Array<[numb
   layout: { 'line-cap': 'round' as const, 'line-join': 'round' as const }, paint: { 'line-color': colour, 'line-width': zoomed(widths), ...extra },
 });
 
-/** The route, its edge, and the road ridden without zones, per look. Red night keeps everything red; the route is the brightest line. */
-export const ROUTE_INK: Record<MapTheme, { route: string; edge: string; ridden: string }> = {
-  night: { route: '#FF9636', edge: '#04101f', ridden: '#19C6E8' },
-  black: { route: '#FF9636', edge: '#000000', ridden: '#19C6E8' },
-  day: { route: '#FF9636', edge: '#ffffff', ridden: '#0b84a8' },
-  red: { route: '#ff4a3d', edge: '#000000', ridden: '#8f2a22' },
+/** The route ahead and the road ridden, per look (board 271 with Fable's refinements, 6 Dec): each with a dark edge
+ *  and a narrow glow in its own color. The route ahead is drawn on top and is the wider line. Day edges are navy, not
+ *  white, so they hold in sun. Red night tells the two apart by brightness and by width. */
+export const ROUTE_INK: Record<MapTheme, { route: string; edge: string; ridden: string; riddenEdge: string; glow: number }> = {
+  night: { route: '#FF9636', edge: '#04101f', ridden: '#19C6E8', riddenEdge: '#04101f', glow: 0.2 },
+  black: { route: '#FF9636', edge: '#000000', ridden: '#19C6E8', riddenEdge: '#000000', glow: 0.2 },
+  day: { route: '#F26A0C', edge: '#0b1830', ridden: '#0a6aa3', riddenEdge: '#0b1830', glow: 0.18 },
+  red: { route: '#ff4a3d', edge: '#000000', ridden: '#9a2a22', riddenEdge: '#000000', glow: 0.16 },
 };
+/** Widths of the two lines and their edges and glow (points), and Red night's thinner road ridden. */
+export const LINE_PX = { route: 8.5, routeEdge: 14, routeGlow: 20, ridden: 6.5, riddenEdge: 11, riddenGlow: 16, redRidden: 4, redRiddenEdge: 8 } as const;
 
 export function mapStyle(theme: MapTheme): StyleSpecification {
   const k = INK[theme];
-  const casing = (id: string, classes: string[], widths: Array<[number, number]>, minzoom: number) => road(`${id}-casing`, classes, k.casing, widths.map(([z, w]) => [z, w + 2]), minzoom);
   const text = (size: number, colour: string, bold = false) => ({ layout: { 'text-font': [bold ? 'Noto Sans Bold' : 'Noto Sans Regular'], 'text-size': size, 'text-field': ['coalesce', ['get', 'name:en'], ['get', 'name']] as unknown as string }, paint: { 'text-color': colour, 'text-halo-color': k.halo, 'text-halo-width': 1.6 } });
   return {
     version: 8,
@@ -44,22 +49,20 @@ export function mapStyle(theme: MapTheme): StyleSpecification {
       { id: 'park', type: 'fill', source: 'osm', 'source-layer': 'park', paint: { 'fill-color': k.wood, 'fill-opacity': 0.6 } },
       { id: 'water', type: 'fill', source: 'osm', 'source-layer': 'water', paint: { 'fill-color': k.water } },
       { id: 'waterway', type: 'line', source: 'osm', 'source-layer': 'waterway', minzoom: 11, paint: { 'line-color': k.waterLine, 'line-width': zoomed([[11, 0.6], [16, 2.5]]) } },
-      { id: 'building', type: 'fill', source: 'osm', 'source-layer': 'building', minzoom: 15, paint: { 'fill-color': k.building } },
+      { id: 'building', type: 'fill', source: 'osm', 'source-layer': 'building', minzoom: 15.5, paint: { 'fill-color': k.building, 'fill-opacity': 0.85 } },
       { id: 'boundary', type: 'line', source: 'osm', 'source-layer': 'boundary', filter: ['<=', ['get', 'admin_level'], 4], paint: { 'line-color': k.boundary, 'line-width': 1, 'line-dasharray': [3, 3] } },
       { id: 'rail', type: 'line', source: 'osm', 'source-layer': 'transportation', minzoom: 11, filter: ['==', ['get', 'class'], 'rail'], paint: { 'line-color': k.rail, 'line-width': 1.2, 'line-dasharray': [4, 3] } },
-      // Footpaths and tracks, dotted and quiet; then the roads, the lesser beneath the greater.
-      road('path', ['path', 'track'], k.path, [[13, 0.8], [18, 2.5]], 13, { 'line-dasharray': [2, 2] }),
-      casing('minor', ['minor', 'service'], [[12, 0.5], [14, 2], [18, 12]], 12),
-      casing('mid', ['tertiary', 'secondary'], [[9, 0.6], [14, 4], [18, 16]], 9),
-      casing('major', ['primary', 'trunk'], [[7, 0.8], [14, 5], [18, 20]], 7),
-      casing('motorway', ['motorway'], [[5, 0.8], [14, 5], [18, 20]], 5),
-      road('minor', ['minor', 'service'], k.minor, [[12, 0.5], [14, 2], [18, 12]], 12),
-      road('mid', ['tertiary', 'secondary'], k.mid, [[9, 0.6], [14, 4], [18, 16]], 9),
-      road('major', ['primary', 'trunk'], k.major, [[7, 0.8], [14, 5], [18, 20]], 7),
-      road('motorway', ['motorway'], k.motorway, [[5, 0.8], [14, 5], [18, 20]], 5),
-      // Cycle paths, in their own colour, above the roads so they are never lost beneath one.
-      { id: 'cycle', type: 'line', source: 'osm', 'source-layer': 'transportation', minzoom: 11, filter: ['all', ['==', ['get', 'class'], 'path'], ['==', ['get', 'subclass'], 'cycleway']], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': k.cycle, 'line-width': zoomed([[11, 1], [14, 2.2], [18, 6]]) } },
-      { id: 'road-name', type: 'symbol', source: 'osm', 'source-layer': 'transportation_name', minzoom: 13, layout: { ...text(12, k.label).layout, 'symbol-placement': 'line', 'text-letter-spacing': 0.04 }, paint: text(12, k.label).paint },
+      // Footpaths and tracks, solid and faint (a dashed line is kept for the way to the start); then the roads.
+      road('path', ['path', 'track'], k.path, [[13, 0.6], [18, 2]], 13),
+      // Thin roads with no outline (map D): narrower than before, so the route ahead is always the widest line.
+      road('minor', ['minor', 'service'], k.minor, [[12, 0.4], [14, 1.2], [18, 6]], 12),
+      road('mid', ['tertiary', 'secondary'], k.mid, [[9, 0.5], [14, 2.2], [18, 8]], 9),
+      road('major', ['primary', 'trunk'], k.major, [[7, 0.7], [14, 3], [18, 10]], 7),
+      road('motorway', ['motorway'], k.motorway, [[5, 0.7], [14, 3], [18, 10]], 5),
+      // Cycle paths, a thin solid green above the roads, so they are found but never taken for the dashed way to the start.
+      { id: 'cycle', type: 'line', source: 'osm', 'source-layer': 'transportation', minzoom: 11, filter: ['all', ['==', ['get', 'class'], 'path'], ['==', ['get', 'subclass'], 'cycleway']], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': k.cycle, 'line-width': zoomed([[11, 0.8], [14, 1.6], [18, 4]]) } },
+      // The name sits beside the road, not on it: on a thin road a name's halo would hide the road under it.
+      { id: 'road-name', type: 'symbol', source: 'osm', 'source-layer': 'transportation_name', minzoom: 13, filter: ['in', ['get', 'class'], ['literal', ['motorway', 'trunk', 'primary', 'secondary']]], layout: { ...text(12, k.label).layout, 'symbol-placement': 'line', 'text-letter-spacing': 0.04, 'text-offset': [0, -0.85] }, paint: { ...text(12, k.label).paint, 'text-halo-width': 1.2 } },
       { id: 'village', type: 'symbol', source: 'osm', 'source-layer': 'place', minzoom: 10, filter: ['in', ['get', 'class'], ['literal', ['village', 'suburb', 'hamlet', 'neighbourhood']]], ...text(12.5, k.label) },
       { id: 'town', type: 'symbol', source: 'osm', 'source-layer': 'place', minzoom: 7, filter: ['==', ['get', 'class'], 'town'], ...text(14, k.place, true) },
       { id: 'city', type: 'symbol', source: 'osm', 'source-layer': 'place', minzoom: 4, filter: ['==', ['get', 'class'], 'city'], ...text(16, k.place, true) },

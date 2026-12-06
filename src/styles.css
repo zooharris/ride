@@ -1954,12 +1954,6 @@ button.wk-pic { border: 0; background: none; width: 100%; display: block; }
 .pf-new .btn { min-height: 60px; font-size: 18px; font-weight: 900; }
 .pf-new .pf-copy { background: rgba(255,255,255,.08); border: 0; box-shadow: inset 0 0 0 1.5px #5b6477; color: var(--lk-num); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 [data-theme='day'] .pf-new .pf-copy { background: #fff; box-shadow: inset 0 0 0 1.5px #9fb0c8; }
-/* Ride pages in a circle (6 Dec): the page met by going round slides in from the side the swipe was heading. */
-.strip.wrap-fwd > .strip-page { animation: wrap-fwd .26s cubic-bezier(.2, .8, .2, 1); }
-.strip.wrap-back > .strip-page { animation: wrap-back .26s cubic-bezier(.2, .8, .2, 1); }
-@keyframes wrap-fwd { from { transform: translateX(42%); opacity: .3; } to { transform: none; opacity: 1; } }
-@keyframes wrap-back { from { transform: translateX(-42%); opacity: .3; } to { transform: none; opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .strip.wrap-fwd > .strip-page, .strip.wrap-back > .strip-page { animation: none; } }
 /* End this ride? (board 267) */
 .end-sheet { gap: 12px; padding: 20px 16px calc(env(safe-area-inset-bottom, 0px) + 18px); }
 .end-sheet .es-title { font-size: 24px; font-weight: 800; color: var(--lk-num); margin: 0; }
@@ -2070,3 +2064,13 @@ html[data-theme='day'] .pf-new .pf-copy { background: #fff; box-shadow: inset 0 
 @media (max-height: 700px) { .se-box { height: 76px; } }
 html[data-theme='black'] .pf-new .pf-copy, html[data-theme='red'] .pf-new .pf-copy { box-shadow: inset 0 0 0 2px #7d8799; }
 html[data-theme='red'] .pf-new .pf-copy { box-shadow: inset 0 0 0 2px #ff4a3d; }
+/* The next turn on the map (board 271): its sign on the route, and the name of the road turned onto, bright. */
+.map-sign { position: relative; width: 30px; height: 30px; pointer-events: none; }
+.map-sign b { position: absolute; top: 50%; left: 38px; transform: translateY(-50%); }
+.map-sign.flip b { left: auto; right: 38px; }
+.map-sign i { width: 30px; height: 30px; border-radius: 15px; display: grid; place-items: center; background: #FFE04D; color: #000; box-shadow: 0 0 0 2.5px #000, 0 3px 8px rgba(0,0,0,.5); flex: none; }
+.map-sign b { font-size: 15px; font-weight: 800; color: #fff; background: rgba(0,0,0,.78); border-radius: 8px; padding: 3px 8px; white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,.4); }
+.map-sign.day b { background: #0b1830; }
+.map-sign.red i { background: #ff4a3d; } .map-sign.red b { color: #ff4a3d; background: #000; box-shadow: inset 0 0 0 1.5px #5a1512; }
+.map-still { position: relative; overflow: hidden; }
+.map-still img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }

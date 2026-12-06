@@ -17,7 +17,7 @@ import type { Settings } from '../settings';
 import { Header } from './bits';
 import { BroughtLine, Chips, ListHead, SearchBox, SwipeRow, bringFiles } from './Lists';
 import { RoutePick } from './RoutePick';
-import { MapBlock } from './MapBlock';
+import { MapBlock, MapStill } from './MapBlock';
 import { PageView } from './PageView';
 import { StepList, stepEntries, stepLength } from './stepList';
 import { FIELDS_ROWS_PX, PIC_ROOM_PX } from './layout';
@@ -193,7 +193,7 @@ export function WorkoutStrip() {
  * The workout page (board 225): the step and its time left, one large tile judged by the step so far in five tones, the
  * rider's fields beneath (heart rate and cadence unless chosen otherwise), and the whole workout with the step lit.
  */
-export function WorkoutPage({ live: live2, settings, n, onHoldField, endRide, openSteps }: { live: Live; settings: Settings; n: WorkoutNow; onHoldField: (page: string, block: string) => void; endRide: () => void; openSteps: () => void }) {
+export function WorkoutPage({ live: live2, settings, n, onHoldField, endRide, openSteps, still }: { live: Live; settings: Settings; n: WorkoutNow; onHoldField: (page: string, block: string) => void; endRide: () => void; openSteps: () => void; /** A copy at the end of the loop: the map is shown still. */ still?: boolean }) {
   const run = hub.run!;
   const power = run.basis === 'power', reading = power ? live2.p3 : live2.hr, unit = power ? 'W' : 'bpm';
   const fields = hub.workoutFields();
@@ -266,7 +266,7 @@ export function WorkoutPage({ live: live2, settings, n, onHoldField, endRide, op
         {then ? <ComingRow tag="Then" s={then} text={run.band(then).text} dim /> : null}
       </button>
       {/* With a route loaded, the map takes the lower half and leads the way; otherwise the rider's own fields. */}
-      {hub.route ? <div class="wk-map"><MapBlock live={live2} settings={settings} track={hub.track} route={hub.route} ahead={hub.ahead} slow={hub.saving} /></div>
+      {hub.route ? <div class="wk-map">{still ? <MapStill theme={settings.theme} /> : <MapBlock live={live2} settings={settings} track={hub.track} route={hub.route} ahead={hub.ahead} slow={hub.saving} />}</div>
         : <div class="wk-fields" ref={fieldsBox}><PageView page={shown} live={live2} settings={settings} recent={hub.rec.recent} track={[]} onHold={(b) => onHoldField(fields.id, b)} /></div>}
       {picGone.current ? null : <button class="wk-pic" data-dbl onClick={openSteps} aria-label="Show all the steps"><WorkoutBars workout={run.workout} at={n.at} height={34} ride /></button>}
     </div>

@@ -22,9 +22,13 @@ export const THRESHOLDS = {
   doubleTapMs: 350,
   /** The steps sheet closes when the list, scrolled to its top, is pulled down this far (points). */
   sheetPullClosePx: 60,
-  /** Ride pages go round in a circle: a sideways swipe this long (points) past the last page or before the first goes
-   *  to the other end, and the new page slides in over this long (milliseconds). */
-  pageWrapSwipePx: 40, pageWrapMs: 260,
+  /** Ride pages go round in a loop: once the pages have rested this long (milliseconds) on the copy past either end,
+   *  the real page takes its place. */
+  pageSettleMs: 120,
+  /** The route ahead is trimmed to where the rider is each time they have gone this far along it (metres). */
+  routeTrimM: 20,
+  /** How often a still picture of the live map is kept, for the copy of its page seen while going round (ms). */
+  mapSnapMs: 4000,
   /** One source per measure: the device in use may be silent this long (milliseconds) before the next takes over; the
    *  strip saying so stays this long. */
   sourceSilentMs: 5000, sourceNoteMs: 6000,

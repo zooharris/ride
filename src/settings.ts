@@ -1,4 +1,5 @@
 /** The rider's settings and pages, kept on this phone. Defaults suit a new rider and are replaced by what they choose. */
+import { SMALLEST_PAGE_PX, pageMinPx } from './ui/layout';
 import type { Look } from './engine/fields';
 import type { RideRemoval } from './folderRides';
 
@@ -54,6 +55,8 @@ export interface Settings {
   radarLook?: 'fuse' | 'color';
   /** What each Di2 button does, by channel and press ("1.short"); unset ones keep the defaults. */
   di2Jobs?: Record<string, import('./sources/di2').Di2Job>;
+  /** What the rider calls each Di2 channel's button ("Left hood"), by channel. */
+  di2Names?: Record<number, string>;
   /** Route guidance: spoken words (turns, the start, off and back on the route), tones, and the call before a climb. All on unless turned off. */
   routeVoice?: boolean; routeTones?: boolean; climbAlert?: boolean;
   /** Climbs (5 Dec): which count (all, medium and up, or big only; medium unless chosen), and what happens when one comes: the
@@ -125,6 +128,9 @@ const chart = (size: Size): Block => ({ id: newId(), kind: 'chart', size });
 
 /** The layouts a new page can start from. Each is only a starting point: every block can be changed. */
 export const TEMPLATES: Array<{ name: string; hint: string; make: () => Block[] }> = [
+  { name: 'Main', hint: 'Power, heart rate, cadence, speed, distance', make: () => [f('p3', 'XL'), f('hr', 'M'), f('cad', 'M'), f('spd', 'M'), f('dist', 'M')] },
+  { name: 'Workout', hint: 'Live power, the step\'s time left and average, heart rate, cadence', make: () => [f('p3', 'XL'), f('wkLeft', 'M'), f('wkAvg', 'M'), f('hr', 'M'), f('cad', 'M')] },
+  { name: 'Big three', hint: 'Power, heart rate and speed, large', make: () => [f('p3', 'L'), f('hr', 'L'), f('spd', 'L')] },
   { name: 'Ring', hint: 'A glowing ring of zones, five minutes as bars', make: () => [f('p3', 'XL', 'ring'), f('p3', 'L', 'bars'), f('hr', 'S'), f('cad', 'S'), f('spd', 'S'), f('np', 'S'), f('if', 'S'), f('dist', 'S')] },
   { name: 'Flight deck', hint: 'Power and heart rate as sliding tapes', make: () => [f('p3', 'XL', 'tape'), f('hr', 'L', 'tape'), f('spd', 'S'), f('cad', 'S'), f('grade', 'S'), f('np', 'S'), f('if', 'S'), f('dist', 'S')] },
   { name: 'Ride chart', hint: 'The ride so far: the road and your power', make: () => [chart('XL'), f('p3', 'L'), f('hr', 'S'), f('cad', 'S'), f('spd', 'S'), f('np', 'S'), f('if', 'S'), f('asc', 'S')] },
@@ -200,7 +206,46 @@ export const defaults = (): Settings => ({
   sensors: [], numbers: 'hand', stepStart: 'clock', workoutGauge: 'bar', lightSets: [{ id: 'day', name: 'Day', icon: 'day', modes: {} }, { id: 'night', name: 'Night', icon: 'night', modes: {} }, { id: 'off', name: 'Off', icon: 'off', modes: {} }], welcomed: false, setupDone: false, version: VERSION,
 });
 /** The pages a new rider, or a new profile, starts with. */
-export const starterPages = (): Page[] => [tpl('Ring'), tpl('Map and four'), tpl('Flight deck'), tpl('Ride chart'), tpl('Instruments'), tpl('Simple'), tpl('Climbing')];
+export const starterPages = (): Page[] => [tpl('Main'), tpl('Map'), tpl('Climb'), tpl('Music')];
+/** The ready-made pages "Add a page" offers (board 235), in order; Blank follows them. Older ready-made pages stay on the
+ *  profiles that have them, and can be built again from Blank. */
+export const ADD_PAGE = ['Main', 'Workout', 'Big three', 'Flight deck', 'Heart rate', 'Laps', 'Map', 'Route', 'Climb', 'Weather', 'Music'];
+
+/**
+ * The page builder (boards 238 to 240): for each number of fields, the arrangements offered. An arrangement is its rows,
+ * top to bottom: a row of one field is large (XL) or medium (L); a row of two is M, of three S. Rows run from fewer
+ * fields to more, as on the boards; only arrangements that fit the smallest iPhone are offered, at most six.
+ */
+export type Arrangement = Size[][];
+export const BUILDER_MAX_FIELDS = 12;
+export const BUILDER_MAX_WAYS = 6;
+export function arrangements(n: number, top?: 'map' | 'chart'): Arrangement[] {
+  const out: Arrangement[] = [];
+  const parts = (left: number, min: number, acc: number[]) => {
+    if (left === 0) { out.push(...variants(acc)); return; }
+    for (let k = min; k <= Math.min(3, left); k++) parts(left - k, k, [...acc, k]);
+  };
+  // Singles: all medium, or the first large and the rest medium.
+  const variants = (rows: number[]): Arrangement[] => {
+    const row = (k: number, big: boolean): Size[] => (k === 1 ? [big ? 'XL' : 'L'] : Array(k).fill(k === 2 ? 'M' : 'S'));
+    const plain = rows.map((k) => row(k, false));
+    if (!rows.includes(1)) return [plain];
+    const first = rows.indexOf(1);
+    return [rows.map((k, i) => row(k, i === first)), plain];
+  };
+  parts(n, 1, []);
+  const fits = (a: Arrangement) => {
+    const blocks: Block[] = [...(top ? [{ id: 't', kind: top, size: 'XL' } as Block] : []), ...a.flat().map((z, i) => ({ id: `${i}`, kind: 'field' as const, field: 'none', size: z }))];
+    return pageMinPx(blocks) <= SMALLEST_PAGE_PX;
+  };
+  // A map or chart on top is large already: no large field under it.
+  const ok = out.filter((a) => fits(a) && !(top && a.some((r) => r[0] === 'XL')));
+  const seen = new Set<string>();
+  return ok.filter((a) => { const k = JSON.stringify(a); if (seen.has(k)) return false; seen.add(k); return true; })
+    .sort((x, y) => x.length - y.length).slice(0, BUILDER_MAX_WAYS);
+}
+/** An arrangement as a layout, with the map or chart on top if chosen. */
+export const layoutFor = (a: Arrangement, top?: 'map' | 'chart'): Layout => ({ id: `built-${JSON.stringify(a)}-${top ?? ''}`, name: 'Your own', places: [...(top ? [[top, 'XL'] as [Block['kind'], Size]] : []), ...a.flat().map((z) => ['field', z] as [Block['kind'], Size])] });
 
 /** Every set of settings has at least one profile, and the pages in use are that profile's. The rider's existing pages become "Road". */
 /** The six fields beneath the workout on the workout page. A page like any other (so its fields are chosen the same way), kept out of the pages swiped through. */

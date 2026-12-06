@@ -20,7 +20,7 @@ import { clearLive, deleteRide, deleteWorkout, getRide, listRides, listWorkouts,
 import { extOf, readWorkoutFile } from './files/workoutFiles';
 import { SETUP_DIR, readSetup, setupBody, setupPath, withSetup, type SetupFile } from './setupBackup';
 import { GUIDE, startGuide, stepGuide, type GuideState, type Phase, type Pointer, type Say } from './engine/guide';
-import { DI2_BUTTONS, DI2_DEFAULT, Di2Decoder, type Di2Job, type Di2Press } from './sources/di2';
+import { DI2_BUTTONS, DI2_DEFAULT, DI2_VOLUME_STEP, Di2Decoder, type Di2Job, type Di2Press } from './sources/di2';
 import { loadWeatherFrom, wantsFresh, type Weather } from './weather';
 import { AUTO_LOOK, autoLookFor } from './engine/autoLook';
 import { WXR, aheadNow, hourAt, rainAlertDue, windNow, type AheadNow, type Spot } from './engine/wxRide';
@@ -266,7 +266,6 @@ export class Hub {
     if (change.keepAwake != null && this.rec.state !== 'idle') void native?.riding({ on: true, awake: change.keepAwake }).catch(() => undefined);
     this.rec.cfg = this.riderConfig();
     if (this.settings.numbers !== 'cycling' && (change.lthr != null || change.maxHr != null)) this.handZones();
-    if (change.climbCount && this.route) { this.route = { ...this.route, climbs: climbsAt(this.climbsAll, change.climbCount) }; this.routeFix = ''; }
     this.tell();
   }
 
@@ -351,6 +350,16 @@ export class Hub {
     else if (job === 'nextSong') this.music('next');
     else if (job === 'prevSong') this.music('prev');
     else if (job === 'lap' && this.rec.state === 'recording') this.lap();
+    else if (job === 'pauseResume') { if (this.rec.state === 'recording') this.pause(); else if (this.rec.state === 'paused') this.resume(); }
+    else if (job === 'dismissAlert') { const a = this.alerts[0]; if (a) this.clearAlert(a.key); }
+    else if (job === 'nextLightSet') {
+      const sets = this.settings.lightSets; if (!sets.length) return;
+      const i = sets.findIndex((x) => x.id === this.settings.lightSet);
+      this.useLightSet(sets[(i + 1) % sets.length].id);
+    } else if (job === 'louder' || job === 'softer') {
+      if (!native) return;
+      void native.musicState().then((m) => { const v = Math.max(0, Math.min(1, (m?.volume ?? 0.5) + (job === 'louder' ? DI2_VOLUME_STEP : -DI2_VOLUME_STEP))); return native!.musicVolume({ v }); }).catch(() => undefined);
+    }
   }
   /** Steer the Music app: play, pause, toggle, next, prev. */
   music(what: 'play' | 'pause' | 'toggle' | 'next' | 'prev'): void { if (native) void native.musicDo({ do: what }).catch(() => undefined); }
@@ -385,6 +394,8 @@ export class Hub {
     if (!riding) this.rainSaidAt = undefined;
   }
   /** A tap on an alert clears it until its cause comes back. */
+  /** Whether a device was connected at some point on this ride. */
+  seenThisRide(id: string): boolean { return !!this.alertState.seen?.[id]; }
   clearAlert(key: string): void { this.alertState = dismissAlert(this.alertState, key); this.alerts = this.alerts.filter((x) => x.key !== key); this.tell(); }
 
   /** On a route, the forecast at the points the rider should reach in a quarter and a little over half an hour. */
@@ -528,8 +539,17 @@ export class Hub {
       this.linked.add(e.id);
       this.rec.reading(e.t, d.decode(e.c, fromBase64(e.d), e.t, this.settings.wheelMm / 1000));
     } else if (e.k === 'link') {
-      if (e.on) this.linked.add(e.id);
+      if (e.on) { this.linked.add(e.id); this.linkedAt.set(e.id, e.t ?? Date.now()); }
       else {
+        // A radar that connects and drops, again and again, has lost its pairing (Todd's RearVue 820 after a firmware
+        // update, 5 Dec). After THRESHOLDS.radarDropsBeforePairing quick drops in a row, stop retrying and say so.
+        const was = this.linkedAt.get(e.id), quick = was != null && Date.now() - was < 60000;
+        const radar = (this.offers.get(e.id) ?? []).includes('radar') || (this.settings.sensors.find((k) => k.id === e.id)?.kinds ?? []).includes('radar');
+        if (radar) {
+          const n = quick ? (this.quickDrops.get(e.id) ?? 0) + 1 : 0;
+          this.quickDrops.set(e.id, n);
+          if (n >= THRESHOLDS.radarDropsBeforePairing) { this.needsPairing.add(e.id); void native?.btDrop({ id: e.id }).catch(() => undefined); }
+        }
         // Gone: nothing it was showing stays on the screen, and an exchange in progress with it is given up.
         this.linked.delete(e.id); this.decoders.delete(e.id); this.inbox.delete(e.id); this.session.set(e.id, (this.session.get(e.id) ?? 0) + 1);
         if (this.radars.delete(e.id) || this.fulls.delete(e.id)) this.setVehicles([]);
@@ -949,7 +969,7 @@ export class Hub {
   /** Follow a route on the next ride, or none. It holds for that one ride: once the ride ends, the next is free again. */
   useRoute(r: Route | undefined): void {
     this.climbsAll = r ? routeClimbs(r) : [];
-    this.route = r ? { ...r, climbs: climbsAt(this.climbsAll, this.settings.climbCount ?? 'medium') } : undefined;
+    this.route = r ? { ...r, climbs: climbsAt(this.climbsAll, 'medium') } : undefined;
     this.ahead = undefined; this.routeFix = ''; this.guide = startGuide(); this.pointer = undefined; this.guidePhase = undefined;
     this.climbOn = undefined;
     this.tell();
@@ -1128,7 +1148,14 @@ export class Hub {
     } catch { /* the screen shows Bluetooth's state */ }
     this.tell();
   }
+  /** When each device last connected, how many quick drops in a row each radar has had, and the radars that need pairing again. */
+  private linkedAt = new Map<string, number>();
+  private quickDrops = new Map<string, number>();
+  needsPairing = new Set<string>();
+  /** Whether a device is connected now. */
+  isLinked(id: string): boolean { return this.linked.has(id); }
   async useSensor(s: FoundSensor): Promise<void> {
+    this.needsPairing.delete(s.id); this.quickDrops.delete(s.id);
     if (!this.settings.sensors.some((k) => k.id === s.id)) this.update({ sensors: [...this.settings.sensors, { id: s.id, name: s.name }] });
     await native?.btUse({ id: s.id }).catch(() => undefined);
   }

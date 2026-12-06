@@ -6,16 +6,18 @@ import { clockText, field, looksFor } from '../engine/fields';
 import { sunTimes } from '../engine/sun';
 import type { Live, RideRecord } from '../engine/recorder';
 import { hub } from '../hub';
-import { LAYOUTS, TEMPLATES, applyLayout, layoutEffect, layoutOf, newId, starterPages, type Block, type Finish, type Layout, type Page, type Size, type Theme, type Units } from '../settings';
+import { ADD_PAGE, BUILDER_MAX_FIELDS, TEMPLATES, WORKOUT_FIELDS, arrangements, layoutFor, applyLayout, newId, starterPages, type Block, type Page, type Size, type Theme, type Units } from '../settings';
 import { listRides, listRoutes } from '../store/db';
 import type { Route } from '../engine/route';
 import type { Workout } from '../cycling/engine/types';
 import { workoutSeconds } from '../cycling/engine/workout';
 import { suggestToday, type SuggestCard } from '../engine/suggest';
+import { DI2_DEFAULT } from '../sources/di2';
 import { Header, Logo, NumberField, dateText } from './bits';
 import { FieldChooser } from './FieldChooser';
 import { rowWeight, rowsOf } from './layout';
 import { PageView } from './PageView';
+import { tinyLabel } from './Tile';
 import { FolderCard, WorkoutBars } from './Workouts';
 
 const useHub = () => { const [, redraw] = useState(0); useEffect(() => hub.subscribe(() => redraw((n) => n + 1)), []); };
@@ -94,7 +96,7 @@ export function Home({ go, look, recovered, onRecovered }: { go: Go; look: (l: L
     todayTile = <Swiper colour="#FFB877">{open.map((c, i) => <TodayCard cap={`Today · from Antogo${open.length > 1 ? ` · ${i + 1} of ${open.length}` : ''}`} title={c.workout.name} w={c.workout} by={by(c.basis)} onOpen={() => look({ workout: c.workout, basis: c.basis, plannedId: c.id, when: 'planned for today in Antogo' })} />)}</Swiper>;
   } else if (planned.length) {
     todayTile = <div class="today-done">Today’s ride is done: {planned[0].workout.name}.</div>;
-  } else if (s.suggest !== false) {
+  } else {
     const cards = suggestToday({ day, rides, near: sh?.near ?? [], dayReads: sh?.dayReads ?? [], onPhone: [...(sh?.sent ?? []), ...(sh?.coming ?? []).filter((c) => c.date > day)], ftp: s.ftp, hasFolder: !!s.folder });
     const colour = (c: SuggestCard) => (c.words ? '#C77DFF' : c.who === 'antogo' ? '#6fd6ef' : c.who === 'phone' ? '#2EE6A6' : '#FFC53D');
     const capOf = (c: SuggestCard) => (c.who === 'phone' ? 'On your phone · fits today' : `Suggested today · by ${c.who === 'antogo' ? 'Antogo' : 'Cockpit'}${c.asOf ? ` · as of ${new Date(`${c.asOf}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long' })}` : ''}`);
@@ -131,12 +133,11 @@ export function Home({ go, look, recovered, onRecovered }: { go: Go; look: (l: L
         <div class={`hero-words ${scene.period}${scene.sky !== 'clear' && scene.sky !== 'partly' ? ' grey' : ''}`}><h1>{greeting}</h1><p>{message}</p></div>
       </div>
       {todayTile}
+      <WeatherTile open={() => go('weather')} fallback={light} words={sceneWords(hub.weather, scene, u, light)} />
       <div class="home-tiles">
         <button class="home-tile" onClick={() => go('routes')}>{routes[0] ? <RouteLine r={routes[0]} /> : ic('M5 19c3-6 6 2 9-4s4-6 5-9', '#FF9636', 40)}<b>Routes</b><small>{routes.length ? `${routes.length} on this phone` : 'Add a route file'}</small></button>
         <button class="home-tile" onClick={() => go('workouts')}>{firstWk ? <div class="tile-art"><WorkoutBars workout={firstWk} height={40} /></div> : ic('M4 18V9M9 18V5M14 18v-7M19 18V8', '#FFC53D', 40)}<b>Workouts</b><small>{onPhone ? `${onPhone} on this phone` : s.folder ? 'None planned' : 'From Antogo'}</small></button>
         <button class="home-tile" onClick={() => go('history')}>{ic('M3 12h4l3-7 4 14 3-7h4', '#2EE6A6', 40)}<b>Activities</b><small>{last ? `${dateText(last.start).split(',')[0]} · ${(u ? last.summary.dist / 1609.344 : last.summary.dist / 1000).toFixed(1)} ${u ? 'mi' : 'km'} · ${clockText(last.summary.movSecs)}` : 'Your rides appear here'}</small></button>
-        <WeatherTile open={() => go('weather')} fallback={light} words={sceneWords(hub.weather, scene, u, light)} />
-        <button class="home-tile" onClick={() => go('menu')}>{ic('M4 7h16M4 12h16M4 17h16', '#c9d6ee', 34)}<b>Menu</b></button>
       </div>
       <div class="ride-bar-space" />
       <div class="ride-bar-dock">
@@ -149,6 +150,7 @@ export function Home({ go, look, recovered, onRecovered }: { go: Go; look: (l: L
           <span class="rb-mid"><span class="rb-words"><b>Ride</b><span>{profiles[pi].name}</span></span>{profiles.length > 1 ? <span class="rb-dots">{profiles.map((_, i) => <i class={i === pi ? 'on' : ''} />)}</span> : null}</span>
           <span class="rb-arrow" onClick={(e) => { e.stopPropagation(); turn(1); }}>›</span>
         </button>
+        <button class="home-menu" onClick={() => go('menu')}>Menu</button>
       </div>
     </div>
   );
@@ -156,29 +158,32 @@ export function Home({ go, look, recovered, onRecovered }: { go: Go; look: (l: L
 
 // ── Menu ────────────────────────────────────────────────────────────────────
 
-export type MenuTo = 'settings' | 'profile' | 'sensors' | 'lights' | 'sound' | 'screen' | 'profiles' | 'help' | 'practice';
+export type MenuTo = 'settings' | 'profile' | 'sensors' | 'lights' | 'di2' | 'profiles' | 'help' | 'practice';
+/** The Menu (boards 153 and 223): six tiles, then Practice ride and Help. Nothing here scrolls. */
 export function Menu({ back, go }: { back: () => void; go: (to: MenuTo) => void }) {
   useHub();
-  const s = hub.settings;
-  const row = (to: MenuTo, colour: string, d: string, name: string, sub: string) => (
-    <button class="menu-row" onClick={() => go(to)}>
-      <span class="menu-icon" style={{ background: `${colour}22` }}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={colour} stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={d} /></svg></span>
-      <span class="grow"><b>{name}</b><small>{sub}</small></span><span class="mute">›</span>
-    </button>
+  const s = hub.settings, all = hub.sensors();
+  const connected = all.filter((d) => d.connected && !(d.kinds.includes('light') && !d.kinds.includes('radar'))).length;
+  const lights = all.filter((d) => d.kinds.includes('light') && !d.kinds.includes('radar')).length;
+  const di2 = Object.values({ ...DI2_DEFAULT, ...(s.di2Jobs ?? {}) }).filter((j) => j !== 'none').length;
+  const tile = (to: MenuTo, colour: string, name: string, sub: string) => (
+    <button class="mn-tile" onClick={() => go(to)}><i style={{ background: colour }} /><b>{name}</b><small>{sub}</small></button>
   );
-  const lights = s.sensors.filter((k) => (k.modes?.length ?? 0) > 0 || k.lightKind).length;
+  const row = (to: MenuTo, name: string, sub: string) => <button class="mn-row" onClick={() => go(to)}><span><b>{name}</b><small>{sub}</small></span><em aria-hidden="true">›</em></button>;
+  const prof = s.profiles.find((p) => p.id === s.profileId);
   return (
-    <div class="screen scroll">
+    <div class="screen still">
       <Header title="Menu" onBack={back} />
-      {row('settings', '#c9d6ee', 'M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2', 'Settings', `${s.units === 'imperial' ? 'Miles' : 'Kilometres'} · auto-pause · rides kept · Antogo folder`)}
-      {row('profile', '#FF9636', 'M12 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8M4 21c1-4 4.5-6 8-6s7 2 8 6', 'My profile', `FTP ${s.ftp} W · heart rates · zones · weight${s.numbers === 'cycling' ? ' · from Antogo' : ''}`)}
-      {row('sensors', '#19C6E8', 'M12 12h.01M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.5 5.5a9 9 0 0 0 0 13M18.5 5.5a9 9 0 0 1 0 13', 'Sensors', 'Power · heart rate · speed · cadence · radar')}
-      {row('lights', '#FFC53D', 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z', 'Lights', lights ? `${lights} ${lights === 1 ? 'light' : 'lights'} · light sets` : 'Your lights and light sets')}
-      {row('sound', '#C77DFF', 'M4 10v4h4l5 4V6L8 10zM16 9a4 4 0 0 1 0 6', 'Sound', 'Workout, radar and route: tones and voice')}
-      {row('screen', '#3B8FFF', 'M7 3h10a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 17 21H7a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 7 3zM10 18h4', 'Screen', 'Brightness · colours · stay awake · battery saver · climbs')}
-      {row('profiles', '#2EE6A6', 'M4 4h7v16H4zM13 4h7v7h-7zM13 13h7v7h-7z', 'Ride profiles', `${(s.profiles.length || 1)} saved · their pages and fields`)}
-      {row('help', '#93a7cc', 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01', 'Help and About', 'How everything works')}
-      {row('practice', '#FF5A5F', 'M5 3l14 9-14 9z', 'Practice ride', hub.route ? `Pretend sensors and radar, riding “${hub.route.name}” from just off its start` : 'Pretend sensors, radar and road: see every screen working')}
+      <div class="mn-grid">
+        {tile('profile', '#FF9636', 'My profile', `FTP ${s.ftp} W · zones`)}
+        {tile('profiles', '#2EE6A6', 'Ride profiles', `${prof?.name ?? 'Road'} · ${s.pages.filter((p) => !p.hidden && p.id !== WORKOUT_FIELDS).length} pages`)}
+        {tile('sensors', '#19C6E8', 'Sensors', connected ? `${connected} connected` : 'None connected now')}
+        {tile('lights', '#FFC53D', 'Lights', lights ? `${lights} ${lights === 1 ? 'light' : 'lights'} · sets` : 'Light sets')}
+        {tile('di2', '#5AA0FF', 'Di2 buttons', di2 ? `${di2} jobs set` : 'Not set up')}
+        {tile('settings', '#c9d6ee', 'Settings', 'Units · colors · sound')}
+      </div>
+      {row('practice', 'Practice ride', 'Pretend sensors, radar and road')}
+      {row('help', 'Help and About', 'How everything works')}
     </div>
   );
 }
@@ -214,120 +219,105 @@ const sampleRecent = () => {
 };
 
 /** A small picture of a page's layout: its rows and blocks, with the map in the brand blue. */
-function Thumb({ blocks, empty }: { blocks: Block[]; empty?: boolean }) {
+
+/** A page's picture with its fields named (board 194): rows as on the page, each place showing what it holds. */
+function NamedThumb({ blocks, big }: { blocks: Block[]; big?: boolean }) {
+  const name = (b: Block) => (b.kind === 'map' ? 'Map' : b.kind === 'chart' ? 'Chart' : b.kind === 'music' ? 'Music' : b.field && b.field !== 'none' ? tinyLabel(b.field) : '+');
   return (
-    <div class={`thumb${empty ? ' blank' : ''}`} aria-hidden="true">
-      {rowsOf(blocks).map((row) => <div style={{ flex: `${rowWeight(row)} 1 0` }}>{row.map((b) => <i class={b.kind === 'map' ? 'm' : b.kind === 'chart' ? 'c' : b.look && b.look !== 'number' ? 'g' : ''} style={{ flex: b.kind !== 'field' ? 6 : b.size === 'S' ? 2 : b.size === 'M' ? 3 : 6 }} />)}</div>)}
+    <div class={`nthumb${big ? ' big' : ''}`} aria-hidden="true">
+      {rowsOf(blocks).map((row) => <div style={{ flex: `${rowWeight(row)} 1 0` }}>{row.map((b) => <i class={b.kind !== 'field' ? 'v' : b.field === 'none' ? 'e' : ''} style={{ flex: b.kind !== 'field' ? 6 : SPAN_OF[b.size] }}>{name(b)}</i>)}</div>)}
+    </div>
+  );
+}
+const SPAN_OF: Record<Size, number> = { S: 2, M: 3, L: 6, XL: 6, FULL: 6 };
+
+/**
+ * The profile's pages (board 194): each a picture naming its fields, in riding order, and "+ Add a page". A tap opens
+ * the page itself (board 195). A list, so it may scroll when a profile has many pages.
+ */
+export function Pages({ back, profiles, edit }: { back: () => void; profiles: () => void; edit: (id: string) => void }) {
+  useHub();
+  const [adding, setAdding] = useState(false);
+  const { profiles: all, profileId } = hub.settings;
+  const pages = hub.settings.pages.filter((p) => p.id !== WORKOUT_FIELDS);
+  const profile = all.find((p) => p.id === profileId);
+  if (!editing.ridden) editing.ridden = profileId;
+  const leave = () => { const r = editing.ridden; editing.ridden = undefined; if (r && r !== hub.settings.profileId && hub.settings.profiles.some((p) => p.id === r)) hub.useProfile(r); back(); };
+  if (adding) return <AddPage back={() => setAdding(false)} done={(id) => { setAdding(false); if (id) edit(id); }} />;
+  return (
+    <div class="screen scroll still">
+      <Header title={`${profile?.name || 'Road'} pages`} onBack={leave} right={<button class="btn small" onClick={profiles}>Profiles</button>} />
+      <div class="pg-grid">
+        {pages.map((p, n) => (
+          <button class={`pg-card${p.hidden ? ' hidden' : ''}`} onClick={() => edit(p.id)} aria-label={`Page ${n + 1}, ${p.name}`}>
+            <NamedThumb blocks={p.blocks} />
+            <b>{n + 1} · {p.name}</b>{p.hidden ? <small>Hidden on rides</small> : null}
+          </button>
+        ))}
+        <button class="pg-card add" onClick={() => setAdding(true)}><span>+</span><b>Add a page</b></button>
+      </div>
     </div>
   );
 }
 
-export function Pages({ back, profiles, edit }: { back: () => void; profiles: () => void; edit: (id: string) => void }) {
-  useHub();
-  const pages = hub.settings.pages;
-  const [sel, setSel] = useState(0);
-  const [adding, setAdding] = useState(false);
-  const [naming, setNaming] = useState(false);
-  const [choosing, setChoosing] = useState<string | undefined>();
-  const [confirming, setConfirming] = useState(false);
-  const rail = useRef<HTMLDivElement>(null);
-  const i = Math.min(sel, pages.length - 1);
-  const page = pages[i];
-  const set = (next: Page[]) => hub.update({ pages: next });
-  const show = (n: number, smooth = true) => { setSel(n); const el = rail.current?.children[n] as HTMLElement | undefined; el?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', inline: 'center', block: 'nearest' }); };
-  const onScroll = () => {
-    const el = rail.current; if (!el) return;
-    const mid = el.scrollLeft + el.clientWidth / 2;
-    let best = 0, gap = Infinity;
-    Array.from(el.children).forEach((c, n) => { const h = c as HTMLElement; const d = Math.abs(h.offsetLeft + h.offsetWidth / 2 - mid); if (d < gap) { gap = d; best = n; } });
-    if (best !== sel && best < pages.length) setSel(best);
-  };
-  const move = (by: number) => { const j = i + by; if (j < 0 || j >= pages.length) return; const next = [...pages]; [next[i], next[j]] = [next[j], next[i]]; set(next); window.setTimeout(() => show(j), 30); };
-  const add = (name: string, blocks: Block[], thenEdit = false) => { const id = newId(); set([...pages.slice(0, i + 1), { id, name, blocks }, ...pages.slice(i + 1)]); setAdding(false); if (thenEdit) edit(id); else window.setTimeout(() => show(i + 1), 30); };
-  const copy = () => { set([...pages.slice(0, i + 1), { ...page, id: newId(), name: `${page.name} copy`.slice(0, 24), blocks: page.blocks.map((b) => ({ ...b, id: newId() })) }, ...pages.slice(i + 1)]); window.setTimeout(() => show(i + 1), 30); };
-  const remove = () => { if (pages.length > 1) { set(pages.filter((p) => p.id !== page.id)); setConfirming(false); window.setTimeout(() => show(Math.max(0, i - 1)), 30); } };
-  const visible = pages.filter((p) => !p.hidden).length;
-  // The previews are the real page, drawn at phone size and scaled to leave room for the controls beneath.
-  const k = Math.max(0.3, Math.min(0.56, (window.innerHeight * 0.4 - 56) / 640));
-  const left = pages[i - 1], right = pages[i + 1];
-  const where = left && right ? `Between ${left.name} and ${right.name}` : left ? `Last, after ${left.name}` : right ? `First, before ${right.name}` : 'Your only page';
-  const { profiles: all, profileId } = hub.settings;
-  const profile = all.find((p) => p.id === profileId);
-  // The profile ridden with is chosen on Home's Ride bar. Editing another one here shows it while it is edited, and the
-  // one ridden with is put back on leaving.
-  if (!editing.ridden) editing.ridden = profileId;
-  const [picking, setPicking] = useState(false);
-  const leave = () => { const r = editing.ridden; editing.ridden = undefined; if (r && r !== hub.settings.profileId && hub.settings.profiles.some((p) => p.id === r)) hub.useProfile(r); back(); };
-  const ridden = all.find((p) => p.id === editing.ridden);
+/** Add a page (board 235): eleven ready-made pages and Blank, three across. One tap adds the page to the profile. */
+function AddPage({ back, done }: { back: () => void; done: (openId?: string) => void }) {
+  const [building, setBuilding] = useState(false);
+  const add = (name: string, blocks: Block[], open = false) => { const id = newId(); hub.update({ pages: [...hub.settings.pages, { id, name, blocks }] }); done(open ? id : undefined); };
+  if (building) return <Builder back={() => setBuilding(false)} make={(blocks) => add('New page', blocks, true)} />;
+  const kind = (b: Block) => (b.kind === 'map' ? 'm' : b.kind === 'chart' ? 'c' : b.kind === 'music' ? 'u' : b.look && b.look !== 'number' && b.look !== 'fill' ? 'd' : b.field === 'climb' ? 'c' : b.field === 'wind' ? 'w' : '');
   return (
-    <div class="screen pages">
-      <Header title="Ride profiles" onBack={leave} right={all.length > 1 ? <button class="btn small" onClick={() => setPicking(true)}>Select Profile</button> : <button class="btn small" onClick={profiles}>Profiles</button>} />
-      <button class="editing-banner" onClick={() => setPicking(true)}>
-        <span><span class="eb-cap">Editing</span> <b>{profile?.name || 'Unnamed'}</b></span>
-        <small>{profile?.id === editing.ridden ? 'The profile you ride with' : `You ride with ${ridden?.name ?? 'another'}`}</small>
-      </button>
-      {picking ? (
-        <div class="sheet-back" onClick={() => setPicking(false)}><div class="sheet" onClick={(e) => e.stopPropagation()}>
-          <h2>Select a profile to edit</h2>
-          <div class="pick-list">{all.map((p) => (
-            <button class={`pick-row${p.id === profileId ? ' on' : ''}`} onClick={() => { hub.useProfile(p.id); setPicking(false); window.setTimeout(() => show(0, false), 30); }}>
-              <span class="grow"><b>{p.name || 'Unnamed'}</b><small>{p.pages.filter((x) => !x.hidden).length} pages{p.pages.some((x) => x.hidden) ? ` · ${p.pages.filter((x) => x.hidden).length} hidden` : ''}{p.id === editing.ridden ? ' · ridden with' : ''}</small></span>
-              {p.id === profileId ? <span class="chip on">Editing</span> : null}
-            </button>
-          ))}</div>
-          <button class="btn" onClick={() => { setPicking(false); profiles(); }}>New, copy, rename or delete profiles ›</button>
-        </div></div>
-      ) : null}
-      <div class="card order">
-        <div class="cap"><span>Pages in riding order</span><span>{visible} shown{visible < pages.length ? ` · ${pages.length - visible} hidden` : ''}</span></div>
-        <div class="order-strip">
-          {pages.map((p, n) => (
-            <button class={`order-item${n === i ? ' on' : ''}${p.hidden ? ' hidden' : ''}`} onClick={() => show(n)} aria-label={`Page ${n + 1}, ${p.name}`}>
-              <Thumb blocks={p.blocks} /><span>{n + 1} · {p.name}</span>{p.hidden ? <em class="hidden-tag">Hidden</em> : null}
-            </button>
-          ))}
-          <button class="order-item add" onClick={() => setAdding(true)} aria-label="Add a page"><div class="thumb plus">+</div><span>Add</span></button>
-        </div>
+    <div class="screen still">
+      <Header title="Add a page" onBack={back} />
+      <div class="ap-grid">
+        {ADD_PAGE.map((name) => { const t = TEMPLATES.find((x) => x.name === name)!, blocks = t.make(); return (
+          <button class="ap-card" onClick={() => add(name, blocks)} aria-label={`${name}: ${t.hint}`}>
+            <div class="ap-pic">{rowsOf(blocks).map((row) => <div style={{ flex: `${rowWeight(row)} 1 0` }}>{row.map((b) => <i class={kind(b)} style={{ flex: b.kind !== 'field' ? 6 : SPAN_OF[b.size] }} />)}</div>)}</div>
+            <b>{name}</b>
+          </button>
+        ); })}
+        <button class="ap-card" onClick={() => setBuilding(true)}><div class="ap-pic blank">+</div><b>Blank</b></button>
       </div>
-      <div class="rail" ref={rail} onScroll={onScroll} style={{ padding: `0 calc(50% - ${(366 * k) / 2}px)` }}>
-        {pages.map((p, n) => (
-          <div class={`rail-card${n === i ? ' on' : ''}${p.hidden ? ' hidden' : ''}`} key={p.id} style={{ width: `${366 * k}px`, height: `${640 * k}px` }} onClick={() => { if (n !== i) show(n); }}>
-            <div class="rail-in" style={{ transform: `scale(${k})` }}><PageView page={p} live={sampleLive()} settings={hub.settings} recent={sampleRecent()} track={[]} still chart={sampleChart()} onHold={n === i ? (b) => { if (p.blocks.find((x) => x.id === b)?.kind === 'field') setChoosing(b); } : undefined} /></div>
-          </div>
-        ))}
-      </div>
-      <div class="rail-foot">
-        {naming ? <input class="rename" value={page.name} maxLength={24} aria-label="Page name" autofocus onInput={(e) => set(pages.map((p) => (p.id === page.id ? { ...p, name: (e.target as HTMLInputElement).value } : p)))} onBlur={() => setNaming(false)} onKeyDown={(e) => { if (e.key === 'Enter') setNaming(false); }} /> : <b>{i + 1} · {page.name}{page.hidden ? ' · hidden' : ''}</b>}
-        <span class="cap"><span>{where}</span></span>
-        <span class="mute">Press and hold a field to change it</span>
-      </div>
-      <div class="trio-btn"><button class="btn" disabled={i === 0} onClick={() => move(-1)}>‹ Move left</button><button class="btn go" onClick={() => edit(page.id)}>Edit</button><button class="btn" disabled={i === pages.length - 1} onClick={() => move(1)}>Move right ›</button></div>
-      <div class="quad">
-        <button class="btn" onClick={() => setNaming(true)}>Rename</button>
-        <button class="btn" disabled={!page.hidden && visible <= 1} onClick={() => set(pages.map((p) => (p.id === page.id ? { ...p, hidden: !p.hidden } : p)))}>{page.hidden ? 'Show in rides' : 'Hide in rides'}</button>
-        <button class="btn" onClick={copy}>Copy</button>
-        <button class="btn danger" disabled={pages.length <= 1} onClick={() => setConfirming(true)}>Delete</button>
-      </div>
-      {choosing ? <FieldChooser pageId={page.id} blockId={choosing} close={() => setChoosing(undefined)} /> : null}
-      {confirming ? (
-        <div class="sheet-back" onClick={() => setConfirming(false)}><div class="sheet" onClick={(e) => e.stopPropagation()}>
-          <h2>Delete “{page.name}”?</h2><p>The page and its layout are removed from this profile. Hide keeps it for later.</p>
-          <button class="btn danger-fill" onClick={remove}>Delete it</button><button class="btn" onClick={() => setConfirming(false)}>Keep it</button>
-        </div></div>
-      ) : null}
-      {adding ? (
-        <div class="sheet-back" onClick={() => setAdding(false)}><div class="sheet tall" onClick={(e) => e.stopPropagation()}>
-          <div class="ch-head"><h2>Add a page after “{page.name}”</h2><button class="btn small" onClick={() => setAdding(false)}>Cancel</button></div>
-          <div><div class="strong">Ready-made</div><div class="mute">Fields already chosen. Change any of them afterwards.</div></div>
-          <div class="templates three">
-            {TEMPLATES.map((t) => { const blocks = t.make(); return <button class="card tap tpl" onClick={() => add(t.name, blocks)}><Thumb blocks={blocks} /><div class="strong">{t.name}</div><div class="mute">{t.hint}</div></button>; })}
-          </div>
-          <div><div class="strong">Empty layouts</div><div class="mute">Pick a shape, then tap each place to choose its field.</div></div>
-          <div class="templates three">
-            {LAYOUTS.map((l) => { const blank = applyLayout({ id: '', name: '', blocks: [] }, l, () => ['number'], true); return <button class="card tap tpl" onClick={() => add('New page', blank.blocks, true)}><Thumb blocks={blank.blocks} empty /><div class="strong">{l.name}</div><div class="mute">{l.places.filter(([k]) => k === 'field').length} places</div></button>; })}
-          </div>
-        </div></div>
-      ) : null}
+      <div class="ap-key"><span><i class="d" />dial</span><span><i class="m" />map</span><span><i class="c" />chart</span><span><i />number</span></div>
+      <p class="mute">Tap one and it is added to this ride profile. Every field on it can be changed afterward.</p>
+    </div>
+  );
+}
+
+/**
+ * The page builder (boards 238 and 239): how many fields (1 to 12), arranged how (the arrangements that fit), and a map
+ * or the ride chart on top. Used for a blank page, and by Layout on a page (which keeps the fields already chosen).
+ */
+function Builder({ back, make, from }: { back: () => void; make: (blocks: Block[]) => void; from?: Page }) {
+  const startTop = from?.blocks.find((b) => b.kind === 'map' || b.kind === 'chart')?.kind as 'map' | 'chart' | undefined;
+  const startN = from ? Math.max(1, from.blocks.filter((b) => b.kind === 'field').length) : 4;
+  const [top, setTop] = useState<'map' | 'chart' | undefined>(startTop);
+  const [n, setN] = useState(Math.min(BUILDER_MAX_FIELDS, startN));
+  const [pick, setPick] = useState(0);
+  const ways = arrangements(n, top);
+  const choose = (k: number) => { setN(k); setPick(0); };
+  const go = () => {
+    const a = ways[Math.min(pick, ways.length - 1)];
+    if (!a) return;
+    make(applyLayout(from ?? { id: '', name: '', blocks: [] }, layoutFor(a, top), looksOf, true).blocks);
+  };
+  return (
+    <div class="screen still">
+      <Header title={from ? 'Layout' : 'New page'} onBack={back} />
+      <div class="bd-cap">How many fields?</div>
+      <div class="bd-nums">{Array.from({ length: BUILDER_MAX_FIELDS }, (_, i) => i + 1).map((k) => <button class={k === n ? 'on' : ''} disabled={!arrangements(k, top).length} onClick={() => choose(k)}>{k}</button>)}</div>
+      <div class="bd-cap">Arranged how? {ways.length} {ways.length === 1 ? 'way' : 'ways'} for {n} {n === 1 ? 'field' : 'fields'}</div>
+      <div class="bd-ways">{ways.map((a, i) => (
+        <button class={`bd-way${i === pick ? ' on' : ''}`} onClick={() => setPick(i)} aria-label={`Arrangement ${i + 1}`}>
+          {top ? <div class="bd-row" style={{ flex: '1.6 1 0' }}><i class="m" /></div> : null}
+          {a.map((r) => <div class="bd-row" style={{ flex: `${r[0] === 'XL' ? 2 : r[0] === 'L' ? 1.2 : 1} 1 0` }}>{r.map(() => <i />)}</div>)}
+        </button>
+      ))}</div>
+      <div class="bd-cap">Put on top</div>
+      <div class="seg2">{([[undefined, 'Nothing'], ['map', 'A map'], ['chart', 'Ride chart']] as const).map(([v, w]) => <button class={top === v ? 'on' : ''} onClick={() => { setTop(v); setPick(0); if (!arrangements(n, v).length) setN(Math.min(n, 8)); }}>{w}</button>)}</div>
+      <div class="grow" />
+      {from && from.blocks.filter((b) => b.kind === 'field' && b.field !== 'none').length > n ? <p class="mute">Fields that do not fit are kept aside, and come back if you choose more places.</p> : null}
+      <button class="btn go big" onClick={go}>{from ? 'Use this layout' : 'Make this page'}</button>
     </div>
   );
 }
@@ -339,36 +329,58 @@ const editing: { ridden?: string } = {};
 
 const looksOf = (id: string | undefined, size: Size) => looksFor(field(id), size);
 
+/**
+ * The page itself (board 195), at nearly full size: tap a field to choose what it shows (board 196). Layout, Rename,
+ * Move and Delete along the bottom. Delete offers to hide the page on rides instead.
+ */
 export function EditPage({ id, back }: { id: string; back: () => void }) {
   useHub();
-  const pages = hub.settings.pages;
-  const page = pages.find((p) => p.id === id);
+  const all = hub.settings.pages;
+  const pages = all.filter((p) => p.id !== WORKOUT_FIELDS);
+  const page = all.find((p) => p.id === id);
   const [choosing, setChoosing] = useState<string | undefined>();
-  const [picking, setPicking] = useState(false);
+  const [sheet, setSheet] = useState<'none' | 'rename' | 'move' | 'delete' | 'layout'>('none');
   if (!page) return <div class="screen"><Header title="Page" onBack={back} /></div>;
-  const save = (next: Page) => hub.update({ pages: pages.map((p) => (p.id === id ? next : p)) });
-  const current = layoutOf(page);
-  const effect = (l: Layout) => { const e = layoutEffect(page, l); return l.id === current?.id ? 'In use' : [`Keeps ${e.keeps}`, e.drops ? `drops ${e.drops}` : '', e.adds ? `adds ${e.adds}` : ''].filter(Boolean).join(' · '); };
-  const k = Math.max(0.5, Math.min(1, (window.innerHeight - 250) / 640));
+  const save = (next: Page) => hub.update({ pages: hub.settings.pages.map((p) => (p.id === id ? next : p)) });
+  const n = pages.findIndex((p) => p.id === id);
+  const move = (by: number) => { const j = n + by; if (j < 0 || j >= pages.length) return; const order = [...pages]; [order[n], order[j]] = [order[j], order[n]]; hub.update({ pages: [...order, ...all.filter((p) => p.id === WORKOUT_FIELDS)] }); };
+  if (sheet === 'layout') return <Builder back={() => setSheet('none')} from={page} make={(blocks) => { save({ ...page, blocks, spare: undefined }); setSheet('none'); }} />;
+  const k = Math.max(0.5, Math.min(0.86, (window.innerHeight - 230) / 700));
+  const pick = (b: string) => { if (page.blocks.find((x) => x.id === b)?.kind === 'field') setChoosing(b); };
   return (
-    <div class="screen editing">
-      <Header title="Edit page" onBack={back} right={<button class="btn small go" onClick={back}>Done</button>} />
-      <div class="pair">
-        <button class="card tap edit-top" onClick={() => setPicking(true)}><Thumb blocks={page.blocks} /><span><span class="cap"><span>Layout</span></span><b>{current?.name ?? 'Your own'} ›</b></span></button>
-        <label class="card edit-top"><span class="grow"><span class="cap"><span>Name</span></span><input class="bare" value={page.name} maxLength={24} aria-label="Page name" onInput={(e) => save({ ...page, name: (e.target as HTMLInputElement).value })} /></span></label>
+    <div class="screen still editing2">
+      <Header title={`${n + 1} · ${page.name}`} onBack={back} right={<button class="btn small go" onClick={back}>Done</button>} />
+      {page.hidden ? <button class="ep-hidden" onClick={() => save({ ...page, hidden: false })}>Hidden on rides · tap to show it again</button> : null}
+      <div class="ep-stage" style={{ width: `${393 * k}px`, height: `${700 * k}px` }}>
+        <div class="rail-in" style={{ transform: `scale(${k})`, width: '393px', height: '700px' }}><PageView page={page} live={sampleLive()} settings={hub.settings} recent={sampleRecent()} track={[]} still chart={sampleChart()} onTap={pick} onHold={pick} /></div>
       </div>
-      <p class="hint centre">Press and hold any field to change it</p>
-      <div class="edit-stage" style={{ width: `${366 * k}px`, height: `${640 * k}px` }}>
-        <div class="rail-in" style={{ transform: `scale(${k})` }}><PageView page={page} live={sampleLive()} settings={hub.settings} recent={sampleRecent()} track={[]} still chart={sampleChart()} onHold={(b) => { if (page.blocks.find((x) => x.id === b)?.kind === 'field') setChoosing(b); }} /></div>
+      <div class="ep-acts">
+        <button onClick={() => setSheet('layout')}>Layout</button>
+        <button onClick={() => setSheet('rename')}>Rename</button>
+        <button onClick={() => setSheet('move')}>Move</button>
+        <button class="danger" disabled={pages.length <= 1} onClick={() => setSheet('delete')}>Delete</button>
       </div>
       {choosing ? <FieldChooser pageId={page.id} blockId={choosing} close={() => setChoosing(undefined)} /> : null}
-      {picking ? (
-        <div class="sheet-back" onClick={() => setPicking(false)}><div class="sheet tall" onClick={(e) => e.stopPropagation()}>
-          <div class="ch-head"><h2>Pick a layout for “{page.name}”</h2><button class="btn small" onClick={() => setPicking(false)}>Cancel</button></div>
-          <p>Your fields move into the new layout in the order they are in now. Empty places are filled for you, and dropped fields come back if you change back.</p>
-          <div class="templates three">
-            {LAYOUTS.map((l) => <button class={`card tap tpl${l.id === current?.id ? ' on' : ''}`} onClick={() => { save(applyLayout(page, l, looksOf)); setPicking(false); }}><Thumb blocks={applyLayout({ id: '', name: '', blocks: [] }, l, () => ['number'], true).blocks} empty /><div class="strong">{l.name}</div><div class="mute">{effect(l)}</div></button>)}
-          </div>
+      {sheet === 'rename' ? (
+        <div class="sheet-back" onClick={() => setSheet('none')}><div class="sheet" onClick={(e) => e.stopPropagation()}>
+          <h2>Name this page</h2>
+          <input class="field big" value={page.name} maxLength={24} aria-label="Page name" autofocus onInput={(e) => save({ ...page, name: (e.target as HTMLInputElement).value })} onKeyDown={(e) => { if (e.key === 'Enter') setSheet('none'); }} />
+          <button class="btn go" onClick={() => setSheet('none')}>Done</button>
+        </div></div>
+      ) : null}
+      {sheet === 'move' ? (
+        <div class="sheet-back" onClick={() => setSheet('none')}><div class="sheet" onClick={(e) => e.stopPropagation()}>
+          <h2>Move “{page.name}”</h2><p>It is page {n + 1} of {pages.length} in riding order.</p>
+          <div class="pair"><button class="btn big" disabled={n === 0} onClick={() => move(-1)}>‹ Earlier</button><button class="btn big" disabled={n === pages.length - 1} onClick={() => move(1)}>Later ›</button></div>
+          <button class="btn" onClick={() => setSheet('none')}>Done</button>
+        </div></div>
+      ) : null}
+      {sheet === 'delete' ? (
+        <div class="sheet-back" onClick={() => setSheet('none')}><div class="sheet" onClick={(e) => e.stopPropagation()}>
+          <h2>Delete “{page.name}”?</h2><p>The page is removed from this profile. Hiding it keeps it here, off your rides.</p>
+          <button class="btn danger-fill" onClick={() => { hub.update({ pages: hub.settings.pages.filter((p) => p.id !== id) }); back(); }}>Delete it</button>
+          {page.hidden ? null : <button class="btn" onClick={() => { save({ ...page, hidden: true }); setSheet('none'); }}>Hide it on rides instead</button>}
+          <button class="btn" onClick={() => setSheet('none')}>Keep it</button>
         </div></div>
       ) : null}
     </div>
@@ -427,25 +439,53 @@ export function Profiles({ back }: { back: () => void }) {
 
 // ── Settings ────────────────────────────────────────────────────────────────
 
-const THEMES: Array<[Theme | 'auto', string, string]> = [['auto', 'Auto', 'Daylight by day, Night after dark'], ['night', 'Antogo Night', 'Bright blue'], ['day', 'Daylight', 'White, for direct sun'], ['black', 'Black', 'Deepest contrast'], ['red', 'Red night', 'For real darkness; kind to night vision']];
+const LOOKS5: Array<[Theme | 'auto', string]> = [['auto', 'Auto'], ['night', 'Night'], ['day', 'Day'], ['black', 'Black'], ['red', 'Red']];
+/** A switch row: its name, a line of what it does, and the switch. */
+function Switch({ name, sub, on, set }: { name: string; sub?: string; on: boolean; set: (v: boolean) => void }) {
+  return (
+    <button class="st-row sw-row" role="switch" aria-checked={on} onClick={() => set(!on)}>
+      <span class="grow"><b>{name}</b>{sub ? <small>{sub}</small> : null}</span><i class={`sw2${on ? ' on' : ''}`} aria-hidden="true" />
+    </button>
+  );
+}
 
-const FINISHES: Array<[Finish, string, string]> = [['flat', 'Flat', 'Plain lines'], ['glow', 'Glow', 'The live part lit'], ['depth', 'Depth', 'Bevelled, with shadow']];
-const DIMS: Array<[0 | 15 | 30 | 60, string]> = [[0, 'Never'], [15, '15 s'], [30, '30 s'], [60, '1 min']];
+export type Part = 'settings' | 'profile' | 'sound' | 'antogo';
+const PART_TITLE: Record<Part, string> = { settings: 'Settings', profile: 'My profile', sound: 'Sound', antogo: 'Antogo' };
 
-export type Part = 'settings' | 'profile' | 'screen' | 'sound';
-const PART_TITLE: Record<Part, string> = { settings: 'Settings', profile: 'My profile', screen: 'Screen', sound: 'Sound' };
-
-/** The Menu's pages: Settings, My profile, Screen and Sound, each its own part of the rider's settings. */
+/**
+ * Settings (board 191): one screen, no tabs, nothing to scroll. Units, pause when I stop, the look, Sound, the Lap and
+ * Pause buttons, Antogo, and the wheel (only with a wheel sensor connected). Everything decided once (5 Dec) is gone.
+ * My profile, Sound (board 156) and Antogo are their own screens, one tap away.
+ */
 export function SettingsScreen({ back, setup, part = 'settings' }: { back: () => void; setup: () => void; part?: Part }) {
   useHub();
+  const [sub, setSub] = useState<Part | undefined>();
   const s = hub.settings;
+  const shown = sub ?? part;
   const num = (label: string, value: number, unit: string, set: (v: number) => void, min: number, max: number, help?: string) => <NumberField label={label} value={value} unit={unit} set={set} min={min} max={max} help={help} />;
   const lb = s.units === 'imperial';
-  const two = (on: boolean, set: (v: boolean) => void, yes: string, no: string, yesHint?: string, noHint?: string) => <div class="choice">{[true, false].map((v) => <button class={on === v ? 'on' : ''} onClick={() => set(v)}><b>{v ? yes : no}</b>{(v ? yesHint : noHint) ? <small>{v ? yesHint : noHint}</small> : null}</button>)}</div>;
+  const leave = sub && part === 'settings' ? () => setSub(undefined) : back;
+  const wheel = hub.sensors().some((d) => d.connected && d.kinds.includes('speed'));
+  const lookOn = (t: Theme | 'auto') => (t === 'auto' ? s.autoLook : !s.autoLook && s.theme === t);
+  if (shown === 'settings') {
+    return (
+      <div class="screen still">
+        <Header title="Settings" onBack={back} />
+        <div class="st-row"><b class="grow">Units</b><div class="seg2">{(['imperial', 'metric'] as Units[]).map((u) => <button class={s.units === u ? 'on' : ''} disabled={s.numbers === 'cycling'} onClick={() => hub.update({ units: u })}>{u === 'imperial' ? 'Miles' : 'Km'}</button>)}</div></div>
+        <Switch name="Pause when I stop" sub="The timer stops at a stop and starts as you ride off" on={s.autoPause} set={(v) => hub.update({ autoPause: v })} />
+        <div class="st-row col"><b>Colors</b><div class="seg2 five">{LOOKS5.map(([t, name]) => <button class={lookOn(t) ? 'on' : ''} onClick={() => hub.chooseLook(t)}>{name}</button>)}</div></div>
+        <Switch name="Lap and Pause buttons" sub="On every ride page, beside the page dots" on={s.lapPauseButtons !== false} set={(v) => hub.update({ lapPauseButtons: v })} />
+        <button class="st-row" onClick={() => setSub('sound')}><b class="grow">Sound</b><span class="st-val">{s.soundOff ? 'All off' : 'Voice and tones'} ›</span></button>
+        <button class="st-row" onClick={() => setSub('antogo')}><b class="grow">Antogo</b><span class="st-val">{s.folder ? 'Folder connected' : 'Not connected'} ›</span></button>
+        {wheel ? <div class="st-row col"><b>Wheel</b>{num('Wheel circumference', s.wheelMm, 'mm', (v) => hub.update({ wheelMm: Math.round(v) }), 1000, 2600, 'A 700 × 25c road tire is about 2105 mm; 700 × 28c about 2136.')}</div> : null}
+        {s.numbers === 'cycling' ? <p class="mute">Units come from Antogo while your numbers do.</p> : null}
+      </div>
+    );
+  }
   return (
-    <div class="screen scroll">
-      <Header title={PART_TITLE[part]} onBack={back} />
-      {part === 'profile' ? <>
+    <div class={`screen ${shown === 'sound' ? 'still' : 'scroll still'}`}>
+      <Header title={PART_TITLE[shown]} onBack={leave} />
+      {shown === 'profile' ? <>
         {s.folder ? <div class="seg">{(['cycling', 'hand'] as const).map((v) => <button class={s.numbers === v ? 'on' : ''} onClick={() => hub.useNumbers(v)}>{v === 'cycling' ? 'From Antogo' : 'Set here'}</button>)}</div> : null}
         {s.numbers === 'cycling' ? <div class="card"><div class="cap"><span>From Antogo</span></div><div class="mute">FTP {s.ftp} W · maximum heart rate {s.maxHr} bpm · weight {(lb ? s.weightKg * 2.20462 : s.weightKg).toFixed(1)} {lb ? 'lb' : 'kg'}{s.age ? ` · age ${s.age}` : ''}. Your zones are the ones Antogo uses. Change them in the Antogo app, or choose "Set here" to use numbers of your own on this phone.</div></div> : <>
           {num('FTP', s.ftp, 'W', (v) => hub.update({ ftp: Math.round(v) }), 50, 600, 'Sets your power zones and their colours.')}
@@ -455,62 +495,32 @@ export function SettingsScreen({ back, setup, part = 'settings' }: { back: () =>
           {num('Age', s.age ?? 40, 'years', (v) => hub.update({ age: Math.round(v) }), 12, 99)}
         </>}
       </> : null}
-      {part === 'settings' ? <>
-        <div class="cap pad"><span>Units</span></div>
-        <div class="choice">{(['imperial', 'metric'] as Units[]).map((u) => <button class={s.units === u ? 'on' : ''} disabled={s.numbers === 'cycling'} onClick={() => hub.update({ units: u })}>{u === 'imperial' ? 'Miles and feet' : 'Kilometres and metres'}</button>)}</div>
-        {s.numbers === 'cycling' ? <p class="hint">Units come from Antogo while your numbers do.</p> : null}
-        <div class="cap pad"><span>Riding</span></div>
-        {two(s.autoPause, (v) => hub.update({ autoPause: v }), 'Stop the timer when I stop', 'Timer runs until I pause')}
-        {num('Wheel circumference', s.wheelMm, 'mm', (v) => hub.update({ wheelMm: Math.round(v) }), 1000, 2600, 'Only used with a wheel speed sensor. A 700 × 25c road tyre is about 2105 mm.')}
-        <div class="cap pad"><span>Workouts</span></div>
-        <label class="field"><span>How steps start</span><div class="seg">{([['clock', 'On the clock'], ['hard', 'Hard steps wait'], ['every', 'Every step waits']] as const).map(([v, name]) => <button class={s.stepStart === v ? 'on' : ''} onClick={() => hub.update({ stepStart: v })}>{name}</button>)}</div></label>
-        <label class="field"><span>A loaded workout begins</span><div class="seg">{([['start', 'At Start'], ['lap', 'At my first Lap']] as const).map(([v, name]) => <button class={(s.workoutAt ?? 'start') === v ? 'on' : ''} onClick={() => hub.update({ workoutAt: v })}>{name}</button>)}</div><small>"At my first Lap" lets you ride out of town before the intervals begin.</small></label>
-        <label class="field"><span>Today’s suggestion on Home</span>{two(s.suggest !== false, (v) => hub.update({ suggest: v }), 'Show it', 'Leave it off', 'When nothing is planned today')}</label>
-        <div class="cap pad"><span>Rides kept on this phone</span></div>
-        <label class="field"><span>Second-by-second detail</span><div class="seg">{([[3, '3 months'], [12, '1 year'], [0, 'Always']] as const).map(([v, name]) => <button class={(s.detailMonths ?? 12) === v ? 'on' : ''} onClick={() => hub.update({ detailMonths: v })}>{name}</button>)}</div><small>A summary of every ride is kept for good. The detail (map, chart, every second) of an older ride is cleared from the phone only once the ride is safely in your Antogo folder; never without a folder.</small></label>
-        <div class="cap pad"><span>Antogo</span></div>
+      {shown === 'sound' ? <>
+        <Switch name="All sound" sub="Every tone and voice on a ride" on={!s.soundOff} set={(v) => hub.update({ soundOff: !v })} />
+        <Switch name="Workout tones" sub="Ticks before a step ends; a note as the next begins" on={s.workoutSound !== false} set={(v) => hub.update({ workoutSound: v })} />
+        <Switch name="Route voice" sub="Turns, the way to the start, off and back on" on={s.routeVoice !== false} set={(v) => hub.update({ routeVoice: v })} />
+        <Switch name="Route tones" sub="A tone before each turn" on={s.routeTones !== false} set={(v) => hub.update({ routeTones: v })} />
+        <Switch name="Climbs called" sub="Before each climb: its length and grade" on={s.climbAlert !== false} set={(v) => hub.update({ climbAlert: v })} />
+        <Switch name="Radar tones" sub="As a car comes, closes and passes" on={s.radarSound} set={(v) => hub.update({ radarSound: v })} />
+        <Switch name="Radar voice" sub={'"Car behind, six seconds"'} on={!!s.radarVoice} set={(v) => hub.update({ radarVoice: v })} />
+        <Switch name="Rain called" sub="Once, when rain is near" on={s.rainAlert !== false} set={(v) => hub.update({ rainAlert: v })} />
+      </> : null}
+      {shown === 'antogo' ? <>
         <FolderCard />
         {s.folder ? (
           <div class="card">
             <div class="strong">Your setup</div>
-            <div class="mute">Pages, ride profiles, light sets, sounds, screen choices and Di2 buttons are saved in your Antogo folder{hub.setupSavedAt ? `, last on ${new Date(hub.setupSavedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} at ${new Date(hub.setupSavedAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).toLowerCase()}` : ''}, so a new phone can take them. Your numbers come from Antogo or are set by hand, and sensors are added on each phone.</div>
-            {hub.otherSetups.map((f) => <button class="btn" onClick={() => { if (confirm(`Replace this phone's pages, profiles and choices with those saved by ${f.deviceName}?`)) hub.restoreSetup(f); }}>Use the setup from {f.deviceName}{f.savedAt ? ` (${new Date(f.savedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })})` : ''}</button>)}
+            <div class="mute">Pages, ride profiles, light sets, sounds and Di2 buttons are saved in your Antogo folder{hub.setupSavedAt ? `, last on ${new Date(hub.setupSavedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : ''}. A new phone with the same folder can take them in one tap.</div>
+            {hub.otherSetups.map((f) => <button class="btn" onClick={() => { if (confirm(`Replace this phone's pages, profiles and choices with those saved by ${f.deviceName}?`)) hub.restoreSetup(f); }}>Use the setup from {f.deviceName}</button>)}
           </div>
         ) : null}
+        <div class="card">
+          <div class="strong">Rides kept on this phone</div>
+          <div class="seg2">{([[3, '3 months'], [12, '1 year'], [0, 'Always']] as const).map(([v, name]) => <button class={(s.detailMonths ?? 12) === v ? 'on' : ''} onClick={() => hub.update({ detailMonths: v })}>{name}</button>)}</div>
+          <div class="mute">How long each ride's second-by-second detail is kept. A summary of every ride is kept for good.</div>
+        </div>
         <button class="btn" onClick={setup}>Show the welcome and setup again</button>
-        <p class="hint">Antogo Cockpit · test build · {__BUILD__.slice(0, 10)}</p>
-      </> : null}
-      {part === 'screen' ? <>
-        <div class="cap pad"><span>Brightness while riding</span></div>
-        {two(s.brightness == null, (v) => hub.update({ brightness: v ? undefined : 0.8 }), 'Auto', 'Hold it at a level', 'Left to the iPhone', s.brightness != null ? `${Math.round(s.brightness * 100)}%` : undefined)}
-        {s.brightness != null ? <label class="bright"><span class="sun small" /><input type="range" min="0.05" max="1" step="0.01" aria-label="Screen brightness" value={s.brightness} onInput={(e) => hub.update({ brightness: Number((e.target as HTMLInputElement).value) })} /><span class="sun" /></label> : null}
-        <div class="cap pad"><span>Colours</span></div>
-        <div class="choice">{THEMES.map(([t, name, hint]) => <button class={(t === 'auto' ? s.autoLook : !s.autoLook && s.theme === t) ? 'on' : ''} onClick={() => hub.chooseLook(t)}><b>{name}</b><small>{hint}</small></button>)}</div>
-        <div class="cap pad"><span>Dials and gauges</span></div>
-        <div class="choice three">{FINISHES.map(([f, name, hint]) => <button class={s.finish === f ? 'on' : ''} onClick={() => hub.update({ finish: f })}><b>{name}</b><small>{hint}</small></button>)}</div>
-        <div class="cap pad"><span>Staying awake</span></div>
-        {two(s.keepAwake, (v) => hub.update({ keepAwake: v }), 'Keep the screen on', 'Let the iPhone lock', 'For the whole ride', 'The ride still records')}
-        <label class="field"><span>Dim when not touched for</span><div class="seg">{DIMS.map(([v, name]) => <button class={s.dimAfter === v ? 'on' : ''} onClick={() => hub.update({ dimAfter: v })}>{name}</button>)}</div><small>A touch anywhere brightens it again.</small></label>
-        <label class="field"><span>Battery saver</span><div class="seg">{(['off', 'on', 'auto'] as const).map((v) => <button class={s.saver === v ? 'on' : ''} onClick={() => hub.update({ saver: v })}>{v === 'off' ? 'Off' : v === 'on' ? 'On' : 'Below 30%'}</button>)}</div><small>Black colours, the screen dimmed after 15 seconds, and the map moved less often. Recording and sensors are unchanged.</small></label>
-        <div class="cap pad"><span>Climbs</span></div>
-        <label class="field"><span>Which climbs count</span><div class="seg">{([['all', 'All'], ['medium', 'Medium and up'], ['big', 'Big only']] as const).map(([v, name]) => <button class={(s.climbCount ?? 'medium') === v ? 'on' : ''} onClick={() => hub.update({ climbCount: v })}>{name}</button>)}</div><small>On rolling roads, All can mean a climb every few minutes. Medium is about half a mile at 5%, or steeper and shorter; Big about a mile at 5%.</small></label>
-        <label class="field"><span>When a climb comes</span><div class="seg">{([['drawer', 'Show the drawer'], ['page', 'Open the Climb page'], ['off', 'Nothing']] as const).map(([v, name]) => <button class={(s.climbShow ?? 'drawer') === v ? 'on' : ''} onClick={() => hub.update({ climbShow: v })}>{name}</button>)}</div><small>The drawer comes over the page you are on. The Climb page comes forward and goes back at the top; it needs a Climb page in the profile. Neither interrupts radar, a turn being called, or a workout's hard step.</small></label>
-      </> : null}
-      {part === 'sound' ? <>
-        <div class="cap pad"><span>Workout</span></div>
-        {two(s.workoutSound !== false, (v) => hub.update({ workoutSound: v }), 'Tones on', 'Tones off', 'Three ticks before a step ends; a note as the next begins')}
-        <div class="cap pad"><span>Route</span></div>
-        {two(s.routeVoice !== false, (v) => hub.update({ routeVoice: v }), 'Voice on', 'Voice off', 'Turns as they come (“In 600 feet, right onto Snickersville Turnpike”), the way to the start, off and back on the route')}
-        {two(s.routeTones !== false, (v) => hub.update({ routeTones: v }), 'Tones on', 'Tones off', 'A tone before each turn, and two at the turn')}
-        {two(s.climbAlert !== false, (v) => hub.update({ climbAlert: v }), 'Climbs called', 'Climbs not called', 'Before each named climb: its length and gradient')}
-        <div class="cap pad"><span>Weather</span></div>
-        {two(s.rainAlert !== false, (v) => hub.update({ rainAlert: v }), 'Rain called', 'Rain not called', 'Once, when rain is first expected within 15 minutes: a tone, the words, and the alert strip')}
-        <div class="cap pad"><span>Radar</span></div>
-        {two(s.radarSound, (v) => hub.update({ radarSound: v }), 'Tones on', 'Tones off', 'A soft tone when a vehicle is spotted, a firmer one as it closes, a rising one when the road is clear')}
-        {two(!!s.radarVoice, (v) => hub.update({ radarVoice: v }), 'Voice on', 'Voice off', 'As a vehicle closes: “Car behind, six seconds”')}
-        <div class="cap pad"><span>How radar shows</span></div>
-        {two(s.radarLook !== 'color', (v) => hub.update({ radarLook: v ? 'fuse' : 'color' }), 'The countdown and the fuse', 'Color only', 'The page warms; the top line shows the seconds and a fuse burning down toward now', 'The page warms and the tones sound; the top line stays as it is')}
-        <p class="hint">The radar field and the radar page are still there to add to any profile, as extras.</p>
+        <p class="mute">Antogo Cockpit · test build · {__BUILD__.slice(0, 10)}</p>
       </> : null}
     </div>
   );
@@ -518,129 +528,146 @@ export function SettingsScreen({ back, setup, part = 'settings' }: { back: () =>
 
 // ── Help ────────────────────────────────────────────────────────────────────
 
-const HELP: Array<[string, string[]]> = [
-  ['Before your first ride', [
-    'The setup on first open asks for your FTP and maximum heart rate. They set your zones, and the zones set the colours you see while riding. Change them at any time in Settings, where the setup can also be run again.',
-    'Open Sensors, wake your sensors (turn the cranks, put the strap on) and press Search. Add each one once; after that they connect by themselves.',
-    'A ride works with no sensors at all: the phone gives speed, distance, climbing and the map.',
+/**
+ * Help (5 Dec, rewritten): organized for a rider who has never seen the app, in plain English. A list of topics; each
+ * opens on its own page. Both may scroll.
+ */
+const HELP: Array<[string, string, string[]]> = [
+  ['Getting started', 'What Cockpit is, and the first few minutes', [
+    'Antogo Cockpit turns your iPhone into a bike computer. Mount the phone on your handlebars, and it shows your speed, distance, time and climbing from the phone itself, and your power, heart rate and cadence from any Bluetooth sensors you add.',
+    'The first time you open it, Cockpit asks for your FTP (the power you can hold for about an hour) and your maximum heart rate. These set your training zones, and the zones set the colors you see. If you do not know them, the starting values are fine; change them any time in Menu, then My profile.',
+    'To add a sensor, open Menu, then Sensors, then "+ Add a device". Wake the sensor first: turn the cranks for a power meter, put on a heart-rate strap. Tap Add. Once added, a sensor connects by itself whenever it is switched on and near.',
+    'You can ride with no sensors at all. The phone alone gives speed, distance, time, climbing and the map.',
+    'To try everything without going outside, open Menu, then Practice ride. It uses pretend sensors, a pretend radar and pretend lights, and nothing is saved.',
   ]],
-  ['Home', [
-    'The orange Ride bar at the foot of Home takes you into the ride screens of the profile it names, ready to start. Swipe the bar sideways to choose another profile; the dots show how many you have.',
-    'Under the scene is today: the ride Antogo has planned for today, or, with nothing planned, a suggestion. A suggestion comes from Antogo\'s own read of the day when the folder has one; otherwise from Cockpit\'s, which looks at the week either side on the calendar and your recent rides. Its reason is always shown. Swipe it sideways for a workout on your phone that fits. A suggestion is never put on Antogo\'s calendar. It can be turned off under Menu, Settings.',
-    'Routes, Workouts and Activities open your lists. Menu holds Settings, My profile, Sensors, Lights, Sound, Screen, Ride profiles, and Help.',
+  ['Home', 'The first screen you see', [
+    'At the top is a picture of the day where you are: the sky, the weather and the time of day, with a line about today.',
+    'Below it is today\'s ride: what Antogo has planned for you today, or, if nothing is planned, a suggestion with its reason. Tap it to see the workout and start it.',
+    'The weather card shows the next hours. Tap it for the full forecast.',
+    'Routes, Workouts and Activities open your lists.',
+    'The orange Ride bar takes you to your ride pages, ready to start. It names the ride profile you will ride with; swipe the bar sideways to choose another. Menu, under the Ride bar, holds everything else.',
   ]],
-  ['Following a route', [
-    'Choose a route (Routes on Home, or Route in the swipe-down menu) and ride. Antogo Cockpit calls each turn about 200 metres (600 feet) ahead and again at the turn, naming the road when the route file does, and calls each named climb before it begins.',
-    'Starting away from the route: an arrow and distance point to the start as the crow flies, on every page, and a dashed line on the map. Tap the arrow for road directions in Apple Maps; the ride keeps recording. When you reach the start, or ride onto the route anywhere along it, Cockpit says so and follows from there.',
-    'Leaving the route: "Off route", and an arrow back to the nearest point of it, then "Back on route" when you rejoin.',
-    'Voice, tones and climb calls can each be turned off under Menu, Sound.',
+  ['Starting a ride', 'From the Ride bar to the first pedal stroke', [
+    'Tap the Ride bar. Your ride pages appear with live readings, but nothing is recorded yet.',
+    'Swipe up for More, to choose a workout or a route or to check your sensors before you go.',
+    'Tap Start when you are ready. The timer starts and the ride is recorded from then on.',
+    'If you chose a workout, its page comes first and it begins as the ride starts.',
   ]],
-  ['Practice ride', [
-    'Menu, Practice ride (or the link under Start): pretend power, heart rate, cadence, speed and radar, so every page and the radar can be seen working. Nothing from it is saved.',
-    'With a route chosen, the practice rider starts about 600 metres from its start, rides to it, and follows the route, so the guidance can be seen and heard too.',
+  ['Your ride pages', 'Swiping, and what each page shows', [
+    'A ride profile is a set of pages. Swipe left and right to move between them; the dots at the bottom show which page you are on.',
+    'Across the top are the ride\'s time (time moving) and the time of day. They stay there on every page.',
+    'Each box on a page is a field: its name and units at the top, the number below. A power field shows your zone in color down its left edge, and a full-width one shows the zone\'s name and the last minute of power.',
+    'Every dial and bar starts at zero and reaches a little past your own best. If you go past the top, the scale grows at once, so a needle never sticks at the end.',
   ]],
-  ['Music', [
-    'Apple Music only. Add the Music page to a ride profile (Ride profiles, a profile, Add a page, Music). It is a page like any other: swipe to it during a ride.',
-    'It shows the song playing in the Music app in large type, with back, play or pause, forward, and a wide volume bar: slide along it.',
-    'Apple tells other apps only the song playing. Choose a playlist in Antogo Cockpit and the next songs show as well.',
+  ['Lap and Pause', 'The two buttons, and the two double-taps', [
+    'At the bottom of every ride page are LAP (left) and PAUSE (right). Tap them once. A finger that slides is a swipe, not a tap, so you will not press one by mistake while swiping.',
+    'You can also use your fingers anywhere on the page: double-tap with one finger to pause or resume, and double-tap with two fingers to mark a lap. An easy way to remember it: one finger pauses, two fingers lap. Double-taps do not count on the map or the music buttons.',
+    'When you mark a lap, a strip shows the lap\'s time, power and distance for a few seconds, with Undo in case it was a mistake.',
+    'When paused, a yellow PAUSED strip appears, the timer turns amber, and the buttons become HOLD TO END and RESUME. The ride starts again by itself as soon as you ride off, so a pause by mistake costs nothing.',
+    'Press and hold on a field still changes what it shows, paused or not.',
   ]],
-  ['Di2 buttons (trial)', [
-    'Shimano 12-speed Di2, and 11-speed Di2 with the EW-WU111 wireless unit. Only buttons set to a D-Fly channel in Shimano\'s E-Tube app reach the phone; shifting is never touched.',
-    'Set up: in E-Tube Project Cyclist, Customize, Switch function settings, give spare buttons D-Fly channels, save, then close E-Tube. Press a shifter button to wake the bike, and add it under Menu, Sensors.',
-    'Each channel can do one job for a press, a hold, and a double press: next or previous page, play or pause, next or previous song, or lap. Under Menu, Sensors, the Di2 card shows each press as the phone hears it.',
+  ['The two menus', 'Swipe down and swipe up', [
+    'Swipe down from the middle of the screen for the things about your phone and bike: screen brightness, your lights, Sound (every sound on or off at once) and Lock (so rain or a glove cannot press anything; hold to unlock).',
+    'Swipe up from the middle of the screen for the ride itself: End ride (hold it for a second and a half) and More. During a workout, Easier, Skip step and Harder are there too.',
+    'More holds what needs a moment\'s attention: Pages, Workout, Route, Sensors and Settings. These are best used when stopped.',
+    'Swipes begin in the middle of the screen, so the edges stay the iPhone\'s own.',
   ]],
-  ['Weather', [
-    'The scene on Home follows the time of day and the weather where you are, with tonight\'s moon in its phase on a clear night. The colors stay bright at every hour and in every weather, and the scene is always quietly alive: clouds move with the real wind, and the sun and moon sit where they are in the sky. Reduce Motion, in the iPhone\'s settings, stills it. The line under the greeting is Antogo\'s read of your day when Antogo has one; otherwise today\'s planned ride, a word from the forecast, or your own week of rides. What the sky is doing now is at the top of the Weather tile.',
-    'The Weather tile shows the next hours; swipe it for the next days. Tap it for the weather page: now, hour by hour with the chance of rain and the wind, and day by day.',
-    'The forecast comes from Apple\'s weather service, asked a few times an hour at most (every 10 minutes during a ride). With no connection, the last forecast is shown with its time.',
-    'Weather fields: choose them under Weather when you press and hold a field, or add the ready-made Weather page.',
-    'Wind: the white pointer in the middle is you, always riding up the screen; the arrow is the wind blowing at you. It says Headwind, Crosswind or Tailwind, and the color agrees: orange, yellow, green. It needs you moving to know which way you face, and holds the last direction while you stop.',
-    'The wind is the forecast for the area, hour by hour. It does not know about trees, hills or buildings sheltering you, so the wind you feel can be less, or gustier.',
-    'Weather ahead: rain or storms coming. Where Apple offers a minute-by-minute forecast (the US, the UK, Ireland, Australia and Japan when this was written) it says "Rain in 12 min"; elsewhere it uses the hourly forecast ("Rain likely this hour"). Storms are only ever from the hourly forecast.',
-    'On a route it also checks the forecast at the points you should reach in about 15 and 35 minutes, and adds how far ahead the rain is.',
-    'When rain is first expected within 15 minutes, a tone sounds, the words are spoken once and the alert strip shows it. Turn it off in Settings, Sound.',
+  ['Changing a page', 'Fields, pages, and building your own', [
+    'On a ride, press and hold any field to choose what it shows. Pick a group across the top (Power, Heart, Speed and so on), then tap a measure. "Show as" lets some fields show as a dial or bar instead of a number.',
+    'To change whole pages, open Menu, then Ride profiles. You see each page with its fields named. Tap one to open it: tap any field to change it, and use Layout, Rename, Move and Delete along the bottom.',
+    '"+ Add a page" offers eleven ready-made pages. Tap one to add it; every field on it can be changed afterward.',
+    'Blank lets you build your own: choose how many fields (1 to 12), then how they are arranged, and whether a map or the ride chart goes on top. Then tap each empty place to choose its field.',
+    'More fields mean smaller numbers. Up to six stay large; at ten to twelve they are about half the size.',
+    'A ride profile is a set of pages for one kind of ride (road, gravel, indoors). Make, copy and rename profiles with the Profiles button.',
   ]],
-  ['Climbs', [
-    'The Climb page: add it to a profile from the ready-made pages (Climb). It draws the climb you are on, colored by steepness: green under 3%, yellow 3 to 6, orange 6 to 9, red 9 to 12 and purple 12 and up. The part you have ridden turns grey, you are the white dot, the steepest stretch still to come is marked with its gradient, and the flag is the top. Below are the distance to the top, the climbing left, the gradient now and just ahead, and your effort.',
-    'On a route, every number comes from the route\'s own heights, so the gradient now always agrees with the colors. Before a climb, the page shows the next one and how far it is.',
-    'With no route, Cockpit notices a climb once the road has risen about 25 feet over 200 yards, so a bridge or an overpass does not count. The page then shows the road so far, how much you have climbed and for how long. Without a route the top is not known, so there is no flag.',
-    'The drawer: about 250 yards before a climb, with the spoken call, a drawer comes up over the page you are on, showing the climb and its steepest point. After ten seconds it shrinks to a small one with the distance to the top and the gradient now. A tap or a swipe puts it away for that climb; swipe across to the Climb page if you want it. Radar, a turn being called and a workout\'s own page come first.',
-    'At the top, what the climb took shows for 20 seconds: the time, your average power and how fast you climbed. Each climb\'s result is kept with the ride and listed on its page.',
-    'Which climbs count, and whether the drawer shows, the Climb page comes forward or nothing happens, are under Menu, Screen. Colors in Red night are steps of brightness; the numbers say it all.',
-    'A route\'s own page lists its climbs before you ride, numbered on its profile.',
+  ['Workouts', 'Following a workout on the road', [
+    'Workouts come from Antogo (planned for a day, or sent to the phone), or from a workout file. Open Workouts on Home to see them, and tap one to ride it.',
+    'During the workout its page comes first. At the top is the step and its time left, with a ring that empties.',
+    'The big number is your power now (smoothed over 3 seconds). The target is written beside "Target". Below, the bar shows the target range in white, your power now as a thin mark, and "Step so far" as a solid marker.',
+    '"Step so far" is your average for the step\'s first 30 seconds, and then your weighted power, which counts hard surges as your body feels them.',
+    'The tile\'s color says how the step is going, judged by the step so far, not by the moment: green inside the range; light green just outside; then amber, orange and red as it drifts further away.',
+    'Swipe up for Easier and Harder (the whole workout, 1% at a time) and Skip step.',
+    'On your other pages, a one-line strip shows the step, its target and its time left.',
+    'If you do not want to finish a workout, end the ride and start a free one.',
   ]],
-  ['Alerts during a ride', [
-    'One strip, under the top line, for everything worth a glance: a sensor lost, a sensor battery low, weak GPS, and rain coming. Amber means look when you can.',
-    'When several are waiting, the strip shows the most important and counts the rest. Tap it to see them all, and tap one to clear it. They also clear themselves when the cause is gone.',
-    'A car behind takes the whole page as before, and the strip steps aside until the road is clear. Off route keeps its own band, with the arrow back to the route.',
+  ['Climbs', 'The climb drawer and the climb page', [
+    'Cockpit knows a climb when it sees one: about half a mile at 5%, or steeper and shorter. With a route, it knows the climbs ahead of time.',
+    'As a climb comes, a drawer rises from the bottom of the page with the climb\'s shape, colored by how steep each part is, and its length and grade. Tap or swipe it away.',
+    'The Climb page (add it from Add a page) shows the climb in full, with you on it, the distance and climbing left, and the grade now.',
   ]],
-  ['Looks', [
-    'Auto: Daylight from sunrise to sunset, Antogo Night after dark, from where you are. Choosing a look yourself turns Auto off. It never changes while a car is behind.',
-    'Antogo Night is a bright blue, Daylight white for direct sun, Black the deepest contrast.',
-    'Red night is deep red on black, for riding in real darkness: red light spares your night vision. Nothing on it is white or blue. Zones are told by their number, since every zone is a red, and a car behind shows as a red band (filled when it is closing) and a pulsing edge round the screen.',
+  ['Routes and turns', 'Following a route', [
+    'Add a route from a GPX or FIT file (from Strava, Ride with GPS, Komoot, Garmin and others): open the file on your phone and choose Antogo Cockpit, or tap Add in Routes.',
+    'Choose a route before you start. Cockpit points the way to the start, then calls each turn with a tone and, if you like, a voice.',
+    'On a page with no map, a band above the buttons shows the next turn, how far, and which road.',
+    'If you leave the route, Cockpit points the way back. For road directions to the start or back to the route, tap the band and choose Apple Maps.',
   ]],
-  ['Starting a ride', [
-    'Tap Ride on Home. Your ride pages appear with live numbers; nothing is recorded until you press Start. Leave goes back to Home.',
-    'Before Start, swipe down for Status (GPS, each sensor, lights, the Antogo folder and the battery, each green, yellow or red), and for Workout and Route, to choose or clear either.',
-    'A workout can begin at Start, or at your first Lap, so you can ride out of town before the intervals begin.',
+  ['Radar', 'Cars behind you', [
+    'With a Garmin Varia radar added, the page warms to red as a car comes up behind you, and a band under the timer counts down the seconds until it reaches you, with a fuse burning toward "now". Your fields stay where they are.',
+    'A tone sounds as a car is seen and as it closes. Radar voice ("Car behind, six seconds") can be turned on in Settings, then Sound.',
+    'If the radar will not stay connected, open Menu, then Sensors, tap the radar, and choose Basic, then switch the radar off and on. Basic keeps the warnings but cannot control the radar\'s light.',
+    'If a radar keeps connecting and dropping, it may need pairing again (this can happen after a firmware update). Cockpit will say so. Remove it, hold its power button until it enters pairing mode, then add it again.',
   ]],
-  ['During a ride', [
-    'Swipe sideways to change page. The dots beneath show where you are.',
-    'The top line shows the ride\'s time and the clock. There are no buttons on the ride pages: everything is a swipe begun in the middle of the screen.',
-    'Swipe down from the middle (or tap the thin line at the top) for Status, Quick (brightness, battery saver, touch lock, sound, look, battery), Profile (hide or show pages, or edit the profile you ride with, while the ride records on), Workout and Route.',
-    'Swipe up from the middle (or tap the thin line at the foot) for Lap, Pause, touch lock, rest the screen, and End ride.',
-    'A map follows you as you ride. Tap Explore to drag and zoom it; it follows you again after 20 seconds untouched, or at once with Follow.',
-    'Press and hold any field to change what it shows and how it looks. The ride carries on behind.',
-    'A swipe that starts at the very top or bottom edge of the glass belongs to the iPhone. Start on the page itself.',
-    'Antogo: if you use the Antogo app with a folder that keeps your devices in step, choose the same folder in Settings under You. Your FTP, zones, heart rates, weight and units then come from Antogo each time Cockpit opens, and your planned bike rides appear under Workout on the opening screen. "Set here" goes back to numbers of your own on this phone; nothing is ever written back to Antogo\'s numbers.',
-    'Workouts sent from Antogo: on a ride workout\'s page in the Antogo app, "Send to Antogo Cockpit" puts it on Cockpit\'s list with no date. It appears under Workout, in "Sent from Antogo", until you take it off the list in either app.',
-    'In the Antogo app\'s list of devices this phone is shown by the name you give it under Settings, You.',
-    'Rides go to Antogo by themselves: when you end and save a ride, it is kept on this phone and its file is put in your Antogo folder, once, as soon as the folder can be reached. Every copy of Antogo then takes it in, and matches it to the session planned for that day. A ride\'s page says "In Antogo" once it is there. Rides saved before this version can be sent from their page with "Send this ride to Antogo".',
-    'Deleting a ride that is in Antogo deletes it in Antogo too, on all your devices; and a ride deleted in Antogo is deleted here too. If more than five go at once, Cockpit asks first. A practice ride never goes to Antogo.',
-    'Workouts: open Workouts from Home. It lists the rides on your Antogo calendar, the workouts sent from Antogo, and workout files you added (.zwo, .erg, .mrc or .fit). Search, or use the chips to show one kind. Tap a workout for its shape, its riding time and load, and every step with its target and length; choose power or heart rate, set the intensity, add a route to follow if you like, and tap Ride. Swipe a workout left to take it off the list (a sent one goes off the list in Antogo too) or to delete a file; a calendar workout is changed in Antogo.',
-    'While riding a workout, its own page comes first. It shows the step and the time left in it, your power or heart rate against the target, what comes next, the whole workout with a marker for where you are, and six fields you choose by pressing and holding one. The page goes green when you are on target, yellow when you are on target but near its edge, and red when you are off it. Press and hold the gauge to show the target as a bar or a dial. On your other pages a slim strip carries the same colours.',
-    'On the road a step does not always suit the moment. "Hold step" stops the step\'s clock while the ride keeps recording; it starts again at a tap, or by itself once you hold its target for three seconds. "Step again" begins it afresh and "Skip" moves on. In Settings you can choose whether steps start on the clock, or wait for you. Three ticks sound five seconds before a step ends.',
-    'Routes: open Routes from Home and tap "Add a file" for a GPX or TCX file. You can also choose "Open in Antogo Cockpit" from another app (Files, Mail, Safari, Ride with GPS and the like), or put route files in a folder named "routes" inside your Antogo folder: Antogo Cockpit takes each one in once. Tap a route to look it over, then tap Ride. Swipe one left to delete it. The map then shows the route in orange, the next turn and how far it is, and warns when you have left the route. Route readings can be placed on any page: press and hold a field and choose Route. Two ready-made pages, Route and Climb ahead, are in Pages under Add a page.',
-    'The map is Antogo\'s own drawing, with cycle paths picked out in green. The button below the zoom buttons chooses whether the way you are heading is up, or north is up.',
-    'With a rear radar in use, a car behind is told in four moments. Spotted: the page warms amber, with one soft tone. Closing: the page turns red and the count runs down, with a firmer tone (sharper for a fast car), and if you turn it on a voice: "Car behind, six seconds". Passing: a bright pulse, "Passing, now". Clear behind: a green sweep and a rising tone.',
-    'While a car is behind, the top line shows "Car behind", how far and how many, the seconds until the first reaches you, and the fuse: a line from now to 20 seconds that burns down as it closes. Your fields never move. Under Menu, Sound you can turn the tones and the voice on or off, or choose "Color only" for no fuse. Radar readings can also be placed on any page: press and hold a field and choose Radar.',
-    'Devices shows only the devices you have added, each under its own name. Tap a device to rename it, mark it Front or Rear, record a device log, or forget it. "Add a device" searches for sensors, radars and lights the app can use.',
-    'Lights: each light shows its own modes as buttons. A light set (Day, Night, Off, or one of your own) holds your choice of mode for each light; one tap sends every connected light its own. Choose the modes under Devices, Edit. While riding, open the Quick panel and tap Devices for large controls on a black screen.',
-    'Touch lock ignores every touch, for rain and sweat. Press and hold its bar to unlock.',
-    'Lap marks a lap. Pause stops recording; End ride appears once you have paused. Ending a ride offers Save or Discard.',
-    'At the very top and bottom edges the iPhone asks for a second swipe during a ride, so a stray swipe does not leave the app.',
-    'When you stop at a junction the timer waits by itself and starts again when you move. This can be turned off in Settings.',
-    'The screen stays awake while a ride is on. You can lock the phone or take a call: the ride carries on recording.',
+  ['Lights and light sets', 'Controlling your Bluetooth lights', [
+    'Cockpit can switch Garmin Varia lights, the light on a RearVue 820 radar, and Trek lights.',
+    'A light set is your choice of mode for every light at once, such as Day, Night or Group ride. Swipe down on a ride and tap a set: every light changes together. "All off" is always first.',
+    'Tap "Each light" to set any one light on its own: each of its modes is a button.',
+    'Make and change your sets in Menu, then Lights, then Edit light sets.',
   ]],
-  ['Pages, blocks and looks', [
-    'A page is made of blocks. A block is a data field, the map, or the chart of the ride so far.',
-    'Pages are in Settings. Swipe through them, move one left or right, hide it, copy it or delete it. The strip at the top shows every page in riding order.',
-    'Edit opens a page full size. Press and hold a field to change it, or change the page\'s layout: your fields move into the new shape in order, and any with no place come back if you change back.',
-    'Add a page offers ready-made pages, and empty layouts to fill yourself.',
-    'Press and hold a field to change it. Measures are in groups: Power, Heart rate, Speed, Cadence, Distance and time, Climbing, Laps and Other. Lap averages are listed with their own measure as well as under Laps.',
-    'Each field also has a look: a number, colour fill, ring, dial, zone dial, speedometer, sliding tape, zone bar, bars, trend line, compass, clock or tilt gauge. A field offers only the looks that suit it.',
-    'Dials and gauges come in three finishes: Flat, Glow and Depth. Choose one for the app in Settings, or a different one for a single field.',
-    'A profile is a set of pages, such as Road or Climbing day. Choosing a profile brings all its pages back as you left them.',
+  ['Sensors', 'Adding, connecting and forgetting devices', [
+    'Menu, then Sensors shows only what is connected now, with each one\'s reading and battery.',
+    '"+ Add a device" looks for what is near. A device you have used before says Connect; a new one says Add. Once it connects you are taken back to your list.',
+    'Devices you did not bring today do not appear, and you are never warned about them. If a device that was connected on this ride drops out, a yellow strip says so.',
+    'To remove a device for good, open "+ Add a device", then "Forget a device".',
+    'If a device is misbehaving, tap it in Sensors, then "Record a device log", use it for a minute, and share the log.',
   ]],
-  ['After a ride', [
-    'The ride is kept on this phone, under Activities. A ride recorded on another device can be added there as a .fit file, or opened in Antogo Cockpit from another app. Swipe a ride left to delete it; one that is in Antogo is deleted there too, and you are asked first.',
-    'Share the ride file sends a .fit file, which Intervals.icu, Strava, Garmin Connect and TrainingPeaks all read.',
+  ['Di2 buttons', 'Using your Shimano shifter buttons', [
+    'Spare buttons on Shimano Di2 shifters can work Cockpit: turn pages, mark a lap, pause, dismiss an alert, change your lights, or play, skip and change the volume of your music.',
+    'First, in Shimano\'s E-Tube Project app, give the spare buttons a D-Fly channel (1 to 4). Close E-Tube, wake the bike, and add it in Sensors.',
+    'Open Menu, then Di2 buttons. Each button has three jobs: press, hold and press twice. Tap a box to choose its job, and tap a button\'s name to call it what you know it as, such as "Left hood". The last press heard shows at the top.',
+    'A button does the same job on every screen.',
   ]],
-  ['The names we use', [
-    'Some bike computers and training apps use the terms Normalized Power®, Intensity Factor® and Training Stress Score®, which are registered trademarks of TrainingPeaks. Antogo uses its own terms for those concepts: Weighted power (WP for short, where a field is small), Intensity, and Load.',
+  ['Colors and looks', 'Night, Day, Black and Red night', [
+    'Night is deep blue, Day is white for bright sun, Black is the plainest and saves battery on most iPhones, and Red night keeps your eyes used to the dark.',
+    'Auto chooses Day from sunrise to sunset and Night after dark. Choose in Settings, then Colors.',
+    'Below 30% battery, Cockpit switches to Black and dims the screen by itself until you are charging again.',
+  ]],
+  ['Music', 'Steering Apple Music while you ride', [
+    'Add the Music page from Add a page. It shows the song playing, three large buttons, a volume bar and "Choose a playlist".',
+    'The volume follows your phone\'s and your headphones\' volume.',
+  ]],
+  ['Ending a ride', 'Saving, and your activities', [
+    'Swipe up and hold End ride, or pause and hold "Hold to end". The ride is saved on this phone and a summary appears.',
+    'If you ended a ride by mistake, you can delete it from the summary.',
+    'Activities on Home lists your rides. Tap one for its map, numbers and laps, to share the file, or to send it to Antogo.',
+    'If the app closed during a ride, Home offers to save what was recorded.',
+  ]],
+  ['Working with Antogo', 'Your plan, your numbers, your rides', [
+    'Antogo is the training app that goes with Cockpit. Both can share one folder in iCloud Drive or another cloud drive.',
+    'With the folder chosen (Settings, then Antogo), your FTP, zones and weight come from Antogo, your planned rides appear on Home, and each ride you finish goes back to Antogo by itself.',
+    'Cockpit works fully on its own without Antogo. Using Cockpit never uses Antogo\'s AI.',
+  ]],
+  ['About', 'This app', [
+    'Antogo Cockpit. Ride bold. Ride smarter.',
+    'Cockpit reads your sensors directly over Bluetooth. Nothing you ride leaves your phone unless you send it or choose an Antogo folder.',
   ]],
 ];
 
 export function Help({ back }: { back: () => void }) {
+  const [open, setOpen] = useState<number | undefined>();
+  const t = open != null ? HELP[open] : undefined;
+  if (t) {
+    return (
+      <div class="screen scroll still">
+        <Header title={t[0]} onBack={() => setOpen(undefined)} />
+        {t[2].map((l) => <p class="help-p">{l}</p>)}
+        {open! + 1 < HELP.length ? <button class="mn-row" onClick={() => setOpen(open! + 1)}><span><b>Next: {HELP[open! + 1][0]}</b><small>{HELP[open! + 1][1]}</small></span><em aria-hidden="true">›</em></button> : null}
+      </div>
+    );
+  }
   return (
-    <div class="screen scroll">
+    <div class="screen scroll still">
       <Header title="Help" onBack={back} />
-      {HELP.map(([title, lines]) => (
-        <div class="card">
-          <div class="strong">{title}</div>
-          {lines.map((l) => <p class="help-line">{l}</p>)}
-        </div>
-      ))}
+      {HELP.map(([title, sub], i) => <button class="mn-row" onClick={() => setOpen(i)}><span><b>{title}</b><small>{sub}</small></span><em aria-hidden="true">›</em></button>)}
     </div>
   );
 }

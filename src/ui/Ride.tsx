@@ -151,14 +151,10 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
   const climbing = climb.kind === 'on' || climb.kind === 'free';
   const turnCalled = !!hub.route && hub.ahead?.cueIn != null && hub.ahead.cueIn <= GUIDE.turnSoonM;
   const hardStep = !!wk && !!wk.step?.work;
-  const mode = settings.climbShow ?? 'drawer';
-  const backTo = useRef<number | undefined>();
-  useEffect(() => {
-    if (mode !== 'page' || climbAt < 0 || before) return;
-    if (climbing && at !== climbAt && !hardStep && moment === 'none') { backTo.current = at; go(climbAt); }
-    if (!climbing && backTo.current != null) { if (at === climbAt) go(backTo.current); backTo.current = undefined; }
-  }, [climbing, climb.kind]);
-  const drawer = mode !== 'off' && !(mode === 'page' && climbAt >= 0) && climb.kind !== 'none' && moment === 'none' && !turnCalled && at !== climbAt && !(wk && at === 0) && !before;
+  // Climbs show as the drawer, put away with a tap or a swipe (decided once, 5 Dec). Radar and a turn being called come
+  // first; a workout's hard step is never interrupted (the drawer is not shown over the workout page).
+  void climbing; void hardStep;
+  const drawer = climb.kind !== 'none' && moment === 'none' && !turnCalled && at !== climbAt && !(wk && at === 0) && !before;
 
   const dots = (
     <div class="dots" role="tablist" aria-label="Pages">

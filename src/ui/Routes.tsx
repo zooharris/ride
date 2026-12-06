@@ -34,7 +34,7 @@ export function Profile({ route, at }: { route: Route; at?: number }) {
 }
 
 /** A route's climbs at the size the rider chose (5 Dec): joined where a short dip splits one. */
-const countedClimbs = (r: Route): Climb[] => climbsAt(routeClimbs(r), hub.settings.climbCount ?? 'medium');
+const countedClimbs = (r: Route): Climb[] => climbsAt(routeClimbs(r), 'medium');
 
 function Facts({ r }: { r: Route }) {
   const imperial = hub.settings.units === 'imperial';

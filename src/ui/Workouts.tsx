@@ -170,20 +170,17 @@ export function Workouts({ back, start, openId }: { back: () => void; start: () 
 }
 
 /** While riding: the step, its target against what the rider is doing, the time left, and what comes next. */
+/** The workout on the rider's other pages (Fable, stage 2 review): one line, about 48 high: the step, the target and the
+ *  time left, with an edge in the step-so-far tone. The bar and the next step live on the workout page. */
 export function WorkoutStrip() {
   const n = hub.workoutNow, run = hub.run;
   if (!n || !run) return null;
-  const power = run.basis === 'power', reading = power ? hub.live.p3 : hub.live.hr, unit = power ? 'W' : 'bpm';
-  if (n.done) return <div class="wk-strip done"><b>Workout complete</b><span>{n.name} · ride on, or end the ride</span></div>;
-  // Where the reading sits on a scale that runs from well under the band to well over it.
-  const lo = n.band.low, hi = n.band.high || 1, span = Math.max(hi - lo, hi * 0.1), from = lo - span, to = hi + span;
-  const pos = reading == null ? undefined : Math.max(0, Math.min(1, (reading - from) / (to - from)));
+  if (n.done) return <div class="wk-line done" role="status"><b>Workout complete</b><span>end the ride or ride on</span></div>;
   return (
-    <div class={`wk-strip ${n.held ? 'held' : n.standing ?? 'none'}`} role="status">
-      <div class="wk-row"><span class="wk-step">{n.step.name}{n.step.setNote ? ` · ${n.step.setNote}` : ''}</span><b class="wk-left">{clockText(n.left)}</b></div>
-      <div class="wk-row"><span class="wk-target">{n.band.text}{run.scale !== 1 ? ` (${run.scale > 1 ? '+' : '−'}${Math.round(Math.abs(run.scale - 1) * 100)}%)` : ''}</span><span class="wk-now">{n.held ? 'Held' : n.band.high <= 0 ? '' : n.against === 'in' ? 'On target' : n.against === 'under' ? 'Below' : n.against === 'over' ? 'Above' : ''}{reading != null ? ` · ${Math.round(reading)} ${unit}` : ''}</span></div>
-      {n.band.high > 0 ? <div class="wk-gauge"><i class="band" style={{ left: `${((lo - from) / (to - from)) * 100}%`, width: `${((hi - lo) / (to - from)) * 100}%` }} />{pos != null ? <i class="mark" style={{ left: `${pos * 100}%` }} /> : null}</div> : null}
-      <div class="wk-next">{n.next ? `Next: ${n.next.step.name} · ${n.next.band.text} · ${lengthText(n.next.step.seconds)}` : 'Last step'}</div>
+    <div class={`wk-line tone-${n.tone ?? 'none'}`} role="status">
+      <b class="wkl-step">{n.step.name}</b>
+      <span class="wkl-target">{n.band.text}</span>
+      <b class="wkl-left">{clockText(n.left)}</b>
     </div>
   );
 }

@@ -95,13 +95,17 @@ function Trend({ data, scale, colour }: { data: number[]; scale: number; colour:
 /** A label cut to the words that matter, for a tile too narrow for the whole of it. */
 /** On the smallest tiles (three across), the plainest short names, so the label is never cut. */
 const TINY: Record<string, string> = { 'Power · 3 s': 'Power', 'Average power': 'Avg power', 'This climb: distance left': 'To the top', 'This climb: climbing left': 'Climb left', 'Gradient of the next 100 m': 'Grade ahead', 'This climb: time on it': 'On climb', 'This climb: climbed so far': 'Climbed', 'This climb: average gradient so far': 'Climb avg', 'Distance to the next climb': 'Next climb', 'Distance left on the route': 'Distance left', 'Time left on the route': 'Time left', 'Climbing left on the route': 'Climbing left', 'Arrival at the end of the route': 'Arrival', 'Distance to the next turn': 'Next turn in', 'Heart rate': 'HR', Cadence: 'Cad', Distance: 'Dist', Intensity: 'IF', 'Weighted power': 'WP', 'Climbing rate': 'VAM', Climbed: 'Climb', 'Ride time': 'Time', 'Time of day': 'Clock', Gradient: 'Grade', Temperature: 'Temp', Headwind: 'Head', 'Feels like': 'Feels', 'Chance of rain': 'Rain', 'Power to weight': 'W/kg', Weight: 'Weight' };
+/** A field's plainest short name, for a page's picture (board 194). */
+export const tinyLabel = (id: string): string => { const f = field(id); return TINY[f.label] ?? f.short ?? f.label; };
 const shorten = (label: string) => label.replace(/^Lap weighted( power)?$/, 'Lap WP').replace(/^Weighted power$/, 'WP').replace('Average', 'Avg').replace('Maximum', 'Max').replace(/heart rate/i, 'HR').replace('cadence', 'cad.').replace('% of max', '% max');
 
 export function Tile({ id, look, finish, live, settings, recent, across = 1 }: { id: string | undefined; look: Look | undefined; /** This field's own finish, if it has one. */ finish?: Finish; live: Live; settings: Settings; recent: Recent; /** How many tiles share the row. */ across?: number }) {
-  const fin = finish ?? settings.finish;
+  // Dials are drawn with Depth, decided once (5 Dec); a field's own finish from before is no longer used.
+  void finish; void settings.finish;
+  const fin: Finish = 'depth';
   const compact = across >= 3;
   const f = field(id);
-  if (f.id === 'none') return <div class="tile empty-place"><span>＋</span><small>Choose a field</small></div>;
+  if (f.id === 'none') return <div class="tile empty-place"><span>+</span><small>Choose</small></div>;
   if (f.id === 'rtNext') return <NextTurn live={live} settings={settings} compact={compact} />;
   if (f.id === 'wind') return <WindField live={live} settings={settings} compact={compact} picture={(look ?? 'windpic') === 'windpic'} />;
   if (f.id === 'wxAhead') return <WeatherAhead compact={compact} />;

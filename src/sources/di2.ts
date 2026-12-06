@@ -33,9 +33,14 @@ export class Di2Decoder {
   }
 }
 
-/** The jobs a Di2 button can be given. */
-export type Di2Job = 'none' | 'nextPage' | 'prevPage' | 'playPause' | 'nextSong' | 'prevSong' | 'lap';
-export const DI2_JOBS: Array<[Di2Job, string]> = [['none', 'Nothing'], ['nextPage', 'Next page'], ['prevPage', 'Previous page'], ['playPause', 'Play or pause'], ['nextSong', 'Next song'], ['prevSong', 'Previous song'], ['lap', 'Lap']];
+/** The jobs a Di2 button can be given: the twelve of board 193 (5 Dec). A press does the same job on every screen. */
+export type Di2Job = 'none' | 'nextPage' | 'prevPage' | 'lap' | 'pauseResume' | 'dismissAlert' | 'nextLightSet' | 'playPause' | 'nextSong' | 'prevSong' | 'louder' | 'softer';
+export const DI2_JOBS: Array<[Di2Job, string]> = [
+  ['nextPage', 'Next page'], ['prevPage', 'Previous page'], ['lap', 'Lap'], ['pauseResume', 'Pause or resume'], ['dismissAlert', 'Dismiss alert'], ['nextLightSet', 'Next light set'],
+  ['playPause', 'Play or pause'], ['nextSong', 'Next song'], ['prevSong', 'Previous song'], ['louder', 'Louder'], ['softer', 'Softer'], ['none', 'Nothing'],
+];
+/** How much one press of Louder or Softer changes the volume. */
+export const DI2_VOLUME_STEP = 0.1;
 /** Unless the rider changes them: channel 1 forward, channel 2 back; a long press plays or pauses, or marks a lap. */
 export const DI2_DEFAULT: Record<string, Di2Job> = {
   '1.short': 'nextPage', '1.long': 'playPause', '1.double': 'nextSong',

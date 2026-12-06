@@ -38,19 +38,21 @@ export interface AlertState {
   gpsBadSince?: number; hadGoodFix: boolean;
   rainAt?: number; rain?: { line: string; sub: string };
   dismissed: Record<string, true>;
+  /** The devices seen connected on this ride: only these can be called lost (Todd, 5 Dec: never a device not brought today). */
+  seen: Record<string, true>;
 }
-export const startAlerts = (): AlertState => ({ lostSince: {}, batteryAt: {}, hadGoodFix: false, dismissed: {} });
+export const startAlerts = (): AlertState => ({ lostSince: {}, batteryAt: {}, hadGoodFix: false, dismissed: {}, seen: {} });
 
 const lostWords = (title: string) => `${title} · trying to reconnect`;
 
 export function stepAlerts(st: AlertState, i: AlertInput): { state: AlertState; alerts: Alert[] } {
   if (!i.riding) return { state: startAlerts(), alerts: [] };
-  const s: AlertState = { ...st, lostSince: { ...st.lostSince }, batteryAt: { ...st.batteryAt }, dismissed: { ...st.dismissed } };
+  const s: AlertState = { ...st, lostSince: { ...st.lostSince }, batteryAt: { ...st.batteryAt }, dismissed: { ...st.dismissed }, seen: { ...(st.seen ?? {}) } };
   const out: Alert[] = [];
   const settled = i.rideSecs >= ALERT.settleSec;
   for (const d of i.sensors) {
-    if (d.connected) { delete s.lostSince[d.id]; delete s.dismissed[`lost:${d.id}`]; }
-    else s.lostSince[d.id] ??= i.now;
+    if (d.connected) { s.seen[d.id] = true; delete s.lostSince[d.id]; delete s.dismissed[`lost:${d.id}`]; }
+    else if (s.seen[d.id]) s.lostSince[d.id] ??= i.now;
     const since = s.lostSince[d.id];
     if (settled && since != null && i.now - since >= ALERT.sensorLostSec * 1000 && !s.dismissed[`lost:${d.id}`]) out.push({ key: `lost:${d.id}`, level: 'amber', kind: 'sensor', word: `${d.title} lost`.toUpperCase(), detail: lostWords(d.title) });
     if (d.connected && d.battery != null && d.battery <= ALERT.batteryLowPct) {

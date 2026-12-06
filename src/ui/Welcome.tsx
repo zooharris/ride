@@ -67,7 +67,7 @@ export function Welcome({ done }: { done: () => void }) {
         <HeroRing />
         <div class="hero-brand"><Logo height={52} onDark /><div class="hero-ride">COCKPIT</div></div>
         <div class="hero-foot">
-          <h1>Leave the bike computer at home.</h1>
+          <h1>Ride bold. Ride smarter.</h1>
           <p>Every number, every road and every workout, on the screen you already carry. Laid out your way.</p>
           <button class="hero-go" onClick={() => setStep(1)}>Set up in a minute</button>
         </div>
@@ -83,7 +83,7 @@ export function Welcome({ done }: { done: () => void }) {
         <Step n={1} title="First, your numbers." sub="Zones and colours are only right when they are yours." back={() => setStep(0)}>
           <FolderCard />
           {s.numbers === 'cycling' ? <p class="hint">Your numbers are coming from Antogo: FTP {s.ftp} W, maximum heart rate {s.maxHr} bpm. You can change this later in Settings.</p> : <>
-          <div class="choice">{(['imperial', 'metric'] as Units[]).map((u) => <button class={s.units === u ? 'on' : ''} onClick={() => hub.update({ units: u })}>{u === 'imperial' ? 'Miles and feet' : 'Kilometres and metres'}</button>)}</div>
+          <div class="choice">{(['imperial', 'metric'] as Units[]).map((u) => <button class={s.units === u ? 'on' : ''} onClick={() => hub.update({ units: u })}>{u === 'imperial' ? 'Miles and feet' : 'Kilometers and meters'}</button>)}</div>
           {num('FTP', s.ftp, 'W', (v) => hub.update({ ftp: Math.round(v) }), 50, 600, 'The power you can hold for about an hour. It sets your power zones.')}
           {num('Maximum heart rate', s.maxHr, 'bpm', (v) => hub.update({ maxHr: Math.round(v) }), 100, 230, 'It sets your heart-rate zones.')}
       {num('Threshold heart rate', s.lthr, 'bpm', (v) => hub.update({ lthr: Math.round(v) }), 80, 220, 'It sets your heart-rate zones. If you do not know it, nine tenths of your maximum is a fair start.')}
@@ -97,7 +97,7 @@ export function Welcome({ done }: { done: () => void }) {
         <Step n={2} title="Now, your sensors." sub="Wake them first: turn the cranks, put the strap on." back={() => { setSearching(false); void hub.scan(false); setStep(1); }}>
           <div class="note">The app uses Bluetooth to read your power meter, heart-rate strap and speed and cadence sensors. The iPhone will ask you to allow it. Nothing is sent anywhere.</div>
           {!isNative ? <div class="note">Sensors connect in the iPhone app, not in a browser.</div> : null}
-          {isNative && bt === 'off' ? <div class="note warn">Bluetooth is turned off. Turn it on in the iPhone's Control Centre, then search again.</div> : null}
+          {isNative && bt === 'off' ? <div class="note warn">Bluetooth is turned off. Turn it on in the iPhone's Control Center, then search again.</div> : null}
           {isNative && bt === 'denied' ? <div class="note warn">Antogo Cockpit is not allowed to use Bluetooth. Allow it in Settings › Privacy &amp; Security › Bluetooth.</div> : null}
           {known.map((k) => (
             <div class="card line"><i class={k.connected ? 'dot on' : 'dot'} /><div class="grow"><div class="strong">{k.name || 'Sensor'}</div><div class="mute">{k.connected ? (k.kinds.map((x) => KIND_WORD[x]).join(', ') || 'Connected') : 'Added. It connects by itself when it wakes.'}</div></div></div>

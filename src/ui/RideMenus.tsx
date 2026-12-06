@@ -118,7 +118,7 @@ export function TopMenu({ close, eachLight, lock }: { close: () => void; eachLig
         {lights.length ? (
           <>
             <div class="rm-cap"><span>Lights · {lights.length} connected</span>{inUse ? <span class="rm-inuse">{inUse.name}</span> : null}</div>
-            <div class="rm-grid">
+            <div class={`rm-grid n${sets.length + 1 === 3 ? 3 : sets.length + 1 === 1 ? 1 : 2}`}>
               <TapButton cls={`rm-btn${inUse && inUse === offSet ? ' on' : ''}`} onTap={allOff}>All off</TapButton>
               {sets.map((x) => <TapButton cls={`rm-btn${inUse?.id === x.id ? ' on' : ''}`} onTap={() => hub.useLightSet(x.id)}>{x.name}</TapButton>)}
             </div>
@@ -135,6 +135,8 @@ export function TopMenu({ close, eachLight, lock }: { close: () => void; eachLig
   );
 }
 
+/** Mode buttons to a row: at most three, in even rows (four make two by two; five, three and two; six, three by two). */
+const modeCols = (n: number) => (n <= 3 ? n : n === 4 ? 2 : 3);
 /** Board 245: every connected light, each of its modes a button of its own. A list, so it may scroll. */
 export function EachLight({ back, editSets }: { back: () => void; editSets: () => void }) {
   const lights = connectedLights();
@@ -145,7 +147,7 @@ export function EachLight({ back, editSets }: { back: () => void; editSets: () =
         {lights.map((l) => { const now = hub.lights.get(l.id)?.mode; return (
           <div class="rm-light">
             <b>{l.title}</b>
-            <div class="rm-modes">{modesOf(l.id).map((m) => <TapButton cls={`rm-mode${now === m.mode ? ' on' : ''}`} onTap={() => hub.setLight(l.id, m.mode)}>{m.name}</TapButton>)}</div>
+            <div class="rm-modes" style={{ '--cols': modeCols(modesOf(l.id).length) }}>{modesOf(l.id).map((m) => <TapButton cls={`rm-mode${now === m.mode ? ' on' : ''}`} onTap={() => hub.setLight(l.id, m.mode)}>{m.name}</TapButton>)}</div>
           </div>
         ); })}
         {lights.length ? null : <p class="rm-note">No lights are connected.</p>}

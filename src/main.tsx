@@ -20,9 +20,10 @@ import { getRide } from './store/db';
 import { Splash } from './ui/Splash';
 import { Preview, Workouts } from './ui/Workouts';
 import { Welcome } from './ui/Welcome';
+import { Di2Screen } from './ui/Devices';
 
 type Screen =
-  | { at: 'welcome' } | { at: 'home' } | { at: 'weather' } | { at: 'routes'; from?: 'ride'; open?: string } | { at: 'workouts'; from?: 'ride'; open?: string } | { at: 'ride' } | { at: 'sensors'; only?: 'sensors' | 'lights' } | { at: 'pages'; from?: 'ride' } | { at: 'edit'; id: string; from?: 'ride' } | { at: 'profiles'; from?: 'ride' } | { at: 'history' } | { at: 'settings'; part: Part; from?: 'ride' } | { at: 'help' } | { at: 'menu' }
+  | { at: 'welcome' } | { at: 'home' } | { at: 'weather' } | { at: 'routes'; from?: 'ride'; open?: string } | { at: 'workouts'; from?: 'ride'; open?: string } | { at: 'ride' } | { at: 'sensors'; only?: 'sensors' | 'lights' } | { at: 'pages'; from?: 'ride' } | { at: 'edit'; id: string; from?: 'ride' } | { at: 'profiles'; from?: 'ride' } | { at: 'history' } | { at: 'settings'; part: Part; from?: 'ride' } | { at: 'di2' } | { at: 'help' } | { at: 'menu' }
   | { at: 'look'; look: Look }
   | { at: 'summary'; ride: RideRecord; from: 'ride' | 'history' };
 
@@ -84,7 +85,8 @@ function App() {
       else if (to === 'sensors' || to === 'lights') setScreen({ at: 'sensors', only: to });
       else if (to === 'profiles') setScreen({ at: 'pages' });
       else if (to === 'help') setScreen({ at: 'help' });
-      else setScreen({ at: 'settings', part: to === 'settings' ? 'settings' : to });
+      else if (to === 'di2') setScreen({ at: 'di2' });
+      else setScreen({ at: 'settings', part: to });
     }} />;
     case 'summary': {
       const back = () => setScreen(screen.from === 'history' ? { at: 'history' } : { at: 'home' });
@@ -92,6 +94,7 @@ function App() {
       return <Summary ride={screen.ride} onDone={back} onDelete={saved ? () => void hub.deleteOnPurpose(screen.ride.id).then(back) : undefined} />;
     }
     case 'sensors': return <Sensors back={menu} only={screen.only} />;
+    case 'di2': return <Di2Screen back={menu} />;
     // From a ride, the profile editor goes back to the ride; the ride records on underneath (Todd, 5 Dec).
     case 'pages': return <Pages back={screen.from === 'ride' ? () => setScreen({ at: 'ride' }) : menu} profiles={() => setScreen({ at: 'profiles', from: screen.from })} edit={(id) => setScreen({ at: 'edit', id, from: screen.from })} />;
     case 'edit': return <EditPage id={screen.id} back={() => setScreen({ at: 'pages', from: screen.from })} />;

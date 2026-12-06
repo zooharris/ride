@@ -12,7 +12,7 @@ import { Clock, Compass, Speedo, Tilt, ZoneDial } from './gauges';
 import { Bars, Ring, Tape } from './looks';
 import { WeatherAhead, WindField } from './WeatherFields';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { TAPE_NEEDS_PX } from './layout';
+import { TAPE_BESIDE, TAPE_NEEDS_PX } from './layout';
 
 export interface Recent { pw: number[]; hr: number[]; spd: number[]; cad: number[]; alt: number[] }
 
@@ -96,7 +96,7 @@ function Trend({ data, scale, colour }: { data: number[]; scale: number; colour:
 
 /** A label cut to the words that matter, for a tile too narrow for the whole of it. */
 /** On the smallest tiles (three across), the plainest short names, so the label is never cut. */
-const TINY: Record<string, string> = { 'Power · 3 s': 'Power', 'Average power': 'Avg power', 'This climb: distance left': 'To the top', 'This climb: climbing left': 'Climb left', 'Gradient of the next 100 m': 'Grade ahead', 'This climb: time on it': 'On climb', 'This climb: climbed so far': 'Climbed', 'This climb: average gradient so far': 'Climb avg', 'Distance to the next climb': 'Next climb', 'Distance left on the route': 'Distance left', 'Time left on the route': 'Time left', 'Climbing left on the route': 'Climbing left', 'Arrival at the end of the route': 'Arrival', 'Distance to the next turn': 'Next turn in', 'Heart rate': 'HR', Cadence: 'Cad', Distance: 'Dist', Intensity: 'IF', 'Weighted power': 'WP', 'Climbing rate': 'VAM', Climbed: 'Climb', 'Ride time': 'Time', 'Time of day': 'Clock', Gradient: 'Grade', Temperature: 'Temp', Headwind: 'Head', 'Feels like': 'Feels', 'Chance of rain': 'Rain', 'Power to weight': 'W/kg', Weight: 'Weight' };
+const TINY: Record<string, string> = { 'Time left in the workout': 'Workout left', 'Time left in the step': 'Step left', 'Power · 3 s': 'Power', 'Average power': 'Avg power', 'This climb: distance left': 'To the top', 'This climb: climbing left': 'Climb left', 'Gradient of the next 100 m': 'Grade ahead', 'This climb: time on it': 'On climb', 'This climb: climbed so far': 'Climbed', 'This climb: average gradient so far': 'Climb avg', 'Distance to the next climb': 'Next climb', 'Distance left on the route': 'Distance left', 'Time left on the route': 'Time left', 'Climbing left on the route': 'Climbing left', 'Arrival at the end of the route': 'Arrival', 'Distance to the next turn': 'Next turn in', 'Heart rate': 'HR', Cadence: 'Cad', Distance: 'Dist', Intensity: 'IF', 'Weighted power': 'WP', 'Climbing rate': 'VAM', Climbed: 'Climb', 'Ride time': 'Time', 'Time of day': 'Clock', Gradient: 'Grade', Temperature: 'Temp', Headwind: 'Head', 'Feels like': 'Feels', 'Chance of rain': 'Rain', 'Power to weight': 'W/kg', Weight: 'Weight' };
 /** A field's plainest short name, for a page's picture (board 194). */
 export const tinyLabel = (id: string): string => { const f = field(id); return TINY[f.label] ?? f.short ?? f.label; };
 const shorten = (label: string) => label.replace(/^Lap weighted( power)?$/, 'Lap WP').replace(/^Weighted power$/, 'WP').replace('Average', 'Avg').replace('Maximum', 'Max').replace(/heart rate/i, 'HR').replace('cadence', 'cad.').replace('% of max', '% max');
@@ -257,18 +257,20 @@ function NextTurn({ live, settings, compact }: { live: Live; settings: Settings;
  */
 function TapeBody({ num, tape, narrow }: { num: preact.ComponentChildren; tape: preact.ComponentChildren; narrow: boolean }) {
   const box = useRef<HTMLDivElement>(null);
-  const [room, setRoom] = useState(true);
+  // Board 264 (6 Dec): under the number where the tile is tall enough; beside it where the tile is short but wide;
+  // the number alone only where the tile is both short and narrow.
+  const [mode, setMode] = useState<'under' | 'beside' | 'none'>('under');
   useEffect(() => {
     const el = box.current; if (!el) return;
-    const read = () => setRoom(el.clientHeight >= TAPE_NEEDS_PX);
+    const read = () => setMode(el.clientHeight >= TAPE_NEEDS_PX ? 'under' : el.clientWidth >= TAPE_BESIDE.minWidthPx && el.clientHeight >= TAPE_BESIDE.minHeightPx ? 'beside' : 'none');
     read();
     if (typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(read); ro.observe(el); return () => ro.disconnect();
   }, []);
   return (
-    <div class={`tape-body${room ? '' : ' no-tape'}`} ref={box}>
-      <div class={`tv${room ? ' centred' : ''}`}>{num}</div>
-      {room ? <div class={`graphic tape${narrow ? ' narrow' : ''}`}>{tape}</div> : null}
+    <div class={`tape-body${mode === 'none' ? ' no-tape' : mode === 'beside' ? ' beside' : ''}`} ref={box}>
+      <div class={`tv${mode === 'under' ? ' centred' : ''}`}>{num}</div>
+      {mode !== 'none' ? <div class={`graphic tape${narrow && mode === 'under' ? ' narrow' : ''}`}>{tape}</div> : null}
     </div>
   );
 }

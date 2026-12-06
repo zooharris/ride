@@ -1824,3 +1824,96 @@ html[data-theme] .screen.ride.car .tape-label { fill: #ffe3df; }
 html[data-theme='red'] .screen.ride.car .tape-svg .tick, html[data-theme='red'] .screen.ride.car .tape-svg .pointer, html[data-theme='red'] .screen.ride.car .tape-label { fill: #ff4a3d; }
 .num.empty { font-size: max(15px, min(60cqh, 30cqw)); }
 html[data-theme='day'] .screen.ride.car .tile:not(.filled) .tl .gicon { color: #ffffff; }
+/* Steps listed the way the workout is built (board 262). */
+.step-list { display: flex; flex-direction: column; }
+.sl-row { display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 4px 4px; }
+.sl-row > i { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.sl-words { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.15; }
+.sl-words b { font-size: 17px; font-weight: 700; color: var(--lk-num, var(--ink)); }
+.sl-words span { font-size: 15px; font-weight: 600; color: var(--lk-unit, var(--mute)); }
+.sl-words em { font-style: normal; font-size: 15px; font-weight: 800; color: #19C6E8; }
+.sl-len { font-size: 15px; font-weight: 600; color: var(--lk-unit, var(--mute)); white-space: nowrap; }
+.sl-target { font-family: 'Barlow Semi Condensed', sans-serif; font-size: 19px; font-weight: 800; min-width: 84px; text-align: right; white-space: nowrap; color: var(--lk-num, var(--ink)); }
+.sl-head { font-size: 15px; font-weight: 600; color: var(--lk-unit, var(--mute)); padding: 10px 4px 2px; letter-spacing: .02em; }
+.sl-head b { font-weight: 800; color: var(--lk-cap, var(--ink)); }
+.sl-body { border-left: 3px solid rgba(140, 160, 200, .45); margin-left: 6px; padding-left: 6px; }
+.sl-row.done { opacity: .42; }
+.sl-row.now { background: rgba(25, 198, 232, .16); box-shadow: inset 0 0 0 1.5px #19C6E8; border-radius: 10px; }
+.sl-set.done .sl-head { opacity: .42; }
+[data-theme='day'] .sl-body { border-left-color: #b5c2d8; } [data-theme='day'] .sl-words em { color: #0a6aa3; }
+[data-theme='red'] .sl-words em { color: #ff4a3d; } [data-theme='red'] .sl-row.now { background: rgba(255,74,61,.14); box-shadow: inset 0 0 0 1.5px #ff4a3d; } [data-theme='red'] .sl-body { border-left-color: #5a100b; }
+.wk-steps-head small { font-size: 15px; font-weight: 600; }
+/* A screen that scrolls never draws under the iPhone's clock (Todd's screenshot, 6 Dec): while one is showing, the
+   status bar's strip keeps the page's own color and stays above what scrolls. */
+html body:has(.screen.scroll)::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top, 0px); background-color: var(--bg); background-image: var(--lk-page); background-size: 100vw 100dvh; background-position: 0 0; background-repeat: no-repeat; z-index: 3000; pointer-events: none; }
+/* The Workout page, board 263 revised (6 Dec): the step card opens the list; a shorter power tile with the step so far
+   beside the live number; Next and Then under it; four fields; the small picture, which also opens the list. */
+button.wk-stepcard { border: 0; width: 100%; text-align: left; color: inherit; font: inherit; position: relative; padding: 10px 14px; }
+.wk-stepcard .wk-sc-ring { order: -1; }
+.wk-stepcard .wk-sc-left { font-size: 34px; }
+.wk-stepcard .wk-sc-left small { font-family: Inter, sans-serif; font-size: 15px; font-weight: 600; color: var(--lk-unit); }
+.wk-sc-steps { position: absolute; top: 10px; right: 14px; font-size: 15px; font-weight: 800; color: #19C6E8; }
+.wk-stepcard .wk-sc-words { padding-right: 64px; }
+[data-theme='day'] .wk-sc-steps { color: #0a6aa3; } [data-theme='red'] .wk-sc-steps, [data-theme='red'] .wk-sc-of { color: #ff4a3d; }
+.wk-tile.v3 { flex: 0 0 auto; padding: 12px 16px 14px; gap: 2px; justify-content: flex-start; }
+.wk-tmid { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
+.wk-tile.v3 .wk-live { font-size: 104px; line-height: .92; }
+.wk-so2 { display: flex; flex-direction: column; align-items: flex-end; text-align: right; padding-bottom: 6px; }
+.wk-so2 span { font-size: 15px; font-weight: 800; letter-spacing: .04em; }
+.wk-so2 span:first-child { text-transform: uppercase; }
+.wk-so2 span:last-child { font-weight: 700; letter-spacing: 0; }
+.wk-so2 b { font-family: 'Barlow Semi Condensed', sans-serif; font-size: 44px; font-weight: 800; line-height: 1; }
+.wk-so2 b small { font-size: 22px; }
+.wk-tile.v3 .wk-bar2 { margin-top: 8px; }
+button.wk-next { flex: none; display: flex; flex-direction: column; border: 0; width: 100%; padding: 2px 14px; border-radius: 20px; background: var(--lk-tile); box-shadow: var(--lk-sh); color: var(--lk-num); font: inherit; text-align: left; }
+.wk-nrow { display: flex; align-items: center; gap: 10px; min-height: 40px; }
+.wk-nrow + .wk-nrow { border-top: 1px solid rgba(140, 160, 200, .25); }
+.wk-nrow.dim { opacity: .72; }
+.wk-ntag { width: 48px; flex: none; font-size: 15px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--lk-unit); }
+.wk-nrow > i { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.wk-nname { flex: 1; min-width: 0; font-size: 17px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wk-nlen { font-size: 15px; font-weight: 600; color: var(--lk-unit); white-space: nowrap; }
+.wk-ntarget { font-family: 'Barlow Semi Condensed', sans-serif; font-size: 20px; font-weight: 800; white-space: nowrap; }
+button.wk-pic { border: 0; background: none; width: 100%; display: block; }
+/* The steps, opened: above the Lap and Pause row, under the top line. */
+.steps-back { position: absolute; inset: 0; z-index: 40; background: rgba(3, 8, 20, .62); }
+.steps-sheet { position: absolute; left: 0; right: 0; top: calc(env(safe-area-inset-top, 0px) + 54px); bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); display: flex; flex-direction: column; padding: 8px 10px 8px; border-radius: 28px; background: linear-gradient(170deg, #1d2230, #0f1219); box-shadow: inset 0 0 0 1.5px #4a5162, 0 10px 30px rgba(0,0,0,.5); color: #fff; }
+.steps-grab { width: 54px; height: 6px; border-radius: 3px; background: #5a6478; align-self: center; flex: none; }
+.steps-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 8px 6px 4px; flex: none; }
+.steps-head b { font-size: 20px; font-weight: 800; min-width: 0; }
+.steps-head span { font-size: 15px; font-weight: 600; color: #d0d6e2; white-space: nowrap; }
+.steps-scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.steps-sheet .sl-words b, .steps-sheet .sl-target { color: #fff; } .steps-sheet .sl-words span, .steps-sheet .sl-len, .steps-sheet .sl-head { color: #c2cadb; } .steps-sheet .sl-head b { color: #fff; }
+[data-theme='day'] .steps-sheet { background: linear-gradient(170deg, #ffffff, #f1f5fb); box-shadow: inset 0 0 0 1.5px #c9d4e6, 0 10px 30px rgba(10,30,70,.25); color: #06122b; }
+[data-theme='day'] .steps-sheet .sl-words b, [data-theme='day'] .steps-sheet .sl-target, [data-theme='day'] .steps-sheet .sl-head b, [data-theme='day'] .steps-head b { color: #06122b; }
+[data-theme='day'] .steps-sheet .sl-words span, [data-theme='day'] .steps-sheet .sl-len, [data-theme='day'] .steps-sheet .sl-head, [data-theme='day'] .steps-head span { color: #51607d; }
+[data-theme='red'] .steps-sheet { background: #000; box-shadow: inset 0 0 0 1.5px #5a100b; color: #ff4a3d; }
+[data-theme='red'] .steps-sheet .sl-words b, [data-theme='red'] .steps-sheet .sl-target, [data-theme='red'] .steps-sheet .sl-head b, [data-theme='red'] .steps-head b { color: #ff4a3d; }
+[data-theme='red'] .steps-sheet .sl-words span, [data-theme='red'] .steps-sheet .sl-len, [data-theme='red'] .steps-sheet .sl-head, [data-theme='red'] .steps-head span { color: #d93a2e; }
+
+/* ── Home, version A (board 261, 6 Dec): Menu at the top right, the date on the scene, the Ride bar last, and words that read over any sky ── */
+.home-top .home-menu-btn { margin-left: auto; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px; border-radius: 22px; border: 0; background: var(--panel2, var(--panel)); box-shadow: inset 0 0 0 1.5px var(--line); color: var(--lk-num, var(--ink)); font-size: 17px; font-weight: 800; white-space: nowrap; }
+.home-top .home-menu-btn:active { filter: brightness(1.15); }
+.screen.home > .hero-card.scene { flex: 0 0 auto; height: 172px; min-height: 0; }
+.hero-card.scene .scene-shade { position: absolute; left: 0; right: 0; top: 0; height: 68%; background: linear-gradient(180deg, rgba(10, 28, 82, .78) 0%, rgba(10, 28, 82, .45) 70%, rgba(10, 28, 82, 0) 100%); pointer-events: none; }
+.hero-card.scene .hero-words { top: 11px; z-index: 1; }
+.hero-card.scene .scene-date { font-size: 15px; font-weight: 800; letter-spacing: .06em; color: #fff; text-shadow: 0 0 2px #000, 0 1px 3px rgba(0, 0, 0, .9); }
+.hero-card.scene .hero-words h1, .hero-card.scene .hero-words.day:not(.grey) h1 { font-size: 27px; color: #fff; text-shadow: 0 0 2px #000, 0 1px 3px rgba(0, 0, 0, .9), 0 2px 10px rgba(0, 0, 0, .45); }
+.hero-card.scene .hero-words p, .hero-card.scene .hero-words.day:not(.grey) p, .hero-card.scene .hero-words.dawn p, .hero-card.scene .hero-words.dusk p, .hero-card.scene .hero-words.night p { font-size: 15px; font-weight: 700; margin-top: 1px; color: #fff; text-shadow: 0 0 2px #000, 0 1px 3px rgba(0, 0, 0, .9), 0 2px 10px rgba(0, 0, 0, .45); }
+.screen.home .home-tiles { flex: 1 1 auto; align-items: stretch; }
+@media (max-height: 780px) { .screen.home > .hero-card.scene { height: 150px; } }
+@media (max-height: 680px) { .screen.home > .hero-card.scene { height: 128px; } }
+.screen.home .ride-bar-space, .screen.home .ride-bar-space { height: 92px; }
+@media (max-height: 700px) { .screen.home .ride-bar-space { height: 90px; } }
+@media (max-height: 680px) { .screen.home { gap: 7px; } .screen.home > .hero-card.scene { height: 104px; } .hero-card.scene .hero-words { top: 8px; } .hero-card.scene .hero-words h1 { font-size: 25px; line-height: 1.15; } .hero-card.scene .hero-words p { -webkit-line-clamp: 1; } }
+/* The shorter power tile takes the height of what it holds (no size containment), so it never collapses. */
+.wk-tile.v3 { container-type: inline-size; flex: 0 0 auto; }
+@media (max-height: 700px) { .wk-tile.v3 .wk-live { font-size: 84px; } .wk-tile.v3 { padding: 8px 14px 10px; } .wk-so2 b { font-size: 36px; } .wk-stepcard .wk-sc-ring { width: 60px; height: 60px; } .wk-stepcard .wk-sc-left { font-size: 30px; } .wk-nrow { min-height: 34px; } }
+@media (max-height: 700px) { .wk-page.v2 { gap: 6px; } .wk-next .wk-nrow.dim { display: none; } .wk-page.v2 .wk-fields { min-height: 156px; } .wk-tile.v3 .wk-bar2 { margin-top: 4px; height: 22px; } .wk-tile.v3 .wk-live { font-size: 76px; } .wk-pic { height: 26px; } button.wk-stepcard { padding: 6px 12px; } .wk-sc-name { font-size: 19px; } }
+@media (max-height: 700px) { .wk-page.v2 .wk-fields { min-height: 0; } .wk-tile.v3 .wk-live { font-size: 70px; } .wk-tile.v3 .wk-tcap { font-size: 15px; } .wk-so2 span:last-child { display: none; } }
+/* Board 264: the tape beside the number on a wide, short tile. */
+.tape-body.beside { flex-direction: row; align-items: center; gap: 14px; }
+.tape-body.beside > .tv { flex: 0 0 40%; align-self: stretch; min-height: 0; }
+.tape-body.beside > .graphic.tape { flex: 1 1 0; min-width: 0; height: 62px; max-height: 100%; align-self: center; }
+.fc-note { font-size: 15px; line-height: 1.35; color: var(--lk-unit, var(--mute)); padding: 2px 6px; }
+@media (max-height: 780px) { .screen.home .today-card { padding-bottom: 12px; } }

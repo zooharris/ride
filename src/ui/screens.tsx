@@ -120,7 +120,7 @@ export function Home({ go, look, recovered, onRecovered }: { go: Go; look: (l: L
   const turn = (by: number) => { if (profiles.length > 1) hub.useProfile(profiles[(pi + by + profiles.length) % profiles.length].id); };
   return (
     <div class="screen scroll home">
-      <div class="home-top"><Logo height={28} /><div class="product">COCKPIT</div><div class="home-date">{now.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', month: 'short' })}</div></div>
+      <div class="home-top"><Logo height={28} /><div class="product">COCKPIT</div><button class="home-menu-btn" onClick={() => go('menu')}><svg viewBox="0 0 20 16" width="18" height="15" aria-hidden="true"><path d="M1 2h18M1 8h18M1 14h18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" /></svg>Menu</button></div>
       {recovered ? (
         <div class="card warn">
           <div class="cap"><span>An unfinished ride was found</span></div>
@@ -130,7 +130,8 @@ export function Home({ go, look, recovered, onRecovered }: { go: Go; look: (l: L
       ) : null}
       <div class="hero-card scene">
         <Sky period={scene.period} sky={scene.sky} sunShare={scene.sunShare} nightShare={scene.nightShare} moon={scene.moon} south={(l.lat ?? hub.weather?.lat ?? 1) < 0} windMs={scene.windMs} windDeg={scene.windDeg} />
-        <div class={`hero-words ${scene.period}${scene.sky !== 'clear' && scene.sky !== 'partly' ? ' grey' : ''}`}><h1>{greeting}</h1><p>{message}</p></div>
+        <div class="scene-shade" />
+        <div class={`hero-words ${scene.period}${scene.sky !== 'clear' && scene.sky !== 'partly' ? ' grey' : ''}`}><div class="scene-date">{now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }).toUpperCase()}</div><h1>{greeting}</h1><p>{message}</p></div>
       </div>
       {todayTile}
       <WeatherTile open={() => go('weather')} fallback={light} words={sceneWords(hub.weather, scene, u, light)} />
@@ -150,7 +151,6 @@ export function Home({ go, look, recovered, onRecovered }: { go: Go; look: (l: L
           <span class="rb-mid"><span class="rb-words"><b>Ride</b><span>{profiles[pi].name}</span></span>{profiles.length > 1 ? <span class="rb-dots">{profiles.map((_, i) => <i class={i === pi ? 'on' : ''} />)}</span> : null}</span>
           <span class="rb-arrow" onClick={(e) => { e.stopPropagation(); turn(1); }}>›</span>
         </button>
-        <button class="home-menu" onClick={() => go('menu')}>Menu</button>
       </div>
     </div>
   );

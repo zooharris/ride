@@ -3,7 +3,7 @@
  * before a ride; the Antogo folder card
  * used in Settings and setup; and the strip that shows the workout being followed while riding.
  */
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { clockText } from '../engine/fields';
 import { zoneColoursFor } from '../engine/zones';
 import { buildTimeline, totalSeconds } from '../cycling/player/timeline';
@@ -19,6 +19,9 @@ import { BroughtLine, Chips, ListHead, SearchBox, SwipeRow, bringFiles } from '.
 import { RoutePick } from './RoutePick';
 import { MapBlock } from './MapBlock';
 import { PageView } from './PageView';
+import { StepList, stepEntries, stepLength } from './stepList';
+import { FIELDS_ROWS_PX, PIC_ROOM_PX } from './layout';
+import { THRESHOLDS } from '../engine/thresholds';
 
 const useHub = () => { const [, redraw] = useState(0); useEffect(() => hub.subscribe(() => redraw((n) => n + 1)), []); };
 const dayText = (date: string) => {
@@ -89,8 +92,9 @@ export function Preview({ workout, basis: planned, plannedId, when, back, start 
   const hard = tl.filter((s) => s.work).reduce((n, s) => n + s.seconds, 0);
   const cols = zoneColoursFor(hub.settings.theme);
   const band = (s: TimelineStep) => targetBand(s, basis, profile, basis === 'power' ? scale : 1).text;
-  // A repeated set is listed once, with how many times it comes round.
-  const rows = tl.filter((s) => !s.rep || s.rep === 1);
+  // Steps are listed the way the workout is built (board 262): each repeated set under its own heading.
+  const entries = stepEntries(workout, tl);
+  const colour = (s: TimelineStep) => cols[Math.max(0, Math.min(6, s.zone - 1))];
   const nudge = (by: number) => setScale(Math.round(Math.min(1.1, Math.max(0.9, scale + by * 0.01)) * 100) / 100);
   return (
     <div class="screen scroll">
@@ -99,10 +103,8 @@ export function Preview({ workout, basis: planned, plannedId, when, back, start 
       <div class="card"><WorkoutBars workout={workout} height={92} /><div class="wk-scale"><span>0</span><span>{lengthText(total / 2)}</span><span>{lengthText(total)}</span></div></div>
       <div class="wk-facts"><div><b>{lengthText(total)}</b><small>riding time</small></div>{hard ? <div><b>{lengthText(hard)}</b><small>of hard work</small></div> : null}<div><b>{stats.tss}</b><small>load</small></div></div>
       <div class="card wk-steps">
-        <button class="wk-steps-head" aria-expanded={stepsOpen} onClick={() => setStepsOpen(!stepsOpen)}><span>{rows.length} {rows.length === 1 ? 'step' : 'steps'}</span><span class="mute">{stepsOpen ? 'Hide' : 'Show'}</span><i class={`chev ${stepsOpen ? 'up' : 'down'}`} /></button>
-        {stepsOpen && rows.map((s) => (
-          <div class="wk-step-row"><i style={{ background: cols[Math.max(0, Math.min(6, s.zone - 1))] }} /><div class="grow"><div class="strong">{s.name}{s.reps ? ` × ${s.reps}` : ''}</div>{s.cadence ? <div class="mute">{s.cadence} rpm</div> : null}</div><div class="wk-step-nums"><b>{band(s)}</b><small>{lengthText(s.seconds)}{s.reps ? ' each' : ''}</small></div></div>
-        ))}
+        <button class="wk-steps-head" aria-expanded={stepsOpen} onClick={() => setStepsOpen(!stepsOpen)}><span>Steps<small class="mute"> · {tl.length} in all{entries.some((e) => e.kind === 'set') ? `, ${entries.filter((e) => e.kind === 'set').map((e) => e.kind === 'set' ? `${e.label.toLowerCase()} × ${e.times}` : '').join(', ')}` : ''}</small></span><span class="mute">{stepsOpen ? 'Hide' : 'Show'}</span><i class={`chev ${stepsOpen ? 'up' : 'down'}`} aria-hidden="true" /></button>
+        {stepsOpen ? <StepList workout={workout} tl={tl} band={band} colour={colour} /> : null}
       </div>
       {workout.purpose ? <div class="mute">{workout.purpose}</div> : null}
       <RoutePick workoutSeconds={total} />
@@ -191,10 +193,17 @@ export function WorkoutStrip() {
  * The workout page (board 225): the step and its time left, one large tile judged by the step so far in five tones, the
  * rider's fields beneath (heart rate and cadence unless chosen otherwise), and the whole workout with the step lit.
  */
-export function WorkoutPage({ live: live2, settings, n, onHoldField, endRide }: { live: Live; settings: Settings; n: WorkoutNow; onHoldField: (page: string, block: string) => void; endRide: () => void }) {
+export function WorkoutPage({ live: live2, settings, n, onHoldField, endRide, openSteps }: { live: Live; settings: Settings; n: WorkoutNow; onHoldField: (page: string, block: string) => void; endRide: () => void; openSteps: () => void }) {
   const run = hub.run!;
   const power = run.basis === 'power', reading = power ? live2.p3 : live2.hr, unit = power ? 'W' : 'bpm';
   const fields = hub.workoutFields();
+  const fieldsBox = useRef<HTMLDivElement>(null), picGone = useRef(false);
+  const [fieldsTall, setFieldsTall] = useState<number>();
+  useEffect(() => {
+    const el = fieldsBox.current; if (!el || typeof ResizeObserver === 'undefined') return;
+    const read = () => setFieldsTall(el.clientHeight); read();
+    const ro = new ResizeObserver(read); ro.observe(el); return () => ro.disconnect();
+  }, [fieldsBox.current]);
   if (n.done) {
     const sets = run.results().filter((r) => r.work && r.secs > 5), all = sets.reduce((a, r) => a + r.secs, 0);
     const on = all ? sets.reduce((a, r) => a + r.onTarget * r.secs, 0) / all : 0, avg = sets.filter((r) => r.average != null);
@@ -222,32 +231,88 @@ export function WorkoutPage({ live: live2, settings, n, onHoldField, endRide }: 
   const at = (v: number | undefined) => (v == null ? undefined : Math.max(0, Math.min(100, ((v - lo) / Math.max(1, hi - lo)) * 100)));
   const live = at(reading), so = at(n.soFar);
   const ring = 2 * Math.PI * 31, share = n.step.seconds ? n.left / n.step.seconds : 0;
+  const then = n.next ? run.timeline[n.next.step.index + 1] : undefined;
+  // On a short phone, or while a car-behind strip takes room, only the first row of fields shows, kept large.
+  const shown = fieldsTall != null && fieldsTall < FIELDS_ROWS_PX && fields.blocks.length > 2 ? { ...fields, blocks: fields.blocks.slice(0, 2) } : fields;
+  // The small picture gives its room to the fields when they are short (a short phone, a car behind); it comes back
+  // only when the fields would still have their two rows with it there, so it never flickers.
+  if (fieldsTall != null) picGone.current = picGone.current ? fieldsTall < FIELDS_ROWS_PX + PIC_ROOM_PX : fieldsTall < FIELDS_ROWS_PX;
   return (
     <div class="wk-page v2">
       {soon ? <div class="wk-soon"><span>In {Math.ceil(n.left)} s · {n.next!.step.name} · {n.next!.band.text}</span><b>{clockText(n.left)}</b></div> : null}
-      <div class="wk-stepcard">
-        <div class="wk-sc-words"><span class="wk-sc-of">Step {n.step.index + 1} of {run.timeline.length}</span><b class="wk-sc-name">{n.step.name}</b></div>
-        <b class="wk-sc-left">{clockText(n.left)}</b>
-        <svg class="wk-sc-ring" width="74" height="74" viewBox="0 0 74 74" aria-hidden="true"><circle cx="37" cy="37" r="31" class="track" stroke-width="8" fill="none" /><circle cx="37" cy="37" r="31" class="left" stroke-width="8" fill="none" stroke-linecap="round" stroke-dasharray={`${(share * ring).toFixed(1)} ${ring.toFixed(1)}`} transform="rotate(-90 37 37)" /></svg>
-      </div>
-      <div class={`wk-tile tone-${tone}`}>
+      <button class="wk-stepcard" data-dbl onClick={openSteps} aria-label="Show all the steps">
+        <div class="wk-sc-words"><span class="wk-sc-of">{whereIn(run, n.step)}</span><b class="wk-sc-name">{n.step.name}</b><b class="wk-sc-left">{clockText(n.left)}<small> left</small></b></div>
+        <span class="wk-sc-steps">Steps ›</span>
+        <svg class="wk-sc-ring" width="74" height="74" viewBox="0 0 74 74" aria-hidden="true"><circle cx="37" cy="37" r="31" class="track" stroke-width="8" fill="none" /><circle cx="37" cy="37" r="31" class="left" stroke-width="8" fill="none" stroke-linecap="round" stroke-dasharray={`${ring * share} ${ring}`} transform="rotate(-90 37 37)" /></svg>
+      </button>
+      {/* Board 263, revised (6 Dec): a shorter tile, the step so far beside the live number. */}
+      <div class={`wk-tile v3 tone-${tone}`}>
         <div class="wk-tcap"><span>{power ? 'Power · 3 s' : 'Heart rate'}</span><span>{targeted ? `Target ${band.text}` : band.text}</span></div>
-        <b class="wk-live">{reading != null ? Math.round(reading) : '–'}</b>
+        <div class="wk-tmid">
+          <b class="wk-live">{reading != null ? Math.round(reading) : '–'}</b>
+          {targeted ? <div class="wk-so2"><span>Step so far</span><b>{n.soFar != null ? Math.round(n.soFar) : '–'}<small> {unit}</small></b><span>{n.soFarKind === 'weighted' ? 'weighted' : 'average'}</span></div> : null}
+        </div>
         {targeted ? (
-          <div class="wk-so">
-            <div class="wk-so-words"><span>Step so far · {n.soFarKind === 'weighted' ? 'weighted' : 'average'}</span><span>{n.soFar != null ? `${Math.round(n.soFar)} ${unit}` : '–'}</span></div>
-            <div class="wk-bar2">
-              <i class="band" style={{ left: `${at(band.low)}%`, width: `${at(band.high)! - at(band.low)!}%` }} />
-              {live != null ? <i class="live" style={{ left: `${live}%` }} /> : null}
-              {so != null ? <i class="sofar" style={{ left: `${so}%` }} /> : null}
-            </div>
+          <div class="wk-bar2">
+            <i class="band" style={{ left: `${at(band.low)}%`, width: `${at(band.high)! - at(band.low)!}%` }} />
+            {live != null ? <i class="live" style={{ left: `${live}%` }} /> : null}
+            {so != null ? <i class="sofar" style={{ left: `${so}%` }} /> : null}
           </div>
         ) : null}
       </div>
+      {/* What is coming: the next step and the one after it; a tap opens the whole list. */}
+      <button class="wk-next" data-dbl onClick={openSteps} aria-label="What comes next; tap for all the steps">
+        {n.next ? <ComingRow tag="Next" s={n.next.step} text={n.next.band.text} /> : <div class="wk-nrow"><b class="wk-ntag">Next</b><b class="wk-nname">The end of the workout</b></div>}
+        {then ? <ComingRow tag="Then" s={then} text={run.band(then).text} dim /> : null}
+      </button>
       {/* With a route loaded, the map takes the lower half and leads the way; otherwise the rider's own fields. */}
       {hub.route ? <div class="wk-map"><MapBlock live={live2} settings={settings} track={hub.track} route={hub.route} ahead={hub.ahead} slow={hub.saving} /></div>
-        : <div class="wk-fields"><PageView page={fields} live={live2} settings={settings} recent={hub.rec.recent} track={[]} onHold={(b) => onHoldField(fields.id, b)} /></div>}
-      <div class="wk-pic"><WorkoutBars workout={run.workout} at={n.at} height={34} ride /></div>
+        : <div class="wk-fields" ref={fieldsBox}><PageView page={shown} live={live2} settings={settings} recent={hub.rec.recent} track={[]} onHold={(b) => onHoldField(fields.id, b)} /></div>}
+      {picGone.current ? null : <button class="wk-pic" data-dbl onClick={openSteps} aria-label="Show all the steps"><WorkoutBars workout={run.workout} at={n.at} height={34} ride /></button>}
+    </div>
+  );
+}
+
+/** Where the rider is in the workout, for the step card: "Climb · set 2 of 4" inside a repeated set, else "Step 3 of 22". */
+function whereIn(run: { workout: Workout; timeline: TimelineStep[] }, s: TimelineStep): string {
+  for (const e of stepEntries(run.workout, run.timeline)) {
+    if (e.kind === 'set' && s.index >= e.first && s.index < e.first + e.size * e.times) return `${e.label} · set ${Math.floor((s.index - e.first) / e.size) + 1} of ${e.times}`;
+  }
+  return `Step ${s.index + 1} of ${run.timeline.length}`;
+}
+
+/** One line of what is coming: its color, its name, its length and its target. */
+function ComingRow({ tag, s, text, dim }: { tag: string; s: TimelineStep; text: string; dim?: boolean }) {
+  const cols = zoneColoursFor(hub.settings.theme);
+  return (
+    <div class={`wk-nrow${dim ? ' dim' : ''}`}>
+      <b class="wk-ntag">{tag}</b><i style={{ background: cols[Math.max(0, Math.min(6, s.zone - 1))] }} />
+      <b class="wk-nname">{s.name}</b><span class="wk-nlen">{stepLength(s.seconds)}</span><b class="wk-ntarget">{text}</b>
+    </div>
+  );
+}
+
+/** All the steps while riding (board 263): rises above the Lap and Pause row, never over the top line. Finished steps
+ *  are dimmed and the current one marked; a tap outside, or a swipe down from the top of the list, puts it away. */
+export function StepsSheet({ close }: { close: () => void }) {
+  useHub();
+  const run = hub.run, n = hub.workoutNow;
+  const y0 = useRef<number | undefined>();
+  const box = useRef<HTMLDivElement>(null);
+  if (!run || !n) return null;
+  const cols = zoneColoursFor(hub.settings.theme);
+  const left = run.timeline.length ? Math.max(0, run.timeline[run.timeline.length - 1].end - n.at) : 0;
+  return (
+    <div class="steps-back" onClick={close}>
+      <div class="steps-sheet" role="dialog" aria-label="All the steps" onClick={(e) => e.stopPropagation()}
+        onTouchStart={(e) => { y0.current = (box.current?.scrollTop ?? 0) <= 0 ? e.touches[0].clientY : undefined; }}
+        onTouchEnd={(e) => { const y = e.changedTouches[0]?.clientY; if (y0.current != null && y != null && y - y0.current > THRESHOLDS.sheetPullClosePx) close(); y0.current = undefined; }}>
+        <i class="steps-grab" aria-hidden="true" />
+        <div class="steps-head"><b>{run.workout.name}</b><span>{clockText(left)} to go</span></div>
+        <div class="steps-scroll" ref={box}>
+          <StepList workout={run.workout} tl={run.timeline} band={(s) => run.band(s).text} colour={(s) => cols[Math.max(0, Math.min(6, s.zone - 1))]} now={n.done ? run.timeline.length : n.step.index} left={clockText(n.left)} />
+        </div>
+      </div>
     </div>
   );
 }

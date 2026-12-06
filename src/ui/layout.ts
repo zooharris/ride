@@ -34,6 +34,13 @@ export const RIDE_TEXT = { numberMinPx: 40, labelMinPx: 15 } as const;
 /** A sliding tape is shown only where the room under a tile's caption is at least this tall (points): the tape's own
  *  62 and room for a number as large as a small field's. Shorter, the tile shows its number alone, large. */
 export const TAPE_NEEDS_PX = 130;
+/** Board 264: on a tile too short for the tape under the number, it sits beside the number when the room under the caption
+ *  is at least this wide (a number of three figures and a tape of 160) and this tall (the tape's own 56 and a little). */
+export const TAPE_BESIDE = { minWidthPx: 270, minHeightPx: 58 } as const;
+/** The height the workout page needs for two rows of fields (two of ROW_MIN_PX.M and the gap); below it, only the first row shows, kept large. */
+export const FIELDS_ROWS_PX = 224;
+/** The room the workout's small picture takes on the workout page (its height and the gap above it). */
+export const PIC_ROOM_PX = 46;
 export const ROW_MIN_PX: Record<Size, number> = { S: 106, M: 106, L: 112, XL: 140, FULL: 140 };
 export const VISUAL_MIN_PX = 120;
 export const ROW_GAP_PX = 10;

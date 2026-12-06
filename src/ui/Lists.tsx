@@ -4,6 +4,7 @@
  * a file just added.
  */
 import type { ComponentChildren } from 'preact';
+import { THRESHOLDS } from '../engine/thresholds';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { hub } from '../hub';
 import { BackButton } from './bits';
@@ -51,26 +52,44 @@ const OPEN_PX = 108;
  * A row that slides left under the finger to show one red action. Tapping the action asks once, in a sheet, then acts.
  * With no action, the row does not slide.
  */
+const LIST_TAP = { slopPx: THRESHOLDS.listTapSlopPx, settleMs: THRESHOLDS.listSettleMs, afterScrollMs: THRESHOLDS.listAfterScrollMs, mouseAfterTouchMs: THRESHOLDS.listMouseAfterTouchMs } as const;
+let lastScrollAt = 0, lastTouchAt = 0;
+if (typeof document !== 'undefined') document.addEventListener('scroll', () => { lastScrollAt = Date.now(); }, true);
+const scrollerOf = (el: Element): Element | undefined => {
+  for (let n: Element | null = el; n; n = n.parentElement) { const o = getComputedStyle(n).overflowY; if ((o === 'auto' || o === 'scroll') && n.scrollHeight > n.clientHeight) return n; }
+  return document.scrollingElement ?? undefined;
+};
+
 export function SwipeRow({ children, onTap, action }: { children: ComponentChildren; onTap: () => void; action?: { label: string; title: string; text: string; yes: string; act: () => void } }) {
   const [x, setX] = useState(0);
   const [asking, setAsking] = useState(false);
-  const drag = useRef<{ x0: number; y0: number; from: number; side?: boolean; moved: boolean } | undefined>();
-  const start = (cx: number, cy: number) => { drag.current = { x0: cx, y0: cy, from: x, moved: false }; };
+  const drag = useRef<{ x0: number; y0: number; from: number; side?: boolean; moved: boolean; travelled: boolean; at: number; scroller?: Element; top0: number; settling: boolean } | undefined>();
+  // 6 Dec: scrolling a list never picks a row. A touch is a tap only if the finger stayed put, the list did not move
+  // under it, and the list was not still gliding from a flick when the finger landed (that touch only stops it).
+  const start = (cx: number, cy: number, el?: EventTarget | null) => {
+    const scroller = el instanceof Element ? scrollerOf(el) : undefined;
+    drag.current = { x0: cx, y0: cy, from: x, moved: false, travelled: false, at: Date.now(), scroller, top0: scroller?.scrollTop ?? 0, settling: Date.now() - lastScrollAt < LIST_TAP.settleMs };
+  };
   const move = (cx: number, cy: number, e?: Event) => {
     const d = drag.current;
-    if (!d || !action) return;
+    if (!d) return;
     const dx = cx - d.x0, dy = cy - d.y0;
+    if (Math.hypot(dx, dy) > LIST_TAP.slopPx) d.travelled = true;
+    if (!action) return;
     if (d.side == null && Math.abs(dx) + Math.abs(dy) > 8) d.side = Math.abs(dx) > Math.abs(dy);
     if (!d.side) return;
     d.moved = true;
     e?.preventDefault();
     setX(Math.max(-OPEN_PX - 30, Math.min(0, d.from + dx)));
   };
-  const end = () => {
+  const end = (cx?: number, cy?: number) => {
     const d = drag.current; drag.current = undefined;
     if (!d) return;
+    if (cx != null && cy != null && Math.hypot(cx - d.x0, cy - d.y0) > LIST_TAP.slopPx) d.travelled = true;
     if (d.moved) { setX(x < -OPEN_PX / 2 ? -OPEN_PX : 0); return; }
     if (x !== 0) { setX(0); return; }
+    const scrolled = d.scroller ? Math.abs(d.scroller.scrollTop - d.top0) > 2 : false;
+    if (d.travelled || scrolled || d.settling || Date.now() - lastScrollAt < LIST_TAP.afterScrollMs) return;
     onTap();
   };
   return (
@@ -78,8 +97,8 @@ export function SwipeRow({ children, onTap, action }: { children: ComponentChild
       {action ? <button class="swipe-act" style={{ width: `${OPEN_PX}px` }} tabIndex={x === 0 ? -1 : 0} onClick={() => setAsking(true)}>
         <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg>{action.label}</button> : null}
       <div class="swipe-face" style={{ transform: `translateX(${x}px)`, transition: drag.current ? 'none' : 'transform .2s' }} role="button" tabIndex={0}
-        onTouchStart={(e) => start(e.touches[0].clientX, e.touches[0].clientY)} onTouchMove={(e) => move(e.touches[0].clientX, e.touches[0].clientY, e)} onTouchEnd={end}
-        onMouseDown={(e) => start(e.clientX, e.clientY)} onMouseMove={(e) => { if (drag.current) move(e.clientX, e.clientY); }} onMouseUp={end} onMouseLeave={() => { if (drag.current?.moved) end(); else drag.current = undefined; }}
+        onTouchStart={(e) => { lastTouchAt = Date.now(); start(e.touches[0].clientX, e.touches[0].clientY, e.target); }} onTouchMove={(e) => move(e.touches[0].clientX, e.touches[0].clientY, e)} onTouchEnd={(e) => { lastTouchAt = Date.now(); const t = e.changedTouches[0]; end(t?.clientX, t?.clientY); }} onTouchCancel={() => { drag.current = undefined; if (x !== 0) setX(0); }}
+        onMouseDown={(e) => { if (Date.now() - lastTouchAt > LIST_TAP.mouseAfterTouchMs) start(e.clientX, e.clientY, e.target); }} onMouseMove={(e) => { if (drag.current) move(e.clientX, e.clientY); }} onMouseUp={(e) => end(e.clientX, e.clientY)} onMouseLeave={() => { if (drag.current?.moved) end(); else drag.current = undefined; }}
         onKeyDown={(e) => { if (e.key === 'Enter') onTap(); if (e.key === 'Delete' && action) setAsking(true); }}>
         {children}
       </div>

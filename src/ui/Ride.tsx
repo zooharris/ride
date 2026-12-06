@@ -14,7 +14,7 @@ import { FieldChooser } from './FieldChooser';
 import { PageView } from './PageView';
 import { LightSets, RideDevices } from './Devices';
 import { BottomMenu, CarBand, EachLight, HoldButton, LapStrip, MoreMenu, PausedStrip, TapButton, TopMenu } from './RideMenus';
-import { WorkoutPage, WorkoutStrip } from './Workouts';
+import { StepsSheet, WorkoutPage, WorkoutStrip } from './Workouts';
 import { TurnArrow, farText, turnWord } from './MapBlock';
 import { GUIDE, sideWords } from '../engine/guide';
 import { ClimbDrawer } from './ClimbFields';
@@ -26,7 +26,7 @@ export const MIDDLE_BAND = [0.22, 0.82] as const;
 /** An up or down swipe opens a sheet only when it travels this far (pixels) and is this many times steeper than it is wide. */
 export const SHEET_SWIPE = { minPx: 80, steepness: 3 } as const;
 
-type Sheet = 'none' | 'top' | 'lights' | 'sets' | 'bottom' | 'more' | 'devices';
+type Sheet = 'none' | 'top' | 'lights' | 'sets' | 'bottom' | 'more' | 'devices' | 'steps';
 
 export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undefined) => void; onLeave: () => void; onPick: (what: 'workouts' | 'routes' | 'pages' | 'settings') => void }) {
   const [, redraw] = useState(0);
@@ -50,6 +50,14 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
   const touchedAt = useRef(Date.now());
   const gest = useRef<{ x: number; y: number; dx: number; dy: number; left: number; t0: number; fingers: number; target: EventTarget | null } | undefined>();
   const lastTap = useRef<{ at: number; fingers: number } | undefined>();
+  // The step card, the Next tile and the small picture open the steps, but only once a double-tap is ruled out, so a
+  // double-tap on them pauses or laps like anywhere else on the page (6 Dec).
+  const stepsWait = useRef<number>(), dblAt = useRef(0);
+  const openSteps = () => {
+    if (Date.now() - dblAt.current < THRESHOLDS.doubleTapMs) return;
+    window.clearTimeout(stepsWait.current);
+    stepsWait.current = window.setTimeout(() => { stepsWait.current = undefined; if (Date.now() - dblAt.current >= THRESHOLDS.doubleTapMs) setSheet('steps'); }, THRESHOLDS.doubleTapMs);
+  };
   useEffect(() => hub.subscribe(() => redraw((n) => n + 1)), []);
 
   const { live, rec, track } = hub;
@@ -120,10 +128,13 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
     // A tap: no travel, quickly lifted, and not on the map or a button.
     if (!slid && Math.hypot(g.dx, g.dy) <= THRESHOLDS.swipeNotPressPx && Date.now() - g.t0 < THRESHOLDS.doubleTapMs) {
       const el = g.target instanceof Element ? g.target : null;
-      if (before || el?.closest('.tile.map, .map-box, .music-wrap, button, input, a')) { lastTap.current = undefined; return; }
+      // Over the map while it follows, and over the media player away from its buttons and volume, a double-tap works too (6 Dec).
+      if (before || el?.closest('.tile.map.exploring, .music-vol, .music-choose, button:not([data-dbl]), input, a, [role="slider"]')) { lastTap.current = undefined; return; }
       const prev = lastTap.current, now = Date.now();
       if (prev && prev.fingers === g.fingers && now - prev.at <= THRESHOLDS.doubleTapMs) {
         lastTap.current = undefined;
+        // A double-tap is never also a press and hold: every hold under way is dropped before the ride changes.
+        cancelHolds(); window.clearTimeout(stepsWait.current); dblAt.current = Date.now();
         if (g.fingers >= 2) hub.lap(); else pauseOrResume();
       } else lastTap.current = { at: now, fingers: g.fingers };
       return;
@@ -174,7 +185,7 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
       {hub.practice && !paused && !carBehind && !lapShown ? <div class="practice-note">Practice ride · pretend sensors · not saved</div> : null}
       {wk && at === 0 ? null : <WorkoutStrip />}
       <div class="strip" ref={strip} onScroll={onScroll} onTouchStart={gestStart} onTouchMove={gestMove} onTouchEnd={gestEnd} onTouchCancel={gestEnd}>
-        {wk ? <div class="strip-page workout" key="workout"><WorkoutPage live={live} settings={settings} n={wk} onHoldField={(page, block) => setChoosing({ page, block })} endRide={() => setSheet('bottom')} /></div> : null}
+        {wk ? <div class="strip-page workout" key="workout"><WorkoutPage live={live} settings={settings} n={wk} onHoldField={(page, block) => setChoosing({ page, block })} endRide={() => setSheet('bottom')} openSteps={openSteps} /></div> : null}
         {shown.map((p, j) => { const i = j + lead; return (
           <div class="strip-page" key={p.id}>
             {/* Pages next to the one in view are kept drawn, so a swipe shows them at once; the rest wait. */}
@@ -237,6 +248,7 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
       {sheet === 'sets' ? <div class="overlay-screen plain"><LightSets back={() => setSheet('lights')} /></div> : null}
       {sheet === 'bottom' ? <BottomMenu close={closeSheet} paused={paused} more={() => setSheet('more')} end={() => void end(true)} /> : null}
       {sheet === 'more' ? <MoreMenu close={closeSheet} go={(to) => { closeSheet(); if (to === 'sensors') setSheet('devices'); else onPick(to); }} /> : null}
+      {sheet === 'steps' ? <StepsSheet close={closeSheet} /> : null}
       {sheet === 'devices' ? <div class="overlay-screen"><RideDevices back={closeSheet} /></div> : null}
 
       {mapsAsk && hub.pointer ? (

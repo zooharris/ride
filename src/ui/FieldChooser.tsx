@@ -36,6 +36,7 @@ export function FieldChooser({ pageId, blockId, close }: { pageId: string; block
       <div class="fc-groups">{FAMILIES.map((fam) => <button class={`fc-group${fam === g ? ' on' : ''}`} onClick={() => setGroup(fam)}>{SHORT[fam]}</button>)}</div>
       <div class="fc-measures">{fieldsIn(g).map((x) => <button class={`fc-measure${x.id === f.id ? ' on' : ''}`} onClick={() => { pick(x.id); close(); }}><span>{x.family === g ? x.label : `${x.short ?? x.label}`}</span>{x.id === f.id ? <b aria-hidden="true">✓</b> : null}</button>)}</div>
       {f.id !== 'none' && fits.length > 1 ? <div class="fc-looks"><span>Show as</span>{fits.map((k: Look) => <button class={`fc-look${look === k ? ' on' : ''}`} onClick={() => set({ look: k })}>{LOOK_NAMES[k]}</button>)}</div> : null}
+      {look === 'tape' && (block.size === 'S' || block.size === 'M') ? <p class="fc-note">{block.size === 'S' ? 'This tile is too small for the tape, so it shows the number alone. A tile half the width or wider shows the tape when it is tall enough, and a full-width tile shows it beside the number.' : 'A tile half the width shows the tape under the number when the tile is tall enough; otherwise the number alone. A full-width tile shows it beside the number.'}</p> : null}
     </div>
   );
 }

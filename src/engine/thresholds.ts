@@ -20,6 +20,12 @@ export const THRESHOLDS = {
   lapStripMs: 5000,
   /** A double-tap's two taps must come within this long of each other. */
   doubleTapMs: 350,
+  /** The steps sheet closes when the list, scrolled to its top, is pulled down this far (points). */
+  sheetPullClosePx: 60,
+  /** A touch on a list row is a tap only within this much travel (points), and not while the list is moving: within
+   *  listSettleMs of the list last scrolling when the finger lands, or listAfterScrollMs when it lifts. The mouse
+   *  events a phone makes up after a touch are ignored for listMouseAfterTouchMs. */
+  listTapSlopPx: 10, listSettleMs: 120, listAfterScrollMs: 80, listMouseAfterTouchMs: 800,
   /** A paused ride starts again by itself once the rider has been riding this fast (metres a second, 5 mph) for this
    *  many seconds in a row. */
   resumeRidingOffMps: 2.2,

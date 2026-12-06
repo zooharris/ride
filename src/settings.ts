@@ -252,7 +252,10 @@ export const layoutFor = (a: Arrangement, top?: 'map' | 'chart'): Layout => ({ i
 export const WORKOUT_FIELDS = 'workout-fields';
 export const workoutFieldsPage = (): Page => ({ id: WORKOUT_FIELDS, name: 'Workout page fields', hidden: true, blocks: WORKOUT_FIELD_IDS.map((x) => f(x, 'M')) });
 /** The workout page's fields to start with (board 225), and the six it began with before 5 Dec. */
-export const WORKOUT_FIELD_IDS = ['hr', 'cad'];
+/** The workout page's fields (board 263, revised 6 Dec): four, in two rows. */
+export const WORKOUT_FIELD_IDS = ['hr', 'cad', 'wkTotalLeft', 'spd'];
+/** The two the page had before 6 Dec: a rider still on them gets the four. */
+export const TWO_WORKOUT_FIELD_IDS = ['hr', 'cad'];
 export const OLD_WORKOUT_FIELD_IDS = ['hr', 'cad', 'spd', 'wkAvg', 'dist', 'clock'];
 
 export function withProfiles(s: Settings): Settings {

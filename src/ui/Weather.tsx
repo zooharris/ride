@@ -136,7 +136,7 @@ export function Sky({ period, sky, sunShare, nightShare, moon, south, windMs, wi
   const [mx, my] = arc(nightShare, 0.5);
   // Clouds: their colour, how many, and which way and how fast the wind carries them (wind is named for where it comes from).
   const cloudFill = night ? 'rgba(190,210,245,.7)' : 'rgba(255,255,255,.9)';
-  const clouds: [number, number, number][] = sky === 'partly' ? [[90, 118, 0.9], [232, 104, 0.6]] : grey && sky !== 'fog' ? [[70, 116, 1.1], [300, 108, 1.3], [190, 126, 0.9]] : sky === 'clear' && !night ? [[250, 112, 0.5]] : [];
+  const clouds: [number, number, number][] = sky === 'partly' ? [[70, 186, 0.6], [292, 180, 0.5]] : grey && sky !== 'fog' ? [[60, 186, 0.75], [300, 182, 0.8], [190, 190, 0.65]] : sky === 'clear' && !night ? [[300, 182, 0.45]] : [];
   const ms = windMs ?? 2, east = windDeg == null ? 1 : -Math.sin((windDeg * Math.PI) / 180);
   const secs = Math.round(SCENE.cloudCalmSecs - (SCENE.cloudCalmSecs - SCENE.cloudFastSecs) * Math.min(1, ms / SCENE.cloudFastMs));
   const stars: [number, number, number][] = [[32, 26, 1.3], [70, 58, 0.9], [118, 20, 1], [160, 48, 0.8], [206, 30, 1.2], [250, 62, 0.9], [292, 22, 1], [334, 52, 1.3], [354, 18, 0.8], [140, 80, 0.7]];
@@ -164,12 +164,13 @@ export function Sky({ period, sky, sunShare, nightShare, moon, south, windMs, wi
         </g>
       ) : null}
       {period === 'dawn' && !grey ? <g class="sky-birds" fill="none" stroke="#2a1d5a" stroke-width="1.4" stroke-linecap="round">{[[180, 96], [196, 88], [206, 100]].map(([x, y]) => <path d={`M${x - 5} ${y - 2} Q${x - 2} ${y - 4} ${x} ${y} Q${x + 2} ${y - 4} ${x + 5} ${y - 2}`} />)}</g> : null}
-      {clouds.length ? <g class="sky-clouds">{[0, -362].map((dx) => clouds.map(([x, y, sc]) => <Cloud x={x + dx} y={y} s={sc} fill={cloudFill} />))}</g> : null}
       {sky === 'rain' || sky === 'storm' ? <g class="sky-rain" stroke={night ? 'rgba(200,220,255,.6)' : 'rgba(255,255,255,.75)'} stroke-width="1.6" stroke-linecap="round">{Array.from({ length: 21 }, (_, i) => { const x = 10 + i * 17, y = ((x * 37) % 60) + 124; return <line x1={x} y1={y} x2={x - 6} y2={y + 18} />; })}</g> : null}
       {sky === 'storm' ? <path d="M200 100 L188 130 H200 L192 156 L216 120 H204 L212 100Z" fill="#FFE38A" /> : null}
       {sky === 'snow' ? <g class="sky-snow" fill="#fff" opacity=".9">{Array.from({ length: 26 }, (_, i) => <circle cx={8 + i * 14} cy={110 + ((i * 37) % 50)} r={i % 3 ? 2 : 2.8} />)}</g> : null}
       <ellipse class="sky-glowband" cx="181" cy="236" rx="300" ry="150" fill="url(#sky-glow)" />
       <path d="M0 170 L50 132 L96 156 L160 116 L214 150 L268 124 L322 152 L362 134 V236 H0Z" fill={h1} />
+      {/* Board 261: the clouds drift low, in front of the far hills, so the words above them always read. */}
+      {clouds.length ? <g class="sky-clouds">{[0, -362].map((dx) => clouds.map(([x, y, sc]) => <Cloud x={x + dx} y={y} s={sc} fill={cloudFill} />))}</g> : null}
       <path d="M0 196 Q70 158 150 184 T300 168 T362 176 V236 H0Z" fill={h2} />
       <path d="M0 222 Q110 192 210 210 T362 202 V236 H0Z" fill={h3} />
       {sky === 'fog' ? <g class="sky-mist" fill="#fff">{[126, 150, 174, 198].map((y, i) => <rect x={-40 + (i % 2) * 30} y={y} width="440" height="14" rx="7" opacity={0.2 + i * 0.05} />)}</g> : null}

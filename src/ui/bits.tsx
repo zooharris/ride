@@ -83,6 +83,16 @@ export const HOLD_STILL_PX = 6;
 export const HOLD_QUIET_MS = 500;
 let quietUntil = 0;
 const pending = new Set<() => void>();
+// Fingers on the glass, counted for the whole screen, so a hold fires only while a finger is still down, even if the
+// field it began on was drawn afresh in between (a redraw gives the field new handlers, and the old ones never hear
+// the finger lift).
+const fingersDown = new Set<number>();
+if (typeof document !== 'undefined') {
+  document.addEventListener('pointerdown', (e) => fingersDown.add(e.pointerId), true);
+  const up = (e: PointerEvent) => { fingersDown.delete(e.pointerId); if (!fingersDown.size) for (const stop of [...pending]) stop(); };
+  document.addEventListener('pointerup', up, true);
+  document.addEventListener('pointercancel', up, true);
+}
 /** Called whenever the pages slide or a swipe begins: every hold in progress is dropped, and none starts for a moment.
  *  (Once the pages slide, iOS stops telling a field the finger has moved, so a field cannot tell by itself.) */
 export function cancelHolds(): void {
@@ -97,7 +107,7 @@ export function holdHandlers(onHold: () => void, ms = HOLD_MS) {
       stop(); x = e.clientX; y = e.clientY;
       if (Date.now() < quietUntil) return;
       pending.add(stop);
-      timer = window.setTimeout(() => { timer = undefined; pending.delete(stop); if (Date.now() >= quietUntil) onHold(); }, ms);
+      timer = window.setTimeout(() => { timer = undefined; pending.delete(stop); if (Date.now() >= quietUntil && fingersDown.size) onHold(); }, ms);
     },
     onPointerMove: (e: PointerEvent) => { if (timer != null && Math.hypot(e.clientX - x, e.clientY - y) > HOLD_STILL_PX) stop(); },
     onPointerUp: stop, onPointerCancel: stop, onPointerLeave: stop,

@@ -3,7 +3,7 @@
  * to the recorder in the order it happened, and tells the screens when there is something new to draw.
  */
 import { Recorder, toRecord, type Live, type RideRecord } from './engine/recorder';
-import { OLD_WORKOUT_FIELD_IDS, WORKOUT_FIELDS, loadSettings, saveSettings, suggestMode, switchProfile, withProfiles, workoutFieldsPage, type Page, type Settings } from './settings';
+import { OLD_WORKOUT_FIELD_IDS, TWO_WORKOUT_FIELD_IDS, WORKOUT_FIELDS, loadSettings, saveSettings, suggestMode, switchProfile, withProfiles, workoutFieldsPage, type Page, type Settings } from './settings';
 import { SensorDecoder } from './sources/decode';
 import { fromBase64, isNative, native, toBase64, type FoundSensor, type NativeEvent } from './sources/native';
 import { BATTERY, BATTERY_SERVICE, CONTROL, CONTROL_IO, CONTROL_STATE, G, cameraLightCommand, openCameraLight, openRadar, tailLightCommand, type Link } from './sources/garmin';
@@ -957,7 +957,7 @@ export class Hub {
   workoutFields(): Page {
     const p = this.settings.pages.find((x) => x.id === WORKOUT_FIELDS);
     // A rider still on the six fields the workout page began with gets the two of board 225; a rider who chose their own keeps them.
-    if (p && p.blocks.map((b) => b.field).join() === OLD_WORKOUT_FIELD_IDS.join()) { const made = workoutFieldsPage(); this.update({ pages: this.settings.pages.map((x) => (x.id === WORKOUT_FIELDS ? made : x)) }); return made; }
+    if (p && [OLD_WORKOUT_FIELD_IDS.join(), TWO_WORKOUT_FIELD_IDS.join()].includes(p.blocks.map((b) => b.field).join())) { const made = workoutFieldsPage(); this.update({ pages: this.settings.pages.map((x) => (x.id === WORKOUT_FIELDS ? made : x)) }); return made; }
     if (p) return p;
     const made = workoutFieldsPage(); this.update({ pages: [...this.settings.pages, made] }); return made; }
   workoutSkip(): void { this.run?.skip(this.rodeInWorkout); this.tell(); }

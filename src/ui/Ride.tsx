@@ -164,7 +164,7 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
   );
 
   return (
-    <div class={`screen ride m-${moment}${carBehind ? ' car' : ''}${paused ? ' paused' : ''}${paused || lapShown || carBehind || (hub.alerts.length > 0 && hub.routePhase() !== 'off') ? ' striped' : ''}`} data-theme={saving ? 'black' : undefined} style={{ '--glow': glow }} onPointerDown={touched}>
+    <div class={`screen ride m-${moment}${carBehind ? ' car' : ''}${paused ? ' paused' : ''}${paused || lapShown || carBehind || moment === 'clear' || (hub.alerts.length > 0 && hub.routePhase() !== 'off') ? ' striped' : ''}`} data-theme={saving ? 'black' : undefined} style={{ '--glow': glow }} onPointerDown={touched}>
       {/* The two menus have buttons too, kept out of sight, for VoiceOver and switch control. */}
       <button class="sr-only" aria-label="Open lights, sound and lock" onClick={() => setSheet('top')} />
       <TopLine before={before} paused={paused} profileName={profileName} />

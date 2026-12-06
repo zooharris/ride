@@ -1765,3 +1765,50 @@ html[data-theme] .tile.empty-place { background: rgba(0,0,0,.18) !important; box
 @media (max-height: 700px) { .screen.ride.striped .page .row { flex: 1 1 0 !important; min-height: 70px !important; } }
 /* A small ring keeps its number: below about 60 points the unit under the number gives way first. */
 @container (max-height: 60px) { .ring-num small { display: none; } .ring-num .num { font-size: min(88cqh, calc(100cqw / (var(--ch) * var(--dw, 0.535)))); } }
+/* Stage 4 correction 1: "Choose a playlist" shows at every size. When the block is short, the volume bar and the
+   playlist button share one row, and the song card gives way before either of them. */
+.music-choose .mc-short { display: none; }
+.music.big .music-choose, .music.big .music-vol, .music.big .music-keys { flex-shrink: 0; }
+.music.big .music-card { min-height: 0; overflow: hidden; flex-shrink: 1; }
+@container (max-height: 400px) {
+  .music.big { flex-direction: row; flex-wrap: wrap; align-content: flex-start; }
+  .music.big > .music-card, .music.big > .music-keys { flex: 0 0 100%; }
+  .music.big > .music-vol { flex: 1 1 0; min-width: 0; margin: 0; height: 52px; }
+  .music.big > .music-choose { flex: 0 0 auto; margin: 0 !important; height: 52px; min-height: 52px; padding: 0 16px; display: flex !important; }
+  .music.big > .music-choose .mc-long { display: none; } .music.big > .music-choose .mc-short { display: inline; }
+  .music.big .music-vol b { font-size: 17px; } .music.big .music-vol span { font-size: 22px; }
+}
+@container (max-height: 250px) {
+  .music.big .music-artist { display: none; }
+  .music.big .music-title { font-size: 17px; }
+  .music.big .music-keys button { width: 46px; height: 46px; } .music.big .music-keys button.play { width: 56px; height: 56px; }
+  .music.big > .music-vol, .music.big > .music-choose { height: 46px; min-height: 46px; }
+}
+/* Sliding tape (stage 4 correction 3): the number and tape share one box; with too little room the tape is dropped. */
+.tape-body { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 2px; }
+.tape-body > .tv { flex: 1 1 0; min-height: 0; }
+.tile:has(> .tape-body) > .tv { min-height: 0; }
+/* Stage 4 correction 2: the tape fades out at its ends by itself, in every look and over any background, never by a
+   painted block that can show as a pale patch (Day, a car behind). */
+.tape-svg { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 9%, #000 91%, transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 9%, #000 91%, transparent 100%); }
+/* Stage 4 correction 5: the mode on one line, "suggested" on its own line beneath it. */
+.ls-screen .set-mode { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; white-space: nowrap; }
+.ls-screen .set-mode small { display: block; line-height: 1.1; }
+.ls-screen .set-row { align-items: center; }
+.ls-screen .set-row > span:first-child { min-width: 0; }
+/* Stage 4 correction 3, the ring: its number takes more of the ring's middle, so the main number is never smaller than
+   the fields beneath it. */
+.ring-num { left: 16%; right: 16%; top: 21%; height: 56%; }
+/* While a strip shows on the smallest phones, the top row keeps the larger share, so its number stays the largest. */
+@media (max-height: 700px) { .screen.ride.striped .page .row:first-child { flex-grow: 1.6 !important; } }
+/* The Music page when short: the song at the top, the keys in the middle, the volume and Playlists along the foot. */
+@container (max-height: 400px) {
+  .music.big { align-content: space-between; }
+  .music.big > .music-choose { align-items: center; justify-content: center; }
+}
+/* The splash's line (Todd, 6 Dec): a longer sentence, kept to two balanced lines inside the screen's sides. */
+.splash-foot span { max-width: 380px; padding: 0 18px; text-align: center; line-height: 1.3; text-wrap: balance; }
+.hero-foot h1 { text-wrap: balance; }
+.hero-foot h1 { font-size: min(34px, 8.6vw, 4.8dvh); line-height: 1.1; letter-spacing: -.02em; }
+/* A long song title takes up to three lines where the Music page has room (Black's wider type needed it). */
+@container (min-height: 401px) { .music.big .music-title { -webkit-line-clamp: 3 !important; } }

@@ -31,6 +31,9 @@ export const rowWeight = (row: Block[]) => Math.max(...row.map((b) => (b.kind ==
 export const RIDE_TEXT = { numberMinPx: 40, labelMinPx: 15 } as const;
 /** A field's least height (5 Dec look): padding 24, a 15-point caption and its unit line below (38), and room for a number
  *  of at least 40 points (42). Measured on the smallest iPhone in stage 3. */
+/** A sliding tape is shown only where the room under a tile's caption is at least this tall (points): the tape's own
+ *  62 and room for a number as large as a small field's. Shorter, the tile shows its number alone, large. */
+export const TAPE_NEEDS_PX = 130;
 export const ROW_MIN_PX: Record<Size, number> = { S: 106, M: 106, L: 112, XL: 140, FULL: 140 };
 export const VISUAL_MIN_PX = 120;
 export const ROW_GAP_PX = 10;

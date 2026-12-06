@@ -11,6 +11,8 @@ import { sideWords } from '../engine/guide';
 import { Clock, Compass, Speedo, Tilt, ZoneDial } from './gauges';
 import { Bars, Ring, Tape } from './looks';
 import { WeatherAhead, WindField } from './WeatherFields';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { TAPE_NEEDS_PX } from './layout';
 
 export interface Recent { pw: number[]; hr: number[]; spd: number[]; cad: number[]; alt: number[] }
 
@@ -154,7 +156,7 @@ export function Tile({ id, look, finish, live, settings, recent, across = 1 }: {
     );
   } else if (wanted === 'tape' && f.range) {
     const [min, max] = rangeOf(f, settings, v);
-    body = [<div class="tv centred">{num()}</div>, <div class={`graphic tape${across === 1 ? '' : ' narrow'}`}><Tape min={min} max={max} value={v} segs={f.zone ? segments(f, settings, v) : undefined} colour={accent} wide={across === 1} /></div>];
+    body = <TapeBody num={num()} tape={<Tape min={min} max={max} value={v} segs={f.zone ? segments(f, settings, v) : undefined} colour={accent} wide={across === 1} />} narrow={across !== 1} />;
   } else if (wanted === 'bars' && f.trend) {
     const cols = palette(settings);
     const colourOf = (x: number) => {
@@ -245,6 +247,28 @@ function NextTurn({ live, settings, compact }: { live: Live; settings: Settings;
       <div class="tl"><span>Next turn</span><span class="tu" /></div>
       <div class="nt-body">{arrow ? <span class="nt-icon">{arrow}</span> : null}{(() => { const [n, u] = far.split(' '); return <span class="num nt-far" style={{ '--ch': Math.max(2.5, n.length + (u ? 0.9 : 0)) }}>{n}{u ? <small>{u}</small> : null}</span>; })()}</div>
       {words ? <div class="nt-words">{words}</div> : null}
+    </div>
+  );
+}
+
+/**
+ * A sliding tape with its number (Fable, stage 4): the tape is shown only where there is room for it and a number at
+ * least as large as a small field's. On a shorter tile the tape is dropped and the number shows alone, large.
+ */
+function TapeBody({ num, tape, narrow }: { num: preact.ComponentChildren; tape: preact.ComponentChildren; narrow: boolean }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [room, setRoom] = useState(true);
+  useEffect(() => {
+    const el = box.current; if (!el) return;
+    const read = () => setRoom(el.clientHeight >= TAPE_NEEDS_PX);
+    read();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(read); ro.observe(el); return () => ro.disconnect();
+  }, []);
+  return (
+    <div class={`tape-body${room ? '' : ' no-tape'}`} ref={box}>
+      <div class={`tv${room ? ' centred' : ''}`}>{num}</div>
+      {room ? <div class={`graphic tape${narrow ? ' narrow' : ''}`}>{tape}</div> : null}
     </div>
   );
 }

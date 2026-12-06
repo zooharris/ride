@@ -71,7 +71,7 @@ export function MusicPanel({ big }: { big?: boolean }) {
           <div class="music-next"><div class="cap"><span>Next up</span></div>{m.next.map((s, i) => <div class="mn-row"><em>{i + 2}</em><div><b>{s.title}</b><small>{s.artist}</small></div></div>)}</div>
         ) : <p class="music-why">Apple shows other apps only the song playing. Start a playlist here to see what comes next.</p>
       ) : null}
-      <button class="btn music-choose" onClick={() => setChoosing(true)}>Choose a playlist</button>
+      <button class="btn music-choose" onClick={() => setChoosing(true)}><span class="mc-long">Choose a playlist</span><span class="mc-short">Playlists</span></button>
       {choosing ? <Playlists close={() => { setChoosing(false); ask(); }} /> : null}
     </div>
   );

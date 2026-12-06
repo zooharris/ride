@@ -67,7 +67,7 @@ export function Welcome({ done }: { done: () => void }) {
         <HeroRing />
         <div class="hero-brand"><Logo height={52} onDark /><div class="hero-ride">COCKPIT</div></div>
         <div class="hero-foot">
-          <h1>Ride bold. Ride smarter.</h1>
+          <h1>The bike computer engineered to elevate your ride.</h1>
           <p>Every number, every road and every workout, on the screen you already carry. Laid out your way.</p>
           <button class="hero-go" onClick={() => setStep(1)}>Set up in a minute</button>
         </div>

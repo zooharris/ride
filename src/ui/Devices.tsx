@@ -225,7 +225,7 @@ export function LightSets({ back }: { back: () => void }) {
           <div class="set-head"><Ico d={SET_ICON[s.icon]} colour="var(--go)" /><input class="set-name" value={s.name} aria-label="Name of this set" onInput={(e) => save(sets.map((x) => (x.id === s.id ? { ...x, name: (e.target as HTMLInputElement).value.slice(0, 16) } : x)))} />{s.icon === 'own' ? <button class="link danger" onClick={() => save(sets.filter((x) => x.id !== s.id))}>Remove</button> : null}</div>
           {lights.length ? lights.map((k) => { const c = chosen(s, k); return (
             <button class="set-row" disabled={k.lightKind === 'unit'} onClick={() => setPick({ set: s.id, light: k.id })}>
-              <span>{titleOf(k)}</span><span class="set-mode">{c.text}{c.suggested ? <small> · suggested</small> : null}</span>
+              <span>{titleOf(k)}</span><span class="set-mode">{c.text}{c.suggested ? <small>suggested</small> : null}</span>
             </button>
           ); }) : <div class="mute">Add a light and it appears here.</div>}
         </div>

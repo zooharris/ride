@@ -232,8 +232,8 @@ function wordWidth(w: string): number {
 const THUMB_GAP = 4, THUMB_WORD_H = 19, THUMB_WORD_PAD = 6;
 
 /**
- * A page's picture (board 194), naming its fields. A name appears only where it fits whole at 15 points; a block too
- * small for its name shows as a plain block, never as a cut-off word.
+ * A page's picture (board 194), naming its fields. A row's names appear only where every one of them fits whole at 15
+ * points; otherwise the row shows plain blocks, never a cut-off word and never some named and some not.
  */
 function NamedThumb({ blocks }: { blocks: Block[] }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -258,12 +258,11 @@ function NamedThumb({ blocks }: { blocks: Block[] }) {
         const rowW = box.w - THUMB_GAP * (row.length - 1);
         return (
           <div style={{ flex: `${rowWeight(row)} 1 0` }}>
-            {row.map((b, i) => {
-              const w = (rowW * flexes[i]) / sum;
-              const word = name(b);
-              const fits = box.w > 0 && h >= THUMB_WORD_H && wordWidth(word) + THUMB_WORD_PAD <= w;
-              return <i class={b.kind !== 'field' ? 'v' : b.field === 'none' ? 'e' : ''} style={{ flex: flexes[i] }}>{fits ? word : ''}</i>;
-            })}
+            {(() => {
+              // A row names all its fields or none (Fable, stage 4): never some named and some blank.
+              const fits = box.w > 0 && h >= THUMB_WORD_H && row.every((b, i) => wordWidth(name(b)) + THUMB_WORD_PAD <= (rowW * flexes[i]) / sum);
+              return row.map((b, i) => <i class={b.kind !== 'field' ? 'v' : b.field === 'none' ? 'e' : ''} style={{ flex: flexes[i] }}>{fits ? name(b) : ''}</i>);
+            })()}
           </div>
         );
       })}
@@ -690,7 +689,7 @@ const HELP: Array<[string, string, string[]]> = [
     'Cockpit works fully on its own without Antogo. Using Cockpit never uses Antogo\'s AI.',
   ]],
   ['About', 'This app', [
-    'Antogo Cockpit. Ride bold. Ride smarter.',
+    'Antogo Cockpit: the bike computer engineered to elevate your ride.',
     'Cockpit reads your sensors directly over Bluetooth. Nothing you ride leaves your phone unless you send it or choose an Antogo folder.',
   ]],
 ];

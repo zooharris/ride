@@ -123,7 +123,7 @@ export function Splash({ done }: { done: () => void }) {
         <div class="splash-logo" style={{ filter: logoEdge }}><img class="logo" src={L.lightLogo ? './logo-light.svg' : './logo-dark.svg'} alt="Antogo" style={{ height: '46px', width: `${Math.round(46 * 4.37)}px` }} /></div>
         <div class="splash-ride" style={{ color: L.word, textShadow: edge }}>COCKPIT</div>
       </div>
-      <div class="splash-foot"><span>Ride bold. Ride smarter.</span><i /></div>
+      <div class="splash-foot"><span>The bike computer engineered to elevate your ride.</span><i /></div>
     </div>
   );
 }

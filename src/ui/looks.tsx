@@ -47,21 +47,14 @@ export function Tape({ min: lo, max: hi, value, segs, colour, wide }: { min: num
   }
   return (
     <svg class="tape-svg" viewBox={`0 0 ${W} 62`} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-      <defs>
-        <linearGradient id={`tape-edge-${W}`} x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" style={{ stopColor: 'var(--panel)' }} /><stop offset="0.14" style={{ stopColor: 'var(--panel)', stopOpacity: 0 }} />
-          <stop offset="0.86" style={{ stopColor: 'var(--panel)', stopOpacity: 0 }} /><stop offset="1" style={{ stopColor: 'var(--panel)' }} />
-        </linearGradient>
-      </defs>
       {ticks.map((t) => <rect x={x(t.v) - 0.75} y={t.big ? 18 : 26} width={t.big ? 2 : 1.5} height={t.big ? 18 : 10} class={t.big ? 'tick big' : 'tick'} />)}
-      {ticks.filter((t) => t.big && x(t.v) > 18 && x(t.v) < W - 18).map((t) => <text x={x(t.v)} y="14" text-anchor="middle" class="tape-label">{Math.round(t.v)}</text>)}
+      {ticks.filter((t) => t.big && x(t.v) > W * 0.1 && x(t.v) < W * 0.9).map((t) => <text x={x(t.v)} y="14" text-anchor="middle" class="tape-label">{Math.round(t.v)}</text>)}
       {segs
         ? segs.map(([a, b, c]) => {
           const x0 = Math.max(0, x(lo + a * (hi - lo)) + 1), x1 = Math.min(W, x(lo + b * (hi - lo)) - 1);
           return x1 > x0 ? <rect x={x0} y="44" width={x1 - x0} height="9" fill={c} /> : null;
         })
         : <rect x={Math.max(0, x(min))} y="44" width={Math.max(0, Math.min(W, x(centre)) - Math.max(0, x(min)))} height="9" fill={colour} />}
-      <rect width={W} height="62" fill={`url(#tape-edge-${W})`} />
       {value != null ? [<rect x={W / 2 - 1} y="14" width="2" height="44" class="pointer" />, <path d={`M${W / 2 - 6} 14 L${W / 2 + 6} 14 L${W / 2} 22Z`} class="pointer" />] : null}
     </svg>
   );

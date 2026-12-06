@@ -1812,3 +1812,8 @@ html[data-theme] .tile.empty-place { background: rgba(0,0,0,.18) !important; box
 .hero-foot h1 { font-size: min(34px, 8.6vw, 4.8dvh); line-height: 1.1; letter-spacing: -.02em; }
 /* A long song title takes up to three lines where the Music page has room (Black's wider type needed it). */
 @container (min-height: 401px) { .music.big .music-title { -webkit-line-clamp: 3 !important; } }
+/* A long song title is set a size smaller, so it fits whole in its lines in every look. */
+.music .music-title.long, .music.big .music-title.long { font-size: 23px; }
+/* The splash's line (Todd, 6 Dec): "Engineered to elevate your ride." on one line, on a soft dark panel so it stands
+   clear of the animated road that runs behind it. */
+.splash-foot span { max-width: none; padding: 9px 18px; border-radius: 14px; white-space: nowrap; background: rgba(3, 8, 22, .62); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); box-shadow: 0 4px 18px rgba(0, 0, 0, .45), inset 0 0 0 1px rgba(255, 255, 255, .08); text-shadow: 0 1px 2px rgba(0, 0, 0, .9); position: relative; z-index: 2; }

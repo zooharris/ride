@@ -53,7 +53,7 @@ export function MusicPanel({ big }: { big?: boolean }) {
   return (
     <div class={`music${big ? ' big' : ''}`}>
       <div class="music-card">
-        {m?.title ? <><b class="music-title">{m.title}</b><span class="music-artist">{m.artist}</span></> : <><b class="music-title">Nothing playing</b><span class="music-artist">Apple Music</span></>}
+        {m?.title ? <><b class={`music-title${m.title.length > 30 ? ' long' : ''}`}>{m.title}</b><span class="music-artist">{m.artist}</span></> : <><b class="music-title">Nothing playing</b><span class="music-artist">Apple Music</span></>}
         {m?.duration ? <><div class="music-prog"><i style={{ width: `${share * 100}%` }} /></div><div class="music-times"><span>{mmss(m.position)}</span><span>{mmss(m.duration)}</span></div></> : null}
       </div>
       <div class="music-keys">

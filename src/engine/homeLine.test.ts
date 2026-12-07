@@ -30,4 +30,16 @@ describe('the line under the greeting', () => {
     expect(homeLine({ ...base, rideStarts: [now - 86400e3, now - 2 * 86400e3, now - 3 * 86400e3] })).toBe('Three rides so far this week.');
     expect(homeLine(base)).toBe('Good to see you.');
   });
+  it("Cockpit's own call for rest comes after Antogo's read and before the plan (7 Dec)", () => {
+    const call = 'Cockpit: yesterday was hard. Rest, or ride easy.';
+    expect(homeLine({ ...base, cockpitCall: call })).toBe(call);
+    expect(homeLine({ ...base, cockpitCall: call, dayReads: [{ date: day, at: 'x', stance: 'easy' }] })).toBe('Antogo: keep it easy today.');
+    expect(homeLine({ ...base, cockpitCall: 'Cockpit: ' + 'x'.repeat(80) })).toBe('Cockpit: rest, or ride easy today.');
+  });
+  it("a long note from Antogo's coach gives way to the verdict", () => {
+    expect(homeLine({ ...base, dayReads: [{ date: day, at: 'x', stance: 'rest', reasons: ['Your overnight numbers came in low. '.repeat(20)] }] })).toBe('Antogo: a rest day is the call today.');
+  });
+  it('keeps the capitals of a short form', () => {
+    expect(homeLine({ ...base, dayReads: [{ date: day, at: 'x', stance: 'easy', reasons: ['HRV is low today.'] }] })).toBe('Antogo: HRV is low today.');
+  });
 });

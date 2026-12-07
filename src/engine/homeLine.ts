@@ -1,6 +1,7 @@
 /**
  * The line under Home's greeting (5 Dec, boards 141 to 146): one short line, steady through the day, never guilt, and
- * never the suggestion tile's words again. In order: Antogo's read of today; the ride planned today; the forecast;
+ * never the suggestion tile's words again. In order: Antogo's read of today; Cockpit's own call for rest or easy
+ * when Antogo has none; the ride planned today; the forecast;
  * a way back in after a break; your own week of rides; and otherwise a plain hello.
  */
 import type { DayRead } from '../link';
@@ -40,6 +41,8 @@ export interface HomeLineInput {
   rideStarts: number[];
   /** The reason shown on the suggestion tile, so the line never says it twice. */
   suggestionReason?: string;
+  /** Cockpit's own call for rest or easy, when Antogo has no read of today (7 Dec: the Today tile carries no advice). */
+  cockpitCall?: string;
 }
 
 const clean = (s: string) => s.trim().replace(/\s+/g, ' ').replace(/([^.!?])$/, '$1.');
@@ -52,11 +55,18 @@ function fromAntogo(i: HomeLineInput): string | undefined {
   if (!read) return undefined;
   const first = read.reasons?.find((r) => r && r.trim());
   if (first) {
-    const line = `Antogo: ${clean(first.charAt(0).toLowerCase() + first.slice(1))}`;
+    // "Your HRV…" becomes "Antogo: your HRV…", but "HRV is low" keeps its capitals.
+    const lead = /^[A-Z][A-Z0-9]/.test(first.trim()) ? first.trim() : first.trim().charAt(0).toLowerCase() + first.trim().slice(1);
+    const line = `Antogo: ${clean(lead)}`;
     const same = i.suggestionReason && clean(i.suggestionReason).toLowerCase() === clean(first).toLowerCase();
     if (line.length <= HOME_LINE.maxChars && !same) return line;
   }
   return read.stance ? STANCE[read.stance] : undefined;
+}
+
+function fromCockpit(i: HomeLineInput): string | undefined {
+  if (!i.cockpitCall) return undefined;
+  return i.cockpitCall.length <= HOME_LINE.maxChars ? i.cockpitCall : 'Cockpit: rest, or ride easy today.';
 }
 
 function fromForecast(i: HomeLineInput): string | undefined {
@@ -93,6 +103,7 @@ function fromPlan(i: HomeLineInput): string | undefined {
 /** The line itself. */
 export function homeLine(i: HomeLineInput): string {
   return fromAntogo(i)
+    ?? fromCockpit(i)
     ?? fromPlan(i)
     ?? fromForecast(i)
     ?? fromRides(i)

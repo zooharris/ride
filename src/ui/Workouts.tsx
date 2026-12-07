@@ -82,7 +82,7 @@ export function FolderCard() {
 }
 
 /** A workout looked over before riding it: its shape, its totals, every step with its target and length, and the choices. */
-export function Preview({ workout, basis: planned, plannedId, when, back, start }: { workout: Workout; basis: Basis; plannedId?: string; when?: string; back: () => void; start: () => void }) {
+export function Preview({ workout, basis: planned, plannedId, when, brief, back, start }: { workout: Workout; basis: Basis; plannedId?: string; when?: string; /** A suggestion: its reason stays one line, as on its card. */ brief?: boolean; back: () => void; start: () => void }) {
   // The steps start folded away: the shape above says most of it, and Ride stays in reach.
   const [stepsOpen, setStepsOpen] = useState(false);
   const both = workout.bases.includes('power') && workout.bases.includes('hr');
@@ -106,7 +106,7 @@ export function Preview({ workout, basis: planned, plannedId, when, back, start 
         <button class="wk-steps-head" aria-expanded={stepsOpen} onClick={() => setStepsOpen(!stepsOpen)}><span>Steps<small class="mute"> · {tl.length} in all{entries.some((e) => e.kind === 'set') ? `, ${entries.filter((e) => e.kind === 'set').map((e) => e.kind === 'set' ? `${e.label.toLowerCase()} × ${e.times}` : '').join(', ')}` : ''}</small></span><span class="mute">{stepsOpen ? 'Hide' : 'Show'}</span><i class={`chev ${stepsOpen ? 'up' : 'down'}`} aria-hidden="true" /></button>
         {stepsOpen ? <StepList workout={workout} tl={tl} band={band} colour={colour} /> : null}
       </div>
-      {workout.purpose ? <div class="mute">{workout.purpose}</div> : null}
+      {workout.purpose ? <div class={brief ? 'mute one-line' : 'mute'}>{workout.purpose}</div> : null}
       <RoutePick workoutSeconds={total} />
       {both ? <div class="seg">{(['power', 'hr'] as Basis[]).map((b) => <button class={basis === b ? 'on' : ''} onClick={() => setBasis(b)}>{b === 'power' ? 'By power' : 'By heart rate'}</button>)}</div> : null}
       {basis === 'power' ? <div class="wk-intensity"><span>Intensity</span><span><button aria-label="1% easier" disabled={scale <= 0.9} onClick={() => nudge(-1)}>−</button><b>{Math.round(scale * 100)}%</b><button aria-label="1% harder" disabled={scale >= 1.1} onClick={() => nudge(1)}>+</button></span></div> : null}

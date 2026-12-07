@@ -29,7 +29,7 @@ export type Go = (to: 'ride' | 'routes' | 'workouts' | 'sensors' | 'pages' | 'pr
 const clock12 = (d: Date) => `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`;
 
 /** The picture at the top of the opening page: hills, a road, and the sun where it is in the sky now. */
-export interface Look { workout: Workout; basis: 'power' | 'hr'; plannedId?: string; when: string }
+export interface Look { workout: Workout; basis: 'power' | 'hr'; plannedId?: string; when: string; /** A suggestion: its reason is one line, as on its card. */ brief?: boolean }
 
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const lenText = (w: Workout) => { const m = Math.round(workoutSeconds(w.blocks) / 60); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; };
@@ -53,7 +53,8 @@ function TodayCard({ cap, title, w, by, reason, onOpen }: { cap: string; title: 
       <span class="today-cap">{cap}</span>
       <span class="today-line"><b>{title}</b>{w ? <span class="today-len"><span class="mid">{lenText(w)}</span> {by}</span> : null}</span>
       {w ? <WorkoutBars workout={w} height={24} /> : null}
-      {reason ? <small>{reason}</small> : null}
+      {/* One line, always there (empty or not), so every card is the same height. */}
+      <small class="today-why">{reason ?? ''}</small>
     </button>
   );
 }
@@ -92,20 +93,25 @@ export function Home({ go, look, recovered, onRecovered }: { go: Go; look: (l: L
   const by = (b: 'power' | 'hr') => (b === 'power' ? 'by power' : 'by heart rate');
   let todayTile: preact.ComponentChildren = null;
   let shownReason: string | undefined;
+  let cockpitCall: string | undefined;
   if (open.length) {
     todayTile = <Swiper colour="#FFB877">{open.map((c, i) => <TodayCard cap={`Today · from Antogo${open.length > 1 ? ` · ${i + 1} of ${open.length}` : ''}`} title={c.workout.name} w={c.workout} by={by(c.basis)} onOpen={() => look({ workout: c.workout, basis: c.basis, plannedId: c.id, when: 'planned for today in Antogo' })} />)}</Swiper>;
   } else if (planned.length) {
-    todayTile = <div class="today-done">Today’s ride is done: {planned[0].workout.name}.</div>;
+    // The same card as any other, so the tile keeps its size (7 Dec).
+    todayTile = <Swiper colour="#2EE6A6">{[<TodayCard cap="Today · done" title={planned[0].workout.name} w={planned[0].workout} by="✓" reason="Today’s ride is done." />]}</Swiper>;
   } else {
     const cards = suggestToday({ day, rides, near: sh?.near ?? [], dayReads: sh?.dayReads ?? [], onPhone: [...(sh?.sent ?? []), ...(sh?.coming ?? []).filter((c) => c.date > day)], ftp: s.ftp, hasFolder: !!s.folder });
-    const colour = (c: SuggestCard) => (c.words ? '#C77DFF' : c.who === 'antogo' ? '#6fd6ef' : c.who === 'phone' ? '#2EE6A6' : '#FFC53D');
-    const capOf = (c: SuggestCard) => (c.who === 'phone' ? 'On your phone · fits today' : `Suggested today · by ${c.who === 'antogo' ? 'Antogo' : 'Cockpit'}${c.asOf ? ` · as of ${new Date(`${c.asOf}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long' })}` : ''}`);
+    const colour = (c: SuggestCard) => (c.ifRide ? '#C77DFF' : c.who === 'antogo' ? '#6fd6ef' : c.who === 'phone' ? '#2EE6A6' : '#FFC53D');
+    const whoName = (c: SuggestCard) => (c.who === 'antogo' ? 'Antogo' : 'Cockpit');
+    const capOf = (c: SuggestCard) => (c.who === 'phone' ? 'On your phone · fits today' : c.ifRide ? `If you ride today · by ${whoName(c)}` : `Suggested today · by ${whoName(c)}${c.asOf ? ` · as of ${new Date(`${c.asOf}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long' })}` : ''}`);
     shownReason = cards[0]?.reason;
-    if (cards.length) todayTile = <Swiper colour={colour(cards[0])}>{cards.map((c) => <TodayCard cap={capOf(c)} title={c.title} w={c.words ? undefined : c.workout} by={by(c.basis)} reason={c.reason} onOpen={c.workout && !c.words ? () => look({ workout: c.workout!, basis: c.basis, when: c.who === 'phone' ? 'on your phone' : `suggested by ${c.who === 'antogo' ? 'Antogo' : 'Cockpit'}` }) : undefined} />)}</Swiper>;
+    cockpitCall = cards[0]?.call;
+    // The Today tile is what to ride (7 Dec): always a workout card, one fixed size, with one line of reason at most.
+    if (cards.length) todayTile = <Swiper colour={colour(cards[0])}>{cards.map((c) => <TodayCard cap={capOf(c)} title={c.title} w={c.workout} by={by(c.basis)} reason={c.reason} onOpen={c.workout ? () => look({ workout: c.workout!, basis: c.basis, brief: c.who !== 'phone', when: c.who === 'phone' ? 'on your phone' : `suggested by ${whoName(c)}` }) : undefined} />)}</Swiper>;
   }
 
   // The line under the greeting: Antogo's read of today, the plan, the forecast, then your own rides (homeLine).
-  const message = homeLine({ day, now: now.getTime(), dayReads: sh?.dayReads ?? [], planned: open[0] ? { name: open[0].workout.name, minutes: Math.round(workoutSeconds(open[0].workout.blocks) / 60) || undefined } : undefined, weather: hub.weather, rideStarts: rides.map((r) => r.start), suggestionReason: shownReason });
+  const message = homeLine({ day, now: now.getTime(), dayReads: sh?.dayReads ?? [], planned: open[0] ? { name: open[0].workout.name, minutes: Math.round(workoutSeconds(open[0].workout.blocks) / 60) || undefined } : undefined, weather: hub.weather, rideStarts: rides.map((r) => r.start), suggestionReason: shownReason, cockpitCall });
 
   // The tiles, each with its own drawing.
   const onPhone = (sh?.sent?.length ?? 0) + (sh?.coming?.filter((c) => c.status !== 'completed').length ?? 0);
@@ -577,7 +583,8 @@ export function SettingsScreen({ back, setup, part = 'settings' }: { back: () =>
  */
 /** Lines that speak of Antogo as if it were connected, and what a rider standing alone reads instead (6 Dec). */
 const ALONE: Record<string, string> = {
-  'Below it is today\'s ride: what Antogo has planned for you today, or, if nothing is planned, a suggestion with its reason. Tap it to see the workout and start it.': 'Below it is today\'s ride: a suggestion with its reason. Tap it to see the workout and start it.',
+  'At the top is a picture of the day where you are: the sky, the weather and the time of day, with a line about today. When Antogo has judged the day, the line gives its call (ride as planned, lighter, easy, or rest); Antogo\'s coach explains it in Antogo itself.': 'At the top is a picture of the day where you are: the sky, the weather and the time of day, with a line about today.',
+  'Below it is today\'s ride: what Antogo has planned for you today, or, if nothing is planned, a suggestion with a short reason. On a day for rest or an easy ride, it offers a recovery spin, if you ride. Swipe it for another choice, and tap it to see the workout and start it.': 'Below it is today\'s ride: a suggestion with a short reason. Swipe it for another choice, and tap it to see the workout and start it.',
   'Workouts come from Antogo (planned for a day, or sent to the phone), or from a workout file. Open Workouts on Home to see them, and tap one to ride it.': 'Workouts come from workout files: open one on your phone and choose Antogo Cockpit, or tap Add in Workouts. Tap one to ride it.',
   'Activities on Home lists your rides. Tap one for its map, numbers and laps, to share the file, or to send it to Antogo.': 'Activities on Home lists your rides. Tap one for its map, numbers and laps, or to share the file.',
 };
@@ -592,8 +599,8 @@ const HELP: Array<[string, string, string[]]> = [
     'To try everything without going outside, open Menu, then Practice ride. It uses pretend sensors, a pretend radar and pretend lights, and nothing is saved.',
   ]],
   ['Home', 'The first screen you see', [
-    'At the top is a picture of the day where you are: the sky, the weather and the time of day, with a line about today.',
-    'Below it is today\'s ride: what Antogo has planned for you today, or, if nothing is planned, a suggestion with its reason. Tap it to see the workout and start it.',
+    'At the top is a picture of the day where you are: the sky, the weather and the time of day, with a line about today. When Antogo has judged the day, the line gives its call (ride as planned, lighter, easy, or rest); Antogo\'s coach explains it in Antogo itself.',
+    'Below it is today\'s ride: what Antogo has planned for you today, or, if nothing is planned, a suggestion with a short reason. On a day for rest or an easy ride, it offers a recovery spin, if you ride. Swipe it for another choice, and tap it to see the workout and start it.',
     'The weather card shows the next hours. Tap it for the full forecast.',
     'Routes, Workouts and Activities open your lists.',
     'The orange Ride bar takes you to your ride pages, ready to start. It names the ride profile you will ride with; swipe the bar sideways to choose another. Menu, under the Ride bar, holds everything else.',

@@ -94,7 +94,7 @@ function App() {
   switch (screen.at) {
     case 'welcome': return <Welcome done={() => { hub.update({ setupDone: true, welcomed: true }); void hub.begin(); home(); }} />;
     case 'ride': return <Ride onEnd={(ride) => setScreen(ride ? { at: 'summary', ride, from: 'ride' } : { at: 'home' })} onLeave={home} onPick={(what) => setScreen(what === 'settings' ? { at: 'settings', part: 'settings', from: 'ride' } : { at: what, from: 'ride' })} />;
-    case 'look': return <Preview workout={screen.look.workout} basis={screen.look.basis} plannedId={screen.look.plannedId} when={screen.look.when} back={home} start={() => setScreen({ at: 'ride' })} />;
+    case 'look': return <Preview workout={screen.look.workout} basis={screen.look.basis} plannedId={screen.look.plannedId} when={screen.look.when} brief={screen.look.brief} back={home} start={() => setScreen({ at: 'ride' })} />;
     case 'weather': return <WeatherPage back={home} />;
     case 'menu': return <Menu back={home} go={(to) => {
       if (to === 'practice') { hub.startRide(true); setScreen({ at: 'ride' }); }

@@ -48,9 +48,13 @@ export interface SuggestCard {
   /** The day a read is from, when it is not today ("as of Tuesday"). */
   asOf?: string;
   title: string;
-  reason: string;
-  /** Words only: no workout to ride. */
-  words?: boolean;
+  /** One short line at most (7 Dec): the session's own reason. Never the day's reasons from Antogo, which may be the
+   *  coach's whole note: that stays in Antogo. */
+  reason?: string;
+  /** On a day for rest or riding easy: the card is only what to ride if the rider rides ("If you ride today"). */
+  ifRide?: boolean;
+  /** Cockpit's own call for rest or easy, as one line for Home's top tile (the Today tile carries no advice). */
+  call?: string;
   workout?: Workout;
   basis: 'power' | 'hr';
 }
@@ -92,10 +96,10 @@ export function suggestToday(inp: SuggestInput): SuggestCard[] {
   const hardOn = (d: string) => recent.some((r) => dayOf(r.start) === d && recordedHard(r)) || inp.near.some((n) => n.date === d && n.status === 'completed' && isHard(n.family));
   const fits = (type: string, minutes: number) => inp.onPhone.filter((x) => x.workout.family === type && Math.abs(workoutSeconds(x.workout.blocks) / 60 - minutes) <= minutes * SUGGEST.fitWithin);
 
-  const cards = (who: Who, type: SessionType, minutes: number, title: string | undefined, reason: string, asOf?: string): SuggestCard[] => {
-    const made = makeSession(type, minutes, reason);
+  const cards = (who: Who, type: SessionType, minutes: number, title: string | undefined, reason: string | undefined, asOf?: string, extra: Partial<SuggestCard> = {}): SuggestCard[] => {
+    const made = makeSession(type, minutes, reason ?? '');
     const named = type === 'endurance' || type === 'long' ? 'Endurance ride' : type === 'recovery' ? 'Recovery spin' : made.name;
-    const first: SuggestCard = { who, asOf, title: title ?? named, reason, workout: { ...made, name: title ?? named }, basis };
+    const first: SuggestCard = { who, asOf, title: title ?? named, reason, workout: { ...made, name: title ?? named }, basis, ...extra };
     const phone = fits(made.family, minutes)[0];
     const alt: SuggestCard[] = phone ? [{ who: 'phone', title: phone.workout.name, reason: `On your phone, and the same kind of work: ${made.family === 'endurance' ? 'steady riding' : made.family}.`, workout: phone.workout, basis: 'basis' in phone ? phone.basis : basis }] : [];
     return [first, ...alt];
@@ -103,28 +107,36 @@ export function suggestToday(inp: SuggestInput): SuggestCard[] {
 
   // 1. Antogo's own read, when there is one for today.
   const read = inp.dayReads.find((r) => r.date === day);
+  // Only the session's own reason is used. The day's reasons may be the AI coach's whole note, which stays in Antogo
+  // (Todd, 7 Dec); Home's top line shows Antogo's verdict instead.
   if (read) {
-    const why = read.reasons?.length ? read.reasons.join(' ') : read.session?.reason ?? 'Antogo’s read of today.';
     const t = read.session?.type as SessionType | undefined;
-    if (t && KNOWN.includes(t) && read.session!.minutes > 0) return cards('antogo', t, read.session!.minutes, undefined, read.session!.reason ?? why);
-    if (read.stance && /rest|off|easy/i.test(read.stance)) return [{ who: 'antogo', title: 'Rest, or ride easy', reason: why, words: true, basis }, ...cards('antogo', 'recovery', SUGGEST.minMinutes, 'Recovery spin', why)];
+    const own = read.session?.reason?.trim() || undefined;
+    const restful = !!read.stance && /rest|off|easy/i.test(read.stance);
+    // On a day Antogo calls for rest or easy, any ride it offers is only "if you ride".
+    if (t && KNOWN.includes(t) && read.session!.minutes > 0) return cards('antogo', t, read.session!.minutes, undefined, own, undefined, restful ? { ifRide: true } : {});
+    if (restful) return cards('antogo', 'recovery', SUGGEST.minMinutes, 'Recovery spin', undefined, undefined, { ifRide: true });
+    // "Lighter" with no session (for example, the planned ride was taken off the calendar after Antogo judged the day):
+    // Cockpit's ride keeps to Antogo's call, steady and shorter than usual, never hard work.
+    if (read.stance === 'lighter') return cards('cockpit', 'endurance', Math.max(SUGGEST.minMinutes, Math.round(usual * SUGGEST.shortShare)), undefined, 'Antogo says lighter today: steady and shorter than usual.');
   }
 
   // 2. Cockpit's own read. Nothing to go on: a plain hour of endurance, said as much.
   if (!recent.length && !inp.near.length) {
-    const asOf = inp.dayReads[0];
+    const asOf = inp.dayReads.filter((r) => r.date < day && r.phase).sort((a, b) => b.date.localeCompare(a.date))[0];
     return cards('cockpit', 'endurance', SUGGEST.defaultMinutes, 'Endurance, one hour', asOf?.phase ? `Cockpit has little to go on yet. As of ${weekday(asOf.date)}, Antogo had you in a ${asOf.phase} phase.` : 'Cockpit has little to go on yet.', asOf?.phase ? asOf.date : undefined);
   }
+  // Antogo's read of today, where it has one, is the judgment of the day: Cockpit's own call for rest gives way to it.
+  const antogoJudged = !!read?.stance;
   const hardTomorrow = inp.near.some((n) => n.date === tomorrow && n.status !== 'completed' && isHard(n.family));
   if (hardTomorrow) {
     const m = Math.max(SUGGEST.minMinutes, Math.round(usual * SUGGEST.shortShare));
     return cards('cockpit', 'endurance', m, undefined, 'A hard session is planned tomorrow: keep today easy and short.');
   }
   const running = Array.from({ length: SUGGEST.runningDays }, (_, i) => shift(day, -1 - i)).every(rodeOn);
-  if (hardOn(yesterday) || running) {
-    const why = hardOn(yesterday) ? 'Yesterday was hard.' : `You have ridden ${SUGGEST.runningDays} days running.`;
-    const words = `${why} A rest day would serve you. If you ride, keep it easy.`;
-    return [{ who: 'cockpit', title: 'Rest, or ride easy', reason: words, words: true, basis }, ...cards('cockpit', 'recovery', SUGGEST.minMinutes, 'Recovery spin', words)];
+  if (!antogoJudged && (hardOn(yesterday) || running)) {
+    const call = hardOn(yesterday) ? 'Cockpit: yesterday was hard. Rest, or ride easy.' : `Cockpit: ${SUGGEST.runningDays} days running. Rest, or ride easy.`;
+    return cards('cockpit', 'recovery', SUGGEST.minMinutes, 'Recovery spin', undefined, undefined, { ifRide: true, call });
   }
   const rested = Array.from({ length: SUGGEST.restedDays }, (_, i) => shift(day, -1 - i)).every((d) => !rodeOn(d));
   if (rested) return cards('cockpit', 'endurance', usual, undefined, `No ride in ${SUGGEST.restedDays} days: steady endurance to get going again.`);

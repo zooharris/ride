@@ -2078,3 +2078,34 @@ html[data-theme='red'] .pf-new .pf-copy { box-shadow: inset 0 0 0 2px #ff4a3d; }
 .one-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .today-card .today-cap { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .today-card { min-width: 0; overflow: hidden; }
+/* The ride's menus in Day and Black (7 Dec): they were drawn in Night only. Day is white with navy writing, as its tiles
+   and the steps list; Black is true black with a gray edge, as its tiles. Night and Red night are unchanged. */
+[data-theme='day'] .rm-back { background: rgba(10,25,55,.45); }
+[data-theme='day'] .rm-sheet { background: linear-gradient(170deg, #ffffff, #f1f5fb); color: #06122b; box-shadow: 0 10px 30px rgba(10,30,70,.3), inset 0 0 0 1.5px #c3cddd; }
+[data-theme='day'] .rm-grab i { background: rgba(6,18,43,.28); }
+[data-theme='day'] .rm-btn, [data-theme='day'] .rm-row, [data-theme='day'] .rm-sun, [data-theme='day'] .rm-btn.outline { background: #e9eef6; color: #06122b; box-shadow: inset 0 0 0 1.5px #c3cddd; }
+[data-theme='day'] .rm-btn.on { background: #FFE04D; color: #1a0c00; box-shadow: inset 0 0 0 1.5px #d9b400; }
+[data-theme='day'] .rm-btn.skip, [data-theme='day'] .rm-btn.lap, [data-theme='day'] .rm-btn.pause { box-shadow: none; }
+[data-theme='day'] .rm-btn.skip { background: #19C6E8; color: #06204a; }
+[data-theme='day'] .rm-btn.lap { background: linear-gradient(160deg, #19C6E8, #0b9cc0); color: #06204a; }
+[data-theme='day'] .rm-btn.pause { background: linear-gradient(160deg, #FFA14D, #F26A0C); color: #1a0c00; }
+[data-theme='day'] .rm-note, [data-theme='day'] .rm-bright-foot, [data-theme='day'] .rm-row small, [data-theme='day'] .rm-row i { color: #51607d; }
+[data-theme='day'] .rm-inuse { color: #8a5d00; }
+[data-theme='day'] .rm-bright input, [data-theme='day'] .rm-bright2 input { accent-color: #0a6aa3; }
+[data-theme='day'] .rm-sun .sun { --ink: #06122b; }
+[data-theme='black'] .rm-back { background: rgba(0,0,0,.7); }
+[data-theme='black'] .rm-sheet { background: #000; box-shadow: 0 10px 40px rgba(0,0,0,.8), inset 0 0 0 1.5px #4a505c; }
+[data-theme='black'] .rm-btn, [data-theme='black'] .rm-row, [data-theme='black'] .rm-sun, [data-theme='black'] .rm-btn.outline { background: #16171b; box-shadow: inset 0 0 0 1.5px #3a3f4a; }
+[data-theme='black'] .rm-btn.on, [data-theme='black'] .rm-btn.skip, [data-theme='black'] .rm-btn.lap, [data-theme='black'] .rm-btn.pause { box-shadow: none; }
+[data-theme='black'] .rm-note, [data-theme='black'] .rm-bright-foot, [data-theme='black'] .rm-row small, [data-theme='black'] .rm-row i { color: #d0d6e2; }
+[data-theme='black'] .end-sheet .es-btn:not(.save) { background: #16171b; box-shadow: inset 0 0 0 1.5px #3a3f4a; }
+[data-theme='black'] .rm-btn.on { background: #FFE04D; color: #1a0c00; }
+[data-theme='black'] .rm-btn.skip { background: #19C6E8; color: #06204a; }
+[data-theme='black'] .rm-btn.lap { background: linear-gradient(160deg, #19C6E8, #0b9cc0); color: #06204a; }
+[data-theme='black'] .rm-btn.pause { background: linear-gradient(160deg, #FFA14D, #F26A0C); color: #1a0c00; }
+[data-theme='black'] .rm-sheet, [data-theme='black'] .rm-btn, [data-theme='black'] .rm-row, [data-theme='black'] .rm-sun { color: #ffffff; }
+[data-theme='black'] .rm-sun .sun { --ink: #ffffff; }
+[data-theme='day'] .rm-mode.on { background: #FFE04D; color: #1a0c00; }
+[data-theme='black'] .rm-mode { background: #16171b; box-shadow: inset 0 0 0 1.5px #3a3f4a; }
+[data-theme='black'] .rm-mode.on { background: #FFE04D; color: #1a0c00; box-shadow: none; }
+[data-theme='black'] .rm-btn.on, [data-theme='black'] .rm-btn.pause { color: #1a0c00; } [data-theme='black'] .rm-btn.skip, [data-theme='black'] .rm-btn.lap { color: #06204a; }

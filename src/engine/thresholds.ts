@@ -25,6 +25,8 @@ export const THRESHOLDS = {
   /** Ride pages go round in a loop: once the pages have rested this long (milliseconds) on the copy past either end,
    *  the real page takes its place. */
   pageSettleMs: 120,
+  /** How many times the hop back to the middle set of pages is tried again if iOS lets it pass. */
+  pageHopTries: 3,
   /** The route ahead is trimmed to where the rider is each time they have gone this far along it (metres). */
   routeTrimM: 20,
   /** How often a still picture of the live map is kept, for the copy of its page seen while going round (ms). */

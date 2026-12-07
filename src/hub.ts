@@ -33,6 +33,7 @@ import { RADAR, startMoments, stepMoments, type Moment, type MomentState } from 
 import { readRideFile } from './files/rideFile';
 import { readFit, num as fitNum } from './files/fitRead';
 import { readRoute } from './engine/route';
+import { readFitRoute } from './files/fitRoute';
 import { encodeFit } from './export/fit';
 import { nameOf, removalFor, removalMatches, rideFilePath } from './folderRides';
 
@@ -775,7 +776,7 @@ export class Hub {
     await this.loadWorkouts();
   }
   /**
-   * Bring in one file, whatever it is: a route (.gpx, .tcx), a workout (.zwo, .erg, .mrc, or a FIT workout) or a ride
+   * Bring in one file, whatever it is: a route (.gpx, .tcx, or a FIT course), a workout (.zwo, .erg, .mrc, or a FIT workout) or a ride
    * (a FIT activity). What came of it is put in `brought` for the screens; never throws.
    */
   async bring(name: string, bytes: Uint8Array): Promise<Brought> {
@@ -783,9 +784,11 @@ export class Hub {
     try {
       const ext = extOf(name);
       let kind: Brought['kind'] = ext === 'gpx' || ext === 'tcx' ? 'route' : ext === 'zwo' || ext === 'erg' || ext === 'mrc' ? 'workout' : ext === 'fit' ? 'unknown' : 'unknown';
-      if (ext === 'fit') { const id = readFit(bytes).find((m) => m.global === 0); kind = id && fitNum(id, 0) === 5 ? 'workout' : 'ride'; }
+      let msgs: ReturnType<typeof readFit> | undefined;
+      // A FIT file says what it is: a workout (5), a route, which Garmin calls a course (6), or else a ride.
+      if (ext === 'fit') { msgs = readFit(bytes); const id = msgs.find((m) => m.global === 0); const t = id ? fitNum(id, 0) : undefined; kind = t === 5 ? 'workout' : t === 6 ? 'route' : 'ride'; }
       if (kind === 'route') {
-        const r = { ...readRoute(new TextDecoder().decode(bytes), name), from: 'file' as const };
+        const r = { ...(msgs ? readFitRoute(bytes, name, msgs) : readRoute(new TextDecoder().decode(bytes), name)), from: 'file' as const };
         await saveRoute(r);
         out = { kind, id: r.id, name: r.name, at: Date.now() };
       } else if (kind === 'workout') {
@@ -797,7 +800,7 @@ export class Hub {
         const r = readRideFile(bytes, this.riderConfig());
         if (await getRide(r.id)) out = { kind, id: r.id, name: dateWords(r.start), fault: 'That ride is already here.', at: Date.now() };
         else { await saveRide(r); out = { kind, id: r.id, name: dateWords(r.start), at: Date.now() }; }
-      } else out = { kind, name, fault: 'Antogo Cockpit takes routes (.gpx, .tcx), workouts (.zwo, .erg, .mrc, .fit) and rides (.fit).', at: Date.now() };
+      } else out = { kind, name, fault: 'Antogo Cockpit takes routes (.gpx, .tcx, .fit), workouts (.zwo, .erg, .mrc, .fit) and rides (.fit).', at: Date.now() };
     } catch (e) { out = { kind: 'unknown', name, fault: (e as Error).message || 'That file could not be read.', at: Date.now() }; }
     this.brought = out;
     this.tell();

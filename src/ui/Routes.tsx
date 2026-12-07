@@ -117,12 +117,12 @@ export function Routes({ back, ride, openId }: { back: () => void; ride?: () => 
     .sort((a, b) => (sort === 'long' ? b.length - a.length : sort === 'short' ? a.length - b.length : sort === 'climb' ? b.ascent - a.ascent : sort === 'name' ? a.name.localeCompare(b.name) : b.added - a.added));
   return (
     <div class="screen scroll">
-      <ListHead title="Routes" back={back} accept=".gpx,.tcx" add={(f) => void bringFiles(f)} />
+      <ListHead title="Routes" back={back} accept=".gpx,.tcx,.fit" add={(f) => void bringFiles(f)} />
       <SearchBox value={q} set={setQ} hint="Search routes" />
       <Chips sorts={[['new', 'Newest'], ['long', 'Longest'], ['short', 'Shortest'], ['climb', 'Most climbing'], ['name', 'A to Z']] as Array<[Sort, string]>} sort={sort} setSort={setSort}
         filters={[['all', 'All'], ['short', `Under ${Math.round(lo / k)} ${unit}`], ['mid', `${Math.round(lo / k)} to ${Math.round(hi / k)}`], ['long', `Over ${Math.round(hi / k)}`]] as Array<[Filter, string]>} filter={filter} setFilter={setFilter} />
       <BroughtLine kinds={['route', 'unknown']} />
-      {routes && routes.length === 0 ? <div class="card"><div class="strong">No routes yet</div><div class="mute">Add a GPX or TCX file from Ride with GPS, Komoot, Strava, Garmin Connect or anywhere else. You can also choose “Open in Antogo Cockpit” from another app{hub.settings.folder ? ', or put route files in a folder named “routes” inside your Antogo folder' : ''}.</div></div> : null}
+      {routes && routes.length === 0 ? <div class="card"><div class="strong">No routes yet</div><div class="mute">Add a GPX, TCX or FIT route from Ride with GPS, Komoot, Strava, Garmin Connect or anywhere else. You can also choose “Open in Antogo Cockpit” from another app{hub.settings.folder ? ', or put GPX or TCX files in a folder named “routes” inside your Antogo folder' : ''}.</div></div> : null}
       {routes?.length && !shown.length ? <div class="note">No route fits{words ? ` “${q.trim()}”` : ''} with this filter.</div> : null}
       {shown.map((r) => (
         <SwipeRow onTap={() => setOpen(r)} action={{ label: 'Delete', title: `Delete “${r.name}”?`, text: removeText(r), yes: 'Delete it', act: () => remove(r) }}>

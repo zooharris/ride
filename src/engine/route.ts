@@ -35,7 +35,8 @@ const tag = (xml: string, name: string) => new RegExp(`<(?:\\w+:)?${name}\\b[^>]
 const attr = (attrs: string, name: string) => new RegExp(`\\b${name}\\s*=\\s*["']([^"']*)["']`, 'i').exec(attrs)?.[1];
 const plain = (s: string | undefined) => (s ?? '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;|&#39;/g, "'").trim();
 
-interface Raw { lat: number; lon: number; ele?: number; text?: string; type?: string }
+/** A point of a route, or a mark on it. `at` is a mark's own distance along the route where the file gives one. */
+export interface Raw { lat: number; lon: number; ele?: number; text?: string; type?: string; at?: number; /** The file's own kind of turn, which no words in `text` override. */ kind?: Cue['kind'] }
 function gpxPoints(xml: string, name: string): Raw[] {
   const out: Raw[] = [];
   const re = new RegExp(`<${name}\\b([^>]*?)(?:/>|>([\\s\\S]*?)</${name}>)`, 'gi');
@@ -83,7 +84,7 @@ export function readRoute(text: string, fileName = 'Route'): Route {
     // A route's own points carry its turn notes; so do waypoints that say which way to go.
     marks = (trk.length >= 2 ? rte : rte.filter((p) => p.text)).concat(gpxPoints(text, 'wpt').filter((w) => kindOf(w.type, w.text) !== 'note'));
   }
-  if (pts.length < 2) throw new Error('There is no route in that file. Antogo Cockpit reads GPX and TCX files.');
+  if (pts.length < 2) throw new Error('There is no route in that file. Antogo Cockpit reads GPX, TCX and FIT routes.');
   const name = plain(tcx ? tag(tag(text, 'Course') ?? '', 'Name') : tag(tag(text, 'trk') ?? tag(text, 'rte') ?? tag(text, 'metadata') ?? '', 'name')) || fileName.replace(/\.(gpx|tcx)$/i, '');
   return build(name, pts, marks);
 }
@@ -106,7 +107,7 @@ export function build(name: string, pts: Raw[], marks: Raw[] = [], id = `r${Date
   // Climbing is counted once a rise passes two metres, so that noise in the heights does not add up to a mountain.
   for (const e of ele) { if (e > low + 2) { ascent += e - low; low = e; } else if (e < low) low = e; }
   const route: Route = { id, name, added: Date.now(), lat, lon, ele, dist, length: dist[dist.length - 1] ?? 0, ascent: hasEle ? ascent : 0, hasEle, cues: [], climbs: [] };
-  const given = marks.map((m) => ({ at: nearest(route, m.lat, m.lon).along, kind: kindOf(m.type, m.text), text: m.text })).sort((a, b) => a.at - b.at);
+  const given = marks.map((m) => ({ at: m.at != null ? Math.min(route.length, Math.max(0, m.at)) : nearest(route, m.lat, m.lon).along, kind: m.kind ?? kindOf(m.type, m.text), text: m.text })).sort((a, b) => a.at - b.at);
   route.cues = given.filter((c) => c.kind !== 'note').length >= 2 ? given : turns(route);
   route.climbs = hasEle ? findClimbs(route) : [];
   return route;

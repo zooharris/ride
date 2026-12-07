@@ -657,7 +657,7 @@ const HELP: Array<[string, string, string[]]> = [
     'The Climb page (add it from Add a page) shows the climb in full, with you on it, the distance and climbing left, and the grade now.',
   ]],
   ['Routes and turns', 'Following a route', [
-    'Add a route from a GPX or FIT file (from Strava, Ride with GPS, Komoot, Garmin and others): open the file on your phone and choose Antogo Cockpit, or tap Add in Routes.',
+    'Add a route from a GPX, TCX or FIT file (from Strava, Ride with GPS, Komoot, Garmin and others): open the file on your phone and choose Antogo Cockpit, or tap Add in Routes.',
     'Choose a route before you start. Cockpit points the way to the start, then calls each turn with a tone and, if you like, a voice.',
     'On a page with no map, a band above the buttons shows the next turn, how far, and which road.',
     'If you leave the route, Cockpit points the way back. For road directions to the start or back to the route, tap the band and choose Apple Maps.',

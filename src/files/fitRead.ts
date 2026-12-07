@@ -5,7 +5,8 @@
  */
 
 export type FitValue = number | string | number[];
-export interface FitMessage { global: number; fields: Record<number, FitValue> }
+/** `sizes`: the room, in bytes, each text field had in the file, so a reader can tell when a text may have been cut. */
+export interface FitMessage { global: number; fields: Record<number, FitValue>; sizes?: Record<number, number> }
 
 interface Def { global: number; little: boolean; fields: Array<{ num: number; size: number; type: number }>; devSize: number }
 
@@ -88,6 +89,7 @@ export function readFit(file: Uint8Array): FitMessage[] {
 function readData(v: DataView, file: Uint8Array, start: number, d: Def): { msg: FitMessage; at: number } {
   let at = start;
   const fields: Record<number, FitValue> = {};
+  const sizes: Record<number, number> = {};
   for (const f of d.fields) {
     if (at + f.size > file.length) throw new Error('The FIT file is cut short.');
     const base = f.type & 0x1f;
@@ -95,7 +97,7 @@ function readData(v: DataView, file: Uint8Array, start: number, d: Def): { msg: 
       let e = at;
       while (e < at + f.size && file[e] !== 0) e++;
       const s = new TextDecoder().decode(file.subarray(at, e));
-      if (s) fields[f.num] = s;
+      if (s) { fields[f.num] = s; sizes[f.num] = f.size; }
     } else {
       const sz = SIZE[base] ?? f.size;
       if (f.size === sz) { const x = one(v, at, f.type, d.little); if (x != null) fields[f.num] = x; }
@@ -108,7 +110,7 @@ function readData(v: DataView, file: Uint8Array, start: number, d: Def): { msg: 
     at += f.size;
   }
   at += d.devSize;
-  return { msg: { global: d.global, fields }, at };
+  return { msg: { global: d.global, fields, ...(Object.keys(sizes).length ? { sizes } : {}) }, at };
 }
 
 export const num = (m: FitMessage, n: number): number | undefined => { const x = m.fields[n]; return typeof x === 'number' ? x : Array.isArray(x) ? x[0] : undefined; };

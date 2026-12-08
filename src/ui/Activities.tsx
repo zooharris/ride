@@ -48,7 +48,7 @@ export function Activities({ back, open, onDelete }: { back: () => void; open: (
   const removeText = (r: RideRecord) => (r.folder && hub.settings.folder ? 'It is deleted here and in Antogo, on all your devices. This cannot be undone here; in Antogo, adding its file again brings it back.' : 'It is deleted from this phone. This cannot be undone.');
   return (
     <div class="screen scroll">
-      <ListHead title="Activities" back={back} accept=".fit" add={(f) => void bringFiles(f)} />
+      <ListHead title="Activities" back={back} add={(f) => void bringFiles(f)} />
       <SearchBox value={q} set={setQ} hint="Search rides" />
       <Chips sorts={[['new', 'Newest'], ['long', 'Longest'], ['far', 'Farthest'], ['hard', 'Hardest']] as Array<[Sort, string]>} sort={sort} setSort={setSort}
         filters={[['all', 'All'], ['month', 'This month'], ['workout', 'With a workout'], ['route', 'On a route']] as Array<[Filter, string]>} filter={filter} setFilter={setFilter} />

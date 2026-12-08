@@ -31,7 +31,7 @@ import { THRESHOLDS } from './engine/thresholds';
 import { keepRideBests, noteRide, resetRideScale, rideHigh } from './engine/scales';
 import { RADAR, startMoments, stepMoments, type Moment, type MomentState } from './engine/radarMoments';
 import { readRideFile } from './files/rideFile';
-import { readFit, num as fitNum } from './files/fitRead';
+import { isFit, readFit, num as fitNum } from './files/fitRead';
 import { readRoute } from './engine/route';
 import { readFitRoute } from './files/fitRoute';
 import { encodeFit } from './export/fit';
@@ -782,11 +782,19 @@ export class Hub {
   async bring(name: string, bytes: Uint8Array): Promise<Brought> {
     let out: Brought;
     try {
+      // What a file is comes from what is in it, not its name (7 Dec): a file saved from Mail or Files can lose its
+      // ending, and iOS will not always offer a .gpx to the picker. The name's ending is only the fallback.
       const ext = extOf(name);
-      let kind: Brought['kind'] = ext === 'gpx' || ext === 'tcx' ? 'route' : ext === 'zwo' || ext === 'erg' || ext === 'mrc' ? 'workout' : ext === 'fit' ? 'unknown' : 'unknown';
+      const fit = isFit(bytes);
+      const head = fit ? '' : new TextDecoder().decode(bytes.subarray(0, 4096));
+      let kind: Brought['kind'] =
+        fit ? 'unknown'
+        : /<gpx\b|<TrainingCenterDatabase\b/i.test(head) ? 'route'
+        : /<workout_file\b|\[COURSE HEADER\]|\[COURSE DATA\]/i.test(head) ? 'workout'
+        : ext === 'gpx' || ext === 'tcx' ? 'route' : ext === 'zwo' || ext === 'erg' || ext === 'mrc' ? 'workout' : 'unknown';
       let msgs: ReturnType<typeof readFit> | undefined;
       // A FIT file says what it is: a workout (5), a route, which Garmin calls a course (6), or else a ride.
-      if (ext === 'fit') { msgs = readFit(bytes); const id = msgs.find((m) => m.global === 0); const t = id ? fitNum(id, 0) : undefined; kind = t === 5 ? 'workout' : t === 6 ? 'route' : 'ride'; }
+      if (fit || ext === 'fit') { msgs = readFit(bytes); const id = msgs.find((m) => m.global === 0); const t = id ? fitNum(id, 0) : undefined; kind = t === 5 ? 'workout' : t === 6 ? 'route' : 'ride'; }
       if (kind === 'route') {
         const r = { ...(msgs ? readFitRoute(bytes, name, msgs) : readRoute(new TextDecoder().decode(bytes), name)), from: 'file' as const };
         await saveRoute(r);
@@ -800,7 +808,7 @@ export class Hub {
         const r = readRideFile(bytes, this.riderConfig());
         if (await getRide(r.id)) out = { kind, id: r.id, name: dateWords(r.start), fault: 'That ride is already here.', at: Date.now() };
         else { await saveRide(r); out = { kind, id: r.id, name: dateWords(r.start), at: Date.now() }; }
-      } else out = { kind, name, fault: 'Antogo Cockpit takes routes (.gpx, .tcx, .fit), workouts (.zwo, .erg, .mrc, .fit) and rides (.fit).', at: Date.now() };
+      } else out = { kind, name, fault: 'That file is not a route, workout or ride. Antogo Cockpit takes routes (GPX, TCX, FIT), workouts (ZWO, ERG, MRC, FIT) and rides (FIT).', at: Date.now() };
     } catch (e) { out = { kind: 'unknown', name, fault: (e as Error).message || 'That file could not be read.', at: Date.now() }; }
     this.brought = out;
     this.tell();

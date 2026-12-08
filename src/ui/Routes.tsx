@@ -117,7 +117,7 @@ export function Routes({ back, ride, openId }: { back: () => void; ride?: () => 
     .sort((a, b) => (sort === 'long' ? b.length - a.length : sort === 'short' ? a.length - b.length : sort === 'climb' ? b.ascent - a.ascent : sort === 'name' ? a.name.localeCompare(b.name) : b.added - a.added));
   return (
     <div class="screen scroll">
-      <ListHead title="Routes" back={back} accept=".gpx,.tcx,.fit" add={(f) => void bringFiles(f)} />
+      <ListHead title="Routes" back={back} add={(f) => void bringFiles(f)} />
       <SearchBox value={q} set={setQ} hint="Search routes" />
       <Chips sorts={[['new', 'Newest'], ['long', 'Longest'], ['short', 'Shortest'], ['climb', 'Most climbing'], ['name', 'A to Z']] as Array<[Sort, string]>} sort={sort} setSort={setSort}
         filters={[['all', 'All'], ['short', `Under ${Math.round(lo / k)} ${unit}`], ['mid', `${Math.round(lo / k)} to ${Math.round(hi / k)}`], ['long', `Over ${Math.round(hi / k)}`]] as Array<[Filter, string]>} filter={filter} setFilter={setFilter} />

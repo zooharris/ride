@@ -7,7 +7,7 @@
 import maplibregl from 'maplibre-gl';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Live } from '../engine/recorder';
-import type { Ahead, Cue, Route } from '../engine/route';
+import { bearing as bearingOf, type Ahead, type Cue, type Route } from '../engine/route';
 import { zoneColoursFor } from '../engine/zones';
 import { hub } from '../hub';
 import { THRESHOLDS } from '../engine/thresholds';
@@ -88,7 +88,7 @@ export const EXPLORE_MS = 20000;
 const line = (points: Array<[number, number]>, props: Record<string, unknown> = {}) => ({ type: 'Feature' as const, properties: props, geometry: { type: 'LineString' as const, coordinates: points.map(([lat, lon]) => [lon, lat]) } });
 const none = { type: 'FeatureCollection' as const, features: [] };
 
-export function MapBlock({ live, settings, track, slow, route, ahead, preview }: { live: Live; settings: Settings; track: Array<[number, number, number]>; /** Battery saver: the map is moved every few seconds, not every fix. */ slow?: boolean; route?: Route; ahead?: Ahead; /** Show the whole route, free to move, with no rider. */ preview?: boolean }) {
+export function MapBlock({ live, settings, track, slow, route, ahead, preview, signs, mark }: { live: Live; settings: Settings; track: Array<[number, number, number]>; /** Battery saver: the map is moved every few seconds, not every fix. */ slow?: boolean; route?: Route; ahead?: Ahead; /** Show the whole route, free to move, with no rider. */ preview?: boolean; /** A preview's start marker and arrows for the way the route goes (a route's own page). */ signs?: boolean; /** A place along the route (metres) to mark, as when a finger is on its height chart. */ mark?: number }) {
   const moved = useRef(0);
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map>();
@@ -205,6 +205,32 @@ export function MapBlock({ live, settings, track, slow, route, ahead, preview }:
     else for (let i = 0; i < track.length; i += Math.max(1, Math.floor(track.length / 400))) b.extend([track[i][1], track[i][0]]);
     m.fitBounds(b, { padding: 36, animate: false });
   }, [route?.id, preview, ready.current, track.length]);
+
+  // On a route's own page: where it starts, and arrows for the way it goes (7 Dec).
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !preview || !signs || !route || route.lat.length < 2) return;
+    const made: maplibregl.Marker[] = [];
+    const start = document.createElement('div'); start.className = 'map-start'; start.setAttribute('aria-label', 'Start');
+    made.push(new maplibregl.Marker({ element: start }).setLngLat([route.lon[0], route.lat[0]]).addTo(m));
+    const n = Math.max(THRESHOLDS.routeArrowsMin, Math.min(THRESHOLDS.routeArrowsMax, Math.round(route.length / THRESHOLDS.routeArrowEveryM)));
+    for (let k = 1; k <= n; k++) {
+      const d = (route.length * k) / (n + 1), i = Math.max(1, route.dist.findIndex((x) => x >= d)), j = Math.min(route.lat.length - 1, i + THRESHOLDS.routeArrowAimPts), h = Math.max(0, i - THRESHOLDS.routeArrowAimPts);
+      const el = document.createElement('div'); el.className = 'map-way';
+      made.push(new maplibregl.Marker({ element: el, rotation: bearingOf(route.lat[h], route.lon[h], route.lat[j], route.lon[j]), rotationAlignment: 'map' }).setLngLat([route.lon[i], route.lat[i]]).addTo(m));
+    }
+    return () => made.forEach((x) => x.remove());
+  }, [route?.id, preview, signs, ready.current]);
+
+  // A place marked along the route.
+  const markAt = useRef<maplibregl.Marker>();
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !route || mark == null) { markAt.current?.remove(); markAt.current = undefined; return; }
+    const found = route.dist.findIndex((x) => x >= mark), i = found < 0 ? route.lat.length - 1 : found;
+    if (!markAt.current) { const el = document.createElement('div'); el.className = 'map-mark'; markAt.current = new maplibregl.Marker({ element: el }).setLngLat([route.lon[i], route.lat[i]]).addTo(m); }
+    else markAt.current.setLngLat([route.lon[i], route.lat[i]]);
+  }, [mark, route?.id, ready.current]);
 
   // Exploring: the map takes the finger (and a swipe on it no longer turns the page) until it is left alone a while.
   useEffect(() => {

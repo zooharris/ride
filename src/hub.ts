@@ -996,7 +996,7 @@ export class Hub {
   /** Follow a route on the next ride, or none. It holds for that one ride: once the ride ends, the next is free again. */
   useRoute(r: Route | undefined): void {
     this.climbsAll = r ? routeClimbs(r) : [];
-    this.route = r ? { ...r, climbs: climbsAt(this.climbsAll, 'medium') } : undefined;
+    this.route = r ? { ...r, climbs: climbsAt(this.climbsAll, this.settings.climbCount ?? 'medium') } : undefined;
     this.ahead = undefined; this.routeFix = ''; this.guide = startGuide(); this.pointer = undefined; this.guidePhase = undefined;
     this.climbOn = undefined;
     this.tell();

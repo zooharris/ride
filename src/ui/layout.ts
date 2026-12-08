@@ -57,3 +57,7 @@ export const BRIGHT = { min: 0.05, max: 1, start: 0.6, step: 0.1 } as const;
 
 /** A turn sign's road name goes to the sign's left once the sign is past this share of the map's width. */
 export const SIGN_FLIP_AT = 0.55;
+
+/** A route's height chart: room kept above the highest point for climb numbers (share of its height), and the two
+ *  height labels are both shown only this far apart (per cent of its height). */
+export const ROUTE_CHART = { badgeRoom: 0.24, labelGapPct: 14 };

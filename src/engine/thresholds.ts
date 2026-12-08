@@ -58,4 +58,26 @@ export const THRESHOLDS = {
   musicVolumeHoldMs: 2500,
   /** Music: the phone counts as agreeing with the rider's setting within this share of full volume. */
   musicVolumeAgree: 0.03,
+  /** A route's page (7 Dec): a route is a loop when its end is this close to its start (metres). */
+  routeLoopM: 250,
+  /** Its chart's height range is never less than this (metres), nor less than this much per kilometre of route, so a
+   *  gentle route looks gentle. */
+  routeChartMinRangeM: 45, routeChartRangePerKmM: 7.5,
+  /** The gradient on the chart and in its readout is measured over this far (metres). */
+  routeGradeOverM: 100,
+  /** The usual pace for the time estimate: the middle of the rider's last rides this long or longer (metres, seconds). */
+  usualPaceRides: 20, usualPaceMinM: 5000, usualPaceMinS: 600,
+  /** Arrows on the route's map: about one for each this far, at least and at most these many. */
+  routeArrowEveryM: 1500, routeArrowsMin: 3, routeArrowsMax: 8,
+  /** "Mostly flat" and "rolling" go by climbing per kilometre (metres) and the steepest stretch (per cent). */
+  routeFlatPerKmM: 8, routeFlatSteepest: 10, routeRollingPerKmM: 15,
+  /** Heights are read every this far along the route for its page (metres), at most this many times; a gradient over
+   *  less than this far is taken as level (metres). */
+  routeSampleM: 20, routeSamplesMax: 600, routeGradeMinM: 10,
+  /** The start counts as "here" when you are this close to it (metres). */
+  routeHereM: 150,
+  /** Each arrow on the map points along the route from this many points behind it to this many ahead. */
+  routeArrowAimPts: 3,
+  /** The chart is drawn from this many points, with at most this many distance marks along the bottom. */
+  routeChartPoints: 300, routeChartTicksMax: 5,
 } as const;

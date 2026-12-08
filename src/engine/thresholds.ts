@@ -34,9 +34,9 @@ export const THRESHOLDS = {
   /** One source per measure: the device in use may be silent this long (milliseconds) before the next takes over; the
    *  strip saying so stays this long. */
   sourceSilentMs: 5000, sourceNoteMs: 6000,
-  /** The ride page's elevation profile: where its colors change (gradient, per cent), and the least height gained
-   *  (metres) for a climb to be named on it. */
-  elevationBands: [3, 6, 9] as const, elevationClimbMinM: 15,
+  /** The height chart on the activity and route pages (brief of 7 Dec, 2.3): where its colors change (gradient, per
+   *  cent): under 3, 3 to 6, 6 to 9, and 9 and up. Level and downhill take the lowest band's color. */
+  elevationBands: [3, 6, 9] as const,
   /** A touch on a list row is a tap only within this much travel (points), and not while the list is moving: within
    *  listSettleMs of the list last scrolling when the finger lands, or listAfterScrollMs when it lifts. The mouse
    *  events a phone makes up after a touch are ignored for listMouseAfterTouchMs. */
@@ -60,9 +60,21 @@ export const THRESHOLDS = {
   musicVolumeAgree: 0.03,
   /** A route's page (7 Dec): a route is a loop when its end is this close to its start (metres). */
   routeLoopM: 250,
-  /** Its chart's height range is never less than this (metres), nor less than this much per kilometre of route, so a
-   *  gentle route looks gentle. */
-  routeChartMinRangeM: 45, routeChartRangePerKmM: 7.5,
+  /** The height chart's scale, one rule for routes and rides (brief of 7 Dec, 2.3): its height range is never less than
+   *  chartMinRangeFt (chartMinRangeM, its metric equivalent, for a metric rider), so a flat ride looks flat; otherwise
+   *  it is chartRangeOverRide times the ride's own range. This share of the range is kept under the low point. */
+  chartMinRangeFt: 150, chartMinRangeM: 45, chartRangeOverRide: 1.15, chartRoomUnder: 0.18,
+  /** A ride's heights are charted only when it is at least this long (metres) and this share of its points have a
+   *  height; they are smoothed over this far either side (metres), as a route's are. */
+  chartRideMinM: 200, chartRideEleShare: 0.5, chartRideSmoothM: 60,
+  /** A ride's samples closer than this along the ride (metres) are one point on its chart (a stop is one point). */
+  chartRidePointM: 3,
+  /** A ride with fewer chart points than this gets no chart. */
+  chartRideMinPoints: 10,
+  /** A ride's climbing on its chart counts a rise once it passes this many metres (as on a route). */
+  chartClimbStepM: 2,
+  /** A finger on a ride's chart reads its speed, power and heart rate averaged over this many seconds around the point. */
+  chartReadoutAvgS: 5,
   /** The gradient on the chart and in its readout is measured over this far (metres). */
   routeGradeOverM: 100,
   /** The usual pace for the time estimate: the middle of the rider's last rides this long or longer (metres, seconds). */
@@ -80,4 +92,20 @@ export const THRESHOLDS = {
   routeArrowAimPts: 3,
   /** The chart is drawn from this many points, with at most this many distance marks along the bottom. */
   routeChartPoints: 300, routeChartTicksMax: 5,
+  /** The map's one rule for line thickness (brief of 7 Dec, 1.4): the route, the road ridden and their edges are full
+   *  thickness at mapLineFullZoom and above, and thin steadily to mapLineThinFactor of it at mapLineThinZoom and below. */
+  mapLineFullZoom: 15, mapLineThinZoom: 12, mapLineThinFactor: 0.5,
+  /** A map showing a whole route or ride (overview: the route and activity pages, thumbnails) draws its streets at this
+   *  share of their usual strength, so the line is the subject (brief of 7 Dec, 1.5). */
+  mapOverviewRoadFade: 0.55,
+  /** 3D buildings (brief 1.7): drawn at this many times their real height so houses read, and a building with no height
+   *  in the tiles is taken as this tall (metres). */
+  mapBuildingHeightScale: 1.7, mapBuildingDefaultM: 6,
+  /** The 3D map (brief 1.7): how far the live ride map tilts toward the road ahead (degrees from straight down; the
+   *  board used 55). The map allows tilting at least this far. */
+  map3dPitchDeg: 55,
+  /** A zoom button's target counts as reached when the map is within this much zoom of it. */
+  mapZoomReachedTol: 0.01,
+  /** How solid the 3D map's standing buildings are (1 is fully opaque). */
+  mapBuildingOpacity: 0.96,
 } as const;

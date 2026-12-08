@@ -70,6 +70,9 @@ export interface Settings {
   swipeHintSeen?: boolean;
   /** Which way is up on the map while riding. */
   mapUp: 'heading' | 'north';
+  /** The live ride map tilted toward the road ahead, with buildings standing up (brief of 7 Dec, 1.7). Off unless turned on;
+   *  a setup saved before it existed has none, which reads as off. Red night stays flat. */
+  map3d?: boolean;
   /** The route chosen for the next ride, if any. */
   routeId?: string;
   /** Ask a radar that can for its fuller stream (each vehicle's speed, size and side of the road). */

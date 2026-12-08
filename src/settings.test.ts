@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FIELDS, field, fieldsIn } from './engine/fields';
-import { defaults, switchProfile, withProfiles } from './settings';
+import { defaults, loadSettings, saveSettings, switchProfile, withProfiles } from './settings';
+import { SETUP_KEYS, readSetup, setupBody, withSetup } from './setupBackup';
 
 describe('profiles', () => {
   it('turns a rider\'s existing pages into a profile called Road', () => {
@@ -112,5 +113,36 @@ describe('the ride screens fit the smallest iPhone', () => {
     ];
     for (const [name, blocks] of shapes) expect([name, pageMinPx(blocks as never) <= SMALLEST_PAGE_PX]).toEqual([name, true]);
     expect(fitsSmallest([])).toBe(true);
+  });
+});
+
+describe('the 3D map setting (brief 1.7)', () => {
+  const store = new Map<string, string>();
+  const ls = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k), clear: () => store.clear() };
+  const g = globalThis as unknown as { localStorage?: unknown };
+
+  it('is off for a new rider', () => {
+    expect(defaults().map3d).toBeFalsy();
+    const was = g.localStorage; g.localStorage = ls; store.clear();
+    try { expect(loadSettings().map3d).toBeFalsy(); } finally { g.localStorage = was; }
+  });
+
+  it('reads as off from a setup saved before it existed, and is kept once turned on', () => {
+    const was = g.localStorage; g.localStorage = ls; store.clear();
+    try {
+      const old = { ...defaults() } as Record<string, unknown>; delete old.map3d;
+      store.set('antogoRideSettings', JSON.stringify(old));
+      expect(loadSettings().map3d).toBeFalsy();
+      saveSettings({ ...loadSettings(), map3d: true });
+      expect(loadSettings().map3d).toBe(true);
+    } finally { g.localStorage = was; }
+  });
+
+  it('travels with the setup backup, and an older backup without it leaves it off', () => {
+    expect(SETUP_KEYS).toContain('map3d');
+    const f = readSetup(setupBody('a', 'Phone', { ...defaults(), map3d: true }))!;
+    expect(withSetup(f).map3d).toBe(true);
+    const older = readSetup(setupBody('a', 'Phone', defaults()))!;
+    expect({ ...defaults(), ...withSetup(older) }.map3d).toBeFalsy();
   });
 });

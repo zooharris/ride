@@ -11,8 +11,8 @@ import { bearing as bearingOf, type Ahead, type Cue, type Route } from '../engin
 import { zoneColoursFor } from '../engine/zones';
 import { hub } from '../hub';
 import { THRESHOLDS } from '../engine/thresholds';
-import { LINE_PX, ROUTE_INK, mapStyle } from '../map/style';
-import { SIGN_FLIP_AT } from './layout';
+import { LINE_PX, RIDER_INK, ROUTE_INK, lineWidth, mapStyle, tilted } from '../map/style';
+import { RIDER_ON_MAP, SIGN_FLIP_AT } from './layout';
 import type { Settings } from '../settings';
 
 /** Runs of the track that share a zone, so each is one line in that zone's colour. */
@@ -62,10 +62,13 @@ export function roadName(text?: string): string | undefined {
 }
 
 /** The last still picture of the riding map, kept every few seconds while it is drawn, for the copy of its page that
- *  shows while the pages go round (only one live map is ever drawn). */
-let snap: { url: string; theme: string } | undefined;
+ *  shows while the pages go round (only one live map is ever drawn). The copy is that picture, never a second map: with
+ *  the 3D map on it shows the tilted map just as it was, so nothing jumps as the page settles, and costs no 3D drawing.
+ *  A picture is kept for one look and one tilt, so a copy never shows the map as it was before either changed. */
+let snap: { url: string; view: string } | undefined;
 let snapAt = 0;
-function keepSnap(m: maplibregl.Map, theme: string) {
+const viewOf = (theme: string, tilt: boolean) => `${theme}${tilt ? '-3d' : ''}`;
+function keepSnap(m: maplibregl.Map, view: string) {
   if (Date.now() - snapAt < THRESHOLDS.mapSnapMs) return;
   snapAt = Date.now();
   try {
@@ -74,12 +77,19 @@ function keepSnap(m: maplibregl.Map, theme: string) {
     if (!w || !h) return;
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     c.getContext('2d')?.drawImage(src, 0, 0, w, h);
-    c.toBlob((b) => { if (!b) return; if (snap) URL.revokeObjectURL(snap.url); snap = { url: URL.createObjectURL(b), theme }; }, 'image/jpeg', 0.7);
+    c.toBlob((b) => { if (!b) return; if (snap) URL.revokeObjectURL(snap.url); snap = { url: URL.createObjectURL(b), view }; }, 'image/jpeg', 0.7);
   } catch { /* a still picture is only a nicety */ }
 }
-/** The map as last seen, for a page's copy; a plain panel until the map has been drawn once in this look. */
-export function MapStill({ theme }: { theme: string }) {
-  return <div class="tile map-still">{snap && snap.theme === theme ? <img src={snap.url} alt="" /> : <div class="tl"><span>Map</span></div>}</div>;
+/** The map as last seen, for a page's copy; a plain panel until the map has been drawn once in this look and tilt. */
+export function MapStill({ settings }: { settings: Settings }) {
+  const view = viewOf(settings.theme, tilted({ live: true, map3d: settings.map3d, theme: settings.theme }));
+  return <div class="tile map-still">{snap && snap.view === view ? <img src={snap.url} alt="" /> : <div class="tl"><span>Map</span></div>}</div>;
+}
+
+/** The rider's marker in the look's colors (src/map/style.ts). */
+function paintRider(el: HTMLElement, theme: Settings['theme']) {
+  el.style.setProperty('--me-ring', RIDER_INK[theme].ring);
+  el.style.setProperty('--me-disc', RIDER_INK[theme].disc);
 }
 
 /** How long an explored map waits, untouched, before it follows the rider again. */
@@ -88,7 +98,7 @@ export const EXPLORE_MS = 20000;
 const line = (points: Array<[number, number]>, props: Record<string, unknown> = {}) => ({ type: 'Feature' as const, properties: props, geometry: { type: 'LineString' as const, coordinates: points.map(([lat, lon]) => [lon, lat]) } });
 const none = { type: 'FeatureCollection' as const, features: [] };
 
-export function MapBlock({ live, settings, track, slow, route, ahead, preview, signs, mark }: { live: Live; settings: Settings; track: Array<[number, number, number]>; /** Battery saver: the map is moved every few seconds, not every fix. */ slow?: boolean; route?: Route; ahead?: Ahead; /** Show the whole route, free to move, with no rider. */ preview?: boolean; /** A preview's start marker and arrows for the way the route goes (a route's own page). */ signs?: boolean; /** A place along the route (metres) to mark, as when a finger is on its height chart. */ mark?: number }) {
+export function MapBlock({ live, settings, track, slow, route, ahead, preview, signs, mark }: { live: Live; settings: Settings; track: Array<[number, number, number]>; /** Battery saver: the map is moved every few seconds, not every fix. */ slow?: boolean; route?: Route; ahead?: Ahead; /** Show the whole route, free to move, with no rider. */ preview?: boolean; /** A preview's start marker and arrows for the way the route goes (a route's own page). */ signs?: boolean; /** A place to mark, as when a finger is on a height chart: a distance along the route (metres), or a point on the map ([lat, lon], a ride's). */ mark?: number | [number, number] }) {
   const moved = useRef(0);
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map>();
@@ -99,15 +109,28 @@ export function MapBlock({ live, settings, track, slow, route, ahead, preview, s
   // own after EXPLORE_MS without a touch, or at once with "Follow".
   const [exploring, setExploring] = useState(false);
   const lastTouch = useRef(0);
-  const [, redraw] = useState(0);
+  // How many times the drawing rules have loaded (once, then once for each change of look): the effects that lay the
+  // app's own lines and markers on the map run again each time.
+  const [loads, redraw] = useState(0);
   const headingUp = settings.mapUp !== 'north' && !preview;
+  // The 3D map (brief 1.7): only this live map tilts, only with the setting on, and never in Red night.
+  const tilt = tilted({ live: !preview, map3d: settings.map3d, theme: settings.theme });
+  const use = { overview: !!preview, tilt };
+  // How the camera sits: tilted, the rider in the lower third (padding at the top moves the map's centre, where the
+  // rider is kept, down the screen, and zooming keeps the rider in place); flat, as before.
+  const camera = (m: maplibregl.Map) => {
+    const h = m.getContainer().clientHeight;
+    return tilt
+      ? { pitch: THRESHOLDS.map3dPitchDeg, padding: { top: h * (2 * RIDER_ON_MAP.tiltedAt - 1), bottom: 0, left: 0, right: 0 }, offset: [0, 0] as [number, number] }
+      : { pitch: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 }, offset: [0, headingUp ? h * RIDER_ON_MAP.flatHeadingUpDrop : 0] as [number, number] };
+  };
 
-  const look = useRef(settings.theme); look.current = settings.theme;
+  const look = useRef(viewOf(settings.theme, tilt)); look.current = viewOf(settings.theme, tilt);
   useEffect(() => {
     if (!box.current) return;
     let m: maplibregl.Map;
     try {
-      m = new maplibregl.Map({ container: box.current, style: mapStyle(settings.theme), center: [live.lon ?? route?.lon[0] ?? 0, live.lat ?? route?.lat[0] ?? 0], zoom: live.lat != null || route ? 15.5 : 1.5, interactive: !!preview, attributionControl: false, pitchWithRotate: false, dragRotate: false, fadeDuration: 0 });
+      m = new maplibregl.Map({ container: box.current, style: mapStyle(settings.theme, use), center: [live.lon ?? route?.lon[0] ?? 0, live.lat ?? route?.lat[0] ?? 0], zoom: live.lat != null || route ? 15.5 : 1.5, interactive: !!preview, attributionControl: false, pitchWithRotate: false, dragRotate: false, fadeDuration: 0, ...(preview ? { maxPitch: 0, touchPitch: false } : { maxPitch: THRESHOLDS.map3dPitchDeg, pitch: tilt ? THRESHOLDS.map3dPitchDeg : 0 }) });
     } catch { setFailed(true); return; }
     m.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
     // 'style.load' arrives as soon as the drawing rules are in, with or without a signal, so the route and the road ridden show even where the map itself cannot be fetched.
@@ -119,14 +142,29 @@ export function MapBlock({ live, settings, track, slow, route, ahead, preview, s
     return () => { ro.disconnect(); m.remove(); map.current = undefined; me.current = undefined; ready.current = false; };
   }, []);
 
-  // A change of theme redraws the map in that theme's colours; the lines are laid on again once it has.
-  const themed = useRef(settings.theme);
+  // A change of theme, or of the 3D map, redraws the map in that theme's colours, flat or with buildings standing (a
+  // preview stays a quiet overview); the lines are laid on again once it has. The style is rebuilt, not diffed, so
+  // 'style.load' always comes and every line and marker is laid on again, in its order (the looks differ in their
+  // layers: Day has road edges, the 3D map has standing buildings). The app's own lines are always added last, above
+  // the buildings, so a building never hides the route or the road ridden.
+  const themed = useRef(look.current);
   useEffect(() => {
     const m = map.current;
-    if (!m || themed.current === settings.theme) return;
-    themed.current = settings.theme; ready.current = false;
-    m.setStyle(mapStyle(settings.theme));
-  }, [settings.theme]);
+    if (!m || themed.current === look.current) return;
+    themed.current = look.current; ready.current = false;
+    m.setStyle(mapStyle(settings.theme, use), { diff: false });
+    if (me.current) paintRider(me.current.getElement(), settings.theme);
+  }, [settings.theme, tilt]);
+
+  // Tilting or flattening at once, even while exploring or before the rider is found (following does it too, as it moves).
+  const tiltedNow = useRef(tilt);
+  useEffect(() => {
+    const m = map.current;
+    if (!m || preview || tiltedNow.current === tilt) return;
+    tiltedNow.current = tilt;
+    const { pitch, padding } = camera(m);
+    m.jumpTo({ pitch, padding });
+  }, [tilt]);
 
   // The route, the road ridden, and where the route's next turn is.
   useEffect(() => {
@@ -136,27 +174,27 @@ export function MapBlock({ live, settings, track, slow, route, ahead, preview, s
     const put = (id: string, data: unknown, layers: () => maplibregl.LayerSpecification[]) => {
       const src = m.getSource(id) as maplibregl.GeoJSONSource | undefined;
       if (src) src.setData(data as never);
-      else { m.addSource(id, { type: 'geojson', data: data as never }); for (const l of layers()) m.addLayer(l); }
+      // A map of a whole ride or route is seen from far out, where the map would drop a short line as too small to
+      // draw: a long ride's road, cut into many short runs by effort, vanished. There, every line is kept.
+      else { m.addSource(id, { type: 'geojson', data: data as never, ...(preview ? { tolerance: 0 } : {}) }); for (const l of layers()) m.addLayer(l); }
     };
     const round = { 'line-cap': 'round' as const, 'line-join': 'round' as const };
     const ink = ROUTE_INK[settings.theme], red = settings.theme === 'red';
     // The road ridden first, the route ahead over it (board 271): where the two share a road (an out-and-back, a loop),
     // what is left to ride is never hidden. On the ride's page after a ride the road ridden keeps its effort colors.
     put('ridden', { type: 'FeatureCollection', features: runs(track).filter((r) => r.points.length > 1).map((r) => line(r.points, { colour: preview && r.zone ? cols[r.zone - 1] : ink.ridden })) }, () => [
-      { id: 'ridden-glow', type: 'line', source: 'ridden', layout: round, paint: { 'line-color': ['get', 'colour'], 'line-width': LINE_PX.riddenGlow, 'line-opacity': ink.glow, 'line-blur': 4 } },
-      { id: 'ridden-edge', type: 'line', source: 'ridden', layout: round, paint: { 'line-color': ink.riddenEdge, 'line-width': red ? LINE_PX.redRiddenEdge : LINE_PX.riddenEdge } },
-      { id: 'ridden', type: 'line', source: 'ridden', layout: round, paint: { 'line-color': ['get', 'colour'], 'line-width': red ? LINE_PX.redRidden : LINE_PX.ridden } },
+      { id: 'ridden-edge', type: 'line', source: 'ridden', layout: round, paint: { 'line-color': ink.riddenEdge, 'line-width': lineWidth(red ? LINE_PX.redRiddenEdge : LINE_PX.riddenEdge) } },
+      { id: 'ridden', type: 'line', source: 'ridden', layout: round, paint: { 'line-color': ['get', 'colour'], 'line-width': lineWidth(red ? LINE_PX.redRidden : LINE_PX.ridden) } },
     ]);
     // The route ahead: from where the rider is along it to its end (the whole route before the start, and in a preview).
     // Until the rider is following the route (before the start, on the way to it, or off it), all of it shows.
     const whole = !route || preview || ahead == null || ahead.offRoute || hub.routePhase() !== 'onRoute';
     const left = route ? aheadPoints(route, whole ? 0 : ahead!.along) : [];
     put('route', left.length > 1 ? line(left) : none, () => [
-      { id: 'route-glow', type: 'line', source: 'route', layout: round, paint: { 'line-color': ink.route, 'line-width': LINE_PX.routeGlow, 'line-opacity': ink.glow, 'line-blur': 4 } },
-      { id: 'route-edge', type: 'line', source: 'route', layout: round, paint: { 'line-color': ink.edge, 'line-width': LINE_PX.routeEdge } },
-      { id: 'route', type: 'line', source: 'route', layout: round, paint: { 'line-color': ink.route, 'line-width': LINE_PX.route } },
+      { id: 'route-edge', type: 'line', source: 'route', layout: round, paint: { 'line-color': ink.edge, 'line-width': lineWidth(LINE_PX.routeEdge) } },
+      { id: 'route', type: 'line', source: 'route', layout: round, paint: { 'line-color': ink.route, 'line-width': lineWidth(LINE_PX.route) } },
     ]);
-  }, [track.length, route?.id, settings.theme, ready.current, Math.floor((ahead?.along ?? 0) / THRESHOLDS.routeTrimM), ahead?.offRoute, hub.routePhase()]);
+  }, [track.length, route?.id, settings.theme, loads, Math.floor((ahead?.along ?? 0) / THRESHOLDS.routeTrimM), ahead?.offRoute, hub.routePhase()]);
 
   // The next turn, marked on the route with its sign (board 271), and the name of the road turned onto, bright, where the
   // route's own turn instructions give one ("Turn right onto Market St"). No name is ever guessed.
@@ -178,7 +216,7 @@ export function MapBlock({ live, settings, track, slow, route, ahead, preview, s
     const side = () => { el.classList.toggle('flip', m.project(at).x > m.getContainer().clientWidth * SIGN_FLIP_AT); };
     side(); m.on('move', side);
     return () => { m.off('move', side); sign.current?.remove(); sign.current = undefined; };
-  }, [cue?.at, cue?.kind, route?.id, settings.theme, ready.current]);
+  }, [cue?.at, cue?.kind, route?.id, settings.theme, loads]);
 
   // The way to the start of the route, or back to it: a dashed line from the rider, as the crow flies, with a flag.
   const toward = !preview && route && hub.pointer && (hub.routePhase() === 'toStart' || hub.routePhase() === 'off') && live.lat != null && live.lon != null ? hub.pointer : undefined;
@@ -193,18 +231,23 @@ export function MapBlock({ live, settings, track, slow, route, ahead, preview, s
       m.addLayer({ id: 'toward-line', type: 'line', source: id, filter: ['==', '$type', 'LineString'], layout: { 'line-cap': 'round' }, paint: { 'line-color': '#2EE6A6', 'line-width': 4, 'line-dasharray': [1, 2] } });
       m.addLayer({ id: 'toward-flag', type: 'circle', source: id, filter: ['==', '$type', 'Point'], paint: { 'circle-radius': 9, 'circle-color': '#2EE6A6', 'circle-stroke-color': '#04101f', 'circle-stroke-width': 3 } });
     }
-  }, [toward?.lat, toward?.lon, Math.round((live.lat ?? 0) * 1e4), Math.round((live.lon ?? 0) * 1e4), ready.current]);
+  }, [toward?.lat, toward?.lon, Math.round((live.lat ?? 0) * 1e4), Math.round((live.lon ?? 0) * 1e4), loads]);
 
-  // A preview shows the whole route.
+  // A preview shows the whole route: fitted once per route (or ride's track), once the drawing rules first load. A change
+  // of look rebuilds the style (and the lines are laid on again above) but never re-fits, so the rider's pan and zoom stay.
+  const fitted = useRef<string>();
   useEffect(() => {
     const m = map.current;
-    if (!m || !preview || (!route && track.length < 2)) return;
+    if (!m || !preview || !ready.current || (!route && track.length < 2)) return;
+    const key = route ? `route:${route.id}` : `track:${track.length}`;
+    if (fitted.current === key) return;
+    fitted.current = key;
     const b = new maplibregl.LngLatBounds();
     // A route shows whole; with no route, the road ridden does (a finished ride).
     if (route) for (let i = 0; i < route.lat.length; i += Math.max(1, Math.floor(route.lat.length / 400))) b.extend([route.lon[i], route.lat[i]]);
     else for (let i = 0; i < track.length; i += Math.max(1, Math.floor(track.length / 400))) b.extend([track[i][1], track[i][0]]);
     m.fitBounds(b, { padding: 36, animate: false });
-  }, [route?.id, preview, ready.current, track.length]);
+  }, [route?.id, preview, loads, track.length]);
 
   // On a route's own page: where it starts, and arrows for the way it goes (7 Dec).
   useEffect(() => {
@@ -220,23 +263,27 @@ export function MapBlock({ live, settings, track, slow, route, ahead, preview, s
       made.push(new maplibregl.Marker({ element: el, rotation: bearingOf(route.lat[h], route.lon[h], route.lat[j], route.lon[j]), rotationAlignment: 'map' }).setLngLat([route.lon[i], route.lat[i]]).addTo(m));
     }
     return () => made.forEach((x) => x.remove());
-  }, [route?.id, preview, signs, ready.current]);
+  }, [route?.id, preview, signs, loads]);
 
-  // A place marked along the route.
+  // A place marked along the route, or a point of a ride.
   const markAt = useRef<maplibregl.Marker>();
+  const markKey = Array.isArray(mark) ? mark.join(',') : mark;
   useEffect(() => {
     const m = map.current;
-    if (!m || !route || mark == null) { markAt.current?.remove(); markAt.current = undefined; return; }
-    const found = route.dist.findIndex((x) => x >= mark), i = found < 0 ? route.lat.length - 1 : found;
-    if (!markAt.current) { const el = document.createElement('div'); el.className = 'map-mark'; markAt.current = new maplibregl.Marker({ element: el }).setLngLat([route.lon[i], route.lat[i]]).addTo(m); }
-    else markAt.current.setLngLat([route.lon[i], route.lat[i]]);
-  }, [mark, route?.id, ready.current]);
+    let at: [number, number] | undefined;
+    if (Array.isArray(mark)) at = [mark[1], mark[0]];
+    else if (route && mark != null) { const found = route.dist.findIndex((x) => x >= mark), i = found < 0 ? route.lat.length - 1 : found; at = [route.lon[i], route.lat[i]]; }
+    if (!m || !at) { markAt.current?.remove(); markAt.current = undefined; return; }
+    if (!markAt.current) { const el = document.createElement('div'); el.className = 'map-mark'; markAt.current = new maplibregl.Marker({ element: el }).setLngLat(at).addTo(m); }
+    else markAt.current.setLngLat(at);
+  }, [markKey, route?.id, loads]);
 
   // Exploring: the map takes the finger (and a swipe on it no longer turns the page) until it is left alone a while.
   useEffect(() => {
     const m = map.current;
     if (!m || preview) return;
     if (!exploring) { m.dragPan.disable(); m.touchZoomRotate.disable(); m.scrollZoom.disable(); return; }
+    zoomTo.current = undefined;
     m.dragPan.enable(); m.touchZoomRotate.enable(); m.touchZoomRotate.disableRotation(); m.scrollZoom.enable();
     lastTouch.current = Date.now();
     const poke = () => { lastTouch.current = Date.now(); };
@@ -246,27 +293,48 @@ export function MapBlock({ live, settings, track, slow, route, ahead, preview, s
   }, [exploring]);
 
   // Following the rider.
+  const followedTilt = useRef(tilt);
+  // Where the zoom buttons are taking the map, until it gets there (or the rider pinches while exploring).
+  const zoomTo = useRef<number>();
   useEffect(() => {
     const m = map.current;
     if (!m || preview || exploring || live.lat == null || live.lon == null) return;
-    if (slow && me.current && Date.now() - moved.current < 5000) return;
-    moved.current = Date.now();
+    // Saving battery, the map moves every few seconds; a change to the 3D map is shown at once all the same.
+    if (slow && me.current && Date.now() - moved.current < 5000 && followedTilt.current === tilt) return;
+    moved.current = Date.now(); followedTilt.current = tilt;
+    const view = camera(m);
     const at: [number, number] = [live.lon, live.lat];
     if (!me.current) {
       const el = document.createElement('div');
       el.className = 'me';
       el.innerHTML = '<div class="me-ring"></div><div class="me-arrow"></div>';
+      paintRider(el, settings.theme);
       me.current = new maplibregl.Marker({ element: el }).setLngLat(at).addTo(m);
-      m.jumpTo({ center: at, zoom: Math.max(m.getZoom(), 15.5), bearing: headingUp ? live.heading ?? 0 : 0 });
+      m.jumpTo({ center: at, zoom: Math.max(m.getZoom(), 15.5), bearing: headingUp ? live.heading ?? 0 : 0, pitch: view.pitch, padding: view.padding });
     } else me.current.setLngLat(at);
     const turnTo = headingUp ? live.heading ?? m.getBearing() : 0;
     const arrow = me.current.getElement().querySelector<HTMLElement>('.me-arrow');
     if (arrow) { arrow.style.transform = `rotate(${(live.heading ?? 0) - turnTo}deg)`; arrow.style.opacity = live.heading == null ? '0' : '1'; }
-    // With the heading at the top, the rider sits below the middle so that more of the road ahead shows.
-    m.easeTo({ center: at, bearing: turnTo, duration: slow ? 0 : 600, offset: headingUp ? [0, m.getContainer().clientHeight * 0.18] : [0, 0], easing: (t) => t });
-  }, [live.lat, live.lon, live.heading, headingUp, exploring]);
+    // With the heading at the top, the rider sits below the middle so that more of the road ahead shows; tilted, in the
+    // lower third (camera above).
+    // A zoom asked for with the buttons is carried on, so the next move never stops it part way.
+    m.easeTo({ center: at, bearing: turnTo, duration: slow ? 0 : 600, pitch: view.pitch, padding: view.padding, offset: view.offset, ...(zoomTo.current != null ? { zoom: zoomTo.current } : {}), easing: (t) => t });
+  }, [live.lat, live.lon, live.heading, headingUp, exploring, tilt]);
 
-  const zoom = (by: number) => map.current?.easeTo({ zoom: map.current.getZoom() + by, duration: 200 });
+  const zoom = (by: number) => {
+    const m = map.current;
+    if (!m) return;
+    const from = preview || exploring ? m.getZoom() : zoomTo.current ?? m.getZoom();
+    const to = Math.min(m.getMaxZoom(), Math.max(m.getMinZoom(), from + by));
+    // Already at the limit: no zoom happens, so no 'zoomend' would come to clear what is set below.
+    if (Math.abs(to - from) < THRESHOLDS.mapZoomReachedTol) return;
+    if (!preview && !exploring) {
+      zoomTo.current = to;
+      const done = () => { if (zoomTo.current == null || Math.abs(m.getZoom() - zoomTo.current) < THRESHOLDS.mapZoomReachedTol) { zoomTo.current = undefined; m.off('zoomend', done); } };
+      m.on('zoomend', done);
+    }
+    m.easeTo({ zoom: to, duration: 200 });
+  };
   const imperial = settings.units === 'imperial';
   return (
     <div class={`tile map${exploring ? ' exploring' : ''}`}>

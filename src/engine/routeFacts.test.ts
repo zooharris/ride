@@ -19,14 +19,14 @@ describe('a route page', () => {
   });
   it('keeps a gentle route looking gentle and says so', () => {
     const r = build('g', line(100, (i) => 100 + 10 * Math.sin(i / 10)), []);
-    const p = profileOf(r);
+    const p = profileOf(r, false);
     expect(p.top - p.bottom).toBeGreaterThanOrEqual(45);
     expect(p.bottom).toBeLessThanOrEqual(p.lo); expect(p.top).toBeGreaterThanOrEqual(p.hi);
     expect(p.words).toBe('Mostly flat');
   });
   it('a steep road is hilly, and its grade is read', () => {
     const r = build('h', line(60, (i) => 100 + i * 8), []);
-    expect(profileOf(r).words).toBe('Hilly');
+    expect(profileOf(r, true).words).toBe('Hilly');
     expect(gradeAt(r, r.length / 2)).toBeGreaterThan(6);
   });
 });

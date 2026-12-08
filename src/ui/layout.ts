@@ -55,9 +55,28 @@ export const fitsSmallest = (blocks: Block[]) => pageMinPx(blocks) <= SMALLEST_P
 /** The brightness slider (board 265): its range, where it starts when leaving Auto, and the step a tap on a sun moves it. */
 export const BRIGHT = { min: 0.05, max: 1, start: 0.6, step: 0.1 } as const;
 
+/** Where the rider sits on the live map, as a share of the map's height from its top. Flat with the heading up, the rider
+ *  sits this share below the middle, so more of the road ahead shows. Tilted (the 3D map, brief 1.7), the rider sits in
+ *  the lower third and the road ahead fills the rest. */
+export const RIDER_ON_MAP = { flatHeadingUpDrop: 0.18, tiltedAt: 0.72 } as const;
+
 /** A turn sign's road name goes to the sign's left once the sign is past this share of the map's width. */
 export const SIGN_FLIP_AT = 0.55;
 
-/** A route's height chart: room kept above the highest point for climb numbers (share of its height), and the two
- *  height labels are both shown only this far apart (per cent of its height). */
-export const ROUTE_CHART = { badgeRoom: 0.24, labelGapPct: 14 };
+/** The height chart (activity and route pages): room kept above the plotted heights for a route's climb numbers (share
+ *  of the chart's height; the scale itself is THRESHOLDS.chartMinRangeFt and its neighbours), and the two height labels
+ *  are both shown only this far apart (per cent of its height). */
+export const HEIGHT_CHART = { badgeRoom: 0.24, labelGapPct: 14,
+  /** A distance mark this far along (per cent of the width) or further is set flush right, so it never runs off the edge. */
+  endMarkPct: 96,
+  /** Below this window width (points) the finger's readout is compact (tighter separators, smaller right side), so the
+   *  widest readout (180 km · 3,804 m · −12% with 99.9 km/h · 1,250 W · 199 bpm) fits whole. Measured (7 Dec): at full
+   *  size it needs about 426 points of window, so only the widest phones (440) keep it full size. */
+  readoutCompactBelowPx: 436 };
+
+/**
+ * The activity page on a short phone (brief of 7 Dec, 2.4). Below keyBelowPx of window height (the iPhone SE is 667)
+ * the color key under the chart is dropped; if the map is then still shorter than mapLeastPx (the activity map's
+ * height on the SE before the 7 Dec redesign, measured: 79), the grid's rows are packed closer.
+ */
+export const SUMMARY_FIT = { keyBelowPx: 700, mapLeastPx: 79 } as const;

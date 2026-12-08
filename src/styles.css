@@ -182,7 +182,8 @@ h1, h2, p { margin: 0; }
 .map-zoom { position: absolute; right: 8px; top: 8px; z-index: 5; display: flex; flex-direction: column; gap: 6px; }
 .map-zoom button { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: color-mix(in srgb, var(--panel) 88%, transparent); color: var(--ink); font-size: 22px; font-weight: 600; line-height: 1; }
 .me { width: 44px; height: 44px; }
-.me-ring { position: absolute; inset: 6px; border-radius: 50%; background: color-mix(in srgb, #19C6E8 28%, transparent); border: 2px solid #19C6E8; }
+/* The rider's marker: colors per look come from src/map/style.ts (RIDER_INK), set on the marker by MapBlock. */
+.me-ring { position: absolute; inset: 6px; border-radius: 50%; background: var(--me-disc, #0b1530); border: 2px solid var(--me-ring, #ffffff); }
 .me-arrow { position: absolute; inset: 0; transition: transform 0.3s; }
 .me-arrow::after { content: ''; position: absolute; left: 14px; top: 6px; border: 8px solid transparent; border-bottom: 20px solid #ffffff; border-top: 0; filter: drop-shadow(0 0 2px #04101f); }
 .map-still { align-items: center; justify-content: center; background: color-mix(in srgb, var(--blue) 30%, var(--panel)); }
@@ -2008,64 +2009,49 @@ html[data-theme='red'] .source-strip { background: #3a0000; color: #ff4a3d; box-
 .devs-used .du-row b { font-size: 16px; font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
 .devs-used .du-row span { font-size: 15px; color: var(--lk-unit, var(--mute)); text-align: right; }
 
-/* ── The ride's page on one screen (board 268, 6 Dec). The map takes what is left, so nothing scrolls. ── */
+/* ── The activity page (brief of 7 Dec, part 2): the route page's skeleton, one screen, the map taking what is left.
+   Text weights (2.2): labels caps at 500, values 600, units regular in the look's quiet color; only the title, Share
+   the file and Ride bold. ── */
 .screen.sumv2 { gap: 8px; overflow: hidden; }
 .sumv2 > * { flex-shrink: 0; }
 .sumv2 .header h1 { font-size: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .sum-bin { border: 0; background: none; color: #ff9db0; width: 44px; height: 44px; display: grid; place-items: center; margin-left: auto; flex: none; }
 [data-theme='day'] .sum-bin { color: #c4153a; }
-.sum-sub { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 15px; color: var(--lk-unit, var(--mute)); white-space: nowrap; }
+.sum-sub { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px; margin-top: -4px; font-size: 14.5px; font-weight: 400; color: var(--lk-unit, var(--mute)); white-space: nowrap; }
 .sum-sub > span:first-child { overflow: hidden; text-overflow: ellipsis; }
-.sum-sub .badge { flex: none; font-size: 13px; }
-.sum-sub .badge.send { border: 1.5px solid #19C6E8; color: #19C6E8; background: none; border-radius: 12px; padding: 3px 8px; font-weight: 800; }
-.sum-note { font-size: 15px; color: var(--lk-unit, var(--mute)); }
-.sumv2 .sum-map { flex: 1 1 0; min-height: 56px; max-height: 200px; height: auto; margin: 0; border-radius: 20px; overflow: hidden; }
+.sum-sub .badge { flex: none; font-size: 11.5px; font-weight: 600; letter-spacing: .08em; padding: 2px 9px; border-radius: 12px; }
+.sum-sub .badge.send { border: 1.5px solid #19C6E8; color: #19C6E8; background: none; border-radius: 12px; padding: 2px 8px; font-weight: 600; }
+.sum-note { font-size: 14.5px; color: var(--lk-unit, var(--mute)); }
+.sumv2 .sum-map { flex: 1 1 0; min-height: 56px; height: auto; margin: 0; border-radius: 20px; overflow: hidden; container-type: size; }
 .sumv2 .sum-map.empty { visibility: hidden; max-height: 0; min-height: 0; flex: 1 1 0; }
-.sum-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 12px; padding: 4px 14px 8px; border-radius: 20px; background: var(--lk-tile); box-shadow: var(--lk-sh); }
-.sum-stats .ss { padding: 4px 0 2px; border-top: 1px solid rgba(140, 160, 200, .18); min-width: 0; }
-.sum-stats .ss:nth-child(-n+3) { border-top: 0; }
-.sum-stats .ss span { display: block; font-size: 13px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--lk-unit, var(--mute)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sum-stats .ss b { display: block; font-family: 'Barlow Semi Condensed', sans-serif; font-size: 22px; font-weight: 800; line-height: 1.05; color: var(--lk-num); white-space: nowrap; }
-.sum-stats .ss b small { font-family: Inter, sans-serif; font-size: 14px; font-weight: 700; color: var(--lk-unit, var(--mute)); }
-.sum-elev { padding: 8px 12px 6px; border-radius: 20px; background: var(--lk-tile); box-shadow: var(--lk-sh); border: 0; margin: 0; }
-.se-cap { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--lk-unit, var(--mute)); margin-bottom: 2px; }
-.se-key { display: flex; gap: 8px; letter-spacing: 0; text-transform: none; font-weight: 700; white-space: nowrap; }
-.se-key span { display: flex; align-items: center; gap: 4px; } .se-key i { width: 10px; height: 10px; border-radius: 2px; }
-.se-box { height: 104px; overflow: hidden; }
-.se-box svg { display: block; }
-.se-grid { stroke: rgba(140, 160, 200, .22); stroke-width: 1; }
-.se-line { stroke: #ffffff; } [data-theme='day'] .se-line { stroke: #0b1830; }
-.se-climb { stroke: var(--lk-num); }
-.se-t { font-family: Inter, sans-serif; font-size: 13px; font-weight: 700; fill: var(--lk-unit, #c9d6ee); }
-.se-t.strong { fill: var(--lk-num); font-weight: 800; font-size: 12px; }
-.sum-more { display: flex; gap: 8px; }
-.sum-more .btn { flex: 1; min-height: 44px; margin: 0; padding: 0 6px; font-size: 16px; font-weight: 800; white-space: nowrap; border-radius: 14px; }
+.sum-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 14px; padding: 5px 14px 3px; border-radius: 20px; background: var(--lk-tile); box-shadow: var(--lk-sh); }
+.sum-stats .ss { padding: 4px 0; min-width: 0; }
+.sum-stats .ss span { display: block; font-size: 10.5px; font-weight: 500; letter-spacing: .07em; text-transform: uppercase; color: var(--lk-unit, var(--mute)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sum-stats .ss b { display: block; font-family: Inter, sans-serif; font-size: 17px; font-weight: 600; line-height: 1.2; color: var(--lk-num); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sum-stats .ss b small { font-family: Inter, sans-serif; font-size: 12px; font-weight: 400; margin-left: 3px; color: var(--lk-unit, var(--mute)); }
+/* The smallest phone (2.4): the grid's rows packed closer only if the map would otherwise be shorter than before. */
+.sumv2.tight .sum-stats { padding-top: 3px; padding-bottom: 1px; } .sumv2.tight .sum-stats .ss { padding: 1px 0; }
+.sum-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.sum-tabs button { min-height: 36px; padding: 0 12px; border-radius: 18px; border: 0; background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 1.5px #4a5162; color: var(--lk-num); font-size: 15px; font-weight: 600; }
+.sum-tabs button.on { background: var(--lk-num); color: var(--bg); box-shadow: none; }
 .sum-foot { display: flex; gap: 8px; }
-.sum-foot .btn { margin: 0; min-height: 56px; font-size: 18px; font-weight: 900; border-radius: 18px; }
-.sum-foot .btn.go { flex: 1.3; } .sum-foot .btn:not(.go) { flex: 1; }
+.sum-foot .btn { margin: 0; min-height: 50px; padding: 0 8px; font-size: 16.5px; font-weight: 600; border-radius: 25px; white-space: nowrap; }
+.sum-foot .btn.go { flex: 1.4; font-weight: 700; } .sum-foot .btn:not(.go) { flex: 1; }
 .sum-toast { position: fixed; left: 14px; right: 14px; bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); z-index: 50; border-radius: 16px; padding: 12px 14px; background: #FFCB3D; color: #2a1c00; font-size: 16px; font-weight: 700; }
 .sum-sheet { max-height: 80dvh; overflow-y: auto; }
 @media (max-height: 700px) {
   .screen.sumv2 { gap: 6px; }
-  .sum-stats .ss b { font-size: 18px; } .sum-stats .ss { padding: 3px 0 1px; }
-  .se-box { height: 74px; }
-  .sum-more .btn { min-height: 40px; }
   .sum-foot .btn { min-height: 48px; }
 }
-/* A short ride map keeps its zoom buttons only where they fit. */
+/* A short ride map keeps its zoom buttons only where they fit (the map's own height, not the phone's). */
 .sumv2 .sum-map .map-zoom { transform: scale(.8); transform-origin: top right; }
-@media (max-height: 830px) { .sumv2 .sum-map .map-zoom { display: none; } }
-.sum-more .btn { background: rgba(255,255,255,.08); border: 0; box-shadow: inset 0 0 0 1.5px #4a5162; color: var(--lk-num); }
+@container (max-height: 100px) { .sumv2 .sum-map .map-zoom { display: none; } }
 .sum-foot .btn:not(.go) { background: rgba(255,255,255,.08); border: 0; box-shadow: inset 0 0 0 1.5px #4a5162; color: var(--lk-num); }
-[data-theme='day'] .sum-more .btn, [data-theme='day'] .sum-foot .btn:not(.go) { background: #fff; box-shadow: inset 0 0 0 1.5px #c3cddd; }
-html .sumv2 .sum-more .btn, html .sumv2 .sum-foot .btn:not(.go) { background: rgba(255,255,255,.08); border: 0; box-shadow: inset 0 0 0 1.5px #4a5162; color: var(--lk-num); }
-html[data-theme='day'] .sumv2 .sum-more .btn, html[data-theme='day'] .sumv2 .sum-foot .btn:not(.go) { background: #fff; box-shadow: inset 0 0 0 1.5px #c3cddd; }
-@media (max-height: 700px) { .sum-more .btn { font-size: 15px; padding: 0 4px; } }
+[data-theme='day'] .sum-foot .btn:not(.go) { background: #fff; box-shadow: inset 0 0 0 1.5px #c3cddd; }
+html .sumv2 .sum-foot .btn:not(.go) { background: rgba(255,255,255,.08); border: 0; box-shadow: inset 0 0 0 1.5px #4a5162; color: var(--lk-num); }
+html[data-theme='day'] .sumv2 .sum-foot .btn:not(.go) { background: #fff; box-shadow: inset 0 0 0 1.5px #c3cddd; }
 html .pf-new .pf-copy { background: rgba(255,255,255,.08); border: 0; box-shadow: inset 0 0 0 1.5px #5b6477; color: var(--lk-num); }
 html[data-theme='day'] .pf-new .pf-copy { background: #fff; box-shadow: inset 0 0 0 1.5px #9fb0c8; }
-/* The ride page after a ride is not a riding screen: its small labels stay at 13 points, as on board 268, so it fits. */
-.se-box { height: 104px; }
-@media (max-height: 700px) { .se-box { height: 76px; } }
 html[data-theme='black'] .pf-new .pf-copy, html[data-theme='red'] .pf-new .pf-copy { box-shadow: inset 0 0 0 2px #7d8799; }
 html[data-theme='red'] .pf-new .pf-copy { box-shadow: inset 0 0 0 2px #ff4a3d; }
 /* The next turn on the map (board 271): its sign on the route, and the name of the road turned onto, bright. */
@@ -2116,11 +2102,13 @@ html[data-theme='red'] .pf-new .pf-copy { box-shadow: inset 0 0 0 2px #ff4a3d; }
 [data-theme='black'] .rm-btn.on, [data-theme='black'] .rm-btn.pause { color: #1a0c00; } [data-theme='black'] .rm-btn.skip, [data-theme='black'] .rm-btn.lap { color: #06204a; }
 /* A route's page (7 Dec, approved board "Route page proposal"): one screen, no scrolling. The map takes what room is left. */
 .route-page { overflow: hidden; gap: 8px; }
-.route-page .route-facts { font-size: 15px; gap: 16px; padding: 0 4px; }
-.route-page .route-facts em { font-size: 27px; font-weight: 800; }
-.route-more { font-size: 14px; color: var(--mute); padding: 0 4px; margin-top: -4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.route-page > * { flex-shrink: 0; }
+/* The three headline numbers, on both pages (brief 2.2): semibold at about 26 points, units regular and quiet. */
+.route-page .route-facts, .sumv2 .sum-head { flex-wrap: nowrap; gap: 18px; align-items: baseline; padding: 0 4px; font-size: 15px; font-weight: 400; color: var(--lk-unit, var(--mute)); white-space: nowrap; overflow: hidden; }
+.route-page .route-facts em, .sumv2 .sum-head em { font-family: Inter, sans-serif; font-size: 26px; font-weight: 600; letter-spacing: -.01em; color: var(--lk-num); margin-right: 3px; }
+.route-more { font-size: 14.5px; color: var(--lk-unit, var(--mute)); padding: 0 4px; margin-top: -4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .route-page .route-map { height: auto; flex: 1 1 0; min-height: 150px; }
-.route-page .btn.go.big { flex: none; }
+.route-page .btn.go.big { flex: none; min-height: 58px; border-radius: 29px; font-size: 22px; font-weight: 800; }
 .more-btn { width: 40px; height: 40px; border-radius: 20px; border: 0; background: rgba(255,255,255,.12); color: var(--ink); font-size: 15px; font-weight: 800; letter-spacing: 1px; }
 [data-theme='day'] .more-btn { background: #e9eef6; box-shadow: inset 0 0 0 1.5px #c3cddd; }
 .map-start { width: 22px; height: 22px; border-radius: 11px; background: #2EE6A6; border: 3px solid #04101f; position: relative; }
@@ -2128,27 +2116,34 @@ html[data-theme='red'] .pf-new .pf-copy { box-shadow: inset 0 0 0 2px #ff4a3d; }
 .map-way { width: 0; height: 0; border-bottom: 14px solid #3a1600; border-left: 7px solid transparent; border-right: 7px solid transparent; }
 [data-theme='red'] .map-way { border-bottom-color: #000; }
 .map-mark { width: 20px; height: 20px; border-radius: 10px; background: #fff; border: 3px solid #04101f; box-shadow: 0 2px 8px rgba(0,0,0,.45); }
-/* The height chart. */
-.rp { flex: none; gap: 6px; padding: 12px 12px 10px; }
-.rp h3 { font-size: 15.5px; font-weight: 800; margin: 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rp h3 em { font-style: normal; font-weight: 500; color: var(--mute); }
+/* The height chart, one design on the activity and route pages (brief of 7 Dec, 2.3). */
+/* Red night's quiet color is a step brighter on these two pages, where labels are small (10.5 to 11 points), so they keep
+   4.5 to 1 against the card. */
+[data-theme='red'] .sumv2, [data-theme='red'] .route-page { --lk-unit: #e84434; }
+/* --rp-h: the plotted chart's height; kept here, not in layout.ts, because the component never needs the number. */
+.rp { flex: none; gap: 0; padding: 10px 12px 8px; margin: 0; --rp-h: 78px; }
+.rp-head { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; font-weight: 600; margin: 0 2px 8px; line-height: 1.25; white-space: nowrap; overflow: hidden; color: var(--lk-num); }
+.rp-head > span { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.rp-head em { font-style: normal; font-weight: 400; color: var(--lk-unit, var(--mute)); }
+/* The finger's readout in the summary line's place: distance, height and gradient; a ride's own readings at the right. */
+.rp-read > span { flex: none; }
+.rp-read > em { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; min-width: 0; text-align: right; }
+/* Narrower phones (HEIGHT_CHART.readoutCompactBelowPx): tighter separators, and the right side a little smaller. */
+.rp-read.compact { gap: 6px; }
+.rp-read.compact .rp-sep { word-spacing: -0.15em; }
+.rp-read.compact > em { font-size: 11px; line-height: 17.5px; }
 .rp-body { display: flex; gap: 6px; }
-.rp-y { position: relative; width: 46px; flex: none; height: 118px; }
-.rp-y span { position: absolute; right: 0; transform: translateY(-50%); font-size: 11.5px; color: var(--mute); white-space: nowrap; }
-.rp-chart { position: relative; flex: 1; height: 118px; margin-bottom: 18px; touch-action: none; }
+.rp-y { position: relative; width: 44px; flex: none; height: var(--rp-h); }
+.rp-y span { position: absolute; right: 0; transform: translateY(-50%); font-size: 11px; font-weight: 400; color: var(--lk-unit, var(--mute)); white-space: nowrap; }
+.rp-chart { position: relative; flex: 1; height: var(--rp-h); margin-bottom: 17px; touch-action: none; }
 .rp-chart svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.rp-grid { stroke: var(--ink); stroke-opacity: .14; stroke-dasharray: 3 4; stroke-width: 1; }
-.rp-area { fill: #6f8fe0; fill-opacity: .22; }
-[data-theme='day'] .rp-area { fill: #8fa2bf; fill-opacity: .25; }
-[data-theme='red'] .rp-area { fill: #3a0a08; fill-opacity: .6; }
-.rp-line { stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-.rp-at { stroke: var(--ink); stroke-width: 1.5; }
+.rp-grid { stroke: var(--lk-num, var(--ink)); stroke-opacity: .16; stroke-dasharray: 3 4; stroke-width: 1; }
+.rp-at { stroke: var(--lk-num, var(--ink)); stroke-width: 1.5; }
 .rp-dot { position: absolute; width: 11px; height: 11px; border-radius: 6px; background: #fff; border: 2px solid #04101f; transform: translate(-50%, -50%); }
-.rp-read { position: absolute; top: -6px; background: #fff; color: #06122b; font-size: 12.5px; font-weight: 800; border-radius: 9px; padding: 3px 9px; white-space: nowrap; box-shadow: 0 3px 10px rgba(0,0,0,.4); }
-[data-theme='red'] .rp-read { background: #ff4a3d; color: #000; }
-.rp-x { position: absolute; left: 0; right: 0; bottom: -18px; height: 16px; }
-.rp-x span { position: absolute; transform: translateX(-50%); font-size: 11.5px; color: var(--mute); white-space: nowrap; }
+[data-theme='red'] .rp-dot { background: #ff4a3d; border-color: #000; }
+.rp-x { position: absolute; left: 0; right: 0; bottom: -17px; height: 15px; }
+.rp-x span { position: absolute; transform: translateX(-50%); font-size: 11px; font-weight: 400; color: var(--lk-unit, var(--mute)); white-space: nowrap; }
 .rp-x span.first { transform: none; }
 .rp-x span.end { transform: translateX(-100%); }
-.rp-key { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11.5px; color: var(--mute); }
-.rp-key b { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+.rp-key { display: flex; flex-wrap: nowrap; gap: 12px; margin: 3px 2px 0; font-size: 11px; font-weight: 400; color: var(--lk-unit, var(--mute)); white-space: nowrap; overflow: hidden; }
+.rp-key b { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 4px; vertical-align: 0; }

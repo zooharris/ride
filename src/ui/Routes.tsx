@@ -2,7 +2,7 @@
  * Routes: the ones kept on this phone, bringing one in from a file, and looking one over before riding it: the map,
  * the profile with its climbs marked, and the numbers. "Ride this route" makes it the route for the next ride.
  */
-import { RouteProfile } from './RouteProfile';
+import { HeightChart } from './HeightChart';
 import { isLoop, usualPace } from '../engine/routeFacts';
 import { THRESHOLDS } from '../engine/thresholds';
 import { climbsAt, routeClimbs } from '../engine/climb';
@@ -38,14 +38,15 @@ export function Profile({ route, at }: { route: Route; at?: number }) {
 /** A route's climbs at the size the rider chose (5 Dec): joined where a short dip splits one. */
 const countedClimbs = (r: Route): Climb[] => climbsAt(routeClimbs(r), hub.settings.climbCount ?? 'medium');
 
+/** The three headline numbers (brief of 7 Dec, 2.1): distance, the usual time, climbing. */
 function Facts({ r, pace }: { r: Route; pace?: number }) {
   const imperial = hub.settings.units === 'imperial';
   const [n, unit] = farText(r.length, imperial).split(' ');
   return (
     <div class="route-facts">
       <span><em>{n}</em>{unit}</span>
-      {r.hasEle ? <span><em>{up(r.ascent, imperial).split(' ')[0]}</em>{imperial ? 'ft' : 'm'} up</span> : <span>No heights in the file</span>}
       {pace ? <span><em>~{Math.max(1, Math.round(r.length / pace / 60))}</em>min</span> : null}
+      {r.hasEle ? <span><em>{up(r.ascent, imperial).split(' ')[0]}</em>{imperial ? 'ft' : 'm'} up</span> : <span>No heights in the file</span>}
     </div>
   );
 }
@@ -117,7 +118,9 @@ export function Routes({ back, ride, openId }: { back: () => void; ride?: () => 
         <Facts r={open} pace={pace} />
         <div class="route-more">{moreFacts(open)}</div>
         <div class="route-map"><MapBlock live={{ ...hub.live, lat: undefined, lon: undefined }} settings={hub.settings} track={[]} route={open} preview signs mark={point} /></div>
-        <RouteProfile route={open} climbs={climbs} settings={hub.settings} onPoint={setPoint} />
+        {open.hasEle
+          ? <HeightChart line={open} lineId={open.id} climbs={climbs} settings={hub.settings} onPoint={setPoint} />
+          : <div class="card rp"><h3 class="rp-head">No heights in this route's file</h3><p class="mute">Its climbs and steepness are not known.</p></div>}
         <button class="btn go big" onClick={() => { hub.useRoute(open); if (ride) ride(); else back(); }}>Ride</button>
         {menu ? (
           <div class="sheet-back" onClick={() => setMenu(false)}><div class="sheet" onClick={(e) => e.stopPropagation()}>

@@ -502,8 +502,8 @@ export type Part = 'settings' | 'profile' | 'sound' | 'antogo';
 const PART_TITLE: Record<Part, string> = { settings: 'Settings', profile: 'My profile', sound: 'Sound', antogo: 'Antogo' };
 
 /**
- * Settings (board 191): one screen, no tabs, nothing to scroll. Units, pause when I stop, the look, Sound, the Lap and
- * Pause buttons, Antogo, and the wheel (only with a wheel sensor connected). Everything decided once (5 Dec) is gone.
+ * Settings (board 191): one screen, no tabs, nothing to scroll. Units, pause when I stop, the look, the 3D map (7 Dec),
+ * Sound, the Lap and Pause buttons, Antogo, and the wheel (only with a wheel sensor connected). Everything decided once (5 Dec) is gone.
  * My profile, Sound (board 156) and Antogo are their own screens, one tap away.
  */
 export function SettingsScreen({ back, setup, part = 'settings' }: { back: () => void; setup: () => void; part?: Part }) {
@@ -523,6 +523,7 @@ export function SettingsScreen({ back, setup, part = 'settings' }: { back: () =>
         <div class="st-row"><b class="grow">Units</b><div class="seg2">{(['imperial', 'metric'] as Units[]).map((u) => <button class={s.units === u ? 'on' : ''} disabled={s.numbers === 'cycling'} onClick={() => hub.update({ units: u })}>{u === 'imperial' ? 'Miles' : 'Km'}</button>)}</div></div>
         <Switch name="Pause when I stop" sub="The timer stops at a stop and starts as you ride off" on={s.autoPause} set={(v) => hub.update({ autoPause: v })} />
         <div class="st-row col"><b>Colors</b><div class="seg2 five">{LOOKS5.map(([t, name]) => <button class={lookOn(t) ? 'on' : ''} onClick={() => hub.chooseLook(t)}>{name}</button>)}</div></div>
+        <Switch name="3D map" sub="Tilts the map toward the road ahead while you ride" on={!!s.map3d} set={(v) => hub.update({ map3d: v })} />
         <Switch name="Lap and Pause buttons" sub="On every ride page, beside the page dots" on={s.lapPauseButtons !== false} set={(v) => hub.update({ lapPauseButtons: v })} />
         <button class="st-row" onClick={() => setSub('sound')}><b class="grow">Sound</b><span class="st-val">{s.soundOff ? 'All off' : 'Voice and tones'} ›</span></button>
         <button class="st-row" onClick={() => setSub('antogo')}><b class="grow">Antogo</b><span class="st-val">{s.folder ? 'Folder connected' : 'Not connected'} ›</span></button>
@@ -690,6 +691,7 @@ const HELP: Array<[string, string, string[]]> = [
   ['Colors and looks', 'Night, Day, Black and Red night', [
     'Night is deep blue, Day is white for bright sun, Black is the plainest and saves battery on most iPhones, and Red night keeps your eyes used to the dark.',
     'Auto chooses Day from sunrise to sunset and Night after dark. Choose in Settings, then Colors.',
+    '3D map in Settings tilts the map you ride with toward the road ahead and stands the buildings up. Red night stays flat, and route and ride pages always show a flat map.',
     'Below 30% battery, Cockpit switches to Black and dims the screen by itself until you are charging again.',
   ]],
   ['Music', 'Steering Apple Music while you ride', [

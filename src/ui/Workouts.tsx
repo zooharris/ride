@@ -266,7 +266,7 @@ export function WorkoutPage({ live: live2, settings, n, onHoldField, endRide, op
         {then ? <ComingRow tag="Then" s={then} text={run.band(then).text} dim /> : null}
       </button>
       {/* With a route loaded, the map takes the lower half and leads the way; otherwise the rider's own fields. */}
-      {hub.route ? <div class="wk-map">{still ? <MapStill theme={settings.theme} /> : <MapBlock live={live2} settings={settings} track={hub.track} route={hub.route} ahead={hub.ahead} slow={hub.saving} />}</div>
+      {hub.route ? <div class="wk-map">{still ? <MapStill settings={settings} /> : <MapBlock live={live2} settings={settings} track={hub.track} route={hub.route} ahead={hub.ahead} slow={hub.saving} />}</div>
         : <div class="wk-fields" ref={fieldsBox}><PageView page={shown} live={live2} settings={settings} recent={hub.rec.recent} track={[]} onHold={(b) => onHoldField(fields.id, b)} /></div>}
       {picGone.current ? null : <button class="wk-pic" data-dbl onClick={openSteps} aria-label="Show all the steps"><WorkoutBars workout={run.workout} at={n.at} height={34} ride /></button>}
     </div>

@@ -18,7 +18,7 @@ export function PageView({ page, live, settings, recent, track, still, chart, on
           {row.map((b) => (
             <div class="cell" style={{ flex: `${b.kind === 'field' ? SPAN[b.size] : 6} 1 0` }} key={b.id} {...(onHold ? holdHandlers(() => onHold(b.id)) : {})} onClick={onTap ? () => onTap(b.id) : undefined}>
               {b.kind === 'music' ? <div class="music-wrap"><MusicPanel big /></div> : b.kind === 'chart' ? <RideChart data={chart ?? { alt: [], pw: [] }} ftp={settings.ftp} caption={`${(live.dist * (settings.units === 'imperial' ? 1 / 1609.344 : 0.001)).toFixed(1)} ${settings.units === 'imperial' ? 'mi' : 'km'}`} /> : b.kind === 'map'
-                ? (still ? <MapStill theme={settings.theme} /> : <MapBlock live={live} settings={settings} track={track} slow={slowMap} route={hub.route} ahead={hub.ahead} />)
+                ? (still ? <MapStill settings={settings} /> : <MapBlock live={live} settings={settings} track={track} slow={slowMap} route={hub.route} ahead={hub.ahead} />)
                 : <Tile id={b.field} look={b.look} finish={b.finish} live={live} settings={settings} recent={recent} across={row.length} />}
             </div>
           ))}

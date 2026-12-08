@@ -17,6 +17,8 @@ export interface Route {
   from?: 'file' | 'folder'; folderName?: string;
   /** A small picture of the route over the map, made once when there is a connection (a data URL). */
   thumb?: string; thumbTheme?: 'night' | 'day' | 'black' | 'red';
+  /** Which drawing of the map the picture was made with (MAP_STYLE_VERSION); an older picture is made again. */
+  thumbStyle?: number;
 }
 
 const R = 6371008.8, rad = Math.PI / 180;
@@ -113,14 +115,15 @@ export function build(name: string, pts: Raw[], marks: Raw[] = [], id = `r${Date
   return route;
 }
 
-function fill(e: number[]): number[] {
+/** Gaps in the heights take the last height known. */
+export function fill(e: number[]): number[] {
   const out = e.slice();
   let last = out.find((x) => Number.isFinite(x)) ?? 0;
   for (let i = 0; i < out.length; i++) { if (Number.isFinite(out[i])) last = out[i]; else out[i] = last; }
   return out;
 }
 /** Each height becomes the average of those within `span` metres either side. */
-function smooth(e: number[], dist: number[], span: number): number[] {
+export function smooth(e: number[], dist: number[], span: number): number[] {
   const out = new Array<number>(e.length);
   let a = 0, b = 0, sum = 0;
   for (let i = 0; i < e.length; i++) {
@@ -132,14 +135,14 @@ function smooth(e: number[], dist: number[], span: number): number[] {
 }
 
 /** The height at any distance along the route. */
-export function heightAt(r: Route, along: number): number {
+export function heightAt(r: Pick<Route, 'dist' | 'ele'>, along: number): number {
   const i = indexAt(r, along);
   if (i >= r.dist.length - 1) return r.ele[r.ele.length - 1] ?? 0;
   const span = r.dist[i + 1] - r.dist[i];
   return r.ele[i] + (span > 0 ? ((along - r.dist[i]) / span) * (r.ele[i + 1] - r.ele[i]) : 0);
 }
 /** The last point at or before a distance along the route. */
-export function indexAt(r: Route, along: number): number {
+export function indexAt(r: Pick<Route, 'dist'>, along: number): number {
   let lo = 0, hi = r.dist.length - 1;
   while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (r.dist[mid] <= along) lo = mid; else hi = mid - 1; }
   return lo;

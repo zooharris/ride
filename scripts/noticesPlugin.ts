@@ -69,7 +69,7 @@ export function noticesPlugin(): Plugin {
       if (problems.length) this.error(`Open-source licence check failed:\n- ${problems.join('\n- ')}`);
       this.emitFile({
         type: 'asset', fileName: 'notices.txt',
-        source: noticeText('Antogo: open-source and third-party notices', 'The pages of Antogo, in every version (in a browser, for the Mac, and for iPhone and iPad), include the following software, each under its own licence, reproduced below. The map data shown on activity maps is © OpenStreetMap contributors, available under the Open Database Licence (openstreetmap.org/copyright).', pkgs),
+        source: noticeText('Antogo: open-source and third-party notices', 'The pages of Antogo, in every version (in a browser, for the Mac, and for iPhone and iPad), include the following software, each under its own licence, reproduced below. The maps are drawn by MapLibre (below) from map tiles served by OpenFreeMap (openfreemap.org). The map data is © OpenStreetMap contributors, available under the Open Database Licence (openstreetmap.org/copyright); the tiles follow the OpenMapTiles schema, © OpenMapTiles (openmaptiles.org). The map\'s lettering is Noto Sans, under the SIL Open Font License, fetched with the map and not part of the app.', pkgs),
       });
       // iPhone and iPad: the shell the pages run in. Its Cordova-compatibility part comes from Apache Cordova.
       const ios = readPkg('@capacitor/ios');

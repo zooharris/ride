@@ -1,5 +1,5 @@
 import { expect, type Page, type TestInfo } from '@playwright/test';
-import { standIn, watchProblems, type Ledger, type RiderKind } from './standin';
+import { standIn, watchProblems, type Ledger, type RiderKind, type StandInOptions } from './standin';
 
 /**
  * The three made-up riders, set up through the first-run setup as a rider would (13 Nov 2026):
@@ -10,9 +10,9 @@ import { standIn, watchProblems, type Ledger, type RiderKind } from './standin';
 
 export interface Session { page: Page; ledger: Ledger; problems: string[] }
 
-export async function open(page: Page, kind: RiderKind, shared?: Ledger): Promise<Session> {
+export async function open(page: Page, kind: RiderKind, shared?: Ledger, opts?: StandInOptions): Promise<Session> {
   const problems = watchProblems(page);
-  const ledger = await standIn(page, kind, shared);
+  const ledger = await standIn(page, kind, shared, opts);
   await page.goto('./');
   return { page, ledger, problems };
 }
@@ -57,8 +57,8 @@ export async function answers(page: Page, asked?: string[]): Promise<void> {
 }
 
 /** First-run setup, through to Today. */
-export async function setUp(page: Page, kind: RiderKind): Promise<Session> {
-  const s = await open(page, kind);
+export async function setUp(page: Page, kind: RiderKind, opts?: StandInOptions): Promise<Session> {
+  const s = await open(page, kind, undefined, opts);
   if (kind === 'new') {
     await page.getByRole('button', { name: 'Set up Antogo' }).click();
     await page.getByLabel('Name').fill('Nova Example');

@@ -31,6 +31,12 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      # The map style is Antogo Cockpit's, copied (9 Dec 2026): the copy must match the bike computer's line, so the two
+      # apps' maps cannot quietly diverge. scripts/drift.mjs says which shared file or number differs.
+      - name: The map style matches Antogo Cockpit's
+        run: |
+          git fetch --no-tags --depth=1 origin +refs/heads/ride-computer:refs/remotes/origin/ride-computer
+          npm run drift
       - run: npm run build
       # Whole-journey tests on the built site: a failing journey stops the publish.
       - run: npx playwright install --with-deps chromium webkit

@@ -323,7 +323,7 @@ test('About and legal: the open-source notices are inside the app, and say what 
   await expect(r.page.locator('main')).toContainText('OpenStreetMap contributors');
   await r.page.getByRole('link', { name: 'Read the notices' }).click();
   const text = r.page.locator('.notices-text');
-  for (const name of ['preact', 'dexie', 'leaflet', '@fontsource-variable/archivo', 'SIL Open Font License', 'Apache License', 'Electron']) await expect(text).toContainText(name);
+  for (const name of ['preact', 'dexie', 'maplibre-gl', 'OpenFreeMap', '@fontsource-variable/archivo', 'SIL Open Font License', 'Apache License', 'Electron']) await expect(text).toContainText(name);
   await expect(text).not.toContainText('GNU GENERAL PUBLIC LICENSE');
   // Reading them asked nothing of the outside world.
   expect(r.outside.filter((u) => !/zooharris\.github\.io\/ride\/version\.json/.test(u))).toEqual([]);

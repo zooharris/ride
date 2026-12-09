@@ -47,15 +47,12 @@ export default defineConfig({
         // Help's pictures come in three versions (computer, iPhone, iPad): a browser keeps the ones it has shown, not all of them.
         globIgnores: ['help/**'],
         navigateFallback: '/ride/index.html',
-        // Map tiles already seen stay available offline for a month.
+        // The maps' tiles are not kept here (9 Dec 2026): the small map pictures are kept by the app itself, and the old
+        // map's store of tiles ("map-tiles") is cleared once by the app (src/map/pictures.ts).
         runtimeCaching: [{
           urlPattern: /\/help\/[a-z-]+\.webp$/,
           handler: 'CacheFirst',
           options: { cacheName: 'help-pictures', expiration: { maxEntries: 60, maxAgeSeconds: 90 * 24 * 3600 } },
-        }, {
-          urlPattern: /^https:\/\/tile\.openstreetmap\.org\//,
-          handler: 'CacheFirst',
-          options: { cacheName: 'map-tiles', expiration: { maxEntries: 1500, maxAgeSeconds: 30 * 24 * 3600 } },
         }],
       },
     }),

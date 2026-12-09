@@ -12,6 +12,14 @@ export interface NewsEntry { id: string; date: string; items: Array<{ title: str
 
 export const WHATS_NEW: NewsEntry[] = [
   {
+    id: '2026-12-09', date: '9 December 2026', items: [
+      { title: 'New maps', text: `The maps of your rides now come from OpenFreeMap and are drawn in the same vibrant style as ${BIKE_COMPUTER_NAME}: Day by day and Night by night. An activity's map names streets, landmarks and towns, shows every building, and names main roads from further out; the ride's line sits beneath the names and thins as you zoom out.`, help: 'map-data' },
+      { title: 'Small map pictures are drawn once and kept', text: 'The calendar\'s, the week\'s and the lists\' small maps are quiet versions, without names. Each is drawn once, a few at a time with those on screen first, and kept on this device, so a month opens as quickly as before and shows with no connection. Until a picture is ready, the ride\'s line shows on its own. The pictures of the old map are cleared once.' },
+      { title: 'With no connection', text: 'An activity\'s page shows the ride\'s line on a plain ground and says the map could not be reached. Nothing else on the page waits for the map.' },
+      { title: 'Map data in Help', text: 'Help has a new page, Map data, naming OpenStreetMap, OpenMapTiles and OpenFreeMap, and every map carries a credit you can read.', help: 'map-data' },
+    ],
+  },
+  {
     id: '2026-12-03b', date: '3 December 2026, evening', items: [
       { title: 'Deleting an activity travels', text: 'An activity you delete on one device now goes from your other devices kept in step, and stays gone: it is not taken in again from the folder or from a connected service. If a round would remove more than a few things from a device, it stops and asks first. Adding the activity\'s file again with Add files brings it back everywhere.' },
       { title: 'Fixed: deleted activities coming back through the folder', text: 'A device could hold the file of an activity that had since been deleted, and this morning\'s build put such files in the folder, so the activity returned on other devices. A device now puts only the files of activities it still has. To clear one that came back, delete it once, on any device.' },

@@ -1,5 +1,6 @@
 import { encodeFitActivity } from '../src/export/activityFiles';
 import type { Page, Route } from '@playwright/test';
+import { mapStandIn, rideRoute, type MapLedger } from './mapStandin';
 
 /**
  * A stand-in for Intervals.icu (13 Nov 2026), so journeys run with no real account and no network: every request to
@@ -45,7 +46,7 @@ function wellness(days: number): Array<Record<string, unknown>> {
   return Array.from({ length: days }, (_, i) => ({ id: day(-days + i + 1), hrv: 55 + ((i * 7) % 11), restingHR: 50 + (i % 4), sleepSecs: 7 * 3600 + (i % 5) * 600, weight: 74 }));
 }
 
-interface Rider { athlete: Record<string, unknown>; connections: Record<string, boolean>; activities: Array<Record<string, unknown>>; wellness: Array<Record<string, unknown>> }
+interface Rider { athlete: Record<string, unknown>; connections: Record<string, boolean>; activities: Array<Record<string, unknown>>; wellness: Array<Record<string, unknown>>; /** Rides recorded with GPS, through the made-up town of the map stand-in (9 Dec 2026). */ gps?: boolean }
 
 export function rider(kind: Exclude<RiderKind, 'new'>): Rider {
   if (kind === 'hr') {
@@ -108,15 +109,20 @@ function walkFile(a: Record<string, unknown>): Uint8Array {
 }
 
 /** What the stand-in has been sent, for checks. */
-export interface Ledger { events: Array<Record<string, unknown>>; requests: string[]; /** Activities a journey adds to what the stand-in answers with (an entry that arrives with no detail). */ extra?: Array<Record<string, unknown>> }
+export interface Ledger { events: Array<Record<string, unknown>>; requests: string[]; /** Activities a journey adds to what the stand-in answers with (an entry that arrives with no detail). */ extra?: Array<Record<string, unknown>>; /** What the map stand-in served, when it was asked for. */ maps?: MapLedger }
+
+/** Choices for a journey's stand-in (9 Dec 2026). `gps`: the rides are recorded with GPS. `maps`: the map service answers
+ *  (from the made-up town); without it every map request is refused, as with no connection. */
+export interface StandInOptions { gps?: boolean; maps?: boolean; /** A ride done this morning too, so Today shows a done ride. */ rideToday?: boolean }
 
 const json = (route: Route, body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
 /** Answer Intervals.icu from the rider; refuse everything else that leaves this machine. */
 /** `shared`: the same Intervals.icu account as another of the rider's devices (its calendar, with Antogo's saved copy). */
-export async function standIn(page: Page, kind: RiderKind, shared?: Ledger): Promise<Ledger> {
+export async function standIn(page: Page, kind: RiderKind, shared?: Ledger, opts: StandInOptions = {}): Promise<Ledger> {
   const ledger: Ledger = shared ?? { events: [], requests: [] };
-  const r = kind === 'new' ? undefined : rider(kind);
+  const r = kind === 'new' ? undefined : { ...rider(kind), gps: !!opts.gps };
+  if (r && opts.rideToday) r.activities.push({ ...r.activities.find((a) => a.name === 'Endurance'), id: 'i999', start_date_local: `${day(0)}T07:00:00`, name: 'Morning ride' });
   let nextId = 5000 + ledger.events.length * 100 + Math.floor(Math.random() * 90);
   // Registered first, so matched last: anything not served locally and not Intervals.icu is refused.
   // (The installed app serves its own pages from inside itself, at app://.)
@@ -166,6 +172,7 @@ export async function standIn(page: Page, kind: RiderKind, shared?: Ledger): Pro
       if (a && String(a.id).startsWith('iUP')) return json(route, { error: 'not yet processed' }, 404);
       // Stage 0 (22 Nov 2026): two activities come back with no detail, as Garmin's are expected to.
       if (a && (a.name === 'Lunch walk' || a.name === 'Evening walk')) return json(route, []);
+      if (a && r.gps && a.type === 'Ride') { const ll = rideRoute(String(a.id), Math.max(60, Number(a.moving_time ?? 600))); return json(route, [...streamsOf(a), { type: 'latlng', data: ll.lat, data2: ll.lng }]); }
       return json(route, a ? streamsOf(a) : []);
     }
     if (/\/intervals$/.test(path)) { const a = act(path); return json(route, { icu_intervals: a ? lapsOf(a) : [] }); }
@@ -180,6 +187,7 @@ export async function standIn(page: Page, kind: RiderKind, shared?: Ledger): Pro
     if (method !== 'GET') return json(route, {});
     return json(route, []);
   });
+  if (opts.maps) ledger.maps = await mapStandIn(page);
   return ledger;
 }
 

@@ -15,7 +15,7 @@ import type { WorkoutNow } from '../engine/workoutRun';
 import { hub, isNative } from '../hub';
 import type { Settings } from '../settings';
 import { Header } from './bits';
-import { BroughtLine, Chips, ListHead, SearchBox, SwipeRow, bringFiles } from './Lists';
+import { BroughtLine, Chips, ListHead, SearchBox, SwipeRow, addedWords, bringFiles } from './Lists';
 import { RoutePick } from './RoutePick';
 import { MapBlock, MapStill } from './MapBlock';
 import { PageView } from './PageView';
@@ -70,7 +70,7 @@ export function FolderCard() {
       <div class="cap"><span>Antogo folder</span><span>{hub.folderBusy ? 'Reading…' : sh ? `Read ${new Date(sh.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}` : ''}</span></div>
       <div class="strong">{s.folder}</div>
       {said ? <div class={said.ok ? 'mute' : 'note warn'}>{said.text}</div> : null}
-      {sh ? <div class="mute">{sh.coming.length ? `${sh.coming.length} planned ${sh.coming.length === 1 ? 'ride' : 'rides'} coming` : 'No bike rides planned from today on'}{sh.sent?.length ? ` · ${sh.sent.length} sent to Cockpit` : ''}</div> : null}
+      {sh ? <div class="mute">{sh.coming.length ? `${sh.coming.length} planned ${sh.coming.length === 1 ? 'ride' : 'rides'} coming` : 'No bike rides planned from today on'}{sh.sent?.length ? ` · ${sh.sent.length} sent to this phone` : ''}</div> : null}
       <label class="field"><span>This phone's name in Antogo</span><input type="text" maxLength={40} value={hub.deviceName()} onChange={(ev) => hub.setDeviceName((ev.target as HTMLInputElement).value)} /><small>How the Antogo app lists this phone among your devices.{s.deviceId ? ` In the folder it is ${s.deviceId}.` : ''}</small></label>
       {hub.ridesSaid ? <div class={hub.ridesSaid.ok ? 'mute' : 'note warn'}>{hub.ridesSaid.text}</div> : null}
       {hub.removalsAsked ? <div class="note warn"><div><b>{hub.removalsAsked.rides.length} rides recorded on this phone were deleted in Antogo.</b> Delete them here too?</div>
@@ -130,9 +130,9 @@ export function Workouts({ back, start, openId }: { back: () => void; start: () 
   const coming = hub.shared?.coming ?? [], sent = hub.shared?.sent ?? [], chosen = hub.workout;
   useEffect(() => { if (hub.brought?.kind === 'workout' && hub.brought.id && !hub.brought.fault && hub.brought.opened) setOpen(`file:${hub.brought.id}`); }, [hub.brought?.at]);
   const rows: Row[] = [
-    ...coming.map((c): Row => ({ key: `cal:${c.id}`, source: 'calendar', workout: c.workout, basis: c.basis, plannedId: c.id, cap: `${dayCap(c.date)} · Antogo calendar`, when: `planned for ${dayText(c.date).toLowerCase()} in Antogo`, date: c.date, done: c.status === 'completed', added: 0 })),
-    ...sent.map((x): Row => ({ key: `sent:${x.id}`, source: 'sent', workout: x.workout, basis: x.basis, sentId: x.id, cap: `Sent from Antogo · ${sentText(x.at).replace(/^Sent /, '')}`, when: 'sent from Antogo', added: Date.parse(x.at) || 0 })),
-    ...hub.fileWorkouts.map((f): Row => ({ key: `file:${f.id}`, source: 'file', workout: f.workout, basis: f.basis, fileId: f.id, ext: (/\.([a-z0-9]+)$/i.exec(f.fileName)?.[1] ?? '').toLowerCase(), cap: `From a file · .${(/\.([a-z0-9]+)$/i.exec(f.fileName)?.[1] ?? '').toLowerCase()}`, when: `from the file ${f.fileName}`, added: f.added })),
+    ...coming.map((c): Row => ({ key: `cal:${c.id}`, source: 'calendar', workout: c.workout, basis: c.basis, plannedId: c.id, cap: dayCap(c.date), when: `planned for ${dayText(c.date).toLowerCase()}`, date: c.date, done: c.status === 'completed', added: 0 })),
+    ...sent.map((x): Row => ({ key: `sent:${x.id}`, source: 'sent', workout: x.workout, basis: x.basis, sentId: x.id, cap: sentText(x.at), when: sentText(x.at).toLowerCase(), added: Date.parse(x.at) || 0 })),
+    ...hub.fileWorkouts.map((f): Row => ({ key: `file:${f.id}`, source: 'file', workout: f.workout, basis: f.basis, fileId: f.id, ext: (/\.([a-z0-9]+)$/i.exec(f.fileName)?.[1] ?? '').toLowerCase(), cap: addedWords(f.added), when: f.fileName, added: f.added })),
   ];
   const looked = rows.find((r) => r.key === open);
   if (looked) return <Preview workout={looked.workout} basis={looked.basis} plannedId={looked.plannedId} when={looked.when} back={() => setOpen(undefined)} start={start} />;
@@ -148,7 +148,7 @@ export function Workouts({ back, start, openId }: { back: () => void; start: () 
     <div class="screen scroll">
       <ListHead title="Workouts" back={back} add={(f) => void bringFiles(f)} />
       <SearchBox value={q} set={setQ} hint="Search workouts" />
-      <Chips filters={(hub.settings.folder ? [['all', 'All'], ['calendar', 'Calendar'], ['sent', 'Sent from Antogo'], ['files', 'Files']] : [['all', 'All'], ['files', 'Files']]) as Array<[WFilter, string]>} filter={filter} setFilter={setFilter} />
+      <Chips filters={(hub.settings.folder ? [['all', 'All'], ['calendar', 'Calendar'], ['sent', 'Sent'], ['files', 'Files']] : [['all', 'All'], ['files', 'Files']]) as Array<[WFilter, string]>} filter={filter} setFilter={setFilter} />
       <BroughtLine kinds={['workout', 'unknown']} />
       {chosen ? <div class="chosen-line"><span><b>For the next ride:</b> {chosen.workout.name}</span><button onClick={() => hub.useWorkout(undefined)}>Ride free</button></div> : null}
       {rows.length === 0 ? <div class="card"><div class="strong">No workouts yet</div><div class="mute">{hub.settings.folder ? "Antogo has no bike rides on the calendar from today on, and none has been sent to Antogo Cockpit. Plan one there, or use “Send to Antogo Cockpit” on a workout, and it appears here." + ' You can also add a workout file: .zwo, .erg, .mrc or .fit.' : 'Add a workout file: .zwo, .erg, .mrc or .fit. Open it on your phone and choose Antogo Cockpit, or tap Add.'}</div></div> : null}

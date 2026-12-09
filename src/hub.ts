@@ -37,6 +37,7 @@ import { readRoute } from './engine/route';
 import { readFitRoute } from './files/fitRoute';
 import { encodeFit } from './export/fit';
 import { nameOf, removalFor, removalMatches, rideFilePath } from './folderRides';
+import { HealthSaver } from './health';
 
 /** A light the app holds: whose it is (each kind is spoken to differently), the mode it is in, and the modes it has. */
 export interface LightState { kind: 'trek' | 'camera' | 'tail'; mode?: number; modes: LightMode[] }
@@ -865,11 +866,37 @@ export class Hub {
 
   // ── Rides to and from Antogo, through the folder ────────────────────────
 
-  /** Keep a finished ride on this phone, owed to Antogo, and put it in the folder if the folder can be reached. */
+  /** Keep a finished ride on this phone, owed to Antogo, and put it in the folder if the folder can be reached. With
+   *  "Save rides to Apple Health" on, it is written to Health too, once (src/health.ts). */
   async keepRide(r: RideRecord): Promise<void> {
     await saveRide({ ...r, toAntogo: true });
+    void this.health.saved(r.id).then((x) => { if (x !== 'skipped') this.tell(); });
     void this.sendRides();
   }
+  /** Changes to a kept ride, one after another, each made to the ride as it is then: the folder's mark and Health's
+   *  mark can arrive together and neither is lost. */
+  private patching: Promise<void> = Promise.resolve();
+  patchRide(id: string, p: Partial<RideRecord>): Promise<void> {
+    const next = this.patching.then(async () => { const now = await getRide(id); if (now) await saveRide({ ...now, ...p }); });
+    this.patching = next.catch(() => undefined);
+    return next;
+  }
+
+  // ── Apple Health (brief of 9 Dec, part 4) ────────────────────────────────
+
+  /** The switch and the writing. The ride's name in the Antogo folder goes with it, so Antogo can tell the two are one. */
+  readonly health = new HealthSaver(native, { get: (id) => getRide(id), patch: (id, p) => this.patchRide(id, p) }, () => !!this.settings.healthSave,
+    (r) => { try { return nameOf(encodeFit(r)); } catch { return undefined; } });
+  /** The rider turned "Save rides to Apple Health" on or off. On asks Apple's permission, if it has not been asked; a
+   *  refusal leaves the switch off, and the words for the rider are returned. Off stops future saves only. */
+  async setHealth(on: boolean): Promise<string | undefined> {
+    if (!on) { this.update({ healthSave: false }); return undefined; }
+    const r = await this.health.turnOn();
+    this.update({ healthSave: r.on });
+    return r.said;
+  }
+  /** Try again to write a ride that could not be added to Health. */
+  async retryHealth(id: string): Promise<void> { await this.health.saved(id); this.tell(); }
   /** Send an older ride (saved before rides went to Antogo by themselves) when the rider asks. */
   async sendToAntogo(id: string): Promise<void> {
     const r = await getRide(id);
@@ -904,8 +931,8 @@ export class Hub {
           if (!there.has(year)) there.set(year, new Set((await store.list(`rides/${year}`)).map((e) => e.name)));
           const bytes = encodeFit(now), name = nameOf(bytes);
           if (!there.get(year)!.has(name)) await store.writeBytes(rideFilePath(now.start, name), bytes);
-          // Kept as in the folder only if the rider has not deleted it meanwhile.
-          if (await getRide(r.id)) await saveRide({ ...now, toAntogo: false, folder: name });
+          // Kept as in the folder only if the rider has not deleted it meanwhile, and marked on the ride as it is now.
+          await this.patchRide(r.id, { toAntogo: false, folder: name });
           put++;
         }
         if (put) this.ridesSaid = { ok: true, text: `${put === 1 ? 'A ride was' : `${put} rides were`} put in your Antogo folder. Antogo takes ${put === 1 ? 'it' : 'them'} in on its next round.` };

@@ -340,6 +340,8 @@ export interface RideRecord {
   climbs?: import('./climb').ClimbResult[];
   /** The devices the ride used and what each provided (board 267), the iPhone last. Rides before 6 Dec have none. */
   devices?: Array<{ name: string; what: string }>;
+  /** How the ride stands with Apple Health (9 Dec): written there, or not added. Absent when it was never due. */
+  health?: import('../health').HealthMark;
 }
 
 export function summarise(rec: Recorder): RideSummary {

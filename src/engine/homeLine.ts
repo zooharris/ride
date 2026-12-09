@@ -23,12 +23,15 @@ export const HOME_LINE = {
   freshHours: 3,
 };
 
-const STANCE: Record<string, string> = {
-  'as planned': 'Antogo: ride as planned today.',
-  lighter: 'Antogo: go a little lighter today.',
-  easy: 'Antogo: keep it easy today.',
-  rest: 'Antogo: a rest day is the call today.',
+/** Antogo's call for the day, as the line says it. No line names the app it came from (Todd, 9 Dec). */
+export const STANCE: Record<string, string> = {
+  'as planned': 'Ride as planned today.',
+  lighter: 'Go a little lighter today.',
+  easy: 'Keep it easy today.',
+  rest: 'A rest day is the call today.',
 };
+/** Cockpit's own call, when its words would run past the line's limit. */
+export const COCKPIT_CALL_SHORT = 'Rest, or ride easy today.';
 
 export interface HomeLineInput {
   day: string;
@@ -55,9 +58,9 @@ function fromAntogo(i: HomeLineInput): string | undefined {
   if (!read) return undefined;
   const first = read.reasons?.find((r) => r && r.trim());
   if (first) {
-    // "Your HRV…" becomes "Antogo: your HRV…", but "HRV is low" keeps its capitals.
-    const lead = /^[A-Z][A-Z0-9]/.test(first.trim()) ? first.trim() : first.trim().charAt(0).toLowerCase() + first.trim().slice(1);
-    const line = `Antogo: ${clean(lead)}`;
+    // The reason stands as a sentence of its own: "sleep was short" becomes "Sleep was short.".
+    const lead = first.trim().charAt(0).toUpperCase() + first.trim().slice(1);
+    const line = clean(lead);
     const same = i.suggestionReason && clean(i.suggestionReason).toLowerCase() === clean(first).toLowerCase();
     if (line.length <= HOME_LINE.maxChars && !same) return line;
   }
@@ -66,7 +69,7 @@ function fromAntogo(i: HomeLineInput): string | undefined {
 
 function fromCockpit(i: HomeLineInput): string | undefined {
   if (!i.cockpitCall) return undefined;
-  return i.cockpitCall.length <= HOME_LINE.maxChars ? i.cockpitCall : 'Cockpit: rest, or ride easy today.';
+  return i.cockpitCall.length <= HOME_LINE.maxChars ? i.cockpitCall : COCKPIT_CALL_SHORT;
 }
 
 function fromForecast(i: HomeLineInput): string | undefined {

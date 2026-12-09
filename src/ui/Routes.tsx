@@ -11,7 +11,7 @@ import { heightAt, metres, type Climb, type Route } from '../engine/route';
 import { hub } from '../hub';
 import { deleteRoute, listRides, listRoutes } from '../store/db';
 import { Header } from './bits';
-import { BroughtLine, Chips, ListHead, SearchBox, SwipeRow, bringFiles, whenWords } from './Lists';
+import { BroughtLine, Chips, ListHead, SearchBox, SwipeRow, addedWords, bringFiles } from './Lists';
 import { makeMissingPictures } from './thumb';
 import { MapBlock, farText } from './MapBlock';
 
@@ -162,7 +162,7 @@ export function Routes({ back, ride, openId }: { back: () => void; ride?: () => 
             <div class="grow">
               <b class="row-title">{r.name}</b>
               <div class="row-nums"><span><em>{(r.length / k).toFixed(1)}</em> {unit}</span>{r.hasEle ? <span class="up"><em>{up(r.ascent, imperial).split(' ')[0]}</em> {imperial ? 'ft' : 'm'} up</span> : null}</div>
-              <div class="mute">{hub.route?.id === r.id ? <b class="in-use-word">For the next ride · </b> : null}Added {whenWords(r.added)}{r.from === 'folder' ? ' · from your Antogo folder' : r.from === 'file' ? ' · from a file' : ''}</div>
+              <div class="mute">{hub.route?.id === r.id ? <b class="in-use-word">For the next ride · </b> : null}{addedWords(r.added)}</div>
             </div>
           </div>
         </SwipeRow>

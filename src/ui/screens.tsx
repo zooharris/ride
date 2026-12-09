@@ -21,6 +21,7 @@ import { tinyLabel } from './Tile';
 import { FolderCard, WorkoutBars } from './Workouts';
 import { SAVER_LINE } from './RideMenus';
 import { THRESHOLDS } from '../engine/thresholds';
+import { MAP_SOURCES } from '../map/style';
 
 const useHub = () => { const [, redraw] = useState(0); useEffect(() => hub.subscribe(() => redraw((n) => n + 1)), []); };
 
@@ -97,19 +98,19 @@ export function Home({ go, look, recovered, onRecovered }: { go: Go; look: (l: L
   let shownReason: string | undefined;
   let cockpitCall: string | undefined;
   if (open.length) {
-    todayTile = <Swiper colour="#FFB877">{open.map((c, i) => <TodayCard cap={`Today · from Antogo${open.length > 1 ? ` · ${i + 1} of ${open.length}` : ''}`} title={c.workout.name} w={c.workout} by={by(c.basis)} onOpen={() => look({ workout: c.workout, basis: c.basis, plannedId: c.id, when: 'planned for today in Antogo' })} />)}</Swiper>;
+    todayTile = <Swiper colour="#FFB877">{open.map((c, i) => <TodayCard cap={`Today${open.length > 1 ? ` · ${i + 1} of ${open.length}` : ''}`} title={c.workout.name} w={c.workout} by={by(c.basis)} onOpen={() => look({ workout: c.workout, basis: c.basis, plannedId: c.id, when: 'planned for today' })} />)}</Swiper>;
   } else if (planned.length) {
     // The same card as any other, so the tile keeps its size (7 Dec).
     todayTile = <Swiper colour="#2EE6A6">{[<TodayCard cap="Today · done" title={planned[0].workout.name} w={planned[0].workout} by="✓" reason="Today’s ride is done." />]}</Swiper>;
   } else {
     const cards = suggestToday({ day, rides, near: sh?.near ?? [], dayReads: sh?.dayReads ?? [], onPhone: [...(sh?.sent ?? []), ...(sh?.coming ?? []).filter((c) => c.date > day)], ftp: s.ftp, hasFolder: !!s.folder });
     const colour = (c: SuggestCard) => (c.ifRide ? '#C77DFF' : c.who === 'antogo' ? '#6fd6ef' : c.who === 'phone' ? '#2EE6A6' : '#FFC53D');
-    const whoName = (c: SuggestCard) => (c.who === 'antogo' ? 'Antogo' : 'Cockpit');
-    const capOf = (c: SuggestCard) => (c.who === 'phone' ? 'On your phone · fits today' : c.ifRide ? `If you ride today · by ${whoName(c)}` : `Suggested today · by ${whoName(c)}${c.asOf ? ` · as of ${new Date(`${c.asOf}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long' })}` : ''}`);
+    // Captions say what the card is, never which app it came from (Todd, 9 Dec).
+    const capOf = (c: SuggestCard) => (c.who === 'phone' ? 'Also fits today' : c.ifRide ? 'If you ride today' : `Suggested today${c.asOf ? ` · as of ${new Date(`${c.asOf}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long' })}` : ''}`);
     shownReason = cards[0]?.reason;
     cockpitCall = cards[0]?.call;
     // The Today tile is what to ride (7 Dec): always a workout card, one fixed size, with one line of reason at most.
-    if (cards.length) todayTile = <Swiper colour={colour(cards[0])}>{cards.map((c) => <TodayCard cap={capOf(c)} title={c.title} w={c.workout} by={by(c.basis)} reason={c.reason} onOpen={c.workout ? () => look({ workout: c.workout!, basis: c.basis, brief: c.who !== 'phone', when: c.who === 'phone' ? 'on your phone' : `suggested by ${whoName(c)}` }) : undefined} />)}</Swiper>;
+    if (cards.length) todayTile = <Swiper colour={colour(cards[0])}>{cards.map((c) => <TodayCard cap={capOf(c)} title={c.title} w={c.workout} by={by(c.basis)} reason={c.reason} onOpen={c.workout ? () => look({ workout: c.workout!, basis: c.basis, brief: c.who !== 'phone', when: c.who === 'phone' ? 'fits today' : 'suggested for today' }) : undefined} />)}</Swiper>;
   }
 
   // The line under the greeting: Antogo's read of today, the plan, the forecast, then your own rides (homeLine).
@@ -500,8 +501,29 @@ function Switch({ name, sub, on, set }: { name: string; sub?: string; on: boolea
   );
 }
 
-export type Part = 'settings' | 'profile' | 'sound' | 'antogo';
-const PART_TITLE: Record<Part, string> = { settings: 'Settings', profile: 'My profile', sound: 'Sound', antogo: 'Antogo' };
+export type Part = 'settings' | 'profile' | 'sound' | 'antogo' | 'notices';
+const PART_TITLE: Record<Part, string> = { settings: 'Settings', profile: 'My profile', sound: 'Sound', antogo: 'Antogo', notices: 'Open-source notices' };
+
+/** What the "Save rides to Apple Health" switch says it does (Settings and Help). */
+export const HEALTH_LINE = 'Each ride you save, as a cycling workout. Nothing is read.';
+
+/**
+ * Open-source notices (brief of 9 Dec, part 2): the license of every open-source part shipped in the app, the map engine
+ * included, and the map's credits. The text is made at each build from what that build ships (scripts/noticesPlugin.ts)
+ * and packed in with the app, so reading it fetches nothing. Reached from Help and Settings; it scrolls.
+ */
+function Notices() {
+  const [text, setText] = useState<string | null>(null);
+  useEffect(() => {
+    void (async () => {
+      try { const r = await fetch('./notices.txt'); setText(r.ok ? await r.text() : ''); } catch { setText(''); }
+    })();
+  }, []);
+  return <>
+    <p class="help-p">Antogo Cockpit is built with open-source software, each part under its own license. These are the notices and licenses that come with them, and the credits for the map.</p>
+    <pre class="notices-text">{text == null ? 'Reading…' : text || 'The notices are made when the app is built, and this copy has none.'}</pre>
+  </>;
+}
 
 /**
  * Settings (board 191): one screen, no tabs; it scrolls only where the phone is too short for it. Units, pause when I stop, the look, the 3D map (7 Dec),
@@ -518,6 +540,10 @@ export function SettingsScreen({ back, setup, part = 'settings' }: { back: () =>
   const leave = sub && part === 'settings' ? () => setSub(undefined) : back;
   const wheel = hub.sensors().some((d) => d.connected && d.kinds.includes('speed'));
   const lookOn = (t: Theme | 'auto') => (t === 'auto' ? s.autoLook : !s.autoLook && s.theme === t);
+  // Apple Health (9 Dec): the switch asks Apple's permission as it is turned on; a refusal leaves it off, with one line.
+  const [healthSaid, setHealthSaid] = useState<string | undefined>();
+  const [healthAsking, setHealthAsking] = useState(false);
+  const setHealth = (on: boolean) => { if (healthAsking) return; setHealthAsking(true); setHealthSaid(undefined); void hub.setHealth(on).then((said) => setHealthSaid(said)).finally(() => setHealthAsking(false)); };
   if (shown === 'settings') {
     // The list scrolls inside its screen when it is taller than the phone (9 Dec: the Battery saver row made it so on
     // most phones), so every row keeps its full height rather than being squeezed.
@@ -530,10 +556,13 @@ export function SettingsScreen({ back, setup, part = 'settings' }: { back: () =>
         <Switch name="3D map" sub="Tilts the map toward the road ahead while you ride" on={!!s.map3d} set={(v) => hub.update({ map3d: v })} />
         <Switch name="Lap and Pause buttons" sub="On every ride page, beside the page dots" on={s.lapPauseButtons !== false} set={(v) => hub.update({ lapPauseButtons: v })} />
         <Switch name="Battery saver" sub={SAVER_LINE} on={s.saver === 'on'} set={(v) => hub.setSaver(v)} />
+        <Switch name="Save rides to Apple Health" sub={HEALTH_LINE} on={!!s.healthSave} set={setHealth} />
+        {healthSaid ? <p class="note warn st-note" role="status">{healthSaid}</p> : null}
         <button class="st-row" onClick={() => setSub('sound')}><b class="grow">Sound</b><span class="st-val">{s.soundOff ? 'All off' : 'Voice and tones'} ›</span></button>
         <button class="st-row" onClick={() => setSub('antogo')}><b class="grow">Antogo</b><span class="st-val">{s.folder ? 'Folder connected' : 'Not connected'} ›</span></button>
         {wheel ? <div class="st-row col"><b>Wheel</b>{num('Wheel circumference', s.wheelMm, 'mm', (v) => hub.update({ wheelMm: Math.round(v) }), 1000, 2600, 'A 700 × 25c road tire is about 2105 mm; 700 × 28c about 2136.')}</div> : null}
         {s.numbers === 'cycling' ? <p class="mute">Units come from Antogo while your numbers do.</p> : null}
+        <button class="st-row" onClick={() => setSub('notices')}><b class="grow">Open-source notices</b><span class="st-val">›</span></button>
       </div>
     );
   }
@@ -542,7 +571,7 @@ export function SettingsScreen({ back, setup, part = 'settings' }: { back: () =>
       <Header title={PART_TITLE[shown]} onBack={leave} />
       {shown === 'profile' ? <>
         {s.folder ? <div class="seg">{(['cycling', 'hand'] as const).map((v) => <button class={s.numbers === v ? 'on' : ''} onClick={() => hub.useNumbers(v)}>{v === 'cycling' ? 'From Antogo' : 'Set here'}</button>)}</div> : null}
-        {s.numbers === 'cycling' ? <div class="card"><div class="cap"><span>From Antogo</span></div><div class="mute">FTP {s.ftp} W · maximum heart rate {s.maxHr} bpm · weight {(lb ? s.weightKg * 2.20462 : s.weightKg).toFixed(1)} {lb ? 'lb' : 'kg'}{s.age ? ` · age ${s.age}` : ''}. Your zones are the ones Antogo uses. Change them in the Antogo app, or choose "Set here" to use numbers of your own on this phone.</div></div> : <>
+        {s.numbers === 'cycling' ? <div class="card"><div class="mute">FTP {s.ftp} W · maximum heart rate {s.maxHr} bpm · weight {(lb ? s.weightKg * 2.20462 : s.weightKg).toFixed(1)} {lb ? 'lb' : 'kg'}{s.age ? ` · age ${s.age}` : ''}. Your zones are the ones Antogo uses. Change them in the Antogo app, or choose "Set here" to use numbers of your own on this phone.</div></div> : <>
           {num('FTP', s.ftp, 'W', (v) => hub.update({ ftp: Math.round(v) }), 50, 600, 'Sets your power zones and their colors.')}
           {num('Maximum heart rate', s.maxHr, 'bpm', (v) => hub.update({ maxHr: Math.round(v) }), 100, 230, 'Sets your heart-rate zones.')}
           {num('Threshold heart rate', s.lthr, 'bpm', (v) => hub.update({ lthr: Math.round(v) }), 80, 220, 'Sets your seven heart-rate zones. If you do not know it, nine tenths of your maximum is a fair start.')}
@@ -560,6 +589,7 @@ export function SettingsScreen({ back, setup, part = 'settings' }: { back: () =>
         <Switch name="Radar voice" sub={'"Car behind, six seconds"'} on={!!s.radarVoice} set={(v) => hub.update({ radarVoice: v })} />
         <Switch name="Rain called" sub="Once, when rain is near" on={s.rainAlert !== false} set={(v) => hub.update({ rainAlert: v })} />
       </> : null}
+      {shown === 'notices' ? <Notices /> : null}
       {shown === 'antogo' ? <>
         <FolderCard />
         {s.folder ? (
@@ -710,10 +740,23 @@ const HELP: Array<[string, string, string[]]> = [
     'Activities on Home lists your rides. Tap one for its map, numbers and laps, to share the file, or to send it to Antogo.',
     'If the app closed during a ride, Home offers to save what was recorded.',
   ]],
+  ['Apple Health', 'Saving your rides to Health', [
+    'Cockpit can save each ride you save to Apple Health, as a cycling workout. It is off until you turn on "Save rides to Apple Health" in Settings; the iPhone then asks your permission.',
+    'What is saved: the ride\'s start and end, its pauses, distance, heart rate, energy when you rode with power, and the route when the phone had GPS. Cockpit reads nothing from Health.',
+    'A practice ride and a discarded ride are never saved to Health, and a ride is saved there once. If a ride could not be added, its page says so and offers to try again.',
+    'Turn it off in Settings at any time. Rides already in Health stay there; remove them in the Health app if you want them gone.',
+    'If you did not allow it when asked: in the iPhone\'s Settings, open Health (under Apps on recent versions of iOS), then Data Access & Devices, then Antogo Cockpit, and turn on Workouts. Then turn the switch on again.',
+  ]],
   ['Working with Antogo', 'Your plan, your numbers, your rides', [
     'Antogo is the training app that goes with Cockpit. Both can share one folder in iCloud Drive or another cloud drive.',
     'With the folder chosen (Settings, then Antogo), your FTP, zones and weight come from Antogo, your planned rides appear on Home, and each ride you finish goes back to Antogo by itself.',
     'Cockpit works fully on its own without Antogo. Using Cockpit never uses Antogo\'s AI.',
+  ]],
+  ['Map data', 'Where the maps come from', [
+    'The maps are made from OpenStreetMap, the map of the world built by its contributors. Map data © OpenStreetMap contributors, available under the Open Database License: openstreetmap.org/copyright',
+    'The map tiles follow the OpenMapTiles schema, © OpenMapTiles (openmaptiles.org), and are served by OpenFreeMap (openfreemap.org).',
+    'Every map shows a short credit in its corner. The small map pictures in the lists are credited here.',
+    'The licenses of the open-source software in Cockpit are in Open-source notices, at the foot of Help and of Settings.',
   ]],
   ['About', 'This app', [
     'Antogo Cockpit: the bike computer engineered to elevate your ride.',
@@ -721,15 +764,28 @@ const HELP: Array<[string, string, string[]]> = [
   ]],
 ];
 
+/** The map's sources, written as plain addresses in Help, open in the browser. */
+const LINKS: Record<string, string> = { 'openstreetmap.org/copyright': MAP_SOURCES.osmCopyright, 'openmaptiles.org': MAP_SOURCES.openMapTiles, 'openfreemap.org': MAP_SOURCES.openFreeMap };
+const linked = (line: string) => line.split(/(openstreetmap\.org\/copyright|openmaptiles\.org|openfreemap\.org)/).map((part) => (LINKS[part] ? <a href={LINKS[part]} target="_blank" rel="noopener">{part}</a> : part));
+
 export function Help({ back }: { back: () => void }) {
   const [open, setOpen] = useState<number | undefined>();
+  const [notices, setNotices] = useState(false);
   const HELP = helpFor(!!hub.settings.folder);
   const t = open != null ? HELP[open] : undefined;
+  if (notices) {
+    return (
+      <div class="screen scroll still">
+        <Header title="Open-source notices" onBack={() => setNotices(false)} />
+        <Notices />
+      </div>
+    );
+  }
   if (t) {
     return (
       <div class="screen scroll still">
         <Header title={t[0]} onBack={() => setOpen(undefined)} />
-        {t[2].map((l) => <p class="help-p">{l}</p>)}
+        {t[2].map((l) => <p class="help-p">{linked(l)}</p>)}
         {open! + 1 < HELP.length ? <button class="mn-row" onClick={() => setOpen(open! + 1)}><span><b>Next: {HELP[open! + 1][0]}</b><small>{HELP[open! + 1][1]}</small></span><em aria-hidden="true">›</em></button> : null}
       </div>
     );
@@ -738,6 +794,7 @@ export function Help({ back }: { back: () => void }) {
     <div class="screen scroll still">
       <Header title="Help" onBack={back} />
       {HELP.map(([title, sub], i) => <button class="mn-row" onClick={() => setOpen(i)}><span><b>{title}</b><small>{sub}</small></span><em aria-hidden="true">›</em></button>)}
+      <button class="mn-row" onClick={() => setNotices(true)}><span><b>Open-source notices</b><small>The licenses of the software in Cockpit</small></span><em aria-hidden="true">›</em></button>
     </div>
   );
 }

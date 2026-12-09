@@ -201,7 +201,8 @@ export function Tile({ id, look, finish, live, settings, recent, across = 1 }: {
   return (
     <div class={`tile fin-${fin}${fill ? ' filled' : ''}${compact ? ' compact' : ''}${powerZoned ? ' striped' : ''}${unitLine ? '' : ' no-unit'}${trace ? ' traced' : ''}`} style={{ '--z': accent }}>
       {trace}
-      <div class="tl"><span class="tcap">{compact ? null : <GroupIcon family={f.family} size={19} />}{label}</span>{chip}</div>
+      {/* The unit's second home (9 Dec): beside the caption, shown only on a field squeezed by a strip (styles.css). */}
+      <div class="tl"><span class="tcap">{compact ? null : <GroupIcon family={f.family} size={19} />}{label}</span>{unitLine ? <span class="tu-in">{unit === 'W' ? 'watts' : unit}</span> : null}{chip}</div>
       {unitLine ? <div class="tunit">{unit === 'W' ? 'watts' : unit}</div> : null}
       {body}
     </div>

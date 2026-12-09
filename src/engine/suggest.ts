@@ -118,13 +118,13 @@ export function suggestToday(inp: SuggestInput): SuggestCard[] {
     if (restful) return cards('antogo', 'recovery', SUGGEST.minMinutes, 'Recovery spin', undefined, undefined, { ifRide: true });
     // "Lighter" with no session (for example, the planned ride was taken off the calendar after Antogo judged the day):
     // Cockpit's ride keeps to Antogo's call, steady and shorter than usual, never hard work.
-    if (read.stance === 'lighter') return cards('cockpit', 'endurance', Math.max(SUGGEST.minMinutes, Math.round(usual * SUGGEST.shortShare)), undefined, 'Antogo says lighter today: steady and shorter than usual.');
+    if (read.stance === 'lighter') return cards('cockpit', 'endurance', Math.max(SUGGEST.minMinutes, Math.round(usual * SUGGEST.shortShare)), undefined, 'Lighter today: steady and shorter than usual.');
   }
 
   // 2. Cockpit's own read. Nothing to go on: a plain hour of endurance, said as much.
   if (!recent.length && !inp.near.length) {
     const asOf = inp.dayReads.filter((r) => r.date < day && r.phase).sort((a, b) => b.date.localeCompare(a.date))[0];
-    return cards('cockpit', 'endurance', SUGGEST.defaultMinutes, 'Endurance, one hour', asOf?.phase ? `Cockpit has little to go on yet. As of ${weekday(asOf.date)}, Antogo had you in a ${asOf.phase} phase.` : 'Cockpit has little to go on yet.', asOf?.phase ? asOf.date : undefined);
+    return cards('cockpit', 'endurance', SUGGEST.defaultMinutes, 'Endurance, one hour', asOf?.phase ? `Few rides to go on yet. As of ${weekday(asOf.date)}, you were in a ${asOf.phase} phase.` : 'Few rides to go on yet.', asOf?.phase ? asOf.date : undefined);
   }
   // Antogo's read of today, where it has one, is the judgment of the day: Cockpit's own call for rest gives way to it.
   const antogoJudged = !!read?.stance;
@@ -135,7 +135,7 @@ export function suggestToday(inp: SuggestInput): SuggestCard[] {
   }
   const running = Array.from({ length: SUGGEST.runningDays }, (_, i) => shift(day, -1 - i)).every(rodeOn);
   if (!antogoJudged && (hardOn(yesterday) || running)) {
-    const call = hardOn(yesterday) ? 'Cockpit: yesterday was hard. Rest, or ride easy.' : `Cockpit: ${SUGGEST.runningDays} days running. Rest, or ride easy.`;
+    const call = hardOn(yesterday) ? 'Yesterday was hard. Rest, or ride easy.' : `${SUGGEST.runningDays} days running. Rest, or ride easy.`;
     return cards('cockpit', 'recovery', SUGGEST.minMinutes, 'Recovery spin', undefined, undefined, { ifRide: true, call });
   }
   const rested = Array.from({ length: SUGGEST.restedDays }, (_, i) => shift(day, -1 - i)).every((d) => !rodeOn(d));

@@ -102,7 +102,7 @@ describe('sunrise and sunset', () => {
   });
 });
 
-import { SMALLEST_PAGE_PX, fitsSmallest, pageMinPx } from './ui/layout';
+import { OVER_PAGES_PX, ROW_GAP_PX, SMALLEST_PAGE_PX, SQUEEZE, fitsSmallest, pageMinPx, roomWith, rowMinCss, rowMinPx, rowsOf, squeezedRows, type OverPages } from './ui/layout';
 
 describe('the ride screens fit the smallest iPhone', () => {
   it('every layout, every template and every built-in page fits without scrolling or small text', () => {
@@ -113,6 +113,54 @@ describe('the ride screens fit the smallest iPhone', () => {
     ];
     for (const [name, blocks] of shapes) expect([name, pageMinPx(blocks as never) <= SMALLEST_PAGE_PX]).toEqual([name, true]);
     expect(fitsSmallest([])).toBe(true);
+  });
+
+  // Brief of 9 Dec, part 1: an alert strip on the SE and 13 mini cut off the busiest page's bottom row.
+  it('every page fits with an alert strip, a car behind, or "Clear behind" and an alert, with the workout line or the turn line too', () => {
+    const shapes = [
+      ...LAYOUTS.map((l) => [l.name, l.places.map(([kind, size], i) => ({ id: `${i}`, kind, size }))] as const),
+      ...TEMPLATES.map((t) => [t.name, t.make()] as const),
+      ...defaults().pages.map((p) => [p.name, p.blocks] as const),
+    ];
+    const strips: OverPages[][] = [[], ['alert'], ['carBehind'], ['clearBehind', 'alert']];
+    const steady: OverPages[][] = [[], ['workoutLine'], ['turnLine']];
+    // The floor itself leaves room for a caption and a number of the least size, with the squeezed padding.
+    expect(SQUEEZE.rowFloorPx).toBeGreaterThanOrEqual(SQUEEZE.paddingPx + SQUEEZE.captionPx + SQUEEZE.numberFloorPx);
+    for (const [name, blocks] of shapes) {
+      const rows = rowsOf(blocks as never);
+      for (const over of strips.flatMap((a) => steady.map((b) => [...b, ...a]))) {
+        const room = roomWith(over);
+        const least = squeezedRows(blocks as never, room);
+        const used = least.reduce((n, h) => n + h, 0) + ROW_GAP_PX * Math.max(0, rows.length - 1);
+        // Nothing is pushed off the screen: the rows' least heights and their gaps fit the room left.
+        expect([name, over.join('+'), used <= room + 0.01]).toEqual([name, over.join('+'), true]);
+        // And every row of fields keeps a caption and a readable number.
+        rows.forEach((r, i) => { if (r.some((b) => b.kind === 'field')) expect([name, over.join('+'), i, least[i] >= SQUEEZE.rowFloorPx]).toEqual([name, over.join('+'), i, true]); });
+        // The hero row stays the tallest row of fields, so the main number stays the largest.
+        const hero = rows.findIndex((r) => r.some((b) => b.kind === 'field' && (b.size === 'XL' || b.size === 'FULL')));
+        if (hero >= 0) rows.forEach((r, i) => { if (r.some((b) => b.kind === 'field')) expect([name, over.join('+'), i, least[hero] >= least[i] - 0.01]).toEqual([name, over.join('+'), i, true]); });
+      }
+      // With nothing over the pages, no row gives up any height.
+      expect(squeezedRows(blocks as never, SMALLEST_PAGE_PX)).toEqual(rows.map((r) => rowMinPx(r)));
+    }
+    // The alert strip and the car's band are counted at their measured heights.
+    expect(roomWith(['alert'])).toBe(SMALLEST_PAGE_PX - OVER_PAGES_PX.alert - ROW_GAP_PX);
+  });
+
+  it('the CSS that sets a row\'s least height is the same rule as the fit check', () => {
+    // CSS's min(), max() and calc(), for the forms rowMinCss writes, with 100cqh standing for the page's height.
+    const evalCss = (css: string, page: number): number => {
+      const e = css.replace(/100cqh/g, `${page}`).replace(/px/g, '').replace(/calc\(/g, '(').replace(/min\(/g, 'Math.min(').replace(/max\(/g, 'Math.max(');
+      expect(e).toMatch(/^[\d.\s()+\-*,Mathminax]+$/);
+      return Function(`return ${e}`)() as number;
+    };
+    for (const t of TEMPLATES) {
+      const page = t.make(), rows = rowsOf(page);
+      for (const over of [[], ['alert'], ['clearBehind', 'alert'], ['turnLine', 'clearBehind', 'alert']] as OverPages[][]) {
+        const room = roomWith(over), least = squeezedRows(page, room);
+        rows.forEach((row, i) => expect([t.name, i, evalCss(rowMinCss(row, page), room)]).toEqual([t.name, i, expect.closeTo(least[i], 2)]));
+      }
+    }
   });
 });
 

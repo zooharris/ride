@@ -7,6 +7,7 @@ import UniformTypeIdentifiers
 import WeatherKit
 import MediaPlayer
 import AVFoundation
+import HealthKit
 
 /*
  Antogo Cockpit for iPhone (2 Dec 2026). The pages are packed inside the app and run in Apple's own web engine. This file
@@ -23,6 +24,7 @@ import AVFoundation
  - riding: a ride is on (keep the screen awake, keep position in the background) or over.
  - share: hands a ride file to the system's share and save sheet.
  - device: the phone's battery.
+ - health…: saving a ride to Apple Health as a cycling workout, only when the rider has turned that on (RideHealth).
  */
 
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
@@ -149,7 +151,16 @@ public class RideNativePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "musicVolume", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "musicPlaylists", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "musicPlay", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "healthState", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "healthAllow", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "healthSave", returnType: CAPPluginReturnPromise),
     ]
+
+    // Apple Health (9 Dec): write only. Apple's prompt is shown only from healthAllow, which the pages call only when the
+    // rider turns "Save rides to Apple Health" on.
+    @objc func healthState(_ call: CAPPluginCall) { RideHealth.shared.state(call) }
+    @objc func healthAllow(_ call: CAPPluginCall) { onMain { RideHealth.shared.allow(call) } }
+    @objc func healthSave(_ call: CAPPluginCall) { RideHealth.shared.save(call) }
 
     // Apple Music (4 Dec, build 5): what is playing in the Music app, the controls, the volume, and playlists.
     @objc func musicState(_ call: CAPPluginCall) { onMain { RideMusic.shared.state(call) } }
@@ -1176,5 +1187,192 @@ final class RideMusic {
         player.setQueue(with: MPMediaItemCollection(items: items))
         player.play()
         call.resolve()
+    }
+}
+
+// MARK: - Apple Health (9 Dec 2026, brief part 4)
+
+/// One ride as the pages send it (src/health.ts, HealthRide). Times are milliseconds since 1970.
+struct HealthRide: Decodable {
+    let id: String
+    let start: Double
+    let end: Double
+    let distanceM: Double
+    let energyKcal: Double?
+    /// [time, beats a minute]
+    let hr: [[Double]]
+    /// [from, to, metres]
+    let dist: [[Double]]
+    /// [time, latitude, longitude, height or null]
+    let route: [[Double?]]
+    /// [from, to]
+    let pauses: [[Double]]
+    /// The ride's file name in the Antogo folder.
+    let file: String?
+}
+
+enum RideHealthError: LocalizedError {
+    case refused
+    var errorDescription: String? { return "Apple Health did not take the ride." }
+}
+
+/*
+ Saving a ride to Apple Health. Cockpit asks to write a cycling workout, its distance, its energy, heart rate and the
+ route, and asks to read nothing. Each workout carries the ride's id as Apple's external id and as "AntogoRideId", the
+ name of its file in the Antogo folder as "AntogoRideFile", and "AntogoRecordedBy", so Antogo can tell a ride in Health
+ from a second copy of it. A ride is written once: the pages mark it when it is written, and this side also looks for a
+ workout with the same id first (it can see the workouts Cockpit itself wrote).
+ */
+final class RideHealth {
+    static let shared = RideHealth()
+    private let store = HKHealthStore()
+
+    /// Everything Cockpit may write. Nothing is asked to be read.
+    private var writeTypes: Set<HKSampleType> {
+        var types: Set<HKSampleType> = [HKObjectType.workoutType(), HKSeriesType.workoutRoute()]
+        for id in [HKQuantityTypeIdentifier.distanceCycling, .heartRate, .activeEnergyBurned] {
+            if let t = HKObjectType.quantityType(forIdentifier: id) { types.insert(t) }
+        }
+        return types
+    }
+
+    private func word(_ s: HKAuthorizationStatus) -> String {
+        switch s {
+        case .sharingAuthorized: return "allowed"
+        case .sharingDenied: return "denied"
+        default: return "notAsked"
+        }
+    }
+    private func allowed(_ t: HKObjectType) -> Bool { return store.authorizationStatus(for: t) == .sharingAuthorized }
+
+    /// Whether workouts may be written now. Never shows Apple's prompt.
+    func state(_ call: CAPPluginCall) {
+        guard HKHealthStore.isHealthDataAvailable() else { call.resolve(["allowed": "unavailable"]); return }
+        call.resolve(["allowed": word(store.authorizationStatus(for: HKObjectType.workoutType()))])
+    }
+
+    /// Apple's prompt, if the rider has not been asked; then whether workouts may be written.
+    func allow(_ call: CAPPluginCall) {
+        guard HKHealthStore.isHealthDataAvailable() else { call.resolve(["allowed": "unavailable"]); return }
+        store.requestAuthorization(toShare: writeTypes, read: nil) { _, _ in
+            DispatchQueue.main.async { call.resolve(["allowed": self.word(self.store.authorizationStatus(for: HKObjectType.workoutType()))]) }
+        }
+    }
+
+    /// Writes one ride. Resolves with saved true or false (and why); never leaves a half-made workout behind.
+    func save(_ call: CAPPluginCall) {
+        guard HKHealthStore.isHealthDataAvailable() else { call.resolve(["saved": false, "why": "unavailable"]); return }
+        guard let text = call.getString("ride"), let data = text.data(using: .utf8), let ride = try? JSONDecoder().decode(HealthRide.self, from: data) else {
+            call.resolve(["saved": false, "why": "The ride could not be read."])
+            return
+        }
+        guard allowed(HKObjectType.workoutType()) else { call.resolve(["saved": false, "why": "notAllowed"]); return }
+        Task {
+            if let uuid = await self.already(ride.id) { call.resolve(["saved": true, "already": true, "uuid": uuid]); return }
+            do {
+                let uuid = try await self.write(ride)
+                call.resolve(["saved": true, "uuid": uuid])
+            } catch {
+                call.resolve(["saved": false, "why": error.localizedDescription])
+            }
+        }
+    }
+
+    /// A workout Cockpit already wrote for this ride, if Health shows it.
+    private func already(_ id: String) async -> String? {
+        return await withCheckedContinuation { (done: CheckedContinuation<String?, Never>) in
+            let match = HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeyExternalUUID, allowedValues: [id])
+            let q = HKSampleQuery(sampleType: HKObjectType.workoutType(), predicate: match, limit: 1, sortDescriptors: nil) { _, samples, _ in
+                done.resume(returning: samples?.first?.uuid.uuidString)
+            }
+            self.store.execute(q)
+        }
+    }
+
+    /// One step of HealthKit's own, waited for.
+    private func step(_ work: @escaping (@escaping (Bool, Error?) -> Void) -> Void) async throws {
+        try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, Error>) in
+            work { ok, error in
+                if let error = error { done.resume(throwing: error) } else if !ok { done.resume(throwing: RideHealthError.refused) } else { done.resume() }
+            }
+        }
+    }
+
+    private func write(_ ride: HealthRide) async throws -> String {
+        let date = { (ms: Double) -> Date in Date(timeIntervalSince1970: ms / 1000) }
+        let start = date(ride.start), end = date(max(ride.end, ride.start + 1000))
+        let device = HKDevice.local()
+        let config = HKWorkoutConfiguration()
+        config.activityType = .cycling
+        config.locationType = ride.route.isEmpty ? .unknown : .outdoor
+        let builder = HKWorkoutBuilder(healthStore: store, configuration: config, device: device)
+        do {
+            try await step { builder.beginCollection(withStart: start, completion: $0) }
+            var samples: [HKSample] = []
+            if let t = HKObjectType.quantityType(forIdentifier: .distanceCycling), allowed(t) {
+                for p in ride.dist where p.count >= 3 && p[2] > 0 && p[1] > p[0] {
+                    samples.append(HKQuantitySample(type: t, quantity: HKQuantity(unit: .meter(), doubleValue: p[2]), start: date(p[0]), end: date(p[1]), device: device, metadata: nil))
+                }
+            }
+            if let t = HKObjectType.quantityType(forIdentifier: .heartRate), allowed(t) {
+                let bpm = HKUnit.count().unitDivided(by: .minute())
+                for p in ride.hr where p.count >= 2 && p[1] > 0 {
+                    samples.append(HKQuantitySample(type: t, quantity: HKQuantity(unit: bpm, doubleValue: p[1]), start: date(p[0]), end: date(p[0]), device: device, metadata: nil))
+                }
+            }
+            if let kcal = ride.energyKcal, kcal > 0, let t = HKObjectType.quantityType(forIdentifier: .activeEnergyBurned), allowed(t) {
+                samples.append(HKQuantitySample(type: t, quantity: HKQuantity(unit: .kilocalorie(), doubleValue: kcal), start: start, end: end, device: device, metadata: nil))
+            }
+            var i = 0
+            while i < samples.count {
+                let part = Array(samples[i..<min(samples.count, i + 500)])
+                try await step { builder.add(part, completion: $0) }
+                i += 500
+            }
+            // Pauses and stops: a pause and a resume each, in order, never overlapping (src/health.ts merges them).
+            var events: [HKWorkoutEvent] = []
+            for p in ride.pauses where p.count >= 2 && p[1] > p[0] {
+                events.append(HKWorkoutEvent(type: .pause, dateInterval: DateInterval(start: date(p[0]), duration: 0), metadata: nil))
+                events.append(HKWorkoutEvent(type: .resume, dateInterval: DateInterval(start: date(p[1]), duration: 0), metadata: nil))
+            }
+            if !events.isEmpty { try await step { builder.addWorkoutEvents(events, completion: $0) } }
+            var meta: [String: Any] = [HKMetadataKeyExternalUUID: ride.id, "AntogoRideId": ride.id, "AntogoRecordedBy": "Antogo Cockpit"]
+            if let f = ride.file { meta["AntogoRideFile"] = f }
+            try await step { builder.addMetadata(meta, completion: $0) }
+            try await step { builder.endCollection(withEnd: end, completion: $0) }
+        } catch {
+            builder.discardWorkout()
+            throw error
+        }
+        let workout: HKWorkout = try await withCheckedThrowingContinuation { (done: CheckedContinuation<HKWorkout, Error>) in
+            builder.finishWorkout { w, error in
+                if let w = w { done.resume(returning: w) } else { done.resume(throwing: error ?? RideHealthError.refused) }
+            }
+        }
+        // The route, joined to the workout. If it cannot be saved, the workout stays without it.
+        if !ride.route.isEmpty && allowed(HKSeriesType.workoutRoute()) {
+            let route = HKWorkoutRouteBuilder(healthStore: store, device: device)
+            let points: [CLLocation] = ride.route.compactMap { p -> CLLocation? in
+                guard p.count >= 3, let t = p[0], let la = p[1], let lo = p[2] else { return nil }
+                let alt: Double? = p.count > 3 ? p[3] : nil
+                return CLLocation(coordinate: CLLocationCoordinate2D(latitude: la, longitude: lo), altitude: alt ?? 0, horizontalAccuracy: 5, verticalAccuracy: alt == nil ? -1 : 10, timestamp: date(t))
+            }
+            do {
+                var k = 0
+                while k < points.count {
+                    let part = Array(points[k..<min(points.count, k + 1000)])
+                    try await step { route.insertRouteData(part, completion: $0) }
+                    k += 1000
+                }
+                let _: HKWorkoutRoute = try await withCheckedThrowingContinuation { (done: CheckedContinuation<HKWorkoutRoute, Error>) in
+                    route.finishRoute(with: workout, metadata: nil) { r, error in
+                        if let r = r { done.resume(returning: r) } else { done.resume(throwing: error ?? RideHealthError.refused) }
+                    }
+                }
+            } catch {
+                route.discard()
+            }
+        }
+        return workout.uuid.uuidString
     }
 }

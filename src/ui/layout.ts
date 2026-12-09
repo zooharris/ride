@@ -52,6 +52,52 @@ export const rowMinPx = (row: Block[]) => Math.max(...row.map((b) => (b.kind ===
 export const pageMinPx = (blocks: Block[]) => { const rows = rowsOf(blocks); return rows.reduce((n, r) => n + rowMinPx(r), 0) + ROW_GAP_PX * Math.max(0, rows.length - 1); };
 export const fitsSmallest = (blocks: Block[]) => pageMinPx(blocks) <= SMALLEST_PAGE_PX;
 
+/**
+ * Strips and bands over the pages (brief of 9 Dec, part 1). An alert strip, a car behind, the workout's line and the
+ * turn line each take their height from the pages, with the gap above them; they never push a row off the screen.
+ * Heights in points, measured on the smallest iPhone: the alert strip (one row, an offer included), the car-behind band
+ * (with its fuse; "Clear behind" is the shorter one), the workout's line on the other pages, and the turn line.
+ */
+export const OVER_PAGES_PX = { alert: 54, carBehind: 100, clearBehind: 56, workoutLine: 48, turnLine: 56 } as const;
+export type OverPages = keyof typeof OVER_PAGES_PX;
+/** What the rows have when strips take their room. */
+export const roomWith = (over: OverPages[], page = SMALLEST_PAGE_PX) => page - over.reduce((n, k) => n + OVER_PAGES_PX[k] + ROW_GAP_PX, 0);
+/**
+ * While a strip shows, the rows give up height, so every row stays in view and the rows return to full size as the strip
+ * goes. The small rows give most of it: on a squeezed field the unit moves up beside the caption and the padding narrows
+ * (styles.css, "squeezed"), so their numbers keep their size; a hero row (an XL or full-height field) gives heroGive of its
+ * fair part, so the main number stays the largest. No small row goes below rowFloorPx (a 15-point caption and a number of
+ * numberFloorPx, with that padding): once they are all there, the hero rows give the rest.
+ */
+export const SQUEEZE = { rowFloorPx: 64, numberFloorPx: 28, captionPx: 19, paddingPx: 15, heroGive: 0.4 } as const;
+const isHero = (row: Block[]) => row.some((b) => b.kind === 'field' && (b.size === 'XL' || b.size === 'FULL'));
+/** How a page's rows give up height: each row's own least, its part of what is lacking (the parts add up to 1), and,
+ *  for a hero row, its part of what the small rows cannot give once they are at the floor. */
+function giving(blocks: Block[]) {
+  const rows = rowsOf(blocks), own = rows.map(rowMinPx), hero = rows.map(isHero);
+  const slack = own.map((h) => Math.max(0, h - SQUEEZE.rowFloorPx));
+  const w = slack.map((x, i) => x * (hero[i] ? SQUEEZE.heroGive : 1)), sum = w.reduce((a, b) => a + b, 0);
+  const part = w.map((x) => (sum > 0 ? x / sum : 1 / rows.length));
+  const smallSlack = slack.reduce((n, x, i) => n + (hero[i] ? 0 : x), 0), heroSlack = slack.reduce((n, x, i) => n + (hero[i] ? x : 0), 0);
+  const rest = slack.map((x, i) => (hero[i] && heroSlack > 0 ? x / heroSlack : 0));
+  return { rows, own, hero, part, rest, smallSlack, anyHero: hero.some(Boolean), need: pageMinPx(blocks) };
+}
+/** Each row's least height in a room of a given height (the same rule as rowMinCss). */
+export function squeezedRows(blocks: Block[], room: number): number[] {
+  const g = giving(blocks), short = Math.max(0, g.need - room);
+  return g.rows.map((_, i) => (g.hero[i]
+    ? g.own[i] - Math.max(short * g.part[i], (short - g.smallSlack) * g.rest[i])
+    : g.anyHero ? Math.max(Math.min(g.own[i], SQUEEZE.rowFloorPx), g.own[i] - short * g.part[i]) : g.own[i] - short * g.part[i]));
+}
+/** The row's least height as CSS, for a page that is a size container (100cqh is the page's height). */
+export function rowMinCss(row: Block[], blocks: Block[]): string {
+  const g = giving(blocks), i = Math.max(0, g.rows.findIndex((r) => r.length === row.length && r.every((b, k) => b.id === row[k].id)));
+  const short = `(${g.need}px - 100cqh)`, own = g.own[i], p = g.part[i].toFixed(5);
+  if (g.hero[i]) return `min(${own}px, calc(${own}px - max(${short} * ${p}, (${short} - ${g.smallSlack}px) * ${g.rest[i].toFixed(5)})))`;
+  if (g.anyHero) return `min(${own}px, max(${Math.min(own, SQUEEZE.rowFloorPx)}px, calc(${own}px - ${short} * ${p})))`;
+  return `min(${own}px, calc(${own}px - ${short} * ${p}))`;
+}
+
 /** The brightness slider (board 265): its range, where it starts when leaving Auto, and the step a tap on a sun moves it. */
 export const BRIGHT = { min: 0.05, max: 1, start: 0.6, step: 0.1 } as const;
 

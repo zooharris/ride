@@ -120,4 +120,8 @@ export const THRESHOLDS = {
   mapZoomReachedTol: 0.01,
   /** How solid the 3D map's standing buildings are (1 is fully opaque). */
   mapBuildingOpacity: 0.96,
+  /** Saving a ride to Apple Health (brief of 9 Dec, part 4): a heart-rate sample at most this often (seconds); the
+   *  distance in pieces of this many seconds, so Health can chart it; and a stop (paused, or standing still) counted as
+   *  a pause in Health once it lasts this long (seconds). */
+  healthHrEveryS: 5, healthDistEveryS: 60, healthPauseMinS: 5,
 } as const;

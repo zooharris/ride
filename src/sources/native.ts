@@ -1,5 +1,6 @@
 /** The iPhone app's own side (ios/App/App/SceneDelegate.swift), as the pages see it. In a browser there is none. */
 import { Capacitor, registerPlugin } from '@capacitor/core';
+import type { HealthPort } from '../health';
 
 export type NativeEvent =
   | { t: number; k: 'ble'; id: string; c: string; d: string; s?: string }
@@ -49,6 +50,10 @@ export interface RideNative {
   musicVolume(o: { v: number }): Promise<void>;
   musicPlaylists(): Promise<{ allowed: string; lists: Array<{ id: string; name: string; count: number }> }>;
   musicPlay(o: { id: string; shuffle?: boolean }): Promise<void>;
+  /** Apple Health (9 Dec): see src/health.ts. Write only; nothing is read. */
+  healthState: HealthPort['healthState'];
+  healthAllow: HealthPort['healthAllow'];
+  healthSave: HealthPort['healthSave'];
   device(): Promise<{ battery: number; charging: boolean; /** Test build on the publishing machine only. */ tour?: boolean }>;
   addListener(event: 'btFound', fn: (e: { devices: FoundSensor[] }) => void): unknown;
 }

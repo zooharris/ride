@@ -11,7 +11,7 @@ import { bearing as bearingOf, type Ahead, type Cue, type Route } from '../engin
 import { zoneColoursFor } from '../engine/zones';
 import { hub } from '../hub';
 import { THRESHOLDS } from '../engine/thresholds';
-import { FIRST_NAME_LAYER, LINE_PX, RIDER_INK, ROUTE_INK, lineWidth, mapStyle, tilted } from '../map/style';
+import { FIRST_NAME_LAYER, LINE_PX, MAP_CREDIT, RIDER_INK, ROUTE_INK, lineWidth, mapStyle, tilted } from '../map/style';
 import { RIDER_ON_MAP, SIGN_FLIP_AT } from './layout';
 import type { Settings } from '../settings';
 
@@ -83,7 +83,7 @@ function keepSnap(m: maplibregl.Map, view: string) {
 /** The map as last seen, for a page's copy; a plain panel until the map has been drawn once in this look and tilt. */
 export function MapStill({ settings }: { settings: Settings }) {
   const view = viewOf(settings.theme, tilted({ live: true, map3d: settings.map3d, theme: settings.theme }));
-  return <div class="tile map-still">{snap && snap.view === view ? <img src={snap.url} alt="" /> : <div class="tl"><span>Map</span></div>}</div>;
+  return <div class="tile map-still">{snap && snap.view === view ? [<img src={snap.url} alt="" />, <div class="map-credit" aria-hidden="true">{MAP_CREDIT}</div>] : <div class="tl"><span>Map</span></div>}</div>;
 }
 
 /** The rider's marker in the look's colors (src/map/style.ts). */
@@ -133,7 +133,7 @@ export function MapBlock({ live, settings, track, slow, route, ahead, preview, s
     try {
       m = new maplibregl.Map({ container: box.current, style: mapStyle(settings.theme, use), center: [live.lon ?? route?.lon[0] ?? 0, live.lat ?? route?.lat[0] ?? 0], zoom: live.lat != null || route ? 15.5 : 1.5, interactive: !!preview, attributionControl: false, pitchWithRotate: false, dragRotate: false, fadeDuration: 0, ...(preview ? { maxPitch: 0, touchPitch: false } : { maxPitch: THRESHOLDS.map3dPitchDeg, pitch: tilt ? THRESHOLDS.map3dPitchDeg : 0 }) });
     } catch { setFailed(true); return; }
-    m.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
+    // The map engine's own credit folds into an (i); Cockpit draws its own instead, always open (MAP_CREDIT, below).
     // 'style.load' arrives as soon as the drawing rules are in, with or without a signal, so the route and the road ridden show even where the map itself cannot be fetched.
     m.on('style.load', () => { ready.current = true; redraw((n) => n + 1); });
     if (!preview) m.on('render', () => keepSnap(m, look.current));
@@ -341,6 +341,7 @@ export function MapBlock({ live, settings, track, slow, route, ahead, preview, s
   const imperial = settings.units === 'imperial';
   return (
     <div class={`tile map${exploring ? ' exploring' : ''}`}>
+      <div class="map-credit" aria-label="Map data: OpenStreetMap, OpenMapTiles, OpenFreeMap">{MAP_CREDIT}</div>
       <div class="map-box" ref={box} onTouchStart={exploring ? (e) => e.stopPropagation() : undefined} onTouchMove={exploring ? (e) => e.stopPropagation() : undefined} onTouchEnd={exploring ? (e) => e.stopPropagation() : undefined} />
       {failed ? <div class="map-wait">The map could not be drawn on this device.</div> : !preview && live.lat == null ? <div class="map-wait">Finding where you are…</div> : null}
       {!preview && route && hub.routePhase() === 'toStart' && hub.pointer ? <div class="map-turn start"><b>To the start</b><span>{farText(hub.pointer.dist, imperial)}</span></div>

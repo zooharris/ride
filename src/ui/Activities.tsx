@@ -28,8 +28,8 @@ function PowerBars({ r, n = 26 }: { r: RideRecord; n?: number }) {
 }
 
 /** How the ride stands with Antogo, as a small badge. */
-const standing = (r: RideRecord): [string, string] | undefined => (r.folder && hub.settings.folder ? ['in', 'In Antogo'] : r.toAntogo && hub.settings.folder ? ['going', 'Going to Antogo'] : r.from === 'file' ? ['file', 'From a file'] : undefined);
-export const rideTitle = (r: RideRecord) => r.workout ?? r.route ?? (r.from === 'file' ? 'Ride from a file' : 'Ride');
+const standing = (r: RideRecord): [string, string] | undefined => (r.folder && hub.settings.folder ? ['in', 'In Antogo'] : r.toAntogo && hub.settings.folder ? ['going', 'Going to Antogo'] : undefined);
+export const rideTitle = (r: RideRecord) => r.workout ?? r.route ?? 'Ride';
 
 export function Activities({ back, open, onDelete }: { back: () => void; open: (r: RideRecord) => void; onDelete: (r: RideRecord) => Promise<void> }) {
   const [rides, setRides] = useState<RideRecord[] | undefined>();

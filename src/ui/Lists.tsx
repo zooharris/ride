@@ -125,6 +125,9 @@ export function BroughtLine({ kinds }: { kinds: Array<'route' | 'workout' | 'rid
   return <div class="note">{what}{b.notes?.length ? ` ${b.notes.join(' ')}` : ''}</div>;
 }
 
+/** When something was added, as a row's line says it: "Added today", "Added Monday", "Added Nov 28". */
+export const addedWords = (ms: number) => `Added ${whenWords(ms).replace(/^(Today|Yesterday)$/, (w) => w.toLowerCase())}`;
+
 /** Plain words for when something was added or ridden: "Today", "Yesterday", "Mon", "28 Nov". */
 export function whenWords(ms: number): string {
   const d = new Date(ms), now = new Date(), day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();

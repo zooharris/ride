@@ -11,7 +11,7 @@ const base: SuggestInput = { day, rides: [], near: [], dayReads: [], onPhone: []
 describe("today's suggestion", () => {
   it('with nothing to go on, an hour of endurance, said so', () => {
     const [c] = suggestToday(base);
-    expect(c.who).toBe('cockpit'); expect(c.reason).toMatch(/little to go on/); expect(c.workout && Math.round(c.workout.blocks.length)).toBeTruthy();
+    expect(c.who).toBe('cockpit'); expect(c.reason).toMatch(/Few rides to go on/); expect(c.reason).not.toMatch(/antogo|cockpit/i); expect(c.workout && Math.round(c.workout.blocks.length)).toBeTruthy();
   });
   it('a hard session tomorrow: easy and short today', () => {
     const [c] = suggestToday({ ...base, rides: [ride('2026-12-02', 90)], near: [{ date: '2026-12-05', family: 'threshold', minutes: 65, status: 'planned' }] });
@@ -20,7 +20,7 @@ describe("today's suggestion", () => {
   it('hard yesterday: only a recovery spin, if you ride; the call goes to the top line', () => {
     const cards = suggestToday({ ...base, rides: [ride('2026-12-03', 75, 0.9, 95), ride('2026-11-30', 60)] });
     expect(cards[0].title).toBe('Recovery spin'); expect(cards[0].ifRide).toBe(true); expect(cards[0].workout).toBeTruthy();
-    expect(cards[0].reason).toBeUndefined(); expect(cards[0].call).toBe('Cockpit: yesterday was hard. Rest, or ride easy.');
+    expect(cards[0].reason).toBeUndefined(); expect(cards[0].call).toBe('Yesterday was hard. Rest, or ride easy.');
   });
   it('three days running: rest', () => {
     const cards = suggestToday({ ...base, rides: ['2026-12-01', '2026-12-02', '2026-12-03'].map((d) => ride(d, 60)) });
@@ -58,7 +58,7 @@ describe("today's suggestion", () => {
   });
   it('lighter from Antogo with no session: steady and shorter, never hard work', () => {
     const [c] = suggestToday({ ...base, rides: [ride('2026-11-29', 80, 0.9, 95), ride('2026-11-27', 80)], dayReads: [{ date: day, at: 'x', stance: 'lighter', session: null }] });
-    expect(c.workout!.family).toBe('endurance'); expect(c.reason).toMatch(/lighter/);
+    expect(c.workout!.family).toBe('endurance'); expect(c.reason).toMatch(/^Lighter today/);
   });
   it("Antogo's read of today stands over Cockpit's own call for rest", () => {
     const cards = suggestToday({ ...base, rides: [ride('2026-12-03', 75, 0.9, 95), ride('2026-11-30', 60)], dayReads: [{ date: day, at: 'x', stance: 'as planned', session: null }] });

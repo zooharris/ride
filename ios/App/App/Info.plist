@@ -70,6 +70,10 @@
 	<string>Antogo Cockpit uses your location to show the map, measure your speed and distance, and record the route of your ride.</string>
 	<key>NSMotionUsageDescription</key>
 	<string>Antogo Cockpit uses the phone's barometer to measure how much you climb.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>If you turn on Save rides to Apple Health in Settings, Antogo Cockpit saves each ride you save to Apple Health as a cycling workout, with its time, distance, heart rate and route.</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Antogo Cockpit does not read anything from Apple Health. It only saves your rides there, and only if you turn that on in Settings.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Antogo Cockpit uses Bluetooth to connect to your power meter, heart-rate strap and speed and cadence sensors.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>

@@ -20,6 +20,20 @@ export type MapTheme = 'night' | 'day' | 'black' | 'red';
 /** Raised whenever the map's drawing changes, so pictures kept of the old map (the routes' thumbnails) are made again. */
 export const MAP_STYLE_VERSION = 2;
 
+/**
+ * The map's credit (brief of 9 Dec, part 2; the 7 Dec licence review). Shown in the corner of every live map, in Cockpit's
+ * own type, readable in every look, never folded away; the full credit, with links, is Help's "Map data". OpenStreetMap's
+ * data is under the Open Database License, the tile layout is the OpenMapTiles schema (CC-BY), and the tiles come from
+ * OpenFreeMap. The short form fits the narrowest map on the smallest phone.
+ */
+export const MAP_CREDIT = '© OpenStreetMap · © OpenMapTiles · OpenFreeMap';
+/** Where the map's sources ask to be credited, for Help's "Map data" and the open-source notices. */
+export const MAP_SOURCES = {
+  osmCopyright: 'https://www.openstreetmap.org/copyright',
+  openMapTiles: 'https://openmaptiles.org',
+  openFreeMap: 'https://openfreemap.org',
+} as const;
+
 interface Ink {
   ground: string; homes: string; shops: string; industry: string; civic: string;
   wood: string; grass: string; sports: string; water: string;

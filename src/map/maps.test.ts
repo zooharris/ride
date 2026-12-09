@@ -47,7 +47,7 @@ describe('the small map pictures', () => {
       for (const [x, y] of at.points) { expect(x).toBeGreaterThanOrEqual(pad); expect(x).toBeLessThanOrEqual(w - pad); expect(y).toBeGreaterThanOrEqual(pad); expect(y).toBeLessThanOrEqual(h - pad); }
     }
   });
-  it('one picture fills every box it is shown in, centred on the ride', () => {
+  it('one picture fills every box it is shown in, centered on the ride', () => {
     for (const route of [loop, northSouth, eastWest]) for (const [w, h] of BOXES) {
       const b = boundsOf(route), size = pictureSizeFor(h), frame = pictureFrame(b, size);
       const at = placeIn(frame, b, route, w, h);

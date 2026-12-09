@@ -16,7 +16,7 @@ export const THRESHOLDS = {
    *  are named from this zoom, middle roads (secondary, tertiary) from the next, and every other street from the last. */
   mapNameMainZoom: 11, mapNameMiddleZoom: 12.5, mapNameSmallZoom: 14,
   /** 3D buildings (brief 1.7): drawn at this many times their real height so houses read, and a building with no height
-   *  in the tiles is taken as this tall (metres). Antogo never tilts its maps; carried so the shared style compiles. */
+   *  in the tiles is taken as this tall (meters). Antogo never tilts its maps; carried so the shared style compiles. */
   mapBuildingHeightScale: 1.7, mapBuildingDefaultM: 6,
   /** How solid the 3D map's standing buildings are (1 is fully opaque). */
   mapBuildingOpacity: 0.96,

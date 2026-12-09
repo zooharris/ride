@@ -19,6 +19,8 @@ import { rowWeight, rowsOf } from './layout';
 import { PageView } from './PageView';
 import { tinyLabel } from './Tile';
 import { FolderCard, WorkoutBars } from './Workouts';
+import { SAVER_LINE } from './RideMenus';
+import { THRESHOLDS } from '../engine/thresholds';
 
 const useHub = () => { const [, redraw] = useState(0); useEffect(() => hub.subscribe(() => redraw((n) => n + 1)), []); };
 
@@ -502,7 +504,7 @@ export type Part = 'settings' | 'profile' | 'sound' | 'antogo';
 const PART_TITLE: Record<Part, string> = { settings: 'Settings', profile: 'My profile', sound: 'Sound', antogo: 'Antogo' };
 
 /**
- * Settings (board 191): one screen, no tabs, nothing to scroll. Units, pause when I stop, the look, the 3D map (7 Dec),
+ * Settings (board 191): one screen, no tabs; it scrolls only where the phone is too short for it. Units, pause when I stop, the look, the 3D map (7 Dec),
  * Sound, the Lap and Pause buttons, Antogo, and the wheel (only with a wheel sensor connected). Everything decided once (5 Dec) is gone.
  * My profile, Sound (board 156) and Antogo are their own screens, one tap away.
  */
@@ -517,14 +519,17 @@ export function SettingsScreen({ back, setup, part = 'settings' }: { back: () =>
   const wheel = hub.sensors().some((d) => d.connected && d.kinds.includes('speed'));
   const lookOn = (t: Theme | 'auto') => (t === 'auto' ? s.autoLook : !s.autoLook && s.theme === t);
   if (shown === 'settings') {
+    // The list scrolls inside its screen when it is taller than the phone (9 Dec: the Battery saver row made it so on
+    // most phones), so every row keeps its full height rather than being squeezed.
     return (
-      <div class="screen still">
+      <div class="screen scroll still">
         <Header title="Settings" onBack={back} />
         <div class="st-row"><b class="grow">Units</b><div class="seg2">{(['imperial', 'metric'] as Units[]).map((u) => <button class={s.units === u ? 'on' : ''} disabled={s.numbers === 'cycling'} onClick={() => hub.update({ units: u })}>{u === 'imperial' ? 'Miles' : 'Km'}</button>)}</div></div>
         <Switch name="Pause when I stop" sub="The timer stops at a stop and starts as you ride off" on={s.autoPause} set={(v) => hub.update({ autoPause: v })} />
         <div class="st-row col"><b>Colors</b><div class="seg2 five">{LOOKS5.map(([t, name]) => <button class={lookOn(t) ? 'on' : ''} onClick={() => hub.chooseLook(t)}>{name}</button>)}</div></div>
         <Switch name="3D map" sub="Tilts the map toward the road ahead while you ride" on={!!s.map3d} set={(v) => hub.update({ map3d: v })} />
         <Switch name="Lap and Pause buttons" sub="On every ride page, beside the page dots" on={s.lapPauseButtons !== false} set={(v) => hub.update({ lapPauseButtons: v })} />
+        <Switch name="Battery saver" sub={SAVER_LINE} on={s.saver === 'on'} set={(v) => hub.setSaver(v)} />
         <button class="st-row" onClick={() => setSub('sound')}><b class="grow">Sound</b><span class="st-val">{s.soundOff ? 'All off' : 'Voice and tones'} ›</span></button>
         <button class="st-row" onClick={() => setSub('antogo')}><b class="grow">Antogo</b><span class="st-val">{s.folder ? 'Folder connected' : 'Not connected'} ›</span></button>
         {wheel ? <div class="st-row col"><b>Wheel</b>{num('Wheel circumference', s.wheelMm, 'mm', (v) => hub.update({ wheelMm: Math.round(v) }), 1000, 2600, 'A 700 × 25c road tire is about 2105 mm; 700 × 28c about 2136.')}</div> : null}
@@ -538,7 +543,7 @@ export function SettingsScreen({ back, setup, part = 'settings' }: { back: () =>
       {shown === 'profile' ? <>
         {s.folder ? <div class="seg">{(['cycling', 'hand'] as const).map((v) => <button class={s.numbers === v ? 'on' : ''} onClick={() => hub.useNumbers(v)}>{v === 'cycling' ? 'From Antogo' : 'Set here'}</button>)}</div> : null}
         {s.numbers === 'cycling' ? <div class="card"><div class="cap"><span>From Antogo</span></div><div class="mute">FTP {s.ftp} W · maximum heart rate {s.maxHr} bpm · weight {(lb ? s.weightKg * 2.20462 : s.weightKg).toFixed(1)} {lb ? 'lb' : 'kg'}{s.age ? ` · age ${s.age}` : ''}. Your zones are the ones Antogo uses. Change them in the Antogo app, or choose "Set here" to use numbers of your own on this phone.</div></div> : <>
-          {num('FTP', s.ftp, 'W', (v) => hub.update({ ftp: Math.round(v) }), 50, 600, 'Sets your power zones and their colours.')}
+          {num('FTP', s.ftp, 'W', (v) => hub.update({ ftp: Math.round(v) }), 50, 600, 'Sets your power zones and their colors.')}
           {num('Maximum heart rate', s.maxHr, 'bpm', (v) => hub.update({ maxHr: Math.round(v) }), 100, 230, 'Sets your heart-rate zones.')}
           {num('Threshold heart rate', s.lthr, 'bpm', (v) => hub.update({ lthr: Math.round(v) }), 80, 220, 'Sets your seven heart-rate zones. If you do not know it, nine tenths of your maximum is a fair start.')}
           {num('Weight', Math.round((lb ? s.weightKg * 2.20462 : s.weightKg) * 10) / 10, lb ? 'lb' : 'kg', (v) => hub.update({ weightKg: lb ? v / 2.20462 : v }), lb ? 66 : 30, lb ? 660 : 300, 'For watts per kilo.')}
@@ -626,9 +631,9 @@ const HELP: Array<[string, string, string[]]> = [
     'Press and hold on a field still changes what it shows, paused or not.',
   ]],
   ['The two menus', 'Swipe down and swipe up', [
-    'Swipe down from the middle of the screen for the things about your phone and bike: screen brightness, the look, your lights, Sound (every sound on or off at once) and Lock (so rain or a glove cannot press anything; hold to unlock).',
+    'Swipe down from the middle of the screen for the things about your phone and bike: screen brightness, the look, your lights, Sound (every sound on or off at once), Lock (so rain or a glove cannot press anything; hold to unlock) and Battery saver.',
     'Brightness: drag the slider, or tap a sun at either end to move it one step. Auto hands brightness back to your iPhone. The brightness you choose holds while Cockpit is open; leaving Cockpit gives your iPhone its own back.',
-    'The same pull-down opens from the middle of Home, Menu and Settings, with Help in place of Lock.',
+    'The same pull-down opens from the middle of Home and Menu, with Help in place of Lock.',
     'The pages go round in a circle: swipe on from the last page to come to the first, or back from the first to come to the last.',
     'Swipe up from the middle of the screen for the ride itself: End ride (hold it for a second and a half) and More. During a workout, Easier, Skip step and Harder are there too.',
     'More holds what needs a moment\'s attention: Pages, Workout, Route, Sensors and Settings. These are best used when stopped.',
@@ -692,7 +697,8 @@ const HELP: Array<[string, string, string[]]> = [
     'Night is deep blue, Day is white for bright sun, Black is the plainest and saves battery on most iPhones, and Red night keeps your eyes used to the dark.',
     'Auto chooses Day from sunrise to sunset and Night after dark. Choose in Settings, then Colors.',
     '3D map in Settings tilts the map you ride with toward the road ahead and stands the buildings up. Red night stays flat, and route and ride pages always show a flat map.',
-    'Below 30% battery, Cockpit switches to Black and dims the screen by itself until you are charging again.',
+    'Battery saver is yours to turn on or off, in Settings or by swiping down on a ride. It dims the screen when you are not touching it (a touch brightens it) and redraws the map less often. It never changes your colors or the 3D map, and a small battery beside the clock shows while it is on.',
+    `Cockpit never turns battery saver on by itself. If your iPhone drops under ${Math.round(THRESHOLDS.saverBelow * 100)}% while unplugged on a ride, a strip offers it once; tap "Turn on battery saver", or ✕ to carry on as you were.`,
   ]],
   ['Music', 'Steering Apple Music while you ride', [
     'Add the Music page from Add a page. It shows the song playing, three large buttons, a volume bar and "Choose a playlist".',

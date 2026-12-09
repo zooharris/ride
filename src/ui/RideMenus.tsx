@@ -17,10 +17,10 @@ import { BRIGHT } from './layout';
 import { LIGHT_BASICS, type LightMode } from '../sources/radar';
 
 /** A button that acts only on a clean tap: a finger that moves more than a few points is a swipe, never a press. */
-export function TapButton({ cls, label, onTap, children }: { cls: string; label?: string; onTap: () => void; children: ComponentChildren }) {
+export function TapButton({ cls, label, onTap, children, checked }: { cls: string; label?: string; onTap: () => void; children: ComponentChildren; /** Given, the button is a switch, on or off. */ checked?: boolean }) {
   const from = useRef<[number, number] | undefined>();
   return (
-    <button class={cls} aria-label={label}
+    <button class={cls} aria-label={label} role={checked != null ? 'switch' : undefined} aria-checked={checked}
       onPointerDown={(e) => { from.current = [e.clientX, e.clientY]; }}
       onPointerMove={(e) => { const f = from.current; if (f && Math.hypot(e.clientX - f[0], e.clientY - f[1]) > THRESHOLDS.swipeNotPressPx) from.current = undefined; }}
       onPointerUp={() => { if (from.current) onTap(); from.current = undefined; }}
@@ -103,7 +103,7 @@ function allOff(): void {
   for (const s of connectedLights()) { const off = modesOf(s.id).find((m) => /^off$/i.test(m.name)) ?? { mode: suggestMode('off', modesOf(s.id)) ?? 0 }; hub.setLight(s.id, off.mode); }
 }
 
-/** Board 244, and board 265 (6 Dec): the one pull-down, on the ride pages and on Home, Menu and Settings. Brightness
+/** Board 244, and board 265 (6 Dec): the one pull-down, on the ride pages and on Home and Menu. Brightness
  *  (a slider, with a sun at each end that moves it one step; Auto hands it to iOS), the look, the lights, Sound, and
  *  Lock on a ride page or Help elsewhere. */
 export function TopMenu({ close, eachLight, lock, help }: { close: () => void; eachLight: () => void; lock?: () => void; help?: () => void }) {
@@ -146,11 +146,17 @@ export function TopMenu({ close, eachLight, lock, help }: { close: () => void; e
           {lock ? <TapButton cls="rm-btn tall" onTap={() => { close(); lock(); }}><b>Lock</b><small>screen</small></TapButton>
             : <TapButton cls="rm-btn tall" onTap={() => { close(); help?.(); }}><b>Help</b><small>gestures</small></TapButton>}
         </div>
+        {/* The battery saver, the rider's own switch (brief of 9 Dec), so it can be changed mid-ride. */}
+        <TapButton cls="rm-btn wide rm-saver" checked={s.saver === 'on'} onTap={() => hub.setSaver(s.saver !== 'on')}><span>Battery saver</span><i class={`sw2${s.saver === 'on' ? ' on' : ''}`} aria-hidden="true" /></TapButton>
+        <p class="rm-note rm-saver-note">{SAVER_LINE}</p>
         <button class="rm-grab" aria-label="Close" onClick={close}><i /></button>
       </div>
     </div>
   );
 }
+
+/** The battery saver's one plain line, the same in Settings and the pull-down. */
+export const SAVER_LINE = 'Dims the screen when you are not touching it, and redraws the map less often.';
 
 /** Mode buttons to a row: at most three, in even rows (four make two by two; five, three and two; six, three by two). */
 const modeCols = (n: number) => (n <= 3 ? n : n === 4 ? 2 : 3);

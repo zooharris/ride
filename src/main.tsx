@@ -5,7 +5,7 @@ import '@fontsource-variable/inter';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './styles.css';
 import { render } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 import type { RideRecord } from './engine/recorder';
 import { hub } from './hub';
 import { native } from './sources/native';
@@ -67,7 +67,11 @@ function App() {
       else setScreen({ at: 'history' });
     });
   }, []);
-  useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
+  // One look for the whole page, set on the root and nowhere else (brief of 9 Dec, 1.7: a look nested inside another let
+  // the outer look's rules land on the inner one). The welcome is always drawn in Night, so the root is Night while it shows.
+  const welcome = screen.at === 'welcome';
+  // Set before the screen is painted, so no screen is shown for a moment in the look of the one before it.
+  useLayoutEffect(() => { document.documentElement.dataset.theme = welcome ? 'night' : theme; }, [theme, welcome]);
 
   const home = () => setScreen({ at: 'home' });
   const menu = () => setScreen({ at: 'menu' });
@@ -77,9 +81,10 @@ function App() {
     if (r && keep) void hub.keepRide(r).then(() => clearLive()).then(() => setScreen({ at: 'summary', ride: r, from: 'history' }));
     else void clearLive();
   };
-  // The one pull-down (board 265): a swipe down from the middle of Home, Menu or Settings opens it, as on a ride page.
-  const pullHere = screen.at === 'home' || screen.at === 'menu' || (screen.at === 'settings' && screen.part === 'settings');
-  // The rider's brightness holds on every screen while Cockpit is open; the ride screen sets its own (battery saver dims it).
+  // The one pull-down (board 265): a swipe down from the middle of Home or Menu opens it, as on a ride page.
+  const pullHere = screen.at === 'home' || screen.at === 'menu';
+  // The rider's brightness holds on every screen while Cockpit is open; the ride screen sets its own (the battery saver,
+  // when the rider has it on, dims it).
   const bright = hub.settings.brightness;
   useEffect(() => { if (screen.at !== 'ride') hub.screen({ brightness: bright ?? -1 }); }, [screen.at, bright]);
   useEffect(() => {

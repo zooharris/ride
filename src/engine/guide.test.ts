@@ -57,7 +57,7 @@ describe('guidance along a route', () => {
   it('says distances and sides plainly', () => {
     expect(farWords(180, true)).toBe('600 feet');
     expect(farWords(1609.344 * 0.62, true)).toBe('0.6 miles');
-    expect(farWords(320, false)).toBe('300 metres');
+    expect(farWords(320, false)).toBe('300 meters');
     expect(sideWords(10, 0)).toBe('ahead');
     expect(sideWords(270, 0)).toBe('to your left');
     expect(sideWords(180, 0)).toBe('behind you');

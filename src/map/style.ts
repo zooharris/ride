@@ -6,9 +6,12 @@
  * are ours; the map data is OpenStreetMap's, served as vector tiles by OpenFreeMap (free to use and to ship in an app;
  * both are credited on the map).
  *
- * Every map in the app draws from mapStyle: the live ride map, the workout page's map, the route and activity pages, and
- * the routes' thumbnails. A map that shows a whole route or ride asks for the quiet overview; the 3D buildings are asked
- * for with `tilt`, which only the live map does, with the 3D map setting on and not in Red night (see `tilted`).
+ * Every map in the app draws from mapStyle, in one of three uses (brief of 9 Dec): the live map (the ride pages and the
+ * workout page), the page map (the route and activity pages) and the thumbnail (a route's small picture in the lists).
+ * The live map and the page map are drawn alike, with street names, landmarks, full-strength streets and buildings; the
+ * page map lays the app's own lines beneath the names (see FIRST_NAME_LAYER and MapBlock). Only the thumbnail is quiet:
+ * no names and faded streets, being too small for names. The 3D buildings are asked for with `tilt`, which only the live
+ * map does, with the 3D map setting on and not in Red night (see `tilted`).
  */
 import type { ExpressionSpecification, LayerSpecification, StyleSpecification } from 'maplibre-gl';
 import { THRESHOLDS } from '../engine/thresholds';
@@ -119,9 +122,24 @@ export function lineWidth(px: number): ExpressionSpecification {
   return ['interpolate', ['linear'], ['zoom'], lo, px * f, hi, px];
 }
 
-/** How a map is being used. `overview`: it shows a whole route or ride (the route and activity pages, thumbnails), so
- *  it drops street names and landmarks and fades the streets. `tilt`: buildings stand up in 3D (not in Red night). */
-export interface MapUse { overview?: boolean; tilt?: boolean }
+/** How a map is being used. `thumb`: a route's small picture in the lists, so it drops street names and landmarks and
+ *  fades the streets (the live map and the route and activity pages never do). `tilt`: buildings stand up in 3D (not in
+ *  Red night). */
+export interface MapUse { thumb?: boolean; tilt?: boolean }
+
+/** Street names by road (brief of 9 Dec, 2.4): main roads named from the furthest out, middle roads next, every other
+ *  street only close in, so a whole ride seen at once names the roads that matter. The zooms are in THRESHOLDS. In the
+ *  style the small streets' layer comes first and the main roads' last: the map gives room to the upper layer's names
+ *  first, so where names compete for room the bigger road keeps its name. */
+export const NAME_ROADS = {
+  main: { id: 'street-name-main', classes: ['primary', 'trunk', 'motorway'] },
+  middle: { id: 'street-name-middle', classes: ['secondary', 'tertiary'] },
+  small: { id: 'street-name-small' },
+} as const;
+export const nameZoom = () => ({ main: THRESHOLDS.mapNameMainZoom, middle: THRESHOLDS.mapNameMiddleZoom, small: THRESHOLDS.mapNameSmallZoom });
+/** The lowest of the map's name and landmark layers. On the route and activity pages the app's own lines (the route and
+ *  the road ridden) are laid beneath it, so a name is never covered by the line drawn along its road (brief of 9 Dec, 2.6). */
+export const FIRST_NAME_LAYER = NAME_ROADS.small.id;
 
 /** Whether a map is drawn tilted, with buildings standing up (brief 1.7): only the live map while riding (the ride pages
  *  and the workout page), only with the 3D map setting on, and never in Red night. A map showing a whole route or ride
@@ -136,8 +154,8 @@ const NAME = ['coalesce', ['get', 'name:en'], ['get', 'name']] as unknown as Exp
 
 export function mapStyle(theme: MapTheme, use: MapUse = {}): StyleSpecification {
   const k = INK[theme];
-  const overview = !!use.overview, tilt = !!use.tilt && !!k.building3d;
-  const fade = overview ? THRESHOLDS.mapOverviewRoadFade : 1;
+  const thumb = !!use.thumb, tilt = !!use.tilt && !!k.building3d;
+  const fade = thumb ? THRESHOLDS.mapThumbRoadFade : 1;
   const fill = (id: string, layer: string, colour: string, filter?: ExpressionSpecification, opacity = 1): LayerSpecification => ({ id, type: 'fill', source: 'osm', 'source-layer': layer, ...(filter ? { filter } : {}), paint: { 'fill-color': colour, 'fill-opacity': opacity } });
   const road = (id: string, r: (typeof ROADS)[keyof typeof ROADS], colour: string, opacity: number, extra: { plus?: number; dashed?: boolean } = {}): LayerSpecification => ({
     id, type: 'line', source: 'osm', 'source-layer': 'transportation', minzoom: r.minzoom,
@@ -149,6 +167,16 @@ export function mapStyle(theme: MapTheme, use: MapUse = {}): StyleSpecification 
   const text = (font: string, size: number, colour: string, halo = k.halo) => ({
     layout: { 'text-font': [font], 'text-size': size, 'text-field': NAME },
     paint: { 'text-color': colour, 'text-halo-color': halo, 'text-halo-width': 1.5 },
+  });
+
+  // A street's name beside its road, in one font, size, offset and halo for every road; only the zoom it appears from
+  // differs by road.
+  const zooms = nameZoom();
+  const streetName = (id: string, minzoom: number, roads: ExpressionSpecification): LayerSpecification => ({
+    id, type: 'symbol', source: 'osm', 'source-layer': 'transportation_name', minzoom,
+    filter: ['all', ['has', 'name'], roads] as unknown as ExpressionSpecification,
+    layout: { ...text('Noto Sans Bold', 11.5, k.name).layout, 'symbol-placement': 'line', 'text-letter-spacing': 0.04, 'text-offset': [0, -0.85] },
+    paint: text('Noto Sans Bold', 11.5, k.name).paint,
   });
 
   const flatBuildings: LayerSpecification = { id: 'building', type: 'fill', source: 'osm', 'source-layer': 'building', minzoom: 14, paint: { 'fill-color': k.building, 'fill-outline-color': k.buildingLine } };
@@ -186,8 +214,10 @@ export function mapStyle(theme: MapTheme, use: MapUse = {}): StyleSpecification 
     road('main', ROADS.main, k.roadMain, main),
     ...(tilt ? [tallBuildings] : []),
     // Street names sit beside the road, not on it: on a thin road a name's halo would hide the road under it.
-    ...(overview ? [] : [
-      { id: 'street-name', type: 'symbol', source: 'osm', 'source-layer': 'transportation_name', minzoom: 14, filter: ['has', 'name'], layout: { ...text('Noto Sans Bold', 11.5, k.name).layout, 'symbol-placement': 'line', 'text-letter-spacing': 0.04, 'text-offset': [0, -0.85] }, paint: text('Noto Sans Bold', 11.5, k.name).paint },
+    ...(thumb ? [] : [
+      streetName(NAME_ROADS.small.id, zooms.small, ['!', inClass([...NAME_ROADS.main.classes, ...NAME_ROADS.middle.classes])] as unknown as ExpressionSpecification),
+      streetName(NAME_ROADS.middle.id, zooms.middle, inClass(NAME_ROADS.middle.classes)),
+      streetName(NAME_ROADS.main.id, zooms.main, inClass(NAME_ROADS.main.classes)),
       { id: 'landmark-dot', type: 'circle', source: 'osm', 'source-layer': 'poi', minzoom: 14.5, filter: inClass(LANDMARK_CLASSES), paint: { 'circle-radius': 4, 'circle-color': k.landmark, 'circle-stroke-color': k.halo, 'circle-stroke-width': 1.5 } },
       { id: 'landmark-name', type: 'symbol', source: 'osm', 'source-layer': 'poi', minzoom: 14.5, filter: inClass(LANDMARK_CLASSES), layout: { ...text('Noto Sans Bold', 10.5, k.landmark).layout, 'text-anchor': 'top', 'text-offset': [0, 0.7], 'text-max-width': 7 }, paint: text('Noto Sans Bold', 10.5, k.landmark).paint },
     ] as LayerSpecification[]),

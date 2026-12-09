@@ -28,6 +28,7 @@ import { MEASURE_WORDS, Sources, devicesUsed, type Measure } from './engine/sour
 import { WXR, aheadNow, hourAt, rainAlertDue, windNow, type AheadNow, type Spot } from './engine/wxRide';
 import { dismissAlert, startAlerts, stepAlerts, type Alert, type AlertState } from './engine/alerts';
 import { THRESHOLDS } from './engine/thresholds';
+import { saverOn } from './engine/saver';
 import { keepRideBests, noteRide, resetRideScale, rideHigh } from './engine/scales';
 import { RADAR, startMoments, stepMoments, type Moment, type MomentState } from './engine/radarMoments';
 import { readRideFile } from './files/rideFile';
@@ -275,9 +276,15 @@ export class Hub {
   /** Change to another set of pages. */
   useProfile(id: string): void { this.settings = switchProfile(this.settings, id); saveSettings(this.settings); this.tell(); }
 
-  /** Battery saver comes on by itself once the battery is under 30% and not charging (decided once, 5 Dec: no setting). */
+  /** Battery saver: on only when the rider has turned it on (brief of 9 Dec, replacing 5 Dec's "comes on by itself").
+   *  A low battery only offers it, once a ride (see the alert strip). It never changes the rider's look. */
   get saving(): boolean {
-    return this.battery != null && this.battery < THRESHOLDS.saverBelow && !this.charging;
+    return saverOn(this.settings);
+  }
+  /** The rider's switch for the battery saver (Settings, the pull-down, or the offer on the ride screen). */
+  setSaver(on: boolean): void {
+    this.update({ saver: on ? 'on' : 'off' });
+    if (on && this.alerts.some((a) => a.key === 'saver')) this.clearAlert('saver');
   }
   /** Hours of battery left at the rate this ride has used it, once enough has been used to tell. */
   get hoursLeft(): number | undefined {
@@ -392,9 +399,17 @@ export class Hub {
     }
     // A practice ride's pretend strap drops out for half a minute every two minutes, so the alert strip can be seen.
     const sensors = this.settings.sensors.map((s) => { const d = this.sensors().find((x) => x.id === s.id); return { id: s.id, title: d?.title ?? s.label ?? s.name ?? 'Sensor', connected: !!d?.connected, battery: d?.battery }; });
-    const r = stepAlerts(this.alertState, { now, riding, rideSecs: l.elapsed, sensors: this.practice ? [{ id: 'practice', title: 'Pretend strap', connected: !((now / 1000) % 120 >= 60 && (now / 1000) % 120 < 95) }] : sensors, gpsAcc: this.practice ? 5 : l.gpsAcc, rain });
+    const r = stepAlerts(this.alertState, { now, riding, rideSecs: l.elapsed, sensors: this.practice ? [{ id: 'practice', title: 'Pretend strap', connected: !((now / 1000) % 120 >= 60 && (now / 1000) % 120 < 95) }] : sensors, gpsAcc: this.practice ? 5 : l.gpsAcc, rain, phone: { battery: this.battery, charging: this.charging, saverOn: this.saving }, stripHidden: this.alertStripHidden(now) });
     this.alertState = r.state; this.alerts = r.alerts;
     if (!riding) this.rainSaidAt = undefined;
+  }
+  /** Whether the ride screen's alert strip cannot be seen now: Paused, Lap, a change of source or a car behind has its
+   *  place, or the off-route band does. The ride screen and the battery saver's offer go by this one answer. */
+  alertStripHidden(now = Date.now()): boolean {
+    const m = this.moment.moment, carBehind = m === 'spotted' || m === 'closing' || m === 'passing';
+    const lap = !!this.lapMarked && now - this.lapMarked.at <= THRESHOLDS.lapStripMs;
+    const src = !!this.sourceNote && now - this.sourceNote.at <= THRESHOLDS.sourceNoteMs;
+    return this.live.state === 'paused' || lap || src || carBehind || this.routePhase() === 'off';
   }
   /** A tap on an alert clears it until its cause comes back. */
   /** Whether a device was connected at some point on this ride. */

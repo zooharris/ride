@@ -42,11 +42,11 @@ export function metres(lat1: number, lon1: number, lat2: number, lon2: number): 
 const POINT = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
 export const compass = (deg: number) => POINT[Math.round((((deg % 360) + 360) % 360) / 45) % 8];
 
-/** A distance as it is said: "600 feet", "0.4 miles", "300 metres", "1.2 kilometres". */
+/** A distance as it is said: "600 feet", "0.4 miles", "300 meters", "1.2 kilometers". */
 export function farWords(m: number, imperial: boolean): string {
   if (imperial) { const ft = m * 3.28084; if (ft < 1000) return `${Math.max(50, Math.round(ft / 50) * 50)} feet`; const mi = m / 1609.344; return `${mi < 10 ? mi.toFixed(1) : Math.round(mi)} miles`; }
-  if (m < 1000) return `${Math.max(50, Math.round(m / 50) * 50)} metres`;
-  return `${(m / 1000).toFixed(1)} kilometres`;
+  if (m < 1000) return `${Math.max(50, Math.round(m / 50) * 50)} meters`;
+  return `${(m / 1000).toFixed(1)} kilometers`;
 }
 
 const TURN_WORD: Record<Cue['kind'], string> = { left: 'turn left', right: 'turn right', 'sharp-left': 'turn sharp left', 'sharp-right': 'turn sharp right', 'slight-left': 'bear left', 'slight-right': 'bear right', 'u-turn': 'make a U-turn', straight: 'go straight on', note: '' };

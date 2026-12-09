@@ -7,7 +7,7 @@ import { clockText } from '../engine/fields';
 import type { RideRecord } from '../engine/recorder';
 import { hrZoneColourIndex, zoneColoursFor } from '../engine/zones';
 import { hub, isNative } from '../hub';
-import type { Settings } from '../settings';
+import { rideScreen, wakeScreen, type EyesNeeded } from '../engine/saver';
 import { HOLD_STILL_PX, cancelHolds, holdHandlers } from './bits';
 import { THRESHOLDS } from '../engine/thresholds';
 import { FieldChooser } from './FieldChooser';
@@ -63,11 +63,10 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
   useEffect(() => hub.subscribe(() => redraw((n) => n + 1)), []);
 
   const { live, rec, track } = hub;
-  const saving = hub.saving;
-  // Battery saver rides in the black colours whatever the rider's own choice, and dims after 15 seconds. Otherwise the
-  // screen stays bright for the whole ride (decided once, 5 Dec).
-  const settings: Settings = saving ? { ...hub.settings, theme: 'black' } : hub.settings;
-  const dimAfter = saving ? 15 : 0;
+  // Battery saver (brief of 9 Dec): only when the rider has turned it on. It keeps the rider's own look, 3D included; it
+  // dims the screen after a while without a touch and moves the map less often. Otherwise the screen stays bright for
+  // the whole ride (decided once, 5 Dec).
+  const { settings, dimAfterS: dimAfter, slowMap: saving } = rideScreen(hub.settings);
   const pages = settings.pages.filter((p) => !p.hidden);
   const shown = pages.length ? pages : settings.pages;
   // While a workout is being followed, its own page comes first; the rider's pages follow.
@@ -81,13 +80,15 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
   const count = lead + shown.length, loop = count > 1, sets = loop ? 3 : 1, total = count * sets, home = loop ? count : 0;
   useEffect(() => { const el = strip.current; if (el) { el.scrollTo({ left: home * el.clientWidth, behavior: 'instant' as ScrollBehavior }); setAt(0); setPh(home); } }, [lead, loop, count]);
 
-  // In battery saver the screen dims when it has not been touched for a while, and brightens at a touch.
+  // In battery saver the screen dims when it has not been touched for a while, and brightens at a touch. Turned off, the
+  // screen is bright again at once.
   const touched = () => { touchedAt.current = Date.now(); if (dimmed) setDimmed(false); };
+  useEffect(() => { touchedAt.current = Date.now(); if (!dimAfter) setDimmed(false); }, [dimAfter]);
   useEffect(() => {
     const t = window.setInterval(() => { if (dimAfter && !dimmed && Date.now() - touchedAt.current > dimAfter * 1000) setDimmed(true); }, 1000);
     return () => window.clearInterval(t);
   }, [dimAfter, dimmed]);
-  const level = dimmed ? Math.min(settings.brightness ?? 0.5, 0.12) : settings.brightness;
+  const level = dimmed ? Math.min(settings.brightness ?? 0.5, THRESHOLDS.saverDimLevel) : settings.brightness;
   useEffect(() => { if (level != null) hub.screen({ brightness: level }); else hub.screen({ brightness: -1 }); }, [level]);
   // Coming back to the app, the ride's brightness is put back (iOS was handed its own while the app was away).
   useEffect(() => {
@@ -225,6 +226,14 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
   const climbing = climb.kind === 'on' || climb.kind === 'free';
   const turnCalled = !!hub.route && hub.ahead?.cueIn != null && hub.ahead.cueIn <= GUIDE.turnSoonM;
   const hardStep = !!wk && !!wk.step?.work;
+  // With the saver on, the dimmed screen brightens as at a touch when something needs the rider's eyes: a car coming up
+  // behind, a new alert in the strip, a turn being called (9 Dec). It dims again after the same wait.
+  const eyes = useRef<EyesNeeded>();
+  useEffect(() => {
+    const now: EyesNeeded = { carBehind, alerts: hub.alerts.map((a) => a.key), turnCalled };
+    if (wakeScreen(eyes.current, now)) touched();
+    eyes.current = now;
+  });
   // Climbs show as the drawer, put away with a tap or a swipe (decided once, 5 Dec). Radar and a turn being called come
   // first; a workout's hard step is never interrupted (the drawer is not shown over the workout page).
   void climbing; void hardStep;
@@ -244,13 +253,13 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
     return <PageView page={p} live={live} settings={settings} recent={rec.recent} track={track} chart={hub.chart()} slowMap={saving} still={copy} onHold={(block) => { if (p.blocks.find((b) => b.id === block)?.kind === 'field') setChoosing({ page: p.id, block }); }} />;
   };
   return (
-    <div class={`screen ride m-${moment}${carBehind ? ' car' : ''}${paused ? ' paused' : ''}${paused || lapShown || srcNote || carBehind || moment === 'clear' || (hub.alerts.length > 0 && hub.routePhase() !== 'off') ? ' striped' : ''}`} data-theme={saving ? 'black' : undefined} style={{ '--glow': glow }} onPointerDown={touched}>
+    <div class={`screen ride m-${moment}${carBehind ? ' car' : ''}${paused ? ' paused' : ''}${paused || lapShown || srcNote || carBehind || moment === 'clear' || (hub.alerts.length > 0 && hub.routePhase() !== 'off') ? ' striped' : ''}`} style={{ '--glow': glow }} onPointerDown={touched}>
       {/* The two menus have buttons too, kept out of sight, for VoiceOver and switch control. */}
       <button class="sr-only" aria-label="Open lights, sound and lock" onClick={() => setSheet('top')} />
-      <TopLine before={before} paused={paused} profileName={profileName} />
+      <TopLine before={before} paused={paused} profileName={profileName} saving={saving} />
       {carBehind || moment === 'clear' ? <CarBand /> : null}
-      {paused ? <PausedStrip /> : lapShown ? <LapStrip /> : srcNote && !carBehind ? <div class="source-strip" role="status">{srcNote}</div> : !carBehind && hub.alerts.length && hub.routePhase() !== 'off' ? <AlertStrip open={alertsOpen} setOpen={setAlertsOpen} /> : null}
-      {/* The practice note gives way to any strip, so the fields keep their room on the smallest phones. */}
+      {paused ? <PausedStrip /> : lapShown ? <LapStrip /> : srcNote && !carBehind ? <div class="source-strip" role="status">{srcNote}</div> : !hub.alertStripHidden() && hub.alerts.length ? <AlertStrip open={alertsOpen} setOpen={setAlertsOpen} /> : null}
+      {/* The practice note gives way to the Paused, Lap and source strips and to a car behind; it shows with the alert strip. */}
       {hub.practice && !paused && !carBehind && !lapShown && !srcNote ? <div class="practice-note">Practice ride · pretend sensors · not saved</div> : null}
       {wk && at === 0 ? null : <WorkoutStrip />}
       <div class="strip" ref={strip} onScroll={onScroll} onTouchStart={gestStart} onTouchMove={gestMove} onTouchEnd={gestEnd} onTouchCancel={gestEnd}>
@@ -365,13 +374,15 @@ const hm = () => { const d = new Date(); return `${d.getHours() % 12 || 12}:${St
 
 /** Before Start: "Not recording" and the profile. Riding: the ride's time and the clock in large figures; paused, the
  *  time in amber with a pause mark. A car behind no longer takes this line: the band below it does. */
-function TopLine({ before, paused, profileName }: { before: boolean; paused: boolean; profileName: string }) {
+function TopLine({ before, paused, profileName, saving }: { before: boolean; paused: boolean; profileName: string; saving: boolean }) {
   const live = hub.live;
   return (
     <div class="topline">
       <div class="tl-row">
         {before ? <div class="tl-state"><i class="dot before" />Not recording · {profileName}</div>
           : <div class={`tl-time${paused ? ' is-paused' : ''}`}>{paused ? <i class="pause-mark" aria-label="Paused"><b /><b /></i> : <i class={`dot ${live.moving ? 'rec' : 'wait'}`} />}<b>{clockText(live.movSecs)}</b></div>}
+        {/* The battery saver's quiet mark (brief of 9 Dec): a small battery beside the clock while the rider has it on. */}
+        {saving ? <span class="tl-saver" role="img" aria-label="Battery saver on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ALERT_ICON.saver} /></svg></span> : null}
         <b class="tl-clock">{hm()}</b>
       </div>
     </div>
@@ -381,11 +392,13 @@ function TopLine({ before, paused, profileName }: { before: boolean; paused: boo
 const ALERT_ICON: Record<string, string> = {
   sensor: 'M3 12h4l3-7 4 14 3-7h4',
   battery: 'M3 7h16v10H3zM21 10v4M6 10v4',
+  saver: 'M3 7h16v10H3zM21 10v4M6 10v4M9 10v4',
   gps: 'M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6M12 2v4M12 18v4M2 12h4M18 12h4',
   rain: 'M7 15a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 8 4 4 0 0 1 18 15.9H7zM8 19l-1 2M12 19l-1 2M16 19l-1 2',
 };
 /** The alert strip (4 Dec, night): one band under the top line for everything worth a glance. The most important shows,
- *  the rest are counted; a tap opens them all, and a tap on one clears it. */
+ *  the rest are counted; a tap opens them all, and a tap on one clears it. An alert that offers something to do (the
+ *  battery saver's offer, 9 Dec) carries its own button and a Not now, and is cleared by either. */
 function AlertStrip({ open, setOpen }: { open: boolean; setOpen: (v: boolean) => void }) {
   const list = hub.alerts, first = list[0];
   if (!first) return null;
@@ -396,10 +409,24 @@ function AlertStrip({ open, setOpen }: { open: boolean; setOpen: (v: boolean) =>
       {more ? <span class="as-more">{more} more ›</span> : null}
     </span>
   );
+  // An offer keeps the strip's one-row height: the level, then its action and a Not now (✕), each a button of its own,
+  // so a tap on the words never acts (a tap elsewhere on the strip dismisses other alerts, so it must not turn anything on).
+  const offer = (a: typeof first, cls: string) => (
+    <div class={`as-offer ${cls}`}>
+      <span class="as-row">
+        <svg class="as-icon" viewBox="0 0 24 24" aria-hidden="true"><path d={ALERT_ICON[a.kind]} /></svg>
+        <span class="as-words"><b>{a.word}</b><span>{a.detail}</span></span>
+        <button class="as-act" onClick={() => { if (a.action?.job === 'saverOn') hub.setSaver(true); if (list.length <= 2) setOpen(false); }}>{a.action!.label}</button>
+        <button class="as-not" aria-label="Not now" onClick={() => { hub.clearAlert(a.key); if (list.length <= 2) setOpen(false); }}>✕</button>
+      </span>
+    </div>
+  );
   return (
     <div class={`alert-strip ${first.level}${open ? ' open' : ''}`} role="alert">
-      <button class="as-main" onClick={() => (list.length > 1 ? setOpen(!open) : hub.clearAlert(first.key))} aria-label={list.length > 1 ? 'Show every alert' : 'Clear this alert'}>{row(first, open ? undefined : list.length - 1)}</button>
-      {open ? list.map((a) => <button class="as-item" onClick={() => { hub.clearAlert(a.key); if (list.length <= 2) setOpen(false); }} aria-label={`Clear: ${a.word}`}>{row(a)}</button>) : null}
+      {first.action && !open
+        ? offer(first, 'as-main')
+        : <button class="as-main" onClick={() => (list.length > 1 ? setOpen(!open) : hub.clearAlert(first.key))} aria-label={list.length > 1 ? (open ? 'Close the alerts' : 'Show every alert') : 'Clear this alert'}>{row(first, open ? undefined : list.length - 1)}</button>}
+      {open ? list.map((a) => (a.action ? offer(a, 'as-item') : <button class="as-item" onClick={() => { hub.clearAlert(a.key); if (list.length <= 2) setOpen(false); }} aria-label={`Clear: ${a.word}`}>{row(a)}</button>)) : null}
     </div>
   );
 }

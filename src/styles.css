@@ -2147,3 +2147,20 @@ html[data-theme='red'] .pf-new .pf-copy { box-shadow: inset 0 0 0 2px #ff4a3d; }
 .rp-x span.end { transform: translateX(-100%); }
 .rp-key { display: flex; flex-wrap: nowrap; gap: 12px; margin: 3px 2px 0; font-size: 11px; font-weight: 400; color: var(--lk-unit, var(--mute)); white-space: nowrap; overflow: hidden; }
 .rp-key b { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 4px; vertical-align: 0; }
+
+/* The battery saver (brief of 9 Dec). Its offer in the alert strip keeps the strip's one-row height: the battery level,
+   then "Turn on battery saver" (on two lines) and a Not now (✕), each its own button. */
+.screen.ride .alert-strip .as-offer .as-row { gap: 8px; padding: 3px 3px 3px 14px; }
+.alert-strip .as-offer button { flex: none; width: auto; min-height: 44px; border-radius: 12px; text-align: center; font-weight: 800; }
+.alert-strip .as-offer .as-act { width: 136px; padding: 4px 8px; font-size: 15px; line-height: 1.1; background: #3a2400; color: #FFCB3D; }
+.alert-strip .as-offer .as-not { width: 44px; font-size: 18px; background: rgba(0,0,0,.14); color: #3a2400; }
+[data-theme='red'] .alert-strip .as-offer .as-act { background: #ff4a3d; color: #000; }
+[data-theme='red'] .alert-strip .as-offer .as-not { background: #000; color: #ff4a3d; box-shadow: inset 0 0 0 2px #ff4a3d; }
+/* Its quiet mark on the top line, beside the clock, while the rider has it on. */
+.tl-saver { flex-shrink: 0; margin-left: auto; display: flex; align-items: center; color: var(--lk-num, var(--ink)); opacity: .6; }
+.tl-saver svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+html[data-theme] .screen.ride.car .tl-saver { color: #ffffff; }
+html[data-theme='red'] .screen.ride.car .tl-saver { color: #ff4a3d; }
+/* The battery saver's switch in the pull-down: its name at the left, the switch at the right, its line underneath. */
+.rm-sheet .rm-btn.rm-saver { flex-direction: row; justify-content: space-between; padding: 0 12px 0 18px; }
+.rm-sheet .rm-saver-note { margin-top: -2px; font-size: 14px; line-height: 1.3; }

@@ -7,10 +7,10 @@ import type { Settings } from '../settings';
 import { scaleTop } from './scales';
 
 export type Look = 'number' | 'fill' | 'ring' | 'dial' | 'zonedial' | 'speedo' | 'tape' | 'zonebar' | 'bars' | 'trend' | 'bar' | 'compass' | 'clock' | 'tilt' | 'windpic' | 'climbpic';
-export const LOOK_NAMES: Record<Look, string> = { number: 'Number', fill: 'Color fill', ring: 'Ring', dial: 'Dial', zonedial: 'Zone dial', speedo: 'Speedometer', compass: 'Compass', clock: 'Analogue clock', tilt: 'Tilt gauge', tape: 'Sliding tape', zonebar: 'Zone bar', bars: 'Bars · last 5 min', trend: 'Trend line', bar: 'Bar', windpic: 'Wind arrow', climbpic: 'Climb profile' };
+export const LOOK_NAMES: Record<Look, string> = { number: 'Number', fill: 'Color fill', ring: 'Ring', dial: 'Dial', zonedial: 'Zone dial', speedo: 'Speedometer', compass: 'Compass', clock: 'Analog clock', tilt: 'Tilt gauge', tape: 'Sliding tape', zonebar: 'Zone bar', bars: 'Bars · last 5 min', trend: 'Trend line', bar: 'Bar', windpic: 'Wind arrow', climbpic: 'Climb profile' };
 export const LOOK_HINTS: Record<Look, string> = {
   number: 'Plain and largest', fill: 'The whole tile is the zone', ring: 'A full ring of zones, glowing where you are', dial: 'Zones round an arc', zonedial: 'Which zone you are in, on a dial', speedo: 'A needle round a numbered rim', compass: 'A rose that turns with you', clock: 'A clock face', tilt: 'The road tipping as it steepens', tape: 'A ruler sliding behind a fixed pointer',
-  windpic: 'The wind blowing at you, as you ride', climbpic: 'The climb colored by steepness, with you on it', zonebar: 'A marker along the zones', bars: 'Five minutes as bars in zone colours', trend: 'The last five minutes', bar: 'Now against your average',
+  windpic: 'The wind blowing at you, as you ride', climbpic: 'The climb colored by steepness, with you on it', zonebar: 'A marker along the zones', bars: 'Five minutes as bars in zone colors', trend: 'The last five minutes', bar: 'Now against your average',
 };
 
 export type Family = 'Power' | 'Heart rate' | 'Speed' | 'Cadence' | 'Distance and time' | 'Climbing' | 'Laps' | 'Workout' | 'Route' | 'Weather' | 'Radar' | 'Other';

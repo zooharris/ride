@@ -1,7 +1,8 @@
 /**
- * The small picture of a route over the map, for the Routes list: the map's quiet overview, with the route drawn by the
- * same line rule as every other map (src/map/style.ts). Made once, off screen, when the phone has a
- * connection, and kept with the route; with none, the list shows the route's line alone and the picture is made later.
+ * The small picture of a route over the map, for the Routes list: the map's quiet thumbnail use (no names, faded
+ * streets), with the route drawn by the same line rule as every other map (src/map/style.ts). Made once, off screen,
+ * when the phone has a connection, and kept with the route; with none, the list shows the route's line alone and the
+ * picture is made later.
  */
 import maplibregl from 'maplibre-gl';
 import type { Route } from '../engine/route';
@@ -20,7 +21,7 @@ export function routePicture(r: Route, theme: MapTheme): Promise<string | undefi
     let failed = false, over = false, m: maplibregl.Map | undefined;
     const finish = (url: string | undefined) => { if (over) return; over = true; try { m?.remove(); } catch { /* gone */ } box.remove(); done(url); };
     try {
-      m = new maplibregl.Map({ container: box, style: mapStyle(theme, { overview: true }), interactive: false, attributionControl: false, fadeDuration: 0, preserveDrawingBuffer: true, center: [r.lon[0], r.lat[0]], zoom: 11 } as maplibregl.MapOptions);
+      m = new maplibregl.Map({ container: box, style: mapStyle(theme, { thumb: true }), interactive: false, attributionControl: false, fadeDuration: 0, preserveDrawingBuffer: true, center: [r.lon[0], r.lat[0]], zoom: 11 } as maplibregl.MapOptions);
     } catch { finish(undefined); return; }
     m.on('error', () => { failed = true; });
     m.on('style.load', () => {

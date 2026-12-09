@@ -11,7 +11,7 @@ import { bearing as bearingOf, type Ahead, type Cue, type Route } from '../engin
 import { zoneColoursFor } from '../engine/zones';
 import { hub } from '../hub';
 import { THRESHOLDS } from '../engine/thresholds';
-import { LINE_PX, RIDER_INK, ROUTE_INK, lineWidth, mapStyle, tilted } from '../map/style';
+import { FIRST_NAME_LAYER, LINE_PX, RIDER_INK, ROUTE_INK, lineWidth, mapStyle, tilted } from '../map/style';
 import { RIDER_ON_MAP, SIGN_FLIP_AT } from './layout';
 import type { Settings } from '../settings';
 
@@ -115,7 +115,8 @@ export function MapBlock({ live, settings, track, slow, route, ahead, preview, s
   const headingUp = settings.mapUp !== 'north' && !preview;
   // The 3D map (brief 1.7): only this live map tilts, only with the setting on, and never in Red night.
   const tilt = tilted({ live: !preview, map3d: settings.map3d, theme: settings.theme });
-  const use = { overview: !!preview, tilt };
+  // The route and activity pages are drawn like the live map, names and all (brief of 9 Dec); only thumbnails are quiet.
+  const use = { tilt };
   // How the camera sits: tilted, the rider in the lower third (padding at the top moves the map's centre, where the
   // rider is kept, down the screen, and zooming keeps the rider in place); flat, as before.
   const camera = (m: maplibregl.Map) => {
@@ -143,10 +144,12 @@ export function MapBlock({ live, settings, track, slow, route, ahead, preview, s
   }, []);
 
   // A change of theme, or of the 3D map, redraws the map in that theme's colours, flat or with buildings standing (a
-  // preview stays a quiet overview); the lines are laid on again once it has. The style is rebuilt, not diffed, so
+  // preview stays flat); the lines are laid on again once it has. The style is rebuilt, not diffed, so
   // 'style.load' always comes and every line and marker is laid on again, in its order (the looks differ in their
-  // layers: Day has road edges, the 3D map has standing buildings). The app's own lines are always added last, above
-  // the buildings, so a building never hides the route or the road ridden.
+  // layers: Day has road edges, the 3D map has standing buildings). The app's own lines are always added above the
+  // roads and buildings, so a building never hides the route or the road ridden. On the live map they go on top of
+  // everything; on the route and activity pages they go beneath the street names and landmarks (brief of 9 Dec, 2.6),
+  // so the name of the road ridden is never covered by its line.
   const themed = useRef(look.current);
   useEffect(() => {
     const m = map.current;
@@ -176,7 +179,7 @@ export function MapBlock({ live, settings, track, slow, route, ahead, preview, s
       if (src) src.setData(data as never);
       // A map of a whole ride or route is seen from far out, where the map would drop a short line as too small to
       // draw: a long ride's road, cut into many short runs by effort, vanished. There, every line is kept.
-      else { m.addSource(id, { type: 'geojson', data: data as never, ...(preview ? { tolerance: 0 } : {}) }); for (const l of layers()) m.addLayer(l); }
+      else { m.addSource(id, { type: 'geojson', data: data as never, ...(preview ? { tolerance: 0 } : {}) }); const under = preview && m.getLayer(FIRST_NAME_LAYER) ? FIRST_NAME_LAYER : undefined; for (const l of layers()) m.addLayer(l, under); }
     };
     const round = { 'line-cap': 'round' as const, 'line-join': 'round' as const };
     const ink = ROUTE_INK[settings.theme], red = settings.theme === 'red';
@@ -300,7 +303,7 @@ export function MapBlock({ live, settings, track, slow, route, ahead, preview, s
     const m = map.current;
     if (!m || preview || exploring || live.lat == null || live.lon == null) return;
     // Saving battery, the map moves every few seconds; a change to the 3D map is shown at once all the same.
-    if (slow && me.current && Date.now() - moved.current < 5000 && followedTilt.current === tilt) return;
+    if (slow && me.current && Date.now() - moved.current < THRESHOLDS.saverMapEveryMs && followedTilt.current === tilt) return;
     moved.current = Date.now(); followedTilt.current = tilt;
     const view = camera(m);
     const at: [number, number] = [live.lon, live.lat];

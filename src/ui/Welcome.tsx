@@ -63,7 +63,7 @@ export function Welcome({ done }: { done: () => void }) {
 
   if (step === 0) {
     return (
-      <div class="hero" data-theme="night">
+      <div class="hero">
         <HeroRing />
         <div class="hero-brand"><Logo height={52} onDark /><div class="hero-ride">COCKPIT</div></div>
         <div class="hero-foot">
@@ -78,9 +78,9 @@ export function Welcome({ done }: { done: () => void }) {
   const fresh = hub.found.filter((f) => !known.some((k) => k.id === f.id));
   const bt = hub.bluetooth;
   return (
-    <div data-theme="night" class="setup-wrap">
+    <div class="setup-wrap">
       {step === 1 ? (
-        <Step n={1} title="First, your numbers." sub="Zones and colours are only right when they are yours." back={() => setStep(0)}>
+        <Step n={1} title="First, your numbers." sub="Zones and colors are only right when they are yours." back={() => setStep(0)}>
           <FolderCard />
           {s.numbers === 'cycling' ? <p class="hint">Your numbers are coming from Antogo: FTP {s.ftp} W, maximum heart rate {s.maxHr} bpm. You can change this later in Settings.</p> : <>
           <div class="choice">{(['imperial', 'metric'] as Units[]).map((u) => <button class={s.units === u ? 'on' : ''} onClick={() => hub.update({ units: u })}>{u === 'imperial' ? 'Miles and feet' : 'Kilometers and meters'}</button>)}</div>

@@ -41,8 +41,9 @@ export interface Settings {
   dimAfter: 0 | 15 | 30 | 60;
   /** Whether the screen is kept on for the whole ride. Off lets the iPhone lock itself as usual; the ride still records. */
   keepAwake: boolean;
-  /** Battery saver: off, on, or by itself once the battery is under 30%. */
-  saver: 'off' | 'on' | 'auto';
+  /** Battery saver, the rider's own switch (brief of 9 Dec): it never comes on by itself. A stored 'auto', from before
+   *  the rider had the say, reads as off (see readSaver). */
+  saver: 'off' | 'on';
   /** The brightness the rider set for riding, 0 to 1. Unset leaves the iPhone's own. */
   brightness?: number;
   /** Which device to use for each measure where two send it (board 267): the rider's tap on Sensors. Unset: the first added. */
@@ -286,6 +287,7 @@ export function loadSettings(): Settings {
     if (!raw) return withProfiles(defaults());
     const s = { ...defaults(), ...(JSON.parse(raw) as Partial<Settings>) };
     if (!Array.isArray(s.pages) || !s.pages.length) s.pages = defaults().pages;
+    s.saver = readSaver(s.saver);
     // Riders from before Auto existed are switched to it once (Todd, 4 Dec); a look they choose afterwards is kept.
     if (!(JSON.parse(raw) as Partial<Settings>).autoLookSet) { s.autoLook = true; s.autoLookSet = true; }
     // A rider set up before heart-rate zones were set from threshold starts at nine tenths of their maximum, as Antogo does for a threshold not yet known.
@@ -301,6 +303,9 @@ export function loadSettings(): Settings {
     return withProfiles(s);
   } catch { return withProfiles(defaults()); }
 }
+/** The battery saver as stored: on only when the rider turned it on; anything else, the old 'auto' included, is off. */
+export const readSaver = (v: unknown): Settings['saver'] => (v === 'on' ? 'on' : 'off');
+
 export function saveSettings(s: Settings): void {
   try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* kept for this session only */ }
 }

@@ -2,7 +2,7 @@ import { expression, validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
 import type { LayerSpecification } from 'maplibre-gl';
 import { describe, expect, it } from 'vitest';
 import { THRESHOLDS } from '../engine/thresholds';
-import { LANDMARK_CLASSES, LINE_PX, ROUTE_INK, lineWidth, mapStyle, tilted, type MapTheme } from './style';
+import { FIRST_NAME_LAYER, LANDMARK_CLASSES, LINE_PX, NAME_ROADS, ROUTE_INK, lineWidth, mapStyle, nameZoom, tilted, type MapTheme } from './style';
 
 const LOOKS: MapTheme[] = ['night', 'day', 'black', 'red'];
 const ids = (theme: MapTheme, use = {}) => mapStyle(theme, use).layers.map((l) => l.id);
@@ -16,7 +16,7 @@ const at = (value: unknown, zoom: number) => {
 };
 
 // The brief's order, bottom to top (1.2, and the notes for its layers). Day adds road edges before the paths.
-const ORDER = ['ground', 'homes', 'shops', 'industry', 'civic', 'grass', 'wood', 'park', 'sports', 'water', 'waterway', 'building', 'path', 'cycle', 'small', 'middle', 'main', 'street-name', 'landmark-dot', 'landmark-name', 'water-name', 'water-name-line', 'place-name'];
+const ORDER = ['ground', 'homes', 'shops', 'industry', 'civic', 'grass', 'wood', 'park', 'sports', 'water', 'waterway', 'building', 'path', 'cycle', 'small', 'middle', 'main', 'street-name-small', 'street-name-middle', 'street-name-main', 'landmark-dot', 'landmark-name', 'water-name', 'water-name-line', 'place-name'];
 const DAY_ORDER = [...ORDER.slice(0, ORDER.indexOf('path')), 'small-edge', 'middle-edge', 'main-edge', ...ORDER.slice(ORDER.indexOf('path'))];
 
 // The brief's table (1.3).
@@ -28,8 +28,8 @@ const TABLE: Record<MapTheme, { ground: string; water: string; building: [string
 };
 
 describe("Antogo's map style", () => {
-  it('is a valid map style in every look, live, overview and tilted', () => {
-    for (const theme of LOOKS) for (const use of [{}, { overview: true }, { tilt: true }, { overview: true, tilt: true }]) expect(validateStyleMin(mapStyle(theme, use)).map((e) => e.message)).toEqual([]);
+  it('is a valid map style in every look, live, thumbnail and tilted', () => {
+    for (const theme of LOOKS) for (const use of [{}, { thumb: true }, { tilt: true }, { thumb: true, tilt: true }]) expect(validateStyleMin(mapStyle(theme, use)).map((e) => e.message)).toEqual([]);
   });
 
   it('draws its layers in the brief\'s order in every look', () => {
@@ -45,7 +45,7 @@ describe("Antogo's map style", () => {
       expect([layer(theme, 'building').paint['fill-color'], layer(theme, 'building').paint['fill-outline-color']]).toEqual(t.building);
       expect(layer(theme, 'shops').paint['fill-color']).toBe(t.shops);
       expect(layer(theme, 'civic').paint['fill-color']).toBe(t.civic);
-      expect(layer(theme, 'street-name').paint['text-color']).toBe(t.name);
+      for (const id of [NAME_ROADS.main.id, NAME_ROADS.middle.id, NAME_ROADS.small.id]) expect(layer(theme, id).paint['text-color']).toBe(t.name);
       expect(layer(theme, 'place-name').paint['text-color']).toBe(t.name);
       expect(layer(theme, 'landmark-dot').paint['circle-color']).toBe(t.landmark);
       expect(layer(theme, 'landmark-name').paint['text-color']).toBe(t.landmark);
@@ -72,16 +72,50 @@ describe("Antogo's map style", () => {
     expect(layer('day', 'path').paint['line-dasharray']).toEqual([1, 1.8]);
   });
 
-  it('the quiet overview drops street names and landmarks and fades the roads, keeping land, water and town names', () => {
+  it('a thumbnail drops street names and landmarks and fades the roads, keeping land, water and town names', () => {
     for (const theme of LOOKS) {
-      const quiet = ids(theme, { overview: true });
-      expect(quiet).not.toContain('street-name');
-      expect(quiet).not.toContain('landmark-dot');
-      expect(quiet).not.toContain('landmark-name');
+      const quiet = ids(theme, { thumb: true });
+      for (const id of [NAME_ROADS.main.id, NAME_ROADS.middle.id, NAME_ROADS.small.id, 'landmark-dot', 'landmark-name']) expect(quiet).not.toContain(id);
       for (const id of ['ground', 'water', 'building', 'place-name', 'water-name']) expect(quiet).toContain(id);
       for (const id of ['small', 'middle', 'main', 'path']) {
-        const live = layer(theme, id).paint['line-opacity'] as number, faded = layer(theme, id, { overview: true }).paint['line-opacity'] as number;
-        expect(faded).toBeCloseTo(live * THRESHOLDS.mapOverviewRoadFade);
+        const live = layer(theme, id).paint['line-opacity'] as number, faded = layer(theme, id, { thumb: true }).paint['line-opacity'] as number;
+        expect(faded).toBeCloseTo(live * THRESHOLDS.mapThumbRoadFade);
+      }
+    }
+  });
+
+  it('a page map (route and activity pages) has the street names, landmarks, buildings and full-strength roads of the live map (brief of 9 Dec)', () => {
+    for (const theme of LOOKS) {
+      // The page map asks for no quiet use and no tilt: the very style the flat live map draws.
+      const page = mapStyle(theme, {});
+      const has = page.layers.map((l) => l.id);
+      for (const id of [NAME_ROADS.main.id, NAME_ROADS.middle.id, NAME_ROADS.small.id, 'landmark-dot', 'landmark-name', 'building']) expect(has).toContain(id);
+      const [small, middle, main] = (['small', 'middle', 'main'] as const).map((id) => (page.layers.find((l) => l.id === id) as { paint: Record<string, unknown> }).paint['line-opacity']);
+      const want = theme === 'red' ? [0.35, 0.5, 0.6] : theme === 'day' ? [1, 1, 1] : theme === 'night' ? [0.8, 0.97, 1] : [0.78, 0.97, 1];
+      expect([small, middle, main]).toEqual(want);
+      // The lowest name layer, which the page map lays its lines beneath, is the first of the names and landmarks.
+      const firstLabel = has.findIndex((id) => id.startsWith('street-name') || id.startsWith('landmark'));
+      expect(has[firstLabel]).toBe(FIRST_NAME_LAYER);
+    }
+  });
+
+  it('names main roads from zoom 11, middle roads from 12.5 and every other street from 14, from the thresholds', () => {
+    expect(nameZoom()).toEqual({ main: THRESHOLDS.mapNameMainZoom, middle: THRESHOLDS.mapNameMiddleZoom, small: THRESHOLDS.mapNameSmallZoom });
+    expect([THRESHOLDS.mapNameMainZoom, THRESHOLDS.mapNameMiddleZoom, THRESHOLDS.mapNameSmallZoom]).toEqual([11, 12.5, 14]);
+    const classOf = (f: unknown) => JSON.stringify(f);
+    for (const theme of LOOKS) {
+      expect(layer(theme, NAME_ROADS.main.id).minzoom).toBe(THRESHOLDS.mapNameMainZoom);
+      expect(layer(theme, NAME_ROADS.middle.id).minzoom).toBe(THRESHOLDS.mapNameMiddleZoom);
+      expect(layer(theme, NAME_ROADS.small.id).minzoom).toBe(THRESHOLDS.mapNameSmallZoom);
+      expect(classOf(layer(theme, NAME_ROADS.main.id).filter)).toContain('"primary","trunk","motorway"');
+      expect(classOf(layer(theme, NAME_ROADS.middle.id).filter)).toContain('"secondary","tertiary"');
+      // Every other street: anything not a main or middle road.
+      expect(classOf(layer(theme, NAME_ROADS.small.id).filter)).toContain('["!",["in",["get","class"],["literal",["primary","trunk","motorway","secondary","tertiary"]]]]');
+      // Today's type, offset and halo on every name layer.
+      for (const id of [NAME_ROADS.main.id, NAME_ROADS.middle.id, NAME_ROADS.small.id]) {
+        const l = layer(theme, id);
+        expect(l.layout).toMatchObject({ 'text-font': ['Noto Sans Bold'], 'text-size': 11.5, 'symbol-placement': 'line', 'text-letter-spacing': 0.04, 'text-offset': [0, -0.85] });
+        expect(l.paint['text-halo-width']).toBe(1.5);
       }
     }
   });

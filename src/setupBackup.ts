@@ -5,7 +5,7 @@
  * and so do the rider's numbers (they come from Antogo or are set by hand).
  * The platform leaves the `cockpit` folder alone (the running note asks it to).
  */
-import type { Settings } from './settings';
+import { readSaver, type Settings } from './settings';
 
 export const SETUP_DIR = 'cockpit';
 export const SETUP_APP = 'Antogo Cockpit setup';
@@ -34,5 +34,7 @@ export function readSetup(text: string | null): SetupFile | undefined {
 export function withSetup(f: SetupFile): Partial<Settings> {
   const change: Record<string, unknown> = {};
   for (const k of SETUP_KEYS) if ((f.setup as Record<string, unknown>)[k] !== undefined) change[k] = (f.setup as Record<string, unknown>)[k];
+  // A setup backed up before the rider had the say over the battery saver may carry 'auto': it is restored as off.
+  if (change.saver !== undefined) change.saver = readSaver(change.saver);
   return change as Partial<Settings>;
 }

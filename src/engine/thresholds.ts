@@ -47,8 +47,17 @@ export const THRESHOLDS = {
   resumeRidingOffS: 3,
   /** A radar that connects and drops this many times in a row is told to be paired again. */
   radarDropsBeforePairing: 3,
-  /** Battery saver comes on by itself below this share of charge. */
+  /** Battery saver (brief of 9 Dec): it is offered once a ride when the phone's battery, unplugged, drops below this
+   *  share of charge; it never comes on by itself. */
   saverBelow: 0.3,
+  /** The battery saver's offer stays up this many seconds of being seen (time hidden behind another strip or alert does
+   *  not count) unless the rider answers it first. */
+  saverOfferS: 60,
+  /** With the battery saver on, the ride screen dims after this many seconds without a touch, to at most this
+   *  brightness (0 to 1), and brightens at a touch. */
+  saverDimAfterS: 15, saverDimLevel: 0.12,
+  /** With the battery saver on, the live map is moved at most this often (milliseconds), not at every fix. */
+  saverMapEveryMs: 5000,
   /** The climb picture's colors change at these gradients (percent): green, yellow, orange, red; steeper is violet. */
   climbSteepness: [3, 6, 9, 12] as const,
   /** Instrument scales: room left above the rider's best, as a share of it. */
@@ -95,9 +104,12 @@ export const THRESHOLDS = {
   /** The map's one rule for line thickness (brief of 7 Dec, 1.4): the route, the road ridden and their edges are full
    *  thickness at mapLineFullZoom and above, and thin steadily to mapLineThinFactor of it at mapLineThinZoom and below. */
   mapLineFullZoom: 15, mapLineThinZoom: 12, mapLineThinFactor: 0.5,
-  /** A map showing a whole route or ride (overview: the route and activity pages, thumbnails) draws its streets at this
-   *  share of their usual strength, so the line is the subject (brief of 7 Dec, 1.5). */
-  mapOverviewRoadFade: 0.55,
+  /** A route's small picture in the lists (the thumbnail) draws its streets at this share of their usual strength, so the
+   *  line is the subject (brief of 7 Dec, 1.5; since 9 Dec the thumbnail alone is quiet). */
+  mapThumbRoadFade: 0.55,
+  /** Street names by road (brief of 9 Dec, 2.4), on every map that names streets: main roads (primary, trunk, motorway)
+   *  are named from this zoom, middle roads (secondary, tertiary) from the next, and every other street from the last. */
+  mapNameMainZoom: 11, mapNameMiddleZoom: 12.5, mapNameSmallZoom: 14,
   /** 3D buildings (brief 1.7): drawn at this many times their real height so houses read, and a building with no height
    *  in the tiles is taken as this tall (metres). */
   mapBuildingHeightScale: 1.7, mapBuildingDefaultM: 6,

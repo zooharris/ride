@@ -1,5 +1,5 @@
 /**
- * The one pull-down away from the ride pages (board 265, 6 Dec): a swipe down from the middle of Home, Menu or Settings
+ * The one pull-down away from the ride pages (board 265, 6 Dec): a swipe down from the middle of Home or Menu
  * opens the same panel as on a ride page, with Help in place of Lock. A screen whose content scrolls keeps its swipe
  * for scrolling, so the panel opens only where the screen does not scroll.
  */

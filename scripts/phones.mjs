@@ -56,8 +56,6 @@ for (const [phone, P] of phones) for (const look of LOOKS) {
     for (const n of shown.querySelectorAll('.tile:not(.map) .num:not(.empty)')) { const f = parseFloat(getComputedStyle(n).fontSize); if (n.textContent.trim().length && f < 27.5) bad.push(`small number ${f.toFixed(1)}: "${n.textContent}"`); }
     return bad.map((x) => `page ${i + 1}, ${state}: ${x}`);
   }, { state, i });
-  // A real ride has no practice note: it is hidden for the checks, which stand for a real ride.
-  await page.addStyleTag({ content: '.practice-note { display: none !important; }' });
   const tabs = page.getByRole('tab');
   const n = await tabs.count();
   const states = [['none', false, 'none'], ['alert', true, 'none'], ['car', false, 'closing'], ['clear+alert', true, 'clear']];

@@ -58,7 +58,7 @@ export const fitsSmallest = (blocks: Block[]) => pageMinPx(blocks) <= SMALLEST_P
  * Heights in points, measured on the smallest iPhone: the alert strip (one row, an offer included), the car-behind band
  * (with its fuse; "Clear behind" is the shorter one), the workout's line on the other pages, and the turn line.
  */
-export const OVER_PAGES_PX = { alert: 54, carBehind: 100, clearBehind: 56, workoutLine: 48, turnLine: 56 } as const;
+export const OVER_PAGES_PX = { alert: 54, carBehind: 100, clearBehind: 56, workoutLine: 48, turnLine: 56, practiceNote: 33 } as const;
 export type OverPages = keyof typeof OVER_PAGES_PX;
 /** What the rows have when strips take their room. */
 export const roomWith = (over: OverPages[], page = SMALLEST_PAGE_PX) => page - over.reduce((n, k) => n + OVER_PAGES_PX[k] + ROW_GAP_PX, 0);

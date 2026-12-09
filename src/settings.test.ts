@@ -122,7 +122,8 @@ describe('the ride screens fit the smallest iPhone', () => {
       ...TEMPLATES.map((t) => [t.name, t.make()] as const),
       ...defaults().pages.map((p) => [p.name, p.blocks] as const),
     ];
-    const strips: OverPages[][] = [[], ['alert'], ['carBehind'], ['clearBehind', 'alert']];
+    // On the smallest phone the practice note shows only with nothing else over the pages (it gives way to a strip there).
+    const strips: OverPages[][] = [[], ['alert'], ['carBehind'], ['clearBehind', 'alert'], ['practiceNote']];
     const steady: OverPages[][] = [[], ['workoutLine'], ['turnLine']];
     // The floor itself leaves room for a caption and a number of the least size, with the squeezed padding.
     expect(SQUEEZE.rowFloorPx).toBeGreaterThanOrEqual(SQUEEZE.paddingPx + SQUEEZE.captionPx + SQUEEZE.numberFloorPx);

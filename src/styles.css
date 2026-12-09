@@ -1309,6 +1309,9 @@ html[data-theme] .tile:not(.map) .tl .tcap .gicon { display: inline-block; verti
 [data-theme='red'] .wk-bar2 .band { background: #ff4a3d; } [data-theme='red'] .wk-bar2 .sofar { background: #000; border-color: #ff4a3d; }
 /* No text under 15 points on the ride screens (brief, rule 3). */
 .screen.ride .practice-note { font-size: 15px; }
+/* On a short screen the practice note gives way while a strip or band shows (an alert, a car, Clear behind), so the
+   fields keep their floor (9 Dec, Fable's review). */
+@media (max-height: 700px) { .screen.ride.striped .practice-note { display: none; } }
 
 /* ═══ Stage 2 of the 5 Dec brief: Lap and Pause, the strips under the top line, the two menus ═══════════════════════ */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); border: 0; }

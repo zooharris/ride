@@ -11,7 +11,9 @@ export type NativeEvent =
   | { t: number; k: 'gatt'; id: string; s: string; c: string; p: string }
   | { t: number; k: 'link'; id: string; on: boolean; name?: string }
   | { t: number; k: 'loc'; lat: number; lon: number; acc: number; alt?: number; vacc?: number; spd?: number; crs?: number }
-  | { t: number; k: 'baro'; rel: number };
+  | { t: number; k: 'baro'; rel: number }
+  /** A button pressed on the Apple Watch (RideWatch.swift), kept in order with everything else. */
+  | { t: number; k: 'watch'; c: import('../watch/link').WatchCommand; id: string };
 
 export interface FoundSensor { id: string; name: string; kinds: string[] }
 

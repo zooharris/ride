@@ -103,9 +103,13 @@ final class RideQueue {
 
     static func nowMs() -> Double { return Date().timeIntervalSince1970 * 1000 }
 
+    /// Also told of everything put in the queue: the Apple Watch link reads the basics from it while the pages sleep.
+    var tap: (([String: Any]) -> Void)?
+
     func put(_ e: [String: Any]) {
         if events.count >= limit { events.removeFirst(limit / 10) }
         events.append(e)
+        tap?(e)
     }
 
     func take() -> [[String: Any]] {
@@ -231,6 +235,12 @@ public class RideNativePlugin: CAPPlugin, CAPBridgedPlugin {
         return b
     }()
     private lazy var place: RidePlace = RidePlace(queue: queue)
+
+    /// The Apple Watch link (RideWatch.swift) shares the ride's queue and position, so the watch can start, pause and
+    /// follow a ride while the pages sleep.
+    override public func load() {
+        RideWatch.shared.attach(queue: queue, ride: { [weak self] in self?.place.riding() })
+    }
 
     private func onMain(_ work: @escaping () -> Void) { DispatchQueue.main.async(execute: work) }
 
@@ -758,6 +768,13 @@ final class RidePlace: NSObject, CLLocationManagerDelegate {
                 self.queue.put(["t": now, "k": "baro", "rel": d.relativeAltitude.doubleValue])
             }
         }
+    }
+
+    /// A ride started from the Apple Watch with the pages asleep: position keeps coming in the background, as when the
+    /// pages start a ride (the pages say the same again when they wake).
+    func riding() {
+        begin()
+        background(true)
     }
 
     func stop() {

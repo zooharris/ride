@@ -12,7 +12,7 @@ function setup(status: Partial<WatchStatus>, state: WatchState = 'recording') {
     watchSend: vi.fn(async () => undefined),
     watchOpen: vi.fn(async () => ({ opened: true })),
   } satisfies WatchPort;
-  const ride = { st: state, start: vi.fn(), pause: vi.fn(), resume: vi.fn(), lap: vi.fn(), end: vi.fn(), heartRate: vi.fn() };
+  const ride = { st: state, start: vi.fn(), pause: vi.fn(), resume: vi.fn(), lap: vi.fn(), end: vi.fn(), page: vi.fn(), lights: vi.fn(), heartRate: vi.fn() };
   const controls: RideControls = { ...ride, state: () => ride.st };
   const link = new WatchLink(port, controls);
   const tick = (now: number) => link.tick(now, () => ({ live: live(ride.st), practice: false, imperial: true, offRoute: false, vehicles: [] }));
@@ -28,7 +28,7 @@ describe('the phone-to-watch link', () => {
   });
 
   it('in a browser (no phone side) does nothing at all', async () => {
-    const link = new WatchLink(undefined, { state: () => 'idle', start: vi.fn(), pause: vi.fn(), resume: vi.fn(), lap: vi.fn(), end: vi.fn(), heartRate: vi.fn() });
+    const link = new WatchLink(undefined, { state: () => 'idle', start: vi.fn(), pause: vi.fn(), resume: vi.fn(), lap: vi.fn(), end: vi.fn(), page: vi.fn(), lights: vi.fn(), heartRate: vi.fn() });
     await link.tick(0, () => { throw new Error('not asked'); });
     expect(link.sent).toBe(0);
   });
@@ -59,11 +59,33 @@ describe('the phone-to-watch link', () => {
     expect(ride.resume).toHaveBeenCalledTimes(1);
   });
 
-  it('ends a ride once when End arrives twice, so the ride is saved once (and written to Health at most once)', () => {
-    const { ride, link } = setup({ paired: true, installed: true });
+  it('ends a ride once when End arrives twice (queue and list), so the ride is saved once and written to Health at most once', () => {
+    const { ride, link } = setup({ paired: true, installed: true }, 'paused');
     link.take({ t: 1, k: 'cmd', c: 'end', id: 'z' });
     link.take({ t: 1, k: 'cmd', c: 'end', id: 'z' });
     expect(ride.end).toHaveBeenCalledTimes(1);
+    expect(ride.end).toHaveBeenCalledWith(1);
+  });
+
+  it('ends a ride only while it is paused, as the watch offers End only then', () => {
+    const { ride, link } = setup({ paired: true, installed: true }, 'recording');
+    link.take({ t: 1, k: 'cmd', c: 'end', id: 'y' });
+    expect(ride.end).not.toHaveBeenCalled();
+  });
+
+  it('acts at the moment the button was pressed, so a press kept while the screens slept lands where it was made', () => {
+    const { ride, link } = setup({ paired: true, installed: true }, 'recording');
+    link.take({ t: 123456, k: 'cmd', c: 'pause', id: 'p' });
+    expect(ride.pause).toHaveBeenCalledWith(123456);
+  });
+
+  it(`turns the phone's pages and its lights from the Remote (board 6)`, () => {
+    const { ride, link } = setup({ paired: true, installed: true }, 'recording');
+    link.take({ t: 1, k: 'cmd', c: 'next', id: 'n' });
+    link.take({ t: 2, k: 'cmd', c: 'prev', id: 'v' });
+    link.take({ t: 3, k: 'cmd', c: 'lights', id: 'l' });
+    expect(ride.page.mock.calls).toEqual([[1], [-1]]);
+    expect(ride.lights).toHaveBeenCalledTimes(1);
   });
 
   it('starts a ride from the watch only when none is on', () => {

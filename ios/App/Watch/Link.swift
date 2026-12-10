@@ -26,15 +26,27 @@ final class PhoneLink: NSObject, WCSessionDelegate {
     private var active: Bool { WCSession.isSupported() && WCSession.default.activationState == .activated }
     var reachable: Bool { active && WCSession.default.isReachable }
 
+    /// What came back for a button: whether it reached Cockpit on the phone, whether Cockpit could act on it there
+    /// (it has not been closed), and how long the round trip took.
+    struct Reply { var reached: Bool; var ok: Bool; var ms: Int }
+
     /// A button pressed on the watch. With `queueIfAway`, a command the phone cannot be reached for now is delivered later.
-    func command(_ c: String, queueIfAway: Bool) {
-        guard active else { return }
+    func command(_ c: String, queueIfAway: Bool, done: @escaping (Reply) -> Void) {
+        guard active else { done(Reply(reached: false, ok: false, ms: 0)); return }
         let s = WCSession.default
-        let msg: [String: Any] = ["c": c, "id": UUID().uuidString, "t": Date().timeIntervalSince1970 * 1000]
+        let sent = Date()
+        let msg: [String: Any] = ["c": c, "id": UUID().uuidString, "t": sent.timeIntervalSince1970 * 1000]
+        let ms = { Int(Date().timeIntervalSince(sent) * 1000) }
         if s.isReachable {
-            s.sendMessage(msg, replyHandler: nil) { _ in if queueIfAway { s.transferUserInfo(msg) } }
-        } else if queueIfAway {
-            s.transferUserInfo(msg)
+            s.sendMessage(msg, replyHandler: { r in
+                DispatchQueue.main.async { done(Reply(reached: true, ok: (r["ok"] as? Bool) ?? true, ms: ms())) }
+            }, errorHandler: { _ in
+                if queueIfAway { s.transferUserInfo(msg) }
+                DispatchQueue.main.async { done(Reply(reached: false, ok: false, ms: ms())) }
+            })
+        } else {
+            if queueIfAway { s.transferUserInfo(msg) }
+            done(Reply(reached: false, ok: false, ms: 0))
         }
     }
 

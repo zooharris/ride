@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import CoreLocation
+import WatchKit
 
 /*
  Antogo Cockpit on the Apple Watch, step one (brief of 10 Dec 2026): the phone-to-watch link and the ride pages.
@@ -8,11 +9,18 @@ import CoreLocation
  One app, two modes. Step one builds "With iPhone": Cockpit on the iPhone records the ride (its GPS, its sensors, its
  Apple Health switch), and the watch shows it and works its buttons. The mode is fixed when the ride starts. "Watch
  only" comes in step two as an addition, not a rebuild: the watch already keeps its own ride clock, its own position
- and its own heart rate, and every page draws from whichever source is live (the phone's frame while it keeps coming,
- the watch's own when it stops: Waiting for iPhone, board 14).
+ and its own heart rate, and every page draws from whichever source is live.
 
- The watch never writes to Apple Health. It runs a workout session only so that it stays on the ride and can read its
- own heart rate, and that session is always discarded at the end (Session.swift).
+ With the iPhone locked or in a pocket, Cockpit's own side on the phone speaks for its sleeping screens (frames marked
+ `nat`): the basics stay live, and only the workout step and the next turn show grey. "Waiting for iPhone" (board 14)
+ is only for when the watch cannot hear the phone at all.
+
+ Buttons (approved by Todd): the Action button starts, then pauses and resumes; double tap starts, pauses and resumes;
+ the Digital Crown and side button together pause and resume where the watch passes that on (the app acts on the
+ system's pause-or-resume request); Lap on screen on the ride pages; End on screen only while paused. One wrist tap
+ confirms every pause and resume.
+
+ The watch never writes to Apple Health (Session.swift).
  */
 
 enum WatchConfig {
@@ -23,6 +31,12 @@ enum WatchConfig {
     static let frameVersion = 1
     /// The watch's own heart rate and speed count as live for this long (seconds).
     static let ownFreshS: Double = 10
+    /// How long the plain opening shows (seconds).
+    static let openingS: Double = 0.8
+    /// A second request within this long of the first (seconds) is the same press arriving twice.
+    static let sameRequestS: Double = 1.5
+    /// A turn this close (metres) counts as reached, for its second tap.
+    static let atTurnM: Double = 25
 }
 
 /// The ride's mode, fixed at Start. Step one has only "With iPhone"; "Watch only" is step two.
@@ -34,10 +48,10 @@ struct Frame: Decodable, Equatable {
     var at: Double
     var seq: Int
     var st: String
-    var pr: Bool
-    var im: Bool
+    var pr: Bool?
+    var im: Bool?
     var rt: Double
-    var el: Double
+    var el: Double?
     var d: Double
     var sp: Double?
     var pw: Double?
@@ -48,15 +62,28 @@ struct Frame: Decodable, Equatable {
     var tn: Turn?
     var off: Bool?
     var car: Car?
-    var lap: Int
+    var lap: Int?
+    var prof: String?
+    var rdy: Ready?
+    var rl: Double?
+    var eta: Double?
+    var lt: Lights?
+    var nat: Bool?
 
     struct Zone: Decodable, Equatable { var by: String; var n: Int; var name: String; var col: String }
     struct Workout: Decodable, Equatable {
+        var i: Int?; var dur: Double?
         var name: String; var step: String; var low: Double; var high: Double; var unit: String
         var left: Double; var totalLeft: Double; var standing: String?; var next: String?; var held: Bool; var done: Bool
     }
-    struct Turn: Decodable, Equatable { var kind: String; var inM: Double; var road: String?; var words: String; var near: Bool }
+    struct Turn: Decodable, Equatable { var id: Int?; var kind: String; var inM: Double; var road: String?; var words: String; var near: Bool }
     struct Car: Decodable, Equatable { var eta: Double?; var n: Int; var lit: Int }
+    struct Ready: Decodable, Equatable {
+        struct W: Decodable, Equatable { var name: String; var mins: Double; var shape: [[Double]] }
+        struct R: Decodable, Equatable { var name: String; var m: Double }
+        var wk: W?; var rt: R?
+    }
+    struct Lights: Decodable, Equatable { var set: String? }
 
     static func read(_ text: String) -> Frame? {
         guard let data = text.data(using: .utf8), let f = try? JSONDecoder().decode(Frame.self, from: data) else { return nil }
@@ -67,45 +94,8 @@ struct Frame: Decodable, Equatable {
 /// A number on a page, and whether it is live (white) or the last the phone sent (grey, board 14).
 struct Reading { var value: Double?; var live: Bool }
 
-/// The button check (brief section 9): eleven checks, run on the watch with no ride on.
-enum CheckItem: Int, CaseIterable, Identifiable {
-    case phone, numbers, start, pause, resume, end, crown, doubleTap, actionStart, actionNext, actionSide
-    var id: Int { rawValue }
-    var title: String {
-        switch self {
-        case .phone: return "iPhone answers"
-        case .numbers: return "iPhone's numbers arrive"
-        case .start: return "Start"
-        case .pause: return "Pause"
-        case .resume: return "Resume"
-        case .end: return "End ride, with its question"
-        case .crown: return "Crown turns the pages"
-        case .doubleTap: return "Double tap"
-        case .actionStart: return "Action button starts"
-        case .actionNext: return "Action button pauses and resumes"
-        case .actionSide: return "Action and side buttons together"
-        }
-    }
-    var how: String {
-        switch self {
-        case .phone: return "Open Cockpit on your iPhone. This ticks itself."
-        case .numbers: return "Open Cockpit on your iPhone. This ticks itself within a few seconds."
-        case .start: return "Tap START below."
-        case .pause: return "Tap PAUSE below."
-        case .resume: return "Tap RESUME below."
-        case .end: return "Tap END RIDE below, then answer its question."
-        case .crown: return "Tap here, then turn the Digital Crown."
-        case .doubleTap: return "Tap your index finger and thumb together twice."
-        case .actionStart: return "In the watch's Settings, Action Button, choose Workout, then Cockpit. Then press the Action button."
-        case .actionNext: return "With the check's ride started by the Action button, press it again."
-        case .actionSide: return "Press the Action button and the side button together."
-        }
-    }
-    /// Checks only some watches can do: the Action button (Apple Watch Ultra), double tap (Series 9, Ultra 2 and later).
-    var optional: Bool { self == .doubleTap || self == .actionStart || self == .actionNext || self == .actionSide }
-}
-
-enum CheckResult { case waiting, passed, skipped }
+/// The pages of a ride, in their circle.
+enum PageKind: Equatable { case key, workout, turn }
 
 @MainActor
 final class RideModel: ObservableObject {
@@ -117,13 +107,15 @@ final class RideModel: ObservableObject {
     @Published private(set) var now = Date()
     @Published var confirmingEnd = false
     @Published var page = 0
+    @Published var showRemote = false
     @Published var note: String?
-    @Published var checkOpen = false
-    @Published private(set) var checks: [CheckItem: CheckResult] = [:]
+    @Published var opened = false
+    @Published var wristDown = false
+    @Published var inFront = true
+    let check = ButtonCheck()
 
     /// The ride's mode, fixed at Start; nil with no ride.
     private(set) var mode: RideMode?
-    /// The watch's own view of the ride, used while the phone is not heard from.
     private var ownState = "idle"
     private var ownStartedAt: Date?
     private var ownHeart: Double?
@@ -132,6 +124,11 @@ final class RideModel: ObservableObject {
     private var ownSpeedAt: Date?
     private var ownDistSince: Double = 0
     private var lastFix: CLLocation?
+    private var lastRequestAt = Date.distantPast
+    private var shownState = "idle"
+    /// Per turn: the farthest it was seen (for the progress bar), and which of its taps have been given.
+    private(set) var turnFrom: [Int: Double] = [:]
+    private var turnTapped: [Int: Int] = [:]
 
     let workout = WorkoutSession()
     private let link = PhoneLink.shared
@@ -139,23 +136,26 @@ final class RideModel: ObservableObject {
 
     init() {
         link.onFrame = { [weak self] f in Task { @MainActor in self?.take(f) } }
-        link.onReach = { [weak self] r in Task { @MainActor in self?.phoneReachable = r; if r { self?.check(.phone) } } }
+        link.onReach = { [weak self] r in Task { @MainActor in self?.phoneReachable = r } }
         workout.onHeart = { [weak self] bpm in Task { @MainActor in self?.heart(bpm) } }
         workout.onFix = { [weak self] l in Task { @MainActor in self?.fix(l) } }
+        workout.onRequest = { [weak self] what in Task { @MainActor in self?.systemRequest(what) } }
         link.start()
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in Task { @MainActor in self?.tick() } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + WatchConfig.openingS) { [weak self] in self?.opened = true }
     }
 
     // MARK: - What the pages read
 
-    /// The phone's frame is current.
+    /// The phone's frame is current (from its screens, or from its own side while they sleep).
     var fresh: Bool { guard let at = frameAt else { return false }; return now.timeIntervalSince(at) * 1000 < WatchConfig.waitMs }
-    /// The ride's state: the phone's while it is heard from, else the watch's own.
+    /// The screens are asleep: the basics come from the phone's own side; the workout step and next turn are old.
+    var screensAsleep: Bool { fresh && frame?.nat == true }
     var state: String { fresh ? (frame?.st ?? "idle") : ownState }
     var riding: Bool { state != "idle" }
     var practice: Bool { frame?.pr ?? false }
     var imperial: Bool { frame?.im ?? (Locale.current.measurementSystem == .us) }
-    /// A ride with the iPhone, and the iPhone not heard from (board 14). The watch's clock carries the ride time on.
+    /// A ride with the iPhone, and nothing heard from it (board 14). The watch's clock carries the ride time on.
     var waiting: Bool {
         guard riding, !fresh, mode == .withIPhone, let since = frameAt ?? ownStartedAt else { return false }
         return now.timeIntervalSince(since) * 1000 >= WatchConfig.waitMs
@@ -183,61 +183,107 @@ final class RideModel: ObservableObject {
         return Reading(value: frame?.sp, live: false)
     }
 
-    // MARK: - The buttons (on screen, double tap, the Action button)
+    /// The ride pages, in a circle: the key numbers always; the workout step only while a workout runs; the next turn
+    /// only while a route is followed.
+    var pages: [PageKind] {
+        var p: [PageKind] = [.key]
+        if frame?.wk != nil { p.append(.workout) }
+        if frame?.tn != nil || frame?.off == true { p.append(.turn) }
+        return p
+    }
+    var pageIndex: Int { let n = pages.count; return ((page % n) + n) % n }
+    var pageKind: PageKind { pages[pageIndex] }
+    func turn(_ by: Int) { let n = pages.count; page = ((page + by) % n + n) % n }
 
-    func start() {
-        if checkOpen { check(.start); return }
+    // MARK: - The buttons
+
+    /// Start: the on-screen button, double tap, the Action button's first press, or Siri.
+    func start(from source: String) {
+        check.request(source, what: "start", model: self)
         guard !riding else { return }
         guard phoneReachable else {
-            note = "Open Cockpit on your iPhone to ride. Riding with the watch alone comes in a later version."
+            note = "Open Cockpit on your iPhone, then press Start. Riding with the watch alone comes in a later version."
             return
         }
         note = nil
         mode = .withIPhone
         ownState = "recording"; ownStartedAt = Date(); ownDistSince = 0
         frameAt = nil; frame = nil
-        link.command("start", queueIfAway: false)
         workout.start()
+        link.command("start", queueIfAway: false) { [weak self] reply in
+            Task { @MainActor in
+                guard let self else { return }
+                self.check.reached(reply)
+                if reply.reached && reply.ok { return }
+                // Cockpit was closed on the phone (or could not be reached): nothing is recording, so nothing is shown as riding.
+                self.ownState = "idle"; self.ownStartedAt = nil; self.mode = nil
+                self.workout.end()
+                self.note = reply.reached ? "Cockpit on your iPhone has been closed. Open it, then press Start." : "Your iPhone could not be reached. Open Cockpit on it, then press Start."
+            }
+        }
     }
 
-    func pause() {
-        if checkOpen { check(.pause); return }
+    func pause(from source: String) {
+        check.request(source, what: "pause", model: self)
         guard state == "recording" else { return }
+        if check.dontAct { check.note("Cockpit did not act on it (Don't act is on)."); return }
         ownState = "paused"
-        link.command("pause", queueIfAway: true)
+        workout.pause()
+        tap(.paused); shownState = "paused"
+        link.command("pause", queueIfAway: true) { [weak self] r in Task { @MainActor in self?.check.reached(r) } }
     }
 
-    func resume() {
-        if checkOpen { check(.resume); return }
+    func resume(from source: String) {
+        check.request(source, what: "resume", model: self)
         guard state == "paused" else { return }
+        if check.dontAct { check.note("Cockpit did not act on it (Don't act is on)."); return }
         ownState = "recording"
-        link.command("resume", queueIfAway: true)
+        workout.resume()
+        tap(.resumed); shownState = "recording"
+        link.command("resume", queueIfAway: true) { [weak self] r in Task { @MainActor in self?.check.reached(r) } }
     }
 
-    /// END RIDE asks once (board 13); this is the answer "yes".
+    func pauseOrResume(from source: String) {
+        if state == "paused" { resume(from: source) } else if state == "recording" { pause(from: source) } else { start(from: source) }
+    }
+
+    /// END RIDE asks once (board 13), and is offered only while paused; this is the answer "yes".
     func end() {
         confirmingEnd = false
-        if checkOpen { check(.end); return }
-        guard riding else { return }
-        link.command("end", queueIfAway: true)
+        guard state == "paused" else { return }
+        link.command("end", queueIfAway: true) { _ in }
         finish()
     }
 
-    func lap() { if riding && !checkOpen { link.command("lap", queueIfAway: true) } }
-
-    /// The Action button, pressed during a ride: pause, or resume.
-    func pauseOrResume() { if state == "paused" { resume() } else { pause() } }
+    func lap() { if state == "recording" { link.command("lap", queueIfAway: true) { _ in } } }
+    func phonePage(_ by: Int) { if riding { link.command(by > 0 ? "next" : "prev", queueIfAway: false) { _ in } } }
+    func lights() { link.command("lights", queueIfAway: false) { _ in } }
 
     /// The Action button's first press (Settings, Action Button, Workout, Cockpit).
     func actionStart() {
-        if checkOpen { check(.actionStart); workout.start(); return }
-        start()
+        start(from: "Action button, first press")
         // Apple asks that a workout session is running within 30 seconds of the Action button starting the app.
         if !workout.running { workout.start() }
     }
-    func actionNext() { if checkOpen { check(.actionNext); return }; pauseOrResume() }
-    func actionPause() { if checkOpen { check(.actionSide); return }; pause() }
-    func actionResume() { if checkOpen { check(.actionSide); return }; resume() }
+    func actionNext() { pauseOrResume(from: "Action button, a later press") }
+    func actionPause() { pause(from: "Action and side buttons together (Apple's pause request)") }
+    func actionResume() { resume(from: "Action and side buttons together (Apple's resume request)") }
+
+    /// The watch's own request to pause or resume Cockpit's workout (the Digital Crown and side button together, on
+    /// watches that pass that on), or the watch changing the workout's state by itself.
+    private func systemRequest(_ what: SessionRequest) {
+        switch what {
+        case .pauseOrResume:
+            guard Date().timeIntervalSince(lastRequestAt) > WatchConfig.sameRequestS else { return }
+            lastRequestAt = Date()
+            pauseOrResume(from: "Digital Crown and side button together (the watch's pause-or-resume request)")
+        case .changedByWatch(let paused):
+            check.request("The watch \(paused ? "paused" : "resumed") Cockpit's workout by itself", what: paused ? "pause" : "resume", model: self)
+            guard !check.dontAct, Date().timeIntervalSince(lastRequestAt) > WatchConfig.sameRequestS else { return }
+            lastRequestAt = Date()
+            if paused { pause(from: "the watch") } else { resume(from: "the watch") }
+        }
+    }
 
     /// Cockpit on the iPhone started a ride and opened this app for it.
     func openedByPhone() {
@@ -246,49 +292,59 @@ final class RideModel: ObservableObject {
         workout.start()
     }
 
-    // MARK: - The button check
-
-    func openCheck() {
-        checks = [:]
-        checkOpen = true
-        link.ping { [weak self] ok in Task { @MainActor in if ok { self?.check(.phone) } } }
-        if fresh { check(.numbers) }
-    }
-    func closeCheck() {
-        checkOpen = false
-        if !riding { workout.end() }
-    }
-    func check(_ item: CheckItem) { if checkOpen { checks[item] = .passed } }
-    func skip(_ item: CheckItem) { if checkOpen { checks[item] = .skipped } }
-    func result(_ item: CheckItem) -> CheckResult { checks[item] ?? .waiting }
-
     // MARK: - What arrives
 
     private func take(_ f: Frame) {
-        if let old = frame, f.seq < old.seq, f.at < old.at { return }
+        if let old = frame, f.seq < old.seq, f.at < old.at, old.nat == f.nat { return }
         let wasIdle = !riding
+        let before = frame
         frame = f; frameAt = Date(); now = Date()
         ownDistSince = 0
         if f.st != "idle" { ownState = f.st }
-        if checkOpen { check(.numbers) }
+        check.sawFrame()
         if f.st != "idle" && wasIdle {
             // A ride under way on the phone: the watch rides with it.
             mode = .withIPhone
-            if ownStartedAt == nil { ownStartedAt = Date().addingTimeInterval(-f.el) }
+            if ownStartedAt == nil { ownStartedAt = Date().addingTimeInterval(-(f.el ?? f.rt)) }
             workout.start()
         } else if f.st == "idle" && ownState != "idle" {
+            // The ride ended on the phone (perhaps while the two were apart): the watch ends with it.
             finish()
         }
+        taps(before, f)
+        if page >= pages.count { page = 0 }
     }
 
+    /// The wrist taps for what the frame tells of (Haptics.swift holds the table).
+    private func taps(_ old: Frame?, _ f: Frame) {
+        if f.st != shownState {
+            if shownState == "recording" && f.st == "paused" { tap(.paused) }
+            if shownState == "paused" && f.st == "recording" { tap(.resumed) }
+            shownState = f.st
+        }
+        guard f.st != "idle", let old = old else { return }
+        if let a = old.wk?.i, let b = f.wk?.i, a != b, f.nat != true { tap(.stepChange) }
+        if let t = f.tn, let id = t.id, f.nat != true {
+            turnFrom[id] = max(turnFrom[id] ?? 0, t.inM)
+            let given = turnTapped[id] ?? 0
+            if t.near && given < 1 { tap(.turnAhead); turnTapped[id] = 1 }
+            if t.inM <= WatchConfig.atTurnM && given < 2 { tap(.turnNow); turnTapped[id] = 2 }
+        }
+        if (f.car?.n ?? 0) > (old.car?.n ?? 0) { tap(.carBehind) }
+        if f.off == true && old.off != true { tap(.offRoute) }
+    }
+
+    private func tap(_ t: Tap) { Haptics.play(t) }
+
     private func finish() {
-        ownState = "idle"; ownStartedAt = nil; mode = nil; ownDistSince = 0; page = 0
+        ownState = "idle"; ownStartedAt = nil; mode = nil; ownDistSince = 0; page = 0; showRemote = false
+        confirmingEnd = false; turnFrom = [:]; turnTapped = [:]; shownState = "idle"
         workout.end()
     }
 
     private func heart(_ bpm: Double) {
         ownHeart = bpm; ownHeartAt = Date()
-        // Offered to the phone as a heart-rate source; the phone uses it only when nothing else sends heart rate.
+        // Offered to the phone as a heart-rate source ("Apple Watch" in Cockpit's Sensors); the rider chooses.
         if riding { link.heart(bpm) }
     }
 
@@ -304,5 +360,10 @@ final class RideModel: ObservableObject {
     private func tick() {
         now = Date()
         phoneReachable = link.reachable
+        if riding && !fresh && shownState != ownState {
+            if shownState == "recording" && ownState == "paused" { tap(.paused) }
+            if shownState == "paused" && ownState == "recording" { tap(.resumed) }
+            shownState = ownState
+        }
     }
 }

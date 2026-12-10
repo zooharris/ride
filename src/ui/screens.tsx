@@ -758,6 +758,16 @@ const HELP: Array<[string, string, string[]]> = [
     'Every map shows a short credit in its corner. The small map pictures in the lists are credited here.',
     'The licenses of the open-source software in Cockpit are in Open-source notices, at the foot of Help and of Settings.',
   ]],
+  ['Apple Watch', 'Cockpit on your wrist', [
+    'If you have an Apple Watch, Cockpit puts a companion app on it. Your iPhone records the ride, as always: its position, your sensors, your laps and your ride file. The watch shows the ride and works the buttons, so the phone can stay in a pocket or on the handlebars.',
+    'Start a ride from either. On the phone, tap Start as usual and the watch app opens by itself. On the watch, open Cockpit and press Start. Cockpit must be open on your iPhone (it may be behind a locked screen); if it has been closed, the watch asks you to open it.',
+    'On the watch, turn the Digital Crown or swipe up and down to go round the ride pages: your key numbers, the workout step when a workout is running, and the next turn when you follow a route. Swipe right for the Remote: Pause, Lap, your lights, and two arrows that turn the page on the phone. Pressing and holding the Remote opens the button check.',
+    'Buttons: on Apple Watch Ultra, set Settings, Action Button, to Workout, then Cockpit. The Action button then starts a ride, and each later press pauses or resumes it. On watches with double tap, tapping your finger and thumb together twice starts, pauses and resumes. Lap is on the screen. End ride appears when the ride is paused, and asks once.',
+    'The watch taps your wrist: two quick taps when a workout step changes, one long tap when a turn is ahead and another at the turn, a firm double tap for each car behind, three taps when you leave the route, and one tap when the ride pauses or resumes.',
+    'If your iPhone is locked or in a pocket, the watch still shows your ride time, distance, speed, heart rate, power and cars behind. The workout step and the next turn come from the phone\'s screens, so they show grey until the phone wakes. If the watch and phone lose each other, the watch keeps the ride time running and says "Waiting for iPhone"; your ride is still recording on the phone, and they find each other again by themselves.',
+    'Heart rate: the watch can send your heart rate to Cockpit. In Menu, Sensors, it appears as "Apple Watch" beside any heart-rate strap; tap the one to use. The other stands by.',
+    'Apple Health: the watch app asks for Apple\'s permission to read your heart rate during a ride, and Apple asks it to request permission for workouts too. Cockpit on the watch never saves anything to Health. Your ride goes to Health only from your iPhone, and only if you turn on Save rides to Apple Health in Settings. Do not start Apple\'s own Workout app as well: that would put the ride in Health twice.',
+  ]],
   ['About', 'This app', [
     'Antogo Cockpit: the bike computer engineered to elevate your ride.',
     'Cockpit reads your sensors directly over Bluetooth. Nothing you ride leaves your phone unless you send it or choose an Antogo folder.',

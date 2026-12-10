@@ -209,5 +209,13 @@ enum Words {
         guard let v = mps else { return "–" }
         return String(format: "%.1f", imperial ? v * 2.236936 : v * 3.6)
     }
+    /// Distance ridden as a number only: "18.6".
+    static func distanceNumber(_ m: Double, _ imperial: Bool) -> String { String(format: "%.1f", imperial ? m / 1609.344 : m / 1000) }
+    /// A time of day given as minutes past midnight (the phone's arrival time), in the watch's own style.
+    static func minutesOfDay(_ mins: Double) -> String {
+        var c = Calendar.current.dateComponents([.year, .month, .day], from: Date())
+        c.hour = Int(mins) / 60 % 24; c.minute = Int(mins) % 60
+        return timeOfDay(Calendar.current.date(from: c) ?? Date())
+    }
     static func whole(_ v: Double?) -> String { v.map { String(Int($0.rounded())) } ?? "–" }
 }

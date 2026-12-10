@@ -3,10 +3,13 @@
  *
  * - While Cockpit's watch app is installed on a paired watch, a frame (src/watch/frame.ts) goes to it once a second
  *   during a ride (practice rides too), and every few seconds otherwise, so the watch's Ready screen is current.
- * - The watch's buttons come back as commands: start, pause, resume, lap, end. Each is acted on once (a command can
- *   arrive twice, by the quick way and by the sure way) and only where it makes sense (a pause only while recording).
- * - The watch's own heart rate comes back too, offered as one more heart-rate source under the one-source rule
- *   (src/engine/sources.ts): a strap the rider added comes first; the watch is used when nothing else is sending.
+ * - The watch's buttons come back as commands: start, pause, resume, lap, end, the page arrows and Lights. Each is
+ *   acted on once, at the moment it was pressed (a command arrives twice: through the ride's own queue, which the
+ *   phone's side keeps while the screens sleep, and through the watch's list, which a practice ride reads), and only
+ *   where it makes sense (a pause only while recording; End only while paused, as on the watch).
+ * - The watch's own heart rate comes back too, offered in Sensors as one more heart-rate source, "Apple Watch", under
+ *   the one-source rule of 6 Dec (src/engine/sources.ts): the rider chooses; a strap added in Sensors comes before it
+ *   until then, and any change of source is told in a strip, as for every device.
  * - A ride started on the phone opens the watch app (Apple's way of starting a watch app for a workout).
  *
  * A rider with no watch, or with the watch app not installed, gets exactly today's Cockpit: nothing is sent, nothing
@@ -14,7 +17,8 @@
  */
 import { WATCH, urgent, watchFrame, type FrameInput, type WatchFrame, type WatchState } from './frame';
 
-export type WatchCommand = 'start' | 'pause' | 'resume' | 'lap' | 'end' | 'ping';
+/** The watch's buttons (Remote, board 6, adds the two page arrows and Lights). */
+export type WatchCommand = 'start' | 'pause' | 'resume' | 'lap' | 'end' | 'next' | 'prev' | 'lights' | 'ping';
 export interface WatchStatus { supported: boolean; paired: boolean; installed: boolean; reachable: boolean }
 /** What the watch sends, as the phone's own side passes it on: a command (with its own id), or a heart rate. */
 export type WatchEvent =
@@ -35,11 +39,16 @@ export interface WatchPort {
 /** What the watch's commands do: the same things the ride screen's own buttons do. */
 export interface RideControls {
   state(): WatchState;
-  start(): void;
-  pause(): void;
-  resume(): void;
-  lap(): void;
-  end(): void;
+  /** Each at the moment the watch's button was pressed (ms since 1970, as the phone heard it). */
+  start(at: number): void;
+  pause(at: number): void;
+  resume(at: number): void;
+  lap(at: number): void;
+  end(at: number): void;
+  /** The phone's ride pages, one on or one back. */
+  page(by: 1 | -1): void;
+  /** The next light set. */
+  lights(): void;
   heartRate(t: number, bpm: number): void;
 }
 
@@ -88,14 +97,17 @@ export class WatchLink {
     if (e.k === 'hr') { if (e.bpm > 25 && e.bpm < 250) this.ride.heartRate(e.t, Math.round(e.bpm)); return; }
     if (this.seen.includes(e.id)) return;
     this.seen.push(e.id);
-    if (this.seen.length > 64) this.seen.shift();
+    if (this.seen.length > 256) this.seen.shift();
     const st = this.ride.state();
     switch (e.c) {
-      case 'start': if (st === 'idle') this.ride.start(); break;
-      case 'pause': if (st === 'recording') this.ride.pause(); break;
-      case 'resume': if (st === 'paused') this.ride.resume(); break;
-      case 'lap': if (st !== 'idle') this.ride.lap(); break;
-      case 'end': if (st !== 'idle') this.ride.end(); break;
+      case 'start': if (st === 'idle') this.ride.start(e.t); break;
+      case 'pause': if (st === 'recording') this.ride.pause(e.t); break;
+      case 'resume': if (st === 'paused') this.ride.resume(e.t); break;
+      case 'lap': if (st === 'recording') this.ride.lap(e.t); break;
+      case 'end': if (st === 'paused') this.ride.end(e.t); break;
+      case 'next': if (st !== 'idle') this.ride.page(1); break;
+      case 'prev': if (st !== 'idle') this.ride.page(-1); break;
+      case 'lights': this.ride.lights(); break;
       default: break;
     }
     // Whatever the command did, the watch hears the result at once rather than at the next second.

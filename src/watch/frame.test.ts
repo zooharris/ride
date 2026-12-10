@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { WATCH, urgent, watchFrame, type FrameInput } from './frame';
+import { WATCH, urgent, watchFrame, workoutShape, type FrameInput } from './frame';
+import { POWER_ZONE_NAMES, HR_ZONE_NAMES, ZONE_COLOURS } from '../engine/zones';
 import type { Live } from '../engine/recorder';
 import type { WorkoutNow } from '../engine/workoutRun';
 
@@ -26,7 +27,7 @@ describe('the frame the watch is sent', () => {
 
   it('shows a turn inside the car-behind takeover only when it is close (board 12)', () => {
     const cue = { at: 0, kind: 'right' as const, text: 'Right onto Main St' };
-    expect(watchFrame(input({ turn: { cue, inM: 183, road: 'Main St', words: 'Right onto Main St' } })).tn).toEqual({ kind: 'right', inM: 183, road: 'Main St', words: 'Right onto Main St', near: true });
+    expect(watchFrame(input({ turn: { cue, inM: 183, road: 'Main St', words: 'Right onto Main St' } })).tn).toEqual({ id: 0, kind: 'right', inM: 183, road: 'Main St', words: 'Right onto Main St', near: true });
     expect(watchFrame(input({ turn: { cue, inM: WATCH.turnCloseM + 1, words: 'x' } })).tn?.near).toBe(false);
   });
 
@@ -43,8 +44,8 @@ describe('the frame the watch is sent', () => {
   });
 
   it('carries the workout step: target, time left, how the rider stands, and what comes next', () => {
-    const w = { name: 'Sweet spot', step: { name: '2 × 12 min' }, band: { low: 230, high: 250, mid: 240, text: '230–250 W' }, left: 312.4, totalLeft: 1800, standing: 'edge', held: false, done: false, next: { step: { name: 'Easy' }, band: { text: '120–150 W' } } } as unknown as WorkoutNow;
-    expect(watchFrame(input({ workout: w, workoutBasis: 'power' })).wk).toEqual({ name: 'Sweet spot', step: '2 × 12 min', low: 230, high: 250, unit: 'W', left: 312, totalLeft: 1800, standing: 'edge', next: 'Easy · 120–150 W', held: false, done: false });
+    const w = { name: 'Sweet spot', step: { name: '2 × 12 min', index: 3, seconds: 720 }, band: { low: 230, high: 250, mid: 240, text: '230–250 W' }, left: 312.4, totalLeft: 1800, standing: 'edge', held: false, done: false, next: { step: { name: 'Easy' }, band: { text: '120–150 W' } } } as unknown as WorkoutNow;
+    expect(watchFrame(input({ workout: w, workoutBasis: 'power' })).wk).toEqual({ i: 3, dur: 720, name: 'Sweet spot', step: '2 × 12 min', low: 230, high: 250, unit: 'W', left: 312, totalLeft: 1800, standing: 'edge', next: 'Easy · 120–150 W', held: false, done: false });
   });
 
   it(`is sent at once when the ride's state, a car, the route or a lap changes`, () => {
@@ -54,6 +55,31 @@ describe('the frame the watch is sent', () => {
     expect(urgent(a, watchFrame(input({ live: live({ state: 'paused' }) })))).toBe(true);
     expect(urgent(a, watchFrame(input({ vehicles: [{ eta: 9 }] })))).toBe(true);
     expect(urgent(a, watchFrame(input({ live: live({ lapN: 2 }) })))).toBe(true);
+  });
+});
+
+describe(`Ready, the Remote and the phone's own side (boards 1, 4 and 6)`, () => {
+  it('carries the profile, what Start would ride, the route left and arrival, lights, zone tables and devices in use', () => {
+    const f = watchFrame(input({ live: live({ rtLeft: 19956.4, rtEta: 712 }), profile: 'Road', ready: { wk: { name: 'Sweet spot', mins: 60, shape: [[0.5, 0.6], [0.5, 0.9]] }, rt: { name: 'W&OD', m: 40000 } }, lights: { set: 'Day' }, zones: { pw: [110, 150, 180, 210, 240, 300], hr: [133, 144, 152, 162, 172, 178] }, ids: { hr: 'a' } }));
+    expect(f).toMatchObject({ prof: 'Road', rl: 19956, eta: 712, lt: { set: 'Day' }, ids: { hr: 'a' }, rdy: { rt: { name: 'W&OD', m: 40000 } } });
+    expect(f.zt?.pw).toHaveLength(6);
+    expect(f.nat).toBeUndefined();
+    expect(watchFrame(input({ ids: {} })).ids).toBeUndefined();
+  });
+
+  it(`draws a workout's shape in at most forty bars, by time and by effort`, () => {
+    const steps = Array.from({ length: 100 }, (_, i) => ({ seconds: 60, intensity: i % 2 ? 1 : 0.5 }));
+    const shape = workoutShape(steps);
+    expect(shape.length).toBeLessThanOrEqual(40);
+    expect(shape.reduce((a, b) => a + b[0], 0)).toBeCloseTo(1, 2);
+    expect(shape[0][1]).toBe(0.67);
+    expect(workoutShape([])).toEqual([]);
+  });
+
+  it(`is sent at once when the workout's step changes or another car appears`, () => {
+    const w = (i: number) => ({ name: 'W', step: { name: 's', index: i, seconds: 60 }, band: { low: 1, high: 2, mid: 1, text: '' }, left: 1, totalLeft: 1, held: false, done: false }) as unknown as WorkoutNow;
+    expect(urgent(watchFrame(input({ workout: w(1) })), watchFrame(input({ workout: w(2) })))).toBe(true);
+    expect(urgent(watchFrame(input({ vehicles: [{}] })), watchFrame(input({ vehicles: [{}, {}] })))).toBe(true);
   });
 });
 
@@ -74,5 +100,11 @@ describe('the watch app, as written', () => {
   it('reads the same frame version the phone sends', () => {
     const m = /static let frameVersion = (\d+)/.exec(swift);
     expect(Number(m?.[1])).toBe(WATCH.version);
+  });
+
+  it(`colors the edge with the same zone names and colors as the phone, when the phone's own side makes the frame`, () => {
+    const phoneSide = readFileSync(join(process.cwd(), 'ios/App/App/RideWatch.swift'), 'utf8');
+    for (const c of ZONE_COLOURS.dark) expect(phoneSide).toContain(c);
+    for (const n of [...POWER_ZONE_NAMES, ...HR_ZONE_NAMES]) expect(phoneSide).toContain(`"${n}"`);
   });
 });

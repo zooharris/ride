@@ -7,7 +7,7 @@
  */
 import { useEffect, useState } from 'preact/hooks';
 import { DI2_DEFAULT, DI2_JOBS, type Di2Job, type Press } from '../sources/di2';
-import { PRACTICE_LIGHT_NAMES, hub, isNative, type SensorState } from '../hub';
+import { PRACTICE_LIGHT_NAMES, WATCH_ID, hub, isNative, type SensorState } from '../hub';
 import { suggestMode, type KnownSensor, type LightSet } from '../settings';
 import { LIGHT_BASICS, type LightMode } from '../sources/radar';
 import { Header } from './bits';
@@ -323,7 +323,7 @@ const SOURCE_TITLES: Record<Measure, string> = { hr: 'Heart rate', power: 'Power
 /** Board 267: where two devices send the same measure, a tap chooses the one to use; the check marks it. The others
  *  stand by and take over if it is lost. */
 function SourceChoice({ groups, all }: { groups: Array<{ m: Measure; ids: string[] }>; all: SensorState[] }) {
-  const name = (id: string) => all.find((d) => d.id === id)?.title ?? hub.settings.sensors.find((k) => k.id === id)?.name ?? 'Device';
+  const name = (id: string) => (id === WATCH_ID ? 'Apple Watch' : all.find((d) => d.id === id)?.title ?? hub.settings.sensors.find((k) => k.id === id)?.name ?? 'Device');
   return (
     <div class="src-choice">
       <p class="mute">Where two devices send the same measure, tap the one to use. The other stands by and takes over if the first is lost.</p>

@@ -74,3 +74,41 @@ enum ActionButton {
         Task { try? await StartRideIntent().donate(result: .result(actionButtonIntent: PauseOrResumeIntent())) }
     }
 }
+
+// MARK: - Siri (button check 10): start, pause and resume by voice
+
+struct SiriStartIntent: AppIntent {
+    static var title: LocalizedStringResource = "Start a ride"
+    static var openAppWhenRun: Bool { true }
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        RideModel.shared.start(from: "Siri: start")
+        return .result()
+    }
+}
+
+struct SiriPauseIntent: AppIntent {
+    static var title: LocalizedStringResource = "Pause the ride"
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        RideModel.shared.pause(from: "Siri: pause")
+        return .result()
+    }
+}
+
+struct SiriResumeIntent: AppIntent {
+    static var title: LocalizedStringResource = "Resume the ride"
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        RideModel.shared.resume(from: "Siri: resume")
+        return .result()
+    }
+}
+
+struct CockpitShortcuts: AppShortcutsProvider {
+    static var appShortcuts: [AppShortcut] {
+        AppShortcut(intent: SiriStartIntent(), phrases: ["Start a ride in \(.applicationName)"], shortTitle: "Start a ride", systemImageName: "bicycle")
+        AppShortcut(intent: SiriPauseIntent(), phrases: ["Pause my ride in \(.applicationName)"], shortTitle: "Pause the ride", systemImageName: "pause.fill")
+        AppShortcut(intent: SiriResumeIntent(), phrases: ["Resume my ride in \(.applicationName)"], shortTitle: "Resume the ride", systemImageName: "play.fill")
+    }
+}

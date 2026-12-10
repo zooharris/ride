@@ -15,7 +15,7 @@ import type { Basis, Profile, Workout } from './cycling/engine/types';
 import { ahead, nearest, heightAt, type Ahead, type Climb, type Route } from './engine/route';
 import { CLIMB, begin, climbsAt, extend, result, routeClimbs, routeGradeAt, startFree, stepFree, type ClimbResult, type FreeState, type Ongoing } from './engine/climb';
 import { WorkoutRun, type WorkoutNow } from './engine/workoutRun';
-import { HR_LADDER, setOwnZones } from './engine/zones';
+import { HR_LADDER, hrBounds, powerBounds, setOwnZones } from './engine/zones';
 import { DEFAULT_DEVICE_NAME, leaveCheck, newDeviceId, numbersFrom, phoneFolder, readShared, takeOff, writeOwn, type OwnEntries, type Shared } from './link';
 import { clearLive, deleteRide, deleteWorkout, getRide, listRides, listWorkouts, saveLive, saveRide, saveRoute, saveWorkout, type StoredWorkout } from './store/db';
 import { extOf, readWorkoutFile } from './files/workoutFiles';
@@ -39,6 +39,8 @@ import { encodeFit } from './export/fit';
 import { nameOf, removalFor, removalMatches, rideFilePath } from './folderRides';
 import { HealthSaver } from './health';
 import { WatchLink } from './watch/link';
+import { workoutShape, type WatchFrame } from './watch/frame';
+import { buildTimeline } from './cycling/player/timeline';
 import { turnWords } from './engine/guide';
 import { roadName } from './engine/roadName';
 
@@ -126,11 +128,13 @@ export class Hub {
    *  (a ride started or ended from the watch), for the screens to follow. Nothing happens here without the watch app. */
   readonly watch = new WatchLink(native, {
     state: () => this.rec.state,
-    start: () => { this.startRide(false); this.fromWatch = { kind: 'started', at: Date.now() }; this.tell(); },
-    pause: () => this.pause(),
-    resume: () => this.resume(),
-    lap: () => this.lap(),
-    end: () => { void this.endRide(true).then((ride) => { this.fromWatch = { kind: 'ended', at: Date.now(), ride }; this.tell(); }); },
+    start: (at) => { this.startRide(false, Math.min(at, Date.now())); this.fromWatch = { kind: 'started', at: Date.now() }; this.tell(); },
+    pause: (at) => this.pause(Math.min(at, Date.now())),
+    resume: (at) => this.resume(Math.min(at, Date.now())),
+    lap: (at) => this.lap(Math.min(at, Date.now())),
+    end: (at) => { void this.endRide(true, Math.min(at, Date.now())).then((ride) => { this.fromWatch = { kind: 'ended', at: Date.now(), ride }; this.tell(); }); },
+    page: (by) => { this.doJob(by === 1 ? 'nextPage' : 'prevPage'); this.tell(); },
+    lights: () => { this.doJob('nextLightSet'); this.tell(); },
     heartRate: (t, bpm) => { if (this.practice) return; const r = this.fromSources(WATCH_ID, t, { hr: bpm }); if (r.hr != null) this.rec.reading(t, r); },
   });
   fromWatch?: { kind: 'started' | 'ended'; at: number; ride?: RideRecord };
@@ -527,6 +531,8 @@ export class Hub {
   }
 
   private take(e: NativeEvent): void {
+    // A button pressed on the watch, kept in the ride's queue with its time while the screens slept (RideWatch.swift).
+    if (e.k === 'watch') { this.watch.take({ t: e.t, k: 'cmd', c: e.c, id: e.id }); return; }
     if ((e.k === 'ble' || e.k === 'gatt' || e.k === 'kinds' || e.k === 'link') && this.logging === e.id) this.logLine(e);
     if (e.k === 'kinds') { this.offers.set(e.id, e.kinds); return; }
     if (e.k === 'gatt') return;
@@ -1281,12 +1287,32 @@ export class Hub {
       turn: this.route && cue && a?.cueIn != null && cue.kind !== 'note' ? { cue, inM: a.cueIn, road: roadName(cue.text), words: turnWords(cue) } : undefined,
       offRoute: !!this.route && riding && this.routePhase() === 'off',
       vehicles: this.vehicles,
+      profile: this.settings.profiles.find((p) => p.id === this.settings.profileId)?.name,
+      ready: this.watchReady(),
+      lights: [...this.lights.keys()].some((id) => this.linked.has(id) || (this.practice && id.startsWith('practice-'))) ? { set: this.settings.lightSets.find((x) => x.id === this.settings.lightSet)?.name } : undefined,
+      zones: { pw: powerBounds().map((b) => Math.round(b * this.settings.ftp)), hr: hrBounds().map((b) => Math.round(b * this.settings.maxHr)) },
+      ids: { hr: this.sourceNow('hr'), pw: this.sourceNow('power'), cad: this.sourceNow('cadence'), rd: this.sourceNow('radar') },
     };
+  }
+  /** What Start would ride, for the watch's Ready screen (board 1): the workout chosen, with its shape, and the route. */
+  private readyShape?: { key: string; shape: Array<[number, number]>; mins: number };
+  private watchReady(): WatchFrame['rdy'] {
+    const w = this.workout, r = this.route;
+    let wk: NonNullable<WatchFrame['rdy']>['wk'];
+    if (w) {
+      const key = `${w.workout.id}|${w.workout.name}|${this.settings.ftp}`;
+      if (this.readyShape?.key !== key) {
+        try { const steps = buildTimeline(w.workout, this.profile()); this.readyShape = { key, shape: workoutShape(steps), mins: Math.round(steps.reduce((a, x) => a + x.seconds, 0) / 60) }; } catch { this.readyShape = { key, shape: [], mins: 0 }; }
+      }
+      wk = { name: w.workout.name, mins: this.readyShape.mins, shape: this.readyShape.shape };
+    }
+    return wk || r ? { wk, rt: r ? { name: r.name, m: Math.round(r.length) } : undefined } : undefined;
   }
 
   // ── the ride ─────────────────────────────────────────────────────────────
 
-  startRide(practice = false): void {
+  /** `at`: when the ride began; now, unless the Start came from the watch while the screens slept. */
+  startRide(practice = false, at = Date.now()): void {
     // A practice ride sets off from where the phone is, when the phone knows.
     this.simFrom = this.live.lat != null && this.live.lon != null ? [this.live.lat, this.live.lon] : undefined;
     this.practice = practice;
@@ -1298,7 +1324,7 @@ export class Hub {
     this.track = [];
     this.chartAt = 0;
     this.src = new Sources(THRESHOLDS.sourceSilentMs); this.srcChanges = 0; this.sourceNote = undefined; this.usedOther = new Map();
-    this.rec.start(Date.now());
+    this.rec.start(at);
     resetRideScale();
     // The workout chosen is followed from the first second of riding, or from the first Lap if the rider chose that.
     this.runFrom = 0;
@@ -1315,8 +1341,8 @@ export class Hub {
     this.tell();
   }
   // Each pause starts its own count towards riding off, so an earlier one can never resume a new pause at once.
-  pause(): void { this.ridingOffSince = undefined; this.rec.pause(Date.now()); this.tell(); }
-  resume(): void { this.ridingOffSince = undefined; this.rec.resume(Date.now()); this.tell(); }
+  pause(at = Date.now()): void { this.ridingOffSince = undefined; this.rec.pause(at); this.tell(); }
+  resume(at = Date.now()): void { this.ridingOffSince = undefined; this.rec.resume(at); this.tell(); }
   /** The lap just marked, for the strip with Undo: when, and its number. Cleared when undone or after the strip's time. */
   lapMarked?: { at: number; n: number };
   /** For trying the practice ride: a pretend device made silent, to see the next take over. */
@@ -1340,7 +1366,9 @@ export class Hub {
   /** Every device known to send a measure, in the order they were added: the remembered, and any heard from now. */
   sendersOf(m: Measure): string[] {
     const known = this.settings.sensors.filter((k) => (k.kinds ?? []).includes(m)).map((k) => k.id);
-    return [...new Set([...known, ...this.src.senders(m).filter((id) => !id.startsWith('practice-') || this.practice)])];
+    // Cockpit's Apple Watch app, when there is one, is offered for heart rate like any device (10 Dec).
+    const watch = m === 'hr' && this.watch.present && !this.practice ? [WATCH_ID] : [];
+    return [...new Set([...known, ...this.src.senders(m).filter((id) => !id.startsWith('practice-') || this.practice), ...watch])];
   }
   /** A device sending a measure: true when its reading is the one to take. A change of source is told in a strip. */
   private takeFrom(id: string, m: Measure, t: number): boolean {
@@ -1365,9 +1393,9 @@ export class Hub {
   }
   /** Since when a paused rider has been riding off at speed. */
   private ridingOffSince?: number;
-  lap(): void {
+  lap(at = Date.now()): void {
     if (this.rec.state === 'idle') return;
-    this.rec.markLap(Date.now());
+    this.rec.markLap(at);
     this.lapMarked = { at: Date.now(), n: this.rec.laps.length };
     // The workout waiting for the first Lap begins now, its clock from this moment.
     if (this.runWaiting && this.workout) { this.runWaiting = false; this.runFrom = this.live.movSecs; this.run = this.newRun(); this.chime([880], 0.25); }
@@ -1398,8 +1426,8 @@ export class Hub {
   }
 
   /** The ride is over. A real ride is kept on the phone, unless the rider chose to discard it; a practice ride is only shown. */
-  async endRide(keep = true): Promise<RideRecord> {
-    this.rec.stop(Date.now());
+  async endRide(keep = true, at = Date.now()): Promise<RideRecord> {
+    this.rec.stop(at);
     const record: RideRecord = { ...toRecord(this.rec), workout: this.workout?.workout.name, route: this.route?.name, ...(this.climbResults.length ? { climbs: this.climbResults } : {}) };
     // The devices this ride used (board 267): each and what it provided, and the iPhone for what it gave.
     record.devices = this.devicesUsed(record);

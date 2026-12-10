@@ -11,6 +11,10 @@ import CoreLocation
  switch on (src/health.ts). A practice ride is never written by either. (While any workout session runs, the watch
  itself keeps its usual heart-rate and activity measurements, as it does all day; those are Apple's, not Cockpit's.)
  */
+/// What the watch asks of Cockpit's workout: to pause or resume it (the Digital Crown and side button together, on
+/// watches that pass that on), or that it has paused or resumed it by itself.
+enum SessionRequest { case pauseOrResume, changedByWatch(paused: Bool) }
+
 final class WorkoutSession: NSObject, HKWorkoutSessionDelegate, HKLiveWorkoutBuilderDelegate, CLLocationManagerDelegate {
     private let store = HKHealthStore()
     private var session: HKWorkoutSession?
@@ -19,6 +23,9 @@ final class WorkoutSession: NSObject, HKWorkoutSessionDelegate, HKLiveWorkoutBui
 
     var onHeart: ((Double) -> Void)?
     var onFix: ((CLLocation) -> Void)?
+    var onRequest: ((SessionRequest) -> Void)?
+    /// The state Cockpit last asked for, so a change the watch makes by itself can be told apart.
+    private var asked: HKWorkoutSessionState = .running
     var running: Bool { session != nil }
 
     override init() {
@@ -36,6 +43,7 @@ final class WorkoutSession: NSObject, HKWorkoutSessionDelegate, HKLiveWorkoutBui
         guard let s = try? HKWorkoutSession(healthStore: store, configuration: config) else { return }
         s.delegate = self
         session = s
+        asked = .running
         s.startActivity(with: Date())
         ActionButton.readyForRide()
         location.requestWhenInUseAuthorization()
@@ -57,6 +65,9 @@ final class WorkoutSession: NSObject, HKWorkoutSessionDelegate, HKLiveWorkoutBui
         builder = b
         b.beginCollection(withStart: Date()) { _, _ in }
     }
+
+    func pause() { asked = .paused; session?.pause() }
+    func resume() { asked = .running; session?.resume() }
 
     /// The ride is over: the session ends and its workout is thrown away, never saved.
     func end() {
@@ -80,7 +91,16 @@ final class WorkoutSession: NSObject, HKWorkoutSessionDelegate, HKLiveWorkoutBui
 
     // MARK: HKWorkoutSessionDelegate
 
-    func workoutSession(_ workoutSession: HKWorkoutSession, didChangeTo toState: HKWorkoutSessionState, from fromState: HKWorkoutSessionState, date: Date) {}
+    func workoutSession(_ workoutSession: HKWorkoutSession, didChangeTo toState: HKWorkoutSessionState, from fromState: HKWorkoutSessionState, date: Date) {
+        guard toState == .paused || toState == .running, fromState == .paused || fromState == .running, toState != asked else { return }
+        let paused = toState == .paused
+        DispatchQueue.main.async { self.asked = toState; self.onRequest?(.changedByWatch(paused: paused)) }
+    }
+    /// The watch's pause-or-resume request (Apple's HKWorkoutEventType.pauseOrResumeRequest).
+    func workoutSession(_ workoutSession: HKWorkoutSession, didGenerate event: HKWorkoutEvent) {
+        guard event.type == .pauseOrResumeRequest else { return }
+        DispatchQueue.main.async { self.onRequest?(.pauseOrResume) }
+    }
     func workoutSession(_ workoutSession: HKWorkoutSession, didFailWithError error: Error) {
         DispatchQueue.main.async { if self.session === workoutSession { self.session = nil; self.builder = nil } }
     }

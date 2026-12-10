@@ -47,16 +47,31 @@ export interface WatchFrame {
   /** The zone the page's edge is colored by: power's while there is power, else heart rate's. */
   z?: { by: 'power' | 'hr'; n: number; name: string; col: string };
   /** The workout being followed. */
-  wk?: { name: string; step: string; low: number; high: number; unit: 'W' | 'bpm'; left: number; totalLeft: number; standing?: 'on' | 'edge' | 'off'; next?: string; held: boolean; done: boolean };
+  wk?: { i: number; dur: number; name: string; step: string; low: number; high: number; unit: 'W' | 'bpm'; left: number; totalLeft: number; standing?: 'on' | 'edge' | 'off'; next?: string; held: boolean; done: boolean };
   /** The next turn: its kind, how far (metres), the road it leads onto, the words for it; `near` when it is close enough
    *  to be shown inside the car-behind takeover. */
-  tn?: { kind: Cue['kind']; inM: number; road?: string; words: string; near: boolean };
+  tn?: { id: number; kind: Cue['kind']; inM: number; road?: string; words: string; near: boolean };
   /** Off the route being followed. */
   off?: boolean;
   /** Vehicles behind: seconds until the first arrives, how many, and how many of the bar's segments are lit. */
   car?: { eta?: number; n: number; lit: number };
   /** Laps marked. */
   lap: number;
+  /** The ride profile's name, and what Start would ride (board 1): the workout with its shape, and the route. */
+  prof?: string;
+  rdy?: { wk?: { name: string; mins: number; shape: Array<[number, number]> }; rt?: { name: string; m: number } };
+  /** On a route: metres left, and the time of arriving (minutes past midnight) (board 4). */
+  rl?: number; eta?: number;
+  /** Lights connected to the phone, and the light set in use (the Remote's Lights button, board 6). */
+  lt?: { set?: string };
+  /** The zone tables (watts and beats at the top of zones one to six), so the phone's own side can color the edge
+   *  when it speaks for the screens (see `nat`). */
+  zt?: { pw: number[]; hr: number[] };
+  /** The device in use for each measure, so the phone's own side reads the same ones. */
+  ids?: { hr?: string; pw?: string; cad?: string; rd?: string };
+  /** Made by the phone's own side while Cockpit's screens are asleep (phone locked or in a pocket): the basics are
+   *  live; the workout step and the next turn are the last the screens gave, and the watch shows them greyed. */
+  nat?: boolean;
 }
 
 export interface FrameInput {
@@ -71,6 +86,11 @@ export interface FrameInput {
   offRoute: boolean;
   /** Vehicles behind, nearest in time first. */
   vehicles: Array<{ eta?: number }>;
+  profile?: string;
+  ready?: WatchFrame['rdy'];
+  lights?: WatchFrame['lt'];
+  zones?: WatchFrame['zt'];
+  ids?: WatchFrame['ids'];
 }
 
 const round = (v: number | undefined, k = 1) => (v == null || !Number.isFinite(v) ? undefined : Math.round(v * k) / k);
@@ -91,13 +111,20 @@ export function watchFrame(i: FrameInput): WatchFrame {
   };
   if (w) {
     f.wk = {
-      name: w.name, step: w.step.name, low: Math.round(w.band.low), high: Math.round(w.band.high), unit: i.workoutBasis === 'hr' ? 'bpm' : 'W',
+      i: w.step.index, dur: Math.round(w.step.seconds), name: w.name, step: w.step.name, low: Math.round(w.band.low), high: Math.round(w.band.high), unit: i.workoutBasis === 'hr' ? 'bpm' : 'W',
       left: Math.max(0, Math.round(w.left)), totalLeft: Math.max(0, Math.round(w.totalLeft)), standing: w.standing,
       next: w.next ? `${w.next.step.name} · ${w.next.band.text}` : undefined, held: w.held, done: w.done,
     };
   }
-  if (i.turn && i.turn.inM >= 0) f.tn = { kind: i.turn.cue.kind, inM: Math.round(i.turn.inM), road: i.turn.road, words: i.turn.words, near: i.turn.inM <= WATCH.turnCloseM };
+  if (i.turn && i.turn.inM >= 0) f.tn = { id: Math.round(i.turn.cue.at), kind: i.turn.cue.kind, inM: Math.round(i.turn.inM), road: i.turn.road, words: i.turn.words, near: i.turn.inM <= WATCH.turnCloseM };
   if (i.offRoute) f.off = true;
+  if (l.rtLeft != null) f.rl = Math.round(l.rtLeft);
+  if (l.rtEta != null) f.eta = Math.round(l.rtEta);
+  if (i.profile) f.prof = i.profile;
+  if (i.ready && (i.ready.wk || i.ready.rt)) f.rdy = i.ready;
+  if (i.lights) f.lt = i.lights;
+  if (i.zones) f.zt = i.zones;
+  if (i.ids && Object.values(i.ids).some(Boolean)) f.ids = i.ids;
   if (i.vehicles.length) f.car = { eta: round(first?.eta), n: i.vehicles.length, lit: Math.max(1, Math.ceil(fuseShare(first?.eta) * WATCH.carSegments)) };
   return f;
 }
@@ -105,5 +132,20 @@ export function watchFrame(i: FrameInput): WatchFrame {
 /** What changed enough to be worth sending before the second is up: the ride's state, a car appearing or leaving. */
 export function urgent(prev: WatchFrame | undefined, next: WatchFrame): boolean {
   if (!prev) return true;
-  return prev.st !== next.st || !!prev.car !== !!next.car || prev.off !== next.off || prev.lap !== next.lap;
+  return prev.st !== next.st || !!prev.car !== !!next.car || (prev.car?.n ?? 0) < (next.car?.n ?? 0) || prev.off !== next.off || prev.lap !== next.lap || prev.wk?.i !== next.wk?.i;
+}
+
+/** A workout's shape for the Ready screen (board 1): at most `bars` bars, each [share of the workout's time, share of
+ *  threshold], from the workout's own steps. */
+export function workoutShape(steps: Array<{ seconds: number; intensity: number }>, bars = 40): Array<[number, number]> {
+  const total = steps.reduce((a, s) => a + s.seconds, 0);
+  if (!(total > 0)) return [];
+  const per = Math.max(1, Math.ceil(steps.length / bars));
+  const out: Array<[number, number]> = [];
+  for (let i = 0; i < steps.length; i += per) {
+    const g = steps.slice(i, i + per), secs = g.reduce((a, s) => a + s.seconds, 0);
+    const level = secs > 0 ? g.reduce((a, s) => a + s.intensity * s.seconds, 0) / secs : 0;
+    out.push([Math.round((secs / total) * 1000) / 1000, Math.round(level * 100) / 100]);
+  }
+  return out;
 }

@@ -2,39 +2,43 @@ import SwiftUI
 
 /*
  The watch's screens. Boards 12 to 15 (car behind with a turn close, Paused, Waiting for iPhone, wrist down) were
- approved by Todd on 10 Dec at 5:46 pm and are built to the boards. Boards 1 to 5 (Ready, the key numbers, the workout
- step, the next turn, car behind) are built in the same structure, sizes and colors.
+ approved by Todd on 10 Dec at 5:46 pm and are built to the boards. Boards 1 to 5 follow Fable's descriptions of them
+ (10 Dec); board 6 (Remote) follows the brief, in the same structure, sizes and colors.
  */
 
 struct RootView: View {
     @EnvironmentObject var m: RideModel
-    @Environment(\.isLuminanceReduced) var wristDown
+    @ObservedObject var check = RideModel.shared.check
+    @Environment(\.isLuminanceReduced) var dimmed
+    @Environment(\.scenePhase) var phase
 
     var body: some View {
         Group {
-            if m.checkOpen { CheckView() }
+            if !m.opened { OpeningView() }
+            else if check.open { CheckView() }
             else if !m.riding { ReadyView() }
             else if m.confirmingEnd { ConfirmEndView() }
             else if m.fresh, let car = m.frame?.car { CarView(car: car) }
+            else if m.showRemote && !dimmed { RemoteView() }
             else if m.state == "paused" { PausedView() }
             else if m.waiting { WaitingView() }
-            else if wristDown { WristDownView() }
-            else { RidePages() }
+            else if dimmed { WristDownView() }
+            else { RidePager() }
         }
         .persistentSystemOverlays(.hidden)
+        .onAppear { m.wristDown = dimmed; m.inFront = phase == .active }
+        .onChange(of: dimmed) { _, v in m.wristDown = v }
+        .onChange(of: phase) { _, p in m.inFront = p == .active }
     }
 }
 
-/// The pages of a ride, turned with the Digital Crown or a swipe: the key numbers, the workout step, the next turn.
-struct RidePages: View {
-    @EnvironmentObject var m: RideModel
+/// The plain quick opening: the wordmark on black.
+struct OpeningView: View {
     var body: some View {
-        TabView(selection: $m.page) {
-            KeyNumbersPage().tag(0)
-            if m.frame?.wk != nil { WorkoutPage().tag(1) }
-            if m.frame?.tn != nil || m.frame?.off == true { TurnPage().tag(2) }
-        }
-        .tabViewStyle(.verticalPage)
+        ZStack {
+            Color.black
+            Image("Logo").resizable().scaledToFit().padding(.horizontal, 24)
+        }.ignoresSafeArea()
     }
 }
 
@@ -55,32 +59,90 @@ struct TopLine: View {
     }
 }
 
+// MARK: - The ride pages, in a circle, with their dots at the right edge
+
+struct RidePager: View {
+    @EnvironmentObject var m: RideModel
+    @State private var crown = 0.0
+    @State private var crownAt = 0.0
+
+    var body: some View {
+        ZStack(alignment: .trailing) {
+            switch m.pageKind {
+            case .key: KeyNumbersPage()
+            case .workout: WorkoutPage()
+            case .turn: TurnPage()
+            }
+            if m.pages.count > 1 {
+                VStack(spacing: 5) {
+                    ForEach(0..<m.pages.count, id: \.self) { i in
+                        Circle().fill(i == m.pageIndex ? Color.white : Color.white.opacity(0.35)).frame(width: 5, height: 5)
+                    }
+                }.padding(.trailing, 4)
+            }
+        }
+        .focusable()
+        .digitalCrownRotation($crown, from: -100_000, through: 100_000, by: 1, sensitivity: .low, isContinuous: true, isHapticFeedbackEnabled: true)
+        .onChange(of: crown) { _, v in
+            let step = Int(v - crownAt)
+            if step != 0 { crownAt = v; m.turn(step > 0 ? 1 : -1) }
+        }
+        .gesture(DragGesture(minimumDistance: 24).onEnded { g in
+            let dx = g.translation.width, dy = g.translation.height
+            if abs(dy) > abs(dx) { m.turn(dy < 0 ? 1 : -1) }
+            else if dx > 40 { m.showRemote = true }
+        })
+        .ignoresSafeArea()
+    }
+}
+
 // MARK: - Board 1: Ready
 
 struct ReadyView: View {
-    @EnvironmentObject var m: RideModel
-    @Environment(\.k) var k
-    var body: some View {
-        Board(edge: Ink.rim) {
-            Inner()
-        }
-    }
+    var body: some View { Board(edge: Ink.rim) { Inner() } }
     private struct Inner: View {
         @EnvironmentObject var m: RideModel
         @Environment(\.k) var k
         var body: some View {
-            Image("Logo").resizable().scaledToFit().frame(width: 250 * k).padding(.top, 10 * k)
-            Text("READY TO RIDE").font(barlow(24, .bold, k)).tracking(3 * k).padding(.top, 6 * k)
-            HStack(spacing: 8 * k) {
-                Circle().fill(m.phoneReachable ? Ink.good : Ink.grey).frame(width: 12 * k, height: 12 * k)
-                Text(m.phoneReachable ? "With iPhone" : "iPhone not reached").font(barlow(22, .semibold, k)).foregroundColor(Ink.soft)
+            let r = m.frame?.rdy
+            Image("Logo").resizable().scaledToFit().frame(width: 170 * k)
+            Caption(text: (m.frame?.prof ?? "Ride").uppercased(), color: Ink.soft)
+            if let w = r?.wk {
+                Text(w.name).font(barlow(26, .bold, k)).lineLimit(1).minimumScaleFactor(0.7)
+                WorkoutShape(shape: w.shape).frame(height: 44 * k)
+                Text("\(Int(w.mins)) min").font(barlow(18, .semibold, k)).foregroundColor(Ink.soft)
+            } else {
+                Text("Free ride").font(barlow(26, .bold, k))
+            }
+            if let rt = r?.rt {
+                Text("Route · \(rt.name) · \(Words.ridden(rt.m, m.imperial))").font(barlow(18, .semibold, k)).foregroundColor(Ink.soft).lineLimit(1).minimumScaleFactor(0.7)
             }
             if let n = m.note {
-                Text(n).font(barlow(18, .medium, k)).foregroundColor(Ink.amber).multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.7)
+                Text(n).font(barlow(17, .medium, k)).foregroundColor(Ink.amber).multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.7)
             }
             Spacer(minLength: 0)
-            Pill(title: "START", fill: Ink.orange, ink: Ink.ink, primary: true) { m.start() }
-            Pill(title: "BUTTON CHECK", fill: Ink.button, ink: .white, height: 54, size: 22) { m.openCheck() }
+            Pill(title: "START", fill: Ink.orange, ink: Ink.ink, height: 72, size: 30, primary: true) { m.start(from: "START on screen (a touch, or double tap)") }
+            HStack(spacing: 8 * k) {
+                Circle().fill(m.phoneReachable ? Ink.good : Ink.grey).frame(width: 10 * k, height: 10 * k)
+                Text(m.phoneReachable ? "With iPhone" : "iPhone not reached").font(barlow(19, .semibold, k)).foregroundColor(Ink.soft)
+            }
+        }
+    }
+}
+
+/// A workout's shape: bars as wide as each part's time and as tall as its effort.
+struct WorkoutShape: View {
+    var shape: [[Double]]
+    var body: some View {
+        GeometryReader { g in
+            let top = max(1.2, shape.map { $0.count > 1 ? $0[1] : 0 }.max() ?? 1)
+            HStack(alignment: .bottom, spacing: 1) {
+                ForEach(Array(shape.enumerated()), id: \.offset) { _, bar in
+                    let level = bar.count > 1 ? bar[1] : 0
+                    Rectangle().fill(level >= 1.05 ? Ink.bad : level >= 0.9 ? Color(hex: 0xFF9636) : level >= 0.75 ? Color(hex: 0xFFC53D) : level >= 0.55 ? Ink.good : Color(hex: 0x3B8FFF))
+                        .frame(width: max(1, g.size.width * (bar.first ?? 0) - 1), height: max(2, g.size.height * level / top))
+                }
+            }
         }
     }
 }
@@ -99,18 +161,29 @@ struct KeyNumbers: View {
 
     var body: some View {
         let pw = m.power, hr = m.heartRate, sp = m.speed
-        let ink = { (live: Bool) in live && !waiting ? Color.white : Ink.grey }
+        let shade = { (live: Bool) in live && !waiting ? Color.white : Ink.grey }
+        let speedCap = m.imperial ? "MPH" : "KM/H"
         // Board 14: the watch keeps its own clock, so ride time stays white.
         Text(Words.clock(m.rideTime)).font(barlow(34, .semibold, k)).lineLimit(1)
         if m.practice && !waiting { Caption(text: "PRACTICE", color: Ink.amber) }
-        if pw.value != nil || !waiting && sp.value == nil {
+        // The large number: power; with no power meter, heart rate; with neither, speed. Never empty.
+        if pw.value != nil {
             Caption(text: "POWER · 3 S", color: waiting ? Ink.grey : .white)
-            BigNumber(text: Words.whole(pw.value), unit: "W", color: waiting ? Ink.grey : ink(pw.live))
-            Grid2(left: ("HEART", Words.whole(hr.value), hr.live), right: (m.imperial ? "MPH" : "KM/H", Words.speed(sp.value, m.imperial), sp.live), waiting: waiting)
+            BigNumber(text: Words.whole(pw.value), unit: "W", size: 132, unitSize: 26, color: shade(pw.live))
+        } else if hr.value != nil {
+            Caption(text: "HEART RATE", color: waiting ? Ink.grey : .white)
+            BigNumber(text: Words.whole(hr.value), unit: "bpm", size: 132, unitSize: 26, color: shade(hr.live))
         } else {
-            Caption(text: m.imperial ? "MPH" : "KM/H", color: waiting ? Ink.grey : .white)
-            BigNumber(text: Words.speed(sp.value, m.imperial), unit: "", color: waiting ? Ink.grey : ink(sp.live))
-            Grid2(left: ("HEART", Words.whole(hr.value), hr.live), right: (m.imperial ? "MILES" : "KM", Words.ridden(m.distance, m.imperial).components(separatedBy: " ").first ?? "", true), waiting: waiting)
+            Caption(text: speedCap, color: waiting ? Ink.grey : .white)
+            BigNumber(text: Words.speed(sp.value, m.imperial), unit: "", size: 132, color: shade(sp.live))
+        }
+        if let z = m.frame?.z, !waiting { ZonePill(z: z) }
+        if pw.value != nil {
+            Grid2(left: ("HEART", Words.whole(hr.value), hr.live), right: (speedCap, Words.speed(sp.value, m.imperial), sp.live), waiting: waiting)
+        } else if hr.value != nil {
+            Grid2(left: (speedCap, Words.speed(sp.value, m.imperial), sp.live), right: (m.imperial ? "MILES" : "KM", Words.distanceNumber(m.distance, m.imperial), true), waiting: waiting)
+        } else {
+            Grid2(left: (m.imperial ? "MILES" : "KM", Words.distanceNumber(m.distance, m.imperial), true), right: ("CADENCE", Words.whole(m.cadence.value), m.cadence.live), waiting: waiting)
         }
         Spacer(minLength: 0)
         if waiting {
@@ -121,8 +194,23 @@ struct KeyNumbers: View {
             .frame(maxWidth: .infinity).padding(.vertical, 10 * k).padding(.horizontal, 12 * k)
             .overlay(RoundedRectangle(cornerRadius: 26 * k).strokeBorder(Ink.amber, lineWidth: 3 * k))
         } else {
-            Pill(title: "PAUSE", fill: Ink.button, ink: .white, height: 62, size: 26, primary: true) { m.pause() }
+            HStack(spacing: 8 * k) {
+                Pill(title: "LAP", fill: Ink.button, ink: .white, height: 62, size: 26) { m.lap() }
+                Pill(title: "PAUSE", fill: Ink.button, ink: .white, height: 62, size: 26, primary: true) { m.pause(from: "PAUSE on screen (a touch, or double tap)") }
+            }
         }
+    }
+}
+
+/// The zone in words, in a filled pill of its color (board 2).
+struct ZonePill: View {
+    @Environment(\.k) var k
+    var z: Frame.Zone
+    var body: some View {
+        Text("ZONE \(z.n) · \(z.name.uppercased())").font(barlow(21, .bold, k)).tracking(1 * k)
+            .foregroundColor(Ink.ink)
+            .padding(.vertical, 4 * k).padding(.horizontal, 16 * k)
+            .background(Capsule().fill(Color(css: z.col) ?? Ink.soft))
     }
 }
 
@@ -146,7 +234,8 @@ struct Grid2: View {
     }
 }
 
-/// Board 14: the key-numbers page with the phone's numbers greyed, no buttons, no zone color on the edge.
+/// Board 14: the key-numbers page with the phone's numbers greyed (numbers the watch measures itself stay white), no
+/// buttons, no zone color on the edge.
 struct WaitingView: View {
     var body: some View { Board(edge: Ink.rim) { KeyNumbers(waiting: true) } }
 }
@@ -159,29 +248,31 @@ private func standingColor(_ s: String?) -> Color {
 
 struct WorkoutPage: View {
     @EnvironmentObject var m: RideModel
-    @Environment(\.k) var k
-    var body: some View {
-        Board(edge: zoneEdge(m)) { Inner() }
-    }
+    var body: some View { Board(edge: zoneEdge(m)) { Inner() } }
     private struct Inner: View {
         @EnvironmentObject var m: RideModel
         @Environment(\.k) var k
         var body: some View {
             if let w = m.frame?.wk {
-                let reading = w.unit == "bpm" ? m.heartRate.value : m.power.value
-                TopLine(time: m.rideTime)
-                Caption(text: w.step.uppercased())
-                BigNumber(text: Words.whole(reading), unit: w.unit, size: 104, color: standingColor(w.standing))
-                Text(w.high > 0 ? "\(Int(w.low))–\(Int(w.high)) \(w.unit)" : "Ride by feel").font(barlow(28, .semibold, k)).foregroundColor(Ink.soft)
-                if w.done {
-                    Text("WORKOUT DONE").font(barlow(30, .bold, k)).tracking(2 * k).foregroundColor(Ink.good)
-                } else {
-                    Caption(text: w.held ? "WAITING TO START" : "LEFT IN STEP")
-                    Text(Words.clock(w.left)).font(barlow(48, .bold, k))
+                // With the phone's screens asleep, the step is the last they gave: grey; the live power stays white.
+                let old = m.screensAsleep
+                let reading = w.unit == "bpm" ? m.heartRate : m.power
+                let share = (w.dur ?? 0) > 0 ? max(0, min(1, w.left / w.dur!)) : 0
+                let ring = old ? Ink.grey : standingColor(w.standing)
+                Caption(text: w.step.uppercased(), color: old ? Ink.grey : .white)
+                ZStack {
+                    Circle().stroke(Color.white.opacity(0.15), lineWidth: 16 * k)
+                    Circle().trim(from: 0, to: share).stroke(ring, style: StrokeStyle(lineWidth: 16 * k, lineCap: .round)).rotationEffect(.degrees(-90))
+                    VStack(spacing: 0) {
+                        BigNumber(text: Words.whole(reading.value), unit: w.unit, size: 84, unitSize: 22, color: old ? .white : standingColor(w.standing))
+                        Text(w.high > 0 ? "\(Int(w.low))–\(Int(w.high)) \(w.unit)" : "Ride by feel").font(barlow(22, .semibold, k)).foregroundColor(old ? Ink.grey : Ink.soft)
+                        Text(w.done ? "DONE" : w.held ? "WAITING" : Words.clock(w.left)).font(barlow(34, .bold, k)).foregroundColor(old ? Ink.grey : .white)
+                    }
                 }
+                .frame(width: 270 * k, height: 270 * k)
                 Spacer(minLength: 0)
                 if let n = w.next, !w.done {
-                    Text("NEXT · \(n)").font(barlow(20, .semibold, k)).foregroundColor(Ink.soft).lineLimit(1).minimumScaleFactor(0.7)
+                    Text("NEXT · \(n)").font(barlow(20, .semibold, k)).foregroundColor(old ? Ink.grey : Ink.soft).lineLimit(1).minimumScaleFactor(0.7)
                 }
             }
         }
@@ -192,22 +283,36 @@ struct WorkoutPage: View {
 
 struct TurnPage: View {
     @EnvironmentObject var m: RideModel
-    var body: some View { Board(edge: zoneEdge(m)) { Inner() } }
+    var body: some View { Board(edge: Ink.orange) { Inner() } }
     private struct Inner: View {
         @EnvironmentObject var m: RideModel
         @Environment(\.k) var k
         var body: some View {
-            TopLine(time: m.rideTime)
+            let old = m.screensAsleep
             if m.frame?.off == true {
+                Caption(text: "NEXT TURN", color: old ? Ink.grey : .white)
                 Spacer(minLength: 0)
-                Text("OFF ROUTE").font(barlow(44, .bold, k)).tracking(3 * k).foregroundColor(Ink.amber)
+                Text("OFF ROUTE").font(barlow(48, .bold, k)).tracking(3 * k).foregroundColor(old ? Ink.grey : Ink.amber)
                 Text("Cockpit on your iPhone points the way back").font(barlow(22, .semibold, k)).foregroundColor(Ink.soft).multilineTextAlignment(.center)
                 Spacer(minLength: 0)
             } else if let t = m.frame?.tn {
-                TurnArrow(kind: t.kind).frame(width: 150 * k)
-                Text(Words.toTurn(t.inM, m.imperial)).font(barlow(80, .bold, k)).lineLimit(1)
-                Text(t.road ?? t.words.capitalizingFirst).font(barlow(30, .semibold, k)).lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.7)
+                let from = max(t.inM, t.id.flatMap { m.turnFrom[$0] } ?? t.inM)
+                let done = from > 0 ? max(0, min(1, 1 - t.inM / from)) : 0
+                Caption(text: "NEXT TURN", color: old ? Ink.grey : .white)
+                TurnArrow(kind: t.kind, color: old ? Ink.grey : Ink.orange).frame(width: 130 * k)
+                let parts = Words.toTurn(t.inM, m.imperial).split(separator: " ")
+                BigNumber(text: String(parts.first ?? ""), unit: parts.count > 1 ? String(parts[1]) : "", size: 96, unitSize: 30, color: old ? Ink.grey : .white)
+                Text(t.words.capitalizingFirst).font(barlow(26, .semibold, k)).lineLimit(1).minimumScaleFactor(0.6).foregroundColor(old ? Ink.grey : .white)
+                GeometryReader { g in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Color.white.opacity(0.18))
+                        Capsule().fill(old ? Ink.grey : Ink.orange).frame(width: g.size.width * done)
+                    }
+                }.frame(height: 6 * k)
                 Spacer(minLength: 0)
+                if let left = m.frame?.rl {
+                    Text("\(Words.ridden(left, m.imperial)) left\(m.frame?.eta.map { " · arrive \(Words.minutesOfDay($0))" } ?? "")").font(barlow(22, .semibold, k)).foregroundColor(Ink.soft)
+                }
             }
         }
     }
@@ -218,11 +323,8 @@ extension String { var capitalizingFirst: String { prefix(1).uppercased() + drop
 // MARK: - Boards 5 and 12: car behind (with a turn close, or off route, the band shows that too)
 
 struct CarView: View {
-    @EnvironmentObject var m: RideModel
     var car: Frame.Car
-    var body: some View {
-        Board(edge: Ink.ink, ground: Ink.amber, ink: Ink.ink) { Inner(car: car) }
-    }
+    var body: some View { Board(edge: Ink.ink, ground: Ink.amber, ink: Ink.ink) { Inner(car: car) } }
     private struct Inner: View {
         @EnvironmentObject var m: RideModel
         @Environment(\.k) var k
@@ -264,10 +366,47 @@ struct CarView: View {
     }
 }
 
+// MARK: - Board 6: the Remote, to the left of the ride pages
+
+struct RemoteView: View {
+    @EnvironmentObject var m: RideModel
+    var body: some View {
+        Board(edge: Ink.rim) { Inner() }
+            .gesture(DragGesture(minimumDistance: 24).onEnded { g in if g.translation.width < -40 { m.showRemote = false } })
+            // Press and hold the Remote: the button check.
+            .onLongPressGesture(minimumDuration: 1.2) { RideModel.shared.check.openCheck() }
+    }
+    private struct Inner: View {
+        @EnvironmentObject var m: RideModel
+        @Environment(\.k) var k
+        var body: some View {
+            let paused = m.state == "paused"
+            Text("REMOTE").font(barlow(26, .bold, k)).tracking(3 * k).foregroundColor(Ink.soft)
+            HStack(spacing: 8 * k) {
+                Pill(title: paused ? "RESUME" : "PAUSE", fill: Ink.orange, ink: Ink.ink, height: 70, size: 26, primary: true) {
+                    m.pauseOrResume(from: "\(paused ? "RESUME" : "PAUSE") on the Remote (a touch, or double tap)")
+                }
+                Pill(title: "LAP", fill: Ink.button, ink: .white, height: 70, size: 26) { m.lap() }
+            }
+            if let lt = m.frame?.lt {
+                Pill(title: "LIGHTS · \((lt.set ?? "next set").uppercased())", fill: Ink.button, ink: .white, height: 58, size: 22) { m.lights() }
+            }
+            // The phone's ride pages, one back and one on.
+            HStack(spacing: 8 * k) {
+                Pill(title: "‹ PAGE", fill: Ink.button, ink: .white, height: 58, size: 22) { m.phonePage(-1) }
+                Pill(title: "PAGE ›", fill: Ink.button, ink: .white, height: 58, size: 22) { m.phonePage(1) }
+            }
+            Spacer(minLength: 0)
+            if paused {
+                Pill(title: "END RIDE", fill: Ink.button, ink: .white, height: 58, size: 22) { m.confirmingEnd = true }
+            }
+        }
+    }
+}
+
 // MARK: - Board 13: Paused
 
 struct PausedView: View {
-    @EnvironmentObject var m: RideModel
     var body: some View { Board(edge: Ink.soft) { Inner() } }
     private struct Inner: View {
         @EnvironmentObject var m: RideModel
@@ -283,7 +422,7 @@ struct PausedView: View {
             Text(Words.clock(m.rideTime)).font(barlow(92, .bold, k)).lineLimit(1).minimumScaleFactor(0.6)
             Text("\(Words.ridden(m.distance, m.imperial)) · \(Words.timeOfDay(Date()))").font(barlow(24, .semibold, k)).foregroundColor(Ink.soft)
             Spacer(minLength: 0)
-            Pill(title: "RESUME", fill: Ink.orange, ink: Ink.ink, primary: true) { m.resume() }
+            Pill(title: "RESUME", fill: Ink.orange, ink: Ink.ink, primary: true) { m.resume(from: "RESUME on screen (a touch, or double tap)") }
             Pill(title: "END RIDE", fill: Ink.button, ink: .white, height: 62, size: 26) { m.confirmingEnd = true }.padding(.top, 2 * k)
         }
     }
@@ -291,7 +430,6 @@ struct PausedView: View {
 
 /// END RIDE asks once (board 13).
 struct ConfirmEndView: View {
-    @EnvironmentObject var m: RideModel
     var body: some View { Board(edge: Ink.soft) { Inner() } }
     private struct Inner: View {
         @EnvironmentObject var m: RideModel
@@ -315,10 +453,10 @@ struct WristDownView: View {
     @EnvironmentObject var m: RideModel
     var body: some View {
         Board(edge: Ink.dark, ink: Ink.dim) {
-            switch m.page {
-            case 1 where m.frame?.wk != nil: WorkoutDown()
-            case 2 where m.frame?.tn != nil || m.frame?.off == true: TurnDown()
-            default: KeyDown()
+            switch m.pageKind {
+            case .workout: WorkoutDown()
+            case .turn: TurnDown()
+            case .key: KeyDown()
             }
         }
     }
@@ -332,12 +470,15 @@ struct WristDownView: View {
             if m.power.value != nil {
                 Caption(text: "POWER · 3 S", color: Ink.dim)
                 BigNumber(text: Words.whole(m.power.value), unit: "W", size: 150, unitSize: 32, weight: .semibold, color: Ink.dim)
+            } else if m.heartRate.value != nil {
+                Caption(text: "HEART RATE", color: Ink.dim)
+                BigNumber(text: Words.whole(m.heartRate.value), unit: "bpm", size: 150, unitSize: 32, weight: .semibold, color: Ink.dim)
             } else {
                 Caption(text: m.imperial ? "MPH" : "KM/H", color: Ink.dim)
                 BigNumber(text: Words.speed(m.speed.value, m.imperial), unit: "", size: 150, weight: .semibold, color: Ink.dim)
             }
             if let z = m.frame?.z { ZoneTag(z: z) }
-            Spacer(minLength: 0).layoutPriority(-1)
+            Spacer(minLength: 0)
             Spacer(minLength: 0)
         }
     }
@@ -387,6 +528,7 @@ struct WristDownView: View {
     }
 }
 
+/// Wrist down: the zone in words inside a thin outline (board 15).
 struct ZoneTag: View {
     @Environment(\.k) var k
     var z: Frame.Zone

@@ -2,19 +2,28 @@ import Foundation
 import Capacitor
 import WatchConnectivity
 import HealthKit
+import UIKit
 
 /*
  The Apple Watch app, step one (10 Dec 2026): the iPhone's side of the phone-to-watch link (src/watch/link.ts).
 
- - watchTake: whether a watch is paired, has Cockpit's watch app, and can be reached now; and what the watch sent
-   since the last ask (its buttons, its heart rate). Kept apart from the ride's own queue, so a practice ride (which
-   does not read that queue) still hears the watch.
- - watchSend: one frame for the watch: the quick way when the watch can be reached, else as the latest "application
-   context", which the watch reads when it can.
- - watchOpen: a ride started on the phone opens the watch app (Apple's way for a workout app: startWatchApp).
+ While Cockpit's pages are awake, they make the watch's frame once a second (src/watch/frame.ts) and this side passes
+ it on. When the iPhone is locked or in a pocket, iOS may put the pages to sleep; this side keeps running through a
+ ride (it already keeps the sensors, position and the ride's queue going), so it then speaks for the pages: it makes
+ the frame itself from what it hears — ride time and pause state, distance and speed from position, heart rate, power
+ and cadence from the devices the pages last said were in use, and cars behind from the radar — and marks it `nat`.
+ The workout step and the next turn can only come from the pages; they go as the pages last gave them, and the watch
+ shows them grey.
 
- With no watch, or no watch app, nothing is sent and nothing changes. A message from the watch can wake Cockpit in the
- background; the link is made when the app launches (AppDelegate) so that message is heard.
+ The watch's buttons (start, pause, resume, lap, end, the page arrows, Lights) are put in the ride's own queue with the
+ moment they were pressed, in order with every sensor reading and position, so the pages act on them exactly there
+ when they wake ("a ride recorded with the phone locked comes out the same"). They are also kept in a list of their
+ own, which a practice ride (which does not read the queue) takes; the pages act on each once.
+
+ If Cockpit has been closed (not merely locked), iOS may wake this side for a message without the pages or the
+ sensors: then a Start cannot record, and the watch is told so ("Open Cockpit on your iPhone").
+
+ With no watch, or no watch app, nothing is sent and nothing changes.
  */
 final class RideWatch: NSObject, WCSessionDelegate {
     static let shared = RideWatch()
@@ -24,6 +33,22 @@ final class RideWatch: NSObject, WCSessionDelegate {
     private let health = HKHealthStore()
     private var started = false
 
+    // MARK: Attached by the plugin (the pages' bridge), when Cockpit has been opened
+
+    private weak var queue: RideQueue?
+    private var startPosition: (() -> Void)?
+
+    func attach(queue: RideQueue, ride: @escaping () -> Void) {
+        DispatchQueue.main.async {
+            self.queue = queue
+            self.startPosition = ride
+            queue.tap = { [weak self] e in self?.saw(e) }
+            if self.timer == nil {
+                self.timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.second() }
+            }
+        }
+    }
+
     func activate() {
         guard WCSession.isSupported(), !started else { return }
         started = true
@@ -32,6 +57,9 @@ final class RideWatch: NSObject, WCSessionDelegate {
     }
 
     private var ready: Bool { WCSession.isSupported() && WCSession.default.activationState == .activated }
+    private var watchApp: Bool { ready && WCSession.default.isPaired && WCSession.default.isWatchAppInstalled }
+
+    // MARK: The pages' calls
 
     func take(_ call: CAPPluginCall) {
         activate()
@@ -45,19 +73,14 @@ final class RideWatch: NSObject, WCSessionDelegate {
     }
 
     func send(_ call: CAPPluginCall) {
-        guard let frame = call.getString("frame"), ready, WCSession.default.isPaired, WCSession.default.isWatchAppInstalled else { call.resolve(); return }
-        let s = WCSession.default
-        let msg: [String: Any] = ["f": frame]
-        if s.isReachable {
-            s.sendMessage(msg, replyHandler: nil) { _ in try? s.updateApplicationContext(msg) }
-        } else {
-            try? s.updateApplicationContext(msg)
-        }
+        guard let frame = call.getString("frame") else { call.resolve(); return }
+        DispatchQueue.main.async { self.fromPages(frame) }
+        if watchApp { deliver(frame) }
         call.resolve()
     }
 
     func open(_ call: CAPPluginCall) {
-        guard ready, WCSession.default.isPaired, WCSession.default.isWatchAppInstalled, HKHealthStore.isHealthDataAvailable() else {
+        guard watchApp, HKHealthStore.isHealthDataAvailable() else {
             call.resolve(["opened": false, "why": "no watch app"])
             return
         }
@@ -69,19 +92,258 @@ final class RideWatch: NSObject, WCSessionDelegate {
         }
     }
 
-    private func heard(_ m: [String: Any]) {
-        let now = RideQueue.nowMs()
-        var e: [String: Any]?
-        if let c = m["c"] as? String, c != "ping" {
-            e = ["t": now, "k": "cmd", "c": c, "id": (m["id"] as? String) ?? UUID().uuidString]
-        } else if let hr = m["hr"] as? Double {
-            e = ["t": now, "k": "hr", "bpm": hr]
+    private func deliver(_ frame: String) {
+        let s = WCSession.default
+        let msg: [String: Any] = ["f": frame]
+        if s.isReachable {
+            s.sendMessage(msg, replyHandler: nil) { _ in try? s.updateApplicationContext(msg) }
+        } else {
+            try? s.updateApplicationContext(msg)
         }
-        guard let ev = e else { return }
-        lock.lock()
-        if events.count > 2000 { events.removeFirst(500) }
-        events.append(ev)
-        lock.unlock()
+    }
+
+    // MARK: What the watch sends
+
+    /// Returns what to answer the watch: whether Cockpit could act (its pages' bridge exists), and whether the pages are awake.
+    private func heard(_ m: [String: Any]) -> [String: Any] {
+        let now = RideQueue.nowMs()
+        if let c = m["c"] as? String {
+            if c == "ping" { return ["ok": queue != nil, "awake": pagesAwake] }
+            let id = (m["id"] as? String) ?? UUID().uuidString
+            let e: [String: Any] = ["t": now, "k": "cmd", "c": c, "id": id]
+            lock.lock()
+            if events.count > 2000 { events.removeFirst(500) }
+            events.append(e)
+            lock.unlock()
+            DispatchQueue.main.async { self.command(c, id: id, at: now) }
+            return ["ok": queue != nil, "awake": pagesAwake]
+        }
+        if let hr = m["hr"] as? Double {
+            lock.lock(); events.append(["t": now, "k": "hr", "bpm": hr]); lock.unlock()
+        }
+        return ["ok": true]
+    }
+
+    // MARK: Speaking for the pages while they sleep
+
+    /// The pages' last frame, as a dictionary, and when it came.
+    private var page: [String: Any] = [:]
+    private var pageAt: Date?
+    private var pagesAwake: Bool { pageAt.map { Date().timeIntervalSince($0) < 2.5 } ?? false }
+    private var timer: Timer?
+    private var seq = 1_000_000
+
+    private var st = "idle"
+    private var rideBase: Double = 0
+    private var rideAt = Date()
+    private var distBase: Double = 0
+    private var distAdd: Double = 0
+    private var last: (lat: Double, lon: Double)?
+    private var speed: (v: Double, at: Date)?
+    private var heart: (v: Double, at: Date)?
+    private var watts: [(t: Date, w: Double)] = []
+    private var cadence: (v: Double, at: Date)?
+    private var crank: [String: (revs: Int, time: Int, at: Date)] = [:]
+    private var taken: [String: String] = [:]
+    private var tracks: [Int: (dist: Double, t: Double, closing: Double?, seen: Double)] = [:]
+
+    private static let radarPlain = "6a4e3203-667b-11e3-949a-0800200c9a66"
+    private static let radarFull = "6a4e3204-667b-11e3-949a-0800200c9a66"
+    /// The phone's zone names and colors (src/engine/zones.ts; a test holds the two together).
+    private static let powerNames = ["Recovery", "Endurance", "Tempo", "Threshold", "VO2max", "Anaerobic", "Sprint"]
+    private static let heartNames = ["Recovery", "Endurance", "Tempo", "Threshold", "VO2max", "Anaerobic", "Neuromuscular"]
+    private static let colors = ["#d3dcec", "#3B8FFF", "#2EE6A6", "#FFC53D", "#FF9636", "#FF4D6A", "#D17BFF"]
+
+    private var rideTime: Double { rideBase + (st == "recording" ? max(0, Date().timeIntervalSince(rideAt)) : 0) }
+
+    private func fromPages(_ text: String) {
+        guard let data = text.data(using: .utf8), let f = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return }
+        page = f; pageAt = Date()
+        st = (f["st"] as? String) ?? st
+        rideBase = (f["rt"] as? Double) ?? rideBase; rideAt = Date()
+        distBase = (f["d"] as? Double) ?? distBase; distAdd = 0
+    }
+
+    private func command(_ c: String, id: String, at: Double) {
+        // In the ride's own queue, at the moment it was pressed, for the pages to act on in order.
+        queue?.put(["t": at, "k": "watch", "c": c, "id": id])
+        switch c {
+        case "start" where st == "idle":
+            st = "recording"; rideBase = 0; rideAt = Date(); distBase = 0; distAdd = 0
+            page["wk"] = nil; page["tn"] = nil; page["off"] = nil; page["lap"] = 0
+            // Position in the background from now, and a little time from iOS to get it going.
+            let task = UIApplication.shared.beginBackgroundTask(expirationHandler: nil)
+            startPosition?()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 20) { UIApplication.shared.endBackgroundTask(task) }
+        case "pause" where st == "recording":
+            rideBase = rideTime; rideAt = Date(); st = "paused"
+        case "resume" where st == "paused":
+            rideAt = Date(); st = "recording"
+        case "end" where st == "paused":
+            st = "idle"
+        default:
+            break
+        }
+        if !pagesAwake { second() }
+    }
+
+    /// Once a second: while the pages sleep and a ride is on, the frame is made here.
+    private func second() {
+        guard watchApp, !pagesAwake, queue != nil else { return }
+        if st == "idle" && (page["st"] as? String) == "idle" { return }
+        var f = page
+        let now = Date()
+        seq += 1
+        f["v"] = 1; f["at"] = now.timeIntervalSince1970 * 1000; f["seq"] = seq; f["nat"] = true
+        f["st"] = st; f["rt"] = rideTime.rounded(.down); f["el"] = rideTime.rounded(.down)
+        f["d"] = (distBase + distAdd).rounded()
+        f["sp"] = speed.flatMap { now.timeIntervalSince($0.at) < 5 ? ($0.v * 10).rounded() / 10 : nil }
+        f["hr"] = heart.flatMap { now.timeIntervalSince($0.at) < 8 ? $0.v.rounded() : nil }
+        watts = watts.filter { now.timeIntervalSince($0.t) <= 3 }
+        let pw: Double? = watts.isEmpty ? nil : (watts.map { $0.w }.reduce(0, +) / Double(watts.count)).rounded()
+        f["pw"] = pw
+        f["cad"] = cadence.flatMap { now.timeIntervalSince($0.at) < 4 ? $0.v.rounded() : nil }
+        f["z"] = zone(pw: pw, hr: f["hr"] as? Double, zt: f["zt"] as? [String: Any])
+        f["car"] = cars(now.timeIntervalSince1970 * 1000)
+        guard let data = try? JSONSerialization.data(withJSONObject: f), let text = String(data: data, encoding: .utf8) else { return }
+        deliver(text)
+    }
+
+    private func zone(pw: Double?, hr: Double?, zt: [String: Any]?) -> Any? {
+        func n(_ v: Double, _ bounds: [Double]) -> Int { bounds.filter { v > $0 }.count + 1 }
+        if let p = pw, let b = zt?["pw"] as? [Double], !b.isEmpty {
+            let z = min(7, n(p, b))
+            return ["by": "power", "n": z, "name": Self.powerNames[z - 1], "col": Self.colors[z - 1]]
+        }
+        if let h = hr, let b = zt?["hr"] as? [Double], !b.isEmpty {
+            let z = min(7, n(h, b))
+            return ["by": "hr", "n": z, "name": Self.heartNames[z - 1], "col": Self.colors[z - 1]]
+        }
+        return nil
+    }
+
+    private func cars(_ nowMs: Double) -> Any? {
+        tracks = tracks.filter { nowMs - $0.value.seen <= 1500 }
+        guard !tracks.isEmpty else { return nil }
+        let list = tracks.values.map { t -> (dist: Double, eta: Double?) in
+            let eta: Double? = (t.closing ?? 0) > 0.5 ? t.dist / t.closing! : nil
+            return (t.dist, eta)
+        }.sorted { ($0.eta ?? $0.dist / 8) < ($1.eta ?? $1.dist / 8) }
+        let first = list[0]
+        let lit = max(1, Int((min(1, (first.eta ?? 20) / 20) * 8).rounded(.up)))
+        var car: [String: Any] = ["n": list.count, "lit": lit]
+        if let e = first.eta { car["eta"] = e.rounded() }
+        return car
+    }
+
+    // MARK: What the phone hears (called for everything put in the ride's queue, on the main queue)
+
+    private func saw(_ e: [String: Any]) {
+        guard let k = e["k"] as? String else { return }
+        if k == "loc" {
+            guard let lat = e["lat"] as? Double, let lon = e["lon"] as? Double else { return }
+            if let v = e["spd"] as? Double, v >= 0 { speed = (v, Date()) }
+            let acc = (e["acc"] as? Double) ?? 999
+            if st == "recording", !pagesAwake, acc >= 0, acc < 30, let p = last {
+                let step = Self.metres(p.lat, p.lon, lat, lon)
+                if step < 200 { distAdd += step }
+            }
+            if acc >= 0 && acc < 30 { last = (lat, lon) }
+            return
+        }
+        guard k == "ble", let id = e["id"] as? String, let c = e["c"] as? String, let b64 = e["d"] as? String, let data = Data(base64Encoded: b64) else { return }
+        let b = [UInt8](data)
+        let short = c.count > 8 ? String(c.dropFirst(4).prefix(4)) : c
+        let ids = page["ids"] as? [String: Any]
+        /// The device in use for a measure, as the pages last said; with no word from them, the first heard.
+        func mine(_ m: String) -> Bool {
+            if let want = ids?[m] as? String { return want == id }
+            if let had = taken[m] { return had == id }
+            taken[m] = id; return true
+        }
+        if c == Self.radarPlain || c == Self.radarFull {
+            guard mine("rd") else { return }
+            c == Self.radarPlain ? radarPlainPacket(b) : radarFullPacket(b)
+            return
+        }
+        switch short {
+        case "2a37":
+            guard b.count >= 2, mine("hr") else { return }
+            let v = (b[0] & 1) != 0 && b.count >= 3 ? Int(b[1]) | Int(b[2]) << 8 : Int(b[1])
+            if v > 0 { heart = (Double(v), Date()) }
+        case "2a63":
+            guard b.count >= 4 else { return }
+            let flags = Int(b[0]) | Int(b[1]) << 8
+            if mine("pw") { watts.append((Date(), Double(Int16(bitPattern: UInt16(b[2]) | UInt16(b[3]) << 8)))) }
+            var o = 4
+            if flags & 0x01 != 0 { o += 1 }
+            if flags & 0x04 != 0 { o += 2 }
+            if flags & 0x10 != 0 { o += 6 }
+            if flags & 0x20 != 0, b.count >= o + 4, mine("cad") { crankPacket(id + "p", Int(b[o]) | Int(b[o + 1]) << 8, Int(b[o + 2]) | Int(b[o + 3]) << 8) }
+        case "2a5b":
+            guard b.count >= 1 else { return }
+            var o = 1
+            if b[0] & 0x01 != 0 { o += 6 }
+            if b[0] & 0x02 != 0, b.count >= o + 4, mine("cad") { crankPacket(id + "c", Int(b[o]) | Int(b[o + 1]) << 8, Int(b[o + 2]) | Int(b[o + 3]) << 8) }
+        default:
+            break
+        }
+    }
+
+    private func crankPacket(_ key: String, _ revs: Int, _ time: Int) {
+        let now = Date()
+        if let was = crank[key] {
+            let dr = (revs - was.revs + 65536) % 65536, dt = Double((time - was.time + 65536) % 65536) / 1024
+            if dr > 0 && dt > 0 { cadence = (min(220, Double(dr) / dt * 60), now) }
+            else if now.timeIntervalSince(was.at) > 3 { cadence = (0, now) }
+            if dr == 0 && now.timeIntervalSince(was.at) <= 3 { return }
+        }
+        crank[key] = (revs, time, now)
+    }
+
+    private func radarPlainPacket(_ b: [UInt8]) {
+        let now = RideQueue.nowMs()
+        let n = b.count - 1
+        if n == 0 { tracks = [:]; return }
+        guard n >= 3, n % 3 == 0 else { return }
+        var i = 1
+        while i + 2 < b.count {
+            let raw = b[i], dist = b[i + 1]
+            i += 3
+            if raw < 0x80 || raw == 0xfd || dist == 0xff { continue }
+            let id = Int(raw & 0x7f), d = Double(dist)
+            var closing = tracks[id]?.closing
+            if let was = tracks[id], now > was.t {
+                let dt = (now - was.t) / 1000
+                if dt < 3 { let v = (was.dist - d) / dt; closing = closing.map { $0 + 0.35 * (v - $0) } ?? v } else { closing = nil }
+            }
+            tracks[id] = (d, now, closing, now)
+        }
+    }
+
+    private func radarFullPacket(_ b: [UInt8]) {
+        let now = RideQueue.nowMs()
+        guard b.count >= 2 else { return }
+        let flags = Int(b[0]) | Int(b[1]) << 8
+        if flags & 0x0004 != 0 || flags & 0x0001 != 0 { return }
+        var o = 2
+        while o + 9 <= b.count {
+            let id = Int(b[o])
+            let packed = Int(b[o + 2]) | Int(b[o + 3]) << 8 | Int(b[o + 4]) << 16
+            var y = (packed >> 11) & 0x1fff
+            if y & 0x1000 != 0 { y -= 0x2000 }
+            let along = Double(y) * 0.1, speed = Double(Int8(bitPattern: b[o + 7])) * 0.5
+            o += 9
+            if along <= 0 { tracks[id] = nil; continue }
+            tracks[id] = (along.rounded(), now, -speed, now)
+        }
+    }
+
+    private static func metres(_ lat1: Double, _ lon1: Double, _ lat2: Double, _ lon2: Double) -> Double {
+        let r = 6_371_000.0, p1 = lat1 * .pi / 180, p2 = lat2 * .pi / 180
+        let dp = (lat2 - lat1) * .pi / 180, dl = (lon2 - lon1) * .pi / 180
+        let a = sin(dp / 2) * sin(dp / 2) + cos(p1) * cos(p2) * sin(dl / 2) * sin(dl / 2)
+        return 2 * r * atan2(sqrt(a), sqrt(1 - a))
     }
 
     // MARK: WCSessionDelegate
@@ -90,10 +352,9 @@ final class RideWatch: NSObject, WCSessionDelegate {
     func sessionDidBecomeInactive(_ session: WCSession) {}
     /// The rider switched to another watch: the link is made again, with the new one.
     func sessionDidDeactivate(_ session: WCSession) { WCSession.default.activate() }
-    func session(_ session: WCSession, didReceiveMessage message: [String: Any]) { heard(message) }
+    func session(_ session: WCSession, didReceiveMessage message: [String: Any]) { _ = heard(message) }
     func session(_ session: WCSession, didReceiveMessage message: [String: Any], replyHandler: @escaping ([String: Any]) -> Void) {
-        heard(message)
-        replyHandler(["ok": true])
+        replyHandler(heard(message))
     }
-    func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) { heard(userInfo) }
+    func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) { _ = heard(userInfo) }
 }

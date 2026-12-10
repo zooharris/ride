@@ -167,6 +167,8 @@ test('every page built in the Lab, at every period: nothing outside its chart or
     await page.setViewportSize({ width: size.w, height: size.h });
     for (const id of LAB) {
       await go(page, `#/lab/chart/${id}`);
+      // The page is given time to come (the first one opened, on a busy machine, can take a moment), then checked.
+      await page.locator('main button', { hasText: 'How to read this' }).or(page.locator('main', { hasText: 'There is nothing to draw here yet' })).first().waitFor({ timeout: 10_000 }).catch(() => {});
       if (!(await page.locator('main button', { hasText: 'How to read this' }).count()) && !(await page.locator('main', { hasText: 'There is nothing to draw here yet' }).count())) problems.push(`${size.w} wide, ${id}: no "How to read this"`);
       const picker = page.locator('.lb-period .seg button');
       const periods = (await picker.count()) ? ['4 wk', '3 mo', '6 mo', '1 yr', 'All'] : [''];

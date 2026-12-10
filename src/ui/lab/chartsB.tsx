@@ -16,6 +16,7 @@ import type { Family } from '../../engine/types';
 import { weekStart } from '../derived';
 import { go } from '../router';
 import { useWidth } from '../useWidth';
+import { fitAxisLabels } from '../axisLabels';
 import { hrNumbers } from '../screens/Progress';
 import { ChartShell, Kv, Legend, Pill, Scope, type Series } from './Scope';
 import { C, HZC, KIND_C, KIND_NAME, ZC, type Kind } from './look';
@@ -440,15 +441,14 @@ function YearPage({ L }: { L: LabData }) {
       <div ref={ref} class="sc">
         <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Each of the last 365 days, colored by the kind of training, with each week’s hours beneath">
           {dayNames.map((n, k) => <text key={n} class="sc-num" x={padL - 6} y={padT + (k * 2 + 0.75) * cell} text-anchor="end">{n}</text>)}
+          {/* Each month named over the column it begins in; one begun in the last column or two ends at the grid's edge, or,
+              where that would print over the month before it (a phone's small grid), goes unnamed (axisLabels.ts). */}
+          {fitAxisLabels(days.flatMap((x, i) => (x.date.slice(8) === '01' ? [{ x: padL + Math.floor(i / 7) * cell, text: new Date(x.date + 'T00:00:00').toLocaleDateString(undefined, { month: 'short' }), anchor: 'start' as const }] : [])), { min: 0, max: padL + cols * cell, charW: 6.8 })
+            .map((m) => <text key={`m${m.i}`} class="sc-num" x={m.x} y={11} text-anchor={m.anchor}>{m.text}</text>)}
           {days.map((x, i) => {
             const c = Math.floor(i / 7), r = weekStart(start) === start ? dow(x.date) : i % 7;
-            const first = x.date.slice(8) === '01', f = dayFill(x, lv, by);
+            const f = dayFill(x, lv, by);
             return <g key={x.date}>
-              {/* A month that begins in the last column or two has no room for its name to the right, so the name ends at the grid's edge there (1 Dec 2026: "Dec" ran off the chart on the first day of the month). */}
-              {/* On a small grid (a phone) that name would then print over the month before it; there the month just begun goes unnamed (1 Dec 2026). */}
-              {first && (padL + c * cell + 26 > padL + Math.ceil(days.length / 7) * cell
-                ? (() => { let j = i - 1; while (j >= 0 && days[j].date.slice(8) !== '01') j--; return j >= 0 && padL + Math.floor(j / 7) * cell + 26 > padL + Math.ceil(days.length / 7) * cell - 26; })() ? null : <text class="sc-num" x={padL + Math.ceil(days.length / 7) * cell} y={11} text-anchor="end">{new Date(x.date + 'T00:00:00').toLocaleDateString(undefined, { month: 'short' })}</text>
-                : <text class="sc-num" x={padL + c * cell} y={11}>{new Date(x.date + 'T00:00:00').toLocaleDateString(undefined, { month: 'short' })}</text>)}
               <rect class={`lc-yd${x.date >= L.from && x.date <= L.to ? ' in' : ''}`} x={padL + c * cell + 1} y={padT + r * cell + 1} width={cell - 2} height={cell - 2} rx={Math.min(3.5, cell / 4)} fill={f.fill} opacity={f.opacity} stroke={x.date === (at ?? '') ? 'var(--ink)' : f.stroke} stroke-width={x.date === (at ?? '') ? 1.6 : 1}
                 onPointerEnter={() => setAt(x.date)} onClick={() => { if (x.names.length) go(`calendar?d=${x.date}`); }}><title>{`${short(x.date)}: ${x.names.length ? `${KIND_NAME[x.kind ?? 'other']}, ${Math.round(x.tss)} TSS` : 'nothing recorded'}`}</title></rect>
             </g>;

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'preact/hooks';
 import { useWidth } from './useWidth';
+import { fitAxisLabels } from './axisLabels';
 
 export interface BarSeries { name: string; color: string; values: number[] }
 
@@ -84,7 +85,7 @@ export function BarChart({ categories, series, outline, outlineName = 'planned',
         })}
         {markers.map((m) => { const mx = padL + m.at * cw; return <g key={m.label}><line x1={mx} x2={mx} y1={padT} y2={H - padB} stroke={m.color ?? 'var(--accent)'} stroke-dasharray="3 3" /><text x={mx + 3} y={padT + 9} font-size="10" fill={m.color ?? 'var(--accent)'}>{m.label}</text></g>; })}
         <line x1={padL} x2={W - padR} y1={H - padB} y2={H - padB} stroke="var(--line-2)" />
-        {xt.map(([i, t]) => <text key={i} x={x(i) + bw / 2} y={H - 7} fill="var(--ink-3)" font-size="10" text-anchor={i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'}>{t}</text>)}
+        {fitAxisLabels(xt.map(([i, t]) => ({ x: x(i) + bw / 2, text: String(t), anchor: i === 0 ? 'start' as const : i === n - 1 ? 'end' as const : 'middle' as const })), { min: 0, max: W, charW: 6.2 }).map((l) => <text key={xt[l.i][0]} x={l.x} y={H - 7} fill="var(--ink-3)" font-size="10" text-anchor={l.anchor}>{l.text}</text>)}
       </svg>
       {(series.length > 1 || outline) && (
         <div class="row wrap faint small" style="gap:4px 14px;margin-top:4px">

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'preact/hooks';
 import { useWidth } from './useWidth';
+import { fitAxisLabels } from './axisLabels';
 
 /**
  * A series; null leaves a gap (a projection that starts where the history ends, say).
@@ -110,7 +111,7 @@ export function LineChart({ series, xLabels, xTick, yTitle, refLines = [], marke
         {bands.map((b) => { const top = y(Math.min(hi, b.to)), bot = y(Math.max(lo, b.from)); if (bot <= top) return null; return <g key={b.label}><rect x={padL} y={top} width={W - padL - padR} height={bot - top} fill={b.color} fill-opacity="0.09"><title>{b.explain ?? b.label}</title></rect>{bot - top > 11 && <text x={W - padR - 3} y={bot - 3} fill={b.color} fill-opacity="0.9" font-size="10" text-anchor="end" stroke="var(--bg-2)" stroke-width="3" paint-order="stroke" stroke-linejoin="round">{b.label}</text>}</g>; })}
         {series.filter((s) => s.ownBands?.length).slice(0, 1).flatMap((s) => { const yy = yOf(s); return s.ownBands!.map((b) => { const top = yy(b.to), bot = yy(b.from); if (bot <= top) return null; return <g key={`own-${b.label}`}><rect x={padL} y={top} width={W - padL - padR} height={bot - top} fill={b.color} fill-opacity="0.08"><title>{b.explain ?? b.label}</title></rect>{bot - top > 11 && <text x={W - padR - 3} y={bot - 3} fill={b.color} fill-opacity="0.9" font-size="10" text-anchor="end" stroke="var(--bg-2)" stroke-width="3" paint-order="stroke" stroke-linejoin="round">{b.label}</text>}</g>; }); })}
         {ticks.map((t) => <g key={t}><line x1={padL} x2={W - padR} y1={y(t)} y2={y(t)} stroke="var(--grid)" stroke-dasharray="2 4" /><text x={padL - 5} y={y(t) + 3} fill="var(--ink-3)" font-size="10" text-anchor="end">{fmtStep(t, step)}</text></g>)}
-        {xTicks.map(([i, t]) => <text key={i} x={x(i)} y={H - 6} fill="var(--ink-3)" font-size="10" text-anchor={i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'}>{t}</text>)}
+        {fitAxisLabels(xTicks.map(([i, t]) => ({ x: x(i), text: String(t), anchor: i === 0 ? 'start' as const : i === n - 1 ? 'end' as const : 'middle' as const })), { min: 0, max: W, charW: 6.2 }).map((l) => <text key={xTicks[l.i][0]} x={l.x} y={H - 6} fill="var(--ink-3)" font-size="10" text-anchor={l.anchor}>{l.text}</text>)}
         <text transform={`translate(9 ${(H - padB) / 2 + padT}) rotate(-90)`} fill="var(--ink-3)" font-size="10" text-anchor="middle">{yTitle}</text>
         {refLines.map((r) => <g key={r.label}><line x1={padL} x2={W - padR} y1={y(r.value)} y2={y(r.value)} stroke={r.color ?? 'var(--accent)'} stroke-dasharray="4 4" /><text x={W - padR - 2} y={y(r.value) < padT + 12 ? y(r.value) + 11 : y(r.value) - 3} fill={r.color ?? 'var(--accent)'} font-size="10" text-anchor="end">{r.label}</text></g>)}
         {markers.map((m) => <g key={m.label}><line x1={x(m.index)} x2={x(m.index)} y1={padT} y2={H - padB} stroke={m.color ?? 'var(--line-2)'} stroke-dasharray="2 3" />{(() => { const far = x(m.index) + 6 + m.label.length * 6 > x(Math.max(1, n - 1)); return <text x={x(m.index) + (far ? -3 : 3)} y={padT + 2} text-anchor={far ? 'end' : 'start'} fill={m.color ?? 'var(--ink-3)'} font-size="10">{m.label}</text>; })()}</g>)}

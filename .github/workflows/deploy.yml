@@ -38,6 +38,9 @@ jobs:
           git fetch --no-tags --depth=1 origin +refs/heads/ride-computer:refs/remotes/origin/ride-computer
           npm run drift
       - run: npm run build
+      # The published build fetches its maps from OpenFreeMap only (the journeys build their own copy, dist-journeys,
+      # with their map stand-in; it is never published).
+      - run: node scripts/mapOrigin.mjs dist
       # Whole-journey tests on the built site: a failing journey stops the publish.
       - run: npx playwright install --with-deps chromium webkit
       - run: npx playwright test
@@ -59,7 +62,8 @@ jobs:
           name: shell-report
           path: shell-report
           retention-days: 14
-      # The very pages that are published are the ones packed into the Mac app.
+      # The very pages that are published are the ones packed into the Mac app; checked once more as they leave.
+      - run: node scripts/mapOrigin.mjs dist
       - uses: actions/upload-artifact@v4
         with:
           name: pages-built

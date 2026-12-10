@@ -7,7 +7,7 @@
  * and are not used here, nor is 3D. The activity page draws the page map (names, landmarks, full-strength streets); the
  * small pictures draw the quiet thumbnail (no names, fainter streets).
  */
-import type { MapTheme } from '../cockpit/map/style';
+import { mapStyle, type MapTheme } from '../cockpit/map/style';
 
 export type { MapTheme };
 
@@ -16,6 +16,23 @@ export const mapLook = (theme: 'dark' | 'light'): MapTheme => (theme === 'light'
 
 /** The one host the maps are fetched from: tiles, lettering and the tiles' description. Nothing else is asked for. */
 export const MAP_HOST = 'tiles.openfreemap.org';
+
+/**
+ * Where the maps are fetched from: OpenFreeMap, in every build a rider gets. The one exception is the journeys' own build
+ * of the site (playwright.config.ts builds it into dist-journeys, apart from the published dist), which sets
+ * VITE_MAP_ORIGIN to the map stand-in on the test machine. It is fixed when the site is built: nothing a rider or a page
+ * does can change it, and a build without it holds only OpenFreeMap's address (scripts/mapOrigin.mjs checks the
+ * published build after every build).
+ */
+const OPENFREEMAP = `https://${MAP_HOST}`;
+export const MAP_ORIGIN: string = import.meta.env.VITE_MAP_ORIGIN || OPENFREEMAP;
+
+/** Cockpit's map style (shared, unchanged), with its addresses taken from MAP_ORIGIN: the tiles' description, through it
+ *  the tiles, and the lettering. In a build for riders it is Cockpit's style as it is. */
+export function antogoStyle(look: MapTheme, opts?: Parameters<typeof mapStyle>[1]): ReturnType<typeof mapStyle> {
+  const s = mapStyle(look, opts);
+  return MAP_ORIGIN === OPENFREEMAP ? s : JSON.parse(JSON.stringify(s).split(OPENFREEMAP).join(MAP_ORIGIN));
+}
 
 /** The credit, in words, for the small pictures' tooltips and Help. The live map's own credit comes from OpenFreeMap. */
 export const MAP_CREDIT = 'Map data © OpenStreetMap contributors, © OpenMapTiles, map tiles by OpenFreeMap';

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { mapStyle } from '../cockpit/map/style';
 import { boundsOf, fitZoom, padFor, PICTURE, pictureFrame, pictureSizeFor, placeIn, worldX, worldY } from './frame';
-import { mapLook, MAP_HOST } from './look';
+import { antogoStyle, mapLook, MAP_HOST, MAP_ORIGIN } from './look';
 import { DRAWER_OPTIONS, fingerprint, pictureKey, pictureStore, trim, UNNAMED } from './pictures';
 
 const ROOT = join(__dirname, '..', '..');
@@ -32,6 +32,10 @@ describe('the map service', () => {
       expect(s.glyphs).toContain(`https://${MAP_HOST}/`);
       expect(JSON.stringify(s)).not.toContain(OLD_HOST);
     }
+  });
+  it('a build for riders takes its maps from OpenFreeMap, as Cockpit\'s style has them (only the journeys\' own build is pointed elsewhere)', () => {
+    expect(MAP_ORIGIN).toBe(`https://${MAP_HOST}`);
+    for (const look of [mapLook('dark'), mapLook('light')]) for (const use of [{}, { thumb: true }]) expect(antogoStyle(look, use)).toEqual(mapStyle(look, use));
   });
   it("Antogo's day look takes Cockpit's Day map, and its night look the Night map; never Black or Red night", () => {
     expect(mapLook('light')).toBe('day');

@@ -15,9 +15,9 @@
  *   the web version, before 9 Dec 2026).
  */
 import Dexie, { type Table } from 'dexie';
-import { MAP_STYLE_VERSION, mapStyle } from '../cockpit/map/style';
+import { MAP_STYLE_VERSION } from '../cockpit/map/style';
 import { boundsOf, pictureFrame, PICTURE, type Frame, type PictureSize } from './frame';
-import { canDrawMaps, mapEngine, MAP_HOST, type MapTheme } from './look';
+import { antogoStyle, canDrawMaps, mapEngine, MAP_ORIGIN, type MapTheme } from './look';
 
 /** Raised when Antogo's own way of drawing the pictures changes. */
 export const PICTURES_VERSION = 1;
@@ -260,7 +260,7 @@ async function aDrawer(ml: MapLibre, look: MapTheme, ratio: number): Promise<Dra
     box.setAttribute('aria-hidden', 'true');
     box.style.cssText = 'position:fixed;left:-12000px;top:0;width:200px;height:120px;pointer-events:none;visibility:visible;';
     document.body.appendChild(box);
-    const m = new ml.Map({ container: box, style: mapStyle(look, { thumb: true }), ...DRAWER_OPTIONS, pixelRatio: ratio });
+    const m = new ml.Map({ container: box, style: antogoStyle(look, { thumb: true }), ...DRAWER_OPTIONS, pixelRatio: ratio });
     const made: Drawer = { m, box, look, ratio, errors: 0, busy: true };
     drawers.push(made);
     m.on('error', (e: { error?: { message?: string } }) => { made.errors++; made.why ??= e.error?.message; });
@@ -274,7 +274,7 @@ async function aDrawer(ml: MapLibre, look: MapTheme, ratio: number): Promise<Dra
   if (d.look !== look) {
     d.look = look;
     const m = d.m;
-    await new Promise<void>((r) => { m.once('style.load', () => r()); m.setStyle(mapStyle(look, { thumb: true }), { diff: false }); });
+    await new Promise<void>((r) => { m.once('style.load', () => r()); m.setStyle(antogoStyle(look, { thumb: true }), { diff: false }); });
     nameless(m);
   }
   return d;
@@ -339,10 +339,10 @@ function snapshot(c: HTMLCanvasElement): Promise<Blob | null> {
   });
 }
 
-/** Whether the map's source actually loaded (its description from OpenFreeMap came): a plain ground is no picture. */
+/** Whether the map's source actually loaded (its description came from the map service): a plain ground is no picture. */
 function hasTiles(m: import('maplibre-gl').Map): boolean {
   const src = m.getSource('osm') as unknown as { tiles?: string[] } | undefined;
-  return !!src && Array.isArray(src.tiles) && src.tiles.some((t) => t.includes(MAP_HOST));
+  return !!src && Array.isArray(src.tiles) && src.tiles.some((t) => t.startsWith(`${MAP_ORIGIN}/`));
 }
 
 /** The sizes there are, for tests. */

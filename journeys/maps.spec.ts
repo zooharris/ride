@@ -1,10 +1,14 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { go, looksRight, setUp, type Session } from './rider';
-import { relayedCount, relayWorkerRequests } from './workerRelay';
+import { mapServiceGone, serverLedger, tilesServed } from './mapStandin';
+import { MAP_STANDIN_ORIGIN } from './standinOrigin';
+import { randomUUID } from 'node:crypto';
 
 /**
- * The maps (9 Dec 2026): every map is drawn from OpenFreeMap's tiles, here answered by the map stand-in (a made-up town,
- * journeys/mapStandin.ts), and nothing asks OpenStreetMap's own tile servers for anything. A calendar's small map
+ * The maps (9 Dec 2026): every map is drawn from OpenFreeMap's tiles. Here the journeys' own build of the site asks the
+ * map stand-in in OpenFreeMap's place (a made-up town, journeys/mapStandin.ts, with its own server on this machine,
+ * journeys/mapServer.ts, which the map engine's workers reach on every browser engine), and nothing asks OpenStreetMap's
+ * own tile servers for anything. A calendar's small map
  * pictures are drawn once and kept: opened again, with the map service gone, they come from this device. A map that
  * cannot be reached shows the ride's line on a plain ground, with a sentence, and holds nothing else up.
  *
@@ -27,14 +31,30 @@ const NO_WEBGL = () => {
   } as typeof get;
 };
 
-interface Engine { webgl2: boolean; webgl: boolean; workers: string; ua: string; relayed: boolean }
-/** One look at the engine: WebGL 2 and WebGL as the map engine asks for them, and whether a request made from a worker
- *  reaches the stand-ins. */
-async function probe(page: Page): Promise<Omit<Engine, 'relayed'> & { reached: boolean }> {
-  let hits = 0;
-  const PROBE = 'https://worker-probe.invalid/';
-  await page.route(`${PROBE}**`, (r) => { hits++; return r.fulfill({ status: 200, body: 'ok', headers: { 'access-control-allow-origin': '*' } }); });
-  const e = await page.evaluate(async (probe) => {
+interface Engine { webgl2: boolean; webgl: boolean; workers: string; ua: string; reached: boolean }
+
+/** A worker started in the page fetches the stand-in server's probe address; the server says whether it came. */
+async function workerFetch(page: Page): Promise<{ answer: string; reached: boolean }> {
+  const token = `probe-${randomUUID().slice(0, 8)}`;
+  const answer = await page.evaluate(async (url) => new Promise<string>((done) => {
+    try {
+      const w = new Worker(URL.createObjectURL(new Blob([`fetch('${url}').then((r) => r.text()).then((t) => postMessage('answered: ' + t), (e) => postMessage('failed: ' + e))`], { type: 'text/javascript' })));
+      w.onmessage = (m) => { done(String(m.data)); w.terminate(); };
+      setTimeout(() => done('no answer in 5 s'), 5000);
+    } catch (x) { done(`no worker: ${x}`); }
+  }), `${MAP_STANDIN_ORIGIN}/__probe/${token}`);
+  return { answer, reached: (await serverLedger(token)).probes > 0 };
+}
+
+/**
+ * What this browser engine can do for the maps, asked of it directly, and said in the journey's output: whether it gives
+ * a WebGL 2 or WebGL drawing surface with what the map engine asks for (depth and stencil), and whether a request made
+ * from a worker in the app's page (where the map engine fetches its tiles) reaches the stand-in's server. The same
+ * worker request is also tried from a page with no routes at all, so a difference made by the journeys' routing shows.
+ * `needWorkers`: the journey fails here if a worker's request cannot reach the stand-in (it would check nothing).
+ */
+async function engineHere(page: Page, info: TestInfo, needWorkers: boolean): Promise<Engine> {
+  const e = await page.evaluate(() => {
     const ask = (kind: string) => {
       try {
         const c = document.createElement('canvas');
@@ -43,42 +63,21 @@ async function probe(page: Page): Promise<Omit<Engine, 'relayed'> & { reached: b
         return !!g;
       } catch { return false; }
     };
-    const workers = await new Promise<string>((done) => {
-      try {
-        const w = new Worker(URL.createObjectURL(new Blob([`fetch('${probe}x').then((r) => r.text()).then((t) => postMessage('answered: ' + t), (e) => postMessage('failed: ' + e))`], { type: 'text/javascript' })));
-        w.onmessage = (m) => { done(String(m.data)); w.terminate(); };
-        setTimeout(() => done('no answer in 5 s'), 5000);
-      } catch (x) { done(`no worker: ${x}`); }
-    });
-    return { webgl2: ask('webgl2'), webgl: ask('webgl'), workers, ua: navigator.userAgent };
-  }, PROBE);
-  await page.unroute(`${PROBE}**`);
-  return { ...e, reached: hits > 0 };
-}
-
-/**
- * What this browser engine can do for the maps, asked of it directly, and said in the journey's output. Where a worker's
- * request does not reach the stand-ins (Playwright's Apple engine), the page's workers' requests are carried through the
- * page from then on (journeys/workerRelay.ts) and the page is opened again, so the map engine's tile requests reach the
- * stand-in there too; the probe is asked again, and says so. WORKER_RELAY=1 carries them through the page on any engine
- * (to check the relay itself on Chrome).
- */
-async function engineHere(page: Page, info: TestInfo): Promise<Engine> {
-  let e = await probe(page), relayed = false;
-  const first = e.reached ? 'reached the stand-in' : `did not reach the stand-in (${e.workers})`;
-  if (!e.reached || process.env.WORKER_RELAY) {
-    await relayWorkerRequests(page);
-    await page.reload();
-    await expect(page.locator('main')).toBeVisible();
-    e = await probe(page);
-    relayed = true;
+    return { webgl2: ask('webgl2'), webgl: ask('webgl'), ua: navigator.userAgent };
+  });
+  const inApp = await workerFetch(page);
+  let plain = 'not tried';
+  const browser = page.context().browser();
+  if (browser) {
+    const bare = await browser.newContext();
+    try { const p = await bare.newPage(); await p.goto(`${MAP_STANDIN_ORIGIN}/__blank`); const w = await workerFetch(p); plain = `${w.answer}, ${w.reached ? 'reached' : 'did not reach'} it`; }
+    catch (x) { plain = `could not be tried: ${String(x).slice(0, 80)}`; } finally { await bare.close(); }
   }
-  const out: Engine = { webgl2: e.webgl2, webgl: e.webgl, ua: e.ua, relayed, workers: `${e.workers} (${e.reached ? 'through the stand-in' : 'not through the stand-in'}${relayed ? ', carried through the page' : ''})` };
-  const said = `${info.project.name}: WebGL 2 ${out.webgl2 ? 'yes' : 'no'}, WebGL ${out.webgl ? 'yes' : 'no'}; a worker's request at first ${first}${relayed ? `; now ${out.workers}` : ''}; ${out.ua}`;
+  const out: Engine = { ...e, reached: inApp.reached, workers: `${inApp.answer} (${inApp.reached ? 'reached' : 'did not reach'} the stand-in's server)` };
+  const said = `${info.project.name}: WebGL 2 ${out.webgl2 ? 'yes' : 'no'}, WebGL ${out.webgl ? 'yes' : 'no'}; a worker's request to the stand-in's server (${MAP_STANDIN_ORIGIN}) from the app's page: ${out.workers}; from a page with no routes: ${plain}; ${out.ua}`;
   info.annotations.push({ type: 'map engine', description: said });
   console.log(`[map engine] ${said}`);
-  // Whatever the engine, the map's requests must reach the stand-in, or the journey would check nothing.
-  expect(e.reached, `a worker's request reaches the stand-in: ${said}`).toBe(true);
+  if (needWorkers) expect(out.reached, `a worker's request reaches the stand-in: ${said}`).toBe(true);
   return out;
 }
 const canDraw = (e: Engine) => e.webgl2 || e.webgl;
@@ -91,10 +90,9 @@ async function whatShowed(page: Page, s: Session, e?: Engine): Promise<string> {
   const m = s.ledger.maps;
   return [
     e ? `engine: WebGL 2 ${e.webgl2}, WebGL ${e.webgl}, worker ${e.workers}` : '',
-    e?.relayed ? `workers' requests carried through the page: ${await relayedCount(page).catch(() => '?')}` : '',
     `pictures: ${await ready(page).count()} ready, ${await lines(page).count()} line only; drawn ${c?.drawn}, kept ${c?.kept}, failed ${c?.failed}${c?.why ? `; last reason: ${c.why}` : ''}`,
     state ? `activity map: ${state}` : '',
-    m ? `stand-in served: description ${m.described}, tiles ${m.tiles}, lettering ${m.glyphs}` : '',
+    m ? `stand-in served: description ${m.described}, tiles ${await tilesServed(m).catch(() => '?')}, lettering ${m.glyphs}` : '',
     s.problems.length ? `errors: ${s.problems.slice(0, 5).join(' | ')}` : '',
   ].filter(Boolean).join('\n');
 }
@@ -136,7 +134,7 @@ async function cannotDrawHere(page: Page, s: Session, info: TestInfo): Promise<v
     await expect(map.locator('svg circle')).toHaveCount(3);
   }
   await looksRight(s, info, 'an activity on a device that cannot draw maps');
-  expect(s.ledger.maps!.described + s.ledger.maps!.tiles + s.ledger.maps!.glyphs, 'requests to the map service').toBe(0);
+  expect(s.ledger.maps!.described + (await tilesServed(s.ledger.maps!)) + s.ledger.maps!.glyphs, 'requests to the map service').toBe(0);
   expect(s.ledger.maps!.old, 'requests to the old map servers').toEqual([]);
   expect(s.problems).toEqual([]);
 }
@@ -163,13 +161,11 @@ async function openRide(page: Page, name: RegExp): Promise<void> {
 test('the maps come from OpenFreeMap, with a readable credit; nothing asks the old map servers', async ({ page }, info) => {
   test.setTimeout(240_000);
   const s = await setUp(page, 'power', { gps: true, maps: true });
-  const e = await engineHere(page, info);
+  const e = await engineHere(page, info, true);
   if (!canDraw(e)) { notProven(info); await cannotDrawHere(page, s, info); return; }
   await busyMonth(page);
   await explained(page, s, e, () => expect.poll(async () => ready(page).count(), { timeout: 60_000 }).toBeGreaterThan(8));
   await looksRight(s, info, 'the calendar with its map pictures');
-  // Where the workers' requests are carried through the page, the map's own tiles came that way.
-  if (e.relayed) expect(await relayedCount(page), 'map requests carried through the page').toBeGreaterThan(0);
   // The short credit, on each picture with room for it (Activities' rows have it on every size of screen).
   await go(page, '#/rides');
   await expect.poll(async () => ready(page).count(), { timeout: 60_000 }).toBeGreaterThan(0);
@@ -195,8 +191,11 @@ test('the maps come from OpenFreeMap, with a readable credit; nothing asks the o
     await expect(map.locator('.map-mark')).toBeVisible();
   }
   await looksRight(s, info, 'an activity with its map');
-  expect(s.ledger.maps!.tiles).toBeGreaterThan(0);
+  // The tiles reached the stand-in's server from the map engine's workers, on every engine.
+  expect(await tilesServed(s.ledger.maps!)).toBeGreaterThan(0);
   expect(s.ledger.maps!.glyphs).toBeGreaterThan(0);
+  // Nothing the page asked, nor any worker's request the engine shows, went to the old map servers. (A worker's request
+  // the engine does not show, as on Apple's, is covered by the check of the build: OpenFreeMap's address and no other.)
   expect(s.ledger.maps!.old, 'requests to the old map servers').toEqual([]);
   expect(s.problems).toEqual([]);
 });
@@ -204,7 +203,7 @@ test('the maps come from OpenFreeMap, with a readable credit; nothing asks the o
 test('a small map picture is drawn once and kept: opened again, with the map service gone, it comes from this device', async ({ page }, info) => {
   test.setTimeout(240_000);
   const s = await setUp(page, 'power', { gps: true, maps: true });
-  const e = await engineHere(page, info);
+  const e = await engineHere(page, info, true);
   if (!canDraw(e)) { notProven(info); await cannotDrawHere(page, s, info); return; }
   await busyMonth(page);
   // Every ride's picture is drawn, and only then counted.
@@ -216,15 +215,15 @@ test('a small map picture is drawn once and kept: opened again, with the map ser
   expect(first.drawn).toBeLessThanOrEqual(shown + 2);
 
   // The map service goes away, and the app is opened again.
-  await page.unroute('https://tiles.openfreemap.org/**');
-  const tilesBefore = s.ledger.maps!.tiles;
+  await mapServiceGone(page, s.ledger.maps!);
+  const tilesBefore = await tilesServed(s.ledger.maps!);
   await page.reload();
   await busyMonth(page);
   await explained(page, s, e, () => expect.poll(async () => ready(page).count(), { timeout: 30_000 }).toBe(shown));
   const again = await counts(page);
   expect(again.drawn, 'pictures drawn again').toBe(0);
   expect(again.kept).toBeGreaterThanOrEqual(shown);
-  expect(s.ledger.maps!.tiles).toBe(tilesBefore);
+  expect(await tilesServed(s.ledger.maps!)).toBe(tilesBefore);
   await looksRight(s, info, 'the calendar from kept pictures');
   expect(s.ledger.maps!.old).toEqual([]);
   expect(s.problems).toEqual([]);
@@ -234,7 +233,7 @@ test('a map that cannot be reached: the ride\'s line on a plain ground, a senten
   test.setTimeout(240_000);
   // No map stand-in: every request for the map is refused, as with no connection.
   const s = await setUp(page, 'power', { gps: true });
-  const e = await engineHere(page, info);
+  const e = await engineHere(page, info, false);
   await busyMonth(page);
   // Each ride's small picture is its line on a plain ground, never an empty box.
   await expect.poll(async () => lines(page).count(), { timeout: 30_000 }).toBeGreaterThan(8);
@@ -262,6 +261,6 @@ test('a device that cannot draw maps (no WebGL): the ride\'s line, a sentence, n
   test.setTimeout(240_000);
   await page.addInitScript(NO_WEBGL);
   const s = await setUp(page, 'power', { gps: true, maps: true });
-  expect(canDraw(await engineHere(page, info)), 'WebGL taken away').toBe(false);
+  expect(canDraw(await engineHere(page, info, false)), 'WebGL taken away').toBe(false);
   await cannotDrawHere(page, s, info);
 });

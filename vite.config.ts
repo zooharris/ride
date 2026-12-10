@@ -12,6 +12,9 @@ export default defineConfig({
   define: { __BUILD__: JSON.stringify(BUILD) },
   base: '/ride/',
   plugins: [
+    // The journeys' map stand-in (VITE_MAP_ORIGIN) goes only into their own copy of the site, never into dist, which is
+    // what is published and put into the Mac and iPhone apps (10 Dec 2026; scripts/mapOrigin.mjs checks dist too).
+    { name: 'map-origin-only-for-journeys', configResolved(c) { if (process.env.VITE_MAP_ORIGIN && c.command === 'build' && !/dist-journeys\/?$/.test(c.build.outDir)) throw new Error(`VITE_MAP_ORIGIN is for the journeys' own build (--outDir dist-journeys), not ${c.build.outDir}`); } },
     preact(),
     // Open-source notices for what this build ships; the build stops if a shipped licence isn't allowed (24 Nov 2026).
     noticesPlugin(),

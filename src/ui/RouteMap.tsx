@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Map as MlMap, Marker } from 'maplibre-gl';
 import type { Sample } from './ActivityCharts';
-import { FIRST_NAME_LAYER, LINE_PX, ROUTE_INK, lineWidth, mapStyle } from '../cockpit/map/style';
-import { canDrawMaps, mapEngine, type MapTheme } from '../map/look';
+import { FIRST_NAME_LAYER, LINE_PX, ROUTE_INK, lineWidth } from '../cockpit/map/style';
+import { antogoStyle, canDrawMaps, mapEngine, type MapTheme } from '../map/look';
 import { boundsOf, placeIn } from '../map/frame';
 import { useMapLook } from './useMapLook';
 
@@ -50,7 +50,7 @@ export function RouteMap({ samples, hover, onHover, height = 320 }: { samples: S
       const b = boundsOf(pts.map((p) => [p.lat, p.lng] as [number, number]));
       try {
         m = new ml.Map({
-          container: box, style: mapStyle(lookRef.current), bounds: [[b.w, b.s], [b.e, b.n]], fitBoundsOptions: { padding: FIT_PAD },
+          container: box, style: antogoStyle(lookRef.current), bounds: [[b.w, b.s], [b.e, b.n]], fitBoundsOptions: { padding: FIT_PAD },
           attributionControl: false, scrollZoom: false, dragRotate: false, pitchWithRotate: false, touchPitch: false, maxPitch: 0, fadeDuration: 0, renderWorldCopies: false,
         });
       } catch { setState('none'); return; }
@@ -103,7 +103,7 @@ export function RouteMap({ samples, hover, onHover, height = 320 }: { samples: S
   useEffect(() => {
     if (lookRef.current === look) return;
     lookRef.current = look;
-    map.current?.setStyle(mapStyle(look), { diff: false });
+    map.current?.setStyle(antogoStyle(look), { diff: false });
   }, [look]);
 
   useEffect(() => {

@@ -3,19 +3,20 @@ import { join } from 'node:path';
 import { GeoJSONVT } from '@maplibre/geojson-vt';
 import { fromGeojsonVt } from '@maplibre/vt-pbf';
 import Pbf from 'pbf';
+import { randomUUID } from 'node:crypto';
 import type { Page, Route } from '@playwright/test';
+import { MAP_STANDIN_ORIGIN } from './standinOrigin';
 
 /**
  * A stand-in for OpenFreeMap (9 Dec 2026), so the maps are drawn in the journeys with no network: a made-up town and
- * its countryside, served as vector tiles in the OpenMapTiles layout that OpenFreeMap uses, at OpenFreeMap's own address
- * (the app asks for the real thing; the journey answers in its place). Streets, a main road and a highway, a creek and a
+ * its countryside, served as vector tiles in the OpenMapTiles layout that OpenFreeMap uses, at the stand-in's address
+ * (the journeys' own build of the app asks it in OpenFreeMap's place). Streets, a main road and a highway, a creek and a
  * lake, parks and woods, homes and shops, buildings and landmarks, each with a made-up name, so the map's names,
  * buildings and colors are exercised. The lettering is drawn here too, in the browser's own sans-serif.
  *
  * Nothing in it is any real place: the town sits on a round number of degrees on open plains, and its names are made up.
  */
 export const TOWN = { lat: 40, lng: -100 };
-const HOST = 'https://tiles.openfreemap.org';
 
 type Pos = [number, number];   // [lng, lat]
 type F = GeoJSON.Feature;
@@ -140,38 +141,64 @@ async function glyphs(page: Page, stack: string, range: string): Promise<Buffer>
   return buf;
 }
 
-/** What the stand-in served, for checks. */
-export interface MapLedger { tiles: number; glyphs: number; described: number; old: string[] }
+/** What the stand-in served, for checks. The tiles are served by the stand-in's own server (journeys/mapServer.ts), and
+ *  counted there under this journey's `token`; ask with tilesServed(). */
+export interface MapLedger { token: string; glyphs: number; described: number; old: string[] }
 
-/** Answer OpenFreeMap's address from the made-up town. Register after standIn(), so it is matched first. */
+/** What the server holds for one journey: tiles served, worker probes answered, and whether its service is gone. */
+export interface ServerLedger { tiles: number; probes: number; gone: boolean }
+export async function serverLedger(token: string): Promise<ServerLedger> {
+  return (await fetch(`${MAP_STANDIN_ORIGIN}/__ledger/${token}`)).json() as Promise<ServerLedger>;
+}
+export const tilesServed = async (l: MapLedger) => (await serverLedger(l.token)).tiles;
+
+/**
+ * Answer the maps from the made-up town (10 Dec 2026). The app (the journeys' own build) asks MAP_STANDIN_ORIGIN for the
+ * tiles' description and the lettering from the page itself: answered here, through page.route, so the lettering can be
+ * drawn in the same browser. The description names this journey's own tile address on the stand-in's server, where the
+ * map engine's workers fetch the tiles directly, on every engine, and the server counts them for this journey alone.
+ * Without this, the server refuses the description and the lettering: the map cannot be reached.
+ * Register after standIn(), so it is matched first.
+ */
 export async function mapStandIn(page: Page): Promise<MapLedger> {
-  const ledger: MapLedger = { tiles: 0, glyphs: 0, described: 0, old: [] };
-  // The old map servers: any request at all is noted (and refused), and fails the journey's own check.
+  const ledger: MapLedger = { token: randomUUID().slice(0, 12), glyphs: 0, described: 0, old: [] };
+  // The old map servers: any request the page makes, or a worker's request that the engine shows to Playwright, is noted
+  // (and refused), and fails the journey's own check. A worker's request that the engine does not show (Apple's) is
+  // covered by the check of the build itself (scripts/mapOrigin.mjs: OpenFreeMap's address and no other).
   const OLD = ['tile', 'openstreetmap', 'org'].join('.');
   page.on('request', (r) => { if (new URL(r.url()).hostname.endsWith(OLD)) ledger.old.push(r.url()); });
-  // A wait before each answer, as over a real connection (MAP_STANDIN_DELAY_MS; none unless asked for).
+  // A wait before each answer, as over a real connection (MAP_STANDIN_DELAY_MS; none unless asked for; the server waits too).
   const delay = Number(process.env.MAP_STANDIN_DELAY_MS ?? 0);
-  await page.route(`${HOST}/**`, async (route: Route) => {
+  const cors = { 'access-control-allow-origin': '*' };
+  await page.route(`${MAP_STANDIN_ORIGIN}/planet`, async (route: Route) => {
     if (delay) await new Promise((r) => setTimeout(r, delay));
-    const url = new URL(route.request().url());
-    const cors = { 'access-control-allow-origin': '*' };
-    if (url.pathname === '/planet') {
-      ledger.described++;
-      return route.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify({
-        tilejson: '3.0.0', name: 'Stand-in for OpenFreeMap', minzoom: 0, maxzoom: 14, bounds: [-180, -85, 180, 85],
-        attribution: '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank">&copy; OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>',
-        tiles: [`${HOST}/planet/standin/{z}/{x}/{y}.pbf`],
-        vector_layers: ['transportation', 'transportation_name', 'building', 'landuse', 'landcover', 'park', 'water', 'waterway', 'water_name', 'poi', 'place'].map((id) => ({ id, fields: {} })),
-      }) });
-    }
-    const t = url.pathname.match(/^\/planet\/standin\/(\d+)\/(\d+)\/(\d+)\.pbf$/);
-    if (t) { ledger.tiles++; return route.fulfill({ status: 200, contentType: 'application/x-protobuf', headers: cors, body: Buffer.from(tile(+t[1], +t[2], +t[3])) }); }
-    const g = url.pathname.match(/^\/fonts\/([^/]+)\/(\d+-\d+)\.pbf$/);
-    if (g) { ledger.glyphs++; return route.fulfill({ status: 200, contentType: 'application/x-protobuf', headers: cors, body: await glyphs(page, decodeURIComponent(g[1]), g[2]) }); }
-    return route.fulfill({ status: 404, headers: cors, body: '' });
+    ledger.described++;
+    return route.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify({
+      tilejson: '3.0.0', name: 'Stand-in for OpenFreeMap', minzoom: 0, maxzoom: 14, bounds: [-180, -85, 180, 85],
+      attribution: '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank">&copy; OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>',
+      tiles: [`${MAP_STANDIN_ORIGIN}/planet/standin/${ledger.token}/{z}/{x}/{y}.pbf`],
+      vector_layers: ['transportation', 'transportation_name', 'building', 'landuse', 'landcover', 'park', 'water', 'waterway', 'water_name', 'poi', 'place'].map((id) => ({ id, fields: {} })),
+    }) });
+  });
+  await page.route(`${MAP_STANDIN_ORIGIN}/fonts/**`, async (route: Route) => {
+    if (delay) await new Promise((r) => setTimeout(r, delay));
+    const g = new URL(route.request().url()).pathname.match(/^\/fonts\/([^/]+)\/(\d+-\d+)\.pbf$/);
+    if (!g) return route.fulfill({ status: 404, headers: cors, body: '' });
+    ledger.glyphs++;
+    return route.fulfill({ status: 200, contentType: 'application/x-protobuf', headers: cors, body: await glyphs(page, decodeURIComponent(g[1]), g[2]) });
   });
   return ledger;
 }
+
+/** The map service goes away for this journey: the page's answers stop, and the server refuses its tiles. */
+export async function mapServiceGone(page: Page, ledger: MapLedger): Promise<void> {
+  await page.unroute(`${MAP_STANDIN_ORIGIN}/planet`);
+  await page.unroute(`${MAP_STANDIN_ORIGIN}/fonts/**`);
+  await fetch(`${MAP_STANDIN_ORIGIN}/__gone/${ledger.token}`);
+}
+
+/** One tile of the made-up town, for the stand-in's server. */
+export const townTile = (z: number, x: number, y: number) => tile(z, x, y);
 
 /**
  * A made-up ride's route through the made-up town and its countryside: laps of a rectangle on the town's streets (a

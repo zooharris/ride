@@ -208,6 +208,17 @@ export async function untracked<T>(fn: () => Promise<T>): Promise<T> {
   tracking = false;
   try { return await fn(); } finally { tracking = was; }
 }
+/**
+ * Records being written with a change that is not the rider's (9 Dec 2026: a session marked missed, which each device
+ * works out for itself): the write keeps the record's stamp, so it never outranks a real change made elsewhere.
+ * Keyed by table and record, so nothing else written meanwhile goes unstamped.
+ */
+const keepStamp = new Set<string>();
+export async function keepingStamp<T>(table: string, key: string, fn: () => Promise<T>): Promise<T> {
+  const k = `${table}:${key}`;
+  keepStamp.add(k);
+  try { return await fn(); } finally { keepStamp.delete(k); }
+}
 const TRACKED = ['profile', 'settings', 'workouts', 'planned', 'dayNotes', 'plans', 'activityEdits'] as const;
 for (const name of TRACKED) {
   const table = db.table(name);
@@ -215,7 +226,7 @@ for (const name of TRACKED) {
   // Dexie lists a key the new object lacks as `updatedAt: undefined`, so the test is for a real stamp,
   // not for the key: a put() of a record built without one must still be stamped, or the other
   // device's older copy wins the next merge.
-  table.hook('updating', function (mods: { updatedAt?: string }) { return tracking && typeof mods.updatedAt !== 'string' ? { updatedAt: new Date().toISOString() } : undefined; });
+  table.hook('updating', function (mods: { updatedAt?: string }, pk) { return tracking && typeof mods.updatedAt !== 'string' && !keepStamp.has(`${name}:${String(pk)}`) ? { updatedAt: new Date().toISOString() } : undefined; });
   table.hook('deleting', function (pk) {
     if (!tracking) return;
     const at = new Date().toISOString();

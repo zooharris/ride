@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { cachedRecording, corrected } from '../sync/ownService';
 import { db, STREAMS_VERSION } from '../data/db';
 import { buildThumb, THUMB_VERSION, type Thumb } from '../data/thumbs';
@@ -8,7 +8,11 @@ import { credentials } from '../sync/syncService';
 import { fetchThumbStreams } from '../sync/intervals';
 import { ZONE_VAR } from './Profile';
 import { KindDot } from './screens/Plan';
-import { useWidth } from './useWidth';
+import { INK, ROUTE_INK } from '../cockpit/map/style';
+import { boundsOf, pictureSizeFor, placeIn } from '../map/frame';
+import { MAP_CREDIT } from '../map/look';
+import { askPicture, fingerprint, holdPicturesWhile, shownPicture, type Picture } from '../map/pictures';
+import { useMapLook } from './useMapLook';
 
 /* ---------- getting an activity's picture: from this device, else once from Intervals.icu ---------- */
 
@@ -39,6 +43,9 @@ async function load(id: string): Promise<Thumb | null> {
   return t;
 }
 
+// The map pictures wait while the rides' details are still coming, so a month's boxes fill first (9 Dec 2026).
+holdPicturesWhile(() => running > 0 || queue.length > 0);
+
 function pump() {
   while (running < PARALLEL && queue.length) {
     const id = queue.shift()!;
@@ -67,50 +74,72 @@ export function useThumb(r: Ride | undefined): Thumb | null | undefined {
 
 /* ---------- the pictures ---------- */
 
-const TILE = 256;
-const TILE_URL = (z: number, x: number, y: number) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
-const worldX = (lng: number, z: number) => ((lng + 180) / 360) * TILE * 2 ** z;
-const worldY = (lat: number, z: number) => {
-  const r = (lat * Math.PI) / 180;
-  return ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * TILE * 2 ** z;
-};
+/** A box's size in points, kept current as it changes (a month cell is narrower on a phone, and shorter by its CSS). */
+function useBox<T extends HTMLElement>(w0: number, h0: number): [preact.RefObject<T>, number, number] {
+  const ref = useRef<T>(null);
+  const [size, setSize] = useState<[number, number]>([w0, h0]);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const read = () => { const r = el.getBoundingClientRect(); const w = Math.round(r.width), h = Math.round(r.height); if (w > 0 && h > 0) setSize((o) => (o[0] === w && o[1] === h ? o : [w, h])); };
+    read();
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, size[0], size[1]];
+}
 
-/** The route on a soft map: OpenStreetMap tiles (kept offline by the app once seen) with the track drawn over them. */
-export function RouteThumb({ route, height, width }: { route: Array<[number, number]>; height: number; width?: number }) {
-  const [ref, measured] = useWidth<HTMLDivElement>(width ?? 160);
-  const W = width ?? measured;
-  const H = height;
-  const pad = Math.max(6, Math.round(Math.min(W, H) * 0.12));
-  const lats = route.map((p) => p[0]), lngs = route.map((p) => p[1]);
-  const [n, s, w, e] = [Math.max(...lats), Math.min(...lats), Math.min(...lngs), Math.max(...lngs)];
-  let z = 16;
-  for (; z > 3; z--) {
-    if (worldX(e, z) - worldX(w, z) <= W - 2 * pad && worldY(s, z) - worldY(n, z) <= H - 2 * pad) break;
-  }
-  const cx = (worldX(w, z) + worldX(e, z)) / 2, cy = (worldY(n, z) + worldY(s, z)) / 2;
-  const ox = cx - W / 2, oy = cy - H / 2;
-  const tiles: Array<{ x: number; y: number; left: number; top: number }> = [];
-  const max = 2 ** z;
-  for (let tx = Math.floor(ox / TILE); tx <= Math.floor((ox + W) / TILE); tx++) {
-    for (let ty = Math.floor(oy / TILE); ty <= Math.floor((oy + H) / TILE); ty++) {
-      if (ty < 0 || ty >= max) continue;
-      tiles.push({ x: ((tx % max) + max) % max, y: ty, left: tx * TILE - ox, top: ty * TILE - oy });
-    }
-  }
-  const pts = route.map(([a, b]) => `${(worldX(b, z) - ox).toFixed(1)},${(worldY(a, z) - oy).toFixed(1)}`).join(' ');
-  const [sx, sy] = pts.split(' ')[0].split(',');
+/** Whether a box is on screen (or nearly), so its picture is drawn before those further down. */
+function useOnScreen(ref: preact.RefObject<HTMLElement>): preact.RefObject<boolean> {
+  const seen = useRef(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === 'undefined') { seen.current = true; return; }
+    const io = new IntersectionObserver((es) => { seen.current = es.some((e) => e.isIntersecting); }, { rootMargin: '200px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  return seen;
+}
+
+/**
+ * The ride's route on its small map (9 Dec 2026): the quiet map (no names, faint streets) as a picture drawn once and
+ * kept on this device (src/map/pictures.ts), with the ride's line drawn over it. Until the picture is ready, and
+ * wherever it cannot be had, the line shows on a plain ground; it is never an empty box.
+ */
+export function RouteThumb({ thumb, height, width }: { thumb: Thumb & { route: Array<[number, number]> }; height: number; width?: number }) {
+  const [ref, measuredW, measuredH] = useBox<HTMLDivElement>(width ?? 160, height);
+  const W = width ?? measuredW, H = measuredH || height;
+  const route = thumb.route;
+  const look = useMapLook();
+  const size = pictureSizeFor(H);
+  const fp = useMemo(() => fingerprint(route), [route]);
+  const b = useMemo(() => boundsOf(route), [route]);
+  const onScreen = useOnScreen(ref);
+  const [pic, setPic] = useState<Picture | undefined>(() => shownPicture(thumb.id, look, size, route));
+  const [fresh, setFresh] = useState(false);
+  useEffect(() => {
+    setPic(shownPicture(thumb.id, look, size, route));
+    return askPicture(thumb.id, look, size, route, () => !!onScreen.current, (p, drawn) => { setPic(p); setFresh(drawn); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [thumb.id, look, size, fp]);
+  const at = placeIn(pic?.frame ?? { lng: 0, lat: 0, zoom: 0, w: 0, h: 0 }, b, route, W, H);
+  const pts = at.points.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+  const [sx, sy] = at.points[0];
+  const ink = ROUTE_INK[look];
+  const big = size === 'large';
   return (
-    <div class="route-thumb" ref={ref} style={`height:${H}px${width ? `;width:${width}px` : ''}`} aria-hidden="true">
-      <div class="rt-tiles">
-        {tiles.map((t) => <img key={`${t.x}-${t.y}`} src={TILE_URL(z, t.x, t.y)} alt="" width={TILE} height={TILE} loading="lazy" decoding="async" style={`left:${t.left}px;top:${t.top}px`} onError={(ev) => { (ev.currentTarget as HTMLImageElement).style.visibility = 'hidden'; }} />)}
-      </div>
+    <div class={`route-thumb${pic ? ' has-map' : ''}`} ref={ref} style={`height:${height}px${width ? `;width:${width}px` : ''}${pic ? `;background:${INK[look].ground}` : ''}`} aria-hidden="true" data-map-picture={pic ? 'ready' : 'line'}>
+      {pic && <img class={`rt-map${fresh ? ' fresh' : ''}`} src={pic.url} alt="" decoding="async" style={`left:${at.left.toFixed(1)}px;top:${at.top.toFixed(1)}px;width:${at.width.toFixed(1)}px;height:${at.height.toFixed(1)}px`} />}
       <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`}>
-        <polyline points={pts} fill="none" stroke="var(--rt-halo)" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round" />
-        <polyline points={pts} fill="none" stroke="var(--rt-line)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" />
-        <circle cx={sx} cy={sy} r="2.8" fill="var(--good)" stroke="var(--rt-halo)" stroke-width="1.2" />
+        <polyline points={pts} fill="none" stroke={pic ? ink.edge : 'var(--rt-halo)'} stroke-width={big ? 6 : 4.4} stroke-linejoin="round" stroke-linecap="round" />
+        <polyline points={pts} fill="none" stroke={pic ? ink.route : 'var(--rt-line)'} stroke-width={big ? 3.4 : 2.4} stroke-linejoin="round" stroke-linecap="round" />
+        <circle cx={sx.toFixed(1)} cy={sy.toFixed(1)} r={big ? 4 : 2.9} fill="var(--good)" stroke={pic ? ink.edge : 'var(--rt-halo)'} stroke-width="1.2" />
       </svg>
-      {/* The map data's license asks for its credit wherever the map shows (24 Nov 2026). */}
-      <span class="rt-credit" title="Map data © OpenStreetMap contributors">{H >= 48 && W >= 120 ? '© OpenStreetMap' : '© OSM'}</span>
+      {/* The map data's license asks for its credit wherever the map shows: a short one where there is room (9 Dec 2026). A
+          picture too small to carry one (a phone's month cell) is covered by Help's Map data page, as thumbnails may be. */}
+      {pic && W >= 64 && H >= 40 && <span class="rt-credit" title={MAP_CREDIT}>{W >= 300 && H >= 100 ? '© OpenStreetMap © OpenMapTiles' : W >= 120 && H >= 48 ? '© OpenStreetMap' : '© OSM'}</span>}
     </div>
   );
 }
@@ -154,7 +183,7 @@ export function ActivityPicture({ ride, profile, height, width }: { ride: Ride; 
   const tile = width ? <span class="act-pic" style={`width:${width}px;height:${height}px`}><KindDot kind={kind} big /></span> : null;
   if (ride.sport === 'strength' || ride.sport === 'mobility') return tile;
   if (t === undefined) return <span class="act-pic skeleton" style={`height:${height}px${width ? `;width:${width}px` : ''}`} />;
-  if (t?.route) return <span class="act-pic" style={width ? `width:${width}px` : ''}><RouteThumb route={t.route} height={height} width={width} /></span>;
+  if (t?.route) return <span class="act-pic" style={width ? `width:${width}px` : ''}><RouteThumb thumb={t as Thumb & { route: Array<[number, number]> }} height={height} width={width} /></span>;
   if (kind === 'ride' && t?.profile) return <span class="act-pic eff" style={`height:${height}px${width ? `;width:${width}px` : ''}`}><EffortThumb thumb={t.profile} profile={profile} height={height - 6} /></span>;
   return tile;
 }

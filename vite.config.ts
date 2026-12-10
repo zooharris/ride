@@ -12,6 +12,9 @@ export default defineConfig({
   define: { __BUILD__: JSON.stringify(BUILD) },
   base: '/ride/',
   plugins: [
+    // The journeys' map stand-in (VITE_MAP_ORIGIN) goes only into their own copy of the site, never into dist, which is
+    // what is published and put into the Mac and iPhone apps (10 Dec 2026; scripts/mapOrigin.mjs checks dist too).
+    { name: 'map-origin-only-for-journeys', configResolved(c) { if (process.env.VITE_MAP_ORIGIN && c.command === 'build' && !/dist-journeys\/?$/.test(c.build.outDir)) throw new Error(`VITE_MAP_ORIGIN is for the journeys' own build (--outDir dist-journeys), not ${c.build.outDir}`); } },
     preact(),
     // Open-source notices for what this build ships; the build stops if a shipped licence isn't allowed (24 Nov 2026).
     noticesPlugin(),
@@ -47,15 +50,12 @@ export default defineConfig({
         // Help's pictures come in three versions (computer, iPhone, iPad): a browser keeps the ones it has shown, not all of them.
         globIgnores: ['help/**'],
         navigateFallback: '/ride/index.html',
-        // Map tiles already seen stay available offline for a month.
+        // The maps' tiles are not kept here (9 Dec 2026): the small map pictures are kept by the app itself, and the old
+        // map's store of tiles ("map-tiles") is cleared once by the app (src/map/pictures.ts).
         runtimeCaching: [{
           urlPattern: /\/help\/[a-z-]+\.webp$/,
           handler: 'CacheFirst',
           options: { cacheName: 'help-pictures', expiration: { maxEntries: 60, maxAgeSeconds: 90 * 24 * 3600 } },
-        }, {
-          urlPattern: /^https:\/\/tile\.openstreetmap\.org\//,
-          handler: 'CacheFirst',
-          options: { cacheName: 'map-tiles', expiration: { maxEntries: 1500, maxAgeSeconds: 30 * 24 * 3600 } },
         }],
       },
     }),

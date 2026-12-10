@@ -1,8 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
+import { MAP_STANDIN_ORIGIN } from './journeys/standinOrigin';
 
 /**
  * Whole-journey tests (13 Nov 2026, item 16): the app used as a rider would, on the built site, with a stand-in for
- * Intervals.icu and no network beyond it. Run with `npm run journeys` after `npm run build`; the deploy runs them on
+ * Intervals.icu and no network beyond it. Run with `npm run journeys` (it builds its own copy of the site); the deploy runs them on
  * every build and publishes nothing when one fails.
  */
 const chrome = process.env.CHROME_PATH ? { launchOptions: { executablePath: process.env.CHROME_PATH } } : {};
@@ -45,10 +46,16 @@ export default defineConfig({
       use: { ...devices[device], colorScheme: scheme, launchOptions: {} },
     })) : []),
   ],
+  // The map stand-in's own server, for the whole run (journeys/mapServer.ts).
+  globalSetup: './journeys/mapServer.ts',
+  // The journeys' own copy of the site (10 Dec 2026): the same app, built into dist-journeys with its maps taken from the
+  // map stand-in (VITE_MAP_ORIGIN). dist, which is published and put into the Mac and iPhone apps, is built without it
+  // (npm run build), and checked for it (scripts/mapOrigin.mjs).
   webServer: {
-    command: 'npx vite preview --port 4173 --strictPort',
+    command: 'npx vite build --outDir dist-journeys --emptyOutDir --logLevel warn && npx vite preview --outDir dist-journeys --port 4173 --strictPort',
+    env: { VITE_MAP_ORIGIN: MAP_STANDIN_ORIGIN },
     url: 'http://localhost:4173/ride/',
     reuseExistingServer: !process.env.CI,
-    timeout: 60_000,
+    timeout: 240_000,
   },
 });

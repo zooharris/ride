@@ -20,6 +20,8 @@ Antogo is the family name. This repository is **Antogo Cycling**, the training a
 | `src/library/workouts.ts` | The workout library (intensities as fractions of threshold) |
 | `src/data/` | IndexedDB schema (Dexie) and backup export/import |
 | `src/ui/` | Screens: Today, Calendar, Library, Workout, Rides, Settings, Onboarding |
+| `src/map/` | The maps (9 Dec 2026): MapLibre drawing OpenFreeMap's tiles in Antogo Cockpit's style; the small map pictures, drawn once and kept on the device |
+| `src/cockpit/` | Files copied from Antogo Cockpit (the bike computer's line, `ride-computer`), kept identical: its map style. `npm run drift` fails when they differ |
 | `src/appName.ts` | The app's name, in one place |
 | `art/antogo/` | The logo and icon master files (vector), plus the approval sheet |
 
@@ -30,6 +32,7 @@ npm install
 npm run dev      # local dev server
 npm test         # engine tests
 npm run build    # type-check and production build
+npm run drift    # the files shared with Antogo Cockpit still match its line (after git fetch origin ride-computer)
 ```
 
 Pushing to `main` builds, runs the tests and deploys to Pages.

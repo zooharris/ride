@@ -47,6 +47,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      # The published build fetches its maps from OpenFreeMap only (scripts/mapOrigin.mjs).
+      - run: node scripts/mapOrigin.mjs dist
       - name: Keep the last release's word on the newest app
         env:
           GH_TOKEN: ${{ github.token }}

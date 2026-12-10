@@ -3,6 +3,7 @@ import { replaceQuery } from '../router';
 import { coachConfig } from '../coachConfig';
 import type { CoachConfig } from '../../coach/llm';
 import { useWidth } from '../useWidth';
+import { weekGridMonths } from '../axisLabels';
 import { footLthr, rideLadders, ridePowerZones, zonePosition } from '../../engine/zones';
 import type { HrNumbers } from '../../engine/mornings';
 import type { Profile } from '../../engine/types';
@@ -1038,12 +1039,12 @@ function ConsistencyCard({ rides, from, to, readout, coach }: { rides: Ride[]; f
   // A year of weeks where there is room; on a phone, the most recent weeks that fit.
   const cols = Math.max(8, Math.min(52, Math.floor((boxW - 30) / (C + G))));
   const start = addDays(weekStart(t), -(cols - 1) * 7);
-  const months: Array<{ i: number; label: string }> = [];
-  for (let c = 0; c < cols; c++) { const d = addDays(start, c * 7); if (c === 0 || d.slice(8) <= '07') { if (months.length && c - months[months.length - 1].i < 3) months.pop(); months.push({ i: c, label: new Date(d + 'T00:00:00').toLocaleDateString(undefined, { month: 'short' }) }); } }
+  const W = 30 + cols * (C + G), H = 16 + 7 * (C + G);
+  // The months over the weeks, the newest ending at the grid's edge when it began in the last column (10 Dec 2026).
+  const months = weekGridMonths(start, cols, { x0: 30, colW: C + G, max: W, charW: 6 }, (d) => new Date(d + 'T00:00:00').toLocaleDateString(undefined, { month: 'short' }), addDays);
   const yearStart = `${t.slice(0, 4)}-01-01`;
   const activeDays = Array.from(load.keys()).filter((d) => d >= yearStart && d <= t).length;
   const streak = weekStreak(rides, t, (d) => weekStart(d));
-  const W = 30 + cols * (C + G), H = 16 + 7 * (C + G);
   const dowLabel = (r: number) => new Date(addDays(start, r) + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'narrow' });
   const hl = hover ? load.get(hover.date) : undefined;
   let trained = 0, daysIn = 0;
@@ -1064,7 +1065,7 @@ function ConsistencyCard({ rides, from, to, readout, coach }: { rides: Ride[]; f
       <Rest>
           <div ref={box} style="position:relative;margin:auto 0" onMouseLeave={() => setHover(null)}>
             <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style="display:block;cursor:pointer" role="img" aria-label="Training load by day over the last year">
-              {months.map((m) => <text key={m.i} x={30 + m.i * (C + G)} y={10} font-size="9" fill="var(--ink-3)">{m.label}</text>)}
+              {months.map((m) => <text key={m.i} x={m.x} y={10} font-size="9" fill="var(--ink-3)" text-anchor={m.anchor}>{m.text}</text>)}
               {[1, 3, 5].map((r) => <text key={r} x={0} y={16 + r * (C + G) + 9} font-size="9" fill="var(--ink-3)">{dowLabel(r)}</text>)}
               {Array.from({ length: cols * 7 }, (_, k) => {
                 const c = Math.floor(k / 7), r = k % 7;

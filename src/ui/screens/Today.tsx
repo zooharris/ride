@@ -569,7 +569,7 @@ function DoneHero({ ride, profile, fallback }: { ride: Ride; profile: Profile; f
     ['training load', ride.tss != null ? `${ride.tss} TSS` : '–'],
   ];
   if (ride.normalizedPower) numbers.splice(2, 0, ['normalized power', `${ride.normalizedPower} W`]);
-  const pic = t?.route ? <RouteThumb route={t.route} height={150} /> : t?.profile ? <div class="act-pic eff" style="height:96px"><EffortThumb thumb={t.profile} profile={profile} height={90} /></div> : t === undefined ? <div class="skeleton" style="height:150px;border-radius:8px" /> : fallback;
+  const pic = t?.route ? <RouteThumb thumb={t as typeof t & { route: Array<[number, number]> }} height={150} /> : t?.profile ? <div class="act-pic eff" style="height:96px"><EffortThumb thumb={t.profile} profile={profile} height={90} /></div> : t === undefined ? <div class="skeleton" style="height:150px;border-radius:8px" /> : fallback;
   return (
     <div class="done-hero">
       {pic}

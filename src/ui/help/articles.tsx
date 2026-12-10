@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { phoneScreen } from '../../player/platform';
-import { APP_SHORT_NAME, BACKUP_FILE_PREFIX } from '../../appName';
+import { APP_SHORT_NAME, BACKUP_FILE_PREFIX, BIKE_COMPUTER_NAME } from '../../appName';
 import { appKind, inApp, thisDevice } from '../../shell';
 import { Flow } from './Flow';
 import { CheckSetup, GetHelp } from './guides';
@@ -382,6 +382,26 @@ export const ARTICLES: Article[] = [
           { title: 'From a file', text: 'Settings, History, Add activity files.' },
         ]} />
         <Note kind="tip">Wrong numbers in an activity can be corrected on its page.</Note>
+      </>
+    ),
+  },
+  {
+    id: 'map-data', topic: 'after', title: 'Map data', summary: 'Where the maps come from, and whose they are.',
+    related: ['activities', 'calendar'],
+    body: () => (
+      <>
+        <p class="h-lead">The maps of your rides are drawn by {APP_SHORT_NAME} from open map data, as on {BIKE_COMPUTER_NAME}.</p>
+        <Facts items={[
+          { title: 'OpenStreetMap', text: 'The map data is © OpenStreetMap contributors, available under the Open Database License.' },
+          { title: 'OpenMapTiles', text: 'The data is cut into map tiles following the OpenMapTiles schema, © OpenMapTiles.' },
+          { title: 'OpenFreeMap', text: 'The tiles are served by OpenFreeMap, free to use, with no account.' },
+        ]} />
+        <p>See <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">openstreetmap.org/copyright</a>, <a href="https://openmaptiles.org/" target="_blank" rel="noopener">openmaptiles.org</a> and <a href="https://openfreemap.org/" target="_blank" rel="noopener">openfreemap.org</a>.</p>
+        <Facts items={[
+          { title: 'What is asked for', text: 'Only the area of a ride being shown, as anyone looking at a map would. Your rides themselves are never sent.' },
+          { title: 'Small pictures', text: 'The calendar\'s and the lists\' map pictures are drawn once and kept on this device, so they show with no connection.' },
+          { title: 'With no connection', text: 'An activity\'s page shows the ride\'s line on its own, and says so.' },
+        ]} />
       </>
     ),
   },

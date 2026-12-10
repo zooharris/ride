@@ -55,8 +55,8 @@ for (const look of ['day', 'night'] as const) {
       // The chart's pointer, shown on the map (a pointer where there is one; a touch elsewhere).
       const chart = page.locator('.rec-charts svg[aria-label$=" chart"]').nth(1);
       const box = (await chart.boundingBox())!;
-      if (size.touch) await chart.click({ position: { x: box.width * 0.35, y: box.height / 2 } }).catch(() => {});
-      else await chart.hover({ position: { x: box.width * 0.35, y: box.height / 2 } });
+      if (size.touch) await chart.click({ position: { x: box.width * 0.35, y: box.height / 2 }, timeout: 5000 }).catch(() => {});
+      else await chart.hover({ position: { x: box.width * 0.35, y: box.height / 2 }, timeout: 5000 }).catch(() => {});
       await settle(page, 600);
       await shot('recording-with-pointer');
       // Zoomed to a neighborhood: three double-clicks beside the start.

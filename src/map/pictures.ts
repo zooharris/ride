@@ -93,8 +93,9 @@ const jobs = new Map<string, Job>();
 const missed = new Set<string>();
 if (typeof window !== 'undefined') window.addEventListener('online', () => { missed.clear(); pump(); });
 
-/** Counts, for the journeys and the report: pictures drawn, and pictures taken from the store, since the page opened. */
-export const pictureCounts = { drawn: 0, kept: 0, failed: 0 };
+/** Counts, for the journeys and the report: pictures drawn, and pictures taken from the store, since the page opened;
+ *  and, when one could not be drawn, why (the last reason), so a journey that fails can say what happened. */
+export const pictureCounts: { drawn: number; kept: number; failed: number; why?: string } = { drawn: 0, kept: 0, failed: 0 };
 if (typeof window !== 'undefined') (window as unknown as { __antogoMapPictures?: typeof pictureCounts }).__antogoMapPictures = pictureCounts;
 
 /**
@@ -111,7 +112,8 @@ export function askPicture(id: string, look: MapTheme, size: PictureSize, route:
     const kept = await fromStore(key, fp).catch(() => undefined);
     if (!alive) return;
     if (kept) { pictureCounts.kept++; once(kept); return; }
-    if (missed.has(key) || !canDrawMaps()) return;
+    if (missed.has(key)) return;
+    if (!canDrawMaps()) { pictureCounts.why = 'this device cannot draw maps (no WebGL)'; return; }
     const j = jobs.get(key);
     if (j) j.wanted.add(once);
     else { jobs.set(key, { key, look, route, fp, size, wanted: new Set([once]), visible, tries: 0 }); pump(); }
@@ -226,7 +228,17 @@ function pump() {
 }
 
 type MapLibre = typeof import('maplibre-gl');
-interface Drawer { m: import('maplibre-gl').Map; box: HTMLDivElement; look: MapTheme; ratio: number; errors: number; busy: boolean; stale?: boolean }
+interface Drawer { m: import('maplibre-gl').Map; box: HTMLDivElement; look: MapTheme; ratio: number; errors: number; busy: boolean; stale?: boolean; why?: string }
+
+/**
+ * The off-screen map's options. The picture is read from the map's canvas after it has drawn, so the canvas must keep
+ * what it drew (`preserveDrawingBuffer`). MapLibre 5 takes that among `canvasContextAttributes`; given anywhere else it
+ * is ignored, and Apple's engine (unlike Chrome's) then hands back a cleared canvas: an empty picture (10 Dec 2026).
+ */
+export const DRAWER_OPTIONS = {
+  interactive: false, attributionControl: false, fadeDuration: 0, center: [0, 0], zoom: 2, maxPitch: 0, renderWorldCopies: false,
+  canvasContextAttributes: { preserveDrawingBuffer: true },
+} as const satisfies Partial<import('maplibre-gl').MapOptions>;
 const drawers: Drawer[] = [];
 let broken = false;
 // Back online: the maps start afresh, so one that could not fetch the map's description fetches it again.
@@ -248,10 +260,10 @@ async function aDrawer(ml: MapLibre, look: MapTheme, ratio: number): Promise<Dra
     box.setAttribute('aria-hidden', 'true');
     box.style.cssText = 'position:fixed;left:-12000px;top:0;width:200px;height:120px;pointer-events:none;visibility:visible;';
     document.body.appendChild(box);
-    const m = new ml.Map({ container: box, style: mapStyle(look, { thumb: true }), interactive: false, attributionControl: false, fadeDuration: 0, preserveDrawingBuffer: true, pixelRatio: ratio, center: [0, 0], zoom: 2, maxPitch: 0, renderWorldCopies: false } as import('maplibre-gl').MapOptions);
+    const m = new ml.Map({ container: box, style: mapStyle(look, { thumb: true }), ...DRAWER_OPTIONS, pixelRatio: ratio });
     const made: Drawer = { m, box, look, ratio, errors: 0, busy: true };
     drawers.push(made);
-    m.on('error', () => { made.errors++; });
+    m.on('error', (e: { error?: { message?: string } }) => { made.errors++; made.why ??= e.error?.message; });
     // A lost drawing context (the device took it back): this map is dropped, and another made when next needed.
     m.getCanvas().addEventListener('webglcontextlost', () => drop(made));
     await new Promise<void>((r) => (m.isStyleLoaded() ? r() : m.once('style.load', () => r())));
@@ -272,9 +284,9 @@ async function aDrawer(ml: MapLibre, look: MapTheme, ratio: number): Promise<Dra
 async function draw(job: Job): Promise<{ frame?: Frame; blob?: Blob; service?: boolean }> {
   if (broken) return {};
   let ml: MapLibre;
-  try { ml = await mapEngine(); } catch { return {}; }
+  try { ml = await mapEngine(); } catch (e) { pictureCounts.why = `the map engine did not load: ${(e as Error)?.message ?? e}`; return {}; }
   let d: Drawer;
-  try { d = await aDrawer(ml, job.look, PICTURE[job.size].pixelRatio); } catch { broken = true; return {}; }
+  try { d = await aDrawer(ml, job.look, PICTURE[job.size].pixelRatio); } catch (e) { broken = true; pictureCounts.why = `the map could not be started: ${(e as Error)?.message ?? e}`; return {}; }
   try {
     const frame = pictureFrame(boundsOf(job.route), job.size);
     d.box.style.width = `${frame.w}px`; d.box.style.height = `${frame.h}px`;
@@ -288,10 +300,43 @@ async function draw(job: Job): Promise<{ frame?: Frame; blob?: Blob; service?: b
       d.m.triggerRepaint();
     });
     const service = hasTiles(d.m);
-    if (!done || d.errors || !d.m.areTilesLoaded() || !service) return { service };
-    const blob = await new Promise<Blob | null>((r) => { try { d.m.getCanvas().toBlob(r, 'image/jpeg', 0.8); } catch { r(null); } });
+    if (!done || d.errors || !d.m.areTilesLoaded() || !service) {
+      pictureCounts.why = !service ? 'the map service did not answer' : !done ? 'the map did not finish drawing in time' : d.errors ? `the map came with errors: ${d.why ?? 'unknown'}` : 'pieces of the map were missing';
+      return { service };
+    }
+    // A canvas that kept nothing (no picture at all, where the map's ground is always drawn) is never kept as a picture.
+    if (!drewSomething(d.m.getCanvas())) { pictureCounts.why = 'the map canvas came back empty'; return { service }; }
+    const blob = await snapshot(d.m.getCanvas());
+    if (!blob) pictureCounts.why = 'the map canvas could not be read';
     return blob ? { frame, blob } : { service };
   } finally { d.busy = false; if (d.stale) drop(d); }
+}
+
+/** Whether the canvas holds a drawing: its middle pixel is not the cleared, see-through nothing (the map's ground is opaque). */
+export function drewSomething(c: HTMLCanvasElement): boolean {
+  try {
+    const gl = (c.getContext('webgl2') ?? c.getContext('webgl')) as WebGLRenderingContext | null;
+    if (!gl) return true;   // not readable here: the picture itself is the test
+    const px = new Uint8Array(4);
+    gl.readPixels(Math.floor(gl.drawingBufferWidth / 2), Math.floor(gl.drawingBufferHeight / 2), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    return px[3] > 0;
+  } catch { return true; }
+}
+
+/** The canvas as a JPEG, read at once: toBlob where it works, else the same picture through toDataURL. */
+function snapshot(c: HTMLCanvasElement): Promise<Blob | null> {
+  const viaUrl = () => {
+    try {
+      const url = c.toDataURL('image/jpeg', 0.8);
+      const bin = atob(url.slice(url.indexOf(',') + 1));
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out.length > 0 ? new Blob([out], { type: 'image/jpeg' }) : null;
+    } catch { return null; }
+  };
+  return new Promise<Blob | null>((r) => {
+    try { c.toBlob((b) => r(b && b.size > 0 ? b : viaUrl()), 'image/jpeg', 0.8); } catch { r(viaUrl()); }
+  });
 }
 
 /** Whether the map's source actually loaded (its description from OpenFreeMap came): a plain ground is no picture. */

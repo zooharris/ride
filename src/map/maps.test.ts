@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { mapStyle } from '../cockpit/map/style';
 import { boundsOf, fitZoom, padFor, PICTURE, pictureFrame, pictureSizeFor, placeIn, worldX, worldY } from './frame';
 import { mapLook, MAP_HOST } from './look';
-import { fingerprint, pictureKey, pictureStore, trim, UNNAMED } from './pictures';
+import { DRAWER_OPTIONS, fingerprint, pictureKey, pictureStore, trim, UNNAMED } from './pictures';
 
 const ROOT = join(__dirname, '..', '..');
 // Written in two parts so this file is not itself a mention of the old address.
@@ -40,6 +40,13 @@ describe('the map service', () => {
 });
 
 describe('the small map pictures', () => {
+  it('the map that draws them keeps what it drew, so the picture read from it is never empty (MapLibre 5 takes this among canvasContextAttributes)', () => {
+    expect(DRAWER_OPTIONS.canvasContextAttributes.preserveDrawingBuffer).toBe(true);
+    expect('preserveDrawingBuffer' in DRAWER_OPTIONS).toBe(false);
+    // MapLibre reads it from there: the option's place in the engine itself.
+    const engine = readFileSync(join(ROOT, 'node_modules/maplibre-gl/dist/maplibre-gl-dev.js'), 'utf8');
+    expect(engine).toMatch(/canvasContextAttributes: \{[^}]*preserveDrawingBuffer: false/);
+  });
   it('a ride fits its box with room around it, whatever its shape', () => {
     for (const route of [loop, northSouth, eastWest]) for (const [w, h] of BOXES) {
       const at = placeIn({ lng: 0, lat: 0, zoom: 0, w: 0, h: 0 }, boundsOf(route), route, w, h);

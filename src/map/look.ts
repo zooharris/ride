@@ -55,7 +55,9 @@ export function canDrawMaps(): boolean {
   if (gl != null) return gl;
   try {
     const c = document.createElement('canvas');
-    const ctx = (c.getContext('webgl2') ?? c.getContext('webgl')) as WebGLRenderingContext | null;
+    // Asked as the map engine asks (it needs depth and stencil), so a device that says yes can draw.
+    const want = { alpha: true, depth: true, stencil: true, premultipliedAlpha: true };
+    const ctx = (c.getContext('webgl2', want) ?? c.getContext('webgl', want)) as WebGLRenderingContext | null;
     gl = !!ctx;
     // Hand the context straight back: a page may hold only a few at once.
     ctx?.getExtension('WEBGL_lose_context')?.loseContext();

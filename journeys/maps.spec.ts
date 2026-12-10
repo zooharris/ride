@@ -221,7 +221,7 @@ test('a map that cannot be reached: the ride\'s line on a plain ground, a senten
   await openRide(page, /Endurance/);
   const map = page.locator('.route-map');
   // An engine that can draw maps says the map could not be reached; one that cannot says so instead.
-  await expect(map).toHaveAttribute('data-map-state', canDraw(e) ? 'away' : 'none', { timeout: 30_000 });
+  await explained(page, s, e, () => expect(map).toHaveAttribute('data-map-state', canDraw(e) ? 'away' : 'none', { timeout: 30_000 }));
   await expect(map.locator('.map-note')).toHaveText(canDraw(e) ? 'The map could not be reached. Your ride is drawn on its own.' : 'This device cannot draw maps. Your ride is drawn on its own.');
   // The rest of the page did not wait: its charts and numbers are there.
   await expect(page.locator('.rec-charts svg').first()).toBeVisible();

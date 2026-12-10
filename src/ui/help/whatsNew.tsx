@@ -17,6 +17,7 @@ export const WHATS_NEW: NewsEntry[] = [
       { title: 'Small map pictures are drawn once and kept', text: 'The calendar\'s, the week\'s and the lists\' small maps are quiet versions, without names. Each is drawn once, a few at a time with those on screen first, and kept on this device, so a month opens as quickly as before and shows with no connection. Until a picture is ready, the ride\'s line shows on its own. The pictures of the old map are cleared once.' },
       { title: 'With no connection', text: 'An activity\'s page shows the ride\'s line on a plain ground and says the map could not be reached. Nothing else on the page waits for the map.' },
       { title: 'Map data in Help', text: 'Help has a new page, Map data, naming OpenStreetMap, OpenMapTiles and OpenFreeMap, and every map carries a credit you can read.', help: 'map-data' },
+      { title: 'Fixed: sessions moved off a day gone by went back', text: 'A session moved from a day that had passed (yesterday, say) to today or later could fail to reach your other devices, and return to its old day, marked missed, at the next Sync. A device opened after the move, before the moved session had reached it, marked its own copy missed, and that counted as a newer change. Marking a session missed no longer counts as a change, and a move now stands against such a mark, also one from a device still on an earlier version. A session that went back is on its old day, marked missed: move it again.' },
     ],
   },
   {

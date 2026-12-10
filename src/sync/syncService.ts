@@ -2,7 +2,7 @@ import { removalOf, ridesRemoved, standing } from '../data/marks';
 import { applyOwnTo, changeOne, changeOver } from './ownService';
 import { mergeFileCopies } from '../import/importer';
 import { keepHistory } from './keeper';
-import { db, getSetting, saveProfile, setSetting } from '../data/db';
+import { db, getSetting, keepingStamp, saveProfile, setSetting } from '../data/db';
 import { addDays, estimatedRideTss, hrTss, looksLikeADrive, rideTss, strayDays, today } from '../engine/load';
 import type { ActivityEdit, DoneRecord, PlannedWorkout, Profile, Ride, Wellness, Workout } from '../engine/types';
 import { buildDoneRecord, mayWriteDescription, recordText, recordTss } from '../engine/record';
@@ -256,7 +256,8 @@ export async function applyPairing(rides: Ride[], planned: PlannedWorkout[], wor
       Object.assign(p, back);
       changed++;
     } else if (opts.markMissed && p.date < today() && p.status !== 'completed' && p.status !== 'missed') {
-      await db.planned.update(p.id, { status: 'missed' });
+      await markMissed(p.id);
+      p.status = 'missed';
     }
   }
   return changed;
@@ -323,11 +324,27 @@ export async function moveDoneToTheirDay(): Promise<number> {
   return n;
 }
 
+/**
+ * Mark a session missed, keeping the time of its last real change. "Missed" is worked out by each device for itself
+ * from the day it is on; it is not a change to the session. Stamped as one (before 9 Dec 2026), a device that opened
+ * after the rider had moved yesterday's session to today on another device, and before the moved copy reached it,
+ * marked its old copy missed later than the move: its copy then won on every device, so the move never arrived and
+ * was taken back at the next Sync.
+ */
+export async function markMissed(id: string): Promise<boolean> {
+  return keepingStamp('planned', id, () => db.transaction('rw', db.planned, async () => {
+    const p = await db.planned.get(id);
+    if (!p || p.status === 'completed' || p.status === 'missed') return false;
+    await db.planned.update(id, { status: 'missed' });
+    return true;
+  }));
+}
+
 /** Every session dated before today and still to do is missed, however long ago (a fortnight without a sync must not leave them pending forever). */
 export async function markMissedAll(): Promise<number> {
   const t = today();
   const stale = (await db.planned.where('date').below(t).toArray()).filter((p) => p.status === 'planned' || p.status === 'sent');
-  for (const p of stale) await db.planned.update(p.id, { status: 'missed' });
+  for (const p of stale) await markMissed(p.id);
   return stale.length;
 }
 

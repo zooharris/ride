@@ -629,7 +629,7 @@ export async function movePlanned(p: PlannedWorkout, date: string): Promise<void
   const c = await credentials();
   if (p.icuEventId && c) { try { await deleteEvent(c, p.icuEventId); } catch { /* harmless */ } }
   const status = p.status === 'sent' || (p.status === 'missed' && date >= today()) ? 'planned' : p.status;
-  await db.planned.put({ ...p, date, status, icuEventId: undefined, userEdited: p.planId ? true : p.userEdited, movedFrom: p.movedFrom ?? p.date });
+  await db.planned.put({ ...p, date, status, icuEventId: undefined, userEdited: p.planId ? true : p.userEdited, movedFrom: p.movedFrom ?? p.date, movedAt: new Date().toISOString() });
   notify();
 }
 

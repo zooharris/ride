@@ -235,6 +235,24 @@ export function completionWins(mine: PlannedWorkout, remote: PlannedWorkout): 'm
   return winner === mine ? 'mine' : 'remote';
 }
 
+/**
+ * A session the rider moved, against a copy of it from a device that has not yet heard of the move (9 Dec 2026). That
+ * device may since have marked its copy missed, the day it was on having passed, and a build before this one stamped
+ * that mark as a change made then, later than the move: by "the later change wins" its copy took the move back on
+ * every device. "Missed" is worked out by each device for itself, so the move wins over a copy that differs from it
+ * only by the move and a missed mark. Any other change on that copy (the rider's own, on that device) is a real
+ * change, and the later one wins as before.
+ */
+const MOVE_FIELDS = new Set(['date', 'status', 'icuEventId', 'userEdited', 'movedFrom', 'movedAt', 'updatedAt', 'reason']);
+export function moveWins(mine: PlannedWorkout, remote: PlannedWorkout): 'mine' | 'remote' | undefined {
+  if (mine.date === remote.date || t(mine.movedAt) === t(remote.movedAt)) return undefined;
+  const [moved, other] = t(mine.movedAt) > t(remote.movedAt) ? [mine, remote] : [remote, mine];
+  if (other.status !== 'missed' || t(other.updatedAt) <= t(moved.updatedAt)) return undefined;
+  const rest = (p: PlannedWorkout) => JSON.stringify(Object.keys(p).filter((k) => !MOVE_FIELDS.has(k) && (p as unknown as Record<string, unknown>)[k] !== undefined).sort().map((k) => [k, (p as unknown as Record<string, unknown>)[k]]));
+  if (rest(moved) !== rest(other)) return undefined;
+  return moved === mine ? 'mine' : 'remote';
+}
+
 /** What a merge did to this device, by kind of thing: for the preview before a first combine, and the guard on removals. */
 export interface Tally { added: Record<string, number>; changed: Record<string, number>; removed: Record<string, number> }
 export const newTally = (): Tally => ({ added: {}, changed: {}, removed: {} });
@@ -272,8 +290,13 @@ export async function mergeRemote(remote: SyncDoc, tally?: Tally): Promise<{ app
         else if (tomb && (FOREVER.has(name) || t(tomb) >= t(r.updatedAt))) { if (FOREVER.has(name)) localNewer = true; continue; }   // deleted here
         const mine = await table.get(key);
         if (!mine) { await table.put(r); applied++; count(tally?.added, name); continue; }
-        const verdict = name === 'planned' ? completionWins(mine as unknown as PlannedWorkout, r as unknown as PlannedWorkout) : undefined;
+        const done = name === 'planned' ? completionWins(mine as unknown as PlannedWorkout, r as unknown as PlannedWorkout) : undefined;
+        const move = name === 'planned' && !done ? moveWins(mine as unknown as PlannedWorkout, r as unknown as PlannedWorkout) : undefined;
+        const verdict = done ?? move;
         if (verdict === 'remote' || (verdict == null && t(r.updatedAt) > t(mine.updatedAt))) { await table.put(r); applied++; count(tally?.changed, name); }
+        // The rider's move made here stands against another device's later missed mark. It is stamped again, later
+        // than that mark, so a device on an older build, which goes only by the later stamp, takes the move too.
+        else if (move === 'mine') { await table.put({ ...mine, updatedAt: new Date(Math.max(Date.now(), t(r.updatedAt) + 1)).toISOString() }); localNewer = true; }
         else if (verdict === 'mine' || t(mine.updatedAt) > t(r.updatedAt)) localNewer = true;
         else if (JSON.stringify(mine) !== JSON.stringify(r)) localNewer = true;   // both unstamped (older builds) and different: this device's copy goes up
       }

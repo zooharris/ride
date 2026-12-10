@@ -42,7 +42,28 @@ async function rename(page: Page, to: string): Promise<void> {
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
 }
-const nameIs = async (page: Page, name: string) => { await go(page, '#/settings'); await expect(nameBox(page)).toHaveValue(name); };
+/** The errors seen on each device's page, for a failure's message. */
+const problemsOf = new WeakMap<Page, string[]>();
+/**
+ * What the page showed, for a failure's message (10 Dec 2026). Now and then, on Apple's engine only, Settings was found
+ * without its fields just after a device joined the others (first seen 5 Dec, before the maps); this names what was on
+ * the screen instead, so the cause can be fixed rather than guessed.
+ */
+async function whatShowed(page: Page): Promise<string> {
+  const quick = { timeout: 1000 };
+  const main = await page.locator('main').first().innerText(quick).catch(() => '(no main)');
+  const body = await page.locator('body').innerText(quick).catch(() => '');
+  const dialogs = await page.getByRole('dialog').allInnerTexts().catch(() => []);
+  return [`address: ${page.url()}`, `main: ${main.replace(/\s+/g, ' ').slice(0, 300)}`, main === '(no main)' ? `body: ${body.replace(/\s+/g, ' ').slice(0, 300)}` : '',
+    dialogs.length ? `dialogs: ${dialogs.map((d) => d.replace(/\s+/g, ' ').slice(0, 120)).join(' | ')}` : '', `errors: ${(problemsOf.get(page) ?? []).join(' | ') || 'none'}`].filter(Boolean).join('\n');
+}
+const nameIs = async (page: Page, name: string) => {
+  await go(page, '#/settings');
+  try { await expect(nameBox(page)).toHaveValue(name); } catch (err) {
+    if (err instanceof Error) err.message = `${err.message}\n\nWhat the page showed:\n${await whatShowed(page)}`;
+    throw err;
+  }
+};
 
 /**
  * The rider's first device, in step: a backup file is made ("the old file"), and afterwards the rider's hours a week are changed and
@@ -50,6 +71,7 @@ const nameIs = async (page: Page, name: string) => { await go(page, '#/settings'
  */
 async function firstDeviceWithAnOldFile(page: Page): Promise<{ s: Session; oldFile: string; oldName: string }> {
   const s = await setUp(page, 'power');
+  problemsOf.set(page, s.problems);
   await syncNow(page, s);
   const oldName = await nameBox(page).inputValue();
   const oldFile = await backupFile(page);
@@ -67,6 +89,7 @@ async function newDevice(browser: Browser, info: TestInfo, shared?: Ledger): Pro
   const wrote: string[] = [];
   page.on('request', (r) => { if (r.method() !== 'GET' && /\/events/.test(r.url()) && (r.postData() ?? '').includes(NOTE)) wrote.push(`${r.method()} ${r.url()}`); });
   const s = await open(page, 'power', shared);
+  problemsOf.set(page, s.problems);
   return { page, s, asked, wrote };
 }
 

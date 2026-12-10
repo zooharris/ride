@@ -80,6 +80,29 @@ describe('this device and the rider’s others', () => {
     expect((await localDoc()).planned.map((p) => p.id).sort()).toEqual(['from-the-other-device', 'made-here']);
   });
 
+  it('"in step" chosen while a round is already under way (the app\'s own, at its start): the choice is not lost to it (10 Dec 2026)', async () => {
+    await otherDeviceWroteANote();
+    await db.planned.put(plannedRow('made-here'));
+    await syncDevices(C);
+    // A round begun before the choice, still reading the note when the rider answers.
+    let release!: () => void, reading!: () => void;
+    const held = new Promise<void>((r) => { release = r; }), isReading = new Promise<void>((r) => { reading = r; });
+    const plain = globalThis.fetch;
+    vi.stubGlobal('fetch', vi.fn(async (...a: Parameters<typeof fetch>) => { reading(); await held; return plain(...a); }));
+    const earlier = syncDevices(C);
+    await isReading;
+    const choosing = chooseDevices('sync', C);
+    await new Promise((r) => setTimeout(r, 20));
+    vi.stubGlobal('fetch', plain);
+    release();
+    const st = await choosing;
+    await earlier;
+    expect(st.last).toBeTruthy();
+    expect(st.waiting).toBeUndefined();
+    expect((await db.planned.toArray()).map((p) => p.id).sort()).toEqual(['from-the-other-device', 'made-here']);
+    expect(await deviceStanding()).toBe('sync');
+  });
+
   it('"separate": the device neither reads nor writes the saved copy, whoever asks for a round', async () => {
     await otherDeviceWroteANote();
     await db.planned.put(plannedRow('made-here'));

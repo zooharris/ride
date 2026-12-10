@@ -144,6 +144,9 @@ export async function chooseDevices(choice: DeviceChoice, c: IntervalsCredential
     listeners.forEach((l) => l());
     return state;
   }
+  // A round already under way (the app's own, begun at its start) read the choice before it was made: it is let finish,
+  // and a round of the rider's choosing follows, so "in step" combines now rather than at the next round (10 Dec 2026).
+  if (running) await running.catch(() => undefined);
   return syncDevices(c);
 }
 

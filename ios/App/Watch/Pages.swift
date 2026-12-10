@@ -38,7 +38,7 @@ struct RidePages: View {
     }
 }
 
-private func zoneEdge(_ m: RideModel) -> Color { m.frame?.z.flatMap { Color(css: $0.col) } ?? Ink.rim }
+@MainActor private func zoneEdge(_ m: RideModel) -> Color { m.frame?.z.flatMap { Color(css: $0.col) } ?? Ink.rim }
 
 /// Ride time and the time of day, across the top.
 struct TopLine: View {

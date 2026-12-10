@@ -98,6 +98,6 @@ struct CrownTest: View {
         }
         .focusable()
         .digitalCrownRotation($turned)
-        .onChange(of: turned) { v in if abs(v) >= 5 { done() } }
+        .onChange(of: turned) { _, v in if abs(v) >= 5 { done() } }
     }
 }

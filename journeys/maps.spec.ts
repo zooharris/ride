@@ -1,5 +1,6 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { go, looksRight, setUp, type Session } from './rider';
+import { relayedCount, relayWorkerRequests } from './workerRelay';
 
 /**
  * The maps (9 Dec 2026): every map is drawn from OpenFreeMap's tiles, here answered by the map stand-in (a made-up town,
@@ -26,13 +27,10 @@ const NO_WEBGL = () => {
   } as typeof get;
 };
 
-interface Engine { webgl2: boolean; webgl: boolean; workers: string; ua: string }
-/**
- * What this browser engine can do for the maps, asked of it directly: whether it gives a WebGL 2 or WebGL drawing
- * surface with what the map engine asks for (depth and stencil), and whether a request made from a worker (where the
- * map engine fetches its tiles) reaches the journey's stand-in. Said in the journey's output, so a run shows it.
- */
-async function engineHere(page: Page, info: TestInfo): Promise<Engine> {
+interface Engine { webgl2: boolean; webgl: boolean; workers: string; ua: string; relayed: boolean }
+/** One look at the engine: WebGL 2 and WebGL as the map engine asks for them, and whether a request made from a worker
+ *  reaches the stand-ins. */
+async function probe(page: Page): Promise<Omit<Engine, 'relayed'> & { reached: boolean }> {
   let hits = 0;
   const PROBE = 'https://worker-probe.invalid/';
   await page.route(`${PROBE}**`, (r) => { hits++; return r.fulfill({ status: 200, body: 'ok', headers: { 'access-control-allow-origin': '*' } }); });
@@ -55,10 +53,32 @@ async function engineHere(page: Page, info: TestInfo): Promise<Engine> {
     return { webgl2: ask('webgl2'), webgl: ask('webgl'), workers, ua: navigator.userAgent };
   }, PROBE);
   await page.unroute(`${PROBE}**`);
-  const out = { ...e, workers: `${e.workers}${hits ? ' (through the stand-in)' : ' (not through the stand-in)'}` };
-  const said = `${info.project.name}: WebGL 2 ${out.webgl2 ? 'yes' : 'no'}, WebGL ${out.webgl ? 'yes' : 'no'}; a worker's request ${out.workers}; ${out.ua}`;
+  return { ...e, reached: hits > 0 };
+}
+
+/**
+ * What this browser engine can do for the maps, asked of it directly, and said in the journey's output. Where a worker's
+ * request does not reach the stand-ins (Playwright's Apple engine), the page's workers' requests are carried through the
+ * page from then on (journeys/workerRelay.ts) and the page is opened again, so the map engine's tile requests reach the
+ * stand-in there too; the probe is asked again, and says so. WORKER_RELAY=1 carries them through the page on any engine
+ * (to check the relay itself on Chrome).
+ */
+async function engineHere(page: Page, info: TestInfo): Promise<Engine> {
+  let e = await probe(page), relayed = false;
+  const first = e.reached ? 'reached the stand-in' : `did not reach the stand-in (${e.workers})`;
+  if (!e.reached || process.env.WORKER_RELAY) {
+    await relayWorkerRequests(page);
+    await page.reload();
+    await expect(page.locator('main')).toBeVisible();
+    e = await probe(page);
+    relayed = true;
+  }
+  const out: Engine = { webgl2: e.webgl2, webgl: e.webgl, ua: e.ua, relayed, workers: `${e.workers} (${e.reached ? 'through the stand-in' : 'not through the stand-in'}${relayed ? ', carried through the page' : ''})` };
+  const said = `${info.project.name}: WebGL 2 ${out.webgl2 ? 'yes' : 'no'}, WebGL ${out.webgl ? 'yes' : 'no'}; a worker's request at first ${first}${relayed ? `; now ${out.workers}` : ''}; ${out.ua}`;
   info.annotations.push({ type: 'map engine', description: said });
   console.log(`[map engine] ${said}`);
+  // Whatever the engine, the map's requests must reach the stand-in, or the journey would check nothing.
+  expect(e.reached, `a worker's request reaches the stand-in: ${said}`).toBe(true);
   return out;
 }
 const canDraw = (e: Engine) => e.webgl2 || e.webgl;
@@ -71,6 +91,7 @@ async function whatShowed(page: Page, s: Session, e?: Engine): Promise<string> {
   const m = s.ledger.maps;
   return [
     e ? `engine: WebGL 2 ${e.webgl2}, WebGL ${e.webgl}, worker ${e.workers}` : '',
+    e?.relayed ? `workers' requests carried through the page: ${await relayedCount(page).catch(() => '?')}` : '',
     `pictures: ${await ready(page).count()} ready, ${await lines(page).count()} line only; drawn ${c?.drawn}, kept ${c?.kept}, failed ${c?.failed}${c?.why ? `; last reason: ${c.why}` : ''}`,
     state ? `activity map: ${state}` : '',
     m ? `stand-in served: description ${m.described}, tiles ${m.tiles}, lettering ${m.glyphs}` : '',
@@ -147,6 +168,8 @@ test('the maps come from OpenFreeMap, with a readable credit; nothing asks the o
   await busyMonth(page);
   await explained(page, s, e, () => expect.poll(async () => ready(page).count(), { timeout: 60_000 }).toBeGreaterThan(8));
   await looksRight(s, info, 'the calendar with its map pictures');
+  // Where the workers' requests are carried through the page, the map's own tiles came that way.
+  if (e.relayed) expect(await relayedCount(page), 'map requests carried through the page').toBeGreaterThan(0);
   // The short credit, on each picture with room for it (Activities' rows have it on every size of screen).
   await go(page, '#/rides');
   await expect.poll(async () => ready(page).count(), { timeout: 60_000 }).toBeGreaterThan(0);

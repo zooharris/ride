@@ -54,9 +54,16 @@ function App() {
       window.setInterval(() => { const el = document.querySelector('.strip'); if (el) el.scrollTo({ left: (++i % hub.settings.pages.filter((p) => !p.hidden).length) * el.clientWidth }); }, 10000);
     }).catch(() => undefined);
     // A file handed over by another app ("Open in Antogo Cockpit") opens where it now lives, unless a ride is on.
-    let seen = 0;
+    let seen = 0, seenWatch = 0;
     return hub.subscribe(() => {
       setTheme(hub.settings.theme); setBright(hub.settings.brightness);
+      // A ride started or ended from the Apple Watch: the phone follows, as if its own button had been pressed.
+      const w = hub.fromWatch;
+      if (w && w.at !== seenWatch) {
+        seenWatch = w.at;
+        if (w.kind === 'started') setScreen({ at: 'ride' });
+        else setScreen(w.ride ? { at: 'summary', ride: w.ride, from: 'ride' } : { at: 'home' });
+      }
       const b = hub.brought;
       if (!b?.opened || b.at === seen) return;
       seen = b.at;

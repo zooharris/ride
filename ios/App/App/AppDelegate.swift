@@ -7,7 +7,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        // Override point for customization after application launch.
+        // The Apple Watch link is made at launch, so a message from the watch that woke the app is heard (RideWatch.swift).
+        RideWatch.shared.activate()
         return true
     }
 

@@ -38,6 +38,13 @@ import { readFitRoute } from './files/fitRoute';
 import { encodeFit } from './export/fit';
 import { nameOf, removalFor, removalMatches, rideFilePath } from './folderRides';
 import { HealthSaver } from './health';
+import { WatchLink } from './watch/link';
+import { turnWords } from './engine/guide';
+import { roadName } from './engine/roadName';
+
+/** The Apple Watch, as a heart-rate source (step one, 10 Dec): never in the rider's list of sensors, so it is used only
+ *  when nothing the rider added is sending heart rate, or when the rider chooses it. */
+export const WATCH_ID = 'apple-watch';
 
 /** A light the app holds: whose it is (each kind is spoken to differently), the mode it is in, and the modes it has. */
 export interface LightState { kind: 'trek' | 'camera' | 'tail'; mode?: number; modes: LightMode[] }
@@ -115,6 +122,18 @@ export class Hub {
   brought?: Brought;
   /** A practice ride is running: pretend sensors, never mixed with a real ride. */
   practice = false;
+  /** The Apple Watch app (step one, 10 Dec): the link to it, and what the watch last did that changes the screen
+   *  (a ride started or ended from the watch), for the screens to follow. Nothing happens here without the watch app. */
+  readonly watch = new WatchLink(native, {
+    state: () => this.rec.state,
+    start: () => { this.startRide(false); this.fromWatch = { kind: 'started', at: Date.now() }; this.tell(); },
+    pause: () => this.pause(),
+    resume: () => this.resume(),
+    lap: () => this.lap(),
+    end: () => { void this.endRide(true).then((ride) => { this.fromWatch = { kind: 'ended', at: Date.now(), ride }; this.tell(); }); },
+    heartRate: (t, bpm) => { if (this.practice) return; const r = this.fromSources(WATCH_ID, t, { hr: bpm }); if (r.hr != null) this.rec.reading(t, r); },
+  });
+  fromWatch?: { kind: 'started' | 'ended'; at: number; ride?: RideRecord };
   /** The route ridden so far, thinned for the map: [lat, lon, power zone or 0]. */
   track: Array<[number, number, number]> = [];
 
@@ -494,6 +513,7 @@ export class Hub {
       if (this.rec.state === 'recording') { const l = this.live; noteRide('pw', l.p3); noteRide('hr', l.hr); noteRide('spd', l.spd); noteRide('cad', l.cad); }
       this.stepAlerts(now);
       this.followTrack(now);
+      void this.watch.tick(now, () => this.watchInput());
       if (this.rec.state !== 'idle' && !this.practice && now - this.lastSave > 30000) {
         this.lastSave = now;
         void saveLive(toRecord(this.rec)).catch(() => undefined);
@@ -1252,6 +1272,18 @@ export class Hub {
     await native?.btDrop({ id }).catch(() => undefined);
   }
 
+  /** What the watch's frame is made from: what the ride screens show now (src/watch/frame.ts). */
+  private watchInput() {
+    const a = this.ahead, cue = a?.cue, riding = this.rec.state !== 'idle';
+    return {
+      live: this.live, practice: this.practice, imperial: this.settings.units === 'imperial',
+      workout: this.workoutNow, workoutBasis: this.workout?.basis === 'hr' ? 'hr' as const : 'power' as const,
+      turn: this.route && cue && a?.cueIn != null && cue.kind !== 'note' ? { cue, inM: a.cueIn, road: roadName(cue.text), words: turnWords(cue) } : undefined,
+      offRoute: !!this.route && riding && this.routePhase() === 'off',
+      vehicles: this.vehicles,
+    };
+  }
+
   // ── the ride ─────────────────────────────────────────────────────────────
 
   startRide(practice = false): void {
@@ -1278,6 +1310,7 @@ export class Hub {
     this.lastSave = Date.now();
     this.batteryFrom = this.battery != null ? { level: this.battery, at: Date.now() } : undefined;
     void native?.riding({ on: true, awake: true }).catch(() => undefined);
+    this.watch.rideStarted();
     this.screen({ holdEdges: true });
     this.tell();
   }
@@ -1315,7 +1348,7 @@ export class Hub {
     if (this.src.changes.length > this.srcChanges) {
       const c = this.src.changes[this.src.changes.length - 1];
       this.srcChanges = this.src.changes.length;
-      const name = (x?: string) => (x ? this.sensors().find((d) => d.id === x)?.title ?? this.settings.sensors.find((k) => k.id === x)?.name ?? 'a device' : 'a device');
+      const name = (x?: string) => (x === WATCH_ID ? 'Apple Watch' : x ? this.sensors().find((d) => d.id === x)?.title ?? this.settings.sensors.find((k) => k.id === x)?.name ?? 'a device' : 'a device');
       const w = MEASURE_WORDS[c.m].charAt(0).toUpperCase() + MEASURE_WORDS[c.m].slice(1);
       this.sourceNote = { at: Date.now(), text: c.back ? `${w} back on ${name(c.to)}` : `${w} now from ${name(c.to)} · ${name(c.from)} lost` };
     }
@@ -1342,7 +1375,7 @@ export class Hub {
   }
   private devicesUsed(r: RideRecord): Array<{ name: string; what: string }> {
     const known = (id: string) => this.settings.sensors.find((k) => k.id === id);
-    const name = (id: string) => this.sensors().find((d) => d.id === id)?.title ?? known(id)?.label ?? known(id)?.name ?? 'Device';
+    const name = (id: string) => (id === WATCH_ID ? 'Apple Watch' : this.sensors().find((d) => d.id === id)?.title ?? known(id)?.label ?? known(id)?.name ?? 'Device');
     const extra: Array<{ id: string; what: string }> = [];
     for (const [id, what] of this.usedOther) extra.push({ id, what });
     for (const id of this.lights.keys()) {

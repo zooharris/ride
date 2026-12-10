@@ -1,0 +1,93 @@
+import { describe, expect, it, vi } from 'vitest';
+import { WatchLink, type RideControls, type WatchEvent, type WatchPort, type WatchStatus } from './link';
+import type { Live } from '../engine/recorder';
+import type { WatchState } from './frame';
+
+const live = (state: WatchState): Live => ({ state, moving: true, dist: 0, lapDist: 0, movSecs: 0, elapsed: 0, lapSecs: 0, lapN: 0, asc: 0, desc: 0 });
+
+function setup(status: Partial<WatchStatus>, state: WatchState = 'recording') {
+  const events: WatchEvent[] = [];
+  const port = {
+    watchTake: vi.fn(async () => ({ supported: true, paired: false, installed: false, reachable: false, ...status, events: events.splice(0) })),
+    watchSend: vi.fn(async () => undefined),
+    watchOpen: vi.fn(async () => ({ opened: true })),
+  } satisfies WatchPort;
+  const ride = { st: state, start: vi.fn(), pause: vi.fn(), resume: vi.fn(), lap: vi.fn(), end: vi.fn(), heartRate: vi.fn() };
+  const controls: RideControls = { ...ride, state: () => ride.st };
+  const link = new WatchLink(port, controls);
+  const tick = (now: number) => link.tick(now, () => ({ live: live(ride.st), practice: false, imperial: true, offRoute: false, vehicles: [] }));
+  return { port, ride, link, tick, events };
+}
+
+describe('the phone-to-watch link', () => {
+  it('with no watch app, sends nothing and only asks now and then (Cockpit as today)', async () => {
+    const { port, tick } = setup({ paired: true, installed: false });
+    for (let t = 0; t < 30000; t += 1000) await tick(t);
+    expect(port.watchSend).not.toHaveBeenCalled();
+    expect(port.watchTake).toHaveBeenCalledTimes(2);
+  });
+
+  it('in a browser (no phone side) does nothing at all', async () => {
+    const link = new WatchLink(undefined, { state: () => 'idle', start: vi.fn(), pause: vi.fn(), resume: vi.fn(), lap: vi.fn(), end: vi.fn(), heartRate: vi.fn() });
+    await link.tick(0, () => { throw new Error('not asked'); });
+    expect(link.sent).toBe(0);
+  });
+
+  it('sends a frame each second while a ride is on, and every five seconds before one', async () => {
+    const a = setup({ paired: true, installed: true, reachable: true });
+    for (let t = 0; t < 10000; t += 1000) await a.tick(t);
+    expect(a.port.watchSend).toHaveBeenCalledTimes(10);
+    const b = setup({ paired: true, installed: true, reachable: true }, 'idle');
+    for (let t = 0; t < 10000; t += 1000) await b.tick(t);
+    expect(b.port.watchSend).toHaveBeenCalledTimes(2);
+    expect(JSON.parse((b.port.watchSend.mock.calls[0] as unknown as [{ frame: string }])[0].frame)).toMatchObject({ st: 'idle', v: 1 });
+  });
+
+  it('acts on each watch button once, and only where it makes sense', async () => {
+    const { ride, link } = setup({ paired: true, installed: true });
+    link.take({ t: 1, k: 'cmd', c: 'pause', id: 'a' });
+    link.take({ t: 1, k: 'cmd', c: 'pause', id: 'a' });
+    expect(ride.pause).toHaveBeenCalledTimes(1);
+    link.take({ t: 2, k: 'cmd', c: 'resume', id: 'b' });
+    expect(ride.resume).not.toHaveBeenCalled();
+    link.take({ t: 3, k: 'cmd', c: 'start', id: 'c' });
+    expect(ride.start).not.toHaveBeenCalled();
+    link.take({ t: 4, k: 'cmd', c: 'lap', id: 'd' });
+    expect(ride.lap).toHaveBeenCalledTimes(1);
+    ride.st = 'paused';
+    link.take({ t: 5, k: 'cmd', c: 'resume', id: 'e' });
+    expect(ride.resume).toHaveBeenCalledTimes(1);
+  });
+
+  it('ends a ride once when End arrives twice, so the ride is saved once (and written to Health at most once)', () => {
+    const { ride, link } = setup({ paired: true, installed: true });
+    link.take({ t: 1, k: 'cmd', c: 'end', id: 'z' });
+    link.take({ t: 1, k: 'cmd', c: 'end', id: 'z' });
+    expect(ride.end).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts a ride from the watch only when none is on', () => {
+    const { ride, link } = setup({ paired: true, installed: true }, 'idle');
+    link.take({ t: 1, k: 'cmd', c: 'start', id: 's' });
+    expect(ride.start).toHaveBeenCalledTimes(1);
+  });
+
+  it(`passes the watch's heart rate on as a source, and ignores readings no heart makes`, async () => {
+    const s = setup({ paired: true, installed: true });
+    s.events.push({ t: 10, k: 'hr', bpm: 141.6 }, { t: 11, k: 'hr', bpm: 0 }, { t: 12, k: 'hr', bpm: 400 });
+    await s.tick(0);
+    expect(s.ride.heartRate).toHaveBeenCalledTimes(1);
+    expect(s.ride.heartRate).toHaveBeenCalledWith(10, 142);
+  });
+
+  it('opens the watch app for a ride started on the phone, only when there is a watch app', async () => {
+    const yes = setup({ paired: true, installed: true });
+    await yes.tick(0);
+    yes.link.rideStarted();
+    expect(yes.port.watchOpen).toHaveBeenCalledTimes(1);
+    const no = setup({ paired: true, installed: false });
+    await no.tick(0);
+    no.link.rideStarted();
+    expect(no.port.watchOpen).not.toHaveBeenCalled();
+  });
+});

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { MAP_NOTICE, licenceProblems, noticesText, pkgOf } from './noticesPlugin';
+import { MAP_NOTICE, licenceProblems, noticesText, pkgOf, watchNotice } from './noticesPlugin';
+import { readFileSync } from 'node:fs';
 
 const pkg = (licence: string, files = ['LICENSE'], name = 'x') => ({ name, version: '1.0.0', licence, texts: files.map((file) => ({ file, text: `${name} license text` })) });
 
@@ -28,5 +29,16 @@ describe('the notices text', () => {
     expect(MAP_NOTICE).toMatch(/OpenStreetMap contributors[\s\S]*Open Database License[\s\S]*openstreetmap\.org\/copyright/);
     expect(MAP_NOTICE).toMatch(/OpenMapTiles/);
     expect(MAP_NOTICE).toMatch(/OpenFreeMap/);
+  });
+});
+
+describe('the Apple Watch app in the notices (10 Dec)', () => {
+  it('credits the typeface the watch app carries, with its license, before the map', () => {
+    const ofl = readFileSync('ios/App/Watch/Fonts/BarlowSemiCondensed-OFL.txt', 'utf8');
+    expect(ofl).toContain('SIL Open Font License');
+    const text = noticesText([], undefined, '', watchNotice(ofl));
+    expect(text).toContain('The Apple Watch app includes the Barlow Semi Condensed typeface');
+    expect(text.indexOf('The Apple Watch app')).toBeLessThan(text.indexOf(MAP_NOTICE));
+    expect(noticesText([], undefined, '')).not.toContain('Apple Watch');
   });
 });

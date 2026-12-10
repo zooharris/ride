@@ -75,7 +75,14 @@ export const MAP_NOTICE = [
 ].join('\n');
 
 /** The whole notices text, from the packages the pages ship, the shell and the Apache License's text for Cordova's part. */
-export function noticesText(pkgs: Pkg[], shell: Pkg | undefined, apache: string): string {
+/** The Apple Watch app (10 Dec): the typeface files it carries, with their license. */
+export const watchNotice = (ofl: string) => [
+  RULE, 'The Apple Watch app', '',
+  'The Apple Watch app includes the Barlow Semi Condensed typeface (Medium, SemiBold and Bold), © 2017 The Barlow Project Authors (https://github.com/jpt/barlow), under the SIL Open Font License 1.1, reproduced below.', '',
+  ofl.trim(), '',
+].join('\n');
+
+export function noticesText(pkgs: Pkg[], shell: Pkg | undefined, apache: string, watch?: string): string {
   return [
     'Antogo Cockpit: open-source and third-party notices',
     '',
@@ -88,6 +95,7 @@ export function noticesText(pkgs: Pkg[], shell: Pkg | undefined, apache: string)
       ...section([shell]),
       APACHE_CORDOVA_NOTICE, '', apache, '',
     ] : []),
+    ...(watch ? [watch] : []),
     MAP_NOTICE,
   ].join('\n');
 }
@@ -108,7 +116,9 @@ export function noticesPlugin(): Plugin {
       const ts = existsSync(join(NM, 'typescript', 'package.json')) ? readPkg('typescript') : undefined;
       const apache = ts?.texts.find((t) => /^licen/i.test(t.file))?.text ?? '';
       if (shell && !/Apache License/i.test(apache)) this.error('Open-source notices: the Apache License text for Capacitor\'s Cordova part could not be found.');
-      this.emitFile({ type: 'asset', fileName: 'notices.txt', source: noticesText(pkgs, shell, apache) });
+      const ofl = join(process.cwd(), 'ios/App/Watch/Fonts/BarlowSemiCondensed-OFL.txt');
+      const watch = existsSync(ofl) ? watchNotice(readFileSync(ofl, 'utf8')) : undefined;
+      this.emitFile({ type: 'asset', fileName: 'notices.txt', source: noticesText(pkgs, shell, apache, watch) });
     },
   };
 }

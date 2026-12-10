@@ -25,6 +25,7 @@ import HealthKit
  - share: hands a ride file to the system's share and save sheet.
  - device: the phone's battery.
  - health…: saving a ride to Apple Health as a cycling workout, only when the rider has turned that on (RideHealth).
+ - watch…: the link to Cockpit's Apple Watch app (RideWatch.swift).
  */
 
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
@@ -120,6 +121,9 @@ public class RideNativePlugin: CAPPlugin, CAPBridgedPlugin {
     public let jsName = "RideNative"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "btState", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "watchTake", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "watchSend", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "watchOpen", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "btScan", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "btStopScan", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "btUse", returnType: CAPPluginReturnPromise),
@@ -158,6 +162,10 @@ public class RideNativePlugin: CAPPlugin, CAPBridgedPlugin {
 
     // Apple Health (9 Dec): write only. Apple's prompt is shown only from healthAllow, which the pages call only when the
     // rider turns "Save rides to Apple Health" on.
+    /// The Apple Watch app (10 Dec): RideWatch.swift.
+    @objc func watchTake(_ call: CAPPluginCall) { RideWatch.shared.take(call) }
+    @objc func watchSend(_ call: CAPPluginCall) { RideWatch.shared.send(call) }
+    @objc func watchOpen(_ call: CAPPluginCall) { RideWatch.shared.open(call) }
     @objc func healthState(_ call: CAPPluginCall) { RideHealth.shared.state(call) }
     @objc func healthAllow(_ call: CAPPluginCall) { onMain { RideHealth.shared.allow(call) } }
     @objc func healthSave(_ call: CAPPluginCall) { RideHealth.shared.save(call) }

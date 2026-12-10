@@ -1,6 +1,7 @@
 /** The iPhone app's own side (ios/App/App/SceneDelegate.swift), as the pages see it. In a browser there is none. */
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import type { HealthPort } from '../health';
+import type { WatchPort } from '../watch/link';
 
 export type NativeEvent =
   | { t: number; k: 'ble'; id: string; c: string; d: string; s?: string }
@@ -54,6 +55,10 @@ export interface RideNative {
   healthState: HealthPort['healthState'];
   healthAllow: HealthPort['healthAllow'];
   healthSave: HealthPort['healthSave'];
+  /** The Apple Watch app (10 Dec): see src/watch/link.ts. */
+  watchTake: WatchPort['watchTake'];
+  watchSend: WatchPort['watchSend'];
+  watchOpen: WatchPort['watchOpen'];
   device(): Promise<{ battery: number; charging: boolean; /** Test build on the publishing machine only. */ tour?: boolean }>;
   addListener(event: 'btFound', fn: (e: { devices: FoundSensor[] }) => void): unknown;
 }

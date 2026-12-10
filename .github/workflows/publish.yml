@@ -38,6 +38,8 @@ jobs:
         run: |
           npx cap sync ios
           xcodebuild -version
+      - name: Apple's watch software on the build machine (the app carries a watch app from 10 Dec)
+        run: xcodebuild -showsdks | grep -q watchsimulator || xcodebuild -downloadPlatform watchOS
       - name: The test build, for Apple's simulators
         run: |
           set -o pipefail
@@ -100,6 +102,8 @@ jobs:
           # app already carries. So the app is signed here, locally and without a certificate, with its entitlements.
           APP=build/AntogoCockpit.xcarchive/Products/Applications/App.app
           if [ -d "$APP/Frameworks" ]; then find "$APP/Frameworks" -maxdepth 1 \( -name "*.framework" -o -name "*.dylib" \) -exec codesign --force --sign - {} \; ; fi
+          # The watch app inside is signed first, with its own entitlement (Apple Health, to run a ride as a workout).
+          if [ -d "$APP/Watch/CockpitWatch.app" ]; then codesign --force --sign - --entitlements ios/App/Watch/Watch.entitlements "$APP/Watch/CockpitWatch.app"; fi
           codesign --force --sign - --entitlements ios/App/App/App.entitlements "$APP"
           codesign -d --entitlements - "$APP" 2>/dev/null | grep -q weatherkit && echo "WeatherKit entitlement carried" || echo "::warning::The WeatherKit entitlement could not be confirmed in the archive."
           codesign -d --entitlements - "$APP" 2>/dev/null | grep -q healthkit && echo "HealthKit entitlement carried" || echo "::warning::The HealthKit entitlement could not be confirmed in the archive."

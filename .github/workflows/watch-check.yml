@@ -1,0 +1,81 @@
+name: Antogo Cockpit's Apple Watch app — check that it builds (never signs, never uploads)
+
+# The watch branch (10 Dec 2026) is checked here, only when asked: a push whose message carries [check build], or a run
+# started by hand. It is checked this way: the pages' tests, then the iPhone app with the watch app inside it,
+# built for Apple's simulators and, unsigned, for real devices. Nothing is signed and nothing is uploaded: this file uses
+# none of the Apple signing secrets. The build logs are kept on the branch watch-check-log, where they can be read.
+# TestFlight is reached only by publish.yml, which runs for the ride-computer branch alone.
+on:
+  push:
+    branches: [watch]
+  workflow_dispatch:
+
+permissions:
+  # write: the build logs are kept on a branch of their own.
+  contents: write
+
+concurrency:
+  group: antogo-watch-check
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[check build]')
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: The pages into the iOS app
+        run: npx cap sync ios
+      - name: Apple's watch software on the build machine
+        run: |
+          mkdir -p logs
+          xcodebuild -version | tee logs/0-xcode.txt
+          xcodebuild -showsdks | tee -a logs/0-xcode.txt
+          if ! xcodebuild -showsdks | grep -q watchsimulator; then xcodebuild -downloadPlatform watchOS 2>&1 | tail -5 | tee -a logs/0-xcode.txt; fi
+      - name: The iPhone app with the watch app inside, for Apple's simulators
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -derivedDataPath build/sim \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO build > logs/1-simulator.log 2>&1 || true
+          grep -E "error:|warning: .*Watch/|BUILD (SUCCEEDED|FAILED)" logs/1-simulator.log | head -80
+          grep -q "BUILD SUCCEEDED" logs/1-simulator.log || { echo "::error::The simulator build failed."; exit 1; }
+          ls build/sim/Build/Products/Debug-iphonesimulator/App.app/Watch | tee -a logs/1-simulator.log
+      - name: The watch app on its own, for the watch simulator
+        if: always()
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/App/App.xcodeproj -target CockpitWatch -configuration Debug -sdk watchsimulator \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO build > logs/2-watch-simulator.log 2>&1 || true
+          grep -E "error:|BUILD (SUCCEEDED|FAILED)" logs/2-watch-simulator.log | head -80
+          grep -q "BUILD SUCCEEDED" logs/2-watch-simulator.log || { echo "::error::The watch build failed."; exit 1; }
+      - name: For real devices, unsigned (as the App Store build is made)
+        if: always()
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build/dev \
+            CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO build > logs/3-device.log 2>&1 || true
+          grep -E "error:|BUILD (SUCCEEDED|FAILED)" logs/3-device.log | head -80
+          grep -q "BUILD SUCCEEDED" logs/3-device.log || { echo "::error::The device build failed."; exit 1; }
+          APP=build/dev/Build/Products/Release-iphoneos/App.app
+          ls "$APP/Watch" | tee -a logs/3-device.log
+          plutil -p "$APP/Watch/CockpitWatch.app/Info.plist" | tee -a logs/3-device.log
+      - name: The logs, kept where they can be read
+        if: always()
+        continue-on-error: true
+        run: |
+          rm -rf /tmp/logs && mkdir -p /tmp/logs && cp -R logs/. /tmp/logs/ 2>/dev/null || true
+          cd /tmp/logs
+          for f in *.log; do [ -f "$f" ] && { grep -E "error:|warning:|BUILD (SUCCEEDED|FAILED)" "$f" | sort -u | head -300 > "${f%.log}-summary.txt"; tail -c 400000 "$f" > "$f.tail"; rm "$f"; }; done
+          git init -q -b watch-check-log
+          git config user.name "Antogo publishing"
+          git config user.email "publishing@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Watch build check: run ${{ github.run_number }} of ${{ github.sha }}"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" watch-check-log

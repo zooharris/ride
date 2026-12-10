@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleDisplayName</key>
+	<string>Cockpit</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>$(PRODUCT_NAME)</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>$(MARKETING_VERSION)</string>
+	<key>CFBundleVersion</key>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>NSHumanReadableCopyright</key>
+	<string>© Copyright 2026 Antogo, LLC. All rights reserved.</string>
+	<key>WKApplication</key>
+	<true/>
+	<key>WKCompanionAppBundleIdentifier</key>
+	<string>cycling.antogo.ride</string>
+	<key>WKBackgroundModes</key>
+	<array>
+		<string>workout-processing</string>
+	</array>
+	<key>UIAppFonts</key>
+	<array>
+		<string>BarlowSemiCondensed-Medium.ttf</string>
+		<string>BarlowSemiCondensed-SemiBold.ttf</string>
+		<string>BarlowSemiCondensed-Bold.ttf</string>
+	</array>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Antogo Cockpit reads your heart rate from your watch during a ride, to show it and to send it to Cockpit on your iPhone. It reads nothing else from Apple Health.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Apple asks for this before a watch app may run a ride as a workout. Cockpit on your watch never saves anything to Apple Health. Rides are saved there only by Cockpit on your iPhone, and only if you turn that on in its Settings.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Antogo Cockpit uses your watch's position to keep your ride's time, speed and distance going if your iPhone cannot be reached for a while.</string>
+</dict>
+</plist>

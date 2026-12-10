@@ -1,0 +1,38 @@
+name: Maps journeys, quick check (probe branches only)
+
+# A quick check of the map journeys on Apple's engine and one Chrome size (10 Dec 2026), for a throwaway branch named
+# probe-*. It builds only the journeys' own copy of the site, publishes nothing and touches no Pages; it never runs on
+# web, main or any other branch.
+on:
+  push:
+    branches: ['probe-*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: maps-probe-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  maps:
+    if: startsWith(github.ref_name, 'probe-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps webkit chromium
+      - run: npx playwright test journeys/maps.spec.ts --project=iphone-apple-engine --project=ipad-apple-engine --project=laptop-day
+        env:
+          CI: 'true'
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: maps-probe-report
+          path: journeys-report
+          retention-days: 5

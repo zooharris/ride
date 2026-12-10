@@ -20,12 +20,18 @@ export const MAP_HOST = 'tiles.openfreemap.org';
 /**
  * Where the maps are fetched from: OpenFreeMap, in every build a rider gets. The one exception is the journeys' own build
  * of the site (playwright.config.ts builds it into dist-journeys, apart from the published dist), which sets
- * VITE_MAP_ORIGIN to the map stand-in on the test machine. It is fixed when the site is built: nothing a rider or a page
- * does can change it, and a build without it holds only OpenFreeMap's address (scripts/mapOrigin.mjs checks the
- * published build after every build).
+ * VITE_MAP_ORIGIN to the map stand-in's server on the test machine; there, and only there, a journey hands its page the
+ * token of its own map service on that server (journeysMap). In any other build VITE_MAP_ORIGIN is absent, the choice
+ * below is made when the site is built, and the code for the journeys is left out of it: nothing a rider or a page does
+ * can change where the maps come from (scripts/mapOrigin.mjs checks the published build after every build).
  */
 const OPENFREEMAP = `https://${MAP_HOST}`;
-export const MAP_ORIGIN: string = import.meta.env.VITE_MAP_ORIGIN || OPENFREEMAP;
+export const MAP_ORIGIN: string = import.meta.env.VITE_MAP_ORIGIN ? journeysMap(import.meta.env.VITE_MAP_ORIGIN) : OPENFREEMAP;
+
+/** Only in the journeys' own build: the stand-in's server, under the journey's token when it has given one. */
+function journeysMap(server: string): string {
+  try { const t = localStorage.getItem('antogo-journeys-map'); return t && /^[\w-]{4,40}$/.test(t) ? `${server}/t/${t}` : server; } catch { return server; }
+}
 
 /** Cockpit's map style (shared, unchanged), with its addresses taken from MAP_ORIGIN: the tiles' description, through it
  *  the tiles, and the lettering. In a build for riders it is Cockpit's style as it is. */

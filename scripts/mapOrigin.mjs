@@ -19,7 +19,7 @@ export function mapOrigins(dir) {
   for (const f of walk(dir)) {
     const text = readFileSync(f, 'utf8');
     for (const m of text.matchAll(/(https?:\/\/[A-Za-z0-9.\-:[\]]+)\/(?:planet\b|fonts\/\{fontstack\})/g)) origins.add(m[1]);
-    for (const mark of ['VITE_MAP_ORIGIN', '/planet/standin', 'map stand-in']) if (text.includes(mark)) marks.push(`${f.slice(dir.length + 1)}: "${mark}"`);
+    for (const mark of ['VITE_MAP_ORIGIN', '/planet/standin', 'map stand-in', 'antogo-journeys-map']) if (text.includes(mark)) marks.push(`${f.slice(dir.length + 1)}: "${mark}"`);
     // An address on the machine itself, written out (the journeys' stand-in is one): never in a build for riders.
     for (const m of text.matchAll(/https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?(?=["'`\/])/g)) marks.push(`${f.slice(dir.length + 1)}: "${m[0]}"`);
   }

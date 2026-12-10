@@ -1,6 +1,6 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { go, looksRight, setUp, type Session } from './rider';
-import { mapServiceGone, serverLedger, tilesServed } from './mapStandin';
+import { mapServiceGone, serverLedger, tilesServed, useMapStandIn } from './mapStandin';
 import { MAP_STANDIN_ORIGIN } from './standinOrigin';
 import { randomUUID } from 'node:crypto';
 
@@ -92,7 +92,7 @@ async function whatShowed(page: Page, s: Session, e?: Engine): Promise<string> {
     e ? `engine: WebGL 2 ${e.webgl2}, WebGL ${e.webgl}, worker ${e.workers}` : '',
     `pictures: ${await ready(page).count()} ready, ${await lines(page).count()} line only; drawn ${c?.drawn}, kept ${c?.kept}, failed ${c?.failed}${c?.why ? `; last reason: ${c.why}` : ''}`,
     state ? `activity map: ${state}` : '',
-    m ? `stand-in served: description ${m.described}, tiles ${await tilesServed(m).catch(() => '?')}, lettering ${m.glyphs}` : '',
+    m ? `stand-in's server: ${JSON.stringify(await serverLedger(m.token).catch(() => '?'))}; requests off this machine: ${m.outside.length ? m.outside.slice(0, 5).join(' ') : 'none'}` : '',
     s.problems.length ? `errors: ${s.problems.slice(0, 5).join(' | ')}` : '',
   ].filter(Boolean).join('\n');
 }
@@ -134,7 +134,8 @@ async function cannotDrawHere(page: Page, s: Session, info: TestInfo): Promise<v
     await expect(map.locator('svg circle')).toHaveCount(3);
   }
   await looksRight(s, info, 'an activity on a device that cannot draw maps');
-  expect(s.ledger.maps!.described + (await tilesServed(s.ledger.maps!)) + s.ledger.maps!.glyphs, 'requests to the map service').toBe(0);
+  const served = await serverLedger(s.ledger.maps!.token);
+  expect(served.described + served.tiles + served.glyphs, 'requests to the map service').toBe(0);
   expect(s.ledger.maps!.old, 'requests to the old map servers').toEqual([]);
   expect(s.problems).toEqual([]);
 }
@@ -157,11 +158,44 @@ async function openRide(page: Page, name: RegExp): Promise<void> {
   await expect(page.getByRole('heading', { name: 'The recording' })).toBeVisible({ timeout: 20_000 });
   await page.locator('.rec-map').scrollIntoViewIfNeeded();
 }
+/**
+ * The journey goes on in a page with no routes at all (10 Dec 2026). In Playwright's Apple engine, once a page has any
+ * route, a request from one of its workers gets no answer, and the map engine fetches its tiles in its workers. So the
+ * rider is set up as usual, with the Intervals.icu stand-in answering through routes; then, while it still answers, the
+ * month's ride pictures and the long ride's recording are fetched and kept on this device; Intervals.icu is disconnected
+ * in Settings, as a rider can, so the app asks nothing off this machine; every route is taken away; and the page is opened
+ * again with its own map service on the stand-in's server. From then on nothing is routed: what the page asks off this
+ * machine is only listened to (and must be nothing), and the server counts what the maps fetched. The same on every engine.
+ */
+async function routeFree(page: Page, s: Session, info: TestInfo): Promise<Engine> {
+  await busyMonth(page);
+  await expect.poll(async () => lines(page).count(), { timeout: 60_000 }).toBeGreaterThan(8);
+  await go(page, '#/rides');
+  await expect.poll(async () => lines(page).count(), { timeout: 60_000 }).toBeGreaterThan(3);
+  await openRide(page, /Long ride/);
+  await expect(page.locator('.rec-charts svg').first()).toBeVisible({ timeout: 20_000 });
+  await go(page, '#/settings');
+  const fold = page.getByRole('button', { name: /^Connections/ });
+  if ((await fold.getAttribute('aria-expanded')) !== 'true') await fold.click();
+  await page.getByRole('button', { name: 'Disconnect', exact: true }).click();
+  await page.locator('.ask .ask-btns .btn.primary').click();
+  await expect(page.locator('.field:has(> label:text-is("Athlete ID")) input')).toHaveValue('');
+  await useMapStandIn(page, s.ledger.maps!);
+  // The app is closed before the routes go, so nothing it had begun can reach past them; then opened again.
+  const at = page.url();
+  await page.goto('about:blank');
+  await page.unrouteAll({ behavior: 'wait' });
+  await page.context().unrouteAll({ behavior: 'wait' });
+  s.ledger.maps!.outside.length = 0;
+  await page.goto(at);
+  await expect(page.locator('main')).toBeVisible();
+  return engineHere(page, info, true);
+}
 
 test('the maps come from OpenFreeMap, with a readable credit; nothing asks the old map servers', async ({ page }, info) => {
   test.setTimeout(240_000);
   const s = await setUp(page, 'power', { gps: true, maps: true });
-  const e = await engineHere(page, info, true);
+  const e = await routeFree(page, s, info);
   if (!canDraw(e)) { notProven(info); await cannotDrawHere(page, s, info); return; }
   await busyMonth(page);
   await explained(page, s, e, () => expect.poll(async () => ready(page).count(), { timeout: 60_000 }).toBeGreaterThan(8));
@@ -191,19 +225,23 @@ test('the maps come from OpenFreeMap, with a readable credit; nothing asks the o
     await expect(map.locator('.map-mark')).toBeVisible();
   }
   await looksRight(s, info, 'an activity with its map');
-  // The tiles reached the stand-in's server from the map engine's workers, on every engine.
-  expect(await tilesServed(s.ledger.maps!)).toBeGreaterThan(0);
-  expect(s.ledger.maps!.glyphs).toBeGreaterThan(0);
-  // Nothing the page asked, nor any worker's request the engine shows, went to the old map servers. (A worker's request
-  // the engine does not show, as on Apple's, is covered by the check of the build: OpenFreeMap's address and no other.)
+  // The description, the tiles (fetched by the map engine's workers) and the lettering all reached the stand-in's server.
+  const served = await serverLedger(s.ledger.maps!.token);
+  expect(served.described).toBeGreaterThan(0);
+  expect(served.tiles).toBeGreaterThan(0);
+  expect(served.glyphs).toBeGreaterThan(0);
+  // Nothing the page asked, nor any worker's request the engine shows to Playwright, went to the old map servers or off
+  // this machine at all. A worker's request the engine does not show (Apple's) is covered by the server's own count and
+  // by the check of the published build (scripts/mapOrigin.mjs: OpenFreeMap's address and no other).
   expect(s.ledger.maps!.old, 'requests to the old map servers').toEqual([]);
+  expect(s.ledger.maps!.outside, 'requests off this machine').toEqual([]);
   expect(s.problems).toEqual([]);
 });
 
 test('a small map picture is drawn once and kept: opened again, with the map service gone, it comes from this device', async ({ page }, info) => {
   test.setTimeout(240_000);
   const s = await setUp(page, 'power', { gps: true, maps: true });
-  const e = await engineHere(page, info, true);
+  const e = await routeFree(page, s, info);
   if (!canDraw(e)) { notProven(info); await cannotDrawHere(page, s, info); return; }
   await busyMonth(page);
   // Every ride's picture is drawn, and only then counted.
@@ -226,6 +264,7 @@ test('a small map picture is drawn once and kept: opened again, with the map ser
   expect(await tilesServed(s.ledger.maps!)).toBe(tilesBefore);
   await looksRight(s, info, 'the calendar from kept pictures');
   expect(s.ledger.maps!.old).toEqual([]);
+  expect(s.ledger.maps!.outside, 'requests off this machine').toEqual([]);
   expect(s.problems).toEqual([]);
 });
 
@@ -261,6 +300,10 @@ test('a device that cannot draw maps (no WebGL): the ride\'s line, a sentence, n
   test.setTimeout(240_000);
   await page.addInitScript(NO_WEBGL);
   const s = await setUp(page, 'power', { gps: true, maps: true });
+  // Its own map service is there for the asking: it must not be asked.
+  await useMapStandIn(page, s.ledger.maps!);
+  await page.reload();
+  await expect(page.locator('main')).toBeVisible();
   expect(canDraw(await engineHere(page, info, false)), 'WebGL taken away').toBe(false);
   await cannotDrawHere(page, s, info);
 });

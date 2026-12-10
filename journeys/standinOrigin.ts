@@ -6,3 +6,5 @@
  */
 export const MAP_STANDIN_PORT = Number(process.env.MAP_STANDIN_PORT ?? 4174);
 export const MAP_STANDIN_ORIGIN = `http://localhost:${MAP_STANDIN_PORT}`;
+/** Where a journey hands its page its own map service's token (localStorage). Read only by the journeys' own build. */
+export const MAP_STANDIN_KEY = 'antogo-journeys-map';

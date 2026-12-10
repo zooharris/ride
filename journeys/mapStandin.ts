@@ -4,8 +4,8 @@ import { GeoJSONVT } from '@maplibre/geojson-vt';
 import { fromGeojsonVt } from '@maplibre/vt-pbf';
 import Pbf from 'pbf';
 import { randomUUID } from 'node:crypto';
-import type { Page, Route } from '@playwright/test';
-import { MAP_STANDIN_ORIGIN } from './standinOrigin';
+import type { Page } from '@playwright/test';
+import { MAP_STANDIN_KEY, MAP_STANDIN_ORIGIN } from './standinOrigin';
 
 /**
  * A stand-in for OpenFreeMap (9 Dec 2026), so the maps are drawn in the journeys with no network: a made-up town and
@@ -141,59 +141,64 @@ async function glyphs(page: Page, stack: string, range: string): Promise<Buffer>
   return buf;
 }
 
-/** What the stand-in served, for checks. The tiles are served by the stand-in's own server (journeys/mapServer.ts), and
- *  counted there under this journey's `token`; ask with tilesServed(). */
-export interface MapLedger { token: string; glyphs: number; described: number; old: string[] }
+/**
+ * A journey's own map service on the stand-in's server (10 Dec 2026), and what its page asked elsewhere. `old`: requests
+ * the page made (or a worker's request the engine shows to Playwright) to the old map servers; `outside`: any request off
+ * this machine. Listening only: nothing here is a route.
+ */
+export interface MapLedger { token: string; old: string[]; outside: string[] }
 
-/** What the server holds for one journey: tiles served, worker probes answered, and whether its service is gone. */
-export interface ServerLedger { tiles: number; probes: number; gone: boolean }
+/** What the server served one journey. */
+export interface ServerLedger { described: number; tiles: number; glyphs: number; probes: number; gone: boolean }
 export async function serverLedger(token: string): Promise<ServerLedger> {
   return (await fetch(`${MAP_STANDIN_ORIGIN}/__ledger/${token}`)).json() as Promise<ServerLedger>;
 }
 export const tilesServed = async (l: MapLedger) => (await serverLedger(l.token)).tiles;
 
+/** The lettering the map's style uses, drawn once per test process in the browser and handed to the server. */
+const STACKS = ['Noto Sans Bold', 'Noto Sans Italic'];
+let lettered = false;
+async function letter(page: Page): Promise<void> {
+  if (lettered) return;
+  for (const stack of STACKS) {
+    const body = await glyphs(page, stack, '0-255');
+    const r = await fetch(`${MAP_STANDIN_ORIGIN}/__glyphs/${encodeURIComponent(stack)}/0-255`, { method: 'PUT', body });
+    if (!r.ok) throw new Error(`the map stand-in's server did not keep the lettering: ${r.status}`);
+  }
+  lettered = true;
+}
+
+/** A range of lettering with no letters in it, for a range nobody drew. */
+export function emptyGlyphs(stack: string, range: string): Uint8Array {
+  const pbf = new Pbf();
+  pbf.writeMessage(1, (_: unknown, p: Pbf) => { p.writeStringField(1, stack); p.writeStringField(2, range); }, null);
+  return pbf.finish();
+}
+
 /**
- * Answer the maps from the made-up town (10 Dec 2026). The app (the journeys' own build) asks MAP_STANDIN_ORIGIN for the
- * tiles' description and the lettering from the page itself: answered here, through page.route, so the lettering can be
- * drawn in the same browser. The description names this journey's own tile address on the stand-in's server, where the
- * map engine's workers fetch the tiles directly, on every engine, and the server counts them for this journey alone.
- * Without this, the server refuses the description and the lettering: the map cannot be reached.
- * Register after standIn(), so it is matched first.
+ * The journey's map service (10 Dec 2026): a token of its own on the stand-in's server, which serves the description,
+ * the tiles and the lettering under it; the lettering is drawn first, in this browser. The page asks there only once the
+ * journey hands it the token (useMapStandIn), and asks nobody until then (the map cannot be reached). No route is made.
  */
 export async function mapStandIn(page: Page): Promise<MapLedger> {
-  const ledger: MapLedger = { token: randomUUID().slice(0, 12), glyphs: 0, described: 0, old: [] };
-  // The old map servers: any request the page makes, or a worker's request that the engine shows to Playwright, is noted
-  // (and refused), and fails the journey's own check. A worker's request that the engine does not show (Apple's) is
-  // covered by the check of the build itself (scripts/mapOrigin.mjs: OpenFreeMap's address and no other).
+  const ledger: MapLedger = { token: randomUUID().slice(0, 12), old: [], outside: [] };
   const OLD = ['tile', 'openstreetmap', 'org'].join('.');
-  page.on('request', (r) => { if (new URL(r.url()).hostname.endsWith(OLD)) ledger.old.push(r.url()); });
-  // A wait before each answer, as over a real connection (MAP_STANDIN_DELAY_MS; none unless asked for; the server waits too).
-  const delay = Number(process.env.MAP_STANDIN_DELAY_MS ?? 0);
-  const cors = { 'access-control-allow-origin': '*' };
-  await page.route(`${MAP_STANDIN_ORIGIN}/planet`, async (route: Route) => {
-    if (delay) await new Promise((r) => setTimeout(r, delay));
-    ledger.described++;
-    return route.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify({
-      tilejson: '3.0.0', name: 'Stand-in for OpenFreeMap', minzoom: 0, maxzoom: 14, bounds: [-180, -85, 180, 85],
-      attribution: '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank">&copy; OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>',
-      tiles: [`${MAP_STANDIN_ORIGIN}/planet/standin/${ledger.token}/{z}/{x}/{y}.pbf`],
-      vector_layers: ['transportation', 'transportation_name', 'building', 'landuse', 'landcover', 'park', 'water', 'waterway', 'water_name', 'poi', 'place'].map((id) => ({ id, fields: {} })),
-    }) });
+  page.on('request', (r) => {
+    const host = new URL(r.url()).hostname;
+    if (host.endsWith(OLD)) ledger.old.push(r.url());
+    if (/^https?:$/.test(new URL(r.url()).protocol) && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(host)) ledger.outside.push(r.url());
   });
-  await page.route(`${MAP_STANDIN_ORIGIN}/fonts/**`, async (route: Route) => {
-    if (delay) await new Promise((r) => setTimeout(r, delay));
-    const g = new URL(route.request().url()).pathname.match(/^\/fonts\/([^/]+)\/(\d+-\d+)\.pbf$/);
-    if (!g) return route.fulfill({ status: 404, headers: cors, body: '' });
-    ledger.glyphs++;
-    return route.fulfill({ status: 200, contentType: 'application/x-protobuf', headers: cors, body: await glyphs(page, decodeURIComponent(g[1]), g[2]) });
-  });
+  await letter(page);
   return ledger;
 }
 
-/** The map service goes away for this journey: the page's answers stop, and the server refuses its tiles. */
-export async function mapServiceGone(page: Page, ledger: MapLedger): Promise<void> {
-  await page.unroute(`${MAP_STANDIN_ORIGIN}/planet`);
-  await page.unroute(`${MAP_STANDIN_ORIGIN}/fonts/**`);
+/** From the page's next load on, its maps come from this journey's service on the stand-in's server. */
+export async function useMapStandIn(page: Page, ledger: MapLedger): Promise<void> {
+  await page.evaluate(([k, t]) => localStorage.setItem(k, t), [MAP_STANDIN_KEY, ledger.token] as const);
+}
+
+/** The map service goes away for this journey: the server refuses everything under its token. */
+export async function mapServiceGone(_page: Page, ledger: MapLedger): Promise<void> {
   await fetch(`${MAP_STANDIN_ORIGIN}/__gone/${ledger.token}`);
 }
 

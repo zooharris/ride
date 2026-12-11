@@ -399,7 +399,8 @@ struct WorkoutPage: View {
                 let ring = old ? Ink.grey : standingColor(w.standing, red: m.red)
                 let of = w.i.map { i in w.n.map { " · \(i + 1) OF \($0)" } ?? "" } ?? ""
                 // A turn close, or off the route: the turn band, as on board 12, then it clears (item 3 of 10 Dec).
-                if !old, m.frame?.off == true || m.frame?.tn?.near == true { TurnBand(dark: Color(hex: 0x14213a)).padding(.leading, 16 * k).padding(.top, 4 * k).clearOfClock() }
+                let band = !old && (m.frame?.off == true || m.frame?.tn?.near == true)
+                if band { TurnBand(dark: Color(hex: 0x14213a)).padding(.leading, 16 * k).padding(.top, 4 * k).clearOfClock() }
                 Caption(text: w.step.uppercased() + of, color: old ? Ink.grey : Ink.soft)
                 ZStack {
                     Circle().stroke(Ink.button, lineWidth: 16 * k)
@@ -410,7 +411,9 @@ struct WorkoutPage: View {
                         Text(w.held ? "PRESS LAP TO START" : "LEFT IN STEP").font(barlow(20, .semibold, k)).foregroundColor(Ink.soft)
                     }
                 }
-                .frame(width: 196 * k, height: 196 * k).padding(15 * k)
+                // A smaller ring while the turn band shows, so the word for the standing and the next step still fit
+                // above the screen's rounded foot on the smallest watch (11 Dec).
+                .frame(width: (band ? 140 : 176) * k, height: (band ? 140 : 176) * k).padding((band ? 6 : 10) * k)
                 HStack(alignment: .firstTextBaseline, spacing: 10 * k) {
                     Text(Words.whole(reading.value)).font(barlow(60, .bold, k)).foregroundColor(old ? .white : standingColor(w.standing, red: m.red))
                     Text(w.high > 0 ? "\(w.unit) · target \(Int(w.low))–\(Int(w.high))" : "\(w.unit) · ride by feel").font(barlow(24, .semibold, k)).foregroundColor(Ink.soft)
@@ -418,7 +421,7 @@ struct WorkoutPage: View {
                 // The color also said in a word, for every rider.
                 if let st = w.standing, !old { Text(st == "on" ? "ON TARGET" : st == "edge" ? "NEAR THE EDGE" : "OFF TARGET").font(barlow(17, .bold, k)).tracking(1.5 * k).foregroundColor(standingColor(st, red: m.red))
                     // Clear of the screen's rounded foot on the smallest watch (11 Dec).
-                    .padding(.bottom, 12 * k) }
+                    .padding(.bottom, w.next == nil || w.done ? 12 * k : 0) }
                 Spacer(minLength: 0)
                 if let n = w.next, !w.done {
                     let parts = n.components(separatedBy: " · ")
@@ -430,6 +433,7 @@ struct WorkoutPage: View {
                     .font(barlow(24, .semibold, k)).foregroundColor(old ? Ink.grey : .white)
                     .padding(.vertical, 10 * k).padding(.horizontal, 18 * k)
                     .background(RoundedRectangle(cornerRadius: 22 * k).fill(Color(hex: 0x14213a)))
+                    .padding(.horizontal, 10 * k).padding(.bottom, 8 * k)
                 }
             }
         }

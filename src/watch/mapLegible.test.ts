@@ -135,6 +135,6 @@ describe('Red night leaves nothing green, blue or grey-dark on the watch (11 Dec
     expect(rp).toMatch(/m\.red \? \.white : saved \? Color\(hex: 0x35d07f\)/);
   });
   it('keeps the workout page\'s word for the standing clear of the rounded foot', () => {
-    expect(swift('Watch/Pages.swift')).toMatch(/standingColor\(st, red: m\.red\)\)\s*\/\/ Clear of the screen's rounded foot[^\n]*\n\s*\.padding\(\.bottom, 12 \* k\)/);
+    expect(swift('Watch/Pages.swift')).toMatch(/standingColor\(st, red: m\.red\)\)\s*\/\/ Clear of the screen's rounded foot[^\n]*\n\s*\.padding\(\.bottom, w\.next == nil/);
   });
 });

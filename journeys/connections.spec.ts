@@ -40,7 +40,7 @@ test('the hub: from Settings, every section in order, each row explained in plac
   const order = await page.locator('.cx-sec h2').allInnerTexts();
   expect(order).toEqual(['Bring your training in', 'Send your training out', 'Keep your devices in step', 'Your coach']);
   // Only what applies here: no Garmin key in a browser, no Cockpit when none has joined, nothing "coming soon".
-  await expect(page.locator('.cx-row-name', { hasText: /^Garmin/ })).toHaveCount(0);
+  await expect(page.locator('.cx-row', { hasText: /^Garmin/ })).toContainText('Used in the Mac, iPhone and iPad apps');
   await expect(main).not.toContainText('Antogo Cockpit');
   await expect(main).not.toContainText(/coming soon|Wahoo connection/i);
   await expect(main).toContainText('All 7 readings are on Automatic.');

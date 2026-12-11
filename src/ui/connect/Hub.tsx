@@ -44,12 +44,13 @@ function HubBody({ s }: { s: HubState }) {
   return (
     <>
       <Section n={1} id="cx-in" title="Bring your training in" caption="Four ways. Use one, several, or none.">
-        {s.garminHere && (
+        {/* Listed everywhere (11 Dec 2026, Todd): in a browser, where Garmin gives no answer, the row says where it is used, as Apple Health's does on a Mac. */}
+        {(
           <Row icon="maker" name="Garmin" href={`${HUB}/garmin`}
             what={<><span class="long">Rides, sleep and recovery, fetched straight from Garmin with your own key. The most complete copy.</span><span class="short">Straight from Garmin, with your key</span></>}
-            explain="Garmin lets every account holder make a personal key for their own data. With it, Antogo fetches your rides and your sleep and recovery readings straight from Garmin: the most complete copy there is. The key stays on this device."
-            state={state(s.garminKey && s.garminOn, 'Connected', s.garminKey ? 'Key saved, not fetching' : 'Not connected')}
-            action={go(`${HUB}/garmin`, s.garminKey ? 'Manage' : 'Connect')} />
+            explain={s.garminHere ? 'Garmin lets every account holder make a personal key for their own data. With it, Antogo fetches your rides and your sleep and recovery readings straight from Garmin: the most complete copy there is. The key stays on this device.' : 'Garmin lets every account holder make a personal key for their own data. With it, Antogo fetches your rides and your sleep and recovery readings straight from Garmin: the most complete copy there is. Garmin does not answer a web browser, so the key is used in the Antogo app for the Mac, iPhone or iPad. What the app fetches there reaches this browser through your folder.'}
+            state={s.garminHere ? state(s.garminKey && s.garminOn, 'Connected', s.garminKey ? 'Key saved, not fetching' : 'Not connected') : state(false, '', 'Used in the Mac, iPhone and iPad apps')}
+            action={go(`${HUB}/garmin`, !s.garminHere ? 'How it works' : s.garminKey ? 'Manage' : 'Connect')} />
         )}
         <Row icon="heart" name="Apple Health" href={`${HUB}/apple-health`}
           what={<><span class="long">What your Apple Watch and other apps have saved {s.healthHere ? `on ${thisDevice()}` : 'on your iPhone'}.</span><span class="short">From your Apple Watch and other apps</span></>}

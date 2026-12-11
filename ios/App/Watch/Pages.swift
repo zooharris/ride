@@ -52,14 +52,14 @@ struct SplashView: View {
                 Color.black
                 RoundedRectangle(cornerRadius: 94 * k, style: .continuous)
                     .trim(from: 0, to: drawn)
-                    .stroke(AngularGradient(colors: Self.ring, center: .center, angle: .degrees(200 - 90)), style: StrokeStyle(lineWidth: 10 * k, lineCap: .round))
+                    .stroke(AngularGradient(colors: m.red ? [.white, .white] : Self.ring, center: .center, angle: .degrees(200 - 90)), style: StrokeStyle(lineWidth: 10 * k, lineCap: .round))
                     .padding(4 * k)
                 RoundedRectangle(cornerRadius: 84 * k, style: .continuous)
                     .strokeBorder(Ink.orange.opacity(0.35), lineWidth: 18 * k).blur(radius: 14 * k).padding(9 * k).opacity(Double(drawn))
                 RoadLine().stroke(Ink.button, style: StrokeStyle(lineWidth: 20 * k, lineCap: .round))
                 RoadLine().stroke(Ink.orange, style: StrokeStyle(lineWidth: 5 * k, lineCap: .round, dash: [26 * k, 18 * k]))
                 VStack(spacing: 10 * k) {
-                    Image("Logo").resizable().scaledToFit().frame(width: 280 * k)
+                    LogoImage(name: "Logo").frame(width: 280 * k)
                     Text("COCKPIT").font(barlow(30, .bold, k)).tracking(12 * k).foregroundColor(Ink.orange)
                     Text("Elevate your ride").font(barlow(23, .semibold, k)).foregroundColor(.white).padding(.top, 6 * k)
                 }
@@ -87,13 +87,24 @@ struct RoadLine: Shape {
 }
 
 /// The wordmark with COCKPIT beside it (boards 1, 6 and 7), from the real logo file.
+/// The Antogo mark or wordmark: in its colors, or in Red night drawn in one color, which the filter turns red (its blue
+/// and cyan would come out nearly black).
+struct LogoImage: View {
+    @EnvironmentObject var m: RideModel
+    var name: String
+    var body: some View {
+        if m.red { Image(name).renderingMode(.template).resizable().scaledToFit().foregroundColor(.white) }
+        else { Image(name).resizable().scaledToFit() }
+    }
+}
+
 struct Wordmark: View {
     @Environment(\.k) var k
     var size: CGFloat = 30
     var cockpit = true
     var body: some View {
         HStack(alignment: .center, spacing: 8 * k) {
-            Image("Logo").resizable().scaledToFit().frame(height: size * k)
+            LogoImage(name: "Logo").frame(height: size * k)
             if cockpit { Text("COCKPIT").font(barlow(17 * size / 30, .bold, k)).tracking(3 * k).foregroundColor(Ink.orange) }
         }
     }
@@ -201,8 +212,8 @@ struct ReadyView: View {
             // the watch's own clock at the top right; where the wordmark would not fit beside it, the mark alone.
             // COCKPIT moves to the line below, beside the profile's name.
             ViewThatFits(in: .horizontal) {
-                Image("Logo").resizable().scaledToFit().frame(height: 30 * k)
-                Image("Mark").resizable().scaledToFit().frame(height: 30 * k)
+                LogoImage(name: "Logo").frame(height: 30 * k)
+                LogoImage(name: "Mark").frame(height: 30 * k)
             }
             .frame(width: 396 * k * (1 - MapLogic.clockShare) - 30 * k - 10 * k, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -245,6 +256,7 @@ struct ReadyView: View {
 
 /// A workout's shape (board 1): a bar for each part, as wide as its time and as tall as its effort, in the zone colors.
 struct WorkoutShape: View {
+    @EnvironmentObject var m: RideModel
     var shape: [[Double]]
     var body: some View {
         GeometryReader { g in
@@ -252,7 +264,7 @@ struct WorkoutShape: View {
             HStack(alignment: .bottom, spacing: 3) {
                 ForEach(Array(shape.enumerated()), id: \.offset) { _, bar in
                     let level = bar.count > 1 ? bar[1] : 0
-                    RoundedRectangle(cornerRadius: 3).fill(Self.color(level))
+                    RoundedRectangle(cornerRadius: 3).fill(m.red ? Color.white.opacity(0.5 + min(0.5, level * 0.4)) : Self.color(level))
                         .frame(width: max(2, (g.size.width - CGFloat(shape.count) * 3) * (bar.first ?? 0)), height: max(4, g.size.height * level / top))
                 }
             }
@@ -360,7 +372,10 @@ struct WaitingView: View {
 
 // MARK: - Board 3: the workout step
 
-private func standingColor(_ s: String?) -> Color {
+private func standingColor(_ s: String?, red: Bool = false) -> Color {
+    // In Red night every standing is drawn white, which the red filter turns bright red: green, amber and pink would
+    // come out dark. The standing is still told by its word and the ring's style (11 Dec).
+    if red { return .white }
     switch s { case "on": return Ink.good; case "edge": return Ink.amber; case "off": return Ink.bad; default: return .white }
 }
 
@@ -376,7 +391,7 @@ struct WorkoutPage: View {
                 let old = m.screensAsleep
                 let reading = w.unit == "bpm" ? m.heartRate : m.power
                 let share = (w.dur ?? 0) > 0 ? max(0, min(1, w.left / w.dur!)) : 0
-                let ring = old ? Ink.grey : standingColor(w.standing)
+                let ring = old ? Ink.grey : standingColor(w.standing, red: m.red)
                 let of = w.i.map { i in w.n.map { " · \(i + 1) OF \($0)" } ?? "" } ?? ""
                 // A turn close, or off the route: the turn band, as on board 12, then it clears (item 3 of 10 Dec).
                 if !old, m.frame?.off == true || m.frame?.tn?.near == true { TurnBand(dark: Color(hex: 0x14213a)).padding(.leading, 16 * k).padding(.top, 4 * k).clearOfClock() }
@@ -392,11 +407,13 @@ struct WorkoutPage: View {
                 }
                 .frame(width: 196 * k, height: 196 * k).padding(15 * k)
                 HStack(alignment: .firstTextBaseline, spacing: 10 * k) {
-                    Text(Words.whole(reading.value)).font(barlow(60, .bold, k)).foregroundColor(old ? .white : standingColor(w.standing))
+                    Text(Words.whole(reading.value)).font(barlow(60, .bold, k)).foregroundColor(old ? .white : standingColor(w.standing, red: m.red))
                     Text(w.high > 0 ? "\(w.unit) · target \(Int(w.low))–\(Int(w.high))" : "\(w.unit) · ride by feel").font(barlow(24, .semibold, k)).foregroundColor(Ink.soft)
                 }
                 // The color also said in a word, for every rider.
-                if let st = w.standing, !old { Text(st == "on" ? "ON TARGET" : st == "edge" ? "NEAR THE EDGE" : "OFF TARGET").font(barlow(17, .bold, k)).tracking(1.5 * k).foregroundColor(standingColor(st)) }
+                if let st = w.standing, !old { Text(st == "on" ? "ON TARGET" : st == "edge" ? "NEAR THE EDGE" : "OFF TARGET").font(barlow(17, .bold, k)).tracking(1.5 * k).foregroundColor(standingColor(st, red: m.red))
+                    // Clear of the screen's rounded foot on the smallest watch (11 Dec).
+                    .padding(.bottom, 12 * k) }
                 Spacer(minLength: 0)
                 if let n = w.next, !w.done {
                     let parts = n.components(separatedBy: " · ")
@@ -789,8 +806,8 @@ struct WristDownView: View {
                 Text(Words.clock(w.left)).font(barlow(120, .semibold, k)).lineLimit(1).minimumScaleFactor(0.6)
                 Text(Self.against(reading, w)).font(barlow(24, .bold, k)).tracking(1 * k)
                     .padding(.vertical, 4 * k).padding(.horizontal, 16 * k)
-                    .overlay(RoundedRectangle(cornerRadius: 16 * k).strokeBorder(standingColor(w.standing).opacity(0.6), lineWidth: 2 * k))
-                    .foregroundColor(standingColor(w.standing).opacity(0.85))
+                    .overlay(RoundedRectangle(cornerRadius: 16 * k).strokeBorder(standingColor(w.standing, red: m.red).opacity(0.6), lineWidth: 2 * k))
+                    .foregroundColor(standingColor(w.standing, red: m.red).opacity(0.85))
                 Spacer(minLength: 0)
             }
         }

@@ -123,3 +123,18 @@ describe('the workout page\'s turn band', () => {
     expect(band).toMatch(/ViewThatFits\(in: \.horizontal\)[\s\S]*MapLogic\.abbreviate\(t\.words[\s\S]*MapLogic\.abbreviate\(t\.road/);
   });
 });
+
+describe('Red night leaves nothing green, blue or grey-dark on the watch (11 Dec)', () => {
+  it('draws the workout standing, the workout shape, the splash ring, the logos and Ride saved in white, which the filter makes red', () => {
+    const pages = swift('Watch/Pages.swift'), rp = swift('Watch/RidePages.swift');
+    expect(pages).toMatch(/standingColor\(_ s: String\?, red: Bool = false\) -> Color \{[\s\S]*?if red \{ return \.white \}/);
+    expect(pages.match(/standingColor\([^)]*\)/g)!.filter((c) => !c.includes('red:') && !c.includes('_ s'))).toEqual([]);
+    expect(pages).toMatch(/m\.red \? Color\.white\.opacity/);
+    expect(pages).toMatch(/colors: m\.red \? \[\.white, \.white\] : Self\.ring/);
+    expect(pages).not.toMatch(/Image\("Logo"\)\.resizable/);
+    expect(rp).toMatch(/m\.red \? \.white : saved \? Color\(hex: 0x35d07f\)/);
+  });
+  it('keeps the workout page\'s word for the standing clear of the rounded foot', () => {
+    expect(swift('Watch/Pages.swift')).toMatch(/standingColor\(st, red: m\.red\)\)\s*\/\/ Clear of the screen's rounded foot[^\n]*\n\s*\.padding\(\.bottom, 12 \* k\)/);
+  });
+});

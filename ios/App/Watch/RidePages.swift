@@ -588,7 +588,7 @@ struct SummaryView: View {
     var end: Frame.End
     var body: some View {
         let saved = end.how == "saved"
-        Board(edge: saved ? Color(hex: 0x35d07f) : Ink.rim) { Inner(end: end) }
+        Board(edge: saved ? (m.red ? Ink.redEdge : Color(hex: 0x35d07f)) : Ink.rim) { Inner(end: end) }
     }
     private struct Inner: View {
         @EnvironmentObject var m: RideModel
@@ -599,10 +599,10 @@ struct SummaryView: View {
             HStack(spacing: 10 * k) {
                 if saved {
                     Path { p in p.move(to: CGPoint(x: 3 * k, y: 12 * k)); p.addLine(to: CGPoint(x: 11 * k, y: 20 * k)); p.addLine(to: CGPoint(x: 27 * k, y: 4 * k)) }
-                        .stroke(Color(hex: 0x35d07f), style: StrokeStyle(lineWidth: 5 * k, lineCap: .round, lineJoin: .round)).frame(width: 30 * k, height: 24 * k)
+                        .stroke(m.red ? Color.white : Color(hex: 0x35d07f), style: StrokeStyle(lineWidth: 5 * k, lineCap: .round, lineJoin: .round)).frame(width: 30 * k, height: 24 * k)
                 }
                 Text(saved ? "RIDE SAVED" : end.how == "practice" ? "SIMULATED RIDE" : "RIDE DISCARDED").font(barlow(28, .bold, k)).tracking(3 * k)
-                    .foregroundColor(saved ? Color(hex: 0x35d07f) : Ink.amber).lineLimit(1).minimumScaleFactor(0.8)
+                    .foregroundColor(m.red ? .white : saved ? Color(hex: 0x35d07f) : Ink.amber).lineLimit(1).minimumScaleFactor(0.8)
             }.clearOfClock(center: true).padding(.top, 4 * k)
             Text(Words.clock(end.rt)).font(barlow(84, .bold, k)).lineLimit(1).minimumScaleFactor(0.6)
             let cells = Self.cells(end)

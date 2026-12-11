@@ -115,7 +115,7 @@ struct CheckView: View {
                     ForEach(ButtonCheck.Item.allCases) { item in
                         Button { check.current = item } label: {
                             HStack(spacing: 10 * k) {
-                                Circle().fill((check.log[item]?.isEmpty == false) ? Ink.good : Color.clear)
+                                Circle().fill((check.log[item]?.isEmpty == false) ? (RideModel.shared.red ? Color.white : Ink.good) : Color.clear)
                                     .overlay(Circle().strokeBorder(Ink.soft, lineWidth: 2 * k)).frame(width: 18 * k, height: 18 * k)
                                 Text("\(item.rawValue). \(item.title)").font(barlow(19, .bold, k)).foregroundColor(item == check.current ? Ink.orange : .white)
                                     .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)

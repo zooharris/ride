@@ -320,9 +320,9 @@ enum MapNames {
     /// Which roads: close up, the streets the route is about to cross or meet and whatever else fits; in the middle,
     /// main and connecting roads round the rider and side streets near the rider or the route; zoomed out, main roads
     /// and the larger parks and lakes only. In order: streets ahead on the route, main roads, connecting roads, side
-    /// streets nearest the rider. `advance` gives each letter's width (points) at a size and weight.
-    static func place(roads: [Road], areas: [Area], scene sc: Scene, advance: (String, CGFloat, Bool) -> CGFloat,
-                      areaWidth: (String, CGFloat) -> CGFloat) -> [Placed] {
+    /// streets nearest the rider. `advances` gives the width each letter of a name takes (points) at a size and
+    /// weight, as set in the whole name (kerning included).
+    static func place(roads: [Road], areas: [Area], scene sc: Scene, advances: (String, CGFloat, Bool) -> [CGFloat]) -> [Placed] {
         let W = sc.size.width, H = sc.size.height
         func p(_ v: CGFloat) -> CGFloat { px(v, width: W) }
         var taken: [(CGPoint, CGFloat)] = []
@@ -340,7 +340,8 @@ enum MapNames {
 
         func along(_ text: String, _ pts: [CGPoint], _ size: CGFloat, _ bold: Bool, prefer: CGFloat, offset: CGFloat) -> [Glyph]? {
             let chars = text.map { String($0) }
-            let adv = chars.map { advance($0, size, bold) }
+            let adv = advances(text, size, bold)
+            guard adv.count == chars.count else { return nil }
             let total = adv.reduce(0, +)
             let cu = cumulative(pts)
             guard let len = cu.last, len >= total * 1.12, pts.count > 1 else { return nil }
@@ -416,10 +417,10 @@ enum MapNames {
                 if sc.zoom == .far && kind > 0 { done.insert(name); continue }
                 // A long name on a small watch: a little smaller type (to eight tenths) rather than none.
                 sizes: for f: CGFloat in [1, 0.9, 0.8] {
-                    let size = p(textPx(.rider)) * f, w = name.map { advance(String($0), size, true) }.reduce(0, +)
+                    let size = p(textPx(.rider)) * f, adv = advances(name, size, true), w = adv.reduce(0, +)
                     for tx in [sc.pointer.x + p(30), sc.pointer.x - p(30) - w] where tx >= p(10) && tx + w <= W - p(10) {
                         var x = tx, glyphs: [Glyph] = []
-                        for ch in name.map({ String($0) }) { let a = advance(ch, size, true); glyphs.append(Glyph(ch: ch, at: CGPoint(x: x + a / 2, y: sc.pointer.y), angle: 0)); x += a }
+                        for (ch, a) in zip(name.map({ String($0) }), adv) { glyphs.append(Glyph(ch: ch, at: CGPoint(x: x + a / 2, y: sc.pointer.y), angle: 0)); x += a }
                         out.append(Placed(name: name, style: .rider, size: size, bold: true, glyphs: glyphs, level: true))
                         for q in 0...8 { taken.append((CGPoint(x: tx + CGFloat(q) * w / 8, y: sc.pointer.y), size * 0.5)) }
                         done.insert(name)
@@ -447,11 +448,11 @@ enum MapNames {
         // The larger parks and lakes, level at their middles, zoomed out and in the middle.
         if sc.zoom != .near {
             for a in areas where !done.contains(a.name) {
-                let size = p(textPx(.park)), w = areaWidth(a.name, size)
+                let size = p(textPx(.park)), adv = advances(a.name, size, false), w = adv.reduce(0, +)
                 let xs = (0...6).map { a.at.x - w / 2 + CGFloat($0) * w / 6 }
                 if xs.contains(where: { blocked($0, a.at.y, p(13)) }) { continue }
                 var x = a.at.x - w / 2, glyphs: [Glyph] = []
-                for ch in a.name.map({ String($0) }) { let ad = advance(ch, size, false); glyphs.append(Glyph(ch: ch, at: CGPoint(x: x + ad / 2, y: a.at.y), angle: 0)); x += ad }
+                for (ch, ad) in zip(a.name.map({ String($0) }), adv) { glyphs.append(Glyph(ch: ch, at: CGPoint(x: x + ad / 2, y: a.at.y), angle: 0)); x += ad }
                 out.append(Placed(name: a.name, style: a.kind == 1 ? .water : .park, size: size, bold: false, glyphs: glyphs, level: true))
                 for q in xs { taken.append((CGPoint(x: q, y: a.at.y), p(13))) }
                 done.insert(a.name)

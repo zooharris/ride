@@ -128,15 +128,15 @@ let up = (0..<30).map { CGPoint(x: 102.5, y: 300 - CGFloat($0) * 12) }
 let crossing = (0..<30).map { CGPoint(x: -20 + CGFloat($0) * 9, y: 90) }
 let sc = MapNames.Scene(size: scr, zoom: .middle, pointer: ptr, blocks: [CGRect(x: 0, y: 0, width: 205, height: 42)], routeAhead: [], ridden: [],
                         turnRoad: nil, roadWidth: [0: 6.9, 1: 2.6, 2: 1.1])
-let adv: (String, CGFloat, Bool) -> CGFloat = { _, s, _ in s * 0.5 }
+let adv: (String, CGFloat, Bool) -> [CGFloat] = { t, s, _ in t.map { _ in s * 0.5 } }
 let names = MapNames.place(roads: [.init(kind: 1, name: "S Lakes Dr", pts: up), .init(kind: 0, name: "Sunrise Valley Dr", pts: crossing)], areas: [], scene: sc,
-                           advance: adv, areaWidth: { n, s in CGFloat(n.count) * s * 0.5 })
+                           advances: adv)
 check(names.contains { $0.name == "S Lakes Dr" && $0.level && $0.glyphs.first!.at.x > ptr.x }, "the rider's street level, right of the pointer")
 check(names.contains { $0.name == "Sunrise Valley Dr" && !$0.level }, "a crossing road named along its line")
 for n in names { for g in n.glyphs { check(g.at.y > 42, "\(n.name) clear of the banner") } }
 let far = MapNames.place(roads: [.init(kind: 1, name: "S Lakes Dr", pts: up), .init(kind: 2, name: "Side Ct", pts: crossing)], areas: [],
                          scene: MapNames.Scene(size: scr, zoom: .far, pointer: ptr, blocks: [], routeAhead: [], ridden: [], turnRoad: nil, roadWidth: [:]),
-                         advance: adv, areaWidth: { _, _ in 0 })
+                         advances: adv)
 check(far.isEmpty, "zoomed out, only main roads are named")
 
 print("map tests: \(passed) passed, \(failed) failed")

@@ -612,16 +612,26 @@ struct MapDrawing: View {
             let named = m.namedJoined.map { MapNames.Road(kind: $0.kind, name: MapLogic.abbreviate($0.name), pts: $0.pts.map(pt)) }
             let areas = roads.an.filter { $0.at.count == 2 }.map { MapNames.Area(kind: $0.kind, name: $0.name, at: pt($0.at)) }
             func font(_ size: CGFloat, _ bold: Bool) -> Font { .custom(bold ? "BarlowSemiCondensed-SemiBold" : "BarlowSemiCondensed-Medium", fixedSize: size) }
-            var widthsOf: [String: CGFloat] = [:]
-            func advance(_ ch: String, _ size: CGFloat, _ bold: Bool) -> CGFloat {
-                let key = "\(bold ? 1 : 0)|\(Int(size * 10))|\(ch)"
+            // Each letter's width as set in the whole name: the widths of the name's beginnings, one letter longer each
+            // time, less the one before (kerning kept; a single letter measured alone comes out wider than it sets).
+            var widthsOf: [String: [CGFloat]] = [:]
+            func advances(_ text: String, _ size: CGFloat, _ bold: Bool) -> [CGFloat] {
+                let key = "\(bold ? 1 : 0)|\(Int(size * 10))|\(text)"
                 if let w = widthsOf[key] { return w }
-                let w = ctx.resolve(Text(ch).font(font(size, bold))).measure(in: CGSize(width: 400, height: 100)).width
-                widthsOf[key] = w
-                return w
+                func width(_ t: String) -> CGFloat { ctx.resolve(Text(t).font(font(size, bold))).measure(in: CGSize(width: 1000, height: 100)).width }
+                // A space at the end of a beginning may not be measured, so it is measured between two letters.
+                let space = max(0, width("n n") - width("nn"))
+                var out: [CGFloat] = [], last: CGFloat = 0, prefix = ""
+                for ch in text {
+                    prefix.append(ch)
+                    if ch == " " { out.append(space); last += space; continue }
+                    let w = width(prefix)
+                    out.append(max(0, w - last)); last = w
+                }
+                widthsOf[key] = out
+                return out
             }
-            let placed = MapNames.place(roads: named, areas: areas, scene: scene, advance: advance,
-                                        areaWidth: { name, size in name.map { advance(String($0), size, false) }.reduce(0, +) })
+            let placed = MapNames.place(roads: named, areas: areas, scene: scene, advances: advances)
             // Each name with a thin edge of the ground color; on a pale main road (Night, Black, Red night) dark letters
             // edged with the road's own color, so the name reads as printed on the road. All edges first, then letters.
             let dark = lay.look != "day"

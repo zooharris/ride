@@ -1,31 +1,29 @@
-# The map pictures for the banner and street names (brief of 11 Dec, afternoon): a named main street, a side street and
-# a dense neighborhood, zoomed out, middle and close up, without a route and with one; Red night in the middle view;
-# off route and back to start.
-map-main-far:day,night,black
-map-main-middle:day,night,black,red
-map-main-near:day,night,black
-map-main-far-route:day,night,black
-map-main-middle-route:day,night,black,red
-map-main-near-route:day,night,black
-map-side-far:day,night,black
-map-side-middle:day,night,black,red
-map-side-near:day,night,black
-map-side-far-route:day,night,black
-map-side-middle-route:day,night,black,red
-map-side-near-route:day,night,black
-map-hood-far:day,night,black
-map-hood-middle:day,night,black,red
-map-hood-near:day,night,black
-map-hood-far-route:day,night,black
-map-hood-middle-route:day,night,black,red
-map-hood-near-route:day,night,black
+# The map pictures for the banner and street names (brief of 11 Dec, afternoon): on a named main street (South Lakes
+# Drive; and Soapstone Drive near a junction), on a side street and in a dense neighborhood; zoomed out, middle and close
+# up; without a route and with one; Day, Night and Black, Red night in the middle view; off route and back to start.
 map-soap-far:day,night,black
 map-soap-middle:day,night,black,red
-map-soap-near:day
-map-soap-far-route:day,black
+map-soap-near:day,night,black
+map-soap-far-route:day,night,black
 map-soap-middle-route:day,night,black,red
-map-soap-near-route:day,black
-map-off:day,black
+map-soap-near-route:day,night,black
+map-main-far:day
+map-main-middle:day,night,black,red
+map-main-near:day,night,black
+map-main-far-route:day
+map-main-middle-route:day,night,black,red
+map-main-near-route:day,black
+map-side-far:day
+map-side-middle:day,night,black
+map-side-near:day,night,black
+map-side-middle-route:day,night,black,red
+map-side-near-route:day,black
+map-hood-far:day
+map-hood-middle:day,night,black
+map-hood-near:day,night,black
+map-hood-middle-route:day,night,black,red
+map-hood-near-route:day,night,black
+map-off:day,black,red
 map-back:day,black
 map-middle:day,black
 map-noroute:day,black

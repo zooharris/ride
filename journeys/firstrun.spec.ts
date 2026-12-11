@@ -116,7 +116,7 @@ test('a rider with nothing connected: a plan, Settings that say what is true for
   await expect(page.locator('main')).not.toContainText('Connect Intervals.icu');
   await makePlan(page);
   const here = await standing(page);
-  await expect(here).toContainText('Move data between devices with the backup file');
+  await expect(here).toContainText('Move data between devices with a backup file');
   await expect(page.getByRole('button', { name: 'Sync now' })).toHaveCount(0);
   await looksRight(s, info, 'Your devices, nothing connected');
   await go(page, '#/settings');
@@ -212,6 +212,7 @@ test('"keep this device separate": set up afresh, the saved copy untouched; turn
 
 test('"restore from a file I choose instead", when a saved copy was found', async ({ page, browser }, info) => {
   const a = await firstDevice(page);
+  await backupFold(page);
   const [backup] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Back up everything' }).click()]);
   const p2 = await otherDevice(browser, info);
   const b = await open(p2, 'power', a.ledger);

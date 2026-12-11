@@ -90,12 +90,12 @@ function HubBody({ s }: { s: HubState }) {
         <Row icon="folder" name={folderOn ? folderName : 'A shared folder'} href={`${HUB}/folder`} last
           what={folderOn ? <>{cap(devicesWords(s.folder.devices ?? []))}.{s.folder.last ? ` Last combined ${ago(s.folder.last)}.` : ''}</> : <><span class="long">Choose the same folder on each of your devices, and they keep each other up to date.</span><span class="short">Not set up</span></>}
           explain="Pick one folder in cloud storage you already have, such as iCloud Drive or Dropbox, and choose the same folder on each device. Your plan, calendar, settings, rides and readings then reach all of them. Nothing goes through Antogo, the company."
-          state={state(folderOn && !s.folder.fault, 'In step', s.via === 'note' ? 'Through Intervals.icu' : 'Not set up', 'on')} action={go(`${HUB}/folder`, folderOn ? 'Manage' : 'Set up')} />
+          state={state(folderOn && !s.folder.fault, 'In step', s.via === 'note' && s.intervals ? 'Through Intervals.icu' : 'Not set up', 'on')} action={go(`${HUB}/folder`, folderOn ? 'Manage' : 'Set up')} />
       </Section>
 
       <Section n={4} id="cx-coach" title="Your coach" caption="Optional. Bring a key from the AI provider you choose. Everything else in Antogo works in full without one.">
         <Row icon="coach" name={s.coachKey ? s.providerName : 'An AI coach'} href={`${HUB}/coach`} last
-          what={s.coachKey ? <>Advises from your training.{(s.healthArrived || s.healthRead) ? <> Apple Health readings: {s.answer?.answer === 'yes' && s.answer.provider === s.provider ? 'shared with your coach.' : 'not shared.'}</> : null}</> : 'Not set up. Antogo works in full without one.'}
+          what={s.coachKey ? <>Advises from your training.{(s.healthArrived || s.healthRead) ? <> Apple Health readings: {s.answer?.answer === 'yes' && s.answer.provider === s.provider ? 'shared with your coach.' : 'not shared.'}</> : null}</> : <><span class="long">Not set up. Antogo works in full without one.</span><span class="short">Not set up</span></>}
           explain="With a key from Anthropic, OpenAI or Google, a coach reads your training and advises you each day. Your data goes from your device straight to that provider, under your own account. The key stays on this device."
           state={state(s.coachKey, 'Key saved', 'No key')} action={go(`${HUB}/coach`, s.coachKey ? 'Manage' : 'Set up')} />
       </Section>

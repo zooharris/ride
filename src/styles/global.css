@@ -3220,3 +3220,5 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
 .ob-start > header { display: flex; flex-direction: column; gap: 8px; }
 .ob-h1 { margin: 0; font-size: 30px; font-weight: 700; line-height: 1.12; letter-spacing: -0.02em; }
 .ob-go { min-height: 48px; font-size: 16px; }
+@media (max-width: 560px) { .cx-crumbs { display: none; } .cx-lead { font-size: 15px; } }
+.cx-sheet h1:focus { outline: none; }

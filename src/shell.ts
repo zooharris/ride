@@ -1,3 +1,4 @@
+import type { HealthAllowed, HealthPort, HealthReadReply, HealthStanding, HealthWorkoutDetail } from './health';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import type { SavedGarminKey } from './sync/garminPersonal';
 import { chooserBus } from './player/ble/chooserBus';
@@ -50,6 +51,8 @@ interface AppSide {
   bluetoothStanding?(): Promise<BluetoothStanding>;
   /** iPhone and iPad: keep the screen on (a ride in progress), or let it dim again. */
   keepAwake?(on: boolean): Promise<void>;
+  /** iPhone and iPad: Apple Health (11 Dec 2026), reading and saving, each only once the rider turns it on. */
+  health?: HealthPort;
   /**
    * The folder that keeps the rider's devices in step (2 Dec 2026), on the Mac and on iPhone and iPad: chosen in the
    * system's own window, held from then on, and reached only by paths inside it. A fault comes back with its kind.
@@ -105,6 +108,13 @@ interface NativePlugin extends NativeBluetooth {
   folderWrite(o: { path: string; text: string; slot?: string }): Promise<void>;
   folderReadBytes(o: { path: string; slot?: string }): Promise<{ found: boolean; text?: string }>;
   folderWriteBytes(o: { path: string; text: string; slot?: string }): Promise<void>;
+  /** Apple Health (11 Dec 2026): see HealthPort in src/health.ts. A copy of the app's own side without them refuses the call. */
+  healthState(): Promise<HealthStanding>;
+  healthAllowRead(): Promise<{ asked: boolean; available?: boolean }>;
+  healthRead(o: { from: number; to: number }): Promise<HealthReadReply>;
+  healthWorkout(o: { uuid: string }): Promise<HealthWorkoutDetail>;
+  healthAllowSave(): Promise<{ allowed: HealthAllowed }>;
+  healthSave(o: { ride: string }): Promise<{ saved: boolean; already?: boolean; uuid?: string; why?: string }>;
 }
 
 const b64 = (bytes: Uint8Array): string => {
@@ -178,6 +188,15 @@ function iOS(): AppSide | null {
         return { ok: false, kind: err.code ?? 'unreachable', message: err.message ?? 'The folder could not be reached.' };
       }
     }) as AppSide['folder'],
+    // Apple Health (11 Dec 2026): the plugin's own calls, as they are. Apple's prompts appear only from the two "allow" calls.
+    health: {
+      healthState: () => plugin.healthState(),
+      healthAllowRead: () => plugin.healthAllowRead(),
+      healthRead: (o) => plugin.healthRead(o),
+      healthWorkout: (o) => plugin.healthWorkout(o),
+      healthAllowSave: () => plugin.healthAllowSave(),
+      healthSave: (o) => plugin.healthSave(o),
+    },
     bluetoothStanding: async () => {
       const { allowed } = await plugin.btAllowed();
       if (allowed === 'notAsked') return 'notAsked';
@@ -334,6 +353,9 @@ export const appRideKeeper = {
 
 /** iPhone and iPad: how Bluetooth stands for Antogo, without asking the rider; null elsewhere (a browser and the Mac app answer for themselves). */
 export const appBluetoothStanding = async (): Promise<BluetoothStanding | null> => (await side()?.bluetoothStanding?.().catch(() => null)) ?? null;
+
+/** iPhone and iPad: Apple Health's port (11 Dec 2026); undefined in a browser and in the Mac app. */
+export const appHealth = (): HealthPort | undefined => side()?.health;
 
 /** iPhone and iPad: keep the screen on during a ride, and let it dim again after. Nothing to do elsewhere (the page asks the browser itself). */
 export const appKeepAwake = (on: boolean): void => { void side()?.keepAwake?.(on).catch(() => undefined); };

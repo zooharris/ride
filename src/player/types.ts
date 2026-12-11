@@ -86,4 +86,8 @@ export interface Recording {
   strapLog?: string;
   /** A fitness test's results, and what the rider did with each suggestion. */
   test?: import('./tests').TestResult;
+  /** A simulated trainer or sensor was used (11 Dec 2026): never saved to Apple Health. */
+  simulated?: boolean;
+  /** How it stands with Apple Health (11 Dec 2026): in Health, or not added and why. This device only. */
+  health?: { ok: boolean; at: number; why?: string };
 }

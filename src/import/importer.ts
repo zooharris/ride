@@ -240,7 +240,7 @@ export async function playerMadeIds(): Promise<Set<string>> {
  * here the duplicate rule looks at those too. Without that, a ride ridden in the player on one device arrived on the
  * others as a second activity.
  */
-export async function addActivity(parsed: ParsedActivity, bytes: Uint8Array, p: Profile | undefined, opts: { defer?: boolean; own?: string; fromFolder?: boolean } = {}): Promise<Ride | 'already'> {
+export async function addActivity(parsed: ParsedActivity, bytes: Uint8Array, p: Profile | undefined, opts: { defer?: boolean; own?: string; fromFolder?: boolean; /** Made from an Apple Health workout (11 Dec 2026). */ fromHealth?: boolean } = {}): Promise<Ride | 'already'> {
   const ride = opts.own ? { ...rideFromParsed(parsed), id: opts.own } : rideFromParsed(parsed);
   const day = ride.date;
   // An activity the rider deleted is not taken in again from the folder; added again by hand, the deletion is taken back.
@@ -252,6 +252,21 @@ export async function addActivity(parsed: ParsedActivity, bytes: Uint8Array, p: 
   const file = (id: string, date: string): KeptFile => ({ id, date, status: 'kept', bytes, size: bytes.byteLength, at: new Date().toISOString() });
   if (same) {
     const kept = await db.files.get(same.id);
+    // One ride, one record, the fuller copy kept (11 Dec 2026): an activity read from Apple Health gives way to the
+    // device's own file of the same ride, which records more. It keeps its id, so the calendar and edits stay with it.
+    if (same.health && !opts.fromHealth) {
+      await db.files.put(file(same.id, same.date));
+      await Promise.all([db.own.delete(same.id), db.powerCurves.delete(same.id), db.streams.delete(same.id), db.thumbs.delete(same.id), db.reads.delete(same.id)]);
+      let fuller: Ride = { ...ride, id: same.id, name: same.name, health: undefined };
+      if (p && !opts.defer) {
+        const rec = await workOut(fuller, p, parsed.streams ? { streams: { ...parsed.streams, id: same.id }, ftp: parsed.ftp } : undefined);
+        if (rec) fuller = applyRec(fuller, rec);
+        const { rescorer } = await import('../sync/syncService');
+        await rescorer()(fuller, p);
+      }
+      await db.rides.put(fuller);
+      return 'already';
+    }
     if (kept?.status !== 'kept') await db.files.put(file(same.id, same.date));
     return 'already';
   }

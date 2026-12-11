@@ -5,6 +5,7 @@ import type { FolderStore } from './folder/store';
 import { folderRound, leaveFolder, type FolderState } from './folderSync';
 import { forgetRides, ridesProgress, ridesPump } from './folderRides';
 import { wellnessPass } from './folderWellness';
+import { healthPass } from './folderHealth';
 import type { IntervalsCredentials } from '../sync/intervals';
 
 /**
@@ -38,6 +39,8 @@ export function afterRound(store: FolderStore, s: FolderState | undefined): void
   void (async () => {
     let arrived = false;
     try { const w = await wellnessPass(store); if (w.filled) { arrived = true; tellDeviceSync(); } } catch { /* tried again at the next round */ }
+    // Activities read from Apple Health travel apart from rides/ (11 Dec 2026, data/folderHealth).
+    try { const h = await healthPass(store); if (h.taken) { arrived = true; tellDeviceSync(); } } catch { /* tried again at the next round */ }
     await ridesPump(store, tellDeviceSync);
     // Rides or wellness days that arrived change how the day is judged: the read is worked out again and written.
     if (arrived || ridesProgress().taken > 0) {

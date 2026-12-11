@@ -50,8 +50,9 @@ enum Pictures {
                    ["id": "w-turn", "kind": "turn", "f": [String]()] as [String: Any], ["id": "w-map", "kind": "map", "f": [String]()] as [String: Any],
                    ["id": "w-four", "kind": "four", "f": ["np", "hr", "cad", "dist"]] as [String: Any], ["id": "w-two", "kind": "two", "f": ["p3", "hr"]] as [String: Any],
                    ["id": "w-one", "kind": "one", "f": ["p3"]] as [String: Any]],
-            "fv": ["p3": ["Power · 3 s", "248", "W"], "hr": ["Heart rate", "152", "bpm"], "spd": ["Speed", "18.4", "mph"],
-                   "np": ["Weighted power", "231", "W"], "cad": ["Cadence", "88", "rpm"], "dist": ["Distance", "23.6", "mi"]],
+            // As the phone sends them (src/watch/pages.ts, watchFieldValues): name, reading, unit, short caption.
+            "fv": ["p3": ["Power · 3 s", "248", "W", "Power · 3 s"], "hr": ["Heart rate", "152", "bpm", "HR"], "spd": ["Speed", "18.4", "mph", "Speed"],
+                   "np": ["Weighted power", "231", "W", "Wtd power"], "cad": ["Cadence", "88", "rpm", "Cad"], "dist": ["Distance", "23.6", "mi", "Dist"]],
             "fl": [["p3", "Power · 3 s"], ["power", "Power"], ["np", "Weighted power"], ["hr", "Heart rate"], ["spd", "Speed"], ["cad", "Cadence"], ["dist", "Distance"], ["asc", "Climbing"]],
             "rl": 12350, "eta": 11 * 60 + 42,
             "mu": ["t": "Bicycle Race", "a": "Queen", "p": true, "v": 0.6, "ok": true] as [String: Any],

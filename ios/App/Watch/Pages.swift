@@ -113,6 +113,8 @@ struct TopLine: View {
             Spacer()
         }
         .font(barlow(28, weight, k)).lineLimit(1)
+        // Clear of the screen's rounded corner on the smallest watch (11 Dec).
+        .padding(.leading, 22 * k).padding(.top, 6 * k)
     }
 }
 
@@ -377,7 +379,7 @@ struct WorkoutPage: View {
                 let ring = old ? Ink.grey : standingColor(w.standing)
                 let of = w.i.map { i in w.n.map { " · \(i + 1) OF \($0)" } ?? "" } ?? ""
                 // A turn close, or off the route: the turn band, as on board 12, then it clears (item 3 of 10 Dec).
-                if !old, m.frame?.off == true || m.frame?.tn?.near == true { TurnBand(dark: Color(hex: 0x14213a)).clearOfClock() }
+                if !old, m.frame?.off == true || m.frame?.tn?.near == true { TurnBand(dark: Color(hex: 0x14213a)).padding(.leading, 16 * k).padding(.top, 4 * k).clearOfClock() }
                 Caption(text: w.step.uppercased() + of, color: old ? Ink.grey : Ink.soft)
                 ZStack {
                     Circle().stroke(Ink.button, lineWidth: 16 * k)

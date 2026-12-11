@@ -82,7 +82,7 @@ export interface WatchFrame {
   mv?: boolean;
   /** The watch's pages now (item 2): shown pages only, each with its fields; and the fields' readings [name, text, unit]. */
   wp?: Array<{ id: string; kind: WatchPageKind; f: string[] }>;
-  fv?: Record<string, [string, string, string]>;
+  fv?: Record<string, [string, string, string, string]>;
   /** The watch's whole field list for its chooser (board 11), sent now and then. */
   fl?: Array<[string, string]>;
   /** Where the rider is and faces (degrees), the route's id (its outline is sent once, apart from the frames), and

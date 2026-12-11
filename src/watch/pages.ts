@@ -10,6 +10,7 @@
 import { FIELDS, field, type FieldDef } from '../engine/fields';
 import type { Live } from '../engine/recorder';
 import type { Settings } from '../settings';
+import { shortCaption } from './captions';
 
 export type WatchPageKind = 'key' | 'four' | 'two' | 'one' | 'workout' | 'turn' | 'map' | 'music';
 export interface WatchPage { id: string; kind: WatchPageKind; fields: string[]; hidden?: boolean }
@@ -103,12 +104,13 @@ export function watchPagesShown(list: WatchPage[], o: { workout: boolean; route:
 }
 
 /** The fields' readings for the watch, as the phone writes them: name, text and unit, for the fields on its pages. */
-export function watchFieldValues(pages: WatchPage[], l: Live, s: Settings): Record<string, [string, string, string]> {
-  const out: Record<string, [string, string, string]> = {};
+export function watchFieldValues(pages: WatchPage[], l: Live, s: Settings): Record<string, [string, string, string, string]> {
+  const out: Record<string, [string, string, string, string]> = {};
   for (const p of pages) for (const id of p.fields) {
     if (out[id]) continue;
     const f = field(id), v = f.value(l, s);
-    out[id] = [f.label, v == null || !Number.isFinite(v) ? '–' : f.text(v, s), f.unit(s)];
+    // Name, reading, unit, and the short caption the watch uses where the full one would not fit (captions.ts).
+    out[id] = [f.label, v == null || !Number.isFinite(v) ? '–' : f.text(v, s), f.unit(s), shortCaption(f)];
   }
   return out;
 }

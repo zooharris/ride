@@ -322,9 +322,10 @@ final class RideModel: ObservableObject {
     // MARK: - Fields, and choosing them on the watch (board 11)
 
     /// A field's name, text and unit, as the phone writes them.
-    func reading(_ id: String) -> (name: String, text: String, unit: String) {
-        if let v = frame?.fv?[id], v.count >= 3 { return (v[0], v[1], v[2]) }
-        return (fieldName(id), "–", "")
+    /// A field's name, reading and unit, and its short caption (src/watch/captions.ts) for places the name does not fit.
+    func reading(_ id: String) -> (name: String, text: String, unit: String, short: String) {
+        if let v = frame?.fv?[id], v.count >= 3 { return (v[0], v[1], v[2], v.count >= 4 ? v[3] : v[0]) }
+        return (fieldName(id), "–", "", fieldName(id))
     }
     /// A page's large number: its first field; a power field with no power meter gives way to heart rate, then speed,
     /// so the large number is never empty.

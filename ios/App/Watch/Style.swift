@@ -80,7 +80,7 @@ struct Board<Content: View>: View {
                 VStack(spacing: 8 * k) { content() }
                     .padding(.top, 28 * k).padding(.horizontal, 30 * k).padding(.bottom, 24 * k)
                     .foregroundColor(ink)
-                RoundedRectangle(cornerRadius: 98 * k, style: .continuous).strokeBorder(edge, lineWidth: 5 * k)
+                ScreenEdge(color: edge, k: k)
             }
             .environment(\.k, k)
         }
@@ -102,12 +102,32 @@ extension View {
     func clearOfClock(center: Bool = false) -> some View { modifier(ClearOfClock(center: center)) }
 }
 
+/// The colored edge round a screen (the zone, the look). It stops short of the watch's own clock at the top right
+/// (11 Dec), so the clock's digits never sit on it.
+struct ScreenEdge: View {
+    var color: Color
+    var k: CGFloat
+    var body: some View {
+        GeometryReader { g in
+            let clock = MapLogic.clockBox(size: g.size, topInset: 0).insetBy(dx: -4 * k, dy: 0)
+            RoundedRectangle(cornerRadius: 98 * k, style: .continuous).strokeBorder(color, lineWidth: 5 * k)
+                .mask(
+                    ZStack(alignment: .topLeading) {
+                        Rectangle()
+                        Rectangle().frame(width: clock.width, height: clock.height).offset(x: clock.minX).blendMode(.destinationOut)
+                    }.compositingGroup()
+                )
+        }
+    }
+}
+
 /// A caption over a number: 19 points, letter-spaced.
 struct Caption: View {
     @Environment(\.k) var k
     var text: String
     var color: Color = .white
-    var body: some View { Text(text).font(barlow(19, .semibold, k)).tracking(1.5 * k).foregroundColor(color).lineLimit(1) }
+    // Shrinks a little rather than ever being cut with dots (11 Dec).
+    var body: some View { Text(text).font(barlow(19, .semibold, k)).tracking(1.5 * k).foregroundColor(color).lineLimit(1).minimumScaleFactor(0.7) }
 }
 
 /// A big number with its unit beside it.

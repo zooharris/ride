@@ -98,9 +98,22 @@ struct Cell: View {
     var size: CGFloat
     var body: some View {
         let r = m.reading(id)
+        let unit = r.unit.isEmpty || r.unit == "%" ? "" : r.unit
+        // Never cut with dots (11 Dec): the full caption with its unit where it fits; else the short caption with the
+        // unit; else the short caption alone, and the unit beside the number.
+        ViewThatFits(in: .horizontal) {
+            cell(caption: unit.isEmpty ? r.name : "\(r.name) · \(unit)", text: r.text, unit: "")
+            cell(caption: unit.isEmpty ? r.short : "\(r.short) · \(unit)", text: r.text, unit: "")
+            cell(caption: r.short, text: r.text, unit: unit)
+        }
+    }
+    private func cell(caption: String, text: String, unit: String) -> some View {
         VStack(spacing: 0) {
-            Caption(text: r.unit.isEmpty || r.unit == "%" ? r.name.uppercased() : "\(r.name.uppercased()) · \(r.unit.uppercased())", color: Ink.soft)
-            Text(r.text).font(barlow(size, .bold, k)).foregroundColor(ink(m)).lineLimit(1).minimumScaleFactor(0.5)
+            Text(caption.uppercased()).font(barlow(19, .semibold, k)).tracking(1.5 * k).foregroundColor(Ink.soft).lineLimit(1).fixedSize()
+            HStack(alignment: .firstTextBaseline, spacing: 4 * k) {
+                Text(text).font(barlow(size, .bold, k)).foregroundColor(ink(m)).lineLimit(1).minimumScaleFactor(0.5)
+                if !unit.isEmpty { Text(unit).font(barlow(22, .semibold, k)).foregroundColor(Ink.soft).fixedSize() }
+            }
         }
     }
 }
@@ -120,11 +133,13 @@ struct GridPage: View {
             let cols = [GridItem(.flexible(), spacing: 10 * k), GridItem(.flexible(), spacing: 10 * k)]
             LazyVGrid(columns: cols, spacing: 10 * k) {
                 ForEach(Array(page.f.prefix(4).enumerated()), id: \.offset) { i, id in
-                    Cell(id: id, size: 72).padding(.vertical, 8 * k).frame(maxWidth: .infinity)
+                    Cell(id: id, size: 72).padding(.horizontal, 7 * k).padding(.vertical, 8 * k).frame(maxWidth: .infinity)
                         .background(RoundedRectangle(cornerRadius: 22 * k).fill(Color(hex: 0x14213a)))
                         .modifier(Holdable(page: page.id, place: i))
                 }
             }
+            // Inset from the screen's edge, so no caption touches it on the smallest watch (11 Dec).
+            .padding(.horizontal, 10 * k)
             Spacer(minLength: 0)
             LapPause()
         }
@@ -335,6 +350,13 @@ struct MapPage: View {
             ZStack {
                 pal.ground
                 MapDrawing(pal: pal, zoom: m.mapZoomShown, lay: lay)
+                // On the Day map only, a small dark patch behind the watch's own clock, as the foot band is, so its white
+                // digits can be read on the pale ground (Fable's proposal, 11 Dec; Todd's to reverse).
+                if m.mapLook == "day" {
+                    RoundedRectangle(cornerRadius: 16 * k).fill(Color.black)
+                        .frame(width: g.size.width * 0.255, height: g.size.height * 0.125)
+                        .position(x: g.size.width * 0.8275, y: g.size.height * 0.0925)
+                }
                 VStack(spacing: 8 * k) {
                     Top(k: k, pal: pal)
                     Spacer(minLength: 0)
@@ -346,7 +368,7 @@ struct MapPage: View {
                     }
                 }
                 .padding(.top, lay.top).padding(.horizontal, 30 * k).padding(.bottom, 24 * k)
-                RoundedRectangle(cornerRadius: 98 * k, style: .continuous).strokeBorder(old ? Ink.grey : pal.edge, lineWidth: 5 * k)
+                ScreenEdge(color: old ? Ink.grey : pal.edge, k: k)
                 MapGestureButton()
             }
             .environment(\.k, k)
@@ -483,29 +505,43 @@ struct MapDrawing: View {
             let routeNear: [CGPoint] = zoom == .near ? m.routePts.map(pt).filter { view.contains($0) } : []
             var cands: [MapLogic.LabelCandidate] = []
             var texts: [String: GraphicsContext.ResolvedText] = [:]
+            // The road the rider is on, if it has a name: always named, wherever it does not fight the pointer.
+            var onRoad: String?
+            var best: CGFloat = 16
+            for r in roads.n { for q in r.pts.map(pt) { let d = hypot(q.x - centre.x, q.y - centre.y); if d < best { best = d; onRoad = MapLogic.abbreviate(r.name) } } }
             for r in roads.n {
-                guard r.kind <= 1 || (r.kind == 2 && zoom == .near), MapLogic.style(kind: r.kind, zoom: zoom) != nil else { continue }
                 let name = MapLogic.abbreviate(r.name)
+                let riding = name == onRoad
+                guard riding || r.kind <= 1 || (r.kind == 2 && zoom == .near), riding || MapLogic.style(kind: r.kind, zoom: zoom) != nil else { continue }
                 if name == turnRoad { continue }
                 let pts = r.pts.map(pt)
                 let inside = pts.filter { lay.bounds.contains($0) }
-                if inside.count < 2 { continue }
-                if r.kind == 2, !inside.contains(where: { q in routeNear.contains { hypot($0.x - q.x, $0.y - q.y) < 12 } }) { continue }
+                if inside.count < 2 && !riding { continue }
+                if r.kind == 2, !riding, !inside.contains(where: { q in routeNear.contains { hypot($0.x - q.x, $0.y - q.y) < 12 } }) { continue }
                 var shown: CGFloat = 0
-                for i in 1..<pts.count where lay.bounds.contains(pts[i]) && lay.bounds.contains(pts[i - 1]) { shown += hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y) }
-                if shown < 40 { continue }
-                // Places along the road, from the middle of its visible part outward, every few points.
-                var spots: [CGPoint] = []
-                for i in 1..<pts.count where lay.bounds.contains(pts[i]) && lay.bounds.contains(pts[i - 1]) {
-                    let a = pts[i - 1], b = pts[i], d = hypot(b.x - a.x, b.y - a.y), n = max(1, Int(d / 10))
-                    for j in 0...n { let f = CGFloat(j) / CGFloat(n); spots.append(CGPoint(x: a.x + f * (b.x - a.x), y: a.y + f * (b.y - a.y))) }
-                }
-                let mid = spots.isEmpty ? CGPoint.zero : spots[spots.count / 2]
-                spots.sort { hypot($0.x - mid.x, $0.y - mid.y) < hypot($1.x - mid.x, $1.y - mid.y) }
+                if pts.count > 1 { for i in 1..<pts.count where lay.bounds.contains(pts[i]) && lay.bounds.contains(pts[i - 1]) { shown += hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y) } }
+                if shown < 30 && !riding { continue }
                 let resolved = texts[name] ?? ctx.resolve(Text(name).font(font).foregroundColor(pal.label))
                 texts[name] = resolved
                 let sz = resolved.measure(in: size)
-                cands.append(.init(name: name, kind: r.kind, spots: spots, size: CGSize(width: sz.width + 4, height: sz.height), shown: shown))
+                // Places along the road, and beside it on either side (so a name can sit next to a road the route
+                // follows), from the middle of its visible part outward.
+                let off = sz.height / 2 + 5
+                var spots: [CGPoint] = []
+                if pts.count > 1 {
+                    for i in 1..<pts.count where lay.bounds.contains(pts[i]) || lay.bounds.contains(pts[i - 1]) {
+                        let a = pts[i - 1], b = pts[i], d = max(0.001, hypot(b.x - a.x, b.y - a.y)), n = max(1, Int(d / 10))
+                        let nx = -(b.y - a.y) / d * off, ny = (b.x - a.x) / d * off
+                        for j in 0...n {
+                            let f = CGFloat(j) / CGFloat(n), p = CGPoint(x: a.x + f * (b.x - a.x), y: a.y + f * (b.y - a.y))
+                            spots.append(p); spots.append(CGPoint(x: p.x + nx, y: p.y + ny)); spots.append(CGPoint(x: p.x - nx, y: p.y - ny))
+                        }
+                    }
+                }
+                // The rider's road: nearest the pointer first, ahead of it; any other: from the middle outward.
+                let mid = riding ? CGPoint(x: centre.x, y: centre.y - 50) : (spots.isEmpty ? CGPoint.zero : spots[spots.count / 2])
+                spots.sort { hypot($0.x - mid.x, $0.y - mid.y) < hypot($1.x - mid.x, $1.y - mid.y) }
+                cands.append(.init(name: name, kind: riding ? -1 : r.kind, spots: spots, size: CGSize(width: sz.width + 4, height: sz.height), shown: shown))
             }
             // Names keep off the route and the road ridden too, so neither is hidden.
             var lines: [CGRect] = []

@@ -61,18 +61,19 @@ describe(`the watch's pages (item 2)`, () => {
     expect(kinds({ workout: true, route: true })).toEqual(['key', 'workout', 'turn', 'map', 'four', 'music']);
   });
 
-  it('writes each field as the phone does: its name, text and unit', () => {
+  it('writes each field as the phone does: its name, text and unit, and its short caption', () => {
     const s = { ...loadSettings(), units: 'imperial' as const };
     const v = watchFieldValues(startingWatchPages(), live({ p3: 218.4, np: 231.2, hr: 142, spd: 8.2, cad: 88 }), s);
-    expect(v.p3).toEqual(['Power · 3 s', '218', 'W']);
+    expect(v.p3).toEqual(['Power · 3 s', '218', 'W', 'Power · 3 s']);
     expect(v.np[0]).toBe('Weighted power');
+    expect(v.np[3]).toBe('Wtd power');
     expect(v.dist[2]).toBe('mi');
   });
 
   it(`feeds every page and the map in the frame, the same with the screens awake or (as the phone's own side resends it) asleep`, () => {
-    const i: FrameInput = { now: 1, seq: 1, live: live(), practice: false, imperial: true, offRoute: false, vehicles: [], pages: [{ id: 'w-map', kind: 'map', f: [] }], values: { hr: ['Heart rate', '142', 'bpm'] }, pos: [38.95, -77.35, 90], routeId: 'r1', pointer: [38.9, -77.3] };
+    const i: FrameInput = { now: 1, seq: 1, live: live(), practice: false, imperial: true, offRoute: false, vehicles: [], pages: [{ id: 'w-map', kind: 'map', f: [] }], values: { hr: ['Heart rate', '142', 'bpm', 'HR'] }, pos: [38.95, -77.35, 90], routeId: 'r1', pointer: [38.9, -77.3] };
     const f = watchFrame(i);
-    expect(f).toMatchObject({ wp: [{ id: 'w-map', kind: 'map', f: [] }], fv: { hr: ['Heart rate', '142', 'bpm'] }, pos: [38.95, -77.35, 90], rid: 'r1', ptr: [38.9, -77.3], mv: true });
+    expect(f).toMatchObject({ wp: [{ id: 'w-map', kind: 'map', f: [] }], fv: { hr: ['Heart rate', '142', 'bpm', 'HR'] }, pos: [38.95, -77.35, 90], rid: 'r1', ptr: [38.9, -77.3], mv: true });
   });
 });
 

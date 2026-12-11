@@ -100,3 +100,18 @@ describe('the roads, packed for the trip to the watch', () => {
     expect(JSON.stringify(pack(msg)).length).toBeLessThan(JSON.stringify(msg).length * 0.6);
   });
 });
+
+describe('the corrections of 11 Dec', () => {
+  const rp = swift('Watch/RidePages.swift');
+  it('always names the road the rider is on, and lets names sit beside a road', () => {
+    expect(rp).toMatch(/The road the rider is on, if it has a name: always named/);
+    expect(rp).toMatch(/kind: riding \? -1 : r\.kind/);
+    expect(rp).toMatch(/spots\.append\(CGPoint\(x: p\.x \+ nx, y: p\.y \+ ny\)\)/);
+  });
+  it('stops the screen edge short of the clock, and puts a dark patch behind the clock on the Day map only', () => {
+    const style = swift('Watch/Style.swift');
+    expect(style).toMatch(/struct ScreenEdge[\s\S]*clockBox[\s\S]*destinationOut/);
+    expect(style).not.toMatch(/RoundedRectangle\(cornerRadius: 98 \* k, style: \.continuous\)\.strokeBorder\(edge/);
+    expect(rp).toMatch(/if m\.mapLook == "day" \{\s*RoundedRectangle\(cornerRadius: 16 \* k\)\.fill\(Color\.black\)/);
+  });
+});

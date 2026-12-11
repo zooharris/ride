@@ -83,6 +83,17 @@ struct RoadSet: Decodable, Equatable {
     func kind(_ i: Int) -> Int { i < k.count ? k[i] : 2 }
 }
 
+/// Ready's cards, as the phone sends them (src/watch/cards.ts): what the rider can start, the routes that can be
+/// added, and the ride profiles.
+struct ReadyCards: Codable, Equatable {
+    struct Route: Codable, Equatable { var id: String; var n: String; var m: Double; var asc: Double; var ol: [Int] }
+    struct Card: Codable, Equatable, Identifiable { var id: String; var t: String; var n: String; var min: Double?; var sh: [Int]?; var rt: Route? }
+    var cards: [Card]
+    var routes: [[String]]
+    var prof: [[String]]
+    var pid: String
+}
+
 enum WatchConfig {
     /// The watch shows Waiting for iPhone after this long without a frame during a ride (milliseconds). The phone's
     /// side has the same number (src/watch/frame.ts, WATCH.waitMs); a test holds the two together.
@@ -200,7 +211,18 @@ final class RideModel: ObservableObject {
     @Published var note: String?
     @Published var opened = false
     @Published var wristDown = false
-    @Published var inFront = true
+    @Published var inFront = true {
+        didSet { if inFront && !oldValue { splashIfDue() } }
+    }
+    /// The splash (11 Dec): every time Cockpit comes to the front with no ride on, unless it played in the last 30
+    /// minutes; about a second and a half; a tap skips it; never while a ride is on, and Start is never held by it.
+    func splashIfDue() {
+        let last = UserDefaults.standard.object(forKey: "splashAt") as? Date
+        guard !isPreview, ReadyLogic.shouldSplash(now: Date(), last: last, riding: riding) else { opened = true; return }
+        UserDefaults.standard.set(Date(), forKey: "splashAt")
+        opened = false
+        DispatchQueue.main.asyncAfter(deadline: .now() + ReadyLogic.splashS) { [weak self] in self?.opened = true }
+    }
     let check = ButtonCheck()
     let isPreview: Bool
     /// The field outlined on the phone's picture of the watch.
@@ -213,6 +235,49 @@ final class RideModel: ObservableObject {
     /// The map's look: the phone's latest word, else the last one heard (frames made while the phone's screens sleep,
     /// and the moments before the first frame, carry none).
     var mapLook: String { frame?.lk?.m ?? UserDefaults.standard.string(forKey: "mapLook") ?? (red ? "red" : "black") }
+
+    // MARK: - Ready as a chooser (11 Dec)
+
+    @Published var cards: ReadyCards? = UserDefaults.standard.data(forKey: "readyCards").flatMap { try? JSONDecoder().decode(ReadyCards.self, from: $0) }
+    /// The card in view (turned with the crown), and the route added on the watch to a card ("-" for No route).
+    @Published var cardIndex = 0
+    @Published var addedRoute: [String: String] = [:]
+    /// A list open over Ready: "routes" or "profiles".
+    @Published var listing: String?
+    var readyCards: [ReadyCards.Card] { cards?.cards.isEmpty == false ? cards!.cards : [ReadyCards.Card(id: "free", t: "free", n: "Free ride")] }
+    var currentCard: ReadyCards.Card { let c = readyCards; return c[max(0, min(c.count - 1, cardIndex))] }
+    /// The pictures mode may show a state without a phone.
+    var pictureLink: ReadyLogic.Link?
+    var readyLink: ReadyLogic.Link {
+        if let p = pictureLink { return p }
+        // Frames come every five seconds before a ride; twelve seconds without one means Cockpit is not open there.
+        let fresh = frameAt.map { now.timeIntervalSince($0) < 12 } ?? false
+        return ReadyLogic.link(framesFresh: fresh, reachable: phoneReachable)
+    }
+    func takeCards(_ c: ReadyCards) {
+        let loadedBefore = cards?.cards.first { $0.t == "loaded" }
+        cards = c
+        if let d = try? JSONEncoder().encode(c) { UserDefaults.standard.set(d, forKey: "readyCards") }
+        // A new choice on the phone is what Ready shows first.
+        if c.cards.first(where: { $0.t == "loaded" }) != loadedBefore { cardIndex = 0 }
+        cardIndex = min(cardIndex, max(0, c.cards.count - 1))
+    }
+    func turnCard(_ by: Int) { cardIndex = max(0, min(readyCards.count - 1, cardIndex + by)) }
+    /// The route on a card: added on the watch, else the card's own.
+    func routeName(_ card: ReadyCards.Card) -> String? {
+        if let a = addedRoute[card.id] { return a == "-" ? nil : cards?.routes.first { $0.first == a }.map { $0.count > 1 ? $0[1] : "" } }
+        return card.rt?.n
+    }
+    func chooseRoute(_ id: String) {
+        addedRoute[currentCard.id] = id
+        listing = nil
+        link.command("route:\(id)", queueIfAway: true) { _ in }
+    }
+    func chooseProfile(_ id: String) {
+        if var c = cards { c.pid = id; cards = c }
+        listing = nil
+        link.command("profile:\(id)", queueIfAway: true) { _ in }
+    }
 
     /// The pictures mode (brief of 10 Dec, late night; Pictures.swift): a frame taken as from the phone, the map's
     /// roads, route and road ridden, and whether the phone is reached. Never reachable by a rider.
@@ -267,7 +332,8 @@ final class RideModel: ObservableObject {
         workout.onRequest = { [weak self] what in Task { @MainActor in self?.systemRequest(what) } }
         link.start()
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in Task { @MainActor in self?.tick() } }
-        DispatchQueue.main.asyncAfter(deadline: .now() + WatchConfig.openingS) { [weak self] in self?.opened = true }
+        link.onCards = { [weak self] c in Task { @MainActor in self?.takeCards(c) } }
+        splashIfDue()
     }
 
     // MARK: - What the pages read
@@ -439,7 +505,10 @@ final class RideModel: ObservableObject {
         ownState = "recording"; ownStartedAt = Date(); ownDistSince = 0
         frameAt = nil; frame = nil
         workout.start()
-        link.command("start", queueIfAway: false) { [weak self] reply in
+        // Start rides the card in view (11 Dec): the phone loads it, then starts. With no cards yet, plain Start.
+        let card = currentCard
+        let what = cards == nil ? "start" : "ride:\(card.id)|\(addedRoute[card.id] ?? "")"
+        link.command(what, queueIfAway: false) { [weak self] reply in
             Task { @MainActor in
                 guard let self else { return }
                 self.check.reached(reply)

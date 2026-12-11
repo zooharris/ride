@@ -20,7 +20,9 @@ import { WATCH, urgent, watchFrame, type FrameInput, type WatchFrame, type Watch
 /** The watch's buttons (Remote, board 6, adds the two page arrows and Lights). */
 export type WatchCommand = 'start' | 'pause' | 'resume' | 'lap' | 'end' | 'next' | 'prev' | 'lights' | 'ping' | 'route?'
   /** A field chosen on the watch (board 11): `field:<page id>:<place>:<field id>`. */
-  | `field:${string}`;
+  | `field:${string}`
+  /** Ready as a chooser (11 Dec): Start on a card (`ride:<card>|<route>`), a route added, a profile chosen. */
+  | `ride:${string}` | `route:${string}` | `profile:${string}`;
 export interface WatchStatus { supported: boolean; paired: boolean; installed: boolean; reachable: boolean }
 /** What the watch sends, as the phone's own side passes it on: a command (with its own id), or a heart rate. */
 export type WatchEvent =
@@ -38,7 +40,7 @@ export interface WatchPort {
   watchOpen(): Promise<{ opened: boolean; why?: string }>;
   /** Something sent once rather than every second: the route's outline (`r`, delivered even if the watch is away for
    *  a moment) or the roads round the rider (`g`, only if it can be reached now). */
-  watchData(o: { k: 'r' | 'g'; data: string }): Promise<void>;
+  watchData(o: { k: 'r' | 'g' | 'c'; data: string }): Promise<void>;
 }
 
 /** What the watch's commands do: the same things the ride screen's own buttons do. */
@@ -57,6 +59,11 @@ export interface RideControls {
   /** A field chosen on the watch, for a page of the profile ridden. */
   setField(pageId: string, slot: number, fieldId: string): void;
   heartRate(t: number, bpm: number): void;
+  /** Ready as a chooser (11 Dec): Start on a card (with the route added on the watch: an id, "-" for none, or empty). */
+  startCard?(cardId: string, route: string, at: number): void;
+  /** A route added on the watch ("-" for No route), and a profile chosen there: the phone's own choice changes too. */
+  chooseRoute?(routeId: string): void;
+  chooseProfile?(profileId: string): void;
 }
 
 export const NO_WATCH: WatchStatus = { supported: false, paired: false, installed: false, reachable: false };
@@ -86,6 +93,13 @@ export class WatchLink {
     if (!this.port || !this.present || this.routeSent === key) return;
     this.routeSent = key;
     void this.port.watchData({ k: 'r', data: data() }).catch(() => { this.routeSent = undefined; });
+  }
+  /** Ready's cards (11 Dec), sent whenever they change while no ride is on. */
+  private cardsSent?: string;
+  sendCards(data: string): void {
+    if (!this.port || !this.present || this.cardsSent === data) return;
+    this.cardsSent = data;
+    void this.port.watchData({ k: 'c', data }).catch(() => { this.cardsSent = undefined; });
   }
   /** The roads round the rider, when fetched (board 9). */
   sendRoads(get: () => Promise<string | undefined>): void {
@@ -121,7 +135,20 @@ export class WatchLink {
   take(e: WatchEvent): void {
     if (e.k === 'hr') { if (e.bpm > 25 && e.bpm < 250) this.ride.heartRate(e.t, Math.round(e.bpm)); return; }
     if (this.seen.includes(e.id)) return;
-    if (e.c === 'route?') { this.routeSent = undefined; this.lastSentAt = 0; return; }
+    if (e.c === 'route?') { this.routeSent = undefined; this.cardsSent = undefined; this.lastSentAt = 0; return; }
+    // Ready as a chooser: Start on a card, a route added, a profile chosen (each acted on once).
+    for (const [pre, act] of [
+      ['ride:', (v: string) => { if (this.ride.state() === 'idle') { const [card, route = ''] = v.split('|'); this.ride.startCard?.(card, route, e.t); } }],
+      ['route:', (v: string) => this.ride.chooseRoute?.(v)],
+      ['profile:', (v: string) => this.ride.chooseProfile?.(v)],
+    ] as Array<[string, (v: string) => void]>) {
+      if (!e.c.startsWith(pre)) continue;
+      if (this.seen.includes(e.id)) return;
+      this.seen.push(e.id);
+      act(e.c.slice(pre.length));
+      this.lastSentAt = 0;
+      return;
+    }
     if (e.c.startsWith('field:')) {
       this.seen.push(e.id);
       const [, pageId, slot, ...rest] = e.c.split(':');

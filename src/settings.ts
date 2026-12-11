@@ -50,6 +50,8 @@ export interface Settings {
   sources?: Partial<Record<'hr' | 'power' | 'cadence' | 'speed' | 'radar', string>>;
   /** The fields last chosen, newest first, offered again at the top of the chooser. */
   recent: string[];
+  /** When each workout and route was last ridden ("w:<id>", "r:<id>"), for the watch's Ready cards, most recent first. */
+  used?: Record<string, number>;
   /** Tones when a vehicle appears behind and when the road clears. */
   radarSound: boolean;
   /** The spoken warning as a vehicle closes ("Car behind, six seconds"). Off unless the rider turns it on. */

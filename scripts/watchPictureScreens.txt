@@ -1,6 +1,4 @@
 splash
-ready
-ready-iphone
 key
 four
 two
@@ -27,3 +25,14 @@ map-middle-a
 map-middle-b
 map-near-a
 map-near-b
+ready-loaded:black,red
+ready-today:black,red
+ready-free:black,red
+ready-workout:black
+ready-route:black
+ready-long:black
+ready-routes:black
+ready-profiles:black
+ready-with:black
+ready-open:black
+ready-away:black

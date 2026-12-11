@@ -20,6 +20,7 @@ struct RootView: View {
             else if check.open { CheckView() }
             else if let slot = m.choosing { FieldChooserView(slot: slot) }
             else if !m.riding, let e = m.rideEnd { SummaryView(end: e) }
+            else if !m.riding, let l = m.listing { PickList(kind: l) }
             else if !m.riding { ReadyView() }
             else if m.confirmingEnd { ConfirmEndView() }
             else if m.fresh, let car = m.frame?.car { CarView(car: car) }
@@ -201,57 +202,188 @@ struct WatchPicture: View {
 
 // MARK: - Board 1: Ready
 
+/// Ready as a chooser (brief of 11 Dec, "the watch as the control"): one card to a screen, turned with the crown, the
+/// page dots at the right; Start rides the card in view (the phone loads it and starts). Each card says what it is,
+/// its name (shortened by rule, never cut with dots), the workout's shape and length or the route's outline, distance
+/// and climb; on a workout or Free ride, a control to add a route. At the foot, the ride profile, shown only as the
+/// thing to tap, and the one state line. The profile's name is never stated on the watch otherwise.
 struct ReadyView: View {
-    var body: some View { Board(edge: .black) { Inner() } }
+    @EnvironmentObject var m: RideModel
+    @State private var crown = 0.0
+    @State private var crownAt = 0.0
+    var body: some View {
+        GeometryReader { g in
+            let k = min(g.size.width / 396, g.size.height / 484)
+            ZStack(alignment: .topTrailing) {
+                Board(edge: .black) { Inner() }
+                if m.readyCards.count > 1 { PageDots(count: m.readyCards.count, at: m.cardIndex, k: k, on: .white, off: Color(hex: 0x5b6b85)) }
+            }
+        }
+        .crownTurns($crown, from: -100_000, through: 100_000, feel: .low, wraps: true)
+        .whenChanged(crown) { _, v in
+            let step = Int(v - crownAt)
+            if step != 0 { crownAt = v; m.turnCard(step > 0 ? 1 : -1) }
+        }
+        .gesture(DragGesture(minimumDistance: 24).onEnded { g in
+            if abs(g.translation.height) > abs(g.translation.width) { m.turnCard(g.translation.height < 0 ? 1 : -1) }
+        })
+        .ignoresSafeArea()
+    }
+
     private struct Inner: View {
         @EnvironmentObject var m: RideModel
         @Environment(\.k) var k
         var body: some View {
-            let r = m.frame?.rdy
-            // The header (brief of 10 Dec, late night): the Antogo mark and wordmark at the top left, stopping short of
-            // the watch's own clock at the top right; where the wordmark would not fit beside it, the mark alone.
-            // COCKPIT moves to the line below, beside the profile's name.
+            let card = m.currentCard
+            let link = m.readyLink
+            // The header: the Antogo mark and wordmark, and COCKPIT beside them, at the top left, short of the watch's
+            // own clock (the wordmark alone, then the mark alone, where they would not fit). No profile name.
             ViewThatFits(in: .horizontal) {
-                LogoImage(name: "Logo").frame(height: 30 * k)
-                LogoImage(name: "Mark").frame(height: 30 * k)
+                HStack(spacing: 8 * k) {
+                    LogoImage(name: "Logo").frame(height: 26 * k)
+                    Text("COCKPIT").font(barlow(17, .bold, k)).tracking(3 * k).foregroundColor(Ink.orange).fixedSize()
+                }
+                LogoImage(name: "Logo").frame(height: 26 * k)
+                LogoImage(name: "Mark").frame(height: 26 * k)
             }
             .frame(width: 396 * k * (1 - MapLogic.clockShare) - 30 * k - 10 * k, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
-            // The profile's name is never shown on the watch (Todd, 11 Dec): the line reads COCKPIT alone.
-            Caption(text: "COCKPIT", color: Ink.soft)
-                .frame(maxWidth: .infinity, alignment: .leading).minimumScaleFactor(0.7)
-            VStack(alignment: .leading, spacing: 8 * k) {
-                if let w = r?.wk {
-                    Caption(text: w.notLoaded == true ? "TODAY · NOT LOADED YET" : "TODAY", color: Ink.soft)
-                    Text(w.name).font(barlow(32, .bold, k)).lineLimit(1).minimumScaleFactor(0.6)
-                    WorkoutShape(shape: w.shape).frame(height: 62 * k)
-                    Text(Self.line(w.mins, r?.rt, m.imperial, notLoaded: w.notLoaded == true)).font(barlow(22, .medium, k)).foregroundColor(Ink.soft).lineLimit(1).minimumScaleFactor(0.6)
-                } else {
-                    Caption(text: "TODAY", color: Ink.soft)
-                    Text("Free ride").font(barlow(32, .bold, k))
-                    if let rt = r?.rt { Text("With route, \(Words.ridden(rt.m, m.imperial))").font(barlow(22, .medium, k)).foregroundColor(Ink.soft) }
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, 14 * k).padding(.horizontal, 16 * k)
-            .background(RoundedRectangle(cornerRadius: 22 * k).fill(Color(hex: 0x14213a)))
+            CardPanel(card: card).frame(height: 236 * k)
             if let n = m.note {
-                Text(n).font(barlow(17, .medium, k)).foregroundColor(Ink.amber).multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.7)
+                Text(n).font(barlow(16, .medium, k)).foregroundColor(Ink.amber).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7)
             }
             Spacer(minLength: 0)
-            // With the iPhone not reached, Start is dimmed and the line below says why.
-            Pill(title: "START", fill: m.phoneReachable ? Ink.orange : Ink.button, ink: m.phoneReachable ? Ink.ink : Ink.dim, height: 84, size: 38, primary: true) { m.start(from: "START on screen (a touch, or double tap)") }
-            Text(m.phoneReachable ? "With iPhone" : "iPhone not reached · open Cockpit on your iPhone").font(barlow(17, .semibold, k))
-                .foregroundColor(m.phoneReachable ? Ink.soft : Ink.amber).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
+            // Start rides the card in view; dimmed, with the reason below, unless Cockpit on the iPhone is with us.
+            let on = ReadyLogic.startEnabled(link)
+            Pill(title: "START", fill: on ? Ink.orange : Ink.button, ink: on ? Ink.ink : Ink.dim, height: 70, size: 34, primary: true) { m.start(from: "START on screen (a touch, or double tap)") }
+            HStack(spacing: 8 * k) {
+                // The ride profile, shown only as the thing to tap.
+                Button { m.listing = "profiles" } label: {
+                    HStack(spacing: 4 * k) {
+                        Text(m.cards?.prof.first { $0.first == m.cards?.pid }.flatMap { $0.count > 1 ? $0[1] : nil } ?? "Profile")
+                            .font(barlow(17, .semibold, k)).lineLimit(1).minimumScaleFactor(0.7)
+                        Image(systemName: "chevron.down").font(.system(size: 11 * k * 1.6, weight: .bold))
+                    }
+                    .foregroundColor(.white).padding(.horizontal, 12 * k).frame(height: 34 * k)
+                    .background(Capsule().fill(Ink.button))
+                }.buttonStyle(.plain)
+                Text(ReadyLogic.words(link)).font(barlow(16, .semibold, k))
+                    .foregroundColor(link == .withIPhone ? Ink.soft : Ink.amber).lineLimit(2).minimumScaleFactor(0.75)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
-        /// "1 h 05 · with route, 31 mi" (board 1); a calendar workout not loaded says Start rides free.
-        static func line(_ mins: Double, _ rt: Frame.Ready.R?, _ imperial: Bool, notLoaded: Bool) -> String {
-            let h = Int(mins) / 60, mm = Int(mins) % 60
-            var t = h > 0 ? "\(h) h \(String(format: "%02d", mm))" : "\(mm) min"
-            if let rt = rt { t += " · with route, \(Words.ridden(rt.m, imperial))" }
-            if notLoaded { t += " · load it on your iPhone" }
-            return t
+    }
+}
+
+/// One card: what it is, its name, its shape or outline, and its route control.
+struct CardPanel: View {
+    @EnvironmentObject var m: RideModel
+    @Environment(\.k) var k
+    var card: ReadyCards.Card
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6 * k) {
+            Caption(text: ReadyLogic.caption(card.t), color: Ink.soft)
+            ViewThatFits(in: .horizontal) {
+                ForEach(ReadyLogic.names(card.n), id: \.self) { n in Text(n).font(barlow(32, .bold, k)).lineLimit(1).fixedSize() }
+                Text(ReadyLogic.names(card.n).last ?? card.n).font(barlow(32, .bold, k)).lineLimit(1).minimumScaleFactor(0.6)
+            }
+            if let sh = card.sh, !sh.isEmpty {
+                WorkoutShape(shape: stride(from: 0, to: sh.count - 1, by: 2).map { [Double(sh[$0]) / 100, Double(sh[$0 + 1]) / 100] }).frame(height: 46 * k)
+            } else if let rt = card.rt, card.t == "route" || card.sh == nil {
+                RouteOutline(points: rt.ol).frame(height: 58 * k).frame(maxWidth: .infinity)
+            } else {
+                Text("No workout · ride as you like").font(barlow(20, .medium, k)).foregroundColor(Ink.soft).frame(height: 46 * k)
+            }
+            Text(Self.line(card, m.imperial)).font(barlow(20, .medium, k)).foregroundColor(Ink.soft).lineLimit(1).minimumScaleFactor(0.7)
+            Spacer(minLength: 0)
+            if card.t != "route" {
+                // A route with a workout, or with Free ride: "Add route", or the route chosen; opens the route list.
+                Button { m.listing = "routes" } label: {
+                    let name = m.routeName(card)
+                    ViewThatFits(in: .horizontal) {
+                        ForEach(name.map { ReadyLogic.names($0).map { "Route · \($0)" } } ?? ["+ Add route"], id: \.self) { t in Text(t).lineLimit(1).fixedSize() }
+                        Text(name.map { "Route · \(ReadyLogic.names($0).last ?? $0)" } ?? "+ Add route").lineLimit(1).minimumScaleFactor(0.6)
+                    }
+                    .font(barlow(18, .semibold, k)).foregroundColor(.white)
+                    .padding(.horizontal, 12 * k).frame(height: 34 * k)
+                    .background(Capsule().fill(Ink.button))
+                }.buttonStyle(.plain)
+            }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(.vertical, 12 * k).padding(.horizontal, 16 * k)
+        .background(RoundedRectangle(cornerRadius: 22 * k).fill(Color(hex: 0x14213a)))
+    }
+    /// "1 h 05 · 8.1 mi" for a workout (with its route's distance); "8.1 mi · 420 ft climb" for a route.
+    static func line(_ c: ReadyCards.Card, _ imperial: Bool) -> String {
+        var parts: [String] = []
+        if let mins = c.min, mins > 0 { let h = Int(mins) / 60, mm = Int(mins) % 60; parts.append(h > 0 ? "\(h) h \(String(format: "%02d", mm))" : "\(mm) min") }
+        if let rt = c.rt {
+            parts.append(Words.ridden(rt.m, imperial))
+            if c.t == "route" { parts.append(imperial ? "\(Int((rt.asc * 3.28084).rounded())) ft climb" : "\(Int(rt.asc.rounded())) m climb") }
+        }
+        if parts.isEmpty { parts.append(c.t == "free" ? "Ride time, distance, the lot" : "") }
+        return parts.joined(separator: " · ")
+    }
+}
+
+/// A route's outline (a small drawing on a 0 to 99 grid), in the route's color.
+struct RouteOutline: View {
+    var points: [Int]
+    var body: some View {
+        GeometryReader { g in
+            let s = min(g.size.width, g.size.height) / 99
+            let dx = (g.size.width - 99 * s) / 2
+            Path { p in
+                var i = 0
+                while i + 1 < points.count {
+                    let q = CGPoint(x: dx + CGFloat(points[i]) * s, y: CGFloat(points[i + 1]) * s)
+                    if i == 0 { p.move(to: q) } else { p.addLine(to: q) }
+                    i += 2
+                }
+            }
+            .stroke(Ink.orange, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+        }
+    }
+}
+
+/// The route list and the profile list over Ready: a list the crown moves through; tap to set.
+struct PickList: View {
+    @EnvironmentObject var m: RideModel
+    var kind: String
+    var body: some View {
+        let routes = kind == "routes"
+        let items: [[String]] = routes ? [["-", "No route"]] + (m.cards?.routes ?? []) : (m.cards?.prof ?? [])
+        let chosen = routes ? (m.addedRoute[m.currentCard.id] ?? m.currentCard.rt?.id ?? "-") : (m.cards?.pid ?? "")
+        GeometryReader { g in
+            let k = min(g.size.width / 396, g.size.height / 484)
+            ScrollView {
+                VStack(spacing: 8 * k) {
+                    Text(routes ? "ROUTE" : "RIDE PROFILE").font(barlow(19, .semibold, k)).tracking(1.5 * k).foregroundColor(Ink.soft).clearOfClock(center: true)
+                    ForEach(items, id: \.self) { it in
+                        let id = it.first ?? "", name = it.count > 1 ? it[1] : id
+                        Button { routes ? m.chooseRoute(id) : m.chooseProfile(id) } label: {
+                            HStack {
+                                ViewThatFits(in: .horizontal) {
+                                    ForEach(ReadyLogic.names(name), id: \.self) { n in Text(n).lineLimit(1).fixedSize() }
+                                    Text(ReadyLogic.names(name).last ?? name).lineLimit(1).minimumScaleFactor(0.6)
+                                }
+                                Spacer(minLength: 0)
+                                if id == chosen { Image(systemName: "checkmark").foregroundColor(Ink.orange) }
+                            }
+                            .font(barlow(26, .bold, k)).foregroundColor(.white)
+                            .padding(.horizontal, 16 * k).frame(height: 62 * k)
+                            .background(RoundedRectangle(cornerRadius: 18 * k).fill(id == chosen ? Color(hex: 0x22324f) : Color(hex: 0x14213a)))
+                            .overlay(RoundedRectangle(cornerRadius: 18 * k).strokeBorder(id == chosen ? Ink.orange : .clear, lineWidth: 3 * k))
+                        }.buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 22 * k).padding(.top, 24 * k).padding(.bottom, 30 * k)
+            }
+        }
+        .background(Color.black)
+        .ignoresSafeArea()
+        .gesture(DragGesture(minimumDistance: 30).onEnded { g in if g.translation.width > 60 { m.listing = nil } })
     }
 }
 

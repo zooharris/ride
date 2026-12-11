@@ -85,7 +85,7 @@ describe('the watch map\'s rules (MapLogic.swift)', () => {
     expect(pages.match(/clearOfClock\(/g)?.length).toBeGreaterThanOrEqual(4);
   });
   it('has the Swift tests run on the build machine', () => {
-    expect(readFileSync(new URL('../../.github/workflows/watch-pictures.yml', import.meta.url), 'utf8')).toMatch(/swiftc -o \/tmp\/maptests ios\/App\/Watch\/MapLogic\.swift ios\/App\/WatchTests\/main\.swift/);
+    expect(readFileSync(new URL('../../.github/workflows/watch-pictures.yml', import.meta.url), 'utf8')).toMatch(/swiftc -o \/tmp\/maptests ios\/App\/Watch\/MapLogic\.swift ios\/App\/Watch\/ReadyLogic\.swift ios\/App\/WatchTests\/main\.swift/);
   });
 });
 
@@ -162,7 +162,8 @@ describe('the watch, 11 Dec morning', () => {
   it('never shows the profile name', () => {
     const pages = swift('Watch/Pages.swift') + swift('Watch/RidePages.swift');
     expect(pages).not.toMatch(/frame\?\.prof/);
-    expect(pages).toMatch(/Caption\(text: "COCKPIT", color: Ink\.soft\)/);
+    expect(pages).toMatch(/Text\("COCKPIT"\)/);
+    expect(pages).not.toMatch(/\) PROFILE"/);
   });
   it('draws parks and water under the roads, and names streets in two variants for Todd to choose', () => {
     const rp = swift('Watch/RidePages.swift');

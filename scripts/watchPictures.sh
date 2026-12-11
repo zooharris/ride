@@ -33,7 +33,8 @@ echo "$PICK" | while IFS='|' read -r TYPE SIZE NAME; do
   # The simulator's own clock shows a fixed time, as Apple's screenshots do.
   xcrun simctl status_bar "$UDID" override --time "9:41" > /dev/null 2>&1 || true
   xcrun simctl install "$UDID" "$APP" || { echo "install failed $NAME" >> "$OUT/FAILED.txt"; continue; }
-  for SCREEN in $SCREENS; do for LOOK in $LOOKS; do
+  # A screen may name its own looks ("ready-loaded:black,red"); otherwise every look.
+  for ENTRY in $SCREENS; do SCREEN="${ENTRY%%:*}"; LIST="$LOOKS"; [ "$ENTRY" != "$SCREEN" ] && LIST="$(echo "${ENTRY#*:}" | tr , " ")"; for LOOK in $LIST; do
     xcrun simctl terminate "$UDID" "$BUNDLE" > /dev/null 2>&1 || true
     xcrun simctl launch "$UDID" "$BUNDLE" -CockpitPictures "$SCREEN" -CockpitLook "$LOOK" > /dev/null 2>&1 || echo "launch failed $NAME $SCREEN $LOOK" >> "$OUT/FAILED.txt"
     sleep "${WAIT:-6}"

@@ -15,6 +15,7 @@ final class PhoneLink: NSObject, WCSessionDelegate {
     var onMusic: ((Frame.Music) -> Void)?
     var onRoute: ((String, [[Double]], [[Double]]) -> Void)?
     var onRoads: ((RoadSet) -> Void)?
+    var onCards: ((ReadyCards) -> Void)?
 
     private var started = false
 
@@ -75,6 +76,8 @@ final class PhoneLink: NSObject, WCSessionDelegate {
         if let text = m["g"] as? String, let data = text.data(using: .utf8) {
             if let g = try? JSONDecoder().decode(RoadSet.self, from: data) { onRoads?(g) }
         }
+        // Ready's cards (11 Dec), whenever they change on the phone with no ride on.
+        if let text = m["c"] as? String, let data = text.data(using: .utf8), let c = try? JSONDecoder().decode(ReadyCards.self, from: data) { onCards?(c) }
         // The music, just after a music button (board 7).
         if let text = m["m"] as? String, let data = text.data(using: .utf8) {
             struct Only: Decodable { var mu: Frame.Music }

@@ -82,12 +82,13 @@ final class RideWatch: NSObject, WCSessionDelegate {
     }
 
     /// Sent once rather than every second (board 9): the route's outline (`r`), delivered even if the watch is away for a
-    /// moment; the roads round the rider (`g`), only if it can be reached now.
+    /// moment; Ready's cards (`c`, 11 Dec), likewise; the roads round the rider (`g`), only if it can be reached now.
     func data(_ call: CAPPluginCall) {
         guard let k = call.getString("k"), let d = call.getString("data"), watchApp else { call.resolve(); return }
         let s = WCSession.default
-        if s.isReachable { s.sendMessage([k: d], replyHandler: nil) { _ in if k == "r" { s.transferUserInfo([k: d]) } } }
-        else if k == "r" { s.transferUserInfo([k: d]) }
+        let sure = k == "r" || k == "c"
+        if s.isReachable { s.sendMessage([k: d], replyHandler: nil) { _ in if sure { s.transferUserInfo([k: d]) } } }
+        else if sure { s.transferUserInfo([k: d]) }
         call.resolve()
     }
 
@@ -197,7 +198,8 @@ final class RideWatch: NSObject, WCSessionDelegate {
     private func command(_ c: String, id: String, at: Double) {
         // In the ride's own queue, at the moment it was pressed, for the pages to act on in order.
         queue?.put(["t": at, "k": "watch", "c": c, "id": id])
-        switch c {
+        // Start on a Ready card (11 Dec) starts the ride here as Start does; the pages load the card when they act on it.
+        switch c.hasPrefix("ride:") ? "start" : c {
         case "start" where st == "idle":
             st = "recording"; rideBase = 0; rideAt = Date(); distBase = 0; distAdd = 0
             page["wk"] = nil; page["tn"] = nil; page["off"] = nil; page["lap"] = 0

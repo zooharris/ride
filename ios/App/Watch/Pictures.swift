@@ -18,7 +18,8 @@ enum Pictures {
     }
 
     /// Every screen the run takes a picture of.
-    static let screens = ["splash", "ready", "ready-iphone", "key", "four", "two", "one", "workout", "turn",
+    static let screens = ["splash", "ready", "ready-iphone", "ready-loaded", "ready-today", "ready-free", "ready-workout", "ready-route",
+                          "ready-long", "ready-routes", "ready-profiles", "ready-with", "ready-open", "ready-away", "key", "four", "two", "one", "workout", "turn",
                           "map-middle", "map-near", "map-far", "map-noroute", "map-zoom",
                           "map-middle-a", "map-middle-b", "map-near-a", "map-near-b", "car", "carturn", "paused",
                           "confirmend", "waiting", "wristdown", "remote", "music", "chooser", "summary", "check"]
@@ -96,9 +97,42 @@ enum Pictures {
         }
         if screen == "car" || screen == "carturn" { f["car"] = ["eta": 6, "n": 2, "lit": 5] as [String: Any] }
         if screen == "paused" || screen == "confirmend" { f["st"] = "paused"; f["mv"] = false }
-        if ["splash", "ready", "ready-iphone", "summary"].contains(screen) {
+        if ["splash", "summary"].contains(screen) || screen.hasPrefix("ready") {
             f["st"] = "idle"
             if screen == "summary" { f["fin"] = ["at": Date().timeIntervalSince1970 * 1000, "how": "saved", "im": true, "rt": 4362, "d": 37980, "asc": 378, "pw": 214, "hr": 141] as [String: Any] }
+        }
+        // Ready as a chooser (11 Dec): sample cards, the card in view, the lists, and the three states.
+        if screen.hasPrefix("ready") || screen == "splash" {
+            let long = screen == "ready-long"
+            var ol: [Int] = []
+            if let r = map?.route, r.count > 2 {
+                let la = r.map { $0[0] }, lo = r.map { $0[1] * cos($0[0] * .pi / 180) }
+                let span = max((lo.max()! - lo.min()!), (la.max()! - la.min()!))
+                let step = max(1, r.count / 24)
+                for i in stride(from: 0, to: r.count, by: step) { ol += [Int((lo[i] - lo.min()!) / span * 99), Int((la.max()! - la[i]) / span * 99)] }
+            }
+            let shape = [15, 50, 25, 70, 15, 92, 10, 55, 20, 95, 15, 50]
+            func route(_ id: String, _ n: String, _ m: Double, _ asc: Double) -> [String: Any] { ["id": id, "n": n, "m": m, "asc": asc, "ol": ol] }
+            let cards: [String: Any] = [
+                "cards": [
+                    ["id": "loaded", "t": "loaded", "n": long ? "Threshold builder (4 × 8 min) with sprints and a long cool-down" : "Sweet spot 3 × 12", "min": 75, "sh": shape,
+                     "rt": route("r1", long ? "Washington and Old Dominion Trail to Purcellville and back" : "River loop", 15450, 120)] as [String: Any],
+                    ["id": "today", "t": "today", "n": "Endurance ride", "min": 60, "sh": [20, 55, 60, 70, 20, 55]] as [String: Any],
+                    ["id": "free", "t": "free", "n": "Free ride"] as [String: Any],
+                    ["id": "w:1", "t": "workout", "n": "VO2max 5 × 4", "min": 62, "sh": [15, 50, 10, 110, 8, 45, 10, 110, 8, 45, 10, 110, 39, 50]] as [String: Any],
+                    ["id": "w:2", "t": "workout", "n": "Tempo hour", "min": 60, "sh": [15, 55, 70, 82, 15, 50]] as [String: Any],
+                    ["id": "r:r1", "t": "route", "n": "River loop", "rt": route("r1", "River loop", 15450, 120)] as [String: Any],
+                    ["id": "r:r2", "t": "route", "n": "W&OD to Leesburg", "rt": route("r2", "W&OD to Leesburg", 48200, 260)] as [String: Any],
+                ],
+                "routes": [["r1", "River loop"], ["r2", "W&OD to Leesburg"], ["r3", "Lake Fairfax hills"], ["r4", "Hunter Mill and back"]],
+                "prof": [["p1", "Winter"], ["p2", "Road"], ["p3", "Gravel"]], "pid": "p1",
+            ]
+            if let d = try? JSONSerialization.data(withJSONObject: cards), let c = try? JSONDecoder().decode(ReadyCards.self, from: d) { m.takeCards(c) }
+            m.cardIndex = ["ready-today": 1, "ready-free": 2, "ready-workout": 3, "ready-route": 5][screen] ?? 0
+            m.pictureLink = screen == "ready-open" ? .openCockpit : screen == "ready-away" || screen == "ready" ? .outOfReach : .withIPhone
+            if screen == "ready-routes" { m.listing = "routes" }
+            if screen == "ready-profiles" { m.listing = "profiles" }
+            f["st"] = "idle"
         }
         guard let data = try? JSONSerialization.data(withJSONObject: f), let text = String(data: data, encoding: .utf8), let frame = Frame.read(text) else { return }
         m.pictureScreen = screen
@@ -114,7 +148,9 @@ struct PictureScreen: View {
     var body: some View {
         switch name {
         case "splash": SplashView()
-        case "ready", "ready-iphone": ReadyView()
+        case "ready-routes": PickList(kind: "routes")
+        case "ready-profiles": PickList(kind: "profiles")
+        case let s where s.hasPrefix("ready"): ReadyView()
         case "car", "carturn": if let c = m.frame?.car { CarView(car: c) }
         case "paused": PausedView()
         case "confirmend": ConfirmEndView()

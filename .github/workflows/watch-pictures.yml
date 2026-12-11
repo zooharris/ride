@@ -34,7 +34,7 @@ jobs:
           cp ios/App/Watch/PictureMap.json pictures/PictureMap.json
       - name: The map's rules, tested on their own
         run: |
-          swiftc -o /tmp/maptests ios/App/Watch/MapLogic.swift ios/App/WatchTests/main.swift 2>&1 | tee pictures/maptests.txt
+          swiftc -o /tmp/maptests ios/App/Watch/MapLogic.swift ios/App/Watch/ReadyLogic.swift ios/App/WatchTests/main.swift 2>&1 | tee pictures/maptests.txt
           /tmp/maptests 2>&1 | tee -a pictures/maptests.txt
       - name: Apple's watch software on the build machine
         run: |

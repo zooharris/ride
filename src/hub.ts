@@ -17,7 +17,7 @@ import { CLIMB, begin, climbsAt, extend, result, routeClimbs, routeGradeAt, star
 import { WorkoutRun, type WorkoutNow } from './engine/workoutRun';
 import { HR_LADDER, hrBounds, powerBounds, setOwnZones } from './engine/zones';
 import { DEFAULT_DEVICE_NAME, leaveCheck, newDeviceId, numbersFrom, phoneFolder, readShared, takeOff, writeOwn, type OwnEntries, type Shared } from './link';
-import { clearLive, deleteRide, deleteWorkout, getRide, listRides, listWorkouts, saveLive, saveRide, saveRoute, saveWorkout, type StoredWorkout } from './store/db';
+import { clearLive, deleteRide, deleteWorkout, getRide, getRoute, listRides, listRoutes, listWorkouts, saveLive, saveRide, saveRoute, saveWorkout, type StoredWorkout } from './store/db';
 import { extOf, readWorkoutFile } from './files/workoutFiles';
 import { SETUP_DIR, readSetup, setupBody, setupPath, withSetup, type SetupFile } from './setupBackup';
 import { GUIDE, startGuide, stepGuide, type GuideState, type Phase, type Pointer, type Say } from './engine/guide';
@@ -43,6 +43,7 @@ import { WatchLink } from './watch/link';
 import { readyPick, rideEnd, stepDiag, thin, workoutShape, type RideEnd, type WatchFrame } from './watch/frame';
 import { addWatchPage, hideWatchPage, moveWatchPage, removeWatchPage, setWatchField, tidyWatchPages, watchFieldList, watchFieldValues, watchPagesShown, type WatchPage, type WatchPageKind } from './watch/pages';
 import { RoadsNear } from './watch/roads';
+import { cardChoice, watchCards, type HeldWorkout } from './watch/cards';
 import { watchLookFor } from './watch/look';
 import { buildTimeline } from './cycling/player/timeline';
 import { turnWords } from './engine/guide';
@@ -142,8 +143,59 @@ export class Hub {
     lights: () => { this.doJob('nextLightSet'); this.tell(); },
     setField: (pageId, slot, fieldId) => this.setWatchPages(setWatchField(this.watchPages(), pageId, slot, fieldId)),
     heartRate: (t, bpm) => { if (this.practice) return; const r = this.fromSources(WATCH_ID, t, { hr: bpm }); if (r.hr != null) this.rec.reading(t, r); },
+    startCard: (card, route, at) => { void this.startCard(card, route, Math.min(at, Date.now())); },
+    chooseRoute: (id) => { void this.routeById(id).then((r) => { if (r !== false) this.useRoute(r); }); },
+    chooseProfile: (id) => { if (this.settings.profiles.some((p) => p.id === id)) this.useProfile(id); },
   });
+  /** The routes Cockpit holds, kept for the watch's Ready cards (read again now and then while no ride is on). */
+  private routesHeld: Route[] = [];
+  private routesReadAt = 0;
+  /** A route by its id ("-": none); false if it is not held. */
+  private async routeById(id: string): Promise<Route | undefined | false> {
+    if (id === '-' || !id) return undefined;
+    return this.routesHeld.find((r) => r.id === id) ?? (await getRoute(id).catch(() => undefined)) ?? false;
+  }
+  /** Start from the watch on a Ready card (11 Dec): the phone loads the card, then starts, as if chosen here. */
+  async startCard(card: string, route: string, at: number): Promise<void> {
+    if (this.rec.state !== 'idle') return;
+    const t = this.todays();
+    const c = cardChoice(card, route, { today: t ? { id: t.id, workout: t.workout, basis: t.basis } as never : undefined, workouts: this.heldWorkouts() });
+    if (!c) return;
+    if (c.workout === null) this.useWorkout(undefined);
+    else if (c.workout) { const w = c.workout as { id: string; workout: Workout; basis?: Basis }; this.useWorkout({ workout: w.workout, basis: w.basis ?? 'power', ...(card === 'today' ? { plannedId: w.id } : {}) }); }
+    if (c.route === null) this.useRoute(undefined);
+    else if (c.route) { const r = await this.routeById(c.route); if (r) this.useRoute(r); }
+    this.startRide(false, at);
+    this.fromWatch = { kind: 'started', at: Date.now() };
+    this.tell();
+  }
+  /** The workouts Cockpit holds: files brought in, and those Antogo sent to the bike computer. */
+  private heldWorkouts(): HeldWorkout[] {
+    const used = this.settings.used ?? {};
+    return [
+      ...this.fileWorkouts.map((w) => ({ id: w.id, workout: w.workout, basis: w.basis, added: w.added, used: used[`w:${w.id}`] ?? used[`w:${w.workout.id}`] })),
+      ...(this.shared?.sent ?? []).map((w) => ({ id: w.id, workout: w.workout, basis: w.basis, added: Date.parse(w.at) || 0, used: used[`w:${w.id}`] ?? used[`w:${w.workout.id}`] })),
+    ];
+  }
+  /** Ready's cards for the watch (11 Dec): built while no ride is on, sent when they change. */
+  private watchCards(now: number): void {
+    if (!this.watch.present || this.rec.state !== 'idle') return;
+    if (now - this.routesReadAt > 30000) { this.routesReadAt = now; void listRoutes().then((r) => { this.routesHeld = r; }).catch(() => undefined); }
+    const used = this.settings.used ?? {};
+    const t = this.todays(), w = this.workout;
+    const cards = watchCards({
+      loaded: w || this.route ? { workout: w ? { id: w.plannedId ?? w.workout.id, workout: w.workout } : undefined, route: this.route } : undefined,
+      today: t ? { id: t.id, workout: t.workout } : undefined,
+      workouts: this.heldWorkouts(),
+      routes: this.routesHeld.map((r) => ({ ...r, used: used[`r:${r.id}`] })),
+      profiles: this.settings.profiles.length ? this.settings.profiles.map((p) => ({ id: p.id, name: p.name })) : [{ id: '', name: 'Road' }],
+      profileId: this.settings.profileId,
+      shape: (x) => { try { const steps = buildTimeline(x, this.profile()); return { mins: Math.round(steps.reduce((a, s) => a + s.seconds, 0) / 60), shape: workoutShape(steps, 16) }; } catch { return { mins: 0, shape: [] }; } },
+    });
+    this.watch.sendCards(JSON.stringify(cards));
+  }
   fromWatch?: { kind: 'started' | 'ended'; at: number; ride?: RideRecord };
+  private cardsAt = 0;
   /** The ride just ended, for the watch's summary (board 16). */
   private watchEnd?: RideEnd;
   /** Diagnostics, to be removed before public release (10 Dec): how often the screens were paused while a ride ran,
@@ -549,6 +601,7 @@ export class Hub {
       this.followTrack(now);
       void this.watch.tick(now, () => this.watchInput(now));
       this.watchMap();
+      if (now - this.cardsAt > 3000) { this.cardsAt = now; this.watchCards(now); }
       if (this.rec.state !== 'idle' && !this.practice && now - this.lastSave > 30000) {
         this.lastSave = now;
         void saveLive(toRecord(this.rec)).catch(() => undefined);
@@ -1358,6 +1411,13 @@ export class Hub {
 
   /** `at`: when the ride began; now, unless the Start came from the watch while the screens slept. */
   startRide(practice = false, at = Date.now()): void {
+    // What was ridden, for the watch's Ready cards (most recently used first).
+    if (!practice && (this.workout || this.route)) {
+      const used = { ...(this.settings.used ?? {}) };
+      if (this.workout) used[`w:${this.workout.plannedId ?? this.workout.workout.id}`] = at;
+      if (this.route) used[`r:${this.route.id}`] = at;
+      this.update({ used });
+    }
     // A practice ride sets off from where the phone is, when the phone knows.
     this.simFrom = this.live.lat != null && this.live.lon != null ? [this.live.lat, this.live.lon] : undefined;
     this.practice = practice;

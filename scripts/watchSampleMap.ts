@@ -6,7 +6,7 @@
  * contributors, via OpenFreeMap; credited in Cockpit's notices as the rest of the map data is.
  * Run where the tiles can be reached:  npx vite-node scripts/watchSampleMap.ts <out.json>
  */
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { ROADS, areasNear, metresBetween, pack, roadsMessage, tilesAround, waysOfTile, type Area, type LatLon, type NamedWay, type Way } from '../src/watch/roads';
 
 const PLACE = { name: 'Reston, Virginia (W&OD trail, Dulles Toll Road)', at: [38.9516, -77.3445] as LatLon };
@@ -75,8 +75,14 @@ const sample = {
   roads: pack(msg), route: thin5(path), turn: { kind: turn.kind, road: road ?? null },
   scenes: { middle: { ...middle, trail: trailTo(middle.along) }, near: { ...near, trail: trailTo(near.along) }, noroute: { pos: middle.pos, trail: trailTo(middle.along) } },
 };
+// The scenes added 11 Dec (afternoon): the rider on a named main street, a side street and in a dense neighborhood, each
+// with its own route and turn (scripts/watchPictureScenes.json, found along this same road data).
+const extra = JSON.parse(readFileSync(new URL('./watchPictureScenes.json', import.meta.url), 'utf8')) as { scenes: Record<string, unknown> };
+Object.assign(sample.scenes, extra.scenes);
 writeFileSync(out, JSON.stringify(sample));
 const bytes = JSON.stringify(pack(msg)).length;
 const areaBytes = JSON.stringify(pack(msg).pa).length + JSON.stringify(msg.an).length;
 console.log(`areas: ${msg.a.length} shapes, ${msg.a.reduce((a, x) => a + x[1].length, 0)} points, ${areaBytes} bytes, names ${msg.an.map((x) => x[1]).join(', ')}`);
+const trailNames = msg.n.filter((x) => x[0] === 4);
+console.log(`trail names: ${trailNames.length} lines (${[...new Set(trailNames.map((x) => x[1]))].join(', ')}), ${JSON.stringify(pack({ ...msg, n: trailNames, l: [], k: [] }).pn).length} bytes of ${bytes}`);
 console.log(`route ${Math.round(along[along.length - 1])} m, ${turns.length} turns, next turn ${turn.kind} onto ${road}; roads message ${bytes} bytes, ${msg.l.length} lines, ${msg.l.reduce((a, l) => a + l.length, 0)} points, ${msg.n.length} named; by kind ${[0, 1, 2, 3, 4].map((k) => msg.k.filter((x) => x === k).length)}`);

@@ -32,8 +32,9 @@ export const KIND_NAMES = ['main', 'connecting', 'residential', 'service', 'trai
 export const KIND_RADIUS_M: Record<RoadKind, number> = { 0: 3000, 1: 3000, 2: 1300, 3: 450, 4: 1300 };
 /** Points closer than this are dropped, by kind (metres): the long roads seen from far need fewer points. */
 export const KIND_STEP_M: Record<RoadKind, number> = { 0: 25, 1: 20, 2: 11, 3: 8, 4: 11 };
-/** Names are sent for main and connecting roads, and for residential streets near the rider (for the Near view). */
-export const NAME_RADIUS_M: Record<RoadKind, number> = { 0: 3000, 1: 3000, 2: 1000, 3: 0, 4: 0 };
+/** Names are sent for main and connecting roads, for residential streets near the rider (for the Near view), and for
+ *  trails and bike paths as far out as they are drawn (11 Dec, afternoon: a rider on the W&OD sees its name). */
+export const NAME_RADIUS_M: Record<RoadKind, number> = { 0: 3000, 1: 3000, 2: 1000, 3: 0, 4: 1300 };
 
 export function kindOf(cls: string, subclass?: string, ramp?: boolean): RoadKind | undefined {
   if (cls === 'motorway' || cls === 'trunk' || cls === 'primary') return ramp ? 1 : 0;
@@ -242,7 +243,7 @@ export function waysOfTile(bytes: Uint8Array, x: number, y: number, z: number): 
     const f = nl.feature(i);
     const n = String(f.properties['name:latin'] ?? f.properties.name ?? f.properties.name_en ?? '').trim();
     const k = kindOf(String(f.properties.class), f.properties.subclass as string | undefined, false);
-    if (f.type !== 2 || !n || k == null || k > 2) continue;
+    if (f.type !== 2 || !n || k == null || k === 3) continue;
     for (const ring of f.loadGeometry()) names.push({ k, n, p: ring.map((pt) => tilePoint(x, y, z, pt.x, pt.y, nl.extent)) });
   }
   return { ways, names, areas };
@@ -259,7 +260,7 @@ export function roadsMessage(ways: Way[], names: NamedWay[], at: LatLon, o: { ma
     for (const l of lines) { msg.l.push(l); msg.k.push(k); budget -= l.length; }
   }
   const seen = new Set<string>();
-  for (const k of [0, 1, 2] as RoadKind[]) {
+  for (const k of [0, 1, 2, 4] as RoadKind[]) {
     if (!NAME_RADIUS_M[k]) continue;
     for (const w of names.filter((x) => x.k === k)) {
       for (const l of nearbyLines([w.p], at, { radiusM: NAME_RADIUS_M[k], minStepM: 25, maxPoints: 400 })) {

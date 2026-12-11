@@ -436,8 +436,31 @@ final class RideModel: ObservableObject {
     @Published private(set) var routeId: String?
     @Published private(set) var routePts: [[Double]] = []
     @Published private(set) var trail: [[Double]] = []
-    @Published private(set) var roads = RoadSet()
+    @Published private(set) var roads = RoadSet() { didSet { namedJoined = Self.joinNamed(roads.n) } }
+    /// The named roads with the pieces of each street joined (the data cuts streets at its tile edges), for the names.
+    private(set) var namedJoined: [RoadSet.NamedRoad] = []
+    /// The banner shows the way back to the start (no route, and the rider asked for it). Nothing asks for it yet but
+    /// the pictures mode: with no route the banner shows the ride.
+    var backToStart = false
     private var routeAsked = Date.distantPast
+
+    static func joinNamed(_ named: [RoadSet.NamedRoad]) -> [RoadSet.NamedRoad] {
+        guard let first = named.first?.pts.first, first.count == 2 else { return named }
+        let cosL = cos(first[0] * .pi / 180)
+        func m(_ a: [Double]) -> CGPoint { CGPoint(x: a[1] * cosL * 111_320, y: a[0] * 110_540) }
+        func back(_ p: CGPoint) -> [Double] { [Double(p.y) / 110_540, Double(p.x) / (cosL * 111_320)] }
+        var groups: [String: (kind: Int, name: String, lines: [[CGPoint]])] = [:]
+        var order: [String] = []
+        for r in named where r.pts.count > 1 {
+            let key = "\(r.kind)|\(r.name)"
+            if groups[key] == nil { groups[key] = (r.kind, r.name, []); order.append(key) }
+            groups[key]?.lines.append(r.pts.filter { $0.count == 2 }.map(m))
+        }
+        return order.flatMap { key -> [RoadSet.NamedRoad] in
+            let g = groups[key]!
+            return MapNames.join(g.lines).map { RoadSet.NamedRoad(kind: g.kind, name: g.name, pts: $0.map(back)) }
+        }
+    }
 
     func takeRoute(_ id: String, _ pts: [[Double]], _ tr: [[Double]]) {
         routeId = id; routePts = pts

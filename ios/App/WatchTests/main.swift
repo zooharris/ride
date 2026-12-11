@@ -114,5 +114,30 @@ check(ReadyLogic.words(.openCockpit) == "Open Cockpit on your iPhone" && ReadyLo
 let nm = ReadyLogic.names("Threshold builder (4 × 8 min) with sprints")
 check(nm.first == "Threshold builder (4 × 8 min) with sprints" && nm.contains("Threshold builder") && !nm.contains { $0.contains("…") }, "names shorten by rule, never with dots")
 
+// Street names to the approved proof (11 Dec, afternoon).
+let pieceA = (0..<10).map { CGPoint(x: CGFloat($0) * 20, y: 0) }, pieceB = (8..<20).map { CGPoint(x: CGFloat($0) * 20, y: 2) }
+let joined = MapNames.join([pieceA, pieceB])
+check(joined.count == 1 && MapNames.length(joined[0]) > 370, "the pieces of a street cut at a tile edge are joined (\(joined.map { MapNames.length($0) }))")
+let twin = MapNames.join([pieceA, pieceA.map { CGPoint(x: $0.x, y: $0.y + 8) }.reversed()])
+check(twin.count == 1, "the other half of a divided road is not named twice")
+let across = MapNames.join([pieceA, (0..<10).map { CGPoint(x: 180, y: CGFloat($0) * 20) }])
+check(across.count == 2, "a street is not joined to a road that crosses it")
+check(MapBanner.height(size: CGSize(width: 205, height: 251), twoLines: true) > MapBanner.height(size: CGSize(width: 205, height: 251), twoLines: false), "the banner slimmer with no route")
+let scr = CGSize(width: 205, height: 251), ptr = CGPoint(x: 102.5, y: 165)
+let up = (0..<30).map { CGPoint(x: 102.5, y: 300 - CGFloat($0) * 12) }
+let crossing = (0..<30).map { CGPoint(x: -20 + CGFloat($0) * 9, y: 90) }
+let sc = MapNames.Scene(size: scr, zoom: .middle, pointer: ptr, blocks: [CGRect(x: 0, y: 0, width: 205, height: 42)], routeAhead: [], ridden: [],
+                        turnRoad: nil, roadWidth: [0: 6.9, 1: 2.6, 2: 1.1])
+let adv: (String, CGFloat, Bool) -> CGFloat = { _, s, _ in s * 0.5 }
+let names = MapNames.place(roads: [.init(kind: 1, name: "S Lakes Dr", pts: up), .init(kind: 0, name: "Sunrise Valley Dr", pts: crossing)], areas: [], scene: sc,
+                           advance: adv, areaWidth: { n, s in CGFloat(n.count) * s * 0.5 })
+check(names.contains { $0.name == "S Lakes Dr" && $0.level && $0.glyphs.first!.at.x > ptr.x }, "the rider's street level, right of the pointer")
+check(names.contains { $0.name == "Sunrise Valley Dr" && !$0.level }, "a crossing road named along its line")
+for n in names { for g in n.glyphs { check(g.at.y > 42, "\(n.name) clear of the banner") } }
+let far = MapNames.place(roads: [.init(kind: 1, name: "S Lakes Dr", pts: up), .init(kind: 2, name: "Side Ct", pts: crossing)], areas: [],
+                         scene: MapNames.Scene(size: scr, zoom: .far, pointer: ptr, blocks: [], routeAhead: [], ridden: [], turnRoad: nil, roadWidth: [:]),
+                         advance: adv, areaWidth: { _, _ in 0 })
+check(far.isEmpty, "zoomed out, only main roads are named")
+
 print("map tests: \(passed) passed, \(failed) failed")
 exit(failed == 0 ? 0 : 1)

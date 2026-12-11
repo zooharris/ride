@@ -1,13 +1,24 @@
 name: Antogo Cockpit's Apple Watch app — real pictures of the watch screens (never signs, never uploads)
 
 # Brief of 10 Dec (late night), section 1. Runs only when asked: a push to the watch branch whose message carries
-# [pictures], or a run started by hand. The watch app is built for Apple's watch simulator, unsigned, and started in its
+# [pictures], or a run started by hand. A quick run of some screens only (brief of 11 Dec, afternoon): "[pictures map]"
+# takes the screens listed in scripts/watchPictureScreens-map.txt (any "[pictures <list>]" names such a file), and
+# "[sizes large]" or "[sizes small]" takes one watch only. The watch app is built for Apple's watch simulator, unsigned, and started in its
 # pictures mode on the smallest and largest watch; a picture is taken of every screen in every look. Nothing is signed or
 # uploaded to Apple; the pictures are kept on the branch watch-pictures, where they can be read.
 on:
   push:
     branches: [watch]
   workflow_dispatch:
+    inputs:
+      list:
+        description: 'A short list of screens (scripts/watchPictureScreens-<list>.txt); empty for every screen'
+        required: false
+        default: ''
+      sizes:
+        description: 'small, large, or both (empty)'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -18,7 +29,7 @@ concurrency:
 
 jobs:
   pictures:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[pictures]')
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[pictures')
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -54,9 +65,17 @@ jobs:
       - name: The pictures
         if: always()
         timeout-minutes: 60
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
+          LIST_IN: ${{ github.event.inputs.list }}
+          SIZES_IN: ${{ github.event.inputs.sizes }}
         run: |
-          SCREENS=$(cat scripts/watchPictureScreens.txt 2>/dev/null | tr '\n' ' ')
-          WAIT=5 bash scripts/watchPictures.sh "$APP" pictures $SCREENS 2>&1 | tail -40
+          LIST="$LIST_IN"; [ -z "$LIST" ] && LIST=$(printf '%s' "$MESSAGE" | grep -o '\[pictures [a-z0-9-]*\]' | head -1 | sed 's/\[pictures \(.*\)\]/\1/')
+          SIZES="$SIZES_IN"; [ -z "$SIZES" ] && SIZES=$(printf '%s' "$MESSAGE" | grep -o '\[sizes [a-z]*\]' | head -1 | sed 's/\[sizes \(.*\)\]/\1/')
+          FILE=scripts/watchPictureScreens.txt; [ -n "$LIST" ] && [ -f "scripts/watchPictureScreens-$LIST.txt" ] && FILE="scripts/watchPictureScreens-$LIST.txt"
+          echo "screens from $FILE, sizes ${SIZES:-both}" | tee pictures/list.txt
+          SCREENS=$(grep -v '^#' "$FILE" | tr '\n' ' ')
+          SIZES="$SIZES" WAIT=${WAIT:-5} bash scripts/watchPictures.sh "$APP" pictures $SCREENS 2>&1 | tail -40
       - name: The pictures, kept where they can be read
         if: always()
         continue-on-error: true

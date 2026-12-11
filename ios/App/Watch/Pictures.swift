@@ -22,10 +22,20 @@ enum Pictures {
                           "ready-long", "ready-routes", "ready-profiles", "ready-with", "ready-open", "ready-away", "key", "four", "two", "one", "workout", "turn",
                           "map-middle", "map-near", "map-far", "map-noroute", "map-zoom",
                           "map-middle-a", "map-middle-b", "map-near-a", "map-near-b", "car", "carturn", "paused",
+                          // 11 Dec (afternoon): a named main street, a side street and a dense neighborhood, at each zoom,
+                          // with a route and without; off route; back to start.
+                          "map-main-far", "map-main-middle", "map-main-near", "map-main-far-route", "map-main-middle-route", "map-main-near-route",
+                          "map-side-far", "map-side-middle", "map-side-near", "map-side-far-route", "map-side-middle-route", "map-side-near-route",
+                          "map-hood-far", "map-hood-middle", "map-hood-near", "map-hood-far-route", "map-hood-middle-route", "map-hood-near-route",
+                          "map-off", "map-back",
                           "confirmend", "waiting", "wristdown", "remote", "music", "chooser", "summary", "check"]
 
     struct Sample: Decodable {
-        struct Scene: Decodable { var pos: [Double]; var inM: Double?; var along: Double?; var trail: [[Double]] }
+        struct Scene: Decodable {
+            var pos: [Double]; var inM: Double?; var along: Double?; var trail: [[Double]]
+            /// The scenes added 11 Dec (afternoon) carry their own route and turn.
+            var route: [[Double]]?; var turn: Turn?
+        }
         struct Turn: Decodable { var kind: String; var road: String? }
         var place: String
         var roads: RoadSet
@@ -71,8 +81,9 @@ enum Pictures {
             f["pos"] = s.pos
             if withRoute {
                 f["rid"] = "sample"
-                route = map?.route ?? []
-                if let d = s.inM { f["tn"] = ["id": 3, "kind": map?.turn.kind ?? "left", "inM": d, "road": turnRoad, "words": "Turn onto \(turnRoad)", "near": d <= 400] as [String: Any] }
+                route = s.route ?? map?.route ?? []
+                let road = s.turn?.road ?? turnRoad, kind = s.turn?.kind ?? map?.turn.kind ?? "left"
+                if let d = s.inM { f["tn"] = ["id": 3, "kind": kind, "inM": d, "road": road, "words": "Turn onto \(road)", "near": d <= 400] as [String: Any] }
             } else {
                 f.removeValue(forKey: "rl"); f.removeValue(forKey: "eta")
                 if let start = s.trail.first { f["ptr"] = start }
@@ -89,6 +100,18 @@ enum Pictures {
         case "map-far": useScene("middle", withRoute: true); page = "w-map"; m.pictureZoom = .far; m.pictureScale = true
         case "map-zoom": useScene("middle", withRoute: true); page = "w-map"; m.pictureZoom = .near; m.pictureScale = true
         case "map-noroute": useScene("noroute", withRoute: false); page = "w-map"
+        case "map-off":
+            // Off route: the rider on South Lakes Drive, the way back to the route a little ahead.
+            useScene("main", withRoute: true); page = "w-map"; m.pictureZoom = .middle
+            f["off"] = true
+            if route.count > 8 { f["ptr"] = route[8] }
+        case "map-back": useScene("main", withRoute: false); page = "w-map"; m.pictureZoom = .middle; m.backToStart = true
+        case let s where s.hasPrefix("map-") && s.split(separator: "-").count >= 3:
+            // "map-<scene>-<zoom>" and "map-<scene>-<zoom>-route" (11 Dec, afternoon).
+            let parts = s.split(separator: "-").map(String.init)
+            if map?.scenes[parts[1]] != nil, let z = ["far": MapZoom.far, "middle": .middle, "near": .near][parts[2]] {
+                useScene(parts[1], withRoute: parts.count > 3 && parts[3] == "route"); page = "w-map"; m.pictureZoom = z
+            }
         case "four": page = "w-four"
         case "two": page = "w-two"
         case "one": page = "w-one"

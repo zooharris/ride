@@ -24,6 +24,8 @@ def first(c):
 s=first(['Apple Watch SE 3 (40mm)','Apple Watch SE (40mm) (2nd generation)','Apple Watch Series 6 (40mm)'])
 l=first(['Apple Watch Ultra 3 (49mm)','Apple Watch Ultra 2 (49mm)'])
 print(s.split('|')[0]+'|small|'+s.split('|')[1]); print(l.split('|')[0]+'|large|'+l.split('|')[1])")
+# SIZES=small or SIZES=large: one watch only (a quick run).
+[ -n "${SIZES:-}" ] && [ "$SIZES" != "both" ] && PICK=$(echo "$PICK" | grep "|$SIZES|")
 echo "$PICK" | tee "$OUT/watches.txt"
 echo "$PICK" | while IFS='|' read -r TYPE SIZE NAME; do
   [ -z "$TYPE" ] && continue

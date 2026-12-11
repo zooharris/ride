@@ -1,0 +1,25 @@
+# The map pictures for the banner and street names (brief of 11 Dec, afternoon): a named main street, a side street and
+# a dense neighborhood, zoomed out, middle and close up, without a route and with one; Red night in the middle view;
+# off route and back to start.
+map-main-far:day,night,black
+map-main-middle:day,night,black,red
+map-main-near:day,night,black
+map-main-far-route:day,night,black
+map-main-middle-route:day,night,black,red
+map-main-near-route:day,night,black
+map-side-far:day,night,black
+map-side-middle:day,night,black,red
+map-side-near:day,night,black
+map-side-far-route:day,night,black
+map-side-middle-route:day,night,black,red
+map-side-near-route:day,night,black
+map-hood-far:day,night,black
+map-hood-middle:day,night,black,red
+map-hood-near:day,night,black
+map-hood-far-route:day,night,black
+map-hood-middle-route:day,night,black,red
+map-hood-near-route:day,night,black
+map-off:day,black
+map-back:day,black
+map-middle:day,black
+map-noroute:day,black

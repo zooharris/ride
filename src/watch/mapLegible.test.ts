@@ -48,6 +48,12 @@ describe('the roads sent to the watch', () => {
     expect(NAME_RADIUS_M[3]).toBe(0);
   });
 
+  it('names trails and bike paths too (11 Dec, afternoon)', () => {
+    const msg = roadsMessage([], [{ k: 4, n: 'Washington and Old Dominion Railroad Regional Park Trail', p: line(600) }], at);
+    expect(msg.n.map((x) => [x[0], x[1]])).toEqual([[4, 'Washington and Old Dominion Railroad Regional Park Trail']]);
+    expect(NAME_RADIUS_M[4]).toBeGreaterThan(0);
+  });
+
   it('keeps within the size limit', () => {
     const ways: Way[] = Array.from({ length: 400 }, (_, i) => ({ k: 2 as const, p: line((i % 40) * 30, 2400) }));
     const msg = roadsMessage(ways, [], at, { maxPoints: 1000 });
@@ -65,17 +71,23 @@ describe('the watch map\'s rules (MapLogic.swift)', () => {
     // Square ends, never rounded into blobs.
     expect(swift('Watch/RidePages.swift')).toMatch(/lineCap: \.butt/);
   });
-  it('names at most four streets, and always the next turn\'s', () => {
-    expect(logic).toMatch(/max: Int = 4/);
+  it('names the next turn\'s street in the banner, never the street the rider is on (11 Dec, afternoon)', () => {
     const rp = swift('Watch/RidePages.swift');
-    expect(rp).toMatch(/The street of the next turn is always named/);
-    expect(rp).toMatch(/Font\.custom\("BarlowSemiCondensed-Bold", size: 15\)/);
+    const says = rp.slice(rp.indexOf('enum BannerSays'), rp.indexOf('struct MapBannerView'));
+    expect(says).toMatch(/case turn\(kind: String, distance: String, road: String\?\)/);
+    expect(says).toMatch(/case ride\(time: String, distance: String\)/);
+    expect(says).not.toMatch(/onRoad|myName/);
+    // Names along their own roads, fewer as the view zooms out; the rider's street level beside the pointer.
+    expect(logic).toMatch(/static func place\(roads: \[Road\]/);
+    expect(logic).toMatch(/let maxNames = \[5, 7, 8\]\[sc\.zoom\.rawValue\]/);
+    expect(logic).toMatch(/static func join\(_ pieces: \[\[CGPoint\]\]/);
   });
   it('keeps the watch\'s clock corner clear on the map and on Ready', () => {
     const rp = swift('Watch/RidePages.swift');
-    // The turn pill, off route and back to start sit left of the clock; the names keep out of its corner.
-    expect(rp.match(/\.clearOfClock\(center: true\)/g)?.length).toBeGreaterThanOrEqual(5);
-    expect(rp).toMatch(/\[clock, pillBlock, footBlock, pointerBlock, dotsBlock\]/);
+    // The map's banner runs across the top under the clock, so the clock is always on a dark ground: no shading.
+    expect(rp).toMatch(/MapBannerView\(says: says, look: m\.mapLook, height: bh\)/);
+    expect(rp).not.toMatch(/RadialGradient/);
+    expect(rp).toMatch(/blocks: \[lay\.pillBlock, lay\.footPill, lay\.dotsBlock\]/);
     const pages = swift('Watch/Pages.swift');
     expect(pages).toMatch(/1 - MapLogic\.clockShare/);
     // Our own time of day is gone from the top line: the watch's clock shows it.
@@ -103,16 +115,16 @@ describe('the roads, packed for the trip to the watch', () => {
 
 describe('the corrections of 11 Dec', () => {
   const rp = swift('Watch/RidePages.swift');
-  it('always names the road the rider is on, and lets names sit beside a road', () => {
-    expect(rp).toMatch(/The road the rider is on, if it has a name/);
-    expect(rp).toMatch(/if riding \{ role = -1 \}/);
-    expect(rp).toMatch(/spots\.append\(CGPoint\(x: p\.x \+ nx, y: p\.y \+ ny\)\)/);
+  it('names the road the rider is on beside the pointer, and sets a name beside a road the route runs along', () => {
+    const logic = swift('Watch/MapLogic.swift');
+    expect(logic).toMatch(/The rider's own street: level, beside the pointer, right \(or left if the right is blocked\)/);
+    expect(logic).toMatch(/A road the route or the road ridden runs along is named beside it, not on it/);
   });
-  it('stops the screen edge short of the clock, and shades the Day map softly under the clock (no patch)', () => {
+  it('stops the screen edge short of the clock; on the map the banner lies under the clock instead (11 Dec, afternoon)', () => {
     const style = swift('Watch/Style.swift');
     expect(style).toMatch(/struct ScreenEdge[\s\S]*clockBox[\s\S]*destinationOut/);
     expect(style).not.toMatch(/RoundedRectangle\(cornerRadius: 98 \* k, style: \.continuous\)\.strokeBorder\(edge/);
-    expect(rp).toMatch(/if m\.mapLook == "day" \{\s*RadialGradient\(/);
+    expect(rp).not.toMatch(/RadialGradient\(/);
     expect(rp).not.toMatch(/RoundedRectangle\(cornerRadius: 16 \* k\)\.fill\(Color\.black\)\s*\.frame\(width: g\.size\.width \* 0\.255/);
   });
 });
@@ -168,11 +180,9 @@ describe('the watch, 11 Dec morning', () => {
     expect(pages).toMatch(/Text\("COCKPIT"\)/);
     expect(pages).not.toMatch(/\) PROFILE"/);
   });
-  it('draws parks and water under the roads, and names streets in two variants for Todd to choose', () => {
+  it('draws parks and water under the roads', () => {
     const rp = swift('Watch/RidePages.swift');
     expect(rp.indexOf('Parkland, woods and water, flat under the roads')).toBeLessThan(rp.indexOf('for kind in MapLogic.drawOrder'));
-    expect(rp).toMatch(/max: MapLogic\.nameLimit\(variant\)/);
-    expect(rp).toMatch(/size: 13\)/);
     expect(swift('Watch/Pictures.swift')).toMatch(/"map-middle-a", "map-middle-b", "map-near-a", "map-near-b"/);
   });
 });

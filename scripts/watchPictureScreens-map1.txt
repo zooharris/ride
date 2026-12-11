@@ -1,0 +1,11 @@
+# A first quick look at the map (brief of 11 Dec, afternoon): a few scenes and looks only.
+map-main-middle:day,night,black,red
+map-main-middle-route:day,black
+map-main-near:day
+map-main-far:day
+map-side-near:day
+map-hood-middle:day
+map-hood-near-route:night
+map-off:black
+map-back:day
+map-noroute:night

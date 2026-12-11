@@ -270,6 +270,12 @@ struct MapPalette {
     /// Parkland and water (11 Dec): the boards' green, a blue that suits the look; in Red night barely there.
     var park: Color = .clear
     var water: Color = .clear
+    /// Street names (11 Dec, afternoon, from the proof): side streets and trails a little lighter; a main road's name in
+    /// dark letters where the main road is pale (Night, Black, Red night); parks' and lakes' names.
+    var label2: Color = .white
+    var mainNameInk: Color = .black
+    var parkName: Color = .white
+    var waterName: Color = .white
 
     func road(_ kind: Int) -> Color { [main, connecting, residential, service, trail][max(0, min(4, kind))] }
 
@@ -277,10 +283,14 @@ struct MapPalette {
         var p = base(look)
         switch look {
         case "day": p.park = Color(hex: 0xbfe3a8); p.water = Color(hex: 0xa9cdea)
+            p.label2 = Color(hex: 0x4a5564); p.parkName = Color(hex: 0x3f7a3a); p.waterName = Color(hex: 0x2c6fa8)
         case "night": p.park = Color(hex: 0x34a070); p.water = Color(hex: 0x123a78)
+            p.label2 = Color(hex: 0xdbe6ff); p.mainNameInk = Color(hex: 0x0f2f63); p.parkName = Color(hex: 0xa9efc0); p.waterName = Color(hex: 0xcfe6ff)
         // Written as what comes out of the red filter: a very dark red, barely there.
         case "red": p.park = Color(hex: 0x2c2c2c); p.water = Color(hex: 0x222222)
+            p.label2 = Color(hex: 0xd0d0d0); p.mainNameInk = .black; p.parkName = Color(hex: 0xd0d0d0); p.waterName = Color(hex: 0xd0d0d0)
         default: p.park = Color(hex: 0x17603f); p.water = Color(hex: 0x10294d)
+            p.label2 = Color(hex: 0xd5dbe6); p.mainNameInk = Color(hex: 0x0b0d12); p.parkName = Color(hex: 0x8fe0ae); p.waterName = Color(hex: 0xa9cdfb)
         }
         return p
     }
@@ -328,14 +338,19 @@ struct MapLayout {
     var hasFoot: Bool
     var dots: Int
     var scale: Bool
+    /// The top banner's height (brief of 11 Dec, afternoon).
+    var banner: CGFloat = 0
     var riderY: CGFloat { size.height * MapLogic.riderShare }
-    var pillBlock: CGRect {
-        let h = top + 8 * k + 46 * k + (hasRoad ? 8 * k + 38 * k : 0) + 4
-        return CGRect(x: 0, y: 0, width: size.width, height: h)
-    }
+    var pillBlock: CGRect { CGRect(x: 0, y: 0, width: size.width, height: banner) }
     var footBlock: CGRect {
         let h: CGFloat = hasFoot ? 24 * k + 36 * k + 6 : 0
         return CGRect(x: 0, y: size.height - h, width: size.width, height: h)
+    }
+    /// The foot band's pill itself (the proof's 70 to 352 by 62 pixels), for the names.
+    var footPill: CGRect {
+        guard hasFoot else { return .zero }
+        let p = { (v: CGFloat) in MapNames.px(v, width: size.width) }
+        return CGRect(x: p(70), y: size.height - p(78), width: size.width - p(140), height: p(62))
     }
     var scaleBlock: CGRect { CGRect(x: 30 * k, y: footBlock.minY - 30 - 4 * k, width: size.width * 0.42, height: 30) }
     var pointerBlock: CGRect { CGRect(x: size.width / 2 - 34 * k, y: riderY - 34 * k, width: 68 * k, height: 68 * k) }
@@ -343,6 +358,95 @@ struct MapLayout {
     var obstacles: [CGRect] { [clock, pillBlock, footBlock, pointerBlock, dotsBlock] + (scale ? [scaleBlock] : []) }
     /// The screen less its rounded corners' reach.
     var bounds: CGRect { CGRect(origin: .zero, size: size).insetBy(dx: 10 * k + 4, dy: 10 * k + 4) }
+}
+
+/// What the map's top banner says (brief of 11 Dec, afternoon): the next turn; off route and the way back; back to the
+/// start; or, with no route, the ride itself. Never the street the rider is on: a street in the banner is read as the
+/// street to turn onto.
+enum BannerSays: Equatable {
+    case turn(kind: String, distance: String, road: String?)
+    case offRoute(back: String?)
+    case backToStart(distance: String?)
+    case ride(time: String, distance: String)
+    var twoLines: Bool {
+        switch self {
+        case .turn(_, _, let road): return road != nil
+        case .ride: return false
+        default: return true
+        }
+    }
+    @MainActor static func of(_ m: RideModel) -> BannerSays {
+        let f = m.frame
+        func toPointer() -> Double? {
+            guard let p = f?.pos, p.count >= 2, let la = p[0], let lo = p[1], let b = f?.ptr, b.count >= 2 else { return nil }
+            return MapDrawing.metres(la, lo, b[0], b[1])
+        }
+        if f?.off == true { return .offRoute(back: toPointer().map { Words.toTurn($0, m.imperial) }) }
+        if let t = f?.tn { return .turn(kind: t.kind, distance: Words.toTurn(t.inM, m.imperial), road: t.road.map(MapLogic.abbreviate)) }
+        if f?.rid == nil, m.backToStart, f?.ptr != nil { return .backToStart(distance: toPointer().map { Words.toTurn($0, m.imperial) }) }
+        return .ride(time: Words.clock(m.rideTime), distance: Words.ridden(f?.d ?? 0, m.imperial))
+    }
+}
+
+/// The banner across the top of the map page: flush with the top and sides, its bottom corners rounded; near-black on
+/// Day and Night, black with a thin grey outline on Black, black with a thin red outline on Red night. The watch's own
+/// clock sits at the right of its first line, always white on the dark ground.
+struct MapBannerView: View {
+    var says: BannerSays
+    var look: String
+    var height: CGFloat
+    static func path(size: CGSize, height h: CGFloat) -> Path {
+        let r = MapNames.px(30, width: size.width)
+        var p = Path()
+        p.move(to: .zero); p.addLine(to: CGPoint(x: size.width, y: 0)); p.addLine(to: CGPoint(x: size.width, y: h - r))
+        p.addArc(center: CGPoint(x: size.width - r, y: h - r), radius: r, startAngle: .degrees(0), endAngle: .degrees(90), clockwise: false)
+        p.addLine(to: CGPoint(x: r, y: h))
+        p.addArc(center: CGPoint(x: r, y: h - r), radius: r, startAngle: .degrees(90), endAngle: .degrees(180), clockwise: false)
+        p.closeSubpath()
+        return p
+    }
+    var body: some View {
+        Canvas { ctx, size in
+            let W = size.width
+            func p(_ v: CGFloat) -> CGFloat { MapNames.px(v, width: W) }
+            let shape = Self.path(size: size, height: height)
+            ctx.fill(shape, with: .color(look == "black" || look == "red" ? .black : Color(hex: 0x0d0f14)))
+            // Written for Red night as what comes out of its red filter: a grey that comes out a dim red.
+            if look == "black" { ctx.stroke(shape, with: .color(Color(hex: 0x4a5260)), lineWidth: p(3)) }
+            if look == "red" { ctx.stroke(shape, with: .color(Color(hex: 0xa0a0a0)), lineWidth: p(3)) }
+            let mid = MapBanner.clockMid(height: size.height), x0 = p(54), line2 = mid + p(45)
+            func text(_ t: String, _ px: CGFloat, _ bold: Bool, _ c: Color) -> GraphicsContext.ResolvedText {
+                ctx.resolve(Text(t).font(.custom(bold ? "BarlowSemiCondensed-SemiBold" : "BarlowSemiCondensed-Medium", fixedSize: p(px))).foregroundColor(c))
+            }
+            /// A line that must fit the banner's width: smaller type for a long street name, down to six tenths.
+            func fitted(_ t: String, _ px: CGFloat, _ c: Color, maxWidth: CGFloat) -> GraphicsContext.ResolvedText {
+                var s = px
+                var r = text(t, s, true, c)
+                while r.measure(in: size).width > maxWidth && s > px * 0.6 { s -= 1; r = text(t, s, true, c) }
+                return r
+            }
+            let soft = Color(hex: 0xffb37a)
+            switch says {
+            case let .turn(kind, distance, road):
+                let w = p(40), h = w * 130 / 150
+                let arrow = ArrowShape(kind: kind).path(in: CGRect(x: x0 - p(4), y: mid - h / 2, width: w, height: h))
+                ctx.stroke(arrow, with: .color(Ink.orange), style: StrokeStyle(lineWidth: w * 22 / 150, lineCap: .round, lineJoin: .round))
+                ctx.draw(text(distance, 44, true, .white), at: CGPoint(x: p(104), y: mid), anchor: .leading)
+                if let road = road { ctx.draw(fitted(road, 30, soft, maxWidth: W - x0 - p(34)), at: CGPoint(x: x0, y: line2), anchor: .leading) }
+            case let .offRoute(back):
+                ctx.draw(text("Off route", 40, true, Ink.amber), at: CGPoint(x: x0, y: mid), anchor: .leading)
+                ctx.draw(fitted(back.map { "\($0) back to the route" } ?? "Back to the route", 28, soft, maxWidth: W - x0 - p(34)), at: CGPoint(x: x0, y: line2), anchor: .leading)
+            case let .backToStart(distance):
+                ctx.draw(text(distance ?? "Start", 44, true, .white), at: CGPoint(x: x0, y: mid), anchor: .leading)
+                ctx.draw(text("Back to start", 30, true, soft), at: CGPoint(x: x0, y: line2), anchor: .leading)
+            case let .ride(time, distance):
+                let t = text(time, 32, true, .white)
+                ctx.draw(t, at: CGPoint(x: x0, y: mid), anchor: .leading)
+                ctx.draw(text(distance, 26, false, Ink.soft), at: CGPoint(x: x0 + t.measure(in: size).width + p(14), y: mid + p(1)), anchor: .leading)
+            }
+        }
+        .allowsHitTesting(false)
+    }
 }
 
 /// The map: the roads by their importance, the route ahead bold, the road ridden, the rider's pointer, the main streets
@@ -358,22 +462,15 @@ struct MapPage: View {
             let pal = old ? MapPalette.of(m.mapLook).asleep() : MapPalette.of(m.mapLook)
             let clock = MapLogic.clockBox(size: g.size, topInset: g.safeAreaInsets.top)
             let riderZoom = m.zoom.chosen != nil || m.zoom.crownZooms(m.now) || m.pictureScale
+            let says = BannerSays.of(m)
+            let bh = MapBanner.height(size: g.size, twoLines: says.twoLines)
             let lay = MapLayout(size: g.size, k: k, clock: clock, top: 28 * k,
                                 hasRoad: m.frame?.tn?.road != nil && m.frame?.off != true,
-                                hasFoot: m.frame?.rl != nil, dots: m.pages.count, scale: riderZoom)
+                                hasFoot: m.frame?.rl != nil, dots: m.pages.count, scale: riderZoom, banner: bh)
             ZStack {
                 pal.ground
                 MapDrawing(pal: pal, zoom: m.mapZoomShown, lay: lay)
-                // The watch's own clock cannot be hidden (Apple: "There is no public API for developers to hide the
-                // system time on watchOS"), and its digits are white. On the Day map only, the map itself shades darker
-                // toward the top right, softly, with no edge, so the digits read on the pale ground (Todd, 11 Dec).
-                if m.mapLook == "day" {
-                    RadialGradient(colors: [Color.black.opacity(0.62), Color.black.opacity(0.38), Color.black.opacity(0)],
-                                   center: UnitPoint(x: 0.84, y: 0.085), startRadius: 0, endRadius: g.size.width * 0.36)
-                        .allowsHitTesting(false)
-                }
                 VStack(spacing: 8 * k) {
-                    Top(k: k, pal: pal)
                     Spacer(minLength: 0)
                     if riderZoom { ScaleBar(zoom: m.mapZoomShown, pal: pal, imperial: m.imperial).frame(maxWidth: .infinity, alignment: .leading) }
                     if let left = m.frame?.rl {
@@ -382,8 +479,11 @@ struct MapPage: View {
                             .padding(.vertical, 4 * k).padding(.horizontal, 16 * k).background(RoundedRectangle(cornerRadius: 16 * k).fill(Color.black))
                     }
                 }
-                .padding(.top, lay.top).padding(.horizontal, 30 * k).padding(.bottom, 24 * k)
+                .padding(.top, bh).padding(.horizontal, 30 * k).padding(.bottom, 24 * k)
                 ScreenEdge(color: old ? Ink.grey : pal.edge, k: k)
+                // The banner lies over the colored edge, so the edge does not run through it; nothing of the map shows
+                // under the watch's clock in any look (no shading, no shadow).
+                MapBannerView(says: says, look: m.mapLook, height: bh)
                 MapGestureButton()
             }
             .environment(\.k, k)
@@ -392,35 +492,6 @@ struct MapPage: View {
         .contentShape(Rectangle())
         .onTapGesture(count: 2) { m.mapTappedTwice() }
         .onTapGesture { m.mapTapped() }
-    }
-
-    private struct Top: View {
-        @EnvironmentObject var m: RideModel
-        var k: CGFloat
-        var pal: MapPalette
-        var body: some View {
-            if m.frame?.off == true {
-                Text("OFF ROUTE · WAY BACK").font(barlow(30, .bold, k)).tracking(1 * k).foregroundColor(pal.pillInk).lineLimit(1).minimumScaleFactor(0.7)
-                    .padding(.vertical, 8 * k).padding(.horizontal, 20 * k).background(Capsule().fill(m.red ? pal.pill : Ink.amber))
-                    .clearOfClock(center: true)
-            } else if let t = m.frame?.tn {
-                HStack(spacing: 12 * k) {
-                    TurnArrow(kind: t.kind, color: pal.pillInk).frame(width: 34 * k)
-                    Text(Words.toTurn(t.inM, m.imperial)).font(barlow(34, .bold, k))
-                }
-                .foregroundColor(pal.pillInk).padding(.vertical, 8 * k).padding(.horizontal, 20 * k).background(Capsule().fill(pal.pill))
-                .clearOfClock(center: true)
-                // The street of the next turn is always named, whatever its size.
-                if let road = t.road {
-                    Text(MapLogic.abbreviate(road)).font(barlow(26, .bold, k)).foregroundColor(.white).lineLimit(1).minimumScaleFactor(0.6)
-                        .padding(.vertical, 2 * k).padding(.horizontal, 14 * k).background(RoundedRectangle(cornerRadius: 14 * k).fill(Color.black))
-                }
-            } else if m.frame?.rid == nil, m.frame?.ptr != nil {
-                Text("BACK TO START").font(barlow(26, .bold, k)).tracking(1 * k).foregroundColor(.white)
-                    .padding(.vertical, 6 * k).padding(.horizontal, 16 * k).background(Capsule().fill(Color.black))
-                    .clearOfClock(center: true)
-            }
-        }
     }
 }
 
@@ -517,121 +588,73 @@ struct MapDrawing: View {
                 // In Red night the road ridden is told by its shape, a dotted line, not by its color.
                 ctx.stroke(ridden, with: .color(pal.ridden), style: pal.riddenDots ? StrokeStyle(lineWidth: pal.riddenW * k, lineCap: .round, lineJoin: .round, dash: [2 * k, 16 * k]) : round(pal.riddenW))
             }
-            if let b = m.frame?.ptr, b.count >= 2 {
+            if let b = m.frame?.ptr, b.count >= 2, m.frame?.off == true || (m.frame?.rid == nil && m.backToStart) {
                 var path = Path(); path.move(to: centre); path.addLine(to: pt(b))
                 ctx.stroke(path, with: .color(m.red ? pal.route : Ink.amber), style: StrokeStyle(lineWidth: 6 * k, lineCap: .round, dash: [14 * k, 12 * k]))
             }
-            // The names (Todd, 11 Dec): main and connecting roads, the road the rider is on, and the larger parks and
-            // lakes; then, in the lighter, smaller style, the next two named streets the route crosses or meets ahead
-            // of the rider; in variant "b" also the named streets nearest the rider. At most six ("a") or eight ("b"),
-            // upright, never over anything else (the route included), left out when there is no room.
-            let turnRoad = m.frame?.tn?.road.map(MapLogic.abbreviate)
-            let variant = m.nameVariant
-            let bigFont = Font.custom("BarlowSemiCondensed-Bold", size: 15)
-            let smallFont = Font.custom("BarlowSemiCondensed-SemiBold", size: 13)
-            var cands: [MapLogic.LabelCandidate] = []
-            var texts: [String: GraphicsContext.ResolvedText] = [:]
-            func resolved(_ name: String, small: Bool) -> GraphicsContext.ResolvedText {
-                let key = (small ? "s|" : "b|") + name
-                if let t = texts[key] { return t }
-                let t = ctx.resolve(Text(name).font(small ? smallFont : bigFont).foregroundColor(small ? pal.label.opacity(0.85) : pal.label))
-                texts[key] = t
-                return t
-            }
-            // The road the rider is on, if it has a name.
-            var onRoad: String?
-            var best: CGFloat = 16
-            for r in roads.n { for q in r.pts.map(pt) { let d = hypot(q.x - centre.x, q.y - centre.y); if d < best { best = d; onRoad = MapLogic.abbreviate(r.name) } } }
-            // The route ahead of the rider, on the screen, in order.
+            // The names (brief of 11 Dec, afternoon; MapNames.place has the rules): the rider's own street level beside
+            // the pointer, other roads along their own line, fewer as the view zooms out, only where they fit cleanly.
+            let W = size.width
+            func px(_ v: CGFloat) -> CGFloat { MapNames.px(v, width: W) }
             let routeScreen = m.routePts.map(pt)
             var riderAt = 0, nearest = CGFloat.infinity
             for (i, q) in routeScreen.enumerated() { let d = hypot(q.x - centre.x, q.y - centre.y); if d < nearest { nearest = d; riderAt = i } }
-            let ahead = Array(routeScreen.enumerated().dropFirst(riderAt)).filter { lay.bounds.contains($0.element) }
-            // Named streets the route crosses or meets ahead, by how soon; and (variant "b") the named streets nearest.
-            var meets: [String: Int] = [:], close: [String: CGFloat] = [:]
-            for r in roads.n where r.kind == 2 {
-                let name = MapLogic.abbreviate(r.name)
-                for q in r.pts.map(pt) where lay.bounds.contains(q) {
-                    if let hit = ahead.first(where: { hypot($0.element.x - q.x, $0.element.y - q.y) < 9 }) { meets[name] = min(meets[name] ?? .max, hit.offset) }
-                    close[name] = min(close[name] ?? .infinity, hypot(q.x - centre.x, q.y - centre.y))
+            let ahead: [CGPoint] = routeScreen.isEmpty ? [] : [centre] + Array(routeScreen.dropFirst(riderAt + 1))
+            let ridden = m.trail.map(pt) + [centre]
+            var widths: [Int: CGFloat] = [:]
+            for kind in 0...4 { if let st = MapLogic.style(kind: kind, zoom: zoom) { widths[kind] = st.width + 2 * st.edge } }
+            let scene = MapNames.Scene(size: size, zoom: zoom, pointer: centre,
+                                       blocks: [lay.pillBlock, lay.footPill, lay.dotsBlock] + (lay.scale ? [lay.scaleBlock] : []),
+                                       routeAhead: ahead, ridden: m.trail.isEmpty ? [] : ridden,
+                                       turnRoad: m.frame?.off == true ? nil : m.frame?.tn?.road.map(MapLogic.abbreviate), roadWidth: widths)
+            let named = m.namedJoined.map { MapNames.Road(kind: $0.kind, name: MapLogic.abbreviate($0.name), pts: $0.pts.map(pt)) }
+            let areas = roads.an.filter { $0.at.count == 2 }.map { MapNames.Area(kind: $0.kind, name: $0.name, at: pt($0.at)) }
+            func font(_ size: CGFloat, _ bold: Bool) -> Font { .custom(bold ? "BarlowSemiCondensed-SemiBold" : "BarlowSemiCondensed-Medium", fixedSize: size) }
+            var widthsOf: [String: CGFloat] = [:]
+            func advance(_ ch: String, _ size: CGFloat, _ bold: Bool) -> CGFloat {
+                let key = "\(bold ? 1 : 0)|\(Int(size * 10))|\(ch)"
+                if let w = widthsOf[key] { return w }
+                let w = ctx.resolve(Text(ch).font(font(size, bold))).measure(in: CGSize(width: 400, height: 100)).width
+                widthsOf[key] = w
+                return w
+            }
+            let placed = MapNames.place(roads: named, areas: areas, scene: scene, advance: advance,
+                                        areaWidth: { name, size in name.map { advance(String($0), size, false) }.reduce(0, +) })
+            // Each name with a thin edge of the ground color; on a pale main road (Night, Black, Red night) dark letters
+            // edged with the road's own color, so the name reads as printed on the road. All edges first, then letters.
+            func colors(_ st: MapNames.Style, _ size: CGFloat) -> (ink: Color, halo: Color, r: CGFloat) {
+                let dark = m.mapLook != "day"
+                switch st {
+                case .main: return dark ? (pal.mainNameInk, pal.main, size * 0.1) : (pal.label, pal.ground.opacity(0.92), size * 0.11)
+                case .connecting: return (pal.label, pal.ground.opacity(0.92), size * 0.11)
+                case .minor, .trail: return (pal.label2, pal.ground.opacity(0.92), size * 0.11)
+                case .rider: return (pal.label, pal.ground.opacity(0.95), size * 0.13)
+                case .park: return (pal.parkName, pal.ground.opacity(0.9), px(2.5))
+                case .water: return (pal.waterName, pal.ground.opacity(0.9), px(2.5))
                 }
             }
-            let skip: Set<String> = Set([turnRoad, onRoad].compactMap { $0 })
-            let crossing = meets.filter { !skip.contains($0.key) }.sorted { $0.value < $1.value }.prefix(2).map { $0.key }
-            let nearby = variant == "b" ? close.filter { !skip.contains($0.key) && !crossing.contains($0.key) }.sorted { $0.value < $1.value }.prefix(4).map { $0.key } : []
-            for r in roads.n {
-                let name = MapLogic.abbreviate(r.name)
-                if name == turnRoad { continue }
-                let riding = name == onRoad
-                let role: Int
-                if riding { role = -1 }
-                else if r.kind <= 1, MapLogic.style(kind: r.kind, zoom: zoom) != nil { role = r.kind }
-                else if crossing.contains(name) { role = 3 }
-                else if nearby.contains(name) { role = 4 }
-                else { continue }
-                let small = role >= 3
-                let pts = r.pts.map(pt)
-                var shown: CGFloat = 0
-                if pts.count > 1 { for i in 1..<pts.count where lay.bounds.contains(pts[i]) && lay.bounds.contains(pts[i - 1]) { shown += hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y) } }
-                if shown < (small ? 10 : 30) && !riding { continue }
-                if role == 3 { shown = CGFloat(100_000 - (meets[name] ?? 0)) }
-                if role == 4 { shown = 100_000 - (close[name] ?? 0) }
-                let sz = resolved(name, small: small).measure(in: size)
-                // Places along the road, and beside it on either side, from the middle of its visible part outward
-                // (the rider's road: nearest the pointer, ahead of it).
-                let off = sz.height / 2 + 5
-                var spots: [CGPoint] = []
-                if pts.count > 1 {
-                    for i in 1..<pts.count where lay.bounds.contains(pts[i]) || lay.bounds.contains(pts[i - 1]) {
-                        let a = pts[i - 1], b = pts[i], d = max(0.001, hypot(b.x - a.x, b.y - a.y)), n = max(1, Int(d / 10))
-                        let nx = -(b.y - a.y) / d * off, ny = (b.x - a.x) / d * off
-                        for j in 0...n {
-                            let f = CGFloat(j) / CGFloat(n), p = CGPoint(x: a.x + f * (b.x - a.x), y: a.y + f * (b.y - a.y))
-                            spots.append(p); spots.append(CGPoint(x: p.x + nx, y: p.y + ny)); spots.append(CGPoint(x: p.x - nx, y: p.y - ny))
+            for pass in 0...1 {
+                for pl in placed {
+                    let c = colors(pl.style, pl.size), f = font(pl.size, pl.bold)
+                    for g in pl.glyphs {
+                        var l = ctx
+                        l.translateBy(x: g.at.x, y: g.at.y)
+                        if g.angle != 0 { l.rotate(by: .radians(Double(g.angle))) }
+                        if pass == 0 {
+                            let h = l.resolve(Text(g.ch).font(f).foregroundColor(c.halo))
+                            for i in 0..<10 { let a = Double(i) * .pi / 5; l.draw(h, at: CGPoint(x: cos(a) * c.r, y: sin(a) * c.r), anchor: .center) }
+                        } else {
+                            l.draw(l.resolve(Text(g.ch).font(f).foregroundColor(c.ink)), at: .zero, anchor: .center)
                         }
                     }
                 }
-                let mid = riding ? CGPoint(x: centre.x, y: centre.y - 50) : (spots.isEmpty ? CGPoint.zero : spots[spots.count / 2])
-                spots.sort { hypot($0.x - mid.x, $0.y - mid.y) < hypot($1.x - mid.x, $1.y - mid.y) }
-                cands.append(.init(name: name, kind: role, spots: spots, size: CGSize(width: sz.width + 4, height: sz.height), shown: shown, small: small))
             }
-            // The larger parks and lakes, named at their middles when there is room (counted within the limit).
-            for a in roads.an where a.at.count == 2 {
-                let c = pt(a.at)
-                guard lay.bounds.contains(c) else { continue }
-                let sz = resolved(a.name, small: true).measure(in: size)
-                let spots = [c] + [(0, -14), (0, 14), (-20, 0), (20, 0), (0, -28), (0, 28)].map { CGPoint(x: c.x + CGFloat($0.0), y: c.y + CGFloat($0.1)) }
-                cands.append(.init(name: a.name, kind: 2, spots: spots, size: CGSize(width: sz.width + 4, height: sz.height), shown: 0, small: true))
-            }
-            // Names keep off the route and the road ridden too, so neither is hidden.
-            var lines: [CGRect] = []
-            for pts in [m.routePts, m.trail] {
-                var last: CGPoint?
-                for a in pts where a.count >= 2 {
-                    let q = pt(a)
-                    guard lay.bounds.insetBy(dx: -20, dy: -20).contains(q) else { last = nil; continue }
-                    let n = last.map { max(1, Int(hypot(q.x - $0.x, q.y - $0.y) / 6)) } ?? 1
-                    for j in 1...n {
-                        let f = CGFloat(j) / CGFloat(n), c = last.map { CGPoint(x: $0.x + f * (q.x - $0.x), y: $0.y + f * (q.y - $0.y)) } ?? q
-                        let r = pal.routeW * k / 2 + 3
-                        lines.append(CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r))
-                    }
-                    last = q
-                }
-            }
-            for lab in MapLogic.placeLabels(cands, obstacles: lay.obstacles + lines, bounds: lay.bounds, max: MapLogic.nameLimit(variant)) {
-                let c = CGPoint(x: lab.rect.midX, y: lab.rect.midY)
-                let halo = ctx.resolve(Text(lab.name).font(lab.small ? smallFont : bigFont).foregroundColor(pal.ground))
-                for (dx, dy) in [(-1.5, 0.0), (1.5, 0), (0, -1.5), (0, 1.5), (-1.1, -1.1), (1.1, 1.1), (-1.1, 1.1), (1.1, -1.1)] {
-                    ctx.draw(halo, at: CGPoint(x: c.x + dx, y: c.y + dy))
-                }
-                ctx.draw(resolved(lab.name, small: lab.small), at: c)
-            }
-            // The rider: a pointer in a ring, always pointing up (the way they face).
-            ctx.fill(Path(ellipseIn: CGRect(x: centre.x - 28 * k, y: centre.y - 28 * k, width: 56 * k, height: 56 * k)), with: .color(pal.pointer))
+            // The rider: a pointer in a ring, always pointing up (the way they face), the proof's size.
+            let rr = px(20)
+            ctx.fill(Path(ellipseIn: CGRect(x: centre.x - rr, y: centre.y - rr, width: 2 * rr, height: 2 * rr)), with: .color(pal.pointer))
             var arrow = Path()
-            arrow.move(to: CGPoint(x: centre.x, y: centre.y - 22 * k)); arrow.addLine(to: CGPoint(x: centre.x + 17 * k, y: centre.y + 16 * k))
-            arrow.addLine(to: CGPoint(x: centre.x, y: centre.y + 7 * k)); arrow.addLine(to: CGPoint(x: centre.x - 17 * k, y: centre.y + 16 * k)); arrow.closeSubpath()
+            arrow.move(to: CGPoint(x: centre.x, y: centre.y - px(12))); arrow.addLine(to: CGPoint(x: centre.x + px(9), y: centre.y + px(10)))
+            arrow.addLine(to: CGPoint(x: centre.x, y: centre.y + px(5))); arrow.addLine(to: CGPoint(x: centre.x - px(9), y: centre.y + px(10))); arrow.closeSubpath()
             ctx.fill(arrow, with: .color(pal.arrow))
         }
     }

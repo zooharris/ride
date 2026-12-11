@@ -183,3 +183,274 @@ struct ZoomControl: Equatable {
         if chosen != nil, turn != chosenAtTurn { chosen = nil; chosenAtTurn = nil }
     }
 }
+
+// MARK: - The top banner and street names to the approved proof (brief of 11 Dec, afternoon)
+
+/*
+ Sizes here are the proof's (Fable's design proofs, sheets J, O, P and Q, approved by Todd), given in the proof's
+ picture pixels on the largest watch (422 by 514 pixels, two to the point) and scaled to each watch by its width:
+ `MapNames.px(v, width:)` turns them into points.
+ */
+enum MapBanner {
+    /// The middle of the watch's own clock's digits, from the top (points), measured in the simulator's pictures on the
+    /// 40 mm watch (15.5 of 197 points) and the 49 mm (28 of 257), and taken in proportion between them.
+    static func clockMid(height h: CGFloat) -> CGFloat { 15.5 + (h - 197) * (12.5 / 60) }
+    /// The banner's height: two lines with a turn (or off route, or back to start), one slim line with none.
+    static func height(size: CGSize, twoLines: Bool) -> CGFloat {
+        clockMid(height: size.height) + MapNames.px(twoLines ? 76 : 28, width: size.width)
+    }
+}
+
+enum MapNames {
+    /// The proof's picture pixels on this watch, in points.
+    static func px(_ v: CGFloat, width: CGFloat) -> CGFloat { v * width / 422 }
+
+    // MARK: Joining the pieces of one street
+
+    /// The map data cuts a street into pieces at its tile edges, where neighbouring pieces overlap or nearly meet. A
+    /// piece lying along a longer one (a repeat, or the other half of a divided road) is dropped; a piece that starts on
+    /// or near another's end and carries on the same way (turning less than 60 degrees) is joined to it. Points in metres.
+    static func join(_ pieces: [[CGPoint]], tol: CGFloat = 15) -> [[CGPoint]] {
+        func segD(_ p: CGPoint, _ a: CGPoint, _ b: CGPoint) -> CGFloat {
+            let vx = b.x - a.x, vy = b.y - a.y, l2 = max(1e-9, vx * vx + vy * vy)
+            let t = max(0, min(1, ((p.x - a.x) * vx + (p.y - a.y) * vy) / l2))
+            return hypot(p.x - a.x - t * vx, p.y - a.y - t * vy)
+        }
+        func dPoly(_ p: CGPoint, _ q: [CGPoint]) -> CGFloat {
+            var d = CGFloat.infinity
+            for i in 1..<q.count { d = min(d, segD(p, q[i - 1], q[i])) }
+            return d
+        }
+        func ang(_ a: CGPoint, _ b: CGPoint) -> CGFloat { atan2(b.y - a.y, b.x - a.x) }
+        func turn(_ a: CGFloat, _ b: CGFloat) -> CGFloat { var d = abs(a - b).truncatingRemainder(dividingBy: 2 * .pi); if d > .pi { d = 2 * .pi - d }; return d }
+        var ps = pieces.filter { $0.count > 1 }.sorted { length($0) > length($1) }
+        var keep: [[CGPoint]] = []
+        for p in ps where !keep.contains(where: { k in p.allSatisfy { dPoly($0, k) < tol * 1.6 } }) { keep.append(p) }
+        ps = keep
+        var changed = true
+        while changed {
+            changed = false
+            search: for i in ps.indices {
+                for j in ps.indices where j != i {
+                    for a in [ps[i], Array(ps[i].reversed())] {
+                        for b in [ps[j], Array(ps[j].reversed())] {
+                            let e = a[a.count - 1]
+                            guard dPoly(e, b) <= tol else { continue }
+                            var best = 0, bd = CGFloat.infinity
+                            for (t, q) in b.enumerated() { let d = hypot(q.x - e.x, q.y - e.y); if d < bd { bd = d; best = t } }
+                            guard best < b.count - 1, turn(ang(a[a.count - 2], e), ang(b[best], b[best + 1])) < .pi / 3 else { continue }
+                            // b must carry on past a's end; the part of b before it lies along a.
+                            guard b[0...best].allSatisfy({ dPoly($0, a) <= tol * 1.6 }) else { continue }
+                            ps[i] = a + b[(best + 1)...]
+                            ps.remove(at: j)
+                            changed = true
+                            break search
+                        }
+                    }
+                }
+            }
+        }
+        return ps
+    }
+
+    static func length(_ p: [CGPoint]) -> CGFloat {
+        var s: CGFloat = 0
+        if p.count > 1 { for i in 1..<p.count { s += hypot(p[i].x - p[i - 1].x, p[i].y - p[i - 1].y) } }
+        return s
+    }
+    static func cumulative(_ p: [CGPoint]) -> [CGFloat] {
+        var c: [CGFloat] = [0]
+        if p.count > 1 { for i in 1..<p.count { c.append(c[i - 1] + hypot(p[i].x - p[i - 1].x, p[i].y - p[i - 1].y)) } }
+        return c
+    }
+    static func distance(_ p: CGPoint, toLine q: [CGPoint]) -> CGFloat {
+        guard q.count > 1 else { return q.first.map { hypot($0.x - p.x, $0.y - p.y) } ?? .infinity }
+        var d = CGFloat.infinity
+        for i in 1..<q.count {
+            let a = q[i - 1], b = q[i], vx = b.x - a.x, vy = b.y - a.y, l2 = max(1e-9, vx * vx + vy * vy)
+            let t = max(0, min(1, ((p.x - a.x) * vx + (p.y - a.y) * vy) / l2))
+            d = min(d, hypot(p.x - a.x - t * vx, p.y - a.y - t * vy))
+        }
+        return d
+    }
+
+    // MARK: Which names, and where
+
+    /// A named road on the screen: its kind (0 main, 1 connecting, 2 residential, 4 trail), name as signs write it,
+    /// and its line in screen points (its pieces already joined).
+    struct Road { var kind: Int; var name: String; var pts: [CGPoint] }
+    /// A park or lake's name, at its middle on the screen (0 park, 1 water).
+    struct Area { var kind: Int; var name: String; var at: CGPoint }
+    /// One letter of a name along its road: where its middle sits and which way it runs (radians).
+    struct Glyph: Equatable { var ch: String; var at: CGPoint; var angle: CGFloat }
+    enum Style: Equatable { case main, connecting, minor, trail, rider, park, water }
+    /// A name as placed: along its road (glyphs), or level (the rider's own street, parks and lakes: one glyph run).
+    struct Placed: Equatable { var name: String; var style: Style; var size: CGFloat; var bold: Bool; var glyphs: [Glyph]; var level: Bool }
+
+    /// What the names keep clear of, and what is ahead.
+    struct Scene {
+        var size: CGSize
+        var zoom: MapZoom
+        var pointer: CGPoint
+        /// The banner, the foot band and the page dots (screen rectangles).
+        var blocks: [CGRect]
+        /// The route ahead of the rider (from the pointer on), and the road ridden, on the screen.
+        var routeAhead: [CGPoint]
+        var ridden: [CGPoint]
+        /// The street the banner names for the next turn (as signs write it), if any.
+        var turnRoad: String?
+        /// Each road kind's drawn width at this zoom (points), to set a name beside a road the route runs along.
+        var roadWidth: [Int: CGFloat]
+    }
+
+    /// How large each kind of name is (proof pixels): main roads largest, connecting roads next, side streets smaller.
+    static func textPx(_ s: Style) -> CGFloat {
+        switch s { case .main, .rider: return 30; case .connecting: return 27; case .park, .water: return 23; default: return 24 }
+    }
+    static func bold(_ s: Style) -> Bool { s == .main || s == .rider }
+    static func style(kind: Int) -> Style { [Style.main, .connecting, .minor, .minor, .trail][max(0, min(4, kind))] }
+
+    /// The names for one view of the map (Todd, 11 Dec: "best of class and professional", judged by eye against the
+    /// proof). The rider's own street level beside the pointer (shown close up and in the middle; zoomed out only a main
+    /// road; left out on an unnamed road or path). Other roads named along their own line, upright, centred on the road,
+    /// following its curve, only where the road is long and straight enough under the name and the name crowds nothing.
+    /// Which roads: close up, the streets the route is about to cross or meet and whatever else fits; in the middle,
+    /// main and connecting roads round the rider and side streets near the rider or the route; zoomed out, main roads
+    /// and the larger parks and lakes only. In order: streets ahead on the route, main roads, connecting roads, side
+    /// streets nearest the rider. `advance` gives each letter's width (points) at a size and weight.
+    static func place(roads: [Road], areas: [Area], scene sc: Scene, advance: (String, CGFloat, Bool) -> CGFloat,
+                      areaWidth: (String, CGFloat) -> CGFloat) -> [Placed] {
+        let W = sc.size.width, H = sc.size.height
+        func p(_ v: CGFloat) -> CGFloat { px(v, width: W) }
+        var taken: [(CGPoint, CGFloat)] = []
+        func blocked(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) -> Bool {
+            if !(r + p(6) < x && x < W - r - p(6) && r + p(6) < y && y < H - r - p(6)) { return true }
+            // The screen's rounded corners.
+            let cx = min(x, W - x), cy = min(y, H - y), cr = p(70)
+            if cx < cr, cy < cr, hypot(cr - cx, cr - cy) > cr - r - p(4) { return true }
+            for b in sc.blocks where b.insetBy(dx: -r, dy: -r).contains(CGPoint(x: x, y: y)) { return true }
+            if hypot(x - sc.pointer.x, y - sc.pointer.y) < p(24) + r { return true }
+            for (q, qr) in taken where hypot(x - q.x, y - q.y) < r + qr + p(12) { return true }
+            return false
+        }
+        let busy = [sc.routeAhead, sc.ridden].filter { $0.count > 1 }
+
+        func along(_ text: String, _ pts: [CGPoint], _ size: CGFloat, _ bold: Bool, prefer: CGFloat, offset: CGFloat) -> [Glyph]? {
+            let chars = text.map { String($0) }
+            let adv = chars.map { advance($0, size, bold) }
+            let total = adv.reduce(0, +)
+            let cu = cumulative(pts)
+            guard let len = cu.last, len >= total * 1.12, pts.count > 1 else { return nil }
+            func at(_ d0: CGFloat) -> (CGPoint, CGFloat) {
+                let d = max(0, min(len, d0))
+                var i = 0
+                while i < cu.count - 2 && cu[i + 1] < d { i += 1 }
+                let a = pts[i], b = pts[i + 1], seg = max(1e-6, cu[i + 1] - cu[i]), t = (d - cu[i]) / seg
+                return (CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t), atan2(b.y - a.y, b.x - a.x))
+            }
+            let step = p(8)
+            var starts: [CGFloat] = []
+            var s: CGFloat = 0
+            while s <= len - total { starts.append(s); s += step }
+            starts.sort { abs($0 + total / 2 - prefer) < abs($1 + total / 2 - prefer) }
+            for st in starts {
+                let flip = at(st + total).0.x < at(st).0.x
+                var out: [Glyph] = [], angs: [CGFloat] = [], d = st, ok = true
+                let order = flip ? Array(zip(chars, adv).reversed()) : Array(zip(chars, adv))
+                for (ch, a) in order {
+                    var (q, an) = at(d + a / 2)
+                    angs.append(an); d += a
+                    if flip { an += .pi }
+                    q = CGPoint(x: q.x - sin(an) * offset, y: q.y + cos(an) * offset)
+                    if blocked(q.x, q.y, size * 0.42) { ok = false; break }
+                    if offset == 0, busy.contains(where: { distance(q, toLine: $0) < size * 0.62 }) { ok = false; break }
+                    out.append(Glyph(ch: ch, at: q, angle: an))
+                }
+                guard ok, !out.isEmpty else { continue }
+                func diff(_ a: CGFloat, _ b: CGFloat) -> CGFloat { abs(atan2(sin(a - b), cos(a - b))) }
+                var bend: CGFloat = 0
+                if angs.count > 1 { for i in 1..<angs.count { bend = max(bend, diff(angs[i], angs[i - 1])) } }
+                if bend > 0.16 || diff(angs[angs.count - 1], angs[0]) > 0.55 { continue }
+                if flip { out.reverse() }
+                return out
+            }
+            return nil
+        }
+
+        // Candidates: each named road in view, how near the rider, and how soon the route meets it.
+        struct Cand { var road: Road; var dm: CGFloat; var cross: CGFloat? }
+        let view = CGRect(origin: .zero, size: sc.size).insetBy(dx: -60, dy: -60)
+        let routeCu = cumulative(sc.routeAhead)
+        var cands: [Cand] = []
+        for r in roads where r.pts.contains(where: { view.contains($0) }) {
+            var cross: CGFloat?
+            for (j, q) in sc.routeAhead.enumerated() {
+                if routeCu[j] > 1.2 * H { break }
+                if q.x > 0, q.x < W, q.y > 0, q.y < H, distance(q, toLine: r.pts) < p(7) { cross = routeCu[j]; break }
+            }
+            cands.append(Cand(road: r, dm: distance(sc.pointer, toLine: r.pts), cross: cross))
+        }
+        let mine = cands.min { $0.dm < $1.dm }
+        let myName = (mine?.dm ?? .infinity) < p(10) ? mine?.road.name : nil
+        func score(_ c: Cand) -> CGFloat {
+            if c.road.name == myName { return 0 }
+            let k = c.road.kind
+            if sc.zoom == .far { return k == 0 ? 10 : 999 }
+            if let x = c.cross, c.road.name != sc.turnRoad { return 5 + x / 1000 + (k < 2 ? 0 : 1) }
+            if k == 0 { return 8 }
+            if k == 1 { return 9 }
+            if sc.zoom == .near { return 12 + c.dm / 1000 }
+            return c.dm < p(330) ? 14 + c.dm / 1000 : 999
+        }
+        let maxNames = [5, 7, 8][sc.zoom.rawValue]
+        var done = Set<String>(), out: [Placed] = [], n = 0
+        for c in cands.sorted(by: { (score($0), $0.dm) < (score($1), $1.dm) }) {
+            let name = c.road.name, kind = c.road.kind
+            guard score(c) < 999, !done.contains(name), n < maxNames else { continue }
+            if name == sc.turnRoad && name != myName { continue }
+            if name == myName {
+                // The rider's own street: level, beside the pointer, right (or left if the right is blocked).
+                if sc.zoom == .far && kind > 0 { done.insert(name); continue }
+                let size = p(textPx(.rider)), w = name.map { advance(String($0), size, true) }.reduce(0, +)
+                for tx in [sc.pointer.x + p(30), sc.pointer.x - p(30) - w] where tx >= p(10) && tx + w <= W - p(10) {
+                    var x = tx, glyphs: [Glyph] = []
+                    for ch in name.map({ String($0) }) { let a = advance(ch, size, true); glyphs.append(Glyph(ch: ch, at: CGPoint(x: x + a / 2, y: sc.pointer.y), angle: 0)); x += a }
+                    out.append(Placed(name: name, style: .rider, size: size, bold: true, glyphs: glyphs, level: true))
+                    for q in 0...8 { taken.append((CGPoint(x: tx + CGFloat(q) * w / 8, y: sc.pointer.y), size * 0.5)) }
+                    done.insert(name)
+                    break
+                }
+                continue
+            }
+            let st = style(kind: kind), size = p(textPx(st)), b = bold(st)
+            let cu = cumulative(c.road.pts)
+            var prefer = (cu.last ?? 0) / 2
+            if c.cross != nil, sc.routeAhead.count > 1, let best = c.road.pts.indices.min(by: { distance(c.road.pts[$0], toLine: sc.routeAhead) < distance(c.road.pts[$1], toLine: sc.routeAhead) }) { prefer = cu[best] }
+            // A road the route or the road ridden runs along is named beside it, not on it.
+            let onBusy = c.road.pts.filter { q in busy.contains { distance(q, toLine: $0) < p(6) } }.count * 2 > c.road.pts.count
+            let off = onBusy ? (sc.roadWidth[kind] ?? p(3)) / 2 + size * 0.62 : 0
+            for o in (off > 0 ? [off, -off] : [0]) {
+                if let g = along(name, c.road.pts, size, b, prefer: prefer, offset: o) {
+                    out.append(Placed(name: name, style: st, size: size, bold: b, glyphs: g, level: false))
+                    for q in g { taken.append((q.at, size * 0.42)) }
+                    done.insert(name); n += 1
+                    break
+                }
+            }
+        }
+        // The larger parks and lakes, level at their middles, zoomed out and in the middle.
+        if sc.zoom != .near {
+            for a in areas where !done.contains(a.name) {
+                let size = p(textPx(.park)), w = areaWidth(a.name, size)
+                let xs = (0...6).map { a.at.x - w / 2 + CGFloat($0) * w / 6 }
+                if xs.contains(where: { blocked($0, a.at.y, p(13)) }) { continue }
+                var x = a.at.x - w / 2, glyphs: [Glyph] = []
+                for ch in a.name.map({ String($0) }) { let ad = advance(ch, size, false); glyphs.append(Glyph(ch: ch, at: CGPoint(x: x + ad / 2, y: a.at.y), angle: 0)); x += ad }
+                out.append(Placed(name: a.name, style: a.kind == 1 ? .water : .park, size: size, bold: false, glyphs: glyphs, level: true))
+                for q in xs { taken.append((CGPoint(x: q, y: a.at.y), p(13))) }
+                done.insert(a.name)
+            }
+        }
+        return out
+    }
+}

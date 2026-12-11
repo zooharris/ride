@@ -1,0 +1,57 @@
+name: Antogo Cockpit's Apple Watch app — real pictures of the watch screens (never signs, never uploads)
+
+# Brief of 10 Dec (late night), section 1. Runs only when asked: a push to the watch branch whose message carries
+# [pictures], or a run started by hand. The watch app is built for Apple's watch simulator, unsigned, and started in its
+# pictures mode on the smallest and largest watch; a picture is taken of every screen in every look. Nothing is signed or
+# uploaded to Apple; the pictures are kept on the branch watch-pictures, where they can be read.
+on:
+  push:
+    branches: [watch]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: antogo-watch-pictures
+  cancel-in-progress: true
+
+jobs:
+  pictures:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[pictures]')
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apple's watch software on the build machine
+        run: |
+          mkdir -p pictures
+          xcodebuild -version | tee pictures/xcode.txt
+          if ! xcrun simctl list runtimes | grep -q watchOS; then xcodebuild -downloadPlatform watchOS 2>&1 | tail -5 | tee -a pictures/xcode.txt; fi
+      - name: The watch app, for the watch simulator
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme CockpitWatch -configuration Debug -sdk watchsimulator -destination 'generic/platform=watchOS Simulator' \
+            -derivedDataPath build/pic CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO build > pictures/build.log 2>&1 || \
+          xcodebuild -project ios/App/App.xcodeproj -target CockpitWatch -configuration Debug -sdk watchsimulator \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO SYMROOT=$PWD/build/pic2 build >> pictures/build.log 2>&1 || true
+          grep -E "error:|BUILD (SUCCEEDED|FAILED)" pictures/build.log | head -40
+          APP=$(find build -path '*watchsimulator*' -name 'CockpitWatch.app' -type d | head -1)
+          echo "APP=$APP" | tee -a pictures/xcode.txt
+          echo "APP=$APP" >> $GITHUB_ENV
+      - name: The pictures
+        if: always()
+        run: |
+          SCREENS=$(cat scripts/watchPictureScreens.txt 2>/dev/null | tr '\n' ' ')
+          bash scripts/watchPictures.sh "$APP" pictures $SCREENS 2>&1 | tail -40
+      - name: The pictures, kept where they can be read
+        if: always()
+        continue-on-error: true
+        run: |
+          tail -c 300000 pictures/build.log > pictures/build.log.tail 2>/dev/null; rm -f pictures/build.log
+          rm -rf /tmp/pics && cp -R pictures /tmp/pics && cd /tmp/pics
+          git init -q -b watch-pictures
+          git config user.name "Antogo publishing"
+          git config user.email "publishing@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Watch pictures: run ${{ github.run_number }} of ${{ github.sha }}"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" watch-pictures

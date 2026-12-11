@@ -8,6 +8,11 @@ on:
   push:
     branches: [ride-computer]
   workflow_dispatch:
+    inputs:
+      without_tile:
+        description: 'Leave the watch-face tile (and its App Group) out, and publish the rest'
+        type: boolean
+        default: false
 
 permissions:
   # write: the simulator's pictures are kept on a branch of their own, where they can be looked at.
@@ -32,6 +37,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: The watch-face tile left out, when asked (scripts/withoutTile.mjs)
+        if: ${{ inputs.without_tile }}
+        run: node scripts/withoutTile.mjs
       - run: npm test
       - run: npm run build
       - name: The pages into the iOS app
@@ -109,8 +117,10 @@ jobs:
           if [ -d "$W" ]; then codesign --force --sign - --entitlements ios/App/Watch/Watch.entitlements "$W"; fi
           if [ -d "$W" ]; then
             codesign -d --entitlements - "$W" 2>/dev/null | grep -q healthkit && echo "Watch app: HealthKit entitlement carried" || echo "::warning::The watch app's HealthKit entitlement could not be confirmed in the archive."
-            codesign -d --entitlements - "$W" 2>/dev/null | grep -q group.cycling.antogo.ride.watch && echo "Watch app: App Group carried" || echo "::warning::The watch app's App Group could not be confirmed in the archive."
-            codesign -d --entitlements - "$W/PlugIns/CockpitTile.appex" 2>/dev/null | grep -q group.cycling.antogo.ride.watch && echo "Tile: App Group carried" || echo "::warning::The tile's App Group could not be confirmed in the archive."
+            if [ -d "$W/PlugIns/CockpitTile.appex" ]; then
+              codesign -d --entitlements - "$W" 2>/dev/null | grep -q group.cycling.antogo.ride.watch && echo "Watch app: App Group carried" || echo "::warning::The watch app's App Group could not be confirmed in the archive."
+              codesign -d --entitlements - "$W/PlugIns/CockpitTile.appex" 2>/dev/null | grep -q group.cycling.antogo.ride.watch && echo "Tile: App Group carried" || echo "::warning::The tile's App Group could not be confirmed in the archive."
+            else echo "This build has no watch-face tile."; fi
           fi
           codesign --force --sign - --entitlements ios/App/App/App.entitlements "$APP"
           codesign -d --entitlements - "$APP" 2>/dev/null | grep -q weatherkit && echo "WeatherKit entitlement carried" || echo "::warning::The WeatherKit entitlement could not be confirmed in the archive."

@@ -147,3 +147,17 @@ describe('the watch-face tile (board 17)', () => {
     expect(readFileSync('ios/App/App.xcodeproj/project.pbxproj', 'utf8')).toContain('PRODUCT_BUNDLE_IDENTIFIER = cycling.antogo.ride.watchkitapp.tile;');
   });
 });
+
+describe('publishing without the tile, when asked', () => {
+  it(`takes the tile out of the watch app's build and the App Group out of its entitlements, and nothing else`, async () => {
+    // @ts-expect-error a plain script, without types
+    const { withoutTile } = await import('../../scripts/withoutTile.mjs');
+    const project = readFileSync('ios/App/App.xcodeproj/project.pbxproj', 'utf8'), ent = readFileSync('ios/App/Watch/Watch.entitlements', 'utf8');
+    const out = withoutTile(project, ent) as { project: string; ent: string };
+    expect(project.split('\n').length - out.project.split('\n').length).toBe(2);
+    expect(out.project).not.toMatch(/\t{4}[0-9A-F]{24} \/\* Embed Foundation Extensions \*\/,/);
+    expect(out.project).toContain('Embed Watch Content');
+    expect(out.ent).not.toContain('application-groups');
+    expect(out.ent).toContain('com.apple.developer.healthkit');
+  });
+});

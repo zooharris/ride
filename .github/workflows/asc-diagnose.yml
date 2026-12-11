@@ -1,0 +1,25 @@
+name: Antogo Cockpit — read-only look at the Apple developer account (no build, no changes)
+
+# Run by hand (Actions, this workflow, Run workflow). It asks App Store Connect what exists for Cockpit's three
+# identifiers and prints it in plain words: a minute or two, no archive. It only reads; it never prints a secret.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    env:
+      APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+      APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+      APPLE_API_KEY_TEXT: ${{ secrets.APPLE_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet "pyjwt[crypto]==2.10.1"
+      - name: What the account holds for Cockpit
+        run: python scripts/ascDiagnose.py

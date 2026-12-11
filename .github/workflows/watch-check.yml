@@ -29,6 +29,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: The watch-face tile left out, to check the publish-without-tile build (only when asked)
+        if: contains(github.event.head_commit.message, '[check without tile]')
+        run: node scripts/withoutTile.mjs
       - run: npm test
       - run: npm run build
       - name: The pages into the iOS app
@@ -66,13 +69,15 @@ jobs:
           APP=build/dev/Build/Products/Release-iphoneos/App.app
           ls "$APP/Watch" | tee -a logs/3-device.log
           plutil -p "$APP/Watch/CockpitWatch.app/Info.plist" | tee -a logs/3-device.log
-          ls "$APP/Watch/CockpitWatch.app/PlugIns" | tee -a logs/3-device.log
-          plutil -p "$APP/Watch/CockpitWatch.app/PlugIns/CockpitTile.appex/Info.plist" | tee -a logs/3-device.log
+          ls "$APP/Watch/CockpitWatch.app/PlugIns" 2>&1 | tee -a logs/3-device.log || true
           # The same local signing publish.yml does, to show the entitlements are carried (no certificate, nothing uploaded).
-          codesign --force --sign - --entitlements ios/App/Tile/Tile.entitlements "$APP/Watch/CockpitWatch.app/PlugIns/CockpitTile.appex"
+          if [ -d "$APP/Watch/CockpitWatch.app/PlugIns/CockpitTile.appex" ]; then
+            plutil -p "$APP/Watch/CockpitWatch.app/PlugIns/CockpitTile.appex/Info.plist" | tee -a logs/3-device.log
+            codesign --force --sign - --entitlements ios/App/Tile/Tile.entitlements "$APP/Watch/CockpitWatch.app/PlugIns/CockpitTile.appex"
+            codesign -d --entitlements - "$APP/Watch/CockpitWatch.app/PlugIns/CockpitTile.appex" 2>&1 | tee -a logs/3-device.log
+          else echo "No watch-face tile in this build." | tee -a logs/3-device.log; fi
           codesign --force --sign - --entitlements ios/App/Watch/Watch.entitlements "$APP/Watch/CockpitWatch.app"
           codesign -d --entitlements - "$APP/Watch/CockpitWatch.app" 2>&1 | tee -a logs/3-device.log
-          codesign -d --entitlements - "$APP/Watch/CockpitWatch.app/PlugIns/CockpitTile.appex" 2>&1 | tee -a logs/3-device.log
       - name: The logs, kept where they can be read
         if: always()
         continue-on-error: true

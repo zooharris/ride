@@ -31,7 +31,7 @@ export const KIND_NAMES = ['main', 'connecting', 'residential', 'service', 'trai
  *  connecting roads; residential streets and trails from Middle (about 0.6 mile); service roads only at Near. */
 export const KIND_RADIUS_M: Record<RoadKind, number> = { 0: 3000, 1: 3000, 2: 1300, 3: 450, 4: 1300 };
 /** Points closer than this are dropped, by kind (metres): the long roads seen from far need fewer points. */
-export const KIND_STEP_M: Record<RoadKind, number> = { 0: 18, 1: 14, 2: 9, 3: 7, 4: 9 };
+export const KIND_STEP_M: Record<RoadKind, number> = { 0: 25, 1: 20, 2: 11, 3: 8, 4: 11 };
 /** Names are sent for main and connecting roads, and for residential streets near the rider (for the Near view). */
 export const NAME_RADIUS_M: Record<RoadKind, number> = { 0: 3000, 1: 3000, 2: 600, 3: 0, 4: 0 };
 
@@ -51,6 +51,29 @@ export interface Way { k: RoadKind; p: LatLon[] }
 export interface NamedWay { k: RoadKind; n: string; p: LatLon[] }
 /** What the watch is sent: where from, the lines, each line's kind, and the named lines. */
 export interface RoadsMessage { c: LatLon; l: LatLon[][]; k: RoadKind[]; n: Array<[RoadKind, string, LatLon[]]> }
+/** The same, packed for the trip to the watch: each line a flat list of whole steps of 0.00001 degree (about a
+ *  metre), the first from the centre and each after from the point before. About a third of the size. */
+export interface PackedRoads { c: LatLon; pl: number[][]; k: RoadKind[]; pn: Array<[RoadKind, string, number[]]> }
+
+export function pack(m: RoadsMessage): PackedRoads {
+  const q = (v: number) => Math.round(v * 1e5);
+  const line = (pts: LatLon[]) => {
+    const out: number[] = [];
+    let la = q(m.c[0]), lo = q(m.c[1]);
+    for (const p of pts) { const a = q(p[0]), b = q(p[1]); out.push(a - la, b - lo); la = a; lo = b; }
+    return out;
+  };
+  return { c: m.c, pl: m.l.map(line), k: m.k, pn: m.n.map(([k, n, p]) => [k, n, line(p)]) };
+}
+export function unpack(p: PackedRoads): RoadsMessage {
+  const line = (d: number[]) => {
+    const out: LatLon[] = [];
+    let la = Math.round(p.c[0] * 1e5), lo = Math.round(p.c[1] * 1e5);
+    for (let i = 0; i + 1 < d.length; i += 2) { la += d[i]; lo += d[i + 1]; out.push([la / 1e5, lo / 1e5]); }
+    return out;
+  };
+  return { c: p.c, l: p.pl.map(line), k: p.k, n: p.pn.map(([k, n, d]) => [k, n, line(d)]) };
+}
 
 export type LatLon = [number, number];
 
@@ -157,7 +180,7 @@ export class RoadsNear {
   /** Whether the rider has moved far enough for new roads. */
   due(at: LatLon): boolean { return !this.busy && (!this.last || metresBetween(this.last, at) >= ROADS.refetchM); }
 
-  async around(at: LatLon): Promise<RoadsMessage | undefined> {
+  async around(at: LatLon): Promise<PackedRoads | undefined> {
     if (this.busy) return undefined;
     this.busy = true;
     try {
@@ -180,7 +203,7 @@ export class RoadsNear {
         ways.push(...w.ways); names.push(...w.names);
       }
       this.last = at;
-      return roadsMessage(ways, names, at);
+      return pack(roadsMessage(ways, names, at));
     } catch { return undefined; } finally { this.busy = false; }
   }
 }

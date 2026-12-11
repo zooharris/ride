@@ -7,7 +7,7 @@
  * Run where the tiles can be reached:  npx vite-node scripts/watchSampleMap.ts <out.json>
  */
 import { writeFileSync } from 'node:fs';
-import { ROADS, metresBetween, roadsMessage, tilesAround, waysOfTile, type LatLon, type NamedWay, type Way } from '../src/watch/roads';
+import { ROADS, metresBetween, pack, roadsMessage, tilesAround, waysOfTile, type LatLon, type NamedWay, type Way } from '../src/watch/roads';
 
 const PLACE = { name: 'Reston, Virginia (W&OD trail, Dulles Toll Road)', at: [38.9516, -77.3445] as LatLon };
 const out = process.argv[2] ?? 'PictureMap.json';
@@ -61,7 +61,7 @@ for (let m = 200; m < along[along.length - 1] - 200; m += 10) {
   if (Math.abs(d) > 40 && (!turns.length || m - turns[turns.length - 1].m > 150)) turns.push({ m, kind: Math.abs(d) > 120 ? (d > 0 ? 'sharp-right' : 'sharp-left') : d > 0 ? 'right' : 'left' });
 }
 const roadAt = (p: LatLon) => { let best: string | undefined, bd = 40; for (const n of names) for (const q of n.p) { const d = metresBetween(p, q); if (d < bd) { bd = d; best = n.n; } } return best; };
-const turn = turns.find((t) => t.m > 1400) ?? turns[turns.length - 1];
+const turn = turns.find((t) => t.m > 1400 && roadAt(at(t.m + 80).p)) ?? turns.find((t) => t.m > 1400) ?? turns[turns.length - 1];
 if (!turn) throw new Error('no turn on the route');
 const road = roadAt(at(turn.m + 80).p);
 const scene = (before: number) => { const m = Math.max(0, turn.m - before), p = at(m).p; return { pos: [p[0], p[1], Math.round(headingAt(m))], inM: Math.round(before), along: Math.round(m) }; };
@@ -72,9 +72,9 @@ const thin5 = (ps: LatLon[]) => ps.map((p) => [Math.round(p[0] * 1e5) / 1e5, Mat
 const trailTo = (m: number) => thin5(path.slice(0, at(m).i).concat([at(m).p]));
 const sample = {
   place: PLACE.name, credit: 'Map data © OpenStreetMap contributors (via OpenFreeMap)',
-  roads: msg, route: thin5(path), turn: { kind: turn.kind, road: road ?? null },
+  roads: pack(msg), route: thin5(path), turn: { kind: turn.kind, road: road ?? null },
   scenes: { middle: { ...middle, trail: trailTo(middle.along) }, near: { ...near, trail: trailTo(near.along) }, noroute: { pos: middle.pos, trail: trailTo(middle.along) } },
 };
 writeFileSync(out, JSON.stringify(sample));
-const bytes = JSON.stringify(msg).length;
+const bytes = JSON.stringify(pack(msg)).length;
 console.log(`route ${Math.round(along[along.length - 1])} m, ${turns.length} turns, next turn ${turn.kind} onto ${road}; roads message ${bytes} bytes, ${msg.l.length} lines, ${msg.l.reduce((a, l) => a + l.length, 0)} points, ${msg.n.length} named; by kind ${[0, 1, 2, 3, 4].map((k) => msg.k.filter((x) => x === k).length)}`);

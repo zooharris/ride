@@ -81,3 +81,15 @@ describe('the watch map\'s rules (MapLogic.swift)', () => {
     expect(readFileSync(new URL('../../.github/workflows/watch-pictures.yml', import.meta.url), 'utf8')).toMatch(/swiftc -o \/tmp\/maptests ios\/App\/Watch\/MapLogic\.swift ios\/App\/WatchTests\/main\.swift/);
   });
 });
+
+describe('the roads, packed for the trip to the watch', () => {
+  it('unpacks to the same lines, to about a metre', async () => {
+    const { pack, unpack } = await import('./roads');
+    const msg = roadsMessage([{ k: 1, p: line(300) }, { k: 2, p: line(-500, 800) }], [{ k: 1, n: 'Main St', p: line(300) }], at);
+    const back = unpack(JSON.parse(JSON.stringify(pack(msg))));
+    expect(back.k).toEqual(msg.k);
+    back.l.forEach((l, i) => l.forEach((p, j) => expect(metresBetween(p, msg.l[i][j])).toBeLessThan(1.5)));
+    expect(back.n[0][1]).toBe('Main St');
+    expect(JSON.stringify(pack(msg)).length).toBeLessThan(JSON.stringify(msg).length * 0.6);
+  });
+});

@@ -44,11 +44,28 @@ struct RoadSet: Decodable, Equatable {
     init() {}
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
-        l = try c.decode([[[Double]]].self, forKey: .l)
         k = (try? c.decode([Int].self, forKey: .k)) ?? []
-        n = (try? c.decode([NamedRoad].self, forKey: .n)) ?? []
+        if let packed = try? c.decode([[Int]].self, forKey: .pl), let centre = try? c.decode([Double].self, forKey: .c), centre.count == 2 {
+            // Packed (src/watch/roads.ts, pack): whole steps of 0.00001 degree, the first from the centre.
+            func line(_ steps: [Int]) -> [[Double]] {
+                var la = Int((centre[0] * 1e5).rounded()), lo = Int((centre[1] * 1e5).rounded())
+                var out: [[Double]] = []
+                var i = 0
+                while i + 1 < steps.count { la += steps[i]; lo += steps[i + 1]; out.append([Double(la) / 1e5, Double(lo) / 1e5]); i += 2 }
+                return out
+            }
+            l = packed.map(line)
+            struct PN: Decodable {
+                var kind: Int; var name: String; var steps: [Int]
+                init(from d: Decoder) throws { var c = try d.unkeyedContainer(); kind = try c.decode(Int.self); name = try c.decode(String.self); steps = try c.decode([Int].self) }
+            }
+            n = ((try? c.decode([PN].self, forKey: .pn)) ?? []).map { NamedRoad(kind: $0.kind, name: $0.name, pts: line($0.steps)) }
+        } else {
+            l = try c.decode([[[Double]]].self, forKey: .l)
+            n = (try? c.decode([NamedRoad].self, forKey: .n)) ?? []
+        }
     }
-    enum CodingKeys: String, CodingKey { case l, k, n }
+    enum CodingKeys: String, CodingKey { case l, k, n, pl, pn, c }
     func kind(_ i: Int) -> Int { i < k.count ? k[i] : 2 }
 }
 
@@ -360,9 +377,8 @@ final class RideModel: ObservableObject {
         return CGSize(width: 198, height: 242)
         #endif
     }()
-    static let riderShare: CGFloat = 0.66
     var autoZoom: MapZoom {
-        MapLogic.autoZoom(turnInM: frame?.tn?.inM, size: screenSize, riderY: screenSize.height * Self.riderShare)
+        MapLogic.autoZoom(turnInM: frame?.tn?.inM, size: screenSize, riderY: screenSize.height * MapLogic.riderShare)
     }
     var mapZoom: MapZoom { zoom.zoom(auto: autoZoom) }
     /// The pictures mode may hold a zoom still.
@@ -527,9 +543,9 @@ final class RideModel: ObservableObject {
         if f.st != "idle" && wasIdle {
             // A ride under way on the phone: the watch rides with it.
             mode = .withIPhone
-            trail = []; roads = []
+            trail = []; roads = RoadSet()
             if ownStartedAt == nil { ownStartedAt = Date().addingTimeInterval(-(f.el ?? f.rt)) }
-            workout.start()
+            if !isPreview { workout.start() }
         } else if f.st == "idle" && ownState != "idle" {
             // The ride ended on the phone (perhaps while the two were apart): the watch ends with it.
             finish()

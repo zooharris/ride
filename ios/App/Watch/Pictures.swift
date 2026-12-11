@@ -43,19 +43,19 @@ enum Pictures {
         var f: [String: Any] = [
             "v": 1, "at": Date().timeIntervalSince1970 * 1000, "seq": 1, "st": "recording", "pr": false, "im": true,
             "rt": 4362, "el": 4710, "d": 37980, "sp": 8.2, "pw": 248, "hr": 152, "cad": 88, "lap": 4, "mv": true,
-            "z": ["by": "power", "n": 4, "name": "Threshold", "col": "#FFC53D"],
+            "z": ["by": "power", "n": 4, "name": "Threshold", "col": "#FFC53D"] as [String: Any],
             "prof": "Winter",
-            "lk": ["m": look, "red": look == "red"],
-            "wp": [["id": "w-key", "kind": "key", "f": ["p3", "hr", "spd"]], ["id": "w-workout", "kind": "workout", "f": []],
-                   ["id": "w-turn", "kind": "turn", "f": []], ["id": "w-map", "kind": "map", "f": []],
-                   ["id": "w-four", "kind": "four", "f": ["np", "hr", "cad", "dist"]], ["id": "w-two", "kind": "two", "f": ["p3", "hr"]],
-                   ["id": "w-one", "kind": "one", "f": ["p3"]]],
+            "lk": ["m": look, "red": look == "red"] as [String: Any],
+            "wp": [["id": "w-key", "kind": "key", "f": ["p3", "hr", "spd"]] as [String: Any], ["id": "w-workout", "kind": "workout", "f": [String]()] as [String: Any],
+                   ["id": "w-turn", "kind": "turn", "f": [String]()] as [String: Any], ["id": "w-map", "kind": "map", "f": [String]()] as [String: Any],
+                   ["id": "w-four", "kind": "four", "f": ["np", "hr", "cad", "dist"]] as [String: Any], ["id": "w-two", "kind": "two", "f": ["p3", "hr"]] as [String: Any],
+                   ["id": "w-one", "kind": "one", "f": ["p3"]] as [String: Any]],
             "fv": ["p3": ["Power · 3 s", "248", "W"], "hr": ["Heart rate", "152", "bpm"], "spd": ["Speed", "18.4", "mph"],
                    "np": ["Weighted power", "231", "W"], "cad": ["Cadence", "88", "rpm"], "dist": ["Distance", "23.6", "mi"]],
             "fl": [["p3", "Power · 3 s"], ["power", "Power"], ["np", "Weighted power"], ["hr", "Heart rate"], ["spd", "Speed"], ["cad", "Cadence"], ["dist", "Distance"], ["asc", "Climbing"]],
             "rl": 12350, "eta": 11 * 60 + 42,
-            "mu": ["t": "Bicycle Race", "a": "Queen", "p": true, "v": 0.6, "ok": true],
-            "rdy": ["wk": ["name": "Endurance ride", "mins": 60, "shape": [[0.15, 0.55], [0.5, 0.7], [0.15, 0.85], [0.2, 0.5]]], "rt": ["name": "River loop", "m": 13035]],
+            "mu": ["t": "Bicycle Race", "a": "Queen", "p": true, "v": 0.6, "ok": true] as [String: Any],
+            "rdy": ["wk": ["name": "Endurance ride", "mins": 60, "shape": [[0.15, 0.55], [0.5, 0.7], [0.15, 0.85], [0.2, 0.5]]] as [String: Any], "rt": ["name": "River loop", "m": 13035] as [String: Any]] as [String: Any],
         ]
         var page: String?
         var route: [[Double]] = [], trail: [[Double]] = []
@@ -66,7 +66,7 @@ enum Pictures {
             if withRoute {
                 f["rid"] = "sample"
                 route = map?.route ?? []
-                if let d = s.inM { f["tn"] = ["id": 3, "kind": map?.turn.kind ?? "left", "inM": d, "road": turnRoad, "words": "Turn onto \(turnRoad)", "near": d <= 400] }
+                if let d = s.inM { f["tn"] = ["id": 3, "kind": map?.turn.kind ?? "left", "inM": d, "road": turnRoad, "words": "Turn onto \(turnRoad)", "near": d <= 400] as [String: Any] }
             } else {
                 f.removeValue(forKey: "rl"); f.removeValue(forKey: "eta")
                 if let start = s.trail.first { f["ptr"] = start }
@@ -75,8 +75,8 @@ enum Pictures {
         }
         switch screen {
         case "workout", "carturn", "turn":
-            f["wk"] = ["i": 2, "n": 4, "dur": 720, "name": "Sweet spot 3 × 12", "step": "Sweet spot", "low": 232, "high": 248, "unit": "W", "left": 437, "totalLeft": 2140, "standing": "on", "next": "Recovery · 4:00", "held": false, "done": false]
-            f["tn"] = ["id": 3, "kind": "left", "inM": screen == "workout" ? 180 : 320, "road": turnRoad, "words": "Left onto \(turnRoad)", "near": true]
+            f["wk"] = ["i": 2, "n": 4, "dur": 720, "name": "Sweet spot 3 × 12", "step": "Sweet spot", "low": 232, "high": 248, "unit": "W", "left": 437, "totalLeft": 2140, "standing": "on", "next": "Recovery · 4:00", "held": false, "done": false] as [String: Any]
+            f["tn"] = ["id": 3, "kind": "left", "inM": screen == "workout" ? 180 : 320, "road": turnRoad, "words": "Left onto \(turnRoad)", "near": true] as [String: Any]
             page = screen == "turn" ? "w-turn" : "w-workout"
         case "map-middle": useScene("middle", withRoute: true); page = "w-map"
         case "map-near": useScene("near", withRoute: true); page = "w-map"
@@ -89,11 +89,11 @@ enum Pictures {
         case "key": page = "w-key"
         default: break
         }
-        if screen == "car" || screen == "carturn" { f["car"] = ["eta": 6, "n": 2, "lit": 5] }
+        if screen == "car" || screen == "carturn" { f["car"] = ["eta": 6, "n": 2, "lit": 5] as [String: Any] }
         if screen == "paused" || screen == "confirmend" { f["st"] = "paused"; f["mv"] = false }
         if ["splash", "ready", "ready-iphone", "summary"].contains(screen) {
             f["st"] = "idle"
-            if screen == "summary" { f["fin"] = ["at": Date().timeIntervalSince1970 * 1000, "how": "saved", "im": true, "rt": 4362, "d": 37980, "asc": 378, "pw": 214, "hr": 141] }
+            if screen == "summary" { f["fin"] = ["at": Date().timeIntervalSince1970 * 1000, "how": "saved", "im": true, "rt": 4362, "d": 37980, "asc": 378, "pw": 214, "hr": 141] as [String: Any] }
         }
         guard let data = try? JSONSerialization.data(withJSONObject: f), let text = String(data: data, encoding: .utf8), let frame = Frame.read(text) else { return }
         m.pictureScreen = screen

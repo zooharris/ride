@@ -299,7 +299,7 @@ struct MapLayout {
     var hasFoot: Bool
     var dots: Int
     var scale: Bool
-    var riderY: CGFloat { size.height * RideModel.riderShare }
+    var riderY: CGFloat { size.height * MapLogic.riderShare }
     var pillBlock: CGRect {
         let h = top + 8 * k + 46 * k + (hasRoad ? 8 * k + 38 * k : 0) + 4
         return CGRect(x: 0, y: 0, width: size.width, height: h)

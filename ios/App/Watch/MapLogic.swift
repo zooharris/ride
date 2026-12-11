@@ -29,6 +29,9 @@ struct RoadStyle: Equatable {
 }
 
 enum MapLogic {
+    /// The rider's pointer sits this far down the screen, so most of the map lies ahead.
+    static let riderShare: CGFloat = 0.66
+
     // MARK: What is drawn, by zoom (the brief's table)
 
     static func style(kind: Int, zoom: MapZoom, ridden: Bool = false) -> RoadStyle? {

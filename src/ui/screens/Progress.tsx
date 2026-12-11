@@ -1,3 +1,5 @@
+import { coachView, forCoach } from '../../coach/gate';
+import { useCoachShares } from '../useCoachShares';
 import { cachedRecording, corrected } from '../../sync/ownService';
 import { replaceQuery } from '../router';
 import { coachConfig } from '../coachConfig';
@@ -131,7 +133,18 @@ export function Progress({ data, params, embed }: { data: AppData; params?: URLS
     [data, from, t, range, series, curvesState.curves, tests, active, earliest]);
   // The heart-rate records card speaks to the coach like the others.
   if (!powerHistory) facts.readouts.hrrecords = hrReadout(hrRows, profile);
-  const coach: ProgressCoachState = useProgressCoach({ data, range, from, to: t, facts });
+  // The coach's gate for Apple Health (coach/gate): without the rider's yes, the coach's facts are worked out without
+  // Apple Health's readings and activities (and the curves of those activities).
+  const coachShares = useCoachShares();
+  const cdata = useMemo(() => forCoach(data, coachShares), [data, coachShares]);
+  const coachFacts = useMemo(() => {
+    if (cdata === data) return facts;
+    const kept = new Set(cdata.ridesAll.map((r) => r.id));
+    const f = pageFacts({ data: cdata, from, to: t, range, series: fitnessFromRides(cdata.rides), curves: curvesState.curves.filter((c) => kept.has(c.id)), tests, plan: active, earliest });
+    if (!powerHistory) f.readouts.hrrecords = hrReadout(hrRecords(cdata.rides, hr20, from, t, (d) => weekStart(d)), profile);
+    return f;
+  }, [cdata, facts]);
+  const coach: ProgressCoachState = useProgressCoach({ data: cdata, range, from, to: t, facts: coachFacts });
 
   // Everything the large view can draw, worked out once for the data on hand.
   const measures = useMemo(() => new Measures({
@@ -1269,7 +1282,9 @@ function ChartCoach({ on, range, from, to, series, data, coachState }: { on: Ove
     if (!q) return;
     setBusy(true); setError(null);
     try {
-      const a = await askAboutChart(key!, chartFacts(on, from, to, series, data), q);
+      // Through the coach's gate for Apple Health (coach/gate).
+      const cdata = await coachView(data);
+      const a = await askAboutChart(key!, chartFacts(on, from, to, cdata === data ? series : fitnessFromRides(cdata.rides), cdata), q);
       const saved: ChartAnswer = { q, a, at: new Date().toISOString() };
       const all = await getSetting<Record<string, ChartAnswer>>('chartChat', {});
       await setSetting('chartChat', { ...all, [id]: saved });

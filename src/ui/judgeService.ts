@@ -1,3 +1,4 @@
+import { coachView } from '../coach/gate';
 import { coachConfig, noteModelResult } from './coachConfig';
 import type { CoachConfig } from '../coach/llm';
 import { db, getSetting, setSetting } from '../data/db';
@@ -97,6 +98,8 @@ function needsWords(w: PlanWeek | undefined): string | undefined {
 
 /** Everything the judgment is made from. */
 export async function judgeInputs(data: AppData, check?: Replan | null, date = today()): Promise<JudgeInputs> {
+  // The coach's gate for Apple Health (coach/gate): everything below is worked out from what the coach may have.
+  data = await coachView(data);
   const profile = data.profile as Profile;
   const active = await getActivePlan();
   const series = fitnessFromRides(data.rides);

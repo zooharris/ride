@@ -1,3 +1,5 @@
+import { forCoach } from '../../coach/gate';
+import { useCoachShares } from '../useCoachShares';
 import { StepNotice } from '../StepNotice';
 import { EmptyArrivals } from '../EmptyArrivals';
 import { How } from '../lab/Scope';
@@ -58,6 +60,7 @@ const NO_CHECK = { review: { from: '', to: '', planned: 0, completed: 0, missed:
 export function Today({ data }: { data: AppData }) {
   const profile = data.profile!;
   const date = today();
+  const coachShares = useCoachShares();
   const series = fitnessFromRides(data.rides);
   const fit = fitnessOn(series, date);
   const ready = readinessToday(data.wellness, fit, date, data.rides);
@@ -162,13 +165,18 @@ export function Today({ data }: { data: AppData }) {
     else notify();
   }
 
+  // What the coach is given passes the coach's gate for Apple Health (coach/gate): without the rider's yes, its readings
+  // and activities are taken out, and fitness and readiness are worked out for the coach from what is left.
+  const cdata = forCoach(data, coachShares);
+  const cfit = cdata === data ? fit : fitnessOn(fitnessFromRides(cdata.rides), date);
+  const cready = cdata === data ? ready : readinessToday(cdata.wellness, cfit, date, cdata.rides);
   const coachCtx: CoachContext = {
-    profile, date, fitness: fit, readiness: ready,
+    profile, date, fitness: cfit, readiness: cready,
     todaySessions: withW.map((x) => ({ planned: x.p, workout: x.w!, recorded: recOf(x.p) })),
-    recentRides: data.rides, missedThisWeek: missedThisWeek(data.planned),
+    recentRides: cdata.rides, missedThisWeek: missedThisWeek(data.planned),
     riderNote: todayNote?.text, wellnessSetAside,
     recentNotes: recentNoteLines(data.dayNotes.filter((n) => n.date !== date), date, 90),
-    plan: coachPlan(active, date), tomorrow: tomorrowLines(data, date), recentWeeks: recentWeeks(data, date),
+    plan: coachPlan(active, date), tomorrow: tomorrowLines(cdata, date), recentWeeks: recentWeeks(cdata, date),
   };
 
   async function sync() {

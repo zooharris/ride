@@ -1,3 +1,4 @@
+import { gateNote } from './gate';
 import { serviceFetch } from '../shell';
 /**
  * The re-check thinks (1 Nov 2026), Part F: the coach on any of the three
@@ -236,8 +237,13 @@ export async function resolveModel(cfg: CoachConfig): Promise<string> {
   return m === 'faster' ? c.faster : c.best;
 }
 
-/** One request to the coach, whichever provider. */
+/**
+ * One request to the coach, whichever provider. Every request passes here, and here the coach's gate for Apple Health
+ * (coach/gate) adds what the coach must be told when the rider has not shared those readings with it.
+ */
 export async function complete(cfg: CoachConfig, req: CompleteRequest): Promise<CompleteReply> {
+  const note = await gateNote();
+  if (note) req = { ...req, system: req.system ? `${req.system}\n\n${note}` : note };
   const model = await resolveModel(cfg);
   return cfg.provider === 'openai' ? openai(cfg, model, req) : cfg.provider === 'google' ? google(cfg, model, req) : anthropic(cfg, model, req);
 }

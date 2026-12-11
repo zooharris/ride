@@ -10,7 +10,7 @@ import { indexAt, namesThatFit, partNumbers, partZoneTime, readyQuestions, smoot
 import { breathZoneVar, ZONE_VAR } from './Profile';
 import { clock } from '../engine/workout';
 import { coachConfig } from './coachConfig';
-import { askPart, lastPartAnswer, type PartAnswer } from './partCoach';
+import { askPart, lastPartAnswer, partAllowed, type PartAnswer } from './partCoach';
 import type { Profile } from '../engine/types';
 
 /**
@@ -457,7 +457,8 @@ function PartCoach({ extras, lines, part, over, view, lap, target, whole }: { ex
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
     let alive = true;
-    void coachConfig().then((c) => { if (alive) setOn(!!c); });
+    // Not offered for an activity from Apple Health that the rider has not shared with the coach (coach/gate).
+    void Promise.all([coachConfig(), partAllowed(extras.id)]).then(([c, ok]) => { if (alive) setOn(!!c && ok); });
     void lastPartAnswer(extras.id).then((a) => { if (alive) setLast(a); });
     return () => { alive = false; };
   }, [extras.id]);

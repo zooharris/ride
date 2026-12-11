@@ -338,8 +338,9 @@ struct MapLayout {
     var hasFoot: Bool
     var dots: Int
     var scale: Bool
-    /// The top banner's height (brief of 11 Dec, afternoon).
+    /// The top banner's height (brief of 11 Dec, afternoon), and the map's look.
     var banner: CGFloat = 0
+    var look = "black"
     var riderY: CGFloat { size.height * MapLogic.riderShare }
     var pillBlock: CGRect { CGRect(x: 0, y: 0, width: size.width, height: banner) }
     var footBlock: CGRect {
@@ -466,7 +467,7 @@ struct MapPage: View {
             let bh = MapBanner.height(size: g.size, twoLines: says.twoLines)
             let lay = MapLayout(size: g.size, k: k, clock: clock, top: 28 * k,
                                 hasRoad: m.frame?.tn?.road != nil && m.frame?.off != true,
-                                hasFoot: m.frame?.rl != nil, dots: m.pages.count, scale: riderZoom, banner: bh)
+                                hasFoot: m.frame?.rl != nil, dots: m.pages.count, scale: riderZoom, banner: bh, look: m.mapLook)
             ZStack {
                 pal.ground
                 MapDrawing(pal: pal, zoom: m.mapZoomShown, lay: lay)
@@ -622,8 +623,8 @@ struct MapDrawing: View {
                                         areaWidth: { name, size in name.map { advance(String($0), size, false) }.reduce(0, +) })
             // Each name with a thin edge of the ground color; on a pale main road (Night, Black, Red night) dark letters
             // edged with the road's own color, so the name reads as printed on the road. All edges first, then letters.
+            let dark = lay.look != "day"
             func colors(_ st: MapNames.Style, _ size: CGFloat) -> (ink: Color, halo: Color, r: CGFloat) {
-                let dark = m.mapLook != "day"
                 switch st {
                 case .main: return dark ? (pal.mainNameInk, pal.main, size * 0.1) : (pal.label, pal.ground.opacity(0.92), size * 0.11)
                 case .connecting: return (pal.label, pal.ground.opacity(0.92), size * 0.11)

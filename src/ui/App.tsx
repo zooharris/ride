@@ -19,6 +19,14 @@ import { Library } from './screens/Library';
 import { WorkoutScreen } from './screens/Workout';
 import { Rides } from './screens/Rides';
 import { Settings } from './screens/Settings';
+import { Hub } from './connect/Hub';
+import { HealthPage } from './connect/HealthPage';
+import { IntervalsPage } from './connect/IntervalsPage';
+import { SourcesPage } from './connect/SourcesPage';
+import { FolderPage } from './connect/FolderPage';
+import { CoachPage } from './connect/CoachPage';
+import { DevicesPage } from './connect/DevicesPage';
+import { CoachQuestion } from './connect/CoachQuestion';
 import { Onboarding } from './screens/Onboarding';
 import { Builder } from './screens/Builder';
 import { SessionBuilder } from './screens/SessionBuilder';
@@ -214,7 +222,14 @@ export function App() {
     case 'insights': screen = <Insights key={route.path} data={data} parts={route.parts} params={route.params} />; break;
     case 'lab': screen = <Lab key={route.path} data={data} parts={route.parts} />; break;
     case 'rides': screen = <Rides key={route.raw} data={data} id={id} />; break;
-    case 'settings': screen = <Settings data={data} />; break;
+    // Settings › Connections (11 Dec 2026): the hub and each connection's page.
+    case 'settings': {
+      const sub = route.parts[1] === 'connections' ? route.parts[2] ?? '' : null;
+      screen = sub === null ? <Settings data={data} />
+        : sub === 'garmin' ? <GarminKey /> : sub === 'apple-health' ? <HealthPage /> : sub === 'intervals' ? <IntervalsPage />
+        : sub === 'sources' ? <SourcesPage /> : sub === 'folder' ? <FolderPage /> : sub === 'coach' ? <CoachPage /> : sub === 'devices' ? <DevicesPage /> : <Hub />;
+      break;
+    }
     case 'export': screen = <Export data={data} />; break;
     case 'garmin-key': screen = <GarminKey />; break;
     case 'notices': screen = <Notices />; break;
@@ -241,6 +256,7 @@ export function App() {
         <a href="#/settings" class="help-link" aria-label="Settings" style="margin-left:0"><Icon.settings size={20} /></a>
       </header>
       <main class="main"><UpdateBanner />{screen}</main>
+      <CoachQuestion />
       <Toaster />
     </div>
   );

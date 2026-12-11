@@ -16,17 +16,13 @@ import { ThresholdSummary } from '../ThresholdStatus';
 import { startChangeOver } from '../../sync/syncService';
 import { askToKeep, keepSafeState, type KeepSafe } from '../../data/keepSafe';
 import { importBatches, mergeFileCopies, undoImport, watchImport, type ImportBatch } from '../../import/importer';
-import { autoBackup, backupSummaryOf, downloadBackup, restoreBackupFile, type RestoreMode } from '../../data/backup';
+import { backupSummaryOf, downloadBackup, restoreBackupFile, type RestoreMode } from '../../data/backup';
 import { ADDED_WORDS, backupMade } from '../../data/restoreWords';
-import { chooseDevices, clearLock, deviceStanding, deviceVia, lockStatus, setLock, syncDevices, unlockNote, type DeviceChoice, type DeviceSyncState, type DeviceVia } from '../../data/devicesync';
+import { deviceStanding, deviceVia, type DeviceVia } from '../../data/devicesync';
 import { folderState, type FolderState } from '../../data/folderSync';
-import { StepWays } from '../StepWays';
-import { deviceWords } from '../../data/deviceWords';
-import { folderLine } from '../stepWords';
 import type { Basis, Profile } from '../../engine/types';
 import { breathZones, footHrZones, footLthr as footThreshold, ladderPcts, ladderTops, rideHrZones, ridePowerZones, standardBreathPcts, tableOf, validBreathTops, validTops, type Zone, type ZoneMode } from '../../engine/zones';
-import { applyAthleteNumbers, numbersToPush, pushAthleteNumbers, testConnection, type IntervalsCredentials } from '../../sync/intervals';
-import { runSelfTest, type CheckResult } from '../../sync/selfTest';
+import { numbersToPush, pushAthleteNumbers, type IntervalsCredentials } from '../../sync/intervals';
 import { APP_NAME, APP_SHORT_NAME, COPYRIGHT } from '../../appName';
 import { sideReport } from '../../safeSides';
 import { applyUpdate, buildTime, checkForUpdate, updateReady } from '../update';
@@ -35,6 +31,7 @@ import { MacUpdateLine } from '../UpdateBanner';
 import { ZONE_VAR } from '../Profile';
 import { toast } from '../Toast';
 import { PageHead } from '../PageHead';
+import { Icon } from '../icons';
 import { getHemisphere, getSeasonChoice, getThemeChoice, setHemisphere, setSeasonChoice, setThemeChoice, type Hemisphere, type SeasonChoice, type ThemeChoice } from '../theme';
 import { activeSeason, SEASON_NAME } from '../season';
 import { breathHistory, type BreathHistory } from '../../engine/breathHistory';
@@ -44,20 +41,14 @@ import { keepCounts, keepState, watchKeeping, type KeepState } from '../../sync/
 import { watchChangeOver, type ChangeOverState } from '../../sync/ownService';
 import { AddFilesButton } from '../AddFiles';
 import { watchPowerCurves, type CurveProgress } from '../powerCurves';
-import { coachKey, FAILURES_SETTING, KEY_SETTING, MODEL_SETTING, PROVIDER_SETTING } from '../coachConfig';
-import { modelsFor, PROVIDERS, testCoach, type ModelChoice, type Provider } from '../../coach/llm';
 import { addDays, today } from '../../engine/load';
 import { useMaxHrSeen } from '../maxHrSeen';
 import { estimateOf, isUnknown, knownFtp, knownLthr, knownMaxHr, knownWeight, markMine, settleUnsure } from '../../engine/known';
 import type { UnsureNumber } from '../../engine/types';
 import { distUnitsOf, legacyUnits, miles, pounds, setPackUnit, weightUnitsOf } from '../../engine/units';
-import { SEND_GENERAL, UploadSteps, useDestinations } from '../Destinations';
-import { destinationWords, lastUploadWords } from '../../sync/destinations';
 import { ask } from '../ask';
 
 
-/** The saved copy's size as Intervals.icu stores it, in words: a measure only, since no limit is published to compare it with. */
-export const noteSizeWords = (chars: number): string => (chars < 1024 ? 'under 1 KB in size' : chars < 1024 * 1024 ? `${Math.round(chars / 1024)} KB in size` : `${(chars / 1048576).toFixed(1)} MB in size`);
 
 export function Settings({ data }: { data: AppData }) {
   // Part A5: the highest heart rate seen in the last 12 months of rides, shown under the max-heart-rate box (information only).
@@ -71,37 +62,12 @@ export function Settings({ data }: { data: AppData }) {
     if (!stored) return;
     setP((cur) => { const next = { ...cur }; for (const k of SAVED_BY_CARDS) (next as Record<string, unknown>)[k] = stored[k]; return next; });
   };
-  const [creds, setCreds] = useState<IntervalsCredentials>({ athleteId: '', apiKey: '' });
   const [standing, setStanding] = useState<'sync' | 'separate' | 'waiting' | 'none'>('none');
   const [via, setVia] = useState<DeviceVia>('off');
   const [folder, setFolder] = useState<FolderState>({});
   const [connected, setConnected] = useState(false);
-  /** The rider's choice for this device: in step with their others, or separate. Said plainly before it takes effect. */
-  async function choose(choice: DeviceChoice) {
-    const c = await getSetting<IntervalsCredentials | null>('intervals', null);
-    const words = choice === 'sync'
-      ? `Keep ${thisDevice()} in step with your other devices?\n\nIts plans, calendar, workouts, day notes and settings are combined now with the saved copy in your Intervals.icu account: where both have the same thing, the newer change is kept. From then on, a change made on any of your devices reaches the others.`
-      : `Keep ${thisDevice()} separate?\n\nIt stops reading and writing the saved copy in your Intervals.icu account. What is on it now stays. A plan you make here stays here, and changes on your other devices don't arrive. It still uses Intervals.icu for your history and for sending sessions to your devices. You can turn keeping in step back on here at any time.`;
-    if (!await ask(words)) return;
-    setBusy(true);
-    try { setDevices(await chooseDevices(choice, c?.apiKey ? c : null)); setStanding(await deviceStanding()); notify(); } finally { setBusy(false); }
-  }
-  const [claudeKey, setClaudeKey] = useState('');
-  // Part F (1 Nov 2026): the coach on any of three providers, with a choice of model.
-  const [provider, setProvider] = useState<Provider>('anthropic');
-  const [savedProvider, setSavedProvider] = useState<Provider>('anthropic');
-  const [model, setModel] = useState('');
-  const [savedModel, setSavedModel] = useState('');
-  const [models, setModels] = useState<ModelChoice | null>(null);
-  const [otherModel, setOtherModel] = useState(false);
-  const [coachTesting, setCoachTesting] = useState(false);
-  const [tested, setTested] = useState<{ ok: boolean; text: string } | null>(null);
-  const [modelFailures, setModelFailures] = useState(0);
-  const [coachAuto, setCoachAuto] = useState(false);
   const [lastBackup, setLastBackup] = useState<string | null>(null);
-  const [devices, setDevices] = useState<DeviceSyncState | null>(null);
   const setMsg = toast;
-  const [busy, setBusy] = useState(false);
   // One zone table at a time: Power, Heart rate (bike and foot) or Breathing. The other tabs stay mounted, so nothing typed is lost by switching.
   const [zoneTab, setZoneTab] = useState<'power' | 'hr' | 'breath'>('power');
   // Today's card opens the page at the thresholds (28 Nov 2026).
@@ -123,36 +89,13 @@ export function Settings({ data }: { data: AppData }) {
   const pane = (t: typeof zoneTab) => `margin-top:12px${zoneTab === t ? '' : ';display:none'}`;
 
   useEffect(() => {
-    getSetting<IntervalsCredentials | null>('intervals', null).then((c) => { if (c) setCreds(c); setConnected(!!c?.apiKey); });
-    void coachKey().then((k) => { setClaudeKey(k); setSavedKey(k); });
-    getSetting<Provider>(PROVIDER_SETTING, 'anthropic').then((v) => { setProvider(v); setSavedProvider(v); });
-    getSetting<string>(MODEL_SETTING, '').then((v) => { setModel(v); setSavedModel(v); });
-    getSetting<number>(FAILURES_SETTING, 0).then(setModelFailures);
-    getSetting<boolean>('coachAuto', false).then((v) => { setCoachAuto(v); setSavedAuto(v); });
+    getSetting<IntervalsCredentials | null>('intervals', null).then((c) => setConnected(!!c?.apiKey));
     getSetting<string | null>('lastBackup', null).then(setLastBackup);
-    getSetting<DeviceSyncState | null>('deviceSync', null).then(setDevices);
     deviceStanding().then(setStanding);
     void deviceVia().then(setVia); void folderState().then(setFolder);
   }, []);
 
-  // The provider's own list of models, read when there is a key (the known names otherwise).
-  useEffect(() => {
-    let alive = true;
-    setModels(null); setTested(null);
-    const k = claudeKey.trim();
-    if (k.length < 20) return;   // not while the key is still being typed or pasted in parts
-    const t = setTimeout(() => { void modelsFor({ provider, key: k }).then((m) => { if (alive) { setModels(m); if (model && model !== 'faster' && !m.all.includes(model)) setOtherModel(true); } }); }, 400);
-    return () => { alive = false; clearTimeout(t); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [provider, claudeKey]);
-  async function test() {
-    setCoachTesting(true); setTested(null);
-    setTested(await testCoach({ provider, key: claudeKey.trim(), model: model.trim() }));
-    setCoachTesting(false);
-  }
   const upd = <K extends keyof Profile>(k: K, v: Profile[K]) => setP({ ...p, [k]: v });
-  const [savedKey, setSavedKey] = useState('');
-  const [savedAuto, setSavedAuto] = useState(false);
   // The page has unsaved changes when a number differs from the stored copy. The record's own bookkeeping (when each
   // number last changed) is not a number: a round with the rider's other devices can rewrite it just after a save.
   const bare = (q: Profile | null | undefined) => { const { changed: _c, updatedAt: _u, id: _i, ...rest } = (q ?? {}) as Profile & { changed?: unknown; updatedAt?: unknown; id?: unknown }; return JSON.stringify(rest); };
@@ -166,10 +109,10 @@ export function Settings({ data }: { data: AppData }) {
     if (bare(p) === taken.current) setP(data.profile);
     taken.current = now;
   }, [data.profile]);
-  const dirty = bare(p) !== bare(data.profile) || claudeKey !== savedKey || coachAuto !== savedAuto || provider !== savedProvider || model !== savedModel;
+  const dirty = bare(p) !== bare(data.profile);
   async function discard() {
     if (!await ask('Discard the changes on this page?')) return;
-    setP(data.profile!); setClaudeKey(savedKey); setCoachAuto(savedAuto); setProvider(savedProvider); setModel(savedModel); setMsg(null);
+    setP(data.profile!); setMsg(null);
   }
   // Sense checks for the single-number boxes (12 Nov): wide human ranges, never one rider's numbers.
   const within = (lo: number, hi: number, what: string) => (v: number) => v < lo || v > hi ? `${what} is usually between ${lo} and ${hi}.` : undefined;
@@ -184,14 +127,8 @@ export function Settings({ data }: { data: AppData }) {
     // The database stamps the profile on every write; take the stored copy so the page reads as saved.
     const stored = await loadProfile();
     if (stored) setP(stored);
-    await setSetting(KEY_SETTING, claudeKey.trim());
-    await setSetting(PROVIDER_SETTING, provider);
-    await setSetting(MODEL_SETTING, model.trim());
-    await setSetting('coachAuto', coachAuto && !!claudeKey.trim());
-    if (provider !== savedProvider || model.trim() !== savedModel) await setSetting(FAILURES_SETTING, 0);
     // The day's note is rewritten only when something the coach reads changed.
-    if (coachFieldsChanged(data.profile!, p) || claudeKey.trim() !== savedKey) await setSetting('coachNote', null);
-    setSavedKey(claudeKey.trim()); setSavedAuto(coachAuto && !!claudeKey.trim()); setSavedProvider(provider); setSavedModel(model.trim());
+    if (coachFieldsChanged(data.profile!, p)) await setSetting('coachNote', null);
     notify();
     // A changed FTP or threshold heart rate is an entry in Antogo's history from today: what it affects is worked out again.
     void startChangeOver().catch(() => {});
@@ -213,54 +150,6 @@ export function Settings({ data }: { data: AppData }) {
     } else {
       setMsg({ ok: true, text: 'Saved.' });
     }
-  }
-
-  async function connect() {
-    setBusy(true);
-    try {
-      const c = { athleteId: creds.athleteId.trim(), apiKey: creds.apiKey.trim() };
-      const a = await testConnection(c);
-      await setSetting('intervals', c);
-      setConnected(true);
-      const next = applyAthleteNumbers({ ...p, name: p.name || a.name }, a);
-      setP(next);
-      await saveProfile(next);
-      notify();
-      // A saved copy from the rider's other devices, if there is one, is found now and the choice about it shown below.
-      const st = await syncDevices(c);
-      setDevices(st); setStanding(await deviceStanding());
-      setMsg({ ok: true, text: `Connected as ${a.name}.${a.ftp ? ` FTP ${a.ftp} W pulled from Intervals.icu.` : ''} Press Sync on Today to pull rides.${st.waiting ? ` ${APP_SHORT_NAME} also found its saved copy from another device: see Across your devices, and backup, below.` : ''}` });
-    } catch (e) {
-      setMsg({ ok: false, text: (e as Error).message });
-    } finally { setBusy(false); }
-  }
-
-  const [checks, setChecks] = useState<CheckResult[]>([]);
-  const [testing, setTesting] = useState(false);
-  async function runChecks() {
-    setTesting(true); setChecks([]);
-    const c = { athleteId: creds.athleteId.trim(), apiKey: creds.apiKey.trim() };
-    try { await runSelfTest(c, (r) => setChecks((prev) => [...prev, r])); } finally { setTesting(false); }
-  }
-
-  async function disconnect() {
-    if (!await ask('Disconnect Intervals.icu?\n\nThe athlete ID and API key are removed from this device and syncing stops until you connect again. Your activities, calendar and plans stay as they are here.')) return;
-    await setSetting('intervals', null);
-    setConnected(false);
-    await db.sync.clear();
-    setCreds({ athleteId: '', apiKey: '' });
-    notify();
-  }
-
-  async function backupNow() {
-    const c = await getSetting<IntervalsCredentials | null>('intervals', null);
-    if (!c?.apiKey) { setMsg({ ok: false, text: 'Connect Intervals.icu first; the automatic backup is kept in your account there.' }); return; }
-    setBusy(true);
-    const r = await autoBackup(c, true);
-    getSetting<DeviceSyncState | null>('deviceSync', null).then(setDevices);
-    setBusy(false);
-    if (r.ok) { notify(); setMsg({ ok: true, text: 'Synced with your Intervals.icu account: this device and the note there now match.' }); }
-    else setMsg({ ok: false, text: `Sync across devices failed: ${r.error}. The file backup below still works.` });
   }
 
   /**
@@ -301,6 +190,13 @@ export function Settings({ data }: { data: AppData }) {
       <PageHead title="Settings" help="settings">
         {dirty && <button class="btn sm quiet" onClick={discard}>Discard changes</button>}<button class="btn primary sm" onClick={save} disabled={!dirty}>Save</button>
       </PageHead>
+
+      {/* Connections (11 Dec 2026): everything Antogo can connect to, on a page of its own. */}
+      <a class="cx-link-card settings-connections" href="#/settings/connections">
+        <span class="cx-tile"><Icon.sync size={21} /></span>
+        <span class="cx-t"><b>Connections</b><span>Garmin, Apple Health, Intervals.icu and files; sending your training out; keeping your devices in step; your coach. All optional.</span></span>
+        <Icon.chevron size={20} />
+      </a>
 
       <Appearance />
 
@@ -410,96 +306,8 @@ export function Settings({ data }: { data: AppData }) {
         }} />}
       </section>
 
-      <section class="section">
-        <h2>Coach (optional)</h2>
-        <p class="muted small" style="margin-bottom:12px">With an API key from Anthropic (Claude), OpenAI (ChatGPT) or Google (Gemini), Today gets a coach who has read your numbers: its view of the day and answers to your questions. The key is stored only on this device and calls go straight from the app to the provider; every device shows the coach's latest view, and a device needs its own key only to ask. Leave blank to skip.</p>
-        <div class="field"><label>Provider</label>
-          <select value={provider} onChange={(e) => { setProvider((e.target as HTMLSelectElement).value as Provider); setModel(''); setOtherModel(false); }}>
-            {PROVIDERS.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-          </select>
-          <span class="faint small">Get a key at {PROVIDERS.find((x) => x.id === provider)!.where}.</span>
-        </div>
-        <div class="field" style="margin-top:12px"><label>API key</label><input type="password" autocomplete="off" value={claudeKey} onInput={(e) => setClaudeKey((e.target as HTMLInputElement).value)} placeholder={PROVIDERS.find((x) => x.id === provider)!.keyHint} /></div>
-        <div class="field" style="margin-top:12px"><label>Model</label>
-          <select value={otherModel ? '__other' : model} disabled={!claudeKey.trim()} onChange={(e) => { const v = (e.target as HTMLSelectElement).value; if (v === '__other') { setOtherModel(true); setModel(''); } else { setOtherModel(false); setModel(v); } }}>
-            <option value="">Most capable (recommended){models ? `: ${models.best}` : ''}</option>
-            <option value="faster">Faster{models ? `: ${models.faster}` : ''}</option>
-            {models && models.all.filter((m) => m !== models.best && m !== models.faster).length > 0 && (
-              <optgroup label="More">{models.all.filter((m) => m !== models.best && m !== models.faster).map((m) => <option key={m} value={m}>{m}</option>)}</optgroup>
-            )}
-            <option value="__other">Other model…</option>
-          </select>
-          {otherModel && <input style="margin-top:6px" value={model} placeholder="The model's name, as the provider writes it" onInput={(e) => setModel((e.target as HTMLInputElement).value)} />}
-          <span class="faint small">One model serves everything the coach does. The most capable model judges best and costs a few cents a day; it follows the provider's newest as they release them. Faster is cheaper and quicker, and may keep less well to the form the app needs.</span>
-          {modelFailures >= 2 && model !== '' && <span class="small" style="color:var(--warn)">This model has twice not answered in the form the app needs. Most capable (recommended) is the safer choice.</span>}
-        </div>
-        <div class="row wrap" style="gap:8px;margin-top:12px;align-items:center">
-          <button class="btn sm" disabled={!claudeKey.trim() || coachTesting} onClick={() => void test()}>{coachTesting ? 'Testing…' : 'Test'}</button>
-          {tested && <span class="small" style={`color:${tested.ok ? 'var(--good)' : 'var(--bad)'}`}>{tested.text}</span>}
-        </div>
-        <div class="field" style="margin-top:12px"><label>The coach judges your plan</label>
-          <div class="seg"><button class={coachAuto ? 'on' : ''} onClick={() => setCoachAuto(true)} disabled={!claudeKey.trim()}>On</button><button class={!coachAuto ? 'on' : ''} onClick={() => setCoachAuto(false)}>Off</button></div>
-          <p class="faint small" style="margin-top:6px">On: each morning, and whenever a new activity arrives or the calendar or your notes change, the coach looks at how you have been riding, your overnight numbers, your notes and your plan, and recommends changes only when the evidence calls for them, saying why beside each. Off: the app's own check of the day recommends changes instead, with its reasons. Either way, nothing changes on the plan until you accept it.</p></div>
-      </section>
-
-      <Fold title="Connections" summary={creds.apiKey && creds.athleteId ? (p.name ? `Intervals.icu: connected as ${p.name}` : 'Intervals.icu: connected') : 'Nothing connected (optional)'} later={creds.apiKey && creds.athleteId ? <WhereWorkoutsGo /> : undefined}>
-        <p class="muted small" style="margin-bottom:12px">{APP_SHORT_NAME} holds everything on your own devices and works with nothing connected. A connection to another platform is your choice: it can bring recordings and readings in, and send your sessions out. Intervals.icu is below; a Garmin personal key, in the apps, is under History. More direct connections are on the way.</p>
-        <h3 style="margin:0 0 6px;font-size:15px">Intervals.icu</h3>
-        <p class="muted small" style="margin-bottom:12px">A free service that passes recordings and readings from many makes of bike computer and watch to {APP_SHORT_NAME}, and passes your sessions on to the devices you connect there. Find both values on intervals.icu under Settings, in the Developer section near the bottom. Stored only on this device. FTP, threshold heart rates, max heart rate and the zone tables are kept in step both ways: change them here and Save sends them to Intervals.icu; change them there and the next sync brings them here.</p>
-        <div class="form">
-          <div class="field"><label>Athlete ID</label><input placeholder="i123456" value={creds.athleteId} onInput={(e) => setCreds({ ...creds, athleteId: (e.target as HTMLInputElement).value })} /></div>
-          <div class="field"><label>API key</label><input type="password" autocomplete="off" value={creds.apiKey} onInput={(e) => setCreds({ ...creds, apiKey: (e.target as HTMLInputElement).value })} /></div>
-        </div>
-        <div class="row wrap" style="margin-top:12px">
-          <button class="btn" onClick={connect} disabled={busy || !creds.athleteId || !creds.apiKey}>{busy ? 'Checking…' : 'Connect'}</button>
-          <button class="btn danger" onClick={disconnect}>Disconnect</button>
-          <button class="btn quiet" onClick={runChecks} disabled={testing || !creds.athleteId || !creds.apiKey} style="margin-left:auto">{testing ? 'Running checks…' : 'Run connection checks'}</button>
-        </div>
-        {checks.length > 0 && (
-          <div class="panel" style="margin-top:12px;padding:10px 14px">
-            <div class="row between"><b class="small">Connection checks</b><span class="faint small">{checks.filter((c) => c.ok).length} of {checks.length} passed{testing ? '…' : ''}</span></div>
-            <div class="stack" style="gap:6px;margin-top:8px">
-              {checks.map((c) => (
-                <div key={c.name} class="row" style="align-items:flex-start;gap:10px">
-                  <span class="tick" style={`width:18px;height:18px;border-radius:50%;flex:0 0 18px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;margin-top:1px;background:${c.ok ? 'var(--good)' : 'var(--bad)'};color:var(--on-color)`}>{c.ok ? '✓' : '!'}</span>
-                  <div class="small"><b>{c.name}</b><div class="muted" style="line-height:1.45">{c.detail}</div></div>
-                </div>
-              ))}
-            </div>
-            <p class="faint small" style="margin:10px 0 0">Every kind of call the app makes, tried for real. Writes are limited to a test note and a one-minute test session on 30 Dec 2099, both deleted again at once, and your backup.</p>
-          </div>
-        )}
-      </Fold>
-
-
-      <Fold title="Across your devices, and backup" startOpen={readQuery().get('open') === 'devices'} summary={via === 'folder' ? <span style={`color:var(--${folderLine(folder).tone === 'ok' ? 'ink-2' : folderLine(folder).tone})`}>{folderLine(folder).words}</span> : !connected ? 'Backup and restore' : standing === 'waiting' ? <span style="color:var(--warn)">A saved copy was found: your choice is needed</span> : standing === 'separate' ? 'Separate: this device keeps its own data' : devices?.error && (!devices.last || devices.error > devices.last) ? <span style="color:var(--bad)">The last sync failed</span> : devices?.locked && !devices?.last ? <span style="color:var(--warn)">The note is encrypted and not unlocked here</span> : devices?.last ? `In step · last merged ${new Date(devices.last).toLocaleString()}` : standing === 'sync' ? 'In step · first merge still to come' : 'Not merged with the note yet'}>
-        <StepWays connected={connected} credentials={async () => { const c = await getSetting<IntervalsCredentials | null>('intervals', null); return c?.apiKey ? c : null; }} onChanged={() => { void deviceStanding().then(setStanding); void getSetting<DeviceSyncState | null>('deviceSync', null).then(setDevices); void deviceVia().then(setVia); void folderState().then(setFolder); }}>
-          <>
-          <p class="muted small" style="margin-bottom:12px"><b>Keeping your devices in step, through Intervals.icu.</b> {APP_SHORT_NAME} keeps a private saved copy in your own Intervals.icu account: a note in your calendar dated 31 Dec 2099. It holds your profile, settings, plans, calendar, workouts and day notes; not your rides and recordings, which each device fetches for itself, and never your keys. A device kept in step reads and writes that note when the app opens, comes back to the front, syncs, and a few seconds after any change; the newest change to each thing wins, and deletions carry across. A device kept separate never reads or writes it.</p>
-          {standing === 'waiting' && devices?.waiting ? (
-            <div class="panel accent" style="margin-bottom:12px">
-              <b>{APP_SHORT_NAME} found its saved copy from another device</b>
-              <p class="muted small" style="margin:4px 0 10px">Last saved {new Date(devices.waiting.savedAt).toLocaleString()}{devices.waiting.device || devices.waiting.deviceName ? ` by ${deviceWords({ id: devices.waiting.device, name: devices.waiting.deviceName })}` : ''}. Nothing has been combined. Choose what {thisDevice()} does:</p>
-              <div class="stack" style="gap:12px">
-                <div><button class="btn primary sm" onClick={() => choose('sync')} disabled={busy}>Keep this device in step with my others</button>
-                  <p class="muted small" style="margin:4px 0 0">What is on {thisDevice()} and the saved copy are combined, the newer change kept; from then on changes reach all your devices.</p></div>
-                <div><button class="btn sm" onClick={() => choose('separate')} disabled={busy}>Keep this device separate</button>
-                  <p class="muted small" style="margin:4px 0 0">{thisDevice().replace(/^t/, 'T')} keeps its own plans and settings and never reads or changes the saved copy.</p></div>
-              </div>
-            </div>
-          ) : standing === 'separate' ? (
-            <p class="small" style="margin-bottom:12px"><b>Separate:</b> {thisDevice()} keeps its own data and does not read or write the saved copy. <button class="btn sm" onClick={() => choose('sync')} disabled={busy}>Keep in step with my other devices</button></p>
-          ) : (
-            <p class="small" style="margin-bottom:12px"><b>In step with your other devices through Intervals.icu.</b> {devices?.last ? <>Last merged {new Date(devices.last).toLocaleString()}{devices.device || devices.deviceName ? ` · the note was last written by ${deviceWords({ id: devices.device, name: devices.deviceName })}` : ''}.</> : 'Not merged with the note yet.'}{devices?.size != null ? <> The saved copy is {noteSizeWords(devices.size)}.</> : null}{devices?.error && (!devices.last || devices.error > devices.last) ? <span style="color:var(--bad)"> Last attempt failed: {devices.error.replace(/^\S+ /, '')}</span> : null}{devices?.locked ? <span style="color:var(--warn)"> The note is encrypted and this device has not unlocked it yet; see below.</span> : null}</p>
-          )}
-          {standing !== 'separate' && standing !== 'waiting' && <div class="row wrap">
-            <button class="btn" onClick={backupNow} disabled={busy}>Sync now</button>
-            <button class="btn quiet" onClick={() => choose('separate')} disabled={busy}>Keep this device separate</button>
-          </div>}
-          {standing !== 'separate' && standing !== 'waiting' && <NoteLock devices={devices} onChange={() => getSetting<DeviceSyncState | null>('deviceSync', null).then(setDevices)} busy={busy} setBusy={setBusy} setMsg={setMsg} />}
-          </>
-        </StepWays>
-        <p class="muted small" style="margin:16px 0 8px">A file copy of everything as well, for moving {APP_SHORT_NAME} to another device or keeping it safe: plans, calendar, workouts, settings, favorites, what the app has learned about you (such as the watts that hold each heart-rate zone), notes and efforts, ride recordings still on this device, and your whole history with each activity's original file. It is a .zip you can open to see them. Unlike what is kept in step between your devices, the file includes your API keys, so keep it where you keep passwords. {lastBackup ? `Last file backup ${new Date(lastBackup).toLocaleDateString()}.` : ''}</p>
+      <Fold title="Backup and restore" startOpen={readQuery().get('open') === 'backup' || readQuery().get('open') === 'devices'} summary={lastBackup ? `Last file backup ${new Date(lastBackup).toLocaleDateString()}` : 'A file copy of everything'}>
+        <p class="muted small" style="margin:4px 0 8px">A file copy of everything, for moving {APP_SHORT_NAME} to another device or keeping it safe: plans, calendar, workouts, settings, favorites, what the app has learned about you (such as the watts that hold each heart-rate zone), notes and efforts, ride recordings still on this device, and your whole history with each activity's original file. It is a .zip you can open to see them. Unlike what is kept in step between your devices, the file includes your API keys, so keep it where you keep passwords. {lastBackup ? `Last file backup ${new Date(lastBackup).toLocaleDateString()}.` : ''}</p>
         <div class="row wrap">
           <button class="btn" onClick={() => downloadBackup().then(() => getSetting<string | null>('lastBackup', null).then(setLastBackup))}>Back up everything</button>
           <label class="btn" style="position:relative;overflow:hidden">Restore from a backup<input type="file" aria-label="Restore from a backup" accept="application/zip,.zip,application/json,.json" style="position:absolute;inset:0;opacity:0;cursor:pointer" onChange={(e) => restore(e)} /></label>
@@ -512,6 +320,7 @@ export function Settings({ data }: { data: AppData }) {
           <p class="muted small" style="margin:6px 0 0">For undoing a mistake. You choose a backup, and your profile, settings, calendar, workouts, plans and day notes go back to how they were in it, <b>on every device kept in step</b>. Changes since are lost and what was deleted since comes back. It asks first.</p>
         </div>}
         <p class="faint small" style="margin:8px 0 0">To take rides and workouts to other apps instead, use <a href="#/export">Export</a>.</p>
+        <p class="faint small" style="margin:8px 0 0">To keep your devices in step, see <a href="#/settings/connections/folder">Connections, Keep your devices in step</a>.</p>
       </Fold>
 
       <Fold title="Export to other apps" summary="Activities and workouts as files">
@@ -539,109 +348,6 @@ export function Settings({ data }: { data: AppData }) {
   );
 }
 
-
-/**
- * The lock on the note in Intervals.icu. Three states: not locked (set it up),
- * locked on this device (unlock with the passphrase or the answer), locked and
- * open here (change or turn off). The passphrase and answer never leave the
- * browser; only wrapped copies of the data key travel with the note.
- */
-function NoteLock({ devices, onChange, busy, setBusy, setMsg }: { devices: DeviceSyncState | null; onChange: () => void; busy: boolean; setBusy: (b: boolean) => void; setMsg: (m: { ok: boolean; text: string } | null) => void }) {
-  const [status, setStatus] = useState<{ on: boolean; question?: string } | null>(null);
-  const [mode, setMode] = useState<'view' | 'setup' | 'change'>('view');
-  const [pass, setPass] = useState(''); const [pass2, setPass2] = useState('');
-  const [question, setQuestion] = useState(''); const [answer, setAnswer] = useState('');
-  const [unlockPass, setUnlockPass] = useState(''); const [unlockAnswer, setUnlockAnswer] = useState('');
-  const refresh = () => lockStatus().then(setStatus);
-  useEffect(() => { refresh(); }, [devices?.locked?.at]);
-  const locked = !!devices?.locked && !status?.on;
-
-  async function save() {
-    if (pass.length < 8) { setMsg({ ok: false, text: 'Use a passphrase of at least 8 characters.' }); return; }
-    if (pass !== pass2) { setMsg({ ok: false, text: 'The two passphrases do not match.' }); return; }
-    if (!question.trim() || !answer.trim()) { setMsg({ ok: false, text: 'Add a question and its answer, so you can get back in if you forget the passphrase.' }); return; }
-    setBusy(true);
-    try {
-      await setLock(pass, question, answer);
-      const c = await getSetting<IntervalsCredentials | null>('intervals', null);
-      if (c?.apiKey) await syncDevices(c);
-      setPass(''); setPass2(''); setQuestion(''); setAnswer(''); setMode('view'); refresh(); onChange();
-      setMsg({ ok: true, text: mode === 'change' ? 'Passphrase and question changed. Your other devices keep working; a new device will need the new passphrase or answer.' : 'The note is now encrypted. Your other devices will ask for the passphrase, or the answer to your question, the next time they open the app.' });
-    } catch (e) { setMsg({ ok: false, text: (e as Error).message }); }
-    finally { setBusy(false); }
-  }
-
-  async function unlock(by: 'passphrase' | 'answer') {
-    const c = await getSetting<IntervalsCredentials | null>('intervals', null);
-    if (!c?.apiKey) return;
-    setBusy(true);
-    try {
-      const ok = await unlockNote(c, by === 'passphrase' ? unlockPass : unlockAnswer, by);
-      if (!ok) { setMsg({ ok: false, text: by === 'passphrase' ? 'That passphrase does not open the note.' : 'That answer does not open the note. Spelling counts, but not capitals, spaces or punctuation.' }); return; }
-      await syncDevices(c);
-      notify();
-      setUnlockPass(''); setUnlockAnswer(''); refresh(); onChange();
-      setMsg({ ok: true, text: 'Unlocked. This device now opens the note on its own.' });
-    } finally { setBusy(false); }
-  }
-
-  async function turnOff() {
-    if (!await ask('Turn encryption off? The note in Intervals.icu will be written in the clear on the next sync, and your other devices will stop asking for the passphrase. Are you sure?')) return;
-    setBusy(true);
-    try {
-      await clearLock();
-      const c = await getSetting<IntervalsCredentials | null>('intervals', null);
-      if (c?.apiKey) await syncDevices(c);
-      refresh(); onChange();
-      setMsg({ ok: true, text: 'Encryption is off.' });
-    } finally { setBusy(false); }
-  }
-
-  if (!status) return null;
-  const form = (
-    <div class="stack" style="gap:10px;margin-top:10px;max-width:520px">
-      <div class="field"><label>Passphrase</label><input type="password" autocomplete="new-password" value={pass} onInput={(e) => setPass((e.target as HTMLInputElement).value)} /></div>
-      <div class="field"><label>Passphrase again</label><input type="password" autocomplete="new-password" value={pass2} onInput={(e) => setPass2((e.target as HTMLInputElement).value)} /></div>
-      <div class="field"><label>A question only you can answer, for when you forget the passphrase</label><input placeholder="e.g. Name of my first bike?" value={question} onInput={(e) => setQuestion((e.target as HTMLInputElement).value)} /></div>
-      <div class="field"><label>Its answer</label><input autocomplete="off" value={answer} onInput={(e) => setAnswer((e.target as HTMLInputElement).value)} /></div>
-      <p class="faint small">Pick a question whose answer someone who knows you could not guess; anyone who can read the note could try it. Capitals, spaces and punctuation in the answer do not matter.</p>
-      <div class="row" style="gap:8px">
-        <button class="btn primary" onClick={save} disabled={busy}>{mode === 'change' ? 'Change' : 'Encrypt the note'}</button>
-        <button class="btn quiet" onClick={() => { setMode('view'); setPass(''); setPass2(''); setQuestion(''); setAnswer(''); }} disabled={busy}>Cancel</button>
-      </div>
-    </div>
-  );
-
-  return (
-    <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line)">
-      <h3>Encryption of the note</h3>
-      {locked ? (
-        <div style="margin-top:8px">
-          <p class="small" style="color:var(--warn)">The note in Intervals.icu is encrypted and this device cannot open it yet. Nothing is synced until you unlock it; nothing here is lost.</p>
-          <div class="stack" style="gap:10px;margin-top:10px;max-width:520px">
-            <div class="field"><label>Passphrase</label><div class="row" style="gap:8px"><input type="password" autocomplete="current-password" value={unlockPass} onInput={(e) => setUnlockPass((e.target as HTMLInputElement).value)} style="flex:1" /><button class="btn" onClick={() => unlock('passphrase')} disabled={busy || !unlockPass}>Unlock</button></div></div>
-            <div class="field"><label>Or answer your question: <b>{devices!.locked!.question}</b></label><div class="row" style="gap:8px"><input autocomplete="off" value={unlockAnswer} onInput={(e) => setUnlockAnswer((e.target as HTMLInputElement).value)} style="flex:1" /><button class="btn" onClick={() => unlock('answer')} disabled={busy || !unlockAnswer}>Unlock</button></div></div>
-          </div>
-        </div>
-      ) : status.on ? (
-        <div style="margin-top:8px">
-          <p class="muted small">The note is encrypted before it leaves this browser; Intervals.icu holds only the scrambled copy. Your question: <b>{status.question}</b>. A new device opens the note with the passphrase or the answer.</p>
-          {mode === 'change' ? form : (
-            <div class="row wrap" style="margin-top:10px;gap:8px">
-              <button class="btn" onClick={() => setMode('change')} disabled={busy}>Change passphrase or question</button>
-              <button class="btn danger" onClick={turnOff} disabled={busy}>Turn off</button>
-            </div>
-          )}
-        </div>
-      ) : (
-        <div style="margin-top:8px">
-          <p class="muted small">The note is stored compressed but readable by anyone who can see your Intervals.icu calendar. Encrypt it with a passphrase you choose; the passphrase stays in this browser and you type it once on each other device. If you forget it, a question you set here gets you back in.</p>
-          {mode === 'setup' ? form : <button class="btn" style="margin-top:10px" onClick={() => setMode('setup')} disabled={busy}>Encrypt the note</button>}
-        </div>
-      )}
-    </div>
-  );
-}
 
 /**
  * Light, dark, or whatever the device is set to; and the season's colours. Both apply at once; no Save needed.
@@ -780,7 +486,7 @@ function KeepingLine() {
       {k.total > 0 && <div class="ws-track" style="margin-top:6px"><div class="ws-fill" style={`width:${((k.kept + k.none) / k.total) * 100}%`} /></div>}
       <KeepSafeLine />
       <p class="faint small" style="margin:6px 0 0">Back up everything now includes all of it, so it is not tied to this browser. A Garmin rider can also ask Garmin for a copy of everything: in Garmin's account settings, under data management, request an export.</p>
-      <p class="small" style="margin:8px 0 0"><a href="#/garmin-key">Garmin, with your personal key</a> <span class="faint">· {inApp() ? "bring your activities and wellness straight from Garmin, and see what the key can read" : "keep the key where you can copy it again; bringing from Garmin needs Antogo for the Mac"}</span></p>
+      <p class="small" style="margin:8px 0 0"><a href="#/settings/connections/garmin">Garmin, with your personal key</a> <span class="faint">· {inApp() ? "bring your activities and wellness straight from Garmin, and see what the key can read" : "keep the key where you can copy it again; bringing from Garmin needs Antogo for the Mac"}</span></p>
     </div>
   );
 }
@@ -1075,31 +781,6 @@ function Unsure({ p, k, unknown }: { p: Profile; k: UnsureNumber; unknown: strin
   if (est) return <div class="faint small" style="margin-top:4px"><span class="est-tag">estimate</span> from {est}. Type your own to replace it; a test replaces it too.</div>;
   if (isUnknown(p, k)) return <div class="faint small" style="margin-top:4px">{unknown}</div>;
   return null;
-}
-
-/** Where sent workouts go, read from Intervals.icu when this part of Settings is opened, with Check again (13 Nov 2026). */
-function WhereWorkoutsGo() {
-  const [again, setAgain] = useState(0);
-  const dest = useDestinations(true, again);
-  return (
-    <div class="panel" style="margin-top:12px;padding:10px 14px">
-      <div class="row between" style="gap:8px"><b class="small">Where your workouts go</b><button class="btn sm quiet" disabled={dest.kind === 'loading'} onClick={() => setAgain(again + 1)}>{dest.kind === 'loading' ? 'Checking…' : 'Check again'}</button></div>
-      <p class="faint small" style="margin:4px 0 8px">{SEND_GENERAL} The app only reads these settings; change them on intervals.icu.</p>
-      {dest.kind === 'error' && <p class="small" style="margin:0">Your Intervals.icu settings couldn't be read just now. Sending still works.</p>}
-      {dest.kind === 'ok' && (() => {
-        const w = destinationWords(dest.d);
-        return (
-          <div class="stack" style="gap:4px">
-            {dest.d.makers.length > 0 && <ul class="small dest-makers">{dest.d.makers.map((m) => <li key={m.maker}><b>{m.name}</b>: {m.connected ? (m.uploads ? 'connected, uploads on' : 'connected, uploads off') : 'uploads on, but not connected'}{m.filtered ? ', with an upload filter' : ''}</li>)}</ul>}
-            <p class="small" style="margin:0">{w.line}</p>
-            {w.extra.map((x) => <p key={x} class="faint small" style="margin:0">{x}</p>)}
-            {lastUploadWords(dest.d).map((x) => <p key={x} class="faint small" style="margin:0">{x}</p>)}
-            {w.none && <UploadSteps />}
-          </div>
-        );
-      })()}
-    </div>
-  );
 }
 
 /** Scattered days said by their years: "6 in 2015, 3 in 2024". */

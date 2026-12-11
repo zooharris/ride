@@ -260,24 +260,24 @@ struct MapPalette {
         case "day": return MapPalette(ground: Color(hex: 0xf3efe4),
                                       routeEdge: Color(hex: 0x7a2d00), route: Color(hex: 0xff6a00), routeW: 16, riddenEdge: .white, ridden: Color(hex: 0x1746c9), riddenW: 13, riddenDots: false,
                                       pointer: Color(hex: 0x141414), arrow: .white, edge: Ink.orange, pill: Ink.orange, pillInk: Ink.ink, text: .white, dotOn: Color(hex: 0x141414), dotOff: Color(hex: 0x8a8f99),
-                                      main: .white, mainEdge: Color(hex: 0x8c96a6), connecting: Color(hex: 0x7d8694), residential: Color(hex: 0xb9bcc2), service: Color(hex: 0xc9cbcf), trail: Color(hex: 0x3f8a4f),
+                                      main: .white, mainEdge: Color(hex: 0x8c96a6), connecting: Color(hex: 0x7d8694), residential: Color(hex: 0xa8acb4), service: Color(hex: 0xbfc2c7), trail: Color(hex: 0x3f8a4f),
                                       label: Color(hex: 0x1d2430))
         case "night": return MapPalette(ground: Color(hex: 0x1b4a8f),
                                         routeEdge: .white, route: Ink.orange, routeW: 16, riddenEdge: Color(hex: 0x1b4a8f), ridden: Color(hex: 0xffe14d), riddenW: 13, riddenDots: false,
                                         pointer: .white, arrow: Color(hex: 0x1b4a8f), edge: Ink.orange, pill: Ink.orange, pillInk: Ink.ink, text: .white, dotOn: .white, dotOff: Color(hex: 0x7f9cc8),
-                                        main: Color(hex: 0xeaf1ff), mainEdge: Color(hex: 0x0d2a5c), connecting: Color(hex: 0xc3d3f0), residential: Color(hex: 0x6d8dc2), service: Color(hex: 0x557bb5), trail: Color(hex: 0x9be3a6),
+                                        main: Color(hex: 0xeaf1ff), mainEdge: Color(hex: 0x0d2a5c), connecting: Color(hex: 0xc3d3f0), residential: Color(hex: 0x86a5d6), service: Color(hex: 0x6286bd), trail: Color(hex: 0x9be3a6),
                                         label: .white)
         // Red night (board 24). The whole watch passes through the red filter (RedNight), so these are written as the
         // colors that come out of it as the board's: white is #ff5a4d, and greys are deeper reds.
         case "red": return MapPalette(ground: .black,
                                       routeEdge: .black, route: .white, routeW: 17, riddenEdge: nil, ridden: Color(hex: 0xc29690), riddenW: 9, riddenDots: true,
                                       pointer: .white, arrow: .black, edge: Ink.redEdge, pill: Ink.redEdge, pillInk: .black, text: .white, dotOn: .white, dotOff: Color(hex: 0x8a5850),
-                                      main: Color(hex: 0xb0b0b0), mainEdge: Color(hex: 0x000000), connecting: Color(hex: 0x8c8c8c), residential: Color(hex: 0x5a5a5a), service: Color(hex: 0x3c3c3c), trail: Color(hex: 0x8c8c8c),
+                                      main: Color(hex: 0xb0b0b0), mainEdge: Color(hex: 0x000000), connecting: Color(hex: 0x8c8c8c), residential: Color(hex: 0x6a6a6a), service: Color(hex: 0x484848), trail: Color(hex: 0x8c8c8c),
                                       label: .white)
         default: return MapPalette(ground: .black,
                                    routeEdge: .white, route: Ink.orange, routeW: 16, riddenEdge: .black, ridden: Color(hex: 0xffe14d), riddenW: 13, riddenDots: false,
                                    pointer: .white, arrow: .black, edge: Ink.orange, pill: Ink.orange, pillInk: Ink.ink, text: .white, dotOn: .white, dotOff: Color(hex: 0x5b6b85),
-                                   main: Color(hex: 0xe6eaf0), mainEdge: Color(hex: 0x4a5466), connecting: Color(hex: 0xaab4c4), residential: Color(hex: 0x5a6170), service: Color(hex: 0x3d434d), trail: Color(hex: 0x7fd08c),
+                                   main: Color(hex: 0xe6eaf0), mainEdge: Color(hex: 0x4a5466), connecting: Color(hex: 0xaab4c4), residential: Color(hex: 0x78808f), service: Color(hex: 0x4a515c), trail: Color(hex: 0x7fd08c),
                                    label: .white)
         }
     }

@@ -265,6 +265,7 @@ test('Settings, Help and the ride player say plainly what the Mac app is', async
 });
 
 test('a folder in OneDrive is said to be for a Mac only before it is used, and when it is checked', async () => {
+  test.skip(!!process.env.ANTOGO_APP, 'The built app only ever asks the rider for a folder, in the system\'s own window, so this runs against the app before it is packed.');
   // Where OneDrive keeps its folders on a Mac; the folder is given, since nobody is there to choose it.
   const home = scratch('home');
   const folder = join(home, 'Library', 'CloudStorage', 'OneDrive-Personal', 'Antogo');

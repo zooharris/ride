@@ -3,6 +3,7 @@
  * the date, the road ridden colored by effort, the height chart, the rest of the figures the ride has, and Zones, Share
  * the file and Done in one row. One screen, no scrolling.
  */
+import { diagWords } from '../watch/frame';
 import { ClimbResults } from './ClimbFields';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { clockText } from '../engine/fields';
@@ -119,6 +120,8 @@ export function Summary({ ride, onDone, onDelete }: { ride: RideRecord; onDone: 
       {/* Apple Health (9 Dec): a small line when the ride is there; when it could not be added (and the switch is on), Try again. */}
       {kept?.health?.ok ? <div class="sum-health" role="status"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 21s-7.5-4.6-9.6-9.1C.8 8.4 2.9 4.5 6.6 4.5c2.1 0 3.6 1.1 5.4 3.1 1.8-2 3.3-3.1 5.4-3.1 3.7 0 5.8 3.9 4.2 7.4C19.5 16.4 12 21 12 21z" /></svg>In Apple Health</div>
         : kept?.health && hub.settings.healthSave ? <div class="sum-health fail" role="status">Not added to Apple Health.<button onClick={() => void hub.retryHealth(ride.id)}>Try again</button></div> : null}
+      {/* Diagnostics (10 Dec), for this test period only; removed before public release. */}
+      {ride.diag ? <div class="sum-note diag">Diagnostics: {diagWords(ride.diag)}.</div> : null}
       {ride.trimmed ? <div class="sum-note">Second-by-second detail was cleared after {(hub.settings.detailMonths ?? 12) === 3 ? 'three months' : 'a year'}{folder ? '; it is whole in Antogo' : ''}.</div> : null}
       {track.length > 1 ? <div class="route-map ride-map sum-map" ref={mapBox}><MapBlock live={{ ...hub.live, lat: undefined, lon: undefined }} settings={hub.settings} track={track} preview mark={mark} /></div> : <div class="sum-map empty" ref={mapBox} />}
       {line ? <HeightChart line={line} lineId={ride.id} settings={hub.settings} onPoint={setPoint} readout={readout} showKey={!small} /> : null}

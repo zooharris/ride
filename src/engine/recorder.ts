@@ -342,6 +342,9 @@ export interface RideRecord {
   devices?: Array<{ name: string; what: string }>;
   /** How the ride stands with Apple Health (9 Dec): written there, or not added. Absent when it was never due. */
   health?: import('../health').HealthMark;
+  /** Diagnostics (10 Dec, to be removed before public release): how often Cockpit's screens were paused while the ride
+   *  ran, and the longest pause in seconds. */
+  diag?: { n: number; s: number };
 }
 
 export function summarise(rec: Recorder): RideSummary {

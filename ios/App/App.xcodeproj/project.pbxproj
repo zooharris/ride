@@ -32,6 +32,7 @@
 		A7C07A56D3943AE3F9C07B1D /* BarlowSemiCondensed-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A7C0C907EE724434A61D4040 /* BarlowSemiCondensed-Bold.ttf */; };
 		A7C08E7E4BCEC439673858C4 /* BarlowSemiCondensed-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = A7C04555D5C22F86CE38C20B /* BarlowSemiCondensed-OFL.txt */; };
 		A7C014EBBCCE332F821F087F /* Haptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0FB75FF464FD033C5834C /* Haptics.swift */; };
+		A7C00FDD33F1A7DAD38E320D /* RidePages.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C071DBC5735F997EB7FCFB /* RidePages.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -88,6 +89,7 @@
 		A7C0C907EE724434A61D4040 /* BarlowSemiCondensed-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = BarlowSemiCondensed-Bold.ttf; sourceTree = "<group>"; };
 		A7C04555D5C22F86CE38C20B /* BarlowSemiCondensed-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = BarlowSemiCondensed-OFL.txt; sourceTree = "<group>"; };
 		A7C0FB75FF464FD033C5834C /* Haptics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Haptics.swift; sourceTree = "<group>"; };
+		A7C071DBC5735F997EB7FCFB /* RidePages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RidePages.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -156,6 +158,7 @@
 				A7C005FABDF14BB4DDC2BA26 /* Style.swift */,
 				A7C079506A04B8C76830699C /* Pages.swift */,
 				A7C09C152EF493904A7268B4 /* Check.swift */,
+				A7C071DBC5735F997EB7FCFB /* RidePages.swift */,
 				A7C0FB75FF464FD033C5834C /* Haptics.swift */,
 				A7C0E34671B84360ABBFBBB0 /* Info.plist */,
 				A7C0D186D0B12C063480226D /* Watch.entitlements */,
@@ -311,6 +314,7 @@
 				A7C0161B16F655B7D07ED977 /* Style.swift in Sources */,
 				A7C0390A30D37BBA6B6357F1 /* Pages.swift in Sources */,
 				A7C00F9520FF8AF5D1424EC7 /* Check.swift in Sources */,
+				A7C00FDD33F1A7DAD38E320D /* RidePages.swift in Sources */,
 				A7C014EBBCCE332F821F087F /* Haptics.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

@@ -81,6 +81,16 @@ final class RideWatch: NSObject, WCSessionDelegate {
         call.resolve()
     }
 
+    /// Sent once rather than every second (board 9): the route's outline (`r`), delivered even if the watch is away for a
+    /// moment; the roads round the rider (`g`), only if it can be reached now.
+    func data(_ call: CAPPluginCall) {
+        guard let k = call.getString("k"), let d = call.getString("data"), watchApp else { call.resolve(); return }
+        let s = WCSession.default
+        if s.isReachable { s.sendMessage([k: d], replyHandler: nil) { _ in if k == "r" { s.transferUserInfo([k: d]) } } }
+        else if k == "r" { s.transferUserInfo([k: d]) }
+        call.resolve()
+    }
+
     func open(_ call: CAPPluginCall) {
         guard watchApp, HKHealthStore.isHealthDataAvailable() else {
             call.resolve(["opened": false, "why": "no watch app"])
@@ -158,6 +168,7 @@ final class RideWatch: NSObject, WCSessionDelegate {
     private var distBase: Double = 0
     private var distAdd: Double = 0
     private var last: (lat: Double, lon: Double)?
+    private var course: Double?
     private var speed: (v: Double, at: Date)?
     private var heart: (v: Double, at: Date)?
     private var watts: [(t: Date, w: Double)] = []
@@ -235,6 +246,7 @@ final class RideWatch: NSObject, WCSessionDelegate {
         f["z"] = zone(pw: pw, hr: f["hr"] as? Double, zt: f["zt"] as? [String: Any])
         f["car"] = cars(now.timeIntervalSince1970 * 1000)
         f["mu"] = RideMusic.shared.snapshot()
+        if let p = last { f["pos"] = [p.lat, p.lon, course ?? -1] }
         guard let data = try? JSONSerialization.data(withJSONObject: f), let text = String(data: data, encoding: .utf8) else { return }
         deliver(text)
     }
@@ -273,6 +285,7 @@ final class RideWatch: NSObject, WCSessionDelegate {
         if k == "loc" {
             guard let lat = e["lat"] as? Double, let lon = e["lon"] as? Double else { return }
             if let v = e["spd"] as? Double, v >= 0 { speed = (v, Date()) }
+            if let c = e["crs"] as? Double, c >= 0 { course = c }
             let acc = (e["acc"] as? Double) ?? 999
             if st == "recording", !pagesAwake, acc >= 0, acc < 30, let p = last {
                 let step = Self.metres(p.lat, p.lon, lat, lon)

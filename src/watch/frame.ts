@@ -14,6 +14,7 @@ import type { Live } from '../engine/recorder';
 import type { WorkoutNow } from '../engine/workoutRun';
 import { fuseShare } from '../engine/radarMoments';
 import { clockText } from '../engine/fields';
+import type { WatchPageKind } from './pages';
 import { HR_ZONE_NAMES, POWER_ZONE_NAMES, ZONE_COLOURS, hrZoneColourIndex } from '../engine/zones';
 
 export const WATCH = {
@@ -76,7 +77,26 @@ export interface WatchFrame {
   nat?: boolean;
   /** The music playing on the phone, added by the phone's own side to every frame (board 7): title, artist, playing, volume 0 to 1. */
   mu?: { t?: string; a?: string; p: boolean; v: number; ok: boolean };
+  /** Moving now: ride time counts on only while moving, as the phone's does (auto-pause). */
+  mv?: boolean;
+  /** The watch's pages now (item 2): shown pages only, each with its fields; and the fields' readings [name, text, unit]. */
+  wp?: Array<{ id: string; kind: WatchPageKind; f: string[] }>;
+  fv?: Record<string, [string, string, string]>;
+  /** The watch's whole field list for its chooser (board 11), sent now and then. */
+  fl?: Array<[string, string]>;
+  /** Where the rider is and faces (degrees), the route's id (its outline is sent once, apart from the frames), and
+   *  the point the map points back to: the route when off it, the ride's start with no route (board 9). */
+  pos?: [number, number, number | null];
+  rid?: string;
+  ptr?: [number, number];
+  /** How often the phone's screens were paused during this ride, and the longest pause in seconds (Diagnostics). */
+  dg?: { n: number; s: number };
+  /** The ride just ended (board 16): saved, discarded or a practice ride, with what it has numbers for. */
+  fin?: RideEnd;
 }
+
+/** The end of a ride, for the watch's summary (board 16). A number the ride has no data for is left out. */
+export interface RideEnd { at: number; how: 'saved' | 'discarded' | 'practice'; im: boolean; rt: number; d?: number; asc?: number; pw?: number; hr?: number; dg?: { n: number; s: number } }
 
 export interface FrameInput {
   now: number; seq: number;
@@ -97,6 +117,14 @@ export interface FrameInput {
   lights?: WatchFrame['lt'];
   zones?: WatchFrame['zt'];
   ids?: WatchFrame['ids'];
+  pages?: WatchFrame['wp'];
+  values?: WatchFrame['fv'];
+  fieldList?: WatchFrame['fl'];
+  pos?: WatchFrame['pos'];
+  routeId?: string;
+  pointer?: [number, number];
+  diag?: WatchFrame['dg'];
+  end?: RideEnd;
 }
 
 const round = (v: number | undefined, k = 1) => (v == null || !Number.isFinite(v) ? undefined : Math.round(v * k) / k);
@@ -131,6 +159,15 @@ export function watchFrame(i: FrameInput): WatchFrame {
   if (i.lights) f.lt = i.lights;
   if (i.zones) f.zt = i.zones;
   if (i.ids && Object.values(i.ids).some(Boolean)) f.ids = i.ids;
+  if (l.state !== 'idle') f.mv = l.moving;
+  if (i.pages) f.wp = i.pages;
+  if (i.values) f.fv = i.values;
+  if (i.fieldList) f.fl = i.fieldList;
+  if (i.pos) f.pos = i.pos;
+  if (i.routeId) f.rid = i.routeId;
+  if (i.pointer) f.ptr = i.pointer;
+  if (i.diag) f.dg = i.diag;
+  if (i.end) f.fin = i.end;
   if (i.vehicles.length) f.car = { eta: round(first?.eta), n: i.vehicles.length, lit: Math.max(1, Math.ceil(fuseShare(first?.eta) * WATCH.carSegments)) };
   return f;
 }
@@ -162,4 +199,41 @@ export function readyPick<W>(loaded: W | undefined, today: W | undefined): { pic
   if (loaded) return { pick: loaded, notLoaded: false };
   if (today) return { pick: today, notLoaded: true };
   return undefined;
+}
+
+/** What the watch's summary shows (board 16), from the ride record: anything the ride has no data for is left out. */
+export function rideEnd(r: { summary?: { secs?: number; movSecs?: number; dist?: number; asc?: number; pAvg?: number; hrAvg?: number } }, o: { at: number; how: RideEnd['how']; imperial: boolean; diag?: RideEnd['dg'] }): RideEnd {
+  const sm = r.summary ?? {};
+  const pos = (v: number | undefined) => (v != null && Number.isFinite(v) && v > 0 ? Math.round(v) : undefined);
+  const end: RideEnd = { at: o.at, how: o.how, im: o.imperial, rt: Math.round(sm.movSecs ?? sm.secs ?? 0) };
+  const d = pos(sm.dist), asc = pos(sm.asc), pw = pos(sm.pAvg), hr = pos(sm.hrAvg);
+  if (d != null) end.d = d;
+  if (asc != null) end.asc = asc;
+  if (pw != null) end.pw = pw;
+  if (hr != null) end.hr = hr;
+  if (o.diag) end.dg = o.diag;
+  return end;
+}
+
+/** Thins a line to at most `max` points, keeping its ends, for sending to the watch. */
+export function thin<T>(pts: T[], max: number): T[] {
+  if (pts.length <= max) return pts;
+  const out: T[] = [];
+  const step = (pts.length - 1) / (max - 1);
+  for (let i = 0; i < max; i++) out.push(pts[Math.round(i * step)]);
+  return out;
+}
+
+/** Diagnostics (10 Dec): a gap of more than `gapMs` between ticks while a ride runs counts as the screens paused. */
+export const DIAG_GAP_MS = 3000;
+export function stepDiag(d: { n: number; s: number }, lastTick: number, now: number, riding: boolean): { n: number; s: number } {
+  if (!riding || !lastTick || now - lastTick <= DIAG_GAP_MS) return d;
+  return { n: d.n + 1, s: Math.max(d.s, Math.round((now - lastTick) / 1000)) };
+}
+/** The diagnostics in plain words, for the watch's button check and the phone's activity page. */
+export function diagWords(d: { n: number; s: number } | undefined): string {
+  if (!d) return 'Not measured on this ride';
+  if (!d.n) return 'Cockpit\'s screens were never paused during this ride';
+  const len = d.s >= 60 ? `${Math.floor(d.s / 60)} min ${d.s % 60} s` : `${d.s} s`;
+  return `Cockpit's screens were paused ${d.n} ${d.n === 1 ? 'time' : 'times'} during this ride; the longest pause was ${len}`;
 }

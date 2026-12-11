@@ -13,6 +13,8 @@ final class PhoneLink: NSObject, WCSessionDelegate {
     var onFrame: ((Frame) -> Void)?
     var onReach: ((Bool) -> Void)?
     var onMusic: ((Frame.Music) -> Void)?
+    var onRoute: ((String, [[Double]], [[Double]]) -> Void)?
+    var onRoads: (([[[Double]]]) -> Void)?
 
     private var started = false
 
@@ -65,6 +67,15 @@ final class PhoneLink: NSObject, WCSessionDelegate {
 
     private func read(_ m: [String: Any]) {
         if let text = m["f"] as? String, let f = Frame.read(text) { onFrame?(f) }
+        // The route's outline and the road ridden so far, and the roads round the rider (board 9).
+        if let text = m["r"] as? String, let data = text.data(using: .utf8) {
+            struct R: Decodable { var id: String; var pts: [[Double]]; var tr: [[Double]] }
+            if let r = try? JSONDecoder().decode(R.self, from: data) { onRoute?(r.id, r.pts, r.tr) }
+        }
+        if let text = m["g"] as? String, let data = text.data(using: .utf8) {
+            struct G: Decodable { var l: [[[Double]]] }
+            if let g = try? JSONDecoder().decode(G.self, from: data) { onRoads?(g.l) }
+        }
         // The music, just after a music button (board 7).
         if let text = m["m"] as? String, let data = text.data(using: .utf8) {
             struct Only: Decodable { var mu: Frame.Music }
@@ -85,4 +96,5 @@ final class PhoneLink: NSObject, WCSessionDelegate {
         replyHandler([:])
     }
     func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) { read(applicationContext) }
+    func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) { read(userInfo) }
 }

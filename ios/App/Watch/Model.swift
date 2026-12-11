@@ -72,6 +72,15 @@ struct Frame: Decodable, Equatable {
     var lt: Lights?
     var nat: Bool?
     var mu: Music?
+    var mv: Bool?
+    var wp: [WPage]?
+    var fv: [String: [String]]?
+    var fl: [[String]]?
+    var pos: [Double?]?
+    var rid: String?
+    var ptr: [Double]?
+    var dg: Diag?
+    var fin: End?
 
     struct Zone: Decodable, Equatable { var by: String; var n: Int; var name: String; var col: String }
     struct Workout: Decodable, Equatable {
@@ -88,6 +97,11 @@ struct Frame: Decodable, Equatable {
     }
     struct Lights: Decodable, Equatable { var set: String? }
     struct Music: Decodable, Equatable { var t: String?; var a: String?; var p: Bool; var v: Double; var ok: Bool }
+    /** A watch page (item 2): its id, its kind, and its fields. */
+    struct WPage: Decodable, Equatable, Hashable { var id: String; var kind: String; var f: [String] }
+    struct Diag: Decodable, Equatable { var n: Int; var s: Int }
+    /** The ride just ended (board 16). */
+    struct End: Decodable, Equatable { var at: Double; var how: String; var im: Bool; var rt: Double; var d: Double?; var asc: Double?; var pw: Double?; var hr: Double?; var dg: Diag? }
 
     static func read(_ text: String) -> Frame? {
         guard let data = text.data(using: .utf8), let f = try? JSONDecoder().decode(Frame.self, from: data) else { return nil }
@@ -98,8 +112,8 @@ struct Frame: Decodable, Equatable {
 /// A number on a page, and whether it is live (white) or the last the phone sent (grey, board 14).
 struct Reading { var value: Double?; var live: Bool }
 
-/// The pages of a ride, in their circle.
-enum PageKind: Equatable { case key, workout, turn }
+/// The pages of a ride, in their circle: the phone's list for the profile ridden (item 2), music apart (board 7).
+typealias WatchPage = Frame.WPage
 
 @MainActor
 final class RideModel: ObservableObject {
@@ -145,6 +159,8 @@ final class RideModel: ObservableObject {
         link.onFrame = { [weak self] f in Task { @MainActor in self?.take(f) } }
         link.onReach = { [weak self] r in Task { @MainActor in self?.phoneReachable = r } }
         link.onMusic = { [weak self] mu in Task { @MainActor in self?.music = mu } }
+        link.onRoute = { [weak self] id, pts, tr in Task { @MainActor in self?.takeRoute(id, pts, tr) } }
+        link.onRoads = { [weak self] lines in Task { @MainActor in self?.takeRoads(lines) } }
         workout.onHeart = { [weak self] bpm in Task { @MainActor in self?.heart(bpm) } }
         workout.onFix = { [weak self] l in Task { @MainActor in self?.fix(l) } }
         workout.onRequest = { [weak self] what in Task { @MainActor in self?.systemRequest(what) } }
@@ -175,7 +191,8 @@ final class RideModel: ObservableObject {
             return now.timeIntervalSince(s)
         }
         let st = fresh ? f.st : ownState
-        return f.rt + (st == "recording" ? max(0, now.timeIntervalSince(at)) : 0)
+        // Counts on only while moving, so it stops with the phone's at an auto-pause.
+        return f.rt + (st == "recording" && f.mv != false ? max(0, now.timeIntervalSince(at)) : 0)
     }
     var distance: Double { (frame?.d ?? 0) + (fresh ? 0 : ownDistSince) }
     var power: Reading { Reading(value: frame?.pw, live: fresh) }
@@ -193,14 +210,81 @@ final class RideModel: ObservableObject {
 
     /// The ride pages, in a circle: the key numbers always; the workout step only while a workout runs; the next turn
     /// only while a route is followed.
-    var pages: [PageKind] {
-        var p: [PageKind] = [.key]
-        if frame?.wk != nil { p.append(.workout) }
-        if frame?.tn != nil || frame?.off == true { p.append(.turn) }
+    var pages: [WatchPage] {
+        if let wp = frame?.wp {
+            let list = wp.filter { $0.kind != "music" }.map { p -> WatchPage in
+                var q = p
+                for (slot, f) in localFieldsDict where slot.page == p.id && slot.place < q.f.count { q.f[slot.place] = f }
+                return q
+            }
+            if !list.isEmpty { return list }
+        }
+        // Before the phone has said: the starting set (src/watch/pages.ts).
+        var p: [WatchPage] = [WatchPage(id: "w-key", kind: "key", f: ["p3", "hr", "spd"])]
+        if frame?.wk != nil { p.append(WatchPage(id: "w-workout", kind: "workout", f: [])) }
+        if frame?.tn != nil || frame?.off == true { p.append(WatchPage(id: "w-turn", kind: "turn", f: [])) }
+        p.append(WatchPage(id: "w-map", kind: "map", f: []))
         return p
     }
+    /// The music page is shown unless the rider has hidden it.
+    var musicShown: Bool { frame?.wp.map { $0.contains { $0.kind == "music" } } ?? true }
     var pageIndex: Int { let n = pages.count; return ((page % n) + n) % n }
-    var pageKind: PageKind { pages[pageIndex] }
+    var pageKind: String { pages[pageIndex].kind }
+    var currentPage: WatchPage { pages[pageIndex] }
+
+    // MARK: - Fields, and choosing them on the watch (board 11)
+
+    /// A field's name, text and unit, as the phone writes them.
+    func reading(_ id: String) -> (name: String, text: String, unit: String) {
+        if let v = frame?.fv?[id], v.count >= 3 { return (v[0], v[1], v[2]) }
+        return (fieldName(id), "–", "")
+    }
+    /// A page's large number: its first field; a power field with no power meter gives way to heart rate, then speed,
+    /// so the large number is never empty.
+    func mainField(of p: WatchPage) -> String {
+        guard let first = p.f.first else { return "spd" }
+        let power = ["power", "p3", "p5", "p10", "p30", "pctFtp", "wkg"]
+        if power.contains(first), reading(first).text == "–" {
+            return reading("hr").text != "–" ? "hr" : "spd"
+        }
+        return first
+    }
+    func fieldName(_ id: String) -> String { fieldList.first { $0.0 == id }?.1 ?? id }
+    /// The watch's field list (the phone's own names), kept between openings.
+    @Published private(set) var fieldList: [(String, String)] = (UserDefaults.standard.array(forKey: "fieldList") as? [[String]] ?? []).compactMap { $0.count >= 2 ? ($0[0], $0[1]) : nil }
+    /// A field chosen here, shown at once while the phone takes it.
+    @Published private var localFieldsDict: [Slot: String] = [:]
+    struct Slot: Hashable { var page: String; var place: Int }
+    @Published var choosing: Slot?
+    func chooseField(_ slot: Slot, _ id: String) {
+        localFieldsDict[slot] = id
+        objectWillChange.send()
+        choosing = nil
+        link.command("field:\(slot.page):\(slot.place):\(id)", queueIfAway: true) { _ in }
+    }
+
+    // MARK: - The map (board 9): the route's outline, the road ridden, the roads round the rider
+
+    @Published private(set) var routeId: String?
+    @Published private(set) var routePts: [[Double]] = []
+    @Published private(set) var trail: [[Double]] = []
+    @Published private(set) var roads: [[[Double]]] = []
+    private var routeAsked = Date.distantPast
+
+    func takeRoute(_ id: String, _ pts: [[Double]], _ tr: [[Double]]) {
+        routeId = id; routePts = pts
+        if trail.count < tr.count { trail = tr }
+    }
+    func takeRoads(_ lines: [[[Double]]]) { roads = lines }
+
+    // MARK: - The end of a ride (board 16)
+
+    @Published private(set) var dismissedEnd: Double = UserDefaults.standard.double(forKey: "dismissedEnd")
+    var rideEnd: Frame.End? {
+        guard !riding, let e = frame?.fin, e.at > dismissedEnd, Date().timeIntervalSince1970 * 1000 - e.at < 30 * 60 * 1000 else { return nil }
+        return e
+    }
+    func dismissEnd() { if let e = frame?.fin { dismissedEnd = e.at; UserDefaults.standard.set(e.at, forKey: "dismissedEnd") } }
     func turn(_ by: Int) { let n = pages.count; page = ((page + by) % n + n) % n }
 
     // MARK: - The buttons
@@ -312,6 +396,23 @@ final class RideModel: ObservableObject {
         let before = frame
         frame = f; frameAt = Date(); now = Date()
         if let mu = f.mu { music = mu }
+        if let fl = f.fl {
+            fieldList = fl.compactMap { $0.count >= 2 ? ($0[0], $0[1]) : nil }
+            UserDefaults.standard.set(fl, forKey: "fieldList")
+        }
+        // A field chosen here, once the phone has it, needs no local copy.
+        if let wp = f.wp {
+            for (slot, id) in localFieldsDict where wp.contains(where: { $0.id == slot.page && slot.place < $0.f.count && $0.f[slot.place] == id }) { localFieldsDict[slot] = nil }
+        }
+        if f.st != "idle", let p = f.pos, p.count >= 2, let la = p[0], let lo = p[1] {
+            if trail.last.map({ abs($0[0] - la) + abs($0[1] - lo) > 0.00005 }) ?? true { trail.append([la, lo]) }
+            if trail.count > 3000 { trail = stride(from: 0, to: trail.count, by: 2).map { trail[$0] } }
+        }
+        // The route's outline comes apart from the frames; ask again if it has not come.
+        if (f.rid ?? "") != (routeId ?? ""), Date().timeIntervalSince(routeAsked) > 10 {
+            routeAsked = Date()
+            if f.rid == nil { routeId = nil; routePts = [] } else { link.command("route?", queueIfAway: false) { _ in } }
+        }
         // A ride on: no splash.
         if f.st != "idle" { opened = true }
         ownDistSince = 0
@@ -320,6 +421,7 @@ final class RideModel: ObservableObject {
         if f.st != "idle" && wasIdle {
             // A ride under way on the phone: the watch rides with it.
             mode = .withIPhone
+            trail = []; roads = []
             if ownStartedAt == nil { ownStartedAt = Date().addingTimeInterval(-(f.el ?? f.rt)) }
             workout.start()
         } else if f.st == "idle" && ownState != "idle" {

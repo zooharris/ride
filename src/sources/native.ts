@@ -61,6 +61,7 @@ export interface RideNative {
   watchTake: WatchPort['watchTake'];
   watchSend: WatchPort['watchSend'];
   watchOpen: WatchPort['watchOpen'];
+  watchData: WatchPort['watchData'];
   device(): Promise<{ battery: number; charging: boolean; /** Test build on the publishing machine only. */ tour?: boolean }>;
   addListener(event: 'btFound', fn: (e: { devices: FoundSensor[] }) => void): unknown;
 }

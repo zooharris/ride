@@ -17,6 +17,8 @@ struct RootView: View {
         Group {
             if !m.opened { SplashView() }
             else if check.open { CheckView() }
+            else if let slot = m.choosing { FieldChooserView(slot: slot) }
+            else if !m.riding, let e = m.rideEnd { SummaryView(end: e) }
             else if !m.riding { ReadyView() }
             else if m.confirmingEnd { ConfirmEndView() }
             else if m.fresh, let car = m.frame?.car { CarView(car: car) }
@@ -122,11 +124,7 @@ struct RidePager: View {
         GeometryReader { g in
             let k = min(g.size.width / 396, g.size.height / 484)
             ZStack(alignment: .topTrailing) {
-                switch m.pageKind {
-                case .key: KeyNumbersPage()
-                case .workout: WorkoutPage()
-                case .turn: TurnPage()
-                }
+                PageBody(page: m.currentPage)
                 if m.pages.count > 1 { PageDots(count: m.pages.count, at: m.pageIndex, k: k) }
             }
         }
@@ -140,7 +138,7 @@ struct RidePager: View {
             let dx = g.translation.width, dy = g.translation.height
             if abs(dy) > abs(dx) { m.turn(dy < 0 ? 1 : -1) }
             else if dx > 40 { m.showRemote = true }
-            else if dx < -40 { m.showMusic = true }
+            else if dx < -40 && m.musicShown { m.showMusic = true }
         })
         .ignoresSafeArea()
     }
@@ -670,9 +668,9 @@ struct WristDownView: View {
     var body: some View {
         Board(edge: Ink.dark, ink: Ink.dim) {
             switch m.pageKind {
-            case .workout: WorkoutDown()
-            case .turn: TurnDown()
-            case .key: KeyDown()
+            case "workout": WorkoutDown()
+            case "turn", "map": TurnDown()
+            default: KeyDown()
             }
         }
     }
@@ -683,16 +681,10 @@ struct WristDownView: View {
         var body: some View {
             TopLine(time: m.rideTime, weight: .semibold)
             Spacer(minLength: 0)
-            if m.power.value != nil {
-                Caption(text: "POWER · 3 S", color: Ink.dim)
-                BigNumber(text: Words.whole(m.power.value), unit: "W", size: 150, unitSize: 32, weight: .semibold, color: Ink.dim)
-            } else if m.heartRate.value != nil {
-                Caption(text: "HEART RATE", color: Ink.dim)
-                BigNumber(text: Words.whole(m.heartRate.value), unit: "bpm", size: 150, unitSize: 32, weight: .semibold, color: Ink.dim)
-            } else {
-                Caption(text: m.imperial ? "MPH" : "KM/H", color: Ink.dim)
-                BigNumber(text: Words.speed(m.speed.value, m.imperial), unit: "", size: 150, weight: .semibold, color: Ink.dim)
-            }
+            let main = m.mainField(of: m.currentPage)
+            let r = m.reading(main)
+            Caption(text: r.name.uppercased(), color: Ink.dim)
+            BigNumber(text: r.text, unit: r.unit, size: 150, unitSize: 32, weight: .semibold, color: Ink.dim)
             if let z = m.frame?.z { ZoneTag(z: z) }
             Spacer(minLength: 0)
             Spacer(minLength: 0)

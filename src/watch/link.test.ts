@@ -11,8 +11,9 @@ function setup(status: Partial<WatchStatus>, state: WatchState = 'recording') {
     watchTake: vi.fn(async () => ({ supported: true, paired: false, installed: false, reachable: false, ...status, events: events.splice(0) })),
     watchSend: vi.fn(async () => undefined),
     watchOpen: vi.fn(async () => ({ opened: true })),
+    watchData: vi.fn(async () => undefined),
   } satisfies WatchPort;
-  const ride = { st: state, start: vi.fn(), pause: vi.fn(), resume: vi.fn(), lap: vi.fn(), end: vi.fn(), page: vi.fn(), lights: vi.fn(), heartRate: vi.fn() };
+  const ride = { st: state, start: vi.fn(), pause: vi.fn(), resume: vi.fn(), lap: vi.fn(), end: vi.fn(), page: vi.fn(), lights: vi.fn(), setField: vi.fn(), heartRate: vi.fn() };
   const controls: RideControls = { ...ride, state: () => ride.st };
   const link = new WatchLink(port, controls);
   const tick = (now: number) => link.tick(now, () => ({ live: live(ride.st), practice: false, imperial: true, offRoute: false, vehicles: [] }));
@@ -28,7 +29,7 @@ describe('the phone-to-watch link', () => {
   });
 
   it('in a browser (no phone side) does nothing at all', async () => {
-    const link = new WatchLink(undefined, { state: () => 'idle', start: vi.fn(), pause: vi.fn(), resume: vi.fn(), lap: vi.fn(), end: vi.fn(), page: vi.fn(), lights: vi.fn(), heartRate: vi.fn() });
+    const link = new WatchLink(undefined, { state: () => 'idle', start: vi.fn(), pause: vi.fn(), resume: vi.fn(), lap: vi.fn(), end: vi.fn(), page: vi.fn(), lights: vi.fn(), setField: vi.fn(), heartRate: vi.fn() });
     await link.tick(0, () => { throw new Error('not asked'); });
     expect(link.sent).toBe(0);
   });
@@ -111,5 +112,32 @@ describe('the phone-to-watch link', () => {
     await no.tick(0);
     no.link.rideStarted();
     expect(no.port.watchOpen).not.toHaveBeenCalled();
+  });
+
+  it(`sets a field chosen on the watch on the phone's own list, once (board 11; item 3)`, () => {
+    const { ride, link } = setup({ paired: true, installed: true });
+    link.take({ t: 1, k: 'cmd', c: 'field:w-key:0:np', id: 'f1' });
+    link.take({ t: 1, k: 'cmd', c: 'field:w-key:0:np', id: 'f1' });
+    expect(ride.setField).toHaveBeenCalledTimes(1);
+    expect(ride.setField).toHaveBeenCalledWith('w-key', 0, 'np');
+  });
+
+  it(`sends the route's outline once, again only when it changes or the watch asks for it (board 9)`, async () => {
+    const { port, link, tick } = setup({ paired: true, installed: true });
+    await tick(0);
+    link.sendRoute('r1', () => 'A');
+    link.sendRoute('r1', () => 'A');
+    expect(port.watchData).toHaveBeenCalledTimes(1);
+    link.take({ t: 1, k: 'cmd', c: 'route?', id: 'q' });
+    link.sendRoute('r1', () => 'A');
+    link.sendRoute('r2', () => 'B');
+    expect(port.watchData.mock.calls.map((c) => (c as unknown as [{ k: string; data: string }])[0].data)).toEqual(['A', 'A', 'B']);
+  });
+
+  it('sends nothing for the map without a watch app', () => {
+    const { port, link } = setup({ paired: true, installed: false });
+    link.sendRoute('r1', () => 'A');
+    link.sendRoads(async () => 'R');
+    expect(port.watchData).not.toHaveBeenCalled();
   });
 });

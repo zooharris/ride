@@ -167,7 +167,7 @@ export function Home({ go, look, recovered, onRecovered }: { go: Go; look: (l: L
 
 // ── Menu ────────────────────────────────────────────────────────────────────
 
-export type MenuTo = 'settings' | 'profile' | 'sensors' | 'lights' | 'di2' | 'profiles' | 'help' | 'practice';
+export type MenuTo = 'settings' | 'profile' | 'sensors' | 'lights' | 'di2' | 'profiles' | 'help' | 'practice' | 'watch';
 /** The Menu (boards 153 and 223): six tiles, then Practice ride and Help. Nothing here scrolls. */
 export function Menu({ back, go }: { back: () => void; go: (to: MenuTo) => void }) {
   useHub();
@@ -191,6 +191,8 @@ export function Menu({ back, go }: { back: () => void; go: (to: MenuTo) => void 
         {tile('di2', '#5AA0FF', 'Di2 buttons', di2 ? `${di2} jobs set` : 'Not set up')}
         {tile('settings', '#c9d6ee', 'Settings', 'Units · colors · sound')}
       </div>
+      {/* Only with Cockpit's watch app installed (10 Dec). */}
+      {hub.watch.present ? row('watch', 'Watch', `${prof?.name ?? 'Road'} · ${hub.watchPages().filter((p) => !p.hidden).length} pages on the Apple Watch`) : null}
       {row('practice', 'Practice ride', 'Pretend sensors, radar and road')}
       {row('help', 'Help and About', 'How everything works')}
     </div>
@@ -763,6 +765,8 @@ const HELP: Array<[string, string, string[]]> = [
     'Start a ride from either. On the phone, tap Start as usual and the watch app opens by itself. On the watch, open Cockpit and press Start. Cockpit must be open on your iPhone (it may be behind a locked screen); if it has been closed, the watch asks you to open it.',
     'On the watch, turn the Digital Crown or swipe up and down to go round the ride pages: your key numbers, the workout step when a workout is running, and the next turn when you follow a route. Swipe right for the Remote: Pause, Lap, your lights, End (while paused, by pressing and holding it), and two arrows that turn the page on the phone. Pressing and holding the top of the Remote opens the button check. Swipe left for Music: the music Cockpit plays on your iPhone, with buttons for the track and the volume.',
     'Buttons: on Apple Watch Ultra, set Settings, Action Button, to Workout, then Cockpit. The Action button then starts a ride, and each later press pauses or resumes it. On watches with double tap, tapping your finger and thumb together twice starts, pauses and resumes. Lap is on the screen. End ride appears when the ride is paused, and asks once.',
+    'The watch\'s pages belong to the ride profile, like the phone\'s. A new rider starts with key numbers, the workout step (while a workout runs), the next turn (on a route), a route map and four fields. To change them, open Menu, then Watch (shown once the watch app is installed): add a ready-made page, hide one, move one, or tap a field to choose what it shows. On the watch, press and hold a field, turn the Digital Crown to another and tap it. Both change the same pages.',
+    'The route map is a line drawing: the route ahead in orange, the road you have ridden in white, the roads nearby faint, and you in the middle, facing up. With no route it shows the way back to where you started. When a ride ends, the watch shows its time, distance, climb and averages, and tells you it is saved on your iPhone.',
     'The watch taps your wrist: two quick taps when a workout step changes, one long tap when a turn is ahead and another at the turn, a firm double tap for each car behind, three taps when you leave the route, and one tap when the ride pauses or resumes.',
     'If your iPhone is locked or in a pocket, the watch still shows your ride time, distance, speed, heart rate, power and cars behind. The workout step and the next turn come from the phone\'s screens, so they show grey until the phone wakes. If the watch and phone lose each other, the watch keeps the ride time running and says "Waiting for iPhone"; your ride is still recording on the phone, and they find each other again by themselves.',
     'Heart rate: the watch can send your heart rate to Cockpit. In Menu, Sensors, it appears as "Apple Watch" beside any heart-rate strap; tap the one to use. The other stands by.',

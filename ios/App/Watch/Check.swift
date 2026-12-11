@@ -83,6 +83,14 @@ final class ButtonCheck: ObservableObject {
 }
 
 struct CheckView: View {
+    /// The same words as the phone's activity page (src/watch/frame.ts, diagWords).
+    static func diag(_ d: Frame.Diag?) -> String {
+        guard let d = d else { return "Not measured on this ride" }
+        if d.n == 0 { return "Cockpit's screens were never paused during this ride" }
+        let len = d.s >= 60 ? "\(d.s / 60) min \(d.s % 60) s" : "\(d.s) s"
+        return "Cockpit's screens were paused \(d.n) \(d.n == 1 ? "time" : "times") during this ride; the longest pause was \(len)"
+    }
+
     @EnvironmentObject var m: RideModel
     @ObservedObject var check = RideModel.shared.check
 
@@ -118,6 +126,8 @@ struct CheckView: View {
                     // The link checks, kept as extras.
                     Text("Also").font(barlow(20, .bold, k)).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6 * k)
                     Text("iPhone answers: \(check.phoneAnswers == nil ? "asking…" : check.phoneAnswers! ? "yes" : "no")").font(barlow(18, .medium, k)).foregroundColor(Ink.soft).frame(maxWidth: .infinity, alignment: .leading)
+                    // Diagnostics (10 Dec, removed before public release): were the phone's screens paused during this ride?
+                    Text("Diagnostics: \(Self.diag(m.frame?.dg ?? m.frame?.fin?.dg))").font(barlow(18, .medium, k)).foregroundColor(Ink.soft).frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
                     Text("iPhone's numbers arrive: \(check.numbersArrive ? "yes" : "not yet")").font(barlow(18, .medium, k)).foregroundColor(Ink.soft).frame(maxWidth: .infinity, alignment: .leading)
                     Pill(title: "DONE", fill: Ink.button, ink: .white, height: 54, size: 22) { check.close() }.padding(.vertical, 16 * k)
                 }

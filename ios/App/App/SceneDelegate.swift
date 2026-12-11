@@ -128,6 +128,7 @@ public class RideNativePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "watchTake", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "watchSend", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "watchOpen", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "watchData", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "btScan", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "btStopScan", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "btUse", returnType: CAPPluginReturnPromise),
@@ -170,6 +171,7 @@ public class RideNativePlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func watchTake(_ call: CAPPluginCall) { RideWatch.shared.take(call) }
     @objc func watchSend(_ call: CAPPluginCall) { RideWatch.shared.send(call) }
     @objc func watchOpen(_ call: CAPPluginCall) { RideWatch.shared.open(call) }
+    @objc func watchData(_ call: CAPPluginCall) { RideWatch.shared.data(call) }
     @objc func healthState(_ call: CAPPluginCall) { RideHealth.shared.state(call) }
     @objc func healthAllow(_ call: CAPPluginCall) { onMain { RideHealth.shared.allow(call) } }
     @objc func healthSave(_ call: CAPPluginCall) { RideHealth.shared.save(call) }

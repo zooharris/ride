@@ -158,7 +158,7 @@ export const ARTICLES: Article[] = [
         ]} />
         <p>A ride that arrives by two routes is kept once, using the fuller copy. <b>Sources</b> lists each kind of reading: pick its source, or leave it on Automatic, which prefers the copy straight from the maker.</p>
         <h3>Send your training out</h3>
-        <p>Workouts and routes go straight to {BIKE_COMPUTER_NAME}. To a bike computer or watch: through Intervals.icu, or as a .fit or .zwo file. Sessions you ride in the player can be saved to Apple Health: a switch, off until you turn it on.</p>
+        <p>Workouts and routes go straight to {BIKE_COMPUTER_NAME}. To a bike computer or watch: as a .fit or .zwo file. Antogo can also send a workout to your Intervals.icu account. Intervals.icu is an independent service with its own connections to a number of platforms; you may be able to set it to pass the workout on to one you have connected there. See Intervals.icu's own documentation for how. Sessions you ride in the player can be saved to Apple Health: a switch, off until you turn it on.</p>
         <h3>Keep your devices in step</h3>
         <p>Choose one folder in cloud storage you already have, the same on each device: see <A to="devices">Use more than one device</A>.</p>
         <h3>Your coach</h3>

@@ -1,6 +1,6 @@
 import { BIKE_COMPUTER_NAME } from '../../appName';
 import { PageHead } from '../PageHead';
-import { Card, Crumbs, HUB, Pill, Step, Ticks } from './parts';
+import { Card, Crumbs, HUB, Step, Ticks } from './parts';
 import { useHubState } from './state';
 import { WhereWorkoutsGo } from './IntervalsPage';
 
@@ -14,7 +14,7 @@ export function DevicesPage() {
     <div class="cx">
       <PageHead back={{ label: 'Connections', href: HUB }} title="Bike computer or watch" help="connections" />
       <Crumbs parts={[{ label: 'Settings', href: '#/settings' }, { label: 'Connections', href: HUB }, { label: 'Bike computer or watch' }]} />
-      <p class="cx-lead">Take any workout to your bike computer, watch or indoor app as a file. With Intervals.icu connected, the workouts you send are delivered for you. {s?.intervals ? <Pill kind="on">Delivery through Intervals.icu</Pill> : null}</p>
+      <p class="cx-lead">Take any workout to your bike computer, watch or indoor app as a file. Antogo can also send a workout to your Intervals.icu account, if you have connected it.</p>
       <div class="cx-two">
         <Card title="What goes out"><Ticks items={['Any workout from your calendar or the Library, with its steps and targets', 'Many at once, from Export', 'Your finished rides and activities too, as files other apps take']} /></Card>
         <Card title="Which file"><Ticks items={['.fit for Garmin, Wahoo, Hammerhead and most bike computers and watches', '.zwo for Zwift and other indoor apps', 'Your targets in power or heart rate, as you set in Settings']} /></Card>
@@ -27,7 +27,7 @@ export function DevicesPage() {
       </section>
       {s?.cockpit && <Card title={BIKE_COMPUTER_NAME}><p><b>Connected through your folder.</b> Use Send to {BIKE_COMPUTER_NAME} on a workout: it arrives there directly, no file needed.</p></Card>}
       {s?.intervals ? <WhereWorkoutsGo /> : (
-        <Card title="Delivered for you"><p>If you use Intervals.icu, connect it and the workouts you send are passed on to the devices you have connected there. <a href={`${HUB}/intervals`}>Connect Intervals.icu</a></p></Card>
+        <Card title="Through your Intervals.icu account"><p>Intervals.icu has its own connections to a number of platforms. If you send a workout to your Intervals.icu account, you may be able to set Intervals.icu to pass it on to a platform you have connected there. See Intervals.icu's own documentation for how. <a href={`${HUB}/intervals`}>Connect Intervals.icu</a></p></Card>
       )}
     </div>
   );

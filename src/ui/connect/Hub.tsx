@@ -58,7 +58,7 @@ function HubBody({ s }: { s: HubState }) {
           state={healthState} action={go(`${HUB}/apple-health`, s.healthHere && !s.healthRead ? 'Set up' : 'Manage')} />
         <Row icon="link" name="Intervals.icu" href={`${HUB}/intervals`}
           what={<><span class="long">If you use Intervals.icu, Antogo receives whatever your devices send there.</span><span class="short">Whatever your devices send there</span></>}
-          explain="Intervals.icu is a training service many riders already use. Connected, it passes Antogo the rides and readings your bike computer or watch sends it, and it can deliver Antogo's workouts to those devices. It is one choice among several."
+          explain="Intervals.icu is a training service many riders already use. It is an independent service, not part of Antogo. Connected to your account there, Antogo receives the rides and readings your bike computer or watch sends it, and can place workouts on your Intervals.icu calendar. It is one choice among several."
           state={state(s.intervals, 'Connected', 'Not connected')} action={go(`${HUB}/intervals`, s.intervals ? 'Manage' : 'Connect')} last={false} />
         <Row icon="file" name="Files" last
           what={<><span class="long">Add any ride file by hand, or drop it in your Antogo folder. Always available.</span><span class="short">Add any ride file by hand</span></>}
@@ -81,8 +81,8 @@ function HubBody({ s }: { s: HubState }) {
             state={state(true, s.cockpitAt ? `Connected · seen ${ago(s.cockpitAt)}` : 'Connected', '')} action={go(`${HUB}/folder`, 'Manage')} />
         )}
         <Row icon="watch" name="Bike computer or watch" href={`${HUB}/devices`}
-          what={<><span class="long">Download any workout as a file: .fit (Garmin, Wahoo) or .zwo.{s.intervals ? ' With Intervals.icu connected, workouts can be delivered for you.' : ''}</span><span class="short">As a .fit or .zwo file{s.intervals ? ', or through Intervals.icu' : ''}</span></>}
-          explain="Any workout can be downloaded as a file your bike computer, watch or indoor app takes. With Intervals.icu connected, the workouts you send are delivered to the devices you have connected there."
+          what={<><span class="long">Download any workout as a file: .fit (Garmin, Wahoo) or .zwo.{s.intervals ? ' Or send a workout to your Intervals.icu account.' : ''}</span><span class="short">As a .fit or .zwo file{s.intervals ? ', or to Intervals.icu' : ''}</span></>}
+          explain="Any workout can be downloaded as a file your bike computer, watch or indoor app takes. Antogo can also send a workout to your Intervals.icu account, if you have connected it. Intervals.icu has its own connections to a number of platforms. If you send a workout to your Intervals.icu account, you may be able to set Intervals.icu to pass it on to a platform you have connected there. See Intervals.icu's own documentation for how."
           action={go(`${HUB}/devices`, 'How to')} />
         <SaveRow s={s} />
       </Section>

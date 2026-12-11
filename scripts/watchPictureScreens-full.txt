@@ -1,0 +1,27 @@
+# Every map scene for sheet T (11 Dec, evening): every look, both watches.
+map-soap-far
+map-soap-far-route
+map-soap-middle
+map-soap-middle-route
+map-soap-near
+map-soap-near-route
+map-main-far
+map-main-far-route
+map-main-middle
+map-main-middle-route
+map-main-near
+map-main-near-route
+map-side-far
+map-side-far-route
+map-side-middle
+map-side-middle-route
+map-side-near
+map-side-near-route
+map-hood-far
+map-hood-far-route
+map-hood-middle
+map-hood-middle-route
+map-hood-near
+map-hood-near-route
+map-off
+map-back

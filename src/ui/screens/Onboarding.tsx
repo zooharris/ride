@@ -1,4 +1,6 @@
 import { useState } from 'preact/hooks';
+import type { ComponentChildren } from 'preact';
+import { Glyph, Promise_, Tile, type CxIcon } from '../connect/parts';
 import { DEFAULT_PROFILE, getSetting, saveProfile, setSetting } from '../../data/db';
 import type { Profile, Ride, UnsureNumber } from '../../engine/types';
 import { notify } from '../store';
@@ -10,6 +12,8 @@ import { syncAll } from '../../sync/syncService';
 import { backupSummaryOf, fetchAutoBackup, restoreBackup, restoreBackupFile } from '../../data/backup';
 import { DEVICE_CHOICE, DEVICES_ASK } from '../../data/devicesync';
 import { backupMade } from '../../data/restoreWords';
+import { deviceWords } from '../../data/deviceWords';
+import { setupFolderWords, storagePlace } from '../storageWords';
 import { appKind, inApp, thisDevice } from '../../shell';
 import { APP_SHORT_NAME } from '../../appName';
 import { addDays, today } from '../../engine/load';
@@ -28,6 +32,22 @@ import { ask } from '../ask';
  * an "I don't know" that leads somewhere sensible: a test in the first week, or an
  * estimate marked as one. A rider who knows none of their numbers still gets a plan.
  */
+
+/** Where setup goes when it is done, if an option on the first screen asked (11 Dec 2026). */
+const AFTER_SETUP = 'antogo.afterSetup';
+const GO = { garmin: '#/settings/connections/garmin', health: '#/settings/connections/apple-health', files: '#/settings/connections', folder: '#/settings/connections/folder' } as const;
+
+/** One option on the first screen: its row, and what it does, opened in place. */
+function Opt({ icon, name, what, open, onToggle, last, children }: { icon: CxIcon; name: string; what: string; open: boolean; onToggle: () => void; last?: boolean; children: ComponentChildren }) {
+  return (
+    <>
+      <button type="button" class="cx-opt" aria-expanded={open} onClick={onToggle} style={last && !open ? 'border-bottom:0' : ''}>
+        <Tile name={icon} /><span class="cx-t"><b>{name}</b><span>{what}</span></span><Glyph name="chev" size={18} />
+      </button>
+      {open && <div class="cx-opt-body" style={last ? 'border-bottom:0' : ''}>{children}</div>}
+    </>
+  );
+}
 
 /** How a number in the setup was arrived at. */
 type Source = 'service' | 'typed' | 'unknown' | 'estimate';
@@ -114,6 +134,10 @@ export function Onboarding() {
   const setUnits = (d: DistUnits, w: WeightUnits) => setP({ ...p, distUnits: d, weightUnits: w, units: legacyUnits(d, w) });
   const thisYear = Number(today().slice(0, 4));
   const upd = <K extends keyof Profile>(k: K, v: Profile[K]) => setP({ ...p, [k]: v });
+  // The first screen's options (11 Dec 2026, board 9): one open at a time; "then" goes to setup, and on to its page after.
+  const [opt, setOpt] = useState<string | null>(null);
+  const toggle = (o: string) => setOpt(opt === o ? null : o);
+  const then = (href: string) => { try { sessionStorage.setItem(AFTER_SETUP, href); } catch { /* the rider goes there by hand */ } setStep('review'); };
   const setBox = (k: UnsureNumber, b: Box, done = true) => { setBoxes({ ...boxes, [k]: b }); setAnswered({ ...answered, [k]: done }); };
 
   async function connect() {
@@ -172,7 +196,8 @@ export function Onboarding() {
   }
   /** This device keeps its own data: it never reads or writes the saved copy. */
   async function staySeparate() { await setSetting(DEVICE_CHOICE, 'separate'); setStep('review'); }
-  const noteDevice = (() => { try { return backup ? (JSON.parse(backup.text) as { device?: string }).device : undefined; } catch { return undefined; } })();
+  // The device that wrote it, by its name for the rider, never its code (10 Dec 2026).
+  const noteDevice = (() => { try { const d = backup ? (JSON.parse(backup.text) as { device?: string; deviceName?: string }) : undefined; return d && (d.device || d.deviceName) ? deviceWords({ id: d.device, name: d.deviceName }) : undefined; } catch { return undefined; } })();
   const filePick = (label: string, cls = 'btn') => (
     <label class={cls} style="position:relative;overflow:hidden">{label}<input type="file" aria-label={label} accept="application/zip,.zip,application/json,.json" style="position:absolute;inset:0;opacity:0;cursor:pointer" onChange={restoreFile} disabled={busy} /></label>
   );
@@ -187,7 +212,10 @@ export function Onboarding() {
     // Masters recovery from the birth year: on from 40, off when younger or not given.
     await saveProfile({ ...prof, masters: mastersFor(prof.birthYear, today()) });
     notify();
-    location.hash = '/today';
+    // Where the first screen's option said it would go next (Garmin's page, Apple Health's, the folder, files), else Today.
+    let after: string | null = null;
+    try { after = sessionStorage.getItem(AFTER_SETUP); sessionStorage.removeItem(AFTER_SETUP); } catch { /* none */ }
+    location.hash = after && /^#\/settings\/connections/.test(after) ? after.slice(1) : '/today';
     if (found) syncAll().then(notify).catch(() => { /* Today shows the sync state; a failed first pull is retried from the Sync button */ });
   }
 
@@ -227,36 +255,46 @@ export function Onboarding() {
   return (
     <main class="main onboard">
       <div class="ob-brand"><StackedLogo width={240} /><p class="ob-tagline">{TAGLINE}</p></div>
-      <p class="ob-lede">Plan your training from your own data, send every session to your bike computer or watch, and see what each one did for you.</p>
+      {step !== 'welcome' && <p class="ob-lede">Plan your training from your own data, send every session to your bike computer or watch, and see what each one did for you.</p>}
       {step === 'welcome' ? (
-        <div class="panel ob-card">
-          <h2>Welcome</h2>
-          <p class="muted small" style="margin:6px 0 16px">A few questions about you and your riding, and {APP_SHORT_NAME} makes your plan. There is no account to make and nothing you have to connect.</p>
-          {err && <div class="msg err" style="margin-bottom:12px">{err}</div>}
-          {working && <div class="msg" role="status" style="margin-bottom:12px">{working}</div>}
-          <button class="btn primary block" onClick={() => setStep('review')} disabled={busy}>Set up {APP_SHORT_NAME}</button>
-          <h3 style="margin:26px 0 4px;font-size:15px">Optional</h3>
-          <p class="faint small" style="margin:0 0 12px">Only if they apply to you. Each can also be done later, in Settings.</p>
-          <div class="stack" style="gap:16px">
-            <div>
-              <b class="small">Used {APP_SHORT_NAME} before? Restore from a backup file</b>
-              <p class="muted small" style="margin:2px 0 8px">Choose a backup file you made with <i>Back up everything</i>, from wherever you keep it: this device, iCloud Drive, OneDrive, Google Drive, Dropbox. You are shown what it holds before anything is restored.</p>
-              {filePick('Choose a backup file')}
+        <div class="ob-card cx ob-start">
+          <header><h1 class="ob-h1">You can start right now.</h1>
+            <p class="cx-lead">{APP_SHORT_NAME} works by itself. Plan your training, ride the workouts, and your history builds from there. No account, and nothing else to connect.</p></header>
+          {err && <div class="msg err">{err}</div>}
+          {working && <div class="msg" role="status">{working}</div>}
+          <button class="btn primary block ob-go" onClick={() => setStep('review')} disabled={busy}>Start using {APP_SHORT_NAME}</button>
+          <section class="cx-sec" style="padding-bottom:2px">
+            <div class="cx-sec-head"><h2>Already ride with something else?</h2></div>
+            <p class="cx-cap">Optional. Bring your history in now, or later from Settings › Connections.</p>
+            <div class="cx-opts">
+              {inApp() && <Opt icon="maker" name="Garmin" what="Rides, sleep and recovery, straight from Garmin" open={opt === 'garmin'} onToggle={() => toggle('garmin')}>
+                <p>Garmin gives every account holder a personal key for their own data. After a few questions about you, {APP_SHORT_NAME} opens Garmin's page, where you paste the key and it fetches your history.</p>
+                <div><button class="btn sm" onClick={() => then(GO.garmin)} disabled={busy}>Answer the questions, then add my key</button></div>
+              </Opt>}
+              <Opt icon="heart" name="Apple Health" what="From your Apple Watch and other apps" open={opt === 'health'} onToggle={() => toggle('health')}>
+                {appKind() === 'ios'
+                  ? <><p>After a few questions about you, {APP_SHORT_NAME} opens Apple Health's page, where you turn reading on. Apple then asks which readings {APP_SHORT_NAME} may read.</p>
+                    <div><button class="btn sm" onClick={() => then(GO.health)} disabled={busy}>Answer the questions, then turn on Apple Health</button></div></>
+                  : <p>Apple Health is turned on in the {APP_SHORT_NAME} app on your iPhone or iPad. Its readings then reach {thisDevice()} through a folder you share between your devices: see “I have {APP_SHORT_NAME} on another device”.</p>}
+              </Opt>
+              <Opt icon="link" name="Intervals.icu" what="Whatever your devices send there" open={opt === 'intervals'} onToggle={() => toggle('intervals')}>
+                <p>If you use Intervals.icu, connect it now: {APP_SHORT_NAME} takes your FTP, heart rates and weight from it, receives the rides and readings your devices send there, and finds its saved copy from your other devices if there is one.</p>
+                <div><button class="btn sm" onClick={() => { setErr(null); setStep('connect'); }} disabled={busy}>Connect Intervals.icu</button></div>
+              </Opt>
+              <Opt icon="file" name="Files" what="Add ride files by hand" open={opt === 'files'} onToggle={() => toggle('files')}>
+                <p>Any .fit, .tcx or .gpx file from any device or app, or your device maker's whole-account export. After a few questions about you, {APP_SHORT_NAME} opens Connections, where Add files brings them in.</p>
+                <div><button class="btn sm" onClick={() => then(GO.files)} disabled={busy}>Answer the questions, then add files</button></div>
+              </Opt>
+              <Opt icon="folder" name={`I have ${APP_SHORT_NAME} on another device`} what="Choose the folder your other devices use" open={opt === 'device'} onToggle={() => toggle('device')} last>
+                <p><b>Through a folder:</b> {setupFolderWords(storagePlace(appKind()))} After a few questions about you, {APP_SHORT_NAME} opens the page where you choose the same folder, and shows what joining would bring before it does.</p>
+                <div><button class="btn sm" onClick={() => then(GO.folder)} disabled={busy}>Answer the questions, then choose the folder</button></div>
+                <p><b>From a backup file:</b> choose a file you made with <i>Back up everything</i>, from wherever you keep it. You are shown what it holds before anything is restored.</p>
+                <div>{filePick('Choose a backup file', 'btn sm')}</div>
+                <p><b>Through Intervals.icu:</b> if your other devices keep in step there, connect it above; {APP_SHORT_NAME} finds their saved copy and asks what to do.</p>
+              </Opt>
             </div>
-            <div>
-              <b class="small">Use another platform? Connect it</b>
-              <p class="muted small" style="margin:2px 0 8px">{APP_SHORT_NAME} holds everything on your own devices and works with nothing connected. A connection is your choice. Today it can connect to Intervals.icu, a free service that passes along recordings and readings from many makes of bike computer and watch (Garmin, Wahoo, Polar, Coros, Suunto and others) and passes your sessions on to those devices; and, in the apps, straight to Garmin with a personal key (below). More direct connections are on the way.</p>
-              <button class="btn" onClick={() => { setErr(null); setStep('connect'); }} disabled={busy}>Connect Intervals.icu</button>
-            </div>
-            <div>
-              <b class="small">More than one device? Keep them in step through a folder</b>
-              <p class="muted small" style="margin:2px 0 0">After setup, in Settings, under Across your devices: pick a folder in cloud storage you already have, the same one on each device. No account anywhere, and nothing for {APP_SHORT_NAME} to hold.</p>
-            </div>
-            <div>
-              <b class="small">Have a Garmin personal key? Bring your activities straight from Garmin</b>
-              <p class="muted small" style="margin:2px 0 0">{inApp() ? `After setup, in Settings, under History. The key is typed into ${APP_SHORT_NAME} and kept on ${thisDevice()}.` : `This needs the ${APP_SHORT_NAME} app for the Mac, iPhone or iPad: Garmin does not answer a web browser. After setup, see Settings, under History.`}</p>
-            </div>
-          </div>
+          </section>
+          <Promise_ />
         </div>
       ) : step === 'note' && backup ? (
         <div class="panel ob-card">
@@ -382,7 +420,6 @@ export function Onboarding() {
           {!found && <button class="btn quiet block" style="margin-top:8px" onClick={() => setStep('welcome')}>Back</button>}
         </div>
       )}
-      <p class="faint small ob-foot">Your data stays on {appKind() ? thisDevice() : 'this device'}. {APP_SHORT_NAME} contacts another service only when you connect it.</p>
       <p class="faint small copyright" style="text-align:center;margin:22px 0 0">{COPYRIGHT}</p>
     </main>
   );

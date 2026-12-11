@@ -277,6 +277,11 @@ export interface PlannedWorkout {
    */
   movedAt?: string;
   /**
+   * When the rider last replaced its workout (10 Dec 2026), so a copy on another device that has not yet heard of the
+   * replacement, and has since only been marked missed there, cannot take it back (data/devicesync replaceWins).
+   */
+  replacedAt?: string;
+  /**
    * Done on a different day from the one planned (13 Nov 2026): the session moved to the day its recording was made
    * (`date`), and this is the day it was planned for. Undoing the match puts it back here. See sync/doneDay.ts.
    */
@@ -483,6 +488,12 @@ export interface Ride {
   startFromFile?: boolean;
   /** The share of the time ridden that has power (0 to 1), from the recording: under 1 when the power meter dropped out. */
   powerCoverage?: number;
+  /**
+   * Read from Apple Health (11 Dec 2026): the app or device that wrote it there ("Apple Watch", "Oura"). Such an
+   * activity is brought in as a file Antogo makes from the workout, and never leaves this device in the folder's rides,
+   * a backup's activities or anything else an older copy of Antogo reads.
+   */
+  health?: string;
 }
 
 export interface Wellness {
@@ -507,6 +518,12 @@ export interface Wellness {
   /** HRV as SDNN (ms), beside the usual rMSSD, when sent. */
   hrvSdnn?: number;
   bodyFatPct?: number;
+  /**
+   * Where each reading of the day came from (11 Dec 2026, Sources): by kind of reading ('sleep', 'hrv', ...) or by
+   * field for the rest, the id of its source (data/sources). This device only: never in the folder's `days` or a backup's
+   * wellness, which an older copy of Antogo reads.
+   */
+  from?: Record<string, string>;
 }
 
 /**

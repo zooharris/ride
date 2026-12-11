@@ -116,7 +116,7 @@ export interface SyncState {
  * An activity's original file as the data service holds it (a FIT file, sometimes compressed): `kept` with its
  * bytes, or `none` when there is no file to keep (entered by hand, or only shared by another service), with why.
  */
-export interface KeptFile { id: string; date: string; status: 'kept' | 'none'; bytes?: Uint8Array; size?: number; at: string; why?: string }
+export interface KeptFile { id: string; date: string; status: 'kept' | 'none'; bytes?: Uint8Array; size?: number; at: string; why?: string; /** Made by Antogo from an Apple Health workout (11 Dec 2026): the writer's name. Such a file never goes to the folder's rides. */ health?: string }
 
 /** Antogo's numbers for one activity, the thresholds they used, and what the activity came with before them. */
 export interface OwnRecord { id: string; v: number; ftp: number; lthr: number; nums: import('../engine/ownNumbers').OwnNumbers; came?: import('../engine/ownNumbers').OwnNumbers; /** The FTP of the activity's day as each source has it (22 Nov 2026), and which one `ftp` is. */ deviceFtp?: number; serviceFtp?: number; ftpFrom?: 'device' | 'service'; /** 2 when `came` was taken during the hour on 22 Nov 2026 when Intervals.icu's drift was wrongly turned over. */ cameV?: number; /** The rider's corrections the numbers were worked out with (the part kept, measures left out), as one word; and the part's totals. */ fix?: string; totals?: Partial<import('../engine/types').Ride>; at: string }
@@ -153,6 +153,11 @@ class RideDb extends Dexie {
   own!: Table<OwnRecord, string>;
   /** Each run of bringing files in, so it can be undone (22 Nov 2026): this device only. */
   imports!: Table<import('../import/importer').ImportBatch, string>;
+  /**
+   * Readings by source (11 Dec 2026, Sources): one row per day and source, holding what that source gave for the day.
+   * `wellness` is worked out from these by the rider's choice of source (data/sources) and is what every page reads.
+   */
+  readings!: Table<import('./sources').Reading, string>;
 
   constructor() {
     super('ride');
@@ -191,6 +196,7 @@ class RideDb extends Dexie {
     this.version(13).stores({ files: 'id, date, status' });
     this.version(14).stores({ own: 'id' });
     this.version(15).stores({ imports: 'id' });
+    this.version(16).stores({ readings: 'id, date, source' });
   }
 }
 
@@ -219,16 +225,38 @@ export async function keepingStamp<T>(table: string, key: string, fn: () => Prom
   keepStamp.add(k);
   try { return await fn(); } finally { keepStamp.delete(k); }
 }
+/**
+ * Records being written by the device on its own account, in one of its one-time jobs at the start (10 Dec 2026: naming
+ * a plan's sessions, filling their reasons, converting walks and runs, and the like; see deviceMade's callers). Such a
+ * write is not the rider's change, and must never outrank one made elsewhere, as the missed mark did before 9 Dec. It
+ * is stamped a millisecond after the record's own last change, not with the time it was made: it still reaches a
+ * device holding the record as it was (and settles there, so two copies with one stamp never differ for good), and it
+ * loses to any change the rider made since, on any device. A record new to this device made by such a job is stamped
+ * as no change at all, so a device that already has one keeps its own. A record such a job removes leaves no marker
+ * behind: only this device lets it go, and a device whose copy still uses it keeps it. Keyed by table and record, so
+ * nothing else written meanwhile is affected.
+ */
+const byDevice = new Set<string>();
+export async function deviceMade<T>(table: string, keys: string[], fn: () => Promise<T>): Promise<T> {
+  const ks = keys.map((k) => `${table}:${k}`).filter((k) => !byDevice.has(k));
+  ks.forEach((k) => byDevice.add(k));
+  try { return await fn(); } finally { ks.forEach((k) => byDevice.delete(k)); }
+}
+/** The stamp a device's own write takes: just after the record's last change. */
+export const justAfter = (stamp?: string): string => { const at = stamp ? Date.parse(stamp) : 0; return new Date((Number.isFinite(at) ? at : 0) + 1).toISOString(); };
 const TRACKED = ['profile', 'settings', 'workouts', 'planned', 'dayNotes', 'plans', 'activityEdits'] as const;
 for (const name of TRACKED) {
   const table = db.table(name);
-  table.hook('creating', function (_pk, obj: { updatedAt?: string }) { if (tracking) obj.updatedAt = new Date().toISOString(); });
+  table.hook('creating', function (pk, obj: { updatedAt?: string }) { if (tracking) obj.updatedAt = byDevice.has(`${name}:${String(pk)}`) ? justAfter() : new Date().toISOString(); });
   // Dexie lists a key the new object lacks as `updatedAt: undefined`, so the test is for a real stamp,
   // not for the key: a put() of a record built without one must still be stamped, or the other
   // device's older copy wins the next merge.
-  table.hook('updating', function (mods: { updatedAt?: string }, pk) { return tracking && typeof mods.updatedAt !== 'string' && !keepStamp.has(`${name}:${String(pk)}`) ? { updatedAt: new Date().toISOString() } : undefined; });
+  table.hook('updating', function (mods: { updatedAt?: string }, pk, obj: { updatedAt?: string }) {
+    if (!tracking || typeof mods.updatedAt === 'string' || keepStamp.has(`${name}:${String(pk)}`)) return undefined;
+    return { updatedAt: byDevice.has(`${name}:${String(pk)}`) ? justAfter(obj?.updatedAt) : new Date().toISOString() };
+  });
   table.hook('deleting', function (pk) {
-    if (!tracking) return;
+    if (!tracking || byDevice.has(`${name}:${String(pk)}`)) return;
     const at = new Date().toISOString();
     Dexie.ignoreTransaction(() => db.tombstones.put({ id: `${name}:${String(pk)}`, at }).catch(() => {}));
   });

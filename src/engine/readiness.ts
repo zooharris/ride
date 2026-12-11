@@ -36,6 +36,13 @@ export interface ReadinessDriver {
   note?: string;
 }
 
+/** HRV's normal from one source only: the day's own, or the latest marked one before it. Days not marked are kept. */
+export function oneHrvSource(day: Wellness | undefined, baseline: Wellness[]): Wellness[] {
+  const ref = day?.from?.hrv ?? [...baseline].reverse().find((w) => w.from?.hrv && w.hrv != null)?.from?.hrv;
+  if (!ref) return baseline;
+  return baseline.map((w) => (w.hrv != null && w.from?.hrv && w.from.hrv !== ref ? { ...w, hrv: undefined } : w));
+}
+
 /** Days of normal the score compares against, and the fewest that make a normal. */
 export const BASELINE_DAYS = 28;
 export const MIN_BASELINE = 7;
@@ -118,6 +125,10 @@ function inputScore(w: Wellness | undefined, baseline: Wellness[], key: Key): nu
  * moves the band down a step; a fast climb in training load takes 5 off.
  */
 export function readiness(todayW: Wellness | undefined, baseline: Wellness[], tsb: number, extra: ReadinessExtra = {}): Readiness {
+  // A baseline for each source of HRV (11 Dec 2026, Sources): mornings whose HRV came from another source than this
+  // morning's (or, without one this morning, the latest one's) are left out of HRV's normal.
+  baseline = oneHrvSource(todayW, baseline);
+  if (extra.yesterdayBaseline) extra = { ...extra, yesterdayBaseline: oneHrvSource(extra.yesterday, extra.yesterdayBaseline) };
   const drivers: ReadinessDriver[] = [];
   const missing: ReadinessInput[] = [];
   const parts: Array<{ score: number; weight: number }> = [];

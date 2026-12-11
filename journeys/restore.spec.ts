@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page, type TestInfo } from '@playwright/test';
-import { answers, go, looksRight, makePlan, open, setUp, type Session } from './rider';
+import { answers, backupFold, DEVICE_OPTION, firstRunOption, go, INTERVALS_OPTION, looksRight, makePlan, open, setUp, type Session } from './rider';
 import type { Ledger } from './standin';
 
 /**
@@ -11,9 +11,10 @@ import type { Ledger } from './standin';
 
 const NOTE = 'App backup (do not edit)';
 const note = (l: Ledger) => l.events.find((e) => e.name === NOTE);
-const fold = (page: Page) => page.getByRole('button', { name: /^Across your devices, and backup/ });
-/** Settings, with the devices-and-backup section open (or shut, to read its one-line state). */
-const section = async (page: Page, open = true) => { await go(page, '#/settings'); const f = fold(page); if (((await f.getAttribute('aria-expanded')) === 'true') !== open) await f.click(); return f; };
+/** Settings' backup and restore, opened (11 Dec 2026: keeping devices in step has a page of its own, in Connections). */
+const section = async (page: Page) => { await backupFold(page); };
+/** How this device stands with the others: Connections' page for it. */
+const devices = async (page: Page) => { await go(page, '#/settings/connections/folder'); return page.locator('main'); };
 // A number that is the rider's own and no service sets: the hours a week they have.
 const nameBox = (page: Page) => page.locator('.field:has(> label:text-is("Hours per week")) input');
 const reloads = async (page: Page, step: () => Promise<unknown>) => { await Promise.all([page.waitForEvent('load'), step()]); await expect(page.locator('main')).toBeVisible(); };
@@ -27,7 +28,7 @@ async function backupFile(page: Page): Promise<string> {
   return (await d.path())!;
 }
 async function syncNow(page: Page, s: Session): Promise<void> {
-  await section(page);
+  await devices(page);
   const button = page.getByRole('button', { name: 'Sync now' });
   // One whole round: the note is read, and written when this device has something newer.
   await Promise.all([page.waitForResponse((r) => /\/events/.test(r.url()) && r.request().method() === 'GET'), button.click()]);
@@ -73,6 +74,7 @@ async function firstDeviceWithAnOldFile(page: Page): Promise<{ s: Session; oldFi
   const s = await setUp(page, 'power');
   problemsOf.set(page, s.problems);
   await syncNow(page, s);
+  await go(page, '#/settings');
   const oldName = await nameBox(page).inputValue();
   const oldFile = await backupFile(page);
   await rename(page, '9');
@@ -96,6 +98,7 @@ async function newDevice(browser: Browser, info: TestInfo, shared?: Ledger): Pro
 test('an old file restored on a new device, then joined to the others: asked at once, and the newer data wins', async ({ page, browser }, info) => {
   const a = await firstDeviceWithAnOldFile(page);
   const b = await newDevice(browser, info, a.s.ledger);
+  await firstRunOption(b.page, DEVICE_OPTION);
   await reloads(b.page, () => b.page.getByLabel('Choose a backup file').setInputFiles(a.oldFile));
   // The question before the restore leads with the backup's date and age, and says what happens with other devices.
   expect(b.asked[0]).toMatch(/^This backup was made on .+ \(today\)\./);
@@ -121,16 +124,16 @@ test('an old file restored on a new device, then joined to the others: asked at 
 test('an old file on a new device, "decide later", then kept separate: the saved copy is never touched', async ({ page, browser }, info) => {
   const a = await firstDeviceWithAnOldFile(page);
   const b = await newDevice(browser, info, a.s.ledger);
+  await firstRunOption(b.page, DEVICE_OPTION);
   await reloads(b.page, () => b.page.getByLabel('Choose a backup file').setInputFiles(a.oldFile));
   await question(b.page).getByRole('button', { name: 'Decide later' }).click();
   await expect(question(b.page)).toHaveCount(0);
   // Today still says a choice is waiting, and Settings holds it.
   await go(b.page, '#/today');
   await expect(b.page.locator('main')).toContainText('found its saved copy from another device');
-  await expect(await section(b.page, false)).toContainText('A saved copy was found: your choice is needed');
-  await section(b.page);
+  await expect(await devices(b.page)).toContainText('found its saved copy from another device');
   await b.page.getByRole('button', { name: 'Keep this device separate' }).click();
-  await expect(await section(b.page, false)).toContainText('Separate: this device keeps its own data');
+  await expect(await devices(b.page)).toContainText('keeps its own data and does not read or write the saved copy');
   await nameIs(b.page, a.oldName);
   await hasNoPlan(b.page);
   await b.page.waitForTimeout(5000);
@@ -157,6 +160,7 @@ test('in step, "put everything back as it was": warned first, then the backup wi
   const a = await firstDeviceWithAnOldFile(page);
   // A second device, in step, to see that the backup's version reaches it too.
   const b = await newDevice(browser, info, a.s.ledger);
+  await firstRunOption(b.page, INTERVALS_OPTION);
   await b.page.getByRole('button', { name: 'Connect Intervals.icu' }).click();
   await b.page.getByLabel('Athlete ID').fill('i900002');
   await b.page.getByLabel('API key').fill('made-up-key');
@@ -188,11 +192,12 @@ test('a file newer than the saved copy: its newer data reaches the others', asyn
   // Kept separate from here, so what follows never reaches the saved copy; then changed, and backed up to a file.
   await answers(page);
   await page.getByRole('button', { name: 'Keep this device separate' }).click();
-  await expect(await section(page, false)).toContainText('Separate: this device keeps its own data');
+  await expect(await devices(page)).toContainText('keeps its own data and does not read or write the saved copy');
   await rename(page, '11');
   const newerFile = await backupFile(page);
 
   const b = await newDevice(browser, info, a.ledger);
+  await firstRunOption(b.page, DEVICE_OPTION);
   await reloads(b.page, () => b.page.getByLabel('Choose a backup file').setInputFiles(newerFile));
   await question(b.page).getByRole('button', { name: 'Keep this device in step with my others' }).click();
   await expect(question(b.page)).toHaveCount(0);
@@ -207,12 +212,14 @@ test('two new devices restored from different files, then joined: the newer of e
   const newerFile = await backupFile(page);
   // A different account's saved copy starts empty: the first device to arrive writes it.
   const q = await newDevice(browser, info);
+  await firstRunOption(q.page, DEVICE_OPTION);
   await reloads(q.page, () => q.page.getByLabel('Choose a backup file').setInputFiles(a.oldFile));
   await expect.poll(() => !!note(q.s.ledger)).toBe(true);
   await expect(question(q.page)).toHaveCount(0);
   await nameIs(q.page, a.oldName);
 
   const r = await newDevice(browser, info, q.s.ledger);
+  await firstRunOption(r.page, DEVICE_OPTION);
   await reloads(r.page, () => r.page.getByLabel('Choose a backup file').setInputFiles(newerFile));
   await question(r.page).getByRole('button', { name: 'Keep this device in step with my others' }).click();
   await expect(question(r.page)).toHaveCount(0);

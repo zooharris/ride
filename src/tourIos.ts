@@ -90,7 +90,7 @@ export async function runTour(side: TourSide): Promise<void> {
   try {
     // A made-up rider, set up as a rider would: a name, an FTP, "I don't know" to the rest.
     where = 'first-run setup';
-    await press('button', 'Set up Antogo', 40);
+    await press('button', 'Start using Antogo', 40);
     type(await until('the name box', () => document.querySelector<HTMLInputElement>('#ob-name')), 'Nova Example');
     const ftp = await until('the FTP box', () => document.querySelector<HTMLInputElement>('input[aria-label^="FTP"]'));
     type(ftp, '255');
@@ -145,7 +145,7 @@ export async function runTour(side: TourSide): Promise<void> {
       // Todd's own devices that a desktop browser never showed; these pictures are looked through before each release).
       // Every Lab chart there is, by its own list (30 Nov 2026: a list kept here by hand had drifted, and six stops showed the Lab's front page).
       const LAB_CHARTS = (await import('./ui/lab/charts')).LAB_CHARTS.map((c) => c.id);
-      const PAGES: Array<[string, string]> = [['#/today', 'page-today'], ['#/calendar', 'page-calendar'], ['#/activities', 'page-activities'], ['#/insights?here=1', 'page-insights'], ['#/lab', 'page-lab'], ...LAB_CHARTS.map((c): [string, string] => [`#/lab/chart/${c}`, `page-lab-${c}`]), ['#/plan', 'page-plan'], ['#/library', 'page-library'], ['#/settings', 'page-settings'], ['#/help', 'page-help']];
+      const PAGES: Array<[string, string]> = [['#/today', 'page-today'], ['#/calendar', 'page-calendar'], ['#/activities', 'page-activities'], ['#/insights?here=1', 'page-insights'], ['#/lab', 'page-lab'], ...LAB_CHARTS.map((c): [string, string] => [`#/lab/chart/${c}`, `page-lab-${c}`]), ['#/plan', 'page-plan'], ['#/library', 'page-library'], ['#/settings', 'page-settings'], ['#/settings/connections', 'page-connections'], ['#/settings/connections/apple-health', 'page-apple-health'], ['#/settings/connections/sources', 'page-sources'], ['#/help', 'page-help']];
       for (const [hash, name] of PAGES) {
         await goTo(hash);
         await pageStop(name, false);

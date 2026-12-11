@@ -1,4 +1,4 @@
-import { db, getSetting, setSetting } from '../data/db';
+import { db, deviceMade, getSetting, setSetting } from '../data/db';
 import type { CoachConfig, Provider } from '../coach/llm';
 
 /**
@@ -19,7 +19,8 @@ export async function migrateCoachKey(): Promise<void> {
   if (!old) return;
   if (!(await getSetting<string>(KEY_SETTING, '')).trim()) {
     await setSetting(KEY_SETTING, old);
-    if (!(await db.settings.get(PROVIDER_SETTING))) await setSetting(PROVIDER_SETTING, 'anthropic');
+    // The provider is filled in by this device, not chosen by the rider: a choice made on another device stands (10 Dec 2026).
+    if (!(await db.settings.get(PROVIDER_SETTING))) await deviceMade('settings', [PROVIDER_SETTING], () => setSetting(PROVIDER_SETTING, 'anthropic'));
   }
   await db.settings.delete('claudeKey');
 }

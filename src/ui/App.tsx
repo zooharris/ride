@@ -1,3 +1,5 @@
+import { readHealth } from '../health';
+import { applyArrivedChoices, ensureReadings } from '../data/sources';
 import { GarminKey } from './screens/GarminKey';
 import { Notices } from './screens/Notices';
 import { db, loadProfile, saveProfile } from '../data/db';
@@ -17,6 +19,14 @@ import { Library } from './screens/Library';
 import { WorkoutScreen } from './screens/Workout';
 import { Rides } from './screens/Rides';
 import { Settings } from './screens/Settings';
+import { Hub } from './connect/Hub';
+import { HealthPage } from './connect/HealthPage';
+import { IntervalsPage } from './connect/IntervalsPage';
+import { SourcesPage } from './connect/SourcesPage';
+import { FolderPage } from './connect/FolderPage';
+import { CoachPage } from './connect/CoachPage';
+import { DevicesPage } from './connect/DevicesPage';
+import { CoachQuestion } from './connect/CoachQuestion';
 import { Onboarding } from './screens/Onboarding';
 import { Builder } from './screens/Builder';
 import { SessionBuilder } from './screens/SessionBuilder';
@@ -81,6 +91,10 @@ export function App() {
       if (Date.now() - last < 60_000) return;
       last = Date.now();
       const c = await credentials();
+      // Sources (11 Dec 2026): the readings already here get their source once, and a choice made elsewhere applies here.
+      try { await ensureReadings(); if (await applyArrivedChoices()) notify(); } catch { /* tried again next time */ }
+      // Apple Health (11 Dec 2026), on the iPhone and iPad, once the rider has turned reading on: what is new since the last read.
+      void readHealth().then((r) => { if (r.days || r.added || r.matched) notify(); }).catch(() => undefined);
       await keepInStep(c); if (c) void matchHistory();
       // Stage 1 (22 Nov 2026): activities not yet on Antogo's own numbers change over, in the background.
       void startChangeOver();
@@ -208,7 +222,14 @@ export function App() {
     case 'insights': screen = <Insights key={route.path} data={data} parts={route.parts} params={route.params} />; break;
     case 'lab': screen = <Lab key={route.path} data={data} parts={route.parts} />; break;
     case 'rides': screen = <Rides key={route.raw} data={data} id={id} />; break;
-    case 'settings': screen = <Settings data={data} />; break;
+    // Settings › Connections (11 Dec 2026): the hub and each connection's page.
+    case 'settings': {
+      const sub = route.parts[1] === 'connections' ? route.parts[2] ?? '' : null;
+      screen = sub === null ? <Settings data={data} />
+        : sub === 'garmin' ? <GarminKey /> : sub === 'apple-health' ? <HealthPage /> : sub === 'intervals' ? <IntervalsPage />
+        : sub === 'sources' ? <SourcesPage /> : sub === 'folder' ? <FolderPage /> : sub === 'coach' ? <CoachPage /> : sub === 'devices' ? <DevicesPage /> : <Hub />;
+      break;
+    }
     case 'export': screen = <Export data={data} />; break;
     case 'garmin-key': screen = <GarminKey />; break;
     case 'notices': screen = <Notices />; break;
@@ -235,6 +256,7 @@ export function App() {
         <a href="#/settings" class="help-link" aria-label="Settings" style="margin-left:0"><Icon.settings size={20} /></a>
       </header>
       <main class="main"><UpdateBanner />{screen}</main>
+      <CoachQuestion />
       <Toaster />
     </div>
   );

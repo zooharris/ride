@@ -267,14 +267,16 @@ describe('what never goes into the folder, and switching off', () => {
 });
 
 describe('the folder check', () => {
-  it('passes on a working folder, and sees the other device\'s check', async () => {
+  it('passes on a working folder, and sees the other device\'s check, by the name its rider gave it (10 Dec 2026)', async () => {
     await at('Mac');
+    await setSetting('deviceName', 'Kitchen Mac');
     const a = await folderCheck(folder);
     expect(a.map((s) => [s.step, s.ok])).toEqual([['write', true], ['read', true], ['list', true], ['hold', true], ['others', true]]);
     expect(a[4].words).toContain('No other device');
     await at('iPhone');
     const b = await folderCheck(folder);
-    expect(b[4].words).toContain('Mac-aaaa');
+    expect(b[4].words).toBe('Seen here from your other devices: Kitchen Mac.');
+    expect(b[4].words).not.toContain('Mac-aaaa');
   });
   it('says plainly when the folder cannot be written to', async () => {
     await at('Mac');

@@ -37,9 +37,11 @@ test('the Garmin key test page: save a key, show it, copy it, test it, forget it
   await go(page, '#/settings');
   await page.getByRole('button', { name: /^History/ }).click();
   await page.getByRole('link', { name: 'Garmin, with your personal key' }).click();
-  await expect(page.getByRole('heading', { name: 'Garmin, with your personal key' })).toBeVisible();
+  // 11 Dec 2026: Garmin's page in Connections, in the pattern every connection's page follows.
+  await expect(page.getByRole('heading', { name: 'Garmin', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Set up in three steps' })).toBeVisible();
   // In a browser the page says where Garmin does answer, with the Mac app's download (23 Nov 2026).
-  await expect(page.getByText('Garmin does not answer a browser.')).toBeVisible();
+  await expect(page.getByText('Garmin does not answer a web browser.')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Download Antogo for the Mac' })).toHaveAttribute('href', /releases\/latest\/download\/Antogo\.dmg$/);
   await looksRight(s, info, 'The Garmin key page, empty');
   await page.getByLabel('Garmin personal key').fill('made-up-garmin-key-0123456789');
@@ -53,12 +55,12 @@ test('the Garmin key test page: save a key, show it, copy it, test it, forget it
   await go(page, '#/garmin-key');
   await page.getByRole('button', { name: 'Show' }).click();
   await expect(page.getByLabel('Your Garmin personal key')).toHaveText('made-up-garmin-key-0123456789');
-  await page.getByRole('button', { name: 'Copy the key' }).click();
+  await page.getByRole('button', { name: 'Copy', exact: true }).click();
   await looksRight(s, info, 'The Garmin key page, saved');
   // Nothing leaves this machine in the journeys, so Garmin "does not answer": said plainly.
-  await page.getByRole('button', { name: 'Run the test' }).click();
+  await page.getByRole('button', { name: 'Run the check' }).click();
   await expect(page.getByText(/does not allow its key to be used from a browser/)).toBeVisible();
   await looksRight(s, info, 'The Garmin key test, refused');
-  await page.getByRole('button', { name: 'Forget' }).click();
+  await page.getByRole('button', { name: 'Disconnect Garmin' }).click();
   await expect(page.getByLabel('Garmin personal key')).toBeVisible();
 });

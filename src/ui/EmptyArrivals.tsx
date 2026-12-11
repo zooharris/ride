@@ -42,7 +42,7 @@ export function EmptyArrivals({ rides, today }: { rides: Ride[]; today: string }
       <p class="muted small" style="margin-top:6px">{hasKey ? <>Your Garmin key is saved in {APP_SHORT_NAME}, so it can bring {fresh.length === 1 ? 'this activity' : 'these activities'} straight from Garmin.</> : inApp() ? <>With your own Garmin key, {APP_SHORT_NAME} can bring activities straight from Garmin.</> : <>The {APP_SHORT_NAME} app for Mac, iPhone and iPad can bring activities straight from Garmin with your own key. Here, export the original from Garmin Connect and bring it in with Add activity files.</>}</p>
       <div class="row wrap" style="margin-top:10px;gap:8px">
         {hasKey ? <button class="btn sm primary" disabled={!!g?.running} onClick={() => void bring()}>{g?.running ? 'Bringing from Garmin…' : 'Bring them from Garmin'}</button>
-          : inApp() ? <a class="btn sm primary" href="#/garmin-key">Add your Garmin key</a> : <a class="btn sm" href="#/settings">Add activity files in Settings</a>}
+          : inApp() ? <a class="btn sm primary" href="#/settings/connections/garmin">Add your Garmin key</a> : <a class="btn sm" href="#/settings/connections">Add activity files in Connections</a>}
         <button class="btn sm quiet" onClick={dismiss}>Dismiss</button>
       </div>
     </div>

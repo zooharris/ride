@@ -70,6 +70,10 @@
 	<array>
 		<string>bluetooth-central</string>
 	</array>
+	<key>NSHealthShareUsageDescription</key>
+	<string>If you turn on Read from Apple Health in Antogo, it reads your workouts and their routes, heart rate, cycling power, cadence and speed, sleep, resting heart rate, heart rate variability, breathing rate, blood oxygen and weight, to show your training and recovery and to plan your riding. Antogo, the company, never receives them.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>If you turn on Save to Apple Health in Antogo, it saves each session you ride in its player as a cycling workout, with its time, distance, energy, heart rate, power, cadence and speed.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Antogo uses Bluetooth to connect to your smart trainer, power meter, heart-rate strap and other sensors when you ride.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>

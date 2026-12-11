@@ -256,6 +256,61 @@ describe('sessions moved off a day that has passed', () => {
     expect(await where('s-lift')).toBe('yesterday:completed');
   });
 
+  it('a workout replaced on yesterday\'s session stands against a device on an older build that marks its copy missed (10 Dec 2026)', async () => {
+    const { replacePlanned } = await import('../ui/planService');
+    await inStep();
+    await wait();
+    await opens('Mac');
+    await wait();
+    await replacePlanned((await db.planned.get('s-hand'))!, { id: 'w-hills', name: 'Hills', kind: 'ride', bases: ['power'], source: 'mine' } as never, 'power');
+    expect((await db.planned.get('s-hand'))!.replacedAt).toBeTruthy();
+    await folderRound(folder);
+    await wait();
+    // The iPhone on a build from before 9 Dec: it marks yesterday's copy missed as a change made now, before it hears of the replacement.
+    await at('iPhone');
+    await db.planned.update('s-hand', { status: 'missed', updatedAt: new Date().toISOString() });
+    await folder.write('devices/iPhone-aaaa.json', JSON.stringify(await localDoc()));
+    await wait();
+    await opens('Mac');
+    expect((await db.planned.get('s-hand'))?.workoutId).toBe('w-hills');
+    // Written again, stamped after the older build's mark, so the older build, which goes only by the later stamp, takes it.
+    const mac = JSON.parse(folder.files.get('devices/Mac-aaaa.json')!) as { planned: PlannedWorkout[] };
+    const iphone = JSON.parse(folder.files.get('devices/iPhone-aaaa.json')!) as { planned: PlannedWorkout[] };
+    const m = mac.planned.find((p) => p.id === 's-hand')!, i = iphone.planned.find((p) => p.id === 's-hand')!;
+    expect(i.workoutId).toBe('w-ride');
+    expect(m.workoutId).toBe('w-hills');
+    expect(Date.parse(m.updatedAt!)).toBeGreaterThan(Date.parse(i.updatedAt!));
+    await at('iPhone');
+    await untracked(() => db.planned.put(m));
+    await folderRound(folder);
+    await opens('Mac');
+    expect((await db.planned.get('s-hand'))?.workoutId).toBe('w-hills');
+    // And a device on this build, opened after both, keeps the replacement too.
+    await opens('iPad');
+    expect((await db.planned.get('s-hand'))?.workoutId).toBe('w-hills');
+  });
+
+  it('a replacement wins only over a copy that differs from it by the replacement (and a move it has not heard of) and a missed mark', async () => {
+    const { replaceWins } = await import('./devicesync');
+    const base = session('x', yesterday(), 'w-ride', { status: 'missed', updatedAt: '2026-12-09T12:00:00Z' });
+    const replaced = session('x', yesterday(), 'w-hills', { replacedAt: '2026-12-09T10:00:00Z', userEdited: true, updatedAt: '2026-12-09T10:00:00Z' });
+    expect(replaceWins(replaced, base)).toBe('mine');
+    expect(replaceWins(base, replaced)).toBe('remote');
+    // Replaced and moved, against a copy that heard of neither.
+    const both = { ...replaced, date: today(), movedFrom: yesterday(), movedAt: '2026-12-09T10:30:00Z' };
+    expect(replaceWins(both, base)).toBe('mine');
+    // The other copy changed by its rider (a note), not only marked missed: the later change stands.
+    expect(replaceWins(replaced, { ...base, note: 'tired' })).toBeUndefined();
+    // The other copy is not missed: the later change stands.
+    expect(replaceWins(replaced, { ...base, status: 'planned' })).toBeUndefined();
+    // The other copy has a move this one has not heard of: a change of its own.
+    expect(replaceWins(replaced, { ...base, date: today(), movedFrom: yesterday(), movedAt: '2026-12-09T11:00:00Z' })).toBeUndefined();
+    // The other copy is the earlier: nothing special.
+    expect(replaceWins(replaced, { ...base, updatedAt: '2026-12-09T09:00:00Z' })).toBeUndefined();
+    // A later replacement on the other copy, stamped later: no special rule (the stamps decide).
+    expect(replaceWins(replaced, { ...replaced, workoutId: 'w-lift', replacedAt: '2026-12-09T11:00:00Z', updatedAt: '2026-12-09T11:00:00Z' })).toBeUndefined();
+  });
+
   it('a real change made on the other device after the move still wins there and here, as the later change', async () => {
     const { moveWins } = await import('./devicesync');
     const base = session('x', yesterday(), 'w-ride', { status: 'missed', updatedAt: '2026-12-09T12:00:00Z' });

@@ -83,7 +83,10 @@ export function ridesPass(store: FolderStore, onChanged: () => void = () => {}):
       // Only the files of activities that are still here (3 Dec 2026: files left behind by activities since deleted
       // were put in the folder, and the deleted activities came back on the rider's other devices).
       const here = new Set((await db.rides.toCollection().primaryKeys()) as string[]);
-      const mine = ((await db.files.where('status').equals('kept').primaryKeys()) as string[]).filter((id) => here.has(id));
+      // A file made from an Apple Health workout never goes here (11 Dec 2026): an older copy of Antogo would take it in
+      // and could give it to its coach. Such files travel in health/, which only this version reads (folderHealth).
+      const fromHealth = new Set([...((await db.rides.filter((r) => !!r.health).primaryKeys()) as string[]), ...((await db.files.filter((f) => !!f.health).primaryKeys()) as string[])]);
+      const mine = ((await db.files.where('status').equals('kept').primaryKeys()) as string[]).filter((id) => here.has(id) && !fromHealth.has(id));
       const unnamed = mine.filter((id) => !kept.names[id]);
       const toName = unnamed.slice(0, PER_PASS * 3);
       for (const id of toName) {

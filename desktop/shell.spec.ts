@@ -1,11 +1,11 @@
 import { test, expect, _electron as electron, type ElectronApplication, type Page } from '@playwright/test';
 import { createServer, type Server } from 'node:http';
-import { mkdtempSync, readFileSync, readdirSync, existsSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, existsSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { standIn, watchProblems } from '../journeys/standin';
-import { answers, go } from '../journeys/rider';
+import { answers, backupFold, go } from '../journeys/rider';
 import { encodeFitActivity } from '../src/export/activityFiles';
 import type { Ride } from '../src/engine/types';
 
@@ -48,10 +48,10 @@ function garminStandIn(seen: string[]): Promise<Server> {
 }
 
 interface Running { app: ElectronApplication; page: Page; problems: string[]; outside: string[]; data: string; downloads: string }
-async function launch(opts: { data?: string; garmin?: string; kind?: 'new' | 'power'; update?: string } = {}): Promise<Running> {
+async function launch(opts: { data?: string; garmin?: string; kind?: 'new' | 'power'; update?: string; folder?: string } = {}): Promise<Running> {
   const data = opts.data ?? scratch('data');
   const downloads = scratch('downloads');
-  const env = { ...process.env, ANTOGO_DATA: data, ANTOGO_DOWNLOADS: downloads, ANTOGO_TEST_STORE: '1', ...(opts.garmin ? { ANTOGO_GARMIN_BASE: opts.garmin } : {}), ...(opts.update ? { ANTOGO_UPDATE_LATEST: opts.update } : {}) } as Record<string, string>;
+  const env = { ...process.env, ANTOGO_DATA: data, ANTOGO_DOWNLOADS: downloads, ANTOGO_TEST_STORE: '1', ...(opts.garmin ? { ANTOGO_GARMIN_BASE: opts.garmin } : {}), ...(opts.update ? { ANTOGO_UPDATE_LATEST: opts.update } : {}), ...(opts.folder ? { ANTOGO_FOLDER: opts.folder } : {}) } as Record<string, string>;
   const flags = process.platform === 'linux' ? ['--no-sandbox', '--password-store=basic'] : [];
   const app = process.env.ANTOGO_APP
     ? await electron.launch({ executablePath: process.env.ANTOGO_APP, args: flags, env })
@@ -67,7 +67,7 @@ async function launch(opts: { data?: string; garmin?: string; kind?: 'new' | 'po
 
 /** First-run setup for a rider with no account, through to Today. */
 async function setUpNew(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Set up Antogo' }).click();
+  await page.getByRole('button', { name: 'Start using Antogo' }).click();
   await page.getByLabel('Name').fill('Nova Example');
   for (let i = 0; i < 4; i++) await page.getByRole('button', { name: "I don't know" }).first().click();
   await page.getByRole('button', { name: '5 h', exact: true }).click();
@@ -104,8 +104,7 @@ test('a plan made in the app is backed up, and restored into a fresh copy of the
   await a.page.getByRole('button', { name: 'Build the plan' }).click();
   await a.page.getByRole('button', { name: 'Put it on the calendar' }).click();
   await expect(a.page).toHaveURL(/#\/calendar/, { timeout: 30_000 });
-  await go(a.page, '#/settings');
-  await a.page.getByRole('button', { name: /^Across your devices, and backup/ }).click();
+  await backupFold(a.page);
   await a.page.getByRole('button', { name: 'Back up everything' }).click();
   await expect.poll(() => readdirSync(a.downloads).filter((f) => /backup/.test(f) && !f.endsWith('.crdownload')).length, { timeout: 20_000 }).toBe(1);
   const file = join(a.downloads, readdirSync(a.downloads).find((f) => /backup/.test(f))!);
@@ -124,8 +123,7 @@ test('a plan made in the app is backed up, and restored into a fresh copy of the
   const b = await launch();
   await setUpNew(b.page);
   await answers(b.page);
-  await go(b.page, '#/settings');
-  await b.page.getByRole('button', { name: /^Across your devices, and backup/ }).click();
+  await backupFold(b.page);
   await b.page.locator('input[type=file][accept*="json"]').setInputFiles(file);
   await b.page.waitForEvent('load', { timeout: 20_000 }).catch(() => {});
   await go(b.page, '#/plan');
@@ -151,7 +149,7 @@ test('Garmin, which gives a web page no answer, answers the app; and the key is 
   expect(elsewhere).toBe('refused');
 
   await go(r.page, '#/garmin-key');
-  await expect(r.page.getByText('Garmin does not answer a browser.')).toHaveCount(0);
+  await expect(r.page.getByText('Garmin does not answer a web browser.')).toHaveCount(0);
   await r.page.getByLabel('Garmin personal key').fill(KEY);
   await r.page.getByRole('button', { name: 'Save on this device' }).click();
   const shown = r.page.getByLabel('Your Garmin personal key');
@@ -159,8 +157,8 @@ test('Garmin, which gives a web page no answer, answers the app; and the key is 
   await r.page.getByRole('button', { name: 'Show', exact: true }).click();
   await expect(shown).toHaveText(KEY);
 
-  await r.page.getByRole('button', { name: 'Run the test' }).click();
-  await expect(r.page.getByRole('button', { name: 'Run the test again' })).toBeVisible({ timeout: 30_000 });
+  await r.page.getByRole('button', { name: 'Run the check' }).click();
+  await expect(r.page.getByRole('button', { name: 'Run the check again' })).toBeVisible({ timeout: 30_000 });
   const main = r.page.locator('main');
   await expect(main).toContainText('Garmin exchanged the key for a token');
   await expect(main).not.toContainText('A web page can reach Garmin');
@@ -175,7 +173,8 @@ test('Garmin, which gives a web page no answer, answers the app; and the key is 
   await r.page.waitForTimeout(1000);
   expect(seen).toEqual([]);
   await r.page.getByRole('button', { name: 'Bring my activities and wellness from Garmin' }).click();
-  const source = r.page.locator('section', { hasText: 'Bring from Garmin' });
+  // Step 3 of Garmin's page in Connections, "Fetch your history" (11 Dec 2026), where "Bring from Garmin" used to be.
+  const source = r.page.locator('.cx-step', { hasText: 'Fetch your history' }).locator('.garmin-source');
   await expect(source).toContainText('Last fetched', { timeout: 60_000 });
   await expect(source).toContainText('1 activity added from Garmin');
   await expect(source).toContainText('1 has no file at Garmin');
@@ -197,7 +196,7 @@ test('Garmin, which gives a web page no answer, answers the app; and the key is 
   await go(r.page, '#/garmin-key');
   await r.page.getByRole('button', { name: 'Stop bringing from Garmin' }).click();
   await expect(r.page.getByRole('button', { name: 'Bring my activities and wellness from Garmin' })).toBeVisible();
-  await expect(r.page.locator('section', { hasText: 'Bring from Garmin' })).toContainText('1 activity added');
+  await expect(r.page.locator('.cx-step', { hasText: 'Fetch your history' }).locator('.garmin-source')).toContainText('1 activity added');
   await go(r.page, '#/rides');
   await expect(r.page.getByRole('link', { name: /Long ride/ }).first()).toBeVisible();
 
@@ -209,8 +208,7 @@ test('Garmin, which gives a web page no answer, answers the app; and the key is 
   }));
   expect(inData).toBe(false);
   expect(readFileSync(join(r.data, 'garmin-key'), 'utf8')).not.toContain(KEY);
-  await go(r.page, '#/settings');
-  await r.page.getByRole('button', { name: /^Across your devices, and backup/ }).click();
+  await backupFold(r.page);
   await r.page.getByRole('button', { name: 'Back up everything' }).click();
   await expect.poll(() => readdirSync(r.downloads).filter((f) => /backup/.test(f) && !f.endsWith('.crdownload')).length, { timeout: 20_000 }).toBe(1);
   await r.page.waitForTimeout(500);
@@ -225,7 +223,7 @@ test('Garmin, which gives a web page no answer, answers the app; and the key is 
   await answers(again.page);
   await again.page.getByRole('button', { name: 'Show', exact: true }).click();
   await expect(again.page.getByLabel('Your Garmin personal key')).toHaveText(KEY);
-  await again.page.getByRole('button', { name: 'Forget' }).click();
+  await again.page.getByRole('button', { name: 'Disconnect Garmin' }).click();
   await expect(again.page.getByLabel('Garmin personal key', { exact: true })).toBeVisible();
   expect(existsSync(join(again.data, 'garmin-key'))).toBe(false);
 
@@ -262,6 +260,43 @@ test('Settings, Help and the ride player say plainly what the Mac app is', async
   await go(r.page, '#/help/start');
   await expect(r.page.locator('main')).toContainText('signed by its maker and checked by Apple');
   await expect(r.page.locator('main')).not.toContainText('Open Anyway');
+  expect(r.problems).toEqual([]);
+  await r.app.close();
+});
+
+test('a folder in OneDrive is said to be for a Mac only before it is used, and when it is checked', async () => {
+  test.skip(!!process.env.ANTOGO_APP, 'The built app only ever asks the rider for a folder, in the system\'s own window, so this runs against the app before it is packed.');
+  // Where OneDrive keeps its folders on a Mac; the folder is given, since nobody is there to choose it.
+  const home = scratch('home');
+  const folder = join(home, 'Library', 'CloudStorage', 'OneDrive-Personal', 'Antogo');
+  mkdirSync(folder, { recursive: true });
+  const r = await launch({ folder });
+  await setUpNew(r.page);
+  await go(r.page, '#/settings/connections/folder');
+  const ways = r.page.locator('.stepways');
+  await ways.getByRole('radio', { name: 'Through a folder' }).click();
+  // On a Mac all four are named, with what OneDrive and Google Drive mean for an iPhone or iPad.
+  await expect(ways).toContainText('iCloud Drive, Dropbox, OneDrive or Google Drive');
+  await expect(ways).toContainText('To keep an iPhone or iPad in step, use iCloud Drive or Dropbox.');
+  // Chosen: said first, and nothing is taken up. "Not now" lets it go.
+  await ways.getByRole('button', { name: 'Choose the folder…' }).click();
+  const warn = ways.getByRole('alertdialog', { name: 'Before this folder is used' });
+  await expect(warn).toContainText('This folder is in OneDrive. An iPhone or iPad will not be able to join it');
+  expect(readdirSync(folder)).toEqual([]);
+  await warn.getByRole('button', { name: 'Not now' }).click();
+  await expect(ways).toContainText('That folder was not used. Nothing was switched on.');
+  expect(readdirSync(folder)).toEqual([]);
+  // Chosen again, and the rider goes on: checked, backed up first, and in step.
+  await ways.getByRole('button', { name: 'Choose the folder…' }).click();
+  await warn.getByRole('button', { name: 'Use this folder anyway' }).click();
+  await expect(ways).toContainText('In step through Antogo, in OneDrive.', { timeout: 30_000 });
+  const check = ways.getByRole('status', { name: 'The folder check' });
+  await expect(check).toContainText('The folder check, on this computer: Antogo, in OneDrive');
+  await expect(check).toContainText('An iPhone or iPad will not be able to join it');
+  // The check alone, on another folder (the same one here), says so as information.
+  await ways.getByRole('button', { name: 'Check another folder…' }).click();
+  await expect(ways).toContainText('That was a check only.');
+  await expect(check).toContainText('An iPhone or iPad will not be able to join it');
   expect(r.problems).toEqual([]);
   await r.app.close();
 });
@@ -309,7 +344,7 @@ test('a key an earlier copy of the app sealed, which this copy cannot read, is a
   await r.page.getByLabel('Garmin personal key').fill(KEY);
   await r.page.getByRole('button', { name: 'Save on this device' }).click();
   await expect(r.page.getByText('Please paste your key once more.')).toHaveCount(0);
-  await expect(r.page.getByRole('button', { name: 'Copy the key' })).toBeVisible();
+  await expect(r.page.getByRole('button', { name: 'Copy', exact: true })).toBeVisible();
   expect(readFileSync(join(data, 'garmin-key'), 'utf8')).not.toContain(KEY);
   expect(r.problems).toEqual([]);
   await r.app.close();

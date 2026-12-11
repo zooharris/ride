@@ -8,7 +8,8 @@
  * The result is written to a file the publishing machine reads; a failure there stops the iOS build being uploaded.
  */
 import { registerPlugin } from '@capacitor/core';
-import { appKey, garminFetch } from './shell';
+import { appDevice, appHealth, appKey, garminFetch, iosHeld, thisDevice } from './shell';
+import { HEALTH_READ, readHealth, saveSession } from './health';
 import { db, getSetting, setSetting } from './data/db';
 import { makeBackup } from './data/backup';
 import { GARMIN_KEY_SETTING, runGarminTest } from './sync/garminPersonal';
@@ -22,6 +23,7 @@ interface TestSide {
   btTake(): Promise<{ held: boolean; packets: unknown[]; wrote: unknown[] }>;
   keepAwake(o: { on: boolean }): Promise<void>;
   selfTest(): Promise<{ requested: boolean; run?: string }>;
+  deviceIs(): Promise<{ kind?: string }>;
   report(o: { name: string; text: string }): Promise<void>;
 }
 
@@ -104,6 +106,35 @@ export async function runIosSelfTest(): Promise<void> {
       return `kept ${during.packets.length} readings with no devices here`;
     });
     await check('The screen can be kept on for a ride, and let go again', async () => { await side.keepAwake({ on: true }); await side.keepAwake({ on: false }); return true; });
+    // 10 Dec 2026: an iPad's pages are told it is a Mac; the app's own side says what the device really is.
+    // Apple Health (11 Dec 2026): reachable, off, and asking nothing; Apple's prompts come only from the rider's switches.
+    await check('Apple Health is reachable, and nothing has been asked of it', async () => {
+      const port = appHealth();
+      if (!port) throw new Error('the pages have no Apple Health port');
+      const st = await port.healthState();
+      if (st.read !== 'notAsked') throw new Error(`reading was already asked about (${st.read})`);
+      if (st.save === 'allowed' || st.save === 'denied') throw new Error(`saving was already asked about (${st.save})`);
+      return `available: ${String(st.available)}`;
+    });
+    await check('Apple Health is off until the rider turns it on: nothing is read', async () => {
+      if (await getSetting<boolean>(HEALTH_READ, false)) throw new Error('reading is on');
+      const r = await readHealth();
+      return !r.ran;
+    });
+    await check('A session is not saved to Apple Health while saving is off', async () => (await saveSession('no-such-session')) === 'skipped');
+    await check("The app's own side says what this device is", async () => {
+      const { kind } = await side.deviceIs();
+      if (kind !== 'iPhone' && kind !== 'iPad' && kind !== 'Mac') throw new Error(`it answered "${String(kind)}"`);
+      const word = appDevice();
+      if (word !== kind) throw new Error(`the system says ${kind}, the pages say ${String(word)}`);
+      return `${kind}: the pages say "${thisDevice()}"`;
+    });
+    // A folder whose storage service the system does not name says so in words (no folder can be chosen here).
+    await check('A folder in storage the system does not name says so', async () => {
+      const said = iosHeld('Antogo', '').label;
+      if (!/cannot name/.test(said)) throw new Error(said);
+      return said;
+    });
   } else {
     await check('Data is still there after closing and opening the app', async () => !!(await getSetting(MARK, null)));
     await check('The key is still in the password store after opening the app again', async () => (await appKey.read())?.key === KEY);

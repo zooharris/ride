@@ -33,7 +33,20 @@ export interface FolderStore {
   writeBytes(path: string, bytes: Uint8Array): Promise<void>;
   /** Let go of the folder and take hold of it again from what was kept, as a fresh start of the app would. */
   reopen?(): Promise<void>;
+  /**
+   * The storage service the folder is in, where this device can tell (10 Dec 2026): from where the folder is on a Mac,
+   * from what the system says on an iPhone or iPad ('unknown' where it does not say), 'none' for a folder in none of
+   * them. Undefined where nothing can be learned (a browser is never told where a folder is).
+   */
+  service?: StorageService | 'none' | 'unknown';
 }
+export type StorageService = 'iCloud Drive' | 'Dropbox' | 'OneDrive' | 'Google Drive';
+/**
+ * The services whose iPhone and iPad apps do not let another app choose one of their folders (tested 9 Dec 2026: the
+ * Files window grays them out), so only a Mac can keep in step through a folder there.
+ */
+export const MAC_ONLY: readonly StorageService[] = ['OneDrive', 'Google Drive'];
+export const macOnly = (s: FolderStore | null | undefined): StorageService | undefined => (s?.service && (MAC_ONLY as readonly string[]).includes(s.service) ? s.service as StorageService : undefined);
 
 /** A folder held in memory: for the tests, and for the app's own checks of its rules. Faults can be set per file. */
 export class MemoryFolder implements FolderStore {

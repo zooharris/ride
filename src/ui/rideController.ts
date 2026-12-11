@@ -605,7 +605,9 @@ function beep(kind: 'count' | 'go') {
 function snapshot(a: ActiveRide): Recording {
   const e = a.engine;
   const breathing = e.samples.some((x) => x.ve != null) || undefined;
-  return { ...a.rec, samples: e.samples, laps: [...e.laps], events: e.events, timerSeconds: e.timer, distanceM: Math.round(e.distanceM), rampEndAt: e.rampEndAt, breathing, breathSensor: breathing ? a.rec.breathSensor : undefined };
+  // A ride on a simulated trainer or sensor is marked as one (11 Dec 2026): it is never saved to Apple Health.
+  const simulated = a.rec.simulated || getSensors().some((s) => s.simulated && s.status === 'connected') || undefined;
+  return { ...a.rec, samples: e.samples, laps: [...e.laps], events: e.events, timerSeconds: e.timer, distanceM: Math.round(e.distanceM), rampEndAt: e.rampEndAt, breathing, breathSensor: breathing ? a.rec.breathSensor : undefined, simulated };
 }
 
 

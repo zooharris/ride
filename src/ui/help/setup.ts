@@ -44,13 +44,13 @@ export async function checkSetup(now = Date.now()): Promise<SetupLine[]> {
   // 2. Intervals.icu.
   const c = await getSetting<IntervalsCredentials | null>('intervals', null);
   if (!c?.apiKey) {
-    out.push({ what: 'Intervals.icu', state: 'off', words: `Not connected. ${APP_SHORT_NAME} works without it; connected, it brings your history, sends sessions to your devices, and can keep your devices in step.`, go: { label: 'Settings', href: '#/settings' } });
+    out.push({ what: 'Intervals.icu', state: 'off', words: `Not connected. ${APP_SHORT_NAME} works without it; connected, it brings your history and sends sessions to your devices.`, go: { label: 'Connections', href: '#/settings/connections/intervals' } });
   } else {
     try {
       const a = await testConnection(c);
       out.push({ what: 'Intervals.icu', state: 'ok', words: `Connected${a.name ? ` as ${a.name}` : ''}, and it answered just now.` });
     } catch (e) {
-      out.push({ what: 'Intervals.icu', state: 'bad', words: `It did not answer as expected: ${(e as Error).message}`, help: 'fix-intervals', go: { label: 'Settings', href: '#/settings' } });
+      out.push({ what: 'Intervals.icu', state: 'bad', words: `It did not answer as expected: ${(e as Error).message}`, help: 'fix-intervals', go: { label: 'Intervals.icu', href: '#/settings/connections/intervals' } });
     }
     const sync = await db.sync.get('intervals');
     if (sync?.lastError && sync.lastErrorAt && (!sync.lastActivitySync || sync.lastErrorAt > sync.lastActivitySync)) {
@@ -66,11 +66,11 @@ export async function checkSetup(now = Date.now()): Promise<SetupLine[]> {
     const st = await getSetting<DeviceSyncState | null>('deviceSync', null);
     const failed = st?.error && (!st.last || st.error > st.last);
     out.push(standing === 'waiting'
-      ? { what: 'Your other devices', state: 'bad', words: `${APP_SHORT_NAME} found its saved copy from another device, and is waiting for you to choose: keep ${thisDevice()} in step, or keep it separate.`, help: 'guide-devices', go: { label: 'Choose in Settings', href: '#/settings' } }
+      ? { what: 'Your other devices', state: 'bad', words: `${APP_SHORT_NAME} found its saved copy from another device, and is waiting for you to choose: keep ${thisDevice()} in step, or keep it separate.`, help: 'guide-devices', go: { label: 'Choose in Connections', href: '#/settings/connections/folder' } }
       : standing === 'separate'
         ? { what: 'Your other devices', state: 'note', words: `${Device} is kept separate: it does not read or write your saved copy.`, help: 'guide-devices' }
         : st?.locked
-          ? { what: 'Your other devices', state: 'bad', words: `Your saved copy is encrypted and ${thisDevice()} has not been given the passphrase.`, help: 'fix-in-step', go: { label: 'Settings', href: '#/settings' } }
+          ? { what: 'Your other devices', state: 'bad', words: `Your saved copy is encrypted and ${thisDevice()} has not been given the passphrase.`, help: 'fix-in-step', go: { label: 'Your devices', href: '#/settings/connections/folder' } }
           : failed
             ? { what: 'Your other devices', state: 'bad', words: `The last attempt to keep in step failed: ${st!.error!.replace(/^\S+ /, '')}`, help: 'fix-in-step' }
             : st?.last
@@ -81,27 +81,27 @@ export async function checkSetup(now = Date.now()): Promise<SetupLine[]> {
   // 4. The last backup file.
   const lastBackup = await getSetting<string | null>('lastBackup', null);
   out.push(lastBackup
-    ? { what: 'Backup file', state: now - Date.parse(lastBackup) > 60 * 864e5 ? 'note' : 'ok', words: `The last backup file from ${thisDevice()} was made ${ageWords(lastBackup, now)}.`, go: { label: 'Back up in Settings', href: '#/settings' } }
-    : { what: 'Backup file', state: 'note', words: `No backup file has been made from ${thisDevice()}.`, help: 'guide-devices', go: { label: 'Back up in Settings', href: '#/settings' } });
+    ? { what: 'Backup file', state: now - Date.parse(lastBackup) > 60 * 864e5 ? 'note' : 'ok', words: `The last backup file from ${thisDevice()} was made ${ageWords(lastBackup, now)}.`, go: { label: 'Back up in Settings', href: '#/settings?open=backup' } }
+    : { what: 'Backup file', state: 'note', words: `No backup file has been made from ${thisDevice()}.`, help: 'guide-devices', go: { label: 'Back up in Settings', href: '#/settings?open=backup' } });
 
   // 5. Garmin, with a personal key (the installed apps only).
   if (inApp()) {
     const unreadable = await appKey.unreadable();
     const key = unreadable ? null : await appKey.read().catch(() => null);
     out.push(unreadable
-      ? { what: 'Garmin personal key', state: 'bad', words: `A key is kept, but this copy of ${APP_SHORT_NAME} cannot read it. Enter the key once more, or make a new one in Garmin Connect.`, help: 'fix-garmin-key', go: { label: 'The key page', href: '#/garmin-key' } }
+      ? { what: 'Garmin personal key', state: 'bad', words: `A key is kept, but this copy of ${APP_SHORT_NAME} cannot read it. Enter the key once more, or make a new one in Garmin Connect.`, help: 'fix-garmin-key', go: { label: 'The key page', href: '#/settings/connections/garmin' } }
       : !key
-        ? { what: 'Garmin personal key', state: 'off', words: 'None saved. It is only needed to bring activities straight from Garmin.', go: { label: 'The key page', href: '#/garmin-key' } }
+        ? { what: 'Garmin personal key', state: 'off', words: 'None saved. It is only needed to bring activities straight from Garmin.', go: { label: 'The key page', href: '#/settings/connections/garmin' } }
         : key.expires && Date.parse(key.expires) < now
-          ? { what: 'Garmin personal key', state: 'bad', words: `The saved key ran out on ${new Date(key.expires).toLocaleDateString()}. Make a new one in Garmin Connect.`, help: 'fix-garmin-key', go: { label: 'The key page', href: '#/garmin-key' } }
-          : { what: 'Garmin personal key', state: 'ok', words: `A key is saved on ${thisDevice()}${key.expires ? `, good until ${new Date(key.expires).toLocaleDateString()}` : ''}. The key page has a test that asks Garmin with it.`, go: { label: 'The key page', href: '#/garmin-key' } });
+          ? { what: 'Garmin personal key', state: 'bad', words: `The saved key ran out on ${new Date(key.expires).toLocaleDateString()}. Make a new one in Garmin Connect.`, help: 'fix-garmin-key', go: { label: 'The key page', href: '#/settings/connections/garmin' } }
+          : { what: 'Garmin personal key', state: 'ok', words: `A key is saved on ${thisDevice()}${key.expires ? `, good until ${new Date(key.expires).toLocaleDateString()}` : ''}. The key page has a test that asks Garmin with it.`, go: { label: 'The key page', href: '#/settings/connections/garmin' } });
   }
 
   // 6. The coach's AI key.
   const aiKey = await getSetting<string>(KEY_SETTING, '');
   const provider = await getSetting<string>(PROVIDER_SETTING, 'anthropic');
   out.push(aiKey
-    ? { what: 'Coach', state: 'ok', words: `A key for ${PROVIDERS[provider] ?? provider} is saved on ${thisDevice()}. Test, in Settings under Coach, asks the provider one short question to prove it.`, help: 'fix-ai-key', go: { label: 'Settings', href: '#/settings' } }
+    ? { what: 'Coach', state: 'ok', words: `A key for ${PROVIDERS[provider] ?? provider} is saved on ${thisDevice()}. Test, in Connections under Your coach, asks the provider one short question to prove it.`, help: 'fix-ai-key', go: { label: 'Your coach', href: '#/settings/connections/coach' } }
     : { what: 'Coach', state: 'off', words: `No AI key saved. The coach's written view and answers need one; everything else works without.`, help: 'coach' });
 
   // 7. Bluetooth, for the ride player.

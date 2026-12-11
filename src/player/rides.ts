@@ -151,6 +151,8 @@ export async function uploadRide(id: string): Promise<UploadResult> {
       if (w) await matchByHand((await db.planned.get(entry.p.id)) ?? entry.p, w, local);
       if (r.rpe) await db.planned.update(entry.p.id, { rpe: r.rpe });
     } else if (r.rpe) await saveActivityEffort(local, r.rpe);
+    // Saved to Apple Health once, when the rider has turned that on (11 Dec 2026); the ride is kept here either way.
+    void import('../health').then((m) => m.saveSession(id)).catch(() => undefined);
   }
   const day = r.date === today() ? "today's" : `${new Date(r.date + 'T12:00').toLocaleDateString(undefined, { weekday: 'long' })}'s`;
   const text = tiny ? `Saved. ${UNDER_FIVE}${r.workoutId ? ' The session is still on your calendar.' : ''}`

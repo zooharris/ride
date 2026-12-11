@@ -3,6 +3,7 @@
  * test results, notes, readiness) and builds the evidence. The AI call and the
  * periodic check live here too (Parts B and C).
  */
+import { coachView } from '../coach/gate';
 import { addDays } from '../engine/load';
 import { coachConfig, coachKey } from './coachConfig';
 import { useEffect, useState } from 'preact/hooks';
@@ -63,7 +64,10 @@ export async function loadEvidence(data: AppData): Promise<ThresholdEvidence | u
   const [allCurves, tests] = await Promise.all([db.powerCurves.toArray(), loadTests(data)]);
   // A recording left out of training load (a Garmin twin awaiting the rider's choice) is not a ride of its own.
   const left = new Set(data.edits.filter((e) => e.excluded).map((e) => e.id));
-  const curves = allCurves.filter((c) => !left.has(c.id));
+  // Only the rides given: a ride left out of them (by the coach's gate) brings no curve either.
+  const given = new Set(data.ridesAll.map((r) => r.id));
+  const health = new Set((await db.rides.filter((r) => !!r.health).primaryKeys()) as string[]);
+  const curves = allCurves.filter((c) => !left.has(c.id) && !(health.has(c.id) && !given.has(c.id)));
   const fit = fitnessOn(fitnessFromRides(data.rides), t);
   const band = readinessToday(data.wellness, fit, t, data.rides).band;
   return gatherEvidence({ profile: data.profile, rides: data.rides, curves, tests, notes: data.dayNotes, readinessBand: BAND_WORDS[band], today: t });
@@ -93,7 +97,8 @@ export async function setAdviceChoice(mode: ThresholdMode, choice: StoredAdvice[
 export async function askCoachThreshold(data: AppData, mode: ThresholdMode): Promise<StoredAdvice> {
   const key = await coachConfig();
   if (!key) throw new Error('Add an API key for the coach in Settings first.');
-  const ev = await loadEvidence(data);
+  // The coach's gate for Apple Health (coach/gate): the evidence is gathered from what the coach may have.
+  const ev = await loadEvidence(await coachView(data));
   if (!ev || !data.profile) throw new Error('No profile on this device yet.');
   const best = (s: number) => ev.bests.find((b) => b.seconds === s)?.watts;
   const advice = await askThreshold(key, data.profile, ev.today, ev.lines, mode, { best20: best(1200), best60: best(3600), maxHr: data.profile.maxHr, test: ev.tests.find((t) => t.ftpEstimate && t.date >= addDays(ev.today, -56))?.ftpEstimate });

@@ -9,6 +9,7 @@ import { garminKeyChanged, loadGarminState, setGarminOn, watchGarmin, type Garmi
 import { fetchGarmin } from '../../sync/garminAuto';
 import { APP_SHORT_NAME } from '../../appName';
 import { ask } from '../ask';
+import { Card, Crumbs, HUB, Pill, Step, Ticks } from '../connect/parts';
 
 /**
  * Test a Garmin personal key (22 Nov 2026, Stage 0). Garmin shows a key once, when it is made, so the page keeps it
@@ -64,7 +65,7 @@ export function GarminKey() {
     else window.prompt(`Copy the ${what.toLowerCase()}:`, text);
   };
   const forget = async () => {
-    if (!await ask('Forget the Garmin key on this device?\n\nIt is removed from this app. Garmin will not show it again: unless you have it somewhere else, you would have to make a new one in Garmin Connect.')) return;
+    if (!await ask('Disconnect Garmin on this device?\n\nThe key is removed from this app; everything already fetched stays. Garmin will not show it again: unless you have it somewhere else, you would have to make a new one in Garmin Connect.')) return;
     if (app) { await appKey.forget(); await setGarminOn(false); await garminKeyChanged(); }
     await db.settings.delete(GARMIN_KEY_SETTING);
     setSaved(null); setShown(false); setSteps([]);
@@ -76,52 +77,61 @@ export function GarminKey() {
     finally { setRunning(false); }
   };
 
+  const [g, setG] = useState<GarminState | null>(null);
+  useEffect(() => { if (!app) return; void loadGarminState(); return watchGarmin(setG); }, []);
   const masked = (k: string) => (k.length > 8 ? `${k.slice(0, 4)}${'•'.repeat(Math.min(24, k.length - 8))}${k.slice(-4)}` : '•'.repeat(k.length));
 
+  const fetched = g?.last;
   return (
-    <div>
-      <PageHead help="fix-garmin-key" back={{ label: 'Settings', href: '#/settings' }} title="Garmin, with your personal key" />
-      <p class="prose" style="margin-top:0">Garmin now lets anyone make a free personal key in Garmin Connect, which reads your own activities and health data (it can't send workouts to a device). {app
-        ? <>With it, and your say-so below, this app brings your activities and daily wellness straight from Garmin.</>
-        : <>In the {APP_SHORT_NAME} app (for the Mac, iPhone and iPad), the app can bring your activities and daily wellness straight from Garmin with it. A browser can't: Garmin does not answer one.</>}</p>
-      {!app && <div class="panel" style="margin-bottom:14px"><p class="small" style="margin:0"><b>Garmin does not answer a browser.</b> <span class="muted">The test below will stop at its first step here. {APP_SHORT_NAME} for the Mac holds the same pages in an app you download, and Garmin answers it.</span> <a href={MAC_DOWNLOAD} target="_blank" rel="noopener">Download {APP_SHORT_NAME} for the Mac</a></p></div>}
-      {app && lost && !saved && <div class="panel" style="margin-bottom:14px"><p class="small" style="margin:0"><b>Please paste your key once more.</b> <span class="muted">An earlier copy of this app saved a key that this copy can't read: the app is now signed by its maker, and {thisDevice()}'s password store treats it as a new app. Paste your key below; this is needed only once. If you don't have the key saved anywhere, make a new one in Garmin Connect (Settings, Personal API Key) and paste that.</span></p></div>}
-      {app && !canSeal && <div class="panel" style="margin-bottom:14px"><p class="small" style="margin:0"><b>The password store on {thisDevice()} isn't available to the app,</b> <span class="muted">so a key can't be kept here.</span></p></div>}
-
-      <section class="section">
-        <h2>Your key</h2>
-        {saved === undefined ? null : saved ? (
-          <div class="panel">
-            <p class="small muted" style="margin:0 0 8px">Saved on this device on {fmtDate(saved.savedAt.slice(0, 10), { month: 'long', day: 'numeric', year: 'numeric' })}{saved.expires ? `; you noted it expires on ${fmtDate(saved.expires, { month: 'long', day: 'numeric', year: 'numeric' })}` : ''}.</p>
-            <div class="garmin-key num" aria-label="Your Garmin personal key">{shown ? saved.key : masked(saved.key)}</div>
-            <div class="row wrap" style="gap:8px;margin-top:10px">
-              <button class="btn sm" onClick={() => setShown(!shown)}>{shown ? 'Hide' : 'Show'}</button>
-              <button class="btn primary sm" onClick={() => copy(saved.key, 'Key')}>Copy the key</button>
-              <button class="btn danger sm" onClick={forget}>Forget</button>
-            </div>
-            {app
-              ? <p class="faint small" style="margin:10px 0 0">Kept by the app, sealed by the password store on {thisDevice()}. It is not in the app's data, in a backup or in the note your other devices share, and it is sent nowhere but Garmin. It's also worth keeping in your password manager: a backup restored on another device won't bring it.</p>
-              : <p class="faint small" style="margin:10px 0 0">Kept only in this app on this device, and in Back up everything (as your Intervals.icu key is). It never goes in the note your other devices share, and it is sent nowhere but Garmin. It's also worth keeping in your password manager, in case this browser's data is ever cleared.</p>}
-          </div>
-        ) : (
-          <div class="panel"><div class="form">
-            <p class="small muted" style="margin:0">In Garmin Connect on the web: Settings, then Personal API Key, then Create Key. Garmin shows the key only once: paste it here straight away and save it. You can show and copy it here again whenever you need it.</p>
-            <div class="field"><label>Garmin personal key</label><input aria-label="Garmin personal key" type="password" autocomplete="off" spellcheck={false} value={typed} onInput={(e) => setTyped((e.target as HTMLInputElement).value)} placeholder="Paste the key" /></div>
-            <div class="field"><label>Expires on (optional, as you chose when making it)</label><input aria-label="Expires on" type="date" value={expires} onInput={(e) => setExpires((e.target as HTMLInputElement).value)} /></div>
-            <div class="row"><button class="btn primary" disabled={!typed.trim() || (app && !canSeal)} onClick={save}>Save on this device</button></div>
-          </div></div>
-        )}
+    <div class="cx">
+      <PageHead help="fix-garmin-key" back={{ label: 'Connections', href: HUB }} title="Garmin" />
+      <Crumbs parts={[{ label: 'Settings', href: '#/settings' }, { label: 'Connections', href: HUB }, { label: 'Garmin' }]} />
+      <p class="cx-lead">Antogo fetches your rides and your sleep and recovery readings straight from Garmin, using a personal key that only you hold. {app ? (saved && g?.on ? <Pill kind="on">Connected</Pill> : saved ? <Pill kind="acc">Key saved</Pill> : <Pill>Not connected</Pill>) : null}</p>
+      {!app && <div class="cx-note"><span class="cx-ib" aria-hidden="true">i</span><span><b>Garmin does not answer a web browser.</b> In the {APP_SHORT_NAME} app for the Mac, iPhone or iPad, Antogo can bring your activities and daily readings straight from Garmin with your key. Here, the key can be kept so you can copy it again. <a href={MAC_DOWNLOAD} target="_blank" rel="noopener">Download {APP_SHORT_NAME} for the Mac</a></span></div>}
+      {app && lost && !saved && <div class="cx-note"><span class="cx-ib" aria-hidden="true">i</span><span><b>Please paste your key once more.</b> An earlier copy of this app saved a key that this copy can't read: the app is now signed by its maker, and {thisDevice()}'s password store treats it as a new app. Paste your key below; this is needed only once. If you don't have the key saved anywhere, make a new one in Garmin Connect (Settings, Personal API Key) and paste that.</span></div>}
+      {app && !canSeal && <div class="cx-note"><span class="cx-ib" aria-hidden="true">i</span><span><b>The password store on {thisDevice()} isn't available to the app,</b> so a key can't be kept here.</span></div>}
+      <div class="cx-two">
+        <Card title="What this brings in"><Ticks items={['Every ride and activity, with its full recording', 'Sleep, HRV, resting heart rate and breathing rate', 'Your history, as far back as Garmin holds it']} /></Card>
+        <Card title="How it works"><Ticks items={['Your device asks Garmin directly. Nothing passes through Antogo, the company.', app ? `The key is kept in ${thisDevice()}'s password store, never in your folder or a backup.` : 'The key is kept in this browser, and in Back up everything; never in your folder.', 'What it fetches reaches your other devices through your folder.']} /></Card>
+      </div>
+      <section class="cx-card" style="padding-bottom:6px">
+        <h2>Set up in three steps</h2>
+        <Step n={1} title="Get your personal key from Garmin" done={!!saved}>
+          <p>Garmin gives every account holder a key for their own data. In Garmin Connect on the web: Settings, then Personal API Key, then Create Key. It takes about two minutes, and Garmin shows the key only once.</p>
+          <div><a class="btn sm" href="https://connect.garmin.com/" target="_blank" rel="noopener">Open Garmin Connect</a></div>
+        </Step>
+        <Step n={2} title="Paste the key here" done={!!saved}>
+          {saved === undefined ? null : saved ? (
+            <>
+              <p>Saved on {fmtDate(saved.savedAt.slice(0, 10), { month: 'long', day: 'numeric', year: 'numeric' })}{saved.expires ? `; you noted it expires on ${fmtDate(saved.expires, { month: 'long', day: 'numeric', year: 'numeric' })}` : ''}. You can show or copy it again here.</p>
+              <div class="garmin-key num" aria-label="Your Garmin personal key">{shown ? saved.key : masked(saved.key)}</div>
+              <div class="row wrap" style="gap:8px">
+                <button class="btn sm" onClick={() => setShown(!shown)}>{shown ? 'Hide' : 'Show'}</button>
+                <button class="btn sm" onClick={() => copy(saved.key, 'Key')}>Copy</button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p>Antogo keeps it so you can show or copy it again later.</p>
+              <div class="field"><label for="gk-key">Garmin personal key</label><input id="gk-key" aria-label="Garmin personal key" type="password" autocomplete="off" spellcheck={false} value={typed} onInput={(e) => setTyped((e.target as HTMLInputElement).value)} placeholder="Paste the key" /></div>
+              <div class="field"><label for="gk-exp">Expires on (optional, as you chose when making it)</label><input id="gk-exp" aria-label="Expires on" type="date" value={expires} onInput={(e) => setExpires((e.target as HTMLInputElement).value)} /></div>
+              <div class="row"><button class="btn primary sm" disabled={!typed.trim() || (app && !canSeal)} onClick={save}>Save on this device</button></div>
+            </>
+          )}
+        </Step>
+        <Step n={3} title="Fetch your history" done={!!(app && g?.on && fetched)} last>
+          {app ? (saved ? <GarminSource /> : <p>Once the key is saved, Antogo fetches your history from Garmin, then only what is new.</p>)
+            : <p>In the {APP_SHORT_NAME} app for the Mac, iPhone or iPad. A browser cannot: Garmin does not answer one.</p>}
+        </Step>
       </section>
 
-      {app && saved && <GarminSource />}
-
       {saved && (
-        <section class="section">
-          <h2>The test</h2>
-          <p class="faint small" style="margin:4px 0 10px">A check of what the key reads. A few dozen requests to Garmin, reading only. It lists your activities (up to 6,000), opens the newest one's original file, and reads a week of HRV, sleep and daily numbers, then the same week in earlier years.</p>
-          <button class="btn primary" disabled={running} onClick={run}>{running ? 'Testing…' : steps.length ? 'Run the test again' : 'Run the test'}</button>
+        <section class="cx-card">
+          <h2>Check what the key reads</h2>
+          <p>A check of what the key reads. A few dozen requests to Garmin, reading only. It lists your activities (up to 6,000), opens the newest one's original file, and reads a week of HRV, sleep and daily numbers, then the same week in earlier years.</p>
+          <div><button class="btn sm" disabled={running} onClick={run}>{running ? 'Testing…' : steps.length ? 'Run the check again' : 'Run the check'}</button></div>
           {steps.length > 0 && (
-            <div class="panel" style="margin-top:12px"><div class="stack" style="gap:10px">
+            <div class="panel"><div class="stack" style="gap:10px">
               {steps.map((s) => (
                 <div key={s.name} class="row" style="gap:10px;align-items:flex-start">
                   <span class="dot" style={`margin-top:7px;width:8px;height:8px;border-radius:50%;flex:0 0 8px;background:${s.ok ? 'var(--good)' : 'var(--bad)'}`} />
@@ -131,11 +141,13 @@ export function GarminKey() {
               {running && <p class="small muted" style="margin:0">Still testing…</p>}
             </div>
             {!running && <button class="btn sm" style="margin-top:12px" onClick={() => copy(resultsText(steps, new Date(), app ? 'from the Mac app' : 'from a browser'), 'Results')}>Copy the results</button>}
-            {!running && <p class="faint small" style="margin:6px 0 0">The results never include your key. Paste them into a message to Claude.</p>}
+            {!running && <p class="faint small" style="margin:6px 0 0">The results never include your key.</p>}
             </div>
           )}
         </section>
       )}
+
+      {saved && <div class="cx-off"><span><b>Disconnecting</b> removes the key from {thisDevice()}. Everything already fetched stays in Antogo.</span><button class="btn sm danger" onClick={forget}>Disconnect Garmin</button></div>}
     </div>
   );
 }
@@ -157,12 +169,10 @@ function GarminSource() {
     : g.phase === 'wellness' ? 'Reading your daily wellness…' : '';
   const any = g.added + g.already + g.noFile + g.unread + g.days > 0;
   return (
-    <section class="section">
-      <h2>Bring from Garmin</h2>
-      <div class="panel">
+    <div class="garmin-source">
         {!g.on ? (
           <>
-            <p class="small muted" style="margin:0 0 10px">The app reads Garmin's list of your activities and fetches the original file of each one that isn't here yet, one at a time in the background, then your daily wellness (HRV, sleep, resting heart rate, steps and the like). An activity already here is never added twice, and what the app already holds for a day is never replaced. Nothing is written to Garmin. The first time it goes back through everything Garmin has; after that it asks only for what is new, a little after the app opens and every few hours.</p>
+            <p class="small muted" style="margin:0 0 10px">The app reads Garmin's list of your activities and fetches the original file of each one that isn't here yet, one at a time in the background, then your daily wellness (HRV, sleep, resting heart rate, steps and the like). An activity already here is never added twice, and Garmin's own readings are used over copies that passed through another service (see Sources). Nothing is written to Garmin. The first time it goes back through everything Garmin has; after that it asks only for what is new, a little after the app opens and every few hours.</p>
             <button class="btn primary" onClick={on}>Bring my activities and wellness from Garmin</button>
             {any && <p class="faint small" style="margin:10px 0 0">Turned off. Brought in so far: {n(g.added, 'activity', 'activities')} added, {n(g.days, 'day', 'days')} of wellness filled in.</p>}
           </>
@@ -177,10 +187,9 @@ function GarminSource() {
               <button class="btn primary sm" disabled={g.running} onClick={() => { void fetchGarmin(); }}>{g.running ? 'Fetching…' : 'Fetch from Garmin now'}</button>
               <button class="btn sm" onClick={off}>Stop bringing from Garmin</button>
             </div>
-            <p class="faint small" style="margin:10px 0 0">An activity already here is never added twice; one that was here without its original file gains it. What the app already holds for a day of wellness is never replaced. Everything brought in is kept in the app and is in Back up everything. Nothing is written to Garmin.</p>
+            <p class="faint small" style="margin:10px 0 0">An activity already here is never added twice; one that was here without its original file gains it. For your daily readings, Garmin's own copy is used over one that passed through another service, unless you choose otherwise in Sources. Everything brought in is kept in the app and is in Back up everything. Nothing is written to Garmin.</p>
           </>
         )}
-      </div>
-    </section>
+    </div>
   );
 }

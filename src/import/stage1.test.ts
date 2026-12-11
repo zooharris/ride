@@ -192,7 +192,7 @@ describe('bringing files in', () => {
 });
 
 describe('a whole-account export, wellness included', () => {
-  it('reads the activities inside its own archives and the days of wellness, filling only what is missing', async () => {
+  it('reads the activities inside its own archives and the days of wellness, each kept as the file\'s own reading', async () => {
     await db.wellness.put({ date: '2026-11-15', hrv: 70 } as Wellness);
     const inner = zip([['8_ACTIVITY.fit', garminFit()]]);
     const sleep = new TextEncoder().encode(JSON.stringify([{ calendarDate: '2026-11-15', deepSleepSeconds: 5000, lightSleepSeconds: 15000, remSleepSeconds: 6000, sleepScores: { overallScore: 81 }, averageRespiration: 14 }]));
@@ -210,7 +210,9 @@ describe('a whole-account export, wellness included', () => {
     expect(r.added).toBe(1);
     expect(r.wellnessDays).toBe(2);
     const d15 = (await db.wellness.get('2026-11-15'))!;
-    expect(d15.hrv).toBe(70);                                   // what was here stays
+    // Sources (11 Dec 2026): the file's HRV is used over one whose source was not recorded, which is kept apart.
+    expect(d15.hrv).toBe(55);
+    expect((await db.readings.get('2026-11-15|unrecorded'))?.values).toEqual({ hrv: 70 });
     expect(d15.sleepSeconds).toBe(26000); expect(d15.sleepScore).toBe(81); expect(d15.restingHr).toBe(48); expect(d15.steps).toBe(9000); expect(d15.respiration).toBe(14);
     expect((await db.wellness.get('2026-11-16'))?.restingHr).toBe(49);
     expect(r.notRead.some((n) => n.includes('unknownMetrics'))).toBe(true);

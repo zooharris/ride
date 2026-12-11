@@ -1,3 +1,4 @@
+import { coachSharesHealth, forCoach } from '../../coach/gate';
 import { goBack } from '../router';
 import { appKind, inApp, thisDevice } from '../../shell';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
@@ -108,7 +109,7 @@ export function Player({ data, parts }: { data: AppData; parts: string[] }) {
   if (!workout || workout.kind !== 'ride') {
     return <Frame><div class="pl-empty"><Empty title="That ride isn't here" action={<button class="btn" onClick={back}>Back</button>}>It may have been removed from your calendar or your workouts on another device.</Empty></div></Frame>;
   }
-  return <Frame fit bare={phoneScreen() || pad}><PreRide workout={workout} planned={planned} profile={profile} sim={sim} bt={bt} mine={data.mine} history={rideHistory(data, workout)} /></Frame>;
+  return <Frame fit bare={phoneScreen() || pad}><PreRide workout={workout} planned={planned} profile={profile} sim={sim} bt={bt} mine={data.mine} history={rideHistory(data, workout)} historyNoHealth={rideHistory(forCoach(data, false), workout)} /></Frame>;
 }
 
 function Frame({ children, fit, bare }: { children: ComponentChildren; fit?: boolean; bare?: boolean }) {
@@ -162,7 +163,7 @@ function rideHistory(data: AppData, w: Workout): string[] {
   return lines;
 }
 
-function PreRide({ workout: given, planned, profile, sim, bt, mine, history }: { workout: Workout; planned?: PlannedWorkout; profile: Profile; sim: boolean; bt: boolean; mine: Workout[]; history: string[] }) {
+function PreRide({ workout: given, planned, profile, sim, bt, mine, history, historyNoHealth }: { workout: Workout; planned?: PlannedWorkout; profile: Profile; sim: boolean; bt: boolean; mine: Workout[]; history: string[]; historyNoHealth: string[] }) {
   // The ride's cues are made ready here, before it starts (12 Nov 2026, B5 and B6): the next lessons in turn, and
   // with an AI connected (and the setting on) the cues reworded for this rider. Start never waits for the AI: after
   // ten seconds, or on any error, or if Start is pressed first, the ride has its written cues.
@@ -178,7 +179,8 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history }: {
       if (!(await getSetting<boolean>(PREF.aiCues, DEFAULT_PREFS.aiCues))) return;
       const cfg = await coachConfig();
       if (!cfg || !alive) return;
-      const r = await aiCues(cfg, l.workout, history);
+      // The coach's gate for Apple Health (coach/gate): activities from it go to the coach only with the rider's yes.
+      const r = await aiCues(cfg, l.workout, (await coachSharesHealth()) ? history : historyNoHealth);
       if (alive && r && !started.current) setPrepared({ workout: r.workout, by: 'ai', used: l.used, from });
     })();
     return () => { alive = false; };

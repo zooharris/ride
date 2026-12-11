@@ -11,6 +11,27 @@ function inside(root, rel) {
   if (full !== root && !full.startsWith(root + path.sep)) throw new Error('Outside the chosen folder.');
   return full;
 }
+/**
+ * Which storage service a folder on this Mac is in, from where it is (10 Dec 2026), never from the folder's own name:
+ * each service keeps its folders in a place of its own. iCloud Drive: ~/Library/Mobile Documents/com~apple~CloudDocs.
+ * Dropbox, OneDrive and Google Drive on a current Mac: ~/Library/CloudStorage/<service>-<account>. Before that, each
+ * had a folder of its own in the home folder (~/Dropbox, "~/Dropbox (Team)", ~/OneDrive, "~/OneDrive - Company",
+ * "~/Google Drive"), and Google Drive's own drive under /Volumes. 'none' for a folder in none of these.
+ */
+function serviceOf(r) {
+  const segs = String(r).split(path.sep).filter(Boolean);
+  if (/\/Library\/Mobile Documents\/com~apple~CloudDocs(\/|$)/.test(`/${segs.join('/')}`)) return 'iCloud Drive';
+  const byName = (n) => (/^Dropbox(\b|-|$)/i.test(n) ? 'Dropbox' : /^OneDrive(\b|-|$)/i.test(n) ? 'OneDrive' : /^(GoogleDrive|Google Drive)(\b|-|$)/i.test(n) ? 'Google Drive' : null);
+  // ~/Library/CloudStorage/<service>-<account>/…
+  const cs = segs.findIndex((x, i) => x === 'CloudStorage' && segs[i - 1] === 'Library');
+  if (cs > 0 && segs[cs + 1]) return byName(segs[cs + 1]) ?? 'none';
+  // /Users/<name>/<the service's own folder>/…
+  if (segs[0] === 'Users' && segs.length >= 3) { const s = byName(segs[2]); if (s) return s; }
+  // Google Drive's own drive: /Volumes/GoogleDrive/…
+  if (segs[0] === 'Volumes' && segs[1] && /^GoogleDrive/i.test(segs[1])) return 'Google Drive';
+  return 'none';
+}
+
 /** iCloud Drive lists a file it has taken off this Mac as ".name.icloud": the name it stands for. */
 const standsFor = (name) => { const m = /^\.(.+)\.icloud$/.exec(name); return m ? m[1] : null; };
 
@@ -22,19 +43,20 @@ function createFolder({ fs, keptFile, choose, download }) {
     try { if (!fs.statSync(r).isDirectory()) throw new Error(); } catch { const e = new Error('The folder cannot be found. It may have been moved or renamed, or its storage app may be signed out.'); e.kind = 'unreachable'; throw e; }
     return r;
   };
-  const label = (r) => {
+  // The folder as the pages are told of it: its name, with the service it is in, and that service on its own.
+  const about = (r) => {
     const parts = r.split(path.sep);
-    const where = r.includes('com~apple~CloudDocs') ? 'iCloud Drive' : /Dropbox/i.test(r) ? 'Dropbox' : /OneDrive/i.test(r) ? 'OneDrive' : /GoogleDrive|Google Drive/i.test(r) ? 'Google Drive' : null;
-    return where ? `${parts[parts.length - 1]}, in ${where}` : parts[parts.length - 1];
+    const service = serviceOf(r);
+    return { label: service === 'none' ? parts[parts.length - 1] : `${parts[parts.length - 1]}, in ${service}`, service };
   };
   return {
     async choose() {
       const picked = await choose();
       if (!picked) return null;
       fs.writeFileSync(keptFile, JSON.stringify({ root: picked, at: new Date().toISOString() }), { mode: 0o600 });
-      return { label: label(picked) };
+      return about(picked);
     },
-    held() { const r = kept(); return r ? { label: label(r) } : null; },
+    held() { const r = kept(); return r ? about(r) : null; },
     forget() { try { fs.unlinkSync(keptFile); } catch { /* none kept */ } return true; },
     list(dir) {
       const full = inside(root(), dir || '.');
@@ -100,4 +122,4 @@ function createFolder({ fs, keptFile, choose, download }) {
   };
 }
 
-module.exports = { createFolder, inside, standsFor };
+module.exports = { createFolder, inside, standsFor, serviceOf };

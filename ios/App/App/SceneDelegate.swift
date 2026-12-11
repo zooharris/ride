@@ -3,6 +3,8 @@ import Capacitor
 import Security
 import CoreBluetooth
 import UniformTypeIdentifiers
+import HealthKit
+import CoreLocation
 
 /*
  Antogo for iPhone and iPad (24 Nov 2026). Every page is packed inside the app (App/public, copied from the same pages
@@ -21,6 +23,9 @@ import UniformTypeIdentifiers
  - keepAwake: keeps the screen on during a ride, and lets it dim again afterwards.
  - folder… : the folder the rider chose to keep their devices in step (2 Dec 2026): chosen in Apple's own Files
    window, held from then on, and listed, read and written only inside it. The pages never name a place outside it.
+ - health… : Apple Health (11 Dec 2026): reading what the rider allows, and saving sessions ridden in the player, each
+   only once the rider turns it on in the pages; Apple's prompts appear only from healthAllowRead and healthAllowSave
+   (AntogoHealth, below). Read data goes to the pages, which keep it on the device.
  - tour / turn: the same test build's tour of the phone's ride screens, and the screen turned for it.
  - selfTest / report: only in the test build the publishing machine runs in Apple's simulator (never in the app riders
    get): whether a self-test was asked for, and where its result is written.
@@ -93,11 +98,18 @@ public class AntogoNativePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "folderWrite", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "folderReadBytes", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "folderWriteBytes", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "deviceIs", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "selfTest", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "report", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "tour", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "turn", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "taken", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "healthState", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "healthAllowRead", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "healthRead", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "healthWorkout", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "healthAllowSave", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "healthSave", returnType: CAPPluginReturnPromise),
     ]
 
     // MARK: the services a rider connects, and nothing else
@@ -265,6 +277,16 @@ public class AntogoNativePlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func btKeep(_ call: CAPPluginCall) { onMain { self.bluetooth.keep(call) } }
     @objc func btTake(_ call: CAPPluginCall) { onMain { self.bluetooth.take(call) } }
 
+    /// What this device is, as the system says (10 Dec 2026): an iPad's pages are told it is a Mac, so the pages ask here.
+    /// "Mac" for this app run on a Mac.
+    @objc func deviceIs(_ call: CAPPluginCall) {
+        onMain {
+            var kind = UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
+            if ProcessInfo.processInfo.isiOSAppOnMac { kind = "Mac" }
+            call.resolve(["kind": kind])
+        }
+    }
+
     @objc func keepAwake(_ call: CAPPluginCall) {
         let on = call.getBool("on") ?? false
         onMain {
@@ -272,6 +294,22 @@ public class AntogoNativePlugin: CAPPlugin, CAPBridgedPlugin {
             call.resolve()
         }
     }
+
+    // MARK: Apple Health (11 Dec 2026). Apple's prompts only from the two "allow" calls, which the pages make only when
+    // the rider turns a switch on.
+
+    @objc func healthState(_ call: CAPPluginCall) { AntogoHealth.shared.state(call) }
+    @objc func healthAllowRead(_ call: CAPPluginCall) { onMain { AntogoHealth.shared.allowRead(call) } }
+    @objc func healthRead(_ call: CAPPluginCall) {
+        // A locked phone keeps Health closed; said so rather than read as "nothing there".
+        onMain {
+            let open = UIApplication.shared.isProtectedDataAvailable
+            AntogoHealth.shared.read(call, unlocked: open)
+        }
+    }
+    @objc func healthWorkout(_ call: CAPPluginCall) { AntogoHealth.shared.workout(call) }
+    @objc func healthAllowSave(_ call: CAPPluginCall) { onMain { AntogoHealth.shared.allowSave(call) } }
+    @objc func healthSave(_ call: CAPPluginCall) { AntogoHealth.shared.save(call) }
 
     // MARK: the folder that keeps the rider's devices in step
 
@@ -895,14 +933,23 @@ final class AntogoFolder: NSObject, UIDocumentPickerDelegate {
     private var asking: CAPPluginCall?
     private let queue = DispatchQueue(label: "antogo.folder", qos: .utility)
 
+    /// The storage service the folder is in, where the system makes it known (10 Dec 2026): iCloud Drive keeps its
+    /// folders under "Mobile Documents/com~apple~CloudDocs", and says an item there is in iCloud; another app's storage
+    /// is reached through Apple's Files window, whose path names that app only sometimes. "" where it cannot be told.
+    private static func service(_ url: URL) -> String {
+        let path = url.deletingLastPathComponent().path
+        if path.contains("com~apple~CloudDocs") || url.path.contains("/Mobile Documents/com~apple~CloudDocs") { return "iCloud Drive" }
+        if let values = try? url.resourceValues(forKeys: [.isUbiquitousItemKey]), values.isUbiquitousItem == true { return "iCloud Drive" }
+        if path.range(of: "dropbox", options: .caseInsensitive) != nil { return "Dropbox" }
+        if path.range(of: "onedrive", options: .caseInsensitive) != nil { return "OneDrive" }
+        if path.range(of: "googledrive", options: .caseInsensitive) != nil || path.range(of: "google drive", options: .caseInsensitive) != nil { return "Google Drive" }
+        return ""
+    }
+
     private static func label(_ url: URL) -> String {
         let name = url.lastPathComponent
-        let path = url.path
-        if path.contains("com~apple~CloudDocs") { return "\(name), in iCloud Drive" }
-        if path.range(of: "dropbox", options: .caseInsensitive) != nil { return "\(name), in Dropbox" }
-        if path.range(of: "onedrive", options: .caseInsensitive) != nil { return "\(name), in OneDrive" }
-        if path.range(of: "google", options: .caseInsensitive) != nil { return "\(name), in Google Drive" }
-        return name
+        let named = service(url)
+        return named.isEmpty ? name : "\(name), in \(named)"
     }
 
     private func fail(_ call: CAPPluginCall, _ error: Error) {
@@ -930,7 +977,7 @@ final class AntogoFolder: NSObject, UIDocumentPickerDelegate {
         do {
             let mark = try url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil)
             UserDefaults.standard.set(mark, forKey: self.kept)
-            call.resolve(["chosen": true, "label": AntogoFolder.label(url)])
+            call.resolve(["chosen": true, "label": AntogoFolder.label(url), "service": AntogoFolder.service(url)])
         } catch {
             call.reject("This device cannot keep hold of that folder: \(error.localizedDescription)", "unreachable")
         }
@@ -944,7 +991,7 @@ final class AntogoFolder: NSObject, UIDocumentPickerDelegate {
     func held(_ call: CAPPluginCall) {
         queue.async {
             guard UserDefaults.standard.data(forKey: self.kept) != nil else { call.resolve(["held": false]); return }
-            do { let url = try self.root(); call.resolve(["held": true, "label": AntogoFolder.label(url)]) }
+            do { let url = try self.root(); call.resolve(["held": true, "label": AntogoFolder.label(url), "service": AntogoFolder.service(url)]) }
             catch { self.fail(call, error) }
         }
     }
@@ -1086,5 +1133,371 @@ final class AntogoFolder: NSObject, UIDocumentPickerDelegate {
                 call.resolve()
             } catch { self.fail(call, error) }
         }
+    }
+}
+
+// MARK: - Apple Health (11 Dec 2026, the platform's brief sections 3 and 6)
+
+/// One session from Antogo's player, as the pages send it (src/health.ts, HealthSession). Times are ms since 1970.
+struct HealthSession: Decodable {
+    let id: String
+    let start: Double
+    let end: Double
+    let distanceM: Double
+    let energyKcal: Double?
+    /// [time, value]
+    let hr: [[Double]]
+    let power: [[Double]]
+    let cadence: [[Double]]
+    /// metres a second
+    let speed: [[Double]]
+    /// [from, to]
+    let pauses: [[Double]]
+    let recordedBy: String?
+}
+
+enum AntogoHealthError: LocalizedError {
+    case refused
+    var errorDescription: String? { return "Apple Health did not take the session." }
+}
+
+/*
+ Apple Health for Antogo. Reading: only what Antogo uses (workouts and their routes; heart rate; cycling power, cadence
+ and speed where a workout has them; sleep; resting heart rate; HRV; breathing rate; blood oxygen; weight), asked for
+ only when the rider turns reading on. Each day's readings are summed or averaged per app or device that wrote them,
+ and named by kind ("Apple Watch", "iPhone", "Health app" for a reading typed in), never by the name the rider gave a
+ device. Saving: a session ridden in Antogo's player, as an indoor cycling workout with its pauses, distance, energy,
+ heart rate, power, cadence and speed, carrying its id as Apple's external id and as "AntogoRideId", and
+ "AntogoRecordedBy" = "Antogo", as Antogo Cockpit marks its rides, so no app counts it twice. Written once: the pages
+ mark it, and this side also looks for a workout with the same id first. Modelled on Cockpit's RideHealth (9 Dec).
+ */
+final class AntogoHealth {
+    static let shared = AntogoHealth()
+    private let store = HKHealthStore()
+
+    private func q(_ id: HKQuantityTypeIdentifier) -> HKQuantityType? { return HKObjectType.quantityType(forIdentifier: id) }
+
+    /// Cycling power, cadence and speed exist from iOS 17.
+    private var cyclingTypes: [HKQuantityType] {
+        if #available(iOS 17.0, *) { return ([.cyclingPower, .cyclingCadence, .cyclingSpeed] as [HKQuantityTypeIdentifier]).compactMap { q($0) } }
+        return []
+    }
+    /// Everything Antogo may read. Nothing else is asked for.
+    private var readTypes: Set<HKObjectType> {
+        var t: Set<HKObjectType> = [HKObjectType.workoutType(), HKSeriesType.workoutRoute()]
+        for id in [HKQuantityTypeIdentifier.heartRate, .restingHeartRate, .heartRateVariabilitySDNN, .respiratoryRate, .oxygenSaturation, .bodyMass] {
+            if let x = q(id) { t.insert(x) }
+        }
+        if let sleep = HKObjectType.categoryType(forIdentifier: .sleepAnalysis) { t.insert(sleep) }
+        for x in cyclingTypes { t.insert(x) }
+        return t
+    }
+    /// Everything Antogo may write: what a session from the player holds.
+    private var writeTypes: Set<HKSampleType> {
+        var t: Set<HKSampleType> = [HKObjectType.workoutType()]
+        for id in [HKQuantityTypeIdentifier.heartRate, .activeEnergyBurned, .distanceCycling] { if let x = q(id) { t.insert(x) } }
+        for x in cyclingTypes { t.insert(x) }
+        return t
+    }
+
+    private func word(_ s: HKAuthorizationStatus) -> String {
+        switch s {
+        case .sharingAuthorized: return "allowed"
+        case .sharingDenied: return "denied"
+        default: return "notAsked"
+        }
+    }
+    private func allowed(_ t: HKObjectType) -> Bool { return store.authorizationStatus(for: t) == .sharingAuthorized }
+
+    /// How things stand, without showing any prompt. Apple never says whether reading was allowed; only whether it was asked.
+    func state(_ call: CAPPluginCall) {
+        guard HKHealthStore.isHealthDataAvailable() else { call.resolve(["available": false, "read": "notAsked", "save": "unavailable"]); return }
+        let save = word(store.authorizationStatus(for: HKObjectType.workoutType()))
+        store.getRequestStatusForAuthorization(toShare: [], read: readTypes) { status, _ in
+            call.resolve(["available": true, "read": status == .unnecessary ? "asked" : "notAsked", "save": save])
+        }
+    }
+
+    /// Apple's prompt for reading, if the rider has not been asked.
+    func allowRead(_ call: CAPPluginCall) {
+        guard HKHealthStore.isHealthDataAvailable() else { call.resolve(["asked": false, "available": false]); return }
+        store.requestAuthorization(toShare: nil, read: readTypes) { _, _ in call.resolve(["asked": true, "available": true]) }
+    }
+
+    /// Apple's prompt for writing, if the rider has not been asked; then whether workouts may be written.
+    func allowSave(_ call: CAPPluginCall) {
+        guard HKHealthStore.isHealthDataAvailable() else { call.resolve(["allowed": "unavailable"]); return }
+        store.requestAuthorization(toShare: writeTypes, read: nil) { _, _ in
+            DispatchQueue.main.async { call.resolve(["allowed": self.word(self.store.authorizationStatus(for: HKObjectType.workoutType()))]) }
+        }
+    }
+
+    // MARK: reading
+
+    private static let dayFormat: DateFormatter = {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = TimeZone.current
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
+    private static func day(_ d: Date) -> String { return dayFormat.string(from: d) }
+
+    /// The app or device that wrote a reading, by kind: never the name the rider gave the device.
+    static func writer(_ s: HKObject) -> String {
+        let rev = s.sourceRevision
+        let bundle = rev.source.bundleIdentifier
+        if let pt = rev.productType {
+            if pt.hasPrefix("Watch") { return "Apple Watch" }
+            if bundle.hasPrefix("com.apple.health") {
+                if pt.hasPrefix("iPhone") { return "iPhone" }
+                if pt.hasPrefix("iPad") { return "iPad" }
+            }
+        }
+        if let typed = s.metadata?[HKMetadataKeyWasUserEntered] as? Bool, typed { return "Health app" }
+        if bundle == "com.apple.Health" { return "Health app" }
+        let name = rev.source.name
+        return name.isEmpty ? "Health app" : String(name.prefix(40))
+    }
+
+    private func samples(_ type: HKSampleType, _ predicate: NSPredicate?, limit: Int = HKObjectQueryNoLimit) async -> (samples: [HKSample], error: Error?) {
+        return await withCheckedContinuation { (done: CheckedContinuation<(samples: [HKSample], error: Error?), Never>) in
+            let sort = NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: true)
+            let query = HKSampleQuery(sampleType: type, predicate: predicate, limit: limit, sortDescriptors: [sort]) { _, found, error in
+                done.resume(returning: (samples: found ?? [], error: error))
+            }
+            self.store.execute(query)
+        }
+    }
+
+    private static func isLocked(_ e: Error?) -> Bool {
+        guard let e = e as? HKError else { return false }
+        return e.code == .errorDatabaseInaccessible
+    }
+
+    /// The days from `from` to `to` (ms), each reading summed or averaged per day and writer, and the workouts among them.
+    func read(_ call: CAPPluginCall, unlocked: Bool) {
+        guard HKHealthStore.isHealthDataAvailable() else { call.resolve(["days": [], "workouts": []]); return }
+        let from = Date(timeIntervalSince1970: (call.getDouble("from") ?? 0) / 1000)
+        let to = Date(timeIntervalSince1970: (call.getDouble("to") ?? Date().timeIntervalSince1970 * 1000) / 1000)
+        if !unlocked { call.resolve(["locked": true, "days": [], "workouts": []]); return }
+        let range = HKQuery.predicateForSamples(withStart: from, end: to, options: [])
+        Task {
+            var locked = false
+            // [day|writer] -> field -> values
+            var acc: [String: [String: [Double]]] = [:]
+            func add(_ d: String, _ w: String, _ field: String, _ v: Double) {
+                let k = "\(d)|\(w)"
+                acc[k, default: [:]][field, default: []].append(v)
+            }
+            let bpm = HKUnit.count().unitDivided(by: .minute())
+            let quantities: [(HKQuantityTypeIdentifier, String, HKUnit, Double)] = [
+                (.restingHeartRate, "restingHr", bpm, 1),
+                (.heartRateVariabilitySDNN, "hrv", HKUnit.secondUnit(with: .milli), 1),
+                (.respiratoryRate, "respiration", bpm, 1),
+                (.oxygenSaturation, "spO2", HKUnit.percent(), 100),
+                (.bodyMass, "weightKg", HKUnit.gramUnit(with: .kilo), 1),
+            ]
+            for (id, field, unit, scale) in quantities {
+                guard let type = self.q(id) else { continue }
+                let r = await self.samples(type, range)
+                if AntogoHealth.isLocked(r.error) { locked = true }
+                for case let s as HKQuantitySample in r.samples {
+                    add(AntogoHealth.day(s.startDate), AntogoHealth.writer(s), field, s.quantity.doubleValue(for: unit) * scale)
+                }
+            }
+            // Sleep: the time asleep (any stage), on the morning it ended.
+            if let sleep = HKObjectType.categoryType(forIdentifier: .sleepAnalysis) {
+                let r = await self.samples(sleep, range)
+                if AntogoHealth.isLocked(r.error) { locked = true }
+                for case let s as HKCategorySample in r.samples where [1, 3, 4, 5].contains(s.value) {
+                    add(AntogoHealth.day(s.endDate), AntogoHealth.writer(s), "sleepSeconds", s.endDate.timeIntervalSince(s.startDate))
+                }
+            }
+            var days: [[String: Any]] = []
+            for (k, fields) in acc {
+                let parts = k.split(separator: "|", maxSplits: 1).map(String.init)
+                guard parts.count == 2 else { continue }
+                var values: [String: Double] = [:]
+                for (f, vs) in fields where !vs.isEmpty {
+                    if f == "sleepSeconds" { values[f] = vs.reduce(0, +) }
+                    else if f == "weightKg" { values[f] = vs.last! }
+                    else { values[f] = vs.reduce(0, +) / Double(vs.count) }
+                }
+                days.append(["date": parts[0], "writer": parts[1], "values": values])
+            }
+            // The workouts, summarized; the pages ask for a workout's recording only when it is new to Antogo.
+            var workouts: [[String: Any]] = []
+            let wr = await self.samples(HKObjectType.workoutType(), range)
+            if AntogoHealth.isLocked(wr.error) { locked = true }
+            for case let w as HKWorkout in wr.samples {
+                var o: [String: Any] = [
+                    "uuid": w.uuid.uuidString, "start": w.startDate.timeIntervalSince1970 * 1000, "end": w.endDate.timeIntervalSince1970 * 1000,
+                    "seconds": w.duration, "kind": AntogoHealth.kind(w.workoutActivityType), "writer": AntogoHealth.writer(w),
+                ]
+                if let indoor = w.metadata?[HKMetadataKeyIndoorWorkout] as? Bool { o["indoor"] = indoor }
+                if let d = w.totalDistance?.doubleValue(for: .meter()), d > 0 { o["distanceM"] = d }
+                if let e = w.totalEnergyBurned?.doubleValue(for: .kilocalorie()), e > 0 { o["energyKcal"] = e }
+                if let f = w.metadata?["AntogoRideFile"] as? String { o["file"] = f }
+                if let i = w.metadata?["AntogoRideId"] as? String { o["rideId"] = i }
+                if let b = w.metadata?["AntogoRecordedBy"] as? String { o["recordedBy"] = b }
+                workouts.append(o)
+            }
+            call.resolve(["locked": locked, "days": days, "workouts": workouts])
+        }
+    }
+
+    static func kind(_ t: HKWorkoutActivityType) -> String {
+        switch t {
+        case .cycling, .handCycling: return "cycling"
+        case .running: return "running"
+        case .walking: return "walking"
+        case .hiking: return "hiking"
+        case .traditionalStrengthTraining, .functionalStrengthTraining: return "strength"
+        case .yoga: return "yoga"
+        case .flexibility: return "flexibility"
+        default: return "other"
+        }
+    }
+
+    /// One workout's recording: heart rate, power, cadence and speed from its own writer over its time, its route, its pauses.
+    func workout(_ call: CAPPluginCall) {
+        guard HKHealthStore.isHealthDataAvailable(), let id = call.getString("uuid"), let uuid = UUID(uuidString: id) else { call.resolve(["found": false]); return }
+        Task {
+            let found = await self.samples(HKObjectType.workoutType(), HKQuery.predicateForObject(with: uuid), limit: 1)
+            guard let w = found.samples.first as? HKWorkout else { call.resolve(["found": false]); return }
+            let during = NSCompoundPredicate(andPredicateWithSubpredicates: [
+                HKQuery.predicateForSamples(withStart: w.startDate, end: w.endDate, options: []),
+                HKQuery.predicateForObjects(from: [w.sourceRevision.source]),
+            ])
+            let ms = { (d: Date) -> Double in d.timeIntervalSince1970 * 1000 }
+            func series(_ type: HKQuantityType?, _ unit: HKUnit) async -> [[Double]] {
+                guard let type = type else { return [] }
+                return (await self.samples(type, during).samples).compactMap { (s: HKSample) -> [Double]? in
+                    guard let s = s as? HKQuantitySample else { return nil }
+                    return [ms(s.startDate), s.quantity.doubleValue(for: unit)]
+                }
+            }
+            var out: [String: Any] = ["found": true]
+            out["hr"] = await series(self.q(.heartRate), HKUnit.count().unitDivided(by: .minute()))
+            if #available(iOS 17.0, *) {
+                out["power"] = await series(self.q(.cyclingPower), HKUnit.watt())
+                out["cadence"] = await series(self.q(.cyclingCadence), HKUnit.count().unitDivided(by: .minute()))
+                out["speed"] = await series(self.q(.cyclingSpeed), HKUnit.meter().unitDivided(by: .second()))
+            }
+            // Pauses: each pause to the next resume.
+            var pauses: [[Double]] = []
+            var pausedAt: Date?
+            for e in w.workoutEvents ?? [] {
+                if e.type == .pause || e.type == .motionPaused { if pausedAt == nil { pausedAt = e.dateInterval.start } }
+                else if e.type == .resume || e.type == .motionResumed, let p = pausedAt { pauses.append([ms(p), ms(e.dateInterval.start)]); pausedAt = nil }
+            }
+            out["pauses"] = pauses
+            // The route, if the workout has one.
+            var route: [[Any]] = []
+            let routes = await self.samples(HKSeriesType.workoutRoute(), HKQuery.predicateForObjects(from: w))
+            if let r = routes.samples.first as? HKWorkoutRoute {
+                route = await withCheckedContinuation { (done: CheckedContinuation<[[Any]], Never>) in
+                    var points: [[Any]] = []
+                    var finished = false
+                    let rq = HKWorkoutRouteQuery(route: r) { _, locations, end, _ in
+                        for l in locations ?? [] {
+                            let height: Any = l.verticalAccuracy >= 0 ? (l.altitude as Any) : (NSNull() as Any)
+                            points.append([ms(l.timestamp), l.coordinate.latitude, l.coordinate.longitude, height])
+                        }
+                        if (end || locations == nil) && !finished { finished = true; done.resume(returning: points) }
+                    }
+                    self.store.execute(rq)
+                }
+            }
+            out["route"] = route
+            call.resolve(out)
+        }
+    }
+
+    // MARK: saving a session ridden in Antogo's player
+
+    func save(_ call: CAPPluginCall) {
+        guard HKHealthStore.isHealthDataAvailable() else { call.resolve(["saved": false, "why": "unavailable"]); return }
+        guard let text = call.getString("ride"), let data = text.data(using: .utf8), let s = try? JSONDecoder().decode(HealthSession.self, from: data) else {
+            call.resolve(["saved": false, "why": "The session could not be read."])
+            return
+        }
+        guard allowed(HKObjectType.workoutType()) else { call.resolve(["saved": false, "why": "notAllowed"]); return }
+        Task {
+            if let uuid = await self.already(s.id) { call.resolve(["saved": true, "already": true, "uuid": uuid]); return }
+            do { call.resolve(["saved": true, "uuid": try await self.write(s)]) }
+            catch { call.resolve(["saved": false, "why": error.localizedDescription]) }
+        }
+    }
+
+    private func already(_ id: String) async -> String? {
+        let r = await samples(HKObjectType.workoutType(), HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeyExternalUUID, allowedValues: [id]), limit: 1)
+        return r.samples.first?.uuid.uuidString
+    }
+
+    private func step(_ work: @escaping (@escaping (Bool, Error?) -> Void) -> Void) async throws {
+        try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, Error>) in
+            work { ok, error in
+                if let error = error { done.resume(throwing: error) } else if !ok { done.resume(throwing: AntogoHealthError.refused) } else { done.resume() }
+            }
+        }
+    }
+
+    private func write(_ s: HealthSession) async throws -> String {
+        let date = { (ms: Double) -> Date in Date(timeIntervalSince1970: ms / 1000) }
+        let start = date(s.start), end = date(max(s.end, s.start + 1000))
+        let device = HKDevice.local()
+        let config = HKWorkoutConfiguration()
+        config.activityType = .cycling
+        config.locationType = .indoor
+        let builder = HKWorkoutBuilder(healthStore: store, configuration: config, device: device)
+        do {
+            try await step { builder.beginCollection(withStart: start, completion: $0) }
+            var samples: [HKSample] = []
+            func points(_ id: HKQuantityTypeIdentifier?, _ unit: HKUnit, _ list: [[Double]]) {
+                guard let id = id, let t = q(id), allowed(t) else { return }
+                for p in list where p.count >= 2 && p[1] > 0 {
+                    samples.append(HKQuantitySample(type: t, quantity: HKQuantity(unit: unit, doubleValue: p[1]), start: date(p[0]), end: date(p[0]), device: device, metadata: nil))
+                }
+            }
+            points(.heartRate, HKUnit.count().unitDivided(by: .minute()), s.hr)
+            if #available(iOS 17.0, *) {
+                points(.cyclingPower, HKUnit.watt(), s.power)
+                points(.cyclingCadence, HKUnit.count().unitDivided(by: .minute()), s.cadence)
+                points(.cyclingSpeed, HKUnit.meter().unitDivided(by: .second()), s.speed)
+            }
+            if s.distanceM > 0, let t = q(.distanceCycling), allowed(t) {
+                samples.append(HKQuantitySample(type: t, quantity: HKQuantity(unit: .meter(), doubleValue: s.distanceM), start: start, end: end, device: device, metadata: nil))
+            }
+            if let kcal = s.energyKcal, kcal > 0, let t = q(.activeEnergyBurned), allowed(t) {
+                samples.append(HKQuantitySample(type: t, quantity: HKQuantity(unit: .kilocalorie(), doubleValue: kcal), start: start, end: end, device: device, metadata: nil))
+            }
+            var i = 0
+            while i < samples.count {
+                let part = Array(samples[i..<min(samples.count, i + 500)])
+                try await step { builder.add(part, completion: $0) }
+                i += 500
+            }
+            var events: [HKWorkoutEvent] = []
+            for p in s.pauses where p.count >= 2 && p[1] > p[0] {
+                events.append(HKWorkoutEvent(type: .pause, dateInterval: DateInterval(start: date(p[0]), duration: 0), metadata: nil))
+                events.append(HKWorkoutEvent(type: .resume, dateInterval: DateInterval(start: date(p[1]), duration: 0), metadata: nil))
+            }
+            if !events.isEmpty { try await step { builder.addWorkoutEvents(events, completion: $0) } }
+            let meta: [String: Any] = [HKMetadataKeyExternalUUID: s.id, HKMetadataKeyIndoorWorkout: true, "AntogoRideId": s.id, "AntogoRecordedBy": s.recordedBy ?? "Antogo"]
+            try await step { builder.addMetadata(meta, completion: $0) }
+            try await step { builder.endCollection(withEnd: end, completion: $0) }
+        } catch {
+            builder.discardWorkout()
+            throw error
+        }
+        let workout: HKWorkout = try await withCheckedThrowingContinuation { (done: CheckedContinuation<HKWorkout, Error>) in
+            builder.finishWorkout { w, error in
+                if let w = w { done.resume(returning: w) } else { done.resume(throwing: error ?? AntogoHealthError.refused) }
+            }
+        }
+        return workout.uuid.uuidString
     }
 }

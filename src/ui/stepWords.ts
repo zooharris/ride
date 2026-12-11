@@ -1,5 +1,6 @@
 import type { FaultKind } from '../data/folder/store';
 import type { FolderProblem, FolderState, Preview } from '../data/folderSync';
+import { deviceWords } from '../data/deviceWords';
 
 /** The words for each kind of thing a device holds, one and many. */
 const THINGS: Record<string, [string, string]> = {
@@ -27,7 +28,8 @@ export function faultWords(kind: FaultKind, label = 'the folder'): string {
 /** A file set aside in a round, in plain words. */
 export function problemWords(p: FolderProblem): string {
   if (p.kind === 'conflict') return `Your storage service made a second copy of a device's file (“${p.file}”). Antogo has read both, so nothing is lost. You can delete that copy from the folder.`;
-  if (p.kind === 'arriving') return `“${p.file}” has not fully arrived on this device yet. It is read as soon as it has.`;
+  // The file is named for the device it comes from, never by that device's code (10 Dec 2026).
+  if (p.kind === 'arriving') return `A file from ${deviceWords({ id: p.device ?? p.file.replace(/\.json$/i, '') })} has not fully arrived on this device yet. It is read as soon as it has.`;
   return `“${p.file}” is not one of Antogo's files, and is left alone.`;
 }
 

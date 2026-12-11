@@ -4,6 +4,7 @@ import { deviceVia, onDeviceSync, type DeviceSyncState, type DeviceVia } from '.
 import { folderState, type FolderState } from '../data/folderSync';
 import { thisDevice } from '../shell';
 import { faultWords } from './stepWords';
+import { deviceWordsFirst } from '../data/deviceWords';
 
 /**
  * On Today: anything about keeping devices in step that needs the rider (2 Dec 2026). A folder that cannot be reached,
@@ -26,13 +27,13 @@ export function StepNotice() {
     else if (f.waiting) { head = 'The folder holds your other devices’ data'; words = `Nothing has been combined. Choose whether ${device} is kept in step with them, or kept separate.`; }
     else if (f.held) { head = `Things would be removed from ${device}`; words = 'Another device deleted more than a few things at once, so nothing has been removed here until you say.'; }
     else if (f.fault && f.fault.kind !== 'arriving') { head = f.fault.kind === 'permission' ? 'The folder must be allowed again' : 'The folder that keeps your devices in step cannot be reached'; words = faultWords(f.fault.kind, f.label); }
-  } else if (via === 'note' && n?.moved) { head = 'Another of your devices has moved to a folder'; words = `${n.moved.name ?? n.moved.device} now keeps in step through a folder. Choose the same folder on ${device} to be in step again.`; }
+  } else if (via === 'note' && n?.moved) { head = 'Another of your devices has moved to a folder'; words = `${deviceWordsFirst({ id: n.moved.device, name: n.moved.name })} now keeps in step through a folder. Choose the same folder on ${device} to be in step again.`; }
   if (!head) return null;
   return (
     <div class="panel accent" style="margin-bottom:14px" role="status">
       <b>{head}</b>
       <p class="muted small" style="margin-top:4px">{words}</p>
-      <a class="btn sm" href="#/settings?open=devices" style="margin-top:10px">Open Settings</a>
+      <a class="btn sm" href="#/settings/connections/folder" style="margin-top:10px">Open Your devices</a>
     </div>
   );
 }

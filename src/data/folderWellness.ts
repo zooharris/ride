@@ -2,6 +2,7 @@ import { db, getSetting, setSetting } from './db';
 import { deviceId } from './devicesync';
 import { FolderFault, type FolderStore } from './folder/store';
 import type { Wellness } from '../engine/types';
+import { mergeReadings, plainDays, takeReadings, UNRECORDED, type Reading } from './sources';
 
 /**
  * Wellness days through the folder (Build B, stage two, 2 Dec 2026): weight, resting heart rate, HRV, sleep and the
@@ -37,7 +38,15 @@ export function fillDay(mine: Wellness | undefined, theirs: Wellness): Wellness 
   return out;
 }
 
-/** One pass: take in what the other devices' wellness files hold that this one lacks, then write this device's own if it changed. */
+/**
+ * One pass: take in what the other devices' wellness files hold that this one lacks, then write this device's own if it changed.
+ *
+ * Sources (11 Dec 2026): a device on this version also writes `sources`, every reading it holds with the source it came
+ * from, Apple Health's included; and it takes another such device's readings from there, each as its own source's. An
+ * older copy of Antogo reads only `days`, so `days` is worked out without anything from Apple Health (it would not keep
+ * those from its coach) and without the marks; and a file with only `days`, from an older copy, is taken as readings
+ * whose source was not recorded, leaving out what only echoes this device's own.
+ */
 export async function wellnessPass(store: FolderStore): Promise<{ filled: number; wrote: boolean; waiting: number }> {
   const me = await deviceId();
   let filled = 0, waiting = 0;
@@ -47,19 +56,17 @@ export async function wellnessPass(store: FolderStore): Promise<{ filled: number
     try { text = await store.read(`${WELLNESS_DIR}/${e.name}`); }
     catch (err) { if (err instanceof FolderFault && (err.kind === 'arriving' || err.kind === 'unreadable')) { waiting++; continue; } throw err; }
     if (!text) continue;
-    let days: Wellness[];
-    try { const doc = JSON.parse(text) as { days?: Wellness[] }; days = Array.isArray(doc.days) ? doc.days : []; } catch { waiting++; continue; }
-    const have = new Map((await db.wellness.bulkGet(days.map((d) => d.date))).filter((d): d is Wellness => !!d).map((d) => [d.date, d]));
-    const put: Wellness[] = [];
-    for (const d of days) { const next = fillDay(have.get(d.date), d); if (next) put.push(next); }
-    if (put.length) { await db.wellness.bulkPut(put); filled += put.length; }
+    let doc: { days?: Wellness[]; sources?: Reading[] };
+    try { doc = JSON.parse(text) as typeof doc; } catch { waiting++; continue; }
+    if (Array.isArray(doc.sources)) filled += await mergeReadings(doc.sources);
+    else if (Array.isArray(doc.days)) filled += await takeReadings(UNRECORDED, doc.days.filter((d) => d && typeof d.date === 'string'), { fill: true, echo: true });
   }
-  const all = await db.wellness.orderBy('date').toArray();
-  const body = JSON.stringify(all);
-  const fp = print(body);
+  const days = await plainDays();
+  const sources = await db.readings.orderBy('date').toArray();
+  const fp = print(JSON.stringify([days, sources]));
   let wrote = false;
-  if (all.length && fp !== (await getSetting<string | null>(WROTE, null))) {
-    await store.write(`${WELLNESS_DIR}/${me}.json`, JSON.stringify({ app: 'Antogo', device: me, at: new Date().toISOString(), days: all }));
+  if ((days.length || sources.length) && fp !== (await getSetting<string | null>(WROTE, null))) {
+    await store.write(`${WELLNESS_DIR}/${me}.json`, JSON.stringify({ app: 'Antogo', device: me, at: new Date().toISOString(), days, sources }));
     await setSetting(WROTE, fp);
     wrote = true;
   }

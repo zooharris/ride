@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { answers, go, looksRight, makePlan, open, setUp } from './rider';
+import { answers, go, looksRight, makePlan, open, setUp, backupFold } from './rider';
 
 /** Journeys 3 to 8: what a rider does most days, each from a fresh setup. */
 
@@ -56,11 +56,10 @@ test('nothing set to receive workouts: the app says what to change, before sendi
   await page.unroute('https://intervals.icu/**');
   await page.route('https://intervals.icu/**/connections', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ wahoo_connected: true }) }));
   await page.route('https://intervals.icu/api/v1/athlete/i900001', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ id: 'i900001', wahoo_upload_workouts: false }) }));
-  await go(page, '#/settings');
-  await page.getByRole('button', { name: /^Connections/ }).click();
+  await go(page, '#/settings/connections/intervals');
   await page.getByRole('button', { name: 'Check again' }).click();
   await expect(page.getByText('Wahoo: connected, uploads off')).toBeVisible();
-  await looksRight(s, info, 'Settings, where your workouts go');
+  await looksRight(s, info, 'Connections, where your workouts go');
   await go(page, '#/calendar');
   const list = page.getByRole('button', { name: 'List', exact: true });
   if (await list.isVisible()) await list.click();
@@ -157,16 +156,14 @@ test('export one activity; back up everything, then restore it into a fresh brow
   await page.getByRole('dialog').getByRole('button', { name: 'Download', exact: true }).click();
   await expect(page.locator('.toasts')).toContainText(/Downloaded|Could not get|summary/);
   await looksRight(s, info, 'An activity downloaded');
-  await go(page, '#/settings');
-  await page.getByRole('button', { name: /^Across your devices, and backup/ }).click();
+  await backupFold(page);
   const [backup] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Back up everything' }).click()]);
   const file = await backup.path();
   const fresh = await browser.newContext({ serviceWorkers: 'block', baseURL: info.project.use.baseURL, viewport: info.project.use.viewport ?? undefined });
   const p2 = await fresh.newPage();
   const s2 = await setUp(p2, 'new');
   await answers(p2);
-  await go(p2, '#/settings');
-  await p2.getByRole('button', { name: /^Across your devices, and backup/ }).click();
+  await backupFold(p2);
   await p2.locator('input[type=file][accept*="json"]').setInputFiles(file!);
   await p2.waitForEvent('load', { timeout: 20_000 }).catch(() => {});
   await go(p2, '#/plan');
@@ -231,7 +228,7 @@ test('an activity that arrives from Intervals.icu without its detail: Today says
   await expect(note).toContainText('Garmin now limits what Intervals.icu may pass on');
   await expect(note).toContainText('fitness, load and readiness do not count it');
   // In a browser there is no Garmin key to use: the way round is the original file.
-  await expect(note.getByRole('link', { name: 'Add activity files in Settings' })).toBeVisible();
+  await expect(note.getByRole('link', { name: 'Add activity files in Connections' })).toBeVisible();
   await looksRight(s, info, 'Today, an activity arrived without its detail');
   // The list says so too, where its length would be.
   await go(page, '#/rides');

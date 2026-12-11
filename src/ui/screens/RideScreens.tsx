@@ -1,3 +1,5 @@
+import { HEALTH_SAVE, saveSession } from '../../health';
+import { appHealth } from '../../shell';
 import { thisDevice } from '../../shell';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { brShown } from '../../engine/breathThresholds';
@@ -24,7 +26,7 @@ import { rampResult, testResultKey, twentyMinResult, withActions, type TestResul
 import { rampContextFor } from '../maxHrSeen';
 import { TestResults } from '../TestResults';
 import { deleteRecording, downloadRide, getRecording, patchRecording, rideSeconds, uploadRide } from '../../player/rides';
-import { setSetting } from '../../data/db';
+import { getSetting, setSetting } from '../../data/db';
 import { keepVeloiqInstead, KEPT_GARMIN } from '../../player/garmin';
 import { plannedSeconds, TRIVIAL_SECONDS } from '../../sync/syncService';
 import type { Recording, Sample } from '../../player/types';
@@ -1251,7 +1253,8 @@ export function RideDone({ rec, workout, planned, timeline, profile, recovered }
   );
   const savedBox = (
     <div class="rd-saved"><span class="rd-state on">{garmins ? "Your device's kept" : 'Saved'}</span><span class="small">{said || 'Your ride is saved.'}</span>
-      {garmins && <button class="btn quiet sm" onClick={() => void ours()}>Save Antogo's instead</button>}</div>
+      {garmins && <button class="btn quiet sm" onClick={() => void ours()}>Save Antogo's instead</button>}
+      {!garmins && <HealthLine id={rec.id} />}</div>
   );
   const saveWord = state === 'saving' ? 'Saving…' : state === 'waiting' ? 'Try saving again' : 'Save ride';
 
@@ -1403,3 +1406,28 @@ export function RideDone({ rec, workout, planned, timeline, profile, recovered }
     </div>
   );
 }
+
+/**
+ * How a saved session stands with Apple Health (11 Dec 2026), when saving to it is on: "In Apple Health", or "Not added
+ * to Apple Health" with Try again. The session is kept in Antogo either way. Nothing is shown where saving is off.
+ */
+function HealthLine({ id }: { id: string }) {
+  const [mark, setMark] = useState<Recording['health'] | null>(null);
+  const [on, setOn] = useState(false);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    const look = async () => { const [r, o] = await Promise.all([getRecording(id), getSetting<boolean>(HEALTH_SAVE, false)]); if (alive) { setMark(r?.health ?? null); setOn(o && !!appHealth()); } };
+    void look();
+    const t = setInterval(() => void look(), 1500);
+    return () => { alive = false; clearInterval(t); };
+  }, [id]);
+  if (!on || !mark) return null;
+  if (mark.ok) return <span class="small rd-health">In Apple Health</span>;
+  return (
+    <span class="small rd-health" style="color:var(--warn)">Not added to Apple Health.{' '}
+      <button class="btn quiet sm" disabled={busy} onClick={async () => { setBusy(true); await saveSession(id); setMark((await getRecording(id))?.health ?? null); setBusy(false); }}>{busy ? 'Trying…' : 'Try again'}</button>
+    </span>
+  );
+}
+

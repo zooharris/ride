@@ -1,4 +1,4 @@
-import { db, type OwnRecord } from '../data/db';
+import { db, deviceMade, type OwnRecord } from '../data/db';
 import { ownNumbers, OWN_VERSION, perSecond, withOwn, type OwnNumbers } from '../engine/ownNumbers';
 import type { ActivityEdit, Profile, Ride } from '../engine/types';
 import { footHrZones, rideHrZones, ridePowerZones } from '../engine/zones';
@@ -219,7 +219,9 @@ async function workOutOne(r: Ride, p: Profile, kept: boolean, known: OwnRecord |
   await score(next, p);
   await db.rides.put(next);
   // What is kept by the activity's day follows it to its new day; what was read from the recording is read again.
-  if (moved) { await db.files.update(r.id, { date: next.date }); await db.activityEdits.update(r.id, { date: next.date }); }
+  // The correction's day follows the activity: this device's own bookkeeping, never a change that outranks the rider's
+  // own edit to the activity made elsewhere (10 Dec 2026, see deviceMade).
+  if (moved) { await db.files.update(r.id, { date: next.date }); await deviceMade('activityEdits', [r.id], () => db.activityEdits.update(r.id, { date: next.date })); }
   if (moved || (known?.fix ?? '') !== fixSig(edit) || correctionsPending(r, edit)) await forgetReadings(r.id);
   // Counted as changed only when something about the activity is different afterwards.
   return JSON.stringify(next) !== JSON.stringify(r);

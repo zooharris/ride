@@ -174,12 +174,10 @@ async function routeFree(page: Page, s: Session, info: TestInfo): Promise<Engine
   await expect.poll(async () => lines(page).count(), { timeout: 60_000 }).toBeGreaterThan(3);
   await openRide(page, /Long ride/);
   await expect(page.locator('.rec-charts svg').first()).toBeVisible({ timeout: 20_000 });
-  await go(page, '#/settings');
-  const fold = page.getByRole('button', { name: /^Connections/ });
-  if ((await fold.getAttribute('aria-expanded')) !== 'true') await fold.click();
-  await page.getByRole('button', { name: 'Disconnect', exact: true }).click();
+  await go(page, '#/settings/connections/intervals');
+  await page.getByRole('button', { name: 'Disconnect Intervals.icu', exact: true }).click();
   await page.locator('.ask .ask-btns .btn.primary').click();
-  await expect(page.locator('.field:has(> label:text-is("Athlete ID")) input')).toHaveValue('');
+  await expect(page.getByLabel('Athlete ID')).toHaveValue('');
   await useMapStandIn(page, s.ledger.maps!);
   // The app is closed before the routes go, so nothing it had begun can reach past them; then opened again.
   const at = page.url();

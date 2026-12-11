@@ -61,9 +61,9 @@ test('the pictures in Help', async ({ page, context, browser }, info) => {
   // The first screen, before anything is set up.
   const first = await fresh();
   await open(first, 'new');
-  await expect(first.getByRole('button', { name: 'Set up Antogo' })).toBeVisible();
+  await expect(first.getByRole('button', { name: 'Start using Antogo' })).toBeVisible();
   await shot(first, 'welcome');
-  await first.getByRole('button', { name: 'Set up Antogo' }).click();
+  await first.getByRole('button', { name: 'Start using Antogo' }).click();
   await first.waitForTimeout(800);
   await shot(first, 'setup-you');
   await first.context().close();
@@ -123,19 +123,21 @@ test('the pictures in Help', async ({ page, context, browser }, info) => {
   await go(page, '#/settings');
   await page.evaluate(() => window.scrollTo(0, 0));
   await shot(page, 'settings');
-  const intervals = page.getByRole('button', { name: /^Intervals\.icu/ });
-  await intervals.click();
-  await intervals.evaluate((el) => { window.scrollTo(0, Math.max(0, el.getBoundingClientRect().top + window.scrollY - 90)); });
+  // Connections (11 Dec 2026): Intervals.icu's page, then how this device stands with the others, on their own pages;
+  // backup and restore stay in Settings.
+  await go(page, '#/settings/connections/intervals');
+  await page.evaluate(() => window.scrollTo(0, 0));
   await shot(page, 'settings-intervals');
-  await intervals.click();
-  const fold = page.getByRole('button', { name: /^Across your devices, and backup/ });
-  await fold.click();
+  await go(page, '#/settings/connections/folder');
   await page.getByRole('button', { name: 'Sync now' }).click();
   await expect(page.locator('main')).toContainText('Last merged');
   await page.locator('.toast button, [role=status] button').first().click({ timeout: 3000 }).catch(() => undefined);
   await page.waitForTimeout(400);
-  await fold.evaluate((el) => { const y = el.getBoundingClientRect().top + window.scrollY - 90; window.scrollTo(0, Math.max(0, y)); });
+  await page.evaluate(() => window.scrollTo(0, 0));
   await shot(page, 'settings-devices');
+  await go(page, '#/settings?open=backup');
+  const fold = page.getByRole('button', { name: /^Backup and restore/ });
+  if ((await fold.getAttribute('aria-expanded')) !== 'true') await fold.click();
   const backup = page.getByRole('button', { name: 'Back up everything' });
   await closeUp(page, 'restore', [backup, page.getByText('For undoing a mistake', { exact: false }).last()], 26, true);
   await go(page, '#/garmin-key');
@@ -149,6 +151,7 @@ test('the pictures in Help', async ({ page, context, browser }, info) => {
   // Another of the rider's devices, finding the saved copy at first run.
   const other = await fresh();
   await open(other, 'power', s.ledger);
+  await other.getByRole('button', { name: /^Intervals\.icu/ }).click();
   await other.getByRole('button', { name: 'Connect Intervals.icu' }).click();
   await other.getByLabel('Athlete ID').fill('i900002');
   await other.getByLabel('API key').fill('made-up-key');

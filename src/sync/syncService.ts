@@ -1,8 +1,9 @@
+import { applyArrivedChoices, takeReadings } from '../data/sources';
 import { removalOf, ridesRemoved, standing } from '../data/marks';
 import { applyOwnTo, changeOne, changeOver } from './ownService';
 import { mergeFileCopies } from '../import/importer';
 import { keepHistory } from './keeper';
-import { db, getSetting, keepingStamp, saveProfile, setSetting } from '../data/db';
+import { db, deviceMade, getSetting, keepingStamp, saveProfile, setSetting } from '../data/db';
 import { addDays, estimatedRideTss, hrTss, looksLikeADrive, rideTss, strayDays, today } from '../engine/load';
 import type { ActivityEdit, DoneRecord, PlannedWorkout, Profile, Ride, Wellness, Workout } from '../engine/types';
 import { buildDoneRecord, mayWriteDescription, recordText, recordTss } from '../engine/record';
@@ -167,7 +168,8 @@ async function pullAll(): Promise<SyncResult> {
   } catch { /* optional signal */ }
 
   const wellness = await fetchWellness(c, oldest, newest);
-  await db.wellness.bulkPut(wellness);
+  // Kept as Intervals.icu's readings; the day each touches is worked out by the rider's choice of source (11 Dec 2026).
+  await takeReadings('intervals', wellness);
   // Once, after the update that added sleeping heart rate and breathing rate: fetch them for the older
   // mornings already on this device, so readiness over time has them too. Runs in the background.
   if (!first) void backfillWellnessFields(c).then(() => backfillMoreFields(c));
@@ -243,7 +245,8 @@ export async function applyPairing(rides: Ride[], planned: PlannedWorkout[], wor
       // Done on another day (Intervals.icu can pair a recording to an event on a different day): the session moves to the day it was done.
       if (!own && match.date !== p.date) { await moveToDoneDay(p, match.date, c); changed++; }
       else if (own && p.activityId !== match.id) { await db.planned.update(p.id, { activityId: match.id, done }); p.activityId = match.id; p.done = done; }
-      else if (!p.done && done) { await db.planned.update(p.id, { done }); p.done = done; }   // done before records existed
+      // Done before records existed: the record is filled in by this device, not changed by the rider (10 Dec 2026).
+      else if (!p.done && done) { await deviceMade('planned', [p.id], () => db.planned.update(p.id, { done })); p.done = done; }
       // Heart rate under-reads lifting: once the rider has rated the effort, that sets the load.
       const fromEffort = w ? recordTss(w, match.seconds, p.rpe) : undefined;
       if (fromEffort != null) match.tss = fromEffort;
@@ -297,11 +300,13 @@ export async function rescoreAllOnce(): Promise<boolean> {
 }
 
 /** Move a done session to the day its recording was made, taking a copy still waiting on the rider's device off Intervals.icu. */
-export async function moveToDoneDay(p: PlannedWorkout, recordedOn: string, c: IntervalsCredentials | null): Promise<boolean> {
+export async function moveToDoneDay(p: PlannedWorkout, recordedOn: string, c: IntervalsCredentials | null, byDevice = false): Promise<boolean> {
   const move = toDoneDay(p, recordedOn);
   if (!Object.keys(move.patch).length) return false;
   if (move.dropEvent && c) { try { await deleteEvent(c, move.dropEvent); } catch { /* harmless: the session is done either way */ } }
-  await db.planned.update(p.id, move.patch);
+  // `byDevice`: the device's own catching up on an old session, not a change by the rider (10 Dec 2026, see deviceMade).
+  if (byDevice) await deviceMade('planned', [p.id], () => db.planned.update(p.id, move.patch));
+  else await db.planned.update(p.id, move.patch);
   Object.assign(p, move.patch);
   return true;
 }
@@ -309,7 +314,8 @@ export async function moveToDoneDay(p: PlannedWorkout, recordedOn: string, c: In
 /**
  * Sessions matched to a recording made on another day, before done sessions moved to their day (13 Nov 2026), or by
  * a device still on an older version: each moves to its recording's date, across all history. The recording's date
- * is the same on every device, so every device reaches the same calendar; once moved, nothing changes again.
+ * is the same on every device, so every device reaches the same calendar; once moved, nothing changes again. Done by
+ * the device, not by the rider (10 Dec 2026, see deviceMade): it never outranks a change the rider made elsewhere.
  */
 export async function moveDoneToTheirDay(): Promise<number> {
   const done = (await db.planned.where('status').equals('completed').toArray()).filter((p) => p.activityId && p.activityId !== p.manualActivityId);
@@ -319,7 +325,7 @@ export async function moveDoneToTheirDay(): Promise<number> {
   let n = 0;
   for (const p of done) {
     const r = rides.get(p.activityId!);
-    if (r && r.date !== p.date && (await moveToDoneDay(p, r.date, c))) n++;
+    if (r && r.date !== p.date && (await moveToDoneDay(p, r.date, c, true))) n++;
   }
   return n;
 }
@@ -480,15 +486,17 @@ async function backfillWellnessFields(c: IntervalsCredentials): Promise<void> {
     while (from <= end) {
       const to = addDays(from, 59) < end ? addDays(from, 59) : end;
       const got = await fetchWellness(c, from, to);
-      await db.transaction('rw', db.wellness, async () => {
-        for (const w of got) {
-          const patch: Partial<typeof w> = {};
-          if (w.avgSleepingHr) patch.avgSleepingHr = w.avgSleepingHr;
-          if (w.respiration) patch.respiration = w.respiration;
-          if (w.sleepScore) patch.sleepScore = w.sleepScore;
-          if (Object.keys(patch).length) await db.wellness.update(w.date, patch);
-        }
-      });
+      const have = new Set((await db.wellness.bulkGet(got.map((w) => w.date))).filter((w) => !!w).map((w) => w!.date));
+      const rows: Array<Partial<Wellness> & { date: string }> = [];
+      for (const w of got) {
+        if (!have.has(w.date)) continue;
+        const patch: Partial<Wellness> & { date: string } = { date: w.date };
+        if (w.avgSleepingHr) patch.avgSleepingHr = w.avgSleepingHr;
+        if (w.respiration) patch.respiration = w.respiration;
+        if (w.sleepScore) patch.sleepScore = w.sleepScore;
+        if (Object.keys(patch).length > 1) rows.push(patch);
+      }
+      await takeReadings('intervals', rows);
       from = addDays(to, 1);
     }
     await setSetting('wellnessFieldsV2', true);
@@ -512,18 +520,22 @@ async function backfillMoreFields(c: IntervalsCredentials): Promise<void> {
     while (from <= end) {
       const to = addDays(from, 59) < end ? addDays(from, 59) : end;
       const [rides, well] = await Promise.all([fetchRides(c, from, to), fetchWellness(c, from, to)]);
-      await db.transaction('rw', db.rides, db.wellness, async () => {
+      await db.transaction('rw', db.rides, async () => {
         for (const r of rides) {
           const patch: Record<string, unknown> = {};
           for (const k of RIDE_EXTRA) if (r[k] !== undefined) patch[k] = r[k];
           if (Object.keys(patch).length) await db.rides.update(r.id, patch as Partial<Ride>);
         }
-        for (const w of well) {
-          const patch: Record<string, unknown> = {};
-          for (const k of WELL_EXTRA) if (w[k] !== undefined) patch[k] = w[k];
-          if (Object.keys(patch).length) await db.wellness.update(w.date, patch as Partial<Wellness>);
-        }
       });
+      const have = new Set((await db.wellness.bulkGet(well.map((w) => w.date))).filter((w) => !!w).map((w) => w!.date));
+      const rows: Array<Partial<Wellness> & { date: string }> = [];
+      for (const w of well) {
+        if (!have.has(w.date)) continue;
+        const patch: Record<string, unknown> = { date: w.date };
+        for (const k of WELL_EXTRA) if (w[k] !== undefined) patch[k] = w[k];
+        if (Object.keys(patch).length > 1) rows.push(patch as Partial<Wellness> & { date: string });
+      }
+      await takeReadings('intervals', rows);
       from = addDays(to, 1);
     }
     await setSetting('moreFieldsV1', true);
@@ -600,6 +612,8 @@ export async function startChangeOver(): Promise<number> {
 }
 // A merge with the rider's other devices may bring a changed history, setting or correction: what it touches is worked out again.
 onDeviceSync(() => { void startChangeOver().catch(() => {}); });
+// A choice of source made on another device (11 Dec 2026, Sources) is applied here: the days are worked out again.
+onDeviceSync(() => { setTimeout(() => { void applyArrivedChoices().then((n) => { if (n) void import('../ui/store').then((m) => m.notify()); }).catch(() => {}); }, 0); });
 
 /** How long after a sync the keeping starts. */
 export const KEEP_DELAY_MS = 10_000;
@@ -630,7 +644,7 @@ export async function loadHistory(back: string, onProgress: (done: number, total
     const wellness = await fetchWellness(c, from, to);
     const haveW = new Set((await db.wellness.where('date').between(from, to, true, true).primaryKeys()) as string[]);
     const newW = wellness.filter((w) => !haveW.has(w.date));
-    await db.wellness.bulkPut(newW);
+    await takeReadings('intervals', wellness);
     acts += fresh.length; well += newW.length;
     onProgress(i + 1, pieces.length);
   }

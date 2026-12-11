@@ -27,6 +27,7 @@ enum Pictures {
                           "map-main-far", "map-main-middle", "map-main-near", "map-main-far-route", "map-main-middle-route", "map-main-near-route",
                           "map-side-far", "map-side-middle", "map-side-near", "map-side-far-route", "map-side-middle-route", "map-side-near-route",
                           "map-hood-far", "map-hood-middle", "map-hood-near", "map-hood-far-route", "map-hood-middle-route", "map-hood-near-route",
+                          "map-soap-far", "map-soap-middle", "map-soap-near", "map-soap-far-route", "map-soap-middle-route", "map-soap-near-route",
                           "map-off", "map-back",
                           "confirmend", "waiting", "wristdown", "remote", "music", "chooser", "summary", "check"]
 

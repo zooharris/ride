@@ -430,7 +430,7 @@ struct MapBannerView: View {
             switch says {
             case let .turn(kind, distance, road):
                 let w = p(40), h = w * 130 / 150
-                let arrow = ArrowShape(kind: kind).path(in: CGRect(x: x0 - p(4), y: mid - h / 2, width: w, height: h))
+                let arrow = ArrowShape(kind: kind).path(in: CGRect(x: 0, y: 0, width: w, height: h)).offsetBy(dx: x0 - p(4), dy: mid - h / 2)
                 ctx.stroke(arrow, with: .color(Ink.orange), style: StrokeStyle(lineWidth: w * 22 / 150, lineCap: .round, lineJoin: .round))
                 ctx.draw(text(distance, 44, true, .white), at: CGPoint(x: p(104), y: mid), anchor: .leading)
                 if let road = road { ctx.draw(fitted(road, 30, soft, maxWidth: W - x0 - p(34)), at: CGPoint(x: x0, y: line2), anchor: .leading) }

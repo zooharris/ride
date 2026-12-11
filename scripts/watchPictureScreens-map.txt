@@ -19,6 +19,12 @@ map-hood-near:day,night,black
 map-hood-far-route:day,night,black
 map-hood-middle-route:day,night,black,red
 map-hood-near-route:day,night,black
+map-soap-far:day,night,black
+map-soap-middle:day,night,black,red
+map-soap-near:day
+map-soap-far-route:day,black
+map-soap-middle-route:day,night,black,red
+map-soap-near-route:day,black
 map-off:day,black
 map-back:day,black
 map-middle:day,black

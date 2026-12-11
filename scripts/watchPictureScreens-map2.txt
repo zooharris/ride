@@ -1,0 +1,9 @@
+# A second quick look (brief of 11 Dec, afternoon).
+map-soap-far:day
+map-soap-middle:day,night,black
+map-soap-middle-route:day,black
+map-soap-near-route:day
+map-side-near:day
+map-side-middle-route:day
+map-hood-near:day
+map-main-middle-route:night

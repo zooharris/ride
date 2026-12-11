@@ -414,14 +414,17 @@ enum MapNames {
             if name == myName {
                 // The rider's own street: level, beside the pointer, right (or left if the right is blocked).
                 if sc.zoom == .far && kind > 0 { done.insert(name); continue }
-                let size = p(textPx(.rider)), w = name.map { advance(String($0), size, true) }.reduce(0, +)
-                for tx in [sc.pointer.x + p(30), sc.pointer.x - p(30) - w] where tx >= p(10) && tx + w <= W - p(10) {
-                    var x = tx, glyphs: [Glyph] = []
-                    for ch in name.map({ String($0) }) { let a = advance(ch, size, true); glyphs.append(Glyph(ch: ch, at: CGPoint(x: x + a / 2, y: sc.pointer.y), angle: 0)); x += a }
-                    out.append(Placed(name: name, style: .rider, size: size, bold: true, glyphs: glyphs, level: true))
-                    for q in 0...8 { taken.append((CGPoint(x: tx + CGFloat(q) * w / 8, y: sc.pointer.y), size * 0.5)) }
-                    done.insert(name)
-                    break
+                // A long name on a small watch: a little smaller type (to eight tenths) rather than none.
+                sizes: for f: CGFloat in [1, 0.9, 0.8] {
+                    let size = p(textPx(.rider)) * f, w = name.map { advance(String($0), size, true) }.reduce(0, +)
+                    for tx in [sc.pointer.x + p(30), sc.pointer.x - p(30) - w] where tx >= p(10) && tx + w <= W - p(10) {
+                        var x = tx, glyphs: [Glyph] = []
+                        for ch in name.map({ String($0) }) { let a = advance(ch, size, true); glyphs.append(Glyph(ch: ch, at: CGPoint(x: x + a / 2, y: sc.pointer.y), angle: 0)); x += a }
+                        out.append(Placed(name: name, style: .rider, size: size, bold: true, glyphs: glyphs, level: true))
+                        for q in 0...8 { taken.append((CGPoint(x: tx + CGFloat(q) * w / 8, y: sc.pointer.y), size * 0.5)) }
+                        done.insert(name)
+                        break sizes
+                    }
                 }
                 continue
             }

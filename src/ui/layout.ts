@@ -41,6 +41,10 @@ export const TAPE_BESIDE = { minWidthPx: 270, minHeightPx: 58 } as const;
 export const FIELDS_ROWS_PX = 224;
 /** The room the workout's small picture takes on the workout page (its height and the gap above it). */
 export const PIC_ROOM_PX = 46;
+/** Below this height the workout page's fields could not keep even one row at its usual size (the smallest phone with a
+ *  car behind and the turn sign both showing); the "Next" line then gives them its room, its own height (NEXT_ROOM_PX until it has been measured). */
+export const ONE_ROW_PX = 110;
+export const NEXT_ROOM_PX = 44;
 export const ROW_MIN_PX: Record<Size, number> = { S: 106, M: 106, L: 112, XL: 140, FULL: 140 };
 export const VISUAL_MIN_PX = 120;
 export const ROW_GAP_PX = 10;

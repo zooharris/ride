@@ -97,4 +97,9 @@ final class PhoneLink: NSObject, WCSessionDelegate {
     }
     func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) { read(applicationContext) }
     func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) { read(userInfo) }
+    #if os(iOS)
+    // Required of an iPhone delegate; the phone's picture of the watch never starts this link.
+    func sessionDidBecomeInactive(_ session: WCSession) {}
+    func sessionDidDeactivate(_ session: WCSession) {}
+    #endif
 }

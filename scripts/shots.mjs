@@ -20,7 +20,7 @@ const hold = async (locator) => { const b = await locator.boundingBox(); await p
 await shot('01-home');
 await page.getByRole('button', { name: /^Menu/ }).click();
 await shot('01b-menu');
-await page.getByRole('button', { name: /Practice ride/ }).click();
+await page.getByRole('button', { name: /Simulated ride/ }).click();
 await page.waitForTimeout(9000);
 const tabs = page.getByRole('tab');
 const n = await tabs.count();

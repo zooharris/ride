@@ -15,6 +15,7 @@ import CoreLocation
 /// watches that pass that on), or that it has paused or resumed it by itself.
 enum SessionRequest { case pauseOrResume, changedByWatch(paused: Bool) }
 
+#if os(watchOS)
 final class WorkoutSession: NSObject, HKWorkoutSessionDelegate, HKLiveWorkoutBuilderDelegate, CLLocationManagerDelegate {
     private let store = HKHealthStore()
     private var session: HKWorkoutSession?
@@ -113,3 +114,16 @@ final class WorkoutSession: NSObject, HKWorkoutSessionDelegate, HKLiveWorkoutBui
     }
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {}
 }
+#else
+/// The phone's picture of the watch runs no workout.
+final class WorkoutSession: NSObject {
+    var onHeart: ((Double) -> Void)?
+    var onFix: ((CLLocation) -> Void)?
+    var onRequest: ((SessionRequest) -> Void)?
+    var running: Bool { false }
+    func start() {}
+    func pause() {}
+    func resume() {}
+    func end() {}
+}
+#endif

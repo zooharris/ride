@@ -78,6 +78,8 @@ export interface Settings {
    *  Apple asks for permission. Kept on this phone only: it is not part of the setup backup, as Apple's permission is
    *  given phone by phone. */
   healthSave?: boolean;
+  /** The Apple Watch's look (10 Dec): follow the phone (the starting choice), or Day, Night, Black or Red night. */
+  watchLook?: import('./watch/look').WatchLookChoice;
   /** The route chosen for the next ride, if any. */
   routeId?: string;
   /** Ask a radar that can for its fuller stream (each vehicle's speed, size and side of the road). */

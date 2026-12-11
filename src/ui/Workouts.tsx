@@ -17,10 +17,9 @@ import type { Settings } from '../settings';
 import { Header } from './bits';
 import { BroughtLine, Chips, ListHead, SearchBox, SwipeRow, addedWords, bringFiles } from './Lists';
 import { RoutePick } from './RoutePick';
-import { MapBlock, MapStill } from './MapBlock';
 import { PageView } from './PageView';
 import { StepList, stepEntries, stepLength } from './stepList';
-import { FIELDS_ROWS_PX, PIC_ROOM_PX } from './layout';
+import { FIELDS_ROWS_PX, NEXT_ROOM_PX, ONE_ROW_PX, PIC_ROOM_PX } from './layout';
 import { THRESHOLDS } from '../engine/thresholds';
 
 const useHub = () => { const [, redraw] = useState(0); useEffect(() => hub.subscribe(() => redraw((n) => n + 1)), []); };
@@ -197,7 +196,7 @@ export function WorkoutPage({ live: live2, settings, n, onHoldField, endRide, op
   const run = hub.run!;
   const power = run.basis === 'power', reading = power ? live2.p3 : live2.hr, unit = power ? 'W' : 'bpm';
   const fields = hub.workoutFields();
-  const fieldsBox = useRef<HTMLDivElement>(null), picGone = useRef(false);
+  const fieldsBox = useRef<HTMLDivElement>(null), picGone = useRef(false), nextGone = useRef(false), nextBox = useRef<HTMLButtonElement>(null), nextRoom = useRef(NEXT_ROOM_PX);
   const [fieldsTall, setFieldsTall] = useState<number>();
   useEffect(() => {
     const el = fieldsBox.current; if (!el || typeof ResizeObserver === 'undefined') return;
@@ -237,6 +236,10 @@ export function WorkoutPage({ live: live2, settings, n, onHoldField, endRide, op
   // The small picture gives its room to the fields when they are short (a short phone, a car behind); it comes back
   // only when the fields would still have their two rows with it there, so it never flickers.
   if (fieldsTall != null) picGone.current = picGone.current ? fieldsTall < FIELDS_ROWS_PX + PIC_ROOM_PX : fieldsTall < FIELDS_ROWS_PX;
+  // Squeezed further (the smallest phone, a car behind and the turn sign at once), the "Next" line gives its room too,
+  // so the fields keep their usual size; it comes back once there is room for both.
+  if (nextBox.current?.offsetHeight) nextRoom.current = nextBox.current.offsetHeight + 10;
+  if (fieldsTall != null) nextGone.current = nextGone.current ? fieldsTall < ONE_ROW_PX + nextRoom.current + 6 : fieldsTall < ONE_ROW_PX;
   return (
     <div class="wk-page v2">
       {soon ? <div class="wk-soon"><span>In {Math.ceil(n.left)} s · {n.next!.step.name} · {n.next!.band.text}</span><b>{clockText(n.left)}</b></div> : null}
@@ -261,13 +264,13 @@ export function WorkoutPage({ live: live2, settings, n, onHoldField, endRide, op
         ) : null}
       </div>
       {/* What is coming: the next step and the one after it; a tap opens the whole list. */}
-      <button class="wk-next" data-dbl onClick={openSteps} aria-label="What comes next; tap for all the steps">
+      {nextGone.current ? null : <button class="wk-next" ref={nextBox} data-dbl onClick={openSteps} aria-label="What comes next; tap for all the steps">
         {n.next ? <ComingRow tag="Next" s={n.next.step} text={n.next.band.text} /> : <div class="wk-nrow"><b class="wk-ntag">Next</b><b class="wk-nname">The end of the workout</b></div>}
         {then ? <ComingRow tag="Then" s={then} text={run.band(then).text} dim /> : null}
-      </button>
-      {/* With a route loaded, the map takes the lower half and leads the way; otherwise the rider's own fields. */}
-      {hub.route ? <div class="wk-map">{still ? <MapStill settings={settings} /> : <MapBlock live={live2} settings={settings} track={hub.track} route={hub.route} ahead={hub.ahead} slow={hub.saving} />}</div>
-        : <div class="wk-fields" ref={fieldsBox}><PageView page={shown} live={live2} settings={settings} recent={hub.rec.recent} track={[]} onHold={(b) => onHoldField(fields.id, b)} /></div>}
+      </button>}
+      {/* The workout's own fields, with or without a route (Todd, 10 Dec): route information is on the route and map
+          pages; a turn coming up shows here only as the turn sign, as any alert does, and then clears. */}
+      <div class="wk-fields" ref={fieldsBox}><PageView page={shown} live={live2} settings={settings} recent={hub.rec.recent} track={[]} onHold={(b) => onHoldField(fields.id, b)} /></div>
       {picGone.current ? null : <button class="wk-pic" data-dbl onClick={openSteps} aria-label="Show all the steps"><WorkoutBars workout={run.workout} at={n.at} height={34} ride /></button>}
     </div>
   );

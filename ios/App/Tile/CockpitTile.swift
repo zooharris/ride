@@ -86,6 +86,20 @@ private func barlow(_ size: CGFloat, bold: Bool = true) -> Font { .custom(bold ?
 private let orange = Color(red: 1, green: 0.478, blue: 0.102)
 private let soft = Color(red: 0.788, green: 0.82, blue: 0.859)
 
+/// The Antogo mark. On a face that shows full color, the mark in its own colors; on a tinted or one-color face, a
+/// single-color mark that takes the face's tint. Both are stored small (64 by 33 dots): an image much bigger than the
+/// place it fills can be left out of a watch-face tile altogether.
+struct TileMark: View {
+    @Environment(\.widgetRenderingMode) var mode
+    var body: some View {
+        if mode == .fullColor {
+            Image("Mark").resizable().scaledToFit()
+        } else {
+            Image("MarkMono").renderingMode(.template).resizable().scaledToFit().widgetAccentable()
+        }
+    }
+}
+
 /// Ride time: counting on by itself while riding, still while paused.
 struct RideClock: View {
     var s: TileState
@@ -113,7 +127,7 @@ struct TileView: View {
     /// Board 17: the mark, then COCKPIT · TODAY (or RIDING), the workout or the ride time, and its length or distance.
     private func rectangular(_ s: TileState?) -> some View {
         HStack(spacing: 7) {
-            Image("Mark").resizable().scaledToFit().frame(width: 30).widgetAccentable()
+            TileMark().frame(width: 30)
             VStack(alignment: .leading, spacing: 1) {
                 if let s = s, s.riding {
                     WordSteps(steps: [s.paused ? "COCKPIT · PAUSED" : "COCKPIT · RIDING", s.paused ? "PAUSED" : "RIDING"], font: barlow(13, bold: false)).foregroundColor(orange)
@@ -137,7 +151,7 @@ struct TileView: View {
         ZStack {
             AccessoryWidgetBackground()
             VStack(spacing: 0) {
-                Image("Mark").resizable().scaledToFit().frame(width: 26).widgetAccentable()
+                TileMark().frame(width: 26)
                 if let s = s, s.riding {
                     if s.paused { WordSteps(steps: [Words.clock(s.rideSecs), "Paused"], font: barlow(12)) }
                     else { Text(timerInterval: s.rideStart...Date.distantFuture, countsDown: false).font(barlow(12)).monospacedDigit().multilineTextAlignment(.center) }
@@ -152,7 +166,7 @@ struct TileView: View {
 
     /// The mark in the corner, with a short label along the edge.
     private func corner(_ s: TileState?) -> some View {
-        Image("Mark").resizable().scaledToFit().widgetAccentable()
+        TileMark().padding(4)
             .widgetLabel {
                 if let s = s, s.riding { Text(Words.distance(s.dist, s.imperial)) }
                 else if let s = s, let name = s.name { Text(Words.names(name).last(where: { $0.count <= 14 }) ?? "Workout") }

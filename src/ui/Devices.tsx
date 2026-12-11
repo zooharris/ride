@@ -76,7 +76,7 @@ function BluetoothNotes() {
   const bt = hub.bluetooth;
   return (
     <>
-      {!isNative ? <div class="note">Devices connect in the iPhone app. In a browser, use a practice ride to see the screens working.</div> : null}
+      {!isNative ? <div class="note">Devices connect in the iPhone app. In a browser, use a simulated ride to see the screens working.</div> : null}
       {isNative && bt === 'off' ? <div class="note warn">Bluetooth is turned off. Turn it on in the iPhone's Control Center.</div> : null}
       {isNative && bt === 'denied' ? <div class="note warn">Antogo Cockpit is not allowed to use Bluetooth. Allow it in Settings › Privacy &amp; Security › Bluetooth.</div> : null}
     </>

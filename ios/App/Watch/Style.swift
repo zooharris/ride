@@ -18,6 +18,20 @@ enum Ink {
     static let dark = Color(hex: 0x17181b)
     static let good = Color(hex: 0x2EE6A6)
     static let bad = Color(hex: 0xFF4D6A)
+    /// Red night (board 23): the edge and the zone pill.
+    /// Red night's bright edge and zone pill, #ff3b30 on the boards. Every Red night screen passes through the red filter
+    /// below, so it is written here as the color that comes out of that filter as #ff3b30.
+    static let redEdge = Color(hex: 0xffa69f)
+}
+
+/// Red night (item 5 of 10 Dec; boards 23 to 25): every screen red on black. Each color is turned to its red, so white
+/// numbers become bright red, grey captions a deeper red, button grounds a very dark red and the amber of a car behind
+/// a bright red takeover; black stays black. One white or colored element would defeat it, so it covers everything.
+struct RedNight: ViewModifier {
+    var on: Bool
+    func body(content: Content) -> some View {
+        if on { content.colorMultiply(Color(hex: 0xff5a4d)) } else { content }
+    }
 }
 
 extension Color {
@@ -125,11 +139,43 @@ struct Pill: View {
 struct PrimaryAction: ViewModifier {
     var on: Bool
     func body(content: Content) -> some View {
+        #if os(watchOS)
         if #available(watchOS 11.0, *) {
             content.handGestureShortcut(.primaryAction, isEnabled: on)
         } else {
             content
         }
+        #else
+        content
+        #endif
+    }
+}
+
+/*
+ The same drawing serves the watch and the picture of the watch on the phone's Watch page (10 Dec, item 6): these
+ helpers are the watch's own on the watch, and do nothing on the phone, where the picture is only looked at.
+ */
+enum CrownFeel { case low, medium }
+
+extension View {
+    /// The Digital Crown turning a value, one step for each click felt on the wrist.
+    @ViewBuilder func crownTurns(_ value: Binding<Double>, from: Double, through: Double, feel: CrownFeel, wraps: Bool) -> some View {
+        #if os(watchOS)
+        self.focusable().digitalCrownRotation(value, from: from, through: through, by: 1, sensitivity: feel == .low ? .low : .medium, isContinuous: wraps, isHapticFeedbackEnabled: true)
+        #else
+        self
+        #endif
+    }
+    /// A change of a value, with what it was before.
+    func whenChanged<V: Equatable>(_ value: V, perform: @escaping (V, V) -> Void) -> some View { modifier(Changed(value: value, perform: perform)) }
+}
+
+private struct Changed<V: Equatable>: ViewModifier {
+    let value: V
+    let perform: (V, V) -> Void
+    @State private var old: V?
+    func body(content: Content) -> some View {
+        content.onAppear { old = value }.onChange(of: value) { new in perform(old ?? new, new); old = new }
     }
 }
 

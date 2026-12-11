@@ -2,6 +2,7 @@
  * The screen a rider looks at while riding: their pages side by side. Swipe sideways to change page, down for the quick
  * panel, up for the ride controls; press and hold a field to change it. Every swipe has a button as well.
  */
+import { TURN_BAND_M, turnSignDue } from '../engine/turnSign';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { clockText } from '../engine/fields';
 import type { RideRecord } from '../engine/recorder';
@@ -20,7 +21,7 @@ import { GUIDE, sideWords } from '../engine/guide';
 import { ClimbDrawer } from './ClimbFields';
 
 /** A turn this near is shown as a band on any page without a map. */
-export const TURN_BAND_M = 400;
+export { TURN_BAND_M };
 /** A swipe up or down counts only when it begins between these shares of the screen's height. */
 export const MIDDLE_BAND = [0.22, 0.82] as const;
 /** An up or down swipe opens a sheet only when it travels this far (pixels) and is this many times steeper than it is wide. */
@@ -260,7 +261,7 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
       {carBehind || moment === 'clear' ? <CarBand /> : null}
       {paused ? <PausedStrip /> : lapShown ? <LapStrip /> : srcNote && !carBehind ? <div class="source-strip" role="status">{srcNote}</div> : !hub.alertStripHidden() && hub.alerts.length ? <AlertStrip open={alertsOpen} setOpen={setAlertsOpen} /> : null}
       {/* The practice note gives way to the Paused, Lap and source strips and to a car behind; it shows with the alert strip. */}
-      {hub.practice && !paused && !carBehind && !lapShown && !srcNote ? <div class="practice-note">Practice ride · pretend sensors · not saved</div> : null}
+      {hub.practice && !paused && !carBehind && !lapShown && !srcNote ? <div class="practice-note">Simulated ride · pretend sensors · not saved</div> : null}
       {wk && at === 0 ? null : <WorkoutStrip />}
       <div class="strip" ref={strip} onScroll={onScroll} onTouchStart={gestStart} onTouchMove={gestMove} onTouchEnd={gestEnd} onTouchCancel={gestEnd}>
         {(() => {
@@ -285,10 +286,14 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
       {(() => {
         // With a route, the next turn has its own line under the pages wherever the page in view has no map. Its place
         // is kept for the whole ride, so no field moves when a turn comes near; it lights up when the turn does.
-        const page = wk && at === 0 ? undefined : shown[at - lead];
-        const hasMap = wk && at === 0 ? !!hub.route : !!page?.blocks.some((b) => b.kind === 'map');
+        const onWorkout = !!wk && at === 0;
+        const page = onWorkout ? undefined : shown[at - lead];
+        const hasMap = !onWorkout && !!page?.blocks.some((b) => b.kind === 'map');
         if (!hub.route || hasMap) return null;
         const a = hub.ahead, imperial = settings.units === 'imperial', phase = hub.routePhase(), p = hub.pointer;
+        // On the workout page the turn sign shows only as an alert does: a turn inside its warning distance, or the
+        // rider off the route (or not yet on it); otherwise the room is the workout's (10 Dec).
+        if (onWorkout && !turnSignDue(phase, a?.cueIn)) return null;
         // To the start, or back to the route: an arrow turned the way to go, the distance, and the side it lies on.
         if (p && (phase === 'toStart' || phase === 'off')) {
           const rel = live.heading != null ? p.bearing - live.heading : p.bearing;
@@ -313,7 +318,7 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
               <button class="btn leave" onClick={() => { hub.screen({ brightness: -1 }); onLeave(); }}><span aria-hidden="true">✕</span>Leave</button>
               <button class="btn go start" onClick={() => hub.startRide(false)}>Start</button>
             </div>
-            <div class="before-hint">Swipe up for workout, route and sensors · <button class="link" onClick={() => hub.startRide(true)}>Practice ride</button></div>
+            <div class="before-hint">Swipe up for workout, route and sensors · <button class="link" onClick={() => hub.startRide(true)}>Simulated ride</button></div>
           </div>
         </>
       ) : buttons ? (
@@ -430,3 +435,4 @@ function AlertStrip({ open, setOpen }: { open: boolean; setOpen: (v: boolean) =>
     </div>
   );
 }
+

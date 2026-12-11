@@ -30,9 +30,11 @@ struct RootView: View {
             else { RidePager() }
         }
         .persistentSystemOverlays(.hidden)
+        // Red night (item 5 of 10 Dec): every screen red on black, nothing white or colored left.
+        .modifier(RedNight(on: m.red))
         .onAppear { m.wristDown = dimmed; m.inFront = phase == .active }
-        .onChange(of: dimmed) { _, v in m.wristDown = v }
-        .onChange(of: phase) { _, p in m.inFront = p == .active }
+        .whenChanged(dimmed) { _, v in m.wristDown = v }
+        .whenChanged(phase) { _, p in m.inFront = p == .active }
     }
 }
 
@@ -96,7 +98,7 @@ struct Wordmark: View {
     }
 }
 
-@MainActor private func zoneEdge(_ m: RideModel) -> Color { m.frame?.z.flatMap { Color(css: $0.col) } ?? Ink.rim }
+@MainActor private func zoneEdge(_ m: RideModel) -> Color { m.red ? Ink.redEdge : m.frame?.z.flatMap { Color(css: $0.col) } ?? Ink.rim }
 
 /// Ride time and the time of day, across the top.
 struct TopLine: View {
@@ -121,16 +123,9 @@ struct RidePager: View {
     @State private var crownAt = 0.0
 
     var body: some View {
-        GeometryReader { g in
-            let k = min(g.size.width / 396, g.size.height / 484)
-            ZStack(alignment: .topTrailing) {
-                PageBody(page: m.currentPage)
-                if m.pages.count > 1 { PageDots(count: m.pages.count, at: m.pageIndex, k: k) }
-            }
-        }
-        .focusable()
-        .digitalCrownRotation($crown, from: -100_000, through: 100_000, by: 1, sensitivity: .low, isContinuous: true, isHapticFeedbackEnabled: true)
-        .onChange(of: crown) { _, v in
+        RideFace()
+        .crownTurns($crown, from: -100_000, through: 100_000, feel: .low, wraps: true)
+        .whenChanged(crown) { _, v in
             let step = Int(v - crownAt)
             if step != 0 { crownAt = v; m.turn(step > 0 ? 1 : -1) }
         }
@@ -149,13 +144,43 @@ struct PageDots: View {
     var count: Int
     var at: Int
     var k: CGFloat
+    var on: Color = .white
+    var off: Color = Color(hex: 0x5b6b85)
     var body: some View {
         VStack(spacing: 5 * k) {
             ForEach(0..<count, id: \.self) { i in
-                Capsule().fill(i == at ? Color.white : Color(hex: 0x5b6b85)).frame(width: 7 * k, height: (i == at ? 16 : 7) * k)
+                Capsule().fill(i == at ? on : off).frame(width: 7 * k, height: (i == at ? 16 : 7) * k)
             }
         }
         .padding(.top, 150 * k).padding(.trailing, 9 * k)
+    }
+}
+
+/// The ride page in front, with its dots. The watch draws it in RidePager; the phone's Watch page draws the very same
+/// view as its picture of the watch (WatchPicture, item 6 of 10 Dec), so the two can never disagree.
+struct RideFace: View {
+    @EnvironmentObject var m: RideModel
+    var body: some View {
+        GeometryReader { g in
+            let k = min(g.size.width / 396, g.size.height / 484)
+            ZStack(alignment: .topTrailing) {
+                PageBody(page: m.currentPage)
+                if m.pages.count > 1 {
+                    let onMap = m.currentPage.kind == "map"
+                    let pal = MapPalette.of(onMap ? m.mapLook : (m.red ? "red" : "black"))
+                    PageDots(count: m.pages.count, at: m.pageIndex, k: k, on: pal.dotOn, off: pal.dotOff)
+                }
+            }
+        }
+    }
+}
+
+/// The phone's picture of the watch: the ride page as the watch draws it, in the watch's look. With `hits`, each field
+/// is painted over in its own flat color instead, so the phone can tell which field a finger lands on.
+struct WatchPicture: View {
+    @EnvironmentObject var m: RideModel
+    var body: some View {
+        RideFace().background(Color.black).modifier(RedNight(on: m.red && !m.previewHits))
     }
 }
 
@@ -242,7 +267,7 @@ struct KeyNumbers: View {
         let speedCap = m.imperial ? "MPH" : "KM/H"
         // Board 14: the watch keeps its own clock, so ride time stays white.
         Text(Words.clock(m.rideTime)).font(barlow(34, .semibold, k)).lineLimit(1)
-        if m.practice && !waiting { Caption(text: "PRACTICE", color: Ink.amber) }
+        if m.practice && !waiting { Caption(text: "SIMULATED", color: Ink.amber) }
         // The large number: power; with no power meter, heart rate; with neither, speed. Never empty.
         if pw.value != nil {
             Caption(text: "POWER · 3 S", color: waiting ? Ink.grey : Ink.soft)
@@ -281,13 +306,15 @@ struct KeyNumbers: View {
 
 /// The zone in words, in a filled pill of its color (board 2).
 struct ZonePill: View {
+    @EnvironmentObject var m: RideModel
     @Environment(\.k) var k
     var z: Frame.Zone
     var body: some View {
+        // In Red night the zones cannot be told apart by color: the zone is in words in a red pill (board 23).
         Text("ZONE \(z.n) · \(z.name.uppercased())").font(barlow(21, .bold, k)).tracking(1 * k)
-            .foregroundColor(Color(hex: 0x06210f))
+            .foregroundColor(m.red ? .black : Color(hex: 0x06210f))
             .padding(.vertical, 4 * k).padding(.horizontal, 16 * k)
-            .background(RoundedRectangle(cornerRadius: 16 * k).fill(Color(css: z.col) ?? Ink.soft))
+            .background(RoundedRectangle(cornerRadius: 16 * k).fill(m.red ? Ink.redEdge : Color(css: z.col) ?? Ink.soft))
     }
 }
 
@@ -326,7 +353,7 @@ private func standingColor(_ s: String?) -> Color {
 struct WorkoutPage: View {
     @EnvironmentObject var m: RideModel
     var body: some View { Board(edge: zoneEdge(m)) { Inner() } }
-    private struct Inner: View {
+    struct Inner: View {
         @EnvironmentObject var m: RideModel
         @Environment(\.k) var k
         var body: some View {
@@ -337,10 +364,13 @@ struct WorkoutPage: View {
                 let share = (w.dur ?? 0) > 0 ? max(0, min(1, w.left / w.dur!)) : 0
                 let ring = old ? Ink.grey : standingColor(w.standing)
                 let of = w.i.map { i in w.n.map { " · \(i + 1) OF \($0)" } ?? "" } ?? ""
+                // A turn close, or off the route: the turn band, as on board 12, then it clears (item 3 of 10 Dec).
+                if !old, m.frame?.off == true || m.frame?.tn?.near == true { TurnBand(dark: Color(hex: 0x14213a)) }
                 Caption(text: w.step.uppercased() + of, color: old ? Ink.grey : Ink.soft)
                 ZStack {
                     Circle().stroke(Ink.button, lineWidth: 16 * k)
-                    Circle().trim(from: 0, to: share).stroke(ring, style: StrokeStyle(lineWidth: 16 * k, lineCap: .round)).rotationEffect(.degrees(-90))
+                    // In Red night the three standings differ by the ring's fill as well as in words: solid, dashed, thin.
+                    Circle().trim(from: 0, to: share).stroke(ring, style: Self.ringStyle(m.red ? w.standing : nil, k)).rotationEffect(.degrees(-90))
                     VStack(spacing: 0) {
                         Text(w.done ? "DONE" : w.held ? "WAIT" : Words.clock(w.left)).font(barlow(76, .bold, k)).foregroundColor(old ? Ink.grey : .white).lineLimit(1).minimumScaleFactor(0.5)
                         Text(w.held ? "PRESS LAP TO START" : "LEFT IN STEP").font(barlow(20, .semibold, k)).foregroundColor(Ink.soft)
@@ -367,6 +397,41 @@ struct WorkoutPage: View {
                 }
             }
         }
+    }
+}
+
+extension WorkoutPage.Inner {
+    static func ringStyle(_ standing: String?, _ k: CGFloat) -> StrokeStyle {
+        switch standing {
+        case "edge": return StrokeStyle(lineWidth: 16 * k, lineCap: .butt, dash: [14 * k, 8 * k])
+        case "off": return StrokeStyle(lineWidth: 6 * k, lineCap: .round)
+        default: return StrokeStyle(lineWidth: 16 * k, lineCap: .round)
+        }
+    }
+}
+
+/// Board 12's band: the next turn's arrow, how far, and the words; or Off route.
+struct TurnBand: View {
+    @EnvironmentObject var m: RideModel
+    @Environment(\.k) var k
+    var dark: Color
+    var body: some View {
+        HStack(spacing: 12 * k) {
+            if m.frame?.off == true {
+                Text("OFF ROUTE").font(barlow(30, .bold, k)).tracking(2 * k).frame(maxWidth: .infinity)
+            } else if let t = m.frame?.tn {
+                TurnArrow(kind: t.kind).frame(width: 44 * k)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(Words.toTurn(t.inM, m.imperial)).font(barlow(30, .bold, k))
+                    Text(t.words.capitalizingFirst).font(barlow(20, .semibold, k)).lineLimit(1).minimumScaleFactor(0.6)
+                }
+                Spacer(minLength: 0)
+            }
+        }
+        .foregroundColor(.white)
+        .padding(.vertical, 6 * k).padding(.horizontal, 14 * k)
+        .frame(maxWidth: .infinity)
+        .background(RoundedRectangle(cornerRadius: 22 * k).fill(dark))
     }
 }
 
@@ -552,9 +617,8 @@ struct MusicView: View {
     var body: some View {
         Board(edge: .black) { Inner() }
             .gesture(DragGesture(minimumDistance: 24).onEnded { g in if g.translation.width > 40 { m.showMusic = false } })
-            .focusable()
-            .digitalCrownRotation($crown, from: -100_000, through: 100_000, by: 1, sensitivity: .low, isContinuous: true, isHapticFeedbackEnabled: true)
-            .onChange(of: crown) { old, v in
+            .crownTurns($crown, from: -100_000, through: 100_000, feel: .low, wraps: true)
+            .whenChanged(crown) { old, v in
                 // The crown turns the pages: from Music it goes back into the ride pages' circle.
                 if Int(v) != Int(old) { m.showMusic = false; m.turn(v > old ? 1 : -1) }
             }
@@ -650,7 +714,7 @@ struct ConfirmEndView: View {
         @Environment(\.k) var k
         var body: some View {
             Text("END THE RIDE?").font(barlow(34, .bold, k)).tracking(2 * k).padding(.top, 20 * k)
-            Text(m.practice ? "A practice ride is not saved." : "Cockpit on your iPhone saves it.").font(barlow(22, .semibold, k)).foregroundColor(Ink.soft).multilineTextAlignment(.center)
+            Text(m.practice ? "A simulated ride is not saved." : "Cockpit on your iPhone saves it.").font(barlow(22, .semibold, k)).foregroundColor(Ink.soft).multilineTextAlignment(.center)
             Spacer(minLength: 0)
             Pill(title: "END RIDE", fill: Ink.orange, ink: Ink.ink) { m.end() }
             Pill(title: "KEEP RIDING", fill: Ink.button, ink: .white, height: 62, size: 26) { m.confirmingEnd = false }.padding(.top, 2 * k)

@@ -14,6 +14,7 @@ import type { Live } from '../engine/recorder';
 import type { WorkoutNow } from '../engine/workoutRun';
 import { fuseShare } from '../engine/radarMoments';
 import { clockText } from '../engine/fields';
+import { TURN_BAND_M } from '../engine/turnSign';
 import type { WatchPageKind } from './pages';
 import { HR_ZONE_NAMES, POWER_ZONE_NAMES, ZONE_COLOURS, hrZoneColourIndex } from '../engine/zones';
 
@@ -21,7 +22,7 @@ export const WATCH = {
   /** How often a frame is sent while a ride is on (milliseconds), and while the phone is on Home (the Ready screen). */
   everyMs: 1000, idleEveryMs: 5000,
   /** A turn this close (metres) is shown inside the car-behind takeover (board 12). Farther, the takeover is board 5. */
-  turnCloseM: 400,
+  turnCloseM: TURN_BAND_M,
   /** Segments in the car-behind bar (boards 5 and 12). */
   carSegments: 8,
   /** The watch waits this long (milliseconds) without a frame during a ride before showing Waiting for iPhone (board 14).
@@ -38,7 +39,7 @@ export interface WatchFrame {
   /** When it was made (ms since 1970), and its number, so the watch keeps only the newest. */
   at: number; seq: number;
   st: WatchState;
-  /** A practice ride: the watch shows it like a ride, says "Practice", and nothing is saved anywhere. */
+  /** A simulated ride: the watch shows it like a ride, says "Simulated", and nothing is saved anywhere. */
   pr: boolean;
   /** Miles and feet, else kilometres and metres. */
   im: boolean;
@@ -91,8 +92,10 @@ export interface WatchFrame {
   ptr?: [number, number];
   /** How often the phone's screens were paused during this ride, and the longest pause in seconds (Diagnostics). */
   dg?: { n: number; s: number };
-  /** The ride just ended (board 16): saved, discarded or a practice ride, with what it has numbers for. */
+  /** The ride just ended (board 16): saved, discarded or a simulated ride, with what it has numbers for. */
   fin?: RideEnd;
+  /** The watch's look (item 5 of 10 Dec): the map's look, and whether every screen is red. */
+  lk?: { m: 'day' | 'night' | 'black' | 'red'; red: boolean };
 }
 
 /** The end of a ride, for the watch's summary (board 16). A number the ride has no data for is left out. */
@@ -125,6 +128,7 @@ export interface FrameInput {
   pointer?: [number, number];
   diag?: WatchFrame['dg'];
   end?: RideEnd;
+  look?: WatchFrame['lk'];
 }
 
 const round = (v: number | undefined, k = 1) => (v == null || !Number.isFinite(v) ? undefined : Math.round(v * k) / k);
@@ -168,6 +172,7 @@ export function watchFrame(i: FrameInput): WatchFrame {
   if (i.pointer) f.ptr = i.pointer;
   if (i.diag) f.dg = i.diag;
   if (i.end) f.fin = i.end;
+  if (i.look) f.lk = i.look;
   if (i.vehicles.length) f.car = { eta: round(first?.eta), n: i.vehicles.length, lit: Math.max(1, Math.ceil(fuseShare(first?.eta) * WATCH.carSegments)) };
   return f;
 }
@@ -175,7 +180,7 @@ export function watchFrame(i: FrameInput): WatchFrame {
 /** What changed enough to be worth sending before the second is up: the ride's state, a car appearing or leaving. */
 export function urgent(prev: WatchFrame | undefined, next: WatchFrame): boolean {
   if (!prev) return true;
-  return prev.st !== next.st || !!prev.car !== !!next.car || (prev.car?.n ?? 0) < (next.car?.n ?? 0) || prev.off !== next.off || prev.lap !== next.lap || prev.wk?.i !== next.wk?.i;
+  return prev.st !== next.st || !!prev.car !== !!next.car || (prev.car?.n ?? 0) < (next.car?.n ?? 0) || prev.off !== next.off || prev.lap !== next.lap || prev.wk?.i !== next.wk?.i || prev.lk?.m !== next.lk?.m || prev.lk?.red !== next.lk?.red;
 }
 
 /** A workout's shape for the Ready screen (board 1): at most `bars` bars, each [share of the workout's time, share of

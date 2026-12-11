@@ -113,7 +113,7 @@ export function Summary({ ride, onDone, onDelete }: { ride: RideRecord; onDone: 
   );
   return (
     <div class={`screen sumv2${small ? ' small' : ''}${tight ? ' tight' : ''}`}>
-      <Header title={ride.name === 'Practice ride' ? 'Practice ride' : rideTitle(ride)} onBack={onDone} right={onDelete && kept ? <button class="sum-bin" aria-label="Delete this ride" onClick={() => setConfirming(true)}><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg></button> : undefined} />
+      <Header title={ride.name === 'Simulated ride' ? 'Simulated ride' : rideTitle(ride)} onBack={onDone} right={onDelete && kept ? <button class="sum-bin" aria-label="Delete this ride" onClick={() => setConfirming(true)}><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg></button> : undefined} />
       <div class="route-facts sum-head">{head.map(([v, unit]) => <span><em>{v}</em>{unit}</span>)}</div>
       <div class="sum-sub"><span>{dateText(ride.start).replace(/, \d{4}$/, '')} · {timeText(ride.start)}</span>
         {kept?.folder && folder ? <span class="badge in">In Antogo</span> : kept?.toAntogo && folder ? <span class="badge going">Going to Antogo</span> : kept && folder ? <button class="badge send" onClick={() => void hub.sendToAntogo(ride.id)}>Send to Antogo</button> : null}</div>

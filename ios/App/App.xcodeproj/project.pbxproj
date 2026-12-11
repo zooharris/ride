@@ -41,6 +41,21 @@
 		A7C0F4E7E8A1BA736B9BB872 /* BarlowSemiCondensed-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A7C0C907EE724434A61D4040 /* BarlowSemiCondensed-Bold.ttf */; };
 		A7C0F64194F46E47E9F7420B /* BarlowSemiCondensed-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = A7C04555D5C22F86CE38C20B /* BarlowSemiCondensed-OFL.txt */; };
 		A7C04EA2ECE905D4A96F1ECD /* CockpitTile.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A7C00FF1C26E659D157C5145 /* CockpitTile.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A7C00B65ECBBAF80F3A3BE94 /* RideSound.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C06C3EEF7118003507C3A2 /* RideSound.swift */; };
+		A7C04949A05EF4B73486E044 /* Model.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0A45FC383030E52541793 /* Model.swift */; };
+		A7C01E09CD27C21F6CE582A9 /* Link.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0926D5D85AAD091C4B4A2 /* Link.swift */; };
+		A7C0465E9232B3AB26F58671 /* Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C01A83EDB0F3D7BD04BBF9 /* Session.swift */; };
+		A7C0791B2E970E018259397E /* Style.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C005FABDF14BB4DDC2BA26 /* Style.swift */; };
+		A7C05D880A23D127CBE6A14E /* Pages.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C079506A04B8C76830699C /* Pages.swift */; };
+		A7C074451F06BB1D8D8C389C /* Check.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C09C152EF493904A7268B4 /* Check.swift */; };
+		A7C0866EEAF46648CCC9A8AC /* Haptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0FB75FF464FD033C5834C /* Haptics.swift */; };
+		A7C06CF036C2D96281FE71AF /* RidePages.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C071DBC5735F997EB7FCFB /* RidePages.swift */; };
+		A7C0D59255A575CF56230737 /* TileState.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0A588BEE3FDE740705089 /* TileState.swift */; };
+		A7C0A03C1421FC64B3571131 /* BarlowSemiCondensed-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A7C0ED1CF0712222BC543C3E /* BarlowSemiCondensed-Medium.ttf */; };
+		A7C06878D47136EFC2B473AF /* BarlowSemiCondensed-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A7C0D322FFB0BA1A378962A5 /* BarlowSemiCondensed-SemiBold.ttf */; };
+		A7C055928516BFCEC3109747 /* BarlowSemiCondensed-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A7C0C907EE724434A61D4040 /* BarlowSemiCondensed-Bold.ttf */; };
+		A7C00FADC3CCBB944293B436 /* BarlowSemiCondensed-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = A7C04555D5C22F86CE38C20B /* BarlowSemiCondensed-OFL.txt */; };
+		A7C0834CDC8A29F7DF9117ED /* RideWatchPicture.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C04B15CC2C41A9390E9B53 /* RideWatchPicture.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -122,6 +137,8 @@
 		A7C026AB63212F34722F093C /* Tile.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Tile.entitlements; sourceTree = "<group>"; };
 		A7C05FC67A0DE567C1EBB596 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A7C00FF1C26E659D157C5145 /* CockpitTile.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CockpitTile.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A7C06C3EEF7118003507C3A2 /* RideSound.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RideSound.swift; sourceTree = "<group>"; };
+		A7C04B15CC2C41A9390E9B53 /* RideWatchPicture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RideWatchPicture.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -176,6 +193,8 @@
 			children = (
 				9582B6822FE993A50072D4E8 /* SceneDelegate.swift */,
 				A7C00C95FF7D810090FAEF3F /* RideWatch.swift */,
+				A7C06C3EEF7118003507C3A2 /* RideSound.swift */,
+				A7C04B15CC2C41A9390E9B53 /* RideWatchPicture.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
@@ -351,6 +370,10 @@
 				50379B232058CBB4000EE86E /* capacitor.config.json in Resources */,
 				504EC30D1FED79650016851F /* Main.storyboard in Resources */,
 				2FAD9763203C412B000D30F8 /* config.xml in Resources */,
+				A7C0A03C1421FC64B3571131 /* BarlowSemiCondensed-Medium.ttf in Resources */,
+				A7C06878D47136EFC2B473AF /* BarlowSemiCondensed-SemiBold.ttf in Resources */,
+				A7C055928516BFCEC3109747 /* BarlowSemiCondensed-Bold.ttf in Resources */,
+				A7C00FADC3CCBB944293B436 /* BarlowSemiCondensed-OFL.txt in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -387,6 +410,17 @@
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */,
 				A7C04B36E1DDFC63247BD318 /* RideWatch.swift in Sources */,
+				A7C00B65ECBBAF80F3A3BE94 /* RideSound.swift in Sources */,
+				A7C04949A05EF4B73486E044 /* Model.swift in Sources */,
+				A7C01E09CD27C21F6CE582A9 /* Link.swift in Sources */,
+				A7C0465E9232B3AB26F58671 /* Session.swift in Sources */,
+				A7C0791B2E970E018259397E /* Style.swift in Sources */,
+				A7C05D880A23D127CBE6A14E /* Pages.swift in Sources */,
+				A7C074451F06BB1D8D8C389C /* Check.swift in Sources */,
+				A7C0866EEAF46648CCC9A8AC /* Haptics.swift in Sources */,
+				A7C06CF036C2D96281FE71AF /* RidePages.swift in Sources */,
+				A7C0D59255A575CF56230737 /* TileState.swift in Sources */,
+				A7C0834CDC8A29F7DF9117ED /* RideWatchPicture.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

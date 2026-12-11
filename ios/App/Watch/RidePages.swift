@@ -24,7 +24,7 @@ struct PageBody: View {
     }
 }
 
-@MainActor private func edgeOf(_ m: RideModel) -> Color { m.frame?.z.flatMap { Color(css: $0.col) } ?? Ink.rim }
+@MainActor private func edgeOf(_ m: RideModel) -> Color { m.red ? Ink.redEdge : m.frame?.z.flatMap { Color(css: $0.col) } ?? Ink.rim }
 @MainActor private func ink(_ m: RideModel) -> Color { m.screensAsleep || !m.fresh ? Ink.grey : .white }
 
 /// LAP and PAUSE at the foot of the number pages (boards 2 and 10).
@@ -45,7 +45,18 @@ struct Holdable: ViewModifier {
     var page: String
     var place: Int
     func body(content: Content) -> some View {
-        content.contentShape(Rectangle()).onLongPressGesture(minimumDuration: 0.6) { m.choosing = RideModel.Slot(page: page, place: place) }
+        content.contentShape(Rectangle())
+            // On the phone's picture of the watch, the field chosen there is outlined in orange (item 6).
+            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Ink.orange, lineWidth: 3).padding(-3).opacity(m.isPreview && !m.previewHits && m.previewSelected == place && m.currentPage.id == page ? 1 : 0))
+            .overlay(Rectangle().fill(Holdable.hitColor(place)).opacity(m.previewHits ? 1 : 0))
+            .onLongPressGesture(minimumDuration: 0.6) { m.choosing = RideModel.Slot(page: page, place: place) }
+    }
+}
+
+extension Holdable {
+    /// The flat colors of the phone's tap map, one per field place (src/watch/preview.ts reads them back).
+    static func hitColor(_ place: Int) -> Color {
+        [Color(red: 1, green: 0, blue: 0), Color(red: 0, green: 1, blue: 0), Color(red: 0, green: 0, blue: 1), Color(red: 1, green: 0, blue: 1)][max(0, min(3, place))]
     }
 }
 
@@ -62,7 +73,7 @@ struct KeyPage: View {
         var body: some View {
             let main = m.mainField(of: page), r = m.reading(main)
             Text(Words.clock(m.rideTime)).font(barlow(34, .semibold, k)).lineLimit(1)
-            if m.practice { Caption(text: "PRACTICE", color: Ink.amber) }
+            if m.practice { Caption(text: "SIMULATED", color: Ink.amber) }
             VStack(spacing: 8 * k) {
                 Caption(text: r.name.uppercased(), color: Ink.soft)
                 BigNumber(text: r.text, unit: r.unit, size: 132, unitSize: 30, color: ink(m), unitColor: Ink.soft)
@@ -171,6 +182,7 @@ struct FieldChooserView: View {
     @EnvironmentObject var m: RideModel
     var slot: RideModel.Slot
     @State private var at = 0.0
+    @State private var crown = 0.0
     @State private var ready = false
     var body: some View {
         let list = m.fieldList.isEmpty ? [("p3", "Power · 3 s"), ("hr", "Heart rate"), ("spd", "Speed"), ("dist", "Distance")] : m.fieldList
@@ -208,8 +220,13 @@ struct FieldChooserView: View {
             .environment(\.k, k)
         }
         .ignoresSafeArea()
-        .focusable()
-        .digitalCrownRotation($at, from: 0, through: Double(max(0, list.count - 1)), by: 1, sensitivity: .medium, isContinuous: false, isHapticFeedbackEnabled: true)
+        // One field for each click of the crown, felt on the wrist, however fast it is turned; the list stops at its
+        // ends (Todd, 10 Dec: the list had flown by too fast to pick from).
+        .crownTurns($crown, from: -100_000, through: 100_000, feel: .low, wraps: true)
+        .whenChanged(crown) { old, new in
+            guard new != old else { return }
+            at = max(0, min(Double(list.count - 1), at + (new > old ? 1 : -1)))
+        }
         .gesture(DragGesture(minimumDistance: 20).onEnded { g in
             if g.translation.width > 60 { m.choosing = nil }
             else { at = max(0, min(Double(list.count - 1), at + (g.translation.height < 0 ? 1 : -1))) }
@@ -222,31 +239,69 @@ struct FieldChooserView: View {
     }
 }
 
-// MARK: - Board 9: the route map
+// MARK: - The route map in four looks (boards 20, 21, 22 and 24; item 4 of 10 Dec)
 
-/// A line drawing, heading up: the route ahead bold orange, the road ridden white, the rider's pointer, the roads round
-/// faint; the next turn on top, distance left at the foot. It zooms itself to keep the next turn in view. With no route,
-/// the road ridden and a line back to the start; off the route, the band says so and a line shows the way back.
+/// One look of the map, from its board.
+struct MapPalette {
+    var ground: Color
+    var roadEdge: Color?; var roadEdgeW: CGFloat; var road: Color; var roadW: CGFloat
+    var routeEdge: Color; var route: Color; var routeW: CGFloat
+    var riddenEdge: Color?; var ridden: Color; var riddenW: CGFloat; var riddenDots: Bool
+    var pointer: Color; var arrow: Color
+    var edge: Color; var pill: Color; var pillInk: Color; var text: Color
+    var dotOn: Color; var dotOff: Color
+
+    static func of(_ look: String) -> MapPalette {
+        switch look {
+        case "day": return MapPalette(ground: Color(hex: 0xf3efe4), roadEdge: Color(hex: 0x9aa6b6), roadEdgeW: 14, road: .white, roadW: 9,
+                                      routeEdge: Color(hex: 0x7a2d00), route: Color(hex: 0xff6a00), routeW: 16, riddenEdge: .white, ridden: Color(hex: 0x1746c9), riddenW: 13, riddenDots: false,
+                                      pointer: Color(hex: 0x141414), arrow: .white, edge: Ink.orange, pill: Ink.orange, pillInk: Ink.ink, text: .white, dotOn: Color(hex: 0x141414), dotOff: Color(hex: 0x5b6b85))
+        case "night": return MapPalette(ground: Color(hex: 0x1b4a8f), roadEdge: nil, roadEdgeW: 0, road: Color(hex: 0xeaf1ff), roadW: 9,
+                                        routeEdge: .white, route: Ink.orange, routeW: 16, riddenEdge: Color(hex: 0x1b4a8f), ridden: Color(hex: 0xffe14d), riddenW: 13, riddenDots: false,
+                                        pointer: .white, arrow: Color(hex: 0x1b4a8f), edge: Ink.orange, pill: Ink.orange, pillInk: Ink.ink, text: .white, dotOn: .white, dotOff: Color(hex: 0x5b6b85))
+        // Red night (board 24). The whole watch passes through the red filter (RedNight), so these are written as the
+        // colors that come out of it as the board's: white is #ff5a4d, #7d4c45 is the roads' #7d1b15, and so on.
+        case "red": return MapPalette(ground: .black, roadEdge: nil, roadEdgeW: 0, road: Color(hex: 0x7d4c45), roadW: 9,
+                                      routeEdge: .black, route: .white, routeW: 17, riddenEdge: nil, ridden: Color(hex: 0xc29690), riddenW: 9, riddenDots: true,
+                                      pointer: .white, arrow: .black, edge: Ink.redEdge, pill: Ink.redEdge, pillInk: .black, text: .white, dotOn: .white, dotOff: Color(hex: 0x8a5850))
+        default: return MapPalette(ground: .black, roadEdge: nil, roadEdgeW: 0, road: Color(hex: 0xaeb8c8), roadW: 9,
+                                   routeEdge: .white, route: Ink.orange, routeW: 16, riddenEdge: .black, ridden: Color(hex: 0xffe14d), riddenW: 13, riddenDots: false,
+                                   pointer: .white, arrow: .black, edge: Ink.orange, pill: Ink.orange, pillInk: Ink.ink, text: .white, dotOn: .white, dotOff: Color(hex: 0x5b6b85))
+        }
+    }
+    /// The same map grey, when the phone's screens are asleep and the route ahead is the last they gave.
+    func asleep() -> MapPalette {
+        var p = self
+        p.route = Ink.grey; p.ridden = Ink.grey; p.pill = Ink.grey
+        return p
+    }
+}
+
+/// A line drawing, heading up: the route ahead bold, the road ridden, the rider's pointer, the roads round about; the
+/// next turn on top, distance left at the foot. It zooms itself to keep the next turn in view. With no route, the
+/// road ridden and a line back to the start; off the route, the band says so and a line shows the way back. Parkland
+/// is not drawn: the roads the watch receives carry no parkland, and adding it would need a heavier stream.
 struct MapPage: View {
     @EnvironmentObject var m: RideModel
     var body: some View {
         GeometryReader { g in
             let k = min(g.size.width / 396, g.size.height / 484)
             let old = m.screensAsleep
+            let pal = old ? MapPalette.of(m.mapLook).asleep() : MapPalette.of(m.mapLook)
             ZStack {
-                Color.black
-                MapDrawing(k: k, old: old)
+                pal.ground
+                MapDrawing(k: k, pal: pal)
                 VStack(spacing: 8 * k) {
-                    Top(k: k, old: old)
+                    Top(k: k, pal: pal)
                     Spacer(minLength: 0)
                     if let left = m.frame?.rl {
                         Text("\(Words.ridden(left, m.imperial)) left\(m.frame?.eta.map { " · \(Words.minutesOfDay($0))" } ?? "")")
-                            .font(barlow(24, .bold, k)).foregroundColor(old ? Ink.grey : .white)
+                            .font(barlow(24, .bold, k)).foregroundColor(pal.text)
                             .padding(.vertical, 4 * k).padding(.horizontal, 16 * k).background(RoundedRectangle(cornerRadius: 16 * k).fill(Color.black))
                     }
                 }
                 .padding(.top, 28 * k).padding(.horizontal, 30 * k).padding(.bottom, 24 * k)
-                RoundedRectangle(cornerRadius: 98 * k, style: .continuous).strokeBorder(old ? Ink.grey : Ink.orange, lineWidth: 5 * k)
+                RoundedRectangle(cornerRadius: 98 * k, style: .continuous).strokeBorder(old ? Ink.grey : pal.edge, lineWidth: 5 * k)
             }
             .environment(\.k, k)
         }
@@ -256,24 +311,24 @@ struct MapPage: View {
     private struct Top: View {
         @EnvironmentObject var m: RideModel
         var k: CGFloat
-        var old: Bool
+        var pal: MapPalette
         var body: some View {
             if m.frame?.off == true {
-                Text("OFF ROUTE · WAY BACK").font(barlow(30, .bold, k)).tracking(1 * k).foregroundColor(Ink.ink)
-                    .padding(.vertical, 8 * k).padding(.horizontal, 20 * k).background(Capsule().fill(old ? Ink.grey : Ink.amber))
+                Text("OFF ROUTE · WAY BACK").font(barlow(30, .bold, k)).tracking(1 * k).foregroundColor(pal.pillInk)
+                    .padding(.vertical, 8 * k).padding(.horizontal, 20 * k).background(Capsule().fill(m.red ? pal.pill : Ink.amber))
             } else if let t = m.frame?.tn {
                 HStack(spacing: 12 * k) {
-                    TurnArrow(kind: t.kind, color: Ink.ink).frame(width: 34 * k)
+                    TurnArrow(kind: t.kind, color: pal.pillInk).frame(width: 34 * k)
                     Text(Words.toTurn(t.inM, m.imperial)).font(barlow(34, .bold, k))
                 }
-                .foregroundColor(Ink.ink).padding(.vertical, 8 * k).padding(.horizontal, 20 * k).background(Capsule().fill(old ? Ink.grey : Ink.orange))
+                .foregroundColor(pal.pillInk).padding(.vertical, 8 * k).padding(.horizontal, 20 * k).background(Capsule().fill(pal.pill))
                 if let road = t.road {
-                    Text(road).font(barlow(26, .bold, k)).foregroundColor(old ? Ink.grey : .white).lineLimit(1).minimumScaleFactor(0.6)
+                    Text(road).font(barlow(26, .bold, k)).foregroundColor(pal.text).lineLimit(1).minimumScaleFactor(0.6)
                         .padding(.vertical, 2 * k).padding(.horizontal, 14 * k).background(RoundedRectangle(cornerRadius: 14 * k).fill(Color.black))
                 }
             } else if m.frame?.rid == nil, m.frame?.ptr != nil {
-                Text("BACK TO START").font(barlow(26, .bold, k)).tracking(1 * k).foregroundColor(old ? Ink.grey : .white)
-                    .padding(.vertical, 6 * k).padding(.horizontal, 16 * k).background(Capsule().fill(Ink.button))
+                Text("BACK TO START").font(barlow(26, .bold, k)).tracking(1 * k).foregroundColor(pal.text)
+                    .padding(.vertical, 6 * k).padding(.horizontal, 16 * k).background(Capsule().fill(Color.black))
             }
         }
     }
@@ -283,7 +338,7 @@ struct MapPage: View {
 struct MapDrawing: View {
     @EnvironmentObject var m: RideModel
     var k: CGFloat
-    var old: Bool
+    var pal: MapPalette
     var body: some View {
         Canvas { ctx, size in
             guard let p = m.frame?.pos, p.count >= 2, let la = p[0], let lo = p[1] else { return }
@@ -298,23 +353,33 @@ struct MapDrawing: View {
                 return CGPoint(x: centre.x + x * cos(rad) - y * sin(rad), y: centre.y + x * sin(rad) + y * cos(rad))
             }
             func line(_ pts: [[Double]]) -> Path { var path = Path(); for (i, a) in pts.enumerated() where a.count >= 2 { i == 0 ? path.move(to: pt(a)) : path.addLine(to: pt(a)) }; return path }
-            for r in m.roads { ctx.stroke(line(r), with: .color(Color(hex: 0x2a3a57)), style: StrokeStyle(lineWidth: 7 * k, lineCap: .round, lineJoin: .round)) }
+            let round = { (w: CGFloat) in StrokeStyle(lineWidth: w * k, lineCap: .round, lineJoin: .round) }
+            for r in m.roads {
+                let path = line(r)
+                if let e = pal.roadEdge { ctx.stroke(path, with: .color(e), style: round(pal.roadEdgeW)) }
+                ctx.stroke(path, with: .color(pal.road), style: round(pal.roadW))
+            }
             if !m.routePts.isEmpty {
                 let route = line(m.routePts)
-                ctx.stroke(route, with: .color(.black), style: StrokeStyle(lineWidth: 22 * k, lineCap: .round, lineJoin: .round))
-                ctx.stroke(route, with: .color(old ? Ink.grey : Ink.orange), style: StrokeStyle(lineWidth: 13 * k, lineCap: .round, lineJoin: .round))
+                ctx.stroke(route, with: .color(pal.routeEdge), style: round(pal.routeW + 7))
+                ctx.stroke(route, with: .color(pal.route), style: round(pal.routeW))
             }
-            if m.trail.count > 1 { ctx.stroke(line(m.trail), with: .color(old ? Ink.grey : .white), style: StrokeStyle(lineWidth: 13 * k, lineCap: .round, lineJoin: .round)) }
+            if m.trail.count > 1 {
+                let ridden = line(m.trail)
+                if let e = pal.riddenEdge { ctx.stroke(ridden, with: .color(e), style: round(pal.riddenW + 9)) }
+                // In Red night the road ridden is told by its shape, a dotted line, not by its color.
+                ctx.stroke(ridden, with: .color(pal.ridden), style: pal.riddenDots ? StrokeStyle(lineWidth: pal.riddenW * k, lineCap: .round, lineJoin: .round, dash: [2 * k, 16 * k]) : round(pal.riddenW))
+            }
             if let b = m.frame?.ptr, b.count >= 2 {
                 var path = Path(); path.move(to: centre); path.addLine(to: pt(b))
-                ctx.stroke(path, with: .color(old ? Ink.grey : Ink.amber), style: StrokeStyle(lineWidth: 6 * k, lineCap: .round, dash: [14 * k, 12 * k]))
+                ctx.stroke(path, with: .color(m.red ? pal.route : Ink.amber), style: StrokeStyle(lineWidth: 6 * k, lineCap: .round, dash: [14 * k, 12 * k]))
             }
-            // The rider: a white pointer in a black ring, always pointing up (the way they face).
-            ctx.fill(Path(ellipseIn: CGRect(x: centre.x - 26 * k, y: centre.y - 26 * k, width: 52 * k, height: 52 * k)), with: .color(.black))
+            // The rider: a pointer in a ring, always pointing up (the way they face).
+            ctx.fill(Path(ellipseIn: CGRect(x: centre.x - 28 * k, y: centre.y - 28 * k, width: 56 * k, height: 56 * k)), with: .color(pal.pointer))
             var arrow = Path()
             arrow.move(to: CGPoint(x: centre.x, y: centre.y - 22 * k)); arrow.addLine(to: CGPoint(x: centre.x + 17 * k, y: centre.y + 16 * k))
             arrow.addLine(to: CGPoint(x: centre.x, y: centre.y + 7 * k)); arrow.addLine(to: CGPoint(x: centre.x - 17 * k, y: centre.y + 16 * k)); arrow.closeSubpath()
-            ctx.fill(arrow, with: .color(.white))
+            ctx.fill(arrow, with: .color(pal.arrow))
         }
     }
     static func metres(_ a: Double, _ b: Double, _ c: Double, _ d: Double) -> Double {
@@ -343,7 +408,7 @@ struct SummaryView: View {
                     Path { p in p.move(to: CGPoint(x: 3 * k, y: 12 * k)); p.addLine(to: CGPoint(x: 11 * k, y: 20 * k)); p.addLine(to: CGPoint(x: 27 * k, y: 4 * k)) }
                         .stroke(Color(hex: 0x35d07f), style: StrokeStyle(lineWidth: 5 * k, lineCap: .round, lineJoin: .round)).frame(width: 30 * k, height: 24 * k)
                 }
-                Text(saved ? "RIDE SAVED" : end.how == "practice" ? "PRACTICE RIDE" : "RIDE DISCARDED").font(barlow(28, .bold, k)).tracking(3 * k)
+                Text(saved ? "RIDE SAVED" : end.how == "practice" ? "SIMULATED RIDE" : "RIDE DISCARDED").font(barlow(28, .bold, k)).tracking(3 * k)
                     .foregroundColor(saved ? Color(hex: 0x35d07f) : Ink.amber)
             }.padding(.top, 4 * k)
             Text(Words.clock(end.rt)).font(barlow(84, .bold, k)).lineLimit(1).minimumScaleFactor(0.6)
@@ -363,7 +428,7 @@ struct SummaryView: View {
                 }.padding(.top, 4 * k)
             }
             Spacer(minLength: 0)
-            Text(saved ? "The full ride is on your iPhone" : end.how == "practice" ? "Practice rides are not saved" : "The ride was discarded on your iPhone").font(barlow(20, .semibold, k)).foregroundColor(Ink.soft)
+            Text(saved ? "The full ride is on your iPhone" : end.how == "practice" ? "Simulated rides are not saved" : "The ride was discarded on your iPhone").font(barlow(20, .semibold, k)).foregroundColor(Ink.soft)
             Pill(title: "DONE", fill: Ink.button, ink: .white, height: 62, size: 26, primary: true) { m.dismissEnd() }
         }
         /// Only what the ride has numbers for (board 16).

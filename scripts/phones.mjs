@@ -32,7 +32,7 @@ for (const [phone, P] of phones) for (const look of LOOKS) {
   await page.goto('http://localhost:4183/?nosplash');
   const shot = (name) => page.screenshot({ path: `${out}/${phone}-${look}-${name}.png` });
   await page.getByRole('button', { name: /^Menu/ }).click();
-  await page.getByRole('button', { name: /Practice ride/ }).click();
+  await page.getByRole('button', { name: /Simulated ride/ }).click();
   await page.waitForTimeout(3000);
   // What is over the pages, set by hand so each state can be held still.
   const setOver = (alert, moment) => page.evaluate(({ alert, moment }) => {

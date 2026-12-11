@@ -1,8 +1,11 @@
+#if os(watchOS)
 import WatchKit
+#endif
 
 /// The wrist taps (brief of 10 Dec), one table so each can be tuned after a ride.
 enum Tap: CaseIterable { case stepChange, turnAhead, turnNow, carBehind, offRoute, paused, resumed }
 
+#if os(watchOS)
 enum Haptics {
     /// Each tap: what plays, and when (seconds after the first).
     static let table: [Tap: [(WKHapticType, Double)]] = [
@@ -27,3 +30,7 @@ enum Haptics {
         }
     }
 }
+#else
+/// The phone's picture of the watch makes no taps.
+enum Haptics { static func play(_ t: Tap) {} }
+#endif

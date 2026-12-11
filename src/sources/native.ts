@@ -62,6 +62,12 @@ export interface RideNative {
   watchSend: WatchPort['watchSend'];
   watchOpen: WatchPort['watchOpen'];
   watchData: WatchPort['watchData'];
+  /** Voice and tones from the app's own side (10 Dec), heard with the phone locked: src/sound.ts. */
+  soundSay(o: { words: string }): Promise<void>;
+  /** The picture of the watch (item 6 of 10 Dec): a page drawn by the watch app's own views, as PNG (base64), and the
+   *  tap map, each field painted in its own flat color. */
+  watchPicture(o: { frame: string; page: string; selected?: number; width: number; height: number; scale: number; route: number[][]; trail: number[][]; roads: number[][][] }): Promise<{ png: string; hits: string }>;
+  soundNotes(o: { notes: Array<{ hz: number; at: number; len: number; loud: number }> }): Promise<void>;
   device(): Promise<{ battery: number; charging: boolean; /** Test build on the publishing machine only. */ tour?: boolean }>;
   addListener(event: 'btFound', fn: (e: { devices: FoundSensor[] }) => void): unknown;
 }

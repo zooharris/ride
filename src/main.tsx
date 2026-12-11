@@ -120,7 +120,7 @@ function App() {
     }} />;
     case 'summary': {
       const back = () => setScreen(screen.from === 'history' ? { at: 'history' } : { at: 'home' });
-      const saved = screen.ride.name !== 'Practice ride';
+      const saved = screen.ride.name !== 'Simulated ride';
       return <Summary ride={screen.ride} onDone={back} onDelete={saved ? () => void hub.deleteOnPurpose(screen.ride.id).then(back) : undefined} />;
     }
     case 'sensors': return <Sensors back={menu} only={screen.only} />;

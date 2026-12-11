@@ -1,7 +1,9 @@
 import Foundation
 import SwiftUI
 import CoreLocation
+#if os(watchOS)
 import WatchKit
+#endif
 import WidgetKit
 
 /*
@@ -82,6 +84,7 @@ struct Frame: Decodable, Equatable {
     var ptr: [Double]?
     var dg: Diag?
     var fin: End?
+    var lk: Look?
 
     struct Zone: Decodable, Equatable { var by: String; var n: Int; var name: String; var col: String }
     struct Workout: Decodable, Equatable {
@@ -101,6 +104,8 @@ struct Frame: Decodable, Equatable {
     /** A watch page (item 2): its id, its kind, and its fields. */
     struct WPage: Decodable, Equatable, Hashable { var id: String; var kind: String; var f: [String] }
     struct Diag: Decodable, Equatable { var n: Int; var s: Int }
+    /** The watch's look (item 5 of 10 Dec): the map's look, and whether every screen is red. */
+    struct Look: Decodable, Equatable { var m: String; var red: Bool }
     /** The ride just ended (board 16). */
     struct End: Decodable, Equatable { var at: Double; var how: String; var im: Bool; var rt: Double; var d: Double?; var asc: Double?; var pw: Double?; var hr: Double?; var dg: Diag? }
 
@@ -135,6 +140,25 @@ final class RideModel: ObservableObject {
     @Published var wristDown = false
     @Published var inFront = true
     let check = ButtonCheck()
+    let isPreview: Bool
+    /// The field outlined on the phone's picture of the watch.
+    @Published var previewSelected: Int?
+    /// Drawing the tap map for the phone's picture (WatchPicture), not the picture itself.
+    @Published var previewHits = false
+
+    /// Every screen red (Red night), and the map's look. Kept between openings, so the splash is red too.
+    var red: Bool { frame?.lk?.red ?? UserDefaults.standard.bool(forKey: "redLook") }
+    /// The map's look: the phone's latest word, else the last one heard (frames made while the phone's screens sleep,
+    /// and the moments before the first frame, carry none).
+    var mapLook: String { frame?.lk?.m ?? UserDefaults.standard.string(forKey: "mapLook") ?? (red ? "red" : "black") }
+
+    /// The phone's picture of the watch (item 6): a page as the watch draws it, with sample numbers.
+    func preview(frame f: Frame, page id: String, selected: Int?, route: [[Double]], trail: [[Double]]) {
+        frame = f; frameAt = Date(); now = Date()
+        page = pages.firstIndex { $0.id == id } ?? 0
+        previewSelected = selected
+        routePts = route; self.trail = trail
+    }
 
     /// The ride's mode, fixed at Start; nil with no ride.
     private(set) var mode: RideMode?
@@ -156,7 +180,11 @@ final class RideModel: ObservableObject {
     private let link = PhoneLink.shared
     private var timer: Timer?
 
-    init() {
+    /// `preview`: the picture of the watch on the phone's Watch page, drawn by this same code with sample numbers; it
+    /// starts no link, no clock and no workout.
+    init(preview: Bool = false) {
+        self.isPreview = preview
+        if preview { opened = true; return }
         link.onFrame = { [weak self] f in Task { @MainActor in self?.take(f) } }
         link.onReach = { [weak self] r in Task { @MainActor in self?.phoneReachable = r } }
         link.onMusic = { [weak self] mu in Task { @MainActor in self?.music = mu } }
@@ -277,6 +305,7 @@ final class RideModel: ObservableObject {
         if trail.count < tr.count { trail = tr }
     }
     func takeRoads(_ lines: [[[Double]]]) { roads = lines }
+    func previewRoads(_ lines: [[[Double]]]) { roads = lines }
 
     // MARK: - The end of a ride (board 16)
 
@@ -397,6 +426,8 @@ final class RideModel: ObservableObject {
         let before = frame
         frame = f; frameAt = Date(); now = Date()
         if let mu = f.mu { music = mu }
+        if let lk = f.lk, lk.red != UserDefaults.standard.bool(forKey: "redLook") { UserDefaults.standard.set(lk.red, forKey: "redLook") }
+        if let lk = f.lk, lk.m != UserDefaults.standard.string(forKey: "mapLook") { UserDefaults.standard.set(lk.m, forKey: "mapLook") }
         if let fl = f.fl {
             fieldList = fl.compactMap { $0.count >= 2 ? ($0[0], $0[1]) : nil }
             UserDefaults.standard.set(fl, forKey: "fieldList")

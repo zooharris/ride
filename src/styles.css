@@ -2204,3 +2204,53 @@ html[data-theme='red'] .screen.ride.car .tl-saver { color: #ff4a3d; }
 /* Links in Help (Map data): readable in every look. */
 .help-p a { color: #19C6E8; font-weight: 700; text-decoration: underline; overflow-wrap: anywhere; }
 [data-theme='day'] .help-p a { color: #0a6aa3; } [data-theme='red'] .help-p a { color: var(--ink); }
+
+/* The Watch page (corrections of 10 Dec, item 6; board 19): the picture of the watch, the strip of pages, the field
+   card, Move, Hide and Delete, and Watch look at the foot. It fits every supported phone without scrolling; on the
+   smallest the picture shrinks first. Colors come from the phone's look. */
+.screen.wp2 { display: flex; flex-direction: column; align-items: center; gap: 10px; overflow: hidden; font-family: 'Barlow Semi Condensed', system-ui, sans-serif; }
+.wp2-pic { flex: 1 1 0; min-height: 150px; max-height: 268px; width: 100%; display: flex; justify-content: center; container-type: size; }
+.wp2-head { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.wp2-head h1 { margin: 0; font-size: 28px; font-weight: 800; }
+.wp2-prof { padding: 7px 14px; border-radius: 18px; background: var(--panel2); color: var(--ink); font-size: 16px; font-weight: 800; letter-spacing: 1px; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wp2-watch { --wh: 100%; position: relative; height: 100%; aspect-ratio: 224 / 268; box-sizing: border-box; padding: 4.1cqh; background: #17181b; border-radius: 22.4cqh; flex: none; }
+.wp2-crown { position: absolute; right: -7px; top: 28%; width: 8px; height: 13%; border-radius: 4px; background: #3a3d44; }
+.wp2-side { position: absolute; right: -4px; top: 50%; width: 5px; height: 17%; border-radius: 3px; background: #3a3d44; }
+.wp2-screen { width: 100%; height: 100%; border-radius: 19cqh; overflow: hidden; background: #000; cursor: pointer; }
+.wp2-screen img { width: 100%; height: 100%; display: block; }
+.wp2-stand { height: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 16% 10%; box-sizing: border-box; align-content: center; }
+.wp2-stand button { border: 0; border-radius: 12px; background: #14213a; color: #fff; font: inherit; font-weight: 800; font-size: 14px; padding: 10px 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wp2-stand button.on { outline: 3px solid #ff7a1a; outline-offset: 1px; }
+.wp2-stand b { grid-column: 1 / -1; color: #fff; text-align: center; font-size: 18px; }
+.wp2-sample { margin: 0; font-size: 15px; font-weight: 600; color: var(--mute); opacity: 0.85; text-align: center; }
+.wp2-strip { width: 100%; display: flex; gap: 8px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; flex: none; scroll-snap-type: x proximity; padding: 3px 2px; box-sizing: border-box; }
+.wp2-strip::-webkit-scrollbar { display: none; }
+.wp2-item { flex: none; min-width: 72px; display: flex; flex-direction: column; align-items: center; gap: 4px; border: 0; background: none; padding: 0; color: var(--ink); font: inherit; scroll-snap-align: center; }
+.wp2-item.hidden { opacity: 0.5; }
+.wp2-item.hidden.on { opacity: 0.75; }
+.wp2-mini { width: 62px; height: 76px; box-sizing: border-box; border: 2px solid var(--line); border-radius: 18px; background: #000; display: flex; align-items: center; justify-content: center; }
+.wp2-item.on .wp2-mini { border: 3px solid #ff7a1a; }
+.wp2-item b { font-size: 14px; font-weight: 700; line-height: 1; white-space: nowrap; }
+.wp2-item.on b { color: var(--go); }
+.wp2-item small { font-size: 11px; font-weight: 800; letter-spacing: 1px; line-height: 1; height: 11px; color: var(--mute); }
+.wp2-strip.moving .wp2-item:not(.on) { opacity: 0.8; }
+.wp2-blocks { display: flex; flex-direction: column; gap: 4px; }
+.wp2-blocks > span { display: flex; gap: 4px; justify-content: center; }
+.wp2-blocks i { display: block; width: 15px; height: 13px; border-radius: 3px; background: #fff; }
+.wp2-blocks > span:only-child i, .wp2-blocks > span:first-child:has(i:only-child) i { width: 34px; }
+.wp2-plus { font-size: 40px; font-weight: 600; color: #fff; line-height: 1; }
+.ap-card .wp2-mini { margin: 0 auto; }
+.wp2-card { width: 100%; box-sizing: border-box; min-height: 76px; padding: 10px 14px; border-radius: 22px; background: var(--panel2); display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: none; }
+.wp2-card > div { min-width: 0; display: flex; flex-direction: column; }
+.wp2-card small { font-size: 14px; font-weight: 700; letter-spacing: 1.5px; color: var(--go); }
+.wp2-card b { font-size: 26px; font-weight: 800; line-height: 1.1; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wp2-hint { font-size: 15px; color: var(--mute); line-height: 1.25; }
+.wp2-card button, .wp2-acts button { height: 50px; padding: 0 20px; border: 0; border-radius: 25px; font: inherit; font-size: 19px; font-weight: 800; letter-spacing: 1px; flex: none; }
+.wp2 button.go { background: var(--go); color: var(--go-ink); }
+.wp2-acts { width: 100%; display: flex; gap: 10px; flex: none; }
+.wp2-acts button { flex: 1; padding: 0 6px; background: var(--panel2); color: var(--ink); }
+.wp2-acts button:disabled { opacity: 0.45; }
+.wp2-look { width: 100%; min-height: 58px; box-sizing: border-box; padding: 0 18px; border: 0; border-radius: 22px; background: var(--panel2); color: var(--ink); display: flex; align-items: center; justify-content: space-between; gap: 10px; font: inherit; flex: none; }
+.wp2-look small { white-space: nowrap; font-size: 14px; font-weight: 700; letter-spacing: 1.5px; color: var(--mute); }
+.wp2-look span { display: flex; align-items: center; gap: 10px; font-size: 21px; font-weight: 800; white-space: nowrap; }
+.src-name small { display: block; font-size: 14px; color: var(--mute); font-weight: 500; }

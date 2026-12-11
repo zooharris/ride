@@ -54,7 +54,7 @@ export function healthDue(r: RideRecord | undefined, o: { on: boolean; practice?
   if (!r || !o.on || o.practice) return false;
   if ((o.writer ?? HEALTH_WRITER) !== HEALTH_WRITER) return false;
   // A ride brought in as a file was recorded by another device, which keeps its own record of it.
-  if (r.from === 'file' || r.name === 'Practice ride') return false;
+  if (r.from === 'file' || r.name === 'Simulated ride' || r.name === 'Practice ride') return false;
   if (r.health?.ok) return false;
   const n = r.samples?.t?.length ?? 0;
   return !r.trimmed && n > 1 && r.samples.t[n - 1] > 0;

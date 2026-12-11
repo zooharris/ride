@@ -129,6 +129,9 @@ public class RideNativePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "watchSend", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "watchOpen", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "watchData", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "soundSay", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "soundNotes", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "watchPicture", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "btScan", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "btStopScan", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "btUse", returnType: CAPPluginReturnPromise),
@@ -172,6 +175,10 @@ public class RideNativePlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func watchSend(_ call: CAPPluginCall) { RideWatch.shared.send(call) }
     @objc func watchOpen(_ call: CAPPluginCall) { RideWatch.shared.open(call) }
     @objc func watchData(_ call: CAPPluginCall) { RideWatch.shared.data(call) }
+    /// Voice and tones, heard with the phone locked (RideSound.swift).
+    @objc func soundSay(_ call: CAPPluginCall) { RideSound.shared.say(call) }
+    @objc func soundNotes(_ call: CAPPluginCall) { RideSound.shared.notes(call) }
+    @objc func watchPicture(_ call: CAPPluginCall) { Task { @MainActor in RideWatchPicture.draw(call) } }
     @objc func healthState(_ call: CAPPluginCall) { RideHealth.shared.state(call) }
     @objc func healthAllow(_ call: CAPPluginCall) { onMain { RideHealth.shared.allow(call) } }
     @objc func healthSave(_ call: CAPPluginCall) { RideHealth.shared.save(call) }

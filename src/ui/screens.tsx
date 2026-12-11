@@ -193,7 +193,7 @@ export function Menu({ back, go }: { back: () => void; go: (to: MenuTo) => void 
       </div>
       {/* Only with Cockpit's watch app installed (10 Dec). */}
       {hub.watch.present ? row('watch', 'Watch', `${prof?.name ?? 'Road'} · ${hub.watchPages().filter((p) => !p.hidden).length} pages on the Apple Watch`) : null}
-      {row('practice', 'Practice ride', 'Pretend sensors, radar and road')}
+      {row('practice', 'Simulated ride', 'Pretend sensors, radar and road')}
       {row('help', 'Help and About', 'How everything works')}
     </div>
   );
@@ -634,7 +634,7 @@ const HELP: Array<[string, string, string[]]> = [
     'To add a sensor, open Menu, then Sensors, then "+ Add a device". Wake the sensor first: turn the cranks for a power meter, put on a heart-rate strap. Tap Add. Once added, a sensor connects by itself whenever it is switched on and near.',
     'Two devices that send the same thing, such as a heart strap and a watch, are never mixed. On Sensors, tap the one to use for each measure; the other stands by and takes over if the first is lost, and a strip says so while you ride.',
     'You can ride with no sensors at all. The phone alone gives speed, distance, time, climbing and the map.',
-    'To try everything without going outside, open Menu, then Practice ride. It uses pretend sensors, a pretend radar and pretend lights, and nothing is saved.',
+    'To try everything without going outside, open Menu, then Simulated ride. It uses pretend sensors, a pretend radar and pretend lights, and nothing is saved. Pause it and the pretend rider stops; resume and it rides on.',
   ]],
   ['Home', 'The first screen you see', [
     'At the top is a picture of the day where you are: the sky, the weather and the time of day, with a line about today. When Antogo has judged the day, the line gives its call (ride as planned, lighter, easy, or rest); Antogo\'s coach explains it in Antogo itself.',
@@ -687,6 +687,7 @@ const HELP: Array<[string, string, string[]]> = [
     'The tile\'s color says how the step is going, judged by the step so far, not by the moment: green inside the range; light green just outside; then amber, orange and red as it drifts further away.',
     'Swipe up for Easier and Harder (the whole workout, 1% at a time) and Skip step.',
     'On your other pages, a one-line strip shows the step, its target and its time left.',
+    'With a route as well, the workout page keeps its own fields at their usual sizes and shows no map. When a turn comes within 400 m (a quarter mile), or you leave the route, the turn sign shows across the page; once you are past the turn or back on the route, it clears.',
     'If you do not want to finish a workout, end the ride and start a free one.',
   ]],
   ['Climbs', 'The climb drawer and the climb page', [
@@ -696,7 +697,7 @@ const HELP: Array<[string, string, string[]]> = [
   ]],
   ['Routes and turns', 'Following a route', [
     'Add a route from a GPX, TCX or FIT file (from Strava, Ride with GPS, Komoot, Garmin and others): open the file on your phone and choose Antogo Cockpit, or tap Add in Routes.',
-    'Choose a route before you start. Cockpit points the way to the start, then calls each turn with a tone and, if you like, a voice.',
+    'Choose a route before you start. Cockpit points the way to the start, then calls each turn with a tone and, if you like, a voice. Turns, workout tones and car-behind warnings keep sounding with the phone locked or in a pocket, through your headphones if they are connected, and music turns down while Cockpit speaks. With Sound all off in Settings, nothing plays.',
     'On a page with no map, a band above the buttons shows the next turn, how far, and which road.',
     'If you leave the route, Cockpit points the way back. For road directions to the start or back to the route, tap the band and choose Apple Maps.',
   ]],
@@ -745,7 +746,7 @@ const HELP: Array<[string, string, string[]]> = [
   ['Apple Health', 'Saving your rides to Health', [
     'Cockpit can save each ride you save to Apple Health, as a cycling workout. It is off until you turn on "Save rides to Apple Health" in Settings; the iPhone then asks your permission.',
     'What is saved: the ride\'s start and end, its pauses, distance, heart rate, energy when you rode with power, and the route when the phone had GPS. Cockpit reads nothing from Health.',
-    'A practice ride and a discarded ride are never saved to Health, and a ride is saved there once. If a ride could not be added, its page says so and offers to try again.',
+    'A simulated ride and a discarded ride are never saved to Health, and a ride is saved there once. If a ride could not be added, its page says so and offers to try again.',
     'Turn it off in Settings at any time. Rides already in Health stay there; remove them in the Health app if you want them gone.',
     'If you did not allow it when asked: in the iPhone\'s Settings, open Health (under Apps on recent versions of iOS), then Data Access & Devices, then Antogo Cockpit, and turn on Workouts. Then turn the switch on again.',
   ]],
@@ -766,8 +767,9 @@ const HELP: Array<[string, string, string[]]> = [
     'Start a ride from either. On the phone, tap Start as usual and the watch app opens by itself. On the watch, open Cockpit and press Start. Cockpit must be open on your iPhone (it may be behind a locked screen); if it has been closed, the watch asks you to open it.',
     'On the watch, turn the Digital Crown or swipe up and down to go round the ride pages: your key numbers, the workout step when a workout is running, and the next turn when you follow a route. Swipe right for the Remote: Pause, Lap, your lights, End (while paused, by pressing and holding it), and two arrows that turn the page on the phone. Pressing and holding the top of the Remote opens the button check. Swipe left for Music: the music Cockpit plays on your iPhone, with buttons for the track and the volume.',
     'Buttons: on Apple Watch Ultra, set Settings, Action Button, to Workout, then Cockpit. The Action button then starts a ride, and each later press pauses or resumes it. On watches with double tap, tapping your finger and thumb together twice starts, pauses and resumes. Lap is on the screen. End ride appears when the ride is paused, and asks once.',
-    'The watch\'s pages belong to the ride profile, like the phone\'s. A new rider starts with key numbers, the workout step (while a workout runs), the next turn (on a route), a route map and four fields. To change them, open Menu, then Watch (shown once the watch app is installed): add a ready-made page, hide one, move one, or tap a field to choose what it shows. On the watch, press and hold a field, turn the Digital Crown to another and tap it. Both change the same pages.',
-    'The route map is a line drawing: the route ahead in orange, the road you have ridden in white, the roads nearby faint, and you in the middle, facing up. With no route it shows the way back to where you started. When a ride ends, the watch shows its time, distance, climb and averages, and tells you it is saved on your iPhone.',
+    'The watch\'s pages belong to the ride profile, like the phone\'s. A new rider starts with key numbers, the workout step (while a workout runs), the next turn (on a route), a route map and four fields. To change them, open Menu, then Watch (shown once the watch app is installed). At the top is a picture of the watch showing the page you chose, drawn exactly as the watch draws it, with sample numbers. Tap a field on the picture, then Change, to choose what it shows. Below the picture, the pages are in the order the Digital Crown turns through them: tap one to see it, then Move, Hide or Delete it; the last one adds a page. On the watch, press and hold a field, turn the Digital Crown to another (one field for each click) and tap it. Both change the same pages.',
+    'Watch look, at the foot of the Watch page: Follow the phone (the watch\'s map takes the phone\'s look), Day, Night, Black or Red night. The map takes the look you choose; the other pages stay black. Red night turns every screen of the watch red for riding in the dark: zones and cars behind are told by their words and shapes, not by color. The watch-face tile keeps the watch face\'s own colors.',
+    'The route map is a line drawing: the route ahead in bold, the road you have ridden in a second color (dotted in Red night), the roads nearby, and you in the middle, facing up. With no route it shows the way back to where you started. The workout page has no map: when a turn comes within 400 m (a quarter mile), or you leave the route, a turn band shows across it, then clears. When a ride ends, the watch shows its time, distance, climb and averages, and tells you it is saved on your iPhone.',
     'The faint roads on the watch\'s map come from OpenStreetMap, the same map data as Cockpit\'s own maps. Map data © OpenStreetMap contributors; see Map data in Help.',
     'The watch-face tile: long-press your watch face, tap Edit, choose a place, and pick Antogo Cockpit. Before a ride it shows today\'s workout and its length (or Ready to ride); during a ride, the ride time and distance. Tap it to open Cockpit.',
     'The watch taps your wrist: two quick taps when a workout step changes, one long tap when a turn is ahead and another at the turn, a firm double tap for each car behind, three taps when you leave the route, and one tap when the ride pauses or resumes.',

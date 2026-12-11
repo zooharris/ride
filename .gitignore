@@ -4,3 +4,4 @@ dist
 build
 test-results
 shots
+__pycache__

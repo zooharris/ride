@@ -75,6 +75,9 @@ jobs:
             plutil -p "$APP/Watch/CockpitWatch.app/PlugIns/CockpitTile.appex/Info.plist" | tee -a logs/3-device.log
             codesign --force --sign - --entitlements ios/App/Tile/Tile.entitlements "$APP/Watch/CockpitWatch.app/PlugIns/CockpitTile.appex"
             codesign -d --entitlements - "$APP/Watch/CockpitWatch.app/PlugIns/CockpitTile.appex" 2>&1 | tee -a logs/3-device.log
+            # The marks inside the built tile: their names, how they are drawn (template = takes the face's tint) and size.
+            xcrun assetutil --info "$APP/Watch/CockpitWatch.app/PlugIns/CockpitTile.appex/Assets.car" > logs/4-tile-assets.json 2>&1 || true
+            python3 -c "import json,sys; [print(a.get('Name'), a.get('AssetType'), a.get('Template Mode') or a.get('RenderingMode'), a.get('PixelWidth'), a.get('PixelHeight'), a.get('Scale')) for a in json.load(open('logs/4-tile-assets.json')) if a.get('Name')]" > logs/4-tile-assets.txt 2>&1 || true
           else echo "No watch-face tile in this build." | tee -a logs/3-device.log; fi
           codesign --force --sign - --entitlements ios/App/Watch/Watch.entitlements "$APP/Watch/CockpitWatch.app"
           codesign -d --entitlements - "$APP/Watch/CockpitWatch.app" 2>&1 | tee -a logs/3-device.log

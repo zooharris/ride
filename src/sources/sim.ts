@@ -1,5 +1,5 @@
 /**
- * A practice ride: pretend sensors and a pretend road, so the screens can be looked at on the sofa and in a browser.
+ * A simulated ride (called the practice ride before 10 Dec): pretend sensors and a pretend road, so the screens can be looked at on the sofa and in a browser.
  * It produces the same kind of events the phone does, with their times, and nothing from it is ever mixed with a real ride.
  */
 import type { Fix, Reading } from '../engine/recorder';
@@ -45,9 +45,22 @@ export class PracticeRide {
     return 90 + 38 * Math.sin(d / 900) + 12 * Math.sin(d / 330 + 1);
   }
 
-  step(t: number): SimStep {
+  /** One moment of the ride. While the ride is paused (`paused`), the pretend rider stops as a real one would: no
+   *  power, no cadence, speed falling to nothing, the road standing still; it rides on when the ride resumes. */
+  step(t: number, paused = false): SimStep {
     const dt = this.at ? Math.min(2, (t - this.at) / 1000) : 0;
     this.at = t;
+    if (paused) {
+      this.spd = Math.max(0, this.spd - this.spd * Math.min(1, dt * 1.5) - dt * 0.5);
+      this.dist += this.spd * dt;
+      this.hr += (75 - this.hr) * Math.min(1, dt * 0.03);
+      const here = this.path ? this.onPath(this.dist) : undefined;
+      const a = (this.dist / 5200) * 2 * Math.PI, r = 5200 / (2 * Math.PI);
+      const lat = here?.lat ?? this.lat0 + (r * Math.sin(a) + 140 * Math.sin(3 * a)) / 111320;
+      const lon = here?.lon ?? this.lon0 + (r * (1 - Math.cos(a)) + 180 * Math.sin(2 * a)) / (111320 * Math.cos((this.lat0 * Math.PI) / 180));
+      const alt = here?.alt ?? this.height(this.dist);
+      return { t, reading: { power: 0, hr: Math.round(this.hr), cad: 0, balance: 50 }, fix: { lat, lon, alt, acc: 5, vacc: 6, spd: this.spd, crs: here?.crs }, baro: alt - 90 };
+    }
     const slope = (this.height(this.dist + 8) - this.height(this.dist - 8)) / 16;
     // Effort rises on the climbs and eases on the way down, with a harder block every few minutes.
     const block = Math.sin(t / 97000) > 0.55 ? 0.25 : 0;

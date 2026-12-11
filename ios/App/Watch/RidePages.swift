@@ -661,6 +661,12 @@ struct MapDrawing: View {
                     }
                 }
             }
+            // The pictures mode's check of the rules: why each name was placed or left out.
+            if m.pictureScreen?.hasSuffix("-why") == true {
+                for (i, w) in MapNames.why.prefix(14).enumerated() {
+                    ctx.draw(ctx.resolve(Text(w).font(.system(size: 7.5)).foregroundColor(.red)), at: CGPoint(x: 8, y: lay.banner + 6 + CGFloat(i) * 9), anchor: .topLeading)
+                }
+            }
             // The rider: a pointer in a ring, always pointing up (the way they face), the proof's size.
             let rr = px(20)
             ctx.fill(Path(ellipseIn: CGRect(x: centre.x - rr, y: centre.y - rr, width: 2 * rr, height: 2 * rr)), with: .color(pal.pointer))

@@ -1,0 +1,4 @@
+map-soap-middle-why:day
+map-main-middle-why:day
+map-hood-middle-why:day
+map-side-middle-why:day

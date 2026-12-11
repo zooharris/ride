@@ -322,7 +322,11 @@ enum MapNames {
     /// and the larger parks and lakes only. In order: streets ahead on the route, main roads, connecting roads, side
     /// streets nearest the rider. `advances` gives the width each letter of a name takes (points) at a size and
     /// weight, as set in the whole name (kerning included).
+    /// Why each name was placed or left out, for the pictures mode's check of the rules.
+    nonisolated(unsafe) static var why: [String] = []
     static func place(roads: [Road], areas: [Area], scene sc: Scene, advances: (String, CGFloat, Bool) -> [CGFloat]) -> [Placed] {
+        why = []
+        var tally = [0, 0, 0, 0]
         let W = sc.size.width, H = sc.size.height
         func p(_ v: CGFloat) -> CGFloat { px(v, width: W) }
         var taken: [(CGPoint, CGFloat)] = []
@@ -344,7 +348,7 @@ enum MapNames {
             guard adv.count == chars.count else { return nil }
             let total = adv.reduce(0, +)
             let cu = cumulative(pts)
-            guard let len = cu.last, len >= total * 1.12, pts.count > 1 else { return nil }
+            guard let len = cu.last, len >= total * 1.12, pts.count > 1 else { tally[3] += 1; return nil }
             func at(_ d0: CGFloat) -> (CGPoint, CGFloat) {
                 let d = max(0, min(len, d0))
                 var i = 0
@@ -366,15 +370,15 @@ enum MapNames {
                     angs.append(an); d += a
                     if flip { an += .pi }
                     q = CGPoint(x: q.x - sin(an) * offset, y: q.y + cos(an) * offset)
-                    if blocked(q.x, q.y, size * 0.42) { ok = false; break }
-                    if offset == 0, busy.contains(where: { distance(q, toLine: $0) < size * 0.62 }) { ok = false; break }
+                    if blocked(q.x, q.y, size * 0.42) { ok = false; tally[0] += 1; break }
+                    if offset == 0, busy.contains(where: { distance(q, toLine: $0) < size * 0.62 }) { ok = false; tally[1] += 1; break }
                     out.append(Glyph(ch: ch, at: q, angle: an))
                 }
                 guard ok, !out.isEmpty else { continue }
                 func diff(_ a: CGFloat, _ b: CGFloat) -> CGFloat { abs(atan2(sin(a - b), cos(a - b))) }
                 var bend: CGFloat = 0
                 if angs.count > 1 { for i in 1..<angs.count { bend = max(bend, diff(angs[i], angs[i - 1])) } }
-                if bend > 0.16 || diff(angs[angs.count - 1], angs[0]) > 0.55 { continue }
+                if bend > 0.16 || diff(angs[angs.count - 1], angs[0]) > 0.55 { tally[2] += 1; continue }
                 if flip { out.reverse() }
                 return out
             }
@@ -434,6 +438,7 @@ enum MapNames {
             var prefer = (cu.last ?? 0) / 2
             if c.cross != nil, sc.routeAhead.count > 1, let best = c.road.pts.indices.min(by: { distance(c.road.pts[$0], toLine: sc.routeAhead) < distance(c.road.pts[$1], toLine: sc.routeAhead) }) { prefer = cu[best] }
             // A road the route or the road ridden runs along is named beside it, not on it.
+            tally = [0, 0, 0, 0]
             let onBusy = c.road.pts.filter { q in busy.contains { distance(q, toLine: $0) < p(6) } }.count * 2 > c.road.pts.count
             let off = onBusy ? (sc.roadWidth[kind] ?? p(3)) / 2 + size * 0.62 : 0
             for o in (off > 0 ? [off, -off] : [0]) {
@@ -444,6 +449,7 @@ enum MapNames {
                     break
                 }
             }
+            why.append("\(name) k\(kind) s\(Int(score(c))) d\(Int(c.dm)) n\(c.road.pts.count) " + (done.contains(name) ? "PLACED" : "blk\(tally[0]) busy\(tally[1]) bend\(tally[2]) short\(tally[3])"))
         }
         // The larger parks and lakes, level at their middles, zoomed out and in the middle.
         if sc.zoom != .near {

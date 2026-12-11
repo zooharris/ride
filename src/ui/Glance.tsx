@@ -108,7 +108,8 @@ export function WeekBar({ week, children }: { week: WeekSummary; children?: prea
 }
 
 /** A tiny trend line; the last point is dotted. */
-export function Sparkline({ values, color = 'var(--aqua)', width = 72, height = 22, label }: { values: Array<number | null>; color?: string; width?: number; height?: number; label?: string }) {
+/** `marks`: places (by index) where the reading's source changed (11 Dec 2026, Sources), drawn as a thin upright line. */
+export function Sparkline({ values, color = 'var(--aqua)', width = 72, height = 22, label, marks }: { values: Array<number | null>; color?: string; width?: number; height?: number; label?: string; marks?: number[] }) {
   const pts = values.map((v, i) => ({ v, i })).filter((p): p is { v: number; i: number } => p.v != null && isFinite(p.v));
   if (pts.length < 2) return <svg width={width} height={height} aria-hidden="true" />;
   const lo = Math.min(...pts.map((p) => p.v)), hi = Math.max(...pts.map((p) => p.v));
@@ -119,6 +120,7 @@ export function Sparkline({ values, color = 'var(--aqua)', width = 72, height = 
   const last = pts[pts.length - 1];
   return (
     <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label ?? 'trend'} style="display:block;overflow:visible">
+      {(marks ?? []).map((i) => <line key={i} class="spark-mark" x1={x(i - 0.5)} x2={x(i - 0.5)} y1={0} y2={height} stroke="var(--ink-3)" stroke-width="1" stroke-dasharray="2 2" />)}
       <path d={d} fill="none" stroke={color} stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
       <circle cx={x(last.i)} cy={y(last.v)} r="2.4" fill={color} />
     </svg>

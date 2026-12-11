@@ -42,7 +42,7 @@ export const KIND_NAME: Record<ReadingKind, string> = {
 };
 /** What each reading is, for the "i" beside its name. */
 export const KIND_HELP: Record<ReadingKind, string> = {
-  rides: 'Your rides, runs and other activities. When the same one arrives by two routes, Antogo keeps one record and uses the fuller copy.',
+  rides: 'Your rides, runs and other activities. When the same one arrives by two routes, Antogo keeps one record and uses the fuller copy. Where Apple Health holds your rides, you can choose to keep its copy instead of a device\'s own file of the same ride.',
   sleep: 'How long you slept, with a sleep score and your heart rate while asleep where the source gives them. Used for readiness each morning.',
   restingHr: 'Your heart rate at rest, measured overnight or first thing. A rise above your normal can be a sign of fatigue or illness.',
   hrv: 'Heart-rate variability overnight, in milliseconds. Brands measure it in different ways, so numbers from two sources are never mixed on one chart or one baseline.',

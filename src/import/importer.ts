@@ -254,7 +254,10 @@ export async function addActivity(parsed: ParsedActivity, bytes: Uint8Array, p: 
     const kept = await db.files.get(same.id);
     // One ride, one record, the fuller copy kept (11 Dec 2026): an activity read from Apple Health gives way to the
     // device's own file of the same ride, which records more. It keeps its id, so the calendar and edits stay with it.
-    if (same.health && !opts.fromHealth) {
+    // Unless the rider chose Apple Health as the source of rides in Sources: then the Health copy stays.
+    const { CHOICES, isHealth, pickNow } = await import('../data/sources');
+    const ridesPick = pickNow(await getSetting(CHOICES, null), 'rides');
+    if (same.health && !opts.fromHealth && !isHealth(ridesPick)) {
       await db.files.put(file(same.id, same.date));
       await Promise.all([db.own.delete(same.id), db.powerCurves.delete(same.id), db.streams.delete(same.id), db.thumbs.delete(same.id), db.reads.delete(same.id)]);
       let fuller: Ride = { ...ride, id: same.id, name: same.name, health: undefined };

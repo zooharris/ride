@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { chooseSource, KIND_HELP, KIND_NAME, sourceName, sourceRows, type ReadingKind, type SourceRow } from '../../data/sources';
+import { chooseSource, isHealth, KIND_HELP, KIND_NAME, sourceName, sourceRows, type ReadingKind, type SourceRow } from '../../data/sources';
 import { fmtDate } from '../derived';
 import { PageHead } from '../PageHead';
 import { notify, subscribe } from '../store';
@@ -56,7 +56,10 @@ const changedWords = (r: SourceRow) => (r.changed.length ? `Changed ${fmtDate(r.
 
 function Choice({ r, onChoose, id }: { r: SourceRow; onChoose: (k: ReadingKind, to: string) => void; id: string }) {
   // Only the sources that hold this reading for the rider; a chosen one that holds nothing now still shows, as chosen.
-  const ids = [...new Set([...r.available.map((a) => a.id), ...(r.pick !== 'auto' ? [r.pick] : [])])];
+  // Rides: Automatic keeps one record of each ride and uses the fuller copy; the one choice that changes that is to keep
+  // the Apple Health copy over a device's own file of the same ride, so only Apple Health is offered beside Automatic.
+  const offered = r.kind === 'rides' ? r.available.filter((a) => isHealth(a.id)) : r.available;
+  const ids = [...new Set([...offered.map((a) => a.id), ...(r.pick !== 'auto' ? [r.pick] : [])])];
   return (
     <select id={id} class="cx-select" aria-label={`Source for ${KIND_NAME[r.kind]}`} value={r.pick} disabled={!ids.length} onChange={(e) => onChoose(r.kind, (e.target as HTMLSelectElement).value)}>
       <option value="auto">Automatic</option>

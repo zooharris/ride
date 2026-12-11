@@ -115,3 +115,11 @@ describe('the corrections of 11 Dec', () => {
     expect(rp).toMatch(/if m\.mapLook == "day" \{\s*RoundedRectangle\(cornerRadius: 16 \* k\)\.fill\(Color\.black\)/);
   });
 });
+
+describe('the workout page\'s turn band', () => {
+  it('never cuts the turn\'s words with dots: full, abbreviated, then the road alone', () => {
+    const pages = swift('Watch/Pages.swift');
+    const band = pages.slice(pages.indexOf('struct TurnBand'));
+    expect(band).toMatch(/ViewThatFits\(in: \.horizontal\)[\s\S]*MapLogic\.abbreviate\(t\.words[\s\S]*MapLogic\.abbreviate\(t\.road/);
+  });
+});

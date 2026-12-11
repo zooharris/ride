@@ -437,7 +437,13 @@ struct TurnBand: View {
                 TurnArrow(kind: t.kind).frame(width: 44 * k)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(Words.toTurn(t.inM, m.imperial)).font(barlow(30, .bold, k))
-                    Text(t.words.capitalizingFirst).font(barlow(20, .semibold, k)).lineLimit(1).minimumScaleFactor(0.6)
+                    // Never cut with dots: the words in full, then with the road abbreviated as signs are, then the road
+                    // alone (11 Dec).
+                    ViewThatFits(in: .horizontal) {
+                        Text(t.words.capitalizingFirst).font(barlow(20, .semibold, k)).lineLimit(1).fixedSize()
+                        Text(MapLogic.abbreviate(t.words.capitalizingFirst)).font(barlow(20, .semibold, k)).lineLimit(1).fixedSize()
+                        Text(MapLogic.abbreviate(t.road ?? t.words.capitalizingFirst)).font(barlow(20, .semibold, k)).lineLimit(1).minimumScaleFactor(0.7)
+                    }
                 }
                 Spacer(minLength: 0)
             }

@@ -1,0 +1,220 @@
+phone 01-page-today: 402x874, room {"t":62,"r":0,"b":34,"l":0}: screen 402x874, window 402x874, page 402 wide, zoom 1.00, pixels 3, text 16px
+phone 02-page-calendar: 402x874, room {"t":62,"r":0,"b":34,"l":0}: screen 402x874, window 402x874, page 402 wide, zoom 1.00, pixels 3, text 16px
+phone 03-page-activities: 402x874, room {"t":62,"r":0,"b":34,"l":0}: screen 402x874, window 402x874, page 402 wide, zoom 1.00, pixels 3, text 16px
+phone 04-page-insights: 402x874, room {"t":62,"r":0,"b":34,"l":0}: screen 402x874, window 402x874, page 402 wide, zoom 1.00, pixels 3, text 16px
+phone 05-page-lab: 402x874, room {"t":62,"r":0,"b":34,"l":0}: screen 402x874, window 402x874, page 402 wide, zoom 1.00, pixels 3, text 16px; TEXT THAT DOES NOT FIT: span.sr-only "Search the Lab" needs 100, has 1
+phone 06-page-lab-overlay: 402x874, room {"t":62,"r":0,"b":34,"l":0}: screen 402x874, window 402x874, page 402 wide, zoom 1.00, pixels 3, text 16px
+phone 07-page-lab-fitness: 402x874, room {"t":62,"r":0,"b":34,"l":0}: screen 402x874, window 402x874, page 402 wide, zoom 1.00, pixels 3, text 16px
+phone 08-page-lab-power: 402x874, room {"t":62,"r":0,"b":34,"l":0}: screen 402x874, window 402x874, page 402 wide, zoom 1.00, pixels 3, text 16px
+phone 09-page-lab-records: 402x874, room {"t":62,"r":0,"b":34,"l":0}: screen 402x874, window 402x874, page 402 wide, zoom 1.00, pixels 3, text 16px
+phone 10-page-lab-zones: 402x874, room {"t":62,"r":0,"b":34,"l":0}: screen 402x874, window 402x874, page 402 wide, zoom 1.00, pixels 3, text 16px
+phone 11-page-lab-heart: 402x874, room {"t":62,"r":0,"b":34,"l":0}: screen 402x874, window 402x874, page 402 wide, zoom 1.00, pixels 3, text 16px
+phone 12-page-lab-compare: 402x874, room {"t":62,"r":0,"b":34,"l":0}: screen 402x874, window 402x874, page 402 wide, zoom 1.00, pixels 3, text 16px
+phone 13-page-lab-breathing: 402x874, room {"t":62,"r":0,"b":34,"l":0}: screen 402x874, window 402x874, page 402 wide, zoom 1.00, pixels 3, text 16px
+phone 14-page-lab-durability: 402x874, room {"t":62,"r":0,"b":34,"l":0}: screen 402x874, window 402x874, page 402 wide, zoom 1.00, pixels 3, text 16px
+phone 15-page-lab-year: 402x874, room {"t":62,"r":0,"b":34,"l":0}: screen 402x874, window 402x874, page 402 wide, zoom 1.00, pixels 3, text 16px
+phone 16-page-lab-recovery: 402x874, room {"t":62,"r":0,"b":34,"l":0}: screen 402x874, window 402x874, page 402 wide, zoom 1.00, pixels 3, text 16px
+phone 17-page-lab-weight: 402x874, room {"t":62,"r":0,"b":34,"l":0}: screen 402x874, window 402x874, page 402 wide, zoom 1.00, pixels 3, text 16px
+phone 18-page-lab-pedal: 402x874, room {"t":62,"r":0,"b":34,"l":0}: screen 402x874, window 402x874, page 402 wide, zoom 1.00, pixels 3, text 16px
+phone 19-page-lab-weekload: 402x874, room {"t":62,"r":0,"b":34,"l":0}: screen 402x874, window 402x874, page 402 wide, zoom 1.00, pixels 3, text 16px
+phone 20-page-lab-aerobic: 402x874, room {"t":62,"r":0,"b":34,"l":0}: screen 402x874, window 402x874, page 402 wide, zoom 1.00, pixels 3, text 16px
+phone 21-page-lab-totals: 402x874, room {"t":62,"r":0,"b":34,"l":0}: screen 402x874, window 402x874, page 402 wide, zoom 1.00, pixels 3, text 16px
+phone 22-page-lab-key: 402x874, room {"t":62,"r":0,"b":34,"l":0}: screen 402x874, window 402x874, page 402 wide, zoom 1.00, pixels 3, text 16px
+phone 23-page-lab-tests: 402x874, room {"t":62,"r":0,"b":34,"l":0}: screen 402x874, window 402x874, page 402 wide, zoom 1.00, pixels 3, text 16px
+phone 24-page-plan: 402x874, room {"t":62,"r":0,"b":34,"l":0}: screen 402x874, window 402x874, page 402 wide, zoom 1.00, pixels 3, text 16px
+phone 25-page-library: 402x874, room {"t":62,"r":0,"b":34,"l":0}: screen 402x874, window 402x874, page 402 wide, zoom 1.00, pixels 3, text 16px; TEXT THAT DOES NOT FIT: span. "1:20 · Endurance 80 with sweet" needs 249, has 242 | span. "1:10 · power only · Endurance " needs 278, has 242 | span. "1:00 · VO2max 4 x 4 by heart r" needs 271, has 242 | span. "1:00 · Rolling endurance with " needs 256, has 242 | span. "1:15 · Rolling endurance with " needs 256, has 242 | span. "1:30 · Rolling endurance with " needs 256, has 242 | span. "1:42 · Rolling endurance with " needs 256, has 242 | span. "1:45 · Foundation 105, gentle " needs 317, has 242 | span. "49 min · power only · VO2max p" needs 290, has 242 | span. "1:00 · Endurance 60 with high-" needs 255, has 242
+phone 26-page-settings: 402x874, room {"t":62,"r":0,"b":34,"l":0}: screen 402x874, window 402x874, page 402 wide, zoom 1.00, pixels 3, text 16px
+phone 27-page-connections: 402x874, room {"t":62,"r":0,"b":34,"l":0}: screen 402x874, window 402x874, page 402 wide, zoom 1.00, pixels 3, text 16px; TEXT THAT DOES NOT FIT: span.cx-pt "Not connected" needs 84, has 1 | span.cx-pt "Off" needs 17, has 1 | span.cx-pt "Not connected" needs 84, has 1 | span.cx-pt "Not set up" needs 58, has 1 | span.cx-pt "No key" needs 39, has 1
+phone 28-page-apple-health: 402x874, room {"t":62,"r":0,"b":34,"l":0}: screen 402x874, window 402x874, page 402 wide, zoom 1.00, pixels 3, text 16px
+phone 29-page-sources: 402x874, room {"t":62,"r":0,"b":34,"l":0}: screen 402x874, window 402x874, page 402 wide, zoom 1.00, pixels 3, text 16px
+phone 30-page-help: 402x874, room {"t":62,"r":0,"b":34,"l":0}: screen 402x874, window 402x874, page 402 wide, zoom 1.00, pixels 3, text 16px
+phone 31-page-today-side: 874x402, room {"t":0,"r":62,"b":20,"l":62}: screen 402x874, window 874x402, page 874 wide, zoom 1.00, pixels 3, text 16px
+phone 32-page-calendar-side: 874x402, room {"t":0,"r":62,"b":20,"l":62}: screen 402x874, window 874x402, page 874 wide, zoom 1.00, pixels 3, text 16px
+phone 33-page-activities-side: 874x402, room {"t":0,"r":62,"b":20,"l":62}: screen 402x874, window 874x402, page 874 wide, zoom 1.00, pixels 3, text 16px
+phone 34-page-insights-side: 874x402, room {"t":0,"r":62,"b":20,"l":62}: screen 402x874, window 874x402, page 874 wide, zoom 1.00, pixels 3, text 16px
+phone 35-page-lab-side: 874x402, room {"t":0,"r":62,"b":20,"l":62}: screen 402x874, window 874x402, page 874 wide, zoom 1.00, pixels 3, text 16px; TEXT THAT DOES NOT FIT: span.sr-only "Search the Lab" needs 100, has 1
+phone 36-page-lab-overlay-side: 874x402, room {"t":0,"r":62,"b":20,"l":62}: screen 402x874, window 874x402, page 874 wide, zoom 1.00, pixels 3, text 16px
+phone 37-page-lab-fitness-side: 874x402, room {"t":0,"r":62,"b":20,"l":62}: screen 402x874, window 874x402, page 874 wide, zoom 1.00, pixels 3, text 16px
+phone 38-page-lab-power-side: 874x402, room {"t":0,"r":62,"b":20,"l":62}: screen 402x874, window 874x402, page 874 wide, zoom 1.00, pixels 3, text 16px
+phone 39-page-lab-records-side: 874x402, room {"t":0,"r":62,"b":20,"l":62}: screen 402x874, window 874x402, page 874 wide, zoom 1.00, pixels 3, text 16px
+phone 40-page-lab-zones-side: 874x402, room {"t":0,"r":62,"b":20,"l":62}: screen 402x874, window 874x402, page 874 wide, zoom 1.00, pixels 3, text 16px
+phone 41-page-lab-heart-side: 874x402, room {"t":0,"r":62,"b":20,"l":62}: screen 402x874, window 874x402, page 874 wide, zoom 1.00, pixels 3, text 16px
+phone 42-page-lab-compare-side: 874x402, room {"t":0,"r":62,"b":20,"l":62}: screen 402x874, window 874x402, page 874 wide, zoom 1.00, pixels 3, text 16px
+phone 43-page-lab-breathing-side: 874x402, room {"t":0,"r":62,"b":20,"l":62}: screen 402x874, window 874x402, page 874 wide, zoom 1.00, pixels 3, text 16px
+phone 44-page-lab-durability-side: 874x402, room {"t":0,"r":62,"b":20,"l":62}: screen 402x874, window 874x402, page 874 wide, zoom 1.00, pixels 3, text 16px
+phone 45-page-lab-year-side: 874x402, room {"t":0,"r":62,"b":20,"l":62}: screen 402x874, window 874x402, page 874 wide, zoom 1.00, pixels 3, text 16px
+phone 46-page-lab-recovery-side: 874x402, room {"t":0,"r":62,"b":20,"l":62}: screen 402x874, window 874x402, page 874 wide, zoom 1.00, pixels 3, text 16px
+phone 47-page-lab-weight-side: 874x402, room {"t":0,"r":62,"b":20,"l":62}: screen 402x874, window 874x402, page 874 wide, zoom 1.00, pixels 3, text 16px
+phone 48-page-lab-pedal-side: 874x402, room {"t":0,"r":62,"b":20,"l":62}: screen 402x874, window 874x402, page 874 wide, zoom 1.00, pixels 3, text 16px
+phone 49-page-lab-weekload-side: 874x402, room {"t":0,"r":62,"b":20,"l":62}: screen 402x874, window 874x402, page 874 wide, zoom 1.00, pixels 3, text 16px
+phone 50-page-lab-aerobic-side: 874x402, room {"t":0,"r":62,"b":20,"l":62}: screen 402x874, window 874x402, page 874 wide, zoom 1.00, pixels 3, text 16px
+phone 51-page-lab-totals-side: 874x402, room {"t":0,"r":62,"b":20,"l":62}: screen 402x874, window 874x402, page 874 wide, zoom 1.00, pixels 3, text 16px
+phone 52-page-lab-key-side: 874x402, room {"t":0,"r":62,"b":20,"l":62}: screen 402x874, window 874x402, page 874 wide, zoom 1.00, pixels 3, text 16px
+phone 53-page-lab-tests-side: 874x402, room {"t":0,"r":62,"b":20,"l":62}: screen 402x874, window 874x402, page 874 wide, zoom 1.00, pixels 3, text 16px
+phone 54-page-plan-side: 874x402, room {"t":0,"r":62,"b":20,"l":62}: screen 402x874, window 874x402, page 874 wide, zoom 1.00, pixels 3, text 16px
+phone 55-page-library-side: 874x402, room {"t":0,"r":62,"b":20,"l":62}: screen 402x874, window 874x402, page 874 wide, zoom 1.00, pixels 3, text 16px
+phone 56-page-settings-side: 874x402, room {"t":0,"r":62,"b":20,"l":62}: screen 402x874, window 874x402, page 874 wide, zoom 1.00, pixels 3, text 16px
+phone 57-page-connections-side: 874x402, room {"t":0,"r":62,"b":20,"l":62}: screen 402x874, window 874x402, page 874 wide, zoom 1.00, pixels 3, text 16px
+phone 58-page-apple-health-side: 874x402, room {"t":0,"r":62,"b":20,"l":62}: screen 402x874, window 874x402, page 874 wide, zoom 1.00, pixels 3, text 16px
+phone 59-page-sources-side: 874x402, room {"t":0,"r":62,"b":20,"l":62}: screen 402x874, window 874x402, page 874 wide, zoom 1.00, pixels 3, text 16px
+phone 60-page-help-side: 874x402, room {"t":0,"r":62,"b":20,"l":62}: screen 402x874, window 874x402, page 874 wide, zoom 1.00, pixels 3, text 16px
+phone 61-before-nothing-connected: 402x874, room {"t":62,"r":0,"b":34,"l":0}: fits
+phone 62-before-upright: 402x874, room {"t":62,"r":0,"b":34,"l":0}: fits
+phone 63-before-side: 874x402, room {"t":0,"r":62,"b":20,"l":62}: fits
+phone 64-riding-ride-upright: 402x874, room {"t":62,"r":0,"b":34,"l":0}: fits
+phone 65-riding-workout-upright: 402x874, room {"t":62,"r":0,"b":34,"l":0}: fits
+phone 66-riding-workout-side: 874x402, room {"t":0,"r":62,"b":20,"l":62}: fits
+phone 67-riding-ride-side: 874x402, room {"t":0,"r":62,"b":20,"l":62}: fits
+phone 68-complete-summary-upright: 402x874, room {"t":62,"r":0,"b":34,"l":0}: fits
+phone 69-complete-details-upright: 402x874, room {"t":62,"r":0,"b":34,"l":0}: fits
+phone 70-complete-details-side: 874x402, room {"t":0,"r":62,"b":20,"l":62}: fits
+phone 71-complete-summary-side: 874x402, room {"t":0,"r":62,"b":20,"l":62}: fits
+phone 72-riding-by-heart-rate-ride-upright: 402x874, room {"t":62,"r":0,"b":34,"l":0}: fits
+phone 73-riding-by-heart-rate-workout-upright: 402x874, room {"t":62,"r":0,"b":34,"l":0}: fits
+phone 74-riding-by-heart-rate-ride-side: 874x402, room {"t":0,"r":62,"b":20,"l":62}: fits
+phone: the tour finished, 74 stops.
+ipad 01-page-today: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 02-page-calendar: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 03-page-activities: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 04-page-insights: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 05-page-lab: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px; TEXT THAT DOES NOT FIT: span.sr-only "Search the Lab" needs 100, has 1
+ipad 06-page-lab-overlay: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 07-page-lab-fitness: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 08-page-lab-power: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 09-page-lab-records: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 10-page-lab-zones: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 11-page-lab-heart: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 12-page-lab-compare: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 13-page-lab-breathing: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 14-page-lab-durability: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 15-page-lab-year: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 16-page-lab-recovery: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 17-page-lab-weight: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 18-page-lab-pedal: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 19-page-lab-weekload: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 20-page-lab-aerobic: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 21-page-lab-totals: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 22-page-lab-key: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 23-page-lab-tests: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 24-page-plan: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 25-page-library: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 26-page-settings: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 27-page-connections: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 28-page-apple-health: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 29-page-sources: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 30-page-help: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 31-page-today-side: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 32-page-calendar-side: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 33-page-activities-side: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 34-page-insights-side: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 35-page-lab-side: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px; TEXT THAT DOES NOT FIT: span.sr-only "Search the Lab" needs 100, has 1
+ipad 36-page-lab-overlay-side: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 37-page-lab-fitness-side: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 38-page-lab-power-side: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 39-page-lab-records-side: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 40-page-lab-zones-side: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 41-page-lab-heart-side: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 42-page-lab-compare-side: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 43-page-lab-breathing-side: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 44-page-lab-durability-side: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 45-page-lab-year-side: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 46-page-lab-recovery-side: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 47-page-lab-weight-side: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 48-page-lab-pedal-side: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 49-page-lab-weekload-side: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 50-page-lab-aerobic-side: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 51-page-lab-totals-side: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 52-page-lab-key-side: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 53-page-lab-tests-side: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 54-page-plan-side: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 55-page-library-side: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 56-page-settings-side: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 57-page-connections-side: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 58-page-apple-health-side: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 59-page-sources-side: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 60-page-help-side: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: screen 1032x1376, window 1032x1376, page 1032 wide, zoom 1.00, pixels 2, text 16px
+ipad 61-before-nothing-connected: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: fits
+ipad 62-before-upright: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: fits
+ipad 63-before-side: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: off center: 44px above, 56px below
+ipad 64-riding-upright: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: fits
+ipad 65-riding-side: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: fits
+ipad 66-complete-upright: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: fits
+ipad 67-complete-side: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: off center: 58px above, 32px below
+ipad 68-riding-by-heart-rate-upright: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: fits
+ipad 69-riding-by-heart-rate-side: 1032x1376, room {"t":32,"r":0,"b":20,"l":0}: fits
+ipad: the tour finished, 69 stops.
+phone2 01-page-today: 390x844, room {"t":47,"r":0,"b":34,"l":0}: screen 390x844, window 390x844, page 390 wide, zoom 1.00, pixels 3, text 16px
+phone2 02-page-calendar: 390x844, room {"t":47,"r":0,"b":34,"l":0}: screen 390x844, window 390x844, page 390 wide, zoom 1.00, pixels 3, text 16px
+phone2 03-page-activities: 390x844, room {"t":47,"r":0,"b":34,"l":0}: screen 390x844, window 390x844, page 390 wide, zoom 1.00, pixels 3, text 16px
+phone2 04-page-insights: 390x844, room {"t":47,"r":0,"b":34,"l":0}: screen 390x844, window 390x844, page 390 wide, zoom 1.00, pixels 3, text 16px
+phone2 05-page-lab: 390x844, room {"t":47,"r":0,"b":34,"l":0}: screen 390x844, window 390x844, page 390 wide, zoom 1.00, pixels 3, text 16px; TEXT THAT DOES NOT FIT: span.sr-only "Search the Lab" needs 100, has 1
+phone2 06-page-lab-overlay: 390x844, room {"t":47,"r":0,"b":34,"l":0}: screen 390x844, window 390x844, page 390 wide, zoom 1.00, pixels 3, text 16px
+phone2 07-page-lab-fitness: 390x844, room {"t":47,"r":0,"b":34,"l":0}: screen 390x844, window 390x844, page 390 wide, zoom 1.00, pixels 3, text 16px
+phone2 08-page-lab-power: 390x844, room {"t":47,"r":0,"b":34,"l":0}: screen 390x844, window 390x844, page 390 wide, zoom 1.00, pixels 3, text 16px
+phone2 09-page-lab-records: 390x844, room {"t":47,"r":0,"b":34,"l":0}: screen 390x844, window 390x844, page 390 wide, zoom 1.00, pixels 3, text 16px
+phone2 10-page-lab-zones: 390x844, room {"t":47,"r":0,"b":34,"l":0}: screen 390x844, window 390x844, page 390 wide, zoom 1.00, pixels 3, text 16px
+phone2 11-page-lab-heart: 390x844, room {"t":47,"r":0,"b":34,"l":0}: screen 390x844, window 390x844, page 390 wide, zoom 1.00, pixels 3, text 16px
+phone2 12-page-lab-compare: 390x844, room {"t":47,"r":0,"b":34,"l":0}: screen 390x844, window 390x844, page 390 wide, zoom 1.00, pixels 3, text 16px
+phone2 13-page-lab-breathing: 390x844, room {"t":47,"r":0,"b":34,"l":0}: screen 390x844, window 390x844, page 390 wide, zoom 1.00, pixels 3, text 16px
+phone2 14-page-lab-durability: 390x844, room {"t":47,"r":0,"b":34,"l":0}: screen 390x844, window 390x844, page 390 wide, zoom 1.00, pixels 3, text 16px
+phone2 15-page-lab-year: 390x844, room {"t":47,"r":0,"b":34,"l":0}: screen 390x844, window 390x844, page 390 wide, zoom 1.00, pixels 3, text 16px
+phone2 16-page-lab-recovery: 390x844, room {"t":47,"r":0,"b":34,"l":0}: screen 390x844, window 390x844, page 390 wide, zoom 1.00, pixels 3, text 16px
+phone2 17-page-lab-weight: 390x844, room {"t":47,"r":0,"b":34,"l":0}: screen 390x844, window 390x844, page 390 wide, zoom 1.00, pixels 3, text 16px
+phone2 18-page-lab-pedal: 390x844, room {"t":47,"r":0,"b":34,"l":0}: screen 390x844, window 390x844, page 390 wide, zoom 1.00, pixels 3, text 16px
+phone2 19-page-lab-weekload: 390x844, room {"t":47,"r":0,"b":34,"l":0}: screen 390x844, window 390x844, page 390 wide, zoom 1.00, pixels 3, text 16px
+phone2 20-page-lab-aerobic: 390x844, room {"t":47,"r":0,"b":34,"l":0}: screen 390x844, window 390x844, page 390 wide, zoom 1.00, pixels 3, text 16px
+phone2 21-page-lab-totals: 390x844, room {"t":47,"r":0,"b":34,"l":0}: screen 390x844, window 390x844, page 390 wide, zoom 1.00, pixels 3, text 16px
+phone2 22-page-lab-key: 390x844, room {"t":47,"r":0,"b":34,"l":0}: screen 390x844, window 390x844, page 390 wide, zoom 1.00, pixels 3, text 16px
+phone2 23-page-lab-tests: 390x844, room {"t":47,"r":0,"b":34,"l":0}: screen 390x844, window 390x844, page 390 wide, zoom 1.00, pixels 3, text 16px
+phone2 24-page-plan: 390x844, room {"t":47,"r":0,"b":34,"l":0}: screen 390x844, window 390x844, page 390 wide, zoom 1.00, pixels 3, text 16px
+phone2 25-page-library: 390x844, room {"t":47,"r":0,"b":34,"l":0}: screen 390x844, window 390x844, page 390 wide, zoom 1.00, pixels 3, text 16px; TEXT THAT DOES NOT FIT: span. "1:20 · Endurance 80 with sweet" needs 249, has 230 | span. "1:10 · power only · Endurance " needs 278, has 230 | span. "1:00 · VO2max 4 x 4 by heart r" needs 271, has 230 | span. "1:00 · Rolling endurance with " needs 256, has 230 | span. "1:15 · Rolling endurance with " needs 256, has 230 | span. "1:30 · Rolling endurance with " needs 256, has 230 | span. "1:42 · Rolling endurance with " needs 256, has 230 | span. "1:19 · Threshold 3 x 12, a des" needs 244, has 230 | span. "1:45 · Foundation 105, gentle " needs 317, has 230 | span. "49 min · power only · VO2max p" needs 290, has 230
+phone2 26-page-settings: 390x844, room {"t":47,"r":0,"b":34,"l":0}: screen 390x844, window 390x844, page 390 wide, zoom 1.00, pixels 3, text 16px
+phone2 27-page-connections: 390x844, room {"t":47,"r":0,"b":34,"l":0}: screen 390x844, window 390x844, page 390 wide, zoom 1.00, pixels 3, text 16px; TEXT THAT DOES NOT FIT: span.cx-pt "Not connected" needs 84, has 1 | span.cx-pt "Off" needs 17, has 1 | span.cx-pt "Not connected" needs 84, has 1 | span.cx-pt "Not set up" needs 58, has 1 | span.cx-pt "No key" needs 39, has 1
+phone2 28-page-apple-health: 390x844, room {"t":47,"r":0,"b":34,"l":0}: screen 390x844, window 390x844, page 390 wide, zoom 1.00, pixels 3, text 16px
+phone2 29-page-sources: 390x844, room {"t":47,"r":0,"b":34,"l":0}: screen 390x844, window 390x844, page 390 wide, zoom 1.00, pixels 3, text 16px
+phone2 30-page-help: 390x844, room {"t":47,"r":0,"b":34,"l":0}: screen 390x844, window 390x844, page 390 wide, zoom 1.00, pixels 3, text 16px
+phone2 31-page-today-side: 844x390, room {"t":0,"r":47,"b":20,"l":47}: screen 390x844, window 844x390, page 844 wide, zoom 1.00, pixels 3, text 16px
+phone2 32-page-calendar-side: 844x390, room {"t":0,"r":47,"b":20,"l":47}: screen 390x844, window 844x390, page 844 wide, zoom 1.00, pixels 3, text 16px
+phone2 33-page-activities-side: 844x390, room {"t":0,"r":47,"b":20,"l":47}: screen 390x844, window 844x390, page 844 wide, zoom 1.00, pixels 3, text 16px
+phone2 34-page-insights-side: 844x390, room {"t":0,"r":47,"b":20,"l":47}: screen 390x844, window 844x390, page 844 wide, zoom 1.00, pixels 3, text 16px
+phone2 35-page-lab-side: 844x390, room {"t":0,"r":47,"b":20,"l":47}: screen 390x844, window 844x390, page 844 wide, zoom 1.00, pixels 3, text 16px; TEXT THAT DOES NOT FIT: span.sr-only "Search the Lab" needs 100, has 1
+phone2 36-page-lab-overlay-side: 844x390, room {"t":0,"r":47,"b":20,"l":47}: screen 390x844, window 844x390, page 844 wide, zoom 1.00, pixels 3, text 16px
+phone2 37-page-lab-fitness-side: 844x390, room {"t":0,"r":47,"b":20,"l":47}: screen 390x844, window 844x390, page 844 wide, zoom 1.00, pixels 3, text 16px
+phone2 38-page-lab-power-side: 844x390, room {"t":0,"r":47,"b":20,"l":47}: screen 390x844, window 844x390, page 844 wide, zoom 1.00, pixels 3, text 16px
+phone2 39-page-lab-records-side: 844x390, room {"t":0,"r":47,"b":20,"l":47}: screen 390x844, window 844x390, page 844 wide, zoom 1.00, pixels 3, text 16px
+phone2 40-page-lab-zones-side: 844x390, room {"t":0,"r":47,"b":20,"l":47}: screen 390x844, window 844x390, page 844 wide, zoom 1.00, pixels 3, text 16px
+phone2 41-page-lab-heart-side: 844x390, room {"t":0,"r":47,"b":20,"l":47}: screen 390x844, window 844x390, page 844 wide, zoom 1.00, pixels 3, text 16px
+phone2 42-page-lab-compare-side: 844x390, room {"t":0,"r":47,"b":20,"l":47}: screen 390x844, window 844x390, page 844 wide, zoom 1.00, pixels 3, text 16px
+phone2 43-page-lab-breathing-side: 844x390, room {"t":0,"r":47,"b":20,"l":47}: screen 390x844, window 844x390, page 844 wide, zoom 1.00, pixels 3, text 16px
+phone2 44-page-lab-durability-side: 844x390, room {"t":0,"r":47,"b":20,"l":47}: screen 390x844, window 844x390, page 844 wide, zoom 1.00, pixels 3, text 16px
+phone2 45-page-lab-year-side: 844x390, room {"t":0,"r":47,"b":20,"l":47}: screen 390x844, window 844x390, page 844 wide, zoom 1.00, pixels 3, text 16px
+phone2 46-page-lab-recovery-side: 844x390, room {"t":0,"r":47,"b":20,"l":47}: screen 390x844, window 844x390, page 844 wide, zoom 1.00, pixels 3, text 16px
+phone2 47-page-lab-weight-side: 844x390, room {"t":0,"r":47,"b":20,"l":47}: screen 390x844, window 844x390, page 844 wide, zoom 1.00, pixels 3, text 16px
+phone2 48-page-lab-pedal-side: 844x390, room {"t":0,"r":47,"b":20,"l":47}: screen 390x844, window 844x390, page 844 wide, zoom 1.00, pixels 3, text 16px
+phone2 49-page-lab-weekload-side: 844x390, room {"t":0,"r":47,"b":20,"l":47}: screen 390x844, window 844x390, page 844 wide, zoom 1.00, pixels 3, text 16px
+phone2 50-page-lab-aerobic-side: 844x390, room {"t":0,"r":47,"b":20,"l":47}: screen 390x844, window 844x390, page 844 wide, zoom 1.00, pixels 3, text 16px
+phone2 51-page-lab-totals-side: 844x390, room {"t":0,"r":47,"b":20,"l":47}: screen 390x844, window 844x390, page 844 wide, zoom 1.00, pixels 3, text 16px
+phone2 52-page-lab-key-side: 844x390, room {"t":0,"r":47,"b":20,"l":47}: screen 390x844, window 844x390, page 844 wide, zoom 1.00, pixels 3, text 16px
+phone2 53-page-lab-tests-side: 844x390, room {"t":0,"r":47,"b":20,"l":47}: screen 390x844, window 844x390, page 844 wide, zoom 1.00, pixels 3, text 16px
+phone2 54-page-plan-side: 844x390, room {"t":0,"r":47,"b":20,"l":47}: screen 390x844, window 844x390, page 844 wide, zoom 1.00, pixels 3, text 16px
+phone2 55-page-library-side: 844x390, room {"t":0,"r":47,"b":20,"l":47}: screen 390x844, window 844x390, page 844 wide, zoom 1.00, pixels 3, text 16px
+phone2 56-page-settings-side: 844x390, room {"t":0,"r":47,"b":20,"l":47}: screen 390x844, window 844x390, page 844 wide, zoom 1.00, pixels 3, text 16px
+phone2 57-page-connections-side: 844x390, room {"t":0,"r":47,"b":20,"l":47}: screen 390x844, window 844x390, page 844 wide, zoom 1.00, pixels 3, text 16px
+phone2 58-page-apple-health-side: 844x390, room {"t":0,"r":47,"b":20,"l":47}: screen 390x844, window 844x390, page 844 wide, zoom 1.00, pixels 3, text 16px
+phone2 59-page-sources-side: 844x390, room {"t":0,"r":47,"b":20,"l":47}: screen 390x844, window 844x390, page 844 wide, zoom 1.00, pixels 3, text 16px
+phone2 60-page-help-side: 844x390, room {"t":0,"r":47,"b":20,"l":47}: screen 390x844, window 844x390, page 844 wide, zoom 1.00, pixels 3, text 16px
+phone2 61-before-nothing-connected: 390x844, room {"t":47,"r":0,"b":34,"l":0}: fits
+phone2 62-before-upright: 390x844, room {"t":47,"r":0,"b":34,"l":0}: pp runs 9px below its foot
+phone2 63-before-side: 844x390, room {"t":0,"r":47,"b":20,"l":47}: pp runs 6px below its foot; "Start ride" is 6px under the home bar
+phone2 64-riding-ride-upright: 390x844, room {"t":47,"r":0,"b":34,"l":0}: fits
+phone2 65-riding-workout-upright: 390x844, room {"t":47,"r":0,"b":34,"l":0}: fits
+phone2 66-riding-workout-side: 844x390, room {"t":0,"r":47,"b":20,"l":47}: fits
+phone2 67-riding-ride-side: 844x390, room {"t":0,"r":47,"b":20,"l":47}: fits
+phone2 68-complete-summary-upright: 390x844, room {"t":47,"r":0,"b":34,"l":0}: fits
+phone2 69-complete-details-upright: 390x844, room {"t":47,"r":0,"b":34,"l":0}: fits
+phone2 70-complete-details-side: 844x390, room {"t":0,"r":47,"b":20,"l":47}: fits
+phone2 71-complete-summary-side: 844x390, room {"t":0,"r":47,"b":20,"l":47}: fits
+phone2 72-riding-by-heart-rate-ride-upright: 390x844, room {"t":47,"r":0,"b":34,"l":0}: fits
+phone2 73-riding-by-heart-rate-workout-upright: 390x844, room {"t":47,"r":0,"b":34,"l":0}: fits
+phone2 74-riding-by-heart-rate-ride-side: 844x390, room {"t":0,"r":47,"b":20,"l":47}: fits
+phone2: the tour finished, 74 stops.

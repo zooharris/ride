@@ -366,9 +366,16 @@ enum MapNames {
                 var out: [Glyph] = [], angs: [CGFloat] = [], d = st, ok = true
                 let order = flip ? Array(zip(chars, adv).reversed()) : Array(zip(chars, adv))
                 for (ch, a) in order {
-                    var (q, an) = at(d + a / 2)
+                    // Each letter turned to the road's direction across a little more than its own width (the
+                    // chord), so a road drawn as short straight pieces reads as the smooth curve it is.
+                    var (q, _) = at(d + a / 2)
+                    let w0 = at(d + a / 2 - 1.5 * a).0, w1 = at(d + a / 2 + 1.5 * a).0
+                    var an = atan2(w1.y - w0.y, w1.x - w0.x)
                     angs.append(an); d += a
                     if flip { an += .pi }
+                    // Never a name running up the screen: each letter within about 45 degrees of level. A steeper
+                    // stretch is skipped, and the next stretch of the same road tried.
+                    if abs(atan2(sin(an), cos(an))) > 0.8 { ok = false; tally[2] += 1; break }
                     q = CGPoint(x: q.x - sin(an) * offset, y: q.y + cos(an) * offset)
                     if blocked(q.x, q.y, size * 0.42) { ok = false; tally[0] += 1; break }
                     if offset == 0, busy.contains(where: { distance(q, toLine: $0) < size * 0.62 }) { ok = false; tally[1] += 1; break }
@@ -378,7 +385,7 @@ enum MapNames {
                 func diff(_ a: CGFloat, _ b: CGFloat) -> CGFloat { abs(atan2(sin(a - b), cos(a - b))) }
                 var bend: CGFloat = 0
                 if angs.count > 1 { for i in 1..<angs.count { bend = max(bend, diff(angs[i], angs[i - 1])) } }
-                if bend > 0.16 || diff(angs[angs.count - 1], angs[0]) > 0.55 { tally[2] += 1; continue }
+                if bend > 0.3 || diff(angs[angs.count - 1], angs[0]) > 0.6 { tally[2] += 1; continue }
                 if flip { out.reverse() }
                 return out
             }

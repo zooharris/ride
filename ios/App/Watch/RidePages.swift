@@ -284,7 +284,7 @@ struct MapPalette {
         switch look {
         case "day": p.park = Color(hex: 0xbfe3a8); p.water = Color(hex: 0xa9cdea)
             p.label2 = Color(hex: 0x4a5564); p.parkName = Color(hex: 0x3f7a3a); p.waterName = Color(hex: 0x2c6fa8)
-        case "night": p.park = Color(hex: 0x34a070); p.water = Color(hex: 0x123a78)
+        case "night": p.park = Color(hex: 0x245f6e); p.water = Color(hex: 0x123a78)  // quiet, behind the roads (11 Dec, evening)
             p.label2 = Color(hex: 0xdbe6ff); p.mainNameInk = Color(hex: 0x0f2f63); p.parkName = Color(hex: 0xa9efc0); p.waterName = Color(hex: 0xcfe6ff)
         // Written as what comes out of the red filter: a very dark red, barely there.
         case "red": p.park = Color(hex: 0x2c2c2c); p.water = Color(hex: 0x222222)
@@ -481,9 +481,8 @@ struct MapPage: View {
                     }
                 }
                 .padding(.top, bh).padding(.horizontal, 30 * k).padding(.bottom, 24 * k)
-                ScreenEdge(color: old ? Ink.grey : pal.edge, k: k)
-                // The banner lies over the colored edge, so the edge does not run through it; nothing of the map shows
-                // under the watch's clock in any look (no shading, no shadow).
+                // No colored edge on the map page (11 Dec, evening): the map runs to the screen's edge, as in the proofs.
+                // Nothing of the map shows under the watch's clock in any look (no shading, no shadow).
                 MapBannerView(says: says, look: m.mapLook, height: bh)
                 MapGestureButton()
             }

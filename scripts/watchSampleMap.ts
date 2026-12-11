@@ -68,6 +68,20 @@ const scene = (before: number) => { const m = Math.max(0, turn.m - before), p = 
 const middle = scene(650), near = scene(170);
 const centre = at(middle.along).p;
 const msg = { ...roadsMessage(ways, names, centre), ...areasNear(areas, centre) };
+// The scenes added 11 Dec (afternoon): the rider on a named main street, a side street and in a dense neighborhood, each
+// with its own route and turn (scripts/watchPictureScenes.json, found along this same road data). The phone sends street
+// names round wherever the rider is, so each scene gets the names the phone would send there too.
+const extra = JSON.parse(readFileSync(new URL('./watchPictureScenes.json', import.meta.url), 'utf8')) as { scenes: Record<string, { pos: number[] }> };
+const seenNames = new Set(msg.n.map((x) => `${x[1]}|${x[2][0]}`));
+const seenLines = new Set(msg.l.map((l) => `${l[0]}|${l[l.length - 1]}`));
+for (const sc of Object.values(extra.scenes)) {
+  const there = roadsMessage(ways, names, [sc.pos[0], sc.pos[1]]);
+  there.l.forEach((l, i) => { const key = `${l[0]}|${l[l.length - 1]}`; if (!seenLines.has(key)) { seenLines.add(key); msg.l.push(l); msg.k.push(there.k[i]); } });
+  for (const x of there.n) {
+    const key = `${x[1]}|${x[2][0]}`;
+    if (!seenNames.has(key)) { seenNames.add(key); msg.n.push(x); }
+  }
+}
 const thin5 = (ps: LatLon[]) => ps.map((p) => [Math.round(p[0] * 1e5) / 1e5, Math.round(p[1] * 1e5) / 1e5]);
 const trailTo = (m: number) => thin5(path.slice(0, at(m).i).concat([at(m).p]));
 const sample = {
@@ -75,9 +89,6 @@ const sample = {
   roads: pack(msg), route: thin5(path), turn: { kind: turn.kind, road: road ?? null },
   scenes: { middle: { ...middle, trail: trailTo(middle.along) }, near: { ...near, trail: trailTo(near.along) }, noroute: { pos: middle.pos, trail: trailTo(middle.along) } },
 };
-// The scenes added 11 Dec (afternoon): the rider on a named main street, a side street and in a dense neighborhood, each
-// with its own route and turn (scripts/watchPictureScenes.json, found along this same road data).
-const extra = JSON.parse(readFileSync(new URL('./watchPictureScenes.json', import.meta.url), 'utf8')) as { scenes: Record<string, unknown> };
 Object.assign(sample.scenes, extra.scenes);
 writeFileSync(out, JSON.stringify(sample));
 const bytes = JSON.stringify(pack(msg)).length;

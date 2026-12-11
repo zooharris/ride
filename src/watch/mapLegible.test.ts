@@ -73,9 +73,16 @@ describe('the watch map\'s rules (MapLogic.swift)', () => {
   });
   it('keeps the watch\'s clock corner clear on the map and on Ready', () => {
     const rp = swift('Watch/RidePages.swift');
-    expect(rp).toMatch(/top: clock\.maxY \+ 2/);
+    // The turn pill, off route and back to start sit left of the clock; the names keep out of its corner.
+    expect(rp.match(/\.clearOfClock\(center: true\)/g)?.length).toBeGreaterThanOrEqual(5);
     expect(rp).toMatch(/\[clock, pillBlock, footBlock, pointerBlock, dotsBlock\]/);
-    expect(swift('Watch/Pages.swift')).toMatch(/1 - MapLogic\.clockShare/);
+    const pages = swift('Watch/Pages.swift');
+    expect(pages).toMatch(/1 - MapLogic\.clockShare/);
+    // Our own time of day is gone from the top line: the watch's clock shows it.
+    const top = pages.slice(pages.indexOf('struct TopLine'), pages.indexOf('struct RidePager'));
+    expect(top).not.toMatch(/timeOfDay/);
+    // The workout page's turn band, the Remote's and Music's headers and End the ride? keep left of the clock.
+    expect(pages.match(/clearOfClock\(/g)?.length).toBeGreaterThanOrEqual(4);
   });
   it('has the Swift tests run on the build machine', () => {
     expect(readFileSync(new URL('../../.github/workflows/watch-pictures.yml', import.meta.url), 'utf8')).toMatch(/swiftc -o \/tmp\/maptests ios\/App\/Watch\/MapLogic\.swift ios\/App\/WatchTests\/main\.swift/);

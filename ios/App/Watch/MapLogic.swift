@@ -123,7 +123,9 @@ enum MapLogic {
     /// The corner at the top right where the watch draws its clock, on every watch size: nothing of Cockpit's may sit
     /// there. From the watch's top safe area and the width the clock takes (measured from the simulator's pictures).
     static func clockBox(size: CGSize, topInset: CGFloat) -> CGRect {
-        let h = Swift.max(topInset, size.height * 0.085)
+        // Measured in the simulator's pictures (11 Dec): the clock's foot is at about 12% of the height on the 40 mm
+        // watch and 14% on the 49 mm; 15% leaves room on both.
+        let h = Swift.max(topInset, size.height * 0.15)
         let w = size.width * clockShare
         return CGRect(x: size.width - w, y: 0, width: w, height: h)
     }

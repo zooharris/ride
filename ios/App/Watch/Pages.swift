@@ -107,10 +107,10 @@ struct TopLine: View {
     var time: Double
     var weight: Weight = .bold
     var body: some View {
+        // The ride time at the left; the time of day is the watch's own clock, at the top right.
         HStack {
             Text(Words.clock(time))
             Spacer()
-            Text(Words.timeOfDay(Date()))
         }
         .font(barlow(28, weight, k)).lineLimit(1)
     }
@@ -377,7 +377,7 @@ struct WorkoutPage: View {
                 let ring = old ? Ink.grey : standingColor(w.standing)
                 let of = w.i.map { i in w.n.map { " · \(i + 1) OF \($0)" } ?? "" } ?? ""
                 // A turn close, or off the route: the turn band, as on board 12, then it clears (item 3 of 10 Dec).
-                if !old, m.frame?.off == true || m.frame?.tn?.near == true { TurnBand(dark: Color(hex: 0x14213a)) }
+                if !old, m.frame?.off == true || m.frame?.tn?.near == true { TurnBand(dark: Color(hex: 0x14213a)).clearOfClock() }
                 Caption(text: w.step.uppercased() + of, color: old ? Ink.grey : Ink.soft)
                 ZStack {
                     Circle().stroke(Ink.button, lineWidth: 16 * k)
@@ -556,6 +556,7 @@ struct RemoteView: View {
                 Wordmark(size: 24, cockpit: false)
                 Text(Words.clock(m.rideTime)).font(barlow(22, .semibold, k)).foregroundColor(Ink.soft)
             }
+            .clearOfClock()
             .contentShape(Rectangle())
             .onLongPressGesture(minimumDuration: 1.2) { RideModel.shared.check.openCheck() }
             let cols = [GridItem(.flexible(), spacing: 10 * k), GridItem(.flexible(), spacing: 10 * k)]
@@ -644,6 +645,7 @@ struct MusicView: View {
                 Wordmark(size: 24, cockpit: false)
                 Caption(text: "MUSIC", color: Ink.soft)
             }
+            .clearOfClock()
             ZStack {
                 RoundedRectangle(cornerRadius: 20 * k).fill(Color(hex: 0x14213a))
                 Image(systemName: "music.note").font(.system(size: 44 * k, weight: .semibold)).foregroundColor(Ink.orange)
@@ -725,7 +727,7 @@ struct ConfirmEndView: View {
         @EnvironmentObject var m: RideModel
         @Environment(\.k) var k
         var body: some View {
-            Text("END THE RIDE?").font(barlow(34, .bold, k)).tracking(2 * k).padding(.top, 20 * k)
+            Text("END THE RIDE?").font(barlow(34, .bold, k)).tracking(2 * k).lineLimit(1).minimumScaleFactor(0.8).clearOfClock(center: true).padding(.top, 20 * k)
             Text(m.practice ? "A simulated ride is not saved." : "Cockpit on your iPhone saves it.").font(barlow(22, .semibold, k)).foregroundColor(Ink.soft).multilineTextAlignment(.center)
             Spacer(minLength: 0)
             Pill(title: "END RIDE", fill: Ink.orange, ink: Ink.ink) { m.end() }

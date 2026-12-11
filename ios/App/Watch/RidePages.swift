@@ -193,7 +193,7 @@ struct FieldChooserView: View {
             ZStack(alignment: .topTrailing) {
                 Color.black
                 VStack(spacing: 8 * k) {
-                    Caption(text: "CHANGE THIS FIELD", color: Ink.soft)
+                    Caption(text: "CHANGE THIS FIELD", color: Ink.soft).clearOfClock(center: true)
                     row(list, i - 2, 26, Color(hex: 0x8fa0b8), k)
                     row(list, i - 1, 32, Ink.soft, k)
                     Button { m.chooseField(slot, list[i].0) } label: {
@@ -329,7 +329,7 @@ struct MapPage: View {
             let pal = old ? MapPalette.of(m.mapLook).asleep() : MapPalette.of(m.mapLook)
             let clock = MapLogic.clockBox(size: g.size, topInset: g.safeAreaInsets.top)
             let riderZoom = m.zoom.chosen != nil || m.zoom.crownZooms(m.now) || m.pictureScale
-            let lay = MapLayout(size: g.size, k: k, clock: clock, top: clock.maxY + 2,
+            let lay = MapLayout(size: g.size, k: k, clock: clock, top: 28 * k,
                                 hasRoad: m.frame?.tn?.road != nil && m.frame?.off != true,
                                 hasFoot: m.frame?.rl != nil, dots: m.pages.count, scale: riderZoom)
             ZStack {
@@ -365,12 +365,14 @@ struct MapPage: View {
             if m.frame?.off == true {
                 Text("OFF ROUTE · WAY BACK").font(barlow(30, .bold, k)).tracking(1 * k).foregroundColor(pal.pillInk).lineLimit(1).minimumScaleFactor(0.7)
                     .padding(.vertical, 8 * k).padding(.horizontal, 20 * k).background(Capsule().fill(m.red ? pal.pill : Ink.amber))
+                    .clearOfClock(center: true)
             } else if let t = m.frame?.tn {
                 HStack(spacing: 12 * k) {
                     TurnArrow(kind: t.kind, color: pal.pillInk).frame(width: 34 * k)
                     Text(Words.toTurn(t.inM, m.imperial)).font(barlow(34, .bold, k))
                 }
                 .foregroundColor(pal.pillInk).padding(.vertical, 8 * k).padding(.horizontal, 20 * k).background(Capsule().fill(pal.pill))
+                .clearOfClock(center: true)
                 // The street of the next turn is always named, whatever its size.
                 if let road = t.road {
                     Text(MapLogic.abbreviate(road)).font(barlow(26, .bold, k)).foregroundColor(.white).lineLimit(1).minimumScaleFactor(0.6)
@@ -379,6 +381,7 @@ struct MapPage: View {
             } else if m.frame?.rid == nil, m.frame?.ptr != nil {
                 Text("BACK TO START").font(barlow(26, .bold, k)).tracking(1 * k).foregroundColor(.white)
                     .padding(.vertical, 6 * k).padding(.horizontal, 16 * k).background(Capsule().fill(Color.black))
+                    .clearOfClock(center: true)
             }
         }
     }
@@ -504,7 +507,23 @@ struct MapDrawing: View {
                 let sz = resolved.measure(in: size)
                 cands.append(.init(name: name, kind: r.kind, spots: spots, size: CGSize(width: sz.width + 4, height: sz.height), shown: shown))
             }
-            for lab in MapLogic.placeLabels(cands, obstacles: lay.obstacles, bounds: lay.bounds) {
+            // Names keep off the route and the road ridden too, so neither is hidden.
+            var lines: [CGRect] = []
+            for pts in [m.routePts, m.trail] {
+                var last: CGPoint?
+                for a in pts where a.count >= 2 {
+                    let q = pt(a)
+                    guard lay.bounds.insetBy(dx: -20, dy: -20).contains(q) else { last = nil; continue }
+                    let n = last.map { max(1, Int(hypot(q.x - $0.x, q.y - $0.y) / 6)) } ?? 1
+                    for j in 1...n {
+                        let f = CGFloat(j) / CGFloat(n), c = last.map { CGPoint(x: $0.x + f * (q.x - $0.x), y: $0.y + f * (q.y - $0.y)) } ?? q
+                        let r = pal.routeW * k / 2 + 3
+                        lines.append(CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r))
+                    }
+                    last = q
+                }
+            }
+            for lab in MapLogic.placeLabels(cands, obstacles: lay.obstacles + lines, bounds: lay.bounds) {
                 let c = CGPoint(x: lab.rect.midX, y: lab.rect.midY)
                 let halo = ctx.resolve(Text(lab.name).font(font).foregroundColor(pal.ground))
                 for (dx, dy) in [(-1.5, 0.0), (1.5, 0), (0, -1.5), (0, 1.5), (-1.1, -1.1), (1.1, 1.1), (-1.1, 1.1), (1.1, -1.1)] {
@@ -547,8 +566,8 @@ struct SummaryView: View {
                         .stroke(Color(hex: 0x35d07f), style: StrokeStyle(lineWidth: 5 * k, lineCap: .round, lineJoin: .round)).frame(width: 30 * k, height: 24 * k)
                 }
                 Text(saved ? "RIDE SAVED" : end.how == "practice" ? "SIMULATED RIDE" : "RIDE DISCARDED").font(barlow(28, .bold, k)).tracking(3 * k)
-                    .foregroundColor(saved ? Color(hex: 0x35d07f) : Ink.amber)
-            }.padding(.top, 4 * k)
+                    .foregroundColor(saved ? Color(hex: 0x35d07f) : Ink.amber).lineLimit(1).minimumScaleFactor(0.8)
+            }.clearOfClock(center: true).padding(.top, 4 * k)
             Text(Words.clock(end.rt)).font(barlow(84, .bold, k)).lineLimit(1).minimumScaleFactor(0.6)
             let cells = Self.cells(end)
             if !cells.isEmpty {

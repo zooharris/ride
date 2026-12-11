@@ -88,6 +88,20 @@ struct Board<Content: View>: View {
     }
 }
 
+/// Keeps a line at the top of a screen clear of the watch's own clock at the top right (brief of 10 Dec, late night):
+/// the line takes the width left of the clock's corner (MapLogic.clockShare), at its left or centred in that width.
+struct ClearOfClock: ViewModifier {
+    @Environment(\.k) var k
+    var center = false
+    func body(content: Content) -> some View {
+        content.frame(maxWidth: .infinity, alignment: center ? .center : .leading)
+            .padding(.trailing, max(0, 396 * k * MapLogic.clockShare - 30 * k))
+    }
+}
+extension View {
+    func clearOfClock(center: Bool = false) -> some View { modifier(ClearOfClock(center: center)) }
+}
+
 /// A caption over a number: 19 points, letter-spaced.
 struct Caption: View {
     @Environment(\.k) var k

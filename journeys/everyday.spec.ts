@@ -56,11 +56,10 @@ test('nothing set to receive workouts: the app says what to change, before sendi
   await page.unroute('https://intervals.icu/**');
   await page.route('https://intervals.icu/**/connections', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ wahoo_connected: true }) }));
   await page.route('https://intervals.icu/api/v1/athlete/i900001', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ id: 'i900001', wahoo_upload_workouts: false }) }));
-  await go(page, '#/settings');
-  await page.getByRole('button', { name: /^Connections/ }).click();
+  await go(page, '#/settings/connections/intervals');
   await page.getByRole('button', { name: 'Check again' }).click();
   await expect(page.getByText('Wahoo: connected, uploads off')).toBeVisible();
-  await looksRight(s, info, 'Settings, where your workouts go');
+  await looksRight(s, info, 'Connections, where your workouts go');
   await go(page, '#/calendar');
   const list = page.getByRole('button', { name: 'List', exact: true });
   if (await list.isVisible()) await list.click();
@@ -229,7 +228,7 @@ test('an activity that arrives from Intervals.icu without its detail: Today says
   await expect(note).toContainText('Garmin now limits what Intervals.icu may pass on');
   await expect(note).toContainText('fitness, load and readiness do not count it');
   // In a browser there is no Garmin key to use: the way round is the original file.
-  await expect(note.getByRole('link', { name: 'Add activity files in Settings' })).toBeVisible();
+  await expect(note.getByRole('link', { name: 'Add activity files in Connections' })).toBeVisible();
   await looksRight(s, info, 'Today, an activity arrived without its detail');
   // The list says so too, where its length would be.
   await go(page, '#/rides');

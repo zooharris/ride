@@ -129,7 +129,7 @@ describe('Red night leaves nothing green, blue or grey-dark on the watch (11 Dec
     const pages = swift('Watch/Pages.swift'), rp = swift('Watch/RidePages.swift');
     expect(pages).toMatch(/standingColor\(_ s: String\?, red: Bool = false\) -> Color \{[\s\S]*?if red \{ return \.white \}/);
     expect(pages.match(/standingColor\([^)]*\)/g)!.filter((c) => !c.includes('red:') && !c.includes('_ s'))).toEqual([]);
-    expect(pages).toMatch(/m\.red \? Color\.white\.opacity/);
+    expect(pages).toMatch(/if m\.red { return Color\.white\.opacity/);
     expect(pages).toMatch(/colors: m\.red \? \[\.white, \.white\] : Self\.ring/);
     expect(pages).not.toMatch(/Image\("Logo"\)\.resizable/);
     expect(rp).toMatch(/m\.red \? \.white : saved \? Color\(hex: 0x35d07f\)/);

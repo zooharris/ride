@@ -264,11 +264,16 @@ struct WorkoutShape: View {
             HStack(alignment: .bottom, spacing: 3) {
                 ForEach(Array(shape.enumerated()), id: \.offset) { _, bar in
                     let level = bar.count > 1 ? bar[1] : 0
-                    RoundedRectangle(cornerRadius: 3).fill(m.red ? Color.white.opacity(0.5 + min(0.5, level * 0.4)) : Self.color(level))
+                    RoundedRectangle(cornerRadius: 3).fill(fill(level))
                         .frame(width: max(2, (g.size.width - CGFloat(shape.count) * 3) * (bar.first ?? 0)), height: max(4, g.size.height * level / top))
                 }
             }
         }
+    }
+    /// In Red night, white of a strength by effort, which the filter turns red; else the zone's color.
+    private func fill(_ level: Double) -> Color {
+        if m.red { return Color.white.opacity(0.5 + min(0.5, level * 0.4)) }
+        return Self.color(level)
     }
     static func color(_ level: Double) -> Color {
         level >= 1.2 ? Color(hex: 0xff4d6d) : level >= 1.05 ? Ink.orange : level >= 0.9 ? Color(hex: 0xffb020) : level >= 0.76 ? Color(hex: 0x35d07f) : level >= 0.56 ? Color(hex: 0x3ea6ff) : Color(hex: 0xe8edf2)

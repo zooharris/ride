@@ -147,6 +147,9 @@ describe('parkland and water (11 Dec)', () => {
     const big = ring(200, 200, 300), small = ring(-100, -100, 30), far = ring(5000, 0, 300);
     expect(ringArea(big)).toBeGreaterThan(250000);
     expect(simplify(big, 12).length).toBeLessThan(big.length / 4);
+    // A closed ring (first point again at the end, as the tiles give it) keeps its shape.
+    const closed = [...big, big[0]];
+    expect(simplify(closed, 12).length).toBeGreaterThan(8);
     const r = areasNear([{ k: 0, p: big, n: 'Lake Fairfax Park' }, { k: 1, p: small }, { k: 1, p: far, n: 'Far Lake' }, { k: 1, p: [off(-100, -100)], n: 'Pond' }], at);
     expect(r.a.map((x) => x[0])).toEqual([0, 1]);
     expect(r.an.map((x) => x[1])).toEqual(['Lake Fairfax Park']);

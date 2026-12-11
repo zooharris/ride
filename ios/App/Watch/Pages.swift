@@ -290,7 +290,7 @@ struct CardPanel: View {
             if let sh = card.sh, !sh.isEmpty {
                 WorkoutShape(shape: stride(from: 0, to: sh.count - 1, by: 2).map { [Double(sh[$0]) / 100, Double(sh[$0 + 1]) / 100] }).frame(height: 46 * k)
             } else if let rt = card.rt, card.t == "route" || card.sh == nil {
-                RouteOutline(points: rt.ol).frame(height: 58 * k).frame(maxWidth: .infinity)
+                RouteOutline(points: rt.ol).frame(height: 84 * k).frame(maxWidth: .infinity)
             } else {
                 Text("No workout · ride as you like").font(barlow(20, .medium, k)).foregroundColor(Ink.soft).frame(height: 46 * k)
             }
@@ -322,7 +322,7 @@ struct CardPanel: View {
             parts.append(Words.ridden(rt.m, imperial))
             if c.t == "route" { parts.append(imperial ? "\(Int((rt.asc * 3.28084).rounded())) ft climb" : "\(Int(rt.asc.rounded())) m climb") }
         }
-        if parts.isEmpty { parts.append(c.t == "free" ? "Ride time, distance, the lot" : "") }
+        // Free ride says it once, in the line above.
         return parts.joined(separator: " · ")
     }
 }
@@ -359,7 +359,9 @@ struct PickList: View {
             let k = min(g.size.width / 396, g.size.height / 484)
             ScrollView {
                 VStack(spacing: 8 * k) {
-                    Text(routes ? "ROUTE" : "RIDE PROFILE").font(barlow(19, .semibold, k)).tracking(1.5 * k).foregroundColor(Ink.soft).clearOfClock(center: true)
+                    // The heading sits beside the watch's clock; the list starts below it.
+                    Text(routes ? "ROUTE" : "RIDE PROFILE").font(barlow(19, .semibold, k)).tracking(1.5 * k).foregroundColor(Ink.soft)
+                        .clearOfClock(center: true).frame(height: 54 * k, alignment: .center)
                     ForEach(items, id: \.self) { it in
                         let id = it.first ?? "", name = it.count > 1 ? it[1] : id
                         Button { routes ? m.chooseRoute(id) : m.chooseProfile(id) } label: {

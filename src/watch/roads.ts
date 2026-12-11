@@ -108,7 +108,7 @@ export function simplify(p: LatLon[], tol: number): LatLon[] {
   const stack: Array<[number, number]> = [[0, p.length - 1]];
   while (stack.length) {
     const [a, b] = stack.pop()!;
-    const [ax, ay] = q[a], [bx, by] = q[b], dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy) || 1;
+    const [ax, ay] = q[a], [bx, by] = q[b], dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy);
     let far = -1, fd = tol;
     for (let i = a + 1; i < b; i++) { const d = len > 1e-6 ? Math.abs(dy * (q[i][0] - ax) - dx * (q[i][1] - ay)) / len : Math.hypot(q[i][0] - ax, q[i][1] - ay); if (d > fd) { fd = d; far = i; } }
     if (far >= 0) { keep[far] = 1; stack.push([a, far], [far, b]); }

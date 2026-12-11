@@ -2,6 +2,7 @@ import Foundation
 import SwiftUI
 import CoreLocation
 import WatchKit
+import WidgetKit
 
 /*
  Antogo Cockpit on the Apple Watch, step one (brief of 10 Dec 2026): the phone-to-watch link and the ride pages.
@@ -430,6 +431,7 @@ final class RideModel: ObservableObject {
         }
         taps(before, f)
         if page >= pages.count { page = 0 }
+        updateTile()
     }
 
     /// The wrist taps for what the frame tells of (Haptics.swift holds the table).
@@ -453,10 +455,30 @@ final class RideModel: ObservableObject {
 
     private func tap(_ t: Tap) { Haptics.play(t) }
 
+    // MARK: - The watch-face tile (board 17)
+
+    private var tileShown: TileState?
+    private var tileReloadAt = Date.distantPast
+    /// Writes what the tile shows and asks for a fresh tile when it changes: at once for a start, pause, end or a new
+    /// workout; for the distance, at most once a minute.
+    func updateTile() {
+        let w = frame?.rdy?.wk
+        let st = state
+        let t = TileState(riding: st != "idle", paused: st == "paused", rideSecs: rideTime, at: Date(), dist: distance, imperial: imperial,
+                          name: w?.name, mins: w?.mins, notLoaded: w?.notLoaded == true)
+        let old = tileShown
+        let big = old == nil || old!.riding != t.riding || old!.paused != t.paused || old!.name != t.name || old!.notLoaded != t.notLoaded
+        guard big || Date().timeIntervalSince(tileReloadAt) > 60 else { return }
+        t.write()
+        tileShown = t; tileReloadAt = Date()
+        WidgetCenter.shared.reloadTimelines(ofKind: TileState.kind)
+    }
+
     private func finish() {
         ownState = "idle"; ownStartedAt = nil; mode = nil; ownDistSince = 0; page = 0; showRemote = false; showMusic = false
         confirmingEnd = false; turnFrom = [:]; turnTapped = [:]; shownState = "idle"
         workout.end()
+        updateTile()
     }
 
     private func heart(_ bpm: Double) {

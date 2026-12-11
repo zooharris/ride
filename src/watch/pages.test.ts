@@ -136,3 +136,14 @@ describe('the watch app, as written, agrees with the phone', () => {
     expect(startingWatchPages()[0]).toEqual({ id: 'w-key', kind: 'key', fields: ['p3', 'hr', 'spd'] });
   });
 });
+
+describe('the watch-face tile (board 17)', () => {
+  it('shares one App Group with the watch app, on both sides and in the publishing run', () => {
+    const group = 'group.cycling.antogo.ride.watch';
+    for (const f of ['ios/App/Watch/Watch.entitlements', 'ios/App/Tile/Tile.entitlements', 'ios/App/Watch/TileState.swift']) expect(readFileSync(f, 'utf8')).toContain(group);
+    const publish = readFileSync('.github/workflows/publish.yml', 'utf8');
+    expect(publish).toContain('ios/App/Tile/Tile.entitlements');
+    expect(publish.indexOf('CockpitTile.appex')).toBeLessThan(publish.indexOf('--entitlements ios/App/Watch/Watch.entitlements'));
+    expect(readFileSync('ios/App/App.xcodeproj/project.pbxproj', 'utf8')).toContain('PRODUCT_BUNDLE_IDENTIFIER = cycling.antogo.ride.watchkitapp.tile;');
+  });
+});

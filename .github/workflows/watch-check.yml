@@ -66,6 +66,13 @@ jobs:
           APP=build/dev/Build/Products/Release-iphoneos/App.app
           ls "$APP/Watch" | tee -a logs/3-device.log
           plutil -p "$APP/Watch/CockpitWatch.app/Info.plist" | tee -a logs/3-device.log
+          ls "$APP/Watch/CockpitWatch.app/PlugIns" | tee -a logs/3-device.log
+          plutil -p "$APP/Watch/CockpitWatch.app/PlugIns/CockpitTile.appex/Info.plist" | tee -a logs/3-device.log
+          # The same local signing publish.yml does, to show the entitlements are carried (no certificate, nothing uploaded).
+          codesign --force --sign - --entitlements ios/App/Tile/Tile.entitlements "$APP/Watch/CockpitWatch.app/PlugIns/CockpitTile.appex"
+          codesign --force --sign - --entitlements ios/App/Watch/Watch.entitlements "$APP/Watch/CockpitWatch.app"
+          codesign -d --entitlements - "$APP/Watch/CockpitWatch.app" 2>&1 | tee -a logs/3-device.log
+          codesign -d --entitlements - "$APP/Watch/CockpitWatch.app/PlugIns/CockpitTile.appex" 2>&1 | tee -a logs/3-device.log
       - name: The logs, kept where they can be read
         if: always()
         continue-on-error: true

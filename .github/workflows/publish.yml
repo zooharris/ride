@@ -102,8 +102,16 @@ jobs:
           # app already carries. So the app is signed here, locally and without a certificate, with its entitlements.
           APP=build/AntogoCockpit.xcarchive/Products/Applications/App.app
           if [ -d "$APP/Frameworks" ]; then find "$APP/Frameworks" -maxdepth 1 \( -name "*.framework" -o -name "*.dylib" \) -exec codesign --force --sign - {} \; ; fi
-          # The watch app inside is signed first, with its own entitlement (Apple Health, to run a ride as a workout).
-          if [ -d "$APP/Watch/CockpitWatch.app" ]; then codesign --force --sign - --entitlements ios/App/Watch/Watch.entitlements "$APP/Watch/CockpitWatch.app"; fi
+          # Inside out: the watch-face tile first (its App Group), then the watch app (Apple Health, to run a ride as a
+          # workout, and the same App Group, which the two share), then the iPhone app.
+          W="$APP/Watch/CockpitWatch.app"
+          if [ -d "$W/PlugIns/CockpitTile.appex" ]; then codesign --force --sign - --entitlements ios/App/Tile/Tile.entitlements "$W/PlugIns/CockpitTile.appex"; fi
+          if [ -d "$W" ]; then codesign --force --sign - --entitlements ios/App/Watch/Watch.entitlements "$W"; fi
+          if [ -d "$W" ]; then
+            codesign -d --entitlements - "$W" 2>/dev/null | grep -q healthkit && echo "Watch app: HealthKit entitlement carried" || echo "::warning::The watch app's HealthKit entitlement could not be confirmed in the archive."
+            codesign -d --entitlements - "$W" 2>/dev/null | grep -q group.cycling.antogo.ride.watch && echo "Watch app: App Group carried" || echo "::warning::The watch app's App Group could not be confirmed in the archive."
+            codesign -d --entitlements - "$W/PlugIns/CockpitTile.appex" 2>/dev/null | grep -q group.cycling.antogo.ride.watch && echo "Tile: App Group carried" || echo "::warning::The tile's App Group could not be confirmed in the archive."
+          fi
           codesign --force --sign - --entitlements ios/App/App/App.entitlements "$APP"
           codesign -d --entitlements - "$APP" 2>/dev/null | grep -q weatherkit && echo "WeatherKit entitlement carried" || echo "::warning::The WeatherKit entitlement could not be confirmed in the archive."
           codesign -d --entitlements - "$APP" 2>/dev/null | grep -q healthkit && echo "HealthKit entitlement carried" || echo "::warning::The HealthKit entitlement could not be confirmed in the archive."

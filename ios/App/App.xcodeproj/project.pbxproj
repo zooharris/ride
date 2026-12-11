@@ -33,6 +33,14 @@
 		A7C08E7E4BCEC439673858C4 /* BarlowSemiCondensed-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = A7C04555D5C22F86CE38C20B /* BarlowSemiCondensed-OFL.txt */; };
 		A7C014EBBCCE332F821F087F /* Haptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0FB75FF464FD033C5834C /* Haptics.swift */; };
 		A7C00FDD33F1A7DAD38E320D /* RidePages.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C071DBC5735F997EB7FCFB /* RidePages.swift */; };
+		A7C0BFFE1FBA63AAC37CC0D7 /* TileState.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0A588BEE3FDE740705089 /* TileState.swift */; };
+		A7C04D75BD448C5697590472 /* TileState.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0A588BEE3FDE740705089 /* TileState.swift */; };
+		A7C0B85BAA1BE100183CAF25 /* CockpitTile.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C015C3872D44C9597CDB05 /* CockpitTile.swift */; };
+		A7C00D5B3E7377724E9E29C8 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A7C05FC67A0DE567C1EBB596 /* Assets.xcassets */; };
+		A7C0EC902E19CB234AC02822 /* BarlowSemiCondensed-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A7C0D322FFB0BA1A378962A5 /* BarlowSemiCondensed-SemiBold.ttf */; };
+		A7C0F4E7E8A1BA736B9BB872 /* BarlowSemiCondensed-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A7C0C907EE724434A61D4040 /* BarlowSemiCondensed-Bold.ttf */; };
+		A7C0F64194F46E47E9F7420B /* BarlowSemiCondensed-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = A7C04555D5C22F86CE38C20B /* BarlowSemiCondensed-OFL.txt */; };
+		A7C04EA2ECE905D4A96F1ECD /* CockpitTile.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A7C00FF1C26E659D157C5145 /* CockpitTile.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -42,6 +50,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = A7C042AEFBAE01D2DFD981F7;
 			remoteInfo = CockpitWatch;
+		};
+		A7C01FD8CC72778B00BD8F6B /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A7C029AFF5FDE0D634525638;
+			remoteInfo = CockpitTile;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -55,6 +70,17 @@
 				A7C0D4D3E1978FBBF285136D /* CockpitWatch.app in Embed Watch Content */,
 			);
 			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A7C03FB1273E1D43BFAE98EA /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				A7C04EA2ECE905D4A96F1ECD /* CockpitTile.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXCopyFilesBuildPhase section */
@@ -90,6 +116,12 @@
 		A7C04555D5C22F86CE38C20B /* BarlowSemiCondensed-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = BarlowSemiCondensed-OFL.txt; sourceTree = "<group>"; };
 		A7C0FB75FF464FD033C5834C /* Haptics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Haptics.swift; sourceTree = "<group>"; };
 		A7C071DBC5735F997EB7FCFB /* RidePages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RidePages.swift; sourceTree = "<group>"; };
+		A7C0A588BEE3FDE740705089 /* TileState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TileState.swift; sourceTree = "<group>"; };
+		A7C015C3872D44C9597CDB05 /* CockpitTile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CockpitTile.swift; sourceTree = "<group>"; };
+		A7C096F6BFEF89E4513178D0 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A7C026AB63212F34722F093C /* Tile.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Tile.entitlements; sourceTree = "<group>"; };
+		A7C05FC67A0DE567C1EBB596 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		A7C00FF1C26E659D157C5145 /* CockpitTile.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CockpitTile.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -108,6 +140,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A7C0CAF17371C0733CAE8840 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -117,6 +156,7 @@
 				958DCC722DB07C7200EA8C5F /* debug.xcconfig */,
 				504EC3061FED79650016851F /* App */,
 				A7C0DB0F6F37EBEB6EA09489 /* Watch */,
+				A7C0DF9830EAD4C132B668E4 /* Tile */,
 				504EC3051FED79650016851F /* Products */,
 			);
 			sourceTree = "<group>";
@@ -125,6 +165,7 @@
 			isa = PBXGroup;
 			children = (
 				504EC3041FED79650016851F /* App.app */,
+				A7C00FF1C26E659D157C5145 /* CockpitTile.appex */,
 				A7C0F5BF48AA40CAD7891EB7 /* CockpitWatch.app */,
 			);
 			name = Products;
@@ -158,6 +199,7 @@
 				A7C005FABDF14BB4DDC2BA26 /* Style.swift */,
 				A7C079506A04B8C76830699C /* Pages.swift */,
 				A7C09C152EF493904A7268B4 /* Check.swift */,
+				A7C0A588BEE3FDE740705089 /* TileState.swift */,
 				A7C071DBC5735F997EB7FCFB /* RidePages.swift */,
 				A7C0FB75FF464FD033C5834C /* Haptics.swift */,
 				A7C0E34671B84360ABBFBBB0 /* Info.plist */,
@@ -177,6 +219,17 @@
 				A7C04555D5C22F86CE38C20B /* BarlowSemiCondensed-OFL.txt */,
 			);
 			path = Fonts;
+			sourceTree = "<group>";
+		};
+		A7C0DF9830EAD4C132B668E4 /* Tile */ = {
+			isa = PBXGroup;
+			children = (
+				A7C015C3872D44C9597CDB05 /* CockpitTile.swift */,
+				A7C096F6BFEF89E4513178D0 /* Info.plist */,
+				A7C026AB63212F34722F093C /* Tile.entitlements */,
+				A7C05FC67A0DE567C1EBB596 /* Assets.xcassets */,
+			);
+			path = Tile;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -211,15 +264,34 @@
 				A7C0F2AB5FB218DA8B84623F /* Sources */,
 				A7C04F6F5CC3FCCF73F75AE9 /* Frameworks */,
 				A7C055B558C7EF820E6E00E5 /* Resources */,
+				A7C03FB1273E1D43BFAE98EA /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				A7C036B14E83F7349EE3C740 /* PBXTargetDependency */,
 			);
 			name = CockpitWatch;
 			productName = CockpitWatch;
 			productReference = A7C0F5BF48AA40CAD7891EB7 /* CockpitWatch.app */;
 			productType = "com.apple.product-type.application";
+		};
+		A7C029AFF5FDE0D634525638 /* CockpitTile */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A7C062FB9F8A252899AAE115 /* Build configuration list for PBXNativeTarget "CockpitTile" */;
+			buildPhases = (
+				A7C09D2449CD2B48C1FE444F /* Sources */,
+				A7C0CAF17371C0733CAE8840 /* Frameworks */,
+				A7C0717D7CCFB8B2FC467EA5 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = CockpitTile;
+			productName = CockpitTile;
+			productReference = A7C00FF1C26E659D157C5145 /* CockpitTile.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -236,6 +308,10 @@
 						ProvisioningStyle = Automatic;
 					};
 					A7C042AEFBAE01D2DFD981F7 = {
+						CreatedOnToolsVersion = 16.0;
+						ProvisioningStyle = Automatic;
+					};
+					A7C029AFF5FDE0D634525638 = {
 						CreatedOnToolsVersion = 16.0;
 						ProvisioningStyle = Automatic;
 					};
@@ -259,6 +335,7 @@
 			targets = (
 				504EC3031FED79650016851F /* App */,
 				A7C042AEFBAE01D2DFD981F7 /* CockpitWatch */,
+				A7C029AFF5FDE0D634525638 /* CockpitTile */,
 			);
 		};
 /* End PBXProject section */
@@ -289,6 +366,17 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A7C0717D7CCFB8B2FC467EA5 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A7C00D5B3E7377724E9E29C8 /* Assets.xcassets in Resources */,
+				A7C0EC902E19CB234AC02822 /* BarlowSemiCondensed-SemiBold.ttf in Resources */,
+				A7C0F4E7E8A1BA736B9BB872 /* BarlowSemiCondensed-Bold.ttf in Resources */,
+				A7C0F64194F46E47E9F7420B /* BarlowSemiCondensed-OFL.txt in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -314,8 +402,18 @@
 				A7C0161B16F655B7D07ED977 /* Style.swift in Sources */,
 				A7C0390A30D37BBA6B6357F1 /* Pages.swift in Sources */,
 				A7C00F9520FF8AF5D1424EC7 /* Check.swift in Sources */,
+				A7C0BFFE1FBA63AAC37CC0D7 /* TileState.swift in Sources */,
 				A7C00FDD33F1A7DAD38E320D /* RidePages.swift in Sources */,
 				A7C014EBBCCE332F821F087F /* Haptics.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A7C09D2449CD2B48C1FE444F /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A7C0B85BAA1BE100183CAF25 /* CockpitTile.swift in Sources */,
+				A7C04D75BD448C5697590472 /* TileState.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -345,6 +443,11 @@
 			isa = PBXTargetDependency;
 			target = A7C042AEFBAE01D2DFD981F7 /* CockpitWatch */;
 			targetProxy = A7C0431387EB7262E1CFC79B /* PBXContainerItemProxy */;
+		};
+		A7C036B14E83F7349EE3C740 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A7C029AFF5FDE0D634525638 /* CockpitTile */;
+			targetProxy = A7C01FD8CC72778B00BD8F6B /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -560,6 +663,64 @@
 			};
 			name = Release;
 		};
+		A7C0B8D0E65CE92CB4E451CD /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Tile/Tile.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Tile/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = cycling.antogo.ride.watchkitapp.tile;
+				PRODUCT_NAME = CockpitTile;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Debug;
+		};
+		A7C04FD3AB11902759A6FCBD /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Tile/Tile.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Tile/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = cycling.antogo.ride.watchkitapp.tile;
+				PRODUCT_NAME = CockpitTile;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -586,6 +747,15 @@
 			buildConfigurations = (
 				A7C0AD42F6697B035B7580E4 /* Debug */,
 				A7C0123FEAD50246387983EE /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A7C062FB9F8A252899AAE115 /* Build configuration list for PBXNativeTarget "CockpitTile" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A7C0B8D0E65CE92CB4E451CD /* Debug */,
+				A7C04FD3AB11902759A6FCBD /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

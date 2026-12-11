@@ -66,7 +66,7 @@ export interface RideNative {
   soundSay(o: { words: string }): Promise<void>;
   /** The picture of the watch (item 6 of 10 Dec): a page drawn by the watch app's own views, as PNG (base64), and the
    *  tap map, each field painted in its own flat color. */
-  watchPicture(o: { frame: string; page: string; selected?: number; width: number; height: number; scale: number; route: number[][]; trail: number[][]; roads: number[][][] }): Promise<{ png: string; hits: string }>;
+  watchPicture(o: { frame: string; page: string; selected?: number; width: number; height: number; scale: number; route: number[][]; trail: number[][]; roads: number[][][]; kinds?: number[] }): Promise<{ png: string; hits: string }>;
   soundNotes(o: { notes: Array<{ hz: number; at: number; len: number; loud: number }> }): Promise<void>;
   device(): Promise<{ battery: number; charging: boolean; /** Test build on the publishing machine only. */ tour?: boolean }>;
   addListener(event: 'btFound', fn: (e: { devices: FoundSensor[] }) => void): unknown;

@@ -239,34 +239,46 @@ struct FieldChooserView: View {
     }
 }
 
-// MARK: - The route map in four looks (boards 20, 21, 22 and 24; item 4 of 10 Dec)
+// MARK: - The route map in four looks (boards 20, 21, 22 and 24), made legible (brief of 10 Dec, late night)
 
-/// One look of the map, from its board.
+/// One look of the map, from its board; and the roads' colors, by kind, for that look.
 struct MapPalette {
     var ground: Color
-    var roadEdge: Color?; var roadEdgeW: CGFloat; var road: Color; var roadW: CGFloat
     var routeEdge: Color; var route: Color; var routeW: CGFloat
     var riddenEdge: Color?; var ridden: Color; var riddenW: CGFloat; var riddenDots: Bool
     var pointer: Color; var arrow: Color
     var edge: Color; var pill: Color; var pillInk: Color; var text: Color
     var dotOn: Color; var dotOff: Color
+    /// Roads: main roads' fill and edge, connecting roads, residential streets, service roads, trails; street names.
+    var main: Color; var mainEdge: Color; var connecting: Color; var residential: Color; var service: Color; var trail: Color
+    var label: Color
+
+    func road(_ kind: Int) -> Color { [main, connecting, residential, service, trail][max(0, min(4, kind))] }
 
     static func of(_ look: String) -> MapPalette {
         switch look {
-        case "day": return MapPalette(ground: Color(hex: 0xf3efe4), roadEdge: Color(hex: 0x9aa6b6), roadEdgeW: 14, road: .white, roadW: 9,
+        case "day": return MapPalette(ground: Color(hex: 0xf3efe4),
                                       routeEdge: Color(hex: 0x7a2d00), route: Color(hex: 0xff6a00), routeW: 16, riddenEdge: .white, ridden: Color(hex: 0x1746c9), riddenW: 13, riddenDots: false,
-                                      pointer: Color(hex: 0x141414), arrow: .white, edge: Ink.orange, pill: Ink.orange, pillInk: Ink.ink, text: .white, dotOn: Color(hex: 0x141414), dotOff: Color(hex: 0x5b6b85))
-        case "night": return MapPalette(ground: Color(hex: 0x1b4a8f), roadEdge: nil, roadEdgeW: 0, road: Color(hex: 0xeaf1ff), roadW: 9,
+                                      pointer: Color(hex: 0x141414), arrow: .white, edge: Ink.orange, pill: Ink.orange, pillInk: Ink.ink, text: .white, dotOn: Color(hex: 0x141414), dotOff: Color(hex: 0x8a8f99),
+                                      main: .white, mainEdge: Color(hex: 0x8c96a6), connecting: Color(hex: 0x7d8694), residential: Color(hex: 0xb9bcc2), service: Color(hex: 0xc9cbcf), trail: Color(hex: 0x3f8a4f),
+                                      label: Color(hex: 0x1d2430))
+        case "night": return MapPalette(ground: Color(hex: 0x1b4a8f),
                                         routeEdge: .white, route: Ink.orange, routeW: 16, riddenEdge: Color(hex: 0x1b4a8f), ridden: Color(hex: 0xffe14d), riddenW: 13, riddenDots: false,
-                                        pointer: .white, arrow: Color(hex: 0x1b4a8f), edge: Ink.orange, pill: Ink.orange, pillInk: Ink.ink, text: .white, dotOn: .white, dotOff: Color(hex: 0x5b6b85))
+                                        pointer: .white, arrow: Color(hex: 0x1b4a8f), edge: Ink.orange, pill: Ink.orange, pillInk: Ink.ink, text: .white, dotOn: .white, dotOff: Color(hex: 0x7f9cc8),
+                                        main: Color(hex: 0xeaf1ff), mainEdge: Color(hex: 0x0d2a5c), connecting: Color(hex: 0xc3d3f0), residential: Color(hex: 0x6d8dc2), service: Color(hex: 0x557bb5), trail: Color(hex: 0x9be3a6),
+                                        label: .white)
         // Red night (board 24). The whole watch passes through the red filter (RedNight), so these are written as the
-        // colors that come out of it as the board's: white is #ff5a4d, #7d4c45 is the roads' #7d1b15, and so on.
-        case "red": return MapPalette(ground: .black, roadEdge: nil, roadEdgeW: 0, road: Color(hex: 0x7d4c45), roadW: 9,
+        // colors that come out of it as the board's: white is #ff5a4d, and greys are deeper reds.
+        case "red": return MapPalette(ground: .black,
                                       routeEdge: .black, route: .white, routeW: 17, riddenEdge: nil, ridden: Color(hex: 0xc29690), riddenW: 9, riddenDots: true,
-                                      pointer: .white, arrow: .black, edge: Ink.redEdge, pill: Ink.redEdge, pillInk: .black, text: .white, dotOn: .white, dotOff: Color(hex: 0x8a5850))
-        default: return MapPalette(ground: .black, roadEdge: nil, roadEdgeW: 0, road: Color(hex: 0xaeb8c8), roadW: 9,
+                                      pointer: .white, arrow: .black, edge: Ink.redEdge, pill: Ink.redEdge, pillInk: .black, text: .white, dotOn: .white, dotOff: Color(hex: 0x8a5850),
+                                      main: Color(hex: 0xb0b0b0), mainEdge: Color(hex: 0x000000), connecting: Color(hex: 0x8c8c8c), residential: Color(hex: 0x5a5a5a), service: Color(hex: 0x3c3c3c), trail: Color(hex: 0x8c8c8c),
+                                      label: .white)
+        default: return MapPalette(ground: .black,
                                    routeEdge: .white, route: Ink.orange, routeW: 16, riddenEdge: .black, ridden: Color(hex: 0xffe14d), riddenW: 13, riddenDots: false,
-                                   pointer: .white, arrow: .black, edge: Ink.orange, pill: Ink.orange, pillInk: Ink.ink, text: .white, dotOn: .white, dotOff: Color(hex: 0x5b6b85))
+                                   pointer: .white, arrow: .black, edge: Ink.orange, pill: Ink.orange, pillInk: Ink.ink, text: .white, dotOn: .white, dotOff: Color(hex: 0x5b6b85),
+                                   main: Color(hex: 0xe6eaf0), mainEdge: Color(hex: 0x4a5466), connecting: Color(hex: 0xaab4c4), residential: Color(hex: 0x5a6170), service: Color(hex: 0x3d434d), trail: Color(hex: 0x7fd08c),
+                                   label: .white)
         }
     }
     /// The same map grey, when the phone's screens are asleep and the route ahead is the last they gave.
@@ -277,10 +289,37 @@ struct MapPalette {
     }
 }
 
-/// A line drawing, heading up: the route ahead bold, the road ridden, the rider's pointer, the roads round about; the
-/// next turn on top, distance left at the foot. It zooms itself to keep the next turn in view. With no route, the
-/// road ridden and a line back to the start; off the route, the band says so and a line shows the way back. Parkland
-/// is not drawn: the roads the watch receives carry no parkland, and adding it would need a heavier stream.
+/// Where things sit on the map page, in points, so the street names can keep clear of them.
+struct MapLayout {
+    var size: CGSize
+    var k: CGFloat
+    var clock: CGRect
+    var top: CGFloat
+    var hasRoad: Bool
+    var hasFoot: Bool
+    var dots: Int
+    var scale: Bool
+    var riderY: CGFloat { size.height * RideModel.riderShare }
+    var pillBlock: CGRect {
+        let h = top + 8 * k + 46 * k + (hasRoad ? 8 * k + 38 * k : 0) + 4
+        return CGRect(x: 0, y: 0, width: size.width, height: h)
+    }
+    var footBlock: CGRect {
+        let h: CGFloat = hasFoot ? 24 * k + 36 * k + 6 : 0
+        return CGRect(x: 0, y: size.height - h, width: size.width, height: h)
+    }
+    var scaleBlock: CGRect { CGRect(x: 30 * k, y: footBlock.minY - 30 - 4 * k, width: size.width * 0.42, height: 30) }
+    var pointerBlock: CGRect { CGRect(x: size.width / 2 - 34 * k, y: riderY - 34 * k, width: 68 * k, height: 68 * k) }
+    var dotsBlock: CGRect { CGRect(x: size.width - 26 * k, y: 140 * k, width: 26 * k, height: CGFloat(max(1, dots)) * 14 * k + 30 * k) }
+    var obstacles: [CGRect] { [clock, pillBlock, footBlock, pointerBlock, dotsBlock] + (scale ? [scaleBlock] : []) }
+    /// The screen less its rounded corners' reach.
+    var bounds: CGRect { CGRect(origin: .zero, size: size).insetBy(dx: 10 * k + 4, dy: 10 * k + 4) }
+}
+
+/// The map: the roads by their importance, the route ahead bold, the road ridden, the rider's pointer, the main streets
+/// named; the next turn on top (below the watch's own clock), distance left at the foot. It zooms by itself (the next
+/// turn kept in view, Middle preferred, Near once the turn fits), or as the rider chooses: tap the map and turn the crown;
+/// tap twice to let it zoom by itself again. No parkland, water or buildings.
 struct MapPage: View {
     @EnvironmentObject var m: RideModel
     var body: some View {
@@ -288,24 +327,34 @@ struct MapPage: View {
             let k = min(g.size.width / 396, g.size.height / 484)
             let old = m.screensAsleep
             let pal = old ? MapPalette.of(m.mapLook).asleep() : MapPalette.of(m.mapLook)
+            let clock = MapLogic.clockBox(size: g.size, topInset: g.safeAreaInsets.top)
+            let riderZoom = m.zoom.chosen != nil || m.zoom.crownZooms(m.now) || m.pictureScale
+            let lay = MapLayout(size: g.size, k: k, clock: clock, top: clock.maxY + 2,
+                                hasRoad: m.frame?.tn?.road != nil && m.frame?.off != true,
+                                hasFoot: m.frame?.rl != nil, dots: m.pages.count, scale: riderZoom)
             ZStack {
                 pal.ground
-                MapDrawing(k: k, pal: pal)
+                MapDrawing(pal: pal, zoom: m.mapZoomShown, lay: lay)
                 VStack(spacing: 8 * k) {
                     Top(k: k, pal: pal)
                     Spacer(minLength: 0)
+                    if riderZoom { ScaleBar(zoom: m.mapZoomShown, pal: pal, imperial: m.imperial).frame(maxWidth: .infinity, alignment: .leading) }
                     if let left = m.frame?.rl {
                         Text("\(Words.ridden(left, m.imperial)) left\(m.frame?.eta.map { " · \(Words.minutesOfDay($0))" } ?? "")")
-                            .font(barlow(24, .bold, k)).foregroundColor(pal.text)
+                            .font(barlow(24, .bold, k)).foregroundColor(.white).lineLimit(1).minimumScaleFactor(0.7)
                             .padding(.vertical, 4 * k).padding(.horizontal, 16 * k).background(RoundedRectangle(cornerRadius: 16 * k).fill(Color.black))
                     }
                 }
-                .padding(.top, 28 * k).padding(.horizontal, 30 * k).padding(.bottom, 24 * k)
+                .padding(.top, lay.top).padding(.horizontal, 30 * k).padding(.bottom, 24 * k)
                 RoundedRectangle(cornerRadius: 98 * k, style: .continuous).strokeBorder(old ? Ink.grey : pal.edge, lineWidth: 5 * k)
+                MapGestureButton()
             }
             .environment(\.k, k)
         }
         .ignoresSafeArea()
+        .contentShape(Rectangle())
+        .onTapGesture(count: 2) { m.mapTappedTwice() }
+        .onTapGesture { m.mapTapped() }
     }
 
     private struct Top: View {
@@ -314,7 +363,7 @@ struct MapPage: View {
         var pal: MapPalette
         var body: some View {
             if m.frame?.off == true {
-                Text("OFF ROUTE · WAY BACK").font(barlow(30, .bold, k)).tracking(1 * k).foregroundColor(pal.pillInk)
+                Text("OFF ROUTE · WAY BACK").font(barlow(30, .bold, k)).tracking(1 * k).foregroundColor(pal.pillInk).lineLimit(1).minimumScaleFactor(0.7)
                     .padding(.vertical, 8 * k).padding(.horizontal, 20 * k).background(Capsule().fill(m.red ? pal.pill : Ink.amber))
             } else if let t = m.frame?.tn {
                 HStack(spacing: 12 * k) {
@@ -322,50 +371,100 @@ struct MapPage: View {
                     Text(Words.toTurn(t.inM, m.imperial)).font(barlow(34, .bold, k))
                 }
                 .foregroundColor(pal.pillInk).padding(.vertical, 8 * k).padding(.horizontal, 20 * k).background(Capsule().fill(pal.pill))
+                // The street of the next turn is always named, whatever its size.
                 if let road = t.road {
-                    Text(road).font(barlow(26, .bold, k)).foregroundColor(pal.text).lineLimit(1).minimumScaleFactor(0.6)
+                    Text(MapLogic.abbreviate(road)).font(barlow(26, .bold, k)).foregroundColor(.white).lineLimit(1).minimumScaleFactor(0.6)
                         .padding(.vertical, 2 * k).padding(.horizontal, 14 * k).background(RoundedRectangle(cornerRadius: 14 * k).fill(Color.black))
                 }
             } else if m.frame?.rid == nil, m.frame?.ptr != nil {
-                Text("BACK TO START").font(barlow(26, .bold, k)).tracking(1 * k).foregroundColor(pal.text)
+                Text("BACK TO START").font(barlow(26, .bold, k)).tracking(1 * k).foregroundColor(.white)
                     .padding(.vertical, 6 * k).padding(.horizontal, 16 * k).background(Capsule().fill(Color.black))
             }
         }
     }
 }
 
+/// The scale shown while the rider zooms: a bar of a round length and its words.
+struct ScaleBar: View {
+    var zoom: MapZoom
+    var pal: MapPalette
+    var imperial: Bool
+    var body: some View {
+        GeometryReader { g in
+            let s = MapLogic.scale(zoom, width: g.size.width / 0.42, imperial: imperial)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(s.words).font(.custom("BarlowSemiCondensed-Bold", size: 15)).foregroundColor(.white)
+                    .padding(.horizontal, 5).background(RoundedRectangle(cornerRadius: 4).fill(Color.black))
+                Rectangle().fill(Color.black).frame(width: s.points + 2, height: 5)
+                    .overlay(Rectangle().fill(Color.white).frame(width: s.points, height: 2))
+            }
+        }
+        .frame(height: 30)
+    }
+}
+
+/// Double tap with finger and thumb, on the map page, steps the zoom (watches that have it).
+struct MapGestureButton: View {
+    @EnvironmentObject var m: RideModel
+    var body: some View {
+        #if os(watchOS)
+        if #available(watchOS 11.0, *) {
+            Button { m.mapGesture() } label: { Color.clear.frame(width: 1, height: 1) }
+                .buttonStyle(.plain).opacity(0.01).handGestureShortcut(.primaryAction)
+        }
+        #endif
+    }
+}
+
 /// The drawing itself, in metres round the rider, turned so the way the rider faces is up.
 struct MapDrawing: View {
     @EnvironmentObject var m: RideModel
-    var k: CGFloat
     var pal: MapPalette
+    var zoom: MapZoom
+    var lay: MapLayout
     var body: some View {
         Canvas { ctx, size in
             guard let p = m.frame?.pos, p.count >= 2, let la = p[0], let lo = p[1] else { return }
+            let k = lay.k
             let heading = (p.count > 2 ? p[2] : nil).flatMap { $0 >= 0 ? $0 : nil } ?? 0
-            // Zoomed to keep the next turn (or the way back) in view, between a street and a few kilometres.
-            let target = m.frame?.tn.map { $0.inM } ?? m.frame?.ptr.map { Self.metres(la, lo, $0[0], $0[1]) } ?? 600
-            let mpp = max(0.8, min(12, target * 1.3 / Double(250 * k)))
-            let centre = CGPoint(x: size.width / 2, y: size.height * 330 / 484)
+            let mpp = zoom.acrossM / Double(size.width)
+            let centre = CGPoint(x: size.width / 2, y: lay.riderY)
             let rad = -heading * .pi / 180, cosL = cos(la * .pi / 180)
             func pt(_ a: [Double]) -> CGPoint {
                 let x = (a[1] - lo) * cosL * 111_320 / mpp, y = -(a[0] - la) * 110_540 / mpp
                 return CGPoint(x: centre.x + x * cos(rad) - y * sin(rad), y: centre.y + x * sin(rad) + y * cos(rad))
             }
-            func line(_ pts: [[Double]]) -> Path { var path = Path(); for (i, a) in pts.enumerated() where a.count >= 2 { i == 0 ? path.move(to: pt(a)) : path.addLine(to: pt(a)) }; return path }
-            let round = { (w: CGFloat) in StrokeStyle(lineWidth: w * k, lineCap: .round, lineJoin: .round) }
-            for r in m.roads {
-                let path = line(r)
-                if let e = pal.roadEdge { ctx.stroke(path, with: .color(e), style: round(pal.roadEdgeW)) }
-                ctx.stroke(path, with: .color(pal.road), style: round(pal.roadW))
+            let view = CGRect(origin: .zero, size: size).insetBy(dx: -40, dy: -40)
+            /// A line, or nil when no part of it is near the screen.
+            func line(_ pts: [[Double]]) -> Path? {
+                var path = Path(), seen = false
+                var last: CGPoint?
+                for a in pts where a.count >= 2 {
+                    let q = pt(a)
+                    if view.contains(q) { seen = true }
+                    if let l = last { if view.contains(q) || view.contains(l) { path.addLine(to: q) } else { path.move(to: q) } } else { path.move(to: q) }
+                    last = q
+                }
+                return seen ? path : nil
             }
-            if !m.routePts.isEmpty {
-                let route = line(m.routePts)
+            // The roads, smallest first, each kind as one plain line (only main roads have an edge); ends square, not
+            // rounded into blobs; widths in points, the same at every zoom.
+            let roads = m.roads
+            for kind in MapLogic.drawOrder {
+                guard let st = MapLogic.style(kind: kind, zoom: zoom) else { continue }
+                var all = Path()
+                for (i, l) in roads.l.enumerated() where roads.kind(i) == kind { if let path = line(l) { all.addPath(path) } }
+                if all.isEmpty { continue }
+                let color = pal.road(kind).opacity(st.faint ? 0.75 : 1)
+                if st.edge > 0 { ctx.stroke(all, with: .color(pal.mainEdge), style: StrokeStyle(lineWidth: st.width + 2 * st.edge, lineCap: .butt, lineJoin: .round)) }
+                ctx.stroke(all, with: .color(color), style: StrokeStyle(lineWidth: st.width, lineCap: .butt, lineJoin: .round, dash: st.dashed ? [4, 3] : []))
+            }
+            let round = { (w: CGFloat) in StrokeStyle(lineWidth: w * k, lineCap: .round, lineJoin: .round) }
+            if !m.routePts.isEmpty, let route = line(m.routePts) {
                 ctx.stroke(route, with: .color(pal.routeEdge), style: round(pal.routeW + 7))
                 ctx.stroke(route, with: .color(pal.route), style: round(pal.routeW))
             }
-            if m.trail.count > 1 {
-                let ridden = line(m.trail)
+            if m.trail.count > 1, let ridden = line(m.trail) {
                 if let e = pal.riddenEdge { ctx.stroke(ridden, with: .color(e), style: round(pal.riddenW + 9)) }
                 // In Red night the road ridden is told by its shape, a dotted line, not by its color.
                 ctx.stroke(ridden, with: .color(pal.ridden), style: pal.riddenDots ? StrokeStyle(lineWidth: pal.riddenW * k, lineCap: .round, lineJoin: .round, dash: [2 * k, 16 * k]) : round(pal.riddenW))
@@ -373,6 +472,45 @@ struct MapDrawing: View {
             if let b = m.frame?.ptr, b.count >= 2 {
                 var path = Path(); path.move(to: centre); path.addLine(to: pt(b))
                 ctx.stroke(path, with: .color(m.red ? pal.route : Ink.amber), style: StrokeStyle(lineWidth: 6 * k, lineCap: .round, dash: [14 * k, 12 * k]))
+            }
+            // The street names: main and connecting roads, and at Near the streets that touch the route; at most four,
+            // upright, never over anything else, left out when there is no room; a thin edge of the ground color.
+            let turnRoad = m.frame?.tn?.road.map(MapLogic.abbreviate)
+            let font = Font.custom("BarlowSemiCondensed-Bold", size: 15)
+            let routeNear: [CGPoint] = zoom == .near ? m.routePts.map(pt).filter { view.contains($0) } : []
+            var cands: [MapLogic.LabelCandidate] = []
+            var texts: [String: GraphicsContext.ResolvedText] = [:]
+            for r in roads.n {
+                guard r.kind <= 1 || (r.kind == 2 && zoom == .near), MapLogic.style(kind: r.kind, zoom: zoom) != nil else { continue }
+                let name = MapLogic.abbreviate(r.name)
+                if name == turnRoad { continue }
+                let pts = r.pts.map(pt)
+                let inside = pts.filter { lay.bounds.contains($0) }
+                if inside.count < 2 { continue }
+                if r.kind == 2, !inside.contains(where: { q in routeNear.contains { hypot($0.x - q.x, $0.y - q.y) < 12 } }) { continue }
+                var shown: CGFloat = 0
+                for i in 1..<pts.count where lay.bounds.contains(pts[i]) && lay.bounds.contains(pts[i - 1]) { shown += hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y) }
+                if shown < 40 { continue }
+                // Places along the road, from the middle of its visible part outward, every few points.
+                var spots: [CGPoint] = []
+                for i in 1..<pts.count where lay.bounds.contains(pts[i]) && lay.bounds.contains(pts[i - 1]) {
+                    let a = pts[i - 1], b = pts[i], d = hypot(b.x - a.x, b.y - a.y), n = max(1, Int(d / 10))
+                    for j in 0...n { let f = CGFloat(j) / CGFloat(n); spots.append(CGPoint(x: a.x + f * (b.x - a.x), y: a.y + f * (b.y - a.y))) }
+                }
+                let mid = spots.isEmpty ? CGPoint.zero : spots[spots.count / 2]
+                spots.sort { hypot($0.x - mid.x, $0.y - mid.y) < hypot($1.x - mid.x, $1.y - mid.y) }
+                let resolved = texts[name] ?? ctx.resolve(Text(name).font(font).foregroundColor(pal.label))
+                texts[name] = resolved
+                let sz = resolved.measure(in: size)
+                cands.append(.init(name: name, kind: r.kind, spots: spots, size: CGSize(width: sz.width + 4, height: sz.height), shown: shown))
+            }
+            for lab in MapLogic.placeLabels(cands, obstacles: lay.obstacles, bounds: lay.bounds) {
+                let c = CGPoint(x: lab.rect.midX, y: lab.rect.midY)
+                let halo = ctx.resolve(Text(lab.name).font(font).foregroundColor(pal.ground))
+                for (dx, dy) in [(-1.5, 0.0), (1.5, 0), (0, -1.5), (0, 1.5), (-1.1, -1.1), (1.1, 1.1), (-1.1, 1.1), (1.1, -1.1)] {
+                    ctx.draw(halo, at: CGPoint(x: c.x + dx, y: c.y + dy))
+                }
+                if let t = texts[lab.name] { ctx.draw(t, at: c) }
             }
             // The rider: a pointer in a ring, always pointing up (the way they face).
             ctx.fill(Path(ellipseIn: CGRect(x: centre.x - 28 * k, y: centre.y - 28 * k, width: 56 * k, height: 56 * k)), with: .color(pal.pointer))

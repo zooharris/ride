@@ -1350,7 +1350,7 @@ export class Hub {
     const l = this.live, map = this.watchPages().some((p) => p.kind === 'map' && !p.hidden);
     if (riding && map && l.lat != null && l.lon != null && this.roads.due([l.lat, l.lon])) {
       const at: [number, number] = [l.lat, l.lon];
-      this.watch.sendRoads(async () => { const lines = await this.roads.around(at); return lines ? JSON.stringify({ c: at, l: lines }) : undefined; });
+      this.watch.sendRoads(async () => { const msg = await this.roads.around(at); return msg ? JSON.stringify(msg) : undefined; });
     }
   }
 

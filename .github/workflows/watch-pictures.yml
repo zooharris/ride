@@ -22,9 +22,22 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Apple's watch software on the build machine
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: The sample map (real OpenStreetMap road data, made once and then kept in the repository)
         run: |
           mkdir -p pictures
+          if [ "$(cat ios/App/Watch/PictureMap.json)" = "{}" ]; then npx vite-node scripts/watchSampleMap.ts ios/App/Watch/PictureMap.json 2>&1 | tail -5 | tee pictures/sample-map.txt; fi
+          cp ios/App/Watch/PictureMap.json pictures/PictureMap.json
+      - name: The map's rules, tested on their own
+        run: |
+          swiftc -o /tmp/maptests ios/App/Watch/MapLogic.swift ios/App/WatchTests/main.swift 2>&1 | tee pictures/maptests.txt
+          /tmp/maptests 2>&1 | tee -a pictures/maptests.txt
+      - name: Apple's watch software on the build machine
+        run: |
           xcodebuild -version | tee pictures/xcode.txt
           if ! xcrun simctl list runtimes | grep -q watchOS; then xcodebuild -downloadPlatform watchOS 2>&1 | tail -5 | tee -a pictures/xcode.txt; fi
       - name: The watch app, for the watch simulator
@@ -40,9 +53,10 @@ jobs:
           echo "APP=$APP" >> $GITHUB_ENV
       - name: The pictures
         if: always()
+        timeout-minutes: 60
         run: |
           SCREENS=$(cat scripts/watchPictureScreens.txt 2>/dev/null | tr '\n' ' ')
-          bash scripts/watchPictures.sh "$APP" pictures $SCREENS 2>&1 | tail -40
+          WAIT=5 bash scripts/watchPictures.sh "$APP" pictures $SCREENS 2>&1 | tail -40
       - name: The pictures, kept where they can be read
         if: always()
         continue-on-error: true

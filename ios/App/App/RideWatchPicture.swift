@@ -22,7 +22,9 @@ enum RideWatchPicture {
         func points(_ key: String) -> [[Double]] { (call.getArray(key) as? [[Any]] ?? []).map { $0.compactMap { ($0 as? NSNumber)?.doubleValue } } }
         let roads = (call.getArray("roads") as? [[[Any]]] ?? []).map { $0.map { $0.compactMap { ($0 as? NSNumber)?.doubleValue } } }
         model.preview(frame: frame, page: page, selected: selected, route: points("route"), trail: points("trail"))
-        model.previewRoads(roads)
+        var set = RoadSet(); set.l = roads
+        if let ks = call.getArray("kinds") as? [NSNumber] { set.k = ks.map { $0.intValue } }
+        model.previewRoads(set)
         model.previewHits = false
         guard let picture = png(w, h, scale) else { call.reject("Not drawn"); return }
         model.previewHits = true

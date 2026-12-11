@@ -1,0 +1,83 @@
+/**
+ * The watch map made legible (brief of 10 Dec, late night): which roads the phone sends, how far out, with their kinds
+ * and names; and the watch's own rules (MapLogic.swift), which are tested on the build machine by
+ * ios/App/WatchTests/main.swift and checked here to be the ones the brief asks for.
+ */
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { KIND_RADIUS_M, NAME_RADIUS_M, kindOf, metresBetween, roadsMessage, type LatLon, type NamedWay, type Way } from './roads';
+
+const swift = (f: string) => readFileSync(new URL(`../../ios/App/${f}`, import.meta.url), 'utf8');
+const at: LatLon = [38.95, -77.35];
+const off = (north: number, east: number): LatLon => [at[0] + north / 110540, at[1] + east / (111320 * Math.cos((at[0] * Math.PI) / 180))];
+const line = (n: number, len = 400): LatLon[] => Array.from({ length: 21 }, (_, i) => off(n, -len / 2 + (i * len) / 20));
+
+describe('the roads sent to the watch', () => {
+  it('sorts the tiles\' ways into the five kinds the watch draws, leaving out sidewalks and steps', () => {
+    expect(kindOf('motorway')).toBe(0);
+    expect(kindOf('primary')).toBe(0);
+    expect(kindOf('motorway', undefined, true)).toBe(1);
+    expect(kindOf('tertiary')).toBe(1);
+    expect(kindOf('minor')).toBe(2);
+    expect(kindOf('service')).toBe(3);
+    expect(kindOf('path', 'cycleway')).toBe(4);
+    expect(kindOf('track')).toBe(4);
+    expect(kindOf('path', 'footway')).toBeUndefined();
+    expect(kindOf('path', 'steps')).toBeUndefined();
+  });
+
+  it('sends each kind only as far out as the widest view that draws it', () => {
+    const ways: Way[] = [];
+    for (const k of [0, 1, 2, 3, 4] as const) for (const d of [200, 800, 2000]) ways.push({ k, p: line(d) });
+    const msg = roadsMessage(ways, [], at);
+    for (let i = 0; i < msg.l.length; i++) {
+      const near = Math.min(...msg.l[i].map((p) => metresBetween(p, at)));
+      expect(near).toBeLessThanOrEqual(KIND_RADIUS_M[msg.k[i]]);
+    }
+    expect(msg.k.filter((k) => k === 0).length).toBe(3);
+    expect(msg.k.filter((k) => k === 3).length).toBe(1);
+    expect(msg.k).toHaveLength(msg.l.length);
+    // Main roads first, so the limit leaves out the small roads far out.
+    expect(msg.k[0]).toBe(0);
+  });
+
+  it('names main and connecting roads, and residential streets only near the rider', () => {
+    const names: NamedWay[] = [{ k: 0, n: 'Leesburg Pike', p: line(2500) }, { k: 1, n: 'Sunset Hills Road', p: line(300) }, { k: 2, n: 'Far Court', p: line(1000) }, { k: 2, n: 'Near Court', p: line(200) }];
+    const msg = roadsMessage([], names, at);
+    expect(msg.n.map((x) => x[1]).sort()).toEqual(['Leesburg Pike', 'Near Court', 'Sunset Hills Road']);
+    expect(NAME_RADIUS_M[3]).toBe(0);
+  });
+
+  it('keeps within the size limit', () => {
+    const ways: Way[] = Array.from({ length: 400 }, (_, i) => ({ k: 2 as const, p: line((i % 40) * 30, 2400) }));
+    const msg = roadsMessage(ways, [], at, { maxPoints: 1000 });
+    expect(msg.l.reduce((a, l) => a + l.length, 0)).toBeLessThanOrEqual(1000);
+  });
+});
+
+describe('the watch map\'s rules (MapLogic.swift)', () => {
+  const logic = swift('Watch/MapLogic.swift');
+  it('draws roads by importance at each zoom, with an edge only on main roads', () => {
+    expect(logic).toMatch(/case \(0, _\): return RoadStyle\(width: [\d.]+, edge: [\d.]+\)/);
+    expect(logic).toMatch(/case \(2, \.far\): return nil/);
+    expect(logic).toMatch(/case \(3, _\): return nil/);
+    expect(logic).toMatch(/case \(4, \.far\): return ridden \?/);
+    // Square ends, never rounded into blobs.
+    expect(swift('Watch/RidePages.swift')).toMatch(/lineCap: \.butt/);
+  });
+  it('names at most four streets, and always the next turn\'s', () => {
+    expect(logic).toMatch(/max: Int = 4/);
+    const rp = swift('Watch/RidePages.swift');
+    expect(rp).toMatch(/The street of the next turn is always named/);
+    expect(rp).toMatch(/Font\.custom\("BarlowSemiCondensed-Bold", size: 15\)/);
+  });
+  it('keeps the watch\'s clock corner clear on the map and on Ready', () => {
+    const rp = swift('Watch/RidePages.swift');
+    expect(rp).toMatch(/top: clock\.maxY \+ 2/);
+    expect(rp).toMatch(/\[clock, pillBlock, footBlock, pointerBlock, dotsBlock\]/);
+    expect(swift('Watch/Pages.swift')).toMatch(/1 - MapLogic\.clockShare/);
+  });
+  it('has the Swift tests run on the build machine', () => {
+    expect(readFileSync(new URL('../../.github/workflows/watch-pictures.yml', import.meta.url), 'utf8')).toMatch(/swiftc -o \/tmp\/maptests ios\/App\/Watch\/MapLogic\.swift ios\/App\/WatchTests\/main\.swift/);
+  });
+});

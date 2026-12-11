@@ -15,7 +15,8 @@ struct RootView: View {
 
     var body: some View {
         Group {
-            if !m.opened { SplashView() }
+            if let p = m.pictureScreen { PictureScreen(name: p) }
+            else if !m.opened { SplashView() }
             else if check.open { CheckView() }
             else if let slot = m.choosing { FieldChooserView(slot: slot) }
             else if !m.riding, let e = m.rideEnd { SummaryView(end: e) }
@@ -127,7 +128,8 @@ struct RidePager: View {
         .crownTurns($crown, from: -100_000, through: 100_000, feel: .low, wraps: true)
         .whenChanged(crown) { _, v in
             let step = Int(v - crownAt)
-            if step != 0 { crownAt = v; m.turn(step > 0 ? 1 : -1) }
+            // On the map page, just after the map was tapped, the crown zooms; otherwise it turns the pages.
+            if step != 0 { crownAt = v; if !m.mapCrown(step > 0 ? 1 : -1) { m.turn(step > 0 ? 1 : -1) } }
         }
         .gesture(DragGesture(minimumDistance: 24).onEnded { g in
             let dx = g.translation.width, dy = g.translation.height
@@ -193,8 +195,17 @@ struct ReadyView: View {
         @Environment(\.k) var k
         var body: some View {
             let r = m.frame?.rdy
-            Wordmark(size: 30)
-            Caption(text: "\((m.frame?.prof ?? "Ride").uppercased()) PROFILE", color: Ink.soft)
+            // The header (brief of 10 Dec, late night): the Antogo mark and wordmark at the top left, stopping short of
+            // the watch's own clock at the top right; where the wordmark would not fit beside it, the mark alone.
+            // COCKPIT moves to the line below, beside the profile's name.
+            ViewThatFits(in: .horizontal) {
+                Image("Logo").resizable().scaledToFit().frame(height: 30 * k)
+                Image("Mark").resizable().scaledToFit().frame(height: 30 * k)
+            }
+            .frame(width: 396 * k * (1 - MapLogic.clockShare) - 30 * k - 10 * k, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Caption(text: "COCKPIT · \((m.frame?.prof ?? "Ride").uppercased()) PROFILE", color: Ink.soft)
+                .frame(maxWidth: .infinity, alignment: .leading).minimumScaleFactor(0.7)
             VStack(alignment: .leading, spacing: 8 * k) {
                 if let w = r?.wk {
                     Caption(text: w.notLoaded == true ? "TODAY · NOT LOADED YET" : "TODAY", color: Ink.soft)
@@ -214,9 +225,10 @@ struct ReadyView: View {
                 Text(n).font(barlow(17, .medium, k)).foregroundColor(Ink.amber).multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.7)
             }
             Spacer(minLength: 0)
-            Pill(title: "START", fill: Ink.orange, ink: Ink.ink, height: 84, size: 38, primary: true) { m.start(from: "START on screen (a touch, or double tap)") }
-            // The mode, in words.
-            Text(m.phoneReachable ? "With iPhone" : "iPhone not reached").font(barlow(17, .semibold, k)).foregroundColor(m.phoneReachable ? Ink.soft : Ink.amber)
+            // With the iPhone not reached, Start is dimmed and the line below says why.
+            Pill(title: "START", fill: m.phoneReachable ? Ink.orange : Ink.button, ink: m.phoneReachable ? Ink.ink : Ink.dim, height: 84, size: 38, primary: true) { m.start(from: "START on screen (a touch, or double tap)") }
+            Text(m.phoneReachable ? "With iPhone" : "iPhone not reached · open Cockpit on your iPhone").font(barlow(17, .semibold, k))
+                .foregroundColor(m.phoneReachable ? Ink.soft : Ink.amber).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8)
         }
         /// "1 h 05 · with route, 31 mi" (board 1); a calendar workout not loaded says Start rides free.
         static func line(_ mins: Double, _ rt: Frame.Ready.R?, _ imperial: Bool, notLoaded: Bool) -> String {

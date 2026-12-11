@@ -1,0 +1,126 @@
+import SwiftUI
+
+/*
+ The pictures mode (brief of 10 Dec, late night, section 1). The watch app started by the build machine in Apple's
+ watch simulator with the launch arguments "-CockpitPictures <screen> -CockpitLook <look>" shows that one screen from
+ fixed sample data, with no phone, so that a picture can be taken of every screen in every look on the smallest and the
+ largest watch (scripts/watchPictures.sh). A rider cannot reach it: launch arguments are given only by Apple's tools.
+
+ The map's sample is real OpenStreetMap road data for a dense suburb (Reston, Virginia: cul-de-sacs, office parking,
+ the Dulles Toll Road and the W&OD trail), saved by scripts/watchSampleMap.ts with the phone's own road code, and a
+ route found along its roads (PictureMap.json; map data © OpenStreetMap contributors, credited in Cockpit's notices).
+ */
+enum Pictures {
+    /// The screen asked for, if the app was started in pictures mode.
+    static var request: (screen: String, look: String)? {
+        guard let s = UserDefaults.standard.string(forKey: "CockpitPictures"), !s.isEmpty else { return nil }
+        return (s, UserDefaults.standard.string(forKey: "CockpitLook") ?? "black")
+    }
+
+    /// Every screen the run takes a picture of.
+    static let screens = ["splash", "ready", "ready-iphone", "key", "four", "two", "one", "workout", "turn",
+                          "map-middle", "map-near", "map-far", "map-noroute", "map-zoom", "car", "carturn", "paused",
+                          "confirmend", "waiting", "wristdown", "remote", "music", "chooser", "summary", "check"]
+
+    struct Sample: Decodable {
+        struct Scene: Decodable { var pos: [Double]; var inM: Double?; var along: Double?; var trail: [[Double]] }
+        struct Turn: Decodable { var kind: String; var road: String? }
+        var place: String
+        var roads: RoadSet
+        var route: [[Double]]
+        var turn: Turn
+        var scenes: [String: Scene]
+    }
+    static func sample() -> Sample? {
+        guard let url = Bundle.main.url(forResource: "PictureMap", withExtension: "json"), let d = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(Sample.self, from: d)
+    }
+
+    @MainActor
+    static func load(_ p: (screen: String, look: String), into m: RideModel) {
+        let screen = p.screen, look = p.look
+        let map = sample()
+        var f: [String: Any] = [
+            "v": 1, "at": Date().timeIntervalSince1970 * 1000, "seq": 1, "st": "recording", "pr": false, "im": true,
+            "rt": 4362, "el": 4710, "d": 37980, "sp": 8.2, "pw": 248, "hr": 152, "cad": 88, "lap": 4, "mv": true,
+            "z": ["by": "power", "n": 4, "name": "Threshold", "col": "#FFC53D"],
+            "prof": "Winter",
+            "lk": ["m": look, "red": look == "red"],
+            "wp": [["id": "w-key", "kind": "key", "f": ["p3", "hr", "spd"]], ["id": "w-workout", "kind": "workout", "f": []],
+                   ["id": "w-turn", "kind": "turn", "f": []], ["id": "w-map", "kind": "map", "f": []],
+                   ["id": "w-four", "kind": "four", "f": ["np", "hr", "cad", "dist"]], ["id": "w-two", "kind": "two", "f": ["p3", "hr"]],
+                   ["id": "w-one", "kind": "one", "f": ["p3"]]],
+            "fv": ["p3": ["Power · 3 s", "248", "W"], "hr": ["Heart rate", "152", "bpm"], "spd": ["Speed", "18.4", "mph"],
+                   "np": ["Weighted power", "231", "W"], "cad": ["Cadence", "88", "rpm"], "dist": ["Distance", "23.6", "mi"]],
+            "fl": [["p3", "Power · 3 s"], ["power", "Power"], ["np", "Weighted power"], ["hr", "Heart rate"], ["spd", "Speed"], ["cad", "Cadence"], ["dist", "Distance"], ["asc", "Climbing"]],
+            "rl": 12350, "eta": 11 * 60 + 42,
+            "mu": ["t": "Bicycle Race", "a": "Queen", "p": true, "v": 0.6, "ok": true],
+            "rdy": ["wk": ["name": "Endurance ride", "mins": 60, "shape": [[0.15, 0.55], [0.5, 0.7], [0.15, 0.85], [0.2, 0.5]]], "rt": ["name": "River loop", "m": 13035]],
+        ]
+        var page: String?
+        var route: [[Double]] = [], trail: [[Double]] = []
+        let turnRoad = map?.turn.road ?? "Sunset Hills Rd"
+        func useScene(_ name: String, withRoute: Bool) {
+            guard let s = map?.scenes[name] else { return }
+            f["pos"] = s.pos
+            if withRoute {
+                f["rid"] = "sample"
+                route = map?.route ?? []
+                if let d = s.inM { f["tn"] = ["id": 3, "kind": map?.turn.kind ?? "left", "inM": d, "road": turnRoad, "words": "Turn onto \(turnRoad)", "near": d <= 400] }
+            } else {
+                f.removeValue(forKey: "rl"); f.removeValue(forKey: "eta")
+                if let start = s.trail.first { f["ptr"] = start }
+            }
+            trail = s.trail
+        }
+        switch screen {
+        case "workout", "carturn", "turn":
+            f["wk"] = ["i": 2, "n": 4, "dur": 720, "name": "Sweet spot 3 × 12", "step": "Sweet spot", "low": 232, "high": 248, "unit": "W", "left": 437, "totalLeft": 2140, "standing": "on", "next": "Recovery · 4:00", "held": false, "done": false]
+            f["tn"] = ["id": 3, "kind": "left", "inM": screen == "workout" ? 180 : 320, "road": turnRoad, "words": "Left onto \(turnRoad)", "near": true]
+            page = screen == "turn" ? "w-turn" : "w-workout"
+        case "map-middle": useScene("middle", withRoute: true); page = "w-map"
+        case "map-near": useScene("near", withRoute: true); page = "w-map"
+        case "map-far": useScene("middle", withRoute: true); page = "w-map"; m.pictureZoom = .far; m.pictureScale = true
+        case "map-zoom": useScene("middle", withRoute: true); page = "w-map"; m.pictureZoom = .near; m.pictureScale = true
+        case "map-noroute": useScene("noroute", withRoute: false); page = "w-map"
+        case "four": page = "w-four"
+        case "two": page = "w-two"
+        case "one": page = "w-one"
+        case "key": page = "w-key"
+        default: break
+        }
+        if screen == "car" || screen == "carturn" { f["car"] = ["eta": 6, "n": 2, "lit": 5] }
+        if screen == "paused" || screen == "confirmend" { f["st"] = "paused"; f["mv"] = false }
+        if ["splash", "ready", "ready-iphone", "summary"].contains(screen) {
+            f["st"] = "idle"
+            if screen == "summary" { f["fin"] = ["at": Date().timeIntervalSince1970 * 1000, "how": "saved", "im": true, "rt": 4362, "d": 37980, "asc": 378, "pw": 214, "hr": 141] }
+        }
+        guard let data = try? JSONSerialization.data(withJSONObject: f), let text = String(data: data, encoding: .utf8), let frame = Frame.read(text) else { return }
+        m.pictureScreen = screen
+        m.pictures(frame: frame, roads: map?.roads ?? RoadSet(), route: route, trail: trail, reachable: screen != "ready", page: page)
+        if screen == "chooser" { m.choosing = RideModel.Slot(page: "w-key", place: 0) }
+    }
+}
+
+/// One screen of the pictures mode, chosen by name; each is the app's own view.
+struct PictureScreen: View {
+    @EnvironmentObject var m: RideModel
+    var name: String
+    var body: some View {
+        switch name {
+        case "splash": SplashView()
+        case "ready", "ready-iphone": ReadyView()
+        case "car", "carturn": if let c = m.frame?.car { CarView(car: c) }
+        case "paused": PausedView()
+        case "confirmend": ConfirmEndView()
+        case "waiting": WaitingView()
+        case "wristdown": WristDownView()
+        case "remote": RemoteView()
+        case "music": MusicView()
+        case "chooser": FieldChooserView(slot: RideModel.Slot(page: "w-key", place: 0))
+        case "summary": if let e = m.frame?.fin { SummaryView(end: e) }
+        case "check": CheckView()
+        default: RideFace()
+        }
+    }
+}

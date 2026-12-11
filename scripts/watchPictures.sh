@@ -13,16 +13,17 @@ xcrun simctl list runtimes | tee "$OUT/runtimes.txt"
 xcrun simctl list devicetypes | grep -i watch | tee "$OUT/devicetypes.txt"
 RUNTIME=$(xcrun simctl list runtimes -j | python3 -c "import json,sys; r=[x for x in json.load(sys.stdin)['runtimes'] if x['platform']=='watchOS' and x['isAvailable']]; print(r[-1]['identifier'] if r else '')")
 if [ -z "$RUNTIME" ]; then echo "NO WATCH SIMULATOR RUNTIME" | tee "$OUT/FAILED.txt"; exit 1; fi
-# The smallest and largest watches this runtime offers (by the screen sizes in their names).
+# The smallest and the largest watch this runtime runs (watchOS 26 runs no 38 mm watch): 40 mm and 49 mm.
 PICK=$(xcrun simctl list devicetypes -j | python3 -c "
-import json,sys,re
-t=[d for d in json.load(sys.stdin)['devicetypes'] if 'Watch' in d['name']]
-def mm(d):
-    m=re.search(r'(\d\d)mm',d['name']); return int(m.group(1)) if m else 0
-t=[d for d in t if mm(d)]
-t.sort(key=lambda d:(mm(d), d['name']))
-small=[d for d in t if mm(d)==mm(t[0])][-1]; large=[d for d in t if mm(d)==mm(t[-1])][-1]
-print(small['identifier']+'|small|'+small['name']); print(large['identifier']+'|large|'+large['name'])")
+import json,sys
+names={d['name']:d['identifier'] for d in json.load(sys.stdin)['devicetypes']}
+def first(c):
+    for n in c:
+        if n in names: return names[n]+'|'+n
+    return ''
+s=first(['Apple Watch SE 3 (40mm)','Apple Watch SE (40mm) (2nd generation)','Apple Watch Series 6 (40mm)'])
+l=first(['Apple Watch Ultra 3 (49mm)','Apple Watch Ultra 2 (49mm)'])
+print(s.split('|')[0]+'|small|'+s.split('|')[1]); print(l.split('|')[0]+'|large|'+l.split('|')[1])")
 echo "$PICK" | tee "$OUT/watches.txt"
 echo "$PICK" | while IFS='|' read -r TYPE SIZE NAME; do
   [ -z "$TYPE" ] && continue

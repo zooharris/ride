@@ -14,7 +14,7 @@ final class PhoneLink: NSObject, WCSessionDelegate {
     var onReach: ((Bool) -> Void)?
     var onMusic: ((Frame.Music) -> Void)?
     var onRoute: ((String, [[Double]], [[Double]]) -> Void)?
-    var onRoads: (([[[Double]]]) -> Void)?
+    var onRoads: ((RoadSet) -> Void)?
 
     private var started = false
 
@@ -73,8 +73,7 @@ final class PhoneLink: NSObject, WCSessionDelegate {
             if let r = try? JSONDecoder().decode(R.self, from: data) { onRoute?(r.id, r.pts, r.tr) }
         }
         if let text = m["g"] as? String, let data = text.data(using: .utf8) {
-            struct G: Decodable { var l: [[[Double]]] }
-            if let g = try? JSONDecoder().decode(G.self, from: data) { onRoads?(g.l) }
+            if let g = try? JSONDecoder().decode(RoadSet.self, from: data) { onRoads?(g) }
         }
         // The music, just after a music button (board 7).
         if let text = m["m"] as? String, let data = text.data(using: .utf8) {

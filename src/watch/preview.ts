@@ -36,6 +36,8 @@ export const SAMPLE_MAP = {
   roads: [
     [m2(-900, -260), m2(900, -260)], [m2(-900, 260), m2(900, 260)], [m2(-200, -800), m2(-200, 800)], [m2(320, -800), m2(320, 800)], [m2(650, -800), m2(650, 800)],
   ],
+  /** Each road's kind (src/watch/roads.ts): a main road, connecting roads and residential streets. */
+  kinds: [1, 2, 2, 0, 2],
 };
 
 export interface PreviewInput { pages: WatchPage[]; selectedId: string; settings: Settings; now?: number }

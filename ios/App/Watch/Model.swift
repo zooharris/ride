@@ -26,6 +26,32 @@ import WidgetKit
  The watch never writes to Apple Health (Session.swift).
  */
 
+/// The roads round the rider, as the phone sends them (src/watch/roads.ts): the lines, each line's kind (0 main,
+/// 1 connecting, 2 residential, 3 service, 4 trail), and the named roads. A phone too old to send kinds sends lines alone,
+/// and they are drawn as residential streets.
+struct RoadSet: Decodable, Equatable {
+    var l: [[[Double]]] = []
+    var k: [Int] = []
+    var n: [NamedRoad] = []
+    struct NamedRoad: Decodable, Equatable {
+        var kind: Int; var name: String; var pts: [[Double]]
+        init(kind: Int, name: String, pts: [[Double]]) { self.kind = kind; self.name = name; self.pts = pts }
+        init(from d: Decoder) throws {
+            var c = try d.unkeyedContainer()
+            kind = try c.decode(Int.self); name = try c.decode(String.self); pts = try c.decode([[Double]].self)
+        }
+    }
+    init() {}
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        l = try c.decode([[[Double]]].self, forKey: .l)
+        k = (try? c.decode([Int].self, forKey: .k)) ?? []
+        n = (try? c.decode([NamedRoad].self, forKey: .n)) ?? []
+    }
+    enum CodingKeys: String, CodingKey { case l, k, n }
+    func kind(_ i: Int) -> Int { i < k.count ? k[i] : 2 }
+}
+
 enum WatchConfig {
     /// The watch shows Waiting for iPhone after this long without a frame during a ride (milliseconds). The phone's
     /// side has the same number (src/watch/frame.ts, WATCH.waitMs); a test holds the two together.
@@ -123,7 +149,12 @@ typealias WatchPage = Frame.WPage
 
 @MainActor
 final class RideModel: ObservableObject {
-    static let shared = RideModel()
+    static let shared: RideModel = {
+        #if os(watchOS)
+        if let p = Pictures.request { let m = RideModel(preview: true); Pictures.load(p, into: m); return m }
+        #endif
+        return RideModel()
+    }()
 
     @Published private(set) var frame: Frame?
     @Published private(set) var frameAt: Date?
@@ -151,6 +182,16 @@ final class RideModel: ObservableObject {
     /// The map's look: the phone's latest word, else the last one heard (frames made while the phone's screens sleep,
     /// and the moments before the first frame, carry none).
     var mapLook: String { frame?.lk?.m ?? UserDefaults.standard.string(forKey: "mapLook") ?? (red ? "red" : "black") }
+
+    /// The pictures mode (brief of 10 Dec, late night; Pictures.swift): a frame taken as from the phone, the map's
+    /// roads, route and road ridden, and whether the phone is reached. Never reachable by a rider.
+    var pictureScreen: String?
+    func pictures(frame f: Frame, roads set: RoadSet, route: [[Double]], trail tr: [[Double]], reachable: Bool, page id: String?) {
+        take(f)
+        roads = set; routePts = route; trail = tr
+        phoneReachable = reachable
+        if let id = id { page = pages.firstIndex { $0.id == id } ?? 0 }
+    }
 
     /// The phone's picture of the watch (item 6): a page as the watch draws it, with sample numbers.
     func preview(frame f: Frame, page id: String, selected: Int?, route: [[Double]], trail: [[Double]]) {
@@ -297,15 +338,47 @@ final class RideModel: ObservableObject {
     @Published private(set) var routeId: String?
     @Published private(set) var routePts: [[Double]] = []
     @Published private(set) var trail: [[Double]] = []
-    @Published private(set) var roads: [[[Double]]] = []
+    @Published private(set) var roads = RoadSet()
     private var routeAsked = Date.distantPast
 
     func takeRoute(_ id: String, _ pts: [[Double]], _ tr: [[Double]]) {
         routeId = id; routePts = pts
         if trail.count < tr.count { trail = tr }
     }
-    func takeRoads(_ lines: [[[Double]]]) { roads = lines }
-    func previewRoads(_ lines: [[[Double]]]) { roads = lines }
+    func takeRoads(_ set: RoadSet) { roads = set }
+    func previewRoads(_ set: RoadSet) { roads = set }
+
+    // MARK: - The map's zoom (brief of 10 Dec, late night)
+
+    /// The rider's zoom: tap the map, then the crown zooms; tap twice to let it zoom by itself (MapLogic.swift).
+    @Published var zoom = ZoomControl()
+    /// The screen's size in points, for the zoom by itself (the phone's picture of the watch sets its own).
+    var screenSize: CGSize = {
+        #if os(watchOS)
+        return WKInterfaceDevice.current().screenBounds.size
+        #else
+        return CGSize(width: 198, height: 242)
+        #endif
+    }()
+    static let riderShare: CGFloat = 0.66
+    var autoZoom: MapZoom {
+        MapLogic.autoZoom(turnInM: frame?.tn?.inM, size: screenSize, riderY: screenSize.height * Self.riderShare)
+    }
+    var mapZoom: MapZoom { zoom.zoom(auto: autoZoom) }
+    /// The pictures mode may hold a zoom still.
+    var pictureZoom: MapZoom?
+    var pictureScale = false
+    var mapZoomShown: MapZoom { pictureZoom ?? mapZoom }
+    func mapTapped() { zoom.tap(Date()) }
+    func mapTappedTwice() { zoom.doubleTap() }
+    func mapGesture() { zoom.gestureStep(auto: autoZoom, turn: frame?.tn?.id) }
+    /// A click of the crown on the map page: zooms while the map was just tapped; otherwise false (it turns the page).
+    func mapCrown(_ by: Int) -> Bool {
+        guard pageKind == "map", zoom.crownZooms(Date()) else { return false }
+        // Each click of the crown is felt on the wrist (the crown's own detents); a click past Far or Near does nothing.
+        zoom.crown(by, auto: autoZoom, turn: frame?.tn?.id, now: Date())
+        return true
+    }
 
     // MARK: - The end of a ride (board 16)
 
@@ -425,6 +498,7 @@ final class RideModel: ObservableObject {
         let wasIdle = !riding
         let before = frame
         frame = f; frameAt = Date(); now = Date()
+        zoom.turnNow(f.tn?.id)
         if let mu = f.mu { music = mu }
         if let lk = f.lk, lk.red != UserDefaults.standard.bool(forKey: "redLook") { UserDefaults.standard.set(lk.red, forKey: "redLook") }
         if let lk = f.lk, lk.m != UserDefaults.standard.string(forKey: "mapLook") { UserDefaults.standard.set(lk.m, forKey: "mapLook") }

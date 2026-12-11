@@ -16,6 +16,8 @@ struct CockpitWatchApp: App {
 
 final class WatchDelegate: NSObject, WKApplicationDelegate {
     func applicationDidFinishLaunching() {
+        // The pictures mode (Pictures.swift) starts no link to the phone.
+        if Pictures.request != nil { return }
         PhoneLink.shared.start()
     }
 

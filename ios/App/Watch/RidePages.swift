@@ -607,7 +607,8 @@ struct MapDrawing: View {
             let scene = MapNames.Scene(size: size, zoom: zoom, pointer: centre,
                                        blocks: [lay.pillBlock, lay.footPill, lay.dotsBlock] + (lay.scale ? [lay.scaleBlock] : []),
                                        routeAhead: ahead, ridden: m.trail.isEmpty ? [] : ridden,
-                                       turnRoad: m.frame?.off == true ? nil : m.frame?.tn?.road.map(MapLogic.abbreviate), roadWidth: widths)
+                                       turnRoad: m.frame?.off == true ? nil : m.frame?.tn?.road.map(MapLogic.abbreviate), roadWidth: widths,
+                                       pointsPerMetre: CGFloat(1 / mpp))
             let named = m.namedJoined.map { MapNames.Road(kind: $0.kind, name: MapLogic.abbreviate($0.name), pts: $0.pts.map(pt)) }
             let areas = roads.an.filter { $0.at.count == 2 }.map { MapNames.Area(kind: $0.kind, name: $0.name, at: pt($0.at)) }
             func font(_ size: CGFloat, _ bold: Bool) -> Font { .custom(bold ? "BarlowSemiCondensed-SemiBold" : "BarlowSemiCondensed-Medium", fixedSize: size) }

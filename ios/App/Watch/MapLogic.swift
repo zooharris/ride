@@ -301,6 +301,9 @@ enum MapNames {
         var turnRoad: String?
         /// Each road kind's drawn width at this zoom (points), to set a name beside a road the route runs along.
         var roadWidth: [Int: CGFloat]
+        /// Points to the metre at this zoom: the rider is on a street when within 25 metres of its named line (the
+        /// data's named lines are thinned, and a divided road's line runs down its middle).
+        var pointsPerMetre: CGFloat = 0
     }
 
     /// How large each kind of name is (proof pixels): main roads largest, connecting roads next, side streets smaller.
@@ -391,7 +394,7 @@ enum MapNames {
             cands.append(Cand(road: r, dm: distance(sc.pointer, toLine: r.pts), cross: cross))
         }
         let mine = cands.min { $0.dm < $1.dm }
-        let myName = (mine?.dm ?? .infinity) < p(10) ? mine?.road.name : nil
+        let myName = (mine?.dm ?? .infinity) < max(p(10), 25 * sc.pointsPerMetre) ? mine?.road.name : nil
         func score(_ c: Cand) -> CGFloat {
             if c.road.name == myName { return 0 }
             let k = c.road.kind

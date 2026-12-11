@@ -3223,3 +3223,6 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
 @media (max-width: 560px) { .cx-crumbs { display: none; } .cx-lead { font-size: 15px; } }
 .cx-sheet h1:focus { outline: none; }
 .cx-lead .cx-pill { white-space: normal; margin-top: 4px; }
+/* Fable's review, 11 Dec 2026: the hub's title sits close to its first line on a phone; a reading's writer starts in one column. */
+@media (max-width: 560px) { .cx > .page-head { margin-bottom: 0; } }
+.cx-reading > b { flex: 0 0 34%; } .cx-reading > span { flex: 1 1 auto; text-align: left; }

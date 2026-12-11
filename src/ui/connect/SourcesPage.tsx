@@ -50,7 +50,7 @@ export function SourcesPage() {
   );
 }
 
-const usingWords = (r: SourceRow) => (r.using ? sourceName(r.using) : r.available.length ? 'None yet' : 'Nothing yet');
+const usingWords = (r: SourceRow) => (r.using ? sourceName(r.using) : 'Nothing yet');
 const alsoWords = (r: SourceRow) => { const o = r.available.filter((a) => a.id !== r.using).map((a) => sourceName(a.id)); return o.length ? o.join(', ') : 'None'; };
 const changedWords = (r: SourceRow) => (r.changed.length ? `Changed ${fmtDate(r.changed[r.changed.length - 1], { month: 'short', day: 'numeric' })}` : '');
 

@@ -420,7 +420,6 @@ export function Onboarding() {
           {!found && <button class="btn quiet block" style="margin-top:8px" onClick={() => setStep('welcome')}>Back</button>}
         </div>
       )}
-      <p class="faint small ob-foot">Your data stays on {appKind() ? thisDevice() : 'this device'}. {APP_SHORT_NAME} contacts another service only when you connect it.</p>
       <p class="faint small copyright" style="text-align:center;margin:22px 0 0">{COPYRIGHT}</p>
     </main>
   );

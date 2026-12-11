@@ -143,26 +143,26 @@ export const ARTICLES: Article[] = [
     ),
   },
   {
-    id: 'connections', topic: 'start', title: 'Connect other platforms', summary: 'Optional: what a connection brings, and how to choose.', thumb: 'settings-intervals',
+    id: 'connections', topic: 'start', title: 'Antogo and other platforms', summary: 'Optional connections: bringing your training in, sending it out, your devices, your coach.', thumb: 'settings-intervals',
     related: ['connect-intervals', 'garmin-key', 'two-sources', 'devices'],
     body: () => (
       <>
-        <p class="h-lead">{APP_SHORT_NAME} needs no other service. A connection is a choice you make, to bring recordings and readings in from equipment you already use, or to send your sessions out to it.</p>
+        <p class="h-lead">{APP_SHORT_NAME} works by itself. Plan, ride in the player or on {BIKE_COMPUTER_NAME}, and your history builds from there. Every connection is optional, in Settings, Connections, and can be added or removed at any time.</p>
+        <Note title="Your data stays yours">Everything lives on your own devices. Antogo, the company, never receives it. A connected platform is reached by your device directly.</Note>
+        <h3>Bring your training in</h3>
         <Facts items={[
-          { title: 'With nothing connected', text: 'Plan, ride indoors with the ride player, record, review, and bring in rides as files from any app or device.' },
-          { title: 'A connection brings in', text: 'Rides recorded elsewhere, and readings such as sleep, HRV, resting heart rate and weight.' },
-          { title: 'A connection sends out', text: 'Your sessions, to a bike computer or watch that can follow them.' },
+          { title: 'Straight from the maker', text: 'Garmin, with a personal key, in the apps for Mac, iPhone and iPad: the most complete copy.' },
+          { title: 'Apple Health', text: 'Turned on in the iPhone or iPad app. Ideal for an Apple Watch; other brands save only part of what they record there. Its readings reach your other devices through your folder.' },
+          { title: 'Intervals.icu', text: 'If you use it, Antogo receives what your devices send there.' },
+          { title: 'Files', text: 'Any ride file from any device, added by hand or dropped in your folder.' },
         ]} />
-        <h3>What you can connect today</h3>
-        <Facts items={[
-          { title: 'Intervals.icu', text: 'A free service that many makers feed. Connected, it passes their recordings and readings on to you, and your sessions on to their devices.' },
-          { title: 'Garmin, with a personal key', text: 'In the apps for Mac, iPhone and iPad: your activities straight from Garmin, with a key Garmin gives you.' },
-          { title: 'Files', text: 'Any ride file (.fit, .tcx, .gpx) from any app or device, brought in under Activities. No connection at all.' },
-        ]} />
-        <p>More direct connections are being built. Each will be offered the same way: yours to switch on, and never required.</p>
-        <Note title="A go-between, if you want one">Some platforms pass along data from others. Intervals.icu does this for many makers of bike computers and watches. Apple Health does it for some makers of rings and watches, and will be offered the same way when {APP_SHORT_NAME} connects to it. Using a go-between is your choice: it is convenient, and it means your data passes through that platform on its way to you.</Note>
-        <Note title="The same thing from two places">If two of your connections both supply the same reading, see <A to="two-sources">Two devices measuring the same thing</A>.</Note>
-        <Note kind="tip">Connections are in Settings, under Connections. Keeping your own devices in step with each other is a separate matter and needs no connection: see <A to="devices">Use more than one device</A>.</Note>
+        <p>A ride that arrives by two routes is kept once, using the fuller copy. <b>Sources</b> lists each kind of reading: pick its source, or leave it on Automatic, which prefers the copy straight from the maker.</p>
+        <h3>Send your training out</h3>
+        <p>Workouts and routes go straight to {BIKE_COMPUTER_NAME}. To a bike computer or watch: through Intervals.icu, or as a .fit or .zwo file. Sessions you ride in the player can be saved to Apple Health: a switch, off until you turn it on.</p>
+        <h3>Keep your devices in step</h3>
+        <p>Choose one folder in cloud storage you already have, the same on each device: see <A to="devices">Use more than one device</A>.</p>
+        <h3>Your coach</h3>
+        <p>Add a key from the AI provider you choose. Before anything from Apple Health is sent, {APP_SHORT_NAME} asks once. If you say no, Apple Health still works everywhere in {APP_SHORT_NAME}, and the coach still advises, without those readings. Without a key, everything else works in full.</p>
       </>
     ),
   },
@@ -180,7 +180,7 @@ export const ARTICLES: Article[] = [
           <Step title="Make an Intervals.icu account">At intervals.icu. It is free.</Step>
           <Step title="Connect your device's maker there">In Intervals.icu's Settings: Garmin, Wahoo, Polar, COROS, Suunto and others. Tick <b>Upload planned workouts</b> if you want sessions sent to the device.</Step>
           <Step title="Find your athlete ID and API key">In Intervals.icu's Settings, in the Developer section near the bottom. The ID starts with the letter i.</Step>
-          <Step title={`Enter them in ${APP_SHORT_NAME}`} shot="settings-intervals" alt="Settings, Connections">On a new installation: <b>Connect Intervals.icu</b> on the first screen. Otherwise: Settings, Connections. Then press Connect.</Step>
+          <Step title={`Enter them in ${APP_SHORT_NAME}`} shot="settings-intervals" alt="Settings, Connections">On a new installation: Intervals.icu on the first screen. Otherwise: Settings, Connections, Intervals.icu. Then press Connect.</Step>
         </Steps>
         <Note>The key is kept on {thisDevice()} and sent only to Intervals.icu.</Note>
       </>
@@ -275,7 +275,7 @@ export const ARTICLES: Article[] = [
         <p class="h-lead">The plan checks itself every day by its own rules, with its reasons shown. The coach adds a written view and answers your questions, using an AI service you choose.</p>
         <Steps>
           <Step title="Get a key from an AI provider">Anthropic, OpenAI or Google. You pay the provider for what you use; it is usually a small amount.</Step>
-          <Step title="Enter it in Settings, under Coach">Then press <b>Test</b>, which asks the provider one short question to prove the key.</Step>
+          <Step title="Enter it in Settings, Connections, Your coach">Then press <b>Test</b>, which asks the provider one short question to prove the key.</Step>
           <Step title="Read the coach's view on Today">Ask it anything about your training from there.</Step>
         </Steps>
         <Note title="What the provider receives">Your profile, summaries of your training and wellness, and what you type. It goes from {thisDevice()} straight to the provider, never to us.</Note>
@@ -485,7 +485,7 @@ export const ARTICLES: Article[] = [
       <>
         <p class="h-lead">Each copy of {APP_SHORT_NAME} keeps everything of its own and works with no connection. To have a change on one reach the others, choose a folder in cloud storage you already have, and choose the same folder on each device.</p>
         <Steps>
-          <Step title="Open Settings, Across your devices, and backup" shot="other-devices" alt="Keeping your devices in step">Under <b>Keeping your devices in step</b>, choose <b>Through a folder</b>.</Step>
+          <Step title="Open Settings, Connections, Keep your devices in step" shot="other-devices" alt="Keeping your devices in step">Under <b>Keeping your devices in step</b>, choose <b>Through a folder</b>.</Step>
           <Step title="Choose the folder">A new folder of its own, for example one named Antogo. For an iPhone or iPad, put it in iCloud Drive or Dropbox: OneDrive and Google Drive work on a Mac only. The folder is checked first, and a backup of the device is saved before anything is combined.</Step>
           <Step title="Do the same on each other device">Choose the same folder. A device that finds your other devices' data there shows what joining would add, change and remove, and waits for your answer.</Step>
           <Step title="Name each device, if you like">Under the same heading, <b>This device is called</b>. The name is what your other devices show.</Step>
@@ -548,7 +548,7 @@ export const ARTICLES: Article[] = [
       <>
         <p class="h-lead">A backup is one file with everything that is yours in the app, activities and recordings included.</p>
         <Steps>
-          <Step title="Open Settings, Across your devices, and backup" shot="settings-devices" alt="Settings: Across your devices, and backup" />
+          <Step title="Open Settings, Backup and restore" shot="settings-devices" alt="Settings: Backup and restore" />
           <Step title="Press Back up everything" shot="restore" alt="Back up everything, and Restore">Save the file anywhere you like: iCloud Drive, OneDrive, Google Drive, Dropbox, or the device itself.</Step>
           <Step title="To restore, press Restore from a backup">You are shown when the backup was made, how old it is and what it holds, before anything happens.</Step>
         </Steps>
@@ -601,10 +601,9 @@ export const ARTICLES: Article[] = [
         <Shot name="settings" alt="Settings" />
         <Facts items={[
           { title: 'You, and Thresholds and zones', text: 'Your numbers and your week. Change them and press Save.' },
-          { title: 'Coach', text: 'Your AI provider and key. Optional.' },
-          { title: 'Connections', text: 'Other platforms you choose to connect, such as Intervals.icu. Optional.' },
-          { title: 'Across your devices, and backup', text: 'Keeping your devices in step through a folder, Back up and Restore.' },
-          { title: 'History', text: 'Bring in older activities, files and a Garmin key.' },
+          { title: 'Connections', text: 'Everything you can connect, on a page of its own: Garmin, Apple Health, Intervals.icu, files, Sources, sending out, your devices and your coach. All optional.' },
+          { title: 'Backup and restore', text: 'One file with everything, and putting it back.' },
+          { title: 'History', text: 'Bring in older activities and files.' },
           { title: 'Ride player', text: 'Your remembered devices and how the player behaves.' },
           { title: 'Appearance', text: 'Light, dark, or as your device is set.' },
         ]} />
@@ -619,7 +618,7 @@ export const ARTICLES: Article[] = [
         <p class="h-lead">A personal key from Garmin lets {APP_SHORT_NAME} bring your activities and wellness straight from Garmin. {inApp() ? '' : `It needs the ${APP_SHORT_NAME} app for the Mac, iPhone or iPad: Garmin does not answer a web browser.`}</p>
         <Steps>
           <Step title="Make a personal key in Garmin Connect">Copy it somewhere you can find it again.</Step>
-          <Step title="Open Settings, History, Garmin, with your personal key" shot="garmin-key" alt="The Garmin key page" />
+          <Step title="Open Settings, Connections, Garmin" shot="garmin-key" alt="The Garmin key page" />
           <Step title="Paste the key and save">The page has a test that asks Garmin with it.</Step>
         </Steps>
         <Note title="Where the key is kept">In {thisDevice()}'s own password store. It is never in a backup, and it goes only to Garmin. Each device needs it entered once.</Note>
@@ -686,7 +685,7 @@ export const ARTICLES: Article[] = [
       <>
         <Steps>
           <Step title="Read what it says">Today, under Sync, says when the last sync was and why it failed. <A to="check">Check my setup</A> asks Intervals.icu now.</Step>
-          <Step title="Run the connection checks" shot="settings-intervals" alt="Settings, Connections">Settings, Connections, <b>Run connection checks</b> says which part fails.</Step>
+          <Step title="Run the connection checks" shot="settings-intervals" alt="Settings, Connections">Settings, Connections, Intervals.icu, <b>Run connection checks</b> says which part fails.</Step>
           <Step title="Check the ID and key">The athlete ID starts with the letter i. If you made a new API key in Intervals.icu, the old one stopped working: paste the new one and press Connect.</Step>
           <Step title="Check the internet connection, then press Sync" />
         </Steps>
@@ -701,7 +700,7 @@ export const ARTICLES: Article[] = [
     body: () => (
       <>
         <Steps>
-          <Step title="Press Test">Settings, Coach, <b>Test</b> shows the provider's answer or refusal in its own words.</Step>
+          <Step title="Press Test">Settings, Connections, Your coach, <b>Test</b> shows the provider's answer or refusal in its own words.</Step>
           <Step title="Check the provider matches the key">A key from one provider is refused by another.</Step>
           <Step title="Copy the key again">Whole, with no space before or after.</Step>
           <Step title="Check your account with the provider">Most other refusals are billing: no payment method, no credit left, or a spending limit reached.</Step>
@@ -746,7 +745,7 @@ export const ARTICLES: Article[] = [
         </Steps>
         <Note kind="warn" title="Connecting a device again loads its whole history">When a maker is connected, or disconnected and connected again, Intervals.icu loads everything that maker holds, over whatever is there for the readings you have ticked. Untick the readings you want kept from your other device before you connect.</Note>
         <Note title="A reading that only one device sends">Some readings come from one device only. Disconnect that device and the reading stops, and its chart shows a gap from that day. {APP_SHORT_NAME} tells you on Today when a reading that used to arrive has stopped while your others still come.</Note>
-        <Note title="Without Intervals.icu in between">{inApp() ? <>With <A to="garmin-key">a personal key from Garmin</A>, {APP_SHORT_NAME} brings a Garmin device's readings straight from Garmin, and fills in only what a day does not already have.</> : <>In the {APP_SHORT_NAME} app, <A to="garmin-key">a personal key from Garmin</A> brings a Garmin device's readings straight from Garmin, and fills in only what a day does not already have.</>}</Note>
+        <Note title="Without Intervals.icu in between">{inApp() ? <>With <A to="garmin-key">a personal key from Garmin</A>, {APP_SHORT_NAME} brings a Garmin device's readings straight from Garmin; Sources then uses Garmin's own copy before Intervals.icu's.</> : <>In the {APP_SHORT_NAME} app, <A to="garmin-key">a personal key from Garmin</A> brings a Garmin device's readings straight from Garmin; Sources then uses Garmin's own copy before Intervals.icu's.</>}</Note>
       </>
     ),
   },
@@ -756,7 +755,7 @@ export const ARTICLES: Article[] = [
     body: () => (
       <>
         <Steps>
-          <Step title="See how each device stands" shot="settings-devices" alt="Settings: Across your devices, and backup">It says Off, In step through a folder, or In step through Intervals.icu. Devices are in step with each other only when they use the same way, and for a folder, the same folder.</Step>
+          <Step title="See how each device stands" shot="settings-devices" alt="Settings, Connections, Keep your devices in step">It says Off, In step through a folder, or In step through Intervals.icu. Devices are in step with each other only when they use the same way, and for a folder, the same folder.</Step>
           <Step title="Press Sync now on each">The one with the newer data first.</Step>
           <Step title="On a folder: press Check this folder on each">The last line lists the other devices that have checked the same folder. A device missing from that list is looking at a different folder, or its storage app has not delivered yet.</Step>
         </Steps>

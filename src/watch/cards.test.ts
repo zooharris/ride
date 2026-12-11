@@ -97,3 +97,12 @@ describe('nothing for a rider with no watch', () => {
     expect(hub).toMatch(/private watchCards\(now: number\): void \{\s*if \(!this\.watch\.present \|\| this\.rec\.state !== 'idle'\) return;/);
   });
 });
+
+describe('the watch app project', () => {
+  it('builds every Swift file of the watch app', () => {
+    const pbx = readFileSync(new URL('../../ios/App/App.xcodeproj/project.pbxproj', import.meta.url), 'utf8');
+    const dir = new URL('../../ios/App/Watch/', import.meta.url);
+    const { readdirSync } = require('node:fs') as typeof import('node:fs');
+    for (const f of readdirSync(dir).filter((x: string) => x.endsWith('.swift'))) expect(pbx, f).toContain(`/* ${f} in Sources */`);
+  });
+});

@@ -61,6 +61,8 @@
 		A7C008B2F1E9C7016F6DBD63 /* Pictures.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C01E462910A3755C283B48 /* Pictures.swift */; };
 		A7C0801A2E5A02F780C5FD91 /* Pictures.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C01E462910A3755C283B48 /* Pictures.swift */; };
 		A7C04188DEC01D4A914737FD /* PictureMap.json in Resources */ = {isa = PBXBuildFile; fileRef = A7C00D43559192ADF4782ADB /* PictureMap.json */; };
+		A7C06E0362AA3F263F42E40A /* ReadyLogic.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0DB55C31FB2BC65CBD395 /* ReadyLogic.swift */; };
+		A7C0E1F63DE438770FFC5CF6 /* ReadyLogic.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0DB55C31FB2BC65CBD395 /* ReadyLogic.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -147,6 +149,7 @@
 		A7C0DA8DC687649A4945A021 /* MapLogic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapLogic.swift; sourceTree = "<group>"; };
 		A7C01E462910A3755C283B48 /* Pictures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pictures.swift; sourceTree = "<group>"; };
 		A7C00D43559192ADF4782ADB /* PictureMap.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = PictureMap.json; sourceTree = "<group>"; };
+		A7C0DB55C31FB2BC65CBD395 /* ReadyLogic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadyLogic.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -218,6 +221,7 @@
 		A7C0DB0F6F37EBEB6EA09489 /* Watch */ = {
 			isa = PBXGroup;
 			children = (
+				A7C0DB55C31FB2BC65CBD395 /* ReadyLogic.swift */,
 				A7C0DA8DC687649A4945A021 /* MapLogic.swift */,
 				A7C01E462910A3755C283B48 /* Pictures.swift */,
 				A7C00D43559192ADF4782ADB /* PictureMap.json */,
@@ -419,6 +423,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A7C0E1F63DE438770FFC5CF6 /* ReadyLogic.swift in Sources */,
 				A7C0898DA5F8822760761355 /* MapLogic.swift in Sources */,
 				A7C0801A2E5A02F780C5FD91 /* Pictures.swift in Sources */,
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
@@ -442,6 +447,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A7C06E0362AA3F263F42E40A /* ReadyLogic.swift in Sources */,
 				A7C0BDA1E70026BB8955AA4F /* MapLogic.swift in Sources */,
 				A7C008B2F1E9C7016F6DBD63 /* Pictures.swift in Sources */,
 				A7C0F309C3C21B679AAB3D18 /* App.swift in Sources */,

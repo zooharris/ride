@@ -259,6 +259,14 @@ jobs:
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' \
             -archivePath build/Antogo.xcarchive CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" -quiet archive
+      - name: Carry the app's entitlement (Apple Health) into the archive
+        run: |
+          # The archive is made unsigned; signing for the App Store happens at export, which keeps the entitlements the
+          # app already carries. So the app is signed here, locally and without a certificate, with its entitlements (as
+          # Antogo Cockpit's publishing does, 9 Dec 2026).
+          APP=build/Antogo.xcarchive/Products/Applications/App.app
+          codesign --force --sign - --entitlements ios/App/App/App.entitlements "$APP"
+          codesign -d --entitlements - "$APP" 2>/dev/null | grep -q healthkit && echo "HealthKit entitlement carried" || echo "::warning::The HealthKit entitlement could not be confirmed in the archive."
       # Only the real publish (main) uploads to TestFlight; a build-* branch signs the app and stops there.
       - name: Sign, and on main upload to TestFlight
         env:

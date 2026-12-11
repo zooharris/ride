@@ -548,7 +548,7 @@ export const ARTICLES: Article[] = [
       <>
         <p class="h-lead">A backup is one file with everything that is yours in the app, activities and recordings included.</p>
         <Steps>
-          <Step title="Open Settings, Backup and restore" shot="settings-devices" alt="Settings: Backup and restore" />
+          <Step title="Open Settings, Backup and restore" shot="restore" alt="Settings: Back up everything, and Restore from a backup" />
           <Step title="Press Back up everything" shot="restore" alt="Back up everything, and Restore">Save the file anywhere you like: iCloud Drive, OneDrive, Google Drive, Dropbox, or the device itself.</Step>
           <Step title="To restore, press Restore from a backup">You are shown when the backup was made, how old it is and what it holds, before anything happens.</Step>
         </Steps>

@@ -69,7 +69,9 @@ export const LOCAL_ONLY = new Set(['powerCurve', 'lastAutoBackup', 'lastBackup',
   // What's new is shown once on each device.
   'whatsNewSeen',
   // 2 Dec 2026: which way this device is kept in step (off, a folder, or the note), how the folder stands, and its hold on the folder.
-  'deviceVia', 'folderSync', 'folderHold', 'deviceName', 'folderRides', 'folderWellnessWrote']);
+  'deviceVia', 'folderSync', 'folderHold', 'deviceName', 'folderRides', 'folderWellnessWrote',
+  // 11 Dec 2026 (Sources, Apple Health): this device's own bookkeeping, and Apple Health, which Apple allows phone by phone.
+  'readingsSeeded', 'readingSourcesApplied', 'healthRead', 'healthSave', 'healthProgress', 'healthWrote', 'folderHealth']);
 /**
  * Secrets never leave the device in the sync note: the Intervals.icu key and the
  * Claude key are pasted once on each device. A file backup may carry them, at

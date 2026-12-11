@@ -169,13 +169,15 @@ describe('bringing files in, hardened', () => {
     const well = new TextEncoder().encode(JSON.stringify([{ calendarDate: '2026-07-01', restingHeartRate: 61, totalSteps: 9000 }, { calendarDate: '2026-07-02', restingHeartRate: 49 }]));
     const r = await importFiles([fileOf('a.fit', ride()), fileOf('DI_CONNECT/DI-Connect-Aggregator/UDSFile_2026.json', well)], () => {});
     expect(r).toMatchObject({ added: 1, wellnessDays: 2 });
-    expect(await db.wellness.get('2026-07-01')).toMatchObject({ restingHr: 50, steps: 9000 });
+    // Sources (11 Dec 2026): the file's reading is used over one whose source was not recorded; that one is kept apart.
+    expect(await db.wellness.get('2026-07-01')).toMatchObject({ restingHr: 61, steps: 9000 });
+    expect((await db.readings.get('2026-07-01|unrecorded'))?.values).toEqual({ restingHr: 50 });
     const [b] = await importBatches();
     expect(b.id).toBe(r.batchId);
     expect(await undoImport(b.id)).toEqual({ rides: 1, days: 2 });
     expect(await db.rides.count()).toBe(0);
     expect(await db.files.count()).toBe(0);
-    expect(await db.wellness.get('2026-07-01')).toEqual({ date: '2026-07-01', restingHr: 50 });
+    expect(await db.wellness.get('2026-07-01')).toEqual({ date: '2026-07-01', restingHr: 50, from: { restingHr: 'unrecorded' } });
     expect(await db.wellness.get('2026-07-02')).toBeUndefined();
     expect(await importBatches()).toEqual([]);
   });

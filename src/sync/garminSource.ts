@@ -1,3 +1,4 @@
+import { takeReadings } from '../data/sources';
 import { db, getSetting, setSetting } from '../data/db';
 import type { Ride, Wellness } from '../engine/types';
 import { addActivity, mergeFileCopies, pairAdded, withStarts } from '../import/importer';
@@ -270,7 +271,9 @@ async function run(d: GarminDeps): Promise<GarminState> {
       const have = new Map((await db.wellness.bulkGet([...found.keys()])).filter((w): w is Wellness => !!w).map((w) => [w.date, w]));
       const laid = layWellness(have, found, prog.supplied ?? {}, today);
       prog.supplied = laid.supplied;
-      if (laid.put.length) { await db.wellness.bulkPut(laid.put); prog.days = (prog.days ?? 0) + laid.gained; touched = true; }
+      // Kept as Garmin's readings (11 Dec 2026, Sources): the copy straight from the maker, which Automatic puts first.
+      await takeReadings('garmin', [...found].map(([date, m]) => ({ ...m, date })));
+      if (laid.put.length) { prog.days = (prog.days ?? 0) + laid.gained; touched = true; }
     };
     await lay((await chunk(addDays(today, -6), today)).found);
     if (!prog.wellnessBack) prog.wellnessBack = addDays(today, -6);

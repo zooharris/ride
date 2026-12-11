@@ -116,7 +116,7 @@ export interface SyncState {
  * An activity's original file as the data service holds it (a FIT file, sometimes compressed): `kept` with its
  * bytes, or `none` when there is no file to keep (entered by hand, or only shared by another service), with why.
  */
-export interface KeptFile { id: string; date: string; status: 'kept' | 'none'; bytes?: Uint8Array; size?: number; at: string; why?: string }
+export interface KeptFile { id: string; date: string; status: 'kept' | 'none'; bytes?: Uint8Array; size?: number; at: string; why?: string; /** Made by Antogo from an Apple Health workout (11 Dec 2026): the writer's name. Such a file never goes to the folder's rides. */ health?: string }
 
 /** Antogo's numbers for one activity, the thresholds they used, and what the activity came with before them. */
 export interface OwnRecord { id: string; v: number; ftp: number; lthr: number; nums: import('../engine/ownNumbers').OwnNumbers; came?: import('../engine/ownNumbers').OwnNumbers; /** The FTP of the activity's day as each source has it (22 Nov 2026), and which one `ftp` is. */ deviceFtp?: number; serviceFtp?: number; ftpFrom?: 'device' | 'service'; /** 2 when `came` was taken during the hour on 22 Nov 2026 when Intervals.icu's drift was wrongly turned over. */ cameV?: number; /** The rider's corrections the numbers were worked out with (the part kept, measures left out), as one word; and the part's totals. */ fix?: string; totals?: Partial<import('../engine/types').Ride>; at: string }
@@ -153,6 +153,11 @@ class RideDb extends Dexie {
   own!: Table<OwnRecord, string>;
   /** Each run of bringing files in, so it can be undone (22 Nov 2026): this device only. */
   imports!: Table<import('../import/importer').ImportBatch, string>;
+  /**
+   * Readings by source (11 Dec 2026, Sources): one row per day and source, holding what that source gave for the day.
+   * `wellness` is worked out from these by the rider's choice of source (data/sources) and is what every page reads.
+   */
+  readings!: Table<import('./sources').Reading, string>;
 
   constructor() {
     super('ride');
@@ -191,6 +196,7 @@ class RideDb extends Dexie {
     this.version(13).stores({ files: 'id, date, status' });
     this.version(14).stores({ own: 'id' });
     this.version(15).stores({ imports: 'id' });
+    this.version(16).stores({ readings: 'id, date, source' });
   }
 }
 

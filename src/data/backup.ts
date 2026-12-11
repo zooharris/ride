@@ -1,3 +1,4 @@
+import { mergeReadings, plainDays, takeReadings, UNRECORDED } from './sources';
 import { appShareFiles, appSharesFiles, inApp } from '../shell';
 import { APP_NAME, BACKUP_FILE_PREFIX } from '../appName';
 import { db, type KeptFile } from './db';
@@ -26,6 +27,13 @@ export interface BackupHistory {
   rides: Ride[];
   wellness: Wellness[];
   files: Array<{ id: string; date: string; status: KeptFile['status']; at: string; why?: string; b64?: string }>;
+  /**
+   * Sources (11 Dec 2026): every reading with the source it came from. An older copy of Antogo reads only `wellness`,
+   * which holds the days worked out without Apple Health; a newer one takes these.
+   */
+  readings?: import('./sources').Reading[];
+  /** Activities read from Apple Health, and their files: apart from `rides` and `files`, which an older copy reads. */
+  health?: { rides: Ride[]; files: BackupHistory['files'] };
 }
 
 /** Bytes as base64 text, in pieces so a large file never overflows the call stack. */
@@ -62,10 +70,16 @@ export async function makeBackup(opts: { files?: boolean } = {}): Promise<Backup
   const extra = (await db.settings.toArray()).filter((x) => BACKUP_ALSO.has(x.key));
   const have = new Set(doc.settings.map((x) => x.key));
   const recordings = (await db.recordings.toArray()).filter((r) => r.status !== 'discarded');
+  const allRides = await db.rides.toArray();
+  const allFiles = await db.files.toArray();
+  const meta = (f: KeptFile) => ({ id: f.id, date: f.date, status: f.status, at: f.at, ...(f.why ? { why: f.why } : {}), ...(f.health ? { health: f.health } : {}), ...(inline && f.bytes ? { b64: toB64(f.bytes) } : {}) });
+  const healthIds = new Set(allRides.filter((r) => r.health).map((r) => r.id));
   const history: BackupHistory = {
-    rides: await db.rides.toArray(),
-    wellness: await db.wellness.toArray(),
-    files: (await db.files.toArray()).map((f) => ({ id: f.id, date: f.date, status: f.status, at: f.at, ...(f.why ? { why: f.why } : {}), ...(inline && f.bytes ? { b64: toB64(f.bytes) } : {}) })),
+    rides: allRides.filter((r) => !r.health),
+    wellness: await plainDays(),
+    files: allFiles.filter((f) => !f.health && !healthIds.has(f.id)).map(meta),
+    readings: await db.readings.toArray(),
+    health: { rides: allRides.filter((r) => r.health), files: allFiles.filter((f) => f.health || healthIds.has(f.id)).map(meta) },
   };
   return { ...doc, settings: [...doc.settings, ...extra.filter((x) => !have.has(x.key))], recordings, history };
 }
@@ -94,6 +108,8 @@ export const BACKUP_DOC = 'backup.json';
 const FILES_DIR = 'activity-files/';
 /** An activity's original file as it is named in the archive: its day and id, so the folder reads in order. */
 const fileEntry = (f: Pick<KeptFile, 'id' | 'date'>, bytes: Uint8Array) => `${FILES_DIR}${f.date}_${encodeURIComponent(f.id)}.${bytes[0] === 0x1f && bytes[1] === 0x8b ? 'fit.gz' : bytes[8] === 0x2e && bytes[9] === 0x46 ? 'fit' : 'bin'}`;
+const HEALTH_FILES_DIR = 'health-files/';
+const healthEntryId = (name: string) => { const m = /^health-files\/\d{4}-\d{2}-\d{2}_(.+?)\.(?:fit\.gz|fit|bin)$/.exec(name); return m ? decodeURIComponent(m[1]) : undefined; };
 const entryId = (name: string) => { const m = /^activity-files\/\d{4}-\d{2}-\d{2}_(.+?)\.(?:fit\.gz|fit|bin)$/.exec(name); return m ? decodeURIComponent(m[1]) : undefined; };
 
 /**
@@ -104,7 +120,9 @@ const entryId = (name: string) => { const m = /^activity-files\/\d{4}-\d{2}-\d{2
 export async function makeBackupArchive(): Promise<Blob> {
   const doc = await makeBackup({ files: false });
   const entries: Array<{ name: string; data: Uint8Array }> = [{ name: BACKUP_DOC, data: new TextEncoder().encode(JSON.stringify(doc)) }];
-  await db.files.each((f) => { if (f.status === 'kept' && f.bytes) entries.push({ name: fileEntry(f, f.bytes), data: f.bytes }); });
+  const healthIds = new Set((doc.history?.health?.files ?? []).map((f) => f.id));
+  // Files made from Apple Health workouts sit in a folder of their own, which an older copy of Antogo does not read.
+  await db.files.each((f) => { if (f.status === 'kept' && f.bytes) entries.push({ name: healthIds.has(f.id) ? fileEntry(f, f.bytes).replace(FILES_DIR, HEALTH_FILES_DIR) : fileEntry(f, f.bytes), data: f.bytes }); });
   return zipStore(entries);
 }
 
@@ -131,14 +149,15 @@ export async function restoreBackupFile(file: Blob, mode: RestoreMode = 'device'
   if (!doc) throw new Error('This is not a backup file this app can read.');
   const text = new TextDecoder().decode(await zipRead(file, doc));
   const out = await restoreBackup(text, mode);
-  const meta = new Map(((JSON.parse(text) as Backup).history?.files ?? []).map((f) => [f.id, f]));
+  const hist = (JSON.parse(text) as Backup).history;
+  const meta = new Map([...(hist?.files ?? []), ...(hist?.health?.files ?? [])].map((f) => [f.id, f as BackupHistory['files'][number] & { health?: string }]));
   const have = new Set((await db.files.where('status').equals('kept').primaryKeys()) as string[]);
   for (const e of entries) {
-    const id = entryId(e.name);
+    const id = entryId(e.name) ?? healthEntryId(e.name);
     if (!id || have.has(id)) continue;
     const bytes = await zipRead(file, e);
     const m = meta.get(id);
-    await db.files.put({ id, date: m?.date ?? e.name.slice(FILES_DIR.length, FILES_DIR.length + 10), status: 'kept', at: m?.at ?? new Date().toISOString(), bytes, size: bytes.byteLength });
+    await db.files.put({ id, date: m?.date ?? e.name.replace(/^[^/]+\//, '').slice(0, 10), status: 'kept', at: m?.at ?? new Date().toISOString(), bytes, size: bytes.byteLength, ...(m?.health ? { health: m.health } : {}) });
   }
   return out;
 }
@@ -258,13 +277,16 @@ export async function restoreBackup(text: string, mode: RestoreMode = 'device'):
     const h = data.history;
     const haveR = new Set((await db.rides.toCollection().primaryKeys()) as string[]);
     await db.rides.bulkPut(h.rides.filter((r) => !haveR.has(r.id)));
-    const haveW = new Set((await db.wellness.toCollection().primaryKeys()) as string[]);
-    await db.wellness.bulkPut(h.wellness.filter((w) => !haveW.has(w.date)));
+    // Readings by source where the backup has them (11 Dec 2026); an older backup's days, as readings whose source was not recorded.
+    if (Array.isArray(h.readings)) await mergeReadings(h.readings);
+    else await takeReadings(UNRECORDED, (h.wellness ?? []).filter((w) => w && typeof w.date === 'string'), { fill: true, echo: true });
+    if (h.health?.rides?.length) await db.rides.bulkPut(h.health.rides.filter((r) => !haveR.has(r.id)));
     const haveF = new Set((await db.files.where('status').equals('kept').primaryKeys()) as string[]);
     // A file listed as kept whose bytes are not in this document sits beside it in the archive and is added from there.
-    await db.files.bulkPut(h.files.filter((f) => !haveF.has(f.id) && (f.b64 || f.status !== 'kept')).map((f) => {
+    await db.files.bulkPut([...h.files, ...(h.health?.files ?? [])].filter((f) => !haveF.has(f.id) && (f.b64 || f.status !== 'kept')).map((f) => {
       const bytes = f.b64 ? fromB64(f.b64) : undefined;
-      return { id: f.id, date: f.date, status: f.status, at: f.at, ...(f.why ? { why: f.why } : {}), ...(bytes ? { bytes, size: bytes.byteLength } : {}) };
+      const hf = (f as { health?: string }).health;
+      return { id: f.id, date: f.date, status: f.status, at: f.at, ...(f.why ? { why: f.why } : {}), ...(hf ? { health: hf } : {}), ...(bytes ? { bytes, size: bytes.byteLength } : {}) };
     }));
   }
   return { workouts: data.workouts.length, planned: data.planned.length };

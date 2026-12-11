@@ -488,6 +488,12 @@ export interface Ride {
   startFromFile?: boolean;
   /** The share of the time ridden that has power (0 to 1), from the recording: under 1 when the power meter dropped out. */
   powerCoverage?: number;
+  /**
+   * Read from Apple Health (11 Dec 2026): the app or device that wrote it there ("Apple Watch", "Oura"). Such an
+   * activity is brought in as a file Antogo makes from the workout, and never leaves this device in the folder's rides,
+   * a backup's activities or anything else an older copy of Antogo reads.
+   */
+  health?: string;
 }
 
 export interface Wellness {
@@ -512,6 +518,12 @@ export interface Wellness {
   /** HRV as SDNN (ms), beside the usual rMSSD, when sent. */
   hrvSdnn?: number;
   bodyFatPct?: number;
+  /**
+   * Where each reading of the day came from (11 Dec 2026, Sources): by kind of reading ('sleep', 'hrv', ...) or by
+   * field for the rest, the id of its source (data/sources). This device only: never in the folder's `days` or a backup's
+   * wellness, which an older copy of Antogo reads.
+   */
+  from?: Record<string, string>;
 }
 
 /**

@@ -1,3 +1,4 @@
+import { dropReadings, takeReadings } from '../data/sources';
 import { noteRideRemoved, removalOf, ridesRemoved, takeBackRemoval } from '../data/marks';
 import { db, getSetting, type KeptFile } from '../data/db';
 import type { Profile, Ride, Wellness } from '../engine/types';
@@ -157,11 +158,13 @@ export async function importFiles(files: File[], onChanged: () => void): Promise
     if (found.size) {
       const have = new Map((await db.wellness.toArray()).map((w) => [w.date, w]));
       const add = fillDays(have, found);
-      for (const day of add) {
-        const cur = have.get(day.date) as Record<string, unknown> | undefined;
-        batch.wellness.push({ date: day.date, newDay: !cur, keys: Object.keys(day).filter((k) => k !== 'date' && (day as unknown as Record<string, unknown>)[k] != null && cur?.[k] == null) });
+      // Every reading the files gave is theirs (11 Dec 2026, Sources), so undoing the run takes all of them away again.
+      for (const [date, m] of found) {
+        const keys = Object.keys(m).filter((k) => (m as Record<string, unknown>)[k] != null);
+        if (keys.length) batch.wellness.push({ date, newDay: !have.get(date), keys });
       }
-      await db.wellness.bulkPut(add);
+      // Kept as the files' readings (11 Dec 2026, Sources).
+      await takeReadings('file', [...found].map(([date, m]) => ({ ...m, date })));
       result.wellnessDays = add.length;
     }
     if (batch.rides.length || batch.wellness.length) { await db.imports.put(batch); result.batchId = batch.id; }
@@ -381,15 +384,9 @@ export async function undoImport(id: string): Promise<{ rides: number; days: num
     await Promise.all([db.rides.delete(rid), db.files.delete(rid), db.own.delete(rid), db.activityEdits.delete(rid), db.powerCurves.delete(rid), db.streams.delete(rid), db.thumbs.delete(rid), db.reads.delete(rid)]);
     rides++;
   }
-  for (const w of b.wellness) {
-    const cur = await db.wellness.get(w.date);
-    if (!cur) continue;
-    const next = { ...cur } as Record<string, unknown>;
-    for (const k of w.keys) delete next[k];
-    if (w.newDay && Object.keys(next).every((k) => k === 'date' || next[k] == null)) await db.wellness.delete(w.date);
-    else await db.wellness.put(next as unknown as Wellness);
-    days++;
-  }
+  // The files' readings go again; each day is worked out from what its other sources hold (11 Dec 2026, Sources).
+  await dropReadings('file', b.wellness);
+  days += b.wellness.length;
   await db.imports.delete(id);
   return { rides, days };
 }

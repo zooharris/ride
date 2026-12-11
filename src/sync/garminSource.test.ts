@@ -140,7 +140,7 @@ describe('Garmin as a source', () => {
     expect(s.asked).toEqual([TOKEN_PATH]);
   });
 
-  it('wellness fills in what is missing, back until Garmin has no more, and never replaces what is here', async () => {
+  it('wellness from Garmin, back until Garmin has no more, kept as Garmin\'s own beside what was here', async () => {
     const days: Standin['days'] = {};
     for (let i = 0; i < 60; i++) { const d = new Date(NOW.getTime() - i * 864e5).toISOString().slice(0, 10); days[d] = { hrv: 50 + (i % 5), sleep: 25000 + i, steps: 5000 + i, rhr: 50 }; }
     await db.wellness.put({ date: '2026-11-10', hrv: 99, restingHr: 47 } as Wellness);
@@ -150,7 +150,9 @@ describe('Garmin as a source', () => {
     expect(st.phase).toBe('idle');
     expect(await db.wellness.count()).toBe(60);
     const kept = (await db.wellness.get('2026-11-10'))!;
-    expect([kept.hrv, kept.restingHr]).toEqual([99, 47]);      // what was here stays
+    // Sources (11 Dec 2026): Garmin's copy is used over a reading whose source was not recorded; that one is kept apart.
+    expect(kept.from?.hrv).toBe('garmin');
+    expect((await db.readings.get('2026-11-10|unrecorded'))?.values).toEqual({ hrv: 99, restingHr: 47 });
     expect(kept.sleepSeconds).toBeGreaterThan(0);               // what was missing is filled in
     expect((await readProgress()).wellnessWhole).toBe(true);
     expect(st.days).toBe(60);

@@ -1,3 +1,4 @@
+import { applyArrivedChoices, ensureReadings } from '../data/sources';
 import { GarminKey } from './screens/GarminKey';
 import { Notices } from './screens/Notices';
 import { db, loadProfile, saveProfile } from '../data/db';
@@ -81,6 +82,8 @@ export function App() {
       if (Date.now() - last < 60_000) return;
       last = Date.now();
       const c = await credentials();
+      // Sources (11 Dec 2026): the readings already here get their source once, and a choice made elsewhere applies here.
+      try { await ensureReadings(); if (await applyArrivedChoices()) notify(); } catch { /* tried again next time */ }
       await keepInStep(c); if (c) void matchHistory();
       // Stage 1 (22 Nov 2026): activities not yet on Antogo's own numbers change over, in the background.
       void startChangeOver();

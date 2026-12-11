@@ -239,7 +239,7 @@ export function Today({ data }: { data: AppData }) {
         <div class="panel accent" style="margin-bottom:14px">
           <b>{APP_SHORT_NAME} found its saved copy from another device</b>
           <p class="muted small" style="margin-top:4px">It is in your Intervals.icu account, last saved {new Date(copyWaiting.savedAt).toLocaleString()}. Nothing has been combined: choose whether this device is kept in step with your others, or kept separate.</p>
-          <a class="btn sm" href="#/settings" style="margin-top:10px">Choose in Settings</a>
+          <a class="btn sm" href="#/settings/connections/folder" style="margin-top:10px">Choose in Connections</a>
         </div>
       )}
       {locked && (

@@ -46,7 +46,7 @@ export function DevicesQuestion() {
           </div>
           <div>
             <button class="btn quiet" onClick={() => answer(null)} disabled={busy}>Decide later</button>
-            <p class="faint small" style="margin:6px 0 0">Nothing is combined meanwhile. The choice stays in Settings, under Across your devices, and backup.</p>
+            <p class="faint small" style="margin:6px 0 0">Nothing is combined meanwhile. The choice stays in Settings, Connections, Keep your devices in step.</p>
           </div>
         </div>
       </div>

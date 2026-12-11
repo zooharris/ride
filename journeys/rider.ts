@@ -56,17 +56,35 @@ export async function answers(page: Page, asked?: string[]): Promise<void> {
   }, { noWaitAfter: true });
 }
 
+/**
+ * The first screen's optional ways in (11 Dec 2026, board 9): each is a row that opens in place. Opens the one named,
+ * if it is not open already.
+ */
+export async function firstRunOption(page: Page, name: RegExp): Promise<void> {
+  const b = page.getByRole('button', { name });
+  if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click();
+}
+export const INTERVALS_OPTION = /^Intervals\.icu/;
+export const DEVICE_OPTION = /^I have Antogo on another device/;
+/** Settings' backup and restore, opened. */
+export async function backupFold(page: Page): Promise<void> {
+  await go(page, '#/settings?open=backup');
+  const f = page.getByRole('button', { name: /^Backup and restore/ });
+  if ((await f.getAttribute('aria-expanded')) !== 'true') await f.click();
+}
+
 /** First-run setup, through to Today. */
 export async function setUp(page: Page, kind: RiderKind, opts?: StandInOptions): Promise<Session> {
   const s = await open(page, kind, undefined, opts);
   if (kind === 'new') {
-    await page.getByRole('button', { name: 'Set up Antogo' }).click();
+    await page.getByRole('button', { name: 'Start using Antogo' }).click();
     await page.getByLabel('Name').fill('Nova Example');
     for (let i = 0; i < 4; i++) await page.getByRole('button', { name: "I don't know" }).first().click();
     await page.getByRole('button', { name: '5 h', exact: true }).click();
     await expect(page.getByText('Targets start on heart rate.')).toBeVisible();
     await page.getByRole('button', { name: 'Start', exact: true }).click();
   } else {
+    await firstRunOption(page, INTERVALS_OPTION);
     await page.getByRole('button', { name: 'Connect Intervals.icu' }).click();
     // On the Apple engine under load a field filled the instant the form appears can lose what was typed, and
     // Connect stays grey (30 Nov 2026). The fields are filled until the form has taken them, as a rider would retype.

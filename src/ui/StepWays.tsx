@@ -115,7 +115,7 @@ export function StepWays({ connected, credentials, onChanged, children }: { conn
         {connected && <button role="radio" aria-checked={open === 'note'} class={open === 'note' ? 'on' : ''} onClick={() => setShow('note')} disabled={busy}>Through Intervals.icu</button>}
       </div>
 
-      {open === 'off' && eff === 'off' && !connected && <p class="small" style="margin-bottom:12px"><b>Off:</b> {device} stands alone. What is on it stays on it; nothing is read from or written to your other devices. Move data between devices with the backup file below.</p>}
+      {open === 'off' && eff === 'off' && !connected && <p class="small" style="margin-bottom:12px"><b>Off:</b> {device} stands alone. What is on it stays on it; nothing is read from or written to your other devices. Move data between devices with a backup file: Settings, Backup and restore.</p>}
       {open === 'off' && eff !== 'off' && <div class="panel" style="margin-bottom:12px"><p class="small" style="margin:0 0 8px">Switch off? {Device} keeps everything it holds and stops hearing from your other devices. Nothing in {eff === 'folder' ? 'the folder' : 'your Intervals.icu account'} is changed.</p><button class="btn sm" onClick={off} disabled={busy}>Switch off on this device</button> <button class="btn sm quiet" onClick={() => setShow(null)} disabled={busy}>Leave it as it is</button></div>}
 
       {open === 'folder' && (<>

@@ -33,7 +33,7 @@ export function StepNotice() {
     <div class="panel accent" style="margin-bottom:14px" role="status">
       <b>{head}</b>
       <p class="muted small" style="margin-top:4px">{words}</p>
-      <a class="btn sm" href="#/settings?open=devices" style="margin-top:10px">Open Settings</a>
+      <a class="btn sm" href="#/settings/connections/folder" style="margin-top:10px">Open Your devices</a>
     </div>
   );
 }

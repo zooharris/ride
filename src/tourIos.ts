@@ -90,7 +90,7 @@ export async function runTour(side: TourSide): Promise<void> {
   try {
     // A made-up rider, set up as a rider would: a name, an FTP, "I don't know" to the rest.
     where = 'first-run setup';
-    await press('button', 'Set up Antogo', 40);
+    await press('button', 'Start using Antogo', 40);
     type(await until('the name box', () => document.querySelector<HTMLInputElement>('#ob-name')), 'Nova Example');
     const ftp = await until('the FTP box', () => document.querySelector<HTMLInputElement>('input[aria-label^="FTP"]'));
     type(ftp, '255');

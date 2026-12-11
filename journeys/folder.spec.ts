@@ -20,7 +20,7 @@ async function withAFolder(page: Page): Promise<void> {
     };
   });
 }
-const section = async (page: Page) => { await go(page, '#/settings?open=devices'); return page.locator('.stepways'); };
+const section = async (page: Page) => { await go(page, '#/settings/connections/folder'); return page.locator('.stepways'); };
 const files = (page: Page) => page.evaluate(async () => {
   const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('Antogo', { create: true });
   const out: string[] = [];

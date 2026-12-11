@@ -74,6 +74,7 @@ async function firstDeviceWithAnOldFile(page: Page): Promise<{ s: Session; oldFi
   const s = await setUp(page, 'power');
   problemsOf.set(page, s.problems);
   await syncNow(page, s);
+  await go(page, '#/settings');
   const oldName = await nameBox(page).inputValue();
   const oldFile = await backupFile(page);
   await rename(page, '9');

@@ -39,7 +39,7 @@ import { encodeFit } from './export/fit';
 import { nameOf, removalFor, removalMatches, rideFilePath } from './folderRides';
 import { HealthSaver } from './health';
 import { WatchLink } from './watch/link';
-import { workoutShape, type WatchFrame } from './watch/frame';
+import { readyPick, workoutShape, type WatchFrame } from './watch/frame';
 import { buildTimeline } from './cycling/player/timeline';
 import { turnWords } from './engine/guide';
 import { roadName } from './engine/roadName';
@@ -1283,7 +1283,7 @@ export class Hub {
     const a = this.ahead, cue = a?.cue, riding = this.rec.state !== 'idle';
     return {
       live: this.live, practice: this.practice, imperial: this.settings.units === 'imperial',
-      workout: this.workoutNow, workoutBasis: this.workout?.basis === 'hr' ? 'hr' as const : 'power' as const,
+      workout: this.workoutNow, workoutBasis: this.workout?.basis === 'hr' ? 'hr' as const : 'power' as const, workoutSteps: this.run?.timeline.length,
       turn: this.route && cue && a?.cueIn != null && cue.kind !== 'note' ? { cue, inM: a.cueIn, road: roadName(cue.text), words: turnWords(cue) } : undefined,
       offRoute: !!this.route && riding && this.routePhase() === 'off',
       vehicles: this.vehicles,
@@ -1297,14 +1297,17 @@ export class Hub {
   /** What Start would ride, for the watch's Ready screen (board 1): the workout chosen, with its shape, and the route. */
   private readyShape?: { key: string; shape: Array<[number, number]>; mins: number };
   private watchReady(): WatchFrame['rdy'] {
-    const w = this.workout, r = this.route;
+    // What is loaded; with nothing loaded, the workout on today's calendar (the one Home's Today tile shows), marked as not loaded yet.
+    const t = this.todays();
+    const chosen = readyPick(this.workout, t ? { workout: t.workout, basis: t.basis } : undefined);
+    const w = chosen?.pick, planned = chosen?.notLoaded, r = this.route;
     let wk: NonNullable<WatchFrame['rdy']>['wk'];
     if (w) {
       const key = `${w.workout.id}|${w.workout.name}|${this.settings.ftp}`;
       if (this.readyShape?.key !== key) {
         try { const steps = buildTimeline(w.workout, this.profile()); this.readyShape = { key, shape: workoutShape(steps), mins: Math.round(steps.reduce((a, x) => a + x.seconds, 0) / 60) }; } catch { this.readyShape = { key, shape: [], mins: 0 }; }
       }
-      wk = { name: w.workout.name, mins: this.readyShape.mins, shape: this.readyShape.shape };
+      wk = { name: w.workout.name, mins: this.readyShape.mins, shape: this.readyShape.shape, ...(planned ? { notLoaded: true } : {}) };
     }
     return wk || r ? { wk, rt: r ? { name: r.name, m: Math.round(r.length) } : undefined } : undefined;
   }

@@ -1161,6 +1161,27 @@ final class RideMusic {
         call.resolve(out)
     }
 
+    /// For the watch's music page (board 7): what is playing, and the volume, with no picture.
+    func snapshot() -> [String: Any] {
+        var out: [String: Any] = ["ok": MPMediaLibrary.authorizationStatus() == .authorized, "p": player.playbackState == .playing, "v": Double(volumeNow())]
+        if MPMediaLibrary.authorizationStatus() == .authorized, let item = player.nowPlayingItem {
+            out["t"] = item.title ?? ""
+            out["a"] = item.artist ?? ""
+        }
+        return out
+    }
+    /// The watch's music buttons, done here at once (the phone may be locked): the same as Cockpit's own music page.
+    func fromWatch(_ what: String, volumeStep: Float) {
+        switch what {
+        case "toggle": if player.playbackState == .playing { player.pause() } else { player.play() }
+        case "next": player.skipToNextItem()
+        case "prev": if player.currentPlaybackTime > 4 { player.skipToBeginning() } else { player.skipToPreviousItem() }
+        case "up": setVolume(min(1, volumeNow() + volumeStep), tries: 4)
+        case "down": setVolume(max(0, volumeNow() - volumeStep), tries: 4)
+        default: break
+        }
+    }
+
     func act(_ call: CAPPluginCall) {
         switch call.getString("do") ?? "" {
         case "play": player.play()

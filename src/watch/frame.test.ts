@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { WATCH, urgent, watchFrame, workoutShape, type FrameInput } from './frame';
+import { WATCH, readyPick, urgent, watchFrame, workoutShape, type FrameInput } from './frame';
 import { POWER_ZONE_NAMES, HR_ZONE_NAMES, ZONE_COLOURS } from '../engine/zones';
+import { DI2_VOLUME_STEP } from '../sources/di2';
 import type { Live } from '../engine/recorder';
 import type { WorkoutNow } from '../engine/workoutRun';
 
@@ -44,8 +45,8 @@ describe('the frame the watch is sent', () => {
   });
 
   it('carries the workout step: target, time left, how the rider stands, and what comes next', () => {
-    const w = { name: 'Sweet spot', step: { name: '2 × 12 min', index: 3, seconds: 720 }, band: { low: 230, high: 250, mid: 240, text: '230–250 W' }, left: 312.4, totalLeft: 1800, standing: 'edge', held: false, done: false, next: { step: { name: 'Easy' }, band: { text: '120–150 W' } } } as unknown as WorkoutNow;
-    expect(watchFrame(input({ workout: w, workoutBasis: 'power' })).wk).toEqual({ i: 3, dur: 720, name: 'Sweet spot', step: '2 × 12 min', low: 230, high: 250, unit: 'W', left: 312, totalLeft: 1800, standing: 'edge', next: 'Easy · 120–150 W', held: false, done: false });
+    const w = { name: 'Sweet spot', step: { name: '2 × 12 min', index: 3, seconds: 720 }, band: { low: 230, high: 250, mid: 240, text: '230–250 W' }, left: 312.4, totalLeft: 1800, standing: 'edge', held: false, done: false, next: { step: { name: 'Easy', seconds: 180 }, band: { text: '120–150 W' } } } as unknown as WorkoutNow;
+    expect(watchFrame(input({ workout: w, workoutBasis: 'power', workoutSteps: 4 })).wk).toEqual({ i: 3, n: 4, dur: 720, name: 'Sweet spot', step: '2 × 12 min', low: 230, high: 250, unit: 'W', left: 312, totalLeft: 1800, standing: 'edge', next: 'Easy · 3:00', held: false, done: false });
   });
 
   it(`is sent at once when the ride's state, a car, the route or a lap changes`, () => {
@@ -83,6 +84,16 @@ describe(`Ready, the Remote and the phone's own side (boards 1, 4 and 6)`, () =>
   });
 });
 
+describe('Ready shows what Start would ride (item 9)', () => {
+  it(`shows the loaded workout; with nothing loaded, today's calendar workout marked not loaded yet; else nothing`, () => {
+    expect(readyPick('loaded', 'today')).toEqual({ pick: 'loaded', notLoaded: false });
+    expect(readyPick(undefined, 'today')).toEqual({ pick: 'today', notLoaded: true });
+    expect(readyPick(undefined, undefined)).toBeUndefined();
+    const f = watchFrame(input({ ready: { wk: { name: 'Sweet spot', mins: 65, shape: [], notLoaded: true } } }));
+    expect(f.rdy?.wk?.notLoaded).toBe(true);
+  });
+});
+
 describe('the watch app, as written', () => {
   const dir = join(process.cwd(), 'ios/App/Watch');
   const swift = readdirSync(dir).filter((f) => f.endsWith('.swift')).map((f) => readFileSync(join(dir, f), 'utf8')).join('\n');
@@ -106,5 +117,10 @@ describe('the watch app, as written', () => {
     const phoneSide = readFileSync(join(process.cwd(), 'ios/App/App/RideWatch.swift'), 'utf8');
     for (const c of ZONE_COLOURS.dark) expect(phoneSide).toContain(c);
     for (const n of [...POWER_ZONE_NAMES, ...HR_ZONE_NAMES]) expect(phoneSide).toContain(`"${n}"`);
+  });
+
+  it('steps the volume from the watch as the Di2 buttons do', () => {
+    const phoneSide = readFileSync(join(process.cwd(), 'ios/App/App/RideWatch.swift'), 'utf8');
+    expect(Number(/static let volumeStep: Float = ([\d.]+)/.exec(phoneSide)?.[1])).toBe(DI2_VOLUME_STEP);
   });
 });

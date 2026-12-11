@@ -2,8 +2,9 @@ import SwiftUI
 
 /*
  The watch's screens. Boards 12 to 15 (car behind with a turn close, Paused, Waiting for iPhone, wrist down) were
- approved by Todd on 10 Dec at 5:46 pm and are built to the boards. Boards 1 to 5 follow Fable's descriptions of them
- (10 Dec); board 6 (Remote) follows the brief, in the same structure, sizes and colors.
+ approved by Todd on 10 Dec at 5:46 pm and are built to the boards. Boards 1 to 8 are built to their own sources
+ (all approved by Todd), with two decisions of his that differ: End is offered only while paused, and on the music page
+ volume is two buttons on screen while the crown turns the pages.
  */
 
 struct RootView: View {
@@ -14,12 +15,13 @@ struct RootView: View {
 
     var body: some View {
         Group {
-            if !m.opened { OpeningView() }
+            if !m.opened { SplashView() }
             else if check.open { CheckView() }
             else if !m.riding { ReadyView() }
             else if m.confirmingEnd { ConfirmEndView() }
             else if m.fresh, let car = m.frame?.car { CarView(car: car) }
             else if m.showRemote && !dimmed { RemoteView() }
+            else if m.showMusic && !dimmed { MusicView() }
             else if m.state == "paused" { PausedView() }
             else if m.waiting { WaitingView() }
             else if dimmed { WristDownView() }
@@ -32,13 +34,63 @@ struct RootView: View {
     }
 }
 
-/// The plain quick opening: the wordmark on black.
-struct OpeningView: View {
+/// Board 8, the splash: the wordmark and COCKPIT inside a ring of the zone colors round the watch's edge, with the road
+/// line. The ring draws itself in (WatchConfig.ringDrawS), then Ready. A tap skips it; a ride on skips it altogether.
+struct SplashView: View {
+    @EnvironmentObject var m: RideModel
+    @State private var drawn: CGFloat = 0
+    static let ring: [Color] = [Color(hex: 0xe8edf2), Color(hex: 0x3ea6ff), Color(hex: 0x35d07f), Color(hex: 0xffb020), Color(hex: 0xff7a1a), Color(hex: 0xff4d6d), Color(hex: 0xff7a1a), Color(hex: 0xe8edf2)]
     var body: some View {
-        ZStack {
-            Color.black
-            Image("Logo").resizable().scaledToFit().padding(.horizontal, 24)
-        }.ignoresSafeArea()
+        GeometryReader { g in
+            let k = min(g.size.width / 396, g.size.height / 484)
+            ZStack {
+                Color.black
+                RoundedRectangle(cornerRadius: 94 * k, style: .continuous)
+                    .trim(from: 0, to: drawn)
+                    .stroke(AngularGradient(colors: Self.ring, center: .center, angle: .degrees(200 - 90)), style: StrokeStyle(lineWidth: 10 * k, lineCap: .round))
+                    .padding(4 * k)
+                RoundedRectangle(cornerRadius: 84 * k, style: .continuous)
+                    .strokeBorder(Ink.orange.opacity(0.35), lineWidth: 18 * k).blur(radius: 14 * k).padding(9 * k).opacity(Double(drawn))
+                RoadLine().stroke(Ink.button, style: StrokeStyle(lineWidth: 20 * k, lineCap: .round))
+                RoadLine().stroke(Ink.orange, style: StrokeStyle(lineWidth: 5 * k, lineCap: .round, dash: [26 * k, 18 * k]))
+                VStack(spacing: 10 * k) {
+                    Image("Logo").resizable().scaledToFit().frame(width: 280 * k)
+                    Text("COCKPIT").font(barlow(30, .bold, k)).tracking(12 * k).foregroundColor(Ink.orange)
+                    Text("Elevate your ride").font(barlow(23, .semibold, k)).foregroundColor(.white).padding(.top, 6 * k)
+                }
+                .padding(.bottom, 70 * k)
+            }
+        }
+        .ignoresSafeArea()
+        .contentShape(Rectangle())
+        .onTapGesture { m.opened = true }
+        .onAppear { withAnimation(.easeOut(duration: WatchConfig.ringDrawS)) { drawn = 1 } }
+    }
+}
+
+/// Board 8's road line, in the board's own coordinates (386 by 474), scaled to the screen.
+struct RoadLine: Shape {
+    func path(in r: CGRect) -> Path {
+        let sx = r.width / 386, sy = r.height / 474
+        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x * sx, y: y * sy) }
+        var path = Path()
+        path.move(to: p(-10, 420))
+        path.addCurve(to: p(200, 318), control1: p(90, 400), control2: p(120, 330))
+        path.addCurve(to: p(400, 190), control1: p(280, 306), control2: p(330, 270))
+        return path
+    }
+}
+
+/// The wordmark with COCKPIT beside it (boards 1, 6 and 7), from the real logo file.
+struct Wordmark: View {
+    @Environment(\.k) var k
+    var size: CGFloat = 30
+    var cockpit = true
+    var body: some View {
+        HStack(alignment: .center, spacing: 8 * k) {
+            Image("Logo").resizable().scaledToFit().frame(height: size * k)
+            if cockpit { Text("COCKPIT").font(barlow(17 * size / 30, .bold, k)).tracking(3 * k).foregroundColor(Ink.orange) }
+        }
     }
 }
 
@@ -67,18 +119,15 @@ struct RidePager: View {
     @State private var crownAt = 0.0
 
     var body: some View {
-        ZStack(alignment: .trailing) {
-            switch m.pageKind {
-            case .key: KeyNumbersPage()
-            case .workout: WorkoutPage()
-            case .turn: TurnPage()
-            }
-            if m.pages.count > 1 {
-                VStack(spacing: 5) {
-                    ForEach(0..<m.pages.count, id: \.self) { i in
-                        Circle().fill(i == m.pageIndex ? Color.white : Color.white.opacity(0.35)).frame(width: 5, height: 5)
-                    }
-                }.padding(.trailing, 4)
+        GeometryReader { g in
+            let k = min(g.size.width / 396, g.size.height / 484)
+            ZStack(alignment: .topTrailing) {
+                switch m.pageKind {
+                case .key: KeyNumbersPage()
+                case .workout: WorkoutPage()
+                case .turn: TurnPage()
+                }
+                if m.pages.count > 1 { PageDots(count: m.pages.count, at: m.pageIndex, k: k) }
             }
         }
         .focusable()
@@ -91,59 +140,89 @@ struct RidePager: View {
             let dx = g.translation.width, dy = g.translation.height
             if abs(dy) > abs(dx) { m.turn(dy < 0 ? 1 : -1) }
             else if dx > 40 { m.showRemote = true }
+            else if dx < -40 { m.showMusic = true }
         })
         .ignoresSafeArea()
+    }
+}
+
+/// The page dots at the right edge (board 2): the page shown a tall white bar, the others small and grey.
+struct PageDots: View {
+    var count: Int
+    var at: Int
+    var k: CGFloat
+    var body: some View {
+        VStack(spacing: 5 * k) {
+            ForEach(0..<count, id: \.self) { i in
+                Capsule().fill(i == at ? Color.white : Color(hex: 0x5b6b85)).frame(width: 7 * k, height: (i == at ? 16 : 7) * k)
+            }
+        }
+        .padding(.top, 150 * k).padding(.trailing, 9 * k)
     }
 }
 
 // MARK: - Board 1: Ready
 
 struct ReadyView: View {
-    var body: some View { Board(edge: Ink.rim) { Inner() } }
+    var body: some View { Board(edge: .black) { Inner() } }
     private struct Inner: View {
         @EnvironmentObject var m: RideModel
         @Environment(\.k) var k
         var body: some View {
             let r = m.frame?.rdy
-            Image("Logo").resizable().scaledToFit().frame(width: 170 * k)
-            Caption(text: (m.frame?.prof ?? "Ride").uppercased(), color: Ink.soft)
-            if let w = r?.wk {
-                Text(w.name).font(barlow(26, .bold, k)).lineLimit(1).minimumScaleFactor(0.7)
-                WorkoutShape(shape: w.shape).frame(height: 44 * k)
-                Text("\(Int(w.mins)) min").font(barlow(18, .semibold, k)).foregroundColor(Ink.soft)
-            } else {
-                Text("Free ride").font(barlow(26, .bold, k))
+            Wordmark(size: 30)
+            Caption(text: "\((m.frame?.prof ?? "Ride").uppercased()) PROFILE", color: Ink.soft)
+            VStack(alignment: .leading, spacing: 8 * k) {
+                if let w = r?.wk {
+                    Caption(text: w.notLoaded == true ? "TODAY · NOT LOADED YET" : "TODAY", color: Ink.soft)
+                    Text(w.name).font(barlow(32, .bold, k)).lineLimit(1).minimumScaleFactor(0.6)
+                    WorkoutShape(shape: w.shape).frame(height: 62 * k)
+                    Text(Self.line(w.mins, r?.rt, m.imperial, notLoaded: w.notLoaded == true)).font(barlow(22, .medium, k)).foregroundColor(Ink.soft).lineLimit(1).minimumScaleFactor(0.6)
+                } else {
+                    Caption(text: "TODAY", color: Ink.soft)
+                    Text("Free ride").font(barlow(32, .bold, k))
+                    if let rt = r?.rt { Text("With route, \(Words.ridden(rt.m, m.imperial))").font(barlow(22, .medium, k)).foregroundColor(Ink.soft) }
+                }
             }
-            if let rt = r?.rt {
-                Text("Route · \(rt.name) · \(Words.ridden(rt.m, m.imperial))").font(barlow(18, .semibold, k)).foregroundColor(Ink.soft).lineLimit(1).minimumScaleFactor(0.7)
-            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 14 * k).padding(.horizontal, 16 * k)
+            .background(RoundedRectangle(cornerRadius: 22 * k).fill(Color(hex: 0x14213a)))
             if let n = m.note {
                 Text(n).font(barlow(17, .medium, k)).foregroundColor(Ink.amber).multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.7)
             }
             Spacer(minLength: 0)
-            Pill(title: "START", fill: Ink.orange, ink: Ink.ink, height: 72, size: 30, primary: true) { m.start(from: "START on screen (a touch, or double tap)") }
-            HStack(spacing: 8 * k) {
-                Circle().fill(m.phoneReachable ? Ink.good : Ink.grey).frame(width: 10 * k, height: 10 * k)
-                Text(m.phoneReachable ? "With iPhone" : "iPhone not reached").font(barlow(19, .semibold, k)).foregroundColor(Ink.soft)
-            }
+            Pill(title: "START", fill: Ink.orange, ink: Ink.ink, height: 84, size: 38, primary: true) { m.start(from: "START on screen (a touch, or double tap)") }
+            // The mode, in words.
+            Text(m.phoneReachable ? "With iPhone" : "iPhone not reached").font(barlow(17, .semibold, k)).foregroundColor(m.phoneReachable ? Ink.soft : Ink.amber)
+        }
+        /// "1 h 05 · with route, 31 mi" (board 1); a calendar workout not loaded says Start rides free.
+        static func line(_ mins: Double, _ rt: Frame.Ready.R?, _ imperial: Bool, notLoaded: Bool) -> String {
+            let h = Int(mins) / 60, mm = Int(mins) % 60
+            var t = h > 0 ? "\(h) h \(String(format: "%02d", mm))" : "\(mm) min"
+            if let rt = rt { t += " · with route, \(Words.ridden(rt.m, imperial))" }
+            if notLoaded { t += " · load it on your iPhone" }
+            return t
         }
     }
 }
 
-/// A workout's shape: bars as wide as each part's time and as tall as its effort.
+/// A workout's shape (board 1): a bar for each part, as wide as its time and as tall as its effort, in the zone colors.
 struct WorkoutShape: View {
     var shape: [[Double]]
     var body: some View {
         GeometryReader { g in
-            let top = max(1.2, shape.map { $0.count > 1 ? $0[1] : 0 }.max() ?? 1)
-            HStack(alignment: .bottom, spacing: 1) {
+            let top = max(1.1, shape.map { $0.count > 1 ? $0[1] : 0 }.max() ?? 1)
+            HStack(alignment: .bottom, spacing: 3) {
                 ForEach(Array(shape.enumerated()), id: \.offset) { _, bar in
                     let level = bar.count > 1 ? bar[1] : 0
-                    Rectangle().fill(level >= 1.05 ? Ink.bad : level >= 0.9 ? Color(hex: 0xFF9636) : level >= 0.75 ? Color(hex: 0xFFC53D) : level >= 0.55 ? Ink.good : Color(hex: 0x3B8FFF))
-                        .frame(width: max(1, g.size.width * (bar.first ?? 0) - 1), height: max(2, g.size.height * level / top))
+                    RoundedRectangle(cornerRadius: 3).fill(Self.color(level))
+                        .frame(width: max(2, (g.size.width - CGFloat(shape.count) * 3) * (bar.first ?? 0)), height: max(4, g.size.height * level / top))
                 }
             }
         }
+    }
+    static func color(_ level: Double) -> Color {
+        level >= 1.2 ? Color(hex: 0xff4d6d) : level >= 1.05 ? Ink.orange : level >= 0.9 ? Color(hex: 0xffb020) : level >= 0.76 ? Color(hex: 0x35d07f) : level >= 0.56 ? Color(hex: 0x3ea6ff) : Color(hex: 0xe8edf2)
     }
 }
 
@@ -168,13 +247,13 @@ struct KeyNumbers: View {
         if m.practice && !waiting { Caption(text: "PRACTICE", color: Ink.amber) }
         // The large number: power; with no power meter, heart rate; with neither, speed. Never empty.
         if pw.value != nil {
-            Caption(text: "POWER · 3 S", color: waiting ? Ink.grey : .white)
-            BigNumber(text: Words.whole(pw.value), unit: "W", size: 132, unitSize: 26, color: shade(pw.live))
+            Caption(text: "POWER · 3 S", color: waiting ? Ink.grey : Ink.soft)
+            BigNumber(text: Words.whole(pw.value), unit: "W", size: 132, unitSize: 30, color: shade(pw.live), unitColor: Ink.soft)
         } else if hr.value != nil {
-            Caption(text: "HEART RATE", color: waiting ? Ink.grey : .white)
-            BigNumber(text: Words.whole(hr.value), unit: "bpm", size: 132, unitSize: 26, color: shade(hr.live))
+            Caption(text: "HEART RATE", color: waiting ? Ink.grey : Ink.soft)
+            BigNumber(text: Words.whole(hr.value), unit: "bpm", size: 132, unitSize: 30, color: shade(hr.live), unitColor: Ink.soft)
         } else {
-            Caption(text: speedCap, color: waiting ? Ink.grey : .white)
+            Caption(text: speedCap, color: waiting ? Ink.grey : Ink.soft)
             BigNumber(text: Words.speed(sp.value, m.imperial), unit: "", size: 132, color: shade(sp.live))
         }
         if let z = m.frame?.z, !waiting { ZonePill(z: z) }
@@ -194,7 +273,7 @@ struct KeyNumbers: View {
             .frame(maxWidth: .infinity).padding(.vertical, 10 * k).padding(.horizontal, 12 * k)
             .overlay(RoundedRectangle(cornerRadius: 26 * k).strokeBorder(Ink.amber, lineWidth: 3 * k))
         } else {
-            HStack(spacing: 8 * k) {
+            HStack(spacing: 10 * k) {
                 Pill(title: "LAP", fill: Ink.button, ink: .white, height: 62, size: 26) { m.lap() }
                 Pill(title: "PAUSE", fill: Ink.button, ink: .white, height: 62, size: 26, primary: true) { m.pause(from: "PAUSE on screen (a touch, or double tap)") }
             }
@@ -208,9 +287,9 @@ struct ZonePill: View {
     var z: Frame.Zone
     var body: some View {
         Text("ZONE \(z.n) · \(z.name.uppercased())").font(barlow(21, .bold, k)).tracking(1 * k)
-            .foregroundColor(Ink.ink)
+            .foregroundColor(Color(hex: 0x06210f))
             .padding(.vertical, 4 * k).padding(.horizontal, 16 * k)
-            .background(Capsule().fill(Color(css: z.col) ?? Ink.soft))
+            .background(RoundedRectangle(cornerRadius: 16 * k).fill(Color(css: z.col) ?? Ink.soft))
     }
 }
 
@@ -228,8 +307,8 @@ struct Grid2: View {
     private func cell(_ c: (String, String, Bool)) -> some View {
         let ink = c.2 && !waiting ? Color.white : Ink.grey
         return VStack(spacing: 0) {
-            Caption(text: c.0, color: waiting ? Ink.grey : .white)
-            Text(c.1).font(barlow(48, .bold, k)).foregroundColor(ink).lineLimit(1).minimumScaleFactor(0.6)
+            Caption(text: c.0, color: waiting ? Ink.grey : Ink.soft)
+            Text(c.1).font(barlow(52, .bold, k)).foregroundColor(ink).lineLimit(1).minimumScaleFactor(0.6)
         }
     }
 }
@@ -259,20 +338,34 @@ struct WorkoutPage: View {
                 let reading = w.unit == "bpm" ? m.heartRate : m.power
                 let share = (w.dur ?? 0) > 0 ? max(0, min(1, w.left / w.dur!)) : 0
                 let ring = old ? Ink.grey : standingColor(w.standing)
-                Caption(text: w.step.uppercased(), color: old ? Ink.grey : .white)
+                let of = w.i.map { i in w.n.map { " · \(i + 1) OF \($0)" } ?? "" } ?? ""
+                Caption(text: w.step.uppercased() + of, color: old ? Ink.grey : Ink.soft)
                 ZStack {
-                    Circle().stroke(Color.white.opacity(0.15), lineWidth: 16 * k)
+                    Circle().stroke(Ink.button, lineWidth: 16 * k)
                     Circle().trim(from: 0, to: share).stroke(ring, style: StrokeStyle(lineWidth: 16 * k, lineCap: .round)).rotationEffect(.degrees(-90))
                     VStack(spacing: 0) {
-                        BigNumber(text: Words.whole(reading.value), unit: w.unit, size: 84, unitSize: 22, color: old ? .white : standingColor(w.standing))
-                        Text(w.high > 0 ? "\(Int(w.low))–\(Int(w.high)) \(w.unit)" : "Ride by feel").font(barlow(22, .semibold, k)).foregroundColor(old ? Ink.grey : Ink.soft)
-                        Text(w.done ? "DONE" : w.held ? "WAITING" : Words.clock(w.left)).font(barlow(34, .bold, k)).foregroundColor(old ? Ink.grey : .white)
+                        Text(w.done ? "DONE" : w.held ? "WAIT" : Words.clock(w.left)).font(barlow(76, .bold, k)).foregroundColor(old ? Ink.grey : .white).lineLimit(1).minimumScaleFactor(0.5)
+                        Text(w.held ? "PRESS LAP TO START" : "LEFT IN STEP").font(barlow(20, .semibold, k)).foregroundColor(Ink.soft)
                     }
                 }
-                .frame(width: 270 * k, height: 270 * k)
+                .frame(width: 196 * k, height: 196 * k).padding(15 * k)
+                HStack(alignment: .firstTextBaseline, spacing: 10 * k) {
+                    Text(Words.whole(reading.value)).font(barlow(60, .bold, k)).foregroundColor(old ? .white : standingColor(w.standing))
+                    Text(w.high > 0 ? "\(w.unit) · target \(Int(w.low))–\(Int(w.high))" : "\(w.unit) · ride by feel").font(barlow(24, .semibold, k)).foregroundColor(Ink.soft)
+                }
+                // The color also said in a word, for every rider.
+                if let st = w.standing, !old { Text(st == "on" ? "ON TARGET" : st == "edge" ? "NEAR THE EDGE" : "OFF TARGET").font(barlow(17, .bold, k)).tracking(1.5 * k).foregroundColor(standingColor(st)) }
                 Spacer(minLength: 0)
                 if let n = w.next, !w.done {
-                    Text("NEXT · \(n)").font(barlow(20, .semibold, k)).foregroundColor(old ? Ink.grey : Ink.soft).lineLimit(1).minimumScaleFactor(0.7)
+                    let parts = n.components(separatedBy: " · ")
+                    HStack {
+                        Text("NEXT").foregroundColor(Ink.soft)
+                        Spacer()
+                        Text(parts.joined(separator: " · ")).lineLimit(1).minimumScaleFactor(0.6)
+                    }
+                    .font(barlow(24, .semibold, k)).foregroundColor(old ? Ink.grey : .white)
+                    .padding(.vertical, 10 * k).padding(.horizontal, 18 * k)
+                    .background(RoundedRectangle(cornerRadius: 22 * k).fill(Color(hex: 0x14213a)))
                 }
             }
         }
@@ -298,18 +391,21 @@ struct TurnPage: View {
             } else if let t = m.frame?.tn {
                 let from = max(t.inM, t.id.flatMap { m.turnFrom[$0] } ?? t.inM)
                 let done = from > 0 ? max(0, min(1, 1 - t.inM / from)) : 0
-                Caption(text: "NEXT TURN", color: old ? Ink.grey : .white)
-                TurnArrow(kind: t.kind, color: old ? Ink.grey : Ink.orange).frame(width: 130 * k)
+                Caption(text: "NEXT TURN", color: old ? Ink.grey : Ink.soft)
+                TurnArrow(kind: t.kind, color: old ? Ink.grey : Ink.orange).frame(width: 150 * k)
                 let parts = Words.toTurn(t.inM, m.imperial).split(separator: " ")
-                BigNumber(text: String(parts.first ?? ""), unit: parts.count > 1 ? String(parts[1]) : "", size: 96, unitSize: 30, color: old ? Ink.grey : .white)
-                Text(t.words.capitalizingFirst).font(barlow(26, .semibold, k)).lineLimit(1).minimumScaleFactor(0.6).foregroundColor(old ? Ink.grey : .white)
+                HStack(alignment: .firstTextBaseline, spacing: 10 * k) {
+                    Text(String(parts.first ?? "")).font(barlow(104, .bold, k)).lineLimit(1).minimumScaleFactor(0.5)
+                    if parts.count > 1 { Text(String(parts[1])).font(barlow(34, .semibold, k)).foregroundColor(Ink.soft) }
+                }.foregroundColor(old ? Ink.grey : .white)
+                Text(t.words.capitalizingFirst).font(barlow(32, .bold, k)).lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.6).foregroundColor(old ? Ink.grey : .white)
+                Spacer(minLength: 0)
                 GeometryReader { g in
                     ZStack(alignment: .leading) {
-                        Capsule().fill(Color.white.opacity(0.18))
+                        Capsule().fill(Ink.button)
                         Capsule().fill(old ? Ink.grey : Ink.orange).frame(width: g.size.width * done)
                     }
-                }.frame(height: 6 * k)
-                Spacer(minLength: 0)
+                }.frame(height: 10 * k)
                 if let left = m.frame?.rl {
                     Text("\(Words.ridden(left, m.imperial)) left\(m.frame?.eta.map { " · arrive \(Words.minutesOfDay($0))" } ?? "")").font(barlow(22, .semibold, k)).foregroundColor(Ink.soft)
                 }
@@ -352,16 +448,17 @@ struct CarView: View {
                 .frame(maxWidth: .infinity)
                 .background(RoundedRectangle(cornerRadius: 26 * k).fill(Ink.ink))
             }
-            Text("CAR BEHIND").font(barlow(26, .bold, k)).tracking(3 * k).padding(.top, band ? 4 * k : 18 * k)
+            Text("CAR BEHIND").font(barlow(band ? 26 : 30, .bold, k)).tracking(3 * k).padding(.top, band ? 4 * k : 10 * k)
             // Smaller when the band takes room (board 12) than alone (board 5).
-            BigNumber(text: car.eta.map { String(max(1, Int($0.rounded()))) } ?? "–", unit: "sec", size: band ? 132 : 170, unitSize: 40, color: Ink.ink)
+            BigNumber(text: car.eta.map { String(max(1, Int($0.rounded()))) } ?? "–", unit: "sec", size: band ? 132 : 170, unitSize: band ? 40 : 44, color: Ink.ink)
             HStack(spacing: 6 * k) {
                 ForEach(0..<8, id: \.self) { i in
-                    Capsule().fill(i < car.lit ? Ink.ink : Ink.ink.opacity(0.25)).frame(height: 14 * k)
+                    Capsule().fill(i < car.lit ? Ink.ink : Ink.ink.opacity(0.25)).frame(height: (band ? 14 : 16) * k)
                 }
-            }.padding(.top, 6 * k)
+            }.padding(.top, (band ? 6 : 8) * k)
             Spacer(minLength: 0)
-            if car.n > 1 { Text("\(car.n - 1) more behind it").font(barlow(24, .bold, k)) }
+            if car.n > 1 { Text("\(car.n - 1) more behind it").font(barlow(band ? 24 : 26, .bold, k)) }
+            if !band { Text("Wrist tap for each car").font(barlow(21, .semibold, k)) }
         }
     }
 }
@@ -371,36 +468,155 @@ struct CarView: View {
 struct RemoteView: View {
     @EnvironmentObject var m: RideModel
     var body: some View {
-        Board(edge: Ink.rim) { Inner() }
+        Board(edge: .black) { Inner() }
             .gesture(DragGesture(minimumDistance: 24).onEnded { g in if g.translation.width < -40 { m.showRemote = false } })
-            // Press and hold the Remote: the button check.
-            .onLongPressGesture(minimumDuration: 1.2) { RideModel.shared.check.openCheck() }
     }
     private struct Inner: View {
         @EnvironmentObject var m: RideModel
         @Environment(\.k) var k
         var body: some View {
             let paused = m.state == "paused"
-            Text("REMOTE").font(barlow(26, .bold, k)).tracking(3 * k).foregroundColor(Ink.soft)
-            HStack(spacing: 8 * k) {
-                Pill(title: paused ? "RESUME" : "PAUSE", fill: Ink.orange, ink: Ink.ink, height: 70, size: 26, primary: true) {
-                    m.pauseOrResume(from: "\(paused ? "RESUME" : "PAUSE") on the Remote (a touch, or double tap)")
-                }
-                Pill(title: "LAP", fill: Ink.button, ink: .white, height: 70, size: 26) { m.lap() }
+            // Press and hold the top line: the button check.
+            HStack(alignment: .center, spacing: 10 * k) {
+                Wordmark(size: 24, cockpit: false)
+                Text(Words.clock(m.rideTime)).font(barlow(22, .semibold, k)).foregroundColor(Ink.soft)
             }
-            if let lt = m.frame?.lt {
-                Pill(title: "LIGHTS · \((lt.set ?? "next set").uppercased())", fill: Ink.button, ink: .white, height: 58, size: 22) { m.lights() }
-            }
-            // The phone's ride pages, one back and one on.
-            HStack(spacing: 8 * k) {
-                Pill(title: "‹ PAGE", fill: Ink.button, ink: .white, height: 58, size: 22) { m.phonePage(-1) }
-                Pill(title: "PAGE ›", fill: Ink.button, ink: .white, height: 58, size: 22) { m.phonePage(1) }
+            .contentShape(Rectangle())
+            .onLongPressGesture(minimumDuration: 1.2) { RideModel.shared.check.openCheck() }
+            let cols = [GridItem(.flexible(), spacing: 10 * k), GridItem(.flexible(), spacing: 10 * k)]
+            LazyVGrid(columns: cols, spacing: 10 * k) {
+                Tile(title: paused ? "RESUME" : "PAUSE", sub: "ride", fill: Ink.button, primary: true) { m.pauseOrResume(from: "\(paused ? "RESUME" : "PAUSE") on the Remote (a touch, or double tap)") }
+                Tile(title: "LAP", sub: "lap \((m.frame?.lap ?? 0) + 1)", fill: Ink.button, dim: paused) { m.lap() }
+                if let lt = m.frame?.lt { Tile(title: "LIGHTS", sub: lt.set.map { "\($0) set" } ?? "next set", fill: Ink.button) { m.lights() } }
+                // End: offered only while paused (Todd's rule); held to end.
+                HoldTile(title: "END", sub: paused ? "hold to end" : "pause first", enabled: paused) { m.end() }
             }
             Spacer(minLength: 0)
-            if paused {
-                Pill(title: "END RIDE", fill: Ink.button, ink: .white, height: 58, size: 22) { m.confirmingEnd = true }
+            HStack(spacing: 10 * k) {
+                Pill(title: "‹", fill: Ink.button, ink: .white, height: 58, size: 30) { m.phonePage(-1) }.frame(width: 84 * k)
+                Text("PHONE PAGE").font(barlow(21, .semibold, k)).foregroundColor(Ink.soft).frame(maxWidth: .infinity)
+                Pill(title: "›", fill: Ink.button, ink: .white, height: 58, size: 30) { m.phonePage(1) }.frame(width: 84 * k)
             }
         }
+    }
+}
+
+/// One of the Remote's four tiles (board 6).
+struct Tile: View {
+    @Environment(\.k) var k
+    var title: String
+    var sub: String
+    var fill: Color
+    var dim = false
+    var primary = false
+    var action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 2 * k) {
+                Text(title).font(barlow(32, .bold, k)).tracking(1 * k).lineLimit(1).minimumScaleFactor(0.6)
+                Text(sub).font(barlow(19, .semibold, k)).lineLimit(1).minimumScaleFactor(0.6)
+            }
+            .foregroundColor(dim ? Ink.grey : .white)
+            .frame(maxWidth: .infinity).frame(height: 126 * k)
+            .background(RoundedRectangle(cornerRadius: 28 * k).fill(fill))
+        }
+        .buttonStyle(.plain)
+        .modifier(PrimaryAction(on: primary))
+    }
+}
+
+/// The Remote's END tile: pressed and held to end, and only while paused.
+struct HoldTile: View {
+    @Environment(\.k) var k
+    var title: String
+    var sub: String
+    var enabled: Bool
+    var action: () -> Void
+    var body: some View {
+        VStack(spacing: 2 * k) {
+            Text(title).font(barlow(32, .bold, k)).tracking(1 * k)
+            Text(sub).font(barlow(19, .semibold, k))
+        }
+        .foregroundColor(enabled ? .white : Ink.grey)
+        .frame(maxWidth: .infinity).frame(height: 126 * k)
+        .background(RoundedRectangle(cornerRadius: 28 * k).fill(enabled ? Color(hex: 0x7a1d2b) : Color(hex: 0x2a1a1e)))
+        .onLongPressGesture(minimumDuration: 1.5) { if enabled { action() } }
+    }
+}
+
+// MARK: - Board 7: Music, to the far side of the ride pages from the Remote
+
+/// The music Cockpit plays on the phone, as on Cockpit's own music page. Todd's decision (10 Dec): the crown still turns
+/// the pages here, and volume is two buttons on screen.
+struct MusicView: View {
+    @EnvironmentObject var m: RideModel
+    @State private var crown = 0.0
+    var body: some View {
+        Board(edge: .black) { Inner() }
+            .gesture(DragGesture(minimumDistance: 24).onEnded { g in if g.translation.width > 40 { m.showMusic = false } })
+            .focusable()
+            .digitalCrownRotation($crown, from: -100_000, through: 100_000, by: 1, sensitivity: .low, isContinuous: true, isHapticFeedbackEnabled: true)
+            .onChange(of: crown) { old, v in
+                // The crown turns the pages: from Music it goes back into the ride pages' circle.
+                if Int(v) != Int(old) { m.showMusic = false; m.turn(v > old ? 1 : -1) }
+            }
+    }
+    private struct Inner: View {
+        @EnvironmentObject var m: RideModel
+        @Environment(\.k) var k
+        var body: some View {
+            let mu = m.music
+            HStack(alignment: .center, spacing: 10 * k) {
+                Wordmark(size: 24, cockpit: false)
+                Caption(text: "MUSIC", color: Ink.soft)
+            }
+            ZStack {
+                RoundedRectangle(cornerRadius: 20 * k).fill(Color(hex: 0x14213a))
+                Image(systemName: "music.note").font(.system(size: 44 * k, weight: .semibold)).foregroundColor(Ink.orange)
+            }.frame(width: 92 * k, height: 92 * k)
+            if mu?.ok == false {
+                Text("Allow Cockpit on your iPhone to use Apple Music").font(barlow(22, .semibold, k)).multilineTextAlignment(.center).foregroundColor(Ink.soft)
+            } else {
+                Text(mu?.t ?? "Nothing playing").font(barlow(34, .bold, k)).lineLimit(1).minimumScaleFactor(0.6)
+                Text(mu?.a ?? " ").font(barlow(24, .medium, k)).foregroundColor(Ink.soft).lineLimit(1).minimumScaleFactor(0.6)
+            }
+            HStack(spacing: 12 * k) {
+                Round(icon: "backward.end.fill", size: 66, fill: Ink.button, ink: .white, label: "Previous track") { m.musicButton("prev") }
+                Round(icon: mu?.p == true ? "pause.fill" : "play.fill", size: 84, fill: Ink.orange, ink: Ink.ink, label: mu?.p == true ? "Pause music" : "Play music") { m.musicButton("toggle") }
+                Round(icon: "forward.end.fill", size: 66, fill: Ink.button, ink: .white, label: "Next track") { m.musicButton("next") }
+            }.padding(.top, 6 * k)
+            Spacer(minLength: 0)
+            // Volume: two buttons on screen (Todd, 10 Dec), with the level between them.
+            HStack(spacing: 10 * k) {
+                Round(icon: "speaker.minus.fill", size: 58, fill: Ink.button, ink: .white, label: "Volume down") { m.musicButton("down") }
+                GeometryReader { g in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Ink.button)
+                        Capsule().fill(Color.white).frame(width: g.size.width * CGFloat(max(0, min(1, mu?.v ?? 0))))
+                    }
+                }.frame(height: 10 * k)
+                Round(icon: "speaker.plus.fill", size: 58, fill: Ink.button, ink: .white, label: "Volume up") { m.musicButton("up") }
+            }
+        }
+    }
+}
+
+/// A round button with a symbol (board 7).
+struct Round: View {
+    @Environment(\.k) var k
+    var icon: String
+    var size: CGFloat
+    var fill: Color
+    var ink: Color
+    var label: String
+    var action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: icon).font(.system(size: size * 0.42 * k, weight: .bold)).foregroundColor(ink)
+                .frame(width: size * k, height: size * k).background(Circle().fill(fill))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
     }
 }
 

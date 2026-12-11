@@ -74,8 +74,10 @@ final class RideWatch: NSObject, WCSessionDelegate {
 
     func send(_ call: CAPPluginCall) {
         guard let frame = call.getString("frame") else { call.resolve(); return }
-        DispatchQueue.main.async { self.fromPages(frame) }
-        if watchApp { deliver(frame) }
+        DispatchQueue.main.async {
+            self.fromPages(frame)
+            if self.watchApp { self.deliver(self.withMusic(frame)) }
+        }
         call.resolve()
     }
 
@@ -91,6 +93,17 @@ final class RideWatch: NSObject, WCSessionDelegate {
             call.resolve(["opened": ok, "why": error?.localizedDescription ?? ""])
         }
     }
+
+    /// The music playing on the phone goes in every frame (board 7), from here, so it is current with the phone locked.
+    private func withMusic(_ frame: String) -> String {
+        guard let data = frame.data(using: .utf8), var f = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return frame }
+        f["mu"] = RideMusic.shared.snapshot()
+        guard let out = try? JSONSerialization.data(withJSONObject: f), let text = String(data: out, encoding: .utf8) else { return frame }
+        return text
+    }
+
+    /// The volume buttons' step, as for the Di2 buttons (src/sources/di2.ts, DI2_VOLUME_STEP).
+    static let volumeStep: Float = 0.1
 
     private func deliver(_ frame: String) {
         let s = WCSession.default
@@ -109,6 +122,12 @@ final class RideWatch: NSObject, WCSessionDelegate {
         let now = RideQueue.nowMs()
         if let c = m["c"] as? String {
             if c == "ping" { return ["ok": queue != nil, "awake": pagesAwake] }
+            // Music: done at once here, as on Cockpit's own music page; not part of the ride's record.
+            if c.hasPrefix("music:") {
+                let what = String(c.dropFirst(6))
+                DispatchQueue.main.async { RideMusic.shared.fromWatch(what, volumeStep: Self.volumeStep); self.musicChanged() }
+                return ["ok": true]
+            }
             let id = (m["id"] as? String) ?? UUID().uuidString
             let e: [String: Any] = ["t": now, "k": "cmd", "c": c, "id": id]
             lock.lock()
@@ -187,6 +206,16 @@ final class RideWatch: NSObject, WCSessionDelegate {
         if !pagesAwake { second() }
     }
 
+    /// After a music button, the watch hears the new track and volume at once rather than at the next frame.
+    private func musicChanged() {
+        guard watchApp else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+            guard let data = try? JSONSerialization.data(withJSONObject: ["mu": RideMusic.shared.snapshot()]), let text = String(data: data, encoding: .utf8) else { return }
+            let s = WCSession.default
+            if s.isReachable { s.sendMessage(["m": text], replyHandler: nil, errorHandler: nil) }
+        }
+    }
+
     /// Once a second: while the pages sleep and a ride is on, the frame is made here.
     private func second() {
         guard watchApp, !pagesAwake, queue != nil else { return }
@@ -205,6 +234,7 @@ final class RideWatch: NSObject, WCSessionDelegate {
         f["cad"] = cadence.flatMap { now.timeIntervalSince($0.at) < 4 ? $0.v.rounded() : nil }
         f["z"] = zone(pw: pw, hr: f["hr"] as? Double, zt: f["zt"] as? [String: Any])
         f["car"] = cars(now.timeIntervalSince1970 * 1000)
+        f["mu"] = RideMusic.shared.snapshot()
         guard let data = try? JSONSerialization.data(withJSONObject: f), let text = String(data: data, encoding: .utf8) else { return }
         deliver(text)
     }

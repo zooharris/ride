@@ -91,11 +91,12 @@ struct BigNumber: View {
     var unitSize: CGFloat = 30
     var weight: Weight = .bold
     var color: Color = .white
+    var unitColor: Color?
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8 * k) {
-            Text(text).font(barlow(size, weight, k)).lineLimit(1).minimumScaleFactor(0.5)
-            if !unit.isEmpty { Text(unit).font(barlow(unitSize, .semibold, k)) }
-        }.foregroundColor(color)
+            Text(text).font(barlow(size, weight, k)).lineLimit(1).minimumScaleFactor(0.5).foregroundColor(color)
+            if !unit.isEmpty { Text(unit).font(barlow(unitSize, .semibold, k)).foregroundColor(unitColor ?? color) }
+        }
     }
 }
 

@@ -31,8 +31,10 @@ enum WatchConfig {
     static let frameVersion = 1
     /// The watch's own heart rate and speed count as live for this long (seconds).
     static let ownFreshS: Double = 10
-    /// How long the plain opening shows (seconds).
-    static let openingS: Double = 0.8
+    /// The splash (board 8): the ring draws itself in this long, and Ready follows at this time (seconds). Skipped
+    /// whenever a ride is on, so it never delays a rider opening the app mid-ride.
+    static let ringDrawS: Double = 0.7
+    static let openingS: Double = 0.9
     /// A second request within this long of the first (seconds) is the same press arriving twice.
     static let sameRequestS: Double = 1.5
     /// A turn this close (metres) counts as reached, for its second tap.
@@ -69,21 +71,23 @@ struct Frame: Decodable, Equatable {
     var eta: Double?
     var lt: Lights?
     var nat: Bool?
+    var mu: Music?
 
     struct Zone: Decodable, Equatable { var by: String; var n: Int; var name: String; var col: String }
     struct Workout: Decodable, Equatable {
-        var i: Int?; var dur: Double?
+        var i: Int?; var n: Int?; var dur: Double?
         var name: String; var step: String; var low: Double; var high: Double; var unit: String
         var left: Double; var totalLeft: Double; var standing: String?; var next: String?; var held: Bool; var done: Bool
     }
     struct Turn: Decodable, Equatable { var id: Int?; var kind: String; var inM: Double; var road: String?; var words: String; var near: Bool }
     struct Car: Decodable, Equatable { var eta: Double?; var n: Int; var lit: Int }
     struct Ready: Decodable, Equatable {
-        struct W: Decodable, Equatable { var name: String; var mins: Double; var shape: [[Double]] }
+        struct W: Decodable, Equatable { var name: String; var mins: Double; var shape: [[Double]]; var notLoaded: Bool? }
         struct R: Decodable, Equatable { var name: String; var m: Double }
         var wk: W?; var rt: R?
     }
     struct Lights: Decodable, Equatable { var set: String? }
+    struct Music: Decodable, Equatable { var t: String?; var a: String?; var p: Bool; var v: Double; var ok: Bool }
 
     static func read(_ text: String) -> Frame? {
         guard let data = text.data(using: .utf8), let f = try? JSONDecoder().decode(Frame.self, from: data) else { return nil }
@@ -108,6 +112,9 @@ final class RideModel: ObservableObject {
     @Published var confirmingEnd = false
     @Published var page = 0
     @Published var showRemote = false
+    /// The music page, to the far side of the ride pages from the Remote (board 7).
+    @Published var showMusic = false
+    @Published private(set) var music: Frame.Music?
     @Published var note: String?
     @Published var opened = false
     @Published var wristDown = false
@@ -137,6 +144,7 @@ final class RideModel: ObservableObject {
     init() {
         link.onFrame = { [weak self] f in Task { @MainActor in self?.take(f) } }
         link.onReach = { [weak self] r in Task { @MainActor in self?.phoneReachable = r } }
+        link.onMusic = { [weak self] mu in Task { @MainActor in self?.music = mu } }
         workout.onHeart = { [weak self] bpm in Task { @MainActor in self?.heart(bpm) } }
         workout.onFix = { [weak self] l in Task { @MainActor in self?.fix(l) } }
         workout.onRequest = { [weak self] what in Task { @MainActor in self?.systemRequest(what) } }
@@ -201,6 +209,7 @@ final class RideModel: ObservableObject {
     func start(from source: String) {
         check.request(source, what: "start", model: self)
         guard !riding else { return }
+        opened = true
         guard phoneReachable else {
             note = "Open Cockpit on your iPhone, then press Start. Riding with the watch alone comes in a later version."
             return
@@ -258,6 +267,8 @@ final class RideModel: ObservableObject {
     func lap() { if state == "recording" { link.command("lap", queueIfAway: true) { _ in } } }
     func phonePage(_ by: Int) { if riding { link.command(by > 0 ? "next" : "prev", queueIfAway: false) { _ in } } }
     func lights() { link.command("lights", queueIfAway: false) { _ in } }
+    /// The music page's buttons: play or pause, next, previous, volume down and up. The phone does them at once.
+    func musicButton(_ what: String) { link.command("music:\(what)", queueIfAway: false) { _ in } }
 
     /// The Action button's first press (Settings, Action Button, Workout, Cockpit).
     func actionStart() {
@@ -287,6 +298,7 @@ final class RideModel: ObservableObject {
 
     /// Cockpit on the iPhone started a ride and opened this app for it.
     func openedByPhone() {
+        opened = true
         mode = .withIPhone
         if ownState == "idle" { ownState = "recording"; ownStartedAt = Date() }
         workout.start()
@@ -299,6 +311,9 @@ final class RideModel: ObservableObject {
         let wasIdle = !riding
         let before = frame
         frame = f; frameAt = Date(); now = Date()
+        if let mu = f.mu { music = mu }
+        // A ride on: no splash.
+        if f.st != "idle" { opened = true }
         ownDistSince = 0
         if f.st != "idle" { ownState = f.st }
         check.sawFrame()
@@ -337,7 +352,7 @@ final class RideModel: ObservableObject {
     private func tap(_ t: Tap) { Haptics.play(t) }
 
     private func finish() {
-        ownState = "idle"; ownStartedAt = nil; mode = nil; ownDistSince = 0; page = 0; showRemote = false
+        ownState = "idle"; ownStartedAt = nil; mode = nil; ownDistSince = 0; page = 0; showRemote = false; showMusic = false
         confirmingEnd = false; turnFrom = [:]; turnTapped = [:]; shownState = "idle"
         workout.end()
     }

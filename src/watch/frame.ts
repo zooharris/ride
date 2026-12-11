@@ -13,6 +13,7 @@ import type { Cue } from '../engine/route';
 import type { Live } from '../engine/recorder';
 import type { WorkoutNow } from '../engine/workoutRun';
 import { fuseShare } from '../engine/radarMoments';
+import { clockText } from '../engine/fields';
 import { HR_ZONE_NAMES, POWER_ZONE_NAMES, ZONE_COLOURS, hrZoneColourIndex } from '../engine/zones';
 
 export const WATCH = {
@@ -47,7 +48,8 @@ export interface WatchFrame {
   /** The zone the page's edge is colored by: power's while there is power, else heart rate's. */
   z?: { by: 'power' | 'hr'; n: number; name: string; col: string };
   /** The workout being followed. */
-  wk?: { i: number; dur: number; name: string; step: string; low: number; high: number; unit: 'W' | 'bpm'; left: number; totalLeft: number; standing?: 'on' | 'edge' | 'off'; next?: string; held: boolean; done: boolean };
+  /** `i` the step's number from 0 and `n` how many steps (board 3: "THRESHOLD · 3 OF 4"); `next` the next step's name and length. */
+  wk?: { i: number; n?: number; dur: number; name: string; step: string; low: number; high: number; unit: 'W' | 'bpm'; left: number; totalLeft: number; standing?: 'on' | 'edge' | 'off'; next?: string; held: boolean; done: boolean };
   /** The next turn: its kind, how far (metres), the road it leads onto, the words for it; `near` when it is close enough
    *  to be shown inside the car-behind takeover. */
   tn?: { id: number; kind: Cue['kind']; inM: number; road?: string; words: string; near: boolean };
@@ -59,7 +61,7 @@ export interface WatchFrame {
   lap: number;
   /** The ride profile's name, and what Start would ride (board 1): the workout with its shape, and the route. */
   prof?: string;
-  rdy?: { wk?: { name: string; mins: number; shape: Array<[number, number]> }; rt?: { name: string; m: number } };
+  rdy?: { wk?: { name: string; mins: number; shape: Array<[number, number]>; /** Today's workout on the calendar, not loaded on the phone yet. */ notLoaded?: boolean }; rt?: { name: string; m: number } };
   /** On a route: metres left, and the time of arriving (minutes past midnight) (board 4). */
   rl?: number; eta?: number;
   /** Lights connected to the phone, and the light set in use (the Remote's Lights button, board 6). */
@@ -72,6 +74,8 @@ export interface WatchFrame {
   /** Made by the phone's own side while Cockpit's screens are asleep (phone locked or in a pocket): the basics are
    *  live; the workout step and the next turn are the last the screens gave, and the watch shows them greyed. */
   nat?: boolean;
+  /** The music playing on the phone, added by the phone's own side to every frame (board 7): title, artist, playing, volume 0 to 1. */
+  mu?: { t?: string; a?: string; p: boolean; v: number; ok: boolean };
 }
 
 export interface FrameInput {
@@ -81,6 +85,8 @@ export interface FrameInput {
   imperial: boolean;
   workout?: WorkoutNow;
   workoutBasis?: 'power' | 'hr';
+  /** How many steps the workout has. */
+  workoutSteps?: number;
   /** The next turn on the route, and its road name where the route names one. */
   turn?: { cue: Cue; inM: number; road?: string; words: string };
   offRoute: boolean;
@@ -111,9 +117,9 @@ export function watchFrame(i: FrameInput): WatchFrame {
   };
   if (w) {
     f.wk = {
-      i: w.step.index, dur: Math.round(w.step.seconds), name: w.name, step: w.step.name, low: Math.round(w.band.low), high: Math.round(w.band.high), unit: i.workoutBasis === 'hr' ? 'bpm' : 'W',
+      i: w.step.index, n: i.workoutSteps, dur: Math.round(w.step.seconds), name: w.name, step: w.step.name, low: Math.round(w.band.low), high: Math.round(w.band.high), unit: i.workoutBasis === 'hr' ? 'bpm' : 'W',
       left: Math.max(0, Math.round(w.left)), totalLeft: Math.max(0, Math.round(w.totalLeft)), standing: w.standing,
-      next: w.next ? `${w.next.step.name} · ${w.next.band.text}` : undefined, held: w.held, done: w.done,
+      next: w.next ? `${w.next.step.name} · ${clockText(w.next.step.seconds)}` : undefined, held: w.held, done: w.done,
     };
   }
   if (i.turn && i.turn.inM >= 0) f.tn = { id: Math.round(i.turn.cue.at), kind: i.turn.cue.kind, inM: Math.round(i.turn.inM), road: i.turn.road, words: i.turn.words, near: i.turn.inM <= WATCH.turnCloseM };
@@ -148,4 +154,12 @@ export function workoutShape(steps: Array<{ seconds: number; intensity: number }
     out.push([Math.round((secs / total) * 1000) / 1000, Math.round(level * 100) / 100]);
   }
   return out;
+}
+
+/** What the watch's Ready screen shows (board 1; item 9 of 10 Dec): the workout loaded on the phone; with nothing
+ *  loaded, the workout on today's calendar (the one Home's Today tile shows), marked as not loaded yet; else nothing. */
+export function readyPick<W>(loaded: W | undefined, today: W | undefined): { pick: W; notLoaded: boolean } | undefined {
+  if (loaded) return { pick: loaded, notLoaded: false };
+  if (today) return { pick: today, notLoaded: true };
+  return undefined;
 }

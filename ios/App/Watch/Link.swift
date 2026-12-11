@@ -12,6 +12,7 @@ final class PhoneLink: NSObject, WCSessionDelegate {
 
     var onFrame: ((Frame) -> Void)?
     var onReach: ((Bool) -> Void)?
+    var onMusic: ((Frame.Music) -> Void)?
 
     private var started = false
 
@@ -64,6 +65,11 @@ final class PhoneLink: NSObject, WCSessionDelegate {
 
     private func read(_ m: [String: Any]) {
         if let text = m["f"] as? String, let f = Frame.read(text) { onFrame?(f) }
+        // The music, just after a music button (board 7).
+        if let text = m["m"] as? String, let data = text.data(using: .utf8) {
+            struct Only: Decodable { var mu: Frame.Music }
+            if let o = try? JSONDecoder().decode(Only.self, from: data) { onMusic?(o.mu) }
+        }
     }
 
     // MARK: WCSessionDelegate

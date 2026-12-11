@@ -1,6 +1,6 @@
 import { test, expect, _electron as electron, type ElectronApplication, type Page } from '@playwright/test';
 import { createServer, type Server } from 'node:http';
-import { mkdtempSync, readFileSync, readdirSync, existsSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, existsSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -48,10 +48,10 @@ function garminStandIn(seen: string[]): Promise<Server> {
 }
 
 interface Running { app: ElectronApplication; page: Page; problems: string[]; outside: string[]; data: string; downloads: string }
-async function launch(opts: { data?: string; garmin?: string; kind?: 'new' | 'power'; update?: string } = {}): Promise<Running> {
+async function launch(opts: { data?: string; garmin?: string; kind?: 'new' | 'power'; update?: string; folder?: string } = {}): Promise<Running> {
   const data = opts.data ?? scratch('data');
   const downloads = scratch('downloads');
-  const env = { ...process.env, ANTOGO_DATA: data, ANTOGO_DOWNLOADS: downloads, ANTOGO_TEST_STORE: '1', ...(opts.garmin ? { ANTOGO_GARMIN_BASE: opts.garmin } : {}), ...(opts.update ? { ANTOGO_UPDATE_LATEST: opts.update } : {}) } as Record<string, string>;
+  const env = { ...process.env, ANTOGO_DATA: data, ANTOGO_DOWNLOADS: downloads, ANTOGO_TEST_STORE: '1', ...(opts.garmin ? { ANTOGO_GARMIN_BASE: opts.garmin } : {}), ...(opts.update ? { ANTOGO_UPDATE_LATEST: opts.update } : {}), ...(opts.folder ? { ANTOGO_FOLDER: opts.folder } : {}) } as Record<string, string>;
   const flags = process.platform === 'linux' ? ['--no-sandbox', '--password-store=basic'] : [];
   const app = process.env.ANTOGO_APP
     ? await electron.launch({ executablePath: process.env.ANTOGO_APP, args: flags, env })
@@ -262,6 +262,42 @@ test('Settings, Help and the ride player say plainly what the Mac app is', async
   await go(r.page, '#/help/start');
   await expect(r.page.locator('main')).toContainText('signed by its maker and checked by Apple');
   await expect(r.page.locator('main')).not.toContainText('Open Anyway');
+  expect(r.problems).toEqual([]);
+  await r.app.close();
+});
+
+test('a folder in OneDrive is said to be for a Mac only before it is used, and when it is checked', async () => {
+  // Where OneDrive keeps its folders on a Mac; the folder is given, since nobody is there to choose it.
+  const home = scratch('home');
+  const folder = join(home, 'Library', 'CloudStorage', 'OneDrive-Personal', 'Antogo');
+  mkdirSync(folder, { recursive: true });
+  const r = await launch({ folder });
+  await setUpNew(r.page);
+  await go(r.page, '#/settings?open=devices');
+  const ways = r.page.locator('.stepways');
+  await ways.getByRole('radio', { name: 'Through a folder' }).click();
+  // On a Mac all four are named, with what OneDrive and Google Drive mean for an iPhone or iPad.
+  await expect(ways).toContainText('iCloud Drive, Dropbox, OneDrive or Google Drive');
+  await expect(ways).toContainText('To keep an iPhone or iPad in step, use iCloud Drive or Dropbox.');
+  // Chosen: said first, and nothing is taken up. "Not now" lets it go.
+  await ways.getByRole('button', { name: 'Choose the folder…' }).click();
+  const warn = ways.getByRole('alertdialog', { name: 'Before this folder is used' });
+  await expect(warn).toContainText('This folder is in OneDrive. An iPhone or iPad will not be able to join it');
+  expect(readdirSync(folder)).toEqual([]);
+  await warn.getByRole('button', { name: 'Not now' }).click();
+  await expect(ways).toContainText('That folder was not used. Nothing was switched on.');
+  expect(readdirSync(folder)).toEqual([]);
+  // Chosen again, and the rider goes on: checked, backed up first, and in step.
+  await ways.getByRole('button', { name: 'Choose the folder…' }).click();
+  await warn.getByRole('button', { name: 'Use this folder anyway' }).click();
+  await expect(ways).toContainText('In step through Antogo, in OneDrive.', { timeout: 30_000 });
+  const check = ways.getByRole('status', { name: 'The folder check' });
+  await expect(check).toContainText('The folder check, on this computer: Antogo, in OneDrive');
+  await expect(check).toContainText('An iPhone or iPad will not be able to join it');
+  // The check alone, on another folder (the same one here), says so as information.
+  await ways.getByRole('button', { name: 'Check another folder…' }).click();
+  await expect(ways).toContainText('That was a check only.');
+  await expect(check).toContainText('An iPhone or iPad will not be able to join it');
   expect(r.problems).toEqual([]);
   await r.app.close();
 });

@@ -81,10 +81,12 @@ const TOMBSTONE_DAYS = 120;
 
 export interface DeviceSyncState {
   last?: string; pushed?: string; error?: string; device?: string;
+  /** The name for its rider of the device that last wrote the note (10 Dec 2026), shown in place of its code. */
+  deviceName?: string;
   /** The note in Intervals.icu is encrypted and this device cannot open it; the question is shown so the rider can unlock. */
   locked?: { question: string; at: string };
   /** A saved copy is in Intervals.icu and the rider has not yet said whether this device joins it (25 Nov 2026). */
-  waiting?: { savedAt: string; device?: string };
+  waiting?: { savedAt: string; device?: string; deviceName?: string };
   /** How large the saved copy is as Intervals.icu stores it, in characters, when last read or written here. */
   size?: number;
   /** Another of the rider's devices has moved to a folder (2 Dec 2026): this one says so and no longer writes the note. */
@@ -172,19 +174,29 @@ export async function deviceId(): Promise<string> {
  * In a browser the name says so, since a browser copy and the app on the same computer are two devices.
  */
 export const DEVICE_NAME = 'deviceName';
-export function deviceKind(app: 'mac' | 'ios' | null = null): string {
+/**
+ * `said`: what the installed app's own side says the device is (10 Dec 2026), which is better than any sign the page
+ * has. In the iPhone and iPad app, before it has answered, an iPhone's pages say "iPhone" and anything else is an iPad.
+ */
+export function deviceKind(app: 'mac' | 'ios' | null = null, said: string | null = null): string {
   const ua = typeof navigator === 'undefined' ? '' : navigator.userAgent;
   const touch = typeof navigator !== 'undefined' && (navigator.maxTouchPoints ?? 0) > 1;
-  const what = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) || (/Macintosh/.test(ua) && touch) ? 'iPad' : /Android/.test(ua) ? 'Android device' : /Mac/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows PC' : /Linux|CrOS/.test(ua) ? 'computer' : 'device';
+  const what = said ? said : app === 'ios' ? (/iPhone/.test(ua) ? 'iPhone' : 'iPad') : /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) || (/Macintosh/.test(ua) && touch) ? 'iPad' : /Android/.test(ua) ? 'Android device' : /Mac/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows PC' : /Linux|CrOS/.test(ua) ? 'computer' : 'device';
   if (app) return what;
   const browser = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'A browser';
-  return `${browser} on ${/^[AEIOU]/.test(what) ? 'an' : 'a'} ${what}`;
+  return `${browser} on ${/^[AEIOUaeiou]/.test(what) ? 'an' : 'a'} ${what}`;   // "an iPad" (10 Dec 2026: was "a iPad")
 }
 let appKindNow: () => 'mac' | 'ios' | null = () => null;
-/** Told by the app at its start which installed app this is, if any (the data layer does not reach into the shell). */
-export function setAppKind(fn: () => 'mac' | 'ios' | null): void { appKindNow = fn; }
+let appDeviceNow: () => string | null = () => null;
+/**
+ * Told by the app at its start which installed app this is, if any, and what its own side says the device is (the
+ * data layer does not reach into the shell).
+ */
+export function setAppKind(fn: () => 'mac' | 'ios' | null, device?: () => string | null): void { appKindNow = fn; if (device) appDeviceNow = device; }
+/** What this device is called when the rider has not named it: "iPad", or "Safari on an iPad" in a browser. */
+export const deviceDefaultName = (): string => deviceKind(appKindNow(), appDeviceNow());
 export async function deviceName(): Promise<string> {
-  return (await getSetting<string | null>(DEVICE_NAME, null))?.trim() || deviceKind(appKindNow());
+  return (await getSetting<string | null>(DEVICE_NAME, null))?.trim() || deviceDefaultName();
 }
 
 export async function localDoc(opts: { withSecrets?: boolean } = {}): Promise<SyncDoc> {
@@ -248,9 +260,30 @@ export function moveWins(mine: PlannedWorkout, remote: PlannedWorkout): 'mine' |
   if (mine.date === remote.date || t(mine.movedAt) === t(remote.movedAt)) return undefined;
   const [moved, other] = t(mine.movedAt) > t(remote.movedAt) ? [mine, remote] : [remote, mine];
   if (other.status !== 'missed' || t(other.updatedAt) <= t(moved.updatedAt)) return undefined;
-  const rest = (p: PlannedWorkout) => JSON.stringify(Object.keys(p).filter((k) => !MOVE_FIELDS.has(k) && (p as unknown as Record<string, unknown>)[k] !== undefined).sort().map((k) => [k, (p as unknown as Record<string, unknown>)[k]]));
-  if (rest(moved) !== rest(other)) return undefined;
+  if (rest(moved, MOVE_FIELDS) !== rest(other, MOVE_FIELDS)) return undefined;
   return moved === mine ? 'mine' : 'remote';
+}
+/** Everything about a session but the given fields, to tell whether two copies differ in anything else. */
+const rest = (p: PlannedWorkout, leave: Set<string>) => JSON.stringify(Object.keys(p).filter((k) => !leave.has(k) && (p as unknown as Record<string, unknown>)[k] !== undefined).sort().map((k) => [k, (p as unknown as Record<string, unknown>)[k]]));
+
+/**
+ * A session whose workout the rider replaced, against a copy of it from a device that has not yet heard of the
+ * replacement (10 Dec 2026). The same as a move (moveWins): that device may since have marked its copy missed, and a
+ * build from before 9 Dec stamped that mark as a change made then, later than the replacement, so its copy, with the
+ * old workout, won on every device. The replacement wins over a copy that differs from it only by the replacement (and
+ * by a move the other copy has not heard of either) and a missed mark. Any other change on that copy is a real change,
+ * and the later one wins as before.
+ */
+const REPLACE_FIELDS = new Set(['workoutId', 'basis', 'status', 'icuEventId', 'activityId', 'userEdited', 'replacedAt', 'updatedAt']);
+export function replaceWins(mine: PlannedWorkout, remote: PlannedWorkout): 'mine' | 'remote' | undefined {
+  if (t(mine.replacedAt) === t(remote.replacedAt)) return undefined;
+  const [changed, other] = t(mine.replacedAt) > t(remote.replacedAt) ? [mine, remote] : [remote, mine];
+  if (other.status !== 'missed' || t(other.updatedAt) <= t(changed.updatedAt)) return undefined;
+  // A move the other copy has heard of and this one has not is a change of its own: the later stamp decides.
+  if (t(other.movedAt) > t(changed.movedAt)) return undefined;
+  const fields = t(changed.movedAt) > t(other.movedAt) ? new Set([...REPLACE_FIELDS, ...MOVE_FIELDS]) : REPLACE_FIELDS;
+  if (rest(changed, fields) !== rest(other, fields)) return undefined;
+  return changed === mine ? 'mine' : 'remote';
 }
 
 /** What a merge did to this device, by kind of thing: for the preview before a first combine, and the guard on removals. */
@@ -291,11 +324,11 @@ export async function mergeRemote(remote: SyncDoc, tally?: Tally): Promise<{ app
         const mine = await table.get(key);
         if (!mine) { await table.put(r); applied++; count(tally?.added, name); continue; }
         const done = name === 'planned' ? completionWins(mine as unknown as PlannedWorkout, r as unknown as PlannedWorkout) : undefined;
-        const move = name === 'planned' && !done ? moveWins(mine as unknown as PlannedWorkout, r as unknown as PlannedWorkout) : undefined;
+        const move = name === 'planned' && !done ? moveWins(mine as unknown as PlannedWorkout, r as unknown as PlannedWorkout) ?? replaceWins(mine as unknown as PlannedWorkout, r as unknown as PlannedWorkout) : undefined;
         const verdict = done ?? move;
         if (verdict === 'remote' || (verdict == null && t(r.updatedAt) > t(mine.updatedAt))) { await table.put(r); applied++; count(tally?.changed, name); }
-        // The rider's move made here stands against another device's later missed mark. It is stamped again, later
-        // than that mark, so a device on an older build, which goes only by the later stamp, takes the move too.
+        // The rider's move, or replacement, made here stands against another device's later missed mark. It is stamped
+        // again, later than that mark, so a device on an older build, which goes only by the later stamp, takes it too.
         else if (move === 'mine') { await table.put({ ...mine, updatedAt: new Date(Math.max(Date.now(), t(r.updatedAt) + 1)).toISOString() }); localNewer = true; }
         else if (verdict === 'mine' || t(mine.updatedAt) > t(r.updatedAt)) localNewer = true;
         else if (JSON.stringify(mine) !== JSON.stringify(r)) localNewer = true;   // both unstamped (older builds) and different: this device's copy goes up
@@ -470,18 +503,18 @@ export function syncDevices(c: IntervalsCredentials): Promise<DeviceSyncState> {
       const remote = await readRemote(c);
       // A device that has never been in step, finding a saved copy: nothing is combined until the rider says so.
       if (!choice && !prev.last && remote) {
-        const state: DeviceSyncState = { ...prev, error: undefined, waiting: { savedAt: remote.exportedAt, device: remote.device }, ...(noteSize != null ? { size: noteSize } : {}) };
+        const state: DeviceSyncState = { ...prev, error: undefined, waiting: { savedAt: remote.exportedAt, device: remote.device, ...(remote.deviceName ? { deviceName: remote.deviceName } : {}) }, ...(noteSize != null ? { size: noteSize } : {}) };
         await setSetting('deviceSync', state);
         if (!prev.waiting) listeners.forEach((l) => l());
         return state;
       }
-      let applied = 0, push = true, from: string | undefined;
+      let applied = 0, push = true, from: string | undefined, fromName: string | undefined;
       if (remote) {
         const r = await mergeRemote(remote);
-        applied = r.applied; push = r.localNewer; from = remote.device;
+        applied = r.applied; push = r.localNewer; from = remote.device; fromName = remote.deviceName;
       }
       const now = new Date().toISOString();
-      const state: DeviceSyncState = { last: now, pushed: prev.pushed, device: from };
+      const state: DeviceSyncState = { last: now, pushed: prev.pushed, device: from, ...(fromName ? { deviceName: fromName } : {}) };
       // Another device has moved to a folder: this one has taken in what the note held, says so, and writes no more.
       const moved = await getSetting<Moved | null>(MOVED, null);
       if (moved && moved.device !== (await deviceId())) { state.moved = moved; push = false; }

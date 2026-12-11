@@ -3,6 +3,7 @@ import type { SavedGarminKey } from './sync/garminPersonal';
 import { chooserBus } from './player/ble/chooserBus';
 import { fullUuid, installNativeBluetooth, type KeptPacket, type NativeBluetooth } from './player/ble/native';
 import { CHAR, SERVICE } from './player/ble/gatt';
+import type { StorageService } from './data/folder/store';
 
 /**
  * Antogo as an installed app (23 Nov 2026; iPhone and iPad from 24 Nov). The same pages run in a browser and inside
@@ -53,7 +54,7 @@ interface AppSide {
    * The folder that keeps the rider's devices in step (2 Dec 2026), on the Mac and on iPhone and iPad: chosen in the
    * system's own window, held from then on, and reached only by paths inside it. A fault comes back with its kind.
    */
-  folder?(what: 'choose' | 'held', a?: undefined, b?: undefined, slot?: FolderSlot): Promise<FolderReply<{ label: string } | null>>;
+  folder?(what: 'choose' | 'held', a?: undefined, b?: undefined, slot?: FolderSlot): Promise<FolderReply<HeldFolder | null>>;
   folder?(what: 'forget', a?: undefined, b?: undefined, slot?: FolderSlot): Promise<FolderReply<boolean>>;
   folder?(what: 'list', dir: string, b?: undefined, slot?: FolderSlot): Promise<FolderReply<Array<{ name: string; size?: number; modified?: number; cloudOnly?: boolean; dir?: boolean }>>>;
   folder?(what: 'read', path: string, b?: undefined, slot?: FolderSlot): Promise<FolderReply<string | null>>;
@@ -61,6 +62,15 @@ interface AppSide {
   folder?(what: 'readBytes', path: string, b?: undefined, slot?: FolderSlot): Promise<FolderReply<Uint8Array | null>>;
   folder?(what: 'writeBytes', path: string, bytes: Uint8Array, slot?: FolderSlot): Promise<FolderReply<boolean>>;
 }
+/**
+ * A folder as the app's own side holds it: its name for the rider, and the storage service it is in (10 Dec 2026),
+ * worked out from where the folder is: one of those named, 'none' (a folder the side can tell is in none of them), or
+ * 'unknown' (the iPhone and iPad app, where the system does not always say). Absent from a side from before then.
+ */
+export interface HeldFolder { label: string; service?: StorageService | 'none' | 'unknown' }
+const SERVICES: readonly string[] = ['iCloud Drive', 'Dropbox', 'OneDrive', 'Google Drive'];
+/** The service a side named, in the one shape the pages use. */
+export const serviceOf = (said: unknown, unnamed: 'none' | 'unknown'): HeldFolder['service'] => (typeof said !== 'string' ? undefined : SERVICES.includes(said) ? said as StorageService : unnamed);
 /** Which hold: the folder the rider keeps in step through, or another being tried by the folder check only. */
 export type FolderSlot = 'main' | 'probe';
 /** What the app's own side answers about the folder: the value, or the kind of fault and its words. */
@@ -84,8 +94,11 @@ interface NativePlugin extends NativeBluetooth {
   keySave(o: { saved: string }): Promise<void>;
   keyForget(): Promise<void>;
   share(o: { files: Array<{ name: string; data: string }> }): Promise<{ completed: boolean }>;
-  folderChoose(o: { slot?: string }): Promise<{ chosen: boolean; label?: string }>;
-  folderHeld(o: { slot?: string }): Promise<{ held: boolean; label?: string }>;
+  /** `service`: the storage service holding the folder, '' where the system does not say (10 Dec 2026); absent before then. */
+  folderChoose(o: { slot?: string }): Promise<{ chosen: boolean; label?: string; service?: string }>;
+  folderHeld(o: { slot?: string }): Promise<{ held: boolean; label?: string; service?: string }>;
+  /** What the device is, as the system says (10 Dec 2026): "iPhone", "iPad", or "Mac" for the iPad app on a Mac. */
+  deviceIs?(): Promise<{ kind?: string }>;
   folderForget(o: { slot?: string }): Promise<void>;
   folderList(o: { dir: string; slot?: string }): Promise<{ entries: Array<{ name: string; size?: number; modified?: number; cloudOnly?: boolean; dir?: boolean }> }>;
   folderRead(o: { path: string; slot?: string }): Promise<{ found: boolean; text?: string }>;
@@ -102,6 +115,8 @@ const b64 = (bytes: Uint8Array): string => {
 const unb64 = (s: string): Uint8Array => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
 let iosSide: AppSide | null | undefined;
+/** What the iPhone and iPad app's own side says the device is, once it has answered (10 Dec 2026). */
+let iosDevice: 'iPhone' | 'iPad' | 'Mac' | undefined;
 function iOS(): AppSide | null {
   if (iosSide !== undefined) return iosSide;
   iosSide = null;
@@ -109,6 +124,9 @@ function iOS(): AppSide | null {
     if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== 'ios') return null;
   } catch { return null; }
   const plugin = registerPlugin<NativePlugin>('AntogoNative');
+  // What the device is, from the system itself: an iPad's pages are told it is a Mac (10 Dec 2026). A copy of the app
+  // from before then has no answer; the page's own signs are used meanwhile and then.
+  void plugin.deviceIs?.().then((r) => { if (r?.kind === 'iPhone' || r?.kind === 'iPad' || r?.kind === 'Mac') iosDevice = r.kind; }).catch(() => undefined);
   // The iPhone's Bluetooth, offered to the player in the shape a browser's has (25 Nov 2026).
   installNativeBluetooth(plugin);
   const ask = async (url: string, init?: NetInit): Promise<NetReply> => {
@@ -146,8 +164,8 @@ function iOS(): AppSide | null {
     folder: (async (what: string, a?: string | Uint8Array, b?: string | Uint8Array, slot?: FolderSlot) => {
       const at = slot ? { slot } : {};
       try {
-        if (what === 'choose') { const r = await plugin.folderChoose(at); return { ok: true, value: r.chosen ? { label: r.label ?? 'the folder' } : null }; }
-        if (what === 'held') { const r = await plugin.folderHeld(at); return { ok: true, value: r.held ? { label: r.label ?? 'the folder' } : null }; }
+        if (what === 'choose') { const r = await plugin.folderChoose(at); return { ok: true, value: r.chosen ? iosHeld(r.label, r.service) : null }; }
+        if (what === 'held') { const r = await plugin.folderHeld(at); return { ok: true, value: r.held ? iosHeld(r.label, r.service) : null }; }
         if (what === 'forget') { await plugin.folderForget(at); return { ok: true, value: true }; }
         if (what === 'list') return { ok: true, value: (await plugin.folderList({ dir: (a as string) ?? '', ...at })).entries };
         if (what === 'read') { const r = await plugin.folderRead({ path: (a as string) ?? '', ...at }); return { ok: true, value: r.found ? r.text ?? '' : null }; }
@@ -171,6 +189,18 @@ function iOS(): AppSide | null {
   return iosSide;
 }
 
+/**
+ * A folder held by the iPhone and iPad app, in words (10 Dec 2026). Where the system does not say which storage service
+ * holds it (another app's storage goes through Apple's Files window without saying whose it is), the name says so,
+ * rather than standing bare as if it were the whole story.
+ */
+export function iosHeld(label: string | undefined, service: string | undefined): HeldFolder {
+  const name = label ?? 'the folder';
+  const s = serviceOf(service, 'unknown');
+  if (s === 'unknown') return { label: `${name}, in storage ${thisDevice()} cannot name`, service: s };
+  return { label: name, ...(s ? { service: s } : {}) };
+}
+
 const side = (): AppSide | undefined => {
   if (typeof window === 'undefined') return undefined;
   return (window as unknown as { antogoApp?: AppSide }).antogoApp ?? iOS() ?? undefined;
@@ -185,8 +215,20 @@ export const inApp = (): boolean => !!side();
 /** Which installed app this is: the Mac's, or the iPhone and iPad one; null in a browser. */
 export const appKind = (): 'mac' | 'ios' | null => side()?.kind ?? null;
 
+/**
+ * What the installed app runs on (10 Dec 2026): the Mac app on a Mac; the iPhone and iPad app on whichever the system
+ * says, or, until it has answered, by the page's own signs: an iPhone's pages say "iPhone", and an iPad's say "Mac"
+ * (so that sites give it their full pages), which in this app can only be an iPad. Null in a browser.
+ */
+export const appDevice = (): 'Mac' | 'iPhone' | 'iPad' | null => {
+  const k = appKind();
+  if (k === 'mac') return 'Mac';
+  if (k !== 'ios') return null;
+  return iosDevice ?? (/iPhone/.test(typeof navigator === 'undefined' ? '' : navigator.userAgent) ? 'iPhone' : 'iPad');
+};
+
 /** What Antogo runs on, in words for the pages: "this computer" in the Mac app, "this iPhone" or "this iPad" in the iOS app, "this device" in a browser (which may be either). */
-export const thisDevice = (): string => (appKind() === 'ios' ? (/iPad/.test(navigator.userAgent) || navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent) ? 'this iPad' : 'this iPhone') : appKind() === 'mac' ? 'this computer' : 'this device');
+export const thisDevice = (): string => (appKind() === 'ios' ? ({ iPad: 'this iPad', Mac: 'this Mac' } as Record<string, string>)[appDevice() ?? ''] ?? 'this iPhone' : appKind() === 'mac' ? 'this computer' : 'this device');
 
 /**
  * The Mac app's own download of a newer version. `can` is false in a browser, on iPhone and iPad, and in a copy of

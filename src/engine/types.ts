@@ -277,6 +277,11 @@ export interface PlannedWorkout {
    */
   movedAt?: string;
   /**
+   * When the rider last replaced its workout (10 Dec 2026), so a copy on another device that has not yet heard of the
+   * replacement, and has since only been marked missed there, cannot take it back (data/devicesync replaceWins).
+   */
+  replacedAt?: string;
+  /**
    * Done on a different day from the one planned (13 Nov 2026): the session moved to the day its recording was made
    * (`date`), and this is the day it was planned for. Undoing the match puts it back here. See sync/doneDay.ts.
    */

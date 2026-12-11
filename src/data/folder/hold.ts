@@ -1,4 +1,4 @@
-import { appFolder, appKind, type FolderSlot } from '../../shell';
+import { appFolder, appKind, type FolderSlot, type HeldFolder } from '../../shell';
 import { getSetting, setSetting } from '../db';
 import { FolderFault, type FaultKind, type FolderEntry, type FolderStore } from './store';
 
@@ -31,18 +31,19 @@ const fault = (kind: string, message: string) => new FolderFault(FAULTS.has(kind
 
 // ---- the installed apps --------------------------------------------------------------------------------------------
 
-function appStore(label: string, slot: FolderSlot = 'main'): FolderStore {
+function appStore(held: HeldFolder, slot: FolderSlot = 'main'): FolderStore {
   const ask = appFolder()!;
   const value = async <T>(p: Promise<{ ok: true; value: T } | { ok: false; kind: string; message: string }>): Promise<T> => { const r = await p; if (!r.ok) throw fault(r.kind, r.message); return r.value; };
-  let name = label;
+  let name = held.label;
   return {
+    service: (['iCloud Drive', 'Dropbox', 'OneDrive', 'Google Drive', 'none', 'unknown'] as unknown[]).includes(held.service) ? held.service : undefined,
     label: async () => name,
     list: (dir) => value(ask('list', dir, undefined, slot)) as Promise<FolderEntry[]>,
     read: (path) => value(ask('read', path, undefined, slot)),
     write: async (path, text) => { await value(ask('write', path, text, slot)); },
     readBytes: async (path) => { const b = await value(ask('readBytes', path, undefined, slot)); return b ? new Uint8Array(b) : null; },
     writeBytes: async (path, bytes) => { await value(ask('writeBytes', path, bytes, slot)); },
-    reopen: async () => { const held = await value(ask('held', undefined, undefined, slot)); if (!held) throw fault('unreachable', 'The folder is no longer held.'); name = held.label; },
+    reopen: async () => { const again = await value(ask('held', undefined, undefined, slot)); if (!again) throw fault('unreachable', 'The folder is no longer held.'); name = again.label; },
   };
 }
 
@@ -168,8 +169,8 @@ export async function chooseFolder(): Promise<FolderStore | null> {
     const r = await appFolder()!('choose');
     if (!r.ok) throw fault(r.kind, r.message);
     if (!r.value) return null;
-    await setSetting(HOLD, { way: 'app', label: r.value.label });
-    return appStore(r.value.label);
+    await setSetting(HOLD, { way: 'app', label: r.value.label, ...(r.value.service ? { service: r.value.service } : {}) });
+    return appStore(r.value);
   }
   if (way === 'browser') {
     let handle: DirHandle;
@@ -191,7 +192,7 @@ export async function chooseFolderToCheck(): Promise<FolderStore | null> {
   if (way === 'app') {
     const r = await appFolder()!('choose', undefined, undefined, 'probe');
     if (!r.ok) throw fault(r.kind, r.message);
-    return r.value ? appStore(r.value.label, 'probe') : null;
+    return r.value ? appStore(r.value, 'probe') : null;
   }
   if (way === 'browser') {
     try { return browserStore(await (window as unknown as { showDirectoryPicker(o: object): Promise<DirHandle> }).showDirectoryPicker({ mode: 'readwrite', id: 'antogo-check' }), true); }
@@ -202,9 +203,9 @@ export async function chooseFolderToCheck(): Promise<FolderStore | null> {
 
 /** The folder this device already holds, or null when none is chosen. Says nothing to the rider. */
 export async function heldFolder(): Promise<FolderStore | null> {
-  const kept = await getSetting<{ way: 'app' | 'browser'; label: string } | null>(HOLD, null);
+  const kept = await getSetting<{ way: 'app' | 'browser'; label: string; service?: HeldFolder['service'] } | null>(HOLD, null);
   if (!kept) return null;
-  if (kept.way === 'app') return appFolder() ? appStore(kept.label) : null;
+  if (kept.way === 'app') return appFolder() ? appStore({ label: kept.label, service: kept.service }) : null;
   const handle = folderWay() === 'browser' ? await keptHandle() : undefined;
   return handle ? browserStore(handle) : null;
 }

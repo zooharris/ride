@@ -2,7 +2,7 @@ import { BREATH_TABLE, type BreathPowerTable } from '../player/breathControl';
 import { breathPowerVersion, canSendByBreath, withBreathText } from '../library/breathSend';
 import { basisFor, defaultWhere, hasTwoVersions, onGarmin, sendDefault, type SendChoice } from '../library/sendWhere';
 import { rideLadders } from '../engine/zones';
-import { db, getSetting, setSetting, untracked } from '../data/db';
+import { db, deviceMade, getSetting, setSetting, untracked } from '../data/db';
 import { assess, type PowerCurve } from '../engine/assessment';
 import { findingsAsOf, findingsOf, type PlanFindings } from '../engine/findings';
 import { describeSession, type CoachPlan } from '../coach/claude';
@@ -186,7 +186,8 @@ export async function ensureFindings(data: AppData, plan: ActivePlan): Promise<A
   const from = dates.reduce((m, d) => (d < m ? d : m), today());
   const findings = findingsAsOf({ profile: data.profile as Profile, rides: data.rides, wellness: data.wellness, planned: data.planned }, plan.start, from);
   const next = { ...plan, findings };
-  await putPlan(next);
+  // Worked out by this device, not a change by the rider: it never outranks one made to the plan elsewhere (10 Dec 2026).
+  await deviceMade('plans', [plan.id], () => putPlan(next));
   return next;
 }
 
@@ -403,6 +404,10 @@ const isCreatedByPlan = (w: Workout) => w.id.startsWith('lib-gen-');
  * rule (so the watch's copy still matches); otherwise it stays, and the
  * re-check offers the change, which re-sends it when accepted. Runs at start-up
  * after the walk re-target (A6); idempotent.
+ *
+ * Done by the device, not by the rider (10 Dec 2026): each change is saved as one (see deviceMade), so a device that
+ * opens late, before a change the rider made elsewhere has reached it, cannot take that change back. The workout it
+ * points to has the same id on every device that does this, so two devices doing it agree.
  */
 export async function nameRideSessions(): Promise<number> {
   const t = today();
@@ -413,6 +418,7 @@ export async function nameRideSessions(): Promise<number> {
   const own = ownWorkouts(workouts);
   const equipment = (await getSetting<{ availability?: { equipment?: Equipment[] } } | null>('planRequest', null))?.availability?.equipment;
   let n = 0;
+  const left = new Set<string>();
   for (const p of planned) {
     const w = byId.get(p.workoutId);
     if (!w || w.source !== 'generated' || w.kind === 'strength') continue;
@@ -420,10 +426,12 @@ export async function nameRideSessions(): Promise<number> {
     if (!lib) continue;
     if (w.kind !== 'ride' && sameSessionName(lib.name, w.name)) continue;                      // already the Library's session, as its own copy
     if (p.status === 'sent' && !sameWithin(w, lib)) continue;                     // the watch's copy would no longer match
-    await db.planned.update(p.id, { workoutId: await storeSessionWorkout(lib) });
+    const workoutId = await storeSessionWorkout(lib, `gen-named-${p.id}`);
+    await deviceMade('planned', [p.id], () => db.planned.update(p.id, { workoutId }));
+    left.add(w.id);
     n++;
   }
-  if (n) { await pruneOrphanWorkouts(); notify(); }
+  if (n) { await letGoQuietly(left); notify(); }
   return n;
 }
 
@@ -434,7 +442,9 @@ export async function nameRideSessions(): Promise<number> {
  * workout, and an entry no calendar entry uses any more is deleted. A done
  * session keeps what it was planned against (its record and verdict depend on
  * it), so an entry a done session uses is kept. Sent copies on the Garmin are
- * left alone. Idempotent.
+ * left alone. Idempotent. Done by the device, not by the rider (10 Dec 2026, see
+ * nameRideSessions): never outranks a change the rider made elsewhere, and what
+ * it lets go is let go on this device only.
  */
 export async function retireCreatedWorkouts(): Promise<number> {
   const workouts = await db.workouts.toArray();
@@ -450,12 +460,13 @@ export async function retireCreatedWorkouts(): Promise<number> {
     if (!w || p.status === 'completed') continue;
     const lib = snap(w, { basis: p.basis, extra: own, equipment });
     if (!lib) continue;
-    await db.planned.update(p.id, { workoutId: await storeSessionWorkout(lib) });
+    const workoutId = await storeSessionWorkout(lib, `gen-retired-${p.id}`);
+    await deviceMade('planned', [p.id], () => db.planned.update(p.id, { workoutId }));
     n++;
   }
   const used = new Set((await db.planned.toArray()).map((p) => p.workoutId));
   const unused = created.filter((w) => !used.has(w.id)).map((w) => w.id);
-  if (unused.length) await db.workouts.bulkDelete(unused);
+  if (unused.length) await deviceMade('workouts', unused, () => db.workouts.bulkDelete(unused));
   if (n || unused.length) notify();
   return n;
 }
@@ -466,10 +477,13 @@ export async function retireCreatedWorkouts(): Promise<number> {
  * routine is stored as its own copy (as when it is added by hand, so the entry
  * keeps what was chosen if the equipment changes); strength, and a ride with no
  * Library candidate at all (B2.3), are stored as generated. Nothing is ever
- * added to the Library (Batch 6, B2).
+ * added to the Library (Batch 6, B2). `copyId`: the id the copy takes, for a
+ * device's one-time job, so that every device doing the same job makes the same
+ * copy (10 Dec 2026); otherwise a new one.
  */
-export async function storeSessionWorkout(w: Workout): Promise<string> {
+export async function storeSessionWorkout(w: Workout, copyId?: string): Promise<string> {
   if (w.source === 'mine' || (w.source === 'library' && w.kind === 'ride')) return w.id;
+  if (w.source === 'library' && copyId) { await deviceMade('workouts', [copyId], () => db.workouts.put({ ...w, id: copyId, source: 'generated', libraryId: w.libraryId ?? w.id })); return copyId; }
   if (w.source === 'library') { const id = `gen-${newId()}`; await db.workouts.put({ ...w, id, source: 'generated', libraryId: w.libraryId ?? w.id }); return id; }
   await db.workouts.put(w);
   return w.id;
@@ -522,6 +536,10 @@ export async function sendPlanned(c: IntervalsCredentials, p: PlannedWorkout, w:
  * copy; without Intervals.icu credentials on this device such a session waits
  * for a device that has them. If the re-send fails, the session goes back to
  * unsent so the Calendar's "Send N to Garmin" picks it up.
+ *
+ * The conversion is done by the device, not by the rider (10 Dec 2026): it is saved as one (see deviceMade), so it
+ * never outranks a change the rider made to the walk or run elsewhere. A re-send is an action taken in Intervals.icu
+ * (the old copy deleted there, a new one made), which every device must learn of: it is saved as a change made now.
  */
 export async function retargetFootSessions(c: IntervalsCredentials | null): Promise<{ walks: number; runs: number; resent: number; failed: number }> {
   const out = { walks: 0, runs: 0, resent: 0, failed: 0 };
@@ -541,7 +559,7 @@ export async function retargetFootSessions(c: IntervalsCredentials | null): Prom
     if (!c && entries.some((p) => p.status === 'sent' && p.icuEventId)) continue;
     const next = retargetWorkout(w, profile ?? undefined);
     if (!next) continue;
-    await db.workouts.put(next);
+    await deviceMade('workouts', [next.id], () => db.workouts.put(next));
     if (w.kind === 'walk') out.walks += entries.length; else out.runs += entries.length;
     for (const p of entries) if (p.status === 'sent' && p.icuEventId) toResend.push({ p, w: next });
   }
@@ -572,7 +590,7 @@ export async function replacePlanned(p: PlannedWorkout, w: Workout, basis: Basis
   if (p.icuEventId && c) { try { await deleteEvent(c, p.icuEventId); } catch { /* harmless */ } }
   let workoutId = w.id;
   if (w.source === 'library' && w.kind !== 'ride') { workoutId = `gen-${newId()}`; await db.workouts.put({ ...w, id: workoutId, source: 'generated', libraryId: w.libraryId ?? w.id }); }
-  await db.planned.put({ ...p, workoutId, basis: w.bases.includes(basis) ? basis : w.bases[0], status: 'planned', icuEventId: undefined, activityId: undefined, userEdited: p.planId ? true : p.userEdited });
+  await db.planned.put({ ...p, workoutId, basis: w.bases.includes(basis) ? basis : w.bases[0], status: 'planned', icuEventId: undefined, activityId: undefined, userEdited: p.planId ? true : p.userEdited, replacedAt: new Date().toISOString() });
   await pruneOrphanWorkouts();
   notify();
   return 'replaced';
@@ -715,6 +733,18 @@ export async function pruneOrphanWorkouts(): Promise<number> {
   const orphans = (await db.workouts.where('source').equals('generated').toArray()).filter((w) => !used.has(w.id));
   if (orphans.length) await db.workouts.bulkDelete(orphans.map((w) => w.id));
   return orphans.length;
+}
+
+/**
+ * The workouts a device's one-time job stopped using, let go on this device only (10 Dec 2026): those a plan made
+ * that no calendar entry here uses any more. No marker goes to the other devices, since a session there may still use
+ * one (the rider changed it there, and the change wins over the job's): a device deletes what it alone has finished with.
+ */
+async function letGoQuietly(ids: Set<string>): Promise<void> {
+  if (!ids.size) return;
+  const used = new Set((await db.planned.toArray()).map((p) => p.workoutId));
+  const gone = (await db.workouts.bulkGet([...ids])).filter((w): w is Workout => !!w && w.source === 'generated' && !used.has(w.id)).map((w) => w.id);
+  if (gone.length) await deviceMade('workouts', gone, () => db.workouts.bulkDelete(gone));
 }
 
 export async function markChecked(): Promise<void> {
@@ -864,6 +894,8 @@ export interface LibraryMove { date: string; from: string; to: string; sent: boo
  * (without Intervals.icu credentials on this device such a session waits for a device that has them).
  * Done sessions and sessions added by hand are left alone. Idempotent: a replaced session carries its
  * Library id and never qualifies again. `dryRun` lists what would change and changes nothing.
+ * Done by the device, not by the rider (10 Dec 2026, see nameRideSessions); a re-send, an action taken in
+ * Intervals.icu, is saved as a change made now (see retargetFootSessions).
  */
 export async function moveSessionsToLibrary(opts: { dryRun?: boolean } = {}): Promise<{ moves: LibraryMove[]; resent: number; failed: number }> {
   const out = { moves: [] as LibraryMove[], resent: 0, failed: 0 };
@@ -887,6 +919,7 @@ export async function moveSessionsToLibrary(opts: { dryRun?: boolean } = {}): Pr
   }
   const equipmentOf = (planId: string) => plans.find((x) => x.id === planId)?.availability.equipment ?? getCurrentEquipment();
   const usedInWeek = new Map<string, Set<string>>();
+  const left = new Set<string>();
   for (const p of old.sort((a, b) => a.date.localeCompare(b.date))) {
     const w = workouts.get(p.workoutId)!;
     if (p.status === 'sent' && p.icuEventId && !c) continue;   // waits for a device that can send it again
@@ -902,8 +935,9 @@ export async function moveSessionsToLibrary(opts: { dryRun?: boolean } = {}): Pr
     out.moves.push({ date: p.date, from: w.name, to: `${lib.name} (${lib.subtitle ?? ''})`, sent: p.status === 'sent' });
     if (opts.dryRun) continue;
     const reason = strengthReason(lib.strength!.quality, lib.strength!.focus, dose);
-    const workoutId = await storeSessionWorkout(lib);
-    await db.planned.update(p.id, { workoutId, reason });
+    const workoutId = await storeSessionWorkout(lib, `gen-library-${p.id}`);
+    await deviceMade('planned', [p.id], () => db.planned.update(p.id, { workoutId, reason }));
+    left.add(w.id);
     if (p.status === 'sent' && p.icuEventId && c) {
       const profile = await db.profile.get('me');
       try { await sendPlanned(c, { ...p, workoutId }, (await db.workouts.get(workoutId))!, profile ?? undefined); out.resent++; }
@@ -915,7 +949,7 @@ export async function moveSessionsToLibrary(opts: { dryRun?: boolean } = {}): Pr
     }
   }
   if (!opts.dryRun && out.moves.length) {
-    await pruneOrphanWorkouts();
+    await letGoQuietly(left);
     await setSetting('libraryMoveLog', { at: new Date().toISOString(), ...out });
     notify();
   }
@@ -942,7 +976,8 @@ function rideReason(w: Workout, longest: boolean): string | undefined {
  * 30 Oct 2026: plans placed before reasons were stored have none on their sessions. Once, each session
  * still to come gets the reason the plan gives it today when the plan, rebuilt, has the same session that
  * day; a ride it doesn't match gets a sentence from what the ride is. Sessions that already have a reason
- * are left alone.
+ * are left alone. Done by the device, not by the rider (10 Dec 2026, see deviceMade): a reason filled here never
+ * outranks a change the rider made to the session elsewhere.
  */
 export async function fillPlanReasons(): Promise<number> {
   if (await getSetting<boolean>('planReasonsFilled', false)) return 0;
@@ -970,7 +1005,7 @@ export async function fillPlanReasons(): Promise<number> {
         const longest = Math.max(...week.map((x) => workoutStats(x.blocks).seconds));
         reason = rideReason(w, workoutStats(w.blocks).seconds >= longest);
       }
-      if (reason) { await db.planned.update(p.id, { reason }); n++; }
+      if (reason) { const r = reason; await deviceMade('planned', [p.id], () => db.planned.update(p.id, { reason: r })); n++; }
     }
   }
   await setSetting('planReasonsFilled', true);

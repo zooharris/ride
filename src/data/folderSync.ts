@@ -1,7 +1,8 @@
 import { RIDE_TABLES } from './marks';
 import { BIKE_COMPUTER_NAME, isBikeComputer } from '../appName';
 import { db, getSetting, setSetting } from './db';
-import { DEVICE_VIA, deviceId, localDoc, mergeRemote, newTally, tellDeviceSync, type SyncDoc, type Tally } from './devicesync';
+import { DEVICE_VIA, deviceId, deviceName, localDoc, mergeRemote, newTally, tellDeviceSync, type SyncDoc, type Tally } from './devicesync';
+import { checkName, checkText, devicesWords, type KnownDevice } from './deviceWords';
 import { APP_NAME } from '../appName';
 import { FolderFault, type FaultKind, type FolderStore } from './folder/store';
 
@@ -122,7 +123,7 @@ async function combine(docs: SyncDoc[], keep: (t: Tally) => boolean): Promise<{ 
   return { tally, kept, localNewer };
 }
 
-const devicesOf = (docs: SyncDoc[]) => docs.filter((d) => d.device).map((d) => ({ id: d.device!, ...(d.deviceName ? { name: d.deviceName } : isBikeComputer(d.device) ? { name: BIKE_COMPUTER_NAME } : {}), at: d.exportedAt })).sort((a, b) => b.at.localeCompare(a.at));
+const devicesOf = (docs: SyncDoc[]): Array<{ id: string; name?: string; at: string }> => docs.filter((d) => d.device).map((d) => ({ id: d.device!, ...(d.deviceName ? { name: d.deviceName } : isBikeComputer(d.device) ? { name: BIKE_COMPUTER_NAME } : {}), at: d.exportedAt })).sort((a, b) => b.at.localeCompare(a.at));
 
 async function writeMine(store: FolderStore, prev: FolderState, mineThere: boolean): Promise<{ wrote: string; pushed: boolean }> {
   const doc = await localDoc();
@@ -211,12 +212,15 @@ export interface CheckStep { step: 'write' | 'read' | 'list' | 'hold' | 'others'
  * read it back, see it listed, keep hold of the folder as a fresh start of the app would, and see the files other
  * devices left by the same check. This is how any rider finds out whether their storage works with Antogo on this
  * device, in plain words, before trusting it with anything.
+ *
+ * The other devices are named as their riders named them (10 Dec 2026): from the name each leaves in its check file,
+ * or else the name in its file of data, as this device last read it; never by their codes (see deviceWords).
  */
 export async function folderCheck(store: FolderStore): Promise<CheckStep[]> {
   const out: CheckStep[] = [];
   const me = await deviceId();
   const file = `${CHECKS_DIR}/${me}.txt`;
-  const text = `Antogo folder check, ${me}, ${new Date().toISOString()}`;
+  const text = checkText(me, await deviceName());
   const say = (step: CheckStep['step'], ok: boolean, words: string) => { out.push({ step, ok, words }); return ok; };
   const why = (e: unknown) => (e as Error).message || 'no reason given';
   try { await store.write(file, text); say('write', true, 'A file was written to the folder.'); }
@@ -231,6 +235,13 @@ export async function folderCheck(store: FolderStore): Promise<CheckStep[]> {
     catch (e) { say('hold', false, `This device could not take hold of the folder again: ${why(e)} It would have to be chosen afresh each time the app opens.`); }
   }
   const others = listed.filter((n) => n !== `${me}.txt` && /\.txt$/.test(n)).map((n) => n.replace(/\.txt$/, ''));
-  say('others', true, others.length ? `Seen here from your other devices: ${others.join(', ')}.` : 'No other device has checked this folder yet. Run the check there too, then here again, to see each other.');
+  const known = new Map(((await folderState()).devices ?? []).map((d) => [d.id, d.name]));
+  const named: KnownDevice[] = [];
+  for (const id of others) {
+    let name: string | undefined;
+    try { name = checkName(await store.read(`${CHECKS_DIR}/${id}.txt`)); } catch { /* not here yet: named as last known */ }
+    named.push({ id, name: name ?? known.get(id) });
+  }
+  say('others', true, others.length ? `Seen here from your other devices: ${devicesWords(named)}.` : 'No other device has checked this folder yet. Run the check there too, then here again, to see each other.');
   return out;
 }

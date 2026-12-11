@@ -10,6 +10,8 @@ import { syncAll } from '../../sync/syncService';
 import { backupSummaryOf, fetchAutoBackup, restoreBackup, restoreBackupFile } from '../../data/backup';
 import { DEVICE_CHOICE, DEVICES_ASK } from '../../data/devicesync';
 import { backupMade } from '../../data/restoreWords';
+import { deviceWords } from '../../data/deviceWords';
+import { setupFolderWords, storagePlace } from '../storageWords';
 import { appKind, inApp, thisDevice } from '../../shell';
 import { APP_SHORT_NAME } from '../../appName';
 import { addDays, today } from '../../engine/load';
@@ -172,7 +174,8 @@ export function Onboarding() {
   }
   /** This device keeps its own data: it never reads or writes the saved copy. */
   async function staySeparate() { await setSetting(DEVICE_CHOICE, 'separate'); setStep('review'); }
-  const noteDevice = (() => { try { return backup ? (JSON.parse(backup.text) as { device?: string }).device : undefined; } catch { return undefined; } })();
+  // The device that wrote it, by its name for the rider, never its code (10 Dec 2026).
+  const noteDevice = (() => { try { const d = backup ? (JSON.parse(backup.text) as { device?: string; deviceName?: string }) : undefined; return d && (d.device || d.deviceName) ? deviceWords({ id: d.device, name: d.deviceName }) : undefined; } catch { return undefined; } })();
   const filePick = (label: string, cls = 'btn') => (
     <label class={cls} style="position:relative;overflow:hidden">{label}<input type="file" aria-label={label} accept="application/zip,.zip,application/json,.json" style="position:absolute;inset:0;opacity:0;cursor:pointer" onChange={restoreFile} disabled={busy} /></label>
   );
@@ -250,7 +253,7 @@ export function Onboarding() {
             </div>
             <div>
               <b class="small">More than one device? Keep them in step through a folder</b>
-              <p class="muted small" style="margin:2px 0 0">After setup, in Settings, under Across your devices: pick a folder in cloud storage you already have, the same one on each device. No account anywhere, and nothing for {APP_SHORT_NAME} to hold.</p>
+              <p class="muted small" style="margin:2px 0 0">After setup, in Settings, under Across your devices. {setupFolderWords(storagePlace(appKind()))} No account anywhere, and nothing for {APP_SHORT_NAME} to hold.</p>
             </div>
             <div>
               <b class="small">Have a Garmin personal key? Bring your activities straight from Garmin</b>

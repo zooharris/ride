@@ -486,7 +486,7 @@ export const ARTICLES: Article[] = [
         <p class="h-lead">Each copy of {APP_SHORT_NAME} keeps everything of its own and works with no connection. To have a change on one reach the others, choose a folder in cloud storage you already have, and choose the same folder on each device.</p>
         <Steps>
           <Step title="Open Settings, Across your devices, and backup" shot="other-devices" alt="Keeping your devices in step">Under <b>Keeping your devices in step</b>, choose <b>Through a folder</b>.</Step>
-          <Step title="Choose the folder">A new folder of its own, for example one named Antogo. The folder is checked first, and a backup of the device is saved before anything is combined.</Step>
+          <Step title="Choose the folder">A new folder of its own, for example one named Antogo. For an iPhone or iPad, put it in iCloud Drive or Dropbox: OneDrive and Google Drive work on a Mac only. The folder is checked first, and a backup of the device is saved before anything is combined.</Step>
           <Step title="Do the same on each other device">Choose the same folder. A device that finds your other devices' data there shows what joining would add, change and remove, and waits for your answer.</Step>
           <Step title="Name each device, if you like">Under the same heading, <b>This device is called</b>. The name is what your other devices show.</Step>
         </Steps>
@@ -525,13 +525,13 @@ export const ARTICLES: Article[] = [
     related: ['devices', 'folder-holds', 'fix-in-step'],
     body: () => (
       <>
-        <p class="h-lead">Any cloud storage that shows its folders on your device can be used: iCloud Drive, Dropbox, OneDrive, Google Drive. Whether it works on a given device is shown by the folder check.</p>
+        <p class="h-lead">iCloud Drive and Dropbox work on a Mac, an iPhone and an iPad. OneDrive and Google Drive work on a Mac only, because their iPhone and iPad apps do not let other apps choose a folder: to keep an iPhone or iPad in step, use iCloud Drive or Dropbox. Whether a service works on a given device is shown by the folder check.</p>
         <Facts items={[
-          { title: 'Mac app', text: 'Any folder the Mac can see.' },
-          { title: 'iPhone and iPad app', text: 'A folder chosen in the Files window.' },
+          { title: 'Mac app', text: 'Any folder the Mac can see. A folder in OneDrive or Google Drive is said to be for a Mac only before it is used, and you can go on or choose again.' },
+          { title: 'iPhone and iPad app', text: 'A folder in iCloud Drive or Dropbox, chosen in the Files window. The Files window grays out OneDrive and Google Drive; nothing in the app can change that.' },
           { title: 'A web browser', text: 'Chrome and Edge on a computer can hold a folder, and may ask you to allow it again when opened. Safari, Firefox and browsers on a phone cannot.' },
         ]} />
-        <Note kind="tip" title="The folder check">Settings runs it when you choose a folder, and whenever you press <b>Check this folder</b>. It writes a small file, reads it back, takes hold of the folder again as a fresh start would, and lists the other devices that have checked the same folder. Each step says in plain words whether it passed. <b>Check another folder</b> tries a storage service with the check alone, without moving to it.</Note>
+        <Note kind="tip" title="The folder check">Settings runs it when you choose a folder, and whenever you press <b>Check this folder</b>. It writes a small file, reads it back, takes hold of the folder again as a fresh start would, and lists the other devices that have checked the same folder, by the names you gave them (or what each is, such as "an iPad"). Each step says in plain words whether it passed. <b>Check another folder</b> tries a storage service with the check alone, without moving to it.</Note>
         <h3>The other two settings</h3>
         <Facts items={[
           { title: 'Off', text: 'The device stands alone. Move data with a backup file.' },
@@ -765,6 +765,7 @@ export const ARTICLES: Article[] = [
           { title: 'Files still arriving', text: 'The storage service lists a file before delivering it. The app reads it as soon as it has arrived.' },
           { title: 'A second copy of a device’s file', text: 'Your storage service made it when it could not decide between two versions. The app has read both. You can delete the copy.' },
           { title: 'A browser asks to be allowed again', text: 'Browsers ask each time unless told to remember. Press Allow this browser again.' },
+          { title: 'An iPhone or iPad cannot choose the folder', text: 'The folder is in OneDrive or Google Drive, which work on a Mac only: their iPhone and iPad apps do not let other apps choose a folder, so the Files window grays them out. Use a folder in iCloud Drive or Dropbox on every device.' },
         ]} />
         <Note title="On the Intervals.icu note: does one ask for a passphrase?">Your saved copy is encrypted. Until that device has the passphrase, it neither sends nor receives. Check too that each device uses the same Intervals.icu account.</Note>
         <Note title="Activities differ">On a folder, activities travel as their original files, a few at a time; Settings says how many are still to go. An activity with no file kept does not travel: press Sync on Today on the device that is behind, or bring the file in.</Note>

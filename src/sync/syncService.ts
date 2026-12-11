@@ -2,7 +2,7 @@ import { removalOf, ridesRemoved, standing } from '../data/marks';
 import { applyOwnTo, changeOne, changeOver } from './ownService';
 import { mergeFileCopies } from '../import/importer';
 import { keepHistory } from './keeper';
-import { db, getSetting, keepingStamp, saveProfile, setSetting } from '../data/db';
+import { db, deviceMade, getSetting, keepingStamp, saveProfile, setSetting } from '../data/db';
 import { addDays, estimatedRideTss, hrTss, looksLikeADrive, rideTss, strayDays, today } from '../engine/load';
 import type { ActivityEdit, DoneRecord, PlannedWorkout, Profile, Ride, Wellness, Workout } from '../engine/types';
 import { buildDoneRecord, mayWriteDescription, recordText, recordTss } from '../engine/record';
@@ -243,7 +243,8 @@ export async function applyPairing(rides: Ride[], planned: PlannedWorkout[], wor
       // Done on another day (Intervals.icu can pair a recording to an event on a different day): the session moves to the day it was done.
       if (!own && match.date !== p.date) { await moveToDoneDay(p, match.date, c); changed++; }
       else if (own && p.activityId !== match.id) { await db.planned.update(p.id, { activityId: match.id, done }); p.activityId = match.id; p.done = done; }
-      else if (!p.done && done) { await db.planned.update(p.id, { done }); p.done = done; }   // done before records existed
+      // Done before records existed: the record is filled in by this device, not changed by the rider (10 Dec 2026).
+      else if (!p.done && done) { await deviceMade('planned', [p.id], () => db.planned.update(p.id, { done })); p.done = done; }
       // Heart rate under-reads lifting: once the rider has rated the effort, that sets the load.
       const fromEffort = w ? recordTss(w, match.seconds, p.rpe) : undefined;
       if (fromEffort != null) match.tss = fromEffort;
@@ -297,11 +298,13 @@ export async function rescoreAllOnce(): Promise<boolean> {
 }
 
 /** Move a done session to the day its recording was made, taking a copy still waiting on the rider's device off Intervals.icu. */
-export async function moveToDoneDay(p: PlannedWorkout, recordedOn: string, c: IntervalsCredentials | null): Promise<boolean> {
+export async function moveToDoneDay(p: PlannedWorkout, recordedOn: string, c: IntervalsCredentials | null, byDevice = false): Promise<boolean> {
   const move = toDoneDay(p, recordedOn);
   if (!Object.keys(move.patch).length) return false;
   if (move.dropEvent && c) { try { await deleteEvent(c, move.dropEvent); } catch { /* harmless: the session is done either way */ } }
-  await db.planned.update(p.id, move.patch);
+  // `byDevice`: the device's own catching up on an old session, not a change by the rider (10 Dec 2026, see deviceMade).
+  if (byDevice) await deviceMade('planned', [p.id], () => db.planned.update(p.id, move.patch));
+  else await db.planned.update(p.id, move.patch);
   Object.assign(p, move.patch);
   return true;
 }
@@ -309,7 +312,8 @@ export async function moveToDoneDay(p: PlannedWorkout, recordedOn: string, c: In
 /**
  * Sessions matched to a recording made on another day, before done sessions moved to their day (13 Nov 2026), or by
  * a device still on an older version: each moves to its recording's date, across all history. The recording's date
- * is the same on every device, so every device reaches the same calendar; once moved, nothing changes again.
+ * is the same on every device, so every device reaches the same calendar; once moved, nothing changes again. Done by
+ * the device, not by the rider (10 Dec 2026, see deviceMade): it never outranks a change the rider made elsewhere.
  */
 export async function moveDoneToTheirDay(): Promise<number> {
   const done = (await db.planned.where('status').equals('completed').toArray()).filter((p) => p.activityId && p.activityId !== p.manualActivityId);
@@ -319,7 +323,7 @@ export async function moveDoneToTheirDay(): Promise<number> {
   let n = 0;
   for (const p of done) {
     const r = rides.get(p.activityId!);
-    if (r && r.date !== p.date && (await moveToDoneDay(p, r.date, c))) n++;
+    if (r && r.date !== p.date && (await moveToDoneDay(p, r.date, c, true))) n++;
   }
   return n;
 }

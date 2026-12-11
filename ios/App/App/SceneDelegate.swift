@@ -93,6 +93,7 @@ public class AntogoNativePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "folderWrite", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "folderReadBytes", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "folderWriteBytes", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "deviceIs", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "selfTest", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "report", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "tour", returnType: CAPPluginReturnPromise),
@@ -264,6 +265,16 @@ public class AntogoNativePlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func btNotify(_ call: CAPPluginCall) { onMain { self.bluetooth.notify(call) } }
     @objc func btKeep(_ call: CAPPluginCall) { onMain { self.bluetooth.keep(call) } }
     @objc func btTake(_ call: CAPPluginCall) { onMain { self.bluetooth.take(call) } }
+
+    /// What this device is, as the system says (10 Dec 2026): an iPad's pages are told it is a Mac, so the pages ask here.
+    /// "Mac" for this app run on a Mac.
+    @objc func deviceIs(_ call: CAPPluginCall) {
+        onMain {
+            var kind = UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
+            if ProcessInfo.processInfo.isiOSAppOnMac { kind = "Mac" }
+            call.resolve(["kind": kind])
+        }
+    }
 
     @objc func keepAwake(_ call: CAPPluginCall) {
         let on = call.getBool("on") ?? false
@@ -895,14 +906,23 @@ final class AntogoFolder: NSObject, UIDocumentPickerDelegate {
     private var asking: CAPPluginCall?
     private let queue = DispatchQueue(label: "antogo.folder", qos: .utility)
 
+    /// The storage service the folder is in, where the system makes it known (10 Dec 2026): iCloud Drive keeps its
+    /// folders under "Mobile Documents/com~apple~CloudDocs", and says an item there is in iCloud; another app's storage
+    /// is reached through Apple's Files window, whose path names that app only sometimes. "" where it cannot be told.
+    private static func service(_ url: URL) -> String {
+        let path = url.deletingLastPathComponent().path
+        if path.contains("com~apple~CloudDocs") || url.path.contains("/Mobile Documents/com~apple~CloudDocs") { return "iCloud Drive" }
+        if let values = try? url.resourceValues(forKeys: [.isUbiquitousItemKey]), values.isUbiquitousItem == true { return "iCloud Drive" }
+        if path.range(of: "dropbox", options: .caseInsensitive) != nil { return "Dropbox" }
+        if path.range(of: "onedrive", options: .caseInsensitive) != nil { return "OneDrive" }
+        if path.range(of: "googledrive", options: .caseInsensitive) != nil || path.range(of: "google drive", options: .caseInsensitive) != nil { return "Google Drive" }
+        return ""
+    }
+
     private static func label(_ url: URL) -> String {
         let name = url.lastPathComponent
-        let path = url.path
-        if path.contains("com~apple~CloudDocs") { return "\(name), in iCloud Drive" }
-        if path.range(of: "dropbox", options: .caseInsensitive) != nil { return "\(name), in Dropbox" }
-        if path.range(of: "onedrive", options: .caseInsensitive) != nil { return "\(name), in OneDrive" }
-        if path.range(of: "google", options: .caseInsensitive) != nil { return "\(name), in Google Drive" }
-        return name
+        let named = service(url)
+        return named.isEmpty ? name : "\(name), in \(named)"
     }
 
     private func fail(_ call: CAPPluginCall, _ error: Error) {
@@ -930,7 +950,7 @@ final class AntogoFolder: NSObject, UIDocumentPickerDelegate {
         do {
             let mark = try url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil)
             UserDefaults.standard.set(mark, forKey: self.kept)
-            call.resolve(["chosen": true, "label": AntogoFolder.label(url)])
+            call.resolve(["chosen": true, "label": AntogoFolder.label(url), "service": AntogoFolder.service(url)])
         } catch {
             call.reject("This device cannot keep hold of that folder: \(error.localizedDescription)", "unreachable")
         }
@@ -944,7 +964,7 @@ final class AntogoFolder: NSObject, UIDocumentPickerDelegate {
     func held(_ call: CAPPluginCall) {
         queue.async {
             guard UserDefaults.standard.data(forKey: self.kept) != nil else { call.resolve(["held": false]); return }
-            do { let url = try self.root(); call.resolve(["held": true, "label": AntogoFolder.label(url)]) }
+            do { let url = try self.root(); call.resolve(["held": true, "label": AntogoFolder.label(url), "service": AntogoFolder.service(url)]) }
             catch { self.fail(call, error) }
         }
     }

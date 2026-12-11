@@ -219,16 +219,38 @@ export async function keepingStamp<T>(table: string, key: string, fn: () => Prom
   keepStamp.add(k);
   try { return await fn(); } finally { keepStamp.delete(k); }
 }
+/**
+ * Records being written by the device on its own account, in one of its one-time jobs at the start (10 Dec 2026: naming
+ * a plan's sessions, filling their reasons, converting walks and runs, and the like; see deviceMade's callers). Such a
+ * write is not the rider's change, and must never outrank one made elsewhere, as the missed mark did before 9 Dec. It
+ * is stamped a millisecond after the record's own last change, not with the time it was made: it still reaches a
+ * device holding the record as it was (and settles there, so two copies with one stamp never differ for good), and it
+ * loses to any change the rider made since, on any device. A record new to this device made by such a job is stamped
+ * as no change at all, so a device that already has one keeps its own. A record such a job removes leaves no marker
+ * behind: only this device lets it go, and a device whose copy still uses it keeps it. Keyed by table and record, so
+ * nothing else written meanwhile is affected.
+ */
+const byDevice = new Set<string>();
+export async function deviceMade<T>(table: string, keys: string[], fn: () => Promise<T>): Promise<T> {
+  const ks = keys.map((k) => `${table}:${k}`).filter((k) => !byDevice.has(k));
+  ks.forEach((k) => byDevice.add(k));
+  try { return await fn(); } finally { ks.forEach((k) => byDevice.delete(k)); }
+}
+/** The stamp a device's own write takes: just after the record's last change. */
+export const justAfter = (stamp?: string): string => { const at = stamp ? Date.parse(stamp) : 0; return new Date((Number.isFinite(at) ? at : 0) + 1).toISOString(); };
 const TRACKED = ['profile', 'settings', 'workouts', 'planned', 'dayNotes', 'plans', 'activityEdits'] as const;
 for (const name of TRACKED) {
   const table = db.table(name);
-  table.hook('creating', function (_pk, obj: { updatedAt?: string }) { if (tracking) obj.updatedAt = new Date().toISOString(); });
+  table.hook('creating', function (pk, obj: { updatedAt?: string }) { if (tracking) obj.updatedAt = byDevice.has(`${name}:${String(pk)}`) ? justAfter() : new Date().toISOString(); });
   // Dexie lists a key the new object lacks as `updatedAt: undefined`, so the test is for a real stamp,
   // not for the key: a put() of a record built without one must still be stamped, or the other
   // device's older copy wins the next merge.
-  table.hook('updating', function (mods: { updatedAt?: string }, pk) { return tracking && typeof mods.updatedAt !== 'string' && !keepStamp.has(`${name}:${String(pk)}`) ? { updatedAt: new Date().toISOString() } : undefined; });
+  table.hook('updating', function (mods: { updatedAt?: string }, pk, obj: { updatedAt?: string }) {
+    if (!tracking || typeof mods.updatedAt === 'string' || keepStamp.has(`${name}:${String(pk)}`)) return undefined;
+    return { updatedAt: byDevice.has(`${name}:${String(pk)}`) ? justAfter(obj?.updatedAt) : new Date().toISOString() };
+  });
   table.hook('deleting', function (pk) {
-    if (!tracking) return;
+    if (!tracking || byDevice.has(`${name}:${String(pk)}`)) return;
     const at = new Date().toISOString();
     Dexie.ignoreTransaction(() => db.tombstones.put({ id: `${name}:${String(pk)}`, at }).catch(() => {}));
   });

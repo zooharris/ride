@@ -4,6 +4,7 @@ import { chooseDevices, DEVICE_CHOICE, DEVICES_ASK, onDeviceSync, type DeviceCho
 import type { IntervalsCredentials } from '../sync/intervals';
 import { APP_SHORT_NAME } from '../appName';
 import { thisDevice } from '../shell';
+import { deviceWords } from '../data/deviceWords';
 import { notify, subscribe } from './store';
 
 /**
@@ -33,7 +34,7 @@ export function DevicesQuestion() {
     <div class="bt-back">
       <div class="bt-sheet panel" role="dialog" aria-modal="true" aria-label="Your other devices" style="max-width:560px">
         <h2 style="margin:0 0 6px">Your other devices</h2>
-        <p class="small" style="margin:0 0 10px">You restored a backup on {thisDevice()}. <b>{APP_SHORT_NAME} has also found its saved copy from your other devices</b> in your Intervals.icu account, last saved {new Date(waiting.savedAt).toLocaleString()}{waiting.device ? ` by ${waiting.device}` : ''}. Nothing has been combined.</p>
+        <p class="small" style="margin:0 0 10px">You restored a backup on {thisDevice()}. <b>{APP_SHORT_NAME} has also found its saved copy from your other devices</b> in your Intervals.icu account, last saved {new Date(waiting.savedAt).toLocaleString()}{waiting.device || waiting.deviceName ? ` by ${deviceWords({ id: waiting.device, name: waiting.deviceName })}` : ''}. Nothing has been combined.</p>
         <div class="stack" style="gap:14px">
           <div>
             <button class="btn primary" onClick={() => answer('sync')} disabled={busy}>Keep this device in step with my others</button>

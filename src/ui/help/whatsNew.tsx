@@ -12,6 +12,15 @@ export interface NewsEntry { id: string; date: string; items: Array<{ title: str
 
 export const WHATS_NEW: NewsEntry[] = [
   {
+    id: '2026-12-10', date: '10 December 2026', items: [
+      { title: 'Which storage works where', text: 'iCloud Drive and Dropbox keep a Mac, an iPhone and an iPad in step. OneDrive and Google Drive work on a Mac only: their iPhone and iPad apps do not let other apps choose a folder. Setup, Settings and Help now say so, and the iPhone and iPad app names only the two that work there. In the Mac app, a folder chosen in OneDrive or Google Drive is said to be for a Mac only before it is used, and the folder check says so too.', help: 'folder-where' },
+      { title: 'Your other devices, by their names', text: 'The folder check, Settings and Today name your other devices as you named them under "This device is called", or say what each is ("an iPad", "2 Macs"), never by a code. An iPad is called an iPad everywhere; nothing about how your devices know one another changes.' },
+      { title: 'The folder check on iPhone and iPad names the storage', text: 'Where the system says which storage holds the folder (iCloud Drive), the check\'s heading names it; where it does not, the heading says so.' },
+      { title: 'Fixed: the app\'s own tidying could undo your change', text: 'A few one-time jobs the app does when it opens (naming a plan\'s sessions, filling in their reasons, moving walks and runs to their new targets, and the like) counted as a change made then. A device opened late could so put back a session you had moved or changed on another device. They no longer count as your change.' },
+      { title: 'Fixed: a workout replaced on a day gone by could go back', text: 'As with a moved session the day before: replacing the workout of a past day\'s session now stands against a device, even one still on an earlier version, that marked its own copy missed before the change reached it.' },
+    ],
+  },
+  {
     id: '2026-12-09', date: '9 December 2026', items: [
       { title: 'New maps', text: `The maps of your rides now come from OpenFreeMap and are drawn in the same vibrant style as ${BIKE_COMPUTER_NAME}: Day by day and Night by night. An activity's map names streets, landmarks and towns, shows every building, and names main roads from further out; the ride's line sits beneath the names and thins as you zoom out.`, help: 'map-data' },
       { title: 'Small map pictures are drawn once and kept', text: 'The calendar\'s, the week\'s and the lists\' small maps are quiet versions, without names. Each is drawn once, a few at a time with those on screen first, and kept on this device, so a month opens as quickly as before and shows with no connection. Until a picture is ready, the ride\'s line shows on its own. The pictures of the old map are cleared once.' },

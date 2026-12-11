@@ -21,6 +21,7 @@ import { ADDED_WORDS, backupMade } from '../../data/restoreWords';
 import { chooseDevices, clearLock, deviceStanding, deviceVia, lockStatus, setLock, syncDevices, unlockNote, type DeviceChoice, type DeviceSyncState, type DeviceVia } from '../../data/devicesync';
 import { folderState, type FolderState } from '../../data/folderSync';
 import { StepWays } from '../StepWays';
+import { deviceWords } from '../../data/deviceWords';
 import { folderLine } from '../stepWords';
 import type { Basis, Profile } from '../../engine/types';
 import { breathZones, footHrZones, footLthr as footThreshold, ladderPcts, ladderTops, rideHrZones, ridePowerZones, standardBreathPcts, tableOf, validBreathTops, validTops, type Zone, type ZoneMode } from '../../engine/zones';
@@ -478,7 +479,7 @@ export function Settings({ data }: { data: AppData }) {
           {standing === 'waiting' && devices?.waiting ? (
             <div class="panel accent" style="margin-bottom:12px">
               <b>{APP_SHORT_NAME} found its saved copy from another device</b>
-              <p class="muted small" style="margin:4px 0 10px">Last saved {new Date(devices.waiting.savedAt).toLocaleString()}{devices.waiting.device ? ` by ${devices.waiting.device}` : ''}. Nothing has been combined. Choose what {thisDevice()} does:</p>
+              <p class="muted small" style="margin:4px 0 10px">Last saved {new Date(devices.waiting.savedAt).toLocaleString()}{devices.waiting.device || devices.waiting.deviceName ? ` by ${deviceWords({ id: devices.waiting.device, name: devices.waiting.deviceName })}` : ''}. Nothing has been combined. Choose what {thisDevice()} does:</p>
               <div class="stack" style="gap:12px">
                 <div><button class="btn primary sm" onClick={() => choose('sync')} disabled={busy}>Keep this device in step with my others</button>
                   <p class="muted small" style="margin:4px 0 0">What is on {thisDevice()} and the saved copy are combined, the newer change kept; from then on changes reach all your devices.</p></div>
@@ -489,7 +490,7 @@ export function Settings({ data }: { data: AppData }) {
           ) : standing === 'separate' ? (
             <p class="small" style="margin-bottom:12px"><b>Separate:</b> {thisDevice()} keeps its own data and does not read or write the saved copy. <button class="btn sm" onClick={() => choose('sync')} disabled={busy}>Keep in step with my other devices</button></p>
           ) : (
-            <p class="small" style="margin-bottom:12px"><b>In step with your other devices through Intervals.icu.</b> {devices?.last ? <>Last merged {new Date(devices.last).toLocaleString()}{devices.device ? ` · the note was last written by ${devices.device}` : ''}.</> : 'Not merged with the note yet.'}{devices?.size != null ? <> The saved copy is {noteSizeWords(devices.size)}.</> : null}{devices?.error && (!devices.last || devices.error > devices.last) ? <span style="color:var(--bad)"> Last attempt failed: {devices.error.replace(/^\S+ /, '')}</span> : null}{devices?.locked ? <span style="color:var(--warn)"> The note is encrypted and this device has not unlocked it yet; see below.</span> : null}</p>
+            <p class="small" style="margin-bottom:12px"><b>In step with your other devices through Intervals.icu.</b> {devices?.last ? <>Last merged {new Date(devices.last).toLocaleString()}{devices.device || devices.deviceName ? ` · the note was last written by ${deviceWords({ id: devices.device, name: devices.deviceName })}` : ''}.</> : 'Not merged with the note yet.'}{devices?.size != null ? <> The saved copy is {noteSizeWords(devices.size)}.</> : null}{devices?.error && (!devices.last || devices.error > devices.last) ? <span style="color:var(--bad)"> Last attempt failed: {devices.error.replace(/^\S+ /, '')}</span> : null}{devices?.locked ? <span style="color:var(--warn)"> The note is encrypted and this device has not unlocked it yet; see below.</span> : null}</p>
           )}
           {standing !== 'separate' && standing !== 'waiting' && <div class="row wrap">
             <button class="btn" onClick={backupNow} disabled={busy}>Sync now</button>

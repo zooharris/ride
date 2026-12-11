@@ -40,6 +40,9 @@ test('a folder is chosen, checked, backed up first, and this device is in step t
   await expect(ways.getByRole('radiogroup', { name: 'Keep my devices in step' })).toBeVisible();
   await ways.getByRole('radio', { name: 'Through a folder' }).click();
   await expect(ways).toContainText('never your keys');
+  // Which storage works where (10 Dec 2026): only what was tested. This browser is on neither a Mac nor an iPhone or iPad.
+  await expect(ways).toContainText('iCloud Drive and Dropbox work on a Mac, an iPhone and an iPad.');
+  await expect(ways).toContainText('OneDrive and Google Drive work on a Mac only, because their iPhone and iPad apps do not let other apps choose a folder.');
   await expect(ways).toContainText('a backup of this device is saved before anything is combined');
   const [backup] = await Promise.all([page.waitForEvent('download'), ways.getByRole('button', { name: 'Choose the folder…' }).click()]);
   // The backup's name carries the date and the time of day.
@@ -79,8 +82,21 @@ test('a folder is chosen, checked, backed up first, and this device is in step t
   // Sync now and the check again both work from what is held, with nothing to choose.
   await ways.getByRole('button', { name: 'Sync now' }).click();
   await expect(ways).toContainText('Last combined');
+  // Two other devices have checked the folder (10 Dec 2026): one on an earlier version, whose check file has its code
+  // only, and one that left the name its rider gave it. Each is named in words, never by its code.
+  await page.evaluate(async () => {
+    const dir = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('Antogo')).getDirectoryHandle('checks', { create: true });
+    const put = async (name: string, text: string) => { const f = await (await dir.getFileHandle(name, { create: true })).createWritable(); await f.write(text); await f.close(); };
+    await put('Mac-l8ud.txt', 'Antogo folder check, Mac-l8ud, 2026-12-09T08:00:00.000Z');
+    await put('iPhone-i8xm.txt', `Antogo folder check, iPhone-i8xm, 2026-12-10T08:00:00.000Z\n${JSON.stringify({ name: 'Road iPhone' })}`);
+  });
   await ways.getByRole('button', { name: 'Check this folder' }).click();
   await expect(check.getByText('Failed:')).toHaveCount(0);
+  await expect(check).toContainText('Seen here from your other devices: ');
+  await expect(check).toContainText('a Mac or an iPad');
+  await expect(check).toContainText('Road iPhone');
+  await expect(check).not.toContainText('Mac-l8ud');
+  await expect(check).not.toContainText('iPhone-i8xm');
   // Held across a fresh start of the app.
   await page.reload();
   await expect((await section(page))).toContainText('In step through Antogo.');

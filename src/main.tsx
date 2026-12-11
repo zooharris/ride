@@ -10,7 +10,7 @@ import './styles/lab.css';
 import { initTheme } from './ui/theme';
 import { startHistory } from './ui/router';
 import { checkForUpdate, setRegistration, setUpdateReady } from './ui/update';
-import { appBluetooth, appKind, inApp } from './shell';
+import { appBluetooth, appDevice, appKind, inApp } from './shell';
 import { BluetoothChooser } from './ui/BluetoothChooser';
 import { DevicesQuestion } from './ui/DevicesQuestion';
 import { WhatsNewSheet } from './ui/help/whatsNew';
@@ -51,7 +51,7 @@ if (appKind() === 'ios') setTimeout(() => { void import('./selfTestIos').then((m
 if (appKind() === 'ios') setTimeout(() => { void import('./tourIos').then((m) => m.runIosTour()); }, 2500);
 // The installed app shows its own list for choosing a Bluetooth device, over whatever screen asked for one.
 watchSides();
-setAppKind(appKind);
+setAppKind(appKind, appDevice);
 // The day's read is worked out before each round through the folder, so the bike computer can read it (5 Dec 2026).
 setBeforeRound(refreshDayReads);
 render(<><App />{appBluetooth.can() && <BluetoothChooser />}<DevicesQuestion /><WhatsNewSheet /><AskHost /></>, document.getElementById('app')!);

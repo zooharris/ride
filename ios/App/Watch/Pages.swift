@@ -217,7 +217,8 @@ struct ReadyView: View {
             }
             .frame(width: 396 * k * (1 - MapLogic.clockShare) - 30 * k - 10 * k, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
-            Caption(text: "COCKPIT · \((m.frame?.prof ?? "Ride").uppercased()) PROFILE", color: Ink.soft)
+            // The profile's name is never shown on the watch (Todd, 11 Dec): the line reads COCKPIT alone.
+            Caption(text: "COCKPIT", color: Ink.soft)
                 .frame(maxWidth: .infinity, alignment: .leading).minimumScaleFactor(0.7)
             VStack(alignment: .leading, spacing: 8 * k) {
                 if let w = r?.wk {

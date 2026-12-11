@@ -76,8 +76,10 @@ enum MapLogic {
         var size: CGSize
         /// How much of the road shows on the screen (points): longer roads are named first.
         var shown: CGFloat
+        /// Drawn in the lighter, smaller style (residential streets, 13 points).
+        var small = false
     }
-    struct PlacedLabel: Equatable { var name: String; var rect: CGRect }
+    struct PlacedLabel: Equatable { var name: String; var rect: CGRect; var small = false }
 
     /// At most `max` names, main roads first, then connecting, then residential, longest shown first; each where it
     /// overlaps nothing already there (another name, the turn pill, the foot band, the pointer, the page dots, the
@@ -91,13 +93,16 @@ enum MapLogic {
                 let r = CGRect(x: s.x - c.size.width / 2, y: s.y - c.size.height / 2, width: c.size.width, height: c.size.height)
                 guard bounds.contains(r) else { continue }
                 if taken.contains(where: { $0.insetBy(dx: -pad, dy: -pad).intersects(r) }) { continue }
-                out.append(PlacedLabel(name: c.name, rect: r))
+                out.append(PlacedLabel(name: c.name, rect: r, small: c.small))
                 taken.append(r)
                 break
             }
         }
         return out
     }
+
+    /// How many names a map may show (Todd, 11 Dec): variant "a", a little more (six), or "b", more (eight).
+    static func nameLimit(_ variant: String) -> Int { variant == "b" ? 8 : 6 }
 
     // MARK: Zoom by itself
 

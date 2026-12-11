@@ -23,3 +23,7 @@ music
 chooser
 summary
 check
+map-middle-a
+map-middle-b
+map-near-a
+map-near-b

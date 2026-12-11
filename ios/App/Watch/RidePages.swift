@@ -267,10 +267,24 @@ struct MapPalette {
     /// Roads: main roads' fill and edge, connecting roads, residential streets, service roads, trails; street names.
     var main: Color; var mainEdge: Color; var connecting: Color; var residential: Color; var service: Color; var trail: Color
     var label: Color
+    /// Parkland and water (11 Dec): the boards' green, a blue that suits the look; in Red night barely there.
+    var park: Color = .clear
+    var water: Color = .clear
 
     func road(_ kind: Int) -> Color { [main, connecting, residential, service, trail][max(0, min(4, kind))] }
 
     static func of(_ look: String) -> MapPalette {
+        var p = base(look)
+        switch look {
+        case "day": p.park = Color(hex: 0xbfe3a8); p.water = Color(hex: 0xa9cdea)
+        case "night": p.park = Color(hex: 0x34a070); p.water = Color(hex: 0x123a78)
+        // Written as what comes out of the red filter: a very dark red, barely there.
+        case "red": p.park = Color(hex: 0x2c2c2c); p.water = Color(hex: 0x222222)
+        default: p.park = Color(hex: 0x17603f); p.water = Color(hex: 0x10294d)
+        }
+        return p
+    }
+    private static func base(_ look: String) -> MapPalette {
         switch look {
         case "day": return MapPalette(ground: Color(hex: 0xf3efe4),
                                       routeEdge: Color(hex: 0x7a2d00), route: Color(hex: 0xff6a00), routeW: 16, riddenEdge: .white, ridden: Color(hex: 0x1746c9), riddenW: 13, riddenDots: false,
@@ -350,12 +364,13 @@ struct MapPage: View {
             ZStack {
                 pal.ground
                 MapDrawing(pal: pal, zoom: m.mapZoomShown, lay: lay)
-                // On the Day map only, a small dark patch behind the watch's own clock, as the foot band is, so its white
-                // digits can be read on the pale ground (Fable's proposal, 11 Dec; Todd's to reverse).
+                // The watch's own clock cannot be hidden (Apple: "There is no public API for developers to hide the
+                // system time on watchOS"), and its digits are white. On the Day map only, the map itself shades darker
+                // toward the top right, softly, with no edge, so the digits read on the pale ground (Todd, 11 Dec).
                 if m.mapLook == "day" {
-                    RoundedRectangle(cornerRadius: 16 * k).fill(Color.black)
-                        .frame(width: g.size.width * 0.255, height: g.size.height * 0.125)
-                        .position(x: g.size.width * 0.8275, y: g.size.height * 0.0925)
+                    RadialGradient(colors: [Color.black.opacity(0.62), Color.black.opacity(0.38), Color.black.opacity(0)],
+                                   center: UnitPoint(x: 0.84, y: 0.085), startRadius: 0, endRadius: g.size.width * 0.36)
+                        .allowsHitTesting(false)
                 }
                 VStack(spacing: 8 * k) {
                     Top(k: k, pal: pal)
@@ -475,6 +490,14 @@ struct MapDrawing: View {
             // The roads, smallest first, each kind as one plain line (only main roads have an edge); ends square, not
             // rounded into blobs; widths in points, the same at every zoom.
             let roads = m.roads
+            // Parkland, woods and water, flat under the roads (11 Dec).
+            for kind in [0, 1] {
+                var all = Path()
+                for a in roads.a where a.kind == kind && a.pts.count > 2 {
+                    var p = Path(); p.addLines(a.pts.map(pt)); p.closeSubpath(); all.addPath(p)
+                }
+                if !all.isEmpty { ctx.fill(all, with: .color(kind == 0 ? pal.park : pal.water)) }
+            }
             for kind in MapLogic.drawOrder {
                 guard let st = MapLogic.style(kind: kind, zoom: zoom) else { continue }
                 var all = Path()
@@ -498,34 +521,64 @@ struct MapDrawing: View {
                 var path = Path(); path.move(to: centre); path.addLine(to: pt(b))
                 ctx.stroke(path, with: .color(m.red ? pal.route : Ink.amber), style: StrokeStyle(lineWidth: 6 * k, lineCap: .round, dash: [14 * k, 12 * k]))
             }
-            // The street names: main and connecting roads, and at Near the streets that touch the route; at most four,
-            // upright, never over anything else, left out when there is no room; a thin edge of the ground color.
+            // The names (Todd, 11 Dec): main and connecting roads, the road the rider is on, and the larger parks and
+            // lakes; then, in the lighter, smaller style, the next two named streets the route crosses or meets ahead
+            // of the rider; in variant "b" also the named streets nearest the rider. At most six ("a") or eight ("b"),
+            // upright, never over anything else (the route included), left out when there is no room.
             let turnRoad = m.frame?.tn?.road.map(MapLogic.abbreviate)
-            let font = Font.custom("BarlowSemiCondensed-Bold", size: 15)
-            let routeNear: [CGPoint] = zoom == .near ? m.routePts.map(pt).filter { view.contains($0) } : []
+            let variant = m.nameVariant
+            let bigFont = Font.custom("BarlowSemiCondensed-Bold", size: 15)
+            let smallFont = Font.custom("BarlowSemiCondensed-SemiBold", size: 13)
             var cands: [MapLogic.LabelCandidate] = []
             var texts: [String: GraphicsContext.ResolvedText] = [:]
-            // The road the rider is on, if it has a name: always named, wherever it does not fight the pointer.
+            func resolved(_ name: String, small: Bool) -> GraphicsContext.ResolvedText {
+                let key = (small ? "s|" : "b|") + name
+                if let t = texts[key] { return t }
+                let t = ctx.resolve(Text(name).font(small ? smallFont : bigFont).foregroundColor(small ? pal.label.opacity(0.85) : pal.label))
+                texts[key] = t
+                return t
+            }
+            // The road the rider is on, if it has a name.
             var onRoad: String?
             var best: CGFloat = 16
             for r in roads.n { for q in r.pts.map(pt) { let d = hypot(q.x - centre.x, q.y - centre.y); if d < best { best = d; onRoad = MapLogic.abbreviate(r.name) } } }
+            // The route ahead of the rider, on the screen, in order.
+            let routeScreen = m.routePts.map(pt)
+            var riderAt = 0, nearest = CGFloat.infinity
+            for (i, q) in routeScreen.enumerated() { let d = hypot(q.x - centre.x, q.y - centre.y); if d < nearest { nearest = d; riderAt = i } }
+            let ahead = Array(routeScreen.enumerated().dropFirst(riderAt)).filter { lay.bounds.contains($0.element) }
+            // Named streets the route crosses or meets ahead, by how soon; and (variant "b") the named streets nearest.
+            var meets: [String: Int] = [:], close: [String: CGFloat] = [:]
+            for r in roads.n where r.kind == 2 {
+                let name = MapLogic.abbreviate(r.name)
+                for q in r.pts.map(pt) where lay.bounds.contains(q) {
+                    if let hit = ahead.first(where: { hypot($0.element.x - q.x, $0.element.y - q.y) < 9 }) { meets[name] = min(meets[name] ?? .max, hit.offset) }
+                    close[name] = min(close[name] ?? .infinity, hypot(q.x - centre.x, q.y - centre.y))
+                }
+            }
+            let skip: Set<String> = Set([turnRoad, onRoad].compactMap { $0 })
+            let crossing = meets.filter { !skip.contains($0.key) }.sorted { $0.value < $1.value }.prefix(2).map { $0.key }
+            let nearby = variant == "b" ? close.filter { !skip.contains($0.key) && !crossing.contains($0.key) }.sorted { $0.value < $1.value }.prefix(4).map { $0.key } : []
             for r in roads.n {
                 let name = MapLogic.abbreviate(r.name)
-                let riding = name == onRoad
-                guard riding || r.kind <= 1 || (r.kind == 2 && zoom == .near), riding || MapLogic.style(kind: r.kind, zoom: zoom) != nil else { continue }
                 if name == turnRoad { continue }
+                let riding = name == onRoad
+                let role: Int
+                if riding { role = -1 }
+                else if r.kind <= 1, MapLogic.style(kind: r.kind, zoom: zoom) != nil { role = r.kind }
+                else if crossing.contains(name) { role = 3 }
+                else if nearby.contains(name) { role = 4 }
+                else { continue }
+                let small = role >= 3
                 let pts = r.pts.map(pt)
-                let inside = pts.filter { lay.bounds.contains($0) }
-                if inside.count < 2 && !riding { continue }
-                if r.kind == 2, !riding, !inside.contains(where: { q in routeNear.contains { hypot($0.x - q.x, $0.y - q.y) < 12 } }) { continue }
                 var shown: CGFloat = 0
                 if pts.count > 1 { for i in 1..<pts.count where lay.bounds.contains(pts[i]) && lay.bounds.contains(pts[i - 1]) { shown += hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y) } }
-                if shown < 30 && !riding { continue }
-                let resolved = texts[name] ?? ctx.resolve(Text(name).font(font).foregroundColor(pal.label))
-                texts[name] = resolved
-                let sz = resolved.measure(in: size)
-                // Places along the road, and beside it on either side (so a name can sit next to a road the route
-                // follows), from the middle of its visible part outward.
+                if shown < (small ? 10 : 30) && !riding { continue }
+                if role == 3 { shown = CGFloat(100_000 - (meets[name] ?? 0)) }
+                if role == 4 { shown = 100_000 - (close[name] ?? 0) }
+                let sz = resolved(name, small: small).measure(in: size)
+                // Places along the road, and beside it on either side, from the middle of its visible part outward
+                // (the rider's road: nearest the pointer, ahead of it).
                 let off = sz.height / 2 + 5
                 var spots: [CGPoint] = []
                 if pts.count > 1 {
@@ -538,10 +591,17 @@ struct MapDrawing: View {
                         }
                     }
                 }
-                // The rider's road: nearest the pointer first, ahead of it; any other: from the middle outward.
                 let mid = riding ? CGPoint(x: centre.x, y: centre.y - 50) : (spots.isEmpty ? CGPoint.zero : spots[spots.count / 2])
                 spots.sort { hypot($0.x - mid.x, $0.y - mid.y) < hypot($1.x - mid.x, $1.y - mid.y) }
-                cands.append(.init(name: name, kind: riding ? -1 : r.kind, spots: spots, size: CGSize(width: sz.width + 4, height: sz.height), shown: shown))
+                cands.append(.init(name: name, kind: role, spots: spots, size: CGSize(width: sz.width + 4, height: sz.height), shown: shown, small: small))
+            }
+            // The larger parks and lakes, named at their middles when there is room (counted within the limit).
+            for a in roads.an where a.at.count == 2 {
+                let c = pt(a.at)
+                guard lay.bounds.contains(c) else { continue }
+                let sz = resolved(a.name, small: true).measure(in: size)
+                let spots = [c] + [(0, -14), (0, 14), (-20, 0), (20, 0), (0, -28), (0, 28)].map { CGPoint(x: c.x + CGFloat($0.0), y: c.y + CGFloat($0.1)) }
+                cands.append(.init(name: a.name, kind: 2, spots: spots, size: CGSize(width: sz.width + 4, height: sz.height), shown: 0, small: true))
             }
             // Names keep off the route and the road ridden too, so neither is hidden.
             var lines: [CGRect] = []
@@ -559,13 +619,13 @@ struct MapDrawing: View {
                     last = q
                 }
             }
-            for lab in MapLogic.placeLabels(cands, obstacles: lay.obstacles + lines, bounds: lay.bounds) {
+            for lab in MapLogic.placeLabels(cands, obstacles: lay.obstacles + lines, bounds: lay.bounds, max: MapLogic.nameLimit(variant)) {
                 let c = CGPoint(x: lab.rect.midX, y: lab.rect.midY)
-                let halo = ctx.resolve(Text(lab.name).font(font).foregroundColor(pal.ground))
+                let halo = ctx.resolve(Text(lab.name).font(lab.small ? smallFont : bigFont).foregroundColor(pal.ground))
                 for (dx, dy) in [(-1.5, 0.0), (1.5, 0), (0, -1.5), (0, 1.5), (-1.1, -1.1), (1.1, 1.1), (-1.1, 1.1), (1.1, -1.1)] {
                     ctx.draw(halo, at: CGPoint(x: c.x + dx, y: c.y + dy))
                 }
-                if let t = texts[lab.name] { ctx.draw(t, at: c) }
+                ctx.draw(resolved(lab.name, small: lab.small), at: c)
             }
             // The rider: a pointer in a ring, always pointing up (the way they face).
             ctx.fill(Path(ellipseIn: CGRect(x: centre.x - 28 * k, y: centre.y - 28 * k, width: 56 * k, height: 56 * k)), with: .color(pal.pointer))

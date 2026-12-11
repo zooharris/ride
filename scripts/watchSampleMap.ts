@@ -7,17 +7,17 @@
  * Run where the tiles can be reached:  npx vite-node scripts/watchSampleMap.ts <out.json>
  */
 import { writeFileSync } from 'node:fs';
-import { ROADS, metresBetween, pack, roadsMessage, tilesAround, waysOfTile, type LatLon, type NamedWay, type Way } from '../src/watch/roads';
+import { ROADS, areasNear, metresBetween, pack, roadsMessage, tilesAround, waysOfTile, type Area, type LatLon, type NamedWay, type Way } from '../src/watch/roads';
 
 const PLACE = { name: 'Reston, Virginia (W&OD trail, Dulles Toll Road)', at: [38.9516, -77.3445] as LatLon };
 const out = process.argv[2] ?? 'PictureMap.json';
 
 const tj = await (await fetch(ROADS.tileJson)).json() as { tiles: string[] };
-const ways: Way[] = [], names: NamedWay[] = [];
+const ways: Way[] = [], names: NamedWay[] = [], areas: Area[] = [];
 for (const [x, y] of tilesAround(PLACE.at[0], PLACE.at[1], ROADS.zoom, 3400)) {
   const r = await fetch(tj.tiles[0].replace('{z}', String(ROADS.zoom)).replace('{x}', String(x)).replace('{y}', String(y)));
   const w = waysOfTile(new Uint8Array(await r.arrayBuffer()), x, y, ROADS.zoom);
-  ways.push(...w.ways); names.push(...w.names);
+  ways.push(...w.ways); names.push(...w.names); areas.push(...w.areas);
 }
 console.log('ways by kind', [0, 1, 2, 3, 4].map((k) => ways.filter((w) => w.k === k).length));
 
@@ -67,7 +67,7 @@ const road = roadAt(at(turn.m + 80).p);
 const scene = (before: number) => { const m = Math.max(0, turn.m - before), p = at(m).p; return { pos: [p[0], p[1], Math.round(headingAt(m))], inM: Math.round(before), along: Math.round(m) }; };
 const middle = scene(650), near = scene(170);
 const centre = at(middle.along).p;
-const msg = roadsMessage(ways, names, centre);
+const msg = { ...roadsMessage(ways, names, centre), ...areasNear(areas, centre) };
 const thin5 = (ps: LatLon[]) => ps.map((p) => [Math.round(p[0] * 1e5) / 1e5, Math.round(p[1] * 1e5) / 1e5]);
 const trailTo = (m: number) => thin5(path.slice(0, at(m).i).concat([at(m).p]));
 const sample = {
@@ -77,4 +77,6 @@ const sample = {
 };
 writeFileSync(out, JSON.stringify(sample));
 const bytes = JSON.stringify(pack(msg)).length;
+const areaBytes = JSON.stringify(pack(msg).pa).length + JSON.stringify(msg.an).length;
+console.log(`areas: ${msg.a.length} shapes, ${msg.a.reduce((a, x) => a + x[1].length, 0)} points, ${areaBytes} bytes, names ${msg.an.map((x) => x[1]).join(', ')}`);
 console.log(`route ${Math.round(along[along.length - 1])} m, ${turns.length} turns, next turn ${turn.kind} onto ${road}; roads message ${bytes} bytes, ${msg.l.length} lines, ${msg.l.reduce((a, l) => a + l.length, 0)} points, ${msg.n.length} named; by kind ${[0, 1, 2, 3, 4].map((k) => msg.k.filter((x) => x === k).length)}`);

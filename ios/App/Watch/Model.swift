@@ -33,6 +33,14 @@ struct RoadSet: Decodable, Equatable {
     var l: [[[Double]]] = []
     var k: [Int] = []
     var n: [NamedRoad] = []
+    /// Parkland and water (11 Dec): flat areas (0 parks and woods, 1 water), and the larger ones' names at their middles.
+    var a: [Area] = []
+    var an: [AreaName] = []
+    struct Area: Equatable { var kind: Int; var pts: [[Double]] }
+    struct AreaName: Decodable, Equatable {
+        var kind: Int; var name: String; var at: [Double]
+        init(from d: Decoder) throws { var c = try d.unkeyedContainer(); kind = try c.decode(Int.self); name = try c.decode(String.self); at = try c.decode([Double].self) }
+    }
     struct NamedRoad: Decodable, Equatable {
         var kind: Int; var name: String; var pts: [[Double]]
         init(kind: Int, name: String, pts: [[Double]]) { self.kind = kind; self.name = name; self.pts = pts }
@@ -59,13 +67,19 @@ struct RoadSet: Decodable, Equatable {
                 var kind: Int; var name: String; var steps: [Int]
                 init(from d: Decoder) throws { var c = try d.unkeyedContainer(); kind = try c.decode(Int.self); name = try c.decode(String.self); steps = try c.decode([Int].self) }
             }
+            struct PN2: Decodable {
+                var kind: Int; var steps: [Int]
+                init(from d: Decoder) throws { var c = try d.unkeyedContainer(); kind = try c.decode(Int.self); steps = try c.decode([Int].self) }
+            }
             n = ((try? c.decode([PN].self, forKey: .pn)) ?? []).map { NamedRoad(kind: $0.kind, name: $0.name, pts: line($0.steps)) }
+            a = ((try? c.decode([PN2].self, forKey: .pa)) ?? []).map { Area(kind: $0.kind, pts: line($0.steps)) }
+            an = (try? c.decode([AreaName].self, forKey: .an)) ?? []
         } else {
             l = try c.decode([[[Double]]].self, forKey: .l)
             n = (try? c.decode([NamedRoad].self, forKey: .n)) ?? []
         }
     }
-    enum CodingKeys: String, CodingKey { case l, k, n, pl, pn, c }
+    enum CodingKeys: String, CodingKey { case l, k, n, pl, pn, c, pa, an }
     func kind(_ i: Int) -> Int { i < k.count ? k[i] : 2 }
 }
 
@@ -385,6 +399,8 @@ final class RideModel: ObservableObject {
     /// The pictures mode may hold a zoom still.
     var pictureZoom: MapZoom?
     var pictureScale = false
+    /// Which of the two ways of naming streets (Todd to choose, 11 Dec): "a" a little more, "b" more.
+    var nameVariant = "a"
     var mapZoomShown: MapZoom { pictureZoom ?? mapZoom }
     func mapTapped() { zoom.tap(Date()) }
     func mapTappedTwice() { zoom.doubleTap() }

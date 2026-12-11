@@ -19,7 +19,8 @@ enum Pictures {
 
     /// Every screen the run takes a picture of.
     static let screens = ["splash", "ready", "ready-iphone", "key", "four", "two", "one", "workout", "turn",
-                          "map-middle", "map-near", "map-far", "map-noroute", "map-zoom", "car", "carturn", "paused",
+                          "map-middle", "map-near", "map-far", "map-noroute", "map-zoom",
+                          "map-middle-a", "map-middle-b", "map-near-a", "map-near-b", "car", "carturn", "paused",
                           "confirmend", "waiting", "wristdown", "remote", "music", "chooser", "summary", "check"]
 
     struct Sample: Decodable {
@@ -38,7 +39,10 @@ enum Pictures {
 
     @MainActor
     static func load(_ p: (screen: String, look: String), into m: RideModel) {
-        let screen = p.screen, look = p.look
+        var screen = p.screen
+        let look = p.look
+        // The two ways of naming streets, to compare: "map-middle-a", "map-near-b" and so on.
+        if screen.hasSuffix("-a") || screen.hasSuffix("-b") { m.nameVariant = String(screen.suffix(1)); screen = String(screen.dropLast(2)) }
         let map = sample()
         var f: [String: Any] = [
             "v": 1, "at": Date().timeIntervalSince1970 * 1000, "seq": 1, "st": "recording", "pr": false, "im": true,

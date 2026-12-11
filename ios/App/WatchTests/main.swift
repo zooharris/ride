@@ -49,6 +49,14 @@ let none = MapLogic.placeLabels([.init(name: "Long Name", kind: 0, spots: [CGPoi
 check(none.isEmpty, "a name with no room is left out, not shrunk")
 check(MapLogic.placeLabels(cands, obstacles: [], bounds: bounds, max: 4).count <= 4, "never more than four")
 
+// The two ways of naming (11 Dec): six names or eight, and the smaller style carried through.
+check(MapLogic.nameLimit("a") == 6 && MapLogic.nameLimit("b") == 8, "six names, or eight")
+var many: [MapLogic.LabelCandidate] = []
+for i in 0..<12 { many.append(.init(name: "N\(i)", kind: 3, spots: [CGPoint(x: 40 + CGFloat(i % 2) * 110, y: 20 + CGFloat(i) * 18)], size: CGSize(width: 60, height: 14), shown: CGFloat(i), small: true)) }
+let six = MapLogic.placeLabels(many, obstacles: [], bounds: CGRect(x: 0, y: 0, width: 200, height: 240), max: 6)
+check(six.count == 6 && six.allSatisfy { $0.small }, "variant a stops at six, small names stay small")
+check(MapLogic.placeLabels(many, obstacles: [], bounds: CGRect(x: 0, y: 0, width: 200, height: 240), max: 8).count == 8, "variant b stops at eight")
+
 // The clock's corner.
 let c = MapLogic.clockBox(size: CGSize(width: 205, height: 251), topInset: 31)
 check(c.maxX == 205 && c.minY == 0 && c.height >= 31 && c.width >= 60, "the clock's corner at the top right (\(c))")

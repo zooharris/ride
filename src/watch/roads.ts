@@ -33,7 +33,7 @@ export const KIND_RADIUS_M: Record<RoadKind, number> = { 0: 3000, 1: 3000, 2: 13
 /** Points closer than this are dropped, by kind (metres): the long roads seen from far need fewer points. */
 export const KIND_STEP_M: Record<RoadKind, number> = { 0: 25, 1: 20, 2: 11, 3: 8, 4: 11 };
 /** Names are sent for main and connecting roads, and for residential streets near the rider (for the Near view). */
-export const NAME_RADIUS_M: Record<RoadKind, number> = { 0: 3000, 1: 3000, 2: 600, 3: 0, 4: 0 };
+export const NAME_RADIUS_M: Record<RoadKind, number> = { 0: 3000, 1: 3000, 2: 1000, 3: 0, 4: 0 };
 
 export function kindOf(cls: string, subclass?: string, ramp?: boolean): RoadKind | undefined {
   if (cls === 'motorway' || cls === 'trunk' || cls === 'primary') return ramp ? 1 : 0;
@@ -49,11 +49,26 @@ export function kindOf(cls: string, subclass?: string, ramp?: boolean): RoadKind
 export interface Way { k: RoadKind; p: LatLon[] }
 /** A named road, for the street names: its kind, its name, and its line. */
 export interface NamedWay { k: RoadKind; n: string; p: LatLon[] }
-/** What the watch is sent: where from, the lines, each line's kind, and the named lines. */
-export interface RoadsMessage { c: LatLon; l: LatLon[][]; k: RoadKind[]; n: Array<[RoadKind, string, LatLon[]]> }
+/** Parkland and water (11 Dec): flat areas drawn under the roads. 0 parks and woods, 1 water. */
+export type AreaKind = 0 | 1;
+export interface Area { k: AreaKind; p: LatLon[]; n?: string }
+export const AREAS = {
+  /** How far from the rider areas are sent (metres): the Middle view and a little more. */
+  radiusM: 1600,
+  /** Shapes are simplified to within this many metres, and areas smaller than this (square metres) are left out. */
+  simplifyM: 12, minAreaM2: 1500,
+  /** At most this many points of areas in a message. */
+  maxPoints: 1800,
+  /** Names for areas at least this large (square metres). */
+  nameAreaM2: 40000,
+} as const;
+
+/** What the watch is sent: where from, the lines, each line's kind, the named lines, and the areas (with the larger
+ *  ones' names). */
+export interface RoadsMessage { c: LatLon; l: LatLon[][]; k: RoadKind[]; n: Array<[RoadKind, string, LatLon[]]>; a?: Array<[AreaKind, LatLon[]]>; an?: Array<[AreaKind, string, LatLon]> }
 /** The same, packed for the trip to the watch: each line a flat list of whole steps of 0.00001 degree (about a
  *  metre), the first from the centre and each after from the point before. About a third of the size. */
-export interface PackedRoads { c: LatLon; pl: number[][]; k: RoadKind[]; pn: Array<[RoadKind, string, number[]]> }
+export interface PackedRoads { c: LatLon; pl: number[][]; k: RoadKind[]; pn: Array<[RoadKind, string, number[]]>; pa?: Array<[AreaKind, number[]]>; an?: Array<[AreaKind, string, LatLon]> }
 
 export function pack(m: RoadsMessage): PackedRoads {
   const q = (v: number) => Math.round(v * 1e5);
@@ -63,7 +78,7 @@ export function pack(m: RoadsMessage): PackedRoads {
     for (const p of pts) { const a = q(p[0]), b = q(p[1]); out.push(a - la, b - lo); la = a; lo = b; }
     return out;
   };
-  return { c: m.c, pl: m.l.map(line), k: m.k, pn: m.n.map(([k, n, p]) => [k, n, line(p)]) };
+  return { c: m.c, pl: m.l.map(line), k: m.k, pn: m.n.map(([k, n, p]) => [k, n, line(p)]), pa: (m.a ?? []).map(([k, p]) => [k, line(p)]), an: m.an ?? [] };
 }
 export function unpack(p: PackedRoads): RoadsMessage {
   const line = (d: number[]) => {
@@ -72,7 +87,66 @@ export function unpack(p: PackedRoads): RoadsMessage {
     for (let i = 0; i + 1 < d.length; i += 2) { la += d[i]; lo += d[i + 1]; out.push([la / 1e5, lo / 1e5]); }
     return out;
   };
-  return { c: p.c, l: p.pl.map(line), k: p.k, n: p.pn.map(([k, n, d]) => [k, n, line(d)]) };
+  return { c: p.c, l: p.pl.map(line), k: p.k, n: p.pn.map(([k, n, d]) => [k, n, line(d)]), a: (p.pa ?? []).map(([k, d]) => [k, line(d)]), an: p.an ?? [] };
+}
+
+/** Metres east and north of `o`, for shape arithmetic. */
+const flat = (o: LatLon, p: LatLon): [number, number] => [(p[1] - o[1]) * 111320 * Math.cos((o[0] * Math.PI) / 180), (p[0] - o[0]) * 110540];
+/** A ring's area in square metres. */
+export function ringArea(p: LatLon[]): number {
+  if (p.length < 3) return 0;
+  const q = p.map((x) => flat(p[0], x));
+  let a = 0;
+  for (let i = 0; i < q.length; i++) { const [x1, y1] = q[i], [x2, y2] = q[(i + 1) % q.length]; a += x1 * y2 - x2 * y1; }
+  return Math.abs(a) / 2;
+}
+/** A ring simplified to within `tol` metres (Douglas-Peucker), its shape kept. */
+export function simplify(p: LatLon[], tol: number): LatLon[] {
+  if (p.length < 5) return p;
+  const q = p.map((x) => flat(p[0], x));
+  const keep = new Uint8Array(p.length); keep[0] = keep[p.length - 1] = 1;
+  const stack: Array<[number, number]> = [[0, p.length - 1]];
+  while (stack.length) {
+    const [a, b] = stack.pop()!;
+    const [ax, ay] = q[a], [bx, by] = q[b], dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy) || 1;
+    let far = -1, fd = tol;
+    for (let i = a + 1; i < b; i++) { const d = len > 1e-6 ? Math.abs(dy * (q[i][0] - ax) - dx * (q[i][1] - ay)) / len : Math.hypot(q[i][0] - ax, q[i][1] - ay); if (d > fd) { fd = d; far = i; } }
+    if (far >= 0) { keep[far] = 1; stack.push([a, far], [far, b]); }
+  }
+  const out = p.filter((_, i) => keep[i]);
+  return out.length >= 3 ? out : p.slice(0, 3);
+}
+/** The middle of a ring (its points' average), for its name. */
+const middle = (p: LatLon[]): LatLon => [p.reduce((a, x) => a + x[0], 0) / p.length, p.reduce((a, x) => a + x[1], 0) / p.length];
+
+/** The areas near the rider, simplified rather than dropped, largest first within the point budget; and the names of
+ *  the larger ones. */
+export function areasNear(areas: Area[], at: LatLon): { a: Array<[AreaKind, LatLon[]]>; an: Array<[AreaKind, string, LatLon]> } {
+  // Name points (a lake's name) name the water area whose bounds hold them.
+  const points = areas.filter((x) => x.p.length === 1 && x.n);
+  const named = areas.filter((x) => x.p.length > 2).map((x) => {
+    if (x.n || x.k !== 1) return x;
+    const la = x.p.map((p) => p[0]), lo = x.p.map((p) => p[1]);
+    const hit = points.find((q) => q.p[0][0] >= Math.min(...la) && q.p[0][0] <= Math.max(...la) && q.p[0][1] >= Math.min(...lo) && q.p[0][1] <= Math.max(...lo));
+    return hit ? { ...x, n: hit.n } : x;
+  });
+  const near = named
+    .filter((x) => x.p.some((p) => metresBetween(p, at) <= AREAS.radiusM))
+    .map((x) => ({ ...x, area: ringArea(x.p) }))
+    .filter((x) => x.area >= AREAS.minAreaM2)
+    .sort((a, b) => b.area - a.area);
+  const a: Array<[AreaKind, LatLon[]]> = [], an: Array<[AreaKind, string, LatLon]> = [];
+  let budget: number = AREAS.maxPoints;
+  for (const x of near) {
+    let p = simplify(x.p, AREAS.simplifyM);
+    // Over budget: simplify harder before leaving a shape out.
+    for (let tol: number = AREAS.simplifyM * 2; p.length > budget && tol <= 200; tol *= 2) p = simplify(x.p, tol);
+    if (p.length > budget) continue;
+    a.push([x.k, p.map((q) => [Math.round(q[0] * 1e5) / 1e5, Math.round(q[1] * 1e5) / 1e5] as LatLon)]);
+    budget -= p.length;
+    if (x.n && x.area >= AREAS.nameAreaM2 && !an.some((y) => y[1] === x.n)) { const m = middle(x.p); an.push([x.k, x.n, [Math.round(m[0] * 1e5) / 1e5, Math.round(m[1] * 1e5) / 1e5]]); }
+  }
+  return { a, an };
 }
 
 export type LatLon = [number, number];
@@ -122,9 +196,39 @@ export function nearbyLines(ways: LatLon[][], at: LatLon, o: { radiusM?: number;
 }
 
 /** The ways of one tile's roads layer, with their kinds, and its named roads, as latitude and longitude. */
-export function waysOfTile(bytes: Uint8Array, x: number, y: number, z: number): { ways: Way[]; names: NamedWay[] } {
+export function waysOfTile(bytes: Uint8Array, x: number, y: number, z: number): { ways: Way[]; names: NamedWay[]; areas: Area[] } {
   const tile = new VectorTile(new Pbf(bytes));
-  const ways: Way[] = [], names: NamedWay[] = [];
+  const ways: Way[] = [], names: NamedWay[] = [], areas: Area[] = [];
+  // Parkland, woods and water (11 Dec): the park layer, wooded land cover, and water.
+  const rings = (layerName: string, k: AreaKind, ok: (props: Record<string, unknown>) => boolean) => {
+    const l = tile.layers[layerName];
+    if (!l) return;
+    for (let i = 0; i < l.length; i++) {
+      const f = l.feature(i);
+      if (f.type !== 3 || !ok(f.properties)) continue;
+      const n = String(f.properties['name:latin'] ?? f.properties.name ?? '').trim() || undefined;
+      for (const ring of f.loadGeometry()) {
+        const p = ring.map((pt) => tilePoint(x, y, z, pt.x, pt.y, l.extent));
+        // Outer rings only (holes, such as an island in a lake, run the other way round and are left to the drawing).
+        let s2 = 0;
+        for (let j = 0; j < ring.length; j++) { const a = ring[j], b = ring[(j + 1) % ring.length]; s2 += a.x * b.y - b.x * a.y; }
+        if (s2 < 0) continue;
+        areas.push({ k, p, n });
+      }
+    }
+  };
+  rings('park', 0, () => true);
+  rings('landcover', 0, (p) => p.class === 'wood' || p.subclass === 'park' || p.subclass === 'nature_reserve');
+  rings('water', 1, (p) => p.class !== 'swimming_pool');
+  // Lakes' names come as points of their own: given to the water area they fall in.
+  const wn = tile.layers.water_name;
+  if (wn) for (let i = 0; i < wn.length; i++) {
+    const f = wn.feature(i);
+    const n = String(f.properties['name:latin'] ?? f.properties.name ?? '').trim();
+    if (f.type !== 1 || !n) continue;
+    const pt = f.loadGeometry()[0]?.[0];
+    if (pt) areas.push({ k: 1, p: [tilePoint(x, y, z, pt.x, pt.y, wn.extent)], n });
+  }
   const layer = tile.layers.transportation;
   if (layer) for (let i = 0; i < layer.length; i++) {
     const f = layer.feature(i);
@@ -141,7 +245,7 @@ export function waysOfTile(bytes: Uint8Array, x: number, y: number, z: number): 
     if (f.type !== 2 || !n || k == null || k > 2) continue;
     for (const ring of f.loadGeometry()) names.push({ k, n, p: ring.map((pt) => tilePoint(x, y, z, pt.x, pt.y, nl.extent)) });
   }
-  return { ways, names };
+  return { ways, names, areas };
 }
 
 /** What the watch is sent from the ways round the rider: each kind as far out as it is drawn, thinned; the named roads
@@ -172,7 +276,7 @@ export function roadsMessage(ways: Way[], names: NamedWay[], at: LatLon, o: { ma
 /** Fetches and keeps the roads round the rider; `get` fetches bytes (the network, or a test's own). */
 export class RoadsNear {
   private url?: string;
-  private cache = new Map<string, { ways: Way[]; names: NamedWay[] }>();
+  private cache = new Map<string, { ways: Way[]; names: NamedWay[]; areas: Area[] }>();
   private busy = false;
   last?: LatLon;
   constructor(private get: (url: string) => Promise<ArrayBuffer | string>) {}
@@ -190,20 +294,20 @@ export class RoadsNear {
         if (!tiles?.[0]) return undefined;
         this.url = tiles[0];
       }
-      const ways: Way[] = [], names: NamedWay[] = [];
+      const ways: Way[] = [], names: NamedWay[] = [], areas: Area[] = [];
       for (const [x, y] of tilesAround(at[0], at[1], ROADS.zoom, ROADS.radiusM)) {
         const key = `${x}/${y}`;
         let w = this.cache.get(key);
         if (!w) {
           const b = await this.get(this.url.replace('{z}', String(ROADS.zoom)).replace('{x}', String(x)).replace('{y}', String(y)));
-          w = typeof b === 'string' ? { ways: [], names: [] } : waysOfTile(new Uint8Array(b), x, y, ROADS.zoom);
+          w = typeof b === 'string' ? { ways: [], names: [], areas: [] } : waysOfTile(new Uint8Array(b), x, y, ROADS.zoom);
           this.cache.set(key, w);
           if (this.cache.size > 40) this.cache.delete(this.cache.keys().next().value as string);
         }
-        ways.push(...w.ways); names.push(...w.names);
+        ways.push(...w.ways); names.push(...w.names); areas.push(...w.areas);
       }
       this.last = at;
-      return pack(roadsMessage(ways, names, at));
+      return pack({ ...roadsMessage(ways, names, at), ...areasNear(areas, at) });
     } catch { return undefined; } finally { this.busy = false; }
   }
 }

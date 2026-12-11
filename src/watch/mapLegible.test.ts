@@ -104,15 +104,16 @@ describe('the roads, packed for the trip to the watch', () => {
 describe('the corrections of 11 Dec', () => {
   const rp = swift('Watch/RidePages.swift');
   it('always names the road the rider is on, and lets names sit beside a road', () => {
-    expect(rp).toMatch(/The road the rider is on, if it has a name: always named/);
-    expect(rp).toMatch(/kind: riding \? -1 : r\.kind/);
+    expect(rp).toMatch(/The road the rider is on, if it has a name/);
+    expect(rp).toMatch(/if riding \{ role = -1 \}/);
     expect(rp).toMatch(/spots\.append\(CGPoint\(x: p\.x \+ nx, y: p\.y \+ ny\)\)/);
   });
-  it('stops the screen edge short of the clock, and puts a dark patch behind the clock on the Day map only', () => {
+  it('stops the screen edge short of the clock, and shades the Day map softly under the clock (no patch)', () => {
     const style = swift('Watch/Style.swift');
     expect(style).toMatch(/struct ScreenEdge[\s\S]*clockBox[\s\S]*destinationOut/);
     expect(style).not.toMatch(/RoundedRectangle\(cornerRadius: 98 \* k, style: \.continuous\)\.strokeBorder\(edge/);
-    expect(rp).toMatch(/if m\.mapLook == "day" \{\s*RoundedRectangle\(cornerRadius: 16 \* k\)\.fill\(Color\.black\)/);
+    expect(rp).toMatch(/if m\.mapLook == "day" \{\s*RadialGradient\(/);
+    expect(rp).not.toMatch(/RoundedRectangle\(cornerRadius: 16 \* k\)\.fill\(Color\.black\)\s*\.frame\(width: g\.size\.width \* 0\.255/);
   });
 });
 
@@ -136,5 +137,38 @@ describe('Red night leaves nothing green, blue or grey-dark on the watch (11 Dec
   });
   it('keeps the workout page\'s word for the standing clear of the rounded foot', () => {
     expect(swift('Watch/Pages.swift')).toMatch(/standingColor\(st, red: m\.red\)\)\s*\/\/ Clear of the screen's rounded foot[^\n]*\n\s*\.padding\(\.bottom, w\.next == nil/);
+  });
+});
+
+describe('parkland and water (11 Dec)', () => {
+  it('sends areas near the rider, simplified rather than dropped, within the budget, naming the larger ones', async () => {
+    const { areasNear, ringArea, simplify, AREAS } = await import('./roads');
+    const ring = (n: number, e: number, r: number, pts = 400) => Array.from({ length: pts }, (_, i) => off(n + r * Math.sin((i / pts) * 2 * Math.PI), e + r * Math.cos((i / pts) * 2 * Math.PI)));
+    const big = ring(200, 200, 300), small = ring(-100, -100, 30), far = ring(5000, 0, 300);
+    expect(ringArea(big)).toBeGreaterThan(250000);
+    expect(simplify(big, 12).length).toBeLessThan(big.length / 4);
+    const r = areasNear([{ k: 0, p: big, n: 'Lake Fairfax Park' }, { k: 1, p: small }, { k: 1, p: far, n: 'Far Lake' }, { k: 1, p: [off(-100, -100)], n: 'Pond' }], at);
+    expect(r.a.map((x) => x[0])).toEqual([0, 1]);
+    expect(r.an.map((x) => x[1])).toEqual(['Lake Fairfax Park']);
+    expect(r.a.reduce((n, x) => n + x[1].length, 0)).toBeLessThanOrEqual(AREAS.maxPoints);
+    const many = Array.from({ length: 40 }, (_, i) => ({ k: 0 as const, p: ring(i * 30, 0, 200, 600) }));
+    const m = areasNear(many, at);
+    expect(m.a.reduce((n, x) => n + x[1].length, 0)).toBeLessThanOrEqual(AREAS.maxPoints);
+    expect(m.a.length).toBe(40);
+  });
+});
+
+describe('the watch, 11 Dec morning', () => {
+  it('never shows the profile name', () => {
+    const pages = swift('Watch/Pages.swift') + swift('Watch/RidePages.swift');
+    expect(pages).not.toMatch(/frame\?\.prof/);
+    expect(pages).toMatch(/Caption\(text: "COCKPIT", color: Ink\.soft\)/);
+  });
+  it('draws parks and water under the roads, and names streets in two variants for Todd to choose', () => {
+    const rp = swift('Watch/RidePages.swift');
+    expect(rp.indexOf('Parkland, woods and water, flat under the roads')).toBeLessThan(rp.indexOf('for kind in MapLogic.drawOrder'));
+    expect(rp).toMatch(/max: MapLogic\.nameLimit\(variant\)/);
+    expect(rp).toMatch(/size: 13\)/);
+    expect(swift('Watch/Pictures.swift')).toMatch(/"map-middle-a", "map-middle-b", "map-near-a", "map-near-b"/);
   });
 });

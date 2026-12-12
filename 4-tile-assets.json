@@ -1,0 +1,65 @@
+[
+  {
+    "Appearances" : {
+      "UIAppearanceAny" : 0
+    },
+    "AssetStorageVersion" : "Xcode 26.6 (17F113) via AssetCatalogSimulatorAgent",
+    "Authoring Tool" : "@(#)PROGRAM:CoreThemeDefinition  PROJECT:CoreThemeDefinition-653.4  [IIO-2784.5.4]",
+    "CoreUIVersion" : 975,
+    "DumpToolVersion" : 975.2,
+    "Key Format" : [
+      "kCRThemeAppearanceName",
+      "kCRThemeLocalizationName",
+      "kCRThemeScaleName",
+      "kCRThemeIdiomName",
+      "kCRThemeSubtypeName",
+      "kCRThemeIdentifierName",
+      "kCRThemeElementName",
+      "kCRThemePartName"
+    ],
+    "MainVersion" : "@(#)PROGRAM:CoreUI  PROJECT:CoreUI-975",
+    "Platform" : "watch",
+    "PlatformVersion" : "10.0",
+    "SchemaVersion" : 2,
+    "StorageVersion" : 17,
+    "Timestamp" : 1797045494
+  },
+  {
+    "AssetType" : "Image",
+    "BitsPerComponent" : 8,
+    "ColorModel" : "RGB",
+    "Colorspace" : "srgb",
+    "Compression" : "deepmap2",
+    "Encoding" : "ARGB",
+    "Idiom" : "universal",
+    "Name" : "Mark",
+    "NameIdentifier" : 64633,
+    "Opaque" : false,
+    "PixelHeight" : 33,
+    "PixelWidth" : 64,
+    "RenditionName" : "Mark@2x.png",
+    "Scale" : 2,
+    "SHA1Digest" : "7FF502F6FA8BF39DE1D97BDA62E7D961E9222CA0BB702AFA4C82A15F9EF12ABE",
+    "SizeOnDisk" : 2834,
+    "Template Mode" : "automatic"
+  },
+  {
+    "AssetType" : "Image",
+    "BitsPerComponent" : 8,
+    "ColorModel" : "Monochrome",
+    "Colorspace" : "gray gamma 22",
+    "Compression" : "deepmap2",
+    "Encoding" : "Gray",
+    "Idiom" : "universal",
+    "Name" : "MarkMono",
+    "NameIdentifier" : 64581,
+    "Opaque" : false,
+    "PixelHeight" : 33,
+    "PixelWidth" : 64,
+    "RenditionName" : "MarkMono@2x.png",
+    "Scale" : 2,
+    "SHA1Digest" : "B5E65ABA4FC40BFCACE49FED30DA6E9B5142969EAAB38D1FE7A65D4C48520F04",
+    "SizeOnDisk" : 1727,
+    "Template Mode" : "template"
+  }
+]

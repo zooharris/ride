@@ -1,0 +1,11 @@
+** BUILD SUCCEEDED **
+/Users/runner/work/ride/ride/ios/App/App/RideSound.swift:18:17: warning: stored property 'voice' of 'Sendable'-conforming class 'RideSound' has non-Sendable type 'AVSpeechSynthesizer'
+/Users/runner/work/ride/ride/ios/App/App/SceneDelegate.swift:1365:84: warning: passing non-Sendable parameter '$0' to function expecting a '@Sendable' closure
+/Users/runner/work/ride/ride/ios/App/App/SceneDelegate.swift:1384:64: warning: passing non-Sendable parameter '$0' to function expecting a '@Sendable' closure
+/Users/runner/work/ride/ride/ios/App/App/SceneDelegate.swift:1393:96: warning: passing non-Sendable parameter '$0' to function expecting a '@Sendable' closure
+/Users/runner/work/ride/ride/ios/App/App/SceneDelegate.swift:1396:68: warning: passing non-Sendable parameter '$0' to function expecting a '@Sendable' closure
+/Users/runner/work/ride/ride/ios/App/App/SceneDelegate.swift:1397:78: warning: passing non-Sendable parameter '$0' to function expecting a '@Sendable' closure
+/Users/runner/work/ride/ride/ios/App/App/SceneDelegate.swift:1419:78: warning: passing non-Sendable parameter '$0' to function expecting a '@Sendable' closure
+/Users/runner/work/ride/ride/ios/App/Watch/Session.swift:57:40: warning: capture of 'self' with non-Sendable type 'WorkoutSession' in a '@Sendable' closure
+/Users/runner/work/ride/ride/ios/App/Watch/Session.swift:57:53: warning: capture of 'config' with non-Sendable type 'HKWorkoutConfiguration' in a '@Sendable' closure
+/Users/runner/work/ride/ride/ios/App/Watch/Style.swift:212:42: warning: 'onChange(of:perform:)' was deprecated in watchOS 10.0: Use `onChange` with a two or zero parameter action closure instead.

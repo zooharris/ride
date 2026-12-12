@@ -1,0 +1,7 @@
+** BUILD SUCCEEDED **
+/Users/runner/work/ride/ride/ios/App/Watch/Session.swift:57:40: warning: capture of 'self' with non-Sendable type 'WorkoutSession' in a '@Sendable' closure
+/Users/runner/work/ride/ride/ios/App/Watch/Session.swift:57:53: warning: capture of 'config' with non-Sendable type 'HKWorkoutConfiguration' in a '@Sendable' closure
+/Users/runner/work/ride/ride/ios/App/Watch/Style.swift:212:42: warning: 'onChange(of:perform:)' was deprecated in watchOS 10.0: Use `onChange` with a two or zero parameter action closure instead.
+warning: Building targets in manual order is deprecated - check "Parallelize build for command-line builds" in the project editor, or set DISABLE_MANUAL_TARGET_ORDER_BUILD_WARNING in any of the targets in the current build to suppress this warning
+warning: ONLY_ACTIVE_ARCH=YES requested with multiple ARCHS and no active architecture could be computed; building for all applicable architectures (in target 'CockpitTile' from project 'App')
+warning: ONLY_ACTIVE_ARCH=YES requested with multiple ARCHS and no active architecture could be computed; building for all applicable architectures (in target 'CockpitWatch' from project 'App')

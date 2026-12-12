@@ -1,0 +1,14 @@
+# Ready (every state), the workout page and the lists, every look (11 Dec, evening).
+ready
+ready-loaded
+ready-today
+ready-free
+ready-workout
+ready-route
+ready-long
+ready-with
+ready-open
+ready-away
+ready-routes
+ready-profiles
+workout

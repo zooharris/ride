@@ -246,9 +246,11 @@ struct ReadyView: View {
                 LogoImage(name: "Logo").frame(height: 26 * k)
                 LogoImage(name: "Mark").frame(height: 26 * k)
             }
-            .frame(width: 396 * k * (1 - MapLogic.clockShare) - 30 * k - 10 * k, alignment: .leading)
+            .frame(width: 396 * k * (1 - MapLogic.clockShare) - 30 * k - 10 * k, height: 26 * k, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
-            CardPanel(card: card).frame(height: 236 * k)
+            // On the watch's clock's line (11 Dec, evening): the header's middle at the clock's middle, on both sizes.
+            .padding(.top, max(0, MapBanner.clockMid(height: m.screenSize.height) - 28 * k - 13 * k))
+            CardPanel(card: card).frame(height: 246 * k)
             if let n = m.note {
                 Text(n).font(barlow(16, .medium, k)).foregroundColor(Ink.amber).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7)
             }
@@ -304,9 +306,11 @@ struct CardPanel: View {
                         ForEach(name.map { ReadyLogic.names($0).map { "Route · \($0)" } } ?? ["+ Add route"], id: \.self) { t in Text(t).lineLimit(1).fixedSize() }
                         Text(name.map { "Route · \(ReadyLogic.names($0).last ?? $0)" } ?? "+ Add route").lineLimit(1).minimumScaleFactor(0.6)
                     }
-                    .font(barlow(18, .semibold, k)).foregroundColor(.white)
-                    .padding(.horizontal, 12 * k).frame(height: 34 * k)
+                    // Large enough for a gloved finger (11 Dec, evening): the card's full width, and taller.
+                    .font(barlow(20, .semibold, k)).foregroundColor(.white)
+                    .padding(.horizontal, 14 * k).frame(maxWidth: .infinity, minHeight: 52 * k, maxHeight: 52 * k, alignment: .leading)
                     .background(Capsule().fill(Ink.button))
+                    .contentShape(Rectangle())
                 }.buttonStyle(.plain)
             }
         }
@@ -521,7 +525,8 @@ private func standingColor(_ s: String?, red: Bool = false) -> Color {
 
 struct WorkoutPage: View {
     @EnvironmentObject var m: RideModel
-    var body: some View { Board(edge: zoneEdge(m)) { Inner() } }
+    // No colored edge on the workout page (11 Dec, evening): the standing is said by ON TARGET and the colored watts.
+    var body: some View { Board(edge: .clear) { Inner() } }
     struct Inner: View {
         @EnvironmentObject var m: RideModel
         @Environment(\.k) var k
@@ -541,14 +546,15 @@ struct WorkoutPage: View {
                     Circle().stroke(Ink.button, lineWidth: 16 * k)
                     // In Red night the three standings differ by the ring's fill as well as in words: solid, dashed, thin.
                     Circle().trim(from: 0, to: share).stroke(ring, style: Self.ringStyle(m.red ? w.standing : nil, k)).rotationEffect(.degrees(-90))
-                    VStack(spacing: 0) {
-                        Text(w.done ? "DONE" : w.held ? "WAIT" : Words.clock(w.left)).font(barlow(76, .bold, k)).foregroundColor(old ? Ink.grey : .white).lineLimit(1).minimumScaleFactor(0.5)
-                        Text(w.held ? "PRESS LAP TO START" : "LEFT IN STEP").font(barlow(20, .semibold, k)).foregroundColor(Ink.soft)
-                    }
+                    // The time alone inside the ring, wholly within its inner edge (11 Dec, evening).
+                    Text(w.done ? "DONE" : w.held ? "WAIT" : Words.clock(w.left)).font(barlow(band ? 58 : 72, .bold, k)).foregroundColor(old ? Ink.grey : .white)
+                        .lineLimit(1).minimumScaleFactor(0.5).frame(width: (band ? 96 : 124) * k)
                 }
                 // A smaller ring while the turn band shows, so the word for the standing and the next step still fit
                 // above the screen's rounded foot on the smallest watch (11 Dec).
-                .frame(width: (band ? 140 : 176) * k, height: (band ? 140 : 176) * k).padding((band ? 6 : 10) * k)
+                .frame(width: (band ? 128 : 160) * k, height: (band ? 128 : 160) * k).padding(.top, (band ? 2 : 6) * k)
+                // The words under the ring, clear of it (11 Dec, evening): never across it.
+                Text(w.held ? "PRESS LAP TO START" : "LEFT IN STEP").font(barlow(18, .semibold, k)).tracking(1 * k).foregroundColor(Ink.soft).lineLimit(1).fixedSize()
                 HStack(alignment: .firstTextBaseline, spacing: 10 * k) {
                     Text(Words.whole(reading.value)).font(barlow(60, .bold, k)).foregroundColor(old ? .white : standingColor(w.standing, red: m.red))
                     Text(w.high > 0 ? "\(w.unit) · target \(Int(w.low))–\(Int(w.high))" : "\(w.unit) · ride by feel").font(barlow(24, .semibold, k)).foregroundColor(Ink.soft)

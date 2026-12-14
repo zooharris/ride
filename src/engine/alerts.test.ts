@@ -6,7 +6,8 @@ const input = (o: Partial<AlertInput> = {}): AlertInput => ({ now: T, riding: tr
 
 describe('the alert strip', () => {
   it('calls a sensor lost only after it has been gone a while', () => {
-    let s = stepAlerts(startAlerts(), input({ now: T - 1000 })).state; // connected on this ride first
+    let s = stepAlerts(startAlerts(), input({ now: T - 40000 })).state; // in use on this ride first: connected 30 seconds
+    s = stepAlerts(s, input({ now: T - 1000 })).state;
     s = stepAlerts(s, input({ sensors: [{ id: 'hr', title: 'Polar H10', connected: false }] })).state;
     const early = stepAlerts(s, input({ now: T + 5000, sensors: [{ id: 'hr', title: 'Polar H10', connected: false }] }));
     expect(early.alerts).toHaveLength(0);
@@ -37,7 +38,8 @@ describe('the alert strip', () => {
     expect(stepAlerts(dismissAlert(a.state, 'rain'), input({ now: T + 1000 })).alerts).toHaveLength(0);
   });
   it('puts a lost sensor first when several are waiting', () => {
-    let s = stepAlerts(startAlerts(), input({ now: T - 1000, sensors: [{ id: 'hr', title: 'H', connected: true }] })).state;
+    let s = stepAlerts(startAlerts(), input({ now: T - 40000, sensors: [{ id: 'hr', title: 'H', connected: true }] })).state;
+    s = stepAlerts(s, input({ now: T - 1000, sensors: [{ id: 'hr', title: 'H', connected: true }] })).state;
     const lost = { sensors: [{ id: 'hr', title: 'H', connected: false }, { id: 'pm', title: 'P', connected: true, battery: 5 }] };
     s = stepAlerts(s, input(lost)).state;
     const r = stepAlerts(s, input({ ...lost, now: T + 11000 }));
@@ -51,5 +53,33 @@ describe('a device not brought today', () => {
     const t0 = 1_800_000_000_000;
     const at = (secs: number, home: boolean, strap: boolean) => stepAlerts(st, { now: t0 + secs * 1000, riding: true, rideSecs: secs, sensors: [{ id: 'old', title: 'Old strap', connected: home }, { id: 'hr', title: 'Strap', connected: strap }] });
     for (let t = 0; t <= 60; t++) { const r = at(t, false, t < 40); st = r.state; if (t === 60) expect(r.alerts.map((a) => a.key)).toEqual(['lost:hr']); }
+  });
+
+  it('never calls lost a device that was only near as the ride began (the Trek lights of 13 Dec)', () => {
+    // Three lights left at home: in reach as the ride starts, connected for a few seconds, then out of reach as the
+    // rider rides away. They were never in use on the ride, so nothing is said about them, then or later.
+    const t0 = 1_000_000;
+    let st = startAlerts();
+    const lights = (on: boolean) => ['a', 'b', 'c'].map((id) => ({ id, title: `Trek light ${id}`, connected: on }));
+    for (let t = 0; t <= 600; t++) {
+      const r = stepAlerts(st, { now: t0 + t * 1000, riding: true, rideSecs: t, sensors: lights(t < 12) });
+      st = r.state;
+      expect(r.alerts).toEqual([]);
+    }
+  });
+
+  it('calls a device lost once it was in use (30 seconds connected) and then dropped; it may be told again after coming back', () => {
+    const t0 = 2_000_000;
+    let st = startAlerts();
+    const keys: string[][] = [];
+    const strap = (t: number) => (t < 100) || (t >= 150 && t < 300);
+    for (let t = 0; t <= 400; t++) {
+      const r = stepAlerts(st, { now: t0 + t * 1000, riding: true, rideSecs: t, sensors: [{ id: 'hr', title: 'Strap', connected: strap(t) }] });
+      st = r.state;
+      if (t === 105 || t === 120) keys.push(r.alerts.map((a) => a.key));
+      if (t === 120) st = dismissAlert(st, 'lost:hr');
+      if (t === 130 || t === 320) keys.push(r.alerts.map((a) => a.key));
+    }
+    expect(keys).toEqual([[], ['lost:hr'], [], ['lost:hr']]);
   });
 });

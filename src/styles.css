@@ -2270,3 +2270,15 @@ html[data-theme='day'] body .screen.ride.m-clear { animation-name: clearsweep-da
 .splash-line { position: absolute; left: 0; right: 0; transform: translateY(-50%); text-align: center; white-space: nowrap; font-size: 20px; font-weight: 800; color: #fff; text-shadow: 0 0 2px rgba(0,0,0,.95), 0 1px 3px rgba(0,0,0,.9), 0 0 12px rgba(0,0,0,.85), 0 0 26px rgba(0,0,0,.7); animation: sp-line .8s ease-out 1s both; z-index: 2; }
 @keyframes sp-line { from { opacity: 0; transform: translateY(calc(-50% + 12px)); } to { opacity: 1; transform: translateY(-50%); } }
 .splash-foot i::after { animation-duration: 5.6s; }
+/* "Found: … Connect?" (14 Dec, 6.6): one row in the strip's place under the top line, on the panel, with two large buttons. */
+.ride-found { flex-shrink: 0; margin: 0 12px; min-height: 56px; display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px; border-radius: 14px; background: var(--panel2); border: 2px solid var(--accent); color: var(--ink); }
+.rf-words { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.15; }
+.rf-words b { font-size: 17px; font-weight: 800; overflow-wrap: anywhere; }
+.rf-words span { font-size: 14px; font-weight: 600; color: var(--mute); }
+.rf-yes, .rf-no { min-height: 46px; padding: 0 14px; border-radius: 12px; font-size: 16px; font-weight: 800; border: 0; flex-shrink: 0; }
+.rf-yes { background: var(--go); color: var(--go-ink); }
+.rf-no { background: transparent; color: var(--ink); border: 2px solid var(--line); }
+/* A light whose control point is not answering (14 Dec, 7.3), and a unit's battery on its own page. */
+.dev-trouble { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: var(--panel2); color: var(--ink); font-weight: 700; }
+.dev-batt { padding: 0 4px; font-weight: 700; }
+.nearby .ad-row { margin-bottom: 8px; }

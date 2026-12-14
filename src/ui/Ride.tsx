@@ -249,6 +249,8 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
   // A change of source (board 267): "Heart rate now from Forerunner 965 · Polar H10 lost", for a few seconds.
   const srcNote = hub.sourceNote && Date.now() - hub.sourceNote.at <= THRESHOLDS.sourceNoteMs ? hub.sourceNote.text : undefined;
   const buttons = settings.lapPauseButtons !== false && !before;
+  // A known device switched on mid-ride (14 Dec, 6.6): asked about in the strip's place, never over a sheet.
+  const foundShown = sheet === 'none' && !choosing ? hub.foundAsk : undefined;
 
   // Climbs (5 Dec): the Climb page, if the profile has one; the drawer over the page in view, or the Climb page brought
   // forward and back at the top. Radar and a turn being called come first; a workout's hard step is never interrupted.
@@ -285,12 +287,12 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
     return <PageView page={p} live={live} settings={settings} recent={rec.recent} track={track} chart={hub.chart()} slowMap={saving} still={copy} onHold={(block) => { if (p.blocks.find((b) => b.id === block)?.kind === 'field') setChoosing({ page: p.id, block }); }} />;
   };
   return (
-    <div class={`screen ride m-${moment}${carBehind ? ' car' : ''}${paused ? ' paused' : ''}${paused || lapShown || srcNote || carBehind || moment === 'clear' || (hub.alerts.length > 0 && hub.routePhase() !== 'off') ? ' striped' : ''}`} style={{ '--glow': glow }} onPointerDown={touched}>
+    <div class={`screen ride m-${moment}${carBehind ? ' car' : ''}${paused ? ' paused' : ''}${paused || lapShown || srcNote || carBehind || moment === 'clear' || !!foundShown || (hub.alerts.length > 0 && hub.routePhase() !== 'off') ? ' striped' : ''}`} style={{ '--glow': glow }} onPointerDown={touched}>
       {/* The two menus have buttons too, kept out of sight, for VoiceOver and switch control. */}
       <button class="sr-only" aria-label="Open lights, sound and lock" onClick={() => setSheet('top')} />
       <TopLine before={before} paused={paused} profileName={profileName} saving={saving} />
       {carBehind || moment === 'clear' ? <CarBand /> : null}
-      {paused ? <PausedStrip /> : lapShown ? <LapStrip /> : srcNote && !carBehind ? <div class="source-strip" role="status">{srcNote}</div> : !hub.alertStripHidden() && hub.alerts.length ? <AlertStrip open={alertsOpen} setOpen={setAlertsOpen} /> : null}
+      {paused ? <PausedStrip /> : lapShown ? <LapStrip /> : srcNote && !carBehind ? <div class="source-strip" role="status">{srcNote}</div> : foundShown ? <FoundPrompt id={foundShown} /> : !hub.alertStripHidden() && hub.alerts.length ? <AlertStrip open={alertsOpen} setOpen={setAlertsOpen} /> : null}
       {/* The practice note gives way to the Paused, Lap and source strips and to a car behind; it shows with the alert strip. */}
       {hub.practice && !paused && !carBehind && !lapShown && !srcNote ? <div class="practice-note">Simulated ride · pretend sensors · not saved</div> : null}
       {wk && at === 0 ? null : <WorkoutStrip />}
@@ -418,6 +420,18 @@ function TopLine({ before, paused, profileName, saving }: { before: boolean; pau
         {saving ? <span class="tl-saver" role="img" aria-label="Battery saver on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={ALERT_ICON.saver} /></svg></span> : null}
         <b class="tl-clock">{hm()}</b>
       </div>
+    </div>
+  );
+}
+
+/** "Found: [name]. Connect?" (14 Dec, 6.6): one row in the strip's place, never over the fields; Connect, or Not now. */
+function FoundPrompt({ id }: { id: string }) {
+  const k = hub.settings.sensors.find((x) => x.id === id), name = k?.label || k?.name || 'a device';
+  return (
+    <div class="ride-found" role="alert">
+      <span class="rf-words"><b>Found: {name}</b><span>Connect?</span></span>
+      <TapButton cls="rf-yes" onTap={() => hub.answerFound(true)}>Connect</TapButton>
+      <TapButton cls="rf-no" onTap={() => hub.answerFound(false)}>Not now</TapButton>
     </div>
   );
 }

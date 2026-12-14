@@ -27,6 +27,7 @@ import { AUTO_LOOK, autoLookFor } from './engine/autoLook';
 import { MEASURE_WORDS, Sources, devicesUsed, type Measure } from './engine/sources';
 import { WXR, aheadNow, hourAt, rainAlertDue, windNow, type AheadNow, type Spot } from './engine/wxRide';
 import { dismissAlert, startAlerts, stepAlerts, type Alert, type AlertState } from './engine/alerts';
+import { FOUND, answerFound, startFound, stepFound, type FoundState } from './engine/found';
 import { THRESHOLDS } from './engine/thresholds';
 import { saverOn } from './engine/saver';
 import { keepRideBests, noteRide, resetRideScale, rideHigh } from './engine/scales';
@@ -96,6 +97,8 @@ export class Hub {
   private routeFix = '';
   /** Each held light, by device id. */
   lights = new Map<string, LightState>();
+  /** Lights whose control point is not answering now (14 Dec, 7.3): shown "Can't be controlled right now"; retried quietly. */
+  lightTrouble = new Set<string>();
   /** Each held device's battery, per cent, where it reports one. */
   batteries = new Map<string, number>();
   /** How each held radar is being read: its fuller stream, the plain one, or still being asked. */
@@ -531,9 +534,73 @@ export class Hub {
     const src = !!this.sourceNote && now - this.sourceNote.at <= THRESHOLDS.sourceNoteMs;
     return this.live.state === 'paused' || lap || src || carBehind || this.routePhase() === 'off';
   }
-  /** A tap on an alert clears it until its cause comes back. */
-  /** Whether a device was connected at some point on this ride. */
+  /** Whether a device is in use on this ride: connected for ALERT.inUseSec in a row while the ride was on. */
   seenThisRide(id: string): boolean { return !!this.alertState.seen?.[id]; }
+
+  // ── devices coming and going around a ride (brief of 14 Dec, 6.3 to 6.6) ──
+
+  /** The known device to ask about now ("Found: … Connect?"), while a ride is on. */
+  foundAsk?: string;
+  private foundState: FoundState = startFound();
+  /** When this ride began (for the devices of the last ride with this profile to connect by themselves), and the
+   *  known devices no longer reached for by themselves on this ride. */
+  private rideFrom = 0;
+  private held = new Set<string>();
+  private rideLinked = new Set<string>();
+  /** Screens showing "Nearby, used before" (Sensors and Lights), and the Add a device search, if open. */
+  private looks = 0;
+  private adding?: { all: boolean };
+  /** Known devices in reach now and not connected: "Nearby, used before". */
+  nearbyUsed(): FoundSensor[] {
+    const known = new Map(this.settings.sensors.map((k) => [k.id, k]));
+    return this.found.filter((f) => known.has(f.id) && !this.linked.has(f.id)).map((f) => ({ ...f, kinds: f.kinds.length ? f.kinds : known.get(f.id)?.kinds ?? [] }));
+  }
+  /** A screen that lists "Nearby, used before" is open (true) or closed (false): Cockpit looks for devices while one is. */
+  lookNearby(on: boolean): void { this.looks = Math.max(0, this.looks + (on ? 1 : -1)); void this.applyScan(); }
+  /** The search under way: Add a device's own while it is open; otherwise a wide look for known devices while a
+   *  "Nearby" list is open or a real ride is on; otherwise none. */
+  private scanning?: string;
+  private async applyScan(): Promise<void> {
+    if (!native) return;
+    const ride = this.rec.state !== 'idle' && !this.practice;
+    const want = this.adding ? `add:${this.adding.all}` : this.looks > 0 || ride ? 'known' : 'none';
+    if (want === this.scanning) return;
+    this.scanning = want;
+    try {
+      if (want === 'none') { await native.btStopScan(); return; }
+      this.bluetooth = (await native.btState()).state;
+      if (this.bluetooth === 'on') await native.btScan({ all: want === 'add:false' ? false : true });
+    } catch { /* the screen shows Bluetooth's state */ }
+  }
+  /** The rider's answer to "Found: … Connect?". */
+  answerFound(connect: boolean): void {
+    const id = this.foundAsk;
+    this.foundState = answerFound(this.foundState);
+    this.foundAsk = undefined;
+    if (connect && id) { const k = this.settings.sensors.find((x) => x.id === id); if (k) void this.useSensor({ id, name: k.name, kinds: k.kinds ?? [] }); }
+    this.tell();
+  }
+  /** Each look: at a ride's start the devices used last time with this profile connect by themselves for a while;
+   *  every other known device stops being reached for, so that one switched on later is asked about, not connected. */
+  private stepFound(now: number): void {
+    const riding = this.rec.state !== 'idle' && !this.practice;
+    if (!riding) { this.foundState = startFound(); this.foundAsk = undefined; return; }
+    const last = new Set(this.settings.profileDevices?.[this.settings.profileId] ?? []);
+    const inWindow = now - this.rideFrom < FOUND.startWindowS * 1000;
+    for (const id of this.linked) this.rideLinked.add(id);
+    for (const k of this.settings.sensors) {
+      // A device connected at any time on this ride keeps being reached for: if it drops, it reconnects by itself.
+      if (this.held.has(k.id) || this.rideLinked.has(k.id)) continue;
+      if (inWindow && last.has(k.id)) continue;
+      this.held.add(k.id);
+      void native?.btDrop({ id: k.id }).catch(() => undefined);
+    }
+    const nearby = this.nearbyUsed().map((f) => f.id).filter((id) => this.held.has(id));
+    const m = this.moment.moment, carBehind = m === 'spotted' || m === 'closing' || m === 'passing';
+    const turnCalled = !!this.route && this.ahead?.cueIn != null && this.ahead.cueIn <= GUIDE.turnSoonM;
+    const r = stepFound(this.foundState, { now, riding, nearby, hidden: carBehind || turnCalled || this.alertStripHidden(now) });
+    this.foundState = r.state; this.foundAsk = r.show;
+  }
   clearAlert(key: string): void { this.alertState = dismissAlert(this.alertState, key); this.alerts = this.alerts.filter((x) => x.key !== key); this.tell(); }
 
   /** On a route, the forecast at the points the rider should reach in a quarter and a little over half an hour. */
@@ -616,6 +683,7 @@ export class Hub {
       // Each second's readings carry the instrument scales up, and keep them there for the ride.
       if (this.rec.state === 'recording') { const l = this.live; noteRide('pw', l.p3); noteRide('hr', l.hr); noteRide('spd', l.spd); noteRide('cad', l.cad); }
       this.stepAlerts(now);
+      this.stepFound(now);
       this.followTrack(now);
       void this.watch.tick(now, () => this.watchInput(now));
       this.watchMap();
@@ -1239,7 +1307,6 @@ export class Hub {
           for (let go = 0; go < 3; go++) { if (await openCameraLight(l)) break; await l.wait(3000); }
           return;
         }
-        if (!this.settings.radarFull) { await basic(); return; }
         this.radarDetail.set(id, 'asking');
         for (let go = 0; go < 3; go++) {
           this.inbox.set(id, []);
@@ -1311,12 +1378,13 @@ export class Hub {
   private practiceSensors(): SensorState[] {
     if (!this.practice) return [];
     const l = this.live;
-    const lights = PRACTICE_LIGHTS.map(([id]) => ({ id, name: PRACTICE_LIGHT_NAMES[id], title: PRACTICE_LIGHT_NAMES[id], connected: true, kinds: ['light'], battery: 64 }));
+    const lights = PRACTICE_LIGHTS.filter(([id]) => id !== 'practice-radar').map(([id]) => ({ id, name: PRACTICE_LIGHT_NAMES[id], title: PRACTICE_LIGHT_NAMES[id], connected: true, kinds: ['light'], battery: 64 }));
     return [
       { id: 'practice-power', name: 'Pretend power meter', title: 'Pretend power meter', connected: true, kinds: ['power', 'cadence'], battery: 82, power: l.power, cad: l.cad },
       { id: 'practice-hr', name: 'Pretend heart strap', title: 'Pretend heart strap', connected: this.practiceQuiet !== 'practice-hr', kinds: ['hr'], battery: 90, hr: l.hr },
       { id: 'practice-watch', name: 'Pretend watch', title: 'Pretend watch', connected: this.practiceQuiet !== 'practice-watch', kinds: ['hr'], battery: 60 },
-      { id: 'practice-radar', name: 'Pretend radar', title: 'Pretend radar', connected: true, kinds: ['radar'], battery: 71 },
+      // The pretend radar has a tail light too, so it is listed in Sensors as a radar and in Lights as a light (14 Dec, 6.1).
+      { id: 'practice-radar', name: 'Pretend radar', title: 'Pretend radar', connected: true, kinds: ['radar', 'light'], battery: 71 },
       { id: 'practice-di2', name: 'Pretend Di2', title: 'Pretend Di2', connected: true, kinds: ['di2'], battery: 55 },
       ...lights,
     ];
@@ -1332,13 +1400,13 @@ export class Hub {
     const known = this.settings.sensors.find((s) => s.id === id);
     if (known && !known.name && name) this.update({ sensors: this.settings.sensors.map((s) => (s.id === id ? { ...s, name } : s)) });
   }
+  /** Add a device's search: on while that screen is open; everything named, or only what Cockpit can use. */
   async scan(on: boolean, all = false): Promise<void> {
     if (!native) return;
     this.found = [];
-    try {
-      if (on) { this.bluetooth = (await native.btState()).state; if (this.bluetooth === 'on') await native.btScan({ all }); }
-      else await native.btStopScan();
-    } catch { /* the screen shows Bluetooth's state */ }
+    this.adding = on ? { all } : undefined;
+    this.scanning = undefined;
+    await this.applyScan();
     this.tell();
   }
   /** When each device last connected, how many quick drops in a row each radar has had, and the radars that need pairing again. */
@@ -1443,11 +1511,12 @@ export class Hub {
     this.guide = startGuide(); this.routeFix = '';
     if (practice) this.rec = new Recorder(this.riderConfig());
     // A practice ride has two pretend lights, so the light sets and the swipe-down menu can be tried (nothing is sent).
-    if (practice) for (const [id, modes] of PRACTICE_LIGHTS) this.lights.set(id, { kind: id === 'practice-tail' ? 'tail' : 'camera', modes, mode: modes[0].mode });
+    if (practice) for (const [id, modes] of PRACTICE_LIGHTS) this.lights.set(id, { kind: id === 'practice-radar' ? 'tail' : 'camera', modes, mode: modes[0].mode });
     this.track = [];
     this.chartAt = 0;
     this.src = new Sources(THRESHOLDS.sourceSilentMs); this.srcChanges = 0; this.sourceNote = undefined; this.usedOther = new Map();
     this.diag = { n: 0, s: 0 }; this.lastTick = Date.now(); this.watchEnd = undefined;
+    this.rideFrom = Date.now(); this.held = new Set(); this.rideLinked = new Set(); this.foundState = startFound(); this.foundAsk = undefined;
     this.rec.start(at);
     resetRideScale();
     // The workout chosen is followed from the first second of riding, or from the first Lap if the rider chose that.
@@ -1461,6 +1530,7 @@ export class Hub {
     this.batteryFrom = this.battery != null ? { level: this.battery, at: Date.now() } : undefined;
     void native?.riding({ on: true, awake: true }).catch(() => undefined);
     this.watch.rideStarted();
+    void this.applyScan();
     this.screen({ holdEdges: true });
     this.tell();
   }
@@ -1555,6 +1625,14 @@ export class Hub {
     const record: RideRecord = { ...toRecord(this.rec), workout: this.workout?.workout.name, route: this.route?.name, ...(this.climbResults.length ? { climbs: this.climbResults } : {}) };
     // The devices this ride used (board 267): each and what it provided, and the iPhone for what it gave.
     record.devices = this.devicesUsed(record);
+    // The devices in use on this ride connect by themselves at the next ride with this profile (14 Dec, 6.4); every
+    // known device is reached for again, quietly, as before any ride.
+    if (!this.practice) {
+      const used = this.settings.sensors.map((k) => k.id).filter((id) => this.seenThisRide(id) || this.linked.has(id));
+      if (used.length) this.update({ profileDevices: { ...(this.settings.profileDevices ?? {}), [this.settings.profileId]: used } });
+      for (const id of this.held) void native?.btUse({ id }).catch(() => undefined);
+    }
+    this.held = new Set(); this.foundAsk = undefined; this.foundState = startFound();
     record.diag = { ...this.diag };
     this.climbResults = []; this.climbOn = undefined; this.free = startFree(); this.climbTop = undefined; this.climbTickDist = -1;
     const wasPractice = this.practice;
@@ -1581,6 +1659,7 @@ export class Hub {
     this.moment = startMoments();
     // A fresh recorder, so nothing of this ride (or of a practice ride) carries into the next.
     this.rec = new Recorder(this.riderConfig());
+    void this.applyScan();
     this.tell();
     return wasPractice ? { ...record, name: SIMULATED_RIDE } : record;
   }
@@ -1594,9 +1673,9 @@ export const trimmed = (r: RideRecord): RideRecord => ({ ...r, trimmed: true, sa
 const loadWeather = (): Weather | undefined => { try { return loadWeatherFrom(localStorage.getItem(WEATHER_KEY)); } catch { return undefined; } };
 const dateWords = (ms: number) => new Date(ms).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
 
-/** The practice ride's pretend lights: a radar's tail light and a front light. */
-export const PRACTICE_LIGHTS: Array<[string, LightMode[]]> = [['practice-tail', TAIL_MODES], ['practice-front', VUE_MODES]];
-export const PRACTICE_LIGHT_NAMES: Record<string, string> = { 'practice-tail': 'Pretend radar · tail light', 'practice-front': 'Pretend front light' };
+/** The practice ride's pretend lights: the pretend radar's tail light and a front light. */
+export const PRACTICE_LIGHTS: Array<[string, LightMode[]]> = [['practice-radar', TAIL_MODES], ['practice-front', VUE_MODES]];
+export const PRACTICE_LIGHT_NAMES: Record<string, string> = { 'practice-radar': 'Pretend radar', 'practice-front': 'Pretend front light' };
 
 export const hub = new Hub();
 export { isNative };

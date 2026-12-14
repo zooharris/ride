@@ -84,9 +84,9 @@ export interface Settings {
   watchLook?: import('./watch/look').WatchLookChoice;
   /** The route chosen for the next ride, if any. */
   routeId?: string;
-  /** Ask a radar that can for its fuller stream (each vehicle's speed, size and side of the road). */
-  radarFull: boolean;
   sensors: KnownSensor[];
+  /** The devices in use on the last ride with each profile, by profile id (14 Dec, 6.4): connected at the next ride's start. */
+  profileDevices?: Record<string, string[]>;
   lightSets: LightSet[];
   /** How a workout's steps begin on the road, and which gauge the workout page shows. */
   stepStart: 'clock' | 'hard' | 'every';
@@ -216,7 +216,7 @@ const tpl = (name: string): Page => ({ id: newId(), name, blocks: TEMPLATES.find
 
 export const defaults = (): Settings => ({
   ftp: 200, maxHr: 180, lthr: 162, weightKg: 75, units: 'imperial', theme: 'night', autoLook: true, autoLookSet: true, autoPause: true, wheelMm: 2105,
-  pages: starterPages(), profiles: [], profileId: '', finish: 'depth', dimAfter: 0, keepAwake: true, saver: 'off', recent: [], radarSound: true, mapUp: 'heading', radarFull: true,
+  pages: starterPages(), profiles: [], profileId: '', finish: 'depth', dimAfter: 0, keepAwake: true, saver: 'off', recent: [], radarSound: true, mapUp: 'heading',
   sensors: [], numbers: 'hand', stepStart: 'clock', workoutGauge: 'bar', lightSets: [{ id: 'day', name: 'Day', icon: 'day', modes: {} }, { id: 'night', name: 'Night', icon: 'night', modes: {} }, { id: 'off', name: 'Off', icon: 'off', modes: {} }], welcomed: false, setupDone: false, version: VERSION,
 });
 /** The pages a new rider, or a new profile, starts with. */

@@ -30,6 +30,12 @@ function Battery({ pct }: { pct: number }) {
   return <span class="batt"><svg aria-hidden="true" width="24" height="12" viewBox="0 0 24 12"><rect x=".75" y=".75" width="19.5" height="10.5" rx="3" fill="none" stroke="var(--mute)" stroke-width="1.5" /><rect x="2.5" y="2.5" width={(16 * pct) / 100} height="7" rx="1.5" fill={pct > 30 ? 'var(--good)' : pct > 15 ? 'var(--go)' : 'var(--bad)'} /><rect x="21.5" y="3.5" width="2" height="5" rx="1" fill="var(--mute)" /></svg>{pct}%</span>;
 }
 const what = (s: SensorState) => [...s.kinds.filter((k) => k !== 'garmin').map((k) => KIND_WORD[k] ?? k), ...(s.place ? [`marked ${s.place === 'front' ? 'Front' : 'Rear'}`] : [])].join(' · ') || 'Device';
+/** What a device measures (Sensors) and whether it shines (Lights), by what it does (14 Dec, 6.1). */
+const SENSING = ['power', 'hr', 'cadence', 'speed', 'radar', 'di2'];
+const sensesSomething = (d: SensorState) => d.kinds.some((k) => SENSING.includes(k)) || (!hub.lights.has(d.id) && !d.kinds.includes('light'));
+const shines = (d: SensorState) => hub.lights.has(d.id) || d.kinds.includes('light');
+/** A device's sensing jobs only, for its entry in Sensors. */
+const sensing = (s: SensorState) => [...s.kinds.filter((k) => k !== 'garmin' && k !== 'light').map((k) => KIND_WORD[k] ?? k), ...(s.place ? [`marked ${s.place === 'front' ? 'Front' : 'Rear'}`] : [])].join(' · ') || 'Device';
 const reading = (s: SensorState) => (!s.connected ? '' : s.kinds.includes('radar') ? '' : s.power != null ? `${Math.round(s.power)}` : s.hr != null ? `${s.hr}` : s.cad != null ? `${Math.round(s.cad)}` : '');
 /** A light's modes: its own list once read (kept from last time while it sleeps), else the two every light has. */
 const modesOf = (id: string): LightMode[] => { const l = hub.lights.get(id), kept = hub.settings.sensors.find((k) => k.id === id)?.modes; return l?.modes.length ? l.modes : kept?.length ? kept : LIGHT_BASICS; };
@@ -83,12 +89,13 @@ function BluetoothNotes() {
   );
 }
 
-/** One device looked at closely: its name, where it is mounted, its radar detail, its log, and forgetting it. */
+/** One physical device (brief of 14 Dec, 6.1): its name, where it is mounted, its battery, its log, and forgetting it.
+ *  Reached from Sensors or Lights, whichever lists it. Nothing on it belongs to one maker or one product. */
 function Device({ id, back }: { id: string; back: () => void }) {
   const s = hub.sensors().find((x) => x.id === id), k = hub.settings.sensors.find((x) => x.id === id);
   if (!s || !k) return <div class="screen"><Header title="Device" onBack={back} /></div>;
   const set = (patch: Partial<KnownSensor>) => hub.update({ sensors: hub.settings.sensors.map((x) => (x.id === id ? { ...x, ...patch } : x)) });
-  const logged = hub.logging === id, detail = hub.radarDetail.get(id);
+  const logged = hub.logging === id;
   return (
     <div class="screen scroll still">
       <Header title={s.title} onBack={back} />
@@ -98,15 +105,7 @@ function Device({ id, back }: { id: string; back: () => void }) {
       <div class="cap pad"><span>Where it is mounted</span></div>
       <div class="seg">{([['', 'Not marked'], ['front', 'Front'], ['rear', 'Rear']] as const).map(([v, name]) => <button class={(k.place ?? '') === v ? 'on' : ''} onClick={() => set({ place: v || undefined })}>{name}</button>)}</div>
       <div class="hint">The app does not guess where a device is. Mark it only if it helps you tell two apart.</div>
-      {s.kinds.includes('radar') ? (
-        <>
-          <div class="cap pad"><span>Radar detail</span><span>{s.connected && detail ? (detail === 'full' ? 'Full, now' : detail === 'asking' ? 'Asking…' : 'Basic, now') : ''}</span></div>
-          <div class="choice">{[true, false].map((v) => <button class={hub.settings.radarFull === v ? 'on' : ''} onClick={() => hub.update({ radarFull: v })}><b>{v ? 'Full' : 'Basic'}</b><small>{v ? 'Speed, size and side of each vehicle, where the radar can' : 'Distance only. Choose this if the radar misbehaves'}</small></button>)}</div>
-          <div class="hint">If the radar will not stay connected, try Basic. Basic keeps the radar's warnings but cannot control its light. After changing, switch the radar off and on.</div>
-        </>
-      ) : null}
-      {k.lightKind === 'tail' ? <div class="hint">Tail light control is experimental: tell us if a button does something other than it says.</div> : null}
-      {k.lightKind === 'unit' ? <div class="hint">This radar's light cannot be told its mode over Bluetooth; use the button on the unit.</div> : null}
+      {s.battery != null ? <><div class="cap pad"><span>Battery</span></div><div class="dev-batt"><Battery pct={s.battery} /></div></> : null}
       <div class="cap pad"><span>If something is wrong</span></div>
       {logged ? (
         <div class="card warn">
@@ -236,19 +235,21 @@ export function LightSets({ back }: { back: () => void }) {
   );
 }
 
-function Card({ s, open }: { s: SensorState; open: () => void }) {
-  const kind = mainKind(s.kinds), detail = hub.radarDetail.get(s.id);
+/** A light's card in Lights (14 Dec, 6.1 and 6.2): its name, its battery, and its mode buttons right there. A unit
+ *  that also senses (a radar with a tail light) shows only its light here. */
+function LightCard({ s, open }: { s: SensorState; open: () => void }) {
+  const trouble = hub.lightTrouble.has(s.id), unit = hub.settings.sensors.find((k) => k.id === s.id)?.lightKind === 'unit';
+  const job = s.kinds.some((k) => SENSING.includes(k)) ? (s.place === 'front' ? 'Front light' : 'Tail light') : s.place === 'front' ? 'Front light' : s.place === 'rear' ? 'Rear light' : 'Light';
   return (
-    <div class={`card dev${s.connected ? '' : ' asleep'}`}>
+    <div class="card dev">
       <button class="dev-top" onClick={open} aria-label={`${s.title}: details`}>
-        <span class="dev-ico"><Ico d={ICON[kind][0]} colour={ICON[kind][1]} /></span>
+        <span class="dev-ico"><Ico d={ICON.light[0]} colour={ICON.light[1]} /></span>
         <span class="grow">
           <span class="strong">{s.title}</span>
-          <span class="dev-line"><i class={s.connected ? 'dot on' : 'dot'} />{s.connected ? what(s) : 'Not in reach'}{s.connected && detail === 'full' ? ' · full detail' : ''}{s.connected && s.battery != null ? <Battery pct={s.battery} /> : null}</span>
+          <span class="dev-line"><i class="dot on" />{job}{s.battery != null ? <Battery pct={s.battery} /> : null}</span>
         </span>
-        <span class="reading">{s.kinds.includes('radar') && s.connected ? (hub.vehicles.length ? `${hub.vehicles.length}` : '') : reading(s)}</span>
       </button>
-      {s.connected ? <ModeButtons id={s.id} /> : null}
+      {trouble ? <div class="dev-trouble">Can't be controlled right now</div> : unit ? <div class="hint">Its light is set with the button on the unit.</div> : <ModeButtons id={s.id} />}
     </div>
   );
 }
@@ -256,10 +257,10 @@ function Card({ s, open }: { s: SensorState; open: () => void }) {
 /** A sensor's card on the Sensors screen (board 189): its name, what it is, the battery, and its reading in large figures. */
 function SensorCard({ s: d, open }: { s: SensorState; open: () => void }) {
   const kind = mainKind(d.kinds), r = reading(d), unit = d.power != null ? 'W' : d.hr != null ? 'bpm' : d.cad != null ? 'rpm' : '';
-  const radar = d.kinds.includes('radar'), detail = hub.radarDetail.get(d.id);
+  const radar = d.kinds.includes('radar');
   return (
     <button class={`sn-card k-${kind}`} onClick={open} aria-label={`${d.title}: details`}>
-      <span class="grow"><b>{d.title}</b><small>{what(d)}{radar && detail ? ` · ${detail === 'full' ? 'Full' : detail === 'asking' ? 'asking' : 'Basic'}` : ''}{d.battery != null ? ` · battery ${d.battery}%` : ''}</small></span>
+      <span class="grow"><b>{d.title}</b><small>{sensing(d)}{d.battery != null ? ` · battery ${d.battery}%` : ''}</small></span>
       {radar ? <span class="sn-read">{hub.vehicles.length ? <>{hub.vehicles.length}<small> {hub.vehicles.length === 1 ? 'car' : 'cars'}</small></> : <small>clear</small>}</span>
         : r ? <span class="sn-read">{r}<small> {unit}</small></span> : null}
     </button>
@@ -286,34 +287,64 @@ export function Devices({ back, only }: { back: () => void; only?: 'sensors' | '
   if (at.on === 'di2') return <Di2Screen back={list} />;
   if (at.on === 'device') return <Device id={at.id} back={list} />;
   const all = hub.sensors();
-  const isLight = (d: SensorState) => d.kinds.includes('light') && !d.kinds.includes('radar');
+  const openDevice = (d: SensorState) => { if (!d.id.startsWith('practice-')) setAt({ on: 'device', id: d.id }); };
   if (only === 'lights') {
-    const mine = all.filter((d) => isLight(d) && d.connected);
+    const mine = all.filter((d) => d.connected && shines(d));
     return (
       <div class="screen scroll still">
         <Header title="Lights" onBack={back} />
         <BluetoothNotes />
         <SetsRow edit={() => setAt({ on: 'sets' })} />
-        {mine.length ? <><div class="cap pad"><span>Connected now</span></div>{mine.map((d) => <Card s={d} open={() => { if (!d.id.startsWith('practice-')) setAt({ on: 'device', id: d.id }); }} />)}</> : <p class="mute">No lights are connected now. Switch a light on, or add one.</p>}
+        {mine.length ? <><div class="cap pad"><span>Connected now</span></div>{mine.map((d) => <LightCard s={d} open={() => openDevice(d)} />)}</> : <p class="mute">No lights are connected now. Switch a light on, or add one.</p>}
+        <Nearby role="light" />
         <div class="grow" />
-        <button class="btn big add-dev" onClick={() => setAt({ on: 'add' })}>+ Add a light</button>
+        <button class="btn big add-dev" onClick={() => setAt({ on: 'add' })}>+ Add a device</button>
       </div>
     );
   }
-  // Sensors (board 189): only what is connected now; a radar that needs pairing again says so here.
-  const now = all.filter((d) => d.connected && !isLight(d));
+  // Sensors (board 189): everything that measures and is connected now, a radar among them; a radar that needs pairing
+  // again says so here.
+  const now = all.filter((d) => d.connected && sensesSomething(d));
   const pairing = all.filter((d) => hub.needsPairing.has(d.id));
   const groups = SOURCE_MEASURES.map((m) => ({ m, ids: hub.sendersOf(m) })).filter((g) => g.ids.length > 1);
   return (
-    <div class={`screen still${groups.length ? ' scroll' : ''}`}>
+    <div class="screen still scroll">
       <Header title="Sensors" onBack={back} />
       <BluetoothNotes />
       {pairing.map((d) => <PairAgain d={d} />)}
       {groups.length ? <SourceChoice groups={groups} all={all} /> : null}
-      <div class="sn-list">{now.map((d) => d.kinds.includes('di2') ? <SensorCard s={d} open={() => setAt({ on: 'di2' })} /> : <SensorCard s={d} open={() => { if (!d.id.startsWith('practice-')) setAt({ on: 'device', id: d.id }); }} />)}</div>
+      <div class="sn-list">{now.map((d) => d.kinds.includes('di2') ? <SensorCard s={d} open={() => setAt({ on: 'di2' })} /> : <SensorCard s={d} open={() => openDevice(d)} />)}</div>
       {now.length ? <p class="mute">Your devices connect by themselves when they are switched on and near.</p> : <p class="mute">Nothing is connected now. Switch your sensors on, or add one.</p>}
+      <Nearby role="sensor" />
       <div class="grow" />
       <button class="btn big add-dev" onClick={() => setAt({ on: 'add' })}>+ Add a device</button>
+    </div>
+  );
+}
+
+/** "Nearby, used before" (14 Dec, 6.3): devices added before, in reach now and not connected; one tap connects. Only
+ *  those that do this list's job. Cockpit looks for them while the list is open. */
+function Nearby({ role }: { role: 'sensor' | 'light' }) {
+  useEffect(() => { hub.lookNearby(true); return () => hub.lookNearby(false); }, []);
+  const [asked, setAsked] = useState<Record<string, true>>({});
+  const list = hub.nearbyUsed().filter((f) => {
+    const k = hub.settings.sensors.find((x) => x.id === f.id), kinds = f.kinds.length ? f.kinds : k?.kinds ?? [];
+    const light = kinds.includes('light') || !!k?.lightKind || (k?.modes?.length ?? 0) > 0, senses = kinds.some((x) => SENSING.includes(x));
+    return role === 'light' ? light : senses || !light;
+  });
+  if (!list.length) return null;
+  return (
+    <div class="nearby">
+      <div class="cap pad"><span>Nearby, used before</span></div>
+      {list.map((f) => {
+        const k = hub.settings.sensors.find((x) => x.id === f.id), title = k?.label || k?.name || f.name || 'Device';
+        return (
+          <div class="ad-row">
+            <div class="grow"><b>{title}</b><small>{asked[f.id] ? 'Connecting…' : 'In reach · not connected'}</small></div>
+            {asked[f.id] ? null : <button class="ad-btn again" onClick={() => { setAsked({ ...asked, [f.id]: true }); void hub.useSensor(f); }}>Connect</button>}
+          </div>
+        );
+      })}
     </div>
   );
 }

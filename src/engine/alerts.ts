@@ -9,6 +9,10 @@ import { THRESHOLDS } from './thresholds';
 export const ALERT = {
   /** A sensor that has been gone this long (seconds) during a ride is called lost. */
   sensorLostSec: 10,
+  /** A device is "in use" on a ride only once it has stayed connected this long (seconds) in a row while the ride is
+   *  on (14 Dec): only an in-use device can be called lost. A device that is near when the ride starts and drops as the
+   *  rider rides away (lights left at home) never is. */
+  inUseSec: 30,
   /** A sensor's battery at or under this (per cent) is called low, once per ride. */
   batteryLowPct: 15,
   /** How long the low-battery and rain alerts stay up by themselves (seconds); a tap clears them sooner. */
@@ -48,13 +52,16 @@ export interface AlertState {
   gpsBadSince?: number; hadGoodFix: boolean;
   rainAt?: number; rain?: { line: string; sub: string };
   dismissed: Record<string, true>;
-  /** The devices seen connected on this ride: only these can be called lost (Todd, 5 Dec: never a device not brought today). */
+  /** The devices in use on this ride (connected inUseSec in a row while it was on): only these can be called lost
+   *  (Todd, 5 Dec: never a device not brought today; 14 Dec: not one that was only near at the start). */
   seen: Record<string, true>;
+  /** Since when each device has been connected without a break on this ride. */
+  upSince?: Record<string, number>;
   /** The battery saver's offer (brief of 9 Dec): made at most once a ride. How long it has left to show (ms), and when
    *  that was last counted, and whether it was seen then; once made it is never made again on the same ride. */
   saver?: { leftMs: number; at: number; seen?: boolean };
 }
-export const startAlerts = (): AlertState => ({ lostSince: {}, batteryAt: {}, hadGoodFix: false, dismissed: {}, seen: {} });
+export const startAlerts = (): AlertState => ({ lostSince: {}, batteryAt: {}, hadGoodFix: false, dismissed: {}, seen: {}, upSince: {} });
 
 const rank = { sensor: 0, rain: 1, gps: 2, battery: 3, saver: 4 };
 /** Whether alert a is shown ahead of alert b. */
@@ -64,12 +71,20 @@ const lostWords = (title: string) => `${title} · trying to reconnect`;
 
 export function stepAlerts(st: AlertState, i: AlertInput): { state: AlertState; alerts: Alert[] } {
   if (!i.riding) return { state: startAlerts(), alerts: [] };
-  const s: AlertState = { ...st, lostSince: { ...st.lostSince }, batteryAt: { ...st.batteryAt }, dismissed: { ...st.dismissed }, seen: { ...(st.seen ?? {}) } };
+  const s: AlertState = { ...st, lostSince: { ...st.lostSince }, batteryAt: { ...st.batteryAt }, dismissed: { ...st.dismissed }, seen: { ...(st.seen ?? {}) }, upSince: { ...(st.upSince ?? {}) } };
   const out: Alert[] = [];
   const settled = i.rideSecs >= ALERT.settleSec;
   for (const d of i.sensors) {
-    if (d.connected) { s.seen[d.id] = true; delete s.lostSince[d.id]; delete s.dismissed[`lost:${d.id}`]; }
-    else if (s.seen[d.id]) s.lostSince[d.id] ??= i.now;
+    if (d.connected) {
+      s.upSince![d.id] ??= i.now;
+      if (i.now - s.upSince![d.id] >= ALERT.inUseSec * 1000) s.seen[d.id] = true;
+      delete s.lostSince[d.id];
+      // Back again: a later loss may be told again.
+      if (s.seen[d.id]) delete s.dismissed[`lost:${d.id}`];
+    } else {
+      delete s.upSince![d.id];
+      if (s.seen[d.id]) s.lostSince[d.id] ??= i.now;
+    }
     const since = s.lostSince[d.id];
     if (settled && since != null && i.now - since >= ALERT.sensorLostSec * 1000 && !s.dismissed[`lost:${d.id}`]) out.push({ key: `lost:${d.id}`, level: 'amber', kind: 'sensor', word: `${d.title} lost`.toUpperCase(), detail: lostWords(d.title) });
     if (d.connected && d.battery != null && d.battery <= ALERT.batteryLowPct) {

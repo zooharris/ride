@@ -7,6 +7,8 @@
  * out here, from how each vehicle's distance changes, so one method serves every model. The newest model can also send a
  * fuller stream (RadarFull, below), once it has been asked in the way it expects (garmin.ts).
  */
+import { RADAR } from '../engine/radarMoments';
+
 export interface Vehicle {
   id: number;
   /** Metres behind. */ dist: number;
@@ -17,7 +19,8 @@ export interface Vehicle {
 }
 
 const order = (a: Vehicle, b: Vehicle) => (a.eta ?? a.dist / 8) - (b.eta ?? b.dist / 8);
-const etaOf = (dist: number, closing: number | undefined) => (closing != null && closing > 0.5 ? dist / closing : undefined);
+/** Seconds until a vehicle reaches the rider (not the radar, which sits a little behind the rider). */
+const etaOf = (dist: number, closing: number | undefined) => (closing != null && closing > 0.5 ? Math.max(0, dist - RADAR.radarBehindRiderM) / closing : undefined);
 
 interface Track { dist: number; t: number; closing?: number; seen: number }
 

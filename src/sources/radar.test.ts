@@ -48,9 +48,10 @@ describe('rear radar, fuller stream', () => {
     const r = new RadarFull();
     const out = r.packet(Uint8Array.from([0x02, 0x00, ...target(7, 36, -1.5, 80, -10), ...target(9, 16, 0.4, 30, -2)]), 1000);
     expect(out.map((v) => v.id)).toEqual([7, 9]);
-    expect(out[0]).toMatchObject({ dist: 80, closing: 10, eta: 8, size: 'large' });
+    // Seconds to the rider, who rides a metre ahead of the radar.
+    expect(out[0]).toMatchObject({ dist: 80, closing: 10, eta: 7.9, size: 'large' });
     expect(out[0].side!).toBeCloseTo(-1.5);
-    expect(out[1]).toMatchObject({ dist: 30, closing: 2, eta: 15, size: 'small' });
+    expect(out[1]).toMatchObject({ dist: 30, closing: 2, eta: 14.5, size: 'small' });
   });
   it('drops a vehicle once it has gone by, and reads the rider\'s own speed', () => {
     const r = new RadarFull();

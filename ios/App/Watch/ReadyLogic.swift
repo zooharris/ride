@@ -6,10 +6,12 @@ import Foundation
  card's name shortens.
  */
 enum ReadyLogic {
-    /// The splash plays when Cockpit is opened with no ride on, unless it played in the last 30 minutes; about a second
-    /// and a half; never when a ride is on.
+    /// The splash plays when Cockpit is opened with no ride on, unless it played in the last 30 minutes; never when a
+    /// ride is on. It stays fully visible for splashS (14 Dec: 4 seconds), counted from the moment it is actually on the
+    /// screen; if it never appears, Ready follows anyway after splashFallbackS.
     static let splashGapS: TimeInterval = 30 * 60
-    static let splashS: TimeInterval = 1.5
+    static let splashS: TimeInterval = 4
+    static let splashFallbackS: TimeInterval = 10
     static func shouldSplash(now: Date, last: Date?, riding: Bool) -> Bool {
         guard !riding else { return false }
         guard let last = last else { return true }

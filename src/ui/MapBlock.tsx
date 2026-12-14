@@ -33,6 +33,16 @@ const ARROW: Record<Cue['kind'], string> = { left: 'M15 19V11a3 3 0 0 0-3-3H5M9 
 export function TurnArrow({ kind, size = 28 }: { kind: Cue['kind']; size?: number }) {
   return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d={ARROW[kind]} /></svg>;
 }
+/** A turn's words on the screen: the file's own where they name the street, else the turn and the street from the map
+ *  (14 Dec, part 3), else the file's words or the turn alone. */
+export function turnText(c: Cue): string {
+  const road = cueRoad(c);
+  if (c.text && roadName(c.text)) return c.text;
+  if (road) return `${c.kind === 'straight' ? 'Continue' : turnWord(c.kind)} onto ${road}`;
+  return c.text ?? turnWord(c.kind);
+}
+/** A size for a turn's words, so a long street name fits its band on two lines, never cut. */
+export const turnFit = (t: string) => (t.length > 40 ? ' fit3' : t.length > 22 ? ' fit2' : '');
 export const turnWord = (k: Cue['kind']) => ({ left: 'Turn left', right: 'Turn right', 'sharp-left': 'Sharp left', 'sharp-right': 'Sharp right', 'slight-left': 'Bear left', 'slight-right': 'Bear right', 'u-turn': 'Turn around', straight: 'Straight on', note: 'Note' })[k];
 export const farText = (m: number, imperial: boolean) => (imperial ? (m < 300 ? `${Math.round((m * 3.28084) / 50) * 50} ft` : `${(m / 1609.344).toFixed(m < 16000 ? 1 : 0)} mi`) : m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(m < 10000 ? 1 : 0)} km`);
 
@@ -51,6 +61,7 @@ export function aheadPoints(route: Pick<Route, 'lat' | 'lon' | 'dist'>, along: n
 
 /** The road a turn leads onto: in src/engine/roadName.ts, where the watch's frame uses it too. */
 import { roadName } from '../engine/roadName';
+import { cueRoad } from '../engine/turnRoad';
 export { roadName };
 
 /** The last still picture of the riding map, kept every few seconds while it is drawn, for the copy of its page that
@@ -201,7 +212,7 @@ export function MapBlock({ live, settings, track, slow, route, ahead, preview, s
     const k = Math.max(0, route.dist.findIndex((d) => d >= cue.at));
     const el = document.createElement('div');
     el.className = `map-sign ${settings.theme}`;
-    const name = roadName(cue.text);
+    const name = cueRoad(cue);
     el.innerHTML = `<i><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="${ARROW[cue.kind]}"/></svg></i>${name ? `<b></b>` : ''}`;
     if (name) el.querySelector('b')!.textContent = name;
     sign.current?.remove();
@@ -211,7 +222,7 @@ export function MapBlock({ live, settings, track, slow, route, ahead, preview, s
     const side = () => { el.classList.toggle('flip', m.project(at).x > m.getContainer().clientWidth * SIGN_FLIP_AT); };
     side(); m.on('move', side);
     return () => { m.off('move', side); sign.current?.remove(); sign.current = undefined; };
-  }, [cue?.at, cue?.kind, route?.id, settings.theme, loads]);
+  }, [cue?.at, cue?.kind, cue?.mapRoad, route?.id, settings.theme, loads]);
 
   // The way to the start of the route, or back to it: a dashed line from the rider, as the crow flies, with a flag.
   const toward = !preview && route && hub.pointer && (hub.routePhase() === 'toStart' || hub.routePhase() === 'off') && live.lat != null && live.lon != null ? hub.pointer : undefined;
@@ -338,7 +349,7 @@ export function MapBlock({ live, settings, track, slow, route, ahead, preview, s
       {failed ? <div class="map-wait">The map could not be drawn on this device.</div> : !preview && live.lat == null ? <div class="map-wait">Finding where you are…</div> : null}
       {!preview && route && hub.routePhase() === 'toStart' && hub.pointer ? <div class="map-turn start"><b>To the start</b><span>{farText(hub.pointer.dist, imperial)}</span></div>
         : !preview && route && hub.routePhase() === 'off' ? <div class="map-turn off"><b>Off the route</b><span>{farText(ahead?.off ?? hub.pointer?.dist ?? 0, imperial)} away</span></div>
-        : !preview && ahead?.cue && ahead.cueIn != null ? <div class={`map-turn${ahead.cueIn < 150 ? ' near' : ''}`}><TurnArrow kind={ahead.cue.kind} /><b>{farText(ahead.cueIn, imperial)}</b><span>{ahead.cue.text ?? turnWord(ahead.cue.kind)}</span></div> : null}
+        : !preview && ahead?.cue && ahead.cueIn != null ? <div class={`map-turn${ahead.cueIn < 150 ? ' near' : ''}`}><TurnArrow kind={ahead.cue.kind} /><b>{farText(ahead.cueIn, imperial)}</b><span class={turnFit(turnText(ahead.cue)).trim() || undefined}>{turnText(ahead.cue)}</span></div> : null}
       <div class="map-zoom">
         <button aria-label="Zoom in" onClick={() => zoom(1)}>+</button>
         <button aria-label="Zoom out" onClick={() => zoom(-1)}>−</button>

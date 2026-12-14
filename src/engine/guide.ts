@@ -6,6 +6,7 @@
  * Pure: the same positions give the same guidance, so it is tested without a phone. Every distance is in GUIDE.
  */
 import { bearing, type Ahead, type Climb, type Cue, type Route } from './route';
+import { roadName } from './roadName';
 
 export const GUIDE = {
   /** Within this of the route's start, the rider is at the start. */
@@ -53,6 +54,8 @@ const TURN_WORD: Record<Cue['kind'], string> = { left: 'turn left', right: 'turn
 /** The turn in words, with the file's own wording where it names a road ("Left onto Snickersville Turnpike"). */
 export function turnWords(c: Cue): string {
   const t = (c.text ?? '').trim();
+  // The file names no street here: the street from the map, where one road clearly carries the route after the turn.
+  if (c.mapRoad && c.kind !== 'note' && !roadName(t)) return `${c.kind === 'straight' ? 'continue' : TURN_WORD[c.kind]} onto ${c.mapRoad}`;
   if (t && t.length <= 60 && !/^(left|right|straight|continue|turn)$/i.test(t)) return /\b(left|right|straight|continue|onto|turn|bear|keep|u-turn)\b/i.test(t) ? t : `${TURN_WORD[c.kind]} onto ${t}`;
   return TURN_WORD[c.kind] || 'turn';
 }

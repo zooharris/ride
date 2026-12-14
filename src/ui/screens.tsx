@@ -699,10 +699,12 @@ const HELP: Array<[string, string, string[]]> = [
     'Add a route from a GPX, TCX or FIT file (from Strava, Ride with GPS, Komoot, Garmin and others): open the file on your phone and choose Antogo Cockpit, or tap Add in Routes.',
     'Choose a route before you start. Cockpit points the way to the start, then calls each turn with a tone and, if you like, a voice. Turns, workout tones and car-behind warnings keep sounding with the phone locked or in a pocket, through your headphones if they are connected, and music turns down while Cockpit speaks. With Sound all off in Settings, nothing plays.',
     'On a page with no map, a band above the buttons shows the next turn, how far, and which road.',
+    'Where the route file does not name the street at a turn, Cockpit takes the name from its map: the road the route follows after the turn. The voice, the turn band, the map\'s turn sign and the watch then say it ("Turn left onto Glade Drive"). If no one road clearly carries the route there, the turn is called without a name; a name is never guessed. A name in the route file always comes first.',
     'If you leave the route, Cockpit points the way back. For road directions to the start or back to the route, tap the band and choose Apple Maps.',
   ]],
   ['Radar', 'Cars behind you', [
-    'With a Garmin Varia radar added, the page warms to red as a car comes up behind you, and a band under the timer counts down the seconds until it reaches you, with a fuse burning toward "now". Your fields stay where they are.',
+    'With a Garmin Varia radar added, the page warms to red as a car comes up behind you, and a band under the timer counts down 3, 2, 1 with a fuse burning toward "Now". Your fields stay where they are.',
+    '"Now" comes two seconds before the car is expected to reach you, so you have time to hold your line as it goes by. A car that turns off or drops back before then never gets "Now".',
     'A tone sounds as a car is seen and as it closes. Radar voice ("Car behind, six seconds") can be turned on in Settings, then Sound.',
     'If the radar will not stay connected, open Menu, then Sensors, tap the radar, and choose Basic, then switch the radar off and on. Basic keeps the warnings but cannot control the radar\'s light.',
     'If a radar keeps connecting and dropping, it may need pairing again (this can happen after a firmware update). Cockpit will say so. Remove it, hold its power button until it enters pairing mode, then add it again.',

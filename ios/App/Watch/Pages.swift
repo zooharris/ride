@@ -70,7 +70,7 @@ struct SplashView: View {
         .ignoresSafeArea()
         .contentShape(Rectangle())
         .onTapGesture { m.opened = true }
-        .onAppear { withAnimation(.easeOut(duration: WatchConfig.ringDrawS)) { drawn = 1 } }
+        .onAppear { withAnimation(.easeOut(duration: WatchConfig.ringDrawS)) { drawn = 1 }; if !m.isPreview { m.splashShown() } }
     }
 }
 

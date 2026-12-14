@@ -30,7 +30,7 @@ import { dismissAlert, startAlerts, stepAlerts, type Alert, type AlertState } fr
 import { THRESHOLDS } from './engine/thresholds';
 import { saverOn } from './engine/saver';
 import { keepRideBests, noteRide, resetRideScale, rideHigh } from './engine/scales';
-import { RADAR, startMoments, stepMoments, type Moment, type MomentState } from './engine/radarMoments';
+import { RADAR, countdown, startMoments, stepMoments, type Moment, type MomentState } from './engine/radarMoments';
 import { readRideFile } from './files/rideFile';
 import { isFit, readFit, num as fitNum } from './files/fitRead';
 import { readRoute } from './engine/route';
@@ -47,7 +47,7 @@ import { cardChoice, watchCards, type HeldWorkout } from './watch/cards';
 import { watchLookFor } from './watch/look';
 import { buildTimeline } from './cycling/player/timeline';
 import { turnWords } from './engine/guide';
-import { roadName } from './engine/roadName';
+import { TURN_ROAD, cueRoad, pointAt, roadAfterTurn } from './engine/turnRoad';
 
 /** The Apple Watch, as a heart-rate source (step one, 10 Dec): never in the rider's list of sensors, so it is used only
  *  when nothing the rider added is sending heart rate, or when the rider chooses it. */
@@ -265,6 +265,7 @@ export class Hub {
         // Until the route is joined, where the rider is on it is looked for along the whole of it.
         const w = nearest(this.route, l.lat, l.lon, this.guide.phase === 'toStart' ? undefined : this.ahead?.along);
         this.ahead = ahead(this.route, w);
+        this.nameTurn(this.route, this.ahead);
         // Guidance: spoken and kept only while a ride is on; before Start it only points the way.
         const g = stepGuide(this.guide, this.route, l.lat, l.lon, w, this.ahead, this.settings.units === 'imperial');
         this.pointer = g.pointer;
@@ -303,6 +304,23 @@ export class Hub {
     if (!this.practice && this.radars.size + this.fulls.size === 0) return l;
     const first = this.vehicles[0];
     return { ...l, rdCount: this.vehicles.length, rdEta: first?.eta, rdDist: first ? Math.min(...this.vehicles.map((v) => v.dist)) : undefined, rdClosing: first?.closing };
+  }
+
+  /** Turns already looked up in the map's names (by route and place along it), so each is looked up once. */
+  private turnsNamed = new Set<string>();
+  /** The street the next turn leads onto, from the map's data, when the route file names none (14 Dec, part 3). It is
+   *  looked up while the turn is still well ahead, so the first call of the turn can say it. A name is given only
+   *  where one road clearly carries the route after the turn; never guessed. */
+  private nameTurn(r: Route, a: Ahead): void {
+    const c = a.cue;
+    if (!c || c.kind === 'note' || a.cueIn == null || a.cueIn > TURN_ROAD.lookAheadM || cueRoad(c)) return;
+    const key = `${r.id}@${Math.round(c.at)}`;
+    if (this.turnsNamed.has(key)) return;
+    this.turnsNamed.add(key);
+    void this.roads.named(pointAt(r, c.at), TURN_ROAD.radiusM).then((names) => {
+      const n = names ? roadAfterTurn(r, c, names) : undefined;
+      if (n) { c.mapRoad = n; this.tell(); } else if (!names) window.setTimeout(() => this.turnsNamed.delete(key), 30000);
+    });
   }
 
   /**
@@ -744,7 +762,7 @@ export class Hub {
   }
   /** The tone and words for each moment: a soft tone when a vehicle is spotted, a firmer one (sharper for a fast one) as it closes, a rising one when the road is clear. */
   private sayMoment(m: Moment): void {
-    const s = this.settings, first = this.vehicles[0];
+    const s = this.settings, first = this.vehicles.find((v) => !this.moment.nowed?.[v.id]);
     if (s.radarSound) {
       const notes: Note[] = [];
       const note = (hz: number, at: number, len: number, loud = 0.5) => notes.push({ hz, at, len, loud });
@@ -754,7 +772,7 @@ export class Hub {
       this.sound.notes(notes);
     }
     if (s.radarVoice && m === 'closing' && first) {
-      const n = this.vehicles.length, secs = first.eta != null ? Math.max(1, Math.round(first.eta)) : undefined;
+      const n = this.vehicles.length, secs = countdown(first.eta);
       this.sound.say(`${n > 1 ? `${n} cars` : 'Car'} behind${secs ? `, ${secs} ${secs === 1 ? 'second' : 'seconds'}` : ''}`);
     }
   }
@@ -1363,7 +1381,7 @@ export class Hub {
       look: ((lk) => ({ m: lk.map, red: lk.red }))(watchLookFor(this.settings.watchLook, this.settings.theme)),
       live: this.live, practice: this.practice, imperial: this.settings.units === 'imperial',
       workout: this.workoutNow, workoutBasis: this.workout?.basis === 'hr' ? 'hr' as const : 'power' as const, workoutSteps: this.run?.timeline.length,
-      turn: this.route && cue && a?.cueIn != null && cue.kind !== 'note' ? { cue, inM: a.cueIn, road: roadName(cue.text), words: turnWords(cue) } : undefined,
+      turn: this.route && cue && a?.cueIn != null && cue.kind !== 'note' ? { cue, inM: a.cueIn, road: cueRoad(cue), words: turnWords(cue) } : undefined,
       offRoute: off,
       vehicles: this.vehicles,
       profile: this.settings.profiles.find((p) => p.id === this.settings.profileId)?.name,

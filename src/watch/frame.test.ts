@@ -37,8 +37,8 @@ describe('the frame the watch is sent', () => {
     expect('off' in watchFrame(input())).toBe(false);
   });
 
-  it(`lights the car-behind bar as the radar's fuse does: six seconds lights three of eight (board 12)`, () => {
-    expect(watchFrame(input({ vehicles: [{ eta: 6 }, { eta: 11 }] })).car).toEqual({ eta: 6, n: 2, lit: 3 });
+  it(`lights the car-behind bar as the radar's fuse does, and counts down to "Now" (14 Dec): eight seconds away shows 6 and lights three of eight`, () => {
+    expect(watchFrame(input({ vehicles: [{ eta: 8 }, { eta: 11 }] })).car).toEqual({ eta: 6, n: 2, lit: 3 });
     expect(watchFrame(input({ vehicles: [{ eta: 0.2 }] })).car?.lit).toBe(1);
     expect(watchFrame(input({ vehicles: [{}] })).car?.lit).toBe(WATCH.carSegments);
     expect(watchFrame(input()).car).toBeUndefined();

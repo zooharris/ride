@@ -11,12 +11,13 @@ import { hub, isNative } from '../hub';
 import { rideScreen, wakeScreen, type EyesNeeded } from '../engine/saver';
 import { HOLD_STILL_PX, cancelHolds, holdHandlers } from './bits';
 import { THRESHOLDS } from '../engine/thresholds';
+import { GLIDE_CURVE, Pager, wrap, type Glide } from './pager';
 import { FieldChooser } from './FieldChooser';
 import { PageView } from './PageView';
 import { LightSets, RideDevices } from './Devices';
 import { BottomMenu, CarBand, EachLight, EndSheet, HoldButton, LapStrip, MoreMenu, PausedStrip, TapButton, TopMenu } from './RideMenus';
 import { StepsSheet, WorkoutPage, WorkoutStrip } from './Workouts';
-import { TurnArrow, farText, turnWord } from './MapBlock';
+import { TurnArrow, farText, turnFit, turnText } from './MapBlock';
 import { GUIDE, sideWords } from '../engine/guide';
 import { ClimbDrawer } from './ClimbFields';
 
@@ -31,9 +32,8 @@ type Sheet = 'none' | 'top' | 'lights' | 'sets' | 'bottom' | 'more' | 'devices' 
 
 export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undefined) => void; onLeave: () => void; onPick: (what: 'workouts' | 'routes' | 'pages' | 'settings') => void }) {
   const [, redraw] = useState(0);
+  /** The page in view, by its place among the pages (the workout's first, while there is one). */
   const [at, setAt] = useState(0);
-  /** Where the strip itself rests: the place among all three sets of pages (see below). */
-  const [ph, setPh] = useState(() => { const n = hub.settings.pages.filter((p) => !p.hidden).length || hub.settings.pages.length; const c = (hub.run && hub.workoutNow ? 1 : 0) + n; return c > 1 ? c : 0; });
   const [sheet, setSheet] = useState<Sheet>('none');
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [choosing, setChoosing] = useState<{ page: string; block: string } | undefined>();
@@ -51,7 +51,7 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
   }, [hub.rec.state === 'idle']);
   const strip = useRef<HTMLDivElement>(null);
   const touchedAt = useRef(Date.now());
-  const gest = useRef<{ x: number; y: number; dx: number; dy: number; left: number; t0: number; fingers: number; target: EventTarget | null } | undefined>();
+  const gest = useRef<{ x: number; y: number; dx: number; dy: number; axis?: 'x' | 'y'; t0: number; fingers: number; target: EventTarget | null } | undefined>();
   const lastTap = useRef<{ at: number; fingers: number } | undefined>();
   // The step card, the Next tile and the small picture open the steps, but only once a double-tap is ruled out, so a
   // double-tap on them pauses or laps like anywhere else on the page (6 Dec).
@@ -73,13 +73,7 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
   // While a workout is being followed, its own page comes first; the rider's pages follow.
   const wk = hub.run && hub.workoutNow ? hub.workoutNow : undefined, lead = wk ? 1 : 0;
   // The workout page is the one in view when a workout begins (and the rider's first page when it is dropped).
-  // The pages are a true loop (6 Dec; 7 Dec): the strip holds three sets of the pages, and the rider rides in the
-  // middle one. Going round is an ordinary swipe into the set beside it; once the pages are at rest there, the strip
-  // hops back to the same page in the middle set without a visible move. A whole set on each side means a swipe always
-  // has a page to go to, even if iOS is slow to let the hop happen. Only the pages beside the one in view are drawn.
-  // With one page there is nothing to go round.
-  const count = lead + shown.length, loop = count > 1, sets = loop ? 3 : 1, total = count * sets, home = loop ? count : 0;
-  useEffect(() => { const el = strip.current; if (el) { el.scrollTo({ left: home * el.clientWidth, behavior: 'instant' as ScrollBehavior }); setAt(0); setPh(home); } }, [lead, loop, count]);
+  const count = lead + shown.length;
 
   // In battery saver the screen dims when it has not been touched for a while, and brightens at a touch. Turned off, the
   // screen is bright again at once.
@@ -98,65 +92,80 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
     return () => document.removeEventListener('visibilitychange', back);
   }, [level]);
 
-  const settle = useRef<number>();
-  const tries = useRef(0);
-  const physical = () => { const el = strip.current; return el && el.clientWidth ? Math.max(0, Math.min(total - 1, Math.round(el.scrollLeft / el.clientWidth))) : home; };
-  const logical = (p: number) => p % count;
-  /** Where a place outside the middle set hops to: the same page in the middle set. */
-  const homeOf = (p: number) => (!loop ? p : p < count ? p + count : p >= 2 * count ? p - count : p);
-  const restOnReal = () => {
-    const el = strip.current; if (!el || !loop) return;
-    if (gest.current) { settle.current = window.setTimeout(restOnReal, THRESHOLDS.pageSettleMs); return; }
-    const w = el.clientWidth; if (!w) return;
-    const p = Math.round(el.scrollLeft / w);
-    // Still moving: the next scroll comes back here.
-    if (Math.abs(el.scrollLeft / w - p) > 0.02) return;
-    const to = homeOf(p);
-    if (to === p) { tries.current = 0; return; }
-    // The hop: snapping is off for the instant of it, so iOS cannot hold the strip where it was; then it is checked,
-    // and tried again if iOS let it pass.
-    el.style.scrollSnapType = 'none';
-    el.scrollLeft = to * w;
-    // A press just before the hop counts on from the same page in the middle set.
-    if (aim.current) aim.current = { ...aim.current, p: aim.current.p + (to - p) };
-    void el.offsetWidth;
-    requestAnimationFrame(() => {
-      el.style.scrollSnapType = '';
-      if (Math.round(el.scrollLeft / w) !== to && tries.current++ < THRESHOLDS.pageHopTries) settle.current = window.setTimeout(restOnReal, THRESHOLDS.pageSettleMs);
-      else tries.current = 0;
-    });
+  // The ride pages move with Cockpit's own page mover (brief of 14 Dec, part 1; src/ui/pager.ts): the page follows the
+  // finger, then glides to exactly one page and stops dead on it, and the pages go round in a circle. Only the page in
+  // view and those either side of it are drawn, and they are drawn at rest, before a swipe starts; nothing is built while
+  // a finger is down. The row's position is set straight on the page, never through a redraw, so the live numbers
+  // redrawing every quarter second cannot interrupt it.
+  const pager = useRef<Pager>(new Pager(count, 0));
+  const row = useRef<HTMLDivElement>(null);
+  const slots = useRef(new Map<number, HTMLDivElement>());
+  const glideEnd = useRef<number>();
+  const widthNow = () => strip.current?.clientWidth || window.innerWidth || 0;
+  const paint = (o: number, ms = 0) => {
+    const el = row.current; if (!el) return;
+    el.style.transition = ms ? `transform ${ms}ms ${GLIDE_CURVE}` : 'none';
+    el.style.transform = `translate3d(${o}px,0,0)`;
   };
-  const onScroll = () => {
-    cancelHolds();
-    const el = strip.current; if (!el || !el.clientWidth) return;
-    const p = physical(); setPh(p); setAt(logical(p));
-    window.clearTimeout(settle.current);
-    settle.current = window.setTimeout(restOnReal, THRESHOLDS.pageSettleMs);
+  /** Where the row is on the screen now (mid-glide, the glide's own position). */
+  const seen = (): number | undefined => {
+    const el = row.current; if (!el || !pager.current.glide) return undefined;
+    const m = getComputedStyle(el).transform.match(/matrix(?:3d)?\(([^)]+)\)/);
+    if (!m) return undefined;
+    const v = m[1].split(',').map(Number);
+    return v.length === 16 ? v[12] : v[4];
   };
-  /** To a place on the strip. */
-  const aim = useRef<{ p: number; t: number }>();
-  const goPlace = (p: number) => {
-    const el = strip.current; if (!el) return;
-    const to = Math.max(0, Math.min(total - 1, p));
-    // A hop waiting to happen would cancel this move; the move's own scrolling sets the next one.
-    window.clearTimeout(settle.current);
-    aim.current = { p: to, t: Date.now() };
-    el.scrollTo({ left: to * el.clientWidth, behavior: 'smooth' });
+  /** With two pages, the other page goes to the side the row is moving towards. */
+  const placeOther = () => {
+    const pg = pager.current; if (pg.count !== 2) return;
+    const other = wrap(pg.at + 1, 2), el = slots.current.get(other);
+    if (el) el.style.transform = `translate3d(${pg.place(other, Date.now()) * 100}%,0,0)`;
   };
-  /** To a page by its place among the rider's pages: the nearest of its three. */
+  const follow = () => { if (pager.current.at !== at) setAt(pager.current.at); };
+  const settleGlide = () => {
+    window.clearTimeout(glideEnd.current); glideEnd.current = undefined;
+    pager.current.finish();
+    paint(0);
+    follow();
+  };
+  const glide = (g: Glide | undefined) => {
+    window.clearTimeout(glideEnd.current);
+    if (!g) { paint(pager.current.offset); follow(); return; }
+    placeOther();
+    paint(g.to, g.ms);
+    // The glide ends exactly on its page, and the page in view is taken then; a little time is allowed for the
+    // screen's own glide to finish drawing.
+    glideEnd.current = window.setTimeout(settleGlide, g.ms + 34);
+  };
+  // A change in the pages (a workout begins or is dropped, pages hidden or shown): the first page, at rest.
+  useEffect(() => {
+    window.clearTimeout(glideEnd.current);
+    pager.current = new Pager(count, widthNow());
+    paint(0); setAt(0);
+  }, [lead, count]);
+  useEffect(() => () => window.clearTimeout(glideEnd.current), []);
+  /** To a page by its place among the rider's pages: a glide to the page beside this one, otherwise straight there. */
   const go = (i: number) => {
-    let best = i, far = Infinity;
-    for (let s = 0; s < sets; s++) { const p = s * count + i, d = Math.abs(p - ph); if (d < far) { far = d; best = p; } }
-    goPlace(best);
+    const pg = pager.current, n = pg.count;
+    if (n < 2 || pg.drag) return;
+    const by = wrap(i - pg.at, n) === 1 ? 1 : wrap(pg.at - i, n) === 1 ? -1 : 0;
+    if (pg.glide) settleGlide();
+    if (i === pg.at) return;
+    if (by) { pg.width = widthNow(); glide(pg.go(by as 1 | -1, Date.now())); return; }
+    pg.jump(i); paint(0); setAt(i);
   };
-  // A Di2 button (or any other) asking for the next or previous page; past the last page it comes round to the first.
+  // A Di2 button or the watch asking for the next or previous page: the same glide as a swipe; past the last page it
+  // comes round to the first. A second press while the pages are still moving counts on from where the first was going.
   const nudge = hub.pageNudge?.at;
   useEffect(() => {
     const n = hub.pageNudge;
     if (!n || Date.now() - n.at > 2000 || count < 2) return;
-    // A second press while the pages are still moving counts on from where the first was going.
-    const from = aim.current && Date.now() - aim.current.t < THRESHOLDS.pageSettleMs * 5 ? aim.current.p : ph;
-    goPlace(from + n.by);
+    const pg = pager.current;
+    if (pg.drag) return;
+    pg.width = widthNow();
+    const g = pg.go(n.by, Date.now(), seen());
+    follow();
+    glide(g);
   }, [nudge]);
   const end = async (keep: boolean) => { const r = await hub.endRide(keep); onEnd(keep ? r : undefined); };
   // Ending a real ride asks once more: save, discard or keep riding (board 267). A practice ride is never saved, so it simply ends.
@@ -175,19 +184,41 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
   // or the music buttons). Press and hold on a field still changes it. The finger is followed as it moves, so the
   // gesture is known even if iOS takes the touch away before it lifts.
   const gestStart = (e: TouchEvent) => {
-    const t = e.touches[0];
-    if (!gest.current) gest.current = { x: t.clientX, y: t.clientY, dx: 0, dy: 0, left: strip.current?.scrollLeft ?? 0, t0: Date.now(), fingers: e.touches.length, target: e.target };
-    else gest.current.fingers = Math.max(gest.current.fingers, e.touches.length);
+    const t = e.touches[0], pg = pager.current;
+    if (!gest.current) {
+      gest.current = { x: t.clientX, y: t.clientY, dx: 0, dy: 0, t0: Date.now(), fingers: e.touches.length, target: e.target };
+      if (e.touches.length === 1) {
+        // A finger on a gliding row catches it where it is.
+        const was = pg.at, caught = !!pg.glide;
+        window.clearTimeout(glideEnd.current);
+        pg.width = widthNow();
+        pg.down(t.clientX, t.clientY, Date.now(), seen());
+        if (caught) { paint(pg.offset); if (pg.at !== was) setAt(pg.at); }
+      }
+    } else {
+      gest.current.fingers = Math.max(gest.current.fingers, e.touches.length);
+      // A second finger is a tap with two fingers, never a swipe: the row goes back where it was.
+      if (pg.drag) { pg.offset = pg.drag.off0; glide(pg.up(Date.now())); }
+    }
   };
   const gestMove = (e: TouchEvent) => {
     const g = gest.current, t = e.touches[0];
-    if (g && t) { g.dx = t.clientX - g.x; g.dy = t.clientY - g.y; if (Math.hypot(g.dx, g.dy) > HOLD_STILL_PX) cancelHolds(); }
+    if (!g || !t) return;
+    g.dx = t.clientX - g.x; g.dy = t.clientY - g.y;
+    if (Math.hypot(g.dx, g.dy) > HOLD_STILL_PX) cancelHolds();
+    const pg = pager.current;
+    if (!pg.drag) return;
+    const axis = pg.move(t.clientX, t.clientY, Date.now());
+    if (axis) g.axis = axis;
+    if (axis === 'x') { if (e.cancelable) e.preventDefault(); paint(pg.offset); placeOther(); }
   };
   const gestEnd = (e: TouchEvent) => {
     if (e.touches.length > 0) return;
     const g = gest.current; gest.current = undefined;
+    // The row glides to its page whatever else the lift means.
+    if (pager.current.drag) glide(pager.current.up(Date.now()));
     if (!g || sheet !== 'none' || choosing || locked) return;
-    const slid = Math.abs((strip.current?.scrollLeft ?? 0) - g.left) > 4;
+    const slid = g.axis === 'x';
     // A tap: no travel, quickly lifted, and not on the map or a button.
     if (!slid && Math.hypot(g.dx, g.dy) <= THRESHOLDS.swipeNotPressPx && Date.now() - g.t0 < THRESHOLDS.doubleTapMs) {
       const el = g.target instanceof Element ? g.target : null;
@@ -263,23 +294,20 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
       {/* The practice note gives way to the Paused, Lap and source strips and to a car behind; it shows with the alert strip. */}
       {hub.practice && !paused && !carBehind && !lapShown && !srcNote ? <div class="practice-note">Simulated ride · pretend sensors · not saved</div> : null}
       {wk && at === 0 ? null : <WorkoutStrip />}
-      <div class="strip" ref={strip} onScroll={onScroll} onTouchStart={gestStart} onTouchMove={gestMove} onTouchEnd={gestEnd} onTouchCancel={gestEnd}>
-        {(() => {
-          // Drawn: the page in view and those beside it, and the page a hop will land on (so nothing is blank after it).
-          // Of the drawn ones, each page is live in one place only, the nearest; the others show a still map.
-          const target = homeOf(ph);
-          const drawn = (p: number) => Math.abs(p - ph) <= 1 || p === target;
-          const liveAt = new Map<number, number>();
-          for (let p = Math.max(0, ph - 1); p <= Math.min(total - 1, ph + 1); p++) { const i = logical(p); const q = liveAt.get(i); if (q == null || Math.abs(p - ph) <= Math.abs(q - ph)) liveAt.set(i, p); }
-          return Array.from({ length: total }, (_, p) => {
-            const i = logical(p), set = Math.floor(p / count);
-            return (
-              <div class={`strip-page${wk && i === 0 ? ' workout' : ''}`} key={`${set}-${wk && i === 0 ? 'workout' : shown[i - lead].id}`} aria-hidden={p !== ph ? 'true' : undefined}>
-                {drawn(p) ? pageAt(i, liveAt.get(i) !== p) : null}
+      <div class="strip" ref={strip} onTouchStart={gestStart} onTouchMove={gestMove} onTouchEnd={gestEnd} onTouchCancel={gestEnd}>
+        <div class="track" ref={row}>
+          {(() => {
+            // Drawn: the page in view and the pages either side of it, each in one place only.
+            const pg = pager.current, now = Date.now();
+            const drawn = count > 0 ? [at, ...pg.neighbours().filter((i) => i !== at)] : [];
+            return drawn.sort((a, b) => a - b).map((i) => (
+              <div class={`strip-page${wk && i === 0 ? ' workout' : ''}`} key={wk && i === 0 ? 'workout' : shown[i - lead].id} ref={(el) => { if (el) slots.current.set(i, el); else slots.current.delete(i); }}
+                style={{ transform: `translate3d(${pg.place(i, now) * 100}%,0,0)` }} aria-hidden={i !== at ? 'true' : undefined}>
+                {pageAt(i, false)}
               </div>
-            );
-          });
-        })()}
+            ));
+          })()}
+        </div>
       </div>
       {/* The climb drawer rises from here: above the turn line, the dots and the Lap and Pause buttons, never over them. */}
       <div class="cd-anchor">{drawer ? <ClimbDrawer settings={settings} /> : null}</div>
@@ -308,7 +336,7 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
         if (!a) return <div class="turn-band quiet" role="status"><b>Route</b><span>{hub.route.name}</span></div>;
         if (!a.cue || a.cueIn == null) return <div class="turn-band quiet" role="status"><b>{farText(a.left, imperial)}</b><span>to the end of the route</span></div>;
         const near = a.cueIn <= TURN_BAND_M;
-        return <div class={`turn-band${near ? '' : ' quiet'}${a.cueIn < 150 ? ' near' : ''}`} role="status"><TurnArrow kind={a.cue.kind} size={34} /><b>{farText(a.cueIn, imperial)}</b><span>{a.cue.text ?? turnWord(a.cue.kind)}</span></div>;
+        return <div class={`turn-band${near ? '' : ' quiet'}${a.cueIn < 150 ? ' near' : ''}`} role="status"><TurnArrow kind={a.cue.kind} size={34} /><b>{farText(a.cueIn, imperial)}</b><span class={turnFit(turnText(a.cue)).trim() || undefined}>{turnText(a.cue)}</span></div>;
       })()}
       {before ? (
         <>

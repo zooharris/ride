@@ -3,7 +3,7 @@
  * rider is along it and what lies ahead. Everything here is plain arithmetic on the route's own points, so it works
  * with no signal and no map service.
  */
-export interface Cue { /** Metres from the start. */ at: number; kind: 'left' | 'right' | 'sharp-left' | 'sharp-right' | 'slight-left' | 'slight-right' | 'u-turn' | 'straight' | 'note'; text?: string }
+export interface Cue { /** Metres from the start. */ at: number; kind: 'left' | 'right' | 'sharp-left' | 'sharp-right' | 'slight-left' | 'slight-right' | 'u-turn' | 'straight' | 'note'; text?: string; /** The street turned onto, from the map's data, when the file names none (src/engine/turnRoad.ts). */ mapRoad?: string }
 export interface Climb { /** Metres from the start to its foot and its top. */ from: number; to: number; /** Metres climbed. */ gain: number; /** Average gradient, per cent. */ grade: number; /** Steepest 100 metres, per cent, and where it begins. */ steepest: number; steepAt?: number }
 export interface Route {
   id: string; name: string; added: number;

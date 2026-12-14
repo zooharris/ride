@@ -215,13 +215,22 @@ final class RideModel: ObservableObject {
         didSet { if inFront && !oldValue { splashIfDue() } }
     }
     /// The splash (11 Dec): every time Cockpit comes to the front with no ride on, unless it played in the last 30
-    /// minutes; about a second and a half; a tap skips it; never while a ride is on, and Start is never held by it.
+    /// minutes; a tap skips it; never while a ride is on, and Start is never held by it. Since 14 Dec it holds for
+    /// ReadyLogic.splashS counted from when the splash is actually on the screen (splashShown, from the view's appearing).
+    private(set) var splashRun = 0
     func splashIfDue() {
         let last = UserDefaults.standard.object(forKey: "splashAt") as? Date
         guard !isPreview, ReadyLogic.shouldSplash(now: Date(), last: last, riding: riding) else { opened = true; return }
         UserDefaults.standard.set(Date(), forKey: "splashAt")
         opened = false
-        DispatchQueue.main.asyncAfter(deadline: .now() + ReadyLogic.splashS) { [weak self] in self?.opened = true }
+        splashRun += 1
+        let run = splashRun
+        DispatchQueue.main.asyncAfter(deadline: .now() + ReadyLogic.splashFallbackS) { [weak self] in if self?.splashRun == run { self?.opened = true } }
+    }
+    /// The splash is on the screen now: Ready follows after ReadyLogic.splashS.
+    func splashShown() {
+        let run = splashRun
+        DispatchQueue.main.asyncAfter(deadline: .now() + ReadyLogic.splashS) { [weak self] in if self?.splashRun == run { self?.opened = true } }
     }
     let check = ButtonCheck()
     let isPreview: Bool

@@ -12,7 +12,7 @@
 import type { Cue } from '../engine/route';
 import type { Live } from '../engine/recorder';
 import type { WorkoutNow } from '../engine/workoutRun';
-import { fuseShare } from '../engine/radarMoments';
+import { countdown, fuseShare } from '../engine/radarMoments';
 import { clockText } from '../engine/fields';
 import { TURN_BAND_M } from '../engine/turnSign';
 import type { WatchPageKind } from './pages';
@@ -173,7 +173,7 @@ export function watchFrame(i: FrameInput): WatchFrame {
   if (i.diag) f.dg = i.diag;
   if (i.end) f.fin = i.end;
   if (i.look) f.lk = i.look;
-  if (i.vehicles.length) f.car = { eta: round(first?.eta), n: i.vehicles.length, lit: Math.max(1, Math.ceil(fuseShare(first?.eta) * WATCH.carSegments)) };
+  if (i.vehicles.length) f.car = { eta: countdown(first?.eta) ?? (first?.eta != null ? 1 : undefined), n: i.vehicles.length, lit: Math.max(1, Math.ceil(fuseShare(first?.eta) * WATCH.carSegments)) };
   return f;
 }
 

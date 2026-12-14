@@ -9,7 +9,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { clockText } from '../engine/fields';
 import { avgPower } from '../engine/recorder';
-import { fuseShare } from '../engine/radarMoments';
+import { countdown, fuseShare } from '../engine/radarMoments';
 import { THRESHOLDS } from '../engine/thresholds';
 import { PRACTICE_LIGHT_NAMES, hub, isNative } from '../hub';
 import { suggestMode, type Theme } from '../settings';
@@ -55,11 +55,12 @@ const many = (n: number) => `${n} ${n === 1 ? 'car' : 'cars'}`;
 
 /** A car behind (board 226): what, how far and how many, the countdown, and the fuse burning toward "now". */
 export function CarBand() {
-  const m = hub.moment.moment, cars = hub.vehicles, first = cars[0], imperial = hub.settings.units === 'imperial';
+  const m = hub.moment.moment, nowed = hub.moment.nowed ?? {}, cars = hub.vehicles.filter((v) => !nowed[v.id]), first = cars[0], imperial = hub.settings.units === 'imperial';
   if (m === 'clear') return <div class="car-band clear" role="status"><b>Clear behind</b><svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5" /></svg></div>;
   if (m !== 'spotted' && m !== 'closing' && m !== 'passing') return null;
   const passing = m === 'passing' || !first;
-  const secs = first?.eta != null ? Math.max(1, Math.round(first.eta)) : undefined;
+  // The countdown runs to "Now", two seconds before the car reaches the rider (14 Dec): 3, 2, 1, Now.
+  const secs = countdown(first?.eta);
   const share = passing ? 0 : fuseShare(first?.eta);
   return (
     <div class={`car-band ${m}`} role="status" aria-live="assertive">

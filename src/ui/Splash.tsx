@@ -1,6 +1,6 @@
 /**
  * The moment of welcome each time the app opens: the Antogo logo over a road through the hills, an instrument ring
- * sweeping round, and the app's promise. It lasts about three seconds, then gives way to the opening screen; a tap ends it sooner.
+ * sweeping round, and the app's promise. It lasts about six seconds (14 Dec: twice as long as before), then gives way to the opening screen; a tap ends it sooner.
  * The sky follows the time of day where the rider is (dawn, day, dusk, night with tonight's moon) and, when the kept
  * forecast is fresh, the weather: rain or heavy cloud gives a wet sky by day or after dark. Colors are in splashLook.ts.
  */
@@ -33,12 +33,26 @@ function Cloud({ x, y, s, c }: { x: number; y: number; s: number; c: string }) {
   );
 }
 
+/** How long the splash holds before it gives way (14 Dec: about twice the 3.2 seconds before). A tap skips it. */
+export const SPLASH_HOLD_MS = 6400;
+/** Where the slogan's middle sits in the picture's own height (844): under the ring (its outer edge at 538) and clearly
+ *  above where the orange road line ends (598), so it looks composed on every iPhone. */
+export const SLOGAN_AT = 566;
+/** The slogan's place on a screen of this size, in points from the top: the picture covers the screen, so it is scaled
+ *  to the larger of the two fits and centred. */
+export function sloganTop(w: number, h: number): number {
+  const k = Math.max(w / 390, h / 844);
+  return (h - 844 * k) / 2 + SLOGAN_AT * k;
+}
+
 export function Splash({ done }: { done: () => void }) {
   const [leaving, setLeaving] = useState(false);
+  const [size, setSize] = useState(() => [window.innerWidth, window.innerHeight]);
+  useEffect(() => { const r = () => setSize([window.innerWidth, window.innerHeight]); window.addEventListener('resize', r); return () => window.removeEventListener('resize', r); }, []);
   useEffect(() => {
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const a = window.setTimeout(() => setLeaving(true), still ? 1300 : 2700);
-    const b = window.setTimeout(done, still ? 1500 : 3200);
+    const a = window.setTimeout(() => setLeaving(true), still ? 1300 : SPLASH_HOLD_MS - 500);
+    const b = window.setTimeout(done, still ? 1500 : SPLASH_HOLD_MS);
     return () => { window.clearTimeout(a); window.clearTimeout(b); };
   }, []);
   const now = new Date();
@@ -123,7 +137,8 @@ export function Splash({ done }: { done: () => void }) {
         <div class="splash-logo" style={{ filter: logoEdge }}><img class="logo" src={L.lightLogo ? './logo-light.svg' : './logo-dark.svg'} alt="Antogo" style={{ height: '46px', width: `${Math.round(46 * 4.37)}px` }} /></div>
         <div class="splash-ride" style={{ color: L.word, textShadow: edge }}>COCKPIT</div>
       </div>
-      <div class="splash-foot"><span>Engineered to elevate your ride.</span><i /></div>
+      <div class="splash-line" style={{ top: `${sloganTop(size[0], size[1])}px` }}>Engineered to elevate your ride.</div>
+      <div class="splash-foot"><i /></div>
     </div>
   );
 }

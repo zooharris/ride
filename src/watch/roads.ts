@@ -285,26 +285,45 @@ export class RoadsNear {
   /** Whether the rider has moved far enough for new roads. */
   due(at: LatLon): boolean { return !this.busy && (!this.last || metresBetween(this.last, at) >= ROADS.refetchM); }
 
+  /** The tiles' address, read once from OpenFreeMap's description of them. */
+  private async tileUrl(): Promise<string | undefined> {
+    if (!this.url) {
+      const tj = await this.get(ROADS.tileJson);
+      const tiles = (JSON.parse(typeof tj === 'string' ? tj : new TextDecoder().decode(tj)) as { tiles?: string[] }).tiles;
+      if (!tiles?.[0]) return undefined;
+      this.url = tiles[0];
+    }
+    return this.url;
+  }
+  private async tile(x: number, y: number): Promise<{ ways: Way[]; names: NamedWay[]; areas: Area[] }> {
+    const key = `${x}/${y}`;
+    let w = this.cache.get(key);
+    if (!w) {
+      const b = await this.get(this.url!.replace('{z}', String(ROADS.zoom)).replace('{x}', String(x)).replace('{y}', String(y)));
+      w = typeof b === 'string' ? { ways: [], names: [], areas: [] } : waysOfTile(new Uint8Array(b), x, y, ROADS.zoom);
+      this.cache.set(key, w);
+      if (this.cache.size > 40) this.cache.delete(this.cache.keys().next().value as string);
+    }
+    return w;
+  }
+  /** The named roads round a place (for naming a turn's street, 14 Dec), from the same tiles; nothing if they cannot be had. */
+  async named(at: LatLon, radiusM: number): Promise<NamedWay[] | undefined> {
+    try {
+      if (!(await this.tileUrl())) return undefined;
+      const out: NamedWay[] = [];
+      for (const [x, y] of tilesAround(at[0], at[1], ROADS.zoom, radiusM)) out.push(...(await this.tile(x, y)).names);
+      return out;
+    } catch { return undefined; }
+  }
+
   async around(at: LatLon): Promise<PackedRoads | undefined> {
     if (this.busy) return undefined;
     this.busy = true;
     try {
-      if (!this.url) {
-        const tj = await this.get(ROADS.tileJson);
-        const tiles = (JSON.parse(typeof tj === 'string' ? tj : new TextDecoder().decode(tj)) as { tiles?: string[] }).tiles;
-        if (!tiles?.[0]) return undefined;
-        this.url = tiles[0];
-      }
+      if (!(await this.tileUrl())) return undefined;
       const ways: Way[] = [], names: NamedWay[] = [], areas: Area[] = [];
       for (const [x, y] of tilesAround(at[0], at[1], ROADS.zoom, ROADS.radiusM)) {
-        const key = `${x}/${y}`;
-        let w = this.cache.get(key);
-        if (!w) {
-          const b = await this.get(this.url.replace('{z}', String(ROADS.zoom)).replace('{x}', String(x)).replace('{y}', String(y)));
-          w = typeof b === 'string' ? { ways: [], names: [], areas: [] } : waysOfTile(new Uint8Array(b), x, y, ROADS.zoom);
-          this.cache.set(key, w);
-          if (this.cache.size > 40) this.cache.delete(this.cache.keys().next().value as string);
-        }
+        const w = await this.tile(x, y);
         ways.push(...w.ways); names.push(...w.names); areas.push(...w.areas);
       }
       this.last = at;

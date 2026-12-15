@@ -103,8 +103,9 @@ export interface LightMode { /** The byte the light knows the mode by. */ mode: 
 export const LIGHT_BASICS: LightMode[] = [{ mode: 0x00, name: 'Off' }, { mode: 0x01, name: 'High' }];
 /** The camera light at the front (Varia Vue). */
 export const VUE_MODES: LightMode[] = [{ mode: 6, name: 'Off' }, { mode: 1, name: 'High' }, { mode: 2, name: 'Medium' }, { mode: 3, name: 'Low' }, { mode: 4, name: 'Night flash' }, { mode: 5, name: 'Day flash' }];
-/** The tail light built into the newest radar. */
-export const TAIL_MODES: LightMode[] = [{ mode: 0x1f, name: 'Off' }, { mode: 0x11, name: 'Solid' }, { mode: 0x12, name: 'Peloton' }, { mode: 0x14, name: 'Night flash' }, { mode: 0x13, name: 'Day flash' }];
+/** The tail light built into the newest radar, as the simulated ride shows it: each mode by its place in the unit's
+ *  own list (14 Dec; a real unit's list is read from it). */
+export const TAIL_MODES: LightMode[] = [{ mode: 5, name: 'Off' }, { mode: 1, name: 'Max solid' }, { mode: 2, name: 'Peloton' }, { mode: 3, name: 'Night flash' }, { mode: 4, name: 'Day flash' }];
 
 export const RADAR_SERVICE = '6a4e3200-667b-11e3-949a-0800200c9a66';
 export const RADAR_STREAM = '6a4e3203-667b-11e3-949a-0800200c9a66';

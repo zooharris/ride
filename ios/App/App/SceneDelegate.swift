@@ -564,10 +564,12 @@ final class RideBluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDeleg
     }
 
     func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
+        if let e = error { fault(peripheral, nil, "link", e) }
         again(peripheral)
     }
 
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
+        if let e = error { fault(peripheral, nil, "link", e) }
         queue.put(["t": RideQueue.nowMs(), "k": "link", "id": peripheral.identifier.uuidString, "on": false])
         again(peripheral)
     }
@@ -587,7 +589,9 @@ final class RideBluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDeleg
         for svc in peripheral.services ?? [] {
             if let k = RideBluetooth.kind[svc.uuid] { kinds.append(k) }
             // A light's whole service is read (it lists its own modes there), and Garmin's two are opened for the pages to use.
-            let whole = all || svc.uuid == RideBluetooth.lightService || svc.uuid == RideBluetooth.controlService || svc.uuid == RideBluetooth.setupService || svc.uuid == RideBluetooth.radarService || (garmin && svc.uuid == RideBluetooth.infoService)
+            // A Garmin camera's own services (ABD231xx, 14 Dec) are read whole too, so its controls can be offered.
+            let camera = garmin && svc.uuid.uuidString.uppercased().hasPrefix("ABD231")
+            let whole = all || camera || svc.uuid == RideBluetooth.lightService || svc.uuid == RideBluetooth.controlService || svc.uuid == RideBluetooth.setupService || svc.uuid == RideBluetooth.radarService || (garmin && svc.uuid == RideBluetooth.infoService)
             if whole { peripheral.discoverCharacteristics(nil, for: svc); asked += 1 }
             else if let m = RideBluetooth.measurement[svc.uuid] { peripheral.discoverCharacteristics([m], for: svc); asked += 1 }
         }
@@ -617,10 +621,13 @@ final class RideBluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDeleg
                 if c.properties.contains(.notify) { props.append("notify") }
                 if c.properties.contains(.indicate) { props.append("indicate") }
                 queue.put(["t": RideQueue.nowMs(), "k": "gatt", "id": id.uuidString, "s": service.uuid.uuidString.lowercased(), "c": c.uuid.uuidString.lowercased(), "p": props.joined(separator: ",")])
+                // A Garmin unit is left to the pages even while its log is recorded (14 Dec): they hold its connection in
+                // the order it needs, and the log records that exchange.
+                if RideBluetooth.isGarmin(peripheral) { continue }
                 if c.properties.contains(.notify) || c.properties.contains(.indicate) { peripheral.setNotifyValue(true, for: c) }
                 if c.properties.contains(.read) { peripheral.readValue(for: c) }
             }
-            return
+            if !RideBluetooth.isGarmin(peripheral) { return }
         }
         // A Garmin radar or camera light is left alone here, battery and all: the pages listen, read and write in the
         // order those devices need. (Listening to such a radar's plain stream first would keep it from offering the fuller one.)
@@ -650,8 +657,10 @@ final class RideBluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDeleg
     private func place(_ call: CAPPluginCall) -> (CBPeripheral, CBCharacteristic)? {
         guard let raw = call.getString("id"), let id = UUID(uuidString: raw), let p = peripherals[id], p.state == .connected,
               let sv = call.getString("service"), let ch = call.getString("characteristic") else { call.reject("Not connected."); return nil }
-        let su = CBUUID(string: sv), cu = CBUUID(string: ch)
-        guard let c = p.services?.first(where: { $0.uuid == su })?.characteristics?.first(where: { $0.uuid == cu }) else { call.reject("The device does not offer that."); return nil }
+        let cu = CBUUID(string: ch)
+        // "*" (14 Dec): the place is looked for in every service the device offers.
+        let services = sv == "*" ? (p.services ?? []) : (p.services ?? []).filter { $0.uuid == CBUUID(string: sv) }
+        guard let c = services.lazy.compactMap({ $0.characteristics?.first(where: { $0.uuid == cu }) }).first else { call.reject("The device does not offer that."); return nil }
         return (p, c)
     }
 
@@ -700,8 +709,26 @@ final class RideBluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDeleg
         }
     }
 
+    /// A refusal from a device (14 Dec): the pages are told, so a write refused until the phone is paired can be asked
+    /// again, and a bond the device has forgotten can be said once.
+    private func fault(_ p: CBPeripheral, _ c: CBCharacteristic?, _ op: String, _ e: Error) {
+        let n = e as NSError
+        var ev: [String: Any] = ["t": RideQueue.nowMs(), "k": "fault", "id": p.identifier.uuidString, "op": op, "code": n.code, "domain": n.domain]
+        if let c = c { ev["c"] = c.uuid.uuidString.lowercased() }
+        queue.put(ev)
+    }
+
+    func peripheral(_ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic, error: Error?) {
+        if let e = error { fault(peripheral, characteristic, "listen", e) }
+    }
+
+    func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: Error?) {
+        if let e = error { fault(peripheral, characteristic, "write", e) }
+    }
+
     func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
-        guard error == nil, let value = characteristic.value else { return }
+        if let e = error { fault(peripheral, characteristic, "read", e); return }
+        guard let value = characteristic.value else { return }
         queue.put([
             "t": RideQueue.nowMs(), "k": "ble", "id": peripheral.identifier.uuidString,
             "c": characteristic.uuid.uuidString.lowercased(), "d": value.base64EncodedString(),

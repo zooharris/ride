@@ -34,10 +34,12 @@ export class Di2Decoder {
 }
 
 /** The jobs a Di2 button can be given: the twelve of board 193 (5 Dec). A press does the same job on every screen. */
-export type Di2Job = 'none' | 'nextPage' | 'prevPage' | 'lap' | 'pauseResume' | 'dismissAlert' | 'nextLightSet' | 'playPause' | 'nextSong' | 'prevSong' | 'louder' | 'softer';
+export type Di2Job = 'none' | 'nextPage' | 'prevPage' | 'lap' | 'pauseResume' | 'dismissAlert' | 'nextLightSet' | 'playPause' | 'nextSong' | 'prevSong' | 'louder' | 'softer' | 'cameraSave' | 'cameraPhoto';
 export const DI2_JOBS: Array<[Di2Job, string]> = [
   ['nextPage', 'Next page'], ['prevPage', 'Previous page'], ['lap', 'Lap'], ['pauseResume', 'Pause or resume'], ['dismissAlert', 'Dismiss alert'], ['nextLightSet', 'Next light set'],
-  ['playPause', 'Play or pause'], ['nextSong', 'Next song'], ['prevSong', 'Previous song'], ['louder', 'Louder'], ['softer', 'Softer'], ['none', 'Nothing'],
+  ['playPause', 'Play or pause'], ['nextSong', 'Next song'], ['prevSong', 'Previous song'], ['louder', 'Louder'], ['softer', 'Softer'],
+  // A camera (14 Dec): start or stop saving a video, and take a photo. Cockpit never does either by itself.
+  ['cameraSave', 'Camera: save video on/off'], ['cameraPhoto', 'Camera: photo'], ['none', 'Nothing'],
 ];
 /** How much one press of Louder or Softer changes the volume. */
 export const DI2_VOLUME_STEP = 0.1;

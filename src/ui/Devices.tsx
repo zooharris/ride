@@ -271,7 +271,7 @@ function PairAgain({ d }: { d: SensorState }) {
   return (
     <div class="sn-pair" role="alert">
       <b>{d.title} needs pairing again</b>
-      <span>Remove it, hold its power button until it enters pairing mode, then add it.</span>
+      <span>It no longer knows this phone. In the iPhone's Settings, open Bluetooth, tap the ⓘ beside it and choose Forget This Device. Then remove it here, hold its power button until it enters pairing mode, and add it again.</span>
       <button class="ad-btn forget" onClick={() => void hub.forgetSensor(d.id)}>Remove it</button>
     </div>
   );
@@ -294,6 +294,7 @@ export function Devices({ back, only }: { back: () => void; only?: 'sensors' | '
       <div class="screen scroll still">
         <Header title="Lights" onBack={back} />
         <BluetoothNotes />
+        {all.filter((d) => hub.needsPairing.has(d.id) && shines(d) && !sensesSomething(d)).map((d) => <PairAgain d={d} />)}
         <SetsRow edit={() => setAt({ on: 'sets' })} />
         {mine.length ? <><div class="cap pad"><span>Connected now</span></div>{mine.map((d) => <LightCard s={d} open={() => openDevice(d)} />)}</> : <p class="mute">No lights are connected now. Switch a light on, or add one.</p>}
         <Nearby role="light" />

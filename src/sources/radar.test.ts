@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { cameraLightCommand, G, hex, openCameraLight, openRadar, tailLightCommand, type Link } from './garmin';
-import { RADAR_FULL, RADAR_SERVICE, RADAR_STREAM, RadarDecoder, RadarFull, isLightList, lightMode, sortModes } from './radar';
+const hex = (s: string): Uint8Array => Uint8Array.from(s.match(/../g) ?? [], (h) => parseInt(h, 16));
+import { RadarDecoder, RadarFull, isLightList, lightMode, sortModes } from './radar';
 
 describe('rear radar, plain stream', () => {
   it('reads each vehicle\'s distance and works out how fast it is closing', () => {
@@ -85,64 +85,5 @@ describe('lights', () => {
     const listed = ['07020d44617920466c617368', '080104416c6c2044617920466c617368', '3f000f4e6967687420466c617368', '0100aa48696768', '05005f4c6f77', '0000004f6666']
       .map((h) => lightMode(hex(h.replace(/ /g, '')))!);
     expect(sortModes(listed).map((m) => [m.mode, m.name])).toEqual([[0, 'Off'], [1, 'High'], [5, 'Low'], [7, 'Day flash'], [8, 'All Day flash'], [0x3f, 'Night flash']]);
-  });
-  it('words the Garmin lights\' commands', () => {
-    expect([...cameraLightCommand(5)]).toEqual([0x07, 0x00, 0x05]);
-    expect([...tailLightCommand(0x13)]).toEqual([0x06, 0x09, 0x01, 0x13]);
-  });
-});
-
-/** A pretend device that answers the exchange as the published recordings show the real one does. */
-function pretend(kind: 'radar' | 'camera') {
-  const log: string[] = [];
-  const waiting: Array<{ c: string; b: Uint8Array }> = [];
-  const rx = G(kind === 'radar' ? '2811' : '2810');
-  const say = (h: string) => waiting.push({ c: rx, b: hex(h) });
-  const toHex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
-  const link: Link = {
-    write: async (_s, c, b) => {
-      const h = toHex(b);
-      log.push(`write ${c.slice(4, 8)} ${h}`);
-      if (h === '00050000000000414d560000') say('0006');
-      if (h === '00000000000000414d56040000') say('00010000000000414d560400002a');
-      if (h === '00000000000000414d56160000') { say('00010000000000414d5616000031'); say(`e0${'00'.repeat(24)}`); }
-      if (h.endsWith('414d561802') || h.endsWith('414d561882')) say('0001000000000000414d561800');
-    },
-    listen: async (_s, c) => { log.push(`listen ${c.length > 8 ? c.slice(4, 8) : c}`); if (c === RADAR_FULL) waiting.push({ c, b: hex('0200') }); },
-    read: async (_s, c) => { log.push(`read ${c}`); },
-    wait: async () => undefined,
-    reply: async (c, test) => { const i = waiting.findIndex((p) => p.c === c && test(p.b)); return i >= 0 ? waiting.splice(i, 1)[0].b : undefined; },
-  };
-  return { link, log };
-}
-
-describe('opening a Garmin device', () => {
-  it('asks the radar for its fuller stream in the order it expects, and never listens to the plain stream', async () => {
-    const { link, log } = pretend('radar');
-    expect(await openRadar(link, RADAR_FULL, RADAR_SERVICE)).toBe(true);
-    const at = (line: string) => { const i = log.findIndex((l) => l.startsWith(line)); expect(i, line).toBeGreaterThanOrEqual(0); return i; };
-    // The battery is read and listened to before the session opens; the fuller stream is asked for only at the end.
-    expect(at('read 2a19')).toBeLessThan(at('listen 2a19'));
-    expect(at('listen 2a19')).toBeLessThan(at('write 2821 00050000000000414d560000'));
-    expect(at('write 2821 2a00')).toBeLessThan(at('write 2821 2a04'));
-    expect(at('write 2821 310119000000')).toBeLessThan(at('write 2821 e04000023f'));
-    expect(at('write 2821 e144000211')).toBeLessThan(at('listen 3204'));
-    expect(at('read 2a24')).toBeLessThan(at('listen 3204'));
-    expect(log.some((l) => l.includes(RADAR_STREAM.slice(4, 8)))).toBe(false);
-    // The app names itself in the first of the five closing frames.
-    const named = log[at('write 2821 e04000023f')];
-    expect(named).toContain(Array.from('Antogo Cockpit', (ch) => ch.charCodeAt(0).toString(16)).join(''));
-    expect(named.endsWith('01148400')).toBe(true);
-  });
-  it('gives up cleanly when the radar does not answer', async () => {
-    const { link } = pretend('radar');
-    expect(await openRadar({ ...link, reply: async () => undefined }, RADAR_FULL, RADAR_SERVICE)).toBe(false);
-  });
-  it('opens the camera light on its own pair of channels', async () => {
-    const { link, log } = pretend('camera');
-    expect(await openCameraLight(link)).toBe(true);
-    expect(log.filter((l) => l.startsWith('write 2820')).length).toBe(10);
-    expect(log.some((l) => l.startsWith('write 2821'))).toBe(false);
-    expect(log[log.length - 1]).toBe('listen 2f14');
   });
 });

@@ -706,7 +706,8 @@ const HELP: Array<[string, string, string[]]> = [
     'With a Garmin Varia radar added, the page warms to red as a car comes up behind you, and a band under the timer counts down 3, 2, 1 with a fuse burning toward "Now". Your fields stay where they are.',
     '"Now" comes two seconds before the car is expected to reach you, so you have time to hold your line as it goes by. A car that turns off or drops back before then never gets "Now".',
     'A tone sounds as a car is seen and as it closes. Radar voice ("Car behind, six seconds") can be turned on in Settings, then Sound.',
-    'If a radar keeps connecting and dropping, it may need pairing again (this can happen after a firmware update). Cockpit will say so. Remove it, hold its power button until it enters pairing mode, then add it again.',
+    'The first time a Garmin unit connects, the iPhone asks to pair with it: tap Pair. If a unit later forgets your phone (this can happen after a firmware update or a reset), Cockpit says so once, in Sensors, with the steps to pair it again.',
+    'The radar\'s warnings keep working whatever its light or camera is doing: if the radar\'s fuller detail does not start, Cockpit uses its plain warnings without asking.',
   ]],
   ['Lights and light sets', 'Controlling your Bluetooth lights', [
     'Cockpit can switch Garmin Varia lights, the light on a RearVue 820 radar, and Trek lights.',
@@ -727,7 +728,7 @@ const HELP: Array<[string, string, string[]]> = [
     'If a device is misbehaving, tap it in Sensors, then "Record a device log", use it for a minute, and share the log.',
   ]],
   ['Di2 buttons', 'Using your Shimano shifter buttons', [
-    'Spare buttons on Shimano Di2 shifters can work Cockpit: turn pages, mark a lap, pause, dismiss an alert, change your lights, or play, skip and change the volume of your music.',
+    'Spare buttons on Shimano Di2 shifters can work Cockpit: turn pages, mark a lap, pause, dismiss an alert, change your lights, play, skip and change the volume of your music, or, with a camera light connected, start or stop saving a video and take a photo.',
     'First, in Shimano\'s E-Tube Project app, give the spare buttons a D-Fly channel (1 to 4). Close E-Tube, wake the bike, and add it in Sensors.',
     'Open Menu, then Di2 buttons. Each button has three jobs: press, hold and press twice. Tap a box to choose its job, and tap a button\'s name to call it what you know it as, such as "Left hood". The last press heard shows at the top.',
     'A button does the same job on every screen.',

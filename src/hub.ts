@@ -7,8 +7,10 @@ import { clockText } from './engine/fields';
 import { OLD_WORKOUT_FIELD_IDS, TWO_WORKOUT_FIELD_IDS, WORKOUT_FIELDS, loadSettings, saveSettings, suggestMode, switchProfile, withProfiles, workoutFieldsPage, type Page, type Settings } from './settings';
 import { SensorDecoder } from './sources/decode';
 import { fromBase64, isNative, native, toBase64, type FoundSensor, type NativeEvent } from './sources/native';
-import { BATTERY, BATTERY_SERVICE, CONTROL, CONTROL_IO, CONTROL_STATE, G, cameraLightCommand, openCameraLight, openRadar, tailLightCommand, type Link } from './sources/garmin';
-import { LIGHT_MODE, LIGHT_SERVICE, RADAR_FULL, RADAR_SERVICE, RADAR_SETTING, RADAR_STREAM, RadarDecoder, RadarFull, TAIL_MODES, VUE_MODES, isLightList, lightMode, sortModes, type LightMode, type Vehicle } from './sources/radar';
+import { BATTERY, CONTROL_IO, GarminUnit, type Port } from './sources/garmin';
+import { PretendUnit } from './sources/pretendGarmin';
+import type { Timers } from './sources/mlr';
+import { LIGHT_MODE, LIGHT_SERVICE, RADAR_FULL, RADAR_SETTING, RADAR_STREAM, RadarDecoder, RadarFull, TAIL_MODES, VUE_MODES, isLightList, lightMode, sortModes, type LightMode, type Vehicle } from './sources/radar';
 import { PracticeRide } from './sources/sim';
 import { FolderFault } from './cycling/data/folder/store';
 import type { Basis, Profile, Workout } from './cycling/engine/types';
@@ -57,7 +59,7 @@ export const WATCH_ID = 'apple-watch';
 export const SIMULATED_RIDE = 'Simulated ride';
 
 /** A light the app holds: whose it is (each kind is spoken to differently), the mode it is in, and the modes it has. */
-export interface LightState { kind: 'trek' | 'camera' | 'tail'; mode?: number; modes: LightMode[] }
+export interface LightState { kind: 'trek' | 'garmin' | 'camera' | 'tail'; mode?: number; modes: LightMode[] }
 export interface SensorState { id: string; name: string; /** The rider's own name for it, else the device's. */ title: string; place?: 'front' | 'rear'; connected: boolean; kinds: string[]; battery?: number; hr?: number; power?: number; cad?: number; wheelSpd?: number }
 
 // Names kept from before the renaming (3 Dec 2026): what is saved on the phone stays where it is.
@@ -110,11 +112,7 @@ export class Hub {
   log: string[] = [];
   private radars = new Map<string, RadarDecoder>();
   private fulls = new Map<string, RadarFull>();
-  /** Packets kept for an exchange in progress with a device, and which connection it belongs to. */
-  private inbox = new Map<string, Array<{ c: string; b: Uint8Array }>>();
-  private session = new Map<string, number>();
   private places = new Map<string, string[]>();
-  private tailSaid = new Map<string, number>();
   private remembered = 0;
   /** A trial, for the older Varia radar: what its one changeable setting last read as, by device id. Nobody has published what it is. */
   trial = new Map<string, string>();
@@ -484,6 +482,8 @@ export class Hub {
     else if (job === 'prevSong') this.music('prev');
     else if (job === 'lap' && this.rec.state === 'recording') this.lap();
     else if (job === 'pauseResume') { if (this.rec.state === 'recording') this.pause(); else if (this.rec.state === 'paused') this.resume(); }
+    else if (job === 'cameraSave') this.cameraSave();
+    else if (job === 'cameraPhoto') this.cameraPhoto();
     else if (job === 'dismissAlert') { const a = this.alerts[0]; if (a) this.clearAlert(a.key); }
     else if (job === 'nextLightSet') {
       const sets = this.settings.lightSets; if (!sets.length) return;
@@ -706,10 +706,17 @@ export class Hub {
     if ((e.k === 'ble' || e.k === 'gatt' || e.k === 'kinds' || e.k === 'link') && this.logging === e.id) this.logLine(e);
     if (e.k === 'kinds') { this.offers.set(e.id, e.kinds); return; }
     if (e.k === 'gatt') return;
-    if (e.k === 'ready') { this.places.set(e.id, e.c); if (this.logging !== e.id) this.greet(e.id, e.c); return; }
+    if (e.k === 'fault') {
+      if (this.logging === e.id) this.log.push(`${new Date(e.t).toISOString().slice(11, 23)} refused ${e.op} ${e.c ?? ''} ${e.domain} ${e.code}`);
+      this.units.get(e.id)?.fault(e.c, e.op, e.code, e.domain);
+      return;
+    }
+    if (e.k === 'ready') { this.places.set(e.id, e.c); this.greet(e.id, e.c); return; }
     if (e.k === 'ble') {
       const bytes = fromBase64(e.d);
-      this.inbox.get(e.id)?.push({ c: e.c, b: bytes });
+      // A Garmin unit's session sees everything the unit says first (its channel, control point, camera, radar).
+      const unit = this.units.get(e.id);
+      if (unit?.owns(e.c)) unit.take(e.c, bytes);
       if (e.c === RADAR_STREAM || e.c === RADAR_FULL) {
         this.linked.add(e.id);
         // One radar at a time: a second is heard only if the first is lost (board 267).
@@ -742,22 +749,9 @@ export class Hub {
         this.linked.add(e.id);
         return;
       }
-      if (e.c === CONTROL_STATE) {
-        // The camera light says which of its modes it is in, counted from nought; the tail light names the type of its mode last.
-        const l = this.lights.get(e.id);
-        if (l?.kind === 'camera' && bytes.length >= 2 && bytes[0] === 0x01) this.lights.set(e.id, { ...l, mode: bytes[1] + 1 });
-        // The tail light reports the mode its own button last chose, not what the app last told it. So the report is
-        // taken only when it changes (the rider pressed the button), or when the app has not yet chosen a mode itself.
-        if (l?.kind === 'tail' && bytes.length >= 4 && bytes[0] === 0x01 && TAIL_MODES.some((m) => m.mode === bytes[3])) {
-          const was = this.tailSaid.get(e.id);
-          this.tailSaid.set(e.id, bytes[3]);
-          if (l.mode == null || (was != null && was !== bytes[3])) this.lights.set(e.id, { ...l, mode: bytes[3] });
-        }
-        return;
-      }
       if (e.c === RADAR_SETTING) { this.trial.set(e.id, Array.from(bytes, (x) => x.toString(16).padStart(2, '0')).join(' ')); return; }
       // Anything else a Garmin or Trek device says is part of an exchange, not a sensor's reading.
-      if (e.c.startsWith('6a4e') || e.c.startsWith('7126') || (e.s ?? '') === '180a') return;
+      if (e.c.startsWith('6a4e') || e.c.startsWith('7126') || e.c.startsWith('abd231') || (e.s ?? '') === '180a') return;
     }
     if (e.k === 'ble') {
       const d = this.decoders.get(e.id) ?? new SensorDecoder();
@@ -780,9 +774,10 @@ export class Hub {
         // Gone: nothing it was showing stays on the screen, and an exchange in progress with it is given up.
         const wasRadar = this.src.now('radar', Date.now()) === e.id;
         this.src.lost(e.id);
-        this.linked.delete(e.id); this.decoders.delete(e.id); this.inbox.delete(e.id); this.session.set(e.id, (this.session.get(e.id) ?? 0) + 1);
+        this.linked.delete(e.id); this.decoders.delete(e.id);
         if ((this.radars.delete(e.id) || this.fulls.delete(e.id)) && wasRadar) this.setVehicles([]);
         this.radarDetail.delete(e.id);
+        this.units.get(e.id)?.stop(); this.units.delete(e.id); this.lightTrouble.delete(e.id); this.cameras.delete(e.id);
       }
       if (e.on && e.name) this.rename(e.id, e.name);
     } else if (e.k === 'loc') {
@@ -1226,9 +1221,11 @@ export class Hub {
     this.lights.set(id, { ...l, mode });
     // A light changed by itself is no longer "in" the set last chosen; and the mode is counted, so the ones used most come first while riding.
     this.update({ ...(fromSet ? {} : { lightSet: undefined }), sensors: this.settings.sensors.map((k) => (k.id === id ? { ...k, used: { ...k.used, [mode]: (k.used?.[mode] ?? 0) + 1 } } : k)) });
-    const send = l.kind === 'trek' ? { service: LIGHT_SERVICE, characteristic: LIGHT_MODE, data: toBase64(Uint8Array.from([mode])), readBack: true }
-      : { service: CONTROL, characteristic: CONTROL_IO, data: toBase64(l.kind === 'camera' ? cameraLightCommand(mode) : tailLightCommand(mode)) };
-    if (!id.startsWith('practice-')) void native?.btWrite({ id, ...send }).catch(() => undefined);
+    // A Garmin light through its unit's session (it answers, and a light that does not is shown as such); a Trek light
+    // directly.
+    const unit = this.units.get(id);
+    if (unit) void unit.setLight(mode);
+    else if (l.kind === 'trek' && !id.startsWith('practice-')) void native?.btWrite({ id, service: LIGHT_SERVICE, characteristic: LIGHT_MODE, data: toBase64(Uint8Array.from([mode])), readBack: true }).catch(() => undefined);
     this.tell();
   }
 
@@ -1259,73 +1256,76 @@ export class Hub {
   /** Whether a held device has the older radar's one changeable setting, which marks it as the radar whose light an app cannot control. */
   hasTrial(id: string): boolean { return (this.places.get(id) ?? []).includes(RADAR_SETTING) && !this.lights.has(id); }
 
-  /** What an exchange with one held device needs: to write, listen, read, wait, and be handed the device's answers. */
-  private link(id: string): Link {
-    const run = this.session.get(id) ?? 0;
-    const live = () => { if ((this.session.get(id) ?? 0) !== run) throw new Error('gone'); };
-    const wait = (ms: number) => new Promise<void>((done) => window.setTimeout(done, ms));
+  /** Each Garmin unit held now, by device id: its session (src/sources/garmin.ts). */
+  private units = new Map<string, GarminUnit>();
+  /** Each camera held now, by device id, for the camera's controls (no screen yet: brief of 14 Dec, part 8, held). */
+  cameras = new Map<string, GarminUnit>();
+  /** Each radar's brake light pattern as the unit reports it (no screen yet: held for its design). */
+  brakes = new Map<string, 'solid' | 'flashing'>();
+  private readonly timers: Timers = { now: () => Date.now(), after: (ms, fn) => { const h = window.setTimeout(fn, ms); return () => window.clearTimeout(h); } };
+  /** What a Garmin unit's session needs of the phone: places are found by their own id, in whatever service. */
+  private port(id: string): Port {
     return {
-      write: async (service, characteristic, bytes, noReply) => { live(); await native?.btWrite({ id, service, characteristic, data: toBase64(bytes), noReply }); },
-      listen: async (service, characteristic) => { live(); await native?.btNotify({ id, service, characteristic }); },
-      read: async (service, characteristic) => { live(); await native?.btRead({ id, service, characteristic }).catch(() => undefined); },
-      wait: async (ms) => { await wait(ms); live(); },
-      reply: async (characteristic, test, ms) => {
-        const until = Date.now() + ms;
-        for (;;) {
-          live();
-          const box = this.inbox.get(id) ?? [];
-          const i = box.findIndex((p) => p.c === characteristic && test(p.b));
-          if (i >= 0) return box.splice(i, 1)[0].b;
-          if (Date.now() > until) return undefined;
-          await wait(40);
-          await this.poll();
-        }
-      },
+      write: async (c, bytes, noReply) => { await native?.btWrite({ id, service: '*', characteristic: c, data: toBase64(bytes), noReply }); },
+      listen: async (c) => { await native?.btNotify({ id, service: '*', characteristic: c }); },
+      read: async (c) => { await native?.btRead({ id, service: '*', characteristic: c }); },
     };
   }
 
-  /** A device has just said what it offers. A Garmin radar or camera light is opened in the order it expects; the rest need nothing. */
+  /** A device has just said what it offers. A Garmin unit gets a session of its own; a Trek light needs nothing. */
   private greet(id: string, has: string[]): void {
-    const full = has.includes(RADAR_FULL) && has.includes(G('2821')), plain = has.includes(RADAR_STREAM);
-    const camera = !plain && !full && has.includes(CONTROL_IO) && has.includes(G('2820'));
     if (has.includes(LIGHT_MODE) && !this.lights.has(id)) this.lights.set(id, { kind: 'trek', modes: [] });
-    if (!full && !camera) return;
-    this.session.set(id, (this.session.get(id) ?? 0) + 1);
-    this.inbox.set(id, []);
-    const l = this.link(id);
-    const basic = async () => {
-      // The plain stream, as every radar of the family sends it. (Having listened to it, the radar keeps to it until it is next switched off and on.)
-      this.radarDetail.set(id, 'plain');
-      await l.listen(RADAR_SERVICE, RADAR_STREAM);
-      await l.read(BATTERY_SERVICE, BATTERY);
-      await l.listen(BATTERY_SERVICE, BATTERY);
-    };
-    void (async () => {
-      try {
-        if (camera) {
-          this.lights.set(id, { kind: 'camera', modes: VUE_MODES, mode: this.lights.get(id)?.mode });
-          for (let go = 0; go < 3; go++) { if (await openCameraLight(l)) break; await l.wait(3000); }
-          return;
-        }
-        this.radarDetail.set(id, 'asking');
-        for (let go = 0; go < 3; go++) {
-          this.inbox.set(id, []);
-          if (await openRadar(l, RADAR_FULL, RADAR_SERVICE)) {
-            // Asked in full. The radar answers within a moment if it will; the tail light can then be told its mode.
-            if (await l.reply(RADAR_FULL, () => true, 6000)) {
-              this.radarDetail.set(id, 'full');
-              this.lights.set(id, { kind: 'tail', modes: TAIL_MODES, mode: this.lights.get(id)?.mode });
-              this.inbox.delete(id);
-              return;
-            }
-          }
-          await l.wait(3000);
-        }
-        await basic();
-      } catch { /* the device went out of reach; it is greeted afresh when it returns */ }
-      finally { this.tell(); }
-    })();
+    const garmin = has.includes(CONTROL_IO) || has.some((c) => /^6a4e28[12][0-3]-/.test(c));
+    if (!garmin) return;
+    this.units.get(id)?.stop();
+    const at = () => new Date().toISOString().slice(11, 23);
+    const unit: GarminUnit = new GarminUnit(this.port(id), this.timers, has, {
+      log: (line) => { if (this.logging === id && this.log.length < 20000) this.log.push(`${at()} ${line}`); },
+      light: (l) => {
+        const was = this.lights.get(id);
+        this.lights.set(id, { kind: 'garmin', modes: l.modes, mode: l.mode ?? was?.mode });
+        this.followModes(id, unit);
+        this.tell();
+      },
+      lightTrouble: (on) => { if (on) this.lightTrouble.add(id); else this.lightTrouble.delete(id); this.tell(); },
+      radarStream: (c) => { this.radarDetail.set(id, c === RADAR_FULL ? 'full' : 'plain'); this.tell(); },
+      camera: () => this.tell(),
+      brake: (p) => { this.brakes.set(id, p); this.tell(); },
+      pairAgain: () => { if (!this.needsPairing.has(id)) { this.needsPairing.add(id); this.tell(); } },
+    });
+    this.units.set(id, unit);
+    if (unit.camera) this.cameras.set(id, unit);
+    void unit.start().finally(() => this.tell());
   }
+  /** The simulated ride's pretend camera light: a real session talking to a pretend unit (src/sources/pretendGarmin.ts). */
+  private pretendCamera(): void {
+    const id = 'practice-front';
+    const unit = new PretendUnit({ kind: 'camera' }, this.timers);
+    const s: GarminUnit = new GarminUnit(unit.port, this.timers, unit.chars, {
+      light: (l) => { this.lights.set(id, { kind: 'garmin', modes: l.modes, mode: l.mode ?? this.lights.get(id)?.mode }); this.tell(); },
+      camera: () => this.tell(),
+    });
+    unit.deliver = (c, b) => s.take(c, b);
+    this.units.set(id, s); this.cameras.set(id, s);
+    void s.start();
+  }
+  /** Light sets and mode counts saved before 14 Dec named a radar's tail light modes by the unit's type byte; they are
+   *  moved to the mode's place in the unit's own list, so a set chosen before still works. */
+  private followModes(id: string, unit: GarminUnit): void {
+    const byType = new Map(unit.modes.map((m) => [m.type, m.mode]));
+    const k = this.settings.sensors.find((x) => x.id === id);
+    if (!k || k.lightKind === 'garmin') return;
+    const move = (v: number) => (v > unit.modes.length ? byType.get(v) ?? v : v);
+    const sets = this.settings.lightSets.map((s) => (s.modes[id] != null ? { ...s, modes: { ...s.modes, [id]: move(s.modes[id]) } } : s));
+    this.update({ lightSets: sets, sensors: this.settings.sensors.map((x) => (x.id === id ? { ...x, lightKind: 'garmin' as const, used: {} } : x)) });
+  }
+  /** A camera's controls (screens held for their design): save a video on or off, and take a photo. */
+  cameraSave(on?: boolean): void { for (const u of this.cameras.values()) { const now = u.camera!.state.saving; void u.camera!.saveVideo(on ?? !now); return; } }
+  cameraPhoto(): void { for (const u of this.cameras.values()) { void u.camera!.photo(); return; } }
+  cameraSet(key: string, value: number): void { for (const u of this.cameras.values()) { void u.camera!.set(key, value); return; } }
+  /** A radar's brake light pattern (screen held for its design). */
+  setBrake(id: string, p: 'solid' | 'flashing'): void { void this.units.get(id)?.setBrake(p); }
+
   /** Start or stop recording everything one device announces and sends. */
   async inspect(id: string | undefined): Promise<void> {
     const was = this.logging;
@@ -1512,6 +1512,9 @@ export class Hub {
     if (practice) this.rec = new Recorder(this.riderConfig());
     // A practice ride has two pretend lights, so the light sets and the swipe-down menu can be tried (nothing is sent).
     if (practice) for (const [id, modes] of PRACTICE_LIGHTS) this.lights.set(id, { kind: id === 'practice-radar' ? 'tail' : 'camera', modes, mode: modes[0].mode });
+    // The pretend front light is a pretend camera light too (14 Dec): a session of its own with a pretend unit, so its
+    // light and camera answer as a real one does.
+    if (practice) this.pretendCamera();
     this.track = [];
     this.chartAt = 0;
     this.src = new Sources(THRESHOLDS.sourceSilentMs); this.srcChanges = 0; this.sourceNote = undefined; this.usedOther = new Map();
@@ -1655,6 +1658,7 @@ export class Hub {
     if (!wasPractice) this.useRoute(undefined); else this.useRoute(this.route);
     this.sim = undefined;
     for (const [id] of PRACTICE_LIGHTS) this.lights.delete(id);
+    this.units.get('practice-front')?.stop(); this.units.delete('practice-front'); this.cameras.delete('practice-front');
     this.vehicles = [];
     this.moment = startMoments();
     // A fresh recorder, so nothing of this ride (or of a practice ride) carries into the next.

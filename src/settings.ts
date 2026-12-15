@@ -15,7 +15,7 @@ export interface Page { id: string; name: string; blocks: Block[]; /** Kept in t
 /** A named set of pages. The one in use is also held in Settings.pages, where every screen reads it. */
 export interface Profile { id: string; name: string; pages: Page[]; /** The Apple Watch's pages for this profile (src/watch/pages.ts); the starting set until changed. */ watchPages?: import('./watch/pages').WatchPage[] }
 /** A device the rider has added. What it is (`kinds`) and a light's own modes are remembered from when it was last connected, so it can be shown and its sets edited while it is asleep. */
-export interface KnownSensor { id: string; name: string; /** The rider's own name for it. */ label?: string; /** Where the rider says it is mounted; the app never guesses. */ place?: 'front' | 'rear'; kinds?: string[]; modes?: Array<{ mode: number; name: string }>; /** False for a light the app cannot tell its mode. */ lightKind?: 'trek' | 'camera' | 'tail' | 'unit'; /** How often each mode has been chosen, so the ones used most are offered first while riding. */ used?: Record<string, number> }
+export interface KnownSensor { id: string; name: string; /** The rider's own name for it. */ label?: string; /** Where the rider says it is mounted; the app never guesses. */ place?: 'front' | 'rear'; kinds?: string[]; modes?: Array<{ mode: number; name: string }>; /** False for a light the app cannot tell its mode. */ lightKind?: 'trek' | 'garmin' | 'camera' | 'tail' | 'unit'; /** How often each mode has been chosen, so the ones used most are offered first while riding. */ used?: Record<string, number> }
 /** A light set: the rider's own choice of mode for each light, sent to all of them with one tap. */
 export interface LightSet { id: string; name: string; icon: 'day' | 'night' | 'off' | 'own'; modes: Record<string, number> }
 
@@ -326,7 +326,7 @@ export function saveSettings(s: Settings): void {
 export function suggestMode(icon: LightSet['icon'], modes: Array<{ mode: number; name: string }>): number | undefined {
   const find = (...tests: RegExp[]) => { for (const t of tests) { const m = modes.find((x) => t.test(x.name)); if (m) return m.mode; } return undefined; };
   if (icon === 'off') return find(/^off$/i);
-  if (icon === 'day') return find(/^day flash$/i, /day.*flash/i, /^high$/i, /^solid$/i);
-  if (icon === 'night') return find(/^night flash$/i, /night.*flash/i, /^medium/i, /^low$/i, /^solid$/i, /^high$/i);
+  if (icon === 'day') return find(/^day flash$/i, /day.*flash/i, /^high$/i, /solid$/i);
+  if (icon === 'night') return find(/^night flash$/i, /night.*flash/i, /^medium/i, /^low$/i, /solid$/i, /^high$/i);
   return undefined;
 }

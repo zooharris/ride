@@ -78,7 +78,7 @@ for (const phone of Object.keys(PHONES)) for (const look of ['night', 'day']) {
     const h = window.antogoHub;
     h.lookNearby = () => {}; h.scan = async () => {};
     h.practice = true;
-    h.lights.set('practice-radar', { kind: 'tail', modes: [{ mode: 0x1f, name: 'Off' }, { mode: 0x11, name: 'Solid' }, { mode: 0x12, name: 'Peloton' }, { mode: 0x14, name: 'Night flash' }, { mode: 0x13, name: 'Day flash' }], mode: 0x12 });
+    h.lights.set('practice-radar', { kind: 'garmin', modes: [{ mode: 1, name: 'Max solid' }, { mode: 2, name: 'Peloton' }, { mode: 3, name: 'Night flash' }, { mode: 4, name: 'Day flash' }, { mode: 5, name: 'Off' }], mode: 2 });
     h.lights.set('practice-front', { kind: 'camera', modes: [{ mode: 6, name: 'Off' }, { mode: 1, name: 'High' }, { mode: 2, name: 'Medium' }, { mode: 3, name: 'Low' }, { mode: 4, name: 'Night flash' }, { mode: 5, name: 'Day flash' }], mode: 4 });
     h.found = [{ id: 'dev-vue', name: 'Front camera light', kinds: [] }, { id: 'dev-h10', name: 'Heart strap', kinds: ['hr'] }];
     h.tell();
@@ -88,6 +88,9 @@ for (const phone of Object.keys(PHONES)) for (const look of ['night', 'day']) {
   await page.waitForTimeout(500);
   await shot('sensors');
   for (const t of await cut(page)) faults.push(`${phone} ${look} sensors: cut "${t}"`);
+  await page.locator('.screen').evaluate((e) => e.scrollTo(0, e.scrollHeight));
+  await page.waitForTimeout(300);
+  await shot('sensors-foot');
   await page.getByRole('button', { name: 'Back' }).click();
   await page.getByRole('button', { name: /^Lights/ }).click();
   await page.waitForTimeout(500);

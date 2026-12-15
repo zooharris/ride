@@ -15,7 +15,7 @@ import { GLIDE_CURVE, Pager, wrap, type Glide } from './pager';
 import { FieldChooser } from './FieldChooser';
 import { PageView } from './PageView';
 import { LightSets, RideDevices } from './Devices';
-import { BottomMenu, CarBand, EachLight, EndSheet, HoldButton, LapStrip, MoreMenu, PausedStrip, TapButton, TopMenu } from './RideMenus';
+import { BottomMenu, CameraSettings, CarBand, EachLight, EndSheet, HoldButton, LapStrip, MoreMenu, PausedStrip, TapButton, TopMenu } from './RideMenus';
 import { StepsSheet, WorkoutPage, WorkoutStrip } from './Workouts';
 import { TurnArrow, farText, turnFit, turnText } from './MapBlock';
 import { GUIDE, sideWords } from '../engine/guide';
@@ -28,7 +28,7 @@ export const MIDDLE_BAND = [0.22, 0.82] as const;
 /** An up or down swipe opens a sheet only when it travels this far (pixels) and is this many times steeper than it is wide. */
 export const SHEET_SWIPE = { minPx: 80, steepness: 3 } as const;
 
-type Sheet = 'none' | 'top' | 'lights' | 'sets' | 'bottom' | 'more' | 'devices' | 'steps' | 'end';
+type Sheet = 'none' | 'top' | 'lights' | 'sets' | 'camera' | 'bottom' | 'more' | 'devices' | 'steps' | 'end';
 
 export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undefined) => void; onLeave: () => void; onPick: (what: 'workouts' | 'routes' | 'pages' | 'settings') => void }) {
   const [, redraw] = useState(0);
@@ -365,7 +365,8 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
 
       {choosing ? <FieldChooser pageId={choosing.page} blockId={choosing.block} close={() => setChoosing(undefined)} /> : null}
 
-      {sheet === 'top' ? <TopMenu close={closeSheet} eachLight={() => setSheet('lights')} lock={() => setLocked(true)} /> : null}
+      {sheet === 'top' ? <TopMenu close={closeSheet} eachLight={() => setSheet('lights')} camera={() => setSheet('camera')} lock={() => setLocked(true)} /> : null}
+      {sheet === 'camera' ? <div class="overlay-screen"><CameraSettings back={() => setSheet('top')} /></div> : null}
       {sheet === 'lights' ? <div class="overlay-screen"><EachLight back={() => setSheet('top')} editSets={() => setSheet('sets')} /></div> : null}
       {sheet === 'sets' ? <div class="overlay-screen plain"><LightSets back={() => setSheet('lights')} /></div> : null}
       {sheet === 'bottom' ? <BottomMenu close={closeSheet} paused={paused} more={() => setSheet('more')} end={askEnd} /> : null}

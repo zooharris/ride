@@ -4,11 +4,12 @@
  * for scrolling, so the panel opens only where the screen does not scroll.
  */
 import { useEffect, useState } from 'preact/hooks';
-import { TopMenu } from './RideMenus';
+import { CameraSettings, TopMenu } from './RideMenus';
 import { MIDDLE_BAND, SHEET_SWIPE } from './Ride';
 
 export function PullDown({ eachLight, help }: { eachLight: () => void; help: () => void }) {
   const [open, setOpen] = useState(false);
+  const [cam, setCam] = useState(false);
   useEffect(() => {
     let from: { x: number; y: number; ok: boolean } | undefined;
     const start = (e: TouchEvent) => {
@@ -30,5 +31,6 @@ export function PullDown({ eachLight, help }: { eachLight: () => void; help: () 
     document.addEventListener('touchend', end, { passive: true });
     return () => { document.removeEventListener('touchstart', start); document.removeEventListener('touchend', end); };
   }, []);
-  return open ? <TopMenu close={() => setOpen(false)} eachLight={() => { setOpen(false); eachLight(); }} help={help} /> : null;
+  if (cam) return <div class="overlay-screen"><CameraSettings back={() => { setCam(false); setOpen(true); }} /></div>;
+  return open ? <TopMenu close={() => setOpen(false)} eachLight={() => { setOpen(false); eachLight(); }} camera={() => { setOpen(false); setCam(true); }} help={help} /> : null;
 }

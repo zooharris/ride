@@ -170,16 +170,18 @@ describe('a pretend radar with a tail light (as a RearVue 820 behaves)', () => {
     await c.clock.run(100);
     expect(lastMode(c.events).mode).toBe(1);
   });
-  it('reads and sets the brake light pattern', async () => {
+  it('reads and sets the brake light: Solid, Flashing, Off', async () => {
     const c = connect({ kind: 'radar' });
     void c.s.start();
     await c.clock.run(12000);
     expect(c.s.brakePattern).toBe('solid');
-    const p = c.s.setBrake('flashing');
-    await c.clock.run(200);
-    expect(await p).toBe(true);
-    expect(c.unit.seen).toContain('write 2f11 041008');
-    expect(c.s.brakePattern).toBe('flashing');
+    for (const [p, hex] of [['flashing', '041008'], ['off', '041000'], ['solid', '041004']] as const) {
+      const done = c.s.setBrake(p);
+      await c.clock.run(200);
+      expect(await done).toBe(true);
+      expect(c.unit.seen).toContain(`write 2f11 ${hex}`);
+      expect(c.s.brakePattern).toBe(p);
+    }
   });
   it('asks for the plain stream, silently, when the fuller one does not start', async () => {
     const c = connect({ kind: 'radar', fullDead: true });
@@ -226,29 +228,101 @@ describe('a pretend camera light (as a Varia Vue behaves)', () => {
     expect(lastMode(c.events).modes.map((m) => m.name)).toEqual(['High', 'Medium', 'Low', 'Night flash', 'Day flash', 'Off']);
     for (const m of [2, 3, 4, 5, 6]) { void c.s.setLight(m); await c.clock.run(300); expect(lastMode(c.events).mode).toBe(m); }
   });
-  it('saves a video, stops saving, takes a photo, and changes each known setting; it shows what the unit reports', async () => {
+  it('keeps a clip and stops it, takes a photo, and says "Recording" from what the unit reports', async () => {
     const c = connect({ kind: 'camera' });
     void c.s.start();
-    await c.clock.run(12000);
+    await c.clock.run(15000);
     const cam = c.s.camera!;
-    expect(cam.offers('saveVideo') && cam.offers('photo') && cam.offers('quality') && cam.offers('mode')).toBe(true);
+    expect(cam.offers('clip') && cam.offers('photo')).toBe(true);
     expect(c.unit.seen.some((x) => x.startsWith('write 3104 '))).toBe(true);
-    expect(cam.choice('quality')?.name).toBe('4K 30');
-    expect(cam.choice('mode')?.name).toBe('Off');
-    void cam.saveVideo(true); await c.clock.run(50);
+    expect(cam.recording).toBe(false);
+    void cam.clip(true); await c.clock.run(50);
     expect(c.unit.seen).toContain('write 3103 01');
-    expect(cam.state.saving).toBe(true);
-    void cam.saveVideo(false); await c.clock.run(50);
+    expect(cam.state.clip).toBe(true);
+    expect(cam.recording).toBe(true);
+    void cam.clip(false); await c.clock.run(50);
     expect(c.unit.seen).toContain('write 3103 80');
-    expect(cam.state.saving).toBe(false);
+    expect(cam.state.clip).toBe(false);
     void cam.photo(); await c.clock.run(50);
     expect(cam.state.photo).toBe(true);
     await c.clock.run(1000);
     expect(cam.state.photo).toBe(false);
-    for (const s of CAMERA_SETTINGS) for (const ch of s.choices) { await cam.set(s.key, ch.value); await c.clock.run(30); expect(cam.choice(s.key)?.value).toBe(ch.value); }
+  });
+  it('offers every setting the unit has, shows what it reports, and sets every value', async () => {
+    const c = connect({ kind: 'camera' });
+    void c.s.start();
+    await c.clock.run(15000);
+    const cam = c.s.camera!;
+    expect(cam.shown().map((x) => x.key)).toEqual(['mode', 'quality', 'stabilize', 'audio', 'incident', 'gps', 'speed', 'clock']);
+    expect(cam.choice('quality')?.name).toBe('4K · 30');
+    expect(cam.choice('mode')?.name).toBe('Off');
+    expect(cam.isOn('stabilize')).toBe(false);
+    expect(cam.isOn('audio')).toBe(true);
+    for (const st of CAMERA_SETTINGS) {
+      if (st.pushed) continue;
+      for (const ch of st.choices) {
+        const p = cam.set(st.key, ch.value); await c.clock.run(60); expect(await p).toBe(true);
+        expect(cam.state.values[st.key], `${st.key} ${ch.name}`).toBe(ch.value);
+      }
+    }
+    expect(c.unit.seen).toContain('write 2f11 0c0003');
+    expect(c.unit.seen).toContain('write 3112 02');
+    expect(c.unit.seen).toContain('write 3106 04');
     // A value not known is never sent.
     expect(await cam.set('quality', 0x07)).toBe(false);
-    expect(await cam.set('mode', 0x02)).toBe(false);
+    expect(await cam.set('mode', 0x05)).toBe(false);
+  });
+  it('a camera without a setting does not offer it', async () => {
+    const c = connect({ kind: 'camera' });
+    (c.unit as unknown as { chars: string[] }).chars.splice(c.unit.chars.findIndex((x) => x.startsWith('abd23139')), 1);
+    const s2 = new GarminUnit(c.unit.port, c.clock, c.unit.chars, {});
+    c.unit.deliver = (ch, b) => s2.take(ch, b);
+    void s2.start();
+    await c.clock.run(15000);
+    expect(s2.camera!.shown().map((x) => x.key)).not.toContain('incident');
+  });
+  it('on radar activity: tells the camera when a vehicle is behind and when the road is clear, on change only', async () => {
+    const c = connect({ kind: 'camera' });
+    void c.s.start();
+    await c.clock.run(15000);
+    const cam = c.s.camera!;
+    // Not in that mode: nothing is sent.
+    void cam.radar(true); await c.clock.run(30);
+    expect(c.unit.radarSaid).toEqual([]);
+    const p = cam.set('mode', 0x02); await c.clock.run(60); await p;
+    void cam.radar(false); await c.clock.run(30);
+    expect(c.unit.radarSaid).toEqual([0x01]);
+    void cam.radar(false); await c.clock.run(30);
+    expect(c.unit.radarSaid).toEqual([0x01]);
+    void cam.radar(true); await c.clock.run(60);
+    expect(c.unit.radarSaid).toEqual([0x01, 0x03]);
+    expect(cam.state.radarRecording).toBe(true);
+    expect(cam.recording).toBe(true);
+    void cam.radar(false); await c.clock.run(4000);
+    expect(c.unit.radarSaid).toEqual([0x01, 0x03, 0x01]);
+    expect(cam.recording).toBe(false);
+    // No radar connected: nothing.
+    void cam.radar(undefined); await c.clock.run(30);
+    expect(c.unit.radarSaid).toEqual([0x01, 0x03, 0x01]);
+  });
+  it('sets the speed unit and the date and time formats from Cockpit\'s settings and the phone\'s region', async () => {
+    const { phoneFormats } = await import('./camera');
+    expect(phoneFormats(true, 'en-US')).toEqual({ imperial: true, hour12: true, dateOrder: 'mdy' });
+    expect(phoneFormats(false, 'en-GB')).toEqual({ imperial: false, hour12: false, dateOrder: 'dmy' });
+    expect(phoneFormats(false, 'sv-SE').dateOrder).toBe('ymd');
+    const c = connect({ kind: 'camera' });
+    void c.s.start();
+    await c.clock.run(15000);
+    await c.s.camera!.pushFormats(phoneFormats(false, 'en-GB'));
+    await c.clock.run(50);
+    expect(c.unit.values['310a']).toBe(0x00);
+    expect(c.unit.values['310c']).toBe(0x00);
+    expect(c.unit.values['310b']).toBe(0x02);
+    // A date order the camera does not have leaves its own.
+    await c.s.camera!.pushFormats({ imperial: true, hour12: true });
+    await c.clock.run(50);
+    expect(c.unit.values['310b']).toBe(0x02);
+    expect(c.unit.values['310a']).toBe(0x01);
   });
 });
 
@@ -280,5 +354,43 @@ describe('the phone\'s messages, byte for byte as Garmin\'s app sent them', () =
     const at = (0x4583277c + 631065600) * 1000;
     const r = timeResponse({ type: MSG.TIME, num: 3, body: Uint8Array.from([0x12, 0x34, 0x56, 0x78]) }, at, offset);
     expect(hex(r.body)).toBe('bc1300123456787c278345b0b9fffff0eef845e0a53247');
+  });
+});
+
+describe('the addendum of 14 Dec, night', () => {
+  it('Di2 "Camera: recording on/off" goes to Continuous and back to the mode before, On radar activity included', async () => {
+    const { nextRecordingMode, RECORDING_MODE: M } = await import('./camera');
+    let st = nextRecordingMode(M.radar, undefined);
+    expect(st.mode).toBe(M.continuous);
+    st = nextRecordingMode(M.continuous, st.before);
+    expect(st.mode).toBe(M.radar);
+    st = nextRecordingMode(M.off, undefined);
+    expect(st.mode).toBe(M.continuous);
+    expect(nextRecordingMode(M.continuous, st.before).mode).toBe(M.off);
+    // Continuous to begin with: off, then on again.
+    expect(nextRecordingMode(M.continuous, undefined).mode).toBe(M.off);
+  });
+  it('has the three camera jobs for Di2 buttons, in the approved words', async () => {
+    const { DI2_JOBS } = await import('./di2');
+    const words = DI2_JOBS.map(([, w]) => w);
+    expect(words).toEqual(expect.arrayContaining(['Camera: photo', 'Camera: recording on/off', 'Camera: clip start/stop']));
+    expect(words.join(' ')).not.toMatch(/save video|record on\/off/i);
+  });
+  it('puts Off last on every light, the others in the light\'s own order', async () => {
+    const { offLast, TAIL_MODES, VUE_MODES } = await import('./radar');
+    expect(offLast(TAIL_MODES).map((m) => m.name)).toEqual(['Max solid', 'Peloton', 'Night flash', 'Day flash', 'Off']);
+    expect(offLast(VUE_MODES).map((m) => m.name)).toEqual(['High', 'Medium', 'Low', 'Night flash', 'Day flash', 'Off']);
+    expect(offLast([{ mode: 0, name: 'Off' }, { mode: 5, name: 'Low' }, { mode: 1, name: 'High' }]).map((m) => m.name)).toEqual(['Low', 'High', 'Off']);
+  });
+  it('gives "Now" a tone of its own', async () => {
+    const { RADAR_TONES } = await import('../engine/radarMoments');
+    const key = (t: ReadonlyArray<readonly number[]>) => JSON.stringify(t);
+    expect(RADAR_TONES.now.length).toBeGreaterThan(0);
+    for (const k of ['spotted', 'closing', 'closingFast', 'clear'] as const) expect(key(RADAR_TONES.now)).not.toBe(key(RADAR_TONES[k]));
+  });
+  it('words the camera as recording and clips, never "save video"', async () => {
+    const src = (await import('node:fs')).readFileSync(new URL('../ui/RideMenus.tsx', import.meta.url), 'utf8');
+    expect(src).toMatch(/Record clip/); expect(src).toMatch(/Stop clip/); expect(src).toMatch(/'Recording'/);
+    expect(src).not.toMatch(/[Ss]ave video/);
   });
 });

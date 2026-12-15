@@ -59,7 +59,7 @@ export interface UnitEvents {
   /** The camera's state, as the unit reports it. */
   camera?(): void;
   /** The brake light's pattern as the unit reports it: 'solid' or 'flashing'. */
-  brake?(p: 'solid' | 'flashing'): void;
+  brake?(p: BrakePattern): void;
   /** The bond is gone on the unit: the rider must pair it again. */
   pairAgain?(): void;
   /** A line for the device log. */
@@ -91,8 +91,9 @@ export const setMode = (mode: number) => Uint8Array.from([0x07, 0x00, mode]);
 /** The mode the light is in, from its state report on 2F14: "01 <place from 0> …". */
 export const modeReport = (b: Uint8Array): number | undefined => (b.length >= 3 && b[0] === 0x01 && b[1] < 0x20 ? b[1] + 1 : undefined);
 /** The brake light's pattern: read with "04", set with "04 10 04" (solid) or "04 10 08" (flashing). */
-export const BRAKE = { read: Uint8Array.from([0x04]), solid: Uint8Array.from([0x04, 0x10, 0x04]), flashing: Uint8Array.from([0x04, 0x10, 0x08]) };
-export const brakeReport = (b: Uint8Array): 'solid' | 'flashing' | undefined => (b.length >= 5 && b[0] === 0x20 && b[1] === 0x04 && b[2] === 0x01 && b[3] === 0x10 ? (b[4] === 0x08 ? 'flashing' : b[4] === 0x04 ? 'solid' : undefined) : undefined);
+export type BrakePattern = 'solid' | 'flashing' | 'off';
+export const BRAKE = { read: Uint8Array.from([0x04]), solid: Uint8Array.from([0x04, 0x10, 0x04]), flashing: Uint8Array.from([0x04, 0x10, 0x08]), off: Uint8Array.from([0x04, 0x10, 0x00]) };
+export const brakeReport = (b: Uint8Array): BrakePattern | undefined => (b.length >= 5 && b[0] === 0x20 && b[1] === 0x04 && b[2] === 0x01 && b[3] === 0x10 ? (b[4] === 0x08 ? 'flashing' : b[4] === 0x04 ? 'solid' : b[4] === 0x00 ? 'off' : undefined) : undefined);
 
 const hexOf = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
 const MSG_NAME: Record<number, string> = { 5000: 'reply', 5024: 'device information', 5030: 'sync', 5043: 'protobuf request', 5044: 'protobuf reply', 5050: 'configuration', 5052: 'time' };
@@ -111,7 +112,7 @@ export class GarminUnit {
   modes: Array<{ mode: number; name: string; type: number }> = [];
   mode?: number;
   trouble = false;
-  brakePattern?: 'solid' | 'flashing';
+  brakePattern?: BrakePattern;
   stream?: string;
   private rx?: string;
   private mgmt: Array<(b: Uint8Array) => boolean> = [];
@@ -131,7 +132,7 @@ export class GarminUnit {
   constructor(private readonly port: Port, private readonly t: Timers, has: string[], private readonly ev: UnitEvents = {}) {
     this.has = new Set(has.map((c) => c.toLowerCase()));
     this.radar = this.has.has(RADAR_FULL) || this.has.has(RADAR_STREAM);
-    if ([...this.has].some((c) => cameraChar(c))) this.camera = new CameraLink(port, () => this.ev.camera?.(), (l) => this.log(l));
+    if ([...this.has].some((c) => cameraChar(c))) this.camera = new CameraLink(port, () => this.ev.camera?.(), (l) => this.log(l), (b) => this.control(b));
   }
 
   private log(line: string): void { this.ev.log?.(line); }
@@ -315,7 +316,8 @@ export class GarminUnit {
 
   /** The light: ask each light id for its modes and keep the one that lists them; then the brake pattern. */
   private async lightStart(): Promise<void> {
-    if (this.radar) { const r = await this.control(BRAKE.read); const p = r ? brakeReport(r) : undefined; if (p) { this.brakePattern = p; this.ev.brake?.(p); } }
+    // A light offering a brake light pattern answers "04"; any unit that does gets the row (not only a radar).
+    { const r = await this.control(BRAKE.read, 1500); const p = r ? brakeReport(r) : undefined; if (p) { this.brakePattern = p; this.ev.brake?.(p); } }
     for (const id of LIGHT_IDS) {
       const r = await this.control(askModes(id), 1500);
       const list = r && r[2] === 0x01 ? readModes(r) : undefined;
@@ -368,9 +370,9 @@ export class GarminUnit {
     return false;
   }
 
-  /** The brake light's pattern (no screen for it yet: brief of 14 Dec, held for its design). */
-  async setBrake(p: 'solid' | 'flashing'): Promise<boolean> {
-    const r = await this.control(p === 'solid' ? BRAKE.solid : BRAKE.flashing);
+  /** The brake light's pattern: Solid, Flashing or Off (on the rear light's card, addendum part 6). */
+  async setBrake(p: BrakePattern): Promise<boolean> {
+    const r = await this.control(BRAKE[p]);
     const got = r ? brakeReport(r) : undefined;
     if (got) { this.brakePattern = got; this.ev.brake?.(got); }
     return !!got;

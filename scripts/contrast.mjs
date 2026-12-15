@@ -41,7 +41,7 @@ const CARD = `
   <div class="lp-row"><button class="lp-btn lap">Lap</button><button class="lp-btn pause">Pause</button><button class="lp-btn resume">Resume</button><button class="lp-btn end hold"><span class="hold-words">Hold to end</span></button></div>
   <div class="rm-sheet top"><div class="rm-grid"><button class="rm-btn on">Day</button><button class="rm-btn tall lit"><b>Sound</b><small>on</small></button></div></div>
   <div class="ride-found"><span class="rf-words"><b>Found: Varia Vue</b><span>Connect?</span></span><button class="rf-yes">Connect</button><button class="rf-no">Not now</button></div>
-  <div class="rm-sheet top"><div class="rm-cam"><button class="rm-btn tall cam-rec on"><b><i class="rec-dot"></i>Recording</b></button><button class="rm-btn tall">Photo</button></div></div>
+  <div class="rm-sheet top"><div class="rm-grid rm-cam"><button class="rm-btn cam-clip stop">Stop clip</button><button class="rm-btn">Photo</button></div></div><div class="light-extra"><span class="le-name">Brake light</span><div class="le-choices"><button class="le-btn on">Solid</button><button class="le-btn">Off</button></div></div>
 </div>`;
 
 const scan = (where) => (where2) => {
@@ -107,6 +107,18 @@ for (const look of LOOKS) {
   await page.getByRole('button', { name: 'Open lights, sound and lock' }).dispatchEvent('click');
   await page.waitForTimeout(300);
   await take('pull-down');
+  // The camera section (addendum of 14 Dec): keeping a clip, then the camera settings sheet.
+  await page.evaluate(() => window.antogoHub.cameraClip());
+  await page.waitForTimeout(400);
+  await take('pull-down, clip');
+  await page.evaluate(() => window.antogoHub.cameraClip());
+  await page.getByRole('button', { name: /Camera settings/ }).click();
+  await page.waitForTimeout(400);
+  await take('camera settings');
+  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: /Each light/ }).click();
+  await page.waitForTimeout(400);
+  await take('each light, brake light');
   await ctx.close();
 }
 const list = [...found.values()];

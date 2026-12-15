@@ -9,8 +9,9 @@ import { useEffect, useState } from 'preact/hooks';
 import { DI2_DEFAULT, DI2_JOBS, type Di2Job, type Press } from '../sources/di2';
 import { PRACTICE_LIGHT_NAMES, WATCH_ID, hub, isNative, type SensorState } from '../hub';
 import { suggestMode, type KnownSensor, type LightSet } from '../settings';
-import { LIGHT_BASICS, type LightMode } from '../sources/radar';
+import { LIGHT_BASICS, offLast, type LightMode } from '../sources/radar';
 import { Header } from './bits';
+import { LightExtras } from './RideMenus';
 import type { Measure } from '../engine/sources';
 
 const useHub = () => { const [, redraw] = useState(0); useEffect(() => hub.subscribe(() => redraw((n) => n + 1)), []); };
@@ -38,7 +39,7 @@ const shines = (d: SensorState) => hub.lights.has(d.id) || d.kinds.includes('lig
 const sensing = (s: SensorState) => [...s.kinds.filter((k) => k !== 'garmin' && k !== 'light').map((k) => KIND_WORD[k] ?? k), ...(s.place ? [`marked ${s.place === 'front' ? 'Front' : 'Rear'}`] : [])].join(' · ') || 'Device';
 const reading = (s: SensorState) => (!s.connected ? '' : s.kinds.includes('radar') ? '' : s.power != null ? `${Math.round(s.power)}` : s.hr != null ? `${s.hr}` : s.cad != null ? `${Math.round(s.cad)}` : '');
 /** A light's modes: its own list once read (kept from last time while it sleeps), else the two every light has. */
-const modesOf = (id: string): LightMode[] => { const l = hub.lights.get(id), kept = hub.settings.sensors.find((k) => k.id === id)?.modes; return l?.modes.length ? l.modes : kept?.length ? kept : LIGHT_BASICS; };
+const modesOf = (id: string): LightMode[] => { const l = hub.lights.get(id), kept = hub.settings.sensors.find((k) => k.id === id)?.modes; return offLast(l?.modes.length ? l.modes : kept?.length ? kept : LIGHT_BASICS); };
 const lightsKnown = (): KnownSensor[] => [
   ...hub.settings.sensors.filter((k) => hub.lights.has(k.id) || (k.modes?.length ?? 0) > 0 || k.lightKind === 'unit'),
   // A practice ride's pretend lights, so the light sets can be tried and edited.
@@ -249,7 +250,7 @@ function LightCard({ s, open }: { s: SensorState; open: () => void }) {
           <span class="dev-line"><i class="dot on" />{job}{s.battery != null ? <Battery pct={s.battery} /> : null}</span>
         </span>
       </button>
-      {trouble ? <div class="dev-trouble">Can't be controlled right now</div> : unit ? <div class="hint">Its light is set with the button on the unit.</div> : <ModeButtons id={s.id} />}
+      {trouble ? <div class="dev-trouble">Can't be controlled right now</div> : unit ? <div class="hint">Its light is set with the button on the unit.</div> : <><ModeButtons id={s.id} /><LightExtras id={s.id} /></>}
     </div>
   );
 }

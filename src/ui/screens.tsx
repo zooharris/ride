@@ -704,7 +704,7 @@ const HELP: Array<[string, string, string[]]> = [
   ]],
   ['Radar', 'Cars behind you', [
     'With a Garmin Varia radar added, the page warms to red as a car comes up behind you, and a band under the timer counts down 3, 2, 1 with a fuse burning toward "Now". Your fields stay where they are.',
-    '"Now" comes two seconds before the car is expected to reach you, so you have time to hold your line as it goes by. A car that turns off or drops back before then never gets "Now".',
+    '"Now" comes two seconds before the car is expected to reach you, so you have time to hold your line as it goes by. It has a tone of its own, a short bright falling pair, and no spoken word. A car that turns off or drops back before then never gets "Now".',
     'A tone sounds as a car is seen and as it closes. Radar voice ("Car behind, six seconds") can be turned on in Settings, then Sound.',
     'The first time a Garmin unit connects, the iPhone asks to pair with it: tap Pair. If a unit later forgets your phone (this can happen after a firmware update or a reset), Cockpit says so once, in Sensors, with the steps to pair it again.',
     'The radar\'s warnings keep working whatever its light or camera is doing: if the radar\'s fuller detail does not start, Cockpit uses its plain warnings without asking.',
@@ -713,6 +713,16 @@ const HELP: Array<[string, string, string[]]> = [
     'Cockpit can switch Garmin Varia lights, the light on a RearVue 820 radar, and Trek lights.',
     'Menu, then Lights lists every light connected now, each with its mode buttons. A radar with a tail light is listed twice: as a radar in Sensors and as a light in Lights. Tap a light\'s name for its own page: its name, where it is mounted, its battery, its device log and Forget.',
     'If a light stops answering, it shows "Can\'t be controlled right now" and Cockpit keeps trying quietly; everything else carries on.',
+    'Off is always the last button on a light.',
+    'Brake light: a rear light that can change how its brake light shows (such as the RearVue 820) has a Brake light row on its card, in Lights and in Each light: Solid, Flashing or Off.',
+  ]],
+  ['Camera', 'A camera light, such as the Varia Vue', [
+    'A camera does two things. Recording is the camera filming to its own loop, by itself; its recording mode says when: Off, Continuous, or On radar activity. A clip is footage that is kept: Record clip starts keeping, Stop clip ends it. Photo takes a snapshot.',
+    'Swipe down on any screen: with a camera connected, a Camera section shows after the lights. Its top line says "Recording" while the camera is recording, otherwise its recording mode. Record clip turns red and reads Stop clip while a clip is being kept.',
+    'Camera settings, at the foot of that section, lists what your camera has: recording mode, video quality, stabilize video, record audio, incident recording, and what is shown on the video (GPS, your speed, the date and time). Each shows what the camera reports.',
+    'On radar activity: Cockpit tells the camera when your radar sees a vehicle behind and when the road is clear, so it records around each one. Any connected radar works. With no radar connected, the camera records continuously, by its own rule.',
+    'The speed unit and the date and time formats on the video follow Cockpit\'s units and your iPhone\'s region; Cockpit sets them on the camera.',
+    'Di2 buttons can take a photo, switch recording on or off (between Continuous and the mode you had before), and start or stop a clip. Cockpit never starts or stops the camera by itself.',
     'A light set is your choice of mode for every light at once, such as Day, Night or Group ride. Swipe down on a ride and tap a set: every light changes together. "All off" is always first.',
     'Tap "Each light" to set any one light on its own: each of its modes is a button.',
     'Make and change your sets in Menu, then Lights, then Edit light sets.',
@@ -728,7 +738,7 @@ const HELP: Array<[string, string, string[]]> = [
     'If a device is misbehaving, tap it in Sensors, then "Record a device log", use it for a minute, and share the log.',
   ]],
   ['Di2 buttons', 'Using your Shimano shifter buttons', [
-    'Spare buttons on Shimano Di2 shifters can work Cockpit: turn pages, mark a lap, pause, dismiss an alert, change your lights, play, skip and change the volume of your music, or, with a camera light connected, start or stop saving a video and take a photo.',
+    'Spare buttons on Shimano Di2 shifters can work Cockpit: turn pages, mark a lap, pause, dismiss an alert, change your lights, play, skip and change the volume of your music, or, with a camera connected, take a photo, switch recording on or off, and start or stop a clip.',
     'First, in Shimano\'s E-Tube Project app, give the spare buttons a D-Fly channel (1 to 4). Close E-Tube, wake the bike, and add it in Sensors.',
     'Open Menu, then Di2 buttons. Each button has three jobs: press, hold and press twice. Tap a box to choose its job, and tap a button\'s name to call it what you know it as, such as "Left hood". The last press heard shows at the top.',
     'A button does the same job on every screen.',
@@ -785,7 +795,7 @@ const HELP: Array<[string, string, string[]]> = [
     'Apple Health: the watch app asks for Apple\'s permission to read your heart rate during a ride, and Apple asks it to request permission for workouts too. Cockpit on the watch never saves anything to Health. Your ride goes to Health only from your iPhone, and only if you turn on Save rides to Apple Health in Settings. Do not start Apple\'s own Workout app as well: that would put the ride in Health twice.',
   ]],
   ['About', 'This app', [
-    'Antogo Cockpit: the bike computer engineered to elevate your ride.',
+    'Antogo Cockpit, the bike computer. Better science. Better cycling.',
     'Cockpit reads your sensors directly over Bluetooth. Nothing you ride leaves your phone unless you send it or choose an Antogo folder.',
   ]],
 ];

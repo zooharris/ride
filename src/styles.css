@@ -1820,7 +1820,7 @@ html[data-theme] .tile.empty-place { background: rgba(0,0,0,.18) !important; box
 @container (min-height: 401px) { .music.big .music-title { -webkit-line-clamp: 3 !important; } }
 /* A long song title is set a size smaller, so it fits whole in its lines in every look. */
 .music .music-title.long, .music.big .music-title.long { font-size: 23px; }
-/* The splash's line (Todd, 6 Dec): "Engineered to elevate your ride." on one line, with no panel: the words stand out
+/* The splash's line (Todd, 6 Dec; the words changed 14 Dec to "Better science. Better cycling."): one line, with no panel: the words stand out
    from the animated road by a soft dark shadow around them alone. */
 .splash-foot span { max-width: none; padding: 0 18px; white-space: nowrap; font-size: 20px; font-weight: 800; color: #fff; text-shadow: 0 0 2px rgba(0,0,0,.95), 0 1px 3px rgba(0,0,0,.9), 0 0 12px rgba(0,0,0,.85), 0 0 26px rgba(0,0,0,.7); position: relative; z-index: 2; }
 /* Fable's final review (6 Dec): with a car behind, tiles go dark in every look, so the tape's marks and numbers go
@@ -2282,3 +2282,38 @@ html[data-theme='day'] body .screen.ride.m-clear { animation-name: clearsweep-da
 .dev-trouble { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: var(--panel2); color: var(--ink); font-weight: 700; }
 .dev-batt { padding: 0 4px; font-weight: 700; }
 .nearby .ad-row { margin-bottom: 8px; }
+/* The camera (addendum of 14 Dec, parts 3 and 4): Recording in words and a red dot; Stop clip filled red with white
+   writing (so the state is a word and a color); the settings sheet's switches and group headings. */
+.rm-inuse.rec { display: inline-flex; align-items: center; gap: 6px; color: #ffffff; }
+.rec-dot { display: inline-block; width: 12px; height: 12px; border-radius: 6px; background: #ff3b30; box-shadow: 0 0 0 2px rgba(255,255,255,.85); }
+.rm-sheet .rm-btn.cam-clip.stop { background: #c8102e; color: #ffffff; box-shadow: none; }
+[data-theme='day'] .rm-inuse.rec { color: #000814; }
+[data-theme='red'] .rm-inuse.rec { color: #ff4a3d; } [data-theme='red'] .rec-dot { background: #ff4a3d; box-shadow: none; }
+[data-theme='red'] .rm-sheet .rm-btn.cam-clip.stop { background: #ff4a3d; color: #000; }
+.cam-list .rm-btn.cam-switch { min-height: 58px; font-size: 18px; border-radius: 16px; flex-direction: row; justify-content: space-between; padding: 0 12px 0 18px; flex-shrink: 0; }
+.cam-list .rm-light, .cam-list .rm-cap { flex-shrink: 0; }
+.cam-list .rm-cap.cam-group { margin-top: 6px; }
+.cam-list .rm-modes .rm-mode { flex: 1 1 calc(100% / var(--cols, 3) - 6px); }
+/* A light's extra option on its card (addendum, part 6): the brake light. */
+.light-extra { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.light-extra .le-name { font-size: 13px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--mute); }
+.light-extra.big .le-name { font-size: 15px; color: inherit; }
+.le-choices { display: flex; gap: 6px; }
+.le-btn { flex: 1; min-height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); color: var(--ink); font-size: 13.5px; font-weight: 700; }
+.le-btn.on { background: var(--go); border-color: var(--go); color: var(--go-ink); }
+/* The smallest iPhones (addendum of 14 Dec, part 3): the swipe-down menu tightened so it fits without scrolling with
+   a camera connected. */
+@media (max-height: 700px) {
+  .rm-sheet.top { gap: 5px; padding-top: calc(env(safe-area-inset-top, 0px) + 8px); padding-bottom: 8px; }
+  .rm-sheet.top .rm-grid .rm-btn { min-height: 46px; font-size: 17px; }
+  .rm-sheet.top .rm-btn.tall { min-height: 48px; }
+  .rm-sheet.top .rm-btn.tall b { font-size: 17px; }
+  .rm-sheet.top .rm-btn.wide { min-height: 42px; font-size: 16px; }
+  .rm-sheet.top .rm-looks .rm-btn { min-height: 42px; }
+  .rm-sheet.top .rm-bright2 input { height: 34px; }
+  .rm-sheet.top .rm-btn.rm-auto { min-height: 36px; }
+  .rm-sheet.top .rm-note { font-size: 13px; }
+  .rm-sheet.top .rm-cap { font-size: 14px; }
+}
+/* Long choices on the camera sheet ("On radar activity") wrap onto two lines rather than being cut. */
+.cam-list .rm-modes .rm-mode { white-space: normal; line-height: 1.1; padding: 4px 6px; }

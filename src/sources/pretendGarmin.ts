@@ -42,8 +42,12 @@ export class PretendUnit {
   frames = 0;
   modeIndex: number;
   brake = 0x04;
-  saving = false;
-  values: Record<string, number> = { '3106': 0x09, '3112': 0x00 };
+  clip = false;
+  stabilize = 0x02;
+  radarRecording = false;
+  /** What the phone told the camera about the radar ("0D 00 xx"), in order. */
+  radarSaid: number[] = [];
+  values: Record<string, number> = { '3106': 0x09, '3112': 0x00, '3101': 0x01, '3139': 0x01, '3107': 0x01, '3108': 0x01, '3109': 0x01, '310a': 0x01, '310b': 0x01, '310c': 0x01 };
   private paired: boolean;
   private link?: Reliable;
   private handle = 7;
@@ -58,7 +62,7 @@ export class PretendUnit {
     const pairs = o.pairs ?? (o.kind === 'radar' ? [0, 1, 2] : [0, 1]);
     this.chars = [...pairs.flatMap((n) => [G(`282${n}`), G(`281${n}`)]), CONTROL_IO, CONTROL_STATE, CONTROL_EVENTS, BATTERY, ...Object.values(INFO)];
     if (o.kind === 'radar') this.chars.push(RADAR_STREAM, RADAR_FULL);
-    else this.chars.push(...['3101', '3102', '3103', '3104', '3105', '3106', '3111', '3112', '3115'].map(CAM));
+    else this.chars.push(...['3101', '3102', '3103', '3104', '3105', '3106', '3107', '3108', '3109', '310a', '310b', '310c', '3111', '3112', '3113', '3115', '3139'].map(CAM));
     this.paired = !o.unpaired && !o.bondGone;
     this.modeIndex = o.kind === 'radar' ? 4 : 0;
   }
@@ -97,7 +101,8 @@ export class PretendUnit {
       const v = c === BATTERY ? [0x5c] : c === INFO.serial ? Array.from('1234567890', (x) => x.charCodeAt(0)) : c === INFO.model ? Array.from('9999', (x) => x.charCodeAt(0)) : c === INFO.firmware ? Array.from('1.00', (x) => x.charCodeAt(0)) : undefined;
       const cam = /^abd2(31[0-9a-f]{2})-/.exec(c)?.[1];
       if (v) this.send(c, Uint8Array.from(v));
-      else if (cam === '3111') this.send(c, Uint8Array.from([this.saving ? 1 : 0]));
+      else if (cam === '3111') this.send(c, Uint8Array.from([this.clip ? 1 : 0]));
+      else if (cam === '3113') this.send(c, Uint8Array.from([this.radarRecording ? 1 : 0]));
       else if (cam === '3115') this.send(c, Uint8Array.from([0]));
       else if (cam && this.values[cam] != null) this.send(c, Uint8Array.from([this.values[cam]]));
     },
@@ -107,9 +112,9 @@ export class PretendUnit {
       if (/^6a4e282/.test(c)) { this.channel(c, b); return; }
       if (c === CONTROL_IO) { this.control(b); return; }
       const cam = /^abd2(31[0-9a-f]{2})-/.exec(c)?.[1];
-      if (cam === '3103') { this.saving = b[0] === 0x01; this.send(CAM('3111'), Uint8Array.from([this.saving ? 1 : 0])); }
+      if (cam === '3103') { this.clip = b[0] === 0x01; this.send(CAM('3111'), Uint8Array.from([this.clip ? 1 : 0])); }
       else if (cam === '3102') { this.send(CAM('3115'), Uint8Array.from([1])); this.t.after(800, () => this.send(CAM('3115'), Uint8Array.from([0]))); }
-      else if (cam === '3106' || cam === '3112') { this.values[cam] = b[0]; this.send(CAM(cam), Uint8Array.from([b[0]])); }
+      else if (cam && this.values[cam] != null) { this.values[cam] = b[0]; this.send(CAM(cam), Uint8Array.from([b[0]])); }
     },
   };
 
@@ -124,6 +129,16 @@ export class PretendUnit {
     if (this.o.controlDead) return;
     const ind = (x: number[]) => this.send(CONTROL_IO, Uint8Array.from(x));
     const radar = this.o.kind === 'radar';
+    // The camera's own commands on the control point: stabilize video ("0C 00 [02|03]") and the radar's news ("0D 00 xx").
+    if (b[0] === 0x0c && !radar) { if (b.length >= 3) this.stabilize = b[2]; ind([0x20, 0x0c, 0x01, 0x00, this.stabilize]); return; }
+    if (b[0] === 0x0d && !radar) {
+      this.radarSaid.push(b[2]);
+      ind([0x20, 0x0d, 0x01, 0x00]);
+      // A vehicle behind with the mode On radar activity: the camera records, and stops a while after the road clears.
+      if (b[2] === 0x03 && this.values['3112'] === 0x02 && !this.radarRecording) { this.radarRecording = true; this.send(CAM('3113'), Uint8Array.from([1])); }
+      if (b[2] === 0x01 && this.radarRecording) this.t.after(3000, () => { if (this.radarSaid[this.radarSaid.length - 1] === 0x01 && this.radarRecording) { this.radarRecording = false; this.send(CAM('3113'), Uint8Array.from([0])); } });
+      return;
+    }
     if (b[0] === 0x04 && radar) { if (b.length >= 3 && b[1] === 0x10) this.brake = b[2]; ind([0x20, 0x04, 0x01, 0x10, this.brake]); return; }
     if (b[0] === 0x06 && b[2] === 0x05) {
       const mine = radar ? 0x09 : 0x08;

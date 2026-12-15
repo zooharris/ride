@@ -127,3 +127,7 @@ export const sortModes = (m: LightMode[]): LightMode[] => {
   const rank = (x: LightMode) => (x.mode === 0 ? 0 : /flash/i.test(x.name) ? 2 : 1);
   return m.map((x, i) => [x, i] as const).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([x]) => x);
 };
+
+/** Off is the last button on every light, whatever order the light lists its modes in; the others keep the light's own
+ *  order (addendum of 14 Dec, part 8). */
+export const offLast = (m: LightMode[]): LightMode[] => [...m.filter((x) => !/^off$/i.test(x.name)), ...m.filter((x) => /^off$/i.test(x.name))];

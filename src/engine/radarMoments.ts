@@ -81,3 +81,14 @@ export function stepMoments(st: MomentState, vehicles: RadarVehicle[], now: numb
 
 /** Where the first vehicle sits on the fuse, 0 ("Now") to 1 (the far end of the scale). */
 export const fuseShare = (eta: number | undefined) => (eta == null ? 1 : Math.max(0, Math.min(1, (eta - RADAR.nowLeadS) / RADAR.scaleS)));
+
+/** The radar's tones, one table (addendum of 14 Dec: "Now" gets its own tone and no spoken word). Each note: pitch
+ *  (Hz), when it starts and how long it lasts (seconds), and how loud (0 to 1). Closing has a sharper form for a fast car. */
+export const RADAR_TONES = {
+  spotted: [[660, 0, 0.28, 0.25]],
+  closing: [[880, 0, 0.14, 0.5], [880, 0.18, 0.14, 0.5]],
+  closingFast: [[1175, 0, 0.14, 0.5], [1175, 0.18, 0.14, 0.5], [1175, 0.36, 0.14, 0.5]],
+  /** "Now": one short, bright falling pair, unlike any other. */
+  now: [[1568, 0, 0.09, 0.65], [1047, 0.1, 0.16, 0.65]],
+  clear: [[523, 0, 0.14, 0.35], [659, 0.15, 0.14, 0.35], [784, 0.3, 0.24, 0.35]],
+} as const satisfies Record<string, ReadonlyArray<readonly [number, number, number, number]>>;

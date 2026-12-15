@@ -7,7 +7,8 @@ import { clockText } from './engine/fields';
 import { OLD_WORKOUT_FIELD_IDS, TWO_WORKOUT_FIELD_IDS, WORKOUT_FIELDS, loadSettings, saveSettings, suggestMode, switchProfile, withProfiles, workoutFieldsPage, type Page, type Settings } from './settings';
 import { SensorDecoder } from './sources/decode';
 import { fromBase64, isNative, native, toBase64, type FoundSensor, type NativeEvent } from './sources/native';
-import { BATTERY, CONTROL_IO, GarminUnit, type Port } from './sources/garmin';
+import { BATTERY, CONTROL_IO, GarminUnit, type BrakePattern, type Port } from './sources/garmin';
+import { nextRecordingMode, phoneFormats } from './sources/camera';
 import { PretendUnit } from './sources/pretendGarmin';
 import type { Timers } from './sources/mlr';
 import { LIGHT_MODE, LIGHT_SERVICE, RADAR_FULL, RADAR_SETTING, RADAR_STREAM, RadarDecoder, RadarFull, TAIL_MODES, VUE_MODES, isLightList, lightMode, sortModes, type LightMode, type Vehicle } from './sources/radar';
@@ -33,7 +34,7 @@ import { FOUND, answerFound, startFound, stepFound, type FoundState } from './en
 import { THRESHOLDS } from './engine/thresholds';
 import { saverOn } from './engine/saver';
 import { keepRideBests, noteRide, resetRideScale, rideHigh } from './engine/scales';
-import { RADAR, countdown, startMoments, stepMoments, type Moment, type MomentState } from './engine/radarMoments';
+import { RADAR, RADAR_TONES, countdown, startMoments, stepMoments, type Moment, type MomentState } from './engine/radarMoments';
 import { readRideFile } from './files/rideFile';
 import { isFit, readFit, num as fitNum } from './files/fitRead';
 import { readRoute } from './engine/route';
@@ -391,6 +392,7 @@ export class Hub {
     if (change.keepAwake != null && this.rec.state !== 'idle') void native?.riding({ on: true, awake: change.keepAwake }).catch(() => undefined);
     this.rec.cfg = this.riderConfig();
     if (this.settings.numbers !== 'cycling' && (change.lthr != null || change.maxHr != null)) this.handZones();
+    if (change.units != null) this.cameraFormats();
     this.tell();
   }
 
@@ -482,7 +484,8 @@ export class Hub {
     else if (job === 'prevSong') this.music('prev');
     else if (job === 'lap' && this.rec.state === 'recording') this.lap();
     else if (job === 'pauseResume') { if (this.rec.state === 'recording') this.pause(); else if (this.rec.state === 'paused') this.resume(); }
-    else if (job === 'cameraSave') this.cameraSave();
+    else if (job === 'cameraClip') this.cameraClip();
+    else if (job === 'cameraRecording') this.cameraRecording();
     else if (job === 'cameraPhoto') this.cameraPhoto();
     else if (job === 'dismissAlert') { const a = this.alerts[0]; if (a) this.clearAlert(a.key); }
     else if (job === 'nextLightSet') {
@@ -792,6 +795,7 @@ export class Hub {
   private setVehicles(v: Vehicle[]): void {
     this.vehicles = v;
     this.stepMoment(Date.now());
+    this.cameraRadar();
   }
   /** Which of the four moments it is: worked out with each picture from the radar, and on each look as time passes. */
   private stepMoment(now: number): void {
@@ -827,12 +831,10 @@ export class Hub {
   private sayMoment(m: Moment): void {
     const s = this.settings, first = this.vehicles.find((v) => !this.moment.nowed?.[v.id]);
     if (s.radarSound) {
-      const notes: Note[] = [];
-      const note = (hz: number, at: number, len: number, loud = 0.5) => notes.push({ hz, at, len, loud });
-      if (m === 'spotted') note(660, 0, 0.28, 0.25);
-      else if (m === 'closing') { const fast = (first?.closing ?? 0) >= RADAR.fastClosingMs; note(fast ? 1175 : 880, 0, 0.14); note(fast ? 1175 : 880, 0.18, 0.14); if (fast) note(1175, 0.36, 0.14); }
-      else if (m === 'clear') { note(523, 0, 0.14, 0.35); note(659, 0.15, 0.14, 0.35); note(784, 0.3, 0.24, 0.35); }
-      this.sound.notes(notes);
+      const fast = (first?.closing ?? 0) >= RADAR.fastClosingMs;
+      const tones = m === 'spotted' ? RADAR_TONES.spotted : m === 'closing' ? (fast ? RADAR_TONES.closingFast : RADAR_TONES.closing) : m === 'passing' ? RADAR_TONES.now : m === 'clear' ? RADAR_TONES.clear : [];
+      const notes: Note[] = tones.map(([hz, at, len, loud]) => ({ hz, at, len, loud }));
+      if (notes.length) this.sound.notes(notes);
     }
     if (s.radarVoice && m === 'closing' && first) {
       const n = this.vehicles.length, secs = countdown(first.eta);
@@ -1261,7 +1263,7 @@ export class Hub {
   /** Each camera held now, by device id, for the camera's controls (no screen yet: brief of 14 Dec, part 8, held). */
   cameras = new Map<string, GarminUnit>();
   /** Each radar's brake light pattern as the unit reports it (no screen yet: held for its design). */
-  brakes = new Map<string, 'solid' | 'flashing'>();
+  brakes = new Map<string, BrakePattern>();
   private readonly timers: Timers = { now: () => Date.now(), after: (ms, fn) => { const h = window.setTimeout(fn, ms); return () => window.clearTimeout(h); } };
   /** What a Garmin unit's session needs of the phone: places are found by their own id, in whatever service. */
   private port(id: string): Port {
@@ -1289,13 +1291,13 @@ export class Hub {
       },
       lightTrouble: (on) => { if (on) this.lightTrouble.add(id); else this.lightTrouble.delete(id); this.tell(); },
       radarStream: (c) => { this.radarDetail.set(id, c === RADAR_FULL ? 'full' : 'plain'); this.tell(); },
-      camera: () => this.tell(),
+      camera: () => { this.cameraRadar(); this.tell(); },
       brake: (p) => { this.brakes.set(id, p); this.tell(); },
       pairAgain: () => { if (!this.needsPairing.has(id)) { this.needsPairing.add(id); this.tell(); } },
     });
     this.units.set(id, unit);
-    if (unit.camera) this.cameras.set(id, unit);
-    void unit.start().finally(() => this.tell());
+    if (unit.camera) { this.cameras.set(id, unit); void unit.camera.pushFormats(phoneFormats(this.settings.units === 'imperial')); }
+    void unit.start().finally(() => { this.cameraRadar(); this.tell(); });
   }
   /** The simulated ride's pretend camera light: a real session talking to a pretend unit (src/sources/pretendGarmin.ts). */
   private pretendCamera(): void {
@@ -1303,7 +1305,8 @@ export class Hub {
     const unit = new PretendUnit({ kind: 'camera' }, this.timers);
     const s: GarminUnit = new GarminUnit(unit.port, this.timers, unit.chars, {
       light: (l) => { this.lights.set(id, { kind: 'garmin', modes: l.modes, mode: l.mode ?? this.lights.get(id)?.mode }); this.tell(); },
-      camera: () => this.tell(),
+      camera: () => { this.cameraRadar(); this.tell(); },
+      brake: (p) => { this.brakes.set(id, p); this.tell(); },
     });
     unit.deliver = (c, b) => s.take(c, b);
     this.units.set(id, s); this.cameras.set(id, s);
@@ -1319,12 +1322,35 @@ export class Hub {
     const sets = this.settings.lightSets.map((s) => (s.modes[id] != null ? { ...s, modes: { ...s.modes, [id]: move(s.modes[id]) } } : s));
     this.update({ lightSets: sets, sensors: this.settings.sensors.map((x) => (x.id === id ? { ...x, lightKind: 'garmin' as const, used: {} } : x)) });
   }
-  /** A camera's controls (screens held for their design): save a video on or off, and take a photo. */
-  cameraSave(on?: boolean): void { for (const u of this.cameras.values()) { const now = u.camera!.state.saving; void u.camera!.saveVideo(on ?? !now); return; } }
-  cameraPhoto(): void { for (const u of this.cameras.values()) { void u.camera!.photo(); return; } }
-  cameraSet(key: string, value: number): void { for (const u of this.cameras.values()) { void u.camera!.set(key, value); return; } }
-  /** A radar's brake light pattern (screen held for its design). */
-  setBrake(id: string, p: 'solid' | 'flashing'): void { void this.units.get(id)?.setBrake(p); }
+  /** The camera connected now (the first, if there were two), for the swipe-down menu, the settings sheet and Di2. */
+  camera(): GarminUnit | undefined { for (const [id, u] of this.cameras) if (this.linked.has(id) || id.startsWith('practice-')) return u; return undefined; }
+  /** Start or stop keeping a clip (as the camera reports it now). */
+  cameraClip(): void { const c = this.camera()?.camera; if (c) void c.clip(!c.state.clip); }
+  cameraPhoto(): void { void this.camera()?.camera?.photo(); }
+  cameraSet(key: string, value: number): void { const c = this.camera()?.camera; if (c) void c.set(key, value).then(() => this.tell()); }
+  /** The recording mode before Continuous was switched on by a button, by camera (Di2 job "Camera: recording on/off"). */
+  private modeBefore = new Map<GarminUnit, number>();
+  /** Recording on or off (addendum, part 7): switches the recording mode between Continuous and what it was before.
+   *  From On radar activity, the first press goes to Continuous and the next back to On radar activity; from Off,
+   *  between Off and Continuous. */
+  cameraRecording(): void {
+    const u = this.camera(), c = u?.camera;
+    if (!u || !c) return;
+    const next = nextRecordingMode(c.state.values.mode, this.modeBefore.get(u));
+    if (next.before == null) this.modeBefore.delete(u); else this.modeBefore.set(u, next.before);
+    void c.set('mode', next.mode).then(() => this.tell());
+  }
+  /** The camera's radar messages (addendum, part 5): a vehicle behind or the road clear, from any connected radar; nothing
+   *  with no radar connected. */
+  private cameraRadar(): void {
+    if (!this.cameras.size) return;
+    const radar = this.practice || this.radars.size + this.fulls.size > 0;
+    for (const u of this.cameras.values()) void u.camera?.radar(radar ? this.vehicles.length > 0 : undefined);
+  }
+  /** Cockpit's units and the phone's region, set on every camera (speed unit, 12 or 24 hour clock, date order). */
+  private cameraFormats(): void { const f = phoneFormats(this.settings.units === 'imperial'); for (const u of this.cameras.values()) void u.camera?.pushFormats(f); }
+  /** A light's brake light pattern (addendum, part 6). */
+  setBrake(id: string, p: BrakePattern): void { if (id.startsWith('practice-')) { this.brakes.set(id, p); this.tell(); return; } void this.units.get(id)?.setBrake(p); }
 
   /** Start or stop recording everything one device announces and sends. */
   async inspect(id: string | undefined): Promise<void> {
@@ -1514,7 +1540,7 @@ export class Hub {
     if (practice) for (const [id, modes] of PRACTICE_LIGHTS) this.lights.set(id, { kind: id === 'practice-radar' ? 'tail' : 'camera', modes, mode: modes[0].mode });
     // The pretend front light is a pretend camera light too (14 Dec): a session of its own with a pretend unit, so its
     // light and camera answer as a real one does.
-    if (practice) this.pretendCamera();
+    if (practice) { this.pretendCamera(); this.brakes.set('practice-radar', 'solid'); }
     this.track = [];
     this.chartAt = 0;
     this.src = new Sources(THRESHOLDS.sourceSilentMs); this.srcChanges = 0; this.sourceNote = undefined; this.usedOther = new Map();
@@ -1658,7 +1684,7 @@ export class Hub {
     if (!wasPractice) this.useRoute(undefined); else this.useRoute(this.route);
     this.sim = undefined;
     for (const [id] of PRACTICE_LIGHTS) this.lights.delete(id);
-    this.units.get('practice-front')?.stop(); this.units.delete('practice-front'); this.cameras.delete('practice-front');
+    this.units.get('practice-front')?.stop(); this.units.delete('practice-front'); this.cameras.delete('practice-front'); this.brakes.delete('practice-radar');
     this.vehicles = [];
     this.moment = startMoments();
     // A fresh recorder, so nothing of this ride (or of a practice ride) carries into the next.

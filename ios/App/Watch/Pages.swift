@@ -62,7 +62,8 @@ struct SplashView: View {
                 VStack(spacing: 10 * k) {
                     LogoImage(name: "Logo").frame(width: 280 * k)
                     Text("COCKPIT").font(barlow(30, .bold, k)).tracking(12 * k).foregroundColor(Ink.orange)
-                    Text("Elevate your ride").font(barlow(23, .semibold, k)).foregroundColor(.white).padding(.top, 6 * k)
+                    // The slogan (14 Dec, night): on two lines, so nothing is cut on the smallest watch.
+                    Text("Better science.\nBetter cycling.").font(barlow(23, .semibold, k)).foregroundColor(.white).multilineTextAlignment(.center).lineSpacing(2 * k).fixedSize(horizontal: false, vertical: true).padding(.top, 6 * k)
                 }
                 .padding(.bottom, 70 * k)
             }

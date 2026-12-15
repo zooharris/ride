@@ -69,6 +69,8 @@ export interface RideControls {
 export const NO_WATCH: WatchStatus = { supported: false, paired: false, installed: false, reachable: false };
 /** While no watch app is known, how often the phone asks again (milliseconds). */
 const ASK_EVERY_MS = 15000;
+/** A heart rate from the watch counts as current for this long (milliseconds). */
+export const WATCH_HR_FRESH_MS = 15000;
 
 export class WatchLink {
   status: WatchStatus = NO_WATCH;
@@ -110,6 +112,12 @@ export class WatchLink {
 
   /** A watch app to talk to. */
   get present(): boolean { return this.status.paired && this.status.installed; }
+  /** When the watch last sent a heart rate (ms since 1970, as the phone heard it), and what it was. */
+  hrAt = -Infinity;
+  bpm?: number;
+  /** The watch as a sensor (Todd, 14 Dec, 11:40 pm): connected to Cockpit and able to send heart rate, that is, its app
+   *  is there and can be reached now, or a heart rate came from it in the last few seconds. */
+  sensing(now: number): boolean { return this.present && (this.status.reachable || now - this.hrAt < WATCH_HR_FRESH_MS); }
 
   /** Once a second, from the hub: hear the watch, and send it a frame when one is due. */
   async tick(now: number, input: () => Omit<FrameInput, 'now' | 'seq'>): Promise<void> {
@@ -133,7 +141,7 @@ export class WatchLink {
 
   /** One thing the watch sent. */
   take(e: WatchEvent): void {
-    if (e.k === 'hr') { if (e.bpm > 25 && e.bpm < 250) this.ride.heartRate(e.t, Math.round(e.bpm)); return; }
+    if (e.k === 'hr') { if (e.bpm > 25 && e.bpm < 250) { this.hrAt = e.t; this.bpm = Math.round(e.bpm); this.ride.heartRate(e.t, this.bpm); } return; }
     if (this.seen.includes(e.id)) return;
     if (e.c === 'route?') { this.routeSent = undefined; this.cardsSent = undefined; this.lastSentAt = 0; return; }
     // Ready as a chooser: Start on a card, a route added, a profile chosen (each acted on once).

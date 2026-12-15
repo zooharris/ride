@@ -28,6 +28,23 @@ describe('the phone-to-watch link', () => {
     expect(port.watchTake).toHaveBeenCalledTimes(2);
   });
 
+  it('counts as a sensor only while its app is connected and can send heart rate (14 Dec, 11:40 pm)', async () => {
+    expect(setup({ paired: true, installed: false, reachable: true }).link.sensing(0)).toBe(false);
+    const away = setup({ paired: true, installed: true, reachable: false });
+    await away.tick(0);
+    expect(away.link.sensing(1000)).toBe(false);
+    // A heart rate heard makes it a sensor for a few seconds, even out of quick reach.
+    away.link.take({ t: 1000, k: 'hr', bpm: 121.4 });
+    expect(away.link.sensing(2000)).toBe(true);
+    expect(away.link.bpm).toBe(121);
+    expect(away.link.sensing(1000 + 16000)).toBe(false);
+    const near = setup({ paired: true, installed: true, reachable: true });
+    await near.tick(0);
+    expect(near.link.sensing(0)).toBe(true);
+    // No watch at all (a browser): never.
+    expect(new WatchLink(undefined, near.ride as unknown as RideControls).sensing(0)).toBe(false);
+  });
+
   it('in a browser (no phone side) does nothing at all', async () => {
     const link = new WatchLink(undefined, { state: () => 'idle', start: vi.fn(), pause: vi.fn(), resume: vi.fn(), lap: vi.fn(), end: vi.fn(), page: vi.fn(), lights: vi.fn(), setField: vi.fn(), heartRate: vi.fn() });
     await link.tick(0, () => { throw new Error('not asked'); });

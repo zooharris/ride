@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CAMERA_SETTINGS } from '../sources/camera';
-import { DEVICES_WAYS_IN, MENU_OPENS_ON, bestName, cameraRows, cameraWord, choiceWord, deviceTabs, fullerName, kindTitle, menuTabs, radarWord, sensorTitles, tabShown } from './devicesLogic';
+import { DEVICES_WAYS_IN, chooserGroups, watchLine, MENU_OPENS_ON, bestName, cameraRows, cameraWord, choiceWord, deviceTabs, fullerName, kindTitle, menuTabs, radarWord, sensorTitles, tabShown } from './devicesLogic';
 
 describe('the swipe-down menu\'s tabs (brief of 14 Dec, 10:50 pm, part 2)', () => {
   it('opens on Screen every time', () => {
@@ -40,7 +40,7 @@ describe('the one Devices screen (part 3)', () => {
   });
   it('titles a sensor by its kind only where the kind is clear and no other shares it', () => {
     expect(kindTitle(['power', 'cadence'])).toBe('Power meter');
-    expect(kindTitle(['hr'])).toBe('Heart strap');
+    expect(kindTitle(['hr'])).toBe('Heart rate');
     expect(kindTitle(['radar', 'light'])).toBeUndefined();
     expect(kindTitle(['light', 'camera'])).toBeUndefined();
     const t = sensorTitles([
@@ -51,6 +51,30 @@ describe('the one Devices screen (part 3)', () => {
       { id: 'n', title: 'My own name', label: 'My own name', kinds: ['power'] },
     ]);
     expect(t).toEqual({ p: 'Power meter', h1: 'Chest strap', h2: 'Arm band', r: 'TailRadar 900', n: 'My own name' });
+  });
+  it('titles a lone heart-rate device "Heart rate", and the watch by its name beside another', () => {
+    expect(sensorTitles([{ id: 'b', title: 'Arm band', kinds: ['hr'] }])).toEqual({ b: 'Heart rate' });
+    expect(sensorTitles([{ id: 'w', title: 'Apple Watch', kinds: ['hr'] }])).toEqual({ w: 'Heart rate' });
+    expect(sensorTitles([{ id: 'b', title: 'Arm band', kinds: ['hr'] }, { id: 'w', title: 'Apple Watch', kinds: ['hr'] }])).toEqual({ b: 'Arm band', w: 'Apple Watch' });
+    expect(sensorTitles([{ id: 'w', title: 'Apple Watch', kinds: ['hr'] }, { id: 'b', title: 'Arm band', label: 'Blue band', kinds: ['hr'] }])).toEqual({ w: 'Heart rate', b: 'Blue band' });
+  });
+  it('says what the watch gives, in use or standing by, and its battery only when known', () => {
+    expect(watchLine({ inUse: false })).toBe('Heart rate · standing by');
+    expect(watchLine({ inUse: true })).toBe('Heart rate · in use');
+    expect(watchLine({ inUse: false, battery: 60 })).toBe('Heart rate · standing by · battery 60%');
+  });
+  it('shows a chooser for a measure only while more than one device giving it is connected now', () => {
+    const senders: Record<string, string[]> = { hr: ['strap', 'watch', 'old'], power: ['crank', 'pedals'], cadence: ['crank'] };
+    const on = (ids: string[]) => (id: string) => ids.includes(id);
+    const g = (ids: string[]) => chooserGroups(['hr', 'power', 'cadence'], (m) => senders[m] ?? [], on(ids));
+    // Two heart-rate devices connected, the third known but away: a chooser for heart rate with only the two.
+    expect(g(['strap', 'watch', 'crank'])).toEqual([{ m: 'hr', ids: ['strap', 'watch'] }]);
+    // One connected for each measure (the others known only): no chooser at all.
+    expect(g(['strap', 'crank'])).toEqual([]);
+    expect(g([])).toEqual([]);
+    // Any measure, not only heart rate.
+    expect(g(['crank', 'pedals', 'strap'])).toEqual([{ m: 'power', ids: ['crank', 'pedals'] }]);
+    expect(g(['crank', 'pedals', 'strap', 'old'])).toEqual([{ m: 'hr', ids: ['strap', 'old'] }, { m: 'power', ids: ['crank', 'pedals'] }]);
   });
   it('lays out a camera\'s settings as drawn: captions over rows of choices, switches two to a row, one left over full width', () => {
     const rows = cameraRows(CAMERA_SETTINGS.filter((s) => !s.pushed));

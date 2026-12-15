@@ -13,7 +13,7 @@ import { LIGHT_BASICS, offLast, type LightMode } from '../sources/radar';
 import { Header } from './bits';
 import { TapButton } from './RideMenus';
 import { Btn, Cap, Go, RecDot, Row, Switch, Tabs } from './Panel';
-import { DEVICE_TAB_NAMES, bestName, cameraRows, cameraWord, choiceWord, deviceTabs, radarWord, sensorTitles, tabShown, type DeviceTab } from './devicesLogic';
+import { DEVICE_TAB_NAMES, bestName, cameraRows, chooserGroups, watchLine, cameraWord, choiceWord, deviceTabs, radarWord, sensorTitles, tabShown, type DeviceTab } from './devicesLogic';
 import type { Measure } from '../engine/sources';
 
 const useHub = () => { const [, redraw] = useState(0); useEffect(() => hub.subscribe(() => redraw((n) => n + 1)), []); };
@@ -219,6 +219,8 @@ const BRAKES: Array<['solid' | 'flashing' | 'off', string]> = [['solid', 'Solid'
 
 /** A sensor's card (sheet AC): its title, what it gives and its battery beneath, and its live reading at the right. A
  *  radar reads "Clear" or the cars behind; a camera "Ready" or "Recording". */
+/** The watch, real or pretend: a sensor like any other, whose line also says whether it is the heart rate in use. */
+const isWatch = (id: string) => id === WATCH_ID || id === 'practice-watch';
 function SensorCard({ s: d, title, open }: { s: SensorState; title: string; open: () => void }) {
   const radar = d.kinds.includes('radar'), camera = d.kinds.includes('camera') ? hub.cameras.get(d.id)?.camera : undefined;
   const r = reading(d), unit = d.power != null ? 'W' : d.hr != null ? 'bpm' : d.cad != null ? 'rpm' : '';
@@ -227,7 +229,7 @@ function SensorCard({ s: d, title, open }: { s: SensorState; title: string; open
     : r ? <span class="tz-read">{r}<small>{unit}</small></span> : null;
   return (
     <button class="tz-card sensor" onClick={open} aria-label={`${title}: details`}>
-      <span class="grow"><b>{title}</b><small>{sensing(d)}{d.battery != null ? ` · battery ${d.battery}%` : ''}</small></span>
+      <span class="grow"><b>{title}</b><small>{isWatch(d.id) ? watchLine({ inUse: hub.sourceNow('hr') === d.id, battery: d.battery }) : `${sensing(d)}${d.battery != null ? ` · battery ${d.battery}%` : ''}`}</small></span>
       {value}
     </button>
   );
@@ -273,7 +275,7 @@ export function Devices({ back, tab: first = 'sensors' }: { back: () => void; ta
   if (at.on === 'device') return <Device id={at.id} back={list} />;
   const tabs = deviceTabs({ camera: cameraKnown() });
   const tab = tabShown(tabs, want, 'sensors');
-  const openDevice = (d: SensorState) => { if (!d.id.startsWith('practice-')) setAt({ on: 'device', id: d.id }); };
+  const openDevice = (d: SensorState) => { if (!d.id.startsWith('practice-') && d.id !== WATCH_ID) setAt({ on: 'device', id: d.id }); };
   const cam = hub.camera()?.camera;
   return (
     <div class={`rm-page tz devs tab-${tab}`}>
@@ -291,11 +293,13 @@ export function Devices({ back, tab: first = 'sensors' }: { back: () => void; ta
  *  pairing again, the choice where two send the same measure, devices that dropped out on this ride, those used before
  *  that are near, then Add a device. */
 function SensorsPanel({ open, di2, add }: { open: (d: SensorState) => void; di2: () => void; add: () => void }) {
-  const all = hub.sensors();
-  const now = all.filter((d) => d.connected && sensesSomething(d));
+  const all = hub.sensors(), watch = hub.watchSensor();
+  // The Apple Watch has a card like every other sensor while it is connected and can send heart rate (14 Dec, 11:40 pm).
+  const now = [...all.filter((d) => d.connected && sensesSomething(d)), ...(watch ? [watch] : [])];
   const lost = all.filter((d) => !d.connected && sensesSomething(d) && hub.seenThisRide(d.id));
   const pairing = all.filter((d) => hub.needsPairing.has(d.id));
-  const groups = SOURCE_MEASURES.map((m) => ({ m, ids: hub.sendersOf(m) })).filter((g) => g.ids.length > 1);
+  // A chooser only for a measure that more than one device connected now gives (14 Dec, 11:40 pm).
+  const groups = chooserGroups(SOURCE_MEASURES, (m) => hub.sendersOf(m), (id) => hub.connectedNow(id));
   const titles = sensorTitles(now.map((d) => ({ id: d.id, title: d.title, label: hub.settings.sensors.find((k) => k.id === d.id)?.label, kinds: d.kinds })));
   return (
     <>
@@ -382,8 +386,8 @@ function Nearby({ role }: { role: 'sensor' | 'light' }) {
 
 const SOURCE_MEASURES: Measure[] = ['hr', 'power', 'cadence', 'speed', 'radar'];
 const SOURCE_TITLES: Record<Measure, string> = { hr: 'Heart rate', power: 'Power', cadence: 'Cadence', speed: 'Speed', radar: 'Radar' };
-/** Board 267: where two devices send the same measure, a tap chooses the one to use; the check marks it. The others
- *  stand by and take over if it is lost. */
+/** Board 267: where two devices connected now send the same measure, a tap chooses the one to use; the check marks it.
+ *  The others stand by and take over if it is lost. Shown only when some measure is doubled (14 Dec, 11:40 pm). */
 function SourceChoice({ groups, all }: { groups: Array<{ m: Measure; ids: string[] }>; all: SensorState[] }) {
   const name = (id: string) => (id === WATCH_ID ? 'Apple Watch' : all.find((d) => d.id === id)?.title ?? hub.settings.sensors.find((k) => k.id === id)?.name ?? 'Device');
   return (
@@ -395,8 +399,8 @@ function SourceChoice({ groups, all }: { groups: Array<{ m: Measure; ids: string
           <div class="src-group">
             <div class="src-cap">{SOURCE_TITLES[m]}</div>
             {ids.map((id) => {
-              const on = id === chosen, connected = all.find((d) => d.id === id)?.connected;
-              const state = inUse === id ? 'in use' : connected ? 'standing by' : 'not connected';
+              // Only devices connected now are listed here (14 Dec, 11:40 pm).
+              const on = id === chosen, state = inUse === id ? 'in use' : 'standing by';
               return (
                 <button class={`src-row${on ? ' on' : ''}`} aria-pressed={on} onClick={() => hub.update({ sources: { ...hub.settings.sources, [m]: id } })}>
                   <span class="src-mark" aria-hidden="true">{on ? <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l6 6 10-12" /></svg> : null}</span>

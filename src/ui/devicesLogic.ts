@@ -49,11 +49,12 @@ export const radarWord = (cars: number): string => (cars <= 0 ? 'Clear' : `${car
 export const cameraWord = (recording: boolean): string => (recording ? 'Recording' : 'Ready');
 
 /** A sensor's title by its kind, where the kind is clear: a device that only measures power (with or without cadence and
- *  speed), only heart rate, only cadence or only speed. Anything else, and two of one kind, go by their names. */
+ *  speed), only heart rate ("Heart rate", not "Heart strap": some are arm bands, and a watch is one too; Todd, 14 Dec),
+ *  only cadence or only speed. Anything else, and two of one kind, go by their names. */
 export function kindTitle(kinds: string[]): string | undefined {
   const k = kinds.filter((x) => x !== 'garmin' && x !== 'light');
   if (k.includes('power') && k.every((x) => x === 'power' || x === 'cadence' || x === 'speed')) return 'Power meter';
-  if (k.length === 1) return ({ hr: 'Heart strap', cadence: 'Cadence sensor', speed: 'Speed sensor' } as Record<string, string>)[k[0]];
+  if (k.length === 1) return ({ hr: 'Heart rate', cadence: 'Cadence sensor', speed: 'Speed sensor' } as Record<string, string>)[k[0]];
   return undefined;
 }
 /** Each sensor's title on the Sensors tab: the rider's own name if given; else its kind where the kind is clear and no
@@ -64,6 +65,18 @@ export function sensorTitles(list: Array<{ id: string; title: string; label?: st
   const out: Record<string, string> = {};
   for (const d of list) { const t = d.label ? undefined : kindTitle(d.kinds); out[d.id] = d.label || (t && byKind.get(t) === 1 ? t : d.title); }
   return out;
+}
+
+/** The Apple Watch's line beneath its title on the Sensors tab (Todd, 14 Dec, 11:40 pm): what it gives, whether it is
+ *  the heart rate in use or standing by, and its battery when it is known. */
+export const watchLine = (o: { inUse: boolean; battery?: number }): string =>
+  ['Heart rate', o.inUse ? 'in use' : 'standing by', ...(o.battery != null ? [`battery ${o.battery}%`] : [])].join(' · ');
+
+/** The chooser on the Sensors tab (Todd, 14 Dec, 11:40 pm): a measure has a chooser only while more than one device that
+ *  gives it is connected now. Devices known but not connected are not listed in it and do not count. With no measure
+ *  doubled the list is empty, and there is no chooser block and no sentence at all. */
+export function chooserGroups<M>(measures: M[], senders: (m: M) => string[], connected: (id: string) => boolean): Array<{ m: M; ids: string[] }> {
+  return measures.map((m) => ({ m, ids: [...new Set(senders(m))].filter(connected) })).filter((g) => g.ids.length > 1);
 }
 
 /**

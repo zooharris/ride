@@ -1413,12 +1413,25 @@ export class Hub {
     return [
       { id: 'practice-power', name: 'Pretend power meter', title: 'Pretend power meter', connected: true, kinds: ['power', 'cadence'], battery: 82, power: l.power, cad: l.cad },
       { id: 'practice-hr', name: 'Pretend heart strap', title: 'Pretend heart strap', connected: this.practiceQuiet !== 'practice-hr', kinds: ['hr'], battery: 90, hr: l.hr },
-      { id: 'practice-watch', name: 'Pretend watch', title: 'Pretend watch', connected: this.practiceQuiet !== 'practice-watch', kinds: ['hr'], battery: 60 },
+      // The pretend watch reads like the real one (14 Dec, 11:40 pm): its heart rate shows while it is the one in use.
+      { id: 'practice-watch', name: 'Pretend watch', title: 'Pretend watch', connected: this.practiceQuiet !== 'practice-watch', kinds: ['hr'], battery: 60, ...(this.sourceNow('hr') === 'practice-watch' ? { hr: l.hr } : {}) },
       // The pretend radar has a tail light too, so it is listed in Sensors as a radar and in Lights as a light (14 Dec, 6.1).
       { id: 'practice-radar', name: 'Pretend radar', title: 'Pretend radar', connected: true, kinds: ['radar', 'light'], battery: 71 },
       { id: 'practice-di2', name: 'Pretend Di2', title: 'Pretend Di2', connected: true, kinds: ['di2'], battery: 55 },
       ...lights,
     ];
+  }
+  /** The Apple Watch as a sensor on the Sensors tab (Todd, 14 Dec, 11:40 pm): there while Cockpit's watch app is
+   *  connected and can send heart rate, with its heart rate while it is the one in use. Not in a practice ride, which has
+   *  its pretend watch. Its battery is not known, so none is shown. */
+  watchSensor(now = Date.now()): SensorState | undefined {
+    if (this.practice || !this.watch.sensing(now)) return undefined;
+    const inUse = this.sourceNow('hr') === WATCH_ID;
+    return { id: WATCH_ID, name: 'Apple Watch', title: 'Apple Watch', connected: true, kinds: ['hr'], ...(inUse && this.watch.bpm != null ? { hr: this.watch.bpm } : {}) };
+  }
+  /** Whether a device is connected now: the watch by its own link, any other by its connection. */
+  connectedNow(id: string): boolean {
+    return id === WATCH_ID ? !!this.watchSensor() : !!this.sensors().find((d) => d.id === id)?.connected;
   }
   private realSensors(): SensorState[] {
     return this.settings.sensors.map((s) => {

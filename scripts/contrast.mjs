@@ -22,12 +22,11 @@ const CARD = `
   <div class="wk-soon"><span>Next step soon</span><b>5</b></div>
   <span class="in-use">In use</span>
   <button class="btn danger-fill">Forget it</button><button class="btn go">Start</button>
-  <div class="rd-tile lost"><button>Reconnect</button></div>
   <span class="saver-badge">SAVER</span>
   <button class="map-explore on">Follow</button>
   <div class="swipe-hint"><b class="hint-tap">2×</b></div>
   <div class="chip on">Chip</div><div class="chip sort">Sort</div>
-  <div class="seg"><button class="on">On</button></div><div class="modes"><button class="on">High</button></div><div class="sets"><button class="on">Day</button></div>
+  <div class="seg"><button class="on">On</button></div>
   <div class="tabs"><button class="on">Quick</button></div>
   <div class="car-band closing"><div class="cb-row"><div class="cb-words"><b>Car behind</b><span>150 ft · 1 car</span></div><b class="cb-secs">6<small> s</small></b></div></div>
   <div class="car-band passing"><div class="cb-row"><div class="cb-words"><b>Passing</b><span>hold your line</span></div><b class="cb-secs">NOW</b></div></div>
@@ -41,7 +40,7 @@ const CARD = `
   <div class="lp-row"><button class="lp-btn lap">Lap</button><button class="lp-btn pause">Pause</button><button class="lp-btn resume">Resume</button><button class="lp-btn end hold"><span class="hold-words">Hold to end</span></button></div>
   <div class="rm-sheet top"><div class="rm-grid"><button class="rm-btn on">Day</button><button class="rm-btn tall lit"><b>Sound</b><small>on</small></button></div></div>
   <div class="ride-found"><span class="rf-words"><b>Found: Varia Vue</b><span>Connect?</span></span><button class="rf-yes">Connect</button><button class="rf-no">Not now</button></div>
-  <div class="rm-sheet top"><div class="rm-grid rm-cam"><button class="rm-btn cam-clip stop">Stop clip</button><button class="rm-btn">Photo</button></div></div><div class="light-extra"><span class="le-name">Brake light</span><div class="le-choices"><button class="le-btn on">Solid</button><button class="le-btn">Off</button></div></div>
+  <div class="rm-sheet top tz"><div class="tz-panel"><div class="tz-g g2"><button class="tz-b stop">Stop clip</button><button class="tz-b on">On radar</button></div></div></div>
 </div>`;
 
 const scan = (where) => (where2) => {
@@ -107,18 +106,24 @@ for (const look of LOOKS) {
   await page.getByRole('button', { name: 'Open lights, sound and lock' }).dispatchEvent('click');
   await page.waitForTimeout(300);
   await take('pull-down');
-  // The camera section (addendum of 14 Dec): keeping a clip, then the camera settings sheet.
+  // The menu's tabs and the Devices screen (brief of 14 Dec, 10:50 pm): Lights; Camera while keeping a clip; then
+  // Devices on Camera and on Lights (the brake light).
+  await page.getByRole('tab', { name: /^Lights/ }).click();
+  await take('pull-down, Lights');
+  await page.getByRole('tab', { name: /^Camera/ }).click();
   await page.evaluate(() => window.antogoHub.cameraClip());
   await page.waitForTimeout(400);
-  await take('pull-down, clip');
+  await take('pull-down, Camera, clip');
   await page.evaluate(() => window.antogoHub.cameraClip());
-  await page.getByRole('button', { name: /Camera settings/ }).click();
+  await page.getByRole('button', { name: /All camera settings/ }).click();
   await page.waitForTimeout(400);
-  await take('camera settings');
-  await page.getByRole('button', { name: 'Back' }).click();
-  await page.getByRole('button', { name: /Each light/ }).click();
-  await page.waitForTimeout(400);
-  await take('each light, brake light');
+  await take('Devices, Camera');
+  await page.getByRole('tab', { name: /^Lights/ }).click();
+  await page.waitForTimeout(300);
+  await take('Devices, Lights, brake light');
+  await page.getByRole('tab', { name: /^Sensors/ }).click();
+  await page.waitForTimeout(300);
+  await take('Devices, Sensors');
   await ctx.close();
 }
 const list = [...found.values()];

@@ -14,8 +14,9 @@ import { THRESHOLDS } from '../engine/thresholds';
 import { GLIDE_CURVE, Pager, wrap, type Glide } from './pager';
 import { FieldChooser } from './FieldChooser';
 import { PageView } from './PageView';
-import { LightSets, RideDevices } from './Devices';
-import { BottomMenu, CameraSettings, CarBand, EachLight, EndSheet, HoldButton, LapStrip, MoreMenu, PausedStrip, TapButton, TopMenu } from './RideMenus';
+import { Devices } from './Devices';
+import { DEVICES_WAYS_IN, type DeviceTab } from './devicesLogic';
+import { BottomMenu, CarBand, EndSheet, HoldButton, LapStrip, MoreMenu, PausedStrip, TapButton, TopMenu } from './RideMenus';
 import { StepsSheet, WorkoutPage, WorkoutStrip } from './Workouts';
 import { TurnArrow, farText, turnFit, turnText } from './MapBlock';
 import { GUIDE, sideWords } from '../engine/guide';
@@ -28,13 +29,14 @@ export const MIDDLE_BAND = [0.22, 0.82] as const;
 /** An up or down swipe opens a sheet only when it travels this far (pixels) and is this many times steeper than it is wide. */
 export const SHEET_SWIPE = { minPx: 80, steepness: 3 } as const;
 
-type Sheet = 'none' | 'top' | 'lights' | 'sets' | 'camera' | 'bottom' | 'more' | 'devices' | 'steps' | 'end';
+type Sheet = 'none' | 'top' | 'bottom' | 'more' | 'devices' | 'steps' | 'end';
 
 export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undefined) => void; onLeave: () => void; onPick: (what: 'workouts' | 'routes' | 'pages' | 'settings') => void }) {
   const [, redraw] = useState(0);
   /** The page in view, by its place among the pages (the workout's first, while there is one). */
   const [at, setAt] = useState(0);
   const [sheet, setSheet] = useState<Sheet>('none');
+  const [devicesOn, setDevicesOn] = useState<{ tab: DeviceTab; from: 'top' | 'more' }>({ tab: 'sensors', from: 'more' });
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [choosing, setChoosing] = useState<{ page: string; block: string } | undefined>();
   const [locked, setLocked] = useState(false);
@@ -365,15 +367,13 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
 
       {choosing ? <FieldChooser pageId={choosing.page} blockId={choosing.block} close={() => setChoosing(undefined)} /> : null}
 
-      {sheet === 'top' ? <TopMenu close={closeSheet} eachLight={() => setSheet('lights')} camera={() => setSheet('camera')} lock={() => setLocked(true)} /> : null}
-      {sheet === 'camera' ? <div class="overlay-screen"><CameraSettings back={() => setSheet('top')} /></div> : null}
-      {sheet === 'lights' ? <div class="overlay-screen"><EachLight back={() => setSheet('top')} editSets={() => setSheet('sets')} /></div> : null}
-      {sheet === 'sets' ? <div class="overlay-screen plain"><LightSets back={() => setSheet('lights')} /></div> : null}
+      {sheet === 'top' ? <TopMenu close={closeSheet} devices={(tab) => { setDevicesOn({ tab, from: 'top' }); setSheet('devices'); }} lock={() => setLocked(true)} /> : null}
       {sheet === 'bottom' ? <BottomMenu close={closeSheet} paused={paused} more={() => setSheet('more')} end={askEnd} /> : null}
       {sheet === 'end' ? <EndSheet close={closeSheet} save={() => { closeSheet(); void end(true); }} discard={() => { closeSheet(); void end(false); }} /> : null}
-      {sheet === 'more' ? <MoreMenu close={closeSheet} go={(to) => { closeSheet(); if (to === 'sensors') setSheet('devices'); else onPick(to); }} /> : null}
+      {sheet === 'more' ? <MoreMenu close={closeSheet} go={(to) => { closeSheet(); if (to === 'sensors') { setDevicesOn({ tab: DEVICES_WAYS_IN.rideSensors, from: 'more' }); setSheet('devices'); } else onPick(to); }} /> : null}
       {sheet === 'steps' ? <StepsSheet close={closeSheet} /> : null}
-      {sheet === 'devices' ? <div class="overlay-screen"><RideDevices back={closeSheet} /></div> : null}
+      {/* The one Devices screen (brief of 14 Dec, 10:50 pm); Back goes to the swipe-down menu if it was opened from there. */}
+      {sheet === 'devices' ? <div class="overlay-screen"><Devices tab={devicesOn.tab} back={() => (devicesOn.from === 'top' ? setSheet('top') : closeSheet())} /></div> : null}
 
       {mapsAsk && hub.pointer ? (
         <div class="sheet-back" onClick={() => setMapsAsk(false)}><div class="sheet" onClick={(e) => e.stopPropagation()}>

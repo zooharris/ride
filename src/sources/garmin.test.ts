@@ -29,10 +29,11 @@ class Clock implements Timers {
 function connect(o: PretendOptions) {
   const clock = new Clock();
   const unit = new PretendUnit(o, clock);
-  const events = { light: [] as Array<{ modes: Array<{ mode: number; name: string }>; mode?: number }>, trouble: [] as boolean[], stream: [] as string[], pairAgain: 0, brake: [] as string[], camera: 0, log: [] as string[] };
+  const events = { light: [] as Array<{ modes: Array<{ mode: number; name: string }>; mode?: number }>, trouble: [] as boolean[], stream: [] as string[], pairAgain: 0, brake: [] as string[], camera: 0, log: [] as string[], named: [] as string[] };
   const s = new GarminUnit(unit.port, clock, unit.chars, {
     light: (l) => events.light.push(l), lightTrouble: (on) => events.trouble.push(on), radarStream: (c) => events.stream.push(c),
     pairAgain: () => { events.pairAgain++; }, brake: (p) => events.brake.push(p), camera: () => { events.camera++; }, log: (l) => events.log.push(l),
+    named: (n) => events.named.push(n),
   });
   unit.deliver = (c, b) => s.take(c, b);
   unit.fault = (c, op, code) => s.fault(c, op, code, 'CBATTErrorDomain');
@@ -112,6 +113,12 @@ describe('a pretend radar with a tail light (as a RearVue 820 behaves)', () => {
     expect(c.unit.seen.filter((x) => x === 'listen 2810').length).toBe(2);
     expect(c.s.exchange).toBe('done');
     expect(c.events.pairAgain).toBe(0);
+  });
+  it('passes on the names the unit gives itself, for a name cut short to be made whole (14 Dec, late night)', async () => {
+    const c = connect({ kind: 'radar' });
+    void c.s.start();
+    await c.clock.run(12000);
+    expect(c.events.named).toContain('PretendRadar');
   });
   it('reconnection: the same order without pairing; names the app as Cockpit; never asks for service 0x16 or the description', async () => {
     const c = connect({ kind: 'radar' });
@@ -389,7 +396,8 @@ describe('the addendum of 14 Dec, night', () => {
     for (const k of ['spotted', 'closing', 'closingFast', 'clear'] as const) expect(key(RADAR_TONES.now)).not.toBe(key(RADAR_TONES[k]));
   });
   it('words the camera as recording and clips, never "save video"', async () => {
-    const src = (await import('node:fs')).readFileSync(new URL('../ui/RideMenus.tsx', import.meta.url), 'utf8');
+    const fs = await import('node:fs');
+    const src = ['../ui/RideMenus.tsx', '../ui/Devices.tsx', '../ui/devicesLogic.ts'].map((f) => fs.readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n');
     expect(src).toMatch(/Record clip/); expect(src).toMatch(/Stop clip/); expect(src).toMatch(/'Recording'/);
     expect(src).not.toMatch(/[Ss]ave video/);
   });

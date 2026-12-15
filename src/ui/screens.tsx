@@ -172,8 +172,9 @@ export type MenuTo = 'settings' | 'profile' | 'sensors' | 'lights' | 'di2' | 'pr
 export function Menu({ back, go }: { back: () => void; go: (to: MenuTo) => void }) {
   useHub();
   const s = hub.settings, all = hub.sensors();
-  const connected = all.filter((d) => d.connected && !(d.kinds.includes('light') && !d.kinds.includes('radar'))).length;
-  const lights = all.filter((d) => d.kinds.includes('light') && !d.kinds.includes('radar')).length;
+  // A radar with a light counts as a sensor and as a light, as the Devices screen lists it (14 Dec, late night).
+  const connected = all.filter((d) => d.connected && d.kinds.some((k) => k !== 'light' && k !== 'garmin')).length;
+  const lights = all.filter((d) => d.kinds.includes('light')).length;
   const di2 = Object.values({ ...DI2_DEFAULT, ...(s.di2Jobs ?? {}) }).filter((j) => j !== 'none').length;
   const tile = (to: MenuTo, colour: string, name: string, sub: string) => (
     <button class="mn-tile" onClick={() => go(to)}><i style={{ background: colour }} /><b>{name}</b><small>{sub}</small></button>
@@ -631,7 +632,7 @@ const HELP: Array<[string, string, string[]]> = [
   ['Getting started', 'What Cockpit is, and the first few minutes', [
     'Antogo Cockpit turns your iPhone into a bike computer. Mount the phone on your handlebars, and it shows your speed, distance, time and climbing from the phone itself, and your power, heart rate and cadence from any Bluetooth sensors you add.',
     'The first time you open it, Cockpit asks for your FTP (the power you can hold for about an hour) and your maximum heart rate. These set your training zones, and the zones set the colors you see. If you do not know them, the starting values are fine; change them any time in Menu, then My profile.',
-    'To add a sensor, open Menu, then Sensors, then "+ Add a device". Wake the sensor first: turn the cranks for a power meter, put on a heart-rate strap. Tap Add. Once added, a sensor connects by itself whenever it is switched on and near.',
+    'To add a sensor, open Menu, then Sensors, then "Add a device" at the foot of the list. Wake the sensor first: turn the cranks for a power meter, put on a heart-rate strap. Tap Add. Once added, a sensor connects by itself whenever it is switched on and near.',
     'Two devices that send the same thing, such as a heart strap and a watch, are never mixed. On Sensors, tap the one to use for each measure; the other stands by and takes over if the first is lost, and a strip says so while you ride.',
     'You can ride with no sensors at all. The phone alone gives speed, distance, time, climbing and the map.',
     'To try everything without going outside, open Menu, then Simulated ride. It uses pretend sensors, a pretend radar and pretend lights, and nothing is saved. Pause it and the pretend rider stops; resume and it rides on.',
@@ -663,9 +664,13 @@ const HELP: Array<[string, string, string[]]> = [
     'Press and hold on a field still changes what it shows, paused or not.',
   ]],
   ['The two menus', 'Swipe down and swipe up', [
-    'Swipe down from the middle of the screen for the things about your phone and bike: screen brightness, the look, your lights, Sound (every sound on or off at once), Lock (so rain or a glove cannot press anything; hold to unlock) and Battery saver.',
+    'Swipe down from the middle of the screen for the things about your phone and bike. Brightness is always at the top. Under it are up to three tabs: Screen, Lights and Camera. The menu opens on Screen every time; tap Lights or Camera to change to it.',
+    'Screen: the look (Auto, Night, Day, Black, Red), the Sound switch (every sound on or off at once), the Battery saver switch, and Lock screen (so rain or a glove cannot press anything; hold to unlock).',
+    'Lights: your light sets, with "All off" first, and "Each light", which opens Devices on its Lights tab. Camera: Record clip and Photo, the recording mode, and "All camera settings", which opens Devices on its Camera tab.',
+    'A tab is there only when there is something to control: Lights with a light connected, Camera with a camera connected. With neither, there are no tabs, and the Screen controls sit just under brightness.',
+    'Yellow means on, or chosen: the look in use, the light set in use, a light\'s mode, a switch that is on. Red means stop, as Stop clip while a clip is being kept. The tab you are on is white, with a white mark on top, and joined to the panel beneath it.',
     'Brightness: drag the slider, or tap a sun at either end to move it one step. Auto hands brightness back to your iPhone. The brightness you choose holds while Cockpit is open; leaving Cockpit gives your iPhone its own back.',
-    'The same pull-down opens from the middle of Home and Menu, with Help in place of Lock.',
+    'The same pull-down opens from the middle of Home and Menu, with Help in place of Lock screen.',
     'The pages go round in a circle: swipe on from the last page to come to the first, or back from the first to come to the last.',
     'Swipe up from the middle of the screen for the ride itself: End ride (hold it for a second and a half) and More. During a workout, Easier, Skip step and Harder are there too.',
     'More holds what needs a moment\'s attention: Pages, Workout, Route, Sensors and Settings. These are best used when stopped.',
@@ -711,30 +716,32 @@ const HELP: Array<[string, string, string[]]> = [
   ]],
   ['Lights and light sets', 'Controlling your Bluetooth lights', [
     'Cockpit can switch Garmin Varia lights, the light on a RearVue 820 radar, and Trek lights.',
-    'Menu, then Lights lists every light connected now, each with its mode buttons. A radar with a tail light is listed twice: as a radar in Sensors and as a light in Lights. Tap a light\'s name for its own page: its name, where it is mounted, its battery, its device log and Forget.',
+    'Devices, on its Lights tab, lists every light connected now, each with all of its modes as buttons, three to a row, the mode in use in yellow. Open it from Menu, then Lights, or on a ride from the swipe-down menu\'s Lights tab, then "Each light". A radar with a tail light is listed twice: as a radar on the Sensors tab and as a light on the Lights tab. Tap a light\'s name for its own page: its name, where it is mounted, its battery, its device log and Forget.',
     'If a light stops answering, it shows "Can\'t be controlled right now" and Cockpit keeps trying quietly; everything else carries on.',
     'Off is always the last button on a light.',
-    'Brake light: a rear light that can change how its brake light shows (such as the RearVue 820) has a Brake light row on its card, in Lights and in Each light: Solid, Flashing or Off.',
+    'Brake light: a rear light that can change how its brake light shows (such as the RearVue 820) has a Brake light row on its card: Solid, Flashing or Off.',
   ]],
   ['Camera', 'A camera light, such as the Varia Vue', [
     'A camera does two things. Recording is the camera filming to its own loop, by itself; its recording mode says when: Off, Continuous, or On radar activity. A clip is footage that is kept: Record clip starts keeping, Stop clip ends it. Photo takes a snapshot.',
-    'Swipe down on any screen: with a camera connected, a Camera section shows after the lights. Its top line says "Recording" while the camera is recording, otherwise its recording mode. Record clip turns red and reads Stop clip while a clip is being kept.',
-    'Camera settings, at the foot of that section, lists what your camera has: recording mode, video quality, stabilize video, record audio, incident recording, and what is shown on the video (GPS, your speed, the date and time). Each shows what the camera reports.',
+    'Swipe down on any screen: with a camera connected, the menu has a Camera tab. It holds Record clip and Photo, and the recording mode: Off, Continuous, or On radar (short for On radar activity). Record clip turns red and reads Stop clip while a clip is being kept. While the camera is recording, a red dot sits beside the word Camera on the tab, and "Recording" shows on the panel.',
+    '"All camera settings", at the foot of that tab, opens Devices on its Camera tab, with what your camera has: recording mode, video quality, Stabilize (stabilize video), Audio (record audio), incident recording, and what is shown on the video (GPS, your speed, the date and time). Each shows what the camera reports. The Camera tab is there whenever a camera is connected or has been added.',
     'On radar activity: Cockpit tells the camera when your radar sees a vehicle behind and when the road is clear, so it records around each one. Any connected radar works. With no radar connected, the camera records continuously, by its own rule.',
     'The speed unit and the date and time formats on the video follow Cockpit\'s units and your iPhone\'s region; Cockpit sets them on the camera.',
     'Di2 buttons can take a photo, switch recording on or off (between Continuous and the mode you had before), and start or stop a clip. Cockpit never starts or stops the camera by itself.',
-    'A light set is your choice of mode for every light at once, such as Day, Night or Group ride. Swipe down on a ride and tap a set: every light changes together. "All off" is always first.',
+    'A light set is your choice of mode for every light at once, such as Day, Night or Group ride. Swipe down, choose the Lights tab and tap a set: every light changes together. "All off" is always first.',
     'Tap "Each light" to set any one light on its own: each of its modes is a button.',
-    'Make and change your sets in Menu, then Lights, then Edit light sets.',
+    'Make and change your sets in Devices, on the Lights tab, then Edit light sets.',
   ]],
   ['Sensors', 'Adding, connecting and forgetting devices', [
-    'Menu, then Sensors shows everything that measures and is connected now (power, heart rate, speed, cadence, radar), with each one\'s reading and battery. Lights are in Menu, then Lights.',
+    'Devices is one screen with three tabs: Sensors, Lights and Camera (Camera only when a camera is connected or has been added). The title and the tabs stay put; the list beneath scrolls when it is long. It opens from Menu, then Sensors or Lights, and on a ride from the swipe-up menu, then More, then Sensors.',
+    'The Sensors tab shows everything that measures and is connected now, with each one\'s live reading and battery: a power meter, a heart strap, a radar (Clear, or the cars behind), a camera (Ready, or Recording). A device that dropped out on this ride is listed as not connected, with Reconnect.',
+    'A device that announces a name cut short is shown by the whole name it gives once connected, and Cockpit remembers it.',
     'Under each list, "Nearby, used before" shows devices you have added that are in reach but not connected: one tap connects.',
-    '"+ Add a device" looks for what is near. A device you have used before says Connect; a new one says Add. Once it connects you are taken back to your list.',
+    '"Add a device", at the foot of the Sensors tab, looks for what is near; the list scrolls when many are near. A device you have used before says Connect; a new one says Add. Once it connects you are taken back to your list.',
     'At the start of a ride, Cockpit connects the devices you used last time with that profile, if they are in reach. It says nothing about a device that is not there.',
     'If one of your devices is switched on during a ride, a small strip asks "Found: (its name). Connect?" with Connect and Not now. It waits while a car is behind or a turn is called, and goes by itself after ten seconds. Each device is asked about once a ride.',
     'A device counts as in use once it has stayed connected for 30 seconds on a ride. If a device in use drops out, a yellow strip says so once; tap it to clear it. Devices you did not bring, or that were only near as you set off, are never mentioned.',
-    'To remove a device for good, open "+ Add a device", then "Forget a device".',
+    'To remove a device for good, open "Add a device", then "Forget a device".',
     'If a device is misbehaving, tap it in Sensors, then "Record a device log", use it for a minute, and share the log.',
   ]],
   ['Di2 buttons', 'Using your Shimano shifter buttons', [
@@ -747,7 +754,7 @@ const HELP: Array<[string, string, string[]]> = [
     'Night is deep blue, Day is white for bright sun, Black is the plainest and saves battery on most iPhones, and Red night keeps your eyes used to the dark.',
     'Auto chooses Day from sunrise to sunset and Night after dark. Choose in Settings, then Colors.',
     '3D map in Settings tilts the map you ride with toward the road ahead and stands the buildings up. Red night stays flat, and route and ride pages always show a flat map.',
-    'Battery saver is yours to turn on or off, in Settings or by swiping down on a ride. It dims the screen when you are not touching it (a touch brightens it) and redraws the map less often. It never changes your colors or the 3D map, and a small battery beside the clock shows while it is on.',
+    'Battery saver is yours to turn on or off, in Settings or with its switch on the swipe-down menu\'s Screen tab. It dims the screen when you are not touching it (a touch brightens it) and redraws the map less often. It never changes your colors or the 3D map, and a small battery beside the clock shows while it is on.',
     `Cockpit never turns battery saver on by itself. If your iPhone drops under ${Math.round(THRESHOLDS.saverBelow * 100)}% while unplugged on a ride, a strip offers it once; tap "Turn on battery saver", or ✕ to carry on as you were.`,
   ]],
   ['Music', 'Steering Apple Music while you ride', [

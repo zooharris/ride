@@ -23,9 +23,10 @@ import { Welcome } from './ui/Welcome';
 import { Di2Screen } from './ui/Devices';
 import { PullDown } from './ui/PullDown';
 import { WatchPages } from './ui/WatchPages';
+import { DEVICES_WAYS_IN, type DeviceTab } from './ui/devicesLogic';
 
 type Screen =
-  | { at: 'welcome' } | { at: 'home' } | { at: 'weather' } | { at: 'routes'; from?: 'ride'; open?: string } | { at: 'workouts'; from?: 'ride'; open?: string } | { at: 'ride' } | { at: 'sensors'; only?: 'sensors' | 'lights' } | { at: 'pages'; from?: 'ride' } | { at: 'edit'; id: string; from?: 'ride' } | { at: 'profiles'; from?: 'ride' } | { at: 'history' } | { at: 'settings'; part: Part; from?: 'ride' } | { at: 'di2' } | { at: 'help' } | { at: 'menu' } | { at: 'watch' }
+  | { at: 'welcome' } | { at: 'home' } | { at: 'weather' } | { at: 'routes'; from?: 'ride'; open?: string } | { at: 'workouts'; from?: 'ride'; open?: string } | { at: 'ride' } | { at: 'sensors'; tab?: DeviceTab } | { at: 'pages'; from?: 'ride' } | { at: 'edit'; id: string; from?: 'ride' } | { at: 'profiles'; from?: 'ride' } | { at: 'history' } | { at: 'settings'; part: Part; from?: 'ride' } | { at: 'di2' } | { at: 'help' } | { at: 'menu' } | { at: 'watch' }
   | { at: 'look'; look: Look }
   | { at: 'summary'; ride: RideRecord; from: 'ride' | 'history' };
 
@@ -101,7 +102,7 @@ function App() {
     return () => document.removeEventListener('visibilitychange', back);
   }, [screen.at]);
   const body = page();
-  return <>{body}{pullHere ? <PullDown eachLight={() => setScreen({ at: 'sensors', only: 'lights' })} help={() => setScreen({ at: 'help' })} /> : null}</>;
+  return <>{body}{pullHere ? <PullDown devices={(tab) => setScreen({ at: 'sensors', tab })} help={() => setScreen({ at: 'help' })} /> : null}</>;
 
   function page() {
   switch (screen.at) {
@@ -111,7 +112,7 @@ function App() {
     case 'weather': return <WeatherPage back={home} />;
     case 'menu': return <Menu back={home} go={(to) => {
       if (to === 'practice') { hub.startRide(true); setScreen({ at: 'ride' }); }
-      else if (to === 'sensors' || to === 'lights') setScreen({ at: 'sensors', only: to });
+      else if (to === 'sensors' || to === 'lights') setScreen({ at: 'sensors', tab: to === 'lights' ? DEVICES_WAYS_IN.menuLights : DEVICES_WAYS_IN.menuSensors });
       else if (to === 'profiles') setScreen({ at: 'pages' });
       else if (to === 'help') setScreen({ at: 'help' });
       else if (to === 'di2') setScreen({ at: 'di2' });
@@ -123,7 +124,7 @@ function App() {
       const saved = screen.ride.name !== 'Simulated ride';
       return <Summary ride={screen.ride} onDone={back} onDelete={saved ? () => void hub.deleteOnPurpose(screen.ride.id).then(back) : undefined} />;
     }
-    case 'sensors': return <Sensors back={menu} only={screen.only} />;
+    case 'sensors': return <Sensors back={menu} tab={screen.tab} />;
     case 'di2': return <Di2Screen back={menu} />;
     case 'watch': return <WatchPages back={menu} />;
     // From a ride, the profile editor goes back to the ride; the ride records on underneath (Todd, 5 Dec).

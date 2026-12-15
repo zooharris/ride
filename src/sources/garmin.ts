@@ -62,6 +62,9 @@ export interface UnitEvents {
   brake?(p: BrakePattern): void;
   /** The bond is gone on the unit: the rider must pair it again. */
   pairAgain?(): void;
+  /** Each name the unit gives itself when it says what it is (type 5024), for the app to take one that makes a name cut
+   *  short whole. Nothing is assumed about which of its names is which. */
+  named?(name: string): void;
   /** A line for the device log. */
   log?(line: string): void;
 }
@@ -275,7 +278,7 @@ export class GarminUnit {
   /** Every message from the unit is answered as Garmin's app answers it, then handed to whoever waits for it. */
   private message(m: Message): void {
     this.log(`unit    ${MSG_NAME[m.type] ?? m.type} ${hexOf(m.body)}`);
-    if (m.type === MSG.DEVICE_INFO) { this.info = readUnitInfo(m.body); this.post(infoResponse(m, WHO)); }
+    if (m.type === MSG.DEVICE_INFO) { const info = readUnitInfo(m.body); this.info = info; this.post(infoResponse(m, WHO)); for (const n of info?.names ?? []) if (n.trim()) this.ev.named?.(n); }
     else if (m.type === MSG.CONFIGURATION) this.post(response(m));
     else if (m.type === MSG.TIME) this.post(timeResponse(m, this.t.now()));
     else if (m.type === MSG.PROTOBUF_REQUEST || m.type === MSG.PROTOBUF_RESPONSE) { const p = readProtobufMessage(m.body); this.post(protobufAck(m, p?.id ?? 0)); }

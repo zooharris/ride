@@ -607,17 +607,7 @@ input.bare { border: 0; background: none; padding: 0; min-height: 26px; font-wei
 .dev-line { display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; color: var(--mute); flex-wrap: wrap; }
 .dev-top .reading { font-family: 'Barlow Semi Condensed', sans-serif; font-size: 30px; font-weight: 700; }
 .batt { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 600; color: var(--mute); white-space: nowrap; }
-.modes { display: flex; gap: 6px; flex-wrap: wrap; }
-.modes button { flex: 1 1 30%; min-width: 0; min-height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); color: var(--ink); font-size: 13.5px; font-weight: 700; white-space: nowrap; padding: 0 6px; }
-.modes button.on { background: var(--go); border-color: var(--go); color: var(--go-ink); }
-.modes button.more { flex: 0 0 auto; padding: 0 14px; color: var(--mute); }
-.modes.big button { min-height: 58px; font-size: 17px; border-radius: 14px; flex-basis: 40%; }
-.modes.big button.more { flex: 1 1 100%; min-height: 40px; font-size: 14px; background: none; border-style: dashed; }
-.sets { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
-.sets button { min-height: 64px; border-radius: 16px; border: 1px solid var(--line); background: var(--panel2); color: var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 14px; font-weight: 700; }
-.sets button svg { color: var(--go); }
 .sets button.on { background: var(--go); border-color: var(--go); color: var(--go-ink); } .sets button.on svg { color: var(--go-ink); }
-.sets.big button { min-height: 78px; font-size: 17px; }
 .btn.dashed { background: none; border: 1.5px dashed var(--accent); color: var(--accent); }
 .found { display: flex; align-items: center; gap: 11px; padding: 11px 0; border-top: 1px solid var(--line); }
 .found:first-of-type { border-top: 0; }
@@ -635,18 +625,7 @@ input.bare { border: 0; background: none; padding: 0; min-height: 26px; font-wei
 .choice.col { display: flex; flex-direction: column; }
 /* Devices while riding: always black, for contrast in sunlight. */
 .ride-devices { position: absolute; inset: 0; background: #000; color: #fff; padding: calc(env(safe-area-inset-top, 0px) + 14px) 12px calc(env(safe-area-inset-bottom, 0px) + 14px); display: flex; flex-direction: column; gap: 10px; overflow-y: auto; --line: #26324a; --panel2: #141b2a; --ink: #fff; --mute: #9aa7c0; }
-.rd-head { display: flex; align-items: center; justify-content: space-between; font-size: 26px; font-weight: 700; letter-spacing: -.02em; }
-.rd-head button { min-height: 46px; padding: 0 22px; border-radius: 14px; background: #1a2233; border: 1.5px solid #3a4763; color: #fff; font-size: 16px; font-weight: 700; }
-.rd-tile { border-radius: 22px; background: #0b0f18; border: 1.5px solid #26324a; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
-.rd-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.rd-name { display: flex; align-items: center; gap: 10px; font-size: 21px; font-weight: 700; min-width: 0; }
-.rd-tile.lost { flex-direction: row; align-items: center; background: #2a0d10; border-color: var(--z6); }
 .rd-lost { font-size: 19px; font-weight: 700; } .rd-sub { font-size: 13.5px; color: #c9b1b3; margin-top: 2px; }
-.rd-tile.lost button { min-height: 52px; padding: 0 18px; border-radius: 14px; border: 0; background: var(--z6); color: var(--z6-ink); font-size: 16px; font-weight: 700; }
-.rd-rest { display: flex; gap: 8px; flex-wrap: wrap; }
-.rd-small { flex: 1 1 40%; min-height: 52px; border-radius: 18px; background: #0b0f18; border: 1.5px solid #26324a; padding: 0 14px; display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 700; }
-.rd-small .batt { margin-left: auto; }
-.rd-add { width: 64px; min-height: 52px; border-radius: 18px; border: 1.5px dashed #3B8FFF; background: none; color: #8fc0ff; font-size: 26px; }
 
 /* Workouts. */
 .wk-name { font-size: 18px; display: block; }
@@ -1407,9 +1386,7 @@ html[data-theme='red'] .screen.ride.car .tile .tl, html[data-theme='red'] .scree
 .rm-grab i { width: 54px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.45); }
 .rm-bright { display: flex; align-items: center; gap: 12px; }
 .rm-bright input { flex: 1; height: 44px; accent-color: #ffffff; }
-.rm-note { margin: 0; font-size: 15px; color: #dfe7f7; }
 .rm-cap { display: flex; justify-content: space-between; font-size: 15px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; text-shadow: var(--lk-edge-cap); }
-.rm-inuse { color: #FFE04D; }
 .rm-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .rm-grid.three { grid-template-columns: 1fr 1fr 1fr; }
 .rm-btn { min-height: 84px; border: 0; border-radius: 20px; background: rgba(0,0,0,.32); color: #ffffff; font-size: 22px; font-weight: 900; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; box-shadow: inset 0 1px 0 rgba(255,255,255,.18); touch-action: manipulation; }
@@ -1427,13 +1404,6 @@ html[data-theme='red'] .screen.ride.car .tile .tl, html[data-theme='red'] .scree
 .rm-page { height: 100%; display: flex; flex-direction: column; gap: 10px; padding: calc(env(safe-area-inset-top, 0px) + 10px) 14px calc(env(safe-area-inset-bottom, 0px) + 20px); background: var(--lk-page), var(--bg); color: var(--lk-num); }
 .rm-head { display: flex; align-items: center; gap: 6px; min-height: 48px; } .rm-head b { font-size: 26px; font-weight: 800; }
 .rm-back-btn { border: 0; background: none; color: inherit; padding: 0; }
-.rm-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
-.rm-light { border-radius: 20px; background: var(--lk-tile); box-shadow: var(--lk-sh); padding: 12px; display: flex; flex-direction: column; gap: 8px; }
-.rm-light > b { font-size: 18px; font-weight: 800; text-shadow: var(--lk-edge-cap); }
-.rm-modes { display: flex; flex-wrap: wrap; gap: 6px; }
-.rm-mode { flex: 1 1 22%; min-width: 0; min-height: 48px; border: 0; border-radius: 12px; background: rgba(0,0,0,.32); color: inherit; font-size: 15px; font-weight: 800; white-space: nowrap; }
-.rm-mode.on { background: #FFE04D; color: #1a0c00; }
-[data-theme='day'] .rm-mode { background: #e3e9f3; }
 .overlay-screen.plain { overflow-y: auto; }
 [data-theme='red'] .rm-sheet { background: #000; color: #ff4a3d; box-shadow: inset 0 0 0 1.5px #ff4a3d; }
 [data-theme='red'] .rm-btn, [data-theme='red'] .rm-row, [data-theme='red'] .rm-mode { background: #140303; color: #ff4a3d; box-shadow: inset 0 0 0 1.5px #5a100b; }
@@ -1470,8 +1440,6 @@ html[data-theme='red'] .screen.ride.car .tile .tl, html[data-theme='red'] .scree
 .rm-grid.n1 { grid-template-columns: 1fr; }
 /* Each light: at most three mode buttons to a row, in even rows. */
 /* The last row's buttons share the row's whole width, so five read as three and two with no empty cell. */
-.rm-modes { display: flex; flex-wrap: wrap; gap: 6px; }
-.rm-mode { flex: 1 0 calc((100% - (var(--cols, 3) - 1) * 6px) / var(--cols, 3)); max-width: none; }
 
 /* ── The standing-still screens in the approved look (stage 3): the page's gradient, cards as tiles, nothing under 15 ── */
 .screen:not(.ride) { background-image: var(--lk-page); background-color: var(--bg); background-attachment: fixed; color: var(--lk-num); }
@@ -1515,13 +1483,6 @@ html[data-theme='red'] .screen.ride.car .tile .tl, html[data-theme='red'] .scree
 [data-theme='red'] .sw2.on { background: #ff4a3d; } [data-theme='red'] .sw2::after { background: #ff4a3d; } [data-theme='red'] .sw2.on::after { background: #000; }
 .screen.still .st-row + .st-row, .screen.still .mn-row + .mn-row { margin-top: 0; }
 /* Sensors (board 189) and Add a device (board 190). */
-.sn-list { display: flex; flex-direction: column; gap: 10px; }
-.sn-card { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 74px; padding: 12px 16px 12px 20px; border: 0; border-radius: 20px; background: var(--lk-tile); box-shadow: var(--lk-sh), inset 6px 0 0 0 #2EE6A6; color: var(--lk-num); text-align: left; }
-.sn-card .grow { display: flex; flex-direction: column; flex: 1; min-width: 0; }
-.sn-card b { font-size: 20px; font-weight: 800; text-shadow: var(--lk-edge-cap); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sn-card small { font-size: 15px; font-weight: 600; color: var(--lk-unit); }
-.sn-read { font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 800; font-size: 42px; line-height: 1; text-shadow: var(--lk-edge-num); white-space: nowrap; }
-.sn-read small { font-family: 'Inter Variable', Inter, sans-serif; font-size: 15px; font-weight: 700; color: var(--lk-unit); }
 .sn-pair { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-radius: 20px; background: linear-gradient(160deg, #FFCB3D, #F5A000); color: #3a2400; }
 .sn-pair b { font-size: 18px; font-weight: 900; } .sn-pair span { font-size: 15px; font-weight: 700; }
 .add-dev { background: #19C6E8 !important; color: #06204a !important; font-weight: 900 !important; min-height: 64px; font-size: 20px !important; border-radius: 18px !important; }
@@ -1701,12 +1662,10 @@ html[data-theme] .tile.empty-place { background: rgba(0,0,0,.18) !important; box
 .screen:not(.ride) .row-title, .screen:not(.ride) .act-when b, .screen:not(.ride) .act-name { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.15; overflow-wrap: anywhere; }
 .screen:not(.ride) .chips { flex-wrap: wrap; overflow: visible; margin: 0; padding: 0; }
 /* Lights and Light sets (stage 4): the approved look, and nothing under 15 points. */
-.screen:not(.ride) .sets button { font-size: 16px; font-weight: 800; min-height: 64px; }
 .screen:not(.ride) .card.dev { background: var(--lk-tile); border: 0; border-radius: 20px; box-shadow: var(--lk-sh); }
 .screen:not(.ride) .card.dev .strong { font-size: 18px; font-weight: 800; }
 .screen:not(.ride) .card.dev .dev-line { font-size: 15px; color: var(--lk-unit); }
 .screen:not(.ride) .card.dev .dev-line .bat, .screen:not(.ride) .card.dev .dev-line span { font-size: 15px; }
-.screen:not(.ride) .modes button { font-size: 16px; font-weight: 800; min-height: 48px; }
 .ls-screen .card { background: var(--lk-tile); border: 0; border-radius: 20px; box-shadow: var(--lk-sh); padding: 8px 14px; gap: 0; }
 .ls-screen .set-head { min-height: 40px; }
 .ls-screen .set-name { font-size: 18px; font-weight: 800; }
@@ -1977,10 +1936,7 @@ button.wk-pic { border: 0; background: none; width: 100%; display: block; }
 .rm-bright2 input { flex: 1; min-width: 0; height: 44px; accent-color: #ffffff; }
 .rm-bright2.auto input { opacity: .45; }
 .rm-sun { width: 56px; height: 52px; flex: none; border: 0; border-radius: 14px; background: rgba(0,0,0,.32); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.22); display: grid; place-items: center; color: #fff; }
-.rm-bright-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 15px; font-weight: 600; color: #dfe7f7; }
 .rm-sheet.top .rm-btn.rm-auto { min-height: 40px; padding: 0 20px; font-size: 16px; border-radius: 14px; flex: none; }
-.rm-looks { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
-.rm-sheet.top .rm-looks .rm-btn { min-height: 48px; font-size: 15px; font-weight: 800; border-radius: 14px; padding: 0 2px; }
 .rm-sheet.top .rm-grid .rm-btn { min-height: 56px; font-size: 18px; border-radius: 16px; }
 .rm-sheet.top .rm-btn.wide { min-height: 50px; font-size: 17px; border-radius: 16px; }
 .rm-sheet.top .rm-btn.tall { min-height: 60px; }
@@ -2004,6 +1960,9 @@ html[data-theme='red'] .source-strip { background: #3a0000; color: #ff4a3d; box-
 .src-name b { font-size: 17px; font-weight: 700; }
 .src-state { flex: none; font-size: 15px; font-weight: 700; color: var(--lk-unit); white-space: nowrap; }
 .src-state.live { color: #2EE6A6; font-weight: 800; }
+/* On the Devices screen's lighter panel, the source choice's heading and "in use" in the panel's own ink. */
+.devs .tz-panel .src-cap, .devs .tz-panel .src-state.live { color: var(--tz-ink); }
+.devs .tz-panel .src-group { background: var(--tz-card2); box-shadow: none; }
 [data-theme='day'] .src-state.live { color: #0a7a4f; } [data-theme='red'] .src-state.live { color: #ff4a3d; }
 /* The devices a ride used (board 267). */
 .devs-used .du-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; min-height: 34px; padding: 4px 0; }
@@ -2082,7 +2041,6 @@ html[data-theme='red'] .pf-new .pf-copy { box-shadow: inset 0 0 0 2px #ff4a3d; }
 [data-theme='day'] .rm-btn.lap { background: linear-gradient(160deg, #19C6E8, #0b9cc0); color: #06204a; }
 [data-theme='day'] .rm-btn.pause { background: linear-gradient(160deg, #FFA14D, #F26A0C); color: #1a0c00; }
 [data-theme='day'] .rm-note, [data-theme='day'] .rm-bright-foot, [data-theme='day'] .rm-row small, [data-theme='day'] .rm-row i { color: #51607d; }
-[data-theme='day'] .rm-inuse { color: #8a5d00; }
 [data-theme='day'] .rm-bright input, [data-theme='day'] .rm-bright2 input { accent-color: #0a6aa3; }
 [data-theme='day'] .rm-sun .sun { --ink: #06122b; }
 [data-theme='black'] .rm-back { background: rgba(0,0,0,.7); }
@@ -2097,9 +2055,6 @@ html[data-theme='red'] .pf-new .pf-copy { box-shadow: inset 0 0 0 2px #ff4a3d; }
 [data-theme='black'] .rm-btn.pause { background: linear-gradient(160deg, #FFA14D, #F26A0C); color: #1a0c00; }
 [data-theme='black'] .rm-sheet, [data-theme='black'] .rm-btn, [data-theme='black'] .rm-row, [data-theme='black'] .rm-sun { color: #ffffff; }
 [data-theme='black'] .rm-sun .sun { --ink: #ffffff; }
-[data-theme='day'] .rm-mode.on { background: #FFE04D; color: #1a0c00; }
-[data-theme='black'] .rm-mode { background: #16171b; box-shadow: inset 0 0 0 1.5px #3a3f4a; }
-[data-theme='black'] .rm-mode.on { background: #FFE04D; color: #1a0c00; box-shadow: none; }
 [data-theme='black'] .rm-btn.on, [data-theme='black'] .rm-btn.pause { color: #1a0c00; } [data-theme='black'] .rm-btn.skip, [data-theme='black'] .rm-btn.lap { color: #06204a; }
 /* A route's page (7 Dec, approved board "Route page proposal"): one screen, no scrolling. The map takes what room is left. */
 .route-page { overflow: hidden; gap: 8px; }
@@ -2163,7 +2118,6 @@ html[data-theme='red'] .pf-new .pf-copy { box-shadow: inset 0 0 0 2px #ff4a3d; }
 html[data-theme] .screen.ride.car .tl-saver { color: #ffffff; }
 html[data-theme='red'] .screen.ride.car .tl-saver { color: #ff4a3d; }
 /* The battery saver's switch in the pull-down: its name at the left, the switch at the right, its line underneath. */
-.rm-sheet .rm-btn.rm-saver { flex-direction: row; justify-content: space-between; padding: 0 12px 0 18px; }
 .rm-sheet .rm-saver-note { margin-top: -2px; font-size: 14px; line-height: 1.3; }
 
 /* ── Squeezed fields (9 Dec, brief part 1) ──
@@ -2284,23 +2238,8 @@ html[data-theme='day'] body .screen.ride.m-clear { animation-name: clearsweep-da
 .nearby .ad-row { margin-bottom: 8px; }
 /* The camera (addendum of 14 Dec, parts 3 and 4): Recording in words and a red dot; Stop clip filled red with white
    writing (so the state is a word and a color); the settings sheet's switches and group headings. */
-.rm-inuse.rec { display: inline-flex; align-items: center; gap: 6px; color: #ffffff; }
-.rec-dot { display: inline-block; width: 12px; height: 12px; border-radius: 6px; background: #ff3b30; box-shadow: 0 0 0 2px rgba(255,255,255,.85); }
-.rm-sheet .rm-btn.cam-clip.stop { background: #c8102e; color: #ffffff; box-shadow: none; }
-[data-theme='day'] .rm-inuse.rec { color: #000814; }
 [data-theme='red'] .rm-inuse.rec { color: #ff4a3d; } [data-theme='red'] .rec-dot { background: #ff4a3d; box-shadow: none; }
-[data-theme='red'] .rm-sheet .rm-btn.cam-clip.stop { background: #ff4a3d; color: #000; }
-.cam-list .rm-btn.cam-switch { min-height: 58px; font-size: 18px; border-radius: 16px; flex-direction: row; justify-content: space-between; padding: 0 12px 0 18px; flex-shrink: 0; }
-.cam-list .rm-light, .cam-list .rm-cap { flex-shrink: 0; }
-.cam-list .rm-cap.cam-group { margin-top: 6px; }
-.cam-list .rm-modes .rm-mode { flex: 1 1 calc(100% / var(--cols, 3) - 6px); }
 /* A light's extra option on its card (addendum, part 6): the brake light. */
-.light-extra { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
-.light-extra .le-name { font-size: 13px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--mute); }
-.light-extra.big .le-name { font-size: 15px; color: inherit; }
-.le-choices { display: flex; gap: 6px; }
-.le-btn { flex: 1; min-height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); color: var(--ink); font-size: 13.5px; font-weight: 700; }
-.le-btn.on { background: var(--go); border-color: var(--go); color: var(--go-ink); }
 /* The smallest iPhones (addendum of 14 Dec, part 3): the swipe-down menu tightened so it fits without scrolling with
    a camera connected. */
 @media (max-height: 700px) {
@@ -2309,11 +2248,82 @@ html[data-theme='day'] body .screen.ride.m-clear { animation-name: clearsweep-da
   .rm-sheet.top .rm-btn.tall { min-height: 48px; }
   .rm-sheet.top .rm-btn.tall b { font-size: 17px; }
   .rm-sheet.top .rm-btn.wide { min-height: 42px; font-size: 16px; }
-  .rm-sheet.top .rm-looks .rm-btn { min-height: 42px; }
   .rm-sheet.top .rm-bright2 input { height: 34px; }
   .rm-sheet.top .rm-btn.rm-auto { min-height: 36px; }
-  .rm-sheet.top .rm-note { font-size: 13px; }
   .rm-sheet.top .rm-cap { font-size: 14px; }
 }
 /* Long choices on the camera sheet ("On radar activity") wrap onto two lines rather than being cut. */
-.cam-list .rm-modes .rm-mode { white-space: normal; line-height: 1.1; padding: 4px 6px; }
+
+/* ═══ The swipe-down menu's tabs and the one Devices screen (brief of 14 Dec, 10:50 pm; sheet AC, option A) ═══════════
+   One button height (48), buttons in a row of equal width; tabs are words, the chosen one joined to a lighter panel with
+   a mark on top; yellow only for "on or chosen", red fill only for "stop"; switches for on and off; rows that go
+   elsewhere are a plain line with an arrow. The sizes and colors are the mockup's (gen5.py, CSS5). */
+.tz { --tz-panel: rgba(255,255,255,.17); --tz-btn: rgba(0,0,0,.40); --tz-ink: #ffffff; --tz-dim: rgba(255,255,255,.72); --tz-rule: rgba(255,255,255,.18); --tz-hr: rgba(255,255,255,.22); --tz-sub: #dfe7f7; --tz-card: rgba(0,0,0,.22); --tz-card2: rgba(0,0,0,.36); --tz-mark: #ffffff; --tz-on: #FFE04D; --tz-on-ink: #1a0c00; --tz-on-edge: none; --tz-stop: #D7263D; --tz-stop-ink: #ffffff; --tz-btn-edge: none; }
+[data-theme='day'] .tz { --tz-panel: #ffffff; --tz-btn: #e3e9f3; --tz-ink: #06122b; --tz-dim: #3d4a66; --tz-rule: #c9d3e3; --tz-hr: #b9c4d6; --tz-sub: #3d4a66; --tz-card: #eef2f8; --tz-card2: #eef2f8; --tz-mark: #06122b; --tz-btn-edge: inset 0 0 0 1.5px #c3cddd; --tz-on-edge: inset 0 0 0 1.5px #c9a400; --tz-stop: #c8102e; }
+[data-theme='black'] .tz { --tz-panel: #24262c; --tz-btn: #0b0c0f; --tz-dim: #c3c8d2; --tz-rule: #4a505c; --tz-hr: #4a505c; --tz-sub: #d0d6e2; --tz-card: #16171b; --tz-card2: #16171b; --tz-btn-edge: inset 0 0 0 1.5px #3a3f4a; }
+[data-theme='red'] .tz { --tz-panel: #250605; --tz-btn: #000000; --tz-ink: #ff4a3d; --tz-dim: #d93a2e; --tz-rule: #5a100b; --tz-hr: #5a100b; --tz-sub: #ff4a3d; --tz-card: #120202; --tz-card2: #120202; --tz-mark: #ff4a3d; --tz-on: #ff4a3d; --tz-on-ink: #000000; --tz-stop: #ff4a3d; --tz-stop-ink: #000000; --tz-btn-edge: inset 0 0 0 1.5px #5a100b; }
+[data-theme='day'] .rm-sheet.tz { background: #e6ecf5; }
+.rm-sheet.tz { gap: 8px; }
+.tz-hr { flex-shrink: 0; height: 1.5px; margin: 4px 2px 0; border-radius: 1px; background: var(--tz-hr); }
+.tz-g { display: grid; gap: 6px; }
+.tz-g.g1 { grid-template-columns: 1fr; } .tz-g.g2 { grid-template-columns: 1fr 1fr; } .tz-g.g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .tz-g.g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } .tz-g.g5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.tz-b { height: 48px; min-width: 0; border: 0; border-radius: 14px; background: var(--tz-btn); color: var(--tz-ink); box-shadow: var(--tz-btn-edge); font-family: 'Inter Variable', Inter, sans-serif; font-size: 16px; font-weight: 800; display: flex; align-items: center; justify-content: center; padding: 0 2px; white-space: nowrap; box-sizing: border-box; touch-action: manipulation; }
+.tz-g.g4 .tz-b, .tz-g.g5 .tz-b { font-size: 14.5px; }
+.tz-b.on { background: var(--tz-on); color: var(--tz-on-ink); box-shadow: var(--tz-on-edge); }
+.tz-b.stop { background: var(--tz-stop); color: var(--tz-stop-ink); box-shadow: none; }
+.tz-b.st { justify-content: space-between; gap: 4px; padding: 0 6px 0 12px; }
+.tz-b.st .sw2 { width: 40px; height: 24px; border-radius: 12px; }
+.tz-b.st .sw2::after { left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 9px; }
+.tz-b.st .sw2.on::after { left: 19px; }
+/* The narrowest iPhones: a switch's name a little smaller and the panel's edge a little less, so "Battery saver" fits
+   beside its switch whole. */
+@media (max-width: 380px) { .tz-g.g2 .tz-b.st { font-size: 15px; } .tz-panel { padding: 10px 8px; } }
+.tz-b.tz-auto { height: 52px; flex: none; padding: 0 14px; font-size: 15px; }
+.tz-lk { flex-shrink: 0; width: 100%; height: 40px; margin-top: 2px; border: 0; border-top: 1.5px solid var(--tz-rule); background: none; color: var(--tz-ink); display: flex; align-items: center; justify-content: space-between; padding: 0 6px 0 4px; font-family: 'Inter Variable', Inter, sans-serif; font-size: 16px; font-weight: 800; }
+.tz-lk i { font-style: normal; font-size: 22px; line-height: 1; }
+.tz-cap { flex-shrink: 0; display: flex; justify-content: space-between; align-items: center; margin: 2px 0 -2px; color: var(--tz-ink); font-size: 13px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.tz-cap-r { display: inline-flex; align-items: center; gap: 6px; }
+.tz-tb { display: flex; flex-direction: column; min-height: 0; }
+.tz-tabs { flex-shrink: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.tz-tabs button { height: 46px; border: 0; background: none; color: var(--tz-dim); font-family: 'Inter Variable', Inter, sans-serif; font-size: 18px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap; }
+.tz-tabs button.cur { background: var(--tz-panel); color: var(--tz-ink); border-radius: 14px 14px 0 0; box-shadow: inset 0 3px 0 var(--tz-mark); }
+.tz-panel { display: flex; flex-direction: column; gap: 7px; padding: 10px; border-radius: 16px; background: var(--tz-panel); color: var(--tz-ink); }
+.tz-panel.pf { border-top-left-radius: 0; } .tz-panel.pl { border-top-right-radius: 0; }
+.tz-tb.scroll { flex: 1; }
+.tz-tb.scroll .tz-panel { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+.tz-bare { display: flex; flex-direction: column; gap: 7px; }
+.tz-dot { display: inline-block; flex-shrink: 0; width: 10px; height: 10px; border-radius: 50%; background: #FF3B4E; box-shadow: 0 0 0 2px rgba(255,255,255,.85); }
+[data-theme='day'] .tz-dot { background: #d7263d; box-shadow: 0 0 0 2px #ffffff, 0 0 0 3px #06122b; }
+[data-theme='red'] .tz-dot { background: #ff4a3d; box-shadow: 0 0 0 2px #000000, 0 0 0 3.5px #ff4a3d; }
+/* A switch that is on is yellow, everywhere in Cockpit (Red night keeps red). */
+.sw2.on { background: #FFE04D; }
+[data-theme='day'] .sw2.on { box-shadow: inset 0 0 0 1.5px #c9a400; }
+[data-theme='red'] .sw2.on { background: #ff4a3d; box-shadow: none; }
+/* The Devices screen: the menu's own ground, its title and tabs fixed, the panel scrolling when it must. */
+.rm-page.devs { background: linear-gradient(170deg, #1d3f86, #0f2452); color: #ffffff; gap: 10px; }
+[data-theme='day'] .rm-page.devs { background: #e6ecf5; color: #06122b; }
+[data-theme='black'] .rm-page.devs { background: #000000; }
+[data-theme='red'] .rm-page.devs { background: #000000; color: #ff4a3d; }
+.tz-card { flex-shrink: 0; display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 14px; background: var(--tz-card); color: var(--tz-ink); }
+.tz-card.sensor { flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 14px; border: 0; background: var(--tz-card2); text-align: left; font-family: inherit; }
+.tz-card.lost { flex-direction: row; align-items: center; padding: 9px 10px 9px 14px; }
+.tz-card .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.tz-card .grow b { font-size: 18px; font-weight: 800; }
+.tz-card .grow small { font-size: 14px; font-weight: 600; color: var(--tz-sub); }
+.tz-read { flex-shrink: 0; display: inline-flex; align-items: baseline; gap: 3px; font-family: 'Barlow Semi Condensed', sans-serif; font-size: 30px; font-weight: 700; white-space: nowrap; }
+.tz-read small { font-family: 'Inter Variable', Inter, sans-serif; font-size: 14px; font-weight: 700; }
+.tz-read.word { align-items: center; gap: 7px; font-size: 27px; }
+.tz-name { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 2px; border: 0; background: none; color: inherit; font-family: inherit; text-align: left; }
+.tz-name b { font-size: 18px; font-weight: 800; }
+.tz-name span { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: var(--tz-sub); }
+.tz-name i { font-style: normal; font-size: 22px; line-height: 1; color: var(--tz-ink); }
+.tz-b.tz-small { padding: 0 16px; flex: none; }
+.tz-sub { margin: 0; font-size: 15px; font-weight: 600; color: var(--tz-sub); }
+.devs .tz-panel .nearby, .devs .tz-panel .src-choice, .devs .tz-panel .note, .devs .tz-panel .sn-pair { flex-shrink: 0; }
+/* Add a device: the list scrolls when there are more units than fit; the title and the links below stay put. */
+.ad-scroll { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
+.ad-scroll .ad-list { flex-shrink: 0; }
+.devs .tz-panel .mute, .devs .tz-panel .src-state:not(.live), .devs .tz-panel .src-choice > p { color: var(--tz-sub); }
+/* A unit's own page, opened from Devices: the choice in use is yellow, as everywhere on Devices (Red night keeps red). */
+.dev-page .seg button.on { background: #FFE04D; color: #1a0c00; }
+[data-theme='red'] .dev-page .seg button.on { background: #ff4a3d; color: #000; }

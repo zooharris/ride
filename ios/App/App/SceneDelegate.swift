@@ -563,6 +563,12 @@ final class RideBluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDeleg
         peripheral.discoverServices(nil)
     }
 
+    /// The name a connected device gives for itself, which may be fuller than the one it announced (14 Dec, late night).
+    func peripheralDidUpdateName(_ peripheral: CBPeripheral) {
+        guard let n = peripheral.name, !n.isEmpty else { return }
+        queue.put(["t": RideQueue.nowMs(), "k": "name", "id": peripheral.identifier.uuidString, "name": n])
+    }
+
     func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
         if let e = error { fault(peripheral, nil, "link", e) }
         again(peripheral)

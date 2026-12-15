@@ -2,7 +2,7 @@
  * The ride screen's controls after the 5 Dec brief (sections 3 to 5):
  *  - Lap and Pause beside the page dots, each acting only on a clean tap; End needs a still hold of 1.5 seconds;
  *  - the strips under the top line: a car behind (the countdown and fuse), paused, a lap marked (with Undo);
- *  - swipe down: brightness, the light sets, Each light, Sound and Lock (board 244), and Each light itself (board 245);
+ *  - swipe down: brightness, then the tabs Screen, Lights and Camera (brief of 14 Dec, 10:50 pm; sheet AC, option A);
  *  - swipe up: during a workout Easier, Skip step and Harder; End ride and More (boards 255 and 258); More (board 188).
  */
 import type { ComponentChildren } from 'preact';
@@ -11,16 +11,18 @@ import { clockText } from '../engine/fields';
 import { avgPower } from '../engine/recorder';
 import { countdown, fuseShare } from '../engine/radarMoments';
 import { THRESHOLDS } from '../engine/thresholds';
-import { PRACTICE_LIGHT_NAMES, hub, isNative } from '../hub';
+import { PRACTICE_LIGHT_NAMES, hub } from '../hub';
 import { suggestMode, type Theme } from '../settings';
 import { BRIGHT } from './layout';
 import { LIGHT_BASICS, offLast, type LightMode } from '../sources/radar';
+import { Btn, Cap, Go, RecDot, Row, Switch, Tabs } from './Panel';
+import { DEVICES_WAYS_IN, MENU_OPENS_ON, MENU_TAB_NAMES, choiceWord, menuTabs, tabShown, type DeviceTab, type MenuTab } from './devicesLogic';
 
 /** A button that acts only on a clean tap: a finger that moves more than a few points is a swipe, never a press. */
-export function TapButton({ cls, label, onTap, children, checked }: { cls: string; label?: string; onTap: () => void; children: ComponentChildren; /** Given, the button is a switch, on or off. */ checked?: boolean }) {
+export function TapButton({ cls, label, onTap, children, checked, role, selected, pressed }: { cls: string; label?: string; onTap: () => void; children: ComponentChildren; /** Given, the button is a switch, on or off. */ checked?: boolean; role?: 'tab'; /** A tab: whether it is the one shown. */ selected?: boolean; /** A choice: whether it is the one on. */ pressed?: boolean }) {
   const from = useRef<[number, number] | undefined>();
   return (
-    <button class={cls} aria-label={label} role={checked != null ? 'switch' : undefined} aria-checked={checked}
+    <button class={cls} aria-label={label} role={checked != null ? 'switch' : role} aria-checked={checked} aria-selected={selected} aria-pressed={pressed}
       onPointerDown={(e) => { from.current = [e.clientX, e.clientY]; }}
       onPointerMove={(e) => { const f = from.current; if (f && Math.hypot(e.clientX - f[0], e.clientY - f[1]) > THRESHOLDS.swipeNotPressPx) from.current = undefined; }}
       onPointerUp={() => { if (from.current) onTap(); from.current = undefined; }}
@@ -91,8 +93,8 @@ export function LapStrip() {
 
 // ── swipe down: the phone and the bike ─────────────────────────────────────
 
-/** Every light connected now (a radar's tail light among them, when it is on Full), and a practice ride's pretend ones. */
-const connectedLights = (): Array<{ id: string; title: string }> => [
+/** Every light connected now (a radar's tail light among them), and a practice ride's pretend ones. */
+export const connectedLights = (): Array<{ id: string; title: string }> => [
   ...hub.sensors().filter((s) => s.connected && hub.lights.has(s.id)),
   ...[...hub.lights.keys()].filter((id) => id.startsWith('practice-') && !hub.sensors().some((s) => s.id === id)).map((id) => ({ id, title: PRACTICE_LIGHT_NAMES[id] ?? 'Pretend light' })),
 ];
@@ -104,147 +106,95 @@ function allOff(): void {
   for (const s of connectedLights()) { const off = modesOf(s.id).find((m) => /^off$/i.test(m.name)) ?? { mode: suggestMode('off', modesOf(s.id)) ?? 0 }; hub.setLight(s.id, off.mode); }
 }
 
-/** Board 244, and board 265 (6 Dec): the one pull-down, on the ride pages and on Home and Menu. Brightness
- *  (a slider, with a sun at each end that moves it one step; Auto hands it to iOS), the look, the lights, Sound, and
- *  Lock on a ride page or Help elsewhere. */
-export function TopMenu({ close, eachLight, lock, help, camera }: { close: () => void; eachLight: () => void; lock?: () => void; help?: () => void; /** Opens the camera settings sheet. */ camera?: () => void }) {
+/**
+ * The swipe-down menu (brief of 14 Dec, 10:50 pm; sheet AC, option A), on the ride pages and on Home and Menu.
+ * Brightness always at the top (dimmer, the slider, brighter, Auto); a faint line; then the tabs Screen, Lights and
+ * Camera, a tab only when there is something to control. It opens on Screen every time. With no light and no camera
+ * there is no tab strip, and the Screen controls sit directly under the line.
+ */
+export function TopMenu({ close, devices, lock, help }: { close: () => void; /** Opens the Devices screen on a tab. */ devices: (tab: DeviceTab) => void; lock?: () => void; help?: () => void }) {
   // Drawn afresh whenever the settings change, wherever it is opened (Home has no ride screen redrawing it).
   const [, redraw] = useState(0);
   useEffect(() => hub.subscribe(() => redraw((n) => n + 1)), []);
-  const s = hub.settings, lights = connectedLights();
-  const offSet = s.lightSets.find((x) => x.icon === 'off');
-  const sets = s.lightSets.filter((x) => x !== offSet).slice(0, 3);
-  const inUse = s.lightSet ? s.lightSets.find((x) => x.id === s.lightSet) : undefined;
+  const [want, setWant] = useState<MenuTab>(MENU_OPENS_ON);
+  const s = hub.settings, lights = connectedLights(), cam = hub.camera()?.camera;
+  const tabs = menuTabs({ lights: lights.length, camera: !!cam });
+  const tab = tabShown(tabs, want, MENU_OPENS_ON);
   const auto = s.brightness == null, level = s.brightness ?? BRIGHT.start;
   const step = (by: number) => hub.update({ brightness: Math.round(Math.min(BRIGHT.max, Math.max(BRIGHT.min, level + by)) * 100) / 100 });
   const looks: Array<[Theme | 'auto', string]> = [['auto', 'Auto'], ['night', 'Night'], ['day', 'Day'], ['black', 'Black'], ['red', 'Red']];
   const lookOn = (t: Theme | 'auto') => (t === 'auto' ? !!s.autoLook : !s.autoLook && s.theme === t);
+  const screen = (
+    <>
+      <Cap text="Look" />
+      <Row n={5}>{looks.map(([k, name]) => <Btn on={lookOn(k)} onTap={() => hub.chooseLook(k)}>{name}</Btn>)}</Row>
+      <Row n={2}>
+        <Switch name="Sound" on={!s.soundOff} flip={() => hub.update({ soundOff: !s.soundOff })} />
+        {/* The battery saver, the rider's own switch (brief of 9 Dec); what it does is told in Help. */}
+        <Switch name="Battery saver" on={s.saver === 'on'} flip={() => hub.setSaver(s.saver !== 'on')} />
+      </Row>
+      <Row n={1}>{lock ? <Btn onTap={() => { close(); lock(); }}>Lock screen</Btn> : <Btn onTap={() => { close(); help?.(); }}>Help</Btn>}</Row>
+    </>
+  );
+  const body = tab === 'lights' ? <LightsTab close={close} devices={devices} /> : tab === 'camera' ? <CameraTab close={close} devices={devices} /> : screen;
   return (
     <div class="rm-back top" onClick={close}>
-      <div class="rm-sheet top" onClick={(e) => e.stopPropagation()}>
-        <div class="rm-cap"><span>Brightness</span><span class="rm-inuse">{auto ? 'Auto' : `${Math.round(level * 100)}%`}</span></div>
+      <div class="rm-sheet top tz" onClick={(e) => e.stopPropagation()}>
         <div class={`rm-bright2${auto ? ' auto' : ''}`}>
           <TapButton cls="rm-sun" onTap={() => step(-BRIGHT.step)}><span class="sun small" aria-hidden="true" /><span class="sr-only">Dimmer</span></TapButton>
           <input type="range" min={BRIGHT.min} max={BRIGHT.max} step="0.01" aria-label="Screen brightness" value={level} onInput={(e) => hub.update({ brightness: Number((e.target as HTMLInputElement).value) })} />
           <TapButton cls="rm-sun" onTap={() => step(BRIGHT.step)}><span class="sun" aria-hidden="true" /><span class="sr-only">Brighter</span></TapButton>
+          <TapButton cls={`tz-b tz-auto${auto ? ' on' : ''}`} pressed={auto} onTap={() => hub.update({ brightness: undefined })}>Auto</TapButton>
         </div>
-        <div class="rm-bright-foot"><span>Drag, or tap a sun for one step.</span><TapButton cls={`rm-btn rm-auto${auto ? ' on' : ''}`} onTap={() => hub.update({ brightness: undefined })}>Auto</TapButton></div>
-        {!isNative ? <p class="rm-note">Brightness changes the iPhone's screen; a browser cannot show it.</p> : null}
-        <div class="rm-cap"><span>Look</span></div>
-        <div class="rm-looks">{looks.map(([k, name]) => <TapButton cls={`rm-btn${lookOn(k) ? ' on' : ''}`} onTap={() => hub.chooseLook(k)}>{name}</TapButton>)}</div>
-        {lights.length ? (
-          <>
-            <div class="rm-cap"><span>Lights · {lights.length} connected</span>{inUse ? <span class="rm-inuse">{inUse.name}</span> : null}</div>
-            <div class={`rm-grid n${sets.length + 1 === 3 ? 3 : sets.length + 1 === 1 ? 1 : 2}`}>
-              <TapButton cls={`rm-btn${inUse && inUse === offSet ? ' on' : ''}`} onTap={allOff}>All off</TapButton>
-              {sets.map((x) => <TapButton cls={`rm-btn${inUse?.id === x.id ? ' on' : ''}`} onTap={() => hub.useLightSet(x.id)}>{x.name}</TapButton>)}
-            </div>
-            <TapButton cls="rm-btn wide" onTap={eachLight}>Each light ›</TapButton>
-          </>
-        ) : null}
-        <CameraSection settings={camera} />
-        <div class="rm-grid">
-          <TapButton cls={`rm-btn tall${s.soundOff ? '' : ' lit'}`} onTap={() => hub.update({ soundOff: !s.soundOff })}><b>Sound</b><small>{s.soundOff ? 'off' : 'on'}</small></TapButton>
-          {lock ? <TapButton cls="rm-btn tall" onTap={() => { close(); lock(); }}><b>Lock</b><small>screen</small></TapButton>
-            : <TapButton cls="rm-btn tall" onTap={() => { close(); help?.(); }}><b>Help</b><small>gestures</small></TapButton>}
-        </div>
-        {/* The battery saver, the rider's own switch (brief of 9 Dec), so it can be changed mid-ride. */}
-        <TapButton cls="rm-btn wide rm-saver" checked={s.saver === 'on'} onTap={() => hub.setSaver(s.saver !== 'on')}><span>Battery saver</span><i class={`sw2${s.saver === 'on' ? ' on' : ''}`} aria-hidden="true" /></TapButton>
-        <p class="rm-note rm-saver-note">{SAVER_LINE}</p>
+        <div class="tz-hr" aria-hidden="true" />
+        {tabs.length
+          ? <Tabs tabs={tabs} names={MENU_TAB_NAMES} on={tab} pick={setWant} mark={{ camera: cam?.recording ? <RecDot /> : null }}>{body}</Tabs>
+          : <div class="tz-bare">{screen}</div>}
         <button class="rm-grab" aria-label="Close" onClick={close}><i /></button>
       </div>
     </div>
   );
 }
 
-/** The swipe-down menu's camera section (addendum of 14 Dec, part 3, sketch A): only when a camera is connected, after
- *  the lights. The header says "Recording" while the camera reports it is, otherwise its recording mode; Record clip
- *  (Stop clip, filled red, while a clip is being kept) and Photo; and the camera's settings one tap further. */
-function CameraSection({ settings }: { settings?: () => void }) {
-  const u = hub.camera(), c = u?.camera;
-  if (!c) return null;
-  const clip = !!c.state.clip;
-  const state = c.recording ? 'Recording' : c.choice('mode')?.name;
+/** The battery saver's one plain line, in Settings and in Help. */
+export const SAVER_LINE = 'Dims the screen when you are not touching it, and redraws the map less often.';
+
+/** The menu's Lights tab: the rider's light sets, three to a row ("All off" first, the set in use yellow), then Each light. */
+function LightsTab({ close, devices }: { close: () => void; devices: (tab: DeviceTab) => void }) {
+  const s = hub.settings, offSet = s.lightSets.find((x) => x.icon === 'off');
+  const sets = s.lightSets.filter((x) => x !== offSet);
+  const inUse = s.lightSet ? s.lightSets.find((x) => x.id === s.lightSet) : undefined;
   return (
     <>
-      <div class="rm-cap"><span>Camera</span>{state ? <span class={`rm-inuse${c.recording ? ' rec' : ''}`}>{c.recording ? <i class="rec-dot" aria-hidden="true" /> : null}{state}</span> : null}</div>
-      <div class="rm-grid rm-cam">
-        {c.offers('clip') ? <TapButton cls={`rm-btn cam-clip${clip ? ' stop' : ''}`} onTap={() => hub.cameraClip()}>{clip ? 'Stop clip' : 'Record clip'}</TapButton> : null}
-        {c.offers('photo') ? <TapButton cls="rm-btn" onTap={() => hub.cameraPhoto()}>{c.state.photo ? 'Taking photo' : 'Photo'}</TapButton> : null}
-      </div>
-      {settings && c.shown().length ? <TapButton cls="rm-btn wide" onTap={settings}>Camera settings ›</TapButton> : null}
+      <Cap text="Light sets" />
+      <Row n={3} cols={3}>
+        <Btn on={!!inUse && inUse === offSet} onTap={allOff}>All off</Btn>
+        {sets.map((x) => <Btn on={inUse?.id === x.id} onTap={() => hub.useLightSet(x.id)}>{x.name}</Btn>)}
+      </Row>
+      <Go name="Each light" onTap={() => { close(); devices(DEVICES_WAYS_IN.eachLight); }} />
     </>
   );
 }
 
-/** Camera settings (addendum, part 4, sketch B): built like Each light, a list that may scroll. Only what the connected
- *  camera has; each shows the value the camera reports. On and off are switches; choices among several are buttons. */
-export function CameraSettings({ back }: { back: () => void }) {
-  const [, redraw] = useState(0);
-  useEffect(() => hub.subscribe(() => redraw((n) => n + 1)), []);
+/** The menu's Camera tab: Record clip (Stop clip, red, while a clip is kept) and Photo; the recording mode, when the
+ *  camera offers one, with "Recording" at the right of the first caption while the camera reports it is recording; then
+ *  All camera settings. */
+function CameraTab({ close, devices }: { close: () => void; devices: (tab: DeviceTab) => void }) {
   const c = hub.camera()?.camera;
-  const list = c?.shown() ?? [];
-  let group: string | undefined;
+  if (!c) return null;
+  const clip = !!c.state.clip, mode = c.shown().find((x) => x.key === 'mode');
+  const buttons = [
+    c.offers('clip') ? <Btn stop={clip} onTap={() => hub.cameraClip()}>{clip ? 'Stop clip' : 'Record clip'}</Btn> : null,
+    c.offers('photo') ? <Btn onTap={() => hub.cameraPhoto()}>{c.state.photo ? 'Taking photo' : 'Photo'}</Btn> : null,
+  ].filter(Boolean);
+  const word = c.recording ? <><RecDot />Recording</> : undefined;
   return (
-    <div class="rm-page">
-      <div class="rm-head"><button class="rm-back-btn" aria-label="Back" onClick={back}><svg width="34" height="44" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2.8" fill="none" stroke-linecap="round" stroke-linejoin="round" /></svg></button><b>Camera settings</b></div>
-      <div class="rm-list cam-list">
-        {c ? list.map((st) => {
-          const head = st.group && st.group !== group ? <div class="rm-cap cam-group"><span>{st.group}</span></div> : null;
-          group = st.group;
-          if (st.kind === 'switch') {
-            const on = c.isOn(st.key);
-            return <>{head}<TapButton cls="rm-btn wide rm-saver cam-switch" checked={!!on} onTap={() => hub.cameraSet(st.key, on ? st.off! : st.on!)}><span>{st.name}</span><i class={`sw2${on ? ' on' : ''}`} aria-hidden="true" /></TapButton></>;
-          }
-          const now = c.state.values[st.key];
-          return (
-            <>{head}<div class="rm-light">
-              <b>{st.name}</b>
-              <div class="rm-modes" style={{ '--cols': st.choices.length === 4 ? 2 : Math.min(3, st.choices.length) }}>{st.choices.map((ch) => <TapButton cls={`rm-mode${now === ch.value ? ' on' : ''}`} onTap={() => hub.cameraSet(st.key, ch.value)}>{ch.name}</TapButton>)}</div>
-            </div></>
-          );
-        }) : <p class="rm-note">No camera is connected.</p>}
-      </div>
-    </div>
-  );
-}
-
-/** A light's extra options on its card (addendum, part 6): the brake light, and any other option a light offers. */
-export function LightExtras({ id, big }: { id: string; big?: boolean }) {
-  const brake = hub.brakes.get(id);
-  if (!brake) return null;
-  const choices: Array<['solid' | 'flashing' | 'off', string]> = [['solid', 'Solid'], ['flashing', 'Flashing'], ['off', 'Off']];
-  return (
-    <div class={`light-extra${big ? ' big' : ''}`}>
-      <span class="le-name">Brake light</span>
-      <div class="le-choices">{choices.map(([v, name]) => <TapButton cls={`${big ? 'rm-mode' : 'le-btn'}${brake === v ? ' on' : ''}`} onTap={() => hub.setBrake(id, v)}>{name}</TapButton>)}</div>
-    </div>
-  );
-}
-
-/** The battery saver's one plain line, the same in Settings and the pull-down. */
-export const SAVER_LINE = 'Dims the screen when you are not touching it, and redraws the map less often.';
-
-/** Mode buttons to a row: at most three, in even rows (four make two by two; five, three and two; six, three by two). */
-const modeCols = (n: number) => (n <= 3 ? n : n === 4 ? 2 : 3);
-/** Board 245: every connected light, each of its modes a button of its own. A list, so it may scroll. */
-export function EachLight({ back, editSets }: { back: () => void; editSets: () => void }) {
-  const lights = connectedLights();
-  return (
-    <div class="rm-page">
-      <div class="rm-head"><button class="rm-back-btn" aria-label="Back" onClick={back}><svg width="34" height="44" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2.8" fill="none" stroke-linecap="round" stroke-linejoin="round" /></svg></button><b>Lights</b></div>
-      <div class="rm-list">
-        {lights.map((l) => { const now = hub.lights.get(l.id)?.mode; return (
-          <div class="rm-light">
-            <b>{l.title}</b>
-            <div class="rm-modes" style={{ '--cols': modeCols(modesOf(l.id).length) }}>{modesOf(l.id).map((m) => <TapButton cls={`rm-mode${now === m.mode ? ' on' : ''}`} onTap={() => hub.setLight(l.id, m.mode)}>{m.name}</TapButton>)}</div>
-            <LightExtras id={l.id} big />
-          </div>
-        ); })}
-        {lights.length ? null : <p class="rm-note">No lights are connected.</p>}
-      </div>
-      <TapButton cls="rm-btn wide outline" onTap={editSets}>Edit light sets</TapButton>
-    </div>
+    <>
+      {buttons.length ? <Row n={buttons.length}>{buttons}</Row> : null}
+      {mode ? <><Cap text={mode.short ?? mode.name} right={word} /><Row n={mode.choices.length}>{mode.choices.map((ch) => <Btn on={c.state.values.mode === ch.value} onTap={() => hub.cameraSet('mode', ch.value)}>{choiceWord(ch)}</Btn>)}</Row></>
+        : word ? <Cap text="Camera" right={word} /> : null}
+      {c.shown().length ? <Go name="All camera settings" onTap={() => { close(); devices(DEVICES_WAYS_IN.cameraSettings); }} /> : null}
+    </>
   );
 }
 

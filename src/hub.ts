@@ -9,6 +9,7 @@ import { SensorDecoder } from './sources/decode';
 import { fromBase64, isNative, native, toBase64, type FoundSensor, type NativeEvent } from './sources/native';
 import { BATTERY, CONTROL_IO, GarminUnit, type BrakePattern, type Port } from './sources/garmin';
 import { nextRecordingMode, phoneFormats } from './sources/camera';
+import { fullerName } from './ui/devicesLogic';
 import { PretendUnit } from './sources/pretendGarmin';
 import type { Timers } from './sources/mlr';
 import { LIGHT_MODE, LIGHT_SERVICE, RADAR_FULL, RADAR_SETTING, RADAR_STREAM, RadarDecoder, RadarFull, TAIL_MODES, VUE_MODES, isLightList, lightMode, sortModes, type LightMode, type Vehicle } from './sources/radar';
@@ -783,6 +784,9 @@ export class Hub {
         this.units.get(e.id)?.stop(); this.units.delete(e.id); this.lightTrouble.delete(e.id); this.cameras.delete(e.id);
       }
       if (e.on && e.name) this.rename(e.id, e.name);
+    } else if (e.k === 'name') {
+      this.rename(e.id, e.name);
+      this.tell();
     } else if (e.k === 'loc') {
       this.rec.fix(e.t, e);
     } else if (e.k === 'baro') {
@@ -1294,6 +1298,7 @@ export class Hub {
       camera: () => { this.cameraRadar(); this.tell(); },
       brake: (p) => { this.brakes.set(id, p); this.tell(); },
       pairAgain: () => { if (!this.needsPairing.has(id)) { this.needsPairing.add(id); this.tell(); } },
+      named: (name) => { this.rename(id, name); this.tell(); },
     });
     this.units.set(id, unit);
     if (unit.camera) { this.cameras.set(id, unit); void unit.camera.pushFormats(phoneFormats(this.settings.units === 'imperial')); }
@@ -1404,7 +1409,7 @@ export class Hub {
   private practiceSensors(): SensorState[] {
     if (!this.practice) return [];
     const l = this.live;
-    const lights = PRACTICE_LIGHTS.filter(([id]) => id !== 'practice-radar').map(([id]) => ({ id, name: PRACTICE_LIGHT_NAMES[id], title: PRACTICE_LIGHT_NAMES[id], connected: true, kinds: ['light'], battery: 64 }));
+    const lights = PRACTICE_LIGHTS.filter(([id]) => id !== 'practice-radar').map(([id]) => ({ id, name: PRACTICE_LIGHT_NAMES[id], title: PRACTICE_LIGHT_NAMES[id], connected: true, kinds: this.cameras.has(id) ? ['light', 'camera'] : ['light'], battery: 64 }));
     return [
       { id: 'practice-power', name: 'Pretend power meter', title: 'Pretend power meter', connected: true, kinds: ['power', 'cadence'], battery: 82, power: l.power, cad: l.cad },
       { id: 'practice-hr', name: 'Pretend heart strap', title: 'Pretend heart strap', connected: this.practiceQuiet !== 'practice-hr', kinds: ['hr'], battery: 90, hr: l.hr },
@@ -1418,13 +1423,15 @@ export class Hub {
   private realSensors(): SensorState[] {
     return this.settings.sensors.map((s) => {
       const d = this.decoders.get(s.id);
-      const now = [...new Set<string>([...(d ? d.kinds : []), ...(this.offers.get(s.id) ?? []).filter((k) => k === 'radar' || k === 'di2'), ...(this.lights.has(s.id) ? ['light'] : []), ...(this.di2s.has(s.id) || (s.kinds ?? []).includes('di2') ? ['di2'] : [])])];
+      const now = [...new Set<string>([...(d ? d.kinds : []), ...(this.offers.get(s.id) ?? []).filter((k) => k === 'radar' || k === 'di2'), ...(this.lights.has(s.id) ? ['light'] : []), ...(this.cameras.has(s.id) ? ['camera'] : []), ...(this.di2s.has(s.id) || (s.kinds ?? []).includes('di2') ? ['di2'] : [])])];
       return { id: s.id, name: s.name, title: s.label || s.name || 'Device', place: s.place, connected: this.linked.has(s.id), kinds: now.length ? now : s.kinds ?? [], battery: this.batteries.get(s.id), ...(this.linked.has(s.id) ? d?.last : {}) };
     });
   }
+  /** A device's name as it reports it once connected: taken when nothing is known, or when it is the name known made
+   *  whole (an announcement cut short, brief of 14 Dec, 10:50 pm, part 4), and remembered. The rider's own name stays. */
   private rename(id: string, name: string): void {
-    const known = this.settings.sensors.find((s) => s.id === id);
-    if (known && !known.name && name) this.update({ sensors: this.settings.sensors.map((s) => (s.id === id ? { ...s, name } : s)) });
+    const known = this.settings.sensors.find((s) => s.id === id), better = known ? fullerName(known.name, name) : undefined;
+    if (better) this.update({ sensors: this.settings.sensors.map((s) => (s.id === id ? { ...s, name: better } : s)) });
   }
   /** Add a device's search: on while that screen is open; everything named, or only what Cockpit can use. */
   async scan(on: boolean, all = false): Promise<void> {

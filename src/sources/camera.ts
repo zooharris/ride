@@ -18,7 +18,7 @@ export const cameraChar = (c: string): string | undefined => {
 };
 export const CAM = (short: string) => `abd2${short.toLowerCase()}-81b1-4429-bc15-eb4869827151`;
 
-export interface CameraChoice { value: number; name: string }
+export interface CameraChoice { value: number; name: string; /** The short word on a button, where the name is long (14 Dec, late night). */ short?: string }
 /** A setting: a choice among several (buttons), or a switch (on and off values). `c` is the camera's place for it;
  *  `control` marks one set through the unit's control point instead (its command byte). */
 export interface CameraSetting {
@@ -29,17 +29,19 @@ export interface CameraSetting {
   on?: number; off?: number;
   /** The heading it is listed under on the settings sheet. */
   group?: string;
+  /** The short word on a switch, or the caption over a row of choices, on the Devices screen's Camera tab. */
+  short?: string;
   /** Set by Cockpit from its own settings; never on a screen. */
   pushed?: boolean;
 }
-const sw = (key: string, name: string, c: string, group?: string): CameraSetting => ({ key, name, kind: 'switch', c, on: 1, off: 0, choices: [{ value: 1, name: 'On' }, { value: 0, name: 'Off' }], group });
+const sw = (key: string, name: string, c: string, group?: string, short?: string): CameraSetting => ({ key, name, kind: 'switch', c, on: 1, off: 0, choices: [{ value: 1, name: 'On' }, { value: 0, name: 'Off' }], group, short });
 
 /** Every setting, in the order of the settings sheet. Values from the captures of 14 Dec named from Todd's notes. */
 export const CAMERA_SETTINGS: CameraSetting[] = [
-  { key: 'mode', name: 'Recording mode', kind: 'choice', c: '3112', choices: [{ value: 0x00, name: 'Off' }, { value: 0x01, name: 'Continuous' }, { value: 0x02, name: 'On radar activity' }] },
-  { key: 'quality', name: 'Video quality', kind: 'choice', c: '3106', choices: [{ value: 0x09, name: '4K · 30' }, { value: 0x05, name: '1440p · 30' }, { value: 0x02, name: '1080p · 30' }, { value: 0x04, name: '1080p · 60' }] },
-  { key: 'stabilize', name: 'Stabilize video', kind: 'switch', control: 0x0c, on: 0x03, off: 0x02, choices: [{ value: 0x03, name: 'On' }, { value: 0x02, name: 'Off' }] },
-  sw('audio', 'Record audio', '3101'),
+  { key: 'mode', name: 'Recording mode', short: 'Recording', kind: 'choice', c: '3112', choices: [{ value: 0x00, name: 'Off' }, { value: 0x01, name: 'Continuous' }, { value: 0x02, name: 'On radar activity', short: 'On radar' }] },
+  { key: 'quality', name: 'Video quality', kind: 'choice', c: '3106', choices: [{ value: 0x09, name: '4K · 30', short: '4K 30' }, { value: 0x05, name: '1440p · 30', short: '1440p 30' }, { value: 0x02, name: '1080p · 30', short: '1080p 30' }, { value: 0x04, name: '1080p · 60', short: '1080p 60' }] },
+  { key: 'stabilize', name: 'Stabilize video', short: 'Stabilize', kind: 'switch', control: 0x0c, on: 0x03, off: 0x02, choices: [{ value: 0x03, name: 'On' }, { value: 0x02, name: 'Off' }] },
+  sw('audio', 'Record audio', '3101', undefined, 'Audio'),
   sw('incident', 'Incident recording', '3139'),
   sw('gps', 'GPS', '3108', 'Shown on the video'),
   sw('speed', 'My speed', '3107', 'Shown on the video'),

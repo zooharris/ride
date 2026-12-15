@@ -10,6 +10,8 @@ export type NativeEvent =
   | { t: number; k: 'ready'; id: string; c: string[] }
   | { t: number; k: 'gatt'; id: string; s: string; c: string; p: string }
   | { t: number; k: 'link'; id: string; on: boolean; name?: string }
+  /** The name a connected device reports for itself (its whole name, where what it announced was cut short). */
+  | { t: number; k: 'name'; id: string; name: string }
   /** A device refused a step (an ATT error), or the link failed with an error (14 Dec). */
   | { t: number; k: 'fault'; id: string; c?: string; op: 'listen' | 'write' | 'read' | 'link'; code: number; domain: string }
   | { t: number; k: 'loc'; lat: number; lon: number; acc: number; alt?: number; vacc?: number; spd?: number; crs?: number }

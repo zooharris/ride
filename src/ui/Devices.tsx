@@ -1,9 +1,9 @@
 /**
- * Devices. Three screens with one job each, and a fourth for riding:
- *  - My devices: only the devices the rider has added, each under its own name with what it offers and nothing guessed.
+ * Devices (brief of 14 Dec, 10:50 pm): one screen with the tabs Sensors, Lights and Camera, on a ride and off it, and
+ * the screens it opens:
  *  - Add a device: a search that lists only kinds the app can use; anything else is behind "Cannot see your device?".
  *  - Light sets: the rider's own choice of mode for each light, sent to all of them with one tap.
- *  - Devices while riding: the same controls, large and on black, for a glance.
+ *  - A unit's own page: its name, where it is mounted, its battery, its log, and Forget.
  */
 import { useEffect, useState } from 'preact/hooks';
 import { DI2_DEFAULT, DI2_JOBS, type Di2Job, type Press } from '../sources/di2';
@@ -11,28 +11,22 @@ import { PRACTICE_LIGHT_NAMES, WATCH_ID, hub, isNative, type SensorState } from 
 import { suggestMode, type KnownSensor, type LightSet } from '../settings';
 import { LIGHT_BASICS, offLast, type LightMode } from '../sources/radar';
 import { Header } from './bits';
-import { LightExtras } from './RideMenus';
+import { TapButton } from './RideMenus';
+import { Btn, Cap, Go, RecDot, Row, Switch, Tabs } from './Panel';
+import { DEVICE_TAB_NAMES, bestName, cameraRows, cameraWord, choiceWord, deviceTabs, radarWord, sensorTitles, tabShown, type DeviceTab } from './devicesLogic';
 import type { Measure } from '../engine/sources';
 
 const useHub = () => { const [, redraw] = useState(0); useEffect(() => hub.subscribe(() => redraw((n) => n + 1)), []); };
-const KIND_WORD: Record<string, string> = { power: 'Power', hr: 'Heart rate', cadence: 'Cadence', speed: 'Speed', radar: 'Radar', light: 'Light', garmin: 'Garmin', di2: 'Di2 buttons (trial)' };
-const ICON: Record<string, [string, string]> = {
-  power: ['M13 2L5 14h6l-1 8 8-12h-6z', 'var(--z4)'], hr: ['M12 20s-7-4.4-7-9.6A4 4 0 0 1 12 8a4 4 0 0 1 7 2.4C19 15.6 12 20 12 20z', 'var(--z6)'],
-  cadence: ['M12 5a7 7 0 1 0 0 14a7 7 0 1 0 0-14M12 12l5 5', 'var(--accent)'], speed: ['M4 17a8 8 0 1 1 16 0M12 17l4-6', 'var(--accent)'],
-  radar: ['M12 20h.01M8.5 16.5a5 5 0 0 1 7 0M5.5 13a9.5 9.5 0 0 1 13 0M2.5 9.5a14 14 0 0 1 19 0', 'var(--good)'],
-  light: ['M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z', 'var(--accent)'],
-  di2: ['M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8', 'var(--blue)'],
-  other: ['M7 7l10 10-5 5V2l5 5L7 17', 'var(--mute)'],
-};
+const KIND_WORD: Record<string, string> = { power: 'Power', hr: 'Heart rate', cadence: 'Cadence', speed: 'Speed', radar: 'Radar', light: 'Light', garmin: 'Garmin', di2: 'Di2 buttons (trial)', camera: 'Camera' };
 const SET_ICON: Record<LightSet['icon'], string> = { day: 'M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2', night: 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z', off: 'M12 3v9M6.5 7a8 8 0 1 0 11 0', own: 'M12 3l2.6 5.6 6 .8-4.4 4.2 1.1 6L12 16.8 6.7 19.6l1.1-6L3.4 9.4l6-.8z' };
 const Ico = ({ d, colour, size = 24 }: { d: string; colour?: string; size?: number }) => <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={colour ?? 'currentColor'} stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style={{ flexShrink: 0 }}><path d={d} /></svg>;
-const mainKind = (kinds: string[]) => ['radar', 'power', 'hr', 'cadence', 'speed', 'light', 'di2'].find((k) => kinds.includes(k)) ?? 'other';
 function Battery({ pct }: { pct: number }) {
   return <span class="batt"><svg aria-hidden="true" width="24" height="12" viewBox="0 0 24 12"><rect x=".75" y=".75" width="19.5" height="10.5" rx="3" fill="none" stroke="var(--mute)" stroke-width="1.5" /><rect x="2.5" y="2.5" width={(16 * pct) / 100} height="7" rx="1.5" fill={pct > 30 ? 'var(--good)' : pct > 15 ? 'var(--go)' : 'var(--bad)'} /><rect x="21.5" y="3.5" width="2" height="5" rx="1" fill="var(--mute)" /></svg>{pct}%</span>;
 }
 const what = (s: SensorState) => [...s.kinds.filter((k) => k !== 'garmin').map((k) => KIND_WORD[k] ?? k), ...(s.place ? [`marked ${s.place === 'front' ? 'Front' : 'Rear'}`] : [])].join(' · ') || 'Device';
-/** What a device measures (Sensors) and whether it shines (Lights), by what it does (14 Dec, 6.1). */
-const SENSING = ['power', 'hr', 'cadence', 'speed', 'radar', 'di2'];
+/** What a device measures or films (Sensors) and whether it shines (Lights), by what it does (14 Dec, 6.1): a radar
+ *  with a light is in both, as a radar and as a light; a camera with a light likewise. */
+const SENSING = ['power', 'hr', 'cadence', 'speed', 'radar', 'di2', 'camera'];
 const sensesSomething = (d: SensorState) => d.kinds.some((k) => SENSING.includes(k)) || (!hub.lights.has(d.id) && !d.kinds.includes('light'));
 const shines = (d: SensorState) => hub.lights.has(d.id) || d.kinds.includes('light');
 /** A device's sensing jobs only, for its entry in Sensors. */
@@ -46,44 +40,11 @@ const lightsKnown = (): KnownSensor[] => [
   ...[...hub.lights.keys()].filter((id) => id.startsWith('practice-')).map((id) => ({ id, name: PRACTICE_LIGHT_NAMES[id] ?? 'Pretend light' }) as KnownSensor),
 ];
 
-function ModeButtons({ id, big, few }: { id: string; big?: boolean; few?: boolean }) {
-  const light = hub.lights.get(id);
-  const [all, setAll] = useState(false);
-  if (!light) return null;
-  let modes = modesOf(id);
-  if (few && !all && modes.length > 4) {
-    // While riding: Off, the mode in use, and the ones chosen most often, in the light's own order.
-    const used = hub.settings.sensors.find((k) => k.id === id)?.used ?? {};
-    const keep = new Set(modes.slice().sort((a, b) => (used[b.mode] ?? 0) - (used[a.mode] ?? 0)).slice(0, 4).map((m) => m.mode));
-    const off = modes.find((m) => /^off$/i.test(m.name));
-    for (const must of [off?.mode, light.mode]) if (must != null && !keep.has(must)) { const drop = [...keep].reverse().find((m) => m !== off?.mode && m !== light.mode); if (drop != null) keep.delete(drop); keep.add(must); }
-    modes = modes.filter((m) => keep.has(m.mode));
-  }
-  return (
-    <div class={`modes${big ? ' big' : ''}`}>
-      {modes.map((m) => <button class={light.mode === m.mode ? 'on' : ''} onClick={() => hub.setLight(id, m.mode)}>{m.name}</button>)}
-      {few && modesOf(id).length > 4 ? <button class="more" onClick={() => setAll(!all)}>{all ? 'Fewer' : 'More'}</button> : null}
-    </div>
-  );
-}
-
-function SetsRow({ big, edit }: { big?: boolean; edit?: () => void }) {
-  if (!lightsKnown().length) return null;
-  return (
-    <>
-      {big ? null : <div class="cap pad"><span>Your light sets</span>{edit ? <button class="link" onClick={edit}>Edit</button> : null}</div>}
-      <div class={`sets${big ? ' big' : ''}`}>
-        {hub.settings.lightSets.map((s) => <button class={hub.settings.lightSet === s.id ? 'on' : ''} onClick={() => hub.useLightSet(s.id)}><Ico d={SET_ICON[s.icon]} size={big ? 26 : 22} />{s.name}</button>)}
-      </div>
-    </>
-  );
-}
-
 function BluetoothNotes() {
   const bt = hub.bluetooth;
   return (
     <>
-      {!isNative ? <div class="note">Devices connect in the iPhone app. In a browser, use a simulated ride to see the screens working.</div> : null}
+      {!isNative && !hub.practice ? <div class="note">Devices connect in the iPhone app. In a browser, use a simulated ride to see the screens working.</div> : null}
       {isNative && bt === 'off' ? <div class="note warn">Bluetooth is turned off. Turn it on in the iPhone's Control Center.</div> : null}
       {isNative && bt === 'denied' ? <div class="note warn">Antogo Cockpit is not allowed to use Bluetooth. Allow it in Settings › Privacy &amp; Security › Bluetooth.</div> : null}
     </>
@@ -98,7 +59,7 @@ function Device({ id, back }: { id: string; back: () => void }) {
   const set = (patch: Partial<KnownSensor>) => hub.update({ sensors: hub.settings.sensors.map((x) => (x.id === id ? { ...x, ...patch } : x)) });
   const logged = hub.logging === id;
   return (
-    <div class="screen scroll still">
+    <div class="screen scroll still dev-page">
       <Header title={s.title} onBack={back} />
       <div class="cap pad"><span>Name</span></div>
       <input class="field" value={k.label ?? ''} placeholder={k.name || 'Device'} onInput={(e) => set({ label: (e.target as HTMLInputElement).value.slice(0, 28) || undefined })} />
@@ -144,7 +105,8 @@ function AddDevice({ back, forget }: { back: () => void; forget?: () => void }) 
   const usable = (f: (typeof near)[number]) => everything || f.kinds.some((k) => ['power', 'hr', 'cadence', 'speed', 'radar', 'di2', 'light', 'garmin'].includes(k));
   const join = (f: (typeof near)[number]) => { setFailed(undefined); setJoining({ id: f.id, at: Date.now() }); void hub.useSensor(f); };
   const row = (f: (typeof near)[number]) => {
-    const before = known.some((k) => k.id === f.id), title = known.find((k) => k.id === f.id)?.label || f.name || 'Unnamed device';
+    // A unit used before goes by its whole name, remembered from when it was connected, where it announces one cut short.
+    const k = known.find((x) => x.id === f.id), before = !!k, title = k?.label || bestName(f.name, k?.name) || 'Unnamed device';
     const kinds = f.kinds.filter((k) => k !== 'garmin').map((k) => KIND_WORD[k] ?? k).join(' and ') || 'Not recognized';
     return (
       <div class="ad-row">
@@ -160,8 +122,8 @@ function AddDevice({ back, forget }: { back: () => void; forget?: () => void }) 
       <Header title="Add a device" onBack={back} />
       <BluetoothNotes />
       <div class="ad-looking"><i />Looking… switch the device on</div>
-      {list.length ? <div class="ad-list">{list.map(row)}</div> : null}
-      <div class="grow" />
+      {/* The list scrolls when there are more units than fit; the title and the links below stay put. */}
+      <div class="ad-scroll">{list.length ? <div class="ad-list">{list.map(row)}</div> : null}</div>
       <button class="link big" onClick={() => setEverything(!everything)}>{everything ? 'Show only devices Cockpit can use' : 'Cannot see your device?'}</button>
       {forget ? <button class="link big" onClick={forget}>Forget a device ›</button> : null}
     </div>
@@ -236,35 +198,47 @@ export function LightSets({ back }: { back: () => void }) {
   );
 }
 
-/** A light's card in Lights (14 Dec, 6.1 and 6.2): its name, its battery, and its mode buttons right there. A unit
- *  that also senses (a radar with a tail light) shows only its light here. */
-function LightCard({ s, open }: { s: SensorState; open: () => void }) {
+/** A light's card, the same everywhere (sheet AC, the Devices row): its name, all of its modes on a grid of three with
+ *  Off last and the mode in use yellow, and the brake light when the unit offers one. The name opens the unit's own page. */
+function LightCard({ s, open }: { s: SensorState; open?: () => void }) {
+  const light = hub.lights.get(s.id), brake = hub.brakes.get(s.id);
   const trouble = hub.lightTrouble.has(s.id), unit = hub.settings.sensors.find((k) => k.id === s.id)?.lightKind === 'unit';
-  const job = s.kinds.some((k) => SENSING.includes(k)) ? (s.place === 'front' ? 'Front light' : 'Tail light') : s.place === 'front' ? 'Front light' : s.place === 'rear' ? 'Rear light' : 'Light';
+  const modes = modesOf(s.id);
   return (
-    <div class="card dev">
-      <button class="dev-top" onClick={open} aria-label={`${s.title}: details`}>
-        <span class="dev-ico"><Ico d={ICON.light[0]} colour={ICON.light[1]} /></span>
-        <span class="grow">
-          <span class="strong">{s.title}</span>
-          <span class="dev-line"><i class="dot on" />{job}{s.battery != null ? <Battery pct={s.battery} /> : null}</span>
-        </span>
-      </button>
-      {trouble ? <div class="dev-trouble">Can't be controlled right now</div> : unit ? <div class="hint">Its light is set with the button on the unit.</div> : <><ModeButtons id={s.id} /><LightExtras id={s.id} /></>}
+    <div class="tz-card light">
+      {open ? <button class="tz-name" onClick={open} aria-label={`${s.title}: details`}><b>{s.title}</b><span>{s.battery != null ? `${s.battery}%` : ''}<i aria-hidden="true">›</i></span></button>
+        : <div class="tz-name"><b>{s.title}</b><span>{s.battery != null ? `${s.battery}%` : ''}</span></div>}
+      {trouble ? <div class="tz-sub">Can't be controlled right now</div>
+        : unit ? <div class="tz-sub">Its light is set with the button on the unit.</div>
+        : light ? <Row n={3} cols={3}>{modes.map((m) => <Btn on={light.mode === m.mode} onTap={() => hub.setLight(s.id, m.mode)}>{m.name}</Btn>)}</Row> : null}
+      {brake && !trouble ? <><Cap text="Brake light" /><Row n={3}>{BRAKES.map(([v, name]) => <Btn on={brake === v} onTap={() => hub.setBrake(s.id, v)}>{name}</Btn>)}</Row></> : null}
     </div>
   );
 }
+const BRAKES: Array<['solid' | 'flashing' | 'off', string]> = [['solid', 'Solid'], ['flashing', 'Flashing'], ['off', 'Off']];
 
-/** A sensor's card on the Sensors screen (board 189): its name, what it is, the battery, and its reading in large figures. */
-function SensorCard({ s: d, open }: { s: SensorState; open: () => void }) {
-  const kind = mainKind(d.kinds), r = reading(d), unit = d.power != null ? 'W' : d.hr != null ? 'bpm' : d.cad != null ? 'rpm' : '';
-  const radar = d.kinds.includes('radar');
+/** A sensor's card (sheet AC): its title, what it gives and its battery beneath, and its live reading at the right. A
+ *  radar reads "Clear" or the cars behind; a camera "Ready" or "Recording". */
+function SensorCard({ s: d, title, open }: { s: SensorState; title: string; open: () => void }) {
+  const radar = d.kinds.includes('radar'), camera = d.kinds.includes('camera') ? hub.cameras.get(d.id)?.camera : undefined;
+  const r = reading(d), unit = d.power != null ? 'W' : d.hr != null ? 'bpm' : d.cad != null ? 'rpm' : '';
+  const value = !d.connected ? null : radar ? <span class="tz-read word">{radarWord(hub.vehicles.length)}</span>
+    : camera ? <span class="tz-read word">{camera.recording ? <RecDot /> : null}{cameraWord(camera.recording)}</span>
+    : r ? <span class="tz-read">{r}<small>{unit}</small></span> : null;
   return (
-    <button class={`sn-card k-${kind}`} onClick={open} aria-label={`${d.title}: details`}>
-      <span class="grow"><b>{d.title}</b><small>{sensing(d)}{d.battery != null ? ` · battery ${d.battery}%` : ''}</small></span>
-      {radar ? <span class="sn-read">{hub.vehicles.length ? <>{hub.vehicles.length}<small> {hub.vehicles.length === 1 ? 'car' : 'cars'}</small></> : <small>clear</small>}</span>
-        : r ? <span class="sn-read">{r}<small> {unit}</small></span> : null}
+    <button class="tz-card sensor" onClick={open} aria-label={`${title}: details`}>
+      <span class="grow"><b>{title}</b><small>{sensing(d)}{d.battery != null ? ` · battery ${d.battery}%` : ''}</small></span>
+      {value}
     </button>
+  );
+}
+/** A device connected on this ride that has dropped out (carried over from the old in-ride devices screen). */
+function LostCard({ s }: { s: SensorState }) {
+  return (
+    <div class="tz-card lost">
+      <span class="grow"><b>{s.title}</b><small>Not connected</small></span>
+      <TapButton cls="tz-b tz-small" onTap={() => void hub.useSensor({ id: s.id, name: s.name, kinds: s.kinds })}>Reconnect</TapButton>
+    </div>
   );
 }
 /** A radar that kept dropping: what to do, in the words that fixed it on 5 Dec. */
@@ -278,8 +252,18 @@ function PairAgain({ d }: { d: SensorState }) {
   );
 }
 
-export function Devices({ back, only }: { back: () => void; only?: 'sensors' | 'lights' }) {
+/** Whether a camera is connected now or has been added before: the Devices screen's Camera tab. */
+const cameraKnown = () => !!hub.camera() || hub.settings.sensors.some((k) => (k.kinds ?? []).includes('camera'));
+
+/**
+ * Devices (brief of 14 Dec, 10:50 pm, part 3; sheet AC): one screen with the tabs Sensors, Lights and Camera, the same
+ * tabs as the swipe-down menu. The title and tabs stay put; the panel beneath scrolls when it must. Reached from the
+ * ride menu's Sensors (Sensors), "Each light" (Lights), "All camera settings" (Camera), and outside a ride from the main
+ * Menu's Sensors and Lights. Adding, forgetting, light sets, a unit's own page and Di2 buttons open from here.
+ */
+export function Devices({ back, tab: first = 'sensors' }: { back: () => void; tab?: DeviceTab }) {
   useHub();
+  const [want, setWant] = useState<DeviceTab>(first);
   const [at, setAt] = useState<{ on: 'list' | 'add' | 'sets' | 'forget' | 'di2' } | { on: 'device'; id: string }>({ on: 'list' });
   const list = () => setAt({ on: 'list' });
   if (at.on === 'add') return <AddDevice back={list} forget={() => setAt({ on: 'forget' })} />;
@@ -287,40 +271,85 @@ export function Devices({ back, only }: { back: () => void; only?: 'sensors' | '
   if (at.on === 'sets') return <LightSets back={list} />;
   if (at.on === 'di2') return <Di2Screen back={list} />;
   if (at.on === 'device') return <Device id={at.id} back={list} />;
-  const all = hub.sensors();
+  const tabs = deviceTabs({ camera: cameraKnown() });
+  const tab = tabShown(tabs, want, 'sensors');
   const openDevice = (d: SensorState) => { if (!d.id.startsWith('practice-')) setAt({ on: 'device', id: d.id }); };
-  if (only === 'lights') {
-    const mine = all.filter((d) => d.connected && shines(d));
-    return (
-      <div class="screen scroll still">
-        <Header title="Lights" onBack={back} />
-        <BluetoothNotes />
-        {all.filter((d) => hub.needsPairing.has(d.id) && shines(d) && !sensesSomething(d)).map((d) => <PairAgain d={d} />)}
-        <SetsRow edit={() => setAt({ on: 'sets' })} />
-        {mine.length ? <><div class="cap pad"><span>Connected now</span></div>{mine.map((d) => <LightCard s={d} open={() => openDevice(d)} />)}</> : <p class="mute">No lights are connected now. Switch a light on, or add one.</p>}
-        <Nearby role="light" />
-        <div class="grow" />
-        <button class="btn big add-dev" onClick={() => setAt({ on: 'add' })}>+ Add a device</button>
-      </div>
-    );
-  }
-  // Sensors (board 189): everything that measures and is connected now, a radar among them; a radar that needs pairing
-  // again says so here.
+  const cam = hub.camera()?.camera;
+  return (
+    <div class={`rm-page tz devs tab-${tab}`}>
+      <div class="rm-head"><button class="rm-back-btn" aria-label="Back" onClick={back}><svg width="34" height="44" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2.8" fill="none" stroke-linecap="round" stroke-linejoin="round" /></svg></button><b>Devices</b></div>
+      <Tabs tabs={tabs} names={DEVICE_TAB_NAMES} on={tab} pick={setWant} scroll mark={{ camera: cam?.recording ? <RecDot /> : null }}>
+        {tab === 'lights' ? <LightsPanel open={openDevice} add={() => setAt({ on: 'add' })} sets={() => setAt({ on: 'sets' })} />
+          : tab === 'camera' ? <CameraPanel />
+          : <SensorsPanel open={openDevice} di2={() => setAt({ on: 'di2' })} add={() => setAt({ on: 'add' })} />}
+      </Tabs>
+    </div>
+  );
+}
+
+/** Sensors: everything that measures and is connected now (a radar as a radar, a camera as a camera), a radar that needs
+ *  pairing again, the choice where two send the same measure, devices that dropped out on this ride, those used before
+ *  that are near, then Add a device. */
+function SensorsPanel({ open, di2, add }: { open: (d: SensorState) => void; di2: () => void; add: () => void }) {
+  const all = hub.sensors();
   const now = all.filter((d) => d.connected && sensesSomething(d));
+  const lost = all.filter((d) => !d.connected && sensesSomething(d) && hub.seenThisRide(d.id));
   const pairing = all.filter((d) => hub.needsPairing.has(d.id));
   const groups = SOURCE_MEASURES.map((m) => ({ m, ids: hub.sendersOf(m) })).filter((g) => g.ids.length > 1);
+  const titles = sensorTitles(now.map((d) => ({ id: d.id, title: d.title, label: hub.settings.sensors.find((k) => k.id === d.id)?.label, kinds: d.kinds })));
   return (
-    <div class="screen still scroll">
-      <Header title="Sensors" onBack={back} />
+    <>
       <BluetoothNotes />
       {pairing.map((d) => <PairAgain d={d} />)}
       {groups.length ? <SourceChoice groups={groups} all={all} /> : null}
-      <div class="sn-list">{now.map((d) => d.kinds.includes('di2') ? <SensorCard s={d} open={() => setAt({ on: 'di2' })} /> : <SensorCard s={d} open={() => openDevice(d)} />)}</div>
-      {now.length ? <p class="mute">Your devices connect by themselves when they are switched on and near.</p> : <p class="mute">Nothing is connected now. Switch your sensors on, or add one.</p>}
+      {now.map((d) => <SensorCard s={d} title={titles[d.id]} open={() => (d.kinds.includes('di2') ? di2() : open(d))} />)}
+      {lost.map((d) => <LostCard s={d} />)}
+      {now.length || lost.length ? null : <p class="tz-sub">Nothing is connected now. Switch your sensors on, or add one.</p>}
       <Nearby role="sensor" />
-      <div class="grow" />
-      <button class="btn big add-dev" onClick={() => setAt({ on: 'add' })}>+ Add a device</button>
-    </div>
+      <Go name="Add a device" onTap={add} />
+    </>
+  );
+}
+
+/** Lights: one card for each light connected (a radar with a light among them), lights that dropped out on this ride,
+ *  lights used before that are near, then Edit light sets. */
+function LightsPanel({ open, add, sets }: { open: (d: SensorState) => void; add: () => void; sets: () => void }) {
+  const all = hub.sensors();
+  const mine = all.filter((d) => d.connected && shines(d));
+  const lost = all.filter((d) => !d.connected && shines(d) && hub.seenThisRide(d.id));
+  return (
+    <>
+      <BluetoothNotes />
+      {all.filter((d) => hub.needsPairing.has(d.id) && shines(d) && !sensesSomething(d)).map((d) => <PairAgain d={d} />)}
+      {mine.map((d) => <LightCard s={d} open={d.id.startsWith('practice-') ? undefined : () => open(d)} />)}
+      {lost.map((d) => <LostCard s={d} />)}
+      {mine.length || lost.length ? null : <p class="tz-sub">No lights are connected now. Switch a light on, or add one.</p>}
+      <Nearby role="light" />
+      {mine.length || lightsKnown().length ? <Go name="Edit light sets" onTap={sets} /> : <Go name="Add a device" onTap={add} />}
+    </>
+  );
+}
+
+/** Camera: only what the connected camera has, each showing what the camera reports. Record clip (Stop clip, red, while a
+ *  clip is kept) and Photo; the recording mode; video quality; then the switches, two to a row. */
+function CameraPanel() {
+  const c = hub.camera()?.camera;
+  if (!c) return <p class="tz-sub">The camera is not connected. Switch it on and it connects by itself.</p>;
+  const clip = !!c.state.clip;
+  const buttons = [
+    c.offers('clip') ? <Btn stop={clip} onTap={() => hub.cameraClip()}>{clip ? 'Stop clip' : 'Record clip'}</Btn> : null,
+    c.offers('photo') ? <Btn onTap={() => hub.cameraPhoto()}>{c.state.photo ? 'Taking photo' : 'Photo'}</Btn> : null,
+  ].filter(Boolean);
+  let first = true;
+  return (
+    <>
+      {buttons.length ? <Row n={buttons.length}>{buttons}</Row> : null}
+      {cameraRows(c.shown()).map((r) => {
+        if (r.kind === 'caption') { const right = first && c.recording ? <><RecDot />Recording</> : undefined; first = false; return <Cap text={r.text} right={right} />; }
+        if (r.kind === 'choice') { const st = r.setting, now = c.state.values[st.key]; return <Row n={st.choices.length}>{st.choices.map((ch) => <Btn on={now === ch.value} onTap={() => hub.cameraSet(st.key, ch.value)}>{choiceWord(ch)}</Btn>)}</Row>; }
+        return <Row n={r.settings.length}>{r.settings.map((st) => { const on = !!c.isOn(st.key); return <Switch name={st.short ?? st.name} on={on} flip={() => hub.cameraSet(st.key, on ? st.off! : st.on!)} />; })}</Row>;
+      })}
+    </>
   );
 }
 
@@ -339,7 +368,7 @@ function Nearby({ role }: { role: 'sensor' | 'light' }) {
     <div class="nearby">
       <div class="cap pad"><span>Nearby, used before</span></div>
       {list.map((f) => {
-        const k = hub.settings.sensors.find((x) => x.id === f.id), title = k?.label || k?.name || f.name || 'Device';
+        const k = hub.settings.sensors.find((x) => x.id === f.id), title = k?.label || bestName(f.name, k?.name) || 'Device';
         return (
           <div class="ad-row">
             <div class="grow"><b>{title}</b><small>{asked[f.id] ? 'Connecting…' : 'In reach · not connected'}</small></div>
@@ -383,41 +412,6 @@ function SourceChoice({ groups, all }: { groups: Array<{ m: Measure; ids: string
   );
 }
 
-/** Devices while riding: black, large, and only what is connected or lost. */
-export function RideDevices({ back }: { back: () => void }) {
-  useHub();
-  const [adding, setAdding] = useState(false);
-  if (adding) return <AddDevice back={() => setAdding(false)} />;
-  const all = hub.sensors();
-  // Only what is connected on this ride; a device is listed as lost only if it was connected on this ride and dropped.
-  const lights = all.filter((s) => s.connected && hub.lights.has(s.id)), lost = all.filter((s) => !s.connected && hub.seenThisRide(s.id));
-  const rest = all.filter((s) => s.connected && !hub.lights.has(s.id));
-  return (
-    <div class="ride-devices">
-      <div class="rd-head"><span>Devices</span><button onClick={back}>Done</button></div>
-      <SetsRow big />
-      {lights.map((s) => { const kind = mainKind(s.kinds); return (
-        <div class="rd-tile">
-          <div class="rd-top"><span class="rd-name"><Ico d={ICON[kind][0]} colour={ICON[kind][1]} size={28} />{s.title}</span>{s.battery != null ? <Battery pct={s.battery} /> : null}</div>
-          <ModeButtons id={s.id} big few />
-        </div>
-      ); })}
-      {lost.map((s) => { const kind = mainKind(s.kinds); return (
-        <div class="rd-tile lost">
-          <Ico d={ICON[kind][0]} colour="var(--z6)" size={28} />
-          <div class="grow"><div class="rd-lost">{s.title}</div><div class="rd-sub">Not connected</div></div>
-          <button onClick={() => void hub.useSensor({ id: s.id, name: s.name, kinds: s.kinds })}>Reconnect</button>
-        </div>
-      ); })}
-      <div class="rd-rest">
-        {rest.map((s) => <div class="rd-small"><i class="dot on" /><span>{s.title}</span>{s.battery != null ? <Battery pct={s.battery} /> : null}</div>)}
-        <button class="rd-add" aria-label="Add a device" onClick={() => setAdding(true)}>+</button>
-      </div>
-      {all.length === 0 ? <div class="rd-sub" style={{ textAlign: 'center' }}>No devices yet. Tap + to add one.</div> : null}
-    </div>
-  );
-}
-
 /** Names a rider might give a button, to pick from (board 192). */
 const DI2_NAMES = ['Left hood', 'Right hood', 'Left small shifter', 'Right small shifter', 'Left top', 'Right top', 'Not used'];
 const PRESSES: Array<[Press, string]> = [['short', 'Press'], ['long', 'Hold'], ['double', 'Twice']];
@@ -427,7 +421,7 @@ const STEPS = (
     <li>In Shimano's E-Tube Project Cyclist app, connect to the bike, then Customize, then Switch function settings.</li>
     <li>Give each spare button you want to use a D-Fly channel (1 to 4) instead of a shifting job, and save it to the bike.</li>
     <li>Close E-Tube completely: while it is open it holds the bike, and Antogo Cockpit cannot hear the buttons.</li>
-    <li>Press a shifter button to wake the bike, then add it: Sensors, then "+ Add a device".</li>
+    <li>Press a shifter button to wake the bike, then add it: Menu, Sensors, then "Add a device".</li>
   </ol>
 );
 

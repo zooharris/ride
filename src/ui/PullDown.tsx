@@ -4,12 +4,12 @@
  * for scrolling, so the panel opens only where the screen does not scroll.
  */
 import { useEffect, useState } from 'preact/hooks';
-import { CameraSettings, TopMenu } from './RideMenus';
+import { TopMenu } from './RideMenus';
+import type { DeviceTab } from './devicesLogic';
 import { MIDDLE_BAND, SHEET_SWIPE } from './Ride';
 
-export function PullDown({ eachLight, help }: { eachLight: () => void; help: () => void }) {
+export function PullDown({ devices, help }: { /** Opens the Devices screen on a tab (Each light, All camera settings). */ devices: (tab: DeviceTab) => void; help: () => void }) {
   const [open, setOpen] = useState(false);
-  const [cam, setCam] = useState(false);
   useEffect(() => {
     let from: { x: number; y: number; ok: boolean } | undefined;
     const start = (e: TouchEvent) => {
@@ -31,6 +31,5 @@ export function PullDown({ eachLight, help }: { eachLight: () => void; help: () 
     document.addEventListener('touchend', end, { passive: true });
     return () => { document.removeEventListener('touchstart', start); document.removeEventListener('touchend', end); };
   }, []);
-  if (cam) return <div class="overlay-screen"><CameraSettings back={() => { setCam(false); setOpen(true); }} /></div>;
-  return open ? <TopMenu close={() => setOpen(false)} eachLight={() => { setOpen(false); eachLight(); }} camera={() => { setOpen(false); setCam(true); }} help={help} /> : null;
+  return open ? <TopMenu close={() => setOpen(false)} devices={(tab) => { setOpen(false); devices(tab); }} help={help} /> : null;
 }

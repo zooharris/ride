@@ -1,0 +1,4 @@
+ways by kind [ 580, 853, 1604, 4909, 989 ]
+areas: 101 shapes, 1515 points, 11648 bytes, names Glade Recreation Area, Lake Audubon, Lake Thoreau, Vernon J. Walker Nature Center
+trail names: 47 lines (Snakeden Bridge Trail, Nature Trail, Snakeden Branch North Trail, Snakeden Branch N Trail, Snakeden Branch South Trail, Snakeden Branch Trail, Local Trail, Turquoise Trail, Red Loop Trail, Holly, SideTrail, Pine Branch Trail, W&OD Bridle Trail, Washington & Old Dominion Trail), 4024 bytes of 127541
+route 9597 m, 17 turns, next turn left onto Soapstone Drive; roads message 127541 bytes, 1754 lines, 9827 points, 409 named; by kind 291,624,321,171,347

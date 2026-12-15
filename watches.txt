@@ -1,0 +1,2 @@
+com.apple.CoreSimulator.SimDeviceType.Apple-Watch-SE-3-40mm|small|Apple Watch SE 3 (40mm)
+com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Ultra-3-49mm|large|Apple Watch Ultra 3 (49mm)

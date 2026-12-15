@@ -1,0 +1,1392 @@
+Command line invocation:
+    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/xcodebuild -project ios/App/App.xcodeproj -scheme CockpitWatch -configuration Debug -sdk watchsimulator -destination "generic/platform=watchOS Simulator" -derivedDataPath build/pic CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO build
+
+Build settings from command line:
+    CODE_SIGN_IDENTITY = -
+    CODE_SIGNING_ALLOWED = NO
+    CODE_SIGNING_REQUIRED = NO
+    SDKROOT = watchsimulator26.5
+
+Resolve Package Graph
+
+Fetching from https://github.com/ionic-team/capacitor-swift-pm.git
+
+Creating working copy of package ‘capacitor-swift-pm’
+
+Checking out 8.6.2 of package ‘capacitor-swift-pm’
+
+
+Resolved source packages:
+  CapApp-SPM: /Users/runner/work/ride/ride/ios/App/CapApp-SPM @ local
+  capacitor-swift-pm: https://github.com/ionic-team/capacitor-swift-pm.git @ 8.6.2
+
+2026-12-15 01:46:03.713 xcodebuild[1394:7923] [MT] IDERunDestination: Supported platforms for the buildables in the current scheme is empty.
+note: Using codesigning identity override: -
+ComputePackagePrebuildTargetDependencyGraph
+
+Prepare packages
+
+CreateBuildRequest
+
+SendProjectDescription
+
+CreateBuildOperation
+
+ComputeTargetDependencyGraph
+note: Building targets in dependency order
+note: Target dependency graph (7 targets)
+    Target 'App' in project 'App'
+        ➜ Explicit dependency on target 'CockpitWatch' in project 'App'
+        ➜ Explicit dependency on target 'CapApp-SPM' in project 'CapApp-SPM'
+    Target 'CapApp-SPM' in project 'CapApp-SPM'
+        ➜ Explicit dependency on target 'CapApp-SPM' in project 'CapApp-SPM'
+        ➜ Explicit dependency on target 'Capacitor' in project 'capacitor-swift-pm'
+        ➜ Explicit dependency on target 'Cordova' in project 'capacitor-swift-pm'
+    Target 'CapApp-SPM' in project 'CapApp-SPM'
+        ➜ Explicit dependency on target 'Capacitor' in project 'capacitor-swift-pm'
+        ➜ Explicit dependency on target 'Cordova' in project 'capacitor-swift-pm'
+    Target 'Cordova' in project 'capacitor-swift-pm' (no dependencies)
+    Target 'Capacitor' in project 'capacitor-swift-pm' (no dependencies)
+    Target 'CockpitWatch' in project 'App'
+        ➜ Explicit dependency on target 'CockpitTile' in project 'App'
+    Target 'CockpitTile' in project 'App' (no dependencies)
+
+GatherProvisioningInputs
+
+CreateBuildDescription
+
+ExecuteExternalTool /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/actool --version --output-format xml1
+
+ExecuteExternalTool /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/actool --print-asset-tag-combinations --output-format xml1 /Users/runner/work/ride/ride/ios/App/Watch/Assets.xcassets
+
+ExecuteExternalTool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc --version
+
+ExecuteExternalTool /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/ibtool --version --output-format xml1
+
+ExecuteExternalTool /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/actool --print-asset-tag-combinations --output-format xml1 /Users/runner/work/ride/ride/ios/App/App/Assets.xcassets
+
+ExecuteExternalTool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -v -E -dM -isysroot /Applications/Xcode_26.6.app/Contents/Developer/Platforms/WatchSimulator.platform/Developer/SDKs/WatchSimulator26.5.sdk -x c -c /dev/null
+
+ExecuteExternalTool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld -version_details
+
+Build description signature: 46bdbedcf714db999f87717a47cebf3e
+Build description path: /Users/runner/work/ride/ride/build/pic/Build/Intermediates.noindex/XCBuildData/46bdbedcf714db999f87717a47cebf3e.xcbuilddata
+/Users/runner/work/ride/ride/build/pic/SourcePackages/artifacts/capacitor-swift-pm/Capacitor/Capacitor.xcframework:1:1: error: While building for watchOS Simulator, no library for this platform was found in '/Users/runner/work/ride/ride/build/pic/SourcePackages/artifacts/capacitor-swift-pm/Capacitor/Capacitor.xcframework'. (in target 'CapApp-SPM' from project 'CapApp-SPM')
+/Users/runner/work/ride/ride/build/pic/SourcePackages/artifacts/capacitor-swift-pm/Cordova/Cordova.xcframework:1:1: error: While building for watchOS Simulator, no library for this platform was found in '/Users/runner/work/ride/ride/build/pic/SourcePackages/artifacts/capacitor-swift-pm/Cordova/Cordova.xcframework'. (in target 'CapApp-SPM' from project 'CapApp-SPM')
+/Users/runner/work/ride/ride/build/pic/SourcePackages/artifacts/capacitor-swift-pm/Capacitor/Capacitor.xcframework:1:1: error: While building for watchOS Simulator, no library for this platform was found in '/Users/runner/work/ride/ride/build/pic/SourcePackages/artifacts/capacitor-swift-pm/Capacitor/Capacitor.xcframework'. (in target 'Capacitor' from project 'capacitor-swift-pm')
+/Users/runner/work/ride/ride/build/pic/SourcePackages/artifacts/capacitor-swift-pm/Capacitor/Capacitor.xcframework:1:1: error: While building for watchOS Simulator, no library for this platform was found in '/Users/runner/work/ride/ride/build/pic/SourcePackages/artifacts/capacitor-swift-pm/Capacitor/Capacitor.xcframework'. (in target 'App' from project 'App')
+/Users/runner/work/ride/ride/build/pic/SourcePackages/artifacts/capacitor-swift-pm/Cordova/Cordova.xcframework:1:1: error: While building for watchOS Simulator, no library for this platform was found in '/Users/runner/work/ride/ride/build/pic/SourcePackages/artifacts/capacitor-swift-pm/Cordova/Cordova.xcframework'. (in target 'App' from project 'App')
+/Users/runner/work/ride/ride/build/pic/SourcePackages/artifacts/capacitor-swift-pm/Capacitor/Capacitor.xcframework:1:1: error: While building for watchOS Simulator, no library for this platform was found in '/Users/runner/work/ride/ride/build/pic/SourcePackages/artifacts/capacitor-swift-pm/Capacitor/Capacitor.xcframework'. (in target 'App' from project 'App')
+/Users/runner/work/ride/ride/build/pic/SourcePackages/artifacts/capacitor-swift-pm/Cordova/Cordova.xcframework:1:1: error: While building for watchOS Simulator, no library for this platform was found in '/Users/runner/work/ride/ride/build/pic/SourcePackages/artifacts/capacitor-swift-pm/Cordova/Cordova.xcframework'. (in target 'App' from project 'App')
+/Users/runner/work/ride/ride/build/pic/SourcePackages/artifacts/capacitor-swift-pm/Cordova/Cordova.xcframework:1:1: error: While building for watchOS Simulator, no library for this platform was found in '/Users/runner/work/ride/ride/build/pic/SourcePackages/artifacts/capacitor-swift-pm/Cordova/Cordova.xcframework'. (in target 'Cordova' from project 'capacitor-swift-pm')
+/Users/runner/work/ride/ride/build/pic/SourcePackages/artifacts/capacitor-swift-pm/Capacitor/Capacitor.xcframework:1:1: error: While building for watchOS Simulator, no library for this platform was found in '/Users/runner/work/ride/ride/build/pic/SourcePackages/artifacts/capacitor-swift-pm/Capacitor/Capacitor.xcframework'. (in target 'CapApp-SPM' from project 'CapApp-SPM')
+/Users/runner/work/ride/ride/build/pic/SourcePackages/artifacts/capacitor-swift-pm/Cordova/Cordova.xcframework:1:1: error: While building for watchOS Simulator, no library for this platform was found in '/Users/runner/work/ride/ride/build/pic/SourcePackages/artifacts/capacitor-swift-pm/Cordova/Cordova.xcframework'. (in target 'CapApp-SPM' from project 'CapApp-SPM')
+/Users/runner/work/ride/ride/build/pic/SourcePackages/artifacts/capacitor-swift-pm/Capacitor/Capacitor.xcframework:1:1: error: While building for watchOS Simulator, no library for this platform was found in '/Users/runner/work/ride/ride/build/pic/SourcePackages/artifacts/capacitor-swift-pm/Capacitor/Capacitor.xcframework'. (in target 'CapApp-SPM' from project 'CapApp-SPM')
+/Users/runner/work/ride/ride/build/pic/SourcePackages/artifacts/capacitor-swift-pm/Cordova/Cordova.xcframework:1:1: error: While building for watchOS Simulator, no library for this platform was found in '/Users/runner/work/ride/ride/build/pic/SourcePackages/artifacts/capacitor-swift-pm/Cordova/Cordova.xcframework'. (in target 'CapApp-SPM' from project 'CapApp-SPM')
+** BUILD FAILED **
+
+
+The following build commands failed:
+	Building project App with scheme CockpitWatch and configuration Debug
+(1 failure)
+Command line invocation:
+    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/xcodebuild -project ios/App/App.xcodeproj -target CockpitWatch -configuration Debug -sdk watchsimulator CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO SYMROOT=/Users/runner/work/ride/ride/build/pic2 build
+
+Build settings from command line:
+    CODE_SIGN_IDENTITY = -
+    CODE_SIGNING_ALLOWED = NO
+    CODE_SIGNING_REQUIRED = NO
+    SDKROOT = watchsimulator26.5
+    SYMROOT = /Users/runner/work/ride/ride/build/pic2
+
+Resolve Package Graph
+
+Fetching from https://github.com/ionic-team/capacitor-swift-pm.git (cached)
+
+Creating working copy of package ‘capacitor-swift-pm’
+
+Checking out 8.6.2 of package ‘capacitor-swift-pm’
+
+
+Resolved source packages:
+  CapApp-SPM: /Users/runner/work/ride/ride/ios/App/CapApp-SPM @ local
+  capacitor-swift-pm: https://github.com/ionic-team/capacitor-swift-pm.git @ 8.6.2
+
+note: Using codesigning identity override: -
+ComputePackagePrebuildTargetDependencyGraph
+
+Prepare packages
+
+CreateBuildRequest
+
+SendProjectDescription
+
+CreateBuildOperation
+
+ComputeTargetDependencyGraph
+warning: Building targets in manual order is deprecated - check "Parallelize build for command-line builds" in the project editor, or set DISABLE_MANUAL_TARGET_ORDER_BUILD_WARNING in any of the targets in the current build to suppress this warning
+note: Target dependency graph (2 targets)
+    Target 'CockpitWatch' in project 'App'
+        ➜ Explicit dependency on target 'CockpitTile' in project 'App'
+    Target 'CockpitTile' in project 'App' (no dependencies)
+
+GatherProvisioningInputs
+
+CreateBuildDescription
+
+ExecuteExternalTool /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/actool --version --output-format xml1
+
+ExecuteExternalTool /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/actool --print-asset-tag-combinations --output-format xml1 /Users/runner/work/ride/ride/ios/App/Watch/Assets.xcassets
+
+ExecuteExternalTool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -v -E -dM -isysroot /Applications/Xcode_26.6.app/Contents/Developer/Platforms/WatchSimulator.platform/Developer/SDKs/WatchSimulator26.5.sdk -x c -c /dev/null
+
+ExecuteExternalTool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc --version
+
+ExecuteExternalTool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld -version_details
+
+Build description signature: b7f93da610cf6c7a0589b376eba2ea25
+Build description path: /Users/runner/work/ride/ride/build/pic2/XCBuildData/b7f93da610cf6c7a0589b376eba2ea25.xcbuilddata
+CreateBuildDirectory /Users/runner/work/ride/ride/build/pic2
+    cd /Users/runner/work/ride/ride/ios/App/App.xcodeproj
+    builtin-create-build-directory /Users/runner/work/ride/ride/build/pic2
+
+ClangStatCache /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode_26.6.app/Contents/Developer/Platforms/WatchSimulator.platform/Developer/SDKs/WatchSimulator26.5.sdk /var/folders/jn/h2s6tv791h76hrvb66f711gm0000gn/C/com.apple.DeveloperTools/26.6-17F113/Xcode/SDKStatCaches.noindex/watchsimulator26.5-23T570-688ef53f1462e2c8f657fdc38a81448f4ff5b3021fd2b02f145790f94936b2db.sdkstatcache
+    cd /Users/runner/work/ride/ride/ios/App/App.xcodeproj
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode_26.6.app/Contents/Developer/Platforms/WatchSimulator.platform/Developer/SDKs/WatchSimulator26.5.sdk -o /var/folders/jn/h2s6tv791h76hrvb66f711gm0000gn/C/com.apple.DeveloperTools/26.6-17F113/Xcode/SDKStatCaches.noindex/watchsimulator26.5-23T570-688ef53f1462e2c8f657fdc38a81448f4ff5b3021fd2b02f145790f94936b2db.sdkstatcache
+
+CreateBuildDirectory /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules
+    cd /Users/runner/work/ride/ride/ios/App/App.xcodeproj
+    builtin-create-build-directory /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules
+
+CreateBuildDirectory /Users/runner/work/ride/ride/build/pic2/ExplicitPrecompiledModules
+    cd /Users/runner/work/ride/ride/ios/App/App.xcodeproj
+    builtin-create-build-directory /Users/runner/work/ride/ride/build/pic2/ExplicitPrecompiledModules
+
+CreateBuildDirectory /Users/runner/work/ride/ride/build/pic2/EagerLinkingTBDs/Debug-watchsimulator
+    cd /Users/runner/work/ride/ride/ios/App/App.xcodeproj
+    builtin-create-build-directory /Users/runner/work/ride/ride/build/pic2/EagerLinkingTBDs/Debug-watchsimulator
+
+WriteAuxiliaryFile /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/App-0ca3007d900a678c2b4d53418799ee3d-VFS-watchsimulator/all-product-headers.yaml
+    cd /Users/runner/work/ride/ride/ios/App/App.xcodeproj
+    write-file /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/App-0ca3007d900a678c2b4d53418799ee3d-VFS-watchsimulator/all-product-headers.yaml
+
+CreateBuildDirectory /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator
+    cd /Users/runner/work/ride/ride/ios/App/App.xcodeproj
+    builtin-create-build-directory /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator
+
+WriteAuxiliaryFile /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/x86_64/CockpitTile.SwiftFileList (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    write-file /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/x86_64/CockpitTile.SwiftFileList
+
+WriteAuxiliaryFile /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/x86_64/CockpitTile_const_extract_protocols.json (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    write-file /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/x86_64/CockpitTile_const_extract_protocols.json
+
+WriteAuxiliaryFile /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/x86_64/CockpitTile.SwiftConstValuesFileList (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    write-file /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/x86_64/CockpitTile.SwiftConstValuesFileList
+
+WriteAuxiliaryFile /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/x86_64/CockpitTile.LinkFileList (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    write-file /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/x86_64/CockpitTile.LinkFileList
+
+WriteAuxiliaryFile /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/x86_64/CockpitTile-OutputFileMap.json (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    write-file /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/x86_64/CockpitTile-OutputFileMap.json
+
+WriteAuxiliaryFile /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/arm64/CockpitTile.SwiftFileList (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    write-file /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/arm64/CockpitTile.SwiftFileList
+
+WriteAuxiliaryFile /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/arm64/CockpitTile_const_extract_protocols.json (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    write-file /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/arm64/CockpitTile_const_extract_protocols.json
+
+WriteAuxiliaryFile /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/arm64/CockpitTile.SwiftConstValuesFileList (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    write-file /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/arm64/CockpitTile.SwiftConstValuesFileList
+
+WriteAuxiliaryFile /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/arm64/CockpitTile.LinkFileList (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    write-file /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/arm64/CockpitTile.LinkFileList
+
+WriteAuxiliaryFile /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/arm64/CockpitTile-OutputFileMap.json (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    write-file /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/arm64/CockpitTile-OutputFileMap.json
+
+WriteAuxiliaryFile /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/CockpitTile.hmap (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    write-file /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/CockpitTile.hmap
+
+WriteAuxiliaryFile /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/CockpitTile.DependencyStaticMetadataFileList (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    write-file /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/CockpitTile.DependencyStaticMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/CockpitTile.DependencyMetadataFileList (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    write-file /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/CockpitTile.DependencyMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/CockpitTile-project-headers.hmap (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    write-file /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/CockpitTile-project-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/CockpitTile-own-target-headers.hmap (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    write-file /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/CockpitTile-own-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/CockpitTile-generated-files.hmap (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    write-file /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/CockpitTile-generated-files.hmap
+
+WriteAuxiliaryFile /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/CockpitTile-all-target-headers.hmap (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    write-file /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/CockpitTile-all-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/CockpitTile-all-non-framework-target-headers.hmap (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    write-file /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/CockpitTile-all-non-framework-target-headers.hmap
+
+MkDir /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitTile.appex (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    /bin/mkdir -p /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitTile.appex
+
+MkDir /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/assetcatalog_output/thinned (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    /bin/mkdir -p /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/assetcatalog_output/thinned
+
+MkDir /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/assetcatalog_output/unthinned (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    /bin/mkdir -p /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/assetcatalog_output/unthinned
+
+GenerateAssetSymbols /Users/runner/work/ride/ride/ios/App/Tile/Assets.xcassets (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/actool /Users/runner/work/ride/ride/ios/App/Tile/Assets.xcassets --compile /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitTile.appex --output-format human-readable-text --notices --warnings --export-dependency-info /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/assetcatalog_dependencies --output-partial-info-plist /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/assetcatalog_generated_info.plist --compress-pngs --enable-on-demand-resources NO --standalone-icon-behavior all --development-region en --target-device watch --minimum-deployment-target 10.0 --platform watchsimulator --bundle-identifier cycling.antogo.ride.watchkitapp.tile --generate-swift-asset-symbol-extensions NO --generate-swift-asset-symbols /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/DerivedSources/GeneratedAssetSymbols.swift --generate-objc-asset-symbols /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/DerivedSources/GeneratedAssetSymbols.h --generate-asset-symbol-index /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/DerivedSources/GeneratedAssetSymbols-Index.plist
+/* com.apple.actool.compilation-results */
+/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/DerivedSources/GeneratedAssetSymbols-Index.plist
+/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/DerivedSources/GeneratedAssetSymbols.h
+/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/DerivedSources/GeneratedAssetSymbols.swift
+
+
+CpResource /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitTile.appex/BarlowSemiCondensed-SemiBold.ttf /Users/runner/work/ride/ride/ios/App/Watch/Fonts/BarlowSemiCondensed-SemiBold.ttf (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /Users/runner/work/ride/ride/ios/App/Watch/Fonts/BarlowSemiCondensed-SemiBold.ttf /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitTile.appex
+
+CpResource /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitTile.appex/BarlowSemiCondensed-OFL.txt /Users/runner/work/ride/ride/ios/App/Watch/Fonts/BarlowSemiCondensed-OFL.txt (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /Users/runner/work/ride/ride/ios/App/Watch/Fonts/BarlowSemiCondensed-OFL.txt /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitTile.appex
+
+CpResource /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitTile.appex/BarlowSemiCondensed-Bold.ttf /Users/runner/work/ride/ride/ios/App/Watch/Fonts/BarlowSemiCondensed-Bold.ttf (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /Users/runner/work/ride/ride/ios/App/Watch/Fonts/BarlowSemiCondensed-Bold.ttf /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitTile.appex
+
+CompileAssetCatalogVariant thinned /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitTile.appex /Users/runner/work/ride/ride/ios/App/Tile/Assets.xcassets (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/actool /Users/runner/work/ride/ride/ios/App/Tile/Assets.xcassets --compile /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/assetcatalog_output/thinned --output-format human-readable-text --notices --warnings --export-dependency-info /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/assetcatalog_dependencies_thinned --output-partial-info-plist /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/assetcatalog_generated_info.plist_thinned --compress-pngs --enable-on-demand-resources NO --standalone-icon-behavior all --development-region en --target-device watch --minimum-deployment-target 10.0 --platform watchsimulator
+/* com.apple.actool.compilation-results */
+/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/assetcatalog_generated_info.plist_thinned
+/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/assetcatalog_output/thinned/Assets.car
+
+
+SwiftDriver CockpitTile normal x86_64 com.apple.xcode.tools.swift.compiler (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    builtin-SwiftDriver -- /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name CockpitTile -Onone @/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/x86_64/CockpitTile.SwiftFileList -DDEBUG -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.6.app/Contents/Developer/Platforms/WatchSimulator.platform/Developer/SDKs/WatchSimulator26.5.sdk -target x86_64-apple-watchos10.0-simulator -g -Xfrontend -serialize-debugging-options -application-extension -enable-testing -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator -F /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator -c -j5 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /var/folders/jn/h2s6tv791h76hrvb66f711gm0000gn/C/com.apple.DeveloperTools/26.6-17F113/Xcode/SDKStatCaches.noindex/watchsimulator26.5-23T570-688ef53f1462e2c8f657fdc38a81448f4ff5b3021fd2b02f145790f94936b2db.sdkstatcache -output-file-map /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/x86_64/CockpitTile-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/x86_64/CockpitTile.swiftmodule -validate-clang-modules-once -clang-build-session-file /var/folders/jn/h2s6tv791h76hrvb66f711gm0000gn/C/org.llvm.clang/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/x86_64/CockpitTile_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/CockpitTile-generated-files.hmap -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/CockpitTile-own-target-headers.hmap -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/CockpitTile-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/CockpitTile-project-headers.hmap -Xcc -I/Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/include -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/DerivedSources-normal/x86_64 -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/DerivedSources/x86_64 -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/x86_64/CockpitTile-Swift.h -working-directory /Users/runner/work/ride/ride/ios/App -experimental-emit-module-separately -disable-cmo
+
+SwiftDriver CockpitTile normal arm64 com.apple.xcode.tools.swift.compiler (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    builtin-SwiftDriver -- /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name CockpitTile -Onone @/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/arm64/CockpitTile.SwiftFileList -DDEBUG -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.6.app/Contents/Developer/Platforms/WatchSimulator.platform/Developer/SDKs/WatchSimulator26.5.sdk -target arm64-apple-watchos10.0-simulator -g -Xfrontend -serialize-debugging-options -application-extension -enable-testing -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator -F /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator -c -j5 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /var/folders/jn/h2s6tv791h76hrvb66f711gm0000gn/C/com.apple.DeveloperTools/26.6-17F113/Xcode/SDKStatCaches.noindex/watchsimulator26.5-23T570-688ef53f1462e2c8f657fdc38a81448f4ff5b3021fd2b02f145790f94936b2db.sdkstatcache -output-file-map /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/arm64/CockpitTile-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/arm64/CockpitTile.swiftmodule -validate-clang-modules-once -clang-build-session-file /var/folders/jn/h2s6tv791h76hrvb66f711gm0000gn/C/org.llvm.clang/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/arm64/CockpitTile_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/CockpitTile-generated-files.hmap -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/CockpitTile-own-target-headers.hmap -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/CockpitTile-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/CockpitTile-project-headers.hmap -Xcc -I/Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/include -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/arm64/CockpitTile-Swift.h -working-directory /Users/runner/work/ride/ride/ios/App -experimental-emit-module-separately -disable-cmo
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_Builtin_float-7AYWOOMJXH8KPKTREDOMQG3UF.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/DeveloperToolsSupport-BBV0O3XMZJMU7Y2B4MPNH5Q3A.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/SwiftShims-1SIGAJ39QIK7W8ZD5XUV7CU4L.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_AvailabilityInternal-2057NS739DSRW7CQ4HWE3AC9D.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_AvailabilityInternal-7NLEYW75G9EZSG33BGDI334X1.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_Builtin_float-83A7D703OO8X76FXT7JZI2U38.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/DeveloperToolsSupport-1SGMIX532UNNOPK091WGDDFQE.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_SwiftConcurrencyShims-ANVWQH130DUIXGP8BUIDI7KXK.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_Builtin_stdarg-E95MM9CDZ08INBQCFIF48GBCM.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/ptrauth-D9G2ZJVJIJSKH5VSKXGAT8QBR.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_Builtin_stddef-7HYOR2328VNF2Z28SNJD9QNNC.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_SwiftConcurrencyShims-6JQ9KS570HNMN3BT2F77MMUAG.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/ptrauth-6K6XBO1N2FZOXOE55HOJOIU0I.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_Builtin_stddef-6QNLN1ZR6OQTFJQ2T49VB19O5.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_Builtin_stdarg-33IPH31AK3JE2PJFTRUVW2LG0.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/ptrcheck-5IASFO9F2BUOPMJK1NWFGAA31.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/SwiftShims-EC54VMY1KDPZRGTWDF4P3Y0Y9.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/ptrcheck-ACCPX0A2TV3GGBJJJ27DE3RG4.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_Builtin_stdbool-2G4AQRZC9NUQUNQTTU3EK4JAC.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_Builtin_stdbool-NV7C7QP0V3HEPWTQ0A174OH8.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_DarwinFoundation1-EA7RYLHHYTKLHDKTXC7OQYZ9J.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_DarwinFoundation1-26RI8B29S1YQL288U5CP58201.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_DarwinFoundation2-AKJZN27KNFT30800VV7JWADUL.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/ExtensionFoundation-3D0D074L4JRPYUITUWBL4AH0B.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_Builtin_limits-EV8FMGOESVKMVL6ALP36M5EVX.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_Builtin_limits-8HN7T9RAYIAZM3BLVX6P5OGHA.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_DarwinFoundation2-9WSIN54ZLQNDCXNXNWZI0EIFI.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/ExtensionFoundation-E86O4G3TCDANED54QXKFALS5N.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/sys_types-9K3RW86KM0QQ9W9PLNJFKRF0K.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_Builtin_stdint-E42ZQDFLPL6SRJNSFZMB2G1RI.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_Builtin_tgmath-B5XFJ1EY00RFTAKFGEJM3NJ9Y.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_Builtin_tgmath-ASXKOFU2P5JPC464OAUPIRCBD.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/sys_types-1D1O9YL9WKHM7S4C2LF2OGX4K.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_Builtin_stdint-CQ6090SEBAS0YZE6QR9BPHVLJ.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_DarwinFoundation3-1ZI2LQ82F76YTSCBEDG6B9KUS.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_Builtin_stdatomic-AZ85J3VM2FBS4SDTQMRN7111F.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_Builtin_intrinsics-8JN5XMF817GO7O60B5F95XX2Y.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_Builtin_stdatomic-4XHE1ZJ8FQIKFXD0JRLS8KUFR.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_DarwinFoundation3-9LX0G2B6HJL2G56XB3CYEBKXC.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_Builtin_inttypes-CFQT03YXGS6FQMMWTUYE2NN5M.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_Builtin_intrinsics-69PZIEP1Y6BAXYA80F0UUK8G7.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/Darwin-5ZTFEECBVD2YBTGTTYJBCB9RU.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_Builtin_inttypes-43EV5UJ0R21BOLW6I766UPFO4.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/simd-EJAODTMD00QXOFM9UT1012FU8.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/Darwin-2BTYFUJIKSPJ75ME7YVFR6S9B.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/MachO-FQ75HNKZD338LR1WZP5OGCH1.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/ObjectiveC-4Y8JMTR9WH9LZSCKFK252HAYH.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/simd-4RBOGGED7Z694ROSZJ9SV3GFB.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/os_object-C8HM5F1J7P83Z0ISNYO0X9KLV.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/MachO-8DIXO1YJSQUUKB78VVQYOAJC1.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/ObjectiveC-6KMB2NWELY9FSDCC0WWQ0RXG3.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/os_workgroup-6RGYFM8EUPE7K37ZK28J94PVW.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/os_object-5QLBFT0K1CNYUTQEST9I4C6AW.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/Dispatch-CVIGC19XFUJ7PEQEGM8QM92KT.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/Spatial-CSYG23NLQAH08T5QT92OR6K19.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/os_workgroup-E86VGB5EJW8YY3O2GA3XX617W.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/XPC-7UUGWKG49FTGMTTG7EIX9ICJR.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/CoreFoundation-4TJC9Z1SN833SS5COLDHY9XU2.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/Dispatch-BM2BW4G33H1CDF7E45O9KBSLS.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/os-6MDNZOOWVLCX9OQK3V0WZFINZ.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/dnssd-2RO1WN0VN52W2NY84K8LBPNLA.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/XPC-8OGXW1EAFQFLF769E2URPJNAL.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/CoreFoundation-9W0FY1DW37C385CWAY6WM0QHH.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/Spatial-CGWESML5ZLG44YAW91UQD9OI.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/Security-EUUS8QXF4RNX7D1LZXFYJYXTB.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/dnssd-25RYZDH4DMQL4YKL3BM6H0ZPX.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/os-F36WI66DK4NNHTKL5UIM9MGBB.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/CoreGraphics-9L0AFT8LS38Y1WDB958WQEX8V.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/Foundation-ACTIP90ID2X9HV7WA3Z8GX5WT.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/CoreGraphics-2E7P4WY0V903CQN5YZGVJO4ZE.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/Security-1P5BU3DH7ANIDJ5K4DLJ881T4.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/CoreVideo-CJL6F3XU56F1OUNAGC5JUF0R1.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/CoreText-3CF5LAH1DA41VG0PXKVUDYQRC.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/Foundation-3WZGH7O0K3LDZJG6MAM4BZUQW.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/CoreText-E8FDKBOB3SZ0L3BXPV83UJQH7.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/CoreVideo-CEKL77Z9IAEB3EYQFY4T5TG3L.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/UIUtilities-29FONCAAU52Q6T23C4RW4PNUA.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/OSLog-AQRAHK3YRTAHYLY0WSAUBVYH3.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/CoreData-LC96X7RXG149RRCTV65I2PIW.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/DataDetection-9LW6Y2HUE0DVB5R0UX13EXQ7S.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/SceneKit-9HNHOPQ63GN2KSTVFAAQCQ8B3.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/QuartzCore-CZP81L6YOVZPY37YOSI6FG8D7.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/CoreTransferable-9GE0B4M1CYG32NPAC6M2A9ZM3.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/WidgetKit-5ZUQTSJ2Y42MJJDN0TMMQQU5V.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/Symbols-35WFVLL5HQSGG6UYA7BBGP3U6.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/QuartzCore-5VJ5WPCRZ88T6TZ74B5CGX9NA.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/DataDetection-FXB3AEK6AU7X402KHNZ77OJF.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/CoreTransferable-A031F3RYFYNPXE881ZG4T55ZA.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/UniformTypeIdentifiers-C17GTL7S9D8CP4MMPE0ICLG64.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_LocationEssentials-BKQZB1BN40TKJJVH6E2G3U5I.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/AppIntents-ESU96PNZHWKJZD7ZPLQ1UJ5MY.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/RelevanceKit-B18TLRGZBI79AZCYEG7EDDO6F.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/SwiftUICore-CVBJJZLZXKEFCIDYXY887N37I.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/SceneKit-29EH4TX8Z02ZCFAA8ESAUEN61.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/CoreLocation-EEF76CMU2AFPBZCIYU2XYFKHF.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/Accessibility-4512YQW9KCQF2YFV464EX2TWS.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/SwiftUICore-CTG35MBWB6LEOF5GX4IQV5TLB.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_LocationEssentials-6LQMUAC4QX2PBX42DTLOIB7GM.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/Symbols-8R8OZNAFH9N78FCYOST1IHAQT.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/OSLog-2TJLFOTBI0JSHI8FGYKIGHVJL.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/UIUtilities-ED3HMMGFBFFGM261FMZ0SOR6C.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/CoreData-8G3D9PQ1V7KZI56SDFS2HLHR4.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/RelevanceKit-D19M409JPPSEPAMC9CSA9R9A6.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/CoreLocation-DZVPU7PLV7TCN5MH0ZAEAK40V.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/AppIntents-90EG14RKEKIDU1VGLXDIWJO73.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/Network-E1V4AAKS5Y74MQFC5UC8H0F84.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/Accessibility-DXUQJDAFJWR6GN5YWIFY5FDBE.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/UniformTypeIdentifiers-1YLVL3L17JMH7OQNZXFOXH5QW.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/WidgetKit-BVCQB5VIPV30FDJIOAKOY9ELQ.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/UserNotifications-CGJQMMQ8KAO9CA5YQ78JA2ZWC.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/Network-7W25VA45XEZ4154BE6ZVOS1H0.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/UserNotifications-2X3YNTHBN5U6ZSHUUP0LNLQON.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/Intents-1MZ3PHE5A0442MOWXRWDSO2C1.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/UIKit-C7YRY5V9VFFFW6WZ0QI52LJY8.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/Intents-31BBIRM34MMKRQZ5F26996OLX.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/UIKit-82IZ15KXEJUIIG8YIB5DOZJ2L.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/MapKit-PTNDLB9589KSM9AFA2UEIHVD.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/HomeKit-EPP6BJJAMJW1IW0K0O0E05GJZ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/HomeKit-4V45MG0LEXBG5TFKAW49IDL45.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/MapKit-71E1HMWB7SKHHC7RC60OK2EJ3.pcm
+
+LinkAssetCatalog /Users/runner/work/ride/ride/ios/App/Tile/Assets.xcassets (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    builtin-linkAssetCatalog --thinned /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/assetcatalog_output/thinned --thinned-dependencies /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/assetcatalog_dependencies_thinned --thinned-info-plist-content /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/assetcatalog_generated_info.plist_thinned --unthinned /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/assetcatalog_output/unthinned --unthinned-dependencies /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/assetcatalog_dependencies_unthinned --unthinned-info-plist-content /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/assetcatalog_generated_info.plist_unthinned --output /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitTile.appex --plist-output /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/assetcatalog_generated_info.plist
+note: Emplaced /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitTile.appex/Assets.car (in target 'CockpitTile' from project 'App')
+
+ProcessInfoPlistFile /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitTile.appex/Info.plist /Users/runner/work/ride/ride/ios/App/Tile/Info.plist (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    builtin-infoPlistUtility /Users/runner/work/ride/ride/ios/App/Tile/Info.plist -producttype com.apple.product-type.app-extension -expandbuildsettings -format binary -platform watchsimulator -additionalcontentfile /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/assetcatalog_generated_info.plist -o /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitTile.appex/Info.plist
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/WatchKit-AO1LV3Q3CI8WFMG8AF6RT8UHB.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/WatchKit-6S80UZKQGI0XI3MTOTB9I27C2.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/SwiftUI-1M3I0JPWI98D0LVRGK856XA07.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/SwiftUI-WQE92WAKHY5JO4TOAW3DHWGE.pcm
+
+SwiftEmitModule normal x86_64 Emitting\ module\ for\ CockpitTile (in target 'CockpitTile' from project 'App')
+EmitSwiftModule normal x86_64 (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    
+
+SwiftCompile normal x86_64 Compiling\ GeneratedAssetSymbols.swift /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/DerivedSources/GeneratedAssetSymbols.swift (in target 'CockpitTile' from project 'App')
+
+SwiftCompile normal x86_64 /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/DerivedSources/GeneratedAssetSymbols.swift (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    
+
+SwiftCompile normal x86_64 Compiling\ TileState.swift /Users/runner/work/ride/ride/ios/App/Watch/TileState.swift (in target 'CockpitTile' from project 'App')
+SwiftCompile normal x86_64 /Users/runner/work/ride/ride/ios/App/Watch/TileState.swift (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    
+
+SwiftCompile normal x86_64 Compiling\ CockpitTile.swift /Users/runner/work/ride/ride/ios/App/Tile/CockpitTile.swift (in target 'CockpitTile' from project 'App')
+SwiftCompile normal x86_64 /Users/runner/work/ride/ride/ios/App/Tile/CockpitTile.swift (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    
+
+SwiftEmitModule normal arm64 Emitting\ module\ for\ CockpitTile (in target 'CockpitTile' from project 'App')
+
+EmitSwiftModule normal arm64 (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    
+
+SwiftCompile normal arm64 Compiling\ CockpitTile.swift /Users/runner/work/ride/ride/ios/App/Tile/CockpitTile.swift (in target 'CockpitTile' from project 'App')
+SwiftCompile normal arm64 /Users/runner/work/ride/ride/ios/App/Tile/CockpitTile.swift (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    
+
+SwiftDriverJobDiscovery normal x86_64 Compiling GeneratedAssetSymbols.swift (in target 'CockpitTile' from project 'App')
+
+SwiftCompile normal arm64 Compiling\ TileState.swift /Users/runner/work/ride/ride/ios/App/Watch/TileState.swift (in target 'CockpitTile' from project 'App')
+
+SwiftCompile normal arm64 /Users/runner/work/ride/ride/ios/App/Watch/TileState.swift (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    
+
+SwiftDriverJobDiscovery normal x86_64 Emitting module for CockpitTile (in target 'CockpitTile' from project 'App')
+
+SwiftDriver\ Compilation\ Requirements CockpitTile normal x86_64 com.apple.xcode.tools.swift.compiler (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    builtin-Swift-Compilation-Requirements -- /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name CockpitTile -Onone @/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/x86_64/CockpitTile.SwiftFileList -DDEBUG -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.6.app/Contents/Developer/Platforms/WatchSimulator.platform/Developer/SDKs/WatchSimulator26.5.sdk -target x86_64-apple-watchos10.0-simulator -g -Xfrontend -serialize-debugging-options -application-extension -enable-testing -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator -F /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator -c -j5 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /var/folders/jn/h2s6tv791h76hrvb66f711gm0000gn/C/com.apple.DeveloperTools/26.6-17F113/Xcode/SDKStatCaches.noindex/watchsimulator26.5-23T570-688ef53f1462e2c8f657fdc38a81448f4ff5b3021fd2b02f145790f94936b2db.sdkstatcache -output-file-map /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/x86_64/CockpitTile-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/x86_64/CockpitTile.swiftmodule -validate-clang-modules-once -clang-build-session-file /var/folders/jn/h2s6tv791h76hrvb66f711gm0000gn/C/org.llvm.clang/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/x86_64/CockpitTile_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/CockpitTile-generated-files.hmap -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/CockpitTile-own-target-headers.hmap -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/CockpitTile-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/CockpitTile-project-headers.hmap -Xcc -I/Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/include -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/DerivedSources-normal/x86_64 -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/DerivedSources/x86_64 -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/x86_64/CockpitTile-Swift.h -working-directory /Users/runner/work/ride/ride/ios/App -experimental-emit-module-separately -disable-cmo
+
+SwiftDriverJobDiscovery normal arm64 Emitting module for CockpitTile (in target 'CockpitTile' from project 'App')
+
+SwiftDriver\ Compilation\ Requirements CockpitTile normal arm64 com.apple.xcode.tools.swift.compiler (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    builtin-Swift-Compilation-Requirements -- /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name CockpitTile -Onone @/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/arm64/CockpitTile.SwiftFileList -DDEBUG -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.6.app/Contents/Developer/Platforms/WatchSimulator.platform/Developer/SDKs/WatchSimulator26.5.sdk -target arm64-apple-watchos10.0-simulator -g -Xfrontend -serialize-debugging-options -application-extension -enable-testing -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator -F /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator -c -j5 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /var/folders/jn/h2s6tv791h76hrvb66f711gm0000gn/C/com.apple.DeveloperTools/26.6-17F113/Xcode/SDKStatCaches.noindex/watchsimulator26.5-23T570-688ef53f1462e2c8f657fdc38a81448f4ff5b3021fd2b02f145790f94936b2db.sdkstatcache -output-file-map /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/arm64/CockpitTile-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/arm64/CockpitTile.swiftmodule -validate-clang-modules-once -clang-build-session-file /var/folders/jn/h2s6tv791h76hrvb66f711gm0000gn/C/org.llvm.clang/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/arm64/CockpitTile_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/CockpitTile-generated-files.hmap -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/CockpitTile-own-target-headers.hmap -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/CockpitTile-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/CockpitTile-project-headers.hmap -Xcc -I/Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/include -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/arm64/CockpitTile-Swift.h -working-directory /Users/runner/work/ride/ride/ios/App -experimental-emit-module-separately -disable-cmo
+
+SwiftCompile normal arm64 Compiling\ GeneratedAssetSymbols.swift /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/DerivedSources/GeneratedAssetSymbols.swift (in target 'CockpitTile' from project 'App')
+
+SwiftCompile normal arm64 /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/DerivedSources/GeneratedAssetSymbols.swift (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    
+
+SwiftDriverJobDiscovery normal x86_64 Compiling TileState.swift (in target 'CockpitTile' from project 'App')
+
+SwiftMergeGeneratedHeaders /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/DerivedSources/CockpitTile-Swift.h /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/arm64/CockpitTile-Swift.h /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/x86_64/CockpitTile-Swift.h (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    builtin-swiftHeaderTool -arch arm64 /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/arm64/CockpitTile-Swift.h -arch x86_64 /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/x86_64/CockpitTile-Swift.h -o /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/DerivedSources/CockpitTile-Swift.h
+
+Copy /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitTile.swiftmodule/x86_64-apple-watchos-simulator.swiftmodule /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/x86_64/CockpitTile.swiftmodule (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/x86_64/CockpitTile.swiftmodule /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitTile.swiftmodule/x86_64-apple-watchos-simulator.swiftmodule
+
+Copy /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitTile.swiftmodule/x86_64-apple-watchos-simulator.swiftdoc /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/x86_64/CockpitTile.swiftdoc (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/x86_64/CockpitTile.swiftdoc /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitTile.swiftmodule/x86_64-apple-watchos-simulator.swiftdoc
+
+Copy /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitTile.swiftmodule/x86_64-apple-watchos-simulator.abi.json /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/x86_64/CockpitTile.abi.json (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/x86_64/CockpitTile.abi.json /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitTile.swiftmodule/x86_64-apple-watchos-simulator.abi.json
+
+Copy /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitTile.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/arm64/CockpitTile.swiftmodule (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/arm64/CockpitTile.swiftmodule /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitTile.swiftmodule/arm64-apple-watchos-simulator.swiftmodule
+
+Copy /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitTile.swiftmodule/arm64-apple-watchos-simulator.swiftdoc /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/arm64/CockpitTile.swiftdoc (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/arm64/CockpitTile.swiftdoc /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitTile.swiftmodule/arm64-apple-watchos-simulator.swiftdoc
+
+Copy /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitTile.swiftmodule/arm64-apple-watchos-simulator.abi.json /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/arm64/CockpitTile.abi.json (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/arm64/CockpitTile.abi.json /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitTile.swiftmodule/arm64-apple-watchos-simulator.abi.json
+
+Copy /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitTile.swiftmodule/Project/x86_64-apple-watchos-simulator.swiftsourceinfo /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/x86_64/CockpitTile.swiftsourceinfo (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/x86_64/CockpitTile.swiftsourceinfo /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitTile.swiftmodule/Project/x86_64-apple-watchos-simulator.swiftsourceinfo
+
+Copy /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitTile.swiftmodule/Project/arm64-apple-watchos-simulator.swiftsourceinfo /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/arm64/CockpitTile.swiftsourceinfo (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/arm64/CockpitTile.swiftsourceinfo /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitTile.swiftmodule/Project/arm64-apple-watchos-simulator.swiftsourceinfo
+
+SwiftDriverJobDiscovery normal arm64 Compiling GeneratedAssetSymbols.swift (in target 'CockpitTile' from project 'App')
+
+SwiftDriverJobDiscovery normal arm64 Compiling TileState.swift (in target 'CockpitTile' from project 'App')
+
+SwiftDriverJobDiscovery normal x86_64 Compiling CockpitTile.swift (in target 'CockpitTile' from project 'App')
+
+SwiftDriver\ Compilation CockpitTile normal x86_64 com.apple.xcode.tools.swift.compiler (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    builtin-Swift-Compilation -- /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name CockpitTile -Onone @/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/x86_64/CockpitTile.SwiftFileList -DDEBUG -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.6.app/Contents/Developer/Platforms/WatchSimulator.platform/Developer/SDKs/WatchSimulator26.5.sdk -target x86_64-apple-watchos10.0-simulator -g -Xfrontend -serialize-debugging-options -application-extension -enable-testing -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator -F /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator -c -j5 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /var/folders/jn/h2s6tv791h76hrvb66f711gm0000gn/C/com.apple.DeveloperTools/26.6-17F113/Xcode/SDKStatCaches.noindex/watchsimulator26.5-23T570-688ef53f1462e2c8f657fdc38a81448f4ff5b3021fd2b02f145790f94936b2db.sdkstatcache -output-file-map /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/x86_64/CockpitTile-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/x86_64/CockpitTile.swiftmodule -validate-clang-modules-once -clang-build-session-file /var/folders/jn/h2s6tv791h76hrvb66f711gm0000gn/C/org.llvm.clang/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/x86_64/CockpitTile_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/CockpitTile-generated-files.hmap -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/CockpitTile-own-target-headers.hmap -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/CockpitTile-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/CockpitTile-project-headers.hmap -Xcc -I/Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/include -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/DerivedSources-normal/x86_64 -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/DerivedSources/x86_64 -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/x86_64/CockpitTile-Swift.h -working-directory /Users/runner/work/ride/ride/ios/App -experimental-emit-module-separately -disable-cmo
+
+Ld /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/x86_64/Binary/CockpitTile normal x86_64 (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target x86_64-apple-watchos10.0-simulator -isysroot /Applications/Xcode_26.6.app/Contents/Developer/Platforms/WatchSimulator.platform/Developer/SDKs/WatchSimulator26.5.sdk -O0 -L/Users/runner/work/ride/ride/build/pic2/EagerLinkingTBDs/Debug-watchsimulator -L/Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator -F/Users/runner/work/ride/ride/build/pic2/EagerLinkingTBDs/Debug-watchsimulator -F/Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator -filelist /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/x86_64/CockpitTile.LinkFileList -Xlinker -rpath -Xlinker /usr/lib/swift -Xlinker -rpath -Xlinker @executable_path/Frameworks -Xlinker -rpath -Xlinker @executable_path/../../Frameworks -Xlinker -dead_strip -Xlinker -object_path_lto -Xlinker /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/x86_64/CockpitTile_lto.o -rdynamic -Xlinker -no_deduplicate -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/x86_64/CockpitTile_dependency_info.dat -e _NSExtensionMain -fapplication-extension -fobjc-link-runtime -L/Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/x86_64/CockpitTile.swiftmodule @/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/x86_64/CockpitTile-linker-args.resp -o /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/x86_64/Binary/CockpitTile
+
+SwiftDriverJobDiscovery normal arm64 Compiling CockpitTile.swift (in target 'CockpitTile' from project 'App')
+
+SwiftDriver\ Compilation CockpitTile normal arm64 com.apple.xcode.tools.swift.compiler (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    builtin-Swift-Compilation -- /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name CockpitTile -Onone @/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/arm64/CockpitTile.SwiftFileList -DDEBUG -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.6.app/Contents/Developer/Platforms/WatchSimulator.platform/Developer/SDKs/WatchSimulator26.5.sdk -target arm64-apple-watchos10.0-simulator -g -Xfrontend -serialize-debugging-options -application-extension -enable-testing -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator -F /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator -c -j5 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /var/folders/jn/h2s6tv791h76hrvb66f711gm0000gn/C/com.apple.DeveloperTools/26.6-17F113/Xcode/SDKStatCaches.noindex/watchsimulator26.5-23T570-688ef53f1462e2c8f657fdc38a81448f4ff5b3021fd2b02f145790f94936b2db.sdkstatcache -output-file-map /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/arm64/CockpitTile-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/arm64/CockpitTile.swiftmodule -validate-clang-modules-once -clang-build-session-file /var/folders/jn/h2s6tv791h76hrvb66f711gm0000gn/C/org.llvm.clang/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/arm64/CockpitTile_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/CockpitTile-generated-files.hmap -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/CockpitTile-own-target-headers.hmap -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/CockpitTile-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/CockpitTile-project-headers.hmap -Xcc -I/Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/include -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/arm64/CockpitTile-Swift.h -working-directory /Users/runner/work/ride/ride/ios/App -experimental-emit-module-separately -disable-cmo
+
+Ld /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/arm64/Binary/CockpitTile normal arm64 (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-watchos10.0-simulator -isysroot /Applications/Xcode_26.6.app/Contents/Developer/Platforms/WatchSimulator.platform/Developer/SDKs/WatchSimulator26.5.sdk -O0 -L/Users/runner/work/ride/ride/build/pic2/EagerLinkingTBDs/Debug-watchsimulator -L/Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator -F/Users/runner/work/ride/ride/build/pic2/EagerLinkingTBDs/Debug-watchsimulator -F/Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator -filelist /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/arm64/CockpitTile.LinkFileList -Xlinker -rpath -Xlinker /usr/lib/swift -Xlinker -rpath -Xlinker @executable_path/Frameworks -Xlinker -rpath -Xlinker @executable_path/../../Frameworks -Xlinker -dead_strip -Xlinker -object_path_lto -Xlinker /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/arm64/CockpitTile_lto.o -rdynamic -Xlinker -no_deduplicate -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/arm64/CockpitTile_dependency_info.dat -e _NSExtensionMain -fapplication-extension -fobjc-link-runtime -L/Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/arm64/CockpitTile.swiftmodule @/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/arm64/CockpitTile-linker-args.resp -o /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/arm64/Binary/CockpitTile
+
+CreateUniversalBinary /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitTile.appex/CockpitTile normal arm64\ x86_64 (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/lipo -create /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/arm64/Binary/CockpitTile /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/x86_64/Binary/CockpitTile -output /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitTile.appex/CockpitTile
+
+ExtractAppIntentsMetadata (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.d40x6T/Metal.xctoolchain --module-name CockpitTile --sdk-root /Applications/Xcode_26.6.app/Contents/Developer/Platforms/WatchSimulator.platform/Developer/SDKs/WatchSimulator26.5.sdk --xcode-version 17F113 --platform-family watchOS --deployment-target 10.0 --bundle-identifier cycling.antogo.ride.watchkitapp.tile --output /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitTile.appex --target-triple arm64-apple-watchos10.0-simulator --target-triple x86_64-apple-watchos10.0-simulator --binary-file /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitTile.appex/CockpitTile --dependency-file /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/arm64/CockpitTile_dependency_info.dat --dependency-file /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/x86_64/CockpitTile_dependency_info.dat --stringsdata-file /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --stringsdata-file /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/x86_64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/arm64/CockpitTile.SwiftFileList --source-file-list /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/x86_64/CockpitTile.SwiftFileList --metadata-file-list /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/CockpitTile.DependencyMetadataFileList --static-metadata-file-list /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/CockpitTile.DependencyStaticMetadataFileList --swift-const-vals-list /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/arm64/CockpitTile.SwiftConstValuesFileList --swift-const-vals-list /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitTile.build/Objects-normal/x86_64/CockpitTile.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --validate-assistant-intents --no-app-shortcuts-localization
+2026-12-15 01:46:15.303 appintentsmetadataprocessor[2327:10584] Starting appintentsmetadataprocessor export
+2026-12-15 01:46:15.324 appintentsmetadataprocessor[2327:10584] Extracted no relevant App Intents symbols, skipping writing output
+
+RegisterExecutionPolicyException /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitTile.appex (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    builtin-RegisterExecutionPolicyException /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitTile.appex
+
+Touch /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitTile.appex (in target 'CockpitTile' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    /usr/bin/touch -c /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitTile.appex
+
+warning: ONLY_ACTIVE_ARCH=YES requested with multiple ARCHS and no active architecture could be computed; building for all applicable architectures (in target 'CockpitWatch' from project 'App')
+WriteAuxiliaryFile /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/x86_64/CockpitWatch.LinkFileList (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    write-file /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/x86_64/CockpitWatch.LinkFileList
+
+WriteAuxiliaryFile /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/x86_64/CockpitWatch_const_extract_protocols.json (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    write-file /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/x86_64/CockpitWatch_const_extract_protocols.json
+
+WriteAuxiliaryFile /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/x86_64/CockpitWatch-OutputFileMap.json (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    write-file /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/x86_64/CockpitWatch-OutputFileMap.json
+
+WriteAuxiliaryFile /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/arm64/CockpitWatch.LinkFileList (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    write-file /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/arm64/CockpitWatch.LinkFileList
+
+WriteAuxiliaryFile /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/arm64/CockpitWatch_const_extract_protocols.json (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    write-file /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/arm64/CockpitWatch_const_extract_protocols.json
+
+WriteAuxiliaryFile /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/x86_64/CockpitWatch.SwiftFileList (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    write-file /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/x86_64/CockpitWatch.SwiftFileList
+
+WriteAuxiliaryFile /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/x86_64/CockpitWatch.SwiftConstValuesFileList (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    write-file /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/x86_64/CockpitWatch.SwiftConstValuesFileList
+
+WriteAuxiliaryFile /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/arm64/CockpitWatch.SwiftFileList (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    write-file /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/arm64/CockpitWatch.SwiftFileList
+
+WriteAuxiliaryFile /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/arm64/CockpitWatch.SwiftConstValuesFileList (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    write-file /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/arm64/CockpitWatch.SwiftConstValuesFileList
+
+WriteAuxiliaryFile /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/arm64/CockpitWatch-OutputFileMap.json (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    write-file /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/arm64/CockpitWatch-OutputFileMap.json
+
+WriteAuxiliaryFile /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/CockpitWatch.hmap (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    write-file /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/CockpitWatch.hmap
+
+WriteAuxiliaryFile /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/CockpitWatch.DependencyStaticMetadataFileList (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    write-file /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/CockpitWatch.DependencyStaticMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/CockpitWatch.DependencyMetadataFileList (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    write-file /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/CockpitWatch.DependencyMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/CockpitWatch-project-headers.hmap (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    write-file /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/CockpitWatch-project-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/CockpitWatch-own-target-headers.hmap (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    write-file /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/CockpitWatch-own-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/CockpitWatch-generated-files.hmap (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    write-file /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/CockpitWatch-generated-files.hmap
+
+WriteAuxiliaryFile /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/CockpitWatch-all-target-headers.hmap (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    write-file /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/CockpitWatch-all-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/CockpitWatch-all-non-framework-target-headers.hmap (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    write-file /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/CockpitWatch-all-non-framework-target-headers.hmap
+
+MkDir /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.app/PlugIns (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    /bin/mkdir -p /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.app/PlugIns
+
+MkDir /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.app (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    /bin/mkdir -p /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.app
+
+MkDir /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/assetcatalog_output/thinned (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    /bin/mkdir -p /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/assetcatalog_output/thinned
+
+MkDir /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/assetcatalog_output/unthinned (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    /bin/mkdir -p /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/assetcatalog_output/unthinned
+
+CpResource /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.app/PictureMap.json /Users/runner/work/ride/ride/ios/App/Watch/PictureMap.json (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /Users/runner/work/ride/ride/ios/App/Watch/PictureMap.json /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.app
+
+GenerateAssetSymbols /Users/runner/work/ride/ride/ios/App/Watch/Assets.xcassets (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/actool /Users/runner/work/ride/ride/ios/App/Watch/Assets.xcassets --compile /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.app --output-format human-readable-text --notices --warnings --export-dependency-info /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/assetcatalog_dependencies --output-partial-info-plist /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/assetcatalog_generated_info.plist --app-icon AppIcon --compress-pngs --enable-on-demand-resources YES --development-region en --target-device watch --minimum-deployment-target 10.0 --platform watchsimulator --bundle-identifier cycling.antogo.ride.watchkitapp --generate-swift-asset-symbol-extensions NO --generate-swift-asset-symbols /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/DerivedSources/GeneratedAssetSymbols.swift --generate-objc-asset-symbols /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/DerivedSources/GeneratedAssetSymbols.h --generate-asset-symbol-index /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/DerivedSources/GeneratedAssetSymbols-Index.plist
+/* com.apple.actool.compilation-results */
+/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/DerivedSources/GeneratedAssetSymbols-Index.plist
+/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/DerivedSources/GeneratedAssetSymbols.h
+/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/DerivedSources/GeneratedAssetSymbols.swift
+
+
+CpResource /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.app/BarlowSemiCondensed-SemiBold.ttf /Users/runner/work/ride/ride/ios/App/Watch/Fonts/BarlowSemiCondensed-SemiBold.ttf (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /Users/runner/work/ride/ride/ios/App/Watch/Fonts/BarlowSemiCondensed-SemiBold.ttf /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.app
+
+CpResource /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.app/BarlowSemiCondensed-OFL.txt /Users/runner/work/ride/ride/ios/App/Watch/Fonts/BarlowSemiCondensed-OFL.txt (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /Users/runner/work/ride/ride/ios/App/Watch/Fonts/BarlowSemiCondensed-OFL.txt /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.app
+
+CpResource /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.app/BarlowSemiCondensed-Medium.ttf /Users/runner/work/ride/ride/ios/App/Watch/Fonts/BarlowSemiCondensed-Medium.ttf (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /Users/runner/work/ride/ride/ios/App/Watch/Fonts/BarlowSemiCondensed-Medium.ttf /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.app
+
+CpResource /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.app/BarlowSemiCondensed-Bold.ttf /Users/runner/work/ride/ride/ios/App/Watch/Fonts/BarlowSemiCondensed-Bold.ttf (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /Users/runner/work/ride/ride/ios/App/Watch/Fonts/BarlowSemiCondensed-Bold.ttf /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.app
+
+CompileAssetCatalogVariant thinned /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.app /Users/runner/work/ride/ride/ios/App/Watch/Assets.xcassets (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/actool /Users/runner/work/ride/ride/ios/App/Watch/Assets.xcassets --compile /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/assetcatalog_output/thinned --output-format human-readable-text --notices --warnings --export-dependency-info /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/assetcatalog_dependencies_thinned --output-partial-info-plist /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/assetcatalog_generated_info.plist_thinned --app-icon AppIcon --compress-pngs --enable-on-demand-resources YES --development-region en --target-device watch --minimum-deployment-target 10.0 --platform watchsimulator
+/* com.apple.actool.compilation-results */
+/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/assetcatalog_generated_info.plist_thinned
+/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/assetcatalog_output/thinned/Assets.car
+
+
+SwiftDriver CockpitWatch normal x86_64 com.apple.xcode.tools.swift.compiler (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    builtin-SwiftDriver -- /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name CockpitWatch -Onone @/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/x86_64/CockpitWatch.SwiftFileList -DDEBUG -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.6.app/Contents/Developer/Platforms/WatchSimulator.platform/Developer/SDKs/WatchSimulator26.5.sdk -target x86_64-apple-watchos10.0-simulator -g -Xfrontend -serialize-debugging-options -enable-testing -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator -F /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator -c -j5 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /var/folders/jn/h2s6tv791h76hrvb66f711gm0000gn/C/com.apple.DeveloperTools/26.6-17F113/Xcode/SDKStatCaches.noindex/watchsimulator26.5-23T570-688ef53f1462e2c8f657fdc38a81448f4ff5b3021fd2b02f145790f94936b2db.sdkstatcache -output-file-map /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/x86_64/CockpitWatch-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/x86_64/CockpitWatch.swiftmodule -validate-clang-modules-once -clang-build-session-file /var/folders/jn/h2s6tv791h76hrvb66f711gm0000gn/C/org.llvm.clang/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/x86_64/CockpitWatch_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/CockpitWatch-generated-files.hmap -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/CockpitWatch-own-target-headers.hmap -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/CockpitWatch-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/CockpitWatch-project-headers.hmap -Xcc -I/Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/include -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/DerivedSources-normal/x86_64 -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/DerivedSources/x86_64 -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/x86_64/CockpitWatch-Swift.h -working-directory /Users/runner/work/ride/ride/ios/App -experimental-emit-module-separately -disable-cmo
+
+SwiftDriver CockpitWatch normal arm64 com.apple.xcode.tools.swift.compiler (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    builtin-SwiftDriver -- /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name CockpitWatch -Onone @/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/arm64/CockpitWatch.SwiftFileList -DDEBUG -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.6.app/Contents/Developer/Platforms/WatchSimulator.platform/Developer/SDKs/WatchSimulator26.5.sdk -target arm64-apple-watchos10.0-simulator -g -Xfrontend -serialize-debugging-options -enable-testing -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator -F /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator -c -j5 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /var/folders/jn/h2s6tv791h76hrvb66f711gm0000gn/C/com.apple.DeveloperTools/26.6-17F113/Xcode/SDKStatCaches.noindex/watchsimulator26.5-23T570-688ef53f1462e2c8f657fdc38a81448f4ff5b3021fd2b02f145790f94936b2db.sdkstatcache -output-file-map /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/arm64/CockpitWatch-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/arm64/CockpitWatch.swiftmodule -validate-clang-modules-once -clang-build-session-file /var/folders/jn/h2s6tv791h76hrvb66f711gm0000gn/C/org.llvm.clang/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/arm64/CockpitWatch_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/CockpitWatch-generated-files.hmap -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/CockpitWatch-own-target-headers.hmap -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/CockpitWatch-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/CockpitWatch-project-headers.hmap -Xcc -I/Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/include -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/arm64/CockpitWatch-Swift.h -working-directory /Users/runner/work/ride/ride/ios/App -experimental-emit-module-separately -disable-cmo
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/DeveloperToolsSupport-7YVW5LIHCG5F0K8ZMQ91FTGX0.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_Builtin_float-7UBRL9WKV7BFP43Z10IXD933S.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_Builtin_stdbool-CT4BJPIIRA9CS4U945M7BIDNR.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/ptrauth-AX00C2XQ7THRAKXNO9DC6B69S.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_Builtin_stdbool-6BBGJ0MMSLOFUBAH5Z5ZKB7OW.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_Builtin_float-BBVXG1Q9ADREPOPG5DZAYQFHL.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/ptrauth-DTPCO1ZFGL0V4XOXGSWTEKDYA.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/DeveloperToolsSupport-8QGWARXT03CYKX9UJ5P20CCB6.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_AvailabilityInternal-7GRVSO2RJBMJIPVF3NYSOHX10.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_AvailabilityInternal-35C63UMU2SUPTAP8ZMAL7YN9B.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_Builtin_stdarg-99H46WFJZLLRAIDHG9VREZVVB.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_Builtin_stddef-3BZOB8762IVW7OBQJNGKQE5YO.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/ptrcheck-DOOSUC8327ZZO6KNPT43T1O01.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_SwiftConcurrencyShims-62NXL4QTJWEK6J1QJ5PR8RHJB.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_Builtin_stdarg-1QA735GW2TVRHWPU7QWW5XBTA.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_SwiftConcurrencyShims-5QZSMKRDPIXAT3ZMHEWT7D8D.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_Builtin_stddef-BQOPVLCPFTK5H5OJFTWWJIDJP.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/SwiftShims-9QPJVGZOP26PJPOLO32130QG3.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/SwiftShims-EJ9IIU7857QU263OB8HAD9VFK.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_DarwinFoundation1-3JFBA6G5U3ZR6G0LVGU5RABV6.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/ptrcheck-CK95CO7QHXWOQGU2GXP6SQF31.pcm
+
+LinkAssetCatalog /Users/runner/work/ride/ride/ios/App/Watch/Assets.xcassets (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    builtin-linkAssetCatalog --thinned /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/assetcatalog_output/thinned --thinned-dependencies /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/assetcatalog_dependencies_thinned --thinned-info-plist-content /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/assetcatalog_generated_info.plist_thinned --unthinned /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/assetcatalog_output/unthinned --unthinned-dependencies /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/assetcatalog_dependencies_unthinned --unthinned-info-plist-content /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/assetcatalog_generated_info.plist_unthinned --output /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.app --plist-output /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/assetcatalog_generated_info.plist
+note: Emplaced /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.app/Assets.car (in target 'CockpitWatch' from project 'App')
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/ExtensionFoundation-78DSKM81HLE5RETFUQO2J0MUZ.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_Builtin_limits-DK812EOSR6LQ95V0SUEVFRIJI.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_DarwinFoundation2-1Z8860W9PCXKP8JCACCA86HHX.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_DarwinFoundation1-ADZ3B2X1FXB2509FNRIMMPSTH.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/sys_types-2K24EMK0RYKLP5S5RO3F6PCN0.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_Builtin_tgmath-4EY251SCDEKJD6Y7TID1CK3CS.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_Builtin_stdint-EVB60VW3SV0O5R87GV6E21NC4.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/ExtensionFoundation-6851C2469MW3M3Q0AGQ7HTE1N.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_DarwinFoundation2-A5JK5RMZTMCNSKS57BYJBAT5.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_Builtin_limits-1AI7FNV75QQS5HBEOCHRXI1GR.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_DarwinFoundation3-ECYH97CNY2EDEQJR6FN87CSWB.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_Builtin_stdatomic-EYTIE5NCTSHEKAZLQMMY0VLEM.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_Builtin_tgmath-2MP2I1WXXN8G7WF503EC6IM6K.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_Builtin_stdint-4M2DURR3C5521LFCP41LXN11.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/sys_types-67GVECG10GD5RALRVMJ8CEFQM.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_Builtin_intrinsics-8L1JZ83G1L55IPOP25M90JCBK.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_Builtin_inttypes-ALHKKRXWJNOKTIR8JW05YKWOC.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_Builtin_intrinsics-GAZW4B4I2VRIPZZ95S78B52F.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_Builtin_stdatomic-CW2Y2X53H34WJQG8C3ZRBQHY6.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_DarwinFoundation3-6K69Z9N0BQVJUJUM0I9KFYOQL.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/Darwin-7X6491DB17C7S5K4ZSG063R2W.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_Builtin_inttypes-3WG5O4IIBU6KNURZBOQP0SYK9.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/Darwin-8GUW7ESZ54QFHTRSMRUJQI58L.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/simd-5JV4SQSAS2Z18NMMQ2AWG9BQ.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/ObjectiveC-5ONFPNUN1HRXDDZAC8WWTJTGR.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/MachO-6KMWQDCY12GOFOAEHW5Z88GH6.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/simd-915Q7PINOVJZ377FW2PDYAL7Z.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/os_object-1ZU0VID2B3FSK4EHWEUVEBX14.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/ObjectiveC-1Z9ORKQQMUMRI9S85DKG0CAWA.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/MachO-E4O8HZQKBZFYQHKNXTCH7J2HY.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/os_workgroup-8Z6FY8MBELAJHK7P3156BPTFM.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/Dispatch-1LSWKLDN06KP8E0JSVI01GDCB.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/os_object-CSJKVNAQI9GKSB0QYL91Q4JL8.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/os_workgroup-85UI6RXO8J2O8SB7QGX82EBXU.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/CoreFoundation-EKT782Y672NW61GDHP1CLZPSQ.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/dnssd-BOBURW0KV48L2ZEIGGYF3DN4I.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/XPC-8YVWBXC8VYABJ3MQBLKHRPCF0.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/Dispatch-2GWOBFJB0LP236DQQV5DGZ92J.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/Spatial-96Z1V8IN2D5P3BL0RPRDN1F7K.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/CoreGraphics-9IC90DPG95DT63W24E2B5WPNI.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/Security-C8GEJRUW5T5FIXUX9PNYF52VB.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/CoreFoundation-70V812D910UF6UFNK7B69ZPXM.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/os-3S8PMUAK3DLKG7X71I5MJ6R59.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/XPC-9Z92CK3CG6LKXPSMBPJ3PUAVB.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/Spatial-5ENSTMJSM7UBHGIBXEX77Z0J8.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/CoreText-5ZR3S2Y44LEMX429YUYWMN639.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/Foundation-D3KRN3BMXZKUL69GI3VOZ8MXZ.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/CoreVideo-EOATW00N5C37R58OSWWJ1JCZZ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/Security-29WSELHHAB9OW6SDVUO4D6I5A.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/CoreGraphics-8M80I0561VH838SFSYF43BAZJ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/os-62KU6RUQP9HEJ5EKDL7TNCVOF.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/dnssd-9LRWYZOZNQIL61UCZF6NJ1WBD.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/Foundation-8N2FH91UH58NOP1XKGZ6M1JTM.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/CoreVideo-A32S0BK7KGJR1JVY6KIRFV4S4.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/CoreText-4CZ8T3Q8RQKMCR9LWX96I89J1.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/Network-4OSLBU4N255JS6ZJUZC2U47AH.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/OSLog-7OYE60JG7A35I62L8CXSJ3MX6.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/QuartzCore-6HG77PHYCC5QSPSNY4XVJN09H.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_LocationEssentials-7MJXCX6CC3PTKL2CIXDEBJMJQ.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/WidgetKit-EVBF4FHJX64RFRR4INUJCY8SP.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/CoreLocation-EWN4J8MMPQS9S2R8CJEHZY6BN.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/SceneKit-4X99CS7TA0EEX1SJHHQLGA7B6.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/SwiftUICore-3WOG4SM7NELVV9PIB5LNGTDBK.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/Accessibility-8AP50QZPI2SHY7S1FSEHB4YXT.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/CoreData-5W37GWOWKTI5U4JTLVT5ZARYD.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/Symbols-DSDGFY5UP7T1728QXIS48PFV0.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/Accessibility-813Q28H1G3UPH7L1ZWQZ3UC6C.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/RelevanceKit-F0C9XM06W82SEMCVP9Y3FU4Z9.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/UniformTypeIdentifiers-17Y8ATALNFZ9GW1DUS6LRK7LE.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/CoreData-1UXSR0MAGDOPJK8MV2DOMF9D3.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/SceneKit-CHHA87K65Y1XNVBU4H7JUQUWO.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/Symbols-8IZD4MPIE8XC8V00PTST8LLUP.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/_LocationEssentials-5PYYQ0QT0LNVF90UNBBK8PRXN.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/UserNotifications-A0L1URIL3YHVVK72RT86UKI2T.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/OSLog-A98J2CVHYSFU86TMKLZN2NQCW.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/WidgetKit-1ISUIM7J65YTTZFB0XJO4JT5P.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/DataDetection-DKQXR4JUUK38BG3U96K757R6Z.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/QuartzCore-W8KY38Z7J0H6S9FUIE3940IX.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/Network-1XYN0JM8N9VUA55PPV95JP0IY.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/AppIntents-BUKSSJ76BVVMQYPSWXY44KBF6.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/CoreLocation-DG8HEW0NCJ569DLE61WOEKEAB.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/UniformTypeIdentifiers-8D3MWHGR9FAK5AQE29WEF4NE6.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/DataDetection-86X8BGIGS9457W4QTB0ZNC4QY.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/CoreTransferable-7A1TCZEX6G1D1K1SWIC9BRUD2.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/HealthKit-4HWUR2ERZS1KL907BAXL0LBT6.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/SwiftUICore-BBSJEVMCMSUNPVDX315UXRT71.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/WatchConnectivity-BPR1CDKWBX25W83XUL3XA8N09.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/Intents-90LOBZ8OI498ZO1EKHZXMYL1J.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/HealthKit-EY4E4K7MSUZE0YBMA4PL1BNM5.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/CoreTransferable-45UMI6HAF1QKVCIZSQPAB299O.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/UserNotifications-97DPSAONFUN8ZMLLC9E0ZEGTP.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/AppIntents-23BEEQPHLWLMT8DH0BAIM0409.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/WatchConnectivity-5LQR8M6UMMPL6GTH7RABZNYZ4.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/RelevanceKit-6NTYKU8TETEFHUETR884XPEA3.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/Intents-7X5PTO8GFKL0P1Q2SWF7ZY8ST.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/UIUtilities-97B0IB7A3LV4GSU02QA5IH6BN.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/UIUtilities-6JBO3A5R1TE76LN3G9OPMK2FK.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/UIKit-B607WGR5NIBBUC67OUND7H6XW.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/UIKit-BXTFEWH02Y4EN03A04U47K9ZN.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/MapKit-8ANPAOIUDJOG6NCJRV4ZRT6RR.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/HomeKit-1N7RMRQ9YBTX0N6RMSVDBVXXI.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/MapKit-CGP6ZUTE1DSV2PNK16S88WUE8.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/HomeKit-7XD77HBWZN6Z5PKETVZI9FH4Z.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/WatchKit-CU91V6Y8C7MRU8VMW8NVIMH7K.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/WatchKit-72U32ZQO7D5495HO6UCNTWRQW.pcm
+
+SwiftExplicitDependencyGeneratePcm x86_64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/SwiftUI-3NDRASOPSMU6PSMBAPU8K3ATR.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules/SwiftUI-6OSCC038Q0TEG9GOUZLOMRUL9.pcm
+
+SwiftEmitModule normal x86_64 Emitting\ module\ for\ CockpitWatch (in target 'CockpitWatch' from project 'App')
+
+EmitSwiftModule normal x86_64 (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    
+
+SwiftCompile normal x86_64 Compiling\ Session.swift,\ Intents.swift,\ Style.swift /Users/runner/work/ride/ride/ios/App/Watch/Session.swift /Users/runner/work/ride/ride/ios/App/Watch/Intents.swift /Users/runner/work/ride/ride/ios/App/Watch/Style.swift (in target 'CockpitWatch' from project 'App')
+SwiftCompile normal x86_64 /Users/runner/work/ride/ride/ios/App/Watch/Session.swift (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    
+/Users/runner/work/ride/ride/ios/App/Watch/Session.swift:57:40: warning: capture of 'self' with non-Sendable type 'WorkoutSession' in a '@Sendable' closure
+            DispatchQueue.main.async { self.collect(config) }
+                                       ^
+/Users/runner/work/ride/ride/ios/App/Watch/Session.swift:19:13: note: class 'WorkoutSession' does not conform to the 'Sendable' protocol
+final class WorkoutSession: NSObject, HKWorkoutSessionDelegate, HKLiveWorkoutBuilderDelegate, CLLocationManagerDelegate {
+            ^
+/Users/runner/work/ride/ride/ios/App/Watch/Session.swift:57:53: warning: capture of 'config' with non-Sendable type 'HKWorkoutConfiguration' in a '@Sendable' closure
+            DispatchQueue.main.async { self.collect(config) }
+                                                    ^
+/Applications/Xcode_26.6.app/Contents/Developer/Platforms/WatchSimulator.platform/Developer/SDKs/WatchSimulator26.5.sdk/System/Library/Frameworks/HealthKit.framework/Headers/HKWorkoutConfiguration.h:32:12: note: class 'HKWorkoutConfiguration' does not conform to the 'Sendable' protocol
+@interface HKWorkoutConfiguration : NSObject <NSCopying, NSSecureCoding>
+           ^
+
+SwiftCompile normal x86_64 /Users/runner/work/ride/ride/ios/App/Watch/Intents.swift (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/ride/ride/ios/App/Watch/Style.swift (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    
+/Users/runner/work/ride/ride/ios/App/Watch/Style.swift:212:42: warning: 'onChange(of:perform:)' was deprecated in watchOS 10.0: Use `onChange` with a two or zero parameter action closure instead.
+        content.onAppear { old = value }.onChange(of: value) { new in perform(old ?? new, new); old = new }
+                                         ^
+
+SwiftCompile normal x86_64 Compiling\ Pages.swift,\ Check.swift,\ TileState.swift /Users/runner/work/ride/ride/ios/App/Watch/Pages.swift /Users/runner/work/ride/ride/ios/App/Watch/Check.swift /Users/runner/work/ride/ride/ios/App/Watch/TileState.swift (in target 'CockpitWatch' from project 'App')
+SwiftCompile normal x86_64 /Users/runner/work/ride/ride/ios/App/Watch/Pages.swift (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/ride/ride/ios/App/Watch/Check.swift (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/ride/ride/ios/App/Watch/TileState.swift (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    
+
+SwiftCompile normal x86_64 Compiling\ App.swift,\ Model.swift,\ Link.swift /Users/runner/work/ride/ride/ios/App/Watch/App.swift /Users/runner/work/ride/ride/ios/App/Watch/Model.swift /Users/runner/work/ride/ride/ios/App/Watch/Link.swift (in target 'CockpitWatch' from project 'App')
+
+SwiftCompile normal x86_64 /Users/runner/work/ride/ride/ios/App/Watch/App.swift (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/ride/ride/ios/App/Watch/Model.swift (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/ride/ride/ios/App/Watch/Link.swift (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    
+
+SwiftCompile normal x86_64 Compiling\ ReadyLogic.swift,\ MapLogic.swift,\ Pictures.swift /Users/runner/work/ride/ride/ios/App/Watch/ReadyLogic.swift /Users/runner/work/ride/ride/ios/App/Watch/MapLogic.swift /Users/runner/work/ride/ride/ios/App/Watch/Pictures.swift (in target 'CockpitWatch' from project 'App')
+
+SwiftCompile normal x86_64 /Users/runner/work/ride/ride/ios/App/Watch/ReadyLogic.swift (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/ride/ride/ios/App/Watch/MapLogic.swift (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/ride/ride/ios/App/Watch/Pictures.swift (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    
+
+SwiftEmitModule normal arm64 Emitting\ module\ for\ CockpitWatch (in target 'CockpitWatch' from project 'App')
+
+EmitSwiftModule normal arm64 (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    
+
+SwiftDriverJobDiscovery normal x86_64 Emitting module for CockpitWatch (in target 'CockpitWatch' from project 'App')
+
+SwiftDriver\ Compilation\ Requirements CockpitWatch normal x86_64 com.apple.xcode.tools.swift.compiler (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    builtin-Swift-Compilation-Requirements -- /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name CockpitWatch -Onone @/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/x86_64/CockpitWatch.SwiftFileList -DDEBUG -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.6.app/Contents/Developer/Platforms/WatchSimulator.platform/Developer/SDKs/WatchSimulator26.5.sdk -target x86_64-apple-watchos10.0-simulator -g -Xfrontend -serialize-debugging-options -enable-testing -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator -F /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator -c -j5 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /var/folders/jn/h2s6tv791h76hrvb66f711gm0000gn/C/com.apple.DeveloperTools/26.6-17F113/Xcode/SDKStatCaches.noindex/watchsimulator26.5-23T570-688ef53f1462e2c8f657fdc38a81448f4ff5b3021fd2b02f145790f94936b2db.sdkstatcache -output-file-map /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/x86_64/CockpitWatch-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/x86_64/CockpitWatch.swiftmodule -validate-clang-modules-once -clang-build-session-file /var/folders/jn/h2s6tv791h76hrvb66f711gm0000gn/C/org.llvm.clang/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/x86_64/CockpitWatch_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/CockpitWatch-generated-files.hmap -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/CockpitWatch-own-target-headers.hmap -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/CockpitWatch-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/CockpitWatch-project-headers.hmap -Xcc -I/Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/include -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/DerivedSources-normal/x86_64 -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/DerivedSources/x86_64 -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/x86_64/CockpitWatch-Swift.h -working-directory /Users/runner/work/ride/ride/ios/App -experimental-emit-module-separately -disable-cmo
+
+SwiftDriverJobDiscovery normal x86_64 Compiling Session.swift, Intents.swift, Style.swift (in target 'CockpitWatch' from project 'App')
+
+SwiftCompile normal arm64 Compiling\ Pages.swift,\ Check.swift,\ TileState.swift /Users/runner/work/ride/ride/ios/App/Watch/Pages.swift /Users/runner/work/ride/ride/ios/App/Watch/Check.swift /Users/runner/work/ride/ride/ios/App/Watch/TileState.swift (in target 'CockpitWatch' from project 'App')
+SwiftCompile normal arm64 /Users/runner/work/ride/ride/ios/App/Watch/Pages.swift (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    
+
+SwiftCompile normal arm64 /Users/runner/work/ride/ride/ios/App/Watch/Check.swift (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    
+
+SwiftCompile normal arm64 /Users/runner/work/ride/ride/ios/App/Watch/TileState.swift (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    
+
+Copy /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.swiftmodule/x86_64-apple-watchos-simulator.swiftmodule /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/x86_64/CockpitWatch.swiftmodule (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/x86_64/CockpitWatch.swiftmodule /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.swiftmodule/x86_64-apple-watchos-simulator.swiftmodule
+
+SwiftDriverJobDiscovery normal arm64 Emitting module for CockpitWatch (in target 'CockpitWatch' from project 'App')
+
+SwiftDriver\ Compilation\ Requirements CockpitWatch normal arm64 com.apple.xcode.tools.swift.compiler (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    builtin-Swift-Compilation-Requirements -- /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name CockpitWatch -Onone @/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/arm64/CockpitWatch.SwiftFileList -DDEBUG -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.6.app/Contents/Developer/Platforms/WatchSimulator.platform/Developer/SDKs/WatchSimulator26.5.sdk -target arm64-apple-watchos10.0-simulator -g -Xfrontend -serialize-debugging-options -enable-testing -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator -F /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator -c -j5 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /var/folders/jn/h2s6tv791h76hrvb66f711gm0000gn/C/com.apple.DeveloperTools/26.6-17F113/Xcode/SDKStatCaches.noindex/watchsimulator26.5-23T570-688ef53f1462e2c8f657fdc38a81448f4ff5b3021fd2b02f145790f94936b2db.sdkstatcache -output-file-map /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/arm64/CockpitWatch-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/arm64/CockpitWatch.swiftmodule -validate-clang-modules-once -clang-build-session-file /var/folders/jn/h2s6tv791h76hrvb66f711gm0000gn/C/org.llvm.clang/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/arm64/CockpitWatch_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/CockpitWatch-generated-files.hmap -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/CockpitWatch-own-target-headers.hmap -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/CockpitWatch-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/CockpitWatch-project-headers.hmap -Xcc -I/Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/include -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/arm64/CockpitWatch-Swift.h -working-directory /Users/runner/work/ride/ride/ios/App -experimental-emit-module-separately -disable-cmo
+
+Copy /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.swiftmodule/x86_64-apple-watchos-simulator.swiftdoc /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/x86_64/CockpitWatch.swiftdoc (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/x86_64/CockpitWatch.swiftdoc /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.swiftmodule/x86_64-apple-watchos-simulator.swiftdoc
+
+SwiftMergeGeneratedHeaders /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/DerivedSources/CockpitWatch-Swift.h /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/arm64/CockpitWatch-Swift.h /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/x86_64/CockpitWatch-Swift.h (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    builtin-swiftHeaderTool -arch arm64 /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/arm64/CockpitWatch-Swift.h -arch x86_64 /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/x86_64/CockpitWatch-Swift.h -o /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/DerivedSources/CockpitWatch-Swift.h
+
+Copy /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.swiftmodule/x86_64-apple-watchos-simulator.abi.json /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/x86_64/CockpitWatch.abi.json (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/x86_64/CockpitWatch.abi.json /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.swiftmodule/x86_64-apple-watchos-simulator.abi.json
+
+Copy /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.swiftmodule/arm64-apple-watchos-simulator.swiftmodule /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/arm64/CockpitWatch.swiftmodule (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/arm64/CockpitWatch.swiftmodule /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.swiftmodule/arm64-apple-watchos-simulator.swiftmodule
+
+Copy /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.swiftmodule/arm64-apple-watchos-simulator.swiftdoc /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/arm64/CockpitWatch.swiftdoc (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/arm64/CockpitWatch.swiftdoc /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.swiftmodule/arm64-apple-watchos-simulator.swiftdoc
+
+Copy /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.swiftmodule/arm64-apple-watchos-simulator.abi.json /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/arm64/CockpitWatch.abi.json (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/arm64/CockpitWatch.abi.json /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.swiftmodule/arm64-apple-watchos-simulator.abi.json
+
+Copy /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.swiftmodule/Project/x86_64-apple-watchos-simulator.swiftsourceinfo /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/x86_64/CockpitWatch.swiftsourceinfo (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/x86_64/CockpitWatch.swiftsourceinfo /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.swiftmodule/Project/x86_64-apple-watchos-simulator.swiftsourceinfo
+
+Copy /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.swiftmodule/Project/arm64-apple-watchos-simulator.swiftsourceinfo /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/arm64/CockpitWatch.swiftsourceinfo (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/arm64/CockpitWatch.swiftsourceinfo /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.swiftmodule/Project/arm64-apple-watchos-simulator.swiftsourceinfo
+
+SwiftCompile normal arm64 Compiling\ App.swift,\ Model.swift,\ Link.swift /Users/runner/work/ride/ride/ios/App/Watch/App.swift /Users/runner/work/ride/ride/ios/App/Watch/Model.swift /Users/runner/work/ride/ride/ios/App/Watch/Link.swift (in target 'CockpitWatch' from project 'App')
+
+SwiftCompile normal arm64 /Users/runner/work/ride/ride/ios/App/Watch/App.swift (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    
+
+SwiftCompile normal arm64 /Users/runner/work/ride/ride/ios/App/Watch/Model.swift (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    
+
+SwiftCompile normal arm64 /Users/runner/work/ride/ride/ios/App/Watch/Link.swift (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    
+
+SwiftCompile normal arm64 Compiling\ Session.swift,\ Intents.swift,\ Style.swift /Users/runner/work/ride/ride/ios/App/Watch/Session.swift /Users/runner/work/ride/ride/ios/App/Watch/Intents.swift /Users/runner/work/ride/ride/ios/App/Watch/Style.swift (in target 'CockpitWatch' from project 'App')
+
+SwiftCompile normal arm64 /Users/runner/work/ride/ride/ios/App/Watch/Session.swift (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    
+/Users/runner/work/ride/ride/ios/App/Watch/Session.swift:57:40: warning: capture of 'self' with non-Sendable type 'WorkoutSession' in a '@Sendable' closure
+            DispatchQueue.main.async { self.collect(config) }
+                                       ^
+/Users/runner/work/ride/ride/ios/App/Watch/Session.swift:19:13: note: class 'WorkoutSession' does not conform to the 'Sendable' protocol
+final class WorkoutSession: NSObject, HKWorkoutSessionDelegate, HKLiveWorkoutBuilderDelegate, CLLocationManagerDelegate {
+            ^
+/Users/runner/work/ride/ride/ios/App/Watch/Session.swift:57:53: warning: capture of 'config' with non-Sendable type 'HKWorkoutConfiguration' in a '@Sendable' closure
+            DispatchQueue.main.async { self.collect(config) }
+                                                    ^
+/Applications/Xcode_26.6.app/Contents/Developer/Platforms/WatchSimulator.platform/Developer/SDKs/WatchSimulator26.5.sdk/System/Library/Frameworks/HealthKit.framework/Headers/HKWorkoutConfiguration.h:32:12: note: class 'HKWorkoutConfiguration' does not conform to the 'Sendable' protocol
+@interface HKWorkoutConfiguration : NSObject <NSCopying, NSSecureCoding>
+           ^
+
+SwiftCompile normal arm64 /Users/runner/work/ride/ride/ios/App/Watch/Intents.swift (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    
+
+SwiftCompile normal arm64 /Users/runner/work/ride/ride/ios/App/Watch/Style.swift (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    
+/Users/runner/work/ride/ride/ios/App/Watch/Style.swift:212:42: warning: 'onChange(of:perform:)' was deprecated in watchOS 10.0: Use `onChange` with a two or zero parameter action closure instead.
+        content.onAppear { old = value }.onChange(of: value) { new in perform(old ?? new, new); old = new }
+                                         ^
+
+SwiftDriverJobDiscovery normal x86_64 Compiling ReadyLogic.swift, MapLogic.swift, Pictures.swift (in target 'CockpitWatch' from project 'App')
+
+SwiftDriverJobDiscovery normal arm64 Compiling Session.swift, Intents.swift, Style.swift (in target 'CockpitWatch' from project 'App')
+
+SwiftCompile normal arm64 Compiling\ ReadyLogic.swift,\ MapLogic.swift,\ Pictures.swift /Users/runner/work/ride/ride/ios/App/Watch/ReadyLogic.swift /Users/runner/work/ride/ride/ios/App/Watch/MapLogic.swift /Users/runner/work/ride/ride/ios/App/Watch/Pictures.swift (in target 'CockpitWatch' from project 'App')
+
+SwiftCompile normal arm64 /Users/runner/work/ride/ride/ios/App/Watch/ReadyLogic.swift (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    
+
+SwiftCompile normal arm64 /Users/runner/work/ride/ride/ios/App/Watch/MapLogic.swift (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    
+
+SwiftCompile normal arm64 /Users/runner/work/ride/ride/ios/App/Watch/Pictures.swift (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    
+
+SwiftCompile normal arm64 Compiling\ RidePages.swift,\ Haptics.swift,\ GeneratedAssetSymbols.swift /Users/runner/work/ride/ride/ios/App/Watch/RidePages.swift /Users/runner/work/ride/ride/ios/App/Watch/Haptics.swift /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/DerivedSources/GeneratedAssetSymbols.swift (in target 'CockpitWatch' from project 'App')
+
+SwiftCompile normal arm64 /Users/runner/work/ride/ride/ios/App/Watch/RidePages.swift (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    
+
+SwiftCompile normal arm64 /Users/runner/work/ride/ride/ios/App/Watch/Haptics.swift (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    
+
+SwiftCompile normal arm64 /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/DerivedSources/GeneratedAssetSymbols.swift (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    
+
+SwiftDriverJobDiscovery normal x86_64 Compiling App.swift, Model.swift, Link.swift (in target 'CockpitWatch' from project 'App')
+
+SwiftCompile normal x86_64 Compiling\ RidePages.swift,\ Haptics.swift,\ GeneratedAssetSymbols.swift /Users/runner/work/ride/ride/ios/App/Watch/RidePages.swift /Users/runner/work/ride/ride/ios/App/Watch/Haptics.swift /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/DerivedSources/GeneratedAssetSymbols.swift (in target 'CockpitWatch' from project 'App')
+SwiftCompile normal x86_64 /Users/runner/work/ride/ride/ios/App/Watch/RidePages.swift (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/ride/ride/ios/App/Watch/Haptics.swift (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/DerivedSources/GeneratedAssetSymbols.swift (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    
+
+SwiftDriverJobDiscovery normal arm64 Compiling ReadyLogic.swift, MapLogic.swift, Pictures.swift (in target 'CockpitWatch' from project 'App')
+
+SwiftDriverJobDiscovery normal arm64 Compiling App.swift, Model.swift, Link.swift (in target 'CockpitWatch' from project 'App')
+
+SwiftDriverJobDiscovery normal x86_64 Compiling Pages.swift, Check.swift, TileState.swift (in target 'CockpitWatch' from project 'App')
+
+SwiftDriverJobDiscovery normal arm64 Compiling RidePages.swift, Haptics.swift, GeneratedAssetSymbols.swift (in target 'CockpitWatch' from project 'App')
+
+SwiftDriverJobDiscovery normal arm64 Compiling Pages.swift, Check.swift, TileState.swift (in target 'CockpitWatch' from project 'App')
+
+SwiftDriver\ Compilation CockpitWatch normal arm64 com.apple.xcode.tools.swift.compiler (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    builtin-Swift-Compilation -- /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name CockpitWatch -Onone @/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/arm64/CockpitWatch.SwiftFileList -DDEBUG -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.6.app/Contents/Developer/Platforms/WatchSimulator.platform/Developer/SDKs/WatchSimulator26.5.sdk -target arm64-apple-watchos10.0-simulator -g -Xfrontend -serialize-debugging-options -enable-testing -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator -F /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator -c -j5 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /var/folders/jn/h2s6tv791h76hrvb66f711gm0000gn/C/com.apple.DeveloperTools/26.6-17F113/Xcode/SDKStatCaches.noindex/watchsimulator26.5-23T570-688ef53f1462e2c8f657fdc38a81448f4ff5b3021fd2b02f145790f94936b2db.sdkstatcache -output-file-map /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/arm64/CockpitWatch-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/arm64/CockpitWatch.swiftmodule -validate-clang-modules-once -clang-build-session-file /var/folders/jn/h2s6tv791h76hrvb66f711gm0000gn/C/org.llvm.clang/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/arm64/CockpitWatch_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/CockpitWatch-generated-files.hmap -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/CockpitWatch-own-target-headers.hmap -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/CockpitWatch-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/CockpitWatch-project-headers.hmap -Xcc -I/Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/include -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/arm64/CockpitWatch-Swift.h -working-directory /Users/runner/work/ride/ride/ios/App -experimental-emit-module-separately -disable-cmo
+
+Ld /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/arm64/Binary/CockpitWatch normal arm64 (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-watchos10.0-simulator -isysroot /Applications/Xcode_26.6.app/Contents/Developer/Platforms/WatchSimulator.platform/Developer/SDKs/WatchSimulator26.5.sdk -O0 -L/Users/runner/work/ride/ride/build/pic2/EagerLinkingTBDs/Debug-watchsimulator -L/Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator -F/Users/runner/work/ride/ride/build/pic2/EagerLinkingTBDs/Debug-watchsimulator -F/Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator -filelist /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/arm64/CockpitWatch.LinkFileList -Xlinker -rpath -Xlinker /usr/lib/swift -Xlinker -rpath -Xlinker @executable_path/Frameworks -Xlinker -dead_strip -Xlinker -object_path_lto -Xlinker /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/arm64/CockpitWatch_lto.o -rdynamic -Xlinker -no_deduplicate -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/arm64/CockpitWatch_dependency_info.dat -fobjc-link-runtime -L/Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/arm64/CockpitWatch.swiftmodule @/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/arm64/CockpitWatch-linker-args.resp -o /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/arm64/Binary/CockpitWatch
+
+SwiftDriverJobDiscovery normal x86_64 Compiling RidePages.swift, Haptics.swift, GeneratedAssetSymbols.swift (in target 'CockpitWatch' from project 'App')
+
+SwiftDriver\ Compilation CockpitWatch normal x86_64 com.apple.xcode.tools.swift.compiler (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    builtin-Swift-Compilation -- /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name CockpitWatch -Onone @/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/x86_64/CockpitWatch.SwiftFileList -DDEBUG -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_26.6.app/Contents/Developer/Platforms/WatchSimulator.platform/Developer/SDKs/WatchSimulator26.5.sdk -target x86_64-apple-watchos10.0-simulator -g -Xfrontend -serialize-debugging-options -enable-testing -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator -F /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator -c -j5 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /var/folders/jn/h2s6tv791h76hrvb66f711gm0000gn/C/com.apple.DeveloperTools/26.6-17F113/Xcode/SDKStatCaches.noindex/watchsimulator26.5-23T570-688ef53f1462e2c8f657fdc38a81448f4ff5b3021fd2b02f145790f94936b2db.sdkstatcache -output-file-map /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/x86_64/CockpitWatch-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/ride/ride/build/pic2/SwiftExplicitPrecompiledModules -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/x86_64/CockpitWatch.swiftmodule -validate-clang-modules-once -clang-build-session-file /var/folders/jn/h2s6tv791h76hrvb66f711gm0000gn/C/org.llvm.clang/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/x86_64/CockpitWatch_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/CockpitWatch-generated-files.hmap -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/CockpitWatch-own-target-headers.hmap -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/CockpitWatch-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/CockpitWatch-project-headers.hmap -Xcc -I/Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/include -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/DerivedSources-normal/x86_64 -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/DerivedSources/x86_64 -Xcc -I/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/x86_64/CockpitWatch-Swift.h -working-directory /Users/runner/work/ride/ride/ios/App -experimental-emit-module-separately -disable-cmo
+
+Ld /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/x86_64/Binary/CockpitWatch normal x86_64 (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target x86_64-apple-watchos10.0-simulator -isysroot /Applications/Xcode_26.6.app/Contents/Developer/Platforms/WatchSimulator.platform/Developer/SDKs/WatchSimulator26.5.sdk -O0 -L/Users/runner/work/ride/ride/build/pic2/EagerLinkingTBDs/Debug-watchsimulator -L/Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator -F/Users/runner/work/ride/ride/build/pic2/EagerLinkingTBDs/Debug-watchsimulator -F/Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator -filelist /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/x86_64/CockpitWatch.LinkFileList -Xlinker -rpath -Xlinker /usr/lib/swift -Xlinker -rpath -Xlinker @executable_path/Frameworks -Xlinker -dead_strip -Xlinker -object_path_lto -Xlinker /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/x86_64/CockpitWatch_lto.o -rdynamic -Xlinker -no_deduplicate -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/x86_64/CockpitWatch_dependency_info.dat -fobjc-link-runtime -L/Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/watchsimulator -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/x86_64/CockpitWatch.swiftmodule @/Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/x86_64/CockpitWatch-linker-args.resp -o /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/x86_64/Binary/CockpitWatch
+
+CreateUniversalBinary /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.app/CockpitWatch normal arm64\ x86_64 (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/lipo -create /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/arm64/Binary/CockpitWatch /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/x86_64/Binary/CockpitWatch -output /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.app/CockpitWatch
+
+Copy /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.app/PlugIns/CockpitTile.appex /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitTile.appex (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks -remove-static-executable /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitTile.appex /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.app/PlugIns
+
+ProcessInfoPlistFile /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.app/Info.plist /Users/runner/work/ride/ride/ios/App/Watch/Info.plist (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    builtin-infoPlistUtility /Users/runner/work/ride/ride/ios/App/Watch/Info.plist -producttype com.apple.product-type.application -genpkginfo /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.app/PkgInfo -expandbuildsettings -format binary -platform watchsimulator -additionalcontentfile /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/assetcatalog_generated_info.plist -scanforprivacyfile /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.app/PlugIns/CockpitTile.appex -o /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.app/Info.plist
+
+CopySwiftLibs /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.app (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    builtin-swiftStdLibTool --copy --verbose --scan-executable /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.app/CockpitWatch --scan-folder /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.app/Frameworks --scan-folder /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.app/PlugIns --scan-folder /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.app/SystemExtensions --scan-folder /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.app/Extensions --platform watchsimulator --toolchain /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.d40x6T/Metal.xctoolchain --toolchain /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.app/Frameworks --strip-bitcode --strip-bitcode-tool /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os --back-deploy-swift-span
+Ignoring --strip-bitcode because --sign was not passed
+
+ExtractAppIntentsMetadata (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.6.109.0.d40x6T/Metal.xctoolchain --module-name CockpitWatch --sdk-root /Applications/Xcode_26.6.app/Contents/Developer/Platforms/WatchSimulator.platform/Developer/SDKs/WatchSimulator26.5.sdk --xcode-version 17F113 --platform-family watchOS --deployment-target 10.0 --bundle-identifier cycling.antogo.ride.watchkitapp --output /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.app --target-triple arm64-apple-watchos10.0-simulator --target-triple x86_64-apple-watchos10.0-simulator --binary-file /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.app/CockpitWatch --dependency-file /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/arm64/CockpitWatch_dependency_info.dat --dependency-file /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/x86_64/CockpitWatch_dependency_info.dat --stringsdata-file /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --stringsdata-file /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/x86_64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/arm64/CockpitWatch.SwiftFileList --source-file-list /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/x86_64/CockpitWatch.SwiftFileList --metadata-file-list /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/CockpitWatch.DependencyMetadataFileList --static-metadata-file-list /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/CockpitWatch.DependencyStaticMetadataFileList --swift-const-vals-list /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/arm64/CockpitWatch.SwiftConstValuesFileList --swift-const-vals-list /Users/runner/work/ride/ride/build/pic2/App.build/Debug-watchsimulator/CockpitWatch.build/Objects-normal/x86_64/CockpitWatch.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --validate-assistant-intents --no-app-shortcuts-localization
+2026-12-15 01:46:23.038 appintentsmetadataprocessor[2491:11133] Starting appintentsmetadataprocessor export
+2026-12-15 01:46:23.062 appintentsmetadataprocessor[2491:11133] Writing Metadata.appintents
+2026-12-15 01:46:23.062 appintentsmetadataprocessor[2491:11133] Metadata root: /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.app/Metadata.appintents
+
+ValidateEmbeddedBinary /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.app/PlugIns/CockpitTile.appex (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    /Applications/Xcode_26.6.app/Contents/Developer/usr/bin/embeddedBinaryValidationUtility /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.app/PlugIns/CockpitTile.appex -info-plist-path /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.app/Info.plist
+
+RegisterExecutionPolicyException /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.app (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    builtin-RegisterExecutionPolicyException /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.app
+
+Validate /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.app (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    builtin-validationUtility /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.app -shallow-bundle -infoplist-subpath Info.plist
+
+Touch /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.app (in target 'CockpitWatch' from project 'App')
+    cd /Users/runner/work/ride/ride/ios/App
+    /usr/bin/touch -c /Users/runner/work/ride/ride/build/pic2/Debug-watchsimulator/CockpitWatch.app
+
+warning: ONLY_ACTIVE_ARCH=YES requested with multiple ARCHS and no active architecture could be computed; building for all applicable architectures (in target 'CockpitTile' from project 'App')
+** BUILD SUCCEEDED **
+

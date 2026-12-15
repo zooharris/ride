@@ -1,0 +1,2 @@
+# The watch splash alone (14 Dec): its look is unchanged; it now holds 4 seconds from when it is on screen.
+splash

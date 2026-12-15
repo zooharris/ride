@@ -339,6 +339,8 @@ final class RideModel: ObservableObject {
         workout.onHeart = { [weak self] bpm in Task { @MainActor in self?.heart(bpm) } }
         workout.onFix = { [weak self] l in Task { @MainActor in self?.fix(l) } }
         workout.onRequest = { [weak self] what in Task { @MainActor in self?.systemRequest(what) } }
+        // What this watch has found it can send, remembered from earlier rides (15 Dec), so the phone lists it at once.
+        if UserDefaults.standard.bool(forKey: Self.sentHeartKey) { link.gives = ["hr"] }
         link.start()
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in Task { @MainActor in self?.tick() } }
         link.onCards = { [weak self] c in Task { @MainActor in self?.takeCards(c) } }
@@ -720,9 +722,13 @@ final class RideModel: ObservableObject {
         updateTile()
     }
 
+    /// Set once this watch's own workout has given a heart rate: from then on it tells the phone it can send one.
+    private static let sentHeartKey = "givesHeartRate"
     private func heart(_ bpm: Double) {
         ownHeart = bpm; ownHeartAt = Date()
-        // Offered to the phone as a heart-rate source ("Apple Watch" in Cockpit's Sensors); the rider chooses.
+        if !link.gives.contains("hr") { UserDefaults.standard.set(true, forKey: Self.sentHeartKey); link.gives = ["hr"] }
+        // Offered to the phone as one more heart-rate source, under the watch's own name; where another device gives
+        // heart rate too, the rider chooses.
         if riding { link.heart(bpm) }
     }
 

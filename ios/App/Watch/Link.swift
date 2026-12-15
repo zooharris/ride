@@ -1,5 +1,8 @@
 import Foundation
 import WatchConnectivity
+#if os(watchOS)
+import WatchKit
+#endif
 
 /*
  The watch's side of the phone-to-watch link (Apple's Watch Connectivity). Frames come from Cockpit on the iPhone (the
@@ -60,6 +63,25 @@ final class PhoneLink: NSObject, WCSessionDelegate {
         WCSession.default.sendMessage(["hr": bpm, "t": Date().timeIntervalSince1970 * 1000], replyHandler: nil, errorHandler: nil)
     }
 
+    /// What this watch has found it can send to the phone (15 Dec): "hr" once its own workout has given a heart rate.
+    /// Set on the main queue; told to the phone whenever it changes and each time the link is made.
+    var gives: [String] = [] { didSet { if gives != oldValue { introduce() } } }
+
+    /// Who this watch is, for Cockpit's Sensors tab (15 Dec): the watch's own name and its model, as watchOS reports
+    /// them, and what it has found it can send. Sent as the latest "application context", which the phone reads when it
+    /// can; nothing here is made up on the phone.
+    func introduce() {
+        guard active else { return }
+        var me: [String: Any] = ["g": gives]
+        #if os(watchOS)
+        let d = WKInterfaceDevice.current()
+        me["n"] = d.name
+        me["m"] = d.model
+        #endif
+        guard let data = try? JSONSerialization.data(withJSONObject: me), let text = String(data: data, encoding: .utf8) else { return }
+        try? WCSession.default.updateApplicationContext(["me": text])
+    }
+
     /// For the button check: does Cockpit on the iPhone answer?
     func ping(_ done: @escaping (Bool) -> Void) {
         guard reachable else { done(false); return }
@@ -88,6 +110,7 @@ final class PhoneLink: NSObject, WCSessionDelegate {
     // MARK: WCSessionDelegate
 
     func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
+        DispatchQueue.main.async { self.introduce() }
         read(session.receivedApplicationContext)
         onReach?(session.isReachable)
     }

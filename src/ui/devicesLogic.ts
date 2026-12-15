@@ -48,29 +48,40 @@ export const radarWord = (cars: number): string => (cars <= 0 ? 'Clear' : `${car
 /** A camera's state on its card: "Recording" while the camera reports it is, otherwise "Ready". */
 export const cameraWord = (recording: boolean): string => (recording ? 'Recording' : 'Ready');
 
-/** A sensor's title by its kind, where the kind is clear: a device that only measures power (with or without cadence and
- *  speed), only heart rate ("Heart rate", not "Heart strap": some are arm bands, and a watch is one too; Todd, 14 Dec),
- *  only cadence or only speed. Anything else, and two of one kind, go by their names. */
-export function kindTitle(kinds: string[]): string | undefined {
-  const k = kinds.filter((x) => x !== 'garmin' && x !== 'light');
-  if (k.includes('power') && k.every((x) => x === 'power' || x === 'cadence' || x === 'speed')) return 'Power meter';
-  if (k.length === 1) return ({ hr: 'Heart rate', cadence: 'Cadence sensor', speed: 'Speed sensor' } as Record<string, string>)[k[0]];
-  return undefined;
-}
-/** Each sensor's title on the Sensors tab: the rider's own name if given; else its kind where the kind is clear and no
- *  other device listed has that kind title; else its name. */
-export function sensorTitles(list: Array<{ id: string; title: string; label?: string; kinds: string[] }>): Record<string, string> {
-  const byKind = new Map<string, number>();
-  for (const d of list) { const t = d.label ? undefined : kindTitle(d.kinds); if (t) byKind.set(t, (byKind.get(t) ?? 0) + 1); }
-  const out: Record<string, string> = {};
-  for (const d of list) { const t = d.label ? undefined : kindTitle(d.kinds); out[d.id] = d.label || (t && byKind.get(t) === 1 ? t : d.title); }
-  return out;
-}
+/**
+ * A device on the Sensors tab (Todd, 15 Dec, 12:05 am): "You don't know in advance what sensors a rider will connect, and
+ * you must determine what kind of sensor each is after it's connected." So Cockpit makes up no title from a kind. A card
+ * is titled with the device's own name: the name the rider gave it, if any, else the full name the device reports. The
+ * line beneath lists what the device has been found to give since it connected, from what it offers and sends, never
+ * from its product or type; then its battery, when it reports one.
+ */
+export const UNNAMED = 'Unnamed device';
+export const deviceTitle = (o: { label?: string; reported?: string }): string => (o.label ?? '').trim() || (o.reported ?? '').trim() || UNNAMED;
 
-/** The Apple Watch's line beneath its title on the Sensors tab (Todd, 14 Dec, 11:40 pm): what it gives, whether it is
- *  the heart rate in use or standing by, and its battery when it is known. */
-export const watchLine = (o: { inUse: boolean; battery?: number }): string =>
-  ['Heart rate', o.inUse ? 'in use' : 'standing by', ...(o.battery != null ? [`battery ${o.battery}%`] : [])].join(' · ');
+/** What a device gives, in the words on its card; in the order Cockpit lists them. A light is on the Lights tab, and a
+ *  Garmin unit's own channel is no measure, so neither is listed here. */
+export const GIVES_WORDS: Record<string, string> = { power: 'Power', hr: 'Heart rate', cadence: 'Cadence', speed: 'Speed', radar: 'Radar', di2: 'Di2 buttons (trial)', camera: 'Camera' };
+/** What a device not yet connected announces it offers, in Add a device and the first-run search: the services in its
+ *  announcement. The standard speed-and-cadence service may carry either or both, so it is not taken to be speed. */
+export const ADVERT_WORDS: Record<string, string> = { power: 'Power', hr: 'Heart rate', speed: 'Speed or cadence', radar: 'Radar', light: 'Light', di2: 'Di2 buttons (trial)', camera: 'Camera' };
+const GIVES_ORDER = Object.keys(GIVES_WORDS);
+export const givesShown = (found: string[]): string[] => GIVES_ORDER.filter((k) => found.includes(k));
+
+/**
+ * The line beneath a device's name: each thing it has been found to give, then its battery. A measure that two or more
+ * connected devices give now carries "in use" or "standing by" (`state`); a device that is the only one giving its
+ * measure says neither, because nothing is waiting and nothing is missing. Empty when nothing is found yet and no
+ * battery is reported: then there is no line at all.
+ */
+export function cardLine(o: { found: string[]; battery?: number; place?: 'front' | 'rear'; state?: (m: string) => 'in use' | 'standing by' | undefined }): string {
+  const gives = givesShown(o.found).map((k) => { const st = o.state?.(k); return st ? `${GIVES_WORDS[k]} ${st}` : GIVES_WORDS[k]; });
+  return [...gives, ...(o.place ? [`marked ${o.place === 'front' ? 'Front' : 'Rear'}`] : []), ...(o.battery != null ? [`battery ${o.battery}%`] : [])].join(' · ');
+}
+/** A measure's state on a card: only where two or more connected devices give it (the chooser's own condition). */
+export function stateOf(m: string, id: string, givers: string[], inUse: string | undefined): 'in use' | 'standing by' | undefined {
+  if (new Set(givers).size < 2 || !givers.includes(id)) return undefined;
+  return inUse === id ? 'in use' : 'standing by';
+}
 
 /** The chooser on the Sensors tab (Todd, 14 Dec, 11:40 pm): a measure has a chooser only while more than one device that
  *  gives it is connected now. Devices known but not connected are not listed in it and do not count. With no measure

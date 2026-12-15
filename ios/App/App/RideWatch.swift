@@ -69,7 +69,10 @@ final class RideWatch: NSObject, WCSessionDelegate {
             return
         }
         let s = WCSession.default
-        call.resolve(["supported": true, "paired": s.isPaired, "installed": s.isWatchAppInstalled, "reachable": s.isReachable, "events": out])
+        var r: [String: Any] = ["supported": true, "paired": s.isPaired, "installed": s.isWatchAppInstalled, "reachable": s.isReachable, "events": out]
+        // Who the watch is and what it can send, as it last said (15 Dec): its own name and model as watchOS reports them.
+        if let me = s.receivedApplicationContext["me"] as? String { r["me"] = me }
+        call.resolve(r)
     }
 
     func send(_ call: CAPPluginCall) {

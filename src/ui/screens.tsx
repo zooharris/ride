@@ -22,6 +22,7 @@ import { FolderCard, WorkoutBars } from './Workouts';
 import { SAVER_LINE } from './RideMenus';
 import { THRESHOLDS } from '../engine/thresholds';
 import { MAP_SOURCES } from '../map/style';
+import { sensorsNow } from './Devices';
 
 const useHub = () => { const [, redraw] = useState(0); useEffect(() => hub.subscribe(() => redraw((n) => n + 1)), []); };
 
@@ -172,9 +173,9 @@ export type MenuTo = 'settings' | 'profile' | 'sensors' | 'lights' | 'di2' | 'pr
 export function Menu({ back, go }: { back: () => void; go: (to: MenuTo) => void }) {
   useHub();
   const s = hub.settings, all = hub.sensors();
-  // A radar with a light counts as a sensor and as a light, as the Devices screen lists it (14 Dec, late night).
-  // The Apple Watch counts while it can send heart rate, as the Sensors tab lists it (14 Dec, 11:40 pm).
-  const connected = all.filter((d) => d.connected && d.kinds.some((k) => k !== 'light' && k !== 'garmin')).length + (hub.watchSensor() ? 1 : 0);
+  // Exactly the cards on the Sensors tab (15 Dec): a radar with a light counts as a sensor and as a light, and the Apple
+  // Watch counts while it is connected, like any device.
+  const connected = sensorsNow().length;
   const lights = all.filter((d) => d.kinds.includes('light')).length;
   const di2 = Object.values({ ...DI2_DEFAULT, ...(s.di2Jobs ?? {}) }).filter((j) => j !== 'none').length;
   const tile = (to: MenuTo, colour: string, name: string, sub: string) => (
@@ -542,7 +543,7 @@ export function SettingsScreen({ back, setup, part = 'settings' }: { back: () =>
   const num = (label: string, value: number, unit: string, set: (v: number) => void, min: number, max: number, help?: string) => <NumberField label={label} value={value} unit={unit} set={set} min={min} max={max} help={help} />;
   const lb = s.units === 'imperial';
   const leave = sub && part === 'settings' ? () => setSub(undefined) : back;
-  const wheel = hub.sensors().some((d) => d.connected && d.kinds.includes('speed'));
+  const wheel = hub.sensors().some((d) => d.connected && d.found.includes('speed'));
   const lookOn = (t: Theme | 'auto') => (t === 'auto' ? s.autoLook : !s.autoLook && s.theme === t);
   // Apple Health (9 Dec): the switch asks Apple's permission as it is turned on; a refusal leaves it off, with one line.
   const [healthSaid, setHealthSaid] = useState<string | undefined>();
@@ -633,8 +634,8 @@ const HELP: Array<[string, string, string[]]> = [
   ['Getting started', 'What Cockpit is, and the first few minutes', [
     'Antogo Cockpit turns your iPhone into a bike computer. Mount the phone on your handlebars, and it shows your speed, distance, time and climbing from the phone itself, and your power, heart rate and cadence from any Bluetooth sensors you add.',
     'The first time you open it, Cockpit asks for your FTP (the power you can hold for about an hour) and your maximum heart rate. These set your training zones, and the zones set the colors you see. If you do not know them, the starting values are fine; change them any time in Menu, then My profile.',
-    'To add a sensor, open Menu, then Sensors, then "Add a device" at the foot of the list. Wake the sensor first: turn the cranks for a power meter, put on a heart-rate strap. Tap Add. Once added, a sensor connects by itself whenever it is switched on and near.',
-    'Two devices that send the same thing, such as a heart-rate strap or arm band and a watch, are never mixed. While two that send the same measure are connected, Sensors shows a choice for it: tap the one to use; the other stands by and takes over if the first is lost, and a strip says so while you ride.',
+    'To add a sensor, open Menu, then Sensors, then "Add a device" at the foot of the list. Wake the sensor first: switch it on, or move it a little. Tap Add. Once added, a sensor connects by itself whenever it is switched on and near.',
+    'Two devices that send the same measure are never mixed. While two that send the same measure are connected, Sensors shows a choice for it: tap the one to use; the other stands by and takes over if the first is lost, and a strip says so while you ride.',
     'You can ride with no sensors at all. The phone alone gives speed, distance, time, climbing and the map.',
     'To try everything without going outside, open Menu, then Simulated ride. It uses pretend sensors, a pretend radar and pretend lights, and nothing is saved. Pause it and the pretend rider stops; resume and it rides on.',
   ]],
@@ -735,7 +736,9 @@ const HELP: Array<[string, string, string[]]> = [
   ]],
   ['Sensors', 'Adding, connecting and forgetting devices', [
     'Devices is one screen with three tabs: Sensors, Lights and Camera (Camera only when a camera is connected or has been added). The title and the tabs stay put; the list beneath scrolls when it is long. It opens from Menu, then Sensors or Lights, and on a ride from the swipe-up menu, then More, then Sensors.',
-    'The Sensors tab shows everything that measures and is connected now, with each one\'s live reading and battery: a power meter, a heart-rate strap or arm band (titled Heart rate), the Apple Watch while it is connected and can send heart rate (in use, or standing by), a radar (Clear, or the cars behind), a camera (Ready, or Recording). Where two devices give the same measure, each goes by its own name, and a choice of which to use appears above the cards; with only one connected for a measure there is no choice to make. A device that dropped out on this ride is listed as not connected, with Reconnect.',
+    'The Sensors tab lists each device connected now under its own name: the name you gave it, or else the name the device reports. Beneath the name is what Cockpit has found the device gives since it connected, such as Power · Cadence, Heart rate, Radar or Camera, then its battery when it reports one. Cockpit does not guess what a device is: a measure is listed only once the device is found to give it. Its live reading is at the right: a number, or for a radar Clear or the cars behind, for a camera Ready or Recording.',
+    'The Apple Watch is listed the same way while it is connected, under the watch\'s own name, with only what it is sending or has said it can send.',
+    'Only when two connected devices give the same measure does a choice appear above the cards: tap the one to use. Then, on those two cards only, that measure says "in use" or "standing by". A device that is the only one giving its measure says neither. A device that dropped out on this ride is listed as not connected, with Reconnect.',
     'A device that announces a name cut short is shown by the whole name it gives once connected, and Cockpit remembers it.',
     'Under each list, "Nearby, used before" shows devices you have added that are in reach but not connected: one tap connects.',
     '"Add a device", at the foot of the Sensors tab, looks for what is near; the list scrolls when many are near. A device you have used before says Connect; a new one says Add. Once it connects you are taken back to your list.',
@@ -799,7 +802,7 @@ const HELP: Array<[string, string, string[]]> = [
     'The watch-face tile: long-press your watch face, tap Edit, choose a place, and pick Antogo Cockpit. Before a ride it shows today\'s workout and its length (or Ready to ride); during a ride, the ride time and distance. Tap it to open Cockpit.',
     'The watch taps your wrist: two quick taps when a workout step changes, one long tap when a turn is ahead and another at the turn, a firm double tap for each car behind, three taps when you leave the route, and one tap when the ride pauses or resumes.',
     'If your iPhone is locked or in a pocket, the watch still shows your ride time, distance, speed, heart rate, power and cars behind. The workout step and the next turn come from the phone\'s screens, so they show grey until the phone wakes. If the watch and phone lose each other, the watch keeps the ride time running and says "Waiting for iPhone"; your ride is still recording on the phone, and they find each other again by themselves.',
-    'Heart rate: the watch can send your heart rate to Cockpit. While the watch is connected, it has a card on the Sensors tab like any sensor, with its heart rate while it is the one in use. With a heart-rate strap or arm band connected too, both are listed by name in a choice above the cards; tap the one to use. The other stands by.',
+    'Heart rate: the watch can send your heart rate to Cockpit. While the watch is connected, it is listed on the Sensors tab under its own name like any device, with what it sends and its reading. If another connected device gives heart rate too, both are listed by name in a choice above the cards; tap the one to use. The other stands by.',
     'Apple Health: the watch app asks for Apple\'s permission to read your heart rate during a ride, and Apple asks it to request permission for workouts too. Cockpit on the watch never saves anything to Health. Your ride goes to Health only from your iPhone, and only if you turn on Save rides to Apple Health in Settings. Do not start Apple\'s own Workout app as well: that would put the ride in Health twice.',
   ]],
   ['About', 'This app', [

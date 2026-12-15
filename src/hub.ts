@@ -9,7 +9,7 @@ import { SensorDecoder } from './sources/decode';
 import { fromBase64, isNative, native, toBase64, type FoundSensor, type NativeEvent } from './sources/native';
 import { BATTERY, CONTROL_IO, GarminUnit, type BrakePattern, type Port } from './sources/garmin';
 import { nextRecordingMode, phoneFormats } from './sources/camera';
-import { fullerName } from './ui/devicesLogic';
+import { deviceTitle, fullerName } from './ui/devicesLogic';
 import { PretendUnit } from './sources/pretendGarmin';
 import type { Timers } from './sources/mlr';
 import { LIGHT_MODE, LIGHT_SERVICE, RADAR_FULL, RADAR_SETTING, RADAR_STREAM, RadarDecoder, RadarFull, TAIL_MODES, VUE_MODES, isLightList, lightMode, sortModes, type LightMode, type Vehicle } from './sources/radar';
@@ -54,15 +54,22 @@ import { buildTimeline } from './cycling/player/timeline';
 import { turnWords } from './engine/guide';
 import { TURN_ROAD, cueRoad, pointAt, roadAfterTurn } from './engine/turnRoad';
 
-/** The Apple Watch, as a heart-rate source (step one, 10 Dec): never in the rider's list of sensors, so it is used only
- *  when nothing the rider added is sending heart rate, or when the rider chooses it. */
+/** The Apple Watch's id as a source (step one, 10 Dec): never in the rider's list of added devices. On the Sensors tab it
+ *  goes by its own name and lists only what it gives (15 Dec). */
 export const WATCH_ID = 'apple-watch';
 /** The name a simulated ride's summary carries ("practice ride" before 10 Dec). It is never saved. */
 export const SIMULATED_RIDE = 'Simulated ride';
 
 /** A light the app holds: whose it is (each kind is spoken to differently), the mode it is in, and the modes it has. */
 export interface LightState { kind: 'trek' | 'garmin' | 'camera' | 'tail'; mode?: number; modes: LightMode[] }
-export interface SensorState { id: string; name: string; /** The rider's own name for it, else the device's. */ title: string; place?: 'front' | 'rear'; connected: boolean; kinds: string[]; battery?: number; hr?: number; power?: number; cad?: number; wheelSpd?: number }
+export interface SensorState {
+  id: string; name: string; /** The rider's own name for it, else the device's. */ title: string; place?: 'front' | 'rear'; connected: boolean;
+  /** What it is known to do, remembered from earlier connections while it is away (which tab lists it). */
+  kinds: string[];
+  /** What it has been found to give since it connected, from what it offers and sends (15 Dec); empty while away. */
+  found: string[];
+  battery?: number; hr?: number; power?: number; cad?: number; wheelSpd?: number;
+}
 
 // Names kept from before the renaming (3 Dec 2026): what is saved on the phone stays where it is.
 const SHARED_KEY = 'antogoRideShared';
@@ -526,7 +533,7 @@ export class Hub {
     }
     // A practice ride's pretend strap drops out for half a minute every two minutes, so the alert strip can be seen.
     const sensors = this.settings.sensors.map((s) => { const d = this.sensors().find((x) => x.id === s.id); return { id: s.id, title: d?.title ?? s.label ?? s.name ?? 'Sensor', connected: !!d?.connected, battery: d?.battery }; });
-    const r = stepAlerts(this.alertState, { now, riding, rideSecs: l.elapsed, sensors: this.practice ? [{ id: 'practice', title: 'Pretend strap', connected: !((now / 1000) % 120 >= 60 && (now / 1000) % 120 < 95) }] : sensors, gpsAcc: this.practice ? 5 : l.gpsAcc, rain, phone: { battery: this.battery, charging: this.charging, saverOn: this.saving }, stripHidden: this.alertStripHidden(now) });
+    const r = stepAlerts(this.alertState, { now, riding, rideSecs: l.elapsed, sensors: this.practice ? [{ id: 'practice', title: PRACTICE_NAMES['practice-hr'], connected: !((now / 1000) % 120 >= 60 && (now / 1000) % 120 < 95) }] : sensors, gpsAcc: this.practice ? 5 : l.gpsAcc, rain, phone: { battery: this.battery, charging: this.charging, saverOn: this.saving }, stripHidden: this.alertStripHidden(now) });
     this.alertState = r.state; this.alerts = r.alerts;
     if (!riding) this.rainSaidAt = undefined;
   }
@@ -663,6 +670,8 @@ export class Hub {
           ...(q !== 'practice-hr' && pr.hr != null ? this.fromSources('practice-hr', s.t, { hr: pr.hr }) : {}),
           ...(q !== 'practice-watch' && pr.hr != null ? this.fromSources('practice-watch', s.t, { hr: pr.hr + 2 }) : {}),
         };
+        // Each pretend device's own reading, for its card (the one in use or not).
+        this.practiceHr = pr.hr == null ? {} : { 'practice-hr': q !== 'practice-hr' ? pr.hr : undefined, 'practice-watch': q !== 'practice-watch' ? pr.hr + 2 : undefined };
         if (Object.keys(r).length) this.rec.reading(s.t, r);
         this.rec.fix(s.t, s.fix);
         this.rec.baro(s.t, s.baro);
@@ -1405,39 +1414,60 @@ export class Hub {
   sensors(): SensorState[] {
     return [...this.realSensors(), ...this.practiceSensors()];
   }
-  /** A practice ride's pretend devices, shown connected in Sensors, Lights and Di2 buttons so those screens can be tried. */
+  /** A practice ride's pretend devices, shown connected in Sensors, Lights and Di2 buttons so those screens can be tried.
+   *  Like real ones, each lists only what it has been found to give (15 Dec): the pretend watch, heart rate once it has
+   *  sent one. */
+  private practiceHr: Record<string, number | undefined> = {};
   private practiceSensors(): SensorState[] {
     if (!this.practice) return [];
     const l = this.live;
-    const lights = PRACTICE_LIGHTS.filter(([id]) => id !== 'practice-radar').map(([id]) => ({ id, name: PRACTICE_LIGHT_NAMES[id], title: PRACTICE_LIGHT_NAMES[id], connected: true, kinds: this.cameras.has(id) ? ['light', 'camera'] : ['light'], battery: 64 }));
+    const one = (id: string, kinds: string[], o: Partial<SensorState> = {}): SensorState => {
+      const connected = this.practiceQuiet !== id;
+      const sent = (m: string) => !SOURCE_KINDS.includes(m) || this.src.senders(m as Measure).includes(id);
+      return { id, name: PRACTICE_NAMES[id], title: PRACTICE_NAMES[id], connected, kinds, found: connected ? kinds.filter(sent) : [], ...o };
+    };
+    const lights = PRACTICE_LIGHTS.filter(([id]) => id !== 'practice-radar').map(([id]) => one(id, this.cameras.has(id) ? ['light', 'camera'] : ['light'], { battery: 64 }));
     return [
-      { id: 'practice-power', name: 'Pretend power meter', title: 'Pretend power meter', connected: true, kinds: ['power', 'cadence'], battery: 82, power: l.power, cad: l.cad },
-      { id: 'practice-hr', name: 'Pretend heart strap', title: 'Pretend heart strap', connected: this.practiceQuiet !== 'practice-hr', kinds: ['hr'], battery: 90, hr: l.hr },
-      // The pretend watch reads like the real one (14 Dec, 11:40 pm): its heart rate shows while it is the one in use.
-      { id: 'practice-watch', name: 'Pretend watch', title: 'Pretend watch', connected: this.practiceQuiet !== 'practice-watch', kinds: ['hr'], battery: 60, ...(this.sourceNow('hr') === 'practice-watch' ? { hr: l.hr } : {}) },
+      one('practice-power', ['power', 'cadence'], { battery: 82, power: l.power, cad: l.cad }),
+      one('practice-hr', ['hr'], { battery: 90, hr: this.practiceHr['practice-hr'] }),
+      one('practice-watch', ['hr'], { battery: 60, hr: this.practiceHr['practice-watch'] }),
       // The pretend radar has a tail light too, so it is listed in Sensors as a radar and in Lights as a light (14 Dec, 6.1).
-      { id: 'practice-radar', name: 'Pretend radar', title: 'Pretend radar', connected: true, kinds: ['radar', 'light'], battery: 71 },
-      { id: 'practice-di2', name: 'Pretend Di2', title: 'Pretend Di2', connected: true, kinds: ['di2'], battery: 55 },
+      one('practice-radar', ['radar', 'light'], { battery: 71 }),
+      one('practice-di2', ['di2'], { battery: 55 }),
       ...lights,
     ];
   }
-  /** The Apple Watch as a sensor on the Sensors tab (Todd, 14 Dec, 11:40 pm): there while Cockpit's watch app is
-   *  connected and can send heart rate, with its heart rate while it is the one in use. Not in a practice ride, which has
-   *  its pretend watch. Its battery is not known, so none is shown. */
+  /** The Apple Watch as a connected device on the Sensors tab (15 Dec): there while Cockpit's watch app is connected,
+   *  under the watch's own name (its model until it says), listing only what it has sent or said it can send, with its
+   *  heart rate while one is current. Not in a practice ride, which has its pretend watch. */
   watchSensor(now = Date.now()): SensorState | undefined {
     if (this.practice || !this.watch.sensing(now)) return undefined;
-    const inUse = this.sourceNow('hr') === WATCH_ID;
-    return { id: WATCH_ID, name: 'Apple Watch', title: 'Apple Watch', connected: true, kinds: ['hr'], ...(inUse && this.watch.bpm != null ? { hr: this.watch.bpm } : {}) };
+    const gives = this.watch.gives(now), bpm = this.watch.bpmNow(now);
+    return { id: WATCH_ID, name: this.watch.title, title: this.watch.title, connected: true, kinds: gives, found: gives, ...(bpm != null && gives.includes('hr') ? { hr: bpm } : {}) };
   }
   /** Whether a device is connected now: the watch by its own link, any other by its connection. */
   connectedNow(id: string): boolean {
     return id === WATCH_ID ? !!this.watchSensor() : !!this.sensors().find((d) => d.id === id)?.connected;
   }
+  /** The devices connected now that have been found to give a measure (15 Dec): the chooser's list, and the only
+   *  measures whose cards say "in use" or "standing by". */
+  giversOf(m: Measure): string[] {
+    const w = this.watchSensor();
+    return [...this.sensors().filter((d) => d.connected && d.found.includes(m)).map((d) => d.id), ...(w && w.found.includes(m) ? [w.id] : [])];
+  }
+  /** A device's name for the strips, the chooser and the ride's list: the watch by its own name, others by theirs. */
+  unitName(id: string, none = 'Device'): string {
+    if (id === WATCH_ID) return this.watch.title;
+    const k = this.settings.sensors.find((x) => x.id === id);
+    return this.sensors().find((d) => d.id === id)?.title ?? k?.label ?? k?.name ?? none;
+  }
   private realSensors(): SensorState[] {
     return this.settings.sensors.map((s) => {
-      const d = this.decoders.get(s.id);
-      const now = [...new Set<string>([...(d ? d.kinds : []), ...(this.offers.get(s.id) ?? []).filter((k) => k === 'radar' || k === 'di2'), ...(this.lights.has(s.id) ? ['light'] : []), ...(this.cameras.has(s.id) ? ['camera'] : []), ...(this.di2s.has(s.id) || (s.kinds ?? []).includes('di2') ? ['di2'] : [])])];
-      return { id: s.id, name: s.name, title: s.label || s.name || 'Device', place: s.place, connected: this.linked.has(s.id), kinds: now.length ? now : s.kinds ?? [], battery: this.batteries.get(s.id), ...(this.linked.has(s.id) ? d?.last : {}) };
+      const d = this.decoders.get(s.id), on = this.linked.has(s.id);
+      // Found since it connected: the measures it has sent, and the radar, Di2 buttons, light and camera it offers.
+      const found = on ? [...new Set<string>([...(d ? d.kinds : []), ...(this.offers.get(s.id) ?? []).filter((k) => k === 'radar' || k === 'di2'), ...(this.lights.has(s.id) ? ['light'] : []), ...(this.cameras.has(s.id) ? ['camera'] : []), ...(this.di2s.has(s.id) ? ['di2'] : [])])] : [];
+      const now = [...new Set<string>([...found, ...((s.kinds ?? []).includes('di2') ? ['di2'] : [])])];
+      return { id: s.id, name: s.name, title: deviceTitle({ label: s.label, reported: s.name }), place: s.place, connected: on, kinds: now.length ? now : s.kinds ?? [], found, battery: this.batteries.get(s.id), ...(on ? d?.last : {}) };
     });
   }
   /** A device's name as it reports it once connected: taken when nothing is known, or when it is the name known made
@@ -1609,8 +1639,8 @@ export class Hub {
   /** Every device known to send a measure, in the order they were added: the remembered, and any heard from now. */
   sendersOf(m: Measure): string[] {
     const known = this.settings.sensors.filter((k) => (k.kinds ?? []).includes(m)).map((k) => k.id);
-    // Cockpit's Apple Watch app, when there is one, is offered for heart rate like any device (10 Dec).
-    const watch = m === 'hr' && this.watch.present && !this.practice ? [WATCH_ID] : [];
+    // Cockpit's Apple Watch app is offered for a measure like any device, once it gives it (15 Dec).
+    const watch = !this.practice && this.watch.gives(Date.now()).includes(m) ? [WATCH_ID] : [];
     return [...new Set([...known, ...this.src.senders(m).filter((id) => !id.startsWith('practice-') || this.practice), ...watch])];
   }
   /** A device sending a measure: true when its reading is the one to take. A change of source is told in a strip. */
@@ -1619,7 +1649,7 @@ export class Hub {
     if (this.src.changes.length > this.srcChanges) {
       const c = this.src.changes[this.src.changes.length - 1];
       this.srcChanges = this.src.changes.length;
-      const name = (x?: string) => (x === WATCH_ID ? 'Apple Watch' : x ? this.sensors().find((d) => d.id === x)?.title ?? this.settings.sensors.find((k) => k.id === x)?.name ?? 'a device' : 'a device');
+      const name = (x?: string) => (x ? this.unitName(x, 'a device') : 'a device');
       const w = MEASURE_WORDS[c.m].charAt(0).toUpperCase() + MEASURE_WORDS[c.m].slice(1);
       this.sourceNote = { at: Date.now(), text: c.back ? `${w} back on ${name(c.to)}` : `${w} now from ${name(c.to)} · ${name(c.from)} lost` };
     }
@@ -1646,7 +1676,7 @@ export class Hub {
   }
   private devicesUsed(r: RideRecord): Array<{ name: string; what: string }> {
     const known = (id: string) => this.settings.sensors.find((k) => k.id === id);
-    const name = (id: string) => (id === WATCH_ID ? 'Apple Watch' : this.sensors().find((d) => d.id === id)?.title ?? known(id)?.label ?? known(id)?.name ?? 'Device');
+    const name = (id: string) => this.unitName(id);
     const extra: Array<{ id: string; what: string }> = [];
     for (const [id, what] of this.usedOther) extra.push({ id, what });
     for (const id of this.lights.keys()) {
@@ -1726,6 +1756,10 @@ const dateWords = (ms: number) => new Date(ms).toLocaleDateString('en-US', { wee
 /** The practice ride's pretend lights: the pretend radar's tail light and a front light. */
 export const PRACTICE_LIGHTS: Array<[string, LightMode[]]> = [['practice-radar', TAIL_MODES], ['practice-front', VUE_MODES]];
 export const PRACTICE_LIGHT_NAMES: Record<string, string> = { 'practice-radar': 'Pretend radar', 'practice-front': 'Pretend front light' };
+/** The pretend devices' own names, as a real device reports its name. */
+export const PRACTICE_NAMES: Record<string, string> = { ...PRACTICE_LIGHT_NAMES, 'practice-power': 'Pretend power meter', 'practice-hr': 'Pretend heart strap', 'practice-watch': 'Pretend watch', 'practice-di2': 'Pretend Di2' };
+/** The measures that go through the one-source rule, so a pretend device lists one only once it has sent it. */
+const SOURCE_KINDS = ['hr', 'power', 'cadence', 'speed'];
 
 export const hub = new Hub();
 export { isNative };

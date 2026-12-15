@@ -4,9 +4,9 @@ import { FolderCard } from './Workouts';
 import { hub, isNative } from '../hub';
 import type { Units } from '../settings';
 import { BackButton, Logo, NumberField } from './bits';
+import { ADVERT_WORDS, GIVES_WORDS, UNNAMED, givesShown } from './devicesLogic';
 
 const useHub = () => { const [, redraw] = useState(0); useEffect(() => hub.subscribe(() => redraw((n) => n + 1)), []); };
-const KIND_WORD: Record<string, string> = { power: 'Power', hr: 'Heart rate', cadence: 'Cadence', speed: 'Speed' };
 
 /** The ring of zones behind the logo. A picture only: its proportions are not the rider's. */
 function HeroRing() {
@@ -94,19 +94,19 @@ export function Welcome({ done }: { done: () => void }) {
           <button class="btn go big" onClick={() => setStep(2)}>Continue</button>
         </Step>
       ) : step === 2 ? (
-        <Step n={2} title="Now, your sensors." sub="Wake them first: turn the cranks, put the strap on." back={() => { setSearching(false); void hub.scan(false); setStep(1); }}>
-          <div class="note">The app uses Bluetooth to read your power meter, heart-rate strap and speed and cadence sensors. The iPhone will ask you to allow it. Nothing is sent anywhere.</div>
+        <Step n={2} title="Now, your sensors." sub="Wake each one first: switch it on, or move it a little." back={() => { setSearching(false); void hub.scan(false); setStep(1); }}>
+          <div class="note">The app uses Bluetooth to read the sensors you add, and finds out what each one gives once it connects. The iPhone will ask you to allow it. Nothing is sent anywhere.</div>
           {!isNative ? <div class="note">Sensors connect in the iPhone app, not in a browser.</div> : null}
           {isNative && bt === 'off' ? <div class="note warn">Bluetooth is turned off. Turn it on in the iPhone's Control Center, then search again.</div> : null}
           {isNative && bt === 'denied' ? <div class="note warn">Antogo Cockpit is not allowed to use Bluetooth. Allow it in Settings › Privacy &amp; Security › Bluetooth.</div> : null}
           {known.map((k) => (
-            <div class="card line"><i class={k.connected ? 'dot on' : 'dot'} /><div class="grow"><div class="strong">{k.name || 'Sensor'}</div><div class="mute">{k.connected ? (k.kinds.map((x) => KIND_WORD[x]).join(', ') || 'Connected') : 'Added. It connects by itself when it wakes.'}</div></div></div>
+            <div class="card line"><i class={k.connected ? 'dot on' : 'dot'} /><div class="grow"><div class="strong">{k.title || UNNAMED}</div><div class="mute">{k.connected ? (givesShown(k.found).map((x) => GIVES_WORDS[x]).join(', ') || 'Connected') : 'Added. It connects by itself when it wakes.'}</div></div></div>
           ))}
           {searching ? (
             <>
               <div class="cap pad"><span>Found nearby</span><span>{fresh.length ? '' : 'Searching…'}</span></div>
               {fresh.map((f) => (
-                <div class="card line"><div class="grow"><div class="strong">{f.name || 'Unnamed sensor'}</div><div class="mute">{f.kinds.map((x) => KIND_WORD[x] ?? x).join(', ')}</div></div><button class="btn small go" onClick={() => void hub.useSensor(f)}>Add</button></div>
+                <div class="card line"><div class="grow"><div class="strong">{f.name || UNNAMED}</div><div class="mute">{Object.keys(ADVERT_WORDS).filter((x) => f.kinds.includes(x)).map((x) => ADVERT_WORDS[x]).join(', ')}</div></div><button class="btn small go" onClick={() => void hub.useSensor(f)}>Add</button></div>
               ))}
             </>
           ) : <button class="btn go big" disabled={!isNative} onClick={() => void search()}>Search for sensors</button>}

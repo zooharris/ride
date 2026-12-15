@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { WatchLink, type RideControls, type WatchEvent, type WatchPort, type WatchStatus } from './link';
+import { WATCH_MODEL, WatchLink, type RideControls, type WatchEvent, type WatchPort, type WatchStatus } from './link';
 import type { Live } from '../engine/recorder';
 import type { WatchState } from './frame';
 
@@ -43,6 +43,43 @@ describe('the phone-to-watch link', () => {
     expect(near.link.sensing(0)).toBe(true);
     // No watch at all (a browser): never.
     expect(new WatchLink(undefined, near.ride as unknown as RideControls).sensing(0)).toBe(false);
+  });
+
+  it('goes by the watch\'s own name and lists only what it sends or has said it can send (15 Dec)', async () => {
+    const w = setup({ paired: true, installed: true, reachable: true });
+    await w.tick(0);
+    // Before it says who it is: the model name watchOS reports, and nothing assumed of it.
+    expect(w.link.title).toBe(WATCH_MODEL);
+    expect(w.link.gives(0)).toEqual([]);
+    // It says who it is: its own name, and nothing it can send yet.
+    w.link.introduced(JSON.stringify({ n: 'Blue Watch', m: 'Apple Watch', g: [] }));
+    expect(w.link.title).toBe('Blue Watch');
+    expect(w.link.gives(0)).toEqual([]);
+    // Only its model: the model.
+    w.link.introduced(JSON.stringify({ m: 'Model X' }));
+    expect(w.link.title).toBe('Model X');
+    // A heart rate sent: heart rate is listed, with its reading while current.
+    w.link.take({ t: 1000, k: 'hr', bpm: 118 });
+    expect(w.link.gives(1500)).toEqual(['hr']);
+    expect(w.link.bpmNow(1500)).toBe(118);
+    expect(w.link.bpmNow(1000 + 16000)).toBeUndefined();
+    // Something it says it can send, other than heart rate, is listed as said; an unknown word is not.
+    w.link.introduced(JSON.stringify({ n: 'Blue Watch', g: ['cadence', 'teleport'] }));
+    expect(w.link.gives(1500)).toEqual(['hr', 'cadence']);
+    // Not connected: nothing listed; and what it sent is forgotten once it has gone.
+    w.port.watchTake.mockImplementation(async () => ({ supported: true, paired: true, installed: true, reachable: false, events: [] }));
+    await w.tick(60000);
+    expect(w.link.gives(60000)).toEqual([]);
+    w.link.introduced('not json');
+    expect(w.link.title).toBe('Blue Watch');
+  });
+
+  it('takes its name from what the phone\'s side passes on', async () => {
+    const w = setup({ paired: true, installed: true, reachable: true });
+    w.port.watchTake.mockImplementation(async () => ({ supported: true, paired: true, installed: true, reachable: true, events: [], me: JSON.stringify({ n: 'Garden Watch', m: 'Apple Watch', g: ['hr'] }) }));
+    await w.tick(0);
+    expect(w.link.title).toBe('Garden Watch');
+    expect(w.link.gives(0)).toEqual(['hr']);
   });
 
   it('in a browser (no phone side) does nothing at all', async () => {

@@ -1494,7 +1494,7 @@ html[data-theme='red'] .screen.ride.car .tile .tl, html[data-theme='red'] .scree
 .ad-list .ad-row + .ad-row { border-top: 1px solid rgba(255,255,255,.12); }
 .screen.still > .ad-row { border-radius: 20px; background: var(--lk-tile); box-shadow: var(--lk-sh); }
 .ad-row .grow { display: flex; flex-direction: column; flex: 1; min-width: 0; }
-.ad-row b { font-size: 19px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ad-row b { font-size: 19px; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
 .ad-row small { font-size: 15px; font-weight: 600; color: var(--lk-unit); }
 .ad-btn { flex-shrink: 0; min-width: 96px; min-height: 46px; border: 0; border-radius: 14px; background: #19C6E8; color: #06204a; font-size: 17px; font-weight: 900; }
 .ad-btn.again { background: #2EE6A6; color: #04261a; }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CAMERA_SETTINGS } from '../sources/camera';
-import { DEVICES_WAYS_IN, chooserGroups, watchLine, MENU_OPENS_ON, bestName, cameraRows, cameraWord, choiceWord, deviceTabs, fullerName, kindTitle, menuTabs, radarWord, sensorTitles, tabShown } from './devicesLogic';
+import { DEVICES_WAYS_IN, chooserGroups, cardLine, deviceTitle, stateOf, UNNAMED, ADVERT_WORDS, MENU_OPENS_ON, bestName, cameraRows, cameraWord, choiceWord, deviceTabs, fullerName, menuTabs, radarWord, tabShown } from './devicesLogic';
 
 describe('the swipe-down menu\'s tabs (brief of 14 Dec, 10:50 pm, part 2)', () => {
   it('opens on Screen every time', () => {
@@ -38,30 +38,38 @@ describe('the one Devices screen (part 3)', () => {
     expect([radarWord(0), radarWord(1), radarWord(2)]).toEqual(['Clear', '1 car', '2 cars']);
     expect([cameraWord(false), cameraWord(true)]).toEqual(['Ready', 'Recording']);
   });
-  it('titles a sensor by its kind only where the kind is clear and no other shares it', () => {
-    expect(kindTitle(['power', 'cadence'])).toBe('Power meter');
-    expect(kindTitle(['hr'])).toBe('Heart rate');
-    expect(kindTitle(['radar', 'light'])).toBeUndefined();
-    expect(kindTitle(['light', 'camera'])).toBeUndefined();
-    const t = sensorTitles([
-      { id: 'p', title: 'Crank meter', kinds: ['power', 'cadence'] },
-      { id: 'h1', title: 'Chest strap', kinds: ['hr'] },
-      { id: 'h2', title: 'Arm band', kinds: ['hr'] },
-      { id: 'r', title: 'TailRadar 900', kinds: ['radar', 'light'] },
-      { id: 'n', title: 'My own name', label: 'My own name', kinds: ['power'] },
-    ]);
-    expect(t).toEqual({ p: 'Power meter', h1: 'Chest strap', h2: 'Arm band', r: 'TailRadar 900', n: 'My own name' });
+  it('titles a device by its own name only: the rider\'s, else the one it reports; no kind made up (15 Dec)', () => {
+    expect(deviceTitle({ reported: 'Crank meter' })).toBe('Crank meter');
+    expect(deviceTitle({ reported: 'Arm band' })).toBe('Arm band');
+    expect(deviceTitle({ label: 'Blue band', reported: 'Arm band' })).toBe('Blue band');
+    expect(deviceTitle({ label: '  ', reported: 'Arm band' })).toBe('Arm band');
+    expect(deviceTitle({})).toBe(UNNAMED);
+    for (const kind of ['Heart rate', 'Power meter', 'Cadence sensor', 'Speed sensor']) expect(deviceTitle({ reported: 'X' })).not.toBe(kind);
   });
-  it('titles a lone heart-rate device "Heart rate", and the watch by its name beside another', () => {
-    expect(sensorTitles([{ id: 'b', title: 'Arm band', kinds: ['hr'] }])).toEqual({ b: 'Heart rate' });
-    expect(sensorTitles([{ id: 'w', title: 'Apple Watch', kinds: ['hr'] }])).toEqual({ w: 'Heart rate' });
-    expect(sensorTitles([{ id: 'b', title: 'Arm band', kinds: ['hr'] }, { id: 'w', title: 'Apple Watch', kinds: ['hr'] }])).toEqual({ b: 'Arm band', w: 'Apple Watch' });
-    expect(sensorTitles([{ id: 'w', title: 'Apple Watch', kinds: ['hr'] }, { id: 'b', title: 'Arm band', label: 'Blue band', kinds: ['hr'] }])).toEqual({ w: 'Heart rate', b: 'Blue band' });
+  it('lists beneath only what the device has been found to give, then its battery', () => {
+    expect(cardLine({ found: ['cadence', 'power'], battery: 82 })).toBe('Power · Cadence · battery 82%');
+    expect(cardLine({ found: ['hr'] })).toBe('Heart rate');
+    expect(cardLine({ found: ['radar', 'light'], battery: 71 })).toBe('Radar · battery 71%');
+    expect(cardLine({ found: ['light', 'camera'] })).toBe('Camera');
+    expect(cardLine({ found: ['garmin'] })).toBe('');
+    // Nothing found yet and no battery: no line at all.
+    expect(cardLine({ found: [] })).toBe('');
+    expect(cardLine({ found: [], battery: 50 })).toBe('battery 50%');
   });
-  it('says what the watch gives, in use or standing by, and its battery only when known', () => {
-    expect(watchLine({ inUse: false })).toBe('Heart rate · standing by');
-    expect(watchLine({ inUse: true })).toBe('Heart rate · in use');
-    expect(watchLine({ inUse: false, battery: 60 })).toBe('Heart rate · standing by · battery 60%');
+  it('says "in use" or "standing by" only for a measure two or more connected devices give', () => {
+    // One device giving heart rate: no word at all.
+    expect(stateOf('hr', 'strap', ['strap'], 'strap')).toBeUndefined();
+    expect(stateOf('hr', 'watch', ['watch'], undefined)).toBeUndefined();
+    // Two: the one in use, and the other standing by.
+    expect(stateOf('hr', 'strap', ['strap', 'watch'], 'strap')).toBe('in use');
+    expect(stateOf('hr', 'watch', ['strap', 'watch'], 'strap')).toBe('standing by');
+    const state = (m: string) => stateOf(m, 'crank', m === 'cadence' ? ['crank', 'pod'] : ['crank'], m === 'cadence' ? 'pod' : 'crank');
+    expect(cardLine({ found: ['power', 'cadence'], battery: 82, state })).toBe('Power · Cadence standing by · battery 82%');
+    expect(cardLine({ found: ['hr'], battery: 90, state: () => undefined })).toBe('Heart rate · battery 90%');
+  });
+  it('says only what an announcement offers, not taking a speed-and-cadence service to be speed', () => {
+    expect(ADVERT_WORDS.speed).toBe('Speed or cadence');
+    expect(Object.values(ADVERT_WORDS)).not.toContain('Speed');
   });
   it('shows a chooser for a measure only while more than one device giving it is connected now', () => {
     const senders: Record<string, string[]> = { hr: ['strap', 'watch', 'old'], power: ['crank', 'pedals'], cadence: ['crank'] };

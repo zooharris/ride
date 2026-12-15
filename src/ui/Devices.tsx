@@ -13,25 +13,23 @@ import { LIGHT_BASICS, offLast, type LightMode } from '../sources/radar';
 import { Header } from './bits';
 import { TapButton } from './RideMenus';
 import { Btn, Cap, Go, RecDot, Row, Switch, Tabs } from './Panel';
-import { DEVICE_TAB_NAMES, bestName, cameraRows, chooserGroups, watchLine, cameraWord, choiceWord, deviceTabs, radarWord, sensorTitles, tabShown, type DeviceTab } from './devicesLogic';
+import { ADVERT_WORDS, DEVICE_TAB_NAMES, GIVES_WORDS, UNNAMED, bestName, cameraRows, cardLine, chooserGroups, cameraWord, choiceWord, deviceTabs, givesShown, radarWord, stateOf, tabShown, type DeviceTab } from './devicesLogic';
 import type { Measure } from '../engine/sources';
 
 const useHub = () => { const [, redraw] = useState(0); useEffect(() => hub.subscribe(() => redraw((n) => n + 1)), []); };
-const KIND_WORD: Record<string, string> = { power: 'Power', hr: 'Heart rate', cadence: 'Cadence', speed: 'Speed', radar: 'Radar', light: 'Light', garmin: 'Garmin', di2: 'Di2 buttons (trial)', camera: 'Camera' };
 const SET_ICON: Record<LightSet['icon'], string> = { day: 'M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2', night: 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z', off: 'M12 3v9M6.5 7a8 8 0 1 0 11 0', own: 'M12 3l2.6 5.6 6 .8-4.4 4.2 1.1 6L12 16.8 6.7 19.6l1.1-6L3.4 9.4l6-.8z' };
 const Ico = ({ d, colour, size = 24 }: { d: string; colour?: string; size?: number }) => <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={colour ?? 'currentColor'} stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style={{ flexShrink: 0 }}><path d={d} /></svg>;
 function Battery({ pct }: { pct: number }) {
   return <span class="batt"><svg aria-hidden="true" width="24" height="12" viewBox="0 0 24 12"><rect x=".75" y=".75" width="19.5" height="10.5" rx="3" fill="none" stroke="var(--mute)" stroke-width="1.5" /><rect x="2.5" y="2.5" width={(16 * pct) / 100} height="7" rx="1.5" fill={pct > 30 ? 'var(--good)' : pct > 15 ? 'var(--go)' : 'var(--bad)'} /><rect x="21.5" y="3.5" width="2" height="5" rx="1" fill="var(--mute)" /></svg>{pct}%</span>;
 }
-const what = (s: SensorState) => [...s.kinds.filter((k) => k !== 'garmin').map((k) => KIND_WORD[k] ?? k), ...(s.place ? [`marked ${s.place === 'front' ? 'Front' : 'Rear'}`] : [])].join(' · ') || 'Device';
+/** What a device was found to give when last connected, for the list of devices to forget (no word made up for none). */
+const what = (s: SensorState) => [...givesShown(s.kinds).map((k) => GIVES_WORDS[k]), ...(s.kinds.includes('light') ? ['Light'] : []), ...(s.place ? [`marked ${s.place === 'front' ? 'Front' : 'Rear'}`] : [])];
 /** What a device measures or films (Sensors) and whether it shines (Lights), by what it does (14 Dec, 6.1): a radar
  *  with a light is in both, as a radar and as a light; a camera with a light likewise. */
 const SENSING = ['power', 'hr', 'cadence', 'speed', 'radar', 'di2', 'camera'];
 const sensesSomething = (d: SensorState) => d.kinds.some((k) => SENSING.includes(k)) || (!hub.lights.has(d.id) && !d.kinds.includes('light'));
 const shines = (d: SensorState) => hub.lights.has(d.id) || d.kinds.includes('light');
-/** A device's sensing jobs only, for its entry in Sensors. */
-const sensing = (s: SensorState) => [...s.kinds.filter((k) => k !== 'garmin' && k !== 'light').map((k) => KIND_WORD[k] ?? k), ...(s.place ? [`marked ${s.place === 'front' ? 'Front' : 'Rear'}`] : [])].join(' · ') || 'Device';
-const reading = (s: SensorState) => (!s.connected ? '' : s.kinds.includes('radar') ? '' : s.power != null ? `${Math.round(s.power)}` : s.hr != null ? `${s.hr}` : s.cad != null ? `${Math.round(s.cad)}` : '');
+const reading = (s: SensorState) => (!s.connected ? '' : s.found.includes('radar') ? '' : s.power != null ? `${Math.round(s.power)}` : s.hr != null ? `${s.hr}` : s.cad != null ? `${Math.round(s.cad)}` : '');
 /** A light's modes: its own list once read (kept from last time while it sleeps), else the two every light has. */
 const modesOf = (id: string): LightMode[] => { const l = hub.lights.get(id), kept = hub.settings.sensors.find((k) => k.id === id)?.modes; return offLast(l?.modes.length ? l.modes : kept?.length ? kept : LIGHT_BASICS); };
 const lightsKnown = (): KnownSensor[] => [
@@ -106,11 +104,13 @@ function AddDevice({ back, forget }: { back: () => void; forget?: () => void }) 
   const join = (f: (typeof near)[number]) => { setFailed(undefined); setJoining({ id: f.id, at: Date.now() }); void hub.useSensor(f); };
   const row = (f: (typeof near)[number]) => {
     // A unit used before goes by its whole name, remembered from when it was connected, where it announces one cut short.
-    const k = known.find((x) => x.id === f.id), before = !!k, title = k?.label || bestName(f.name, k?.name) || 'Unnamed device';
-    const kinds = f.kinds.filter((k) => k !== 'garmin').map((k) => KIND_WORD[k] ?? k).join(' and ') || 'Not recognized';
+    const k = known.find((x) => x.id === f.id), before = !!k, title = k?.label || bestName(f.name, k?.name) || UNNAMED;
+    // What it announces it offers (15 Dec): only what its announcement shows; a standard speed-and-cadence service may
+    // carry either, so it says so. Nothing else is guessed until it connects.
+    const offers = Object.keys(ADVERT_WORDS).filter((x) => f.kinds.includes(x)).map((x) => ADVERT_WORDS[x]).join(', ');
     return (
       <div class="ad-row">
-        <div class="grow"><b>{title}</b><small>{failed === f.id ? 'Could not connect. Wake it and try again.' : `${kinds} · ${before ? 'used before' : 'new'}`}</small></div>
+        <div class="grow"><b>{title}</b><small>{failed === f.id ? 'Could not connect. Wake it and try again.' : [offers, before ? 'used before' : 'new'].filter(Boolean).join(' · ')}</small></div>
         {joining?.id === f.id ? <span class="ad-wait">Connecting…</span>
           : <button class={`ad-btn${before ? ' again' : ''}`} onClick={() => join(f)}>{before ? 'Connect' : 'Add'}</button>}
       </div>
@@ -141,7 +141,7 @@ function ForgetList({ back }: { back: () => void }) {
       <p class="mute">Every device you have added. Forget one you no longer use; it can be added again at any time.</p>
       {all.map((d) => (
         <div class="ad-row">
-          <div class="grow"><b>{d.title}</b><small>{what(d)} · {d.connected ? 'connected now' : 'not here'}</small></div>
+          <div class="grow"><b>{d.title}</b><small>{[...what(d), d.connected ? 'connected now' : 'not here'].join(' · ')}</small></div>
           <button class="ad-btn forget" onClick={() => setAsking(d)}>Forget</button>
         </div>
       ))}
@@ -217,19 +217,20 @@ function LightCard({ s, open }: { s: SensorState; open?: () => void }) {
 }
 const BRAKES: Array<['solid' | 'flashing' | 'off', string]> = [['solid', 'Solid'], ['flashing', 'Flashing'], ['off', 'Off']];
 
-/** A sensor's card (sheet AC): its title, what it gives and its battery beneath, and its live reading at the right. A
- *  radar reads "Clear" or the cars behind; a camera "Ready" or "Recording". */
-/** The watch, real or pretend: a sensor like any other, whose line also says whether it is the heart rate in use. */
-const isWatch = (id: string) => id === WATCH_ID || id === 'practice-watch';
-function SensorCard({ s: d, title, open }: { s: SensorState; title: string; open: () => void }) {
-  const radar = d.kinds.includes('radar'), camera = d.kinds.includes('camera') ? hub.cameras.get(d.id)?.camera : undefined;
+/** A sensor's card (sheet AC; Todd, 15 Dec): the device's own name; beneath it, what it has been found to give since it
+ *  connected and its battery; its live reading at the right when it has one, else nothing there. A radar reads "Clear"
+ *  or the cars behind; a camera "Ready" or "Recording". "In use" and "standing by" are said only of a measure that two or
+ *  more connected devices give now. The Apple Watch, real or pretend, is one more device with no rule of its own. */
+function SensorCard({ s: d, open }: { s: SensorState; open: () => void }) {
+  const radar = d.found.includes('radar'), camera = d.found.includes('camera') ? hub.cameras.get(d.id)?.camera : undefined;
   const r = reading(d), unit = d.power != null ? 'W' : d.hr != null ? 'bpm' : d.cad != null ? 'rpm' : '';
   const value = !d.connected ? null : radar ? <span class="tz-read word">{radarWord(hub.vehicles.length)}</span>
     : camera ? <span class="tz-read word">{camera.recording ? <RecDot /> : null}{cameraWord(camera.recording)}</span>
     : r ? <span class="tz-read">{r}<small>{unit}</small></span> : null;
+  const line = cardLine({ found: d.found, battery: d.battery, place: d.place, state: (m) => SOURCE_MEASURES.includes(m as Measure) ? stateOf(m, d.id, hub.giversOf(m as Measure), hub.sourceNow(m as Measure)) : undefined });
   return (
-    <button class="tz-card sensor" onClick={open} aria-label={`${title}: details`}>
-      <span class="grow"><b>{title}</b><small>{isWatch(d.id) ? watchLine({ inUse: hub.sourceNow('hr') === d.id, battery: d.battery }) : `${sensing(d)}${d.battery != null ? ` · battery ${d.battery}%` : ''}`}</small></span>
+    <button class="tz-card sensor" onClick={open} aria-label={`${d.title}: details`}>
+      <span class="grow"><b>{d.title}</b>{line ? <small>{line}</small> : null}</span>
       {value}
     </button>
   );
@@ -293,26 +294,31 @@ export function Devices({ back, tab: first = 'sensors' }: { back: () => void; ta
  *  pairing again, the choice where two send the same measure, devices that dropped out on this ride, those used before
  *  that are near, then Add a device. */
 function SensorsPanel({ open, di2, add }: { open: (d: SensorState) => void; di2: () => void; add: () => void }) {
-  const all = hub.sensors(), watch = hub.watchSensor();
-  // The Apple Watch has a card like every other sensor while it is connected and can send heart rate (14 Dec, 11:40 pm).
-  const now = [...all.filter((d) => d.connected && sensesSomething(d)), ...(watch ? [watch] : [])];
+  const all = hub.sensors(), now = sensorsNow();
   const lost = all.filter((d) => !d.connected && sensesSomething(d) && hub.seenThisRide(d.id));
   const pairing = all.filter((d) => hub.needsPairing.has(d.id));
   // A chooser only for a measure that more than one device connected now gives (14 Dec, 11:40 pm).
-  const groups = chooserGroups(SOURCE_MEASURES, (m) => hub.sendersOf(m), (id) => hub.connectedNow(id));
-  const titles = sensorTitles(now.map((d) => ({ id: d.id, title: d.title, label: hub.settings.sensors.find((k) => k.id === d.id)?.label, kinds: d.kinds })));
+  const groups = chooserGroups(SOURCE_MEASURES, (m) => hub.giversOf(m), (id) => hub.connectedNow(id));
   return (
     <>
       <BluetoothNotes />
       {pairing.map((d) => <PairAgain d={d} />)}
       {groups.length ? <SourceChoice groups={groups} all={all} /> : null}
-      {now.map((d) => <SensorCard s={d} title={titles[d.id]} open={() => (d.kinds.includes('di2') ? di2() : open(d))} />)}
+      {now.map((d) => <SensorCard s={d} open={() => (d.kinds.includes('di2') ? di2() : open(d))} />)}
       {lost.map((d) => <LostCard s={d} />)}
       {now.length || lost.length ? null : <p class="tz-sub">Nothing is connected now. Switch your sensors on, or add one.</p>}
       <Nearby role="sensor" />
       <Go name="Add a device" onTap={add} />
     </>
   );
+}
+
+/** The cards on the Sensors tab, and the Menu's count of them: every device connected now that measures, films or is not
+ *  a light (one that has not yet said what it gives is listed under its name), and the Apple Watch while it is connected
+ *  (15 Dec: one more device). */
+export function sensorsNow(): SensorState[] {
+  const w = hub.watchSensor();
+  return [...hub.sensors().filter((d) => d.connected && sensesSomething(d)), ...(w ? [w] : [])];
 }
 
 /** Lights: one card for each light connected (a radar with a light among them), lights that dropped out on this ride,
@@ -389,7 +395,8 @@ const SOURCE_TITLES: Record<Measure, string> = { hr: 'Heart rate', power: 'Power
 /** Board 267: where two devices connected now send the same measure, a tap chooses the one to use; the check marks it.
  *  The others stand by and take over if it is lost. Shown only when some measure is doubled (14 Dec, 11:40 pm). */
 function SourceChoice({ groups, all }: { groups: Array<{ m: Measure; ids: string[] }>; all: SensorState[] }) {
-  const name = (id: string) => (id === WATCH_ID ? 'Apple Watch' : all.find((d) => d.id === id)?.title ?? hub.settings.sensors.find((k) => k.id === id)?.name ?? 'Device');
+  // Each row by the device's own name (the watch's too).
+  const name = (id: string) => all.find((d) => d.id === id)?.title ?? hub.unitName(id);
   return (
     <div class="src-choice">
       <p class="mute">Where two devices send the same measure, tap the one to use. The other stands by and takes over if the first is lost.</p>

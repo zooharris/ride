@@ -1,8 +1,8 @@
 // One light card for every Bluetooth light, and the light with one control place (brief of 17 Dec, 9:55 pm). Pretend
 // units only: every name here is made up.
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { MODE_CONFIRM, ModeTrial, extraRows, inLightSets, lightCard, modeColumns, rememberedCard } from './lightControl';
-import { SL_EXTRAS, SL_IO, SL_MODES, SL_MODE_ORDER, SettingsLight, slAnswer, slRead, slSetExtra, slSetMode } from './settingsLight';
+import { MODE_CONFIRM, ModeTrial, OFF_CONFIRM, OffTrial, extraRows, modesWithOff, offButton, offLeft, offWrong, inLightSets, lightCard, modeColumns, rememberedCard } from './lightControl';
+import { SL_EXTRAS, SL_IO, SL_BUTTON_ORDER, SL_MODES, SL_MODE_ORDER, SL_OFF, SettingsLight, slAnswer, slRead, slSetExtra, slSetMode } from './settingsLight';
 import { PretendSettingsLight, type PretendLightOptions } from './pretendSettingsLight';
 import type { Timers } from './mlr';
 import { cardLine, givesShown } from '../ui/devicesLogic';
@@ -107,9 +107,9 @@ describe('the light with one control place: messages', () => {
     expect(slAnswer(Uint8Array.from([0x57, 0x30, 0x00, 0xa8, 0xa4]))).toBeUndefined();
     expect(slAnswer(Uint8Array.from([0x57, 0x03, 0x01, 0x02]))).toBeUndefined();
   });
-  it('names its four modes in one place, in the order the unit steps through them (2, 3, 0, 1)', () => {
-    expect(SL_MODE_ORDER).toEqual([2, 3, 0, 1]);
-    expect(SL_MODES.map((m) => m.name).sort()).toEqual(['High flash', 'High steady', 'Low flash', 'Low steady']);
+  it('names its four modes in one place, as checked on a real unit (2 Low steady, 3 High steady), High steady first', () => {
+    expect(SL_MODE_ORDER).toEqual([3, 2, 0, 1]);
+    expect(SL_MODES).toEqual([{ mode: 3, name: 'High steady' }, { mode: 2, name: 'Low steady' }, { mode: 0, name: 'High flash' }, { mode: 1, name: 'Low flash' }]);
     expect(SL_MODES.some((m) => /^off$/i.test(m.name))).toBe(false);
   });
 });
@@ -134,7 +134,7 @@ describe('the light with one control place: a pretend unit', () => {
   it('follows the unit\'s own announcements of its mode (its button)', async () => {
     const { c, unit, s, ev } = session({ mode: 2 });
     void s.start(); await c.run(5000);
-    unit.press(SL_MODE_ORDER); unit.press(SL_MODE_ORDER);
+    unit.press(SL_BUTTON_ORDER); unit.press(SL_BUTTON_ORDER);
     expect(ev.modes).toEqual([2, 3, 0]);
   });
   it('lets an extra\'s switch follow the unit\'s answer', async () => {
@@ -209,7 +209,7 @@ describe('the hub: one card for every light', () => {
     hub.setLight('pl-b', 3);
     await vi.advanceTimersByTimeAsync(7000);
     expect(writes(u, '57 03 8')).toBe(2);
-    u.press(SL_MODE_ORDER);
+    u.press(SL_BUTTON_ORDER);
     expect(hub.lights.get('pl-b')?.mode).toBe(3);
   });
   it('starts a light remembered as not settable in B, with no trial', async () => {
@@ -261,6 +261,176 @@ describe('the hub: one card for every light', () => {
     expect(givesShown(d.found)).toEqual([]);
     expect(cardLine({ found: d.found, battery: d.battery })).toBe('battery 100%');
     expect(hub.radarInUse()).toBe(false);
+  });
+});
+
+describe('Off, found by trial: the general rules', () => {
+  it('shows Off to find, Off found, or no Off', () => {
+    expect(offButton(undefined)).toBeUndefined();
+    expect(offButton([4, 5])).toBe('unknown');
+    expect(offButton([4, 5], { found: 5, ruledOut: [4] })).toBe('found');
+    expect(offButton([4, 5], { ruledOut: [4, 5] })).toBeUndefined();
+    expect(offButton([4, 5], { ruledOut: [4], none: true })).toBeUndefined();
+    expect(offLeft([4, 5, 6, 7], { ruledOut: [4, 5] })).toEqual([6, 7]);
+  });
+  it('puts the Off found last among the modes, named Off, and takes it away again', () => {
+    expect(modesWithOff(SL_MODES, 6).map((m) => m.name)).toEqual(['High steady', 'Low steady', 'High flash', 'Low flash', 'Off']);
+    expect(modesWithOff(modesWithOff(SL_MODES, 6), undefined).map((m) => m.name)).toEqual(['High steady', 'Low steady', 'High flash', 'Low flash']);
+  });
+  it('rules out a value said not to turn the light off; with none left, no Off button', () => {
+    expect(offWrong([4, 5, 6, 7], { found: 5, ruledOut: [4] })).toEqual({ ruledOut: [4, 5] });
+    expect(offWrong([4, 5, 6, 7], { found: 7, ruledOut: [4, 5, 6] })).toEqual({ ruledOut: [4, 5, 6, 7], none: true });
+  });
+  it('tries each value in turn, about 3 seconds each, and stops at the first the light reports', async () => {
+    const c = new Clock(), sent: Array<[number, number]> = [], done: unknown[] = [];
+    const t = new OffTrial(c, (v) => sent.push([v, c.t]), (r) => done.push(r));
+    t.start([4, 5, 6, 7], 2);
+    await c.run(OFF_CONFIRM.waitMs + 100);
+    t.heard(4); // too late for 4: the light reports a value no longer being tried
+    expect(t.trying).toBe(true);
+    t.heard(5);
+    expect(sent.map(([v]) => v)).toEqual([4, 5]);
+    expect(sent[1][1] - sent[0][1]).toBeGreaterThanOrEqual(OFF_CONFIRM.waitMs);
+    expect(done).toEqual([{ found: 5, refused: [4] }]);
+    expect(t.trying).toBe(false);
+  });
+  it('with none confirmed, sends the mode before back and waits for it', async () => {
+    const c = new Clock(), sent: number[] = [], done: unknown[] = [];
+    const t = new OffTrial(c, (v) => sent.push(v), (r) => done.push(r));
+    t.start([4, 5], 3);
+    t.heard(3); // the mode before, while values are tried: not taken as anything
+    await c.run(OFF_CONFIRM.waitMs * 2 + 100);
+    expect(sent).toEqual([4, 5, 3]);
+    expect(done).toEqual([]);
+    t.heard(3);
+    expect(done).toEqual([{ refused: [4, 5] }]);
+  });
+  it('gives up sending the mode before after two tries, with no error', async () => {
+    const c = new Clock(), sent: number[] = [], done: unknown[] = [];
+    const t = new OffTrial(c, (v) => sent.push(v), (r) => done.push(r));
+    t.start([4], 0);
+    await c.run(OFF_CONFIRM.waitMs * 4);
+    expect(sent).toEqual([4, 0, 0]);
+    expect(done).toEqual([{ refused: [4] }]);
+  });
+  it('declares the TRACKR-service light\'s Off as not yet known, tried as 4, 5, 6, 7 with the same write', () => {
+    expect(SL_OFF.candidates).toEqual([4, 5, 6, 7]);
+    expect(SL_OFF.candidates.map((v) => hex(slSetMode(v)))).toEqual(['57 03 84', '57 03 85', '57 03 86', '57 03 87']);
+  });
+  it('passes on, and writes to the device log, a mode value that is not a named mode', async () => {
+    const c = new Clock(), unit = new PretendSettingsLight({ mode: 2 }), modes: number[] = [], log: string[] = [];
+    const s = new SettingsLight(unit.port, c, { mode: (m) => modes.push(m), log: (l) => log.push(l) });
+    unit.deliver = (ch, b) => s.take(ch, b);
+    void s.start(); await c.run(5000);
+    s.take(SL_IO, Uint8Array.from([0x57, 0x03, 0x00, 0x09]));
+    expect(modes).toEqual([2, 9]);
+    expect(log).toContain('light: mode value 9 reported (not a named mode)');
+  });
+});
+
+describe('the hub: Off found by trial', () => {
+  const offBtn = (id: string) => hub.offOf(id);
+  it('shows Off to find on a light that declares it; the first value confirmed is its Off, remembered and chosen', async () => {
+    const u = await connect('po-1', 'Made-up Light O1', { mode: 2, acceptsMode: true, offValue: 4 }, { modeSet: 'works' });
+    expect(offBtn('po-1')).toEqual({ button: 'unknown', trying: false });
+    expect(hub.lights.get('po-1')?.modes.some((m) => m.name === 'Off')).toBe(false);
+    hub.findOff('po-1');
+    expect(offBtn('po-1').trying).toBe(false);
+    expect(hub.settings.sensors.find((k) => k.id === 'po-1')?.off).toEqual({ found: 4, ruledOut: [] });
+    expect(hub.lights.get('po-1')?.mode).toBe(4);
+    expect(hub.lights.get('po-1')?.modes.at(-1)).toEqual({ mode: 4, name: 'Off' });
+    expect(offBtn('po-1').button).toBe('found');
+    expect(u.seen.filter((x) => x.startsWith('57 03 8'))).toEqual(['57 03 84']);
+    // From now on an ordinary Off: chosen and sent like any mode, with no search.
+    hub.setLight('po-1', 3); hub.setLight('po-1', 4);
+    expect(u.seen.filter((x) => x.startsWith('57 03 8')).slice(-2)).toEqual(['57 03 83', '57 03 84']);
+  });
+  it('tries the next value when one is not confirmed in about 3 seconds, showing it is trying meanwhile', async () => {
+    const u = await connect('po-2', 'Made-up Light O2', { mode: 0, acceptsMode: true, offValue: 6, answersRefused: true }, { modeSet: 'works' });
+    hub.findOff('po-2');
+    expect(offBtn('po-2')).toEqual({ button: 'unknown', trying: true });
+    await vi.advanceTimersByTimeAsync(OFF_CONFIRM.waitMs + 100);
+    expect(offBtn('po-2').trying).toBe(true);
+    await vi.advanceTimersByTimeAsync(OFF_CONFIRM.waitMs + 100);
+    expect(offBtn('po-2')).toEqual({ button: 'found', trying: false });
+    expect(u.seen.filter((x) => x.startsWith('57 03 8'))).toEqual(['57 03 84', '57 03 85', '57 03 86']);
+    expect(hub.settings.sensors.find((k) => k.id === 'po-2')?.off).toEqual({ found: 6, ruledOut: [4, 5] });
+    expect(hub.lights.get('po-2')?.mode).toBe(6);
+  });
+  it('with no value confirmed, puts the light back in its mode, takes Off away and remembers that, with no error', async () => {
+    const u = await connect('po-3', 'Made-up Light O3', { mode: 1, acceptsMode: true }, { modeSet: 'works' });
+    hub.findOff('po-3');
+    await vi.advanceTimersByTimeAsync(OFF_CONFIRM.waitMs * 4 + 400);
+    expect(u.seen.filter((x) => x.startsWith('57 03 8'))).toEqual(['57 03 84', '57 03 85', '57 03 86', '57 03 87', '57 03 81']);
+    expect(u.mode).toBe(1);
+    expect(hub.lights.get('po-3')?.mode).toBe(1);
+    expect(offBtn('po-3')).toEqual({ button: undefined, trying: false });
+    expect(hub.settings.sensors.find((k) => k.id === 'po-3')?.off).toEqual({ ruledOut: [4, 5, 6, 7], none: true });
+    // Connected again: still no Off, and nothing tried.
+    const again = await connect('po-3', 'Made-up Light O3', { mode: 1, acceptsMode: true });
+    hub.findOff('po-3');
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(offBtn('po-3').button).toBeUndefined();
+    expect(again.seen.filter((x) => x.startsWith('57 03 8'))).toEqual([]);
+  });
+  it('shows Off chosen when the light reports the remembered value from elsewhere, and no button for an unknown value', async () => {
+    const u = await connect('po-4', 'Made-up Light O4', { mode: 2, acceptsMode: true }, { modeSet: 'works', off: { found: 5, ruledOut: [4] } });
+    expect(offBtn('po-4').button).toBe('found');
+    expect(hub.lights.get('po-4')?.modes.map((m) => m.name)).toEqual(['High steady', 'Low steady', 'High flash', 'Low flash', 'Off']);
+    u.deliver(SL_IO, Uint8Array.from([0x57, 0x03, 0x00, 0x05]));
+    expect(hub.lights.get('po-4')?.mode).toBe(5);
+    u.deliver(SL_IO, Uint8Array.from([0x57, 0x03, 0x00, 0x07]));
+    const l = hub.lights.get('po-4')!;
+    expect(l.mode).toBe(7);
+    expect(l.modes.some((m) => m.mode === l.mode)).toBe(false);
+  });
+  it('lets the rider say Off does not turn the light off: forgotten, ruled out, out of the sets, and the next tap tries what follows', async () => {
+    const u = await connect('po-5', 'Made-up Light O5', { mode: 2, acceptsMode: true, offValue: 4 }, { modeSet: 'works' });
+    hub.findOff('po-5');
+    expect(hub.offFoundByTrial('po-5')).toBe(true);
+    hub.update({ lightSets: [{ id: 'off', name: 'Off', icon: 'off', modes: { 'po-5': 4 } }] });
+    hub.offDoesNotWork('po-5');
+    expect(hub.offFoundByTrial('po-5')).toBe(false);
+    expect(hub.settings.sensors.find((k) => k.id === 'po-5')?.off).toEqual({ ruledOut: [4] });
+    expect(hub.lights.get('po-5')?.modes.some((m) => m.name === 'Off')).toBe(false);
+    expect(hub.settings.lightSets[0].modes).toEqual({});
+    expect(offBtn('po-5').button).toBe('unknown');
+    hub.setLight('po-5', 2);
+    const before = u.seen.length;
+    hub.findOff('po-5');
+    await vi.advanceTimersByTimeAsync(OFF_CONFIRM.waitMs * 4 + 400);
+    expect(u.seen.slice(before).filter((x) => x.startsWith('57 03 8'))).toEqual(['57 03 85', '57 03 86', '57 03 87', '57 03 82']);
+    expect(offBtn('po-5').button).toBeUndefined();
+    expect(hub.settings.sensors.find((k) => k.id === 'po-5')?.off).toEqual({ ruledOut: [4, 5, 6, 7], none: true });
+  });
+  it('a mode tapped while Off is being looked for ends the search with nothing ruled out', async () => {
+    const u = await connect('po-6', 'Made-up Light O6', { mode: 2, acceptsMode: true }, { modeSet: 'works' });
+    hub.findOff('po-6');
+    hub.setLight('po-6', 0);
+    await vi.advanceTimersByTimeAsync(OFF_CONFIRM.waitMs * 5);
+    expect(u.seen.filter((x) => x.startsWith('57 03 8'))).toEqual(['57 03 84', '57 03 80']);
+    expect(offBtn('po-6')).toEqual({ button: 'unknown', trying: false });
+    expect(hub.settings.sensors.find((k) => k.id === 'po-6')?.off).toBeUndefined();
+  });
+  it('takes part in light sets and All off once its Off is confirmed, and is skipped by All off before', async () => {
+    const a = await connect('po-7', 'Made-up Light O7', { mode: 2, acceptsMode: true, offValue: 5 }, { modeSet: 'works' });
+    for (const id of ['po-7']) (hub as unknown as { linked: Set<string> }).linked.add(id);
+    hub.update({ lightSets: [{ id: 'off', name: 'Off', icon: 'off', modes: {} }] });
+    hub.useLightSet('off');
+    await vi.advanceTimersByTimeAsync(100);
+    expect(a.seen.filter((x) => x.startsWith('57 03 8'))).toEqual([]);
+    hub.findOff('po-7');
+    await vi.advanceTimersByTimeAsync(OFF_CONFIRM.waitMs + 200);
+    hub.setLight('po-7', 3);
+    expect(suggestMode('off', hub.lights.get('po-7')!.modes)).toBe(5);
+    hub.useLightSet('off');
+    await vi.advanceTimersByTimeAsync(100);
+    expect(a.seen.filter((x) => x.startsWith('57 03 8'))).toEqual(['57 03 84', '57 03 85', '57 03 83', '57 03 85']);
+    expect(a.mode).toBe(5);
+  });
+  it('declares no Off by trial for lights whose rules give none (their Off, if any, is among their modes)', () => {
+    hub.lights.set('po-g', { kind: 'garmin', modes: [{ mode: 1, name: 'High' }, { mode: 0, name: 'Off' }], mode: 1 });
+    expect(hub.offOf('po-g')).toEqual({ button: undefined, trying: false });
   });
 });
 

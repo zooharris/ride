@@ -60,6 +60,8 @@ h1, h2, p { margin: 0; }
 .spacer { flex: 1; min-height: 4px; }
 .header { display: flex; align-items: center; gap: 8px; min-height: 52px; }
 .header h1 { flex: 1; min-width: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A light set's choice for one light: the set and the light's whole name, on two lines where one is too narrow (18 Dec). */
+.ls-pick .header h1 { white-space: normal; overflow: visible; overflow-wrap: anywhere; line-height: 1.15; }
 .header .header-right:empty { display: none; }
 .back { background: none; border: 0; color: var(--accent); font-weight: 600; text-align: left; min-height: 44px; padding: 0; }
 .header-right { text-align: right; }
@@ -2272,6 +2274,10 @@ html[data-theme='day'] body .screen.ride.m-clear { animation-name: clearsweep-da
 .tz-b { height: 48px; min-width: 0; border: 0; border-radius: 14px; background: var(--tz-btn); color: var(--tz-ink); box-shadow: var(--tz-btn-edge); font-family: 'Inter Variable', Inter, sans-serif; font-size: 16px; font-weight: 800; display: flex; align-items: center; justify-content: center; padding: 0 2px; white-space: nowrap; box-sizing: border-box; touch-action: manipulation; }
 .tz-g.g4 .tz-b, .tz-g.g5 .tz-b { font-size: 14.5px; }
 .tz-b.on { background: var(--tz-on); color: var(--tz-on-ink); box-shadow: var(--tz-on-edge); }
+/* A light's Off being looked for (18 Dec): a turning ring beside the words "Trying Off". */
+.tz-spin { width: 16px; height: 16px; margin-right: 8px; border-radius: 50%; border: 2.5px solid currentColor; border-right-color: transparent; box-sizing: border-box; animation: tz-spin 0.9s linear infinite; flex-shrink: 0; }
+@keyframes tz-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .tz-spin { animation: none; } }
 .tz-b.stop { background: var(--tz-stop); color: var(--tz-stop-ink); box-shadow: none; }
 .tz-b.st { justify-content: space-between; gap: 4px; padding: 0 6px 0 12px; }
 .tz-b.st .sw2 { width: 40px; height: 24px; border-radius: 12px; }

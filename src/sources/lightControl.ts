@@ -86,3 +86,95 @@ export const modeColumns = (n: number): number => (n === 4 ? 2 : 3);
 
 /** Whether a light takes part in light sets and "All off": only one whose mode Cockpit can set. */
 export const inLightSets = (card: LightCard): boolean => card === 'set';
+
+// ── Off, found by trial (18 Dec) ──
+/**
+ * A light whose rules say it can be turned off, but not with which value, declares "Off, value not yet known" with the
+ * values to try, in order. Nothing here is written for one light: the sending and the hearing are handed in.
+ *  - Off is shown as the last button. The first time the rider taps it, each value is sent in turn and the light has
+ *    about 3 seconds to report that same value as its mode; the first it reports is remembered for the device as its Off.
+ *  - If it reports none, the mode it was in before is sent back (and waited for), and the Off button is taken away for
+ *    the device, remembered, with no error.
+ *  - A value reported only proves the light took it, not that it went dark: the rider can say "Off does not turn this
+ *    light off", which forgets it, rules it out, and lets the next tap try the values after it.
+ */
+export interface OffUnknown { /** The values to try, in order. */ candidates: number[] }
+/** What is known of a light's Off found by trial, kept for the device. */
+export interface OffKnown {
+  /** The value the light confirmed as its Off. */
+  found?: number;
+  /** Values tried and not confirmed, or confirmed and then said by the rider not to turn the light off. */
+  ruledOut?: number[];
+  /** No value is left to try: the light has no Off button. */
+  none?: boolean;
+}
+/** How long a light has to report a value tried as Off, and how many times the mode before is sent back if none is. */
+export const OFF_CONFIRM = { waitMs: 3000, restoreTries: 2 } as const;
+
+/** The values still to try, in order. */
+export const offLeft = (candidates: number[], k: OffKnown = {}): number[] => candidates.filter((c) => !(k.ruledOut ?? []).includes(c) && c !== k.found);
+/** The Off button a light shows: its value found ("found"), one still to find ("unknown"), or none. A light that
+ *  declares no Off by trial shows none of these (its Off, if it has one, is among its own modes). */
+export function offButton(candidates: number[] | undefined, k: OffKnown = {}): 'found' | 'unknown' | undefined {
+  if (!candidates?.length) return undefined;
+  if (k.found != null) return 'found';
+  if (k.none || !offLeft(candidates, k).length) return undefined;
+  return 'unknown';
+}
+/** A light's modes with its Off once found (named "Off", so it is last on the card and in light sets, and All off finds it). */
+export function modesWithOff<M extends { mode: number; name: string }>(modes: M[], found?: number): Array<M | { mode: number; name: string }> {
+  const own = modes.filter((m) => m.mode !== found && !/^off$/i.test(m.name));
+  return found == null ? own : [...own, { mode: found, name: 'Off' }];
+}
+/** The rider says Off does not turn the light off: the value is forgotten and ruled out; with none left, no Off button. */
+export function offWrong(candidates: number[], k: OffKnown): OffKnown {
+  const ruledOut = k.found != null && !(k.ruledOut ?? []).includes(k.found) ? [...(k.ruledOut ?? []), k.found] : [...(k.ruledOut ?? [])];
+  const next: OffKnown = { ruledOut };
+  if (!offLeft(candidates, next).length) next.none = true;
+  return next;
+}
+/** The outcome of one search for Off: the value confirmed, if any, and the values tried and not confirmed. */
+export interface OffResult { found?: number; refused: number[] }
+
+/**
+ * One search for a light's Off: each value sent in turn, about 3 seconds each for the light to report it; with none,
+ * the mode before sent back and waited for (twice at most). `heard` takes every mode the light reports.
+ */
+export class OffTrial {
+  private phase?: 'try' | 'restore';
+  private left: number[] = [];
+  private now?: number;
+  private refused: number[] = [];
+  private before?: number;
+  private restores = 0;
+  private cancel?: () => void;
+  constructor(private timers: Timers, private send: (value: number) => void, private done: (r: OffResult) => void, private o: { waitMs: number; restoreTries: number } = OFF_CONFIRM) {}
+  /** Whether a search is under way (values being tried, or the mode before being sent back). */
+  get trying(): boolean { return this.phase != null; }
+  start(candidates: number[], before?: number): void {
+    this.stop();
+    this.left = [...candidates]; this.refused = []; this.before = before; this.restores = 0;
+    this.phase = 'try';
+    this.next();
+  }
+  private next(): void {
+    this.now = this.left.shift();
+    if (this.now == null) { this.restore(); return; }
+    const v = this.now;
+    this.send(v);
+    this.cancel = this.timers.after(this.o.waitMs, () => { this.cancel = undefined; if (this.phase !== 'try' || this.now !== v) return; this.refused.push(v); this.next(); });
+  }
+  private restore(): void {
+    if (this.before == null || this.restores >= this.o.restoreTries) { this.finish({ refused: this.refused }); return; }
+    this.phase = 'restore'; this.restores++;
+    this.send(this.before);
+    this.cancel = this.timers.after(this.o.waitMs, () => { this.cancel = undefined; if (this.phase === 'restore') this.restore(); });
+  }
+  heard(value: number): void {
+    if (this.phase === 'try' && value === this.now) { this.finish({ found: value, refused: this.refused }); return; }
+    if (this.phase === 'restore' && value === this.before) this.finish({ refused: this.refused });
+  }
+  private finish(r: OffResult): void { this.cancel?.(); this.cancel = undefined; this.phase = undefined; this.now = undefined; this.done(r); }
+  /** Stop without an outcome (the rider chose another mode, or the light went away). */
+  stop(): void { this.cancel?.(); this.cancel = undefined; this.phase = undefined; this.now = undefined; }
+}

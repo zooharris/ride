@@ -1,7 +1,8 @@
 /**
  * A pretend light of the kind in settingsLight.ts, for the tests and the pictures. It answers as the unit in the
  * capture of 16 Dec answered (reads of its mode and extras, extras switched with 80/81) and can be told what is not yet
- * known: whether it accepts a mode sent to it, or whether it answers at all. Nothing here is taken from a real unit
+ * known: whether it accepts a mode sent to it, which value (if any) it takes as Off, whether it answers a value it
+ * refuses with the mode it stays in, or whether it answers at all. Nothing here is taken from a real unit
  * beyond the message formats: no name, serial or address.
  */
 import { SL_EVENTS, SL_EXTRAS, SL_IO, SL_MODE } from './settingsLight';
@@ -10,8 +11,12 @@ import type { Port } from './garmin';
 export interface PretendLightOptions {
   /** The mode it starts in (0 to 3). */
   mode?: number;
-  /** It changes its mode when sent 57 03 8N, and says so. */
+  /** It changes its mode when sent 57 03 8N (N = 0 to 3), and says so. */
   acceptsMode?: boolean;
+  /** The one value beyond 0 to 3 it takes as a mode (its Off, found by trial), and says so; others it refuses. */
+  offValue?: number;
+  /** It answers a value it refuses with the mode it stays in (otherwise it says nothing). */
+  answersRefused?: boolean;
   /** It answers nothing at all. */
   silent?: boolean;
   extras?: Record<number, boolean>;
@@ -39,7 +44,11 @@ export class PretendSettingsLight {
     if (this.o.silent || b.length !== 3 || b[0] !== 0x57) return;
     const key = b[1], act = b[2];
     if (act === 0x00) { if (key === SL_MODE) this.say(key, this.mode); else if (key in this.extras) this.say(key, this.extras[key] ? 1 : 0); return; }
-    if (key === SL_MODE) { if (this.o.acceptsMode) { this.mode = act & 0x0f; this.say(key, this.mode); } return; }
+    if (key === SL_MODE && act >= 0x80) {
+      const v = act & 0x0f, takes = (this.o.acceptsMode && v <= 3) || v === this.o.offValue;
+      if (takes) { this.mode = v; this.say(key, v); } else if (this.o.answersRefused) this.say(key, this.mode);
+      return;
+    }
     if (key in this.extras && (act === 0x80 || act === 0x81)) { this.extras[key] = act === 0x81; this.say(key, act & 1); }
   }
   /** The rider presses the unit's own button: the next mode in the order the unit steps through them. */

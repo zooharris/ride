@@ -14,8 +14,9 @@ import { PretendUnit } from './sources/pretendGarmin';
 import type { Timers } from './sources/mlr';
 import { LIGHT_MODE, LIGHT_SERVICE, RADAR_FULL, RADAR_SETTING, RADAR_STREAM, RadarDecoder, RadarFull, TAIL_MODES, VUE_MODES, isLightList, lightMode, sortModes, type LightMode, type Vehicle } from './sources/radar';
 import { PracticeRide } from './sources/sim';
-import { ModeTrial, inLightSets, lightCard, rememberedCard, type LightCard, type LightExtra, type ModeSetting } from './sources/lightControl';
-import { SL_IO, SL_MODES, SettingsLight } from './sources/settingsLight';
+import { ModeTrial, OffTrial, inLightSets, lightCard, modesWithOff, offButton, offLeft, offWrong, rememberedCard, type LightCard, type LightExtra, type ModeSetting, type OffKnown, type OffResult } from './sources/lightControl';
+import { SL_IO, SL_MODES, SL_OFF, SettingsLight } from './sources/settingsLight';
+import { PretendSettingsLight } from './sources/pretendSettingsLight';
 import { FolderFault } from './cycling/data/folder/store';
 import type { Basis, Profile, Workout } from './cycling/engine/types';
 import { ahead, nearest, heightAt, type Ahead, type Climb, type Route } from './engine/route';
@@ -71,6 +72,11 @@ export interface LightState {
   /** The mode the light itself last reported (the one shown again if a mode sent is not confirmed). */
   reported?: number;
   extras?: LightExtra[];
+  /** An Off whose value is not yet known, found by trial (18 Dec): the values to try, in order, and what is known so far. */
+  offCandidates?: number[];
+  off?: OffKnown;
+  /** A search for its Off is under way. */
+  offTrying?: boolean;
 }
 export interface SensorState {
   id: string; name: string; /** The rider's own name for it, else the device's. */ title: string; place?: 'front' | 'rear'; connected: boolean;
@@ -1248,6 +1254,8 @@ export class Hub {
     const l = this.lights.get(id);
     // A light Cockpit cannot command is left as it is, with no error (brief of 17 Dec): "All off" and the sets skip it.
     if (!l || !inLightSets(this.lightCard(id))) return;
+    // A mode chosen while Off is being looked for ends the search, with nothing ruled out.
+    if (l.offTrying) { this.offTrials.get(id)?.stop(); l.offTrying = false; }
     this.lights.set(id, { ...l, mode });
     // A light changed by itself is no longer "in" the set last chosen; and the mode is counted, so the ones used most come first while riding.
     this.update({ ...(fromSet ? {} : { lightSet: undefined }), sensors: this.settings.sensors.map((k) => (k.id === id ? { ...k, used: { ...k.used, [mode]: (k.used?.[mode] ?? 0) + 1 } } : k)) });
@@ -1298,13 +1306,14 @@ export class Hub {
   /** A light with one control place has connected (or a pretend one, by its port): a session of its own. Its modes are
    *  known; whether a mode can be set is on trial until it confirms one, unless this device has shown it already. */
   settingsLight(id: string, port: Port): SettingsLight {
-    this.slights.get(id)?.stop(); this.trials.get(id)?.stop(); this.trials.delete(id);
+    this.slights.get(id)?.stop(); this.trials.get(id)?.stop(); this.trials.delete(id); this.offTrials.get(id)?.stop(); this.offTrials.delete(id);
     const k = this.settings.sensors.find((x) => x.id === id);
     const at = () => new Date().toISOString().slice(11, 23);
-    this.lights.set(id, { kind: 'settings', modes: SL_MODES, setting: k?.modeSet === 'fails' ? 'fails' : k?.modeSet === 'works' ? 'known' : 'trial', extras: [] });
+    const off = k?.off ?? {};
+    this.lights.set(id, { kind: 'settings', modes: modesWithOff(SL_MODES, off.found), setting: k?.modeSet === 'fails' ? 'fails' : k?.modeSet === 'works' ? 'known' : 'trial', extras: [], offCandidates: SL_OFF.candidates, off });
     const change = (f: (l: LightState) => LightState) => { const l = this.lights.get(id); if (l) { this.lights.set(id, f(l)); this.tell(); } };
     const s = new SettingsLight(port, this.timers, {
-      mode: (m) => { change((l) => ({ ...l, mode: m, reported: m, reads: true, silent: false })); this.trials.get(id)?.heard(m); },
+      mode: (m) => { change((l) => ({ ...l, mode: m, reported: m, reads: true, silent: false })); this.trials.get(id)?.heard(m); this.offTrials.get(id)?.heard(m); },
       extra: (x) => change((l) => ({ ...l, extras: [...(l.extras ?? []).filter((e) => e.key !== x.key), x].sort((a, b) => a.key - b.key) })),
       silent: () => change((l) => ({ ...l, silent: !l.reads })),
       log: (line) => { if (this.logging === id && this.log.length < 20000) this.log.push(`${at()} ${line}`); },
@@ -1316,6 +1325,62 @@ export class Hub {
   }
   /** Switch a light's extra on or off; the switch follows the light's answer. */
   setExtra(id: string, key: number, on: boolean): void { this.slights.get(id)?.setExtra(key, on); }
+
+  // ── Off, found by trial (18 Dec; src/sources/lightControl.ts) ──
+  private offTrials = new Map<string, OffTrial>();
+  /** The Off button a light shows: its Off found ("found"), one still to find ("unknown"), or none; and whether it is being looked for. */
+  offOf(id: string): { button?: 'found' | 'unknown'; trying: boolean } {
+    const l = this.lights.get(id);
+    return { button: offButton(l?.offCandidates, l?.off), trying: !!l?.offTrying };
+  }
+  /** Keep what is known of a light's Off, here and for the device; its modes carry the Off once found. */
+  private keepOff(id: string, off: OffKnown, more: Partial<LightState> = {}): void {
+    const l = this.lights.get(id);
+    if (l) this.lights.set(id, { ...l, ...more, off, modes: modesWithOff(l.modes, off.found) });
+    if (this.settings.sensors.some((k) => k.id === id)) {
+      const nl = this.lights.get(id);
+      this.update({ sensors: this.settings.sensors.map((k) => (k.id === id ? { ...k, off, ...(nl ? { modes: nl.modes } : {}), ...(off.found != null ? { modeSet: 'works' as const } : {}) } : k)) });
+    }
+  }
+  /** The rider taps Off on a light whose Off is not yet known: each value still to try is sent in turn (src/sources/lightControl.ts). */
+  findOff(id: string): void {
+    const l = this.lights.get(id);
+    if (!l || l.offTrying || offButton(l.offCandidates, l.off) !== 'unknown' || !inLightSets(this.lightCard(id))) return;
+    this.trials.get(id)?.stop();
+    let t = this.offTrials.get(id);
+    if (!t) { t = new OffTrial(this.timers, (v) => this.sendMode(id, v), (r) => this.offSettled(id, r)); this.offTrials.set(id, t); }
+    this.lights.set(id, { ...l, offTrying: true });
+    this.offLog(id, `light: looking for Off, trying ${offLeft(l.offCandidates ?? [], l.off).join(', ')}`);
+    t.start(offLeft(l.offCandidates ?? [], l.off), l.reported ?? l.mode);
+    this.tell();
+  }
+  private offSettled(id: string, r: OffResult): void {
+    const l = this.lights.get(id);
+    if (!l) return;
+    const ruledOut = [...new Set([...(l.off?.ruledOut ?? []), ...r.refused])];
+    const off: OffKnown = r.found != null ? { found: r.found, ruledOut } : { ruledOut };
+    if (r.found == null && !offLeft(l.offCandidates ?? [], off).length) off.none = true;
+    this.offLog(id, r.found != null ? `light: Off confirmed as value ${r.found}` : `light: no value confirmed as Off (${r.refused.join(', ')}); ${off.none ? 'no Off button' : 'others left to try'}`);
+    this.keepOff(id, off, { offTrying: false, ...(r.found != null ? { setting: 'known' as const, mode: r.found } : {}) });
+    if (r.found != null) this.update({ lightSet: undefined });
+    this.tell();
+  }
+  /** The rider says Off does not turn the light off: the value is forgotten and ruled out, and taken out of light sets;
+   *  the next tap of Off tries the values after it (or, with none left, there is no Off button). */
+  offDoesNotWork(id: string): void {
+    const l = this.lights.get(id), k = this.settings.sensors.find((x) => x.id === id);
+    const known = l?.off ?? k?.off, found = known?.found;
+    if (found == null) return;
+    const off = offWrong(l?.offCandidates ?? SL_OFF.candidates, known!);
+    this.offLog(id, `light: the rider says value ${found} does not turn it off`);
+    if (!l && k) this.update({ sensors: this.settings.sensors.map((x) => (x.id === id ? { ...x, off, modes: modesWithOff(x.modes ?? [], undefined) } : x)) });
+    else this.keepOff(id, off);
+    this.update({ lightSets: this.settings.lightSets.map((s) => (s.modes[id] === found ? { ...s, modes: Object.fromEntries(Object.entries(s.modes).filter(([key]) => key !== id)) } : s)) });
+    this.tell();
+  }
+  /** Whether a device's Off was found by trial (the unit's own page offers to say it does not work). */
+  offFoundByTrial(id: string): boolean { return (this.lights.get(id)?.off ?? this.settings.sensors.find((x) => x.id === id)?.off)?.found != null; }
+  private offLog(id: string, line: string): void { if (this.logging === id && this.log.length < 20000) this.log.push(`${new Date().toISOString().slice(11, 23)} ${line}`); }
 
   /** Choose a light set: each connected light is sent its own mode from the set (or, where none is chosen yet, the one suggested for it). */
   useLightSet(id: string): void {
@@ -1841,5 +1906,7 @@ export { isNative };
 
 // In a browser only, for taking pictures of screens that need devices.
 if (!native && typeof window !== 'undefined') (window as unknown as { antogoHub: Hub }).antogoHub = hub;
+// The pretend light with one control place, for the pictures in a browser (never in the iPhone app).
+if (!native && typeof window !== 'undefined') (window as unknown as { antogoPretendLight: typeof PretendSettingsLight }).antogoPretendLight = PretendSettingsLight;
 /** The practice ride's pretend devices that send readings, in the order they count as added. */
 const PRACTICE_SOURCES = ['practice-power', 'practice-hr', 'practice-watch', 'practice-radar'];

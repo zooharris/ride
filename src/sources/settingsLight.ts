@@ -9,11 +9,15 @@
  * Reading a setting:  57 NN 00        answered  57 NN 00 VV
  * Writing a setting:  57 NN 8V        answered  57 NN 00 VV   (on/off settings: 80 off, 81 on)
  * The unit also announces a change made with its own button the same way (57 03 00 VV for its mode).
- * Setting 03 is the light's mode, 0 to 3; 14, 15 and 16 are on/off extras. Setting the mode by writing is not yet
- * confirmed on a real unit: the hub treats it as on trial (src/sources/lightControl.ts).
+ * Setting 03 is the light's mode, 0 to 3; 14, 15 and 16 are on/off extras. Setting the mode by writing (57 03 8N) was
+ * confirmed on Todd's unit on 18 Dec. A unit not yet seen to take it is still put on trial the first time (the general
+ * rule in src/sources/lightControl.ts), and remembered once it does.
+ * Off: the maker says the light can be turned off apart from the radar, but no value for it has been seen (only 0 to 3,
+ * and the maker's phone app has no mode control). It is declared as an Off whose value is not yet known, found by trial
+ * with the same write (lightControl.ts, "Off, found by trial").
  */
 import type { LightMode } from './radar';
-import type { LightExtra } from './lightControl';
+import type { LightExtra, OffUnknown } from './lightControl';
 import type { Port } from './garmin';
 import type { Timers } from './mlr';
 
@@ -24,12 +28,15 @@ const HEAD = 0x57;
 export const SL_MODE = 0x03;
 
 /**
- * The light's four modes: the one place their names are given. Which value is which is NOT yet known (to be checked
- * on Todd's unit and corrected here). They are listed in the order the unit steps through them with its own button,
- * as seen: 2, 3, 0, 1.
+ * The light's four modes: the one place their names are given, checked on Todd's unit on 18 Dec (0 High flash,
+ * 1 Low flash, 2 Low steady, 3 High steady). Shown in this order: High steady, Low steady, High flash, Low flash.
  */
-export const SL_MODE_NAMES: Record<number, string> = { 2: 'High steady', 3: 'Low steady', 0: 'High flash', 1: 'Low flash' };
-export const SL_MODE_ORDER = [2, 3, 0, 1];
+export const SL_MODE_NAMES: Record<number, string> = { 3: 'High steady', 2: 'Low steady', 0: 'High flash', 1: 'Low flash' };
+export const SL_MODE_ORDER = [3, 2, 0, 1];
+/** The order the unit steps through its modes with its own button, as seen in the capture (2, 3, 0, 1). */
+export const SL_BUTTON_ORDER = [2, 3, 0, 1];
+/** Its Off, value not yet known: the values tried, in order, with the same write as the modes (57 03 8N). */
+export const SL_OFF: OffUnknown = { candidates: [4, 5, 6, 7] };
 export const SL_MODES: LightMode[] = SL_MODE_ORDER.map((mode) => ({ mode, name: SL_MODE_NAMES[mode] }));
 
 /** The on/off extras (confirmed in the capture: read on connecting; 80 off, 81 on; the unit answers with its value). */
@@ -48,7 +55,7 @@ export function slAnswer(b: Uint8Array): { key: number; value: number } | undefi
 }
 
 export interface SettingsLightEvents {
-  /** The mode the unit reports (on asking, after a change sent, or after its own button). */
+  /** The mode value the unit reports (on asking, after a change sent, or after its own button), named or not. */
   mode?: (mode: number) => void;
   /** An extra the unit reports. */
   extra?: (x: LightExtra) => void;
@@ -104,7 +111,9 @@ export class SettingsLight {
     if (!a) return;
     this.answered = true;
     if (this.waiting?.key === a.key) this.waiting.resolve();
-    if (a.key === SL_MODE) { if (SL_MODE_NAMES[a.value] != null) this.on.mode?.(a.value); return; }
+    // A value outside the named modes (an Off being tried, or a change made from a bike computer) is passed on too, and
+    // written to the device log as it came.
+    if (a.key === SL_MODE) { if (SL_MODE_NAMES[a.value] == null) this.log(`mode value ${a.value} reported (not a named mode)`); this.on.mode?.(a.value); return; }
     const x = SL_EXTRAS.find((e) => e.key === a.key);
     if (x && (a.value === 0 || a.value === 1)) this.on.extra?.({ key: x.key, name: x.name, on: a.value === 1 });
   }

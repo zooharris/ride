@@ -71,6 +71,7 @@ function Device({ id, back }: { id: string; back: () => void }) {
       <div class="hint">The app does not guess where a device is. Mark it only if it helps you tell two apart.</div>
       {s.battery != null ? <><div class="cap pad"><span>Battery</span></div><div class="dev-batt"><Battery pct={s.battery} /></div></> : null}
       <div class="cap pad"><span>If something is wrong</span></div>
+      {hub.offFoundByTrial(id) ? <button class="btn" onClick={() => hub.offDoesNotWork(id)}>Off does not turn this light off</button> : null}
       {logged ? (
         <div class="card warn">
           <div class="cap"><span>Device log · recording</span><span>{hub.log.length} lines</span></div>
@@ -177,7 +178,7 @@ export function LightSets({ back }: { back: () => void }) {
     const now = s.modes[k.id] ?? suggestMode(s.icon, modesOf(k.id));
     const choose = (mode: number | undefined) => { const modes = { ...s.modes }; if (mode == null) delete modes[k.id]; else modes[k.id] = mode; save(sets.map((x) => (x.id === s.id ? { ...x, modes } : x))); setPick(undefined); };
     return (
-      <div class="screen scroll">
+      <div class="screen scroll ls-pick">
         <Header title={`${s.name}: ${titleOf(k)}`} onBack={() => setPick(undefined)} />
         <div class="mute">These are this light's own modes.</div>
         <div class="choice col">{modesOf(k.id).map((m) => <button class={now === m.mode ? 'on' : ''} onClick={() => choose(m.mode)}><b>{m.name}</b></button>)}</div>
@@ -224,11 +225,29 @@ export function LightCard({ s, open }: { s: SensorState; open?: () => void }) {
       {open ? <button class="tz-name" onClick={open} aria-label={`${s.title}: details`}><b>{s.title}</b><span>{right}</span></button>
         : <div class="tz-name"><b>{s.title}</b><span>{right}</span></div>}
       {trouble ? <div class="tz-sub">Can't be controlled right now</div>
-        : card === 'set' ? (light ? <Row n={modes.length} cols={modeColumns(modes.length)}>{modes.map((m) => <Btn on={light.mode === m.mode} onTap={() => hub.setLight(s.id, m.mode)}>{m.name}</Btn>)}</Row> : null)
+        : card === 'set' ? (light ? <ModeButtons id={s.id} light={light} modes={modes} /> : null)
         : <>{card === 'read' && now ? <><Cap text="Mode in use" /><div class="tz-now">{now.name}</div></> : null}<div class="tz-note">{ON_THE_LIGHT}</div></>}
       {extras.length && !trouble ? <><Cap text="Extras" />{extras.map((row) => <Row n={row.length}>{row.map((x) => <Switch name={x.name} on={!!x.on} flip={() => hub.setExtra(s.id, x.key, !x.on)} />)}</Row>)}</> : null}
       {brake && !trouble ? <><Cap text="Brake light" /><Row n={3}>{BRAKES.map(([v, name]) => <Btn on={brake === v} onTap={() => hub.setBrake(s.id, v)}>{name}</Btn>)}</Row></> : null}
     </div>
+  );
+}
+/** A light's mode buttons, the mode in use yellow, Off last. A light whose Off is found by trial (18 Dec) keeps its modes
+ *  on their grid and has Off on a row of its own beneath: once found, an ordinary Off; before, a tap looks for it, and
+ *  the button says "Trying Off" with a turning ring meanwhile. A value the light reports that is none of these leaves
+ *  no button yellow. */
+function ModeButtons({ id, light, modes }: { id: string; light: NonNullable<ReturnType<typeof hub.lights.get>>; modes: LightMode[] }) {
+  const off = hub.offOf(id);
+  const btn = (m: LightMode) => <Btn on={light.mode === m.mode} onTap={() => hub.setLight(id, m.mode)}>{m.name}</Btn>;
+  if (!off.button) return <Row n={modes.length} cols={modeColumns(modes.length)}>{modes.map(btn)}</Row>;
+  const own = modes.filter((m) => !/^off$/i.test(m.name)), found = modes.find((m) => /^off$/i.test(m.name));
+  return (
+    <>
+      <Row n={own.length} cols={modeColumns(own.length)}>{own.map(btn)}</Row>
+      <Row n={1}>{off.button === 'found' && found ? btn(found)
+        : off.trying ? <Btn onTap={() => undefined} label="Trying Off"><i class="tz-spin" aria-hidden="true" />Trying Off</Btn>
+        : <Btn onTap={() => hub.findOff(id)}>Off</Btn>}</Row>
+    </>
   );
 }
 /** The one line a light Cockpit cannot set carries (sheet AG). */

@@ -188,7 +188,7 @@ export function LightSets({ back }: { back: () => void }) {
     <div class="screen scroll still ls-screen">
       <Header title="Light sets" onBack={back} />
       <div class="mute">Your choice of mode for each light. Tap a mode to change it.</div>
-      {left.length ? <div class="mute">{leftLine(left.map(titleOf))}</div> : null}
+      {left.length ? <div class="ls-left">{leftLine(left.map(titleOf))}</div> : null}
       {sets.map((s) => (
         <div class="card">
           <div class="set-head"><Ico d={SET_ICON[s.icon]} colour="var(--go)" /><input class="set-name" value={s.name} aria-label="Name of this set" onInput={(e) => save(sets.map((x) => (x.id === s.id ? { ...x, name: (e.target as HTMLInputElement).value.slice(0, 16) } : x)))} />{s.icon === 'own' ? <button class="link danger" onClick={() => save(sets.filter((x) => x.id !== s.id))}>Remove</button> : null}</div>
@@ -324,7 +324,7 @@ function SensorsPanel({ open, di2, add }: { open: (d: SensorState) => void; di2:
       {groups.length ? <SourceChoice groups={groups} all={all} /> : null}
       {now.map((d) => <SensorCard s={d} open={() => (d.kinds.includes('di2') ? di2() : open(d))} />)}
       {lost.map((d) => <LostCard s={d} />)}
-      {now.length || lost.length ? null : <p class="tz-sub">Nothing is connected now. Switch your sensors on, or add one.</p>}
+      {now.length || lost.length ? null : <p class="tz-sub">{all.some((d) => d.connected && shines(d)) ? 'No sensors are connected now. Lights are on the Lights tab.' : 'Nothing is connected now. Switch your sensors on, or add one.'}</p>}
       <Nearby role="sensor" />
       <Go name="Add a device" onTap={add} />
     </>

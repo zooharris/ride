@@ -58,6 +58,20 @@ function createFolder({ fs, keptFile, choose, download }) {
     },
     held() { const r = kept(); return r ? about(r) : null; },
     forget() { try { fs.unlinkSync(keptFile); } catch { /* none kept */ } return true; },
+    /** The folder this hold keeps, as a place on the computer: for the app's own side only, never given to the pages. */
+    keptRoot: kept,
+    /**
+     * Take up the folder another hold has chosen (15 Dec 2026): this hold now keeps it, and the other lets go. A folder
+     * chosen for the devices is held apart until the rider has gone on with it, so a Mac already in step keeps its folder
+     * when the rider says "Not now", or the new folder fails its check.
+     */
+    adopt(from) {
+      const picked = from.keptRoot();
+      if (!picked) { const e = new Error('No folder is waiting to be used.'); e.kind = 'unreachable'; throw e; }
+      fs.writeFileSync(keptFile, JSON.stringify({ root: picked, at: new Date().toISOString() }), { mode: 0o600 });
+      from.forget();
+      return about(picked);
+    },
     list(dir) {
       const full = inside(root(), dir || '.');
       let names;

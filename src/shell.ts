@@ -59,6 +59,8 @@ interface AppSide {
    */
   folder?(what: 'choose' | 'held', a?: undefined, b?: undefined, slot?: FolderSlot): Promise<FolderReply<HeldFolder | null>>;
   folder?(what: 'forget', a?: undefined, b?: undefined, slot?: FolderSlot): Promise<FolderReply<boolean>>;
+  /** The Mac app only (15 Dec 2026): the folder held in the 'next' slot becomes the folder in use. */
+  folder?(what: 'adopt'): Promise<FolderReply<HeldFolder>>;
   folder?(what: 'list', dir: string, b?: undefined, slot?: FolderSlot): Promise<FolderReply<Array<{ name: string; size?: number; modified?: number; cloudOnly?: boolean; dir?: boolean }>>>;
   folder?(what: 'read', path: string, b?: undefined, slot?: FolderSlot): Promise<FolderReply<string | null>>;
   folder?(what: 'write', path: string, text: string, slot?: FolderSlot): Promise<FolderReply<boolean>>;
@@ -74,8 +76,11 @@ export interface HeldFolder { label: string; service?: StorageService | 'none' |
 const SERVICES: readonly string[] = ['iCloud Drive', 'Dropbox', 'OneDrive', 'Google Drive'];
 /** The service a side named, in the one shape the pages use. */
 export const serviceOf = (said: unknown, unnamed: 'none' | 'unknown'): HeldFolder['service'] => (typeof said !== 'string' ? undefined : SERVICES.includes(said) ? said as StorageService : unnamed);
-/** Which hold: the folder the rider keeps in step through, or another being tried by the folder check only. */
-export type FolderSlot = 'main' | 'probe';
+/**
+ * Which hold: the folder the rider keeps in step through; one newly chosen for that and not yet taken up (the Mac app
+ * only, 15 Dec 2026); or another being tried by the folder check only.
+ */
+export type FolderSlot = 'main' | 'next' | 'probe';
 /** What the app's own side answers about the folder: the value, or the kind of fault and its words. */
 export type FolderReply<T> = { ok: true; value: T } | { ok: false; kind: string; message: string };
 interface NetInit { method?: string; headers?: Record<string, string>; body?: Uint8Array }

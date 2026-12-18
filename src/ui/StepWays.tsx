@@ -5,7 +5,7 @@ import { getSetting } from '../data/db';
 import { DEVICE_NAME, deviceDefaultName, deviceName, deviceVia, onDeviceSync, type DeviceSyncState, type DeviceVia } from '../data/devicesync';
 import { devicesWords, deviceWords, deviceWordsFirst } from '../data/deviceWords';
 import { ridesProgress, watchRides, type RidesProgress } from '../data/folderRides';
-import { allowAgain, chooseFolder, chooseFolderToCheck, folderWay, forgetFolder, heldFolder, whyNoFolder } from '../data/folder/hold';
+import { allowAgain, chooseFolder, chooseFolderToCheck, folderWay, heldFolder, notTakenUp, takeUpFolder, whyNoFolder } from '../data/folder/hold';
 import { macOnly, type FolderStore, type StorageService } from '../data/folder/store';
 import { folderCheck, folderRound, folderState, type CheckStep, type FolderState } from '../data/folderSync';
 import { afterRound, chooseWay } from '../data/inStep';
@@ -64,26 +64,39 @@ export function StepWays({ connected, credentials, onChanged, children }: { conn
   });
   /** The rider has seen that an iPhone or iPad cannot join this folder, and goes on. */
   const goOn = () => done(async () => { const store = pending; setPending(null); if (store) await takeUp(store); });
+  /**
+   * A folder chosen and not used: let go of it (15 Dec 2026). A device already in step keeps the folder it had and stays
+   * in step through it; the words say which. Where the folder chosen had already replaced it (the iPhone and iPad app),
+   * the device holds none, and the words say so.
+   */
+  const letGo = async (store: FolderStore): Promise<string> => {
+    const kept = await notTakenUp(store);
+    if ((await deviceVia()) !== 'folder') return 'Nothing was switched on.';
+    if (kept) { const held = await heldFolder(); return `${Device} is still kept in step through ${held ? await held.label() : 'the folder it had'}.`; }
+    return `${Device} no longer holds a folder: choose the one your other devices use.`;
+  };
   /** Not this folder: let go of it, and choose again (or not). */
   const notThis = (again: boolean) => done(async () => {
+    const was = pending;
     setPending(null);
-    await forgetFolder();
+    const left = was ? await letGo(was) : 'Nothing was switched on.';
     const store = again ? await chooseFolder() : null;
     if (store && warnFirst(store)) { setPending(store); return; }
     if (store) { await takeUp(store); return; }
-    setMsg({ ok: true, text: eff === 'folder' ? `That folder was not used. ${Device} no longer holds a folder: choose the one your other devices use.` : 'That folder was not used. Nothing was switched on.' });
+    setMsg({ ok: true, text: `That folder was not used. ${left}` });
   });
-  const takeUp = async (store: FolderStore) => {
-    const steps = await folderCheck(store);
-    setCheck(steps); setChecked(await store.label()); setCheckedIn(macOnly(store));
-    if (steps.some((s) => !s.ok && s.step !== 'others')) { await forgetFolder(); setMsg({ ok: false, text: 'That folder did not pass its check, so it was not used. What failed is listed below.' }); return; }
+  const takeUp = async (chosenStore: FolderStore) => {
+    const steps = await folderCheck(chosenStore);
+    setCheck(steps); setChecked(await chosenStore.label()); setCheckedIn(macOnly(chosenStore));
+    if (steps.some((s) => !s.ok && s.step !== 'others')) { const left = await letGo(chosenStore); setMsg({ ok: false, text: `That folder did not pass its check, so it was not used. ${left === 'Nothing was switched on.' ? '' : `${left} `}What failed is listed below.` }); return; }
     const first = !(await folderState()).joined;
     if (first) {
       const before = await getSetting<string | null>('lastBackup', null);
       await downloadBackup();
       const after = await getSetting<string | null>('lastBackup', null);
-      if (!after || after === before) { await forgetFolder(); setMsg({ ok: false, text: `A backup of ${device} is saved before a folder is first used, and it was not saved. Nothing was switched on. Choose the folder again when you are ready to save the backup.` }); return; }
+      if (!after || after === before) { await letGo(chosenStore); setMsg({ ok: false, text: `A backup of ${device} is saved before a folder is first used, and it was not saved. Nothing was switched on. Choose the folder again when you are ready to save the backup.` }); return; }
     }
+    const store = await takeUpFolder(chosenStore);
     const s = await chooseWay('folder', { store, credentials: await credentials() });
     setShow(null);
     setMsg({ ok: true, text: `${first ? `A backup of ${device} was saved first. ` : ''}${s?.arriving?.length && !s.joined ? 'Your other devices’ files are in the folder but have not arrived here yet. Nothing has been combined: see below.' : s?.waiting ? 'The folder already holds your other devices’ data. Nothing has been combined: see below.' : s?.fault ? faultWords(s.fault.kind, s.label) : `${Device} is now kept in step through ${s?.label ?? 'the folder'}.`}` });

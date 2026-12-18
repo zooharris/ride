@@ -162,25 +162,67 @@ const dropHandle = async () => { const k = testKeeper(); if (k) return k.drop();
 
 // ---- choosing, holding, letting go ---------------------------------------------------------------------------------
 
-/** Ask the rider to choose the folder, in the system's own window. Null when they close it without choosing. */
+/**
+ * A folder newly chosen, held apart from the one in use until it is taken up (15 Dec 2026): in the Mac app, by the app's
+ * own side ('next'); in a browser, by this page. The iPhone and iPad app's own side has no such hold yet: there the
+ * folder chosen is held at once, as before.
+ */
+const chosen = new WeakMap<FolderStore, { way: 'app' } | { way: 'browser'; handle: DirHandle }>();
+
+/**
+ * Ask the rider to choose the folder, in the system's own window. Null when they close it without choosing. On the Mac
+ * and in a browser the folder in use is left as it is until `takeUpFolder`; `notTakenUp` lets the new one go.
+ */
 export async function chooseFolder(): Promise<FolderStore | null> {
   const way = folderWay();
   if (way === 'app') {
-    const r = await appFolder()!('choose');
+    const apart = appKind() === 'mac';
+    const r = await appFolder()!('choose', undefined, undefined, apart ? 'next' : 'main');
     if (!r.ok) throw fault(r.kind, r.message);
     if (!r.value) return null;
-    await setSetting(HOLD, { way: 'app', label: r.value.label, ...(r.value.service ? { service: r.value.service } : {}) });
-    return appStore(r.value);
+    if (!apart) { await setSetting(HOLD, { way: 'app', label: r.value.label, ...(r.value.service ? { service: r.value.service } : {}) }); return appStore(r.value); }
+    const store = appStore(r.value, 'next');
+    chosen.set(store, { way: 'app' });
+    return store;
   }
   if (way === 'browser') {
     let handle: DirHandle;
     try { handle = await (window as unknown as { showDirectoryPicker(o: object): Promise<DirHandle> }).showDirectoryPicker({ mode: 'readwrite', id: 'antogo-devices' }); }
     catch (e) { if ((e as { name?: string }).name === 'AbortError') return null; throw fault('unreachable', (e as Error).message); }
-    await keepHandle(handle);
-    await setSetting(HOLD, { way: 'browser', label: handle.name });
-    return browserStore(handle);
+    const store = browserStore(handle, true);
+    chosen.set(store, { way: 'browser', handle });
+    return store;
   }
   throw fault('unreachable', whyNoFolder() ?? 'A folder cannot be held here.');
+}
+
+/** The folder newly chosen becomes the one this device holds. Returns the store to use from now on. */
+export async function takeUpFolder(store: FolderStore): Promise<FolderStore> {
+  const c = chosen.get(store);
+  if (!c) return store;                                            // already held (the iPhone and iPad app)
+  chosen.delete(store);
+  if (c.way === 'app') {
+    const r = await appFolder()!('adopt');
+    if (!r.ok) throw fault(r.kind, r.message);
+    await setSetting(HOLD, { way: 'app', label: r.value.label, ...(r.value.service ? { service: r.value.service } : {}) });
+    return appStore(r.value);
+  }
+  await keepHandle(c.handle);
+  await setSetting(HOLD, { way: 'browser', label: c.handle.name });
+  return browserStore(c.handle);
+}
+
+/**
+ * A folder newly chosen and not taken up (the rider said "Not now", or it failed its check, or no backup was saved): let
+ * it go. The folder in use, if any, is left as it was. True when the device still holds the folder it had; false where
+ * the folder chosen had already replaced it (the iPhone and iPad app), which is then let go as well.
+ */
+export async function notTakenUp(store: FolderStore): Promise<boolean> {
+  const c = chosen.get(store);
+  if (!c) { await forgetFolder(); return false; }
+  chosen.delete(store);
+  if (c.way === 'app') await appFolder()?.('forget', undefined, undefined, 'next').catch(() => undefined);
+  return true;
 }
 
 /**

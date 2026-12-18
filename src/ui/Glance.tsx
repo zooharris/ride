@@ -1,3 +1,4 @@
+import { SOURCE_MARK } from '../engine/sourceMarks';
 import { useEffect, useState } from 'preact/hooks';
 import { useWidth } from './useWidth';
 import type { SessionKind } from '../engine/types';
@@ -120,7 +121,7 @@ export function Sparkline({ values, color = 'var(--aqua)', width = 72, height = 
   const last = pts[pts.length - 1];
   return (
     <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label ?? 'trend'} style="display:block;overflow:visible">
-      {(marks ?? []).map((i) => <line key={i} class="spark-mark" x1={x(i - 0.5)} x2={x(i - 0.5)} y1={0} y2={height} stroke="var(--ink-3)" stroke-width="1" stroke-dasharray="2 2" />)}
+      {(marks ?? []).map((i) => <line key={i} class="spark-mark" x1={x(i - 0.5)} x2={x(i - 0.5)} y1={0} y2={height} stroke={SOURCE_MARK.stroke} stroke-width={SOURCE_MARK.width} stroke-dasharray={SOURCE_MARK.dash} />)}
       <path d={d} fill="none" stroke={color} stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
       <circle cx={x(last.i)} cy={y(last.v)} r="2.4" fill={color} />
     </svg>

@@ -56,7 +56,8 @@ export interface StripPart { x0: number; x1: number; label: string; color: strin
 export interface Stack { xs: number[]; barW: number; parts: Array<{ name: string; color: string; vals: number[] }> }
 /** `labelAt`: which end of the band its name sits at (the right unless a line runs through it there). */
 export interface Band { y0: number; y1: number; label?: string; color: string; axis?: 0 | 1; opacity?: number; labelAt?: 'left' | 'right' }
-export interface Rule { y?: number; x?: number; label?: string; dash?: string; color?: string; axis?: 0 | 1 }
+/** `title`: said on hover and to a screen reader, for an upright rule with no label (a change of source, 15 Dec 2026). */
+export interface Rule { y?: number; x?: number; label?: string; dash?: string; color?: string; axis?: 0 | 1; title?: string; cls?: string }
 
 export interface ScopeProps {
   x0: number; x1: number;
@@ -242,7 +243,7 @@ export function Scope(p: ScopeProps) {
         })}
         {(p.rules ?? []).map((r, k) => r.y != null
           ? <g key={`r${k}`}><line x1={padL} x2={padL + pw} y1={Y(r.y, r.axis)} y2={Y(r.y, r.axis)} stroke={r.color ?? 'var(--ink-2)'} stroke-width="1" stroke-dasharray={r.dash ?? '5 4'} />{r.label && <text class="sc-lab" x={padL + pw - 5} y={Y(r.y, r.axis) - 4} text-anchor="end">{r.label}</text>}</g>
-          : r.x != null && r.x >= p.x0 && r.x <= p.x1 ? <g key={`r${k}`}><line x1={X(r.x)} x2={X(r.x)} y1={padT} y2={padT + ph} stroke={r.color ?? 'var(--ink-2)'} stroke-width="1" stroke-dasharray={r.dash ?? '2 3'} />{r.label && <text class="sc-lab" x={X(r.x) + (X(r.x) > padL + pw - 90 ? -4 : 4)} y={padT + 11} text-anchor={X(r.x) > padL + pw - 90 ? 'end' : 'start'}>{r.label}</text>}</g> : null)}
+          : r.x != null && r.x >= p.x0 && r.x <= p.x1 ? <g key={`r${k}`}><line class={r.cls} x1={X(r.x)} x2={X(r.x)} y1={padT} y2={padT + ph} stroke={r.color ?? 'var(--ink-2)'} stroke-width="1" stroke-dasharray={r.dash ?? '2 3'}>{r.title && <title>{r.title}</title>}</line>{r.label && <text class="sc-lab" x={X(r.x) + (X(r.x) > padL + pw - 90 ? -4 : 4)} y={padT + 11} text-anchor={X(r.x) > padL + pw - 90 ? 'end' : 'start'}>{r.label}</text>}</g> : null)}
         {/* A title too long for a narrow chart keeps as many of its parts as fit (29 Nov 2026: titles ran off a phone's chart); the first part alone is squeezed if it must be. */}
         {p.title && (() => { const room = pw - (p.yUnit ? 4 : 0) - 4, wide = (t: string) => t.length * 8.4; const parts = p.title!.split(' · '); while (parts.length > 1 && wide(parts.join(' · ')) > room) parts.pop(); const t = parts.join(' · ');
           return <text class="sc-title" x={padL + (p.yUnit ? 4 : 0)} y={padT - 8} {...(wide(t) > room ? { textLength: room, lengthAdjust: 'spacingAndGlyphs' } : {})}><title>{p.title}</title>{t}</text>; })()}

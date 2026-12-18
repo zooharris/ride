@@ -1,3 +1,4 @@
+import { SOURCE_KIND_OF, sourceChangeDays } from './sourceMarks';
 import type { Fitness, Profile, Ride, Wellness } from './types';
 import { addDays, recordBegins } from './load';
 import { aerobicPoints, dailyLoad, ftpByDay, weeklyLoad, weeklyZones } from './progress';
@@ -143,6 +144,16 @@ export class Measures {
     for (const k of this.values(id).keys()) if ((!from || k >= from) && (!to || k <= to)) n++;
     return n;
   }
+
+  /** The days this measure's source changed (Sources), for a measure read from the morning's numbers or the scale; else none. */
+  sourceChanges(id: string): string[] {
+    const kind = SOURCE_KIND_OF[id];
+    if (!kind) return [];
+    let d = this.sources.get(id);
+    if (!d) { const v = this.values(id); d = sourceChangeDays(this.input.wellness, kind, (x) => v.has(x)); this.sources.set(id, d); }
+    return d;
+  }
+  private sources = new Map<string, string[]>();
 
   /** The "your normal" band on each day: the average and usual spread of the 28 mornings before it, as readiness works it out. */
   normal(id: string): Map<string, [number, number]> | undefined {

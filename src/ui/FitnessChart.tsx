@@ -8,6 +8,7 @@ import { findWorkout } from './store';
 import { plannedTss } from './week';
 import { GLOSSARY } from './glossary';
 import { readinessSeries } from './derived';
+import { SOURCE_CHANGED, SOURCE_KIND_OF, sourceChangeDays } from '../engine/sourceMarks';
 
 /** Readiness's bands, shaded behind its line when form's bands are not on (the dial's colours). */
 const READINESS_BANDS = [
@@ -133,6 +134,12 @@ export function FitnessChart({ series, projection = [], range = '3m', events = [
     const histDates = dates.slice(0, n);
     const wellnessPair = (key: OverlayKey, label: string, color: string, get: (w: Wellness) => number | undefined, unit: string, extra: Partial<ChartSeries> = {}) => {
       const day = histDates.map((d) => { const w = byDate.get(d); const v = w ? get(w) : undefined; return v != null && v > 0 ? v : null; });
+      // Where its source changed (Sources), as Today's lines mark it: a thin dotted upright line between the two days (15 Dec 2026).
+      const kind = SOURCE_KIND_OF[key === 'restinghr' ? 'restingHr' : key];
+      if (kind) for (const d of sourceChangeDays(data.wellness, kind, (x) => { const w = byDate.get(x); const v = w ? get(w) : undefined; return v != null && v > 0; })) {
+        const i = histDates.indexOf(d);
+        if (i > 0) markers.push({ index: i - 0.5, label: `${label[0].toUpperCase()}${label.slice(1)}: ${SOURCE_CHANGED}, ${fmtDay(d)}`, quiet: true });
+      }
       const avg = rollingDays(histDates, day, 7);
       const pad = (xs: Array<number | null>) => [...xs, ...Array(all.length - n).fill(null)];
       lines.push({ name: `${label}, each morning`, group: label, color, values: pad(day), dots: true, opacity: 0.35, scale: 'own', scaleKey: key, unit, hideInLegend: true, ...extra });

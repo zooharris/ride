@@ -164,3 +164,43 @@ test('the coach’s question: asked once when a key and Apple Health are both th
   await looksRight(s, info, 'Your coach, Apple Health shared');
   expect(s.problems).toEqual([]);
 });
+
+test('a change of source is marked on the Lab\'s large charts as on Today: a thin dotted upright line, "its source changed"', async ({ page }, info) => {
+  test.setTimeout(120_000);
+  const s = await setUp(page, 'new');
+  // HRV and resting heart rate each morning for five weeks: from Intervals.icu, then, from twelve days ago, from Garmin.
+  const rows = Array.from({ length: 35 }, (_, k) => { const n = 35 - k; return { date: day(n), source: n > 12 ? 'intervals' : 'garmin', values: { hrv: 44 + (n % 5), restingHr: 50 + (n % 3) } }; });
+  await seed(page, rows);
+  // The days as Sources leaves them once resolved: each reading, with the source it came from.
+  await page.evaluate(async (rows) => {
+    const db: IDBDatabase = await new Promise((ok, no) => { const r = indexedDB.open('ride'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+    const tx = db.transaction(['wellness', 'rides'], 'readwrite');
+    for (const r of rows) tx.objectStore('wellness').put({ date: r.date, ...r.values, from: { hrv: r.source, restingHr: r.source } });
+    // A ride every few days, for the Fitness Big Picture, which needs training to draw.
+    rows.forEach((r, k) => { if (k % 3 === 0) tx.objectStore('rides').put({ id: `file-src-${k}`, date: r.date, name: 'Endurance ride', sport: 'ride', type: 'Ride', seconds: 3600, tss: 55, source: 'file' }); });
+    await new Promise((ok) => { tx.oncomplete = ok; });
+    db.close();
+  }, rows);
+  await page.reload();
+  await expect(page.locator('main')).toBeVisible();
+  // The measure opened large in the Lab.
+  await go(page, '#/lab?big=hrv');
+  const chart = page.locator('.lv-svg');
+  await expect(chart).toBeVisible();
+  await expect(chart).toHaveAttribute('data-source-marks', '1');
+  await expect(chart.locator('line.lv-source')).toHaveCount(1);
+  await expect(chart).toHaveAttribute('aria-label', /its source changed on /);
+  await page.locator('.lv-about').getByRole('button', { name: /How to read this/ }).click();
+  await expect(page.locator('.lv')).toContainText('A thin dotted upright line marks the day its source changed, as on Today');
+  await looksRight(s, info, 'The Lab, HRV large across a change of source');
+  // Resting heart rate laid over it: each measure marked in its own place.
+  await page.getByRole('button', { name: `Close Heart-rate variability` }).click();
+  // The designed charts that draw these readings: Recovery's lanes, and the Fitness Big Picture with HRV laid over.
+  await go(page, '#/lab/chart/recovery');
+  await expect(page.locator('line.lv-source')).toHaveCount(2);
+  await looksRight(s, info, 'The Lab, Recovery across a change of source');
+  await go(page, '#/lab/chart/overlay?on=hrv,fatigue,load&r=6w');
+  await expect(page.locator('line.lv-source')).toHaveCount(1);
+  await expect(page.locator('line.lv-source title')).toHaveText(/^HRV: its source changed, /);
+  expect(s.problems).toEqual([]);
+});

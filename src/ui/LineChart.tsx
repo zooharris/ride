@@ -1,3 +1,4 @@
+import { SOURCE_MARK } from '../engine/sourceMarks';
 import { useRef, useState } from 'preact/hooks';
 import { useWidth } from './useWidth';
 import { fitAxisLabels } from './axisLabels';
@@ -25,7 +26,11 @@ export interface ChartSeries {
   /** Bands shaded on this series' own scale (readiness's Ready / Ease off / Keep it easy / Rest). */
   ownBands?: ChartBand[];
 }
-export interface ChartMarker { index: number; label: string; color?: string }
+/**
+ * `quiet` (15 Dec 2026): a thin dotted upright line with no words on the chart, its `label` said on hover and to a screen
+ * reader: where a reading's source changed, as Today's lines mark it. `index` may fall between two days.
+ */
+export interface ChartMarker { index: number; label: string; color?: string; quiet?: boolean }
 export interface ChartRefLine { value: number; label: string; color?: string }
 export interface ChartBand { from: number; to: number; label: string; color: string; explain?: string }
 
@@ -102,7 +107,7 @@ export function LineChart({ series, xLabels, xTick, yTitle, refLines = [], marke
   const h = hover;
   return (
     <div class="chart" style="position:relative" ref={box}>
-      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} aria-label={yTitle}
+      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} aria-label={[yTitle, ...markers.filter((m) => m.quiet).map((m) => m.label)].filter(Boolean).join('; ')}
         style={`display:block;width:100%;touch-action:pan-y${onPick ? ';cursor:pointer' : ''}`}
         onPointerMove={(e) => { if (e.pointerType !== 'mouse') return; const r = (e.currentTarget as SVGSVGElement).getBoundingClientRect(); const px = ((e.clientX - r.left) / r.width) * W; const i = Math.round(((px - padL) / (W - padL - padR)) * (n - 1)); setHover(Math.max(0, Math.min(n - 1, i))); }}
         onPointerDown={(e) => { if (e.pointerType === 'mouse') return; touched.current = Date.now(); const r = (e.currentTarget as SVGSVGElement).getBoundingClientRect(); const px = ((e.clientX - r.left) / r.width) * W; const i = Math.max(0, Math.min(n - 1, Math.round(((px - padL) / (W - padL - padR)) * (n - 1)))); if (onPick && hover === i && (!pickLabel || pickLabel(i))) onPick(i); else setHover(i); }}
@@ -114,7 +119,8 @@ export function LineChart({ series, xLabels, xTick, yTitle, refLines = [], marke
         {fitAxisLabels(xTicks.map(([i, t]) => ({ x: x(i), text: String(t), anchor: i === 0 ? 'start' as const : i === n - 1 ? 'end' as const : 'middle' as const })), { min: 0, max: W, charW: 6.2 }).map((l) => <text key={xTicks[l.i][0]} x={l.x} y={H - 6} fill="var(--ink-3)" font-size="10" text-anchor={l.anchor}>{l.text}</text>)}
         <text transform={`translate(9 ${(H - padB) / 2 + padT}) rotate(-90)`} fill="var(--ink-3)" font-size="10" text-anchor="middle">{yTitle}</text>
         {refLines.map((r) => <g key={r.label}><line x1={padL} x2={W - padR} y1={y(r.value)} y2={y(r.value)} stroke={r.color ?? 'var(--accent)'} stroke-dasharray="4 4" /><text x={W - padR - 2} y={y(r.value) < padT + 12 ? y(r.value) + 11 : y(r.value) - 3} fill={r.color ?? 'var(--accent)'} font-size="10" text-anchor="end">{r.label}</text></g>)}
-        {markers.map((m) => <g key={m.label}><line x1={x(m.index)} x2={x(m.index)} y1={padT} y2={H - padB} stroke={m.color ?? 'var(--line-2)'} stroke-dasharray="2 3" />{(() => { const far = x(m.index) + 6 + m.label.length * 6 > x(Math.max(1, n - 1)); return <text x={x(m.index) + (far ? -3 : 3)} y={padT + 2} text-anchor={far ? 'end' : 'start'} fill={m.color ?? 'var(--ink-3)'} font-size="10">{m.label}</text>; })()}</g>)}
+        {markers.filter((m) => m.quiet).map((m) => <line key={m.label} class="lv-source" x1={x(m.index)} x2={x(m.index)} y1={padT} y2={H - padB} stroke={SOURCE_MARK.stroke} stroke-width={SOURCE_MARK.width} stroke-dasharray={SOURCE_MARK.dash}><title>{m.label}</title></line>)}
+        {markers.filter((m) => !m.quiet).map((m) => <g key={m.label}><line x1={x(m.index)} x2={x(m.index)} y1={padT} y2={H - padB} stroke={m.color ?? 'var(--line-2)'} stroke-dasharray="2 3" />{(() => { const far = x(m.index) + 6 + m.label.length * 6 > x(Math.max(1, n - 1)); return <text x={x(m.index) + (far ? -3 : 3)} y={padT + 2} text-anchor={far ? 'end' : 'start'} fill={m.color ?? 'var(--ink-3)'} font-size="10">{m.label}</text>; })()}</g>)}
         {series.map((s) => { const yy = yOf(s); return s.kind === 'bars'
           ? <g key={s.name}>{s.values.map((v, i) => { if (v == null || v <= 0) return null; const top = yy(v), proj = s.projectedFrom != null && i >= s.projectedFrom; return <rect key={i} x={x(i) - barW / 2} y={top} width={barW} height={Math.max(0.5, H - padB - top)} rx="1" fill={proj ? 'none' : s.color} fill-opacity={proj ? undefined : 0.16} stroke={proj ? s.color : undefined} stroke-opacity={proj ? 0.4 : undefined} stroke-dasharray={proj ? '2 2' : undefined} />; })}</g>
           : s.dots

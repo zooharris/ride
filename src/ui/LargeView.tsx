@@ -10,6 +10,7 @@ import { safeName } from '../export/names';
 import type { ProgressCoachState } from './ProgressCoach';
 import { useWidth } from './useWidth';
 import { How } from './lab/Scope';
+import { SOURCE_CHANGED, SOURCE_MARK, sourceChangedWords } from '../engine/sourceMarks';
 
 /**
  * A Progress chart opened large (12 Nov 2026, large charts, Part A). One measure, with up to three others laid
@@ -213,6 +214,7 @@ export function LargeView({ measures: M, target, pageFrom, pageTo, pageRange, ri
             {' '}<b>The figure above the chart</b> is the reading under your pointer or finger, or the newest in the range. Press a point to hold that day: its details open beside the reading{view.group === 'Body' ? '' : ', with the way to that day’s activity where one explains the reading'}, and the chart stays where it is.
             {' '}<b>Range</b> chooses how far back the chart reaches. On a wide screen the strip beneath the chart moves through time; on a phone, drag the chart and pinch to zoom. <b>Overlay</b> puts another measure on the same chart, each on its own scale in its own color, so you can see whether the two move together.
             {marks.length > 0 ? <>{' '}<b>Mark</b> draws upright marks on chosen days:{marks.some((m) => m.k === 'hard') ? ' Hard days are days whose training was hard by your own zones.' : ''}{marks.some((m) => m.k === 'tests') ? ' Tests are the days you rode a fitness test.' : ''}{marks.some((m) => m.k === 'aside') ? ' Mornings you set aside are mornings when you told Antogo, in that day’s note on Today, not to use its HRV, sleep and resting heart rate, for whatever reason: a poor or broken night, a watch that was not measuring you, or other circumstances. Those mornings’ readings are left out of this chart, of your normal range and of readiness, and the mark shows where they were.' : ''}</> : null}
+            {defs.some((d) => M.sourceChanges(d.id).length) ? <>{' '}<b>A thin dotted upright line</b> marks the day {defs.length > 1 ? 'a reading’s' : 'its'} source changed, as on Today: the readings before it and after it came from different devices or services (Settings, Connections, Sources).</> : null}
             {' '}<b>Download these numbers</b> saves what is drawn as a table.
           </How>
         </div>
@@ -542,10 +544,14 @@ function Chart({ defs, vals, M, from: from0, to: to0, stacked, width, phone, mar
     else if (e.key === 'End') { e.preventDefault(); setPointer(to); }
     else if (e.key === 'Enter') { e.preventDefault(); openDay(at); }
   };
-  const label = `${defs[0].name}${defs.length > 1 ? ` with ${defs.slice(1).map((d) => d.name.toLowerCase()).join(', ')}` : ''}, ${short(from)} to ${short(to)}. Arrow keys move a day, Enter selects it.`;
+  // Where a reading's source changed (Sources), as Today's lines mark it: a thin dotted upright line between the last
+  // reading from the old source and the first from the new, in the lane of the measure it belongs to (15 Dec 2026).
+  const changes = defs.map((d) => M.sourceChanges(d.id).filter((x) => x > from && x <= to));
+  const changeWords = defs.map((d, i) => sourceChangedWords(defs.length > 1 ? d.word ?? d.name : undefined, changes[i], short)).filter(Boolean);
+  const label = `${defs[0].name}${defs.length > 1 ? ` with ${defs.slice(1).map((d) => d.name.toLowerCase()).join(', ')}` : ''}, ${short(from)} to ${short(to)}${changeWords.length ? `; ${changeWords.join('; ')}` : ''}. Arrow keys move a day, Enter selects it.`;
 
   return (
-    <svg ref={svg} class="lv-svg" data-readings={scales[0].pts.length} width={W} height={H} viewBox={`0 0 ${W} ${H}`} tabIndex={0} role="img" aria-label={label}
+    <svg ref={svg} class="lv-svg" data-readings={scales[0].pts.length} data-source-marks={changes.reduce((a, c) => a + c.length, 0)} width={W} height={H} viewBox={`0 0 ${W} ${H}`} tabIndex={0} role="img" aria-label={label}
       onPointerMove={onMove} onPointerDown={onDown} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={(e) => { if (e.pointerType !== 'touch') setPointer(null); }}
       onClick={(e) => { if ((e as unknown as PointerEvent).pointerType === 'touch') return; const r = svg.current!.getBoundingClientRect(); openDay(dayAt(((e.clientX - r.left) / r.width) * W)); }}
       onKeyDown={onKey} style="touch-action:pan-y;cursor:pointer">
@@ -573,6 +579,7 @@ function Chart({ defs, vals, M, from: from0, to: to0, stacked, width, phone, mar
             return <g><path d={`${upper}${lower}Z`} fill={COLORS[0]} fill-opacity="0.1" /></g>;
           })()}
           {ids.includes(0) && cmpPts.map((c) => <path key={c.c} d={path(0, c.pts, defs[0].style === 'dots' ? 10 : 8)} fill="none" stroke="var(--ink-3)" stroke-width="1.4" stroke-dasharray={c.c === 'prev' ? '5 3' : '1 3'} opacity="0.75" />)}
+          {ids.map((i) => changes[i].map((d) => <line key={`src${i}${d}`} class="lv-source" x1={xOf(d) - dayW / 2} x2={xOf(d) - dayW / 2} y1={top} y2={top + laneH} stroke={SOURCE_MARK.stroke} stroke-width={SOURCE_MARK.width} stroke-dasharray={SOURCE_MARK.dash}><title>{`${defs[i].word ?? defs[i].name}: ${SOURCE_CHANGED}, ${short(d)}`}</title></line>))}
           <g class="lv-data">{ids.map((i) => draw(defs[i], i))}</g>
           {/* the pointer */}
           {at >= from && at <= to && <line x1={xOf(at)} x2={xOf(at)} y1={top} y2={top + laneH} stroke="var(--ink-2)" stroke-width="1" />}

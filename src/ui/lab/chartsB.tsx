@@ -18,7 +18,8 @@ import { go } from '../router';
 import { useWidth } from '../useWidth';
 import { fitAxisLabels } from '../axisLabels';
 import { hrNumbers } from '../screens/Progress';
-import { ChartShell, Kv, Legend, Pill, Scope, type Series } from './Scope';
+import { ChartShell, Kv, Legend, Pill, Scope, type Rule, type Series } from './Scope';
+import { SOURCE_CHANGED, SOURCE_MARK, sourceChangedWords } from '../../engine/sourceMarks';
 import { C, HZC, KIND_C, KIND_NAME, ZC, type Kind } from './look';
 import { KIND_MINUTES, KIND_SHARE, dayKindName, sessionKind } from '../../engine/labMore';
 import { BIN_N, BIN_W, RUN_SMOOTH, hrAtPower, sumBins, sumPh } from '../../engine/rideDetail';
@@ -485,6 +486,11 @@ export const yearChart: LabChart = {
 
 // ---------- recovery ----------
 
+/** A change of source (Sources) as Today's lines mark it: a thin dotted upright line, between the two days (15 Dec 2026). */
+const sourceRules = (L: LabData, id: string, x: (d: string) => number): Rule[] => L.measures.sourceChanges(id).filter((d) => d > L.from && d <= L.to)
+  .map((d) => ({ x: x(d) - 0.5, color: SOURCE_MARK.stroke, dash: SOURCE_MARK.dash, cls: 'lv-source', title: `${L.measures.def(id)?.word ?? id}: ${SOURCE_CHANGED}, ${short(d)}` }));
+const sourceSaid = (L: LabData, id: string): string => { const w = sourceChangedWords(undefined, L.measures.sourceChanges(id).filter((d) => d > L.from && d <= L.to), short); return w ? `; ${w}` : ''; };
+
 const NIGHT: Array<{ id: 'hrv' | 'restingHr' | 'sleep'; lower?: boolean }> = [{ id: 'hrv' }, { id: 'restingHr', lower: true }, { id: 'sleep' }];
 const NIGHT_C = { hrv: C.cyan, restingHr: C.sprint, sleep: C.sleep };
 
@@ -518,7 +524,7 @@ function RecoveryPage({ L }: { L: LabData }) {
       </> : null}
       context={<>Recovery · your mornings over {periodWords(L)}, against your own normal</>}
       legend={<Legend items={[{ name: 'Each morning', color: C.cyan, kind: 'dot' }, { name: 'Outside your normal, the wrong way', color: C.watch, kind: 'dot' }, { name: '7-day average', color: C.cyan }, { name: 'Your normal range (the 28 mornings before)', color: C.cyan, kind: 'block' }, { name: 'Training stress', color: C.gold, kind: 'block' }]} />}
-      how={<>One lane for each overnight reading you have, with your training underneath. A point is a morning; the line is the average of the seven days to it; the shaded band is your own normal range, worked out from the 28 mornings before each day. A larger orange point is a morning outside that range in the direction that usually means strain. The gold bars at the foot are each day’s training stress, so cause sits under effect. Run a finger across to read a morning in every lane at once.</>}
+      how={<>One lane for each overnight reading you have, with your training underneath. A point is a morning; the line is the average of the seven days to it; the shaded band is your own normal range, worked out from the 28 mornings before each day. A larger orange point is a morning outside that range in the direction that usually means strain. The gold bars at the foot are each day’s training stress, so cause sits under effect. Run a finger across to read a morning in every lane at once.{have.some((n) => L.measures.sourceChanges(n.id).length) ? ' A thin dotted upright line in a lane marks the day its source changed, as on Today (Settings, Connections, Sources).' : ''}</>}
       plain={<>Points inside the shaded band are ordinary mornings for you. Heart-rate variability under the range, or resting heart rate over it, for two or three mornings running is the usual sign of fatigue, illness or poor sleep. The range needs seven mornings before it is drawn.</>}
       table={{ name: `Recovery ${L.from} to ${L.to}`, head: ['Date', ...have.map((n) => `${M.def(n.id)!.name}${M.def(n.id)!.unit ? ` (${M.def(n.id)!.unit})` : ''}`)], rows: snaps.map((k) => { const d = addDays(L.from, k); return [d, ...have.map((n) => { const v = M.values(n.id).get(d); return v == null ? '' : v.toFixed(M.def(n.id)!.digits); })]; }).reverse() }}
       question={{ id: 'ready', ask: 'Am I ready to train hard today?' }}
@@ -547,8 +553,8 @@ function RecoveryPage({ L }: { L: LabData }) {
             { name: def.name, kind: 'dots', pts: pts.map(([d, v]) => [x(d), v]), color: col, opacity: 0.75, colorAt: (v, xx) => (bad(addDays(L.from, xx), v) ? C.watch : col), sizeAt: (v, xx) => (bad(addDays(L.from, xx), v) ? 3.6 : 2.1) },
             { name: '7-day average', kind: 'line', pts: pts.map(([d], k) => [x(d), avg[k] ?? pts[k][1]]), color: col, width: 2.2, smooth: true, glow: true },
           ];
-        return <Scope key={n.id} title={`${def.name} · ${n.lower ? 'lower is usually better' : 'higher is usually better'}${lastP ? ` · ${fmtValue(def, lastP[1])}` : ''}`} label={`${def.name}, each morning, with your normal range`} height={180} x0={0} x1={dayN(L.from, L.to)} xTicks={ticks} series={series} yUnit={def.unit}
-          ribbons={[{ pts: band.map(([d, b]) => [x(d), b[0], b[1]] as [number, number, number]), color: col, opacity: 0.13 }]} yMin={n.id === 'sleep' ? 0 : undefined} rules={n.id === 'sleep' ? [{ y: 7, label: '7 hours', color: C.grey }] : []} snap={snaps} at={at} onAt={setAt} />;
+        return <Scope key={n.id} title={`${def.name} · ${n.lower ? 'lower is usually better' : 'higher is usually better'}${lastP ? ` · ${fmtValue(def, lastP[1])}` : ''}`} label={`${def.name}, each morning, with your normal range${sourceSaid(L, n.id)}`} height={180} x0={0} x1={dayN(L.from, L.to)} xTicks={ticks} series={series} yUnit={def.unit}
+          ribbons={[{ pts: band.map(([d, b]) => [x(d), b[0], b[1]] as [number, number, number]), color: col, opacity: 0.13 }]} yMin={n.id === 'sleep' ? 0 : undefined} rules={[...(n.id === 'sleep' ? [{ y: 7, label: '7 hours', color: C.grey }] : []), ...sourceRules(L, n.id, x)]} snap={snaps} at={at} onAt={setAt} />;
       })}
       <Scope title="Training stress each day · cause under effect" label="Training stress each day" height={120} x0={0} x1={dayN(L.from, L.to)} xTicks={ticks} yUnit="TSS" yMin={0}
         series={[{ name: 'Training stress', kind: 'bars', pts: [...stress].filter(([d]) => d >= L.from && d <= L.to).map(([d, v]) => [x(d), Math.round(v.tss)] as [number, number]), color: C.gold, barW: 0.72, opacity: 0.85 }]} snap={snaps} at={at} onAt={setAt} />
@@ -677,16 +683,16 @@ function WeightPage({ L }: { L: LabData }) {
         </div>}
       </>}
       legend={<Legend items={[{ name: 'Each weighing', color: C.grey, kind: 'dot' }, { name: '7-day average', color: C.purple }, ...(goal ? [{ name: 'Your goal', color: C.good, kind: 'block' as const }] : []), ...(wkg.length >= 2 ? [{ name: 'Power to weight', color: C.gold }] : []), ...(fat.length >= 2 ? [{ name: 'Body fat', color: C.cyan, kind: 'dot' as const }] : [])]} />}
-      how={<>In the weight plot each point is a weighing; the line is the average of the weighings in the seven days to it, which is the figure to follow.{goal ? ' The green band is your goal.' : ''}{wkg.length ? ' The first plot is your FTP divided by that average weight; a dotted line marks each day your FTP changed.' : ''}</>}
+      how={<>In the weight plot each point is a weighing; the line is the average of the weighings in the seven days to it, which is the figure to follow.{goal ? ' The green band is your goal.' : ''}{wkg.length ? ' The first plot is your FTP divided by that average weight; a dotted line marks each day your FTP changed.' : ''}{L.measures.sourceChanges('weight').length ? ' In the weight plot, a thin dotted upright line marks the day its source changed, as on Today (Settings, Connections, Sources).' : ''}</>}
       plain={<>Weight wanders by a kilo or more from one morning to the next with food, water and salt, so a single weighing means little. The line moving steadily one way over several weeks is a real change.</>}
       table={{ name: `Weight ${L.from} to ${L.to}`, head: ['Date', `Weight (${unit})`, `7-day average (${unit})`, ...(wkg.length ? ['Power to weight (W/kg)'] : []), ...(fat.length ? ['Body fat (%)'] : [])], rows: w.map(([dd, v]) => [dd, v.toFixed(1), M.values('weight7').get(dd)?.toFixed(1) ?? '', ...(wkg.length ? [M.values('wkg').get(dd)?.toFixed(2) ?? ''] : []), ...(fat.length ? [M.values('bodyFat').get(dd)?.toFixed(1) ?? ''] : [])]).reverse() }}
       question={{ id: goalKg ? 'goal' : 'health', ask: goalKg ? 'Am I on course for my goal?' : 'Is my health improving?' }}
     >
       {wkg.length >= 2 && <Scope title="Power to weight · FTP over your 7-day average weight" label="Power to weight over time" height={160} x0={0} x1={dayN(L.from, L.to)} xTicks={ticks} yUnit="W/kg" series={[{ name: 'Power to weight', kind: 'line', pts: wkg.map(([dd, v]) => [x(dd), v]), color: C.gold, width: 2.2, glow: true }]} rules={ftpMoves.map((m) => ({ x: x(m.date), label: `FTP ${m.ftp} W`, color: C.white, dash: '1 4' }))} snap={snaps} at={at} onAt={setAt} yFmt={(v) => v.toFixed(2)} />}
-      <Scope label="Weight: each weighing and the 7-day average" x0={0} x1={dayN(L.from, L.to)} xTicks={ticks} yUnit={unit} height={230}
+      <Scope label={`Weight: each weighing and the 7-day average${sourceSaid(L, 'weight')}`} rules={sourceRules(L, 'weight', x)} x0={0} x1={dayN(L.from, L.to)} xTicks={ticks} yUnit={unit} height={230}
         title="Weight" series={[{ name: 'Each weighing', kind: 'dots', pts: w.map(([dd, v]) => [x(dd), v]), color: C.grey, width: 2.2, opacity: 0.8 }, { name: '7-day average', kind: 'line', pts: w7.map(([dd, v]) => [x(dd), v]), color: C.purple, width: 2.6, smooth: true, glow: true, area: 0.12 }]}
         bands={goal ? [{ y0: goal - (unit === 'lb' ? 1 : 0.5), y1: goal + (unit === 'lb' ? 1 : 0.5), color: C.good, opacity: 0.2, label: `Goal · ${goal.toFixed(1)} ${unit}` }] : []} yMin={Math.min(...w.map((q) => q[1]), goal ?? Infinity) - 1} snap={snaps} at={at} onAt={setAt} />
-      {fat.length >= 2 && <Scope title="Body fat · as your scale sends it" label="Body fat over time" height={150} x0={0} x1={dayN(L.from, L.to)} xTicks={ticks} yUnit="%" series={[{ name: 'Body fat', kind: 'dots', pts: fat.map(([dd, v]) => [x(dd), v]), color: C.cyan, width: 2.4 }]} snap={snaps} at={at} onAt={setAt} />}
+      {fat.length >= 2 && <Scope title="Body fat · as your scale sends it" label={`Body fat over time${sourceSaid(L, 'bodyFat')}`} rules={sourceRules(L, 'bodyFat', x)} height={150} x0={0} x1={dayN(L.from, L.to)} xTicks={ticks} yUnit="%" series={[{ name: 'Body fat', kind: 'dots', pts: fat.map(([dd, v]) => [x(dd), v]), color: C.cyan, width: 2.4 }]} snap={snaps} at={at} onAt={setAt} />}
     </ChartShell>
   );
 }

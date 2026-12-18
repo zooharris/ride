@@ -47,6 +47,7 @@ import { Icon } from '../icons';
 import { ChangeSheet } from '../ChangeSheet';
 import { PictureStrip } from '../ExercisePictures';
 import { ActivityPicture, RouteThumb, EffortThumb, useThumb } from '../Thumbs';
+import { SOURCE_CHANGED } from '../../engine/sourceMarks';
 import { PlanPicture } from './Calendar';
 import type { Profile, Ride } from '../../engine/types';
 import { GLOSSARY, READINESS_HELP } from '../glossary';
@@ -556,7 +557,7 @@ function ReadinessRows({ data, date, series, drivers }: { data: AppData; date: s
         return (
           <a class="rd-row" key={r.name} title={drv?.note ? `${r.help} Today: ${drv.note}.` : r.help} href={RD_LINK[r.name]} aria-label={`${r.name} over time`}>
             <span class="rd-name">{r.name}</span>
-            <span class="rd-spark"><Sparkline values={vals} width={56} color={r.name === 'Form' ? 'var(--ink-3)' : 'var(--aqua)'} label={`${r.name}, last two weeks${marksOf(r.name)?.length ? '; its source changed' : ''}`} marks={marksOf(r.name)} /></span>
+            <span class="rd-spark"><Sparkline values={vals} width={56} color={r.name === 'Form' ? 'var(--ink-3)' : 'var(--aqua)'} label={`${r.name}, last two weeks${marksOf(r.name)?.length ? `; ${SOURCE_CHANGED}` : ''}`} marks={marksOf(r.name)} /></span>
             <span class="rd-val num">{todayV != null ? r.fmt(todayV) : '–'}{todayV != null && r.unit ? <span class="rd-unit">{r.unit}</span> : null}</span>
             <span class="rd-delta small" style={`color:${color}`}>{shown}<span class="rd-go" aria-hidden="true"> ›</span></span>
           </a>

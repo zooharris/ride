@@ -150,3 +150,137 @@ test('where a folder cannot be held, the app says why and offers none', async ({
   await expect(ways).toContainText('This browser cannot keep hold of a folder');
   await expect(ways.getByRole('button', { name: 'Choose the folder…' })).toHaveCount(0);
 });
+
+/**
+ * The iPhone and iPad app (18 Dec 2026): a folder newly chosen is held apart until the rider goes on with it, as on the
+ * Mac. The app's own side is stood in for here as the Swift side keeps it (ios/App/App/SceneDelegate.swift): one
+ * bookmark per hold ('main', 'next', 'probe'), kept on the device across a fresh start, and 'adopt' moving the 'next'
+ * one to 'main'. Two folders are stood in, in iCloud Drive and in Dropbox; which one Apple's Files window gives, whether
+ * one cannot be written to, and whether the share sheet saves the backup are set by the journey.
+ */
+async function asIPhoneApp(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const ls = localStorage;
+    const places: Record<string, { label: string; service: string }> = { icloud: { label: 'Antogo', service: 'iCloud Drive' }, dropbox: { label: 'Antogo Rides', service: 'Dropbox' } };
+    const top = async (place: string) => (await (await navigator.storage.getDirectory()).getDirectoryHandle('ios-standin', { create: true })).getDirectoryHandle(place, { create: true });
+    const mark = (slot?: string) => `standin-bookmark-${slot === 'next' || slot === 'probe' ? slot : 'main'}`;
+    const fail = (kind: string, message: string) => ({ ok: false, kind, message });
+    const dirOf = async (place: string, segs: string[], create: boolean) => { let d = await top(place); for (const s of segs) { try { d = await d.getDirectoryHandle(s, { create }); } catch { return null; } } return d; };
+    const split = (p: string) => { const segs = p.split('/').filter(Boolean); const name = segs.pop()!; return { segs, name }; };
+    const log = (what: string) => { const l = JSON.parse(ls.getItem('standin-log') ?? '[]'); l.push(what); ls.setItem('standin-log', JSON.stringify(l)); };
+    (window as unknown as { antogoApp: unknown }).antogoApp = {
+      kind: 'ios',
+      shareFiles: async () => ls.getItem('standin-share') !== 'no',
+      keyCan: async () => true, keyRead: async () => null, keySave: async (key: string) => ({ key, savedAt: new Date().toISOString() }), keyForget: async () => true,
+      folder: async (what: string, a?: unknown, b?: unknown, slot?: string) => {
+        if (what === 'choose') { const p = ls.getItem('standin-pick'); if (!p) return { ok: true, value: null }; ls.setItem(mark(slot), p); log(`choose:${slot ?? 'main'}`); return { ok: true, value: places[p] }; }
+        if (what === 'held') { const p = ls.getItem(mark(slot)); return { ok: true, value: p ? places[p] : null }; }
+        if (what === 'forget') { ls.removeItem(mark(slot)); log(`forget:${slot ?? 'main'}`); return { ok: true, value: true }; }
+        if (what === 'adopt') { const p = ls.getItem(mark('next')); if (!p) return fail('unreachable', 'No folder is waiting to be used.'); ls.setItem(mark('main'), p); ls.removeItem(mark('next')); log('adopt'); return { ok: true, value: places[p] }; }
+        const place = ls.getItem(mark(slot));
+        if (!place) return fail('unreachable', 'No folder is chosen on this device.');
+        if (what === 'list') {
+          const d = await dirOf(place, String(a ?? '').split('/').filter(Boolean), false);
+          const out: unknown[] = [];
+          if (d) for await (const [name, h] of (d as unknown as { entries(): AsyncIterable<[string, FileSystemHandle]> }).entries()) {
+            if (h.kind === 'directory') { out.push({ name, dir: true }); continue; }
+            const f = await (h as FileSystemFileHandle).getFile(); out.push({ name, size: f.size, modified: f.lastModified });
+          }
+          return { ok: true, value: out };
+        }
+        const { segs, name } = split(String(a));
+        if (what === 'read' || what === 'readBytes') {
+          const d = await dirOf(place, segs, false);
+          const f = d ? await d.getFileHandle(name).then((h) => h.getFile()).catch(() => null) : null;
+          if (!f) return { ok: true, value: null };
+          return { ok: true, value: what === 'read' ? await f.text() : new Uint8Array(await f.arrayBuffer()) };
+        }
+        if (ls.getItem('standin-readonly') === place) return fail('unwritable', 'The folder cannot be written to: you do not have permission.');
+        const d = await dirOf(place, segs, true);
+        const w = await (await d!.getFileHandle(name, { create: true })).createWritable(); await w.write(b as string); await w.close();
+        log(`write:${place}`);
+        return { ok: true, value: true };
+      },
+    };
+  });
+}
+const standIn = (page: Page) => page.evaluate(async () => {
+  const listAll = async (place: string) => {
+    const out: string[] = [];
+    const root = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('ios-standin', { create: true })).getDirectoryHandle(place, { create: true });
+    const walk = async (d: FileSystemDirectoryHandle, pre: string) => { for await (const [name, h] of (d as unknown as { entries(): AsyncIterable<[string, FileSystemHandle]> }).entries()) { if (h.kind === 'directory') await walk(h as FileSystemDirectoryHandle, `${pre}${name}/`); else out.push(`${pre}${name}`); } };
+    await walk(root, '');
+    return out.sort();
+  };
+  return { main: localStorage.getItem('standin-bookmark-main'), next: localStorage.getItem('standin-bookmark-next'), icloud: await listAll('icloud'), dropbox: await listAll('dropbox'), log: JSON.parse(localStorage.getItem('standin-log') ?? '[]') as string[] };
+});
+const standInSet = (page: Page, key: string, value: string | null) => page.evaluate(([k, v]) => { if (v === null) localStorage.removeItem(k!); else localStorage.setItem(k!, v); }, [key, value]);
+
+test('on iPhone and iPad, a folder that fails its check leaves a device in step on the folder it had, and nothing reaches the new one', async ({ page }) => {
+  await asIPhoneApp(page);
+  const s = await setUp(page, 'power');
+  await standInSet(page, 'standin-pick', 'icloud');
+  const ways = await section(page);
+  await ways.getByRole('radio', { name: 'Through a folder' }).click();
+  await ways.getByRole('button', { name: 'Choose the folder…' }).click();
+  await expect(ways).toContainText('In step through Antogo.', { timeout: 30_000 });
+  // The folder chosen was held apart, checked through its own hold, then taken up.
+  let now = await standIn(page);
+  expect(now.main).toBe('icloud');
+  expect(now.next).toBeNull();
+  expect(now.log.slice(0, 2)).toEqual(['choose:next', 'write:icloud']);
+  expect(now.log).toContain('adopt');
+  // A different folder, in Dropbox, that cannot be written to: its check fails.
+  await standInSet(page, 'standin-pick', 'dropbox');
+  await standInSet(page, 'standin-readonly', 'dropbox');
+  await standInSet(page, 'standin-log', '[]');
+  await ways.getByRole('button', { name: 'Choose a different folder…' }).click();
+  await expect(ways).toContainText(/That folder did not pass its check, so it was not used\. This (iPhone|iPad) is still kept in step through Antogo\. What failed is listed below\./);
+  await expect(ways).not.toContainText('no longer holds a folder');
+  await expect(ways).toContainText('In step through Antogo.');
+  now = await standIn(page);
+  expect(now.main).toBe('icloud');
+  expect(now.next).toBeNull();
+  expect(now.log).not.toContain('forget:main');
+  expect(now.log).not.toContain('adopt');
+  expect(now.dropbox).toEqual([]);
+  // Still in step: a round writes to the folder it had, and nothing to Dropbox.
+  await standInSet(page, 'standin-readonly', null);
+  await page.waitForTimeout(5_000);   // longer than the round a few seconds after a change
+  await ways.getByRole('button', { name: 'Sync now' }).click();
+  await expect(ways).not.toContainText('No folder is held on this device');
+  await expect(ways).toContainText('Last combined');
+  now = await standIn(page);
+  expect(now.icloud.some((f) => f.startsWith('devices/'))).toBe(true);
+  expect(now.dropbox).toEqual([]);
+  // Opened again, it is still the same folder.
+  await page.reload();
+  await expect(await section(page)).toContainText('In step through Antogo.', { timeout: 30_000 });
+  // And a folder that passes its check is taken up.
+  await (await section(page)).getByRole('button', { name: 'Choose a different folder…' }).click();
+  await expect(await section(page)).toContainText(/In step through Antogo Rides\./, { timeout: 30_000 });
+  now = await standIn(page);
+  expect(now.main).toBe('dropbox');
+  expect(now.next).toBeNull();
+  expect(s.problems).toEqual([]);
+});
+
+test('on iPhone and iPad, a folder chosen when no backup is saved is let go, and nothing is switched on', async ({ page }) => {
+  await asIPhoneApp(page);
+  const s = await setUp(page, 'power');
+  await standInSet(page, 'standin-pick', 'icloud');
+  await standInSet(page, 'standin-share', 'no');
+  const ways = await section(page);
+  await ways.getByRole('radio', { name: 'Through a folder' }).click();
+  await ways.getByRole('button', { name: 'Choose the folder…' }).click();
+  await expect(ways).toContainText(/A backup of this (iPhone|iPad) is saved before a folder is first used, and it was not saved\. Nothing was switched on\./);
+  const now = await standIn(page);
+  expect(now.main).toBeNull();
+  expect(now.next).toBeNull();
+  // Only the folder check's own small file was written there.
+  expect(now.icloud.every((f) => f.startsWith('checks/'))).toBe(true);
+  await page.waitForTimeout(5_000);
+  expect((await standIn(page)).icloud.every((f) => f.startsWith('checks/'))).toBe(true);
+  await expect(ways.getByRole('button', { name: 'Choose the folder…' })).toBeVisible();
+  expect(s.problems).toEqual([]);
+});

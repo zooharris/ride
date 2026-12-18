@@ -7,6 +7,7 @@ import { CheckSetup, GetHelp } from './guides';
 import { Facts, Note, Step, Steps } from './parts';
 import { Shot, type ShotName } from './Shot';
 import { NewsList, WHATS_NEW } from './whatsNew';
+import { INTERVALS_IS, INTERVALS_STANDING } from '../intervalsWords';
 
 /**
  * Help's articles (26 Nov 2026). Help is a set of short pages, one task or one screen each, grouped into a few
@@ -158,7 +159,7 @@ export const ARTICLES: Article[] = [
         ]} />
         <p>A ride that arrives by two routes is kept once, using the fuller copy. <b>Sources</b> lists each kind of reading: pick its source, or leave it on Automatic, which prefers the copy straight from the maker.</p>
         <h3>Send your training out</h3>
-        <p>Workouts and routes go straight to {BIKE_COMPUTER_NAME}. To a bike computer or watch: as a .fit or .zwo file. Antogo can also send a workout to your Intervals.icu account. Intervals.icu is an independent service with its own connections to a number of platforms; you may be able to set it to pass the workout on to one you have connected there. See Intervals.icu's own documentation for how. Sessions you ride in the player can be saved to Apple Health: a switch, off until you turn it on.</p>
+        <p>Workouts and routes go straight to {BIKE_COMPUTER_NAME}. To a bike computer or watch: as a .fit or .zwo file. Antogo can also send a workout to your Intervals.icu account. Intervals.icu is {INTERVALS_STANDING}, with its own connections to a number of platforms; you may be able to set it to pass the workout on to one you have connected there. See Intervals.icu's own documentation for how. Sessions you ride in the player can be saved to Apple Health: a switch, off until you turn it on.</p>
         <h3>Keep your devices in step</h3>
         <p>Choose one folder in cloud storage you already have, the same on each device: see <A to="devices">Use more than one device</A>.</p>
         <h3>Your coach</h3>
@@ -171,7 +172,7 @@ export const ARTICLES: Article[] = [
     related: ['connections', 'sending', 'fix-intervals'],
     body: () => (
       <>
-        <p class="h-lead">Intervals.icu is one of the platforms you can connect, and a free service many riders already use. {APP_SHORT_NAME} works without it. Connected, it adds two things.</p>
+        <p class="h-lead">Intervals.icu is one of the platforms you can connect, and a free service many riders already use. {INTERVALS_IS} {APP_SHORT_NAME} works without it. Connected, it adds two things.</p>
         <Facts items={[
           { title: 'Your history', text: 'Past rides and wellness, from the makers you have connected there.' },
           { title: 'Your devices', text: 'Sessions sent to your bike computer or watch, and recordings brought back.' },

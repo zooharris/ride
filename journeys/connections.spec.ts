@@ -51,10 +51,18 @@ test('the hub: from Settings, every section in order, each row explained in plac
   await looksRight(s, info, 'Connections, Apple Health explained');
   await page.getByRole('button', { name: 'What is Apple Health?' }).click();
   await expect(page.getByRole('note').filter({ hasText: 'The Health app on your iPhone collects' })).toHaveCount(0);
+  // Intervals.icu, in the same words wherever it is described (15 Dec 2026, Todd): "not affiliated with Antogo".
+  await page.getByRole('button', { name: 'What is Intervals.icu?' }).click();
+  await expect(page.getByRole('note').filter({ hasText: 'It is an independent service, not affiliated with Antogo.' })).toBeVisible();
+  await looksRight(s, info, 'Connections, Intervals.icu explained');
+  await page.getByRole('button', { name: 'What is Intervals.icu?' }).click();
+  await expect(main).not.toContainText('not part of Antogo');
   // Each row's page, and back to the hub as it was.
   for (const [row, heading] of [['Apple Health', 'Apple Health'], ['Intervals.icu', 'Intervals.icu'], ['Bike computer or watch', 'Bike computer or watch'], ['A shared folder', 'Keep your devices in step'], ['An AI coach', 'Your coach']] as const) {
     await page.locator('.cx-row-name a', { hasText: row }).click();
     await expect(page.getByRole('heading', { name: heading, level: 1 })).toBeVisible();
+    if (heading === 'Intervals.icu') await expect(main).toContainText('Intervals.icu is an independent service, not affiliated with Antogo;');
+    if (heading === 'Bike computer or watch') await expect(main).toContainText('Intervals.icu is an independent service, not affiliated with Antogo.');
     await looksRight(s, info, `Connections, ${heading}`);
     await page.locator('.ph-back').click();
     await expect(page.getByRole('heading', { name: 'Connections', level: 1 })).toBeVisible();

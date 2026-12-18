@@ -3,6 +3,7 @@ import { PageHead } from '../PageHead';
 import { Card, Crumbs, HUB, Step, Ticks } from './parts';
 import { useHubState } from './state';
 import { WhereWorkoutsGo } from './IntervalsPage';
+import { INTERVALS_IS } from '../intervalsWords';
 
 /**
  * Settings › Connections › Bike computer or watch (11 Dec 2026): how Antogo's workouts reach the rider's own devices
@@ -27,7 +28,7 @@ export function DevicesPage() {
       </section>
       {s?.cockpit && <Card title={BIKE_COMPUTER_NAME}><p><b>Connected through your folder.</b> Use Send to {BIKE_COMPUTER_NAME} on a workout: it arrives there directly, no file needed.</p></Card>}
       {s?.intervals ? <WhereWorkoutsGo /> : (
-        <Card title="Through your Intervals.icu account"><p>Intervals.icu has its own connections to a number of platforms. If you send a workout to your Intervals.icu account, you may be able to set Intervals.icu to pass it on to a platform you have connected there. See Intervals.icu's own documentation for how. <a href={`${HUB}/intervals`}>Connect Intervals.icu</a></p></Card>
+        <Card title="Through your Intervals.icu account"><p>{INTERVALS_IS} It has its own connections to a number of platforms. If you send a workout to your Intervals.icu account, you may be able to set Intervals.icu to pass it on to a platform you have connected there. See Intervals.icu's own documentation for how. <a href={`${HUB}/intervals`}>Connect Intervals.icu</a></p></Card>
       )}
     </div>
   );

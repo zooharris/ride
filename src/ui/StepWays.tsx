@@ -65,15 +65,14 @@ export function StepWays({ connected, credentials, onChanged, children }: { conn
   /** The rider has seen that an iPhone or iPad cannot join this folder, and goes on. */
   const goOn = () => done(async () => { const store = pending; setPending(null); if (store) await takeUp(store); });
   /**
-   * A folder chosen and not used: let go of it (15 Dec 2026). A device already in step keeps the folder it had and stays
-   * in step through it; the words say which. Where the folder chosen had already replaced it (the iPhone and iPad app),
-   * the device holds none, and the words say so.
+   * A folder chosen and not used: let go of it (15 Dec 2026; on iPhone and iPad too from 18 Dec 2026). A device already
+   * in step keeps the folder it had and stays in step through it; the words say which.
    */
   const letGo = async (store: FolderStore): Promise<string> => {
-    const kept = await notTakenUp(store);
+    await notTakenUp(store);
     if ((await deviceVia()) !== 'folder') return 'Nothing was switched on.';
-    if (kept) { const held = await heldFolder(); return `${Device} is still kept in step through ${held ? await held.label() : 'the folder it had'}.`; }
-    return `${Device} no longer holds a folder: choose the one your other devices use.`;
+    const held = await heldFolder();
+    return `${Device} is still kept in step through ${held ? await held.label() : 'the folder it had'}.`;
   };
   /** Not this folder: let go of it, and choose again (or not). */
   const notThis = (again: boolean) => done(async () => {

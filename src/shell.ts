@@ -59,7 +59,7 @@ interface AppSide {
    */
   folder?(what: 'choose' | 'held', a?: undefined, b?: undefined, slot?: FolderSlot): Promise<FolderReply<HeldFolder | null>>;
   folder?(what: 'forget', a?: undefined, b?: undefined, slot?: FolderSlot): Promise<FolderReply<boolean>>;
-  /** The Mac app only (15 Dec 2026): the folder held in the 'next' slot becomes the folder in use. */
+  /** The folder held in the 'next' slot becomes the folder in use: the Mac app (15 Dec 2026), the iPhone and iPad app (18 Dec 2026). */
   folder?(what: 'adopt'): Promise<FolderReply<HeldFolder>>;
   folder?(what: 'list', dir: string, b?: undefined, slot?: FolderSlot): Promise<FolderReply<Array<{ name: string; size?: number; modified?: number; cloudOnly?: boolean; dir?: boolean }>>>;
   folder?(what: 'read', path: string, b?: undefined, slot?: FolderSlot): Promise<FolderReply<string | null>>;
@@ -77,8 +77,8 @@ const SERVICES: readonly string[] = ['iCloud Drive', 'Dropbox', 'OneDrive', 'Goo
 /** The service a side named, in the one shape the pages use. */
 export const serviceOf = (said: unknown, unnamed: 'none' | 'unknown'): HeldFolder['service'] => (typeof said !== 'string' ? undefined : SERVICES.includes(said) ? said as StorageService : unnamed);
 /**
- * Which hold: the folder the rider keeps in step through; one newly chosen for that and not yet taken up (the Mac app
- * only, 15 Dec 2026); or another being tried by the folder check only.
+ * Which hold: the folder the rider keeps in step through; one newly chosen for that and not yet taken up (the Mac app,
+ * 15 Dec 2026; the iPhone and iPad app, 18 Dec 2026); or another being tried by the folder check only.
  */
 export type FolderSlot = 'main' | 'next' | 'probe';
 /** What the app's own side answers about the folder: the value, or the kind of fault and its words. */
@@ -108,6 +108,8 @@ interface NativePlugin extends NativeBluetooth {
   /** What the device is, as the system says (10 Dec 2026): "iPhone", "iPad", or "Mac" for the iPad app on a Mac. */
   deviceIs?(): Promise<{ kind?: string }>;
   folderForget(o: { slot?: string }): Promise<void>;
+  /** The folder held in the 'next' slot becomes the folder in use (18 Dec 2026). Absent from the app's side before then. */
+  folderAdopt?(): Promise<{ held: boolean; label?: string; service?: string }>;
   folderList(o: { dir: string; slot?: string }): Promise<{ entries: Array<{ name: string; size?: number; modified?: number; cloudOnly?: boolean; dir?: boolean }> }>;
   folderRead(o: { path: string; slot?: string }): Promise<{ found: boolean; text?: string }>;
   folderWrite(o: { path: string; text: string; slot?: string }): Promise<void>;
@@ -129,6 +131,8 @@ const b64 = (bytes: Uint8Array): string => {
 };
 const unb64 = (s: string): Uint8Array => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
+/** What an iPhone or iPad app's own side from before a call says (18 Dec 2026): pages and side ship together, so only in a mismatched build. */
+const OLD_SIDE = 'This copy of the app cannot switch to a new folder. Update it, then choose the folder again.';
 let iosSide: AppSide | null | undefined;
 /** What the iPhone and iPad app's own side says the device is, once it has answered (10 Dec 2026). */
 let iosDevice: 'iPhone' | 'iPad' | 'Mac' | undefined;
@@ -182,6 +186,10 @@ function iOS(): AppSide | null {
         if (what === 'choose') { const r = await plugin.folderChoose(at); return { ok: true, value: r.chosen ? iosHeld(r.label, r.service) : null }; }
         if (what === 'held') { const r = await plugin.folderHeld(at); return { ok: true, value: r.held ? iosHeld(r.label, r.service) : null }; }
         if (what === 'forget') { await plugin.folderForget(at); return { ok: true, value: true }; }
+        if (what === 'adopt') {
+          if (typeof plugin.folderAdopt !== 'function') return { ok: false, kind: 'unreachable', message: OLD_SIDE };
+          const r = await plugin.folderAdopt(); return { ok: true, value: iosHeld(r.label, r.service) };
+        }
         if (what === 'list') return { ok: true, value: (await plugin.folderList({ dir: (a as string) ?? '', ...at })).entries };
         if (what === 'read') { const r = await plugin.folderRead({ path: (a as string) ?? '', ...at }); return { ok: true, value: r.found ? r.text ?? '' : null }; }
         if (what === 'readBytes') { const r = await plugin.folderReadBytes({ path: (a as string) ?? '', ...at }); return { ok: true, value: r.found ? unb64(r.text ?? '') : null }; }
@@ -190,6 +198,7 @@ function iOS(): AppSide | null {
         return { ok: true, value: true };
       } catch (e) {
         const err = e as { code?: string; message?: string };
+        if (err.code === 'UNIMPLEMENTED') return { ok: false, kind: 'unreachable', message: OLD_SIDE };
         return { ok: false, kind: err.code ?? 'unreachable', message: err.message ?? 'The folder could not be reached.' };
       }
     }) as AppSide['folder'],

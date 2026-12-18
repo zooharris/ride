@@ -163,24 +163,22 @@ const dropHandle = async () => { const k = testKeeper(); if (k) return k.drop();
 // ---- choosing, holding, letting go ---------------------------------------------------------------------------------
 
 /**
- * A folder newly chosen, held apart from the one in use until it is taken up (15 Dec 2026): in the Mac app, by the app's
- * own side ('next'); in a browser, by this page. The iPhone and iPad app's own side has no such hold yet: there the
- * folder chosen is held at once, as before.
+ * A folder newly chosen, held apart from the one in use until it is taken up: in the Mac app (15 Dec 2026) and the
+ * iPhone and iPad app (18 Dec 2026), by the app's own side ('next'); in a browser, by this page.
  */
 const chosen = new WeakMap<FolderStore, { way: 'app' } | { way: 'browser'; handle: DirHandle }>();
 
 /**
- * Ask the rider to choose the folder, in the system's own window. Null when they close it without choosing. On the Mac
- * and in a browser the folder in use is left as it is until `takeUpFolder`; `notTakenUp` lets the new one go.
+ * Ask the rider to choose the folder, in the system's own window. Null when they close it without choosing. The folder
+ * in use is left as it is until `takeUpFolder`; `notTakenUp` lets the new one go. Nothing reads or writes the new
+ * folder meanwhile but what is done through the store returned (the folder check, once the rider goes on).
  */
 export async function chooseFolder(): Promise<FolderStore | null> {
   const way = folderWay();
   if (way === 'app') {
-    const apart = appKind() === 'mac';
-    const r = await appFolder()!('choose', undefined, undefined, apart ? 'next' : 'main');
+    const r = await appFolder()!('choose', undefined, undefined, 'next');
     if (!r.ok) throw fault(r.kind, r.message);
     if (!r.value) return null;
-    if (!apart) { await setSetting(HOLD, { way: 'app', label: r.value.label, ...(r.value.service ? { service: r.value.service } : {}) }); return appStore(r.value); }
     const store = appStore(r.value, 'next');
     chosen.set(store, { way: 'app' });
     return store;
@@ -199,7 +197,7 @@ export async function chooseFolder(): Promise<FolderStore | null> {
 /** The folder newly chosen becomes the one this device holds. Returns the store to use from now on. */
 export async function takeUpFolder(store: FolderStore): Promise<FolderStore> {
   const c = chosen.get(store);
-  if (!c) return store;                                            // already held (the iPhone and iPad app)
+  if (!c) return store;                                            // already held
   chosen.delete(store);
   if (c.way === 'app') {
     const r = await appFolder()!('adopt');
@@ -214,15 +212,13 @@ export async function takeUpFolder(store: FolderStore): Promise<FolderStore> {
 
 /**
  * A folder newly chosen and not taken up (the rider said "Not now", or it failed its check, or no backup was saved): let
- * it go. The folder in use, if any, is left as it was. True when the device still holds the folder it had; false where
- * the folder chosen had already replaced it (the iPhone and iPad app), which is then let go as well.
+ * it go. The folder in use, if any, is left as it was, on every kind of device.
  */
-export async function notTakenUp(store: FolderStore): Promise<boolean> {
+export async function notTakenUp(store: FolderStore): Promise<void> {
   const c = chosen.get(store);
-  if (!c) { await forgetFolder(); return false; }
+  if (!c) return;                                                  // not one waiting: nothing to let go
   chosen.delete(store);
   if (c.way === 'app') await appFolder()?.('forget', undefined, undefined, 'next').catch(() => undefined);
-  return true;
 }
 
 /**

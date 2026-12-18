@@ -21,7 +21,7 @@ let pick: string | null = null;
 let data: string, home: string;
 const kept = (name: string) => { try { return JSON.parse(fs.readFileSync(join(data, name), 'utf8')).root as string; } catch { return null; } };
 
-function macSide(kind: 'mac' | 'ios') {
+function macSide(kind: 'mac') {
   const make = (file: string) => createFolder({ fs, keptFile: join(data, file), choose: async () => pick, download: () => {} });
   const folders = { main: make('devices-folder'), next: make('devices-folder-next'), probe: make('devices-folder-check') };
   const slot = (s?: string) => (s === 'probe' ? folders.probe : s === 'next' ? folders.next : folders.main);
@@ -30,9 +30,7 @@ function macSide(kind: 'mac' | 'ios') {
     kind,
     folder: (what: string, a?: unknown, b?: unknown, s?: string) => guarded(() => {
       if (what === 'adopt') return (folders.main.adopt as (f: unknown) => unknown)(folders.next);
-      // The iPhone and iPad app's own side knows only the folder in use and the one being checked.
-      const at = kind === 'ios' && s === 'next' ? 'main' : s;
-      return (slot(at)[what] as (...x: unknown[]) => unknown)(a, b);
+      return (slot(s)[what] as (...x: unknown[]) => unknown)(a, b);
     }),
   };
 }
@@ -73,7 +71,7 @@ describe('a folder newly chosen on the Mac', () => {
     // While the rider decides, the folder in use is still the one held: a round in the background writes nowhere new.
     expect(kept('devices-folder')).toBe(dropbox());
     expect(await (await heldFolder())!.label()).toBe('Antogo, in Dropbox');
-    expect(await notTakenUp(other!)).toBe(true);
+    await notTakenUp(other!);
     expect(kept('devices-folder')).toBe(dropbox());
     expect(kept('devices-folder-next')).toBeNull();
     const held = await heldFolder();
@@ -92,14 +90,4 @@ describe('a folder newly chosen on the Mac', () => {
   });
 });
 
-describe('the iPhone and iPad app, whose own side has no such hold yet', () => {
-  beforeEach(() => { (globalThis as { window?: unknown }).window = { antogoApp: macSide('ios') }; });
-  it('holds the folder chosen at once, as before; not taken up, it is let go and the device says it holds none', async () => {
-    pick = dropbox();
-    const store = await chooseFolder();
-    expect(kept('devices-folder')).toBe(dropbox());
-    expect(await notTakenUp(store!)).toBe(false);
-    expect(kept('devices-folder')).toBeNull();
-    expect(await heldFolder()).toBeNull();
-  });
-});
+// The iPhone and iPad app, which holds a newly chosen folder apart the same way from 18 Dec 2026: holdApartIos.test.ts.

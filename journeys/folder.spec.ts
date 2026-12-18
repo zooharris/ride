@@ -162,11 +162,33 @@ async function asIPhoneApp(page: Page): Promise<void> {
   await page.addInitScript(() => {
     const ls = localStorage;
     const places: Record<string, { label: string; service: string }> = { icloud: { label: 'Antogo', service: 'iCloud Drive' }, dropbox: { label: 'Antogo Rides', service: 'Dropbox' } };
-    const top = async (place: string) => (await (await navigator.storage.getDirectory()).getDirectoryHandle('ios-standin', { create: true })).getDirectoryHandle(place, { create: true });
+    // The two folders' files are kept in the page's own database, one entry per file under "place/path" (18 Dec 2026).
+    // Not in the browser's private folder: in Playwright's Apple engine a file there cannot be written (createWritable
+    // fails with "unknown transient reason"), so the stand-in could not write and the journey never reached what it tests.
+    // The page's database works in every engine the journeys run in; the app itself keeps everything there.
+    type Entry = { data: string | Uint8Array; modified: number };
+    const open = () => new Promise<IDBDatabase>((ok, no) => { const r = indexedDB.open('antogo-ios-standin', 1); r.onupgradeneeded = () => { r.result.createObjectStore('files'); }; r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+    const store = async <T>(mode: IDBTransactionMode, ask: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> => {
+      const db = await open();
+      return new Promise<T>((ok, no) => { const t = db.transaction('files', mode); const r = ask(t.objectStore('files')); t.oncomplete = () => { db.close(); ok(r.result); }; t.onerror = t.onabort = () => { db.close(); no(t.error); }; });
+    };
+    const all = async (place: string) => {
+      const db = await open();
+      const got = await new Promise<Array<{ path: string; entry: Entry }>>((ok, no) => {
+        const out: Array<{ path: string; entry: Entry }> = [];
+        const t = db.transaction('files', 'readonly');
+        const c = t.objectStore('files').openCursor();
+        c.onsuccess = () => { const at = c.result; if (!at) return; out.push({ path: String(at.key), entry: at.value as Entry }); at.continue(); };
+        t.oncomplete = () => { db.close(); ok(out); };
+        t.onerror = t.onabort = () => { db.close(); no(t.error); };
+      });
+      return got.filter((x) => x.path.startsWith(`${place}/`)).map((x) => ({ path: x.path.slice(place.length + 1), entry: x.entry }));
+    };
+    const sizeOf = (d: string | Uint8Array) => (typeof d === 'string' ? new TextEncoder().encode(d).length : d.length);
+    (window as unknown as { __antogoStandin: unknown }).__antogoStandin = { files: async (place: string) => (await all(place)).map((x) => x.path).sort() };
     const mark = (slot?: string) => `standin-bookmark-${slot === 'next' || slot === 'probe' ? slot : 'main'}`;
     const fail = (kind: string, message: string) => ({ ok: false, kind, message });
-    const dirOf = async (place: string, segs: string[], create: boolean) => { let d = await top(place); for (const s of segs) { try { d = await d.getDirectoryHandle(s, { create }); } catch { return null; } } return d; };
-    const split = (p: string) => { const segs = p.split('/').filter(Boolean); const name = segs.pop()!; return { segs, name }; };
+    const clean = (p: string) => String(p ?? '').split('/').filter(Boolean).join('/');
     const log = (what: string) => { const l = JSON.parse(ls.getItem('standin-log') ?? '[]'); l.push(what); ls.setItem('standin-log', JSON.stringify(l)); };
     (window as unknown as { antogoApp: unknown }).antogoApp = {
       kind: 'ios',
@@ -179,25 +201,29 @@ async function asIPhoneApp(page: Page): Promise<void> {
         if (what === 'adopt') { const p = ls.getItem(mark('next')); if (!p) return fail('unreachable', 'No folder is waiting to be used.'); ls.setItem(mark('main'), p); ls.removeItem(mark('next')); log('adopt'); return { ok: true, value: places[p] }; }
         const place = ls.getItem(mark(slot));
         if (!place) return fail('unreachable', 'No folder is chosen on this device.');
+        const path = clean(String(a ?? ''));
         if (what === 'list') {
-          const d = await dirOf(place, String(a ?? '').split('/').filter(Boolean), false);
-          const out: unknown[] = [];
-          if (d) for await (const [name, h] of (d as unknown as { entries(): AsyncIterable<[string, FileSystemHandle]> }).entries()) {
-            if (h.kind === 'directory') { out.push({ name, dir: true }); continue; }
-            const f = await (h as FileSystemFileHandle).getFile(); out.push({ name, size: f.size, modified: f.lastModified });
+          const pre = path ? `${path}/` : '';
+          const out: Array<{ name: string; dir?: boolean; size?: number; modified?: number }> = [];
+          const dirs = new Set<string>();
+          for (const { path: p, entry } of await all(place)) {
+            if (!p.startsWith(pre)) continue;
+            const rest = p.slice(pre.length);
+            const cut = rest.indexOf('/');
+            if (cut >= 0) { const name = rest.slice(0, cut); if (!dirs.has(name)) { dirs.add(name); out.push({ name, dir: true }); } continue; }
+            out.push({ name: rest, size: sizeOf(entry.data), modified: entry.modified });
           }
           return { ok: true, value: out };
         }
-        const { segs, name } = split(String(a));
         if (what === 'read' || what === 'readBytes') {
-          const d = await dirOf(place, segs, false);
-          const f = d ? await d.getFileHandle(name).then((h) => h.getFile()).catch(() => null) : null;
-          if (!f) return { ok: true, value: null };
-          return { ok: true, value: what === 'read' ? await f.text() : new Uint8Array(await f.arrayBuffer()) };
+          const e = (await store('readonly', (s) => s.get(`${place}/${path}`))) as Entry | undefined;
+          if (!e) return { ok: true, value: null };
+          if (what === 'read') return { ok: true, value: typeof e.data === 'string' ? e.data : new TextDecoder().decode(e.data) };
+          return { ok: true, value: typeof e.data === 'string' ? new TextEncoder().encode(e.data) : new Uint8Array(e.data) };
         }
         if (ls.getItem('standin-readonly') === place) return fail('unwritable', 'The folder cannot be written to: you do not have permission.');
-        const d = await dirOf(place, segs, true);
-        const w = await (await d!.getFileHandle(name, { create: true })).createWritable(); await w.write(b as string); await w.close();
+        const data = typeof b === 'string' ? b : new Uint8Array(b as Uint8Array);
+        await store('readwrite', (s) => s.put({ data, modified: Date.now() } satisfies Entry, `${place}/${path}`));
         log(`write:${place}`);
         return { ok: true, value: true };
       },
@@ -205,13 +231,7 @@ async function asIPhoneApp(page: Page): Promise<void> {
   });
 }
 const standIn = (page: Page) => page.evaluate(async () => {
-  const listAll = async (place: string) => {
-    const out: string[] = [];
-    const root = await (await (await navigator.storage.getDirectory()).getDirectoryHandle('ios-standin', { create: true })).getDirectoryHandle(place, { create: true });
-    const walk = async (d: FileSystemDirectoryHandle, pre: string) => { for await (const [name, h] of (d as unknown as { entries(): AsyncIterable<[string, FileSystemHandle]> }).entries()) { if (h.kind === 'directory') await walk(h as FileSystemDirectoryHandle, `${pre}${name}/`); else out.push(`${pre}${name}`); } };
-    await walk(root, '');
-    return out.sort();
-  };
+  const listAll = (place: string) => (window as unknown as { __antogoStandin: { files(p: string): Promise<string[]> } }).__antogoStandin.files(place);
   return { main: localStorage.getItem('standin-bookmark-main'), next: localStorage.getItem('standin-bookmark-next'), icloud: await listAll('icloud'), dropbox: await listAll('dropbox'), log: JSON.parse(localStorage.getItem('standin-log') ?? '[]') as string[] };
 });
 const standInSet = (page: Page, key: string, value: string | null) => page.evaluate(([k, v]) => { if (v === null) localStorage.removeItem(k!); else localStorage.setItem(k!, v); }, [key, value]);

@@ -2318,6 +2318,14 @@ html[data-theme='day'] body .screen.ride.m-clear { animation-name: clearsweep-da
 .tz-name span { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: var(--tz-sub); }
 .tz-name i { font-style: normal; font-size: 22px; line-height: 1; color: var(--tz-ink); }
 .tz-b.tz-small { padding: 0 16px; flex: none; }
+/* One light card for every light (brief of 17 Dec, sheet AG): the battery in words at the right of the name; the mode
+   in use in words where Cockpit can only read it; the line to change it on the light; extras as switches. */
+.tz-card.light .tz-name b { min-width: 0; overflow-wrap: anywhere; }
+.tz-card.light .tz-name span { flex-shrink: 0; font-weight: 600; white-space: nowrap; }
+.tz-now { padding: 0 2px; font-size: 20px; font-weight: 800; line-height: 1.25; color: var(--tz-ink); }
+.tz-note { padding: 0 2px 2px; font-size: 14.5px; font-weight: 600; line-height: 1.3; color: var(--tz-sub); }
+.tz-card.light .tz-b.st { padding: 0 4px 0 10px; font-size: 15px; }
+
 .tz-sub { margin: 0; font-size: 15px; font-weight: 600; color: var(--tz-sub); }
 .devs .tz-panel .nearby, .devs .tz-panel .src-choice, .devs .tz-panel .note, .devs .tz-panel .sn-pair { flex-shrink: 0; }
 /* Add a device: the list scrolls when there are more units than fit; the title and the links below stay put. */

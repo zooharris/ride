@@ -14,6 +14,8 @@ import { PretendUnit } from './sources/pretendGarmin';
 import type { Timers } from './sources/mlr';
 import { LIGHT_MODE, LIGHT_SERVICE, RADAR_FULL, RADAR_SETTING, RADAR_STREAM, RadarDecoder, RadarFull, TAIL_MODES, VUE_MODES, isLightList, lightMode, sortModes, type LightMode, type Vehicle } from './sources/radar';
 import { PracticeRide } from './sources/sim';
+import { ModeTrial, inLightSets, lightCard, rememberedCard, type LightCard, type LightExtra, type ModeSetting } from './sources/lightControl';
+import { SL_IO, SL_MODES, SettingsLight } from './sources/settingsLight';
 import { FolderFault } from './cycling/data/folder/store';
 import type { Basis, Profile, Workout } from './cycling/engine/types';
 import { ahead, nearest, heightAt, type Ahead, type Climb, type Route } from './engine/route';
@@ -60,8 +62,16 @@ export const WATCH_ID = 'apple-watch';
 /** The name a simulated ride's summary carries ("practice ride" before 10 Dec). It is never saved. */
 export const SIMULATED_RIDE = 'Simulated ride';
 
-/** A light the app holds: whose it is (each kind is spoken to differently), the mode it is in, and the modes it has. */
-export interface LightState { kind: 'trek' | 'garmin' | 'camera' | 'tail'; mode?: number; modes: LightMode[] }
+/** A light the app holds: whose it is (each kind is spoken to differently), the mode it is in, and the modes it has.
+ *  A light whose setting of modes is on trial or has failed says so (brief of 17 Dec): `setting` (undefined: known to
+ *  work), whether it has reported its mode (`reads`), whether it answers nothing (`silent`), and its extras. */
+export interface LightState {
+  kind: 'trek' | 'garmin' | 'camera' | 'tail' | 'settings'; mode?: number; modes: LightMode[];
+  setting?: ModeSetting; reads?: boolean; silent?: boolean;
+  /** The mode the light itself last reported (the one shown again if a mode sent is not confirmed). */
+  reported?: number;
+  extras?: LightExtra[];
+}
 export interface SensorState {
   id: string; name: string; /** The rider's own name for it, else the device's. */ title: string; place?: 'front' | 'rear'; connected: boolean;
   /** What it is known to do, remembered from earlier connections while it is away (which tab lists it). */
@@ -730,6 +740,9 @@ export class Hub {
       // A Garmin unit's session sees everything the unit says first (its channel, control point, camera, radar).
       const unit = this.units.get(e.id);
       if (unit?.owns(e.c)) unit.take(e.c, bytes);
+      // A light with one control place (brief of 17 Dec): its own session takes all it says.
+      const sl = this.slights.get(e.id);
+      if (sl?.owns(e.c)) { this.linked.add(e.id); sl.take(e.c, bytes); return; }
       if (e.c === RADAR_STREAM || e.c === RADAR_FULL) {
         this.linked.add(e.id);
         // One radar at a time: a second is heard only if the first is lost (board 267).
@@ -791,6 +804,7 @@ export class Hub {
         if ((this.radars.delete(e.id) || this.fulls.delete(e.id)) && wasRadar) this.setVehicles([]);
         this.radarDetail.delete(e.id);
         this.units.get(e.id)?.stop(); this.units.delete(e.id); this.lightTrouble.delete(e.id); this.cameras.delete(e.id);
+        this.slights.get(e.id)?.stop(); this.slights.delete(e.id); this.trials.get(e.id)?.stop(); this.trials.delete(e.id);
       }
       if (e.on && e.name) this.rename(e.id, e.name);
     } else if (e.k === 'name') {
@@ -1232,17 +1246,76 @@ export class Hub {
   /** Tell a held light its mode. Each maker's light is told in its own way. */
   setLight(id: string, mode: number, fromSet = false): void {
     const l = this.lights.get(id);
-    if (!l) return;
+    // A light Cockpit cannot command is left as it is, with no error (brief of 17 Dec): "All off" and the sets skip it.
+    if (!l || !inLightSets(this.lightCard(id))) return;
     this.lights.set(id, { ...l, mode });
     // A light changed by itself is no longer "in" the set last chosen; and the mode is counted, so the ones used most come first while riding.
     this.update({ ...(fromSet ? {} : { lightSet: undefined }), sensors: this.settings.sensors.map((k) => (k.id === id ? { ...k, used: { ...k.used, [mode]: (k.used?.[mode] ?? 0) + 1 } } : k)) });
     // A Garmin light through its unit's session (it answers, and a light that does not is shown as such); a Trek light
     // directly.
-    const unit = this.units.get(id);
-    if (unit) void unit.setLight(mode);
-    else if (l.kind === 'trek' && !id.startsWith('practice-')) void native?.btWrite({ id, service: LIGHT_SERVICE, characteristic: LIGHT_MODE, data: toBase64(Uint8Array.from([mode])), readBack: true }).catch(() => undefined);
+    // A light whose setting of modes is on trial: sent, and confirmed when the light reports the new mode.
+    if (l.setting === 'trial') this.modeTrial(id).ask(mode);
+    else this.sendMode(id, mode);
     this.tell();
   }
+  /** Send a mode to a light, each kind in its own way: a Garmin light through its unit's session (it answers, and a
+   *  light that does not is shown as such); a light with one control place through its own; a Trek light directly. */
+  private sendMode(id: string, mode: number): void {
+    const l = this.lights.get(id), unit = this.units.get(id);
+    if (!l) return;
+    if (l.kind === 'settings') this.slights.get(id)?.setMode(mode);
+    else if (unit) void unit.setLight(mode);
+    else if (l.kind === 'trek' && !id.startsWith('practice-')) void native?.btWrite({ id, service: LIGHT_SERVICE, characteristic: LIGHT_MODE, data: toBase64(Uint8Array.from([mode])), readBack: true }).catch(() => undefined);
+  }
+
+  // ── one light card for every light (brief of 17 Dec, 9:55 pm) ──
+
+  /** Lights with one control place, by device id (src/sources/settingsLight.ts), and each light's trial of a mode sent. */
+  private slights = new Map<string, SettingsLight>();
+  private trials = new Map<string, ModeTrial>();
+  /** What Cockpit can do with a light's mode: set it, only read it, or neither. A light away goes by what is remembered
+   *  of it; a practice ride's pretend lights can be set. */
+  lightCard(id: string): LightCard {
+    const l = this.lights.get(id);
+    if (l) return lightCard({ setting: l.setting ?? 'known', reads: l.reads, silent: l.silent });
+    const k = this.settings.sensors.find((x) => x.id === id);
+    return k ? rememberedCard(k) : 'none';
+  }
+  /** The wait for a light to confirm a mode sent on trial. */
+  private modeTrial(id: string): ModeTrial {
+    let t = this.trials.get(id);
+    if (!t) { t = new ModeTrial(this.timers, (m) => this.sendMode(id, m), (ok) => this.modeSettled(id, ok)); this.trials.set(id, t); }
+    return t;
+  }
+  /** A mode sent on trial was confirmed (the light can be set) or not (it falls back with no error, showing the mode it
+   *  last reported). Remembered for this device, so it is not tried again. */
+  private modeSettled(id: string, ok: boolean): void {
+    const l = this.lights.get(id);
+    if (l) this.lights.set(id, { ...l, setting: ok ? 'known' : 'fails', mode: ok ? l.mode : l.reported });
+    if (this.settings.sensors.some((k) => k.id === id)) this.update({ sensors: this.settings.sensors.map((k) => (k.id === id ? { ...k, modeSet: ok ? 'works' as const : 'fails' as const } : k)) });
+    this.tell();
+  }
+  /** A light with one control place has connected (or a pretend one, by its port): a session of its own. Its modes are
+   *  known; whether a mode can be set is on trial until it confirms one, unless this device has shown it already. */
+  settingsLight(id: string, port: Port): SettingsLight {
+    this.slights.get(id)?.stop(); this.trials.get(id)?.stop(); this.trials.delete(id);
+    const k = this.settings.sensors.find((x) => x.id === id);
+    const at = () => new Date().toISOString().slice(11, 23);
+    this.lights.set(id, { kind: 'settings', modes: SL_MODES, setting: k?.modeSet === 'fails' ? 'fails' : k?.modeSet === 'works' ? 'known' : 'trial', extras: [] });
+    const change = (f: (l: LightState) => LightState) => { const l = this.lights.get(id); if (l) { this.lights.set(id, f(l)); this.tell(); } };
+    const s = new SettingsLight(port, this.timers, {
+      mode: (m) => { change((l) => ({ ...l, mode: m, reported: m, reads: true, silent: false })); this.trials.get(id)?.heard(m); },
+      extra: (x) => change((l) => ({ ...l, extras: [...(l.extras ?? []).filter((e) => e.key !== x.key), x].sort((a, b) => a.key - b.key) })),
+      silent: () => change((l) => ({ ...l, silent: !l.reads })),
+      log: (line) => { if (this.logging === id && this.log.length < 20000) this.log.push(`${at()} ${line}`); },
+    });
+    this.slights.set(id, s);
+    this.linked.add(id);
+    void s.start().finally(() => this.tell());
+    return s;
+  }
+  /** Switch a light's extra on or off; the switch follows the light's answer. */
+  setExtra(id: string, key: number, on: boolean): void { this.slights.get(id)?.setExtra(key, on); }
 
   /** Choose a light set: each connected light is sent its own mode from the set (or, where none is chosen yet, the one suggested for it). */
   useLightSet(id: string): void {
@@ -1250,6 +1323,7 @@ export class Hub {
     if (!set) return;
     for (const [light, l] of this.lights) {
       if (!this.linked.has(light) && !light.startsWith('practice-')) continue;
+      if (!inLightSets(this.lightCard(light))) continue;
       const mode = set.modes[light] ?? suggestMode(set.icon, l.modes);
       if (mode != null) this.setLight(light, mode, true);
     }
@@ -1290,6 +1364,7 @@ export class Hub {
   /** A device has just said what it offers. A Garmin unit gets a session of its own; a Trek light needs nothing. */
   private greet(id: string, has: string[]): void {
     if (has.includes(LIGHT_MODE) && !this.lights.has(id)) this.lights.set(id, { kind: 'trek', modes: [] });
+    if (has.includes(SL_IO)) { this.settingsLight(id, this.port(id)); return; }
     const garmin = has.includes(CONTROL_IO) || has.some((c) => /^6a4e28[12][0-3]-/.test(c));
     if (!garmin) return;
     this.units.get(id)?.stop();
@@ -1465,7 +1540,7 @@ export class Hub {
     return this.settings.sensors.map((s) => {
       const d = this.decoders.get(s.id), on = this.linked.has(s.id);
       // Found since it connected: the measures it has sent, and the radar, Di2 buttons, light and camera it offers.
-      const found = on ? [...new Set<string>([...(d ? d.kinds : []), ...(this.offers.get(s.id) ?? []).filter((k) => k === 'radar' || k === 'di2'), ...(this.lights.has(s.id) ? ['light'] : []), ...(this.cameras.has(s.id) ? ['camera'] : []), ...(this.di2s.has(s.id) ? ['di2'] : [])])] : [];
+      const found = on ? [...new Set<string>([...(d ? d.kinds : []), ...(this.offers.get(s.id) ?? []).filter((k) => k === 'radar' || k === 'di2' || k === 'light'), ...(this.lights.has(s.id) ? ['light'] : []), ...(this.cameras.has(s.id) ? ['camera'] : []), ...(this.di2s.has(s.id) ? ['di2'] : [])])] : [];
       const now = [...new Set<string>([...found, ...((s.kinds ?? []).includes('di2') ? ['di2'] : [])])];
       return { id: s.id, name: s.name, title: deviceTitle({ label: s.label, reported: s.name }), place: s.place, connected: on, kinds: now.length ? now : s.kinds ?? [], found, battery: this.batteries.get(s.id), ...(on ? d?.last : {}) };
     });

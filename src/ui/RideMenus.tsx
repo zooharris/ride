@@ -16,6 +16,8 @@ import { suggestMode, type Theme } from '../settings';
 import { BRIGHT } from './layout';
 import { LIGHT_BASICS, offLast, type LightMode } from '../sources/radar';
 import { Btn, Cap, Go, RecDot, Row, Switch, Tabs } from './Panel';
+import { LightCard } from './Devices';
+import { inLightSets } from '../sources/lightControl';
 import { DEVICES_WAYS_IN, MENU_OPENS_ON, MENU_TAB_NAMES, choiceWord, menuTabs, tabShown, type DeviceTab, type MenuTab } from './devicesLogic';
 
 /** A button that acts only on a clean tap: a finger that moves more than a few points is a swipe, never a press. */
@@ -99,11 +101,12 @@ export const connectedLights = (): Array<{ id: string; title: string }> => [
   ...[...hub.lights.keys()].filter((id) => id.startsWith('practice-') && !hub.sensors().some((s) => s.id === id)).map((id) => ({ id, title: PRACTICE_LIGHT_NAMES[id] ?? 'Pretend light' })),
 ];
 const modesOf = (id: string): LightMode[] => { const l = hub.lights.get(id), kept = hub.settings.sensors.find((k) => k.id === id)?.modes; return offLast(l?.modes.length ? l.modes : kept?.length ? kept : LIGHT_BASICS); };
-/** Every connected light off: the rider's "off" set if there is one, otherwise each light's own Off. */
+/** Every connected light off: the rider's "off" set if there is one, otherwise each light's own Off. A light Cockpit
+ *  cannot command, or one with no Off, is left as it is, with no error (brief of 17 Dec). */
 function allOff(): void {
   const set = hub.settings.lightSets.find((s) => s.icon === 'off');
   if (set) { hub.useLightSet(set.id); return; }
-  for (const s of connectedLights()) { const off = modesOf(s.id).find((m) => /^off$/i.test(m.name)) ?? { mode: suggestMode('off', modesOf(s.id)) ?? 0 }; hub.setLight(s.id, off.mode); }
+  for (const s of connectedLights()) { const off = modesOf(s.id).find((m) => /^off$/i.test(m.name))?.mode ?? suggestMode('off', modesOf(s.id)); if (off != null) hub.setLight(s.id, off); }
 }
 
 /**
@@ -164,6 +167,14 @@ function LightsTab({ close, devices }: { close: () => void; devices: (tab: Devic
   const s = hub.settings, offSet = s.lightSets.find((x) => x.icon === 'off');
   const sets = s.lightSets.filter((x) => x !== offSet);
   const inUse = s.lightSet ? s.lightSets.find((x) => x.id === s.lightSet) : undefined;
+  const each = () => { close(); devices(DEVICES_WAYS_IN.eachLight); };
+  // With only lights Cockpit cannot command connected (brief of 17 Dec), sets could do nothing: each light's card shows
+  // what it reports instead, and the line to change it on the light.
+  const lights = connectedLights();
+  if (!lights.some((l) => inLightSets(hub.lightCard(l.id)))) {
+    const all = hub.sensors();
+    return <>{lights.map((l) => { const d = all.find((x) => x.id === l.id); return d ? <LightCard s={d} open={each} /> : null; })}<Go name="Each light" onTap={each} /></>;
+  }
   return (
     <>
       <Cap text="Light sets" />
@@ -171,7 +182,7 @@ function LightsTab({ close, devices }: { close: () => void; devices: (tab: Devic
         <Btn on={!!inUse && inUse === offSet} onTap={allOff}>All off</Btn>
         {sets.map((x) => <Btn on={inUse?.id === x.id} onTap={() => hub.useLightSet(x.id)}>{x.name}</Btn>)}
       </Row>
-      <Go name="Each light" onTap={() => { close(); devices(DEVICES_WAYS_IN.eachLight); }} />
+      <Go name="Each light" onTap={each} />
     </>
   );
 }

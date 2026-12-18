@@ -718,7 +718,8 @@ const HELP: Array<[string, string, string[]]> = [
   ]],
   ['Lights and light sets', 'Controlling your Bluetooth lights', [
     'Cockpit can switch Garmin Varia lights, the light on a RearVue 820 radar, and Trek lights.',
-    'Devices, on its Lights tab, lists every light connected now, each with all of its modes as buttons, three to a row, the mode in use in yellow. Open it from Menu, then Lights, or on a ride from the swipe-down menu\'s Lights tab, then "Each light". A radar with a tail light is listed twice: as a radar on the Sensors tab and as a light on the Lights tab. Tap a light\'s name for its own page: its name, where it is mounted, its battery, its device log and Forget.',
+    'Any Bluetooth light Cockpit recognizes is listed under its own name. Where Cockpit can command it, its modes are buttons. Where it cannot, the card says "Change its mode on the light itself", and shows the mode in use when the light reports it. Such a light is not in light sets, and All off leaves it as it is. Settings a light has beyond its modes are switches under Extras.',
+    'Devices, on its Lights tab, lists every light connected now, each with all of its modes as buttons, three to a row (four modes two by two), the mode in use in yellow. Open it from Menu, then Lights, or on a ride from the swipe-down menu\'s Lights tab, then "Each light". A radar with a tail light is listed twice: as a radar on the Sensors tab and as a light on the Lights tab. Tap a light\'s name for its own page: its name, where it is mounted, its battery, its device log and Forget.',
     'If a light stops answering, it shows "Can\'t be controlled right now" and Cockpit keeps trying quietly; everything else carries on.',
     'Off is always the last button on a light.',
     'Brake light: a rear light that can change how its brake light shows (such as the RearVue 820) has a Brake light row on its card: Solid, Flashing or Off.',

@@ -379,6 +379,9 @@ final class RideBluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDeleg
     /// Bontrager RT lights, as described in public notes: one place that holds, and sets, the light's mode.
     private static let lightService = CBUUID(string: "71261000-3692-AE93-E711-472BA41689C9")
     private static let battService = CBUUID(string: "180F")
+    /// A light that keeps its settings behind one control place (17 Dec; Wahoo's TRACKR RADAR among them): known by this
+    /// service, never by its name. The pages listen, read and write it (src/sources/settingsLight.ts).
+    private static let settingsLightService = CBUUID(string: "8CE5CC01-0A4D-11E9-AB14-D663BD873D93")
     /// Garmin's own control and set-up services, on the Varia radar and camera light. The pages drive these themselves.
     private static let controlService = CBUUID(string: "6A4E2F00-667B-11E3-949A-0800200C9A66")
     private static let setupService = CBUUID(string: "6A4E2800-667B-11E3-949A-0800200C9A66")
@@ -389,7 +392,7 @@ final class RideBluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDeleg
     /// so it is also known by Shimano's maker number in what it announces, or a name beginning RDR or EWWU.
     private static let di2Service = CBUUID(string: "000018EF-5348-494D-414E-4F5F424C4500")
     private static let di2Buttons = CBUUID(string: "00002AC2-5348-494D-414E-4F5F424C4500")
-    private static let services: [CBUUID] = [heartService, powerService, speedService, radarService, lightService, garminAdvert, di2Service]
+    private static let services: [CBUUID] = [heartService, powerService, speedService, radarService, lightService, settingsLightService, garminAdvert, di2Service]
     private static let infoService = CBUUID(string: "180A")
     /// How many services of a device are still being looked through; when none are, the pages are told it is ready.
     private var pending: [UUID: Int] = [:]
@@ -403,7 +406,7 @@ final class RideBluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDeleg
         battService: CBUUID(string: "2A19"),
         di2Service: di2Buttons,
     ]
-    private static let kind: [CBUUID: String] = [heartService: "hr", powerService: "power", speedService: "speed", radarService: "radar", lightService: "light", controlService: "garmin", garminAdvert: "garmin", di2Service: "di2"]
+    private static let kind: [CBUUID: String] = [heartService: "hr", powerService: "power", speedService: "speed", radarService: "radar", lightService: "light", settingsLightService: "light", controlService: "garmin", garminAdvert: "garmin", di2Service: "di2"]
     /// Devices being inspected for the device log: everything they offer is listed, read and listened to.
     private var inspecting: Set<UUID> = []
     /// A search for everything nearby, not only the devices known to be sensors.
@@ -597,7 +600,7 @@ final class RideBluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDeleg
             // A light's whole service is read (it lists its own modes there), and Garmin's two are opened for the pages to use.
             // A Garmin camera's own services (ABD231xx, 14 Dec) are read whole too, so its controls can be offered.
             let camera = garmin && svc.uuid.uuidString.uppercased().hasPrefix("ABD231")
-            let whole = all || camera || svc.uuid == RideBluetooth.lightService || svc.uuid == RideBluetooth.controlService || svc.uuid == RideBluetooth.setupService || svc.uuid == RideBluetooth.radarService || (garmin && svc.uuid == RideBluetooth.infoService)
+            let whole = all || camera || svc.uuid == RideBluetooth.lightService || svc.uuid == RideBluetooth.settingsLightService || svc.uuid == RideBluetooth.controlService || svc.uuid == RideBluetooth.setupService || svc.uuid == RideBluetooth.radarService || (garmin && svc.uuid == RideBluetooth.infoService)
             if whole { peripheral.discoverCharacteristics(nil, for: svc); asked += 1 }
             else if let m = RideBluetooth.measurement[svc.uuid] { peripheral.discoverCharacteristics([m], for: svc); asked += 1 }
         }

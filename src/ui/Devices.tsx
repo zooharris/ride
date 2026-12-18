@@ -10,6 +10,7 @@ import { DI2_DEFAULT, DI2_JOBS, type Di2Job, type Press } from '../sources/di2';
 import { PRACTICE_LIGHT_NAMES, WATCH_ID, hub, isNative, type SensorState } from '../hub';
 import { suggestMode, type KnownSensor, type LightSet } from '../settings';
 import { LIGHT_BASICS, offLast, type LightMode } from '../sources/radar';
+import { extraRows, inLightSets, modeColumns } from '../sources/lightControl';
 import { Header } from './bits';
 import { TapButton } from './RideMenus';
 import { Btn, Cap, Go, RecDot, Row, Switch, Tabs } from './Panel';
@@ -32,11 +33,14 @@ const shines = (d: SensorState) => hub.lights.has(d.id) || d.kinds.includes('lig
 const reading = (s: SensorState) => (!s.connected ? '' : s.found.includes('radar') ? '' : s.power != null ? `${Math.round(s.power)}` : s.hr != null ? `${s.hr}` : s.cad != null ? `${Math.round(s.cad)}` : '');
 /** A light's modes: its own list once read (kept from last time while it sleeps), else the two every light has. */
 const modesOf = (id: string): LightMode[] => { const l = hub.lights.get(id), kept = hub.settings.sensors.find((k) => k.id === id)?.modes; return offLast(l?.modes.length ? l.modes : kept?.length ? kept : LIGHT_BASICS); };
-const lightsKnown = (): KnownSensor[] => [
+/** Every light known: connected now, or remembered with its modes, or a light set on the unit itself. */
+const lightsAll = (): KnownSensor[] => [
   ...hub.settings.sensors.filter((k) => hub.lights.has(k.id) || (k.modes?.length ?? 0) > 0 || k.lightKind === 'unit'),
   // A practice ride's pretend lights, so the light sets can be tried and edited.
   ...[...hub.lights.keys()].filter((id) => id.startsWith('practice-')).map((id) => ({ id, name: PRACTICE_LIGHT_NAMES[id] ?? 'Pretend light' }) as KnownSensor),
 ];
+/** The lights in light sets (brief of 17 Dec): only those whose mode Cockpit can set. */
+const lightsKnown = (): KnownSensor[] => lightsAll().filter((k) => inLightSets(hub.lightCard(k.id)));
 
 function BluetoothNotes() {
   const bt = hub.bluetooth;
@@ -159,11 +163,12 @@ function ForgetList({ back }: { back: () => void }) {
 /** The rider's sets: for each, the mode chosen for each light. */
 export function LightSets({ back }: { back: () => void }) {
   const sets = hub.settings.lightSets, lights = lightsKnown();
+  // Lights Cockpit cannot set are not in sets; the screen says which, so none seems lost.
+  const left = lightsAll().filter((k) => !lights.some((x) => x.id === k.id) && (hub.isLinked(k.id) || hub.lights.has(k.id)));
   const [pick, setPick] = useState<{ set: string; light: string } | undefined>();
   const save = (next: LightSet[]) => hub.update({ lightSets: next });
   const titleOf = (k: KnownSensor) => k.label || k.name || 'Light';
   const chosen = (s: LightSet, k: KnownSensor): { text: string; suggested: boolean } => {
-    if (k.lightKind === 'unit') return { text: 'Set on the unit', suggested: false };
     const modes = modesOf(k.id), own = s.modes[k.id], m = own ?? suggestMode(s.icon, modes);
     return { text: modes.find((x) => x.mode === m)?.name ?? 'Leave as it is', suggested: own == null && m != null };
   };
@@ -183,14 +188,15 @@ export function LightSets({ back }: { back: () => void }) {
     <div class="screen scroll still ls-screen">
       <Header title="Light sets" onBack={back} />
       <div class="mute">Your choice of mode for each light. Tap a mode to change it.</div>
+      {left.length ? <div class="mute">{leftLine(left.map(titleOf))}</div> : null}
       {sets.map((s) => (
         <div class="card">
           <div class="set-head"><Ico d={SET_ICON[s.icon]} colour="var(--go)" /><input class="set-name" value={s.name} aria-label="Name of this set" onInput={(e) => save(sets.map((x) => (x.id === s.id ? { ...x, name: (e.target as HTMLInputElement).value.slice(0, 16) } : x)))} />{s.icon === 'own' ? <button class="link danger" onClick={() => save(sets.filter((x) => x.id !== s.id))}>Remove</button> : null}</div>
           {lights.length ? lights.map((k) => { const c = chosen(s, k); return (
-            <button class="set-row" disabled={k.lightKind === 'unit'} onClick={() => setPick({ set: s.id, light: k.id })}>
+            <button class="set-row" onClick={() => setPick({ set: s.id, light: k.id })}>
               <span>{titleOf(k)}</span><span class="set-mode">{c.text}{c.suggested ? <small>suggested</small> : null}</span>
             </button>
-          ); }) : <div class="mute">Add a light and it appears here.</div>}
+          ); }) : <div class="mute">{left.length ? 'No light connected can be set by Cockpit.' : 'Add a light and it appears here.'}</div>}
         </div>
       ))}
       <button class="btn dashed" onClick={() => save([...sets, { id: `set${Date.now().toString(36)}`, name: 'My set', icon: 'own', modes: {} }])}>+ Add a set of your own</button>
@@ -198,23 +204,35 @@ export function LightSets({ back }: { back: () => void }) {
   );
 }
 
-/** A light's card, the same everywhere (sheet AC, the Devices row): its name, all of its modes on a grid of three with
- *  Off last and the mode in use yellow, and the brake light when the unit offers one. The name opens the unit's own page. */
-function LightCard({ s, open }: { s: SensorState; open?: () => void }) {
+/** The line on Light sets naming the lights left out. */
+export const leftLine = (names: string[]): string => `${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} are` : `${names[0]} is`} not in light sets: Cockpit cannot set ${names.length > 1 ? 'their' : 'its'} mode.`;
+
+/** A light's card, the same everywhere (sheet AC; one card for every light, brief of 17 Dec and sheet AG), built from
+ *  what the light reports. The header: its own name, its battery when it reports one, and the arrow to its own page.
+ *  Then, where Cockpit can set its mode, every mode as a button (three to a row, four two by two, Off last), the mode in
+ *  use yellow; where Cockpit can only read it, MODE IN USE and the mode in words; where it can do neither, only the line
+ *  to change the mode on the light itself. Extras the light has are switches under EXTRAS in any state; a Garmin unit's
+ *  brake light keeps its own row. */
+export function LightCard({ s, open }: { s: SensorState; open?: () => void }) {
   const light = hub.lights.get(s.id), brake = hub.brakes.get(s.id);
-  const trouble = hub.lightTrouble.has(s.id), unit = hub.settings.sensors.find((k) => k.id === s.id)?.lightKind === 'unit';
-  const modes = modesOf(s.id);
+  const trouble = hub.lightTrouble.has(s.id), card = hub.lightCard(s.id);
+  const modes = modesOf(s.id), now = light?.mode != null ? modes.find((m) => m.mode === light.mode) : undefined;
+  const right = <>{s.battery != null ? `battery ${s.battery}%` : ''}{open ? <i aria-hidden="true">›</i> : null}</>;
+  const extras = extraRows(light?.extras ?? []);
   return (
     <div class="tz-card light">
-      {open ? <button class="tz-name" onClick={open} aria-label={`${s.title}: details`}><b>{s.title}</b><span>{s.battery != null ? `${s.battery}%` : ''}<i aria-hidden="true">›</i></span></button>
-        : <div class="tz-name"><b>{s.title}</b><span>{s.battery != null ? `${s.battery}%` : ''}</span></div>}
+      {open ? <button class="tz-name" onClick={open} aria-label={`${s.title}: details`}><b>{s.title}</b><span>{right}</span></button>
+        : <div class="tz-name"><b>{s.title}</b><span>{right}</span></div>}
       {trouble ? <div class="tz-sub">Can't be controlled right now</div>
-        : unit ? <div class="tz-sub">Its light is set with the button on the unit.</div>
-        : light ? <Row n={3} cols={3}>{modes.map((m) => <Btn on={light.mode === m.mode} onTap={() => hub.setLight(s.id, m.mode)}>{m.name}</Btn>)}</Row> : null}
+        : card === 'set' ? (light ? <Row n={modes.length} cols={modeColumns(modes.length)}>{modes.map((m) => <Btn on={light.mode === m.mode} onTap={() => hub.setLight(s.id, m.mode)}>{m.name}</Btn>)}</Row> : null)
+        : <>{card === 'read' && now ? <><Cap text="Mode in use" /><div class="tz-now">{now.name}</div></> : null}<div class="tz-note">{ON_THE_LIGHT}</div></>}
+      {extras.length && !trouble ? <><Cap text="Extras" />{extras.map((row) => <Row n={row.length}>{row.map((x) => <Switch name={x.name} on={!!x.on} flip={() => hub.setExtra(s.id, x.key, !x.on)} />)}</Row>)}</> : null}
       {brake && !trouble ? <><Cap text="Brake light" /><Row n={3}>{BRAKES.map(([v, name]) => <Btn on={brake === v} onTap={() => hub.setBrake(s.id, v)}>{name}</Btn>)}</Row></> : null}
     </div>
   );
 }
+/** The one line a light Cockpit cannot set carries (sheet AG). */
+export const ON_THE_LIGHT = 'Change its mode on the light itself.';
 const BRAKES: Array<['solid' | 'flashing' | 'off', string]> = [['solid', 'Solid'], ['flashing', 'Flashing'], ['off', 'Off']];
 
 /** A sensor's card (sheet AC; Todd, 15 Dec): the device's own name; beneath it, what it has been found to give since it

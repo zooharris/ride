@@ -17,6 +17,13 @@ export interface Profile {
   /** The day the threshold heart rate last changed (YYYY-MM-DD), stamped by the database whenever it does. */
   lthrSetOn?: string;
   maxHr: number;        // bpm
+  /**
+   * The max heart rate Antogo learned from the rider's recordings (15 Dec 2026), kept beside `maxHr` when it set it: while
+   * the two are equal, the max heart rate in use is a learned one, and a number the rider typed, on any device, wins over
+   * it when devices combine (see profileMerge). Typing any other number leaves them unequal. Builds before this one
+   * carry it unread.
+   */
+  maxHrLearned?: number;
   restingHr: number;    // bpm
   /**
    * The rider's zone tables. Each has a mode: 'pct' (shares of the threshold,

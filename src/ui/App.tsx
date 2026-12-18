@@ -165,6 +165,7 @@ export function App() {
     return () => window.removeEventListener('antogo:numbers-settled', on);
   }, []);
   // A max heart rate left unknown or estimated is replaced by the highest a recording shows, when that is higher (13 Nov 2026).
+  // It is marked as learned (15 Dec 2026), so a number the rider typed on another device wins over it when the two meet.
   const unsureMax = !!data.profile?.unsure?.maxHr;
   useEffect(() => {
     if (!unsureMax) return;
@@ -173,7 +174,7 @@ export function App() {
       if (!seen || !p?.unsure?.maxHr) return;
       const shown = !isUnknown(p, 'maxHr');
       if (shown && seen.bpm <= p.maxHr) return;
-      await saveProfile(markMine({ ...p, maxHr: seen.bpm }, ['maxHr']), {}, p);
+      await saveProfile(markMine({ ...p, maxHr: seen.bpm, maxHrLearned: seen.bpm }, ['maxHr']), {}, p);
       notify();
     }).catch(() => { /* tried again at the next start */ });
   }, [unsureMax, data.rides.length]);

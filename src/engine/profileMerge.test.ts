@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { mergeProfile, stampChanges } from './profileMerge';
+import { maxHrKind, mergeProfile, stampChanges } from './profileMerge';
+import { mergeProfile as merge451 } from './fixtures/profileMerge451';
 import type { Profile } from './types';
 
 const base = { name: 'A', ftp: 238, lthr: 154, weightKg: 80, units: 'metric', rideDays: [0, 2], hoursPerWeek: 7, masters: false } as unknown as Profile;
@@ -63,5 +64,88 @@ describe('the profile, merged number by number (1 Dec 2026)', () => {
     const older: P = { ...here, ftp: 250, updatedAt: '2026-12-01T12:00:00.000Z' };
     expect(mergeProfile(here, older)).toMatchObject({ merged: { ftp: 250, hoursPerWeek: 9 }, changedHere: true, localNewer: false });
     expect(mergeProfile(older, here)).toMatchObject({ merged: { ftp: 250, hoursPerWeek: 9 }, changedHere: false });
+  });
+});
+
+describe('max heart rate: the rider\'s own number wins over a learned one (15 Dec 2026)', () => {
+  // The rider set up both devices not knowing their max heart rate.
+  const old: P = { ...base, maxHr: 180, unsure: { maxHr: {}, lthr: {} }, updatedAt: '2026-12-01T00:00:00.000Z' };
+  // On the laptop the rider types 188 on 10 Dec.
+  const typed = save(old, { ...old, maxHr: 188, unsure: { lthr: {} } }, '2026-12-10T08:00:00.000Z');
+  // The iPad, not yet in touch, learns 192 from a recording on 12 Dec (as App.tsx saves it).
+  const learned = save(old, { ...old, maxHr: 192, maxHrLearned: 192, unsure: { lthr: {} } }, '2026-12-12T08:00:00.000Z');
+  const NOW = '2026-12-15T09:00:00.000Z';
+
+  it('tells typed, learned and unknown apart', () => {
+    expect(maxHrKind(typed)).toBe('typed');
+    expect(maxHrKind(learned)).toBe('learned');
+    expect(maxHrKind(old)).toBe('unsure');
+    // A learned number the rider then changes is theirs: the mark no longer matches.
+    expect(maxHrKind({ ...learned, maxHr: 186 })).toBe('typed');
+  });
+
+  it('typed earlier on another device, learned later here: the typed number wins, on both devices, and nothing learns over it', () => {
+    for (const [mine, theirs] of [[learned, typed], [typed, learned]] as const) {
+      const m = mergeProfile(mine, theirs, NOW);
+      expect(m.merged.maxHr).toBe(188);
+      expect(maxHrKind(m.merged)).toBe('typed');
+      expect(m.merged.unsure).toEqual({ lthr: {} });
+      // Stamped again, after the learned number, so a device on build 451 takes it too.
+      expect(m.merged.changed!.maxHr > learned.changed!.maxHr).toBe(true);
+      expect(m.changedHere).toBe(true);
+      expect(m.localNewer).toBe(true);
+    }
+  });
+
+  it('heard of only after many rounds, the typed number still wins; and once combined, the devices settle', () => {
+    let ipad = learned;
+    // The iPad learns again, higher, a few days later; still no word from the laptop.
+    ipad = save(ipad, { ...ipad, maxHr: 195, maxHrLearned: 195 }, '2026-12-14T08:00:00.000Z');
+    const a = mergeProfile(ipad, typed, NOW);
+    expect(a.merged.maxHr).toBe(188);
+    const b = mergeProfile(typed, ipad, NOW);
+    expect(b.merged.maxHr).toBe(188);
+    expect(mergeProfile(a.merged, b.merged, '2026-12-16T00:00:00.000Z')).toMatchObject({ changedHere: false, localNewer: false });
+    expect(mergeProfile(a.merged, ipad, '2026-12-16T00:00:00.000Z').changedHere).toBe(false);
+  });
+
+  it('typed later than the learned number: the typed number wins as before', () => {
+    const late = save(old, { ...old, maxHr: 186, unsure: { lthr: {} } }, '2026-12-13T08:00:00.000Z');
+    expect(mergeProfile(learned, late, NOW).merged.maxHr).toBe(186);
+    expect(mergeProfile(late, learned, NOW).merged.maxHr).toBe(186);
+  });
+
+  it('a device still not knowing it, whose "not known" changed later for another number, takes the typed number as known', () => {
+    const fresh = save(old, { ...old, unsure: { maxHr: {} } }, '2026-12-14T08:00:00.000Z');   // its threshold became known on the 14th
+    for (const [mine, theirs] of [[fresh, typed], [typed, fresh]] as const) {
+      const m = mergeProfile(mine, theirs, NOW);
+      expect(m.merged.maxHr).toBe(188);
+      expect(m.merged.unsure?.maxHr).toBeUndefined();
+    }
+  });
+
+  it('two typed numbers, or two learned ones: the later wins, as for every other number', () => {
+    const t2 = save(typed, { ...typed, maxHr: 190 }, '2026-12-11T08:00:00.000Z');
+    expect(mergeProfile(typed, t2, NOW).merged.maxHr).toBe(190);
+    const l2 = save(old, { ...old, maxHr: 194, maxHrLearned: 194, unsure: { lthr: {} } }, '2026-12-13T08:00:00.000Z');
+    expect(mergeProfile(learned, l2, NOW).merged.maxHr).toBe(194);
+  });
+
+  it('a device on build 451 meeting the new form: it carries the learned mark unread, and takes the typed number once a device on this build has combined the two', () => {
+    // Build 451 merges by the later stamp only. Meeting the learned copy first, it takes the learned number, as before.
+    const ipad451 = merge451(typed, learned).merged;
+    expect(ipad451.maxHr).toBe(192);
+    // It keeps the mark it does not know, as it keeps any number: so the copy it writes still reads as learned here.
+    expect(ipad451.maxHrLearned).toBe(192);
+    expect(maxHrKind(ipad451)).toBe('learned');
+    // A device on this build combines the two, and its copy, stamped later, brings the 451 device to the typed number.
+    const combined = mergeProfile(learned, typed, NOW).merged;
+    const after = merge451(ipad451, combined);
+    expect(after.merged.maxHr).toBe(188);
+    expect(after.merged.unsure).toEqual({ lthr: {} });
+    // Nothing else is lost or changed on the 451 device.
+    expect(after.merged).toMatchObject({ ftp: base.ftp, lthr: base.lthr, weightKg: base.weightKg });
+    // And this build reading the 451 device's copy keeps the typed number.
+    expect(mergeProfile(combined, after.merged, '2026-12-16T00:00:00.000Z').merged.maxHr).toBe(188);
   });
 });

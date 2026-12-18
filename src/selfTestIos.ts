@@ -8,7 +8,7 @@
  * The result is written to a file the publishing machine reads; a failure there stops the iOS build being uploaded.
  */
 import { registerPlugin } from '@capacitor/core';
-import { appDevice, appHealth, appKey, garminFetch, iosHeld, thisDevice } from './shell';
+import { appDevice, appFolder, appHealth, appKey, garminFetch, iosHeld, thisDevice } from './shell';
 import { HEALTH_READ, readHealth, saveSession } from './health';
 import { db, getSetting, setSetting } from './data/db';
 import { makeBackup } from './data/backup';
@@ -134,6 +134,21 @@ export async function runIosSelfTest(): Promise<void> {
       const said = iosHeld('Antogo', '').label;
       if (!/cannot name/.test(said)) throw new Error(said);
       return said;
+    });
+    // A folder newly chosen is held apart until taken up (18 Dec 2026): the app's own side knows the 'next' hold and the
+    // call that takes it up. With nothing chosen (no folder can be chosen here) it says so, and the folder in use is as it was.
+    await check("The app's own side holds a newly chosen folder apart, and takes it up only when asked", async () => {
+      const ask = appFolder();
+      if (!ask) throw new Error('no folder calls');
+      const before = await ask('held');
+      await ask('forget', undefined, undefined, 'next');
+      const waiting = await ask('held', undefined, undefined, 'next');
+      if (!waiting.ok || waiting.value) throw new Error(`the 'next' hold answered ${JSON.stringify(waiting)}`);
+      const r = await ask('adopt');
+      if (r.ok || r.message !== 'No folder is waiting to be used.') throw new Error(`taking up with nothing chosen answered ${JSON.stringify(r)}`);
+      const after = await ask('held');
+      if (JSON.stringify(after) !== JSON.stringify(before)) throw new Error(`the folder in use changed: ${JSON.stringify(before)} to ${JSON.stringify(after)}`);
+      return 'nothing waiting; the folder in use unchanged';
     });
   } else {
     await check('Data is still there after closing and opening the app', async () => !!(await getSetting(MARK, null)));

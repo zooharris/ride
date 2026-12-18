@@ -93,6 +93,7 @@ public class AntogoNativePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "folderChoose", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "folderHeld", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "folderForget", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "folderAdopt", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "folderList", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "folderRead", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "folderWrite", returnType: CAPPluginReturnPromise),
@@ -313,10 +314,20 @@ public class AntogoNativePlugin: CAPPlugin, CAPBridgedPlugin {
 
     // MARK: the folder that keeps the rider's devices in step
 
-    // Two holds: the folder the rider keeps in step through, and another one being tried by the folder check only.
+    // Three holds: the folder the rider keeps in step through; one newly chosen for that, held apart until the rider
+    // goes on with it (18 Dec 2026: a folder that fails its check, or with no backup saved, leaves the folder in use as
+    // it was, as on the Mac); and another one being tried by the folder check only. Each keeps its own bookmark, so
+    // holding one never lets go of another.
     private lazy var folder = AntogoFolder(key: "antogo.devicesFolder.bookmark")
+    private lazy var folderNext = AntogoFolder(key: "antogo.devicesFolder.next.bookmark")
     private lazy var folderProbe = AntogoFolder(key: "antogo.devicesFolder.check.bookmark")
-    private func folderFor(_ call: CAPPluginCall) -> AntogoFolder { return call.getString("slot") == "probe" ? folderProbe : folder }
+    private func folderFor(_ call: CAPPluginCall) -> AntogoFolder {
+        switch call.getString("slot") ?? "" {
+        case "probe": return folderProbe
+        case "next": return folderNext
+        default: return folder
+        }
+    }
     @objc func folderChoose(_ call: CAPPluginCall) {
         onMain {
             guard let vc = self.bridge?.viewController else { call.reject("No window to show the Files window in.", "unreachable"); return }
@@ -325,6 +336,8 @@ public class AntogoNativePlugin: CAPPlugin, CAPBridgedPlugin {
     }
     @objc func folderHeld(_ call: CAPPluginCall) { folderFor(call).held(call) }
     @objc func folderForget(_ call: CAPPluginCall) { folderFor(call).forget(call) }
+    /// The folder newly chosen is taken up: the folder in use becomes it, and the 'next' hold lets go.
+    @objc func folderAdopt(_ call: CAPPluginCall) { folder.adopt(from: folderNext, call) }
     @objc func folderList(_ call: CAPPluginCall) { folderFor(call).list(call) }
     @objc func folderRead(_ call: CAPPluginCall) { folderFor(call).read(call, bytes: false) }
     @objc func folderWrite(_ call: CAPPluginCall) { folderFor(call).write(call, bytes: false) }
@@ -999,6 +1012,18 @@ final class AntogoFolder: NSObject, UIDocumentPickerDelegate {
     func forget(_ call: CAPPluginCall) {
         UserDefaults.standard.removeObject(forKey: self.kept)
         call.resolve()
+    }
+
+    /// Take up the folder another hold has chosen (18 Dec 2026): its bookmark becomes this hold's, and the other lets go.
+    /// The bookmark is moved as it is; Apple's permission travels with it.
+    func adopt(from other: AntogoFolder, _ call: CAPPluginCall) {
+        queue.async {
+            guard let mark = UserDefaults.standard.data(forKey: other.kept) else { call.reject("No folder is waiting to be used.", "unreachable"); return }
+            UserDefaults.standard.set(mark, forKey: self.kept)
+            UserDefaults.standard.removeObject(forKey: other.kept)
+            do { let url = try self.root(); call.resolve(["held": true, "label": AntogoFolder.label(url), "service": AntogoFolder.service(url)]) }
+            catch { self.fail(call, error) }
+        }
     }
 
     /// The folder, from the bookmark kept when it was chosen.

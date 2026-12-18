@@ -491,9 +491,13 @@ function RideBoard({ ride, profile, shape }: { ride: ActiveRide; profile: Profil
         <div class="rp-sub num">{tl.length ? (ride.setup.workout?.subtitle ?? '') : `${mmss(e.timer)} · ride as you like`}</div>
       </div>
       {shape === 'phone' && live('rp-live-bar')}
-      {onRamp && <button class="btn rd-stoptest" onClick={stopTest}>Stop the test</button>}
-      <button class="btn" onClick={() => void askEnd()}>End ride</button>
-      <button class="btn primary rd-pause" onClick={() => (paused ? resumeRide() : pauseRide())}>{paused ? 'Resume' : 'Pause'}</button>
+      {/* The buttons together (17 Dec 2026): where they and the name cannot share a line, they move under it whole, so
+          the name is never squeezed to a letter a line (an iPhone during the Ramp Test). */}
+      <div class="rp-acts">
+        {onRamp && <button class="btn rd-stoptest" onClick={stopTest}>Stop the test</button>}
+        <button class="btn" onClick={() => void askEnd()}>End ride</button>
+        <button class="btn primary rd-pause" onClick={() => (paused ? resumeRide() : pauseRide())}>{paused ? 'Resume' : 'Pause'}</button>
+      </div>
     </header>
   );
 

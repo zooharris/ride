@@ -192,8 +192,8 @@ export async function ensureFindings(data: AppData, plan: ActivePlan): Promise<A
 }
 
 /** The plan that covers today, else the next one to start, else null. */
-export async function getActivePlan(): Promise<ActivePlan | null> {
-  const plans = await getPlans();
+export async function getActivePlan(given?: ActivePlan[]): Promise<ActivePlan | null> {
+  const plans = given ?? await getPlans();
   const t = today();
   // Should two ever cover today, the one with sessions on the calendar is the plan in force.
   const counts = new Map<string, number>();

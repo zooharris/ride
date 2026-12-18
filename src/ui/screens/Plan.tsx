@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { How } from '../lab/Scope';
 import { useRecommended } from '../useRecommended';
 import { acceptRecommended } from '../judgeService';
 import type { AppData } from '../store';
-import { allWorkouts, findWorkout, setCurrentEquipment } from '../store';
+import { allWorkouts, findWorkout, setCurrentEquipment, subscribe } from '../store';
 
 import { assess, LIMITER_LABEL, type Assessment, type PowerCurve } from '../../engine/assessment';
 import { changedSince, findingsOf, limiterChanged, pastTense, type Finding, type PlanFindings } from '../../engine/findings';
@@ -65,12 +65,23 @@ export function Plan({ data }: { data: AppData }) {
   // With a plan under way the form for a new one stays folded away until asked for.
   const [showForm, setShowForm] = useState(false);
   const [renaming, setRenaming] = useState<ActivePlan | null>(null);
-  const refreshPlans = () => getPlans().then((ps) => { setPlans(ps); getActivePlan().then(setActive); });
+  // The plans and the one in force, read together, so the list and the plan in force never disagree; the latest read
+  // wins. Read again whenever the store changes (15 Dec 2026): a plan that arrives from the rider's other devices while
+  // this page is open (after a restore, say) is listed at once, not on the next visit.
+  const reads = useRef(0);
+  const refreshPlans = async () => {
+    const n = ++reads.current;
+    const ps = await getPlans();
+    const a = await getActivePlan(ps);
+    if (n !== reads.current) return;
+    setPlans(ps); setActive(a);
+  };
 
   useEffect(() => {
     getSetting<Saved | null>('planRequest', null).then((s) => { if (s && s.availability.equipment) { setGoal(s.goal); setAv(s.availability); setMasters(s.masters); } });
     getSetting<{ curve: PowerCurve } | null>('powerCurve', null).then((c) => setCurve(c?.curve));
-    refreshPlans();
+    void refreshPlans();
+    return subscribe(() => { void refreshPlans(); });
   }, []);
 
   const assessment = useMemo(() => assess({ today: today(), profile, rides: data.rides, wellness: data.wellness, planned: data.planned, powerCurve: curve }), [data.rides, data.wellness, data.planned, curve, profile]);

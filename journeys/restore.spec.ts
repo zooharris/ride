@@ -171,6 +171,10 @@ test('in step, "put everything back as it was": warned first, then the backup wi
   const asked: string[] = [];
   await answers(page, asked);
   await section(page);
+  // The saved copy is read late after the restore, as on a busy machine (15 Dec 2026: this journey timed out now and
+  // then when many ran at once). The plan made after the backup comes back only with that round; the Plan page, opened
+  // before it, must list the plan when it arrives, not only on the next visit.
+  await page.route('https://intervals.icu/**/events*', async (route) => { if (route.request().method() === 'GET') await new Promise((r) => setTimeout(r, 3_000)); await route.fallback(); });
   await reloads(page, () => page.getByLabel('Put everything back as it was').setInputFiles(a.oldFile));
   expect(asked[0]).toMatch(/^This backup was made on .+ \(today\)\./);
   expect(asked[0]).toContain('on every device kept in step');
@@ -178,6 +182,7 @@ test('in step, "put everything back as it was": warned first, then the backup wi
   await nameIs(page, a.oldName);
   // What was added since (the plan) stays, as the warning said.
   await hasPlan(page);
+  await page.unroute('https://intervals.icu/**/events*');
   await syncNow(page, a.s);
   await syncNow(b.page, b.s);
   await b.page.reload();

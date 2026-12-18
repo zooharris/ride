@@ -92,3 +92,56 @@ test('an activity from the data service, with its numbers worked out by Antogo f
   }, { timeout: 60_000, intervals: [3000] }).toBe('yes');
   await looksRight(s, info, 'An activity on Antogo\'s numbers');
 });
+
+/** A ride with a route: a loop of about 5 km, position every second. */
+function routeFit(startIso: string): Buffer {
+  const n = 1800, lat0 = 38.95, lng0 = -77.35;
+  const t = Array.from({ length: n }, (_, i) => i);
+  return Buffer.from(encodeFitActivity({ id: 'x', date: startIso.slice(0, 10), startTime: startIso, name: 'R', type: 'Ride', sport: 'ride', seconds: n } as never,
+    { time: t, watts: t.map((i) => 170 + (i % 40)), heartrate: t.map(() => 135), cadence: t.map(() => 88), distance: t.map((i) => i * 3), velocity: t.map(() => 3), altitude: t.map(() => 100),
+      lat: t.map((i) => lat0 + 0.008 * Math.sin((2 * Math.PI * i) / n)), lng: t.map((i) => lng0 + 0.012 * (1 - Math.cos((2 * Math.PI * i) / n)) + 0.002 * Math.sin((6 * Math.PI * i) / n)) } as never));
+}
+
+test('a ride that comes as a file has its small map in the Activities list and the month, and so does one already in', async ({ page }, info) => {
+  test.setTimeout(150_000);
+  // A rider with nothing connected (15 Dec 2026): the small map can come only from the ride's own file.
+  const s = await setUp(page, 'new');
+  // No activities yet: the empty page's own button.
+  await go(page, '#/rides');
+  await page.getByRole('button', { name: 'Add activity files', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Add activity files' });
+  await sheet.getByLabel('Activity files', { exact: true }).setInputFiles([{ name: 'loop.fit', buffer: routeFit(daysAgo(1, 9)), mimeType: 'application/octet-stream' }]);
+  // The empty page, and its sheet with it, gives way to the list as soon as the activity is in.
+  const row = page.locator('.actlist a[href*="#/rides/file-"]').first();
+  await expect(row).toBeVisible({ timeout: 30_000 });
+  if (await sheet.isVisible()) await sheet.getByRole('button', { name: 'Close' }).click();
+  await expect(row.locator('.route-thumb')).toBeVisible({ timeout: 20_000 });
+  await expect(row.locator('.act-pic.skeleton')).toHaveCount(0);
+  await looksRight(s, info, 'Activities list with a ride that came as a file');
+  await page.getByRole('button', { name: 'Month', exact: true }).click();
+  // Yesterday may be in last month.
+  const item = page.locator('.month-item[href*="#/rides/file-"]');
+  if (!(await item.count())) await page.getByRole('button', { name: 'Previous month' }).click();
+  await expect(item.locator('.route-thumb')).toBeVisible({ timeout: 20_000 });
+  await looksRight(s, info, 'Activities month with a ride that came as a file');
+  // As a device on the earlier build left it: the ride and its file, with no small picture kept. Opened again, the list
+  // draws it from the file, without the ride's own page being opened.
+  await page.evaluate(async () => {
+    const db: IDBDatabase = await new Promise((ok, no) => { const r = indexedDB.open('ride'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+    const tx = db.transaction(['thumbs'], 'readwrite');
+    tx.objectStore('thumbs').clear();
+    await new Promise((ok) => { tx.oncomplete = ok; });
+    db.close();
+  });
+  await page.reload();
+  await go(page, '#/rides');
+  await expect(page.locator('.actlist a[href*="#/rides/file-"]').first().locator('.route-thumb')).toBeVisible({ timeout: 20_000 });
+  const kept = await page.evaluate(async () => {
+    const db: IDBDatabase = await new Promise((ok, no) => { const r = indexedDB.open('ride'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+    const all = await new Promise<Array<{ route?: unknown[] }>>((ok) => { const q = db.transaction(['thumbs']).objectStore('thumbs').getAll(); q.onsuccess = () => ok(q.result); });
+    db.close();
+    return all.filter((t) => (t.route?.length ?? 0) > 2).length;
+  });
+  expect(kept).toBe(1);
+  expect(s.problems).toEqual([]);
+});

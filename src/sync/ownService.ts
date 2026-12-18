@@ -7,6 +7,7 @@ import type { StreamSet } from '../data/db';
 import { getThresholdCtx, thresholdsOf } from '../engine/thresholdCtx';
 import { applyCorrections, applyTotals, correctionsPending, correctRecording, fixSig, partTotals, validTrim } from '../engine/corrections';
 import { durationFor } from './intervals';
+import { buildThumb, THUMB_VERSION, type Thumb } from '../data/thumbs';
 
 /**
  * Stage 1 (22 Nov 2026): Antogo's own numbers for every activity with a recording. Worked out from the activity's
@@ -225,6 +226,32 @@ async function workOutOne(r: Ride, p: Profile, kept: boolean, known: OwnRecord |
   if (moved || (known?.fix ?? '') !== fixSig(edit) || correctionsPending(r, edit)) await forgetReadings(r.id);
   // Counted as changed only when something about the activity is different afterwards.
   return JSON.stringify(next) !== JSON.stringify(r);
+}
+
+/** Told of each small picture kept by keepThumb, so a list or month already on screen shows it at once. */
+const thumbListeners = new Set<(t: Thumb) => void>();
+export function onThumbKept(fn: (t: Thumb) => void): () => void { thumbListeners.add(fn); return () => { thumbListeners.delete(fn); }; }
+/** A small picture with something in it: a route or an effort shape. */
+export const thumbHasPicture = (t: Thumb | undefined | null): boolean => !!(t?.route || t?.profile);
+
+/**
+ * An activity's small picture (its route, else its effort), built from its own recording and kept on this device (15 Dec
+ * 2026). Called as each file comes in by any route (Add files, the folder, Garmin by key, Apple Health, the player,
+ * Cockpit's rides through the folder), with the recording just read; and by the Activities list and the month for an
+ * activity already in, from its kept file. A picture already kept with something in it is left as it is; an empty one
+ * (an activity Intervals.icu passed on without its detail) is built again from the file. Undefined when the activity has
+ * no recording to draw from.
+ */
+export async function keepThumb(id: string, whole?: StreamSet): Promise<Thumb | undefined> {
+  const have = await db.thumbs.get(id);
+  if (have && have.v === THUMB_VERSION && thumbHasPicture(have)) return have;
+  const s = whole ?? (await wholeRecordingOf(id).catch(() => undefined));
+  if (!s || s.time.length < 2) return undefined;
+  const t = buildThumb(id, await corrected(id, s));
+  if (!thumbHasPicture(t) && have && have.v === THUMB_VERSION) return have;
+  await db.thumbs.put(t);
+  thumbListeners.forEach((fn) => fn(t));
+  return t;
 }
 
 /** What was read from an activity's recording and kept (its power curve, small picture, the coach's reading): dropped, to be read again. */

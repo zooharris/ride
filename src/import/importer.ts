@@ -6,7 +6,7 @@ import { durationFor, sportOf, uploadActivityFile } from '../sync/intervals';
 import { NOT_ACTIVITY, readActivityFile, type ParsedActivity } from './readers';
 import { zipEntries, zipRead, type ZipEntry } from './zip';
 import { fillDays, wellnessFile, wellnessFromJson } from './wellnessExport';
-import { applyRec, workOut } from '../sync/ownService';
+import { applyRec, keepThumb, workOut } from '../sync/ownService';
 import { refreshThresholds } from '../data/thresholds';
 import { thresholdsOf } from '../engine/thresholdCtx';
 import { periodsOf, type Period } from '../engine/thresholdHistory';
@@ -268,9 +268,14 @@ export async function addActivity(parsed: ParsedActivity, bytes: Uint8Array, p: 
         await rescorer()(fuller, p);
       }
       await db.rides.put(fuller);
+      await keepThumb(same.id, parsed.streams ? { ...parsed.streams, id: same.id } : undefined);
       return 'already';
     }
-    if (kept?.status !== 'kept') await db.files.put(file(same.id, same.date));
+    if (kept?.status !== 'kept') {
+      await db.files.put(file(same.id, same.date));
+      // The activity it matches may have come without its detail (no map, no effort): its own file draws it now.
+      await keepThumb(same.id, parsed.streams ? { ...parsed.streams, id: same.id } : undefined);
+    }
     return 'already';
   }
   await db.files.put(file(ride.id, ride.date));
@@ -283,6 +288,9 @@ export async function addActivity(parsed: ParsedActivity, bytes: Uint8Array, p: 
     await rescorer()(out, p);
   }
   await db.rides.put(out);
+  // Its small picture for the Activities list and the month, from the file just read (15 Dec 2026): a ride that comes
+  // as a file has nothing at Intervals.icu to draw it from.
+  await keepThumb(ride.id, parsed.streams ? { ...parsed.streams, id: ride.id } : undefined);
   return out;
 }
 

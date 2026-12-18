@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { cachedRecording, corrected } from '../sync/ownService';
+import { cachedRecording, corrected, keepThumb, onThumbKept, thumbHasPicture } from '../sync/ownService';
 import { db, STREAMS_VERSION } from '../data/db';
 import { buildThumb, THUMB_VERSION, type Thumb } from '../data/thumbs';
 import type { Profile, Ride, Workout } from '../engine/types';
@@ -14,11 +14,13 @@ import { MAP_CREDIT } from '../map/look';
 import { askPicture, fingerprint, holdPicturesWhile, shownPicture, type Picture } from '../map/pictures';
 import { useMapLook } from './useMapLook';
 
-/* ---------- getting an activity's picture: from this device, else once from Intervals.icu ---------- */
+/* ---------- getting an activity's picture: from this device (its recording or its own file), else once from Intervals.icu ---------- */
 
 const pictured = (r: Ride) => !r.notTraining && r.sport !== 'strength' && r.sport !== 'mobility';
 const memo = new Map<string, Thumb | null>();
 const waiting = new Map<string, Set<(t: Thumb | null) => void>>();
+/** Every box on screen, by activity: told when a picture is kept for it later (a file arriving while the list is open). */
+const showing = new Map<string, Set<(t: Thumb | null) => void>>();
 const failed = new Set<string>();
 const queue: string[] = [];
 let running = 0;
@@ -30,12 +32,31 @@ function settle(id: string, t: Thumb | null) {
   waiting.delete(id);
 }
 
+// A picture kept from a file as it came in (any route) replaces whatever the box had.
+onThumbKept((t) => { failed.delete(t.id); memo.set(t.id, t); showing.get(t.id)?.forEach((fn) => fn(t)); });
+
+/**
+ * In order (15 Dec 2026): a picture already kept; the recording cached on this device; the activity's own file kept on
+ * this device (a ride that came as a file, by any route, has nothing at Intervals.icu); and only then, once, Intervals.icu.
+ * A kept picture with nothing in it (Intervals.icu passed the activity on without its detail) is tried again from the
+ * file, never from Intervals.icu again.
+ */
 async function load(id: string): Promise<Thumb | null> {
   const kept = await db.thumbs.get(id);
-  if (kept && kept.v === THUMB_VERSION) return kept;
+  const current = kept && kept.v === THUMB_VERSION ? kept : undefined;
+  if (current && thumbHasPicture(current)) return current;
   // A recording already opened on this device has everything needed.
   const st = await cachedRecording(id);
-  if (st && (st.v ?? 0) >= 2 && (st.v ?? 0) <= STREAMS_VERSION) { const t = buildThumb(id, st); await db.thumbs.put(t); return t; }
+  let empty = current;
+  if (st && (st.v ?? 0) >= 2 && (st.v ?? 0) <= STREAMS_VERSION) {
+    const t = buildThumb(id, st);
+    if (thumbHasPicture(t)) { await db.thumbs.put(t); return t; }
+    empty = t;
+  }
+  const fromFile = await keepThumb(id);
+  if (fromFile) return fromFile;
+  // Known to have nothing to draw: kept as such, and Intervals.icu is not asked again.
+  if (empty) { if (empty !== current) await db.thumbs.put(empty); return empty; }
   const c = await credentials();
   if (!c) return null;
   const t = buildThumb(id, await corrected(id, await fetchThumbStreams(c, id)));
@@ -60,14 +81,17 @@ export function useThumb(r: Ride | undefined): Thumb | null | undefined {
   const [t, setT] = useState<Thumb | null | undefined>(id ? memo.get(id) : null);
   useEffect(() => {
     if (!id) { setT(null); return; }
-    if (memo.has(id)) { setT(memo.get(id)); return; }
-    if (failed.has(id)) { setT(null); return; }
-    setT(undefined);
     let alive = true;
     const fn = (x: Thumb | null) => { if (alive) setT(x); };
+    if (!showing.has(id)) showing.set(id, new Set());
+    showing.get(id)!.add(fn);
+    const done = () => { alive = false; waiting.get(id)?.delete(fn); showing.get(id)?.delete(fn); if (!showing.get(id)?.size) showing.delete(id); };
+    if (memo.has(id)) { setT(memo.get(id)); return done; }
+    if (failed.has(id)) { setT(null); return done; }
+    setT(undefined);
     if (!waiting.has(id)) { waiting.set(id, new Set()); queue.push(id); pump(); }
     waiting.get(id)!.add(fn);
-    return () => { alive = false; waiting.get(id)?.delete(fn); };
+    return done;
   }, [id]);
   return t;
 }

@@ -304,7 +304,8 @@ export function generatePlan(req: PlanRequest): Plan {
     const fixedSessions = refit ? (req.pastSessions ?? []).filter((x) => x.date >= weekStart && x.date < req.notBefore! && !gone(x.date)) : [];
     const keep = new Set((req.onCalendar ?? []).filter((x) => x.date >= weekStart && x.date < addDays(weekStart, 7)).map((x) => x.id));
     const shop = shopWeek(need, slots, { ...ctxBase, testBasis: findTest?.basis, recent: recentFor(weekStart), heldFamilies: held?.length ? held : undefined, onCalendar: keep.size ? keep : undefined }, refit ? { before: req.notBefore!, sessions: fixedSessions } : undefined);
-    let sessions = refit ? [...fixedSessions, ...shop.sessions] : shop.sessions;
+    const shopped = keepDays(shop.sessions, req.onCalendar);
+    let sessions = refit ? [...fixedSessions, ...shopped] : shopped;
     if (sessions.some((x) => x.type === 'test' || x.workout.family === 'test')) testPending = false;
     if (need.test && sessions.some((x) => x.type === 'test') && !saidTest) {
       saidTest = true;
@@ -367,6 +368,27 @@ export function shopLibrary(basis: Basis, equipment: Equipment[], own: Workout[]
     walks: ready.filter((w) => w.kind === 'walk'),
     runs: ready.filter((w) => w.kind === 'run'),
   };
+}
+
+/**
+ * The same easy rides as the calendar has this week, on other days of it, are not a change: they stay on the days they
+ * are on (22 Dec 2026). Fitting a week to its budget swaps easy rides one at a time, and a re-check, which starts from
+ * the calendar's rides, can end with the same ones in another order.
+ */
+function keepDays(sessions: PlannedSession[], onCalendar: Array<{ date: string; id: string }> | undefined): PlannedSession[] {
+  if (!onCalendar?.length) return sessions;
+  const easy = sessions.filter((x) => x.kind === 'ride' && (x.type === 'endurance' || x.type === 'recovery'));
+  const idOf = (x: PlannedSession) => x.workout.libraryId ?? x.workout.id;
+  const here = easy.map((x) => onCalendar.filter((c) => c.date === x.date && easy.some((y) => idOf(y) === c.id)).map((c) => c.id));
+  if (easy.length < 2 || here.some((ids) => ids.length !== 1)) return sessions;
+  const was = here.map((ids) => ids[0]), now = easy.map(idOf);
+  if (was.join() === now.join() || [...was].sort().join() !== [...now].sort().join()) return sessions;
+  return sessions.map((x) => {
+    const i = easy.indexOf(x);
+    if (i < 0) return x;
+    const { workout, seconds, tss, type } = easy[now.indexOf(was[i])];
+    return { ...x, workout, seconds, tss, type };
+  });
 }
 
 /** The reasoning for the first week planned: why strength, foot work and mobility sit where they do. */

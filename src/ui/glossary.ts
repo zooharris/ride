@@ -134,5 +134,5 @@ export const READINESS_HELP: Record<string, string> = {
   'Resting HR': GLOSSARY.restingHr.short,
   'Sleeping HR': 'Your average heart rate while asleep. Lower than your normal means recovered; a few beats higher means strain, a late meal or drink, heat, or illness coming on.',
   'Breathing rate': 'Breaths a minute while asleep. It barely moves from night to night, so a rise of one or two above your normal is one of the earliest signs of illness.',
-  Form: 'Fitness minus fatigue. Negative while building, positive when fresh; +5 to +20 is the window for an event.',
+  get Form(): string { const { fresh, event } = fixedNumbers().form; return `Fitness minus fatigue. Negative while building, positive when fresh; +${fresh} to +${event} is the window for an event.`; },
 };

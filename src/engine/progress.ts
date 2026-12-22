@@ -1,6 +1,7 @@
 // The numbers behind the Progress charts and the ride page's power charts.
 // Pure functions over rides, wellness and streams; nothing here touches storage.
 
+import { FIXED, intensityFamily, rideLoad, ridePowerIntensity, rideWattsPerBeat } from './metrics';
 import { HR_ZONES, type Zone } from './zones';
 import type { Ride, SessionKind, Wellness } from './types';
 import { addDays } from './load';
@@ -71,7 +72,7 @@ export function weeklyLoad(rides: Ride[], from: string, to: string, weekStartOf:
   for (const r of rides) {
     const i = idx.get(weekStartOf(r.date));
     if (i == null || r.date < from || r.date > to) continue;
-    const t = r.tss ?? 0;
+    const t = rideLoad(r) ?? 0;
     out[i].byKind[r.sport ?? 'ride'] += t;
     out[i].total += t;
   }
@@ -105,18 +106,19 @@ export const MAX_STEADY_DRIFT = 15;
 /**
  * Is this a steady aerobic ride, the kind efficiency factor and heart-rate
  * drift mean something on? An hour or more; endurance by the caller's word
- * (planned as such) or, failing that, by intensity factor at most 0.78 when
+ * (planned as such) or, failing that, by intensity at most 0.78 (Effective Intensity 0.67) when
  * one is known, or by average heart rate under 89% of threshold (the top of
  * heart-rate zone 2) when it is not; with a drift reading that is plausible.
  * One rule, so the Plan page and the Progress page cannot disagree.
  */
 export function isSteadyAerobicRide(r: Ride, lthr?: number, isEndurance?: (r: Ride) => boolean | undefined, zones: Zone[] = HR_ZONES): boolean {
   if (r.sport !== 'ride' || r.seconds < 3600) return false;
-  if (!(r.efficiencyFactor || r.decoupling != null)) return false;
+  if (!(rideWattsPerBeat(r) || r.decoupling != null)) return false;
   if (r.decoupling != null && Math.abs(r.decoupling) > MAX_STEADY_DRIFT) return false;
   const planned = isEndurance?.(r);
   if (planned != null) return planned;
-  if (r.intensityFactor != null) return r.intensityFactor <= 0.78;
+  const power = ridePowerIntensity(r);
+  if (power != null) return power <= FIXED[intensityFamily(r)].intensity.steady;
   if (r.averageHr && lthr) return r.averageHr / lthr < zones[1].high;
   return false;
 }
@@ -128,7 +130,7 @@ export function isSteadyAerobicRide(r: Ride, lthr?: number, isEndurance?: (r: Ri
 export function aerobicPoints(rides: Ride[], isEndurance: (r: Ride) => boolean | undefined, lthr?: number, zones?: Zone[]): Array<{ date: string; ef?: number; drift?: number; name: string }> {
   return rides
     .filter((r) => isSteadyAerobicRide(r, lthr, isEndurance, zones))
-    .map((r) => ({ date: r.date, ef: r.efficiencyFactor, drift: r.decoupling, name: r.name }))
+    .map((r) => ({ date: r.date, ef: rideWattsPerBeat(r), drift: r.decoupling, name: r.name }))
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 
@@ -164,7 +166,7 @@ export function wellnessDays(wellness: Wellness[], from: string, to: string): Ar
 /** Load per day, every activity summed. */
 export function dailyLoad(rides: Ride[]): Map<string, { tss: number; names: string[] }> {
   const m = new Map<string, { tss: number; names: string[] }>();
-  for (const r of rides) { const e = m.get(r.date) ?? { tss: 0, names: [] }; e.tss += r.tss ?? 0; e.names.push(r.name); m.set(r.date, e); }
+  for (const r of rides) { const e = m.get(r.date) ?? { tss: 0, names: [] }; e.tss += rideLoad(r) ?? 0; e.names.push(r.name); m.set(r.date, e); }
   return m;
 }
 

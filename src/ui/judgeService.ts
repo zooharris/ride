@@ -1,9 +1,10 @@
+import { loadsOf, rideLoad } from '../engine/metrics';
 import { coachView } from '../coach/gate';
 import { coachConfig, noteModelResult } from './coachConfig';
 import type { CoachConfig } from '../coach/llm';
 import { db, getSetting, setSetting } from '../data/db';
 import { assess, type PowerCurve } from '../engine/assessment';
-import { addDays, today } from '../engine/load';
+import { addDays, today, reachesIntensity } from '../engine/load';
 import { contribution } from '../engine/contribution';
 import { changeKeys, type Change, type Replan } from '../engine/adapt';
 import type { PlanWeek } from '../engine/planner';
@@ -96,6 +97,14 @@ function needsWords(w: PlanWeek | undefined): string | undefined {
   return parts.join(', ');
 }
 
+/** The plan's own verdict; when its figures are on the other scale, the same verdict with them restated. */
+function adviceIn(check: Replan): string {
+  const { plan } = check, k = check.scale ?? 1;
+  if (k === 1) return plan.advice;
+  if (plan.verdict === 'no-target') return '';
+  return `${plan.verdict === 'on-track' ? 'On track' : plan.verdict === 'close' ? 'Close' : 'Short'}: fitness should reach about ${Math.round(plan.projectedCtl * k)} against a goal that wants roughly ${Math.round(plan.requiredCtl * k)}.`;
+}
+
 /** Everything the judgment is made from. */
 export async function judgeInputs(data: AppData, check?: Replan | null, date = today()): Promise<JudgeInputs> {
   // The coach's gate for Apple Health (coach/gate): everything below is worked out from what the coach may have.
@@ -104,7 +113,7 @@ export async function judgeInputs(data: AppData, check?: Replan | null, date = t
   const active = await getActivePlan();
   const series = fitnessFromRides(data.rides);
   const fit = fitnessOn(series, date);
-  const ready = readinessToday(data.wellness, fit, date, data.rides);
+  const ready = readinessToday(data.wellness, fit, date, loadsOf(data.rides));
   const setAside = data.dayNotes.some((n) => n.date === date && n.badWellness);
   const curve = (await getSetting<{ curve: PowerCurve } | null>('powerCurve', null))?.curve;
   const assessment = assess({ today: date, profile, rides: data.rides, wellness: data.wellness, planned: data.planned, powerCurve: curve });
@@ -124,7 +133,7 @@ export async function judgeInputs(data: AppData, check?: Replan | null, date = t
   if (fit) morning.push(`Fitness ${Math.round(fit.ctl)}, fatigue ${Math.round(fit.atl)}, form ${Math.round(fit.tsb)} (42-day and 7-day weighted daily load; form is fitness minus fatigue).`);
   const forms = series.filter((f) => f.date > addDays(date, -90) && f.date <= date).map((f) => f.tsb).sort((a, b) => a - b);
   if (forms.length >= 30) morning.push(`This rider's form over the last 90 days: lowest ${Math.round(forms[0])}, middle ${Math.round(forms[Math.floor(forms.length / 2)])}, highest ${Math.round(forms[forms.length - 1])}.`);
-  const ratio = loadRatio(data.rides, date);
+  const ratio = loadRatio(loadsOf(data.rides), date);
   if (ratio != null) morning.push(`Load of the last 7 days against the last 28: ${ratio.toFixed(2)} (1.00 is steady).`);
   const last7 = data.wellness.filter((w) => w.date > addDays(date, -7) && w.date <= date).sort((a, b) => b.date.localeCompare(a.date));
   for (const w of last7) {
@@ -150,7 +159,7 @@ export async function judgeInputs(data: AppData, check?: Replan | null, date = t
   const nw = needsWords(thisWeek);
   if (nw) week.push(`The plan meant this week (${thisWeek!.label}) to carry ${nw}.`);
   const doneWeek = data.rides.filter((r) => r.date >= wk && r.date < date);
-  week.push(doneWeek.length ? `Done this week before today: ${doneWeek.map((r) => `${r.date} ${r.sport} ${Math.round(r.seconds / 60)} min ${Math.round(r.tss ?? 0)} TSS`).join('; ')} (total ${Math.round(doneWeek.reduce((t, r) => t + (r.tss ?? 0), 0))} TSS).` : 'Nothing done yet this week before today.');
+  week.push(doneWeek.length ? `Done this week before today: ${doneWeek.map((r) => `${r.date} ${r.sport} ${Math.round(r.seconds / 60)} min ${Math.round(rideLoad(r) ?? 0)} TSS`).join('; ')} (total ${Math.round(doneWeek.reduce((t, r) => t + (rideLoad(r) ?? 0), 0))} TSS).` : 'Nothing done yet this week before today.');
   if (check?.review.lines.length) week.push(...check.review.lines.map((l) => `Last week: ${l}`));
 
   // 6. The calendar, with refs.
@@ -180,7 +189,7 @@ export async function judgeInputs(data: AppData, check?: Replan | null, date = t
     const nextBuilt = check?.plan.weeks.find((w) => w.start === next?.start);
     if (next) plan.push(`Next week: ${next.label}${next.phase === 'recovery' ? ' (a recovery week)' : ''}${needsWords(nextBuilt) ? `; it needs ${needsWords(nextBuilt)}` : ''}.`);
     if (check) {
-      plan.push(`Fitness now ${Math.round(check.fitnessNow)}${check.fitnessPlanned != null ? `; the plan expected ${Math.round(check.fitnessPlanned)} today` : ''}. ${check.plan.advice}`.trim());
+      plan.push(`Fitness now ${Math.round(check.fitnessNow)}${check.fitnessPlanned != null ? `; the plan expected ${Math.round(check.fitnessPlanned)} today` : ''}. ${adviceIn(check)}`.trim());
     }
   }
 
@@ -437,13 +446,13 @@ export async function dayJudgment(data: AppData, date = today()): Promise<DayJud
   const av = active?.availability;
   const away = active?.away ?? [];
   const fit = fitnessOn(fitnessFromRides(data.rides), date);
-  const ready = readinessToday(data.wellness, fit, date, data.rides);
+  const ready = readinessToday(data.wellness, fit, date, loadsOf(data.rides));
   const setAside = data.dayNotes.some((n) => n.date === date && n.badWellness);
   // Yesterday's kind, for the rider's own morning-after evidence.
   const y = addDays(date, -1);
   const yRides = data.rides.filter((r) => r.date === y);
   const yesterdayKind = yRides.some((r) => r.sport === 'ride' && r.seconds >= 2.5 * 3600) ? 'long' as const
-    : yRides.some((r) => r.sport === 'ride' && (r.intensityFactor ?? 0) >= 0.85) ? 'hard' as const
+    : yRides.some((r) => r.sport === 'ride' && reachesIntensity(r, 'hard')) ? 'hard' as const
     : yRides.some((r) => r.sport === 'strength') ? 'strength' as const : undefined;
   let morningAfterCost: number | undefined;
   if (yesterdayKind) {
@@ -483,7 +492,7 @@ export async function dayJudgment(data: AppData, date = today()): Promise<DayJud
   const rides: DayOption[] = allWorkouts(data.mine).filter((w) => w.kind === 'ride' && w.source !== 'generated' && w.bases.includes(profile.basis) && w.family !== 'test' && (!av || w.setting === 'any' || w.setting === (outdoor ? 'outdoor' : 'indoor')))
     .map((w) => ({ id: w.id, name: w.name, family: w.family, minutes: minutesOf(w), setting: w.setting }));
   return judgeTheDay({
-    date, readiness: ready, setAside, loads: data.rides.map((r) => ({ date: r.date, tss: r.tss ?? 0 })),
+    date, readiness: ready, setAside, loads: loadsOf(data.rides),
     yesterdayKind, morningAfterCost, performance, week,
     hours: av?.hours, rideAllowed: (d) => !kindAllowed('ride', d, { availability: av, away }), rides,
   });

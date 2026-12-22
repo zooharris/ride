@@ -1,4 +1,5 @@
-import type { Fitness, PlannedWorkout, Profile, Ride, Wellness } from '../engine/types';
+import { fixedNumbers, loadsOf } from '../engine/metrics';
+import type { DayLoad, Fitness, PlannedWorkout, Profile, Ride, Wellness } from '../engine/types';
 import { addDays, fitnessSeries, historyStart, isoDate, today } from '../engine/load';
 import { BASELINE_DAYS, readiness, type Readiness, type ReadinessInput } from '../engine/readiness';
 import { miles } from '../engine/units';
@@ -6,7 +7,7 @@ import { miles } from '../engine/units';
 /** Fitness series from stored activities, from the start of the history (see historyStart) to today. */
 export function fitnessFromRides(rides: Ride[], to = today()): Fitness[] {
   const from = historyStart(rides.map((r) => r.date), to);
-  const loads = rides.filter((r) => r.date >= from).map((r) => ({ date: r.date, tss: r.tss ?? 0 }));
+  const loads = loadsOf(rides.filter((r) => r.date >= from));
   return fitnessSeries(loads, from, to);
 }
 
@@ -20,7 +21,7 @@ export function fitnessOn(series: Fitness[], date: string): Fitness | undefined 
  * two-low-days rule, and how the last week's load compares with the last four weeks'. Never
  * stored: any day can be worked out again, always on the current calibration.
  */
-export function readinessToday(wellness: Wellness[], fitness: Fitness | undefined, date = today(), loads?: Array<{ date: string; tss?: number }>): Readiness {
+export function readinessToday(wellness: Wellness[], fitness: Fitness | undefined, date = today(), loads?: DayLoad[]): Readiness {
   return readinessOn(date, byDate(wellness), fitness?.tsb ?? 0, loads);
 }
 
@@ -32,19 +33,19 @@ const baselineFor = (map: Map<string, Wellness>, date: string): Wellness[] => {
 const byDate = (wellness: Wellness[]) => new Map(wellness.map((w) => [w.date, w]));
 
 /** Average daily load over the 7 days to `date` against the 28 days to it; undefined without enough training to compare. */
-export function loadRatio(loads: Array<{ date: string; tss?: number }> | undefined, date: string): number | undefined {
+export function loadRatio(loads: DayLoad[] | undefined, date: string): number | undefined {
   if (!loads?.length) return undefined;
   const from28 = addDays(date, -27), from7 = addDays(date, -6);
   let s28 = 0, s7 = 0;
   for (const l of loads) {
     if (l.date < from28 || l.date > date) continue;
-    s28 += l.tss ?? 0;
-    if (l.date >= from7) s7 += l.tss ?? 0;
+    s28 += l.tss;
+    if (l.date >= from7) s7 += l.tss;
   }
-  return s28 >= 100 ? (s7 / 7) / (s28 / 28) : undefined;
+  return s28 >= fixedNumbers().load.leastMonth ? (s7 / 7) / (s28 / 28) : undefined;
 }
 
-function readinessOn(date: string, map: Map<string, Wellness>, tsb: number, loads?: Array<{ date: string; tss?: number }>): Readiness {
+function readinessOn(date: string, map: Map<string, Wellness>, tsb: number, loads?: DayLoad[]): Readiness {
   const y = addDays(date, -1);
   return readiness(map.get(date), baselineFor(map, date), tsb, { yesterday: map.get(y), yesterdayBaseline: baselineFor(map, y), loadRatio: loadRatio(loads, date) });
 }
@@ -54,7 +55,7 @@ function readinessOn(date: string, map: Map<string, Wellness>, tsb: number, load
  * A day is left out until it has a normal to compare with (at least a week of HRV or sleep
  * before it) and a morning of its own.
  */
-export function readinessSeries(wellness: Wellness[], series: Fitness[], loads: Array<{ date: string; tss?: number }>, from: string, to: string): Array<{ date: string; score: number; band: Readiness['band'] }> {
+export function readinessSeries(wellness: Wellness[], series: Fitness[], loads: DayLoad[], from: string, to: string): Array<{ date: string; score: number; band: Readiness['band'] }> {
   const map = byDate(wellness);
   const tsbOn = new Map(series.map((f) => [f.date, f.tsb]));
   const out: Array<{ date: string; score: number; band: Readiness['band'] }> = [];

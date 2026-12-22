@@ -1,5 +1,6 @@
 import { DRIFT_SKIP, DRIFT_STEADY_MIN, hrDrift } from './drift';
-import { ridePower, weightedPower, type Stops } from './ridePower';
+import { effectivePower, ridePower, weightedPower, type Stops } from './ridePower';
+import { family } from './metrics';
 export { hrDrift };
 import type { Basis, Profile, Ride, SessionKind, Workout } from './types';
 import { hrAtPower, type HrAtPower } from './hrPower';
@@ -22,8 +23,11 @@ import { addDays } from './load';
  * Everything is measured against the signed-in rider's own settings and
  * history; nothing here is set for any one rider.
  */
-/** 3 (4 Nov 2026, Part A9): a planned test is marked, so its drift and its steps are not read. */
-export const READ_VERSION = 3;
+/**
+ * 3 (4 Nov 2026, Part A9): a planned test is marked, so its drift and its steps are not read.
+ * 4 (22 Dec 2026, Build 1): Antogo's Effective figures beside the conventional ones; the words use the family that leads.
+ */
+export const READ_VERSION = 4;
 /** How far back activities are read. */
 export const READ_DAYS = 84;
 /** The steady part of a ride starts after the warm-up. */
@@ -56,6 +60,10 @@ export interface ActivityRead {
   peakHr?: number;
   normalizedPower?: number;
   intensityFactor?: number;
+  /** The same three in Antogo's metrics; `effectiveTss` only when the activity has a second load. */
+  effectivePower?: number;
+  effectiveIntensity?: number;
+  effectiveTss?: number;
   /** Power in the last quarter of the steady part over the first quarter (1 = held, 0.9 = 10% down). */
   fade?: number;
   /** Heart rate drifting up against power from the first half of the steady part to the second, in percent (positive = drifted up). */
@@ -154,10 +162,10 @@ export function powerFade(time: number[], watts: number[] | undefined): number |
 }
 
 /** Weighted power by the calculation the whole app uses (engine/ridePower); nothing under a minute of recording. */
-function weighted(s: Streams, watts: number[]): number | undefined {
-  if (Math.min(s.time.length, watts.length) < 60) return undefined;
-  const w = weightedPower(ridePower({ time: s.time, watts, stops: s.pauses }).ride);
-  return w ? Math.round(w) : undefined;
+function powerOf(s: Streams, watts: number[]): { weighted?: number; effective?: number } {
+  if (Math.min(s.time.length, watts.length) < 60) return {};
+  const { ride } = ridePower({ time: s.time, watts, stops: s.pauses }), w = weightedPower(ride), e = effectivePower(ride);
+  return { ...(w ? { weighted: Math.round(w) } : {}), ...(w && e ? { effective: Math.round(e) } : {}) };
 }
 
 /** One activity's read. `s` is whatever recording there is; without one, only the activity's own numbers are used. */
@@ -172,6 +180,7 @@ export function readActivity(r: Ride, s: Streams | undefined, ctx: ReadContext):
   const out: ActivityRead = {
     id: r.id, date: r.date, v: READ_VERSION, name: r.name, kind: r.sport, seconds: r.seconds,
     ...(r.tss != null ? { tss: Math.round(r.tss) } : {}),
+    ...(r.effectiveLoad != null ? { effectiveTss: Math.round(r.effectiveLoad) } : {}),
     has: { power: hasPower, hr: hasHr, breathing: false, streams: time.length > 0 },
     ftpAtRead: p.ftp, lthrAtRead: p.lthr,
     ...(ctx.effort ? { effort: ctx.effort } : {}),
@@ -208,11 +217,15 @@ export function readActivity(r: Ride, s: Streams | undefined, ctx: ReadContext):
 
   // Power.
   if (!onFoot) {
-    const np = s && watts && time.length ? weighted(s, watts) : undefined;
-    const npv = np ?? r.normalizedPower;
+    const got = s && watts && time.length ? powerOf(s, watts) : {};
+    const npv = got.weighted ?? r.normalizedPower, ep = got.effective ?? r.effectivePower;
     if (npv) {
       out.normalizedPower = Math.round(npv);
       if (p.ftp > 0) out.intensityFactor = Math.round((npv / p.ftp) * 100) / 100;
+      if (ep) {
+        out.effectivePower = Math.round(ep);
+        if (p.ftp > 0) out.effectiveIntensity = Math.round((ep / p.ftp) * 100) / 100;
+      }
     } else if (r.intensityFactor) out.intensityFactor = r.intensityFactor;
     if (watts && time.length) {
       const fade = powerFade(time, watts);
@@ -351,7 +364,11 @@ export function readWords(read: ActivityRead, ctx: WordsContext): string[] {
   const zones = read.powerZones ? zoneWords(read.powerZones, 'power') : zoneWords(read.hrZones, 'heart-rate');
   if (zones) bits.push(zones);
   if (read.powerZones && read.hrZones && read.kind === 'ride') { /* power zones already said */ }
-  if (read.normalizedPower) bits.push(`normalized power ${read.normalizedPower} W${read.intensityFactor ? ` (intensity ${read.intensityFactor.toFixed(2)} of FTP)` : ''}`);
+  // The family of metrics that leads; a reading from before it held both keeps its conventional figures.
+  const own = family() === 'effective' && read.effectivePower != null;
+  const power = own ? read.effectivePower : read.normalizedPower, intensity = own ? read.effectiveIntensity : read.intensityFactor;
+  const load = family() === 'effective' ? read.effectiveTss ?? read.tss : read.tss;
+  if (power) bits.push(`normalized power ${power} W${intensity ? ` (intensity ${intensity.toFixed(2)} of FTP)` : ''}`);
   if (read.averageHr) bits.push(`average heart rate ${read.averageHr} bpm${read.peakHr ? `, peak ${read.peakHr} bpm` : ''}`);
   const vs = hrVsNormal(read, ctx.reads);
   if (vs && Math.abs(vs.beats) >= 1) bits.push(`heart rate at ${vs.from} to ${vs.to} W averaged ${Math.abs(Math.round(vs.beats))} bpm ${vs.beats > 0 ? 'above' : 'below'} the rider's usual for that power over the previous 8 weeks`);
@@ -372,7 +389,7 @@ export function readWords(read: ActivityRead, ctx: WordsContext): string[] {
   }
   if (read.effort) bits.push(`effort ${read.effort}/10`);
   if (!read.has.streams && !read.zoneSource) bits.push('no recording beyond its duration and load');
-  out.push(`${minutesWords(read.seconds)} ${KIND_WORD[read.kind]}${read.tss != null ? `, training load ${read.tss} TSS` : ''}${bits.length ? `: ${bits.join('; ')}` : ''}.`);
+  out.push(`${minutesWords(read.seconds)} ${KIND_WORD[read.kind]}${load != null ? `, training load ${load} TSS` : ''}${bits.length ? `: ${bits.join('; ')}` : ''}.`);
   if (read.planned) {
     const pl = read.planned;
     const parts: string[] = [];

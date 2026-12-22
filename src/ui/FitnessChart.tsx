@@ -1,9 +1,10 @@
+import { loadsOf } from '../engine/metrics';
 import type { HrNumbers } from '../engine/mornings';
 import type { Fitness, PlannedWorkout, Ride, Wellness, Workout } from '../engine/types';
 import { addDays } from '../engine/load';
 import { aerobicPoints, dailyLoad, rollingDays, rollingMean } from '../engine/progress';
 import { DAY_KIND_PHRASE, dayKind } from '../engine/mornings';
-import { FORM_BANDS, LineChart, type ChartMarker, type ChartSeries } from './LineChart';
+import { formBands, LineChart, type ChartMarker, type ChartSeries } from './LineChart';
 import { findWorkout } from './store';
 import { plannedTss } from './week';
 import { GLOSSARY } from './glossary';
@@ -147,7 +148,7 @@ export function FitnessChart({ series, projection = [], range = '3m', events = [
     };
     // Readiness: worked out for every day on the current calibration (it is never stored), on its own 0–100 scale.
     if (has('readiness')) {
-      const rs = new Map(readinessSeries(data.wellness, series, data.rides, histDates[0], histDates[histDates.length - 1]).map((r) => [r.date, r]));
+      const rs = new Map(readinessSeries(data.wellness, series, loadsOf(data.rides), histDates[0], histDates[histDates.length - 1]).map((r) => [r.date, r]));
       const vals = [...histDates.map((d) => rs.get(d)?.score ?? null), ...Array(all.length - n).fill(null)];
       lines.push({ name: 'readiness', group: 'readiness', color: 'var(--accent)', values: vals, width: 2, scale: 'own', scaleKey: 'readiness', ownRange: [0, 100], ownBands: has('form') ? undefined : READINESS_BANDS,
         explain: GLOSSARY.readiness.short, format: (v) => { const b = v >= 65 ? 'go' : v >= 50 ? 'ease' : v >= 35 ? 'easy' : 'rest'; return `${Math.round(v)} (${BAND_NAME[b]})`; } });
@@ -188,7 +189,7 @@ export function FitnessChart({ series, projection = [], range = '3m', events = [
       xLabels={dates}
       xTick={(d, i) => (i === 0 || i === all.length - 1 || (i % step === 0 && i < all.length - step / 2)) ? fmt(d) : null}
       yTitle="training load points"
-      bands={has('form') ? FORM_BANDS : []}
+      bands={has('form') ? formBands() : []}
       markers={markers}
       height={height}
       fmtX={fmtDay}

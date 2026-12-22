@@ -6,7 +6,7 @@ import type { ActivityEdit, Ride } from './types';
  */
 
 /** The numbers that come from power, and those that come from heart rate. Efficiency and drift need both. */
-export const POWER_FIELDS: Array<keyof Ride> = ['normalizedPower', 'averagePower', 'intensityFactor', 'variabilityIndex', 'workKj', 'workAboveFtpKj', 'powerZoneSeconds', 'sweetSpotSeconds', 'powerCoverage', 'reserveUsedKj', 'carbsUsedG', 'carbsEstimated', 'eftp', 'efficiencyFactor', 'decoupling'];
+export const POWER_FIELDS: Array<keyof Ride> = ['effectivePower', 'effectiveIntensity', 'effectiveCarbsG', 'effectiveFrom', 'normalizedPower', 'averagePower', 'intensityFactor', 'variabilityIndex', 'workKj', 'workAboveFtpKj', 'powerZoneSeconds', 'sweetSpotSeconds', 'powerCoverage', 'reserveUsedKj', 'carbsUsedG', 'carbsEstimated', 'eftp', 'efficiencyFactor', 'decoupling'];
 export const HR_FIELDS: Array<keyof Ride> = ['averageHr', 'maxHr', 'hrZoneSeconds', 'efficiencyFactor', 'decoupling'];
 
 export type Fix = Pick<ActivityEdit, 'ftp' | 'lthr' | 'noPower' | 'noHr' | 'start' | 'trim'>;

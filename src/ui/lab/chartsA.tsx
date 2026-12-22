@@ -1,3 +1,4 @@
+import { fixedNumbers, rideLoad } from '../../engine/metrics';
 import { useMemo, useState } from 'preact/hooks';
 import { addDays } from '../../engine/load';
 import { CURVE_LABELS, CURVE_SECONDS, bestCurve, dailyLoad } from '../../engine/progress';
@@ -6,10 +7,10 @@ import { boardRow, recordLines } from '../../engine/recordBoard';
 import { RecordsPage, recordValue } from './Records';
 import { DurabilityPage, HOLDS } from './Durability';
 import { fitCp, FIT_SECONDS } from '../../engine/cpFit';
-import { formZone, FORM_EDGES, FORM_ZONES } from '../../engine/formZones';
+import { formZone, formEdges, FORM_ZONES } from '../../engine/formZones';
 import { hasPowerHistory } from '../../engine/hrRecords';
 import { periodBefore, PERIOD_LABEL } from '../../engine/lab';
-import { RAMP_WISE, weeklyGain } from '../../engine/labMore';
+import { rampWise, weeklyGain } from '../../engine/labMore';
 import { knownFtp } from '../../engine/known';
 import { findWorkout } from '../store';
 import { weekStart } from '../derived';
@@ -72,7 +73,7 @@ function FitnessPage({ L }: { L: LabData }) {
   return (
     <ChartShell
       context={<>Fitness, fatigue and form · {periodWords(L)}</>}
-      lead={<>Fitness is <b>{Math.round(last.ctl)}</b>, {Math.abs(change) < 1 ? 'level' : change > 0 ? `up ${Math.round(change)}` : `down ${Math.round(-change)}`} over {periodWords(L)}. Form is <b style={`color:${formColor(last.tsb)}`}>{sg(last.tsb)}, {z.name.toLowerCase()}</b>: {z.says}.</>}
+      lead={<>Fitness is <b>{Math.round(last.ctl)}</b>, {Math.abs(change) < fixedNumbers().fitness.change ? 'level' : change > 0 ? `up ${Math.round(change)}` : `down ${Math.round(-change)}`} over {periodWords(L)}. Form is <b style={`color:${formColor(last.tsb)}`}>{sg(last.tsb)}, {z.name.toLowerCase()}</b>: {z.says}.</>}
       readout={f && <>
         <div class="lc-when">{future ? `${longDay(f.date)} · if the plan is ridden` : at == null ? 'Today' : longDay(f.date)}</div>
         <div class="lc-big">{Math.round(f.ctl)} <small>fitness</small></div>
@@ -88,13 +89,13 @@ function FitnessPage({ L }: { L: LabData }) {
         <hr /><p>Highest fitness in this period: {Math.round(peak.ctl)}, on {short(peak.date)}. Lowest: {Math.round(low.ctl)}, on {short(low.date)}.</p>
       </>}
       legend={<Legend items={[{ name: 'Fitness', color: C.gold }, { name: 'Fatigue', color: C.violet }, { name: 'Training stress each day (right-hand scale)', color: C.bar, kind: 'block' }, ...(proj.length ? [{ name: 'If the plan is ridden', color: C.gold, dash: '6 5' }] : []), ...FORM_ZONES.map((q, k) => ({ name: q.name, color: FORM_C[k], kind: 'block' as const })).reverse()]} />}
-      how={<>Three lanes share one span of days. On top, the gold line is fitness, your average daily training stress over about six weeks; the thin violet line is fatigue, the same over one week; the faint bars are each day’s stress.{proj.length ? ' Right of “Today”, the dashed lines are where both go if the rides on your calendar are ridden as written.' : ''} In the middle, form is fitness less fatigue, colored by the band it sits in. At the bottom, each bar is the fitness gained or lost in a week; the dashed line marks +{RAMP_WISE}, above which a week is building faster than is wise for long. Run a finger across any lane to read a day in all three.</>}
-      plain={<>Fitness climbs when the weeks are steady and falls when they stop. Form below zero is normal while you are building; it is “too much” only when it stays under {FORM_EDGES.much}. A week that adds more than {RAMP_WISE} to fitness is a general sign of building faster than is wise for long.</>}
+      how={<>Three lanes share one span of days. On top, the gold line is fitness, your average daily training stress over about six weeks; the thin violet line is fatigue, the same over one week; the faint bars are each day’s stress.{proj.length ? ' Right of “Today”, the dashed lines are where both go if the rides on your calendar are ridden as written.' : ''} In the middle, form is fitness less fatigue, colored by the band it sits in. At the bottom, each bar is the fitness gained or lost in a week; the dashed line marks +{rampWise()}, above which a week is building faster than is wise for long. Run a finger across any lane to read a day in all three.</>}
+      plain={<>Fitness climbs when the weeks are steady and falls when they stop. Form below zero is normal while you are building; it is “too much” only when it stays under {formEdges().much}. A week that adds more than {rampWise()} to fitness is a general sign of building faster than is wise for long.</>}
       tiles={[
-        { name: 'Fitness', value: Math.round(last.ctl), note: `${Math.abs(change) < 1 ? 'level' : sg(change)} over ${periodWords(L)}`, color: C.gold },
+        { name: 'Fitness', value: Math.round(last.ctl), note: `${Math.abs(change) < fixedNumbers().fitness.change ? 'level' : sg(change)} over ${periodWords(L)}`, color: C.gold },
         { name: 'Fatigue', value: Math.round(last.atl), note: 'the last week’s average daily stress', color: C.violet },
         { name: 'Form', value: sg(last.tsb), note: z.name, color: formColor(last.tsb) },
-        ...(lastGain ? [{ name: 'Gained this week', value: sg(lastGain.gain, 1), note: lastGain.gain > RAMP_WISE ? `above +${RAMP_WISE}: more than is wise for long` : lastGain.gain < 0 ? 'fitness is falling' : 'a steady build', color: lastGain.gain > RAMP_WISE ? C.vo2 : lastGain.gain < 0 ? C.grey : C.good }] : []),
+        ...(lastGain ? [{ name: 'Gained this week', value: sg(lastGain.gain, 1), note: lastGain.gain > rampWise() ? `above +${rampWise()}: more than is wise for long` : lastGain.gain < 0 ? 'fitness is falling' : 'a steady build', color: lastGain.gain > rampWise() ? C.vo2 : lastGain.gain < 0 ? C.grey : C.good }] : []),
       ]}
       table={{ name: `Fitness fatigue form ${L.from} to ${L.to}`, head: ['Date', 'Fitness', 'Fatigue', 'Form', 'Stress (TSS)'], rows: s.map((p) => [p.date, p.ctl.toFixed(1), p.atl.toFixed(1), p.tsb.toFixed(1), Math.round(load.get(p.date)?.tss ?? 0)]).reverse() }}
       question={{ id: 'fitter', ask: 'Am I getting fitter?' }}
@@ -103,11 +104,11 @@ function FitnessPage({ L }: { L: LabData }) {
         snap={all.map((p) => x(p.date))} at={at} onAt={setAt} />
       <Scope title="Form" label="Form, colored by its named band" height={170} x0={0} x1={x1} xTicks={ticks} yMin={fLo} yMax={fHi}
         series={[{ name: 'Form', kind: 'line', pts: s.map((p) => [x(p.date), p.tsb]), color: C.white, width: 2.2, colorAt: (y) => formColor(y) }, ...(proj.length ? [{ name: 'Form, if the plan is ridden', kind: 'line' as const, pts: join('tsb'), color: C.grey, width: 1.6, dash: '5 4' }] : [])]}
-        bands={clearOfLine([{ y0: fLo, y1: FORM_EDGES.much, color: FORM_C[0], label: 'Too much', opacity: 0.13 }, { y0: FORM_EDGES.much, y1: FORM_EDGES.building, color: FORM_C[1], label: 'Building', opacity: 0.11 }, { y0: FORM_EDGES.building, y1: FORM_EDGES.fresh, color: FORM_C[2], label: 'Balanced', opacity: 0.12 }, { y0: FORM_EDGES.fresh, y1: fHi, color: FORM_C[3], label: 'Fresh', opacity: 0.12 }], [...s.map((p) => [x(p.date), p.tsb] as [number, number]), ...(proj.length ? join('tsb') : [])], x1, fHi - fLo)}
+        bands={clearOfLine([{ y0: fLo, y1: formEdges().much, color: FORM_C[0], label: 'Too much', opacity: 0.13 }, { y0: formEdges().much, y1: formEdges().building, color: FORM_C[1], label: 'Building', opacity: 0.11 }, { y0: formEdges().building, y1: formEdges().fresh, color: FORM_C[2], label: 'Balanced', opacity: 0.12 }, { y0: formEdges().fresh, y1: fHi, color: FORM_C[3], label: 'Fresh', opacity: 0.12 }], [...s.map((p) => [x(p.date), p.tsb] as [number, number]), ...(proj.length ? join('tsb') : [])], x1, fHi - fLo)}
         rules={todayRule.map((r) => ({ ...r, label: undefined }))} snap={all.map((p) => x(p.date))} at={at} onAt={setAt} yFmt={(v) => sg(v)} />
       {gains.length > 1 && <Scope title="Fitness gained each week" label="Fitness gained or lost each week" height={140} x0={0} x1={x1} xTicks={ticks}
-        series={[{ name: 'Gained in the week', kind: 'bars', pts: gains.map((g) => [x(g.start) + 3, g.gain] as [number, number]), color: C.good, barW: 5, opacity: 0.9, colorAt: (y) => (y > RAMP_WISE ? C.vo2 : y < 0 ? C.grey : C.good) }]}
-        rules={[{ y: RAMP_WISE, color: C.vo2, dash: '3 4' }, { y: 0, color: C.grey2, dash: '0' }, ...todayRule.map((r) => ({ ...r, label: undefined }))]} yFmt={(v) => sg(v)} />}
+        series={[{ name: 'Gained in the week', kind: 'bars', pts: gains.map((g) => [x(g.start) + 3, g.gain] as [number, number]), color: C.good, barW: 5, opacity: 0.9, colorAt: (y) => (y > rampWise() ? C.vo2 : y < 0 ? C.grey : C.good) }]}
+        rules={[{ y: rampWise(), color: C.vo2, dash: '3 4' }, { y: 0, color: C.grey2, dash: '0' }, ...todayRule.map((r) => ({ ...r, label: undefined }))]} yFmt={(v) => sg(v)} />}
     </ChartShell>
   );
 }
@@ -115,7 +116,7 @@ function FitnessPage({ L }: { L: LabData }) {
 export const fitnessChart: LabChart = {
   id: 'fitness', name: 'Fitness, fatigue and form', about: 'How much training you carry, and how fresh you are.', question: 'fitter', words: 'ctl atl tsb load pmc ramp projection plan',
   ready: (L) => {
-    const withLoad = new Set(L.rides.filter((r) => (r.tss ?? 0) > 0).map((r) => r.date)).size;
+    const withLoad = new Set(L.rides.filter((r) => (rideLoad(r) ?? 0) > 0).map((r) => r.date)).size;
     return withLoad >= 7 ? { state: 'ok' } : withLoad ? { state: 'some', so: `Your data so far: ${plural(withLoad, 'day')} of training. Fitness needs about a week to mean anything.` } : { state: 'none', why: 'Needs recorded activities' };
   },
   tile: (L) => {

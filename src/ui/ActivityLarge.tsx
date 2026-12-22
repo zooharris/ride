@@ -1,3 +1,4 @@
+import { family } from '../engine/metrics';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { PanelDef, Sample } from './ActivityCharts';
 import { chartHeight, COLORS, DASH, HONEST, LANE_H, LineKey } from './LargeView';
@@ -204,8 +205,9 @@ export function ActivityLarge({ name, samples: rawSamples, panels, open, xOf, fm
   const t0 = lo === 0 && raw?.time.length ? raw.time[0] : ts[lo], t1 = ts[hi];
   const more = useMemo(() => (raw ? partNumbers(raw, t0, t1, { test: extras?.test }) : {}), [raw, t0, t1, extras?.test]);
   const imperial = !!extras?.imperial;
+  const partWatts = family() === 'effective' ? more.ep ?? more.np : more.np;
   const moreRows: Array<[string, string]> = [
-    more.np != null ? ['Normalized power', `${Math.round(more.np)} W`] : null,
+    partWatts != null ? ['Normalized power', `${Math.round(partWatts)} W`] : null,
     more.workKj != null ? ['Work done', `${Math.round(more.workKj).toLocaleString()} kJ`] : null,
     more.wattsPerBeat != null ? ['Watts per heartbeat', more.wattsPerBeat.toFixed(2)] : null,
     more.driftPct != null ? ['Heart-rate drift', `${more.driftPct.toFixed(1)}%`] : null,

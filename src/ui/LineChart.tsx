@@ -1,3 +1,4 @@
+import { fixedNumbers } from '../engine/metrics';
 import { SOURCE_MARK } from '../engine/sourceMarks';
 import { useRef, useState } from 'preact/hooks';
 import { useWidth } from './useWidth';
@@ -170,12 +171,12 @@ function niceStep(raw: number): number {
 function fmtTick(v: number): string { return Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(0) : (Math.round(v * 10) / 10).toString(); }
 
 /** The form bands coaches use: where fitness-minus-fatigue sits tells you what the body is doing. */
-export const FORM_BANDS: ChartBand[] = [
-  { from: 5, to: 25, label: 'fresh', color: 'var(--good)', explain: 'Form +5 to +25: fresh. Where you want to be on an event day; staying here for long means fitness is slipping.' },
-  { from: -10, to: 5, label: 'neutral', color: 'var(--ink-3)', explain: 'Form −10 to +5: neutral. Recovery weeks and easy stretches land here.' },
-  { from: -30, to: -10, label: 'building', color: 'var(--info)', explain: 'Form −30 to −10: building. Fatigue above fitness is how fitness rises; this is the productive zone.' },
-  { from: -60, to: -30, label: 'overreaching', color: 'var(--bad)', explain: 'Form below −30: overreaching. Fine for a few days at the end of a big block; a rest week is due.' },
-];
+export const formBands = (): ChartBand[] => { const { bottom, much, building, fresh, top } = fixedNumbers().form; return [
+  { from: fresh, to: top, label: 'fresh', color: 'var(--good)', explain: `Form +${fresh} to +${top}: fresh. Where you want to be on an event day; staying here for long means fitness is slipping.` },
+  { from: building, to: fresh, label: 'neutral', color: 'var(--ink-3)', explain: `Form −${-building} to +${fresh}: neutral. Recovery weeks and easy stretches land here.` },
+  { from: much, to: building, label: 'building', color: 'var(--info)', explain: `Form −${-much} to −${-building}: building. Fatigue above fitness is how fitness rises; this is the productive zone.` },
+  { from: bottom, to: much, label: 'overreaching', color: 'var(--bad)', explain: `Form below −${-much}: overreaching. Fine for a few days at the end of a big block; a rest week is due.` },
+]; };
 
 /** A tick label with as many decimals as the step needs (0.05 steps show two). */
 function fmtStep(v: number, step: number): string { const d = step >= 1 ? 0 : step >= 0.1 ? 1 : 2; return v.toFixed(d); }

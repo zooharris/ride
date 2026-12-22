@@ -21,7 +21,7 @@ import { cleanName } from '../../player/devices';
 import { breathBand, cueAt, hrZoneOf, rampView, targetBand, totalSeconds, type TimelineStep } from '../../player/timeline';
 import { breathTrend } from '../../player/breathControl';
 import { CUE_WORDS, hrSlot, zoneWords } from '../../player/hrCue';
-import { isEffort, observation, observationHr, stepStats, stopsOf, timeInZone, totals, type StepStats, type Totals } from '../../player/summary';
+import { isEffort, observation, observationHr, stepStats, stopsOf, timeInZone, shownTotals, totals, type StepStats, type Totals } from '../../player/summary';
 import { rampResult, testResultKey, twentyMinResult, withActions, type TestResult } from '../../player/tests';
 import { rampContextFor } from '../maxHrSeen';
 import { TestResults } from '../TestResults';
@@ -97,7 +97,7 @@ function RidingWide({ ride, profile }: { ride: ActiveRide; profile: Profile }) {
   const then = next ? tl[next.index + 1] : undefined;
   const byHr = ride.setup.basis === 'hr';
   const byBreath = !!ride.setup.byBreath;
-  const t = totals(e.samples, profile.ftp, profile.lthr, undefined, ride.setup.basis, stopsOf(e.events));
+  const t = shownTotals(totals(e.samples, profile.ftp, profile.lthr, undefined, ride.setup.basis, stopsOf(e.events)));
   const testing = ride.setup.workout?.test === 'ramp';
   // An open-ended test has no planned length or load to measure against.
   const planned = ride.setup.workout && !testing ? workoutStats(ride.setup.workout.blocks) : undefined;
@@ -359,7 +359,7 @@ function RideBoard({ ride, profile, shape }: { ride: ActiveRide; profile: Profil
   const step = e.step;
   const byHr = ride.setup.basis === 'hr';
   const byBreath = !!ride.setup.byBreath;
-  const t = totals(e.samples, profile.ftp, profile.lthr, undefined, ride.setup.basis, stopsOf(e.events));
+  const t = shownTotals(totals(e.samples, profile.ftp, profile.lthr, undefined, ride.setup.basis, stopsOf(e.events)));
   const testing = ride.setup.workout?.test === 'ramp';
   const planned = ride.setup.workout && !testing ? workoutStats(ride.setup.workout.blocks) : undefined;
   const onRamp = !!step?.ramp && e.rampEndAt == null;
@@ -1080,7 +1080,7 @@ export function RideChart({ timeline, samples, profile, position, live, by = 'po
 
 export function RideDone({ rec, workout, planned, timeline, profile, recovered }: { rec: Recording; workout?: Workout; planned?: PlannedWorkout; timeline: TimelineStep[]; profile: Profile; recovered?: boolean }) {
   const byHr = rec.basis === 'hr';
-  const t: Totals = totals(rec.samples, rec.ftp, rec.lthr, undefined, rec.basis, stopsOf(rec.events));
+  const t: Totals = shownTotals(totals(rec.samples, rec.ftp, rec.lthr, undefined, rec.basis, stopsOf(rec.events)));
   const testKind = workout?.test;
   // An open-ended ramp has no planned length or load to measure against.
   const plannedStats = workout && testKind !== 'ramp' ? workoutStats(workout.blocks) : undefined;

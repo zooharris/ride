@@ -1,3 +1,4 @@
+import { rideLoad } from '../../engine/metrics';
 import { hasPowerHistory } from '../../engine/hrRecords';
 import { inRange } from '../../engine/measures';
 import { readings } from '../../engine/lab';
@@ -25,7 +26,7 @@ const weekly = (L: LabData, of: (r: LabData['rides'][number]) => number) => {
 
 export const overlayChart: LabChart = {
   id: 'overlay', name: 'Fitness Big Picture', about: 'Fitness, fatigue and form, with HRV, sleep, weight and more overlaid.', question: 'fitter', words: 'overlay compare stats progress chips lay over hrv sleep weight',
-  ready: (L) => { const n = new Set(L.rides.filter((r) => (r.tss ?? 0) > 0).map((r) => r.date)).size; return n >= 7 ? { state: 'ok' } : n ? { state: 'some', so: `Your data so far: ${plural(n, 'day')} of training` } : { state: 'none', why: 'Needs recorded activities' }; },
+  ready: (L) => { const n = new Set(L.rides.filter((r) => (rideLoad(r) ?? 0) > 0).map((r) => r.date)).size; return n >= 7 ? { state: 'ok' } : n ? { state: 'some', so: `Your data so far: ${plural(n, 'day')} of training` } : { state: 'none', why: 'Needs recorded activities' }; },
   tile: (L) => {
     const by = new Map(L.series.map((p) => [p.date, p])), last = L.series[L.series.length - 1];
     const over = ['hrv', 'sleep', 'weight'].find((id) => readings(L.measures, id) >= 3);
@@ -43,7 +44,7 @@ export const overlayChart: LabChart = {
 export const weekLoadChart: LabChart = {
   id: 'weekload', name: 'Weekly load against the plan', about: 'Each week’s training load, with what the plan asked for.', question: 'plan', words: 'tss week planned done',
   ready: any,
-  tile: (L) => { const w = weekly(L, (r) => r.tss ?? 0); return { mini: <Mini label="Your training load, week by week" bars={{ vals: w, color: C.gold }} />, figure: w.length ? `${Math.round(w[w.length - 1])} TSS` : undefined, label: w.length ? 'this week so far' : 'no training in this period' }; },
+  tile: (L) => { const w = weekly(L, (r) => rideLoad(r) ?? 0); return { mini: <Mini label="Your training load, week by week" bars={{ vals: w, color: C.gold }} />, figure: w.length ? `${Math.round(w[w.length - 1])} TSS` : undefined, label: w.length ? 'this week so far' : 'no training in this period' }; },
   ownPeriod: true,
   Page: card(['load']),
 };

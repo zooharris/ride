@@ -742,3 +742,9 @@ button.hv-row:hover { background: color-mix(in srgb, var(--ink-3) 10%, transpare
 .rt-ctl { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; } .rt-ctl select { font: inherit; font-size: 13px; padding: 6px 8px; border-radius: 9px; border: 1px solid var(--line-2); background: var(--lc-card); color: var(--ink); }
 .ba-key i.dot { width: 6px; height: 6px; border-radius: 50%; opacity: .4; } .ba-key i.solid { height: 0; border-top: 2px solid var(--ink); background: none; }
 .rt .bz-foot { grid-template-columns: minmax(0, 1fr); } .rt .zn-table { max-width: 760px; overflow-x: auto; }
+
+/* The metrics that lead (22 Dec 2026): Settings' two choices side by side, and the sheet shown once after the update. */
+.metrics-choice { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.metrics-choice .goal-kind { align-content: start; }
+@media (max-width: 619px) { .metrics-choice { grid-template-columns: minmax(0, 1fr); } }
+.numbers-changed p { margin: 0 0 10px; line-height: 1.5; }

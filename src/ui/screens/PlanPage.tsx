@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { How } from '../lab/Scope';
 import type { AppData } from '../store';
 import { findWorkout, sessionHref, setCurrentEquipment } from '../store';
-import { applyPlan, buildPlan, cancelPlan, changeSig, freshData, getActivePlan, getPlans, plannedTss, putPlan, rejectChanges, renamePlan, replan, type ActivePlan, type PlanWeekSummary } from '../planService';
+import { applyPlan, buildPlan, cancelPlan, changeSig, freshData, getActivePlan, getPlans, planFamily, planIn, plannedTss, putPlan, rejectChanges, renamePlan, replan, type ActivePlan, type PlanWeekSummary } from '../planService';
 import { changeKeys, diffPlan, type Change, type Replan } from '../../engine/adapt';
 import { weekSummary, type Availability, type AwayRange, type Plan as GeneratedPlan, type PlannedSession } from '../../engine/planner';
 import { contribution } from '../../engine/contribution';
@@ -58,8 +58,10 @@ export function PlanPage({ data, id, editing }: { data: AppData; id: string; edi
   const status = statusOfPlan(plan);
   const series = fitnessFromRides(data.rides);
   const now = fitnessOn(series, today())?.ctl;
-  const expected = plan.projection.find((f) => f.date === today())?.ctl;
-  const projection = plan.projection.filter((f) => f.date >= today());
+  // Restated in the family of metrics that leads; the plan itself keeps its own.
+  const shown = planIn(plan);
+  const expected = shown.projection.find((f) => f.date === today())?.ctl;
+  const projection = shown.projection.filter((f) => f.date >= today());
 
   async function rename(n: string) {
     await renamePlan(plan!.id, n);
@@ -223,7 +225,7 @@ function EditPlan({ data, plan }: { data: AppData; plan: ActivePlan }) {
   const mine = data.planned.filter((p) => !p.planId || p.planId === plan.id);
 
   async function build() {
-    const built = await buildPlan(data, goal, av, masters, upcoming ? startDate : plan.start, goal.kind === 'event' ? undefined : endDate, away);
+    const built = await buildPlan(data, goal, av, masters, upcoming ? startDate : plan.start, goal.kind === 'event' ? undefined : endDate, away, undefined, undefined, false, planFamily(plan));
     const changes = diffPlan(mine, workouts, built, undefined, { includeEdited: true });
     return { built, changes };
   }

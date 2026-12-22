@@ -1,3 +1,4 @@
+import { fixedNumbers, rideLoad } from './metrics';
 import type { Family, Fitness, Ride } from './types';
 import { addDays } from './load';
 
@@ -7,7 +8,7 @@ import { addDays } from './load';
  */
 
 /** A general coaching rule, stated on the chart: fitness rising more than this in a week is more than is wise for long. */
-export const RAMP_WISE = 5;
+export const rampWise = (): number => fixedNumbers().fitness.unwise;
 
 export type SessionKindName = 'recovery' | 'endurance' | 'tempo' | 'threshold' | 'vo2' | 'sprint' | 'run' | 'strength' | 'walk' | 'mobility' | 'other';
 /** Minutes of a kind of work that make a ride that kind of ride. Stated on the chart. */
@@ -59,7 +60,7 @@ export function sessionKind(r: Ride, family?: Family): SessionKindName {
 /** The kind of a day: that of its session with the most training load (the longest, when none has load). */
 export function dayKindName(onDay: Ride[], familyOf?: (r: Ride) => Family | undefined): SessionKindName | undefined {
   if (!onDay.length) return undefined;
-  const top = [...onDay].sort((a, b) => (b.tss ?? 0) - (a.tss ?? 0) || b.seconds - a.seconds)[0];
+  const top = [...onDay].sort((a, b) => (rideLoad(b) ?? 0) - (rideLoad(a) ?? 0) || b.seconds - a.seconds)[0];
   return sessionKind(top, familyOf?.(top));
 }
 

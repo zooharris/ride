@@ -1,7 +1,9 @@
-import { db, deviceMade, type OwnRecord } from '../data/db';
+import { db, deviceMade, getSetting, setSetting, type OwnRecord } from '../data/db';
 import { ownNumbers, OWN_VERSION, perSecond, withOwn, type OwnNumbers } from '../engine/ownNumbers';
 import type { ActivityEdit, Profile, Ride } from '../engine/types';
-import { insideStop } from '../engine/ridePower';
+import { effectivePower, insideStop, ridePower } from '../engine/ridePower';
+import { needsEffective } from '../engine/metrics';
+import { effectiveReady, markEffectiveReady, TOTAL_KEY } from '../data/metrics';
 import { footHrZones, rideHrZones, ridePowerZones } from '../engine/zones';
 import { NOT_ACTIVITY, readActivityFile } from '../import/readers';
 import type { StreamSet } from '../data/db';
@@ -130,10 +132,13 @@ export async function applyOwnTo(rides: Ride[]): Promise<Ride[]> {
   if (!rides.length) return rides;
   const recs = new Map((await db.own.bulkGet(rides.map((r) => r.id))).filter((x): x is OwnRecord => !!x).map((x) => [x.id, x]));
   const edits = getThresholdCtx()?.edits ?? new Map((await db.activityEdits.bulkGet(rides.map((r) => r.id))).filter((x): x is ActivityEdit => !!x).map((x) => [x.id, x]));
+  // Effective Power worked out from the data service's second-by-second data is kept with the activity: it is carried
+  // over to the fresh copy while the ride is the same one.
+  const here = new Map((await db.rides.bulkGet(rides.filter((r) => !recs.has(r.id)).map((r) => r.id))).filter((x): x is Ride => !!x).map((x) => [x.id, x]));
   const out: Ride[] = [];
   for (const r of rides) {
     const rec = recs.get(r.id);
-    if (!rec) { out.push(edits.get(r.id) ? applyCorrections(r, edits.get(r.id)) : r); continue; }
+    if (!rec) { keepStreamPower(r, here.get(r.id)); out.push(edits.get(r.id) ? applyCorrections(r, edits.get(r.id)) : r); continue; }
     // What the data service says now is remembered: its figures, and the FTP it has for the day (which it may have changed).
     if (!r.ownNumbers) await db.own.update(r.id, { came: cameWith(r), cameV: 3, ...(r.ftpService ? { serviceFtp: r.ftpService } : {}) });
     out.push(applyRec(r, r.ftpService ? { ...rec, serviceFtp: r.ftpService } : rec, edits.get(r.id)));
@@ -141,7 +146,28 @@ export async function applyOwnTo(rides: Ride[]): Promise<Ride[]> {
   return out;
 }
 
-export interface ChangeOverState { running: boolean; done: number; total: number; /** The last run that changed anything: how many activities, and when (ISO). */ last?: { changed: number; at: string } }
+/** What an earlier look at the data service's second-by-second data gave, laid on a fresh copy of the activity. */
+function keepStreamPower(r: Ride, was: Ride | undefined): void {
+  const had = was && { ...was, ...(was.setAside?.power ?? {}) } as Ride;
+  if (!had || had.normalizedPower !== r.normalizedPower) return;
+  if (had.effectiveFrom === 'stream') { r.effectivePower = had.effectivePower; r.effectiveFrom = 'stream'; }
+  if (was!.effectiveTried) r.effectiveTried = true;
+}
+
+/** Effective Power from second-by-second data the data service sent (the recording a chart is drawn from), for a ride with no kept file. */
+export function streamPower(r: Ride, s: Pick<StreamSet, 'time' | 'watts' | 'pauses'> | undefined): boolean {
+  if (!s?.watts?.some((w) => w > 0) || s.time.length < 60) return false;
+  const p = effectivePower(ridePower({ time: s.time, watts: s.watts, stops: s.pauses }).ride);
+  if (!p) return false;
+  r.effectivePower = Math.round(p);
+  r.effectiveFrom = 'stream';
+  return true;
+}
+/** A ride with power, no kept file, and Effective Power not yet from its second-by-second data. */
+export const wantsStream = (r: Ride): boolean => r.sport === 'ride' && !r.notTraining && !!r.normalizedPower && !r.effectiveTried && r.effectiveFrom !== 'stream' && r.effectiveFrom !== 'recording';
+
+/** `past`: rides that still wait for their Effective figures the first time (Today says how far that has got). */
+export interface ChangeOverState { running: boolean; done: number; total: number; past?: { done: number; total: number }; /** The last run that changed anything: how many activities, and when (ISO). */ last?: { changed: number; at: string } }
 let state: ChangeOverState = { running: false, done: 0, total: 0 };
 const listeners = new Set<(s: ChangeOverState) => void>();
 const emit = (patch: Partial<ChangeOverState>) => { state = { ...state, ...patch }; listeners.forEach((l) => l(state)); };
@@ -159,6 +185,7 @@ export function outOfStep(r: Ride, p: Profile, kept: boolean, rec: OwnRecord | u
   const edit = getThresholdCtx()?.edits.get(r.id);
   if (correctionsPending(r, edit)) return true;
   if (kept && r.noRecV !== OWN_VERSION) return !r.ownNumbers || !current(rec, r, p);
+  if (needsEffective(r)) return true;
   if (!getThresholdCtx()?.ftp) return r.tss == null;
   const t = thresholdsOf(r, p);
   const usesFtp = r.sport === 'ride' && !!r.normalizedPower;
@@ -182,16 +209,30 @@ export function changeOver(score: (r: Ride, p: Profile) => void | Promise<void>,
       if (!p) return 0;
       const kept = new Set((await db.files.where('status').equals('kept').primaryKeys()) as string[]);
       const recs = new Map((await db.own.toArray()).map((x) => [x.id, x]));
-      const todo = (await db.rides.toArray()).filter((r) => outOfStep(r, p, kept.has(r.id), recs.get(r.id))).sort((a, b) => b.date.localeCompare(a.date));
-      emit({ running: true, done: 0, total: todo.length });
+      const todo = (await db.rides.toArray()).filter((r) => outOfStep(r, p, kept.has(r.id), recs.get(r.id)));
+      // The first time (Build 1, Stage 1), rides go before everything else: once each has its Effective figures the
+      // app can follow the rider's setting, and until then nothing shows a mixture.
+      const first = !(await effectiveReady());
+      const isRide = (r: Ride) => first && r.sport === 'ride' && !r.notTraining;
+      todo.sort((a, b) => Number(isRide(b)) - Number(isRide(a)) || b.date.localeCompare(a.date));
+      const past = todo.filter(isRide).length;
+      let pastTotal = 0;
+      if (first && past) { pastTotal = Math.max(past, await getSetting<number>(TOTAL_KEY, 0)); await setSetting(TOTAL_KEY, pastTotal); }
+      emit({ running: true, done: 0, total: todo.length, past: past ? { done: pastTotal - past, total: pastTotal } : undefined });
       let changed = 0;
+      const allRidesDone = async () => { await markEffectiveReady(); emit({ past: undefined }); onChanged(); };
+      if (first && !past) await allRidesDone();
       for (let i = 0; i < todo.length; i++) {
         try {
           // Read again at the moment of writing: a sync or the rider may have changed the activity since the list was made.
           const r = (await db.rides.get(todo[i].id)) ?? todo[i];
           if (await workOutOne(r, p, kept.has(r.id), recs.get(r.id), score)) changed++;
-        } catch { /* an unreadable file: left as it came */ }
-        emit({ done: i + 1 });
+        } catch {
+          // An unreadable file: the activity is left as it came, with what its own totals can give.
+          try { const r = await db.rides.get(todo[i].id); if (r && needsEffective(r)) { await score(r, p); await db.rides.put(r); } } catch { /* left as it came */ }
+        }
+        emit({ done: i + 1, ...(past && i < past ? { past: { done: pastTotal - past + i + 1, total: pastTotal } } : {}) });
+        if (past && i === past - 1) await allRidesDone();
         if (i % 25 === 24) { onChanged(); await new Promise((res) => setTimeout(res, 0)); }
       }
       total += changed;
@@ -216,6 +257,8 @@ async function workOutOne(r: Ride, p: Profile, kept: boolean, known: OwnRecord |
     // No recording to work from (none kept, or a file that holds only totals): the activity's own figures, corrected and scored.
     next = base;
     if (kept) next.noRecV = OWN_VERSION;
+    // Second-by-second data already on this device, from a chart opened before, comes before the ride's two totals.
+    if (wantsStream(next)) streamPower(next, await cachedRecording(r.id));
   }
   const moved = next.date !== r.date;
   await score(next, p);
@@ -227,6 +270,39 @@ async function workOutOne(r: Ride, p: Profile, kept: boolean, known: OwnRecord |
   if (moved || (known?.fix ?? '') !== fixSig(edit) || correctionsPending(r, edit)) await forgetReadings(r.id);
   // Counted as changed only when something about the activity is different afterwards.
   return JSON.stringify(next) !== JSON.stringify(r);
+}
+
+/**
+ * Rides with no file to keep, whose Effective Power is so far worked out from their two totals: the data service is
+ * asked, one at a time and gently, for the second-by-second data it draws their charts from. In the background, after
+ * everything else: the app is already using the figures from the totals, and each is replaced as its data arrives.
+ * One the service has none for is not asked for again. Returns how many were improved.
+ */
+let improving: Promise<number> | null = null;
+export function improveFromStreams(get: (id: string) => Promise<StreamSet | undefined>, score: (r: Ride, p: Profile) => void | Promise<void>, onChanged: () => void, gapMs = 1500): Promise<number> {
+  if (improving) return improving;
+  improving = (async () => {
+    const p = await db.profile.get('me');
+    if (!p) return 0;
+    const noFile = new Set((await db.files.where('status').equals('none').primaryKeys()) as string[]);
+    const todo = (await db.rides.orderBy('date').reverse().toArray()).filter((r) => r.source !== 'file' && noFile.has(r.id) && wantsStream(r));
+    let n = 0;
+    for (const x of todo) {
+      const s = await get(x.id);                    // not reached: thrown, and carried on another time
+      const use = s?.time?.length ? await corrected(x.id, s) : undefined;
+      // Read again at the moment of writing: a sync may have changed the activity meanwhile.
+      const r = await db.rides.get(x.id);
+      if (!r || !wantsStream(r)) continue;
+      if (streamPower(r, use)) n++; else r.effectiveTried = true;
+      await score(r, p);
+      await db.rides.put(r);
+      if (n && n % 25 === 0) onChanged();
+      await new Promise((res) => setTimeout(res, gapMs));
+    }
+    if (n) onChanged();
+    return n;
+  })().finally(() => { improving = null; });
+  return improving;
 }
 
 /** Told of each small picture kept by keepThumb, so a list or month already on screen shows it at once. */

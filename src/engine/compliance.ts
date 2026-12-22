@@ -1,3 +1,4 @@
+import { rideLoad } from './metrics';
 import type { Ride, Workout } from './types';
 import { workoutStats } from './workout';
 
@@ -20,7 +21,8 @@ export function scoreRide(workout: Workout, ride: Ride): Compliance {
   if (workout.test) return { verdict: 'done', durationRatio: 1, loadRatio: 1, reason: workout.test === 'ramp' ? 'Ramp test: ridden until you stopped.' : '20-minute test: ridden.' };
   const planned = workoutStats(workout.blocks);
   const durationRatio = planned.seconds ? ride.seconds / planned.seconds : 0;
-  const loadRatio = planned.tss && ride.tss != null ? ride.tss / planned.tss : durationRatio;
+  const load = rideLoad(ride);
+  const loadRatio = planned.tss && load != null ? load / planned.tss : durationRatio;
   const r = (n: number) => Math.round(n * 100);
 
   if (durationRatio < 0.5) {

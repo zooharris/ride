@@ -1,3 +1,4 @@
+import { needsEffective } from '../engine/metrics';
 import { cachedRecording, corrected } from '../sync/ownService';
 import { db, getSetting } from '../data/db';
 import { readActivity, readWords, READ_DAYS, READ_VERSION, type ActivityRead, type Streams } from '../engine/reads';
@@ -49,7 +50,8 @@ function sessionMap(input: ReadsInput): Map<string, PlannedWorkout> {
 
 /** Reads that are missing or out of date for these activities. */
 export function readsToDo(rides: Ride[], have: Map<string, ActivityRead>, sessionOf: (id: string) => string | undefined, profile: Profile, from: string): Ride[] {
-  return rides.filter((r) => r.date >= from && !r.notTraining).filter((r) => {
+  // A ride still waiting for its Effective figures is read once it has them, so it is read only once.
+  return rides.filter((r) => r.date >= from && !r.notTraining && !needsEffective(r)).filter((r) => {
     const h = have.get(r.id);
     if (!h) return true;
     if (h.v !== READ_VERSION) return true;
@@ -79,7 +81,7 @@ async function run(input: ReadsInput, only?: string): Promise<number> {
     let retry = false;
     const full = await cachedRecording(r.id);
     try {
-      s = full?.time?.length ? { time: full.time, watts: full.watts, heartrate: full.heartrate, ve: full.ve, br: full.br, tv: full.tv }
+      s = full?.time?.length ? { time: full.time, watts: full.watts, heartrate: full.heartrate, ve: full.ve, br: full.br, tv: full.tv, ...(full.pauses ? { pauses: full.pauses } : {}) }
         : c ? await corrected(r.id, await fetchPowerStream(c, r.id)) : undefined;
     } catch {
       if (typeof navigator !== 'undefined' && navigator.onLine === false) break;

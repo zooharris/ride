@@ -1,3 +1,4 @@
+import { rideLoad, rideWatts, loadsOf } from '../../engine/metrics';
 import { forCoach } from '../../coach/gate';
 import { useCoachShares } from '../useCoachShares';
 import { StepNotice } from '../StepNotice';
@@ -43,6 +44,7 @@ import type { ReadinessDriver } from '../../engine/readiness';
 import { toast } from '../Toast';
 import { Empty, PageHead } from '../PageHead';
 import { RideNotices } from '../RideNotices';
+import { WorkingOut } from '../Metrics';
 import { Icon } from '../icons';
 import { ChangeSheet } from '../ChangeSheet';
 import { PictureStrip } from '../ExercisePictures';
@@ -64,7 +66,7 @@ export function Today({ data }: { data: AppData }) {
   const coachShares = useCoachShares();
   const series = fitnessFromRides(data.rides);
   const fit = fitnessOn(series, date);
-  const ready = readinessToday(data.wellness, fit, date, data.rides);
+  const ready = readinessToday(data.wellness, fit, date, loadsOf(data.rides));
   const todayNote = data.dayNotes.find((n) => n.date === date);
   const wellnessSetAside = !!todayNote?.badWellness && data.wellnessAll.some((w) => w.date === date);
   const plans = plannedOn(data.planned, date, (id) => findWorkout(data.mine, id)?.kind ?? 'ride');
@@ -170,7 +172,7 @@ export function Today({ data }: { data: AppData }) {
   // and activities are taken out, and fitness and readiness are worked out for the coach from what is left.
   const cdata = forCoach(data, coachShares);
   const cfit = cdata === data ? fit : fitnessOn(fitnessFromRides(cdata.rides), date);
-  const cready = cdata === data ? ready : readinessToday(cdata.wellness, cfit, date, cdata.rides);
+  const cready = cdata === data ? ready : readinessToday(cdata.wellness, cfit, date, loadsOf(cdata.rides));
   const coachCtx: CoachContext = {
     profile, date, fitness: cfit, readiness: cready,
     todaySessions: withW.map((x) => ({ planned: x.p, workout: x.w!, recorded: recOf(x.p) })),
@@ -214,6 +216,7 @@ export function Today({ data }: { data: AppData }) {
       </PageHead>
 
       <RideNotices />
+      <WorkingOut />
 
       <WeekStrip week={weekSummary(weekStart(date), data.planned, data.rides, data.mine)} />
 
@@ -315,7 +318,7 @@ export function Today({ data }: { data: AppData }) {
             {extras.map((r) => (
               <a class="cal-item completed" key={r.id} href={`#/rides/${r.id}`}>
                 <ActivityPicture ride={r} profile={profile} height={52} width={88} />
-                <div class="t"><b>{r.name}</b><span>{clock(r.seconds)} · {r.tss ?? '–'} TSS{r.normalizedPower ? ` · ${r.normalizedPower} W normalized` : r.averageHr ? ` · ${r.averageHr} bpm` : ''} · unscheduled · tap for the recording</span></div>
+                <div class="t"><b>{r.name}</b><span>{clock(r.seconds)} · {rideLoad(r) ?? '–'} TSS{rideWatts(r) ? ` · ${rideWatts(r)} W normalized` : r.averageHr ? ` · ${r.averageHr} bpm` : ''} · unscheduled · tap for the recording</span></div>
                 <StatusPill status="done" />
               </a>
             ))}
@@ -580,9 +583,9 @@ function DoneHero({ ride, profile, fallback }: { ride: Ride; profile: Profile; f
   const numbers: Array<[string, string]> = [
     ['time', clock(ride.seconds)],
     ride.distanceM ? ['distance', distance(ride.distanceM, profile)] : ride.averageHr ? ['average heart rate', `${ride.averageHr} bpm`] : ['', ''],
-    ['training load', ride.tss != null ? `${ride.tss} TSS` : '–'],
+    ['training load', rideLoad(ride) != null ? `${rideLoad(ride)} TSS` : '–'],
   ];
-  if (ride.normalizedPower) numbers.splice(2, 0, ['normalized power', `${ride.normalizedPower} W`]);
+  if (rideWatts(ride)) numbers.splice(2, 0, ['normalized power', `${rideWatts(ride)} W`]);
   const pic = t?.route ? <RouteThumb thumb={t as typeof t & { route: Array<[number, number]> }} height={150} /> : t?.profile ? <div class="act-pic eff" style="height:96px"><EffortThumb thumb={t.profile} profile={profile} height={90} /></div> : t === undefined ? <div class="skeleton" style="height:150px;border-radius:8px" /> : fallback;
   return (
     <div class="done-hero">

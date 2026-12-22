@@ -1,12 +1,11 @@
+import { plannedLoad, rideLoad } from '../engine/metrics';
 import type { Fitness, PlannedWorkout, Ride, SessionKind, Workout } from '../engine/types';
 import { addDays, fitnessSeries } from '../engine/load';
 import { workoutStats } from '../engine/workout';
 import { findWorkout } from './store';
 
 /** Planned training stress of a workout: rides from their steps, everything else from its estimate. */
-export function plannedTss(w: Workout): number {
-  return w.kind === 'ride' ? workoutStats(w.blocks).tss : (w.estimatedTss ?? 0);
-}
+export const plannedTss = (w: Workout): number => plannedLoad(w);
 
 /** Planned length of a workout in minutes. */
 export function plannedMinutes(w: Workout): number {
@@ -56,7 +55,7 @@ export function weekSummary(ws: string, planned: PlannedWorkout[], rides: Ride[]
       if (!w) continue;
       const tss = plannedTss(w), minutes = plannedMinutes(w);
       const rec = p.activityId ? weekRides.find((r) => r.id === p.activityId) : undefined;
-      sessions.push({ kind: w.kind, minutes: rec ? Math.round(rec.seconds / 60) : (p.loggedSeconds ? Math.round(p.loggedSeconds / 60) : minutes), tss: rec?.tss ?? tss, status: p.status, name: w.name });
+      sessions.push({ kind: w.kind, minutes: rec ? Math.round(rec.seconds / 60) : (p.loggedSeconds ? Math.round(p.loggedSeconds / 60) : minutes), tss: (rec && rideLoad(rec)) ?? tss, status: p.status, name: w.name });
       pT += tss; pM += minutes; sP++;
       byKind[w.kind].planned += tss;
       if (p.status === 'completed') {
@@ -66,8 +65,9 @@ export function weekSummary(ws: string, planned: PlannedWorkout[], rides: Ride[]
     }
     for (const r of weekRides.filter((x) => x.date === date)) {
       const kind = r.sport ?? 'ride';
-      dT += r.tss ?? 0; dM += r.seconds / 60; byKind[kind].done += r.tss ?? 0;
-      if (!planned.some((p) => p.activityId === r.id)) { sessions.push({ kind, minutes: Math.round(r.seconds / 60), tss: r.tss ?? 0, status: 'unscheduled', name: r.name }); }
+      const load = rideLoad(r) ?? 0;
+      dT += load; dM += r.seconds / 60; byKind[kind].done += load;
+      if (!planned.some((p) => p.activityId === r.id)) { sessions.push({ kind, minutes: Math.round(r.seconds / 60), tss: load, status: 'unscheduled', name: r.name }); }
     }
     days.push({ date, sessions });
   }

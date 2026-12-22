@@ -4,7 +4,8 @@
  * Pure, so they are tested.
  */
 import { hrTss, powerTss } from '../engine/load';
-import { averagePower, ridePower, weightedPower, type Stops } from '../engine/ridePower';
+import { averagePower, effectivePower, ridePower, weightedPower, type Stops } from '../engine/ridePower';
+import { family } from '../engine/metrics';
 import type { Ladders } from '../engine/zones';
 import type { RideEvent, Sample } from './types';
 import type { TimelineStep } from './timeline';
@@ -18,6 +19,8 @@ export interface Totals {
   /** Training load, from power when there is power, else from heart rate. */
   tss: number;
   intensity?: number;
+  /** Antogo's metrics: Effective Power, its load and its intensity. A ride by heart rate has one load, `tss`. */
+  effective?: { power: number; load: number; intensity?: number };
   kj?: number;
   avgHr?: number;
   maxHr?: number;
@@ -54,6 +57,7 @@ export function totals(samples: Sample[], ftp: number, lthr: number, ladders?: L
   const np = power && weightedPower(power), avg = power && averagePower(power);
   const avgHr = mean(hrs);
   const tss = basis === 'hr' && avgHr ? hrTss(seconds, avgHr, lthr, ladders) : np ? powerTss(seconds, np, ftp) : avgHr ? hrTss(seconds, avgHr, lthr, ladders) : 0;
+  const ep = power && effectivePower(power);
   const last = [...samples].reverse().find((s) => s.d != null);
   return {
     seconds,
@@ -62,12 +66,21 @@ export function totals(samples: Sample[], ftp: number, lthr: number, ladders?: L
     np: np != null ? Math.round(np) : undefined,
     tss,
     intensity: np && ftp ? np / ftp : undefined,
+    ...(np && ep ? { effective: { power: Math.round(ep), load: basis === 'hr' && avgHr ? tss : powerTss(seconds, ep, ftp), ...(ftp ? { intensity: ep / ftp } : {}) } } : {}),
     kj: hasPower ? Math.round(watts.reduce((a, b) => a + b, 0) / 1000) : undefined,
     avgHr: avgHr != null ? Math.round(avgHr) : undefined,
     maxHr: hrs.length ? Math.max(...hrs) : undefined,
     avgCadence: cads.length ? Math.round(mean(cads)!) : undefined,
     distanceM: last?.d ?? 0,
   };
+}
+
+/**
+ * The totals as the screens show them: power, load and intensity in the family of metrics that leads. The ride's file is
+ * written from the totals themselves, which always hold the conventional figures in their usual places.
+ */
+export function shownTotals(t: Totals): Totals {
+  return family() === 'effective' && t.effective ? { ...t, np: t.effective.power, tss: t.effective.load, intensity: t.effective.intensity } : t;
 }
 
 export interface StepStats {

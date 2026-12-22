@@ -1,3 +1,4 @@
+import { rideLoad, ridePowerIntensity, rideSteadiness, rideWatts } from './metrics';
 import type { Ride } from './types';
 import { addDays } from './load';
 import { CURVE_SECONDS, weeklyZones } from './progress';
@@ -206,13 +207,13 @@ export function labExtra(li: LabInput): MeasureExtra & { defs: Extra[] } {
         for (let d = M.start; d <= today; d = addDays(d, 1)) { const v = li.loadRatio(d); if (pos(v)) out.set(d, v); }
         return out;
       }
-      case 'intensity': return perRide((r) => r.intensityFactor, 'max');
-      case 'hrLoad': return perWeek((r) => (r.tssBasis === 'heart-rate' ? r.tss ?? 0 : 0));
+      case 'intensity': return perRide((r) => ridePowerIntensity(r), 'max');
+      case 'hrLoad': return perWeek((r) => (r.tssBasis === 'heart-rate' ? rideLoad(r) ?? 0 : 0));
       case 'plannedLoad': { for (const [w, v] of li.plannedWeeks?.() ?? []) if (v > 0) out.set(w, Math.round(v)); return out; }
       case 'eftp': return perRide((r) => r.eftp, 'max');
-      case 'np': return perRide((r) => r.normalizedPower, 'max');
+      case 'np': return perRide((r) => rideWatts(r), 'max');
       case 'avgPower': return perRide((r) => r.averagePower, 'max');
-      case 'variability': return perRide((r) => r.variabilityIndex);
+      case 'variability': return perRide((r) => rideSteadiness(r));
       case 'work': return perRide((r) => r.workKj, 'max');
       case 'weekWork': return perWeek((r) => r.workKj ?? 0, onlyRides);
       case 'workAbove': return perRide((r) => r.workAboveFtpKj, 'max');

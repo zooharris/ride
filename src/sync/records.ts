@@ -36,7 +36,7 @@ export async function saveEffort(p: PlannedWorkout, w: Workout, rpe: number, fal
   const ride = p.activityId ? await db.rides.get(p.activityId) : undefined;
   if (ride) {
     const tss = recordTss(w, ride.seconds, rpe);
-    if (tss != null && tss !== ride.tss) await db.rides.update(ride.id, { tss });
+    if (tss != null && tss !== ride.tss) await db.rides.update(ride.id, { tss, effectiveLoad: undefined });
   }
   await pushToActivity({ ...p, rpe, done }, w);
 }

@@ -1,3 +1,4 @@
+import { fixedNumbers } from './metrics';
 import type { Basis, Workout } from './types';
 import { workoutStats } from './workout';
 import { LIBRARY } from '../library/workouts';
@@ -25,7 +26,7 @@ export function sizeOf(w: Workout): { minutes: number; tss: number } {
 /** How close two sessions must be to count as the same: rides 12%, others 15%, with floors in minutes and load. */
 export function tolerance(kind: Workout['kind'], minutes: number, tss: number, wide = false): { minutes: number; tss: number } {
   const share = wide ? 0.15 : kind === 'ride' ? 0.12 : 0.15;
-  return { minutes: Math.max(wide ? 15 : 10, minutes * share), tss: Math.max(8, tss * share) };
+  return { minutes: Math.max(wide ? 15 : 10, minutes * share), tss: Math.max(fixedNumbers().load.same, tss * share) };
 }
 
 /** "Mobility: after the long ride (12 min)" → "Mobility: after the long ride"; "Easy run 30 min" → "Easy run". */

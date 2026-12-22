@@ -21,7 +21,7 @@ import { go } from '../router';
 import { FAMILY_LABEL } from '../../library/workouts';
 import type { Fitness, SessionKind, Workout } from '../../engine/types';
 import { KIND_ICON } from '../icons';
-import { FORM_BANDS, LineChart } from '../LineChart';
+import { formBands, LineChart } from '../LineChart';
 import { PageHead } from '../PageHead';
 import { PlanTimeline } from '../Glance';
 import { AwayFields, GoalFields, WeekFields } from '../PlanForm';
@@ -347,7 +347,7 @@ function Projection({ series, required, taperStart, goalDate }: { series: Fitnes
         yTitle="training load points"
         refLines={required > 0 ? [{ value: required, label: `goal needs ${required}` }] : []}
         markers={markers}
-        bands={FORM_BANDS}
+        bands={formBands()}
         readout={(i) => { const f = series[i]; return `${fmt(f.date)} · fitness ${Math.round(f.ctl)} · fatigue ${Math.round(f.atl)} · form ${f.tsb > 0 ? '+' : ''}${Math.round(f.tsb)}`; }}
       />
       <p class="faint small" style="margin-top:8px">Starts at fitness {Math.round(first.ctl)} today; reaches {Math.round(ti > 0 ? series[ti].ctl : last.ctl)}{ti > 0 ? ' when the taper starts' : ` by ${fmt(goalDate)}`}, with form {last.tsb > 0 ? '+' : ''}{Math.round(last.tsb)} on {fmt(last.date)}. Tap or hover over the chart for any day.</p>

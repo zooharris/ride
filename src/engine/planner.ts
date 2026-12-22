@@ -1,3 +1,4 @@
+import { family, fixedNumbers, type MetricFamily } from './metrics';
 import type { Assessment } from './assessment';
 import { hm } from './assessment';
 import { demand, hoursText, type Demand, type Goal } from './goals';
@@ -149,6 +150,8 @@ export interface Plan {
   decisions: string[];       // the reasoning, in sentences
   /** The scores that decide each week's quality sessions, kept with the plan so a re-check holds them steady (Batch 6, C3). */
   qualityScores: QualityScores;
+  /** The family of metrics its budgets, projection and required fitness are in (Build 1, Stage 1). Absent: conventional. */
+  family?: MetricFamily;
 }
 
 const DAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -221,7 +224,7 @@ export function generatePlan(req: PlanRequest): Plan {
   const off = (['strength', 'walk', 'run', 'mobility'] as const).filter((k) => !may[k] && (k !== 'run'));
   if (off.length && req.availability.may) decisions.push(`Not scheduled, as you asked: ${off.map((k) => (k === 'walk' ? 'walks' : k)).join(', ')}.`);
   const capMinutes = slotsAll.reduce((s, i) => s + av.hours[i] * 60, 0);
-  const capTss = capMinutes / 60 * 62;
+  const capTss = capMinutes / 60 * fixedNumbers().load.mostHour;
 
   // What each week needs (needs.ts), then the Library shopped to fill it (shop.ts).
   const bigSlots = slotsAll.map((i) => av.hours[i] * 60).sort((x, y) => y - x);
@@ -348,7 +351,7 @@ export function generatePlan(req: PlanRequest): Plan {
   let verdict: Plan['verdict'] = 'no-target';
   if (d.requiredCtl > 0) verdict = projectedCtl >= d.requiredCtl ? 'on-track' : projectedCtl >= d.requiredCtl * 0.9 ? 'close' : 'short';
   const advice = buildAdvice(verdict, d, projectedCtl, longestPlanned, formOnDay, goal, n, capTss, weeks);
-  return { weeks, demand: d, projection, goalDate, requiredCtl: d.requiredCtl, projectedCtl, formOnDay, longestPlanned, verdict, advice, decisions, qualityScores };
+  return { weeks, demand: d, projection, goalDate, requiredCtl: d.requiredCtl, projectedCtl, formOnDay, longestPlanned, verdict, advice, decisions, qualityScores, family: family() };
 }
 
 /** The Library the plan shops from, for the rider's basis and equipment, with their own workouts alongside. */
@@ -444,13 +447,14 @@ function buildAdvice(v: Plan['verdict'], d: Demand, projected: number, longest: 
   else if (v === 'on-track') parts.push(`On track: fitness should reach about ${projected} at the start of the taper, and the goal wants roughly ${d.requiredCtl}.`);
   else {
     const gap = d.requiredCtl - projected;
+    const { perHour, perWeek } = fixedNumbers().fitness;
     const capped = weeks.some((w) => w.targetTss >= capTss * 0.98);
     parts.push(`${v === 'close' ? 'Close' : 'Short'}: fitness should reach about ${projected} against a goal that wants roughly ${d.requiredCtl}.`);
-    parts.push(capped ? `Your available hours are the ceiling; about ${Math.ceil(gap / 4)} more hour${gap > 4 ? 's' : ''} a week would close the gap, or ${Math.ceil(gap / 2.5)} more week${gap > 2.5 ? 's' : ''} (${n} planned now).` : `Following the plan as written is the first fix; if that holds, ${Math.ceil(gap / 2.5)} more week${gap > 2.5 ? 's' : ''} would close the rest.`);
+    parts.push(capped ? `Your available hours are the ceiling; about ${Math.ceil(gap / perHour)} more hour${gap > perHour ? 's' : ''} a week would close the gap, or ${Math.ceil(gap / perWeek)} more week${gap > perWeek ? 's' : ''} (${n} planned now).` : `Following the plan as written is the first fix; if that holds, ${Math.ceil(gap / perWeek)} more week${gap > perWeek ? 's' : ''} would close the rest.`);
   }
   if (d.requiredLongest) parts.push(longest >= d.requiredLongest * 0.95
     ? `The longest planned ride reaches ${hm(longest)}, which covers the ${hm(d.requiredLongest)} the goal wants.`
     : `The longest planned ride is ${hm(longest)}; the goal wants about ${hm(d.requiredLongest)} before the taper, so a longer slot on the big day would help.`);
-  if (goal.kind === 'event') parts.push(form >= 5 && form <= 25 ? `Form on the day projects at ${form > 0 ? '+' : ''}${form}, inside the fresh window.` : `Form on the day projects at ${form > 0 ? '+' : ''}${form}; the taper will be adjusted as the date nears.`);
+  if (goal.kind === 'event') parts.push(form >= fixedNumbers().form.fresh && form <= fixedNumbers().form.top ? `Form on the day projects at ${form > 0 ? '+' : ''}${form}, inside the fresh window.` : `Form on the day projects at ${form > 0 ? '+' : ''}${form}; the taper will be adjusted as the date nears.`);
   return parts.join(' ');
 }

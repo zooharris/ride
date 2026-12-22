@@ -2,7 +2,8 @@ import type { Ride } from './types';
 import type { Zone } from './zones';
 import { powerZone } from './zones';
 import { hrDrift } from './drift';
-import { averagePower, insideStop, ridePower, weightedPower } from './ridePower';
+import { averagePower, effectivePower, insideStop, ridePower, weightedPower } from './ridePower';
+import { FIXED } from './metrics';
 
 /**
  * Heart-rate drift is positive when heart rate rose for the same power in the second half (the app's meaning
@@ -31,13 +32,15 @@ import { averagePower, insideStop, ridePower, weightedPower } from './ridePower'
  */
 /*
  * Build 1, Stage 0 (21 Dec 2026): the power figures come from the one calculation both apps share (engine/ridePower),
- * with its rules for stops, gaps and coasting. The version is left at 4 on purpose: activities already here keep their
- * figures until Stage 1 raises it once, for both families together.
+ * with its rules for stops, gaps and coasting.
+ * 5 (22 Dec 2026, Stage 1): both families, so every kept file is read once more: Effective Power, Effective Intensity and
+ * the carbohydrate estimate that follows it, beside the conventional figures.
  */
-export const OWN_VERSION = 4;
+export const OWN_VERSION = 5;
 
 /** The numbers Antogo works out. Only those the recording can give are present. */
 export type OwnNumbers = Partial<Pick<Ride,
+  'effectivePower' | 'effectiveIntensity' | 'effectiveCarbsG' | 'effectiveFrom' |
   'normalizedPower' | 'averagePower' | 'intensityFactor' | 'variabilityIndex' | 'workKj' | 'workAboveFtpKj' | 'averageHr' | 'maxHr' |
   'efficiencyFactor' | 'decoupling' | 'averageCadence' | 'coastingSeconds' | 'maxSpeedMs' | 'powerZoneSeconds' | 'hrZoneSeconds' |
   'sweetSpotSeconds' | 'calories' | 'carbsUsedG' | 'averageTempC' | 'elevationM' | 'elevationLossM' | 'powerCoverage'>> & { carbsEstimated?: boolean };
@@ -113,6 +116,12 @@ export function ownNumbers(s: OwnInput, ctx: OwnContext): OwnNumbers {
     if (avg != null) out.averagePower = Math.round(avg);
     if (np && ctx.ftp) out.intensityFactor = Math.round((np / ctx.ftp) * 100) / 100;
     if (np && avg) out.variabilityIndex = Math.round((np / avg) * 100) / 100;
+    const ep = effectivePower(power.ride);
+    if (np && ep) {
+      out.effectivePower = Math.round(ep);
+      out.effectiveFrom = 'recording';
+      if (ctx.ftp) out.effectiveIntensity = Math.round((ep / ctx.ftp) * 100) / 100;
+    }
     let work = 0, above = 0;
     for (const x of W) if (x != null) { work += x; if (ctx.ftp && x > ctx.ftp) above += x - ctx.ftp; }
     out.workKj = Math.round(work / 100) / 10;
@@ -131,8 +140,9 @@ export function ownNumbers(s: OwnInput, ctx: OwnContext): OwnNumbers {
     if (ctx.has.calories == null) out.calories = Math.round(work / 1000);
     if (!ctx.has.carbsUsedG && ctx.ftp && np) {
       // Carbohydrate's share of the energy rises with intensity: a fifth at an easy pace, nearly all of it at threshold.
-      const share = Math.max(0.2, Math.min(0.95, 0.2 + 1.5 * (np / ctx.ftp - 0.5)));
-      out.carbsUsedG = Math.round(((work / 1000) * share) / 4);
+      const grams = (intensity: number, centre: number) => Math.round(((work / 1000) * Math.max(0.2, Math.min(0.95, 0.2 + 1.5 * (intensity - centre)))) / 4);
+      out.carbsUsedG = grams(np / ctx.ftp, FIXED.conventional.intensity.carbCentre);
+      if (ep) out.effectiveCarbsG = grams(ep / ctx.ftp, FIXED.effective.intensity.carbCentre);
       out.carbsEstimated = true;
     }
   }

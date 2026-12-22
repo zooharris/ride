@@ -1,3 +1,4 @@
+import { fixedNumbers } from './metrics';
 import type { Assessment } from './assessment';
 import type { Demand, EventType, Goal } from './goals';
 import type { Availability, Phase } from './planner';
@@ -108,8 +109,8 @@ const LIMITER_ABILITY: Partial<Record<Assessment['limiters'][number], Ability>> 
 
 /** Share of a week's hours that may be quality work, and the bounds. */
 const QUALITY_SHARE = 0.22, QUALITY_MIN = 25, QUALITY_MAX = 130;
-/** TSS per minute of easy riding (intensity 0.65). */
-export const EASY_TSS_PER_MIN = 0.65 * 0.65 * 100 / 60;
+/** Load per minute of easy riding (intensity 0.65; Effective Intensity 0.54). */
+export const easyLoadPerMinute = (): number => fixedNumbers().load.easyIntensity ** 2 * 100 / 60;
 
 export function destinationOf(goal: Goal): Destination {
   if (goal.kind === 'event') return EVENT_DESTINATIONS[goal.eventType];
@@ -146,6 +147,7 @@ export interface NeedsInput {
 
 export interface NeedsResult { weeks: WeekNeeds[]; decisions: string[]; ramp: number; maxRamp: number; needRamp: number }
 
+const round1 = (x: number) => Math.round(x * 10) / 10;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * Math.max(0, Math.min(1, t));
 
 /** The week-by-week list for the whole plan. Weeks before `pastWeeks` are present but empty (budget 0). */
@@ -162,12 +164,14 @@ export function planNeeds(inp: NeedsInput): NeedsResult {
   const isLoading = (p: Phase) => p === 'base' || p === 'build' || p === 'peak';
   const loadingWeeks = seq.filter(isLoading).length;
   const loadingLeft = seq.slice(inp.pastWeeks).filter(isLoading).length;
-  let maxRamp = masters ? 4 : 6;
-  if (a.afterLongRide.confidence !== 'none' && a.afterLongRide.value < 0.2 && a.compliance.value >= 0.8) maxRamp += 1;
-  if (a.rampRate.confidence === 'good' && a.rampRate.value > maxRamp) maxRamp = Math.min(maxRamp + 2, a.rampRate.value);
-  const needRamp = d.requiredCtl ? (d.requiredCtl - ctl0) / Math.max(1, loadingLeft) : 2.5;
-  const ramp = Math.max(1, Math.min(maxRamp, needRamp));
-  const capTss = inp.capMinutes / 60 * 62;
+  const F = fixedNumbers().fitness;
+  const usualRamp = masters ? F.climbMasters : F.climb;
+  let maxRamp = usualRamp;
+  if (a.afterLongRide.confidence !== 'none' && a.afterLongRide.value < 0.2 && a.compliance.value >= 0.8) maxRamp = round1(maxRamp + F.climbGood);
+  if (a.rampRate.confidence === 'good' && a.rampRate.value > maxRamp) maxRamp = Math.min(maxRamp + F.climbOwn, a.rampRate.value);
+  const needRamp = d.requiredCtl ? (d.requiredCtl - ctl0) / Math.max(1, loadingLeft) : F.climbNoTarget;
+  const ramp = Math.max(F.climbLeast, Math.min(maxRamp, needRamp));
+  const capTss = inp.capMinutes / 60 * fixedNumbers().load.mostHour;
   const flat = a.afterLongRide.confidence === 'good' && a.afterLongRide.value >= 0.6 && a.afterHardRide.confidence === 'good' && a.afterHardRide.value >= 0.6;
   const loadScale = flat ? 0.9 : 1;
 
@@ -204,7 +208,7 @@ export function planNeeds(inp: NeedsInput): NeedsResult {
     else if (phase === 'recovery') budgetTss = lastLoading * 0.6;
     else if (phase === 'taper') budgetTss = lastLoading * (phaseIdx === 0 && taperCount === 2 ? 0.55 : 0.45);
     else { ctl += ramp; budgetTss = Math.min(capTss, 7 * (ctl + 6 * ramp)) * loadScale; lastLoading = budgetTss; loadingSeen++; }
-    const budgetHours = Math.min(inp.capMinutes / 60, budgetTss / 55);
+    const budgetHours = Math.min(inp.capMinutes / 60, budgetTss / fixedNumbers().load.budgetHour);
 
     // Specificity: how far the work has moved from general (tempo, sweet spot) to what the goal rewards.
     let specificity = dest.fixedSpecificity ?? 0.3 + 0.7 * loadingProgress;
@@ -222,7 +226,7 @@ export function planNeeds(inp: NeedsInput): NeedsResult {
       if (minutes[limiter] > 0) minutes[limiter] *= 1.25;
       else if (loadingProgress >= 0.3) minutes[limiter] = limiter === 'threshold' ? 20 : 10;
     }
-    if (ctl0 < 30) for (const ab of QUALITY_ABILITIES) minutes[ab] *= lerp(0.75, 1, loadingProgress);
+    if (ctl0 < F.low) for (const ab of QUALITY_ABILITIES) minutes[ab] *= lerp(0.75, 1, loadingProgress);
     if (phase === 'recovery' || mostlyAway) for (const ab of QUALITY_ABILITIES) minutes[ab] *= 0.3;
     if (phase === 'taper') for (const ab of QUALITY_ABILITIES) minutes[ab] *= 0.45;
     // Never more quality than the week's hours can carry.
@@ -259,9 +263,10 @@ export function planNeeds(inp: NeedsInput): NeedsResult {
 
     // Easy: what is left of the budget once the quality, the long ride and the strength are counted, at an easy pace.
     const qualityTss = quality * 1.25 + hard * 20;   // the work and each hard day's warm-up and cool-down
-    const longTss = (longMin + secondLong) * EASY_TSS_PER_MIN;
+    const easyPerMin = easyLoadPerMinute();
+    const longTss = (longMin + secondLong) * easyPerMin;
     const strengthTss = count * 25;
-    minutes.easy = Math.max(0, Math.round((budgetTss - qualityTss - longTss - strengthTss) / EASY_TSS_PER_MIN));
+    minutes.easy = Math.max(0, Math.round((budgetTss - qualityTss - longTss - strengthTss) / easyPerMin));
 
     const restBase = masters ? 2 : 1;
     const restDays = Math.min(3, restBase + (phase === 'recovery' || phase === 'taper' ? 1 : 0));
@@ -277,7 +282,7 @@ export function planNeeds(inp: NeedsInput): NeedsResult {
     });
   });
 
-  decisions.push(`Fitness ${d.requiredCtl ? `needs to rise from ${Math.round(ctl0)} toward ${d.requiredCtl}` : `starts at ${Math.round(ctl0)}`}; the plan climbs about ${ramp.toFixed(1)} points a week (cap ${maxRamp}${maxRamp > (masters ? 4 : 6) ? ', raised because your recovery data look good' : ''}).`);
+  decisions.push(`Fitness ${d.requiredCtl ? `needs to rise from ${Math.round(ctl0)} toward ${d.requiredCtl}` : `starts at ${Math.round(ctl0)}`}; the plan climbs about ${ramp.toFixed(1)} points a week (cap ${maxRamp}${maxRamp > usualRamp ? ', raised because your recovery data look good' : ''}).`);
   if (needRamp > maxRamp) decisions.push(`The goal would want ${needRamp.toFixed(1)} a week, which is more than is safe; the verdict below says what that means.`);
   if (flat) decisions.push(`Weekly load is set 10% under what the climb would ask: your mornings after long rides (score ${a.afterLongRide.value.toFixed(2)}) and after hard rides (${a.afterHardRide.value.toFixed(2)}) are clearly flatter than your baseline, and easy days follow hard ones. If those scores improve, the plan removes the discount when it re-checks.`);
   return { weeks, decisions, ramp, maxRamp, needRamp };

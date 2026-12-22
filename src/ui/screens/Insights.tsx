@@ -1,3 +1,5 @@
+import { loadsOf } from '../../engine/metrics';
+import { planIn } from '../planService';
 import { ProgressCoach } from '../ProgressCoach';
 import { workoutLinks } from '../../engine/compareRides';
 import { useEffect, useMemo, useState } from 'preact/hooks';
@@ -38,11 +40,11 @@ function useInsights(L: LabData) {
     const assessment = assess({ today: t, profile, rides: data.rides, wellness: data.wellness, planned: data.planned, powerCurve: curve?.length ? curve : own });
     const facts: InsightFacts = {
       today: t, rides: data.rides, wellness: data.wellness, series: L.series, assessment,
-      readiness: L.series.length ? readinessToday(data.wellness, L.series[L.series.length - 1], t, data.rides) : undefined,
+      readiness: L.series.length ? readinessToday(data.wellness, L.series[L.series.length - 1], t, loadsOf(data.rides)) : undefined,
       curves: L.curves, tests: L.tests.map((x) => ({ date: x.date, vo2: x.result?.vo2maxMlKgMin, vt1: x.result?.breath?.vt1?.watts, vt2: x.result?.breath?.vt2?.watts })),
       ftpHistory: [...L.measures.values('ftp').entries()].map(([date, ftp]) => ({ date, ftp })).sort((a, b) => a.date.localeCompare(b.date)),
       ftp: knownFtp(profile) ?? undefined, lthr: profile.lthr,
-      plan: L.plan ? { goal: L.plan.goal, start: L.plan.start, goalDate: L.plan.goalDate, requiredCtl: L.plan.requiredCtl, projection: L.plan.projection ?? [], name: L.plan.name } : null,
+      plan: L.plan ? { goal: L.plan.goal, start: L.plan.start, goalDate: L.plan.goalDate, requiredCtl: planIn(L.plan).requiredCtl, projection: planIn(L.plan).projection ?? [], name: L.plan.name } : null,
       planned: data.planned.filter((p) => p.planId && findWorkout(data.mine, p.workoutId)).map((p) => ({ date: p.plannedFor ?? p.date, status: p.status })),
       weekStartOf: (d) => weekStart(d), pounds: pounds(profile),
       links: workoutLinks(data.planned),

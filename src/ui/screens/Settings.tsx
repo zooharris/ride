@@ -12,6 +12,7 @@ import { notify } from '../store';
 import { db, getSetting, loadProfile, saveProfile, setSetting } from '../../data/db';
 import { ThresholdHistoryPanel } from '../ThresholdHistory';
 import { readQuery } from '../router';
+import { MetricsSetting } from '../Metrics';
 import { ThresholdSummary } from '../ThresholdStatus';
 import { startChangeOver } from '../../sync/syncService';
 import { askToKeep, keepSafeState, type KeepSafe } from '../../data/keepSafe';
@@ -231,6 +232,8 @@ export function Settings({ data }: { data: AppData }) {
         <div class="field" style="margin-top:14px"><label>Days you can ride</label>
           <div class="chips">{dayOrder().map((i) => <button key={i} class={`chip${p.rideDays.includes(i) ? ' on' : ''}`} onClick={() => upd('rideDays', p.rideDays.includes(i) ? p.rideDays.filter((x) => x !== i) : [...p.rideDays, i].sort())}>{DAY_SHORT[i]}</button>)}</div></div>
       </section>
+
+      <MetricsSetting />
 
       <section class="section">
         <h2 id="thresholds">Thresholds and zones</h2>

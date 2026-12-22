@@ -1,3 +1,4 @@
+import { hasRidePower, rideLoad } from './metrics';
 import type { Ride } from './types';
 
 /**
@@ -46,7 +47,7 @@ export function hrRecords(rides: Ride[], hr20: Record<string, number>, from: str
   };
   // Weeks: every kind of session together, as the weekly load card counts them.
   const weeks = new Map<string, { h: number; tss: number }>();
-  for (const r of rides) { const w = weekStartOf(r.date); const e = weeks.get(w) ?? { h: 0, tss: 0 }; e.h += r.seconds / 3600; e.tss += r.tss ?? 0; weeks.set(w, e); }
+  for (const r of rides) { const w = weekStartOf(r.date); const e = weeks.get(w) ?? { h: 0, tss: 0 }; e.h += r.seconds / 3600; e.tss += rideLoad(r) ?? 0; weeks.set(w, e); }
   const weekRow = (key: HrRecordRow['key'], label: string, get: (e: { h: number; tss: number }) => number): HrRecordRow => {
     const best = (lo: string, hi: string) => { let b: { v: number; id: string; date: string } | undefined; for (const [w, e] of weeks) { if (w < lo || w > hi) continue; const v = get(e); if (v > 0 && (!b || v > b.v)) b = { v, id: w, date: w }; } return b; };
     const all = best('', to), range = best(weekStartOf(from), to), yr = best(weekStartOf(year), to);
@@ -63,4 +64,4 @@ export function hrRecords(rides: Ride[], hr20: Record<string, number>, from: str
 }
 
 /** Whether the rider has ever ridden with power: until then, Progress shows heart-rate records in place of the power cards. */
-export const hasPowerHistory = (rides: Ride[]): boolean => rides.some((r) => r.sport === 'ride' && !!(r.normalizedPower || r.averagePower));
+export const hasPowerHistory = (rides: Ride[]): boolean => rides.some((r) => r.sport === 'ride' && hasRidePower(r));

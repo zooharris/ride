@@ -1,3 +1,4 @@
+import { rideLoad, rideWatts } from '../../engine/metrics';
 import { useEffect, useState } from 'preact/hooks';
 import { readQuery, replaceQuery, useUrlSync } from '../router';
 import { MonthGrid, monthOf, shiftMonth } from '../MonthGrid';
@@ -163,7 +164,7 @@ export function Calendar({ data, params }: { data: AppData; params?: URLSearchPa
                         const s = workoutStats(w.blocks);
                         const rec = p.status === 'completed' && p.activityId ? data.rides.find((r) => r.id === p.activityId) : undefined;
                         // A done row shows what was recorded; a scheduled one what is planned.
-                        const recorded = rec ? `${clock(rec.seconds)} · ${rec.tss ?? '–'} TSS${rec.normalizedPower ? ` · ${rec.normalizedPower} W normalized` : rec.averageHr ? ` · ${rec.averageHr} bpm` : ''}` : p.status === 'completed' ? 'logged by hand' : '';
+                        const recorded = rec ? `${clock(rec.seconds)} · ${rideLoad(rec) ?? '–'} TSS${rideWatts(rec) ? ` · ${rideWatts(rec)} W normalized` : rec.averageHr ? ` · ${rec.averageHr} bpm` : ''}` : p.status === 'completed' ? 'logged by hand' : '';
                         const plannedLine = w.kind === 'ride' ? `${w.subtitle ? `${w.subtitle} · ` : ''}${clock(s.seconds)} · ${s.tss} TSS` : `${KIND_LABEL[w.kind]}${w.minutes ? ` · ${w.minutes} min` : ''}${w.estimatedTss ? ` · ≈ ${w.estimatedTss} TSS` : ''}`;
                         const st = statusOf(p.status);
                         const rowWord = sentRowWord(p, w, planDays);
@@ -184,7 +185,7 @@ export function Calendar({ data, params }: { data: AppData; params?: URLSearchPa
                         <a class="cal-item completed" key={r.id} href={`#/rides/${r.id}`}>
                           <StatusMark status="done" />
                           <ActivityPicture ride={r} profile={profile} height={52} width={88} />
-                          <div class="t"><b>{r.name}</b><span>{clock(r.seconds)} · {r.tss ?? '–'} TSS{r.normalizedPower ? ` · ${r.normalizedPower} W normalized` : r.averageHr ? ` · ${r.averageHr} bpm` : ''} · unscheduled</span></div>
+                          <div class="t"><b>{r.name}</b><span>{clock(r.seconds)} · {rideLoad(r) ?? '–'} TSS{rideWatts(r) ? ` · ${rideWatts(r)} W normalized` : r.averageHr ? ` · ${r.averageHr} bpm` : ''} · unscheduled</span></div>
                           <StatusPill status="done" />
                         </a>
                       ))}

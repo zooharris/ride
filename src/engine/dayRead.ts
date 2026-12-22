@@ -40,8 +40,6 @@ export const DAY_READ = {
   lighterShare: 0.75,
   /** An easy day: a recovery spin of this share of the usual, between these minutes. */
   easyShare: 0.6, easyMin: 30, easyMax: 60,
-  /** A ride at or above this intensity factor counts as hard. */
-  hardIntensity: 0.85,
   /** With no plan: a quality ride is suggested only when the last hard ride was at least this many days ago. */
   daysSinceHard: 3,
   /** A quality ride with no plan is kept to this length (minutes). */
@@ -70,7 +68,7 @@ export interface DayReadInput {
   rodeToday: boolean;
   qualityTomorrow: boolean;
   /** Recorded rides of the last weeks: date, moving seconds, intensity factor. */
-  recentRides: Array<{ date: string; seconds: number; intensityFactor?: number }>;
+  recentRides: Array<{ date: string; seconds: number; hard?: boolean }>;
   /** Hours the plan allows on the date's weekday, if it says. */
   hoursToday?: number;
 }
@@ -101,7 +99,7 @@ export function dayReadOf(i: DayReadInput): DayRead {
   }
   // As planned, with nothing planned for a ride.
   if (!recent.length) return make('endurance', Math.min(cap, DAY_READ.defaultMinutes), 'Little recent riding to go on: a steady endurance ride.');
-  const hard = (r: { intensityFactor?: number }) => (r.intensityFactor ?? 0) >= DAY_READ.hardIntensity;
+  const hard = (r: { hard?: boolean }) => !!r.hard;
   if (i.inPlan) {
     // The plan left today free. An extra ride is kept steady, so it takes nothing from the plan's hard days.
     if (i.qualityTomorrow) return make('endurance', usual * DAY_READ.lighterShare, 'Nothing on your plan today, and a hard session tomorrow: if you ride, keep it steady and short.');

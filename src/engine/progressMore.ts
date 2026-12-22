@@ -3,6 +3,7 @@
 // Pure functions over rides, wellness, curves and the calendar; nothing here touches storage.
 // Every threshold is either relative to the rider or a general rule stated where it is used.
 
+import { rideLoad } from './metrics';
 import { addDays } from './load';
 import { CURVE_SECONDS } from './progress';
 import type { Fitness, Ride, SessionKind, Wellness } from './types';
@@ -193,7 +194,7 @@ export function weekMean(wellness: Wellness[], date: string, get: (w: Wellness) 
 /** Load in the 7 days ending on `date`. */
 export function sevenDayLoad(rides: Ride[], date: string): number {
   const from = addDays(date, -6);
-  return Math.round(rides.filter((r) => r.date >= from && r.date <= date).reduce((a, r) => a + (r.tss ?? 0), 0));
+  return Math.round(rides.filter((r) => r.date >= from && r.date <= date).reduce((a, r) => a + (rideLoad(r) ?? 0), 0));
 }
 
 /** Which way each number is meant to move with training; undefined for numbers never coloured. */

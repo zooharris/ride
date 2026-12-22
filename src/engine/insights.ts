@@ -1,3 +1,4 @@
+import { fixedNumbers, hasRidePower, rideLoad } from './metrics';
 import type { Assessment } from './assessment';
 import { LIMITER_LABEL } from './assessment';
 import { aerobicTrend } from './aerobicTrend';
@@ -193,7 +194,7 @@ const sgn = (v: number, d = 0) => { const r = Math.round(v * 10 ** d) / 10 ** d;
 const hm = (h: number) => `${Math.floor(h)} h ${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
 const day = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 const daysApart = (a: string, b: string) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 864e5);
-const hasPower = (f: InsightFacts) => f.rides.some((r) => r.sport === 'ride' && !!(r.normalizedPower || r.averagePower));
+const hasPower = (f: InsightFacts) => f.rides.some((r) => r.sport === 'ride' && hasRidePower(r));
 const fitnessOn = (f: InsightFacts, d: string) => f.series.find((s) => s.date === d);
 const firstDay = (f: InsightFacts) => f.rides.reduce((m, r) => (r.date < m ? r.date : m), f.today);
 const bestIn = (f: InsightFacts, seconds: number, from: string, to: string) => {
@@ -209,8 +210,7 @@ export function usualWeeklyMove(series: Fitness[], today: string): number {
   return moves.length ? moves.reduce((x, y) => x + y, 0) / moves.length : 0;
 }
 /** Fitness is shown as a whole number, so a change that would not show in it is no change, however steady the rider. */
-export const FITNESS_FLOOR = 1;
-const fitnessMove = (series: Fitness[], today: string) => Math.max(FITNESS_FLOOR, usualWeeklyMove(series, today));
+const fitnessMove = (series: Fitness[], today: string) => Math.max(fixedNumbers().fitness.change, usualWeeklyMove(series, today));
 const early = (id: QuestionId, needs: string, soFar: string, related: QuestionId[], card?: Answer['card']): Answer =>
   ({ id, ask: QUESTIONS[id], strength: 'early', answer: 'Too early to say.', why: needs, supporting: [], contra: [], needs, soFar, related, card });
 /** The pieces for the answer given and those against it. A piece that says nothing is shown only when the answer is "no change". */
@@ -309,7 +309,7 @@ export function fitter(f: InsightFacts): Answer {
   const why = v.strength === 'likely' && !power && v.lean !== 'level' ? `${v.why.replace(/\.$/, '')}. You ride without a power meter, so Antogo judges from heart rate, which heat, hills and tiredness blur.` : v.why;
   return {
     id: 'fitter', ask: QUESTIONS.fitter, strength: v.strength, answer, why, supporting, contra,
-    card: { value: `${r0(now.ctl)}`, label: `fitness · ${Math.abs(d) < 1 ? 'level' : `${d > 0 ? 'up' : 'down'} ${r0(Math.abs(d))}`} in six weeks` }, spark: 'fitness',
+    card: { value: `${r0(now.ctl)}`, label: `fitness · ${Math.abs(d) < fixedNumbers().fitness.change ? 'level' : `${d > 0 ? 'up' : 'down'} ${r0(Math.abs(d))}`} in six weeks` }, spark: 'fitness',
     act: v.lean === 'no' ? { title: 'Put the regular weeks back.', text: 'Fitness follows steady weeks more than any single hard ride.', href: '#/calendar', label: 'Open the calendar' } : v.lean === 'yes' ? { title: 'Keep the weeks steady.', text: 'What you have been doing is working.' } : undefined,
     related: ['enough', f.plan ? 'plan' : 'mix', 'profile'],
   };
@@ -319,7 +319,7 @@ export function fitter(f: InsightFacts): Answer {
 
 export function ready(f: InsightFacts): Answer {
   const now = f.series[f.series.length - 1], r = f.readiness;
-  const loadDays = new Set(f.rides.filter((x) => (x.tss ?? 0) > 0).map((x) => x.date)).size;
+  const loadDays = new Set(f.rides.filter((x) => (rideLoad(x) ?? 0) > 0).map((x) => x.date)).size;
   if (!now || !r || loadDays < 7) return early('ready', `Antogo needs a week of training on record before form means anything, and a week of overnight readings before it knows your normal. You have ${loadDays} ${loadDays === 1 ? 'day' : 'days'} of training.`, 'Until then, go by how you feel.', ['enough', 'fitter']);
   const z = formZone(now.tsb);
   const pieces: Piece[] = [{

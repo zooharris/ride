@@ -1,3 +1,4 @@
+import { rideLoad } from '../../engine/metrics';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { addDays } from '../../engine/load';
 import { dailyLoad, rollingDays, weekStarts, weekStreak, weeklyZones } from '../../engine/progress';
@@ -365,7 +366,7 @@ function yearDays(L: LabData) {
   for (const r of L.rides) { if (r.notTraining) continue; const l = by.get(r.date) ?? []; l.push(r); by.set(r.date, l); }
   const start = weekStart(addDays(L.t, -364));
   const days: YearDay[] = [];
-  for (let d = start; d <= L.t; d = addDays(d, 1)) { const l = by.get(d) ?? []; days.push({ date: d, tss: l.reduce((a, r) => a + (r.tss ?? 0), 0), names: l.map((r) => r.name), rides: l, kind: dayKindName(l, familyOf), seconds: l.reduce((a, r) => a + r.seconds, 0) }); }
+  for (let d = start; d <= L.t; d = addDays(d, 1)) { const l = by.get(d) ?? []; days.push({ date: d, tss: l.reduce((a, r) => a + (rideLoad(r) ?? 0), 0), names: l.map((r) => r.name), rides: l, kind: dayKindName(l, familyOf), seconds: l.reduce((a, r) => a + r.seconds, 0) }); }
   return { days, start };
 }
 /** Four levels of a day's load, against the rider's own days: the quarters of their training days' loads. */

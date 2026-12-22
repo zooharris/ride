@@ -1,3 +1,4 @@
+import { leadingWatts } from '../../engine/metrics';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { addDays } from '../../engine/load';
 import { inRange } from '../../engine/measures';
@@ -344,7 +345,7 @@ const sameDay = (a?: { id: string }, b?: { id: string }) => !a || !b || a.id ===
 const optionText = (r: Ride) => `${short(r.date)} · ${r.name} · ${hm((r.movingSeconds ?? r.seconds) / 3600)}${r.averagePower ? ` · ${Math.round(r.averagePower)} W` : ''}`;
 
 const allRides = (L: LabData) => L.rides.filter((r) => r.sport === 'ride' && (r.averageHr || r.averagePower)).sort((a, b) => a.date.localeCompare(b.date));
-const effortOf = (r: Ride) => r.normalizedPower || r.averagePower || 0;
+const effortOf = leadingWatts;
 
 /**
  * "Have I improved?" (28 Nov 2026). The page starts from what the rider has done more than once, or from one ride and

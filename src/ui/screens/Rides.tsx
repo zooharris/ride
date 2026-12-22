@@ -1,3 +1,4 @@
+import { hasWeighted, rideLoad, rideUncounted } from '../../engine/metrics';
 import { arrivedEmpty } from '../../engine/emptyArrivals';
 import { How } from '../lab/Scope';
 import { nominees, workoutLinks } from '../../engine/compareRides';
@@ -109,13 +110,13 @@ function RideList({ data, mph }: { data: AppData; mph: (ms?: number) => string }
       {view === 'month' && (
         <MonthGrid month={month} onPrev={() => setMonth(shiftMonth(month, -1))} onNext={() => setMonth(shiftMonth(month, 1))} onToday={() => setMonth(monthOf(today()))}
           cellClass={() => ''}
-          weekNote={(ws) => { const rs = list.filter((r) => r.date >= ws && r.date <= addDays(ws, 6)); const tss = Math.round(rs.reduce((a, r) => a + (r.tss ?? 0), 0)); return tss ? <><b class="num">{tss}</b><span class="faint">TSS</span><span class="faint">{hoursLabel(rs.reduce((a, r) => a + r.seconds, 0) / 60)}</span></> : null; }}
-          render={(d) => list.filter((r) => r.date === d).map((r) => <MonthDone key={r.id} r={r} data={data} title={`${r.name} · ${r.tss ?? '–'} TSS`} />)} />
+          weekNote={(ws) => { const rs = list.filter((r) => r.date >= ws && r.date <= addDays(ws, 6)); const tss = Math.round(rs.reduce((a, r) => a + (rideLoad(r) ?? 0), 0)); return tss ? <><b class="num">{tss}</b><span class="faint">TSS</span><span class="faint">{hoursLabel(rs.reduce((a, r) => a + r.seconds, 0) / 60)}</span></> : null; }}
+          render={(d) => list.filter((r) => r.date === d).map((r) => <MonthDone key={r.id} r={r} data={data} title={`${r.name} · ${rideLoad(r) ?? '–'} TSS`} />)} />
       )}
       {view === 'list' && <div class="actlist">
         {groupByWeek(list).map(({ start, rides }) => {
           const secs = rides.reduce((a, r) => a + r.seconds, 0);
-          const tss = rides.reduce((a, r) => a + (r.tss ?? 0), 0);
+          const tss = rides.reduce((a, r) => a + (rideLoad(r) ?? 0), 0);
           return (
             <section key={start} class="actweek">
               <div class="aw-head">
@@ -142,7 +143,7 @@ function RideList({ data, mph }: { data: AppData; mph: (ms?: number) => string }
                       </div>
                       {zones && zones.some((z) => z > 0) && <ZoneStrip seconds={zones} power={!!r.powerZoneSeconds?.length} />}
                       <div class="act-load">
-                        <div class="num" style="font-size:18px;line-height:22px" title={loadTitle(r)}>{r.notTraining ? 'not training' : <>{r.tssBasis === 'estimate' ? '≈ ' : ''}{r.tss ?? '–'}<span class="faint small" style="font-weight:400"> TSS</span></>}</div>
+                        <div class="num" style="font-size:18px;line-height:22px" title={loadTitle(r)}>{r.notTraining ? 'not training' : <>{r.tssBasis === 'estimate' ? '≈ ' : ''}{rideLoad(r) ?? '–'}<span class="faint small" style="font-weight:400"> TSS</span></>}</div>
                         {c && <div class="small" style="color:var(--ink-2)"><span class="sw-dot" style={`background:${verdictColor(c.verdict)}`} /> {w?.test ? 'Done' : verdictLabel(c.verdict)}</div>}
                         {!c && p?.status === 'completed' && <div style="margin-top:3px"><StatusPill status="done" /></div>}
                       </div>
@@ -204,7 +205,7 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
   const [playerLaps, setPlayerLaps] = useState<RideLap[] | undefined>(undefined);
   // The threshold heart rate a player ride was ridden with, when its recording is on this device (22 Nov 2026).
   const [recLthr, setRecLthr] = useState<number | undefined>(undefined);
-  const basis: 'power' | 'hr' = r.normalizedPower ? 'power' : 'hr';
+  const basis: 'power' | 'hr' = hasWeighted(r) ? 'power' : 'hr';
   // Strength and mobility: each lap named after the session's step, when they line up one for one.
   const lapSteps = w && (w.kind === 'strength' || w.kind === 'mobility') ? sessionLapNames(w) : undefined;
   const lapNames = (r.sport === 'strength' || r.sport === 'mobility') && streams?.intervals?.length ? nameLaps(streams.intervals.filter((iv) => iv.end > iv.start), lapSteps) : undefined;
@@ -390,7 +391,7 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
         <div class="panel hub" style="margin-top:14px;border-color:var(--good)">
           <b style="color:var(--good)">Done</b> <span class="muted">against {planLink}</span>
           {p.plannedFor && <p class="faint small" style="margin-top:2px">planned for {shortDay(p.plannedFor)}</p>}
-          <p class="muted small" style="margin-top:4px">{doneAgainst(r.seconds, plannedSecs, handLogged ? 'logged' : 'recorded')}{r.tss != null ? `, training load ${r.tss} TSS` : ''}{w.estimatedTss != null ? ` (about ${w.estimatedTss} planned)` : ''}{r.averageHr ? `, average heart rate ${Math.round(r.averageHr)} bpm` : ''}.</p>
+          <p class="muted small" style="margin-top:4px">{doneAgainst(r.seconds, plannedSecs, handLogged ? 'logged' : 'recorded')}{rideLoad(r) != null ? `, training load ${rideLoad(r)} TSS` : ''}{w.estimatedTss != null ? ` (about ${w.estimatedTss} planned)` : ''}{r.averageHr ? `, average heart rate ${Math.round(r.averageHr)} bpm` : ''}.</p>
           {shortRec && !handLogged && <p class="small" style="margin-top:6px;color:var(--warn)">This recording is much shorter than the session ({lengths(r.seconds, plannedSecs).join(' of ')}). If it was something else, say so under Correct this activity, below.</p>}
           {hubActions}
         </div>
@@ -608,7 +609,7 @@ function recordedAs(r: Ride): string | null {
 function loadTitle(r: Ride): string {
   if (r.notTraining === 'drive') return 'Not training: at car speed with no power. Counts 0.';
   if (r.notTraining === 'trivial') return 'Not training: under five minutes. Counts 0.';
-  if (r.uncountedTss != null) return `Left out of training load at your request (it would be ${r.uncountedTss}).`;
+  if (rideUncounted(r) != null) return `Left out of training load at your request (it would be ${rideUncounted(r)}).`;
   switch (r.tssBasis) {
     case 'power': return 'Training load from power.';
     case 'heart-rate': return 'Training load from heart rate (no power recorded).';
@@ -633,7 +634,7 @@ function groupByWeek(rides: Ride[]): Array<{ start: string; rides: Ride[] }> {
 /** A week of activities in the shape the kind bar reads (everything done, nothing outstanding). */
 function doneOnly(rides: Ride[]): WeekSummary {
   const byKind = { ride: { done: 0, planned: 0 }, strength: { done: 0, planned: 0 }, walk: { done: 0, planned: 0 }, run: { done: 0, planned: 0 }, mobility: { done: 0, planned: 0 }, other: { done: 0, planned: 0 } };
-  for (const r of rides) { byKind[r.sport ?? 'ride'].done += r.tss ?? 0; byKind[r.sport ?? 'ride'].planned += r.tss ?? 0; }
+  for (const r of rides) { byKind[r.sport ?? 'ride'].done += rideLoad(r) ?? 0; byKind[r.sport ?? 'ride'].planned += rideLoad(r) ?? 0; }
   return { start: '', days: [], plannedTss: 0, doneTss: 0, plannedMinutes: 0, doneMinutes: 0, sessionsPlanned: 0, sessionsDone: 0, byKind };
 }
 

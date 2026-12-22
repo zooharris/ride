@@ -419,6 +419,25 @@ export interface Ride {
   intensityFactor?: number; // a fraction of FTP (0.84), known only for rides with power
   averageHr?: number;
   maxHr?: number;
+  /**
+   * Antogo's metrics (Build 1, Stage 1, 22 Dec 2026), beside the conventional figures above. Read them through
+   * engine/metrics, which gives the family the rider chose. `effectiveLoad` is there only when the activity has a
+   * second load: one scored by heart rate, a walk or a strength session has the one load, `tss`, in both families.
+   */
+  effectivePower?: number;
+  effectiveIntensity?: number;
+  effectiveLoad?: number;
+  /** Carbohydrate used by Antogo's own estimate, from Effective Intensity. */
+  effectiveCarbsG?: number;
+  /**
+   * Where Effective Power came from: the ride's recording, the data service's second-by-second data, or the ride's two
+   * totals ('summary'). 'load': nothing to work it out from, so the ride's conventional load counts in Effective totals.
+   */
+  effectiveFrom?: 'recording' | 'stream' | 'summary' | 'load';
+  /** The data service was asked for this ride's second-by-second data and has none (not asked again). */
+  effectiveTried?: boolean;
+  /** Left out of training load by the rider: what `effectiveLoad` would have been, beside `uncountedTss`. */
+  uncountedEffective?: number;
   /** How `tss` was arrived at: 'power', 'heart-rate', Intervals.icu's own load, or a duration estimate (no power, no heart rate). */
   tssBasis?: 'power' | 'heart-rate' | 'intervals' | 'estimate' | 'effort';
   /** Not training: a "ride" at car speed, or a recording too short to mean anything. Counts 0 and is hidden from lists. */

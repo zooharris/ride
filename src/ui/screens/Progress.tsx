@@ -1,3 +1,4 @@
+import { fixedNumbers, rideLoad, loadsOf } from '../../engine/metrics';
 import { coachView, forCoach } from '../../coach/gate';
 import { useCoachShares } from '../useCoachShares';
 import { cachedRecording, corrected } from '../../sync/ownService';
@@ -153,7 +154,7 @@ export function Progress({ data, params, embed }: { data: AppData; params?: URLS
     isEndurance: (r) => { const p = data.planned.find((x) => x.activityId === r.id); const w = p ? findWorkout(data.mine, p.workoutId) : undefined; return w ? (w.family === 'endurance' || w.family === 'recovery') : undefined; },
     hrZones: hrNumbers(profile).ladders?.hr,
     weightUnit: pounds(profile) ? 'lb' : 'kg', distUnit: miles(profile) ? 'mi' : 'km',
-    readiness: () => new Map(readinessSeries(data.wellness, series, data.rides, data.wellness.reduce((m, w) => (!m || w.date < m ? w.date : m), t), t).map((x) => [x.date, x.score])),
+    readiness: () => new Map(readinessSeries(data.wellness, series, loadsOf(data.rides), data.wellness.reduce((m, w) => (!m || w.date < m ? w.date : m), t), t).map((x) => [x.date, x.score])),
   }), [data.rides, data.wellness, series, profile, t, curvesState.curves.length, data.planned, data.mine]);
   const hardDays = useMemo(() => {
     const by = new Map<string, Ride[]>();
@@ -544,7 +545,7 @@ export function pageFacts({ data, from, to, range, series, curves, tests, plan, 
   const entries = data.planned.filter((p) => p.date >= from && p.date <= to).map((p) => {
     const w = findWorkout(data.mine, p.workoutId);
     const rec = p.activityId ? data.rides.find((r) => r.id === p.activityId) : undefined;
-    return { date: p.date, status: p.status, plannedTss: w ? plannedTss(w) : 0, doneTss: rec?.tss };
+    return { date: p.date, status: p.status, plannedTss: w ? plannedTss(w) : 0, doneTss: rec && rideLoad(rec) };
   });
   const pd = planDone(entries, from, to);
   if (pd.share != null) ticker.push({ label: 'Plan done', value: `${pd.share}%`, card: 'load' });
@@ -1046,7 +1047,7 @@ function ConsistencyCard({ rides, from, to, readout, coach }: { rides: Ride[]; f
   const t = today();
   const end = addDays(weekStart(t), 6);
   const load = dailyLoad(rides);
-  const steps = [1, 40, 80, 130, 200];
+  const steps = fixedNumbers().load.shades;
   const level = (tss: number) => (tss <= 0 ? 0 : steps.filter((s) => tss >= s).length);
   const C = 12, G = 2;
   // A year of weeks where there is room; on a phone, the most recent weeks that fit.
@@ -1195,8 +1196,8 @@ function overlayAvailability(data: AppData, from: string, to: string): Record<Ov
   const pts = aerobicPoints(rides, isEndurance, data.profile?.lthr, hrNumbers(data.profile).ladders?.hr);
   return {
     fitness: true, fatigue: true, form: true,
-    load: new Set(rides.filter((r) => (r.tss ?? 0) > 0).map((r) => r.date)).size >= 3,
-    readiness: readinessSeries(data.wellness, fitnessFromRides(data.rides), data.rides, from, to).length >= 3,
+    load: new Set(rides.filter((r) => (rideLoad(r) ?? 0) > 0).map((r) => r.date)).size >= 3,
+    readiness: readinessSeries(data.wellness, fitnessFromRides(data.rides), loadsOf(data.rides), from, to).length >= 3,
     hrv: days((w) => w.hrv) >= 3, sleep: days((w) => w.sleepSeconds) >= 3, restinghr: days((w) => w.restingHr) >= 3, weight: days((w) => w.weightKg) >= 3,
     efficiency: pts.filter((p) => p.ef != null).length >= 3, drift: pts.filter((p) => p.drift != null).length >= 3,
   };
@@ -1220,7 +1221,7 @@ export function chartFacts(on: OverlayKey[], from: string, to: string, series: F
   if (on.includes('load') && rides.length) {
     const load = dailyLoad(rides);
     const big = [...load.entries()].sort((a, b) => b[1].tss - a[1].tss)[0];
-    lines.push(`Daily load (TSS): ${Math.round(rides.reduce((a, r) => a + (r.tss ?? 0), 0))} over the range; biggest day ${Math.round(big[1].tss)} on ${big[0]} (${big[1].names.join(', ')})`);
+    lines.push(`Daily load (TSS): ${Math.round(rides.reduce((a, r) => a + (rideLoad(r) ?? 0), 0))} over the range; biggest day ${Math.round(big[1].tss)} on ${big[0]} (${big[1].names.join(', ')})`);
   }
   const wellness = data.wellness.filter((w) => w.date >= from && w.date <= to);
   const wl = (key: OverlayKey, label: string, unit: string, get: (w: AppData['wellness'][number]) => number | undefined, fmt: (v: number) => string) => {
@@ -1232,7 +1233,7 @@ export function chartFacts(on: OverlayKey[], from: string, to: string, series: F
     lines.push(`${label} (${unit}): 7-day average from ${fmt(avg[0] ?? pts[0].v)} to ${fmt(avg[avg.length - 1] ?? pts[pts.length - 1].v)}; lowest ${fmt(lo.v)} on ${lo.d} (${after(lo.d)}); highest ${fmt(hi.v)} on ${hi.d} (${after(hi.d)})`);
   };
   if (on.includes('readiness')) {
-    const rs = readinessSeries(data.wellness, series, data.rides, from, to);
+    const rs = readinessSeries(data.wellness, series, loadsOf(data.rides), from, to);
     if (rs.length) {
       const lo = rs.reduce((m, p) => (p.score < m.score ? p : m)), hi = rs.reduce((m, p) => (p.score > m.score ? p : m));
       const count = (b: string) => rs.filter((r) => r.band === b).length;
@@ -1256,7 +1257,7 @@ export function chartFacts(on: OverlayKey[], from: string, to: string, series: F
     ae('efficiency', 'Efficiency factor', 'watts per heartbeat', (p) => p.ef);
     ae('drift', 'Heart-rate drift', '%', (p) => p.drift);
   }
-  const sessions = [...rides].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 60).map((r) => `${r.date} · ${r.sport} · ${Math.round(r.seconds / 60)} · ${r.tss ?? '?'}`);
+  const sessions = [...rides].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 60).map((r) => `${r.date} · ${r.sport} · ${Math.round(r.seconds / 60)} · ${rideLoad(r) ?? '?'}`);
   return { profile: data.profile!, date: to, from, to, lines, sessions };
 }
 

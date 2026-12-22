@@ -1,17 +1,18 @@
 import { applyArrivedChoices, takeReadings } from '../data/sources';
 import { removalOf, ridesRemoved, standing } from '../data/marks';
-import { applyOwnTo, changeOne, changeOver } from './ownService';
+import { applyOwnTo, changeOne, changeOver, improveFromStreams } from './ownService';
 import { mergeFileCopies } from '../import/importer';
-import { keepHistory } from './keeper';
+import { fileRefusal, keepHistory } from './keeper';
 import { db, deviceMade, getSetting, keepingStamp, saveProfile, setSetting } from '../data/db';
-import { addDays, estimatedRideTss, hrTss, looksLikeADrive, rideTss, strayDays, today } from '../engine/load';
+import { addDays, estimatedRideTss, hrTss, looksLikeADrive, powerTss, rideTss, strayDays, today } from '../engine/load';
+import { fillEffective, setOneLoad } from '../engine/metrics';
 import type { ActivityEdit, DoneRecord, PlannedWorkout, Profile, Ride, Wellness, Workout } from '../engine/types';
 import { buildDoneRecord, mayWriteDescription, recordText, recordTss } from '../engine/record';
 import { LIBRARY } from '../library/workouts';
 import { workoutStats } from '../engine/workout';
 import { footHrZones, footLthr, rideLadders, ridePowerZones } from '../engine/zones';
 import type { IntervalsCredentials } from './intervals';
-import { applyAthleteNumbers, durationFor, fetchPowerCurve, fetchRides, fetchWellness, deleteEvent, ICU_TYPE_FOR_KIND, sportOf, testConnection, updateActivityDescription, updateActivityType } from './intervals';
+import { applyAthleteNumbers, durationFor, fetchPowerCurve, fetchPowerStream, fetchRides, fetchWellness, deleteEvent, ICU_TYPE_FOR_KIND, sportOf, testConnection, updateActivityDescription, updateActivityType } from './intervals';
 import { onDeviceSync } from '../data/devicesync';
 import { keepInStep, stepSoon } from '../data/inStep';
 import { ensureHistories, refreshThresholds } from '../data/thresholds';
@@ -185,7 +186,7 @@ async function pullAll(): Promise<SyncResult> {
   void matchHistory();
   // Stage 0 (22 Nov 2026): keep the whole history and each activity's original file on this device, in the
   // background, a little after the sync so the app is quick to use first.
-  setTimeout(() => { void keepHistory(c, { loadHistory: (back) => loadHistory(back, () => {}), onKept: (id) => changeOne(id, rescorer(), refreshSoon) }).then(() => startChangeOver()); }, KEEP_DELAY_MS);
+  setTimeout(() => { void keepHistory(c, { loadHistory: (back) => loadHistory(back, () => {}), onKept: (id) => changeOne(id, rescorer(), refreshSoon) }).then(() => startChangeOver()).then(() => improveEffective(c)).catch(() => {}); }, KEEP_DELAY_MS);
   return { rides: rides.length, wellness: wellness.length, newIds };
 }
 
@@ -249,7 +250,7 @@ export async function applyPairing(rides: Ride[], planned: PlannedWorkout[], wor
       else if (!p.done && done) { await deviceMade('planned', [p.id], () => db.planned.update(p.id, { done })); p.done = done; }
       // Heart rate under-reads lifting: once the rider has rated the effort, that sets the load.
       const fromEffort = w ? recordTss(w, match.seconds, p.rpe) : undefined;
-      if (fromEffort != null) match.tss = fromEffort;
+      if (fromEffort != null) setOneLoad(match, fromEffort);
       if (c && w && done) await writeRecord(c, match, w.name, done, p.rpe, weightSystem(profile));
     } else if (p.status === 'completed' && p.activityId && !p.loggedSeconds && undoable(p)) {
       // It was marked done from a recording that is gone or no longer counts. Undo that. Sessions the rider logged by hand stay done.
@@ -395,10 +396,12 @@ export function applyLoadEdits(rides: Ride[], edits: ActivityEdit[], planned: Pl
     const matched = planned.some((p) => p.activityId === r.id && p.status === 'completed');
     if (e?.rpe && !matched && r.sport === 'strength') {
       const t = recordTss({ kind: 'strength' }, r.seconds, e.rpe);
-      if (t != null) { r.tss = t; r.tssBasis = 'effort'; }
+      if (t != null) { setOneLoad(r, t); r.tssBasis = 'effort'; }
     }
-    if (e?.excluded) { r.uncountedTss = r.tss ?? 0; r.tss = 0; }
-    else r.uncountedTss = undefined;
+    if (e?.excluded) {
+      r.uncountedTss = r.tss ?? 0; r.tss = 0;
+      if (r.effectiveLoad != null) { r.uncountedEffective = r.effectiveLoad; r.effectiveLoad = 0; } else delete r.uncountedEffective;
+    } else { r.uncountedTss = undefined; delete r.uncountedEffective; }
   }
 }
 
@@ -431,21 +434,25 @@ export function scoreActivity(r: Ride, profile: Pick<Profile, 'ftp' | 'lthr'> & 
   }
   if (used?.lthr) r.lthrAtRide = used.lthr.value;
   r.notTraining = looksLikeADrive(r) ? 'drive' : !opts.handMatched && isTrivialRecording(r) ? 'trivial' : undefined;
-  if (r.notTraining) { r.tss = 0; r.tssBasis = undefined; return; }
+  // Both families (Build 1, Stage 1): Effective Power from the ride's two totals where its recording gave none, and its
+  // intensity against the same FTP.
+  fillEffective(r, r.ftpAtRide || profile?.ftp || 0);
+  if (r.notTraining) { setOneLoad(r, 0); r.tssBasis = undefined; return; }
   // Rides are judged on the bike ladder; anything on foot on the foot threshold and its ladder.
   const onFoot = r.sport === 'walk' || r.sport === 'run';
   const lthr = used?.lthr?.value ?? (profile ? (onFoot ? footLthr(profile) : profile.lthr) : 0);
   const ladder = profile ? (onFoot ? { hr: footHrZones(profile), power: ridePowerZones(profile) } : rideLadders(profile)) : undefined;
   const hrOnly = r.averageHr ? hrTss(r.seconds, r.averageHr, lthr, ladder) : 0;
-  const set = (tss: number, basis: Ride['tssBasis']) => { r.tss = tss; r.tssBasis = basis; };
+  // One load for both families, unless a second is given.
+  const set = (tss: number, basis: Ride['tssBasis'], effective?: number) => { setOneLoad(r, tss); r.tssBasis = basis; if (effective != null) r.effectiveLoad = effective; };
   if (r.sport === 'ride') {
     // A power meter that dropped out for a good part of the ride (22 Nov 2026): the power recorded is not the whole
     // ride's, so heart rate, which was there throughout, scores it.
     const partial = r.powerCoverage != null && r.powerCoverage < POWER_ENOUGH;
-    if (r.normalizedPower && (r.ftpAtRide || profile?.ftp) && !(partial && hrOnly)) set(rideTss(r, profile?.ftp ?? 0, lthr, ladder), 'power');
+    if (r.normalizedPower && (r.ftpAtRide || profile?.ftp) && !(partial && hrOnly)) set(rideTss(r, profile?.ftp ?? 0, lthr, ladder), 'power', r.effectivePower != null ? powerTss(r.seconds, r.effectivePower, r.ftpAtRide || profile?.ftp || 0) : undefined);
     else if (hrOnly) set(hrOnly, 'heart-rate');
     else if (r.icuLoad) set(r.icuLoad, 'intervals');
-    else set(estimatedRideTss(r.seconds), 'estimate');
+    else set(estimatedRideTss(r.seconds), 'estimate', estimatedRideTss(r.seconds, 'effective'));
   } else if (r.sport === 'walk') {
     if (hrOnly) set(hrOnly, 'heart-rate');
     else if (r.icuLoad) set(r.icuLoad, 'intervals');
@@ -593,7 +600,7 @@ export function rescorer(): (r: Ride, p: Profile) => Promise<void> {
     scoreActivity(r, p, { handMatched: !!pl?.matchedByHand });
     const w = pl ? workoutOf(pl.workoutId) : undefined;
     const fromEffort = w && pl ? recordTss(w, r.seconds, pl.rpe) : undefined;
-    if (fromEffort != null) r.tss = fromEffort;
+    if (fromEffort != null) setOneLoad(r, fromEffort);
     applyLoadEdits([r], edits, planned);
   };
 }
@@ -609,6 +616,16 @@ export async function startChangeOver(): Promise<number> {
   await refreshThresholds();
   await ensureHistories();
   return changeOver(rescorer(), () => { void import('../ui/store').then((m) => m.notify()); });
+}
+/** Rides with no file: Effective Power from the data service's second-by-second data, in the background (see ownService). */
+async function improveEffective(c: IntervalsCredentials): Promise<number> {
+  return improveFromStreams(async (id) => {
+    // Already here from its chart (as recorded; the rider's corrections are laid on by the caller).
+    const have = await db.streams.get(id);
+    if (have?.watts?.length) return have;
+    try { return { ...(await fetchPowerStream(c, id)), id }; }
+    catch (e) { if (fileRefusal(e).kind === 'none') return undefined; throw e; }
+  }, rescorer(), () => { void import('../ui/store').then((m) => m.notify()); });
 }
 // A merge with the rider's other devices may bring a changed history, setting or correction: what it touches is worked out again.
 onDeviceSync(() => { void startChangeOver().catch(() => {}); });

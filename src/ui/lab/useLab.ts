@@ -1,3 +1,4 @@
+import { loadsOf } from '../../engine/metrics';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { AppData } from '../store';
 import { findWorkout } from '../store';
@@ -73,14 +74,14 @@ export function useLab(data: AppData): LabData {
   const { from, to } = periodDays(period, t, { earliest, plan: plan ? { start: plan.start, end: plan.goalDate } : undefined, custom });
 
   const measures = useMemo(() => {
-    const hr = hrNumbers(profile);
+    const hr = hrNumbers(profile), loads = loadsOf(data.rides);
     return new Measures({
       rides: data.rides, wellness: data.wellness, series, profile, today: t, weekStartOf: (d) => weekStart(d),
       breath: curvesState.curves.filter((c) => c.breathAtPower?.length),
       isEndurance: (r) => { const p = data.planned.find((x) => x.activityId === r.id); const w = p ? findWorkout(data.mine, p.workoutId) : undefined; return w ? (w.family === 'endurance' || w.family === 'recovery') : undefined; },
       hrZones: hr.ladders?.hr,
       weightUnit: pounds(profile) ? 'lb' : 'kg', distUnit: miles(profile) ? 'mi' : 'km',
-      readiness: () => new Map(readinessSeries(data.wellness, series, data.rides, data.wellness.reduce((m, w) => (!m || w.date < m ? w.date : m), t), t).map((x) => [x.date, x.score])),
+      readiness: () => new Map(readinessSeries(data.wellness, series, loadsOf(data.rides), data.wellness.reduce((m, w) => (!m || w.date < m ? w.date : m), t), t).map((x) => [x.date, x.score])),
     }, labExtra({
       distUnit: miles(profile) ? 'mi' : 'km', weightUnit: pounds(profile) ? 'lb' : 'kg',
       curves: curvesState.curves,
@@ -90,7 +91,7 @@ export function useLab(data: AppData): LabData {
         for (const p of data.planned) { if (!p.planId) continue; const w = findWorkout(data.mine, p.workoutId); if (!w) continue; const s = weekStart(p.plannedFor ?? p.date); out.set(s, (out.get(s) ?? 0) + plannedTss(w)); }
         return out;
       },
-      loadRatio: (d) => loadRatio(data.rides, d),
+      loadRatio: (d) => loadRatio(loads, d),
       lthr: profile.lthr,
     }));
   }, [data.rides, data.wellness, series, profile, t, curvesState.curves, tests, data.planned, data.mine]);

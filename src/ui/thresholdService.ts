@@ -3,6 +3,7 @@
  * test results, notes, readiness) and builds the evidence. The AI call and the
  * periodic check live here too (Parts B and C).
  */
+import { loadsOf } from '../engine/metrics';
 import { coachView } from '../coach/gate';
 import { addDays } from '../engine/load';
 import { coachConfig, coachKey } from './coachConfig';
@@ -69,7 +70,7 @@ export async function loadEvidence(data: AppData): Promise<ThresholdEvidence | u
   const health = new Set((await db.rides.filter((r) => !!r.health).primaryKeys()) as string[]);
   const curves = allCurves.filter((c) => !left.has(c.id) && !(health.has(c.id) && !given.has(c.id)));
   const fit = fitnessOn(fitnessFromRides(data.rides), t);
-  const band = readinessToday(data.wellness, fit, t, data.rides).band;
+  const band = readinessToday(data.wellness, fit, t, loadsOf(data.rides)).band;
   return gatherEvidence({ profile: data.profile, rides: data.rides, curves, tests, notes: data.dayNotes, readinessBand: BAND_WORDS[band], today: t });
 }
 

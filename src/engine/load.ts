@@ -1,4 +1,5 @@
 import type { DayLoad, Fitness, Ride } from './types';
+import { FIXED, intensityFamily, ridePowerIntensity, type MetricFamily } from './metrics';
 import { hrToPowerFraction, type Ladders } from './zones';
 import { loadOf } from './ridePower';
 
@@ -29,23 +30,33 @@ export function hrIntensity(averageHr: number, lthr: number, ladders?: Ladders):
 }
 
 /**
- * The intensity of a ride as a fraction of FTP: the recorded intensity factor
- * when there is one (power), else the heart-rate equivalent, else unknown.
+ * The intensity of a ride as a fraction of FTP: from power when there is some (in the family that leads), else the
+ * heart-rate equivalent, else unknown.
  */
-export function rideIntensity(r: Pick<Ride, 'intensityFactor' | 'averageHr'>, lthr: number, ladders?: Ladders): number | undefined {
-  if (r.intensityFactor != null) return r.intensityFactor;
+export function rideIntensity(r: Partial<Ride>, lthr: number, ladders?: Ladders): number | undefined {
+  const power = ridePowerIntensity(r);
+  if (power != null) return power;
   if (r.averageHr && lthr) return hrIntensity(r.averageHr, lthr, ladders);
   return undefined;
 }
 
 /**
+ * Whether a ride's intensity reaches one of the fixed lines ('hard', 'ftpCurrent'). Intensity from heart rate is on the
+ * conventional scale in both families, as its load is, so it is held against the conventional line.
+ */
+export function reachesIntensity(r: Partial<Ride>, line: 'hard' | 'ftpCurrent', lthr = 0, ladders?: Ladders): boolean {
+  const power = ridePowerIntensity(r);
+  if (power != null) return power >= FIXED[intensityFamily(r)].intensity[line];
+  return !!r.averageHr && !!lthr && hrIntensity(r.averageHr, lthr, ladders) >= FIXED.conventional.intensity[line];
+}
+
+/**
  * A ride with neither power nor heart rate still cost something. About the
- * load of an easy endurance hour (45 an hour), marked as an estimate by the
+ * load of an easy endurance hour (45 an hour; 31 in Effective Load), marked as an estimate by the
  * caller. Only the duration speaks, so nothing finer is pretended.
  */
-export const ESTIMATED_RIDE_TSS_PER_HOUR = 45;
-export function estimatedRideTss(seconds: number): number {
-  return Math.round((seconds / 3600) * ESTIMATED_RIDE_TSS_PER_HOUR);
+export function estimatedRideTss(seconds: number, f: MetricFamily = 'conventional'): number {
+  return Math.round((seconds / 3600) * FIXED[f].load.rideNoSensor);
 }
 
 /**

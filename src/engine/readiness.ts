@@ -1,3 +1,4 @@
+import { fixedNumbers } from './metrics';
 import type { Wellness } from './types';
 
 export type ReadinessInput = 'HRV' | 'Sleep' | 'Resting HR' | 'Sleeping HR' | 'Breathing rate';
@@ -99,10 +100,11 @@ function zOf(today: number, n: Normal, key: Key): number {
 const scoreOfZ = (z: number) => clamp(70 + 12 * z, 0, 100);
 const effectOf = (z: number): ReadinessDriver['effect'] => (z >= 0.75 ? 'up' : z <= -0.75 ? 'down' : 'flat');
 
-/** Form scores 70 across an ordinary training state (TSB −10 to +5), rising when fresh, falling as fatigue deepens. */
+/** Form scores 70 across an ordinary training state (the balanced band), rising when fresh, falling as fatigue deepens. */
 export function formScore(tsb: number): number {
-  if (tsb > 5) return clamp(70 + (tsb - 5) * 3, 0, 100);
-  if (tsb < -10) return clamp(70 + (tsb + 10) * 2, 0, 100);
+  const { fresh, building, up, fall } = fixedNumbers().form;
+  if (tsb > fresh) return clamp(70 + (tsb - fresh) * up, 0, 100);
+  if (tsb < building) return clamp(70 + (tsb - building) * fall, 0, 100);
   return 70;
 }
 
@@ -190,7 +192,7 @@ export function readiness(todayW: Wellness | undefined, baseline: Wellness[], ts
 
   const fs = formScore(tsb);
   parts.push({ score: fs, weight: 0.15 });
-  drivers.push({ name: 'Form', value: `${tsb > 0 ? '+' : ''}${tsb.toFixed(0)}`, effect: tsb > 5 ? 'up' : tsb < -20 ? 'down' : 'flat', today: `${tsb > 0 ? '+' : ''}${tsb.toFixed(0)}`, score: Math.round(fs) });
+  drivers.push({ name: 'Form', value: `${tsb > 0 ? '+' : ''}${tsb.toFixed(0)}`, effect: tsb > fixedNumbers().form.fresh ? 'up' : tsb < fixedNumbers().form.down ? 'down' : 'flat', today: `${tsb > 0 ? '+' : ''}${tsb.toFixed(0)}`, score: Math.round(fs) });
 
   const weight = parts.reduce((a, p) => a + p.weight, 0);
   let final = parts.reduce((a, p) => a + p.score * p.weight, 0) / weight;

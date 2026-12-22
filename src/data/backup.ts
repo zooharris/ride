@@ -5,6 +5,7 @@ import { db, type KeptFile } from './db';
 import type { Ride, Wellness } from '../engine/types';
 import { today } from '../engine/load';
 
+import { recheckReady } from './metrics';
 import { LOCAL_ONLY, localDoc, mergeRemote, readRemote, SECRET_SETTINGS, syncDevices, type SyncDoc } from './devicesync';
 import { duringRestore, untracked } from './db';
 import type { IntervalsCredentials } from '../sync/intervals';
@@ -289,6 +290,9 @@ export async function restoreBackup(text: string, mode: RestoreMode = 'device'):
       return { id: f.id, date: f.date, status: f.status, at: f.at, ...(f.why ? { why: f.why } : {}), ...(hf ? { health: hf } : {}), ...(bytes ? { bytes, size: bytes.byteLength } : {}) };
     }));
   }
+  // Activities from a backup made before Antogo's own metrics have no Effective figures yet: the conventional ones lead
+  // again until they are worked out (Build 1, Stage 1).
+  await recheckReady();
   return { workouts: data.workouts.length, planned: data.planned.length };
 }
 

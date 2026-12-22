@@ -1,6 +1,6 @@
 import { getSetting, setSetting } from '../data/db';
 import { bandOf } from '../engine/readiness';
-import { addDays, today } from '../engine/load';
+import { addDays, today, reachesIntensity } from '../engine/load';
 import { dayReadOf, isQualityFamily, phaseOn, withRead, type DayRead } from '../engine/dayRead';
 import { dayJudgment, getJudgment, signatureOf } from './judgeService';
 import { getActivePlan } from './planService';
@@ -38,7 +38,7 @@ export async function readToday(data: AppData, date = today(), at = new Date().t
     plannedRideToday: rideOn(date).length > 0,
     rodeToday: data.rides.some((r) => r.date === date && r.sport === 'ride'),
     qualityTomorrow: rideOn(tomorrow).some((w) => isQualityFamily(w!.family as string)),
-    recentRides: data.rides.filter((r) => r.sport === 'ride').map((r) => ({ date: r.date, seconds: r.seconds, ...(r.intensityFactor != null ? { intensityFactor: r.intensityFactor } : {}) })),
+    recentRides: data.rides.filter((r) => r.sport === 'ride').map((r) => ({ date: r.date, seconds: r.seconds, hard: reachesIntensity(r, 'hard') })),
     hoursToday: active?.availability?.hours?.[new Date(`${date}T00:00:00`).getDay()],
   });
 }

@@ -1,3 +1,4 @@
+import { fixedNumbers } from './metrics';
 import type { Basis, Equipment, Family, SessionKind, StrengthFocus, StrengthQuality, Workout } from './types';
 import type { MaySchedule, PlannedSession } from './planner';
 import type { SessionType } from './generate';
@@ -148,7 +149,7 @@ export function shopWeek(needs: WeekNeeds, slotsIn: Slot[], ctx: ShopContext, fi
   const restDows = new Set<number>();
   if (extraRest > 0) {
     const biggest = [...allSlots].sort((a, b) => b.minutes - a.minutes)[0]?.dow;
-    const capacity = (except: Set<number>) => allSlots.filter((s) => rideable(s) && !except.has(s.dow)).reduce((t, s) => t + s.minutes * 62 / 60 * 0.8, 0);
+    const capacity = (except: Set<number>) => allSlots.filter((s) => rideable(s) && !except.has(s.dow)).reduce((t, s) => t + s.minutes * fixedNumbers().load.mostHour / 60 * 0.8, 0);
     const cands = allSlots.filter((s) => !s.pin && s.dow !== biggest).sort((a, b) => a.minutes - b.minutes || (a.dow === next(biggest ?? -9) ? -1 : 1));
     for (const s of cands) {
       if (extraRest <= 0) break;

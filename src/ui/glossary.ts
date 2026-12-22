@@ -1,3 +1,4 @@
+import { fixedNumbers } from '../engine/metrics';
 /**
  * The app's words for its numbers, in one place: Help's "The numbers,
  * explained" reads `long`, the hover texts on Today, the fitness chart and the
@@ -60,12 +61,16 @@ export const GLOSSARY = {
   form: {
     term: 'Form',
     short: 'fitness minus fatigue; negative while building, positive when fresh',
-    long: 'Fitness minus fatigue, today. Fitness moves slowly and fatigue fast, so on the chart form is the mirror of fatigue: a hard week pushes it down, a rest week lets it climb. Fitness only rises while fatigue is above it, so form is negative through any build: −10 to −30 is the productive "building" band, below −30 is overreaching and a rest week is due, −10 to +5 is neutral (recovery weeks), and +5 to +25 is fresh, where you want to be on an event day but not for long. The charts shade these bands.',
+    // The bands are the ones in force, in the family of metrics that leads (engine/metrics).
+    get long(): string {
+      const { much, building, fresh, top } = fixedNumbers().form;
+      return `Fitness minus fatigue, today. Fitness moves slowly and fatigue fast, so on the chart form is the mirror of fatigue: a hard week pushes it down, a rest week lets it climb. Fitness only rises while fatigue is above it, so form is negative through any build: −${-building} to −${-much} is the productive "building" band, below −${-much} is overreaching and a rest week is due, −${-building} to +${fresh} is neutral (recovery weeks), and +${fresh} to +${top} is fresh, where you want to be on an event day but not for long. The charts shade these bands.`;
+    },
   },
   ramp: {
     term: 'Ramp rate',
     short: 'How many fitness points a week you are adding',
-    long: 'How many fitness points a week you are adding. The planner caps it (4 a week with masters recovery on, more with evidence you recover well).',
+    get long(): string { return `How many fitness points a week you are adding. The planner caps it (${fixedNumbers().fitness.climbMasters} a week with masters recovery on, more with evidence you recover well).`; },
   },
   powerCurve: {
     term: 'Power curve, W/kg',

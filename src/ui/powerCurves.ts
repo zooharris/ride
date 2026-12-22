@@ -1,3 +1,4 @@
+import { hasRidePower } from '../engine/metrics';
 import { db, type PowerCurve } from '../data/db';
 import { CURVE_SECONDS, meanMaxPower } from '../engine/progress';
 import { hrAtPower, steadyAtHr } from '../engine/hrPower';
@@ -71,7 +72,7 @@ async function run(rides: Ride[], ctx0?: CurveContext): Promise<void> {
   const emit = (p: CurveProgress) => { last = p; listeners.forEach((l) => l(p)); };
   const have = new Map((await db.powerCurves.toArray()).map((c) => [c.id, c]));
   const recent = addDays(today(), -16 * 7);
-  const withPower = rides.filter((r) => r.sport === 'ride' && (r.normalizedPower || r.averagePower));
+  const withPower = rides.filter((r) => r.sport === 'ride' && hasRidePower(r));
   const missing = withPower.filter((r) => !have.has(r.id)).sort((a, b) => b.date.localeCompare(a.date));
   // Re-read once: records from before heart rate was kept, records whose ride has since been matched to a planned session,
   // and sessions judged before the steps were found by laps.
@@ -86,7 +87,7 @@ async function run(rides: Ride[], ctx0?: CurveContext): Promise<void> {
   // never holds up the power curves that Today and the plan's findings read.
   const noPower = async (): Promise<void> => {
   let wrote = false;
-  for (const r of rides.filter((x) => x.sport === 'ride' && !x.notTraining && !(x.normalizedPower || x.averagePower) && (have.get(x.id)?.dv !== DETAIL_VERSION || have.get(x.id)?.bv !== BREATH_VERSION))) {
+  for (const r of rides.filter((x) => x.sport === 'ride' && !x.notTraining && !hasRidePower(x) && (have.get(x.id)?.dv !== DETAIL_VERSION || have.get(x.id)?.bv !== BREATH_VERSION))) {
     try {
       const s = (await cachedRecording(r.id)) ?? (await recordingOf(r.id));
       if (!s?.time?.length) continue;

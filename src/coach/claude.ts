@@ -1,3 +1,4 @@
+import { rideLoad, rideWatts, family, fixedNumbers } from '../engine/metrics';
 import { walkBandWords } from '../engine/foot';
 import { rideHrZones } from '../engine/zones';
 /**
@@ -84,8 +85,18 @@ export function riderLine(profile: Profile, date: string): string {
 }
 
 /** The opening of every prompt: whose coach, and who they are. */
+/**
+ * Which measure the loads the coach is given are in (Build 1, Stage 1). The words of the figures themselves change in
+ * Stage 2; until then this says what lies behind them, so the coach reads fitness and form on the right scale.
+ */
+function familyNote(): string {
+  if (family() !== 'effective') return '';
+  const { much, building, fresh } = fixedNumbers().form;
+  return ` The training loads, power and intensity given for rides already done, and the fitness, fatigue and form worked out from them, are Antogo's own Effective figures. On an uneven ride they run lower than the usual TSS and normalized power, so fitness reads lower than elsewhere, and form is read on a narrower scale: fresh above +${fresh}, balanced down to ${building}, building down to ${much}, too much below that. Loads of planned rides are estimates and may read higher than the same ride once done outdoors; that is not a sign the ride fell short.`;
+}
+
 function coachIntro(profile: Profile, date: string): string {
-  return `You are the rider's cycling coach. ${riderLine(profile, date)} ${nameRule(profile)}`;
+  return `You are the rider's cycling coach. ${riderLine(profile, date)} ${nameRule(profile)}${familyNote()}`;
 }
 
 /** The plan line (and its absence), shared by the note, questions and the review. */
@@ -115,7 +126,7 @@ export function describeSession({ planned, workout, recorded }: TodaySession, wi
   if (workout.purpose) parts.push(workout.purpose);
   if (!withStatus) return parts.join('; ');
   const done = recorded
-    ? `, recorded duration ${durationWords(recorded.seconds)}${recorded.tss != null ? `, recorded training load ${recorded.tss} TSS` : ''}${recorded.averageHr ? `, average heart rate ${Math.round(recorded.averageHr)} bpm` : ''}`
+    ? `, recorded duration ${durationWords(recorded.seconds)}${rideLoad(recorded) != null ? `, recorded training load ${rideLoad(recorded)} TSS` : ''}${recorded.averageHr ? `, average heart rate ${Math.round(recorded.averageHr)} bpm` : ''}`
     : planned.loggedSeconds ? `, logged duration ${durationWords(planned.loggedSeconds)}` : '';
   const what = planned.status === 'completed' && planned.done?.exercises?.length
     ? `; what was actually done: ${planned.done.exercises.map((e) => exerciseLine(e)).join('; ')}`
@@ -131,7 +142,7 @@ export function describeSession({ planned, workout, recorded }: TodaySession, wi
 
 /** One activity for the coach, every number named, so a duration cannot be read as a load or the other way round. */
 export function activityLine(r: Ride): string {
-  return `${r.date}: ${r.name} (${r.sport}), duration ${durationWords(r.seconds)}, training load ${r.tss ?? '?'} TSS${r.normalizedPower ? `, normalized power ${r.normalizedPower} W` : ''}${r.averageHr ? `, average heart rate ${Math.round(r.averageHr)} bpm` : ''}`;
+  return `${r.date}: ${r.name} (${r.sport}), duration ${durationWords(r.seconds)}, training load ${rideLoad(r) ?? '?'} TSS${rideWatts(r) ? `, normalized power ${rideWatts(r)} W` : ''}${r.averageHr ? `, average heart rate ${Math.round(r.averageHr)} bpm` : ''}`;
 }
 
 /** A driver's effect on readiness in words: "down" meant it pulled readiness down, which read as "heart rate went down". */
@@ -442,7 +453,7 @@ ${f.cards.map((c) => `- ${c.id} · ${c.title}: ${c.readout}`).join('\n') || '- n
 
 /** On Progress the coach is told only what the page shows, and the name as set: no profile details beyond those. */
 function pageIntro(profile: Profile): string {
-  return `You are the rider's cycling coach, reading their Progress page with them. ${nameRule(profile)} Units: ${unitsWords(profile)}.`;
+  return `You are the rider's cycling coach, reading their Progress page with them. ${nameRule(profile)} Units: ${unitsWords(profile)}.${familyNote()}`;
 }
 
 export function progressSystem(f: PageFacts): string {

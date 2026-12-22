@@ -5,6 +5,7 @@
  * The AI reads `lines`; the app uses the structured fields. Everything here is
  * the app's own measurement: no FTP estimate from Intervals.icu is read.
  */
+import { hasRidePower } from './metrics';
 import type { Profile, Ride } from './types';
 import { addDays } from './load';
 import { CURVE_SECONDS, aerobicPoints } from './progress';
@@ -124,7 +125,7 @@ export function gatherEvidence(o: {
   const { profile: p, today } = o;
   const from = addDays(today, -EVIDENCE_WEEKS * 7);
   const rides = o.rides.filter((r) => r.date >= from && r.date <= today && r.sport === 'ride' && !r.notTraining);
-  const withPower = rides.filter((r) => (r.averagePower ?? r.normalizedPower ?? 0) > 0);
+  const withPower = rides.filter((r) => hasRidePower(r));
   const thin = withPower.length < THIN_RIDES;
   const curves = o.curves.filter((c) => c.date >= from && c.date <= today);
   const byId = new Map(o.rides.map((r) => [r.id, r]));

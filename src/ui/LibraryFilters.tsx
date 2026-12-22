@@ -1,3 +1,4 @@
+import { plannedLoad } from '../engine/metrics';
 import { EXERCISES } from '../library/strength';
 import { useEffect, useState } from 'preact/hooks';
 import { useNarrow } from './Glance';
@@ -102,7 +103,7 @@ export function sortValue(w: Workout, key: SortKey, mine: Mine = NOBODY): string
   switch (key) {
     case 'name': return w.name.toLocaleLowerCase();
     case 'length': return minutesOf(w);
-    case 'tss': return w.kind === 'ride' ? workoutStats(w.blocks).tss : (w.estimatedTss ?? 0);
+    case 'tss': return plannedLoad(w);
     case 'intensity': return w.kind === 'ride' ? workoutStats(w.blocks).intensityFactor : 0;
     case 'exercises': return w.exercises?.length ?? 0;
     case 'last': return (mine.last ?? mine.recent).get(libraryKey(w)) ?? '';   // never done: '' sorts first

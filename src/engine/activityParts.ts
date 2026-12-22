@@ -1,6 +1,6 @@
 import type { Analysis } from './analysis';
 import type { BreathZone, Zone } from './zones';
-import { ridePower, weightedPower, type Stops } from './ridePower';
+import { effectivePower, ridePower, weightedPower, type Stops } from './ridePower';
 
 /**
  * What an activity's chart opened large adds (22 Nov 2026, brief Part C): laps and steps, the planned target, zone
@@ -144,7 +144,7 @@ export function smoothedAt(sampleTimes: number[], time: number[], watts: Array<n
  */
 export const MIN_PART = { np: 1200, drift: 1200, wpb: 600, work: 60, distance: 30, climb: 120 } as const;
 
-export interface PartNumbers { np?: number; workKj?: number; wattsPerBeat?: number; driftPct?: number; distanceM?: number; climbM?: number }
+export interface PartNumbers { np?: number; /** Effective Power, beside `np`. */ ep?: number; workKj?: number; wattsPerBeat?: number; driftPct?: number; distanceM?: number; climbM?: number }
 
 /**
  * More numbers for the part of the recording from `t0` to `t1` seconds, each only where the recording has what it
@@ -164,8 +164,9 @@ export function partNumbers(s: { time: number[]; watts?: Array<number | null>; h
   }
   if (has(s.watts) && len >= MIN_PART.np) {
     // The part's share of the ride's own calculation: its 30-second window comes in from the riding before it.
-    out.np = weightedPower(ridePower({ time: s.time, watts: s.watts!, stops: s.pauses }, [{ from: s.time[a], to: s.time[b] }]).parts[0]);
-    if (out.np == null) delete out.np;
+    const sums = ridePower({ time: s.time, watts: s.watts!, stops: s.pauses }, [{ from: s.time[a], to: s.time[b] }]).parts[0];
+    out.np = weightedPower(sums); out.ep = effectivePower(sums);
+    if (out.np == null) { delete out.np; delete out.ep; }
   }
   const mean = (xs: Array<number | null>, i0: number, i1: number) => { let sm = 0, n = 0; for (let i = i0; i <= i1; i++) { const x = xs[i]; if (ok(x) && x > 0) { sm += x; n++; } } return n ? sm / n : undefined; };
   if (has(s.watts) && has(s.heartrate) && len >= MIN_PART.wpb) {

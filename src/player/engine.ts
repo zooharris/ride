@@ -7,7 +7,7 @@
  */
 import { endRamp, ergWatts, stepAt, totalSeconds, type TimelineStep } from './timeline';
 import { rampGaveOut } from './tests';
-import { EFFORT_LEAST_S, EFFORT_MOST_S, endOpen, heldPart, type OpenEnd } from './stcTest';
+import { EFFORT_LEAST_S, EFFORT_MOST_S, effortGaveOut, endOpen, heldPart, type OpenEnd } from './stcTest';
 import { guardStep, type GuardState } from './erg';
 import type { Lap, RideEvent, Sample } from './types';
 import type { TrainerCommand } from './hub';
@@ -237,11 +237,11 @@ export class RideEngine {
         out.note = 'Legs went \u2014 test over. Cooling down.';
       }
     }
-    // An effort of the STC test ends by itself by the same rule, or after its longest time.
+    // An effort of the STC test ends by itself once its power has fallen away (stcTest, effortGaveOut), or after its longest time.
     if (step?.open) {
       const into = this.position - step.start;
       if (into >= EFFORT_MOST_S) { this.endEffort(now, step, 'long'); out.note = 'Twenty minutes: the test is over. Cooling down.'; }
-      else if (rampGaveOut(this.samples.slice(-10).map((x) => x.w), ergWatts(step, this.o.ftp, this.scale), into, 2)) out.note = this.effortWords(this.endEffort(now, step, 'auto'), step);
+      else if (effortGaveOut(this.samples.filter((x) => x.s === step.index).map((x) => x.w), ergWatts(step, this.o.ftp, this.scale))) out.note = this.effortWords(this.endEffort(now, step, 'auto'), step);
     }
     out.command = this.send(now / 1000, live.cadence);
     return out;

@@ -5,7 +5,7 @@ import { holdSeconds, StcRun } from '../engine/stc';
 import { chooseMode } from './mode';
 import { RideEngine } from './engine';
 import { buildTimeline, ergWatts } from './timeline';
-import { easyWatts, effortWatts, nextShare, practiceLimit, practiceRamp, rampStretches, stcResult, stcView, type StcSetup } from './stcTest';
+import { easyWatts, effortGaveOut, effortWatts, nextShare, practiceLimit, practiceRamp, rampStretches, stcResult, stcView, type StcSetup } from './stcTest';
 import type { Recording } from './types';
 
 const profile = { name: 'T', ftp: 240, lthr: 166, maxHr: 186, restingHr: 50, weightKg: 75, basis: 'power', masters: false, units: 'metric', rideDays: [], hoursPerWeek: 8 } as Profile;
@@ -16,7 +16,7 @@ const FTP = 258, STC = 14300;
 const ramp = () => { const w: number[] = []; for (let used = 0, i = 0; used < STC; i++) { const x = 140 + 20 * Math.floor(i / 60); used += Math.max(0, x - FTP); w.push(x); } return rampStretches(w); };
 const setup = (x: Partial<StcSetup> = {}): StcSetup => ({ rampDate: '2026-12-07', rampFtp: 254, ramp: ramp(), share: 280 / 254, ...x });
 
-interface How { /** Seconds the first and the second effort are held, before the power falls away. */ first: number; second?: number; /** Press Stop as the legs go, or let the power fall and the test notice. */ press?: boolean; pauseInEasy?: number; noise?: number; missing?: number }
+interface How { /** Seconds the first and the second effort are held, before the power falls away. */ first: number; second?: number; /** Press Stop as the legs go, or let the power fall and the test notice. */ press?: boolean; pauseInEasy?: number; noise?: number; missing?: number; /** Seconds the trainer takes to bring the power up to an effort. */ rise?: number }
 /** Ride the whole test in the player's own engine, second by second. */
 function rideIt(s: StcSetup, how: How) {
   const tl = buildTimeline(test, profile, { stc: s });
@@ -30,7 +30,8 @@ function rideIt(s: StcSetup, how: How) {
     const lasts = st?.name === 'First effort' ? how.first : st?.name === 'Second effort' ? how.second ?? 0 : Infinity;
     if (st?.open && into >= lasts && how.press !== false) { e.endTest(now, 'rider'); }
     const s2 = e.step, spent = s2?.open && e.position - s2.start >= lasts;
-    const want = e.ergTarget() ?? 0, w = spent ? 140 : want + (how.noise ? how.noise * Math.sin(k++ * 1.7) : 0);
+    const want = e.ergTarget() ?? 0, on = s2?.open ? e.position - s2.start : Infinity;
+    const w = spent ? 140 : how.rise && on < how.rise ? 127 + (want - 127) * (on / how.rise) : want + (how.noise ? how.noise * Math.sin(k++ * 1.7) : 0);
     if (s2) (targets.get(s2.name) ?? targets.set(s2.name, new Set()).get(s2.name)!).add(want);
     const lost = how.missing && s2?.name === 'First effort' && (e.position - s2.start) % how.missing === 0;
     const out = e.tick(now, { watts: lost ? undefined : w, cadence: 88, speedKmh: 30 });
@@ -59,6 +60,24 @@ describe('the STC test in the player', () => {
       expect(tl.find((s) => s.name === 'Easy riding')!.seconds).toBe(180);
       if (how.press === false) expect(notes.join(' ')).toContain('Three easy minutes');
     }
+  });
+  it('a trainer that takes up to 20 seconds to bring the power up does not end an effort, and hardly moves the result', () => {
+    for (const rise of [2, 3, 5, 8, 12, 20]) for (const press of [true, false]) {
+      const { result: f, tl } = rideIt(setup(), { first: 650, second: 390, rise, press });
+      expect(tl.map((s) => s.name), `${rise} s`).toEqual(['Warm up', 'First effort', 'Easy riding', 'Second effort', 'Cool down']);
+      expect(f.outcome, `${rise} s`).toBe('ok'); expect([f.first, f.second]).toEqual([650, 390]);
+      expect(Math.abs(f.ftp! - 258), `${rise} s`).toBeLessThanOrEqual(2); expect(Math.abs(f.back! - 0.6), `${rise} s`).toBeLessThan(0.04);
+    }
+  });
+  it('an effort is judged only once its power has come up; one whose power never does ends after half a minute', () => {
+    const warm = Array(9).fill(130);
+    expect(effortGaveOut(warm, 280)).toBe(false);
+    expect(effortGaveOut([...warm, 270, 281, 279], 280)).toBe(false);
+    expect(effortGaveOut([...warm, 280, ...Array(7).fill(150)], 280)).toBe(false);
+    expect(effortGaveOut([...warm, 280, ...Array(9).fill(150)], 280)).toBe(true);
+    expect(effortGaveOut(Array(29).fill(130), 280)).toBe(false); expect(effortGaveOut(Array(30).fill(130), 280)).toBe(true);
+    // A power meter that goes quiet for a few seconds is not legs that have gone.
+    expect(effortGaveOut([280, 280, 280, 280, undefined, undefined, undefined, undefined, 280], 280)).toBe(false);
   });
   it('when the legs go, the seconds it took to notice are not counted', () => {
     const { result: f, e } = rideIt(setup(), { first: 650, second: 390, press: false });

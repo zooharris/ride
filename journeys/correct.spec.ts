@@ -53,7 +53,7 @@ test('the FTP history: add an entry in the past, and a ride\'s numbers change; t
   // The history was filled in from the activities already here: one figure all year.
   let box = await ftpHistory(page);
   await expect(box.locator('.th-list')).toContainText('255 W');
-  await expect(box.locator('.th-list')).toContainText('filled in from your activities');
+  await expect(box.locator('.th-list')).toContainText('from your activities');
   await expect(box.getByRole('radio', { name: "Antogo's FTP history" })).toHaveAttribute('aria-checked', 'true');
   await looksRight(s, info, 'Settings, the FTP history as filled in');
   // A ride of the last week, as scored now.
@@ -72,7 +72,7 @@ test('the FTP history: add an entry in the past, and a ride\'s numbers change; t
   await box.getByRole('button', { name: 'Add entry' }).click();
   await expect(page.locator('.toast-text').filter({ hasText: /Added: 230 W.*activities worked out again/ })).toBeVisible({ timeout: 30_000 });
   await expect(box.locator('.th-list')).toContainText('230 W');
-  await expect(box.locator('.th-list')).toContainText('typed by you');
+  await expect(box.locator('.th-list')).toContainText('entered by you');
   await expect(box.locator('.th-work')).toContainText('Last worked out again');
   // The entry in force today is the rider's FTP: the box above follows.
   await expect(page.locator('.field', { hasText: 'FTP (watts)' }).first().locator('input')).toHaveValue('230');

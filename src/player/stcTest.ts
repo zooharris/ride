@@ -7,7 +7,7 @@ import type { WorkoutStep } from '../engine/types';
 import { fastShare, REST_S, solveWithRange, type Stretch } from '../engine/stc';
 import type { Recording, Sample } from './types';
 import type { TimelineStep } from './timeline';
-import { bestAverage, RAMP_GIVE_OUT, type TestResult } from './tests';
+import { bestAverage, RAMP_GIVE_OUT, rampGaveOut, type TestResult } from './tests';
 
 /** A ramp test counts for this many days. */
 export const RAMP_FRESH_DAYS = 21;
@@ -99,6 +99,20 @@ export function heldPart(ss: Array<Pick<Sample, 'w'>>, target: number): { from: 
   let from = 0;
   while (from < to && (ss[from].w ?? 0) < 0.95 * target) from++;
   return to > from ? { from, to } : undefined;
+}
+
+/** How long a trainer may take to bring the power up to an effort before the effort counts as not held. */
+export const RISE_MOST_S = 30;
+/**
+ * Whether an effort should end by itself now, from its own readings so far (`ws`, one a second). An effort begins from
+ * easy riding, and a trainer takes some seconds to climb to it: those are not legs that have gone. So it is judged by
+ * the ramp test's rule only from the moment the power first came up to it, or after half a minute if it never did.
+ */
+export function effortGaveOut(ws: Array<number | undefined>, target: number): boolean {
+  const up = ws.findIndex((w) => (w ?? 0) >= RAMP_GIVE_OUT * target);
+  if (up < 0 && ws.length < RISE_MOST_S) return false;
+  const since = up < 0 ? ws : ws.slice(up);
+  return rampGaveOut(since.slice(-10), target, since.length, 2);
 }
 
 /** A ramp's power from its recording, to the moment it ended, in short stretches. */

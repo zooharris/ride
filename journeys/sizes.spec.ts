@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { LESSONS } from '../src/ui/help/lessons/lessons';
 import { go, looksRight, makePlan, setUp } from './rider';
 
 /**
@@ -17,7 +18,7 @@ const SIZES: Array<{ name: string; w: number; h: number; safe?: string }> = [
   { name: 'a large Mac window', w: 1680, h: 1000 },
 ];
 const LAB = ['overlay', 'fitness', 'power', 'records', 'zones', 'heart', 'compare', 'breathing', 'durability', 'year', 'recovery', 'weight', 'pedal', 'weekload', 'aerobic', 'totals', 'key', 'tests'];
-const PAGES = ['#/today', '#/calendar', '#/rides', '#/insights', '#/library', '#/plan', '#/settings', '#/settings/connections', '#/settings/connections/sources', '#/settings/connections/apple-health', '#/settings/connections/intervals', '#/settings/connections/garmin', '#/settings/connections/folder', '#/settings/connections/coach', '#/settings/connections/devices', '#/help', '#/export', '#/lab', '#/lab/zones', ...LAB.map((c) => `#/lab/chart/${c}`)];
+const PAGES = ['#/today', '#/calendar', '#/rides', '#/insights', '#/library', '#/plan', '#/settings', '#/settings/connections', '#/settings/connections/sources', '#/settings/connections/apple-health', '#/settings/connections/intervals', '#/settings/connections/garmin', '#/settings/connections/folder', '#/settings/connections/coach', '#/settings/connections/devices', '#/help', '#/help/t-numbers', ...LESSONS.map((l) => `#/help/${l.id}`), '#/export', '#/lab', '#/lab/zones', ...LAB.map((c) => `#/lab/chart/${c}`)];
 
 /** Words a chart draws outside its own frame, and text that sits beyond the screen's edge. */
 async function strays(page: import('@playwright/test').Page): Promise<string[]> {

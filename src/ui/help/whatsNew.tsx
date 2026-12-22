@@ -13,10 +13,11 @@ export interface NewsEntry { id: string; date: string; items: Array<{ title: str
 export const WHATS_NEW: NewsEntry[] = [
   {
     id: '2026-12-22', date: '22 December 2026', items: [
-      { title: 'Antogo’s own metrics', text: 'Effective Power, Effective Intensity and Effective Load follow your effort the way your body does. They lead every page now, with the conventional figures beside them on each ride. Settings, Metrics chooses which lead.', help: 'numbers' },
+      { title: 'Antogo’s own metrics', text: 'Effective Power, Effective Intensity and Effective Load follow your effort the way your body does. They lead every page now, with the conventional figures beside them on each ride. Settings, Metrics chooses which lead.', help: 'effective-power' },
       { title: 'The STC test', text: 'A new test in the Library measures how long you can hold a hard effort and how quickly you recover from one. The trainer holds one set power until you can’t, twice, with 3 easy minutes between. It needs a trainer Antogo can control and a ramp test from the last three weeks.', help: 'library' },
-      { title: 'Verified FTP', text: 'Your FTP now says where it came from, in Settings and in its history. An STC test is what verifies it. Your rides can raise a verified FTP, if you agree, and never lower it.' },
-      { title: 'STC and recovery', text: 'After an STC test, Settings shows the work you can do above FTP, how much of it comes back in 3 easy minutes, and how long you can hold each power. Rides show their Peak STC use, and hard rides in the Library their STC demand.', help: 'numbers' },
+      { title: 'Verified FTP', text: 'Your FTP now says where it came from, in Settings and in its history. An STC test is what verifies it. Your rides can raise a verified FTP, if you agree, and never lower it.', help: 'ftp-verified' },
+      { title: 'STC and recovery', text: 'After an STC test, Settings shows the work you can do above FTP, how much of it comes back in 3 easy minutes, and how long you can hold each power. Rides show their Peak STC use, and hard rides in the Library their STC demand.', help: 'stc' },
+      { title: 'Understand your numbers', text: 'A new part of Help: longer pages, with diagrams, on what Antogo measures and why. The first six cover the four measurements, FTP, verified FTP, STC, recovery and Effective Power.', help: 'what-antogo-measures' },
     ],
   },
   {

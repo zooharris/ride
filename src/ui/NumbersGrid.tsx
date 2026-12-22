@@ -32,6 +32,9 @@ export function NumbersGrid({ rows }: { rows: NumberRow[] }) {
   );
 }
 
+/** The lesson in Help that teaches a number, linked from its pop-up. */
+const LESSON: Record<string, string> = { 'Effective Power': 'effective-power', 'Peak STC use': 'stc', 'FTP used for this ride': 'ftp-steady-state' };
+
 function Cell({ cell, span, top, left, right, open, setOpen }: { cell: NumberCell; span: number; top: boolean; left: boolean; right: boolean; open: boolean; setOpen: (k: string | null) => void }) {
   const btn = useRef<HTMLButtonElement>(null);
   const pop = useRef<HTMLDivElement>(null);
@@ -53,7 +56,7 @@ function Cell({ cell, span, top, left, right, open, setOpen }: { cell: NumberCel
         {cell.explain && <button ref={btn} class="pc-i ng-i" aria-label={`What ${cell.label.toLowerCase()} means`} aria-expanded={open} aria-controls={`${id}-explain`} onClick={() => setOpen(open ? null : cell.label)}>i</button>}
       </div>
       <b class="ng-value num">{cell.value}</b>
-      {open && cell.explain && <div class={`pc-pop small ng-pop${right ? ' right' : ''}`} id={`${id}-explain`} role="note" ref={pop}>{cell.explain}</div>}
+      {open && cell.explain && <div class={`pc-pop small ng-pop${right ? ' right' : ''}`} id={`${id}-explain`} role="note" ref={pop}>{cell.explain}{LESSON[cell.label] && <> <a href={`#/help/${LESSON[cell.label]}`}>Learn more</a></>}</div>}
     </div>
   );
 }

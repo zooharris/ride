@@ -5,6 +5,7 @@ import { appKind, inApp, thisDevice } from '../../shell';
 import { Flow } from './Flow';
 import { CheckSetup, GetHelp } from './guides';
 import { Facts, Note, Step, Steps } from './parts';
+import { LESSONS } from './lessons/lessons';
 import { Shot, type ShotName } from './Shot';
 import { NewsList, WHATS_NEW } from './whatsNew';
 import { INTERVALS_IS, INTERVALS_STANDING } from '../intervalsWords';
@@ -20,7 +21,7 @@ import { INTERVALS_IS, INTERVALS_STANDING } from '../intervalsWords';
  * device unless it is the only one supported.
  */
 
-export interface Topic { id: string; title: string; text: string; icon: 'start' | 'plan' | 'ride' | 'after' | 'devices' | 'fix' }
+export interface Topic { id: string; title: string; text: string; icon: 'start' | 'plan' | 'numbers' | 'ride' | 'after' | 'devices' | 'fix' }
 export interface Article {
   id: string;
   topic: Topic['id'];
@@ -34,11 +35,16 @@ export interface Article {
   /** The long account folded away at its foot, by its id in reference.tsx. */
   detail?: string;
   related?: string[];
+  /** A lesson (lessons/lessons.tsx), by its number: a longer page that teaches, free of the limit on a page's words. */
+  lesson?: number;
+  /** The glossary's entries that go with a lesson, by the words that find each one. */
+  terms?: string[];
 }
 
 export const TOPICS: Topic[] = [
   { id: 'start', title: 'Getting started', text: 'What the app does, and your first week.', icon: 'start' },
   { id: 'training', title: 'Your training', text: 'Today, your plan, the calendar and your workouts.', icon: 'plan' },
+  { id: 'numbers', title: 'Understand your numbers', text: 'What Antogo measures about you and your rides, and how to use it.', icon: 'numbers' },
   { id: 'riding', title: 'Riding', text: 'Indoors on the trainer, outdoors, and sending to your device.', icon: 'ride' },
   { id: 'after', title: 'After the ride', text: 'Your activities, your progress and what the numbers mean.', icon: 'after' },
   { id: 'devices', title: 'Your devices and data', text: 'More than one device, backup, restore and settings.', icon: 'devices' },
@@ -285,6 +291,8 @@ export const ARTICLES: Article[] = [
     ),
   },
 
+  // ---- Understand your numbers: the lessons -------------------------------------------------------------------------
+  ...LESSONS,
   // ---- Riding --------------------------------------------------------------------------------------------------------
   {
     id: 'trainer', topic: 'riding', title: 'Connect your trainer and sensors', summary: 'Smart trainer, power, heart rate and more, over Bluetooth.', thumb: 'device-boxes',
@@ -449,7 +457,7 @@ export const ARTICLES: Article[] = [
   },
   {
     id: 'numbers', topic: 'after', title: 'The numbers, explained', summary: 'FTP, load, zones and the rest, in plain words.', detail: 'numbers',
-    related: ['progress', 'activities'],
+    related: ['what-antogo-measures', 'progress', 'activities'],
     body: () => (
       <>
         <p class="h-lead">Every number in the app, in plain words. Wherever a number appears, {touch() ? 'tapping' : 'clicking'} its name explains it there too.</p>

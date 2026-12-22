@@ -21,7 +21,7 @@ import { PageHead } from '../PageHead';
  */
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const ICON: Record<string, (p: any) => preact.JSX.Element> = { start: Icon.star, plan: Icon.plan, ride: Icon.ride, after: Icon.progress, devices: Icon.sync, fix: Icon.help };
+const ICON: Record<string, (p: any) => preact.JSX.Element> = { start: Icon.star, plan: Icon.plan, numbers: Icon.insights, ride: Icon.ride, after: Icon.progress, devices: Icon.sync, fix: Icon.help };
 const TOOLS = ['check', 'new', 'contact'];
 const inTopics = ARTICLES.filter((a) => a.topic !== 'tools');
 const detailOf = (a: Article) => (a.detail ? reference().find((r) => r.id === a.detail) : undefined);
@@ -34,7 +34,7 @@ function Thumb({ a }: { a: Article }) {
 function ArticleCard({ a, children }: { a: Article; children?: ComponentChildren }) {
   return (
     <a class="h-card panel" href={`#/help/${a.id}`}>
-      <Thumb a={a} />
+      {!a.lesson && <Thumb a={a} />}
       <span class="h-card-text"><b>{a.title}</b><span>{children ?? a.summary}</span></span>
     </a>
   );
@@ -154,7 +154,7 @@ function ArticlePage({ a, q }: { a: Article; q: string }) {
   const openDetail = !!q && !!detail && matches(detail.body, q) > 0;
   const related = (a.related ?? []).map((id) => articleFor(id)).filter((x): x is Article => !!x);
   return (
-    <article class="h-page">
+    <article class={`h-page${a.lesson ? ' h-lesson' : ''}`}>
       <Crumbs topic={topic} />
       <h1 class="h-title">{a.title}</h1>
       <Query.Provider value="">
@@ -172,6 +172,7 @@ function ArticlePage({ a, q }: { a: Article; q: string }) {
         <section class="h-related">
           <h2>Related</h2>
           <div class="h-cards small-cards">{related.map((r) => <ArticleCard key={r.id} a={r} />)}</div>
+          {a.terms && <p class="h-terms">In the glossary: {a.terms.map((t, i) => <span key={t}>{i > 0 && ' · '}<a href={`#/help/numbers?q=${encodeURIComponent(t)}`}>{t.replace(/ \(.*/, '')}</a></span>)}</p>}
         </section>
       )}
       {(prev || next) && (

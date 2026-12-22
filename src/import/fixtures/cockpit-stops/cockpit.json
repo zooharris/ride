@@ -3,28 +3,130 @@
   "moving": 3601,
   "average": 225,
   "weighted": 247.0753502182599,
+  "intensity": 0.9883014008730396,
   "load": 97.64151511111112,
-  "effective": 227.96189097803986
+  "effective": 227.96189097803986,
+  "effectiveIntensity": 0.9118475639121595,
+  "effectiveLoad": 83.19750400000001,
+  "laps": [
+   {
+    "endsAt": 601,
+    "moving": 601,
+    "effective": 237.78647286436066
+   },
+   {
+    "endsAt": 1811,
+    "moving": 1210,
+    "effective": 225.74284587436733
+   },
+   {
+    "endsAt": 3601,
+    "moving": 1790,
+    "effective": 226.08275067154904
+   }
+  ]
  },
  "auto60": {
   "moving": 3247,
   "average": 232.90203327171903,
   "weighted": 253.5369280842985,
+  "intensity": 1.014147712337194,
   "load": 93.10375644444444,
-  "effective": 235.1222417918029
+  "effective": 235.1222417918029,
+  "effectiveIntensity": 0.9404889671672116,
+  "effectiveLoad": 79.69581111111111,
+  "laps": [
+   {
+    "endsAt": 701,
+    "moving": 642,
+    "effective": 243.4417693869686
+   },
+   {
+    "endsAt": 1811,
+    "moving": 992,
+    "effective": 231.40649237389414
+   },
+   {
+    "endsAt": 3601,
+    "moving": 1613,
+    "effective": 234.02216829615358
+   }
+  ]
  },
  "pause40": {
   "moving": 3361,
   "average": 230.35714285714286,
   "weighted": 250.8509777199804,
+  "intensity": 1.0034039108799215,
   "load": 94.10949377777779,
-  "effective": 232.81464728899644
+  "effective": 232.81464728899644,
+  "effectiveIntensity": 0.9312585891559858,
+  "effectiveLoad": 81.09570177777779,
+  "laps": [
+   {
+    "endsAt": 701,
+    "moving": 661,
+    "effective": 241.31713477545597
+   },
+   {
+    "endsAt": 1811,
+    "moving": 1030,
+    "effective": 229.5849344796673
+   },
+   {
+    "endsAt": 3601,
+    "moving": 1670,
+    "effective": 231.36668265310533
+   }
+  ]
  },
  "pause90": {
   "moving": 3061,
   "average": 229.41176470588235,
   "weighted": 250.53380077906257,
+  "intensity": 1.0021352031162503,
   "load": 85.70936044444444,
-  "effective": 231.98797590924084
+  "effective": 231.98797590924084,
+  "effectiveIntensity": 0.9279519036369633,
+  "effectiveLoad": 73.22456177777778,
+  "laps": [
+   {
+    "endsAt": 701,
+    "moving": 611,
+    "effective": 241.33426708357143
+   },
+   {
+    "endsAt": 1811,
+    "moving": 930,
+    "effective": 228.19610295083763
+   },
+   {
+    "endsAt": 3601,
+    "moving": 1520,
+    "effective": 230.45762495468793
+   }
+  ]
+ },
+ "longpause": {
+  "moving": 3301,
+  "average": 224.54545454545453,
+  "weighted": 246.53867980883228,
+  "intensity": 0.9861547192353292,
+  "load": 89.50698177777778,
+  "effective": 227.69500837012956,
+  "effectiveIntensity": 0.9107800334805183,
+  "effectiveLoad": 76.266304,
+  "laps": [
+   {
+    "endsAt": 501,
+    "moving": 201,
+    "effective": 252.566387433782
+   },
+   {
+    "endsAt": 3601,
+    "moving": 3100,
+    "effective": 225.9964312798109
+   }
+  ]
  }
 }

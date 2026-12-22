@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LIBRARY } from '../library/workouts';
 import type { Profile } from './types';
 import {
-  demandWord, fastShare, holdSeconds, holdTable, holdWords, longestAbove, mergeStc, peakStcUse, shareBack, solve, solveWithRange, stcDemand, stcOf, stcOn, StcRun, USUAL_FAST, withStc, type Stc, type StcEntry, type Stretch,
+  demandWord, fastShare, holdSeconds, holdTable, holdWords, longestAbove, mergeStc, peakStcUse, RANGE_POWER, RANGE_S, shareBack, solve, solveWithRange, stcDemand, stcOf, stcOn, StcRun, USUAL_FAST, withStc, type Stc, type StcEntry, type Stretch,
 } from './stc';
 import { stcCheck, verifiedInUse } from './stcCheck';
 import { ownNumbers } from './ownNumbers';
@@ -40,6 +40,28 @@ describe('the STC test’s arithmetic', () => {
   it('the ranges are never narrower than 1.5% either side', () => {
     const s = solveWithRange(stretches(rampOf(258, 14300, 130, 10)), { watts: 270, seconds: 14300 / 12 })!;
     expect(s.ftpHi - s.ftpLo).toBeGreaterThanOrEqual(258 * 0.03 - 0.5);
+  });
+  it('the range allows for the power reading differing by 1% between the two days: it holds what either reading gives', () => {
+    expect(RANGE_POWER).toBe(0.01); expect(RANGE_S).toBe(10);
+    const ramp = stretches(rampOf(258, 14300)), s = solveWithRange(ramp, { watts: 280, seconds: 650 })!;
+    expect([Math.round(s.ftpLo), Math.round(s.ftpHi), Math.round(s.stcLo / 100), Math.round(s.stcHi / 100)]).toEqual([248, 266, 113, 186]);
+    // The measured figures themselves do not move.
+    expect({ ftp: s.ftp, stc: s.stc }).toEqual(solve(ramp, { watts: 280, seconds: 650 }));
+    // A rider whose true FTP is 255 W, on a trainer that reads 1% low or high on the second day: 255 is inside the range now.
+    const r = stretches(rampOf(255, 15000));
+    for (const off of [0.99, 1.01]) { const x = solveWithRange(r, { watts: 285 * off, seconds: 500 })!; expect(x.ftpLo).toBeLessThan(255); expect(x.ftpHi).toBeGreaterThan(255); }
+  });
+  it('the allowance for the power reading refuses no test that the stopping moments alone would not', () => {
+    let given = 0;
+    for (const [ftp, stc] of [[150, 8000], [200, 7000], [200, 12000], [250, 30000], [300, 15000], [300, 25000], [380, 20000]]) for (const share of [1.05, 1.1, 1.15]) {
+      const ramp = stretches(rampOf(ftp, stc, Math.round(ftp * 0.46) + 20)), watts = Math.round(ftp * share), seconds = stc / (watts - ftp);
+      if (seconds < 240 || seconds > 1200) continue;
+      const moved = (by: number): Stretch[] => { const o = ramp.map((x): Stretch => [...x]); let t = by; if (t > 0) o[o.length - 1][1] += t; else while (t < 0) { const l = o[o.length - 1], c = Math.min(-t, l[1]); l[1] -= c; t += c; if (l[1] <= 0) o.pop(); } return o; };
+      const before = [-10, 0, 10].every((a) => [-10, 0, 10].every((b) => solve(moved(a), { watts, seconds: seconds + b })));
+      expect(!!solveWithRange(ramp, { watts, seconds }), `${ftp} W, ${stc} J at ${share}`).toBe(before);
+      if (before) given++;
+    }
+    expect(given).toBeGreaterThan(5);
   });
   it('the fast share brings the measured recovery back, and stays between 0 and 1', () => {
     for (const b of [0.4, 0.5, 0.6, 0.8, 0.95]) expect(shareBack(180, fastShare(b))).toBeCloseTo(b, 6);

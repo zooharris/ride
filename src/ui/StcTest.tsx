@@ -58,6 +58,10 @@ export function StcAbout() {
         <h3>What it gives you</h3>
         <ul><li>Your FTP, verified</li><li>Your STC: the work you can do above FTP</li><li>Your recovery between hard efforts</li></ul>
       </div>
+      <div>
+        <h3>Before you start</h3>
+        <p>Use the same trainer and power meter as in your ramp test, and calibrate it first.</p>
+      </div>
     </div>
   );
 }

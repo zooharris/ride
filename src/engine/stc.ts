@@ -108,6 +108,11 @@ export interface Held { watts: number; seconds: number }
 
 /** Each stopping moment is moved by this much either way to find the ranges, seconds. */
 export const RANGE_S = 10;
+/**
+ * And the power reading is taken to differ by this much, either way, between the ramp test's day and this one (the same
+ * trainer and power meter, calibrated, still do): the effort's power is moved by it, as a share.
+ */
+export const RANGE_POWER = 0.01;
 /** The FTP range is never narrower than this either side. */
 export const RANGE_LEAST = 0.015;
 
@@ -143,18 +148,20 @@ function rampMoved(ramp: Stretch[], by: number): Stretch[] {
 
 export interface Solved { ftp: number; ftpLo: number; ftpHi: number; stc: number; stcLo: number; stcHi: number }
 /**
- * Verified FTP and STC with their ranges: worked out again with each stopping moment earlier and later. Undefined when
- * any of those has no answer: a result that ten seconds could undo is not one to give a rider.
+ * Verified FTP and STC with their ranges: worked out again with each stopping moment earlier and later, the effort's
+ * power read a little higher and lower, and all of these together; the widest result is the range. Undefined when ten
+ * seconds, or the power reading alone, could leave no answer: a result so easily undone is not one to give a rider. Where
+ * only the two together leave none, that one is passed over.
  */
 export function solveWithRange(ramp: Stretch[], effort: Held): Solved | undefined {
   const at = solve(ramp, effort);
   if (!at) return undefined;
   const all = [at];
-  for (const a of [-RANGE_S, 0, RANGE_S]) for (const b of [-RANGE_S, 0, RANGE_S]) {
-    if (!a && !b) continue;
-    const s = solve(rampMoved(ramp, a), { watts: effort.watts, seconds: effort.seconds + b });
-    if (!s) return undefined;
-    all.push(s);
+  for (const p of [0, -RANGE_POWER, RANGE_POWER]) for (const a of [-RANGE_S, 0, RANGE_S]) for (const b of [-RANGE_S, 0, RANGE_S]) {
+    if (!p && !a && !b) continue;
+    const s = solve(rampMoved(ramp, a), { watts: effort.watts * (1 + p), seconds: effort.seconds + b });
+    if (s) all.push(s);
+    else if (!p || (!a && !b)) return undefined;
   }
   const f = all.map((x) => x.ftp), j = all.map((x) => x.stc);
   return {

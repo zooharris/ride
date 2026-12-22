@@ -31,6 +31,8 @@ const WORDS = [
 ];
 /** Files whose straps are for stretching and lifting. */
 const EXERCISE = /^library\/(mobility|strength)|^engine\/(mobility|strength)/;
+/** The banned words in one text a rider can read. Used here, and by Cockpit's check for its watch app's texts, which are not TypeScript. */
+const wordsIn = (text, exercise = false) => WORDS.filter((w) => !(w.word === 'strap' && exercise) && (!w.when || w.when(text)) && w.re.test(w.skip ? text.replace(w.skip, ' ') : text)).map((w) => w.word);
 const NOT_READ = /node_modules|\.test\.tsx?$|fixtures/;
 /** Attributes and properties that hold names for the code, never words on a screen. */
 const CODE_NAMES = new Set(['class', 'className', 'id', 'key', 'href', 'for', 'htmlFor', 'style', 'shot', 'data-guide', 'kind', 'type', 'k', 'open']);
@@ -71,7 +73,7 @@ function scan(root) {
     const look = (node, raw) => {
       const text = raw.replace(/\s+/g, ' ').trim();
       if (!text || isCode(node, text)) return;
-      const words = WORDS.filter((w) => !(w.word === 'strap' && EXERCISE.test(rel)) && (!w.when || w.when(text)) && w.re.test(w.skip ? text.replace(w.skip, ' ') : text)).map((w) => w.word);
+      const words = wordsIn(text, EXERCISE.test(rel));
       if (words.length) found.push({ file: rel, line: src.getLineAndCharacterOfPosition(node.getStart()).line + 1, words, text });
     };
     (function visit(n) {
@@ -93,7 +95,7 @@ function count(found) {
 function say(c) {
   return `Word check: ${c.passages} passages in ${c.files} files use a word Antogo no longer uses (one passage can hold several): ${Object.entries(c.words).map(([w, n]) => `${w} ${n}`).join(', ')}. Of the "strap" passages, ${c.heartRateStrapOnly} speak only of a heart-rate strap.`;
 }
-module.exports = { scan, count, say };
+module.exports = { scan, count, say, wordsIn };
 
 if (require.main === module) {
   const args = process.argv.slice(2), root = path.resolve(args.find((a) => !a.startsWith('--')) ?? path.join(__dirname, '..', 'src'));

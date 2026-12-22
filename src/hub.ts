@@ -2,7 +2,7 @@
  * The middle of the app: it takes what the phone and the sensors report (or what a practice ride pretends), hands it
  * to the recorder in the order it happened, and tells the screens when there is something new to draw.
  */
-import { Recorder, toRecord, type Live, type Reading, type RideRecord } from './engine/recorder';
+import { Recorder, powerSums, toRecord, type Live, type Reading, type RideRecord } from './engine/recorder';
 import { clockText } from './engine/fields';
 import { OLD_WORKOUT_FIELD_IDS, TWO_WORKOUT_FIELD_IDS, WORKOUT_FIELDS, loadSettings, saveSettings, suggestMode, switchProfile, withProfiles, workoutFieldsPage, type Page, type Settings } from './settings';
 import { SensorDecoder } from './sources/decode';
@@ -318,7 +318,7 @@ export class Hub {
     this.wxAhead = aheadNow(w, this.route ? this.wxSpots : [], this.settings.units === 'imperial');
     if (this.run && l.state !== 'idle') {
       const reading = this.run.basis === 'power' ? l.p3 : l.hr, was = this.workoutNow, rode = l.movSecs - this.runFrom;
-      if (l.state === 'recording') this.run.tick(rode, reading, l.power);
+      if (l.state === 'recording') this.run.tick(rode, reading, powerSums(this.rec.ride));
       const n = this.workoutNow = this.run.at(rode, reading);
       if (n) {
         l = { ...l, wkLow: n.band.low, wkHigh: n.band.high, wkLeft: n.left, wkTotalLeft: n.totalLeft, wkAvg: n.average };
@@ -1091,7 +1091,8 @@ export class Hub {
 
   /** The switch and the writing. The ride's name in the Antogo folder goes with it, so Antogo can tell the two are one. */
   readonly health = new HealthSaver(native, { get: (id) => getRide(id), patch: (id, p) => this.patchRide(id, p) }, () => !!this.settings.healthSave,
-    (r) => { try { return nameOf(encodeFit(r)); } catch { return undefined; } });
+    // A ride already in the folder keeps the name it was put there under (files made before 21 Dec 2026 hold no stops, so their names differ).
+    (r) => { if (r.folder) return r.folder; try { return nameOf(encodeFit(r)); } catch { return undefined; } });
   /** The rider turned "Save rides to Apple Health" on or off. On asks Apple's permission, if it has not been asked; a
    *  refusal leaves the switch off, and the words for the rider are returned. Off stops future saves only. */
   async setHealth(on: boolean): Promise<string | undefined> {

@@ -4,11 +4,35 @@
  * one recorded here: the same distance, climbing, weighted power and laps.
  */
 import { Recorder, toRecord, type RiderConfig, type RideRecord } from '../engine/recorder';
-import { fitMs, num, readFit } from './fitRead';
+import { BRIDGE_S, insideStop, type Stops } from '../cycling/engine/ridePower';
+import { fitMs, num, readFit, type FitMessage } from './fitRead';
 
 /** A gap longer than this in the file is a pause, not riding. */
 export const PAUSE_GAP_S = 10;
 const SEMI = 180 / 2 ** 31;
+
+/**
+ * The timer's stops the file records, in its own seconds, read as Antogo Cycling reads them (its player/fitRecording):
+ * a stop before the first record leaves that record out too, and a ride that ended while stopped stays stopped.
+ */
+export function timerStops(msgs: FitMessage[]): Stops {
+  const out: Stops = [];
+  let from: number | undefined, until: number | undefined, last: number | undefined;
+  for (const m of msgs) {
+    const t = num(m, 253);
+    if (t == null) continue;
+    if (m.global === 20) last = t;
+    if (m.global !== 21 || num(m, 0) !== 0) continue;
+    const type = num(m, 1);
+    if (type === 0) { if (from != null && t > from) out.push([from, t]); from = until = undefined; }
+    else if (type === 1 || type === 4 || type === 8 || type === 9) {
+      if (from == null) from = last == null ? t - 1 : t;
+      else if (last != null && last > from) until = t;
+    }
+  }
+  if (from != null && until != null) out.push([from, until + 1]);
+  return out;
+}
 
 export function readRideFile(bytes: Uint8Array, cfg: RiderConfig): RideRecord {
   const msgs = readFit(bytes);
@@ -29,15 +53,21 @@ export function readRideFile(bytes: Uint8Array, cfg: RiderConfig): RideRecord {
   const t0 = said != null && fitMs(said) <= first && first - fitMs(said) < 60000 ? fitMs(said) : first;
   rec.start(t0);
   let prev = t0, lap = 0;
+  // A file that records its stops is taken at its word; otherwise the recorder judges by speed, as on a live ride.
+  const stops = timerStops(msgs);
+  const fitS = (ms: number) => Math.round(ms / 1000) - fitMs(0) / 1000;
   for (const m of records) {
     const t = fitMs(num(m, 253)!);
     if (t < prev) continue;
-    if (t - prev > PAUSE_GAP_S * 1000) { rec.pause(prev + 1000); rec.resume(t); }
+    const inStop = stops.some(([a, b]) => a < fitS(t) && b > fitS(prev));
+    if (t - prev > PAUSE_GAP_S * 1000 || (t - prev > 1000 && inStop)) { rec.pause(prev + 1000); rec.resume(t); }
+    else if (t - prev > BRIDGE_S * 1000) rec.powerLost(prev + 1000);
     // A lap that ended before this record is marked where it ended (the last lap is closed by the end of the ride).
     while (lap < lapEnds.length - 1 && fitMs(lapEnds[lap]) <= t) { rec.markLap(Math.max(prev, fitMs(lapEnds[lap]))); lap++; }
     const spd = num(m, 73) ?? num(m, 6);
     const alt = num(m, 78) ?? num(m, 2);
     rec.reading(t, { power: num(m, 7), hr: num(m, 3), cad: num(m, 4), wheelSpd: spd != null ? spd / 1000 : undefined });
+    if (stops.length) rec.timerRunning = !insideStop(fitS(t), stops);
     const la = num(m, 0), lo = num(m, 1);
     if (la != null && lo != null) rec.fix(t, { lat: la * SEMI, lon: lo * SEMI, alt: alt != null ? alt / 5 - 500 : undefined, acc: 5, vacc: 5, spd: spd != null ? spd / 1000 : undefined });
     prev = t;

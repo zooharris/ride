@@ -10,6 +10,7 @@
 import type { Basis, Profile, Workout } from '../cycling/engine/types';
 import { buildTimeline, stepAt, targetBand, totalSeconds, type TimelineStep } from '../cycling/player/timeline';
 import { THRESHOLDS } from './thresholds';
+import { WINDOW_S, add, noPower, takePower, type PowerSums } from '../cycling/engine/ridePower';
 
 /** The five colors of the workout tile (brief of 5 Dec): how far the step so far sits outside the target range. */
 export type Tone = 'inside' | 'close' | 'drifting' | 'off' | 'wellOff';
@@ -22,17 +23,6 @@ export function toneOf(soFar: number, band: Band): Tone {
   const out = (soFar < band.low ? band.low - soFar : soFar - band.high) / Math.max(1, band.mid);
   const [a, b, c] = THRESHOLDS.workoutBands;
   return out <= a ? 'close' : out <= b ? 'drifting' : out <= c ? 'off' : 'wellOff';
-}
-/** Weighted power of a run of one-second readings: the fourth-power mean of their 30-second rolling average. */
-export function weighted(xs: number[], window = 30): number | undefined {
-  if (xs.length < window) return undefined;
-  let sum = 0, acc = 0, n = 0;
-  for (let i = 0; i < xs.length; i++) {
-    sum += xs[i];
-    if (i >= window) sum -= xs[i - window];
-    if (i >= window - 1) { const m = sum / window; acc += m ** 4; n++; }
-  }
-  return n ? (acc / n) ** 0.25 : undefined;
 }
 
 export interface Band { low: number; high: number; mid: number; text: string }
@@ -80,8 +70,14 @@ export class WorkoutRun {
   private reached = -1;
   private readySince?: number;
   private tally = new Map<number, { secs: number; sum: number; n: number; on: number }>();
-  /** Each step's one-second power readings, for its weighted power. */
-  private secs = new Map<number, number[]>();
+  /**
+   * Each step's share of the ride's own power calculation (cycling/engine/ridePower). `all` is the step by the shared
+   * rule: the ride's running 30-second window and delay come in with it. `shown` holds only the seconds whose
+   * 30-second window lies wholly inside the step, which is what "Step so far" shows: with the carried window, a step
+   * ridden exactly on target after an easy one would read far under it for its first minutes (Build 1, Stage 0).
+   */
+  private power = new Map<number, { all: PowerSums; shown: PowerSums }>();
+  private rideWas?: PowerSums;
   private lastTick?: number;
   constructor(readonly workout: Workout, readonly profile: Profile, readonly basis: Basis, scale = 1) {
     this.timeline = buildTimeline(workout, profile);
@@ -98,7 +94,7 @@ export class WorkoutRun {
     const band = this.band(step), nextStep = this.timeline[step.index + 1], t = this.tally.get(step.index);
     const judged = reading != null && band.high > 0 && this.heldAt == null;
     const average = t && t.n ? t.sum / t.n : undefined, into = Math.min(step.seconds, pos - step.start);
-    const wp = this.basis === 'power' && step.seconds > THRESHOLDS.workoutWeightedAfterS && into >= THRESHOLDS.workoutWeightedAfterS ? weighted(this.secs.get(step.index) ?? []) : undefined;
+    const wp = this.basis === 'power' && step.seconds > THRESHOLDS.workoutWeightedAfterS && into >= THRESHOLDS.workoutWeightedAfterS ? this.shownWeighted(step.index) : undefined;
     const soFar = wp ?? average;
     return {
       name: this.workout.name, step, band, into: Math.min(step.seconds, pos - step.start), left: Math.max(0, step.end - pos), at: Math.min(pos, this.total), totalLeft: Math.max(0, this.total - pos),
@@ -108,13 +104,19 @@ export class WorkoutRun {
       soFar, soFarKind: soFar == null ? undefined : wp != null ? 'weighted' : 'average', tone: soFar != null && band.high > 0 ? toneOf(soFar, band) : undefined,
     };
   }
+  private shownWeighted(index: number): number | undefined { const s = this.power.get(index)?.shown; return s?.qN ? (s.q4 / s.qN) ** 0.25 : undefined; }
+  /** A step's power by the shared rule, for either family's figures. Not shown yet. */
+  stepPower(index: number): PowerSums { return this.power.get(index)?.all ?? noPower(); }
   /**
-   * Called as the ride goes on: keeps each step's average and time on target; holds a step at its start when the rider
+   * Called as the ride goes on (with the ride's own power sums so far, which each step takes its share of): keeps each step's average and time on target; holds a step at its start when the rider
    * has chosen that steps wait; and starts a held step by itself once its target has been held for three seconds.
    */
-  tick(rode: number, reading?: number, power?: number): void {
+  tick(rode: number, reading?: number, ride?: PowerSums): void {
     const dt = this.lastTick == null ? 0 : Math.max(0, Math.min(2, rode - this.lastTick));
     this.lastTick = rode;
+    // What the ride added since the last tick, taken even while a step is held, so that time never joins a step.
+    const more = ride && this.rideWas ? takePower(ride, this.rideWas) : noPower();
+    if (ride) this.rideWas = ride;
     let n = this.at(rode, reading);
     if (!n || n.done) return;
     if (n.step.index > this.reached) {
@@ -131,9 +133,10 @@ export class WorkoutRun {
       t.secs += dt;
       if (reading != null) { t.sum += reading * dt; t.n += dt; if (n.band.high > 0 && reading >= n.band.low && reading <= n.band.high) t.on += dt; }
       this.tally.set(n.step.index, t);
-      // One reading a second for the step's weighted power (the raw power, not its 3-second smoothing).
-      const raw = power ?? reading;
-      if (raw != null) { const xs = this.secs.get(n.step.index) ?? []; for (let k = 0; k < Math.max(1, Math.round(dt)); k++) xs.push(raw); this.secs.set(n.step.index, xs); }
+      const p = this.power.get(n.step.index) ?? { all: noPower(), shown: noPower() };
+      if (p.all.n + 1 >= WINDOW_S) add(p.shown, more);
+      add(p.all, more);
+      this.power.set(n.step.index, p);
     }
   }
   /** Hold the present step where it is; or, held, start it now. */

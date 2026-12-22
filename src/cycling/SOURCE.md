@@ -10,6 +10,7 @@ Copied from commit `2374bd3e385f755459f1a84e8a38961a6ba1d231` (release of 3 Dece
 Files:
 - `data/folder/store.ts`
 - `engine/profileMerge.ts`
+- `engine/ridePower.ts` and `engine/ridePower.test.ts` (21 Dec 2026, Build 1: copied from Cycling's local line `build1`, not yet on `main`; until it is, run the check as `CYCLING_REF=build1 node scripts/drift.mjs`)
 - `engine/types.ts`
 - `engine/workout.ts`
 - `engine/zones.ts`

@@ -1,0 +1,109 @@
+import { describe, expect, it } from 'vitest';
+import { Recorder, normPower, powerSums, summarise, toRecord } from './recorder';
+import { encodeFit } from '../export/fit';
+import { FILE_ID, FitWriter, UINT16, UINT32, UINT8, fitTime, type MesgDef } from '../export/fitWriter';
+import { readRideFile, timerStops } from '../files/rideFile';
+import { readFit } from '../files/fitRead';
+import { averagePower, effectivePower, ridePower, weightedPower } from '../cycling/engine/ridePower';
+
+/** Cockpit's live figures against its own ride file, for the four rides of the survey of 21 Dec 2026. A made-up rider. */
+const cfg = { ftp: 250, maxHr: 180, weightKg: 75, autoPause: true };
+const T0 = 1_700_000_000_000;
+type Kind = 'auto' | 'manual';
+function rideOf(kind: Kind, stopS: number, secs = 3600, laps: number[] = []): Recorder {
+  const r = new Recorder(cfg);
+  let t = T0;
+  r.start(t);
+  for (let i = 0; i < secs; i++) {
+    t += 1000;
+    const still = i % 600 >= 600 - stopS;
+    if (kind === 'manual') { if (stopS && i % 600 === 600 - stopS) r.pause(t); if (i > 0 && i % 600 === 0 && r.state === 'paused') r.resume(t); }
+    if (laps.includes(i)) r.markLap(t);
+    r.reading(t, { power: still ? 0 : i % 120 < 60 ? 300 : 150, cad: still ? 0 : 90, wheelSpd: still ? 0 : 9 });
+  }
+  if (r.state === 'paused') r.resume(t);
+  r.stop(t + 1000);
+  return r;
+}
+const cases: Array<[string, Kind, number]> = [['no stops', 'auto', 0], ['a 60-second stop every 10 minutes, auto-pause', 'auto', 60], ['Pause for 40 seconds every 10 minutes', 'manual', 40], ['Pause for 90 seconds every 10 minutes', 'manual', 90]];
+/** The file read the plain way: its records and its timer's stops through the shared calculation, as Antogo does. */
+function fromFile(bytes: Uint8Array) {
+  const msgs = readFit(bytes), recs = msgs.filter((m) => m.global === 20), t0 = recs[0].fields[253] as number;
+  return ridePower({ time: recs.map((m) => (m.fields[253] as number) - t0), watts: recs.map((m) => m.fields[7] as number | undefined), stops: timerStops(msgs).map(([a, b]) => [a - t0, b - t0]) }).ride;
+}
+
+describe('the ride file says what the ride said', () => {
+  for (const [name, kind, stopS] of cases) it(name, () => {
+    const r = rideOf(kind, stopS), s = summarise(r), bytes = encodeFit(toRecord(r)), f = fromFile(bytes);
+    expect(f.n).toBe(r.ride.pwN);
+    expect(averagePower(f)).toBeCloseTo(s.pAvg!, 6);
+    expect(weightedPower(f)).toBeCloseTo(s.np!, 6);
+    expect(effectivePower(f)).toBeCloseTo(effectivePower(powerSums(r.ride))!, 6);
+    // Brought back into Cockpit, it is the same ride (the file's first second has no reading yet, and counts as riding).
+    const back = readRideFile(bytes, cfg).summary;
+    expect(back.np).toBeCloseTo(s.np!, 6);
+    expect(back.pAvg).toBeCloseTo(s.pAvg!, 6);
+    expect(Math.abs(back.movSecs - s.movSecs)).toBeLessThanOrEqual(1);
+  });
+  it('a ride that begins and ends standing still leaves both out', () => {
+    const r = new Recorder(cfg);
+    let t = T0; r.start(t);
+    for (let i = 0; i < 400; i++) { t += 1000; const still = i < 50 || i >= 350; r.reading(t, { power: still ? 0 : 200, cad: still ? 0 : 90 }); }
+    r.stop(t + 1000);
+    const s = summarise(r), f = fromFile(encodeFit(toRecord(r)));
+    expect(s.pAvg).toBe(200);
+    expect(f.n).toBe(r.ride.pwN);
+    expect(averagePower(f)).toBe(200);
+  });
+  it('a ride with no stops has only its start and its end, as before', () => {
+    const events = readFit(encodeFit(toRecord(rideOf('auto', 0, 300)))).filter((m) => m.global === 21).map((m) => m.fields[1]);
+    expect(events).toEqual([0, 4]);
+  });
+  it('a gap in another device\'s file: up to 5 seconds is bridged, six to ten holds no power over it though the ride goes on', () => {
+    const REC: MesgDef = { global: 20, local: 3, fields: [{ num: 253, type: UINT32 }, { num: 4, type: UINT8 }, { num: 6, type: UINT16 }, { num: 7, type: UINT16 }] };
+    const file = (gap: number) => {
+      const f = new FitWriter();
+      f.write(FILE_ID, { 0: 4, 1: 1, 2: 0, 3: 1, 4: fitTime(T0), 8: 'Made up' });
+      for (let i = 0; i < 600; i++) f.write(REC, { 253: fitTime(T0 + (i < 300 ? i : i - 1 + gap) * 1000), 4: 90, 6: 9000, 7: i % 120 < 60 ? 300 : 150 });
+      return f.finish();
+    };
+    for (const gap of [1, 5, 6, 8, 10, 11]) {
+      const bytes = file(gap), plain = fromFile(bytes), back = readRideFile(bytes, cfg);
+      expect(plain.n, `gap ${gap}`).toBe(gap <= 5 ? 599 + gap : 600);
+      expect(back.summary.pAvg, `gap ${gap}`).toBeCloseTo(averagePower(plain)!, 6);
+      expect(back.summary.np, `gap ${gap}`).toBeCloseTo(weightedPower(plain)!, 6);
+    }
+  });
+});
+
+describe('laps in the recorder', () => {
+  it('joined again they are the ride, in both families, and a lap undone is as if never marked', () => {
+    const r = rideOf('auto', 60, 3600, [500, 515, 1900]), plain = rideOf('auto', 60);
+    const all = r.laps.map(powerSums).reduce((a, b) => ({ n: a.n + b.n, sum: a.sum + b.sum, qN: a.qN + b.qN, q4: a.q4 + b.q4, e2: a.e2 + b.e2 }));
+    expect(weightedPower(all)).toBeCloseTo(normPower(plain.ride)!, 6);
+    expect(effectivePower(all)).toBeCloseTo(effectivePower(powerSums(plain.ride))!, 6);
+    const u = new Recorder(cfg);
+    u.start(T0);
+    for (let i = 1; i <= 200; i++) { if (i === 120) u.markLap(T0 + i * 1000); u.reading(T0 + i * 1000, { power: 100 + i, cad: 90 }); }
+    u.advanceTo(T0 + 201_000); u.undoLap(T0 + 201_000);
+    expect(effectivePower(powerSums(u.lap))).toBeCloseTo(effectivePower(powerSums(u.ride))!, 9);
+    expect(normPower(u.lap)).toBeCloseTo(normPower(u.ride)!, 9);
+  });
+  it('Effective figures are worked out but not kept with the ride yet', () => {
+    const r = rideOf('auto', 0, 120);
+    expect(r.ride.pw2).toBeGreaterThan(0);
+    expect(toRecord(r).laps[0]).not.toHaveProperty('pw2');
+  });
+});
+
+describe('while riding', () => {
+  it('shows no weighted power until 30 seconds are ridden, as before; a ride that short is given its average at the end', () => {
+    const r = new Recorder(cfg);
+    r.start(T0);
+    for (let i = 1; i <= 20; i++) r.reading(T0 + i * 1000, { power: 200, cad: 90 });
+    expect(r.live(T0 + 20_000).np).toBeUndefined();
+    expect(r.live(T0 + 20_000).load).toBeUndefined();
+    r.stop(T0 + 21_000);
+    expect(summarise(r).np).toBe(200);
+  });
+});

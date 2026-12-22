@@ -40,7 +40,15 @@ export function encodeFit(r: RideRecord): Uint8Array {
     const phone = d.name === 'iPhone';
     f.write(DEVICE_INFO, { 253: at(0), 0: phone ? 0 : i + 1, 25: phone ? 5 : 3, 2: MANUFACTURER_DEVELOPMENT, 27: phone ? 'Antogo Cockpit (iPhone)' : d.name, 19: d.what });
   });
+  // The timer's own stops and starts (Build 1, Stage 0): the rider's pauses, which record nothing, and the seconds
+  // auto-pause left out, which are recorded. Each stop is at the last second ridden and each start at the next one
+  // ridden, so a reader leaves out exactly the seconds Cockpit did. A ride that began standing still stops at once,
+  // before its first record; one that ended standing still is not started again.
+  let running = true;
   for (let i = 0; i < n; i++) {
+    const still = s.mov[i] === 0;
+    if (running && (still || (i > 0 && s.t[i] - s.t[i - 1] > 1))) { f.write(EVENT, { 253: at(s.t[Math.max(0, i - 1)]), 0: 0, 1: 4 }); running = false; }
+    if (!running && !still) { f.write(EVENT, { 253: at(s.t[i]), 0: 0, 1: 0 }); running = true; }
     const lat = ok(s.lat[i]), lon = ok(s.lon[i]), alt = ok(s.alt[i]), spd = ok(s.spd[i]);
     f.write(RECORD, {
       253: at(s.t[i]), 0: lat != null && lon != null ? lat * SEMI : undefined, 1: lat != null && lon != null ? lon * SEMI : undefined,

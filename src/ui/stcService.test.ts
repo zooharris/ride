@@ -20,7 +20,7 @@ import { demandOf, latestRampFtp, practiceSetup, raiseStc, removeStc, stcGate, s
 (globalThis as { navigator?: unknown }).navigator ??= { userAgent: 'test' };
 const T = today();
 const P: Profile = { name: 'Pat Example', ftp: 254, lthr: 166, maxHr: 186, restingHr: 50, weightKg: 75, basis: 'power', masters: false, units: 'metric', rideDays: [], hoursPerWeek: 8 } as Profile;
-const found: StcFound = { outcome: 'ok', watts: 280, easy: 127, share: 1.1, rampFtp: 254, rampDate: addDays(T, -5), first: 650, second: 390, ftp: 258, ftpLo: 254, ftpHi: 262, stc: 14300, stcLo: 12000, stcHi: 16000, back: 0.6, fast: fastShare(0.6) };
+const found: StcFound = { outcome: 'ok', watts: 280, easy: 127, share: 1.1, rampFtp: 254, rampDate: addDays(T, -5), first: 650, second: 390, ftp: 258, ftpLo: 254, ftpHi: 262, stc: 14300, stcLo: 12000, stcHi: 16000, back: 0.6, fast: fastShare(0.6, 127, 258) };
 const ftpNow = async () => { const e = entryOn(await readHistory(FTP_HISTORY), T)!; return { ...e, words: ftpStatus(e, (d) => d).words }; };
 const ride = (id: string, date: string, name = 'Ride'): Ride => ({ id, date, name, type: 'Ride', sport: 'ride', seconds: 1800, source: 'file' } as unknown as Ride);
 /** A ride with its original file kept: 10 minutes easy, 300 W for `s` seconds, then easy again. */
@@ -50,7 +50,7 @@ describe('“Use these”', () => {
     expect((await db.profile.get('me'))!).toMatchObject({ ftp: 258, ftpSetOn: T });
     expect(await ftpNow()).toMatchObject({ value: 258, source: 'stc', tested: T, words: `verified · ${T}` });
     expect(stcOn(await readStc(), T)).toMatchObject({ value: 14300, lo: 12000, hi: 16000, back: 0.6, ftp: 258, ftpLo: 254, rampFtp: 254 });
-    expect(stcInUse()).toEqual({ joules: 14300, fast: found.fast, rest: 127 });
+    expect(stcInUse()).toEqual({ joules: 14300, fast: found.fast });
   });
   it('verifies the figure the rider already had', async () => {
     await takeStcTest({ ...found, ftp: 254 }, T);

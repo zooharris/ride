@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { holdWords } from '../../../engine/stc';
+import { fastSeconds, holdWords, slowSeconds } from '../../../engine/stc';
 import { GLOSSARY } from '../../glossary';
 import { articleFor, TOPICS } from '../articles';
 import { reference } from '../reference';
@@ -51,12 +51,17 @@ describe('the figures in the lessons are the app’s own', () => {
   });
   it('recovery', () => {
     const p = (b: number, s: number[]) => s.map((t) => Math.round(recoveryAt(t, b).all * 100));
-    expect(p(0.6, [60, 180, 360, 900])).toEqual([43, 60, 75, 94]);
-    expect(p(0.75, [60, 180, 600])).toEqual([62, 75, 92]); expect(p(0.45, [60, 180, 600])).toEqual([24, 45, 82]);
-    expect(Math.round(recoveryAt(900, 0.6).fast * 100)).toBe(36);
-    expect(REST_POWERS).toEqual([126, 190, 230]); expect(REST_POWERS.map((w) => Math.round(recoveryAtPower(180, w) * 100))).toEqual([60, 49, 35]);
-    expect(of('stc-recovery')).toContain('at 126 watts'); expect(of('stc-recovery')).toContain('At 190 watts the figure is 49%');
-    expect(of('stc-recovery')).not.toContain('equally easy');
+    expect(p(0.6, [60, 180, 360, 900])).toEqual([46, 60, 72, 91]);
+    expect(p(0.75, [60, 180, 600])).toEqual([64, 75, 89]); expect(p(0.45, [60, 180, 600])).toEqual([29, 45, 76]);
+    expect(Math.round(recoveryAt(900, 0.6).fast * 100)).toBe(42);
+    expect(REST_POWERS).toEqual([77, 155, 219]);
+    for (const [t, want] of [[180, [62, 57, 46]], [600, [85, 78, 54]]] as const) expect(REST_POWERS.map((w) => Math.round(recoveryAtPower(t, w) * 100))).toEqual(want);
+    // The time constants at 30%, 60% and 85% of FTP, in seconds and minutes.
+    expect([70, 40, 15].map((d) => Math.round(fastSeconds(d)))).toEqual([17, 26, 37]);
+    expect([70, 40, 15].map((d) => Math.round(slowSeconds(d) / 6) / 10)).toEqual([7.3, 10.5, 45.5]);
+    const t = of('stc-recovery');
+    for (const w of ['62% of the STC is back at 77 watts, 57% at 155 watts and 46% at 219 watts', '85%, 78% and 54%', 'about 46% is back', '72% after 6 minutes and 91% after 15', '64% and 29%', '89% and 76%']) expect(t).toContain(w);
+    expect(t).not.toMatch(/straight-line|Skiba|equally easy/);
   });
   it('Effective Power’s worked example', () => {
     expect(figuresOf(SPRINTS)).toEqual({ average: 200, weighted: 241, effective: 202 });

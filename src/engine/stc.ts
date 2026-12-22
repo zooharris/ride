@@ -7,78 +7,101 @@ import { flattenStepsWithSets, stepIntensity } from './workout';
  * test, and what a ride asks of a rider's STC. Pure, and all of it on the device.
  *
  * The model is the field's own (critical power, called FTP here once it is measured): power above FTP draws on a fixed
- * amount of work, the STC, in joules; below FTP it comes back, quickly at first and then slowly, and faster the further below.
+ * amount of work, the STC, in joules; below FTP it comes back, in two parts, and faster the further below.
  */
 
 // ---------- recovery, in two phases ----------
 
-/** The two phases' time constants, seconds (Chorley and others, 2022). */
-export const FAST_S = 22;
-export const SLOW_S = 377;
-/** The easy riding between the STC test's two efforts, seconds. */
+/**
+ * How an STC is spent and comes back: the dynamic two-phase model of Chorley, Marwood and Lamb (2023), "A dynamic model of
+ * the bi-exponential reconstitution and expenditure of W′ in trained cyclists", European Journal of Sport Science
+ * 23(12):2368–2378 (their equations 6b, 6c and 8). Their W′ is the STC here, and their critical power is FTP.
+ *
+ * The STC has a fast part and a slow part, which add up to the whole. Below FTP each comes back toward its own size, with
+ * a time constant that depends on how far below FTP the riding is, as a percentage of FTP; both take longer the nearer
+ * the riding is to FTP, the slow one much more, so that close to FTP recovery all but stops. Above FTP the work is taken
+ * from the two in proportion to what each still holds. How the two parts divide is the rider's own, from the STC test.
+ *
+ * Known limits, from the paper: ten trained cyclists; built from efforts that spent the whole STC, so a part-spent one is
+ * assumed to come back alike; three recovery intensities (50 W, and 60% and 85% of critical power); not checked on other
+ * riders' data; and recovery slowed further after repeated efforts, which the authors saw and the model leaves out.
+ */
+const FAST = { a: 45, ka: 0.014, b: 9999, kb: 0.811 };
+const SLOW = { a: 9999, ka: 0.098, floor: 429 };
+/** The fast part's share of the STC until a test has measured the rider's own: the mean of the paper's riders. */
+export const USUAL_FAST = 0.36;
+/** The easy riding between the STC test's two efforts, seconds, and its power as a share of the FTP the test is set from. */
 export const REST_S = 180;
-/**
- * The fast share used until a test has measured the rider's own (a second effort that could not be read). Between the
- * two phases above, this one matches the recovery Ferguson and others (2010) measured: 37% after 2 minutes, 65% after 6.
- */
-export const USUAL_FAST = 0.12;
-
-/**
- * How fast an STC comes back depends on how far below FTP the riding is (22 Dec 2026). The test measures it at one easy
- * power, this share of the FTP it was set from (kept with its result; this share of the day's FTP where it was not kept).
- * The two time constants above hold there.
- */
 export const REST_SHARE = 0.5;
+
+/** How far a power is below FTP, as a percentage of FTP: 100 when stopped. */
+export const belowFtp = (watts: number, ftp: number): number => ((ftp - Math.max(0, watts)) / ftp) * 100;
+/** The two time constants, seconds, at so many percent below FTP. */
+export const fastSeconds = (below: number): number => FAST.a * Math.exp(-FAST.ka * below) + FAST.b * Math.exp(-FAST.kb * below);
+export const slowSeconds = (below: number): number => SLOW.a * Math.exp(-SLOW.ka * below) + SLOW.floor;
+
+/** The share of a wholly spent STC that is back after some seconds at a power below FTP, and the part of it in each phase. */
+export function comesBack(seconds: number, watts: number, ftp: number, fast: number): { all: number; fast: number; slow: number } {
+  const d = belowFtp(watts, ftp);
+  if (d <= 0) return { all: 0, fast: 0, slow: 0 };
+  const f = fast * (1 - Math.exp(-seconds / fastSeconds(d))), s = (1 - fast) * (1 - Math.exp(-seconds / slowSeconds(d)));
+  return { all: f + s, fast: f, slow: s };
+}
 /**
- * The rate of recovery at a power, against the rate at the test's easy power: the watts below FTP now over the watts
- * below FTP then. Nothing comes back at FTP, less near it, and more the easier the riding, down to a stop. In the
- * published models (Skiba and others, 2012 and 2015) recovery also follows the gap below the threshold; the straight
- * line is Antogo's choice. Each time constant is divided by it.
+ * The rider's fast share: the one with which the model gives back, after the test's 3 minutes at its easy power, exactly
+ * the share the test measured. `ftp` is the FTP the same test verified. A share below what the slow phase alone gives
+ * (about 30%) is taken as no fast part, and one above what the fast phase alone gives (all but all of it) as nothing
+ * else: there the model cannot meet the measurement, and stays at the nearest it can.
  */
-export function recoveryRate(watts: number, ftp: number, rest?: number): number {
-  const easy = rest != null && rest > 0 && rest < ftp ? rest : ftp * REST_SHARE;
-  return Math.max(0, (ftp - Math.max(0, watts)) / (ftp - easy));
+export function fastShare(back: number, easy: number, ftp: number): number {
+  const slow = comesBack(REST_S, easy, ftp, 0).all, quick = comesBack(REST_S, easy, ftp, 1).all;
+  return quick > slow ? Math.max(0, Math.min(1, (back - slow) / (quick - slow))) : USUAL_FAST;
 }
 
-const backAfter = (seconds: number, fast: number, rate = 1): number => fast * (1 - Math.exp(-seconds * rate / FAST_S)) + (1 - fast) * (1 - Math.exp(-seconds * rate / SLOW_S));
-/** The share of a spent STC that is back after some seconds, for a rider's fast share: at the test's easy power, or at another power's rate. */
-export const shareBack = backAfter;
-/** The rider's fast share from the share that came back in the test's 3 minutes, kept between 0 and 1. */
-export function fastShare(back: number): number {
-  const slow = backAfter(REST_S, 0), quick = backAfter(REST_S, 1);
-  return Math.max(0, Math.min(1, (back - slow) / (quick - slow)));
-}
+/** An STC a ride is read against: its size in joules, and the rider's fast share. */
+export interface Stc { joules: number; fast: number }
 
-/** An STC a ride is read against: its size in joules, and the rider's recovery. */
-export interface Stc { joules: number; fast: number; /** The easy power that share was measured at, watts. */ rest?: number }
-
-/** How far an STC is drawn down, followed one second at a time. */
+/** What an STC still holds, followed one second at a time. */
 export class StcRun {
-  private quick = 0;
-  private slow = 0;
+  private fastHas: number;
+  private slowHas: number;
+  private readonly fastFull: number;
+  private readonly slowFull: number;
+  /** What a second at the power last ridden leaves of each part's shortfall: a step's seconds are all at one power. */
+  private at = NaN; private fastLeft = 1; private slowLeft = 1;
   /** The deepest it has been drawn down, joules. */
   peak = 0;
-  /** The share of each phase left after a second at the power last asked for: a step's seconds are all at one power. */
-  private at = NaN; private quickLeft = 1; private slowLeft = 1;
-  constructor(private ftp: number, private fast: number, private rest?: number) {}
-  get used(): number { return this.quick + this.slow; }
+  constructor(private ftp: number, stc: Stc) {
+    this.fastFull = this.fastHas = stc.joules * stc.fast;
+    this.slowFull = this.slowHas = stc.joules - this.fastFull;
+  }
+  get used(): number { return this.fastFull + this.slowFull - this.fastHas - this.slowHas; }
   /** One second at a power. A second stopped, or with no power reading, is a second at rest. */
   second(watts: number | undefined): void {
-    const w = watts ?? 0, over = w - this.ftp;
-    if (over > 0) {
-      this.quick += over * this.fast; this.slow += over * (1 - this.fast);
-      if (this.used > this.peak) this.peak = this.used;
-    } else if (over < 0) {
-      if (w !== this.at) { const rate = recoveryRate(w, this.ftp, this.rest); this.at = w; this.quickLeft = Math.exp(-rate / FAST_S); this.slowLeft = Math.exp(-rate / SLOW_S); }
-      this.quick *= this.quickLeft; this.slow *= this.slowLeft;
+    const w = Math.max(0, watts ?? 0);
+    if (w > this.ftp) { this.spend(w - this.ftp); if (this.used > this.peak) this.peak = this.used; }
+    else if (w < this.ftp) {
+      if (w !== this.at) { const d = belowFtp(w, this.ftp); this.at = w; this.fastLeft = Math.exp(-1 / fastSeconds(d)); this.slowLeft = Math.exp(-1 / slowSeconds(d)); }
+      this.fastHas = this.fastFull - (this.fastFull - this.fastHas) * this.fastLeft;
+      this.slowHas = this.slowFull - (this.slowFull - this.slowHas) * this.slowLeft;
     }
+  }
+  /**
+   * Work above FTP, from each part in proportion to what it holds. The paper's riders never go past empty; a ride can,
+   * when the rider's STC has grown or is set too low (Peak STC use above 100%): that work is owed by the two in
+   * proportion to their sizes, and is made good first.
+   */
+  private spend(joules: number): void {
+    const f = Math.max(0, this.fastHas), s = Math.max(0, this.slowHas), held = f + s, take = Math.min(joules, held), owed = joules - take;
+    if (held > 0) { this.fastHas -= (take * f) / held; this.slowHas -= (take * s) / held; }
+    if (owed > 0) { const full = this.fastFull + this.slowFull; this.fastHas -= (owed * this.fastFull) / full; this.slowHas -= (owed * this.slowFull) / full; }
   }
 }
 
 /** Peak STC use: the deepest a ride drew the STC down, as a share of it. 0 for a ride that never went above FTP. */
 export function peakStcUse(seconds: Array<number | undefined>, ftp: number, stc: Stc): number | undefined {
   if (!(ftp > 0) || !(stc.joules > 0) || !seconds.some((w) => w != null)) return undefined;
-  const run = new StcRun(ftp, stc.fast, stc.rest);
+  const run = new StcRun(ftp, stc);
   for (const w of seconds) run.second(w);
   return run.peak / stc.joules;
 }
@@ -212,7 +235,7 @@ export interface Demand { word: DemandWord; /** The highest share. */ peak: numb
 /** A ride's STC demand, ridden at the middle of its targets as shares of FTP. */
 export function stcDemand(blocks: WorkoutBlock[], ftp: number, stc: Stc): Demand | undefined {
   if (!(ftp > 0) || !(stc.joules > 0) || !blocks.length) return undefined;
-  const run = new StcRun(ftp, stc.fast, stc.rest);
+  const run = new StcRun(ftp, stc);
   const efforts: number[] = [];
   let above = false;
   for (const { step } of flattenStepsWithSets(blocks)) {
@@ -263,11 +286,11 @@ export const mergeStc = (a: StcHistory | undefined, b: StcHistory | undefined): 
  */
 export function stcOf(e: StcEntry | undefined, h?: StcHistory | null): Stc | undefined {
   if (!e) return undefined;
-  const known = e.fast != null ? e : stcSorted(h).filter((x) => x.from <= e.from && x.fast != null).pop();
-  return { joules: e.value, fast: known?.fast ?? USUAL_FAST, ...(known?.rest ? { rest: known.rest } : {}) };
+  const own = e.fast != null ? e : stcSorted(h).filter((x) => x.from <= e.from && x.fast != null).pop();
+  return { joules: e.value, fast: own?.fast ?? USUAL_FAST };
 }
 /** The STC a ride was worked out with, as one word to compare. */
-export const stcSig = (s: Stc | undefined): string => (s ? `${s.joules}/${Math.round(s.fast * 1000)}/${s.rest ?? 'half'}` : '');
+export const stcSig = (s: Stc | undefined): string => (s ? `${s.joules}/${Math.round(s.fast * 1000)}` : '');
 
 /** Kilojoules as the pages show them: whole. */
 export const kj = (joules: number): string => `${Math.round(joules / 1000)}`;

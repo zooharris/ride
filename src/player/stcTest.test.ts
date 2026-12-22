@@ -148,7 +148,7 @@ describe('practice on the simulated trainer', () => {
     for (const ftp of [120, 200, 258, 350, 420]) {
       const r = practiceRamp(ftp), s = setup({ rampFtp: r.ftp, ramp: r.ramp, share: 1.1, practice: true }), l = practiceLimit(s);
       const first = Math.round(holdSeconds(effortWatts(s), l.ftp, l.joules)!);
-      const run = new StcRun(l.ftp, l.fast); run.second(0);
+      const run = new StcRun(l.ftp, l); run.second(0);
       const f = rideIt(s, { first, second: Math.round(first * 0.58) }).result;
       expect(first, `${ftp} W`).toBeGreaterThan(300); expect(first, `${ftp} W`).toBeLessThan(1100);
       expect(f.outcome, `${ftp} W`).toBe('ok'); expect(Math.abs(f.ftp! - l.ftp), `${ftp} W`).toBeLessThanOrEqual(2); expect(f.practice).toBe(true);

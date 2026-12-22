@@ -104,7 +104,7 @@ const demands = new Map<string, Demand | undefined>();
 export function demandOf(w: Workout, p: Profile): Demand | undefined {
   const stc = stcInUse(), ftp = knownFtp(p);
   if (!stc || !ftp || w.kind !== 'ride' || w.family === 'test' || !w.bases.includes('power')) return undefined;
-  const key = `${ftp}:${stc.joules}:${stc.fast}:${stc.rest}:${w.id}:${JSON.stringify(w.blocks)}`;
+  const key = `${ftp}:${stc.joules}:${stc.fast}:${w.id}:${JSON.stringify(w.blocks)}`;
   if (!demands.has(key)) { if (demands.size > 2000) demands.clear(); demands.set(key, stcDemand(w.blocks, ftp, stc)); }
   return demands.get(key);
 }

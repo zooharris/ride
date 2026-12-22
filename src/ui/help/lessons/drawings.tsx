@@ -273,7 +273,7 @@ export function TwoPhases() {
           </>
         );
       }}>
-      Illustration: a rider whose recovery figure is 60%, riding at the easy power used in the test, calculated with the published times of the two phases.
+      Illustration: a rider whose recovery figure is 60%, riding at the easy power used in the test, calculated with the published equations.
     </Diagram>
   );
 }
@@ -305,9 +305,9 @@ export function ThreePowers() {
   const looks = [{ color: INK.main, dash: undefined }, { color: INK.second, dash: '7 4' }, { color: INK.plain, dash: '2 3' }];
   const lines = REST_POWERS.map((w, i) => ({ w, ...looks[i], pts: Array.from({ length: 181 }, (_, k): [number, number] => [(k * 5) / 60, recoveryAtPower(k * 5, w) * 100]) }));
   return (
-    <Diagram title="Recovery at three powers below FTP" unit="% of the STC used" about={`Three recovery curves over 15 minutes for one rider with an FTP of ${RIDER.ftp} W. At ${REST_POWERS[0]} W, the easy power of the test, the curve is highest; at ${REST_POWERS[1]} W it is lower; and at ${REST_POWERS[2]} W, close to FTP, it is lowest throughout.`}
+    <Diagram title="Recovery at three powers below FTP" unit="% of the STC used" about={`Three recovery curves over 15 minutes for one rider with an FTP of ${RIDER.ftp} W. At ${REST_POWERS[0]} W the curve is highest; at ${REST_POWERS[1]} W it is a little lower; and at ${REST_POWERS[2]} W it rises quickly at first and then much more slowly than the others.`}
       says={lines.map((l) => `Riding at ${l.w} W: ${[60, 180, 600].map((s) => `${pc(recoveryAtPower(s, l.w))} after ${s / 60} min`).join(', ')}.`).join(' ')}
-      keys={lines.map((l, i) => ({ name: `${l.w} W${i ? '' : ', the easy power of the test'}`, color: l.color }))}
+      keys={lines.map((l, i) => ({ name: `${l.w} W, ${['30%', '60%', '85%'][i]} of FTP`, color: l.color }))}
       height={(n) => (n ? 280 : 310)}
       draw={(W, H) => {
         const p = plot({ left: 44, right: W - 14, top: 14, bottom: H - 44, x: [0, 15], y: [0, 100] });
@@ -319,7 +319,7 @@ export function ThreePowers() {
           </>
         );
       }}>
-      Illustration: the same rider, with an FTP of {RIDER.ftp} watts, recovers from the same effort at three different powers. The dashed vertical line marks 3 minutes.
+      Illustration: the same rider, with an FTP of {RIDER.ftp} watts, recovers from the same effort at three different powers, calculated with the published equations. The dashed vertical line marks 3 minutes.
     </Diagram>
   );
 }

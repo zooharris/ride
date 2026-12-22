@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LIBRARY } from '../library/workouts';
 import type { Profile } from './types';
 import {
-  demandWord, fastShare, holdSeconds, holdTable, holdWords, longestAbove, mergeStc, peakStcUse, RANGE_POWER, RANGE_S, recoveryRate, shareBack, solve, solveWithRange, stcDemand, stcOf, stcOn, StcRun, stcSig, USUAL_FAST, withStc, type Stc, type StcEntry, type Stretch,
+  demandWord, fastShare, holdSeconds, holdTable, holdWords, longestAbove, mergeStc, peakStcUse, RANGE_POWER, RANGE_S, fastSeconds, slowSeconds, comesBack, solve, solveWithRange, stcDemand, stcOf, stcOn, StcRun, USUAL_FAST, withStc, type Stc, type StcEntry, type Stretch,
 } from './stc';
 import { stcCheck, verifiedInUse } from './stcCheck';
 import { ownNumbers } from './ownNumbers';
@@ -64,36 +64,51 @@ describe('the STC test’s arithmetic', () => {
     expect(given).toBeGreaterThan(5);
   });
   it('the fast share brings the measured recovery back, and stays between 0 and 1', () => {
-    for (const b of [0.4, 0.5, 0.6, 0.8, 0.95]) expect(shareBack(180, fastShare(b))).toBeCloseTo(b, 6);
-    expect(fastShare(0.1)).toBe(0); expect(fastShare(1)).toBe(1);
+    for (const b of [0.4, 0.5, 0.6, 0.8, 0.95]) for (const [easy, ftp] of [[127, 258], [100, 190], [180, 400]]) expect(comesBack(180, easy, ftp, fastShare(b, easy, ftp)).all).toBeCloseTo(b, 6);
+    // Less back than the slow part alone gives, or more than the fast part alone: the nearest the model can come.
+    expect(fastShare(0.1, 127, 258)).toBe(0); expect(fastShare(1, 127, 258)).toBe(1);
+    expect(comesBack(180, 127, 258, 0).all).toBeCloseTo(0.305, 2);
   });
 });
 
 describe('Peak STC use', () => {
-  const stc: Stc = { joules: 14300, fast: fastShare(0.6) };
+  const stc: Stc = { joules: 14300, fast: fastShare(0.6, 127, 258) };
   it('a steady ride below FTP uses none', () => expect(peakStcUse(run([200, 3600]), 258, stc)).toBe(0));
   it('one effort that exactly spends the STC uses all of it', () => expect(peakStcUse(run([150, 900], [280, 650], [130, 600]), 258, stc)).toBeCloseTo(1, 6));
-  it('recovery follows how far below FTP the riding is: as measured at the test’s easy power, nothing at FTP, more the easier', () => {
-    const left = (watts: number | undefined, seconds = 180, x: Stc = { ...stc, rest: 127 }) => { const r = new StcRun(258, x.fast, x.rest); for (const w of run([280, 650])) r.second(w); const from = r.used; for (let i = 0; i < seconds; i++) r.second(watts); return 1 - r.used / from; };
-    // At the test's easy power, exactly what the test measured: the two published phases, unscaled.
-    for (const s of [30, 180, 600]) expect(left(127, s)).toBeCloseTo(shareBack(s, stc.fast), 9);
-    expect(left(258)).toBe(0); expect(recoveryRate(258, 258, 127)).toBe(0); expect(recoveryRate(300, 258, 127)).toBe(0);
-    expect(left(0.95 * 258)).toBeLessThan(0.45 * left(0.5 * 258));
+  it('the two time constants are the published ones, and stall at FTP (Chorley and others, 2023)', () => {
+    expect(fastSeconds(50)).toBeCloseTo(22.3, 1); expect(slowSeconds(50)).toBeCloseTo(503, 0);
+    expect(fastSeconds(15)).toBeCloseTo(36.5, 1); expect(slowSeconds(15)).toBeCloseTo(2728, 0);
+    expect(fastSeconds(0)).toBeGreaterThan(10_000); expect(slowSeconds(0)).toBeGreaterThan(10_000);
+    expect(USUAL_FAST).toBe(0.36);
+  });
+  it('recovery follows how far below FTP the riding is: what the test measured at its own power, next to nothing at FTP, more the easier', () => {
+    const left = (watts: number | undefined, seconds = 180) => { const r = new StcRun(258, stc); for (const w of run([280, 650])) r.second(w); expect(r.used).toBeCloseTo(14300, 6); for (let i = 0; i < seconds; i++) r.second(watts); return 1 - r.used / 14300; };
+    expect(left(127)).toBeCloseTo(0.6, 9);
+    for (const [w, s] of [[0, 30], [127, 600], [219, 240]]) expect(left(w, s)).toBeCloseTo(comesBack(s, w, 258, stc.fast).all, 9);
+    expect(left(258)).toBeCloseTo(0, 12); expect(left(257)).toBeLessThan(0.05);
+    expect(left(0.95 * 258)).toBeLessThan(0.5 * left(0.5 * 258));
     const all = [0, 60, 127, 160, 200, 230, 250, 257, 258].map((w) => left(w));
     for (let i = 1; i < all.length; i++) expect(all[i], `${i}`).toBeLessThan(all[i - 1]);
-    // Both time constants are scaled by (FTP − the easy power) ÷ (FTP − power).
-    expect(left(192.5, 360)).toBeCloseTo(left(127, 180), 9);
     expect(left(undefined)).toBe(left(0));
-    // Not kept with the test, or above the day's FTP: half of FTP.
-    for (const rest of [undefined, 300]) expect(left(129, 180, { ...stc, rest })).toBeCloseTo(shareBack(180, stc.fast), 9);
   });
-  it('the easy power is kept with the share it was measured at, and a ride is read again when either changes', () => {
-    const h = withStc(withStc(undefined, entry({ rest: 127 })), entry({ from: '2027-02-20', back: undefined, fast: undefined, rest: undefined }));
-    expect(stcOf(h.entries[1], h)).toEqual({ joules: 14300, fast: 0.35, rest: 127 });
-    expect(stcSig({ ...stc, rest: 127 })).not.toBe(stcSig(stc));
+  it('work above FTP is taken from the two parts in proportion to what each holds', () => {
+    // A second at 400 W after a rest that has given the fast part more of itself back than the slow one.
+    const a = new StcRun(258, stc); for (const w of run([280, 650], [127, 60])) a.second(w);
+    const F = 14300 * stc.fast, S = 14300 - F, d = (127 / 258), f = F * (1 - Math.exp(-60 / fastSeconds((1 - d) * 100))), s = S * (1 - Math.exp(-60 / slowSeconds((1 - d) * 100)));
+    a.second(400);
+    const k = 1 - 142 / (f + s), after = 14300 - f * k - s * k;
+    expect(a.used).toBeCloseTo(after, 6);
+    for (const _ of run([0, 30])) a.second(0);
+    expect(a.used).toBeCloseTo((F - f * k) * Math.exp(-30 / fastSeconds(100)) + (S - s * k) * Math.exp(-30 / slowSeconds(100)), 6);
+  });
+  it('a ride that goes past empty is followed beyond it, joule for joule, and comes back', () => {
+    const r = new StcRun(258, stc); for (const w of run([280, 800])) r.second(w);
+    expect(r.used).toBeCloseTo(800 * 22, 6); expect(r.peak).toBe(r.used);
+    for (const w of run([100, 60])) r.second(w); const u = r.used; expect(u).toBeLessThan(800 * 22 * 0.7);
+    r.second(300); expect(r.used).toBeCloseTo(u + 42, 6);
   });
   it('after 3 minutes easy the rider’s own share has come back', () => {
-    const r = new StcRun(258, stc.fast);
+    const r = new StcRun(258, stc);
     for (const w of run([280, 650], [127, 180])) r.second(w);
     expect(1 - r.used / 14300).toBeCloseTo(0.6, 2);
     // The second effort as they rode it, 390 s, spends what came back: the ride's peak is the whole STC, twice.
@@ -134,7 +149,7 @@ describe('how long a power can be held', () => {
 });
 
 describe('STC demand', () => {
-  const small: Stc = { joules: 7000, fast: fastShare(0.5) }, large: Stc = { joules: 25000, fast: fastShare(0.65) };
+  const small: Stc = { joules: 7000, fast: fastShare(0.5, 127, 258) }, large: Stc = { joules: 25000, fast: fastShare(0.65, 127, 258) };
   const word = (name: string, stc: Stc, ftp = 258) => { const w = LIBRARY.find((x) => x.name === name)!; return stcDemand(w.blocks, ftp, stc)!.word; };
   it('one word each side of its lines', () => {
     expect([0, 0.24, 0.25, 0.49, 0.5, 0.74, 0.75, 1, 1.004, 1.01].map(demandWord)).toEqual(['Low', 'Low', 'Moderate', 'Moderate', 'High', 'High', 'Very high', 'Very high', 'Very high', 'Beyond your STC']);
@@ -143,7 +158,7 @@ describe('STC demand', () => {
     // An endurance ride asks nothing of either; a VO2max ride is beyond one and comfortable for the other.
     expect([word('Reston', small), word('Reston', large)]).toEqual(['Low', 'Low']);
     expect([word('Clarks Crossing', small), word('Clarks Crossing', large)]).toEqual(['Beyond your STC', 'Moderate']);
-    expect([word('Raven Rocks', small), word('Raven Rocks', large)]).toEqual(['High', 'Low']);
+    expect([word('Raven Rocks', small), word('Raven Rocks', large)]).toEqual(['Very high', 'Low']);
   });
   it('says which effort is the hardest, and the first that is too much', () => {
     const w = LIBRARY.find((x) => x.name === 'Clarks Crossing')!, d = stcDemand(w.blocks, 258, small)!;

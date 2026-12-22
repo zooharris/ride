@@ -4,7 +4,7 @@
  * planned for an effort, so the two efforts are laid out open and cut where they end.
  */
 import type { WorkoutStep } from '../engine/types';
-import { fastShare, REST_S, REST_SHARE, solveWithRange, type Stretch } from '../engine/stc';
+import { fastShare, REST_S, REST_SHARE, solveWithRange, USUAL_FAST, type Stretch } from '../engine/stc';
 import type { Recording, Sample } from './types';
 import type { TimelineStep } from './timeline';
 import { bestAverage, RAMP_GIVE_OUT, rampGaveOut, type TestResult } from './tests';
@@ -180,7 +180,7 @@ export function stcResult(rec: Pick<Recording, 'samples' | 'stc'>, timeline: Tim
   if (Math.abs(two[0].t - one[one.length - 1].t - 1 - REST_S) > REST_SLACK_S) return without('rest');
   const e2 = held(two, h2);
   const back = Math.max(0, Math.min(1, ((e2.watts - found.ftp) * e2.seconds) / found.stc));
-  return done({ outcome: 'ok', first, second, ...nums, back: Math.round(back * 1000) / 1000, fast: Math.round(fastShare(back) * 1000) / 1000 });
+  return done({ outcome: 'ok', first, second, ...nums, back: Math.round(back * 1000) / 1000, fast: Math.round(fastShare(back, base.easy, found.ftp) * 1000) / 1000 });
 }
 
 
@@ -197,7 +197,7 @@ export function practiceRamp(ftp: number): { ftp: number; ramp: Stretch[] } {
   return { ftp: Math.round((bestAverage(watts, 60) ?? ftp) * 0.75), ramp: rampStretches(watts) };
 }
 /** What the simulated rider can do in an STC test: the threshold and STC that agree with the ramp it is set from. */
-export function practiceLimit(s: StcSetup): { ftp: number; joules: number; fast: number; rest: number } {
+export function practiceLimit(s: StcSetup): { ftp: number; joules: number; fast: number } {
   const ftp = Math.round(s.rampFtp * PRACTICE_BELOW);
-  return { ftp, joules: s.ramp.reduce((a, [w, sec]) => a + Math.max(0, w - ftp) * sec, 0), fast: 0.35, rest: easyWatts(s) };
+  return { ftp, joules: s.ramp.reduce((a, [w, sec]) => a + Math.max(0, w - ftp) * sec, 0), fast: USUAL_FAST };
 }

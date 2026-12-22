@@ -1,5 +1,5 @@
 import { averagePower, effectivePower, powerOfSeconds, PowerRun, weightedPower } from '../../../engine/ridePower';
-import { fastShare, FAST_S, holdSeconds, recoveryRate, shareBack, SLOW_S } from '../../../engine/stc';
+import { comesBack, fastShare, holdSeconds } from '../../../engine/stc';
 import { LIBRARY } from '../../../library/workouts';
 
 /**
@@ -53,15 +53,11 @@ export const STC_RIDE_EFFORTS = EFFORTS.map(([from, to]) => ({ from, to, joules:
 
 // ---------- recovery ----------
 
-/** The share of a used STC that is back, and the part of it from each phase, for a rider who had `back` of it after 3 minutes. */
-export function recoveryAt(seconds: number, back: number): { all: number; fast: number; slow: number } {
-  const f = fastShare(back);
-  return { all: shareBack(seconds, f), fast: f * (1 - Math.exp(-seconds / FAST_S)), slow: (1 - f) * (1 - Math.exp(-seconds / SLOW_S)) };
-}
-
-/** Lesson 5: the same share for the lessons' rider, riding at a power below FTP other than the easy one of their test. */
-export const recoveryAtPower = (seconds: number, watts: number): number => shareBack(seconds, fastShare(RIDER.back), recoveryRate(watts, RIDER.ftp, TESTS.easy));
-export const REST_POWERS = [TESTS.easy, 190, 230];
+/** The share of a used STC that is back at the test's easy power, and the part of it from each phase, for a rider who had `back` of it after 3 minutes. */
+export const recoveryAt = (seconds: number, back: number) => comesBack(seconds, TESTS.easy, RIDER.ftp, fastShare(back, TESTS.easy, RIDER.ftp));
+/** Lesson 5: the same for the lessons' rider at another power below FTP. The three are 30%, 60% and 85% of FTP. */
+export const recoveryAtPower = (seconds: number, watts: number): number => comesBack(seconds, watts, RIDER.ftp, fastShare(RIDER.back, TESTS.easy, RIDER.ftp)).all;
+export const REST_POWERS = [0.3, 0.6, 0.85].map((x) => Math.round(RIDER.ftp * x));
 
 // ---------- Effective Power ----------
 

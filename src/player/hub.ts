@@ -477,7 +477,7 @@ export function knownNow(): SavedDevice[] { return savedCache ?? []; }
 
 let rider: SimRider | undefined;
 /** What the simulated rider can do above threshold on this ride: in an STC test they give out as a real rider does. */
-export function setSimLimit(l: { ftp: number; joules: number; fast: number; rest?: number } | undefined): void {
+export function setSimLimit(l: { ftp: number; joules: number; fast: number } | undefined): void {
   if (rider) rider.setLimit(l);
 }
 let simTimer: ReturnType<typeof setInterval> | undefined;

@@ -15,6 +15,9 @@
  *  - Coasting while moving is zero power, and counts.
  *  - Power missing for up to 5 seconds (from one reading to the next) is bridged by holding the last reading. Missing
  *    for longer, it is treated as a stop.
+ *  - A device that writes a record only now and then is not a gap in the riding: where the file records its timer and
+ *    shows no stop between one record and the next, the last power is held for up to 60 seconds. Records that are
+ *    there but carry no power are a lost reading, and keep the 5-second rule.
  *  - The first 29 seconds of a ride have no full 30-second window, so they add nothing to the fourth-power average.
  *  - With fewer than 30 seconds counted, Weighted power is the average power.
  */
@@ -23,6 +26,8 @@ export const WINDOW_S = 30;
 export const DELAY_S = 60;
 /** Longest time from one power reading to the next that is still bridged, seconds. */
 export const BRIDGE_S = 5;
+/** The same between two records with none between them, where the file records its timer and shows no stop, seconds. */
+export const HOLD_S = 60;
 
 const FOLLOW = 1 - Math.exp(-1 / DELAY_S);
 
@@ -68,12 +73,13 @@ export class PowerRun {
 
   /**
    * A second ridden, with its power. `t` is the second it belongs to (whole seconds, rising). A second with no power
-   * reading is simply not told. Returns what it added, or nothing when the second was already counted.
+   * reading is simply not told. `hold` is the longest time since the last reading that is still bridged. Returns what
+   * it added, or nothing when the second was already counted.
    */
-  second(t: number, watts: number): Added | undefined {
+  second(t: number, watts: number, hold = BRIDGE_S): Added | undefined {
     if (!isFinite(watts) || (this.lastT != null && t <= this.lastT)) return undefined;
     const gap = this.lastT == null ? 1 : t - this.lastT;
-    const bridged = !this.stopped && gap > 1 && gap <= BRIDGE_S ? gap - 1 : 0;
+    const bridged = !this.stopped && gap > 1 && gap <= hold ? gap - 1 : 0;
     const sums = noPower();
     for (let k = 0; k < bridged; k++) this.count(this.lastW, sums);
     this.lastT = t;
@@ -110,7 +116,7 @@ export interface PowerRecording {
   time: number[];
   /** Watts at each time; missing (null, undefined or NaN) where there was no reading. */
   watts: Array<number | null | undefined>;
-  /** When the timer was stopped and started again, in the same seconds. */
+  /** When the timer was stopped and started again, in the same seconds. Left out when the file does not record its timer; empty when it does and shows no stop. */
   stops?: Stops;
 }
 export interface RidePower {
@@ -132,8 +138,11 @@ export function ridePower(rec: PowerRecording, parts: Array<{ from: number; to: 
   const out: RidePower = { ride: noPower(), parts: parts.map(noPower), seconds: time.length ? new Array(Math.max(0, Math.round(time[time.length - 1]) - t0) + 1).fill(undefined) : [] };
   const run = new PowerRun();
   let s = 0, lastW = 0;
+  // The second of the record before this one, and of the last reading counted: the same when no record lies between.
+  let before: number | undefined, here: number | undefined, counted: number | undefined;
   for (let i = 0; i < time.length; i++) {
     const w = watts[i], t = Math.round(time[i]);
+    if (t !== here) { before = here; here = t; }
     if (w == null || !isFinite(w)) continue;
     // Two readings in the same second: the later one is the second's.
     const n = watts[i + 1];
@@ -141,8 +150,9 @@ export function ridePower(rec: PowerRecording, parts: Array<{ from: number; to: 
     // Every stop that began before this second has stopped the timer since the last one counted.
     while (s < stops.length && stops[s][1] <= t) { run.stop(); s++; }
     if (s < stops.length && stops[s][0] < t) { run.stop(); continue; }
-    const got = run.second(t, w);
+    const got = run.second(t, w, rec.stops && counted === before ? HOLD_S : BRIDGE_S);
     if (!got) continue;
+    counted = t;
     add(out.ride, got.sums);
     for (let k = 0; k < parts.length; k++) if (time[i] >= parts[k].from && time[i] <= parts[k].to) add(out.parts[k], got.sums);
     for (let k = 1; k <= got.bridged; k++) out.seconds[t - t0 - k] = lastW;

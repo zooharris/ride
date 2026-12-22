@@ -29,7 +29,7 @@ const cases: Array<[string, Kind, number]> = [['no stops', 'auto', 0], ['a 60-se
 /** The file read the plain way: its records and its timer's stops through the shared calculation, as Antogo does. */
 function fromFile(bytes: Uint8Array) {
   const msgs = readFit(bytes), recs = msgs.filter((m) => m.global === 20), t0 = recs[0].fields[253] as number;
-  return ridePower({ time: recs.map((m) => (m.fields[253] as number) - t0), watts: recs.map((m) => m.fields[7] as number | undefined), stops: timerStops(msgs).map(([a, b]) => [a - t0, b - t0]) }).ride;
+  return ridePower({ time: recs.map((m) => (m.fields[253] as number) - t0), watts: recs.map((m) => m.fields[7] as number | undefined), stops: msgs.some((m) => m.global === 21) ? timerStops(msgs).map(([a, b]) => [a - t0, b - t0]) : undefined }).ride;
 }
 
 describe('the ride file says what the ride said', () => {
@@ -72,6 +72,29 @@ describe('the ride file says what the ride said', () => {
       expect(plain.n, `gap ${gap}`).toBe(gap <= 5 ? 599 + gap : 600);
       expect(back.summary.pAvg, `gap ${gap}`).toBeCloseTo(averagePower(plain)!, 6);
       expect(back.summary.np, `gap ${gap}`).toBeCloseTo(weightedPower(plain)!, 6);
+    }
+  });
+});
+
+describe('a device that writes a record only now and then', () => {
+  const REC: MesgDef = { global: 20, local: 3, fields: [{ num: 253, type: UINT32 }, { num: 4, type: UINT8 }, { num: 6, type: UINT16 }, { num: 7, type: UINT16 }] };
+  const EVENT: MesgDef = { global: 21, local: 4, fields: [{ num: 253, type: UINT32 }, { num: 0, type: UINT8 }, { num: 1, type: UINT8 }] };
+  const file = (step: number, timer: boolean) => {
+    const f = new FitWriter();
+    f.write(FILE_ID, { 0: 4, 1: 1, 2: 0, 3: 1, 4: fitTime(T0), 8: 'Made up' });
+    if (timer) f.write(EVENT, { 253: fitTime(T0), 0: 0, 1: 0 });
+    for (let t = 0; t <= 3600; t += step) f.write(REC, { 253: fitTime(T0 + t * 1000), 4: 90, 6: 9000, 7: t % 120 < 60 ? 300 : 150 });
+    if (timer) f.write(EVENT, { 253: fitTime(T0 + 3600_000), 0: 0, 1: 4 });
+    return f.finish();
+  };
+  it('with its timer in the file, the last power is held between records, and Cockpit gives what the shared calculation gives', () => {
+    for (const step of [2, 5, 8, 20]) {
+      const bytes = file(step, true), msgs = readFit(bytes), recs = msgs.filter((m) => m.global === 20), t0 = recs[0].fields[253] as number;
+      const plain = ridePower({ time: recs.map((m) => (m.fields[253] as number) - t0), watts: recs.map((m) => m.fields[7] as number), stops: [] }).ride, back = readRideFile(bytes, cfg).summary;
+      expect(plain.n, `every ${step}`).toBe(3601);
+      expect(back.np!, `every ${step}`).toBeCloseTo(weightedPower(plain)!, 0);
+      expect(back.pAvg!, `every ${step}`).toBeCloseTo(averagePower(plain)!, 0);
+      if (step === 8) expect(Math.round(back.np!)).toBe(251);
     }
   });
 });

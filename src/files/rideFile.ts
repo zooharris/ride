@@ -4,7 +4,7 @@
  * one recorded here: the same distance, climbing, weighted power and laps.
  */
 import { Recorder, toRecord, type RiderConfig, type RideRecord } from '../engine/recorder';
-import { BRIDGE_S, insideStop, type Stops } from '../cycling/engine/ridePower';
+import { BRIDGE_S, HOLD_S, insideStop, type Stops } from '../cycling/engine/ridePower';
 import { fitMs, num, readFit, type FitMessage } from './fitRead';
 
 /** A gap longer than this in the file is a pause, not riding. */
@@ -52,21 +52,28 @@ export function readRideFile(bytes: Uint8Array, cfg: RiderConfig): RideRecord {
   const first = fitMs(num(records[0], 253)!), said = session ? num(session, 2) : undefined;
   const t0 = said != null && fitMs(said) <= first && first - fitMs(said) < 60000 ? fitMs(said) : first;
   rec.start(t0);
-  let prev = t0, lap = 0;
+  let prev = t0, lap = 0, held: Parameters<Recorder['reading']>[1] = {};
   // A file that records its stops is taken at its word; otherwise the recorder judges by speed, as on a live ride.
   const stops = timerStops(msgs);
+  // Some devices write a record only now and then. Where the file records its timer and shows no stop, a gap of up to a
+  // minute between records was ridden, at the last power (the shared calculation's rule).
+  const timed = msgs.some((m) => m.global === 21 && num(m, 0) === 0);
+  const pauseGap = timed ? HOLD_S : PAUSE_GAP_S, bridge = timed ? HOLD_S : BRIDGE_S;
   const fitS = (ms: number) => Math.round(ms / 1000) - fitMs(0) / 1000;
   for (const m of records) {
     const t = fitMs(num(m, 253)!);
     if (t < prev) continue;
     const inStop = stops.some(([a, b]) => a < fitS(t) && b > fitS(prev));
-    if (t - prev > PAUSE_GAP_S * 1000 || (t - prev > 1000 && inStop)) { rec.pause(prev + 1000); rec.resume(t); }
-    else if (t - prev > BRIDGE_S * 1000) rec.powerLost(prev + 1000);
+    if (t - prev > pauseGap * 1000 || (t - prev > 1000 && inStop)) { rec.pause(prev + 1000); rec.resume(t); }
+    else if (t - prev > bridge * 1000) rec.powerLost(prev + 1000);
+    // Held second by second, since the recorder itself lets a reading go stale after a few seconds.
+    else if (timed && t - prev > BRIDGE_S * 1000) for (let k = prev + 1000; k < t; k += 1000) rec.reading(k, held);
     // A lap that ended before this record is marked where it ended (the last lap is closed by the end of the ride).
     while (lap < lapEnds.length - 1 && fitMs(lapEnds[lap]) <= t) { rec.markLap(Math.max(prev, fitMs(lapEnds[lap]))); lap++; }
     const spd = num(m, 73) ?? num(m, 6);
     const alt = num(m, 78) ?? num(m, 2);
-    rec.reading(t, { power: num(m, 7), hr: num(m, 3), cad: num(m, 4), wheelSpd: spd != null ? spd / 1000 : undefined });
+    held = { power: num(m, 7), hr: num(m, 3), cad: num(m, 4), wheelSpd: spd != null ? spd / 1000 : undefined };
+    rec.reading(t, held);
     if (stops.length) rec.timerRunning = !insideStop(fitS(t), stops);
     const la = num(m, 0), lo = num(m, 1);
     if (la != null && lo != null) rec.fix(t, { lat: la * SEMI, lon: lo * SEMI, alt: alt != null ? alt / 5 - 500 : undefined, acc: 5, vacc: 5, spd: spd != null ? spd / 1000 : undefined });

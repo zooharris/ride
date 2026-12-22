@@ -168,6 +168,28 @@ describe('missed sessions and the best-fitting recording', () => {
   });
 });
 
+describe('one recording never completes two sessions', () => {
+  const heavy = { ...lift, id: 'heavy', name: 'Heavy legs, hinge first' } as Workout, upper = { ...lift, id: 'upper', name: 'Upper body: strength, bodyweight' } as Workout;
+  const of = (id: string) => [heavy, upper].find((w) => w.id === id);
+  const logged = (name = heavy.name): Ride => ({ ...rec('hand', 1500), name, type: 'WeightTraining', description: `${heavy.name} — what was done\nGoblet squat · 3 × 10\nEffort 6/10\n— Antogo` });
+  const U: PlannedWorkout = { id: 'u', date: today(), workoutId: 'upper', basis: 'power', status: 'planned' };
+  it('a session logged by hand, on a device that has not heard it moved to today, does not complete the other one planned today', async () => {
+    const { pairRecordings } = await import('./syncService');
+    const H: PlannedWorkout = { id: 'h', date: addDays(today(), -2), workoutId: 'heavy', basis: 'power', status: 'missed' };
+    expect(pairRecordings([U, H], [logged()], of).size).toBe(0);
+    // Once the move has arrived, it is the session it was logged for.
+    const m = pairRecordings([U, { ...H, date: today() }], [logged()], of);
+    expect(m.get('h')?.id).toBe('hand'); expect(m.has('u')).toBe(false);
+  });
+  it('a plain recording, one of this session, and one the rider said was a different workout still match', async () => {
+    const { pairRecordings } = await import('./syncService');
+    expect(pairRecordings([U], [{ ...logged('Strength'), description: undefined }], of).get('u')?.id).toBe('hand');
+    expect(pairRecordings([U], [{ ...logged('Strength'), description: `${upper.name} — what was done\n— Antogo` }], of).get('u')?.id).toBe('hand');
+    const refused: PlannedWorkout = { id: 'h', date: today(), workoutId: 'heavy', basis: 'power', status: 'planned', notActivityIds: ['hand'] };
+    expect(pairRecordings([U, refused], [logged('Strength')], of).get('u')?.id).toBe('hand');
+  });
+});
+
 describe('a recording whose name the watch cut short', () => {
   const d = today();
   const mob = (id: string, name: string, minutes: number) => ({ id, name, kind: 'mobility', minutes, source: 'generated', blocks: [] }) as unknown as Workout;

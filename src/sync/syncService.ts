@@ -883,12 +883,22 @@ export function pairRecordings(planned: PlannedWorkout[], rides: Ride[], workout
   // mobility session planned that day (sent to the Garmin as a ride, its name cut short on the
   // watch) is that session, never the day's ride.
   const nameOfOther = (r: Ride) => planned.some((q) => { const w = workoutOf(q.workoutId); return w && w.kind !== 'ride' && q.date === r.date && looksNamedAfter(r.name, w.name); });
+  // A recording that carries Antogo's own record of another session ("Heavy legs — what was done") is that session's, on
+  // whatever day this device still has it: a session logged by hand on one device, and moved there the same day, reached
+  // another before the move did, and completed the other strength session planned that day as well (17 Dec 2026). Not once
+  // the rider has said the recording was a different workout: its text is then only left over.
+  const recordOf = (r: Ride) => (r.description && mayWriteDescription(r.description) ? /^(.+) — what was done$/.exec(r.description.trim().split('\n')[0])?.[1] : undefined);
+  const recordOfOther = (p: PlannedWorkout, r: Ride) => {
+    const name = recordOf(r);
+    if (!name || sameName(name, workoutOf(p.workoutId)?.name ?? '')) return false;
+    return !planned.some((q) => q.notActivityIds?.includes(r.id) && sameName(workoutOf(q.workoutId)?.name ?? '', name));
+  };
   const closeness = (p: PlannedWorkout, r: Ride) => { const want = plannedSeconds(workoutOf(p.workoutId)); return want ? Math.abs(Math.max(r.seconds, r.elapsedSeconds ?? 0) - want) / want : 0; };
   const byLength = [...planned].sort((a, b) => (plannedSeconds(workoutOf(b.workoutId)) ?? 0) - (plannedSeconds(workoutOf(a.workoutId)) ?? 0));
   for (const p of byLength) {
     if (matches.has(p.id)) continue;
     const kind = workoutOf(p.workoutId)?.kind ?? 'ride';
-    const candidates = rides.filter((r) => r.date === p.date && r.sport === kind && fits(p, r) && !(kind === 'ride' && nameOfOther(r)));
+    const candidates = rides.filter((r) => r.date === p.date && r.sport === kind && fits(p, r) && !(kind === 'ride' && nameOfOther(r)) && !recordOfOther(p, r));
     const m = candidates.sort((a, b) => closeness(p, a) - closeness(p, b))[0];
     if (m) { taken.add(m.id); matches.set(p.id, m); }
   }

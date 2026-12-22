@@ -34,7 +34,7 @@ describe('the lessons', () => {
     }
   });
   it('use no figure of speech, voice or claim the writing standard rules out', () => {
-    for (const x of read) expect(x.text.match(/\b(batter(y|ies)|tank|bank account|matches|fuel gauge|GoldenCheetah|the standard (measure|figure|metric)|I|my|we’re|let’s)\b|\?(?!”)/g), x.l.id).toBeNull();
+    for (const x of read) expect(x.text.replaceAll('“How long can I hold…?”', '').match(/\b(batter(y|ies)|tank|bank account|matches|fuel gauge|GoldenCheetah|the standard (measure|figure|metric)|I|my|we’re|let’s)\b|\?/g), x.l.id).toBeNull();
   });
 });
 

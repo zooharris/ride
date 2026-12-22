@@ -26,8 +26,8 @@ describe('the coach sees the whole calendar', () => {
     const line = describeSession({ planned: planned({ status: 'completed', planId: 'plan', activityId: 'a' }), workout: walk, recorded: rec });
     expect(line).toMatch(/planned duration 30 min/);
     expect(line).toMatch(/recorded duration 30 min 39 s/);
-    expect(line).toMatch(/recorded training load 16 TSS/);
-    expect(activityLine(rec)).toMatch(/duration 30 min 39 s, training load 16 TSS/);
+    expect(line).toMatch(/recorded load 16\b/);
+    expect(activityLine(rec)).toMatch(/duration 30 min 39 s, load 16\b/);
     expect(durationWords(3900)).toBe('1 h 05 min');
   });
 });
@@ -36,5 +36,23 @@ describe('the daily note is never shown cut off', () => {
   it('a reply stopped at the limit is an error, not half a sentence', () => {
     expect(() => readText({ content: [{ type: 'text', text: 'Nothing is on the calendar today, and with readiness' }], stop_reason: 'max_tokens' })).toThrow(/cut off/);
     expect(readText({ content: [{ type: 'thinking' }, { type: 'text', text: 'A full note.' }], stop_reason: 'end_turn' })).toBe('A full note.');
+  });
+});
+
+describe('the coach and the metrics that lead (Build 1, Stage 2)', () => {
+  const rec = { id: 'a', date: '2026-10-19', startTime: '', type: 'Ride', seconds: 3600, averageHr: 140 };
+  it('is told which family leads and both sets of names, and given a ride\'s figures in it', async () => {
+    const { inFamily } = await import('../engine/metrics'); const { familyNote } = await import('./claude');
+    const r = { ...rec, sport: 'ride', name: 'Hills', normalizedPower: 220, intensityFactor: 0.88, tss: 77, effectivePower: 190, effectiveIntensity: 0.76, effectiveLoad: 58 } as Ride;
+    for (const name of ['Effective Power', 'Effective Intensity', 'Effective Load', 'weighted power', 'intensity', 'training load']) for (const f of ['effective', 'conventional'] as const) expect(inFamily(f, familyNote)).toContain(name);
+    expect(inFamily('effective', () => activityLine(r))).toContain('load 58, Effective Power 190 W (Effective Intensity 0.76 of the FTP that day)');
+    expect(inFamily('conventional', () => activityLine(r))).toContain('load 77, weighted power 220 W (intensity 0.88 of the FTP that day)');
+  });
+  it('is told the intensity the activity\'s page shows, a share of the FTP of its day, not of today\'s', async () => {
+    const { readActivity, readWords } = await import('../engine/reads'); const { inFamily } = await import('../engine/metrics');
+    const r = { ...rec, sport: 'ride', name: 'Hills', normalizedPower: 200, effectivePower: 180, averagePower: 170, ftpAtRide: 200, tss: 100 } as Ride;
+    const read = readActivity(r, undefined, { profile: { ftp: 250, lthr: 160, maxHr: 185 } as never });
+    expect(read).toMatchObject({ intensityFactor: 1, effectiveIntensity: 0.9, ftpOfDay: 200 });
+    expect(inFamily('effective', () => readWords(read, { reads: [] }))[0]).toContain('Effective Power 180 W (Effective Intensity 0.90 of FTP)');
   });
 });

@@ -123,7 +123,7 @@ describe('the trainer follows the breathing', () => {
   });
   it('says when it is holding for the strap to be read, and when breathing is rising', () => {
     const st = breathStepStart({ watts: 200, learned: false });
-    expect(breathStatus(st, step, 30, 72, false)).toMatch(/reads your strap for today/);
+    expect(breathStatus(st, step, 30, 72, false)).toMatch(/reads your breathing sensor for today/);
     expect(breathTrend({ ...st, vePrev: 60, veMark: 70 })).toBe('rising');
     expect(breathTrend({ ...st, vePrev: 70, veMark: 60 })).toBe('falling');
   });

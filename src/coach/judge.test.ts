@@ -129,9 +129,9 @@ describe('B: the evidence packet', () => {
     const p = buildPacket(input());
     for (const h of ['## 1. The rider', '## 2. This morning', "## 3. The rider's notes", '## 4. Recent activities, last 14 days', '## 5.', '## 6.', '## 7. The plan', '## 8.', '## 9.', '## 10.']) expect(p).toContain(h);
     expect(p).toContain('2026-10-25 · Walk · not on the plan · 40 min walk.');
-    expect(p).toContain('C1 · 2026-11-02 · ride · Tempo 60 · 60 min · planned load 60 TSS · to do · placed or changed by the rider by hand');
+    expect(p).toContain('C1 · 2026-11-02 · ride · Tempo 60 · 60 min · planned load 60 · to do · placed or changed by the rider by hand');
     expect(p).toContain('no plan in force');
-    expect(p).toContain('W1 Spin 0 (20 min, 10 TSS)');
+    expect(p).toContain('W1 Spin 0 (20 min, load 10)');
     expect(p).toContain('W30 Spin 29');   // spread across lengths: the shortest and the longest
     expect(p.match(/Spin \d+/g)).toHaveLength(8);   // eight options per group at most
   });

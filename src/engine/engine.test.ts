@@ -129,7 +129,7 @@ describe('workout', () => {
     const s = workoutStats(sweetSpot.blocks);
     expect(s.seconds).toBe(600 + 3 * 900 + 600);
     expect(s.tss).toBe(63);
-    expect(workoutStats(sweetSpot.blocks, 'effective').tss).toBe(56);
+    expect(workoutStats(sweetSpot.blocks, 'effective').tss).toBe(55);
     // As a plan built before Stage 2 is still scored: 30 min at 0.90 = 40.5, warm-up, recoveries and cool-down add 15.5.
     expect(onScale({ family: 'effective', scoring: 'steps' }, () => workoutStats(sweetSpot.blocks).tss)).toBe(56);
     expect(s.intensityFactor).toBeGreaterThan(0.7);

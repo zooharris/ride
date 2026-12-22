@@ -69,7 +69,7 @@ describe('the strap’s session, as the Tymewear app runs it', () => {
     await strapRideStart();
     await strapRideEnd();
     const t = strapRideDetails()!;
-    expect(t).toContain('Breathing strap: TYME-TEST');
+    expect(t).toContain('Breathing sensor: TYME-TEST');
     expect(t).toContain('Status: connected');
     expect(t).toContain('→ start');
     expect(t).toContain('→ stop');
@@ -87,7 +87,7 @@ describe('the strap’s session, as the Tymewear app runs it', () => {
   });
   it('Copy details shows the decoded status and the commands sent', () => {
     const t = breathDetails('strap1');
-    expect(t).toContain('Strap status: flag 0x26');
+    expect(t).toContain('Sensor status: flag 0x26');
     expect(t).toContain('→ stop');
   });
 });

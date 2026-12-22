@@ -62,7 +62,7 @@ describe('A: Layer 1, what a recording shows', () => {
   it('a strength session with no recording: load and effort only', () => {
     const r = readActivity(ride({ sport: 'strength', type: 'WeightTraining', seconds: 2700, tss: 35 }), undefined, { profile, effort: 7 });
     expect(r.has.streams).toBe(false);
-    expect(readWords(r, { reads: [] })[0]).toBe('45 min strength session, training load 35 TSS: effort 7/10; no recording beyond its duration and load.');
+    expect(readWords(r, { reads: [] })[0]).toBe('45 min strength session, load 35: effort 7/10; no recording beyond its duration and load.');
   });
   it('breathing cut at a freeze, and compared with the rider\'s normal', () => {
     const r = rec([3600, 150, 130]);

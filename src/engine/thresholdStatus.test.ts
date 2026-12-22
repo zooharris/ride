@@ -8,7 +8,7 @@ const ramp = { date: '2026-11-07', kind: 'ramp', vt1: { ve: 60.04, watts: 180 },
 
 describe('where a breathing threshold came from', () => {
   it('names the test whose reading it matches', () => { expect(breathFrom('vt2', 100, [ramp], undefined, today)).toBe('Ramp Test of 7 Nov'); });
-  it('names the rides when their reading matches the first threshold', () => { expect(breathFrom('vt1', 62, [ramp], { ve: 62 }, today)).toBe('your rides with the strap'); });
+  it('names the rides when their reading matches the first threshold', () => { expect(breathFrom('vt1', 62, [ramp], { ve: 62 }, today)).toBe('your rides with the breathing sensor'); });
   it('says nothing when neither matches', () => { expect(breathFrom('vt2', 95, [ramp], { ve: 62 }, today)).toBeUndefined(); });
 });
 

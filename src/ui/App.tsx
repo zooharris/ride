@@ -97,7 +97,8 @@ export function App() {
       void readHealth().then((r) => { if (r.days || r.added || r.matched) notify(); }).catch(() => undefined);
       await keepInStep(c); if (c) void matchHistory();
       // Stage 1 (22 Nov 2026): activities not yet on Antogo's own numbers change over, in the background.
-      void startChangeOver();
+      // Once any have changed, the coach's readings that waited for them are made (Build 1, Stage 1).
+      void startChangeOver().then(async (n) => { if (n && (await buildReads(readsInput(await loadAppData())))) notify(); }).catch(() => { /* tried again next time */ });
       // Batch 6: walks and runs on the calendar move to their new targets once, after the merge, so a
       // device that already has another device's conversion does nothing.
       try {

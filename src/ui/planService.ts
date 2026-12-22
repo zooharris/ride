@@ -214,9 +214,10 @@ async function recoverPlans(plans: ActivePlan[]): Promise<ActivePlan[]> {
       byWeek.get(ws)!.tss += sessionTss(s.workoutId);
     }
     const name = sessions.find((s) => s.planName)?.planName ?? defaultPlanName(goal);
-    const plan: ActivePlan = { id, name, goal, availability, masters: req?.masters ?? true, start, goalDate, requiredCtl: 0, projection: [], appliedAt: new Date().toISOString(), lastCheck: t, weeks: [...byWeek.values()] };
-    await putPlan(plan);
-    out.push(plan);
+    const plan: ActivePlan = { id, name, goal, availability, masters: req?.masters ?? true, start, goalDate, requiredCtl: 0, projection: [], appliedAt: new Date().toISOString(), lastCheck: t, weeks: [...byWeek.values()], metrics: { family: family() } };
+    // A plan being placed at this moment has its sessions on the calendar a little before its record: the record that has
+    // arrived meanwhile is the plan, and is never replaced by one rebuilt from its sessions (22 Dec 2026).
+    out.push(await db.transaction('rw', db.plans, async () => { const have = await db.plans.get(id); if (have) return have; await db.plans.put(plan); return plan; }));
   }
   return out;
 }
@@ -383,6 +384,9 @@ export async function applyPlan(data: AppData, plan: Plan, goal: Goal, availabil
   const planId = existingPlan?.id ?? newId();
   const name = opts.name?.trim() || existingPlan?.name || defaultPlanName(goal);
   const planStart = plan.weeks[0]?.sessions[0]?.date ?? plan.weeks[0]?.start ?? from;
+  // The plan is kept on the scale it was worked out on; what is left of an earlier plan on another scale joins it there.
+  const planScaleNow = plan.family ?? 'conventional';
+  const metrics: PlanMetrics = { family: planScaleNow, ratio: existingPlan?.metrics?.ratio ?? ((await effectiveReady()) ? ratioFrom(data.rides) : undefined) };
   // Only this plan's own sessions are replaced; anything added by hand, or by another plan, stays.
   const future = data.planned.filter((p) => p.date >= from && p.status !== 'completed' && (existingPlan ? p.planId === planId : (p.planId ? p.planId === planId : isPlanSession(p, data) && !plans.length)));
   const incoming = plan.weeks.flatMap((w) => w.sessions.filter((s) => s.date >= from).map((s) => ({ s, label: w.label })));
@@ -434,9 +438,6 @@ export async function applyPlan(data: AppData, plan: Plan, goal: Goal, availabil
   added = toAdd.length;
   await pruneOrphanWorkouts();
   const newWeeks: PlanWeekSummary[] = plan.weeks.map((w) => ({ start: w.start, phase: w.phase, label: w.label, tss: Math.round(w.tss), budget: w.targetTss, ...(w.summary ? { summary: w.summary.replace(/^Week \d+: /, '') } : {}) }));
-  // The plan is kept on the scale it was worked out on; what is left of an earlier plan on another scale joins it there.
-  const planScaleNow = plan.family ?? 'conventional';
-  const metrics: PlanMetrics = { family: planScaleNow, ratio: existingPlan?.metrics?.ratio ?? ((await effectiveReady()) ? ratioFrom(data.rides) : undefined) };
   const was = existingPlan && planIn(existingPlan, planScaleNow);
   const weeks = [...(was?.weeks ?? []).filter((w) => w.start < (newWeeks[0]?.start ?? '9999')), ...newWeeks];
   const active: ActivePlan = { id: planId, metrics, name, goal, availability, masters, away: opts.away ?? existingPlan?.away, start: existingPlan?.start ?? planStart, goalDate: plan.goalDate, requiredCtl: plan.requiredCtl, projection: mergeProjection(was?.projection, plan.projection), appliedAt: new Date().toISOString(), lastCheck: from, weeks, qualityScores: existingPlan?.qualityScores ?? plan.qualityScores,

@@ -245,6 +245,18 @@ describe('a plan under way', () => {
     expect((await replan(await loadAppData()))!.changes).toEqual([]);
   }, 60_000);
 
+  it('a plan whose record arrives while its sessions are being looked at is not replaced by one rebuilt from them', async () => {
+    await placed();
+    const [p] = await db.plans.toArray();
+    await setSetting('deviceSync', { last: 'x' });
+    await db.plans.clear(); await db.tombstones.clear();                        // the sessions are on the calendar, the record not yet
+    const real = db.workouts.toArray.bind(db.workouts);
+    const spy = vi.spyOn(db.workouts, 'toArray').mockImplementationOnce((async () => { await db.plans.put(p); return real(); }) as never);
+    const plans = await getPlans(); spy.mockRestore();
+    expect(plans).toHaveLength(1); expect(plans[0].projection.length).toBeGreaterThan(0);
+    expect((await db.plans.get(p.id))!.projection).toEqual(p.projection);
+  }, 60_000);
+
   it('is not checked again on a scale this version does not know, or on Effective figures this device does not have yet', async () => {
     await placed();
     const [p] = await db.plans.toArray();

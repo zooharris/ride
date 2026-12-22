@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Profile, Workout } from '../cycling/engine/types';
-import { averagePower, effectivePower, powerOfSeconds, weightedPower } from '../cycling/engine/ridePower';
+import { powerOfSeconds, weightedPower } from '../cycling/engine/ridePower';
 import type { MetricFamily } from './figures';
 import { THRESHOLDS } from './thresholds';
 import { WorkoutRun, toneOf, type WorkoutNow } from './workoutRun';
@@ -41,11 +41,15 @@ describe('the workout tile', () => {
       expect(n.soFar!).toBeCloseTo(weightedPower(powerOfSeconds(secondsOf(uneven, into)))!, 6);
     });
   });
-  it('under Antogo\'s metrics, the step\'s plain average for 30 seconds, then its own Effective Power from its first reading', () => {
+  it('under Antogo\'s metrics, the step\'s plain average for 30 seconds, then its own Effective Power with the delay started at that average', () => {
     follow('effective', uneven, (n, into) => {
-      const own = powerOfSeconds(secondsOf(uneven, into));
+      const xs = secondsOf(uneven, into), mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length;
       expect(n.soFarKind).toBe(into < 30 ? 'average' : 'effective');
-      expect(n.soFar!).toBeCloseTo((into < 30 ? averagePower(own) : effectivePower(own))!, 6);
+      if (into < 30) { expect(n.soFar!).toBeCloseTo(mean(xs), 6); return; }
+      // Worked out here by hand: from the first 30 seconds' average, each second closes 1 − e^(−1/60) of the gap.
+      let delayed = mean(xs.slice(0, 30)), squares = 0;
+      for (const w of xs) { delayed += (w - delayed) * (1 - Math.exp(-1 / 60)); squares += delayed ** 2; }
+      expect(n.soFar!).toBeCloseTo(Math.sqrt(squares / xs.length), 6);
     });
   });
   it('a rider holding exactly 240 W after easy riding is on target from the first second, and stays there', () => {
@@ -54,22 +58,22 @@ describe('the workout tile', () => {
     expect(asked).toHaveLength(299);
     follow('conventional', (t) => (t <= 120 ? 120 : 240), (n, into) => { if (into >= 30) expect(n.tone).toBe('inside'); });
   });
-  it('a rider who takes 3 seconds to come up to the target: how it reads with the delay from the first reading, and from the first 30 seconds', () => {
+  it('a rider who takes 4 seconds to come up to the target reads on it or just under; with the delay from the first reading they would not', () => {
     const climbs = (t: number) => (t <= 120 ? 120 : Math.min(240, 120 + 30 * (t - 120)));
     const read = () => { const out: Record<number, [number, string]> = {}; follow('effective', climbs, (n, into) => { if ([29, 31, 60, 180, 299].includes(into)) out[into] = [Math.round(n.soFar!), n.tone!]; }); return out; };
-    const was = THRESHOLDS.stepDelayStartS;
-    expect(was).toBe(1);
-    const first = read();
-    expect(first[29][0]).toBeGreaterThan(230);
-    // The ruling as given: from the 30th second the rider, exactly on target since the 4th, reads well under it.
-    expect(first[31]).toEqual([168, 'wellOff']); expect(first[180]).toEqual([212, 'off']);
+    const ruled = THRESHOLDS.stepDelayStartS;
+    expect(ruled).toBe(30);
+    const now = read();
+    expect(now[31][0]).toBe(233); expect(now[180][0]).toBe(237);
+    for (const k of [31, 60, 180, 299]) expect(['inside', 'close']).toContain(now[k][1]);
+    // No jump where the average gives way to Effective Power.
+    expect(Math.abs(now[31][0] - now[29][0])).toBeLessThanOrEqual(2);
+    // The evidence for the ruling: the rule as first given, the delay from the first reading. The rider has held the target exactly since the 4th second.
     try {
-      (THRESHOLDS as { stepDelayStartS: number }).stepDelayStartS = 30;
-      const from30 = read();
-      expect(from30[31][0]).toBeGreaterThan(230); expect(from30[299][0]).toBeGreaterThan(236);
-      for (const k of [31, 60, 180, 299]) expect(['inside', 'close']).toContain(from30[k][1]);
-      follow('effective', (t) => (t <= 120 ? 120 : 240), (n) => expect(n.soFar!).toBeCloseTo(240, 6));
-    } finally { (THRESHOLDS as { stepDelayStartS: number }).stepDelayStartS = was; }
+      (THRESHOLDS as { stepDelayStartS: number }).stepDelayStartS = 1;
+      const first = read();
+      expect(first[31]).toEqual([168, 'wellOff']); expect(first[180]).toEqual([212, 'off']);
+    } finally { (THRESHOLDS as { stepDelayStartS: number }).stepDelayStartS = ruled; }
   });
   it('a phone asleep across the end of a step puts each second in the step it was ridden in', () => {
     const whole: number[] = [], slept: number[] = [];

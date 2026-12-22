@@ -63,7 +63,7 @@ export function standingOf(reading: number, band: Band): Standing {
 class StepPower {
   private run = new PowerRun();
   private sums: PowerSums = noPower();
-  /** For Effective Power, where its 60-second delay starts from more than the first reading (THRESHOLDS.stepDelayStartS). */
+  /** For Effective Power: its 60-second delay starts at the step's average over its first seconds (THRESHOLDS.stepDelayStartS). */
   private eff?: { run: PowerRun; sums: PowerSums };
   private first: number[] = [];
   private at = 0;

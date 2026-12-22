@@ -695,7 +695,7 @@ const HELP: Array<[string, string, string[]]> = [
     'Workouts come from Antogo (planned for a day, or sent to the phone), or from a workout file. Open Workouts on Home to see them, and tap one to ride it.',
     'During the workout its page comes first. At the top is the step and its time left, with a ring that empties.',
     'The big number is your power now (smoothed over 3 seconds). The target is written beside "Target". Below, the bar shows the target range in white, your power now as a thin mark, and "Step so far" as a solid marker.',
-    '"Step so far" is your average for the step\'s first 30 seconds, and then your Effective Power for the step, which follows your power the way your body does, a little behind. Only the step itself counts, not what you rode before it. With conventional metrics chosen in Settings, it is your weighted power instead.',
+    '"Step so far" is your average for the step\'s first 30 seconds, and then your Effective Power for the step, which follows your power the way your body does, a little behind. It starts from that 30-second average, so the few seconds you take to come up to the target do not hold it down. Only the step itself counts, not what you rode before it. With conventional metrics chosen in Settings, it is your weighted power instead.',
     'The tile\'s color says how the step is going, judged by the step so far, not by the moment: green inside the range; light green just outside; then amber, orange and red as it drifts further away.',
     'Swipe up for Easier and Harder (the whole workout, 1% at a time) and Skip step.',
     'On your other pages, a one-line strip shows the step, its target and its time left.',

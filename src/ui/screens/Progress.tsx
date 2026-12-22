@@ -586,7 +586,7 @@ export function pageFacts({ data, from, to, range, series, curves, tests, plan, 
   const ptsIn = pts.filter((p) => p.date >= from);
   const avgTo = (d: string, get: (p: typeof pts[number]) => number | undefined) => { const xs = pts.filter((p) => p.date <= d).map(get).filter((v): v is number => v != null).slice(-5); return xs.length >= 3 ? xs.reduce((a, b) => a + b, 0) / xs.length : undefined; };
   const efNow = avgTo(to, (p) => p.ef), efFrom = avgTo(from, (p) => p.ef), drNow = avgTo(to, (p) => p.drift), drFrom = avgTo(from, (p) => p.drift);
-  readouts.aerobic = ptsIn.length ? [`${ptsIn.length} steady ride${ptsIn.length === 1 ? '' : 's'}`, efNow != null ? `efficiency ${efNow.toFixed(2)}${efFrom != null ? ` (${sg(efNow - efFrom, 2)})` : ''}` : '', drNow != null ? `drift ${drNow.toFixed(1)}%${drFrom != null ? ` (was ${drFrom.toFixed(1)}%)` : ''}`.replace(/-/g, '−') : ''].filter(Boolean).join(' · ') : '';
+  readouts.aerobic = ptsIn.length ? [`${ptsIn.length} steady ride${ptsIn.length === 1 ? '' : 's'}`, efNow != null ? `watts per heartbeat ${efNow.toFixed(2)}${efFrom != null ? ` (${sg(efNow - efFrom, 2)})` : ''}` : '', drNow != null ? `drift ${drNow.toFixed(1)}%${drFrom != null ? ` (was ${drFrom.toFixed(1)}%)` : ''}`.replace(/-/g, '−') : ''].filter(Boolean).join(' · ') : '';
 
   // wellness
   const wm = (d: string, get: (w: Wellness) => number | undefined) => weekMean(data.wellness, d, get);
@@ -686,7 +686,7 @@ export function pageFacts({ data, from, to, range, series, curves, tests, plan, 
   row('steps', 'Steps a day', 'wellness', stp(to), stp(ago), (v) => Math.round(v).toLocaleString(), (v) => sg(v), stp);
   row('vo2watch', "VO2max, your device's", 'tests', vo(to), vo(ago), (v) => v.toFixed(1), (v) => sg(v, 1), vo);
   row('bodyfat', 'Body fat', 'weight', bf(to), bf(ago), (v) => `${v.toFixed(1)}%`, (v) => sg(v, 1), bf);
-  row('ef', 'Efficiency', 'aerobic', efNow, avgTo(ago, (p) => p.ef), (v) => v.toFixed(2), (v) => sg(v, 2), (d) => avgTo(d, (p) => p.ef), 100);
+  row('ef', 'Watts per heartbeat', 'aerobic', efNow, avgTo(ago, (p) => p.ef), (v) => v.toFixed(2), (v) => sg(v, 2), (d) => avgTo(d, (p) => p.ef), 100);
   row('drift', 'HR drift', 'aerobic', drNow, avgTo(ago, (p) => p.drift), (v) => `${v.toFixed(1)}%`, (v) => sg(v, 1), (d) => avgTo(d, (p) => p.drift), 10);
 
   context.unshift(`Range shown: ${short(from)} to ${short(to)} (${range === 'all' ? 'all history' : range}).`);
@@ -997,7 +997,7 @@ function AerobicCard({ data, rides, readout, coach, wide }: { data: AppData; rid
           <div class="small" style="margin-bottom:2px"><b>Watts per heartbeat</b> <span class="faint">(higher is better)</span></div>
           <LineChart series={[{ name: 'ride', color: 'var(--info)', values: pts.map((p) => p.ef ?? null), dots: true }, { name: '5-ride average', color: 'var(--info)', values: rollingMean(pts.map((p) => p.ef), 5), width: 2 }]}
             xLabels={labels} xTick={tick} yTitle="watts per beat" height={each} yMin={Math.min(...pts.map((p) => p.ef ?? 99)) * 0.95}
-            readout={(i) => `${short(pts[i].date)} · ${pts[i].name} · efficiency ${pts[i].ef?.toFixed(2) ?? '–'}`} onPick={(i) => { const id = idOf(i); if (id) go(`rides/${id}`); }} pickLabel={(i) => (idOf(i) ? 'open the ride' : null)} />
+            readout={(i) => `${short(pts[i].date)} · ${pts[i].name} · watts per heartbeat ${pts[i].ef?.toFixed(2) ?? '–'}`} onPick={(i) => { const id = idOf(i); if (id) go(`rides/${id}`); }} pickLabel={(i) => (idOf(i) ? 'open the ride' : null)} />
           </div><div>
           <div class="small" style={wide ? 'margin-bottom:2px' : 'margin:6px 0 2px'}><b>Heart-rate drift</b> <span class="faint">(% rise for the same power in the second half; under 5% is a solid base)</span></div>
           <LineChart series={[{ name: 'ride', color: 'var(--z5)', values: pts.map((p) => p.drift ?? null), dots: true }, { name: '5-ride average', color: 'var(--z5)', values: rollingMean(pts.map((p) => p.drift), 5), width: 2 }]}
@@ -1214,7 +1214,7 @@ export function chartFacts(on: OverlayKey[], from: string, to: string, series: F
   const lines: string[] = [];
   const inRange = series.filter((f) => f.date >= from && f.date <= to);
   const fst = inRange[0], lst = inRange[inRange.length - 1];
-  const fit = (label: string, get: (f: Fitness) => number) => { if (fst && lst) lines.push(`${label} (training load points): ${Math.round(get(fst))} on ${fst.date}, ${Math.round(get(lst))} today (${lst.date})`); };
+  const fit = (label: string, get: (f: Fitness) => number) => { if (fst && lst) lines.push(`${label} (load points): ${Math.round(get(fst))} on ${fst.date}, ${Math.round(get(lst))} today (${lst.date})`); };
   if (on.includes('fitness')) fit('Fitness', (f) => f.ctl);
   if (on.includes('fatigue')) fit('Fatigue', (f) => f.atl);
   if (on.includes('form')) fit('Form', (f) => f.tsb);

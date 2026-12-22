@@ -39,7 +39,7 @@ async function ftpHistory(page: Page) {
 }
 /** Where the FTP used came from: said under Correct this activity, once "FTP used for this ride" is opened. */
 const why = (page: Page) => page.locator('.fix-ftp .fix-why');
-const cell = (page: Page, label: string) => page.locator('.ng-cell', { has: page.locator('.ng-label', { hasText: label }) }).locator('.ng-value');
+const cell = (page: Page, label: string) => page.locator('.ng-cell', { has: page.locator('.ng-label > span').getByText(label, { exact: true }) }).locator('.ng-value');
 /** The newest hard ride of the made-up power rider: from Intervals.icu, with power, no file kept. */
 async function openIntervalsRide(page: Page) {
   await go(page, '#/rides');
@@ -63,7 +63,7 @@ test('the FTP history: add an entry in the past, and a ride\'s numbers change; t
   // Why that figure is under Correct this activity, once opened.
   await page.locator('details.fix-ftp > summary').click();
   await expect(why(page)).toContainText("255 W · Antogo's history (filled in from your activities");
-  const before = await cell(page, 'Training load (TSS)').innerText();
+  const before = await cell(page, 'Training load').innerText();
   // An entry in the past: from two months ago the FTP was 230.
   box = await ftpHistory(page);
   await box.getByRole('button', { name: 'Add an entry' }).click();
@@ -80,7 +80,7 @@ test('the FTP history: add an entry in the past, and a ride\'s numbers change; t
   await openIntervalsRide(page);
   await expect(cell(page, 'FTP used for this ride')).toHaveText('230 W');
   await expect(cell(page, 'Intensity')).toHaveText('1.03');
-  expect(await cell(page, 'Training load (TSS)').innerText()).not.toBe(before);
+  expect(await cell(page, 'Training load').innerText()).not.toBe(before);
   await looksRight(s, info, 'A ride scored with the new entry');
   // Correct this ride's FTP, for this ride only.
   await page.locator('details.fix-ftp > summary').click();
@@ -104,7 +104,7 @@ test('the FTP history: add an entry in the past, and a ride\'s numbers change; t
   await expect(page.locator('.toast-text').filter({ hasText: /Removed\./ })).toBeVisible({ timeout: 30_000 });
   await openIntervalsRide(page);
   await expect(cell(page, 'Intensity')).toHaveText('0.93');
-  expect(await cell(page, 'Training load (TSS)').innerText()).toBe(before);
+  expect(await cell(page, 'Training load').innerText()).toBe(before);
 });
 
 test('files that carry FTP settings: the summary before scoring, the setting changed and back, the device\'s figure used for a period', async ({ page }, info) => {
@@ -166,7 +166,7 @@ test('correct an activity: leave out its power, trim it and restore it, move its
   await sheet.getByRole('button', { name: 'Close' }).click();
   await page.locator('a[href*="#/rides/file-"]').first().click();
   await expect(cell(page, 'Moving time')).toHaveText('50:00');
-  await expect(cell(page, 'Normalized power')).toContainText('W');
+  await expect(cell(page, 'Weighted power')).toContainText('W');
   await expect(page.getByRole('heading', { name: 'Correct this activity' })).toBeVisible();
   const fixes = page.locator('.fixes-on');
   // Leave out the power: scored from heart rate, its power numbers hidden with a line saying why.
@@ -174,12 +174,12 @@ test('correct an activity: leave out its power, trim it and restore it, move its
   await page.getByRole('checkbox', { name: /^Leave out the power/ }).click();
   await expect(fixes).toContainText('Power left out');
   await expect(cell(page, 'Power')).toHaveText('Left out by you');
-  await expect(cell(page, 'Normalized power')).toHaveCount(0);
+  await expect(cell(page, 'Weighted power')).toHaveCount(0);
   await expect(page.locator('details.fix-leave > summary')).toContainText('power left out');
   await looksRight(s, info, 'An activity with its power left out');
   await fixes.getByRole('button', { name: 'Undo: Power left out' }).click();
   await expect(fixes).toHaveCount(0);
-  await expect(cell(page, 'Normalized power')).toContainText('W');
+  await expect(cell(page, 'Weighted power')).toContainText('W');
   // Trim: drag the start on the chart, then type the times. The numbers are worked out from the part kept.
   await page.locator('details.fix-trim > summary').click();
   const chart = page.locator('.trim-chart');

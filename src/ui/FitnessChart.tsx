@@ -48,7 +48,7 @@ export const OVERLAYS: Array<{ key: OverlayKey; label: string; color: string; ba
   { key: 'sleep', label: 'Sleep', color: 'var(--info)', dotted: true },
   { key: 'restinghr', label: 'Resting HR', color: 'var(--z6)' },
   { key: 'weight', label: 'Weight', color: 'var(--z7)' },
-  { key: 'efficiency', label: 'Efficiency', color: 'var(--z3)' },
+  { key: 'efficiency', label: 'Watts per heartbeat', color: 'var(--z3)' },
   { key: 'drift', label: 'Drift', color: 'var(--z4)' },
 ];
 export const DEFAULT_OVERLAYS: OverlayKey[] = ['fitness', 'fatigue', 'form', 'load'];
@@ -167,7 +167,7 @@ export function FitnessChart({ series, projection = [], range = '3m', events = [
         lines.push({ name: label, group: label, color, values: place(raw), dots: true, opacity: 0.6, scale: 'own', scaleKey: key, unit, format });
         if (raw.filter((v) => v != null).length >= 3) lines.push({ name: `${label}, 5-ride average`, group: `${label} average`, color, values: place(rollingMean(raw, 5)), width: 2, scale: 'own', scaleKey: key, unit, format, connectGaps: true });
       };
-      if (has('efficiency')) aero('efficiency', 'efficiency', 'var(--z3)', (p) => p.ef, 'W/beat', (v) => v.toFixed(2));
+      if (has('efficiency')) aero('efficiency', 'watts per heartbeat', 'var(--z3)', (p) => p.ef, 'W/beat', (v) => v.toFixed(2));
       if (has('drift')) aero('drift', 'drift', 'var(--z4)', (p) => p.drift, '%', (v) => v.toFixed(1));
     }
   }
@@ -188,7 +188,7 @@ export function FitnessChart({ series, projection = [], range = '3m', events = [
       series={lines}
       xLabels={dates}
       xTick={(d, i) => (i === 0 || i === all.length - 1 || (i % step === 0 && i < all.length - step / 2)) ? fmt(d) : null}
-      yTitle="training load points"
+      yTitle="load points"
       bands={has('form') ? formBands() : []}
       markers={markers}
       height={height}

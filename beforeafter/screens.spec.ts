@@ -29,7 +29,7 @@ const LAB = ['overlay', 'fitness', 'power', 'records', 'hrrecords', 'zones', 'he
 const CONNECTIONS = ['sources', 'apple-health', 'intervals', 'garmin', 'folder', 'coach', 'devices'];
 const HELP = ['start', 'first-run', 'first-week', 'connections', 'connect-intervals', 'today', 'plan', 'changing', 'calendar', 'library', 'coach', 'trainer', 'riding', 'sending', 'outdoors', 'activities', 'map-data', 'progress', 'insights', 'numbers', 'export', 'devices', 'folder-holds', 'folder-where', 'backup', 'new-device', 'settings', 'garmin-key', 'fix-bluetooth', 'fix-trainer-busy', 'fix-garmin-key', 'fix-intervals', 'fix-ai-key', 'fix-restore', 'two-sources', 'fix-in-step', 'trouble', 'check', 'new', 'contact'];
 const PAGES: Array<[name: string, hash: string]> = [
-  ['today', '#/today'], ['calendar', '#/calendar'], ['activities', '#/rides'], ['insights', '#/insights?here=1'], ['library', '#/library'], ['plan', '#/plan'],
+  ['today', '#/today'], ['calendar', '#/calendar'], ['calendar-list', '#/calendar?v=list'], ['activities', '#/rides'], ['insights', '#/insights?here=1'], ['library', '#/library'], ['plan', '#/plan'],
   ['settings', '#/settings'], ['settings-backup', '#/settings?open=backup'], ['connections', '#/settings/connections'], ...CONNECTIONS.map((c): [string, string] => [`connections-${c}`, `#/settings/connections/${c}`]),
   ['lab', '#/lab'], ...LAB.map((c): [string, string] => [`lab-${c}`, `#/lab/chart/${c}`]),
   ['build', '#/build'], ['build-ride', '#/build?kind=ride'], ['build-strength', '#/build?kind=strength'], ['build-run', '#/build?kind=run'],

@@ -413,7 +413,7 @@ function RideBoard({ ride, profile, shape }: { ride: ActiveRide; profile: Profil
 
   // The ride so far: the totals that suit what the ride is ridden by.
   const load: Cell = { label: 'Load', value: t.tss, unit: planned ? `of ${planned.tss}` : '' }, m = metricNames();
-  const power3: Cell[] = [{ label: 'Avg power', value: t.avgPower ?? dash, unit: 'W' }, { label: shape === 'phone' ? m.powerShort : m.power, value: t.np ?? dash, unit: 'W' }, { label: shape === 'phone' ? m.intensityShort : m.intensity, value: t.intensity?.toFixed(2) ?? dash, unit: '' }];
+  const power3: Cell[] = [{ label: 'Avg power', value: t.avgPower ?? dash, unit: 'W' }, { label: shape !== 'side' ? m.powerShort : m.power, value: t.np ?? dash, unit: 'W' }, { label: shape !== 'side' ? m.intensityShort : m.intensity, value: t.intensity?.toFixed(2) ?? dash, unit: '' }];
   const soFar: Cell[] = byBreath ? [{ label: 'Avg breathing', value: avgVe ?? dash, unit: 'L/min' }, power3[0], { label: 'Work done', value: t.kj ?? dash, unit: 'kJ' }, load]
     : byHr ? [...(zoneTime ? [{ label: 'In zone', value: mmss(zoneTime.seconds), unit: zoneTime.share != null ? pct(zoneTime.share) : '' }] : []), { label: 'Average', value: t.avgHr ?? dash, unit: 'bpm' }, { label: 'Highest', value: t.maxHr ?? dash, unit: 'bpm' }, load]
     : [...power3, load];
@@ -1187,7 +1187,7 @@ export function RideDone({ rec, workout, planned, timeline, profile, recovered }
   };
 
   // The ride's six numbers (five where one has nothing to show), by what the ride was ridden by.
-  const load: Cell = { label: hasPower && !byHr ? metricNames().load : 'Load', value: t.tss, note: plannedStats ? `${plannedStats.tss} planned` : undefined };
+  const load: Cell = { label: hasPower && !byHr ? metricNames().load : 'Load', value: t.tss, unit: plannedStats ? `of ${plannedStats.tss}` : undefined };
   const length: Cell = { label: 'Duration', value: clock(t.seconds) };
   const avgHr: Cell = { label: 'Average heart rate', value: t.avgHr ?? '—', unit: 'bpm' };
   const topHr: Cell = { label: 'Highest heart rate', value: t.maxHr ?? '—', unit: 'bpm' };
@@ -1201,7 +1201,7 @@ export function RideDone({ rec, workout, planned, timeline, profile, recovered }
     : [length, load, far, topHr, avgHr, { label: 'Average cadence', value: t.avgCadence ?? '—', unit: 'rpm' }]).filter((c): c is Cell => !!c);
   const figCard = (
     <div class="rd-card rd-figs" style={`--n:${figs.length}`}>
-      {figs.map((c) => <div key={c.label}><span class="caption">{c.label}</span>{c.unit || c.note ? <span><b class="num">{c.value}</b>{c.unit && <small> {c.unit}</small>}{c.note && <small class="rd-fig-note"><i> · </i>{c.note}</small>}</span> : <b class="num">{c.value}</b>}</div>)}
+      {figs.map((c) => <div key={c.label}><span class="caption">{c.label}</span>{c.unit ? <span><b class="num">{c.value}</b><small> {c.unit}</small>{c.note && <small class="rd-fig-note"><i> · </i>{c.note}</small>}</span> : <b class="num">{c.value}</b>}</div>)}
     </div>
   );
   const verdict = <>

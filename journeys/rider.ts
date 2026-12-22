@@ -97,7 +97,7 @@ export async function setUp(page: Page, kind: RiderKind, opts?: StandInOptions):
     }
     await connect.click();
     await expect(page.getByRole('heading', { name: 'Your numbers' })).toBeVisible();
-    await page.getByRole('button', { name: kind === 'hr' ? 'A heart-rate strap or a watch that reads heart rate' : 'A power meter or smart trainer' }).click();
+    await page.getByRole('button', { name: kind === 'hr' ? 'A heart-rate sensor or a watch that reads heart rate' : 'A power meter or smart trainer' }).click();
     // What Intervals.icu doesn't hold, the rider doesn't know.
     for (const box of await page.locator('.ob-number').all()) {
       const input = box.locator('input');

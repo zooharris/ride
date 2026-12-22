@@ -495,7 +495,7 @@ ${f.context.map((l) => '- ' + l).join('\n')}
 const COMMON = new Set(['and', 'all', 'also', 'any', 'are', 'but', 'can', 'did', 'for', 'had', 'has', 'her', 'his', 'how', 'may', 'more', 'most', 'not', 'now', 'one', 'our', 'out', 'over', 'she', 'still', 'the', 'then', 'this', 'too', 'two', 'way', 'well', 'what', 'when', 'will', 'with', 'yes', 'you', 'your']);
 
 const JARGON: Array<[RegExp, string]> = [
-  [/\bCTL\b/g, 'fitness'], [/\bATL\b/g, 'fatigue'], [/\bTSB\b/g, 'form'], [/\bEF\b/g, 'efficiency'],
+  [/\bCTL\b/g, 'fitness'], [/\bATL\b/g, 'fatigue'], [/\bTSB\b/g, 'form'], [/\bEF\b/g, 'watts per heartbeat'],
   [/\bVT1\b/g, 'first breathing threshold'], [/\bVT2\b/g, 'second breathing threshold'],
   [/\b(?:restinghr|wkg|morning|consistency|durability|records|breathing|totals|aerobic|wellness|zones|power|load|tests|body|key|fitness|weight)[-_ ]?card\b/gi, 'card'],
 ];

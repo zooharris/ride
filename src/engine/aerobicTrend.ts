@@ -22,7 +22,7 @@ export function aerobicTrend(records: SteadyRecord[], lthrNow: number, today: st
   const from = addDays(today, -TREND_WEEKS * 7);
   const byWeek = new Map<string, number[]>();
   for (const r of records) {
-    if (!r.steadyAtHr || r.date < from || r.date > today) continue;
+    if (!r.steadyAtHr || !Number.isFinite(r.steadyAtHr.watts) || r.date < from || r.date > today) continue;
     const scale = r.lthrAtBuild && lthrNow > 0 ? lthrNow / r.lthrAtBuild : 1;
     const ws = monday(r.date);
     byWeek.set(ws, [...(byWeek.get(ws) ?? []), r.steadyAtHr.watts * scale]);

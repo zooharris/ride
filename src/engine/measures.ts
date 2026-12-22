@@ -276,7 +276,7 @@ export function rollingNormal(values: Values, id: string): Map<string, [number, 
 /** A measure's values in a range, in date order. */
 export function inRange(values: Values, from: string, to: string): Array<[string, number]> {
   const out: Array<[string, number]> = [];
-  for (const [k, v] of values) if (k >= from && k <= to) out.push([k, v]);
+  for (const [k, v] of values) if (k >= from && k <= to && Number.isFinite(v)) out.push([k, v]);
   return out.sort((a, b) => a[0].localeCompare(b[0]));
 }
 

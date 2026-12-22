@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { hrAtPower, steadyAtHr } from './hrPower';
+import { inRange } from './measures';
 import { judgeSession, offVerdict } from './sessionVerdict';
 import { aerobicTrend } from './aerobicTrend';
 import { gatherEvidence, type CurveInput } from './thresholdEvidence';
@@ -30,6 +31,13 @@ describe('B1: heart rate kept alongside power', () => {
     expect(steadyAtHr(r.time, r.watts, r.hr, 160)).toEqual({ watts: 150, seconds: 900 });
     const short = rec([600, 100, 100], [840, 150, 120]);
     expect(steadyAtHr(short.time, short.watts, short.hr, 160)).toBeUndefined();
+  });
+  it('a second with no power reading is left out, and never leaves the ride, the trend or a chart without a number', () => {
+    const r = rec([600, 100, 100], [1000, 150, 120]); r.watts[1200] = NaN;
+    expect(steadyAtHr(r.time, r.watts, r.hr, 160)).toMatchObject({ watts: 150 });
+    const weeks = aerobicTrend([...[1, 2, 3].flatMap((k) => [0, 1, 2].map((d) => ({ date: addDays(TODAY, -k * 7 + d - 4), steadyAtHr: { watts: d === 2 ? NaN : 150, seconds: 1200 }, lthrAtBuild: 160 })))], 160, TODAY).weeks;
+    expect(weeks.map((w) => w.watts)).toEqual([150, 150, 150]);
+    expect(inRange(new Map([['2026-10-01', 150], ['2026-10-02', NaN]]), '2026-09-01', '2026-11-01')).toEqual([['2026-10-01', 150]]);
   });
   it('a record keeps the thresholds it was read with; a ride with no planned session is not judged', () => {
     const r = rec([1800, 150, 120]);

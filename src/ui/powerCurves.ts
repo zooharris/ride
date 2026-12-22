@@ -105,9 +105,20 @@ async function run(rides: Ride[], ctx0?: CurveContext): Promise<void> {
   // Pages that show records read again once these are in.
   if (wrote) emit({ done: last?.done ?? 0, total: last?.total ?? 0 });
   };
+  // Rides read before 22 Dec 2026 whose power at a steady heart rate came out as no number, for one second without a power
+  // reading: that figure alone is read again, with the threshold it was read with, from a recording already here.
+  const mendSteady = async (): Promise<void> => {
+    for (const c of await db.powerCurves.toArray()) {
+      if (!c.steadyAtHr || Number.isFinite(c.steadyAtHr.watts)) continue;
+      const s = (await cachedRecording(c.id).catch(() => undefined)) ?? (await recordingOf(c.id).catch(() => undefined));
+      const steady = s && steadyAtHr(s.time, s.watts, s.heartrate, c.lthrAtBuild ?? 0);
+      await db.powerCurves.update(c.id, { steadyAtHr: steady });
+      await new Promise((res) => setTimeout(res, 0));
+    }
+  };
   const todo = [...missing, ...stale];
   const rebuilding = stale.length > 0;
-  if (!todo.length) { emit({ done: 0, total: 0 }); await noPower(); return; }
+  if (!todo.length) { emit({ done: 0, total: 0 }); await noPower(); await mendSteady(); return; }
   const c = await credentials();
   let done = 0;
   emit({ done, total: todo.length, rebuilding });
@@ -157,6 +168,7 @@ async function run(rides: Ride[], ctx0?: CurveContext): Promise<void> {
   }
   if (breathSeen && ctx) await relearnBreathNormal(ctx.profile.ftp);
   await noPower();
+  await mendSteady();
 }
 
 /** The rider's normal breathing, learned again from every ride's record (2A). */

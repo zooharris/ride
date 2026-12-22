@@ -20,6 +20,17 @@ describe('Step 2b: the per-ride cache is re-read once for heart rate', () => {
     expect((await db.powerCurves.get('old'))).toMatchObject({ v: 2, steadyAtHr: { seconds: 1200 }, hr30: 120, hv: 1 });
     expect((await db.powerCurves.get('new'))!.w).toEqual([2]);   // untouched
   });
+  it('a kept figure that came out as no number is read again alone, with the threshold it was read with', async () => {
+    const { buildPowerCurves, BREATH_VERSION } = await import('../ui/powerCurves');
+    const time = Array.from({ length: 1800 }, (_, i) => i);
+    await db.streams.put({ id: 'nan', time, watts: time.map((t) => (t === 900 ? NaN : 150)), heartrate: time.map(() => 120) });
+    await db.powerCurves.put({ id: 'nan', date: '2026-10-22', w: [3], v: 2, bv: BREATH_VERSION, hv: 1, dv: 8, late: { v: LATE_VERSION, at: 0 }, lthrAtBuild: 160, steadyAtHr: { watts: NaN, seconds: 1200 } });
+    const ride = { id: 'nan', date: '2026-10-22', startTime: '', name: 'r', type: 'Ride', sport: 'ride', seconds: 1800, averagePower: 150 } as Ride;
+    await new Promise((r) => setTimeout(r, 50));
+    buildPowerCurves([ride], () => {}, { profile: DEFAULT_PROFILE, sessionOf: () => undefined });
+    await expect.poll(async () => (await db.powerCurves.get('nan'))!.steadyAtHr!.watts, { timeout: 5000 }).toBe(150);
+    expect((await db.powerCurves.get('nan'))!.w).toEqual([3]);
+  });
 });
 
 describe('2A: a Garmin ride with breathing is learned from in the background pass', () => {

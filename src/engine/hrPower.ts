@@ -47,7 +47,7 @@ export function steadyAtHr(time: number[], watts: number[] | undefined, hr: numb
   let sec = 0, work = 0;
   each(time, n, (i, dt) => {
     const w = watts[i], h = hr[i];
-    if (!(h > 0) || w == null || w < 0) return;
+    if (!(h > 0) || !(w >= 0)) return;   // a second with no power reading is no number at all, and would leave none for the ride
     const f = h / lthr;
     if (f < STEADY_BAND[0] || f >= STEADY_BAND[1]) return;
     sec += dt; work += w * dt;

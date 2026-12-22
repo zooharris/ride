@@ -1,4 +1,4 @@
-import { hasWeighted, rideLoad, rideUncounted } from '../../engine/metrics';
+import { hasWeighted, rideLoad, rideUncounted, family } from '../../engine/metrics';
 import { arrivedEmpty } from '../../engine/emptyArrivals';
 import { How } from '../lab/Scope';
 import { nominees, workoutLinks } from '../../engine/compareRides';
@@ -110,8 +110,8 @@ function RideList({ data, mph }: { data: AppData; mph: (ms?: number) => string }
       {view === 'month' && (
         <MonthGrid month={month} onPrev={() => setMonth(shiftMonth(month, -1))} onNext={() => setMonth(shiftMonth(month, 1))} onToday={() => setMonth(monthOf(today()))}
           cellClass={() => ''}
-          weekNote={(ws) => { const rs = list.filter((r) => r.date >= ws && r.date <= addDays(ws, 6)); const tss = Math.round(rs.reduce((a, r) => a + (rideLoad(r) ?? 0), 0)); return tss ? <><b class="num">{tss}</b><span class="faint">TSS</span><span class="faint">{hoursLabel(rs.reduce((a, r) => a + r.seconds, 0) / 60)}</span></> : null; }}
-          render={(d) => list.filter((r) => r.date === d).map((r) => <MonthDone key={r.id} r={r} data={data} title={`${r.name} · ${rideLoad(r) ?? '–'} TSS`} />)} />
+          weekNote={(ws) => { const rs = list.filter((r) => r.date >= ws && r.date <= addDays(ws, 6)); const tss = Math.round(rs.reduce((a, r) => a + (rideLoad(r) ?? 0), 0)); return tss ? <><b class="num">{tss}</b><span class="faint">load</span><span class="faint">{hoursLabel(rs.reduce((a, r) => a + r.seconds, 0) / 60)}</span></> : null; }}
+          render={(d) => list.filter((r) => r.date === d).map((r) => <MonthDone key={r.id} r={r} data={data} title={`${r.name} · ${rideLoad(r) ?? '–'} load`} />)} />
       )}
       {view === 'list' && <div class="actlist">
         {groupByWeek(list).map(({ start, rides }) => {
@@ -124,7 +124,7 @@ function RideList({ data, mph }: { data: AppData; mph: (ms?: number) => string }
                 <div class="wb-stats small muted">
                   <span>{rides.length} {rides.length === 1 ? 'activity' : 'activities'}</span>
                   <span><b class="num">{hoursLabel(secs / 60)}</b></span>
-                  <span><b class="num">{Math.round(tss)}</b> TSS</span>
+                  <span><b class="num">{Math.round(tss)}</b> load</span>
                   <KindStack week={doneOnly(rides)} width={110} />
                 </div>
               </div>
@@ -143,7 +143,7 @@ function RideList({ data, mph }: { data: AppData; mph: (ms?: number) => string }
                       </div>
                       {zones && zones.some((z) => z > 0) && <ZoneStrip seconds={zones} power={!!r.powerZoneSeconds?.length} />}
                       <div class="act-load">
-                        <div class="num" style="font-size:18px;line-height:22px" title={loadTitle(r)}>{r.notTraining ? 'not training' : <>{r.tssBasis === 'estimate' ? '≈ ' : ''}{rideLoad(r) ?? '–'}<span class="faint small" style="font-weight:400"> TSS</span></>}</div>
+                        <div class="num" style="font-size:18px;line-height:22px" title={loadTitle(r)}>{r.notTraining ? 'not training' : <>{r.tssBasis === 'estimate' ? '≈ ' : ''}{rideLoad(r) ?? '–'}<span class="faint small" style="font-weight:400"> load</span></>}</div>
                         {c && <div class="small" style="color:var(--ink-2)"><span class="sw-dot" style={`background:${verdictColor(c.verdict)}`} /> {w?.test ? 'Done' : verdictLabel(c.verdict)}</div>}
                         {!c && p?.status === 'completed' && <div style="margin-top:3px"><StatusPill status="done" /></div>}
                       </div>
@@ -391,7 +391,7 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
         <div class="panel hub" style="margin-top:14px;border-color:var(--good)">
           <b style="color:var(--good)">Done</b> <span class="muted">against {planLink}</span>
           {p.plannedFor && <p class="faint small" style="margin-top:2px">planned for {shortDay(p.plannedFor)}</p>}
-          <p class="muted small" style="margin-top:4px">{doneAgainst(r.seconds, plannedSecs, handLogged ? 'logged' : 'recorded')}{rideLoad(r) != null ? `, training load ${rideLoad(r)} TSS` : ''}{w.estimatedTss != null ? ` (about ${w.estimatedTss} planned)` : ''}{r.averageHr ? `, average heart rate ${Math.round(r.averageHr)} bpm` : ''}.</p>
+          <p class="muted small" style="margin-top:4px">{doneAgainst(r.seconds, plannedSecs, handLogged ? 'logged' : 'recorded')}{rideLoad(r) != null ? `, load ${rideLoad(r)}` : ''}{w.estimatedTss != null ? ` (about ${w.estimatedTss} planned)` : ''}{r.averageHr ? `, average heart rate ${Math.round(r.averageHr)} bpm` : ''}.</p>
           {shortRec && !handLogged && <p class="small" style="margin-top:6px;color:var(--warn)">This recording is much shorter than the session ({lengths(r.seconds, plannedSecs).join(' of ')}). If it was something else, say so under Correct this activity, below.</p>}
           {hubActions}
         </div>
@@ -560,7 +560,7 @@ function StrapDetails({ activityId }: { activityId: string }) {
   return (
     <section class="section">
       <details class="planned-fold">
-        <summary><h2 style="display:inline">Breathing strap details</h2> <span class="faint small">on this device</span></summary>
+        <summary><h2 style="display:inline">Breathing sensor details</h2> <span class="faint small">on this device</span></summary>
         <div class="panel" style="margin-top:10px">
           <pre class="strap-log">{text}</pre>
           <button class="btn sm" style="margin-top:8px" onClick={copy}>Copy</button>
@@ -611,12 +611,12 @@ function loadTitle(r: Ride): string {
   if (r.notTraining === 'trivial') return 'Not training: under five minutes. Counts 0.';
   if (rideUncounted(r) != null) return `Left out of training load at your request (it would be ${rideUncounted(r)}).`;
   switch (r.tssBasis) {
-    case 'power': return 'Training load from power.';
-    case 'heart-rate': return 'Training load from heart rate (no power recorded).';
-    case 'intervals': return 'Training load as Intervals.icu scored it.';
-    case 'effort': return 'Training load from your effort rating.';
-    case 'estimate': return 'Estimated from the time alone: no power and no heart rate were recorded.';
-    default: return 'Training load (TSS).';
+    case 'power': return 'Load from power.';
+    case 'heart-rate': return 'Load from heart rate (no power recorded).';
+    case 'intervals': return 'Load as Intervals.icu scored it.';
+    case 'effort': return 'Load from your effort rating.';
+    case 'estimate': return 'Worked out from the time alone: no power and no heart rate were recorded.';
+    default: return 'Training load.';
   }
 }
 
@@ -724,7 +724,7 @@ function AboutActivity({ data, streamsReady, ride: r, replaced, breathSensor }: 
       <h2>About this activity</h2>
       <div class="panel stack" style="gap:16px;margin-top:8px">
         {shows.length > 0 && <div class="small stack" style="gap:6px"><span class="faint">What the recording shows</span>{shows.map((t) => <span key={t}>{t}</span>)}</div>}
-        {breathSensor && <div class="small"><span class="faint">Breathing strap:</span> {breathSensor}</div>}
+        {breathSensor && <div class="small"><span class="faint">Breathing sensor:</span> {breathSensor === 'Breathing strap' ? 'Breathing sensor' : breathSensor}</div>}
         {replaced && (
           <div class="row wrap" style="gap:8px 12px;align-items:center">
             <span class="small" style="flex:1;min-width:220px">Your device and Antogo's ride player both recorded this ride. This one, your device's, was kept, since it's the one in your device's own app, and Antogo's copy was removed so the ride counts once.{!keepable && undoWindowOpen(replaced) ? " To keep Antogo's instead, open this recording on the computer you rode on." : ''}</span>
@@ -737,10 +737,11 @@ function AboutActivity({ data, streamsReady, ride: r, replaced, breathSensor }: 
 }
 
 /** The headline numbers across the top of an activity, before the detail: the few a rider looks for first. The full list stays under Numbers. */
-const HEADLINE = ['Moving time', 'Time', 'Distance', 'Training load (TSS)', 'Normalized power', 'Average heart rate', 'Total climbing', 'Average pace'];
-const SHORT: Record<string, string> = { 'Moving time': 'moving time', Time: 'time', Distance: 'distance', 'Training load (TSS)': 'training load (TSS)', 'Normalized power': 'normalized power', 'Average heart rate': 'average heart rate', 'Total climbing': 'climbing', 'Average pace': 'average pace' };
+/** Load, then power, in the family that leads. */
+const headline = () => ['Moving time', 'Time', 'Distance', ...(family() === 'effective' ? ['Effective Load', 'Load', 'Effective Power'] : ['Training load', 'Weighted power']), 'Average heart rate', 'Total climbing', 'Average pace'];
+const SHORT: Record<string, string> = { 'Moving time': 'moving time', Time: 'time', Distance: 'distance', 'Effective Load': 'load', Load: 'load', 'Training load': 'load', 'Effective Power': 'effective power', 'Weighted power': 'weighted power', 'Average heart rate': 'average heart rate', 'Total climbing': 'climbing', 'Average pace': 'average pace' };
 function SummaryStrip({ items }: { items: Array<[string, string | number | undefined, string?]> }) {
-  const shown = HEADLINE.map((k) => items.find(([n, v]) => n === k && v !== undefined && v !== '')).filter((x): x is [string, string | number, string?] => !!x).slice(0, 5);
+  const shown = headline().map((k) => items.find(([n, v]) => n === k && v !== undefined && v !== '')).filter((x): x is [string, string | number, string?] => !!x).slice(0, 5);
   if (shown.length < 2) return null;
   return (
     <div class="sum-strip">

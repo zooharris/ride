@@ -1,4 +1,4 @@
-import { family, fixedNumbers, type MetricFamily } from './metrics';
+import { family, fixedNumbers, plannedScoring, type MetricFamily, type PlannedScoring } from './metrics';
 import type { Assessment } from './assessment';
 import { hm } from './assessment';
 import { demand, hoursText, type Demand, type Goal } from './goals';
@@ -152,6 +152,8 @@ export interface Plan {
   qualityScores: QualityScores;
   /** The family of metrics its budgets, projection and required fitness are in (Build 1, Stage 1). Absent: conventional. */
   family?: MetricFamily;
+  /** How its rides were scored (Stage 2). Absent: by their steps. */
+  scoring?: PlannedScoring;
 }
 
 const DAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -304,7 +306,7 @@ export function generatePlan(req: PlanRequest): Plan {
     const fixedSessions = refit ? (req.pastSessions ?? []).filter((x) => x.date >= weekStart && x.date < req.notBefore! && !gone(x.date)) : [];
     const keep = new Set((req.onCalendar ?? []).filter((x) => x.date >= weekStart && x.date < addDays(weekStart, 7)).map((x) => x.id));
     const shop = shopWeek(need, slots, { ...ctxBase, testBasis: findTest?.basis, recent: recentFor(weekStart), heldFamilies: held?.length ? held : undefined, onCalendar: keep.size ? keep : undefined }, refit ? { before: req.notBefore!, sessions: fixedSessions } : undefined);
-    const shopped = keepDays(shop.sessions, req.onCalendar);
+    const shopped = keepDays(keepEasy(shop.sessions, req.onCalendar, library.rides, slots, need.budgetTss, fixedSessions.reduce((t, x) => t + x.tss, 0)), req.onCalendar);
     let sessions = refit ? [...fixedSessions, ...shopped] : shopped;
     if (sessions.some((x) => x.type === 'test' || x.workout.family === 'test')) testPending = false;
     if (need.test && sessions.some((x) => x.type === 'test') && !saidTest) {
@@ -352,7 +354,7 @@ export function generatePlan(req: PlanRequest): Plan {
   let verdict: Plan['verdict'] = 'no-target';
   if (d.requiredCtl > 0) verdict = projectedCtl >= d.requiredCtl ? 'on-track' : projectedCtl >= d.requiredCtl * 0.9 ? 'close' : 'short';
   const advice = buildAdvice(verdict, d, projectedCtl, longestPlanned, formOnDay, goal, n, capTss, weeks);
-  return { weeks, demand: d, projection, goalDate, requiredCtl: d.requiredCtl, projectedCtl, formOnDay, longestPlanned, verdict, advice, decisions, qualityScores, family: family() };
+  return { weeks, demand: d, projection, goalDate, requiredCtl: d.requiredCtl, projectedCtl, formOnDay, longestPlanned, verdict, advice, decisions, qualityScores, family: family(), scoring: plannedScoring() };
 }
 
 /** The Library the plan shops from, for the rider's basis and equipment, with their own workouts alongside. */
@@ -368,6 +370,27 @@ export function shopLibrary(basis: Basis, equipment: Equipment[], own: Workout[]
     walks: ready.filter((w) => w.kind === 'walk'),
     runs: ready.filter((w) => w.kind === 'run'),
   };
+}
+
+/**
+ * A week's easy rides stay as the calendar has them when they serve the week's budget as well as the ones just chosen
+ * (22 Dec 2026): within the 5% the fitting aims for, or no further from it. Fitting goes one swap at a time from where it
+ * starts, and a re-check starts from the calendar's rides, so it can end on another set that is no better.
+ */
+function keepEasy(sessions: PlannedSession[], onCalendar: Array<{ date: string; id: string }> | undefined, rides: Workout[], slots: Slot[], budget: number, already: number): PlannedSession[] {
+  if (!onCalendar?.length || !(budget > 0)) return sessions;
+  const kept = new Map<PlannedSession, PlannedSession>();
+  for (const x of sessions) {
+    if (x.kind !== 'ride' || (x.type !== 'endurance' && x.type !== 'recovery')) continue;
+    const here = onCalendar.filter((c) => c.date === x.date).map((c) => rides.find((w) => w.id === c.id)).filter((w): w is Workout => !!w && (w.family === 'endurance' || w.family === 'recovery'));
+    const slot = slots.find((s) => s.date === x.date);
+    if (here.length !== 1 || !slot || (x.type === 'recovery' && here[0].family !== 'recovery') || (slot.outdoor && here[0].setting === 'indoor')) return sessions;
+    const c = contribution(here[0]), others = sessions.filter((y) => y !== x && y.date === x.date && y.kind !== 'mobility').reduce((t, y) => t + y.seconds / 60, 0);
+    if (c.minutes > slot.minutes - others + 2) return sessions;
+    kept.set(x, { ...x, workout: here[0], seconds: Math.round(c.minutes * 60), tss: Math.round(c.tss), type: here[0].family === 'recovery' ? 'recovery' : 'endurance' });
+  }
+  const next = sessions.map((x) => kept.get(x) ?? x), off = (xs: PlannedSession[]) => Math.abs(already + xs.reduce((t, x) => t + x.tss, 0) - budget);
+  return off(next) <= Math.max(budget * 0.05, off(sessions)) ? next : sessions;
 }
 
 /**

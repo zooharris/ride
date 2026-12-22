@@ -3,7 +3,7 @@ import { canGoBack } from '../router';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { ARTICLES, articleFor, TOPICS, type Article } from '../help/articles';
-import { REFERENCE } from '../help/reference';
+import { reference } from '../help/reference';
 import { matches, Query, textOf } from '../help/search';
 import { shotVersion } from '../help/Shot';
 import { APP_SHORT_NAME, COPYRIGHT, TAGLINE } from '../../appName';
@@ -24,7 +24,7 @@ import { PageHead } from '../PageHead';
 const ICON: Record<string, (p: any) => preact.JSX.Element> = { start: Icon.star, plan: Icon.plan, ride: Icon.ride, after: Icon.progress, devices: Icon.sync, fix: Icon.help };
 const TOOLS = ['check', 'new', 'contact'];
 const inTopics = ARTICLES.filter((a) => a.topic !== 'tools');
-const detailOf = (a: Article) => (a.detail ? REFERENCE.find((r) => r.id === a.detail) : undefined);
+const detailOf = (a: Article) => (a.detail ? reference().find((r) => r.id === a.detail) : undefined);
 
 function Thumb({ a }: { a: Article }) {
   if (!a.thumb) return <span class="h-card-noimg" aria-hidden="true" />;

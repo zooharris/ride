@@ -170,7 +170,7 @@ describe('a plan under way', () => {
       if (h) await db.rides.put(past(`h${date}`, date, Math.round(h * 55), h * 3600));
     }
     const data = await loadAppData();
-    await applyPlan(data, await buildPlan(data, goal, av, true), goal, av, true);
+    await applyPlan(data, await buildPlan(data, goal, av, true, undefined, undefined, undefined, undefined, undefined, false, { family: 'conventional', scoring: 'steps' }), goal, av, true);
     // As a version from before would have saved it: nothing said about metrics.
     for (const p of await db.plans.toArray()) { const { metrics: _m, ...rest } = p; await db.plans.put(rest as ActivePlan); }
   }
@@ -235,10 +235,10 @@ describe('a plan under way', () => {
     await db.plans.clear(); await db.planned.clear();
     await setSetting(READY_KEY, true); await refreshMetrics();
     const data = await loadAppData(), plan = await buildPlan(data, goal, av, true);
-    expect(plan.family).toBe('effective');
+    expect(plan.family).toBe('effective'); expect(plan.scoring).toBe('simulated');
     await applyPlan(data, plan, goal, av, true);
     const [p] = await getPlans();
-    expect(p.metrics!.family).toBe('effective'); expect(planIn(p)).toBe(p);
+    expect(p.metrics!.family).toBe('effective'); expect(p.metrics!.scoring).toBe('simulated'); expect(planIn(p)).toBe(p);
     expect(planIn(p, 'conventional').requiredCtl).toBe(Math.round(p.requiredCtl / p.metrics!.ratio!));
     // Checked again under the conventional setting, it stays on its own scale: nothing moves.
     await chooseMetrics('conventional');

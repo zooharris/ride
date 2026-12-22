@@ -382,7 +382,7 @@ function watchBreath(a: ActiveRide, now: number) {
       r.breathRetryAt = Date.now() + WAKE_RETRY_MS;
       if (!r.breathQuiet) {
         r.breathQuiet = true;
-        toast({ ok: false, text: 'The breathing strap has stopped sending breaths and Antogo could not wake it. Take it off for a minute and put it back on. The ride keeps recording.' });
+        toast({ ok: false, text: 'The breathing sensor has stopped sending breaths and Antogo could not wake it. Take it off for a minute and put it back on. The ride keeps recording.' });
       }
     }
     emit();

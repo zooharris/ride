@@ -1,3 +1,4 @@
+import { EFFECTIVE_FIELDS } from '../export/ownFields';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { breathTimestamp, packetLine, parseBreathPacket } from './ble/breath';
 import { BREATH_STALE_MS, breathQuiet, pickSources, type SensorSnapshot } from './sources';
@@ -141,7 +142,7 @@ describe('1D: breathing in the ride file, and read back', () => {
     const r = rec(120, 10);
     const file = encodeFit(r, totals(r.samples, r.ftp, r.lthr, undefined, r.basis));
     const fb = readFitBreathing(file);
-    expect(fb.fields).toEqual(TYME_FIELDS.map((f) => f.name));
+    expect(fb.fields).toEqual([...TYME_FIELDS, ...EFFECTIVE_FIELDS].map((f) => f.name));   // Antogo's metrics are added too (Stage 2)
     expect(fb.records).toHaveLength(110);
     expect(fb.records[0].ve).toBeCloseTo(31, 3);
     expect(fb.records[0]).toMatchObject({ br: 20, ie: expect.closeTo(0.8, 3) });
@@ -156,10 +157,10 @@ describe('1D: breathing in the ride file, and read back', () => {
     expect(Number.isNaN(s.ve[5])).toBe(true);
     expect(s.ve[10]).toBeCloseTo(31, 2);
   });
-  it('a ride without breathing has no developer fields', () => {
+  it('a ride without breathing has no breathing fields', () => {
     const r = { ...rec(60, 999), breathing: undefined };
     const file = encodeFit(r, totals(r.samples, r.ftp, r.lthr, undefined, r.basis));
-    expect(readFitBreathing(file)).toMatchObject({ records: [], fields: [] });
+    expect(readFitBreathing(file)).toMatchObject({ records: [], fields: EFFECTIVE_FIELDS.map((f) => f.name) });
   });
 });
 

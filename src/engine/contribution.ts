@@ -1,4 +1,5 @@
 import type { Equipment, StrengthFocus, StrengthQuality, Workout, WorkoutBlock, WorkoutStep } from './types';
+import { family, plannedScoring } from './metrics';
 import { workoutStats } from './workout';
 import { EXERCISES, type Pattern } from '../library/strength';
 import { MOBILITY, type Target } from '../library/mobility';
@@ -84,9 +85,9 @@ export interface Contribution {
 
 const cache = new Map<string, Contribution>();
 
-/** Memoised by id for Library workouts (their content never changes in a session); anything else is computed each time. */
+/** Memoised by id, family and way of scoring for Library workouts (their content never changes in a session); anything else is computed each time. */
 export function contribution(w: Workout): Contribution {
-  const key = w.source === 'library' ? `${w.id}|${w.strength?.dose ?? ''}` : '';
+  const key = w.source === 'library' ? `${family()}|${plannedScoring()}|${w.id}|${w.strength?.dose ?? ''}` : '';
   if (key && cache.has(key)) return cache.get(key)!;
   const c = compute(w);
   if (key) cache.set(key, c);

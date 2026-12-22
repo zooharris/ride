@@ -1,4 +1,5 @@
-import { rideLoad, rideWatts, loadsOf } from '../../engine/metrics';
+import { RowLines } from '../RowLines';
+import { rideLoad, rideWatts, loadsOf, midSentence, NAMES, intensityFamily, rideWattsWord } from '../../engine/metrics';
 import { forCoach } from '../../coach/gate';
 import { useCoachShares } from '../useCoachShares';
 import { StepNotice } from '../StepNotice';
@@ -290,7 +291,7 @@ export function Today({ data }: { data: AppData }) {
           </div>
           <h2 style="font-size:28px;line-height:32px;font-weight:700;letter-spacing:-0.02em;margin:12px 0 2px">{workout.name}</h2>
           {workout.subtitle && <div style="color:var(--ink-2);font-size:15px">{workout.subtitle}</div>}
-          {!doneRide && <p class="muted small">{durationWords(stats.seconds)} · {stats.tss} TSS · intensity {stats.intensityFactor.toFixed(2)}</p>}
+          {!doneRide && <p class="muted small">{durationWords(stats.seconds)} · {stats.tss} load · intensity {stats.intensityFactor.toFixed(2)}</p>}
           {doneRide ? <DoneHero ride={doneRide} profile={profile} fallback={<WorkoutProfile blocks={workout.blocks} height={96} />} />
             : <div style="margin:14px 0 12px"><WorkoutProfile blocks={workout.blocks} height={96} hero targets={{ profile, basis: plan.basis, breath: workout.bases.includes('hr'), touch: true }} /></div>}
           {plan.reason && <p style="font-size:14px;margin:0 0 4px">{plan.reason}</p>}
@@ -318,7 +319,7 @@ export function Today({ data }: { data: AppData }) {
             {extras.map((r) => (
               <a class="cal-item completed" key={r.id} href={`#/rides/${r.id}`}>
                 <ActivityPicture ride={r} profile={profile} height={52} width={88} />
-                <div class="t"><b>{r.name}</b><span>{clock(r.seconds)} · {rideLoad(r) ?? '–'} TSS{rideWatts(r) ? ` · ${rideWatts(r)} W normalized` : r.averageHr ? ` · ${r.averageHr} bpm` : ''} · unscheduled · tap for the recording</span></div>
+                <div class="t"><b>{r.name}</b><RowLines groups={[`${clock(r.seconds)} · ${rideLoad(r) ?? '–'} load${rideWatts(r) ? ` · ${rideWatts(r)} W ${rideWattsWord(r)}` : r.averageHr ? ` · ${r.averageHr} bpm` : ''}`, 'unscheduled · tap for the recording']} /></div>
                 <StatusPill status="done" />
               </a>
             ))}
@@ -326,7 +327,7 @@ export function Today({ data }: { data: AppData }) {
               <div class={`cal-item ${p.status}`} key={p.id}>
               <a class="row" style="flex:1;min-width:0;text-decoration:none" href={sessionHref(p, w!.id, 'today', date, data.rides)}>
                 {(() => { const r = p.status === 'completed' && p.activityId ? data.rides.find((x) => x.id === p.activityId) : undefined; return r ? <ActivityPicture ride={r} w={w} profile={profile} height={52} width={88} /> : <PlanPicture w={w!} />; })()}
-                <div class="t"><b>{w!.name}</b>{rs ? <span>{clock(rs.seconds)} · {rs.tss} TSS · {w!.subtitle ?? FAMILY_LABEL[w!.family]}{p.status === 'completed' ? ' · done' : ''}{rideCount > 1 ? ` · Ride ${rideNo(p)} of ${rideCount}` : ''}</span> : <span>{KIND_LABEL[w!.kind]}{w!.minutes ? ` · ${w!.minutes} min` : ''}{w!.kind === 'run' ? ` · ${runBandText(w!, profile)}` : ''}{p.status === 'completed' ? (p.activityId && data.rides.some((r) => r.id === p.activityId) ? ' · tap for the recording' : ' · logged by hand') : ' · tap to see it or log it'}</span>}</div>
+                <div class="t"><b>{w!.name}</b>{rs ? <span>{clock(rs.seconds)} · {rs.tss} load · {w!.subtitle ?? FAMILY_LABEL[w!.family]}{p.status === 'completed' ? ' · done' : ''}{rideCount > 1 ? ` · Ride ${rideNo(p)} of ${rideCount}` : ''}</span> : <span>{KIND_LABEL[w!.kind]}{w!.minutes ? ` · ${w!.minutes} min` : ''}{w!.kind === 'run' ? ` · ${runBandText(w!, profile)}` : ''}{p.status === 'completed' ? (p.activityId && data.rides.some((r) => r.id === p.activityId) ? ' · tap for the recording' : ' · logged by hand') : ' · tap to see it or log it'}</span>}</div>
                 <StatusPill status={statusOf(p.status)} />
                 {p.reason && p.status !== 'completed' && <span class="small muted cal-why">{p.reason}</span>}
                 {(w!.kind === 'strength' || w!.kind === 'mobility') && w!.exercises && <PictureStrip exercises={w!.exercises} max={5} under />}
@@ -395,7 +396,7 @@ function NextUp({ data, date }: { data: AppData; date: string }) {
         {items.map(({ p, w }) => (
           <a class={`cal-item ${p.status}`} key={p.id} href={sessionHref(p, w!.id, 'today', nextDate, data.rides)}>
             <PlanPicture w={w!} />
-            <div class="t"><b>{w!.name}</b><span>{w!.kind === 'ride' ? `${clock(workoutStats(w!.blocks).seconds)} · ${workoutStats(w!.blocks).tss} TSS` : `${KIND_LABEL[w!.kind]}${w!.minutes ? ` · ${w!.minutes} min` : ''}`}{p.note ? ` · ${p.note}` : ''}{p.userEdited ? ' · changed by you' : ''}</span></div>
+            <div class="t"><b>{w!.name}</b><span>{w!.kind === 'ride' ? `${clock(workoutStats(w!.blocks).seconds)} · ${workoutStats(w!.blocks).tss} load` : `${KIND_LABEL[w!.kind]}${w!.minutes ? ` · ${w!.minutes} min` : ''}`}{p.note ? ` · ${p.note}` : ''}{p.userEdited ? ' · changed by you' : ''}</span></div>
             <StatusPill status={statusOf(p.status)} />
           </a>
         ))}
@@ -583,9 +584,9 @@ function DoneHero({ ride, profile, fallback }: { ride: Ride; profile: Profile; f
   const numbers: Array<[string, string]> = [
     ['time', clock(ride.seconds)],
     ride.distanceM ? ['distance', distance(ride.distanceM, profile)] : ride.averageHr ? ['average heart rate', `${ride.averageHr} bpm`] : ['', ''],
-    ['training load', rideLoad(ride) != null ? `${rideLoad(ride)} TSS` : '–'],
+    ['load', rideLoad(ride) != null ? `${rideLoad(ride)}` : '–'],
   ];
-  if (rideWatts(ride)) numbers.splice(2, 0, ['normalized power', `${rideWatts(ride)} W`]);
+  if (rideWatts(ride)) numbers.splice(2, 0, [midSentence(NAMES[intensityFamily(ride)].power), `${rideWatts(ride)} W`]);
   const pic = t?.route ? <RouteThumb thumb={t as typeof t & { route: Array<[number, number]> }} height={150} /> : t?.profile ? <div class="act-pic eff" style="height:96px"><EffortThumb thumb={t.profile} profile={profile} height={90} /></div> : t === undefined ? <div class="skeleton" style="height:150px;border-radius:8px" /> : fallback;
   return (
     <div class="done-hero">

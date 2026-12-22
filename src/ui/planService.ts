@@ -24,7 +24,7 @@ import { deleteEvent, sendWorkout, type HrProfile, type IntervalsCredentials } f
 import { autoBackup } from '../data/backup';
 import { credentials } from '../sync/syncService';
 import { fitnessFromRides, fitnessOn, fmtDate, plannedOn, weekStart } from './derived';
-import { plannedLoad, FAMILIES, family, inFamily, USUAL_RATIO, type MetricFamily } from '../engine/metrics';
+import { plannedLoad, FAMILIES, family, onScale, scaleNow, USUAL_RATIO, type MetricFamily, type PlannedScoring, type PlanScale } from '../engine/metrics';
 import { effectiveReady, ratioFrom } from '../data/metrics';
 import type { AppData } from './store';
 import { alreadyOnDay, findWorkout, getCurrentEquipment, loadAppData, notify, readyMade } from './store';
@@ -68,12 +68,19 @@ export interface ActivePlan {
   findings?: PlanFindings;
 }
 
-export interface PlanMetrics { family: MetricFamily; ratio?: number }
+/** `scoring`: how the plan's rides were scored when it was built (Stage 2). Absent: by their steps, as every plan before was; it is checked again that way, so the new scoring moves none of its sessions. */
+export interface PlanMetrics { family: MetricFamily; ratio?: number; scoring?: 'simulated' }
 /** The family a plan's figures are in. Undefined for one this version does not know: such a plan is shown, never re-checked. */
 export function planFamily(p: Pick<ActivePlan, 'metrics'>): MetricFamily | undefined {
   if (!p.metrics) return 'conventional';
+  if (p.metrics.scoring && p.metrics.scoring !== 'simulated') return undefined;
   return FAMILIES.includes(p.metrics.family) ? p.metrics.family : undefined;
 }
+/** The scale a plan is checked again on: its own family, and its rides scored as they were when it was built. */
+export const ownScale = (p: Pick<ActivePlan, 'metrics'>): PlanScale => ({ family: planFamily(p) ?? 'conventional', scoring: p.metrics?.scoring ?? 'steps' });
+/** Sessions placed before plans kept a scale were measured this way. */
+const AS_BUILT: PlanScale = { family: 'conventional', scoring: 'steps' };
+const scoringMark = (s: PlannedScoring): Pick<PlanMetrics, 'scoring'> => (s === 'simulated' ? { scoring: s } : {});
 /** How much a figure on the plan's scale is multiplied by to be on another. */
 export function planScale(p: Pick<ActivePlan, 'metrics'>, to: MetricFamily = family()): number {
   const from = planFamily(p), ratio = p.metrics?.ratio || USUAL_RATIO;
@@ -214,7 +221,7 @@ async function recoverPlans(plans: ActivePlan[]): Promise<ActivePlan[]> {
       byWeek.get(ws)!.tss += sessionTss(s.workoutId);
     }
     const name = sessions.find((s) => s.planName)?.planName ?? defaultPlanName(goal);
-    const plan: ActivePlan = { id, name, goal, availability, masters: req?.masters ?? true, start, goalDate, requiredCtl: 0, projection: [], appliedAt: new Date().toISOString(), lastCheck: t, weeks: [...byWeek.values()], metrics: { family: family() } };
+    const plan: ActivePlan = { id, name, goal, availability, masters: req?.masters ?? true, start, goalDate, requiredCtl: 0, projection: [], appliedAt: new Date().toISOString(), lastCheck: t, weeks: [...byWeek.values()], metrics: { family: family(), scoring: 'simulated' } };
     // A plan being placed at this moment has its sessions on the calendar a little before its record: the record that has
     // arrived meanwhile is the plan, and is never replaced by one rebuilt from its sessions (22 Dec 2026).
     out.push(await db.transaction('rw', db.plans, async () => { const have = await db.plans.get(id); if (have) return have; await db.plans.put(plan); return plan; }));
@@ -265,12 +272,12 @@ export function overlapping(plans: ActivePlan[], start: string, end: string, exc
   return plans.find((p) => p.id !== exceptId && p.start <= end && p.goalDate >= start);
 }
 
-export async function buildPlan(data: AppData, goal: Goal, availability: Availability, masters: boolean, startDate?: string, endDate?: string, away?: AwayRange[], layout?: Array<{ start: string; phase: PlanPhase; budget?: number }>, keepQuality?: PlanRequestKeep, keepBudgets = false, scale: MetricFamily = family()): Promise<Plan> {
+export async function buildPlan(data: AppData, goal: Goal, availability: Availability, masters: boolean, startDate?: string, endDate?: string, away?: AwayRange[], layout?: Array<{ start: string; phase: PlanPhase; budget?: number }>, keepQuality?: PlanRequestKeep, keepBudgets = false, scale: PlanScale = scaleNow()): Promise<Plan> {
   const profile = data.profile as Profile;
   const curve = (await getSetting<{ curve: PowerCurve } | null>('powerCurve', null))?.curve;
   // On the scale asked for: the family that leads for a new plan, the plan's own for one already placed. From here on
   // nothing waits, so nothing else is worked out on it.
-  return inFamily(scale, () => {
+  return onScale(scale, () => {
     const assessment = assess({ today: today(), profile, rides: data.rides, wellness: data.wellness, planned: data.planned, powerCurve: curve });
     const longs = data.rides.filter((r) => r.sport === 'ride' && r.seconds >= 7200 && r.averageSpeedMs);
     const longRideKmh = longs.length ? (longs.reduce((s, r) => s + (r.averageSpeedMs ?? 0), 0) / longs.length) * 3.6 : undefined;
@@ -361,7 +368,7 @@ async function planLayout(data: AppData, active: ActivePlan): Promise<Array<{ st
   const g: Goal = active.goal.kind === 'event' ? active.goal : { ...active.goal, weeks: weeksTo };
   const profile = data.profile as Profile;
   const curve = (await getSetting<{ curve: PowerCurve } | null>('powerCurve', null))?.curve;
-  const original = inFamily(planFamily(active) ?? 'conventional', () => generatePlan({ start: first, notBefore: active.start, goal: g, availability: active.availability, basis: profile.basis, masters: active.masters, profile, away: active.away,
+  const original = onScale(ownScale(active), () => generatePlan({ start: first, notBefore: active.start, goal: g, availability: active.availability, basis: profile.basis, masters: active.masters, profile, away: active.away,
     assessment: assess({ today: today(), profile, rides: data.rides, wellness: data.wellness, planned: data.planned, powerCurve: curve }) }));
   const budgetOf = new Map(original.weeks.map((w) => [w.start, w.targetTss]));
   const weeks: PlanWeekSummary[] = active.weeks?.length
@@ -386,7 +393,7 @@ export async function applyPlan(data: AppData, plan: Plan, goal: Goal, availabil
   const planStart = plan.weeks[0]?.sessions[0]?.date ?? plan.weeks[0]?.start ?? from;
   // The plan is kept on the scale it was worked out on; what is left of an earlier plan on another scale joins it there.
   const planScaleNow = plan.family ?? 'conventional';
-  const metrics: PlanMetrics = { family: planScaleNow, ratio: existingPlan?.metrics?.ratio ?? ((await effectiveReady()) ? ratioFrom(data.rides) : undefined) };
+  const metrics: PlanMetrics = { family: planScaleNow, ...scoringMark(plan.scoring ?? 'steps'), ratio: existingPlan?.metrics?.ratio ?? ((await effectiveReady()) ? ratioFrom(data.rides) : undefined) };
   // Only this plan's own sessions are replaced; anything added by hand, or by another plan, stays.
   const future = data.planned.filter((p) => p.date >= from && p.status !== 'completed' && (existingPlan ? p.planId === planId : (p.planId ? p.planId === planId : isPlanSession(p, data) && !plans.length)));
   const incoming = plan.weeks.flatMap((w) => w.sessions.filter((s) => s.date >= from).map((s) => ({ s, label: w.label })));
@@ -483,10 +490,10 @@ export async function nameRideSessions(): Promise<number> {
   for (const p of planned) {
     const w = byId.get(p.workoutId);
     if (!w || w.source !== 'generated' || w.kind === 'strength') continue;
-    const lib = snap(w, { basis: p.basis, extra: own, equipment });
+    const lib = onScale(AS_BUILT, () => snap(w, { basis: p.basis, extra: own, equipment }));
     if (!lib) continue;
     if (w.kind !== 'ride' && sameSessionName(lib.name, w.name)) continue;                      // already the Library's session, as its own copy
-    if (p.status === 'sent' && !sameWithin(w, lib)) continue;                     // the watch's copy would no longer match
+    if (p.status === 'sent' && !onScale(AS_BUILT, () => sameWithin(w, lib))) continue;                     // the watch's copy would no longer match
     const workoutId = await storeSessionWorkout(lib, `gen-named-${p.id}`);
     await deviceMade('planned', [p.id], () => db.planned.update(p.id, { workoutId }));
     left.add(w.id);
@@ -519,7 +526,7 @@ export async function retireCreatedWorkouts(): Promise<number> {
   for (const p of planned) {
     const w = byId.get(p.workoutId);
     if (!w || p.status === 'completed') continue;
-    const lib = snap(w, { basis: p.basis, extra: own, equipment });
+    const lib = onScale(AS_BUILT, () => snap(w, { basis: p.basis, extra: own, equipment }));
     if (!lib) continue;
     const workoutId = await storeSessionWorkout(lib, `gen-retired-${p.id}`);
     await deviceMade('planned', [p.id], () => db.planned.update(p.id, { workoutId }));
@@ -725,8 +732,8 @@ export async function replan(data: AppData): Promise<Replan | null> {
   if (active.goal.kind === 'event' && active.goal.date <= today()) return null;
   // On the plan's own scale, whichever family leads, so the change of metrics moves nothing. A plan on a scale this
   // version does not know, or on Effective figures this device has not finished working out, is left alone.
-  const scale = planFamily(active);
-  if (!scale || (scale === 'effective' && !(await effectiveReady()))) return null;
+  const known = planFamily(active), scale = ownScale(active);
+  if (!known || (known === 'effective' && !(await effectiveReady()))) return null;
   const layout = await planLayout(data, active);
   const workouts = new Map(data.mine.map((w) => [w.id, w]));
   for (const p of data.planned) { const w = findWorkout(data.mine, p.workoutId); if (w) workouts.set(w.id, w); }
@@ -747,18 +754,18 @@ export async function replan(data: AppData): Promise<Replan | null> {
   }
   // The steady re-check (30 Oct 2026): while fitness is on the plan's line (within 3 points), each week keeps the
   // budget the plan set; off the line, the climb is worked out again from today's fitness, as before.
-  const [fitNow, fitPlanned, onLine] = inFamily(scale, () => {
+  const [fitNow, fitPlanned, onLine] = onScale(scale, () => {
     const now = fitnessOn(fitnessFromRides(data.rides), today())?.ctl ?? 0, planned = plannedFitness(data, active, today());
     return [now, planned, planned == null || Math.abs(now - planned) <= fixedNumbers().fitness.offLine] as const;
   });
   const plan = await buildPlan(data, active.goal, active.availability, active.masters, active.start, active.goalDate, active.away, layout, { scores, byWeek }, onLine, scale);
   const mine = data.planned.filter((p) => !p.planId || p.planId === active.id);   // this plan's sessions and hand-added ones; other plans are left alone
-  const review = inFamily(scale, () => reviewLastWeek(mine, workouts, data.rides));
+  const review = onScale(scale, () => reviewLastWeek(mine, workouts, data.rides));
   const rejected = await rejectedSigs();
   // From today: days already gone are history (done or missed), the days left respond to them.
-  const all = inFamily(scale, () => diffPlan(mine, workouts, plan, today())).filter((c) => c.date <= active.goalDate && !rejected.has(changeSig(c)));
+  const all = onScale(scale, () => diffPlan(mine, workouts, plan, today())).filter((c) => c.date <= active.goalDate && !rejected.has(changeSig(c)));
   // Batch 6, C2: the next two weeks' changes, and later ones only with a cause; the rest wait their turn.
-  const { now: changes, later } = inFamily(scale, () => splitByHorizon(all, review, fitNow, fitPlanned, today()));
+  const { now: changes, later } = onScale(scale, () => splitByHorizon(all, review, fitNow, fitPlanned, today()));
   // The longest ride on the calendar from today, so "the longest planned is now …" is said only when it changes.
   const calendarLongest = Math.max(0, ...mine.filter((p) => p.date >= today() && p.status !== 'completed').map((p) => workouts.get(p.workoutId)).filter((w): w is Workout => !!w && w.kind === 'ride').map((w) => workoutStats(w.blocks).seconds));
   // What the rider and the coach read is in the family that leads: the same gap, restated.
@@ -979,7 +986,7 @@ export async function moveSessionsToLibrary(opts: { dryRun?: boolean } = {}): Pr
   for (const plan of plans) {
     try {
       const layout = await planLayout(data, plan);
-      const built = await buildPlan(data, plan.goal, plan.availability, plan.masters, plan.start, plan.goalDate, plan.away, layout, undefined, false, planFamily(plan));
+      const built = await buildPlan(data, plan.goal, plan.availability, plan.masters, plan.start, plan.goalDate, plan.away, layout, undefined, false, ownScale(plan));
       for (const w of built.weeks) if (w.needs) qualityOf.set(`${plan.id}|${w.start}`, w.needs.strength.quality);
     } catch { /* heavy, below */ }
   }
@@ -1059,7 +1066,7 @@ export async function fillPlanReasons(): Promise<number> {
     const reasons = new Map<string, string>();
     try {
       const layout = await planLayout(data, plan);
-      const built = await buildPlan(data, plan.goal, plan.availability, plan.masters, plan.start, plan.goalDate, plan.away, layout, undefined, false, planFamily(plan));
+      const built = await buildPlan(data, plan.goal, plan.availability, plan.masters, plan.start, plan.goalDate, plan.away, layout, undefined, false, ownScale(plan));
       for (const w of built.weeks) for (const s of w.sessions) reasons.set(`${s.date}|${s.workout.libraryId ?? s.workout.id}`, s.reason);
     } catch { /* fall back to the ride's own sentence below */ }
     for (const p of mine) {

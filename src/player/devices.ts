@@ -103,23 +103,23 @@ export function pillFor(sensors: Sensor[], ready: boolean): { ok: boolean; text:
   return { ok: false, text: 'Not ready yet' };
 }
 
-export const SLOT_CAPTION: Record<Slot, string> = { trainer: 'Smart trainer', watts: 'Power', bpm: 'Heart rate', cadence: 'Cadence', speedKmh: 'Speed', ve: 'Breathing strap' };
+export const SLOT_CAPTION: Record<Slot, string> = { trainer: 'Smart trainer', watts: 'Power', bpm: 'Heart rate', cadence: 'Cadence', speedKmh: 'Speed', ve: 'Breathing sensor' };
 /** A shorter name for a box too narrow for the whole one (a phone on its side). */
 export const SLOT_BRIEF: Partial<Record<Slot, string>> = { trainer: 'Trainer', ve: 'Breathing' };
-export const KIND_NOUN: Record<SensorKind, string> = { trainer: 'Smart trainer', power: 'Power meter', hr: 'Heart-rate monitor', csc: 'Speed or cadence sensor', breath: 'Breathing strap' };
+export const KIND_NOUN: Record<SensorKind, string> = { trainer: 'Smart trainer', power: 'Power meter', hr: 'Heart-rate monitor', csc: 'Speed or cadence sensor', breath: 'Breathing sensor' };
 export const FIND_WORDS: Record<Slot, string> = {
   trainer: 'Find a smart trainer nearby…',
   watts: 'Find a power meter nearby…',
   bpm: 'Find another heart-rate monitor nearby…',
   cadence: 'Find a cadence sensor nearby…',
   speedKmh: 'Find a speed sensor nearby…',
-  ve: 'Find a breathing strap nearby…',
+  ve: 'Find a breathing sensor nearby…',
 };
 /** The one line some lists carry: what makes the device appear. */
 export const WAKE: Partial<Record<Slot, string>> = {
-  bpm: 'Wake it first: put the strap on, or turn on Broadcast heart rate on your watch.',
-  ve: 'Put the strap on and close the strap\u2019s own app first: the strap connects to one app at a time.',
+  bpm: 'Wake it first: put the heart-rate sensor on, or turn on Broadcast heart rate on your watch.',
+  ve: 'Put the breathing sensor on and close the sensor\u2019s own app first: the sensor connects to one app at a time.',
 };
 /** The breathing box, empty: it is never needed. */
-export const BREATH_OPTIONAL = 'Optional. A breathing strap (the Tymewear VitalPro is the one supported); close the strap\u2019s own app first.';
-export const BREATH_QUIET = 'Connected, but no breathing is arriving. Check the strap is snug and that the strap\u2019s own app is closed.';
+export const BREATH_OPTIONAL = 'Optional. A breathing sensor (the Tymewear VitalPro is the one supported); close the sensor\u2019s own app first.';
+export const BREATH_QUIET = 'Connected, but no breathing is arriving. Check the breathing sensor is snug and that the sensor\u2019s own app is closed.';

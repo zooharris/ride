@@ -20,11 +20,30 @@ export const FAMILIES: MetricFamily[] = ['effective', 'conventional'];
 let current: MetricFamily = 'conventional';
 export const family = (): MetricFamily => current;
 export function setFamily(f: MetricFamily): void { current = f; }
-/** Work something out in a family whatever the setting: a plan is checked again on the scale it was built on. Not for anything that waits. */
+/** Work something out in a family whatever the setting. Not for anything that waits. */
 export function inFamily<T>(f: MetricFamily, work: () => T): T {
   const was = current;
   current = f;
   try { return work(); } finally { current = was; }
+}
+
+/**
+ * How a planned ride is scored (Build 1, Stage 2, 22 Dec 2026). 'simulated': ridden second by second through the shared
+ * calculation (engine/ridePower), in each family. 'steps': as every plan before was built, the steps' intensities
+ * squared and averaged with no smoothing, the same in both families. Only a plan built that way is still checked again
+ * with it, so that the change moves none of its sessions; everything the rider sees is simulated.
+ */
+export type PlannedScoring = 'simulated' | 'steps';
+let scoring: PlannedScoring = 'simulated';
+export const plannedScoring = (): PlannedScoring => scoring;
+/** The scale a plan's figures are on: its family, and how its rides were scored. */
+export interface PlanScale { family: MetricFamily; scoring: PlannedScoring }
+export const scaleNow = (): PlanScale => ({ family: current, scoring });
+/** Work something out on a plan's own scale: it is checked again as it was built. Not for anything that waits. */
+export function onScale<T>(s: PlanScale, work: () => T): T {
+  const was = scoring;
+  scoring = s.scoring;
+  try { return inFamily(s.family, work); } finally { scoring = was; }
 }
 
 /** A ride's Effective Load as a share of its conventional one, for a rider with too little history to know their own. */
@@ -57,6 +76,8 @@ export const rideWattsPerBeat = (r: R): number | undefined => (!eff() ? r.effici
 export const rideCarbs = (r: R): number | undefined => (eff() ? r.effectiveCarbsG ?? r.carbsUsedG : r.carbsUsedG);
 /** The leading power for comparing rides with each other, or the average where a ride has none; 0 with no power at all. */
 export const leadingWatts = (r: R): number => (eff() ? r.effectivePower : r.normalizedPower) || r.averagePower || 0;
+/** Whether a ride holds figures of its own in both families, not one load for both. */
+export const holdsBoth = (r: R): boolean => has(r);
 /** Whether a ride was ridden with power, whichever figures lead. */
 export const hasRidePower = (r: R): boolean => !!(r.normalizedPower || r.averagePower);
 export const hasWeighted = (r: R): boolean => !!r.normalizedPower;
@@ -65,9 +86,8 @@ export const hasWeighted = (r: R): boolean => !!r.normalizedPower;
 export const loadsOf = (rides: Ride[]): DayLoad[] => rides.map((r) => ({ date: r.date, tss: rideLoad(r) ?? 0 }));
 
 /**
- * A planned session's load: a ride's from its steps, anything else's from its estimate. Today's one method serves both
- * families; Stage 2 scores rides by simulation in the family that leads, here and in workoutStats, which gives every
- * screen a ride's planned load and intensity.
+ * A planned session's load in the family that leads: a ride's by simulation (workoutStats, which gives every screen a
+ * ride's planned load and intensity), anything else's from its estimate, the same in both families.
  */
 export const plannedLoad = (w: Pick<Workout, 'kind' | 'blocks' | 'estimatedTss'>): number => (w.kind === 'ride' ? workoutStats(w.blocks).tss : w.estimatedTss ?? 0);
 
@@ -107,8 +127,8 @@ export function ownRatio(o: { conventional: number; effective: number; days: num
 
 // ---------------------------------------------------------------------------
 // The fixed numbers, for each family (approved 21 Dec 2026). Every number the app holds a ride, a week, form or fitness
-// against is here and nowhere else, except those still to be worked out from the Library (its difficulty labels, what
-// hard work is assumed to cost a plan, the guide value for steadiness), which stay where they were.
+// against is here and nowhere else. Three were worked out from the Library itself in Stage 2 (its difficulty labels, what
+// hard work is assumed to cost a plan) and from riders' own rides (the guide value for steadiness).
 
 export interface Fixed {
   /** Form: the named bands (one set everywhere) and the lines drawn from them. */
@@ -120,8 +140,11 @@ export interface Fixed {
     /** The least a plan climbs in a week. */ climbLeast: number;
     unwise: number; riseFtp: number; riseVo2: number; perEnduranceHour: number; perHour: number; perWeek: number; offLine: number; change: number;
   };
-  load: { shades: number[]; leastMonth: number; unplanned: number; same: number; rideNoSensor: number; budgetHour: number; mostHour: number; easyIntensity: number };
+  load: { shades: number[]; leastMonth: number; unplanned: number; same: number; rideNoSensor: number; budgetHour: number; mostHour: number; easyIntensity: number;
+    /** What hard work is assumed to cost before the rides are chosen: load a minute of it, and for each hard day's warm-up and cool-down. */ hardMinute: number; hardDay: number };
   intensity: { hard: number; ftpCurrent: number; steady: number; carbCentre: number;
+    /** The Library's difficulty labels: planned intensity from which a ride is moderate, hard and very hard. */ labels: [number, number, number];
+    /** Steadiness (the leading power over average power) up to which a ride is called steady. */ even: number;
     event: Record<'multi-day' | 'century' | 'other' | 'gran-fondo' | 'group-ride' | 'climbing' | 'time-trial', number>; /** A long ride held comfortably (an endurance goal). */ endurance: number };
 }
 
@@ -130,18 +153,44 @@ export const FIXED: Record<MetricFamily, Fixed> = {
     form: { bottom: -60, much: -30, down: -20, building: -10, fresh: 5, event: 20, top: 25, up: 3, fall: 2 },
     fitness: { low: 30, leastEvent: 35, leastVo2: 40, leastEndurance: 40, leastFtp: 45, climbMasters: 4, climb: 6, climbNoTarget: 2.5, climbGood: 1, climbOwn: 2, climbLeast: 1,
       unwise: 5, riseFtp: 5, riseVo2: 6, perEnduranceHour: 11, perHour: 4, perWeek: 2.5, offLine: 3, change: 1 },
-    load: { shades: [1, 40, 80, 130, 200], leastMonth: 100, unplanned: 120, same: 8, rideNoSensor: 45, budgetHour: 55, mostHour: 62, easyIntensity: 0.65 },
-    intensity: { hard: 0.85, ftpCurrent: 0.9, steady: 0.78, carbCentre: 0.5, endurance: 0.68,
+    load: { shades: [1, 40, 80, 130, 200], leastMonth: 100, unplanned: 120, same: 8, rideNoSensor: 45, budgetHour: 55, mostHour: 62, easyIntensity: 0.65, hardMinute: 1.4, hardDay: 22 },
+    intensity: { hard: 0.85, ftpCurrent: 0.9, steady: 0.78, carbCentre: 0.5, labels: [0.73, 0.84, 0.92], even: 1.05, endurance: 0.68,
       event: { 'multi-day': 0.68, century: 0.7, other: 0.75, 'gran-fondo': 0.78, 'group-ride': 0.8, climbing: 0.82, 'time-trial': 0.95 } },
   },
   effective: {
     form: { bottom: -42, much: -21, down: -14, building: -7, fresh: 3, event: 14, top: 18, up: 3 / 0.71, fall: 2 / 0.71 },
     fitness: { low: 22, leastEvent: 25, leastVo2: 29, leastEndurance: 29, leastFtp: 32, climbMasters: 2.9, climb: 4.3, climbNoTarget: 1.8, climbGood: 0.7, climbOwn: 1.4, climbLeast: 0.7,
       unwise: 3.6, riseFtp: 3.6, riseVo2: 4.3, perEnduranceHour: 8, perHour: 2.9, perWeek: 1.8, offLine: 2.2, change: 0.7 },
-    load: { shades: [1, 30, 60, 95, 140], leastMonth: 75, unplanned: 90, same: 6, rideNoSensor: 31, budgetHour: 40, mostHour: 46, easyIntensity: 0.54 },
-    intensity: { hard: 0.75, ftpCurrent: 0.8, steady: 0.67, carbCentre: 0.4, endurance: 0.57,
+    load: { shades: [1, 30, 60, 95, 140], leastMonth: 75, unplanned: 90, same: 6, rideNoSensor: 31, budgetHour: 40, mostHour: 46, easyIntensity: 0.54, hardMinute: 1.22, hardDay: 19.5 },
+    intensity: { hard: 0.75, ftpCurrent: 0.8, steady: 0.67, carbCentre: 0.4, labels: [0.7, 0.79, 0.87], even: 1.01, endurance: 0.57,
       event: { 'multi-day': 0.57, century: 0.59, other: 0.64, 'gran-fondo': 0.67, 'group-ride': 0.69, climbing: 0.71, 'time-trial': 0.85 } },
   },
 };
+/** A plan scored the way plans were before Stage 2 keeps the cost of hard work it was built with, in either family. */
+const STEPS_COST = { hardMinute: 1.25, hardDay: 20 };
+const FIXED_STEPS: Record<MetricFamily, Fixed> = {
+  conventional: { ...FIXED.conventional, load: { ...FIXED.conventional.load, ...STEPS_COST } },
+  effective: { ...FIXED.effective, load: { ...FIXED.effective.load, ...STEPS_COST } },
+};
 /** The fixed numbers of the family that leads. */
-export const fixedNumbers = (): Fixed => FIXED[current];
+export const fixedNumbers = (): Fixed => (scoring === 'steps' ? FIXED_STEPS : FIXED)[current];
+
+// ---------------------------------------------------------------------------
+// The words on screen (Build 1, Stage 2). Full names on an activity's page and in Help; in tight places the family that
+// leads is simply "load" and "Intensity", and on an iPhone its power is "Eff. Power".
+
+export interface MetricNames {
+  power: string; intensity: string; load: string;
+  /** Where the full names do not fit. */ powerShort: string; intensityShort: string;
+  /** After a number of watts: "176 W effective". */ watts: string;
+}
+export const NAMES: Record<MetricFamily, MetricNames> = {
+  effective: { power: 'Effective Power', intensity: 'Effective Intensity', load: 'Effective Load', powerShort: 'Eff. Power', intensityShort: 'Eff. Intensity', watts: 'effective' },
+  conventional: { power: 'Weighted power', intensity: 'Intensity', load: 'Training load', powerShort: 'Weighted', intensityShort: 'Intensity', watts: 'weighted' },
+};
+/** The names of the family that leads. */
+export const metricNames = (): MetricNames => NAMES[current];
+/** A name in the middle of a sentence: Antogo's own keep their capitals, the conventional ones do not. */
+export const midSentence = (name: string): string => (/^(Effective|Eff\.|FTP|STC)/.test(name) ? name : name.charAt(0).toLowerCase() + name.slice(1));
+/** The word after a ride's watts, for the figure rideWatts gives. */
+export const rideWattsWord = (r: R): string => NAMES[intensityFamily(r)].watts;

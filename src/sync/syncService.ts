@@ -399,6 +399,8 @@ export function applyLoadEdits(rides: Ride[], edits: ActivityEdit[], planned: Pl
       if (t != null) { setOneLoad(r, t); r.tssBasis = 'effort'; }
     }
     if (e?.excluded) {
+      // Already left out and not scored again since (the start-up check of recent activities): what it would have counted is kept.
+      if (!r.tss && r.uncountedTss != null) continue;
       r.uncountedTss = r.tss ?? 0; r.tss = 0;
       if (r.effectiveLoad != null) { r.uncountedEffective = r.effectiveLoad; r.effectiveLoad = 0; } else delete r.uncountedEffective;
     } else { r.uncountedTss = undefined; delete r.uncountedEffective; }
@@ -414,7 +416,7 @@ export function isTrivialRecording(r: Pick<Ride, 'seconds' | 'elapsedSeconds'>):
 /**
  * The app's own training load for an activity (see the comment in syncAll),
  * with a note of where the number came from. A ride with neither power nor
- * heart rate gets a duration estimate rather than 0, so a forgotten strap does
+ * heart rate gets a duration estimate rather than 0, so a forgotten sensor does
  * not read as a rest day. A drive or a tiny recording counts 0 and is hidden.
  */
 /** The least share of a ride that must have power for the ride to be scored by power. */

@@ -1,4 +1,4 @@
-import { leadingWatts } from '../../engine/metrics';
+import { leadingWatts, family } from '../../engine/metrics';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { addDays } from '../../engine/load';
 import { inRange } from '../../engine/measures';
@@ -126,7 +126,7 @@ export const heartChart: LabChart = {
   id: 'heart', name: 'Heart rate in full', about: 'Zones by week, every ride, and heart rate at steady power.', question: 'fitter', words: 'hr zones bpm lthr max efficiency',
   ready: (L) => {
     const n = L.rides.filter((r) => r.averageHr).length;
-    return n >= 3 ? { state: 'ok' } : n ? { state: 'some', so: `Your data so far: ${plural(n, 'activity', 'activities')} with heart rate` } : { state: 'none', why: 'Needs a heart-rate strap or watch' };
+    return n >= 3 ? { state: 'ok' } : n ? { state: 'some', so: `Your data so far: ${plural(n, 'activity', 'activities')} with heart rate` } : { state: 'none', why: 'Needs a heart-rate sensor or watch' };
   },
   tile: (L) => {
     const weeks = hrWeeks(L), n = Math.max(1, weeks.length), max = Math.max(1, ...weeks.map((w) => w.seconds.reduce((a, b) => a + b, 0)));
@@ -217,7 +217,7 @@ function BreathPage({ L }: { L: LabData }) {
       question={{ id: 'fitter', ask: 'Am I getting fitter?' }}
     >
       {noRamp ? <BreathZones L={L} /> : <RampChart L={L} onNone={() => setNoRamp(true)} />}
-      {ve.length > 0 && ve.length < 8 && <p class="lb-note" style="margin:0">The plots below run across time and have few points yet: {plural(ve.length, 'ride')} with the strap in {periodWords(L)} held 5 minutes of steady riding at endurance power, and each gives one point. With so few, they are shown as separate dots, not joined into a line.{vt1.length + vt2.length > 0 ? ' The thresholds plot has a point only for each test that read one.' : ''}</p>}
+      {ve.length > 0 && ve.length < 8 && <p class="lb-note" style="margin:0">The plots below run across time and have few points yet: {plural(ve.length, 'ride')} with the breathing sensor in {periodWords(L)} held 5 minutes of steady riding at endurance power, and each gives one point. With so few, they are shown as separate dots, not joined into a line.{vt1.length + vt2.length > 0 ? ' The thresholds plot has a point only for each test that read one.' : ''}</p>}
       {(vt1.length > 0 || vt2.length > 0) && <div><h3 class="lc-sub">Both thresholds <em>each test that read them</em></h3>
         <Scope label="Breathing thresholds, each test" height={190} x0={0} x1={dayN(L.from, L.to)} xTicks={ticks} yUnit="W"
           series={[{ name: 'Second', kind: 'step', pts: vt2.map(([dd, v]) => [x(dd), v]), color: C.sprint, width: 1.8 }, { name: 'First', kind: 'step', pts: vt1.map(([dd, v]) => [x(dd), v]), color: C.end, width: 1.8 },
@@ -238,7 +238,7 @@ function BreathPage({ L }: { L: LabData }) {
 
 const breathCount = (L: LabData) => readings(L.measures, 'veEndurance') + readings(L.measures, 'breath') / 2 + readings(L.measures, 'vt1') + readings(L.measures, 'vt2');
 export const breathChart: LabChart = {
-  id: 'breathing', name: 'Breathing across the season', about: 'Both thresholds, and the air you breathe at endurance power.', question: 'fitter', words: 'ventilation vt1 vt2 breaths sensor strap',
+  id: 'breathing', name: 'Breathing across the season', about: 'Both thresholds, and the air you breathe at endurance power.', question: 'fitter', words: 'ventilation vt1 vt2 breaths sensor',
   ready: (L) => {
     const n = Math.floor(breathCount(L));
     return n >= 3 ? { state: 'ok' } : n ? { state: 'some', so: `Your data so far: ${plural(n, 'reading')} from rides with a breathing sensor` } : { state: 'none', why: 'Needs a breathing sensor' };
@@ -491,7 +491,7 @@ export function RepeatsPanel({ L }: { L: LabData }) {
           <td class="r"><button class={`btn sm${idsOr.includes(r.id) ? ' primary' : ' quiet'}`} aria-pressed={idsOr.includes(r.id)} onClick={() => lay(r.id)}>{idsOr.includes(r.id) ? 'Shown below' : 'Display'}</button></td></tr>)}</tbody>
       </table></div>
       {attempts.length > 12 && <p style="margin:0"><button class="btn sm quiet" onClick={() => setAllRows(!allRows)}>{allRows ? 'Show the newest 12' : `Show all ${attempts.length}`}</button>{!allRows && <span class="lb-note"> The newest 12 are listed; the charts above show every one.</span>}</p>}
-      <p class="lb-note" style="margin:0">Power is normalized power where the ride has it, else average power. Watts per beat is that power over average heart rate: rising across attempts of the same work is fitness. Two attempts are displayed over each other in step 3; press Display on another row to swap it in.</p>
+      <p class="lb-note" style="margin:0">Power is {family() === 'effective' ? 'Effective Power' : 'weighted power'} where the ride has it, else average power. Watts per beat is that power over average heart rate: rising across attempts of the same work is fitness. Two attempts are displayed over each other in step 3; press Display on another row to swap it in.</p>
     </div>}
 
     {!ids ? <div class="lc-deep lc-vs hi-step wait"><h3 class="hi-h"><i>3</i>Two attempts, displayed over each other</h3><p class="lb-note" style="margin:0">{mode === 'ride' ? 'Choose a ride in step 1, then press Compare.' : 'Two rides with power or heart rate are needed to compare.'}</p></div> : <>

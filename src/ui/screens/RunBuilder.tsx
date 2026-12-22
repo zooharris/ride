@@ -88,7 +88,7 @@ export function RunBuilder({ data, id, copyId }: { data: AppData; id?: string; c
 
   return (
     <div>
-      <PageHead help="library" back={{ label: 'Library', onClick: cancel }} title={existing ? 'Edit run' : 'New run'} eyebrow={<span title="Estimated training stress from each step's heart-rate band; it counts toward fitness and fatigue the way a ride's TSS does.">{minutes} min · ≈ {tss} TSS</span>} />
+      <PageHead help="library" back={{ label: 'Library', onClick: cancel }} title={existing ? 'Edit run' : 'New run'} eyebrow={<span title="Worked out from each step's heart-rate band; it counts toward fitness and fatigue the way a ride's load does.">{minutes} min · ≈ {tss} load</span>} />
       <div class="form">
         <div class="field" style="grid-column:1/-1"><label>Name</label><input value={name} placeholder="Thursday easy run" onInput={(e) => setName((e.target as HTMLInputElement).value)} /></div>
         <div class="field" style="grid-column:1/-1"><label>What it is for (optional)</label><input value={purpose} onInput={(e) => setPurpose((e.target as HTMLInputElement).value)} /></div>
@@ -130,7 +130,7 @@ export function RunBuilder({ data, id, copyId }: { data: AppData; id?: string; c
           ))}
         </div>
         <button class="btn sm" style="margin-top:10px" onClick={addStep}>Add a step</button>
-        <p class="small" style="margin-top:10px"><b>{minutes} min</b> in all ({Math.round(runSeconds(spec))} s), about <b>{tss} TSS</b>.</p>
+        <p class="small" style="margin-top:10px"><b>{minutes} min</b> in all ({Math.round(runSeconds(spec))} s), about <b>{tss} load</b>.</p>
       </section>
 
       <div class="row wrap" style="margin-top:22px;gap:8px;align-items:center">

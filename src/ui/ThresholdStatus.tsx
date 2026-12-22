@@ -83,7 +83,7 @@ export function BreathNoticePanel({ data }: { data: AppData }) {
     <section class="panel" style="margin-top:14px;padding:14px 16px">
       {list.map((n, i) => (
         <div key={n.key} style={i ? 'margin-top:14px;padding-top:14px;border-top:1px solid var(--line)' : ''}>
-          <h3 style="margin:0 0 4px;font-size:16px">{n.from === 'test' ? `Your ${n.test} of ${fmtDate(n.date!, { month: 'long', day: 'numeric' })}` : 'Your rides with the strap'} put your {NAME[n.which]} at {n.reading} L/min</h3>
+          <h3 style="margin:0 0 4px;font-size:16px">{n.from === 'test' ? `Your ${n.test} of ${fmtDate(n.date!, { month: 'long', day: 'numeric' })}` : 'Your rides with the breathing sensor'} put your {NAME[n.which]} at {n.reading} L/min</h3>
           <p class="small muted" style="margin:0">{n.set != null ? `It is set to ${n.set} L/min.` : 'It is not set yet.'}{n.watts ? ` That reading is at about ${Math.round(n.watts)} W.` : ''}{n.unsure ? ' The test marked it as less certain.' : ''} {n.which === 'vt1' ? 'The first threshold is the top of all-day endurance riding.' : 'The second threshold is the most you can hold for long; breathing zones that are shares of it move with it.'}</p>
           <div class="row wrap" style="gap:8px;margin-top:10px">
             <button class="btn primary" disabled={busy} onClick={() => void use(n)}>Use {n.reading} L/min</button>

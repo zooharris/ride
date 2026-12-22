@@ -88,7 +88,7 @@ export function assess(inp: AssessmentInput): Assessment {
       : `About ${hoursWord(round1(hours))} of riding a week ${span}.`)
     : others.length ? `No rides in the last four weeks (about ${hoursWord(trainingHours)} of other training a week ${allSpan}).` : 'No rides in the last four weeks.');
   const tssWeek = Math.round(last4.reduce((s, r) => s + (rideLoad(r) ?? 0), 0) / weeks);
-  const weeklyTss = ev(tssWeek, last4.length, 8, `About ${tssWeek} TSS a week from riding ${span}.`);
+  const weeklyTss = ev(tssWeek, last4.length, 8, `A load of about ${tssWeek} a week from riding ${span}.`);
 
   // Longest ride, last eight weeks.
   const last8 = rides.filter((r) => r.date >= addDays(today, -56));

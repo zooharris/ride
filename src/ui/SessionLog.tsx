@@ -66,7 +66,7 @@ export function SessionLog({ planned, workout, defaultMinutes, recording, units,
     if (recording && !planned.loggedSeconds) {
       return (
         <div class="msg ok row between wrap" style="gap:10px">
-          <span>Done · {clock(recording.seconds)} recorded{rideLoad(recording) != null ? ` · training load ${rideLoad(recording)} TSS` : ''}.</span>
+          <span>Done · {clock(recording.seconds)} recorded{rideLoad(recording) != null ? ` · ${rideLoad(recording)} load` : ''}.</span>
           <a class="btn sm" href={`#/rides/${recording.id}`}>See how it went ›</a>
         </div>
       );

@@ -1,4 +1,4 @@
-import { rideLoad, rideWatts, family, fixedNumbers } from '../engine/metrics';
+import { rideLoad, rideWatts, family, fixedNumbers, ridePowerIntensity, metricNames, midSentence, NAMES, intensityFamily } from '../engine/metrics';
 import { walkBandWords } from '../engine/foot';
 import { rideHrZones } from '../engine/zones';
 /**
@@ -85,14 +85,11 @@ export function riderLine(profile: Profile, date: string): string {
 }
 
 /** The opening of every prompt: whose coach, and who they are. */
-/**
- * Which measure the loads the coach is given are in (Build 1, Stage 1). The words of the figures themselves change in
- * Stage 2; until then this says what lies behind them, so the coach reads fitness and form on the right scale.
- */
-function familyNote(): string {
-  if (family() !== 'effective') return '';
+/** Which family of figures leads and what both are called (Build 1, Stage 2), so the coach reads and names them as the rider's screens do. */
+export function familyNote(): string {
+  if (family() !== 'effective') return ' This rider\'s screens lead with the conventional figures: weighted power (a 30-second average of power with hard moments counted for much more), intensity (weighted power as a share of FTP) and training load (an hour at FTP is 100). Those are the figures given below; use those names. Antogo also has its own, Effective Power, Effective Intensity and Effective Load, which run lower on an uneven ride; mention them only if the rider asks.';
   const { much, building, fresh } = fixedNumbers().form;
-  return ` The training loads, power and intensity given for rides already done, and the fitness, fatigue and form worked out from them, are Antogo's own Effective figures. On an uneven ride they run lower than the usual TSS and normalized power, so fitness reads lower than elsewhere, and form is read on a narrower scale: fresh above +${fresh}, balanced down to ${building}, building down to ${much}, too much below that. Loads of planned rides are estimates and may read higher than the same ride once done outdoors; that is not a sign the ride fell short.`;
+  return ` This rider's screens lead with Antogo's own figures: Effective Power (power followed with a 60-second delay, as the body does, harder moments counted for more), Effective Intensity (Effective Power as a share of FTP) and Effective Load (an hour at FTP is 100). Every load, power and intensity below, done or planned, and the fitness, fatigue and form worked out from them, are those figures; use those names, or plain "load". A walk, a run, strength or a ride scored from heart rate has one load, the same in both families. The conventional figures are called weighted power, intensity and training load; on an uneven ride they run higher, so fitness reads lower here than in other apps. Form is read on a narrower scale: fresh above +${fresh}, balanced down to ${building}, building down to ${much}, too much below that.`;
 }
 
 function coachIntro(profile: Profile, date: string): string {
@@ -114,10 +111,10 @@ export function describeSession({ planned, workout, recorded }: TodaySession, wi
   const parts: string[] = [`${workout.name} (${KIND_WORD[workout.kind]})`];
   if (workout.kind === 'ride') {
     const s = workoutStats(workout.blocks);
-    parts.push(`planned duration ${durationWords(s.seconds)}, planned training load ${s.tss} TSS, IF ${s.intensityFactor.toFixed(2)}`);
+    parts.push(`planned duration ${durationWords(s.seconds)}, planned load ${s.tss}, planned ${midSentence(metricNames().intensity)} ${s.intensityFactor.toFixed(2)} of FTP`);
   } else {
     if (workout.minutes) parts.push(`planned duration ${workout.minutes} min`);
-    if (workout.estimatedTss != null) parts.push(`planned training load about ${workout.estimatedTss} TSS`);
+    if (workout.estimatedTss != null) parts.push(`planned load about ${workout.estimatedTss}`);
     if (workout.kind === 'strength' && workout.effort) parts.push(`planned effort ${workout.effort}/10`);
     if (workout.kind === 'walk' && workout.walk) parts.push(`heart rate ${walkBandWords(workout.walk, profile)}`);
     if (workout.kind === 'run' && workout.run?.steps.length) parts.push(`steps: ${runStepsLine(workout, profile)}`);
@@ -126,7 +123,7 @@ export function describeSession({ planned, workout, recorded }: TodaySession, wi
   if (workout.purpose) parts.push(workout.purpose);
   if (!withStatus) return parts.join('; ');
   const done = recorded
-    ? `, recorded duration ${durationWords(recorded.seconds)}${rideLoad(recorded) != null ? `, recorded training load ${rideLoad(recorded)} TSS` : ''}${recorded.averageHr ? `, average heart rate ${Math.round(recorded.averageHr)} bpm` : ''}`
+    ? `, recorded duration ${durationWords(recorded.seconds)}${rideLoad(recorded) != null ? `, recorded load ${rideLoad(recorded)}` : ''}${recorded.averageHr ? `, average heart rate ${Math.round(recorded.averageHr)} bpm` : ''}`
     : planned.loggedSeconds ? `, logged duration ${durationWords(planned.loggedSeconds)}` : '';
   const what = planned.status === 'completed' && planned.done?.exercises?.length
     ? `; what was actually done: ${planned.done.exercises.map((e) => exerciseLine(e)).join('; ')}`
@@ -142,7 +139,7 @@ export function describeSession({ planned, workout, recorded }: TodaySession, wi
 
 /** One activity for the coach, every number named, so a duration cannot be read as a load or the other way round. */
 export function activityLine(r: Ride): string {
-  return `${r.date}: ${r.name} (${r.sport}), duration ${durationWords(r.seconds)}, training load ${rideLoad(r) ?? '?'} TSS${rideWatts(r) ? `, normalized power ${rideWatts(r)} W` : ''}${r.averageHr ? `, average heart rate ${Math.round(r.averageHr)} bpm` : ''}`;
+  return `${r.date}: ${r.name} (${r.sport}), duration ${durationWords(r.seconds)}, load ${rideLoad(r) ?? '?'}${rideWatts(r) ? `, ${midSentence(NAMES[intensityFamily(r)].power)} ${rideWatts(r)} W${ridePowerIntensity(r) ? ` (${midSentence(NAMES[intensityFamily(r)].intensity)} ${ridePowerIntensity(r)!.toFixed(2)} of the FTP that day)` : ''}` : ''}${r.averageHr ? `, average heart rate ${Math.round(r.averageHr)} bpm` : ''}`;
 }
 
 /** A driver's effect on readiness in words: "down" meant it pulled readiness down, which read as "heart rate went down". */
@@ -180,10 +177,10 @@ Last activities:\n${rides || 'none synced yet'}`;
 export const MEDICAL_RULE = "You are not a doctor. If the rider's notes or question mention illness, fever, chest pain or pressure, dizziness, fainting, an irregular heartbeat or an injury, recommend rest and seeing a doctor, and give no training advice for that day beyond that.";
 
 /** What the numbers mean, so "form −12" is read on a scale. */
-export const SCALE = 'Fitness and fatigue are 42-day and 7-day weighted averages of daily training load (TSS); form is fitness minus fatigue. Read form against this rider\'s own history rather than a fixed scale: the same number means different things for different riders. Readiness 0–100 is the app\'s morning score from HRV, sleep (length and score), resting and sleeping heart rate, breathing rate and form, each against the rider\'s own normal range over the last four weeks; a morning at the rider\'s normal scores about 70. Bands: go (Ready) 65 and up, ease (ease off a little) 50–64, easy (keep it easy) 35–49, rest below 35.';
+export const SCALE = 'Fitness and fatigue are 42-day and 7-day weighted averages of daily load; form is fitness minus fatigue. Read form against this rider\'s own history rather than a fixed scale: the same number means different things for different riders. Readiness 0–100 is the app\'s morning score from HRV, sleep (length and score), resting and sleeping heart rate, breathing rate and form, each against the rider\'s own normal range over the last four weeks; a morning at the rider\'s normal scores about 70. Bands: go (Ready) 65 and up, ease (ease off a little) 50–64, easy (keep it easy) 35–49, rest below 35.';
 
 /** Rules for everything the coach writes: the note, answers, chart answers and the review. */
-export const SHARED_RULES = `Use the rider's name only exactly as given above, never shortened or guessed. Never change the plan yourself; you may suggest easing or swapping and say why. Anything the rider wrote in their own notes is the first thing to take into account: it explains the numbers, and it outranks them. If today's note names a cause that earlier notes also name, you may point out the pattern in one sentence. The calendar is the rider's plan, whether the app's plan or the rider placed each session there; durations are in minutes and training load is in TSS, two different numbers never to be compared with each other; for a session already done, speak to its recorded duration, not the planned one. Never describe who placed a session on the calendar or how it was recorded or synced; notes in brackets are background for you, not things to say. Do not invent numbers. ${MEDICAL_RULE} ${SCALE}`;
+export const SHARED_RULES = `Use the rider's name only exactly as given above, never shortened or guessed. Never change the plan yourself; you may suggest easing or swapping and say why. Anything the rider wrote in their own notes is the first thing to take into account: it explains the numbers, and it outranks them. If today's note names a cause that earlier notes also name, you may point out the pattern in one sentence. The calendar is the rider's plan, whether the app's plan or the rider placed each session there; durations are in minutes and load is in points, two different numbers never to be compared with each other; for a session already done, speak to its recorded duration, not the planned one. Never describe who placed a session on the calendar or how it was recorded or synced; notes in brackets are background for you, not things to say. Do not invent numbers. ${MEDICAL_RULE} ${SCALE}`;
 
 /** Rules for the daily note only: an answer about form need not walk through today's calendar. */
 export const NOTE_ONLY_RULES = 'Speak to every session listed for today; do not describe the day as empty when something is listed, and do not tell the rider to do a session that is marked already done. If nothing is on the calendar, say so in one sentence and give one sentence of advice.';
@@ -196,7 +193,7 @@ export function notePrompt(ctx: CoachContext): string {
 const ANSWER_RULES = "Answer plainly and specifically from the facts below, in a few sentences unless the question needs more; no headings, no exclamation marks; speak to the rider in the second person. If the facts do not answer the question, say what you would need. You cannot change the plan; if a change would help, say what and why, and that the rider can make it on the calendar or accept it among the plan's recommended changes.";
 
 export function questionSystem(ctx: CoachContext, earlier: string[] = [], packet?: string): string {
-  const weeks = ctx.recentWeeks?.length ? `\nWeekly training load, last ${ctx.recentWeeks.length} weeks, oldest first: ${ctx.recentWeeks.map((w) => Math.round(w)).join(' / ')} TSS` : '';
+  const weeks = ctx.recentWeeks?.length ? `\nWeekly load, last ${ctx.recentWeeks.length} weeks, oldest first: ${ctx.recentWeeks.map((w) => Math.round(w)).join(' / ')}` : '';
   // The re-check thinks (1 Nov 2026): questions are answered from the same evidence the morning judgment uses.
   const facts = packet ? `${packet}\n\nToday's readiness: ${ctx.readiness.score}/100 (${ctx.readiness.band}).` : `${dayFacts(ctx, 14)}${weeks}`;
   return `${coachIntro(ctx.profile, ctx.date)} You are answering their questions about their training. ${ANSWER_RULES} ${SHARED_RULES}\n\n${facts}${earlier.length ? `\n\nWhat you have already told the rider today:\n${earlier.map((e) => '- ' + e).join('\n')}` : ''}`;
@@ -315,12 +312,12 @@ export function thresholdPrompt(profile: Profile, date: string, evidence: string
 
 How to weigh the evidence:
 - A test in the last eight weeks is the anchor. Where it has breathing thresholds, VT1 marks the top of endurance (power zone 2 and heart-rate zone 2) and VT2 the top of threshold (power zone 4 and heart-rate zone 4); place zone 3's top between them. Breathing thresholds stand in for the lactate thresholds (VT1 for LT1, VT2 for LT2).
-- The riding history checks the test. One test can be off: a tired day, a strap sitting differently, a ramp that suits the rider better or worse than steady riding. Use the heart rate and the breathing measured in each power band over the window, drift on steady rides and the judged hard sessions to confirm each anchored boundary; where weeks of riding clearly disagree with the test, follow the riding and say why in "why".
+- The riding history checks the test. One test can be off: a tired day, a breathing sensor sitting differently, a ramp that suits the rider better or worse than steady riding. Use the heart rate and the breathing measured in each power band over the window, drift on steady rides and the judged hard sessions to confirm each anchored boundary; where weeks of riding clearly disagree with the test, follow the riding and say why in "why".
 - The current tables are only for comparison. Do not keep a boundary because it is the current one; keep it when the evidence supports it. With no recent test, the history decides; where it is too thin to move a boundary, leave that boundary as it is and say so.
 - Zones the evidence cannot see (power zones 5 and 6, heart-rate zones 5 and 6) keep the rider's own shares of the threshold.
-- Breathing: when the evidence shows the liters a minute rising little against power while breathing rate climbs, the strap recorded breath size faintly; then breathing rate is the witness for the second threshold and breath size leveling off is the witness for the first. Antogo's own read of the rides with the strap is evidence to weigh, not an instruction; where it found a first threshold and a test found the second, they are the anchors for the breathing table.
+- Breathing: when the evidence shows the liters a minute rising little against power while breathing rate climbs, the sensor recorded breath size faintly; then breathing rate is the witness for the second threshold and breath size leveling off is the witness for the first. Antogo's own read of the rides with the sensor is evidence to weigh, not an instruction; where it found a first threshold and a test found the second, they are the anchors for the breathing table.
 
-When you move a boundary, give one plain sentence for it in "why", naming the table, the zone and the number, from and to. Where the tables disagree about the same effort, say in "trust" which to trust and why, in one or two sentences; otherwise say they agree. Give breathing zones only when there is a test with breathing thresholds or at least four rides with breathing in the window; otherwise give an empty list for "breathTops" and say in "why" that there is not enough breathing data yet (and that a ramp test with the strap, or more rides with it, would settle them). If the evidence is too thin overall, set "confidence" to "thin" and say in "why" what would be enough. Say in "needsTest" if a ramp test would settle something; otherwise leave it empty.`;
+When you move a boundary, give one plain sentence for it in "why", naming the table, the zone and the number, from and to. Where the tables disagree about the same effort, say in "trust" which to trust and why, in one or two sentences; otherwise say they agree. Give breathing zones only when there is a test with breathing thresholds or at least four rides with breathing in the window; otherwise give an empty list for "breathTops" and say in "why" that there is not enough breathing data yet (and that a ramp test with the sensor, or more rides with it, would settle them). If the evidence is too thin overall, set "confidence" to "thin" and say in "why" what would be enough. Say in "needsTest" if a ramp test would settle something; otherwise leave it empty.`;
   return `${coachIntro(profile, date)} You are reviewing the rider's training thresholds. Write to the rider in the second person, in plain English: every number with its unit, no abbreviations a non-specialist would not know (say "training load", not "CTL"). Answer in the JSON form given.
 
 ${ask}

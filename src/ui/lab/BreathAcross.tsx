@@ -69,7 +69,7 @@ export function BreathAcrossChart({ L }: { L: LabData }) {
   const unplaced = A.marks.filter((m) => m.watts == null);
   return (
     <div class="ba">
-      <h3 class="lc-sub">Your breathing thresholds, on your power zones <em>{plural(A.rides, 'ride')} with the strap · {A.minutes} minutes of steady riding</em></h3>
+      <h3 class="lc-sub">Your breathing thresholds, on your power zones <em>{plural(A.rides, 'ride')} with the breathing sensor · {A.minutes} minutes of steady riding</em></h3>
       {placed.length > 0 && <p class="ba-lead">{placed.map((m, i) => <span key={m.which}>{i ? ' ' : ''}Your {nameOf(m)} breathing threshold {say(m).words}, at {m.watts} W{m.hr != null ? ` and ${m.hr} bpm` : ''}.</span>)}</p>}
       <div class="ba-key"><span><i style={`background:${HEART}`} />Heart rate (bpm, left)</span><span><i style={`background:${AIR}`} />Air breathed (L/min, right)</span>{placed.length > 0 && <span><i class="dash" />Breathing thresholds</span>}</div>
       <div ref={ref} class="sc">
@@ -101,7 +101,7 @@ export function BreathAcrossChart({ L }: { L: LabData }) {
       </div>
       <p class="ba-read" aria-live="polite">{p ? <><b>At {p.watts} W:</b> {p.hr != null ? <><span style={`color:${HEART}`}>{p.hr} bpm</span>, </> : null}<span style={`color:${AIR}`}>{p.ve.toFixed(1)} L/min</span> · {Math.round(p.seconds / 60)} minutes of steady riding in {plural(p.rides, 'ride')}</> : 'Point at a dot, or press one, to read it.'}</p>
       {expect.length > 0 && <p class="lb-note" style="margin:0">In general the first threshold sits near the top of zone 2 and the second near the top of zone 4. Here {expect.join(', and ')}.</p>}
-      {unplaced.map((m) => <p key={m.which} class="lb-note" style="margin:0">Your {nameOf(m)} threshold is set at {m.ve.toFixed(1)} L/min. Your steady riding with the strap in this period does not cross that rate of air, so it has no place on this chart.</p>)}
+      {unplaced.map((m) => <p key={m.which} class="lb-note" style="margin:0">Your {nameOf(m)} threshold is set at {m.ve.toFixed(1)} L/min. Your steady riding with the breathing sensor in this period does not cross that rate of air, so it has no place on this chart.</p>)}
       {A.marks.length === 0 && <p class="lb-note" style="margin:0">No breathing thresholds are set, so none are drawn. They are set in Settings, under Thresholds and zones.</p>}
     </div>
   );

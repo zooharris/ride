@@ -1,4 +1,4 @@
-import { FIXED, fixedNumbers } from './metrics';
+import { family, FIXED, fixedNumbers } from './metrics';
 import type { Assessment } from './assessment';
 import type { Profile } from './types';
 import { isUnknown } from './known';
@@ -58,7 +58,7 @@ export function demand(goal: Goal, profile: Profile, a: Assessment, recentLongRi
     const eventTss = Math.round(eventHours * IF * IF * 100);
     const requiredCtl = Math.round(Math.max(fixedNumbers().fitness.leastEvent, eventTss / e.ratio));
     const requiredLongest = Math.round(Math.min(eventHours * 0.75, 5) * 3600);
-    const why = `${goal.name || 'The event'} is about ${hoursText(eventHours)} at an intensity of ${IF.toFixed(2)}, roughly ${eventTss} TSS in one day. With fitness around ${requiredCtl} that is a hard day you finish well; much below it, it is a long day of survival. The plan also wants one training ride of about ${hoursText(requiredLongest / 3600)} before the taper.`;
+    const why = `${goal.name || 'The event'} is about ${hoursText(eventHours)} at ${family() === 'effective' ? 'an Effective Intensity' : 'an intensity'} of ${IF.toFixed(2)}, a load of roughly ${eventTss} in one day. With fitness around ${requiredCtl} that is a hard day you finish well; much below it, it is a long day of survival. The plan also wants one training ride of about ${hoursText(requiredLongest / 3600)} before the taper.`;
     return { eventHours, eventIF: IF, eventTss, requiredCtl, requiredLongest, emphasis: e.emphasis, why };
   }
   const ctl = a.fitness.ctl, F = fixedNumbers().fitness;

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Profile, Ride } from '../engine/types';
 import { activityNumbers } from './activityNumbers';
+import { inFamily } from '../engine/metrics';
 import { breathNumbers } from '../engine/breathNumbers';
-import { columnsFor, emptyAtEnd, GROUP_OF, GROUPS, groupNumbers, placeCells, shown, type NumberCell } from './numberGroups';
+import { columnsFor, emptyAtEnd, GROUP_OF, groupNumbers, groupOrder, placeCells, shown, type NumberCell } from './numberGroups';
 
 const profile: Profile = { name: 'Sam Example', ftp: 240, lthr: 160, maxHr: 182, restingHr: 52, weightKg: 75, basis: 'power', masters: false, units: 'metric', rideDays: [], hoursPerWeek: 6 };
 
@@ -40,7 +41,7 @@ describe('Numbers as compact cells', () => {
   it('hides what the list hid, by the same rule', () => {
     const r = full('ride', { normalizedPower: undefined, averagePower: undefined, rpe: undefined, device: undefined, elapsedSeconds: 5420 });
     const labels = groupNumbers(activityNumbers(r, profile)).flatMap((g) => g.cells.map((c) => c.label));
-    expect(labels).not.toContain('Normalized power');
+    expect(labels).not.toContain('Weighted power');
     expect(labels).not.toContain('Recorded on');
     expect(labels).not.toContain('Elapsed time');   // within a minute of moving time, as before
     expect(groupNumbers(activityNumbers(full('ride'), profile, undefined, undefined, true)).flatMap((g) => g.cells.map((c) => c.label))).not.toContain('Heart-rate drift');
@@ -48,8 +49,8 @@ describe('Numbers as compact cells', () => {
 
   it('puts the groups in the brief\'s order, each only when it has something', () => {
     const names = groupNumbers([...activityNumbers(full('ride'), profile, '14°C'), ...breath]).map((g) => g.name);
-    expect(names).toEqual(GROUPS.filter((g) => names.includes(g)));
-    expect(names.slice(0, 4)).toEqual(['Time and distance', 'Power', 'Heart rate', 'Breathing']);
+    expect(names).toEqual(groupOrder().filter((g) => names.includes(g)));
+    expect(names.slice(0, 4)).toEqual(['Conventional metrics', 'Time and distance', 'Power', 'Heart rate']);
     expect(groupNumbers(activityNumbers(full('ride'), profile)).map((g) => g.name)).not.toContain('Breathing');
   });
 
@@ -86,5 +87,34 @@ describe('Numbers as compact cells', () => {
     expect(placeCells([c(), c(), c(true)], 3).map((p) => [p.row, p.col])).toEqual([[0, 0], [0, 1], [1, 0]]);
     expect(emptyAtEnd([c(), c(), c(), c()], 3)).toBe(2);
     expect(emptyAtEnd([c(), c(), c()], 3)).toBe(0);
+  });
+
+  const both = { effectivePower: 198, effectiveIntensity: 0.83, effectiveLoad: 78, effectiveFrom: 'recording' as const };
+  const groupsOf = (r: Ride) => Object.fromEntries(groupNumbers(activityNumbers(r, profile)).map((g) => [g.name, g.cells.map((c) => `${c.label} ${c.value}`)]));
+  it('Antogo\'s metrics lead with what follows them, and the conventional ones are a group of their own after Power; the other way round under the other setting', () => {
+    const r = full('ride', both);
+    inFamily('effective', () => {
+      const g = groupsOf(r);
+      expect(Object.keys(g).slice(0, 4)).toEqual(["Antogo's metrics", 'Time and distance', 'Power', 'Conventional metrics']);
+      expect(g["Antogo's metrics"]).toEqual(['Effective Power 198 W', 'Effective Intensity 0.83', 'Effective Load 78', 'Watts per heartbeat 1.40', 'FTP used for this ride 240 W']);
+      expect(g['Conventional metrics']).toEqual(['Weighted power 210 W', 'Intensity 0.88', 'Training load 88']);
+      expect(g.Power).toContain('Steadiness 1.04');
+    });
+    inFamily('conventional', () => {
+      const g = groupsOf(r);
+      expect(Object.keys(g).slice(0, 4)).toEqual(['Conventional metrics', 'Time and distance', 'Power', "Antogo's metrics"]);
+      expect(g['Conventional metrics']).toEqual(['Weighted power 210 W', 'Intensity 0.88', 'Training load 88', 'Watts per heartbeat 1.49', 'FTP used for this ride 240 W']);
+      expect(g["Antogo's metrics"]).toEqual(['Effective Power 198 W', 'Effective Intensity 0.83', 'Effective Load 78']);
+    });
+  });
+  it('an activity with one load has it once, beside its time, whichever family leads', () => {
+    const r = full('ride', { normalizedPower: undefined, averagePower: undefined, intensityFactor: undefined, variabilityIndex: undefined, efficiencyFactor: undefined, tssBasis: 'heart-rate' });
+    expect(inFamily('effective', () => groupsOf(r))['Time and distance']).toContain('Load 88');
+    expect(inFamily('conventional', () => groupsOf(r))['Time and distance']).toContain('Training load 88');
+    expect(Object.keys(inFamily('effective', () => groupsOf(r)))[0]).toBe('Time and distance');
+  });
+  it('a ride scored from its summary figures says so beside its power', () => {
+    const says = (from: 'summary' | 'recording') => inFamily('effective', () => activityNumbers(full('ride', { ...both, effectiveFrom: from }), profile)).find(([l]) => l === 'Effective Power')![2]!;
+    expect(says('summary')).toContain('summary figures'); expect(says('recording')).not.toContain('summary');
   });
 });

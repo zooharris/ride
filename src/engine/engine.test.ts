@@ -1,3 +1,4 @@
+import { onScale } from './metrics';
 import { describe, expect, it } from 'vitest';
 import { HR_ZONES, POWER_ZONES, defaultHrZoneTops, footHrZones, footLthr, hrZone, ladderFor, ladderPcts, ladderTops, powerToHrFraction, powerZone, rideHrZones, ridePowerZones, validTops, zoneTable } from './zones';
 import { bandBpm, bandFractions, bandTssPerHour, bandZoneWords, stepBand, walkBand } from './foot';
@@ -124,16 +125,19 @@ describe('zones', () => {
 });
 
 describe('workout', () => {
-  it('computes duration, TSS, IF and dominant zone', () => {
+  it('computes duration, load, intensity and dominant zone, in each family', () => {
     const s = workoutStats(sweetSpot.blocks);
     expect(s.seconds).toBe(600 + 3 * 900 + 600);
-    // 30 min at 0.90 = 40.5, warm-up, recoveries and cool-down add 15.5
-    expect(s.tss).toBe(56);
+    expect(s.tss).toBe(63);
+    expect(workoutStats(sweetSpot.blocks, 'effective').tss).toBe(56);
+    // As a plan built before Stage 2 is still scored: 30 min at 0.90 = 40.5, warm-up, recoveries and cool-down add 15.5.
+    expect(onScale({ family: 'effective', scoring: 'steps' }, () => workoutStats(sweetSpot.blocks).tss)).toBe(56);
     expect(s.intensityFactor).toBeGreaterThan(0.7);
     expect(s.dominantZone).toBe(3);
   });
-  it('an hour at FTP is 100 TSS', () => {
+  it('an hour at FTP is a load of 100, in both families', () => {
     expect(workoutStats([{ kind: 'step', seconds: 3600, intensity: 1 }]).tss).toBe(100);
+    expect(workoutStats([{ kind: 'step', seconds: 3600, intensity: 1 }], 'effective').tss).toBe(100);
   });
   it('formats durations the way Intervals.icu reads them', () => {
     expect(formatDuration(90)).toBe('1m30s');

@@ -1,5 +1,6 @@
 import type { Workout, WorkoutBlock, WorkoutStep } from '../engine/types';
-import { workoutStats } from '../engine/workout';
+import { family, fixedNumbers } from '../engine/metrics';
+import { workoutSeconds, workoutStats } from '../engine/workout';
 import { trainsOf } from './trains';
 
 /**
@@ -37,6 +38,9 @@ export interface WorkoutTags {
   /** A ride's place in a progression family (Part C): the family and its rung, 1 the easiest. */
   series?: { id: string; rung: number };
 }
+
+/** The tags a workout carries as data. A ride's hardness is left out unless the ride states it (see tagsOf). */
+export type StoredTags = Omit<WorkoutTags, 'intensity'> & { intensity?: Intensity };
 
 export const PURPOSE_LABEL: Record<Purpose, string> = {
   recovery: 'Recovery', endurance: 'Endurance', tempo: 'Tempo', sweetspot: 'Sweet spot', threshold: 'Threshold',
@@ -193,19 +197,19 @@ export function outdoorVersion(w: Workout): { workout: Workout; note?: string } 
 }
 
 function rideIntensity(w: Workout, purpose: Purpose): Intensity {
-  const IF = workoutStats(w.blocks).intensityFactor;
-  const byIf: Intensity = IF >= 0.88 ? 'very-hard' : IF >= 0.8 ? 'hard' : IF >= 0.7 ? 'moderate' : 'easy';
-  return atLeast(byIf, PURPOSE_FLOOR[purpose]);
+  const planned = workoutStats(w.blocks).intensityFactor, [moderate, hard, veryHard] = fixedNumbers().intensity.labels;
+  const byPlan: Intensity = planned >= veryHard ? 'very-hard' : planned >= hard ? 'hard' : planned >= moderate ? 'moderate' : 'easy';
+  return atLeast(byPlan, PURPOSE_FLOOR[purpose]);
 }
 
-function compute(w: Workout, given: Partial<WorkoutTags> = {}): WorkoutTags {
+function compute(w: Workout, given: Partial<WorkoutTags> = {}): StoredTags {
   if (w.kind === 'ride') {
     const o = { ...(OVERRIDES[w.id] ?? {}), ...given };
     const purpose = o.purpose ?? purposeOf(w);
     return {
       purpose,
-      minutes: Math.round(workoutStats(w.blocks).seconds / 60),
-      intensity: o.intensity ?? rideIntensity(w, purpose),
+      minutes: Math.round(workoutSeconds(w.blocks) / 60),
+      ...(o.intensity ? { intensity: o.intensity } : {}),
       outdoor: o.outdoor ?? outdoorRating(w),
       ...(o.series ? { series: o.series } : {}),
     };
@@ -230,16 +234,21 @@ function compute(w: Workout, given: Partial<WorkoutTags> = {}): WorkoutTags {
   return { purpose: 'mobility', minutes, intensity: 'easy' };
 }
 
+/**
+ * How hard a ride is depends on the family of metrics that leads (Build 1, Stage 2), so it is not kept with a ride's
+ * other tags: it is worked out when asked for, and kept for each family. A ride that states its own keeps that.
+ */
+const withHardness = (w: Workout, t: StoredTags): WorkoutTags => ({ ...t, intensity: t.intensity ?? rideIntensity(w, t.purpose) });
 const cache = new Map<string, WorkoutTags>();
 
 /** A workout's tags: its own when it carries them, otherwise worked out from its content (and kept for Library workouts). */
 export function tagsOf(w: Workout): WorkoutTags {
   // A copy (on the calendar, or edited into the rider's own) may have changed since it was tagged: work it out again.
-  if (w.source !== 'library' || w.libraryId) return compute(w);
-  if (w.tags) return w.tags;
-  const key = `${w.kind}|${w.id}`;
-  if (!cache.has(key)) cache.set(key, compute(w));
-  return cache.get(key)!;
+  if (w.source !== 'library' || w.libraryId) return withHardness(w, compute(w));
+  const key = `${family()}|${w.kind}|${w.id}`;
+  let t = cache.get(key);
+  if (!t) cache.set(key, t = withHardness(w, w.tags ?? compute(w)));
+  return t;
 }
 
 /**

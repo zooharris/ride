@@ -7,7 +7,7 @@ export type Verdict = 'nailed' | 'done' | 'partial' | 'overcooked' | 'missed';
 export interface Compliance {
   verdict: Verdict;
   durationRatio: number;   // actual / planned
-  loadRatio: number;       // actual TSS / planned TSS
+  loadRatio: number;       // actual load / planned load
   reason: string;
 }
 

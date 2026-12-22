@@ -160,8 +160,8 @@ export function breathHistory(rides: HistoryRide[], ftp: number, today: string):
     if (!out.vt1) {
       const brFlat = !br || flatRise(xs, br, FLAT_BR_RISE);
       out.notYet = veFlat && brFlat
-        ? 'Your breathing barely changes with effort across your rides with the strap, so there is no first threshold to read. Check the strap sits snug.'
-        : 'Your rides with the strap don’t show a clear first threshold yet. More easy and steady riding with it will firm it up.';
+        ? 'Your breathing barely changes with effort across your rides with the breathing sensor, so there is no first threshold to read. Check the sensor sits snug.'
+        : 'Your rides with the breathing sensor don’t show a clear first threshold yet. More easy and steady riding with it will firm it up.';
     }
   }
   if (!out.vt1 && !out.notYet) out.notYet = needsSentence(bands, ftp);
@@ -192,7 +192,7 @@ export function needsSentence(bands: HistoryBand[], ftp: number): string {
     const min = Math.max(1, Math.ceil((HISTORY_BAND_SECONDS - s) / 60));
     short.push({ lo, hi, min: s >= HISTORY_BAND_SECONDS ? 0 : min, anotherDay: s >= HISTORY_BAND_SECONDS });
   }
-  if (!short.length) return 'Your rides with the strap don’t show a clear first threshold yet. More easy and steady riding with it will firm it up.';
+  if (!short.length) return 'Your rides with the breathing sensor don’t show a clear first threshold yet. More easy and steady riding with it will firm it up.';
   // Join neighbours.
   const runs: Array<{ lo: number; hi: number; min: number; anotherDay: boolean }> = [];
   for (const x of short) {
@@ -203,7 +203,7 @@ export function needsSentence(bands: HistoryBand[], ftp: number): string {
   const w = (s: number) => Math.round(s * ftp);
   const parts = runs.map((r, i) => r.anotherDay
     ? `riding between ${w(r.lo)} and ${w(r.hi)} W on another day`
-    : `${r.min} ${i === 0 ? 'more minutes of riding with the strap' : 'more'} between ${w(r.lo)} and ${w(r.hi)} W`);
+    : `${r.min} ${i === 0 ? 'more minutes of riding with the breathing sensor' : 'more'} between ${w(r.lo)} and ${w(r.hi)} W`);
   const list = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
   return `Not enough breathing data yet: ${list} would be enough to look.`;
 }

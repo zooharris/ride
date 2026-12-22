@@ -1,4 +1,4 @@
-import { loadsOf, rideLoad } from '../engine/metrics';
+import { loadsOf, rideLoad, plannedLoad } from '../engine/metrics';
 import { coachView } from '../coach/gate';
 import { coachConfig, noteModelResult } from './coachConfig';
 import type { CoachConfig } from '../coach/llm';
@@ -87,7 +87,9 @@ function tssOf(w: Workout): number | undefined { const t = contribution(w).tss; 
 function needsWords(w: PlanWeek | undefined): string | undefined {
   const n = w?.needs;
   if (!n) return undefined;
-  const parts = [`about ${Math.round(n.budgetTss)} TSS in ${n.budgetHours.toFixed(1)} h`];
+  // The budget is on the plan's own scale. Said beside its rides' planned loads as the rider sees them, it is restated by those same rides.
+  const own = w!.sessions.reduce((t, s) => t + s.tss, 0), seen = w!.sessions.reduce((t, s) => t + plannedLoad(s.workout), 0);
+  const parts = [`a load of about ${Math.round(n.budgetTss * (own > 0 ? seen / own : 1))} in ${n.budgetHours.toFixed(1)} h`];
   if (n.hardSessions) parts.push(`${n.hardSessions} hard ride day${n.hardSessions === 1 ? '' : 's'}`);
   if (n.longRideSeconds) parts.push(`a long ride of ${(n.longRideSeconds / 3600).toFixed(1)} h${n.secondLongRideSeconds ? ` and a second of ${(n.secondLongRideSeconds / 3600).toFixed(1)} h` : ''}`);
   if (n.test) parts.push('a test');
@@ -159,7 +161,7 @@ export async function judgeInputs(data: AppData, check?: Replan | null, date = t
   const nw = needsWords(thisWeek);
   if (nw) week.push(`The plan meant this week (${thisWeek!.label}) to carry ${nw}.`);
   const doneWeek = data.rides.filter((r) => r.date >= wk && r.date < date);
-  week.push(doneWeek.length ? `Done this week before today: ${doneWeek.map((r) => `${r.date} ${r.sport} ${Math.round(r.seconds / 60)} min ${Math.round(rideLoad(r) ?? 0)} TSS`).join('; ')} (total ${Math.round(doneWeek.reduce((t, r) => t + (rideLoad(r) ?? 0), 0))} TSS).` : 'Nothing done yet this week before today.');
+  week.push(doneWeek.length ? `Done this week before today: ${doneWeek.map((r) => `${r.date} ${r.sport} ${Math.round(r.seconds / 60)} min load ${Math.round(rideLoad(r) ?? 0)}`).join('; ')} (total load ${Math.round(doneWeek.reduce((t, r) => t + (rideLoad(r) ?? 0), 0))}).` : 'Nothing done yet this week before today.');
   if (check?.review.lines.length) week.push(...check.review.lines.map((l) => `Last week: ${l}`));
 
   // 6. The calendar, with refs.

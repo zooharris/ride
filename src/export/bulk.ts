@@ -104,12 +104,15 @@ export function outOfMemory(e: unknown): boolean {
   return x?.name === 'RangeError' || /out of memory|allocation|array buffer|invalid array length/i.test(x?.message ?? '');
 }
 
-interface Row { date: string; name: string; kind: string; length: string; load: string; from: string; file: string; how: string }
+/** Both families of figures, each in columns of its own: conventional ones, then Antogo's. An activity with one load has it in both. */
+export interface Figures { load?: number; power?: number; intensity?: number; effectiveLoad?: number; effectivePower?: number; effectiveIntensity?: number }
+interface Row { date: string; name: string; kind: string; length: string; figures: Figures; from: string; file: string; how: string }
 
 const csvCell = (s: string) => (/[",\n\r]/.test(s) || /^[=+\-@]/.test(s) ? `"${(/^[=+\-@]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"` : s);
 export function csv(rows: Row[]): string {
-  const head = ['Date', 'Name', 'Kind', 'Length', 'Load (TSS)', 'Came from', 'File', 'How the file was made'];
-  return [head, ...rows.map((r) => [r.date, r.name, r.kind, r.length, r.load, r.from, r.file, r.how])].map((xs) => xs.map(csvCell).join(',')).join('\r\n') + '\r\n';
+  const head = ['Date', 'Name', 'Kind', 'Length', 'Training load', 'Weighted power (W)', 'Intensity', 'Effective Load', 'Effective Power (W)', 'Effective Intensity', 'Came from', 'File', 'How the file was made'];
+  const whole = (n?: number) => (n != null ? String(Math.round(n)) : ''), two = (n?: number) => (n ? n.toFixed(2) : '');
+  return [head, ...rows.map((r) => [r.date, r.name, r.kind, r.length, whole(r.figures.load), whole(r.figures.power), two(r.figures.intensity), whole(r.figures.effectiveLoad), whole(r.figures.effectivePower), two(r.figures.effectiveIntensity), r.from, r.file, r.how])].map((xs) => xs.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }
 
 const HOW_WORDS = { original: 'the original file, unchanged', player: 'Antogo’s ride file', record: 'written from the second-by-second record', summary: 'summary only (no recording exists)' } as const;
@@ -127,7 +130,7 @@ export function readMe(o: { at: Date; part?: { n: number; of: number }; actForma
     L.push(`- ${acts} finished ${acts === 1 ? 'activity' : 'activities'}${o.how.summary ? `: ${files} as ${o.actFormat ? ACTIVITY_FORMAT_LABEL[o.actFormat] : 'files'}, ${o.how.summary} as short text summaries (only a summary exists)` : o.actFormat ? `, as ${ACTIVITY_FORMAT_LABEL[o.actFormat]}` : ''}.`);
   }
   if (wks) L.push(`- ${wks} ${wks === 1 ? 'workout' : 'workouts'} to ride${o.wkFormat ? `, as ${WORKOUT_FORMAT_LABEL[o.wkFormat]}` : ''}. Strength and mobility sessions are readable lists (.txt).`);
-  L.push('- "List of everything.csv": one row per file, with its date, name, kind, length, training load, where it came from and its file name. Any spreadsheet opens it.', '');
+  L.push('- "List of everything.csv": one row per file, with its date, name, kind, length, training load and other figures, where it came from and its file name. Any spreadsheet opens it.', '');
   if (acts) {
     L.push('WHERE THE ACTIVITIES CAME FROM');
     for (const [k, n] of Object.entries(o.sources).sort((a, b) => b[1] - a[1])) L.push(`- ${n} from ${k}`);
@@ -214,8 +217,8 @@ export async function runBulk(o: BulkOptions): Promise<BulkResult> {
           format = fallbackFormat(it.w);
         }
         const f = workoutFile(it.w, format, it.choice, o.profile, o.table, it.date);
-        const st = it.w.kind === 'ride' ? workoutStats(it.w.blocks) : undefined;
-        add(f, { date: it.date ?? '', name: label, kind: KIND_WORDS[it.w.kind] ?? it.w.kind, length: st ? clock(st.seconds) : it.w.minutes ? clock(it.w.minutes * 60) : '', load: String(st?.tss ?? it.w.estimatedTss ?? ''), from: it.from, how: 'workout' });
+        const st = it.w.kind === 'ride' ? workoutStats(it.w.blocks, 'conventional') : undefined, se = it.w.kind === 'ride' ? workoutStats(it.w.blocks, 'effective') : undefined;
+        add(f, { date: it.date ?? '', name: label, kind: KIND_WORDS[it.w.kind] ?? it.w.kind, length: st ? clock(st.seconds) : it.w.minutes ? clock(it.w.minutes * 60) : '', figures: { load: st?.tss ?? it.w.estimatedTss, intensity: st?.intensityFactor, effectiveLoad: se?.tss ?? it.w.estimatedTss, effectiveIntensity: se?.intensityFactor }, from: it.from, how: 'workout' });
         if (format === 'erg') cur().ergUsed = true;
         if (format === 'fit' && (it.w.kind !== 'ride' || it.choice.basis === 'hr')) cur().hrUsed = true;
         result.done++;
@@ -232,7 +235,7 @@ export async function runBulk(o: BulkOptions): Promise<BulkResult> {
       const got = await activityFile(o.credentials, r, it.format ?? o.actFormat, it.origin, it.local);
       if (got.unavailable) result.skipped.push({ name: r.name, date: r.date, why: got.unavailable });
       else {
-        add(got.file, { date: r.date, name: r.name, kind: KIND_WORDS[r.sport] ?? r.sport, length: clock(r.seconds), load: r.tss != null ? String(Math.round(r.tss)) : '', from: it.origin.source, how: HOW_WORDS[got.how] });
+        add(got.file, { date: r.date, name: r.name, kind: KIND_WORDS[r.sport] ?? r.sport, length: clock(r.seconds), figures: { load: r.tss, power: r.normalizedPower, intensity: r.intensityFactor, effectiveLoad: r.effectiveLoad ?? r.tss, effectivePower: r.effectivePower, effectiveIntensity: r.effectiveIntensity }, from: it.origin.source, how: HOW_WORDS[got.how] });
         cur().sources[it.origin.source] = (cur().sources[it.origin.source] ?? 0) + 1;
         cur().how[got.how]++; result.how[got.how]++;
         result.done++;

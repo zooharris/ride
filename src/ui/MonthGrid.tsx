@@ -57,7 +57,7 @@ export function WeekNote({ done, planned, tag }: { done: number; planned: number
   return (
     <>
       <span><b class="num">{done}</b>{planned > 0 && <span class="faint"> of {planned}</span>}</span>
-      <span class="faint">TSS</span>
+      <span class="faint">load</span>
       <span class="mn-bar" title={planned > 0 ? `${Math.round(share * 100)}% of the week's planned load done` : undefined}><i style={`width:${Math.round(share * 100)}%`} /></span>
       {tag && <span class="mn-tag">{tag}</span>}
     </>

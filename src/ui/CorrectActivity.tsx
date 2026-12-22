@@ -171,7 +171,7 @@ export function CorrectActivity({ ride: r, data, planned, workout, onDifferent, 
             {hadHr && (
               <label class="row" style="gap:10px;align-items:flex-start;cursor:pointer;margin-top:10px">
                 <input type="checkbox" style="width:18px;height:18px;margin-top:2px;accent-color:var(--accent)" checked={!!edit?.noHr} disabled={busy} onChange={(e) => { const v = (e.target as HTMLInputElement).checked; void run(() => setFix(r, { noHr: v || undefined }), v ? 'Heart rate left out.' : 'Heart rate counted again.', () => setFix(r, { noHr: v ? undefined : true })); }} />
-                <span><b style="font-weight:600">Leave out the heart rate</b><br /><span class="faint small">For a strap that glitched. {isRide ? 'The ride is scored from its power (from its time alone if it has none), its' : 'The activity is scored from its time alone, its'} heart-rate numbers are hidden, and it is kept out of your heart-rate records.</span></span>
+                <span><b style="font-weight:600">Leave out the heart rate</b><br /><span class="faint small">For a sensor that glitched. {isRide ? 'The ride is scored from its power (from its time alone if it has none), its' : 'The activity is scored from its time alone, its'} heart-rate numbers are hidden, and it is kept out of your heart-rate records.</span></span>
               </label>
             )}
           </Item>
@@ -213,7 +213,7 @@ export function CorrectActivity({ ride: r, data, planned, workout, onDifferent, 
         <div class="fix-plain">
           <label class="row" style="gap:10px;align-items:flex-start;cursor:pointer">
             <input type="checkbox" style="width:18px;height:18px;margin-top:2px;accent-color:var(--accent)" checked={excluded} disabled={busy} onChange={(e) => { const v = (e.target as HTMLInputElement).checked; void run(() => setExcluded(r, v), v ? 'Left out of training load.' : 'Counted toward training load again.', () => setExcluded(r, !v)); }} />
-            <span><b style="font-weight:600">Leave out of training load</b><br /><span class="faint small">{excluded ? `Counts 0 toward fitness, fatigue and your week (it would be ${rideUncounted(r) ?? 0} TSS). It stays in your history.` : 'For something that happened but should not count, like carrying the bike or a walk to the shop. It stays in your history and counts 0 toward fitness, fatigue and your week.'}</span></span>
+            <span><b style="font-weight:600">Leave out of training load</b><br /><span class="faint small">{excluded ? `Counts 0 toward fitness, fatigue and your week (it would be ${rideUncounted(r) ?? 0}). It stays in your history.` : 'For something that happened but should not count, like carrying the bike or a walk to the shop. It stays in your history and counts 0 toward fitness, fatigue and your week.'}</span></span>
           </label>
         </div>
         <div class="fix-plain fix-match">
@@ -228,7 +228,7 @@ export function CorrectActivity({ ride: r, data, planned, workout, onDifferent, 
           ) : matchByHand ?? <p class="faint small" style="margin:4px 0 0">Not matched to a planned session, and none within a week either side is waiting to be done.</p>}
         </div>
       </div>
-      <p class="faint small" style="margin-top:8px">Normalized power, intensity, training load, time in zones, work and drift can't be typed over, on purpose: they follow from the recording and from what is set here. An activity whose load is wrong is put right by correcting what it is measured against, or by leaving it out of training load.</p>
+      <p class="faint small" style="margin-top:8px">Power, intensity and load figures, time in zones, work and drift can't be typed over, on purpose: they follow from the recording and from what is set here. An activity whose load is wrong is put right by correcting what it is measured against, or by leaving it out of training load.</p>
     </section>
   );
 }

@@ -238,7 +238,7 @@ export interface Workout {
   /** For a calendar copy of a Library session: the Library session it came from. */
   libraryId?: string;
   /** What it is for, how long, how hard, and how it rides outdoors (9 Nov 2026): set on every Library workout; see library/tags.ts. */
-  tags?: import('../library/tags').WorkoutTags;
+  tags?: import('../library/tags').StoredTags;
   /** Skills the ride teaches (12 Nov 2026, the ride design guide, section 12). */
   skills?: import('../library/trains').Skill[];
   /** One or two sentences on why its efforts come in the order they do (the guide, section 5). */

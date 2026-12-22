@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { How } from '../lab/Scope';
 import type { AppData } from '../store';
 import { findWorkout, sessionHref, setCurrentEquipment } from '../store';
-import { applyPlan, buildPlan, cancelPlan, changeSig, freshData, getActivePlan, getPlans, planFamily, planIn, plannedTss, putPlan, rejectChanges, renamePlan, replan, type ActivePlan, type PlanWeekSummary } from '../planService';
+import { applyPlan, buildPlan, cancelPlan, changeSig, freshData, getActivePlan, getPlans, ownScale, planIn, plannedTss, putPlan, rejectChanges, renamePlan, replan, type ActivePlan, type PlanWeekSummary } from '../planService';
+import { onScale } from '../../engine/metrics';
 import { changeKeys, diffPlan, type Change, type Replan } from '../../engine/adapt';
 import { weekSummary, type Availability, type AwayRange, type Plan as GeneratedPlan, type PlannedSession } from '../../engine/planner';
 import { contribution } from '../../engine/contribution';
@@ -147,7 +148,7 @@ export function PlanPage({ data, id, editing }: { data: AppData; id: string; edi
               <details class="panel" key={w.start} open={w.start === thisWeek || w.start === addDays(thisWeek, 7)} style="padding:10px 14px">
                 <summary class="row between" style="cursor:pointer;gap:8px">
                   <span class="small"><b>Week of {fmtDate(w.start, { month: 'short', day: 'numeric' })}</b> <span class="muted">· {w.label || w.phase}{away ? ' · away part of the week' : ''}</span></span>
-                  <span class="faint small">{ws.length} session{ws.length === 1 ? '' : 's'} · {w.tss} TSS</span>
+                  <span class="faint small">{ws.length} session{ws.length === 1 ? '' : 's'} · {w.tss} load</span>
                 </summary>
                 {w.summary && <p class="small muted" style="margin:8px 0 0">{w.summary.charAt(0).toUpperCase() + w.summary.slice(1)}</p>}
                 <div class="stack" style="gap:6px;margin-top:10px">
@@ -225,8 +226,8 @@ function EditPlan({ data, plan }: { data: AppData; plan: ActivePlan }) {
   const mine = data.planned.filter((p) => !p.planId || p.planId === plan.id);
 
   async function build() {
-    const built = await buildPlan(data, goal, av, masters, upcoming ? startDate : plan.start, goal.kind === 'event' ? undefined : endDate, away, undefined, undefined, false, planFamily(plan));
-    const changes = diffPlan(mine, workouts, built, undefined, { includeEdited: true });
+    const built = await buildPlan(data, goal, av, masters, upcoming ? startDate : plan.start, goal.kind === 'event' ? undefined : endDate, away, undefined, undefined, false, ownScale(plan));
+    const changes = onScale(ownScale(plan), () => diffPlan(mine, workouts, built, undefined, { includeEdited: true }));
     return { built, changes };
   }
 

@@ -1,4 +1,4 @@
-import { family } from '../engine/metrics';
+import { family, metricNames } from '../engine/metrics';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { PanelDef, Sample } from './ActivityCharts';
 import { chartHeight, COLORS, DASH, HONEST, LANE_H, LineKey } from './LargeView';
@@ -207,7 +207,7 @@ export function ActivityLarge({ name, samples: rawSamples, panels, open, xOf, fm
   const imperial = !!extras?.imperial;
   const partWatts = family() === 'effective' ? more.ep ?? more.np : more.np;
   const moreRows: Array<[string, string]> = [
-    partWatts != null ? ['Normalized power', `${Math.round(partWatts)} W`] : null,
+    partWatts != null ? [metricNames().power, `${Math.round(partWatts)} W`] : null,
     more.workKj != null ? ['Work done', `${Math.round(more.workKj).toLocaleString()} kJ`] : null,
     more.wattsPerBeat != null ? ['Watts per heartbeat', more.wattsPerBeat.toFixed(2)] : null,
     more.driftPct != null ? ['Heart-rate drift', `${more.driftPct.toFixed(1)}%`] : null,

@@ -23,7 +23,7 @@ export function breathFrom(which: 'vt1' | 'vt2', set: number | undefined, tests:
   if (set == null) return undefined;
   const t = [...tests].sort((a, b) => b.date.localeCompare(a.date)).find((x) => same(x[which]?.ve, set));
   if (t) return `${testName(t)} of ${dayWords(t.date, today)}`;
-  if (which === 'vt1' && rides && same(rides.ve, set)) return 'your rides with the strap';
+  if (which === 'vt1' && rides && same(rides.ve, set)) return 'your rides with the breathing sensor';
   return undefined;
 }
 

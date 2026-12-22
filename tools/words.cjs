@@ -6,7 +6,7 @@
  *   npm run words -- --list    every passage
  *   npm run words -- <folder>  another app's src (Cockpit's)
  *
- * The test src/words.test.ts runs it with the suite. It only reports until Stage 2 brings the count to zero.
+ * The test src/words.test.ts runs it with the suite, and fails on any passage it finds.
  */
 const ts = require('typescript');
 const fs = require('node:fs');

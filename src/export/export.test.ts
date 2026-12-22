@@ -282,7 +282,7 @@ describe('file names and folders', () => {
     expect(crc32(new TextEncoder().encode('123456789'))).toBe(0xcbf43926);
   });
   it('the list escapes what a spreadsheet would misread', () => {
-    const t = csv([{ date: '2026-11-08', name: 'Ride, "fast"', kind: 'Ride', length: '1:00:00', load: '50', from: 'Garmin', file: 'x.fit', how: 'record' }, { date: '', name: '=SUM(A1)', kind: 'Ride', length: '', load: '', from: '', file: '', how: '' }]);
+    const t = csv([{ date: '2026-11-08', name: 'Ride, "fast"', kind: 'Ride', length: '1:00:00', figures: { load: 60, power: 210, intensity: 0.84, effectiveLoad: 50, effectivePower: 192, effectiveIntensity: 0.768 }, from: 'Garmin', file: 'x.fit', how: 'record' }, { date: '', name: '=SUM(A1)', kind: 'Ride', length: '', figures: {}, from: '', file: '', how: '' }]);
     expect(t).toContain('"Ride, ""fast"""');
     expect(t).toContain(`"'=SUM(A1)"`);
   });
@@ -333,7 +333,7 @@ describe('the bulk export', () => {
     expect(res.done).toBe(1);
   });
   it('the note lists where activities came from', () => {
-    const note = readMe({ at: new Date(2026, 10, 12), rows: [{ date: '2026-11-08', name: 'x', kind: 'Ride', length: '', load: '', from: 'Garmin', file: 'x.fit', how: 'original' }], failed: [], skipped: [], ftp: 250, ergUsed: true, hrUsed: false, how: { original: 1, player: 0, record: 0, summary: 0 }, sources: { Garmin: 1 } });
+    const note = readMe({ at: new Date(2026, 10, 12), rows: [{ date: '2026-11-08', name: 'x', kind: 'Ride', length: '', figures: {}, from: 'Garmin', file: 'x.fit', how: 'original' }], failed: [], skipped: [], ftp: 250, ergUsed: true, hrUsed: false, how: { original: 1, player: 0, record: 0, summary: 0 }, sources: { Garmin: 1 } });
     expect(note).toMatch(/1 from Garmin/);
     expect(note).toMatch(/duplicate/);
     expect(note).toMatch(/FTP of 250 W/);

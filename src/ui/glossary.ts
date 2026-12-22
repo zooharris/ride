@@ -1,4 +1,4 @@
-import { fixedNumbers } from '../engine/metrics';
+import { family, fixedNumbers, metricNames } from '../engine/metrics';
 /**
  * The app's words for its numbers, in one place: Help's "The numbers,
  * explained" reads `long`, the hover texts on Today, the fitness chart and the
@@ -19,9 +19,14 @@ export const GLOSSARY = {
     long: 'A run is scored from heart rate and time, the same way an HR-only ride is. With no heart rate it takes Intervals.icu\'s own load; with neither, 55 an hour, marked ≈ as an estimate.',
   },
   tss: {
-    term: 'Training load (TSS)',
-    short: 'How much the ride cost you, from power. An hour flat out at FTP is 100',
-    long: 'How much a session cost. An hour flat out at FTP is 100. Rides compute it from power, or from heart rate when there was no meter (a zone-2 heart rate costs what zone-2 power costs); a ride with neither is estimated from its time and marked ≈; a recording under five minutes, or a "ride" at car speed, is not training and counts 0; strength, mobility and walks are estimated from duration and effort, and a logged effort rating replaces the estimate.',
+    term: 'Training load',
+    short: 'How much the ride cost you, from its weighted power. An hour at FTP is 100',
+    long: 'How much a session cost you. An hour at FTP is 100. A ride is scored from its weighted power, or from heart rate when there was no power meter (a zone-2 heart rate costs what zone-2 power costs); a ride with neither is worked out from its time and marked ≈; a recording under five minutes, or a "ride" at car speed, is not training and counts 0. Strength, mobility and walks are worked out from their length and effort, and an effort rating you give takes over. An activity without power has this one load whichever metrics lead.',
+  },
+  ownLoad: {
+    term: 'Effective Load',
+    short: 'How much the ride cost you, from its Effective Power. An hour at FTP is 100',
+    long: 'How much a ride cost you, from its time and its Effective Power against your FTP. An hour at FTP is 100. On an uneven ride it is lower than Training load; on a steady one the two agree. Walks, runs, strength and rides scored from heart rate have one load, and it counts beside Effective Load in your week, fitness and fatigue.',
   },
   ftp: {
     term: 'FTP',
@@ -39,24 +44,34 @@ export const GLOSSARY = {
     long: `Seven zones (${ZONE_NAMES.map((n, i) => `${i + 1} ${n}`).join(', ')}), by power and by heart rate as the zone tables set in Settings (on the bike, and on foot for runs and walks), always in the same colors: gray, blue, green, yellow, orange, red, purple. Charts write them Z1 to Z7 with the key underneath. Intervals.icu may report heart-rate zones of its own on an activity; those are shown as it gives them.`,
   },
   np: {
-    term: 'Normalized power',
-    short: 'What the ride felt like in steady watts; surges count more than coasting',
-    long: 'What a ride felt like in steady watts; surges count more than coasting. Calendar rows show it as "180 W normalized".',
+    term: 'Weighted power',
+    short: 'The steady power the ride was worth, the usual way: a 30-second average, with hard moments counted for much more',
+    long: 'The steady power a ride was worth, worked out the usual way: power averaged over 30 seconds, with hard moments counted for much more than easy ones. Calendar rows write it as "180 W weighted".',
+  },
+  ownPower: {
+    term: 'Effective Power',
+    short: 'The steady power the ride was worth to your body: your power followed with a 60-second delay, harder moments counted for more',
+    long: 'The steady power a ride was worth to your body. Antogo follows your power with a 60-second delay, as the body does, and counts harder moments for more. On an uneven ride it is lower than weighted power; on a steady one the two agree. Calendar rows write it as "176 W effective".',
   },
   intensity: {
     term: 'Intensity',
-    short: 'Normalized power over FTP. 0.70 is endurance, 1.00 is threshold',
-    long: 'Normalized power over FTP (the intensity factor, sometimes written IF). 0.70 is endurance, 1.00 is threshold. A ride without power has none; the app then judges it by heart rate.',
+    short: 'Weighted power as a share of FTP. 0.70 is endurance, 1.00 is threshold',
+    long: 'Weighted power as a share of FTP. 0.70 is endurance, 1.00 is threshold. A ride without power has none; the app then judges it by heart rate.',
+  },
+  ownIntensity: {
+    term: 'Effective Intensity',
+    short: 'Effective Power as a share of FTP. 1.00 is threshold; an uneven endurance ride is about 0.60',
+    long: 'Effective Power as a share of FTP. 1.00 is threshold. A steady endurance ride is about 0.70, as on the conventional scale; an uneven one outdoors is about 0.60. A ride without power has none; the app then judges it by heart rate.',
   },
   fitness: {
     term: 'Fitness',
-    short: '42-day weighted average of daily training load',
-    long: 'A 42-day weighted average of daily training load. It rises slowly with consistent training and is what a goal needs on the day.',
+    short: '42-day weighted average of daily load',
+    long: 'A 42-day weighted average of the load of each day. It rises slowly with consistent training and is what a goal needs on the day. With Antogo\'s metrics leading it is usually a lower number than with the conventional ones, because uneven rides count for less; it does not mean you are less fit.',
   },
   fatigue: {
     term: 'Fatigue',
-    short: '7-day weighted average of daily training load',
-    long: 'A 7-day weighted average of daily training load. It rises fast after hard days and falls fast with rest.',
+    short: '7-day weighted average of daily load',
+    long: 'A 7-day weighted average of the load of each day, on the same scale as fitness. It rises fast after hard days and falls fast with rest.',
   },
   form: {
     term: 'Form',
@@ -78,9 +93,9 @@ export const GLOSSARY = {
     long: 'Your best average power held for each length of effort; watts per kilogram divides it by your weight, the fairer way to compare climbing ability.',
   },
   ef: {
-    term: 'Efficiency factor',
-    short: 'Normalized power per heartbeat. Rising over months on the same kind of ride means aerobic fitness is improving',
-    long: 'Normalized power per heartbeat. Rising over months on the same kind of ride means aerobic fitness is improving.',
+    term: 'Watts per heartbeat',
+    get short(): string { return `${metricNames().power} divided by average heart rate. Rising over months on the same kind of ride means aerobic fitness is improving`; },
+    get long(): string { return `${metricNames().power} divided by average heart rate. Rising over months on the same kind of ride means aerobic fitness is improving.`; },
   },
   drift: {
     term: 'Heart-rate drift',
@@ -110,7 +125,7 @@ export const GLOSSARY = {
   vt: {
     term: 'Breathing thresholds (VT1, VT2)',
     short: 'Where your breathing turns more steeply upward on a ramp: VT1 the top of endurance, VT2 the most you can sustain',
-    long: 'On a Ramp Test ridden with a breathing strap, the liters of air you breathe a minute climb steadily, then bend upward twice. The first bend (VT1) is the top of all-day endurance riding; the second (VT2) is the most you can sustain for long. They stand in for your lactate thresholds (LT1 and LT2), which only a blood test measures, and they set the breathing zones: zone 2 ends at VT1 and zone 3 at VT2.',
+    long: 'On a Ramp Test ridden with a breathing sensor, the liters of air you breathe a minute climb steadily, then bend upward twice. The first bend (VT1) is the top of all-day endurance riding; the second (VT2) is the most you can sustain for long. They stand in for your lactate thresholds (LT1 and LT2), which only a blood test measures, and they set the breathing zones: zone 2 ends at VT1 and zone 3 at VT2.',
   },
   readiness: {
     term: 'Readiness',
@@ -124,8 +139,13 @@ export const GLOSSARY = {
   },
 } satisfies Record<string, Term>;
 
+/** A term in the family of metrics that leads, for the hover texts and the "i" on its figures. */
+export const leadTerm = (of: 'power' | 'intensity' | 'load'): Term => (family() === 'effective'
+  ? { power: GLOSSARY.ownPower, intensity: GLOSSARY.ownIntensity, load: GLOSSARY.ownLoad }
+  : { power: GLOSSARY.np, intensity: GLOSSARY.intensity, load: GLOSSARY.tss })[of];
+
 /** The order of Help's "The numbers, explained". */
-export const NUMBERS_ORDER: Array<keyof typeof GLOSSARY> = ['tss', 'ftp', 'lthr', 'vo2max', 'vt', 'zones', 'np', 'intensity', 'fitness', 'fatigue', 'form', 'ramp', 'powerCurve', 'ef', 'drift', 'hrv', 'readiness', 'effort', 'runLoad'];
+export const NUMBERS_ORDER: Array<keyof typeof GLOSSARY> = ['ftp', 'ownPower', 'ownIntensity', 'ownLoad', 'np', 'intensity', 'tss', 'lthr', 'vo2max', 'vt', 'zones', 'fitness', 'fatigue', 'form', 'ramp', 'powerCurve', 'ef', 'drift', 'hrv', 'readiness', 'effort', 'runLoad'];
 
 /** The hover text on each readiness row on Today. */
 export const READINESS_HELP: Record<string, string> = {

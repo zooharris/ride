@@ -491,7 +491,8 @@ export async function sendWorkout(c: IntervalsCredentials, workout: Workout, dat
 }
 
 function rideEvent(workout: Workout, date: string, basis: Basis, profile?: HrProfile) {
-  const stats = workoutStats(workout.blocks);
+  // Always the conventional figure, whichever family leads: Intervals.icu works in that scale.
+  const stats = workoutStats(workout.blocks, 'conventional');
   const zones = profile?.ftp ? rideLadders({ ...profile, ftp: profile.ftp }) : undefined;
   return {
     category: 'WORKOUT',

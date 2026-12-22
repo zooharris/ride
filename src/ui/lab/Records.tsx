@@ -29,7 +29,7 @@ export function recordValue(v: number, unit: RecordUnit, imperial: boolean): [st
     case 'time': return [hmm(v), ''];
     case 'climb': return [thousands(imperial ? v * 3.28084 : v), imperial ? 'ft' : 'm'];
     case 'speed': return [(imperial ? v * 2.236936 : v * 3.6).toFixed(1), imperial ? 'mph' : 'km/h'];
-    case 'load': return [String(Math.round(v)), 'TSS'];
+    case 'load': return [String(Math.round(v)), 'load'];
     case 'kJ': return [thousands(v), 'kJ'];
     case 'bpm': return [String(Math.round(v)), 'bpm'];
     case 'days': return [String(Math.round(v)), v === 1 ? 'day' : 'days'];

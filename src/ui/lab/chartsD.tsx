@@ -44,7 +44,7 @@ export const overlayChart: LabChart = {
 export const weekLoadChart: LabChart = {
   id: 'weekload', name: 'Weekly load against the plan', about: 'Each week’s training load, with what the plan asked for.', question: 'plan', words: 'tss week planned done',
   ready: any,
-  tile: (L) => { const w = weekly(L, (r) => rideLoad(r) ?? 0); return { mini: <Mini label="Your training load, week by week" bars={{ vals: w, color: C.gold }} />, figure: w.length ? `${Math.round(w[w.length - 1])} TSS` : undefined, label: w.length ? 'this week so far' : 'no training in this period' }; },
+  tile: (L) => { const w = weekly(L, (r) => rideLoad(r) ?? 0); return { mini: <Mini label="Your training load, week by week" bars={{ vals: w, color: C.gold }} />, figure: w.length ? `${Math.round(w[w.length - 1])} load` : undefined, label: w.length ? 'this week so far' : 'no training in this period' }; },
   ownPeriod: true,
   Page: card(['load']),
 };
@@ -58,7 +58,7 @@ export const totalsChart: LabChart = {
 };
 
 export const aerobicChart: LabChart = {
-  id: 'aerobic', name: 'Aerobic efficiency', about: 'Power for each heartbeat on steady rides, and how far heart rate drifts.', question: 'fitter', words: 'efficiency factor decoupling drift ef',
+  id: 'aerobic', name: 'Aerobic efficiency', about: 'Power for each heartbeat on steady rides, and how far heart rate drifts.', question: 'fitter', words: 'watts per heartbeat efficiency decoupling drift ef',
   ready: any,
   tile: (L) => { const e = inRange(L.measures.values('ef'), L.from, L.to); const last = e[e.length - 1]; return { mini: <Mini label="Your efficiency on steady rides" lines={[{ vals: e.map((q) => q[1]), color: C.tempo, width: 1.8, area: true }]} />, figure: last ? last[1].toFixed(2) : undefined, label: last ? 'watts for each heartbeat, newest steady ride' : 'no steady rides in this period' }; },
   ownPeriod: true,

@@ -59,7 +59,7 @@ export function PrintView({ data, planId, params }: { data: AppData; planId?: st
         <h1>{plan.name}</h1>
         <div class="p-sub">{goalText} · {weeks.length} weeks · {fmt(plan.start, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })} to {fmt(plan.goalDate, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}{pages.length > 1 ? ` · page ${page} of ${pages.length}` : ''}</div>
       </div>
-      <div class="p-meta"><b>{profile.name}</b> · FTP {knownFtp(profile) ? `${profile.ftp} W` : 'not known yet'} · threshold HR {knownLthr(profile) ? `${profile.lthr} bpm` : 'not known yet'}{commitments ? <><br />Standing: {commitments}</> : null}<br />{Math.round(totalHours)} hours · {totalTss} TSS planned</div>
+      <div class="p-meta"><b>{profile.name}</b> · FTP {knownFtp(profile) ? `${profile.ftp} W` : 'not known yet'} · threshold HR {knownLthr(profile) ? `${profile.lthr} bpm` : 'not known yet'}{commitments ? <><br />Standing: {commitments}</> : null}<br />{Math.round(totalHours)} hours · {totalTss} load planned</div>
     </div>
   );
   const Legend = () => (
@@ -70,7 +70,7 @@ export function PrintView({ data, planId, params }: { data: AppData; planId?: st
     </div>
   );
   const Footer = ({ page }: { page: number }) => (
-    <div class="p-ft"><span>Zone 2 = conversational effort. TSS = training load; an hour flat out at FTP is 100. Sessions done, missed or changed in the app show that way the next time you print.</span><span>{APP_NAME} · printed {fmt(today(), { month: 'short', day: 'numeric', year: 'numeric' })} · page {page} of {pages.length}</span></div>
+    <div class="p-ft"><span>Zone 2 = conversational effort. Load is what a session costs you: an hour at FTP is 100. Sessions done, missed or changed in the app show that way the next time you print.</span><span>{APP_NAME} · printed {fmt(today(), { month: 'short', day: 'numeric', year: 'numeric' })} · page {page} of {pages.length}</span></div>
   );
 
   return (
@@ -99,7 +99,7 @@ export function PrintView({ data, planId, params }: { data: AppData; planId?: st
                           {ds.map((p) => { const w2 = workoutOf(p); if (!w2) return null; return <div class={`s k-${w2.kind}${p.status === 'completed' ? ' done' : p.status === 'missed' ? ' missed' : ''}`} key={p.id}><span class="nm">{p.status === 'completed' ? '✓ ' : p.status === 'missed' ? '✗ ' : ''}{shortName(w2)}</span> <span class="du">{hm(minutesOf(w2))}</span></div>; })}
                         </td>
                       ))}
-                      <td class="tot"><div><b>{w.hours.toFixed(1)} h</b></div><div>{w.tss} TSS</div></td>
+                      <td class="tot"><div><b>{w.hours.toFixed(1)} h</b></div><div>{w.tss} load</div></td>
                     </tr>
                   ))}
                 </tbody>
@@ -109,7 +109,7 @@ export function PrintView({ data, planId, params }: { data: AppData; planId?: st
             <div class="p-cols">
               {pw.map((w) => (
                 <div class={`p-lw${w.phase === 'Recovery' ? ' recovery' : ''}`} key={w.start}>
-                  <div class="p-lh"><b>Week {w.index}</b> · {fmt(w.start)}{w.phase ? ` · ${PHASE[w.phase.toLowerCase()] ?? w.phase}` : ''} · {w.hours.toFixed(1)} h · {w.tss} TSS</div>
+                  <div class="p-lh"><b>Week {w.index}</b> · {fmt(w.start)}{w.phase ? ` · ${PHASE[w.phase.toLowerCase()] ?? w.phase}` : ''} · {w.hours.toFixed(1)} h · {w.tss} load</div>
                   {w.days.map((ds, k) => ds.length ? (
                     <div class="p-li" key={k}><span class="ld">{fmt(addDays(w.start, k), { weekday: 'short', day: 'numeric' })}</span><span>{ds.map((p, j) => { const w2 = workoutOf(p); if (!w2) return null; return <span key={p.id}>{j ? ' · ' : ''}<span class={`lk k-${w2.kind}`}>{p.status === 'completed' ? '✓ ' : p.status === 'missed' ? '✗ ' : ''}{shortName(w2)} <span class="du">({hm(minutesOf(w2))})</span></span></span>; })}</span></div>
                   ) : null)}

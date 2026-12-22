@@ -110,8 +110,8 @@ export function loadSignal(loads: Array<{ date: string; tss: number }>, date: st
   const pct = (r: number) => Math.round(r * 100);
   const weekday = new Date(y + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'long' });
   const dayWords = day(y) === 0 ? 'yesterday was a rest day'
-    : byWeekday ? (r1 >= 0.8 ? `yesterday's training load (${Math.round(day(y))} TSS) was above your usual for a ${weekday}` : r1 <= 0.2 ? `yesterday's training load (${Math.round(day(y))} TSS) was below your usual for a ${weekday}` : `yesterday's training load (${Math.round(day(y))} TSS) was about your usual for a ${weekday}`)
-    : `yesterday's training load (${Math.round(day(y))} TSS) was more than ${pct(r1)}% of your days in the last 8 weeks`;
+    : byWeekday ? (r1 >= 0.8 ? `yesterday's load (${Math.round(day(y))}) was above your usual for a ${weekday}` : r1 <= 0.2 ? `yesterday's load (${Math.round(day(y))}) was below your usual for a ${weekday}` : `yesterday's load (${Math.round(day(y))}) was about your usual for a ${weekday}`)
+    : `yesterday's load (${Math.round(day(y))}) was more than ${pct(r1)}% of your days in the last 8 weeks`;
   const threeWords = r3 >= 0.8 ? 'the last three days together were among your heavier spells' : r3 <= 0.2 ? 'the last three days together were light for you' : 'the last three days together were about your usual';
   return { z, words: `${dayWords}, and ${threeWords}` };
 }

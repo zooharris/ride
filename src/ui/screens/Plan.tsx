@@ -258,7 +258,7 @@ export function Plan({ data }: { data: AppData }) {
             <h2 style="margin-bottom:12px">Weekly load</h2>
             <div class="panel">
               <PlanTimeline weeks={plan.weeks} goalDate={plan.goalDate} event={goal.kind === 'event' ? (goal.name || 'Event') : undefined} bars />
-              <p class="faint small" style="margin-top:6px">Planned training load (TSS) for each week, colored by phase. Load climbs through each block and drops in the recovery weeks, so fitness can catch up with the work. Tap or hover over a week for its name and load.</p>
+              <p class="faint small" style="margin-top:6px">Planned load for each week, colored by phase. Load climbs through each block and drops in the recovery weeks, so fitness can catch up with the work. Tap or hover over a week for its name and load.</p>
             </div>
           </section>
 
@@ -277,7 +277,7 @@ export function Plan({ data }: { data: AppData }) {
                   <button class="row between" style="width:100%;background:none;border:0;padding:0;cursor:pointer;text-align:left" onClick={() => setOpenWeek(openWeek === w.index ? null : w.index)}>
                     <div>
                       <b>{w.label}</b> <span class="faint small">· {fmtDate(w.start, { month: 'short', day: 'numeric' })}</span>
-                      <div class="faint small">{w.summary ? w.summary.replace(/^Week \d+: /, '').replace(/^./, (c) => c.toUpperCase()) : <>{w.sessions.filter((s) => s.kind === 'ride').length} rides, {w.sessions.filter((s) => s.kind === 'strength').length} strength{w.sessions.some((s) => s.kind === 'walk') ? `, ${w.sessions.filter((s) => s.kind === 'walk').length} walk${w.sessions.filter((s) => s.kind === 'walk').length > 1 ? 's' : ''}` : ''} · {w.hours} h · {w.tss} TSS</>}</div>
+                      <div class="faint small">{w.summary ? w.summary.replace(/^Week \d+: /, '').replace(/^./, (c) => c.toUpperCase()) : <>{w.sessions.filter((s) => s.kind === 'ride').length} rides, {w.sessions.filter((s) => s.kind === 'strength').length} strength{w.sessions.some((s) => s.kind === 'walk') ? `, ${w.sessions.filter((s) => s.kind === 'walk').length} walk${w.sessions.filter((s) => s.kind === 'walk').length > 1 ? 's' : ''}` : ''} · {w.hours} h · {w.tss} load</>}</div>
                     </div>
                     <div class="row" style="gap:4px">
                       {w.sessions.map((s, k) => s.kind === 'ride' ? <div key={k} style="width:30px"><WorkoutProfile blocks={s.workout.blocks} height={16} ratio={1.9} /></div> : <KindDot key={k} kind={s.kind} />)}
@@ -292,7 +292,7 @@ export function Plan({ data }: { data: AppData }) {
                             {s.kind === 'ride' ? <WorkoutProfile blocks={s.workout.blocks} height={28} ratio={2.2} /> : <KindDot kind={s.kind} big />}
                             <div class="t">
                               <b>{s.workout.name} <span class="faint" style="font-weight:400">· {fmtDate(s.date, { weekday: 'short', day: 'numeric' })}</span></b>
-                              <span>{clock(s.seconds)} · {s.tss} TSS · {s.kind === 'ride' ? FAMILY_LABEL[s.workout.family] : KIND_LABEL[s.kind]}</span>
+                              <span>{clock(s.seconds)} · {s.tss} load · {s.kind === 'ride' ? FAMILY_LABEL[s.workout.family] : KIND_LABEL[s.kind]}</span>
                               <div class="muted small" style="margin-top:4px;white-space:normal;line-height:1.4">{s.reason}</div>
                             </div>
                           </div>
@@ -333,7 +333,7 @@ function Projection({ series, required, taperStart, goalDate }: { series: Fitnes
     <div>
       <How>
         What your fitness, fatigue and form would do if every session in this plan is done as written, day by day from today to the goal.
-        Fitness is the same number as on the Today page: a 42-day weighted average of daily training load (TSS). Fatigue is the 7-day average; form is fitness minus fatigue. Fitness only rises while fatigue sits above it, so form is negative through a build (the shaded "building" band) and comes back up in recovery weeks and the taper; above zero is where you want to be on an event day, not every day.
+        Fitness is the same number as on the Today page: a 42-day weighted average of daily load. Fatigue is the 7-day average; form is fitness minus fatigue. Fitness only rises while fatigue sits above it, so form is negative through a build (the shaded "building" band) and comes back up in recovery weeks and the taper; above zero is where you want to be on an event day, not every day.
         {required > 0 && ' The dashed line is the fitness the goal asks for.'}
       </How>
       <LineChart

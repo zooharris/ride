@@ -24,6 +24,8 @@ export interface ParsedActivity {
   device?: string;
   /** The FTP set on the device that day, when the file says. */
   ftp?: number;
+  /** Antogo's metrics as the file states them, when Antogo or Cockpit made it. A ride's figures are worked out from its recording all the same. */
+  effective?: FitSummary['effective'];
   format: 'fit' | 'tcx' | 'gpx';
 }
 
@@ -87,7 +89,7 @@ export function fitParsed(streams: StreamSet | undefined, s: FitSummary): Parsed
     elapsedS, movingS: s.timerS != null ? Math.round(s.timerS) : undefined,
     distanceM: s.distanceM ?? lastOf(streams?.distance), ascentM: s.ascentM, descentM: s.descentM, calories: s.calories,
     device: s.product || (s.manufacturer != null ? MAKERS[s.manufacturer] : undefined),
-    ...(s.thresholdPower && s.thresholdPower >= 50 && s.thresholdPower <= 600 ? { ftp: s.thresholdPower } : {}), format: 'fit',
+    ...(s.thresholdPower && s.thresholdPower >= 50 && s.thresholdPower <= 600 ? { ftp: s.thresholdPower } : {}), ...(s.effective ? { effective: s.effective } : {}), format: 'fit',
   };
 }
 

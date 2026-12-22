@@ -62,8 +62,8 @@ function FitnessPage({ L }: { L: LabData }) {
   const todayRule = proj.length ? [{ x: x(L.t), label: 'Today', color: C.white, dash: '2 3' }] : [];
   const join = (k: 'ctl' | 'atl' | 'tsb') => [[x(last.date), last[k]] as [number, number], ...proj.map((p) => [x(p.date), p[k]] as [number, number])];
   const top: Series[] = [
-    { name: 'Training stress, each day', kind: 'bars', pts: s.map((p) => [x(p.date), Math.round(load.get(p.date)?.tss ?? 0)] as [number, number]), color: C.bar, axis: 1, barW: 0.7, opacity: 0.22 },
-    ...(proj.length ? [{ name: 'Planned stress', kind: 'bars' as const, pts: proj.map((p) => [x(p.date), Math.round(ahead.tss.get(p.date) ?? 0)] as [number, number]), color: C.grey2, axis: 1 as const, barW: 0.7, opacity: 0.7 }] : []),
+    { name: 'Load, each day', kind: 'bars', pts: s.map((p) => [x(p.date), Math.round(load.get(p.date)?.tss ?? 0)] as [number, number]), color: C.bar, axis: 1, barW: 0.7, opacity: 0.22 },
+    ...(proj.length ? [{ name: 'Planned load', kind: 'bars' as const, pts: proj.map((p) => [x(p.date), Math.round(ahead.tss.get(p.date) ?? 0)] as [number, number]), color: C.grey2, axis: 1 as const, barW: 0.7, opacity: 0.7 }] : []),
     { name: 'Fatigue', kind: 'line', pts: s.map((p) => [x(p.date), p.atl]), color: C.violet, width: 1.1 },
     { name: 'Fitness', kind: 'line', pts: s.map((p) => [x(p.date), p.ctl]), color: C.gold, width: 2.2, glow: true, area: 0.16 },
     ...(proj.length ? [{ name: 'Fatigue, if the plan is ridden', kind: 'line' as const, pts: join('atl'), color: C.violet, width: 1, dash: '3 4' }, { name: 'Fitness, if the plan is ridden', kind: 'line' as const, pts: join('ctl'), color: C.gold, width: 2, dash: '6 5' }] : []),
@@ -82,25 +82,25 @@ function FitnessPage({ L }: { L: LabData }) {
           { name: 'Fitness', value: f.ctl.toFixed(1), color: C.gold },
           { name: 'Fatigue', value: f.atl.toFixed(1), color: C.violet },
           { name: 'Form', value: sg(f.tsb), color: formColor(f.tsb), kind: 'block' },
-          { name: future ? 'Planned stress that day' : 'Training stress that day', value: `${Math.round(future ? ahead.tss.get(f.date) ?? 0 : day?.tss ?? 0)} TSS`, color: C.bar, kind: 'block' },
+          { name: future ? 'Planned load that day' : 'Load that day', value: `${Math.round(future ? ahead.tss.get(f.date) ?? 0 : day?.tss ?? 0)}`, color: C.bar, kind: 'block' },
           { name: 'Fitness gained in the 7 days to it', value: wk ? sg(f.ctl - wk.ctl, 1) : '–' },
         ]} />
         {!future && (day?.names.length ? <><ul class="lc-acts">{L.rides.filter((q) => q.date === f.date).map((q) => <li key={q.id}><a href={`#/rides/${q.id}`}>{q.name} ›</a></li>)}</ul><p><a href={`#/calendar?d=${f.date}`}>This day on the calendar ›</a></p></> : <p>Nothing recorded that day.</p>)}
         <hr /><p>Highest fitness in this period: {Math.round(peak.ctl)}, on {short(peak.date)}. Lowest: {Math.round(low.ctl)}, on {short(low.date)}.</p>
       </>}
-      legend={<Legend items={[{ name: 'Fitness', color: C.gold }, { name: 'Fatigue', color: C.violet }, { name: 'Training stress each day (right-hand scale)', color: C.bar, kind: 'block' }, ...(proj.length ? [{ name: 'If the plan is ridden', color: C.gold, dash: '6 5' }] : []), ...FORM_ZONES.map((q, k) => ({ name: q.name, color: FORM_C[k], kind: 'block' as const })).reverse()]} />}
-      how={<>Three lanes share one span of days. On top, the gold line is fitness, your average daily training stress over about six weeks; the thin violet line is fatigue, the same over one week; the faint bars are each day’s stress.{proj.length ? ' Right of “Today”, the dashed lines are where both go if the rides on your calendar are ridden as written.' : ''} In the middle, form is fitness less fatigue, colored by the band it sits in. At the bottom, each bar is the fitness gained or lost in a week; the dashed line marks +{rampWise()}, above which a week is building faster than is wise for long. Run a finger across any lane to read a day in all three.</>}
+      legend={<Legend items={[{ name: 'Fitness', color: C.gold }, { name: 'Fatigue', color: C.violet }, { name: 'Load each day (right-hand scale)', color: C.bar, kind: 'block' }, ...(proj.length ? [{ name: 'If the plan is ridden', color: C.gold, dash: '6 5' }] : []), ...FORM_ZONES.map((q, k) => ({ name: q.name, color: FORM_C[k], kind: 'block' as const })).reverse()]} />}
+      how={<>Three lanes share one span of days. On top, the gold line is fitness, your average daily load over about six weeks; the thin violet line is fatigue, the same over one week; the faint bars are each day’s load.{proj.length ? ' Right of “Today”, the dashed lines are where both go if the rides on your calendar are ridden as written.' : ''} In the middle, form is fitness less fatigue, colored by the band it sits in. At the bottom, each bar is the fitness gained or lost in a week; the dashed line marks +{rampWise()}, above which a week is building faster than is wise for long. Run a finger across any lane to read a day in all three.</>}
       plain={<>Fitness climbs when the weeks are steady and falls when they stop. Form below zero is normal while you are building; it is “too much” only when it stays under {formEdges().much}. A week that adds more than {rampWise()} to fitness is a general sign of building faster than is wise for long.</>}
       tiles={[
         { name: 'Fitness', value: Math.round(last.ctl), note: `${Math.abs(change) < fixedNumbers().fitness.change ? 'level' : sg(change)} over ${periodWords(L)}`, color: C.gold },
-        { name: 'Fatigue', value: Math.round(last.atl), note: 'the last week’s average daily stress', color: C.violet },
+        { name: 'Fatigue', value: Math.round(last.atl), note: 'the last week’s average daily load', color: C.violet },
         { name: 'Form', value: sg(last.tsb), note: z.name, color: formColor(last.tsb) },
         ...(lastGain ? [{ name: 'Gained this week', value: sg(lastGain.gain, 1), note: lastGain.gain > rampWise() ? `above +${rampWise()}: more than is wise for long` : lastGain.gain < 0 ? 'fitness is falling' : 'a steady build', color: lastGain.gain > rampWise() ? C.vo2 : lastGain.gain < 0 ? C.grey : C.good }] : []),
       ]}
-      table={{ name: `Fitness fatigue form ${L.from} to ${L.to}`, head: ['Date', 'Fitness', 'Fatigue', 'Form', 'Stress (TSS)'], rows: s.map((p) => [p.date, p.ctl.toFixed(1), p.atl.toFixed(1), p.tsb.toFixed(1), Math.round(load.get(p.date)?.tss ?? 0)]).reverse() }}
+      table={{ name: `Fitness fatigue form ${L.from} to ${L.to}`, head: ['Date', 'Fitness', 'Fatigue', 'Form', 'Load'], rows: s.map((p) => [p.date, p.ctl.toFixed(1), p.atl.toFixed(1), p.tsb.toFixed(1), Math.round(load.get(p.date)?.tss ?? 0)]).reverse() }}
       question={{ id: 'fitter', ask: 'Am I getting fitter?' }}
     >
-      <Scope title="Fitness and fatigue" label="Fitness and fatigue, with each day’s training stress behind" x0={0} x1={x1} xTicks={ticks} series={top} y2Unit="TSS" yMin={0} y2Min={0} rules={todayRule}
+      <Scope title="Fitness and fatigue" label="Fitness and fatigue, with each day’s load behind" x0={0} x1={x1} xTicks={ticks} series={top} y2Unit="load" yMin={0} y2Min={0} rules={todayRule}
         snap={all.map((p) => x(p.date))} at={at} onAt={setAt} />
       <Scope title="Form" label="Form, colored by its named band" height={170} x0={0} x1={x1} xTicks={ticks} yMin={fLo} yMax={fHi}
         series={[{ name: 'Form', kind: 'line', pts: s.map((p) => [x(p.date), p.tsb]), color: C.white, width: 2.2, colorAt: (y) => formColor(y) }, ...(proj.length ? [{ name: 'Form, if the plan is ridden', kind: 'line' as const, pts: join('tsb'), color: C.grey, width: 1.6, dash: '5 4' }] : [])]}

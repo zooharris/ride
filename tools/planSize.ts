@@ -74,7 +74,10 @@ const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0), one = (x: number) =
 const HARD = new Set(['tempo', 'sweetspot', 'threshold', 'vo2max', 'anaerobic', 'test']);
 const lines: string[] = ['# Plan sizes under each choice of metrics', '',
   'Made-up riders, 16 weeks of made-up rides each, FTP 250 W. The same goal and the same free hours; only the Metrics setting differs. Riding and all other sessions are counted. Written by `tools/planSize.ts`.', ''];
-const totals: string[] = [];
+const totals: string[] = [], asRidden: string[] = [];
+const WORDS = { 'on-track': 'on track', close: 'close', short: 'short', 'no-target': 'no target' } as Record<Plan['verdict'], string>;
+/** What the plan expects fitness to reach, of what the goal wants. */
+const reach = (p: Plan): string => (p.requiredCtl ? `${p.projectedCtl} of ${p.requiredCtl} (${Math.round((p.projectedCtl / p.requiredCtl) * 100)}%)` : `${p.projectedCtl}`);
 for (const r of RIDERS) {
   const rides = history(r), end = addDays(START, -1), ctl = (f: MetricFamily) => inFamily(f, () => fitnessSeries(rides.map((x) => ({ date: x.date, tss: rideLoad(x) ?? 0 })), rides[0].date, end).pop()!.ctl);
   const [c, e] = [planFor(r, rides, 'conventional'), planFor(r, rides, 'effective')], fc = ctl('conventional'), fe = ctl('effective');
@@ -86,9 +89,22 @@ for (const r of RIDERS) {
   for (const x of rows) lines.push(`| ${x.i + 1} | ${x.w.phase} | ${one(x.c.h)} | ${one(x.e.h)} | ${x.c.n} | ${x.e.n} | ${x.c.hard} | ${x.e.hard} |`);
   const hc = sum(rows.map((x) => x.c.h)), he = sum(rows.map((x) => x.e.h));
   lines.push(`| **All** | | **${one(hc)}** | **${one(he)}** | **${sum(rows.map((x) => x.c.n))}** | **${sum(rows.map((x) => x.e.n))}** | **${sum(rows.map((x) => x.c.hard))}** | **${sum(rows.map((x) => x.e.hard))}** |`, '');
-  totals.push(`| ${r.name} | ${(fe / fc).toFixed(2)} | ${one(hc / rows.length)} | ${one(he / rows.length)} | ${Math.round((he / hc - 1) * 100)}% | ${sum(rows.map((x) => x.c.n))} | ${sum(rows.map((x) => x.e.n))} | ${Math.round((sum(rows.map((x) => x.e.load)) / sum(rows.map((x) => x.c.load)) - 1) * 100)}% | ${c.verdict} | ${e.verdict} |`);
+  // The same plan, its outdoor rides bringing the load an hour the rider's own rides bring, in place of what they bring ridden exactly as written.
+  const own = (p: Plan, f: MetricFamily): string => inFamily(f, () => {
+    if (!p.requiredCtl) return '–';
+    const rate = sum(rides.map((x) => rideLoad(x) ?? 0)) / sum(rides.map((x) => x.seconds / 3600));
+    const loads = p.weeks.flatMap((w) => w.sessions.map((x) => ({ date: x.date, tss: r.outdoor && x.kind === 'ride' && [0, 6].includes(new Date(x.date + 'T00:00:00').getDay()) ? rate * x.seconds / 3600 : x.tss })));
+    const then = fitnessSeries(rides.map((x) => ({ date: x.date, tss: rideLoad(x) ?? 0 })), rides[0].date, end).pop()!;
+    const line = fitnessSeries(loads, START, p.goalDate, { ctl: then.ctl, atl: then.atl }), taper = p.weeks.find((w) => w.phase === 'taper')?.start;
+    const top = (taper ? line.find((x) => x.date === taper) : line[line.length - 1])!.ctl;
+    return `${Math.round(top)} of ${p.requiredCtl} (${Math.round((top / p.requiredCtl) * 100)}%)`;
+  });
+  if (r.outdoor && c.requiredCtl) asRidden.push(`| ${r.name} | ${reach(c)} | ${own(c, 'conventional')} | ${reach(e)} | ${own(e, 'effective')} |`);
+  totals.push(`| ${r.name} | ${(fe / fc).toFixed(2)} | ${one(hc / rows.length)} | ${one(he / rows.length)} | ${Math.round((he / hc - 1) * 100)}% | ${sum(rows.map((x) => x.c.n))} | ${sum(rows.map((x) => x.e.n))} | ${Math.round((sum(rows.map((x) => x.e.load)) / sum(rows.map((x) => x.c.load)) - 1) * 100)}% | ${reach(c)} | ${reach(e)} | ${WORDS[c.verdict]} | ${WORDS[e.verdict]} |`);
 }
 const at = 4;
-lines.splice(at, 0, '## In short', '', '| Rider | Effective fitness as a share of conventional | Hours a week, conventional | Hours a week, Antogo\'s | Change in hours | Sessions, conventional | Sessions, Antogo\'s | Change in planned load | Verdict, conventional | Verdict, Antogo\'s |', '|---|---|---|---|---|---|---|---|---|---|', ...totals, '');
+lines.splice(at, 0, '## In short', '', '| Rider | Effective fitness as a share of conventional | Hours a week, conventional | Hours a week, Antogo\'s | Change in hours | Sessions, conventional | Sessions, Antogo\'s | Change in planned load | Fitness expected of fitness wanted, conventional | Fitness expected of fitness wanted, Antogo\'s | Verdict, conventional | Verdict, Antogo\'s |', '|---|---|---|---|---|---|---|---|---|---|---|---|', ...totals, '',
+  '## If the weekend rides are ridden the way the rider rides now', '', 'Fitness expected of fitness wanted, with each outdoor ride bringing the load an hour the rider\'s own rides have brought, in place of its planned load.', '',
+  '| Rider | Conventional, as planned | Conventional, as they ride now | Antogo\'s, as planned | Antogo\'s, as they ride now |', '|---|---|---|---|---|', ...asRidden, '');
 const text = lines.join('\n');
 if (process.argv[2]) writeFileSync(process.argv[2], text); else console.log(text);

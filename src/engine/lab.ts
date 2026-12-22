@@ -1,4 +1,4 @@
-import { rideLoad, ridePowerIntensity, rideSteadiness, rideWatts } from './metrics';
+import { rideLoad, ridePowerIntensity, rideSteadiness, rideWatts, metricNames, midSentence } from './metrics';
 import type { Ride } from './types';
 import { addDays } from './load';
 import { CURVE_SECONDS, weeklyZones } from './progress';
@@ -33,7 +33,7 @@ export const LAB_FAMILIES: Array<{ id: LabFamily; name: string; about: string }>
 export const NEEDS = {
   any: 'Needs recorded activities',
   power: 'Needs a power meter',
-  hr: 'Needs a heart-rate strap or watch',
+  hr: 'Needs a heart-rate sensor or watch',
   powerHr: 'Needs power and heart rate on steady rides',
   breath: 'Needs a breathing sensor',
   long: 'Needs long rides with a power meter',
@@ -91,19 +91,19 @@ const ZONE_WORDS = ['recovery', 'endurance', 'tempo', 'threshold', 'VO2max', 'an
 export const CP_WINDOW_DAYS = 90;
 
 export function labDefs(i: Pick<LabInput, 'distUnit' | 'weightUnit'>): Extra[] {
-  const mi = i.distUnit === 'mi';
+  const mi = i.distUnit === 'mi', n = metricNames();
   return [
     // Load and form
     x('ramp', 'load', NEEDS.any, 'Fitness gained in a week', 'fitness gained in a week', 'How far fitness has moved in the seven days to each day. Above zero it is rising.', '', 'day', 'line', 1, 'Training'),
     x('loadRatio', 'load', NEEDS.any, 'This week against your month', 'the week against the month', 'Average daily load over seven days divided by the average over twenty-eight. 1.00 means a week like your month; readiness uses the same figure.', '', 'day', 'line', 2, 'Training'),
-    x('intensity', 'load', NEEDS.power, 'Intensity of each ride', 'ride intensity', 'Effort-weighted power as a share of your FTP on the day. 1.00 is an hour at threshold.', '', 'day', 'dots', 2, 'Training'),
-    x('hrLoad', 'load', NEEDS.hr, 'Load scored from heart rate, each week', 'load scored from heart rate', 'The part of each week’s training load that was scored from heart rate because the activity had no power.', 'TSS', 'week', 'bars', 0, 'Training', { family: 'load' }),
-    x('plannedLoad', 'load', NEEDS.plan, 'Planned load, each week', 'planned load', 'The training load your plan asked for each week.', 'TSS', 'week', 'bars', 0, 'Training', { family: 'load' }),
+    x('intensity', 'load', NEEDS.power, `${n.intensity}, each ride`, midSentence(n.intensity), `${n.power} as a share of your FTP on the day. 1.00 is an hour at threshold.`, '', 'day', 'dots', 2, 'Training'),
+    x('hrLoad', 'load', NEEDS.hr, 'Load scored from heart rate, each week', 'load scored from heart rate', 'The part of each week’s training load that was scored from heart rate because the activity had no power.', 'load', 'week', 'bars', 0, 'Training', { family: 'load' }),
+    x('plannedLoad', 'load', NEEDS.plan, 'Planned load, each week', 'planned load', 'The training load your plan asked for each week.', 'load', 'week', 'bars', 0, 'Training', { family: 'load' }),
     // Power
-    x('eftp', 'power', NEEDS.power, 'FTP estimated from rides', 'estimated FTP', 'The FTP a hard ride points to, on the days a ride was hard enough to give one.', 'W', 'day', 'dots', 0, 'Riding'),
-    x('np', 'power', NEEDS.power, 'Normalized power, each ride', 'normalized power', 'Effort-weighted power of each ride: what the ride cost, counting surges for more than steady riding.', 'W', 'day', 'dots', 0, 'Riding'),
+    x('eftp', 'power', NEEDS.power, 'FTP shown by your rides', 'FTP shown by your rides', 'The FTP a hard ride points to, on the days a ride was hard enough to give one.', 'W', 'day', 'dots', 0, 'Riding'),
+    x('np', 'power', NEEDS.power, `${n.power}, each ride`, midSentence(n.power), 'The steady power each ride was worth, its harder stretches counted for more than its easy ones.', 'W', 'day', 'dots', 0, 'Riding'),
     x('avgPower', 'power', NEEDS.power, 'Average power, each ride', 'average power', 'Plain average power of each ride.', 'W', 'day', 'dots', 0, 'Riding'),
-    x('variability', 'power', NEEDS.power, 'Unevenness, each ride', 'unevenness', 'Normalized power divided by average power. 1.00 is perfectly steady; a hilly or surging ride is higher.', '', 'day', 'dots', 2, 'Riding'),
+    x('variability', 'power', NEEDS.power, 'Unevenness, each ride', 'unevenness', `${n.power} divided by average power. 1.00 is perfectly steady; a hilly or surging ride is higher.`, '', 'day', 'dots', 2, 'Riding'),
     x('work', 'power', NEEDS.power, 'Work done, each ride', 'work done', 'Mechanical work at the pedals on each ride.', 'kJ', 'day', 'dots', 0, 'Riding', { family: 'work' }),
     x('weekWork', 'power', NEEDS.power, 'Work done, each week', 'weekly work', 'Mechanical work at the pedals each week.', 'kJ', 'week', 'bars', 0, 'Riding', { family: 'work' }),
     x('workAbove', 'power', NEEDS.power, 'Work above FTP, each ride', 'work above FTP', 'The part of each ride’s work done above your FTP.', 'kJ', 'day', 'dots', 0, 'Riding'),

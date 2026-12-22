@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { SHOTS, SHOT_VERSIONS } from './Shot';
 import { ARTICLES, articleFor, OLD_NAMES, TOPICS } from './articles';
-import { REFERENCE } from './reference';
+import { reference } from './reference';
 import { textOf } from './search';
 import { latestNews, unseen, WHATS_NEW } from './whatsNew';
 
@@ -49,8 +49,8 @@ describe('Help', () => {
   });
   it('all of the long detail is behind some page, and each page names detail that exists', () => {
     const named = ARTICLES.map((a) => a.detail).filter((d): d is string => !!d);
-    expect(named.filter((d) => !REFERENCE.some((r) => r.id === d))).toEqual([]);
-    expect(REFERENCE.map((r) => r.id).filter((id) => !named.includes(id))).toEqual([]);
+    expect(named.filter((d) => !reference().some((r) => r.id === d))).toEqual([]);
+    expect(reference().map((r) => r.id).filter((id) => !named.includes(id))).toEqual([]);
   });
   it('pages stay short: an article is read at a glance, with the rest folded away', () => {
     const words = ARTICLES.map((a) => ({ id: a.id, n: textOf(a.body()).split(/\s+/).filter(Boolean).length }));

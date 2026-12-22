@@ -1213,6 +1213,7 @@ a.stat-link:hover .l, a.stat-link:focus-visible .l { color: var(--ink-2); }
 .rd-strip.tight .caption { display: block; line-height: 1.25; }
 .rd-breath > .row > .caption { flex: none; white-space: nowrap; }
 @media (max-width: 1439px) { .rd-strip.tight > div { padding: 10px 11px; } .rd-strip.tight b { font-size: 20px; } .rd-strip.tight small { font-size: 12px; } }
+.rd-strip.seven { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .rd-strip.tight > div > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rd-breath-from { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .rd-breath .rd-big2 { color: color-mix(in srgb, var(--accent) 70%, var(--ink)); }
@@ -1270,7 +1271,8 @@ a.stat-link:hover .l, a.stat-link:focus-visible .l { color: var(--ink-2); }
   .player.ride { height: auto; overflow: visible; }
   .rd-top { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .rd-top > .rd-hero { grid-column: 1 / -1; }
-  .rd-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .rd-strip, .rd-strip.seven { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .rd-strip.seven > div:nth-child(3n + 1) { border-left: 0; }
   .rd-strip > div:nth-child(4) { border-left: 0; }
   .rd-strip > div:nth-child(n + 4) { border-top: 1px solid var(--line); }
   .rd-chartcard { min-height: 220px; }
@@ -1282,7 +1284,8 @@ a.stat-link:hover .l, a.stat-link:focus-visible .l { color: var(--ink-2); }
 }
 @media (max-width: 600px) {
   .rd-top { grid-template-columns: minmax(0, 1fr); }
-  .rd-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rd-strip, .rd-strip.seven { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rd-strip.seven > div:nth-child(3n + 1):nth-child(even) { border-left: 1px solid var(--line); }
   .rd-strip > div:nth-child(odd) { border-left: 0; }
   .rd-strip > div:nth-child(n + 3) { border-top: 1px solid var(--line); }
   .rd-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -3232,3 +3235,11 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
 .cx-reading > b { flex: 0 0 34%; } .cx-reading > span { flex: 1 1 auto; text-align: left; }
 /* The Connections card on Settings keeps its distance from the section below (11 Dec 2026, Todd). */
 .settings-connections { margin-bottom: 28px; }
+
+/* The family of metrics that does not lead, on an activity's page: the same cells, quieter (Build 1, Stage 2). */
+.ng-group.quiet .ng-value { color: var(--ink-2); font-weight: 500; font-size: 15px; }
+/* A row's detail: on an iPhone each group has a line of its own, and no line ends at a dot. */
+@media (max-width: 619px) {
+  .row-lines .row-line { display: block; }
+  .row-lines .row-line-dot { display: none; }
+}

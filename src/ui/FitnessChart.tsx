@@ -127,7 +127,7 @@ export function FitnessChart({ series, projection = [], range = '3m', events = [
         const w = findWorkout(data.mine, p.workoutId);
         if (w) plannedOn.set(p.date, (plannedOn.get(p.date) ?? 0) + plannedTss(w));
       }
-      lines.push({ name: 'daily load', color: 'var(--ride)', kind: 'bars', projectedFrom: n, unit: 'TSS', explain: 'Training load done each day; beyond today, what the calendar plans',
+      lines.push({ name: 'daily load', color: 'var(--ride)', kind: 'bars', projectedFrom: n, unit: 'load', explain: 'Training load done each day; beyond today, what the calendar plans',
         values: dates.map((d, i) => { const v = i < n ? done.get(d)?.tss : plannedOn.get(d); return v ? Math.round(v) : null; }) });
     }
     // Wellness: each morning faint, the 7-day average bold, on one scale of its own; stops at today.

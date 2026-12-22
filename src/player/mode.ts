@@ -35,7 +35,7 @@ export function chooseMode(
   }
   if (hr && control) return { mode: 'hr-trainer', says: 'Ready. The trainer will adjust its resistance to keep you in each heart-rate zone.' };
   if (hr) return { mode: 'hr-self', says: "Ready. You'll ride to the heart-rate zones with your gears." };
-  if (power) return { says: 'This ride is by heart rate: connect a heart-rate strap, or your watch broadcasting heart rate.' };
+  if (power) return { says: 'This ride is by heart rate: connect a heart-rate sensor, or your watch broadcasting heart rate.' };
   return { says: 'Connect a heart-rate monitor or a power source to ride this workout.' };
 }
 
@@ -45,7 +45,7 @@ export function chooseMode(
  */
 export function chooseBreathMode(sensors: (SensorSnapshot & { controllable?: boolean })[], sources: Partial<Record<Metric, Supplied>>): ModeChoice {
   const control = sensors.some((s) => s.kind === 'trainer' && s.status === 'connected' && s.controllable);
-  if (sources.ve == null) return { says: 'Waiting for breathing from your strap. Breathe normally; it can take half a minute.' };
+  if (sources.ve == null) return { says: 'Waiting for breathing from your breathing sensor. Breathe normally; it can take half a minute.' };
   if (control) return { mode: 'breath-trainer', says: 'Ready. The trainer will adjust its resistance to keep your breathing in each zone.' };
   return { mode: 'breath-self', says: "Ready. You'll ride to the breathing zones with your gears." };
 }

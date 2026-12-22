@@ -1,4 +1,6 @@
 import type { Basis, Profile, Workout, WorkoutBlock, WorkoutStats, WorkoutStep } from './types';
+import { family, plannedScoring, type MetricFamily } from './metrics';
+import { effectivePower, powerOfSeconds, weightedPower } from './ridePower';
 import { breathTargetOf, powerToHrFraction, powerZone, rideLadders, ridePowerZones, type BreathTarget, type Ladders } from './zones';
 
 /** Flatten repeats into a plain list of steps, in ride order. */
@@ -20,12 +22,39 @@ export function stepIntensity(step: WorkoutStep): number {
   return step.intensityHigh ? (step.intensity + step.intensityHigh) / 2 : step.intensity;
 }
 
+/** What a planned ride is worth in each family: its power as a share of FTP (which is its intensity), unrounded. */
+export type PlannedPower = Record<MetricFamily, number>;
+const scored = new Map<string, PlannedPower>();
+/** Far more than any Library; a rider trying steps in the builder makes a new one with each change. */
+const KEEP = 2000;
+
 /**
- * Derived numbers for a workout. TSS is estimated from the step intensities:
- * each second at intensity i contributes i² / 36 to TSS (so an hour at FTP = 100).
- * This is the standard planned-TSS estimate; actual TSS comes from the ride.
+ * A planned ride ridden exactly as written, second by second, through the same calculation as a finished ride
+ * (engine/ridePower, Build 1, Stage 2): the middle of each range, repeats in their order, an all-out step at its
+ * stand-in, the 60-second delay starting at the first second's power. Worked out once for each set of steps and kept.
+ * It is ridden as shares of FTP, so it is the same for every rider.
  */
-export function workoutStats(blocks: WorkoutBlock[]): WorkoutStats {
+export function plannedPower(blocks: WorkoutBlock[]): PlannedPower {
+  const steps = flattenSteps(blocks);
+  let key = '';
+  for (const st of steps) key += `${st.seconds}:${stepIntensity(st)},`;
+  const had = scored.get(key);
+  if (had) return had;
+  const seconds: number[] = [];
+  for (const st of steps) { const i = stepIntensity(st); for (let k = 0; k < st.seconds; k++) seconds.push(i); }
+  const sums = powerOfSeconds(seconds);
+  const out = { conventional: weightedPower(sums) ?? 0, effective: effectivePower(sums) ?? 0 };
+  if (scored.size >= KEEP) scored.clear();
+  scored.set(key, out);
+  return out;
+}
+
+/**
+ * Derived numbers for a planned ride. Its load and intensity are those of the family that leads, or of the one asked
+ * for, as the ride would score if ridden exactly as written (plannedPower); an hour at FTP is 100. The fields keep the
+ * names they have always had in the code.
+ */
+export function workoutStats(blocks: WorkoutBlock[], f: MetricFamily = family()): WorkoutStats {
   const steps = flattenSteps(blocks);
   const seconds = steps.reduce((s, st) => s + st.seconds, 0);
   const zoneSeconds = [0, 0, 0, 0, 0, 0, 0];
@@ -36,9 +65,8 @@ export function workoutStats(blocks: WorkoutBlock[]): WorkoutStats {
     // A range step is classified by its floor: 88–92% is sweet spot (Z3), not threshold.
     zoneSeconds[powerZone(st.intensity) - 1] += st.seconds;
   }
-  const tss = Math.round(work / 36);
-  const intensityFactor = seconds > 0 ? Math.round(Math.sqrt(work / seconds) * 100) / 100 : 0;
-  return { seconds, tss, intensityFactor, dominantZone: dominantZone(zoneSeconds), zoneSeconds };
+  const intensity = seconds <= 0 ? 0 : plannedScoring() === 'steps' ? Math.sqrt(work / seconds) : plannedPower(blocks)[f];
+  return { seconds, tss: Math.round((seconds * intensity ** 2) / 36), intensityFactor: Math.round(intensity * 100) / 100, dominantZone: dominantZone(zoneSeconds), zoneSeconds };
 }
 
 /**

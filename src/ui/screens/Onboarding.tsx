@@ -360,7 +360,7 @@ export function Onboarding() {
             <p class="faint small ob-what">This decides how targets are given. Pick each that applies.</p>
             <div class="chips">
               <button class={`chip${hasPower ? ' on' : ''}`} aria-pressed={!!hasPower} onClick={() => setHasPower(hasPower ? false : true)}>A power meter or smart trainer</button>
-              <button class={`chip${hasHr ? ' on' : ''}`} aria-pressed={!!hasHr} onClick={() => setHasHr(hasHr ? false : true)}>A heart-rate strap or a watch that reads heart rate</button>
+              <button class={`chip${hasHr ? ' on' : ''}`} aria-pressed={!!hasHr} onClick={() => setHasHr(hasHr ? false : true)}>A heart-rate sensor or a watch that reads heart rate</button>
             </div>
             {historyPower && <p class="faint small" style="margin:6px 0 0">{hints!.ridesWithPower} of your recent rides have power.</p>}
           </div>
@@ -380,9 +380,9 @@ export function Onboarding() {
               <p class="small" style="margin:0">
                 {hints?.lthr ? <>Your history has an estimate: <b>{hints.lthr.value} bpm</b>, from {hints.lthr.from}. <button class="btn sm" onClick={() => setBox('lthr', { source: 'estimate', estimate: hints.lthr! })}>Use this estimate</button><br /></> : null}
                 {(hasPower || historyPower) && isFtpPending(boxes)
-                  ? 'The FTP test in your first week finds it too, if you wear a heart-rate strap for it.'
+                  ? 'The FTP test in your first week finds it too, if you wear a heart-rate sensor for it.'
                   : hasHr || hasPower || historyPower ? 'Your plan puts a threshold heart-rate test in your first week. Until then, rides show zones without beats per minute.'
-                  : 'Without a heart-rate strap or watch there is nothing to measure it with yet. Rides show zones and how they should feel.'}
+                  : 'Without a heart-rate sensor or watch there is nothing to measure it with yet. Rides show zones and how they should feel.'}
               </p>
             ))}
             {numberField('maxHr', 'Max heart rate (bpm)', 'The highest your heart reaches flat out. Used to read your rides, not for targets.', within(100, 230, 'Max heart rate'), () => (

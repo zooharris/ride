@@ -1,4 +1,5 @@
-import { rideLoad, rideWatts } from '../../engine/metrics';
+import { RowLines } from '../RowLines';
+import { rideLoad, rideWatts, rideWattsWord } from '../../engine/metrics';
 import { useEffect, useState } from 'preact/hooks';
 import { readQuery, replaceQuery, useUrlSync } from '../router';
 import { MonthGrid, monthOf, shiftMonth } from '../MonthGrid';
@@ -164,8 +165,8 @@ export function Calendar({ data, params }: { data: AppData; params?: URLSearchPa
                         const s = workoutStats(w.blocks);
                         const rec = p.status === 'completed' && p.activityId ? data.rides.find((r) => r.id === p.activityId) : undefined;
                         // A done row shows what was recorded; a scheduled one what is planned.
-                        const recorded = rec ? `${clock(rec.seconds)} · ${rideLoad(rec) ?? '–'} TSS${rideWatts(rec) ? ` · ${rideWatts(rec)} W normalized` : rec.averageHr ? ` · ${rec.averageHr} bpm` : ''}` : p.status === 'completed' ? 'logged by hand' : '';
-                        const plannedLine = w.kind === 'ride' ? `${w.subtitle ? `${w.subtitle} · ` : ''}${clock(s.seconds)} · ${s.tss} TSS` : `${KIND_LABEL[w.kind]}${w.minutes ? ` · ${w.minutes} min` : ''}${w.estimatedTss ? ` · ≈ ${w.estimatedTss} TSS` : ''}`;
+                        const recorded = rec ? [`${clock(rec.seconds)} · ${rideLoad(rec) ?? '–'} load`, rideWatts(rec) ? `${rideWatts(rec)} W ${rideWattsWord(rec)}` : rec.averageHr ? `${rec.averageHr} bpm` : ''] : p.status === 'completed' ? ['logged by hand'] : [];
+                        const plannedLine = w.kind === 'ride' ? [w.subtitle, `${clock(s.seconds)} · ${s.tss} load`] : [`${KIND_LABEL[w.kind]}${w.minutes ? ` · ${w.minutes} min` : ''}`, w.estimatedTss ? `≈ ${w.estimatedTss} load` : ''];
                         const st = statusOf(p.status);
                         const rowWord = sentRowWord(p, w, planDays);
                         return (
@@ -173,7 +174,7 @@ export function Calendar({ data, params }: { data: AppData; params?: URLSearchPa
                             <a href={sessionHref(p, w.id, 'calendar', d, data.rides)} draggable={false} class="row" style="flex:1;min-width:0;text-decoration:none">
                               <StatusMark status={st} />
                               {rec ? <ActivityPicture ride={rec} w={w} profile={profile} height={52} width={88}  /> : <PlanPicture w={w} />}
-                              <div class="t"><b>{w.name}</b><span>{st === 'done' ? recorded : plannedLine}</span>{rowWord && <span class="t2 row-sent">{rowWord}</span>}{(p.note || p.userEdited || p.plannedFor) && <span class="t2">{[p.note, p.plannedFor ? `planned for ${shortDay(p.plannedFor)}` : p.userEdited ? (p.movedFrom && p.movedFrom !== p.date ? `moved by you from ${fmtDate(p.movedFrom, { month: 'short', day: 'numeric' })}` : 'changed by you') : ''].filter(Boolean).join(' · ')}</span>}</div>
+                              <div class="t"><b>{w.name}</b><RowLines groups={st === 'done' ? recorded : plannedLine} />{rowWord && <span class="t2 row-sent">{rowWord}</span>}{(p.note || p.userEdited || p.plannedFor) && <span class="t2">{[p.note, p.plannedFor ? `planned for ${shortDay(p.plannedFor)}` : p.userEdited ? (p.movedFrom && p.movedFrom !== p.date ? `moved by you from ${fmtDate(p.movedFrom, { month: 'short', day: 'numeric' })}` : 'changed by you') : ''].filter(Boolean).join(' · ')}</span>}</div>
                             </a>
                             <StatusPill status={st} word={rowWord} />
                             {p.status !== 'completed' && <button class="btn sm quiet" aria-label="Change" title="Move, replace or remove" onClick={() => setChanging(p)}>⋯</button>}
@@ -185,7 +186,7 @@ export function Calendar({ data, params }: { data: AppData; params?: URLSearchPa
                         <a class="cal-item completed" key={r.id} href={`#/rides/${r.id}`}>
                           <StatusMark status="done" />
                           <ActivityPicture ride={r} profile={profile} height={52} width={88} />
-                          <div class="t"><b>{r.name}</b><span>{clock(r.seconds)} · {rideLoad(r) ?? '–'} TSS{rideWatts(r) ? ` · ${rideWatts(r)} W normalized` : r.averageHr ? ` · ${r.averageHr} bpm` : ''} · unscheduled</span></div>
+                          <div class="t"><b>{r.name}</b><RowLines groups={[`${clock(r.seconds)} · ${rideLoad(r) ?? '–'} load`, `${rideWatts(r) ? `${rideWatts(r)} W ${rideWattsWord(r)} · ` : r.averageHr ? `${r.averageHr} bpm · ` : ''}unscheduled`]} /></div>
                           <StatusPill status="done" />
                         </a>
                       ))}

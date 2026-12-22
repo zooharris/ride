@@ -89,8 +89,8 @@ export function settledText(p: Profile, settled: UnsureNumber[]): string | undef
 export function numbersToFind(p: Profile): { basis: 'power' | 'hr'; why: string } | { none: string } | undefined {
   const ftp = isUnknown(p, 'ftp'), lthr = isUnknown(p, 'lthr');
   if (!ftp && !lthr) return undefined;
-  if (ftp && p.hasPower) return { basis: 'power', why: `your FTP is not known yet${lthr && p.hasHr !== false ? ' (nor your threshold heart rate, which the same test finds if you wear a heart-rate strap)' : ''}, and this test finds it` };
+  if (ftp && p.hasPower) return { basis: 'power', why: `your FTP is not known yet${lthr && p.hasHr !== false ? ' (nor your threshold heart rate, which the same test finds if you wear a heart-rate sensor)' : ''}, and this test finds it` };
   if (lthr && p.hasHr !== false) return { basis: 'hr', why: 'your threshold heart rate is not known yet, and this test finds it' };
-  if (lthr) return { none: 'No test in week 1: your threshold heart rate is not known, and without a heart-rate strap or a power meter there is nothing to measure it with. Rides show zones and how each should feel.' };
+  if (lthr) return { none: 'No test in week 1: your threshold heart rate is not known, and without a heart-rate sensor or a power meter there is nothing to measure it with. Rides show zones and how each should feel.' };
   return undefined;
 }

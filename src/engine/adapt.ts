@@ -78,7 +78,7 @@ export function reviewLastWeek(planned: PlannedWorkout[], workouts: Map<string, 
   }
   const unplanned = rides.filter((r) => r.date >= from && r.date < date && !planned.some((p) => p.activityId === r.id));
   const unplannedTss = unplanned.reduce((s, r) => s + (rideLoad(r) ?? 0), 0);
-  if (unplanned.length) lines.push(`${unplanned.length} unplanned ${unplanned.length === 1 ? 'activity' : 'activities'} added ${unplannedTss} TSS.`);
+  if (unplanned.length) lines.push(`${unplanned.length} unplanned ${unplanned.length === 1 ? 'activity' : 'activities'} added ${unplannedTss} to your load.`);
   if (!lines.length && past.length) lines.push('Everything planned was done, close to plan.');
   return { from, to: addDays(date, -1), planned: past.length, completed: completed.length, missed: missed.length, lines, unplannedTss };
 }
@@ -88,7 +88,7 @@ export function reviewLastWeek(planned: PlannedWorkout[], workouts: Map<string, 
  * workout, the same name, or the same kind of session (a ride of the same
  * family; a walk in the same band with the same pack; the same run or routine)
  * within 12% (rides) or 15% (others) in length and load, with floors of 10
- * minutes and 8 TSS (Batch 6, B4; was 10 min/10% and 5 TSS, which let a
+ * minutes and 8 points of load (Batch 6, B4; was 10 min/10% and 5 TSS, which let a
  * 47 → 54 minute endurance ride through as a change). With library-first plans
  * this is also what lets the calendar's older generated rides ("Long Endurance
  * 3:00") match the named Library ride the plan now picks ("Purcellville").

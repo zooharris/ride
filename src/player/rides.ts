@@ -142,7 +142,7 @@ export async function uploadRide(id: string): Promise<UploadResult> {
       return { ok: false, text: `Not saved: ${why} The ride is kept on ${thisDevice()}.` };
     }
     await patchRecording(id, { localId: local.id, error: undefined });
-    await markPlayerMade(local.id, r.date, r.keepVeloiq, r.breathing ? (r.breathSensor ?? 'Breathing strap') : undefined);
+    await markPlayerMade(local.id, r.date, r.keepVeloiq, r.breathing ? (r.breathSensor ?? 'Breathing sensor') : undefined);
     if (r.test) await setSetting(testResultKey(local.id), r.test);
     if (r.breathing) await noteBreathingDate(r.date);
     entry = tooShort ? undefined : await calendarEntryFor(r, local.id);
@@ -181,7 +181,7 @@ export async function uploadRide(id: string): Promise<UploadResult> {
     await syncAll();
     if (r.rpe) { try { await updateActivityEffort(c, activityId, r.rpe); } catch { /* the app keeps it either way */ } }
   } catch { /* the next sync brings it back and makes them one */ }
-  if (await db.rides.get(activityId)) await markPlayerMade(activityId, r.date, r.keepVeloiq, r.breathing ? (r.breathSensor ?? 'Breathing strap') : undefined);
+  if (await db.rides.get(activityId)) await markPlayerMade(activityId, r.date, r.keepVeloiq, r.breathing ? (r.breathSensor ?? 'Breathing sensor') : undefined);
   return done((await db.rides.get(activityId)) ? activityId : local.id);
 }
 

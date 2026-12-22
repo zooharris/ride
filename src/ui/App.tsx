@@ -1,3 +1,5 @@
+import { correctSavedWords } from '../data/savedWords';
+import { warmLibrary } from '../library/warm';
 import { readHealth } from '../health';
 import { applyArrivedChoices, ensureReadings } from '../data/sources';
 import { GarminKey } from './screens/GarminKey';
@@ -114,6 +116,8 @@ export function App() {
       // Batch 6 B4: rides the plan put on the calendar before plans were built from the Library take
       // their Library names, after the walk re-target above.
       try { if (await nameRideSessions()) await keepInStep(c); } catch { /* runs again at the next start */ }
+      // 22 Dec 2026: Antogo's own saved sentence with a word it no longer uses.
+      try { if (await correctSavedWords()) { notify(); await keepInStep(c); } } catch { /* runs again at the next start */ }
       // 30 Oct 2026 (the plan engine): strength the planner built itself moves onto the Library's sessions, once.
       try {
         const r = await moveSessionsToLibrary();
@@ -147,6 +151,7 @@ export function App() {
       .then((ran) => { if (ran) notify(); });
     run();
     pull();
+    warmLibrary();
     watchGarminRule();
     // After every pull the per-ride cache reads any new ride, so a Garmin ride with breathing is learned from (2A, 31 Oct).
     const offPulled = onSyncRunning(() => {

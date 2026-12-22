@@ -58,6 +58,7 @@ export function readsToDo(rides: Ride[], have: Map<string, ActivityRead>, sessio
     if (h.retry) return true;
     if ((h.planned?.workoutId ?? undefined) !== sessionOf(r.id)) return true;
     if (h.kind !== r.sport) return true;
+    if (r.sport === 'ride' && h.has.power && r.ftpAtRide && h.ftpOfDay !== r.ftpAtRide) return true;
     return h.ftpAtRead !== profile.ftp || h.lthrAtRead !== profile.lthr;
   }).sort((a, b) => b.date.localeCompare(a.date));
 }

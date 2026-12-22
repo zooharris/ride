@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { NumberRow } from './activityNumbers';
-import { columnsFor, groupNumbers, placeCells, type NumberCell } from './numberGroups';
+import { columnsFor, groupNumbers, placeCells, quietGroup, type NumberCell } from './numberGroups';
 import { useWidth } from './useWidth';
 
 /**
@@ -20,7 +20,7 @@ export function NumbersGrid({ rows }: { rows: NumberRow[] }) {
       {groups.map((g) => {
         const place = placeCells(g.cells, cols);
         return (
-          <div key={g.name} class="ng-group">
+          <div key={g.name} class={`ng-group${g.name === quietGroup() ? ' quiet' : ''}`}>
             <h3 class="ng-head">{g.name}</h3>
             <div class="ng-cells panel" style={`grid-template-columns:repeat(${cols},minmax(0,1fr))`}>
               {g.cells.map((c, i) => <Cell key={c.label} cell={c} span={place[i].span} top={place[i].row > 0} left={place[i].col > 0} right={place[i].col + place[i].span >= cols && place[i].col > 0} open={open === c.label} setOpen={setOpen} />)}

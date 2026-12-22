@@ -83,7 +83,7 @@
       "icon": "desktop/icon.png",
       "artifactName": "Antogo.${ext}",
       "extendInfo": {
-        "NSBluetoothAlwaysUsageDescription": "Antogo connects to your smart trainer, power meter, heart-rate strap and other sensors when you ride indoors.",
+        "NSBluetoothAlwaysUsageDescription": "Antogo connects to your smart trainer, power meter, heart-rate sensor and other sensors when you ride indoors.",
         "NSDocumentsFolderUsageDescription": "Antogo reads and writes its own files in the folder you chose to keep your devices in step.",
         "NSDesktopFolderUsageDescription": "Antogo reads and writes its own files in the folder you chose to keep your devices in step.",
         "NSFileProviderDomainUsageDescription": "Antogo reads and writes its own files in the folder you chose to keep your devices in step.",

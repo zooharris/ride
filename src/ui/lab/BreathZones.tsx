@@ -80,7 +80,7 @@ export function BreathZones({ L }: { L: LabData }) {
   const why = (w: 'vt1' | 'vt2' | 'scaled' | 'same') => (w === 'vt1' ? 'first threshold' : w === 'vt2' ? 'second threshold' : w === 'scaled' ? 'in proportion' : 'does not move');
   return (
     <div class="bz">
-      <h3 class="lc-sub">Your breathing thresholds against your zones <em>{plural(B.rides, 'ride')} with the strap · {B.minutes} minutes of steady riding</em></h3>
+      <h3 class="lc-sub">Your breathing thresholds against your zones <em>{plural(B.rides, 'ride')} with the breathing sensor · {B.minutes} minutes of steady riding</em></h3>
       <div class="bz-top">
         <p class="ba-lead">{m1 || m2 ? <>Your breathing {m1}{m1 && m2 ? ', and ' : ''}{m2 && (m1 ? m2 : m2)}.</> : !B.ve1 && !B.ve2 ? 'No breathing thresholds are set yet, so there is nothing to set against your zones.' : 'Your breathing thresholds cannot be placed on these zones yet.'}</p>
         {bases.length > 1 && <div class="seg lc-seg" style="margin:0" role="radiogroup" aria-label="Zones by">{bases.map((b) => <button key={b.key} role="radio" aria-checked={B.key === b.key} class={B.key === b.key ? 'on' : ''} onClick={() => setWant(b.key)}>{b.key === 'power' ? 'By power' : 'By heart rate'}</button>)}</div>}
@@ -107,7 +107,7 @@ export function BreathZones({ L }: { L: LabData }) {
         <div class="bz-say">
           {S && <p class="lb-note" style="margin:0">The thresholds fix two boundaries: the first is the top of zone 2, the second the top of zone 4. The others keep their place in proportion. That is a general rule, not one worked from your rides. A boundary within {Math.round(AGREE * 100)}% of its threshold is said to agree and is left where it is.{B.key === 'hr' ? ' Heart rate answers effort late, so the heart-rate view is less exact than the power view.' : ''}</p>}
           {!S && (m1 || m2) && <p class="lb-note" style="margin:0">No zones are suggested from these thresholds: set to them, one zone would not rise above the one below it. The thresholds, or the zones, are worth a second look.</p>}
-          {unplaced.map((q) => <p key={q[0]} class="lb-note" style="margin:0">Your {nameOf(q[0])} threshold is set at {q[1]!.toFixed(1)} L/min. Your steady riding with the strap in this period does not cross that rate of air, so it cannot be placed. A ride that passes through it, or a longer period, would supply it.</p>)}
+          {unplaced.map((q) => <p key={q[0]} class="lb-note" style="margin:0">Your {nameOf(q[0])} threshold is set at {q[1]!.toFixed(1)} L/min. Your steady riding with the breathing sensor in this period does not cross that rate of air, so it cannot be placed. A ride that passes through it, or a longer period, would supply it.</p>)}
           {!B.ve1 && !B.ve2 && <p class="lb-note" style="margin:0">Breathing thresholds are set in Settings, under Thresholds and zones.</p>}
           {S && changes && <><p style="margin:0"><button class="btn primary" onClick={take}>Take these zones to Settings</button></p><p class="lb-note" style="margin:0;font-size:12px">Nothing changes until you save there, and you can edit first.</p></>}
           <p style="margin:0"><button class="lnk" aria-expanded={curve} onClick={() => setCurve(!curve)}>{curve ? 'Hide' : 'Show'} the breathing behind this {curve ? '‹' : '›'}</button></p>

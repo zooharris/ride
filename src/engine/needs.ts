@@ -262,7 +262,7 @@ export function planNeeds(inp: NeedsInput): NeedsResult {
     const sQuality: StrengthQuality = goal.kind === 'general' ? GENERAL_STRENGTH[Math.floor(i / 3) % GENERAL_STRENGTH.length] : dest.strength[third];
 
     // Easy: what is left of the budget once the quality, the long ride and the strength are counted, at an easy pace.
-    const qualityTss = quality * 1.25 + hard * 20;   // the work and each hard day's warm-up and cool-down
+    const qualityTss = quality * fixedNumbers().load.hardMinute + hard * fixedNumbers().load.hardDay;   // the work and each hard day's warm-up and cool-down
     const easyPerMin = easyLoadPerMinute();
     const longTss = (longMin + secondLong) * easyPerMin;
     const strengthTss = count * 25;

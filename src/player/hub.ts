@@ -192,9 +192,9 @@ export function breathDetails(id: string, commands?: string[]): string {
   const now = Date.now();
   const ago = (t?: number) => (t == null ? 'never' : `${Math.round((now - t) / 1000)} s ago`);
   return [
-    `Breathing strap: ${s?.name ?? 'unknown'}`,
+    `Breathing sensor: ${s?.name ?? 'unknown'}`,
     `Status: ${s?.status ?? 'gone'}${s?.battery != null ? `, battery ${s.battery}%` : ''}`,
-    `Strap status: ${st.status ? statusWords(st.status) : 'not yet asked'}`,
+    `Sensor status: ${st.status ? statusWords(st.status) : 'not yet asked'}`,
     `Minute beacon: ${st.beacon != null ? `#${st.beacon}, ${ago(st.beaconAt)}` : 'none yet'}`,
     `Last breath: ${ago(st.lastBreathAt)}. Motion clock: ${st.clock == null ? 'no motion frames' : `${st.clock}, last advanced ${ago(st.clockAt)}`}`,
     ...(st.lastWake ? [`Last wake: ${st.lastWake}`] : []),
@@ -260,7 +260,7 @@ export function strapRideDetails(): string | undefined {
   if (!ids.length) return undefined;
   const text = ids.map((id) => {
     const sim = sensors.find((x) => x.id === id)?.simulated;
-    return breathDetails(id, trimRideLog(rideLogs.get(id) ?? [])) + (sim ? '\n(Simulated strap: no commands are sent to it.)' : '');
+    return breathDetails(id, trimRideLog(rideLogs.get(id) ?? [])) + (sim ? '\n(Simulated sensor: no commands are sent to it.)' : '');
   }).join('\n\n');
   return text.length > STRAP_DETAILS_MAX ? `${text.slice(0, STRAP_DETAILS_MAX - 30)}\n… cut to fit …` : text;
 }
@@ -399,7 +399,7 @@ const controlListeners = new Set<() => void>();
  */
 export function onTrainerControl(fn: () => void): () => void { controlListeners.add(fn); return () => { controlListeners.delete(fn); }; }
 
-const KIND_FALLBACK: Record<SensorKind, string> = { trainer: 'Smart trainer', power: 'Power meter', hr: 'Heart-rate monitor', csc: 'Speed/cadence sensor', breath: 'Breathing strap' };
+const KIND_FALLBACK: Record<SensorKind, string> = { trainer: 'Smart trainer', power: 'Power meter', hr: 'Heart-rate monitor', csc: 'Speed/cadence sensor', breath: 'Breathing sensor' };
 
 /**
  * Opens the browser's list of devices nearby of one kind (call from a click)
@@ -482,7 +482,7 @@ export function setRiderNumbers(p: RiderNumbers): void {
   if (rider) rider.setNumbers(p); else rider = new SimRider(p);
 }
 
-const SIM_NAME: Record<SensorKind, string> = { trainer: 'Simulated trainer', power: 'Simulated power meter', hr: 'Simulated heart rate', csc: 'Simulated cadence sensor', breath: 'Simulated breathing strap' };
+const SIM_NAME: Record<SensorKind, string> = { trainer: 'Simulated trainer', power: 'Simulated power meter', hr: 'Simulated heart rate', csc: 'Simulated cadence sensor', breath: 'Simulated breathing sensor' };
 
 export function addSimulated(kind: SensorKind): void {
   const id = `sim-${kind}`;

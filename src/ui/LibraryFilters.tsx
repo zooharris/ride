@@ -40,7 +40,7 @@ export const SORTS: Record<string, SortKey[]> = {
   walk: ['suggested', 'name', 'length', 'tss', 'last'],
   run: ['suggested', 'name', 'length', 'tss', 'last'],
 };
-export const SORT_LABEL: Record<SortKey, string> = { suggested: 'Suggested', name: 'Name', length: 'Length', tss: 'Training load (TSS)', intensity: 'Intensity', exercises: 'Number of exercises', last: 'Last done' };
+export const SORT_LABEL: Record<SortKey, string> = { suggested: 'Suggested', name: 'Name', length: 'Length', tss: 'Load', intensity: 'Intensity', exercises: 'Number of exercises', last: 'Last done' };
 /** Each sort's two directions, in words: [as it starts, flipped]. */
 export const SORT_WAYS: Record<SortKey, [string, string]> = {
   suggested: ['by purpose', 'by purpose'], name: ['A to Z', 'Z to A'], length: ['shortest first', 'longest first'], tss: ['lowest first', 'highest first'],

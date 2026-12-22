@@ -75,7 +75,7 @@
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>If you turn on Save to Apple Health in Antogo, it saves each session you ride in its player as a cycling workout, with its time, distance, energy, heart rate, power, cadence and speed.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>Antogo uses Bluetooth to connect to your smart trainer, power meter, heart-rate strap and other sensors when you ride.</string>
+	<string>Antogo uses Bluetooth to connect to your smart trainer, power meter, heart-rate sensor and other sensors when you ride.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSAppTransportSecurity</key>

@@ -1,6 +1,6 @@
 import { DRIFT_SKIP, DRIFT_STEADY_MIN, hrDrift } from './drift';
 import { effectivePower, ridePower, weightedPower, type Stops } from './ridePower';
-import { family } from './metrics';
+import { family, NAMES, midSentence } from './metrics';
 export { hrDrift };
 import type { Basis, Profile, Ride, SessionKind, Workout } from './types';
 import { hrAtPower, type HrAtPower } from './hrPower';
@@ -76,6 +76,8 @@ export interface ActivityRead {
   /** Seconds into the activity at which the strap's link froze; breathing after it is not used. */
   breathFrozenAt?: number;
   ftpAtRead: number;
+  /** The FTP its intensity is a share of: the one in force on the activity's day. */
+  ftpOfDay?: number;
   lthrAtRead: number;
   /** Layer 2, only when matched to a calendar session. */
   planned?: PlannedRead;
@@ -182,7 +184,7 @@ export function readActivity(r: Ride, s: Streams | undefined, ctx: ReadContext):
     ...(r.tss != null ? { tss: Math.round(r.tss) } : {}),
     ...(r.effectiveLoad != null ? { effectiveTss: Math.round(r.effectiveLoad) } : {}),
     has: { power: hasPower, hr: hasHr, breathing: false, streams: time.length > 0 },
-    ftpAtRead: p.ftp, lthrAtRead: p.lthr,
+    ftpAtRead: p.ftp, lthrAtRead: p.lthr, ...(r.ftpAtRide ? { ftpOfDay: r.ftpAtRide } : {}),
     ...(ctx.effort ? { effort: ctx.effort } : {}),
   };
 
@@ -217,14 +219,16 @@ export function readActivity(r: Ride, s: Streams | undefined, ctx: ReadContext):
 
   // Power.
   if (!onFoot) {
+    // Against the FTP of the activity's day, as its page shows it (22 Dec 2026): the coach was told a share of today's.
+    const dayFtp = r.ftpAtRide || p.ftp;
     const got = s && watts && time.length ? powerOf(s, watts) : {};
     const npv = got.weighted ?? r.normalizedPower, ep = got.effective ?? r.effectivePower;
     if (npv) {
       out.normalizedPower = Math.round(npv);
-      if (p.ftp > 0) out.intensityFactor = Math.round((npv / p.ftp) * 100) / 100;
+      if (dayFtp > 0) out.intensityFactor = Math.round((npv / dayFtp) * 100) / 100;
       if (ep) {
         out.effectivePower = Math.round(ep);
-        if (p.ftp > 0) out.effectiveIntensity = Math.round((ep / p.ftp) * 100) / 100;
+        if (dayFtp > 0) out.effectiveIntensity = Math.round((ep / dayFtp) * 100) / 100;
       }
     } else if (r.intensityFactor) out.intensityFactor = r.intensityFactor;
     if (watts && time.length) {
@@ -367,8 +371,9 @@ export function readWords(read: ActivityRead, ctx: WordsContext): string[] {
   // The family of metrics that leads; a reading from before it held both keeps its conventional figures.
   const own = family() === 'effective' && read.effectivePower != null;
   const power = own ? read.effectivePower : read.normalizedPower, intensity = own ? read.effectiveIntensity : read.intensityFactor;
+  const names = NAMES[own ? 'effective' : 'conventional'];
   const load = family() === 'effective' ? read.effectiveTss ?? read.tss : read.tss;
-  if (power) bits.push(`normalized power ${power} W${intensity ? ` (intensity ${intensity.toFixed(2)} of FTP)` : ''}`);
+  if (power) bits.push(`${midSentence(names.power)} ${power} W${intensity ? ` (${midSentence(names.intensity)} ${intensity.toFixed(2)} of FTP)` : ''}`);
   if (read.averageHr) bits.push(`average heart rate ${read.averageHr} bpm${read.peakHr ? `, peak ${read.peakHr} bpm` : ''}`);
   const vs = hrVsNormal(read, ctx.reads);
   if (vs && Math.abs(vs.beats) >= 1) bits.push(`heart rate at ${vs.from} to ${vs.to} W averaged ${Math.abs(Math.round(vs.beats))} bpm ${vs.beats > 0 ? 'above' : 'below'} the rider's usual for that power over the previous 8 weeks`);
@@ -379,8 +384,8 @@ export function readWords(read: ActivityRead, ctx: WordsContext): string[] {
   if (read.fade != null && steady) bits.push(read.fade >= 0.97 ? 'power held from the first quarter to the last' : `power in the last quarter ${Math.round((1 - read.fade) * 100)}% below the first`);
   if (read.has.breathing) {
     const bv = breathVsNormal(read, ctx.breathNormal);
-    const frozen = read.breathFrozenAt != null ? `breathing strap stopped reading at ${clock(read.breathFrozenAt)}, so only the breathing before that is used` : '';
-    if (read.breathFrozenAt != null && read.breathFrozenAt < 600) bits.push('breathing set aside: the strap stopped reading in the first minutes');
+    const frozen = read.breathFrozenAt != null ? `breathing sensor stopped reading at ${clock(read.breathFrozenAt)}, so only the breathing before that is used` : '';
+    if (read.breathFrozenAt != null && read.breathFrozenAt < 600) bits.push('breathing set aside: the breathing sensor stopped reading in the first minutes');
     else {
       if (bv != null) bits.push(`ventilation ${Math.abs(bv)}% ${bv >= 0 ? 'above' : 'below'} the rider's normal at the same power`);
       if (read.averageBreathRate) bits.push(`average breathing rate ${read.averageBreathRate} breaths a minute`);
@@ -389,7 +394,7 @@ export function readWords(read: ActivityRead, ctx: WordsContext): string[] {
   }
   if (read.effort) bits.push(`effort ${read.effort}/10`);
   if (!read.has.streams && !read.zoneSource) bits.push('no recording beyond its duration and load');
-  out.push(`${minutesWords(read.seconds)} ${KIND_WORD[read.kind]}${load != null ? `, training load ${load} TSS` : ''}${bits.length ? `: ${bits.join('; ')}` : ''}.`);
+  out.push(`${minutesWords(read.seconds)} ${KIND_WORD[read.kind]}${load != null ? `, load ${load}` : ''}${bits.length ? `: ${bits.join('; ')}` : ''}.`);
   if (read.planned) {
     const pl = read.planned;
     const parts: string[] = [];

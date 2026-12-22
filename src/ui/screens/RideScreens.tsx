@@ -21,6 +21,7 @@ import { cleanName } from '../../player/devices';
 import { breathBand, cueAt, hrZoneOf, rampView, targetBand, totalSeconds, type TimelineStep } from '../../player/timeline';
 import { breathTrend } from '../../player/breathControl';
 import { CUE_WORDS, hrSlot, zoneWords } from '../../player/hrCue';
+import { metricNames } from '../../engine/metrics';
 import { isEffort, observation, observationHr, stepStats, stopsOf, timeInZone, shownTotals, totals, type StepStats, type Totals } from '../../player/summary';
 import { rampResult, testResultKey, twentyMinResult, withActions, type TestResult } from '../../player/tests';
 import { rampContextFor } from '../maxHrSeen';
@@ -102,6 +103,7 @@ function RidingWide({ ride, profile }: { ride: ActiveRide; profile: Profile }) {
   // An open-ended test has no planned length or load to measure against.
   const planned = ride.setup.workout && !testing ? workoutStats(ride.setup.workout.blocks) : undefined;
   const onRamp = !!step?.ramp && e.rampEndAt == null;
+  const names = metricNames();
   const trainer = controlledTrainer();
   const paused = e.phase === 'paused';
   const zoneTime = byHr && tl.length ? timeInZone(e.samples, tl, (s) => targetBand(s, 'hr', profile)) : undefined;
@@ -137,7 +139,7 @@ function RidingWide({ ride, profile }: { ride: ActiveRide; profile: Profile }) {
         <KeysHelp />
       </header>
       {lost.length > 0 && <div class="rd-lost">{lost.map((s) => s.name).join(' and ')} lost: reconnecting… The ride keeps recording.</div>}
-      {ride.breathQuiet && !lost.some((s) => s.kind === 'breath') && <div class="rd-lost">Breathing strap: no breaths, and Antogo could not wake it. Take it off for a minute and put it back on; Antogo keeps trying. The ride keeps recording.</div>}
+      {ride.breathQuiet && !lost.some((s) => s.kind === 'breath') && <div class="rd-lost">Breathing sensor: no breaths, and Antogo could not wake it. Take it off for a minute and put it back on; Antogo keeps trying. The ride keeps recording.</div>}
 
       <main class="rd-main">
         <section class="rd-top">
@@ -160,17 +162,18 @@ function RidingWide({ ride, profile }: { ride: ActiveRide; profile: Profile }) {
             {zoneTime ? <div><span class="caption">Time in target zone</span><div><b class="num">{mmss(zoneTime.seconds)}</b>{zoneTime.share != null && <small> · {pct(zoneTime.share)} of steps</small>}</div></div>
               : <div><span class="caption">Highest heart rate</span><div><b class="num">{t.maxHr ?? '—'}</b><small> bpm</small></div></div>}
             <div><span class="caption">Average heart rate</span><div><b class="num">{t.avgHr ?? '—'}</b><small> bpm</small></div></div>
-            <div><span class="caption">Training load so far</span><div><b class="num">{t.tss}</b><small>{planned ? ` of ${planned.tss} planned` : ' TSS'}</small></div></div>
+            <div><span class="caption">Load so far</span><div><b class="num">{t.tss}</b>{planned && <small> of {planned.tss}</small>}</div></div>
             {hasPower && <div><span class="caption">Average power</span><div><b class="num">{t.avgPower}</b><small> W</small></div></div>}
             <div><span class="caption">Distance</span><div><b class="num">{distText(t.distanceM, profile).split(' ')[0]}</b><small> {miles(profile) ? 'mi' : 'km'}</small></div></div>
             {veCell}{cadenceCell}
           </section>
         ) : (
-          <section class={`rd-card rd-strip${strap ? ' tight' : ''}`} style={strap ? 'grid-template-columns:repeat(7, minmax(0, 1fr)) minmax(0, 1.4fr)' : undefined}>
+          <section class={`rd-card rd-strip tight${strap ? '' : ' seven'}`} style={strap ? 'grid-template-columns:repeat(8, minmax(0, 1fr)) minmax(0, 1.4fr)' : undefined}>
             <div><span class="caption">Elapsed time</span><div><b class="num">{mmss(e.timer)}</b>{planned && <small> of {clock(planned.seconds)}</small>}</div></div>
             <div><span class="caption">Average power</span><div><b class="num">{t.avgPower ?? '—'}</b><small> W</small></div></div>
-            <div><span class="caption">Normalized power</span><div><b class="num">{t.np ?? '—'}</b><small> W</small></div></div>
-            <div><span class="caption">Training load so far</span><div><b class="num">{t.tss}</b><small>{planned ? ` of ${planned.tss} planned` : ' TSS'}</small></div></div>
+            <div><span class="caption">{names.power}</span><div><b class="num">{t.np ?? '—'}</b><small> W</small></div></div>
+            <div><span class="caption">{names.intensity}</span><div><b class="num">{t.intensity?.toFixed(2) ?? '—'}</b></div></div>
+            <div><span class="caption">Load so far</span><div><b class="num">{t.tss}</b>{planned && <small> of {planned.tss}</small>}</div></div>
             <div><span class="caption">Average heart rate</span><div><b class="num">{t.avgHr ?? '—'}</b><small> bpm</small></div></div>
             <div><span class="caption">Work done</span><div><b class="num">{t.kj ?? '—'}</b><small> kJ</small></div></div>
             {veCell}{cadenceCell}
@@ -409,9 +412,9 @@ function RideBoard({ ride, profile, shape }: { ride: ActiveRide; profile: Profil
   const readings = (byBreath ? [pwR, hrR, cadR, spR] : byHr ? [pwR, brR, cadR, spR] : [hrR, brR, cadR, spR]).filter((c): c is Reading => !!c);
 
   // The ride so far: the totals that suit what the ride is ridden by.
-  const load: Cell = { label: 'Training load', value: t.tss, unit: planned ? `of ${planned.tss}` : 'TSS' };
-  const power3: Cell[] = [{ label: 'Avg power', value: t.avgPower ?? dash, unit: 'W' }, { label: 'Normalized', value: t.np ?? dash, unit: 'W' }, { label: 'Work done', value: t.kj ?? dash, unit: 'kJ' }];
-  const soFar: Cell[] = byBreath ? [{ label: 'Avg breathing', value: avgVe ?? dash, unit: 'L/min' }, ...power3.filter((c) => c.label !== 'Normalized'), load]
+  const load: Cell = { label: 'Load', value: t.tss, unit: planned ? `of ${planned.tss}` : '' }, m = metricNames();
+  const power3: Cell[] = [{ label: 'Avg power', value: t.avgPower ?? dash, unit: 'W' }, { label: shape === 'phone' ? m.powerShort : m.power, value: t.np ?? dash, unit: 'W' }, { label: shape === 'phone' ? m.intensityShort : m.intensity, value: t.intensity?.toFixed(2) ?? dash, unit: '' }];
+  const soFar: Cell[] = byBreath ? [{ label: 'Avg breathing', value: avgVe ?? dash, unit: 'L/min' }, power3[0], { label: 'Work done', value: t.kj ?? dash, unit: 'kJ' }, load]
     : byHr ? [...(zoneTime ? [{ label: 'In zone', value: mmss(zoneTime.seconds), unit: zoneTime.share != null ? pct(zoneTime.share) : '' }] : []), { label: 'Average', value: t.avgHr ?? dash, unit: 'bpm' }, { label: 'Highest', value: t.maxHr ?? dash, unit: 'bpm' }, load]
     : [...power3, load];
 
@@ -482,7 +485,7 @@ function RideBoard({ ride, profile, shape }: { ride: ActiveRide; profile: Profil
   </>;
   const notices = <>
     {lost.length > 0 && <div class="rd-lost">{lost.map((s) => s.name).join(' and ')} lost: reconnecting… The ride keeps recording.</div>}
-    {ride.breathQuiet && !lost.some((s) => s.kind === 'breath') && <div class="rd-lost">Breathing strap: no breaths, and Antogo could not wake it. Take it off for a minute and put it back on; Antogo keeps trying. The ride keeps recording.</div>}
+    {ride.breathQuiet && !lost.some((s) => s.kind === 'breath') && <div class="rd-lost">Breathing sensor: no breaths, and Antogo could not wake it. Take it off for a minute and put it back on; Antogo keeps trying. The ride keeps recording.</div>}
   </>;
   const bar = (
     <header class="rp-bar">
@@ -1184,7 +1187,7 @@ export function RideDone({ rec, workout, planned, timeline, profile, recovered }
   };
 
   // The ride's six numbers (five where one has nothing to show), by what the ride was ridden by.
-  const load: Cell = { label: 'Training load', value: t.tss, unit: 'TSS', note: plannedStats ? `${plannedStats.tss} planned` : undefined };
+  const load: Cell = { label: hasPower && !byHr ? metricNames().load : 'Load', value: t.tss, note: plannedStats ? `${plannedStats.tss} planned` : undefined };
   const length: Cell = { label: 'Duration', value: clock(t.seconds) };
   const avgHr: Cell = { label: 'Average heart rate', value: t.avgHr ?? '—', unit: 'bpm' };
   const topHr: Cell = { label: 'Highest heart rate', value: t.maxHr ?? '—', unit: 'bpm' };
@@ -1194,11 +1197,11 @@ export function RideDone({ rec, workout, planned, timeline, profile, recovered }
   const ves = rec.samples.map((x) => x.ve).filter((x): x is number => x != null && x > 0);
   const figs: Cell[] = (byBreath ? [length, load, { label: 'Average ventilation', value: ves.length ? Math.round(ves.reduce((x, y) => x + y, 0) / ves.length) : '—', unit: 'L/min' }, inZone('Time in breathing zone'), avgPw, avgHr]
     : byHr ? [length, load, avgHr, inZone('Time in target zone') ?? topHr, hasPower ? avgPw : undefined, far]
-    : hasPower ? [length, load, { label: 'Normalized power', value: t.np ?? '—', unit: 'W' }, avgPw, avgHr, { label: 'Work done', value: t.kj ?? '—', unit: 'kJ' }]
+    : hasPower ? [length, load, { label: metricNames().power, value: t.np ?? '—', unit: 'W' }, avgPw, avgHr, { label: 'Work done', value: t.kj ?? '—', unit: 'kJ' }]
     : [length, load, far, topHr, avgHr, { label: 'Average cadence', value: t.avgCadence ?? '—', unit: 'rpm' }]).filter((c): c is Cell => !!c);
   const figCard = (
     <div class="rd-card rd-figs" style={`--n:${figs.length}`}>
-      {figs.map((c) => <div key={c.label}><span class="caption">{c.label}</span>{c.unit ? <span><b class="num">{c.value}</b><small> {c.unit}</small>{c.note && <small class="rd-fig-note"><i> · </i>{c.note}</small>}</span> : <b class="num">{c.value}</b>}</div>)}
+      {figs.map((c) => <div key={c.label}><span class="caption">{c.label}</span>{c.unit || c.note ? <span><b class="num">{c.value}</b>{c.unit && <small> {c.unit}</small>}{c.note && <small class="rd-fig-note"><i> · </i>{c.note}</small>}</span> : <b class="num">{c.value}</b>}</div>)}
     </div>
   );
   const verdict = <>

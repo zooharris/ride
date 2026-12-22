@@ -293,7 +293,7 @@ export const ARTICLES: Article[] = [
       <>
         <p class="h-lead">{ios() ? `${APP_SHORT_NAME} uses ${thisDevice()}'s own Bluetooth.` : mac() ? `${APP_SHORT_NAME} uses this Mac's Bluetooth.` : 'In a browser this needs Chrome or Edge on a computer. The apps for the Mac, iPhone and iPad have Bluetooth of their own.'}</p>
         <Steps>
-          <Step title="Wake your devices">Pedal a few strokes. Put your heart-rate strap on. Close any other app connected to them, on any device.</Step>
+          <Step title="Wake your devices">Pedal a few strokes. Put your heart-rate sensor on. Close any other app connected to them, on any device.</Step>
           <Step title="Open a ride" shot="player-devices" alt="The ride screen before the ride">On Today or any ride's page: <b>Ride indoors on the trainer</b>. For no workout: Library, Rides, <b>Free ride on the trainer</b>.</Step>
           <Step title={`${tap()} a device box`} shot="device-boxes" alt="The device boxes">One box for the trainer, and one for each number: power, heart rate, cadence, speed and breathing.</Step>
           <Step title="Choose your device" shot="choose-device" alt="The list of devices found nearby">The list shows only devices that box can use.{ios() ? ` The first time, your device asks whether ${APP_SHORT_NAME} may use Bluetooth: allow it.` : ''}</Step>
@@ -448,7 +448,7 @@ export const ARTICLES: Article[] = [
     ),
   },
   {
-    id: 'numbers', topic: 'after', title: 'The numbers, explained', summary: 'FTP, TSS, zones and the rest, in plain words.', detail: 'numbers',
+    id: 'numbers', topic: 'after', title: 'The numbers, explained', summary: 'FTP, load, zones and the rest, in plain words.', detail: 'numbers',
     related: ['progress', 'activities'],
     body: () => (
       <>
@@ -634,13 +634,13 @@ export const ARTICLES: Article[] = [
     body: () => (
       <>
         <Steps>
-          <Step title="Wake it">Pedal a few strokes for a trainer or power meter. Put a heart-rate strap on, with its contacts damp.</Step>
+          <Step title="Wake it">Pedal a few strokes for a trainer or power meter. Put a heart-rate sensor on, with its contacts damp.</Step>
           <Step title="Free it from other apps">A device connected to another app, on any device, usually cannot be found. Close that app completely.</Step>
           <Step title="Check Bluetooth is on and allowed">{ios()
             ? <>In the Settings app: Bluetooth on (Control Center only pauses it), and under {APP_SHORT_NAME}, Bluetooth on.</>
             : mac() ? <>System Settings, Bluetooth: on. Privacy and Security, Bluetooth: {APP_SHORT_NAME} on.</>
             : <>The browser must be Chrome or Edge on a computer. On a Mac: System Settings, Privacy and Security, Bluetooth, with your browser on.</>}</Step>
-          <Step title="Use the right box" shot="device-boxes" alt="The device boxes">The list shows only devices that box can use. A heart-rate strap is not listed under Smart trainer.</Step>
+          <Step title="Use the right box" shot="device-boxes" alt="The device boxes">The list shows only devices that box can use. A heart-rate sensor is not listed under Smart trainer.</Step>
           <Step title="Bring it closer, and check its battery">A coin cell near its end connects and then drops.</Step>
           <Step title="Start afresh">Close and reopen {APP_SHORT_NAME}. If a remembered device will not reconnect: Settings, Ride player, forget it, then add it again.</Step>
         </Steps>

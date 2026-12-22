@@ -54,11 +54,11 @@ function section(title: string, lines: string[], empty: string): string {
 }
 
 function sessionLine(s: PacketSession): string {
-  return `${s.ref} · ${s.date} · ${s.kind} · ${s.name} · ${s.minutes} min${s.tss != null ? ` · planned load ${s.tss} TSS` : ''} · ${s.status}${s.handPlaced ? ' · placed or changed by the rider by hand' : ''}${s.purpose ? ` · purpose: ${s.purpose}` : ''}`;
+  return `${s.ref} · ${s.date} · ${s.kind} · ${s.name} · ${s.minutes} min${s.tss != null ? ` · planned load ${s.tss}` : ''} · ${s.status}${s.handPlaced ? ' · placed or changed by the rider by hand' : ''}${s.purpose ? ` · purpose: ${s.purpose}` : ''}`;
 }
 
 function optionLine(o: PacketOption): string {
-  return `${o.ref} ${o.name} (${o.minutes} min${o.tss != null ? `, ${o.tss} TSS` : ''})`;
+  return `${o.ref} ${o.name} (${o.minutes} min${o.tss != null ? `, load ${o.tss}` : ''})`;
 }
 
 function render(input: PacketInput, perGroup: number, activityDays: number): string {

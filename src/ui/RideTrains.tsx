@@ -37,7 +37,7 @@ export function RideTrains({ w }: { w: Workout }) {
                   {on ? <span class="fam-l"><b>Level {x.tags!.series!.rung}</b> · this ride</span>
                     : <a class="fam-l" href={`#/workout/${x.id}?from=library`}><b>Level {x.tags!.series!.rung}</b> · {x.name.replace(/, level \d+$/, '')}</a>}
                   <span class="fam-what small">{what}</span>
-                  <span class="fam-n faint small">{clock(s.seconds)} · {s.tss} TSS</span>
+                  <span class="fam-n faint small">{clock(s.seconds)} · {s.tss} load</span>
                 </li>
               );
             })}

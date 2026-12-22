@@ -39,9 +39,9 @@ describe('Library tags (9 Nov 2026, Part A)', () => {
   it('purpose and intensity follow what the ride is, not just its average', () => {
     const vo2 = libraryById('lib-vo2-5x3')!;
     expect(vo2.tags!.purpose).toBe('vo2');
-    expect(vo2.tags!.intensity).toBe('very-hard');
+    expect(tagsOf(vo2).intensity).toBe('very-hard');
     expect(libraryById('in-race-sim')!.tags!.purpose).toBe('mixed');
-    expect(libraryById('lib-spin-30')!.tags!.intensity).toBe('easy');
+    expect(tagsOf(libraryById('lib-spin-30')!).intensity).toBe('easy');
   });
 
   it("a rider's own workout gets tags worked out on the spot", () => {

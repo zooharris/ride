@@ -102,7 +102,7 @@ export function TestResults({ result, profile, onChange, compact, testDay }: { r
           {!estimating
             ? <><button class="btn sm" onClick={() => setEstimating(true)}>Estimate anyway</button>
               <p class="faint small" style="margin:6px 0 0">Antogo will do its best with the breathing it has. Anything it finds is marked as an estimate.</p></>
-            : <>{!est?.vt1 && !est?.vt2 && <p class="small" style="margin:0">Antogo looked again with what the strap sent and still couldn’t read a breathing threshold from it.</p>}
+            : <>{!est?.vt1 && !est?.vt2 && <p class="small" style="margin:0">Antogo looked again with what the breathing sensor sent and still couldn’t read a breathing threshold from it.</p>}
               <button class="btn quiet sm" style="margin-top:6px" onClick={() => setEstimating(false)}>Show the strict reading</button></>}
         </div>
       )}
@@ -128,7 +128,7 @@ export function TestResults({ result, profile, onChange, compact, testDay }: { r
           <p style="margin:0"><span class="caption">VO2max estimate</span>{' '}
             {r.vo2maxAtLeast ? 'at least ' : 'about '}<b class="num">{r.vo2maxMlKgMin != null ? `${Math.round(r.vo2maxMlKgMin)}` : `${r.vo2maxLmin}`}</b> {r.vo2maxMlKgMin != null ? 'ml/kg/min' : 'liters a minute'}
             {r.vo2maxRange && !r.vo2maxAtLeast ? <span class="muted"> (likely {r.vo2maxRange[0]}–{r.vo2maxRange[1]})</span> : null}</p>
-          <p class="faint small" style="margin:2px 0 0">{r.vo2maxAtLeast ? 'The test looks like it ended before you were all-out, so this is a floor rather than an estimate. ' : ''}Estimated from your peak power{r.peakWatts != null ? ` (${Math.round(r.peakWatts)} W)` : ''}{r.vo2maxMlKgMin != null ? ' and weight' : ''}. A lab measures it directly; this tracks your trend.{r.vo2maxMlKgMin == null ? <> <a href="#/settings">Add your weight in Settings</a> to see it per kilo.</> : null}</p>
+          <p class="faint small" style="margin:2px 0 0">{r.vo2maxAtLeast ? 'The test looks like it ended before you were all-out, so this is a floor rather than an estimate. ' : ''}Worked out from your peak power{r.peakWatts != null ? ` (${Math.round(r.peakWatts)} W)` : ''}{r.vo2maxMlKgMin != null ? ' and weight' : ''}. A lab measures it directly; this tracks your trend.{r.vo2maxMlKgMin == null ? <> <a href="#/settings">Add your weight in Settings</a> to see it per kilo.</> : null}</p>
         </div>
       )}
       {ramp && r.breath && <TestZones r={r} profile={profile} onChange={save} hasKey={hasKey} />}
@@ -148,13 +148,13 @@ function missingWords(b: BreathTest, allOut?: string): string {
   switch (b.missing) {
     case 'no-breathing': return 'There was breathing but no power to read it against, so the breathing thresholds couldn’t be worked out.';
     case 'strap-stopped': return b.breathEndAt != null && b.rampEndAt != null
-      ? `Your breathing strap stopped sending readings at ${clockOf(b.breathEndAt)}, ${spanWords(b.rampEndAt - b.breathEndAt)} before you stopped, so the test’s last minutes have no breathing and the second threshold couldn’t be found. Check the strap is snug before the next test.`
-      : 'Your breathing strap stopped sending readings before the ramp ended, so the second threshold couldn’t be found. Check the strap is snug before the next test.';
-    case 'patchy': return 'The breathing strap’s readings had gaps through the ramp, so the breathing thresholds couldn’t be read. Check the strap is snug before your next test, whenever it suits you.';
-    case 'flat': return 'Your breathing barely rose with the effort on this ramp, neither how much air you moved nor how fast you breathed, which usually means the strap wasn’t snug enough to follow your breathing. Tighten it before your next test, whenever it suits you.';
+      ? `Your breathing sensor stopped sending readings at ${clockOf(b.breathEndAt)}, ${spanWords(b.rampEndAt - b.breathEndAt)} before you stopped, so the test’s last minutes have no breathing and the second threshold couldn’t be found. Check the breathing sensor is snug before the next test.`
+      : 'Your breathing sensor stopped sending readings before the ramp ended, so the second threshold couldn’t be found. Check the sensor is snug before the next test.';
+    case 'patchy': return 'The breathing sensor’s readings had gaps through the ramp, so the breathing thresholds couldn’t be read. Check the sensor is snug before your next test, whenever it suits you.';
+    case 'flat': return 'Your breathing barely rose with the effort on this ramp, neither how much air you moved nor how fast you breathed, which usually means the breathing sensor wasn’t snug enough to follow your breathing. Tighten it before your next test, whenever it suits you.';
     case 'too-short': return 'The ramp was too short to read breathing thresholds from. They need at least five minutes of ramp.';
     case 'no-vt1': return b.readBy === 'br'
-      ? 'Your first breathing threshold didn’t show: it appears in how much air you move, which barely rose in this test. Rides with the strap at easy and steady efforts give Antogo another way to find it.'
+      ? 'Your first breathing threshold didn’t show: it appears in how much air you move, which barely rose in this test. Rides with the breathing sensor at easy and steady efforts give Antogo another way to find it.'
       : 'Your first breathing threshold didn’t show clearly. Choosing a smaller step on the next ramp gives it more room to appear.';
     case 'no-vt2': return notAllOut ? 'Your second breathing threshold didn’t show: the test ended before your breathing turned sharply upward. Riding your next one, whenever it suits you, until you truly can’t turn the pedals should reveal it.' : 'Your second breathing threshold didn’t show clearly on this ramp.';
     default: return notAllOut ? 'Your breathing didn’t show a clear bend on this ramp, so there are no breathing thresholds from it. A later test, whenever it suits you, ridden until you truly can’t turn the pedals, usually shows them.' : 'Your breathing didn’t show a clear bend on this ramp, so there are no breathing thresholds from it.';
@@ -165,7 +165,7 @@ function missingWords(b: BreathTest, allOut?: string): string {
 function Imperfect({ r }: { r: TestResult }) {
   const lines: string[] = [];
   const b = r.breath;
-  if (b?.missingSeconds) lines.push(`Your breathing strap’s readings had gaps adding up to about ${spanWords(b.missingSeconds)} of the ramp.`);
+  if (b?.missingSeconds) lines.push(`Your breathing sensor’s readings had gaps adding up to about ${spanWords(b.missingSeconds)} of the ramp.`);
   if (r.gaps?.hr) lines.push(`Heart rate was missing for ${spanWords(r.gaps.hr)} of the ramp.`);
   if (r.gaps?.power) lines.push(`Power was missing for ${spanWords(r.gaps.power)} of the ramp.`);
   if (!lines.length) return null;
@@ -194,7 +194,7 @@ function VtRow({ name, sub, v, estimated }: { name: string; sub: string; v: VtPo
         <span><b class="num">{v.watts}</b> W</span>
         {v.hr != null && <span><b class="num">{v.hr}</b> bpm</span>}
         <span><b class="num">{Math.round(v.ve)}</b> L/min</span>
-        {v.certainty === 'unsure' && <span class="pill">{estimated ? 'estimated from imperfect data' : 'less certain'}</span>}
+        {v.certainty === 'unsure' && <span class="pill">{estimated ? 'from imperfect data' : 'less certain'}</span>}
       </div>
     </div>
   );
@@ -210,8 +210,8 @@ function BreathSection({ b, allOut }: { b: BreathTest; allOut?: string }) {
       {b.vt2 && <VtRow name="Second threshold (VT2)" sub="the most you can sustain for long" v={b.vt2} estimated={b.estimated} />}
       {b.missing && b.missing !== 'none' || (!b.vt1 && !b.vt2) ? <p class="small" style="margin:6px 0 0">{missingWords(b, allOut)}</p> : null}
       {b.readBy === 'br' && (b.vt1 || b.vt2) && <p class="muted small" style="margin:6px 0 0">Read from how fast you breathed: in this test the liters a minute barely rose, while the quickening of your breathing showed the threshold clearly.</p>}
-      {unsure && <p class="muted small" style="margin:6px 0 0">A threshold marked less certain was a gentle or unsteady bend in your breathing, or the strap missed some readings beside it; a later test, whenever it suits you, would firm it up{b.vt1?.certainty === 'unsure' ? ' (a smaller step gives the first threshold more room to show)' : ''}.</p>}
-      {b.peakVe != null && breathCoveredRamp(b) && <p class="muted small" style="margin:6px 0 0">Peak breathing: <b class="num">{b.peakVe} L/min</b>{b.brPlateau != null ? `, breathing rate at least ${Math.round(b.brPlateau)} a minute (your strap’s readings stopped climbing there)` : b.peakBr != null ? `, ${b.peakBr} breaths a minute` : ''}. Compare it from test to test as a marker of your aerobic fitness.</p>}
+      {unsure && <p class="muted small" style="margin:6px 0 0">A threshold marked less certain was a gentle or unsteady bend in your breathing, or the breathing sensor missed some readings beside it; a later test, whenever it suits you, would firm it up{b.vt1?.certainty === 'unsure' ? ' (a smaller step gives the first threshold more room to show)' : ''}.</p>}
+      {b.peakVe != null && breathCoveredRamp(b) && <p class="muted small" style="margin:6px 0 0">Peak breathing: <b class="num">{b.peakVe} L/min</b>{b.brPlateau != null ? `, breathing rate at least ${Math.round(b.brPlateau)} a minute (your breathing sensor’s readings stopped climbing there)` : b.peakBr != null ? `, ${b.peakBr} breaths a minute` : ''}. Compare it from test to test as a marker of your aerobic fitness.</p>}
       {(b.vt1 || b.vt2) && <p class="faint small" style="margin:6px 0 0">These stand in for your lactate thresholds (LT1 and LT2), which only a blood test measures.</p>}
     </div>
   );
@@ -243,7 +243,7 @@ function SecondOnly({ r, profile, onChange }: { r: TestResult; profile: Profile;
   return (
     <div class="test-row">
       <p class="test-lead" style="margin-bottom:2px">Your breathing zones</p>
-      <p class="muted small" style="margin:0">This test found your second breathing threshold ({ve} L/min at {v.watts} W) but not your first. Setting the second gives you a breathing table now: provisional until your first threshold is found, which your easy and steady rides with the strap will do. Your power and heart-rate zones stay as they are.</p>
+      <p class="muted small" style="margin:0">This test found your second breathing threshold ({ve} L/min at {v.watts} W) but not your first. Setting the second gives you a breathing table now: provisional until your first threshold is found, which your easy and steady rides with the breathing sensor will do. Your power and heart-rate zones stay as they are.</p>
       <p class="faint small" style="margin:6px 0 0">Zone tops as shares of the second threshold: {pcts.map((x, i) => `Z${i + 1} ${x}% (${Math.round((x / 100) * ve * 10) / 10} L/min)`).join(' · ')}; Z5 above.</p>
       {r.vt2Action === 'set' || same ? <p class="small" style="margin:8px 0 0"><span class="rd-state on">Set</span> {msg?.text ?? `Your second breathing threshold is ${profile.vt2Ve ?? ve} L/min.`}</p>
         : <>

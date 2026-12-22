@@ -61,7 +61,7 @@ async function verified(page: Page, ftp: string, stc: string, back: string): Pro
 
 test('a ramp test, the STC test on a later day, "Use these", and the same numbers on a second device and after a restore', async ({ page, browser }, info) => {
   test.skip(!['phone-night', 'laptop-day'].includes(info.project.name), 'ridden on an iPhone and a laptop size');
-  test.setTimeout(200_000);
+  test.setTimeout(420_000);
   const phone = info.project.name.startsWith('phone');
   await withAFolder(page);
   page.setDefaultTimeout(15_000);

@@ -1,5 +1,5 @@
 import { db, deviceMade, getSetting, setSetting, type OwnRecord } from '../data/db';
-import { ownNumbers, OWN_VERSION, perSecond, stcNumbers, withOwn, type OwnNumbers } from '../engine/ownNumbers';
+import { keepWorked, numbersOn, ownNumbers, OWN_VERSION, perSecond, STANDS_FROM, stcNumbers, withOwn, type OwnNumbers } from '../engine/ownNumbers';
 import type { ActivityEdit, Profile, Ride } from '../engine/types';
 import { effectivePower, insideStop, ridePower } from '../engine/ridePower';
 import { needsEffective } from '../engine/metrics';
@@ -70,8 +70,11 @@ export async function editOf(id: string): Promise<ActivityEdit | undefined> { re
 /** The data service's FTP for an activity's day, kept as the one record of what Antogo's FTP was before it had a history. */
 const serviceFtpOf = (r: Ride, before?: OwnRecord) => r.ftpService ?? before?.serviceFtp ?? (r.source !== 'file' && r.ftpFrom !== 'device' && !r.ftpDevice && !before ? r.ftpAtRide : undefined);
 
-/** Work out one activity's numbers from its recording, and keep them. Undefined when it has no recording. */
-export async function workOut(r: Ride, p: Profile, given?: { streams?: StreamSet; ftp?: number }): Promise<OwnRecord | undefined> {
+/**
+ * Work out one activity's numbers from its recording, and keep them. Undefined when it has no recording. `stands`: it is
+ * read again though nothing about it has changed, so only its figures from power are taken anew (keepWorked).
+ */
+export async function workOut(r: Ride, p: Profile, given?: { streams?: StreamSet; ftp?: number }, stands = false): Promise<OwnRecord | undefined> {
   const got = given?.streams ? given : await recordingAndFtp(r.id);
   const whole = got.streams;
   if (!whole || whole.time.length < 2) return undefined;
@@ -89,10 +92,12 @@ export async function workOut(r: Ride, p: Profile, given?: { streams?: StreamSet
   const share = trimmed ? Math.min(1, (s.time[s.time.length - 1] - s.time[0]) / Math.max(1, span)) : 1;
   const deviceKcal = wholeKcal != null ? (trimmed ? Math.round(wholeKcal * share) : wholeKcal) : undefined;
   const wholeOf = (k: 'elevationM' | 'elevationLossM') => (r.setAside?.whole?.[k] as number | undefined) ?? r[k];
-  const nums = ownNumbers(s, { sport: r.sport, ftp: t.ftp, lthr: t.lthr, stc: t.stc, powerZones: t.powerZones, hrZones: t.hrZones, has: { calories: r.sport === 'ride' && trimmed && s.watts ? undefined : deviceKcal, carbsUsedG: before?.nums.carbsEstimated || trimmed ? undefined : r.carbsUsedG, elevationM: trimmed ? undefined : wholeOf('elevationM'), elevationLossM: trimmed ? undefined : wholeOf('elevationLossM') } });
+  const again = ownNumbers(s, { sport: r.sport, ftp: t.ftp, lthr: t.lthr, stc: t.stc, powerZones: t.powerZones, hrZones: t.hrZones, has: { calories: r.sport === 'ride' && trimmed && s.watts ? undefined : deviceKcal, carbsUsedG: before?.nums.carbsEstimated || (stands && r.carbsEstimated) || trimmed ? undefined : r.carbsUsedG, elevationM: trimmed ? undefined : wholeOf('elevationM'), elevationLossM: trimmed ? undefined : wholeOf('elevationLossM') } });
+  const nums = stands ? keepWorked(before?.nums ?? numbersOn(r), again) : again;
   if (deviceKcal != null && nums.calories == null) nums.calories = deviceKcal;
   let totals: OwnRecord['totals'];
-  if (trimmed) {
+  if (stands && before) totals = before.totals;
+  else if (trimmed) {
     const ridden = perSecond(s.time, s.time.map((t) => (insideStop(t, s.pauses) ? null : 1)), s.pauses).reduce<number>((n, x) => n + (x != null ? 1 : 0), 0);
     const part = partTotals(s, ridden);
     totals = { ...part, seconds: durationFor(r.sport, part.movingSeconds, part.elapsedSeconds) || part.elapsedSeconds, ...(nums.elevationM != null ? { elevationM: nums.elevationM } : {}), ...(nums.elevationLossM != null ? { elevationLossM: nums.elevationLossM } : {}), ...(nums.calories != null ? { calories: nums.calories } : {}) };
@@ -269,14 +274,42 @@ export function changeOver(score: (r: Ride, p: Profile) => void | Promise<void>,
   return running;
 }
 
+/**
+ * Whether an activity is worked out again only because the working-out has moved on, or an STC was measured: its FTP,
+ * its threshold heart rate and the rider's corrections are all what it was worked out with. An activity restored from a
+ * backup has no kept record and is judged by what it carries itself.
+ */
+function standsAsIs(r: Ride, p: Profile, edit: ActivityEdit | undefined, known: OwnRecord | undefined): boolean {
+  if (r.tss == null || correctionsPending(r, edit) || !!edit?.excluded !== (r.uncountedTss != null)) return false;
+  if (known && r.ownNumbers) {
+    const t = thresholdsFor({ ...r, ftpDevice: known.deviceFtp ?? r.ftpDevice }, p);
+    return known.v >= STANDS_FROM && known.ftp === t.ftp && known.lthr === t.lthr && (known.fix ?? '') === fixSig(edit);
+  }
+  if (!r.ownNumbers && !((r.noRecV ?? 0) >= STANDS_FROM)) return false;
+  // Which part a trim kept is only in the record: without it, a corrected activity is worked out in full.
+  if (fixSig(edit)) return false;
+  const t = thresholdsOf(r, p);
+  return !(r.sport === 'ride' && r.normalizedPower && t.ftp && r.ftpAtRide !== t.ftp.value) && !(r.averageHr && t.lthr && r.lthrAtRide !== t.lthr.value);
+}
+/** Its load stays too, unless power gives it: a load by heart rate would otherwise move to the zones of today. */
+function keepLoad(next: Ride, was: Ride): void {
+  if (!was.tssBasis || was.tssBasis === 'power') return;
+  const estimated = was.tssBasis === 'estimate' && next.tssBasis === 'estimate';
+  next.tss = was.tss; next.tssBasis = was.tssBasis; next.uncountedTss = was.uncountedTss;
+  if (!estimated) { delete next.effectiveLoad; delete next.uncountedEffective; }
+}
+
 /** One activity worked out again and written back. */
 async function workOutOne(r: Ride, p: Profile, kept: boolean, known: OwnRecord | undefined, score: (r: Ride, p: Profile) => void | Promise<void>): Promise<boolean> {
   const edit = getThresholdCtx()?.edits.get(r.id) ?? (await db.activityEdits.get(r.id));
   let next: Ride;
   // The activity as its corrections leave it comes first: a start that was moved (or moved back) decides which day's
   // thresholds it is worked out with.
-  const base = applyCorrections({ ...((await db.rides.get(r.id)) ?? r) }, edit);
-  const rec = kept && r.noRecV !== OWN_VERSION ? (base.ownNumbers && current(known, base, p) ? known : await workOut(base, p)) : undefined;
+  const was = (await db.rides.get(r.id)) ?? r;
+  const base = applyCorrections({ ...was }, edit);
+  const read = kept && r.noRecV !== OWN_VERSION, upToDate = base.ownNumbers && current(known, base, p);
+  const stands = read && !upToDate && standsAsIs(was, p, edit, known);
+  const rec = read ? (upToDate ? known : await workOut(base, p, undefined, stands)) : undefined;
   if (rec) next = applyRec(base, rec, edit);
   else {
     // No recording to work from (none kept, or a file that holds only totals): the activity's own figures, corrected and scored.
@@ -288,6 +321,7 @@ async function workOutOne(r: Ride, p: Profile, kept: boolean, known: OwnRecord |
   }
   const moved = next.date !== r.date;
   await score(next, p);
+  if (stands) keepLoad(next, was);
   await db.rides.put(next);
   // What is kept by the activity's day follows it to its new day; what was read from the recording is read again.
   // The correction's day follows the activity: this device's own bookkeeping, never a change that outranks the rider's

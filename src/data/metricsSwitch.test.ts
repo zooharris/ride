@@ -12,7 +12,7 @@ import { setThresholdCtx } from '../engine/thresholdCtx';
 import { encodeFitActivity } from '../export/activityFiles';
 import type { Ride } from '../engine/types';
 import { applyOwnTo, improveFromStreams, watchChangeOver, type ChangeOverState } from '../sync/ownService';
-import { rescorer, startChangeOver } from '../sync/syncService';
+import { rescorer, scoreActivity, startChangeOver } from '../sync/syncService';
 import { fitnessFromRides } from '../ui/derived';
 import { loadAppData } from '../ui/store';
 import { applyPlan, buildPlan, getPlans, planFamily, planIn, putPlan, replan, type ActivePlan } from '../ui/planService';
@@ -151,11 +151,81 @@ describe('the setting', () => {
   });
   it('the sheet is due once, for a rider with rides from before, and not where conventional metrics were chosen', async () => {
     expect(await numbersChangedDue()).toBe(false);                             // no rides: nothing has changed
-    await db.settings.delete('numbersChangedSeen');
     await db.rides.put(plain('a', '2026-10-01'));
     expect(await numbersChangedDue()).toBe(true); expect(await numbersChangedDue()).toBe(true);
     await setSetting('numbersChangedSeen', true); expect(await numbersChangedDue()).toBe(false);
     await db.settings.delete('numbersChangedSeen'); await chooseMetrics('conventional'); expect(await numbersChangedDue()).toBe(false);
+  });
+  it('the sheet stays due until it is closed, though the rides are done meanwhile', async () => {
+    await db.rides.put(plain('a', '2026-10-01'));
+    expect(await numbersChangedDue()).toBe(true);
+    await startChangeOver(); expect(await effectiveReady()).toBe(true);
+    expect(await numbersChangedDue()).toBe(true);
+  });
+  it('an empty device marks nothing, so the sheet is due once a backup from before is restored on it; a new rider never has it', async () => {
+    const text = JSON.stringify({ ...(await makeBackup()), history: { rides: [plain('old', '2026-09-01')], wellness: [], files: [] } });
+    await db.profile.clear();
+    expect(await numbersChangedDue()).toBe(false); expect(await db.settings.get('numbersChangedSeen')).toBeUndefined();
+    await startChangeOver();
+    await restoreBackup(text, 'device');
+    expect(await numbersChangedDue()).toBe(true);
+    // A new rider: the rides are scored, both ways, as they arrive.
+    await db.settings.clear(); await db.rides.clear();
+    const fresh = plain('n', '2026-10-20'); scoreActivity(fresh, await db.profile.get('me')); await db.rides.put(fresh);
+    expect(await numbersChangedDue()).toBe(false); await startChangeOver(); expect(await numbersChangedDue()).toBe(false);
+  });
+});
+
+describe('an activity worked out before stays as it was recorded', () => {
+  const zones = [{ hrZoneMode: 'abs', hrZoneTops: [116, 128, 139, 148, 162, 170] }, { hrZoneMode: 'abs', hrZoneTops: [122, 138, 150, 158, 170, 178] }];
+  /** Three activities worked out with one set of zones, as version 4 kept them; then the rider's zones change. */
+  async function before(): Promise<Map<string, Ride>> {
+    const time = Array.from({ length: 3600 }, (_, i) => i), hr = time.map((i) => 115 + (i % 40));
+    for (const [id, sport, type] of [['hr', 'ride', 'Ride'], ['walk', 'walk', 'Walk'], ['pw', 'ride', 'Ride']] as const) {
+      const r = plain(id, '2026-10-20', { sport, type, tss: undefined, tssBasis: undefined, ...(id === 'pw' ? {} : { normalizedPower: undefined, averagePower: undefined }) });
+      const bytes = encodeFitActivity(r, { time, heartrate: hr, ...(id === 'pw' ? { watts: time.map(uneven) } : {}) });
+      await db.rides.put(r); await db.files.put({ id, date: r.date, status: 'kept', bytes, size: bytes.byteLength, at: 'x' });
+    }
+    await db.profile.update('me', zones[0] as never);
+    await startChangeOver();
+    const strip = <T extends object>(x: T): T => { const y = { ...x } as Record<string, unknown>; for (const k of ['effectivePower', 'effectiveIntensity', 'effectiveCarbsG', 'effectiveFrom', 'effectiveLoad']) delete y[k]; return y as T; };
+    await db.rides.bulkPut((await db.rides.toArray()).map((r) => ({ ...strip(r), ...(r.id === 'pw' ? { normalizedPower: r.normalizedPower! + 3 } : {}) })));
+    await db.own.bulkPut((await db.own.toArray()).map((o) => ({ ...o, v: 4, nums: strip(o.nums) })));
+    await setSetting(READY_KEY, false);
+    const p1 = { ...(await db.profile.get('me'))!, ...zones[1] } as never;
+    await db.profile.put(p1);
+    // On the zones of today a load by heart rate would be another one: what the update must not do.
+    const moved = { ...(await db.rides.get('hr'))! }, had = moved.tss; scoreActivity(moved, p1); expect(moved.tss).not.toBe(had);
+    return new Map((await db.rides.toArray()).map((r) => [r.id, r]));
+  }
+  const KEPT = ['hrZoneSeconds', 'powerZoneSeconds', 'sweetSpotSeconds', 'averageHr', 'maxHr', 'calories'] as const;
+  const same = (a: Ride, b: Ride) => { for (const k of KEPT) expect(b[k], `${a.id} ${k}`).toEqual(a[k]); };
+  it.each([['with its kept record', false], ['restored from a backup, without it', true]])('the update adds the Effective figures and moves no load by heart rate and no time in zones: %s', async (_n, noRecord) => {
+    const was = await before(); if (noRecord) await db.own.clear();
+    await startChangeOver();
+    for (const id of ['hr', 'walk', 'pw']) { const r = (await db.rides.get(id))!; same(was.get(id)!, r); expect((await db.own.get(id))!.v).toBe(OWN_VERSION); }
+    for (const id of ['hr', 'walk']) expect(await db.rides.get(id)).toMatchObject({ tss: was.get(id)!.tss, tssBasis: 'heart-rate' });
+    const pw = (await db.rides.get('pw'))!;
+    expect(pw.effectiveFrom).toBe('recording'); expect(pw.effectiveLoad).toBeGreaterThan(0);
+    expect(pw.normalizedPower).toBe(was.get('pw')!.normalizedPower! - 3);        // the figures from power are read again
+    expect(await startChangeOver()).toBe(0);
+  });
+  it('a threshold that changes over its day still works it out in full', async () => {
+    const was = await before(); await startChangeOver();
+    const { LTHR_HISTORY } = await import('../engine/thresholdCtx');
+    const { withEntry } = await import('../engine/thresholdHistory');
+    await setSetting(LTHR_HISTORY, withEntry(await getSetting(LTHR_HISTORY, undefined as never), { from: '2026-10-01', value: 150, source: 'settings' }));
+    await startChangeOver();
+    const r = (await db.rides.get('hr'))!;
+    expect(r.lthrAtRide).toBe(150); expect(r.tss).not.toBe(was.get('hr')!.tss); expect(r.hrZoneSeconds).not.toEqual(was.get('hr')!.hrZoneSeconds);
+  });
+  it('a correction still works it out in full, and an STC measured later does not', async () => {
+    const was = await before(); await startChangeOver();
+    const known = (await db.own.get('hr'))!; await db.own.put({ ...known, stc: '2026-10-19|15000' });   // another STC than the one in force
+    await startChangeOver(); same(was.get('hr')!, (await db.rides.get('hr'))!); expect((await db.rides.get('hr'))!.tss).toBe(was.get('hr')!.tss);
+    const { setFix } = await import('../sync/records');
+    await setFix({ id: 'hr', date: '2026-10-20' }, { trim: { from: 0, to: 1800 } });
+    const r = (await db.rides.get('hr'))!; expect(r.seconds).toBeLessThan(1900); expect(r.tss).toBeLessThan(was.get('hr')!.tss!); expect(r.hrZoneSeconds).not.toEqual(was.get('hr')!.hrZoneSeconds);
   });
 });
 

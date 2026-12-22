@@ -38,6 +38,8 @@ import { FIXED } from './metrics';
  * the carbohydrate estimate that follows it, beside the conventional figures.
  */
 export const OWN_VERSION = 5;
+/** From this version on, an activity's time in zones and its load by heart rate stand when it is only read once more (keepWorked). */
+export const STANDS_FROM = 4;
 
 /** The numbers Antogo works out. Only those the recording can give are present. */
 export type OwnNumbers = Partial<Pick<Ride,
@@ -227,6 +229,28 @@ export function climbOf(alt: number[]): number {
   }
   if (base != null && top != null && top - base >= 1) total += top - base;
   return total;
+}
+
+/** What a reading made only because the working-out has moved on (or an STC was measured) gives anew: the figures from power. */
+const POWER_AGAIN: Array<keyof OwnNumbers> = ['effectivePower', 'effectiveIntensity', 'effectiveFrom', 'peakStc', 'stcEffortJ', 'normalizedPower', 'averagePower', 'intensityFactor', 'variabilityIndex', 'workKj', 'workAboveFtpKj',
+  'powerCoverage', 'coastingSeconds', 'efficiencyFactor', 'decoupling'];
+/** Every figure Antogo works out that an activity itself carries, for an activity whose kept record is not here (a restored backup). */
+const ALL_NUMBERS: Array<keyof OwnNumbers> = [...POWER_AGAIN, 'averageHr', 'maxHr', 'averageCadence', 'maxSpeedMs', 'powerZoneSeconds', 'hrZoneSeconds', 'sweetSpotSeconds', 'calories', 'carbsUsedG', 'effectiveCarbsG', 'averageTempC', 'elevationM', 'elevationLossM', 'carbsEstimated'];
+export function numbersOn(r: Ride): OwnNumbers {
+  const from = r as unknown as Record<string, unknown>;
+  return Object.fromEntries(ALL_NUMBERS.filter((k) => from[k] !== undefined).map((k) => [k, from[k]])) as OwnNumbers;
+}
+/**
+ * An activity's record is not changed by a new version of the working-out (22 Dec 2026). Zones are not kept day by day,
+ * so reading a file again puts its time in zones, and a load by heart rate, on the zones of today: a past activity would
+ * change though nothing about it had. So where its FTP, threshold heart rate and corrections are the ones it was worked
+ * out with, only the figures from power are taken from the new reading, and everything else stays as it stands.
+ */
+export function keepWorked(stands: OwnNumbers, again: OwnNumbers): OwnNumbers {
+  const out = { ...stands } as Record<string, unknown>, from = again as unknown as Record<string, unknown>;
+  const take: Array<keyof OwnNumbers> = again.carbsEstimated ? [...POWER_AGAIN, 'carbsUsedG', 'effectiveCarbsG', 'carbsEstimated'] : POWER_AGAIN;
+  for (const k of take) if (from[k] !== undefined) out[k] = from[k]; else delete out[k];
+  return out as OwnNumbers;
 }
 
 /** An activity with Antogo's numbers laid over what it came with. Fields Antogo can't work out are kept as they came. */

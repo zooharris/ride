@@ -6,6 +6,7 @@ import { flattenSteps, formatDuration, renderIntervalsText, workoutStats } from 
 import { addDays, estimatedRideTss, fitnessSeries, hrIntensity, hrTss, looksLikeADrive, powerTss, rideIntensity, rideTss } from './load';
 import { hrToPowerFraction } from './zones';
 import { scoreRide } from './compliance';
+import { inFamily } from './metrics';
 import { bandOf, formScore, readiness } from './readiness';
 import type { Profile, Ride, Wellness, Workout } from './types';
 
@@ -215,6 +216,17 @@ describe('compliance', () => {
   });
   it('nailed when within 10%', () => {
     expect(scoreRide(sweetSpot, ride(planned.seconds, planned.tss)).verdict).toBe('nailed');
+  });
+  it('nailed only within 10% either side, for time and for load, whichever metrics lead', () => {
+    const f = (time: number, load: number, family: 'conventional' | 'effective') => {
+      const p = workoutStats(sweetSpot.blocks, family), r = { ...ride(p.seconds * time, p.tss * load), effectiveLoad: p.tss * load };
+      return inFamily(family, () => scoreRide(sweetSpot, r));
+    };
+    for (const fam of ['conventional', 'effective'] as const) {
+      expect(f(1.51, 0.92, fam)).toMatchObject({ verdict: 'done' }); expect(f(1.51, 0.92, fam).reason).toContain('151% of the time');
+      for (const [t, l] of [[1.12, 1], [1, 1.12], [0.88, 1], [1, 0.88]]) expect(f(t, l, fam).verdict).toBe('done');
+      for (const [t, l] of [[1.09, 1.09], [0.91, 0.91], [1.09, 0.91]]) expect(f(t, l, fam).verdict).toBe('nailed');
+    }
   });
   it('partial when half the time', () => {
     expect(scoreRide(sweetSpot, ride(planned.seconds * 0.45, planned.tss * 0.4)).verdict).toBe('partial');

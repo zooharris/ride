@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'preact/hooks';
-import { chooseMetrics, metricsChoice } from '../data/metrics';
+import { chooseMetrics, effectiveReady, metricsChoice } from '../data/metrics';
 import { db, getSetting, setSetting } from '../data/db';
-import type { MetricFamily } from '../engine/metrics';
+import { needsEffective, type MetricFamily } from '../engine/metrics';
 import { watchChangeOver, type ChangeOverState } from '../sync/ownService';
 import { notify, subscribe } from './store';
+import { WhatsNewSheet } from './help/whatsNew';
 
 /**
  * Which metrics lead (Build 1, Stage 1, 22 Dec 2026): the setting, the sheet shown once after the update, and Today's
@@ -45,19 +46,31 @@ export function MetricsSetting() {
 }
 
 const SEEN = 'numbersChangedSeen';
-/** Whether the sheet has something to say here: a rider with rides from before, who has not already chosen the conventional metrics. */
+/**
+ * Whether the sheet has something to say here: rides from before still wait for their Effective figures (after the
+ * update, or once a backup from before it is restored, on an empty device too), and the conventional metrics were not
+ * chosen. Once due it stays due until it is closed, however soon the rides are done. Nothing is marked where it is not
+ * due, so a device with no rider yet still shows it when a history from before arrives; a new rider's rides come with
+ * their figures and never bring it up.
+ */
 export async function numbersChangedDue(): Promise<boolean> {
-  if (await getSetting<boolean>(SEEN, false)) return false;
-  const due = !!(await db.profile.get('me')) && (await metricsChoice()) === 'effective' && (await db.rides.filter((r) => r.sport === 'ride' && !r.notTraining).count()) > 0;
-  if (!due) await setSetting(SEEN, true);
-  return due;
+  const seen = await getSetting<boolean | 'due'>(SEEN, false);
+  if (seen === true || !(await db.profile.get('me')) || (await metricsChoice()) !== 'effective') return false;
+  if (seen === 'due') return true;
+  if ((await effectiveReady()) || !(await db.rides.filter(needsEffective).first())) return false;
+  await setSetting(SEEN, 'due');
+  return true;
 }
 
-/** Shown once on each device, after the update that brought Antogo's metrics. A new rider never sees it. */
-export function NumbersChangedSheet() {
-  const [open, setOpen] = useState(false);
-  useEffect(() => { void numbersChangedDue().then(setOpen).catch(() => undefined); }, []);
-  if (!open) return null;
+/**
+ * Shown once on each device, after the update that brought Antogo's metrics. A new rider never sees it. What's new comes
+ * after it is closed, so two sheets are never open at once.
+ */
+export function UpdateSheets() {
+  const [open, setOpen] = useState<boolean | null>(null);
+  useEffect(() => { void numbersChangedDue().catch(() => false).then(setOpen); }, []);
+  if (open === null) return null;
+  if (!open) return <WhatsNewSheet />;
   const close = () => { setOpen(false); void setSetting(SEEN, true); };
   return (
     <div class="bt-back">

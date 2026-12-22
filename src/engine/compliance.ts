@@ -31,7 +31,9 @@ export function scoreRide(workout: Workout, ride: Ride): Compliance {
   if (loadRatio > 1.3 && durationRatio < 1.3) {
     return { verdict: 'overcooked', durationRatio, loadRatio, reason: `Load was ${r(loadRatio)}% of plan at a similar duration: harder than intended.` };
   }
-  if (durationRatio >= 0.9 && loadRatio >= 0.9 && loadRatio <= 1.15) {
+  // Both within 10% of plan, either side (22 Dec 2026): a long easy ride can match the planned load without being the ride that was planned.
+  const near = (x: number) => x >= 0.9 && x <= 1.1;
+  if (near(durationRatio) && near(loadRatio)) {
     return { verdict: 'nailed', durationRatio, loadRatio, reason: `Duration and load both within 10% of plan.` };
   }
   if (durationRatio >= 0.75 && loadRatio >= 0.7) {

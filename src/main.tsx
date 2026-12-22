@@ -13,8 +13,7 @@ import { checkForUpdate, setRegistration, setUpdateReady } from './ui/update';
 import { appBluetooth, appDevice, appKind, inApp } from './shell';
 import { BluetoothChooser } from './ui/BluetoothChooser';
 import { DevicesQuestion } from './ui/DevicesQuestion';
-import { WhatsNewSheet } from './ui/help/whatsNew';
-import { NumbersChangedSheet } from './ui/Metrics';
+import { UpdateSheets } from './ui/Metrics';
 import { watchSides } from './safeSides';
 import { AskHost } from './ui/ask';
 import { startGarmin } from './sync/garminAuto';
@@ -55,4 +54,4 @@ watchSides();
 setAppKind(appKind, appDevice);
 // The day's read is worked out before each round through the folder, so the bike computer can read it (5 Dec 2026).
 setBeforeRound(refreshDayReads);
-render(<><App />{appBluetooth.can() && <BluetoothChooser />}<DevicesQuestion /><WhatsNewSheet /><NumbersChangedSheet /><AskHost /></>, document.getElementById('app')!);
+render(<><App />{appBluetooth.can() && <BluetoothChooser />}<DevicesQuestion /><UpdateSheets /><AskHost /></>, document.getElementById('app')!);

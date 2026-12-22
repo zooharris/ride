@@ -49,7 +49,7 @@ export function partSummary(samples: Sample[], get: (p: Sample) => number | unde
  */
 export interface LargeExtras {
   id: string;
-  raw?: { time: number[]; watts?: Array<number | null>; heartrate?: Array<number | null>; distance?: Array<number | null>; altitude?: Array<number | null> };
+  raw?: { time: number[]; watts?: Array<number | null>; heartrate?: Array<number | null>; distance?: Array<number | null>; altitude?: Array<number | null>; pauses?: Array<[number, number]> };
   laps?: LapMark[];
   target?: TargetBands;
   zones?: Partial<Record<'watts' | 'hr' | 've', ZoneBand[]>>;

@@ -310,7 +310,7 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
     const lapAnalysis = aligned && aligned.aligned === 'laps' ? aligned : undefined;
     return {
       id: r.id,
-      raw: { time: shown.time, watts: shown.watts, heartrate: shown.heartrate, distance: shown.distance, altitude: shown.altitude },
+      raw: { time: shown.time, watts: shown.watts, heartrate: shown.heartrate, distance: shown.distance, altitude: shown.altitude, pauses: shown.pauses },
       laps: lapMarks({ laps: laps ?? undefined, analysis: lapAnalysis, names: lapNames?.matched ? lapNames.names : undefined }),
       target,
       zones: {

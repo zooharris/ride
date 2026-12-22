@@ -1,14 +1,13 @@
 import type { DayLoad, Fitness, Ride } from './types';
 import { hrToPowerFraction, type Ladders } from './zones';
+import { loadOf } from './ridePower';
 
 /**
  * Training Stress Score from power: (seconds × NP × IF) / (FTP × 3600) × 100,
  * which simplifies to seconds × IF² / 36.
  */
 export function powerTss(seconds: number, normalizedPower: number, ftp: number): number {
-  if (!ftp || !normalizedPower || !seconds) return 0;
-  const IF = normalizedPower / ftp;
-  return Math.round((seconds * IF * IF) / 36);
+  return Math.round(loadOf(seconds, normalizedPower, ftp) ?? 0);
 }
 
 /**

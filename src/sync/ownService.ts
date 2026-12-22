@@ -1,6 +1,7 @@
 import { db, deviceMade, type OwnRecord } from '../data/db';
 import { ownNumbers, OWN_VERSION, perSecond, withOwn, type OwnNumbers } from '../engine/ownNumbers';
 import type { ActivityEdit, Profile, Ride } from '../engine/types';
+import { insideStop } from '../engine/ridePower';
 import { footHrZones, rideHrZones, ridePowerZones } from '../engine/zones';
 import { NOT_ACTIVITY, readActivityFile } from '../import/readers';
 import type { StreamSet } from '../data/db';
@@ -88,7 +89,7 @@ export async function workOut(r: Ride, p: Profile, given?: { streams?: StreamSet
   if (deviceKcal != null && nums.calories == null) nums.calories = deviceKcal;
   let totals: OwnRecord['totals'];
   if (trimmed) {
-    const ridden = perSecond(s.time, s.time.map(() => 1), s.pauses).reduce<number>((n, x) => n + (x != null ? 1 : 0), 0);
+    const ridden = perSecond(s.time, s.time.map((t) => (insideStop(t, s.pauses) ? null : 1)), s.pauses).reduce<number>((n, x) => n + (x != null ? 1 : 0), 0);
     const part = partTotals(s, ridden);
     totals = { ...part, seconds: durationFor(r.sport, part.movingSeconds, part.elapsedSeconds) || part.elapsedSeconds, ...(nums.elevationM != null ? { elevationM: nums.elevationM } : {}), ...(nums.elevationLossM != null ? { elevationLossM: nums.elevationLossM } : {}), ...(nums.calories != null ? { calories: nums.calories } : {}) };
   }

@@ -1,5 +1,6 @@
 import type { Analysis } from './analysis';
 import type { BreathZone, Zone } from './zones';
+import { ridePower, weightedPower, type Stops } from './ridePower';
 
 /**
  * What an activity's chart opened large adds (22 Nov 2026, brief Part C): laps and steps, the planned target, zone
@@ -149,7 +150,7 @@ export interface PartNumbers { np?: number; workKj?: number; wattsPerBeat?: numb
  * More numbers for the part of the recording from `t0` to `t1` seconds, each only where the recording has what it
  * needs and the part is at least that number's minimum. A number that cannot be worked out is left out.
  */
-export function partNumbers(s: { time: number[]; watts?: Array<number | null>; heartrate?: Array<number | null>; distance?: Array<number | null>; altitude?: Array<number | null> }, t0: number, t1: number, opts: { test?: boolean } = {}): PartNumbers {
+export function partNumbers(s: { time: number[]; watts?: Array<number | null>; heartrate?: Array<number | null>; distance?: Array<number | null>; altitude?: Array<number | null>; pauses?: Stops }, t0: number, t1: number, opts: { test?: boolean } = {}): PartNumbers {
   const out: PartNumbers = {};
   const len = t1 - t0;
   if (!(len > 0) || s.time.length < 2) return out;
@@ -162,11 +163,9 @@ export function partNumbers(s: { time: number[]; watts?: Array<number | null>; h
     out.workKj = j / 1000;
   }
   if (has(s.watts) && len >= MIN_PART.np) {
-    const t = s.time.slice(a, b + 1), w = s.watts!.slice(a, b + 1);
-    const r = trailing(t, w, 30);
-    let sum = 0, n = 0;
-    for (let i = 0; i < r.length; i++) { if (t[i] - t[0] < 30 || !isFinite(r[i])) continue; sum += r[i] ** 4; n++; }
-    if (n) out.np = (sum / n) ** 0.25;
+    // The part's share of the ride's own calculation: its 30-second window comes in from the riding before it.
+    out.np = weightedPower(ridePower({ time: s.time, watts: s.watts!, stops: s.pauses }, [{ from: s.time[a], to: s.time[b] }]).parts[0]);
+    if (out.np == null) delete out.np;
   }
   const mean = (xs: Array<number | null>, i0: number, i1: number) => { let sm = 0, n = 0; for (let i = i0; i <= i1; i++) { const x = xs[i]; if (ok(x) && x > 0) { sm += x; n++; } } return n ? sm / n : undefined; };
   if (has(s.watts) && has(s.heartrate) && len >= MIN_PART.wpb) {

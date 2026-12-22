@@ -15,6 +15,9 @@
     "app": "electron .",
     "app:journeys": "playwright test -c playwright.shell.config.ts",
     "app:mac": "electron-builder --mac --universal",
+    "pictures": "node tools/pictures.mjs take",
+    "pictures:compare": "node tools/pictures.mjs compare",
+    "words": "node tools/words.cjs",
     "help:shots": "vite build && playwright test -c playwright.shots.config.ts"
   },
   "dependencies": {

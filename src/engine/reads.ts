@@ -1,4 +1,5 @@
 import { DRIFT_SKIP, DRIFT_STEADY_MIN, hrDrift } from './drift';
+import { ridePower, weightedPower, type Stops } from './ridePower';
 export { hrDrift };
 import type { Basis, Profile, Ride, SessionKind, Workout } from './types';
 import { hrAtPower, type HrAtPower } from './hrPower';
@@ -90,7 +91,7 @@ export interface PlannedRead {
   verdict?: SessionVerdict;
 }
 
-export interface Streams { time: number[]; watts?: number[]; heartrate?: number[]; ve?: number[]; br?: number[]; tv?: number[] }
+export interface Streams { time: number[]; watts?: number[]; heartrate?: number[]; ve?: number[]; br?: number[]; tv?: number[]; pauses?: Stops }
 
 export interface ReadContext {
   profile: Profile;
@@ -152,18 +153,11 @@ export function powerFade(time: number[], watts: number[] | undefined): number |
   return first > 0 ? Math.round((last / first) * 100) / 100 : undefined;
 }
 
-function normalized(time: number[], watts: number[]): number | undefined {
-  const n = Math.min(time.length, watts.length);
-  if (n < 60) return undefined;
-  // 30-second rolling average of power, to the fourth power, averaged, fourth root.
-  const d = dts(time, n);
-  let win = 0, winT = 0, j = 0, sum4 = 0, t4 = 0;
-  for (let i = 0; i < n; i++) {
-    win += (watts[i] ?? 0) * d[i]; winT += d[i];
-    while (winT > 30 && j < i) { win -= (watts[j] ?? 0) * d[j]; winT -= d[j]; j++; }
-    if (time[i] >= 30 && winT > 0) { const a = win / winT; sum4 += a ** 4 * d[i]; t4 += d[i]; }
-  }
-  return t4 ? Math.round((sum4 / t4) ** 0.25) : undefined;
+/** Weighted power by the calculation the whole app uses (engine/ridePower); nothing under a minute of recording. */
+function weighted(s: Streams, watts: number[]): number | undefined {
+  if (Math.min(s.time.length, watts.length) < 60) return undefined;
+  const w = weightedPower(ridePower({ time: s.time, watts, stops: s.pauses }).ride);
+  return w ? Math.round(w) : undefined;
 }
 
 /** One activity's read. `s` is whatever recording there is; without one, only the activity's own numbers are used. */
@@ -214,7 +208,7 @@ export function readActivity(r: Ride, s: Streams | undefined, ctx: ReadContext):
 
   // Power.
   if (!onFoot) {
-    const np = watts && time.length ? normalized(time, watts) : undefined;
+    const np = s && watts && time.length ? weighted(s, watts) : undefined;
     const npv = np ?? r.normalizedPower;
     if (npv) {
       out.normalizedPower = Math.round(npv);

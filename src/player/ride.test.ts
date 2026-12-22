@@ -3,7 +3,8 @@ import { Decoder, Stream } from '@garmin/fitsdk';
 import type { Profile, Workout } from '../engine/types';
 import { buildTimeline, ergWatts, stepAt, targetBand, totalSeconds } from './timeline';
 import { guardStep, type GuardState } from './erg';
-import { normalizedPower, observation, stepStats, totals } from './summary';
+import { powerOfSeconds, weightedPower } from '../engine/ridePower';
+import { observation, stepStats, totals } from './summary';
 import { encodeFit, fitCrc } from './fit';
 import type { Recording, Sample } from './types';
 
@@ -64,9 +65,9 @@ const ride = (n: number, watts: (i: number) => number, hr: (i: number) => number
 
 describe('the ride totals', () => {
   it('normalized power equals average power for a steady ride and is higher for a variable one', () => {
-    expect(normalizedPower(Array(600).fill(200))).toBeCloseTo(200);
+    expect(weightedPower(powerOfSeconds(Array(600).fill(200)))).toBeCloseTo(200);
     const variable = Array.from({ length: 1200 }, (_, i) => (Math.floor(i / 60) % 2 ? 300 : 100));
-    expect(normalizedPower(variable)!).toBeGreaterThan(220);
+    expect(weightedPower(powerOfSeconds(variable))!).toBeGreaterThan(220);
   });
   it('an hour at FTP is 100 TSS', () => {
     const t = totals(ride(3600, () => 240, () => 150), 240, 160);

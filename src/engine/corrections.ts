@@ -47,7 +47,8 @@ export function trimRecording<T extends Rec>(s: T, from: number, to: number): T 
   const end = out.time[out.time.length - 1];
   const cut = (a: number, b: number): [number, number] | undefined => { const x = Math.max(0, a - t0), y = Math.min(end, b - t0); return y - x >= 1 ? [x, y] : undefined; };
   if (s.intervals) out.intervals = s.intervals.flatMap((iv) => { const c = cut(iv.start, iv.end); return c ? [{ ...iv, start: c[0], end: c[1], ...(c[1] - c[0] < iv.end - iv.start - 1 ? { avgWatts: undefined, avgHr: undefined } : {}) }] : []; });
-  if (s.pauses) out.pauses = s.pauses.flatMap(([a, b]) => { const c = cut(a, b); return c ? [c] : []; });
+  // A pause the part begins or ends inside reaches a second beyond it, so the seconds at its ends still count as stopped.
+  if (s.pauses) out.pauses = s.pauses.flatMap(([a, b]): Array<[number, number]> => { const x = Math.max(-1, a - t0), y = Math.min(end + 1, b - t0); return y - x > 1 ? [[x, y]] : []; });
   return out as T;
 }
 

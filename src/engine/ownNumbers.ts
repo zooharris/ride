@@ -2,6 +2,7 @@ import type { Ride } from './types';
 import type { Zone } from './zones';
 import { powerZone } from './zones';
 import { hrDrift } from './drift';
+import { averagePower, insideStop, ridePower, weightedPower } from './ridePower';
 
 /**
  * Heart-rate drift is positive when heart rate rose for the same power in the second half (the app's meaning
@@ -27,6 +28,11 @@ import { hrDrift } from './drift';
 /**
  * 4 (22 Nov 2026, later): each activity is scored with the FTP and threshold heart rate of its day from Antogo's own
  * history; and heart-rate drift follows the one rule the rest of the app uses (the warm-up skipped).
+ */
+/*
+ * Build 1, Stage 0 (21 Dec 2026): the power figures come from the one calculation both apps share (engine/ridePower),
+ * with its rules for stops, gaps and coasting. The version is left at 4 on purpose: activities already here keep their
+ * figures until Stage 1 raises it once, for both families together.
  */
 export const OWN_VERSION = 4;
 
@@ -88,30 +94,21 @@ export function perSecond(time: number[], v: Array<number | null> | undefined, p
 
 const mean = (xs: Array<number | undefined>) => { let s = 0, n = 0; for (const x of xs) if (x != null) { s += x; n++; } return n ? s / n : undefined; };
 
-/** Normalized power: the fourth-power mean of the 30-second rolling average, from the 30th second on. */
-export function normalizedPower(w: Array<number | undefined>): number | undefined {
-  let sum = 0, n = 0, win = 0, cnt = 0, q4 = 0, k = 0;
-  const buf: Array<number | undefined> = [];
-  for (let i = 0; i < w.length; i++) {
-    const x = w[i];
-    buf.push(x); if (x != null) { win += x; cnt++; }
-    if (buf.length > 30) { const y = buf.shift(); if (y != null) { win -= y; cnt--; } }
-    if (buf.length === 30 && cnt >= 15 && x != null) { const r = win / cnt; q4 += r ** 4; k++; }
-    if (x != null) { sum += x; n++; }
-  }
-  void sum; void n;
-  return k ? (q4 / k) ** 0.25 : undefined;
-}
-
 export function ownNumbers(s: OwnInput, ctx: OwnContext): OwnNumbers {
   const out: OwnNumbers = {};
   const ps = (v: Array<number | null> | undefined) => perSecond(s.time, v, s.pauses);
-  const W = ps(s.watts), H = ps(s.heartrate), C = ps(s.cadence), V = ps(s.velocity);
+  // Seconds the timer was stopped are left out of power and cadence, even where the device went on recording through the stop.
+  const t0 = s.time[0] ?? 0;
+  const whileRiding = (v: Array<number | null> | undefined) => ps(v).map((x, i) => (insideStop(i + t0, s.pauses) ? undefined : x));
+  const W = whileRiding(s.watts), H = ps(s.heartrate), C = whileRiding(s.cadence), V = ps(s.velocity);
+  // Average and weighted power by the one shared calculation, with its own rule for gaps. Work done and time in zones
+  // keep the second-by-second grid they have always had, which also fills longer gaps a device says were ridden.
+  const power = ridePower({ time: s.time, watts: s.watts ?? [], stops: s.pauses });
   const hasW = W.some((x) => x != null && x > 0), hasH = H.some((x) => x != null && x > 0);
   const ride = ctx.sport === 'ride';
   if (hasW && ride) {
-    const np = normalizedPower(W);
-    const avg = mean(W);
+    const np = weightedPower(power.ride);
+    const avg = averagePower(power.ride);
     if (np) out.normalizedPower = Math.round(np);
     if (avg != null) out.averagePower = Math.round(avg);
     if (np && ctx.ftp) out.intensityFactor = Math.round((np / ctx.ftp) * 100) / 100;
@@ -126,8 +123,8 @@ export function ownNumbers(s: OwnInput, ctx: OwnContext): OwnNumbers {
       out.sweetSpotSeconds = ss;
     }
     // How much of the time ridden has power: a power meter that drops out leaves seconds with none, which are neither zero nor ridden at the average.
-    const ridden = ps(s.time.map(() => 1)).reduce<number>((n, x) => n + (x != null ? 1 : 0), 0);
-    const withPower = W.reduce<number>((n, x) => n + (x != null ? 1 : 0), 0);
+    const ridden = ridePower({ time: s.time, watts: s.time.map(() => 1), stops: s.pauses }).ride.n;
+    const withPower = power.ride.n;
     if (ridden) out.powerCoverage = Math.round(Math.min(1, withPower / ridden) * 100) / 100;
     // Energy burned: the device's own figure when it gave one (it knows the rider); otherwise from work, since pedalling
     // is about a quarter efficient and kilojoules of work come out at about the same number of kilocalories.

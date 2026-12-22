@@ -13,7 +13,7 @@ import { uploadActivityFile, updateActivityEffort } from '../sync/intervals';
 import { matchByHand, saveActivityEffort } from '../sync/records';
 import { findWorkout } from '../ui/store';
 import { encodeFit } from './fit';
-import { totals } from './summary';
+import { stopsOf, totals } from './summary';
 import type { Recording } from './types';
 import type { PlannedWorkout, Ride } from '../engine/types';
 import { addActivity } from '../import/importer';
@@ -50,7 +50,7 @@ export async function tidyRecordings(now = Date.now()): Promise<void> {
 }
 
 export function rideFile(r: Recording): Uint8Array {
-  return encodeFit(r, totals(r.samples, r.ftp, r.lthr, undefined, r.basis));
+  return encodeFit(r, totals(r.samples, r.ftp, r.lthr, undefined, r.basis, stopsOf(r.events)));
 }
 
 export function fileName(r: Recording): string {

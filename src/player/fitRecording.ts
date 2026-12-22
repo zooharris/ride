@@ -61,7 +61,7 @@ export function readFitRecording(file: Uint8Array, id = '', summary?: FitSummary
   const laps: Array<{ start: number; end: number }> = [];
   // The timer's own stops and starts (22 Nov 2026): a pause is what the device says was one, not a guess from a gap.
   const stops: Array<[number, number]> = [];
-  let stoppedAt: number | undefined, sawTimer = false;
+  let stoppedAt: number | undefined, stoppedUntil: number | undefined, sawTimer = false;
   let lastTs = 0;
   let p = headerSize;
   try {
@@ -94,6 +94,7 @@ export function readFitRecording(file: Uint8Array, id = '', summary?: FitSummary
       p = readData(d, p);
     }
   } catch { /* a damaged end of file: keep what was read */ }
+  if (stoppedAt != null && stoppedUntil != null) stops.push([stoppedAt, stoppedUntil + 1]);
   if (summary && summary.startUnix == null && recs.length) summary.startUnix = recs[0].ts + FIT_EPOCH;
   if (recs.length < 2) return undefined;
 
@@ -139,8 +140,13 @@ export function readFitRecording(file: Uint8Array, id = '', summary?: FitSummary
       if (num(0) === 0 && ts != null) {
         const type = num(1);
         sawTimer = true;
-        if (type === 0) { if (stoppedAt != null) stops.push([stoppedAt, ts]); stoppedAt = undefined; }
-        else if (type === 1 || type === 4 || type === 8 || type === 9) stoppedAt ??= ts;
+        if (type === 0) { if (stoppedAt != null) stops.push([stoppedAt, ts]); stoppedAt = stoppedUntil = undefined; }
+        else if (type === 1 || type === 4 || type === 8 || type === 9) {
+          // Stopped before anything was recorded: the first second recorded is stopped too.
+          if (stoppedAt == null) stoppedAt = recs.length ? ts : ts - 1;
+          // Stopped, and stopped again at the end with no start between (a ride that ended while stopped): recorded on through it.
+          else if (recs.length && recs[recs.length - 1].ts > stoppedAt) stoppedUntil = ts;
+        }
       }
     } else if (d.global === 19) {
       const start = num(2), stop = ts;

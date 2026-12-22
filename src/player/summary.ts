@@ -4,8 +4,9 @@
  * Pure, so they are tested.
  */
 import { hrTss, powerTss } from '../engine/load';
+import { averagePower, ridePower, weightedPower, type Stops } from '../engine/ridePower';
 import type { Ladders } from '../engine/zones';
-import type { Sample } from './types';
+import type { RideEvent, Sample } from './types';
 import type { TimelineStep } from './timeline';
 
 export interface Totals {
@@ -26,19 +27,15 @@ export interface Totals {
 
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : undefined);
 
-/** Normalized power: the fourth-power mean of 30-second rolling averages. Short rides fall back to the average. */
-export function normalizedPower(watts: number[]): number | undefined {
-  if (!watts.length) return undefined;
-  if (watts.length < 30) return mean(watts);
-  let sum = 0;
-  for (let i = 0; i < 30; i++) sum += watts[i];
-  let acc = 0, n = 0;
-  for (let i = 29; i < watts.length; i++) {
-    if (i > 29) sum += watts[i] - watts[i - 30];
-    acc += Math.pow(sum / 30, 4);
-    n++;
+/** When the ride was paused and carried on again, from its events. A pause it ended in has no end. */
+export function stopsOf(events: RideEvent[] | undefined): Stops {
+  const out: Stops = [];
+  let from: number | undefined;
+  for (const e of events ?? []) {
+    if (e.type === 'pause') from ??= e.t;
+    else if (e.type === 'resume' && from != null) { if (e.t > from) out.push([from, e.t]); from = undefined; }
   }
-  return Math.pow(acc / n, 0.25);
+  return out;
 }
 
 /**
@@ -46,19 +43,21 @@ export function normalizedPower(watts: number[]): number | undefined {
  * else from heart rate; a ride by heart rate (`basis` 'hr') takes it from
  * heart rate whenever there is heart rate, since that is what it was ridden to.
  */
-export function totals(samples: Sample[], ftp: number, lthr: number, ladders?: Ladders, basis: 'power' | 'hr' = 'power'): Totals {
+export function totals(samples: Sample[], ftp: number, lthr: number, ladders?: Ladders, basis: 'power' | 'hr' = 'power', stops: Stops = []): Totals {
   const watts = samples.map((s) => s.w ?? 0);
   const hasPower = samples.some((s) => s.w != null);
   const hrs = samples.map((s) => s.hr).filter((x): x is number => x != null && x > 0);
   const cads = samples.map((s) => s.cad).filter((x): x is number => x != null && x > 0);
   const seconds = samples.length;
-  const np = hasPower ? normalizedPower(watts) : undefined;
+  // The calculation the whole app uses, so the figures here are the ones the saved ride is given.
+  const power = hasPower ? ridePower({ time: samples.map((s) => s.t), watts: samples.map((s) => s.w), stops }).ride : undefined;
+  const np = power && weightedPower(power), avg = power && averagePower(power);
   const avgHr = mean(hrs);
   const tss = basis === 'hr' && avgHr ? hrTss(seconds, avgHr, lthr, ladders) : np ? powerTss(seconds, np, ftp) : avgHr ? hrTss(seconds, avgHr, lthr, ladders) : 0;
   const last = [...samples].reverse().find((s) => s.d != null);
   return {
     seconds,
-    avgPower: hasPower ? Math.round(mean(watts)!) : undefined,
+    avgPower: avg != null ? Math.round(avg) : undefined,
     maxPower: hasPower ? Math.max(...watts) : undefined,
     np: np != null ? Math.round(np) : undefined,
     tss,

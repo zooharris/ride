@@ -15,7 +15,7 @@ import { applyOwnTo, improveFromStreams, watchChangeOver, type ChangeOverState }
 import { rescorer, scoreActivity, startChangeOver } from '../sync/syncService';
 import { fitnessFromRides } from '../ui/derived';
 import { loadAppData } from '../ui/store';
-import { applyPlan, buildPlan, getPlans, planFamily, planIn, putPlan, replan, type ActivePlan } from '../ui/planService';
+import { applyPlan, buildPlan, getPlans, planFamily, planIn, plannedFitness, putPlan, replan, type ActivePlan } from '../ui/planService';
 import { numbersChangedDue } from '../ui/Metrics';
 
 /** Antogo's metrics beside the conventional ones, on a device (Build 1, Stage 1). Every rider here is made up. */
@@ -320,6 +320,15 @@ describe('a plan under way', () => {
     expect(e.changes).toEqual(c.changes); expect(e.later).toEqual(c.later);
     expect(c.summary[0]).toContain('under the line'); expect(e.summary[0]).toContain('under the line');
     expect(e.fitnessPlanned! - e.fitnessNow).toBeCloseTo((c.fitnessPlanned! - c.fitnessNow) * (await getPlans())[0].metrics!.ratio!, 5);
+  }, 60_000);
+
+  it('on the day a plan is placed its page expects the fitness the rider has, in either family', async () => {
+    await placed(); await setSetting(READY_KEY, true);
+    for (const f of ['conventional', 'effective'] as const) {
+      await chooseMetrics(f);
+      const data = await loadAppData(), [p] = await getPlans(), at = planIn(p), now = fitnessFromRides(data.rides).pop()!.ctl;
+      expect(plannedFitness(data, at, T0)).toBeCloseTo(now, 1);
+    }
   }, 60_000);
 
   it('a new plan is built and kept on the scale that leads, and says so', async () => {

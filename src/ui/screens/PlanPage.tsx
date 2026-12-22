@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { How } from '../lab/Scope';
 import type { AppData } from '../store';
 import { findWorkout, sessionHref, setCurrentEquipment } from '../store';
-import { applyPlan, buildPlan, cancelPlan, changeSig, freshData, getActivePlan, getPlans, ownScale, planIn, plannedTss, putPlan, rejectChanges, renamePlan, replan, type ActivePlan, type PlanWeekSummary } from '../planService';
+import { applyPlan, buildPlan, cancelPlan, changeSig, freshData, getActivePlan, getPlans, ownScale, planIn, plannedTss, putPlan, rejectChanges, renamePlan, replan, type ActivePlan, type PlanWeekSummary, plannedFitness } from '../planService';
 import { onScale } from '../../engine/metrics';
 import { changeKeys, diffPlan, type Change, type Replan } from '../../engine/adapt';
 import { weekSummary, type Availability, type AwayRange, type Plan as GeneratedPlan, type PlannedSession } from '../../engine/planner';
@@ -61,7 +61,8 @@ export function PlanPage({ data, id, editing }: { data: AppData; id: string; edi
   const now = fitnessOn(series, today())?.ctl;
   // Restated in the family of metrics that leads; the plan itself keeps its own.
   const shown = planIn(plan);
-  const expected = shown.projection.find((f) => f.date === today())?.ctl;
+  // Measured as the re-check measures it, so the page and the re-check speak of the same gap, and there is none on the day the plan is placed.
+  const expected = plannedFitness(data, shown, today());
   const projection = shown.projection.filter((f) => f.date >= today());
 
   async function rename(n: string) {

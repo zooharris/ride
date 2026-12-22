@@ -1091,7 +1091,7 @@ export async function fillPlanReasons(): Promise<number> {
  * placed (30 Oct 2026). Plans placed mid-week before then drew their line from the Monday, a few points under the
  * rider; measuring the climb rather than the level keeps that from reading as "off the line".
  */
-function plannedFitness(data: AppData, active: ActivePlan, date: string): number | undefined {
+export function plannedFitness(data: AppData, active: ActivePlan, date: string): number | undefined {
   const proj = active.projection ?? [];
   const at = proj.find((f) => f.date === date)?.ctl;
   if (at == null) return undefined;

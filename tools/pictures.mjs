@@ -74,17 +74,18 @@ async function compare(before, after, out) {
     // The sheet: before on the left, after on the right.
     const w0 = x?.info.width ?? y.info.width, w1 = y?.info.width ?? w0, h = Math.max(x?.info.height ?? 0, y?.info.height ?? 0);
     const total = w0 + GAP + w1, title = `${f.replace(/\.png$/, '').replace('/', ' · ').replace(/&/g, '&amp;')} · ${state}`;
-    const sheet = join(out, 'sheets', f.replace(/\.png$/, '.webp'));
+    const sheet = join(out, 'sheets', f.replace(/\.png$/, '.jpg'));
     mkdirSync(dirname(sheet), { recursive: true });
     const layers = [{ input: words(total, title, x ? '' : ': no picture', w0 + GAP), left: 0, top: 0 }];
     if (x) layers.push({ input: join(before, f), left: 0, top: HEAD });
     if (y) layers.push({ input: join(after, f), left: w0 + GAP, top: HEAD });
-    await sharp({ create: { width: total, height: h + HEAD, channels: 3, background: '#8a8f99' }, limitInputPixels: false }).composite(layers).webp({ quality: 82 }).toFile(sheet);
+    await sharp({ create: { width: total, height: h + HEAD, channels: 3, background: '#8a8f99' }, limitInputPixels: false }).composite(layers).jpeg({ quality: 82 }).toFile(sheet);
   }
+  if (!rows.length) throw new Error('There are no pictures in those folders.');
   const differ = rows.filter((r) => r.state !== 'same');
   const line = (r) => `${r.f.replace(/\.png$/, '')}: ${r.state}${r.pixels ? ` (${r.pixels.toLocaleString('en-US')} pixels)` : ''}`;
   writeFileSync(join(out, 'differ.txt'), `${differ.length} of ${rows.length} pictures differ.\n${differ.map(line).join('\n')}\n`);
-  const item = (r) => `<li><a href="sheets/${r.f.replace(/\.png$/, '.webp')}">${line(r)}</a></li>`;
+  const item = (r) => `<li><a href="sheets/${r.f.replace(/\.png$/, '.jpg')}">${line(r)}</a></li>`;
   writeFileSync(join(out, 'index.html'), `<!doctype html><meta charset="utf-8"><title>Before and after</title><style>body{font:16px/1.5 sans-serif;max-width:900px;margin:32px auto;padding:0 16px}</style><h1>Before and after</h1><p>${differ.length} of ${rows.length} pictures differ.</p><h2>Different</h2><ul>${differ.map(item).join('')}</ul><h2>The same</h2><ul>${rows.filter((r) => r.state === 'same').map(item).join('')}</ul>`);
   console.log(readFileSync(join(out, 'differ.txt'), 'utf8') + `Sheets: ${out}`);
 }

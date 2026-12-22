@@ -46,11 +46,12 @@ async function prepare(context: BrowserContext, kind: string): Promise<void> {
       onBluetooth: () => undefined, chooseBluetooth: async () => true, keepAwake: async () => undefined,
     };
     if (!('bluetooth' in navigator)) Object.defineProperty(navigator, 'bluetooth', { value: {}, configurable: true });
-    // The same run of "random" numbers every time, and a different run each time the page is opened again, so no two ids meet.
+    // The same run of "random" numbers every time, begun further on each time the page is opened again, so no two ids meet.
     const n = Number(sessionStorage.getItem('__opened') ?? 0) + 1;
     sessionStorage.setItem('__opened', String(n));
-    let s = (0x9e3779b9 * n) >>> 0;
-    const next = () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    // They only ever rise, so things made one after another keep that order wherever the app sorts them by id.
+    let calls = 0;
+    const next = () => ((n * 0.0317 + ++calls * 1e-5) % 0.8) + 0.1;
     Math.random = next;
     crypto.randomUUID = () => 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(next() * 16).toString(16)) as ReturnType<Crypto['randomUUID']>;
   }, kind);
@@ -73,6 +74,9 @@ function shooter(folder: string, safe: string | undefined): Shooter {
         scrollTo(0, 0);
         await Promise.all(Array.from(document.images).map((i) => (i.complete ? 0 : new Promise((r) => { i.onload = i.onerror = r; }))));
       }).catch(() => undefined);
+      // A mouse left where it last clicked lights up whatever is now under it; and a list's small pictures come one by one.
+      await page.mouse.move(0, 0);
+      if (!held) await page.waitForFunction(() => !document.querySelector('.skeleton'), undefined, { timeout: 60_000 }).catch(() => { missed.push(`${name} (still loading)`); });
       const shoot = () => page.screenshot({ fullPage: true, animations: 'disabled', caret: 'hide' });
       // Taken when two pictures in a row are the same: whatever was still loading or being worked out has settled.
       const tall = await page.evaluate(() => document.documentElement.scrollHeight);
@@ -137,6 +141,14 @@ test('every page', async ({ page, context, browser }, info) => {
   const plan = await page.locator('a[href*="#/plan/"]').first().getAttribute('href', { timeout: 4000 }).catch(() => null);
   if (plan) found.push(['plan-page', plan.replace(/\/edit$/, '')], ['plan-edit', `${plan.replace(/\/edit$/, '')}/edit`]);
   for (const [, href] of found.filter(([n]) => n.startsWith('activity'))) { await go(page, href); await page.waitForLoadState('networkidle').catch(() => undefined); await page.waitForTimeout(600); }
+
+  // Reading every ride's recording goes on behind the pages the first time; it is let finish before any is pictured.
+  for (const hash of ['#/rides', '#/insights?here=1', '#/lab', '#/lab/chart/power', '#/lab/chart/durability']) {
+    await go(page, hash).catch(() => undefined);
+    await page.waitForFunction(() => !document.querySelector('.skeleton'), undefined, { timeout: 90_000 }).catch(() => undefined);
+    await page.waitForLoadState('networkidle').catch(() => undefined);
+    await page.waitForTimeout(3000);
+  }
 
   for (const [name, hash] of [...found, ...PAGES]) {
     if (ONLY && !ONLY.test(name)) continue;

@@ -7,7 +7,7 @@ import { db } from '../data/db';
 import { knownFtp } from '../engine/known';
 import { holdSeconds, holdTable, holdWords, kj } from '../engine/stc';
 import type { PlannedWorkout, Profile, Workout } from '../engine/types';
-import { ladderPcts, ladderTops, ridePowerZones } from '../engine/zones';
+import { ladderTops, ridePowerZones } from '../engine/zones';
 import { EFFORT_LEAST_S, EFFORT_MOST_S, nextShare, type StcFound } from '../player/stcTest';
 import { clockOf, type TestResult } from '../player/tests';
 import { ask } from './ask';
@@ -69,9 +69,8 @@ export function StcResult({ result: r, profile, onChange, compact, testDay }: { 
   const day = testDay ?? today();
   const later = lastVerified(history);
   const replaced = r.ftpAction !== 'updated' && !!later && later.tested > day;
-  const pcts = ladderPcts(ridePowerZones(profile)), follows = zonesFollowFtp(profile);
-  const tops = (ftp: number) => ladderTops(ridePowerZones(profile), ftp);
-  const band = (ftp: number, i: number) => { const t = follows ? pcts.map((p) => Math.round((p / 100) * ftp)) : tops(ftp); return `${t[i - 1] + 1}–${t[i]} W`; };
+  const follows = zonesFollowFtp(profile);
+  const band = (ftp: number, i: number) => { const t = ladderTops(ridePowerZones({ ...profile, ftp }), ftp); return `${t[i - 1] + 1}–${t[i]} W`; };
 
   const use = async () => {
     if (f.practice && !await ask('Use the numbers from a practice run?\n\nThey belong to a made-up rider on a simulated trainer, not to you. Your FTP, zones and every ride’s targets would follow them. You can change your FTP back, and remove the STC, in Settings, Thresholds and zones.')) return;
@@ -92,7 +91,7 @@ export function StcResult({ result: r, profile, onChange, compact, testDay }: { 
       {f.outcome !== 'ok' ? <NoResult f={f} /> : <>
         <div class="test-row">
           <p class="test-lead">Your FTP is <b class="num">{f.ftp} W</b>, verified. Its range is {f.ftpLo} to {f.ftpHi} W.</p>
-          <p class="test-lead">Your Supra-Threshold Capacity (STC) is <b class="num">{kj(f.stc!)} kJ</b>, range {kj(f.stcLo!)} to {kj(f.stcHi!)}: {holdExample(f.ftp!, f.stc!)}.</p>
+          <p class="test-lead">Your Supra-Threshold Capacity (STC) is <b class="num">{kj(f.stc!)}{'\u00a0'}kJ</b>, range {kj(f.stcLo!)} to {kj(f.stcHi!)}: {holdExample(f.ftp!, f.stc!)}.</p>
           {f.back != null ? <p class="test-lead">Your recovery: <b class="num">{pct(f.back)}</b> of it was back after 3 minutes easy.</p> : <p class="test-lead">{NO_RECOVERY[f.noBack ?? 'none']}</p>}
         </div>
         <div class="test-row">

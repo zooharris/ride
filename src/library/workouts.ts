@@ -160,7 +160,7 @@ export const CORE: Workout[] = [
   // (player/stcTest); these blocks only draw the familiar shape in the Library and on the calendar. The two efforts are
   // ridden until the rider can't: their lengths here are never shown.
   lib({ id: 'lib-stc', name: 'STC test', family: 'test', phases: ['any'], bases: ['power'], trainerOnly: true, test: 'stc',
-    purpose: 'Two efforts at one set wattage, with exactly 3 minutes easy between. The trainer holds the wattage; you ride each effort until you can’t. Antogo works out your verified FTP, your STC and your recovery. Ride it on a day after a rest day, a day or more after a ramp test.',
+    purpose: 'Two efforts at one set wattage, with exactly 3 minutes easy between. The trainer holds the wattage; you ride each effort until you can’t. Antogo works out your verified FTP, your STC and your recovery. Ride it after a rest day, on a later day than your ramp test.',
     physiology: 'Verified FTP, Supra-Threshold Capacity (STC) and recovery.',
     blocks: [step(15, 0.5, { intensityHigh: 0.65, label: 'Warm up' }), step(10, 1.1, { label: 'First effort' }), step(3, 0.5, { label: 'Easy riding' }), step(6, 1.1, { label: 'Second effort' }), step(10, 0.47, { intensityHigh: 0.53, label: 'Cool down' })] }),
   // 7 Nov 2026 (Step 2c): the ride that gives Antogo the steady breathing it needs to find the first breathing

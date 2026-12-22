@@ -149,3 +149,20 @@ describe('max heart rate: the rider\'s own number wins over a learned one (15 De
     expect(mergeProfile(combined, after.merged, '2026-12-16T00:00:00.000Z').merged.maxHr).toBe(188);
   });
 });
+
+describe('a number known on one device, not known on the other (22 Dec 2026)', () => {
+  const at = (h: string) => `2026-12-22T${h}:00.000Z`;
+  const has = { ...({ ftp: 258, ftpSetOn: '2026-12-14', lthr: 166, weightKg: 75, hoursPerWeek: 6 } as never as object), id: 'me', updatedAt: at('08:00'), changed: { '*': at('08:00') } } as never as Parameters<typeof mergeProfile>[0];
+  // Set up later, with "I don't know" to the FTP and an estimate for the weight.
+  const isNew = { ...({ ftp: 190, lthr: 160, weightKg: 70, hoursPerWeek: 9, unsure: { ftp: {}, weightKg: { estimate: 'a usual weight' } } } as never as object), id: 'me', updatedAt: at('12:00'), changed: { '*': at('12:00') } } as never as Parameters<typeof mergeProfile>[0];
+  it('the known one stands on both, however late the other was set up, and everything else follows the later change', () => {
+    const a = mergeProfile(isNew, has, at('13:00')), b = mergeProfile(has, isNew, at('13:00'));
+    for (const m of [a.merged, b.merged]) { expect(m).toMatchObject({ ftp: 258, ftpSetOn: '2026-12-14', weightKg: 75, lthr: 160, hoursPerWeek: 9 }); expect(m.unsure).toBeUndefined(); }
+    expect(a.changedHere).toBe(true); expect(b.localNewer).toBe(true);
+    // Settled: neither has anything more to tell the other, and a device on an older build takes it too.
+    const again = mergeProfile(a.merged, b.merged, at('14:00'));
+    expect([again.changedHere, again.localNewer]).toEqual([false, false]);
+    expect(merge451(isNew as never, a.merged as never).merged).toMatchObject({ ftp: 258 });
+  });
+  it('unknown on both stays unknown', () => expect(mergeProfile(isNew, { ...isNew, updatedAt: at('13:00') } as never, at('14:00')).merged.unsure).toEqual({ ftp: {}, weightKg: { estimate: 'a usual weight' } }));
+});

@@ -125,7 +125,7 @@ export function ZonesCompared({ profile, z, onEdit }: { profile: Profile; z: Zon
   const zones = ridePowerZones(profile), pcts = ladderPcts(zones);
   // Beside the ramp test's: the verified FTP's, or the FTP in use when it is neither of them.
   const either = profile.ftp === z.verified.ftp || profile.ftp === z.ramp, other = either ? z.verified.ftp : profile.ftp;
-  const tops = (ftp: number) => (ftp === profile.ftp ? ladderTops(zones, ftp) : pcts.map((p) => Math.round((p / 100) * ftp)));
+  const tops = (ftp: number) => ladderTops(ridePowerZones({ ...profile, ftp }), ftp);
   const band = (t: number[], i: number) => (i === 0 ? `up to ${t[0]} W` : i < 6 ? `${t[i - 1] + 1}–${t[i]} W` : `${t[5] + 1}+ W`);
   const share = (i: number) => (i === 0 ? `up to ${pcts[0]}%` : i < 6 ? `${pcts[i - 1] + 1}–${pcts[i]}%` : `${pcts[5] + 1}%+`);
   const r = z.ramp ? tops(z.ramp) : undefined, t = tops(other), table = holdTable(z.hold, z.stc.value);

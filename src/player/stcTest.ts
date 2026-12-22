@@ -38,8 +38,6 @@ export const MISSING_MOST = 0.05;
 export const REST_SLACK_S = 8;
 /** A ramp is kept for the STC test in stretches of this many seconds. */
 const STRETCH_S = 30;
-/** A repeat test is suggested after this long. */
-export const RETEST_WEEKS = 10;
 
 /** What the STC test is set from: the ramp test's FTP, and its power to the moment it ended. */
 export interface StcSetup {
@@ -171,8 +169,6 @@ export function stcResult(rec: Pick<Recording, 'samples' | 'stc'>, timeline: Tim
   return done({ outcome: 'ok', first, second, ...nums, back: Math.round(back * 1000) / 1000, fast: Math.round(fastShare(back) * 1000) / 1000 });
 }
 
-/** The result in lines of plain text. Kept on the rider's devices: nothing from an STC test goes to a service. */
-export const STC_STAYS_HERE = true;
 
 // ---------- practice, on the simulated trainer ----------
 

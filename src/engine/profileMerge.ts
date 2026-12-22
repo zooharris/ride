@@ -90,6 +90,22 @@ export function mergeProfile<T extends Stamped>(mine: T, theirs: T, now: string 
     if (at(win, 'maxHr') <= latest(lose)) { restamped = km === 'typed' ? 'mine' : 'theirs'; for (const k of keys) changed[k] = laterThan(latest(lose), now); }
     else { const stamp = [latest(win), latest(lose)].sort().pop()!; for (const k of keys) changed[k] = stamp; }
   }
+  // The same for FTP, threshold heart rate and weight (22 Dec 2026): a number known on either device wins over one the
+  // other's setup left unknown or estimated, however late that setup was. A new device whose rider answered "I don't know"
+  // used to take a number away from all the others, a verified FTP among them.
+  for (const [k, setOn] of [['ftp', 'ftpSetOn'], ['lthr', 'lthrSetOn'], ['weightKg', undefined]] as const) {
+    const unknown = (p: Stamped) => !!p.unsure?.[k], known = (p: Stamped) => p[k] != null && !p.unsure?.[k];
+    const win = known(mine) && unknown(theirs) ? mine : unknown(mine) && known(theirs) ? theirs : undefined;
+    if (!win) continue;
+    const lose = win === mine ? theirs : mine, w = win as unknown as Record<string, unknown>, keys = [k, 'unsure', ...(setOn ? [setOn] : [])];
+    out[k] = w[k];
+    if (setOn) { if (w[setOn] !== undefined) out[setOn] = w[setOn]; else delete out[setOn]; }
+    const u = out.unsure as Profile['unsure'];
+    if (u?.[k]) { const { [k]: _known, ...others } = u; if (Object.keys(others).length) out.unsure = others; else delete out.unsure; }
+    const latest = keys.flatMap((x) => [at(win, x), at(lose, x), changed[x] ?? '']).sort().pop() ?? '';
+    restamped = win === mine ? 'mine' : 'theirs';
+    for (const x of keys) changed[x] = laterThan(latest, now);
+  }
   changed[REST] = rest;
   const updatedAt = [mine.updatedAt ?? '', theirs.updatedAt ?? ''].sort()[1] || undefined;
   const merged = { ...out, ...(mine.id ?? theirs.id ? { id: 'me' as const } : {}), ...(updatedAt ? { updatedAt } : {}), changed } as unknown as T;

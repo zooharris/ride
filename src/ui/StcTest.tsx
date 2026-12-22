@@ -1,11 +1,11 @@
 /**
  * The STC test before it is ridden (Build 1, Stage 3): why, what it gives, its steps with the wattage set for this rider,
- * and, when it can't be ridden yet, the plain reason. No length is ever shown for an effort: it is ridden until the
- * rider can't.
+ * and, when it can’t be ridden yet, the plain reason. No length is ever shown for an effort: it is ridden until the
+ * rider can’t.
  */
 import { useEffect, useState } from 'preact/hooks';
 import type { Profile } from '../engine/types';
-import { formatDuration } from '../engine/workout';
+import { clock } from '../engine/workout';
 import { COOL, COOL_S, easyWatts, EASY_SHARE, EFFORT_SHARE, effortWatts, RAMP_FRESH_DAYS, WARM, WARM_S, type StcSetup } from '../player/stcTest';
 import { REST_S } from '../engine/stc';
 import { powerZone, ridePowerZones } from '../engine/zones';
@@ -25,7 +25,7 @@ export function useSimulated(): boolean {
   return on;
 }
 
-/** Why the test can't be ridden yet, in words, and the way on. */
+/** Why the test can’t be ridden yet, in words, and the way on. */
 export function gateWords(g: Extract<StcGate, { ok: false }>): { head: string; text: string; ramp: boolean } {
   switch (g.why) {
     case 'today': return { head: 'Ride it on another day', text: 'This test starts from your ramp test, and you rode that today. Ride this one on a later day, when your legs are fresh.', ramp: false };
@@ -68,11 +68,11 @@ export function StcSteps({ setup, profile, compact }: { setup?: StcSetup; profil
   const range = ([lo, hi]: [number, number]) => (setup ? `${Math.round(lo * setup.rampFtp)}–${Math.round(hi * setup.rampFtp)} W` : `${Math.round(lo * 100)}–${Math.round(hi * 100)}%`);
   const effort = setup ? `${effortWatts(setup)} W` : `${Math.round(EFFORT_SHARE * 100)}%`;
   const rows: Array<[string, string, string, number, boolean?]> = [
-    ['Warm up', formatDuration(WARM_S), range(WARM), WARM[0]],
+    ['Warm up', clock(WARM_S), range(WARM), WARM[0]],
     ['First effort', UNTIL, effort, setup?.share ?? EFFORT_SHARE, true],
     ['Easy riding', `${REST_S / 60}:00`, setup ? `${easyWatts(setup)} W` : `${Math.round(EASY_SHARE * 100)}%`, EASY_SHARE],
     ['Second effort', UNTIL, effort, setup?.share ?? EFFORT_SHARE, true],
-    ['Cool down', formatDuration(COOL_S), range(COOL), COOL[0]],
+    ['Cool down', clock(COOL_S), range(COOL), COOL[0]],
   ];
   return (
     <>

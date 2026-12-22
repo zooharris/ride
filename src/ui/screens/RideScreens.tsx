@@ -231,7 +231,7 @@ const testView = (tl: TimelineStep[], at: number) => stcView(rampView(tl, at), a
 /** How long a step is, in words: an effort of the STC test lasts until the rider can't. */
 const lengthOf = (s: TimelineStep) => (s.open ? UNTIL : mmss(s.seconds));
 /** What the rider is told during the STC test's own steps. */
-const OPEN_CUE = <>Hold it as long as you can. Press <b>Stop the test</b> when you can't.</>;
+const OPEN_CUE = <>Hold it as long as you can. Press <b>Stop the test</b> when you can’t.</>;
 
 /** A step's target as words, and its colour, by what the ride is ridden by. */
 function stepTarget(ride: ActiveRide, profile: Profile, s: TimelineStep): { text: string; colour: string } {
@@ -400,7 +400,7 @@ function RideBoard({ ride, profile, shape }: { ride: ActiveRide; profile: Profil
   const first: Cell = byBreath ? { label: `Breathing${zoneWord && breathBand(step!, profile, e.scale) ? ` · ${zoneWord}` : ''}`, value: ride.veNow != null ? Math.round(ride.veNow) : dash, unit: 'L/min' }
     : byHr ? { label: `Heart rate${zoneWord && lthrKnown ? ` · ${zoneWord}` : ''}`, value: ride.shownBpm ?? dash, unit: 'bpm', cls: 'rd-hr' }
     : { label: `Power${st && !isUnknown(profile, 'ftp') ? ` · ${st === 'on' ? 'on target' : st}` : ''}`, value: ride.shownWatts ?? dash, unit: 'W' };
-  const second: Cell = step?.open ? { label: `Held, ${UNTIL}`, value: mmss(e.position - step.start) } : step ? { label: 'Left in step', value: mmss(step.end - e.position) } : { label: 'Elapsed', value: mmss(e.timer) };
+  const second: Cell = step?.open ? { label: 'Held so far', value: mmss(e.position - step.start) } : step ? { label: 'Left in step', value: mmss(step.end - e.position) } : { label: 'Elapsed', value: mmss(e.timer) };
   const third: Cell = byHr ? { label: 'Power', value: ride.shownWatts ?? dash, unit: 'W' } : { label: 'Heart rate', value: bpm ?? dash, unit: 'bpm', cls: 'rd-hr' };
   const live = (cls: string) => (
     <div class={`rp-live ${cls}`}>
@@ -894,7 +894,7 @@ function PowerControls({ ride, trainerOk }: { ride: ActiveRide; trainerOk: boole
   const e = ride.engine;
   return (
     <div class="rd-controls">
-      {ride.setup.stc ? <span class="faint small">The trainer holds the set power until you can't.</span> : trainerOk ? (
+      {ride.setup.stc ? <span class="faint small">{e.step?.open ? "The trainer holds the set power until you can’t." : "The trainer holds the set power."}</span> : trainerOk ? (
         <TrainerSeg modes={['erg', 'resistance', 'free']} value={e.mode} onPick={setRideMode} by="power" free={!ride.timeline.length} />
       ) : <span class="faint small">{ride.timeline.length ? "You're riding to the targets yourself." : 'Riding with your gears.'}</span>}
       <span style="flex:1" />
@@ -1083,7 +1083,7 @@ export function RideChart({ timeline, samples, profile, position, live, by = 'po
         </svg>
       )}
       <div class="rd-chart-x" aria-hidden="true">
-        {ticks.filter((t) => !(nowX != null && live && Math.abs(x(t) - nowX) < W * 0.045)).map((t) => <span key={t} style={t === 0 ? 'left:0' : `left:${(t / total) * 100}%;transform:translateX(-50%)`}>{clock(t)}</span>)}
+        {ticks.filter((t) => !(nowX != null && live && Math.abs(x(t) - nowX) < W * (timeline.some((s) => s.open) ? 0.1 : 0.045))).map((t) => <span key={t} style={t === 0 ? 'left:0' : `left:${(t / total) * 100}%;transform:translateX(-50%)`}>{clock(t)}</span>)}
         {nowX != null && live && <span class="now" style={`left:${(nowX / W) * 100}%;transform:translateX(-50%)`}>Now</span>}
       </div>
     </div>

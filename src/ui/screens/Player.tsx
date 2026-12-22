@@ -42,7 +42,7 @@ import { toast } from '../Toast';
 import { miles } from '../../engine/units';
 import { sameSessionName } from '../../engine/units';
 import { isUnknown } from '../../engine/known';
-import { gateWords, StcSteps, UNTIL } from '../StcTest';
+import { gateWords, StcSteps } from '../StcTest';
 import { usePracticeSetup, useStcGate } from '../stcService';
 import { easyWatts, effortWatts } from '../../player/stcTest';
 
@@ -506,9 +506,9 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
 function StcFigures({ setup }: { setup?: import('../../player/stcTest').StcSetup }) {
   return (
     <div class="pl-figures">
-      <div><div class="caption">Each effort</div><div class="pl-fig num">{setup ? effortWatts(setup) : '–'}<small> W, {UNTIL}</small></div></div>
-      <div><div class="caption">Easy riding between</div><div class="pl-fig num">3:00<small>{setup ? ` at ${easyWatts(setup)} W` : ''}</small></div></div>
-      <div><div class="caption">{setup?.practice ? 'Practice' : 'Ramp-test FTP'}</div><div class="pl-fig num">{setup?.rampFtp ?? '–'}<small> W</small></div></div>
+      <div><div class="caption">Each effort</div><div class="pl-fig num">{setup ? effortWatts(setup) : '–'}<small> W</small></div></div>
+      <div><div class="caption">Easy between</div><div class="pl-fig num">3:00<small>{setup ? ` at ${easyWatts(setup)} W` : ''}</small></div></div>
+      <div><div class="caption">{setup?.practice ? 'Made-up FTP' : 'Ramp-test FTP'}</div><div class="pl-fig num">{setup?.rampFtp ?? '–'}<small> W</small></div></div>
     </div>
   );
 }
@@ -535,7 +535,7 @@ function RampCard({ step, onStep, ftp, ergOff, startable }: { step: number; onSt
         </div>
       </div>
 
-      <p class="pl-runs" style="margin:0">{ftp > 0 ? <>First step <b class="num">{first} W</b>, then +{step} W every minute{share ? <span class="muted"> (about {share}% of your FTP)</span> : null}, until you can't hold it. Press <b>Stop the test</b> when you're done.</> : <>No FTP yet, so the test starts at <b class="num">100 watts</b> and climbs {step} W every minute until you can't hold it.</>}</p>
+      <p class="pl-runs" style="margin:0">{ftp > 0 ? <>First step <b class="num">{first} W</b>, then +{step} W every minute{share ? <span class="muted"> (about {share}% of your FTP)</span> : null}, until you can’t hold it. Press <b>Stop the test</b> when you're done.</> : <>No FTP yet, so the test starts at <b class="num">100 watts</b> and climbs {step} W every minute until you can’t hold it.</>}</p>
       <p class="pl-runs muted small pl-ramp-why" style="margin:0">Smaller steps make a longer, gentler test that reads a little low (the FTP rule was worked out on 20 W). The diagram shows as far as most riders get.</p>
       {startable && ergOff && <p class="pl-runs muted small" style="margin:0">The test works best with the trainer holding each step (ERG). You can carry on and hold each step's watts yourself.</p>}
     </section>

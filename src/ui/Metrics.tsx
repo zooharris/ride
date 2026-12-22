@@ -11,7 +11,7 @@ import { notify, subscribe } from './store';
  */
 
 /** Where "Learn more" goes: the numbers in Help, until the Effective Power lesson is there (Stage 5). */
-export const LEARN_METRICS = '#/help/numbers';
+export const LEARN_METRICS = '#/help/what-antogo-measures';
 
 const CHOICES: Array<{ id: MetricFamily; name: string; says: string }> = [
   { id: 'effective', name: "Antogo's metrics", says: 'Effective Power, Effective Intensity and Effective Load lead throughout the app, and the conventional figures stay on every activity.' },

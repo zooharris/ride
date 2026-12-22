@@ -12,12 +12,17 @@ const ts = require('typescript');
 const fs = require('node:fs');
 const path = require('node:path');
 
+/**
+ * The one place TrainingPeaks' trademark is named: the acknowledgement in Help's lesson on Effective Power, in exactly
+ * these words. src/words.test.ts checks that it is there once and nowhere else.
+ */
+const ACKNOWLEDGED = 'the measurement popularized by TrainingPeaks under its trademarked name, Normalized Power®';
 /** Short enough to be a label rather than a sentence. */
 const isLabel = (t) => t.replace(/\{…\}/g, '').trim().split(/\s+/).length <= 5 && !/[.!?]$/.test(t.trim());
 /** The words, and where each is allowed. `skip` takes away wording that means something else before looking. */
 const WORDS = [
   { word: 'TSS', re: /\bTSS\b/ },
-  { word: 'Normalized', re: /\bnormali[sz]ed\b/i },
+  { word: 'Normalized', re: /\bnormali[sz]ed\b/i, skip: new RegExp(ACKNOWLEDGED) },
   { word: 'NP', re: /\bNP\b/ },
   { word: 'IF', re: /\bIF\b/ },
   { word: 'Intensity Factor', re: /\bintensity factor\b/i },
@@ -95,7 +100,7 @@ function count(found) {
 function say(c) {
   return `Word check: ${c.passages} passages in ${c.files} files use a word Antogo no longer uses (one passage can hold several): ${Object.entries(c.words).map(([w, n]) => `${w} ${n}`).join(', ')}. Of the "strap" passages, ${c.heartRateStrapOnly} speak only of a heart-rate strap.`;
 }
-module.exports = { scan, count, say, wordsIn };
+module.exports = { scan, count, say, wordsIn, ACKNOWLEDGED };
 
 if (require.main === module) {
   const args = process.argv.slice(2), root = path.resolve(args.find((a) => !a.startsWith('--')) ?? path.join(__dirname, '..', 'src'));

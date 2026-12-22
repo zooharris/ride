@@ -33,7 +33,7 @@ const short = (d: string) => fmtDate(d, { month: 'short', day: 'numeric' });
 export const StatusTag = ({ s }: { s: FtpStatus }) => <span class={`tag ftp-mark${s.verified ? ' verified' : ''}`}>{s.words}</span>;
 
 /** One row of the summary with an "i" on its name. */
-function Row({ name, title, info, value, tag, range, from, none, onGo, children }: { name: string; title: string; info: ComponentChildren; value?: string; tag?: ComponentChildren; range?: string; from?: string; none?: ComponentChildren; onGo?: () => void; children?: ComponentChildren }) {
+function Row({ name, title, info, lesson, value, tag, range, from, none, onGo, children }: { name: string; title: string; info: ComponentChildren; /** The lesson in Help that teaches it. */ lesson: string; value?: string; tag?: ComponentChildren; range?: string; from?: string; none?: ComponentChildren; onGo?: () => void; children?: ComponentChildren }) {
   const [open, setOpen] = useState(false);
   return (
     <div class="th-row th-stc" role="row">
@@ -41,7 +41,7 @@ function Row({ name, title, info, value, tag, range, from, none, onGo, children 
       <span class={`th-val th-end${value ? ' num' : ' none th-ask'}`} role="cell">{value ? <>{value}{tag}{range && <span class="th-range">{range}</span>}</> : none}</span>
       <span class="th-from" role="cell">{from ?? ''}</span>
       {children && <span class="th-more">{children}</span>}
-      {open && <div class="th-pop"><Explain title={`What is ${title}?`}>{info}</Explain></div>}
+      {open && <div class="th-pop"><Explain title={`What is ${title}?`}>{info} <a href={`#/help/${lesson}`}>Learn more</a></Explain></div>}
     </div>
   );
 }
@@ -57,12 +57,12 @@ export function StcRows({ profile, ftp, now, history, onGo }: { profile: Profile
   const src = (e: StcEntry) => (e.source === 'rides' ? `Raised by your ride of ${long(e.from)}` : `STC test · ${long(e.tested)}`);
   return (
     <>
-      <Row name="FTP" title="FTP" info={FTP_INFO} onGo={onGo} value={ftp.value} none="Not set yet" tag={ftp.value && ftp.status && <StatusTag s={ftp.status} />} range={ftp.range}
+      <Row name="FTP" title="FTP" info={FTP_INFO} lesson="ftp-steady-state" onGo={onGo} value={ftp.value} none="Not set yet" tag={ftp.value && ftp.status && <StatusTag s={ftp.status} />} range={ftp.range}
         from={verified && v ? `STC test · ${long(v.tested)}` : ftp.value ? [ftp.setOn ? `Set ${long(ftp.setOn)}` : '', now?.source === 'test' ? now.note ?? '' : ''].filter(Boolean).join(' · ') : ftp.from}>
         {v && !verified && knownFtp(profile) !== v.ftp && <>Verified on {long(v.tested)}: <b class="num">{v.ftp} W</b>{now?.source === 'rides' ? '. Take the STC test again to verify the new figure.' : <button class="btn sm" disabled={busy} onClick={() => void back(v)}>Use {v.ftp} W again</button>}</>}
       </Row>
-      <Row name="Supra-Threshold Capacity (STC)" title="STC" info={STC_INFO} value={stc && `${kj(stc.value)} kJ`} none={invite} range={stc && `range ${kj(stc.lo)} to ${kj(stc.hi)}`} from={stc && src(stc)} />
-      <Row name="Recovery" title="recovery" info={RECOVERY_INFO} value={rec && `${Math.round(rec.back! * 100)}% back`} none={stc ? 'Not measured yet: the next STC test can' : invite} range={rec && 'after 3 minutes easy'} from={rec && `STC test · ${long(rec.tested)}`} />
+      <Row name="Supra-Threshold Capacity (STC)" title="STC" info={STC_INFO} lesson="stc" value={stc && `${kj(stc.value)} kJ`} none={invite} range={stc && `range ${kj(stc.lo)} to ${kj(stc.hi)}`} from={stc && src(stc)} />
+      <Row name="Recovery" title="recovery" info={RECOVERY_INFO} lesson="stc-recovery" value={rec && `${Math.round(rec.back! * 100)}% back`} none={stc ? 'Not measured yet: the next STC test can' : invite} range={rec && 'after 3 minutes easy'} from={rec && `STC test · ${long(rec.tested)}`} />
       {!stc && <div class="th-invite"><span class="small muted">One session on the trainer: two efforts at a set wattage, 3 minutes easy between. It verifies your FTP and measures your STC and recovery.</span><a class="btn primary sm" href="#/workout/lib-stc">STC test</a></div>}
     </>
   );

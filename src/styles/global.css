@@ -293,7 +293,7 @@ p { margin: 0; }
 .wcard h3 { font-size: 15px; }
 
 /* calendar */
-.cal-week { display: grid; grid-template-columns: 44px 1fr; gap: 0; border-top: 1px solid var(--line); }
+.cal-week { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 0; border-top: 1px solid var(--line); }
 .cal-day { display: contents; }
 .cal-day .d { padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--ink-3); line-height: 1.2; }
 .cal-day .d b { display: block; font-size: 16px; color: var(--ink-2); font-weight: 600; }

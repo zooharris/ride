@@ -55,4 +55,13 @@ describe('the coach and the metrics that lead (Build 1, Stage 2)', () => {
     expect(read).toMatchObject({ intensityFactor: 1, effectiveIntensity: 0.9, ftpOfDay: 200 });
     expect(inFamily('effective', () => readWords(read, { reads: [] }))[0]).toContain('Effective Power 180 W (Effective Intensity 0.90 of FTP)');
   });
+  it('is told the power the page shows even where a recording fetched for the reading differs, and the reading is made again when the page\'s figures change', async () => {
+    const { readActivity, readAgrees } = await import('../engine/reads');
+    const time = Array.from({ length: 1800 }, (_, i) => i), s = { time, watts: time.map((i) => (i % 240 < 60 ? 340 : 160)) }, ctx = { profile: { ftp: 250, lthr: 160, maxHr: 185 } as never };
+    const r = { ...rec, sport: 'ride', name: 'Hills', normalizedPower: 238, effectivePower: 223, averagePower: 215, ftpAtRide: 255, tss: 87 } as Ride;
+    const read = readActivity(r, s, ctx);
+    expect(read).toMatchObject({ normalizedPower: 238, effectivePower: 223, effectiveIntensity: 0.87 }); expect(readAgrees(read, r)).toBe(true);
+    for (const o of [{ effectivePower: 225 }, { normalizedPower: 240 }, { ftpAtRide: 240 }]) expect(readAgrees(read, { ...r, ...o })).toBe(false);
+    expect(readActivity({ ...r, normalizedPower: undefined, effectivePower: undefined }, s, ctx).effectivePower).toBeGreaterThan(0);
+  });
 });

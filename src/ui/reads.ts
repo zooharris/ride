@@ -1,7 +1,7 @@
 import { needsEffective } from '../engine/metrics';
 import { cachedRecording, corrected } from '../sync/ownService';
 import { db, getSetting } from '../data/db';
-import { readActivity, readWords, READ_DAYS, READ_VERSION, type ActivityRead, type Streams } from '../engine/reads';
+import { readActivity, readAgrees, readWords, READ_DAYS, READ_VERSION, type ActivityRead, type Streams } from '../engine/reads';
 import type { BreathNormal } from '../engine/breathOffset';
 import { addDays, today } from '../engine/load';
 import type { RideLap } from '../engine/analysis';
@@ -58,7 +58,7 @@ export function readsToDo(rides: Ride[], have: Map<string, ActivityRead>, sessio
     if (h.retry) return true;
     if ((h.planned?.workoutId ?? undefined) !== sessionOf(r.id)) return true;
     if (h.kind !== r.sport) return true;
-    if (r.sport === 'ride' && h.has.power && r.ftpAtRide && h.ftpOfDay !== r.ftpAtRide) return true;
+    if (!readAgrees(h, r)) return true;
     return h.ftpAtRead !== profile.ftp || h.lthrAtRead !== profile.lthr;
   }).sort((a, b) => b.date.localeCompare(a.date));
 }

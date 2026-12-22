@@ -170,6 +170,12 @@ function powerOf(s: Streams, watts: number[]): { weighted?: number; effective?: 
   return { ...(w ? { weighted: Math.round(w) } : {}), ...(w && e ? { effective: Math.round(e) } : {}) };
 }
 
+/** Whether a reading still says what the activity's page does: its power in both families, and the FTP it is a share of. */
+export function readAgrees(read: ActivityRead, r: Ride): boolean {
+  if (read.kind !== 'ride' || !r.normalizedPower) return true;
+  return read.normalizedPower === Math.round(r.normalizedPower) && read.effectivePower === (r.effectivePower ? Math.round(r.effectivePower) : undefined) && (read.ftpOfDay ?? 0) === (r.ftpAtRide ?? 0);
+}
+
 /** One activity's read. `s` is whatever recording there is; without one, only the activity's own numbers are used. */
 export function readActivity(r: Ride, s: Streams | undefined, ctx: ReadContext): ActivityRead {
   const p = ctx.profile;
@@ -222,7 +228,9 @@ export function readActivity(r: Ride, s: Streams | undefined, ctx: ReadContext):
     // Against the FTP of the activity's day, as its page shows it (22 Dec 2026): the coach was told a share of today's.
     const dayFtp = r.ftpAtRide || p.ftp;
     const got = s && watts && time.length ? powerOf(s, watts) : {};
-    const npv = got.weighted ?? r.normalizedPower, ep = got.effective ?? r.effectivePower;
+    // The figures the activity's page shows, where it has them; otherwise from this recording. (Until 22 Dec 2026 the coach
+    // could be told others: a recording fetched for its reading can differ a little from what the ride was scored on.)
+    const npv = r.normalizedPower || got.weighted, ep = r.normalizedPower ? r.effectivePower : got.effective;
     if (npv) {
       out.normalizedPower = Math.round(npv);
       if (dayFtp > 0) out.intensityFactor = Math.round((npv / dayFtp) * 100) / 100;

@@ -95,6 +95,29 @@ describe('gaps with no stop recorded', () => {
   });
 });
 
+describe('a device that writes a record only now and then', () => {
+  /** An hour of a minute at 300 W and a minute at 150 W, with a record every `step` seconds. */
+  const every = (step: number, stops?: Array<[number, number]>) => { const time = secs(Math.floor(3600 / step) + 1, (i) => i * step); return ridePower({ time, watts: time.map((t) => (Math.floor(t / 60) % 2 ? 150 : 300)), stops }).ride; };
+  it('where the file records its timer and shows no stop, the last power is held: a record every 8 seconds gives the ride', () => {
+    const s = every(8, []);
+    expect(s.n).toBe(3601);
+    expect(Math.round(weightedPower(s)!)).toBe(251);
+    // Within 3% of the same ride recorded every second (a record can come up to 7 seconds after the change of power).
+    figures(s).forEach((x, i) => expect(Math.abs(x / figures(every(1, []))[i] - 1)).toBeLessThan(0.03));
+  });
+  it('with nothing said about the timer, the 5-second rule stands', () => {
+    expect(every(8).n).toBe(451);
+    expect(every(4).n).toBe(3601);
+  });
+  it('up to 60 seconds, never across a stop, and never over records that carry no power', () => {
+    const time = [...T(100), ...secs(100, (i) => 159 + i)], watts = secs(200, () => 200);
+    expect(ridePower({ time, watts, stops: [] }).ride.n).toBe(259);
+    expect(ridePower({ time: time.map((t, i) => (i < 100 ? t : t + 1)), watts, stops: [] }).ride.n).toBe(200);
+    expect(ridePower({ time, watts, stops: [[110, 120]] }).ride.n).toBe(200);
+    expect(ridePower({ time: T(200), watts: secs(200, (i) => (i >= 100 && i < 120 ? NaN : 200)), stops: [] }).ride.n).toBe(180);
+  });
+});
+
 describe('laps, steps and parts', () => {
   const w = secs(3600, uneven), rec = { time: T(3600), watts: w };
   it('laps joined again are the whole, and one taken away leaves the other', () => {

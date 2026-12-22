@@ -1,7 +1,7 @@
 /**
  * Before-and-after pictures of the app (Build 1, Stage 0).
  *
- *   npm run pictures -- <folder> [--app <copy of the code>] [--only <words>] [--size mac|ipad|iphone] [--light light|dark]
+ *   npm run pictures -- <folder> [--app <copy of the code>] [--only <words>] [--size mac|ipad|iphone] [--light light|dark] [--metrics conventional]
  *       pictures of every page into <folder>, one folder inside it for each size and light
  *   npm run pictures:compare -- <before> <after> [<sheets>]
  *       a sheet for every page, before on the left and after on the right, and a list of the pages that differ
@@ -42,12 +42,12 @@ async function take(out) {
     for (let i = 0; i < 60; i++) { try { if ((await fetch(`http://localhost:${port}/ride/`)).ok) break; } catch { /* not up yet */ } await new Promise((r) => setTimeout(r, 500)); }
     const projects = ['mac', 'ipad', 'iphone'].filter((s) => !named.size || s === named.size).flatMap((s) => ['light', 'dark'].filter((l) => !named.light || l === named.light).map((l) => `--project=${s}-${l}`));
     code = await new Promise((done) => spawn(process.execPath, [join(HERE, 'node_modules', '@playwright', 'test', 'cli.js'), 'test', '-c', 'playwright.pictures.config.ts', ...projects],
-      { cwd: HERE, env: { ...env, PICTURES_OUT: out, PICTURES_PORT: port, ...(named.only ? { PICTURES_ONLY: named.only } : {}) }, stdio: 'inherit' }).on('close', done));
+      { cwd: HERE, env: { ...env, PICTURES_OUT: out, PICTURES_PORT: port, ...(named.only ? { PICTURES_ONLY: named.only } : {}), ...(named.metrics ? { PICTURES_METRICS: named.metrics } : {}) }, stdio: 'inherit' }).on('close', done));
   } finally { server.kill(); }
   const n = walk(out).filter((p) => p.endsWith('.png')).length;
   let commit = '';
   try { commit = execFileSync('git', ['-C', app, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim() + (execFileSync('git', ['-C', app, 'status', '--porcelain', '--', 'src'], { encoding: 'utf8' }).trim() ? ', with changes not committed' : ''); } catch { /* not a repository */ }
-  writeFileSync(join(out, 'about.txt'), `${n} pictures of the code at ${commit || app}. Made-up rider, 16 December 2026, midday.\n`);
+  writeFileSync(join(out, 'about.txt'), `${n} pictures of the code at ${commit || app}. Made-up rider, 16 December 2026, midday.${named.metrics === 'conventional' ? ' Conventional metrics chosen in Settings.' : ''}\n`);
   console.log(`${n} pictures in ${out}`);
   process.exit(code);
 }

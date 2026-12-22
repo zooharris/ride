@@ -97,8 +97,6 @@ function Trend({ data, scale, colour }: { data: number[]; scale: number; colour:
 /** A label cut to the words that matter, for a tile too narrow for the whole of it. */
 /** On the smallest tiles (three across), the plainest short names, so the label is never cut. */
 const TINY: Record<string, string> = { 'Time left in the workout': 'Workout left', 'Time left in the step': 'Step left', 'Power · 3 s': 'Power', 'Average power': 'Avg power', 'This climb: distance left': 'To the top', 'This climb: climbing left': 'Climb left', 'Gradient of the next 100 m': 'Grade ahead', 'This climb: time on it': 'On climb', 'This climb: climbed so far': 'Climbed', 'This climb: average gradient so far': 'Climb avg', 'Distance to the next climb': 'Next climb', 'Distance left on the route': 'Distance left', 'Time left on the route': 'Time left', 'Climbing left on the route': 'Climbing left', 'Arrival at the end of the route': 'Arrival', 'Distance to the next turn': 'Next turn in', 'Heart rate': 'HR', Cadence: 'Cad', Distance: 'Dist', Intensity: 'Int.', 'Weighted power': 'WP', 'Effective Power': 'EP', 'Effective Intensity': 'Eff. int.', 'Effective Load': 'Eff. load', 'Lap weighted power': 'Lap WP', 'Last lap weighted power': 'Last lap WP', 'Lap intensity': 'Lap int.', 'Lap Effective Power': 'Lap EP', 'Last lap Effective Power': 'Last lap EP', 'Lap Effective Intensity': 'Lap eff. int.', 'Lap Effective Load': 'Lap eff. load', 'Climbing rate': 'VAM', Climbed: 'Climb', 'Ride time': 'Time', 'Time of day': 'Clock', Gradient: 'Grade', Temperature: 'Temp', Headwind: 'Head', 'Feels like': 'Feels', 'Chance of rain': 'Rain', 'Power to weight': 'W/kg', Weight: 'Weight' };
-/** Two across there is room for a little more. */
-const HALF: Record<string, string> = { 'Effective Power': 'Eff. power', 'Lap intensity': 'Lap intensity' };
 /** A field's plainest short name, for a page's picture (board 194). */
 export const tinyLabel = (id: string): string => { const f = field(id); return TINY[f.label] ?? f.short ?? f.label; };
 const shorten = (label: string) => label.replace('Average', 'Avg').replace('Maximum', 'Max').replace(/heart rate/i, 'HR').replace('cadence', 'cad.').replace('% of max', '% max');
@@ -118,7 +116,7 @@ export function Tile({ id, look, finish, live, settings, recent, across = 1 }: {
   const empty = v == null || Number.isNaN(v);
   const text = empty ? '–' : f.text(v, settings);
   // Live power is always 3-second now, so its caption says only "Power" (Fable, stage 1 review); the chooser keeps the full name.
-  const label = f.id === 'p3' ? 'Power' : across >= 3 ? (TINY[f.label] ?? shorten(f.label)) : across === 2 && f.label.length > 12 ? (HALF[f.label] ?? TINY[f.label] ?? shorten(f.label)) : f.label;
+  const label = f.id === 'p3' ? 'Power' : across >= 3 ? (TINY[f.label] ?? shorten(f.label)) : across === 2 && f.label.length > 12 ? (TINY[f.label] ?? shorten(f.label)) : f.label;
   const zone = zoneOf(f, live, settings, v);
   const wanted = look && f.looks.includes(look) ? look : 'number';
   const accent = zone?.[1] ?? 'var(--accent)';

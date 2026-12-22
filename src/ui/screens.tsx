@@ -826,6 +826,9 @@ const HELP: Array<[string, string, string[]]> = [
   ]],
 ];
 
+/** A topic whose name is too long for the top of its own page. */
+const HEAD: Record<string, string> = { 'Antogo\'s metrics and conventional metrics': 'Two sets of metrics' };
+
 /** The map's sources, written as plain addresses in Help, open in the browser. */
 const LINKS: Record<string, string> = { 'openstreetmap.org/copyright': MAP_SOURCES.osmCopyright, 'openmaptiles.org': MAP_SOURCES.openMapTiles, 'openfreemap.org': MAP_SOURCES.openFreeMap };
 const linked = (line: string) => line.split(/(openstreetmap\.org\/copyright|openmaptiles\.org|openfreemap\.org)/).map((part) => (LINKS[part] ? <a href={LINKS[part]} target="_blank" rel="noopener">{part}</a> : part));
@@ -846,7 +849,7 @@ export function Help({ back }: { back: () => void }) {
   if (t) {
     return (
       <div class="screen scroll still">
-        <Header title={t[0]} onBack={() => setOpen(undefined)} />
+        <Header title={HEAD[t[0]] ?? t[0]} onBack={() => setOpen(undefined)} />
         {t[2].map((l) => <p class="help-p">{linked(l)}</p>)}
         {open! + 1 < HELP.length ? <button class="mn-row" onClick={() => setOpen(open! + 1)}><span><b>Next: {HELP[open! + 1][0]}</b><small>{HELP[open! + 1][1]}</small></span><em aria-hidden="true">›</em></button> : null}
       </div>

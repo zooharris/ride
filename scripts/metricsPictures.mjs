@@ -29,7 +29,7 @@ for (const [phone, P] of Object.entries(PHONES).filter(([k]) => !pick.length || 
   const page = await ctx.newPage();
   page.on('pageerror', (e) => faults.push(`${phone} ${look}: page error ${e}`));
   await page.addInitScript(({ look, P, pages, family }) => {
-    if (!localStorage.getItem('antogoRideSettings')) localStorage.setItem('antogoRideSettings', JSON.stringify({ version: 3, pages, metrics: family, theme: look, autoLook: false, autoLookSet: true, ftp: 264, maxHr: 182, welcomed: true, setupDone: true, swipeHintSeen: true }));
+    if (!localStorage.getItem('antogoRideSettings')) localStorage.setItem('antogoRideSettings', JSON.stringify({ version: 3, pages, metrics: family, climbShow: 'off', theme: look, autoLook: false, autoLookSet: true, ftp: 264, maxHr: 182, welcomed: true, setupDone: true, swipeHintSeen: true }));
     const css = `.screen { padding-top: ${P.top + 10}px !important; padding-bottom: ${P.bottom + 12}px !important; }`;
     document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = css; document.head.appendChild(s); });
   }, { look, P, pages, family });

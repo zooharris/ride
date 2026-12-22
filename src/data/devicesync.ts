@@ -6,6 +6,7 @@ import { readBackupNote, writeBackupNote, type IntervalsCredentials } from '../s
 import type { DayNote, PlannedWorkout, Profile, Workout, ActivityEdit } from '../engine/types';
 import type { ActivePlan } from '../ui/planService';
 import { HISTORY_KEYS } from '../engine/thresholdCtx';
+import { STC_HISTORY } from '../engine/stc';
 import { mergeHistories, sameHistory, type ThresholdHistory } from '../engine/thresholdHistory';
 import { decodeSealed, encodeSealed, isSealed, makeLock, newDataKey, open, seal, unlockWithAnswer, unlockWithPassphrase, type LockEnvelope } from './notecrypto';
 
@@ -81,6 +82,13 @@ export const LOCAL_ONLY = new Set(['powerCurve', 'lastAutoBackup', 'lastBackup',
  */
 export const SECRET_SETTINGS = new Set(['intervals', 'claudeKey', 'coachKey', 'garminPersonalKey']);
 const inNote = (s: Settings) => !LOCAL_ONLY.has(s.key) && !SECRET_SETTINGS.has(s.key);
+/**
+ * What travels through the rider's own folder and backups but never into the note, which is kept in Intervals.icu
+ * (Build 1, Stage 3): the STC history, STC tests' results, and the power of the ramp tests they are worked out with.
+ */
+export const notForService = (key: string): boolean => key === STC_HISTORY || key.startsWith('stcTest:') || key.startsWith('rampPower:');
+/** Histories merged day by day: the thresholds', and the STC's. */
+const MERGED = [...HISTORY_KEYS, STC_HISTORY] as const;
 const TOMBSTONE_DAYS = 120;
 
 export interface DeviceSyncState {
@@ -203,7 +211,8 @@ export async function deviceName(): Promise<string> {
   return (await getSetting<string | null>(DEVICE_NAME, null))?.trim() || deviceDefaultName();
 }
 
-export async function localDoc(opts: { withSecrets?: boolean } = {}): Promise<SyncDoc> {
+/** `note`: for the note in Intervals.icu, which leaves out what stays on the rider's devices. */
+export async function localDoc(opts: { withSecrets?: boolean; note?: boolean } = {}): Promise<SyncDoc> {
   const cutoff = new Date(Date.now() - TOMBSTONE_DAYS * 864e5).toISOString();
   const keep = opts.withSecrets ? (s: Settings) => !LOCAL_ONLY.has(s.key) : inNote;
   return {
@@ -213,7 +222,7 @@ export async function localDoc(opts: { withSecrets?: boolean } = {}): Promise<Sy
     device: await deviceId(),
     deviceName: await deviceName(),
     profile: await db.profile.get('me'),
-    settings: (await db.settings.toArray()).filter(keep),
+    settings: (await db.settings.toArray()).filter((s) => keep(s) && !(opts.note && notForService(s.key))),
     workouts: await db.workouts.toArray(),
     planned: await db.planned.toArray(),
     dayNotes: await db.dayNotes.toArray(),
@@ -295,7 +304,8 @@ export interface Tally { added: Record<string, number>; changed: Record<string, 
 export const newTally = (): Tally => ({ added: {}, changed: {}, removed: {} });
 const count = (m: Record<string, number> | undefined, name: string) => { if (m) m[name] = (m[name] ?? 0) + 1; };
 
-export async function mergeRemote(remote: SyncDoc, tally?: Tally): Promise<{ applied: number; localNewer: boolean }> {
+/** `note`: the document is the note in Intervals.icu, which is not owed what it never holds. */
+export async function mergeRemote(remote: SyncDoc, tally?: Tally, note = false): Promise<{ applied: number; localNewer: boolean }> {
   let applied = 0;
   let localNewer = false;
   const remoteTomb = new Map((remote.tombstones ?? []).map((x) => [x.id, x.at]));
@@ -360,8 +370,10 @@ export async function mergeRemote(remote: SyncDoc, tally?: Tally): Promise<{ app
     } else if (await db.profile.get('me')) localNewer = true;
     // Antogo's threshold histories (22 Nov 2026) are merged day by day, never one device's whole list over another's:
     // an entry added on the phone and one corrected on the laptop both stand.
-    const isHistory = (s: Settings) => (HISTORY_KEYS as readonly string[]).includes(s.key);
-    for (const key of HISTORY_KEYS) {
+    const isHistory = (s: Settings) => (MERGED as readonly string[]).includes(s.key);
+    const kept = (s: Settings) => inNote(s) && !isHistory(s) && !(note && notForService(s.key));
+    for (const key of MERGED) {
+      if (note && notForService(key)) continue;
       const theirs = (remote.settings ?? []).find((s) => s.key === key);
       const mine = await db.settings.get(key);
       if (!theirs && !mine) continue;
@@ -371,7 +383,7 @@ export async function mergeRemote(remote: SyncDoc, tally?: Tally): Promise<{ app
       if (!sameHistory(merged, mine.value as ThresholdHistory)) { await db.settings.put({ key, value: merged, updatedAt: t(theirs.updatedAt) > t(mine.updatedAt) ? theirs.updatedAt : mine.updatedAt }); applied++; }
       if (!sameHistory(merged, theirs.value as ThresholdHistory)) localNewer = true;
     }
-    await mergeTable<Settings>('settings', db.settings, (remote.settings ?? []).filter((s) => inNote(s) && !isHistory(s)), (s) => s.key, (s) => inNote(s) && !isHistory(s));
+    await mergeTable<Settings>('settings', db.settings, (remote.settings ?? []).filter(kept), (s) => s.key, kept);
     await mergeTable<Workout>('workouts', db.workouts, remote.workouts ?? [], (w) => w.id);
     await mergeTable<PlannedWorkout>('planned', db.planned, remote.planned ?? [], (p) => p.id);
     await mergeTable<DayNote>('dayNotes', db.dayNotes, remote.dayNotes ?? [], (n) => n.date);
@@ -430,7 +442,7 @@ export async function readRemote(c: IntervalsCredentials): Promise<SyncDoc | nul
 }
 
 export async function writeRemote(c: IntervalsCredentials): Promise<SyncDoc> {
-  const doc = await localDoc();
+  const doc = await localDoc({ note: true });
   let payload = await gzipBase64(JSON.stringify(doc));
   const key = await getSetting<string | null>('noteKey', null);
   const lock = await getSetting<LockEnvelope | null>('noteLock', null);
@@ -514,7 +526,7 @@ export function syncDevices(c: IntervalsCredentials): Promise<DeviceSyncState> {
       }
       let applied = 0, push = true, from: string | undefined, fromName: string | undefined;
       if (remote) {
-        const r = await mergeRemote(remote);
+        const r = await mergeRemote(remote, undefined, true);
         applied = r.applied; push = r.localNewer; from = remote.device; fromName = remote.deviceName;
       }
       const now = new Date().toISOString();

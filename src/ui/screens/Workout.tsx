@@ -42,6 +42,9 @@ import { workoutExportable } from '../../export/formats';
 import { miles, weightSystem } from '../../engine/units';
 import { packWords, sameSessionName } from '../../engine/units';
 import { knownFtp, knownLthr } from '../../engine/known';
+import { StcAbout, StcBlocked, StcSteps, UNTIL, useSimulated } from '../StcTest';
+import { usePracticeSetup, useStcGate } from '../stcService';
+import { StcDemand } from '../StcDemand';
 import { AfterSend, NothingReceives, SEND_LABEL, SendWhereLine, sentWords, useDestinations } from '../Destinations';
 
 export function WorkoutScreen({ data, id, params }: { data: AppData; id: string; params: URLSearchParams }) {
@@ -63,6 +66,9 @@ export function WorkoutScreen({ data, id, params }: { data: AppData; id: string;
   const [downloading, setDownloading] = useState(false);
   // The plans' outdoor weekdays, for where a ride with an outdoor version will be ridden (10 Nov 2026).
   const [plans, setPlans] = useState<PlanDays[]>([]);
+  const isStc = w?.test === 'stc';
+  const sim = useSimulated(), gate = useStcGate(isStc), practice = usePracticeSetup(isStc && sim, profile);
+  const stcSetup = gate?.ok ? gate.setup : practice;
   const breathTable = useBreathTable();
   useEffect(() => { void getPlans().then(setPlans).catch(() => {}); }, [data.planned]);
   if (!w) return <Empty title="That workout is not in the library." action={<a class="btn sm" href="#/library">Open the library</a>}>It may have been deleted from My Workouts on this or another device.</Empty>;
@@ -99,19 +105,21 @@ export function WorkoutScreen({ data, id, params }: { data: AppData; id: string;
       </div>
       <div class="row" style="gap:8px;align-items:center"><h1>{w.name}</h1><Star w={w} /></div>
       {w.subtitle && <p style="margin:2px 0 0;font-size:16px;color:var(--ink-2)">{w.subtitle}</p>}
-      <p class="muted small" style="margin:4px 0 14px">{clock(s.seconds)} · {s.tss} load · intensity {s.intensityFactor.toFixed(2)}</p>
-      <WorkoutProfile blocks={w.blocks} height={110} hero targets={{ profile, basis, breath: w.bases.includes('hr'), touch: true }} />
+      {isStc ? <><p class="muted small" style="margin:4px 0 14px">Two efforts at a set wattage, each {UNTIL}</p><StcAbout /></> : <><p class="muted small" style="margin:4px 0 14px">{clock(s.seconds)} · {s.tss} load · intensity {s.intensityFactor.toFixed(2)}</p>
+      <StcDemand w={w} profile={profile} />
+      <WorkoutProfile blocks={w.blocks} height={110} hero targets={{ profile, basis, breath: w.bases.includes('hr'), touch: true }} /></>}
       <p style="margin:16px 0 6px;font-size:15px;line-height:1.6">{w.purpose}</p>
       {w.physiology && <p class="faint small">{w.physiology}</p>}
       <OutdoorNote w={w} />
       <RideTrains w={w} />
 
+      {isStc && gate && !gate.ok && <StcBlocked gate={gate} />}
       <div class="row wrap" style="margin:18px 0;gap:8px">
-        {w.trainerOnly && playerOffered() && <a class="btn primary" href={plannedEntry && plannedEntry.status !== 'completed' ? `#/play/planned/${plannedEntry.id}` : `#/play/workout/${w.id}`}>Ride indoors on the trainer</a>}
+        {w.trainerOnly && playerOffered() && (!isStc || gate?.ok || sim) && <a class="btn primary" href={plannedEntry && plannedEntry.status !== 'completed' ? `#/play/planned/${plannedEntry.id}` : `#/play/workout/${w.id}`}>{isStc && !gate?.ok ? 'Practice on the simulated trainer' : 'Ride indoors on the trainer'}</a>}
         <button class={`btn${w.trainerOnly ? '' : ' primary'}`} onClick={() => schedule(today())}>Ride today</button>
         <button class="btn" onClick={() => schedule(addDays(today(), 1))}>Tomorrow</button>
         {!w.trainerOnly && playerOffered() && <a class="btn" href={plannedEntry && plannedEntry.status !== 'completed' ? `#/play/planned/${plannedEntry.id}` : `#/play/workout/${w.id}`}>Ride indoors on the trainer</a>}
-        {w.source === 'mine' ? <a class="btn" href={`#/build/${w.id}`}>Edit</a> : <a class="btn" href={`#/build?copy=${w.id}`}>Copy and edit</a>}
+        {w.source === 'mine' ? <a class="btn" href={`#/build/${w.id}`}>Edit</a> : !isStc && <a class="btn" href={`#/build?copy=${w.id}`}>Copy and edit</a>}
         {w.source === 'generated' && <span class="faint small" style="align-self:center">built by the plan</span>}
         {/* The same Add to a date sheet as every other page (10 Nov 2026): a hidden date box over a label opened nothing on a laptop. */}
         <button class="btn" onClick={() => setAdding(true)}>Pick a date</button>
@@ -127,10 +135,12 @@ export function WorkoutScreen({ data, id, params }: { data: AppData; id: string;
 
       <section class="section">
         <h2>Steps</h2>
+        {isStc ? <StcSteps setup={stcSetup} profile={profile} /> : <>
         {w.test === 'ramp' ? <p class="faint small" style="margin:4px 0 8px">The standard ramp, each step as a share of FTP{knownFtp(profile) ? ` (yours is ${profile.ftp} W)` : ''}. In the ride player you choose the step size, the trainer holds each step, and the steps keep climbing until you stop.{knownFtp(profile) ? '' : ' Your FTP is not known yet, so start on the smallest step: the ramp finds where you are.'}</p>
         : (knownFtp(profile) || knownLthr(profile)) ? <p class="faint small" style="margin:4px 0 8px">Each step's targets {[knownFtp(profile) && `in watts (FTP ${profile.ftp})`, knownLthr(profile) && `in beats per minute (threshold ${profile.lthr}, through your zone tables)`].filter(Boolean).join(' and ')}{breathZones(profile) && w.bases.includes('hr') ? <>, and as breathing: a share of your second breathing threshold ({Math.round(profile.vt2Ve!)} L/min) and liters a minute, for riding by breathing in the ride player</> : null}. Your device holds you to whichever you send.</p>
         : <p class="faint small" style="margin:4px 0 8px">Each step's zone and its share of threshold. Your FTP and threshold heart rate are not known yet, so there are no watts or beats per minute: ride each zone by feel (zone 1 very easy, zone 2 can talk in full sentences, zone 3 short sentences, zone 4 a few words, zone 5 and up flat out for minutes or less).</p>}
         <StepsTable blocks={w.blocks} basis={basis} profile={profile} breath={w.bases.includes('hr')} />
+        </>}
       </section>
 
       {plannedEntry && plannedEntry.status === 'completed' && (

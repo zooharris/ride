@@ -3,6 +3,7 @@ import type { Zone } from './zones';
 import { powerZone } from './zones';
 import { hrDrift } from './drift';
 import { averagePower, effectivePower, insideStop, ridePower, weightedPower } from './ridePower';
+import { longestAbove, peakStcUse, type Stc } from './stc';
 import { FIXED } from './metrics';
 
 /**
@@ -40,7 +41,7 @@ export const OWN_VERSION = 5;
 
 /** The numbers Antogo works out. Only those the recording can give are present. */
 export type OwnNumbers = Partial<Pick<Ride,
-  'effectivePower' | 'effectiveIntensity' | 'effectiveCarbsG' | 'effectiveFrom' |
+  'peakStc' | 'stcEffortJ' | 'effectivePower' | 'effectiveIntensity' | 'effectiveCarbsG' | 'effectiveFrom' |
   'normalizedPower' | 'averagePower' | 'intensityFactor' | 'variabilityIndex' | 'workKj' | 'workAboveFtpKj' | 'averageHr' | 'maxHr' |
   'efficiencyFactor' | 'decoupling' | 'averageCadence' | 'coastingSeconds' | 'maxSpeedMs' | 'powerZoneSeconds' | 'hrZoneSeconds' |
   'sweetSpotSeconds' | 'calories' | 'carbsUsedG' | 'averageTempC' | 'elevationM' | 'elevationLossM' | 'powerCoverage'>> & { carbsEstimated?: boolean };
@@ -58,6 +59,8 @@ export interface OwnContext {
   ftp: number;
   /** Threshold heart rate for this kind of activity (0 when not known). */
   lthr: number;
+  /** The rider's STC on the day of the activity, when an STC test had measured it. */
+  stc?: Stc;
   powerZones: Zone[];
   hrZones: Zone[];
   /** What the activity already says, so a figure only it can give is not replaced by a weaker estimate. */
@@ -122,6 +125,7 @@ export function ownNumbers(s: OwnInput, ctx: OwnContext): OwnNumbers {
       out.effectiveFrom = 'recording';
       if (ctx.ftp) out.effectiveIntensity = Math.round((ep / ctx.ftp) * 100) / 100;
     }
+    Object.assign(out, stcNumbers(power.seconds, ctx.ftp, ctx.stc));
     let work = 0, above = 0;
     for (const x of W) if (x != null) { work += x; if (ctx.ftp && x > ctx.ftp) above += x - ctx.ftp; }
     out.workKj = Math.round(work / 100) / 10;
@@ -198,6 +202,12 @@ export function ownNumbers(s: OwnInput, ctx: OwnContext): OwnNumbers {
     if (ctx.has.elevationLossM == null) out.elevationLossM = Math.round(climbOf(alt.map((x) => -x)));
   }
   return out;
+}
+
+/** Peak STC use, and the most work above FTP in one unbroken effort, for a rider with an STC. */
+export function stcNumbers(seconds: Array<number | undefined>, ftp: number, stc: Stc | undefined): Pick<OwnNumbers, 'peakStc' | 'stcEffortJ'> {
+  const peak = stc && peakStcUse(seconds, ftp, stc);
+  return peak == null ? {} : { peakStc: Math.round(peak * 1000) / 1000, stcEffortJ: Math.round(longestAbove(seconds, ftp)) };
 }
 
 /** Seconds in each zone, the ladder's fractions times the threshold. */

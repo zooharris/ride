@@ -516,7 +516,7 @@ async function backfillWellnessFields(c: IntervalsCredentials): Promise<void> {
  * More data (11 Nov 2026): history synced before the app read the extra activity and daily numbers gets them once,
  * in the background, 60 days at a time. Only the new numbers are written; nothing the rider edited is touched.
  */
-const RIDE_EXTRA: Array<keyof Ride> = ['calories', 'workKj', 'workAboveFtpKj', 'variabilityIndex', 'maxSpeedMs', 'coastingSeconds', 'elevationLossM', 'rpe', 'carbsUsedG', 'reserveUsedKj', 'weatherTempC', 'feelsLikeC', 'windMs', 'headwindPct', 'device'];
+const RIDE_EXTRA: Array<keyof Ride> = ['calories', 'workKj', 'workAboveFtpKj', 'variabilityIndex', 'maxSpeedMs', 'coastingSeconds', 'elevationLossM', 'rpe', 'carbsUsedG', 'weatherTempC', 'feelsLikeC', 'windMs', 'headwindPct', 'device'];
 const WELL_EXTRA: Array<keyof Wellness> = ['spO2', 'steps', 'vo2max', 'deviceReadiness', 'hrvSdnn', 'bodyFatPct'];
 async function backfillMoreFields(c: IntervalsCredentials): Promise<void> {
   if (backfilling || (await getSetting<boolean>('moreFieldsV1', false))) return;

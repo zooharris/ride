@@ -3243,3 +3243,62 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
   .row-lines .row-line { display: block; }
   .row-lines .row-line-dot { display: none; }
 }
+
+/* The STC test, verified FTP and the thresholds page (Build 1, Stage 3). */
+.tag.ftp-mark { font-size: 11.5px; font-weight: 500; vertical-align: 2px; }
+.tag.ftp-mark.verified { --c: var(--good); }
+.th-stc .tag.ftp-mark { margin-left: 10px; }
+.th-row.th-stc { cursor: default; align-items: baseline; }
+.th-row.th-stc:hover { background: none; }
+.th-stc .cx-i { margin-left: 6px; vertical-align: 1px; }
+.th-go { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+.th-go:hover { color: var(--ink); text-decoration: underline; }
+.th-range { display: block; font-size: 12.5px; font-weight: 400; color: var(--ink-3); margin-top: 1px; }
+.th-more { grid-column: 2 / -1; font-size: 13px; color: var(--ink-2); }
+.th-more .btn { margin-left: 10px; }
+.th-pop { grid-column: 1 / -1; }
+.th-pop .cx-pop, .stc-from .cx-pop, .stc-hold .cx-pop, .stc-demand .cx-pop { margin-left: 0; }
+.th-pop .cx-pop { margin-top: 6px; }
+.th-invite { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 14px 12px; border-top: 1px solid var(--line); }
+.th-invite span { flex: 1 1 260px; max-width: 560px; }
+@media (max-width: 619px) { .th-more { grid-column: 1 / -1; } .th-stc .th-ask { white-space: normal; text-align: right; } .th-row.th-stc { grid-template-columns: auto minmax(0, 1fr); } .th-stc .th-end { justify-self: end; } }
+.stc-from { margin: 2px 0 16px; }
+.stc-from label { display: block; margin-bottom: 6px; }
+.stc-from label .cx-i, .stc-hold h3 .cx-i { margin-left: 6px; vertical-align: 1px; }
+.stc-from .cx-pop { margin: 4px 0 10px; }
+.stc-from .seg { width: fit-content; max-width: 100%; }
+.stc-from .seg button { flex: none; }
+.stc-hold { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 0 0 16px; background: var(--card, transparent); }
+.stc-hold-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 6px; }
+.stc-hold h3 { margin: 0; font-size: 15px; }
+.stc-hold table { width: 100%; max-width: 420px; border-collapse: collapse; font-size: 14px; }
+.stc-hold th { text-align: left; font-weight: 500; font-size: 12.5px; color: var(--ink-3); padding: 4px 0; }
+.stc-hold td { padding: 6px 0; border-top: 1px solid var(--line); font-weight: 600; }
+.zone-two td { vertical-align: middle; }
+.zone-two td.zt-hold { color: var(--ink-2); padding-left: 18px; white-space: nowrap; line-height: 1.35; }
+.zone-two .zt-hold-in { display: none; }
+.zone-two b { font-weight: 600; color: var(--ink); }
+@media (max-width: 619px) {
+  .stc-from .seg { display: flex; flex-direction: column; width: 100%; height: auto; }
+  .stc-from .seg button { text-align: left; }
+  .zone-two td { font-size: 13px; padding-left: 4px; padding-right: 4px; }
+  .zone-two td.zt-hold { display: none; }
+  .zone-two .zt-hold-in { display: block; font-size: 11.5px; font-weight: 400; color: var(--ink-2); line-height: 1.3; margin-top: 2px; white-space: nowrap; }
+}
+.th-stc-history { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+.stc-about { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 24px; margin-top: 14px; padding: 14px 16px; }
+.stc-about h3 { margin: 0 0 6px; font-size: 15px; }
+.stc-about p { margin: 0; font-size: 14.5px; line-height: 1.5; }
+.stc-about ul { margin: 0; padding-left: 18px; display: grid; gap: 3px; font-size: 14.5px; line-height: 1.45; }
+.stc-gate { margin-top: 16px; padding: 14px 16px; max-width: 640px; }
+.stc-change { border-collapse: collapse; margin-top: 4px; font-size: 14.5px; }
+.stc-change td { padding: 6px 12px 6px 0; border-top: 1px solid var(--line); white-space: nowrap; }
+.stc-change tr:first-child td { border-top: 0; }
+.stc-res .test-lead + .test-lead { margin-top: 6px; }
+.stc-demand { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: -8px 0 12px; }
+.stc-demand .cx-pop { flex-basis: 100%; }
+.tag.stc-beyond { --c: var(--bad); }
+.wcard h3 .tag.stc-beyond { vertical-align: 3px; margin-left: 4px; font-size: 11.5px; padding: 1px 8px; }
+.stc-beyond-line { display: block; margin-top: 3px; }
+.stc-beyond-line .tag { font-size: 11.5px; padding: 1px 8px; }
+.rd-ftp.at-left { right: auto; left: 0; }

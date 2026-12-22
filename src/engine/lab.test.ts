@@ -81,7 +81,6 @@ describe('the Lab: families and measures', () => {
     const w = [0, 0, 0, 0, 0, at(120), at(300), at(600), at(1200), at(1800), 0, 0, 0];
     const M = lab([ride('2026-11-20')], [], { curves: [{ id: 'a', date: '2026-11-20', w }] });
     expect(M.values('cp').get('2026-11-23')).toBeCloseTo(250, 0);
-    expect(M.values('wPrime').get('2026-11-23')).toBeCloseTo(20, 0);
     const odd = lab([ride('2026-11-20')], [], { curves: [{ id: 'a', date: '2026-11-20', w: [0, 0, 0, 0, 0, 600, 300, 290, 285, 120, 0, 0, 0] }] });
     expect(odd.count('cp')).toBe(0);
   });

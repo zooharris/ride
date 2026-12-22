@@ -49,7 +49,7 @@ import { MonthDone } from './Calendar';
 import { LIBRARY } from '../../library/workouts';
 import { patchRecording } from '../../player/rides';
 import type { Recording } from '../../player/types';
-import { bestAverage, breathFields, rampBreathingFromStreams, rampResult, resultFromStreams, testResultKey, TEST_RESULT_VERSION, withActions, type RampContext, type TestResult } from '../../player/tests';
+import { bestAverage, breathFields, rampBreathingFromStreams, rampResult, resultFromStreams, stcResultKey, testResultKey, TEST_RESULT_VERSION, withActions, type RampContext, type TestResult } from '../../player/tests';
 import { breathBand, buildTimeline } from '../../player/timeline';
 import { rampContextFor } from '../maxHrSeen';
 import { TestResults } from '../TestResults';
@@ -57,7 +57,8 @@ import { TwoRecordings } from '../TwoRecordings';
 import { activityWords, onReadsBuilt, readOne, readsInput } from '../reads';
 import { fahrenheit, miles, weightSystem } from '../../engine/units';
 import { activityNumbers, isIndoor, KIND_NOUN } from '../activityNumbers';
-import { wholeRecordingOf } from '../../sync/ownService';
+import { layStcOn, wholeRecordingOf } from '../../sync/ownService';
+import { stcForRide } from '../../engine/thresholdCtx';
 import { correctRecording, fixSig } from '../../engine/corrections';
 import { CorrectActivity, CorrectionsInForce } from '../CorrectActivity';
 import { NumbersGrid } from '../NumbersGrid';
@@ -240,6 +241,8 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
         if (breathing) set = await fillBreathing(set, local, () => fetchActivityFile(cred, r.id));
         if (hasBreathing(set)) await noteBreathingDate(r.date);
         await db.streams.put(set);
+        // Second-by-second data new to this device can give the ride its Peak STC use.
+        if (stcForRide(r) && r.peakStc == null && await layStcOn(r.id)) notify();
         if (alive) setStreams(set);
       } catch (e) {
         // Part A8 (4 Nov 2026): a player ride always shows its charts: from its recording on this computer when Intervals.icu
@@ -406,7 +409,7 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
           {hubActions}
         </div>
       )}
-      {testKind && streams !== undefined && <ActivityTest ride={r} kind={testKind} streams={streams} profile={profile} />}
+      {testKind === 'stc' ? <ActivityStcTest ride={r} profile={profile} /> : testKind && streams !== undefined && <ActivityTest ride={r} kind={testKind} streams={streams} profile={profile} />}
       {refused && <p class="muted small" style="margin-top:14px">Not matched to a planned session: you said it was a different workout from {refusedW?.name ?? 'the session'} on {fmtDate(refused.date)}.</p>}
 
       {!p && (r.sport === 'strength' || r.sport === 'mobility' || r.sport === 'walk') && (
@@ -749,6 +752,22 @@ function SummaryStrip({ items }: { items: Array<[string, string | number | undef
       {shown.map(([k, v, hint]) => <div key={k} title={hint}><b class="num">{v}</b><span>{SHORT[k]}</span></div>)}
     </div>
   );
+}
+
+/** An STC test's result on its activity's page: as the player worked it out, with what the rider chose. */
+function ActivityStcTest({ ride: r, profile }: { ride: Ride; profile: NonNullable<AppData['profile']> }) {
+  const [t, setT] = useState<{ result?: TestResult; rec?: string } | undefined>(undefined);
+  useEffect(() => {
+    void Promise.all([getSetting<TestResult | null>(stcResultKey(r.id), null), db.recordings.filter((x) => x.activityId === r.id || x.localId === r.id).first()])
+      .then(([kept, rec]) => setT({ result: kept ?? (rec?.test?.kind === 'stc' ? rec.test : undefined), rec: rec?.id }));
+  }, [r.id]);
+  if (!t?.result) return null;
+  const change = (x: TestResult) => {
+    setT({ ...t, result: x });
+    void setSetting(stcResultKey(r.id), x);
+    if (t.rec) void patchRecording(t.rec, { test: x });
+  };
+  return <div class="panel" style="margin-top:14px"><TestResults result={t.result} profile={profile} onChange={change} compact testDay={r.date} /></div>;
 }
 
 /**

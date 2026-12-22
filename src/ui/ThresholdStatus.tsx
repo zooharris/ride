@@ -17,6 +17,10 @@ import { fmtDate } from './derived';
 import { toast } from './Toast';
 import { APP_SHORT_NAME } from '../appName';
 import type { AppData } from './store';
+import { entryOn } from '../engine/thresholdHistory';
+import { lastVerified, type StcHistory } from '../engine/stc';
+import { readStc } from '../data/thresholds';
+import { StcRows, useZonesFrom, ZonesFromAndHold } from './StcThresholds';
 
 interface Readings { tests: StatusTest[]; rides?: RidesReading }
 
@@ -37,17 +41,21 @@ function useReadings(data: AppData): Readings | undefined {
 
 const TAB: Record<StatusRow['key'], 'power' | 'hr' | 'breath'> = { ftp: 'power', lthr: 'hr', footLthr: 'hr', vt1: 'breath', vt2: 'breath' };
 
-export function ThresholdSummary({ data, stamp, onTab }: { data: AppData; stamp?: string; onTab: (t: 'power' | 'hr' | 'breath') => void }) {
+export function ThresholdSummary({ data, stamp, onTab, onChanged }: { data: AppData; stamp?: string; /** A number was changed here: the page takes it up. */ onChanged?: () => void; onTab: (t: 'power' | 'hr' | 'breath') => void }) {
   const r = useReadings(data);
-  const [h, setH] = useState<{ ftp?: ThresholdHistory; lthr?: ThresholdHistory; foot?: ThresholdHistory } | undefined>(undefined);
-  useEffect(() => { void Promise.all([readHistory(FTP_HISTORY), readHistory(LTHR_HISTORY), readHistory(FOOT_LTHR_HISTORY)]).then(([ftp, lthr, foot]) => setH({ ftp, lthr, foot })); }, [stamp]);
+  const [h, setH] = useState<{ ftp?: ThresholdHistory; lthr?: ThresholdHistory; foot?: ThresholdHistory; stc?: StcHistory } | undefined>(undefined);
+  useEffect(() => { void Promise.all([readHistory(FTP_HISTORY), readHistory(LTHR_HISTORY), readHistory(FOOT_LTHR_HISTORY), readStc()]).then(([ftp, lthr, foot, stc]) => setH({ ftp, lthr, foot, stc })); }, [stamp, data.rides]);
   const p = data.profile;
+  const entry = entryOn(h?.ftp, todayIs()), now = p && entry?.value === Math.round(p.ftp) ? entry : undefined;
+  const z = useZonesFrom(p, h?.stc, now);
   if (!p || !r || !h) return null;
-  const rows = thresholdStatus(p, { ...h, ...r, today: todayIs(), app: APP_SHORT_NAME });
+  const rows = thresholdStatus(p, { ...h, ...r, today: todayIs(), app: APP_SHORT_NAME, verified: lastVerified(h.stc), day: (d) => fmtDate(d, { month: 'short', day: 'numeric' }) });
   const day = (d: string) => fmtDate(d, { month: 'long', day: 'numeric', ...(d.slice(0, 4) === todayIs().slice(0, 4) ? {} : { year: 'numeric' }) });
   return (
+    <>
     <div class="th-sum" role="table" aria-label="Your thresholds">
-      {rows.map((x) => (
+      <StcRows profile={p} ftp={rows[0]} now={now} history={h.stc} onGo={() => onTab('power')} />
+      {rows.slice(1).map((x) => (
         <button class="th-row" role="row" key={x.key} onClick={() => onTab(TAB[x.key])}>
           <span class="th-name" role="cell">{x.name}</span>
           <span class={`th-val num${x.value ? '' : ' none'}`} role="cell">{x.value ?? 'Not set yet'}</span>
@@ -55,6 +63,8 @@ export function ThresholdSummary({ data, stamp, onTab }: { data: AppData; stamp?
         </button>
       ))}
     </div>
+    {z && <ZonesFromAndHold profile={p} z={z} onChanged={() => onChanged?.()} />}
+    </>
   );
 }
 

@@ -156,6 +156,13 @@ export const CORE: Workout[] = [
     purpose: 'Start easy and add a step every minute until you can’t hold it. Antogo works out your FTP from your best minute and offers to update it. Wear a breathing sensor and it also finds your two breathing thresholds and suggests power, heart-rate and breathing zones from them. About twenty minutes; ride it on the trainer at the start of each block.',
     physiology: 'FTP and VO2max estimates; with a breathing sensor, breathing thresholds (VT1 and VT2).',
     blocks: [step(5, 0.46, { label: 'Warm up' }),step(1, 0.52), step(1, 0.58), step(1, 0.64), step(1, 0.7), step(1, 0.76), step(1, 0.82), step(1, 0.88), step(1, 0.94), step(1, 1.0), step(1, 1.06), step(1, 1.12), step(1, 1.18), step(1, 1.24), step(1, 1.3), step(1, 1.36), cool(10)] }),
+  // Build 1, Stage 3 (22 Dec 2026): the STC test. The player lays out its own steps from the rider's last ramp test
+  // (player/stcTest); these blocks only draw the familiar shape in the Library and on the calendar. The two efforts are
+  // ridden until the rider can't: their lengths here are never shown.
+  lib({ id: 'lib-stc', name: 'STC test', family: 'test', phases: ['any'], bases: ['power'], trainerOnly: true, test: 'stc',
+    purpose: 'Two efforts at one set wattage, with exactly 3 minutes easy between. The trainer holds the wattage; you ride each effort until you can’t. Antogo works out your verified FTP, your STC and your recovery. Ride it on a day after a rest day, a day or more after a ramp test.',
+    physiology: 'Verified FTP, Supra-Threshold Capacity (STC) and recovery.',
+    blocks: [step(15, 0.5, { intensityHigh: 0.65, label: 'Warm up' }), step(10, 1.1, { label: 'First effort' }), step(3, 0.5, { label: 'Easy riding' }), step(6, 1.1, { label: 'Second effort' }), step(10, 0.47, { intensityHigh: 0.53, label: 'Cool down' })] }),
   // 7 Nov 2026 (Step 2c): the ride that gives Antogo the steady breathing it needs to find the first breathing
   // threshold, which a ramp cannot show with every strap. Nine 5-minute steps, one in the middle of each 5%-of-FTP
   // band from 50% to 95%; ridden twice on different days with the strap, it clears the history read's floors.

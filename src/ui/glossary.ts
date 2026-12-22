@@ -30,8 +30,33 @@ export const GLOSSARY = {
   },
   ftp: {
     term: 'FTP',
-    short: 'Functional threshold power: the highest power you can hold for about an hour',
-    long: 'Functional threshold power: the highest power you can hold for about an hour. Every power zone is a share of it. Antogo builds it from more than one source of your own data when they are available, where many apps use power alone; Help, under Settings, explains how (How Antogo works out your FTP).',
+    short: 'Functional threshold power: the highest power you can hold in a steady state',
+    long: 'Functional threshold power: the highest power you can hold in a steady state. Just below it your breathing and legs settle; just above it the effort has a time limit. Every power zone is a share of it. A mark beside it says where it came from: entered by you, a ramp test, a 20-minute test, your rides, or an STC test, the only one that verifies it. Help, under Settings, explains how a ramp test\'s figure is worked out (How Antogo works out your FTP).',
+  },
+  verifiedFtp: {
+    term: 'Verified FTP',
+    short: 'An FTP Antogo has measured from your ramp test and your STC test together, with no fixed share applied',
+    long: 'An FTP Antogo has measured from your ramp test and your STC test together, with no fixed share applied. Sports scientists call this measured figure Critical Power, or CP. Your rides can raise a verified FTP, if you agree, and never lower it.',
+  },
+  stc: {
+    term: 'Supra-Threshold Capacity (STC)',
+    short: 'The work you can do above your FTP before you have to ease off, in kilojoules',
+    long: 'The amount of work you can do above your FTP before you have to ease off, in kilojoules. A little above FTP it lasts several minutes; far above, a minute or two. Two riders with the same FTP can have very different STC. An STC test measures it.',
+  },
+  recovery: {
+    term: 'Recovery (of STC)',
+    short: 'How much of your STC came back in 3 minutes of easy riding during your STC test',
+    long: 'When you ease off below your FTP, your STC comes back, quickly at first and then more slowly. This is how much of yours came back in 3 minutes of easy riding during your STC test. A higher figure means you are ready for the next hard effort sooner.',
+  },
+  peakStc: {
+    term: 'Peak STC use',
+    short: 'The most of your Supra-Threshold Capacity (STC) in use at any moment of the ride. At 100% you would have had to ease off',
+    long: 'The most of your STC in use at any moment of a ride. Riding above FTP uses it; easing off gives it back. At 100% you would have had to ease off. Above 100% usually means your STC has grown, or a power reading was too high. It appears on rides from your first STC test on.',
+  },
+  stcDemand: {
+    term: 'STC demand',
+    short: 'How much of your STC a planned ride would use at its hardest moment, ridden at the middle of its targets',
+    long: 'How much of your STC a planned ride would use at its hardest moment, ridden at the middle of its targets: Low, Moderate, High, Very high, or Beyond your STC, when you could not finish an effort as written. Antogo works it out from your FTP, STC and recovery, and shows it on a Library ride\'s page once you have taken the STC test.',
   },
   lthr: {
     term: 'Threshold heart rate',
@@ -145,7 +170,7 @@ export const leadTerm = (of: 'power' | 'intensity' | 'load'): Term => (family() 
   : { power: GLOSSARY.np, intensity: GLOSSARY.intensity, load: GLOSSARY.tss })[of];
 
 /** The order of Help's "The numbers, explained". */
-export const NUMBERS_ORDER: Array<keyof typeof GLOSSARY> = ['ftp', 'ownPower', 'ownIntensity', 'ownLoad', 'np', 'intensity', 'tss', 'lthr', 'vo2max', 'vt', 'zones', 'fitness', 'fatigue', 'form', 'ramp', 'powerCurve', 'ef', 'drift', 'hrv', 'readiness', 'effort', 'runLoad'];
+export const NUMBERS_ORDER: Array<keyof typeof GLOSSARY> = ['ftp', 'verifiedFtp', 'stc', 'recovery', 'peakStc', 'stcDemand', 'ownPower', 'ownIntensity', 'ownLoad', 'np', 'intensity', 'tss', 'lthr', 'vo2max', 'vt', 'zones', 'fitness', 'fatigue', 'form', 'ramp', 'powerCurve', 'ef', 'drift', 'hrv', 'readiness', 'effort', 'runLoad'];
 
 /** The hover text on each readiness row on Today. */
 export const READINESS_HELP: Record<string, string> = {

@@ -42,7 +42,11 @@ export function rampGaveOut(last10: Array<number | undefined>, target: number, s
 export const TEST_RESULT_VERSION = 4;
 
 export interface TestResult {
-  kind: 'ramp' | '20min';
+  kind: 'ramp' | '20min' | 'stc';
+  /** Ridden on the simulated trainer, for practice: it says nothing about the rider. */
+  simulated?: boolean;
+  /** The STC test: what it found. */
+  stc?: import('./stcTest').StcFound;
   /** How the result was worked out (TEST_RESULT_VERSION). */
   v?: number;
   /** The Ramp Test: watts added each minute. */
@@ -197,7 +201,7 @@ export function reconcileFtp(bestMinuteFtp: number, breath: BreathTest | undefin
  * ramp's judgement (Part A1), the breathing thresholds (A2), one reconciled FTP
  * (A3), VO2max from peak power with its range (A6), and heart rate at the FTP.
  */
-export function rampResult(rec: Pick<Recording, 'samples' | 'rampStep' | 'rampEndAt' | 'events'>, timeline: TimelineStep[], weightKg?: number, ctx?: RampContext): TestResult {
+export function rampResult(rec: Pick<Recording, 'samples' | 'rampStep' | 'rampEndAt' | 'events' | 'simulated'>, timeline: TimelineStep[], weightKg?: number, ctx?: RampContext): TestResult {
   const endP = rec.rampEndAt ?? Infinity;
   const ridden = rec.samples.filter((s) => (s.p ?? 0) < endP);
   const best = bestAverage(ridden.map((s) => s.w), 60);
@@ -232,7 +236,7 @@ export function rampResult(rec: Pick<Recording, 'samples' | 'rampStep' | 'rampEn
     if (hrs.length >= 30) hrAtFtp = Math.round(avg(hrs)!);
   }
   return {
-    kind: 'ramp', v: TEST_RESULT_VERSION, stepWatts: rec.rampStep, ...breathFields(breath),
+    kind: 'ramp', v: TEST_RESULT_VERSION, ...(rec.simulated ? { simulated: true } : {}), stepWatts: rec.rampStep, ...breathFields(breath),
     bestMinuteWatts: best != null ? Math.round(best) : undefined, ftpFromBestMinute: bmFtp, ...fields,
     peakWatts: peak != null ? Math.round(peak * 10) / 10 : undefined,
     ...vo2Fields(vo2, judge), hrAtFtp,
@@ -420,9 +424,10 @@ export function perSecond(time: number[], watts: number[], heartrate?: number[])
   return { watts: w, heartrate: heartrate ? h : undefined };
 }
 
-/** The result in lines of plain text, for the activity's description in Intervals.icu. */
+/** The result in lines of plain text, for the activity's description in Intervals.icu. An STC test's stays on the rider's devices. */
 export function testLines(r: TestResult): string[] {
   const out: string[] = [];
+  if (r.kind === 'stc') return out;
   if (r.kind === 'ramp') {
     if (r.bestMinuteWatts != null) out.push(`Best minute: ${r.bestMinuteWatts} W`);
     if (r.ftpEstimate != null) out.push(`FTP estimate: ${r.ftpEstimate} W (${ftpBasisWords(r)})`);
@@ -475,3 +480,10 @@ export function spanWords(sec: number): string {
 
 /** Where a test's results are kept once its ride is in Intervals.icu: a setting per activity, so they outlast the recording (tidied after 30 days) and travel to the rider's other devices. */
 export const testResultKey = (activityId: string): string => `testResult:${activityId}`;
+/**
+ * An STC test's result, and a ramp test's power (what an STC test is worked out with), are kept under names of their
+ * own: they go to the rider's other devices through their folder and into backups, and never into Intervals.icu's note.
+ */
+export const stcResultKey = (activityId: string): string => `stcTest:${activityId}`;
+export const rampPowerKey = (activityId: string): string => `rampPower:${activityId}`;
+export const resultKeyFor = (r: Pick<TestResult, 'kind'>, activityId: string): string => (r.kind === 'stc' ? stcResultKey(activityId) : testResultKey(activityId));

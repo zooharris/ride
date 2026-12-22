@@ -7,8 +7,8 @@
  * carried, and is only ever a suggestion.
  */
 
-/** How an entry got there, said on the page beside it. */
-export type EntrySource = 'test' | 'settings' | 'service' | 'activities' | 'device' | 'typed' | 'start';
+/** How an entry got there, said on the page beside it. 'stc': an STC test, the one source that verifies an FTP. 'rides': raised by the rider's rides, with their yes. */
+export type EntrySource = 'test' | 'settings' | 'service' | 'activities' | 'device' | 'typed' | 'start' | 'stc' | 'rides';
 
 export interface ThresholdEntry {
   /** The first day it applies, YYYY-MM-DD. One entry a day. */
@@ -17,6 +17,8 @@ export interface ThresholdEntry {
   source: EntrySource;
   /** A word more on the source: the test's name ("Ramp Test"), say. */
   note?: string;
+  /** A verified FTP: the day of the STC test, when the entry starts on another day. */
+  tested?: string;
   /** When this entry was last written (ISO): the newer of two devices' copies of one day wins. */
   at: string;
 }
@@ -44,7 +46,7 @@ export const firstEntry = (h: ThresholdHistory | undefined | null): ThresholdEnt
 export function withEntry(h: ThresholdHistory | undefined | null, e: Omit<ThresholdEntry, 'at'> & { at?: string }): ThresholdHistory {
   const at = e.at ?? new Date().toISOString();
   const entries = (h?.entries ?? []).filter((x) => x.from !== e.from);
-  entries.push({ from: e.from, value: Math.round(e.value), source: e.source, ...(e.note ? { note: e.note } : {}), at });
+  entries.push({ from: e.from, value: Math.round(e.value), source: e.source, ...(e.note ? { note: e.note } : {}), ...(e.tested ? { tested: e.tested } : {}), at });
   const removed = { ...(h?.removed ?? {}) };
   delete removed[e.from];
   return { entries: entries.sort(byDay), ...(Object.keys(removed).length ? { removed } : {}) };
@@ -58,7 +60,8 @@ export function withoutEntry(h: ThresholdHistory | undefined | null, day: string
 
 /**
  * Two devices' copies made one. Day by day: a removal newer than the entry removes it; of two entries for one day the
- * newer wins, except that two saying the same figure keep the older (the one that says how it first got there).
+ * newer wins, except that two saying the same figure keep the older (the one that says how it first got there). A figure
+ * one of them has verified since stays verified.
  */
 export function mergeHistories(a: ThresholdHistory | undefined | null, b: ThresholdHistory | undefined | null): ThresholdHistory {
   const removed: Record<string, string> = { ...(a?.removed ?? {}) };
@@ -67,7 +70,7 @@ export function mergeHistories(a: ThresholdHistory | undefined | null, b: Thresh
   for (const e of [...(a?.entries ?? []), ...(b?.entries ?? [])]) {
     const cur = days.get(e.from);
     if (!cur) days.set(e.from, e);
-    else if (cur.value === e.value) { if (e.at < cur.at) days.set(e.from, e); }
+    else if (cur.value === e.value) { if ((cur.source === 'stc') !== (e.source === 'stc') ? e.source === 'stc' : e.at < cur.at) days.set(e.from, e); }
     else if (e.at > cur.at) days.set(e.from, e);
   }
   const entries: ThresholdEntry[] = [];
@@ -229,6 +232,8 @@ export function dayWords(d: string, today?: string): string {
 export function sourceWords(e: Pick<ThresholdEntry, 'source' | 'note'>, app = 'Antogo'): string {
   switch (e.source) {
     case 'test': return `${e.note ?? 'A test'} in ${app}`;
+    case 'stc': return `${e.note ?? 'STC test'} in ${app}`;
+    case 'rides': return 'raised by your rides';
     case 'settings': return 'set in Settings';
     case 'service': return 'from Intervals.icu';
     case 'activities': return 'filled in from your activities';
@@ -246,7 +251,7 @@ export function usedWords(u: Used, unit: 'W' | 'bpm', today: string, app = 'Anto
     case 'you': return `${v} · set by you for this ${what}`;
     case 'device': return `${v} · your device's setting that day`;
     case 'device-before': return `${v} · your device's setting that day (older than ${app}'s history)`;
-    case 'history': { const e = u.why.entry; const how = e.source === 'test' ? (e.note ?? 'a test') : e.source === 'typed' ? 'typed by you' : sourceWords(e, app); return `${v} · ${app}'s history (${how}, ${dayWords(e.from, today)})`; }
+    case 'history': { const e = u.why.entry; const how = e.source === 'stc' ? 'verified by your STC test' : e.source === 'test' ? (e.note ?? 'a test') : e.source === 'typed' ? 'typed by you' : sourceWords(e, app); return `${v} · ${app}'s history (${how}, ${dayWords(e.from, today)})`; }
     case 'first': return `${v} · ${app}'s history: its first entry (${dayWords(u.why.entry.from, today)}), as this ${what} is older`;
     default: return `${v} · your setting now`;
   }

@@ -20,8 +20,12 @@ import { BREATH_ZONE_NAMES, ladderPcts, ladderTops, rideHrZones, ridePowerZones,
 import { applyZones } from './testService';
 import { maxHrInUse, useMaxHrSeen } from './maxHrSeen';
 import { knownFtp, knownLthr } from '../engine/known';
+import { NotVerified, StcResult } from './StcResult';
 
-export function TestResults({ result, profile, onChange, compact, testDay }: { result: TestResult; profile: Profile; onChange: (r: TestResult) => void; compact?: boolean; /** The day the test was ridden, when not today: its result enters the FTP history from that day. */ testDay?: string }) {
+interface ResultProps { result: TestResult; profile: Profile; onChange: (r: TestResult) => void; compact?: boolean; /** The day the test was ridden, when not today: its result enters the FTP history from that day. */ testDay?: string }
+export function TestResults(p: ResultProps) { return p.result.kind === 'stc' ? <StcResult {...p} /> : <RampOrTwenty {...p} />; }
+
+function RampOrTwenty({ result, profile, onChange, compact, testDay }: ResultProps) {
   // Diagnostics brief, Part B (7 Nov 2026): Estimate anyway shows the best estimate from imperfect data in place of the
   // strict read. It is kept only when the rider acts on something (the result passed to onChange then carries it).
   const [estimating, setEstimating] = useState(false);
@@ -89,6 +93,7 @@ export function TestResults({ result, profile, onChange, compact, testDay }: { r
             {r.ftpAction !== 'kept' && ftpNow > 0 && <button class="btn quiet" disabled={busy} onClick={() => keep('ftp')}>Keep {ftpNow} W</button>}
           </div>
         </>}
+        <NotVerified />
         {msg && <p class="small" style={`margin:8px 0 0;color:${msg.ok ? 'var(--ink-2)' : 'var(--bad)'}`}>{msg.text}</p>}
         {r.ftpAction === 'updated' && ahead.length > 0 && !resent && (
           <button class="btn" style="margin-top:10px" disabled={busy} onClick={() => void resend()}>Re-send {ahead.length} ride{ahead.length === 1 ? '' : 's'} to your devices with the new numbers</button>

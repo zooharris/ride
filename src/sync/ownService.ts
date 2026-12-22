@@ -1,5 +1,5 @@
 import { db, deviceMade, getSetting, setSetting, type OwnRecord } from '../data/db';
-import { ownNumbers, OWN_VERSION, perSecond, withOwn, type OwnNumbers } from '../engine/ownNumbers';
+import { ownNumbers, OWN_VERSION, perSecond, stcNumbers, withOwn, type OwnNumbers } from '../engine/ownNumbers';
 import type { ActivityEdit, Profile, Ride } from '../engine/types';
 import { effectivePower, insideStop, ridePower } from '../engine/ridePower';
 import { needsEffective } from '../engine/metrics';
@@ -7,7 +7,8 @@ import { effectiveReady, markEffectiveReady, TOTAL_KEY } from '../data/metrics';
 import { footHrZones, rideHrZones, ridePowerZones } from '../engine/zones';
 import { NOT_ACTIVITY, readActivityFile } from '../import/readers';
 import type { StreamSet } from '../data/db';
-import { getThresholdCtx, thresholdsOf } from '../engine/thresholdCtx';
+import { getThresholdCtx, stcForRide, thresholdsOf } from '../engine/thresholdCtx';
+import { stcSig } from '../engine/stc';
 import { applyCorrections, applyTotals, correctionsPending, correctRecording, fixSig, partTotals, validTrim } from '../engine/corrections';
 import { durationFor } from './intervals';
 import { buildThumb, THUMB_VERSION, type Thumb } from '../data/thumbs';
@@ -30,6 +31,7 @@ export function thresholdsFor(r: Pick<Ride, 'id' | 'date' | 'sport'> & Partial<P
   return {
     ftp: t.ftp?.value ?? 0,
     lthr: t.lthr?.value ?? 0,
+    stc: stcForRide(r),
     powerZones: ridePowerZones(p),
     hrZones: onFoot ? footHrZones(p) : rideHrZones(p),
   };
@@ -87,7 +89,7 @@ export async function workOut(r: Ride, p: Profile, given?: { streams?: StreamSet
   const share = trimmed ? Math.min(1, (s.time[s.time.length - 1] - s.time[0]) / Math.max(1, span)) : 1;
   const deviceKcal = wholeKcal != null ? (trimmed ? Math.round(wholeKcal * share) : wholeKcal) : undefined;
   const wholeOf = (k: 'elevationM' | 'elevationLossM') => (r.setAside?.whole?.[k] as number | undefined) ?? r[k];
-  const nums = ownNumbers(s, { sport: r.sport, ftp: t.ftp, lthr: t.lthr, powerZones: t.powerZones, hrZones: t.hrZones, has: { calories: r.sport === 'ride' && trimmed && s.watts ? undefined : deviceKcal, carbsUsedG: before?.nums.carbsEstimated || trimmed ? undefined : r.carbsUsedG, elevationM: trimmed ? undefined : wholeOf('elevationM'), elevationLossM: trimmed ? undefined : wholeOf('elevationLossM') } });
+  const nums = ownNumbers(s, { sport: r.sport, ftp: t.ftp, lthr: t.lthr, stc: t.stc, powerZones: t.powerZones, hrZones: t.hrZones, has: { calories: r.sport === 'ride' && trimmed && s.watts ? undefined : deviceKcal, carbsUsedG: before?.nums.carbsEstimated || trimmed ? undefined : r.carbsUsedG, elevationM: trimmed ? undefined : wholeOf('elevationM'), elevationLossM: trimmed ? undefined : wholeOf('elevationLossM') } });
   if (deviceKcal != null && nums.calories == null) nums.calories = deviceKcal;
   let totals: OwnRecord['totals'];
   if (trimmed) {
@@ -97,7 +99,7 @@ export async function workOut(r: Ride, p: Profile, given?: { streams?: StreamSet
   }
   const cameV = before?.came ? before.cameV : undefined;
   const fix = fixSig(edit);
-  const rec: OwnRecord = { id: r.id, v: OWN_VERSION, ftp: t.ftp, lthr: t.lthr, nums, ...(came ? { came } : {}), ...(cameV ? { cameV } : {}),
+  const rec: OwnRecord = { id: r.id, v: OWN_VERSION, ftp: t.ftp, lthr: t.lthr, ...(t.stc ? { stc: stcSig(t.stc) } : {}), nums, ...(came ? { came } : {}), ...(cameV ? { cameV } : {}),
     ...(deviceFtp ? { deviceFtp } : {}), ...(serviceFtp ? { serviceFtp } : {}), ...(fix ? { fix } : {}), ...(totals ? { totals } : {}), at: new Date().toISOString() };
   await db.own.put(rec);
   return rec;
@@ -105,6 +107,9 @@ export async function workOut(r: Ride, p: Profile, given?: { streams?: StreamSet
 
 /** An activity with Antogo's numbers, the thresholds of its day and the rider's corrections laid over it, as the record has them. */
 export function applyRec(r: Ride, rec: OwnRecord, edit: ActivityEdit | undefined = getThresholdCtx()?.edits.get(r.id)): Ride {
+  // No figure stays from an STC that is no longer the one in force.
+  r = { ...r };
+  delete r.peakStc; delete r.stcEffortJ; delete r.stcSig;
   // The whole recording's totals are set aside (or put back) before the numbers are laid over, so what is set aside is the whole's.
   const next = withOwn(applyTotals({ ...r }, rec.totals), rec.nums);
   if (rec.deviceFtp) next.ftpDevice = rec.deviceFtp;
@@ -112,6 +117,7 @@ export function applyRec(r: Ride, rec: OwnRecord, edit: ActivityEdit | undefined
   // Kept on the activity once Antogo's own history is what scores it (before that, it keeps the FTP it came with).
   if (rec.ftp && (getThresholdCtx()?.ftp || edit?.ftp)) next.ftpAtRide = rec.ftp;
   if (rec.lthr) next.lthrAtRide = rec.lthr;
+  if (rec.stc) next.stcSig = rec.stc;
   applyCorrections(next, edit);
   return next;
 }
@@ -120,7 +126,7 @@ export function applyRec(r: Ride, rec: OwnRecord, edit: ActivityEdit | undefined
 export function current(rec: OwnRecord | undefined, r: Ride, p: Profile): boolean {
   if (!rec || rec.v !== OWN_VERSION) return false;
   const t = thresholdsFor({ ...r, ftpDevice: rec.deviceFtp ?? r.ftpDevice }, p);
-  return rec.ftp === t.ftp && rec.lthr === t.lthr && (rec.fix ?? '') === fixSig(getThresholdCtx()?.edits.get(r.id));
+  return rec.ftp === t.ftp && rec.lthr === t.lthr && (rec.stc ?? '') === stcSig(t.stc) && (rec.fix ?? '') === fixSig(getThresholdCtx()?.edits.get(r.id));
 }
 
 /**
@@ -152,6 +158,7 @@ function keepStreamPower(r: Ride, was: Ride | undefined): void {
   if (!had || had.normalizedPower !== r.normalizedPower) return;
   if (had.effectiveFrom === 'stream') { r.effectivePower = had.effectivePower; r.effectiveFrom = 'stream'; }
   if (was!.effectiveTried) r.effectiveTried = true;
+  if (had.stcSig) { r.stcSig = had.stcSig; if (had.peakStc != null) { r.peakStc = had.peakStc; r.stcEffortJ = had.stcEffortJ; } }
 }
 
 /** Effective Power from second-by-second data the data service sent (the recording a chart is drawn from), for a ride with no kept file. */
@@ -161,6 +168,23 @@ export function streamPower(r: Ride, s: Pick<StreamSet, 'time' | 'watts' | 'paus
   if (!p) return false;
   r.effectivePower = Math.round(p);
   r.effectiveFrom = 'stream';
+  return true;
+}
+/** A ride's Peak STC use from second-by-second data on this device, for a ride with no kept file. Marked as looked at either way. */
+export function layStc(r: Ride, ftp: number, s: Pick<StreamSet, 'time' | 'watts' | 'pauses'> | undefined): void {
+  delete r.peakStc; delete r.stcEffortJ; delete r.stcSig;
+  const stc = stcForRide(r);
+  if (!stc) return;
+  r.stcSig = stcSig(stc);
+  if (s?.watts?.some((w) => w > 0)) Object.assign(r, stcNumbers(ridePower({ time: s.time, watts: s.watts, stops: s.pauses }).seconds, ftp, stc));
+}
+/** The same for one ride already here, once its data has arrived on this device. Whether it gave a figure. */
+export async function layStcOn(id: string): Promise<boolean> {
+  const [r, p, s] = await Promise.all([db.rides.get(id), db.profile.get('me'), cachedRecording(id)]);
+  if (!r || !p || !s) return false;
+  layStc(r, thresholdsFor(r, p).ftp, s);
+  if (r.peakStc == null) return false;
+  await db.rides.put(r);
   return true;
 }
 /** A ride with power, no kept file, and Effective Power not yet from its second-by-second data. */
@@ -190,6 +214,7 @@ export function outOfStep(r: Ride, p: Profile, kept: boolean, rec: OwnRecord | u
   const t = thresholdsOf(r, p);
   const usesFtp = r.sport === 'ride' && !!r.normalizedPower;
   const usesHr = !!r.averageHr;
+  if (usesFtp && (r.stcSig ?? '') !== stcSig(stcForRide(r))) return true;
   return r.tss == null || (usesFtp && !!t.ftp && r.ftpAtRide !== t.ftp.value) || (usesHr && !!t.lthr && r.lthrAtRide !== t.lthr.value);
 }
 
@@ -259,6 +284,7 @@ async function workOutOne(r: Ride, p: Profile, kept: boolean, known: OwnRecord |
     if (kept) next.noRecV = OWN_VERSION;
     // Second-by-second data already on this device, from a chart opened before, comes before the ride's two totals.
     if (wantsStream(next)) streamPower(next, await cachedRecording(r.id));
+    if (next.normalizedPower) layStc(next, thresholdsFor(next, p).ftp, stcForRide(next) ? await cachedRecording(r.id) : undefined);
   }
   const moved = next.date !== r.date;
   await score(next, p);
@@ -294,6 +320,7 @@ export function improveFromStreams(get: (id: string) => Promise<StreamSet | unde
       const r = await db.rides.get(x.id);
       if (!r || !wantsStream(r)) continue;
       if (streamPower(r, use)) n++; else r.effectiveTried = true;
+      layStc(r, thresholdsFor(r, p).ftp, use);
       await score(r, p);
       await db.rides.put(r);
       if (n && n % 25 === 0) onChanged();

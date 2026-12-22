@@ -12,7 +12,7 @@ import { db, getSetting, setSetting } from '../data/db';
 import { askThreshold, type ThresholdAdvice, type ThresholdMode } from '../coach/claude';
 import { today } from '../engine/load';
 import { gatherEvidence, type TestInput, type ThresholdEvidence } from '../engine/thresholdEvidence';
-import { breathCoveredRamp, ftpBasisWords, testResultKey, type TestResult } from '../player/tests';
+import { breathCoveredRamp, ftpBasisWords, stcResultKey, testResultKey, type TestResult } from '../player/tests';
 import { LIBRARY } from '../library/workouts';
 import { fitnessFromRides, fitnessOn, readinessToday } from './derived';
 import { findWorkout, type AppData } from './store';
@@ -48,7 +48,14 @@ export async function loadTests(data: AppData): Promise<TestInput[]> {
     const ride = data.rides.find((x) => x.id === id);
     if (ride) { take(ride.date, s.value as TestResult); seen.add(id); }
   }
-  for (const r of recs) if (!r.activityId || !seen.has(r.activityId)) { take(r.date, r.test!); if (r.activityId) seen.add(r.activityId); }
+  // An STC test is known here only as a test ridden on its day: its figures stay on the rider's devices, never with the coach.
+  const stcPrefix = stcResultKey('');
+  for (const s of await db.settings.where('key').startsWith(stcPrefix).toArray()) {
+    const id = s.key.slice(stcPrefix.length), ride = data.rides.find((x) => x.id === id);
+    if (ride && !seen.has(id)) { out.push({ date: ride.date, kind: 'stc' }); seen.add(id); }
+  }
+  for (const r of recs) if (r.test!.kind === 'stc') { if (![r.activityId, r.localId].some((id) => id && seen.has(id))) out.push({ date: r.date, kind: 'stc' }); for (const id of [r.activityId, r.localId]) if (id) seen.add(id); }
+  else if (!r.activityId || !seen.has(r.activityId)) { take(r.date, r.test!); if (r.activityId) seen.add(r.activityId); }
   // A test ridden elsewhere and never opened has no result yet; it still counts as a test for "how long since" (no numbers).
   for (const ride of data.rides) {
     if (seen.has(ride.id)) continue;

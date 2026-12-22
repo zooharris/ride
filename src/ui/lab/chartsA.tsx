@@ -7,6 +7,8 @@ import { boardRow, recordLines } from '../../engine/recordBoard';
 import { RecordsPage, recordValue } from './Records';
 import { DurabilityPage, HOLDS } from './Durability';
 import { fitCp, FIT_SECONDS } from '../../engine/cpFit';
+import { kj } from '../../engine/stc';
+import { stcNow } from '../stcService';
 import { formZone, formEdges, FORM_ZONES } from '../../engine/formZones';
 import { hasPowerHistory } from '../../engine/hrRecords';
 import { periodBefore, PERIOD_LABEL } from '../../engine/lab';
@@ -195,7 +197,7 @@ function PowerPage({ L }: { L: LabData }) {
     ...(fit?.ok ? [{ name: 'What your best efforts predict', kind: 'line' as const, pts: [120, 180, 300, 450, 600, 900, 1200, 1800].map((s) => [s, model(s) / div] as [number, number]), color: C.white, width: 1.4, dash: '1 5', smooth: true }] : []),
     { name: 'This period', kind: 'line', pts: nowPts, color: C.gold, width: 3.5, smooth: true, glow: true, area: 0.16, stops: CURVE_STOPS },
   ];
-  const ftp = knownFtp(L.profile);
+  const ftp = knownFtp(L.profile), stc = stcNow();
   return (
     <ChartShell
       context={<>The power curve · {plural(c.rides, 'ride')} with power in {periodWords(L)}</>}
@@ -224,7 +226,9 @@ function PowerPage({ L }: { L: LabData }) {
       plain={<>Where the colored line sits on the gray ones, this period holds your best on record. Where it dips under the dotted line, you have probably not gone all-out at that length lately. A dim cell in the strip is an old best: it may be out of date.{perKg ? ` Watts per kilo uses the weight in your settings, ${kg} kg.` : ''}</>}
       tiles={[
         ...(c.now[i5s] ? [{ name: 'Sprint · best 5 seconds', value: f(c.now[i5s]), note: c.when[i5s] ? `set ${short(c.when[i5s])}` : undefined, color: C.sprint }] : []),
-        ...(fit?.ok ? [{ name: 'Critical power', value: f(fit.cp), note: 'what you could hold for a long time', color: C.tempo }, { name: 'Reserve above it', value: `${(fit.wPrime / 1000).toFixed(1)} kJ`, note: 'work you can do above critical power', color: C.vo2 }] : []),
+        ...(fit?.ok ? [{ name: 'Critical power', value: f(fit.cp), note: 'what you could hold for a long time', color: C.tempo }] : []),
+        stc ? { name: 'Your STC', value: `${kj(stc.value)} kJ`, note: stc.source === 'rides' ? `raised by your ride of ${short(stc.from)}` : `from your STC test of ${short(stc.tested)}`, color: C.vo2 }
+          : { name: 'Your STC', value: 'Not measured', note: <a href="#/workout/lib-stc">Take the STC test</a>, color: C.vo2 },
         ...(ftp ? [{ name: 'Your FTP', value: f(ftp), note: 'as set in your profile', color: C.end }] : []),
       ]}
       table={{ name: `Power curve ${L.from} to ${L.to}`, head: ['Length', 'This period (W)', 'Set on', 'Period before (W)', 'All time (W)', ...(kg ? ['This period (W/kg)'] : [])], rows: CURVE_SECONDS.map((s, i) => [CURVE_LABELS[i], Math.round(c.now[i] ?? 0) || '', c.when[i], Math.round(c.before[i] ?? 0) || '', Math.round(c.all[i] ?? 0) || '', ...(kg ? [c.now[i] ? (c.now[i] / kg).toFixed(2) : ''] : [])]) }}

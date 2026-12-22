@@ -119,7 +119,7 @@ export interface SyncState {
 export interface KeptFile { id: string; date: string; status: 'kept' | 'none'; bytes?: Uint8Array; size?: number; at: string; why?: string; /** Made by Antogo from an Apple Health workout (11 Dec 2026): the writer's name. Such a file never goes to the folder's rides. */ health?: string }
 
 /** Antogo's numbers for one activity, the thresholds they used, and what the activity came with before them. */
-export interface OwnRecord { id: string; v: number; ftp: number; lthr: number; nums: import('../engine/ownNumbers').OwnNumbers; came?: import('../engine/ownNumbers').OwnNumbers; /** The FTP of the activity's day as each source has it (22 Nov 2026), and which one `ftp` is. */ deviceFtp?: number; serviceFtp?: number; ftpFrom?: 'device' | 'service'; /** 2 when `came` was taken during the hour on 22 Nov 2026 when Intervals.icu's drift was wrongly turned over. */ cameV?: number; /** The rider's corrections the numbers were worked out with (the part kept, measures left out), as one word; and the part's totals. */ fix?: string; totals?: Partial<import('../engine/types').Ride>; at: string }
+export interface OwnRecord { id: string; v: number; ftp: number; lthr: number; nums: import('../engine/ownNumbers').OwnNumbers; came?: import('../engine/ownNumbers').OwnNumbers; /** The FTP of the activity's day as each source has it (22 Nov 2026), and which one `ftp` is. */ deviceFtp?: number; serviceFtp?: number; ftpFrom?: 'device' | 'service'; /** The STC its Peak STC use was worked out with (engine/stc, stcSig); absent when there was none. */ stc?: string; /** 2 when `came` was taken during the hour on 22 Nov 2026 when Intervals.icu's drift was wrongly turned over. */ cameV?: number; /** The rider's corrections the numbers were worked out with (the part kept, measures left out), as one word; and the part's totals. */ fix?: string; totals?: Partial<import('../engine/types').Ride>; at: string }
 
 class RideDb extends Dexie {
   profile!: Table<Profile & { id: 'me' }, string>;
@@ -289,7 +289,7 @@ export async function loadProfile(): Promise<Profile | null> {
 }
 
 /** How a changed threshold came about, for the entry it adds to Antogo's history (22 Nov 2026). */
-export interface ChangeWhy { from?: EntrySource; note?: string; /** The day it applies from, when not today (a test's day). */ on?: string }
+export interface ChangeWhy { from?: EntrySource; note?: string; /** A verified FTP: the day of the STC test. */ tested?: string; /** The day it applies from, when not today (a test's day). */ on?: string }
 
 /**
  * While a restore is replacing what this device holds, nothing built from what it held before may be saved over it.
@@ -346,7 +346,8 @@ export async function saveProfile(p: Profile, why: ChangeWhy = {}, madeFrom?: Pr
   // Only a number that is the rider's own: an unknown one, or the app's estimate, is not history.
   if (before) {
     const mine = (k: 'ftp' | 'lthr') => !p.unsure?.[k];
-    if (before.ftp !== p.ftp && mine('ftp')) await noteThreshold(FTP_HISTORY, p.ftp, why);
+    // An STC test verifies the figure even where it is the one the rider had.
+    if ((before.ftp !== p.ftp || why.from === 'stc') && mine('ftp')) await noteThreshold(FTP_HISTORY, p.ftp, why);
     if (before.lthr !== p.lthr && mine('lthr')) await noteThreshold(LTHR_HISTORY, p.lthr, why);
     if (before.footLthr !== p.footLthr && p.footLthr) await noteThreshold(FOOT_LTHR_HISTORY, p.footLthr, why);
   }
@@ -364,9 +365,10 @@ async function noteThreshold(key: HistoryKey, value: number, why: ChangeWhy): Pr
   const last = sorted(cur).pop();
   const on = why.on && why.on <= today && (!last || last.from <= why.on) ? why.on : today;
   // Already what the history says for that day (it was edited there first): nothing to add.
-  if (entryOn(cur, on)?.value === Math.round(value)) return;
+  const there = entryOn(cur, on);
+  if (there?.value === Math.round(value) && !(why.from === 'stc' && there.source !== 'stc')) return;
   const note = why.note ? (why.on && why.on !== on ? `${why.note} of ${dayWords(why.on, today)}` : why.note) : undefined;
-  await db.settings.put({ key, value: withEntry(cur, { from: on, value, source: why.from ?? 'settings', ...(note ? { note } : {}) }) });
+  await db.settings.put({ key, value: withEntry(cur, { from: on, value, source: why.from ?? 'settings', ...(note ? { note } : {}), ...(why.tested ? { tested: why.tested } : {}) }) });
 }
 
 function localDay(): string {

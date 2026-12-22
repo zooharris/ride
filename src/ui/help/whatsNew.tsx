@@ -12,6 +12,14 @@ export interface NewsEntry { id: string; date: string; items: Array<{ title: str
 
 export const WHATS_NEW: NewsEntry[] = [
   {
+    id: '2026-12-22', date: '22 December 2026', items: [
+      { title: 'Antogo’s own metrics', text: 'Effective Power, Effective Intensity and Effective Load follow your effort the way your body does. They lead every page now, with the conventional figures beside them on each ride. Settings, Metrics chooses which lead.', help: 'numbers' },
+      { title: 'The STC test', text: 'A new test in the Library measures how long you can hold a hard effort and how quickly you recover from one. The trainer holds one set power until you can’t, twice, with 3 easy minutes between. It needs a trainer Antogo can control and a ramp test from the last three weeks.', help: 'library' },
+      { title: 'Verified FTP', text: 'Your FTP now says where it came from, in Settings and in its history. An STC test is what verifies it. Your rides can raise a verified FTP, if you agree, and never lower it.' },
+      { title: 'STC and recovery', text: 'After an STC test, Settings shows the work you can do above FTP, how much of it comes back in 3 easy minutes, and how long you can hold each power. Rides show their Peak STC use, and hard rides in the Library their STC demand.', help: 'numbers' },
+    ],
+  },
+  {
     id: '2026-12-11', date: '11 December 2026', items: [
       { title: 'Connections, on one page', text: 'Settings, Connections gathers everything Antogo can connect to, in four parts: bringing your training in (Garmin, Apple Health, Intervals.icu, files), sending it out, keeping your devices in step, and your coach. Each says what it does and how it stands, with an "i" that explains it. All of it is optional. Backup and restore stay in Settings.', help: 'connections' },
       { title: 'Sources', text: 'When the same reading reaches Antogo from more than one place, Sources says which one is used, and lets you choose for each kind of reading, or leave it on Automatic, which prefers the copy straight from the maker. A change applies from its day on; HRV from two sources never shares a chart or a baseline.', help: 'connections' },

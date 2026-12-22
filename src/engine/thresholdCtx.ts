@@ -1,5 +1,6 @@
 import type { ActivityEdit, Profile, Ride } from './types';
 import { footLthr } from './zones';
+import { STC_HISTORY, stcOf, stcOn, type Stc, type StcHistory } from './stc';
 import { ftpFor, lthrFor, type FtpScoring, type ThresholdHistory, type Used } from './thresholdHistory';
 
 /**
@@ -19,6 +20,8 @@ export interface ThresholdCtx {
   ftp?: ThresholdHistory;
   lthr?: ThresholdHistory;
   footLthr?: ThresholdHistory;
+  /** The rider's STC history (engine/stc): what a ride's Peak STC use is measured against. */
+  stc?: StcHistory;
   scoring: FtpScoring;
   edits: Map<string, ActivityEdit>;
 }
@@ -26,6 +29,15 @@ export interface ThresholdCtx {
 let ctx: ThresholdCtx | undefined;
 export function setThresholdCtx(c: ThresholdCtx | undefined): void { ctx = c; }
 export function getThresholdCtx(): ThresholdCtx | undefined { return ctx; }
+
+export { STC_HISTORY };
+/**
+ * The STC in force on a ride's day. A ride from before the first STC test has none: what the rider had then was never
+ * measured.
+ */
+export function stcForRide(r: Pick<Ride, 'date' | 'sport'>, c: ThresholdCtx | undefined = ctx): Stc | undefined {
+  return r.sport === 'ride' ? stcOf(stcOn(c?.stc, r.date), c?.stc) : undefined;
+}
 
 type P = Pick<Profile, 'ftp' | 'lthr'> & Partial<Profile>;
 type R = Pick<Ride, 'id' | 'date' | 'sport'> & Partial<Pick<Ride, 'ftpDevice' | 'ftpAtRide'>>;

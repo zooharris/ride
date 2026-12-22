@@ -228,7 +228,7 @@ export interface Workout {
   /** Ridden only in the ride player on a trainer: never sent to the Garmin (a Garmin workout is a fixed list of steps; it can't run until you fail). */
   trainerOnly?: boolean;
   /** A fitness test whose recording the app turns into results (FTP, VO2max, threshold heart rate). */
-  test?: 'ramp' | '20min';
+  test?: 'ramp' | '20min' | 'stc';
   /**
    * A Library strength session's quality, focus and equipment (30 Oct 2026). `dose` is set on the copy
    * a plan or the rider puts on the calendar; the Library's own session carries none and is shown at
@@ -491,8 +491,11 @@ export interface Ride {
   rpe?: number;
   /** Carbohydrate used, grams, as Intervals.icu estimates it. */
   carbsUsedG?: number;
-  /** The deepest the reserve above FTP (W') was drawn down, kJ. */
-  reserveUsedKj?: number;
+  /** Peak STC use (Build 1, Stage 3): the deepest the rider's STC was drawn down, as a share of it; and the most work above FTP in one unbroken effort, joules. For a rider with an STC test. */
+  peakStc?: number;
+  stcEffortJ?: number;
+  /** The STC those were worked out with (engine/stc, stcSig). */
+  stcSig?: string;
   /** Weather on the ride, from Intervals.icu: air temperature, how it felt, wind speed (m/s), share of the ride into a headwind (%). */
   weatherTempC?: number;
   feelsLikeC?: number;

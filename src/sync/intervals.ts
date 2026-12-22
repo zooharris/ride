@@ -288,7 +288,7 @@ export function rideExtras(a: IcuActivity): Partial<Ride> {
     calories: pos(a.calories), workKj: pos(a.icu_joules, 1 / 1000), workAboveFtpKj: pos(a.icu_joules_above_ftp, 1 / 1000),
     variabilityIndex: pos(a.icu_variability_index), maxSpeedMs: pos(a.max_speed), coastingSeconds: pos(a.coasting_time),
     elevationLossM: pos(a.total_elevation_loss), rpe: pos(a.icu_rpe), carbsUsedG: pos(a.carbs_used),
-    reserveUsedKj: pos(a.icu_max_wbal_depletion, 1 / 1000), weatherTempC: anyNum(a.average_weather_temp), feelsLikeC: anyNum(a.average_feels_like),
+    weatherTempC: anyNum(a.average_weather_temp), feelsLikeC: anyNum(a.average_feels_like),
     windMs: pos(a.average_wind_speed), headwindPct: anyNum(a.headwind_percent), device: a.device_name?.trim() || undefined,
   };
   for (const k of Object.keys(out) as Array<keyof Ride>) if (out[k] === undefined) delete out[k];

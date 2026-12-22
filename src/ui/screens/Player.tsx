@@ -42,6 +42,9 @@ import { toast } from '../Toast';
 import { miles } from '../../engine/units';
 import { sameSessionName } from '../../engine/units';
 import { isUnknown } from '../../engine/known';
+import { gateWords, StcSteps, UNTIL } from '../StcTest';
+import { usePracticeSetup, useStcGate } from '../stcService';
+import { easyWatts, effortWatts } from '../../player/stcTest';
 
 /** The connected sensors, redrawn as readings arrive and once a second so a sensor that falls silent shows it. */
 export function useSensors(): { sensors: SensorState[]; now: number } {
@@ -94,7 +97,8 @@ export function Player({ data, parts }: { data: AppData; parts: string[] }) {
   }, [how, id]);
 
   if (ride) {
-    if (ride.engine.phase !== 'finished') return <Riding ride={ride} profile={profile} />;
+    // The STC test is ridden and drawn against the FTP its ramp test gave.
+    if (ride.engine.phase !== 'finished') return <Riding ride={ride} profile={ride.setup.stc ? ride.setup.profile : profile} />;
     return <RideDone rec={ride.rec} workout={ride.setup.workout} planned={ride.setup.planned} timeline={ride.timeline} profile={profile} />;
   }
   if (how === 'recovered') {
@@ -102,7 +106,7 @@ export function Player({ data, parts }: { data: AppData; parts: string[] }) {
     if (!recovered) return <Frame><div class="pl-empty"><Empty title="That ride isn't here" action={<button class="btn" onClick={back}>Back</button>}>It has already been saved or discarded.</Empty></div></Frame>;
     const w = recovered.workoutId ? findWorkout(data.mine, recovered.workoutId) : undefined;
     const p = recovered.plannedId ? data.planned.find((x) => x.id === recovered.plannedId) : undefined;
-    return <RideDone rec={recovered} workout={w} planned={p} timeline={w ? buildTimeline(w, profile, { rampStep: recovered.rampStep, rampEndAt: recovered.rampEndAt }) : []} profile={profile} recovered />;
+    return <RideDone rec={recovered} workout={w} planned={p} timeline={w ? buildTimeline(w, profile, { rampStep: recovered.rampStep, rampEndAt: recovered.rampEndAt, stc: recovered.stc, openEnds: recovered.openEnds }) : []} profile={profile} recovered />;
   }
   const bt = bluetoothAvailable();
   if (!bt && !sim) return <Frame><NoBluetooth /></Frame>;
@@ -177,6 +181,7 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
       const l = withLessons(given, from);
       if (!alive) return;
       setPrepared({ workout: l.workout, by: 'written', used: l.used, from });
+      if (given.test === 'stc') return;
       if (!(await getSetting<boolean>(PREF.aiCues, DEFAULT_PREFS.aiCues))) return;
       const cfg = await coachConfig();
       if (!cfg || !alive) return;
@@ -213,6 +218,12 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
   // no target is built on a stand-in.
   const ftpKnown = !isUnknown(profile, 'ftp'), lthrKnown = !isUnknown(profile, 'lthr');
   const rampFtp = ftpKnown ? profile.ftp : 0;
+  // The STC test (Build 1, Stage 3): set from the rider's last ramp test; on the simulated trainer, a practice run.
+  const isStc = workout.test === 'stc';
+  const gate = useStcGate(isStc), practice = usePracticeSetup(isStc && sim, profile);
+  const trainer = sensors.find((x) => x.kind === 'trainer' && x.status === 'connected');
+  const asPractice = trainer ? !!trainer.simulated : sim && !gate?.ok;
+  const stc = !isStc ? undefined : asPractice ? practice : gate?.ok ? gate.setup : undefined;
   const shown: Workout = ramp ? { ...workout, blocks: rampBlocks(rampFtp, rampStep, rampExpectedSteps(rampFtp, rampStep)) } : workout;
   const shownProfile: Profile = ramp ? { ...profile, ftp: rampRef(rampFtp), unsure: undefined } : profile;
   const s = workoutStats(shown.blocks);
@@ -232,12 +243,15 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
   const unknownNumber: 'ftp' | 'lthr' | undefined = ramp || byBreath ? undefined : power ? (ftpKnown ? undefined : 'ftp') : (lthrKnown ? undefined : 'lthr');
   const isTest = !!workout.test || workout.family === 'test';
   const numberBlocked = !!unknownNumber && !isTest;
-  const startable = !numberBlocked && (byBreath ? (choice.mode === 'breath-self' || choice.mode === 'breath-trainer') : basis === 'power' ? (choice.mode === 'erg' || choice.mode === 'power-self') : (choice.mode === 'hr-self' || choice.mode === 'hr-trainer'));
-  const trainerRuns = !unknownNumber && (choice.mode === 'erg' || choice.mode === 'hr-trainer' || choice.mode === 'breath-trainer');
+  const startable = isStc ? !!stc && choice.mode === 'erg' && !!trainer?.controllable : !numberBlocked && (byBreath ? (choice.mode === 'breath-self' || choice.mode === 'breath-trainer') : basis === 'power' ? (choice.mode === 'erg' || choice.mode === 'power-self') : (choice.mode === 'hr-self' || choice.mode === 'hr-trainer'));
+  const trainerRuns = (isStc || !unknownNumber) && (choice.mode === 'erg' || choice.mode === 'hr-trainer' || choice.mode === 'breath-trainer');
   const [open, setOpen] = useState<Slot | null>(null);
   // When the ride can't start, the place where Start would be says why, and opens the box that fixes it.
   const other = unknownNumber === 'ftp' ? (lthrKnown && allowsHr ? 'hr' : undefined) : (ftpKnown ? 'power' : undefined);
   const blocked: { head: string; text: string; action?: [string, () => void] } | undefined = startable ? undefined
+    : isStc ? (gate && !gate.ok && !asPractice ? (() => { const w = gateWords(gate); return { head: w.head, text: w.text, action: w.ramp ? ['Ramp Test', () => { location.hash = '#/workout/lib-ramp'; }] : undefined }; })()
+      : trainer ? { head: 'This test needs a trainer Antogo can control', text: 'The trainer has to hold one set power until you can’t. The one connected can’t be controlled from here.', action: ['Choose another trainer', () => setOpen('trainer')] }
+      : { head: 'Connect your trainer to start', text: 'This test needs a trainer Antogo can control: it holds one set power until you can’t.', action: ['Choose your trainer', () => setOpen('trainer')] })
     : numberBlocked ? { head: unknownNumber === 'ftp' ? 'Your FTP is not known yet' : 'Your threshold heart rate is not known yet',
       text: `This ride's ${unknownNumber === 'ftp' ? 'watts are' : 'heart rates are'} shares of it, so there is nothing to hold you to. The test in your plan finds it${other ? `; or ride this by ${other === 'hr' ? 'heart rate' : 'power'}` : ''}.`,
       action: other ? [other === 'hr' ? 'Ride by heart rate' : 'Ride by power', () => pick(other)] : undefined }
@@ -247,8 +261,8 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
     : basis === 'hr' && sources.watts ? { head: 'Connect a heart-rate monitor', text: 'This ride is by heart rate: connect a heart-rate sensor, or your watch broadcasting heart rate.', action: ['Choose heart rate', () => setOpen('bpm')] }
     : { head: 'Connect your trainer to start', text: basis === 'hr' ? 'Or a heart-rate monitor: this ride is by heart rate.' : 'Or a power meter: this ride is by power.', action: ['Choose your trainer', () => setOpen('trainer')] };
   const start = () => { started.current = true; if (prepared.used) void setSetting(LESSON_NEXT, (prepared.from + prepared.used) % LESSONS.length); startRide({
-    workout, planned, basis: byBreath ? 'power' : basis, byBreath: byBreath || undefined, profile: ramp && !ftpKnown ? { ...profile, ftp: 0, unsure: undefined } : profile, scale, level, rampStep: ramp ? rampStep : undefined, cuesBy: prepared.by,
-    mode: trainerRuns ? mode : 'self',
+    workout, planned, basis: byBreath ? 'power' : basis, byBreath: byBreath || undefined, profile: ramp && !ftpKnown ? { ...profile, ftp: 0, unsure: undefined } : profile, scale, level, rampStep: ramp ? rampStep : undefined, stc, cuesBy: prepared.by,
+    mode: isStc ? 'erg' : trainerRuns ? mode : 'self',
     sound: prefs.sound, autoPause: prefs.autoPause, guard: prefs.guard, smoothing: prefs.smoothing,
   }); };
 
@@ -262,11 +276,12 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
     const ladder = ridePowerZones(shownProfile);
     const first = all[0];
     const saved = planned ? 'saved to this session when you finish' : 'saved when you finish';
-    const startNote = first && !ramp ? `Starts with ${clock(first.seconds)} of ${(first.label ?? 'the first step').toLowerCase()} · ${saved}` : `${saved[0].toUpperCase()}${saved.slice(1)}`;
+    const startNote = first && !ramp && !isStc ? `Starts with ${clock(first.seconds)} of ${(first.label ?? 'the first step').toLowerCase()} · ${saved}` : `${saved[0].toUpperCase()}${saved.slice(1)}`;
     const outline = shown.blocks.map((b) => b.kind === 'step'
       ? { name: b.label ?? `Zone ${powerZone(b.intensity, ladder)}`, time: clock(b.seconds), z: powerZone(b.intensity, ladder) }
       : { name: `${b.label ?? 'Set'}${b.times > 1 ? ` × ${b.times}` : ''}`, time: `${clock(b.steps.reduce((a, st) => a + st.seconds, 0))}${b.times > 1 ? ' each' : ''}`, z: powerZone(Math.max(...b.steps.map((st) => st.intensity)), ladder) });
     const says = !startable ? (choice.needsPower ? '' : 'Choices for the trainer appear here once what the ride needs is connected.')
+      : isStc ? 'The trainer holds one set power. You ride each effort until you can’t.'
       : !trainerRuns ? (choice.mode === 'breath-self' ? 'You ride to each breathing zone with your gears.' : choice.mode === 'hr-self' ? 'You ride to each heart-rate zone with your gears.' : choice.says.replace(/^Ready\.\s*/, ''))
       : byBreath ? (mode === 'erg' ? 'The trainer adjusts its resistance to keep your breathing in each zone.' : 'You ride to each breathing zone with your gears.')
       : !power ? (mode === 'erg' ? 'The trainer adjusts its resistance to keep your heart rate in each zone.' : 'You ride to each heart-rate zone with your gears.')
@@ -276,7 +291,7 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
       : startable && !trainerRuns && (choice.mode === 'breath-self' || choice.mode === 'hr-self') ? 'After 20 seconds outside the zone the screen says Reduce intensity or Increase intensity.' : '';
     const beeps = <button class={`pl-switch${prefs.sound ? ' on' : ''}`} role="switch" aria-checked={prefs.sound} aria-label="Beeps before each step" onClick={() => setSound(!prefs.sound)}><i /></button>;
     // An upright iPad has room for every step, named with its length and target (26 Nov 2026).
-    const padSteps = pad && !ramp ? buildTimeline(shown, shownProfile).map((st) => {
+    const padSteps = pad && !ramp && !isStc ? buildTimeline(shown, shownProfile).map((st) => {
       const bb = byBreath ? breathBand(st, shownProfile, scale) : undefined;
       return { index: st.index, name: st.name, seconds: st.seconds, target: bb?.text ?? targetBand(st, basis, shownProfile, scale).text, colour: ZONE_VAR[st.zone - 1] };
     }) : [];
@@ -291,6 +306,7 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
             </div>
             <section class="pl-card pp-profile">
               {pad && workout.purpose && <p class="pp-purpose"><b>What this ride is for.</b> {workout.purpose}</p>}
+              {isStc ? <><StcFigures setup={stc} /><div class="pp-stc"><StcSteps setup={stc} profile={profile} compact /></div></> : <>
               <div class="pl-figures">
                 <div><div class="caption">Duration</div><div class="pl-fig num">{ramp && <small>about </small>}{clock(s.seconds)}</div></div>
                 <div><div class="caption">Load</div><div class="pl-fig num">{ramp && <small>about </small>}{s.tss}</div></div>
@@ -306,7 +322,8 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
                 {outline.slice(0, outline.length > 3 ? 2 : 3).map((o, i) => <div key={i}><i style={`background:${ZONE_VAR[o.z - 1]}`} /><b>{o.name}</b><span class="num">{o.time}</span></div>)}
                 {outline.length > 3 && <div class="faint">and {outline.length - 2} more</div>}
               </div>
-              {pad && !ramp && (
+              </>}
+              {pad && !ramp && !isStc && (
                 <div class="pp-padsteps">
                   <div class="caption">The {padSteps.length} steps</div>
                   <div class="pp-padlist" style={`--rows:${Math.ceil(padSteps.length / 2)}`}>
@@ -314,10 +331,10 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
                   </div>
                 </div>
               )}
-              <div class="pp-stepsline">
+              {!isStc && <div class="pp-stepsline">
                 <span>{ramp ? `Step size ${rampStep} W · press the chart for more` : `${all.length} steps · press the chart to see them`}</span>
                 <button class="pp-link" onClick={() => setSheet(true)}>{ramp ? 'The test ›' : <><span class="pp-all">All {all.length} steps</span><span class="pp-few">Steps</span> ›</>}</button>
-              </div>
+              </div>}
             </section>
           </div>
           <div class="pp-devices">
@@ -336,7 +353,7 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
                     </div>
                   ) : <b class="pp-only">Power only</b>}
                 </div>
-                {trainerRuns && (
+                {trainerRuns && !isStc && (
                   <div class="pp-row">
                     <span>Trainer</span>
                     <TrainerSeg modes={['erg', 'resistance', 'free']} value={mode} onPick={setMode} by={power ? 'power' : byBreath ? 'breath' : 'hr'} />
@@ -398,6 +415,7 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
               </div>
             ) : <span class="faint small">Power only</span>}
           </div>
+          {isStc ? <><StcFigures setup={stc} /><StcSteps setup={stc} profile={profile} /></> : <>
           <div class="pl-figures">
             <div><div class="caption">{ramp ? 'Expected duration' : 'Duration'}</div><div class="pl-fig num">{ramp && <small>about </small>}{clock(s.seconds)}</div></div>
             <div><div class="caption">{ramp ? 'Expected load' : 'Load'}</div><div class="pl-fig num">{ramp && <small>about </small>}{s.tss}</div></div>
@@ -412,6 +430,7 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
           {unknownNumber && isTest && <p class="faint small" style="margin:-4px 0 8px">Your {unknownNumber === 'ftp' ? 'FTP' : 'threshold heart rate'} is not known yet: this test finds it. Ride the warm-up easy and the test effort as hard as you can hold evenly; the trainer doesn't hold a target.</p>}
           {ramp && <RampCard step={rampStep} onStep={pickRampStep} ftp={rampFtp} ergOff={!trainerRuns || mode !== 'erg'} startable={startable} />}
           <StepList workout={shown} profile={shownProfile} basis={basis} byBreath={byBreath} />
+          </>}
         </section>
 
         <aside class={`pl-side${choice.needsPower ? ' needs' : ''}`}>
@@ -435,10 +454,10 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
                 {!power && !byBreath && (mode === 'erg'
                   ? <p class="pl-runs">The trainer adjusts its resistance, a few watts at a time, to keep your heart rate in each zone. Steps under three minutes are held at steady watts.</p>
                   : <p class="pl-runs">You ride to each heart-rate zone with your gears. After 20 seconds outside the zone the screen says <b>Reduce intensity</b> or <b>Increase intensity</b>.</p>)}
-                <div class="pl-runs-row">
+                {isStc ? <p class="pl-runs">The trainer holds one set power. You ride each effort until you can’t, and press <b>Stop the test</b>.</p> : <div class="pl-runs-row">
                   <span>Trainer</span>
                   <TrainerSeg modes={['erg', 'resistance', 'free']} value={mode} onPick={setMode} by={power ? 'power' : byBreath ? 'breath' : 'hr'} />
-                </div>
+                </div>}
                 {mode === 'resistance' ? (
                   <div class="pl-runs-row"><span>Resistance level</span><StepperSmall value={`${level}`} onDown={() => setLevel(Math.max(0, level - 1))} onUp={() => setLevel(Math.min(10, level + 1))} label="resistance level" /></div>
                 ) : mode === 'erg' && power && !workout.test ? (
@@ -480,6 +499,17 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
         </aside>
       </main>
     </>
+  );
+}
+
+/** The STC test's own three figures: no length, because no one knows it. */
+function StcFigures({ setup }: { setup?: import('../../player/stcTest').StcSetup }) {
+  return (
+    <div class="pl-figures">
+      <div><div class="caption">Each effort</div><div class="pl-fig num">{setup ? effortWatts(setup) : '–'}<small> W, {UNTIL}</small></div></div>
+      <div><div class="caption">Easy riding between</div><div class="pl-fig num">3:00<small>{setup ? ` at ${easyWatts(setup)} W` : ''}</small></div></div>
+      <div><div class="caption">{setup?.practice ? 'Practice' : 'Ramp-test FTP'}</div><div class="pl-fig num">{setup?.rampFtp ?? '–'}<small> W</small></div></div>
+    </div>
   );
 }
 

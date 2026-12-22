@@ -41,7 +41,7 @@ import { ZONE_VAR } from '../Profile';
 import { ZONE_KEY } from '../glossary';
 import { LIBRARY } from '../../library/workouts';
 import { EXERCISES } from '../../library/strength';
-import { resultFromStreams, testResultKey, type TestResult } from '../../player/tests';
+import { resultFromStreams, stcResultKey, testResultKey, type TestResult } from '../../player/tests';
 import { go } from '../router';
 import { ProgressCoach, CardCoachLine, useProgressCoach, type ProgressCoachState } from '../ProgressCoach';
 import { Measures } from '../../engine/measures';
@@ -1363,7 +1363,7 @@ function MorningAfterCard({ data, from, to, readout, coach }: { data: AppData; f
   );
 }
 
-export interface TestEntry { key: string; date: string; kind: 'ramp' | '20min'; result?: TestResult; rideId?: string }
+export interface TestEntry { key: string; date: string; kind: 'ramp' | '20min' | 'stc'; result?: TestResult; rideId?: string }
 
 /**
  * Every fitness test: rides matched to a test on the calendar or named like one,
@@ -1379,6 +1379,7 @@ export function useTests(data: AppData): TestEntry[] {
       const recs = await db.recordings.filter((r) => !!r.test && r.status !== 'discarded').toArray();
       const byRide = new Map(recs.filter((r) => r.activityId).map((r) => [r.activityId!, r]));
       const kept = new Map((await db.settings.where('key').startsWith(testResultKey('')).toArray()).map((s) => [s.key.slice(testResultKey('').length), s.value as TestResult]));
+      for (const s of await db.settings.where('key').startsWith(stcResultKey('')).toArray()) kept.set(s.key.slice(stcResultKey('').length), s.value as TestResult);
       const kindOf = (r: Ride): TestEntry['kind'] | undefined => {
         const p = data.planned.find((x) => x.activityId === r.id);
         const w = p ? findWorkout(data.mine, p.workoutId) : undefined;
@@ -1389,7 +1390,7 @@ export function useTests(data: AppData): TestEntry[] {
         const kind = kindOf(r);
         if (!kind) continue;
         let result = kept.get(r.id) ?? byRide.get(r.id)?.test;
-        if (!result) { const st = await cachedRecording(r.id); if (st) result = resultFromStreams(kind, st.watts, st.heartrate, data.profile?.weightKg, st.time); }
+        if (!result && kind !== 'stc') { const st = await cachedRecording(r.id); if (st) result = resultFromStreams(kind, st.watts, st.heartrate, data.profile?.weightKg, st.time); }
         list.push({ key: r.id, date: r.date, kind, result, rideId: r.id });
       }
       for (const rec of recs) if (!rec.activityId || !data.rides.some((x) => x.id === rec.activityId)) list.push({ key: rec.id, date: rec.date, kind: rec.test!.kind, result: rec.test });
@@ -1409,7 +1410,7 @@ export function useTests(data: AppData): TestEntry[] {
  */
 function TestsCard({ data, tests, from, to, plan, series, readout, coach }: { data: AppData; tests: TestEntry[]; from: string; to: string; plan: ActivePlan | null; series: Fitness[]; readout: string; coach: ProgressCoachState }) {
   const profile = data.profile!;
-  const label = (k: TestEntry['kind']) => (k === 'ramp' ? 'Ramp test' : '20-minute test');
+  const label = (k: TestEntry['kind']) => (k === 'ramp' ? 'Ramp test' : k === 'stc' ? 'STC test' : '20-minute test');
   const vo2 = (r?: TestResult) => (r?.vo2maxMlKgMin != null ? `${r.vo2maxMlKgMin}` : r?.vo2maxLmin != null ? `${r.vo2maxLmin} L/min` : '—');
   const g = plan && plan.goalDate >= to ? plan.goal : undefined;
   const title = g && g.kind !== 'general' ? 'Tests and goal' : 'Tests';
@@ -1476,7 +1477,8 @@ function TestsCard({ data, tests, from, to, plan, series, readout, coach }: { da
           const chose = x.result?.ftpAction === 'updated' ? 'you updated your FTP' : x.result?.ftpAction === 'kept' ? 'you kept your FTP' : '';
           const b1 = x.result?.breath?.vt1, b2 = x.result?.breath?.vt2;
           const breath = b1 || b2 ? `${b1 && b2 ? `breathing thresholds ${b1.watts} W and ${b2.watts} W` : b1 ? `first breathing threshold ${b1.watts} W` : `second breathing threshold ${b2!.watts} W`}${x.result!.breath!.estimated ? ' (from imperfect data)' : ''}` : '';
-          const numbers = [x.result?.ftpEstimate != null ? <>FTP estimate <b>{x.result.ftpEstimate} W</b></> : null, x.kind === 'ramp' && vo2(x.result) !== '\u2014' ? <>VO2max estimate <b>{vo2(x.result)}</b>{x.result?.vo2maxMlKgMin != null ? ' ml/kg/min' : ''}</> : null].filter(Boolean);
+          const s = x.result?.stc;
+          const numbers = s?.ftp ? [<>Verified FTP <b>{s.ftp} W</b></>, <>STC <b>{Math.round(s.stc! / 1000)} kJ</b></>, s.back != null ? <><b>{Math.round(s.back * 100)}%</b> back after 3 minutes</> : null].filter(Boolean) : [x.result?.ftpEstimate != null ? <>FTP estimate <b>{x.result.ftpEstimate} W</b></> : null, x.kind === 'ramp' && vo2(x.result) !== '\u2014' ? <>VO2max estimate <b>{vo2(x.result)}</b>{x.result?.vo2maxMlKgMin != null ? ' ml/kg/min' : ''}</> : null].filter(Boolean);
           return (
             <li key={x.key}>
               {(() => {

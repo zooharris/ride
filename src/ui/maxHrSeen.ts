@@ -37,13 +37,13 @@ export function useMaxHrSeen(): MaxHrSeen | undefined | null {
  * Part A3: the FTP recent riding shows, only when the critical-power fit through the rider's best 2 to 30
  * minutes of the last eight weeks passes its own check (never the single-effort floor), with enough rides.
  */
-export async function ridingFitFtp(exceptId?: string): Promise<number | undefined> {
+export async function ridingFitFtp(exceptId?: string, exceptDays: string[] = []): Promise<number | undefined> {
   const { fitCp, FIT_SECONDS } = await import('../engine/cpFit');
   const { CURVE_SECONDS } = await import('../engine/progress');
   const { EVIDENCE_WEEKS, THIN_RIDES } = await import('../engine/thresholdEvidence');
   const from = addDays(today(), -EVIDENCE_WEEKS * 7);
   // The test's own ride is not a witness to itself.
-  const curves = (await db.powerCurves.where('date').aboveOrEqual(from).toArray()).filter((c) => c.id !== exceptId);
+  const curves = (await db.powerCurves.where('date').aboveOrEqual(from).toArray()).filter((c) => c.id !== exceptId && !exceptDays.includes(c.date));
   if (curves.length < THIN_RIDES) return undefined;
   const efforts = FIT_SECONDS.map((seconds) => { const i = CURVE_SECONDS.indexOf(seconds); return { seconds, watts: Math.max(0, ...curves.map((c) => c.w[i] ?? 0)) }; });
   const fit = fitCp(efforts);

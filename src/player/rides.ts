@@ -6,7 +6,8 @@
  * rule for second copies makes the two one activity.
  */
 import { thisDevice } from '../shell';
-import { testLines, testResultKey } from './tests';
+import { rampPowerKey, resultKeyFor, testLines, type TestResult } from './tests';
+import { rampStretches } from './stcTest';
 import { db, setSetting } from '../data/db';
 import { credentials, plannedSeconds, syncAll, TRIVIAL_SECONDS } from '../sync/syncService';
 import { uploadActivityFile, updateActivityEffort } from '../sync/intervals';
@@ -96,6 +97,12 @@ export async function longEnough(r: Recording): Promise<boolean> {
 /** Where a ride under five minutes is found: it is kept, counts 0, and is not listed. */
 export const UNDER_FIVE = 'It ran under five minutes, so it counts 0 and is not listed: in Activities, tick "Show the recordings that are not training" to see it.';
 
+/** A test's result kept with its activity, so it outlasts the recording and reaches the rider's other devices; and a ramp's power, which an STC test is worked out with. */
+async function keepTest(activityId: string, r: Recording, test: TestResult): Promise<void> {
+  await setSetting(resultKeyFor(test, activityId), test);
+  if (test.kind === 'ramp') await setSetting(rampPowerKey(activityId), rampStretches(r.samples.filter((s) => (s.p ?? 0) < (r.rampEndAt ?? Infinity)).map((s) => s.w)));
+}
+
 /**
  * The ride put into Antogo's own record: its file is read back like any activity file, kept with the activity, and
  * the numbers are worked out by Antogo. Returns the activity.
@@ -143,7 +150,7 @@ export async function uploadRide(id: string): Promise<UploadResult> {
     }
     await patchRecording(id, { localId: local.id, error: undefined });
     await markPlayerMade(local.id, r.date, r.keepVeloiq, r.breathing ? (r.breathSensor ?? 'Breathing sensor') : undefined);
-    if (r.test) await setSetting(testResultKey(local.id), r.test);
+    if (r.test) await keepTest(local.id, r, r.test);
     if (r.breathing) await noteBreathingDate(r.date);
     entry = tooShort ? undefined : await calendarEntryFor(r, local.id);
     if (entry) {
@@ -173,7 +180,7 @@ export async function uploadRide(id: string): Promise<UploadResult> {
   }
   await patchRecording(id, { status: 'uploaded', activityId, uploadedAt: new Date().toISOString(), error: undefined });
   const test = (await getRecording(id))?.test ?? r.test;
-  if (test) await setSetting(testResultKey(activityId), test);
+  if (test) await keepTest(activityId, r, test);
   // The service's copy is pulled back; the rule for second copies makes it and the one saved here one activity,
   // which carries the session, the effort, the file and the note that the player made it. (That note is written for
   // the service's copy only afterwards: written first, it would stand in the way of the saved one's being carried over.)

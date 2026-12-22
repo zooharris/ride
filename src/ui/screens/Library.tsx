@@ -23,6 +23,8 @@ import { Star } from '../Star';
 import { playerOffered } from '../../player/platform';
 import { TrainerOnlyTag } from '../Thumbs';
 import { StrengthLibrary } from '../StrengthLibrary';
+import { BeyondTag } from '../StcDemand';
+import { UNTIL } from '../StcTest';
 import { readQuery, useUrlSync } from '../router';
 
 type Tab = 'ride' | 'strength' | 'mobility' | 'walk' | 'run';
@@ -55,7 +57,7 @@ export function Library({ data }: { data: AppData }) {
       <FilterBar kind={tab} f={f} set={setF} mineCount={tab === 'strength' ? 0 : mineCount} />
       {tab !== 'strength' && <SortLine kind={tab} f={f} set={setF} count={list.length} noun={tab === 'ride' ? ['ride', 'rides'] : ['session', 'sessions']} />}
       {/* One library (28 Nov 2026): the rider's own workouts sit among the rest, each tagged "Yours", and the My workouts filter shows only them. */}
-      {rows ? <RideRows list={list} empty={<NothingMatches f={f} />} f={f} have={mineSets} /> : <>
+      {rows ? <RideRows list={list} empty={<NothingMatches f={f} />} f={f} have={mineSets} profile={data.profile ?? undefined} /> : <>
       {tab === 'ride' ? (
         <>
           {ready.length === 0 && <NothingMatches f={f} />}
@@ -108,9 +110,9 @@ function Card({ w, basis, profile, onPick, f, have }: { w: Workout; basis: 'powe
           <span class="row" style="gap:8px">{!w.trainerOnly && <span class="faint small" style="white-space:nowrap">{w.bases.includes('hr') ? 'power or HR' : 'power only'}</span>}<Star w={w} /></span>
         </div>
         <div class="profile"><WorkoutProfile blocks={w.blocks} height={56} targets={profile ? { profile, basis } : undefined} /></div>
-        <h3>{w.name}</h3>
+        <h3>{w.name}<BeyondTag w={w} profile={profile} /></h3>
         <p class="wc-sub small">{w.subtitle ?? '\u00a0'}</p>
-        <p class="wc-stats"><span><b class={`num${hi('length')}`}>{clock(s.seconds)}</b> time</span><span><b class={`num${hi('tss')}`}>{s.tss}</b> load</span><span title={`${metricNames().intensity}: ${leadTerm('intensity').short}`}><b class={`num${hi('intensity')}`}>{s.intensityFactor.toFixed(2)}</b> intensity</span>{sortIn(f, 'ride') === 'last' && <span class="sorted-by">done {lastDoneWords((have.last ?? have.recent).get(libraryKey(w)))}</span>}{t.outdoor === 'indoor' && !w.trainerOnly ? <span>indoors only</span> : w.setting !== 'any' && <span>{w.setting === 'outdoor' ? 'outdoors' : 'indoor'}</span>}</p>
+        {w.test === 'stc' ? <p class="wc-stats"><span>two efforts, each {UNTIL}</span></p> : <p class="wc-stats"><span><b class={`num${hi('length')}`}>{clock(s.seconds)}</b> time</span><span><b class={`num${hi('tss')}`}>{s.tss}</b> load</span><span title={`${metricNames().intensity}: ${leadTerm('intensity').short}`}><b class={`num${hi('intensity')}`}>{s.intensityFactor.toFixed(2)}</b> intensity</span>{sortIn(f, 'ride') === 'last' && <span class="sorted-by">done {lastDoneWords((have.last ?? have.recent).get(libraryKey(w)))}</span>}{t.outdoor === 'indoor' && !w.trainerOnly ? <span>indoors only</span> : w.setting !== 'any' && <span>{w.setting === 'outdoor' ? 'outdoors' : 'indoor'}</span>}</p>}
       </a>
       <div class="wcard-actions">
         <div class="menu">
@@ -177,13 +179,13 @@ export function AddToDate({ w, basis, onClose }: { w: Workout; basis: 'power' | 
  * Rides on a phone (10 Nov 2026): a compact row each, in one list (your own first), in the list's own order. The
  * filters, folded behind one button, narrow it.
  */
-function RideRows({ list, empty, f, have }: { list: Workout[]; empty: preact.ComponentChildren; f: Filters; have: Mine }) {
+function RideRows({ list, empty, f, have, profile }: { list: Workout[]; empty: preact.ComponentChildren; f: Filters; have: Mine; profile?: Profile }) {
   if (!list.length) return <>{empty}</>;
-  return <div class="ride-rows">{list.map((w) => <RideRow key={w.id} w={w} f={f} have={have} />)}</div>;
+  return <div class="ride-rows">{list.map((w) => <RideRow key={w.id} w={w} f={f} have={have} profile={profile} />)}</div>;
 }
 
 /** One ride as a row: its shape, name, one line of what it is, and the star. Tapping it opens the ride. */
-function RideRow({ w, f, have }: { w: Workout; f: Filters; have: Mine }) {
+function RideRow({ w, f, have, profile }: { w: Workout; f: Filters; have: Mine; profile?: Profile }) {
   const s = workoutStats(w.blocks);
   const oneWay = w.trainerOnly ? 'trainer only' : w.bases.length > 1 ? '' : w.bases[0] === 'hr' ? 'heart rate only' : 'power only';
   // Length first and the one-way note next, so a long description is what gets cut short, never those.
@@ -191,13 +193,14 @@ function RideRow({ w, f, have }: { w: Workout; f: Filters; have: Mine }) {
   const length = mins >= 60 ? `${Math.floor(mins / 60)}:${String(mins % 60).padStart(2, '0')}` : `${mins} min`;
   // It leads with what the list is sorted by, in brighter text (10 Nov 2026); the length follows when it isn't the lead.
   const by = sortIn(f, 'ride');
-  const lead = by === 'tss' ? `${s.tss} load` : by === 'intensity' ? `${s.intensityFactor.toFixed(2)} intensity` : by === 'last' ? `done ${lastDoneWords((have.last ?? have.recent).get(libraryKey(w)))}` : length;
-  const rest = [lead === length ? '' : length, oneWay, w.subtitle ?? PURPOSE_LABEL[tagsOf(w).purpose]].filter(Boolean).join(' · ');
+  const open = w.test === 'stc';
+  const lead = open ? 'two efforts' : by === 'tss' ? `${s.tss} load` : by === 'intensity' ? `${s.intensityFactor.toFixed(2)} intensity` : by === 'last' ? `done ${lastDoneWords((have.last ?? have.recent).get(libraryKey(w)))}` : length;
+  const rest = [lead === length || open ? '' : length, oneWay, w.subtitle ?? PURPOSE_LABEL[tagsOf(w).purpose]].filter(Boolean).join(' · ');
   return (
     <div class="ride-row">
       <a href={`#/workout/${w.id}?from=library`} class="ride-row-main">
         <span class="ride-row-shape"><WorkoutProfile blocks={w.blocks} height={30} ratio={2.2} /></span>
-        <span class="ride-row-t"><b>{w.name}{w.source === 'mine' && <> <YoursTag /></>}</b><span><span class="ride-row-lead">{lead}</span>{rest ? ` · ${rest}` : ''}</span></span>
+        <span class="ride-row-t"><b>{w.name}{w.source === 'mine' && <> <YoursTag /></>}</b><span><span class="ride-row-lead">{lead}</span>{rest ? ` · ${rest}` : ''}</span><BeyondTag w={w} profile={profile} line /></span>
       </a>
       <Star w={w} />
     </div>

@@ -1,6 +1,7 @@
 import { db, getSetting, untracked } from './db';
 import type { Profile, Ride } from '../engine/types';
 import { knownFtp, knownLthr } from '../engine/known';
+import { STC_HISTORY, type StcHistory } from '../engine/stc';
 import { FOOT_LTHR_HISTORY, FTP_HISTORY, FTP_SCORING, LTHR_HISTORY, setThresholdCtx, type HistoryKey, type ThresholdCtx } from '../engine/thresholdCtx';
 import { earlierSeed, EMPTY_HISTORY, periodsOf, sameHistory, seedFtp, sorted, withEntry, type FtpScoring, type Period, type ThresholdHistory } from '../engine/thresholdHistory';
 
@@ -25,14 +26,21 @@ export async function writeHistory(key: HistoryKey, h: ThresholdHistory): Promis
   await db.settings.put({ key, value: { entries: sorted(h), ...(h.removed && Object.keys(h.removed).length ? { removed: h.removed } : {}) } });
 }
 
+/** The rider's STC history (Build 1, Stage 3): kept, merged and carried as the FTP history is. */
+export async function readStc(): Promise<StcHistory | undefined> {
+  const v = (await db.settings.get(STC_HISTORY))?.value as StcHistory | undefined;
+  return v && Array.isArray(v.entries) ? v : undefined;
+}
+export async function writeStc(h: StcHistory): Promise<void> { await db.settings.put({ key: STC_HISTORY, value: h }); }
+
 export async function ftpScoring(): Promise<FtpScoring> {
   return (await getSetting<FtpScoring | undefined>(FTP_SCORING, undefined)) === 'device' ? 'device' : 'antogo';
 }
 
 /** Read everything scoring needs from storage, and hold it for the scoring to read. */
 export async function refreshThresholds(): Promise<ThresholdCtx> {
-  const [ftp, lthr, foot, scoring, edits] = await Promise.all([readHistory(FTP_HISTORY), readHistory(LTHR_HISTORY), readHistory(FOOT_LTHR_HISTORY), ftpScoring(), db.activityEdits.toArray()]);
-  const c: ThresholdCtx = { ftp, lthr, footLthr: foot, scoring, edits: new Map(edits.map((e) => [e.id, e])) };
+  const [ftp, lthr, foot, stc, scoring, edits] = await Promise.all([readHistory(FTP_HISTORY), readHistory(LTHR_HISTORY), readHistory(FOOT_LTHR_HISTORY), readStc(), ftpScoring(), db.activityEdits.toArray()]);
+  const c: ThresholdCtx = { ftp, lthr, footLthr: foot, stc, scoring, edits: new Map(edits.map((e) => [e.id, e])) };
   setThresholdCtx(c);
   return c;
 }

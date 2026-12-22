@@ -2,6 +2,7 @@
  * A workout laid out as the player rides it: every step in order (repeats
  * unrolled), with when it starts and ends, its name and its target. Pure.
  */
+import { endOpen, stcBlocks, type OpenEnd, type StcSetup } from './stcTest';
 import type { Basis, Profile, Workout, WorkoutStep } from '../engine/types';
 import { flattenStepsWithSets, stepTargets } from '../engine/workout';
 import { breathTargetOf, breathTargetWords, hrZone, powerZone, rideHrZones, ridePowerZones } from '../engine/zones';
@@ -32,6 +33,8 @@ export interface TimelineStep {
   ramp?: number;
   /** The Ramp Test's cool-down while the ramp is still open (before the test ends): it is moved up when it does. */
   rampOpen?: boolean;
+  /** One of the STC test's two efforts: ridden until the rider can't, so its length is never shown. */
+  open?: boolean;
 }
 
 /** A step without a name of its own: inside a set, the set's name for the work and "Recovery" for the easy part; elsewhere, its zone. */
@@ -46,6 +49,9 @@ export interface TimelineOptions {
   rampStep?: number;
   /** The Ramp Test ended at this point of the workout (seconds): the ramp stops there and the cool-down follows. */
   rampEndAt?: number;
+  /** The STC test: what it is set from, and where each effort ended. */
+  stc?: StcSetup;
+  openEnds?: OpenEnd[];
 }
 
 export function buildTimeline(workout: Workout, profile: Profile, opts: TimelineOptions = {}): TimelineStep[] {
@@ -55,6 +61,12 @@ export function buildTimeline(workout: Workout, profile: Profile, opts: Timeline
     tl.forEach((s, i) => { if (i > 0 && i < tl.length - 1) s.ramp = i; });
     tl[tl.length - 1].rampOpen = true;
     if (opts.rampEndAt != null) { const at = stepAt(tl, opts.rampEndAt); if (at?.ramp) return endRamp(tl, opts.rampEndAt); }
+    return tl;
+  }
+  if (workout.test === 'stc' && opts.stc) {
+    let tl = plainTimeline({ ...workout, blocks: stcBlocks(opts.stc) }, { ...profile, ftp: opts.stc.rampFtp });
+    tl.forEach((s) => { if (/effort$/.test(s.name)) s.open = true; });
+    for (const e of opts.openEnds ?? []) { const i = tl.findIndex((s) => s.open && s.start <= e.at && e.at <= s.end); if (i >= 0) tl = endOpen(tl, i, e.at, e.to); }
     return tl;
   }
   return plainTimeline(workout, profile);

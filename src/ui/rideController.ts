@@ -13,7 +13,7 @@ import { onAnyReading, trainerWrites } from '../player/hub';
 import type { Basis, PlannedWorkout, Profile, Workout } from '../engine/types';
 import { newId } from '../engine/workout';
 import { today } from '../engine/load';
-import { getSensors, getSlots, commandTrainer, resetTrainerSession, onTrainerControl, strapRideStart, strapRideEnd, strapRideDetails, strapStalledNow, wakeStrap, WAKE_WORDS } from '../player/hub';
+import { getSensors, getSlots, commandTrainer, resetTrainerSession, onTrainerControl, strapRideStart, strapRideEnd, setSimLimit, strapRideDetails, strapStalledNow, wakeStrap, WAKE_WORDS } from '../player/hub';
 import { pickSources } from '../player/sources';
 import { cleanName } from '../player/devices';
 import { RideEngine, type TrainerMode } from '../player/engine';
@@ -27,6 +27,7 @@ import { putRecording, patchRecording } from '../player/rides';
 import { bandOf, breathShown, ewma, settle, type Settled } from '../player/smooth';
 import type { Recording } from '../player/types';
 import { hrCue, type Cue, type CueState } from '../player/hrCue';
+import { practiceLimit, type StcSetup } from '../player/stcTest';
 import { toast } from './Toast';
 
 export interface RideSetup {
@@ -46,6 +47,8 @@ export interface RideSetup {
   freeWatts?: number;
   /** The Ramp Test: watts added each minute. */
   rampStep?: number;
+  /** The STC test: the ramp test it is set from, and its wattage. */
+  stc?: StcSetup;
   /** Step 5 (11 Nov 2026): ridden by breathing. `basis` is then 'power' (the trainer's watts are what is recorded and scored). */
   byBreath?: boolean;
   /** Who wrote the ride's cues (12 Nov 2026, B6): the ride itself, or the rider's AI before it started. */
@@ -146,7 +149,11 @@ export function startRide(setup: RideSetup): void {
   const now = Date.now();
   // The Ramp Test with no FTP yet is built in watts against a reference FTP, so the trainer still gets its watts.
   if (setup.workout?.test === 'ramp' && !(setup.profile.ftp > 0)) setup = { ...setup, profile: { ...setup.profile, ftp: rampRef(setup.profile.ftp) } };
-  const timeline = setup.workout ? buildTimeline(setup.workout, setup.profile, { rampStep: setup.rampStep }) : [];
+  // The STC test is ridden against the FTP its ramp test gave, whatever the rider's setting is: its watts are shares of that.
+  if (setup.stc) setup = { ...setup, profile: { ...setup.profile, ftp: setup.stc.rampFtp, unsure: undefined } };
+  // On the simulated trainer the made-up rider gives out as a real one does. On any other ride they never do.
+  setSimLimit(setup.stc ? practiceLimit(setup.stc) : undefined);
+  const timeline = setup.workout ? buildTimeline(setup.workout, setup.profile, { rampStep: setup.rampStep, stc: setup.stc }) : [];
   const targetOf = setup.basis === 'hr'
     ? (s: TimelineStep, scale: number) => targetBand(s, 'hr', setup.profile, scale).mid
     : undefined;
@@ -157,7 +164,7 @@ export function startRide(setup: RideSetup): void {
   const rec: Recording = {
     id: newId(), status: 'recording', startedAt: localIso(now), startMs: now, date: today(),
     plannedId: setup.planned?.id, workoutId: setup.workout?.id, name: setup.workout?.name ?? 'Free ride',
-    basis: setup.basis, ftp: setup.profile.ftp, lthr: setup.profile.lthr, rampStep: setup.rampStep,
+    basis: setup.basis, ftp: setup.profile.ftp, lthr: setup.profile.lthr, rampStep: setup.rampStep, ...(setup.stc ? { stc: setup.stc } : {}),
     samples: [], laps: [], events: [], timerSeconds: 0, distanceM: 0, savedMs: now,
   };
   if (setup.byBreath) rec.byBreath = true;
@@ -607,7 +614,7 @@ function snapshot(a: ActiveRide): Recording {
   const breathing = e.samples.some((x) => x.ve != null) || undefined;
   // A ride on a simulated trainer or sensor is marked as one (11 Dec 2026): it is never saved to Apple Health.
   const simulated = a.rec.simulated || getSensors().some((s) => s.simulated && s.status === 'connected') || undefined;
-  return { ...a.rec, samples: e.samples, laps: [...e.laps], events: e.events, timerSeconds: e.timer, distanceM: Math.round(e.distanceM), rampEndAt: e.rampEndAt, breathing, breathSensor: breathing ? a.rec.breathSensor : undefined, simulated };
+  return { ...a.rec, samples: e.samples, laps: [...e.laps], events: e.events, timerSeconds: e.timer, distanceM: Math.round(e.distanceM), rampEndAt: e.rampEndAt, ...(e.openEnds.length ? { openEnds: e.openEnds } : {}), breathing, breathSensor: breathing ? a.rec.breathSensor : undefined, simulated };
 }
 
 
@@ -617,11 +624,13 @@ function save() { if (active) void putRecording(snapshot(active)); }
 
 export function pauseRide() { if (active) { active.engine.pause(Date.now()); push(); } }
 export function resumeRide() { if (active) { active.engine.resume(Date.now()); if (active.hr) active.hr = { ...active.hr, st: hrResumed(active.hr.st) }; if (active.breath) active.breath = { ...active.breath, st: breathResumed(active.breath.st) }; push(); } }
-/** The Ramp Test's Stop button: the ramp ends now and the cool-down starts. */
+/** The Stop button of a test: the ramp, or the STC test's effort, ends now and what follows it starts. */
 export function stopTest() {
   const a = active;
+  const was = a?.engine.step;
   if (!a || !a.engine.endTest(Date.now(), 'rider')) return;
-  toast({ ok: true, text: 'Test over. Cooling down.' });
+  const end = a.engine.openEnds[a.engine.openEnds.length - 1];
+  toast({ ok: true, text: was?.open && end ? a.engine.effortWords(end.to, was) : 'Test over. Cooling down.' });
   save();
   push();
 }
@@ -629,7 +638,7 @@ export function skipStep() { if (active) { active.engine.skip(Date.now()); push(
 export function lapNow() { if (active) { active.engine.lap(Date.now()); toast({ ok: true, text: 'Lap.' }); emit(); } }
 export function setRideScale(scale: number) { if (active && !active.setup.workout?.test) { active.engine.setScale(Date.now(), scale); push(); } }
 export function setRideMode(mode: TrainerMode) {
-  if (!active) return;
+  if (!active || active.setup.stc) return;
   // The rider's own choice wins over the switch made when heart rate went missing; coming back to adjusting starts the step's loop afresh.
   active.hrLost = false;
   if (mode === 'erg' && active.setup.basis === 'hr') active.hr = undefined;

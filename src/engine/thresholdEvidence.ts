@@ -45,7 +45,7 @@ export interface CurveInput {
   breathAtPower?: import('./breathOffset').BreathAtPower[];
 }
 export interface TestInput {
-  date: string; kind: 'ramp' | '20min'; ftpEstimate?: number; lthrEstimate?: number; vo2maxMlKgMin?: number; ftpAction?: 'updated' | 'kept';
+  date: string; kind: 'ramp' | '20min' | 'stc'; ftpEstimate?: number; lthrEstimate?: number; vo2maxMlKgMin?: number; ftpAction?: 'updated' | 'kept';
   /** Step 4: the breathing thresholds the test found (power, heart rate, ventilation), and its peak ventilation. */
   vt1?: { watts: number; hr?: number; ve: number; certainty: 'clear' | 'unsure' };
   vt2?: { watts: number; hr?: number; ve: number; certainty: 'clear' | 'unsure' };
@@ -142,7 +142,8 @@ export function gatherEvidence(o: {
     if (b) bests.push({ label, seconds, ...b });
   }
   const fit = fitCp(bests.filter((x) => FIT_SECONDS.includes(x.seconds)));
-  const tests = o.tests.filter((t) => t.date >= addDays(today, -12 * 7) && t.date <= today).sort((a, b) => b.date.localeCompare(a.date));
+  // An STC test counts as a test (lastTestDate, below) but is no evidence here: its figures stay on the rider's devices.
+  const tests = o.tests.filter((t) => t.kind !== 'stc' && t.date >= addDays(today, -12 * 7) && t.date <= today).sort((a, b) => b.date.localeCompare(a.date));
 
   const share = (key: 'powerZoneSeconds' | 'hrZoneSeconds') => {
     const sums: number[] = [];
@@ -223,7 +224,7 @@ export function gatherEvidence(o: {
     `Heart-rate zone tops now (zones 1-6, bpm; zone 7 to max): ${ladderTops(rideHrZones(p), p.lthr).join(', ')} (${p.hrZoneMode === 'abs' ? 'set in bpm' : 'set as shares of threshold heart rate'}).`,
     bz ? `Breathing thresholds now: first (VT1) ${p.vt1Ve ?? '?'} L/min, second (VT2) ${p.vt2Ve} L/min${p.breathSetOn ? `, set ${p.breathSetOn}` : ''}. Breathing zone tops now (zones 1-4, L/min; zone 5 open): ${bz.slice(0, 4).map((z) => z.high).join(', ')}.` : 'Breathing zones now: none set yet.',
     bests.length ? `Best power in the window: ${bests.map((b) => `${b.label} ${b.watts} W (${b.date}${b.rideName ? `, ${b.rideName}` : ''}${judgedDates.has(b.date) ? ', on the day of a planned hard session' : ''})`).join('; ')}.` : 'Best power in the window: none recorded.',
-    fit ? `The app's critical power fit through the best ${fit.points.map((x) => `${x.seconds / 60} min ${x.watts} W`).join(', ')}: sustainable level (critical power) ${fit.cp} W, reserve ${Math.round(fit.wPrime / 1000)} kJ, largest miss ${Math.round(fit.worstMiss * 100)}%; ${fit.ok ? `a good fit, FTP about ${fit.ftp} W (${Math.round(FTP_OF_CP * 100)}% of critical power)` : `not trustworthy: ${fit.problem}`}.` : 'Critical power fit: not enough hard efforts between 2 and 30 minutes to fit.',
+    fit ? `The app's critical power fit through the best ${fit.points.map((x) => `${x.seconds / 60} min ${x.watts} W`).join(', ')}: sustainable level (critical power) ${fit.cp} W, largest miss ${Math.round(fit.worstMiss * 100)}%; ${fit.ok ? `a good fit, FTP about ${fit.ftp} W (${Math.round(FTP_OF_CP * 100)}% of critical power)` : `not trustworthy: ${fit.problem}`}.` : 'Critical power fit: not enough hard efforts between 2 and 30 minutes to fit.',
     tests.length ? `Tests in the last 12 weeks: ${tests.map((t) => `${t.kind === 'ramp' ? 'ramp test' : '20-minute test'} ${t.date}: FTP estimate ${t.ftpEstimate ?? '?'} W${t.lthrEstimate ? `, threshold heart rate ${t.lthrEstimate} bpm` : ''}${t.vo2maxMlKgMin ? `, VO2max ${t.vo2maxMlKgMin} ml/kg/min` : ''}${t.vt1 || t.vt2 ? `; breathing thresholds: ${[vtWords('first (VT1)', t.vt1), vtWords('second (VT2)', t.vt2)].filter(Boolean).join('; ')}` : ''}${t.peakVe ? `; peak breathing ${t.peakVe} L/min` : ''}${t.breathMissing ? `; breathing: ${t.breathMissing}` : ''}${t.judgeLines?.length ? `; how the ramp went: ${t.judgeLines.join(' ')}` : ''}${t.ftpBasis ? `; FTP from ${t.ftpBasis}` : ''}${t.ftpAction ? ` (rider ${t.ftpAction} their FTP)` : ''}`).join(' | ')}.` : 'Tests in the last 12 weeks: none.',
     (() => { const s = share('powerZoneSeconds'); return s ? `Riding time by power zone (1-7): ${s.map(pct).join(', ')}.` : ''; })(),
     (() => { const s = share('hrZoneSeconds'); return s ? `Riding time by heart-rate zone (1-7): ${s.map(pct).join(', ')}.` : ''; })(),

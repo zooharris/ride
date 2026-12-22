@@ -84,7 +84,7 @@ describe('the evidence', () => {
   it('writes every section as labeled lines for the coach', () => {
     const e = gatherEvidence({ ...base, curves: [curveFor('r1', '2026-10-12', 245, 18000)], tests: [{ date: '2026-10-26', kind: 'ramp', ftpEstimate: 233, vo2maxMlKgMin: 49.7, ftpAction: 'kept' }], readinessBand: 'Ready' });
     const all = e.lines.join('\n');
-    for (const bit of ['FTP setting now: 225 W', 'Power zone tops now', 'Heart-rate zone tops now', 'Best power in the window', 'critical power fit', 'reserve 18 kJ', 'ramp test 2026-10-26', 'Readiness today: Ready', "The app's own FTP estimate"]) expect(all).toContain(bit);
+    for (const bit of ['FTP setting now: 225 W', 'Power zone tops now', 'Heart-rate zone tops now', 'Best power in the window', 'critical power fit', 'ramp test 2026-10-26', 'Readiness today: Ready', "The app's own FTP estimate"]) expect(all).toContain(bit);
   });
   it('a weighted median still counts each value its weight', () => {
     expect(weightedMedian([{ value: 200, weight: 1 }, { value: 240, weight: 2 }])).toBe(240);

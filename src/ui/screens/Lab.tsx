@@ -10,7 +10,7 @@ import { readQuery, replaceQuery } from '../router';
 import { useLab, useOpensOn, usePins, type LabData } from '../lab/useLab';
 import { PeriodPicker } from '../lab/PeriodPicker';
 import { EmptyFrame, Spark } from '../lab/Spark';
-import { LAB_CHARTS, chartById, type LabChart } from '../lab/charts';
+import { chartsShown, chartById, type LabChart } from '../lab/charts';
 
 const short = (d: string) => fmtDate(d, { month: 'short', day: 'numeric' });
 const dated = (d: string, t: string) => (d.slice(0, 4) === t.slice(0, 4) ? short(d) : fmtDate(d, { month: 'short', day: 'numeric', year: 'numeric' }));
@@ -59,7 +59,7 @@ function Front({ L, pins, open }: { L: LabData; pins: Pins; open: (m: string) =>
   const [opens, setOpens] = useOpensOn();
   const M = L.measures;
   const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const foundCharts = words.length ? LAB_CHARTS.filter((c) => words.every((w) => `${c.name} ${c.about} ${c.words ?? ''}`.toLowerCase().includes(w))) : [];
+  const foundCharts = words.length ? chartsShown().filter((c) => words.every((w) => `${c.name} ${c.about} ${c.words ?? ''}`.toLowerCase().includes(w))) : [];
   const foundMeasures = useMemo(() => searchMeasures(M, q), [M, q]);
   const pinned = pins.pins.map((k) => (k.startsWith('c:') ? { chart: chartById(k.slice(2)) } : { measure: M.def(k.slice(2)) })).filter((p) => p.chart || p.measure);
   const withData = M.defs.filter((d) => readings(M, d.id) > 0).length;
@@ -96,10 +96,10 @@ function Front({ L, pins, open }: { L: LabData; pins: Pins; open: (m: string) =>
               {pinned.some((p) => p.measure) && <div class="lb-rows">{pinned.map((p) => p.measure && <MeasureRow key={p.measure.id} L={L} def={p.measure} pins={pins} open={open} showFamily />)}</div>}
             </section>
           )}
-          {!!LAB_CHARTS.length && (
+          {!!chartsShown().length && (
             <section>
               <h2 class="lb-h">Charts <em>each one built for its subject, drawn here from your own data</em></h2>
-              <div class="lb-tiles">{LAB_CHARTS.map((c) => <ChartTile key={c.id} L={L} chart={c} pins={pins} />)}</div>
+              <div class="lb-tiles">{chartsShown().map((c) => <ChartTile key={c.id} L={L} chart={c} pins={pins} />)}</div>
             </section>
           )}
           <section>

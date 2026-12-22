@@ -9,6 +9,8 @@ import { changeHistoryEntry, removeHistoryEntry, setFtpScoring, setHistoryEntry,
 import { watchChangeOver, type ChangeOverState } from '../sync/ownService';
 import { APP_SHORT_NAME } from '../appName';
 import { fmtDate } from './derived';
+import { ftpStatus } from '../engine/thresholdStatus';
+import { StatusTag } from './StcThresholds';
 import { notify } from './store';
 import { toast } from './Toast';
 import { ask } from './ask';
@@ -106,7 +108,7 @@ export function ThresholdHistoryPanel({ kind, stamp, onChanged, open }: { kind: 
       <div class="th-list stack" style="gap:4px">
         {list.map((e) => editing === e.from ? <div key={e.from}>{row(e.from)}</div> : (
           <div class="th-row row wrap small" key={e.from} style="gap:4px 10px;align-items:center;justify-content:space-between">
-            <span><b class="num">{e.value} {K.unit}</b> from {day(e.from)}{first && e.from === first.from && kind !== 'ftp' ? ' (and for anything older)' : ''} <span class="faint">· {sourceWords(e, APP_SHORT_NAME)}</span></span>
+            <span><b class="num">{e.value} {K.unit}</b> from {day(e.from)}{first && e.from === first.from && kind !== 'ftp' ? ' (and for anything older)' : ''} {kind === 'ftp' ? <StatusTag s={ftpStatus(e, (d) => fmtDate(d, { month: 'short', day: 'numeric' }))} /> : <span class="faint">· {sourceWords(e, APP_SHORT_NAME)}</span>}</span>
             <span class="row" style="gap:6px">
               <button class="btn quiet sm" disabled={busy} aria-label={`Change the entry from ${day(e.from)}`} onClick={() => { setDraft({ from: e.from, value: String(e.value) }); setEditing(e.from); }}>Change</button>
               <button class="btn quiet sm" disabled={busy} aria-label={`Remove the entry from ${day(e.from)}`} onClick={() => remove(e)}>Remove</button>

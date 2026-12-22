@@ -489,7 +489,8 @@ function bestQuality(rides: Workout[], s: Slot, target: Ability, rem: Minutes, c
 
 function testRide(rides: Workout[], s: Slot, ctx: ShopContext): Workout | null {
   const basis = ctx.testBasis ?? ctx.basis;
-  const tests = rides.filter((w) => w.family === 'test' && w.bases.includes(basis) && contribution(w).minutes <= s.minutes + 2);
+  // An STC test needs a recent ramp test first, so a plan never opens with one: the rider adds it.
+  const tests = rides.filter((w) => w.family === 'test' && w.test !== 'stc' && w.bases.includes(basis) && contribution(w).minutes <= s.minutes + 2);
   if (basis === 'hr') return tests.find((w) => w.id === 'lib-lthr-30') ?? tests[0] ?? null;
   if (s.outdoor) return tests.find((w) => w.setting !== 'indoor' && !w.trainerOnly && w.id === 'trail-20min-test') ?? tests.find((w) => !w.trainerOnly) ?? null;
   return tests.find((w) => w.test === 'ramp') ?? tests[0] ?? null;

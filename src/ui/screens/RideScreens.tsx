@@ -23,7 +23,9 @@ import { breathTrend } from '../../player/breathControl';
 import { CUE_WORDS, hrSlot, zoneWords } from '../../player/hrCue';
 import { metricNames } from '../../engine/metrics';
 import { isEffort, observation, observationHr, stepStats, stopsOf, timeInZone, shownTotals, totals, type StepStats, type Totals } from '../../player/summary';
-import { rampResult, testResultKey, twentyMinResult, withActions, type TestResult } from '../../player/tests';
+import { rampResult, resultKeyFor, twentyMinResult, withActions, type TestResult } from '../../player/tests';
+import { stcResult, stcView } from '../../player/stcTest';
+import { UNTIL } from '../StcTest';
 import { rampContextFor } from '../maxHrSeen';
 import { TestResults } from '../TestResults';
 import { deleteRecording, downloadRide, getRecording, patchRecording, rideSeconds, uploadRide } from '../../player/rides';
@@ -99,10 +101,10 @@ function RidingWide({ ride, profile }: { ride: ActiveRide; profile: Profile }) {
   const byHr = ride.setup.basis === 'hr';
   const byBreath = !!ride.setup.byBreath;
   const t = shownTotals(totals(e.samples, profile.ftp, profile.lthr, undefined, ride.setup.basis, stopsOf(e.events)));
-  const testing = ride.setup.workout?.test === 'ramp';
+  const testing = isOpenTest(ride.setup.workout?.test);
   // An open-ended test has no planned length or load to measure against.
   const planned = ride.setup.workout && !testing ? workoutStats(ride.setup.workout.blocks) : undefined;
-  const onRamp = !!step?.ramp && e.rampEndAt == null;
+  const onRamp = (!!step?.ramp && e.rampEndAt == null) || !!step?.open;
   const names = metricNames();
   const trainer = controlledTrainer();
   const paused = e.phase === 'paused';
@@ -197,9 +199,9 @@ function RidingWide({ ride, profile }: { ride: ActiveRide; profile: Profile }) {
               <span class="rd-key"><i class="ln hr" />Heart rate</span>
             </>}
             <span style="flex:1" />
-            {step && !step.ramp && <button class="btn sm quiet" onClick={skipStep}>Skip this step ›</button>}
+            {step && !step.ramp && !e.testing && <button class="btn sm quiet" onClick={skipStep}>Skip this step ›</button>}
           </div>
-          <RideChart timeline={rampView(tl, e.position)} samples={e.samples} profile={profile} position={e.position} live by={byBreath ? 'breath' : ride.setup.basis} />
+          <RideChart timeline={testView(tl, e.position)} samples={e.samples} profile={profile} position={e.position} live by={byBreath ? 'breath' : ride.setup.basis} />
         </section>
       </main>
 
@@ -221,6 +223,15 @@ function RidingWide({ ride, profile }: { ride: ActiveRide; profile: Profile }) {
 }
 
 // ── Riding on a phone and on an iPad: one design in three shapes (27 Nov 2026) ──────────────────────────────────────────────
+
+/** A test with no planned length: the ramp, and the STC test. */
+const isOpenTest = (t?: string) => t === 'ramp' || t === 'stc';
+/** What the chart shows of a test while it is being ridden: never a step no one knows the length of. */
+const testView = (tl: TimelineStep[], at: number) => stcView(rampView(tl, at), at);
+/** How long a step is, in words: an effort of the STC test lasts until the rider can't. */
+const lengthOf = (s: TimelineStep) => (s.open ? UNTIL : mmss(s.seconds));
+/** What the rider is told during the STC test's own steps. */
+const OPEN_CUE = <>Hold it as long as you can. Press <b>Stop the test</b> when you can't.</>;
 
 /** A step's target as words, and its colour, by what the ride is ridden by. */
 function stepTarget(ride: ActiveRide, profile: Profile, s: TimelineStep): { text: string; colour: string } {
@@ -255,7 +266,7 @@ function PhoneSteps({ ride, profile, title }: { ride: ActiveRide; profile: Profi
             <div key={s.index} role="listitem" class={`rp-step ${state}`}>
               {state === 'done' ? <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="var(--good)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-label="Done"><path d="M2 6.5l2.6 2.6L10 3.4" /></svg> : <i style={`background:${t.colour}`} />}
               <div class="rp-step-n"><b>{s.name}</b>{state === 'now' && <small class="num">Now · {t.text}</small>}{state === 'next' && <small>Next</small>}</div>
-              <span class="num">{mmss(s.seconds)}</span>
+              <span class="num">{s.open && s.index >= cur ? UNTIL : mmss(s.seconds)}</span>
             </div>
           );
         })}
@@ -307,13 +318,13 @@ function StepBox({ ride, profile }: { ride: ActiveRide; profile: Profile }) {
   if (!step) return <Dial ride={ride} step={undefined} profile={profile} />;
   const done = e.position - step.start;
   const left = step.end - e.position;
-  const frac = Math.max(0, Math.min(1, done / step.seconds));
+  const frac = step.open ? 1 : Math.max(0, Math.min(1, done / step.seconds));
   const bz = ride.setup.byBreath ? breathBand(step, profile, e.scale)?.zone : undefined;
   const z = bz ?? (ride.setup.basis === 'hr' ? hrZoneOf(step, profile) : step.zone);
   const colour = bz ? breathZoneVar(bz) : ZONE_VAR[z - 1];
-  const total = step.ramp ? 0 : totalSeconds(ride.timeline);
+  const total = isOpenTest(ride.setup.workout?.test) ? 0 : totalSeconds(ride.timeline);
   const R = 52, C = 2 * Math.PI * R;
-  const leftText = mmss(left), elapsed = mmss(e.timer);
+  const leftText = mmss(step.open ? done : left), elapsed = mmss(e.timer);
   return (
     <section class="rd-card rb-step">
       <div class="rb-step-head">
@@ -328,7 +339,7 @@ function StepBox({ ride, profile }: { ride: ActiveRide; profile: Profile }) {
               <circle cx="60" cy="60" r={R} stroke={colour} stroke-linecap="round" stroke-dasharray={`${C * frac} ${C}`} />
             </g>
           </svg>
-          <div class="rb-ring-text"><b class={`num${leftText.length > 5 ? ' long' : ''}`}>{leftText}</b><span>left in step</span><small class="num">of {mmss(step.seconds)}</small></div>
+          <div class="rb-ring-text"><b class={`num${leftText.length > 5 ? ' long' : ''}`}>{leftText}</b>{step.open ? <><span>held</span><small>{UNTIL}</small></> : <><span>left in step</span><small class="num">of {mmss(step.seconds)}</small></>}</div>
         </div>
         <div class="rb-elapsed">
           <span class="caption">Ride time</span>
@@ -340,7 +351,7 @@ function StepBox({ ride, profile }: { ride: ActiveRide; profile: Profile }) {
         </div>
       </div>
       <div class="rd-msg" aria-live="polite">
-        {step.ramp ? <p class="rd-cue">Hold it as long as you can. Press <b>Stop the test</b> when you can't.</p>
+        {step.ramp || step.open ? <p class="rd-cue">{OPEN_CUE}</p>
           : cueAt(step, done) ? <p key={`${step.index}|${cueAt(step, done)}`} class="rd-cue rd-cue-own">{cueAt(step, done)}</p>
           : <p class="rd-cue rd-cue-default">{step.cadence ? `Hold about ${step.cadence} rpm.` : step.work ? 'Settle in and hold it steady.' : 'Easy: spin and recover.'}</p>}
       </div>
@@ -363,9 +374,9 @@ function RideBoard({ ride, profile, shape }: { ride: ActiveRide; profile: Profil
   const byHr = ride.setup.basis === 'hr';
   const byBreath = !!ride.setup.byBreath;
   const t = shownTotals(totals(e.samples, profile.ftp, profile.lthr, undefined, ride.setup.basis, stopsOf(e.events)));
-  const testing = ride.setup.workout?.test === 'ramp';
+  const testing = isOpenTest(ride.setup.workout?.test);
   const planned = ride.setup.workout && !testing ? workoutStats(ride.setup.workout.blocks) : undefined;
-  const onRamp = !!step?.ramp && e.rampEndAt == null;
+  const onRamp = (!!step?.ramp && e.rampEndAt == null) || !!step?.open;
   const trainer = controlledTrainer();
   const paused = e.phase === 'paused';
   const zoneTime = byHr && tl.length ? timeInZone(e.samples, tl, (s) => targetBand(s, 'hr', profile)) : undefined;
@@ -389,7 +400,7 @@ function RideBoard({ ride, profile, shape }: { ride: ActiveRide; profile: Profil
   const first: Cell = byBreath ? { label: `Breathing${zoneWord && breathBand(step!, profile, e.scale) ? ` · ${zoneWord}` : ''}`, value: ride.veNow != null ? Math.round(ride.veNow) : dash, unit: 'L/min' }
     : byHr ? { label: `Heart rate${zoneWord && lthrKnown ? ` · ${zoneWord}` : ''}`, value: ride.shownBpm ?? dash, unit: 'bpm', cls: 'rd-hr' }
     : { label: `Power${st && !isUnknown(profile, 'ftp') ? ` · ${st === 'on' ? 'on target' : st}` : ''}`, value: ride.shownWatts ?? dash, unit: 'W' };
-  const second: Cell = step ? { label: 'Left in step', value: mmss(step.end - e.position) } : { label: 'Elapsed', value: mmss(e.timer) };
+  const second: Cell = step?.open ? { label: `Held, ${UNTIL}`, value: mmss(e.position - step.start) } : step ? { label: 'Left in step', value: mmss(step.end - e.position) } : { label: 'Elapsed', value: mmss(e.timer) };
   const third: Cell = byHr ? { label: 'Power', value: ride.shownWatts ?? dash, unit: 'W' } : { label: 'Heart rate', value: bpm ?? dash, unit: 'bpm', cls: 'rd-hr' };
   const live = (cls: string) => (
     <div class={`rp-live ${cls}`}>
@@ -419,7 +430,7 @@ function RideBoard({ ride, profile, shape }: { ride: ActiveRide; profile: Profil
     : [...power3, load];
 
   const names = ['Ride', tl.length ? 'Workout' : 'Chart'];
-  const list = tl.length > 0 && !testing;
+  const list = tl.length > 0 && ride.setup.workout?.test !== 'ramp';
   const heroCard = byBreath ? <BreathHero ride={ride} profile={profile} trainerOk={!!trainer} bare /> : byHr ? <HrHero ride={ride} profile={profile} trainerOk={!!trainer} bare /> : <Hero ride={ride} profile={profile} trainerOk={!!trainer} bare />;
   const stepCard = tl.length ? <StepBox ride={ride} profile={profile} /> : <FreeCard ride={ride} trainerOk={!!trainer} phone={shape === 'phone'} />;
   const cards = (
@@ -459,13 +470,13 @@ function RideBoard({ ride, profile, shape }: { ride: ActiveRide; profile: Profil
           <span class="rd-key"><i class="ln hr" />Heart rate</span>
         </>}
       </div>
-      <RideChart timeline={rampView(tl, e.position)} samples={e.samples} profile={profile} position={e.position} live by={byBreath ? 'breath' : ride.setup.basis} />
+      <RideChart timeline={testView(tl, e.position)} samples={e.samples} profile={profile} position={e.position} live by={byBreath ? 'breath' : ride.setup.basis} />
     </section>
   );
   const controls = (
     <div class="rp-ctl">
       {byBreath ? <BreathControls ride={ride} trainerOk={!!trainer} /> : byHr ? <HrControls ride={ride} trainerOk={!!trainer} /> : <PowerControls ride={ride} trainerOk={!!trainer} />}
-      {step && !step.ramp && <button class="btn quiet rp-skip" aria-label="Skip this step ›" onClick={skipStep}><span>Skip<span class="rp-skip-more"> this step</span> ›</span></button>}
+      {step && !step.ramp && !e.testing && <button class="btn quiet rp-skip" aria-label="Skip this step ›" onClick={skipStep}><span>Skip<span class="rp-skip-more"> this step</span> ›</span></button>}
     </div>
   );
   const overlays = <>
@@ -883,7 +894,7 @@ function PowerControls({ ride, trainerOk }: { ride: ActiveRide; trainerOk: boole
   const e = ride.engine;
   return (
     <div class="rd-controls">
-      {trainerOk ? (
+      {ride.setup.stc ? <span class="faint small">The trainer holds the set power until you can't.</span> : trainerOk ? (
         <TrainerSeg modes={['erg', 'resistance', 'free']} value={e.mode} onPick={setRideMode} by="power" free={!ride.timeline.length} />
       ) : <span class="faint small">{ride.timeline.length ? "You're riding to the targets yourself." : 'Riding with your gears.'}</span>}
       <span style="flex:1" />
@@ -925,7 +936,7 @@ function Dial({ ride, step, next, then, profile }: { ride: ActiveRide; step?: Ti
   }
   const done = e.position - step.start;
   const left = step.end - e.position;
-  const frac = Math.max(0, Math.min(1, done / step.seconds));
+  const frac = step.open ? 1 : Math.max(0, Math.min(1, done / step.seconds));
   const band = (s: TimelineStep) => (ride.setup.byBreath ? breathBand(s, profile, e.scale)?.text : undefined) ?? targetBand(s, ride.setup.basis, profile, e.scale).text;
   const zoneColour = (s: TimelineStep) => { const bz = ride.setup.byBreath ? breathBand(s, profile, e.scale)?.zone : undefined; return bz ? breathZoneVar(bz) : ZONE_VAR[(ride.setup.basis === 'hr' ? hrZoneOf(s, profile) : s.zone) - 1]; };
   const index = step.index + 1, of = ride.timeline.length;
@@ -943,23 +954,23 @@ function Dial({ ride, step, next, then, profile }: { ride: ActiveRide; step?: Ti
           </g>
         </svg>
         <div class="rd-ring-text">
-          <span class="num rd-dial-time">{mmss(left)}</span>
-          <span class="muted">left in this step</span>
-          <span class="faint small">{mmss(done)} of {mmss(step.seconds)} done</span>
+          <span class="num rd-dial-time">{mmss(step.open ? done : left)}</span>
+          <span class="muted">{step.open ? 'held' : 'left in this step'}</span>
+          <span class="faint small">{step.open ? UNTIL : `${mmss(done)} of ${mmss(step.seconds)} done`}</span>
         </div>
       </div>
       {/* The message line (10 Nov 2026): the workout's own voice, directly under the ring. Two lines' room, so a long
           cue doesn't move Next. A ride's cue arrives in teal and settles to ink; a step without one shows the plain default. */}
       <div class="rd-msg" aria-live="polite">
-        {step.ramp ? <p class="rd-cue">Hold it as long as you can. Press <b>Stop the test</b> when you can't.</p>
+        {step.ramp || step.open ? <p class="rd-cue">{OPEN_CUE}</p>
           : cueAt(step, done) ? <p key={`${step.index}|${cueAt(step, done)}`} class="rd-cue rd-cue-own">{cueAt(step, done)}</p>
           : <p class="rd-cue rd-cue-default">{step.cadence ? `Hold about ${step.cadence} rpm.` : step.work ? 'Settle in and hold it steady.' : 'Easy: spin and recover.'}</p>}
       </div>
       <div class="rd-grow" />
       <div class="rd-next">
-        {next ? <div><span class="caption">Next</span><i style={`background:${zoneColour(next)}`} /><b>{next.name}</b><span class="num muted">{mmss(next.seconds)} · {band(next)}</span></div>
+        {next ? <div><span class="caption">Next</span><i style={`background:${zoneColour(next)}`} /><b>{next.name}</b><span class="num muted">{lengthOf(next)} · {band(next)}</span></div>
           : <div><span class="caption">Next</span><i style="background:var(--good)" /><b>Workout complete</b><span class="muted">ride on, or end</span></div>}
-        {then && <div><span class="caption">Then</span><i style={`background:${zoneColour(then)}`} /><span class="muted">{then.name}</span><span class="num muted">{mmss(then.seconds)} · {band(then)}</span></div>}
+        {then && <div><span class="caption">Then</span><i style={`background:${zoneColour(then)}`} /><span class="muted">{then.name}</span><span class="num muted">{lengthOf(then)} · {band(then)}</span></div>}
       </div>
     </section>
   );
@@ -1039,7 +1050,7 @@ export function RideChart({ timeline, samples, profile, position, live, by = 'po
               near full strength, the one being ridden is full strength with an outline, finished ones are dimmed. By
               heart rate or breathing the bar rises to the top of the step's zone, and its brighter cap is the zone itself. */}
           {timeline.map((s, i) => {
-            const now = live && position != null && s.start <= position && position < s.end;
+            const now = live && position != null && s.start <= position && (position < s.end || (!!s.open && position === s.end && i === timeline.length - 1));
             const op = !live ? 0.7 : now ? 1 : position != null && s.end <= position ? 0.38 : 0.82;
             const bx = x(s.start), bw = Math.max(0.5, x(s.end) - x(s.start) - 1.6);
             const edge = (top: number) => now && <rect x={bx} y={top} width={bw} height={Math.max(1, H - top)} fill="none" stroke="var(--ink)" stroke-width="1.5" vector-effect="non-scaling-stroke" />;
@@ -1062,7 +1073,7 @@ export function RideChart({ timeline, samples, profile, position, live, by = 'po
           {line && <polyline points={line} fill="none" stroke={byBreath ? 'var(--aqua)' : byHr ? 'var(--z6)' : 'var(--ink)'} stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke" />}
           {nowX != null && live && <line x1={nowX} x2={nowX} y1="0" y2={H} stroke="var(--today)" stroke-width="2" vector-effect="non-scaling-stroke" />}
         </svg>
-        {threshold > 0 && <span class="rd-ftp" style={`top:calc(${(y(threshold) / H) * 100}% - 15px)`}>{byBreath ? `Second threshold ${Math.round(threshold)} L/min` : byHr ? `Threshold ${profile.lthr} bpm` : `FTP ${profile.ftp} W`}</span>}
+        {threshold > 0 && <span class={`rd-ftp${timeline.some((s) => s.open) ? ' at-left' : ''}`} style={`top:calc(${(y(threshold) / H) * 100}% - 15px)`}>{byBreath ? `Second threshold ${Math.round(threshold)} L/min` : byHr ? `Threshold ${profile.lthr} bpm` : `FTP ${profile.ftp} W`}</span>}
       </div>
       {(!alt || hasPower) && (
         <svg class="rd-chart-h" viewBox={`0 0 ${W} ${HH}`} preserveAspectRatio="none" role="img" aria-label={alt ? 'Power' : 'Heart rate'}>
@@ -1086,12 +1097,12 @@ export function RideDone({ rec, workout, planned, timeline, profile, recovered }
   const t: Totals = shownTotals(totals(rec.samples, rec.ftp, rec.lthr, undefined, rec.basis, stopsOf(rec.events)));
   const testKind = workout?.test;
   // An open-ended ramp has no planned length or load to measure against.
-  const plannedStats = workout && testKind !== 'ramp' ? workoutStats(workout.blocks) : undefined;
+  const plannedStats = workout && !isOpenTest(testKind) ? workoutStats(workout.blocks) : undefined;
   // A test's results, worked out from the recording; what the rider chose is kept with them on the recording.
   const [test, setTest] = useState<TestResult | undefined>(() => {
     if (!testKind) return undefined;
     // Read against the settings the test was ridden with; the highest heart rate seen and the riding's FTP follow below.
-    const found = testKind === 'ramp' ? rampResult(rec, timeline, profile.weightKg, { ftp: rec.ftp, lthr: rec.lthr, maxHr: profile.maxHr }) : twentyMinResult(rec, timeline);
+    const found = testKind === 'stc' && rec.stc ? stcResult(rec, timeline) : testKind === 'ramp' ? rampResult(rec, timeline, profile.weightKg, { ftp: rec.ftp, lthr: rec.lthr, maxHr: profile.maxHr }) : twentyMinResult(rec, timeline);
     const was = rec.test;
     return { ...found, ftpBefore: was?.ftpBefore ?? profile.ftp, ftpAction: was?.ftpAction, lthrBefore: was?.lthrBefore ?? (found.lthrEstimate != null ? profile.lthr : undefined), lthrAction: was?.lthrAction, zonesAction: was?.zonesAction };
   });
@@ -1114,7 +1125,7 @@ export function RideDone({ rec, workout, planned, timeline, profile, recovered }
     await patchRecording(rec.id, { test: r });
     // Already saved: the kept copy (which syncs to the other devices) follows the choice.
     const now = await getRecording(rec.id);
-    for (const id of [now?.activityId, now?.localId]) if (id) await setSetting(testResultKey(id), r);
+    for (const id of [now?.activityId, now?.localId]) if (id) await setSetting(resultKeyFor(r, id), r);
   };
   // The ride is drawn and judged with the numbers it was ridden at, even after a test result changes the settings.
   const asRidden: Profile = { ...profile, ftp: rec.ftp, lthr: rec.lthr };
@@ -1207,7 +1218,7 @@ export function RideDone({ rec, workout, planned, timeline, profile, recovered }
   const verdict = <>
     {short ? <span class="pill">Too short to count as this workout: saved as a ride on its own</span>
       : planned && planned.date === rec.date ? <span class="rd-state on">Today's planned session</span> : workout ? <span class="pill">Goes on {rec.date === today() ? "today's" : 'its day\'s'} calendar as done</span> : null}
-    {timeline.length > 0 && testKind !== 'ramp' && <span class="pill">{doneSteps === timeline.length ? `All ${timeline.length} steps done` : `${doneSteps} of ${timeline.length} steps done`}</span>}
+    {timeline.length > 0 && !isOpenTest(testKind) && <span class="pill">{doneSteps === timeline.length ? `All ${timeline.length} steps done` : `${doneSteps} of ${timeline.length} steps done`}</span>}
   </>;
   const whenWords = `${when.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} · ${when.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
   // The efforts' columns: on a phone, three after the step's name, in fewer words.

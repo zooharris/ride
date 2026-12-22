@@ -42,6 +42,7 @@ export const NEEDS = {
   cadence: 'Needs a cadence sensor',
   plan: 'Needs a training plan',
   test: 'Needs a fitness test ridden in Antogo',
+  stc: 'Needs an STC test',
   device: 'Needs a device that sends it',
   felt: 'Needs how hard each ride felt, typed in',
   speed: 'Needs rides with distance',
@@ -107,10 +108,9 @@ export function labDefs(i: Pick<LabInput, 'distUnit' | 'weightUnit'>): Extra[] {
     x('work', 'power', NEEDS.power, 'Work done, each ride', 'work done', 'Mechanical work at the pedals on each ride.', 'kJ', 'day', 'dots', 0, 'Riding', { family: 'work' }),
     x('weekWork', 'power', NEEDS.power, 'Work done, each week', 'weekly work', 'Mechanical work at the pedals each week.', 'kJ', 'week', 'bars', 0, 'Riding', { family: 'work' }),
     x('workAbove', 'power', NEEDS.power, 'Work above FTP, each ride', 'work above FTP', 'The part of each ride’s work done above your FTP.', 'kJ', 'day', 'dots', 0, 'Riding'),
-    x('reserveUsed', 'power', NEEDS.power, 'Reserve used, each ride', 'reserve used', 'The deepest your reserve above threshold was drawn down on each ride.', 'kJ', 'day', 'dots', 1, 'Riding'),
+    x('stcUse', 'power', NEEDS.stc, 'Peak STC use, each ride', 'peak STC use', 'The most of your Supra-Threshold Capacity (STC) in use at any moment of each ride, from your first STC test on.', '%', 'day', 'dots', 0, 'Riding'),
     ...BEST.map(([id, , words]) => x(id, 'power', NEEDS.power, `Best ${words}, each ride`, `best ${words}`, `The highest power held for ${words === 'minute' || words === 'hour' ? `one ${words}` : words} on each ride.`, 'W', 'day', 'dots', 0, 'Riding')),
     x('cp', 'power', NEEDS.power, 'Critical power', 'critical power', `The power you can hold well beyond a short burst, fitted each week to your best 2- to 30-minute efforts of the ${CP_WINDOW_DAYS} days before. Shown only when those efforts fit one line.`, 'W', 'week', 'line', 0, 'Riding'),
-    x('wPrime', 'power', NEEDS.power, 'Reserve above critical power', 'reserve above critical power', `The work you can do above critical power before you must ease, from the same weekly fit.`, 'kJ', 'week', 'line', 1, 'Riding'),
     // Zones
     ...ZONE_WORDS.map((w, k) => x(`z${k + 1}`, 'zones', NEEDS.any, `Ride time in zone ${k + 1}`, `zone ${k + 1} time`, `Hours of riding each week in zone ${k + 1} (${w}): power zones, or heart-rate zones for rides without power.`, 'h', 'week', 'bars', 1, 'Training')),
     x('sweetSpot', 'zones', NEEDS.power, 'Sweet-spot time', 'sweet-spot time', 'Hours each week in the band straddling zones 3 and 4. It is already counted inside those zones.', 'h', 'week', 'bars', 1, 'Training'),
@@ -217,8 +217,8 @@ export function labExtra(li: LabInput): MeasureExtra & { defs: Extra[] } {
       case 'work': return perRide((r) => r.workKj, 'max');
       case 'weekWork': return perWeek((r) => r.workKj ?? 0, onlyRides);
       case 'workAbove': return perRide((r) => r.workAboveFtpKj, 'max');
-      case 'reserveUsed': return perRide((r) => r.reserveUsedKj, 'max');
-      case 'cp': case 'wPrime': {
+      case 'stcUse': return perRide((r) => (r.peakStc != null ? r.peakStc * 100 : undefined), 'max');
+      case 'cp': {
         const withW = li.curves.filter((c) => c.w?.length).sort((a, b) => a.date.localeCompare(b.date));
         if (!withW.length) return out;
         const idx = FIT_SECONDS.map((s) => CURVE_SECONDS.indexOf(s));
@@ -227,7 +227,7 @@ export function labExtra(li: LabInput): MeasureExtra & { defs: Extra[] } {
           const bests = idx.map(() => 0);
           for (const c of withW) { if (c.date < from) continue; if (c.date > end) break; idx.forEach((k, j) => { const v = c.w![k]; if (v > bests[j]) bests[j] = v; }); }
           const fit = fitCp(FIT_SECONDS.map((seconds, j) => ({ seconds, watts: bests[j] })).filter((e) => e.watts > 0));
-          if (fit?.ok) out.set(w, id === 'cp' ? fit.cp : fit.wPrime / 1000);
+          if (fit?.ok) out.set(w, fit.cp);
         }
         return out;
       }

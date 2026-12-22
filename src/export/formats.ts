@@ -45,10 +45,11 @@ export const ACTIVITY_FORMAT_WHAT: Record<ActivityFormat, string> = {
 export interface Offer<F> { format: F; ok: boolean; why?: string }
 
 const RAMP_WHY = 'The Ramp Test is ridden in Antogo’s ride player only: it keeps climbing until you stop, which no workout file can describe.';
+const STC_WHY = 'The STC test is ridden in Antogo’s ride player only: each effort goes on until you stop, which no workout file can describe.';
 
 /** Whether a session can be downloaded as a workout at all, and if not, why. */
 export function workoutExportable(w: Workout): { ok: boolean; why?: string } {
-  if (w.kind === 'ride' && w.test === 'ramp') return { ok: false, why: RAMP_WHY };
+  if (w.kind === 'ride' && (w.test === 'ramp' || w.test === 'stc')) return { ok: false, why: w.test === 'ramp' ? RAMP_WHY : STC_WHY };
   if (w.kind === 'other') return { ok: false, why: 'This kind of session has nothing to put in a file.' };
   if (w.kind === 'ride' && !w.blocks.length) return { ok: false, why: 'This ride has no steps yet.' };
   return { ok: true };

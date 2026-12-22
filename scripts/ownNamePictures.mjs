@@ -88,7 +88,7 @@ for (const phone of Object.keys(PHONES)) for (const look of ['night', 'day']) {
   await rideSensors(page, 'practice-watch');
   let r = await read(page); seen[`${where} ride one`] = r;
   expect(where, !r.groups.length && !/in use|standing by/.test(r.text), 'ride, one each: no chooser and no state word', r.cards);
-  expect(where, r.cards.some((c) => /^Pretend heart strap \| Heart rate · battery 90% \| \d+bpm$/.test(c)), 'ride, one each: the strap by its own name, what it gives, its reading', r.cards);
+  expect(where, r.cards.some((c) => /^Pretend heart-rate sensor \| Heart rate · battery 90% \| \d+bpm$/.test(c)), 'ride, one each: the strap by its own name, what it gives, its reading', r.cards);
   expect(where, r.cards.some((c) => c.startsWith('Pretend power meter | Power · Cadence · battery 82%')), 'ride, one each: power meter by its name', r.cards);
   expect(where, !r.cards.some((c) => c.startsWith('Pretend watch')), 'ride, one each: no watch card while it is silent', r.cards);
   noKindTitles(where, r); clean(where, r, 'ride one');
@@ -99,9 +99,9 @@ for (const phone of Object.keys(PHONES)) for (const look of ['night', 'day']) {
   ({ ctx, page, shot, where } = await open(phone, look));
   await rideSensors(page);
   r = await read(page); seen[`${where} ride two`] = r;
-  expect(where, r.groups.length === 1 && r.groups[0].rows.join() === 'Pretend heart strap,Pretend watch', 'ride, two: chooser for heart rate by name', r.groups);
+  expect(where, r.groups.length === 1 && r.groups[0].rows.join() === 'Pretend heart-rate sensor,Pretend watch', 'ride, two: chooser for heart rate by name', r.groups);
   const stated = r.cards.filter((c) => /in use|standing by/.test(c));
-  expect(where, stated.length === 2 && stated.every((c) => /^Pretend (heart strap|watch) \| Heart rate (in use|standing by)/.test(c)), 'ride, two: state words on the two heart-rate cards only', r.cards);
+  expect(where, stated.length === 2 && stated.every((c) => /^Pretend (heart-rate sensor|watch) \| Heart rate (in use|standing by)/.test(c)), 'ride, two: state words on the two heart-rate cards only', r.cards);
   expect(where, r.cards.some((c) => /^Pretend watch \| Heart rate (in use|standing by) · battery 60% \| \d+bpm$/.test(c)), 'ride, two: the watch with its reading', r.cards);
   noKindTitles(where, r); clean(where, r, 'ride two');
   await shot('ride-two'); await foot(page); await shot('ride-two-foot');

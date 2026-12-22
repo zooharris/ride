@@ -11,6 +11,7 @@ import type { Basis, Workout } from '../cycling/engine/types';
 import { targetBand, type TimelineStep } from '../cycling/player/timeline';
 import { workoutStats } from '../cycling/engine/workout';
 import type { Live } from '../engine/recorder';
+import { metricsOf } from '../engine/figures';
 import type { WorkoutNow } from '../engine/workoutRun';
 import { hub, isNative } from '../hub';
 import type { Settings } from '../settings';
@@ -87,7 +88,7 @@ export function Preview({ workout, basis: planned, plannedId, when, brief, back,
   const both = workout.bases.includes('power') && workout.bases.includes('hr');
   const [basis, setBasis] = useState<Basis>(planned);
   const [scale, setScale] = useState(1);
-  const profile = hub.profile(), tl = buildTimeline(workout, profile), total = totalSeconds(tl), stats = workoutStats(workout.blocks);
+  const profile = hub.profile(), tl = buildTimeline(workout, profile), total = totalSeconds(tl), stats = workoutStats(workout.blocks, metricsOf(hub.settings));
   const hard = tl.filter((s) => s.work).reduce((n, s) => n + s.seconds, 0);
   const cols = zoneColoursFor(hub.settings.theme);
   const band = (s: TimelineStep) => targetBand(s, basis, profile, basis === 'power' ? scale : 1).text;
@@ -253,7 +254,7 @@ export function WorkoutPage({ live: live2, settings, n, onHoldField, endRide, op
         <div class="wk-tcap"><span>{power ? 'Power · 3 s' : 'Heart rate'}</span><span>{targeted ? `Target ${band.text}` : band.text}</span></div>
         <div class="wk-tmid">
           <b class="wk-live">{reading != null ? Math.round(reading) : '–'}</b>
-          {targeted ? <div class="wk-so2"><span>Step so far</span><b>{n.soFar != null ? Math.round(n.soFar) : '–'}<small> {unit}</small></b><span>{n.soFarKind === 'weighted' ? 'weighted' : 'average'}</span></div> : null}
+          {targeted ? <div class="wk-so2"><span>Step so far</span><b>{n.soFar != null ? Math.round(n.soFar) : '–'}<small> {unit}</small></b><span>{n.soFarKind ?? 'average'}</span></div> : null}
         </div>
         {targeted ? (
           <div class="wk-bar2">

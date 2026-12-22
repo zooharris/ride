@@ -2345,3 +2345,5 @@ html[data-theme='day'] body .screen.ride.m-clear { animation-name: clearsweep-da
 /* A unit's own page, opened from Devices: the choice in use is yellow, as everywhere on Devices (Red night keeps red). */
 .dev-page .seg button.on { background: #FFE04D; color: #1a0c00; }
 [data-theme='red'] .dev-page .seg button.on { background: #ff4a3d; color: #000; }
+/* Settings, Metrics (22 Dec): the two choices' names in the lines that explain them. */
+.st-row small .st-lead { font-size: inherit; font-weight: 800; text-shadow: none; }

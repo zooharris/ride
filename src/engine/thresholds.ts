@@ -4,9 +4,13 @@
  * (CLIMB, RADAR, ALERT, GUIDE and the rest) keep their own numbers where they always were.
  */
 export const THRESHOLDS = {
-  /** Workout: a step is judged by its average power for this many seconds, then by its weighted power. A step this
+  /** Workout: a step is judged by its average power for this many seconds, then by its Effective Power (its weighted power, under conventional metrics). A step this
    *  short or shorter is judged by its average throughout. */
   workoutWeightedAfterS: 30,
+  /** Workout, under Antogo's metrics: the 60-second delay of the step's Effective Power starts at the step's average over
+   *  this many seconds. 1 is its first reading (the ruling for Build 1, Stage 4). At 30, a rider who takes a few seconds
+   *  to come up to the target still reads on it (workoutTone.test.ts shows both). */
+  stepDelayStartS: 1 as number,
   /** Workout: how far the step so far is outside the target range, as shares of the target, at each change of the
    *  tile's color (spring green, amber, burnt orange; beyond the last, crimson). */
   workoutBands: [0.03, 0.06, 0.1] as const,

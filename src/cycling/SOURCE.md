@@ -12,6 +12,8 @@ Files:
 - `engine/profileMerge.ts`
 - `engine/ridePower.ts` and `engine/ridePower.test.ts` (21 Dec 2026, Build 1: copied from Cycling's local line `build1`, not yet on `main`; until it is, run the check as `CYCLING_REF=build1 node scripts/drift.mjs`)
 - `engine/types.ts`
+- `engine/metrics.ts` (22 Dec 2026, Build 1, Stage 4: which figures lead, and Antogo's fixed numbers)
+- `export/ownFields.ts` (the same: Antogo's added fields in a ride file)
 - `engine/workout.ts`
 - `engine/zones.ts`
 - `library/autoCues.ts`
@@ -27,5 +29,9 @@ Files:
 - `library/trains.ts`
 - `library/workouts.ts`
 - `player/timeline.ts`
+
+On 22 Dec 2026 every file here was copied again from Antogo's local line `build1`, except `player/timeline.ts`. Antogo's now also lays out the STC test, which is ridden only on a trainer in Antogo, and needs four more of its files for it (`player/stcTest.ts`, `player/tests.ts`, `player/types.ts`, `engine/stc.ts`) and what those need. For every workout Cockpit can ride, the two give the same steps.
+
+Antogo's word check, `tools/words.cjs`, is copied to Cockpit's `scripts/words.cjs` and checked by the same script.
 
 Also copied, as single functions inside Cockpit's own files (checked by the same script): `nameOf` from `src/data/folderRides.ts`, in `src/folderRides.ts`; and the iPhone side's `AntogoFolder` class, at the foot of `ios/App/App/SceneDelegate.swift`.

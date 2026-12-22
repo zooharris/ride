@@ -2,6 +2,8 @@
 import { SMALLEST_PAGE_PX, pageMinPx } from './ui/layout';
 import type { Look } from './engine/fields';
 import type { RideRemoval } from './folderRides';
+import { family, type MetricFamily } from './cycling/engine/metrics';
+import { metricsOf } from './engine/figures';
 
 export type Units = 'imperial' | 'metric';
 export type Theme = 'night' | 'day' | 'black' | 'red';
@@ -23,6 +25,8 @@ export interface Settings {
   ftp: number; maxHr: number; weightKg: number;
   /** Threshold heart rate: what the seven heart-rate zones are set from, as in Antogo. */
   lthr: number;
+  /** Which figures lead: Antogo's metrics (unless chosen otherwise) or the conventional ones. Cockpit's own choice, never read from Antogo's folder; read it with metricsOf (engine/figures). */
+  metrics?: MetricFamily;
   units: Units; theme: Theme; autoPause: boolean;
   /** Auto look: Daylight from sunrise to sunset, Antogo Night after dark. Choosing a look by hand turns it off. */
   autoLook?: boolean;
@@ -140,8 +144,12 @@ const f = (field: string, size: Size, look: Look = 'number'): Block => ({ id: ne
 const map = (size: Size): Block => ({ id: newId(), kind: 'map', size });
 const chart = (size: Size): Block => ({ id: newId(), kind: 'chart', size });
 
-/** The layouts a new page can start from. Each is only a starting point: every block can be changed. */
-export const TEMPLATES: Array<{ name: string; hint: string; make: () => Block[] }> = [
+/** Each conventional field's counterpart among Antogo's metrics. */
+const COUNTERPART: Record<string, string> = { np: 'ep', if: 'ei', load: 'el', lapNp: 'lapEp' };
+export const ledField = (id: string, lead: MetricFamily): string => (lead === 'effective' ? COUNTERPART[id] ?? id : id);
+
+/** The ready-made pages, written with the conventional fields; TEMPLATES gives them in the family that leads. */
+const READY_MADE: Array<{ name: string; hint: string; make: () => Block[] }> = [
   { name: 'Main', hint: 'Power, heart rate, cadence, speed, distance', make: () => [f('p3', 'XL'), f('hr', 'M'), f('cad', 'M'), f('spd', 'M'), f('dist', 'M')] },
   { name: 'Workout', hint: 'Live power, the step\'s time left and average, heart rate, cadence', make: () => [f('p3', 'XL'), f('wkLeft', 'M'), f('wkAvg', 'M'), f('hr', 'M'), f('cad', 'M')] },
   { name: 'Big three', hint: 'Power, heart rate and speed, large', make: () => [f('p3', 'L'), f('hr', 'L'), f('spd', 'L')] },
@@ -163,6 +171,13 @@ export const TEMPLATES: Array<{ name: string; hint: string; make: () => Block[] 
   { name: 'Music', hint: 'Apple Music: the song, the controls, the volume · 2 fields', make: () => [{ id: newId(), kind: 'music', size: 'XL' }, f('clock', 'M'), f('movTime', 'M')] },
   { name: 'Heart rate', hint: 'For rides without a power meter', make: () => [f('hr', 'XL', 'dial'), f('spd', 'M', 'bar'), f('cad', 'M'), f('dist', 'M'), f('movTime', 'M'), f('hrAvg', 'S'), f('hrMax', 'S'), f('asc', 'S')] },
 ];
+/**
+ * The layouts a new page can start from. Each is only a starting point: every block can be changed. Its power figures are
+ * those of the family that leads when the page is made; a page already made never changes with the choice.
+ */
+export const TEMPLATES: Array<{ name: string; hint: string; make: (lead?: MetricFamily) => Block[] }> = READY_MADE.map((t) => ({
+  ...t, make: (lead = family()) => t.make().map((b) => (b.field ? { ...b, field: ledField(b.field, lead) } : b)),
+}));
 /** A layout is the shape of a page: its places, top to bottom, each a size. Fields are moved into it, in order. */
 export interface Layout { id: string; name: string; places: Array<[Block['kind'], Size]> }
 const P = (...sizes: Size[]): Layout['places'] => sizes.map((z) => ['field', z]);
@@ -197,7 +212,7 @@ const FILLERS = ['spd', 'dist', 'movTime', 'hr', 'p3', 'cad', 'pAvg', 'asc', 'np
  * new place is large enough for it. Places left over are filled (or left empty, for a page being built from scratch);
  * fields with no place are kept aside, and come back if the rider changes to a layout with room.
  */
-export function applyLayout(page: Page, layout: Layout, looks: (field: string | undefined, size: Size) => Look[], blank = false): Page {
+export function applyLayout(page: Page, layout: Layout, looks: (field: string | undefined, size: Size) => Look[], blank = false, lead: MetricFamily = family()): Page {
   const fields = [...page.blocks.filter((b) => b.kind === 'field' && b.field !== 'none'), ...(page.spare ?? [])];
   const used = new Set(fields.map((b) => b.field));
   const blocks: Block[] = layout.places.map(([kind, size]) => {
@@ -205,14 +220,14 @@ export function applyLayout(page: Page, layout: Layout, looks: (field: string | 
     const from = fields.shift();
     if (from) return { ...from, kind: 'field', size, look: looks(from.field, size).includes(from.look ?? 'number') ? from.look : 'number' };
     if (blank) return { id: newId(), kind: 'field', field: 'none', look: 'number', size };
-    const fill = FILLERS.find((id) => !used.has(id)) ?? 'spd';
+    const fill = FILLERS.map((id) => ledField(id, lead)).find((id) => !used.has(id)) ?? 'spd';
     used.add(fill);
     return { id: newId(), kind: 'field', field: fill, look: 'number', size };
   });
   return { ...page, blocks, spare: fields.length ? fields : undefined };
 }
 
-const tpl = (name: string): Page => ({ id: newId(), name, blocks: TEMPLATES.find((t) => t.name === name)!.make() });
+const tpl = (name: string, lead?: MetricFamily): Page => ({ id: newId(), name, blocks: TEMPLATES.find((t) => t.name === name)!.make(lead) });
 
 export const defaults = (): Settings => ({
   ftp: 200, maxHr: 180, lthr: 162, weightKg: 75, units: 'imperial', theme: 'night', autoLook: true, autoLookSet: true, autoPause: true, wheelMm: 2105,
@@ -303,7 +318,7 @@ export function loadSettings(): Settings {
     if ((JSON.parse(raw) as Partial<Settings>).version !== VERSION) {
       // The rider's own pages are kept exactly as they are; the new looks arrive as extra pages in front of them.
       const have = new Set(s.pages.map((p) => p.name));
-      if (((JSON.parse(raw) as Partial<Settings>).version ?? 0) < 2) s.pages = [...['Ring', 'Flight deck', 'Ride chart'].filter((n) => !have.has(n)).map(tpl), ...s.pages];
+      if (((JSON.parse(raw) as Partial<Settings>).version ?? 0) < 2) s.pages = [...['Ring', 'Flight deck', 'Ride chart'].filter((n) => !have.has(n)).map((n) => tpl(n, metricsOf(s))), ...s.pages];
       // The new instrument looks arrive as one extra page at the end.
       if (!s.pages.some((p) => p.name === 'Instruments')) s.pages = [...s.pages, tpl('Instruments')];
       s.version = VERSION;

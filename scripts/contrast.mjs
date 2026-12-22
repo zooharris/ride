@@ -32,7 +32,7 @@ const CARD = `
   <div class="car-band passing"><div class="cb-row"><div class="cb-words"><b>Passing</b><span>hold your line</span></div><b class="cb-secs">NOW</b></div></div>
   <div class="car-band spotted"><div class="cb-row"><div class="cb-words"><b>Car behind</b><span>400 ft · 1 car</span></div><b class="cb-secs">12<small> s</small></b></div></div>
   <div class="car-band clear"><b>Clear behind</b></div>
-  <div class="alert-strip amber"><button class="as-main"><span class="as-row"><span class="as-words"><b>HEART STRAP LOST</b><span>trying to reconnect</span></span></span></button></div>
+  <div class="alert-strip amber"><button class="as-main"><span class="as-row"><span class="as-words"><b>HEART-RATE SENSOR LOST</b><span>trying to reconnect</span></span></span></button></div>
   <div class="alert-strip amber"><div class="as-offer as-main"><span class="as-row"><span class="as-words"><b>18%</b><span>Phone battery</span></span><button class="as-act">Turn on battery saver</button><button class="as-not">✕</button></span></div></div>
   <div class="paused-strip"><b>Paused</b><span>Restarts when you ride off</span></div>
   <div class="lap-strip"><div class="ls-words"><b>Lap 2 marked</b><span>4:02 · 1.1 mi</span></div><button class="ls-undo">Undo</button></div>
@@ -93,7 +93,7 @@ for (const look of LOOKS) {
     await page.waitForTimeout(m === 'clear' ? 150 : 800);
     await take(`car ${m}`);
   }
-  await page.evaluate(() => { const h = window.antogoHub; h.stepMoment = function () { this.moment = { ...this.moment, moment: 'none' }; }; h.vehicles = []; h.moment = { ...h.moment, moment: 'none' }; h.stepAlerts = function () { this.alerts = [{ key: 'x', level: 'amber', word: 'HEART STRAP LOST', detail: 'Pretend strap · trying to reconnect', kind: 'sensor' }]; }; h.tell(); });
+  await page.evaluate(() => { const h = window.antogoHub; h.stepMoment = function () { this.moment = { ...this.moment, moment: 'none' }; }; h.vehicles = []; h.moment = { ...h.moment, moment: 'none' }; h.stepAlerts = function () { this.alerts = [{ key: 'x', level: 'amber', word: 'HEART-RATE SENSOR LOST', detail: 'Pretend heart-rate sensor · trying to reconnect', kind: 'sensor' }]; }; h.tell(); });
   await page.waitForTimeout(400);
   await take('alert');
   await page.evaluate(() => { const h = window.antogoHub; h.lap(); });

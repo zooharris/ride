@@ -48,8 +48,8 @@ describe('the line under the greeting', () => {
     const stock = [...Object.values(STANCE), COCKPIT_CALL_SHORT];
     // Cockpit's own calls for rest, as the suggestion makes them: after a hard day, and after days running.
     const hard = { id: 'r', start: new Date(2026, 11, 4, 9).getTime(), laps: [], samples: {} as never, summary: { secs: 3600, movSecs: 3600, dist: 30000, asc: 0, desc: 0, intensity: 0.95, load: 90, ftp: 250 } };
-    const yesterday = suggestToday({ day, rides: [hard], near: [], dayReads: [], onPhone: [], ftp: 250, hasFolder: false });
-    const running = suggestToday({ day, rides: [1, 2, 3].map((n) => ({ ...hard, id: `r${n}`, start: new Date(2026, 11, 5 - n, 9).getTime(), summary: { ...hard.summary, intensity: 0.6, load: 40 } })), near: [], dayReads: [], onPhone: [], ftp: 250, hasFolder: false });
+    const yesterday = suggestToday({ day, rides: [hard], near: [], dayReads: [], onPhone: [], ftp: 250, hasFolder: false, metrics: 'conventional' });
+    const running = suggestToday({ day, rides: [1, 2, 3].map((n) => ({ ...hard, id: `r${n}`, start: new Date(2026, 11, 5 - n, 9).getTime(), summary: { ...hard.summary, intensity: 0.6, load: 40 } })), near: [], dayReads: [], onPhone: [], ftp: 250, hasFolder: false, metrics: 'conventional' });
     for (const c of [yesterday[0]?.call, running[0]?.call]) { expect(c).toBeTruthy(); stock.push(c!); }
     for (const line of stock) {
       expect(line, line).not.toMatch(named);

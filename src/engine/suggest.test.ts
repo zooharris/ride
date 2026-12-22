@@ -6,7 +6,7 @@ const day = '2026-12-04';
 const at = (d: string, h = 9) => new Date(`${d}T${String(h).padStart(2, '0')}:00:00`).getTime();
 const ride = (d: string, min: number, intensity = 0.7, load = 60): RideRecord => ({ id: d, start: at(d), laps: [], samples: { t: [], lat: [], lon: [], alt: [], dist: [], spd: [], pw: [], hr: [], cad: [], mov: [] } as unknown as RideRecord['samples'],
   summary: { secs: min * 60, movSecs: min * 60, dist: min * 500, asc: 0, desc: 0, intensity, load, ftp: 250 } });
-const base: SuggestInput = { day, rides: [], near: [], dayReads: [], onPhone: [], ftp: 250, hasFolder: true };
+const base: SuggestInput = { day, rides: [], near: [], dayReads: [], onPhone: [], ftp: 250, hasFolder: true, metrics: 'conventional' };
 
 describe("today's suggestion", () => {
   it('with nothing to go on, an hour of endurance, said so', () => {
@@ -16,6 +16,12 @@ describe("today's suggestion", () => {
   it('a hard session tomorrow: easy and short today', () => {
     const [c] = suggestToday({ ...base, rides: [ride('2026-12-02', 90)], near: [{ date: '2026-12-05', family: 'threshold', minutes: 65, status: 'planned' }] });
     expect(c.title).toBe('Endurance ride'); expect(c.reason).toMatch(/tomorrow/);
+  });
+  it('a ride is hard from 0.85 in conventional figures and from 0.75 in Antogo\'s, each read in its own', () => {
+    const both = (intensity: number, eIntensity: number): RideRecord => { const r = ride('2026-12-03', 75, intensity, 60); return { ...r, summary: { ...r.summary, pAvg: 180, np: intensity * 250, ep: eIntensity * 250, eIntensity, eLoad: 45 } }; };
+    const call = (r: RideRecord, metrics: SuggestInput['metrics']) => suggestToday({ ...base, rides: [r, both(0.6, 0.55)].map((x, i) => ({ ...x, id: `${i}`, start: at(i ? '2026-11-30' : '2026-12-03') })), metrics })[0].call;
+    expect(call(both(0.84, 0.76), 'conventional')).toBeUndefined(); expect(call(both(0.84, 0.76), 'effective')).toMatch(/hard/);
+    expect(call(both(0.86, 0.74), 'conventional')).toMatch(/hard/); expect(call(both(0.86, 0.74), 'effective')).toBeUndefined();
   });
   it('hard yesterday: only a recovery spin, if you ride; the call goes to the top line', () => {
     const cards = suggestToday({ ...base, rides: [ride('2026-12-03', 75, 0.9, 95), ride('2026-11-30', 60)] });

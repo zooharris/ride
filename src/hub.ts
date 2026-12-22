@@ -2,8 +2,10 @@
  * The middle of the app: it takes what the phone and the sensors report (or what a practice ride pretends), hands it
  * to the recorder in the order it happened, and tells the screens when there is something new to draw.
  */
-import { Recorder, powerSums, toRecord, type Live, type Reading, type RideRecord } from './engine/recorder';
+import { Recorder, toRecord, type Live, type Reading, type RideRecord } from './engine/recorder';
 import { clockText } from './engine/fields';
+import { metricsOf, withEffective } from './engine/figures';
+import { setFamily } from './cycling/engine/metrics';
 import { OLD_WORKOUT_FIELD_IDS, TWO_WORKOUT_FIELD_IDS, WORKOUT_FIELDS, loadSettings, saveSettings, suggestMode, switchProfile, withProfiles, workoutFieldsPage, type Page, type Settings } from './settings';
 import { SensorDecoder } from './sources/decode';
 import { fromBase64, isNative, native, toBase64, type FoundSensor, type NativeEvent } from './sources/native';
@@ -276,6 +278,7 @@ export class Hub {
   private alertState: AlertState = startAlerts();
 
   constructor() {
+    setFamily(metricsOf(this.settings));
     this.rec = new Recorder(this.riderConfig());
     this.live = this.rec.live(Date.now());
   }
@@ -318,7 +321,7 @@ export class Hub {
     this.wxAhead = aheadNow(w, this.route ? this.wxSpots : [], this.settings.units === 'imperial');
     if (this.run && l.state !== 'idle') {
       const reading = this.run.basis === 'power' ? l.p3 : l.hr, was = this.workoutNow, rode = l.movSecs - this.runFrom;
-      if (l.state === 'recording') this.run.tick(rode, reading, powerSums(this.rec.ride));
+      if (l.state === 'recording') this.run.tick(rode, reading, this.rec.samples);
       const n = this.workoutNow = this.run.at(rode, reading);
       if (n) {
         l = { ...l, wkLow: n.band.low, wkHigh: n.band.high, wkLeft: n.left, wkTotalLeft: n.totalLeft, wkAvg: n.average };
@@ -413,6 +416,9 @@ export class Hub {
   update(change: Partial<Settings>): void {
     this.settings = withProfiles({ ...this.settings, ...change });
     saveSettings(this.settings);
+    // Which metrics lead: for the shared code, and for a workout under way.
+    setFamily(metricsOf(this.settings));
+    if (this.run) this.run.family = metricsOf(this.settings);
     if (change.keepAwake != null && this.rec.state !== 'idle') void native?.riding({ on: true, awake: change.keepAwake }).catch(() => undefined);
     this.rec.cfg = this.riderConfig();
     if (this.settings.numbers !== 'cycling' && (change.lthr != null || change.maxHr != null)) this.handZones();
@@ -983,7 +989,8 @@ export class Hub {
     try {
       for (const r of await listRides()) {
         if (r.start >= before.getTime() || !r.folder || r.trimmed || !r.samples.t.length) continue;
-        await saveRide(trimmed(r));
+        // Its Effective figures are worked out while its seconds are still here.
+        await saveRide(trimmed(withEffective(r)));
       }
     } catch { /* tried again at the next read */ }
   }
@@ -1836,6 +1843,7 @@ export class Hub {
     if (!this.workout) return undefined;
     const r = new WorkoutRun(this.workout.workout, this.profile(), this.workout.basis, this.workout.scale ?? 1);
     r.start = 'clock';
+    r.family = metricsOf(this.settings);
     return r;
   }
 
@@ -1898,7 +1906,7 @@ const dateWords = (ms: number) => new Date(ms).toLocaleDateString('en-US', { wee
 export const PRACTICE_LIGHTS: Array<[string, LightMode[]]> = [['practice-radar', TAIL_MODES], ['practice-front', VUE_MODES]];
 export const PRACTICE_LIGHT_NAMES: Record<string, string> = { 'practice-radar': 'Pretend radar', 'practice-front': 'Pretend front light' };
 /** The pretend devices' own names, as a real device reports its name. */
-export const PRACTICE_NAMES: Record<string, string> = { ...PRACTICE_LIGHT_NAMES, 'practice-power': 'Pretend power meter', 'practice-hr': 'Pretend heart strap', 'practice-watch': 'Pretend watch', 'practice-di2': 'Pretend Di2' };
+export const PRACTICE_NAMES: Record<string, string> = { ...PRACTICE_LIGHT_NAMES, 'practice-power': 'Pretend power meter', 'practice-hr': 'Pretend heart-rate sensor', 'practice-watch': 'Pretend watch', 'practice-di2': 'Pretend Di2' };
 /** The measures that go through the one-source rule, so a pretend device lists one only once it has sent it. */
 const SOURCE_KINDS = ['hr', 'power', 'cadence', 'speed'];
 

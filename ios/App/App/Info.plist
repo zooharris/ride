@@ -82,7 +82,7 @@
 	<key>NSHealthShareUsageDescription</key>
 	<string>Antogo Cockpit does not read anything from Apple Health. It only saves your rides there, and only if you turn that on in Settings.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>Antogo Cockpit uses Bluetooth to connect to your power meter, heart-rate strap and speed and cadence sensors.</string>
+	<string>Antogo Cockpit uses Bluetooth to connect to your power meter and your heart-rate, speed and cadence sensors.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSAppTransportSecurity</key>

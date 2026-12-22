@@ -3,6 +3,7 @@ import { Sky, WeatherTile, sceneOf, sceneWords } from './Weather';
 import { homeLine } from '../engine/homeLine';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { clockText, field, looksFor } from '../engine/fields';
+import { metricsOf } from '../engine/figures';
 import { sunTimes } from '../engine/sun';
 import type { Live, RideRecord } from '../engine/recorder';
 import { hub } from '../hub';
@@ -104,7 +105,7 @@ export function Home({ go, look, recovered, onRecovered }: { go: Go; look: (l: L
     // The same card as any other, so the tile keeps its size (7 Dec).
     todayTile = <Swiper colour="#2EE6A6">{[<TodayCard cap="Today · done" title={planned[0].workout.name} w={planned[0].workout} by="✓" reason="Today’s ride is done." />]}</Swiper>;
   } else {
-    const cards = suggestToday({ day, rides, near: sh?.near ?? [], dayReads: sh?.dayReads ?? [], onPhone: [...(sh?.sent ?? []), ...(sh?.coming ?? []).filter((c) => c.date > day)], ftp: s.ftp, hasFolder: !!s.folder });
+    const cards = suggestToday({ day, rides, near: sh?.near ?? [], dayReads: sh?.dayReads ?? [], onPhone: [...(sh?.sent ?? []), ...(sh?.coming ?? []).filter((c) => c.date > day)], ftp: s.ftp, hasFolder: !!s.folder, metrics: metricsOf(s) });
     const colour = (c: SuggestCard) => (c.ifRide ? '#C77DFF' : c.who === 'antogo' ? '#6fd6ef' : c.who === 'phone' ? '#2EE6A6' : '#FFC53D');
     // Captions say what the card is, never which app it came from (Todd, 9 Dec).
     const capOf = (c: SuggestCard) => (c.who === 'phone' ? 'Also fits today' : c.ifRide ? 'If you ride today' : `Suggested today${c.asOf ? ` · as of ${new Date(`${c.asOf}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long' })}` : ''}`);
@@ -213,6 +214,7 @@ const sampleChart = () => ({ alt: Array.from({ length: 120 }, (_, i) => 120 + 40
 /** Sample readings so a page being edited shows what it will look like, whether or not sensors are connected. */
 const SAMPLE: Live = {
   state: 'recording', moving: true, power: 246, p3: 248, p5: 247, p10: 244, p30: 239, pAvg: 214, pMax: 612, np: 231, intensity: 0.88, pctFtp: 94, pZone: 4, wkg: 3.3, kj: 946, load: 96,
+  ep: 214, eIntensity: 0.81, eLoad: 82, lapEp: 232, lapEIntensity: 0.88, lapELoad: 11, lastLapEp: 219, lapIntensity: 0.92, lapLoad: 12, lastLapNp: 230,
   lapP: 238, lapNp: 244, lapPMax: 480, lastLapP: 221, balance: 49, hr: 152, hrAvg: 141, hrMax: 171, hrPct: 84, hrZone: 4, lapHr: 149, spd: 8.67, spdAvg: 8.1, spdMax: 17.2, lapSpd: 8.4,
   cad: 91, cadAvg: 88, cadMax: 118, lapCad: 90, dist: 37980, lapDist: 4020, movSecs: 4448, elapsed: 4710, lapSecs: 492, lapN: 4, alt: 138, asc: 378, desc: 351, grade: 2.4, vam: 520, heading: 315, kcal: 946, gpsAcc: 5,
 };
@@ -222,7 +224,7 @@ const sampleLive = (): Live => {
   if (has) return l;
   const { ftp, maxHr } = hub.settings;
   // The sample follows the rider's own settings, so the zone colours shown are the ones they will see.
-  return { ...SAMPLE, power: ftp * 0.93, p3: ftp * 0.94, p5: ftp * 0.94, p10: ftp * 0.92, p30: ftp * 0.9, pAvg: ftp * 0.78, np: ftp * 0.86, lapP: ftp * 0.9, lapNp: ftp * 0.92, lastLapP: ftp * 0.84, pMax: ftp * 2.4, hr: maxHr * 0.84, hrAvg: maxHr * 0.78, hrMax: maxHr * 0.95, lapHr: maxHr * 0.83 };
+  return { ...SAMPLE, power: ftp * 0.93, p3: ftp * 0.94, p5: ftp * 0.94, p10: ftp * 0.92, p30: ftp * 0.9, pAvg: ftp * 0.78, np: ftp * 0.86, ep: ftp * 0.81, lapEp: ftp * 0.88, lastLapEp: ftp * 0.83, lastLapNp: ftp * 0.87, lapP: ftp * 0.9, lapNp: ftp * 0.92, lastLapP: ftp * 0.84, pMax: ftp * 2.4, hr: maxHr * 0.84, hrAvg: maxHr * 0.78, hrMax: maxHr * 0.95, lapHr: maxHr * 0.83 };
 };
 const sampleRecent = () => {
   const r = hub.rec.recent;
@@ -325,7 +327,7 @@ function AddPage({ back, done }: { back: () => void; done: (openId?: string) => 
     <div class="screen still">
       <Header title="Add a page" onBack={back} />
       <div class="ap-grid">
-        {ADD_PAGE.map((name) => { const t = TEMPLATES.find((x) => x.name === name)!, blocks = t.make(); return (
+        {ADD_PAGE.map((name) => { const t = TEMPLATES.find((x) => x.name === name)!, blocks = t.make(metricsOf(hub.settings)); return (
           <button class="ap-card" onClick={() => add(name, blocks)} aria-label={`${name}: ${t.hint}`}>
             <div class="ap-pic">{rowsOf(blocks).map((row) => <div style={{ flex: `${rowWeight(row)} 1 0` }}>{row.map((b) => <i class={kind(b)} style={{ flex: b.kind !== 'field' ? 6 : SPAN_OF[b.size] }} />)}</div>)}</div>
             <b>{name}</b>
@@ -558,6 +560,9 @@ export function SettingsScreen({ back, setup, part = 'settings' }: { back: () =>
         <div class="st-row"><b class="grow">Units</b><div class="seg2">{(['imperial', 'metric'] as Units[]).map((u) => <button class={s.units === u ? 'on' : ''} disabled={s.numbers === 'cycling'} onClick={() => hub.update({ units: u })}>{u === 'imperial' ? 'Miles' : 'Km'}</button>)}</div></div>
         <Switch name="Pause when I stop" sub="The timer stops at a stop and starts as you ride off" on={s.autoPause} set={(v) => hub.update({ autoPause: v })} />
         <div class="st-row col"><b>Colors</b><div class="seg2 five">{LOOKS5.map(([t, name]) => <button class={lookOn(t) ? 'on' : ''} onClick={() => hub.chooseLook(t)}>{name}</button>)}</div></div>
+        <div class="st-row col"><b>Metrics</b><div class="seg2">{([['effective', "Antogo's"], ['conventional', 'Conventional']] as const).map(([v, name]) => <button class={metricsOf(s) === v ? 'on' : ''} aria-pressed={metricsOf(s) === v} onClick={() => hub.update({ metrics: v })}>{name}</button>)}</div>
+          <small><b class="st-lead">Antogo's metrics</b>: Effective Power, Effective Intensity and Effective Load come first.</small>
+          <small><b class="st-lead">Conventional metrics</b>: Weighted power, Intensity and Load come first.</small></div>
         <Switch name="3D map" sub="Tilts the map toward the road ahead while you ride" on={!!s.map3d} set={(v) => hub.update({ map3d: v })} />
         <Switch name="Lap and Pause buttons" sub="On every ride page, beside the page dots" on={s.lapPauseButtons !== false} set={(v) => hub.update({ lapPauseButtons: v })} />
         <Switch name="Battery saver" sub={SAVER_LINE} on={s.saver === 'on'} set={(v) => hub.setSaver(v)} />
@@ -690,12 +695,21 @@ const HELP: Array<[string, string, string[]]> = [
     'Workouts come from Antogo (planned for a day, or sent to the phone), or from a workout file. Open Workouts on Home to see them, and tap one to ride it.',
     'During the workout its page comes first. At the top is the step and its time left, with a ring that empties.',
     'The big number is your power now (smoothed over 3 seconds). The target is written beside "Target". Below, the bar shows the target range in white, your power now as a thin mark, and "Step so far" as a solid marker.',
-    '"Step so far" is your average for the step\'s first 30 seconds, and then your weighted power, which counts hard surges as your body feels them.',
+    '"Step so far" is your average for the step\'s first 30 seconds, and then your Effective Power for the step, which follows your power the way your body does, a little behind. Only the step itself counts, not what you rode before it. With conventional metrics chosen in Settings, it is your weighted power instead.',
     'The tile\'s color says how the step is going, judged by the step so far, not by the moment: green inside the range; light green just outside; then amber, orange and red as it drifts further away.',
     'Swipe up for Easier and Harder (the whole workout, 1% at a time) and Skip step.',
     'On your other pages, a one-line strip shows the step, its target and its time left.',
     'With a route as well, the workout page keeps its own fields at their usual sizes and shows no map. When a turn comes within 400 m (a quarter mile), or you leave the route, the turn sign shows across the page; once you are past the turn or back on the route, it clears.',
     'If you do not want to finish a workout, end the ride and start a free one.',
+  ]],
+  ['Antogo\'s metrics and conventional metrics', 'Two sets of power figures, and which comes first', [
+    'Your body does not feel each change in power at once: your breathing and heart rate follow about a minute behind. Effective Power follows your power with that same delay, so a short surge counts for less and a long effort for all it is.',
+    'Effective Intensity is Effective Power as a share of your FTP. Effective Load puts intensity and time together: an hour at your FTP is 100.',
+    'The conventional figures are Weighted power, Intensity and Load. Weighted power averages your power over 30 seconds and counts hard surges heavily, so on an uneven ride it is usually the higher of the two. On a steady ride they are nearly the same.',
+    'Choose which come first in Settings, under Metrics. The choice sets the figures on a ride\'s summary and in Activities, a workout\'s load, "Step so far" on the workout page, the ready-made pages you add from then on, and the watch\'s four fields until you change its pages. Pages you already have stay as they are.',
+    'Whichever you choose, the fields of both are always there: press and hold a field on a ride page, tap Power or Laps, and pick. You can put Weighted power and Effective Power side by side.',
+    'In the smallest boxes the names are shortened: EP is Effective Power, WP is Weighted power, and "Int." is Intensity.',
+    'The ride file holds both sets, so other apps find the conventional figures where they expect them.',
   ]],
   ['Climbs', 'The climb drawer and the climb page', [
     'Cockpit knows a climb when it sees one: about half a mile at 5%, or steeper and shorter. With a route, it knows the climbs ahead of time.',

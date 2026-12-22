@@ -15,6 +15,7 @@ import { field } from '../engine/fields';
 export function sampleWatchLive(ftp: number, maxHr: number): Live {
   return {
     state: 'recording', moving: true, power: ftp * 0.93, p3: ftp * 0.94, p5: ftp * 0.94, p10: ftp * 0.92, p30: ftp * 0.9, pAvg: ftp * 0.78, pMax: ftp * 2.4, np: ftp * 0.86,
+    ep: ftp * 0.81, eIntensity: 0.81, eLoad: 82, lapEp: ftp * 0.88, lapEIntensity: 0.88, lapELoad: 11, lastLapEp: ftp * 0.83, lapIntensity: 0.92, lapLoad: 12, lastLapNp: ftp * 0.87,
     intensity: 0.86, pctFtp: 94, pZone: 4, wkg: 3.3, kj: 946, load: 96, lapP: ftp * 0.9, lapNp: ftp * 0.92, lapPMax: ftp * 1.9, lastLapP: ftp * 0.84, balance: 49,
     hr: maxHr * 0.84, hrAvg: maxHr * 0.78, hrMax: maxHr * 0.95, hrPct: 84, hrZone: 4, lapHr: maxHr * 0.83, spd: 8.22, spdAvg: 8.1, spdMax: 17.2, lapSpd: 8.4,
     cad: 88, cadAvg: 87, cadMax: 118, lapCad: 90, dist: 37980, lapDist: 4020, movSecs: 4360, elapsed: 4710, lapSecs: 492, lapN: 4,

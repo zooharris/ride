@@ -14,7 +14,7 @@ const SEMI = 2 ** 31 / 180;
 function records(bytes: Uint8Array): Array<{ t?: number; lat?: number; lon?: number }> {
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const headerSize = bytes[0], dataSize = dv.getUint32(4, true);
-  const defs = new Map<number, { global: number; little: boolean; fields: Array<{ num: number; size: number }> }>();
+  const defs = new Map<number, { global: number; little: boolean; fields: Array<{ num: number; size: number }>; added: number }>();
   const out: Array<{ t?: number; lat?: number; lon?: number }> = [];
   let p = headerSize; const end = headerSize + dataSize;
   while (p < end) {
@@ -25,8 +25,9 @@ function records(bytes: Uint8Array): Array<{ t?: number; lat?: number; lon?: num
       const little = bytes[p + 1] === 0, global = little ? dv.getUint16(p + 2, true) : dv.getUint16(p + 2, false), n = bytes[p + 4];
       const fields = []; p += 5;
       for (let i = 0; i < n; i++) { fields.push({ num: bytes[p], size: bytes[p + 1] }); p += 3; }
-      if (h & 0x20) { const dn = bytes[p++]; p += dn * 3; }
-      defs.set(local, { global, little, fields });
+      let added = 0;
+      if (h & 0x20) { const dn = bytes[p++]; for (let i = 0; i < dn; i++) { added += bytes[p + 1]; p += 3; } }
+      defs.set(local, { global, little, fields, added });
       continue;
     }
     const d = defs.get(local)!;
@@ -40,6 +41,7 @@ function records(bytes: Uint8Array): Array<{ t?: number; lat?: number; lon?: num
       }
       p += f.size;
     }
+    p += d.added;
     if (d.global === 20) out.push(rec);
   }
   return out;

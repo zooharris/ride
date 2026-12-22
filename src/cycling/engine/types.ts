@@ -17,6 +17,13 @@ export interface Profile {
   /** The day the threshold heart rate last changed (YYYY-MM-DD), stamped by the database whenever it does. */
   lthrSetOn?: string;
   maxHr: number;        // bpm
+  /**
+   * The max heart rate Antogo learned from the rider's recordings (15 Dec 2026), kept beside `maxHr` when it set it: while
+   * the two are equal, the max heart rate in use is a learned one, and a number the rider typed, on any device, wins over
+   * it when devices combine (see profileMerge). Typing any other number leaves them unequal. Builds before this one
+   * carry it unread.
+   */
+  maxHrLearned?: number;
   restingHr: number;    // bpm
   /**
    * The rider's zone tables. Each has a mode: 'pct' (shares of the threshold,
@@ -221,7 +228,7 @@ export interface Workout {
   /** Ridden only in the ride player on a trainer: never sent to the Garmin (a Garmin workout is a fixed list of steps; it can't run until you fail). */
   trainerOnly?: boolean;
   /** A fitness test whose recording the app turns into results (FTP, VO2max, threshold heart rate). */
-  test?: 'ramp' | '20min';
+  test?: 'ramp' | '20min' | 'stc';
   /**
    * A Library strength session's quality, focus and equipment (30 Oct 2026). `dose` is set on the copy
    * a plan or the rider puts on the calendar; the Library's own session carries none and is shown at
@@ -231,7 +238,7 @@ export interface Workout {
   /** For a calendar copy of a Library session: the Library session it came from. */
   libraryId?: string;
   /** What it is for, how long, how hard, and how it rides outdoors (9 Nov 2026): set on every Library workout; see library/tags.ts. */
-  tags?: import('../library/tags').WorkoutTags;
+  tags?: import('../library/tags').StoredTags;
   /** Skills the ride teaches (12 Nov 2026, the ride design guide, section 12). */
   skills?: import('../library/trains').Skill[];
   /** One or two sentences on why its efforts come in the order they do (the guide, section 5). */
@@ -271,6 +278,16 @@ export interface PlannedWorkout {
   userEdited?: boolean;
   /** When a session was moved here, the date it came from. */
   movedFrom?: string;
+  /**
+   * When the rider last moved it (9 Dec 2026), so a copy on another device that has not yet heard of the move, and
+   * has since only been marked missed there, cannot take it back (data/devicesync moveWins).
+   */
+  movedAt?: string;
+  /**
+   * When the rider last replaced its workout (10 Dec 2026), so a copy on another device that has not yet heard of the
+   * replacement, and has since only been marked missed there, cannot take it back (data/devicesync replaceWins).
+   */
+  replacedAt?: string;
   /**
    * Done on a different day from the one planned (13 Nov 2026): the session moved to the day its recording was made
    * (`date`), and this is the day it was planned for. Undoing the match puts it back here. See sync/doneDay.ts.
@@ -402,6 +419,25 @@ export interface Ride {
   intensityFactor?: number; // a fraction of FTP (0.84), known only for rides with power
   averageHr?: number;
   maxHr?: number;
+  /**
+   * Antogo's metrics (Build 1, Stage 1, 22 Dec 2026), beside the conventional figures above. Read them through
+   * engine/metrics, which gives the family the rider chose. `effectiveLoad` is there only when the activity has a
+   * second load: one scored by heart rate, a walk or a strength session has the one load, `tss`, in both families.
+   */
+  effectivePower?: number;
+  effectiveIntensity?: number;
+  effectiveLoad?: number;
+  /** Carbohydrate used by Antogo's own estimate, from Effective Intensity. */
+  effectiveCarbsG?: number;
+  /**
+   * Where Effective Power came from: the ride's recording, the data service's second-by-second data, or the ride's two
+   * totals ('summary'). 'load': nothing to work it out from, so the ride's conventional load counts in Effective totals.
+   */
+  effectiveFrom?: 'recording' | 'stream' | 'summary' | 'load';
+  /** The data service was asked for this ride's second-by-second data and has none (not asked again). */
+  effectiveTried?: boolean;
+  /** Left out of training load by the rider: what `effectiveLoad` would have been, beside `uncountedTss`. */
+  uncountedEffective?: number;
   /** How `tss` was arrived at: 'power', 'heart-rate', Intervals.icu's own load, or a duration estimate (no power, no heart rate). */
   tssBasis?: 'power' | 'heart-rate' | 'intervals' | 'estimate' | 'effort';
   /** Not training: a "ride" at car speed, or a recording too short to mean anything. Counts 0 and is hidden from lists. */
@@ -455,8 +491,11 @@ export interface Ride {
   rpe?: number;
   /** Carbohydrate used, grams, as Intervals.icu estimates it. */
   carbsUsedG?: number;
-  /** The deepest the reserve above FTP (W') was drawn down, kJ. */
-  reserveUsedKj?: number;
+  /** Peak STC use (Build 1, Stage 3): the deepest the rider's STC was drawn down, as a share of it; and the most work above FTP in one unbroken effort, joules. For a rider with an STC test. */
+  peakStc?: number;
+  stcEffortJ?: number;
+  /** The STC those were worked out with (engine/stc, stcSig). */
+  stcSig?: string;
   /** Weather on the ride, from Intervals.icu: air temperature, how it felt, wind speed (m/s), share of the ride into a headwind (%). */
   weatherTempC?: number;
   feelsLikeC?: number;
@@ -478,6 +517,12 @@ export interface Ride {
   startFromFile?: boolean;
   /** The share of the time ridden that has power (0 to 1), from the recording: under 1 when the power meter dropped out. */
   powerCoverage?: number;
+  /**
+   * Read from Apple Health (11 Dec 2026): the app or device that wrote it there ("Apple Watch", "Oura"). Such an
+   * activity is brought in as a file Antogo makes from the workout, and never leaves this device in the folder's rides,
+   * a backup's activities or anything else an older copy of Antogo reads.
+   */
+  health?: string;
 }
 
 export interface Wellness {
@@ -502,6 +547,12 @@ export interface Wellness {
   /** HRV as SDNN (ms), beside the usual rMSSD, when sent. */
   hrvSdnn?: number;
   bodyFatPct?: number;
+  /**
+   * Where each reading of the day came from (11 Dec 2026, Sources): by kind of reading ('sleep', 'hrv', ...) or by
+   * field for the rest, the id of its source (data/sources). This device only: never in the folder's `days` or a backup's
+   * wellness, which an older copy of Antogo reads.
+   */
+  from?: Record<string, string>;
 }
 
 /**

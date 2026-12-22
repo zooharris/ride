@@ -7,7 +7,7 @@
  */
 import { stepSensorGrade, type SensorGrade } from './climb';
 import { hrZone, powerZone } from './zones';
-import { PowerRun, averagePower, intensityOf, loadOf, weightedPower, WINDOW_S, type PowerSums } from '../cycling/engine/ridePower';
+import { PowerRun, averagePower, effectivePower, intensityOf, loadOf, weightedPower, WINDOW_S, type PowerSums } from '../cycling/engine/ridePower';
 
 export interface RiderConfig { ftp: number; maxHr: number; weightKg: number; autoPause: boolean }
 
@@ -23,7 +23,7 @@ export interface Totals {
   hrSum: number; hrN: number; hrMax: number;
   cadSum: number; cadN: number; cadMax: number;
   spdMax: number; asc: number; desc: number;
-  /** The squares of the 60-second delayed power added up (Effective Power), over `pwN` seconds. Worked out as the ride goes on; not kept with a ride yet (Build 1, Stage 0). */
+  /** The squares of the 60-second delayed power added up (Effective Power), over `pwN` seconds. Rides saved before Build 1 have none (engine/figures works it out for them). */
   pw2?: number;
 }
 const newTotals = (start: number): Totals => ({ start, secs: 0, movSecs: 0, dist: 0, pwSum: 0, pwN: 0, pwMax: 0, np4: 0, npN: 0, kj: 0, hrSum: 0, hrN: 0, hrMax: 0, cadSum: 0, cadN: 0, cadMax: 0, spdMax: 0, asc: 0, desc: 0, pw2: 0 });
@@ -43,6 +43,8 @@ export const powerSums = (a: Totals): PowerSums => ({ n: a.pwN, sum: a.pwSum, qN
 export const avgPower = (a: Totals) => averagePower(powerSums(a));
 /** Weighted power: the fourth-power mean of 30-second average power, which weights hard efforts as the body feels them. Under 30 seconds, the average. */
 export const normPower = (a: Totals) => weightedPower(powerSums(a));
+/** Effective Power: the power as the body follows it, a 60-second delay behind, which runs on from lap to lap. */
+export const effPower = (a: Totals) => (a.pw2 == null ? undefined : effectivePower(powerSums(a)));
 /** Weighted power as the screens show it while riding: nothing until a 30-second window is full, and a new lap's from its first second. */
 const liveWeighted = (a: Totals) => (a.npN ? (a.np4 / a.npN) ** 0.25 : undefined);
 export const avgHr = (a: Totals) => (a.hrN ? a.hrSum / a.hrN : undefined);
@@ -65,8 +67,10 @@ export interface Live {
   /** The climb under way: climbed so far, seconds on it, its average gradient so far. */ clClimbed?: number; clSecs?: number; clAvg?: number;
   moving: boolean;
   power?: number; p3?: number; p5?: number; p10?: number; p30?: number; pAvg?: number; pMax?: number; np?: number;
+  /** Antogo's metrics: Effective Power, Effective Intensity and Effective Load, for the ride, the lap and the last lap. */
+  ep?: number; eIntensity?: number; eLoad?: number; lapEp?: number; lapEIntensity?: number; lapELoad?: number; lastLapEp?: number;
   intensity?: number; pctFtp?: number; pZone?: number; wkg?: number; kj?: number; load?: number;
-  lapP?: number; lapNp?: number; lapPMax?: number; lastLapP?: number; balance?: number;
+  lapP?: number; lapNp?: number; lapIntensity?: number; lapLoad?: number; lastLapNp?: number; lapPMax?: number; lastLapP?: number; balance?: number;
   hr?: number; hrAvg?: number; hrMax?: number; hrPct?: number; hrZone?: number; lapHr?: number; lastLapHr?: number;
   spd?: number; spdAvg?: number; spdMax?: number; lapSpd?: number; lastLapSpd?: number;
   cad?: number; cadAvg?: number; cadMax?: number; lapCad?: number; lastLapCad?: number;
@@ -299,6 +303,7 @@ export class Recorder {
     const p3 = hasPower ? mean(r.pw, 3) ?? power : undefined;
     const np = this.ride.pwN >= WINDOW_S ? normPower(this.ride) : undefined;
     const intensity = intensityOf(np, ftp);
+    const ep = effPower(this.ride), lapNp = liveWeighted(this.lap), lapEp = effPower(this.lap);
     const last = this.laps[this.laps.length - 1];
     let vam: number | undefined;
     if (this.vamRing.length >= 20 && this.moving) {
@@ -313,7 +318,10 @@ export class Recorder {
       intensity, pctFtp: p3 != null && ftp > 0 ? (p3 / ftp) * 100 : undefined, pZone: powerZone(p3, ftp),
       wkg: p3 != null && weightKg > 0 ? p3 / weightKg : undefined, kj: this.ride.pwN ? this.ride.kj : undefined,
       load: loadOf(this.ride.movSecs, np, ftp),
-      lapP: avgPower(this.lap), lapNp: liveWeighted(this.lap), lapPMax: this.lap.pwN ? this.lap.pwMax : undefined, lastLapP: last ? avgPower(last) : undefined,
+      ep, eIntensity: intensityOf(ep, ftp), eLoad: loadOf(this.ride.movSecs, ep, ftp),
+      lapEp, lapEIntensity: intensityOf(lapEp, ftp), lapELoad: loadOf(this.lap.movSecs, lapEp, ftp), lastLapEp: last && effPower(last),
+      lapIntensity: intensityOf(lapNp, ftp), lapLoad: loadOf(this.lap.movSecs, lapNp, ftp), lastLapNp: last && normPower(last),
+      lapP: avgPower(this.lap), lapNp, lapPMax: this.lap.pwN ? this.lap.pwMax : undefined, lastLapP: last ? avgPower(last) : undefined,
       balance: this.fresh(this.cur.balance, now, FRESH_MS.power),
       hr, hrAvg: avgHr(this.ride), hrMax: this.ride.hrN ? this.ride.hrMax : undefined, hrPct: hr != null && maxHr > 0 ? (hr / maxHr) * 100 : undefined, hrZone: hrZone(hr, maxHr), lapHr: avgHr(this.lap), lastLapHr: last ? avgHr(last) : undefined,
       spd, spdAvg: avgSpeed(this.ride), spdMax: this.ride.spdMax > 0 ? this.ride.spdMax : undefined, lapSpd: avgSpeed(this.lap), lastLapSpd: last ? avgSpeed(last) : undefined,
@@ -331,6 +339,8 @@ export class Recorder {
 export interface RideSummary {
   secs: number; movSecs: number; dist: number; asc: number; desc: number;
   pAvg?: number; pMax?: number; np?: number; intensity?: number; load?: number; kj?: number;
+  /** Effective Power, Effective Intensity and Effective Load. Read them through engine/figures: rides saved before Build 1 have none. */
+  ep?: number; eIntensity?: number; eLoad?: number;
   hrAvg?: number; hrMax?: number; cadAvg?: number; spdAvg?: number; spdMax?: number; ftp: number;
 }
 export interface RideRecord {
@@ -359,17 +369,17 @@ export interface RideRecord {
 export function summarise(rec: Recorder): RideSummary {
   const a = rec.ride, { ftp } = rec.cfg;
   const np = normPower(a);
-  const intensity = intensityOf(np, ftp);
+  const intensity = intensityOf(np, ftp), ep = effPower(a);
   const n = rec.samples.t.length;
   return {
     secs: n ? rec.samples.t[n - 1] : 0, movSecs: a.movSecs, dist: a.dist, asc: a.asc, desc: a.desc,
     pAvg: avgPower(a), pMax: a.pwN ? a.pwMax : undefined, np, intensity,
-    load: loadOf(a.movSecs, np, ftp), kj: a.pwN ? a.kj : undefined,
+    load: loadOf(a.movSecs, np, ftp), ep, eIntensity: intensityOf(ep, ftp), eLoad: loadOf(a.movSecs, ep, ftp), kj: a.pwN ? a.kj : undefined,
     hrAvg: avgHr(a), hrMax: a.hrN ? a.hrMax : undefined, cadAvg: avgCad(a), spdAvg: avgSpeed(a), spdMax: a.spdMax || undefined, ftp,
   };
 }
 
 export function toRecord(rec: Recorder): RideRecord {
-  const laps = (rec.state === 'idle' ? rec.laps : [...rec.laps, rec.lap]).map(({ pw2: _notKeptYet, ...lap }) => lap);
+  const laps = (rec.state === 'idle' ? rec.laps : [...rec.laps, rec.lap]).map((lap) => ({ ...lap }));
   return { id: `ride-${rec.startMs}`, start: rec.startMs, summary: summarise(rec), laps, samples: rec.samples };
 }

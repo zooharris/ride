@@ -7,6 +7,7 @@ import { diagWords } from '../watch/frame';
 import { ClimbResults } from './ClimbFields';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { clockText } from '../engine/fields';
+import { figuresOf, metricsOf } from '../engine/figures';
 import { avgHr, avgPower, avgSpeed, type RideRecord } from '../engine/recorder';
 import { POWER_ZONE_NAMES, powerZone, zoneColoursFor } from '../engine/zones';
 import { encodeFit, fitName } from '../export/fit';
@@ -62,10 +63,11 @@ export function Summary({ ride, onDone, onDelete }: { ride: RideRecord; onDone: 
   const line = useMemo(() => rideLine(ride), [ride.id, ride.trimmed]);
   const head: Array<[string, string]> = [[dist(m.dist), u ? 'mi' : 'km'], [clockText(m.movSecs), '']];
   if (m.asc > 0 || line) head.push([alt(m.asc), u ? 'ft up' : 'm up']);
+  const lead = metricsOf(hub.settings), own = lead === 'effective', x = figuresOf(ride, lead);
   const stats: Array<[string, string, string]> = [
     ['Avg speed', spd(m.spdAvg), u ? 'mph' : 'km/h'], ['Max speed', spd(m.spdMax), u ? 'mph' : 'km/h'], ['Elapsed', clockText(m.secs), ''],
-    ['Avg power', n0(m.pAvg), 'W'], ['Weighted', n0(m.np), 'W'], ['Intensity', m.intensity == null ? '––' : m.intensity.toFixed(2), ''],
-    ['Max power', n0(m.pMax), 'W'], ['Work', n0(m.kj), 'kJ'], ['Load', n0(m.load), ''],
+    ['Avg power', n0(m.pAvg), 'W'], [own ? 'Eff. power' : 'Weighted', n0(x.power), 'W'], [own ? 'Eff. intensity' : 'Intensity', x.intensity == null ? '––' : x.intensity.toFixed(2), ''],
+    ['Max power', n0(m.pMax), 'W'], ['Work', n0(m.kj), 'kJ'], [own ? 'Eff. load' : 'Load', n0(x.load), ''],
     ['Avg heart', n0(m.hrAvg), 'bpm'], ['Max heart', n0(m.hrMax), 'bpm'], ['Cadence', n0(m.cadAvg), 'rpm'],
   ];
   // A finger on the chart: the same place on the map, found by how far along the ride it is.
@@ -122,7 +124,7 @@ export function Summary({ ride, onDone, onDelete }: { ride: RideRecord; onDone: 
         : kept?.health && hub.settings.healthSave ? <div class="sum-health fail" role="status">Not added to Apple Health.<button onClick={() => void hub.retryHealth(ride.id)}>Try again</button></div> : null}
       {/* Diagnostics (10 Dec), for this test period only; removed before public release. */}
       {ride.diag ? <div class="sum-note diag">Diagnostics: {diagWords(ride.diag)}.</div> : null}
-      {ride.trimmed ? <div class="sum-note">Second-by-second detail was cleared after {(hub.settings.detailMonths ?? 12) === 3 ? 'three months' : 'a year'}{folder ? '; it is whole in Antogo' : ''}.</div> : null}
+      {ride.trimmed ? <div class="sum-note">Second-by-second detail was cleared after {(hub.settings.detailMonths ?? 12) === 3 ? 'three months' : 'a year'}{folder ? '; it is whole in Antogo' : ''}.{x.fromTotals ? ' Effective Power is worked out from the ride’s totals.' : ''}</div> : null}
       {track.length > 1 ? <div class="route-map ride-map sum-map" ref={mapBox}><MapBlock live={{ ...hub.live, lat: undefined, lon: undefined }} settings={hub.settings} track={track} preview mark={mark} /></div> : <div class="sum-map empty" ref={mapBox} />}
       {line ? <HeightChart line={line} lineId={ride.id} settings={hub.settings} onPoint={setPoint} readout={readout} showKey={!small} /> : null}
       {shown.length ? <div class="sum-stats">{shown.map(([label, value, unit]) => <div class="ss"><span>{label}</span><b>{value}{unit ? <small>{unit}</small> : null}</b></div>)}</div> : null}

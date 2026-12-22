@@ -9,7 +9,8 @@
  */
 import { FIELDS, field, type FieldDef } from '../engine/fields';
 import type { Live } from '../engine/recorder';
-import type { Settings } from '../settings';
+import { ledField, type Settings } from '../settings';
+import { family, type MetricFamily } from '../cycling/engine/metrics';
 import { shortCaption } from './captions';
 
 export type WatchPageKind = 'key' | 'four' | 'two' | 'one' | 'workout' | 'turn' | 'map' | 'music';
@@ -42,22 +43,23 @@ export const WATCH_LEFT_OUT: Record<string, string> = {
 export const WATCH_FIELDS: FieldDef[] = FIELDS.filter((f) => !(f.id in WATCH_LEFT_OUT));
 const watchField = (id: string) => WATCH_FIELDS.some((f) => f.id === id);
 
-/** The starting set for a new rider (boards 2, 3, 4, 9 and 10), who need never open the setup. */
-export function startingWatchPages(): WatchPage[] {
+/** The starting set for a new rider (boards 2, 3, 4, 9 and 10), who need never open the setup. Its power figure is that of
+ *  the family that leads, and follows the choice until the rider changes a page. */
+export function startingWatchPages(lead: MetricFamily = family()): WatchPage[] {
   return [
     { id: 'w-key', kind: 'key', fields: ['p3', 'hr', 'spd'] },
     { id: 'w-workout', kind: 'workout', fields: [] },
     { id: 'w-turn', kind: 'turn', fields: [] },
     { id: 'w-map', kind: 'map', fields: [] },
-    { id: 'w-four', kind: 'four', fields: ['np', 'hr', 'cad', 'dist'] },
+    { id: 'w-four', kind: 'four', fields: [ledField('np', lead), 'hr', 'cad', 'dist'] },
     { id: 'w-music', kind: 'music', fields: [] },
   ];
 }
 
 /** A list as it may be used: at most eight pages, each with exactly its kind's fields, every field one the watch can read. */
-export function tidyWatchPages(list: WatchPage[] | undefined): WatchPage[] {
-  const src = list && list.length ? list : startingWatchPages();
-  const defaults = startingWatchPages();
+export function tidyWatchPages(list: WatchPage[] | undefined, lead: MetricFamily = family()): WatchPage[] {
+  const src = list && list.length ? list : startingWatchPages(lead);
+  const defaults = startingWatchPages(lead);
   return src.slice(0, WATCH_PAGES.maxPages).map((p) => {
     const n = WATCH_KINDS[p.kind]?.fields ?? 0;
     const fill = defaults.find((d) => d.kind === p.kind)?.fields ?? ['p3', 'hr', 'spd', 'dist'];

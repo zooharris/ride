@@ -13,13 +13,15 @@ import type { Workout } from '../cycling/engine/types';
 import { workoutSeconds } from '../cycling/engine/workout';
 import type { DayRead, NearRide, SentWorkout, ComingRide } from '../link';
 import type { RideRecord } from './recorder';
+import { figuresOf, type MetricFamily } from './figures';
+import { FIXED } from '../cycling/engine/metrics';
 
 /** Every number the suggestion uses. */
 export const SUGGEST = {
   /** Kinds of work counted as hard. */
   hard: ['tempo', 'sweetspot', 'threshold', 'vo2max', 'anaerobic', 'test'],
-  /** A recorded ride counts as hard at this intensity or above… */
-  hardIntensity: 0.85,
+  /** A recorded ride counts as hard at this intensity or above, in the family that leads (the number is Antogo's own)… */
+  hardIntensity: { conventional: FIXED.conventional.intensity.hard, effective: FIXED.effective.intensity.hard },
   /** …or with this much more load than the middle of the rider's recent rides. */
   hardLoadOver: 1.3,
   /** Days back counted as "riding three days running". */
@@ -67,6 +69,8 @@ export interface SuggestInput {
   onPhone: Array<SentWorkout | ComingRide>;
   ftp: number;
   hasFolder: boolean;
+  /** Which family rides are judged in. */
+  metrics: MetricFamily;
 }
 
 const dayOf = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -87,11 +91,11 @@ export function suggestToday(inp: SuggestInput): SuggestCard[] {
   const { day } = inp;
   const yesterday = shift(day, -1), tomorrow = shift(day, 1);
   const recent = inp.rides.filter((r) => r.start >= new Date(`${shift(day, -SUGGEST.recentDays)}T00:00:00`).getTime() && dayOf(r.start) < day);
-  const loads = recent.map((r) => r.summary.load ?? 0).filter((x) => x > 0);
+  const loads = recent.map((r) => figuresOf(r, inp.metrics).load ?? 0).filter((x) => x > 0);
   const usualLoad = median(loads);
   const usual = clamp(Math.round(median([...recent.map((r) => r.summary.movSecs / 60), ...inp.near.filter((n) => n.status === 'completed').map((n) => n.minutes)]) ?? SUGGEST.defaultMinutes), SUGGEST.minMinutes, SUGGEST.maxMinutes);
   const isHard = (f: string) => SUGGEST.hard.includes(f);
-  const recordedHard = (r: RideRecord) => (r.summary.intensity ?? 0) >= SUGGEST.hardIntensity || (usualLoad != null && (r.summary.load ?? 0) >= usualLoad * SUGGEST.hardLoadOver);
+  const recordedHard = (r: RideRecord) => { const x = figuresOf(r, inp.metrics); return (x.intensity ?? 0) >= SUGGEST.hardIntensity[inp.metrics] || (usualLoad != null && (x.load ?? 0) >= usualLoad * SUGGEST.hardLoadOver); };
   const rodeOn = (d: string) => recent.some((r) => dayOf(r.start) === d) || inp.near.some((n) => n.date === d && n.status === 'completed');
   const hardOn = (d: string) => recent.some((r) => dayOf(r.start) === d && recordedHard(r)) || inp.near.some((n) => n.date === d && n.status === 'completed' && isHard(n.family));
   const fits = (type: string, minutes: number) => inp.onPhone.filter((x) => x.workout.family === type && Math.abs(workoutSeconds(x.workout.blocks) / 60 - minutes) <= minutes * SUGGEST.fitWithin);

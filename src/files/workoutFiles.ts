@@ -6,6 +6,7 @@
  * heart rates become shares through the rider's own numbers, passed in.
  */
 import type { Basis, Family, Profile, Workout, WorkoutBlock, WorkoutStep } from '../cycling/engine/types';
+import { onScale } from '../cycling/engine/metrics';
 import { workoutStats } from '../cycling/engine/workout';
 import { hrToPowerFraction, rideLadders } from '../cycling/engine/zones';
 import { isFit, num, readFit, str, type FitMessage } from './fitRead';
@@ -23,7 +24,8 @@ const round3 = (x: number) => Math.round(x * 1000) / 1000;
 
 function finish(name: string, purpose: string, blocks: WorkoutBlock[], basis: Basis, id: string): Workout {
   if (!blocks.length) throw new Error('There are no steps in that workout file.');
-  const st = workoutStats(blocks);
+  // What kind of workout it is does not depend on which metrics lead: it is judged by its steps, as it always was.
+  const st = onScale({ family: 'conventional', scoring: 'steps' }, () => workoutStats(blocks));
   const family: Family = st.dominantZone === 3 && st.intensityFactor >= 0.8 ? 'sweetspot' : FAMILY[st.dominantZone - 1];
   return { id, name: name.trim() || 'Workout', kind: 'ride', family, purpose: purpose.trim(), phases: ['any'], bases: basis === 'hr' ? ['hr', 'power'] : ['power', 'hr'], setting: 'any', blocks, source: 'mine' };
 }

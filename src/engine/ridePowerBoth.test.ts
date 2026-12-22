@@ -4,7 +4,7 @@ import { encodeFit } from '../export/fit';
 import { FILE_ID, FitWriter, UINT16, UINT32, UINT8, fitTime, type MesgDef } from '../export/fitWriter';
 import { readRideFile, timerStops } from '../files/rideFile';
 import { readFit } from '../files/fitRead';
-import { averagePower, effectivePower, ridePower, weightedPower } from '../cycling/engine/ridePower';
+import { averagePower, effectivePower, joinPower, ridePower, weightedPower } from '../cycling/engine/ridePower';
 
 /** Cockpit's live figures against its own ride file, for the four rides of the survey of 21 Dec 2026. A made-up rider. */
 const cfg = { ftp: 250, maxHr: 180, weightKg: 75, autoPause: true };
@@ -112,10 +112,10 @@ describe('laps in the recorder', () => {
     expect(effectivePower(powerSums(u.lap))).toBeCloseTo(effectivePower(powerSums(u.ride))!, 9);
     expect(normPower(u.lap)).toBeCloseTo(normPower(u.ride)!, 9);
   });
-  it('Effective figures are worked out but not kept with the ride yet', () => {
-    const r = rideOf('auto', 0, 120);
-    expect(r.ride.pw2).toBeGreaterThan(0);
-    expect(toRecord(r).laps[0]).not.toHaveProperty('pw2');
+  it('Effective figures are kept with the ride and each lap', () => {
+    const rec = toRecord(rideOf('auto', 0, 1200, [600]));
+    expect(rec.laps.every((l) => l.pw2! > 0)).toBe(true);
+    expect(rec.summary.ep).toBeCloseTo(effectivePower(rec.laps.map(powerSums).reduce(joinPower))!, 9);
   });
 });
 

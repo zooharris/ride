@@ -37,7 +37,7 @@ for (const [phone, P] of phones) for (const look of LOOKS) {
   // What is over the pages, set by hand so each state can be held still.
   const setOver = (alert, moment) => page.evaluate(({ alert, moment }) => {
     const h = window.antogoHub;
-    h.stepAlerts = function () { this.alerts = alert ? [{ key: 'x', level: 'amber', word: 'Heart strap lost', detail: 'Pretend strap · since 0:42', kind: 'sensor' }] : []; };
+    h.stepAlerts = function () { this.alerts = alert ? [{ key: 'x', level: 'amber', word: 'Heart-rate sensor lost', detail: 'Pretend heart-rate sensor · since 0:42', kind: 'sensor' }] : []; };
     h.stepMoment = function () { this.moment = { ...this.moment, moment }; };
     h.vehicles = moment === 'closing' ? [{ id: 1, dist: 48, speed: 9, eta: 6 }] : [];
     h.moment = { ...h.moment, moment };

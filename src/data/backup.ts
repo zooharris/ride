@@ -1,11 +1,12 @@
 import { mergeReadings, plainDays, takeReadings, UNRECORDED } from './sources';
 import { appShareFiles, appSharesFiles, inApp } from '../shell';
 import { APP_NAME, BACKUP_FILE_PREFIX } from '../appName';
-import { db, type KeptFile } from './db';
+import { db, setSetting, type KeptFile, type OwnRecord } from './db';
 import type { Ride, Wellness } from '../engine/types';
 import { today } from '../engine/load';
 
 import { recheckReady } from './metrics';
+import { SCORING_RULES } from '../engine/load';
 import { LOCAL_ONLY, localDoc, mergeRemote, readRemote, SECRET_SETTINGS, syncDevices, type SyncDoc } from './devicesync';
 import { duringRestore, untracked } from './db';
 import type { IntervalsCredentials } from '../sync/intervals';
@@ -35,6 +36,12 @@ export interface BackupHistory {
   readings?: import('./sources').Reading[];
   /** Activities read from Apple Health, and their files: apart from `rides` and `files`, which an older copy reads. */
   health?: { rides: Ride[]; files: BackupHistory['files'] };
+  /**
+   * What Antogo worked out for each activity, and the figures the activity came with, the device's own energy figure
+   * among them (22 Dec 2026). Without it a restored activity had only Antogo's estimate the next time it was worked out.
+   * An older copy of Antogo does not read this and restores as it always has.
+   */
+  own?: OwnRecord[];
 }
 
 /** Bytes as base64 text, in pieces so a large file never overflows the call stack. */
@@ -81,6 +88,7 @@ export async function makeBackup(opts: { files?: boolean } = {}): Promise<Backup
     files: allFiles.filter((f) => !f.health && !healthIds.has(f.id)).map(meta),
     readings: await db.readings.toArray(),
     health: { rides: allRides.filter((r) => r.health), files: allFiles.filter((f) => f.health || healthIds.has(f.id)).map(meta) },
+    own: await db.own.toArray(),
   };
   return { ...doc, settings: [...doc.settings, ...extra.filter((x) => !have.has(x.key))], recordings, history };
 }
@@ -277,7 +285,12 @@ export async function restoreBackup(text: string, mode: RestoreMode = 'device'):
   if (data.history) {
     const h = data.history;
     const haveR = new Set((await db.rides.toCollection().primaryKeys()) as string[]);
+    // The rule change of 21 Oct 2026 is older than any backup with a history: its activities are not scored again at the
+    // next launch, which would move every load by heart rate to the zones of today (22 Dec 2026).
+    if (!haveR.size && h.rides.length) await setSetting('scoringRules', SCORING_RULES);
     await db.rides.bulkPut(h.rides.filter((r) => !haveR.has(r.id)));
+    // The record goes with its activity: only for one that came from this backup.
+    if (Array.isArray(h.own)) await db.own.bulkPut(h.own.filter((o) => !haveR.has(o.id)));
     // Readings by source where the backup has them (11 Dec 2026); an older backup's days, as readings whose source was not recorded.
     if (Array.isArray(h.readings)) await mergeReadings(h.readings);
     else await takeReadings(UNRECORDED, (h.wellness ?? []).filter((w) => w && typeof w.date === 'string'), { fill: true, echo: true });

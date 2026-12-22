@@ -75,7 +75,7 @@ describe('what the lists see', () => {
 describe('re-scoring once after a rule change', () => {
   beforeEach(async () => { await db.delete(); await db.open(); });
   it('scores every stored activity by the current rules, once', async () => {
-    const { rescoreAllOnce, SCORING_RULES } = await import('./syncService');
+    const { rescoreAllOnce } = await import('./syncService'); const { SCORING_RULES } = await import('../engine/load');
     await db.profile.put({ id: 'me', ...profile } as never);
     await db.rides.bulkPut([
       ride({ id: 'old-hr', date: '2026-06-20', seconds: 24180, averageHr: 149, tss: 524 }),          // scored by the old heart-rate formula

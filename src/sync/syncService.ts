@@ -4,7 +4,7 @@ import { applyOwnTo, changeOne, changeOver, improveFromStreams } from './ownServ
 import { mergeFileCopies } from '../import/importer';
 import { fileRefusal, keepHistory } from './keeper';
 import { db, deviceMade, getSetting, keepingStamp, saveProfile, setSetting } from '../data/db';
-import { addDays, estimatedRideTss, hrTss, looksLikeADrive, powerTss, rideTss, strayDays, today } from '../engine/load';
+import { addDays, estimatedRideTss, hrTss, looksLikeADrive, powerTss, rideTss, strayDays, today, SCORING_RULES } from '../engine/load';
 import { fillEffective, setOneLoad } from '../engine/metrics';
 import type { ActivityEdit, DoneRecord, PlannedWorkout, Profile, Ride, Wellness, Workout } from '../engine/types';
 import { buildDoneRecord, mayWriteDescription, recordText, recordTss } from '../engine/record';
@@ -285,7 +285,6 @@ export async function writeRecord(c: IntervalsCredentials, ride: Ride, workoutNa
  * recordings score, and a sync only re-scores the last fortnight). Runs at
  * launch, before matching, and is a no-op after the first time.
  */
-export const SCORING_RULES = '2026-10-21b';   // b: runs became their own kind (were "other")
 export async function rescoreAllOnce(): Promise<boolean> {
   if ((await getSetting<string>('scoringRules', '')) === SCORING_RULES) return false;
   const [rides, planned, edits, profile] = await Promise.all([db.rides.toArray(), db.planned.toArray(), db.activityEdits.toArray(), db.profile.get('me')]);

@@ -71,6 +71,15 @@ export async function editOf(id: string): Promise<ActivityEdit | undefined> { re
 const serviceFtpOf = (r: Ride, before?: OwnRecord) => r.ftpService ?? before?.serviceFtp ?? (r.source !== 'file' && r.ftpFrom !== 'device' && !r.ftpDevice && !before ? r.ftpAtRide : undefined);
 
 /**
+ * The device's own energy figure on an activity whose record is not here (a backup from before 22 Dec 2026): Antogo's own
+ * is the work done, to the kilojoule, so any other figure is the device's. Not under a trim, where it is only a share.
+ */
+function deviceEnergy(r: Ride): OwnNumbers | undefined {
+  if (r.calories == null || r.setAside || (r.workKj != null && Math.abs(r.calories - r.workKj) <= 1.5)) return undefined;
+  return { calories: r.calories };
+}
+
+/**
  * Work out one activity's numbers from its recording, and keep them. Undefined when it has no recording. `stands`: it is
  * read again though nothing about it has changed, so only its figures from power are taken anew (keepWorked).
  */
@@ -85,7 +94,7 @@ export async function workOut(r: Ride, p: Profile, given?: { streams?: StreamSet
   const before = await db.own.get(r.id);
   const deviceFtp = got.ftp ?? before?.deviceFtp ?? r.ftpDevice, serviceFtp = serviceFtpOf(r, before);
   const t = thresholdsFor({ ...r, ftpDevice: deviceFtp }, p);
-  const came = before?.came ?? (r.ownNumbers ? undefined : cameWith(r));
+  const came = before?.came ?? (r.ownNumbers ? (before ? undefined : deviceEnergy(r)) : cameWith(r));
   // The device's own energy figure, as the activity came (an earlier working-out may have laid Antogo's over it).
   const wholeKcal = (before?.came ?? came)?.calories ?? (r.ownNumbers ? undefined : r.calories);
   // Under a trim only the part kept counts: its own climbing, and the device's energy figure in proportion to the time kept.

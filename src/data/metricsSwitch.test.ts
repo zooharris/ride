@@ -210,6 +210,28 @@ describe('an activity worked out before stays as it was recorded', () => {
     expect(pw.normalizedPower).toBe(was.get('pw')!.normalizedPower! - 3);        // the figures from power are read again
     expect(await startChangeOver()).toBe(0);
   });
+  it('the device\'s own energy figure comes back from a backup, and stands when the ride is worked out in full later: with its record in the file, and without (an older backup)', async () => {
+    for (const older of [false, true]) {
+      await db.delete(); await db.open(); await db.profile.put({ ...DEFAULT_PROFILE, ftp: 250, lthr: 160, id: 'me' } as never);
+      await withFile('k', '2026-10-20'); await db.rides.update('k', { calories: 555 });
+      await startChangeOver();
+      const was = (await db.rides.get('k'))!; expect(was.calories).toBe(555);
+      const b = await makeBackup(); expect(b.history!.own!.map((o) => o.id)).toEqual(['k']); if (older) delete b.history!.own;
+      await db.delete(); await db.open();
+      await restoreBackup(JSON.stringify(b), 'device');
+      const { recheckMatches } = await import('../sync/syncService'); await recheckMatches();
+      expect(await startChangeOver()).toBe(0);
+      expect(await db.rides.get('k')).toEqual(was);
+      await db.activityEdits.put({ id: 'k', date: '2026-10-20', ftp: 230 }); await startChangeOver();
+      expect(await db.rides.get('k')).toMatchObject({ ftpAtRide: 230, calories: 555 });
+    }
+  });
+  it('a restored activity scored by heart rate is not moved to the zones of today by the launch after it', async () => {
+    const was = await before(); const text = JSON.stringify(await makeBackup());
+    await db.delete(); await db.open(); await restoreBackup(text, 'device');
+    const { recheckMatches } = await import('../sync/syncService'); await recheckMatches(); await startChangeOver();
+    for (const id of ['hr', 'walk']) expect((await db.rides.get(id))!.tss).toBe(was.get(id)!.tss);
+  });
   it('a threshold that changes over its day still works it out in full', async () => {
     const was = await before(); await startChangeOver();
     const { LTHR_HISTORY } = await import('../engine/thresholdCtx');

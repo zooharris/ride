@@ -3,6 +3,9 @@ import { FIXED, intensityFamily, ridePowerIntensity, type MetricFamily } from '.
 import { hrToPowerFraction, type Ladders } from './zones';
 import { loadOf } from './ridePower';
 
+/** The rules activities are scored by, as one word: when it changes, each device scores its activities again once. b: runs became their own kind (were "other"). */
+export const SCORING_RULES = '2026-10-21b';
+
 /**
  * Training Stress Score from power: (seconds × NP × IF) / (FTP × 3600) × 100,
  * which simplifies to seconds × IF² / 36.

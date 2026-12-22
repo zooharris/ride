@@ -1,3 +1,4 @@
+import { routePoints } from '../routePoints';
 import { RowLines } from '../RowLines';
 import { hasWeighted, rideLoad, rideUncounted, family } from '../../engine/metrics';
 import { arrivedEmpty } from '../../engine/emptyArrivals';
@@ -297,7 +298,7 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
     return rows.length ? rows : undefined;
   }, [p?.rodeByBreath, p?.sentBreath, w, analysis, shown, profile]);
   const breathStop = shown?.frozenAt != null ? { at: shown.frozenAt, garmin: !data.edits.find((e) => e.id === r.id)?.breathSensor } : undefined;
-  const hasRoute = samples.filter((x) => typeof x.lat === 'number' && typeof x.lng === 'number').length > 1;
+  const hasRoute = routePoints(samples).length > 1;
   const [hover, setHover] = useState<number | null>(null);
   // The chart opened large (22 Nov 2026, brief Part C): laps and steps, the planned target, zones as of the ride.
   const largeExtras = useMemo<LargeExtras | undefined>(() => {

@@ -1,5 +1,5 @@
 import { averagePower, effectivePower, powerOfSeconds, PowerRun, weightedPower } from '../../../engine/ridePower';
-import { fastShare, FAST_S, holdSeconds, shareBack, SLOW_S } from '../../../engine/stc';
+import { fastShare, FAST_S, holdSeconds, recoveryRate, shareBack, SLOW_S } from '../../../engine/stc';
 import { LIBRARY } from '../../../library/workouts';
 
 /**
@@ -58,6 +58,10 @@ export function recoveryAt(seconds: number, back: number): { all: number; fast: 
   const f = fastShare(back);
   return { all: shareBack(seconds, f), fast: f * (1 - Math.exp(-seconds / FAST_S)), slow: (1 - f) * (1 - Math.exp(-seconds / SLOW_S)) };
 }
+
+/** Lesson 5: the same share for the lessons' rider, riding at a power below FTP other than the easy one of their test. */
+export const recoveryAtPower = (seconds: number, watts: number): number => shareBack(seconds, fastShare(RIDER.back), recoveryRate(watts, RIDER.ftp, TESTS.easy));
+export const REST_POWERS = [TESTS.easy, 190, 230];
 
 // ---------- Effective Power ----------
 

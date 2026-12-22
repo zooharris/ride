@@ -1,6 +1,6 @@
 import { holdWords } from '../../../engine/stc';
 import { AXIS, Diagram, INK, Levels, NARROW, pathOf, plot, Tag, WORDS, wrap, XTicks, YTicks } from './Diagram';
-import { DELAY_RIDE, DELAYED, figuresOf, holdOf, MISSES, MISSES_FROM, recoveryAt, RIDER, SPRINTS, STC_RIDE, STC_RIDE_EFFORTS, SURGING, TESTS } from './figures';
+import { DELAY_RIDE, DELAYED, figuresOf, holdOf, MISSES, MISSES_FROM, recoveryAt, recoveryAtPower, REST_POWERS, RIDER, SPRINTS, STC_RIDE, STC_RIDE_EFFORTS, SURGING, TESTS } from './figures';
 
 /** The lessons' diagrams (Build 1, Stage 5a), each made from the block in Diagram.tsx and the figures in figures.ts. */
 
@@ -273,7 +273,7 @@ export function TwoPhases() {
           </>
         );
       }}>
-      Illustration: a rider whose recovery figure is 60%, during very easy riding, calculated with the published times of the two phases.
+      Illustration: a rider whose recovery figure is 60%, riding at the easy power used in the test, calculated with the published times of the two phases.
     </Diagram>
   );
 }
@@ -296,7 +296,30 @@ export function TwoRiders() {
           </>
         );
       }}>
-      Illustration: two riders who have each used all of their STC and then ride very easily. The dashed vertical line marks the 3 minutes of the test.
+      Illustration: two riders who have each used all of their STC and then ride at the easy power used in the test. The dashed vertical line marks the 3 minutes of the test.
+    </Diagram>
+  );
+}
+
+export function ThreePowers() {
+  const looks = [{ color: INK.main, dash: undefined }, { color: INK.second, dash: '7 4' }, { color: INK.plain, dash: '2 3' }];
+  const lines = REST_POWERS.map((w, i) => ({ w, ...looks[i], pts: Array.from({ length: 181 }, (_, k): [number, number] => [(k * 5) / 60, recoveryAtPower(k * 5, w) * 100]) }));
+  return (
+    <Diagram title="Recovery at three powers below FTP" unit="% of the STC used" about={`Three recovery curves over 15 minutes for one rider with an FTP of ${RIDER.ftp} W. At ${REST_POWERS[0]} W, the easy power of the test, the curve is highest; at ${REST_POWERS[1]} W it is lower; and at ${REST_POWERS[2]} W, close to FTP, it is lowest throughout.`}
+      says={lines.map((l) => `Riding at ${l.w} W: ${[60, 180, 600].map((s) => `${pc(recoveryAtPower(s, l.w))} after ${s / 60} min`).join(', ')}.`).join(' ')}
+      keys={lines.map((l, i) => ({ name: `${l.w} W${i ? '' : ', the easy power of the test'}`, color: l.color }))}
+      height={(n) => (n ? 280 : 310)}
+      draw={(W, H) => {
+        const p = plot({ left: 44, right: W - 14, top: 14, bottom: H - 44, x: [0, 15], y: [0, 100] });
+        return (
+          <>
+            <YTicks p={p} at={[0, 25, 50, 75, 100]} say={(v) => `${v}%`} /><XTicks p={p} at={[0, 3, 6, 9, 12, 15]} name="Minutes since the effort ended" />
+            <line x1={p.x(3)} x2={p.x(3)} y1={p.y1} y2={p.y0} stroke={INK.soft} stroke-width="1.4" stroke-dasharray="4 4" />
+            {lines.map((l) => <g key={l.w}><path d={pathOf(p, l.pts)} fill="none" stroke={l.color} stroke-width="2.6" stroke-dasharray={l.dash} stroke-linejoin="round" /><circle cx={p.x(3)} cy={p.y(recoveryAtPower(180, l.w) * 100)} r="5" fill={l.color} stroke={INK.card} stroke-width="2" /></g>)}
+          </>
+        );
+      }}>
+      Illustration: the same rider, with an FTP of {RIDER.ftp} watts, recovers from the same effort at three different powers. The dashed vertical line marks 3 minutes.
     </Diagram>
   );
 }

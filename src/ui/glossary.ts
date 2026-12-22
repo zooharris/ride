@@ -46,7 +46,7 @@ export const GLOSSARY = {
   recovery: {
     term: 'Recovery (of STC)',
     short: 'How much of your STC came back in 3 minutes of easy riding during your STC test',
-    long: 'When you ease off below your FTP, your STC comes back, quickly at first and then more slowly. This is how much of yours came back in 3 minutes of easy riding during your STC test. A higher figure means you are ready for the next hard effort sooner.',
+    long: 'When you ease off below your FTP, your STC comes back, quickly at first and then more slowly. This is how much of yours came back in 3 minutes of easy riding during your STC test. It comes back more slowly the closer you ride to your FTP, and Antogo allows for that. A higher figure means you are ready for the next hard effort sooner.',
   },
   peakStc: {
     term: 'Peak STC use',

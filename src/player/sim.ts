@@ -54,7 +54,7 @@ export class SimRider {
   private limit?: { ftp: number; joules: number; run: StcRun; spent: boolean };
   constructor(private p: RiderNumbers) { this.bpm = p.restingHr + 8; }
   setNumbers(p: RiderNumbers): void { this.p = p; }
-  setLimit(l: { ftp: number; joules: number; fast: number } | undefined): void { this.limit = l && { ftp: l.ftp, joules: l.joules, run: new StcRun(l.ftp, l.fast), spent: false }; }
+  setLimit(l: { ftp: number; joules: number; fast: number; rest?: number } | undefined): void { this.limit = l && { ftp: l.ftp, joules: l.joules, run: new StcRun(l.ftp, l.fast, l.rest), spent: false }; }
 
   tick(dtS = 1): { watts: number; cadence: number; speedKmh: number; bpm: number; ve: number; br: number; tv: number; ie: number } {
     this.seconds += dtS;

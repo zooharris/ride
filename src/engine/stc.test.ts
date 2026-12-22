@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LIBRARY } from '../library/workouts';
 import type { Profile } from './types';
 import {
-  demandWord, fastShare, holdSeconds, holdTable, holdWords, longestAbove, mergeStc, peakStcUse, RANGE_POWER, RANGE_S, shareBack, solve, solveWithRange, stcDemand, stcOf, stcOn, StcRun, USUAL_FAST, withStc, type Stc, type StcEntry, type Stretch,
+  demandWord, fastShare, holdSeconds, holdTable, holdWords, longestAbove, mergeStc, peakStcUse, RANGE_POWER, RANGE_S, recoveryRate, shareBack, solve, solveWithRange, stcDemand, stcOf, stcOn, StcRun, stcSig, USUAL_FAST, withStc, type Stc, type StcEntry, type Stretch,
 } from './stc';
 import { stcCheck, verifiedInUse } from './stcCheck';
 import { ownNumbers } from './ownNumbers';
@@ -73,6 +73,25 @@ describe('Peak STC use', () => {
   const stc: Stc = { joules: 14300, fast: fastShare(0.6) };
   it('a steady ride below FTP uses none', () => expect(peakStcUse(run([200, 3600]), 258, stc)).toBe(0));
   it('one effort that exactly spends the STC uses all of it', () => expect(peakStcUse(run([150, 900], [280, 650], [130, 600]), 258, stc)).toBeCloseTo(1, 6));
+  it('recovery follows how far below FTP the riding is: as measured at the test’s easy power, nothing at FTP, more the easier', () => {
+    const left = (watts: number | undefined, seconds = 180, x: Stc = { ...stc, rest: 127 }) => { const r = new StcRun(258, x.fast, x.rest); for (const w of run([280, 650])) r.second(w); const from = r.used; for (let i = 0; i < seconds; i++) r.second(watts); return 1 - r.used / from; };
+    // At the test's easy power, exactly what the test measured: the two published phases, unscaled.
+    for (const s of [30, 180, 600]) expect(left(127, s)).toBeCloseTo(shareBack(s, stc.fast), 9);
+    expect(left(258)).toBe(0); expect(recoveryRate(258, 258, 127)).toBe(0); expect(recoveryRate(300, 258, 127)).toBe(0);
+    expect(left(0.95 * 258)).toBeLessThan(0.45 * left(0.5 * 258));
+    const all = [0, 60, 127, 160, 200, 230, 250, 257, 258].map((w) => left(w));
+    for (let i = 1; i < all.length; i++) expect(all[i], `${i}`).toBeLessThan(all[i - 1]);
+    // Both time constants are scaled by (FTP − the easy power) ÷ (FTP − power).
+    expect(left(192.5, 360)).toBeCloseTo(left(127, 180), 9);
+    expect(left(undefined)).toBe(left(0));
+    // Not kept with the test, or above the day's FTP: half of FTP.
+    for (const rest of [undefined, 300]) expect(left(129, 180, { ...stc, rest })).toBeCloseTo(shareBack(180, stc.fast), 9);
+  });
+  it('the easy power is kept with the share it was measured at, and a ride is read again when either changes', () => {
+    const h = withStc(withStc(undefined, entry({ rest: 127 })), entry({ from: '2027-02-20', back: undefined, fast: undefined, rest: undefined }));
+    expect(stcOf(h.entries[1], h)).toEqual({ joules: 14300, fast: 0.35, rest: 127 });
+    expect(stcSig({ ...stc, rest: 127 })).not.toBe(stcSig(stc));
+  });
   it('after 3 minutes easy the rider’s own share has come back', () => {
     const r = new StcRun(258, stc.fast);
     for (const w of run([280, 650], [127, 180])) r.second(w);

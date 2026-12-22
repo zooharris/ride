@@ -104,7 +104,7 @@ const demands = new Map<string, Demand | undefined>();
 export function demandOf(w: Workout, p: Profile): Demand | undefined {
   const stc = stcInUse(), ftp = knownFtp(p);
   if (!stc || !ftp || w.kind !== 'ride' || w.family === 'test' || !w.bases.includes('power')) return undefined;
-  const key = `${ftp}:${stc.joules}:${stc.fast}:${w.id}:${JSON.stringify(w.blocks)}`;
+  const key = `${ftp}:${stc.joules}:${stc.fast}:${stc.rest}:${w.id}:${JSON.stringify(w.blocks)}`;
   if (!demands.has(key)) { if (demands.size > 2000) demands.clear(); demands.set(key, stcDemand(w.blocks, ftp, stc)); }
   return demands.get(key);
 }
@@ -115,7 +115,7 @@ export async function takeStcTest(f: StcFound, day = today()): Promise<{ ok: boo
   if (!p || f.outcome !== 'ok' || !f.ftp || !f.stc) return { ok: false, text: 'There is nothing to use from this test.' };
   const rideFtp = await ridingFitFtp(undefined, [day]);
   await writeStc(withStc(await readStc(), {
-    from: day, value: f.stc, source: 'stc', lo: f.stcLo!, hi: f.stcHi!, ...(f.back != null ? { back: f.back, fast: f.fast } : {}),
+    from: day, value: f.stc, source: 'stc', lo: f.stcLo!, hi: f.stcHi!, ...(f.back != null ? { back: f.back, fast: f.fast, rest: f.easy } : {}),
     ftp: f.ftp, ftpLo: f.ftpLo!, ftpHi: f.ftpHi!, tested: day, rampDate: f.rampDate, rampFtp: f.rampFtp, ...(rideFtp ? { rideFtp } : {}),
   }));
   await refreshThresholds();

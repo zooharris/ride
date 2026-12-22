@@ -50,7 +50,7 @@ describe('“Use these”', () => {
     expect((await db.profile.get('me'))!).toMatchObject({ ftp: 258, ftpSetOn: T });
     expect(await ftpNow()).toMatchObject({ value: 258, source: 'stc', tested: T, words: `verified · ${T}` });
     expect(stcOn(await readStc(), T)).toMatchObject({ value: 14300, lo: 12000, hi: 16000, back: 0.6, ftp: 258, ftpLo: 254, rampFtp: 254 });
-    expect(stcInUse()).toEqual({ joules: 14300, fast: found.fast });
+    expect(stcInUse()).toEqual({ joules: 14300, fast: found.fast, rest: 127 });
   });
   it('verifies the figure the rider already had', async () => {
     await takeStcTest({ ...found, ftp: 254 }, T);

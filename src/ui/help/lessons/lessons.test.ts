@@ -4,7 +4,7 @@ import { GLOSSARY } from '../../glossary';
 import { articleFor, TOPICS } from '../articles';
 import { reference } from '../reference';
 import { matches } from '../search';
-import { DELAYED, figuresOf, holdOf, MISSES, MISSES_FROM, recoveryAt, RIDER, SPRINTS, TESTS } from './figures';
+import { DELAYED, figuresOf, holdOf, MISSES, MISSES_FROM, recoveryAt, recoveryAtPower, REST_POWERS, RIDER, SPRINTS, TESTS } from './figures';
 import { DO_THIS, LESSONS } from './lessons';
 import { lessonText } from './text';
 
@@ -54,6 +54,9 @@ describe('the figures in the lessons are the app’s own', () => {
     expect(p(0.6, [60, 180, 360, 900])).toEqual([43, 60, 75, 94]);
     expect(p(0.75, [60, 180, 600])).toEqual([62, 75, 92]); expect(p(0.45, [60, 180, 600])).toEqual([24, 45, 82]);
     expect(Math.round(recoveryAt(900, 0.6).fast * 100)).toBe(36);
+    expect(REST_POWERS).toEqual([126, 190, 230]); expect(REST_POWERS.map((w) => Math.round(recoveryAtPower(180, w) * 100))).toEqual([60, 49, 35]);
+    expect(of('stc-recovery')).toContain('at 126 watts'); expect(of('stc-recovery')).toContain('At 190 watts the figure is 49%');
+    expect(of('stc-recovery')).not.toContain('equally easy');
   });
   it('Effective Power’s worked example', () => {
     expect(figuresOf(SPRINTS)).toEqual({ average: 200, weighted: 241, effective: 202 });

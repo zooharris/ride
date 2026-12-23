@@ -8,7 +8,7 @@
  * The folder's shape is Cycling's (src/data/folderSync.ts there): antogo-folder.json, devices/<device>.json, checks/.
  */
 import { FolderFault, type FolderStore } from './cycling/data/folder/store';
-import { mergeProfile, REST, restoredProfile } from './cycling/engine/profileMerge';
+import { mergeProfile, restoredProfile, setTime } from './cycling/engine/profileMerge';
 import type { PlannedWorkout, Profile, Workout } from './cycling/engine/types';
 import { zoneTable } from './cycling/engine/zones';
 import { LIBRARY } from './cycling/library/workouts';
@@ -99,40 +99,23 @@ export function combineSent(lists: Array<SentEntry[] | undefined>): Map<string, 
 }
 
 type Dated = Profile & { updatedAt?: string; changed?: Record<string, string>; removed?: Record<string, string> };
-const stampOf = (p: Dated, k: string): string => p.changed?.[k] ?? p.changed?.[REST] ?? p.updatedAt ?? '';
 /**
  * The rider's numbers from every copy in the folder, by the platform's own rule (cycling/engine/profileMerge, 22 Dec 2026):
  * each from whichever device changed it last, and no threshold or zone table lost because a copy lacks it.
  *
- * The platform's rule combines two copies, and stamps again, as of now, a number that wins over a later copy without it,
- * so that older versions take it when it is sent back to them. Cockpit sends nothing back, and combines several copies in
- * one go: there the new time would make that number win over a third copy's later one. So it keeps its own time here. The
- * copies from before numbers carried times come last, so none of them passes for a change the rider made.
+ * The platform's rule keeps, with each number, when it was really set (setTime), so the copies can be combined one after
+ * another in any order. The time a record as a whole was written stays the copies' own: Cockpit sends nothing back.
  *
  * `held` is what this phone had from the same folder before. It is never set against the files: only a threshold or zone
  * table that none of them has now (a device's file has not arrived, or was cut short) is kept from it, unless the
  * rider has removed it.
  */
 export function combineProfiles(copies: Profile[], held?: Profile): Profile | undefined {
-  const dated = copies as Dated[];
   let all: Dated | undefined;
-  for (const next of [...dated.filter((p) => p.changed), ...dated.filter((p) => !p.changed)]) {
-    if (!all) { all = next; continue; }
-    const a: Dated = all, { merged } = mergeProfile(a, next), value = (p: Dated, k: string) => JSON.stringify((p as unknown as Record<string, unknown>)[k] ?? null);
-    const changed = { ...merged.changed };
-    for (const [k, at] of Object.entries(changed)) {
-      if (k === REST) continue;
-      const mine = stampOf(a, k), theirs = stampOf(next, k);
-      if (at <= mine || at <= theirs) continue;                          // not stamped again: one of the two already had it
-      const isMine = value(merged, k) === value(a, k), isTheirs = value(merged, k) === value(next, k);
-      const from = isMine && isTheirs ? [mine, theirs].sort()[1] : isMine ? mine : isTheirs ? theirs : undefined;
-      if (from === changed[REST]) delete changed[k]; else if (from != null) changed[k] = from;
-    }
-    all = { ...merged, changed, updatedAt: [a.updatedAt ?? '', next.updatedAt ?? ''].sort()[1] || undefined };
-  }
+  for (const next of copies as Dated[]) all = all ? { ...mergeProfile(all, next).merged, updatedAt: [all.updatedAt ?? '', next.updatedAt ?? ''].sort()[1] || undefined } : next;
   if (!held || !all) return all ?? held;
   const removed = all.removed ?? {}, had = { ...held } as Dated;
-  for (const [k, at] of Object.entries(removed)) if (!(stampOf(had, k) > at)) delete (had as unknown as Record<string, unknown>)[k];
+  for (const [k, at] of Object.entries(removed)) { const set = setTime(had, k); if (!(set.known && set.at > at)) delete (had as unknown as Record<string, unknown>)[k]; }
   const { profile } = restoredProfile(had, all);
   return { ...profile, ...(Object.keys(removed).length ? { removed } : {}) } as Profile;
 }

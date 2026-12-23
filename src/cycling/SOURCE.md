@@ -34,6 +34,8 @@ On 22 Dec 2026 every file here was copied again from Antogo's local line `build1
 
 On 23 Dec 2026 `engine/profileMerge.ts` and `engine/types.ts` were copied again from `b1-antogo` (commit `f604813`): no threshold or zone table is ever lost because a copy lacks it. Check them with `CYCLING_REF=b1-antogo node scripts/drift.mjs`.
 
+Later on 23 Dec 2026 the same two files were copied again from `b1-antogo`, before the change was committed there (it follows commit `d7f270a`): a number kept over a later copy also keeps when it was really set, so it never wins over one set after it on a third device. Until that change is committed, `scripts/drift.mjs` lists these two files; compared directly, they are the same.
+
 Antogo's word check, `tools/words.cjs`, is copied to Cockpit's `scripts/words.cjs` and checked by the same script.
 
 Also copied, as single functions inside Cockpit's own files (checked by the same script): `nameOf` from `src/data/folderRides.ts`, in `src/folderRides.ts`; and the iPhone side's `AntogoFolder` class, at the foot of `ios/App/App/SceneDelegate.swift`.

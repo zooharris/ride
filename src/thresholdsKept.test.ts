@@ -1,5 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { MemoryFolder } from './cycling/data/folder/store';
+import { mergeProfile } from './cycling/engine/profileMerge';
 import type { Profile } from './cycling/engine/types';
 import { deviceDoc, numbersFrom, readShared } from './link';
 import { defaults, type Settings } from './settings';
@@ -63,6 +64,13 @@ describe('a copy that lacks a threshold or zone table never takes it away', () =
   it('three copies: the rider\'s later change wins over an earlier one, whatever a copy without it says, in any order', async () => {
     const newer = full({ vt1Ve: 53, updatedAt: day(10) }); newer.changed = { ...newer.changed, vt1Ve: day(10) };
     for (const bare of [older(), passedOn()]) for (const o of orders([full(), newer, bare])) expect((await read(folder(...o))).vt1Ve).toBe(53);
+  });
+  it('and over an earlier one that another device has already kept, and written to the folder under a later time', async () => {
+    const newer = full({ vt1Ve: 53, updatedAt: day(10) }); newer.changed = { ...newer.changed, vt1Ve: day(10) };
+    // An Antogo device combined the first copy with the one that lacks it, on 21 December, before it heard of the newer value.
+    const kept = mergeProfile(full(), older(), day(21)).merged;
+    expect(kept.changed!.vt1Ve > day(20)).toBe(true);
+    for (const o of orders([kept, newer, older({ updatedAt: day(22) })])) expect((await read(folder(...o))).vt1Ve).toBe(53);
   });
   it('the same for a max heart rate and an FTP a later copy had only learned or did not know', async () => {
     const newer = full({ maxHr: 190, ftp: 260, updatedAt: day(10) }); newer.changed = { ...newer.changed, maxHr: day(10), ftp: day(10) };

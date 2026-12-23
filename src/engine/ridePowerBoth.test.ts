@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Recorder, normPower, powerSums, summarise, toRecord } from './recorder';
+import { readAgain } from './figures';
 import { encodeFit } from '../export/fit';
 import { FILE_ID, FitWriter, UINT16, UINT32, UINT8, fitTime, type MesgDef } from '../export/fitWriter';
 import { readRideFile, timerStops } from '../files/rideFile';
@@ -116,6 +117,50 @@ describe('laps in the recorder', () => {
     const rec = toRecord(rideOf('auto', 0, 1200, [600]));
     expect(rec.laps.every((l) => l.pw2! > 0)).toBe(true);
     expect(rec.summary.ep).toBeCloseTo(effectivePower(rec.laps.map(powerSums).reduce(joinPower))!, 9);
+  });
+});
+
+describe('where Effective Power\'s delay starts (23 Dec 2026)', () => {
+  const ride = (watts: (i: number) => number, secs: number, laps: number[] = [], undo?: number): Recorder => {
+    const r = new Recorder(cfg);
+    r.start(T0);
+    for (let i = 1; i <= secs; i++) { if (laps.includes(i)) r.markLap(T0 + i * 1000); if (i === undo) r.undoLap(T0 + i * 1000); r.reading(T0 + i * 1000, { power: watts(i), cad: 90 }); }
+    r.advanceTo(T0 + secs * 1000 + 999);
+    return r;
+  };
+  const ups = (i: number) => (i < 4 ? 600 : i % 90 < 30 ? 320 : 140);
+  it('a hard push-off no longer lifts the whole ride: a steady hour at 180 W is 180 W', () => {
+    const r = ride((i) => (i === 1 ? 500 : 180), 3600);
+    expect(Math.round(summarise(r).ep!)).toBe(180);   // 188 with the delay begun at the first reading
+  });
+  it('for the first 30 seconds the ride and the lap show the plain average, then Effective Power, with no jump', () => {
+    const r = new Recorder(cfg);
+    r.start(T0);
+    let before = 0;
+    for (let i = 1; i <= 40; i++) {
+      if (i === 10) r.markLap(T0 + i * 1000 - 1);
+      r.reading(T0 + i * 1000 - 1, { power: ups(i), cad: 90 });
+      const l = r.live(T0 + i * 1000);
+      if (!r.ride.pwN) continue;
+      if (r.ride.pwN < 30) { expect(l.ep!).toBeCloseTo(l.pAvg!, 9); if (r.lap.pwN) expect(l.lapEp!).toBeCloseTo(l.lapP!, 9); before = l.ep!; }
+      else if (r.ride.pwN === 30) expect(Math.abs(l.ep! - before)).toBeLessThan(12);
+    }
+  });
+  it('a lap pressed, or undone, in the first 30 seconds: each lap is what the shared calculation gives it, live and read again', () => {
+    for (const [laps, undo] of [[[12], undefined], [[8, 21], undefined], [[12, 20], 25]] as Array<[number[], number | undefined]>) {
+      const r = ride(ups, 600, laps, undo), rec = toRecord(r);
+      let at = 0;
+      const parts = rec.laps.map((l) => { const from = at; at += l.secs; return { from, to: at - 1 }; });
+      const plain = ridePower({ time: rec.samples.pw.map((_, i) => i), watts: rec.samples.pw }, parts), again = readAgain(rec.samples, rec.laps);
+      rec.laps.forEach((l, i) => { expect(effectivePower(powerSums(l))).toBeCloseTo(effectivePower(plain.parts[i])!, 6); expect(again.laps[i].e2).toBeCloseTo(l.pw2!, 4); });
+      expect(rec.summary.ep).toBeCloseTo(effectivePower(plain.ride)!, 6); expect(again.ride.e2).toBeCloseTo(r.ride.pw2!, 4);
+    }
+  });
+  it('a ride of under 30 seconds is its average, and so is each of its laps', () => {
+    const r = ride(ups, 20, [8]); r.stop(T0 + 20_999);
+    const rec = toRecord(r);
+    expect(rec.summary.ep).toBeCloseTo(rec.summary.pAvg!, 9);
+    for (const l of rec.laps) expect(effectivePower(powerSums(l))).toBeCloseTo(averagePower(powerSums(l))!, 9);
   });
 });
 

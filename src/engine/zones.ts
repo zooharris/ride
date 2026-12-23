@@ -33,23 +33,23 @@ export function setOwnZones(z: { power?: number[]; hr?: number[] }): void { own 
 export const powerBounds = (): number[] => own.power ?? POWER_BOUNDS;
 export const hrBounds = (): number[] => own.hr ?? HR_BOUNDS;
 
+/**
+ * The top of each zone but the last in whole watts or beats, by the one rule both apps follow (Antogo's engine/zones,
+ * topOf, 23 Dec 2026): the last whole watt or beat inside it. The next zone begins one above.
+ */
+const wholeTops = (bounds: number[], of: number): number[] => bounds.map((b) => Math.floor(b * of + 1e-6));
+export const powerTops = (ftp: number): number[] => wholeTops(powerBounds(), ftp);
+export const hrTops = (maxHr: number): number[] => wholeTops(hrBounds(), maxHr);
+/** A reading is taken to the whole number the screen shows, so the number and its zone never disagree. */
+const zoneIn = (v: number, tops: number[]): number => { const x = Math.round(v); let z = 0; while (z < tops.length && x > tops[z]) z++; return z + 1; };
+
 /** Zone number from 1, or undefined when there is nothing to judge by. */
 export function powerZone(watts: number | undefined, ftp: number): number | undefined {
-  if (watts == null || !(ftp > 0)) return undefined;
-  const r = watts / ftp;
-  let z = 0;
-  const b = powerBounds();
-  while (z < b.length && r > b[z]) z++;
-  return z + 1;
+  return watts == null || !(ftp > 0) ? undefined : zoneIn(watts, powerTops(ftp));
 }
 
 export function hrZone(bpm: number | undefined, maxHr: number): number | undefined {
-  if (bpm == null || !(maxHr > 0)) return undefined;
-  const r = bpm / maxHr;
-  let z = 0;
-  const b = hrBounds();
-  while (z < b.length && r > b[z]) z++;
-  return z + 1;
+  return bpm == null || !(maxHr > 0) ? undefined : zoneIn(bpm, hrTops(maxHr));
 }
 
 /** Power zones and heart-rate zones are both seven: a heart-rate zone is drawn in the colour of the same-numbered effort. */

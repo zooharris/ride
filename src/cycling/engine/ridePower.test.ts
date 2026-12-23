@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PowerRun, add, averagePower, effectivePower, intensityOf, joinPower, loadOf, noPower, powerOfSeconds, ridePower, takePower, weightedPower, type PowerSums } from './ridePower';
+import { FirstSeconds, PowerRun, START_S, add, addWhole, averagePower, effectivePower, intensityOf, joinPower, loadOf, noPower, powerOfSeconds, ridePower, takePower, weightedPower, type PowerSums } from './ridePower';
 
 /** The same file in both apps, like the calculation it tests. Every rider and ride here is made up. */
 const FTP = 250;
@@ -9,7 +9,7 @@ const figures = (s: PowerSums) => [averagePower(s)!, weightedPower(s)!, effectiv
 const close = (a: PowerSums, b: PowerSums) => { expect(a.n).toBe(b.n); expect(a.qN).toBe(b.qN); figures(a).forEach((x, i) => expect(x).toBeCloseTo(figures(b)[i], 6)); };
 /** Written out the long way from the definitions, to check the running calculation against. */
 function byHand(w: number[]) {
-  let y = w[0], e2 = 0, q4 = 0, q = 0;
+  let y = w.slice(0, 30).reduce((a, b) => a + b, 0) / 30, e2 = 0, q4 = 0, q = 0;
   for (let i = 0; i < w.length; i++) {
     y = y + (w[i] - y) * (1 - Math.exp(-1 / 60)); e2 += y * y;
     if (i >= 29) { let s = 0; for (let k = i - 29; k <= i; k++) s += w[k]; q4 += Math.pow(s / 30, 4); q++; }
@@ -51,6 +51,38 @@ describe('the figures', () => {
     const s = powerOfSeconds(secs(29, (i) => i * 10));
     expect(weightedPower(s)).toBe(averagePower(s));
     expect(averagePower(noPower())).toBeUndefined(); expect(weightedPower(noPower())).toBeUndefined(); expect(effectivePower(noPower())).toBeUndefined();
+  });
+});
+
+describe('where the delay starts (23 Dec 2026)', () => {
+  const after = (first: number, n = 3600) => powerOfSeconds([first, ...secs(n - 1, () => 180)]);
+  it('one odd first second no longer moves the ride: a steady hour at 180 W is 180 W', () => {
+    // By the old rule, begun at the first reading: 188 W after a push-off at 500 W, 178 W from a standstill; for 20 minutes, 202 and 173.
+    for (const odd of [0, 180, 500]) { expect(Math.round(effectivePower(after(odd))!)).toBe(180); expect(Math.abs(effectivePower(after(odd, 1200))! - 180)).toBeLessThan(1); }
+    expect(loadOf(3600, effectivePower(after(500)), FTP)).toBe(loadOf(3600, 180, FTP));
+  });
+  it('it is the average of the first 30 seconds, and those seconds are followed from there', () => {
+    const w = [...secs(START_S, (i) => i * 10), ...secs(300, () => 200)];
+    let d = 145, e2 = 0;
+    for (const x of w) { d += (x - d) * (1 - Math.exp(-1 / 60)); e2 += d * d; }
+    expect(effectivePower(powerOfSeconds(w))).toBeCloseTo(Math.sqrt(e2 / w.length), 9);
+  });
+  it('a ride of under 30 seconds is its average, and so is each part of it', () => {
+    const w = secs(29, (i) => (i < 5 ? 500 : 100)), r = ridePower({ time: T(29), watts: w }, [{ from: 0, to: 4 }, { from: 5, to: 28 }]);
+    expect(effectivePower(r.ride)).toBeCloseTo(averagePower(r.ride)!, 9);
+    expect(r.parts.map((p) => effectivePower(p))).toEqual([500, 100]);
+  });
+  it('the first 30 seconds are seconds ridden: a stop among them is left out', () => {
+    const w = secs(900, (i) => (i < 40 ? 300 - i * 5 : 200));
+    const whole = powerOfSeconds(w), stopped = ridePower({ time: w.map((_, i) => (i < 10 ? i : i + 100)), watts: w, stops: [[9, 110]] }).ride;
+    expect(effectivePower(stopped)).toBeCloseTo(effectivePower(whole)!, 9);
+  });
+  it('told second by second it is the average so far until then, with a first gap bridged across the 30 seconds', () => {
+    const run = new PowerRun(), ride = noPower();
+    for (let t = 0; t < 29; t++) { addWhole(ride, run.second(t, t % 2 ? 300 : 0)!); expect(effectivePower(ride)).toBeCloseTo(averagePower(ride)!, 9); }
+    addWhole(ride, run.second(33, 200)!);   // four seconds bridged, so the delay starts inside this reading
+    const w = [...secs(29, (t) => (t % 2 ? 300 : 0)), 0, 0, 0, 0, 200];
+    expect(effectivePower(ride)).toBeCloseTo(byHand(w).effective, 9);
   });
 });
 
@@ -138,15 +170,15 @@ describe('laps, steps and parts', () => {
   });
   it('second by second gives what the whole recording gives, laps, stops and gaps included', () => {
     const watts = w.map((x, i) => (i % 411 === 0 || (i > 2000 && i < 2020) ? NaN : x)), stops: Array<[number, number]> = [[500, 560], [1800, 1804]];
-    const cuts = [0, 1200, 1210, 2600, 3600];
+    const cuts = [0, 12, 1200, 1210, 2600, 3600];   // the first lap is pressed before the delay has its start
     const batch = ridePower({ time: T(3600), watts, stops }, cuts.slice(1).map((c, i) => ({ from: cuts[i], to: c - 1 })));
-    const run = new PowerRun(), ride = noPower(), laps = [noPower()];
+    const run = new PowerRun(), first = new FirstSeconds<PowerSums>(), ride = noPower(), laps = [noPower()];
     let lap = 0;
     for (let t = 0; t < 3600; t++) {
       if (t === cuts[lap + 1]) { lap++; laps.push(noPower()); }
       if (stops.some(([a, b]) => t > a && t < b)) { run.stop(); continue; }
       const got = run.second(t, watts[t]);
-      if (got) { add(ride, got.sums); add(laps[lap], got.sums); }
+      if (got) { addWhole(ride, got); add(laps[lap], got.sums); for (const x of first.told(got, laps[lap])) x.stretch.e2 += x.e2; }
     }
     expect(ride).toEqual(batch.ride);
     expect(laps).toEqual(batch.parts);

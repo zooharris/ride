@@ -7,10 +7,6 @@ export const THRESHOLDS = {
   /** Workout: a step is judged by its average power for this many seconds, then by its Effective Power (its weighted power, under conventional metrics). A step this
    *  short or shorter is judged by its average throughout. */
   workoutWeightedAfterS: 30,
-  /** Workout, under Antogo's metrics: the 60-second delay of the step's Effective Power starts at the step's average over
-   *  this many seconds, its first 30 (Fable's ruling, 22 Dec 2026). Started at the step's first reading instead (1), a
-   *  rider who takes a few seconds to come up to the target reads well under it for minutes (workoutTone.test.ts shows both). */
-  stepDelayStartS: 30 as number,
   /** Workout: how far the step so far is outside the target range, as shares of the target, at each change of the
    *  tile's color (spring green, amber, burnt orange; beyond the last, crimson). */
   workoutBands: [0.03, 0.06, 0.1] as const,

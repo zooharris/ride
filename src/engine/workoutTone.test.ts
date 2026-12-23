@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Profile, Workout } from '../cycling/engine/types';
-import { powerOfSeconds, weightedPower } from '../cycling/engine/ridePower';
+import { START_S, powerOfSeconds, weightedPower } from '../cycling/engine/ridePower';
 import type { MetricFamily } from './figures';
-import { THRESHOLDS } from './thresholds';
 import { WorkoutRun, toneOf, type WorkoutNow } from './workoutRun';
 
 const band = { low: 230, high: 245, mid: 237.5, text: '230–245 W' };
@@ -61,19 +60,15 @@ describe('the workout tile', () => {
   it('a rider who takes 4 seconds to come up to the target reads on it or just under; with the delay from the first reading they would not', () => {
     const climbs = (t: number) => (t <= 120 ? 120 : Math.min(240, 120 + 30 * (t - 120)));
     const read = () => { const out: Record<number, [number, string]> = {}; follow('effective', climbs, (n, into) => { if ([29, 31, 60, 180, 299].includes(into)) out[into] = [Math.round(n.soFar!), n.tone!]; }); return out; };
-    const ruled = THRESHOLDS.stepDelayStartS;
-    expect(ruled).toBe(30);
+    expect(START_S).toBe(30);
     const now = read();
     expect(now[31][0]).toBe(233); expect(now[180][0]).toBe(237);
     for (const k of [31, 60, 180, 299]) expect(['inside', 'close']).toContain(now[k][1]);
     // No jump where the average gives way to Effective Power.
     expect(Math.abs(now[31][0] - now[29][0])).toBeLessThanOrEqual(2);
     // The evidence for the ruling: the rule as first given, the delay from the first reading. The rider has held the target exactly since the 4th second.
-    try {
-      (THRESHOLDS as { stepDelayStartS: number }).stepDelayStartS = 1;
-      const first = read();
-      expect(first[31]).toEqual([168, 'wellOff']); expect(first[180]).toEqual([212, 'off']);
-    } finally { (THRESHOLDS as { stepDelayStartS: number }).stepDelayStartS = ruled; }
+    const begunAtFirst = (into: number) => { let d = climbs(121), e2 = 0; for (let i = 0; i < into; i++) { d += (climbs(121 + i) - d) * (i ? 1 - Math.exp(-1 / 60) : 0); e2 += d * d; } return Math.round(Math.sqrt(e2 / into)); };
+    expect([begunAtFirst(31), begunAtFirst(180)]).toEqual([168, 212]);
   });
   it('a phone asleep across the end of a step puts each second in the step it was ridden in', () => {
     const whole: number[] = [], slept: number[] = [];

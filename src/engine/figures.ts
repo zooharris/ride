@@ -9,7 +9,7 @@
  */
 import type { MetricFamily } from '../cycling/engine/metrics';
 import { summaryEffective } from '../cycling/engine/metrics';
-import { PowerRun, add, effectivePower, intensityOf, loadOf, noPower, type PowerSums } from '../cycling/engine/ridePower';
+import { FirstSeconds, PowerRun, add, addWhole, averageOnly, effectivePower, intensityOf, loadOf, noPower, START_S, type PowerSums } from '../cycling/engine/ridePower';
 import type { RideRecord, Samples, Totals } from './recorder';
 
 export type { MetricFamily };
@@ -22,15 +22,19 @@ export const WATTS_WORD: Record<MetricFamily, string> = { effective: 'effective'
 
 /** A ride's power read again from its seconds, as the recorder adds it up: the whole ride, and each lap. */
 export function readAgain(s: Pick<Samples, 't' | 'pw' | 'mov'>, laps: Array<Pick<Totals, 'start' | 'secs'>>): { ride: PowerSums; laps: PowerSums[] } {
-  const run = new PowerRun(), ride = noPower(), out = laps.map(noPower);
+  const run = new PowerRun(), first = new FirstSeconds<PowerSums | undefined>(), ride = noPower(), out = laps.map(noPower);
   let k = 0;
   for (let i = 0; i < s.t.length; i++) {
     if (!s.mov[i] || (i > 0 && s.t[i] - s.t[i - 1] > 1)) run.stop();
     while (k < laps.length - 1 && i >= laps[k].start + laps[k].secs) k++;
     if (!s.mov[i] || s.pw[i] == null || Number.isNaN(s.pw[i])) continue;
     const got = run.second(s.t[i], s.pw[i]);
-    if (got) { add(ride, got.sums); if (out[k]) add(out[k], got.sums); }
+    if (!got) continue;
+    addWhole(ride, got);
+    if (out[k]) add(out[k], got.sums);
+    for (const owed of first.told(got, out[k])) if (owed.stretch) owed.stretch.e2 += owed.e2;
   }
+  if (ride.n < START_S) out.forEach(averageOnly);
   return { ride, laps: out };
 }
 

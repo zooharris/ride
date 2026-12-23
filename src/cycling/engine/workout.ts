@@ -31,7 +31,7 @@ const KEEP = 2000;
 /**
  * A planned ride ridden exactly as written, second by second, through the same calculation as a finished ride
  * (engine/ridePower, Build 1, Stage 2): the middle of each range, repeats in their order, an all-out step at its
- * stand-in, the 60-second delay starting at the first second's power. Worked out once for each set of steps and kept.
+ * stand-in, by the same rules (the 60-second delay starts at the first 30 seconds' average). Worked out once for each set of steps and kept.
  * It is ridden as shares of FTP, so it is the same for every rider.
  */
 export function plannedPower(blocks: WorkoutBlock[]): PlannedPower {

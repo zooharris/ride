@@ -10,7 +10,7 @@
 import type { Basis, Profile, Workout } from '../cycling/engine/types';
 import { buildTimeline, stepAt, targetBand, totalSeconds, type TimelineStep } from '../cycling/player/timeline';
 import { THRESHOLDS } from './thresholds';
-import { PowerRun, add, averagePower, effectivePower, noPower, type PowerSums } from '../cycling/engine/ridePower';
+import { PowerRun, START_S, addWhole, averagePower, effectivePower, noPower, type PowerSums } from '../cycling/engine/ridePower';
 import type { MetricFamily } from './figures';
 import type { Samples } from './recorder';
 
@@ -63,28 +63,14 @@ export function standingOf(reading: number, band: Band): Standing {
 class StepPower {
   private run = new PowerRun();
   private sums: PowerSums = noPower();
-  /** For Effective Power: its 60-second delay starts at the step's average over its first seconds (THRESHOLDS.stepDelayStartS). */
-  private eff?: { run: PowerRun; sums: PowerSums };
-  private first: number[] = [];
-  private at = 0;
   second(t: number, watts: number, broken: boolean): void {
     if (broken) this.run.stop();
     const got = this.run.second(t, watts);
-    if (!got) return;
-    add(this.sums, got.sums);
-    const from = THRESHOLDS.stepDelayStartS;
-    if (from <= 1) return;
-    if (this.eff) { add(this.eff.sums, this.eff.run.second(++this.at, watts)!.sums); return; }
-    this.first.push(watts);
-    if (this.first.length < from) return;
-    // The delay starts at the average of the step's first seconds, and those seconds are then followed from there.
-    const run = new PowerRun(), sums = noPower();
-    run.second(0, averagePower(this.sums)!);
-    for (const w of this.first) add(sums, run.second(++this.at, w)!.sums);
-    this.eff = { run, sums };
+    if (got) addWhole(this.sums, got);
   }
   average(): number | undefined { return averagePower(this.sums); }
-  effective(): number | undefined { return THRESHOLDS.stepDelayStartS <= 1 ? effectivePower(this.sums) : this.eff && effectivePower(this.eff.sums); }
+  /** Effective Power, once its 60-second delay has its start: the step's average over its first 30 seconds, the rule every ride follows. */
+  effective(): number | undefined { return this.sums.n >= START_S ? effectivePower(this.sums) : undefined; }
   /** Weighted power once a 30-second window lies wholly in the step. */
   weighted(): number | undefined { return this.sums.qN ? (this.sums.q4 / this.sums.qN) ** 0.25 : undefined; }
 }

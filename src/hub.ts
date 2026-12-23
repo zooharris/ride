@@ -24,7 +24,7 @@ import type { Basis, Profile, Workout } from './cycling/engine/types';
 import { ahead, nearest, heightAt, type Ahead, type Climb, type Route } from './engine/route';
 import { CLIMB, begin, climbsAt, extend, result, routeClimbs, routeGradeAt, startFree, stepFree, type ClimbResult, type FreeState, type Ongoing } from './engine/climb';
 import { WorkoutRun, type WorkoutNow } from './engine/workoutRun';
-import { HR_LADDER, hrBounds, powerBounds, setOwnZones } from './engine/zones';
+import { HR_LADDER, hrTops, powerTops, setOwnZones } from './engine/zones';
 import { DEFAULT_DEVICE_NAME, leaveCheck, newDeviceId, numbersFrom, phoneFolder, readShared, takeOff, writeOwn, type OwnEntries, type Shared } from './link';
 import { clearLive, deleteRide, deleteWorkout, getRide, getRoute, listRides, listRoutes, listWorkouts, saveLive, saveRide, saveRoute, saveWorkout, type StoredWorkout } from './store/db';
 import { extOf, readWorkoutFile } from './files/workoutFiles';
@@ -1684,7 +1684,7 @@ export class Hub {
       profile: this.settings.profiles.find((p) => p.id === this.settings.profileId)?.name,
       ready: this.watchReady(),
       lights: [...this.lights.keys()].some((id) => this.linked.has(id) || (this.practice && id.startsWith('practice-'))) ? { set: this.settings.lightSets.find((x) => x.id === this.settings.lightSet)?.name } : undefined,
-      zones: { pw: powerBounds().map((b) => Math.round(b * this.settings.ftp)), hr: hrBounds().map((b) => Math.round(b * this.settings.maxHr)) },
+      zones: { pw: powerTops(this.settings.ftp), hr: hrTops(this.settings.maxHr) },
       ids: { hr: this.sourceNow('hr'), pw: this.sourceNow('power'), cad: this.sourceNow('cadence'), rd: this.sourceNow('radar') },
     };
   }

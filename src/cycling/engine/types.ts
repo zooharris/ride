@@ -443,6 +443,8 @@ export interface Ride {
   effectiveFrom?: 'recording' | 'stream' | 'summary' | 'load';
   /** The data service was asked for this ride's second-by-second data and has none (not asked again). */
   effectiveTried?: boolean;
+  /** Which version of the calculation gave the figure from the data service's second-by-second data (sync/ownService, STREAM_VERSION). */
+  streamV?: number;
   /** Left out of training load by the rider: what `effectiveLoad` would have been, beside `uncountedTss`. */
   uncountedEffective?: number;
   /** How `tss` was arrived at: 'power', 'heart-rate', Intervals.icu's own load, or a duration estimate (no power, no heart rate). */

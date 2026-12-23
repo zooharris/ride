@@ -4,7 +4,7 @@
  */
 import type { Basis, Profile, Workout, WorkoutStep } from '../engine/types';
 import { flattenStepsWithSets, stepTargets } from '../engine/workout';
-import { breathTargetOf, breathTargetWords, hrZone, powerZone, rideHrZones, ridePowerZones } from '../engine/zones';
+import { breathTargetOf, breathTargetWords, powerZone, rideHrZones, ridePowerZones, zoneAt } from '../engine/zones';
 
 export interface TimelineStep {
   index: number;
@@ -132,7 +132,7 @@ export function breathBand(s: TimelineStep, profile: Profile, scale = 1): { low:
 export function hrZoneOf(s: TimelineStep, profile: Profile): number {
   const b = targetBand(s, 'hr', profile);
   const mid = s.noFloor ? b.high * 0.97 : b.mid;
-  return hrZone(mid / profile.lthr, rideHrZones(profile));
+  return zoneAt(mid, profile.lthr, rideHrZones(profile));
 }
 
 /** The Ramp Test's first ramp step in watts: 46% of FTP plus one step, or a fixed 100 W with no FTP. */

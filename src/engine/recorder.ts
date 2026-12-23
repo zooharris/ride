@@ -7,7 +7,7 @@
  */
 import { stepSensorGrade, type SensorGrade } from './climb';
 import { hrZone, powerZone } from './zones';
-import { PowerRun, averagePower, effectivePower, intensityOf, loadOf, weightedPower, WINDOW_S, type PowerSums } from '../cycling/engine/ridePower';
+import { FirstSeconds, PowerRun, START_S, averagePower, effectivePower, intensityOf, loadOf, weightedPower, WINDOW_S, type PowerSums } from '../cycling/engine/ridePower';
 
 export interface RiderConfig { ftp: number; maxHr: number; weightKg: number; autoPause: boolean }
 
@@ -115,6 +115,8 @@ export class Recorder {
   private moving = true;
   private stillFor = 0;
   private run = new PowerRun();
+  /** Which lap each of the ride's first seconds was ridden in, until Effective Power's delay has its start (cycling/engine/ridePower). */
+  private first = new FirstSeconds<Totals>();
   /** A ride read from a file that records its own stops: whether the timer was running, in place of the recorder's own judgement. */
   timerRunning?: boolean;
   private sensorGrade: SensorGrade = { ring: [] };
@@ -168,6 +170,7 @@ export class Recorder {
     this.lap = newTotals(0);
     this.laps = [];
     this.run = new PowerRun();
+    this.first = new FirstSeconds();
     this.altMark = undefined;
     this.pausedMs = 0;
     this.moving = true;
@@ -188,7 +191,9 @@ export class Recorder {
     this.advanceTo(t);
     const prev = this.laps.pop();
     if (!prev) return false;
-    this.lap = mergeTotals(prev, this.lap);
+    const since = this.lap;
+    this.lap = mergeTotals(prev, since);
+    this.first.joined([prev, since], this.lap);
     return true;
   }
   /** The ride is over: the last lap is closed and nothing more is kept. */
@@ -197,6 +202,8 @@ export class Recorder {
     if (this.state === 'idle') return;
     if (this.lap.secs > 0 || !this.laps.length) this.laps.push(this.lap);
     this.state = 'idle';
+    // A ride over before the delay had its start: each lap's Effective Power is its average, as the ride's is.
+    if (this.ride.pwN < START_S) for (const l of this.laps) l.pw2 = l.pwN ? l.pwSum ** 2 / l.pwN : 0;
   }
 
   /** Handle every whole second up to this time. Called with each input's time, and once more after the newest input. */
@@ -270,7 +277,9 @@ export class Recorder {
 
     // Power by the calculation shared with Antogo Cycling: stopped seconds are left out, and never bridged over.
     if (!this.moving) this.run.stop();
-    const pw = this.moving && power != null ? this.run.second(s.t[s.t.length - 1], power)?.sums : undefined;
+    const got = this.moving && power != null ? this.run.second(s.t[s.t.length - 1], power) : undefined, pw = got?.sums;
+    // The first 30 seconds are put right once the delay has its start, each in the lap it was ridden in.
+    if (got) for (const owed of this.first.told(got, this.lap)) for (const a of [this.ride, owed.stretch]) a.pw2 = (a.pw2 ?? 0) + owed.e2;
 
     for (const a of [this.ride, this.lap]) {
       a.secs++;
@@ -303,7 +312,9 @@ export class Recorder {
     const p3 = hasPower ? mean(r.pw, 3) ?? power : undefined;
     const np = this.ride.pwN >= WINDOW_S ? normPower(this.ride) : undefined;
     const intensity = intensityOf(np, ftp);
-    const ep = effPower(this.ride), lapNp = liveWeighted(this.lap), lapEp = effPower(this.lap);
+    const ep = effPower(this.ride), lapNp = liveWeighted(this.lap);
+    // For the ride's first 30 seconds there is no delay yet, and both show the plain average.
+    const lapEp = this.ride.pwN < START_S ? avgPower(this.lap) : effPower(this.lap);
     const last = this.laps[this.laps.length - 1];
     let vam: number | undefined;
     if (this.vamRing.length >= 20 && this.moving) {

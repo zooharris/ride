@@ -6,7 +6,7 @@
  */
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { PowerRun, add, effectivePower, noPower } from '../../cycling/engine/ridePower';
+import { PowerRun, addWhole, effectivePower, noPower } from '../../cycling/engine/ridePower';
 import { toneOf, type Tone } from '../../engine/workoutRun';
 import type { PictureName } from './text';
 
@@ -135,7 +135,7 @@ const EXAMPLE_RIDE = ((): Array<{ watts: number; so: number }> => {
   let t = 0;
   for (const [secs, w] of parts) for (let i = 0; i < secs; i++) {
     const watts = w ? Math.round(w + 14 * Math.sin(t / 3) + 9 * Math.sin(t / 1.7)) : 0;
-    add(sums, run.second(t++, watts)!.sums);
+    addWhole(sums, run.second(t++, watts)!);
     out.push({ watts, so: effectivePower(sums)! });
   }
   return out;

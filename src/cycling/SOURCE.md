@@ -36,6 +36,8 @@ On 23 Dec 2026 `engine/profileMerge.ts` and `engine/types.ts` were copied again 
 
 Later on 23 Dec 2026 the same two files were copied again from `b1-antogo`, before the change was committed there (it follows commit `d7f270a`): a number kept over a later copy also keeps when it was really set, so it never wins over one set after it on a third device. Until that change is committed, `scripts/drift.mjs` lists these two files; compared directly, they are the same.
 
+Later still on 23 Dec 2026, before the change was committed in `b1-antogo` (it follows commit `aca7d86`), these were copied again: `engine/ridePower.ts` and its test (Effective Power's delay starts at the average of the first 30 seconds ridden, and Cockpit's "Step so far" now takes that rule from here instead of keeping its own), `engine/zones.ts` (one rule for a value at a zone boundary: `zoneAt`, `zoneEdges`), `engine/types.ts` and `engine/workout.ts` (a comment). `player/timeline.ts` has the same one-line change as Antogo's (`hrZoneOf`), and still differs from it for the STC test alone. Until the change is committed, `scripts/drift.mjs` lists the first five; compared directly, they are the same.
+
 Antogo's word check, `tools/words.cjs`, is copied to Cockpit's `scripts/words.cjs` and checked by the same script.
 
 Also copied, as single functions inside Cockpit's own files (checked by the same script): `nameOf` from `src/data/folderRides.ts`, in `src/folderRides.ts`; and the iPhone side's `AntogoFolder` class, at the foot of `ios/App/App/SceneDelegate.swift`.

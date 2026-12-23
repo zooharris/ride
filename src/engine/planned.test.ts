@@ -64,13 +64,13 @@ describe('a plan built before is checked again as it was built', () => {
     const w = libraryById('lib-vo2-5x3')!;
     for (const family of FAMILIES) onScale({ family, scoring: 'steps' }, () => {
       expect(workoutStats(w.blocks).tss).toBe(49); expect(contribution(w).tss).toBe(49);
-      expect(fixedNumbers().load).toMatchObject({ hardMinute: 1.25, hardDay: 20 }); expect(fixedNumbers().load.budgetHour).toBe(FIXED[family].load.budgetHour);
+      expect(fixedNumbers().load).toMatchObject({ hardMinute: 1.25, hardDay: 20 }); expect(fixedNumbers().load.budgetHour).toBe({ conventional: 55, effective: 40 }[family]);   // and the first set of numbers
     });
-    expect(scaleNow()).toEqual({ family: 'conventional', scoring: 'simulated' });
+    expect(scaleNow()).toEqual({ family: 'conventional', scoring: 'simulated', numbers: 2 });
     expect(contribution(w).tss).toBe(workoutStats(w.blocks).tss);         // nothing kept from one scale shows on the other
     expect(workoutStats(w.blocks).tss).not.toBe(49);
     expect(() => onScale({ family: 'effective', scoring: 'steps' }, () => { throw new Error('x'); })).toThrow();
-    expect(scaleNow()).toEqual({ family: 'conventional', scoring: 'simulated' });
+    expect(scaleNow()).toEqual({ family: 'conventional', scoring: 'simulated', numbers: 2 });
   });
 });
 

@@ -1,6 +1,6 @@
 import { rideLoad, rideWatts, family, fixedNumbers, ridePowerIntensity, metricNames, midSentence, NAMES, intensityFamily } from '../engine/metrics';
 import { walkBandWords } from '../engine/foot';
-import { rideHrZones } from '../engine/zones';
+import { ladderTops, rideHrZones } from '../engine/zones';
 /**
  * Optional narrative layer. With an API key in Settings the app asks Claude for a
  * short daily note; without one, nothing here runs. Calls go straight from the
@@ -81,7 +81,7 @@ export function riderLine(profile: Profile, date: string): string {
   const age = profile.birthYear ? Number(date.slice(0, 4)) - profile.birthYear : undefined;
   const name = riderName(profile);
   const who = name === 'the rider' ? 'The rider' : `The rider ("${name}")`;
-  return `${who} is a${age ? ` ${age}-year-old` : ''} road cyclist${profile.masters ? ' training on a masters recovery rhythm' : ''}, ${unitsWords(profile)}, about ${profile.hoursPerWeek} h/week, ${knownFtp(profile) ? `FTP ${profile.ftp} W` : 'FTP not known yet (a test in the plan finds it; never state or guess a number)'}${estimateOf(profile, 'ftp') ? ` (the app's estimate, from ${estimateOf(profile, 'ftp')})` : ''}, ${knownLthr(profile) ? `threshold heart rate ${profile.lthr} bpm on the bike${estimateOf(profile, 'lthr') ? ' (an estimate)' : ''}${profile.footLthr ? ` and ${profile.footLthr} on foot` : ''} (heart-rate zone tops Z1–Z6: ${rideHrZones(profile).slice(0, 6).map((z) => Math.round(z.high * profile.lthr)).join('/')} bpm)` : 'threshold heart rate not known yet (never state or guess a number)'}, workouts sent by ${profile.basis === 'hr' ? 'heart rate' : 'power'}.`;
+  return `${who} is a${age ? ` ${age}-year-old` : ''} road cyclist${profile.masters ? ' training on a masters recovery rhythm' : ''}, ${unitsWords(profile)}, about ${profile.hoursPerWeek} h/week, ${knownFtp(profile) ? `FTP ${profile.ftp} W` : 'FTP not known yet (a test in the plan finds it; never state or guess a number)'}${estimateOf(profile, 'ftp') ? ` (the app's estimate, from ${estimateOf(profile, 'ftp')})` : ''}, ${knownLthr(profile) ? `threshold heart rate ${profile.lthr} bpm on the bike${estimateOf(profile, 'lthr') ? ' (an estimate)' : ''}${profile.footLthr ? ` and ${profile.footLthr} on foot` : ''} (heart-rate zone tops Z1–Z6: ${ladderTops(rideHrZones(profile), profile.lthr).join('/')} bpm)` : 'threshold heart rate not known yet (never state or guess a number)'}, workouts sent by ${profile.basis === 'hr' ? 'heart rate' : 'power'}.`;
 }
 
 /** The opening of every prompt: whose coach, and who they are. */

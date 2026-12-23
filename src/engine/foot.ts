@@ -93,7 +93,9 @@ export function bandBpm(b: FootBand, profile?: FootProfile): { low: number; high
   const { lthr } = ladderOf(profile);
   if (!lthr) return undefined;
   const f = bandFractions(b, profile);
-  return { low: Math.ceil(f.low * lthr - 1e-6), high: Math.floor(f.high * lthr - 1e-6) };
+  // By the zone table's rule (engine/zones, topOf): the beat a zone ends on is in it, and the next zone begins one above.
+  const last = (x: number) => Math.floor(x * lthr + 1e-6);
+  return { low: f.low > 0 ? last(f.low) + 1 : 0, high: last(f.high) };
 }
 
 /** "zone 2", "upper zone 2 into lower zone 3", "up to zone 1". */

@@ -165,7 +165,7 @@ export const AFTER_PAGES: Article[] = [
         <p>Every measure shows its lowest, highest and average for the part. <b>More</b> adds the figures below. Some of them mean little over a short time, so each appears only when the part is long enough and the recording has what it needs.</p>
         <Table head={['Number', 'When it appears']} rows={[
           [metricNames().power, 'The part lasts 20 minutes or more. This is the steady power that the changing power of the part was worth.'],
-          ['Heart-rate drift', 'The part lasts 20 minutes or more. This is how much your heart rate rose in the second half for the same power. It is never shown for a fitness test.'],
+          ['Heart-rate drift', 'The part holds half an hour or more of steady pedaling after the ride’s first ten minutes. This is how much your heart rate rose in the second half for the same power. It is never shown for a fitness test.'],
           ['Watts per heartbeat', 'The part lasts 10 minutes or more. This is the power you produced for each heartbeat.'],
           ['Work done', 'The part lasts a minute or more. This is the energy you put through the pedals.'],
           ['Distance and climb', 'The recording has distance and height for the part.'],

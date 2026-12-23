@@ -42,7 +42,7 @@ export function activityNumbers(r: Ride, profile: Profile, tempF?: string, effor
   ];
   const lthrUsed: [string, string | number | undefined, string?] = ['Threshold heart rate used', r.averageHr && r.lthrAtRide ? `${r.lthrAtRide} bpm` : undefined, 'Heart-rate zones and heart-rate load are measured against the threshold heart rate in force on the activity’s day, from your threshold heart-rate history in Settings. Correct this activity, further down this page, says where the figure came from, and lets you change it for this activity alone.'];
   const hr: Array<[string, string | number | undefined, string?]> = [
-    ['Average heart rate', r.averageHr ? `${Math.round(r.averageHr)} bpm` : undefined, `Over the whole ${KIND_NOUN[r.sport]}`],
+    ['Average heart rate', r.averageHr ? `${Math.round(r.averageHr)} bpm` : undefined, `Over the whole ${KIND_NOUN[r.sport]}, with stopped time left out`],
     ['Max heart rate', r.maxHr ? `${Math.round(r.maxHr)} bpm` : undefined],
     lthrUsed,
     leftOut[1],

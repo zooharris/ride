@@ -6,7 +6,7 @@ import { RECORD_EFFORTS, zoneMix } from '../../engine/progressMore';
 import { CLIMB, carried, climbSeconds, wkgSplit } from '../../engine/weightPower';
 import { morningsAfter } from '../../engine/mornings';
 import { workoutStats } from '../../engine/workout';
-import { rideHrZones, ridePowerZones } from '../../engine/zones';
+import { ladderTops, rideHrZones, ridePowerZones, zoneAt, zoneEdges } from '../../engine/zones';
 import { hasPowerHistory } from '../../engine/hrRecords';
 import { knownFtp } from '../../engine/known';
 import { fmtValue, inRange } from '../../engine/measures';
@@ -18,7 +18,7 @@ import { weekStart } from '../derived';
 import { go } from '../router';
 import { useWidth } from '../useWidth';
 import { fitAxisLabels } from '../axisLabels';
-import { hrNumbers } from '../screens/Progress';
+import { dayNumbers } from '../screens/Progress';
 import { ChartShell, Kv, Legend, Pill, Scope, type Rule, type Series } from './Scope';
 import { SOURCE_CHANGED, SOURCE_MARK, sourceChangedWords } from '../../engine/sourceMarks';
 import { C, HZC, KIND_C, KIND_NAME, ZC, type Kind } from './look';
@@ -109,7 +109,7 @@ function ZonesPage({ L }: { L: LabData }) {
   const fineOf = (start: string) => { const b = fineData.weeks.get(start); const out: number[] = []; if (!b) return out; for (let k = bLo; k < bHi; k++) out.push(b[k] ?? 0); for (let k = bHi; k < BIN_N; k++) out[out.length - 1] += b[k] ?? 0; return out; };
   const fineWeeks = useMemo(() => (fine ? weeks.map((wk) => fineOf(wk.start)) : []), [fine, weeks, fineData]);
   const fineMax = Math.max(1, ...fineWeeks.flat());
-  const zoneOfFrac = (f: number) => { const k = ladder.findIndex((q) => f < q.high); return Math.min(nz - 1, k < 0 ? nz - 1 : k); };
+  const zoneOfBin = (j: number) => Math.min(nz - 1, zoneAt((bLo + j + 0.5) * BIN_W, ftpNow, ridePowerZones(L.profile)) - 1);
   const lo0 = fine ? bLo * BIN_W / ftpNow : basis !== 'hr' ? 0.3 : Math.max(0.5, ladder[0].high - 0.15), hiAll = fine ? bHi * BIN_W / ftpNow : top(nz - 1);
   const side = W >= 620 ? 120 : 0;
   const padL = 104, padR = 10 + side, padT = 30, padB = 24, H = 340, pw = Math.max(10, W - padL - padR), ph = H - padT - padB;
@@ -160,7 +160,9 @@ function ZonesPage({ L }: { L: LabData }) {
   const grid = useMemo(() => sumPh(L.curves.filter((c) => c.date >= a0 && c.date <= b0).map((c) => c.ph)), [L.curves, a0, b0]);
   const gridWas = useMemo(() => sumPh(L.curves.filter((c) => !!p0 && c.date >= p0 && c.date <= p1).map((c) => c.ph)), [L.curves, p0, p1]);
   const pLadder = ridePowerZones(L.profile), hLadder = rideHrZones(L.profile), lthr = L.profile.lthr ?? 0;
-  const pTops = pLadder.slice(0, -1).map((z) => z.high), pTopsW = pTops.map((t) => t * ftp0), hTopsB = hLadder.slice(0, -1).map((z) => z.high * lthr);
+  const pTops = pLadder.slice(0, -1).map((z) => z.high), pTopsW = ladderTops(pLadder, ftp0), hTopsB = ladderTops(hLadder, lthr);
+  // The page's heart-rate zones are given by the first beat of the zone above.
+  const hNext = useMemo(() => hTopsB.map((t) => t + 1), [hTopsB.join()]);
   // Judged from steady riding only (29 Nov 2026): each steady stretch of the weeks measured, and the boundaries to read off them.
   // "Are my zones right?" is a question about now (Todd, 1 Dec 2026), so it does not follow the page's period or the
   // weeks chosen above: it looks back from today, 12 weeks unless the rider chooses otherwise, and always sorts the
@@ -177,7 +179,7 @@ function ZonesPage({ L }: { L: LabData }) {
 
   // 4 · What made up this time: one zone, opened.
   const zs = zsel >= 0 && zsel < nz ? zsel : Math.min(nz - 1, basis === 'breath' ? 1 : 3);
-  const zLoW = ladder[zs].low * ftp0, zHiW = isFinite(ladder[zs].high) ? ladder[zs].high * ftp0 : Infinity;
+  const { low: zLoW, high: zHiW } = zoneEdges(ladder, ftp0)[zs];
   const curveOf = useMemo(() => new Map(L.curves.map((c) => [c.id, c])), [L.curves]);
   const sameTops = (zt?: number[]) => !!zt && zt.length === pTops.length && zt.every((t, i) => Math.abs(t - pTops[i]) < 0.002);
   const zRides = useMemo(() => {
@@ -188,7 +190,7 @@ function ZonesPage({ L }: { L: LabData }) {
       let stretch: number | undefined, watts: number | undefined, hr: number | undefined;
       if (basis === 'power' && c) {
         if (sameTops(c.zt)) stretch = c.zrun?.[zs] || undefined;
-        const lo = ladder[zs].low * f, hi = isFinite(ladder[zs].high) ? ladder[zs].high * f : Infinity;
+        const { low: lo, high: hi } = zoneEdges(ladder, f)[zs];
         if (c.bins) { let t = 0, sum = 0; c.bins.forEach((sec, b) => { const mid = (b + 0.5) * BIN_W; if (mid >= lo && mid < hi) { t += sec; sum += sec * mid; } }); if (t >= 60) watts = sum / t; }
         if (c.ph) hr = hrAtPower(sumPh([c.ph]), lo, hi);
       }
@@ -244,7 +246,7 @@ function ZonesPage({ L }: { L: LabData }) {
             : <p class="lb-note" style="margin:4px 0 0">Nothing was on your calendar for these weeks, so there is no plan to measure against.</p>}
         </div>}
 
-        {hasPower && (zBounds.length ? <ZoneEffort lookback={zLook} efforts={steady} powerTops={pTopsW} hrTops={hTopsB} ftp={ftp0} ridingSeconds={ridingSec} label={zLabel} building={L.building} test={zTests.length ? { name: zTests[zTests.length - 1].name, date: short(zTests[zTests.length - 1].date) } : undefined}><ZoneCheck points={steady} ridingSeconds={ridingSec} rides={steadyRides} boundaries={zBounds} hrTops={hTopsB} ftp={ftp0} tests={zTests} label={zLabel} building={L.building}>
+        {hasPower && (zBounds.length ? <ZoneEffort lookback={zLook} efforts={steady} powerTops={pTopsW} hrTops={hNext} ftp={ftp0} ridingSeconds={ridingSec} label={zLabel} building={L.building} test={zTests.length ? { name: zTests[zTests.length - 1].name, date: short(zTests[zTests.length - 1].date) } : undefined}><ZoneCheck points={steady} ridingSeconds={ridingSec} rides={steadyRides} boundaries={zBounds} hrTops={hTopsB} ftp={ftp0} tests={zTests} label={zLabel} building={L.building}>
             {bNow && pTopsW[1] > 0 && <p>Breathing, from your {short(bNow.date)} test: the first threshold was at {Math.round(bNow.v1)} W and the top of power zone 2 is {Math.round(pTopsW[1])} W ({Math.abs(bNow.v1 - pTopsW[1]) / pTopsW[1] <= 0.05 ? 'they agree' : 'more than 5% apart'}); the second was at {Math.round(bNow.v2)} W and your FTP is {ftp0} W ({Math.abs(bNow.v2 - ftp0) / ftp0 <= 0.05 ? 'they agree' : 'more than 5% apart'}).</p>}
           </ZoneCheck></ZoneEffort>
           : <div class="lc-deep lc-vs"><h3 class="lc-sub">3 · Are my zones right?</h3><p class="lb-note" style="margin:0">This needs your FTP and your threshold heart rate set, in Settings.</p></div>)}
@@ -298,9 +300,9 @@ function ZonesPage({ L }: { L: LabData }) {
             fineWeeks.forEach((col, k) => { if (k >= first && k <= last) col.forEach((s, j) => { chosenSum[j] += s; }); });
             const cMax = Math.max(1, ...chosenSum);
             return <g>
-              {fineWeeks.map((col, k) => { const inside = k >= first && k <= last; return <g key={k} opacity={inside ? 1 : 0.38}>{col.map((s, j) => s > 0 && <rect key={j} x={padL + k * cw + 0.6} width={Math.max(1, cw - 1.2)} y={padT + ph - (j + 1) * rh + 0.4} height={Math.max(0.8, rh - 0.8)} rx={Math.min(2, rh / 3)} fill={zc[zoneOfFrac((bLo + j + 0.5) * BIN_W / ftpNow)]} opacity={0.14 + 0.86 * Math.sqrt(s / fineMax)} />)}</g>; })}
+              {fineWeeks.map((col, k) => { const inside = k >= first && k <= last; return <g key={k} opacity={inside ? 1 : 0.38}>{col.map((s, j) => s > 0 && <rect key={j} x={padL + k * cw + 0.6} width={Math.max(1, cw - 1.2)} y={padT + ph - (j + 1) * rh + 0.4} height={Math.max(0.8, rh - 0.8)} rx={Math.min(2, rh / 3)} fill={zc[zoneOfBin(j)]} opacity={0.14 + 0.86 * Math.sqrt(s / fineMax)} />)}</g>; })}
               {side > 0 && before.length > 0 && (() => { const prev = new Array<number>(rows).fill(0); fineWeeks.forEach((col, k) => { if (k >= first - before.length && k < first) col.forEach((sec, j) => { prev[j] += sec; }); }); return prev.map((sec, j) => sec > 0 && <rect key={`p${j}`} x={padL + pw + 12} y={padT + ph - (j + 1) * rh + 0.4} width={Math.max(1, Math.min(1, sec / cMax) * (side - 16))} height={Math.max(0.8, rh - 0.8)} fill="none" stroke="var(--ink-3)" stroke-width="0.7" />); })()}
-              {side > 0 && chosenSum.map((s, j) => s > 0 && <rect key={j} x={padL + pw + 12} y={padT + ph - (j + 1) * rh + 0.4} width={Math.max(1, s / cMax * (side - 16))} height={Math.max(0.8, rh - 0.8)} fill={zc[zoneOfFrac((bLo + j + 0.5) * BIN_W / ftpNow)]} />)}
+              {side > 0 && chosenSum.map((s, j) => s > 0 && <rect key={j} x={padL + pw + 12} y={padT + ph - (j + 1) * rh + 0.4} width={Math.max(1, s / cMax * (side - 16))} height={Math.max(0.8, rh - 0.8)} fill={zc[zoneOfBin(j)]} />)}
               {[0.5, 0.75, 1, 1.25].map((f) => { const wv = Math.round(f * ftpNow / 10) * 10; return wv / ftpNow > lo0 && wv / ftpNow < hiAll ? <text key={f} class="sc-num" x={padL - 6} y={Y(wv / ftpNow) + 3.5} text-anchor="end">{wv} W</text> : null; })}
               {/* Your FTP as it stood each week, and the top of endurance beneath it, stepping when it changed. */}
               {[1, top(1)].map((f, i) => { let cur = ftpNow, d = ''; weeks.forEach((wk, k) => { cur = fineData.ftpBy.get(wk.start) ?? cur; const y = Y(f * cur / ftpNow).toFixed(1); d += `${k ? 'L' : 'M'}${(padL + k * cw).toFixed(1)},${y}H${(padL + (k + 1) * cw).toFixed(1)}`; }); return <path key={i} d={d} fill="none" stroke={C.white} stroke-width={i ? 1 : 1.5} opacity={i ? 0.7 : 1} />; })}
@@ -505,7 +507,7 @@ function RecoveryPage({ L }: { L: LabData }) {
   const lastDay = have.map((n) => inRange(M.values(n.id), L.from, L.to).pop()?.[0] ?? '').sort().pop();
   const day = atDay ?? lastDay;
   const where = (id: string, d: string) => { const v = M.values(id).get(d), n = M.normal(id)?.get(d); return v == null ? undefined : !n ? 'no normal yet' : v < n[0] ? 'below your normal range' : v > n[1] ? 'above your normal range' : 'inside your normal range'; };
-  const rows = useMemo(() => morningsAfter(L.rides, L.data.wellness, L.from, L.to, L.profile.lthr ?? 0, hrNumbers(L.profile)).filter((r) => r.n >= 3), [L.rides, L.data.wellness, L.from, L.to, L.profile]);
+  const rows = useMemo(() => morningsAfter(L.rides, L.data.wellness, L.from, L.to, L.profile.lthr ?? 0, dayNumbers(L.profile, L.rides)).filter((r) => r.n >= 3), [L.rides, L.data.wellness, L.from, L.to, L.profile]);
   const KIND: Record<string, string> = { hard: 'A hard ride or run', long: 'A long ride', strength: 'Strength', run: 'A run', rest: 'A rest day' };
   const snaps = [...new Set(have.flatMap((n) => inRange(M.values(n.id), L.from, L.to).map(([d]) => x(d))))].sort((a, b) => a - b);
   const stress = useMemo(() => dailyLoad(L.rides), [L.rides]);

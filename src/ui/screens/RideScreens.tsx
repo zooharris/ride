@@ -7,7 +7,7 @@ import { brShown } from '../../engine/breathThresholds';
 import type { Profile, Workout, PlannedWorkout } from '../../engine/types';
 import { clock, workoutStats } from '../../engine/workout';
 import { today } from '../../engine/load';
-import { breathZones, hrZone, powerZone, ridePowerZones, rideHrZones } from '../../engine/zones';
+import { breathZones, powerZone, ridePowerZones, rideHrZones, zoneAt } from '../../engine/zones';
 import { Mark } from '../Brand';
 import { breathZoneVar, ZONE_VAR } from '../Profile';
 import { toast } from '../Toast';
@@ -411,7 +411,7 @@ function RideBoard({ ride, profile, shape }: { ride: ActiveRide; profile: Profil
   );
 
   // The readings the big number is not, grouped by subject: heart rate beside breathing, cadence beside speed.
-  const hz = bpm && lthrKnown ? hrZone(bpm / profile.lthr, rideHrZones(profile)) : undefined;
+  const hz = bpm && lthrKnown ? zoneAt(bpm, profile.lthr, rideHrZones(profile)) : undefined;
   const dist = distText(t.distanceM, profile);
   const hrR: Reading = { key: 'hr', label: 'Heart rate', value: bpm ?? dash, unit: 'bpm', cls: 'rd-hr', note: hz ? `Zone ${hz}` : '',
     foot: t.avgHr != null ? [['Average', `${t.avgHr}`], ['Highest', `${t.maxHr ?? dash}`]] : undefined, brief: t.avgHr != null ? `avg ${t.avgHr} · max ${t.maxHr ?? dash}` : hz ? `Zone ${hz}` : '' };
@@ -979,7 +979,7 @@ function Dial({ ride, step, next, then, profile }: { ride: ActiveRide; step?: Ti
 }
 
 function HrTile({ bpm, samples, profile }: { bpm?: number; samples: Sample[]; profile: Profile }) {
-  const zone = bpm ? hrZone(bpm / profile.lthr, rideHrZones(profile)) : undefined;
+  const zone = bpm ? zoneAt(bpm, profile.lthr, rideHrZones(profile)) : undefined;
   const last = samples.slice(-600).map((s) => s.hr).filter((x): x is number => x != null && x > 0);
   const lo = last.length ? Math.min(...last) - 3 : 0, hi = last.length ? Math.max(...last) + 3 : 1;
   const pts = last.map((h, i) => `${(i / Math.max(1, last.length - 1)) * 200},${40 - ((h - lo) / Math.max(1, hi - lo)) * 36 - 2}`).join(' ');

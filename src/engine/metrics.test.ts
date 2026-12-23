@@ -3,7 +3,7 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Ride } from './types';
-import { fillEffective, FIXED, fixedNumbers, inFamily, intensityFamily, leadingWatts, loadsOf, needsEffective, ownRatio, rideCarbs, rideLoad, ridePowerIntensity, rideSteadiness, rideUncounted, rideWatts, rideWattsPerBeat, setFamily, summaryEffective, USUAL_RATIO, type Fixed, type MetricFamily } from './metrics';
+import { fillEffective, FIXED, fixedNumbers, inFamily, intensityFamily, leadingWatts, loadsOf, needsEffective, ownRatio, rideCarbs, rideLoad, ridePowerIntensity, rideSteadiness, rideUncounted, rideWatts, rideWattsPerBeat, setFamily, summaryEffective, USUAL_RATIO, withNumbers, type Fixed, type MetricFamily } from './metrics';
 import { estimatedRideTss, fitnessSeries, reachesIntensity } from './load';
 import { formZone } from './formZones';
 import { formScore, readiness } from './readiness';
@@ -123,8 +123,14 @@ describe('the fixed numbers', () => {
     ];
     expect(pick(FIXED.conventional)).toEqual([[-60, -30, -20, -10, 5, 20, 25, 0, 0], [30, 35, 40, 40, 45, 4, 6, 2.5, 1, 2, 5, 5, 6, 11, 4, 2.5, 3, 1], [1, 40, 80, 130, 200], [100, 120, 8, 45, 55, 62, 0.65], [0.85, 0.9, 0.78, 0.5],
       { 'multi-day': 0.68, century: 0.7, other: 0.75, 'gran-fondo': 0.78, 'group-ride': 0.8, climbing: 0.82, 'time-trial': 0.95 }]);
-    expect(pick(FIXED.effective)).toEqual([[-42, -21, -14, -7, 3, 14, 18, 0, 0], [22, 25, 29, 29, 32, 2.9, 4.3, 1.8, 0.7, 1.4, 3.6, 3.6, 4.3, 8, 2.9, 1.8, 2.2, 0.7], [1, 30, 60, 95, 140], [75, 90, 6, 31, 40, 46, 0.54], [0.75, 0.8, 0.67, 0.4],
-      { 'multi-day': 0.57, century: 0.59, other: 0.64, 'gran-fondo': 0.67, 'group-ride': 0.69, climbing: 0.71, 'time-trial': 0.85 }]);
+    const events = { 'multi-day': 0.57, century: 0.59, other: 0.64, 'gran-fondo': 0.67, 'group-ride': 0.69, climbing: 0.71, 'time-trial': 0.85 };
+    // Those that meet the plan's own rides were corrected on 23 Dec 2026 (planRates.test.ts holds each to its rate).
+    expect(pick(FIXED.effective)).toEqual([[-42, -21, -14, -7, 3, 14, 18, 0, 0], [22, 25, 29, 29, 32, 3.8, 5.7, 2.4, 0.95, 1.9, 3.6, 4.8, 5.7, 8, 3.8, 2.4, 2.9, 0.7], [1, 30, 60, 95, 140], [75, 90, 6, 31, 52, 59, 0.645], [0.75, 0.8, 0.67, 0.4], events]);
+    // The first set, which plans built on it are still checked again with: exactly as it was on 22 Dec.
+    const first = withNumbers(1, () => inFamily('effective', fixedNumbers));
+    expect(pick(first)).toEqual([[-42, -21, -14, -7, 3, 14, 18, 0, 0], [22, 25, 29, 29, 32, 2.9, 4.3, 1.8, 0.7, 1.4, 3.6, 3.6, 4.3, 8, 2.9, 1.8, 2.2, 0.7], [1, 30, 60, 95, 140], [75, 90, 6, 31, 40, 46, 0.54], [0.75, 0.8, 0.67, 0.4], events]);
+    expect(first.fitness.climbLeast).toBe(0.7); expect([first.load.hardMinute, first.load.hardDay]).toEqual([1.22, 19.5]);
+    expect(withNumbers(1, fixedNumbers)).toEqual(FIXED.conventional);
   });
   it('one set of form bands: Insights, the chart and Help agree, in each family', () => {
     expect(formZone(-28).id).toBe('building'); expect(formZone(-30).id).toBe('much');
@@ -159,9 +165,11 @@ describe('the fixed numbers', () => {
     expect(tolerance('ride', 60, 40).tss).toBe(8);
     setFamily('effective');
     expect(splitByHorizon(far, review, 40, 41, '2026-12-01').now).toHaveLength(1);                             // 100 unplanned is over 90
-    expect(splitByHorizon(far, { ...review, unplannedTss: 0 }, 40, 42.5, '2026-12-01').now).toHaveLength(1);   // 2.5 is over 2.2
+    expect(splitByHorizon(far, { ...review, unplannedTss: 0 }, 40, 42.5, '2026-12-01').now).toHaveLength(0);   // 2.5 is within 2.9
+    expect(splitByHorizon(far, { ...review, unplannedTss: 0 }, 40, 43, '2026-12-01').now).toHaveLength(1);     // 3 is over it
+    expect(withNumbers(1, () => splitByHorizon(far, { ...review, unplannedTss: 0 }, 40, 42.5, '2026-12-01').now)).toHaveLength(1);   // a plan on the first set: over 2.2
     expect(tolerance('ride', 60, 40).tss).toBe(6);
-    expect(summarize(review, [], { verdict: 'no-target' } as never, 40, 42.5, undefined)[0]).toContain('under the line');
+    expect(summarize(review, [], { verdict: 'no-target' } as never, 40, 43, undefined)[0]).toContain('under the line');
   });
 });
 

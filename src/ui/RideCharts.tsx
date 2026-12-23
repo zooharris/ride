@@ -1,6 +1,6 @@
 import type { StreamSet } from '../data/db';
 import { clock } from '../engine/workout';
-import { HR_ZONES, POWER_ZONES, hrZone, powerZone, type Zone } from '../engine/zones';
+import { HR_ZONES, POWER_ZONES, zoneAt, type Zone } from '../engine/zones';
 import { powerHistogram } from '../engine/progress';
 import { BarChart } from './BarChart';
 import { ZONE_VAR } from './Profile';
@@ -56,7 +56,7 @@ export function LapsTable({ intervals, ftp, lthr, hrZones = HR_ZONES, powerZones
         <tr><td class="faint small"><span class="wide-only">#</span></td><td class="faint small">Lap</td><td class="r faint small">Time</td>{distance?.length ? <td class="r faint small">Pace (per {imperial ? 'mile' : 'km'})</td> : null}{showPower && <td class="r faint small"><span class="wide-only">Avg power</span><span class="narrow-only">Power</span></td>}<td class="r faint small"><span class="wide-only">Avg HR</span><span class="narrow-only">HR</span></td><td class="faint small lap-barcol"><span class="wide-only">{byW ? `Power against FTP ${ftp} W` : `Heart rate against threshold ${lthr} bpm`}</span><span class="narrow-only r">{byW ? '% of FTP' : '% of threshold'}</span></td></tr>
         {rows.map((r, i) => {
           const v = byW ? r.avgWatts ?? 0 : r.avgHr ?? 0;
-          const zone = byW ? powerZone(v / ftp, powerZones) : hrZone(v / ref, hrZones);
+          const zone = byW ? zoneAt(v, ftp, powerZones) : zoneAt(v, ref, hrZones);
           const pctOfRef = Math.round((v / ref) * 100);
           return (
             <tr key={i}>
@@ -95,7 +95,7 @@ export function PowerDistribution({ streams, ftp, powerZones = POWER_ZONES }: { 
     <BarChart
       categories={shown.map((b) => `${b.from}`)}
       series={[{ name: 'time', color: 'var(--info)', values: shown.map((b) => Math.round((b.seconds / 60) * 10) / 10) }]}
-      barColor={(i) => ZONE_VAR[powerZone((shown[i].from + 12.5) / (ftp || 1), powerZones) - 1]}
+      barColor={(i) => ZONE_VAR[zoneAt(shown[i].from + 12.5, ftp || 1, powerZones) - 1]}
       xTick={(c, i) => (i % Math.ceil(shown.length / 8) === 0 ? `${c} W` : null)}
       yTitle="minutes"
       height={150}

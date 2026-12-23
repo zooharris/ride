@@ -109,7 +109,7 @@ const LIMITER_ABILITY: Partial<Record<Assessment['limiters'][number], Ability>> 
 
 /** Share of a week's hours that may be quality work, and the bounds. */
 const QUALITY_SHARE = 0.22, QUALITY_MIN = 25, QUALITY_MAX = 130;
-/** Load per minute of easy riding (intensity 0.65; Effective Intensity 0.54). */
+/** Load per minute of easy riding (intensity 0.65; Effective Intensity 0.645). */
 export const easyLoadPerMinute = (): number => fixedNumbers().load.easyIntensity ** 2 * 100 / 60;
 
 export function destinationOf(goal: Goal): Destination {
@@ -168,7 +168,7 @@ export function planNeeds(inp: NeedsInput): NeedsResult {
   const usualRamp = masters ? F.climbMasters : F.climb;
   let maxRamp = usualRamp;
   if (a.afterLongRide.confidence !== 'none' && a.afterLongRide.value < 0.2 && a.compliance.value >= 0.8) maxRamp = round1(maxRamp + F.climbGood);
-  if (a.rampRate.confidence === 'good' && a.rampRate.value > maxRamp) maxRamp = Math.min(maxRamp + F.climbOwn, a.rampRate.value);
+  if (a.rampRate.confidence === 'good' && a.rampRate.value > maxRamp) maxRamp = round1(Math.min(maxRamp + F.climbOwn, a.rampRate.value));
   const needRamp = d.requiredCtl ? (d.requiredCtl - ctl0) / Math.max(1, loadingLeft) : F.climbNoTarget;
   const ramp = Math.max(F.climbLeast, Math.min(maxRamp, needRamp));
   const capTss = inp.capMinutes / 60 * fixedNumbers().load.mostHour;

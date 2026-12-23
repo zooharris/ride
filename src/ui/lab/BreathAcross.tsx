@@ -7,7 +7,7 @@
  */
 import { useMemo, useState } from 'preact/hooks';
 import { breathAcross } from '../../engine/breathAcross';
-import { ridePowerZones } from '../../engine/zones';
+import { ladderTops, ridePowerZones } from '../../engine/zones';
 import { useWidth } from '../useWidth';
 import { ZC } from './look';
 import type { LabData } from './useLab';
@@ -38,7 +38,7 @@ export function BreathAcrossChart({ L }: { L: LabData }) {
   const ftp = L.profile.ftp ?? 0;
   const ladder = useMemo(() => ridePowerZones(L.profile), [L.profile]);
   if (A.points.length < 3 || !(ftp > 0)) return null;
-  const topsW = ladder.slice(0, -1).map((z) => z.high * ftp);
+  const topsW = ladderTops(ladder, ftp);
   const narrow = W < 560;
   const placed = A.marks.filter((m) => m.watts != null);
   const ws = [...A.points.map((p) => p.watts), ...placed.map((m) => m.watts!)];

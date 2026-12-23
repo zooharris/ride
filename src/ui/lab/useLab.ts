@@ -12,7 +12,7 @@ import type { Fitness, Profile, Ride } from '../../engine/types';
 import { miles, pounds } from '../../engine/units';
 import { getActivePlan, type ActivePlan } from '../planService';
 import { plannedTss } from '../week';
-import { hrNumbers, pageFacts, useCurves, useTests, type TestEntry } from '../screens/Progress';
+import { dayNumbers, hrNumbers, pageFacts, useCurves, useTests, type TestEntry } from '../screens/Progress';
 import { useProgressCoach, type ProgressCoachState } from '../ProgressCoach';
 import { readQuery, replaceQuery } from '../router';
 import type { RangeKey } from '../FitnessChart';
@@ -99,8 +99,8 @@ export function useLab(data: AppData): LabData {
   const hardDays = useMemo(() => {
     const by = new Map<string, Ride[]>();
     for (const r of data.rides) { const l = by.get(r.date) ?? []; l.push(r); by.set(r.date, l); }
-    const out = new Set<string>();
-    for (const [d, l] of by) if (dayKind(l, profile.lthr ?? 0, hrNumbers(profile)) === 'hard') out.add(d);
+    const out = new Set<string>(), hr = dayNumbers(profile, data.rides);
+    for (const [d, l] of by) if (dayKind(l, profile.lthr ?? 0, hr) === 'hard') out.add(d);
     return out;
   }, [data.rides, profile]);
 

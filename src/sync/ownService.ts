@@ -171,7 +171,7 @@ export async function applyOwnTo(rides: Ride[]): Promise<Ride[]> {
 function keepStreamPower(r: Ride, was: Ride | undefined): void {
   const had = was && { ...was, ...(was.setAside?.power ?? {}) } as Ride;
   if (!had || had.normalizedPower !== r.normalizedPower) return;
-  if (had.effectiveFrom === 'stream') { r.effectivePower = had.effectivePower; r.effectiveFrom = 'stream'; }
+  if (had.effectiveFrom === 'stream') { r.effectivePower = had.effectivePower; r.effectiveFrom = 'stream'; if (was!.streamV) r.streamV = was!.streamV; }
   if (was!.effectiveTried) r.effectiveTried = true;
   if (had.stcSig) { r.stcSig = had.stcSig; if (had.peakStc != null) { r.peakStc = had.peakStc; r.stcEffortJ = had.stcEffortJ; } }
 }
@@ -183,6 +183,7 @@ export function streamPower(r: Ride, s: Pick<StreamSet, 'time' | 'watts' | 'paus
   if (!p) return false;
   r.effectivePower = Math.round(p);
   r.effectiveFrom = 'stream';
+  r.streamV = STREAM_VERSION;
   return true;
 }
 /** A ride's Peak STC use from second-by-second data on this device, for a ride with no kept file. Marked as looked at either way. */
@@ -202,8 +203,13 @@ export async function layStcOn(id: string): Promise<boolean> {
   await db.rides.put(r);
   return true;
 }
-/** A ride with power, no kept file, and Effective Power not yet from its second-by-second data. */
-export const wantsStream = (r: Ride): boolean => r.sport === 'ride' && !r.notTraining && !!r.normalizedPower && !r.effectiveTried && r.effectiveFrom !== 'stream' && r.effectiveFrom !== 'recording';
+/**
+ * The version of the calculation in a figure worked out from second-by-second data. 2 (23 Dec 2026): the delay starts at
+ * the average of the first 30 seconds, so each such ride is read once more, as a ride with a kept file is (OWN_VERSION).
+ */
+export const STREAM_VERSION = 2;
+/** A ride with power, no kept file, and Effective Power not yet from its second-by-second data as it is worked out now. */
+export const wantsStream = (r: Ride): boolean => r.sport === 'ride' && !r.notTraining && !!r.normalizedPower && !r.effectiveTried && r.effectiveFrom !== 'recording' && (r.effectiveFrom !== 'stream' || (r.streamV ?? 1) < STREAM_VERSION);
 
 /** `past`: rides that still wait for their Effective figures the first time (Today says how far that has got). */
 export interface ChangeOverState { running: boolean; done: number; total: number; past?: { done: number; total: number }; /** The last run that changed anything: how many activities, and when (ISO). */ last?: { changed: number; at: string } }

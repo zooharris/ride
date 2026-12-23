@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { How } from '../lab/Scope';
 import type { AppData } from '../store';
 import { findWorkout, sessionHref, setCurrentEquipment } from '../store';
-import { applyPlan, buildPlan, cancelPlan, changeSig, freshData, getActivePlan, getPlans, ownScale, planIn, plannedTss, putPlan, rejectChanges, renamePlan, replan, type ActivePlan, type PlanWeekSummary, plannedFitness } from '../planService';
+import { applyPlan, buildPlan, cancelPlan, changeSig, freshData, getActivePlan, getPlans, planIn, plannedTss, putPlan, rebuildScale, rejectChanges, renamePlan, replan, type ActivePlan, type PlanWeekSummary, plannedFitness } from '../planService';
 import { onScale } from '../../engine/metrics';
 import { changeKeys, diffPlan, type Change, type Replan } from '../../engine/adapt';
 import { weekSummary, type Availability, type AwayRange, type Plan as GeneratedPlan, type PlannedSession } from '../../engine/planner';
@@ -229,8 +229,8 @@ function EditPlan({ data, plan }: { data: AppData; plan: ActivePlan }) {
   const mine = data.planned.filter((p) => !p.planId || p.planId === plan.id);
 
   async function build() {
-    const built = await buildPlan(data, goal, av, masters, upcoming ? startDate : plan.start, goal.kind === 'event' ? undefined : endDate, away, undefined, undefined, false, ownScale(plan));
-    const changes = onScale(ownScale(plan), () => diffPlan(mine, workouts, built, undefined, { includeEdited: true }));
+    const built = await buildPlan(data, goal, av, masters, upcoming ? startDate : plan.start, goal.kind === 'event' ? undefined : endDate, away, undefined, undefined, false, rebuildScale(plan));
+    const changes = onScale(rebuildScale(plan), () => diffPlan(mine, workouts, built, undefined, { includeEdited: true }));
     return { built, changes };
   }
 

@@ -18,7 +18,7 @@ import { differences, firstPair, improvement, improvementWords, nominees, pairKi
 import { findWorkout } from '../store';
 import { improved } from '../../engine/improved';
 import { ImprovedPage } from './Improved';
-import { ridePowerZones } from '../../engine/zones';
+import { ridePowerZones, zoneAt } from '../../engine/zones';
 import { knownFtp } from '../../engine/known';
 import { PedalMap, type PedalRead } from './PedalMap';
 import { readQuery } from '../router';
@@ -280,7 +280,7 @@ function PedalPage({ L }: { L: LabData }) {
   const hasMap = cps.length >= 3;
   const [read, setRead] = useState<PedalRead | null>(null);
   const ladder = useMemo(() => ridePowerZones(L.profile), [L.profile]);
-  const zoneOf = (f: number) => { const z = ladder.findIndex((q) => f < q.high); return z < 0 ? Math.min(6, ladder.length - 1) : Math.min(6, z); };
+  const zoneOf = (f: number) => { const ftp = knownFtp(L.profile) ?? 1; return zoneAt(f * ftp, ftp, ladder) - 1; };
   return (
     <ChartShell
       context={<>How you pedal · {periodWords(L)}</>}

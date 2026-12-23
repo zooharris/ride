@@ -1,10 +1,12 @@
 import 'fake-indexeddb/auto';
+import { Encoder, Profile as FitProfile } from '@garmin/fitsdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db, DEFAULT_PROFILE, getSetting, setSetting } from './db';
 import { chooseMetrics, effectiveReady, METRICS_KEY, ratioFrom, READY_KEY, refreshMetrics, TOTAL_KEY } from './metrics';
 import { makeBackup, restoreBackup } from './backup';
 import { localDoc, LOCAL_ONLY } from './devicesync';
-import { family, needsEffective, rideLoad, setFamily } from '../engine/metrics';
+import { family, needsEffective, onScale, rideLoad, rideWattsPerBeat, setFamily, type PlanScale } from '../engine/metrics';
+import { diffPlan } from '../engine/adapt';
 import { averagePower, effectivePower, ridePower, weightedPower } from '../engine/ridePower';
 import { OWN_VERSION } from '../engine/ownNumbers';
 import { READ_VERSION } from '../engine/reads';
@@ -15,7 +17,7 @@ import { applyOwnTo, improveFromStreams, watchChangeOver, type ChangeOverState }
 import { rescorer, scoreActivity, startChangeOver } from '../sync/syncService';
 import { fitnessFromRides } from '../ui/derived';
 import { loadAppData } from '../ui/store';
-import { applyPlan, buildPlan, getPlans, planFamily, planIn, plannedFitness, putPlan, replan, type ActivePlan } from '../ui/planService';
+import { applyPlan, buildPlan, getPlans, ownScale, planFamily, planIn, plannedFitness, putPlan, rebuildScale, replan, type ActivePlan } from '../ui/planService';
 import { numbersChangedDue } from '../ui/Metrics';
 
 /** Antogo's metrics beside the conventional ones, on a device (Build 1, Stage 1). Every rider here is made up. */
@@ -45,7 +47,7 @@ describe('past rides are worked out once', () => {
     await withFile('a', '2026-10-20');
     await startChangeOver();
     const r = (await db.rides.get('a'))!, own = (await db.own.get('a'))!, sums = ridePower({ time: Array.from({ length: 3600 }, (_, i) => i), watts: Array.from({ length: 3600 }, (_, i) => uneven(i)) }).ride;
-    expect(OWN_VERSION).toBe(6); expect(READ_VERSION).toBe(4); expect(own.v).toBe(6);
+    expect(OWN_VERSION).toBe(7); expect(READ_VERSION).toBe(4); expect(own.v).toBe(7);
     expect(r.normalizedPower).toBe(Math.round(weightedPower(sums)!)); expect(r.averagePower).toBe(Math.round(averagePower(sums)!));
     expect(r.effectivePower).toBe(Math.round(effectivePower(sums)!)); expect(r.effectiveFrom).toBe('recording'); expect(own.nums.effectivePower).toBe(r.effectivePower);
     expect(r.tss).toBe(Math.round((3600 * (r.normalizedPower! / 250) ** 2) / 36)); expect(r.effectiveLoad).toBe(Math.round((3600 * (r.effectivePower! / 250) ** 2) / 36));
@@ -108,6 +110,16 @@ describe('a ride with no file', () => {
     expect(fresh).toMatchObject({ effectiveFrom: 'stream', effectivePower: expected });
     const [changed] = await applyOwnTo([plain('x', '2026-10-20', { normalizedPower: 230 })]);
     expect(changed.effectiveFrom).toBeUndefined();                              // a different ride now: worked out afresh
+  });
+  it('a figure worked out this way by the rule before (23 Dec 2026) is worked out once more, and kept where the service no longer has the data', async () => {
+    for (const id of ['x', 'y']) { await db.rides.put(plain(id, '2026-10-20', { effectivePower: 190, effectiveIntensity: 0.76, effectiveLoad: 58, effectiveFrom: 'stream' })); await db.files.put({ id, date: '2026-10-20', status: 'none', at: 'x' }); }
+    const asked: string[] = [], get = async (id: string) => { asked.push(id); return id === 'x' ? (stream as never) : undefined; };
+    await improveFromStreams(get, rescorer(), () => {}, 0);
+    expect(await db.rides.get('x')).toMatchObject({ effectivePower: expected, effectiveLoad: Math.round((3600 * (expected / 250) ** 2) / 36), streamV: 2 });
+    expect(await db.rides.get('y')).toMatchObject({ effectivePower: 190, effectiveLoad: 58, effectiveFrom: 'stream' });
+    await db.rides.bulkPut(await applyOwnTo([plain('x', '2026-10-20')])); expect((await db.rides.get('x'))!.streamV).toBe(2);   // through a sync
+    await improveFromStreams(get, rescorer(), () => {}, 0);
+    expect(asked.sort()).toEqual(['x', 'y']);
   });
   it('not reached: it stops, and the figures from the totals stay', async () => {
     await db.rides.put(plain('x', '2026-10-20')); await db.files.put({ id: 'x', date: '2026-10-20', status: 'none', at: 'x' });
@@ -176,6 +188,18 @@ describe('the setting', () => {
   });
 });
 
+/** A device's file whose timer was stopped from one second to another, though it went on recording. */
+function recorded(sport: string, records: Array<{ t: number; hr: number; w?: number }>, stop: [number, number]): Uint8Array {
+  const e = new Encoder(), N = FitProfile.MesgNum, at = (t: number) => Date.UTC(2026, 9, 20, 8) / 1000 - 631065600 + t, last = records[records.length - 1].t;
+  const timer = (t: number, eventType: string) => e.onMesg(N.EVENT, <never>{ timestamp: at(t), event: 'timer', eventType });
+  e.onMesg(N.FILE_ID, <never>{ type: 'activity', manufacturer: 'garmin', product: 1, timeCreated: at(0) });
+  timer(0, 'start');
+  for (const r of records) { e.onMesg(N.RECORD, <never>{ timestamp: at(r.t), heartRate: r.hr, ...(r.w != null ? { power: r.w } : {}) }); if (r.t === stop[0]) timer(r.t, 'stopAll'); if (r.t === stop[1]) timer(r.t, 'start'); }
+  timer(last, 'stopAll');
+  e.onMesg(N.SESSION, <never>{ timestamp: at(last), startTime: at(0), sport, totalElapsedTime: last, totalTimerTime: last - (stop[1] - stop[0]) });
+  return e.close();
+}
+
 describe('an activity worked out before stays as it was recorded', () => {
   const zones = [{ hrZoneMode: 'abs', hrZoneTops: [116, 128, 139, 148, 162, 170] }, { hrZoneMode: 'abs', hrZoneTops: [122, 138, 150, 158, 170, 178] }];
   /** Three activities worked out with one set of zones, as version 4 kept them; then the rider's zones change. */
@@ -208,6 +232,32 @@ describe('an activity worked out before stays as it was recorded', () => {
     const pw = (await db.rides.get('pw'))!;
     expect(pw.effectiveFrom).toBe('recording'); expect(pw.effectiveLoad).toBeGreaterThan(0);
     expect(pw.normalizedPower).toBe(was.get('pw')!.normalizedPower! - 3);        // the figures from power are read again
+    expect(await startChangeOver()).toBe(0);
+  });
+  // 23 Dec 2026: average heart rate counted the time stopped where the device had recorded through it.
+  it.each([['with its kept record', false], ['restored from a backup, without it', true]])('average heart rate and Watts per heartbeat are put right once, without the time stopped; zones and a load by heart rate stay as scored: %s', async (_n, noRecord) => {
+    // An hour at 150 bpm around a half-hour stop at 90 bpm.
+    const n = 5400, time = Array.from({ length: n }, (_, i) => i), still = (i: number) => i > 1799 && i < 3600, hr = time.map((i) => (still(i) ? 90 : 150));
+    for (const [id, sport, type] of [['hr', 'ride', 'Ride'], ['run', 'run', 'Run'], ['pw', 'ride', 'Ride'], ['mine', 'ride', 'Ride']] as const) {
+      const power = id === 'pw' || id === 'mine';
+      const r = plain(id, '2026-10-20', { sport, type, elapsedSeconds: n, tss: undefined, tssBasis: undefined, ...(power ? {} : { normalizedPower: undefined, averagePower: undefined }) });
+      const bytes = recorded(id === 'run' ? 'running' : 'cycling', time.map((t) => ({ t, hr: hr[t], ...(power ? { w: still(t) ? 0 : 200 } : {}) })), [1799, 3600]);
+      await db.rides.put(r); await db.files.put({ id, date: r.date, status: 'kept', bytes, size: bytes.byteLength, at: 'x' });
+    }
+    await db.activityEdits.put({ id: 'mine', date: '2026-10-20', noHr: true } as never);   // the rider left this one's heart rate out
+    await startChangeOver();
+    // As version 6 left them: the stop in the average, in zone 1 and in the load by heart rate.
+    const old = <T extends object>(x: T): T => { const y = { ...x } as Record<string, unknown>; if (y.averageHr) { y.averageHr = 130; y.hrZoneSeconds = [1800, 0, 0, 3600, 0, 0, 0]; } if (y.efficiencyFactor) y.efficiencyFactor = 1.54; return y as T; };
+    await db.rides.bulkPut((await db.rides.toArray()).map((r) => ({ ...old(r), ...(r.tssBasis === 'heart-rate' ? { tss: 61 } : {}) })));
+    await db.own.bulkPut((await db.own.toArray()).map((o) => ({ ...o, v: 6, nums: old(o.nums) })));
+    if (noRecord) await db.own.clear();
+    const mine = await db.rides.get('mine');
+    await startChangeOver();
+    for (const id of ['hr', 'run', 'pw']) expect(await db.rides.get(id), id).toMatchObject({ averageHr: 150, hrZoneSeconds: [1800, 0, 0, 3600, 0, 0, 0] });
+    for (const id of ['hr', 'run']) expect(await db.rides.get(id)).toMatchObject({ tss: 61, tssBasis: 'heart-rate' });
+    expect((await db.rides.get('pw'))!.efficiencyFactor).toBe(1.33); expect(rideWattsPerBeat((await db.rides.get('pw'))!)).toBe(1.33);
+    const now = (await db.rides.get('mine'))!;
+    expect(now.averageHr).toBeUndefined(); expect(now.setAside?.hr).toBeDefined(); expect(now.effectiveLoad).toBe(mine!.effectiveLoad);
     expect(await startChangeOver()).toBe(0);
   });
   it('the device\'s own energy figure comes back from a backup, and stands when the ride is worked out in full later: with its record in the file, and without (an older backup)', async () => {
@@ -266,12 +316,13 @@ describe('a plan under way', () => {
     // As a version from before would have saved it: nothing said about metrics.
     for (const p of await db.plans.toArray()) { const { metrics: _m, ...rest } = p; await db.plans.put(rest as ActivePlan); }
   }
-  async function rideThePlanTo(to: string): Promise<void> {
+  /** `asWritten`: ridden exactly as the plan has it, in both families; otherwise as unevenly as this rider rides. */
+  async function rideThePlanTo(to: string, asWritten = false): Promise<void> {
     for (const p of await db.planned.toArray()) {
       if (p.date >= to || p.status === 'completed') continue;
-      const { mine } = await loadAppData(); const { findWorkout } = await import('../ui/store'); const { plannedLoad } = await import('../engine/metrics'); const { contribution } = await import('../engine/contribution');
+      const { mine } = await loadAppData(); const { findWorkout } = await import('../ui/store'); const { inFamily, plannedLoad } = await import('../engine/metrics'); const { contribution } = await import('../engine/contribution');
       const w = findWorkout(mine, p.workoutId)!, tss = plannedLoad(w);
-      await db.rides.put(past(`r${p.id}`, p.date, tss, Math.round(contribution(w).minutes * 60), w.kind === 'ride' ? {} : { sport: w.kind, tssBasis: 'effort', effectiveLoad: undefined }));
+      await db.rides.put(past(`r${p.id}`, p.date, tss, Math.round(contribution(w).minutes * 60), w.kind === 'ride' ? (asWritten ? { tss: inFamily('conventional', () => plannedLoad(w)), effectiveLoad: inFamily('effective', () => plannedLoad(w)) } : {}) : { sport: w.kind, tssBasis: 'effort', effectiveLoad: undefined }));
       await db.planned.update(p.id, { status: 'completed', activityId: `r${p.id}` });
     }
   }
@@ -339,11 +390,67 @@ describe('a plan under way', () => {
     expect(plan.family).toBe('effective'); expect(plan.scoring).toBe('simulated');
     await applyPlan(data, plan, goal, av, true);
     const [p] = await getPlans();
-    expect(p.metrics!.family).toBe('effective'); expect(p.metrics!.scoring).toBe('simulated'); expect(planIn(p)).toBe(p);
+    expect(p.metrics!.family).toBe('effective'); expect(p.metrics!.scoring).toBe('simulated'); expect(p.metrics!.numbers).toBe(2); expect(planIn(p)).toBe(p);
     expect(planIn(p, 'conventional').requiredCtl).toBe(Math.round(p.requiredCtl / p.metrics!.ratio!));
     // Checked again under the conventional setting, it stays on its own scale: nothing moves.
     await chooseMetrics('conventional');
     expect((await replan(await loadAppData()))!.changes).toEqual([]);
+  }, 60_000);
+
+  /** A plan as the app built it between 22 Dec and the correction of 23 Dec 2026: on Antogo's metrics, by the first set of fixed numbers, and unmarked. */
+  const FIRST: PlanScale = { family: 'effective', scoring: 'simulated', numbers: 1 };
+  async function onFirstNumbers(): Promise<ActivePlan> {
+    await placed(); await db.plans.clear(); await db.planned.clear();
+    await setSetting(READY_KEY, true); await refreshMetrics();
+    const data = await loadAppData(), plan = await buildPlan(data, goal, av, true, undefined, undefined, undefined, undefined, undefined, false, FIRST);
+    expect(plan.numbers).toBeUndefined();
+    await applyPlan(data, plan, goal, av, true);
+    const [p] = await getPlans(); expect(p.metrics).toEqual({ family: 'effective', scoring: 'simulated', ratio: p.metrics!.ratio }); expect(ownScale(p)).toEqual(FIRST);
+    return p;
+  }
+  it('built on the first set of numbers, it is offered no change by the correction, on any morning, under either setting', async () => {
+    const stored = await onFirstNumbers(), cal = await calendar();
+    for (const morning of [T0, day(T0, 1), day(T0, 3), day(T0, 7), day(T0, 12), day(T0, 18)]) {
+      vi.setSystemTime(new Date(`${morning}T07:00:00`)); await rideThePlanTo(morning, true);
+      for (const f of ['effective', 'conventional'] as const) {
+        await chooseMetrics(f);
+        const check = (await replan(await loadAppData()))!;
+        expect([...check.changes, ...(check.later ?? [])].map((c) => `${morning} ${f}: ${c.date} ${c.kind} ${c.before ?? '-'} > ${c.after ?? '-'}`)).toEqual([]);
+      }
+    }
+    const after = (await db.plans.toArray())[0];
+    for (const k of ['weeks', 'projection', 'requiredCtl', 'metrics'] as const) expect(after[k]).toEqual(stored[k]);
+    expect((await calendar()).map((x) => x.replace(/ (planned|completed)$/, ''))).toEqual(cal.map((x) => x.replace(/ (planned|completed)$/, '')));
+  }, 60_000);
+  it('off its line too, it is worked out again by the numbers it was built on; accepting a change leaves it on them', async () => {
+    const p = await onFirstNumbers();
+    vi.setSystemTime(new Date(`${day(T0, 21)}T07:00:00`));                     // three weeks with nothing done
+    const data = await loadAppData(), check = (await replan(data))!;
+    expect(check.summary[0]).toContain('under the line');
+    // What the corrected numbers would have said is something else: were the plan read as one of theirs, the list would differ.
+    await putPlan({ ...p, metrics: { ...p.metrics!, numbers: 2 } });
+    const asNew = (await replan(await loadAppData()))!;
+    const budgets = (c: typeof check) => c.plan.weeks.filter((w) => w.phase !== 'recovery' && w.phase !== 'taper').map((w) => w.targetTss);
+    expect(asNew.plan.numbers).toBe(2); expect(budgets(asNew)[1]).toBeGreaterThan(budgets(check)[1]);
+    await putPlan(p);
+    expect(check.plan.numbers).toBeUndefined();
+    await applyPlan(await loadAppData(), check.plan, goal, av, true, undefined, { planId: p.id });
+    const [kept] = await getPlans(); expect(kept.metrics!.numbers).toBeUndefined(); expect(ownScale(kept)).toEqual(FIRST);
+  }, 60_000);
+  it('the rider editing it builds it again on the corrected numbers, and says so; a conventional plan and one scored by its steps are untouched by them', async () => {
+    const p = await onFirstNumbers(), data = await loadAppData(), again = (s: PlanScale) => buildPlan(data, goal, av, true, p.start, undefined, undefined, undefined, undefined, false, s);
+    const was = await again(ownScale(p)), now = await again(rebuildScale(p));
+    expect(now.numbers).toBe(2);
+    const light = (x: typeof was) => x.weeks.filter((w) => w.phase === 'recovery').reduce((t, w) => t + w.hours, 0);
+    expect(light(now)).toBeGreaterThan(light(was));
+    const workouts = new Map(data.mine.map((w) => [w.id, w]));
+    expect(onScale(rebuildScale(p), () => diffPlan(data.planned, workouts, now)).length).toBeGreaterThan(0);
+    await applyPlan(data, now, goal, av, true, undefined, { planId: p.id });
+    expect((await getPlans())[0].metrics!.numbers).toBe(2);
+    expect((await replan(await loadAppData()))!.changes).toEqual([]);
+    const conv = { ...p, metrics: { family: 'conventional' as const, scoring: 'simulated' as const } }, a = await again(ownScale(conv)), b = await again(rebuildScale(conv));
+    expect(b).toEqual(a); expect(b.numbers).toBeUndefined();
+    expect(rebuildScale({})).toEqual({ family: 'conventional', scoring: 'steps', numbers: 1 });
   }, 60_000);
 
   it('a plan whose record arrives while its sessions are being looked at is not replaced by one rebuilt from them', async () => {
@@ -363,6 +470,7 @@ describe('a plan under way', () => {
     const [p] = await db.plans.toArray();
     await putPlan({ ...p, metrics: { family: 'something-newer' as never, ratio: 0.8 } });
     expect(planFamily((await getPlans())[0])).toBeUndefined();
+    expect(planFamily({ metrics: { family: 'effective', scoring: 'simulated', numbers: 3 as never } })).toBeUndefined();
     expect(await replan(await loadAppData())).toBeNull();
     await putPlan({ ...p, metrics: { family: 'effective', ratio: 0.8 } });
     expect(await replan(await loadAppData())).toBeNull();                      // not ready

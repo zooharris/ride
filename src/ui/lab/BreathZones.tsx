@@ -7,7 +7,7 @@
  */
 import { useMemo, useState } from 'preact/hooks';
 import { AGREE, at, breathAcross, breathAcrossHr, reaches, suggestTops } from '../../engine/breathAcross';
-import { rideHrZones, ridePowerZones } from '../../engine/zones';
+import { ladderTops, rideHrZones, ridePowerZones } from '../../engine/zones';
 import { go } from '../router';
 import { useWidth } from '../useWidth';
 import { BreathAcrossChart } from './BreathAcross';
@@ -33,13 +33,13 @@ export function BreathZones({ L }: { L: LabData }) {
     const hv = (ve?: number) => { const x = ve ? reaches(hAir, ve) : undefined; return x != null ? Math.round(x) : undefined; };
     if (ftp > 0 && P.points.length >= 3) {
       const m1 = P.marks.find((m) => m.which === 'vt1'), m2 = P.marks.find((m) => m.which === 'vt2');
-      out.push({ key: 'power', unit: 'W', tops: ridePowerZones(L.profile).slice(0, -1).map((z) => Math.round(z.high * ftp)), colors: ZC, names: P_NAMES, v1: m1?.watts, v2: m2?.watts, ve1, ve2, other1: m1?.hr != null ? `${m1.hr} bpm` : undefined, other2: m2?.hr != null ? `${m2.hr} bpm` : undefined, rides: P.rides, minutes: P.minutes, points: P.points.length });
+      out.push({ key: 'power', unit: 'W', tops: ladderTops(ridePowerZones(L.profile), ftp), colors: ZC, names: P_NAMES, v1: m1?.watts, v2: m2?.watts, ve1, ve2, other1: m1?.hr != null ? `${m1.hr} bpm` : undefined, other2: m2?.hr != null ? `${m2.hr} bpm` : undefined, rides: P.rides, minutes: P.minutes, points: P.points.length });
     }
     if (lthr > 0 && H.points.length >= 3) {
       const pw = P.points.filter((p) => p.hr != null).map((p) => [p.hr!, p.watts] as [number, number]).sort((a, b) => a[0] - b[0]);
       const w = (hr?: number) => { const x = hr != null && pw.length > 1 ? at(pw, hr) : undefined; return x != null ? `${Math.round(x)} W` : undefined; };
       const v1 = hv(ve1), v2 = hv(ve2);
-      out.push({ key: 'hr', unit: 'bpm', tops: rideHrZones(L.profile).slice(0, -1).map((z) => Math.round(z.high * lthr)), colors: HZC, names: H_NAMES, v1, v2, ve1, ve2, other1: w(v1), other2: w(v2), rides: H.rides, minutes: H.minutes, points: H.points.length });
+      out.push({ key: 'hr', unit: 'bpm', tops: ladderTops(rideHrZones(L.profile), lthr), colors: HZC, names: H_NAMES, v1, v2, ve1, ve2, other1: w(v1), other2: w(v2), rides: H.rides, minutes: H.minutes, points: H.points.length });
     }
     return out;
   }, [P, H, ftp, lthr, ve1, ve2, L.profile]);

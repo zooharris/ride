@@ -1,6 +1,6 @@
 import type { Ride } from './types';
 import type { Zone } from './zones';
-import { powerZone } from './zones';
+import { zoneAt } from './zones';
 import { hrDrift } from './drift';
 import { averagePower, effectivePower, insideStop, ridePower, weightedPower } from './ridePower';
 import { longestAbove, peakStcUse, type Stc } from './stc';
@@ -38,8 +38,12 @@ import { FIXED } from './metrics';
  * the carbohydrate estimate that follows it, beside the conventional figures.
  * 6 (23 Dec 2026): moving time leaves the stops out for a file that does not record its timer (engine/movingTime), and an
  * activity brought in from such a file before is put right, once, with the load worked out from it (sync/ownService, restate).
+ * 7 (23 Dec 2026): stopped time is left out of heart rate as it always was of power (ridingSeconds), so average heart rate
+ * and Watts per heartbeat no longer count a stop the device recorded through; and Effective Power's delay starts at the
+ * average of the first 30 seconds (engine/ridePower). For a past activity these are put right and nothing else: its time
+ * in zones and a load by heart rate stand as they were scored (keepWorked).
  */
-export const OWN_VERSION = 6;
+export const OWN_VERSION = 7;
 /** From this version on, an activity's time in zones and its load by heart rate stand when it is only read once more (keepWorked). */
 export const STANDS_FROM = 4;
 
@@ -102,15 +106,33 @@ export function perSecond(time: number[], v: Array<number | null> | undefined, p
   return out;
 }
 
+/**
+ * A measure second by second with the time stopped left out: the one rule for every figure worked out over an activity
+ * (23 Dec 2026). Stopped is what the file itself says: the seconds its timer was stopped, even where the device went on
+ * recording through them, and, in a file that does not record its timer, a gap of more than five seconds (perSecond). It
+ * is the same whatever was recorded, so a ride, a run or a walk with heart rate alone follows it too. A file that shows
+ * neither has no stops: none is ever guessed from a low heart rate, a slow stretch or power at zero.
+ */
+export function ridingSeconds(time: number[], v: Array<number | null> | undefined, pauses?: Array<[number, number]>): Array<number | undefined> {
+  const t0 = time[0] ?? 0, all = perSecond(time, v, pauses);
+  return pauses?.length ? all.map((x, i) => (insideStop(i + t0, pauses) ? undefined : x)) : all;
+}
+/** Average heart rate over the seconds given, unrounded. */
+export const averageHeart = (h: Array<number | undefined>): number | undefined => mean(h.map((x) => (x != null && x > 0 ? x : undefined)));
+/** Watts per heartbeat: a ride's power (of whichever family) over its average heart rate, both as they are shown. */
+export const wattsPerBeat = (power: number | undefined, hr: number | undefined): number | undefined =>
+  (power && hr && Math.round(hr) ? Math.round((Math.round(power) / Math.round(hr)) * 100) / 100 : undefined);
+/** The least share of the time ridden that must have power for heart-rate drift to be read: the halves would not be like for like. */
+const DRIFT_COVERAGE = 0.8;
+/** Heart-rate drift from the seconds ridden, by the one rule the whole app uses (engine/drift): the warm-up skipped, steady riding only. Seconds from the ride's start. */
+export const driftOver = (w: Array<number | undefined>, h: Array<number | undefined>, coverage: number): number | undefined => (coverage >= DRIFT_COVERAGE ? hrDrift(w.map((_, i) => i), w, h) : undefined);
+
 const mean = (xs: Array<number | undefined>) => { let s = 0, n = 0; for (const x of xs) if (x != null) { s += x; n++; } return n ? s / n : undefined; };
 
 export function ownNumbers(s: OwnInput, ctx: OwnContext): OwnNumbers {
   const out: OwnNumbers = {};
-  const ps = (v: Array<number | null> | undefined) => perSecond(s.time, v, s.pauses);
-  // Seconds the timer was stopped are left out of power and cadence, even where the device went on recording through the stop.
-  const t0 = s.time[0] ?? 0;
-  const whileRiding = (v: Array<number | null> | undefined) => ps(v).map((x, i) => (insideStop(i + t0, s.pauses) ? undefined : x));
-  const W = whileRiding(s.watts), H = ps(s.heartrate), C = whileRiding(s.cadence), V = ps(s.velocity);
+  const whileRiding = (v: Array<number | null> | undefined) => ridingSeconds(s.time, v, s.pauses);
+  const W = whileRiding(s.watts), H = whileRiding(s.heartrate), C = whileRiding(s.cadence), V = perSecond(s.time, s.velocity, s.pauses);
   // Average and weighted power by the one shared calculation, with its own rule for gaps. Work done and time in zones
   // keep the second-by-second grid they have always had, which also fills longer gaps a device says were ridden.
   const power = ridePower({ time: s.time, watts: s.watts ?? [], stops: s.pauses });
@@ -155,23 +177,23 @@ export function ownNumbers(s: OwnInput, ctx: OwnContext): OwnNumbers {
     }
   }
   if (hasH) {
-    const avg = mean(H.map((x) => (x != null && x > 0 ? x : undefined)));
+    const avg = averageHeart(H);
     if (avg != null) out.averageHr = Math.round(avg);
     // The highest heart rate held for three seconds, so one stray reading from the strap is not a max; the plain highest when the recording is too sparse for that.
+    // Read over the whole recording: the heart is often at its highest in the seconds after the rider stops at the top.
+    const all = perSecond(s.time, s.heartrate, s.pauses);
     let mx = 0, raw = 0;
-    for (let i = 0; i < H.length; i++) {
-      const x = H[i]; if (x == null) continue;
+    for (let i = 0; i < all.length; i++) {
+      const x = all[i]; if (x == null) continue;
       if (x > raw) raw = x;
-      const a = H[i - 1], b = H[i - 2];
+      const a = all[i - 1], b = all[i - 2];
       if (a != null && b != null) { const held = Math.min(x, a, b); if (held > mx) mx = held; }
     }
     if (mx || raw) out.maxHr = Math.round(mx || raw);
     if (ctx.lthr) out.hrZoneSeconds = zoneSeconds(H, ctx.lthr, ctx.hrZones);
-    if (hasW && ride && out.normalizedPower && avg) out.efficiencyFactor = Math.round((out.normalizedPower / avg) * 100) / 100;
-    if (hasW && ride && (out.powerCoverage ?? 1) >= 0.8) {
-      // Heart-rate drift by the one rule the whole app uses (engine/drift): the warm-up skipped, steady riding only.
-      // Not on a ride whose power meter dropped out for a good part of it: the halves would not be like for like.
-      const drift = hrDrift(W.map((_, i) => i), W, H);
+    if (hasW && ride) {
+      const perBeat = wattsPerBeat(out.normalizedPower, avg), drift = driftOver(W, H, out.powerCoverage ?? 1);
+      if (perBeat != null) out.efficiencyFactor = perBeat;
       if (drift != null) out.decoupling = drift;
     }
   }
@@ -214,10 +236,10 @@ export function stcNumbers(seconds: Array<number | undefined>, ftp: number, stc:
   return peak == null ? {} : { peakStc: Math.round(peak * 1000) / 1000, stcEffortJ: Math.round(longestAbove(seconds, ftp)) };
 }
 
-/** Seconds in each zone, the ladder's fractions times the threshold. */
+/** Seconds in each zone, by the zone table (engine/zones, zoneAt). */
 function zoneSeconds(v: Array<number | undefined>, threshold: number, zones: Zone[]): number[] {
   const out = zones.map(() => 0);
-  for (const x of v) { if (x == null) continue; out[Math.min(out.length, Math.max(1, powerZone(x / threshold, zones))) - 1]++; }
+  for (const x of v) { if (x == null) continue; out[Math.min(out.length, Math.max(1, zoneAt(x, threshold, zones))) - 1]++; }
   return out;
 }
 
@@ -246,12 +268,15 @@ export function numbersOn(r: Ride): OwnNumbers {
  * An activity's record is not changed by a new version of the working-out (22 Dec 2026). Zones are not kept day by day,
  * so reading a file again puts its time in zones, and a load by heart rate, on the zones of today: a past activity would
  * change though nothing about it had. So where its FTP, threshold heart rate and corrections are the ones it was worked
- * out with, only the figures from power are taken from the new reading, and everything else stays as it stands.
+ * out with, only the figures from power, and average heart rate with the Watts per heartbeat and drift that follow it
+ * (23 Dec 2026), are taken from the new reading, and everything else stays as it stands.
  */
 export function keepWorked(stands: OwnNumbers, again: OwnNumbers): OwnNumbers {
   const out = { ...stands } as Record<string, unknown>, from = again as unknown as Record<string, unknown>;
   const take: Array<keyof OwnNumbers> = again.carbsEstimated ? [...POWER_AGAIN, 'carbsUsedG', 'effectiveCarbsG', 'carbsEstimated'] : POWER_AGAIN;
   for (const k of take) if (from[k] !== undefined) out[k] = from[k]; else delete out[k];
+  // No zone or threshold comes into it, so it can be put right without scoring the activity anew.
+  if (again.averageHr != null) out.averageHr = again.averageHr;
   return out as OwnNumbers;
 }
 

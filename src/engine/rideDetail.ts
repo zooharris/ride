@@ -103,14 +103,15 @@ export function rideDetail(time: number[], watts: number[] | undefined, heartrat
     if (cells.size) out.ph = [...cells].sort((a, b) => a[0] - b[0]);
   }
   if (w && ftp > 0 && zoneTops?.length && w.some((v) => v > 0)) {
-    const runs = new Array<number>(zoneTops.length + 1).fill(0);
+    // The last whole watt in each zone, as the zone table has it (engine/zones, topOf).
+    const runs = new Array<number>(zoneTops.length + 1).fill(0), tops = zoneTops.map((t) => Math.floor(t * ftp + 1e-6));
     let sum = 0, cur = -1, len = 0;
     for (let i = 0; i < w.length; i++) {
       sum += w[i] > 0 ? w[i] : 0;
       if (i >= RUN_SMOOTH) sum -= w[i - RUN_SMOOTH] > 0 ? w[i - RUN_SMOOTH] : 0;
       if (i < RUN_SMOOTH - 1) continue;
-      const f = sum / RUN_SMOOTH / ftp;
-      let z = zoneTops.findIndex((t) => f < t); if (z < 0) z = zoneTops.length;
+      const f = Math.round(sum / RUN_SMOOTH);
+      let z = tops.findIndex((t) => f <= t); if (z < 0) z = zoneTops.length;
       if (z === cur) len++; else { cur = z; len = RUN_SMOOTH; }
       if (len > runs[z]) runs[z] = len;
     }

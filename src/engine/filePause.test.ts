@@ -3,6 +3,9 @@ import { fitParsed, fromGpx, fromTcx } from '../import/readers';
 import { rideFromParsed } from '../import/importer';
 import { movingFromLaps, riddenIn, stoppedIn } from './movingTime';
 import { ownNumbers, type OwnContext } from './ownNumbers';
+import { readActivity, readAgrees } from './reads';
+import { HR_ZONES, POWER_ZONES } from './zones';
+import type { Profile, Ride } from './types';
 
 /** What Help says of a .tcx or .gpx file (export-differences, "Pauses"): a gap of more than five seconds between recorded points is a pause, and one of five is not. */
 const at = (s: number) => new Date(Date.UTC(2026, 11, 1, 9, 0, s)).toISOString();
@@ -78,5 +81,38 @@ describe('a .fit file', () => {
     expect([own.movingS, own.elapsedS, own.movingBefore]).toEqual([500, 838, undefined]);
     expect(fitParsed({ id: '', time }, said as never)).toMatchObject({ movingS: 239, elapsedS: 838, movingBefore: {} });
     expect(fitParsed({ id: '', time, pauses: [[119, 719]] }, said as never)!.movingS).toBe(238);
+  });
+});
+
+describe('heart rate follows the same stops as power (23 Dec 2026)', () => {
+  // Two hours of riding at 200 W and 150 bpm, with a 30-minute stop at 90 bpm in the middle that the device records through.
+  const n = 9000, stop: [number, number] = [3599, 5400], still = (i: number) => i > stop[0] && i < stop[1];
+  const time = Array.from({ length: n }, (_, i) => i), heartrate = time.map((i) => (still(i) ? 90 : 150)), watts = time.map((i) => (still(i) ? 0 : 200));
+  const hz = (s: Parameters<typeof ownNumbers>[0], sport: OwnContext['sport'] = 'ride') => ownNumbers(s, { ...ctx, sport, powerZones: POWER_ZONES, hrZones: HR_ZONES });
+  it('average heart rate, Watts per heartbeat and time in zones leave a recorded stop out', () => {
+    const o = hz({ time, watts, heartrate, pauses: [stop] });
+    expect([o.averageHr, o.averagePower, o.efficiencyFactor]).toEqual([150, 200, 1.33]);      // it was 138 bpm, and 1.45
+    expect(o.hrZoneSeconds).toEqual([0, 0, 7200, 0, 0, 0, 0]);                                   // the stop's 30 minutes were in zone 1
+    expect(o.maxHr).toBe(150);
+  });
+  it('the same with heart rate alone: a ride, a run and a walk', () => {
+    for (const sport of ['ride', 'run', 'walk'] as const) expect(hz({ time, heartrate, pauses: [stop] }, sport), sport).toMatchObject({ averageHr: 150, hrZoneSeconds: [0, 0, 7200, 0, 0, 0, 0] });
+  });
+  it('no stop is made up: where the file shows none, a low heart rate and power at zero are riding', () => {
+    for (const pauses of [undefined, []]) {
+      expect(hz({ time, watts, heartrate, pauses }).averageHr).toBe(138);
+      expect(hz({ time, heartrate, pauses }, 'walk').averageHr).toBe(138);
+    }
+  });
+  it('the highest heart rate is still read over the whole recording: it often comes just after stopping', () => {
+    expect(hz({ time, watts, heartrate: heartrate.map((h, i) => (i >= 3600 && i < 3606 ? 158 : h)), pauses: [stop] })).toMatchObject({ averageHr: 150, maxHr: 158 });
+  });
+  it('the coach\'s reading of the activity says the same', () => {
+    const profile = { name: 'Sam', ftp: 250, lthr: 160, maxHr: 185, restingHr: 50, weightKg: 75, basis: 'power', masters: false, units: 'metric', rideDays: [], hoursPerWeek: 6 } as Profile;
+    const r = { id: 'a', date: '2026-12-01', startTime: '2026-12-01T09:00:00', name: 'Ride', type: 'Ride', sport: 'ride', seconds: 7200 } as Ride;
+    const read = readActivity(r, { time, watts, heartrate, pauses: [stop] }, { profile });
+    expect(read.averageHr).toBe(150); expect(read.hrZones).toEqual([0, 0, 7200, 0, 0, 0, 0]);
+    // A reading made before is made again once the activity's own figure is put right.
+    expect(readAgrees({ ...read, averageHr: 138 }, { ...r, averageHr: 150 })).toBe(false); expect(readAgrees(read, { ...r, averageHr: 150 })).toBe(true);
   });
 });

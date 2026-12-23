@@ -22,7 +22,7 @@ import { ADDED_WORDS, backupMade } from '../../data/restoreWords';
 import { deviceStanding, deviceVia, type DeviceVia } from '../../data/devicesync';
 import { folderState, type FolderState } from '../../data/folderSync';
 import type { Basis, Profile } from '../../engine/types';
-import { breathZones, footHrZones, footLthr as footThreshold, ladderPcts, ladderTops, rideHrZones, ridePowerZones, standardBreathPcts, tableOf, validBreathTops, validTops, type Zone, type ZoneMode } from '../../engine/zones';
+import { breathFrom, breathZones, footHrZones, footLthr as footThreshold, ladderPcts, ladderTops, rideHrZones, ridePowerZones, standardBreathPcts, tableOf, validBreathTops, validTops, type Zone, type ZoneMode } from '../../engine/zones';
 import { numbersToPush, pushAthleteNumbers, type IntervalsCredentials } from '../../sync/intervals';
 import { APP_NAME, APP_SHORT_NAME, COPYRIGHT } from '../../appName';
 import { sideReport } from '../../safeSides';
@@ -792,8 +792,8 @@ function BreathEditor({ p, setP, onStandard }: { p: Profile; setP: (p: Profile) 
           <tr key={i}>
             <td><span class="z" style={`background:${ZONE_VAR[Math.min(6, [0, 1, 3, 4, 6][i])]}`} /></td>
             <td>Z{i + 1} {z.name}</td>
-            <td class="r num muted zone-pct">{i < 4 ? `${i === 0 ? 'up to ' : `${pcts[i - 1]}–`}${pcts[i]}%` : `${pcts[3]}%+`}</td>
-            <td class="r num zone-abs">{i < 4 ? `${i === 0 ? 'up to ' : `${one(z.low)}–`}${one(z.high)}` : `${one(z.low)}+`}</td>
+            <td class="r num muted zone-pct">{i < 4 ? `${i === 0 ? 'up to ' : `${pcts[i - 1] + 1}–`}${pcts[i]}%` : `${pcts[3] + 1}%+`}</td>
+            <td class="r num zone-abs">{i < 4 ? `${i === 0 ? 'up to ' : `${breathFrom(z)}–`}${one(z.high)}` : `${breathFrom(z)}+`}</td>
             <td class="r">{i < 4 ? <NumberBox decimals={mode !== 'pct'} class="num zone-top" style="text-align:right" value={entered[i]} onValue={(v) => { if (v != null) set(i, v); }} /> : <span class="faint small">open</span>}</td>
           </tr>
         ))}

@@ -1,5 +1,5 @@
 import type { DayLoad, Fitness, Ride } from './types';
-import { FIXED, intensityFamily, ridePowerIntensity, type MetricFamily } from './metrics';
+import { FAMILIES, FIXED, holdsBoth, inFamily, intensityFamily, intensityLine, knownRatio, loadsOf, rideLoad, ridePowerIntensity, type MetricFamily } from './metrics';
 import { hrToPowerFraction, type Ladders } from './zones';
 import { loadOf } from './ridePower';
 
@@ -45,12 +45,25 @@ export function rideIntensity(r: Partial<Ride>, lthr: number, ladders?: Ladders)
 
 /**
  * Whether a ride's intensity reaches one of the fixed lines ('hard', 'ftpCurrent'). Intensity from heart rate is on the
- * conventional scale in both families, as its load is, so it is held against the conventional line.
+ * conventional scale in both families, as its load is, so it is held against the conventional line. `ratio`: the
+ * rider's own rate between the families (ridingRatio), which sets their line in Effective Intensity.
  */
-export function reachesIntensity(r: Partial<Ride>, line: 'hard' | 'ftpCurrent', lthr = 0, ladders?: Ladders): boolean {
+export function reachesIntensity(r: Partial<Ride>, line: 'hard' | 'ftpCurrent', lthr = 0, ladders?: Ladders, ratio?: number): boolean {
   const power = ridePowerIntensity(r);
-  if (power != null) return power >= FIXED[intensityFamily(r)].intensity[line];
+  if (power != null) return power >= intensityLine(intensityFamily(r), line, ratio);
   return !!r.averageHr && !!lthr && hrIntensity(r.averageHr, lthr, ladders) >= FIXED.conventional.intensity[line];
+}
+
+/**
+ * The rider's own rate between Effective and conventional load, over their rides with power: the fitness each gives, one
+ * over the other. Activities with one load for both say nothing about how evenly the rider rides, so they are left out.
+ * Undefined with too little to go on (the rule in engine/metrics knownRatio).
+ */
+export function ridingRatio(rides: Ride[], on: string): number | undefined {
+  const own = rides.filter((r) => r.sport === 'ride' && !r.notTraining && r.date <= on && holdsBoth(r));
+  const from = historyStart(own.map((r) => r.date), on), recent = addDays(on, -41);
+  const [effective, conventional] = FAMILIES.map((f) => inFamily(f, () => fitnessSeries(loadsOf(own), from, on).pop()?.ctl ?? 0));
+  return knownRatio({ effective, conventional, days: new Set(own.filter((r) => r.date >= recent && (rideLoad(r) ?? 0) > 0).map((r) => r.date)).size });
 }
 
 /**

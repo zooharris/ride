@@ -3,7 +3,7 @@ import { cachedRecording, corrected, keepThumb, onThumbKept, thumbHasPicture } f
 import { db, STREAMS_VERSION } from '../data/db';
 import { buildThumb, THUMB_VERSION, type Thumb } from '../data/thumbs';
 import type { Profile, Ride, Workout } from '../engine/types';
-import { hrZone, powerZone, rideHrZones, ridePowerZones } from '../engine/zones';
+import { rideHrZones, ridePowerZones, zoneAt } from '../engine/zones';
 import { credentials } from '../sync/syncService';
 import { fetchThumbStreams } from '../sync/intervals';
 import { ZONE_VAR } from './Profile';
@@ -183,7 +183,7 @@ export function EffortThumb({ thumb, profile, height }: { thumb: NonNullable<Thu
         {v.map((x, i) => {
           if (!x) return null;
           const h = Math.max(1.5, ((x - floor) / (top - floor)) * height);
-          const zone = thumb.basis === 'power' ? powerZone(x / threshold, zones) : hrZone(x / threshold, zones);
+          const zone = zoneAt(x, threshold, zones);
           return <rect key={i} x={i} y={height - h} width={1.04} height={h} fill={ZONE_VAR[zone - 1]} />;
         })}
       </svg>

@@ -215,7 +215,7 @@ export function summarize(review: WeekReview, changes: Change[], plan: Plan, fit
   const out: string[] = [];
   if (fitnessPlanned != null) {
     const gap = Math.round(fitnessNow - fitnessPlanned);
-    // Off the line by the family's own measure (3 points; 2.2 in Effective figures).
+    // Off the line by the family's own measure (3 points; 2.9 in Effective figures).
     const off = Math.round(((fitnessNow - fitnessPlanned) * FIXED.conventional.fitness.offLine) / fixedNumbers().fitness.offLine);
     out.push(off <= -3 ? `Fitness is ${-gap} points under the line the plan expected today, so the new plan restarts the ramp from where you actually are rather than piling on to catch up.`
       : off >= 3 ? `Fitness is ${gap} points ahead of the plan's line, so the targets edge up and the long ride grows a little sooner.`

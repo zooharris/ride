@@ -3,8 +3,8 @@ import type { Basis, Profile } from './types';
 export interface Zone {
   n: number;           // 1..7
   name: string;
-  low: number;         // fraction of threshold, inclusive
-  high: number;        // fraction of threshold, exclusive (Infinity for the top)
+  low: number;         // fraction of threshold where the zone begins
+  high: number;        // fraction of threshold where it ends (Infinity for the top); which zone a reading there is in: zoneAt
 }
 
 /** Coggan power zones as fractions of FTP: the standard ladder, and the fallback when a rider has set none. */
@@ -91,9 +91,27 @@ export function ladderFor(standard: Zone[], threshold: number, mode: ZoneMode | 
   return standard;
 }
 
-/** The inclusive top of a zone in the threshold's unit: the last whole watt or beat that is still inside it. */
+/**
+ * The one rule for a zone's boundary (23 Dec 2026), for watts and for beats a minute. A zone's top is the last whole
+ * watt or beat inside it, and the next zone begins one above: with an FTP of 200, zone 1 ends at 110 W and zone 2 begins
+ * at 111. The zone table (tableOf), the tops sent to other platforms (ladderTops) and everything that says which zone a
+ * reading is in (zoneAt) follow it, so 110 W is in zone 1 everywhere. This is the inclusive top in the threshold's unit.
+ */
 export function topOf(zone: Zone, threshold: number): number {
   return Math.floor(zone.high * threshold + 1e-6);
+}
+
+/** The zone (1..7) a reading in watts or beats a minute is in, by the zone table: taken to the whole number it is shown as. */
+export function zoneAt(value: number, threshold: number, zones: Zone[]): number {
+  const v = Math.round(value);
+  for (const z of zones) if (!isFinite(z.high) || v <= topOf(z, threshold)) return z.n;
+  return zones.length;
+}
+
+/** The same rule as edges for an unrounded reading: from halfway above the last top to halfway above its own (low inside, high outside). */
+export function zoneEdges(zones: Zone[], threshold: number): Array<{ low: number; high: number }> {
+  const above = (z: Zone) => (isFinite(z.high) ? topOf(z, threshold) + 0.5 : Infinity);
+  return zones.map((z, i) => ({ low: i ? above(zones[i - 1]) : 0, high: above(z) }));
 }
 
 /** The zone tops of a ladder in the threshold's unit (watts or bpm), inclusive. */
@@ -142,12 +160,15 @@ export function zonesFor(basis: Basis, hr: Zone[] = HR_ZONES, power: Zone[] = PO
   return basis === 'power' ? power : hr;
 }
 
-/** Zone number (1..7) for an intensity expressed as a fraction of FTP, on the given ladder. */
+/**
+ * Zone number (1..7) for a planned step's intensity, a fraction of FTP, on the given ladder. A step that begins where two
+ * zones meet belongs to the upper one: 90 to 105% is threshold. For a reading in watts or beats, use zoneAt.
+ */
 export function powerZone(intensity: number, zones: Zone[] = POWER_ZONES): number {
   return zoneOf(zones, intensity);
 }
 
-/** Zone number (1..7) for a heart rate expressed as a fraction of threshold, on the given ladder. */
+/** The same for a planned heart rate, a fraction of threshold. */
 export function hrZone(intensity: number, zones: Zone[] = HR_ZONES): number {
   return zoneOf(zones, intensity);
 }
@@ -265,7 +286,10 @@ function round5(n: number): number {
 /** The breathing zones' names: below and up to the first threshold, between the two, just above the second, and the top. */
 export const BREATH_ZONE_NAMES = ['Easy', 'Endurance', 'Tempo', 'Above threshold', 'Max'] as const;
 
-/** One breathing zone in litres a minute: low inclusive, high exclusive (Infinity for zone 5). */
+/**
+ * One breathing zone in litres a minute, from where the one below ends to its own top (Infinity for zone 5). The top, to
+ * a tenth of a litre, is inside the zone, as in the power and heart-rate tables; the next begins a tenth above (breathFrom).
+ */
 export interface BreathZone { n: number; name: string; low: number; high: number }
 
 /** Four tops that go up, every one positive. */
@@ -307,10 +331,14 @@ export function breathZones(p: Pick<Profile, 'vt1Ve' | 'vt2Ve' | 'breathZoneMode
   return BREATH_ZONE_NAMES.map((name, i) => ({ n: i + 1, name, low: i === 0 ? 0 : Math.round(tops![i - 1] * 10) / 10, high: i < 4 ? Math.round(tops![i] * 10) / 10 : Infinity }));
 }
 
-/** The zone a ventilation falls in (1-5), or undefined with no table. */
+/** The first tenth of a litre inside a breathing zone, as the zone table shows it. */
+export const breathFrom = (z: BreathZone): number => (z.n === 1 ? 0 : Math.round(z.low * 10 + 1) / 10);
+
+/** The zone a ventilation falls in (1-5) by the zone table, taken to a tenth of a litre; undefined with no table. */
 export function breathZoneOf(ve: number, zones: BreathZone[] | undefined): number | undefined {
   if (!zones) return undefined;
-  return zones.find((z) => ve >= z.low && ve < z.high)?.n ?? 5;
+  const v = Math.round(ve * 10) / 10;
+  return zones.find((z) => v <= z.high)?.n ?? 5;
 }
 
 // ---- riding by breathing (Step 5, 11 Nov 2026) --------------------------------

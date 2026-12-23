@@ -1,4 +1,4 @@
-import { family, fixedNumbers, plannedScoring, type MetricFamily, type PlannedScoring } from './metrics';
+import { family, fixedNumbers, numbersSet, plannedScoring, type MetricFamily, type NumbersSet, type PlannedScoring } from './metrics';
 import type { Assessment } from './assessment';
 import { hm } from './assessment';
 import { demand, hoursText, type Demand, type Goal } from './goals';
@@ -105,6 +105,8 @@ export interface PlanRequest {
    */
   planStart?: string;
   pastSessions?: PlannedSession[];
+  /** Re-checking: the kinds of the plan's own sessions already done today. Today's fitness holds them, so the projection does not add them again. */
+  doneToday?: SessionKind[];
   /** What the rider has actually done this week up to today, planned or not, so the days left can respond to it. */
   done?: Array<{ date: string; tss: number; seconds: number; intensity?: number; kind?: SessionKind }>;
 }
@@ -154,6 +156,8 @@ export interface Plan {
   family?: MetricFamily;
   /** How its rides were scored (Stage 2). Absent: by their steps. */
   scoring?: PlannedScoring;
+  /** Which set of Antogo's fixed numbers it was built on (23 Dec 2026). Absent: the first, or a conventional plan, whose numbers are the same in both. */
+  numbers?: NumbersSet;
 }
 
 const DAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -347,7 +351,7 @@ export function generatePlan(req: PlanRequest): Plan {
   // A plan placed mid-week starts its line today too (30 Oct 2026): from the Monday, today's fitness would be decayed
   // across days already gone, and the line would sit a few points under the rider from the first day.
   const projFrom = req.notBefore && req.notBefore > req.start ? req.notBefore : req.start;
-  const projection = fitnessSeries(loads, projFrom, goalDate, { ctl: a.fitness.ctl, atl: a.fitness.atl });
+  const projection = projectFrom(a, projFrom, goalDate, loads, weeks.flatMap((w) => w.sessions), req.doneToday);
   const taperStart = weeks.find((w) => w.phase === 'taper')?.start;
   const peakPoint = taperStart ? projection.find((f) => f.date === taperStart) : projection[projection.length - 1];
   const projectedCtl = Math.round(peakPoint?.ctl ?? a.fitness.ctl);
@@ -356,7 +360,22 @@ export function generatePlan(req: PlanRequest): Plan {
   let verdict: Plan['verdict'] = 'no-target';
   if (d.requiredCtl > 0) verdict = projectedCtl >= d.requiredCtl ? 'on-track' : projectedCtl >= d.requiredCtl * 0.9 ? 'close' : 'short';
   const advice = buildAdvice(verdict, d, projectedCtl, longestPlanned, formOnDay, goal, n, capTss, weeks, a.fitness.ctl);
-  return { weeks, demand: d, projection, goalDate, requiredCtl: d.requiredCtl, projectedCtl, formOnDay, longestPlanned, verdict, advice, decisions, qualityScores, family: family(), scoring: plannedScoring() };
+  return { weeks, demand: d, projection, goalDate, requiredCtl: d.requiredCtl, projectedCtl, formOnDay, longestPlanned, verdict, advice, decisions, qualityScores, family: family(), scoring: plannedScoring(), ...(family() === 'effective' && numbersSet() !== 1 ? { numbers: numbersSet() } : {}) };
+}
+
+/**
+ * The plan's fitness line from its first day. Where that day is the one today's fitness was worked out for, today is
+ * already in it: the line's first point is today's fitness with today's sessions still to do added, and the days are
+ * stepped from tomorrow. Until 23 Dec 2026 today was stepped through a second time, which took a day's fall off fitness
+ * and fatigue and began form some points too high. A plan that starts later starts from today's fitness unchanged.
+ */
+function projectFrom(a: Assessment, from: string, to: string, loads: Array<{ date: string; tss: number }>, sessions: PlannedSession[], doneToday: SessionKind[] = []): Fitness[] {
+  const { ctl, atl } = a.fitness;
+  if (from !== a.asOf) return fitnessSeries(loads, from, to, { ctl, atl });
+  const done = [...doneToday];
+  const toDo = sessions.filter((s) => { if (s.date !== from) return false; const i = done.indexOf(s.kind); if (i >= 0) done.splice(i, 1); return i < 0; }).reduce((t, s) => t + s.tss, 0);
+  const now = { ctl: ctl + toDo / 42, atl: atl + toDo / 7 }, r1 = (x: number) => Math.round(x * 10) / 10;
+  return [{ date: from, ctl: r1(now.ctl), atl: r1(now.atl), tsb: r1(now.ctl - now.atl) }, ...fitnessSeries(loads, addDays(from, 1), to, now)];
 }
 
 /** The Library the plan shops from, for the rider's basis and equipment, with their own workouts alongside. */

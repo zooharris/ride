@@ -15,7 +15,7 @@ import { addDays, rideIntensity, today } from '../engine/load';
 import { generatePlan, type Availability, type AwayRange, type Plan, type Phase as PlanPhase, type PlannedSession, type QualityScores } from '../engine/planner';
 import { contribution } from '../engine/contribution';
 import { weeklyLoad } from '../engine/progress';
-import type { Basis, Equipment, Fitness, PlannedWorkout, Profile, StrengthDose, StrengthQuality, Workout } from '../engine/types';
+import type { SessionKind, Basis, Equipment, Fitness, PlannedWorkout, Profile, StrengthDose, StrengthQuality, Workout } from '../engine/types';
 import { pickStrength, strengthReason } from '../engine/shop';
 import { newId } from '../engine/workout';
 import { retargetWorkout } from '../engine/sessions';
@@ -24,7 +24,7 @@ import { deleteEvent, sendWorkout, type HrProfile, type IntervalsCredentials } f
 import { autoBackup } from '../data/backup';
 import { credentials } from '../sync/syncService';
 import { fitnessFromRides, fitnessOn, fmtDate, plannedOn, weekStart } from './derived';
-import { plannedLoad, FAMILIES, family, onScale, scaleNow, USUAL_RATIO, type MetricFamily, type PlannedScoring, type PlanScale } from '../engine/metrics';
+import { plannedLoad, FAMILIES, family, NUMBERS_NOW, onScale, scaleNow, USUAL_RATIO, withNumbers, type MetricFamily, type NumbersSet, type PlannedScoring, type PlanScale } from '../engine/metrics';
 import { effectiveReady, ratioFrom } from '../data/metrics';
 import type { AppData } from './store';
 import { alreadyOnDay, findWorkout, getCurrentEquipment, loadAppData, notify, readyMade } from './store';
@@ -68,16 +68,25 @@ export interface ActivePlan {
   findings?: PlanFindings;
 }
 
-/** `scoring`: how the plan's rides were scored when it was built (Stage 2). Absent: by their steps, as every plan before was; it is checked again that way, so the new scoring moves none of its sessions. */
-export interface PlanMetrics { family: MetricFamily; ratio?: number; scoring?: 'simulated' }
+/** `scoring`: how the plan's rides were scored when it was built (Stage 2). Absent: by their steps, as every plan before was; it is checked again that way, so the new scoring moves none of its sessions.
+ *  `numbers`: which set of Antogo's fixed numbers it was built on (23 Dec 2026). Absent: the first, as every plan built from 22 Dec until the correction was; it is checked again with
+ *  those, so the correction neither moves a session nor suggests a change. Only the rider building it again (a new plan, or an edit of this one) puts it on the corrected set. */
+export interface PlanMetrics { family: MetricFamily; ratio?: number; scoring?: 'simulated'; numbers?: NumbersSet }
 /** The family a plan's figures are in. Undefined for one this version does not know: such a plan is shown, never re-checked. */
 export function planFamily(p: Pick<ActivePlan, 'metrics'>): MetricFamily | undefined {
   if (!p.metrics) return 'conventional';
   if (p.metrics.scoring && p.metrics.scoring !== 'simulated') return undefined;
+  if (p.metrics.numbers && p.metrics.numbers > NUMBERS_NOW) return undefined;
   return FAMILIES.includes(p.metrics.family) ? p.metrics.family : undefined;
 }
 /** The scale a plan is checked again on: its own family, and its rides scored as they were when it was built. */
-export const ownScale = (p: Pick<ActivePlan, 'metrics'>): PlanScale => ({ family: planFamily(p) ?? 'conventional', scoring: p.metrics?.scoring ?? 'steps' });
+export const ownScale = (p: Pick<ActivePlan, 'metrics'>): PlanScale => ({ family: planFamily(p) ?? 'conventional', scoring: p.metrics?.scoring ?? 'steps', numbers: p.metrics?.numbers ?? 1 });
+/**
+ * The scale a plan is built again on when the rider edits it: its own, with the corrected fixed numbers (23 Dec 2026).
+ * The edit works out every week afresh, and the rider sees what it changes, so this is where a plan from before the
+ * correction gets its full recovery and taper weeks back. A plan scored by its steps stays wholly as it was built.
+ */
+export const rebuildScale = (p: Pick<ActivePlan, 'metrics'>): PlanScale => { const s = ownScale(p); return s.scoring === 'steps' ? s : { ...s, numbers: NUMBERS_NOW }; };
 /** Sessions placed before plans kept a scale were measured this way. */
 const AS_BUILT: PlanScale = { family: 'conventional', scoring: 'steps' };
 const scoringMark = (s: PlannedScoring): Pick<PlanMetrics, 'scoring'> => (s === 'simulated' ? { scoring: s } : {});
@@ -299,6 +308,7 @@ export async function buildPlan(data: AppData, goal: Goal, availability: Availab
       // The plan's sessions from its first day until today stand as they are (the steady re-check, 30 Oct 2026).
       const planStart = startDate && startDate < t ? startDate : undefined;
       return generatePlan({ start: layout[0].start, notBefore: t, goal, availability, basis: profile.basis, masters, profile, assessment, longRideKmh, away, layout, done, ownWorkouts: ownWorkouts(data.mine), keepQuality, keepBudgets, recentPicks: recentPicks(data, t), onCalendar: upcomingPlanIds(data, t),
+        doneToday: data.planned.filter((p) => p.planId && p.date === t && p.status === 'completed').map((p) => findWorkout(data.mine, p.workoutId)?.kind).filter((k): k is SessionKind => !!k),
         planStart: startDate, pastSessions: planStart ? pastPlanSessions(data, planStart, t) : [] });
     }
     return generatePlan({ start, notBefore, goal: g, availability, basis: profile.basis, masters, profile, assessment, longRideKmh, away, ownWorkouts: ownWorkouts(data.mine), recentPicks: recentPicks(data, notBefore) });
@@ -393,7 +403,7 @@ export async function applyPlan(data: AppData, plan: Plan, goal: Goal, availabil
   const planStart = plan.weeks[0]?.sessions[0]?.date ?? plan.weeks[0]?.start ?? from;
   // The plan is kept on the scale it was worked out on; what is left of an earlier plan on another scale joins it there.
   const planScaleNow = plan.family ?? 'conventional';
-  const metrics: PlanMetrics = { family: planScaleNow, ...scoringMark(plan.scoring ?? 'steps'), ratio: existingPlan?.metrics?.ratio ?? ((await effectiveReady()) ? ratioFrom(data.rides) : undefined) };
+  const metrics: PlanMetrics = { family: planScaleNow, ...scoringMark(plan.scoring ?? 'steps'), ...(plan.numbers ? { numbers: plan.numbers } : {}), ratio: existingPlan?.metrics?.ratio ?? ((await effectiveReady()) ? ratioFrom(data.rides) : undefined) };
   // Only this plan's own sessions are replaced; anything added by hand, or by another plan, stays.
   const future = data.planned.filter((p) => p.date >= from && p.status !== 'completed' && (existingPlan ? p.planId === planId : (p.planId ? p.planId === planId : isPlanSession(p, data) && !plans.length)));
   const incoming = plan.weeks.flatMap((w) => w.sessions.filter((s) => s.date >= from).map((s) => ({ s, label: w.label })));
@@ -778,7 +788,7 @@ export async function replan(data: AppData): Promise<Replan | null> {
   const fitnessNow = k === 1 ? fitNow : fitnessOn(fitnessFromRides(data.rides), today())?.ctl ?? 0;
   const fitnessPlanned = fitPlanned == null ? undefined : k === 1 ? fitPlanned : fitnessNow - (fitNow - fitPlanned) * k;
   const shownReview = k === 1 ? review : reviewLastWeek(mine, workouts, data.rides);
-  const summary = summarize(shownReview, changes, plan, fitnessNow, fitnessPlanned, active.projection, calendarLongest);
+  const summary = withNumbers(scale.numbers ?? 1, () => summarize(shownReview, changes, plan, fitnessNow, fitnessPlanned, active.projection, calendarLongest));
   return { review: shownReview, plan, changes, later, summary, fitnessNow, fitnessPlanned, scale: k };
 }
 

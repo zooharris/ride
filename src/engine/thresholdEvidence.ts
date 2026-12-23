@@ -10,7 +10,7 @@ import type { Profile, Ride } from './types';
 import { addDays } from './load';
 import { CURVE_SECONDS, aerobicPoints } from './progress';
 import { breathHistory } from './breathHistory';
-import { breathZones, ladderTops, powerZone, rideHrZones, ridePowerZones } from './zones';
+import { breathZones, ladderTops, zoneAt, rideHrZones, ridePowerZones } from './zones';
 import type { VeAtPower } from './breathOffset';
 import { fitCp, FIT_SECONDS, FTP_OF_CP, W_PRIME, type CpFit } from './cpFit';
 const W_PRIME_MAX = W_PRIME.max;
@@ -156,7 +156,7 @@ export function gatherEvidence(o: {
   const zoneHr = new Map<number, number[]>();
   for (const r of withPower) {
     if (!r.averageHr || !r.averagePower || p.ftp <= 0 || r.seconds < 20 * 60) continue;
-    const z = powerZone(r.averagePower / p.ftp, ladder);
+    const z = zoneAt(r.averagePower, p.ftp, ladder);
     zoneHr.set(z, [...(zoneHr.get(z) ?? []), r.averageHr]);
   }
   const hrByPowerZone = [...zoneHr.entries()].sort((a, b) => a[0] - b[0]).map(([zone, hrs]) => ({ zone, rides: hrs.length, hr: Math.round(median(hrs)!) }));

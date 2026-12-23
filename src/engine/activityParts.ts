@@ -1,6 +1,9 @@
 import type { Analysis } from './analysis';
-import type { BreathZone, Zone } from './zones';
-import { effectivePower, ridePower, weightedPower, type Stops } from './ridePower';
+import { zoneEdges, type BreathZone, type Zone } from './zones';
+import { averagePower, effectivePower, ridePower, weightedPower, type Stops } from './ridePower';
+import { averageHeart, driftOver, ridingSeconds, wattsPerBeat } from './ownNumbers';
+import { family } from './metrics';
+import { DRIFT_STEADY_MIN } from './drift';
 
 /**
  * What an activity's chart opened large adds (22 Nov 2026, brief Part C): laps and steps, the planned target, zone
@@ -72,14 +75,15 @@ export function targetBands(opts: { measure: TargetMeasure; analysis?: Analysis;
 /** A zone's boundaries in the measure's own unit. */
 export interface ZoneBand { n: number; name: string; low: number; high: number }
 
-/** Absolute zone bands from a ladder of fractions of a threshold (power zones on the day's FTP, heart-rate zones). */
+/** Absolute zone bands from a ladder of fractions of a threshold (power zones on the day's FTP, heart-rate zones), with the zone table's own limits. */
 export function zoneBands(zones: Zone[], threshold: number): ZoneBand[] {
   if (!threshold) return [];
-  return zones.map((z) => ({ n: z.n, name: z.name, low: z.low * threshold, high: isFinite(z.high) ? z.high * threshold : Infinity }));
+  const edges = zoneEdges(zones, threshold);
+  return zones.map((z, i) => ({ n: z.n, name: z.name, ...edges[i] }));
 }
-/** Breathing zones, already in litres a minute. */
+/** Breathing zones, already in litres a minute: each holds its top, to a tenth of a litre. */
 export function breathBands(zones: BreathZone[] | undefined): ZoneBand[] {
-  return (zones ?? []).map((z) => ({ n: z.n, name: z.name, low: z.low, high: z.high }));
+  return (zones ?? []).map((z) => ({ n: z.n, name: z.name, low: z.n === 1 ? 0 : z.low + 0.05, high: z.high + 0.05 }));
 }
 
 /**
@@ -137,16 +141,30 @@ export function smoothedAt(sampleTimes: number[], time: number[], watts: Array<n
 }
 
 /**
- * The shortest part each number is honest for, in seconds. Normalized power and heart-rate drift need twenty minutes
- * (both read the way effort builds over time; over less they say little); watts per heartbeat ten (heart rate takes
+ * Time in each zone over a part of the recording, second by second with stopped time left out: over a whole activity, the
+ * very count its page gives (engine/ownNumbers).
+ */
+export function partZones(s: { time: number[]; pauses?: Stops }, v: Array<number | null> | undefined, t0: number, t1: number, bands: ZoneBand[]): number[] {
+  const grid = ridingSeconds(s.time, v, s.pauses), from = s.time[0] ?? 0, at = (t: number) => Math.max(0, Math.min(grid.length - 1, Math.round(t - from)));
+  return partZoneTime(grid.map((_, i) => i), grid, at(t0), at(t1), bands);
+}
+
+/**
+ * The shortest part each number is honest for, in seconds. Weighted and Effective Power need twenty minutes (they read
+ * the way effort builds over time; over less they say little); heart-rate drift the half hour of steady riding its one
+ * rule asks for (engine/drift); watts per heartbeat ten minutes (heart rate takes
  * a minute or two to answer a change); work done one minute; distance 30 seconds; climb two minutes (shorter, the
  * altitude's own noise is a large share of it).
  */
-export const MIN_PART = { np: 1200, drift: 1200, wpb: 600, work: 60, distance: 30, climb: 120 } as const;
+export const MIN_PART = { np: 1200, drift: DRIFT_STEADY_MIN, wpb: 600, work: 60, distance: 30, climb: 120 } as const;
 
-export interface PartNumbers { np?: number; /** Effective Power, beside `np`. */ ep?: number; workKj?: number; wattsPerBeat?: number; driftPct?: number; distanceM?: number; climbM?: number }
+export interface PartNumbers { /** Average power and average heart rate, for a part of any length. */ avgWatts?: number; avgHr?: number; np?: number; /** Effective Power, beside `np`. */ ep?: number; workKj?: number; wattsPerBeat?: number; driftPct?: number; distanceM?: number; climbM?: number }
 
 /**
+ * Average power, average heart rate, both powers, Watts per heartbeat and heart-rate drift are the calculations the
+ * activity's own page is made with (engine/ownNumbers and engine/ridePower), over the part instead of the whole: stopped
+ * time left out, and Watts per heartbeat from the power that leads (23 Dec 2026: it was from average power here).
+ *
  * More numbers for the part of the recording from `t0` to `t1` seconds, each only where the recording has what it
  * needs and the part is at least that number's minimum. A number that cannot be worked out is left out.
  */
@@ -162,21 +180,24 @@ export function partNumbers(s: { time: number[]; watts?: Array<number | null>; h
     let j = 0; for (let i = a; i <= b; i++) { const w = s.watts![i]; if (ok(w)) j += w * dt(i); }
     out.workKj = j / 1000;
   }
-  if (has(s.watts) && len >= MIN_PART.np) {
-    // The part's share of the ride's own calculation: its 30-second window comes in from the riding before it.
-    const sums = ridePower({ time: s.time, watts: s.watts!, stops: s.pauses }, [{ from: s.time[a], to: s.time[b] }]).parts[0];
-    out.np = weightedPower(sums); out.ep = effectivePower(sums);
-    if (out.np == null) { delete out.np; delete out.ep; }
-  }
-  const mean = (xs: Array<number | null>, i0: number, i1: number) => { let sm = 0, n = 0; for (let i = i0; i <= i1; i++) { const x = xs[i]; if (ok(x) && x > 0) { sm += x; n++; } } return n ? sm / n : undefined; };
-  if (has(s.watts) && has(s.heartrate) && len >= MIN_PART.wpb) {
-    const p = mean(s.watts!, a, b), h = mean(s.heartrate!, a, b);
-    if (p && h) out.wattsPerBeat = p / h;
-  }
-  if (!opts.test && has(s.watts) && has(s.heartrate) && len >= MIN_PART.drift) {
-    const m = indexAt(s.time, t0 + len / 2);
-    const p1 = mean(s.watts!, a, m - 1), h1 = mean(s.heartrate!, a, m - 1), p2 = mean(s.watts!, m, b), h2 = mean(s.heartrate!, m, b);
-    if (p1 && h1 && p2 && h2) out.driftPct = ((p1 / h1 - p2 / h2) / (p1 / h1)) * 100;
+  const span = [{ from: s.time[a], to: s.time[b] }];
+  // The part's share of the ride's own calculation: its 30-second window and its delay come in from the riding before it.
+  const sums = has(s.watts) ? ridePower({ time: s.time, watts: s.watts!, stops: s.pauses }, span).parts[0] : undefined;
+  const np = sums && weightedPower(sums), ep = sums && effectivePower(sums);
+  if (sums?.n) out.avgWatts = averagePower(sums);
+  if (np && len >= MIN_PART.np) { out.np = np; out.ep = ep; }
+  const i0 = Math.round(s.time[a] - s.time[0]), i1 = Math.round(s.time[b] - s.time[0]);
+  const seconds = (v: Array<number | null>) => ridingSeconds(s.time, v, s.pauses).map((x, i) => (i >= i0 && i <= i1 ? x : undefined));
+  if (has(s.heartrate)) {
+    const H = seconds(s.heartrate!), hr = averageHeart(H);
+    if (hr != null) out.avgHr = hr;
+    const perBeat = wattsPerBeat(family() === 'effective' ? ep : np, hr);
+    if (perBeat != null && len >= MIN_PART.wpb) out.wattsPerBeat = perBeat;
+    if (sums && !opts.test && len >= MIN_PART.drift) {
+      const ridden = ridePower({ time: s.time, watts: s.time.map(() => 1), stops: s.pauses }, span).parts[0].n;
+      const drift = driftOver(seconds(s.watts!), H, ridden ? sums.n / ridden : 1);
+      if (drift != null) out.driftPct = drift;
+    }
   }
   if (s.distance && len >= MIN_PART.distance) {
     const d0 = firstOk(s.distance, a, b, 1), d1 = firstOk(s.distance, b, a, -1);

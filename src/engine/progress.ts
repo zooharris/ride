@@ -2,7 +2,7 @@
 // Pure functions over rides, wellness and streams; nothing here touches storage.
 
 import { FIXED, intensityFamily, rideLoad, ridePowerIntensity, rideWattsPerBeat } from './metrics';
-import { HR_ZONES, type Zone } from './zones';
+import { HR_ZONES, zoneAt, type Zone } from './zones';
 import type { Ride, SessionKind, Wellness } from './types';
 import { addDays } from './load';
 
@@ -107,8 +107,8 @@ export const MAX_STEADY_DRIFT = 15;
  * Is this a steady aerobic ride, the kind efficiency factor and heart-rate
  * drift mean something on? An hour or more; endurance by the caller's word
  * (planned as such) or, failing that, by intensity at most 0.78 (Effective Intensity 0.67) when
- * one is known, or by average heart rate under 89% of threshold (the top of
- * heart-rate zone 2) when it is not; with a drift reading that is plausible.
+ * one is known, or by average heart rate up to the top of heart-rate zone 2
+ * (89% of threshold on the standard table) when it is not; with a drift reading that is plausible.
  * One rule, so the Plan page and the Progress page cannot disagree.
  */
 export function isSteadyAerobicRide(r: Ride, lthr?: number, isEndurance?: (r: Ride) => boolean | undefined, zones: Zone[] = HR_ZONES): boolean {
@@ -119,7 +119,7 @@ export function isSteadyAerobicRide(r: Ride, lthr?: number, isEndurance?: (r: Ri
   if (planned != null) return planned;
   const power = ridePowerIntensity(r);
   if (power != null) return power <= FIXED[intensityFamily(r)].intensity.steady;
-  if (r.averageHr && lthr) return r.averageHr / lthr < zones[1].high;
+  if (r.averageHr && lthr) return zoneAt(r.averageHr, lthr, zones) <= 2;
   return false;
 }
 

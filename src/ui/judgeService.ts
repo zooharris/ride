@@ -1,10 +1,10 @@
-import { loadsOf, rideLoad, plannedLoad } from '../engine/metrics';
+import { loadsOf, NUMBERS_NOW, rideLoad, plannedLoad, withNumbers, type NumbersSet } from '../engine/metrics';
 import { coachView } from '../coach/gate';
 import { coachConfig, noteModelResult } from './coachConfig';
 import type { CoachConfig } from '../coach/llm';
 import { db, getSetting, setSetting } from '../data/db';
 import { assess, type PowerCurve } from '../engine/assessment';
-import { addDays, today, reachesIntensity } from '../engine/load';
+import { addDays, today, reachesIntensity, ridingRatio } from '../engine/load';
 import { contribution } from '../engine/contribution';
 import { changeKeys, type Change, type Replan } from '../engine/adapt';
 import { alreadyThere, type PlanWeek } from '../engine/planner';
@@ -20,7 +20,7 @@ import { fitnessFromRides, fitnessOn, loadRatio, readinessToday, weekStart } fro
 import { readsContext } from './reads';
 import { allWorkouts, findWorkout, notify, type AppData } from './store';
 import { judgeTheDay, type DayJudgeInput, type DayJudgment, type DayOption, type DaySession } from '../engine/dayJudge';
-import { ownRecommendation } from './planService';
+import { ownRecommendation, ownScale } from './planService';
 import { applyPlan, changeSig, changeWords, getActivePlan, goalWords, movePlanned, pruneOrphanWorkouts, recentNoteLines, rejectedSigs, replan, replacePlanned, storeSessionWorkout, withTimeout, type ActivePlan, type Recommended } from './planService';
 
 /**
@@ -108,6 +108,9 @@ function adviceIn(check: Replan): string {
   return alreadyThere(plan.verdict, now, projected, required) ?? `${plan.verdict === 'on-track' ? 'On track' : plan.verdict === 'close' ? 'Close' : 'Short'}: fitness should reach about ${projected} against a goal that wants roughly ${required}.`;
 }
 
+/** The set of fixed numbers a day is judged with: the plan's own, so a correction to them never brings a suggestion of its own to a plan already placed; with no plan, today's. */
+const planNumbers = (active: ActivePlan | null): NumbersSet => (active ? ownScale(active).numbers ?? 1 : NUMBERS_NOW);
+
 /** Everything the judgment is made from. */
 export async function judgeInputs(data: AppData, check?: Replan | null, date = today()): Promise<JudgeInputs> {
   // The coach's gate for Apple Health (coach/gate): everything below is worked out from what the coach may have.
@@ -119,7 +122,7 @@ export async function judgeInputs(data: AppData, check?: Replan | null, date = t
   const ready = readinessToday(data.wellness, fit, date, loadsOf(data.rides));
   const setAside = data.dayNotes.some((n) => n.date === date && n.badWellness);
   const curve = (await getSetting<{ curve: PowerCurve } | null>('powerCurve', null))?.curve;
-  const assessment = assess({ today: date, profile, rides: data.rides, wellness: data.wellness, planned: data.planned, powerCurve: curve });
+  const assessment = withNumbers(planNumbers(active), () => assess({ today: date, profile, rides: data.rides, wellness: data.wellness, planned: data.planned, powerCurve: curve }));
   const rctx = await readsContext();
 
   // 1. The rider.
@@ -455,12 +458,12 @@ export async function dayJudgment(data: AppData, date = today()): Promise<DayJud
   const y = addDays(date, -1);
   const yRides = data.rides.filter((r) => r.date === y);
   const yesterdayKind = yRides.some((r) => r.sport === 'ride' && r.seconds >= 2.5 * 3600) ? 'long' as const
-    : yRides.some((r) => r.sport === 'ride' && reachesIntensity(r, 'hard')) ? 'hard' as const
+    : withNumbers(planNumbers(active), () => { const own = ridingRatio(data.rides, date); return yRides.some((r) => r.sport === 'ride' && reachesIntensity(r, 'hard', 0, undefined, own)); }) ? 'hard' as const
     : yRides.some((r) => r.sport === 'strength') ? 'strength' as const : undefined;
   let morningAfterCost: number | undefined;
   if (yesterdayKind) {
     const curve = (await getSetting<{ curve: PowerCurve } | null>('powerCurve', null))?.curve;
-    const a = assess({ today: date, profile, rides: data.rides, wellness: data.wellness, planned: data.planned, powerCurve: curve });
+    const a = withNumbers(planNumbers(active), () => assess({ today: date, profile, rides: data.rides, wellness: data.wellness, planned: data.planned, powerCurve: curve }));
     const ev = yesterdayKind === 'long' ? a.afterLongRide : yesterdayKind === 'hard' ? a.afterHardRide : a.afterStrength;
     if (ev.confidence !== 'none') morningAfterCost = ev.value;
   }

@@ -2,14 +2,14 @@ import { holdsBoth, metricNames, midSentence } from '../../engine/metrics';
 import { fullNameTip } from '../glossary';
 import { routePoints } from '../routePoints';
 import { RowLines } from '../RowLines';
-import { hasWeighted, rideLoad, rideUncounted, family } from '../../engine/metrics';
+import { hasWeighted, rideLoad, rideUncounted, rideWatts, rideWattsPerBeat, family } from '../../engine/metrics';
 import { arrivedEmpty } from '../../engine/emptyArrivals';
 import { How } from '../lab/Scope';
 import { nominees, workoutLinks } from '../../engine/compareRides';
 import { breathPowerVersion } from '../../library/breathSend';
 import { useBreathTable } from '../SendButton';
 import { BREATH_ZONE_NAMES, breathProvisional, breathZoneOf, breathZones, footHrZones, footLthr, rideHrZones, ridePowerZones } from '../../engine/zones';
-import { zoneTime } from '../../engine/reads';
+import { whileRiding, zoneTime } from '../../engine/reads';
 import { breathNumbers } from '../../engine/breathNumbers';
 import type { AppData } from '../store';
 import { doneHistory, findWorkout, notify } from '../store';
@@ -284,7 +284,7 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
   const breathSecs = useMemo(() => {
     const zones = breathZones(profile);
     if (!zones || !shown?.ve?.length) return undefined;
-    return zoneTime(shown.time, shown.ve.map((v) => (v != null && v > 0 ? v : NaN)), 1, (v) => breathZoneOf(v, zones) ?? 1, 5);
+    return zoneTime(shown.time, whileRiding(shown.time, shown.ve.map((v) => (v != null && v > 0 ? v : NaN)), shown.pauses), (v) => breathZoneOf(v, zones) ?? 1, 5);
   }, [shown, profile]);
   // Step 5/6 (11 Nov 2026): a ride ridden or sent by breathing, with breathing in its recording, is judged by its breathing.
   const byBreathSteps = useMemo(() => {
@@ -319,7 +319,8 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
     const lapAnalysis = aligned && aligned.aligned === 'laps' ? aligned : undefined;
     return {
       id: r.id,
-      raw: { time: shown.time, watts: shown.watts, heartrate: shown.heartrate, distance: shown.distance, altitude: shown.altitude, pauses: shown.pauses },
+      raw: { time: shown.time, watts: shown.watts, heartrate: shown.heartrate, distance: shown.distance, altitude: shown.altitude, ve: shown.ve, pauses: shown.pauses },
+      page: { power: rideWatts(r), avgWatts: r.averagePower, avgHr: r.averageHr, wattsPerBeat: rideWattsPerBeat(r), drift: testKind ? undefined : r.decoupling },
       laps: lapMarks({ laps: laps ?? undefined, analysis: lapAnalysis, names: lapNames?.matched ? lapNames.names : undefined }),
       target,
       zones: {
@@ -332,7 +333,7 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
       activity: `${fmtDate(r.date, { weekday: 'long', month: 'short', day: 'numeric' })}: ${shownName(r.name, w)} (${KIND_LABEL[r.sport].toLowerCase()})`,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shown, profile, r.id, recLthr, playerLaps, analysis, judgedAs, testKind, lapNames?.matched]);
+  }, [shown, profile, r, recLthr, playerLaps, analysis, judgedAs, testKind, lapNames?.matched]);
   const tempF = r.averageTempC != null ? (fahrenheit(profile) ? `${Math.round(r.averageTempC * 1.8 + 32)}°F` : `${Math.round(r.averageTempC)}°C`) : undefined;
   // The FTP and threshold heart rate used are listed as plain figures (23 Nov 2026): why each was used is behind the
   // "i" and under Correct this activity, for the rider who wants it.

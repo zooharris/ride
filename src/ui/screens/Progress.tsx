@@ -12,6 +12,8 @@ import type { HrNumbers } from '../../engine/mornings';
 import type { Profile } from '../../engine/types';
 /** The heart-rate numbers a day or a ride is judged by. */
 export function hrNumbers(p?: Profile | null): HrNumbers { return p ? { ladders: rideLadders(p), footLthr: footLthr(p) } : {}; }
+/** The same with the rider's own rate between the two families of metrics, for telling a hard day from another. */
+export const dayNumbers = (p: Profile | null | undefined, rides: Ride[]): HrNumbers => ({ ...hrNumbers(p), ratio: ridingRatio(rides, today()) });
 import { createContext } from 'preact';
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { AppData } from '../store';
@@ -25,7 +27,7 @@ import type { Fitness, PlannedWorkout, Wellness } from '../../engine/types';
 import { LineChart } from '../LineChart';
 import { BarChart } from '../BarChart';
 import { db, getSetting, setSetting, type PowerCurve } from '../../data/db';
-import { addDays, today } from '../../engine/load';
+import { addDays, ridingRatio, today } from '../../engine/load';
 import { fitnessFromRides, fmtDate, readinessSeries, weekStart } from '../derived';
 import { lastPlannedDate, plannedTss, projectFitness, weekSummary } from '../week';
 import { aerobicPoints, bestCurve, CURVE_LABELS, dailyLoad, ftpByDay, monthlyTotals, rollingDays, rollingMean, weekStarts, weekStreak, weeklyLoad, weeklyZones, wellnessDays } from '../../engine/progress';
@@ -123,7 +125,7 @@ export function Progress({ data, params, embed }: { data: AppData; params?: URLS
   const projection = last && projEnd ? projectFitness(last, data.planned, data.mine, projEnd > addDays(t, 180) ? addDays(t, 180) : projEnd) : [];
   const events = active && active.goal.kind === 'event' ? [{ date: active.goalDate, label: 'event' }] : [];
   const imperial = miles(profile);
-  const overlayData: OverlayData = { rides: data.rides, wellness: data.wellness, planned: data.planned, mine: data.mine, lthr: profile.lthr, hr: hrNumbers(profile), imperial: pounds(profile) };
+  const overlayData: OverlayData = { rides: data.rides, wellness: data.wellness, planned: data.planned, mine: data.mine, lthr: profile.lthr, hr: dayNumbers(profile, data.rides), imperial: pounds(profile) };
   const available = useMemo(() => overlayAvailability(data, from, t), [data, from, t]);
   const curvesState = useCurves(data);
   const tests = useTests(data);
@@ -160,8 +162,8 @@ export function Progress({ data, params, embed }: { data: AppData; params?: URLS
   const hardDays = useMemo(() => {
     const by = new Map<string, Ride[]>();
     for (const r of data.rides) { const l = by.get(r.date) ?? []; l.push(r); by.set(r.date, l); }
-    const out = new Set<string>();
-    for (const [d, l] of by) if (dayKind(l, profile.lthr ?? 0, hrNumbers(profile)) === 'hard') out.add(d);
+    const out = new Set<string>(), hr = dayNumbers(profile, data.rides);
+    for (const [d, l] of by) if (dayKind(l, profile.lthr ?? 0, hr) === 'hard') out.add(d);
     return out;
   }, [data.rides, profile]);
   // Which card or measure is open large: in the address, so Back from a day opened there returns to it.
@@ -597,7 +599,7 @@ export function pageFacts({ data, from, to, range, series, curves, tests, plan, 
 
   // morning after
   const mornings = data.wellness.filter((w) => w.date >= from && w.date <= to).length;
-  const mRows = morningsAfter(data.rides, data.wellness, from, to, profile.lthr ?? 0, hrNumbers(profile)).filter((r) => r.n > 0);
+  const mRows = morningsAfter(data.rides, data.wellness, from, to, profile.lthr ?? 0, dayNumbers(profile, data.rides)).filter((r) => r.n > 0);
   readouts.morning = mornings ? `against your normal over ${mornings} mornings in this range: ${mRows.map((r) => `after ${KIND_ROW[r.kind].toLowerCase()} (${r.n} mornings) HRV ${r.hrv != null ? sg(r.hrv, 1) : '–'} ms, resting HR ${r.restingHr != null ? sg(r.restingHr, 1) : '–'}, sleep ${r.sleepSeconds != null ? sg(r.sleepSeconds / 60) : '–'} min`).join('; ')}` : '';
 
   // consistency
@@ -1211,7 +1213,8 @@ export function chartFacts(on: OverlayKey[], from: string, to: string, series: F
   const imperial = pounds(data.profile);
   const ridesOn = new Map<string, Ride[]>();
   for (const r of data.rides) { const l = ridesOn.get(r.date) ?? []; l.push(r); ridesOn.set(r.date, l); }
-  const after = (d: string) => DAY_KIND_PHRASE[dayKind(ridesOn.get(addDays(d, -1)) ?? [], lthr, hrNumbers(data.profile))];
+  const hr = dayNumbers(data.profile, data.rides);
+  const after = (d: string) => DAY_KIND_PHRASE[dayKind(ridesOn.get(addDays(d, -1)) ?? [], lthr, hr)];
   const lines: string[] = [];
   const inRange = series.filter((f) => f.date >= from && f.date <= to);
   const fst = inRange[0], lst = inRange[inRange.length - 1];
@@ -1328,7 +1331,7 @@ function morningSpread(wellness: Wellness[], from: string, to: string) {
 
 /** HRV, resting heart rate and sleep the morning after each kind of day, against the rider's normal for the range. */
 function MorningAfterCard({ data, from, to, readout, coach }: { data: AppData; from: string; to: string; readout: string; coach: ProgressCoachState }) {
-  const rows = morningsAfter(data.rides, data.wellness, from, to, data.profile?.lthr ?? 0, hrNumbers(data.profile));
+  const rows = morningsAfter(data.rides, data.wellness, from, to, data.profile?.lthr ?? 0, dayNumbers(data.profile, data.rides));
   const spread = morningSpread(data.wellness, from, to);
   const any = data.wellness.some((w) => w.date >= from && w.date <= to);
   // Tinted only when the row's difference is beyond what day-to-day variation alone would give that many mornings

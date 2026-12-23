@@ -9,7 +9,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { StreamSet } from '../../data/db';
 import { breathAcross, breathAcrossHr, reaches, suggestTops } from '../../engine/breathAcross';
 import { rampSeries, valueAt, whenBreathing, whenReached, type RampSeries } from '../../engine/rampChart';
-import { rideHrZones, ridePowerZones } from '../../engine/zones';
+import { ladderTops, rideHrZones, ridePowerZones } from '../../engine/zones';
 import { cachedRecording, recordingOf } from '../../sync/ownService';
 import { useWidth } from '../useWidth';
 import { HZC, ZC } from './look';
@@ -69,7 +69,7 @@ export function RampChart({ L, onNone }: { L: LabData; onNone?: () => void }) {
   const marks = [m1, m2].filter((m): m is Mark => !!m);
   const valOf = (m?: Mark) => (m ? (basis === 'power' ? m.watts : m.hr) : undefined);
   const ladder = basis === 'power' ? ridePowerZones(L.profile) : rideHrZones(L.profile), thr = basis === 'power' ? ftp : lthr;
-  const now = ladder.slice(0, -1).map((z) => Math.round(z.high * thr)), colors = basis === 'power' ? ZC : HZC;
+  const now = ladderTops(ladder, thr), colors = basis === 'power' ? ZC : HZC;
   const fromTest = thr > 0 ? suggestTops(now, valOf(m1), valOf(m2)) : undefined;
   const fromRides = thr > 0 ? suggestTops(now, basis === 'power' ? rides.w1 : rides.h1, basis === 'power' ? rides.w2 : rides.h2) : undefined;
   const bars: Array<{ name: string; sub: string; tops?: number[]; why?: string }> = [

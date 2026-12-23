@@ -5,7 +5,7 @@ import type { StreamSet } from '../data/db';
 import { stepAt, stepReadout, type Analysis } from '../engine/analysis';
 import type { Profile, SessionKind } from '../engine/types';
 import { ZONE_VAR } from './Profile';
-import { footHrZones, footLthr, hrZone, powerZone, rideHrZones, ridePowerZones, type Zone } from '../engine/zones';
+import { footHrZones, footLthr, HR_ZONES, powerZone, rideHrZones, ridePowerZones, zoneAt, type Zone } from '../engine/zones';
 import { clock } from '../engine/workout';
 import { fahrenheit, miles } from '../engine/units';
 import { ActivityLarge, type LargeExtras } from './ActivityLarge';
@@ -218,7 +218,7 @@ function Panel({ samples, panel, xOf, xMax, fmtX, hover, onHover, analysis, padR
         {analysis && byTime && analysis.steps.map((s) => {
           // The plan as the floor of the chart (31 Oct): each step a block in its zone colour, up to its target, with the ride drawn over it.
           if (s.endSec <= s.startSec) return null;
-          const zone = basis === 'power' ? powerZone(((s.targetLow + s.targetHigh) / 2) / ftp, powerZones) : hrZone(((s.targetLow + s.targetHigh) / 2) / (lthr || 1), hrZones);
+          const zone = basis === 'power' ? powerZone(((s.targetLow + s.targetHigh) / 2) / ftp, powerZones) : zoneAt((s.targetLow + s.targetHigh) / 2, lthr || 1, hrZones ?? HR_ZONES);
           const x1 = byTime(s.startSec), x2 = byTime(s.endSec);
           const top = y(Math.min(hi, s.targetHigh)), floor = H - padB;
           const on = hoverStep?.index === s.index;

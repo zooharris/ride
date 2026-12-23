@@ -36,14 +36,30 @@ export function inFamily<T>(f: MetricFamily, work: () => T): T {
 export type PlannedScoring = 'simulated' | 'steps';
 let scoring: PlannedScoring = 'simulated';
 export const plannedScoring = (): PlannedScoring => scoring;
-/** The scale a plan's figures are on: its family, and how its rides were scored. */
-export interface PlanScale { family: MetricFamily; scoring: PlannedScoring }
-export const scaleNow = (): PlanScale => ({ family: current, scoring });
+/**
+ * Which set of Antogo's fixed numbers is in use (23 Dec 2026). 2: each converted at the rate of what it is compared with.
+ * 1: the first set, of 22 Dec, whose planning numbers were nearly all converted at the rate of riders' past rides. A plan
+ * built on set 1 is still checked again with it, so the correction itself moves none of its sessions. The conventional
+ * numbers are the same in both.
+ */
+export type NumbersSet = 1 | 2;
+export const NUMBERS_NOW: NumbersSet = 2;
+let numbers: NumbersSet = NUMBERS_NOW;
+export const numbersSet = (): NumbersSet => numbers;
+/** Work something out with a set of fixed numbers, in the family that leads. Not for anything that waits. */
+export function withNumbers<T>(n: NumbersSet, work: () => T): T {
+  const was = numbers;
+  numbers = n;
+  try { return work(); } finally { numbers = was; }
+}
+/** The scale a plan's figures are on: its family, how its rides were scored, and its set of fixed numbers (absent: the first). */
+export interface PlanScale { family: MetricFamily; scoring: PlannedScoring; numbers?: NumbersSet }
+export const scaleNow = (): PlanScale => ({ family: current, scoring, numbers });
 /** Work something out on a plan's own scale: it is checked again as it was built. Not for anything that waits. */
 export function onScale<T>(s: PlanScale, work: () => T): T {
   const was = scoring;
   scoring = s.scoring;
-  try { return inFamily(s.family, work); } finally { scoring = was; }
+  try { return inFamily(s.family, () => withNumbers(s.numbers ?? 1, work)); } finally { scoring = was; }
 }
 
 /** A ride's Effective Load as a share of its conventional one, for a rider with too little history to know their own. */
@@ -120,8 +136,10 @@ export function setOneLoad(r: Ride, load: number): void { r.tss = load; delete r
  * The rider's own ratio: fitness in Effective figures over fitness in conventional ones, today. The usual one when there
  * is too little history to say (fitness under 10, or under 14 days of training in the last 42).
  */
-export function ownRatio(o: { conventional: number; effective: number; days: number }): number {
-  if (o.conventional < 10 || o.days < 14 || !(o.effective > 0)) return USUAL_RATIO;
+export const ownRatio = (o: { conventional: number; effective: number; days: number }): number => knownRatio(o) ?? USUAL_RATIO;
+/** The same, or undefined with too little history to say. */
+export function knownRatio(o: { conventional: number; effective: number; days: number }): number | undefined {
+  if (o.conventional < 10 || o.days < 14 || !(o.effective > 0)) return undefined;
   return Math.max(0.5, Math.min(1.1, Math.round((o.effective / o.conventional) * 1000) / 1000));
 }
 
@@ -129,6 +147,13 @@ export function ownRatio(o: { conventional: number; effective: number; days: num
 // The fixed numbers, for each family (approved 21 Dec 2026). Every number the app holds a ride, a week, form or fitness
 // against is here and nowhere else. Three were worked out from the Library itself in Stage 2 (its difficulty labels, what
 // hard work is assumed to cost a plan) and from riders' own rides (the guide value for steadiness).
+//
+// There is no single rate between Effective Load and conventional load, so a number is converted at the rate of the thing
+// it is COMPARED WITH (corrected 23 Dec 2026; planRates.test.ts holds each to it):
+//   - a rider's past rides outdoors: about 73% (form, the least fitness for a goal, a month's load);
+//   - the rides a plan is made of: 95% over an ordinary week, 98% for the easy ones, measured from the Library's rides as
+//     the planner places them. A plan's budgets, its climb and what more riding in it adds are all met by those;
+//   - one rider's own rides: that rider's own rate (intensityLine).
 
 export interface Fixed {
   /** Form: the named bands (one set everywhere) and the lines drawn from them. */
@@ -159,21 +184,54 @@ export const FIXED: Record<MetricFamily, Fixed> = {
   },
   effective: {
     form: { bottom: -42, much: -21, down: -14, building: -7, fresh: 3, event: 14, top: 18, up: 3 / 0.71, fall: 2 / 0.71 },
-    fitness: { low: 22, leastEvent: 25, leastVo2: 29, leastEndurance: 29, leastFtp: 32, climbMasters: 2.9, climb: 4.3, climbNoTarget: 1.8, climbGood: 0.7, climbOwn: 1.4, climbLeast: 0.7,
-      unwise: 3.6, riseFtp: 3.6, riseVo2: 4.3, perEnduranceHour: 8, perHour: 2.9, perWeek: 1.8, offLine: 2.2, change: 0.7 },
-    load: { shades: [1, 30, 60, 95, 140], leastMonth: 75, unplanned: 90, same: 6, rideNoSensor: 31, budgetHour: 40, mostHour: 46, easyIntensity: 0.54, hardMinute: 1.22, hardDay: 19.5 },
-    intensity: { hard: 0.75, ftpCurrent: 0.8, steady: 0.67, carbCentre: 0.4, labels: [0.7, 0.79, 0.87], even: 1.01, endurance: 0.57,
+    fitness: { low: 22, leastEvent: 25, leastVo2: 29, leastEndurance: 29, leastFtp: 32, 
+      // How fast a plan climbs, and the rise it aims for: made by the load of the plan's own ordinary weeks. Conventional × 0.95.
+      climbMasters: 3.8, climb: 5.7, climbNoTarget: 2.4, climbGood: 0.95, climbOwn: 1.9, climbLeast: 0.95, riseFtp: 4.8, riseVo2: 5.7,
+      // What one more hour or week of the plan would add, and how far from the plan's own line counts as off it. Conventional × 0.95.
+      perHour: 3.8, perWeek: 2.4, offLine: 2.9,
+      // Not converted yet at the rate of a long ride as really ridden: known to be wrong, to be measured from real rides first.
+      perEnduranceHour: 8,
+      unwise: 3.6, change: 0.7 },
+    load: { shades: [1, 30, 60, 95, 140], leastMonth: 75, unplanned: 90, same: 6, rideNoSensor: 31,
+      // Load an hour of the plan's own weeks: conventional × 0.95, the rate of the rides that fill an ordinary week.
+      budgetHour: 52, mostHour: 59,
+      // The intensity easy riding is planned at: the Library's endurance rides keep 98% of their load, so conventional × √0.98.
+      easyIntensity: 0.645,
+      // What the Library's hard rides cost (planned.test.ts).
+      hardMinute: 1.22, hardDay: 19.5 },
+    intensity: {
+      // Lines a past ride is held against. These two are for a rider with too little history to know their own rate; otherwise intensityLine.
+      hard: 0.75, ftpCurrent: 0.8,
+      steady: 0.67, carbCentre: 0.4, labels: [0.7, 0.79, 0.87], even: 1.01, endurance: 0.57,
+      // The events' figures (and endurance above): not converted yet at the rate of each event as really ridden. Known to be wrong, to be measured first.
       event: { 'multi-day': 0.57, century: 0.59, other: 0.64, 'gran-fondo': 0.67, 'group-ride': 0.69, climbing: 0.71, 'time-trial': 0.85 } },
   },
 };
+/** The first set of Antogo's numbers (22 Dec 2026), kept only to check again the plans that were built on it. Never edit. */
+const FIRST: Fixed = {
+  ...FIXED.effective,
+  fitness: { ...FIXED.effective.fitness, climbMasters: 2.9, climb: 4.3, climbNoTarget: 1.8, climbGood: 0.7, climbOwn: 1.4, climbLeast: 0.7, riseFtp: 3.6, riseVo2: 4.3, perHour: 2.9, perWeek: 1.8, offLine: 2.2 },
+  load: { ...FIXED.effective.load, budgetHour: 40, mostHour: 46, easyIntensity: 0.54 },
+};
 /** A plan scored the way plans were before Stage 2 keeps the cost of hard work it was built with, in either family. */
-const STEPS_COST = { hardMinute: 1.25, hardDay: 20 };
-const FIXED_STEPS: Record<MetricFamily, Fixed> = {
-  conventional: { ...FIXED.conventional, load: { ...FIXED.conventional.load, ...STEPS_COST } },
-  effective: { ...FIXED.effective, load: { ...FIXED.effective.load, ...STEPS_COST } },
+const inSteps = (f: Fixed): Fixed => ({ ...f, load: { ...f.load, hardMinute: 1.25, hardDay: 20 } });
+const SETS: Record<NumbersSet, Record<PlannedScoring, Record<MetricFamily, Fixed>>> = {
+  1: { simulated: { ...FIXED, effective: FIRST }, steps: { conventional: inSteps(FIXED.conventional), effective: inSteps(FIRST) } },
+  2: { simulated: FIXED, steps: { conventional: inSteps(FIXED.conventional), effective: inSteps(FIXED.effective) } },
 };
 /** The fixed numbers of the family that leads. */
-export const fixedNumbers = (): Fixed => (scoring === 'steps' ? FIXED_STEPS : FIXED)[current];
+export const fixedNumbers = (): Fixed => SETS[numbers][scoring][current];
+
+/**
+ * The intensity from which a past ride was hard, or shows that FTP is current, on a ride's own scale. In Effective
+ * Intensity it is the conventional line at the rider's own rate between the two (load follows intensity squared), so a
+ * steady rider's line stays near the conventional one and an uneven rider's comes down as far as their rides do.
+ * `ratio`: that rate over their rides with power (engine/load ridingRatio); without it, the usual rider's line.
+ */
+export function intensityLine(scale: MetricFamily, line: 'hard' | 'ftpCurrent', ratio?: number): number {
+  if (scale === 'conventional' || ratio == null || numbers === 1) return FIXED[scale].intensity[line];
+  return round2(FIXED.conventional.intensity[line] * Math.sqrt(ratio));
+}
 
 // ---------------------------------------------------------------------------
 // The words on screen (Build 1, Stage 2). Full names on an activity's page and in Help; in tight places the family that

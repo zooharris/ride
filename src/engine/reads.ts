@@ -1,5 +1,5 @@
 import { DRIFT_SKIP, DRIFT_STEADY_MIN, hrDrift } from './drift';
-import { effectivePower, ridePower, weightedPower, type Stops } from './ridePower';
+import { effectivePower, insideStop, ridePower, weightedPower, type Stops } from './ridePower';
 import { family, NAMES, midSentence } from './metrics';
 export { hrDrift };
 import type { Basis, Profile, Ride, SessionKind, Workout } from './types';
@@ -8,7 +8,7 @@ import { veAtPower, type BreathNormal, type VeAtPower } from './breathOffset';
 import { breathingOf } from './breathFreeze';
 import { analyseRide, stepReadout, type RideLap } from './analysis';
 import { judgeSession, type SessionVerdict } from './sessionVerdict';
-import { footHrZones, footLthr, hrZone, powerZone, rideHrZones, ridePowerZones } from './zones';
+import { footHrZones, footLthr, rideHrZones, ridePowerZones, zoneAt } from './zones';
 import { addDays } from './load';
 
 /**
@@ -111,6 +111,9 @@ export interface ReadContext {
   effort?: number;
 }
 
+/** A measure with the readings made while the timer was stopped taken out (engine/ownNumbers, ridingSeconds: the same rule). */
+export const whileRiding = (time: number[], v: number[], stops: Stops | undefined): number[] => (stops?.length ? v.map((x, i) => (insideStop(time[i], stops) ? NaN : x)) : v);
+
 const finite = (v: number | undefined): v is number => typeof v === 'number' && isFinite(v) && v > 0;
 
 /** Seconds each sample stands for: up to the next sample, never more than 5 s, so a pause is not counted. */
@@ -120,9 +123,9 @@ function dts(time: number[], n: number): number[] {
   return out;
 }
 
-/** Time in each zone of a ladder from a stream, as fractions of the threshold. */
-export function zoneTime(time: number[], values: number[] | undefined, threshold: number, zoneOf: (f: number) => number, zones: number): number[] | undefined {
-  if (!values?.length || threshold <= 0) return undefined;
+/** Time in each zone from a stream: `zoneOf` says which zone a reading is in, by the rider's table (engine/zones, zoneAt). */
+export function zoneTime(time: number[], values: number[] | undefined, zoneOf: (v: number) => number, zones: number): number[] | undefined {
+  if (!values?.length) return undefined;
   const n = Math.min(time.length, values.length);
   const d = dts(time, n);
   const out = new Array<number>(zones).fill(0);
@@ -130,7 +133,7 @@ export function zoneTime(time: number[], values: number[] | undefined, threshold
   for (let i = 0; i < n; i++) {
     const v = values[i];
     if (!finite(v) || d[i] <= 0) continue;
-    const z = Math.min(zones, Math.max(1, zoneOf(v / threshold)));
+    const z = Math.min(zones, Math.max(1, zoneOf(v)));
     out[z - 1] += d[i];
     any = true;
   }
@@ -170,8 +173,9 @@ function powerOf(s: Streams, watts: number[]): { weighted?: number; effective?: 
   return { ...(w ? { weighted: Math.round(w) } : {}), ...(w && e ? { effective: Math.round(e) } : {}) };
 }
 
-/** Whether a reading still says what the activity's page does: its power in both families, and the FTP it is a share of. */
+/** Whether a reading still says what the activity's page does: its average heart rate, its power in both families, and the FTP it is a share of. */
 export function readAgrees(read: ActivityRead, r: Ride): boolean {
+  if (r.averageHr && read.averageHr !== Math.round(r.averageHr)) return false;
   if (read.kind !== 'ride' || !r.normalizedPower) return true;
   return read.normalizedPower === Math.round(r.normalizedPower) && read.effectivePower === (r.effectivePower ? Math.round(r.effectivePower) : undefined) && (read.ftpOfDay ?? 0) === (r.ftpAtRide ?? 0);
 }
@@ -180,8 +184,9 @@ export function readAgrees(read: ActivityRead, r: Ride): boolean {
 export function readActivity(r: Ride, s: Streams | undefined, ctx: ReadContext): ActivityRead {
   const p = ctx.profile;
   const time = s?.time ?? [];
-  const watts = s?.watts?.length ? s.watts : undefined;
-  const hr = s?.heartrate?.length ? s.heartrate : undefined;
+  // Stopped time is left out of everything read here; only the peak heart rate is over the whole recording, as on the page.
+  const watts = s?.watts?.length ? whileRiding(time, s.watts, s.pauses) : undefined;
+  const hr = s?.heartrate?.length ? whileRiding(time, s.heartrate, s.pauses) : undefined;
   const hasPower = !!watts?.some((w) => w > 0) || !!(r.normalizedPower || r.averagePower);
   const hasHr = !!hr?.some((h) => h > 0) || !!r.averageHr;
   const onFoot = r.sport !== 'ride';
@@ -197,9 +202,9 @@ export function readActivity(r: Ride, s: Streams | undefined, ctx: ReadContext):
   // Heart-rate zones: the bike table on a ride, the foot table for everything else.
   const hrLadder = onFoot ? footHrZones(p) : rideHrZones(p);
   const hrThreshold = onFoot ? footLthr(p) : p.lthr;
-  const hz = time.length ? zoneTime(time, hr, hrThreshold, (f) => hrZone(f, hrLadder), hrLadder.length) : undefined;
+  const hz = time.length && hrThreshold > 0 ? zoneTime(time, hr, (v) => zoneAt(v, hrThreshold, hrLadder), hrLadder.length) : undefined;
   const pLadder = ridePowerZones(p);
-  const pz = time.length && !onFoot ? zoneTime(time, watts, p.ftp, (f) => powerZone(f, pLadder), pLadder.length) : undefined;
+  const pz = time.length && !onFoot && p.ftp > 0 ? zoneTime(time, watts, (v) => zoneAt(v, p.ftp, pLadder), pLadder.length) : undefined;
   if (hz || pz) {
     out.zoneSource = 'recording';
     if (hz) { out.hrZones = hz; out.hrTable = onFoot ? 'foot' : 'bike'; }
@@ -215,8 +220,9 @@ export function readActivity(r: Ride, s: Streams | undefined, ctx: ReadContext):
     const n = Math.min(time.length, hr.length);
     const d = dts(time, n);
     let s1 = 0, w1 = 0, peak = 0;
-    for (let i = 0; i < n; i++) if (hr[i] > 0) { s1 += hr[i] * d[i]; w1 += d[i]; if (hr[i] > peak) peak = hr[i]; }
-    if (w1) out.averageHr = Math.round(s1 / w1);
+    for (let i = 0; i < n; i++) { if (hr[i] > 0) { s1 += hr[i] * d[i]; w1 += d[i]; } const h = s!.heartrate![i]; if (h > peak) peak = h; }
+    // The figure the activity's page shows, where it has one; otherwise from this recording.
+    if (r.averageHr || w1) out.averageHr = Math.round(r.averageHr || s1 / w1);
     if (peak) out.peakHr = Math.round(peak);
   } else {
     if (r.averageHr) out.averageHr = Math.round(r.averageHr);
@@ -261,7 +267,7 @@ export function readActivity(r: Ride, s: Streams | undefined, ctx: ReadContext):
   }
 
   // Layer 2: against the plan, only when matched.
-  if (ctx.session) out.planned = ctx.session.byBreath ? { workoutId: ctx.session.workout.id, name: ctx.session.workout.name, steps: [], byBreath: true } : plannedRead(ctx.session.workout, ctx.session.basis, p, time, watts, hr, ctx.laps);
+  if (ctx.session) out.planned = ctx.session.byBreath ? { workoutId: ctx.session.workout.id, name: ctx.session.workout.name, steps: [], byBreath: true } : plannedRead(ctx.session.workout, ctx.session.basis, p, time, s?.watts?.length ? s.watts : undefined, s?.heartrate?.length ? s.heartrate : undefined, ctx.laps);
   return out;
 }
 

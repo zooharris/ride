@@ -9,6 +9,8 @@ export interface Profile {
   updatedAt?: string;       // set by the database on every write; drives the sync across devices
   /** When each number last changed (see profileMerge): devices merge the profile number by number, the later change winning. */
   changed?: Record<string, string>;
+  /** Thresholds the rider removed on purpose, and when (see profileMerge): without a mark here, one that is missing is never taken as removed. */
+  removed?: Record<string, string>;
   name: string;
   ftp: number;          // watts
   /** The day the FTP last changed (YYYY-MM-DD), stamped by the database whenever it does. */

@@ -8,7 +8,7 @@
  * The folder's shape is Cycling's (src/data/folderSync.ts there): antogo-folder.json, devices/<device>.json, checks/.
  */
 import { FolderFault, type FolderStore } from './cycling/data/folder/store';
-import { mergeProfile } from './cycling/engine/profileMerge';
+import { mergeProfile, REST, restoredProfile } from './cycling/engine/profileMerge';
 import type { PlannedWorkout, Profile, Workout } from './cycling/engine/types';
 import { zoneTable } from './cycling/engine/zones';
 import { LIBRARY } from './cycling/library/workouts';
@@ -98,12 +98,51 @@ export function combineSent(lists: Array<SentEntry[] | undefined>): Map<string, 
   return out;
 }
 
+type Dated = Profile & { updatedAt?: string; changed?: Record<string, string>; removed?: Record<string, string> };
+const stampOf = (p: Dated, k: string): string => p.changed?.[k] ?? p.changed?.[REST] ?? p.updatedAt ?? '';
+/**
+ * The rider's numbers from every copy in the folder, by the platform's own rule (cycling/engine/profileMerge, 22 Dec 2026):
+ * each from whichever device changed it last, and no threshold or zone table lost because a copy lacks it.
+ *
+ * The platform's rule combines two copies, and stamps again, as of now, a number that wins over a later copy without it,
+ * so that older versions take it when it is sent back to them. Cockpit sends nothing back, and combines several copies in
+ * one go: there the new time would make that number win over a third copy's later one. So it keeps its own time here. The
+ * copies from before numbers carried times come last, so none of them passes for a change the rider made.
+ *
+ * `held` is what this phone had from the same folder before. It is never set against the files: only a threshold or zone
+ * table that none of them has now (a device's file has not arrived, or was cut short) is kept from it, unless the
+ * rider has removed it.
+ */
+export function combineProfiles(copies: Profile[], held?: Profile): Profile | undefined {
+  const dated = copies as Dated[];
+  let all: Dated | undefined;
+  for (const next of [...dated.filter((p) => p.changed), ...dated.filter((p) => !p.changed)]) {
+    if (!all) { all = next; continue; }
+    const a: Dated = all, { merged } = mergeProfile(a, next), value = (p: Dated, k: string) => JSON.stringify((p as unknown as Record<string, unknown>)[k] ?? null);
+    const changed = { ...merged.changed };
+    for (const [k, at] of Object.entries(changed)) {
+      if (k === REST) continue;
+      const mine = stampOf(a, k), theirs = stampOf(next, k);
+      if (at <= mine || at <= theirs) continue;                          // not stamped again: one of the two already had it
+      const isMine = value(merged, k) === value(a, k), isTheirs = value(merged, k) === value(next, k);
+      const from = isMine && isTheirs ? [mine, theirs].sort()[1] : isMine ? mine : isTheirs ? theirs : undefined;
+      if (from === changed[REST]) delete changed[k]; else if (from != null) changed[k] = from;
+    }
+    all = { ...merged, changed, updatedAt: [a.updatedAt ?? '', next.updatedAt ?? ''].sort()[1] || undefined };
+  }
+  if (!held || !all) return all ?? held;
+  const removed = all.removed ?? {}, had = { ...held } as Dated;
+  for (const [k, at] of Object.entries(removed)) if (!(stampOf(had, k) > at)) delete (had as unknown as Record<string, unknown>)[k];
+  const { profile } = restoredProfile(had, all);
+  return { ...profile, ...(Object.keys(removed).length ? { removed } : {}) } as Profile;
+}
+
 /**
  * Read everything the other copies share. `me` is this phone's own name in the folder, whose file is not read back, and
  * `mySent` the "sent" entries this phone made, which count alongside everyone else's. Throws a FolderFault, in plain
- * words, when the folder cannot be used.
+ * words, when the folder cannot be used. `held` is the rider's profile as this phone last had it from the same folder.
  */
-export async function readShared(store: FolderStore, day = today(), me?: string, mySent: SentEntry[] = [], myRemoved: RideRemoval[] = [], basisFor: (w: Workout) => 'power' | 'hr' = (w) => (w.bases.includes('power') ? 'power' : 'hr')): Promise<Shared> {
+export async function readShared(store: FolderStore, day = today(), me?: string, mySent: SentEntry[] = [], myRemoved: RideRemoval[] = [], basisFor: (w: Workout) => 'power' | 'hr' = (w) => (w.bases.includes('power') ? 'power' : 'hr'), held?: Profile): Promise<Shared> {
   const mark = await store.read('antogo-folder.json');
   if (mark == null) throw new FolderFault('unreadable', 'This is not the folder Antogo uses. Choose the same folder you chose in the Antogo app.');
   let layout = 0;
@@ -117,9 +156,8 @@ export async function readShared(store: FolderStore, day = today(), me?: string,
     try { const text = await store.read(`devices/${e.name}`); if (text) docs.push(JSON.parse(text) as DeviceDoc); }
     catch (err) { if (err instanceof FolderFault && err.kind === 'arriving') arriving.push(e.name); /* a file cut short is passed over this time */ }
   }
-  // The rider's numbers: each from whichever device changed it last (never the newest file whole).
-  let profile: Profile | undefined;
-  for (const d of docs) if (d.profile) profile = profile ? mergeProfile(profile, d.profile).merged : d.profile;
+  // The rider's numbers: each from whichever device changed it last (never the newest file whole), no threshold lost.
+  const profile = combineProfiles(docs.flatMap((d) => (d.profile ? [d.profile] : [])), held);
   // The calendar and the rider's own workouts: the later change to each wins, and a deletion marker removes.
   const gone = new Map<string, string>();
   for (const d of docs) for (const t of d.tombstones ?? []) if ((gone.get(t.id) ?? '') < t.at) gone.set(t.id, t.at);

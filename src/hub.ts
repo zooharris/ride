@@ -905,6 +905,7 @@ export class Hub {
     try {
       const r = await native.folderChoose();
       if (!r.chosen) return;
+      this.folderNew = true;
       // A folder chosen afresh gets this phone's own file written afresh.
       try { localStorage.removeItem(OWN_FILE_KEY); } catch { /* nothing kept */ }
       this.update({ folder: r.label ?? 'the folder', deviceId: this.settings.deviceId ?? newDeviceId() });
@@ -915,15 +916,19 @@ export class Hub {
       }
     } catch (e) { this.folderSaid = { ok: false, text: (e as Error).message || 'The folder could not be chosen.' }; this.tell(); }
   }
+  /** A folder has just been chosen and not yet read: it may be another rider's, so nothing is kept from the one before. */
+  private folderNew = false;
   /** Read the folder afresh. True when it was read; what happened is said in `folderSaid`, never silently. */
   async readFolder(): Promise<boolean> {
     const store = phoneFolder();
     if (!store || this.folderBusy) return false;
     this.folderBusy = true; this.tell();
+    const afresh = this.folderNew;
     try {
       const s = this.settings;
-      const shared = await readShared(store, undefined, s.deviceId, s.sentMine ?? [], s.ridesRemovedMine ?? [], (w) => (w.bases.includes('power') && (s.ftp > 0 || !w.bases.includes('hr')) ? 'power' : 'hr'));
+      const shared = await readShared(store, undefined, s.deviceId, s.sentMine ?? [], s.ridesRemovedMine ?? [], (w) => (w.bases.includes('power') && (s.ftp > 0 || !w.bases.includes('hr')) ? 'power' : 'hr'), afresh ? undefined : this.shared?.profile);
       this.shared = shared;
+      if (afresh) this.folderNew = false;
       // Deletions first, so that a ride deleted elsewhere is never put in the folder; then this phone's own file; then its rides.
       void this.followRemovals().then(() => this.writeOwnFile()).then(() => this.sendRides()).then(() => this.takeFolderRoutes()).then(() => this.backupSetup()).then(() => this.trimOld());
       try { localStorage.setItem(SHARED_KEY, JSON.stringify(shared)); } catch { /* kept for this opening only */ }

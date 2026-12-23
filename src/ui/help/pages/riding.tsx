@@ -83,7 +83,7 @@ export const RIDING_PAGES: Article[] = [
           ['Power, for a workout written only for power', 'Some efforts are too short for heart rate to follow. Select Choose power, or pick one of the rides offered beneath.'],
         ]} />
         <Sec>Riding something similar by heart rate</Sec>
-        <p>When a workout can only be ridden by power and you have no power to record, the panel offers <b>Ride one of these by heart rate instead</b>. These are Library rides close to yours in length and effort, each shown with its diagram.</p>
+        <p>When a workout can only be ridden by power and you have no power to record, the panel offers <b>Ride one of these by heart rate instead</b>. These are Library rides close to yours in length and effort, each shown with its diagram. When the panel holds more than fits, it shows <b>More below</b>.</p>
         <Note kind="tip" title="Trying it without a trainer">Turn on <b>Practice with a simulated trainer</b> in Settings, Ride player. Each device box then also offers a simulated device, and a simulated rider pedals for you.</Note>
       </>
     ),
@@ -100,7 +100,7 @@ export const RIDING_PAGES: Article[] = [
           { title: 'The dial', text: 'The time left in the step, with the next step named beside it.' },
           { title: 'The chart', text: 'The whole workout, with your power drawn over the targets and your heart rate beneath.' },
         ]} />
-        <p>Three beeps sound before each change of step. One line under the dial says what this part of the workout is about. Many Library rides carry their own guidance for particular moments, which arrives in teal and then turns white. Where a step has none, the line gives a plain reminder, such as the cadence to hold. <b>Skip this step</b> moves on to the next one. The screen stays awake while you ride.</p>
+        <p>The ride begins after a three-second countdown. Three beeps sound before each change of step. One line under the dial says what this part of the workout is about. Many Library rides carry their own guidance for particular moments, which arrives in teal and then turns white. Where a step has none, the line gives a plain reminder, such as the cadence to hold. <b>Skip this step</b> moves on to the next one. The screen stays awake while you ride.</p>
         <p>With a breathing sensor connected, a Breathing tile takes the place of cadence, and cadence moves to the row of numbers beneath.</p>
         <Sec>Keys on a computer</Sec>
         <Table head={['Key', 'What it does']} rows={[
@@ -131,7 +131,7 @@ export const RIDING_PAGES: Article[] = [
     id: 'riding-hr', title: 'Ride by heart rate with your gears', summary: 'You set the effort, and the screen says when to change it.', related: ['riding-hr-erg'],
     body: () => (
       <>
-        <p class="h-lead">Choose <b>Heart rate</b> at the top of the workout and connect a heart-rate sensor, or a watch that broadcasts heart rate. Heart rate becomes the big number, measured against each step’s zone. You control the effort with your gears.</p>
+        <p class="h-lead">Choose <b>Heart rate</b> at the top of the workout and connect a heart-rate sensor, or a watch that broadcasts heart rate. Heart rate becomes the big number, measured against each step’s zone. You control the effort with your gears. The player opens on Power or Heart rate according to your default in Settings, whichever page you started the ride from.</p>
         <Sec>Heart rate follows your effort after a delay</Sec>
         <p>When a new step starts, change your effort immediately, and then hold it. Your heart rate takes a minute or two to respond to a change in effort, so it will be outside the new zone for a while even when you are riding correctly. If you push harder because the number is still low, you will usually go past the zone a minute later.</p>
         <HeartRateFollows />

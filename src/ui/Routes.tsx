@@ -103,7 +103,7 @@ export function Routes({ back, ride, openId }: { back: () => void; ride?: () => 
   useEffect(() => { if (routes?.length) void makeMissingPictures(routes, hub.settings.theme, load); }, [routes?.length, hub.settings.theme]);
   const imperial = hub.settings.units === 'imperial';
   const remove = (r: Route) => { if (hub.route?.id === r.id) hub.useRoute(undefined); void deleteRoute(r.id).then(() => { setOpen(undefined); load(); }); };
-  const removeText = (r: Route) => (r.from === 'folder' ? 'It is deleted from this phone. The file stays in the routes place of your Antogo folder and is not brought back here.' : 'It is deleted from this phone. This cannot be undone.');
+  const removeText = (r: Route) => (r.from === 'folder' ? 'It is deleted from this phone. The file stays in the “routes” folder inside your Antogo folder, and Cockpit does not bring it back to this phone.' : 'It is deleted from this phone. This cannot be undone.');
 
   const open = openRoute;
   // Worked out once per route, not on every move of a finger on the chart.

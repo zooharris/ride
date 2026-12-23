@@ -37,7 +37,7 @@ describe('reading the Antogo folder', () => {
     expect((await readShared(f, '2026-12-02')).arriving).toEqual(['Mac-aaaa.json']);
     f.files.set('antogo-folder.json', JSON.stringify({ layout: 2 }));
     await expect(readShared(f)).rejects.toThrow(/Update Antogo Cockpit/);
-    await expect(readShared(new MemoryFolder())).rejects.toThrow(/not the folder Antogo uses/);
+    await expect(readShared(new MemoryFolder())).rejects.toThrow(/not your Antogo folder/);
   });
   it('turns the profile into Cockpit\'s numbers and zone tops, leaving out a number the rider did not know', () => {
     const n = numbersFrom(profile({}));

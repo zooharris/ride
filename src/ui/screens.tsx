@@ -21,8 +21,6 @@ import { PageView } from './PageView';
 import { tinyLabel } from './Tile';
 import { FolderCard, WorkoutBars } from './Workouts';
 import { SAVER_LINE } from './RideMenus';
-import { THRESHOLDS } from '../engine/thresholds';
-import { MAP_SOURCES } from '../map/style';
 import { sensorsNow } from './Devices';
 
 const useHub = () => { const [, redraw] = useState(0); useEffect(() => hub.subscribe(() => redraw((n) => n + 1)), []); };
@@ -511,7 +509,7 @@ function Switch({ name, sub, on, set }: { name: string; sub?: string; on: boolea
 export type Part = 'settings' | 'profile' | 'sound' | 'antogo' | 'notices';
 const PART_TITLE: Record<Part, string> = { settings: 'Settings', profile: 'My profile', sound: 'Sound', antogo: 'Antogo', notices: 'Open-source notices' };
 
-/** What the "Save rides to Apple Health" switch says it does (Settings and Help). */
+/** What the "Save rides to Apple Health" switch says it does. */
 export const HEALTH_LINE = 'Each ride you save, as a cycling workout. Nothing is read.';
 
 /**
@@ -519,7 +517,7 @@ export const HEALTH_LINE = 'Each ride you save, as a cycling workout. Nothing is
  * included, and the map's credits. The text is made at each build from what that build ships (scripts/noticesPlugin.ts)
  * and packed in with the app, so reading it fetches nothing. Reached from Help and Settings; it scrolls.
  */
-function Notices() {
+export function Notices() {
   const [text, setText] = useState<string | null>(null);
   useEffect(() => {
     void (async () => {
@@ -569,7 +567,7 @@ export function SettingsScreen({ back, setup, part = 'settings' }: { back: () =>
         <Switch name="Save rides to Apple Health" sub={HEALTH_LINE} on={!!s.healthSave} set={setHealth} />
         {healthSaid ? <p class="note warn st-note" role="status">{healthSaid}</p> : null}
         <button class="st-row" onClick={() => setSub('sound')}><b class="grow">Sound</b><span class="st-val">{s.soundOff ? 'All off' : 'Voice and tones'} ›</span></button>
-        <button class="st-row" onClick={() => setSub('antogo')}><b class="grow">Antogo</b><span class="st-val">{s.folder ? 'Folder connected' : 'Not connected'} ›</span></button>
+        <button class="st-row" onClick={() => setSub('antogo')}><b class="grow">Antogo</b><span class="st-val">{s.folder ? 'Connected' : 'Not connected'} ›</span></button>
         {wheel ? <div class="st-row col"><b>Wheel</b>{num('Wheel circumference', s.wheelMm, 'mm', (v) => hub.update({ wheelMm: Math.round(v) }), 1000, 2600, 'A 700 × 25c road tire is about 2105 mm; 700 × 28c about 2136.')}</div> : null}
         {s.numbers === 'cycling' ? <p class="mute">Units come from Antogo while your numbers do.</p> : null}
         <button class="st-row" onClick={() => setSub('notices')}><b class="grow">Open-source notices</b><span class="st-val">›</span></button>
@@ -605,7 +603,7 @@ export function SettingsScreen({ back, setup, part = 'settings' }: { back: () =>
         {s.folder ? (
           <div class="card">
             <div class="strong">Your setup</div>
-            <div class="mute">Pages, ride profiles, light sets, sounds and Di2 buttons are saved in your Antogo folder{hub.setupSavedAt ? `, last on ${new Date(hub.setupSavedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : ''}. A new phone with the same folder can take them in one tap.</div>
+            <div class="mute">Your pages, ride profiles, light sets, sounds and Di2 buttons are saved in your Antogo folder{hub.setupSavedAt ? `, last on ${new Date(hub.setupSavedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : ''}. On a new phone, choose your Antogo folder, and you can bring them in with one tap.</div>
             {hub.otherSetups.map((f) => <button class="btn" onClick={() => { if (confirm(`Replace this phone's pages, profiles and choices with those saved by ${f.deviceName}?`)) hub.restoreSetup(f); }}>Use the setup from {f.deviceName}</button>)}
           </div>
         ) : null}
@@ -617,249 +615,6 @@ export function SettingsScreen({ back, setup, part = 'settings' }: { back: () =>
         <button class="btn" onClick={setup}>Show the welcome and setup again</button>
         <p class="mute">Antogo Cockpit · test build · {__BUILD__.slice(0, 10)}</p>
       </> : null}
-    </div>
-  );
-}
-
-// ── Help ────────────────────────────────────────────────────────────────────
-
-/**
- * Help (5 Dec, rewritten): organized for a rider who has never seen the app, in plain English. A list of topics; each
- * opens on its own page. Both may scroll.
- */
-/** Lines that speak of Antogo as if it were connected, and what a rider standing alone reads instead (6 Dec). */
-const ALONE: Record<string, string> = {
-  'At the top is a picture of the day where you are: the sky, the weather and the time of day, with a line about today. When Antogo has judged the day, the line gives its call (ride as planned, lighter, easy, or rest); Antogo\'s coach explains it in Antogo itself.': 'At the top is a picture of the day where you are: the sky, the weather and the time of day, with a line about today.',
-  'Below it is today\'s ride: what Antogo has planned for you today, or, if nothing is planned, a suggestion with a short reason. On a day for rest or an easy ride, it offers a recovery spin, if you ride. Swipe it for another choice, and tap it to see the workout and start it.': 'Below it is today\'s ride: a suggestion with a short reason. Swipe it for another choice, and tap it to see the workout and start it.',
-  'Workouts come from Antogo (planned for a day, or sent to the phone), or from a workout file. Open Workouts on Home to see them, and tap one to ride it.': 'Workouts come from workout files: open one on your phone and choose Antogo Cockpit, or tap Add in Workouts. Tap one to ride it.',
-  'Activities on Home lists your rides. Tap one for its map, numbers and laps, to share the file, or to send it to Antogo.': 'Activities on Home lists your rides. Tap one for its map, numbers and laps, or to share the file.',
-};
-const helpFor = (linked: boolean): Array<[string, string, string[]]> => (linked ? HELP : HELP.map(([a, b, lines]) => [a, b, lines.map((x) => ALONE[x] ?? x)]));
-const HELP: Array<[string, string, string[]]> = [
-  ['Getting started', 'What Cockpit is, and the first few minutes', [
-    'Antogo Cockpit turns your iPhone into a bike computer. Mount the phone on your handlebars, and it shows your speed, distance, time and climbing from the phone itself, and your power, heart rate and cadence from any Bluetooth sensors you add.',
-    'The first time you open it, Cockpit asks for your FTP (the power you can hold for about an hour) and your maximum heart rate. These set your training zones, and the zones set the colors you see. If you do not know them, the starting values are fine; change them any time in Menu, then My profile.',
-    'To add a sensor, open Menu, then Sensors, then "Add a device" at the foot of the list. Wake the sensor first: switch it on, or move it a little. Tap Add. Once added, a sensor connects by itself whenever it is switched on and near.',
-    'Two devices that send the same measure are never mixed. While two that send the same measure are connected, Sensors shows a choice for it: tap the one to use; the other stands by and takes over if the first is lost, and a strip says so while you ride.',
-    'You can ride with no sensors at all. The phone alone gives speed, distance, time, climbing and the map.',
-    'To try everything without going outside, open Menu, then Simulated ride. It uses pretend sensors, a pretend radar and pretend lights, and nothing is saved. Pause it and the pretend rider stops; resume and it rides on.',
-  ]],
-  ['Home', 'The first screen you see', [
-    'At the top is a picture of the day where you are: the sky, the weather and the time of day, with a line about today. When Antogo has judged the day, the line gives its call (ride as planned, lighter, easy, or rest); Antogo\'s coach explains it in Antogo itself.',
-    'Below it is today\'s ride: what Antogo has planned for you today, or, if nothing is planned, a suggestion with a short reason. On a day for rest or an easy ride, it offers a recovery spin, if you ride. Swipe it for another choice, and tap it to see the workout and start it.',
-    'The weather card shows the next hours. Tap it for the full forecast.',
-    'Routes, Workouts and Activities open your lists.',
-    'The orange Ride bar takes you to your ride pages, ready to start. It names the ride profile you will ride with; swipe the bar sideways to choose another. Menu, under the Ride bar, holds everything else.',
-  ]],
-  ['Starting a ride', 'From the Ride bar to the first pedal stroke', [
-    'Tap the Ride bar. Your ride pages appear with live readings, but nothing is recorded yet.',
-    'Swipe up for More, to choose a workout or a route or to check your sensors before you go.',
-    'Tap Start when you are ready. The timer starts and the ride is recorded from then on.',
-    'If you chose a workout, its page comes first and it begins as the ride starts.',
-  ]],
-  ['Your ride pages', 'Swiping, and what each page shows', [
-    'A ride profile is a set of pages. Swipe left and right to move between them; the dots at the bottom show which page you are on.',
-    'Across the top are the ride\'s time (time moving) and the time of day. They stay there on every page.',
-    'Each box on a page is a field: its name and units at the top, the number below. A power field shows your zone in color down its left edge, and a full-width one shows the zone\'s name and the last minute of power.',
-    'Every dial and bar starts at zero and reaches a little past your own best. If you go past the top, the scale grows at once, so a needle never sticks at the end.',
-  ]],
-  ['Lap and Pause', 'The two buttons, and the two double-taps', [
-    'At the bottom of every ride page are LAP (left) and PAUSE (right). Tap them once. A finger that slides is a swipe, not a tap, so you will not press one by mistake while swiping.',
-    'You can also use your fingers anywhere on the page: double-tap with one finger to pause or resume, and double-tap with two fingers to mark a lap. An easy way to remember it: one finger pauses, two fingers lap. Double-taps do not count on the map or the music buttons.',
-    'When you mark a lap, a strip shows the lap\'s time, power and distance for a few seconds, with Undo in case it was a mistake.',
-    'When paused, a yellow PAUSED strip appears, the timer turns amber, and the buttons become HOLD TO END and RESUME. The ride starts again by itself as soon as you ride off, so a pause by mistake costs nothing.',
-    'Press and hold on a field still changes what it shows, paused or not.',
-  ]],
-  ['The two menus', 'Swipe down and swipe up', [
-    'Swipe down from the middle of the screen for the things about your phone and bike. Brightness is always at the top. Under it are up to three tabs: Screen, Lights and Camera. The menu opens on Screen every time; tap Lights or Camera to change to it.',
-    'Screen: the look (Auto, Night, Day, Black, Red), the Sound switch (every sound on or off at once), the Battery saver switch, and Lock screen (so rain or a glove cannot press anything; hold to unlock).',
-    'Lights: your light sets, with "All off" first, and "Each light", which opens Devices on its Lights tab. Camera: Record clip and Photo, the recording mode, and "All camera settings", which opens Devices on its Camera tab.',
-    'A tab is there only when there is something to control: Lights with a light connected, Camera with a camera connected. With neither, there are no tabs, and the Screen controls sit just under brightness.',
-    'Yellow means on, or chosen: the look in use, the light set in use, a light\'s mode, a switch that is on. Red means stop, as Stop clip while a clip is being kept. The tab you are on is white, with a white mark on top, and joined to the panel beneath it.',
-    'Brightness: drag the slider, or tap a sun at either end to move it one step. Auto hands brightness back to your iPhone. The brightness you choose holds while Cockpit is open; leaving Cockpit gives your iPhone its own back.',
-    'The same pull-down opens from the middle of Home and Menu, with Help in place of Lock screen.',
-    'The pages go round in a circle: swipe on from the last page to come to the first, or back from the first to come to the last.',
-    'Swipe up from the middle of the screen for the ride itself: End ride (hold it for a second and a half) and More. During a workout, Easier, Skip step and Harder are there too.',
-    'More holds what needs a moment\'s attention: Pages, Workout, Route, Sensors and Settings. These are best used when stopped.',
-    'Swipes begin in the middle of the screen, so the edges stay the iPhone\'s own.',
-  ]],
-  ['Changing a page', 'Fields, pages, and building your own', [
-    'On a ride, press and hold any field to choose what it shows. Pick a group across the top (Power, Heart, Speed and so on), then tap a measure. "Show as" lets some fields show as a dial or bar instead of a number.',
-    'To change whole pages, open Menu, then Ride profiles. You see each page with its fields named. Tap one to open it: tap any field to change it, and use Layout, Rename, Move and Delete along the bottom.',
-    '"+ Add a page" offers eleven ready-made pages. Tap one to add it; every field on it can be changed afterward.',
-    'Blank lets you build your own: choose how many fields (1 to 12), then how they are arranged, and whether a map or the ride chart goes on top. Then tap each empty place to choose its field.',
-    'More fields mean smaller numbers. Up to six stay large; at ten to twelve they are about half the size.',
-    'A ride profile is a set of pages for one kind of ride (road, gravel, indoors). Make, copy and rename profiles with the Profiles button.',
-  ]],
-  ['Workouts', 'Following a workout on the road', [
-    'Workouts come from Antogo (planned for a day, or sent to the phone), or from a workout file. Open Workouts on Home to see them, and tap one to ride it.',
-    'During the workout its page comes first. At the top is the step and its time left, with a ring that empties.',
-    'The big number is your power now (smoothed over 3 seconds). The target is written beside "Target". Below, the bar shows the target range in white, your power now as a thin mark, and "Step so far" as a solid marker.',
-    '"Step so far" is your average for the step\'s first 30 seconds, and then your Effective Power for the step, which follows your power the way your body does, a little behind. It starts from that 30-second average, so the few seconds you take to come up to the target do not hold it down. Only the step itself counts, not what you rode before it. With conventional metrics chosen in Settings, it is your weighted power instead.',
-    'The tile\'s color says how the step is going, judged by the step so far, not by the moment: green inside the range; light green just outside; then amber, orange and red as it drifts further away.',
-    'Swipe up for Easier and Harder (the whole workout, 1% at a time) and Skip step.',
-    'On your other pages, a one-line strip shows the step, its target and its time left.',
-    'With a route as well, the workout page keeps its own fields at their usual sizes and shows no map. When a turn comes within 400 m (a quarter mile), or you leave the route, the turn sign shows across the page; once you are past the turn or back on the route, it clears.',
-    'If you do not want to finish a workout, end the ride and start a free one.',
-  ]],
-  ['Antogo\'s metrics and conventional metrics', 'Two sets of power figures, and which comes first', [
-    'Your body does not feel each change in power at once: your breathing and heart rate follow about a minute behind. Effective Power follows your power with that same delay, so a short surge counts for less and a long effort for all it is.',
-    'Effective Intensity is Effective Power as a share of your FTP. Effective Load puts intensity and time together: an hour at your FTP is 100.',
-    'The conventional figures are Weighted power, Intensity and Load. Weighted power averages your power over 30 seconds and counts hard surges heavily, so on an uneven ride it is usually the higher of the two. On a steady ride they are nearly the same.',
-    'Choose which come first in Settings, under Metrics. The choice sets the figures on a ride\'s summary and in Activities, a workout\'s load, "Step so far" on the workout page, the ready-made pages you add from then on, and the watch\'s four fields until you change its pages. Pages you already have stay as they are.',
-    'Whichever you choose, the fields of both are always there: press and hold a field on a ride page, tap Power or Laps, and pick. You can put Weighted power and Effective Power side by side.',
-    'In the smallest boxes the names are shortened: EP is Effective Power, WP is Weighted power, and "Int." is Intensity.',
-    'The ride file holds both sets, so other apps find the conventional figures where they expect them.',
-  ]],
-  ['Climbs', 'The climb drawer and the climb page', [
-    'Cockpit knows a climb when it sees one: about half a mile at 5%, or steeper and shorter. With a route, it knows the climbs ahead of time.',
-    'As a climb comes, a drawer rises from the bottom of the page with the climb\'s shape, colored by how steep each part is, and its length and grade. Tap or swipe it away.',
-    'The Climb page (add it from Add a page) shows the climb in full, with you on it, the distance and climbing left, and the grade now.',
-  ]],
-  ['Routes and turns', 'Following a route', [
-    'Add a route from a GPX, TCX or FIT file (from Strava, Ride with GPS, Komoot, Garmin and others): open the file on your phone and choose Antogo Cockpit, or tap Add in Routes.',
-    'Choose a route before you start. Cockpit points the way to the start, then calls each turn with a tone and, if you like, a voice. Turns, workout tones and car-behind warnings keep sounding with the phone locked or in a pocket, through your headphones if they are connected, and music turns down while Cockpit speaks. With Sound all off in Settings, nothing plays.',
-    'On a page with no map, a band above the buttons shows the next turn, how far, and which road.',
-    'Where the route file does not name the street at a turn, Cockpit takes the name from its map: the road the route follows after the turn. The voice, the turn band, the map\'s turn sign and the watch then say it ("Turn left onto Glade Drive"). If no one road clearly carries the route there, the turn is called without a name; a name is never guessed. A name in the route file always comes first.',
-    'If you leave the route, Cockpit points the way back. For road directions to the start or back to the route, tap the band and choose Apple Maps.',
-  ]],
-  ['Radar', 'Cars behind you', [
-    'With a Garmin Varia radar added, the page warms to red as a car comes up behind you, and a band under the timer counts down 3, 2, 1 with a fuse burning toward "Now". Your fields stay where they are.',
-    '"Now" comes two seconds before the car is expected to reach you, so you have time to hold your line as it goes by. It has a tone of its own, a short bright falling pair, and no spoken word. A car that turns off or drops back before then never gets "Now".',
-    'A tone sounds as a car is seen and as it closes. Radar voice ("Car behind, six seconds") can be turned on in Settings, then Sound.',
-    'The first time a Garmin unit connects, the iPhone asks to pair with it: tap Pair. If a unit later forgets your phone (this can happen after a firmware update or a reset), Cockpit says so once, in Sensors, with the steps to pair it again.',
-    'The radar\'s warnings keep working whatever its light or camera is doing: if the radar\'s fuller detail does not start, Cockpit uses its plain warnings without asking.',
-  ]],
-  ['Lights and light sets', 'Controlling your Bluetooth lights', [
-    'Cockpit can switch Garmin Varia lights, the light on a RearVue 820 radar, and Trek lights.',
-    'Any Bluetooth light Cockpit recognizes is listed under its own name. Where Cockpit can command it, its modes are buttons. Where it cannot, the card says "Change its mode on the light itself", and shows the mode in use when the light reports it. Such a light is not in light sets, and All off leaves it as it is. Settings a light has beyond its modes are switches under Extras. Where a light\'s Off is not yet known, the first tap of Off tries the values it might be, and its own page lets you say if Off does not turn it off.',
-    'Devices, on its Lights tab, lists every light connected now, each with all of its modes as buttons, three to a row (four modes two by two), the mode in use in yellow. Open it from Menu, then Lights, or on a ride from the swipe-down menu\'s Lights tab, then "Each light". A radar with a tail light is listed twice: as a radar on the Sensors tab and as a light on the Lights tab. Tap a light\'s name for its own page: its name, where it is mounted, its battery, its device log and Forget.',
-    'If a light stops answering, it shows "Can\'t be controlled right now" and Cockpit keeps trying quietly; everything else carries on.',
-    'Off is always the last button on a light.',
-    'Brake light: a rear light that can change how its brake light shows (such as the RearVue 820) has a Brake light row on its card: Solid, Flashing or Off.',
-  ]],
-  ['Camera', 'A camera light, such as the Varia Vue', [
-    'A camera does two things. Recording is the camera filming to its own loop, by itself; its recording mode says when: Off, Continuous, or On radar activity. A clip is footage that is kept: Record clip starts keeping, Stop clip ends it. Photo takes a snapshot.',
-    'Swipe down on any screen: with a camera connected, the menu has a Camera tab. It holds Record clip and Photo, and the recording mode: Off, Continuous, or On radar (short for On radar activity). Record clip turns red and reads Stop clip while a clip is being kept. While the camera is recording, a red dot sits beside the word Camera on the tab, and "Recording" shows on the panel.',
-    '"All camera settings", at the foot of that tab, opens Devices on its Camera tab, with what your camera has: recording mode, video quality, Stabilize (stabilize video), Audio (record audio), incident recording, and what is shown on the video (GPS, your speed, the date and time). Each shows what the camera reports. The Camera tab is there whenever a camera is connected or has been added.',
-    'On radar activity: Cockpit tells the camera when your radar sees a vehicle behind and when the road is clear, so it records around each one. Any connected radar works. With no radar connected, the camera records continuously, by its own rule.',
-    'The speed unit and the date and time formats on the video follow Cockpit\'s units and your iPhone\'s region; Cockpit sets them on the camera.',
-    'Di2 buttons can take a photo, switch recording on or off (between Continuous and the mode you had before), and start or stop a clip. Cockpit never starts or stops the camera by itself.',
-    'A light set is your choice of mode for every light at once, such as Day, Night or Group ride. Swipe down, choose the Lights tab and tap a set: every light changes together. "All off" is always first.',
-    'Tap "Each light" to set any one light on its own: each of its modes is a button.',
-    'Make and change your sets in Devices, on the Lights tab, then Edit light sets.',
-  ]],
-  ['Sensors', 'Adding, connecting and forgetting devices', [
-    'Devices is one screen with three tabs: Sensors, Lights and Camera (Camera only when a camera is connected or has been added). The title and the tabs stay put; the list beneath scrolls when it is long. It opens from Menu, then Sensors or Lights, and on a ride from the swipe-up menu, then More, then Sensors.',
-    'The Sensors tab lists each device connected now under its own name: the name you gave it, or else the name the device reports. Beneath the name is what Cockpit has found the device gives since it connected, such as Power · Cadence, Heart rate, Radar or Camera, then its battery when it reports one. Cockpit does not guess what a device is: a measure is listed only once the device is found to give it. Its live reading is at the right: a number, or for a radar Clear or the cars behind, for a camera Ready or Recording.',
-    'The Apple Watch is listed the same way while it is connected, under the watch\'s own name, with only what it is sending or has said it can send.',
-    'Only when two connected devices give the same measure does a choice appear above the cards: tap the one to use. Then, on those two cards only, that measure says "in use" or "standing by". A device that is the only one giving its measure says neither. A device that dropped out on this ride is listed as not connected, with Reconnect.',
-    'A device that announces a name cut short is shown by the whole name it gives once connected, and Cockpit remembers it.',
-    'Under each list, "Nearby, used before" shows devices you have added that are in reach but not connected: one tap connects.',
-    '"Add a device", at the foot of the Sensors tab, looks for what is near; the list scrolls when many are near. A device you have used before says Connect; a new one says Add. Once it connects you are taken back to your list.',
-    'At the start of a ride, Cockpit connects the devices you used last time with that profile, if they are in reach. It says nothing about a device that is not there.',
-    'If one of your devices is switched on during a ride, a small strip asks "Found: (its name). Connect?" with Connect and Not now. It waits while a car is behind or a turn is called, and goes by itself after ten seconds. Each device is asked about once a ride.',
-    'A device counts as in use once it has stayed connected for 30 seconds on a ride. If a device in use drops out, a yellow strip says so once; tap it to clear it. Devices you did not bring, or that were only near as you set off, are never mentioned.',
-    'To remove a device for good, open "Add a device", then "Forget a device".',
-    'If a device is misbehaving, tap it in Sensors, then "Record a device log", use it for a minute, and share the log.',
-  ]],
-  ['Di2 buttons', 'Using your Shimano shifter buttons', [
-    'Spare buttons on Shimano Di2 shifters can work Cockpit: turn pages, mark a lap, pause, dismiss an alert, change your lights, play, skip and change the volume of your music, or, with a camera connected, take a photo, switch recording on or off, and start or stop a clip.',
-    'First, in Shimano\'s E-Tube Project app, give the spare buttons a D-Fly channel (1 to 4). Close E-Tube, wake the bike, and add it in Sensors.',
-    'Open Menu, then Di2 buttons. Each button has three jobs: press, hold and press twice. Tap a box to choose its job, and tap a button\'s name to call it what you know it as, such as "Left hood". The last press heard shows at the top.',
-    'A button does the same job on every screen.',
-  ]],
-  ['Colors and looks', 'Night, Day, Black and Red night', [
-    'Night is deep blue, Day is white for bright sun, Black is the plainest and saves battery on most iPhones, and Red night keeps your eyes used to the dark.',
-    'Auto chooses Day from sunrise to sunset and Night after dark. Choose in Settings, then Colors.',
-    '3D map in Settings tilts the map you ride with toward the road ahead and stands the buildings up. Red night stays flat, and route and ride pages always show a flat map.',
-    'Battery saver is yours to turn on or off, in Settings or with its switch on the swipe-down menu\'s Screen tab. It dims the screen when you are not touching it (a touch brightens it) and redraws the map less often. It never changes your colors or the 3D map, and a small battery beside the clock shows while it is on.',
-    `Cockpit never turns battery saver on by itself. If your iPhone drops under ${Math.round(THRESHOLDS.saverBelow * 100)}% while unplugged on a ride, a strip offers it once; tap "Turn on battery saver", or ✕ to carry on as you were.`,
-  ]],
-  ['Music', 'Steering Apple Music while you ride', [
-    'Add the Music page from Add a page. It shows the song playing, three large buttons, a volume bar and "Choose a playlist".',
-    'The volume follows your phone\'s and your headphones\' volume.',
-  ]],
-  ['Ending a ride', 'Saving, and your activities', [
-    'Swipe up and hold End ride, or pause and hold "Hold to end". Then choose Save the ride; press and hold Hold to discard to throw it away (a discarded ride cannot be brought back); or Keep riding.',
-    'If you ended a ride by mistake, you can delete it from the summary.',
-    'Activities on Home lists your rides. Tap one for its map, numbers and laps, to share the file, or to send it to Antogo.',
-    'If the app closed during a ride, Home offers to save what was recorded.',
-  ]],
-  ['Apple Health', 'Saving your rides to Health', [
-    'Cockpit can save each ride you save to Apple Health, as a cycling workout. It is off until you turn on "Save rides to Apple Health" in Settings; the iPhone then asks your permission.',
-    'What is saved: the ride\'s start and end, its pauses, distance, heart rate, energy when you rode with power, and the route when the phone had GPS. Cockpit reads nothing from Health.',
-    'A simulated ride and a discarded ride are never saved to Health, and a ride is saved there once. If a ride could not be added, its page says so and offers to try again.',
-    'Turn it off in Settings at any time. Rides already in Health stay there; remove them in the Health app if you want them gone.',
-    'If you did not allow it when asked: in the iPhone\'s Settings, open Health (under Apps on recent versions of iOS), then Data Access & Devices, then Antogo Cockpit, and turn on Workouts. Then turn the switch on again.',
-  ]],
-  ['Working with Antogo', 'Your plan, your numbers, your rides', [
-    'Antogo is the training app that goes with Cockpit. Both can share one folder in iCloud Drive or another cloud drive.',
-    'With the folder chosen (Settings, then Antogo), your FTP, zones and weight come from Antogo, your planned rides appear on Home, and each ride you finish goes back to Antogo by itself.',
-    'Cockpit works fully on its own without Antogo. Using Cockpit never uses Antogo\'s AI.',
-  ]],
-  ['Map data', 'Where the maps come from', [
-    'The maps are made from OpenStreetMap, the map of the world built by its contributors. Map data © OpenStreetMap contributors, available under the Open Database License: openstreetmap.org/copyright',
-    'The map tiles follow the OpenMapTiles schema, © OpenMapTiles (openmaptiles.org), and are served by OpenFreeMap (openfreemap.org).',
-    'Every map shows a short credit in its corner. The small map pictures in the lists are credited here.',
-    'The route map on the Apple Watch draws the roads near you from the same OpenStreetMap data; it is credited here, so the watch\'s screen stays clear.',
-    'The licenses of the open-source software in Cockpit are in Open-source notices, at the foot of Help and of Settings.',
-  ]],
-  ['Apple Watch', 'Cockpit on your wrist', [
-    'If you have an Apple Watch, Cockpit puts a companion app on it. Your iPhone records the ride, as always: its position, your sensors, your laps and your ride file. The watch shows the ride and works the buttons, so the phone can stay in a pocket or on the handlebars.',
-    'Start a ride from either. On the phone, tap Start as usual and the watch app opens by itself. On the watch, open Cockpit and press Start. Cockpit must be open on your iPhone (it may be behind a locked screen); if it has been closed, the watch asks you to open it.',
-    'On the watch, turn the Digital Crown or swipe up and down to go round the ride pages: your key numbers, the workout step when a workout is running, and the next turn when you follow a route. Swipe right for the Remote: Pause, Lap, your lights, End (while paused, by pressing and holding it), and two arrows that turn the page on the phone. Pressing and holding the top of the Remote opens the button check. Swipe left for Music: the music Cockpit plays on your iPhone, with buttons for the track and the volume.',
-    'Buttons: on Apple Watch Ultra, set Settings, Action Button, to Workout, then Cockpit. The Action button then starts a ride, and each later press pauses or resumes it. On watches with double tap, tapping your finger and thumb together twice starts, pauses and resumes. Lap is on the screen. End ride appears when the ride is paused, and asks once.',
-    'The watch\'s pages belong to the ride profile, like the phone\'s. A new rider starts with key numbers, the workout step (while a workout runs), the next turn (on a route), a route map and four fields. To change them, open Menu, then Watch (shown once the watch app is installed). At the top is a picture of the watch showing the page you chose, drawn exactly as the watch draws it, with sample numbers. Tap a field on the picture, then Change, to choose what it shows. Below the picture, the pages are in the order the Digital Crown turns through them: tap one to see it, then Move, Hide or Delete it; the last one adds a page. On the watch, press and hold a field, turn the Digital Crown to another (one field for each click) and tap it. Both change the same pages.',
-    'Watch look, at the foot of the Watch page: Follow the phone (the watch\'s map takes the phone\'s look), Day, Night, Black or Red night. The map takes the look you choose; the other pages stay black. Red night turns every screen of the watch red for riding in the dark: zones and cars behind are told by their words and shapes, not by color. The watch-face tile keeps the watch face\'s own colors.',
-    'The route map is a line drawing: the route ahead in bold, the road you have ridden in a second color (dotted in Red night), and you facing up, low on the screen. Roads are drawn by their importance: main roads wide, connecting roads thinner, neighborhood streets faint, and trails dashed; the main streets are named, and the street of your next turn always is. The map zooms by itself to keep the next turn in view, closer as the turn nears. To zoom it yourself, tap the map and turn the Digital Crown (a scale shows the width); tap the map twice to let it zoom by itself again. With no route it shows the way back to where you started. The workout page has no map: when a turn comes within 400 m (a quarter mile), or you leave the route, a turn band shows across it, then clears. When a ride ends, the watch shows its time, distance, climb and averages, and tells you it is saved on your iPhone.',
-    'The faint roads on the watch\'s map come from OpenStreetMap, the same map data as Cockpit\'s own maps. Map data © OpenStreetMap contributors; see Map data in Help.',
-    'The watch-face tile: long-press your watch face, tap Edit, choose a place, and pick Antogo Cockpit. Before a ride it shows today\'s workout and its length (or Ready to ride); during a ride, the ride time and distance. Tap it to open Cockpit.',
-    'The watch taps your wrist: two quick taps when a workout step changes, one long tap when a turn is ahead and another at the turn, a firm double tap for each car behind, three taps when you leave the route, and one tap when the ride pauses or resumes.',
-    'If your iPhone is locked or in a pocket, the watch still shows your ride time, distance, speed, heart rate, power and cars behind. The workout step and the next turn come from the phone\'s screens, so they show grey until the phone wakes. If the watch and phone lose each other, the watch keeps the ride time running and says "Waiting for iPhone"; your ride is still recording on the phone, and they find each other again by themselves.',
-    'Heart rate: the watch can send your heart rate to Cockpit. While the watch is connected, it is listed on the Sensors tab under its own name like any device, with what it sends and its reading. If another connected device gives heart rate too, both are listed by name in a choice above the cards; tap the one to use. The other stands by.',
-    'Apple Health: the watch app asks for Apple\'s permission to read your heart rate during a ride, and Apple asks it to request permission for workouts too. Cockpit on the watch never saves anything to Health. Your ride goes to Health only from your iPhone, and only if you turn on Save rides to Apple Health in Settings. Do not start Apple\'s own Workout app as well: that would put the ride in Health twice.',
-  ]],
-  ['About', 'This app', [
-    'Antogo Cockpit, the bike computer. Better science. Better cycling.',
-    'Cockpit reads your sensors directly over Bluetooth. Nothing you ride leaves your phone unless you send it or choose an Antogo folder.',
-  ]],
-];
-
-/** A topic whose name is too long for the top of its own page. */
-const HEAD: Record<string, string> = { 'Antogo\'s metrics and conventional metrics': 'Two sets of metrics' };
-
-/** The map's sources, written as plain addresses in Help, open in the browser. */
-const LINKS: Record<string, string> = { 'openstreetmap.org/copyright': MAP_SOURCES.osmCopyright, 'openmaptiles.org': MAP_SOURCES.openMapTiles, 'openfreemap.org': MAP_SOURCES.openFreeMap };
-const linked = (line: string) => line.split(/(openstreetmap\.org\/copyright|openmaptiles\.org|openfreemap\.org)/).map((part) => (LINKS[part] ? <a href={LINKS[part]} target="_blank" rel="noopener">{part}</a> : part));
-
-export function Help({ back }: { back: () => void }) {
-  const [open, setOpen] = useState<number | undefined>();
-  const [notices, setNotices] = useState(false);
-  const HELP = helpFor(!!hub.settings.folder);
-  const t = open != null ? HELP[open] : undefined;
-  if (notices) {
-    return (
-      <div class="screen scroll still">
-        <Header title="Open-source notices" onBack={() => setNotices(false)} />
-        <Notices />
-      </div>
-    );
-  }
-  if (t) {
-    return (
-      <div class="screen scroll still">
-        <Header title={HEAD[t[0]] ?? t[0]} onBack={() => setOpen(undefined)} />
-        {t[2].map((l) => <p class="help-p">{linked(l)}</p>)}
-        {open! + 1 < HELP.length ? <button class="mn-row" onClick={() => setOpen(open! + 1)}><span><b>Next: {HELP[open! + 1][0]}</b><small>{HELP[open! + 1][1]}</small></span><em aria-hidden="true">›</em></button> : null}
-      </div>
-    );
-  }
-  return (
-    <div class="screen scroll still">
-      <Header title="Help" onBack={back} />
-      {HELP.map(([title, sub], i) => <button class="mn-row" onClick={() => setOpen(i)}><span><b>{title}</b><small>{sub}</small></span><em aria-hidden="true">›</em></button>)}
-      <button class="mn-row" onClick={() => setNotices(true)}><span><b>Open-source notices</b><small>The licenses of the software in Cockpit</small></span><em aria-hidden="true">›</em></button>
     </div>
   );
 }

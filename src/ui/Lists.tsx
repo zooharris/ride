@@ -121,7 +121,7 @@ export function BroughtLine({ kinds }: { kinds: Array<'route' | 'workout' | 'rid
   useEffect(() => { if (!b) return; const t = window.setTimeout(() => redraw((n) => n + 1), 12000); return () => window.clearTimeout(t); }, [b?.at]);
   if (!b || !kinds.includes(b.kind) || Date.now() - b.at > 12000) return null;
   if (b.fault) return <div class="note warn">{b.fault}</div>;
-  const what = b.folder ? `${b.name} from the routes place in your Antogo folder ${b.folder === 1 ? 'was' : 'were'} added.` : `“${b.name}” was added.`;
+  const what = b.folder ? `${b.name} from the “routes” folder inside your Antogo folder ${b.folder === 1 ? 'was' : 'were'} added.` : `“${b.name}” was added.`;
   return <div class="note">{what}{b.notes?.length ? ` ${b.notes.join(' ')}` : ''}</div>;
 }
 

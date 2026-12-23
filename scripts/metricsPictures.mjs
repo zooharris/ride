@@ -99,7 +99,7 @@ for (const [phone, P] of Object.entries(PHONES).filter(([k]) => !pick.length || 
   if (await button(/Add a page/).count()) { await button(/Add a page/).click(); await page.waitForTimeout(500); await shot('add-page'); await page.locator('.screen').evaluate((e) => { e.scrollTop = 9999; }); await page.waitForTimeout(100); await shot('add-page-2'); await button('Back').click(); }
   await button('Back').click();
   await button(/^Help/).click();
-  if (await button(/^Antogo's metrics/).count()) { await button(/^Antogo's metrics/).click(); await page.waitForTimeout(200); await shot('help-metrics'); await page.locator('.screen').evaluate((e) => { e.scrollTop = 9999; }); await shot('help-metrics-2'); }
+  if (await button(/^Antogo.s metrics/).count()) { await button(/^Antogo.s metrics/).click(); await page.waitForTimeout(200); await shot('help-metrics'); await page.locator('.screen').evaluate((e) => { e.scrollTop = 9999; }); await shot('help-metrics-2'); }
   await ctx.close();
 }
 console.log(faults.length ? `FAULTS (${faults.length}):\n${[...new Set(faults)].join('\n')}` : 'Every caption fits; no faults.');

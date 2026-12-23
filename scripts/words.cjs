@@ -12,19 +12,26 @@ const ts = require('typescript');
 const fs = require('node:fs');
 const path = require('node:path');
 
+/**
+ * The one place TrainingPeaks' trademark is named: the acknowledgement in Help's lesson on Effective Power, in exactly
+ * these words. src/words.test.ts checks that it is there once and nowhere else.
+ */
+/** Todd, 22 Dec 2026: naming the term in an explanation, with its owner, is right wherever it helps a rider; it is never a label. */
+const EXPLAINED = 'Normalized Power \\(a trademark of TrainingPeaks\\)|W′ \\(said “W prime”\\)';
+const ACKNOWLEDGED = 'the measurement popularized by TrainingPeaks under its trademarked name, Normalized Power®';
 /** Short enough to be a label rather than a sentence. */
 const isLabel = (t) => t.replace(/\{…\}/g, '').trim().split(/\s+/).length <= 5 && !/[.!?]$/.test(t.trim());
 /** The words, and where each is allowed. `skip` takes away wording that means something else before looking. */
 const WORDS = [
   { word: 'TSS', re: /\bTSS\b/ },
-  { word: 'Normalized', re: /\bnormali[sz]ed\b/i },
+  { word: 'Normalized', re: /\bnormali[sz]ed\b/i, skip: new RegExp(`${ACKNOWLEDGED}|${EXPLAINED}`, 'g') },
   { word: 'NP', re: /\bNP\b/ },
   { word: 'IF', re: /\bIF\b/ },
   { word: 'Intensity Factor', re: /\bintensity factor\b/i },
   // "Almost no (or very little) training stress" in a stretching session's description is ordinary English, not the measure.
   { word: 'Training Stress', re: /\btraining stress\b/i, skip: /\b((almost )?no|very little) training stress\b/gi },
   { word: 'Efficiency factor', re: /\befficiency factor\b/i },
-  { word: 'W′', re: /\bW(′|'|’)(?![a-z])/ },
+  { word: 'W′', re: /\bW(′|'|’)(?![a-z])/, skip: /W′ \(said “W prime”\)/g },
   { word: 'estimated (in a label)', re: /\bestimated\b/i, when: isLabel },
   // Exercise wording: a stretching strap, a strap or towel around the foot, resistance and lifting straps.
   { word: 'strap', re: /\bstraps?\b/i, skip: /\b(hamstring|calf|quad) stretch with strap\b|\ba strap or towel\b|\b(lifting|yoga|suspension) straps?\b/gi },
@@ -95,7 +102,7 @@ function count(found) {
 function say(c) {
   return `Word check: ${c.passages} passages in ${c.files} files use a word Antogo no longer uses (one passage can hold several): ${Object.entries(c.words).map(([w, n]) => `${w} ${n}`).join(', ')}. Of the "strap" passages, ${c.heartRateStrapOnly} speak only of a heart-rate strap.`;
 }
-module.exports = { scan, count, say, wordsIn };
+module.exports = { scan, count, say, wordsIn, ACKNOWLEDGED };
 
 if (require.main === module) {
   const args = process.argv.slice(2), root = path.resolve(args.find((a) => !a.startsWith('--')) ?? path.join(__dirname, '..', 'src'));

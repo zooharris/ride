@@ -159,7 +159,7 @@ export function TopMenu({ close, devices, lock, help }: { close: () => void; /**
   );
 }
 
-/** The battery saver's one plain line, in Settings and in Help. */
+/** The battery saver's one plain line, in Settings. */
 export const SAVER_LINE = 'Dims the screen when you are not touching it, and redraws the map less often.';
 
 /** The menu's Lights tab: the rider's light sets, three to a row ("All off" first, the set in use yellow), then Each light. */

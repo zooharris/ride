@@ -77,10 +77,10 @@ export function phoneFolder(): FolderStore | undefined {
   // In a browser only, for checking the screens and the folder's rules: a pretend folder a check has put there.
   if (!n) return (globalThis as { antogoPretendFolder?: FolderStore }).antogoPretendFolder;
   const guard = async <T>(work: () => Promise<T>, file?: string): Promise<T> => {
-    try { return await work(); } catch (e) { const err = e as { code?: string; message?: string }; throw new FolderFault((err.code as FolderFault['kind']) ?? 'unreachable', err.message ?? 'The folder could not be reached.', file); }
+    try { return await work(); } catch (e) { const err = e as { code?: string; message?: string }; throw new FolderFault((err.code as FolderFault['kind']) ?? 'unreachable', err.message ?? 'Your Antogo folder could not be reached.', file); }
   };
   return {
-    label: () => guard(async () => (await n.folderHeld()).label ?? 'the folder'),
+    label: () => guard(async () => (await n.folderHeld()).label ?? 'Your Antogo folder'),
     list: (dir) => guard(async () => (await n.folderList({ dir })).entries),
     read: (path) => guard(async () => { const r = await n.folderRead({ path }); return r.found ? r.text ?? '' : null; }, path),
     write: (path, text) => guard(() => n.folderWrite({ path, text }), path),
@@ -127,10 +127,10 @@ export function combineProfiles(copies: Profile[], held?: Profile): Profile | un
  */
 export async function readShared(store: FolderStore, day = today(), me?: string, mySent: SentEntry[] = [], myRemoved: RideRemoval[] = [], basisFor: (w: Workout) => 'power' | 'hr' = (w) => (w.bases.includes('power') ? 'power' : 'hr'), held?: Profile): Promise<Shared> {
   const mark = await store.read('antogo-folder.json');
-  if (mark == null) throw new FolderFault('unreadable', 'This is not the folder Antogo uses. Choose the same folder you chose in the Antogo app.');
+  if (mark == null) throw new FolderFault('unreadable', 'The folder you chose is not your Antogo folder. Choose the same folder that you chose in the Antogo app.');
   let layout = 0;
-  try { layout = Number((JSON.parse(mark) as { layout?: number }).layout ?? 0); } catch { throw new FolderFault('unreadable', 'The folder\'s label cannot be read.'); }
-  if (layout > LAYOUT) throw new FolderFault('unreadable', 'This folder was written by a newer version of Antogo. Update Antogo Cockpit to read it.');
+  try { layout = Number((JSON.parse(mark) as { layout?: number }).layout ?? 0); } catch { throw new FolderFault('unreadable', 'Cockpit could not read the small file that identifies your Antogo folder. Tap “Read again” to try once more.'); }
+  if (layout > LAYOUT) throw new FolderFault('unreadable', 'Your Antogo folder was written by a newer version of Antogo. Update Antogo Cockpit so that it can read it.');
   const docs: DeviceDoc[] = [], arriving: string[] = [];
   for (const e of await store.list('devices')) {
     // This phone's own file holds nothing it needs to read back. Another bike computer's file is read like any other:

@@ -60,23 +60,23 @@ export function FolderCard() {
   if (!s.folder) return (
     <div class="card">
       <div class="strong">Use my settings from Antogo</div>
-      <div class="mute">If you use the Antogo app with a folder that keeps your devices in step, choose that same folder here. Your FTP, zones, heart rates, weight and units then come from Antogo, and your planned rides appear here by themselves.</div>
-      <button class="btn go" disabled={!isNative} onClick={() => void hub.chooseFolder()}>Choose the folder…</button>
+      <div class="mute">If you use the Antogo app, connect Cockpit to your Antogo folder, which is a folder you choose in your own cloud storage, such as iCloud Drive or Dropbox. Choose the same folder here that you chose in the Antogo app. Your FTP, zones, heart rates, weight and units then come from Antogo, and your planned rides appear in Cockpit by themselves.</div>
+      <button class="btn go" disabled={!isNative} onClick={() => void hub.chooseFolder()}>Choose your Antogo folder…</button>
       {said && !said.ok ? <div class="note warn">{said.text}</div> : null}
     </div>
   );
   return (
     <div class="card">
-      <div class="cap"><span>Antogo folder</span><span>{hub.folderBusy ? 'Reading…' : sh ? `Read ${new Date(sh.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}` : ''}</span></div>
+      <div class="cap"><span>Your Antogo folder</span><span>{hub.folderBusy ? 'Reading…' : sh ? `Read ${new Date(sh.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}` : ''}</span></div>
       <div class="strong">{s.folder}</div>
       {said ? <div class={said.ok ? 'mute' : 'note warn'}>{said.text}</div> : null}
       {sh ? <div class="mute">{sh.coming.length ? `${sh.coming.length} planned ${sh.coming.length === 1 ? 'ride' : 'rides'} coming` : 'No bike rides planned from today on'}{sh.sent?.length ? ` · ${sh.sent.length} sent to this phone` : ''}</div> : null}
-      <label class="field"><span>This phone's name in Antogo</span><input type="text" maxLength={40} value={hub.deviceName()} onChange={(ev) => hub.setDeviceName((ev.target as HTMLInputElement).value)} /><small>How the Antogo app lists this phone among your devices.{s.deviceId ? ` In the folder it is ${s.deviceId}.` : ''}</small></label>
+      <label class="field"><span>This phone's name in Antogo</span><input type="text" maxLength={40} value={hub.deviceName()} onChange={(ev) => hub.setDeviceName((ev.target as HTMLInputElement).value)} /><small>The Antogo app lists this phone by this name.{s.deviceId ? ` Its file in your Antogo folder is ${s.deviceId}.` : ''}</small></label>
       {hub.ridesSaid ? <div class={hub.ridesSaid.ok ? 'mute' : 'note warn'}>{hub.ridesSaid.text}</div> : null}
       {hub.removalsAsked ? <div class="note warn"><div><b>{hub.removalsAsked.rides.length} rides recorded on this phone were deleted in Antogo.</b> Delete them here too?</div>
         <div class="pair"><button class="btn danger-fill" onClick={() => void hub.answerRemovals(true)}>Delete them here</button><button class="btn" onClick={() => void hub.answerRemovals(false)}>Keep them here</button></div></div> : null}
       <div class="pair"><button class="btn" disabled={hub.folderBusy} onClick={() => void hub.readFolder()}>Read again</button><button class="btn" onClick={() => void hub.chooseFolder()}>Choose another</button></div>
-      <button class="btn quiet" onClick={() => void hub.leaveFolder()}>Stop using the folder</button>
+      <button class="btn quiet" onClick={() => void hub.leaveFolder()}>Stop using your Antogo folder</button>
     </div>
   );
 }

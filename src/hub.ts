@@ -901,20 +901,20 @@ export class Hub {
 
   /** Choose the Antogo folder in Apple's Files window, read it, and leave the folder check's file there. */
   async chooseFolder(): Promise<void> {
-    if (!native) { this.folderSaid = { ok: false, text: 'The folder is chosen in the iPhone app.' }; this.tell(); return; }
+    if (!native) { this.folderSaid = { ok: false, text: 'You can choose your Antogo folder only in the iPhone app.' }; this.tell(); return; }
     try {
       const r = await native.folderChoose();
       if (!r.chosen) return;
       this.folderNew = true;
       // A folder chosen afresh gets this phone's own file written afresh.
       try { localStorage.removeItem(OWN_FILE_KEY); } catch { /* nothing kept */ }
-      this.update({ folder: r.label ?? 'the folder', deviceId: this.settings.deviceId ?? newDeviceId() });
+      this.update({ folder: r.label ?? 'Your Antogo folder', deviceId: this.settings.deviceId ?? newDeviceId() });
       if (await this.readFolder()) {
         const store = phoneFolder();
         if (store && this.settings.deviceId) void leaveCheck(store, this.settings.deviceId);
         if (this.settings.numbers !== 'cycling') this.useNumbers('cycling');
       }
-    } catch (e) { this.folderSaid = { ok: false, text: (e as Error).message || 'The folder could not be chosen.' }; this.tell(); }
+    } catch (e) { this.folderSaid = { ok: false, text: (e as Error).message || 'Cockpit could not open the folder you chose. Choose your Antogo folder again.' }; this.tell(); }
   }
   /** A folder has just been chosen and not yet read: it may be another rider's, so nothing is kept from the one before. */
   private folderNew = false;
@@ -933,12 +933,12 @@ export class Hub {
       void this.followRemovals().then(() => this.writeOwnFile()).then(() => this.sendRides()).then(() => this.takeFolderRoutes()).then(() => this.backupSetup()).then(() => this.trimOld());
       try { localStorage.setItem(SHARED_KEY, JSON.stringify(shared)); } catch { /* kept for this opening only */ }
       this.applyShared();
-      this.folderSaid = shared.arriving.length ? { ok: false, text: `Some of your devices' files have not arrived on this phone yet (${shared.arriving.join(', ')}). It usually takes under a minute; read again then.` }
-        : shared.devices.length ? { ok: true, text: `Read from ${shared.devices.join(', ')}.` } : { ok: false, text: "The folder holds no device's file yet. Open the Antogo app and let it sync, then read again." };
+      this.folderSaid = shared.arriving.length ? { ok: false, text: `Some of the files in your Antogo folder have not arrived on this phone yet (${shared.arriving.join(', ')}). They usually arrive in less than a minute. Tap “Read again” after that.` }
+        : shared.devices.length ? { ok: true, text: `Your Antogo folder was read, with the files from ${shared.devices.join(', ')}.` } : { ok: false, text: 'Your Antogo folder does not hold a file from any of your devices yet. Open the Antogo app and let it sync, and then tap “Read again” here.' };
       return true;
     } catch (e) {
       const kind = e instanceof FolderFault ? e.kind : 'unreachable';
-      this.folderSaid = { ok: false, text: kind === 'permission' ? 'This phone must be allowed into the folder again: choose it once more.' : (e as Error).message || 'The folder cannot be reached.' };
+      this.folderSaid = { ok: false, text: kind === 'permission' ? 'This phone is no longer allowed to open your Antogo folder. Choose your Antogo folder again.' : (e as Error).message || 'Your Antogo folder could not be reached.' };
       return false;
     } finally { this.folderBusy = false; this.tell(); }
   }
@@ -1153,9 +1153,9 @@ export class Hub {
           await this.patchRide(r.id, { toAntogo: false, folder: name });
           put++;
         }
-        if (put) this.ridesSaid = { ok: true, text: `${put === 1 ? 'A ride was' : `${put} rides were`} put in your Antogo folder. Antogo takes ${put === 1 ? 'it' : 'them'} in on its next round.` };
+        if (put) this.ridesSaid = { ok: true, text: `${put === 1 ? 'A ride was' : `${put} rides were`} put in your Antogo folder. Antogo adds ${put === 1 ? 'it' : 'them'} the next time it syncs.` };
       } catch (e) {
-        this.ridesSaid = { ok: false, text: `Rides could not be put in the folder just now (${(e as Error).message || 'it could not be reached'}). They are safe on this phone and go when the folder is read again.` };
+        this.ridesSaid = { ok: false, text: `Your rides could not be put in your Antogo folder just now. ${((e as Error).message || 'Your Antogo folder could not be reached').replace(/[.\s]+$/, '')}. Your rides are safe on this phone, and Cockpit tries again the next time it reads your Antogo folder.` };
       } finally { this.tell(); }
     }
   }

@@ -4,6 +4,7 @@ import { addDays, recordBegins } from './load';
 import { aerobicPoints, dailyLoad, ftpByDay, weeklyLoad, weeklyZones } from './progress';
 import { enduranceBreathRate } from './progressMore';
 import type { Zone } from './zones';
+import { metricNames, midSentence } from './metrics';
 
 /**
  * Every measure the large Progress view can draw, lay over another, compare and download (12 Nov 2026, large
@@ -73,13 +74,13 @@ export interface MeasureInput {
 const LB = 2.20462;
 
 export function measureDefs(i: Pick<MeasureInput, 'weightUnit' | 'distUnit'>): MeasureDef[] {
-  const kg = i.weightUnit, mi = i.distUnit === 'mi';
+  const kg = i.weightUnit, mi = i.distUnit === 'mi', load = metricNames().load, ofLoad = midSentence(load);
   return [
-    { id: 'fitness', name: 'Fitness', word: 'fitness', desc: 'The 42-day weighted average of your daily training load.', unit: '', group: 'Training', cadence: 'day', style: 'line', digits: 0 },
-    { id: 'fatigue', name: 'Fatigue', word: 'fatigue', desc: 'The 7-day weighted average of your daily training load.', unit: '', group: 'Training', cadence: 'day', style: 'line', digits: 0 },
+    { id: 'fitness', name: 'Fitness', word: 'fitness', desc: `The 42-day weighted average of your daily ${ofLoad}.`, unit: '', group: 'Training', cadence: 'day', style: 'line', digits: 0 },
+    { id: 'fatigue', name: 'Fatigue', word: 'fatigue', desc: `The 7-day weighted average of your daily ${ofLoad}.`, unit: '', group: 'Training', cadence: 'day', style: 'line', digits: 0 },
     { id: 'form', name: 'Form', word: 'form', desc: 'Fitness less fatigue: below zero after hard training, above it when fresh.', unit: '', group: 'Training', cadence: 'day', style: 'line', digits: 0 },
-    { id: 'load', name: 'Training load, each day', word: 'training load', desc: 'The training load of everything you did each day; rest days count as nothing.', unit: 'load', group: 'Training', cadence: 'day', style: 'bars', digits: 0, family: 'load', ends: ['lightest days', 'hardest days'], isLoad: true },
-    { id: 'weekLoad', name: 'Training load, each week', word: 'weekly training load', desc: 'The training load of each week, every kind of session together.', unit: 'load', group: 'Training', cadence: 'week', style: 'bars', digits: 0, family: 'load', ends: ['lightest weeks', 'hardest weeks'], isLoad: true },
+    { id: 'load', name: `${load}, each day`, word: ofLoad, desc: `The ${ofLoad} of everything you did each day; rest days count as nothing.`, unit: 'load', group: 'Training', cadence: 'day', style: 'bars', digits: 0, family: 'load', ends: ['lightest days', 'hardest days'], isLoad: true },
+    { id: 'weekLoad', name: `${load}, each week`, word: `weekly ${ofLoad}`, desc: `The ${ofLoad} of each week, every kind of session together.`, unit: 'load', group: 'Training', cadence: 'week', style: 'bars', digits: 0, family: 'load', ends: ['lightest weeks', 'hardest weeks'], isLoad: true },
     { id: 'weekHours', name: 'Hours trained, each week', word: 'hours trained', desc: 'Time spent training each week, every kind of session together.', unit: 'h', group: 'Training', cadence: 'week', style: 'bars', digits: 1, ends: ['shortest weeks', 'longest weeks'] },
     { id: 'zoneEasy', name: 'Ride time in zones 1–2', word: 'easy ride time', desc: 'Hours of riding each week in power zones 1 and 2 (heart-rate zones for rides without power).', unit: 'h', group: 'Training', cadence: 'week', style: 'bars', digits: 1 },
     { id: 'zoneMid', name: 'Ride time in zone 3', word: 'zone 3 time', desc: 'Hours of riding each week in zone 3, the middle of the range.', unit: 'h', group: 'Training', cadence: 'week', style: 'bars', digits: 1 },

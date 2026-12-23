@@ -285,7 +285,8 @@ export const DEFAULT_PROFILE: Profile = {
 export async function loadProfile(): Promise<Profile | null> {
   const p = await db.profile.get('me');
   if (!p) return null;
-  const { id: _id, ...rest } = p;
+  // `setAt` is for combining devices' copies only (profileMerge): no page needs it, and a save takes it from the stored copy.
+  const { id: _id, setAt: _s, ...rest } = p;
   return rest;
 }
 
@@ -324,7 +325,7 @@ export async function saveProfile(p: Profile, why: ChangeWhy = {}, madeFrom?: Pr
       const from = madeFrom as unknown as Record<string, unknown>, to = p as unknown as Record<string, unknown>;
       const onto: Record<string, unknown> = { ...(before as unknown as Record<string, unknown>) };
       for (const k of new Set([...Object.keys(from), ...Object.keys(to)])) {
-        if (k === 'id' || k === 'updatedAt' || k === 'changed' || k === 'removed' || JSON.stringify(from[k] ?? null) === JSON.stringify(to[k] ?? null)) continue;
+        if (k === 'id' || k === 'updatedAt' || k === 'changed' || k === 'removed' || k === 'setAt' || JSON.stringify(from[k] ?? null) === JSON.stringify(to[k] ?? null)) continue;
         if (to[k] === undefined) delete onto[k]; else onto[k] = to[k];
       }
       p = onto as unknown as Profile;
@@ -341,8 +342,8 @@ export async function saveProfile(p: Profile, why: ChangeWhy = {}, madeFrom?: Pr
     // and a copy that sat unused can never put the rest back (1 Dec 2026, see profileMerge).
     const next = { ...q, ...stamp, id: 'me' as const };
     const now = new Date().toISOString(), removed = removalMarks(before, next, why.removes ?? [], now);
-    const { removed: _old, ...numbers } = next as Profile & { id: 'me' };
-    await db.profile.put({ ...numbers, ...(removed ? { removed } : {}), changed: stampChanges(before, next, now) });
+    const { removed: _old, setAt: _s, ...numbers } = next as Profile & { id: 'me' };
+    await db.profile.put({ ...numbers, ...(removed ? { removed } : {}), ...(before?.setAt ? { setAt: before.setAt } : {}), changed: stampChanges(before, next, now) });
     await noteBreath(breathSetOf(before), breathSetOf(next), why.breath ?? (why.from === 'test' ? 'test' : 'settings'), now);
     return { before, q, settled: settled.settled };
   });

@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Profile } from '../engine/types';
 import { clock } from '../engine/workout';
-import { COOL, COOL_S, easyWatts, EASY_SHARE, EFFORT_SHARE, effortWatts, RAMP_FRESH_DAYS, WARM, WARM_S, type StcSetup } from '../player/stcTest';
+import { COOL, COOL_S, EFFORT_LEAST_S, EFFORT_MOST_S, SECOND_LEAST_S, easyWatts, EASY_SHARE, EFFORT_SHARE, effortWatts, RAMP_FRESH_DAYS, WARM, WARM_S, type StcSetup } from '../player/stcTest';
 import { REST_S } from '../engine/stc';
 import { powerZone, ridePowerZones } from '../engine/zones';
 import { ZONE_VAR } from './Profile';
@@ -16,6 +16,9 @@ import { fmtDate } from './derived';
 import type { StcGate } from './stcService';
 
 export const UNTIL = 'until you can’t';
+const five = (s: number) => Math.round(s / 300) * 5;
+/** The whole test's length in minutes: its fixed parts, with the shortest and the longest efforts it can be worked out from. */
+export const STC_MINUTES = `${five(WARM_S + EFFORT_LEAST_S + REST_S + SECOND_LEAST_S + COOL_S)} to ${five(WARM_S + 2 * EFFORT_MOST_S + REST_S + COOL_S)}`;
 const day = (d?: string) => (d ? fmtDate(d, { month: 'long', day: 'numeric' }) : '');
 
 /** Whether practice with a simulated trainer is on, on this device. */

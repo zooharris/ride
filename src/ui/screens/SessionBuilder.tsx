@@ -1,3 +1,4 @@
+import { oneLoadName } from '../activityNumbers';
 import { EASY_WALK, WALK_PRESETS, bandBpm, bandZoneWords, hasNoFloor, walkBand } from '../../engine/foot';
 import { footLthr } from '../../engine/zones';
 import { useRef, useState } from 'preact/hooks';
@@ -109,7 +110,7 @@ export function SessionBuilder({ data, kind, id, copyId }: { data: AppData; kind
 
   return (
     <div>
-      <PageHead help="library" back={{ label: 'Library', onClick: cancel }} title={existing ? `Edit ${KIND_LABEL[kind].toLowerCase()} session` : `New ${KIND_LABEL[kind].toLowerCase()} session`} eyebrow={<span title="About what this session costs you; it counts toward fitness and fatigue the way a ride’s load does. Walks are estimated from the heart-rate target and pack, strength from the planned effort, mobility from its length.">{minutes} min · ≈ {tss} load</span>} />
+      <PageHead help="library" back={{ label: 'Library', onClick: cancel }} title={existing ? `Edit ${KIND_LABEL[kind].toLowerCase()} session` : `New ${KIND_LABEL[kind].toLowerCase()} session`} eyebrow={<span title="About what this session costs you; it counts toward fitness and fatigue the way a ride’s load does. Walks are estimated from the heart-rate target and pack, strength from the planned effort, mobility from its length.">{minutes} min · {oneLoadName()} about {tss}</span>} />
       <div class="form">
         <div class="field" style="grid-column:1/-1"><label>Name</label><input value={name} placeholder={kind === 'strength' ? 'Tuesday legs' : kind === 'walk' ? 'Lunchtime walk' : 'Evening stretch'} onInput={(e) => setName((e.target as HTMLInputElement).value)} /></div>
         <div class="field" style="grid-column:1/-1"><label>What it is for (optional)</label><input value={purpose} onInput={(e) => setPurpose((e.target as HTMLInputElement).value)} /></div>

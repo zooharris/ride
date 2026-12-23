@@ -1,4 +1,4 @@
-import { rideLoad } from '../../engine/metrics';
+import { metricNames, midSentence, rideLoad } from '../../engine/metrics';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { addDays } from '../../engine/load';
 import { dailyLoad, rollingDays, weekStarts, weekStreak, weeklyZones } from '../../engine/progress';
@@ -452,7 +452,7 @@ function YearPage({ L }: { L: LabData }) {
             const f = dayFill(x, lv, by);
             return <g key={x.date}>
               <rect class={`lc-yd${x.date >= L.from && x.date <= L.to ? ' in' : ''}`} x={padL + c * cell + 1} y={padT + r * cell + 1} width={cell - 2} height={cell - 2} rx={Math.min(3.5, cell / 4)} fill={f.fill} opacity={f.opacity} stroke={x.date === (at ?? '') ? 'var(--ink)' : f.stroke} stroke-width={x.date === (at ?? '') ? 1.6 : 1}
-                onPointerEnter={() => setAt(x.date)} onClick={() => { if (x.names.length) go(`calendar?d=${x.date}`); }}><title>{`${short(x.date)}: ${x.names.length ? `${KIND_NAME[x.kind ?? 'other']}, ${Math.round(x.tss)} load` : 'nothing recorded'}`}</title></rect>
+                onPointerEnter={() => setAt(x.date)} onClick={() => { if (x.names.length) go(`calendar?d=${x.date}`); }}><title>{`${short(x.date)}: ${x.names.length ? `${KIND_NAME[x.kind ?? 'other']}, ${metricNames().load} ${Math.round(x.tss)}` : 'nothing recorded'}`}</title></rect>
             </g>;
           })}
           <text class="sc-title" x={padL} y={barsT - 8}>Hours each week, by kind</text>
@@ -525,7 +525,7 @@ function RecoveryPage({ L }: { L: LabData }) {
       </> : null}
       context={<>Recovery · your mornings over {periodWords(L)}, against your own normal</>}
       legend={<Legend items={[{ name: 'Each morning', color: C.cyan, kind: 'dot' }, { name: 'Outside your normal, the wrong way', color: C.watch, kind: 'dot' }, { name: '7-day average', color: C.cyan }, { name: 'Your normal range (the 28 mornings before)', color: C.cyan, kind: 'block' }, { name: 'Load', color: C.gold, kind: 'block' }]} />}
-      how={<>One lane for each overnight reading you have, with your training underneath. A point is a morning; the line is the average of the seven days to it; the shaded band is your own normal range, worked out from the 28 mornings before each day. A larger orange point is a morning outside that range in the direction that usually means strain. The gold bars at the foot are each day’s load, so cause sits under effect. Run a finger across to read a morning in every lane at once.{have.some((n) => L.measures.sourceChanges(n.id).length) ? ' A thin dotted upright line in a lane marks the day its source changed, as on Today (Settings, Connections, Sources).' : ''}</>}
+      how={<>One lane for each overnight reading you have, with your training underneath. A point is a morning; the line is the average of the seven days to it; the shaded band is your own normal range, worked out from the 28 mornings before each day. A larger orange point is a morning outside that range in the direction that usually means strain. The gold bars at the foot are each day’s {midSentence(metricNames().load)}, so cause sits under effect. Run a finger across to read a morning in every lane at once.{have.some((n) => L.measures.sourceChanges(n.id).length) ? ' A thin dotted upright line in a lane marks the day its source changed, as on Today (Settings, Connections, Sources).' : ''}</>}
       plain={<>Points inside the shaded band are ordinary mornings for you. Heart-rate variability under the range, or resting heart rate over it, for two or three mornings running is the usual sign of fatigue, illness or poor sleep. The range needs seven mornings before it is drawn.</>}
       table={{ name: `Recovery ${L.from} to ${L.to}`, head: ['Date', ...have.map((n) => `${M.def(n.id)!.name}${M.def(n.id)!.unit ? ` (${M.def(n.id)!.unit})` : ''}`)], rows: snaps.map((k) => { const d = addDays(L.from, k); return [d, ...have.map((n) => { const v = M.values(n.id).get(d); return v == null ? '' : v.toFixed(M.def(n.id)!.digits); })]; }).reverse() }}
       question={{ id: 'ready', ask: 'Am I ready to train hard today?' }}
@@ -557,8 +557,8 @@ function RecoveryPage({ L }: { L: LabData }) {
         return <Scope key={n.id} title={`${def.name} · ${n.lower ? 'lower is usually better' : 'higher is usually better'}${lastP ? ` · ${fmtValue(def, lastP[1])}` : ''}`} label={`${def.name}, each morning, with your normal range${sourceSaid(L, n.id)}`} height={180} x0={0} x1={dayN(L.from, L.to)} xTicks={ticks} series={series} yUnit={def.unit}
           ribbons={[{ pts: band.map(([d, b]) => [x(d), b[0], b[1]] as [number, number, number]), color: col, opacity: 0.13 }]} yMin={n.id === 'sleep' ? 0 : undefined} rules={[...(n.id === 'sleep' ? [{ y: 7, label: '7 hours', color: C.grey }] : []), ...sourceRules(L, n.id, x)]} snap={snaps} at={at} onAt={setAt} />;
       })}
-      <Scope title="Load each day · cause under effect" label="Load each day" height={120} x0={0} x1={dayN(L.from, L.to)} xTicks={ticks} yUnit="load" yMin={0}
-        series={[{ name: 'Load', kind: 'bars', pts: [...stress].filter(([d]) => d >= L.from && d <= L.to).map(([d, v]) => [x(d), Math.round(v.tss)] as [number, number]), color: C.gold, barW: 0.72, opacity: 0.85 }]} snap={snaps} at={at} onAt={setAt} />
+      <Scope title={`${metricNames().load} each day · cause under effect`} label={`${metricNames().load} each day`} height={120} x0={0} x1={dayN(L.from, L.to)} xTicks={ticks} yUnit="load" yMin={0}
+        series={[{ name: metricNames().load, kind: 'bars', pts: [...stress].filter(([d]) => d >= L.from && d <= L.to).map(([d, v]) => [x(d), Math.round(v.tss)] as [number, number]), color: C.gold, barW: 0.72, opacity: 0.85 }]} snap={snaps} at={at} onAt={setAt} />
     </ChartShell>
   );
 }

@@ -1,4 +1,4 @@
-import { loadsOf } from '../engine/metrics';
+import { loadsOf, metricNames, midSentence } from '../engine/metrics';
 import type { HrNumbers } from '../engine/mornings';
 import type { Fitness, PlannedWorkout, Ride, Wellness, Workout } from '../engine/types';
 import { addDays } from '../engine/load';
@@ -42,7 +42,7 @@ export const OVERLAYS: Array<{ key: OverlayKey; label: string; color: string; ba
   { key: 'fitness', label: 'Fitness', color: 'var(--info)' },
   { key: 'fatigue', label: 'Fatigue', color: 'var(--fat)' },
   { key: 'form', label: 'Form', color: 'var(--ink-3)' },
-  { key: 'load', label: 'Daily load', color: 'var(--ride)', bars: true },
+  { key: 'load', get label() { return `Daily ${midSentence(metricNames().load)}`; }, color: 'var(--ride)', bars: true },
   { key: 'readiness', label: 'Readiness', color: 'var(--accent)' },
   { key: 'hrv', label: 'HRV', color: 'var(--aqua)' },
   { key: 'sleep', label: 'Sleep', color: 'var(--info)', dotted: true },
@@ -127,7 +127,7 @@ export function FitnessChart({ series, projection = [], range = '3m', events = [
         const w = findWorkout(data.mine, p.workoutId);
         if (w) plannedOn.set(p.date, (plannedOn.get(p.date) ?? 0) + plannedTss(w));
       }
-      lines.push({ name: 'daily load', color: 'var(--ride)', kind: 'bars', projectedFrom: n, unit: 'load', explain: 'Training load done each day; beyond today, what the calendar plans',
+      lines.push({ name: `daily ${midSentence(metricNames().load)}`, color: 'var(--ride)', kind: 'bars', projectedFrom: n, explain: `${metricNames().load} done each day; beyond today, what the calendar plans`,
         values: dates.map((d, i) => { const v = i < n ? done.get(d)?.tss : plannedOn.get(d); return v ? Math.round(v) : null; }) });
     }
     // Wellness: each morning faint, the 7-day average bold, on one scale of its own; stops at today.

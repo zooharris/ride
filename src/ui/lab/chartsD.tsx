@@ -1,4 +1,4 @@
-import { rideLoad } from '../../engine/metrics';
+import { metricNames, midSentence, rideLoad } from '../../engine/metrics';
 import { hasPowerHistory } from '../../engine/hrRecords';
 import { inRange } from '../../engine/measures';
 import { readings } from '../../engine/lab';
@@ -42,9 +42,9 @@ export const overlayChart: LabChart = {
 };
 
 export const weekLoadChart: LabChart = {
-  id: 'weekload', name: 'Weekly load against the plan', about: 'Each week’s training load, with what the plan asked for.', question: 'plan', words: 'tss week planned done',
+  id: 'weekload', name: 'Weekly load against the plan', get about() { return `Each week’s ${midSentence(metricNames().load)}, with what the plan asked for.`; }, question: 'plan', words: 'tss week planned done',
   ready: any,
-  tile: (L) => { const w = weekly(L, (r) => rideLoad(r) ?? 0); return { mini: <Mini label="Your training load, week by week" bars={{ vals: w, color: C.gold }} />, figure: w.length ? `${Math.round(w[w.length - 1])} load` : undefined, label: w.length ? 'this week so far' : 'no training in this period' }; },
+  tile: (L) => { const w = weekly(L, (r) => rideLoad(r) ?? 0); return { mini: <Mini label={`Your ${midSentence(metricNames().load)}, week by week`} bars={{ vals: w, color: C.gold }} />, figure: w.length ? `${Math.round(w[w.length - 1])}` : undefined, label: w.length ? `${metricNames().load}, this week so far` : 'no training in this period' }; },
   ownPeriod: true,
   Page: card(['load']),
 };

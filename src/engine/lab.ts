@@ -25,7 +25,7 @@ export const LAB_FAMILIES: Array<{ id: LabFamily; name: string; about: string }>
   { id: 'durability', name: 'Durability measures', about: 'Each measure of how your power holds late in a ride, on its own.' },
   { id: 'volume', name: 'Volume and consistency', about: 'How much you do, and how regularly.' },
   { id: 'body', name: 'Body and recovery', about: 'Your mornings: sleep, heart, weight and readiness.' },
-  { id: 'estimates', name: 'Fitness estimates', about: 'Single figures that sum up your fitness.' },
+  { id: 'estimates', name: 'Fitness measures', about: 'Single figures that sum up your fitness.' },
   { id: 'pedalling', name: 'Pedaling and speed', about: 'Cadence, coasting and speed on your rides.' },
 ];
 
@@ -96,10 +96,10 @@ export function labDefs(i: Pick<LabInput, 'distUnit' | 'weightUnit'>): Extra[] {
   return [
     // Load and form
     x('ramp', 'load', NEEDS.any, 'Fitness gained in a week', 'fitness gained in a week', 'How far fitness has moved in the seven days to each day. Above zero it is rising.', '', 'day', 'line', 1, 'Training'),
-    x('loadRatio', 'load', NEEDS.any, 'This week against your month', 'the week against the month', 'Average daily load over seven days divided by the average over twenty-eight. 1.00 means a week like your month; readiness uses the same figure.', '', 'day', 'line', 2, 'Training'),
+    x('loadRatio', 'load', NEEDS.any, 'This week against your month', 'the week against the month', `Average daily ${midSentence(n.load)} over seven days divided by the average over twenty-eight. 1.00 means a week like your month; readiness uses the same figure.`, '', 'day', 'line', 2, 'Training'),
     x('intensity', 'load', NEEDS.power, `${n.intensity}, each ride`, midSentence(n.intensity), `${n.power} as a share of your FTP on the day. 1.00 is an hour at threshold.`, '', 'day', 'dots', 2, 'Training'),
-    x('hrLoad', 'load', NEEDS.hr, 'Load scored from heart rate, each week', 'load scored from heart rate', 'The part of each week’s training load that was scored from heart rate because the activity had no power.', 'load', 'week', 'bars', 0, 'Training', { family: 'load' }),
-    x('plannedLoad', 'load', NEEDS.plan, 'Planned load, each week', 'planned load', 'The training load your plan asked for each week.', 'load', 'week', 'bars', 0, 'Training', { family: 'load' }),
+    x('hrLoad', 'load', NEEDS.hr, 'Load scored from heart rate, each week', 'load scored from heart rate', `The part of each week’s ${midSentence(n.load)} that was scored from heart rate because the activity had no power.`, 'load', 'week', 'bars', 0, 'Training', { family: 'load' }),
+    x('plannedLoad', 'load', NEEDS.plan, `Planned ${midSentence(n.load)}, each week`, `planned ${midSentence(n.load)}`, `The ${midSentence(n.load)} your plan asked for each week.`, 'load', 'week', 'bars', 0, 'Training', { family: 'load' }),
     // Power
     x('eftp', 'power', NEEDS.power, 'FTP shown by your rides', 'FTP shown by your rides', 'The FTP a hard ride points to, on the days a ride was hard enough to give one.', 'W', 'day', 'dots', 0, 'Riding'),
     x('np', 'power', NEEDS.power, `${n.power}, each ride`, midSentence(n.power), 'The steady power each ride was worth, its harder stretches counted for more than its easy ones.', 'W', 'day', 'dots', 0, 'Riding'),
@@ -141,7 +141,7 @@ export function labDefs(i: Pick<LabInput, 'distUnit' | 'weightUnit'>): Extra[] {
     x('hrvSdnn', 'body', NEEDS.device, 'Heart-rate variability, SDNN', 'HRV (SDNN)', 'Overnight HRV worked out as SDNN, when your device sends it beside the usual figure.', 'ms', 'day', 'dots', 0, 'Body'),
     x('weight7', 'body', NEEDS.scale, 'Weight, 7-day average', '7-day average weight', 'The average of the weighings in the seven days to each weighing: steadier than one morning.', i.weightUnit, 'day', 'line', 1, 'Body', { family: 'weight' }),
     x('felt', 'body', NEEDS.felt, 'How hard it felt', 'how hard it felt', 'The effort you rated for each activity, 1 to 10.', '', 'day', 'dots', 0, 'Body'),
-    // Fitness estimates
+    // Fitness measures
     x('vo2test', 'estimates', NEEDS.test, 'VO2max, from your tests', 'VO2max from tests', 'Antogo’s VO2max estimate from each Ramp Test: worked out from the power you reached and your weight.', 'ml/kg/min', 'day', 'dots', 1, 'Riding'),
     x('ftpTest', 'estimates', NEEDS.test, 'FTP, from your tests', 'FTP from tests', 'The FTP each fitness test pointed to.', 'W', 'day', 'dots', 0, 'Riding'),
     x('steadyPower', 'estimates', NEEDS.powerHr, 'Power at a steady heart rate', 'power at a steady heart rate', 'Power while your heart sat at 70–80% of threshold heart rate, week by week over twelve weeks: the median of weeks with two or more such rides. Rising means a growing aerobic base.', 'W', 'week', 'line', 0, 'Riding'),

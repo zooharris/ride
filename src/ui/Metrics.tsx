@@ -78,7 +78,7 @@ export function UpdateSheets() {
         <h2 style="margin:0 0 10px">Your numbers have changed</h2>
         <p>Antogo now measures your rides with Effective Power, which follows your body’s response to effort more closely than the figures it used before. Effective Intensity and Effective Load are worked out from it.</p>
         <p>On an uneven ride, the new figures are usually lower than the ones you are used to. You are no less fit. The figure called Fitness will read lower, because your rides are now measured differently.</p>
-        <p>The conventional figures, Weighted power, Intensity and Training load, are still on every activity. If you prefer them to lead, choose them in Settings, under Metrics.</p>
+        <p>The conventional figures, Weighted power, Intensity and Training load, are still on every activity. If you prefer them to lead, choose them in Settings, under Metrics. With them leading, planned rides with hard efforts read higher than before, because Antogo now works out a planned ride second by second.</p>
         <p>Antogo is working out the new figures for your past rides. You can use the app as usual while it does.</p>
         <div class="row wrap" style="margin-top:16px;justify-content:flex-end;gap:8px"><a class="btn quiet" href={LEARN_METRICS} onClick={close}>Learn more</a><button class="btn primary" onClick={close}>Continue</button></div>
       </div>
@@ -98,7 +98,7 @@ export function WorkingOut() {
       <div class="panel ride-notice" role="status">
         <div style="min-width:0;flex:1 1 260px">
           <b>Working out Effective figures for your past rides: {words}</b>
-          <div class="muted small">You can use Antogo as usual while this finishes.</div>
+          <div class="muted small">You can use Antogo as usual while this finishes. Until then, your past rides show their earlier figures.</div>
           <div class="ws-track" style="margin:10px 0 0" role="img" aria-label={`${words} rides`}><div class="ws-fill" style={`width:${(past.done / past.total) * 100}%`} /></div>
         </div>
       </div>

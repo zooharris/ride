@@ -11,6 +11,11 @@ export interface Profile {
   changed?: Record<string, string>;
   /** Thresholds the rider removed on purpose, and when (see profileMerge): without a mark here, one that is missing is never taken as removed. */
   removed?: Record<string, string>;
+  /**
+   * When a number was really set, where its time in `changed` had to be made later for devices on older versions to take it
+   * (see profileMerge, setTime). `stamp` is the time it explains; `atMost`: not known, only that it was no later than `at`.
+   */
+  setAt?: Record<string, { at: string; stamp: string; atMost?: true }>;
   name: string;
   ftp: number;          // watts
   /** The day the FTP last changed (YYYY-MM-DD), stamped by the database whenever it does. */

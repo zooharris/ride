@@ -11,6 +11,7 @@ import { getThresholdCtx, stcForRide, thresholdsOf } from '../engine/thresholdCt
 import { stcSig } from '../engine/stc';
 import { applyCorrections, applyTotals, correctionsPending, correctRecording, fixSig, partTotals, validTrim } from '../engine/corrections';
 import { durationFor } from './intervals';
+import { riddenIn } from '../engine/movingTime';
 import { buildThumb, THUMB_VERSION, type Thumb } from '../data/thumbs';
 
 /**
@@ -47,11 +48,11 @@ export function cameWith(r: Ride): OwnNumbers {
 }
 
 /** An activity's whole recording from its kept file, any format, and the FTP the device had set, when the file says. */
-export async function recordingAndFtp(id: string): Promise<{ streams?: StreamSet; ftp?: number }> {
+export async function recordingAndFtp(id: string): Promise<{ streams?: StreamSet; ftp?: number; moving?: { from?: number; to: number } }> {
   const f = await db.files.get(id);
   if (f?.status !== 'kept' || !f.bytes) return {};
   const parsed = await readActivityFile(id, f.bytes);
-  return parsed && parsed !== NOT_ACTIVITY ? { streams: parsed.streams ? { ...parsed.streams, id } : undefined, ftp: parsed.ftp } : {};
+  return parsed && parsed !== NOT_ACTIVITY ? { streams: parsed.streams ? { ...parsed.streams, id } : undefined, ftp: parsed.ftp, ...(parsed.movingBefore && parsed.movingS ? { moving: { from: parsed.movingBefore.s, to: parsed.movingS } } : {}) } : {};
 }
 /** The whole recording, as the device made it. */
 export async function wholeRecordingOf(id: string): Promise<StreamSet | undefined> { return (await recordingAndFtp(id)).streams; }
@@ -107,7 +108,7 @@ export async function workOut(r: Ride, p: Profile, given?: { streams?: StreamSet
   let totals: OwnRecord['totals'];
   if (stands && before) totals = before.totals;
   else if (trimmed) {
-    const ridden = perSecond(s.time, s.time.map((t) => (insideStop(t, s.pauses) ? null : 1)), s.pauses).reduce<number>((n, x) => n + (x != null ? 1 : 0), 0);
+    const ridden = !s.pauses ? riddenIn(s.time) : perSecond(s.time, s.time.map((t) => (insideStop(t, s.pauses) ? null : 1)), s.pauses).reduce<number>((n, x) => n + (x != null ? 1 : 0), 0);
     const part = partTotals(s, ridden);
     totals = { ...part, seconds: durationFor(r.sport, part.movingSeconds, part.elapsedSeconds) || part.elapsedSeconds, ...(nums.elevationM != null ? { elevationM: nums.elevationM } : {}), ...(nums.elevationLossM != null ? { elevationLossM: nums.elevationLossM } : {}), ...(nums.calories != null ? { calories: nums.calories } : {}) };
   }
@@ -300,11 +301,29 @@ function standsAsIs(r: Ride, p: Profile, edit: ActivityEdit | undefined, known: 
   const t = thresholdsOf(r, p);
   return !(r.sport === 'ride' && r.normalizedPower && t.ftp && r.ftpAtRide !== t.ftp.value) && !(r.averageHr && t.lthr && r.lthrAtRide !== t.lthr.value);
 }
-/** Its load stays too, unless power gives it: a load by heart rate would otherwise move to the zones of today. */
-function keepLoad(next: Ride, was: Ride): void {
+/**
+ * An activity brought in from a file that does not record its timer, before stops were left out of its moving time (23 Dec
+ * 2026): its moving time, the duration that follows it and its average speed are put right, here or, under a trim, on
+ * the whole recording's totals set aside. Only where they are still what that file was read as then: a figure from
+ * anywhere else (a data service, a device's own) is never touched. The start-to-finish time and the recording stay.
+ */
+export function restate(r: Ride, moving: { from?: number; to: number } | undefined): boolean {
+  if (!moving || r.source !== 'file') return false;
+  const on = r.setAside?.whole ?? r;
+  if (on.movingSeconds !== moving.from || on.seconds !== durationFor(r.sport, moving.from, on.elapsedSeconds)) return false;
+  const next = { movingSeconds: moving.to, seconds: durationFor(r.sport, moving.to, on.elapsedSeconds), ...(on.distanceM && on.averageSpeedMs != null ? { averageSpeedMs: on.distanceM / moving.to } : {}) };
+  if (r.setAside?.whole) r.setAside = { ...r.setAside, whole: { ...r.setAside.whole, ...next } }; else Object.assign(r, next);
+  return true;
+}
+/**
+ * Its load stays too, unless power gives it: a load by heart rate would otherwise move to the zones of today. Where the
+ * duration was put right (restate) it follows that alone: every such load is so much an hour, at the zones it was scored with.
+ */
+function keepLoad(next: Ride, was: Ride, restated: boolean): void {
   if (!was.tssBasis || was.tssBasis === 'power') return;
   const estimated = was.tssBasis === 'estimate' && next.tssBasis === 'estimate';
-  next.tss = was.tss; next.tssBasis = was.tssBasis; next.uncountedTss = was.uncountedTss;
+  const share = restated && was.seconds > 0 ? next.seconds / was.seconds : 1, by = (x: number | undefined) => (x == null || share === 1 ? x : Math.round(x * share));
+  next.tss = by(was.tss); next.tssBasis = was.tssBasis; next.uncountedTss = by(was.uncountedTss);
   if (!estimated) { delete next.effectiveLoad; delete next.uncountedEffective; }
 }
 
@@ -318,7 +337,8 @@ async function workOutOne(r: Ride, p: Profile, kept: boolean, known: OwnRecord |
   const base = applyCorrections({ ...was }, edit);
   const read = kept && r.noRecV !== OWN_VERSION, upToDate = base.ownNumbers && current(known, base, p);
   const stands = read && !upToDate && standsAsIs(was, p, edit, known);
-  const rec = read ? (upToDate ? known : await workOut(base, p, undefined, stands)) : undefined;
+  const got = read && !upToDate ? await recordingAndFtp(r.id) : undefined, restated = restate(base, got?.moving);
+  const rec = read ? (upToDate ? known : await workOut(base, p, got, stands)) : undefined;
   if (rec) next = applyRec(base, rec, edit);
   else {
     // No recording to work from (none kept, or a file that holds only totals): the activity's own figures, corrected and scored.
@@ -330,13 +350,14 @@ async function workOutOne(r: Ride, p: Profile, kept: boolean, known: OwnRecord |
   }
   const moved = next.date !== r.date;
   await score(next, p);
-  if (stands) keepLoad(next, was);
+  if (stands) keepLoad(next, was, restated);
   await db.rides.put(next);
   // What is kept by the activity's day follows it to its new day; what was read from the recording is read again.
   // The correction's day follows the activity: this device's own bookkeeping, never a change that outranks the rider's
   // own edit to the activity made elsewhere (10 Dec 2026, see deviceMade).
   if (moved) { await db.files.update(r.id, { date: next.date }); await deviceMade('activityEdits', [r.id], () => db.activityEdits.update(r.id, { date: next.date })); }
   if (moved || (known?.fix ?? '') !== fixSig(edit) || correctionsPending(r, edit)) await forgetReadings(r.id);
+  else if (restated) await db.reads.delete(r.id);
   // Counted as changed only when something about the activity is different afterwards.
   return JSON.stringify(next) !== JSON.stringify(r);
 }

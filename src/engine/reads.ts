@@ -381,6 +381,8 @@ export function readWords(read: ActivityRead, ctx: WordsContext): string[] {
   const power = own ? read.effectivePower : read.normalizedPower, intensity = own ? read.effectiveIntensity : read.intensityFactor;
   const names = NAMES[own ? 'effective' : 'conventional'];
   const load = family() === 'effective' ? read.effectiveTss ?? read.tss : read.tss;
+  // Its load by name: an activity with one load for both families is simply "load" under Antogo's metrics.
+  const loadName = own ? midSentence(names.load) : family() === 'effective' ? 'load' : midSentence(names.load);
   if (power) bits.push(`${midSentence(names.power)} ${power} W${intensity ? ` (${midSentence(names.intensity)} ${intensity.toFixed(2)} of FTP)` : ''}`);
   if (read.averageHr) bits.push(`average heart rate ${read.averageHr} bpm${read.peakHr ? `, peak ${read.peakHr} bpm` : ''}`);
   const vs = hrVsNormal(read, ctx.reads);
@@ -402,7 +404,7 @@ export function readWords(read: ActivityRead, ctx: WordsContext): string[] {
   }
   if (read.effort) bits.push(`effort ${read.effort}/10`);
   if (!read.has.streams && !read.zoneSource) bits.push('no recording beyond its duration and load');
-  out.push(`${minutesWords(read.seconds)} ${KIND_WORD[read.kind]}${load != null ? `, load ${load}` : ''}${bits.length ? `: ${bits.join('; ')}` : ''}.`);
+  out.push(`${minutesWords(read.seconds)} ${KIND_WORD[read.kind]}${load != null ? `, ${loadName} ${load}` : ''}${bits.length ? `: ${bits.join('; ')}` : ''}.`);
   if (read.planned) {
     const pl = read.planned;
     const parts: string[] = [];

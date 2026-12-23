@@ -1,3 +1,4 @@
+import { midSentence } from '../engine/metrics';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { addDays, today } from '../engine/load';
 import { fmtValue, inRange, MEASURE_GROUPS, MORNING_MEASURES, type MeasureDef, type Measures, type Values } from '../engine/measures';
@@ -317,7 +318,7 @@ function LayOver({ M, view, over, from, to, onChange }: { M: Measures; view: Mea
               })}</div>;
             })}
             <p class="faint small" style="margin:8px 0 0">
-              Up to three at once. Not offered: {view.name.toLowerCase()} itself{view.family ? ', the same load summed another way' : ''}, measures you have no data for{hasBreath ? '' : ', and breathing, which needs rides with a breathing sensor'}. Power curve, records and durability are not a value per day, so they cannot be laid over.
+              Up to three at once. Not offered: {midSentence(view.name)} itself{view.family ? ', the same load summed another way' : ''}, measures you have no data for{hasBreath ? '' : ', and breathing, which needs rides with a breathing sensor'}. Power curve, records and durability are not a value per day, so they cannot be laid over.
             </p>
             <button class="btn sm" style="margin-top:6px" onClick={() => setMore(false)}>Done</button>
           </div>

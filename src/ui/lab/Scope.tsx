@@ -276,7 +276,7 @@ export function ChartShell({ lead, context, tiles, children, readout, legend, ho
   /** A short grey line above the headline: what is being looked at. */
   context?: ComponentChildren;
   /** Headline figures beneath the plot, each with its own colour. */
-  tiles?: Array<{ name: string; value: ComponentChildren; note?: ComponentChildren; color: string }>;
+  tiles?: Array<{ name: string; value: ComponentChildren; note?: ComponentChildren; color: string; /** The last of an uneven number: it takes the whole row where a phone sets them in twos. */ last?: boolean }>;
   how: ComponentChildren; plain: ComponentChildren;
   table?: { name: string; head: string[]; rows: Array<Array<string | number>> };
   question?: { id: string; ask: string };
@@ -295,7 +295,7 @@ export function ChartShell({ lead, context, tiles, children, readout, legend, ho
           {readout && <aside class="lc-read" aria-live="polite">{readout}<hr /><p class="lc-words"><b>In plain words:</b> {words}</p></aside>}
         </div>
         {!readout && <div class="lc-how"><b>In plain words</b><span>{words}</span></div>}
-        {tiles && tiles.length > 0 && <div class="lc-tiles">{tiles.map((t) => <div key={t.name} class="lc-tile" style={`border-top-color:${t.color}`}><span>{t.name}</span><b>{t.value}</b>{t.note && <small>{t.note}</small>}</div>)}</div>}
+        {tiles && tiles.length > 0 && <div class="lc-tiles">{tiles.map((t) => <div key={t.name} class={`lc-tile${t.last && tiles.length % 2 ? ' lc-last' : ''}`} style={`border-top-color:${t.color}`}><span>{t.name}</span><b>{t.value}</b>{t.note && <small>{t.note}</small>}</div>)}</div>}
       </div>
       {extra}
       {table && <Figures {...table} />}

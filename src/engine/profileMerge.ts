@@ -13,7 +13,7 @@ import type { Profile } from './types';
 
 type Stamped = Profile & { id?: 'me'; changed?: Record<string, string> };
 /** Not the rider's numbers: the record's own bookkeeping. */
-const META = new Set(['id', 'updatedAt', 'changed', 'removed']);
+const META = new Set(['id', 'updatedAt', 'changed', 'removed', 'setAt']);
 
 /**
  * The rider's thresholds and zone tables, by what stands or falls together (22 Dec 2026). None of them is ever lost
@@ -83,8 +83,8 @@ export function restoredProfile<T extends Stamped>(here: Stamped | undefined, ba
   const out = { ...backup } as unknown as Loose, kept: string[] = [];
   delete out.removed;
   if (!here) return { profile: out as unknown as T, kept };
-  const h = here as unknown as Loose, changed: Record<string, string> = { ...(backup.changed ?? {}) };
-  const take = (keys: readonly string[]) => { for (const k of keys) if (h[k] !== undefined) { out[k] = h[k]; changed[k] = at(here, k); } else delete out[k]; };
+  const h = here as unknown as Loose, changed: Record<string, string> = { ...(backup.changed ?? {}) }, setAt: Notes = { ...(backup.setAt ?? {}) };
+  const take = (keys: readonly string[]) => { for (const k of keys) if (h[k] !== undefined) { out[k] = h[k]; changed[k] = at(here, k); note(setAt, k, rawSet(here, k), changed[k]); } else delete out[k]; };
   for (const g of THRESHOLD_GROUPS) {
     const main = g.keys[0], values = g.keys.filter((k) => !/Mode$|SetOn$|Learned$/.test(k));
     const unsure = (p: Stamped) => !!p.unsure?.[main as typeof UNSURE[number]];
@@ -96,7 +96,7 @@ export function restoredProfile<T extends Stamped>(here: Stamped | undefined, ba
   }
   if (!has(out.breathSetOn) && has(h.breathSetOn) && (has(out.vt1Ve) || has(out.vt2Ve))) take(['breathSetOn']);
   // A record from before numbers carried times keeps the one time it had for all the rest.
-  if (kept.length) { if (changed[REST] == null) changed[REST] = backup.updatedAt ?? ''; out.changed = changed; }
+  if (kept.length) { if (changed[REST] == null) changed[REST] = backup.updatedAt ?? ''; out.changed = changed; withNotes(out, setAt); }
   return { profile: out as unknown as T, kept };
 }
 /** In `changed`, the time that stands for every number not listed: when the record was last written as a whole. */
@@ -105,6 +105,48 @@ export const REST = '*';
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const keysOf = (...ps: Array<object | undefined>) => [...new Set(ps.flatMap((p) => Object.keys(p ?? {})))].filter((k) => !META.has(k));
 const at = (p: Stamped | undefined, k: string): string => p?.changed?.[k] ?? p?.changed?.[REST] ?? p?.updatedAt ?? '';
+
+/**
+ * When a number was really set (23 Dec 2026). The time in `changed` does two jobs that can part: it says when the number
+ * changed, and it is all a device on an older version goes by. A number that wins over a copy with a later time has to
+ * go out with a later time still, or that device would not take it; and that time, "now", then beat a third device's
+ * number, set after this one but before now. So a number sent out under such a time keeps beside it, in `setAt`, when it
+ * was really set, and every comparison here goes by that. The note names the time it explains: once the number changes
+ * again, on any version of the app, the times no longer match and the note says nothing.
+ *
+ * `atMost`: not known. All that is known is when a record that already held the number was written as a whole.
+ */
+type Notes = NonNullable<Profile['setAt']>;
+interface SetTime { at: string; known: boolean }
+function rawSet(p: Stamped, k: string): SetTime {
+  const stamp = p.changed?.[k], n = p.setAt?.[k];
+  if (stamp == null) return { at: at(p, k), known: false };
+  return n && n.stamp === stamp ? { at: n.at, known: !n.atMost } : { at: stamp, known: true };
+}
+/** The day kept beside FTP and threshold heart rate says when they were set where nothing else does. */
+const DAY_OF: Partial<Record<string, 'ftpSetOn' | 'lthrSetOn'>> = { ftp: 'ftpSetOn', ftpSetOn: 'ftpSetOn', lthr: 'lthrSetOn', lthrSetOn: 'lthrSetOn' };
+/** When a threshold or zone table was set, as well as this copy can tell. A time not known never outranks one that is. */
+export function setTime(p: Stamped, k: string, raw: SetTime = rawSet(p, k)): SetTime {
+  const day = DAY_OF[k] && p[DAY_OF[k]!];
+  return raw.known || !day ? raw : { at: day, known: true };
+}
+/** Below zero: `a` was set before `b`, as far as can be told. */
+const compareSet = (a: SetTime, b: SetTime): number => Number(a.known) - Number(b.known) || (a.at < b.at ? -1 : a.at > b.at ? 1 : 0);
+/** Keep, or drop, the note for a number that carries the time `stamp`: only a time that does not speak for itself has one. */
+function note(notes: Notes, k: string, raw: SetTime, stamp: string): void {
+  if (raw.known && raw.at === stamp) delete notes[k];
+  else notes[k] = { at: raw.at, stamp, ...(raw.known ? {} : { atMost: true as const }) };
+}
+/**
+ * The notes laid on a record, under a time of their own in `changed`: a device on a version that does not know them keeps
+ * them like any number, by the later time, and so hands them on with the numbers they belong to.
+ */
+function withNotes(out: Loose, notes: Notes): void {
+  const changed = out.changed as Record<string, string>;
+  for (const [k, n] of Object.entries(notes)) if (changed[k] !== n.stamp) delete notes[k];
+  const last = Object.values(notes).map((n) => n.stamp).sort().pop();
+  if (last != null) { out.setAt = notes; changed.setAt = last; } else { delete out.setAt; delete changed.setAt; }
+}
 
 /**
  * The times to keep with a profile about to be saved: every number that differs from the stored copy is stamped
@@ -142,48 +184,54 @@ const laterThan = (than: string, now: string): string => { const t = Date.parse(
  * that, so a device on an older build, which goes only by the later stamp, takes it too.
  */
 export function mergeProfile<T extends Stamped>(mine: T, theirs: T, now: string = new Date().toISOString()): { merged: T; changedHere: boolean; localNewer: boolean } {
-  const m = mine as unknown as Record<string, unknown>, t = theirs as unknown as Record<string, unknown>;
-  const out: Record<string, unknown> = {};
-  const changed: Record<string, string> = {};
+  const m = mine as unknown as Loose, t = theirs as unknown as Loose;
+  const out: Loose = {};
+  const changed: Record<string, string> = {}, setAt: Notes = {};
   const removed: Record<string, string> = { ...(mine.removed ?? {}) };
   for (const [k, when] of Object.entries(theirs.removed ?? {})) if (!removed[k] || removed[k] < when) removed[k] = when;
   // Stamped again here: kept here, and sent on, though the numbers are those of one side.
-  let restamped = false, sayWhole = false;
+  const again = new Set<string>();
+  let sayWhole = false;
   const rest = [at(mine, REST + REST), at(theirs, REST + REST)].sort()[0] ?? '';       // the older of the two whole-record times
   for (const k of keysOf(mine, theirs)) {
-    const am = at(mine, k), ath = at(theirs, k);
-    if (KEEP.has(k)) {
-      const here = has(m[k]), there = has(t[k]);
-      if (!here && !there) continue;
-      let win: Stamped | undefined;
-      if (here !== there) {
-        win = here ? mine : theirs;
-        // Removed by the rider, and not set again since: a record written later as a whole is not the rider setting it.
-        const set = win.changed?.[k] ?? win.changed?.[REST];
-        if (removed[k] && !(set && set > removed[k])) { changed[k] = [removed[k], at(win, k)].sort()[1]; continue; }
-      }
-      // A device on a version from before numbers carried times says only when it last wrote its whole record. That is
-      // no word on a number another device knows the rider changed.
-      else if (!same(m[k], t[k]) && !mine.changed !== !theirs.changed) { const s = mine.changed ? mine : theirs; if (s.changed![k]) win = s; }
-      if (win) {
-        const lose = win === mine ? theirs : mine;
-        out[k] = (win as unknown as Loose)[k];
-        let stamp = at(win, k);
-        // Later than the copy without it, so a device on an older version, which goes only by the later time, takes it too.
-        if (at(lose, k) >= stamp) { stamp = laterThan(at(lose, k), now); restamped = true; if (!lose.changed) sayWhole = true; }
-        if (stamp !== rest) changed[k] = stamp;
+    const am = at(mine, k), ath = at(theirs, k), equal = same(m[k], t[k]), keep = KEEP.has(k);
+    let rm = rawSet(mine, k), rt = rawSet(theirs, k);
+    // The same number under the same time, and only one copy still has the note that explains it (the other has been
+    // through a version that dropped it): the note holds for both.
+    if (equal && am === ath && mine.changed?.[k] != null && theirs.changed?.[k] != null) {
+      if (mine.setAt?.[k]?.stamp === am) rt = rm; else if (theirs.setAt?.[k]?.stamp === am) rm = rt;
+    }
+    let takeTheirs: boolean, tie = false;
+    if (keep && has(m[k]) !== has(t[k])) {
+      // A copy that lacks it says nothing about it, whatever its date.
+      takeTheirs = has(t[k]);
+      const win = takeTheirs ? theirs : mine, set = setTime(win, k, takeTheirs ? rt : rm);
+      // Removed by the rider, and not set again since: a record written later as a whole is not the rider setting it.
+      if (removed[k] && !(set.known && set.at > removed[k])) {
+        const held = takeTheirs ? ath : am, gone = [removed[k], takeTheirs ? am : ath].sort()[1];
+        // The removal goes out later than the number it removes, for a device on an older version.
+        if (gone > held) changed[k] = gone; else { changed[k] = laterThan(held, now); again.add(k); }
         continue;
       }
+    } else if (keep && !has(m[k])) continue;
+    else {
+      // The number set last wins, whatever later time either copy had to be sent out under.
+      const c = keep ? compareSet(setTime(mine, k, rm), setTime(theirs, k, rt)) : rm.at < rt.at ? -1 : rm.at > rt.at ? 1 : 0;
+      // Set at the same time on both and still different: one side changed the number without stamping it, a version of the
+      // app from before numbers carried times. Its record was then written later as a whole, so the record written later
+      // is taken; and failing that, a fixed rule both devices reach alike.
+      tie = c === 0 && am === ath;
+      const whole = (theirs.updatedAt ?? '') === (mine.updatedAt ?? '') ? JSON.stringify(t[k] ?? null) > JSON.stringify(m[k] ?? null) : (theirs.updatedAt ?? '') > (mine.updatedAt ?? '');
+      takeTheirs = c < 0 || (c === 0 && (tie && !equal ? whole : ath > am));
     }
-    // The later change wins. With the same time on both and different values, one side changed the number without
-    // stamping it: a version of the app from before numbers carried times. Its record was then written later as a
-    // whole, so the record written later is taken; and failing that, a fixed rule both devices reach alike.
-    const whole = (theirs.updatedAt ?? '') === (mine.updatedAt ?? '') ? JSON.stringify(t[k] ?? null) > JSON.stringify(m[k] ?? null) : (theirs.updatedAt ?? '') > (mine.updatedAt ?? '');
-    const takeTheirs = ath > am || (ath === am && !same(m[k], t[k]) && whole);
-    const v = takeTheirs ? t[k] : m[k];
+    const v = takeTheirs ? t[k] : m[k], raw = takeTheirs ? rt : rm, lose = takeTheirs ? mine : theirs, last = takeTheirs ? am : ath;
     if (v !== undefined) out[k] = v;
-    const stamp = takeTheirs ? ath : am;
-    if (stamp !== rest) changed[k] = stamp;
+    let stamp = takeTheirs ? ath : am;
+    if (equal) stamp = [am, ath].sort()[1];
+    // Later than the other copy, so a device on an older version, which goes only by the later time, takes it too.
+    else if (last > stamp || (last === stamp && !tie)) { stamp = laterThan(last, now); again.add(k); if (!lose.changed) sayWhole = true; }
+    // A number under the record's one time for all the rest is not listed, unless that would lose what is known of it.
+    if (stamp !== rest || (keep && raw.known)) { changed[k] = stamp; if (keep || raw.at !== stamp) note(setAt, k, keep ? raw : { at: raw.at, known: true }, stamp); }
   }
   // The rider's own max heart rate over a learned or unknown one, whichever changed last: with it the learned mark it carries
   // (none, or one it no longer equals), and "not known" taken off the max heart rate, so nothing learns over it again.
@@ -198,8 +246,11 @@ export function mergeProfile<T extends Stamped>(mine: T, theirs: T, now: string 
     // The three go together, under one stamp no earlier than any either side gave them, so a later round cannot part them.
     const keys = ['maxHr', 'maxHrLearned', 'unsure'];
     const latest = (p: Stamped) => keys.map((k) => at(p, k)).sort().pop() ?? '';
-    if (at(win, 'maxHr') <= latest(lose)) { restamped = true; for (const k of keys) changed[k] = laterThan(latest(lose), now); }
-    else { const stamp = [latest(win), latest(lose)].sort().pop()!; for (const k of keys) changed[k] = stamp; }
+    const later = at(win, 'maxHr') <= latest(lose);
+    for (const k of keys) if (later) again.add(k); else again.delete(k);
+    const stamp = later ? laterThan([latest(win), latest(lose)].sort()[1], now) : [latest(win), latest(lose)].sort()[1];
+    // Each keeps when it was really set: a number the rider typed later on a third device still wins over this one.
+    for (const k of keys) { changed[k] = stamp; note(setAt, k, k === 'unsure' ? laterSet(mine, theirs, k) : rawSet(win, 'maxHr'), stamp); }
   }
   // The same for FTP, threshold heart rate and weight (22 Dec 2026): a number known on either device wins over one the
   // other's setup left unknown or estimated, however late that setup was. A new device whose rider answered "I don't know"
@@ -208,14 +259,15 @@ export function mergeProfile<T extends Stamped>(mine: T, theirs: T, now: string 
     const unknown = (p: Stamped) => !!p.unsure?.[k], known = (p: Stamped) => p[k] != null && !p.unsure?.[k];
     const win = known(mine) && unknown(theirs) ? mine : unknown(mine) && known(theirs) ? theirs : undefined;
     if (!win) continue;
-    const lose = win === mine ? theirs : mine, w = win as unknown as Record<string, unknown>, keys = [k, 'unsure', ...(setOn ? [setOn] : [])];
+    const lose = win === mine ? theirs : mine, w = win as unknown as Loose, keys = [k, 'unsure', ...(setOn ? [setOn] : [])];
     out[k] = w[k];
     if (setOn) { if (w[setOn] !== undefined) out[setOn] = w[setOn]; else delete out[setOn]; }
     const u = out.unsure as Profile['unsure'];
     if (u?.[k]) { const { [k]: _known, ...others } = u; if (Object.keys(others).length) out.unsure = others; else delete out.unsure; }
-    const latest = keys.flatMap((x) => [at(win, x), at(lose, x), changed[x] ?? '']).sort().pop() ?? '';
-    restamped = true;
-    for (const x of keys) changed[x] = laterThan(latest, now);
+    const latest = [...keys.flatMap((x) => [at(win, x), at(lose, x)]), again.has('unsure') ? changed.unsure ?? '' : ''].sort().pop() ?? '';
+    const later = keys.some((x) => at(win, x) <= at(lose, x)), stamp = later ? laterThan(latest, now) : latest;
+    for (const x of keys) if (later) again.add(x); else if (x !== 'unsure') again.delete(x);
+    for (const x of keys) { changed[x] = stamp; note(setAt, x, x === 'unsure' ? laterSet(mine, theirs, x) : rawSet(win, x), stamp); }
   }
   changed[REST] = rest;
   const later = [mine.updatedAt ?? '', theirs.updatedAt ?? ''].sort()[1] || undefined;
@@ -223,6 +275,9 @@ export function mergeProfile<T extends Stamped>(mine: T, theirs: T, now: string 
   const updatedAt = sayWhole && later ? laterThan(later, now) : later;
   for (const k of Object.keys(removed)) if (has(out[k])) delete removed[k];
   const merged = { ...out, ...(mine.id ?? theirs.id ? { id: 'me' as const } : {}), ...(updatedAt ? { updatedAt } : {}), ...(Object.keys(removed).length ? { removed } : {}), changed } as unknown as T;
-  const numbers = (p: Stamped) => JSON.stringify([keysOf(p).sort().map((k) => [k, (p as unknown as Record<string, unknown>)[k] ?? null]).filter(([, v]) => v != null), Object.entries(p.removed ?? {}).sort()]);
-  return { merged, changedHere: numbers(merged) !== numbers(mine) || restamped, localNewer: numbers(merged) !== numbers(theirs) || restamped };
+  withNotes(merged as unknown as Loose, setAt);
+  const numbers = (p: Stamped) => JSON.stringify([keysOf(p).sort().map((k) => [k, (p as unknown as Loose)[k] ?? null]).filter(([, v]) => v != null), Object.entries(p.removed ?? {}).sort()]);
+  return { merged, changedHere: numbers(merged) !== numbers(mine) || again.size > 0, localNewer: numbers(merged) !== numbers(theirs) || again.size > 0 };
 }
+/** The later of the two copies' times for a number made from both. */
+const laterSet = (a: Stamped, b: Stamped, k: string): SetTime => { const x = rawSet(a, k), y = rawSet(b, k); return { at: x.at > y.at ? x.at : y.at, known: true }; };

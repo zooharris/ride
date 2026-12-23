@@ -210,9 +210,9 @@ function BuiltFitness({ L }: { L: LabData }) {
   return (
     <section class="in-full" data-picture="built">
       <h2 class="in-full-h">What built your fitness</h2>
-      <p class="in-full-lead">The last thirteen weeks: what you did each week, and the fitness it left you with.{best?.total ? ` Your biggest week was the week of ${short(best.start)}, at a load of ${Math.round(best.total)}.` : ''}</p>
+      <p class="in-full-lead">The last thirteen weeks: what you did each week, and the fitness it left you with.{best?.total ? ` Your biggest week was the week of ${short(best.start)} (${midSentence(metricNames().load)} ${Math.round(best.total)}).` : ''}</p>
       <div class="lc-body"><div class="lc-plot">
-        <Scope label="Each week's training load by kind of session, with your fitness" height={250} x0={0} x1={dayN(from, to)} xTicks={ticks} yUnit="load" y2Unit="fitness" yMin={0} y2Min={0}
+        <Scope label={`Each week's ${midSentence(metricNames().load)} by kind of session, with your fitness`} height={250} x0={0} x1={dayN(from, to)} xTicks={ticks} yUnit="load" y2Unit="fitness" yMin={0} y2Min={0}
           stack={{ xs: weeks.map((w) => x(w.start) + 3), barW: 5, parts: kinds.map((k) => ({ name: k.name, color: k.color, vals: weeks.map((w) => w.byKind[k.k as keyof typeof w.byKind] ?? 0) })) }}
           series={[{ name: 'Fitness', kind: 'line', pts: fit.map((f) => [x(f.date), f.ctl]), color: 'var(--ink)', width: 1.9, axis: 1 }]}
           snap={weeks.map((w) => x(w.start) + 3)} at={at} onAt={setAt} />
@@ -224,7 +224,7 @@ function BuiltFitness({ L }: { L: LabData }) {
         <div class="lc-kv">{kinds.map((k) => <div key={k.k}><span><i class="sc-key" style={`background:${k.color}`} />{k.name}</span><b>{Math.round(wk.byKind[k.k as keyof typeof wk.byKind] ?? 0)}</b></div>)}</div>
         <p>Fitness at the end of that week: {Math.round(fAt(addDays(wk.start, 6) > to ? to : addDays(wk.start, 6)) ?? 0)}.</p>
       </> : <p>Run a finger across the weeks to read any one.</p>}</aside></div>
-      <How>Each bar is a week of training, split by kind of session; taller means more training load. The line is your fitness, on the right-hand scale. Fitness follows the bars, late and smoothed: it is the average of about six weeks of them.</How>
+      <How>Each bar is a week of training, split by kind of session; taller means more {midSentence(metricNames().load)}. The line is your fitness, on the right-hand scale. Fitness follows the bars, late and smoothed: it is the average of about six weeks of them.</How>
         <div class="lc-how"><b>In plain words</b><span>Fitness rises while the bars stay as tall as, or taller than, the weeks before, and falls after short ones. A single tall week barely moves the line; several in a row do.</span></div>
       <a class="in-see" href="#/lab/chart/fitness">See the data: fitness, fatigue and form</a>
     </section>
@@ -244,9 +244,9 @@ function AgainstPlan({ L }: { L: LabData }) {
   return (
     <section class="in-full" data-picture="plan">
       <h2 class="in-full-h">The last thirteen weeks against the plan</h2>
-      <p class="in-full-lead">Over the {asked.length === 1 ? 'one week' : `${asked.length} weeks`} your calendar asked for something, you did {Math.round(doneAll / Math.max(1, askedAll) * 100)}% of the training load it asked for.</p>
+      <p class="in-full-lead">Over the {asked.length === 1 ? 'one week' : `${asked.length} weeks`} your calendar asked for something, you did {Math.round(doneAll / Math.max(1, askedAll) * 100)}% of the {midSentence(metricNames().load)} it asked for.</p>
       <div class="lc-body"><div class="lc-plot">
-        <Scope label="Training load done each week against what the calendar asked for" height={240} x0={0} x1={dayN(from, to)} xTicks={weeks.filter((_, k) => k % 2 === 0).map((w) => [x(w.start) + 3, short(w.start)] as [number, string])} yUnit="load" yMin={0}
+        <Scope label={`${metricNames().load} done each week against what the calendar asked for`} height={240} x0={0} x1={dayN(from, to)} xTicks={weeks.filter((_, k) => k % 2 === 0).map((w) => [x(w.start) + 3, short(w.start)] as [number, string])} yUnit="load" yMin={0}
           series={[{ name: 'Done', kind: 'bars', pts: weeks.map((w) => [x(w.start) + 3, Math.round(w.doneTss)]), color: 'var(--ink-2)', barW: 4.4 },
             { name: 'Asked for', kind: 'step', pts: weeks.flatMap((w) => [[x(w.start), Math.round(w.plannedTss)], [x(w.start) + 6.99, Math.round(w.plannedTss)]] as Array<[number, number]>), color: 'var(--accent)', width: 1.8 }]}
           snap={weeks.map((w) => x(w.start) + 3)} at={at} onAt={setAt} />
@@ -254,10 +254,10 @@ function AgainstPlan({ L }: { L: LabData }) {
       </div>
       <aside class="lc-read" aria-live="polite">{wk ? <>
         <div class="lc-when">Week of {short(wk.start)}</div>
-        <div class="lc-big">{Math.round(wk.doneTss)} <small>load done</small></div>
-        <div class="lc-kv"><div><span>Asked for</span><b title={fullNameTip('load')}>{Math.round(wk.plannedTss)} load</b></div><div><span>Sessions done</span><b>{wk.sessionsDone} of {wk.sessionsPlanned}</b></div></div>
+        <div class="lc-big">{Math.round(wk.doneTss)} <small>{midSentence(metricNames().load)} done</small></div>
+        <div class="lc-kv"><div><span>Asked for</span><b title={fullNameTip('load')}>{Math.round(wk.plannedTss)}</b></div><div><span>Sessions done</span><b>{wk.sessionsDone} of {wk.sessionsPlanned}</b></div></div>
       </> : <p>Run a finger across the weeks to read any one.</p>}</aside></div>
-      <How>Each bar is the training load you did in a week. The stepped line is what your calendar asked for that week. A bar that reaches the line is a week done as planned.</How>
+      <How>Each bar is the {midSentence(metricNames().load)} you did in a week. The stepped line is what your calendar asked for that week. A bar that reaches the line is a week done as planned.</How>
         <div class="lc-how"><b>In plain words</b><span>Bars a little under the line now and then are normal life. Bars well under it for weeks running mean the plan is asking for more than you are doing, and Check the plan will rebuild it from where you are.</span></div>
       <a class="in-see" href="#/lab/chart/zones">See the data: time in zones, against the plan</a>
     </section>

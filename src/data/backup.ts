@@ -288,7 +288,9 @@ export async function restoreBackup(text: string, mode: RestoreMode = 'device'):
       }
       // The profile is put back as a deliberate change of every number, now: merged number by number with the
       // rider's other devices (see profileMerge), the backup's numbers are then the latest of each, and win.
-      await db.profile.put({ ...(strip(restored.profile as never) as object), changed: { '*': new Date().toISOString() } } as never);
+      // Each is named: a time for the record as a whole says only when it was written (23 Dec 2026).
+      const { setAt: _s, ...numbers } = strip(restored.profile), now = new Date().toISOString();
+      await db.profile.put({ ...numbers, changed: Object.fromEntries(['*', ...Object.keys(numbers).filter((k) => k !== 'id' && k !== 'changed')].map((k) => [k, now])) } as never);
       await db.settings.bulkPut((data.settings as never[]).map(strip));
       if (keptSecrets.length) await untracked(() => db.settings.bulkPut(keptSecrets));
       if (keptHistories.length) await untracked(() => db.settings.bulkPut(keptHistories));

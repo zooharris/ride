@@ -23,6 +23,7 @@ import { breathBand, cueAt, hrZoneOf, rampView, targetBand, totalSeconds, type T
 import { breathTrend } from '../../player/breathControl';
 import { CUE_WORDS, hrSlot, zoneWords } from '../../player/hrCue';
 import { metricNames } from '../../engine/metrics';
+import { oneLoadName } from '../activityNumbers';
 import { isEffort, observation, observationHr, stepStats, stopsOf, timeInZone, shownTotals, totals, type StepStats, type Totals } from '../../player/summary';
 import { rampResult, resultKeyFor, twentyMinResult, withActions, type TestResult } from '../../player/tests';
 import { stcResult, stcView } from '../../player/stcTest';
@@ -165,7 +166,7 @@ function RidingWide({ ride, profile }: { ride: ActiveRide; profile: Profile }) {
             {zoneTime ? <div><span class="caption">Time in target zone</span><div><b class="num">{mmss(zoneTime.seconds)}</b>{zoneTime.share != null && <small> · {pct(zoneTime.share)} of steps</small>}</div></div>
               : <div><span class="caption">Highest heart rate</span><div><b class="num">{t.maxHr ?? '—'}</b><small> bpm</small></div></div>}
             <div><span class="caption">Average heart rate</span><div><b class="num">{t.avgHr ?? '—'}</b><small> bpm</small></div></div>
-            <div title={fullNameTip('load')}><span class="caption">Load so far</span><div><b class="num">{t.tss}</b>{planned && <small> of {planned.tss}</small>}</div></div>
+            <div title={fullNameTip('load')}><span class="caption">{oneLoadName()} so far</span><div><b class="num">{t.tss}</b>{planned && <small> of {planned.tss}</small>}</div></div>
             {hasPower && <div><span class="caption">Average power</span><div><b class="num">{t.avgPower}</b><small> W</small></div></div>}
             <div><span class="caption">Distance</span><div><b class="num">{distText(t.distanceM, profile).split(' ')[0]}</b><small> {miles(profile) ? 'mi' : 'km'}</small></div></div>
             {veCell}{cadenceCell}
@@ -176,7 +177,7 @@ function RidingWide({ ride, profile }: { ride: ActiveRide; profile: Profile }) {
             <div><span class="caption">Average power</span><div><b class="num">{t.avgPower ?? '—'}</b><small> W</small></div></div>
             <div><span class="caption">{names.power}</span><div><b class="num">{t.np ?? '—'}</b><small> W</small></div></div>
             <div><span class="caption">{names.intensity}</span><div><b class="num">{t.intensity?.toFixed(2) ?? '—'}</b></div></div>
-            <div title={fullNameTip('load')}><span class="caption">Load so far</span><div><b class="num">{t.tss}</b>{planned && <small> of {planned.tss}</small>}</div></div>
+            <div title={fullNameTip('load')}><span class="caption">{names.load}</span><div><b class="num">{t.tss}</b>{planned && <small> of {planned.tss}</small>}</div></div>
             <div><span class="caption">Average heart rate</span><div><b class="num">{t.avgHr ?? '—'}</b><small> bpm</small></div></div>
             <div><span class="caption">Work done</span><div><b class="num">{t.kj ?? '—'}</b><small> kJ</small></div></div>
             {veCell}{cadenceCell}

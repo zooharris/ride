@@ -92,6 +92,7 @@ const PAST: Array<[RegExp, string]> = [
   [/so there is some base still to build/g, 'so there was some base still to build'],
   [/so base work will pay first/g, 'so base work would pay first'],
   [/aerobic durability is unknown/g, 'aerobic durability was unknown'],
+  [/on endurance rides is level/g, 'on endurance rides was level'],
   [/whether aerobic efficiency is improving/g, 'whether aerobic efficiency was improving'],
   [/Power curve not synced yet; limiters are judged/g, 'Power curve not synced yet; limiters were judged'],
   [/strength sessions look like any other morning; a hard ride after a lift costs you little/g, 'strength sessions looked like any other morning; a hard ride after a lift cost you little'],

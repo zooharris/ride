@@ -1,4 +1,4 @@
-import { hasRidePower, rideLoad } from './metrics';
+import { hasRidePower, metricNames, midSentence, rideLoad } from './metrics';
 import type { Ride } from './types';
 
 /**
@@ -58,7 +58,7 @@ export function hrRecords(rides: Ride[], hr20: Record<string, number>, from: str
     row('distance', 'Longest ride, by distance', (r) => r.distanceM),
     row('climb', 'Most climbing in a ride', (r) => r.elevationM),
     weekRow('weekHours', 'Biggest week, by hours', (e) => e.h),
-    weekRow('weekLoad', 'Biggest week, by training load', (e) => e.tss),
+    weekRow('weekLoad', `Biggest week, by ${midSentence(metricNames().load)}`, (e) => e.tss),
     row('hr20', 'Highest 20-minute heart rate', (r) => hr20[r.id]),
   ];
 }

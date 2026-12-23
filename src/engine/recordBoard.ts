@@ -9,7 +9,7 @@
  * - the fastest ride is the average speed of a whole outdoor ride of FAST_RIDE_M or more;
  * - top speed is the fastest speed held for TOP_SPEED_SECONDS, which leaves a GPS jump out.
  */
-import { rideLoad } from './metrics';
+import { metricNames, midSentence, rideLoad } from './metrics';
 import type { Ride } from './types';
 import { CURVE_SECONDS } from './progress';
 import { RECORD_EFFORTS } from './progressMore';
@@ -74,7 +74,7 @@ export function recordLines(rides: Ride[], curves: Curve[], weekStartOf: (d: str
   add({ key: 'wtime', group: 'weeks', label: 'Biggest week', sub: 'by riding time', unit: 'time', points: sums(weekStartOf, bike, (r) => r.seconds) });
   add({ key: 'wdist', group: 'weeks', label: 'Biggest week', sub: 'by distance, outdoors', unit: 'distance', points: sums(weekStartOf, outside, (r) => r.distanceM) });
   add({ key: 'wclimb', group: 'weeks', label: 'Biggest week', sub: 'by climbing, outdoors', unit: 'climb', points: sums(weekStartOf, outside, (r) => r.elevationM) });
-  add({ key: 'wload', group: 'weeks', label: 'Biggest week', sub: 'by training load', unit: 'load', points: sums(weekStartOf, bike, (r) => rideLoad(r)) });
+  add({ key: 'wload', group: 'weeks', label: 'Biggest week', sub: `by ${midSentence(metricNames().load)}`, unit: 'load', points: sums(weekStartOf, bike, (r) => rideLoad(r)) });
   add({ key: 'mtime', group: 'weeks', label: 'Biggest month', sub: 'by riding time', unit: 'time', points: sums(month, bike, (r) => r.seconds) });
   add({ key: 'mdist', group: 'weeks', label: 'Biggest month', sub: 'by distance, outdoors', unit: 'distance', points: sums(month, outside, (r) => r.distanceM) });
   // The longest run of days in a row with a ride: each run a point on its last day.

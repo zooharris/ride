@@ -38,7 +38,8 @@ import { buildPowerCurves, curveContext } from '../powerCurves';
 import { getActivePlan, type ActivePlan } from '../planService';
 import type { Ride, SessionKind } from '../../engine/types';
 import { ZONE_VAR } from '../Profile';
-import { ZONE_KEY } from '../glossary';
+import { ZONE_KEY, fullNameTip } from '../glossary';
+import { RAMP_FRESH_DAYS } from '../../player/stcTest';
 import { LIBRARY } from '../../library/workouts';
 import { EXERCISES } from '../../library/strength';
 import { resultFromStreams, stcResultKey, testResultKey, type TestResult } from '../../player/tests';
@@ -366,7 +367,7 @@ function PCard({ id, title, explain, readout, aside, children, coach, foot, big 
         <h2>{title}</h2>
         {explain && <button ref={btn} class="lnk pc-how" aria-expanded={open} aria-controls={`${id}-explain`} onClick={() => info.set(open ? null : id)}>How to read this {open ? '‹' : '›'}</button>}
         {aside && <div class="pc-aside">{aside}</div>}
-        {canBig && <button class="pc-big" aria-label={`Open ${title.toLowerCase()} large`} title="Open large" onClick={() => bigApi.open({ id: big!, card: id })}><BigIcon /></button>}
+        {canBig && <button class="pc-big" aria-label={`Open ${midSentence(title)} large`} title="Open large" onClick={() => bigApi.open({ id: big!, card: id })}><BigIcon /></button>}
       </div>
       {open && explain && <div class="pc-pop small" id={`${id}-explain`} role="note" ref={pop}>{explain}</div>}
       <div class="panel pc-body">
@@ -735,7 +736,7 @@ function breathingWords(data: AppData, curves: PowerCurve[], tests: TestEntry[],
 
 // ---------- the cards ----------
 
-const FITNESS_EXPLAIN = 'Fitness is the 42-day weighted average of daily training load, fatigue the 7-day average, form the difference. Form mirrors fatigue because fitness moves slowly: a hard week pushes it down, a rest week lets it climb. Turn on anything below to lay it over the same days.';
+const fitnessExplain = () => `Fitness is the 42-day weighted average of daily ${midSentence(metricNames().load)}, fatigue the 7-day average, form the difference. Form mirrors fatigue because fitness moves slowly: a hard week pushes it down, a rest week lets it climb. Turn on anything below to lay it over the same days.`;
 
 function FitnessCard({ data, series, projection, events, range, on, available, overlayData, pickOn, from, to, coach }: {
   data: AppData; series: Fitness[]; projection: Fitness[]; events: Array<{ date: string; label: string }>; range: RangeKey; on: OverlayKey[]; available: Record<OverlayKey, boolean>;
@@ -755,7 +756,7 @@ function FitnessCard({ data, series, projection, events, range, on, available, o
       case 'fitness': return f ? `${Math.round(f.ctl)}` : null;
       case 'fatigue': return f ? `${Math.round(f.atl)}` : null;
       case 'form': return f ? sg(f.tsb) : null;
-      case 'load': return load != null ? `${Math.round(load)} load` : '0';
+      case 'load': return load != null ? `${Math.round(load)}` : '0';
       case 'hrv': return w?.hrv ? `${Math.round(w.hrv)} ms` : '–';
       case 'sleep': return w?.sleepSeconds ? hm(w.sleepSeconds / 3600) : '–';
       case 'restinghr': return w?.restingHr ? `${Math.round(w.restingHr)} bpm` : '–';
@@ -766,7 +767,7 @@ function FitnessCard({ data, series, projection, events, range, on, available, o
   const label = (k: OverlayKey) => OVERLAYS.find((o) => o.key === k)!;
   return (
     <PCard id="fitness" title="Fitness, fatigue and form" coach={coach} big="fitness"
-      explain={<><p style="margin:0 0 8px">{FITNESS_EXPLAIN}</p><p style="margin:0">{CHART_CAPTION}</p></>}
+      explain={<><p style="margin:0 0 8px">{fitnessExplain()}</p><p style="margin:0">{CHART_CAPTION}</p></>}
       readout={<>
         <b>{day && day !== to ? fmtDate(d, { weekday: 'short', month: 'short', day: 'numeric' }) : 'Today'}</b>
         {shown.map((k) => { const v = val(k); return v == null ? null : <span key={k} class="pr-item"><span class="sw-dot" style={`background:${label(k).color}`} />{label(k).label} <b>{v}</b></span>; })}
@@ -811,7 +812,7 @@ function KeyRowEl({ r, spark, since }: { r: KeyRow; spark: (vs: Array<number | n
   const m = KEY_MEASURE[r.key];
   const opens = !!m && b.has(m) && !b.inBig;
   return (
-          <button class="kn-r" onClick={() => (opens ? b.open({ id: m, card: 'key' }) : document.getElementById(`${r.card}-card`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }))} aria-label={`${r.label}: ${r.now} now, ${r.was} on ${since}, change ${r.change}. ${opens ? 'Open it large.' : 'Go to its card.'}`}>
+          <button class="kn-r" title={r.key === 'load' ? fullNameTip('load') : undefined} onClick={() => (opens ? b.open({ id: m, card: 'key' }) : document.getElementById(`${r.card}-card`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }))} aria-label={`${r.label}: ${r.now} now, ${r.was} on ${since}, change ${r.change}. ${opens ? 'Open it large.' : 'Go to its card.'}`}>
             <span class="kn-m">{r.label}</span><span class="kn-n">{r.now}</span><span class="kn-w">{r.was}</span><span class={`kn-c${r.good === true ? ' good' : ''}`}>{r.change}</span>
             <span class="kn-t"><svg width="56" height="16" viewBox="0 0 56 16" aria-hidden="true"><polyline points={spark(r.trend)} fill="none" stroke={r.good === true ? 'var(--good)' : 'var(--info)'} stroke-width="1.6" stroke-linejoin="round" /></svg></span>
           </button>
@@ -826,8 +827,8 @@ function WeeklyLoadCard({ data, from, to, readout, coach }: { data: AppData; fro
   const [vsPlan, setVsPlan] = useState(true);
   coach.setExtra('load', hasPlan && vsPlan ? 'the planned load outlined behind each week' : 'load done only');
   return (
-    <PCard id="load" title="Weekly training load" coach={coach} readout={readout} big="weekLoad"
-      explain={`Load done each week, by kind of session${hasPlan ? '; the dashed outline is what the calendar had planned for that week' : ''}. Done vs planned counts each planned session done at its recorded load, and a missed one as nothing. The ramp is how much the weekly load has changed, on average, from week to week over the last six whole weeks. Tap a week to open it on the Calendar.`}
+    <PCard id="load" title={`Weekly ${midSentence(metricNames().load)}`} coach={coach} readout={readout} big="weekLoad"
+      explain={`${metricNames().load} done each week, by kind of session${hasPlan ? '; the dashed outline is what the calendar had planned for that week' : ''}. Done vs planned counts each planned session done at its recorded load, and a missed one as nothing. The ramp is how much the weekly figure has changed, on average, from week to week over the last six whole weeks. Tap a week to open it on the Calendar.`}
       aside={hasPlan ? <button class={`chip sm${vsPlan ? ' on' : ''}`} aria-pressed={vsPlan} onClick={() => setVsPlan(!vsPlan)}>vs planned</button> : undefined}>
       <Fill initial={180}>{(h) => <BarChart
         categories={weeks.map((w) => w.start)}
@@ -835,7 +836,7 @@ function WeeklyLoadCard({ data, from, to, readout, coach }: { data: AppData; fro
         outline={hasPlan && vsPlan ? planned : undefined}
         outlineName="planned"
         xTick={(d, i) => (i === 0 || i === weeks.length - 1 || i % Math.ceil(weeks.length / 6) === 0) ? short(d) : null}
-        yTitle="load a week"
+        yTitle={`${midSentence(metricNames().load)} a week`}
         height={h}
         readout={(i) => { const w = weeks[i]; const parts = KINDS.filter((k) => w.byKind[k.k] > 0).map((k) => `${k.name.toLowerCase()} ${Math.round(w.byKind[k.k])}`); return `Week of ${short(w.start)} · done ${Math.round(w.total)}${parts.length ? ` (${parts.join(', ')})` : ''}${hasPlan ? ` · planned ${planned[i]}` : ''}`; }}
         onPick={(i) => go(`calendar?v=list&w=${weeks[i].start}`)} pickLabel={() => 'open the week'}
@@ -995,14 +996,14 @@ function AerobicCard({ data, rides, readout, coach, wide }: { data: AppData; rid
         const each = wide ? Math.max(90, h - 50) : Math.max(64, Math.round((h - 44) / 2));
         return (<div class={wide ? 'pmulti two' : undefined}><div>
           <div class="small" style="margin-bottom:2px"><b>Watts per heartbeat</b> <span class="faint">(higher is better)</span></div>
-          <LineChart series={[{ name: 'ride', color: 'var(--info)', values: pts.map((p) => p.ef ?? null), dots: true }, { name: '5-ride average', color: 'var(--info)', values: rollingMean(pts.map((p) => p.ef), 5), width: 2 }]}
+          {!pts.some((p) => p.ef != null) ? <div class="empty small">None of the steady rides in this range has a watts per heartbeat figure to draw.</div> : <LineChart series={[{ name: 'ride', color: 'var(--info)', values: pts.map((p) => p.ef ?? null), dots: true }, { name: '5-ride average', color: 'var(--info)', values: rollingMean(pts.map((p) => p.ef), 5), width: 2 }]}
             xLabels={labels} xTick={tick} yTitle="watts per beat" height={each} yMin={Math.min(...pts.map((p) => p.ef ?? 99)) * 0.95}
-            readout={(i) => `${short(pts[i].date)} · ${pts[i].name} · watts per heartbeat ${pts[i].ef?.toFixed(2) ?? '–'}`} onPick={(i) => { const id = idOf(i); if (id) go(`rides/${id}`); }} pickLabel={(i) => (idOf(i) ? 'open the ride' : null)} />
+            readout={(i) => `${short(pts[i].date)} · ${pts[i].name} · watts per heartbeat ${pts[i].ef?.toFixed(2) ?? '–'}`} onPick={(i) => { const id = idOf(i); if (id) go(`rides/${id}`); }} pickLabel={(i) => (idOf(i) ? 'open the ride' : null)} />}
           </div><div>
           <div class="small" style={wide ? 'margin-bottom:2px' : 'margin:6px 0 2px'}><b>Heart-rate drift</b> <span class="faint">(% rise for the same power in the second half; under 5% is a solid base)</span></div>
-          <LineChart series={[{ name: 'ride', color: 'var(--z5)', values: pts.map((p) => p.drift ?? null), dots: true }, { name: '5-ride average', color: 'var(--z5)', values: rollingMean(pts.map((p) => p.drift), 5), width: 2 }]}
+          {!pts.some((p) => p.drift != null) ? <div class="empty small">None of the steady rides in this range has a heart-rate drift reading to draw.</div> : <LineChart series={[{ name: 'ride', color: 'var(--z5)', values: pts.map((p) => p.drift ?? null), dots: true }, { name: '5-ride average', color: 'var(--z5)', values: rollingMean(pts.map((p) => p.drift), 5), width: 2 }]}
             xLabels={labels} xTick={tick} yTitle="drift %" height={each} refLines={[{ value: 5, label: '5%', color: 'var(--ink-3)' }]}
-            readout={(i) => `${short(pts[i].date)} · ${pts[i].name} · drift ${pts[i].drift?.toFixed(1) ?? '–'}%`} onPick={(i) => { const id = idOf(i); if (id) go(`rides/${id}`); }} pickLabel={(i) => (idOf(i) ? 'open the ride' : null)} />
+            readout={(i) => `${short(pts[i].date)} · ${pts[i].name} · drift ${pts[i].drift?.toFixed(1) ?? '–'}%`} onPick={(i) => { const id = idOf(i); if (id) go(`rides/${id}`); }} pickLabel={(i) => (idOf(i) ? 'open the ride' : null)} />}
         </div></div>);
       }}</Fill>
     </PCard>
@@ -1070,7 +1071,7 @@ function ConsistencyCard({ rides, from, to, readout, coach }: { rides: Ride[]; f
   const big = weeks.reduce((m, w) => (w.total > (m?.total ?? -1) ? w : m), weeks[0]);
   return (
     <PCard id="consistency" title="Consistency" coach={coach} readout={readout}
-      explain={`Every day of the last ${cols >= 52 ? 'year' : `${cols} weeks`}, darker for more training load. Gaps are rest days, or days nothing was recorded. Weeks in a row counts weeks with any training up to this one; it is not broken by rest days, so resting never costs you the streak. The boxes count the range shown. Tap a day to open its week on the Calendar.`}>
+      explain={`Every day of the last ${cols >= 52 ? 'year' : `${cols} weeks`}, darker for more ${midSentence(metricNames().load)}. Gaps are rest days, or days nothing was recorded. Weeks in a row counts weeks with any training up to this one; it is not broken by rest days, so resting never costs you the streak. The boxes count the range shown. Tap a day to open its week on the Calendar.`}>
       <div class="stat-boxes">
         <div class="sbox"><div class="l">Weeks in a row</div><div class="v">{streak}</div></div>
         <div class="sbox"><div class="l">Days trained</div><div class="v">{trained} <span class="faint" style="font-weight:500">of {daysIn}</span></div></div>
@@ -1079,7 +1080,7 @@ function ConsistencyCard({ rides, from, to, readout, coach }: { rides: Ride[]; f
       </div>
       <Rest>
           <div ref={box} style="position:relative;margin:auto 0" onMouseLeave={() => setHover(null)}>
-            <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style="display:block;cursor:pointer" role="img" aria-label="Training load by day over the last year">
+            <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style="display:block;cursor:pointer" role="img" aria-label={`${metricNames().load} by day over the last year`}>
               {months.map((m) => <text key={m.i} x={m.x} y={10} font-size="9" fill="var(--ink-3)" text-anchor={m.anchor}>{m.text}</text>)}
               {[1, 3, 5].map((r) => <text key={r} x={0} y={16 + r * (C + G) + 9} font-size="9" fill="var(--ink-3)">{dowLabel(r)}</text>)}
               {Array.from({ length: cols * 7 }, (_, k) => {
@@ -1097,7 +1098,7 @@ function ConsistencyCard({ rides, from, to, readout, coach }: { rides: Ride[]; f
             </svg>
             {hover && (
               <div class="panel small" style={`position:absolute;top:${Math.max(0, hover.y - 44)}px;left:${Math.max(0, Math.min(hover.x, W - 240))}px;padding:6px 10px;pointer-events:none;white-space:nowrap;z-index:2`}>
-                <b>{fmtDate(hover.date, { weekday: 'short', month: 'short', day: 'numeric' })}</b> · {hl ? `${Math.round(hl.tss)} load · ${hl.names.join(', ')}` : hover.date > t ? 'ahead' : 'rest'}
+                <b>{fmtDate(hover.date, { weekday: 'short', month: 'short', day: 'numeric' })}</b> · {hl ? `${metricNames().load} ${Math.round(hl.tss)} · ${hl.names.join(', ')}` : hover.date > t ? 'ahead' : 'rest'}
               </div>
             )}
           </div>
@@ -1294,7 +1295,7 @@ function ChartCoach({ on, range, from, to, series, data, coachState }: { on: Ove
     } catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }
   }
-  const names = OVERLAYS.filter((o) => on.includes(o.key)).map((o) => o.label.toLowerCase()).join(', ');
+  const names = OVERLAYS.filter((o) => on.includes(o.key)).map((o) => midSentence(o.label)).join(', ');
   return (
     <div class="card-ask">
       <div class="row" style="gap:8px">
@@ -1471,7 +1472,7 @@ function TestsCard({ data, tests, from, to, plan, series, readout, coach }: { da
           onPick={(i) => { const x = onDay.get(dates[i]); if (x?.rideId) go(`rides/${x.rideId}`); }} pickLabel={(i) => (onDay.get(dates[i])?.rideId ? 'open the test' : null)} />}</Fill>
       )}
       {goalExtra?.chart && <Fill initial={120} min={80}>{(h) => goalExtra.chart!(h)}</Fill>}
-      {!tests.length ? <p class="faint small" style="margin:6px 0 0">{hasPowerHistory(data.rides) ? 'No tests yet: ride the Ramp Test from the Library to see your FTP and VO2max estimates here.' : <>No tests yet. Without a power meter, the <a href="#/workout/lib-lthr-30?from=library">threshold heart-rate test</a> (thirty minutes, ridden anywhere) sets the heart rate your zones are built on.</>}</p> : (
+      {!tests.length ? <p class="faint small" style="margin:6px 0 0">{hasPowerHistory(data.rides) ? `No tests yet. The Ramp Test in the Library gives you an FTP and a VO2max figure. The STC test, taken within ${RAMP_FRESH_DAYS} days after a ramp test, then gives you a verified FTP, your STC and your recovery.` : <>No tests yet. Without a power meter, the <a href="#/workout/lib-lthr-30?from=library">threshold heart-rate test</a> (thirty minutes, ridden anywhere) sets the heart rate your zones are built on.</>}</p> : (
         <ul class="tests-list">{tests.map((x) => {
           const when = fmtDate(x.date, x.date.slice(0, 4) === to.slice(0, 4) ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' });
           const chose = x.result?.ftpAction === 'updated' ? 'you updated your FTP' : x.result?.ftpAction === 'kept' ? 'you kept your FTP' : '';

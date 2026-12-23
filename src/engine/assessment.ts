@@ -109,9 +109,9 @@ export function assess(inp: AssessmentInput): Assessment {
   const ef = (list: Ride[]) => list.length ? list.reduce((s, r) => s + (rideWattsPerBeat(r) ?? 0), 0) / list.length : 0;
   const efA = ef(endRides.filter((r) => r.date < mid));
   const efB = ef(endRides.filter((r) => r.date >= mid));
-  const efTrend = efA && efB ? Math.round(((efB - efA) / efA) * 100) : 0;
+  const efTrend = efA && efB ? Math.round(((efB - efA) / efA) * 100) || 0 : 0;
   const efficiencyTrend = ev(efTrend, Math.min(endRides.filter((r) => r.date < mid).length, endRides.filter((r) => r.date >= mid).length), 3, efA && efB
-    ? `Watts per heartbeat on endurance rides ${efTrend >= 0 ? 'up' : 'down'} ${Math.abs(efTrend)}% over the last month.`
+    ? `Watts per heartbeat on endurance rides ${efTrend === 0 ? 'is level' : `${efTrend > 0 ? 'up' : 'down'} ${Math.abs(efTrend)}%`} over the last month.`
     : 'Not enough endurance rides yet to see whether aerobic efficiency is improving.');
 
   // Power profile from the power curve, as multiples of FTP.

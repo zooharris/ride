@@ -36,8 +36,10 @@ import { FIXED } from './metrics';
  * with its rules for stops, gaps and coasting.
  * 5 (22 Dec 2026, Stage 1): both families, so every kept file is read once more: Effective Power, Effective Intensity and
  * the carbohydrate estimate that follows it, beside the conventional figures.
+ * 6 (23 Dec 2026): moving time leaves the stops out for a file that does not record its timer (engine/movingTime), and an
+ * activity brought in from such a file before is put right, once, with the load worked out from it (sync/ownService, restate).
  */
-export const OWN_VERSION = 5;
+export const OWN_VERSION = 6;
 /** From this version on, an activity's time in zones and its load by heart rate stand when it is only read once more (keepWorked). */
 export const STANDS_FROM = 4;
 

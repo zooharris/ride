@@ -1,5 +1,5 @@
 import { fullNameTip } from './glossary';
-import { metricNames } from '../engine/metrics';
+import { metricNames, midSentence } from '../engine/metrics';
 import { SOURCE_MARK } from '../engine/sourceMarks';
 import { useEffect, useState } from 'preact/hooks';
 import { useWidth } from './useWidth';
@@ -62,12 +62,12 @@ export function WeekStrip({ week }: { week: WeekSummary }) {
         })}
       </div>
       <div class="ws-load">
-        <div class="ws-track" role="img" aria-label={`${week.doneTss} of ${week.plannedTss} planned training load done`}>
+        <div class="ws-track" role="img" aria-label={`${week.doneTss} of ${week.plannedTss} planned ${midSentence(metricNames().load)} done`}>
           <div class="ws-fill" style={`width:${pct}%`} />
         </div>
         {week.sessionsPlanned > 0
-          ? <p class="small muted"><b class="num" style="color:var(--ink)">{week.doneTss}</b> of {week.plannedTss} <span title={fullNameTip('load')}>load</span> · {week.sessionsDone} of {week.sessionsPlanned} planned sessions done · {hoursLabel(week.doneMinutes)} of {hoursLabel(week.plannedMinutes)}</p>
-          : <p class="small muted">This week: <b class="num" style="color:var(--ink)">{week.doneTss}</b> <span title={fullNameTip('load')}>load</span> in {hoursLabel(week.doneMinutes)}. Nothing planned yet.</p>}
+          ? <p class="small muted"><b class="num" style="color:var(--ink)">{week.doneTss}</b> of {week.plannedTss} <span title={fullNameTip('load')}>{midSentence(metricNames().load)}</span> · {week.sessionsDone} of {week.sessionsPlanned} planned sessions done · {hoursLabel(week.doneMinutes)} of {hoursLabel(week.plannedMinutes)}</p>
+          : <p class="small muted">This week: <b class="num" style="color:var(--ink)">{week.doneTss}</b> <span title={fullNameTip('load')}>{midSentence(metricNames().load)}</span> in {hoursLabel(week.doneMinutes)}. Nothing planned yet.</p>}
       </div>
     </section>
   );
@@ -209,7 +209,7 @@ export function PlanTimeline({ weeks, goalDate, event, bars = false, height }: {
         onMouseMove={(e) => { const r = (e.currentTarget as SVGSVGElement).getBoundingClientRect(); const px = ((e.clientX - r.left) / r.width) * W; const i = Math.floor((px - padL) / cw); setHover(i >= 0 && i < n ? i : null); }}
         onMouseLeave={() => setHover(null)}>
         {bars && [0, step, 2 * step, 3 * step].filter((v) => v <= top).map((v) => <g key={v}><line x1={padL} x2={W - padR} y1={y(v)} y2={y(v)} stroke="var(--grid)" stroke-dasharray="2 4" /><text x={padL - 5} y={y(v) + 3} font-size="10" text-anchor="end" fill="var(--ink-3)">{v}</text></g>)}
-        {bars && <text transform={`translate(9 ${(H - padB) / 2 + padT}) rotate(-90)`} fill="var(--ink-3)" font-size="10" text-anchor="middle"><title>{fullNameTip('load')}</title>planned load a week</text>}
+        {bars && <text transform={`translate(9 ${(H - padB) / 2 + padT}) rotate(-90)`} fill="var(--ink-3)" font-size="10" text-anchor="middle"><title>{fullNameTip('load')}</title>planned {midSentence(metricNames().load)} a week</text>}
         {weeks.map((w, i) => {
           const x = padL + i * cw + gap / 2, cwid = cw - gap;
           if (bars) { const yy = y(w.tss); return <rect key={w.start} x={x} y={yy} width={cwid} height={Math.max(1, H - padB - yy)} rx="2" fill={colours[i]} fill-opacity={i < todayIdx ? 0.45 : h === i ? 1 : 0.85} />; }

@@ -1,3 +1,5 @@
+import { oneLoadName } from '../activityNumbers';
+import { midSentence } from '../../engine/metrics';
 import { fullFigures } from '../../engine/metrics';
 import { RideTrains } from '../RideTrains';
 import { SendToComputer } from '../SendToComputer';
@@ -193,7 +195,7 @@ function SessionScreen({ w, backHref, planned, recording, history, units, milesO
   return (
     <div>
       <BackLink fallback={backHref} style="margin-left:-10px;margin-bottom:8px" />
-      <div class="row" style="gap:10px;margin-bottom:6px"><KindDot kind={w.kind} big /><span class="faint small">{KIND_LABEL[w.kind]} · about {minutes} min{planned ? <> · on the calendar {planned.date === today() ? 'today' : fmtDate(planned.date, { weekday: 'long', month: 'short', day: 'numeric' })}</> : null}{w.estimatedTss ? <span title="About what this session costs you; it counts toward fitness and fatigue the way a ride’s load does."> · ≈ {w.estimatedTss} load</span> : null}</span></div>
+      <div class="row" style="gap:10px;margin-bottom:6px"><KindDot kind={w.kind} big /><span class="faint small">{KIND_LABEL[w.kind]} · about {minutes} min{planned ? <> · on the calendar {planned.date === today() ? 'today' : fmtDate(planned.date, { weekday: 'long', month: 'short', day: 'numeric' })}</> : null}{w.estimatedTss ? <span title="About what this session costs you; it counts toward fitness and fatigue the way a ride’s load does."> · {midSentence(oneLoadName())} about {w.estimatedTss}</span> : null}</span></div>
       <div class="row" style="gap:8px;align-items:center"><h1>{w.name}</h1><Star w={w} /></div>
       {planned && <p class="faint small" style="margin-top:4px">Planned for {fmtDate(planned.date)}{planned.note ? ` · ${planned.note}` : ''}.{changeButtons}{onDownload && planned.status !== 'completed' && <button class="btn sm" style="margin-left:6px" onClick={onDownload}>Download</button>}{onRemove && <button class="btn danger sm" style="margin-left:6px" onClick={onRemove}>Remove from the calendar</button>}</p>}
       {planned?.reason && <p style="margin:8px 0 0;font-size:15px"><b>Why it’s on your plan:</b> {planned.reason}</p>}
@@ -211,7 +213,7 @@ function SessionScreen({ w, backHref, planned, recording, history, units, milesO
             <div class="stat"><div class="v">{w.walk.minutes}<span class="faint small" style="font-weight:400"> min</span></div><div class="l">Duration</div></div>
             <div class="stat"><div class="v">{capFirst(walkZoneWords(w.walk, hr))}</div><div class="l">heart-rate band on your foot table{noFloor ? ' · no minimum' : ''}</div></div>
             {bpm && <div class="stat"><div class="v">{noFloor ? 'up to ' : `${bpm.low}–`}{bpm.high}</div><div class="l">beats per minute (foot threshold {footLthr(hr ?? { lthr })})</div></div>}
-            {w.estimatedTss ? <div class="stat"><div class="v">≈ {w.estimatedTss}</div><div class="l">load, from the heart-rate band{w.walk.packKg ? ' and pack' : ''}</div></div> : null}
+            {w.estimatedTss ? <div class="stat"><div class="v">≈ {w.estimatedTss}</div><div class="l">{midSentence(oneLoadName())}, from the heart-rate band{w.walk.packKg ? ' and pack' : ''}</div></div> : null}
             {w.walk.packKg && <div class="stat"><div class="v">{packWords(w.walk.packKg).split(' ')[0]}<span class="faint small" style="font-weight:400"> {packWords(w.walk.packKg).split(' ')[1]}</span></div><div class="l">Pack weight</div></div>}
           </div>
           <p class="muted small" style="margin-top:10px">{noFloor ? 'No minimum: walk at whatever pace feels steady; the only rule is to slow down if the heart rate climbs past the ceiling. On the flat it drifts up slowly over the walk and may stay in zone 1 the whole way, and that is the walk done right.' : <>{b.zoneLow >= 2.5 ? 'Purposeful: arms swinging, breathing noticeably but still able to talk in short sentences.' : 'Talk-in-full-sentences effort.'} Walks go by heart rate rather than power. Speed and grade are what get the heart rate up, far more than a heavier pack: walk faster or find a hill (or raise the treadmill's grade) until it settles in the band, and back off if it drifts higher.</>}</p>

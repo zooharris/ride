@@ -2,6 +2,7 @@ import type { StreamSet } from '../data/db';
 import { readFitActivity, type FitSummary } from '../player/fitRecording';
 import { maybeGunzip } from '../player/fitRead';
 import { unzipFirst } from '../sync/garminPersonal';
+import { movingFromLaps, stoppedIn } from '../engine/movingTime';
 
 /**
  * Stage 1 (22 Nov 2026): an activity file of any maker read into one shape: its recording and what it says about
@@ -17,6 +18,11 @@ export interface ParsedActivity {
   type: string;
   elapsedS: number;
   movingS?: number;
+  /**
+   * Present where moving time is read another way since 23 Dec 2026 (stops in a file that does not record its timer): what
+   * was read before, nothing for a file that gave none. An activity brought in earlier is put right by it (ownService).
+   */
+  movingBefore?: { s?: number };
   distanceM?: number;
   ascentM?: number;
   descentM?: number;
@@ -83,10 +89,12 @@ export function fitParsed(streams: StreamSet | undefined, s: FitSummary): Parsed
   const span = streams?.time.length ? streams.time[streams.time.length - 1] : 0;
   const elapsedS = Math.round(s.elapsedS ?? span);
   if (!elapsedS) return undefined;
+  // No timer figure in the file: its stops are those it records, or else its gaps.
+  const stopped = s.timerS != null || !streams ? 0 : streams.pauses ? Math.round(streams.pauses.reduce((n, [a, b]) => n + Math.max(0, b - a), 0)) : stoppedIn(streams.time).stopped;
   const offset = s.localOffset != null && Math.abs(s.localOffset) <= 14 * 3600 ? s.localOffset : deviceOffset(s.startUnix);
   return {
     streams, startUnix: s.startUnix, startLocal: localIso(s.startUnix, offset), type: fitType(s.sport, s.subSport),
-    elapsedS, movingS: s.timerS != null ? Math.round(s.timerS) : undefined,
+    elapsedS, movingS: s.timerS != null ? Math.round(s.timerS) : stopped ? Math.max(1, elapsedS - stopped) : undefined, ...(stopped ? { movingBefore: {} } : {}),
     distanceM: s.distanceM ?? lastOf(streams?.distance), ascentM: s.ascentM, descentM: s.descentM, calories: s.calories,
     device: s.product || (s.manufacturer != null ? MAKERS[s.manufacturer] : undefined),
     ...(s.thresholdPower && s.thresholdPower >= 50 && s.thresholdPower <= 600 ? { ftp: s.thresholdPower } : {}), ...(s.effective ? { effective: s.effective } : {}), format: 'fit',
@@ -129,11 +137,15 @@ export function fromTcx(text: string): ParsedActivity | undefined {
   if (start == null || !isFinite(start)) return undefined;
   const sum = (k: string) => laps.reduce((a, l) => a + (numTag(l[2].replace(/<Track>[\s\S]*<\/Track>/i, ''), k) ?? 0), 0);
   const streams = pointsToStreams(pts);
-  const moving = sum('TotalTimeSeconds');
-  const span = streams ? streams.time[streams.time.length - 1] : moving;
+  const total = sum('TotalTimeSeconds');
+  const span = streams ? streams.time[streams.time.length - 1] : total;
+  // From the start to the last point or the last lap's end, whichever is later, by the file's own clock.
+  const end = Math.max(...laps.map((l) => Date.parse(l[1]) / 1000 + (numTag(l[2].replace(/<Track>[\s\S]*<\/Track>/i, ''), 'TotalTimeSeconds') ?? 0)).filter(isFinite), pts.length ? pts[pts.length - 1].t : start);
+  const before = total ? Math.round(total) : undefined;
+  const moving = streams ? Math.round(movingFromLaps(total, end - Math.min(start, pts[0]?.t ?? start), streams.time)) : before;
   return {
     streams, startUnix: start, startLocal: localIso(start, deviceOffset(start)), type,
-    elapsedS: Math.round(Math.max(span, moving)), movingS: moving ? Math.round(moving) : undefined,
+    elapsedS: Math.round(Math.max(span, total)), movingS: moving || undefined, ...(moving !== before ? { movingBefore: before ? { s: before } : {} } : {}),
     distanceM: sum('DistanceMeters') || lastOf(streams?.distance), calories: sum('Calories') || undefined,
     device: tag(/<Creator[\s\S]*?<\/Creator>/i.exec(text)?.[0] ?? '', 'Name'), format: 'tcx',
   };
@@ -162,9 +174,10 @@ export function fromGpx(text: string): ParsedActivity | undefined {
   const kind = (tag(text, 'type') ?? '').toLowerCase();
   const type = /cycl|bik|ride|^1$/.test(kind) ? 'Ride' : /run|^9$/.test(kind) ? 'Run' : /walk|hik|^10$/.test(kind) ? 'Walk' : streams.watts ? 'Ride' : 'Other';
   const start = pts[0].t;
+  const elapsedS = streams.time[streams.time.length - 1], { stopped } = stoppedIn(streams.time);
   return {
     streams, startUnix: start, startLocal: localIso(start, deviceOffset(start)), type,
-    elapsedS: streams.time[streams.time.length - 1], distanceM: lastOf(streams.distance),
+    elapsedS, ...(stopped ? { movingS: Math.max(1, elapsedS - stopped), movingBefore: {} } : {}), distanceM: lastOf(streams.distance),
     device: /<gpx[^>]*creator="([^"]+)"/i.exec(text)?.[1], format: 'gpx',
   };
 }

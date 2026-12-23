@@ -38,7 +38,7 @@ function Row({ name, title, info, lesson, value, tag, range, from, none, onGo, c
   return (
     <div class="th-row th-stc" role="row">
       <span class="th-name" role="cell">{onGo ? <button class="th-go" onClick={onGo}>{name}</button> : name} <Info label={title} open={open} onToggle={() => setOpen(!open)} /></span>
-      <span class={`th-val th-end${value ? ' num' : ' none th-ask'}`} role="cell">{value ? <>{value}{tag}{range && <span class="th-range">{range}</span>}</> : none}</span>
+      <span class={`th-val th-end${value ? ' num' : ` none th-ask${onGo ? '' : ' th-ask-line'}`}`} role="cell">{value ? <>{value}{tag}{range && <span class="th-range">{range}</span>}</> : none}</span>
       <span class="th-from" role="cell">{from ?? ''}</span>
       {children && <span class="th-more">{children}</span>}
       {open && <div class="th-pop"><Explain title={`What is ${title}?`}>{info} <a href={`#/help/${lesson}`}>Learn more</a></Explain></div>}

@@ -71,7 +71,7 @@ export function PrintView({ data, planId, params }: { data: AppData; planId?: st
     </div>
   );
   const Footer = ({ page }: { page: number }) => (
-    <div class="p-ft"><span>Zone 2 = conversational effort. Load is {metricNames().load}: what a session costs you: an hour at FTP is 100. Sessions done, missed or changed in the app show that way the next time you print.</span><span>{APP_NAME} · printed {fmt(today(), { month: 'short', day: 'numeric', year: 'numeric' })} · page {page} of {pages.length}</span></div>
+    <div class="p-ft"><span>Zone 2 is a conversational effort. {metricNames().load}, shown as “load”, is what a session costs you. One hour at your FTP scores 100. Sessions done, missed or changed in the app show that way the next time you print.</span><span>{APP_NAME} · printed {fmt(today(), { month: 'short', day: 'numeric', year: 'numeric' })} · page {page} of {pages.length}</span></div>
   );
 
   return (

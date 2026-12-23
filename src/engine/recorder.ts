@@ -20,6 +20,7 @@ interface Timed { v: number; t: number }
 export interface Totals {
   start: number; secs: number; movSecs: number; dist: number;
   pwSum: number; pwN: number; pwMax: number; np4: number; npN: number; kj: number;
+  /** The average's beats and seconds leave stopped time out (23 Dec 2026), as power's do; the maximum is over every second recorded. */
   hrSum: number; hrN: number; hrMax: number;
   cadSum: number; cadN: number; cadMax: number;
   spdMax: number; asc: number; desc: number;
@@ -284,8 +285,11 @@ export class Recorder {
     for (const a of [this.ride, this.lap]) {
       a.secs++;
       a.asc += up; a.desc += down;
-      if (hr != null) { a.hrSum += hr; a.hrN++; if (hr > a.hrMax) a.hrMax = hr; }
+      // The highest heart rate often comes just after stopping, so it is read over every second recorded. The average is
+      // not: like power, it leaves out the seconds the timer was stopped, and only those (Antogo's rule, 23 Dec 2026).
+      if (hr != null && hr > a.hrMax) a.hrMax = hr;
       if (!this.moving) continue;
+      if (hr != null) { a.hrSum += hr; a.hrN++; }
       a.movSecs++;
       a.dist += step;
       if (spd != null && spd > a.spdMax) a.spdMax = spd;
@@ -334,7 +338,7 @@ export class Recorder {
       lapIntensity: intensityOf(lapNp, ftp), lapLoad: loadOf(this.lap.movSecs, lapNp, ftp), lastLapNp: last && normPower(last),
       lapP: avgPower(this.lap), lapNp, lapPMax: this.lap.pwN ? this.lap.pwMax : undefined, lastLapP: last ? avgPower(last) : undefined,
       balance: this.fresh(this.cur.balance, now, FRESH_MS.power),
-      hr, hrAvg: avgHr(this.ride), hrMax: this.ride.hrN ? this.ride.hrMax : undefined, hrPct: hr != null && maxHr > 0 ? (hr / maxHr) * 100 : undefined, hrZone: hrZone(hr, maxHr), lapHr: avgHr(this.lap), lastLapHr: last ? avgHr(last) : undefined,
+      hr, hrAvg: avgHr(this.ride), hrMax: this.ride.hrMax || undefined, hrPct: hr != null && maxHr > 0 ? (hr / maxHr) * 100 : undefined, hrZone: hrZone(hr, maxHr), lapHr: avgHr(this.lap), lastLapHr: last ? avgHr(last) : undefined,
       spd, spdAvg: avgSpeed(this.ride), spdMax: this.ride.spdMax > 0 ? this.ride.spdMax : undefined, lapSpd: avgSpeed(this.lap), lastLapSpd: last ? avgSpeed(last) : undefined,
       cad, cadAvg: avgCad(this.ride), cadMax: this.ride.cadN ? this.ride.cadMax : undefined, lapCad: avgCad(this.lap), lastLapCad: last ? avgCad(last) : undefined,
       dist: this.ride.dist, lapDist: this.lap.dist, movSecs: this.ride.movSecs,
@@ -386,7 +390,7 @@ export function summarise(rec: Recorder): RideSummary {
     secs: n ? rec.samples.t[n - 1] : 0, movSecs: a.movSecs, dist: a.dist, asc: a.asc, desc: a.desc,
     pAvg: avgPower(a), pMax: a.pwN ? a.pwMax : undefined, np, intensity,
     load: loadOf(a.movSecs, np, ftp), ep, eIntensity: intensityOf(ep, ftp), eLoad: loadOf(a.movSecs, ep, ftp), kj: a.pwN ? a.kj : undefined,
-    hrAvg: avgHr(a), hrMax: a.hrN ? a.hrMax : undefined, cadAvg: avgCad(a), spdAvg: avgSpeed(a), spdMax: a.spdMax || undefined, ftp,
+    hrAvg: avgHr(a), hrMax: a.hrMax || undefined, cadAvg: avgCad(a), spdAvg: avgSpeed(a), spdMax: a.spdMax || undefined, ftp,
   };
 }
 

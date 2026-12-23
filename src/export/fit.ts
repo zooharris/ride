@@ -84,7 +84,7 @@ export function encodeFit(ride: RideRecord): Uint8Array {
     const from = when(a.start), to = last ? end : when(a.start + a.secs);
     f.write(lapDef, {
       254: i, 253: at(to), 0: 9, 1: 1, 2: at(from), 7: (to - from) * 1000, 8: a.movSecs * 1000, 9: a.dist * 100,
-      15: avgHr(a), 16: a.hrN ? a.hrMax : undefined, 17: avgCad(a), 19: avgPower(a), 20: a.pwN ? a.pwMax : undefined, 24: last ? 7 : 0, 25: SPORT_CYCLING, 33: normPower(a),
+      15: avgHr(a), 16: a.hrMax || undefined, 17: avgCad(a), 19: avgPower(a), 20: a.pwN ? a.pwMax : undefined, 24: last ? 7 : 0, 25: SPORT_CYCLING, 33: normPower(a),
     }, own ? effectiveValues(effective(effPower(a), a.movSecs, ftp)) : []);
   };
   r.laps.forEach((a, i) => lap(a, i, i === r.laps.length - 1));

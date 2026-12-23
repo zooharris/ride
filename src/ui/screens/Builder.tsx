@@ -1,3 +1,4 @@
+import { fullFigures } from '../../engine/metrics';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { AppData } from '../store';
 import { alreadyText, findWorkout, notify, scheduleWorkout } from '../store';
@@ -121,7 +122,7 @@ export function Builder({ data, id, copyId }: { data: AppData; id?: string; copy
 
   return (
     <div>
-      <PageHead help="library" back={{ label: 'Library', onClick: cancel }} title={existing ? 'Edit workout' : 'New ride workout'} eyebrow={`${clock(stats.seconds)} · ${stats.tss} load · intensity ${stats.intensityFactor.toFixed(2)}`} />
+      <PageHead help="library" back={{ label: 'Library', onClick: cancel }} title={existing ? 'Edit workout' : 'New ride workout'} eyebrow={<span class="figs-line">{`${clock(stats.seconds)} · ${fullFigures(stats)}`.split(' · ').map((x, i, all) => <>{i > 0 && ' '}<span key={i}>{x}{i < all.length - 1 ? ' ·' : ''}</span></>)}</span>} />
 
       <div class="panel" style="padding:14px 16px 12px">
         <div class="row between" style="margin-bottom:8px">

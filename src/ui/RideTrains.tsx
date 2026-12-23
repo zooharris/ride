@@ -1,3 +1,4 @@
+import { fullNameTip } from './glossary';
 import type { Workout } from '../engine/types';
 import { LIBRARY } from '../library/workouts';
 import { amountWords, SKILL_NAME, SYSTEM, trainsOf } from '../library/trains';
@@ -37,7 +38,7 @@ export function RideTrains({ w }: { w: Workout }) {
                   {on ? <span class="fam-l"><b>Level {x.tags!.series!.rung}</b> · this ride</span>
                     : <a class="fam-l" href={`#/workout/${x.id}?from=library`}><b>Level {x.tags!.series!.rung}</b> · {x.name.replace(/, level \d+$/, '')}</a>}
                   <span class="fam-what small">{what}</span>
-                  <span class="fam-n faint small">{clock(s.seconds)} · {s.tss} load</span>
+                  <span class="fam-n faint small" title={fullNameTip('load')}>{clock(s.seconds)} · {s.tss} load</span>
                 </li>
               );
             })}

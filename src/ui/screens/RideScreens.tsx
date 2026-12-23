@@ -1,3 +1,4 @@
+import { fullNameTip } from '../glossary';
 import { HEALTH_SAVE, saveSession } from '../../health';
 import { appHealth } from '../../shell';
 import { thisDevice } from '../../shell';
@@ -164,7 +165,7 @@ function RidingWide({ ride, profile }: { ride: ActiveRide; profile: Profile }) {
             {zoneTime ? <div><span class="caption">Time in target zone</span><div><b class="num">{mmss(zoneTime.seconds)}</b>{zoneTime.share != null && <small> · {pct(zoneTime.share)} of steps</small>}</div></div>
               : <div><span class="caption">Highest heart rate</span><div><b class="num">{t.maxHr ?? '—'}</b><small> bpm</small></div></div>}
             <div><span class="caption">Average heart rate</span><div><b class="num">{t.avgHr ?? '—'}</b><small> bpm</small></div></div>
-            <div><span class="caption">Load so far</span><div><b class="num">{t.tss}</b>{planned && <small> of {planned.tss}</small>}</div></div>
+            <div title={fullNameTip('load')}><span class="caption">Load so far</span><div><b class="num">{t.tss}</b>{planned && <small> of {planned.tss}</small>}</div></div>
             {hasPower && <div><span class="caption">Average power</span><div><b class="num">{t.avgPower}</b><small> W</small></div></div>}
             <div><span class="caption">Distance</span><div><b class="num">{distText(t.distanceM, profile).split(' ')[0]}</b><small> {miles(profile) ? 'mi' : 'km'}</small></div></div>
             {veCell}{cadenceCell}
@@ -175,7 +176,7 @@ function RidingWide({ ride, profile }: { ride: ActiveRide; profile: Profile }) {
             <div><span class="caption">Average power</span><div><b class="num">{t.avgPower ?? '—'}</b><small> W</small></div></div>
             <div><span class="caption">{names.power}</span><div><b class="num">{t.np ?? '—'}</b><small> W</small></div></div>
             <div><span class="caption">{names.intensity}</span><div><b class="num">{t.intensity?.toFixed(2) ?? '—'}</b></div></div>
-            <div><span class="caption">Load so far</span><div><b class="num">{t.tss}</b>{planned && <small> of {planned.tss}</small>}</div></div>
+            <div title={fullNameTip('load')}><span class="caption">Load so far</span><div><b class="num">{t.tss}</b>{planned && <small> of {planned.tss}</small>}</div></div>
             <div><span class="caption">Average heart rate</span><div><b class="num">{t.avgHr ?? '—'}</b><small> bpm</small></div></div>
             <div><span class="caption">Work done</span><div><b class="num">{t.kj ?? '—'}</b><small> kJ</small></div></div>
             {veCell}{cadenceCell}
@@ -423,7 +424,7 @@ function RideBoard({ ride, profile, shape }: { ride: ActiveRide; profile: Profil
   const readings = (byBreath ? [pwR, hrR, cadR, spR] : byHr ? [pwR, brR, cadR, spR] : [hrR, brR, cadR, spR]).filter((c): c is Reading => !!c);
 
   // The ride so far: the totals that suit what the ride is ridden by.
-  const load: Cell = { label: 'Load', value: t.tss, unit: planned ? `of ${planned.tss}` : '' }, m = metricNames();
+  const load: Cell = { label: shape === 'side' && !byBreath && !byHr ? metricNames().load : 'Load', value: t.tss, unit: planned ? `of ${planned.tss}` : '' }, m = metricNames();
   const power3: Cell[] = [{ label: 'Avg power', value: t.avgPower ?? dash, unit: 'W' }, { label: shape !== 'side' ? m.powerShort : m.power, value: t.np ?? dash, unit: 'W' }, { label: shape !== 'side' ? m.intensityShort : m.intensity, value: t.intensity?.toFixed(2) ?? dash, unit: '' }];
   const soFar: Cell[] = byBreath ? [{ label: 'Avg breathing', value: avgVe ?? dash, unit: 'L/min' }, power3[0], { label: 'Work done', value: t.kj ?? dash, unit: 'kJ' }, load]
     : byHr ? [...(zoneTime ? [{ label: 'In zone', value: mmss(zoneTime.seconds), unit: zoneTime.share != null ? pct(zoneTime.share) : '' }] : []), { label: 'Average', value: t.avgHr ?? dash, unit: 'bpm' }, { label: 'Highest', value: t.maxHr ?? dash, unit: 'bpm' }, load]

@@ -1,3 +1,6 @@
+import { oneLoadName } from '../activityNumbers';
+import { fullNameTip } from '../glossary';
+import { fullFigures, metricNames, midSentence } from '../../engine/metrics';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { How } from '../lab/Scope';
 import { useRecommended } from '../useRecommended';
@@ -255,10 +258,10 @@ export function Plan({ data }: { data: AppData }) {
           </section>
 
           <section class="section">
-            <h2 style="margin-bottom:12px">Weekly load</h2>
+            <h2 style="margin-bottom:12px">Weekly {midSentence(metricNames().load)}</h2>
             <div class="panel">
               <PlanTimeline weeks={plan.weeks} goalDate={plan.goalDate} event={goal.kind === 'event' ? (goal.name || 'Event') : undefined} bars />
-              <p class="faint small" style="margin-top:6px">Planned load for each week, colored by phase. Load climbs through each block and drops in the recovery weeks, so fitness can catch up with the work. Tap or hover over a week for its name and load.</p>
+              <p class="faint small" style="margin-top:6px">{metricNames().load} planned for each week, colored by phase. It climbs through each block and drops in the recovery weeks, so fitness can catch up with the work. Tap or hover over a week for its name and figure.</p>
             </div>
           </section>
 
@@ -277,7 +280,7 @@ export function Plan({ data }: { data: AppData }) {
                   <button class="row between" style="width:100%;background:none;border:0;padding:0;cursor:pointer;text-align:left" onClick={() => setOpenWeek(openWeek === w.index ? null : w.index)}>
                     <div>
                       <b>{w.label}</b> <span class="faint small">· {fmtDate(w.start, { month: 'short', day: 'numeric' })}</span>
-                      <div class="faint small">{w.summary ? w.summary.replace(/^Week \d+: /, '').replace(/^./, (c) => c.toUpperCase()) : <>{w.sessions.filter((s) => s.kind === 'ride').length} rides, {w.sessions.filter((s) => s.kind === 'strength').length} strength{w.sessions.some((s) => s.kind === 'walk') ? `, ${w.sessions.filter((s) => s.kind === 'walk').length} walk${w.sessions.filter((s) => s.kind === 'walk').length > 1 ? 's' : ''}` : ''} · {w.hours} h · {w.tss} load</>}</div>
+                      <div class="faint small">{w.summary ? w.summary.replace(/^Week \d+: /, '').replace(/^./, (c) => c.toUpperCase()) : <>{w.sessions.filter((s) => s.kind === 'ride').length} rides, {w.sessions.filter((s) => s.kind === 'strength').length} strength{w.sessions.some((s) => s.kind === 'walk') ? `, ${w.sessions.filter((s) => s.kind === 'walk').length} walk${w.sessions.filter((s) => s.kind === 'walk').length > 1 ? 's' : ''}` : ''} · {w.hours} h · <span title={fullNameTip('load')}>{w.tss} load</span></>}</div>
                     </div>
                     <div class="row" style="gap:4px">
                       {w.sessions.map((s, k) => s.kind === 'ride' ? <div key={k} style="width:30px"><WorkoutProfile blocks={s.workout.blocks} height={16} ratio={1.9} /></div> : <KindDot key={k} kind={s.kind} />)}
@@ -292,7 +295,7 @@ export function Plan({ data }: { data: AppData }) {
                             {s.kind === 'ride' ? <WorkoutProfile blocks={s.workout.blocks} height={28} ratio={2.2} /> : <KindDot kind={s.kind} big />}
                             <div class="t">
                               <b>{s.workout.name} <span class="faint" style="font-weight:400">· {fmtDate(s.date, { weekday: 'short', day: 'numeric' })}</span></b>
-                              <span>{clock(s.seconds)} · {s.tss} load · {s.kind === 'ride' ? FAMILY_LABEL[s.workout.family] : KIND_LABEL[s.kind]}</span>
+                              <span>{clock(s.seconds)} · {s.kind === 'ride' ? metricNames().load : oneLoadName()} {s.tss} · {s.kind === 'ride' ? FAMILY_LABEL[s.workout.family] : KIND_LABEL[s.kind]}</span>
                               <div class="muted small" style="margin-top:4px;white-space:normal;line-height:1.4">{s.reason}</div>
                             </div>
                           </div>
@@ -338,8 +341,8 @@ function Projection({ series, required, taperStart, goalDate }: { series: Fitnes
       </How>
       <LineChart
         series={[
-          { name: 'fitness', color: 'var(--info)', values: series.map((f) => Math.round(f.ctl)), width: 2.2, explain: '42-day weighted average of daily training load' },
-          { name: 'fatigue', color: 'var(--fat)', values: series.map((f) => Math.round(f.atl)), width: 1.3, explain: '7-day weighted average of daily training load' },
+          { name: 'fitness', color: 'var(--info)', values: series.map((f) => Math.round(f.ctl)), width: 2.2, explain: `42-day weighted average of daily ${midSentence(metricNames().load)}` },
+          { name: 'fatigue', color: 'var(--fat)', values: series.map((f) => Math.round(f.atl)), width: 1.3, explain: `7-day weighted average of daily ${midSentence(metricNames().load)}` },
           { name: 'form', color: 'var(--ink-3)', values: series.map((f) => Math.round(f.tsb)), dash: '2 3', width: 1.2, explain: 'fitness minus fatigue; positive means fresh' },
         ]}
         xLabels={series.map((f) => f.date)}
@@ -394,7 +397,7 @@ function ProposedRide({ w, date }: { w: Workout; date: string }) {
   return (
     <div class="rp-look">
       <WorkoutProfile blocks={w.blocks ?? []} height={64} />
-      <div class="small" style="margin-top:8px"><b>{w.name}</b>{w.subtitle ? <span class="muted"> · {w.subtitle}</span> : null} <span class="muted">· {FAMILY_LABEL[w.family] ?? w.family} · {clock(st.seconds)} · load {st.tss} · intensity {st.intensityFactor.toFixed(2)}</span></div>
+      <div class="small" style="margin-top:8px"><b>{w.name}</b>{w.subtitle ? <span class="muted"> · {w.subtitle}</span> : null} <span class="muted">· {FAMILY_LABEL[w.family] ?? w.family} · {clock(st.seconds)} · {fullFigures(st)}</span></div>
       {w.purpose && <div class="muted small" style="margin-top:4px">{w.purpose}</div>}
       <div style="margin-top:8px"><a class="btn sm quiet" href={`#/workout/${w.id}?from=today&date=${date}`}>Open its page in the Library</a></div>
     </div>

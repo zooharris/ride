@@ -192,5 +192,7 @@ export const NAMES: Record<MetricFamily, MetricNames> = {
 export const metricNames = (): MetricNames => NAMES[current];
 /** A name in the middle of a sentence: Antogo's own keep their capitals, the conventional ones do not. */
 export const midSentence = (name: string): string => (/^(Effective|Eff\.|FTP|STC)/.test(name) ? name : name.charAt(0).toLowerCase() + name.slice(1));
+/** A planned ride's load and intensity in full: "Effective Load 62 · Effective Intensity 0.81". For anywhere with room. */
+export const fullFigures = (s: { tss: number; intensityFactor: number }): string => `${metricNames().load} ${s.tss} · ${metricNames().intensity} ${s.intensityFactor.toFixed(2)}`;
 /** The word after a ride's watts, for the figure rideWatts gives. */
 export const rideWattsWord = (r: R): string => NAMES[intensityFamily(r)].watts;

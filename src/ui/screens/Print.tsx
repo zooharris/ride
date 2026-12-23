@@ -1,3 +1,4 @@
+import { metricNames } from '../../engine/metrics';
 import { BackLink } from '../BackLink';
 import { useEffect, useState } from 'preact/hooks';
 import type { AppData } from '../store';
@@ -59,7 +60,7 @@ export function PrintView({ data, planId, params }: { data: AppData; planId?: st
         <h1>{plan.name}</h1>
         <div class="p-sub">{goalText} · {weeks.length} weeks · {fmt(plan.start, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })} to {fmt(plan.goalDate, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}{pages.length > 1 ? ` · page ${page} of ${pages.length}` : ''}</div>
       </div>
-      <div class="p-meta"><b>{profile.name}</b> · FTP {knownFtp(profile) ? `${profile.ftp} W` : 'not known yet'} · threshold HR {knownLthr(profile) ? `${profile.lthr} bpm` : 'not known yet'}{commitments ? <><br />Standing: {commitments}</> : null}<br />{Math.round(totalHours)} hours · {totalTss} load planned</div>
+      <div class="p-meta"><b>{profile.name}</b> · FTP {knownFtp(profile) ? `${profile.ftp} W` : 'not known yet'} · threshold HR {knownLthr(profile) ? `${profile.lthr} bpm` : 'not known yet'}{commitments ? <><br />Standing: {commitments}</> : null}<br />{Math.round(totalHours)} hours · {metricNames().load} planned: {totalTss}</div>
     </div>
   );
   const Legend = () => (
@@ -70,7 +71,7 @@ export function PrintView({ data, planId, params }: { data: AppData; planId?: st
     </div>
   );
   const Footer = ({ page }: { page: number }) => (
-    <div class="p-ft"><span>Zone 2 = conversational effort. Load is what a session costs you: an hour at FTP is 100. Sessions done, missed or changed in the app show that way the next time you print.</span><span>{APP_NAME} · printed {fmt(today(), { month: 'short', day: 'numeric', year: 'numeric' })} · page {page} of {pages.length}</span></div>
+    <div class="p-ft"><span>Zone 2 = conversational effort. Load is {metricNames().load}: what a session costs you: an hour at FTP is 100. Sessions done, missed or changed in the app show that way the next time you print.</span><span>{APP_NAME} · printed {fmt(today(), { month: 'short', day: 'numeric', year: 'numeric' })} · page {page} of {pages.length}</span></div>
   );
 
   return (

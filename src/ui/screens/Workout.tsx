@@ -1,3 +1,4 @@
+import { fullFigures } from '../../engine/metrics';
 import { RideTrains } from '../RideTrains';
 import { SendToComputer } from '../SendToComputer';
 import { canSendByBreath, shapedForSend } from '../../library/breathSend';
@@ -105,7 +106,7 @@ export function WorkoutScreen({ data, id, params }: { data: AppData; id: string;
       </div>
       <div class="row" style="gap:8px;align-items:center"><h1>{w.name}</h1><Star w={w} /></div>
       {w.subtitle && <p style="margin:2px 0 0;font-size:16px;color:var(--ink-2)">{w.subtitle}</p>}
-      {isStc ? <><p class="muted small" style="margin:4px 0 14px">Two efforts at a set wattage, each {UNTIL}</p><StcAbout /></> : <><p class="muted small" style="margin:4px 0 14px">{clock(s.seconds)} · {s.tss} load · intensity {s.intensityFactor.toFixed(2)}</p>
+      {isStc ? <><p class="muted small" style="margin:4px 0 14px">Two efforts at a set wattage, each {UNTIL}</p><StcAbout /></> : <><p class="muted small" style="margin:4px 0 14px">{clock(s.seconds)} · {fullFigures(s)}</p>
       <StcDemand w={w} profile={profile} />
       <WorkoutProfile blocks={w.blocks} height={110} hero targets={{ profile, basis, breath: w.bases.includes('hr'), touch: true }} /></>}
       <p style="margin:16px 0 6px;font-size:15px;line-height:1.6">{w.purpose}</p>

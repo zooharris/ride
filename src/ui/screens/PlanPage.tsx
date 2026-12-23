@@ -1,3 +1,5 @@
+import { RowLines } from '../RowLines';
+import { metricNames, midSentence } from '../../engine/metrics';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { How } from '../lab/Scope';
 import type { AppData } from '../store';
@@ -119,10 +121,10 @@ export function PlanPage({ data, id, editing }: { data: AppData; id: string; edi
 
       {weeks.length > 0 && (
         <section class="section">
-          <h2 style="margin-bottom:12px">Weekly load</h2>
+          <h2 style="margin-bottom:12px">Weekly {midSentence(metricNames().load)}</h2>
           <div class="panel">
             <PlanTimeline weeks={weeks} goalDate={plan.goalDate} event={plan.goal.kind === 'event' ? (plan.goal.name || 'Event') : undefined} bars />
-            <How>Planned training load for each week as it stands on your calendar now, colored by phase. Tap or hover over a week for its name and load.</How>
+            <How>{metricNames().load} planned for each week as it stands on your calendar now, colored by phase. Tap or hover over a week for its name and figure.</How>
           </div>
         </section>
       )}
@@ -131,7 +133,7 @@ export function PlanPage({ data, id, editing }: { data: AppData; id: string; edi
         <h2 style="margin-bottom:12px">Fitness</h2>
         <div class="panel">
           <FitnessChart series={series} projection={projection} events={plan.goal.kind === 'event' ? [{ date: plan.goalDate, label: 'event' }] : []} />
-          <How>The solid lines are your fitness and fatigue to today, each day’s training load averaged over about six weeks and over one. The dashed lines carry them forward as the plan would take them, every session done as written. Form is fitness minus fatigue. Hover or touch the chart to read any day.</How>
+          <How>The solid lines are your fitness and fatigue to today, each day’s {midSentence(metricNames().load)} averaged over about six weeks and over one. The dashed lines carry them forward as the plan would take them, every session done as written. Form is fitness minus fatigue. Hover or touch the chart to read any day.</How>
           <p class="faint small" style="margin-top:6px">
             {now != null && expected != null ? `Fitness today ${Math.round(now)}; the plan expected about ${Math.round(expected)} by now. ` : now != null ? `Fitness today ${Math.round(now)}. ` : ''}
             {projection.length ? 'The dashed line is where the plan, as built, takes it.' : 'No fitness forecast is saved for this plan; editing it, or the next re-check you accept, adds one.'}
@@ -149,7 +151,7 @@ export function PlanPage({ data, id, editing }: { data: AppData; id: string; edi
               <details class="panel" key={w.start} open={w.start === thisWeek || w.start === addDays(thisWeek, 7)} style="padding:10px 14px">
                 <summary class="row between" style="cursor:pointer;gap:8px">
                   <span class="small"><b>Week of {fmtDate(w.start, { month: 'short', day: 'numeric' })}</b> <span class="muted">· {w.label || w.phase}{away ? ' · away part of the week' : ''}</span></span>
-                  <span class="faint small">{ws.length} session{ws.length === 1 ? '' : 's'} · {w.tss} load</span>
+                  <span class="faint small" style="flex:none;text-align:right"><RowLines groups={[`${ws.length} session${ws.length === 1 ? '' : 's'}`, `${metricNames().load} ${w.tss}`]} /></span>
                 </summary>
                 {w.summary && <p class="small muted" style="margin:8px 0 0">{w.summary.charAt(0).toUpperCase() + w.summary.slice(1)}</p>}
                 <div class="stack" style="gap:6px;margin-top:10px">

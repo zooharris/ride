@@ -1,3 +1,4 @@
+import { fullNameTip } from '../glossary';
 import { RowLines } from '../RowLines';
 import { rideLoad, rideWatts, rideWattsWord } from '../../engine/metrics';
 import { useEffect, useState } from 'preact/hooks';
@@ -174,7 +175,7 @@ export function Calendar({ data, params }: { data: AppData; params?: URLSearchPa
                             <a href={sessionHref(p, w.id, 'calendar', d, data.rides)} draggable={false} class="row" style="flex:1;min-width:0;text-decoration:none">
                               <StatusMark status={st} />
                               {rec ? <ActivityPicture ride={rec} w={w} profile={profile} height={52} width={88}  /> : <PlanPicture w={w} />}
-                              <div class="t"><b>{w.name}</b><RowLines groups={st === 'done' ? recorded : plannedLine} />{rowWord && <span class="t2 row-sent">{rowWord}</span>}{(p.note || p.userEdited || p.plannedFor) && <span class="t2">{[p.note, p.plannedFor ? `planned for ${shortDay(p.plannedFor)}` : p.userEdited ? (p.movedFrom && p.movedFrom !== p.date ? `moved by you from ${fmtDate(p.movedFrom, { month: 'short', day: 'numeric' })}` : 'changed by you') : ''].filter(Boolean).join(' · ')}</span>}</div>
+                              <div class="t"><b>{w.name}</b><RowLines title={fullNameTip('load')} groups={st === 'done' ? recorded : plannedLine} />{rowWord && <span class="t2 row-sent">{rowWord}</span>}{(p.note || p.userEdited || p.plannedFor) && <span class="t2">{[p.note, p.plannedFor ? `planned for ${shortDay(p.plannedFor)}` : p.userEdited ? (p.movedFrom && p.movedFrom !== p.date ? `moved by you from ${fmtDate(p.movedFrom, { month: 'short', day: 'numeric' })}` : 'changed by you') : ''].filter(Boolean).join(' · ')}</span>}</div>
                             </a>
                             <StatusPill status={st} word={rowWord} />
                             {p.status !== 'completed' && <button class="btn sm quiet" aria-label="Change" title="Move, replace or remove" onClick={() => setChanging(p)}>⋯</button>}
@@ -186,7 +187,7 @@ export function Calendar({ data, params }: { data: AppData; params?: URLSearchPa
                         <a class="cal-item completed" key={r.id} href={`#/rides/${r.id}`}>
                           <StatusMark status="done" />
                           <ActivityPicture ride={r} profile={profile} height={52} width={88} />
-                          <div class="t"><b>{r.name}</b><RowLines groups={[`${clock(r.seconds)} · ${rideLoad(r) ?? '–'} load`, `${rideWatts(r) ? `${rideWatts(r)} W ${rideWattsWord(r)} · ` : r.averageHr ? `${r.averageHr} bpm · ` : ''}unscheduled`]} /></div>
+                          <div class="t"><b>{r.name}</b><RowLines title={fullNameTip('load')} groups={[`${clock(r.seconds)} · ${rideLoad(r) ?? '–'} load`, `${rideWatts(r) ? `${rideWatts(r)} W ${rideWattsWord(r)} · ` : r.averageHr ? `${r.averageHr} bpm · ` : ''}unscheduled`]} /></div>
                           <StatusPill status="done" />
                         </a>
                       ))}

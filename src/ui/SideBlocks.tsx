@@ -1,3 +1,5 @@
+import { fullNameTip } from './glossary';
+import { metricNames } from '../engine/metrics';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { PlannedWorkout, Ride, Workout } from '../engine/types';
 import { addDays, today } from '../engine/load';
@@ -161,7 +163,7 @@ function WeekBlock({ week, date }: { week: ReturnType<typeof weekSummary>; date:
   return (
     <a class="side-card" href="#/calendar?v=list">
       <div class="side-cap">This week · {head}</div>
-      <div class="side-week" role="img" aria-label={`This week: ${head} load`}>
+      <div class="side-week" role="img" aria-label={`This week: ${metricNames().load}, ${head}`} title={fullNameTip('load')}>
         {days.map((d) => {
           const isToday = d.date === date;
           const hDone = Math.round((d.done / max) * 30), hPlan = Math.round((d.planned / max) * 30);

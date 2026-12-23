@@ -1,3 +1,5 @@
+import { oneLoadName } from './activityNumbers';
+import { holdsBoth, metricNames } from '../engine/metrics';
 import { rideLoad } from '../engine/metrics';
 import { useState } from 'preact/hooks';
 import type { PlannedWorkout, Ride, Workout } from '../engine/types';
@@ -66,7 +68,7 @@ export function SessionLog({ planned, workout, defaultMinutes, recording, units,
     if (recording && !planned.loggedSeconds) {
       return (
         <div class="msg ok row between wrap" style="gap:10px">
-          <span>Done · {clock(recording.seconds)} recorded{rideLoad(recording) != null ? ` · ${rideLoad(recording)} load` : ''}.</span>
+          <span>Done · {clock(recording.seconds)} recorded{rideLoad(recording) != null ? ` · ${holdsBoth(recording) ? metricNames().load : oneLoadName()} ${rideLoad(recording)}` : ''}.</span>
           <a class="btn sm" href={`#/rides/${recording.id}`}>See how it went ›</a>
         </div>
       );

@@ -1,3 +1,5 @@
+import { fullNameTip } from './glossary';
+import { metricNames } from '../engine/metrics';
 import { SOURCE_MARK } from '../engine/sourceMarks';
 import { useEffect, useState } from 'preact/hooks';
 import { useWidth } from './useWidth';
@@ -63,8 +65,8 @@ export function WeekStrip({ week }: { week: WeekSummary }) {
           <div class="ws-fill" style={`width:${pct}%`} />
         </div>
         {week.sessionsPlanned > 0
-          ? <p class="small muted"><b class="num" style="color:var(--ink)">{week.doneTss}</b> of {week.plannedTss} load · {week.sessionsDone} of {week.sessionsPlanned} planned sessions done · {hoursLabel(week.doneMinutes)} of {hoursLabel(week.plannedMinutes)}</p>
-          : <p class="small muted">This week: <b class="num" style="color:var(--ink)">{week.doneTss}</b> load in {hoursLabel(week.doneMinutes)}. Nothing planned yet.</p>}
+          ? <p class="small muted"><b class="num" style="color:var(--ink)">{week.doneTss}</b> of {week.plannedTss} <span title={fullNameTip('load')}>load</span> · {week.sessionsDone} of {week.sessionsPlanned} planned sessions done · {hoursLabel(week.doneMinutes)} of {hoursLabel(week.plannedMinutes)}</p>
+          : <p class="small muted">This week: <b class="num" style="color:var(--ink)">{week.doneTss}</b> <span title={fullNameTip('load')}>load</span> in {hoursLabel(week.doneMinutes)}. Nothing planned yet.</p>}
       </div>
     </section>
   );
@@ -99,7 +101,7 @@ export function WeekBar({ week, children }: { week: WeekSummary; children?: prea
         <h2>{fmtDate(week.start, { month: 'short', day: 'numeric' })} – {fmtDate(week.days[6].date, { month: 'short', day: 'numeric' })}</h2>
         <div class="wb-stats small muted">
           <span title="Hours done of hours planned"><b class="num">{hoursLabel(week.doneMinutes)}</b> of {hoursLabel(week.plannedMinutes)}</span>
-          <span title="Load done of planned"><b class="num">{week.doneTss}</b> of {week.plannedTss} load</span>
+          <span title={`${metricNames().load} done, of planned`}><b class="num">{week.doneTss}</b> of {week.plannedTss} load</span>
           <KindStack week={week} width={120} />
         </div>
       </div>
@@ -206,7 +208,7 @@ export function PlanTimeline({ weeks, goalDate, event, bars = false, height }: {
         onMouseMove={(e) => { const r = (e.currentTarget as SVGSVGElement).getBoundingClientRect(); const px = ((e.clientX - r.left) / r.width) * W; const i = Math.floor((px - padL) / cw); setHover(i >= 0 && i < n ? i : null); }}
         onMouseLeave={() => setHover(null)}>
         {bars && [0, step, 2 * step, 3 * step].filter((v) => v <= top).map((v) => <g key={v}><line x1={padL} x2={W - padR} y1={y(v)} y2={y(v)} stroke="var(--grid)" stroke-dasharray="2 4" /><text x={padL - 5} y={y(v) + 3} font-size="10" text-anchor="end" fill="var(--ink-3)">{v}</text></g>)}
-        {bars && <text transform={`translate(9 ${(H - padB) / 2 + padT}) rotate(-90)`} fill="var(--ink-3)" font-size="10" text-anchor="middle">planned load a week</text>}
+        {bars && <text transform={`translate(9 ${(H - padB) / 2 + padT}) rotate(-90)`} fill="var(--ink-3)" font-size="10" text-anchor="middle"><title>{fullNameTip('load')}</title>planned load a week</text>}
         {weeks.map((w, i) => {
           const x = padL + i * cw + gap / 2, cwid = cw - gap;
           if (bars) { const yy = y(w.tss); return <rect key={w.start} x={x} y={yy} width={cwid} height={Math.max(1, H - padB - yy)} rx="2" fill={colours[i]} fill-opacity={i < todayIdx ? 0.45 : h === i ? 1 : 0.85} />; }
@@ -224,7 +226,7 @@ export function PlanTimeline({ weeks, goalDate, event, bars = false, height }: {
       </div>
       {h != null && (
         <div class="panel small" style="position:absolute;top:0;right:0;padding:6px 10px;pointer-events:none;max-width:75%">
-          <b>Week of {fmtDate(weeks[h].start, { month: 'short', day: 'numeric' })}</b> · {weeks[h].label || PHASE_WORD[weeks[h].phase]} · {weeks[h].tss} load planned
+          <b>Week of {fmtDate(weeks[h].start, { month: 'short', day: 'numeric' })}</b> · {weeks[h].label || PHASE_WORD[weeks[h].phase]} · {metricNames().load} planned: {weeks[h].tss}
         </div>
       )}
     </div>

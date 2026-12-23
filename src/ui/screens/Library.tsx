@@ -1,4 +1,3 @@
-import { metricNames } from '../../engine/metrics';
 import { useState } from 'preact/hooks';
 import type { AppData } from '../store';
 import { allWorkouts, alreadyText, findWorkout, scheduleWorkout } from '../store';
@@ -13,7 +12,7 @@ import { addDays, today } from '../../engine/load';
 import { fmtDate } from '../derived';
 import { PageHead } from '../PageHead';
 import { toast } from '../Toast';
-import { leadTerm } from '../glossary';
+import { fullNameTip } from '../glossary';
 import { PictureStrip, picturedCount } from '../ExercisePictures';
 import { applyFilters, FilterBar, lastDoneWords, NothingMatches, SortLine, sortIn, useFilters, type Filters, type Mine } from '../LibraryFilters';
 import { libraryKey } from '../favorites';
@@ -112,7 +111,7 @@ function Card({ w, basis, profile, onPick, f, have }: { w: Workout; basis: 'powe
         <div class="profile"><WorkoutProfile blocks={w.blocks} height={56} targets={profile ? { profile, basis } : undefined} /></div>
         <h3>{w.name}<BeyondTag w={w} profile={profile} /></h3>
         <p class="wc-sub small">{w.subtitle ?? '\u00a0'}</p>
-        {w.test === 'stc' ? <p class="wc-stats"><span>two efforts, each {UNTIL}</span></p> : <p class="wc-stats"><span><b class={`num${hi('length')}`}>{clock(s.seconds)}</b> time</span><span><b class={`num${hi('tss')}`}>{s.tss}</b> load</span><span title={`${metricNames().intensity}: ${leadTerm('intensity').short}`}><b class={`num${hi('intensity')}`}>{s.intensityFactor.toFixed(2)}</b> intensity</span>{sortIn(f, 'ride') === 'last' && <span class="sorted-by">done {lastDoneWords((have.last ?? have.recent).get(libraryKey(w)))}</span>}{t.outdoor === 'indoor' && !w.trainerOnly ? <span>indoors only</span> : w.setting !== 'any' && <span>{w.setting === 'outdoor' ? 'outdoors' : 'indoor'}</span>}</p>}
+        {w.test === 'stc' ? <p class="wc-stats"><span>two efforts, each {UNTIL}</span></p> : <p class="wc-stats"><span><b class={`num${hi('length')}`}>{clock(s.seconds)}</b> time</span><span title={fullNameTip('load')}><b class={`num${hi('tss')}`}>{s.tss}</b> load</span><span title={fullNameTip('intensity')}><b class={`num${hi('intensity')}`}>{s.intensityFactor.toFixed(2)}</b> intensity</span>{sortIn(f, 'ride') === 'last' && <span class="sorted-by">done {lastDoneWords((have.last ?? have.recent).get(libraryKey(w)))}</span>}{t.outdoor === 'indoor' && !w.trainerOnly ? <span>indoors only</span> : w.setting !== 'any' && <span>{w.setting === 'outdoor' ? 'outdoors' : 'indoor'}</span>}</p>}
       </a>
       <div class="wcard-actions">
         <div class="menu">
@@ -200,7 +199,7 @@ function RideRow({ w, f, have, profile }: { w: Workout; f: Filters; have: Mine; 
     <div class="ride-row">
       <a href={`#/workout/${w.id}?from=library`} class="ride-row-main">
         <span class="ride-row-shape"><WorkoutProfile blocks={w.blocks} height={30} ratio={2.2} /></span>
-        <span class="ride-row-t"><b>{w.name}{w.source === 'mine' && <> <YoursTag /></>}</b><span><span class="ride-row-lead">{lead}</span>{rest ? ` · ${rest}` : ''}</span><BeyondTag w={w} profile={profile} line /></span>
+        <span class="ride-row-t"><b>{w.name}{w.source === 'mine' && <> <YoursTag /></>}</b><span><span class="ride-row-lead" title={by === 'tss' || by === 'intensity' ? fullNameTip(by === 'tss' ? 'load' : 'intensity') : undefined}>{lead}</span>{rest ? ` · ${rest}` : ''}</span><BeyondTag w={w} profile={profile} line /></span>
       </a>
       <Star w={w} />
     </div>

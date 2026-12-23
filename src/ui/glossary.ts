@@ -169,6 +169,13 @@ export const leadTerm = (of: 'power' | 'intensity' | 'load'): Term => (family() 
   ? { power: GLOSSARY.ownPower, intensity: GLOSSARY.ownIntensity, load: GLOSSARY.ownLoad }
   : { power: GLOSSARY.np, intensity: GLOSSARY.intensity, load: GLOSSARY.tss })[of];
 
+/**
+ * What a short "load" or "intensity" stands for, for its hover text (22 Dec 2026). The short words are for tight rows
+ * only (calendar rows, week totals, list cards, the player's strip, chart units); anywhere with room uses the full
+ * name, from engine/metrics' metricNames.
+ */
+export const fullNameTip = (of: 'intensity' | 'load'): string => `${metricNames()[of]}: ${leadTerm(of).short}`;
+
 /** The order of Help's "The numbers, explained". */
 export const NUMBERS_ORDER: Array<keyof typeof GLOSSARY> = ['ftp', 'verifiedFtp', 'stc', 'recovery', 'peakStc', 'stcDemand', 'ownPower', 'ownIntensity', 'ownLoad', 'np', 'intensity', 'tss', 'lthr', 'vo2max', 'vt', 'zones', 'fitness', 'fatigue', 'form', 'ramp', 'powerCurve', 'ef', 'drift', 'hrv', 'readiness', 'effort', 'runLoad'];
 

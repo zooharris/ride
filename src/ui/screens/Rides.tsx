@@ -1,3 +1,5 @@
+import { holdsBoth, metricNames } from '../../engine/metrics';
+import { fullNameTip } from '../glossary';
 import { routePoints } from '../routePoints';
 import { RowLines } from '../RowLines';
 import { hasWeighted, rideLoad, rideUncounted, family } from '../../engine/metrics';
@@ -57,7 +59,7 @@ import { TestResults } from '../TestResults';
 import { TwoRecordings } from '../TwoRecordings';
 import { activityWords, onReadsBuilt, readOne, readsInput } from '../reads';
 import { fahrenheit, miles, weightSystem } from '../../engine/units';
-import { activityNumbers, isIndoor, KIND_NOUN } from '../activityNumbers';
+import { activityNumbers, isIndoor, KIND_NOUN, oneLoadName } from '../activityNumbers';
 import { layStcOn, wholeRecordingOf } from '../../sync/ownService';
 import { stcForRide } from '../../engine/thresholdCtx';
 import { correctRecording, fixSig } from '../../engine/corrections';
@@ -113,7 +115,7 @@ function RideList({ data, mph }: { data: AppData; mph: (ms?: number) => string }
       {view === 'month' && (
         <MonthGrid month={month} onPrev={() => setMonth(shiftMonth(month, -1))} onNext={() => setMonth(shiftMonth(month, 1))} onToday={() => setMonth(monthOf(today()))}
           cellClass={() => ''}
-          weekNote={(ws) => { const rs = list.filter((r) => r.date >= ws && r.date <= addDays(ws, 6)); const tss = Math.round(rs.reduce((a, r) => a + (rideLoad(r) ?? 0), 0)); return tss ? <><b class="num">{tss}</b><span class="faint">load</span><span class="faint">{hoursLabel(rs.reduce((a, r) => a + r.seconds, 0) / 60)}</span></> : null; }}
+          weekNote={(ws) => { const rs = list.filter((r) => r.date >= ws && r.date <= addDays(ws, 6)); const tss = Math.round(rs.reduce((a, r) => a + (rideLoad(r) ?? 0), 0)); return tss ? <><b class="num">{tss}</b><span class="faint" title={fullNameTip('load')}>load</span><span class="faint">{hoursLabel(rs.reduce((a, r) => a + r.seconds, 0) / 60)}</span></> : null; }}
           render={(d) => list.filter((r) => r.date === d).map((r) => <MonthDone key={r.id} r={r} data={data} title={`${r.name} · ${rideLoad(r) ?? '–'} load`} />)} />
       )}
       {view === 'list' && <div class="actlist">
@@ -127,7 +129,7 @@ function RideList({ data, mph }: { data: AppData; mph: (ms?: number) => string }
                 <div class="wb-stats small muted">
                   <span>{rides.length} {rides.length === 1 ? 'activity' : 'activities'}</span>
                   <span><b class="num">{hoursLabel(secs / 60)}</b></span>
-                  <span><b class="num">{Math.round(tss)}</b> load</span>
+                  <span title={fullNameTip('load')}><b class="num">{Math.round(tss)}</b> load</span>
                   <KindStack week={doneOnly(rides)} width={110} />
                 </div>
               </div>
@@ -616,7 +618,7 @@ function loadTitle(r: Ride): string {
   if (r.notTraining === 'trivial') return 'Not training: under five minutes. Counts 0.';
   if (rideUncounted(r) != null) return `Left out of training load at your request (it would be ${rideUncounted(r)}).`;
   switch (r.tssBasis) {
-    case 'power': return 'Load from power.';
+    case 'power': return `${holdsBoth(r) ? metricNames().load : oneLoadName()}, from power.`;
     case 'heart-rate': return 'Load from heart rate (no power recorded).';
     case 'intervals': return 'Load as Intervals.icu scored it.';
     case 'effort': return 'Load from your effort rating.';

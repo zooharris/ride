@@ -2658,7 +2658,10 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
   .pp .pl-dev-k .brief { display: inline; }
   .pp-ride { display: flex; flex-direction: column; min-height: 0; overflow: hidden; background: var(--bg-2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
   .pp-ride > .pp-profile { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: 6px; padding: 0; border: 0; background: none; }
-  .pp .pl-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); justify-content: normal; }
+  /* Each column as wide as its words: "Effective Intensity" is wider than half of a small phone's card. */
+  .pp .pl-figures { grid-template-columns: repeat(2, auto); justify-content: space-between; }
+  .pp .pl-figures .caption { letter-spacing: 0; }
+  .pp .pl-figures { column-gap: 6px; }
   .pp-devices > .pl-card { flex: none; }
   .pp .pl-devgrid { max-height: none; }
   .pp-chart { margin-top: auto; padding-top: 8px; }
@@ -2691,6 +2694,7 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
   .pp .pl-start, .pp .pl-blocked { margin-top: 0; }
   .pp .pl-start-note { display: none; }
 }
+@media (orientation: landscape) and (max-width: 700px) { .pp .pl-figures .caption { font-size: 8.5px; } }
 @media (orientation: landscape) and (max-height: 460px) {
   .pp .pl-note { display: none; }
 }

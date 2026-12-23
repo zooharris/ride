@@ -38,7 +38,7 @@ test('a folder is chosen, checked, backed up first, and this device is in step t
   const ways = await section(page);
   // One choice, with the three settings; the folder's own words say what it holds and what it never holds.
   await expect(ways.getByRole('radiogroup', { name: 'Keep my devices in step' })).toBeVisible();
-  await ways.getByRole('radio', { name: 'Your Antogo folder' }).click();
+  await ways.getByRole('radio', { name: 'Antogo folder' }).click();
   await expect(ways).toContainText('never your keys');
   // Which storage works where (10 Dec 2026): only what was tested. This browser is on neither a Mac nor an iPhone or iPad.
   await expect(ways).toContainText('iCloud Drive and Dropbox work on a Mac, an iPhone and an iPad.');
@@ -147,7 +147,7 @@ test('where a folder cannot be held, the app says why and offers none', async ({
   await page.addInitScript(() => { delete (window as unknown as { showDirectoryPicker?: unknown }).showDirectoryPicker; Object.defineProperty(window, 'showDirectoryPicker', { value: undefined, configurable: true }); });
   await setUp(page, 'power');
   const ways = await section(page);
-  await ways.getByRole('radio', { name: 'Your Antogo folder' }).click();
+  await ways.getByRole('radio', { name: 'Antogo folder' }).click();
   await expect(ways).toContainText('This browser cannot keep access to a folder');
   await expect(ways.getByRole('button', { name: 'Choose your Antogo folder…' })).toHaveCount(0);
 });
@@ -242,7 +242,7 @@ test('on iPhone and iPad, a folder that fails its check leaves a device in step 
   const s = await setUp(page, 'power');
   await standInSet(page, 'standin-pick', 'icloud');
   const ways = await section(page);
-  await ways.getByRole('radio', { name: 'Your Antogo folder' }).click();
+  await ways.getByRole('radio', { name: 'Antogo folder' }).click();
   await ways.getByRole('button', { name: 'Choose your Antogo folder…' }).click();
   await expect(ways).toContainText('Connected to your Antogo folder: Antogo.', { timeout: 30_000 });
   // The folder chosen was held apart, checked through its own hold, then taken up.
@@ -292,7 +292,7 @@ test('on iPhone and iPad, a folder chosen when no backup is saved is let go, and
   await standInSet(page, 'standin-pick', 'icloud');
   await standInSet(page, 'standin-share', 'no');
   const ways = await section(page);
-  await ways.getByRole('radio', { name: 'Your Antogo folder' }).click();
+  await ways.getByRole('radio', { name: 'Antogo folder' }).click();
   await ways.getByRole('button', { name: 'Choose your Antogo folder…' }).click();
   await expect(ways).toContainText(/A backup of this (iPhone|iPad) must be saved before your Antogo folder is first used, and it was not saved\. Nothing was switched on\./);
   const now = await standIn(page);

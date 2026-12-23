@@ -274,7 +274,7 @@ test('a folder in OneDrive is said to be for a Mac only before it is used, and w
   await setUpNew(r.page);
   await go(r.page, '#/settings/connections/folder');
   const ways = r.page.locator('.stepways');
-  await ways.getByRole('radio', { name: 'Your Antogo folder' }).click();
+  await ways.getByRole('radio', { name: 'Antogo folder' }).click();
   // On a Mac all four are named, with what OneDrive and Google Drive mean for an iPhone or iPad.
   await expect(ways).toContainText('iCloud Drive, Dropbox, OneDrive or Google Drive');
   await expect(ways).toContainText('To keep an iPhone or iPad in step, use iCloud Drive or Dropbox.');
@@ -314,7 +314,7 @@ test('a Mac in step that is offered a folder in OneDrive and says "Not now" stay
   await setUpNew(r.page);
   await go(r.page, '#/settings/connections/folder');
   const ways = r.page.locator('.stepways');
-  await ways.getByRole('radio', { name: 'Your Antogo folder' }).click();
+  await ways.getByRole('radio', { name: 'Antogo folder' }).click();
   await ways.getByRole('button', { name: 'Choose your Antogo folder…' }).click();
   await expect(ways).toContainText('Connected to your Antogo folder: Antogo, in Dropbox.', { timeout: 30_000 });
   const kept = () => JSON.parse(readFileSync(join(r.data, 'devices-folder'), 'utf8')).root;

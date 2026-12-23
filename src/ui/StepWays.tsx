@@ -123,7 +123,7 @@ export function StepWays({ connected, credentials, onChanged, children }: { conn
       <p class="muted small" style="margin-bottom:10px"><b>Keeping your devices in step.</b> Each copy of {APP_SHORT_NAME} (on a phone, a tablet, a computer) keeps everything of its own and works with no connection. To have a change on one reach the others, choose one way here, the same on each device.</p>
       <div class="seg" role="radiogroup" aria-label="Keep my devices in step" style="margin-bottom:12px">
         <button role="radio" aria-checked={open === 'off'} class={open === 'off' ? 'on' : ''} onClick={() => setShow('off')} disabled={busy}>Off</button>
-        <button role="radio" aria-checked={open === 'folder'} class={open === 'folder' ? 'on' : ''} onClick={() => setShow('folder')} disabled={busy}>Your Antogo folder</button>
+        <button role="radio" aria-checked={open === 'folder'} class={open === 'folder' ? 'on' : ''} onClick={() => setShow('folder')} disabled={busy}>Antogo folder</button>
         {connected && <button role="radio" aria-checked={open === 'note'} class={open === 'note' ? 'on' : ''} onClick={() => setShow('note')} disabled={busy}>Through Intervals.icu</button>}
       </div>
 

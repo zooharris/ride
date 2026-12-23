@@ -43,6 +43,8 @@ test('load and intensity are named in full on the pages with room', async ({ pag
   const replace = page.getByRole('button', { name: 'Replace', exact: true });
   if (await replace.count()) {
     await replace.click();
+    // The list opens on the session's own kind, and which session comes first depends on the day of the week.
+    await page.getByRole('dialog').getByRole('button', { name: 'Rides', exact: true }).click();
     await expect(page.locator('.cal-item .row-lines').filter({ hasText: /Effective Load \d+/ }).first()).toBeVisible();
     await shot(page, P, 'replace');
   }

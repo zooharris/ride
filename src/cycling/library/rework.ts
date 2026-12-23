@@ -1,5 +1,5 @@
 import type { Family, Workout, WorkoutBlock, WorkoutRepeat, WorkoutStep } from '../engine/types';
-import { withTags } from './tags';
+import { retag } from './tags';
 
 /**
  * The dullest existing rides, reworked within the ride design guide (12 Nov 2026, brief B7). Chosen by the brief's
@@ -46,6 +46,39 @@ const WHY: Record<Pattern, string> = {
 };
 const SUB: Record<Pattern, string> = { build: 'building efforts', ladder: 'a descending ladder', 'fast-start': 'fast starts', 'easy-waves': 'gentle waves of pace and cadence' };
 
+/**
+ * What a reworked ride says about itself, where the words written for its old steps no longer fit the new ones (23 Dec
+ * 2026): its subtitle and description, and the cues of the effort the rework reshaped (its first part, or the ladder's
+ * first and longest effort). For an easy ride in waves, cues timed from the start of the old steady block, each said in
+ * whichever wave it falls in.
+ */
+const WORDS: Record<string, { subtitle?: string; purpose?: string; cues?: NonNullable<WorkoutStep['cues']> }> = {
+  'lib-ss-2x20': { subtitle: 'Sweet spot 24 and 16 minutes, a descending ladder',
+    purpose: 'Two blocks of sweet spot, twenty-four minutes and then sixteen, the second a little harder. Long enough to mimic a sustained climb, short enough to recover from by the next morning.' },
+  'in-ss-2x30': { subtitle: 'Sweet spot 36 and 24 minutes, a descending ladder',
+    purpose: 'Two blocks just under threshold, thirty-six minutes and then twenty-four, the second a little harder. An hour of sweet spot in ninety minutes on the trainer, for a build week with a long-climb goal.' },
+  'lib-tempo-3x15': { subtitle: 'Tempo 18, 15 and 12 minutes, a descending ladder',
+    purpose: 'Three tempo blocks of eighteen, fifteen and twelve minutes with short recoveries, each a little harder than the last. Forty-five minutes of comfortably hard riding; the staple of a base block for a rider who finds sweet spot too much every week.' },
+  'b2-tempo-3x20': { subtitle: 'Tempo 24, 20 and 16 minutes, a descending ladder',
+    purpose: 'Three tempo blocks of twenty-four, twenty and sixteen minutes, each a little harder than the last, with five minutes easy between. An hour of tempo in an hour and a half.',
+    cues: [{ at: 0, text: 'Tempo. Steady and smooth: this is the longest and gentlest of the set.' }, { at: 720, text: 'Halfway.' }, { at: -60, text: 'Last minute.' }] },
+  'lib-thr-3x12': { subtitle: 'Threshold 14:30, 12:00 and 9:30, a descending ladder',
+    purpose: 'Thirty-six minutes around FTP in three efforts that get shorter as the target rises: fourteen and a half minutes, twelve, then nine and a half. The recovery between is long enough that you can lift each one a little above the last.' },
+  'lib-vo2-5x3': { subtitle: 'VO2max 5 efforts, 3:30 to 2:30, a descending ladder',
+    purpose: 'Five efforts above threshold, from three and a half minutes down to two and a half, the target rising as they shorten, with three minutes easy between. Hard. One of these a week is plenty in a base block, two at most in build.' },
+  'in-vo2-5x2': { subtitle: 'VO2max 5 efforts, 2:30 to 1:30, a descending ladder',
+    purpose: 'Five efforts above threshold in forty minutes: two and a half minutes, three of two minutes, then ninety seconds, the target rising each time. A short dose of top end. Power only.' },
+  // Its description promises a reminder to eat and drink every twenty minutes; the waves had replaced the block that carried them.
+  'b2-z2-steady-100': { cues: [
+    { at: 720, text: 'Eat something and drink. Little and often is easier than catching up.', kind: 'focus' },
+    { at: 1920, text: 'Twenty minutes since the last reminder: eat and drink again.', kind: 'focus' },
+    { at: 3120, text: 'Eat and drink again. Check that your shoulders are relaxed, too.', kind: 'focus' },
+    { at: 4320, text: 'The last reminder: a bite and a drink to see you home.', kind: 'focus' },
+  ] },
+  // Two blocks of eighteen minutes still, each now eleven minutes to settle and seven a notch higher.
+  'b1-ss-2x18': { cues: [{ at: 0, text: 'Eleven minutes to settle in, then seven a notch higher. Find a rhythm and keep it.' }, { at: 540, text: 'Two more minutes here, then it lifts. Relax the shoulders.' }] },
+};
+
 const cue = (text: string, kind: 'focus' | 'hard' = 'focus') => ({ at: 0, text, kind });
 
 /** What each reworked ride became, in a line, for the report. */
@@ -64,7 +97,7 @@ function hardRework(w: Workout, p: Exclude<Pattern, 'easy-waves'>): Workout | un
   const n = ms.set.times;
   const word = SYS_WORD[w.family]!;
   const label = ms.set.label ?? effort.label ?? word;
-  const own = effort.cues ?? [];
+  const own = WORDS[w.id]?.cues ?? effort.cues ?? [];
   let out: WorkoutBlock[];
   if (p === 'build') {
     // Each effort: three fifths at the lower target, two fifths at the higher.
@@ -120,7 +153,9 @@ function easyRework(w: Workout): Workout | undefined {
     let secs = Math.min(left, wv.min * 60);
     // A last piece too short to mean anything joins the one before.
     if (left - secs > 0 && left - secs < 300) secs = left;
-    parts.push({ kind: 'step', seconds: secs, intensity: wv.lo, intensityHigh: wv.hi, cadence: wv.cadence, label: k % 3 === 1 ? 'Zone 2, firmer' : k % 3 === 2 ? 'Zone 2, quick feet' : 'Zone 2', cues: [{ at: 0, text: wv.text, kind: 'focus' }] });
+    const from = block.seconds - left;
+    const said = (WORDS[w.id]?.cues ?? []).filter((c) => c.at >= from && c.at < from + secs).map((c) => ({ ...c, at: c.at - from }));
+    parts.push({ kind: 'step', seconds: secs, intensity: wv.lo, intensityHigh: wv.hi, cadence: wv.cadence, label: k % 3 === 1 ? 'Zone 2, firmer' : k % 3 === 2 ? 'Zone 2, quick feet' : 'Zone 2', cues: [{ at: 0, text: wv.text, kind: 'focus' }, ...said] });
     left -= secs; k++;
   }
   REWORKED[w.id] = `one steady block of ${Math.round(block.seconds / 60)} min became ${parts.length} blocks of ${[...new Set(parts.map((x) => Math.round(x.seconds / 60)))].join(', ')} min, moving between 62–68% at 90 rpm, 68–73% at 85 rpm and 60–66% at 95 rpm`;
@@ -134,5 +169,5 @@ export function reworked(w: Workout): Workout {
   const r = p === 'easy-waves' ? easyRework(w) : hardRework(w, p);
   if (!r) return w;
   const subtitle = w.subtitle ? `${w.subtitle}, ${SUB[p]}` : undefined;
-  return withTags({ ...r, subtitle, why: WHY[p], tags: undefined }, w.tags?.series ? { series: w.tags.series } : undefined);
+  return retag({ ...r, subtitle: WORDS[w.id]?.subtitle ?? subtitle, purpose: WORDS[w.id]?.purpose ?? w.purpose, why: WHY[p] });
 }

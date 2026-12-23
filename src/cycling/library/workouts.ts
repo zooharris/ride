@@ -3,7 +3,7 @@ import type { Workout, WorkoutBlock, WorkoutStep } from '../engine/types';
 import { OUTDOOR } from './outdoor';
 import { INDOOR } from './indoor';
 import { RIDE_NAMES } from './names';
-import { withTags } from './tags';
+import { retag, withTags } from './tags';
 import { BATCH1 } from './batch1';
 import { BATCH2 } from './batch2';
 import { withAutoCues } from './autoCues';
@@ -245,7 +245,7 @@ function sprintsAllOut(w: Workout): Workout {
   if (!w.blocks.some((b) => (b.kind === 'step' ? isPercentSprint(w, b) : b.steps.some((s) => isPercentSprint(w, s))))) return w;
   const blocks = w.blocks.map((b): WorkoutBlock => (b.kind === 'step' ? conv(b) : { ...b, steps: b.steps.map(conv) }));
   // The tags were worked out from the old steps: work them out again, keeping what the ride stated about itself.
-  return withTags({ ...w, blocks, tags: undefined }, w.tags?.series ? { series: w.tags.series } : undefined);
+  return retag({ ...w, blocks });
 }
 
 export function libraryById(id: string): Workout | undefined {

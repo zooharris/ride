@@ -17,7 +17,7 @@ const path = require('node:path');
  * these words. src/words.test.ts checks that it is there once and nowhere else.
  */
 /** Todd, 22 Dec 2026: naming the term in an explanation, with its owner, is right wherever it helps a rider; it is never a label. */
-const EXPLAINED = 'Normalized Power \\(a trademark of TrainingPeaks\\)';
+const EXPLAINED = 'Normalized Power \\(a trademark of TrainingPeaks\\)|W′ \\(said “W prime”\\)';
 const ACKNOWLEDGED = 'the measurement popularized by TrainingPeaks under its trademarked name, Normalized Power®';
 /** Short enough to be a label rather than a sentence. */
 const isLabel = (t) => t.replace(/\{…\}/g, '').trim().split(/\s+/).length <= 5 && !/[.!?]$/.test(t.trim());
@@ -31,7 +31,7 @@ const WORDS = [
   // "Almost no (or very little) training stress" in a stretching session's description is ordinary English, not the measure.
   { word: 'Training Stress', re: /\btraining stress\b/i, skip: /\b((almost )?no|very little) training stress\b/gi },
   { word: 'Efficiency factor', re: /\befficiency factor\b/i },
-  { word: 'W′', re: /\bW(′|'|’)(?![a-z])/ },
+  { word: 'W′', re: /\bW(′|'|’)(?![a-z])/, skip: /W′ \(said “W prime”\)/g },
   { word: 'estimated (in a label)', re: /\bestimated\b/i, when: isLabel },
   // Exercise wording: a stretching strap, a strap or towel around the foot, resistance and lifting straps.
   { word: 'strap', re: /\bstraps?\b/i, skip: /\b(hamstring|calf|quad) stretch with strap\b|\ba strap or towel\b|\b(lifting|yoga|suspension) straps?\b/gi },

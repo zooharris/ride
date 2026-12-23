@@ -37,7 +37,7 @@ test('Understand your numbers: from Help and Settings to each lesson, and on to 
   }
   await go(page, '#/help/stc');
   await page.locator('.h-terms').getByRole('link', { name: 'STC demand' }).click();
-  await expect(page.locator('.h-detail[open]').getByText('STC demand', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'STC demand' })).toBeVisible();
   await go(page, '#/settings?open=thresholds');
   await page.getByRole('button', { name: 'What is STC?' }).click();
   await page.locator('.th-pop').getByRole('link', { name: 'Learn more' }).click();

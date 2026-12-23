@@ -26,7 +26,7 @@ export const GLOSSARY = {
   ownLoad: {
     term: 'Effective Load',
     short: 'How much a ride took out of you, as one number, from its Effective Power and how long it lasted. One hour at your FTP scores 100',
-    long: 'Antogo’s own measure of how much a ride took out of you, from how hard it was and how long it lasted. One hour of riding at your FTP scores 100, and two hours score twice what one hour does. “How hard” is the ride’s Effective Power compared with your FTP. On a ride with many surges and pauses it is lower than Training load, the figure worked out the way many popular apps do; on a steady ride the two are nearly equal. Walks, runs, strength sessions and rides scored from heart rate have a single load, which is added to Effective Load in your weekly totals, your fitness and your fatigue.',
+    long: 'Antogo’s own measure of how much a ride took out of you, from how hard it was and how long it lasted. One hour of riding at your FTP scores 100, and two hours score twice what one hour does. “How hard” is the ride’s Effective Power compared with your FTP, so the figure is individual to you: it rests on what the ride demanded of your body and on your own measured FTP, not on averages across a population of riders. On a ride with many surges and pauses it is lower than Training load, the figure worked out the way many popular apps do; on a steady ride the two are nearly equal. Walks, runs, strength sessions and rides scored from heart rate have a single load, which is added to Effective Load in your weekly totals, your fitness and your fatigue.',
   },
   ftp: {
     term: 'FTP',
@@ -36,12 +36,12 @@ export const GLOSSARY = {
   verifiedFtp: {
     term: 'Verified FTP',
     short: 'An FTP that Antogo has measured from two of your tests, a ramp test and an STC test, instead of estimating it as a fixed percentage of one test’s result',
-    long: 'An FTP that Antogo has measured from two of your tests, a ramp test and an STC test, instead of estimating it as a fixed percentage of one test’s result. Sports scientists call a figure measured in this way Critical Power, or CP. If your later rides show that you can do more, Antogo offers to raise it. It never lowers a verified FTP from your rides.',
+    long: 'An FTP that Antogo has measured from two of your tests, a ramp test and an STC test, instead of estimating it as a fixed percentage of one test’s result. This is the more accurate method for most riders, because a fixed percentage suits only the average rider. Sports scientists call a figure measured in this way Critical Power, or CP. If your later rides show that you can do more, Antogo offers to raise it. It never lowers a verified FTP from your rides.',
   },
   stc: {
     term: 'Supra-Threshold Capacity (STC)',
     short: 'The amount of work you can do above your FTP before you have to ease off, in kilojoules, a unit of energy',
-    long: 'The amount of work you can do above your FTP before you have to ease off. It is measured in kilojoules, a unit of energy. Riding a little above your FTP uses it slowly, so the effort lasts several minutes; riding far above uses it quickly, so the effort lasts a minute or two. Two riders with the same FTP can have very different amounts. An STC test measures yours.',
+    long: 'The amount of work you can do above your FTP before you have to ease off. It is measured in kilojoules, a unit of energy. Riding a little above your FTP uses it slowly, so the effort lasts several minutes; riding far above uses it quickly, so the effort lasts a minute or two. Two riders with the same FTP can have very different amounts, which most training apps cannot see. An STC test measures yours. Exercise scientists commonly call this quantity W′ (said “W prime”); Antogo calls it Supra-Threshold Capacity because that name describes what it is.',
   },
   recovery: {
     term: 'Recovery (of STC)',

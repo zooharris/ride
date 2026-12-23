@@ -33,6 +33,9 @@ function Thumb({ a }: { a: Article }) {
   return <img class="h-card-img" src={shotSrc(a.thumb, look)} alt="" loading="lazy" decoding="async" />;
 }
 
+/** A term's own page under "The numbers, explained", or that page when the term has none. */
+const termPage = (t: string) => ARTICLES.find((x) => x.parent === 'numbers' && x.title.toLowerCase().includes(t.toLowerCase()))?.id ?? 'numbers';
+
 function ArticleCard({ a, children }: { a: Article; children?: ComponentChildren }) {
   return (
     <a class="h-card panel" href={`#/help/${a.id}`}>
@@ -122,13 +125,14 @@ function Home() {
   );
 }
 
-function Crumbs({ topic, parent }: { topic?: { id: string; title: string }; parent?: Article }) {
+function Crumbs({ topic, parent, inIndex }: { topic?: { id: string; title: string }; parent?: Article; inIndex?: boolean }) {
   return (
     <nav class="h-crumbs" aria-label="Where you are">
       {canGoBack() && <BackLink class="ph-back" fallback="#/help" style="margin:0 6px 0 0" />}
-      <a href="#/help">Help</a>
-      {topic && <><span aria-hidden="true">›</span><a href={`#/help/t-${topic.id}`}>{topic.title}</a></>}
-      {parent && <><span aria-hidden="true">›</span><a href={`#/help/${parent.id}`}>{parent.title}</a></>}
+      {/* On a page the way up is in the index beside it (HelpIndex); the trail here is for the pages that have no index. */}
+      {!inIndex && <a href="#/help">Help</a>}
+      {!inIndex && topic && <><span aria-hidden="true">›</span><a href={`#/help/t-${topic.id}`}>{topic.title}</a></>}
+      {parent && <a href={`#/help/${parent.id}`}>{parent.title}</a>}
     </nav>
   );
 }
@@ -183,7 +187,7 @@ function ArticlePage({ a, q, at: section }: { a: Article; q: string; at: string 
     <div class={topic ? 'h-with-index' : undefined}>
     {topic && <HelpIndex a={a} sections={sections} />}
     <article class={`h-page${a.lesson || a.parent ? ' h-lesson' : ''}`}>
-      <Crumbs topic={topic} parent={a.parent ? articleFor(a.parent) : undefined} />
+      <Crumbs topic={topic} parent={a.parent ? articleFor(a.parent) : undefined} inIndex={!!topic} />
       <h1 class="h-title">{a.title}</h1>
       <Query.Provider value="">
         <div class="h-article" ref={body}>{a.body()}</div>
@@ -202,7 +206,7 @@ function ArticlePage({ a, q, at: section }: { a: Article; q: string; at: string 
         <section class="h-related">
           <h2>Related</h2>
           <div class="h-cards small-cards">{related.map((r) => <ArticleCard key={r.id} a={r} />)}</div>
-          {a.terms && <p class="h-terms">In the glossary: {a.terms.map((t, i) => <span key={t}>{i > 0 && ' · '}<a href={`#/help/numbers?q=${encodeURIComponent(t)}`}>{t.replace(/ \(.*/, '')}</a></span>)}</p>}
+          {a.terms && <p class="h-terms">In the glossary: {a.terms.map((t, i) => <span key={t}>{i > 0 && ' · '}<a href={`#/help/${termPage(t)}`}>{t.replace(/ \(.*/, '')}</a></span>)}</p>}
         </section>
       )}
       {(prev || next) && (

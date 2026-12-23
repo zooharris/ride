@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { MAP_STANDIN_ORIGIN } from './journeys/standinOrigin';
 
 /**
  * The pictures in Help (25 Nov 2026): the app's own pages, opened as each version of the app, at a computer's, an
@@ -25,5 +26,10 @@ export default defineConfig({
   use: { baseURL: 'http://localhost:4173/ride/', serviceWorkers: 'block', actionTimeout: 30_000, ...devices['Desktop Chrome'], ...chrome },
   // Each version in each look: the project's name is the end of the picture's name (today-iphone-light.webp).
   projects: VERSIONS.flatMap((v) => LOOKS.map((look) => ({ name: `${v.name}-${look}`, use: { ...devices['Desktop Chrome'], ...chrome, ...v.use, colorScheme: look }, metadata: v.metadata }))),
-  webServer: { command: 'npx vite preview --port 4173 --strictPort', url: 'http://localhost:4173/ride/', reuseExistingServer: true, timeout: 60_000 },
+  // The journeys' made-up town, for the ride with a map (shots/more.spec.ts), and the copy of the site that asks it.
+  globalSetup: './journeys/mapServer.ts',
+  webServer: [
+    { command: 'npx vite preview --port 4173 --strictPort', url: 'http://localhost:4173/ride/', reuseExistingServer: true, timeout: 60_000 },
+    { command: 'npx vite build --outDir dist-journeys --emptyOutDir --logLevel warn && npx vite preview --outDir dist-journeys --port 4175 --strictPort', env: { VITE_MAP_ORIGIN: MAP_STANDIN_ORIGIN }, url: 'http://localhost:4175/ride/', reuseExistingServer: true, timeout: 240_000 },
+  ],
 });

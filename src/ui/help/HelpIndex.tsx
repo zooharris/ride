@@ -80,6 +80,16 @@ function List({ a, sections, reading, onGo }: { a: Article; sections: Section[];
   );
 }
 
+/** The way across: Help's other topics, under the pages of this one (23 Dec 2026, Todd: the list must lead up and out, not only down). */
+function Others({ topic }: { topic: string }) {
+  return (
+    <div class="hx-others">
+      <span class="hx-group-h">Other topics</span>
+      <ul class="hx-pages">{TOPICS.filter((t) => t.id !== topic && t.id !== 'tools').map((t) => <li key={t.id}><a href={`#/help/t-${t.id}`}>{t.title}</a></li>)}</ul>
+    </div>
+  );
+}
+
 /** Beside the page, or a menu at its top: the same list, placed by the width there is (global.css). */
 export function HelpIndex({ a, sections }: { a: Article; sections: Section[] }) {
   const reading = useReading(sections), topic = TOPICS.find((t) => t.id === a.topic), side = useRef<HTMLElement>(null), menu = useRef<HTMLDetailsElement>(null);
@@ -92,12 +102,18 @@ export function HelpIndex({ a, sections }: { a: Article; sections: Section[] }) 
   return (
     <>
       <nav class="hx-side" ref={side} aria-label={`Pages in ${topic.title}`}>
+        <a class="hx-up" href="#/help">‹ All of Help</a>
         <a class="hx-topic" href={`#/help/t-${topic.id}`}>{topic.title}</a>
         <List a={a} sections={sections} reading={reading} />
+        <Others topic={topic.id} />
       </nav>
       <details class="hx-menu" ref={menu}>
         <summary><span>In this topic</span><b>{topic.title}</b></summary>
-        <nav aria-label={`Pages in ${topic.title}`}><List a={a} sections={sections} reading={reading} onGo={() => { if (menu.current) menu.current.open = false; }} /></nav>
+        <nav aria-label={`Pages in ${topic.title}`}>
+          <a class="hx-up" href="#/help">‹ All of Help</a>
+          <List a={a} sections={sections} reading={reading} onGo={() => { if (menu.current) menu.current.open = false; }} />
+          <Others topic={topic.id} />
+        </nav>
       </details>
     </>
   );

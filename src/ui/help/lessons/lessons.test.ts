@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fastSeconds, holdWords, slowSeconds } from '../../../engine/stc';
 import { GLOSSARY } from '../../glossary';
-import { articleFor, TOPICS } from '../articles';
-import { reference } from '../reference';
-import { matches } from '../search';
+import { ARTICLES, articleFor, TOPICS } from '../articles';
 import { DELAYED, figuresOf, holdOf, MISSES, MISSES_FROM, recoveryAt, recoveryAtPower, REST_POWERS, RIDER, SPRINTS, TESTS } from './figures';
 import { DO_THIS, LESSONS } from './lessons';
 import { lessonText } from './text';
@@ -27,10 +25,10 @@ describe('the lessons', () => {
     }
   });
   it('each leads on to lessons and to glossary entries that are found', () => {
-    const numbers = reference().find((r) => r.id === 'numbers')!.body;
+    const numbers = ARTICLES.filter((a) => a.parent === 'numbers').map((a) => a.title.toLowerCase()).join(' | ');
     for (const l of LESSONS) {
       expect((l.related ?? []).every((r) => articleFor(r)?.lesson), l.id).toBe(true);
-      for (const t of l.terms!) { expect(matches(numbers, t.toLowerCase()), t).toBeGreaterThan(0); expect(Object.values(GLOSSARY).some((g) => g.term.toLowerCase().includes(t.toLowerCase())), t).toBe(true); }
+      for (const t of l.terms!) { expect(numbers.includes(t.toLowerCase()), t).toBe(true); expect(Object.values(GLOSSARY).some((g) => g.term.toLowerCase().includes(t.toLowerCase())), t).toBe(true); }
     }
   });
   it('use no figure of speech, voice or claim the writing standard rules out', () => {

@@ -2321,6 +2321,11 @@ body { padding-left: var(--safe-l); padding-right: var(--safe-r); }
 .h-with-index { display: grid; grid-template-columns: minmax(0, 1fr); }
 .hx-side { display: none; }
 .hx-side ul, .hx-menu ul { list-style: none; margin: 0; padding: 0; }
+.hx-up { display: block; padding: 0 10px 10px; font-size: 13px; color: var(--ink-2); text-decoration: none; }
+.hx-up:hover { color: var(--accent); }
+.hx-menu .hx-up { padding: 8px 10px; font-size: 15px; }
+.hx-others { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); }
+.hx-others .hx-group-h { padding-bottom: 4px; }
 .hx-topic { display: block; padding: 0 10px 8px; font-size: 15px; font-weight: 700; color: var(--ink); text-decoration: none; }
 .hx-pages a { display: block; padding: 6px 10px; border-radius: var(--radius-s); font-size: 13.5px; line-height: 1.35; color: var(--ink-2); text-decoration: none; }
 .hx-pages a:hover { color: var(--ink); background: var(--bg-3); }

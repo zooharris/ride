@@ -16,7 +16,7 @@ export type ShotLook = 'light' | 'dark';
 export const SHOT_LOOKS: ShotLook[] = ['light', 'dark'];
 
 /** Every picture Help uses, by name. */
-export const SHOTS = ['welcome', 'setup-you', 'today', 'plan-new', 'plan', 'calendar', 'library', 'workout', 'send', 'player-devices', 'device-boxes', 'choose-device', 'riding', 'ride-summary', 'activities', 'activity', 'progress', 'insights', 'lab', 'settings', 'settings-intervals', 'settings-devices', 'restore', 'other-devices', 'garmin-key', 'check'] as const;
+export const SHOTS = ['welcome', 'setup-you', 'today', 'plan-new', 'plan', 'calendar', 'library', 'workout', 'send', 'player-devices', 'device-boxes', 'choose-device', 'riding', 'ride-summary', 'activities', 'activity', 'progress', 'insights', 'lab', 'settings', 'settings-intervals', 'settings-devices', 'restore', 'other-devices', 'garmin-key', 'check', 'map', 'numbers', 'export', 'coach', 'coach-key', 'sources', 'cockpit'] as const;
 export type ShotName = typeof SHOTS[number];
 
 export function shotVersion(): ShotVersion {

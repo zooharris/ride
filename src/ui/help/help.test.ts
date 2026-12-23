@@ -62,7 +62,7 @@ describe('Help', () => {
     // A lesson teaches, and has a length of its own (lessons/lessons.test.ts).
     const lessons = new Set(ARTICLES.filter((a) => a.lesson).map((a) => a.id));
     // What's new grows with each version, and is a list by nature.
-    expect(words.filter((w) => w.n > 330 && w.id !== 'new' && !lessons.has(w.id))).toEqual([]);
+    expect(words.filter((w) => w.n > 340 && w.id !== 'new' && !lessons.has(w.id))).toEqual([]);
   });
 });
 

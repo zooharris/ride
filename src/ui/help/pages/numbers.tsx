@@ -24,16 +24,22 @@ const slug = (k: string) => k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 
 export const NUMBERS_PAGES: Article[] = GROUPS.flatMap(([group, keys]) => keys.map((k): Article => {
   const lesson = LESSON[k];
+  // The first sentence leads; the rest follows. The glossary's own words, so the page says what the app says.
+  const parts = () => { const t = GLOSSARY[k].long, cut = t.search(/[.!?] (?=[A-Z“])/); return cut < 0 ? [t, ''] : [t.slice(0, cut + 1), t.slice(cut + 2)]; };
   return {
     id: `numbers-${slug(k)}`, topic: 'after', parent: 'numbers', group, title: GLOSSARY[k].term,
     get summary() { return sentence(GLOSSARY[k].short); },
-    related: lesson ? [lesson[0]] : [],
-    body: () => (
-      <>
-        <p class="h-lead">{sentence(GLOSSARY[k].short)}</p>
-        <p>{GLOSSARY[k].long}</p>
-        {lesson && <p>The lesson <a href={`#/help/${lesson[0]}`}>{lesson[1]}</a> explains it in full.</p>}
-      </>
-    ),
+    related: [],
+    body: () => {
+      const [first, rest] = parts();
+      return (
+        <>
+          <p class="h-lead">{first}</p>
+          {rest && <p>{rest}</p>}
+          {lesson && !/The lesson “/.test(rest) && <p>The lesson <a href={`#/help/${lesson[0]}`}>{lesson[1]}</a> explains it in full.</p>}
+          {lesson && /The lesson “/.test(rest) && <p><a href={`#/help/${lesson[0]}`}>Open the lesson “{lesson[1]}”.</a></p>}
+        </>
+      );
+    },
   };
 }));

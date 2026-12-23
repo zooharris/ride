@@ -32,7 +32,8 @@ const warmHard = (minutes = 14): WorkoutStep[] => [
 ];
 const warmEasy = (minutes: number, cadence?: number): WorkoutStep[] => [st(minutes, 0.5, 0.6, { label: 'Warm up', cues: [c('focus', 0, 'Ease in. Light gear, smooth circles.')], ...(cadence ? { cadence } : {}) })];
 
-interface Level { change: string; blocks: WorkoutBlock[] }
+/** `subtitle`: what this level is, when the family's own subtitle would be true of only some of its levels. */
+interface Level { change: string; blocks: WorkoutBlock[]; subtitle?: string }
 interface FamilyDef {
   key: string; name: string; subtitle: string; bases: Basis[]; purpose: string; physiology: string; why: string;
   skills?: Skill[]; indoorWhy?: string; easyDay?: boolean;
@@ -279,10 +280,10 @@ const FAMILIES: FamilyDef[] = [
     physiology: 'Threshold power and clearing the burn of hard surges.',
     why: 'The "over" floods the legs; the "under" teaches them to clear it while still working. That is what a surging climb or a fast group asks for.',
     levels: [
-      { change: 'two sets', blocks: gp(2, 1.08, 3) },
+      { change: 'two sets', blocks: gp(2, 1.08, 3), subtitle: 'Over-unders, 2 × 10 minutes' },
       { change: 'a third set', blocks: gp(3, 1.08, 3) },
       { change: 'overs at 110%', blocks: gp(3, 1.1, 3) },
-      { change: 'sets of 13 minutes, four overs each', blocks: gp(3, 1.1, 4) },
+      { change: 'sets of 13 minutes, four overs each', blocks: gp(3, 1.1, 4), subtitle: 'Over-unders, 3 × 13 minutes' },
     ] },
   { key: 'edinburg-gap', name: 'Edinburg Gap', subtitle: '30/15s, then tempo on tired legs', bases: ['power'],
     purpose: 'Two sets of thirty seconds hard and fifteen easy, where breathing stays high the whole way, then a block of tempo on loaded legs.',
@@ -299,20 +300,20 @@ const FAMILIES: FamilyDef[] = [
     physiology: 'Anaerobic capacity and threshold power, ridden together.',
     why: 'A hard start fills the legs first, so the threshold minutes that follow are ridden under pressure from the first second. It is the start of a climb or a breakaway.',
     levels: [
-      { change: 'four efforts', blocks: tr(4, 40, 5) },
+      { change: 'four efforts', blocks: tr(4, 40, 5), subtitle: 'Hard starts, 4 × 5 minutes' },
       { change: 'a fifth effort', blocks: tr(5, 40, 5) },
       { change: 'hard starts of 50 seconds', blocks: tr(5, 50, 5) },
-      { change: 'efforts of 6 minutes', blocks: tr(5, 50, 6) },
+      { change: 'efforts of 6 minutes', blocks: tr(5, 50, 6), subtitle: 'Hard starts, 5 × 6 minutes' },
     ] },
   { key: 'damascus', name: 'Damascus', subtitle: 'Race simulation, 75 minutes', bases: ['power'],
     purpose: 'The efforts of a road race in the order a race has them: surges in the bunch, attacks you have to hold, a climb that steepens, and a sprint on what is left.',
     physiology: 'Repeated surges, threshold and anaerobic capacity, as racing asks for them.',
     why: 'In the order a race happens: surges in the bunch, an attack you have to hold, a climb that steepens, a sprint on what is left.',
     levels: [
-      { change: 'one attack', blocks: dm(1, 8) },
+      { change: 'one attack', blocks: dm(1, 8), subtitle: 'Race simulation, 66 minutes' },
       { change: 'a second attack', blocks: dm(2, 8) },
-      { change: 'a climb of 10 minutes', blocks: dm(2, 10) },
-      { change: 'a third attack', blocks: dm(3, 10) },
+      { change: 'a climb of 10 minutes', blocks: dm(2, 10), subtitle: 'Race simulation, 77 minutes' },
+      { change: 'a third attack', blocks: dm(3, 10), subtitle: 'Race simulation, 86 minutes' },
     ] },
   { key: 'high-bridge', name: 'High Bridge', subtitle: 'Threshold late, on tired legs', bases: ['power', 'hr'],
     purpose: 'Fifty minutes of endurance riding first, then threshold efforts on the legs it leaves you, and two short sprints to finish.',
@@ -342,7 +343,7 @@ const FAMILIES: FamilyDef[] = [
       { change: '60 minutes', blocks: bb(60, 4) },
       { change: '75 minutes', blocks: bb(75, 4) },
       { change: '90 minutes', blocks: bb(90, 4) },
-      { change: 'six sprints', blocks: bb(90, 6) },
+      { change: 'six sprints', blocks: bb(90, 6), subtitle: 'Rolling endurance with six short sprints' },
     ] },
   { key: 'belle-isle', name: 'Belle Isle', subtitle: 'Leg speed', bases: ['power', 'hr'], easyDay: true, skills: ['leg-speed', 'smooth'],
     indoorWhy: 'Holding 120 rpm at light resistance needs the steady surface of a trainer.',
@@ -381,7 +382,7 @@ const FAMILIES: FamilyDef[] = [
 /** Every guide ride, levels 1 to 4 of each family. */
 export const GUIDE_RIDES: Workout[] = FAMILIES.flatMap((f) => f.levels.map((lv, i) => {
   const base: Workout = {
-    id: `g-${f.key}-${i + 1}`, name: `${f.name}, level ${i + 1}`, subtitle: f.subtitle, kind: 'ride', source: 'library', setting: 'any',
+    id: `g-${f.key}-${i + 1}`, name: `${f.name}, level ${i + 1}`, subtitle: lv.subtitle ?? f.subtitle, kind: 'ride', source: 'library', setting: 'any',
     family: 'endurance', bases: f.bases, phases: ['any'], purpose: f.purpose, physiology: f.physiology, blocks: lv.blocks,
     why: f.why, levelChange: i === 0 ? undefined : lv.change, ...(f.skills ? { skills: f.skills } : {}), ...(f.indoorWhy ? { indoorWhy: f.indoorWhy } : {}),
   };

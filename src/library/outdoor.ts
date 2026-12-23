@@ -23,6 +23,10 @@ function warmUp(): WorkoutBlock[] {
 
 interface Set { reps: number; work: number; lo: number; hi: number; rest: number; label: string }
 
+/** The set as blocks. A set with no rest has no rest step: a rest of 0 minutes would go to devices as a step of 0 seconds. */
+const setOf = (s: Set): WorkoutBlock =>
+  ({ kind: 'repeat', times: s.reps, label: s.label, steps: [step(s.work, s.lo, { intensityHigh: s.hi }), ...(s.rest > 0 ? [step(s.rest, 0.55, { label: 'Easy between' })] : [])] });
+
 function trail(opts: {
   id: string; name: string; family: Family; phases: Phase[]; bases: Array<'power' | 'hr'>;
   total: number; set?: Set; purpose: string; physiology?: string;
@@ -31,8 +35,7 @@ function trail(opts: {
   let used = 25;
   if (opts.set) {
     const s = opts.set;
-    const body: WorkoutStep[] = [step(s.work, s.lo, { intensityHigh: s.hi }), step(s.rest, 0.55, { label: 'Easy between' })];
-    blocks.push({ kind: 'repeat', times: s.reps, label: s.label, steps: body });
+    blocks.push(setOf(s));
     used += s.reps * (s.work + s.rest);
   }
   const fill = opts.total - used - 5;
@@ -47,7 +50,7 @@ function finish(opts: { id: string; name: string; total: number; set: Set; purpo
   const setMinutes = opts.set.reps * (opts.set.work + opts.set.rest);
   const fill = opts.total - 25 - setMinutes - 5;
   if (fill > 0) blocks.push(step(fill, 0.6, { intensityHigh: 0.72, label: 'Zone 2' }));
-  blocks.push({ kind: 'repeat', times: opts.set.reps, label: opts.set.label, steps: [step(opts.set.work, opts.set.lo, { intensityHigh: opts.set.hi }), ...(opts.set.rest ? [step(opts.set.rest, 0.55, { label: 'Easy between' })] : [])] });
+  blocks.push(setOf(opts.set));
   blocks.push(step(5, 0.5, { label: 'Cool down', cues: [{ at: 0, text: 'The work is done. Spin it out easy.' }] }));
   return { id: opts.id, name: opts.name, family: opts.set.label === 'Tempo' ? 'tempo' : 'sweetspot', phases: ['build', 'peak'], bases: BOTH, purpose: opts.purpose, physiology: opts.physiology, blocks, source: 'library', setting: 'outdoor', kind: 'ride' };
 }

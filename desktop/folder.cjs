@@ -8,7 +8,7 @@ const path = require('path');
 function inside(root, rel) {
   if (typeof rel !== 'string' || rel.includes('\0')) throw new Error('Not a file name.');
   const full = path.resolve(root, rel);
-  if (full !== root && !full.startsWith(root + path.sep)) throw new Error('Outside the chosen folder.');
+  if (full !== root && !full.startsWith(root + path.sep)) throw new Error('Outside the folder you chose.');
   return full;
 }
 /**
@@ -39,8 +39,8 @@ function createFolder({ fs, keptFile, choose, download }) {
   const kept = () => { try { const k = JSON.parse(fs.readFileSync(keptFile, 'utf8')); return typeof k.root === 'string' ? k.root : null; } catch { return null; } };
   const root = () => {
     const r = kept();
-    if (!r) { const e = new Error('No folder is chosen on this Mac.'); e.kind = 'unreachable'; throw e; }
-    try { if (!fs.statSync(r).isDirectory()) throw new Error(); } catch { const e = new Error('The folder cannot be found. It may have been moved or renamed, or its storage app may be signed out.'); e.kind = 'unreachable'; throw e; }
+    if (!r) { const e = new Error('You have not chosen your Antogo folder on this Mac yet.'); e.kind = 'unreachable'; throw e; }
+    try { if (!fs.statSync(r).isDirectory()) throw new Error(); } catch { const e = new Error('Your Antogo folder could not be found. It may have been moved or renamed, or you may be signed out of its storage app.'); e.kind = 'unreachable'; throw e; }
     return r;
   };
   // The folder as the pages are told of it: its name, with the service it is in, and that service on its own.
@@ -67,7 +67,7 @@ function createFolder({ fs, keptFile, choose, download }) {
      */
     adopt(from) {
       const picked = from.keptRoot();
-      if (!picked) { const e = new Error('No folder is waiting to be used.'); e.kind = 'unreachable'; throw e; }
+      if (!picked) { const e = new Error('The folder you chose is no longer available. Choose your Antogo folder again.'); e.kind = 'unreachable'; throw e; }
       fs.writeFileSync(keptFile, JSON.stringify({ root: picked, at: new Date().toISOString() }), { mode: 0o600 });
       from.forget();
       return about(picked);
@@ -117,7 +117,7 @@ function createFolder({ fs, keptFile, choose, download }) {
         const tmp = `${full}.tmp`;
         fs.writeFileSync(tmp, Buffer.from(bytes.buffer ? new Uint8Array(bytes.buffer, bytes.byteOffset || 0, bytes.byteLength) : bytes));
         fs.renameSync(tmp, full);
-      } catch (e) { const err = new Error(`The folder cannot be written to (${e.code || e.message}).`); err.kind = 'unwritable'; throw err; }
+      } catch (e) { const err = new Error(`Your Antogo folder could not be written to. The reason given was ${e.code || e.message}.`); err.kind = 'unwritable'; throw err; }
       return true;
     },
     write(rel, text) {
@@ -130,7 +130,7 @@ function createFolder({ fs, keptFile, choose, download }) {
         const tmp = `${full}.tmp`;
         fs.writeFileSync(tmp, text);
         fs.renameSync(tmp, full);
-      } catch (e) { const err = new Error(`The folder cannot be written to (${e.code || e.message}).`); err.kind = 'unwritable'; throw err; }
+      } catch (e) { const err = new Error(`Your Antogo folder could not be written to. The reason given was ${e.code || e.message}.`); err.kind = 'unwritable'; throw err; }
       return true;
     },
   };

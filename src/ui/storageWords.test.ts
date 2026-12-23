@@ -27,7 +27,7 @@ describe('the words, by where they are read', () => {
   it('the iPhone and iPad app names the two that work there, and says why the other two do not', () => {
     for (const w of [pickFolderWords('ios'), setupFolderWords('ios')]) {
       expect(w).toContain('iCloud Drive or Dropbox');
-      expect(w).toContain('OneDrive and Google Drive work on a Mac only, because their iPhone and iPad apps do not let other apps choose a folder.');
+      expect(w).toContain('A folder in OneDrive or Google Drive cannot be chosen on an iPhone or iPad, because those apps do not let other apps choose a folder.');
       expect(w).not.toMatch(/\(iCloud Drive, Dropbox, OneDrive/);
     }
   });
@@ -35,7 +35,7 @@ describe('the words, by where they are read', () => {
   it('a Mac names all four, and what OneDrive and Google Drive mean for an iPhone or iPad', () => {
     for (const w of [pickFolderWords('mac'), setupFolderWords('mac')]) {
       expect(w).toContain('iCloud Drive, Dropbox, OneDrive or Google Drive');
-      expect(w).toContain('OneDrive and Google Drive work on a Mac only');
+      expect(w).toContain('A folder in OneDrive or Google Drive cannot be chosen on an iPhone or iPad');
       expect(w).toContain('To keep an iPhone or iPad in step, use iCloud Drive or Dropbox.');
     }
   });
@@ -43,7 +43,7 @@ describe('the words, by where they are read', () => {
   it('anywhere else, the whole of what was tested, and nothing about any other service', () => {
     for (const w of [pickFolderWords('other'), setupFolderWords('other')]) {
       expect(w).toContain('iCloud Drive and Dropbox work on a Mac, an iPhone and an iPad');
-      expect(w).toContain('OneDrive and Google Drive work on a Mac only');
+      expect(w).toContain('A folder in OneDrive or Google Drive cannot be chosen on an iPhone or iPad');
     }
     for (const place of ['ios', 'mac', 'other'] as const) expect(pickFolderWords(place)).not.toMatch(/Box\b|pCloud|Nextcloud|Sync\.com/);
   });
@@ -54,7 +54,7 @@ describe('the words, by where they are read', () => {
     expect(macOnly(store('Google Drive'))).toBe('Google Drive');
     for (const s of ['iCloud Drive', 'Dropbox', 'none', 'unknown', undefined] as const) expect(macOnly(store(s))).toBeUndefined();
     expect(macOnly(null)).toBeUndefined();
-    expect(macOnlyWords('OneDrive')).toBe('This folder is in OneDrive. An iPhone or iPad will not be able to join it: OneDrive\'s iPhone and iPad app does not let other apps choose one of its folders. To keep an iPhone or iPad in step too, choose a folder in iCloud Drive or Dropbox.');
+    expect(macOnlyWords('OneDrive')).toBe('The folder you chose is in OneDrive. A folder in OneDrive cannot be chosen on an iPhone or iPad, because that app does not let other apps choose a folder. To keep an iPhone or iPad in step too, choose a folder in iCloud Drive or Dropbox.');
   });
 });
 

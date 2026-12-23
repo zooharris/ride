@@ -93,9 +93,9 @@ function Elsewhere({ s }: { s: HubState }) {
   const folder = s.via === 'folder' && !!s.folder.joined;
   return (
     <>
-      <p class="cx-lead">Apple Health lives on an iPhone or iPad. It is turned on there, and its readings arrive on {thisDevice()} through your folder. {s.healthArrived ? <Pill kind="on">On, from your iPhone</Pill> : <Pill>Off</Pill>}</p>
+      <p class="cx-lead">Apple Health lives on an iPhone or iPad. It is turned on there, and its readings arrive on {thisDevice()} through your Antogo folder. {s.healthArrived ? <Pill kind="on">On, from your iPhone</Pill> : <Pill>Off</Pill>}</p>
       <div class="cx-promise"><Tile name="phone" /><span><b>To turn it on, off, or change what is read:</b> open Antogo on your iPhone or iPad, then Settings › Connections › Apple Health. {thisDevice().replace(/^t/, 'T')} has no Health app, so there is nothing to switch on here.</span></div>
-      {!folder && <div class="cx-note" role="note"><span class="cx-ib" aria-hidden="true">i</span><span><b>A folder brings the readings here.</b> Choose the same folder on {thisDevice()} and on your iPhone or iPad, and what Apple Health gives Antogo there arrives here too. <a href={`${HUB}/folder`}>Keep your devices in step</a></span></div>}
+      {!folder && <div class="cx-note" role="note"><span class="cx-ib" aria-hidden="true">i</span><span><b>Your Antogo folder brings the readings here.</b> Choose the same folder on {thisDevice()} and on your iPhone or iPad, and what Apple Health gives Antogo there arrives here too. <a href={`${HUB}/folder`}>Keep your devices in step</a></span></div>}
       <ArrivedCard title="What has arrived from your iPhone or iPad" />
       <div class="cx-two"><CoachCard s={s} /><Card title="Good to know"><Ticks items={GOOD_TO_KNOW} /></Card></div>
     </>
@@ -150,7 +150,7 @@ function OnPhone({ s }: { s: HubState }) {
             <ol class="cx-ol">
               <li><span>1</span><span><b>Apple asks you</b> which readings Antogo may read. You choose each one.</span></li>
               <li><span>2</span><span><b>Antogo reads them</b> each time it opens, and shows which app or device wrote each one.</span></li>
-              <li><span>3</span><span><b>Your other devices receive them</b> through your folder, your Mac included.</span></li>
+              <li><span>3</span><span><b>Your other devices receive them</b> through your Antogo folder, your Mac included.</span></li>
             </ol>
           </Card>
           <Card title="What Antogo asks to read, and why">

@@ -145,7 +145,7 @@ export async function runIosSelfTest(): Promise<void> {
       const waiting = await ask('held', undefined, undefined, 'next');
       if (!waiting.ok || waiting.value) throw new Error(`the 'next' hold answered ${JSON.stringify(waiting)}`);
       const r = await ask('adopt');
-      if (r.ok || r.message !== 'No folder is waiting to be used.') throw new Error(`taking up with nothing chosen answered ${JSON.stringify(r)}`);
+      if (r.ok || r.message !== 'The folder you chose is no longer available. Choose your Antogo folder again.') throw new Error(`taking up with nothing chosen answered ${JSON.stringify(r)}`);
       const after = await ask('held');
       if (JSON.stringify(after) !== JSON.stringify(before)) throw new Error(`the folder in use changed: ${JSON.stringify(before)} to ${JSON.stringify(after)}`);
       return 'nothing waiting; the folder in use unchanged';

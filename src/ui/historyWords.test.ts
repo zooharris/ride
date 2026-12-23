@@ -21,7 +21,7 @@ describe('what Settings, History says of the other devices (23 Dec 2026)', () =>
     expect(await inStepNow()).toBe('separate');
   });
   it('only the folder is said to carry activities', () => {
-    expect(otherDevicesWords('folder').rest).toContain('goes into the folder as its original file');
+    expect(otherDevicesWords('folder').rest).toContain('goes into your Antogo folder as its original file');
     expect(otherDevicesWords('folder').rest).not.toMatch(/each of your devices|do not travel|stay on/);
     expect(otherDevicesWords('intervals').rest).toContain('do not travel this way');
     expect(otherDevicesWords('separate').rest).toContain('stay on this device');

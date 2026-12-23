@@ -168,7 +168,7 @@ export function stepTargets(step: WorkoutStep, profile: Profile): { watts: strin
 
 /**
  * A step's breathing target (Step 5, 11 Nov 2026), worked out from its power target and the rider's two zone
- * tables, or undefined when the rider has no breathing zones. A single value is a band of 5% either side, as in the player.
+ * tables, or undefined when the rider has no breathing zones. A single value is a band of 3% either side.
  */
 export function stepBreath(step: WorkoutStep, profile: Profile): BreathTarget | undefined {
   if (step.allOut) return undefined;

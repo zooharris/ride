@@ -132,7 +132,7 @@ const b64 = (bytes: Uint8Array): string => {
 const unb64 = (s: string): Uint8Array => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
 /** What an iPhone or iPad app's own side from before a call says (18 Dec 2026): pages and side ship together, so only in a mismatched build. */
-const OLD_SIDE = 'This copy of the app cannot switch to a new folder. Update it, then choose the folder again.';
+const OLD_SIDE = 'This copy of the app could not switch to the folder you chose. Update the app, and then choose your Antogo folder again.';
 let iosSide: AppSide | null | undefined;
 /** What the iPhone and iPad app's own side says the device is, once it has answered (10 Dec 2026). */
 let iosDevice: 'iPhone' | 'iPad' | 'Mac' | undefined;
@@ -199,7 +199,7 @@ function iOS(): AppSide | null {
       } catch (e) {
         const err = e as { code?: string; message?: string };
         if (err.code === 'UNIMPLEMENTED') return { ok: false, kind: 'unreachable', message: OLD_SIDE };
-        return { ok: false, kind: err.code ?? 'unreachable', message: err.message ?? 'The folder could not be reached.' };
+        return { ok: false, kind: err.code ?? 'unreachable', message: err.message ?? 'Your Antogo folder could not be reached.' };
       }
     }) as AppSide['folder'],
     // Apple Health (11 Dec 2026): the plugin's own calls, as they are. Apple's prompts appear only from the two "allow" calls.
@@ -228,7 +228,7 @@ function iOS(): AppSide | null {
  * rather than standing bare as if it were the whole story.
  */
 export function iosHeld(label: string | undefined, service: string | undefined): HeldFolder {
-  const name = label ?? 'the folder';
+  const name = label ?? 'Your Antogo folder';
   const s = serviceOf(service, 'unknown');
   if (s === 'unknown') return { label: `${name}, in storage ${thisDevice()} cannot name`, service: s };
   return { label: name, ...(s ? { service: s } : {}) };

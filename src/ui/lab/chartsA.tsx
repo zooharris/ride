@@ -66,6 +66,9 @@ function FitnessPage({ L }: { L: LabData }) {
   const ticks = dayTicks(L.from, addDays(L.from, x1));
   const gains = useMemo(() => weeklyGain(L.series, L.from, L.to, (d) => weekStart(d)), [L.series, L.from, L.to]);
   const lastGain = gains[gains.length - 1];
+  // The weekly chart keeps a fifth of its height clear above the dashed line, so the line's figure stands between it and the frame (23 Dec 2026).
+  const gLo = Math.min(0, ...gains.map((g) => g.gain)), gHi = Math.max(rampWise(), ...gains.map((g) => g.gain)), gPad = (gHi - gLo) * 0.06;
+  const gMin = gLo < 0 ? gLo - gPad : 0, gMax = Math.max(gHi + gPad, (rampWise() - 0.21 * gMin) / 0.79);
   const todayRule = proj.length ? [{ x: x(L.t), label: 'Today', color: C.white, dash: '2 3' }] : [];
   const join = (k: 'ctl' | 'atl' | 'tsb') => [[x(last.date), last[k]] as [number, number], ...proj.map((p) => [x(p.date), p[k]] as [number, number])];
   const top: Series[] = [
@@ -115,7 +118,7 @@ function FitnessPage({ L }: { L: LabData }) {
         series={[{ name: 'Form', kind: 'line', pts: s.map((p) => [x(p.date), p.tsb]), color: C.white, width: 2.2, colorAt: (y) => formColor(y) }, ...(proj.length ? [{ name: 'Form, if the plan is ridden', kind: 'line' as const, pts: join('tsb'), color: C.grey, width: 1.6, dash: '5 4' }] : [])]}
         bands={clearOfLine([{ y0: fLo, y1: formEdges().much, color: FORM_C[0], label: 'Too much', opacity: 0.13 }, { y0: formEdges().much, y1: formEdges().building, color: FORM_C[1], label: 'Building', opacity: 0.11 }, { y0: formEdges().building, y1: formEdges().fresh, color: FORM_C[2], label: 'Balanced', opacity: 0.12 }, { y0: formEdges().fresh, y1: fHi, color: FORM_C[3], label: 'Fresh', opacity: 0.12 }], [...s.map((p) => [x(p.date), p.tsb] as [number, number]), ...(proj.length ? join('tsb') : [])], x1, fHi - fLo)}
         rules={todayRule.map((r) => ({ ...r, label: undefined }))} snap={all.map((p) => x(p.date))} at={at} onAt={setAt} yFmt={(v) => sg(v)} />
-      {gains.length > 1 && <Scope title="Fitness gained each week" label="Fitness gained or lost each week" height={140} x0={0} x1={x1} xTicks={ticks}
+      {gains.length > 1 && <Scope title="Fitness gained each week" label="Fitness gained or lost each week" height={140} yMin={gMin} yMax={gMax} x0={0} x1={x1} xTicks={ticks}
         series={[{ name: 'Gained in the week', kind: 'bars', pts: gains.map((g) => [x(g.start) + 3, g.gain] as [number, number]), color: C.good, barW: 5, opacity: 0.9, colorAt: (y) => (y > rampWise() ? C.vo2 : y < 0 ? C.grey : C.good) }]}
         rules={[{ y: rampWise(), label: `+${rampWise()}`, color: C.vo2, dash: '3 4' }, { y: 0, color: C.grey2, dash: '0' }, ...todayRule.map((r) => ({ ...r, label: undefined }))]} yFmt={(v) => sg(v)} />}
     </ChartShell>
@@ -277,11 +280,12 @@ export const recordsChart: LabChart = {
     const rows = lines.map((l) => boardRow(l, L.from, L.to, L.earliest));
     const whole = L.from <= L.earliest, n = rows.filter((r) => r.isNew).length;
     const newest = [...rows].sort((a, b) => (a.record.date < b.record.date ? 1 : -1))[0];
-    // A load record says which load in its words, so its figure is the number alone.
-    const load = newest?.line.unit === 'load', what = !newest ? '' : load ? `biggest ${midSentence(metricNames().load)} in one ride` : newest.line.label.toLowerCase();
+    // A load record says which load in its words, so its figure is the number alone. The line is worded to fit two rows of
+    // the narrowest iPhone's card with its date (23 Dec 2026).
+    const load = newest?.line.unit === 'load', what = !newest ? '' : load ? `biggest ${midSentence(metricNames().load)}` : newest.line.label.toLowerCase();
     return { mini: <Mini label="This period's best for each record, as a share of the record" bars={{ vals: rows.map((r) => (r.share ?? 0) * 100), colors: rows.map((r) => (r.period && r.period.value >= r.record.value ? C.gold : C.grey2)) }} />,
       figure: whole || !n ? (newest ? recordValue(newest.record.value, newest.line.unit, L.imperial).slice(0, load ? 1 : 2).filter(Boolean).join(' ') : undefined) : `${n}`,
-      label: whole || !n ? (newest ? `your newest record: ${what}${newest.line.group === 'power' ? ' of power' : ''}, ${short(newest.record.date)}` : 'no records yet') : `new ${n === 1 ? 'best' : 'bests'} in this period` };
+      label: whole || !n ? (newest ? `newest record: ${what}${newest.line.group === 'power' ? ' of power' : ''}, ${short(newest.record.date)}` : 'no records yet') : `new ${n === 1 ? 'best' : 'bests'} in this period` };
   },
   Page: RecordsPage,
 };

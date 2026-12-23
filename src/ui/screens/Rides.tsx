@@ -56,8 +56,7 @@ import { bestAverage, breathFields, rampBreathingFromStreams, rampResult, result
 import { breathBand, buildTimeline } from '../../player/timeline';
 import { rampContextFor } from '../maxHrSeen';
 import { TestResults } from '../TestResults';
-import { useWidth } from '../useWidth';
-import { FULL_IN_STRIP, stripFullNames } from '../numberGroups';
+import { FULL_IN_STRIP } from '../numberGroups';
 import { TwoRecordings } from '../TwoRecordings';
 import { activityWords, onReadsBuilt, readOne, readsInput } from '../reads';
 import { fahrenheit, miles, weightSystem } from '../../engine/units';
@@ -748,14 +747,13 @@ function AboutActivity({ data, streamsReady, ride: r, replaced, breathSensor }: 
 /** The headline numbers across the top of an activity, before the detail: the few a rider looks for first. The full list stays under Numbers. */
 /** Load, then power, in the family that leads. */
 const headline = () => ['Moving time', 'Time', 'Distance', ...(family() === 'effective' ? ['Effective Load', 'Load', 'Effective Power'] : ['Training load', 'Weighted power']), 'Average heart rate', 'Total climbing', 'Average pace'];
-const SHORT: Record<string, string> = { 'Moving time': 'moving time', Time: 'time', Distance: 'distance', 'Effective Load': 'load', Load: 'load', 'Training load': 'load', 'Effective Power': 'effective power', 'Weighted power': 'weighted power', 'Average heart rate': 'average heart rate', 'Total climbing': 'climbing', 'Average pace': 'average pace' };
+const SHORT: Record<string, string> = { 'Moving time': 'moving time', Time: 'time', Distance: 'distance', Load: 'load', 'Average heart rate': 'average heart rate', 'Total climbing': 'climbing', 'Average pace': 'average pace' };
 function SummaryStrip({ items }: { items: Array<[string, string | number | undefined, string?]> }) {
-  const [box, width] = useWidth<HTMLDivElement>(480);
   const shown = headline().map((k) => items.find(([n, v]) => n === k && v !== undefined && v !== '')).filter((x): x is [string, string | number, string?] => !!x).slice(0, 5);
   if (shown.length < 2) return null;
   return (
-    <div class="sum-strip" ref={box}>
-      {shown.map(([k, v, hint]) => <div key={k} title={hint}><b class="num">{v}</b><span>{stripFullNames(width, shown.length) && FULL_IN_STRIP.has(k) ? k : SHORT[k]}</span></div>)}
+    <div class="sum-strip">
+      {shown.map(([k, v, hint]) => <div key={k} title={hint}><b class="num">{v}</b><span>{FULL_IN_STRIP.has(k) ? midSentence(k) : SHORT[k]}</span></div>)}
     </div>
   );
 }

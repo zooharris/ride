@@ -422,7 +422,7 @@ function YearPage({ L }: { L: LabData }) {
         {d.names.length > 1 && <p>Also: {d.names.slice(1).join(', ')}</p>}
         {d.names.length > 0 && <Kv rows={[
           { name: 'Time', value: hm(d.seconds / 3600) },
-          { name: 'Load', value: `${Math.round(d.tss)}` },
+          { name: metricNames().load, value: `${Math.round(d.tss)}` },
           ...(work > 0 ? [{ name: 'Work', value: `${Math.round(work).toLocaleString()} kJ` }] : []),
           ...(power ? [{ name: 'Average power', value: `${Math.round(power.averagePower!)} W` }] : []),
           ...(dWeek ? [{ name: 'That week', value: hm(weekTotal(dWeek)) }] : []),
@@ -437,7 +437,7 @@ function YearPage({ L }: { L: LabData }) {
       </div>}
       how={<>Each small square is a day; each column a week, with the newest on the right. The color is the kind of training that day, and the brighter the square, the heavier the day against your own training days. Beneath, each bar is that week’s hours, split by kind. A ride your calendar ties to a workout is the kind that workout is. Any other ride is named for where its work mostly was: the hardest kind that was a real part of it, which means {KIND_MINUTES.sprint} minutes and {Math.round(KIND_SHARE.sprint * 100)}% of the ride above VO2max, {KIND_MINUTES.vo2} minutes and {Math.round(KIND_SHARE.vo2 * 1000) / 10}% at VO2max, {KIND_MINUTES.threshold} and {Math.round(KIND_SHARE.threshold * 100)}% at threshold, or {KIND_MINUTES.tempo} and {Math.round(KIND_SHARE.tempo * 100)}% at tempo; otherwise endurance, or recovery when short and easy. A few minutes of hard starts and hills in a long ride do not make it a sprint day. Run a finger over a square to read the day; press it to open it.</>}
       plain={<>Look for columns with no color at all (weeks off) and for runs of bright squares with no dim ones between (little recovery). A steady scatter, mostly blue with a few warmer squares each week, is what consistent training looks like.</>}
-      table={{ name: `The year in days to ${L.t}`, head: ['Date', 'Kind', 'Load', 'Hours', 'Activities'], rows: days.filter((x) => x.names.length).map((x) => [x.date, KIND_NAME[x.kind ?? 'other'], Math.round(x.tss), (x.seconds / 3600).toFixed(2), x.names.join('; ')]).reverse() }}
+      table={{ name: `The year in days to ${L.t}`, head: ['Date', 'Kind', metricNames().load, 'Hours', 'Activities'], rows: days.filter((x) => x.names.length).map((x) => [x.date, KIND_NAME[x.kind ?? 'other'], Math.round(x.tss), (x.seconds / 3600).toFixed(2), x.names.join('; ')]).reverse() }}
       question={{ id: 'enough', ask: 'Am I riding enough, and regularly?' }}
     >
       <div ref={ref} class="sc">
@@ -520,11 +520,11 @@ function RecoveryPage({ L }: { L: LabData }) {
         <div class="lc-when">{longDay(day)}</div>
         {judged > 0 && <Pill color={outside.length === 0 ? C.good : outside.length === 1 ? C.gold : C.watch}>{outside.length === 0 ? 'Inside your normal range' : outside.length === 1 ? 'One reading outside your normal' : `${outside.length} readings outside your normal`}</Pill>}
         <Kv rows={[...have.map((n) => { const def = M.def(n.id)!, v = M.values(n.id).get(day), nb = M.normal(n.id)?.get(day); return { name: def.name, value: v == null ? '–' : fmtValue(def, v) + (nb ? ` · normal ${fmtValue(def, nb[0], false)} to ${fmtValue(def, nb[1])}` : ''), color: NIGHT_C[n.id], kind: 'dot' as const }; }),
-          { name: 'Load that day', value: `${Math.round(stress.get(day)?.tss ?? 0)}`, color: C.gold, kind: 'block' as const }, { name: 'The day before', value: `${Math.round(stress.get(addDays(day, -1))?.tss ?? 0)}` }]} />
+          { name: `${metricNames().load} that day`, value: `${Math.round(stress.get(day)?.tss ?? 0)}`, color: C.gold, kind: 'block' as const }, { name: 'The day before', value: `${Math.round(stress.get(addDays(day, -1))?.tss ?? 0)}` }]} />
         {have.map((n) => { const wv = where(n.id, day); return wv ? <p key={n.id}>{M.def(n.id)!.name}: {wv}.</p> : null; })}
       </> : null}
       context={<>Recovery · your mornings over {periodWords(L)}, against your own normal</>}
-      legend={<Legend items={[{ name: 'Each morning', color: C.cyan, kind: 'dot' }, { name: 'Outside your normal, the wrong way', color: C.watch, kind: 'dot' }, { name: '7-day average', color: C.cyan }, { name: 'Your normal range (the 28 mornings before)', color: C.cyan, kind: 'block' }, { name: 'Load', color: C.gold, kind: 'block' }]} />}
+      legend={<Legend items={[{ name: 'Each morning', color: C.cyan, kind: 'dot' }, { name: 'Outside your normal, the wrong way', color: C.watch, kind: 'dot' }, { name: '7-day average', color: C.cyan }, { name: 'Your normal range (the 28 mornings before)', color: C.cyan, kind: 'block' }, { name: `${metricNames().load} each day`, color: C.gold, kind: 'block' }]} />}
       how={<>One lane for each overnight reading you have, with your training underneath. A point is a morning; the line is the average of the seven days to it; the shaded band is your own normal range, worked out from the 28 mornings before each day. A larger orange point is a morning outside that range in the direction that usually means strain. The gold bars at the foot are each day’s {midSentence(metricNames().load)}, so cause sits under effect. Run a finger across to read a morning in every lane at once.{have.some((n) => L.measures.sourceChanges(n.id).length) ? ' A thin dotted upright line in a lane marks the day its source changed, as on Today (Settings, Connections, Sources).' : ''}</>}
       plain={<>Points inside the shaded band are ordinary mornings for you. Heart-rate variability under the range, or resting heart rate over it, for two or three mornings running is the usual sign of fatigue, illness or poor sleep. The range needs seven mornings before it is drawn.</>}
       table={{ name: `Recovery ${L.from} to ${L.to}`, head: ['Date', ...have.map((n) => `${M.def(n.id)!.name}${M.def(n.id)!.unit ? ` (${M.def(n.id)!.unit})` : ''}`)], rows: snaps.map((k) => { const d = addDays(L.from, k); return [d, ...have.map((n) => { const v = M.values(n.id).get(d); return v == null ? '' : v.toFixed(M.def(n.id)!.digits); })]; }).reverse() }}

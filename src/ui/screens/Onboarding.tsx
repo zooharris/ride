@@ -276,7 +276,7 @@ export function Onboarding() {
                 {appKind() === 'ios'
                   ? <><p>After a few questions about you, {APP_SHORT_NAME} opens Apple Health's page, where you turn reading on. Apple then asks which readings {APP_SHORT_NAME} may read.</p>
                     <div><button class="btn sm" onClick={() => then(GO.health)} disabled={busy}>Answer the questions, then turn on Apple Health</button></div></>
-                  : <p>Apple Health is turned on in the {APP_SHORT_NAME} app on your iPhone or iPad. Its readings then reach {thisDevice()} through a folder you share between your devices: see “I have {APP_SHORT_NAME} on another device”.</p>}
+                  : <p>Apple Health is turned on in the {APP_SHORT_NAME} app on your iPhone or iPad. Its readings then reach {thisDevice()} through your Antogo folder: see “I have {APP_SHORT_NAME} on another device”.</p>}
               </Opt>
               <Opt icon="link" name="Intervals.icu" what="Whatever your devices send there" open={opt === 'intervals'} onToggle={() => toggle('intervals')}>
                 <p>If you use Intervals.icu, connect it now: {APP_SHORT_NAME} takes your FTP, heart rates and weight from it, receives the rides and readings your devices send there, and finds its saved copy from your other devices if there is one.</p>
@@ -286,9 +286,9 @@ export function Onboarding() {
                 <p>Any .fit, .tcx or .gpx file from any device or app, or your device maker's whole-account export. After a few questions about you, {APP_SHORT_NAME} opens Connections, where Add files brings them in.</p>
                 <div><button class="btn sm" onClick={() => then(GO.files)} disabled={busy}>Answer the questions, then add files</button></div>
               </Opt>
-              <Opt icon="folder" name={`I have ${APP_SHORT_NAME} on another device`} what="Choose the folder your other devices use" open={opt === 'device'} onToggle={() => toggle('device')} last>
-                <p><b>Through a folder:</b> {setupFolderWords(storagePlace(appKind()))} After a few questions about you, {APP_SHORT_NAME} opens the page where you choose the same folder, and shows what joining would bring before it does.</p>
-                <div><button class="btn sm" onClick={() => then(GO.folder)} disabled={busy}>Answer the questions, then choose the folder</button></div>
+              <Opt icon="folder" name={`I have ${APP_SHORT_NAME} on another device`} what="Choose the same folder that you chose there" open={opt === 'device'} onToggle={() => toggle('device')} last>
+                <p><b>Through your Antogo folder:</b> {setupFolderWords(storagePlace(appKind()))} After a few questions about you, {APP_SHORT_NAME} opens the page where you choose your Antogo folder, and shows what joining would bring before it does.</p>
+                <div><button class="btn sm" onClick={() => then(GO.folder)} disabled={busy}>Answer, then choose your Antogo folder</button></div>
                 <p><b>From a backup file:</b> choose a file you made with <i>Back up everything</i>, from wherever you keep it. You are shown what it holds before anything is restored.</p>
                 <div>{filePick('Choose a backup file', 'btn sm')}</div>
                 <p><b>Through Intervals.icu:</b> if your other devices keep in step there, connect it above; {APP_SHORT_NAME} finds their saved copy and asks what to do.</p>
@@ -366,7 +366,7 @@ export function Onboarding() {
           </div>
 
           <div class="ob-numbers">
-            {numberField('ftp', 'FTP (watts)', 'The most power you can hold for about an hour. Power targets are shares of it.', within(50, 600, 'FTP'), () => (
+            {numberField('ftp', 'FTP (watts)', 'The highest power you can hold in a steady state. Power targets are shares of it.', within(50, 600, 'FTP'), () => (
               <p class="small" style="margin:0">
                 {hints?.ftp
                   ? <>Your history has an estimate: <b>{hints.ftp.value} W</b>, {hints.ftp.from}. <button class="btn sm" onClick={() => setBox('ftp', { source: 'estimate', estimate: hints.ftp! })}>Use this estimate</button><br /></>
@@ -376,7 +376,7 @@ export function Onboarding() {
                   : 'Without a power meter or smart trainer there is nothing to set it from, and you don\'t need it: rides go by heart rate.'}
               </p>
             ))}
-            {numberField('lthr', 'Threshold heart rate (bpm)', 'The heart rate you can hold for about an hour, flat out. Heart-rate targets are shares of it.', within(80, 220, 'Threshold heart rate'), () => (
+            {numberField('lthr', 'Threshold heart rate (bpm)', 'Your heart rate when you ride steadily at your FTP. Heart-rate targets are shares of it.', within(80, 220, 'Threshold heart rate'), () => (
               <p class="small" style="margin:0">
                 {hints?.lthr ? <>Your history has an estimate: <b>{hints.lthr.value} bpm</b>, from {hints.lthr.from}. <button class="btn sm" onClick={() => setBox('lthr', { source: 'estimate', estimate: hints.lthr! })}>Use this estimate</button><br /></> : null}
                 {(hasPower || historyPower) && isFtpPending(boxes)

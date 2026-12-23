@@ -994,6 +994,7 @@ a.stat-link:hover .l, a.stat-link:focus-visible .l { color: var(--ink-2); }
 .pl-figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(max-content, 1fr) minmax(0, 1fr); margin-top: 18px; flex: none; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .pl-figures > div { padding: 11px 0 11px 20px; border-left: 1px solid var(--line); min-width: 0; }
 .pl-figures > div:first-child { padding-left: 0; border-left: 0; }
+.pl-figures > div:nth-child(3) { padding-right: 20px; }
 .pl-fig { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; margin-top: 2px; font-stretch: 112%; white-space: nowrap; }
 .pl-fig small, .pl-tile-v small { font-size: 14px; font-weight: 500; color: var(--ink-3); letter-spacing: 0; font-stretch: 100%; }
 .pl-chart { display: grid; grid-template-columns: 52px minmax(0, 1fr); margin-top: 22px; flex: none; }

@@ -189,9 +189,9 @@ test('a ramp test, the STC test on a later day, "Use these", and the same number
   const file = (await d.path())!;
   await go(page, '#/settings/connections/folder');
   const ways = page.locator('.stepways');
-  await ways.getByRole('radio', { name: 'Through a folder' }).click();
-  await Promise.all([page.waitForEvent('download'), ways.getByRole('button', { name: 'Choose the folder…' }).click()]);
-  await expect(ways).toContainText('In step through Antogo.');
+  await ways.getByRole('radio', { name: 'Your Antogo folder' }).click();
+  await Promise.all([page.waitForEvent('download'), ways.getByRole('button', { name: 'Choose your Antogo folder…' }).click()]);
+  await expect(ways).toContainText('Connected to your Antogo folder: Antogo.');
   const files = await readFolder(page);
   expect(files.some(([, t]) => t.includes('stcHistory'))).toBe(true);
 
@@ -206,10 +206,10 @@ test('a ramp test, the STC test on a later day, "Use these", and the same number
   await fillFolder(two, files);
   await go(two, '#/settings/connections/folder');
   const theirs = two.locator('.stepways');
-  await theirs.getByRole('radio', { name: 'Through a folder' }).click();
-  await theirs.getByRole('button', { name: 'Choose the folder…' }).click();
+  await theirs.getByRole('radio', { name: 'Your Antogo folder' }).click();
+  await theirs.getByRole('button', { name: 'Choose your Antogo folder…' }).click();
   await theirs.getByRole('button', { name: 'Keep this device in step' }).click();
-  await expect(theirs).toContainText('In step through Antogo.');
+  await expect(theirs).toContainText('Connected to your Antogo folder: Antogo.');
   await verified(two, ftp, stc, `${back} back`);
   await two.context().close();
 

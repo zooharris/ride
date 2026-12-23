@@ -19,21 +19,22 @@ export function storagePlace(app: 'mac' | 'ios' | null, ua = typeof navigator ==
   return /Macintosh/.test(ua) && touchPoints <= 1 && !/iPhone|iPad/.test(ua) ? 'mac' : 'other';
 }
 
-export const MAC_ONLY_WHY = 'OneDrive and Google Drive work on a Mac only, because their iPhone and iPad apps do not let other apps choose a folder.';
+export const MAC_ONLY_WHY = 'A folder in OneDrive or Google Drive cannot be chosen on an iPhone or iPad, because those apps do not let other apps choose a folder.';
+const SAME_FOLDER = 'Choose the same folder that you chose on your other devices.';
 const IN_STEP_THERE = 'To keep an iPhone or iPad in step, use iCloud Drive or Dropbox.';
 
 /** What to pick, wherever the rider is told to pick a folder. */
 export function pickFolderWords(place: StoragePlace): string {
-  if (place === 'ios') return `Pick a folder in iCloud Drive or Dropbox, and pick the same folder on each device. ${MAC_ONLY_WHY}`;
-  if (place === 'mac') return `Pick a folder in cloud storage you already have (iCloud Drive, Dropbox, OneDrive or Google Drive), and pick the same folder on each device. ${MAC_ONLY_WHY} ${IN_STEP_THERE}`;
-  return `Pick a folder in cloud storage you already have, and pick the same folder on each device. iCloud Drive and Dropbox work on a Mac, an iPhone and an iPad. ${MAC_ONLY_WHY} ${IN_STEP_THERE}`;
+  if (place === 'ios') return `Your Antogo folder can be in iCloud Drive or Dropbox. ${SAME_FOLDER} ${MAC_ONLY_WHY}`;
+  if (place === 'mac') return `Your Antogo folder can be in iCloud Drive, Dropbox, OneDrive or Google Drive. ${SAME_FOLDER} ${MAC_ONLY_WHY} ${IN_STEP_THERE}`;
+  return `Your Antogo folder can be in cloud storage you already have. ${SAME_FOLDER} iCloud Drive and Dropbox work on a Mac, an iPhone and an iPad. ${MAC_ONLY_WHY} ${IN_STEP_THERE}`;
 }
 
 /** The same, short, for first-run setup. */
 export function setupFolderWords(place: StoragePlace): string {
-  if (place === 'ios') return `Pick a folder in iCloud Drive or Dropbox, the same one on each device. ${MAC_ONLY_WHY}`;
-  if (place === 'mac') return `Pick a folder in cloud storage you already have (iCloud Drive, Dropbox, OneDrive or Google Drive), the same one on each device. ${MAC_ONLY_WHY} ${IN_STEP_THERE}`;
-  return `Pick a folder in cloud storage you already have, the same one on each device: iCloud Drive and Dropbox work on a Mac, an iPhone and an iPad. ${MAC_ONLY_WHY}`;
+  if (place === 'ios') return `${SAME_FOLDER} It can be in iCloud Drive or Dropbox. ${MAC_ONLY_WHY}`;
+  if (place === 'mac') return `${SAME_FOLDER} It can be in iCloud Drive, Dropbox, OneDrive or Google Drive. ${MAC_ONLY_WHY} ${IN_STEP_THERE}`;
+  return `${SAME_FOLDER} iCloud Drive and Dropbox work on a Mac, an iPhone and an iPad. ${MAC_ONLY_WHY}`;
 }
 
 /**
@@ -41,5 +42,5 @@ export function setupFolderWords(place: StoragePlace): string {
  * another app. Known from where the folder is on the Mac; never guessed (a browser is not told where a folder is).
  */
 export function macOnlyWords(service: StorageService): string {
-  return `This folder is in ${service}. An iPhone or iPad will not be able to join it: ${service}'s iPhone and iPad app does not let other apps choose one of its folders. To keep an iPhone or iPad in step too, choose a folder in iCloud Drive or Dropbox.`;
+  return `The folder you chose is in ${service}. A folder in ${service} cannot be chosen on an iPhone or iPad, because that app does not let other apps choose a folder. To keep an iPhone or iPad in step too, choose a folder in iCloud Drive or Dropbox.`;
 }

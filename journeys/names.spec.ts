@@ -36,7 +36,7 @@ test('load and intensity are named in full on the pages with room', async ({ pag
   await week.scrollIntoViewIfNeeded();
   await looksRight(s, info, 'A plan'); await shot(page, P, 'plan');
   await page.getByRole('link', { name: 'Print' }).click();
-  await expect(page.getByText(/Load is Effective Load: what a session costs you/).first()).toBeAttached();
+  await expect(page.getByText(/Effective Load, shown as “load”, is what a session costs you/).first()).toBeAttached();
   await page.goBack();
   const ride = page.locator('details.panel a[href*="planned"], details.panel a[href*="workout/"]').first();
   await ride.click();

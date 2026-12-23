@@ -602,7 +602,7 @@ export const TRAINING_PAGES: Article[] = [
         ]} />
         <p><b>Choose for each ride</b> lists only the rides with a choice. For each one you can choose its targets and, where there are two versions, <b>Outdoor</b> or <b>As written</b>. Every other session goes as it is.</p>
         <p>Once a ride is sent, its row says how, such as “Sent, by power, outdoor”.</p>
-        <p>If you use {BIKE_COMPUTER_NAME}, our bike computer app for iPhone, today’s session appears there through the folder your devices share.</p>
+        <p>If you use {BIKE_COMPUTER_NAME}, our bike computer app for iPhone, today’s session appears there through your Antogo folder.</p>
       </>
     ),
   }),

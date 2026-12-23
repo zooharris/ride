@@ -80,7 +80,7 @@ const SETUP_PAGES: Article[] = [
         <p class="h-lead">With Intervals.icu connected, you can make a plan and ride. Two further steps are optional: connecting your other devices, and adding a coach.</p>
         <Table head={['Step', 'What to do']} rows={[
           ['Your other devices', `${APP_SHORT_NAME} is an app for iPhone and iPad, an app for the Mac, and a page in a web browser. Enter the same athlete ID and API key on each one.`],
-          ['Keeping them in step', <>Each copy asks whether to share its plan and settings with the others. The way we recommend is a shared folder. See <A to="devices">Use more than one device</A>.</>],
+          ['Keeping them in step', <>Each copy asks whether to share its plan and settings with the others. The way we recommend is your Antogo folder. See <A to="devices">Use more than one device</A>.</>],
           ['The coach', 'The coach is an AI service that reads your training and advises you. Get an API key from Anthropic (Claude), OpenAI (ChatGPT) or Google (Gemini), and enter it in Settings, Connections, Your coach.'],
         ]} />
         <Sec>The Getting started checklist</Sec>
@@ -120,7 +120,7 @@ const WEEK_PAGES: Article[] = [
           <Step title="Press Put it on the calendar">Your sessions then appear on Today and on the Calendar.</Step>
         </Steps>
         <Sec>Get the sessions onto your device</Sec>
-        <p>The {BIKE_COMPUTER_NAME} bike computer app for iPhone shows your planned rides by itself once it uses the same folder as {APP_SHORT_NAME}.</p>
+        <p>The {BIKE_COMPUTER_NAME} bike computer app for iPhone shows your planned rides by itself once it is connected to your Antogo folder.</p>
         <p>For another bike computer or watch, press <b>Send this week to my devices</b> on the week’s heading in the Calendar. It sends every session you have not sent yet, and rides go with your default targets. The arrow beside it sends them all with the other kind of target, or lets you choose for each ride. The sessions go to your Intervals.icu calendar, which passes them to the devices you have connected there. Each device receives them at its next sync.</p>
       </>
     ),
@@ -132,7 +132,7 @@ const WEEK_PAGES: Article[] = [
         <p class="h-lead">Ride the session on your trainer or on your device. {APP_SHORT_NAME} then matches the recording to the planned session and compares the two.</p>
         <Steps>
           <Step title="Do the session">Start the workout on the device and follow its steps. The device shows each target and beeps at each change.</Step>
-          <Step title="Let the recording arrive">Rides from the ride player are already here. Rides from {BIKE_COMPUTER_NAME} arrive through your folder. For a connected platform, wait until the recording has reached it, and then press <b>Sync</b> on Today.</Step>
+          <Step title="Let the recording arrive">Rides from the ride player are already here. Rides from {BIKE_COMPUTER_NAME} arrive through your Antogo folder. For a connected platform, wait until the recording has reached it, and then press <b>Sync</b> on Today.</Step>
           <Step title="Open it in Activities">The session and its recording are now one row, marked Done, with what you recorded.</Step>
         </Steps>
         <p>A recording completes a session only if it lasted at least five minutes and a fifth of the planned time. A watch button pressed by accident therefore completes nothing.</p>
@@ -279,19 +279,19 @@ const SENDING_PAGES: Article[] = [
     id: 'sending-routes', title: 'How a session reaches your device', summary: 'There are three ways, and the device you use decides which.', related: ['sending-button', 'sending-makers', 'devices'],
     body: () => (
       <>
-        <p class="h-lead">A session reaches your device directly through your shared folder, through a platform you have connected, or as a file that you copy yourself.</p>
+        <p class="h-lead">A session reaches your device directly through your Antogo folder, through a platform you have connected, or as a file that you copy yourself.</p>
         <Table head={['Your device', 'How the session gets there']} rows={[
-          [`The ${BIKE_COMPUTER_NAME} app for iPhone`, 'It arrives directly, through the folder that both apps use.'],
+          [`The ${BIKE_COMPUTER_NAME} app for iPhone`, 'It arrives directly, through your Antogo folder.'],
           ['Another bike computer or a watch', 'It goes to a platform you have connected, which today is Intervals.icu. That platform passes it to the maker of your device, and the device receives it at its next sync.'],
           ['Any device that takes workout files', 'You download the workout and put the file on the device.'],
         ]} />
         <Sec>Send to {BIKE_COMPUTER_NAME}</Sec>
         <Steps>
-          <Step title="Use the same folder in both apps">Choose the folder in {APP_SHORT_NAME} under Settings, Connections, Keep your devices in step. In {BIKE_COMPUTER_NAME}, choose it under Settings, Antogo.</Step>
+          <Step title="Choose your Antogo folder in both apps">Choose it in {APP_SHORT_NAME} under Settings, Connections, Keep your devices in step. In {BIKE_COMPUTER_NAME}, choose the same folder under Settings, Antogo.</Step>
           <Step title="Find your planned rides there">Rides on your {APP_SHORT_NAME} calendar, today’s included, appear by themselves.</Step>
-          <Step title={`For any other ride, press Send to ${BIKE_COMPUTER_NAME}`}>The button is on the ride’s page once {BIKE_COMPUTER_NAME} has joined your folder. Press it again to take the ride off the list.</Step>
+          <Step title={`For any other ride, press Send to ${BIKE_COMPUTER_NAME}`}>The button is on the ride’s page once {BIKE_COMPUTER_NAME} is connected to your Antogo folder. Press it again to take the ride off the list.</Step>
         </Steps>
-        <p>The rides you record in {BIKE_COMPUTER_NAME} come back to {APP_SHORT_NAME} through the same folder.</p>
+        <p>The rides you record in {BIKE_COMPUTER_NAME} come back to {APP_SHORT_NAME} through your Antogo folder too.</p>
         <Note title="Some tests are never sent">A test that goes on until you cannot continue, such as the STC test, is ridden in the ride player. It has no fixed list of steps for a device to follow.</Note>
       </>
     ),
@@ -547,7 +547,7 @@ const SETTINGS_PAGES: Article[] = [
           ['Intervals.icu', 'It brings what your devices send there, and takes workouts out to them.'],
           ['Files', 'It brings in any ride file that you add by hand.'],
           ['Sources', 'It decides which copy is used when the same reading arrives from two places.'],
-          [BIKE_COMPUTER_NAME, 'Workouts go to it, and rides come back, through your shared folder. It also reads route files that you place in a folder named routes there. It is listed once it has joined that folder.'],
+          [BIKE_COMPUTER_NAME, 'Workouts go to it, and rides come back, through your Antogo folder. It also reads route files that you place in a folder named “routes” inside your Antogo folder. It is listed once it is connected to your Antogo folder.'],
           ['Bike computer or watch', 'It explains how to use a workout as a file.'],
           ['Save to Apple Health', 'It saves the sessions you ride in the player. It is off until you turn it on.'],
         ]} />
@@ -579,36 +579,36 @@ const SETTINGS_PAGES: Article[] = [
       <>
         <p class="h-lead">Each copy of {APP_SHORT_NAME} keeps all of its own data and works without a connection. This setting decides whether it also shares changes with your other devices.</p>
         <Table head={['Choice', 'What it does']} rows={[
-          ['Through a folder', 'Your devices share one folder in cloud storage that you already have. It carries your plan and settings, your activities and your readings, and never your keys.'],
+          ['Your Antogo folder', 'Your devices exchange changes through your Antogo folder. It carries your plan and settings, your activities and your readings, and never your keys.'],
           ['Off', 'The device stands alone. You can move data with a backup file.'],
           ['Through Intervals.icu', 'This is the earlier way, for riders who have connected Intervals.icu. A private note named “App backup” in your calendar there, dated 31 December 2099, carries the plan, the calendar and settings only. This way will be removed in time.'],
         ]} />
-        <p>A device uses one way at a time. When one device moves to a folder, any others still using the note are told, and stop writing to it.</p>
+        <p>A device uses one way at a time. When one device starts to use your Antogo folder, any others still using the note are told, and stop writing to it.</p>
         <Sec>The buttons</Sec>
         <Table head={['Button or box', 'What it does']} rows={[
           ['Sync now', 'It exchanges changes immediately, without waiting.'],
-          ['Check this folder', 'It tests that this device can use the folder.'],
+          ['Check your Antogo folder', 'It tests that this device can use your Antogo folder.'],
           ['Check another folder', 'It runs the same test on another folder without moving to it.'],
           ['This device is called', 'It names the device for your others. Without a name, they show what it is, such as “an iPad”.'],
         ]} />
-        <Note title="Which storage to use">iCloud Drive and Dropbox work on a Mac, an iPhone and an iPad. OneDrive and Google Drive work on a Mac only, because their iPhone and iPad apps do not let other apps choose a folder.</Note>
+        <Note title="Which storage to use">iCloud Drive and Dropbox work on a Mac, an iPhone and an iPad. A folder in OneDrive or Google Drive cannot be chosen on an iPhone or iPad, because those apps do not let other apps choose a folder.</Note>
       </>
     ),
   }),
   page('devices', 'settings', LINKS, {
-    id: 'settings-folder', title: 'How the shared folder protects your data', summary: 'What is checked before anything is combined, and what happens when something is wrong.', related: ['folder-holds', 'fix-in-step', 'settings-in-step'],
+    id: 'settings-folder', title: 'How your Antogo folder protects your data', summary: 'What is checked before anything is combined, and what happens when something is wrong.', related: ['folder-holds', 'fix-in-step', 'settings-in-step'],
     body: () => (
       <>
-        <p class="h-lead">Each device writes only its own file of plans and settings in the folder and reads the others’. Where two devices changed the same thing, the later change is kept.</p>
+        <p class="h-lead">Each device writes only its own file of plans and settings in your Antogo folder and reads the others’. Where two devices changed the same thing, the later change is kept.</p>
         <Table head={['When', 'What happens']} rows={[
-          ['You choose a folder', 'The folder is checked, and a backup of the device is saved before it is first used.'],
-          ['The folder already holds your other devices’ data', 'You see what joining would add, change and remove, and nothing happens until you answer.'],
+          ['You choose your Antogo folder', 'The folder you chose is checked, and a backup of the device is saved before it is first used.'],
+          ['Your Antogo folder already holds your other devices’ data', 'You see what joining would add, change and remove, and nothing happens until you answer.'],
           ['You delete something on one device', 'It is deleted on the others too.'],
           ['More than a few things would be removed at once', `${APP_SHORT_NAME} stops and asks you first.`],
-          ['The folder cannot be reached, a file is still arriving, or the storage service has made a second copy of a file', 'Today and Settings say so, and the device tries again by itself.'],
+          ['Your Antogo folder could not be reached, a file is still arriving, or the storage service has made a second copy of a file', 'Today and Settings say so, and the device tries again by itself.'],
         ]} />
         <Sec>Activities and readings</Sec>
-        <p>Activities travel as their original files. Each device puts in the files it holds and takes in those it lacks, and nothing is added twice. Any ride file that you place in the folder called <b>rides</b>, under any name, is taken in too. An activity with no file does not travel. When you delete an activity, its file stays in the folder but is not taken in again unless you add it by hand.</p>
+        <p>Activities travel as their original files. Each device puts in the files it holds and takes in those it lacks, and nothing is added twice. Any ride file that you place in the “rides” folder inside your Antogo folder, under any name, is taken in too. An activity with no file does not travel. When you delete an activity, its file stays in your Antogo folder but is not taken in again unless you add it by hand.</p>
         <p>Sleep, weight, resting heart rate and other daily readings travel with the name of the source they came from. A device takes only the readings it lacks, and Sources decides which one is used for each day.</p>
       </>
     ),
@@ -701,7 +701,7 @@ const TROUBLE_PAGES: Article[] = [
           ['The device has not synced yet.', 'Open the maker’s app on your phone, or sync the device.'],
         ]} />
         <Sec>If you use {BIKE_COMPUTER_NAME}</Sec>
-        <p>Workouts reach {BIKE_COMPUTER_NAME} through your shared folder and not through Intervals.icu. Make sure that both apps use the same folder. In {APP_SHORT_NAME}, open Settings, Connections, Keep your devices in step: the page says when {BIKE_COMPUTER_NAME} was last seen. Press <b>Sync now</b> there.</p>
+        <p>Workouts reach {BIKE_COMPUTER_NAME} through your Antogo folder and not through Intervals.icu. Make sure that you chose the same folder in both apps. In {APP_SHORT_NAME}, open Settings, Connections, Keep your devices in step: the page says when {BIKE_COMPUTER_NAME} was last seen. Press <b>Sync now</b> there.</p>
         <p>If you want to ride before the cause is found, download the workout from its page as a file and put it on the device yourself.</p>
       </>
     ),
@@ -715,7 +715,7 @@ const TROUBLE_PAGES: Article[] = [
           ['Is from the last few minutes', 'Wait a few minutes and sync again. Intervals.icu receives an activity a little after your device’s own app does.'],
           ['Is more than two weeks old', 'A sync covers the last two weeks. Load older activities with Settings, History.'],
           ['Lasted under five minutes', 'It is kept out of the list because it is too short to be training. Tick the box at the top of Activities to see it.'],
-          [`Was recorded in ${BIKE_COMPUTER_NAME}`, 'It arrives through your shared folder. Check that both apps use the same folder.'],
+          [`Was recorded in ${BIKE_COMPUTER_NAME}`, 'It arrives through your Antogo folder. Check that you chose the same folder in both apps.'],
           ['Is not on any platform you have connected', 'Get its file from your device’s own app, and bring it in with Add files on Activities.'],
           ['Was deleted at Intervals.icu', `It disappears from ${APP_SHORT_NAME} at the next sync.`],
         ]} />
@@ -833,7 +833,7 @@ const TROUBLE_PAGES: Article[] = [
         ]} />
         <Sec>Which change is kept</Sec>
         <p>When two devices have changed the same thing, the newer change is kept. There is one exception: a session that you marked done on one device stays done on all of them.</p>
-        <p>Devices share changes only if they are kept in step in the same way, and with the same folder. If one device is set to Off, it keeps its own plan. <A to="fix-in-step">My devices disagree</A> explains how to see how each one stands.</p>
+        <p>Devices share changes only if they are kept in step in the same way. If you use your Antogo folder, choose the same folder on each device. If one device is set to Off, it keeps its own plan. <A to="fix-in-step">My devices disagree</A> explains how to see how each one stands.</p>
       </>
     ),
   }),
@@ -857,10 +857,10 @@ const TROUBLE_PAGES: Article[] = [
     id: 'trouble-gone', title: 'Everything is gone after clearing the browser or deleting the app', summary: 'How to bring your plans and your activities back.', related: ['new-device', 'backup', 'devices'],
     body: () => (
       <>
-        <p class="h-lead">{APP_SHORT_NAME} keeps your data on your own device, so clearing the browser’s data or deleting the app removes that copy. You can bring it back from a backup file, from your shared folder, or from the platforms you have connected.</p>
+        <p class="h-lead">{APP_SHORT_NAME} keeps your data on your own device, so clearing the browser’s data or deleting the app removes that copy. You can bring it back from a backup file, from your Antogo folder, or from the platforms you have connected.</p>
         <Table head={['If you have', 'What to do', 'What comes back']} rows={[
           ['A backup file', 'On the first screen, open the option for another device and press Choose a backup file.', 'Everything in the file returns: your plans, settings, activities and recordings.'],
-          ['A shared folder', 'Set up the app, and then choose the same folder in Settings, Connections, Keep your devices in step.', 'Your plans, calendar and settings return, and so do the activities and readings that the folder holds.'],
+          ['Your Antogo folder', 'Set up the app, and then choose your Antogo folder again in Settings, Connections, Keep your devices in step.', 'Your plans, calendar and settings return, and so do the activities and readings that your Antogo folder holds.'],
           ['A connected platform', 'Connect it again, and load older years in Settings, History.', 'The activities and readings that the platform holds return.'],
           ['Only activity files', 'Bring them in with Add files on Activities.', 'Those activities return.'],
         ]} />

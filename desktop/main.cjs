@@ -131,8 +131,8 @@ app.whenReady().then(() => {
   // on with it (15 Dec 2026: "Not now" after the OneDrive or Google Drive warning, or a folder that fails its check,
   // leaves the folder in use as it was); and another one being tried by the folder check only.
   const folders = {
-    main: createFolder({ fs, keptFile: path.join(app.getPath('userData'), 'devices-folder'), choose: () => chooseFolderWindow('Choose the folder that keeps your devices in step'), download }),
-    next: createFolder({ fs, keptFile: path.join(app.getPath('userData'), 'devices-folder-next'), choose: () => chooseFolderWindow('Choose the folder that keeps your devices in step'), download }),
+    main: createFolder({ fs, keptFile: path.join(app.getPath('userData'), 'devices-folder'), choose: () => chooseFolderWindow('Choose your Antogo folder'), download }),
+    next: createFolder({ fs, keptFile: path.join(app.getPath('userData'), 'devices-folder-next'), choose: () => chooseFolderWindow('Choose your Antogo folder'), download }),
     probe: createFolder({ fs, keptFile: path.join(app.getPath('userData'), 'devices-folder-check'), choose: () => chooseFolderWindow('Choose a folder to check'), download }),
   };
   const guarded = (fn) => async (e, ...args) => { fromApp(e); try { return { ok: true, value: await fn(...args) }; } catch (err) { return { ok: false, kind: err.kind || 'unreachable', message: err.message }; } };

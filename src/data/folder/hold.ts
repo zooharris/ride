@@ -21,8 +21,8 @@ export function folderWay(): FolderWay {
 export function whyNoFolder(): string | undefined {
   const way = folderWay();
   if (way !== 'none') return undefined;
-  if (appKind()) return 'This copy of the app is from before folders. Update it, and the choice appears here.';
-  return 'This browser cannot keep hold of a folder, so a folder cannot be offered here. Chrome and Edge on a computer can; so can the Antogo apps for Mac, iPhone and iPad.';
+  if (appKind()) return 'This copy of the app is too old to use your Antogo folder. Update the app, and then choose your Antogo folder here.';
+  return 'This browser cannot keep access to a folder, so you cannot choose your Antogo folder here. You can choose it in Chrome or Edge on a computer, and in the Antogo apps for Mac, iPhone and iPad.';
 }
 
 const HOLD = 'folderHold';
@@ -43,7 +43,7 @@ function appStore(held: HeldFolder, slot: FolderSlot = 'main'): FolderStore {
     write: async (path, text) => { await value(ask('write', path, text, slot)); },
     readBytes: async (path) => { const b = await value(ask('readBytes', path, undefined, slot)); return b ? new Uint8Array(b) : null; },
     writeBytes: async (path, bytes) => { await value(ask('writeBytes', path, bytes, slot)); },
-    reopen: async () => { const again = await value(ask('held', undefined, undefined, slot)); if (!again) throw fault('unreachable', 'The folder is no longer held.'); name = again.label; },
+    reopen: async () => { const again = await value(ask('held', undefined, undefined, slot)); if (!again) throw fault('unreachable', 'This device no longer has access to your Antogo folder. Choose your Antogo folder again.'); name = again.label; },
   };
 }
 
@@ -64,8 +64,8 @@ function browserStore(first: DirHandle, probe = false): FolderStore {
   let root = first;
   const allowed = async () => {
     let p: string;
-    try { p = await root.queryPermission({ mode: 'readwrite' }); } catch { throw fault('unreachable', 'The folder cannot be found. It may have been moved or renamed.'); }
-    if (p !== 'granted') throw fault('permission', 'This browser must be allowed into the folder again.');
+    try { p = await root.queryPermission({ mode: 'readwrite' }); } catch { throw fault('unreachable', 'Your Antogo folder could not be found. It may have been moved or renamed.'); }
+    if (p !== 'granted') throw fault('permission', 'This browser is no longer allowed to open your Antogo folder. Press “Allow this browser again”.');
   };
   const dirOf = async (segs: string[], create: boolean): Promise<DirHandle | null> => {
     let d = root;
@@ -88,7 +88,7 @@ function browserStore(first: DirHandle, probe = false): FolderStore {
           const f = await e.getFile?.().catch(() => null);
           out.push({ name: e.name, ...(f ? { size: f.size, modified: f.lastModified } : {}) });
         }
-      } catch (e) { throw fault('unreachable', `The folder's files cannot be listed: ${(e as Error).message}`); }
+      } catch (e) { throw fault('unreachable', `The files in your Antogo folder could not be listed. ${(e as Error).message}`); }
       return out;
     },
     async read(path) {
@@ -104,7 +104,7 @@ function browserStore(first: DirHandle, probe = false): FolderStore {
       const segs = parts(path), name = segs.pop()!;
       const d = await dirOf(segs, true);
       try { const w = await (await d!.getFileHandle(name, { create: true })).createWritable(); await w.write(text); await w.close(); }
-      catch (e) { throw fault('unwritable', `The folder cannot be written to: ${(e as Error).message}`); }
+      catch (e) { throw fault('unwritable', `Your Antogo folder could not be written to. ${(e as Error).message}`); }
     },
     async readBytes(path) {
       await allowed();
@@ -119,13 +119,13 @@ function browserStore(first: DirHandle, probe = false): FolderStore {
       const segs = parts(path), name = segs.pop()!;
       const d = await dirOf(segs, true);
       try { const w = await (await d!.getFileHandle(name, { create: true })).createWritable(); await w.write(bytes as unknown as string); await w.close(); }
-      catch (e) { throw fault('unwritable', `The folder cannot be written to: ${(e as Error).message}`); }
+      catch (e) { throw fault('unwritable', `Your Antogo folder could not be written to. ${(e as Error).message}`); }
     },
     async reopen() {
       // A folder only being checked is not kept: whether the browser can keep a hold is shown by the folder in use.
       if (probe) { await allowed(); return; }
       const kept = await keptHandle();
-      if (!kept) throw fault('unreachable', 'The folder is no longer held.');
+      if (!kept) throw fault('unreachable', 'This device no longer has access to your Antogo folder. Choose your Antogo folder again.');
       root = kept;
       await allowed();
     },
@@ -191,7 +191,7 @@ export async function chooseFolder(): Promise<FolderStore | null> {
     chosen.set(store, { way: 'browser', handle });
     return store;
   }
-  throw fault('unreachable', whyNoFolder() ?? 'A folder cannot be held here.');
+  throw fault('unreachable', whyNoFolder() ?? 'Your Antogo folder could not be chosen here.');
 }
 
 /** The folder newly chosen becomes the one this device holds. Returns the store to use from now on. */
@@ -236,7 +236,7 @@ export async function chooseFolderToCheck(): Promise<FolderStore | null> {
     try { return browserStore(await (window as unknown as { showDirectoryPicker(o: object): Promise<DirHandle> }).showDirectoryPicker({ mode: 'readwrite', id: 'antogo-check' }), true); }
     catch (e) { if ((e as { name?: string }).name === 'AbortError') return null; throw fault('unreachable', (e as Error).message); }
   }
-  throw fault('unreachable', whyNoFolder() ?? 'A folder cannot be held here.');
+  throw fault('unreachable', whyNoFolder() ?? 'Your Antogo folder could not be chosen here.');
 }
 
 /** The folder this device already holds, or null when none is chosen. Says nothing to the rider. */

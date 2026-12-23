@@ -92,7 +92,7 @@ export function GarminKey() {
       {app && !canSeal && <div class="cx-note"><span class="cx-ib" aria-hidden="true">i</span><span><b>The password store on {thisDevice()} isn't available to the app,</b> so a key can't be kept here.</span></div>}
       <div class="cx-two">
         <Card title="What this brings in"><Ticks items={['Every ride and activity, with its full recording', 'Sleep, HRV, resting heart rate and breathing rate', 'Your history, as far back as Garmin holds it']} /></Card>
-        <Card title="How it works"><Ticks items={['Your device asks Garmin directly. Nothing passes through Antogo, the company.', app ? `The key is kept in ${thisDevice()}'s password store, never in your folder or a backup.` : 'The key is kept in this browser, and in Back up everything; never in your folder.', 'What it fetches reaches your other devices through your folder.']} /></Card>
+        <Card title="How it works"><Ticks items={['Your device asks Garmin directly. Nothing passes through Antogo, the company.', app ? `The key is kept in ${thisDevice()}'s password store, never in your Antogo folder or a backup.` : 'The key is kept in this browser, and in Back up everything; never in your Antogo folder.', 'What it fetches reaches your other devices through your Antogo folder.']} /></Card>
       </div>
       <section class="cx-card" style="padding-bottom:6px">
         <h2>Set up in three steps</h2>

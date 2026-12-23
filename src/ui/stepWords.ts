@@ -15,19 +15,19 @@ export function thingsWords(m: Record<string, number>): string {
 }
 
 /** A fault with the folder, in plain words with what to do. */
-export function faultWords(kind: FaultKind, label = 'the folder'): string {
+export function faultWords(kind: FaultKind): string {
   switch (kind) {
-    case 'permission': return `This browser must be allowed into ${label} again. Browsers ask each time they are opened unless you tell them to remember.`;
-    case 'unwritable': return `${label} can be seen but not written to. Check that its storage app is signed in and has room, then try again.`;
-    case 'arriving': return `Files in ${label} are still arriving on this device. Nothing is lost; it is tried again by itself.`;
-    case 'unreadable': return `A file in ${label} could not be read. Nothing is lost; it is tried again by itself.`;
-    default: return `${label} cannot be reached. It may have been moved or renamed, its storage app may be signed out, or this device may be offline. Nothing is lost: this device keeps everything, and it is tried again by itself.`;
+    case 'permission': return 'Your Antogo folder could not be opened. This device needs your permission again. A browser asks each time it is opened, unless you tell it to remember. In the app for Mac, iPhone or iPad, choose your Antogo folder again.';
+    case 'unwritable': return 'Your Antogo folder could not be written to. Check that its storage app is signed in and has room, and then try again.';
+    case 'arriving': return 'Some of the files in your Antogo folder have not arrived on this device yet. Nothing is lost, and Antogo tries again by itself.';
+    case 'unreadable': return 'A file in your Antogo folder could not be read. Nothing is lost, and Antogo tries again by itself.';
+    default: return 'Your Antogo folder could not be reached. It may have been moved or renamed, its storage app may be signed out, or this device may be offline. Nothing is lost: this device keeps everything, and Antogo tries again by itself.';
   }
 }
 
 /** A file set aside in a round, in plain words. */
 export function problemWords(p: FolderProblem): string {
-  if (p.kind === 'conflict') return `Your storage service made a second copy of a device's file (“${p.file}”). Antogo has read both, so nothing is lost. You can delete that copy from the folder.`;
+  if (p.kind === 'conflict') return `Your storage service made a second copy of a device's file (“${p.file}”). Antogo has read both, so nothing is lost. You can delete that copy from your Antogo folder.`;
   // The file is named for the device it comes from, never by that device's code (10 Dec 2026).
   if (p.kind === 'arriving') return `A file from ${deviceWords({ id: p.device ?? p.file.replace(/\.json$/i, '') })} has not fully arrived on this device yet. It is read as soon as it has.`;
   return `“${p.file}” is not one of Antogo's files, and is left alone.`;
@@ -38,17 +38,17 @@ export function previewWords(p: Preview, device: string): { here: string; remove
   const added = thingsWords(p.added), changed = thingsWords(p.changed);
   const here = added === 'nothing' && changed === 'nothing' ? `Nothing on ${device} would change.` : `On ${device}: ${added === 'nothing' ? '' : `${added} would be added`}${added !== 'nothing' && changed !== 'nothing' ? ', and ' : ''}${changed === 'nothing' ? '' : `${changed} would be replaced by a newer version`}.`;
   const removed = thingsWords(p.removed);
-  return { here, ...(removed !== 'nothing' ? { removed: `${removed} deleted on another device would be removed here too.` } : {}), there: p.adds ? `${device.replace(/^t/, 'T')} holds things the folder lacks; they would be written for your other devices.` : `${device.replace(/^t/, 'T')} holds nothing the folder lacks.` };
+  return { here, ...(removed !== 'nothing' ? { removed: `${removed} deleted on another device would be removed here too.` } : {}), there: p.adds ? `${device.replace(/^t/, 'T')} holds things that your Antogo folder lacks; they would be written there for your other devices.` : `${device.replace(/^t/, 'T')} holds nothing that your Antogo folder lacks.` };
 }
 
 /** One line on how the folder stands, for the fold's summary and Today. */
 export function folderLine(s: FolderState): { words: string; tone: 'ok' | 'warn' | 'bad' } {
   if (s.arriving?.length && !s.joined) return { words: 'Waiting for your other devices’ files to arrive', tone: 'warn' };
-  if (s.waiting) return { words: 'The folder holds your other devices’ data: your choice is needed', tone: 'warn' };
+  if (s.waiting) return { words: 'Your Antogo folder holds your other devices’ data: your choice is needed', tone: 'warn' };
   if (s.held) return { words: 'Waiting for your say before removing things', tone: 'warn' };
-  if (s.fault) return { words: s.fault.kind === 'permission' ? 'The folder must be allowed again' : s.fault.kind === 'arriving' ? 'In step · files still arriving' : 'The folder cannot be reached', tone: s.fault.kind === 'arriving' ? 'warn' : 'bad' };
-  if (s.joined && s.last) return { words: `In step through a folder · last combined ${new Date(s.last).toLocaleString()}`, tone: 'ok' };
-  return { words: 'A folder is chosen · first combine still to come', tone: 'warn' };
+  if (s.fault) return { words: s.fault.kind === 'permission' ? 'Your Antogo folder needs your permission again' : s.fault.kind === 'arriving' ? 'Connected · files still arriving' : 'Your Antogo folder could not be reached', tone: s.fault.kind === 'arriving' ? 'warn' : 'bad' };
+  if (s.joined && s.last) return { words: `Connected · last combined ${new Date(s.last).toLocaleString()}`, tone: 'ok' };
+  return { words: 'Your Antogo folder is chosen · first combine still to come', tone: 'warn' };
 }
 
 /** "2 minutes ago", "3 days ago". */

@@ -25,7 +25,7 @@ export const GROUP_OF: Record<string, GroupName> = {
   'Moving time': 'Time and distance',
   'Elapsed time': 'Time and distance',
   Time: 'Time and distance',
-  'Moving time, as the watch judged it': 'Time and distance',
+  'Moving time, stops left out': 'Time and distance',
   Distance: 'Time and distance',
   'Average pace': 'Time and distance',
   'Total climbing': 'Time and distance',
@@ -106,14 +106,15 @@ export function columnsFor(width: number): 2 | 3 {
   return width < 560 ? 2 : 3;
 }
 
-/** The strip of totals across the top of an activity: the metrics that take their full names there when there is room. */
+/** The strip of totals across the top of an activity: the metrics that have their full names there. */
 export const FULL_IN_STRIP = new Set(['Effective Load', 'Effective Power', 'Training load', 'Weighted power']);
 /**
- * Room for the full names in the strip (23 Dec 2026): its cells stand in one row, as on a computer or an iPad, and each has
- * the width of "Effective Power", the longest, on one line. On a phone the cells wrap, and the short names stay.
- * A cell has 28 px of padding; the strip has 1 px between cells and around them (.sum-strip in global.css).
+ * Every strip has the full names, an iPhone's too (23 Dec 2026). Its cells are never narrower than STRIP_CELL (.sum-strip in
+ * global.css): with their padding taken off, that leaves room for "Effective Load" on one line at any width.
  */
-export const stripFullNames = (width: number, cells: number): boolean => width >= 560 && (width - 2 - (cells - 1)) / cells - 28 >= 'Effective Power'.length * 6.4;
+export const STRIP_CELL = 110, STRIP_PADDING = 28;
+/** The room for a name in a strip of this width: as many cells across as fit, 1 px between them and around them. */
+export const stripRoom = (width: number, cells: number): number => { const across = Math.min(cells, Math.max(1, Math.floor((width - 1) / (STRIP_CELL + 1)))); return (width - 2 - (across - 1)) / across - STRIP_PADDING; };
 
 /**
  * Where each cell of a group lands, as [row, column, span], laid left to right as a grid with dense packing would

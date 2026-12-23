@@ -24,7 +24,7 @@ export const AFTER_PAGES: Article[] = [
         <p class="h-lead">Activities holds everything you have done, however it was recorded. An activity that arrives by two routes is kept once.</p>
         <Table head={['How it was recorded', 'How it reaches Activities']} rows={[
           [`${APP_SHORT_NAME}’s ride player`, 'The ride is saved when you press Save ride at the end of an indoor ride, and it appears at once.'],
-          [`The ${BIKE_COMPUTER_NAME} bike computer app for iPhone`, `The ride arrives through the folder that ${BIKE_COMPUTER_NAME} and ${APP_SHORT_NAME} share.`],
+          [`The ${BIKE_COMPUTER_NAME} bike computer app for iPhone`, `The ride arrives through your Antogo folder.`],
           ['Another bike computer or a watch', 'The activity arrives through any platform you have connected in Settings, Connections, such as Garmin, Apple Health or Intervals.icu.'],
           ['Any device or app that can give you a file', 'You bring the file in with Add files, at the top of Activities.'],
           ['A session done with no device', 'You log it by hand, and it is listed with what you entered.'],
@@ -1042,7 +1042,7 @@ export const AFTER_PAGES: Article[] = [
         <p class="h-lead">The app for iPhone and iPad has the same pages as the other versions, and uses the device’s own Bluetooth for your trainer and sensors. While it is being tested, new versions arrive through Apple’s TestFlight app, which tells you when one is ready. Later they will come from the App Store.</p>
         <p>With your personal key, it can also bring your activities and wellness straight from Garmin.</p>
         <Sec>Each copy has its own data</Sec>
-        <p>The browser version, the Mac app, and the iPhone and iPad app each keep their own. They can stay in step by themselves through a folder that you choose, under Settings, Connections, Keep your devices in step. You can also move your data with a backup file.</p>
+        <p>The browser version, the Mac app, and the iPhone and iPad app each keep their own. They can stay in step by themselves through your Antogo folder, which you choose under Settings, Connections, Keep your devices in step. You can also move your data with a backup file.</p>
         <Steps>
           <Step title="On the device that is up to date, press Back up everything">It is in Settings, Backup and restore. On a Mac, save the file to iCloud Drive. On an iPhone or iPad, choose Save to Files and then iCloud Drive, or use AirDrop to send it to the other device.</Step>
           <Step title="On the other device, press Restore from a backup">Choose the file. On a new installation, <b>Choose a backup file</b> on the first screen does the same.</Step>

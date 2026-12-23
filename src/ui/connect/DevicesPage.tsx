@@ -26,7 +26,7 @@ export function DevicesPage() {
         <Step n={2} title="Download it" done={false}><p>Press Download and choose .fit or .zwo. Many at once: Export.</p><div><a class="btn sm" href="#/export">Open Export</a></div></Step>
         <Step n={3} title="Put it on your device" done={false} last><p>Copy the file to your bike computer or watch the way its maker describes (often through its own app), or open it in your indoor app.</p></Step>
       </section>
-      {s?.cockpit && <Card title={BIKE_COMPUTER_NAME}><p><b>Connected through your folder.</b> Use Send to {BIKE_COMPUTER_NAME} on a workout: it arrives there directly, no file needed.</p></Card>}
+      {s?.cockpit && <Card title={BIKE_COMPUTER_NAME}><p><b>Connected through your Antogo folder.</b> Use Send to {BIKE_COMPUTER_NAME} on a workout: it arrives there directly, no file needed.</p></Card>}
       {s?.intervals ? <WhereWorkoutsGo /> : (
         <Card title="Through your Intervals.icu account"><p>{INTERVALS_IS} It has its own connections to a number of platforms. If you send a workout to your Intervals.icu account, you may be able to set Intervals.icu to pass it on to a platform you have connected there. See Intervals.icu's own documentation for how. <a href={`${HUB}/intervals`}>Connect Intervals.icu</a></p></Card>
       )}

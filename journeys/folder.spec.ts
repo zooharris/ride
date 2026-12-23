@@ -38,22 +38,22 @@ test('a folder is chosen, checked, backed up first, and this device is in step t
   const ways = await section(page);
   // One choice, with the three settings; the folder's own words say what it holds and what it never holds.
   await expect(ways.getByRole('radiogroup', { name: 'Keep my devices in step' })).toBeVisible();
-  await ways.getByRole('radio', { name: 'Through a folder' }).click();
+  await ways.getByRole('radio', { name: 'Your Antogo folder' }).click();
   await expect(ways).toContainText('never your keys');
   // Which storage works where (10 Dec 2026): only what was tested. This browser is on neither a Mac nor an iPhone or iPad.
   await expect(ways).toContainText('iCloud Drive and Dropbox work on a Mac, an iPhone and an iPad.');
-  await expect(ways).toContainText('OneDrive and Google Drive work on a Mac only, because their iPhone and iPad apps do not let other apps choose a folder.');
+  await expect(ways).toContainText('A folder in OneDrive or Google Drive cannot be chosen on an iPhone or iPad, because those apps do not let other apps choose a folder.');
   await expect(ways).toContainText('a backup of this device is saved before anything is combined');
-  const [backup] = await Promise.all([page.waitForEvent('download'), ways.getByRole('button', { name: 'Choose the folder…' }).click()]);
+  const [backup] = await Promise.all([page.waitForEvent('download'), ways.getByRole('button', { name: 'Choose your Antogo folder…' }).click()]);
   // The backup's name carries the date and the time of day.
   expect(backup.suggestedFilename()).toMatch(/-\d{4}-\d{2}-\d{2}-\d{4}\.zip$/);
   // The check, in plain words, each step passed.
-  const check = ways.getByRole('status', { name: 'The folder check' });
-  await expect(check).toContainText('A file was written to the folder.');
+  const check = ways.getByRole('status', { name: 'Folder check' });
+  await expect(check).toContainText('A file was written to the folder you chose.');
   await expect(check).toContainText('It was read back unchanged.');
-  await expect(check).toContainText('kept hold of the folder');
+  await expect(check).toContainText('kept its access to the folder you chose');
   await expect(check.getByText('Failed:')).toHaveCount(0);
-  await expect(ways).toContainText('In step through Antogo.');
+  await expect(ways).toContainText('Connected to your Antogo folder: Antogo.');
   await expect(ways).toContainText('A backup of this device was saved first.');
   // This device wrote only its own file, the folder's mark, and its check; no key is in any of them.
   const list = await files(page);
@@ -75,8 +75,8 @@ test('a folder is chosen, checked, backed up first, and this device is in step t
   await expect(ways.getByLabel('This device is called')).toHaveValue(/Chrome on a/);
   await ways.getByRole('button', { name: 'Check another folder…' }).click();
   await expect(ways).toContainText('That was a check only.');
-  await expect(ways).toContainText('In step through Antogo.');
-  await looksRight(s, info, 'In step through a folder');
+  await expect(ways).toContainText('Connected to your Antogo folder: Antogo.');
+  await looksRight(s, info, 'Connected to your Antogo folder');
   // The saved copy in Intervals.icu is no longer offered alongside: one way at a time.
   await expect(ways.getByRole('button', { name: 'Keep this device separate' })).toHaveCount(0);
   // Sync now and the check again both work from what is held, with nothing to choose.
@@ -90,7 +90,7 @@ test('a folder is chosen, checked, backed up first, and this device is in step t
     await put('Mac-l8ud.txt', 'Antogo folder check, Mac-l8ud, 2026-12-09T08:00:00.000Z');
     await put('iPhone-i8xm.txt', `Antogo folder check, iPhone-i8xm, 2026-12-10T08:00:00.000Z\n${JSON.stringify({ name: 'Road iPhone' })}`);
   });
-  await ways.getByRole('button', { name: 'Check this folder' }).click();
+  await ways.getByRole('button', { name: 'Check your Antogo folder' }).click();
   await expect(check.getByText('Failed:')).toHaveCount(0);
   await expect(check).toContainText('Seen here from your other devices: ');
   await expect(check).toContainText('a Mac or an iPad');
@@ -99,7 +99,7 @@ test('a folder is chosen, checked, backed up first, and this device is in step t
   await expect(check).not.toContainText('iPhone-i8xm');
   // Held across a fresh start of the app.
   await page.reload();
-  await expect((await section(page))).toContainText('In step through Antogo.');
+  await expect((await section(page))).toContainText('Connected to your Antogo folder: Antogo.');
   // The activities line is always there, and says so when nothing is left to move.
   await expect((await section(page))).toContainText('Your activities.');
   await expect((await section(page))).toContainText('Up to date.');
@@ -136,7 +136,7 @@ test('a folder is chosen, checked, backed up first, and this device is in step t
   // Switched off: said first, then this device stands alone, and the folder's files are left as they are.
   const again = await section(page);
   await again.getByRole('radio', { name: 'Off' }).click();
-  await again.getByRole('button', { name: 'Switch off on this device' }).click();
+  await again.getByRole('button', { name: 'Stop using your Antogo folder' }).click();
   await expect(again).toContainText('now stands alone, with everything it holds');
   // Its own file stays where it is, beside the bike computer's.
   expect((await files(page)).filter((f) => f.startsWith('devices/') && !f.includes('Cockpit-'))).toHaveLength(1);
@@ -147,9 +147,9 @@ test('where a folder cannot be held, the app says why and offers none', async ({
   await page.addInitScript(() => { delete (window as unknown as { showDirectoryPicker?: unknown }).showDirectoryPicker; Object.defineProperty(window, 'showDirectoryPicker', { value: undefined, configurable: true }); });
   await setUp(page, 'power');
   const ways = await section(page);
-  await ways.getByRole('radio', { name: 'Through a folder' }).click();
-  await expect(ways).toContainText('This browser cannot keep hold of a folder');
-  await expect(ways.getByRole('button', { name: 'Choose the folder…' })).toHaveCount(0);
+  await ways.getByRole('radio', { name: 'Your Antogo folder' }).click();
+  await expect(ways).toContainText('This browser cannot keep access to a folder');
+  await expect(ways.getByRole('button', { name: 'Choose your Antogo folder…' })).toHaveCount(0);
 });
 
 /**
@@ -199,9 +199,9 @@ async function asIPhoneApp(page: Page): Promise<void> {
         if (what === 'choose') { const p = ls.getItem('standin-pick'); if (!p) return { ok: true, value: null }; ls.setItem(mark(slot), p); log(`choose:${slot ?? 'main'}`); return { ok: true, value: places[p] }; }
         if (what === 'held') { const p = ls.getItem(mark(slot)); return { ok: true, value: p ? places[p] : null }; }
         if (what === 'forget') { ls.removeItem(mark(slot)); log(`forget:${slot ?? 'main'}`); return { ok: true, value: true }; }
-        if (what === 'adopt') { const p = ls.getItem(mark('next')); if (!p) return fail('unreachable', 'No folder is waiting to be used.'); ls.setItem(mark('main'), p); ls.removeItem(mark('next')); log('adopt'); return { ok: true, value: places[p] }; }
+        if (what === 'adopt') { const p = ls.getItem(mark('next')); if (!p) return fail('unreachable', 'The folder you chose is no longer available. Choose your Antogo folder again.'); ls.setItem(mark('main'), p); ls.removeItem(mark('next')); log('adopt'); return { ok: true, value: places[p] }; }
         const place = ls.getItem(mark(slot));
-        if (!place) return fail('unreachable', 'No folder is chosen on this device.');
+        if (!place) return fail('unreachable', 'You have not chosen your Antogo folder on this device yet.');
         const path = clean(String(a ?? ''));
         if (what === 'list') {
           const pre = path ? `${path}/` : '';
@@ -222,7 +222,7 @@ async function asIPhoneApp(page: Page): Promise<void> {
           if (what === 'read') return { ok: true, value: typeof e.data === 'string' ? e.data : new TextDecoder().decode(e.data) };
           return { ok: true, value: typeof e.data === 'string' ? new TextEncoder().encode(e.data) : new Uint8Array(e.data) };
         }
-        if (ls.getItem('standin-readonly') === place) return fail('unwritable', 'The folder cannot be written to: you do not have permission.');
+        if (ls.getItem('standin-readonly') === place) return fail('unwritable', 'Your Antogo folder could not be written to. You do not have permission.');
         const data = typeof b === 'string' ? b : new Uint8Array(b as Uint8Array);
         await store('readwrite', (s) => s.put({ data, modified: Date.now() } satisfies Entry, `${place}/${path}`));
         log(`write:${place}`);
@@ -242,9 +242,9 @@ test('on iPhone and iPad, a folder that fails its check leaves a device in step 
   const s = await setUp(page, 'power');
   await standInSet(page, 'standin-pick', 'icloud');
   const ways = await section(page);
-  await ways.getByRole('radio', { name: 'Through a folder' }).click();
-  await ways.getByRole('button', { name: 'Choose the folder…' }).click();
-  await expect(ways).toContainText('In step through Antogo.', { timeout: 30_000 });
+  await ways.getByRole('radio', { name: 'Your Antogo folder' }).click();
+  await ways.getByRole('button', { name: 'Choose your Antogo folder…' }).click();
+  await expect(ways).toContainText('Connected to your Antogo folder: Antogo.', { timeout: 30_000 });
   // The folder chosen was held apart, checked through its own hold, then taken up.
   let now = await standIn(page);
   expect(now.main).toBe('icloud');
@@ -256,9 +256,9 @@ test('on iPhone and iPad, a folder that fails its check leaves a device in step 
   await standInSet(page, 'standin-readonly', 'dropbox');
   await standInSet(page, 'standin-log', '[]');
   await ways.getByRole('button', { name: 'Choose a different folder…' }).click();
-  await expect(ways).toContainText(/That folder did not pass its check, so it was not used\. This (iPhone|iPad) is still kept in step through Antogo\. What failed is listed below\./);
+  await expect(ways).toContainText(/The folder you chose did not pass its check, so it was not used\. This (iPhone|iPad) is still kept in step through your Antogo folder: Antogo\. What failed is listed below\./);
   await expect(ways).not.toContainText('no longer holds a folder');
-  await expect(ways).toContainText('In step through Antogo.');
+  await expect(ways).toContainText('Connected to your Antogo folder: Antogo.');
   now = await standIn(page);
   expect(now.main).toBe('icloud');
   expect(now.next).toBeNull();
@@ -269,17 +269,17 @@ test('on iPhone and iPad, a folder that fails its check leaves a device in step 
   await standInSet(page, 'standin-readonly', null);
   await page.waitForTimeout(5_000);   // longer than the round a few seconds after a change
   await ways.getByRole('button', { name: 'Sync now' }).click();
-  await expect(ways).not.toContainText('No folder is held on this device');
+  await expect(ways).not.toContainText('no longer has access to your Antogo folder');
   await expect(ways).toContainText('Last combined');
   now = await standIn(page);
   expect(now.icloud.some((f) => f.startsWith('devices/'))).toBe(true);
   expect(now.dropbox).toEqual([]);
   // Opened again, it is still the same folder.
   await page.reload();
-  await expect(await section(page)).toContainText('In step through Antogo.', { timeout: 30_000 });
+  await expect(await section(page)).toContainText('Connected to your Antogo folder: Antogo.', { timeout: 30_000 });
   // And a folder that passes its check is taken up.
   await (await section(page)).getByRole('button', { name: 'Choose a different folder…' }).click();
-  await expect(await section(page)).toContainText(/In step through Antogo Rides\./, { timeout: 30_000 });
+  await expect(await section(page)).toContainText(/Connected to your Antogo folder: Antogo Rides\./, { timeout: 30_000 });
   now = await standIn(page);
   expect(now.main).toBe('dropbox');
   expect(now.next).toBeNull();
@@ -292,9 +292,9 @@ test('on iPhone and iPad, a folder chosen when no backup is saved is let go, and
   await standInSet(page, 'standin-pick', 'icloud');
   await standInSet(page, 'standin-share', 'no');
   const ways = await section(page);
-  await ways.getByRole('radio', { name: 'Through a folder' }).click();
-  await ways.getByRole('button', { name: 'Choose the folder…' }).click();
-  await expect(ways).toContainText(/A backup of this (iPhone|iPad) is saved before a folder is first used, and it was not saved\. Nothing was switched on\./);
+  await ways.getByRole('radio', { name: 'Your Antogo folder' }).click();
+  await ways.getByRole('button', { name: 'Choose your Antogo folder…' }).click();
+  await expect(ways).toContainText(/A backup of this (iPhone|iPad) must be saved before your Antogo folder is first used, and it was not saved\. Nothing was switched on\./);
   const now = await standIn(page);
   expect(now.main).toBeNull();
   expect(now.next).toBeNull();
@@ -302,6 +302,6 @@ test('on iPhone and iPad, a folder chosen when no backup is saved is let go, and
   expect(now.icloud.every((f) => f.startsWith('checks/'))).toBe(true);
   await page.waitForTimeout(5_000);
   expect((await standIn(page)).icloud.every((f) => f.startsWith('checks/'))).toBe(true);
-  await expect(ways.getByRole('button', { name: 'Choose the folder…' })).toBeVisible();
+  await expect(ways.getByRole('button', { name: 'Choose your Antogo folder…' })).toBeVisible();
   expect(s.problems).toEqual([]);
 });

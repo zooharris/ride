@@ -134,12 +134,14 @@ const OUTDOOR_BAND = 0.06;
 /** Efforts shorter than this are ridden by feel anywhere (a pickup, a surge): left alone. */
 const HELD = 120;
 const isWork = (x: WorkoutStep) => x.intensity >= WORK && x.intensity < ALL_OUT;
+/** The end of a warm-up, by name: it opens the legs and is not part of the set that follows, so it is never joined to it. */
+const isWarmUp = (x: WorkoutStep) => /^(warm|primer)/i.test(x.label ?? '');
 
 /**
  * The outdoor version of a ride's steps (9 Nov 2026, Part C): back-to-back efforts of two minutes or
  * less at different targets (over-unders, pyramids) become one steady effort at their average, and a
  * target held for two minutes or more whose range is narrower than about 4% of FTP is widened to 6%,
- * centred on the same effort. Sprints, surges, recoveries and everything else are left as they are.
+ * centred on the same effort. A warm-up's last step is not joined to the first effort of the set. Sprints, surges, recoveries and everything else are left as they are.
  * `changes` says, in plain words, what was softened (nothing: the ride needs no adjusting).
  */
 function adjustBlocks(blocks: WorkoutBlock[]): { blocks: WorkoutBlock[]; changes: string[] } {
@@ -148,7 +150,7 @@ function adjustBlocks(blocks: WorkoutBlock[]): { blocks: WorkoutBlock[]; changes
     const out: WorkoutStep[] = [];
     for (let i = 0; i < steps.length; i++) {
       let j = i;
-      while (j < steps.length && isWork(steps[j]) && steps[j].seconds <= HELD) j++;
+      while (j < steps.length && isWork(steps[j]) && !isWarmUp(steps[j]) && steps[j].seconds <= HELD) j++;
       const group = steps.slice(i, j);
       if (group.length >= 2 && new Set(group.map((x) => x.intensity)).size > 1) {
         const secs = group.reduce((a, x) => a + x.seconds, 0);
@@ -240,6 +242,8 @@ function compute(w: Workout, given: Partial<WorkoutTags> = {}): StoredTags {
  */
 const withHardness = (w: Workout, t: StoredTags): WorkoutTags => ({ ...t, intensity: t.intensity ?? rideIntensity(w, t.purpose) });
 const cache = new Map<string, WorkoutTags>();
+/** What each Library workout stated about itself when it was tagged, by id (see retag). */
+const stated = new Map<string, Partial<WorkoutTags>>();
 
 /** A workout's tags: its own when it carries them, otherwise worked out from its content (and kept for Library workouts). */
 export function tagsOf(w: Workout): WorkoutTags {
@@ -257,5 +261,14 @@ export function tagsOf(w: Workout): WorkoutTags {
  * the rest is worked out from its content.
  */
 export function withTags(w: Workout, given?: Partial<WorkoutTags>): Workout {
+  if (given) stated.set(w.id, given);
   return w.tags && !given ? w : { ...w, tags: compute(w, given) };
+}
+
+/**
+ * The tags worked out again after a ride's steps have changed, keeping everything the ride stated about itself (its
+ * purpose, its rating, its family and rung): what an author set is never replaced by what the rules would say.
+ */
+export function retag(w: Workout): Workout {
+  return { ...w, tags: compute(w, stated.get(w.id)) };
 }

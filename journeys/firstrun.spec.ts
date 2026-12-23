@@ -85,7 +85,7 @@ test('the first screen asks for nothing: one press starts, and what can be conne
   // Each option opens in place and says what it does; the one for another device offers the folder and a backup file.
   await firstRunOption(page, DEVICE_OPTION);
   await expect(page.getByLabel('Choose a backup file')).toBeAttached();
-  await expect(page.getByRole('button', { name: 'Answer the questions, then choose the folder' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Answer, then choose your Antogo folder' })).toBeVisible();
   await looksRight(s, info, 'Welcome, another device');
   // Looking at the Intervals.icu form commits to nothing: Back returns, and setup goes on without it.
   await firstRunOption(page, INTERVALS_OPTION);
@@ -100,7 +100,7 @@ test('the first screen asks for nothing: one press starts, and what can be conne
 test('an option on the first screen leads to its page once the questions are answered', async ({ page }) => {
   await open(page, 'new');
   await firstRunOption(page, DEVICE_OPTION);
-  await page.getByRole('button', { name: 'Answer the questions, then choose the folder' }).click();
+  await page.getByRole('button', { name: 'Answer, then choose your Antogo folder' }).click();
   await page.getByLabel('Name').fill('Nova Example');
   for (let i = 0; i < 4; i++) await page.getByRole('button', { name: "I don't know" }).first().click();
   await page.getByRole('button', { name: '5 h', exact: true }).click();

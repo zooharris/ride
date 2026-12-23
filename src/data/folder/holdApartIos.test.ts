@@ -23,7 +23,7 @@ const calls: string[] = [];
 const keyOf = (o?: { slot?: string }) => KEYS[o?.slot === 'probe' || o?.slot === 'next' ? o.slot : 'main'];
 const reject = (message: string, code: string) => Object.assign(new Error(message), { code });
 const service = (p: string) => (p.includes('com~apple~CloudDocs') ? 'iCloud Drive' : /dropbox/i.test(p) ? 'Dropbox' : '');
-const root = (o?: { slot?: string }) => { const r = defaults.get(keyOf(o)); if (!r) throw reject('No folder is chosen on this device.', 'unreachable'); return r; };
+const root = (o?: { slot?: string }) => { const r = defaults.get(keyOf(o)); if (!r) throw reject('You have not chosen your Antogo folder on this device yet.', 'unreachable'); return r; };
 const swift = {
   addListener: async () => ({ remove: async () => undefined }),          // the Bluetooth bridge listens; nothing is said here
   async folderChoose(o: { slot?: string }) { calls.push(`choose:${o.slot ?? ''}`); if (!pick) return { chosen: false }; defaults.set(keyOf(o), pick); return { chosen: true, label: basename(pick), service: service(pick) }; },
@@ -34,7 +34,7 @@ const swift = {
     return async () => {
       calls.push('adopt');
       const mark = defaults.get(KEYS.next);
-      if (!mark) throw reject('No folder is waiting to be used.', 'unreachable');
+      if (!mark) throw reject('The folder you chose is no longer available. Choose your Antogo folder again.', 'unreachable');
       defaults.set(KEYS.main, mark); defaults.delete(KEYS.next);
       return { held: true, label: basename(mark), service: service(mark) };
     };

@@ -108,7 +108,7 @@ export function activityNumbers(r: Ride, profile: Profile, tempF?: string, effor
   }
   if (r.sport === 'walk') return [
     ['Time', clock(r.seconds), 'Start to finish. A watch on a still arm (a treadmill, a phone in hand) can think you stopped, so its "moving time" is not used for walks'],
-    ['Moving time, as the watch judged it', r.movingSeconds && r.seconds - r.movingSeconds >= 120 ? clock(r.movingSeconds) : undefined, 'Shown only when it differs; not used for anything'],
+    ['Moving time, stops left out', r.movingSeconds && r.seconds - r.movingSeconds >= 120 ? clock(r.movingSeconds) : undefined, 'As your watch judged it, or worked out from the recording. Shown only when it differs; not used for anything'],
     ['Distance', distance(r.distanceM, profile)],
     ['Average pace', showPace(r) ? pace(r.averageSpeedMs, profile) : undefined],
     ['Total climbing', elevation(r.elevationM, profile)],

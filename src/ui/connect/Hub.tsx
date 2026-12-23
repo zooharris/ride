@@ -40,7 +40,6 @@ function HubBody({ s }: { s: HubState }) {
   const auto = onAuto(s.sources);
   const total = READING_KINDS.length;
   const folderOn = s.via === 'folder' && !!s.folder.joined;
-  const folderName = s.folder.label ? `Antogo, in ${s.folder.label}` : 'Your folder';
   const healthState = s.healthHere ? state(s.healthRead, 'On', 'Off') : state(s.healthArrived, 'On, from your iPhone', 'Off');
   return (
     <>
@@ -49,7 +48,7 @@ function HubBody({ s }: { s: HubState }) {
         {(
           <Row icon="maker" name="Garmin" href={`${HUB}/garmin`}
             what={<><span class="long">Rides, sleep and recovery, fetched straight from Garmin with your own key. The most complete copy.</span><span class="short">Straight from Garmin, with your key</span></>}
-            explain={s.garminHere ? 'Garmin lets every account holder make a personal key for their own data. With it, Antogo fetches your rides and your sleep and recovery readings straight from Garmin: the most complete copy there is. The key stays on this device.' : 'Garmin lets every account holder make a personal key for their own data. With it, Antogo fetches your rides and your sleep and recovery readings straight from Garmin: the most complete copy there is. Garmin does not answer a web browser, so the key is used in the Antogo app for the Mac, iPhone or iPad. What the app fetches there reaches this browser through your folder.'}
+            explain={s.garminHere ? 'Garmin lets every account holder make a personal key for their own data. With it, Antogo fetches your rides and your sleep and recovery readings straight from Garmin: the most complete copy there is. The key stays on this device.' : 'Garmin lets every account holder make a personal key for their own data. With it, Antogo fetches your rides and your sleep and recovery readings straight from Garmin: the most complete copy there is. Garmin does not answer a web browser, so the key is used in the Antogo app for the Mac, iPhone or iPad. What the app fetches there reaches this browser through your Antogo folder.'}
             state={s.garminHere ? state(s.garminKey && s.garminOn, 'Connected', s.garminKey ? 'Key saved, not fetching' : 'Not connected') : state(false, '', 'Used in the Mac, iPhone and iPad apps')}
             action={go(`${HUB}/garmin`, !s.garminHere ? 'How it works' : s.garminKey ? 'Manage' : 'Connect')} />
         )}
@@ -78,7 +77,7 @@ function HubBody({ s }: { s: HubState }) {
         {s.cockpit && (
           <Row icon="cockpit" name={BIKE_COMPUTER_NAME} href={`${HUB}/folder`}
             what={<><span class="long">Workouts go straight to Cockpit on your iPhone. Rides you record there come back.</span><span class="short">Workouts, directly</span></>}
-            explain={`${BIKE_COMPUTER_NAME} is Antogo's bike computer for the iPhone. It shares your folder, so today's planned ride and any workout you send it arrive directly, and the rides you record on it come back here. ${ROUTES_WORDS}`}
+            explain={`${BIKE_COMPUTER_NAME} is Antogo's bike computer for the iPhone. It uses your Antogo folder too, so today's planned ride and any workout you send it arrive directly, and the rides you record on it come back here. ${ROUTES_WORDS}`}
             state={state(true, s.cockpitAt ? `Connected · seen ${ago(s.cockpitAt)}` : 'Connected', '')} action={go(`${HUB}/folder`, 'Manage')} />
         )}
         <Row icon="watch" name="Bike computer or watch" href={`${HUB}/devices`}
@@ -88,11 +87,11 @@ function HubBody({ s }: { s: HubState }) {
         <SaveRow s={s} />
       </Section>
 
-      <Section n={3} id="cx-step" title="Keep your devices in step" caption="One folder in cloud storage you already have. Whatever one device brings in, the others receive.">
-        <Row icon="folder" name={folderOn ? folderName : 'A shared folder'} href={`${HUB}/folder`} last
-          what={folderOn ? <>{cap(devicesWords(s.folder.devices ?? []))}.{s.folder.last ? ` Last combined ${ago(s.folder.last)}.` : ''}</> : <><span class="long">Choose the same folder on each of your devices, and they keep each other up to date.</span><span class="short">Not set up</span></>}
-          explain="Pick one folder in cloud storage you already have, such as iCloud Drive or Dropbox, and choose the same folder on each device. Your plan, calendar, settings, rides and readings then reach all of them. Nothing goes through Antogo, the company."
-          state={state(folderOn && !s.folder.fault, 'In step', s.via === 'note' && s.intervals ? 'Through Intervals.icu' : 'Not set up', 'on')} action={go(`${HUB}/folder`, folderOn ? 'Manage' : 'Set up')} />
+      <Section n={3} id="cx-step" title="Keep your devices in step" caption="Your devices exchange data through your Antogo folder. Whatever one device brings in, the others receive.">
+        <Row icon="folder" name="Your Antogo folder" href={`${HUB}/folder`} last
+          what={folderOn ? <>{s.folder.label ? `${s.folder.label}. ` : ''}{cap(devicesWords(s.folder.devices ?? []))}.{s.folder.last ? ` Last combined ${ago(s.folder.last)}.` : ''}</> : <><span class="long">Choose the same folder on each of your devices, and they keep each other up to date.</span><span class="short">Not connected</span></>}
+          explain="Your Antogo folder is in cloud storage you already have, such as iCloud Drive or Dropbox. Choose the same folder on each device, and your plan, calendar, settings, rides and readings reach all of them. Nothing goes through Antogo, the company."
+          state={state(folderOn && !s.folder.fault, 'Connected', s.via === 'note' && s.intervals ? 'Through Intervals.icu' : 'Not connected', 'on')} action={go(`${HUB}/folder`, folderOn ? 'Manage' : 'Set up')} />
       </Section>
 
       <Section n={4} id="cx-coach" title="Your coach" caption="Optional. Bring a key from the AI provider you choose. Everything else in Antogo works in full without one.">

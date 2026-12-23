@@ -45,5 +45,9 @@ describe('wording put right after the review of the pictures', () => {
     expect(note(120).note).toBe('Watts per heartbeat on endurance rides up 10% over the last month.');
     expect(pastTense(note(132).note)).toContain('was level');
   });
+  it('the Lab\'s days and mornings name the load in full, and no screen calls FTP an hour\'s power', () => {
+    expect(readFileSync('src/ui/lab/chartsB.tsx', 'utf8')).not.toMatch(/name: 'Load|'Load'/);
+    for (const f of ['screens/Onboarding', 'PlanForm', 'StcThresholds', 'glossary']) expect(readFileSync(`src/ui/${f}.${f === 'glossary' ? 'ts' : 'tsx'}`, 'utf8'), f).not.toMatch(/hold for (about )?an hour/);
+  });
   it('the STC test says how long it takes', () => { expect(STC_MINUTES).toBe('35 to 70'); });
 });

@@ -8,7 +8,7 @@ import { useState } from 'preact/hooks';
  */
 
 /** How a route reaches Antogo Cockpit (23 Dec 2026): Antogo sends none; Cockpit reads the .gpx and .tcx files the rider puts in the folder. */
-export const ROUTES_WORDS = 'Antogo does not send routes: to add one, put its .gpx or .tcx file in a folder named “routes” inside your shared folder.';
+export const ROUTES_WORDS = 'Antogo does not send routes. To add one, put its .gpx or .tcx file in a folder named “routes” inside your Antogo folder.';
 
 const PATHS: Record<string, ComponentChildren> = {
   maker: <><path d="M12 3v10m0 0l-4-4m4 4l4-4" /><rect x="4" y="15" width="16" height="6" rx="2" /></>,
@@ -39,7 +39,7 @@ export function Pill({ kind = 'off', children }: { kind?: 'on' | 'off' | 'acc' |
 
 /** The "i" beside a name: opens a short explanation in place, and closes it again. */
 export function Info({ label, open, onToggle }: { label: string; open: boolean; onToggle: () => void }) {
-  return <button type="button" class={`cx-i${open ? ' on' : ''}`} aria-label={`What is ${label}?`} aria-expanded={open} onClick={onToggle}>i</button>;
+  return <button type="button" class={`cx-i${open ? ' on' : ''}`} aria-label={`What is ${label.replace(/^Your /, 'your ')}?`} aria-expanded={open} onClick={onToggle}>i</button>;
 }
 export function Explain({ title, children }: { title: string; children: ComponentChildren }) {
   return <div class="cx-pop" role="note"><b>{title}</b><span>{children}</span></div>;
@@ -58,7 +58,7 @@ export function Row({ icon, name, what, explain, state, action, href, last }: { 
         </div>
         {(state || action) && <div class="cx-row-end">{state}{action}</div>}
       </div>
-      {open && <Explain title={`What is ${name}?`}>{explain}</Explain>}
+      {open && <Explain title={`What is ${name.replace(/^Your /, 'your ')}?`}>{explain}</Explain>}
     </div>
   );
 }

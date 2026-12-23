@@ -67,7 +67,7 @@ export async function chooseWay(via: DeviceVia, o: { store?: FolderStore | null;
   const was = await deviceVia();
   if (via === 'folder') {
     const store = o.store ?? await heldFolder();
-    if (!store) throw new Error('No folder is chosen on this device.');
+    if (!store) throw new Error('You have not chosen your Antogo folder on this device yet.');
     if (was === 'note' && o.credentials) {
       const moved: Moved = { at: new Date().toISOString(), device: await deviceId(), name: await deviceName() };
       await setSetting(MOVED, moved);

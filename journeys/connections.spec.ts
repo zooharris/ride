@@ -57,7 +57,7 @@ test('the hub: from Settings, every section in order, each row explained in plac
   await page.getByRole('button', { name: 'What is Intervals.icu?' }).click();
   await expect(main).not.toContainText('not part of Antogo');
   // Each row's page, and back to the hub as it was.
-  for (const [row, heading] of [['Apple Health', 'Apple Health'], ['Intervals.icu', 'Intervals.icu'], ['Bike computer or watch', 'Bike computer or watch'], ['A shared folder', 'Keep your devices in step'], ['An AI coach', 'Your coach']] as const) {
+  for (const [row, heading] of [['Apple Health', 'Apple Health'], ['Intervals.icu', 'Intervals.icu'], ['Bike computer or watch', 'Bike computer or watch'], ['Your Antogo folder', 'Keep your devices in step'], ['An AI coach', 'Your coach']] as const) {
     await page.locator('.cx-row-name a', { hasText: row }).click();
     await expect(page.getByRole('heading', { name: heading, level: 1 })).toBeVisible();
     if (heading === 'Intervals.icu') await expect(main).toContainText('Intervals.icu is an independent service, not affiliated with Antogo;');
@@ -122,14 +122,14 @@ test('Apple Health in a browser: nothing to switch on here; what arrived from th
   await expect(page.locator('main')).toContainText('It is turned on there');
   await expect(page.getByRole('switch')).toHaveCount(0);
   await expect(page.locator('.cx-lead .cx-pill')).toHaveText('Off');
-  await expect(page.locator('main')).toContainText('A folder brings the readings here.');
+  await expect(page.locator('main')).toContainText('Your Antogo folder brings the readings here.');
   await looksRight(s, info, 'Apple Health, nothing yet');
   await seed(page, [{ date: day(0), source: 'health:Apple Watch', values: { restingHr: 49 } }, { date: day(3), source: 'health:Health app', values: { weightKg: 71 } }]);
   await go(page, '#/settings/connections/apple-health');
   await expect(page.locator('.cx-lead .cx-pill')).toHaveText('On, from your iPhone');
   await expect(page.locator('.cx-reading', { hasText: 'Resting heart rate' })).toContainText('Apple Watch');
   await expect(page.locator('.cx-reading', { hasText: 'Weight' })).toContainText('Health app, typed in');
-  await looksRight(s, info, 'Apple Health, arrived through the folder');
+  await looksRight(s, info, 'Apple Health, arrived through your Antogo folder');
   expect(s.problems).toEqual([]);
 });
 

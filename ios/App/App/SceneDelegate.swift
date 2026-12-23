@@ -992,7 +992,7 @@ final class AntogoFolder: NSObject, UIDocumentPickerDelegate {
             UserDefaults.standard.set(mark, forKey: self.kept)
             call.resolve(["chosen": true, "label": AntogoFolder.label(url), "service": AntogoFolder.service(url)])
         } catch {
-            call.reject("This device cannot keep hold of that folder: \(error.localizedDescription)", "unreachable")
+            call.reject("This device could not keep access to the folder you chose. \(error.localizedDescription)", "unreachable")
         }
     }
 
@@ -1018,7 +1018,7 @@ final class AntogoFolder: NSObject, UIDocumentPickerDelegate {
     /// The bookmark is moved as it is; Apple's permission travels with it.
     func adopt(from other: AntogoFolder, _ call: CAPPluginCall) {
         queue.async {
-            guard let mark = UserDefaults.standard.data(forKey: other.kept) else { call.reject("No folder is waiting to be used.", "unreachable"); return }
+            guard let mark = UserDefaults.standard.data(forKey: other.kept) else { call.reject("The folder you chose is no longer available. Choose your Antogo folder again.", "unreachable"); return }
             UserDefaults.standard.set(mark, forKey: self.kept)
             UserDefaults.standard.removeObject(forKey: other.kept)
             do { let url = try self.root(); call.resolve(["held": true, "label": AntogoFolder.label(url), "service": AntogoFolder.service(url)]) }
@@ -1028,11 +1028,11 @@ final class AntogoFolder: NSObject, UIDocumentPickerDelegate {
 
     /// The folder, from the bookmark kept when it was chosen.
     private func root() throws -> URL {
-        guard let mark = UserDefaults.standard.data(forKey: self.kept) else { throw FolderFault(kind: "unreachable", message: "No folder is chosen on this device.") }
+        guard let mark = UserDefaults.standard.data(forKey: self.kept) else { throw FolderFault(kind: "unreachable", message: "You have not chosen your Antogo folder on this device yet.") }
         var stale = false
         let url: URL
         do { url = try URL(resolvingBookmarkData: mark, options: [], relativeTo: nil, bookmarkDataIsStale: &stale) }
-        catch { throw FolderFault(kind: "unreachable", message: "The folder cannot be found. It may have been moved or renamed, or its storage app may be signed out.") }
+        catch { throw FolderFault(kind: "unreachable", message: "Your Antogo folder could not be found. It may have been moved or renamed, or you may be signed out of its storage app.") }
         if stale, url.startAccessingSecurityScopedResource() {
             if let fresh = try? url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil) { UserDefaults.standard.set(fresh, forKey: self.kept) }
             url.stopAccessingSecurityScopedResource()
@@ -1043,7 +1043,7 @@ final class AntogoFolder: NSObject, UIDocumentPickerDelegate {
     /// Work done inside the folder, with Apple's permission to it taken up for just that long.
     private func within<T>(_ work: (URL) throws -> T) throws -> T {
         let url = try root()
-        guard url.startAccessingSecurityScopedResource() else { throw FolderFault(kind: "permission", message: "This device is no longer allowed into the folder. Choose it again.") }
+        guard url.startAccessingSecurityScopedResource() else { throw FolderFault(kind: "permission", message: "This device is no longer allowed to open your Antogo folder. Choose your Antogo folder again.") }
         defer { url.stopAccessingSecurityScopedResource() }
         return try work(url)
     }
@@ -1091,8 +1091,8 @@ final class AntogoFolder: NSObject, UIDocumentPickerDelegate {
                             }
                         } catch { inner = error }
                     }
-                    if let e = coordError { throw FolderFault(kind: "unreachable", message: "The folder cannot be reached: \(e.localizedDescription)") }
-                    if let e = inner { throw FolderFault(kind: "unreachable", message: "The folder's files cannot be listed: \(e.localizedDescription)") }
+                    if let e = coordError { throw FolderFault(kind: "unreachable", message: "Your Antogo folder could not be reached. \(e.localizedDescription)") }
+                    if let e = inner { throw FolderFault(kind: "unreachable", message: "The files in your Antogo folder could not be listed. \(e.localizedDescription)") }
                     return out
                 }
                 call.resolve(["entries": entries])
@@ -1145,15 +1145,15 @@ final class AntogoFolder: NSObject, UIDocumentPickerDelegate {
                 try self.within { (root: URL) -> Void in
                     let u = try self.place(root, rel)
                     do { try FileManager.default.createDirectory(at: u.deletingLastPathComponent(), withIntermediateDirectories: true) }
-                    catch { throw FolderFault(kind: "unwritable", message: "The folder cannot be written to: \(error.localizedDescription)") }
+                    catch { throw FolderFault(kind: "unwritable", message: "Your Antogo folder could not be written to. \(error.localizedDescription)") }
                     var coordError: NSError?
                     var inner: Error?
                     NSFileCoordinator().coordinate(writingItemAt: u, options: .forReplacing, error: &coordError) { w in
                         // Written whole and moved into place, so no other device is ever handed half a file.
                         do { try payload.write(to: w, options: .atomic) } catch { inner = error }
                     }
-                    if let e = coordError { throw FolderFault(kind: "unwritable", message: "The folder cannot be written to: \(e.localizedDescription)") }
-                    if let e = inner { throw FolderFault(kind: "unwritable", message: "The folder cannot be written to: \(e.localizedDescription)") }
+                    if let e = coordError { throw FolderFault(kind: "unwritable", message: "Your Antogo folder could not be written to. \(e.localizedDescription)") }
+                    if let e = inner { throw FolderFault(kind: "unwritable", message: "Your Antogo folder could not be written to. \(e.localizedDescription)") }
                 }
                 call.resolve()
             } catch { self.fail(call, error) }

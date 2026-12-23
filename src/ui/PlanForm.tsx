@@ -19,7 +19,7 @@ const EVENT_TYPES: Array<[EventType, string]> = [
 export const GOAL_KIND_LABEL: Record<Goal['kind'], string> = { event: 'An event on a date', ftp: 'Raise FTP', vo2max: 'Raise VO2max', endurance: 'Ride longer comfortably', weight: 'Lose weight', general: 'General fitness' };
 
 const GOAL_KIND_ABOUT: Record<Goal['kind'], string> = {
-  event: 'Be ready for a ride on a date you name.', ftp: 'Lift the power you can hold for an hour.', vo2max: 'Lift your top-end aerobic power.',
+  event: 'Be ready for a ride on a date you name.', ftp: 'Lift the highest power you can hold in a steady state.', vo2max: 'Lift your top-end aerobic power.',
   endurance: 'Ride for longer without fading.', weight: 'Steady riding that supports losing weight.', general: 'Stay fit and well, with no finish line.',
 };
 const GOAL_KINDS: Array<Goal['kind']> = ['event', 'ftp', 'vo2max', 'endurance', 'weight', 'general'];

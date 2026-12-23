@@ -103,12 +103,12 @@ export function CoachZones({ profile, data, label = 'Analyze my zones', onEditFi
   const nowH = ladderTops(rideHrZones(profile), profile.lthr);
   const nowB = breathTopsOf(profile);
   const changed = (a?.powerTops && a.powerTops.some((t, i) => t !== nowP[i])) || (a?.hrTops && a.hrTops.some((t, i) => t !== nowH[i])) || (a?.breathTops && (!nowB || a.breathTops.some((t, i) => t !== nowB[i])));
-  const apply = async () => { setAgain(false); setMsg(await applyZones(a?.powerTops, a?.hrTops, a?.breathTops ? { tops: a.breathTops, vt1Ve: a.breathTops[1], vt2Ve: a.breathTops[2] } : undefined)); await choose('applied'); onChanged?.(); };
+  const apply = async () => { setAgain(false); setMsg(await applyZones(a?.powerTops, a?.hrTops, a?.breathTops ? { tops: a.breathTops, vt1Ve: a.breathTops[1], vt2Ve: a.breathTops[2] } : undefined, 'coach')); await choose('applied'); onChanged?.(); };
   // Each table can be taken on its own (28 Nov 2026): the three rest on different evidence, and a rider may trust one and not another.
   const [used, setUsed] = useState<string[]>([]);
   const differs = { power: !!a?.powerTops && a.powerTops.some((t, i) => t !== nowP[i]), hr: !!a?.hrTops && a.hrTops.some((t, i) => t !== nowH[i]), breath: !!a?.breathTops && (!nowB || a.breathTops.some((t, i) => t !== nowB[i])) };
   const useOne = async (which: 'power' | 'hr' | 'breath') => {
-    const r = await applyZones(which === 'power' ? a?.powerTops : undefined, which === 'hr' ? a?.hrTops : undefined, which === 'breath' && a?.breathTops ? { tops: a.breathTops, vt1Ve: a.breathTops[1], vt2Ve: a.breathTops[2] } : undefined);
+    const r = await applyZones(which === 'power' ? a?.powerTops : undefined, which === 'hr' ? a?.hrTops : undefined, which === 'breath' && a?.breathTops ? { tops: a.breathTops, vt1Ve: a.breathTops[1], vt2Ve: a.breathTops[2] } : undefined, 'coach');
     setMsg(r);
     if (r.ok) setUsed((u) => [...u, which]);
     onChanged?.();

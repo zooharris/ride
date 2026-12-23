@@ -3,6 +3,7 @@ import type { Profile, Ride } from '../engine/types';
 import { knownFtp, knownLthr } from '../engine/known';
 import { STC_HISTORY, type StcHistory } from '../engine/stc';
 import { FOOT_LTHR_HISTORY, FTP_HISTORY, FTP_SCORING, LTHR_HISTORY, setThresholdCtx, type HistoryKey, type ThresholdCtx } from '../engine/thresholdCtx';
+import { BREATH_LOG, breathSetOf, holds, sameLog, withBreath, type BreathLog } from '../engine/breathLog';
 import { earlierSeed, EMPTY_HISTORY, periodsOf, sameHistory, seedFtp, sorted, withEntry, type FtpScoring, type Period, type ThresholdHistory } from '../engine/thresholdHistory';
 
 /**
@@ -80,6 +81,33 @@ export async function devicePeriods(ids?: Set<string>): Promise<Period[]> {
   return periodsOf(rides.map((r) => ({ date: r.date, value: r.ftpDevice ?? recs.get(r.id)?.deviceFtp })));
 }
 
+/**
+ * The breathing history filled in from what the device already holds (22 Dec 2026): the numbers in use now; a coach's
+ * suggestion the rider took, when it had a breathing table; and a test whose breathing threshold they set. So a rider
+ * whose breathing numbers were lost before the history existed can still put them back. Safe to run at any time, on
+ * any device: an entry is only added where the list lacks it.
+ */
+export async function ensureBreathLog(): Promise<BreathLog> {
+  const cur = (await db.settings.get(BREATH_LOG))?.value as BreathLog | undefined;
+  let log: BreathLog = { entries: cur?.entries ?? [] };
+  const noon = (day: string) => `${day}T12:00:00.000Z`;
+  const tests = await db.settings.where('key').startsWith('testResult:').toArray();
+  for (const s of tests) {
+    const t = s.value as { vt2Action?: string; zonesAction?: string; breath?: { vt1?: { ve: number }; vt2?: { ve: number } } } | null;
+    const day = t?.breath?.vt2 && (t.vt2Action === 'set' || t.zonesAction === 'applied') ? (await db.rides.get(s.key.slice('testResult:'.length)))?.date : undefined;
+    if (!day) continue;
+    const tenth = (v: number) => Math.round(v * 10) / 10, vt1 = t!.zonesAction === 'applied' ? t!.breath!.vt1 : undefined;
+    log = withBreath(log, { ...(vt1 ? { vt1Ve: tenth(vt1.ve) } : {}), vt2Ve: tenth(t!.breath!.vt2!.ve), breathSetOn: day }, { day, source: 'test', at: noon(day) });
+  }
+  const a = (await db.settings.get('thresholdAdvice:zones'))?.value as { date?: string; choice?: string; advice?: { breathTops?: number[] } } | undefined;
+  const tops = a?.advice?.breathTops;
+  if (a?.date && a.choice === 'applied' && tops?.length === 4) log = withBreath(log, { vt1Ve: tops[1], vt2Ve: tops[2], breathSetOn: a.date, breathZoneMode: 'abs', breathZoneTops: tops }, { day: a.date, source: 'coach', at: noon(a.date) });
+  const p = await db.profile.get('me'), now = breathSetOf(p);
+  if (now && !holds(log, now)) { const day = now.breathSetOn ?? localDay(); log = withBreath(log, now, { day, source: 'start', at: noon(day) }); }
+  if (!sameLog(cur, log)) await untracked(() => db.settings.put({ key: BREATH_LOG, value: log }));
+  return log;
+}
+
 const startOf = (value: number | undefined, setOn: string | undefined): ThresholdHistory =>
   value ? withEntry(EMPTY_HISTORY, { from: setOn ?? localDay(), value, source: 'start', at: FILLED_IN }) : EMPTY_HISTORY;
 
@@ -92,6 +120,7 @@ const startOf = (value: number | undefined, setOn: string | undefined): Threshol
 export async function ensureHistories(): Promise<boolean> {
   const p = await db.profile.get('me');
   if (!p) return false;
+  await ensureBreathLog();
   const connected = await getSetting<{ apiKey?: string } | null>('intervals', null);
   const sync = await getSetting<{ last?: string; locked?: unknown } | null>('deviceSync', null);
   if (connected?.apiKey && !sync?.last && !sync?.locked) return false;

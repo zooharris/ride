@@ -18,6 +18,7 @@ export const WHATS_NEW: NewsEntry[] = [
       { title: 'Verified FTP', text: 'Your FTP now says where it came from, in Settings and in its history. An STC test is what verifies it. Your rides can raise a verified FTP, if you agree, and never lower it.', help: 'ftp-verified' },
       { title: 'STC and recovery', text: 'After an STC test, Settings shows the work you can do above FTP, how much of it comes back in 3 easy minutes, and how long you can hold each power. Rides show their Peak STC use, and hard rides in the Library their STC demand.', help: 'stc' },
       { title: 'Understand your numbers', text: 'A new part of Help: longer pages, with diagrams, on what Antogo measures and why. The first six cover the four measurements, FTP, verified FTP, STC, recovery and Effective Power.', help: 'what-antogo-measures' },
+      { title: 'Breathing thresholds are kept', text: 'Your thresholds and zones change only when you change them: another device, an older version or an older backup that lacks one can no longer take it away. Your breathing thresholds and zones have a history of their own, in Settings, Thresholds and zones, Breathing, where any earlier set can be put back.', help: 'backup' },
     ],
   },
   {

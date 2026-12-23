@@ -1,4 +1,5 @@
-import { stampChanges } from '../engine/profileMerge';
+import { keepThresholds, removalMarks, stampChanges } from '../engine/profileMerge';
+import { BREATH_LOG, breathSetOf, noteBreathChange, sameLog, type BreathLog, type BreathSet, type BreathSource } from '../engine/breathLog';
 import type { ActivePlan } from '../ui/planService';
 import type { Recording } from '../player/types';
 import type { Thumb } from './thumbs';
@@ -289,7 +290,9 @@ export async function loadProfile(): Promise<Profile | null> {
 }
 
 /** How a changed threshold came about, for the entry it adds to Antogo's history (22 Nov 2026). */
-export interface ChangeWhy { from?: EntrySource; note?: string; /** A verified FTP: the day of the STC test. */ tested?: string; /** The day it applies from, when not today (a test's day). */ on?: string }
+export interface ChangeWhy { from?: EntrySource; note?: string; /** A verified FTP: the day of the STC test. */ tested?: string; /** The day it applies from, when not today (a test's day). */ on?: string;
+  /** How new breathing thresholds or zones came about, for their own history. */ breath?: BreathSource;
+  /** Thresholds and zone tables the rider removes by this save (cleared the box, "Back to standard shares"). Any other that is missing is put back. */ removes?: readonly string[] }
 
 /**
  * While a restore is replacing what this device holds, nothing built from what it held before may be saved over it.
@@ -306,23 +309,27 @@ export async function duringRestore<T>(work: () => Promise<T>): Promise<T> {
  * it was read (a call to the rider's service, a calculation): then only the numbers the caller changed are written,
  * onto the copy stored now. Without it, a restore or another device's newer numbers arriving in between were put
  * back to what the caller had read, each marked as changed just now, and so won everywhere (2 Dec 2026).
+ *
+ * A threshold or zone table the given profile lacks is put back from the stored one, whoever calls and whatever they
+ * left out (22 Dec 2026): it goes only when `why.removes` names it, which is the rider removing it.
  */
 export async function saveProfile(p: Profile, why: ChangeWhy = {}, madeFrom?: Profile): Promise<void> {
   if (restoring) return;
   // The stored copy is read and the new one written as one step, so nothing (a restore, another save) can change
   // the stored copy between the two: the times kept with each number always belong to the copy they are saved over.
-  const done = await db.transaction('rw', db.profile, async () => {
+  const done = await db.transaction('rw', db.profile, db.settings, async () => {
     // A changed FTP carries the day it changed (Settings, a sync from Intervals.icu, or a test result), for "set 12 September".
     const before = await db.profile.get('me');
     if (madeFrom && before) {
       const from = madeFrom as unknown as Record<string, unknown>, to = p as unknown as Record<string, unknown>;
       const onto: Record<string, unknown> = { ...(before as unknown as Record<string, unknown>) };
       for (const k of new Set([...Object.keys(from), ...Object.keys(to)])) {
-        if (k === 'id' || k === 'updatedAt' || k === 'changed' || JSON.stringify(from[k] ?? null) === JSON.stringify(to[k] ?? null)) continue;
+        if (k === 'id' || k === 'updatedAt' || k === 'changed' || k === 'removed' || JSON.stringify(from[k] ?? null) === JSON.stringify(to[k] ?? null)) continue;
         if (to[k] === undefined) delete onto[k]; else onto[k] = to[k];
       }
       p = onto as unknown as Profile;
     }
+    p = keepThresholds(before, p, why.removes);
     // A number the setup left unknown or estimated becomes the rider's own once it changes (13 Nov 2026).
     const settled = settleUnsure(before, p);
     const q = settled.profile;
@@ -333,7 +340,10 @@ export async function saveProfile(p: Profile, why: ChangeWhy = {}, madeFrom?: Pr
     // Each number that changed is stamped with the time, so another device's copy can be merged number by number
     // and a copy that sat unused can never put the rest back (1 Dec 2026, see profileMerge).
     const next = { ...q, ...stamp, id: 'me' as const };
-    await db.profile.put({ ...next, changed: stampChanges(before, next, new Date().toISOString()) });
+    const now = new Date().toISOString(), removed = removalMarks(before, next, why.removes ?? [], now);
+    const { removed: _old, ...numbers } = next as Profile & { id: 'me' };
+    await db.profile.put({ ...numbers, ...(removed ? { removed } : {}), changed: stampChanges(before, next, now) });
+    await noteBreath(breathSetOf(before), breathSetOf(next), why.breath ?? (why.from === 'test' ? 'test' : 'settings'), now);
     return { before, q, settled: settled.settled };
   });
   const before = done.before;
@@ -351,6 +361,16 @@ export async function saveProfile(p: Profile, why: ChangeWhy = {}, madeFrom?: Pr
     if (before.lthr !== p.lthr && mine('lthr')) await noteThreshold(LTHR_HISTORY, p.lthr, why);
     if (before.footLthr !== p.footLthr && p.footLthr) await noteThreshold(FOOT_LTHR_HISTORY, p.footLthr, why);
   }
+}
+
+/**
+ * Keep the breathing thresholds and zones that go out of use, and those that come in, in their own history (engine/
+ * breathLog). Called wherever the profile is written: a save, another device's copy, a restore.
+ */
+export async function noteBreath(before: BreathSet | undefined, after: BreathSet | undefined, source: BreathSource, now = new Date().toISOString()): Promise<void> {
+  const cur = (await db.settings.get(BREATH_LOG))?.value as BreathLog | undefined;
+  const next = noteBreathChange(cur, before, after, { day: localDay(), source, now });
+  if (!sameLog(cur, next)) await db.settings.put({ key: BREATH_LOG, value: next });
 }
 
 /**

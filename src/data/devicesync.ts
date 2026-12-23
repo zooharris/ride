@@ -1,7 +1,8 @@
 import { mergeProfile } from '../engine/profileMerge';
+import { BREATH_LOG, breathSetOf, mergeBreathLogs, sameLog, type BreathLog } from '../engine/breathLog';
 import { APP_NAME } from '../appName';
 import { mergeRemoved, mergeSent, ridesRemoved, sentAll, RIDE_TABLES, RIDES_REMOVED, SENT, type RideGone, type Sent } from './marks';
-import { db, getSetting, setSetting, untracked, type Settings, type Tombstone } from './db';
+import { db, getSetting, noteBreath, setSetting, untracked, type Settings, type Tombstone } from './db';
 import { readBackupNote, writeBackupNote, type IntervalsCredentials } from '../sync/intervals';
 import type { DayNote, PlannedWorkout, Profile, Workout, ActivityEdit } from '../engine/types';
 import type { ActivePlan } from '../ui/planService';
@@ -87,8 +88,10 @@ const inNote = (s: Settings) => !LOCAL_ONLY.has(s.key) && !SECRET_SETTINGS.has(s
  * (Build 1, Stage 3): the STC history, STC tests' results, and the power of the ramp tests they are worked out with.
  */
 export const notForService = (key: string): boolean => key === STC_HISTORY || key.startsWith('stcTest:') || key.startsWith('rampPower:');
-/** Histories merged day by day: the thresholds', and the STC's. */
-const MERGED = [...HISTORY_KEYS, STC_HISTORY] as const;
+/** Histories merged day by day: the thresholds', the STC's, and the breathing thresholds'. */
+export const MERGED = [...HISTORY_KEYS, STC_HISTORY, BREATH_LOG] as const;
+const mergeOne = (key: string, a: unknown, b: unknown): unknown => (key === BREATH_LOG ? mergeBreathLogs(a as BreathLog, b as BreathLog) : mergeHistories(a as ThresholdHistory, b as ThresholdHistory));
+const sameOne = (key: string, a: unknown, b: unknown): boolean => (key === BREATH_LOG ? sameLog(a as BreathLog, b as BreathLog) : sameHistory(a as ThresholdHistory, b as ThresholdHistory));
 const TOMBSTONE_DAYS = 120;
 
 export interface DeviceSyncState {
@@ -364,7 +367,7 @@ export async function mergeRemote(remote: SyncDoc, tally?: Tally, note = false):
         // Number by number, the later change to each winning: never one device's whole profile over another's
         // (1 Dec 2026: a copy that had sat unused put breathing thresholds set elsewhere back to nothing).
         const m = mergeProfile(mine, remote.profile);
-        if (m.changedHere) { await db.profile.put(m.merged); applied++; count(tally?.changed, 'profile'); }
+        if (m.changedHere) { await db.profile.put(m.merged); await noteBreath(breathSetOf(mine), breathSetOf(m.merged), 'start'); applied++; count(tally?.changed, 'profile'); }
         if (m.localNewer) localNewer = true;
       }
     } else if (await db.profile.get('me')) localNewer = true;
@@ -379,9 +382,9 @@ export async function mergeRemote(remote: SyncDoc, tally?: Tally, note = false):
       if (!theirs && !mine) continue;
       if (!mine) { await db.settings.put(theirs!); applied++; continue; }
       if (!theirs) { localNewer = true; continue; }
-      const merged = mergeHistories(mine.value as ThresholdHistory, theirs.value as ThresholdHistory);
-      if (!sameHistory(merged, mine.value as ThresholdHistory)) { await db.settings.put({ key, value: merged, updatedAt: t(theirs.updatedAt) > t(mine.updatedAt) ? theirs.updatedAt : mine.updatedAt }); applied++; }
-      if (!sameHistory(merged, theirs.value as ThresholdHistory)) localNewer = true;
+      const merged = mergeOne(key, mine.value, theirs.value);
+      if (!sameOne(key, merged, mine.value)) { await db.settings.put({ key, value: merged, updatedAt: t(theirs.updatedAt) > t(mine.updatedAt) ? theirs.updatedAt : mine.updatedAt }); applied++; }
+      if (!sameOne(key, merged, theirs.value)) localNewer = true;
     }
     await mergeTable<Settings>('settings', db.settings, (remote.settings ?? []).filter(kept), (s) => s.key, kept);
     await mergeTable<Workout>('workouts', db.workouts, remote.workouts ?? [], (w) => w.id);

@@ -17,7 +17,7 @@ import { ThresholdSummary } from '../ThresholdStatus';
 import { startChangeOver } from '../../sync/syncService';
 import { askToKeep, keepSafeState, type KeepSafe } from '../../data/keepSafe';
 import { importBatches, mergeFileCopies, undoImport, watchImport, type ImportBatch } from '../../import/importer';
-import { backupSummaryOf, downloadBackup, restoreBackupFile, type RestoreMode } from '../../data/backup';
+import { backupSummaryOf, downloadBackup, keptWords, restoreBackupFile, type RestoreMode } from '../../data/backup';
 import { ADDED_WORDS, backupMade } from '../../data/restoreWords';
 import { deviceStanding, deviceVia, type DeviceVia } from '../../data/devicesync';
 import { folderState, type FolderState } from '../../data/folderSync';
@@ -38,6 +38,7 @@ import { activeSeason, SEASON_NAME } from '../season';
 import { breathHistory, type BreathHistory } from '../../engine/breathHistory';
 import { applyNumbers, breathProfile, zonesFollowFtp } from '../testService';
 import { useStc } from '../stcService';
+import { BreathHistoryPanel } from '../BreathHistoryPanel';
 import { StcHistoryPanel, useZonesFrom, ZonesCompared } from '../StcThresholds';
 import { getThresholdCtx } from '../../engine/thresholdCtx';
 import { entryOn } from '../../engine/thresholdHistory';
@@ -60,12 +61,19 @@ export function Settings({ data }: { data: AppData }) {
   // Part A5: the highest heart rate seen in the last 12 months of rides, shown under the max-heart-rate box (information only).
   const maxSeen = useMaxHrSeen();
   const [p, setP] = useState<Profile>(data.profile!);
+  // The stored numbers this page's copy was made from: Save writes what the rider changed since, and nothing else.
+  const base = useRef<Profile>(data.profile!);
+  // What the rider has removed on this page: a cleared box, "Back to standard shares". Only these can go (22 Dec 2026).
+  const cleared = useRef(new Set<string>());
+  const clear = (...keys: Array<keyof Profile>) => { for (const k of keys) cleared.current.add(k); setP((cur) => { const next = { ...cur }; for (const k of keys) delete next[k]; return next; }); };
   const hasKey = useHasKey();
   // A card that saved numbers itself (Update, Apply, Use): bring those into this page's copy, so Save never puts the old ones back.
   const SAVED_BY_CARDS = ['ftp', 'ftpSetOn', 'lthr', 'lthrSetOn', 'powerZoneMode', 'powerZonePcts', 'powerZoneWatts', 'hrZoneMode', 'hrZonePcts', 'hrZoneTops', 'vt1Ve', 'vt2Ve', 'breathSetOn', 'breathZoneMode', 'breathZonePcts', 'breathZoneTops', 'updatedAt', 'footLthr', 'unsure'] as const;
   const takeSaved = async () => {
     const stored = await db.profile.get('me');
     if (!stored) return;
+    const from = { ...base.current }; for (const k of SAVED_BY_CARDS) (from as Record<string, unknown>)[k] = stored[k];
+    base.current = from;
     setP((cur) => { const next = { ...cur }; for (const k of SAVED_BY_CARDS) (next as Record<string, unknown>)[k] = stored[k]; return next; });
   };
   const [standing, setStanding] = useState<'sync' | 'separate' | 'waiting' | 'none'>('none');
@@ -109,7 +117,7 @@ export function Settings({ data }: { data: AppData }) {
   const upd = <K extends keyof Profile>(k: K, v: Profile[K]) => setP({ ...p, [k]: v });
   // The page has unsaved changes when a number differs from the stored copy. The record's own bookkeeping (when each
   // number last changed) is not a number: a round with the rider's other devices can rewrite it just after a save.
-  const bare = (q: Profile | null | undefined) => { const { changed: _c, updatedAt: _u, id: _i, ...rest } = (q ?? {}) as Profile & { changed?: unknown; updatedAt?: unknown; id?: unknown }; return JSON.stringify(rest); };
+  const bare = (q: Profile | null | undefined) => { const { changed: _c, removed: _r, updatedAt: _u, id: _i, ...rest } = (q ?? {}) as Profile & { changed?: unknown; updatedAt?: unknown; id?: unknown }; return JSON.stringify(rest); };
   // The page follows the stored numbers while nothing on it has been changed (2 Dec 2026): another device's newer
   // numbers arriving, or a restore, used to leave the page showing what it held when it opened, and a Save then put
   // those back. Once the rider has typed something, the page is theirs until Save or Discard.
@@ -117,13 +125,13 @@ export function Settings({ data }: { data: AppData }) {
   useEffect(() => {
     const now = bare(data.profile);
     if (now === taken.current || !data.profile) return;
-    if (bare(p) === taken.current) setP(data.profile);
+    if (bare(p) === taken.current) { setP(data.profile); base.current = data.profile; cleared.current.clear(); }
     taken.current = now;
   }, [data.profile]);
   const dirty = bare(p) !== bare(data.profile);
   async function discard() {
     if (!await ask('Discard the changes on this page?')) return;
-    setP(data.profile!); setMsg(null);
+    setP(data.profile!); base.current = data.profile!; cleared.current.clear(); setMsg(null);
   }
   // Sense checks for the single-number boxes (12 Nov): wide human ranges, never one rider's numbers.
   const within = (lo: number, hi: number, what: string) => (v: number) => v < lo || v > hi ? `${what} is usually between ${lo} and ${hi}.` : undefined;
@@ -134,10 +142,11 @@ export function Settings({ data }: { data: AppData }) {
   async function save() {
     setFirstDay(p.weekStartsOn === 0 ? 0 : 1);
     setPackUnit(weightUnitsOf(p));
-    await saveProfile(p);
+    await saveProfile(p, { removes: [...cleared.current] }, base.current);
     // The database stamps the profile on every write; take the stored copy so the page reads as saved.
     const stored = await loadProfile();
-    if (stored) setP(stored);
+    if (stored) { setP(stored); base.current = stored; }
+    cleared.current.clear();
     // The day's note is rewritten only when something the coach reads changed.
     if (coachFieldsChanged(data.profile!, p)) await setSetting('coachNote', null);
     notify();
@@ -181,14 +190,16 @@ export function Settings({ data }: { data: AppData }) {
       const mode: RestoreMode = everywhere ? 'everywhere' : inStep ? 'add' : 'device';
       const head = `${backupMade(sum.exportedAt)}\n\nIt holds ${sum.words}.\n\n`;
       const words = mode === 'everywhere'
-        ? `${head}Put everything back as it was then?\n\nYour profile, settings, calendar, workouts, plans and day notes go back to how they were in this backup, on ${thisDevice()} and on every device kept in step with it. Changes you have made to them since are lost, and what you have deleted since comes back. What you have added since stays.\n\nThis cannot be undone, except from a backup of how things are now. If you have not made one, cancel and use Back up everything first.`
+        ? `${head}Put everything back as it was then?\n\nYour profile, settings, calendar, workouts, plans and day notes go back to how they were in this backup, on ${thisDevice()} and on every device kept in step with it. A threshold or zone table the backup does not have stays as it is now. Changes you have made to them since are lost, and what you have deleted since comes back. What you have added since stays.\n\nThis cannot be undone, except from a backup of how things are now. If you have not made one, cancel and use Back up everything first.`
         : mode === 'add'
           ? `${head}Restore from it?\n\n${thisDevice().replace(/^t/, 'T')} is in step with your other devices, so nothing newer is replaced. The backup is combined with what you have now: where both hold the same thing, the newer version is kept, and what you have deleted since stays deleted. ${ADDED_WORDS}\n\nTo go back to exactly how things were in this backup instead, cancel and use "Put everything back as it was".`
-          : `${head}Restore it?\n\nThe profile, settings, calendar, workouts, plans and day notes on ${thisDevice()} are replaced with the backup's, as they were then. ${ADDED_WORDS}\n\nYour other devices are not changed.${standing === 'separate' ? '' : ` If ${thisDevice()} is later kept in step with them, the newer version of each thing is kept.`}`;
+          : `${head}Restore it?\n\nThe profile, settings, calendar, workouts, plans and day notes on ${thisDevice()} are replaced with the backup's, as they were then. A threshold or zone table the backup does not have stays as it is now. ${ADDED_WORDS}\n\nYour other devices are not changed.${standing === 'separate' ? '' : ` If ${thisDevice()} is later kept in step with them, the newer version of each thing is kept.`}`;
       if (!await ask(words)) { input.value = ''; return; }
       const r = await restoreBackupFile(f, mode);
       if (mode === 'device' && !(await getSetting<string | null>('deviceChoice', null))) await setSetting('devicesAsk', true);
       notify();
+      const kept = keptWords(r.kept);
+      if (kept) await ask(kept, { ok: 'Continue', cancel: 'Close' });
       setMsg({ ok: true, text: mode === 'add' ? 'The backup has been combined with what you have. Reloading.' : `Restored ${r.workouts} workouts and ${r.planned} planned sessions. Reloading.` });
       setTimeout(() => location.reload(), 800);
     } catch (err) {
@@ -268,7 +279,7 @@ export function Settings({ data }: { data: AppData }) {
           : knownFtp(p) != null && <ZoneEditor title="Power zones" unit="W" threshold={p.ftp} zones={ridePowerZones(p)} mode={p.powerZoneMode ?? 'pct'} custom={!!(p.powerZonePcts || p.powerZoneWatts)}
             onMode={(m) => setP({ ...p, powerZoneMode: m, powerZonePcts: ladderPcts(ridePowerZones(p)), powerZoneWatts: ladderTops(ridePowerZones(p), p.ftp) })}
             onPcts={(v) => setP({ ...p, powerZoneMode: 'pct', powerZonePcts: v })} onAbs={(v) => setP({ ...p, powerZoneMode: 'abs', powerZoneWatts: v })}
-            onStandard={() => setP({ ...p, powerZoneMode: undefined, powerZonePcts: undefined, powerZoneWatts: undefined })} />}
+            onStandard={() => clear('powerZoneMode', 'powerZonePcts', 'powerZoneWatts')} />}
         </div>
 
         <div class="panel" style={pane('hr')} role="tabpanel">
@@ -284,20 +295,20 @@ export function Settings({ data }: { data: AppData }) {
           {knownLthr(p) != null && <ZoneEditor title="Heart-rate zones on the bike" unit="bpm" threshold={p.lthr} max={p.maxHr} zones={rideHrZones(p)} mode={p.hrZoneMode ?? (p.hrZoneTops ? 'abs' : 'pct')} custom={!!(p.hrZonePcts || p.hrZoneTops)}
             onMode={(m) => setP({ ...p, hrZoneMode: m, hrZonePcts: ladderPcts(rideHrZones(p)), hrZoneTops: ladderTops(rideHrZones(p), p.lthr) })}
             onPcts={(v) => setP({ ...p, hrZoneMode: 'pct', hrZonePcts: v })} onAbs={(v) => setP({ ...p, hrZoneMode: 'abs', hrZoneTops: v })}
-            onStandard={() => setP({ ...p, hrZoneMode: undefined, hrZonePcts: undefined, hrZoneTops: undefined })} />}
+            onStandard={() => clear('hrZoneMode', 'hrZonePcts', 'hrZoneTops')} />}
           <ThresholdHistoryPanel kind="lthr" stamp={data.profile?.updatedAt} onChanged={() => void takeSaved()} />
           <div style="margin-top:18px;border-top:1px solid var(--line);padding-top:14px">
             <b class="small">On foot</b>
             <p class="muted small" style="margin:4px 0 10px">Runs and walks have their own numbers: threshold heart rate on foot is usually a few beats above the bike's.</p>
             <div class="form">
-              <div class="field"><label>Threshold heart rate (bpm)</label><NumberBox value={!p.footLthr && isUnknown(p, 'lthr') ? undefined : footThreshold(p)} placeholder={!p.footLthr && isUnknown(p, 'lthr') ? 'not known yet' : undefined} onValue={(v) => upd('footLthr', v || undefined)} check={firstOf(within(80, 220, 'Threshold heart rate on foot'), (v) => p.maxHr && v >= p.maxHr ? `It must be below your max heart rate (${p.maxHr}).` : undefined)} />
+              <div class="field"><label>Threshold heart rate (bpm)</label><NumberBox value={!p.footLthr && isUnknown(p, 'lthr') ? undefined : footThreshold(p)} placeholder={!p.footLthr && isUnknown(p, 'lthr') ? 'not known yet' : undefined} onValue={(v) => (v ? upd('footLthr', v) : clear('footLthr'))} check={firstOf(within(80, 220, 'Threshold heart rate on foot'), (v) => p.maxHr && v >= p.maxHr ? `It must be below your max heart rate (${p.maxHr}).` : undefined)} />
                 {!p.footLthr && <span class="faint small">{isUnknown(p, 'lthr') ? 'Not known yet, nor the bike\'s: walks and runs show zones until one is set.' : 'Not set yet: the bike\'s number is used. Most people run 3 to 6 beats higher.'}</span>}</div>
-              <PaceField key={distUnitsOf(p)} value={p.thresholdPaceSec} imperial={miles(p)} onChange={(v) => upd('thresholdPaceSec', v)} />
+              <PaceField key={distUnitsOf(p)} value={p.thresholdPaceSec} imperial={miles(p)} onChange={(v) => (v ? upd('thresholdPaceSec', v) : clear('thresholdPaceSec'))} />
             </div>
             {!(isUnknown(p, 'lthr') && !p.footLthr) && <ZoneEditor title="Heart-rate zones on foot" unit="bpm" threshold={footThreshold(p)} max={p.maxHr} zones={footHrZones(p)} mode={p.footHrZoneMode ?? (p.footHrZoneTops ? 'abs' : 'pct')} custom={!!(p.footHrZonePcts || p.footHrZoneTops)}
               onMode={(m) => setP({ ...p, footHrZoneMode: m, footHrZonePcts: ladderPcts(footHrZones(p)), footHrZoneTops: ladderTops(footHrZones(p), footThreshold(p)) })}
               onPcts={(v) => setP({ ...p, footHrZoneMode: 'pct', footHrZonePcts: v })} onAbs={(v) => setP({ ...p, footHrZoneMode: 'abs', footHrZoneTops: v })}
-              onStandard={() => setP({ ...p, footHrZoneMode: undefined, footHrZonePcts: undefined, footHrZoneTops: undefined })} />}
+              onStandard={() => clear('footHrZoneMode', 'footHrZonePcts', 'footHrZoneTops')} />}
             <ThresholdHistoryPanel kind="footLthr" stamp={data.profile?.updatedAt} onChanged={() => void takeSaved()} />
           </div>
         </div>
@@ -305,12 +316,13 @@ export function Settings({ data }: { data: AppData }) {
         <div class="panel" style={pane('breath')} role="tabpanel">
           <p class="muted small" style="margin:0 0 10px">Your two breathing thresholds, in liters of air a minute, from a breathing sensor. A Ramp Test ridden with the sensor sets the second; your easy and steady rides with the sensor find the first; you can also type them in. They stand in for your lactate thresholds: the first (VT1) is the top of all-day endurance riding, the second (VT2) the most you can sustain for long. Kept on your devices; Intervals.icu has no breathing zones.</p>
           <div class="form">
-            <div class="field"><label>First threshold, VT1 (L/min)</label><NumberBox decimals value={p.vt1Ve} onValue={(v) => setP({ ...p, vt1Ve: v || undefined, breathSetOn: today() })} check={firstOf(within(5, 250, 'The first threshold'), (v) => p.vt2Ve && v >= p.vt2Ve ? `It must be below your second threshold (${p.vt2Ve} L/min).` : undefined)} /></div>
-            <div class="field"><label>Second threshold, VT2 (L/min)</label><NumberBox decimals value={p.vt2Ve} onValue={(v) => setP({ ...p, vt2Ve: v || undefined, breathSetOn: today() })} check={firstOf(within(10, 300, 'The second threshold'), (v) => p.vt1Ve && v <= p.vt1Ve ? `It must be above your first threshold (${p.vt1Ve} L/min).` : undefined)} />
+            <div class="field"><label>First threshold, VT1 (L/min)</label><NumberBox decimals value={p.vt1Ve} onValue={(v) => (v ? setP({ ...p, vt1Ve: v, breathSetOn: today() }) : clear('vt1Ve'))} check={firstOf(within(5, 250, 'The first threshold'), (v) => p.vt2Ve && v >= p.vt2Ve ? `It must be below your second threshold (${p.vt2Ve} L/min).` : undefined)} /></div>
+            <div class="field"><label>Second threshold, VT2 (L/min)</label><NumberBox decimals value={p.vt2Ve} onValue={(v) => (v ? setP({ ...p, vt2Ve: v, breathSetOn: today() }) : clear('vt2Ve'))} check={firstOf(within(10, 300, 'The second threshold'), (v) => p.vt1Ve && v <= p.vt1Ve ? `It must be above your first threshold (${p.vt1Ve} L/min).` : undefined)} />
               {p.breathSetOn && <span class="faint small">Set {fmtDate(p.breathSetOn, { month: 'long', day: 'numeric' })}.</span>}</div>
           </div>
           <BreathFromRides p={p} setP={setP} data={data} />
-          {p.vt2Ve ? <BreathEditor p={p} setP={setP} /> : <p class="faint small" style="margin:8px 0 0">The breathing zone table appears once the second threshold is set.</p>}
+          {p.vt2Ve ? <BreathEditor p={p} setP={setP} onStandard={() => clear('breathZoneMode', 'breathZonePcts', 'breathZoneTops')} /> : <p class="faint small" style="margin:8px 0 0">The breathing zone table appears once the second threshold is set.</p>}
+          <BreathHistoryPanel profile={data.profile!} onChanged={() => void takeSaved()} />
         </div>
 
         {hasKey && <CoachZones profile={data.profile!} data={data} onChanged={() => void takeSaved()} onEditFirst={(pt, ht, bt) => {
@@ -722,7 +734,7 @@ function BreathFromRides({ p, setP, data }: { p: Profile; setP: (p: Profile) => 
   // Saved at once, as Use on the test screen is; the form follows.
   const apply = async (patch: Partial<Profile>, what: string) => {
     setBusy(true);
-    const res = await applyNumbers(patch, what);
+    const res = await applyNumbers(patch, what, { breath: 'rides' });
     toast(res);
     if (res.ok) setP({ ...p, ...patch });
     setBusy(false);
@@ -749,7 +761,7 @@ function BreathFromRides({ p, setP, data }: { p: Profile; setP: (p: Profile) => 
  * minute; the table always shows both. "Standard" puts back the shares the
  * two thresholds give (zone 2 ends at VT1, zone 3 at VT2).
  */
-function BreathEditor({ p, setP }: { p: Profile; setP: (p: Profile) => void }) {
+function BreathEditor({ p, setP, onStandard }: { p: Profile; setP: (p: Profile) => void; onStandard: () => void }) {
   const zones = breathZones(p)!;
   const vt2 = p.vt2Ve!;
   const mode: ZoneMode = p.breathZoneMode ?? 'pct';
@@ -785,7 +797,7 @@ function BreathEditor({ p, setP }: { p: Profile; setP: (p: Profile) => void }) {
       <div class="row wrap" style="margin-top:8px;gap:12px;align-items:center">
         {!ok && <span class="small" style="color:var(--bad)">Each top must be higher than the one before; until it is, the standard shares are used.</span>}
         <span class="faint small">{mode === 'pct' ? 'Shares of VT2: change VT2 and these move with it.' : 'Liters a minute: these stay where you put them when VT2 changes.'}</span>
-        {custom && std && <button class="btn sm quiet" style="margin-left:auto" onClick={() => setP({ ...p, breathZoneMode: undefined, breathZonePcts: undefined, breathZoneTops: undefined })}>Back to standard shares</button>}
+        {custom && std && <button class="btn sm quiet" style="margin-left:auto" onClick={onStandard}>Back to standard shares</button>}
       </div>
     </div>
   );

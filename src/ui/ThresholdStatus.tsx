@@ -17,6 +17,8 @@ import { fmtDate } from './derived';
 import { toast } from './Toast';
 import { APP_SHORT_NAME } from '../appName';
 import type { AppData } from './store';
+import type { BreathLog } from '../engine/breathLog';
+import { ensureBreathLog } from '../data/thresholds';
 import { entryOn } from '../engine/thresholdHistory';
 import { lastVerified, type StcHistory } from '../engine/stc';
 import { readStc } from '../data/thresholds';
@@ -39,12 +41,12 @@ function useReadings(data: AppData): Readings | undefined {
   return r;
 }
 
-const TAB: Record<StatusRow['key'], 'power' | 'hr' | 'breath'> = { ftp: 'power', lthr: 'hr', footLthr: 'hr', vt1: 'breath', vt2: 'breath' };
+const TAB: Record<StatusRow['key'], 'power' | 'hr' | 'breath'> = { ftp: 'power', lthr: 'hr', footLthr: 'hr', vt1: 'breath', vt2: 'breath', breath: 'breath' };
 
 export function ThresholdSummary({ data, stamp, onTab, onChanged }: { data: AppData; stamp?: string; /** A number was changed here: the page takes it up. */ onChanged?: () => void; onTab: (t: 'power' | 'hr' | 'breath') => void }) {
   const r = useReadings(data);
-  const [h, setH] = useState<{ ftp?: ThresholdHistory; lthr?: ThresholdHistory; foot?: ThresholdHistory; stc?: StcHistory } | undefined>(undefined);
-  useEffect(() => { void Promise.all([readHistory(FTP_HISTORY), readHistory(LTHR_HISTORY), readHistory(FOOT_LTHR_HISTORY), readStc()]).then(([ftp, lthr, foot, stc]) => setH({ ftp, lthr, foot, stc })); }, [stamp, data.rides]);
+  const [h, setH] = useState<{ ftp?: ThresholdHistory; lthr?: ThresholdHistory; foot?: ThresholdHistory; stc?: StcHistory; breath?: BreathLog } | undefined>(undefined);
+  useEffect(() => { void Promise.all([readHistory(FTP_HISTORY), readHistory(LTHR_HISTORY), readHistory(FOOT_LTHR_HISTORY), readStc(), ensureBreathLog()]).then(([ftp, lthr, foot, stc, breath]) => setH({ ftp, lthr, foot, stc, breath })); }, [stamp, data.rides]);
   const p = data.profile;
   const entry = entryOn(h?.ftp, todayIs()), now = p && entry?.value === Math.round(p.ftp) ? entry : undefined;
   const z = useZonesFrom(p, h?.stc, now);
@@ -84,7 +86,7 @@ export function BreathNoticePanel({ data }: { data: AppData }) {
   if (!list.length) return null;
   const use = async (n: BreathNotice) => {
     setBusy(true);
-    const res = n.which === 'vt2' ? await applyZones(undefined, undefined, { vt2Ve: n.reading }) : await applyNumbers({ vt1Ve: n.reading, breathSetOn: todayIs() }, 'your first breathing threshold');
+    const res = n.which === 'vt2' ? await applyZones(undefined, undefined, { vt2Ve: n.reading }) : await applyNumbers({ vt1Ve: n.reading, breathSetOn: todayIs() }, 'your first breathing threshold', { breath: n.from });
     toast(res);
     setBusy(false);
   };

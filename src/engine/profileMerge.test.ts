@@ -29,7 +29,8 @@ describe('the profile, merged number by number (1 Dec 2026)', () => {
 
   it('a number removed on purpose stays removed, and one never touched follows the other copy', () => {
     const old: P = { ...base, vt1Ve: 30, updatedAt: '2026-11-01T00:00:00.000Z' };
-    const cleared = save(old, { ...old, vt1Ve: undefined }, '2026-11-20T00:00:00.000Z');
+    // Removed by the rider: the save says so (22 Dec 2026), and leaves a mark. One merely missing is not a removal.
+    const cleared: P = { ...save(old, { ...old, vt1Ve: undefined }, '2026-11-20T00:00:00.000Z'), removed: { vt1Ve: '2026-11-20T00:00:00.000Z' } };
     const other = save(old, { ...old, hoursPerWeek: 9 }, '2026-11-25T00:00:00.000Z');
     const { merged } = mergeProfile(other, cleared);
     expect(merged.vt1Ve).toBeUndefined();

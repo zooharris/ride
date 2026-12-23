@@ -570,7 +570,7 @@ export const ARTICLES: Article[] = [
           ] },
         ]} />
         <Note title="Put everything back as it was">A separate button, on a device in step, for undoing a mistake. The backup then wins on every device. It warns first.</Note>
-        <Note kind="tip">Activities, wellness, original files and recordings in a backup are only ever added. A restore never removes them.</Note>
+        <Note kind="tip">Activities, wellness, original files and recordings in a backup are only ever added. A restore never removes them. A threshold or zone table the backup does not have stays as it is on your device.</Note>
       </>
     ),
   },

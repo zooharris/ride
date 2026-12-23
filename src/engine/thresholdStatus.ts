@@ -5,13 +5,14 @@
  * reading it matches, and left unsaid when neither does.
  */
 import { sorted, sourceWords, dayWords, type ThresholdEntry, type ThresholdHistory } from './thresholdHistory';
+import { breathEntryFor, breathSourceWords, breathTops, type BreathLog } from './breathLog';
 import type { StcEntry } from './stc';
 import type { Profile } from './types';
 
 /** A reading this far from what is set (as a share of it) is worth showing the rider; nearer than that is one day's difference from the next. */
 export const BREATH_DIFFERS = 0.05;
 
-export interface StatusRow { key: 'ftp' | 'lthr' | 'footLthr' | 'vt1' | 'vt2'; name: string; value?: string; setOn?: string; from?: string; /** Where an FTP came from, for the mark beside it. */ status?: FtpStatus; range?: string }
+export interface StatusRow { key: 'ftp' | 'lthr' | 'footLthr' | 'vt1' | 'vt2' | 'breath'; name: string; value?: string; setOn?: string; from?: string; /** Where an FTP came from, for the mark beside it. */ status?: FtpStatus; range?: string }
 
 /**
  * An FTP's status (Build 1, Stage 3), the mark beside it wherever it is set or listed. Only an STC test verifies one;
@@ -45,7 +46,7 @@ export function breathFrom(which: 'vt1' | 'vt2', set: number | undefined, tests:
   return undefined;
 }
 
-export function thresholdStatus(p: Profile, o: { ftp?: ThresholdHistory | null; lthr?: ThresholdHistory | null; foot?: ThresholdHistory | null; tests: StatusTest[]; rides?: RidesReading; /** The last STC test, for the verified FTP's range. */ verified?: StcEntry; day?: (d: string) => string; today: string; app?: string }): StatusRow[] {
+export function thresholdStatus(p: Profile, o: { ftp?: ThresholdHistory | null; lthr?: ThresholdHistory | null; foot?: ThresholdHistory | null; tests: StatusTest[]; rides?: RidesReading; /** The breathing history: where a value came from, and whether earlier ones can be put back. */ breath?: BreathLog; /** The last STC test, for the verified FTP's range. */ verified?: StcEntry; day?: (d: string) => string; today: string; app?: string }): StatusRow[] {
   const last = (h?: ThresholdHistory | null) => sorted(h).filter((e) => e.from <= o.today).pop();
   const fromHist = (h: ThresholdHistory | null | undefined, value: number) => { const e = last(h); return e && e.value === Math.round(value) ? { setOn: e.from, from: sourceWords(e, o.app) } : {}; };
   const rows: StatusRow[] = [];
@@ -55,8 +56,13 @@ export function thresholdStatus(p: Profile, o: { ftp?: ThresholdHistory | null; 
   rows.push({ key: 'ftp', name: 'FTP', ...(unsure.ftp ? { from: unsure.ftp.estimate ? 'an estimate, until a test or your rides settle it' : undefined } : { value: `${p.ftp} W`, setOn: p.ftpSetOn, ...fromHist(o.ftp, p.ftp), ...(mine ? { status: ftpStatus(mine, day) } : {}), ...(v ? { range: `range ${v.ftpLo} to ${v.ftpHi}` } : {}) }) });
   rows.push({ key: 'lthr', name: 'Threshold heart rate, on the bike', ...(unsure.lthr ? {} : { value: `${p.lthr} bpm`, setOn: p.lthrSetOn, ...fromHist(o.lthr, p.lthr) }) });
   if (p.footLthr) rows.push({ key: 'footLthr', name: 'Threshold heart rate, on foot', value: `${p.footLthr} bpm`, ...fromHist(o.foot, p.footLthr) });
-  rows.push({ key: 'vt1', name: 'First breathing threshold (VT1)', ...(p.vt1Ve ? { value: `${tenth(p.vt1Ve)} L/min`, setOn: p.breathSetOn, from: breathFrom('vt1', p.vt1Ve, o.tests, o.rides, o.today) } : {}) });
-  rows.push({ key: 'vt2', name: 'Second breathing threshold (VT2)', ...(p.vt2Ve ? { value: `${tenth(p.vt2Ve)} L/min`, setOn: p.breathSetOn, from: breathFrom('vt2', p.vt2Ve, o.tests, o.rides, o.today) } : {}) });
+  const past = o.breath?.entries.length ? { from: 'earlier values are kept, to put back' } : {};
+  const came = (which: 'vt1' | 'vt2', value: number) => { const e = breathEntryFor(o.breath, which === 'vt1' ? 'vt1Ve' : 'vt2Ve', value); return { setOn: p.breathSetOn ?? e?.day, from: breathFrom(which, value, o.tests, o.rides, o.today) ?? (e && e.source !== 'start' && e.source !== 'back' ? breathSourceWords(e.source) : undefined) }; };
+  rows.push({ key: 'vt1', name: 'First breathing threshold (VT1)', ...(p.vt1Ve ? { value: `${tenth(p.vt1Ve)} L/min`, ...came('vt1', p.vt1Ve) } : past) });
+  rows.push({ key: 'vt2', name: 'Second breathing threshold (VT2)', ...(p.vt2Ve ? { value: `${tenth(p.vt2Ve)} L/min`, ...came('vt2', p.vt2Ve) } : past) });
+  // The zone table, for a rider who has one (or had): the tops of zones 1 to 4.
+  const tops = breathTops(p);
+  if (tops) rows.push({ key: 'breath', name: 'Breathing zones, top of 1 to 4', value: `${tops.map(tenth).join(' · ')} L/min`, setOn: p.breathSetOn, from: p.breathZoneMode === 'abs' ? (p.vt2Ve ? came('vt2', p.vt2Ve).from : undefined) : 'as shares of the second threshold' });
   return rows;
 }
 

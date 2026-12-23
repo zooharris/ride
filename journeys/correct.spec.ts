@@ -80,7 +80,7 @@ test('the FTP history: add an entry in the past, and a ride\'s numbers change; t
   await openIntervalsRide(page);
   await expect(cell(page, 'FTP used for this ride')).toHaveText('230 W');
   await expect(cell(page, 'Intensity')).toHaveText('1.03');
-  expect(await cell(page, 'Training load').innerText()).not.toBe(before);
+  await expect(cell(page, 'Training load')).not.toHaveText(before);
   await looksRight(s, info, 'A ride scored with the new entry');
   // Correct this ride's FTP, for this ride only.
   await page.locator('details.fix-ftp > summary').click();
@@ -104,7 +104,7 @@ test('the FTP history: add an entry in the past, and a ride\'s numbers change; t
   await expect(page.locator('.toast-text').filter({ hasText: /Removed\./ })).toBeVisible({ timeout: 30_000 });
   await openIntervalsRide(page);
   await expect(cell(page, 'Intensity')).toHaveText('0.93');
-  expect(await cell(page, 'Training load').innerText()).toBe(before);
+  await expect(cell(page, 'Training load')).toHaveText(before);
 });
 
 test('files that carry FTP settings: the summary before scoring, the setting changed and back, the device\'s figure used for a period', async ({ page }, info) => {

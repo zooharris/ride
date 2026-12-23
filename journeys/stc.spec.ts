@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { answers, backupFold, DEVICE_OPTION, firstRunOption, go, looksRight, open, setUp, simulatedTrainer, type Session } from './rider';
+import { answers, backupFold, DEVICE_OPTION, firstRunOption, go, looksRight, open, readFolderWhole, setUp, simulatedTrainer, type FolderRead, type Session } from './rider';
 
 /**
  * The STC test as a rider meets it (Build 1, Stage 3): a ramp test one day, the STC test on a later one, "Use these",
@@ -22,13 +22,13 @@ async function withAFolder(page: Page): Promise<void> {
     };
   });
 }
-const readFolder = (page: Page) => page.evaluate(async () => {
+const readFolder = (page: Page) => readFolderWhole(() => page.evaluate(async (): Promise<FolderRead<Array<[string, string]>>> => { try {
   const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('Antogo', { create: true });
   const out: Array<[string, string]> = [];
   const walk = async (d: FileSystemDirectoryHandle, pre: string) => { for await (const [name, h] of (d as unknown as { entries(): AsyncIterable<[string, FileSystemHandle]> }).entries()) { if (h.kind === 'directory') { if (name === 'devices') await walk(h as FileSystemDirectoryHandle, `${pre}${name}/`); } else out.push([`${pre}${name}`, await (await (h as FileSystemFileHandle).getFile()).text()]); } };
   await walk(root, '');
-  return out;
-});
+  return { got: out };
+} catch (e) { return { notYet: String(e) }; } }));
 const fillFolder = (page: Page, files: Array<[string, string]>) => page.evaluate(async (all) => {
   const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('Antogo', { create: true });
   for (const [path, text] of all) {

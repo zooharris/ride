@@ -931,7 +931,7 @@ export const AFTER_PAGES: Article[] = [
         <Table head={['Figure', 'What Antogo does']} rows={[
           ['Time in power zones', 'Each second counts in the zone of the power recorded in that second. Intervals.icu averages power over five seconds first. On a ride with coasting and surges, that moves a little time out of your lowest and highest zones and into the middle ones. A steady ride is the same in both.'],
           ['Heart-rate drift', 'The first ten minutes are left out as a warm-up. The power for each heartbeat in the first half of the steady riding is then compared with the second half. There is no figure for less than half an hour of steady riding.'],
-          ['Pauses', 'When the recording says that your device’s timer was stopped, that is a pause. A slow stretch is not mistaken for one.'],
+          ['Pauses', 'When the recording says that your device’s timer was stopped, that is a pause. A slow stretch is not mistaken for one. A .tcx or .gpx file does not say when the timer was stopped, so a gap of more than five seconds between one recorded point and the next is treated as a pause. The time in that gap is left out of your averages for power and heart rate, and out of your time in zones.'],
           ['Power that dropped out', 'If your power meter gave no reading for more than a fifth of a ride, the ride’s load comes from heart rate. The page says how much of the ride has power.'],
           ['Effective Power', 'It follows the effort your body felt, so on a ride with many surges it is lower than the figure in many other apps.'],
         ]} />

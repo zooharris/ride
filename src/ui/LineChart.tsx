@@ -3,6 +3,7 @@ import { SOURCE_MARK } from '../engine/sourceMarks';
 import { useRef, useState } from 'preact/hooks';
 import { useWidth } from './useWidth';
 import { fitAxisLabels } from './axisLabels';
+import { clearSpot, wordsBox, type Box, type Seg } from './refLabel';
 
 /**
  * A series; null leaves a gap (a projection that starts where the history ends, say).
@@ -32,7 +33,8 @@ export interface ChartSeries {
  * reader: where a reading's source changed, as Today's lines mark it. `index` may fall between two days.
  */
 export interface ChartMarker { index: number; label: string; color?: string; quiet?: boolean }
-export interface ChartRefLine { value: number; label: string; color?: string }
+/** `clear`: the words stand only where no line and no other label is (ui/refLabel); with no such place on the chart, they go under it with the names of the lines. */
+export interface ChartRefLine { value: number; label: string; color?: string; clear?: boolean }
 export interface ChartBand { from: number; to: number; label: string; color: string; explain?: string }
 
 /**
@@ -106,6 +108,26 @@ export function LineChart({ series, xLabels, xTick, yTitle, refLines = [], marke
   const xTicks: typeof xTicks0 = [];
   for (const t of xTicks0) { const prev = xTicks[xTicks.length - 1]; if (prev && x(t[0]) - x(prev[0]) < 46) { if (t[0] === n - 1) xTicks[xTicks.length - 1] = t; continue; } xTicks.push(t); }
   const h = hover;
+  const markerWords = (m: ChartMarker) => { const far = x(m.index) + 6 + m.label.length * 6 > x(Math.max(1, n - 1)); return { x: x(m.index) + (far ? -3 : 3), y: padT + 2, anchor: far ? 'end' as const : 'start' as const }; };
+  // Where a reference line's words go when they must stand clear: undefined when the chart has no room for them.
+  const clearAt = (r: ChartRefLine) => {
+    const lines: Seg[] = [], boxes: Box[] = [];
+    for (const s of series) {
+      if (s.kind === 'bars') continue;
+      const yy = yOf(s);
+      let prev: [number, number] | undefined;
+      s.values.forEach((v, i) => { if (v == null) { if (!s.connectGaps) prev = undefined; return; } const p: [number, number] = [x(i), yy(v)]; lines.push([...(prev ?? p), ...p]); prev = p; });
+    }
+    for (const m of markers) { lines.push([x(m.index), padT, x(m.index), H - padB]); if (!m.quiet) { const w = markerWords(m); boxes.push(wordsBox(m.label, w.x, w.y, w.anchor)); } }
+    for (const o of refLines) lines.push([padL, y(o.value), W - padR, y(o.value)]);
+    for (const b of bands) { const top = y(Math.min(hi, b.to)), bot = y(Math.max(lo, b.from)); if (bot - top > 11) boxes.push(wordsBox(b.label, W - padR - 3, bot - 3, 'end')); }
+    const plot = { left: padL, right: W - padR, top: 0, bottom: H - padB };
+    // Clear of the faint lines across the chart too, where there is such a place.
+    const grid = ticks.map((t): Seg => [padL, y(t), W - padR, y(t)]);
+    return clearSpot(r.label, y(r.value), plot, [...lines, ...grid], boxes) ?? clearSpot(r.label, y(r.value), plot, lines, boxes);
+  };
+  const refs = refLines.map((r) => ({ r, at: r.clear ? clearAt(r) : undefined }));
+  const under = refs.filter(({ r, at }) => r.clear && !at).map(({ r }) => r);
   return (
     <div class="chart" style="position:relative" ref={box}>
       <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} aria-label={[yTitle, ...markers.filter((m) => m.quiet).map((m) => m.label)].filter(Boolean).join('; ')}
@@ -119,9 +141,9 @@ export function LineChart({ series, xLabels, xTick, yTitle, refLines = [], marke
         {ticks.map((t) => <g key={t}><line x1={padL} x2={W - padR} y1={y(t)} y2={y(t)} stroke="var(--grid)" stroke-dasharray="2 4" /><text x={padL - 5} y={y(t) + 3} fill="var(--ink-3)" font-size="10" text-anchor="end">{fmtStep(t, step)}</text></g>)}
         {fitAxisLabels(xTicks.map(([i, t]) => ({ x: x(i), text: String(t), anchor: i === 0 ? 'start' as const : i === n - 1 ? 'end' as const : 'middle' as const })), { min: 0, max: W, charW: 6.2 }).map((l) => <text key={xTicks[l.i][0]} x={l.x} y={H - 6} fill="var(--ink-3)" font-size="10" text-anchor={l.anchor}>{l.text}</text>)}
         <text transform={`translate(9 ${(H - padB) / 2 + padT}) rotate(-90)`} fill="var(--ink-3)" font-size="10" text-anchor="middle">{yTitle}</text>
-        {refLines.map((r) => <g key={r.label}><line x1={padL} x2={W - padR} y1={y(r.value)} y2={y(r.value)} stroke={r.color ?? 'var(--accent)'} stroke-dasharray="4 4" /><text x={W - padR - 2} y={y(r.value) < padT + 12 ? y(r.value) + 11 : y(r.value) - 3} fill={r.color ?? 'var(--accent)'} font-size="10" text-anchor="end">{r.label}</text></g>)}
+        {refs.map(({ r, at }) => <g key={r.label}><line x1={padL} x2={W - padR} y1={y(r.value)} y2={y(r.value)} stroke={r.color ?? 'var(--accent)'} stroke-dasharray="4 4" />{(at || !r.clear) && <text x={at?.x ?? W - padR - 2} y={at?.y ?? (y(r.value) < padT + 12 ? y(r.value) + 11 : y(r.value) - 3)} fill={r.color ?? 'var(--accent)'} font-size="10" text-anchor="end">{r.label}</text>}</g>)}
         {markers.filter((m) => m.quiet).map((m) => <line key={m.label} class="lv-source" x1={x(m.index)} x2={x(m.index)} y1={padT} y2={H - padB} stroke={SOURCE_MARK.stroke} stroke-width={SOURCE_MARK.width} stroke-dasharray={SOURCE_MARK.dash}><title>{m.label}</title></line>)}
-        {markers.filter((m) => !m.quiet).map((m) => <g key={m.label}><line x1={x(m.index)} x2={x(m.index)} y1={padT} y2={H - padB} stroke={m.color ?? 'var(--line-2)'} stroke-dasharray="2 3" />{(() => { const far = x(m.index) + 6 + m.label.length * 6 > x(Math.max(1, n - 1)); return <text x={x(m.index) + (far ? -3 : 3)} y={padT + 2} text-anchor={far ? 'end' : 'start'} fill={m.color ?? 'var(--ink-3)'} font-size="10">{m.label}</text>; })()}</g>)}
+        {markers.filter((m) => !m.quiet).map((m) => <g key={m.label}><line x1={x(m.index)} x2={x(m.index)} y1={padT} y2={H - padB} stroke={m.color ?? 'var(--line-2)'} stroke-dasharray="2 3" />{(() => { const w = markerWords(m); return <text x={w.x} y={w.y} text-anchor={w.anchor} fill={m.color ?? 'var(--ink-3)'} font-size="10">{m.label}</text>; })()}</g>)}
         {series.map((s) => { const yy = yOf(s); return s.kind === 'bars'
           ? <g key={s.name}>{s.values.map((v, i) => { if (v == null || v <= 0) return null; const top = yy(v), proj = s.projectedFrom != null && i >= s.projectedFrom; return <rect key={i} x={x(i) - barW / 2} y={top} width={barW} height={Math.max(0.5, H - padB - top)} rx="1" fill={proj ? 'none' : s.color} fill-opacity={proj ? undefined : 0.16} stroke={proj ? s.color : undefined} stroke-opacity={proj ? 0.4 : undefined} stroke-dasharray={proj ? '2 2' : undefined} />; })}</g>
           : s.dots
@@ -130,12 +152,13 @@ export function LineChart({ series, xLabels, xTick, yTitle, refLines = [], marke
         {h != null && <line x1={x(h)} x2={x(h)} y1={padT} y2={H - padB} stroke="var(--accent)" />}
         {h != null && series.map((s) => s.values[h] == null || s.kind === 'bars' ? null : <circle key={s.name} cx={x(h)} cy={yOf(s)(s.values[h] as number)} r="3" fill={s.color} />)}
       </svg>
-      {series.some((s) => !s.hideInLegend) && <div class="row wrap faint small chart-legend" style="gap:4px 14px;margin-top:4px">
+      {(under.length > 0 || series.some((s) => !s.hideInLegend)) && <div class="row wrap faint small chart-legend" style="gap:4px 14px;margin-top:4px">
         {series.filter((s) => !s.hideInLegend).map((s) => <span key={s.name} title={s.explain}>{s.kind === 'bars'
           ? <span style={`display:inline-block;width:10px;height:10px;border-radius:2px;background:${s.color};opacity:.35;vertical-align:middle;margin-right:5px`} />
           : s.dots
           ? <span style={`color:${s.color}`}>•</span>
           : <svg width="22" height="8" style="display:inline-block;vertical-align:middle;margin-right:5px" aria-hidden="true"><line x1="1" x2="21" y1="4" y2="4" stroke={s.color} stroke-width={Math.max(1.6, s.width ?? 1.8)} stroke-dasharray={s.dash} /></svg>}{s.name}</span>)}
+        {under.map((r) => <span key={r.label}><svg width="22" height="8" style="display:inline-block;vertical-align:middle;margin-right:5px" aria-hidden="true"><line x1="1" x2="21" y1="4" y2="4" stroke={r.color ?? 'var(--accent)'} stroke-width="1.6" stroke-dasharray="4 4" /></svg>{r.label}</span>)}
       </div>}
       {h != null && (
         <div class="panel small" style="position:absolute;top:6px;right:6px;padding:6px 10px;pointer-events:none;max-width:70%">

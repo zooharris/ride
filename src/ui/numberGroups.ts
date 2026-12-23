@@ -106,6 +106,15 @@ export function columnsFor(width: number): 2 | 3 {
   return width < 560 ? 2 : 3;
 }
 
+/** The strip of totals across the top of an activity: the metrics that take their full names there when there is room. */
+export const FULL_IN_STRIP = new Set(['Effective Load', 'Effective Power', 'Training load', 'Weighted power']);
+/**
+ * Room for the full names in the strip (23 Dec 2026): its cells stand in one row, as on a computer or an iPad, and each has
+ * the width of "Effective Power", the longest, on one line. On a phone the cells wrap, and the short names stay.
+ * A cell has 28 px of padding; the strip has 1 px between cells and around them (.sum-strip in global.css).
+ */
+export const stripFullNames = (width: number, cells: number): boolean => width >= 560 && (width - 2 - (cells - 1)) / cells - 28 >= 'Effective Power'.length * 6.4;
+
 /**
  * Where each cell of a group lands, as [row, column, span], laid left to right as a grid with dense packing would
  * not do (the order of the numbers is kept). A wide cell that would start in the last column moves to the next row.

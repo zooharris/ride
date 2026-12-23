@@ -200,3 +200,15 @@ export async function openFirstRide(page: Page, notDone: boolean): Promise<void>
   throw new Error('No ride for the trainer among the first sessions on the calendar.');
 }
 
+/** What a page gives back when it reads a folder the app may be writing to: what it read, or why it could not yet. */
+export type FolderRead<T> = { got: T } | { notYet: string };
+/**
+ * Read a folder the app keeps in step (23 Dec 2026). The app may be rewriting a file at the very moment the page reads
+ * it, and the browser then says the file is not there. `read` catches that inside the page and says "not yet", and it is
+ * read again until it is read whole. One that never can be fails here, with the browser's last reason.
+ */
+export async function readFolderWhole<T>(read: () => Promise<FolderRead<T>>): Promise<T> {
+  const whole: T[] = [];
+  await expect.poll(async () => { const r = await read(); if (!('got' in r)) return r.notYet; whole.push(r.got); return 'read'; }, { message: 'the folder can be read' }).toBe('read');
+  return whole[whole.length - 1];
+}

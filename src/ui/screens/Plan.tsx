@@ -348,7 +348,7 @@ function Projection({ series, required, taperStart, goalDate }: { series: Fitnes
         xLabels={series.map((f) => f.date)}
         xTick={(d, i) => (i === 0 || i === series.length - 1 || (i % 14 === 0 && i < series.length - 7)) ? fmt(d) : null}
         yTitle="load points"
-        refLines={required > 0 ? [{ value: required, label: `goal needs ${required}` }] : []}
+        refLines={required > 0 ? [{ value: required, label: `goal needs ${required}`, clear: true }] : []}
         markers={markers}
         bands={formBands()}
         readout={(i) => { const f = series[i]; return `${fmt(f.date)} · fitness ${Math.round(f.ctl)} · fatigue ${Math.round(f.atl)} · form ${f.tsb > 0 ? '+' : ''}${Math.round(f.tsb)}`; }}

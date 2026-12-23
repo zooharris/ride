@@ -3,7 +3,7 @@ import type { Profile, Ride } from '../engine/types';
 import { activityNumbers } from './activityNumbers';
 import { inFamily } from '../engine/metrics';
 import { breathNumbers } from '../engine/breathNumbers';
-import { columnsFor, emptyAtEnd, GROUP_OF, groupNumbers, groupOrder, placeCells, shown, type NumberCell } from './numberGroups';
+import { columnsFor, emptyAtEnd, FULL_IN_STRIP, GROUP_OF, stripFullNames, groupNumbers, groupOrder, placeCells, shown, type NumberCell } from './numberGroups';
 
 const profile: Profile = { name: 'Sam Example', ftp: 240, lthr: 160, maxHr: 182, restingHr: 52, weightKg: 75, basis: 'power', masters: false, units: 'metric', rideDays: [], hoursPerWeek: 6 };
 
@@ -116,5 +116,18 @@ describe('Numbers as compact cells', () => {
   it('a ride scored from its summary figures says so beside its power', () => {
     const says = (from: 'summary' | 'recording') => inFamily('effective', () => activityNumbers(full('ride', { ...both, effectiveFrom: from }), profile)).find(([l]) => l === 'Effective Power')![2]!;
     expect(says('summary')).toContain('summary figures'); expect(says('summary')).not.toMatch(/no .*recording/); expect(says('recording')).not.toContain('summary');
+  });
+});
+
+describe('the strip of totals across the top', () => {
+  it('has the full names where its cells stand in one row with room for them, and short ones on an iPhone', () => {
+    for (const w of [900, 1040, 1200]) expect(stripFullNames(w, 5), `${w}`).toBe(true);   // a Mac
+    expect(stripFullNames(760, 5)).toBe(true);    // an iPad
+    for (const w of [320, 358, 398]) for (const n of [2, 3, 4, 5]) expect(stripFullNames(w, n), `${w}, ${n}`).toBe(false);
+    expect(stripFullNames(560, 5)).toBe(false);   // one row, but each cell too narrow
+  });
+  it('knows the names as the page has them', () => {
+    const labels = new Set([...activityNumbers(full('ride', { effectivePower: 200, effectiveIntensity: 0.83 }), profile)].map(([k]) => k));
+    for (const k of FULL_IN_STRIP) expect(labels.has(k), k).toBe(true);
   });
 });

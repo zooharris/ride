@@ -79,7 +79,9 @@ function Item({ title, state, children, cls }: { title: string; state?: Componen
   );
 }
 
-export function CorrectActivity({ ride: r, data, planned, workout, onDifferent, onUndoLogged, matchByHand }: {
+export function CorrectActivity({ ride: r, data, planned, workout, onDifferent, onUndoLogged, matchByHand, hasMap = false }: {
+  /** The page shows this activity's route on a map. */
+  hasMap?: boolean;
   ride: Ride; data: AppData; planned?: PlannedWorkout; workout?: Workout;
   onDifferent?: () => void; onUndoLogged?: () => void; matchByHand?: ComponentChildren;
 }) {
@@ -185,7 +187,7 @@ export function CorrectActivity({ ride: r, data, planned, workout, onDifferent, 
           </div>
         </Item>
         <Item cls="fix-trim" title="Trim the start or the end" state={edit?.trim ? `kept ${clock(Math.round(edit.trim.from))} to ${clock(Math.round(edit.trim.to))}` : 'the whole recording is used'}>
-          <TrimEditor ride={r} edit={edit} busy={busy} run={run} />
+          <TrimEditor ride={r} edit={edit} busy={busy} run={run} hasMap={hasMap} />
         </Item>
 
         <div class="fix-plain">
@@ -237,7 +239,7 @@ export function CorrectActivity({ ride: r, data, planned, workout, onDifferent, 
  * C5: the part of the recording to keep. The two ends are dragged on a small chart of the whole recording, or typed.
  * The whole recording is always kept; Restore the whole recording undoes the trim.
  */
-function TrimEditor({ ride: r, edit, busy, run }: { ride: Ride; edit?: ActivityEdit; busy: boolean; run: (what: () => Promise<unknown>, ok: string, undo?: () => Promise<unknown>) => Promise<void> }) {
+function TrimEditor({ ride: r, edit, busy, run, hasMap }: { hasMap: boolean; ride: Ride; edit?: ActivityEdit; busy: boolean; run: (what: () => Promise<unknown>, ok: string, undo?: () => Promise<unknown>) => Promise<void> }) {
   const [whole, setWhole] = useState<StreamSet | null | undefined>(undefined);
   useEffect(() => { let alive = true; void wholeRecordingOf(r.id).then((s) => { if (alive) setWhole(s && s.time.length > 2 ? s : null); }).catch(() => { if (alive) setWhole(null); }); return () => { alive = false; }; }, [r.id]);
   const span = whole ? Math.round(whole.time[whole.time.length - 1]) : 0;
@@ -300,7 +302,7 @@ function TrimEditor({ ride: r, edit, busy, run }: { ride: Ride; edit?: ActivityE
   const same = edit?.trim && Math.round(edit.trim.from) === from && Math.round(edit.trim.to) === to;
   return (
     <div class="trim">
-      <p class="faint small" style="margin:0 0 8px">For a device left running in the car, or started early. Drag the two ends on the chart of the whole recording{shape?.what ? ` (${shape.what})` : ''}, or type the times. Everything is worked out again from the part kept: duration, distance, climbing, every number, laps, the map, the power curve and the load. The original recording is kept whole.</p>
+      <p class="faint small" style="margin:0 0 8px">For a device left running in the car, or started early. Drag the two ends on the chart of the whole recording{shape?.what ? ` (${shape.what})` : ''}, or type the times. Everything is worked out again from the part kept: duration, distance, climbing, every number, laps,{hasMap ? ' the map,' : ''} the power curve and the load. The original recording is kept whole.</p>
       <svg ref={box} class="trim-chart" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={`The whole recording, ${clock(span)} long. The part kept runs from ${clock(from)} to ${clock(to)}.`} onPointerDown={grab} onPointerMove={move} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}>
         <rect x="0" y="0" width={W} height={H} class="trim-bg" />
         {shape?.path && <path d={shape.path} class="trim-line" />}

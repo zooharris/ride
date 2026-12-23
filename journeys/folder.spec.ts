@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { go, looksRight, setUp } from './rider';
+import { go, looksRight, readFolderWhole, setUp, type FolderRead } from './rider';
 
 /**
  * Keeping devices in step through a folder, as a rider meets it in Settings (2 Dec 2026). A browser's own window for
@@ -21,13 +21,13 @@ async function withAFolder(page: Page): Promise<void> {
   });
 }
 const section = async (page: Page) => { await go(page, '#/settings/connections/folder'); return page.locator('.stepways'); };
-const files = (page: Page) => page.evaluate(async () => {
+const files = (page: Page) => readFolderWhole(() => page.evaluate(async (): Promise<FolderRead<string[]>> => { try {
   const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('Antogo', { create: true });
   const out: string[] = [];
   const walk = async (d: FileSystemDirectoryHandle, pre: string) => { for await (const [name, h] of (d as unknown as { entries(): AsyncIterable<[string, FileSystemHandle]> }).entries()) { if (h.kind === 'directory') await walk(h as FileSystemDirectoryHandle, `${pre}${name}/`); else out.push(`${pre}${name}`); } };
   await walk(root, '');
-  return out.sort();
-});
+  return { got: out.sort() };
+} catch (e) { return { notYet: String(e) }; } }));
 
 test('a folder is chosen, checked, backed up first, and this device is in step through it; then switched off', async ({ page, browserName }, info) => {
   // Apple's web engine cannot hold a folder from a page (the app says so there: the next journey). On iPhone and iPad
@@ -59,13 +59,13 @@ test('a folder is chosen, checked, backed up first, and this device is in step t
   const list = await files(page);
   expect(list.filter((f) => f.startsWith('devices/'))).toHaveLength(1);
   expect(list).toContain('antogo-folder.json');
-  const text = await page.evaluate(async () => {
+  const text = await readFolderWhole(() => page.evaluate(async (): Promise<FolderRead<string>> => { try {
     const root = await (await navigator.storage.getDirectory()).getDirectoryHandle('Antogo');
     const dir = await root.getDirectoryHandle('devices');
     let all = '';
     for await (const [, h] of (dir as unknown as { entries(): AsyncIterable<[string, FileSystemFileHandle]> }).entries()) all += await (await h.getFile()).text();
-    return all;
-  });
+    return { got: all };
+  } catch (e) { return { notYet: String(e) }; } }));
   expect(text).toContain('"workouts"');
   expect(text).not.toContain('made-up-key');
   expect(text).not.toContain('apiKey');
@@ -124,12 +124,13 @@ test('a folder is chosen, checked, backed up first, and this device is in step t
   const send = page.getByRole('button', { name: /^Send to Antogo/ });
   await send.click();
   await expect(page.getByRole('button', { name: /list · take it off$/ })).toBeVisible();
-  await expect.poll(async () => page.evaluate(async () => {
+  // The app may be rewriting a file as it is read here: that is "not yet", and the poll asks again.
+  await expect.poll(async () => page.evaluate(async (): Promise<boolean | string> => { try {
     const root = await navigator.storage.getDirectory();
     const dir = await (await root.getDirectoryHandle('Antogo')).getDirectoryHandle('devices');
     for await (const [, h] of (dir as unknown as { entries: () => AsyncIterable<[string, FileSystemFileHandle]> }).entries()) { const d = JSON.parse(await (await h.getFile()).text()); if ((d.sent ?? []).some((x: { gone?: boolean }) => !x.gone)) return true; }
     return false;
-  }), { timeout: 15000 }).toBe(true);
+  } catch (e) { return `not yet: ${String(e)}`; } }), { timeout: 15000 }).toBe(true);
   await page.getByRole('button', { name: /list · take it off$/ }).click();
   await expect(page.getByRole('button', { name: /^Send to Antogo/ })).toBeVisible();
   // Switched off: said first, then this device stands alone, and the folder's files are left as they are.

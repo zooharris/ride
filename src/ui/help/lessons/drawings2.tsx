@@ -41,7 +41,7 @@ export function ZoneBar() {
               const e = edges(l.ftp), top = tops[k], at = x(l.ftp), head = top - (wide ? 32 : 10);
               return (
                 <g key={l.ftp}>
-                  <Tag x={1} y={head} lines={[l.name]} />
+                  <Tag x={3} y={head} lines={[l.name]} />
                   <Tag x={at} y={head} anchor="middle" lines={[`FTP, ${l.ftp} W`]} />
                   {l.rows.map((r, i) => {
                     const a = x(e[i]), b = x(e[i + 1]), mid = (a + b) / 2;
@@ -61,7 +61,7 @@ export function ZoneBar() {
             })}
             {!wide && (
                 <>
-                  <Tag x={1} y={listTop} lines={['Zone']} size={AXIS} /><Tag x={c1} y={listTop} anchor="end" lines={[`${RIDER.ftp} W`]} size={AXIS} /><Tag x={c2} y={listTop} anchor="end" lines={[`${SET_FTP} W`]} size={AXIS} />
+                  <Tag x={3} y={listTop} lines={['Zone']} size={AXIS} /><Tag x={c1} y={listTop} anchor="end" lines={[`${RIDER.ftp} W`]} size={AXIS} /><Tag x={c2} y={listTop} anchor="end" lines={[`${SET_FTP} W`]} size={AXIS} />
                   {ZONE_NAMES.map((name, i) => {
                     const y = listTop + ROW * (i + 1);
                     return (
@@ -250,12 +250,12 @@ export function DemandOfARide() {
         const beyond = demandWord(DEMAND_BEYOND + 0.1);
         return (
           <>
-            <Tag x={0} y={12} lines={[n ? 'Power targets (W)' : 'Power targets, in watts']} />
+            <Tag x={3} y={12} lines={[n ? 'Power targets (W)' : 'Power targets, in watts']} />
             <YTicks p={a} at={[0, 100, 200, 300]} />
             {TIMED.map((s, i) => { const z = zoneColor(powerZone(s.share)); return <rect key={i} x={a.x(s.from) + 0.5} y={a.y(s.watts)} width={a.x(s.to) - a.x(s.from) - 1} height={a.y0 - a.y(s.watts)} fill={z} fill-opacity=".75" />; })}
             <line x1={left} x2={right} y1={a.y(RIDER.ftp)} y2={a.y(RIDER.ftp)} stroke={INK.text} stroke-width="1.6" stroke-dasharray="5 4" />
             <Tag x={left + 4} y={a.y(RIDER.ftp) - 7} lines={[n ? 'FTP' : `FTP, ${RIDER.ftp} W`]} size={AXIS} />
-            <Tag x={0} y={b.y1 - 14} lines={[n ? 'Share of STC in use after each effort' : 'Share of STC in use at the end of each effort']} />
+            <Tag x={3} y={b.y1 - 14} lines={[n ? 'Share of STC in use after each effort' : 'Share of STC in use at the end of each effort']} />
             {DEMAND_LINES.map((l) => (
               <g key={l.word}>
                 <line x1={left} x2={right} y1={b.y(l.v)} y2={b.y(l.v)} stroke={l.v === DEMAND_BEYOND ? INK.soft : INK.faint} stroke-width={l.v === DEMAND_BEYOND ? 1.6 : 1} stroke-dasharray={l.v === DEMAND_BEYOND ? undefined : '3 4'} />

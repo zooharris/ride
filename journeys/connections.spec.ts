@@ -37,8 +37,7 @@ test('the hub: from Settings, every section in order, each row explained in plac
   const main = page.locator('main');
   await expect(main).toContainText('Antogo works by itself.');
   await expect(main).toContainText('Your data stays yours.');
-  const order = await page.locator('.cx-sec h2').allInnerTexts();
-  expect(order).toEqual(['Bring your training in', 'Send your training out', 'Keep your devices in step', 'Your coach']);
+  await expect(page.locator('.cx-sec h2')).toHaveText(['Bring your training in', 'Send your training out', 'Keep your devices in step', 'Your coach']);
   // Only what applies here: no Garmin key in a browser, no Cockpit when none has joined, nothing "coming soon".
   await expect(page.locator('.cx-row', { hasText: /^Garmin/ })).toContainText('Used in the Mac, iPhone and iPad apps');
   await expect(main).not.toContainText('Antogo Cockpit');

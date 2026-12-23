@@ -56,6 +56,8 @@ import { bestAverage, breathFields, rampBreathingFromStreams, rampResult, result
 import { breathBand, buildTimeline } from '../../player/timeline';
 import { rampContextFor } from '../maxHrSeen';
 import { TestResults } from '../TestResults';
+import { useWidth } from '../useWidth';
+import { FULL_IN_STRIP, stripFullNames } from '../numberGroups';
 import { TwoRecordings } from '../TwoRecordings';
 import { activityWords, onReadsBuilt, readOne, readsInput } from '../reads';
 import { fahrenheit, miles, weightSystem } from '../../engine/units';
@@ -449,7 +451,7 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
             <How>{hasRoute ? 'The white marker on the map follows the charts; moving along the route, or tapping it, moves the charts. Green dot: start. Red: finish. ' : ''}{targets ? 'Shaded steps are what was planned; the lines are what you rode.' : r.sport === 'ride' ? 'Rides done from a plan show the planned steps under the lines, in their zone colors.' : ''} Each lane is one measure over the ride, on its own scale. Run a pointer or finger along a lane to read every measure at that moment. The mark at the top right of a lane opens it large, where other measures can be overlaid.</How>
             <div class={`rec-layout${hasRoute ? ' with-map' : ''}`}>
               {hasRoute && <div class="rec-map"><RouteMap samples={samples} hover={hover} onHover={setHover} height="100%" /></div>}
-              <div class="rec-charts"><ActivityCharts name={r.name} samples={samples} targets={targets} profile={profile} hover={hover} onHover={setHover} kind={r.sport} indoor={isIndoor(r)} breathStop={breathStop} extras={largeExtras} /></div>
+              <div class="rec-charts"><ActivityCharts name={r.name} samples={samples} targets={targets} profile={profile} hover={hover} onHover={setHover} kind={r.sport} indoor={isIndoor(r)} hasMap={hasRoute} breathStop={breathStop} extras={largeExtras} /></div>
             </div>
           </section>
         </>
@@ -526,7 +528,7 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
       </section>
       {downloading && <DownloadActivity ride={r} data={data} onClose={() => setDownloading(false)} />}
       <StrapDetails activityId={r.id} />
-      <CorrectActivity ride={r} data={data} planned={p} workout={w} onDifferent={differentWorkout} onUndoLogged={undoLogged} matchByHand={!p ? <MatchByHand ride={r} data={data} /> : undefined} />
+      <CorrectActivity ride={r} hasMap={hasRoute} data={data} planned={p} workout={w} onDifferent={differentWorkout} onUndoLogged={undoLogged} matchByHand={!p ? <MatchByHand ride={r} data={data} /> : undefined} />
       <AboutActivity data={data} streamsReady={!!streams} ride={r} replaced={data.edits.find((e) => e.id === r.id)?.replaced} breathSensor={data.edits.find((e) => e.id === r.id)?.breathSensor ?? (hasBreathing(streams) ? 'through your bike computer' : undefined)} />
       <section class="section">
         <button class="btn danger sm" disabled={busy} onClick={deleteIt}>Delete this activity</button>
@@ -748,11 +750,12 @@ function AboutActivity({ data, streamsReady, ride: r, replaced, breathSensor }: 
 const headline = () => ['Moving time', 'Time', 'Distance', ...(family() === 'effective' ? ['Effective Load', 'Load', 'Effective Power'] : ['Training load', 'Weighted power']), 'Average heart rate', 'Total climbing', 'Average pace'];
 const SHORT: Record<string, string> = { 'Moving time': 'moving time', Time: 'time', Distance: 'distance', 'Effective Load': 'load', Load: 'load', 'Training load': 'load', 'Effective Power': 'effective power', 'Weighted power': 'weighted power', 'Average heart rate': 'average heart rate', 'Total climbing': 'climbing', 'Average pace': 'average pace' };
 function SummaryStrip({ items }: { items: Array<[string, string | number | undefined, string?]> }) {
+  const [box, width] = useWidth<HTMLDivElement>(480);
   const shown = headline().map((k) => items.find(([n, v]) => n === k && v !== undefined && v !== '')).filter((x): x is [string, string | number, string?] => !!x).slice(0, 5);
   if (shown.length < 2) return null;
   return (
-    <div class="sum-strip">
-      {shown.map(([k, v, hint]) => <div key={k} title={hint}><b class="num">{v}</b><span>{SHORT[k]}</span></div>)}
+    <div class="sum-strip" ref={box}>
+      {shown.map(([k, v, hint]) => <div key={k} title={hint}><b class="num">{v}</b><span>{stripFullNames(width, shown.length) && FULL_IN_STRIP.has(k) ? k : SHORT[k]}</span></div>)}
     </div>
   );
 }

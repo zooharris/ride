@@ -73,7 +73,7 @@ export type PanelDef = { key: string; title: string; unit: string; color: string
  * and a readout of every value under the cursor. The same cursor index drives
  * the route map, so the parent owns it.
  */
-export function ActivityCharts({ samples, targets, profile, hover, onHover, kind = 'ride', indoor = false, breathStop, name = 'This activity', extras }: { /** The activity's name, for the head of a chart opened large. */ name?: string; /** What the chart opened large adds (22 Nov 2026). */ extras?: LargeExtras; samples: Sample[]; targets?: { watts?: Analysis; hr?: Analysis }; profile: Profile; hover: number | null; onHover: (i: number | null) => void; kind?: SessionKind; indoor?: boolean;
+export function ActivityCharts({ samples, targets, profile, hover, onHover, kind = 'ride', indoor = false, hasMap = false, breathStop, name = 'This activity', extras }: { /** The page shows the ride's route on a map above the charts. */ hasMap?: boolean; /** The activity's name, for the head of a chart opened large. */ name?: string; /** What the chart opened large adds (22 Nov 2026). */ extras?: LargeExtras; samples: Sample[]; targets?: { watts?: Analysis; hr?: Analysis }; profile: Profile; hover: number | null; onHover: (i: number | null) => void; kind?: SessionKind; indoor?: boolean;
   /** Where the breathing strap froze (2E): the second, and whether the link was to a Garmin. */
   breathStop?: { at: number; garmin: boolean } }) {
   const ride = kind === 'ride';
@@ -140,7 +140,7 @@ export function ActivityCharts({ samples, targets, profile, hover, onHover, kind
           <b class="num">{fmtX(xOf(h))}</b>
           {planLine && <span><span class="faint">Plan</span> <b>{planLine}</b></span>}
           {panels.map((p) => { const v = p.get(h); if (p.readout) { const words = p.readout(h); return words ? <span key={p.key}><span class="faint">{p.title}</span> <b class="num">{words}</b></span> : null; } return v == null ? null : <span key={p.key}><span class="faint">{p.title}</span> <b class="num">{p.key === 'speed' ? v.toFixed(1) : Math.round(v)}</b> <span class="faint">{p.unit}</span></span>; })}
-        </> : <span class="faint">Move the mouse, or a finger, across any chart to read every value at that point; the map follows.</span>}
+        </> : <span class="faint">Move the mouse, or a finger, across any chart to read every value at that point{hasMap ? '; the map follows' : ''}.</span>}
       </div>
       <div class="stack" style="gap:4px">
         {panels.map((p, idx) => (

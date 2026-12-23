@@ -203,7 +203,7 @@ function ZonesPage({ L }: { L: LabData }) {
     <ChartShell
       context={<>Zones · every week of {periodWords(L)}, by {basis === 'power' ? 'power' : basis === 'hr' ? 'heart rate' : 'breathing'}; the weeks measured against your plan, your zones against each other, and the rides behind each zone</>}
       lead={gap && Math.abs(gapPts) >= SHARE_GAP ? <>{gapPts < 0 ? 'Less' : 'More'} {gap.name.toLowerCase()} work than your calendar asked: <b style={`color:${gap.color}`}>{Math.abs(gapPts).toFixed(1)} points {gapPts < 0 ? 'short' : 'over'}</b> in the chosen weeks.</>
-        : mix && basis !== 'breath' ? <><b style={`color:${C.end}`}>{mix.easy}%</b> of your riding was easy, {mix.mid}% in zone 3 and <b style={`color:${C.vo2}`}>{mix.hard}%</b> at zone 4 and above, on {mix.hoursPerWeek} hours a week.{mix.polarised ? ' That is a polarised mix: mostly easy, some hard, little in between.' : ''}</> : <>No riding time in zones in {periodWords(L)}.</>}
+        : mix && basis !== 'breath' ? <><b style={`color:${C.end}`}>{mix.easy}%</b> of your riding was easy, {mix.mid}% in zone 3 and <b style={`color:${C.vo2}`}>{mix.hard}%</b> at zone 4 and above, on {mix.hoursPerWeek} hours a week.{mix.polarized ? ' That is a polarized mix: mostly easy, some hard, little in between.' : ''}</> : <>No riding time in zones in {periodWords(L)}.</>}
       readout={w ? <>
         <div class="lc-when">Week of {short(w.start)}</div>
         <div class="lc-big">{hm(w.seconds.reduce((a, b) => a + b, 0) / 3600)} <small>in zones</small></div>
@@ -333,7 +333,7 @@ function ZonesPage({ L }: { L: LabData }) {
 }
 
 export const zonesChart: LabChart = {
-  id: 'zones', name: 'Zones', about: 'Where your time goes, against your plan, whether your zones are right, and the rides behind each zone.', question: 'mix', words: 'time in zones intensity distribution polarised sweet spot plan heart rate breathing matrix',
+  id: 'zones', name: 'Zones', about: 'Where your time goes, against your plan, whether your zones are right, and the rides behind each zone.', question: 'mix', words: 'time in zones intensity distribution polarized sweet spot plan heart rate breathing matrix',
   ready: (L) => {
     const n = L.rides.filter((r) => r.sport === 'ride' && (r.powerZoneSeconds?.length || r.hrZoneSeconds?.length)).length;
     return n >= 3 ? { state: 'ok' } : n ? { state: 'some', so: `Your data so far: ${plural(n, 'ride')} with time in zones` } : { state: 'none', why: 'Needs rides with power or heart rate' };

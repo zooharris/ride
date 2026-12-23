@@ -111,9 +111,19 @@ function walkFile(a: Record<string, unknown>): Uint8Array {
 /** What the stand-in has been sent, for checks. */
 export interface Ledger { events: Array<Record<string, unknown>>; requests: string[]; /** Activities a journey adds to what the stand-in answers with (an entry that arrives with no detail). */ extra?: Array<Record<string, unknown>>; /** What the map stand-in served, when it was asked for. */ maps?: MapLedger }
 
+/** A made-up history handed in whole, in place of the stand-in's own (22 Dec 2026; Help's pictures use one, shots/season.ts). */
+export interface MadeUpHistory {
+  activities: Array<Record<string, unknown>>;
+  wellness: Array<Record<string, unknown>>;
+  streams(a: Record<string, unknown>): Array<{ type: string; data: number[] }> | undefined;
+  laps(a: Record<string, unknown>): Array<Record<string, unknown>> | undefined;
+  powerCurve: { secs: number[]; watts: number[] };
+  lastUpload: string;
+}
+
 /** Choices for a journey's stand-in (9 Dec 2026). `gps`: the rides are recorded with GPS. `maps`: the map service answers
  *  (from the made-up town); without it every map request is refused, as with no connection. */
-export interface StandInOptions { gps?: boolean; maps?: boolean; /** A ride done this morning too, so Today shows a done ride. */ rideToday?: boolean }
+export interface StandInOptions { gps?: boolean; maps?: boolean; /** A ride done this morning too, so Today shows a done ride. */ rideToday?: boolean; /** The rider's year, handed in whole. */ history?: MadeUpHistory }
 
 const json = (route: Route, body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
@@ -122,6 +132,8 @@ const json = (route: Route, body: unknown, status = 200) => route.fulfill({ stat
 export async function standIn(page: Page, kind: RiderKind, shared?: Ledger, opts: StandInOptions = {}): Promise<Ledger> {
   const ledger: Ledger = shared ?? { events: [], requests: [] };
   const r = kind === 'new' ? undefined : { ...rider(kind), gps: !!opts.gps };
+  const own = opts.history;
+  if (r && own) { r.activities = [...own.activities]; r.wellness = own.wellness; r.athlete.icu_garmin_last_upload = own.lastUpload; }
   if (r && opts.rideToday) r.activities.push({ ...r.activities.find((a) => a.name === 'Endurance'), id: 'i999', start_date_local: `${day(0)}T07:00:00`, name: 'Morning ride' });
   let nextId = 5000 + ledger.events.length * 100 + Math.floor(Math.random() * 90);
   // Registered first, so matched last: anything not served locally and not Intervals.icu is refused.
@@ -173,10 +185,10 @@ export async function standIn(page: Page, kind: RiderKind, shared?: Ledger, opts
       // Stage 0 (22 Nov 2026): two activities come back with no detail, as Garmin's are expected to.
       if (a && (a.name === 'Lunch walk' || a.name === 'Evening walk')) return json(route, []);
       if (a && r.gps && a.type === 'Ride') { const ll = rideRoute(String(a.id), Math.max(60, Number(a.moving_time ?? 600))); return json(route, [...streamsOf(a), { type: 'latlng', data: ll.lat, data2: ll.lng }]); }
-      return json(route, a ? streamsOf(a) : []);
+      return json(route, a ? own?.streams(a) ?? streamsOf(a) : []);
     }
-    if (/\/intervals$/.test(path)) { const a = act(path); return json(route, { icu_intervals: a ? lapsOf(a) : [] }); }
-    if (/power-curves/.test(path)) return json(route, { list: [] });
+    if (/\/intervals$/.test(path)) { const a = act(path); return json(route, { icu_intervals: a ? own?.laps(a) ?? lapsOf(a) : [] }); }
+    if (/power-curves/.test(path)) return json(route, { list: own ? [own.powerCurve] : [] });
     if (/\/activity\/[^/]+$/.test(path)) return json(route, r.activities.find((a) => path.endsWith(String(a.id))) ?? {});
     // The original file: one activity has one (the evening walk); the rest have none.
     if (/\/file$/.test(path)) {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { SHOTS, SHOT_VERSIONS } from './Shot';
+import { SHOTS, SHOT_LOOKS, SHOT_VERSIONS, shotFile } from './Shot';
 import { ARTICLES, articleFor, OLD_NAMES, TOPICS } from './articles';
 import { reference } from './reference';
 import { textOf } from './search';
@@ -18,9 +18,12 @@ const sources = read(join(ROOT, 'src')).map((f) => readFileSync(f, 'utf8'));
 const articles = [join(ROOT, 'src/ui/help/articles.tsx'), ...read(join(ROOT, 'src/ui/help/pages'))].map((f) => readFileSync(f, 'utf8')).join('\n');
 
 describe('Help', () => {
-  it('has every picture it shows, for a computer, an iPhone and an iPad', () => {
-    const missing = SHOTS.flatMap((n) => SHOT_VERSIONS.map((v) => `${n}-${v}.webp`)).filter((f) => !existsSync(join(ROOT, 'public', 'help', f)));
-    expect(missing).toEqual([]);
+  const files = SHOTS.flatMap((n) => SHOT_VERSIONS.flatMap((v) => SHOT_LOOKS.map((l) => shotFile(n, v, l))));
+  it('has every picture it shows, for a computer, an iPhone and an iPad, light and dark', () => {
+    expect(files.filter((f) => !existsSync(join(ROOT, 'public', 'help', f)))).toEqual([]);
+  });
+  it('keeps no picture it no longer shows', () => {
+    expect(readdirSync(join(ROOT, 'public', 'help')).filter((f) => f.endsWith('.webp') && !files.includes(f))).toEqual([]);
   });
   it('shows only pictures that are on its list, and uses every picture on the list', () => {
     const used = new Set([...articles.matchAll(/(?:shot|name|thumb)[=:] ?["']([a-z-]+)["']/g)].map((m) => m[1]).filter((n) => (SHOTS as readonly string[]).includes(n) || /^[a-z]+(-[a-z]+)+$/.test(n)));

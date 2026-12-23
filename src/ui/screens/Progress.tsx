@@ -564,7 +564,7 @@ export function pageFacts({ data, from, to, range, series, curves, tests, plan, 
 
   // zones
   const mix = zoneMix(weeklyZones(data.rides, from, to, (d) => weekStart(d)));
-  readouts.zones = mix ? `zones 1–2 ${mix.easy}% · zone 3 ${mix.mid}% · zone 4 and up ${mix.hard}% · ${mix.hoursPerWeek} h riding a week${mix.polarised ? ' · polarised' : ''}` : 'no ride time in this range';
+  readouts.zones = mix ? `zones 1–2 ${mix.easy}% · zone 3 ${mix.mid}% · zone 4 and up ${mix.hard}% · ${mix.hoursPerWeek} h riding a week${mix.polarized ? ' · polarized' : ''}` : 'no ride time in this range';
 
   // power and records
   const withPower = curves.filter((c) => c.w.some((x) => x > 0));
@@ -852,7 +852,7 @@ function ZonesCard({ rides, from, to, readout, coach }: { rides: Ride[]; from: s
   const hours = (s: number) => Math.round((s / 3600) * 10) / 10;
   return (
     <PCard id="zones" title="Time in zone by week" coach={coach} readout={readout} big="zoneHard"
-      explain={<><p style="margin:0 0 8px">Ride time in each power zone (heart-rate zones for rides without power). Most of it in zones 1–2 with a little at 4 and above is the polarised pattern most riders do best on; a thick zone 3 is the 'gray zone'. The card says polarised when at least three quarters of the time is in zones 1–2, at least 5% is at zone 4 and above, and zone 3 has less time than zone 4 and above. Tap a week to open it on the Calendar.</p><p style="margin:0">{ZONE_KEY}</p></>}
+      explain={<><p style="margin:0 0 8px">Ride time in each power zone (heart-rate zones for rides without power). Most of it in zones 1–2 with a little at 4 and above is the polarized pattern most riders do best on; a thick zone 3 is the 'gray zone'. The card says polarized when at least three quarters of the time is in zones 1–2, at least 5% is at zone 4 and above, and zone 3 has less time than zone 4 and above. Tap a week to open it on the Calendar.</p><p style="margin:0">{ZONE_KEY}</p></>}
       aside={<div class="seg range sm"><button class={!share ? 'on' : ''} onClick={() => setShare(false)}>Hours</button><button class={share ? 'on' : ''} onClick={() => setShare(true)}>Share</button></div>}>
       <Fill initial={180}>{(h) => <BarChart
         categories={weeks.map((w) => w.start)}

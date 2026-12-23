@@ -559,7 +559,7 @@ export function mix(f: InsightFacts): Answer | undefined {
   const m = zoneMix(weeks);
   if (!m || rides < 6) return early('mix', `Antogo needs six rides with time in zones over the last five weeks. You have ${rides}.`, m ? `So far ${m.easy}% of your riding has been easy.` : 'No riding time in zones is on record yet.', ['enough', 'fitter'], m ? { value: `${m.easy}%`, label: 'easy so far' } : undefined);
   const pieces: Piece[] = [
-    { id: 'easy', points: m.easy >= 75 ? 'yes' : 'no', support: 'good', title: m.easy >= 75 ? 'Most of your riding is easy.' : 'Less of your riding is easy than the usual advice.', text: `${m.easy}% of your riding time is in zones 1 and 2. The mix Antogo calls polarised has three-quarters or more there.`, figure: { value: `${m.easy}%`, label: 'easy' }, see: { chart: 'zones', label: 'time in zones' }, spark: 'easyShare' },
+    { id: 'easy', points: m.easy >= 75 ? 'yes' : 'no', support: 'good', title: m.easy >= 75 ? 'Most of your riding is easy.' : 'Less of your riding is easy than the usual advice.', text: `${m.easy}% of your riding time is in zones 1 and 2. The mix Antogo calls polarized has three-quarters or more there.`, figure: { value: `${m.easy}%`, label: 'easy' }, see: { chart: 'zones', label: 'time in zones' }, spark: 'easyShare' },
     { id: 'hard', points: m.hard >= 5 ? 'yes' : 'no', support: 'good', title: m.hard >= 5 ? 'You do some hard riding.' : 'You do almost no hard riding.', text: `${m.hard}% is at zone 4 and above. The same rule asks for at least 5%: without some hard riding, the top end is not trained.`, figure: { value: `${m.hard}%`, label: 'zone 4 and up' }, see: { chart: 'zones', label: 'time in zones' }, spark: 'zoneHard' },
     { id: 'mid', points: m.mid < m.hard ? 'yes' : 'no', support: 'good', title: m.mid < m.hard ? 'Little of it is in between.' : 'More is in the middle than at the top.', text: `${m.mid}% is in zone 3 against ${m.hard}% at zone 4 and above. The rule’s third part is less in the middle than at the top: zone 3 tires you without the gains of going harder.`, figure: { value: `${m.mid}%`, label: 'zone 3' }, see: { chart: 'zones', label: 'time in zones' }, spark: 'zoneMid' },
   ];
@@ -568,9 +568,9 @@ export function mix(f: InsightFacts): Answer | undefined {
   return {
     id: 'mix', ask: QUESTIONS.mix, strength: v.strength, supporting, contra,
     why: v.strength === 'clear' ? 'all three parts of the rule agree. It is one well-known pattern, not the only sound one.' : v.strength === 'mixed' ? 'your riding meets part of the rule and not the rest, so both are shown.' : v.why,
-    answer: m.polarised ? 'Yes. Mostly easy, some hard, little in between.' : v.strength === 'mixed' ? `Partly. ${m.easy >= 75 ? 'Plenty of easy riding' : 'Not much easy riding'}, ${m.hard >= 5 ? 'and some hard' : 'but almost none hard'}.` : 'Not by the usual rule.',
+    answer: m.polarized ? 'Yes. Mostly easy, some hard, little in between.' : v.strength === 'mixed' ? `Partly. ${m.easy >= 75 ? 'Plenty of easy riding' : 'Not much easy riding'}, ${m.hard >= 5 ? 'and some hard' : 'but almost none hard'}.` : 'Not by the usual rule.',
     card: { value: `${m.easy}%`, label: `easy · ${m.mid}% zone 3 · ${m.hard}% zone 4 and up` }, spark: 'easyShare',
-    act: m.polarised ? undefined : { title: 'A plan sets the mix for you.', text: 'Plan my training builds each week’s mix around your goal and your hours.', href: '#/plan', label: 'Open Plan' },
+    act: m.polarized ? undefined : { title: 'A plan sets the mix for you.', text: 'Plan my training builds each week’s mix around your goal and your hours.', href: '#/plan', label: 'Open Plan' },
     related: ['fitter', 'enough', 'profile'],
   };
 }

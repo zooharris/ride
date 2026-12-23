@@ -124,7 +124,7 @@ export function activityNumbers(r: Ride, profile: Profile, tempF?: string, effor
     ['Distance', distance(r.distanceM, profile)],
     ['Average pace', showPace(r) ? pace(r.averageSpeedMs, profile) : undefined, 'Moving time over distance'],
     ['Total climbing', elevation(r.elevationM, profile)],
-    [load, rideLoad(r), r.tssBasis === 'heart-rate' ? 'From heart rate and time, the same way an HR-only ride is scored' : r.tssBasis === 'intervals' ? 'Intervals.icu\'s own load for the run (no heart rate recorded)' : 'Worked out at 55 an hour: no heart rate or load came with the recording'],
+    [load, rideLoad(r), r.tssBasis === 'heart-rate' ? 'From heart rate and time, in the same way as a ride recorded without a power meter' : r.tssBasis === 'intervals' ? 'Intervals.icu\'s own load for the run (no heart rate recorded)' : 'Worked out at 55 an hour: no heart rate or load came with the recording'],
     ...hr,
     ['Average temperature', tempF],
     ...weather,

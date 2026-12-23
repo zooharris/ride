@@ -6,7 +6,7 @@ import { ARTICLES, articleFor, TOPICS, type Article } from '../help/articles';
 import { HelpIndex, inGroups, inOrder, mainPages, pagesOf, useSections } from '../help/HelpIndex';
 import { reference } from '../help/reference';
 import { matches, Query, textOf } from '../help/search';
-import { shotVersion } from '../help/Shot';
+import { shotSrc, useLook } from '../help/Shot';
 import { APP_SHORT_NAME, COPYRIGHT, TAGLINE } from '../../appName';
 import { StackedLogo } from '../Brand';
 import { Icon } from '../icons';
@@ -28,8 +28,9 @@ const TOOLS = ['check', 'new', 'contact'];
 const detailOf = (a: Article) => (a.detail ? reference().find((r) => r.id === a.detail) : undefined);
 
 function Thumb({ a }: { a: Article }) {
+  const look = useLook();
   if (!a.thumb) return <span class="h-card-noimg" aria-hidden="true" />;
-  return <img class="h-card-img" src={`${import.meta.env.BASE_URL}help/${a.thumb}-${shotVersion()}.webp`} alt="" loading="lazy" decoding="async" />;
+  return <img class="h-card-img" src={shotSrc(a.thumb, look)} alt="" loading="lazy" decoding="async" />;
 }
 
 function ArticleCard({ a, children }: { a: Article; children?: ComponentChildren }) {
@@ -83,6 +84,7 @@ function Results({ q }: { q: string }) {
 
 function Home() {
   const [search, setSearch] = useState('');
+  const look = useLook();
   const q = search.trim().length >= 2 ? search.trim().toLowerCase() : '';
   return (
     <div class="h-home">
@@ -95,7 +97,7 @@ function Home() {
         <>
           <a class="h-hero panel" href="#/help/start">
             <span class="h-hero-text"><span class="eyebrow">New here?</span><b>What {APP_SHORT_NAME} does</b><span>The app in one page, then your first week.</span></span>
-            <img src={`${import.meta.env.BASE_URL}help/today-${shotVersion()}.webp`} alt="" loading="lazy" />
+            <img src={shotSrc('today', look)} alt="" loading="lazy" />
           </a>
           <nav class="h-topics" aria-label="Topics">
             {TOPICS.map((t) => {

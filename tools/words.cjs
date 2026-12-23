@@ -16,13 +16,15 @@ const path = require('node:path');
  * The one place TrainingPeaks' trademark is named: the acknowledgement in Help's lesson on Effective Power, in exactly
  * these words. src/words.test.ts checks that it is there once and nowhere else.
  */
+/** Todd, 22 Dec 2026: naming the term in an explanation, with its owner, is right wherever it helps a rider; it is never a label. */
+const EXPLAINED = 'Normalized Power \\(a trademark of TrainingPeaks\\)';
 const ACKNOWLEDGED = 'the measurement popularized by TrainingPeaks under its trademarked name, Normalized Power®';
 /** Short enough to be a label rather than a sentence. */
 const isLabel = (t) => t.replace(/\{…\}/g, '').trim().split(/\s+/).length <= 5 && !/[.!?]$/.test(t.trim());
 /** The words, and where each is allowed. `skip` takes away wording that means something else before looking. */
 const WORDS = [
   { word: 'TSS', re: /\bTSS\b/ },
-  { word: 'Normalized', re: /\bnormali[sz]ed\b/i, skip: new RegExp(ACKNOWLEDGED) },
+  { word: 'Normalized', re: /\bnormali[sz]ed\b/i, skip: new RegExp(`${ACKNOWLEDGED}|${EXPLAINED}`, 'g') },
   { word: 'NP', re: /\bNP\b/ },
   { word: 'IF', re: /\bIF\b/ },
   { word: 'Intensity Factor', re: /\bintensity factor\b/i },

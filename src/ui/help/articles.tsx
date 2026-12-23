@@ -224,7 +224,7 @@ export const ARTICLES: Article[] = [
         <Steps>
           <Step title="Open Plan and choose Plan my training" shot="plan-new" alt="Plan my training">Say what you are training for, and by when if there is a date.</Step>
           <Step title="Give your week">The hours you have on each day, where you ride, and the equipment you have for strength.</Step>
-          <Step title="Read the plan" shot="plan" alt="Your plans">You see every week before anything is put on the calendar. Change the answers and build it again as often as you like.</Step>
+          <Step title="Read the plan" shot="plan" alt="The plan, before it goes on the calendar: your fitness as it is expected to go, and the load of each week">You see every week before anything is put on the calendar. Change the answers and build it again as often as you like.</Step>
           <Step title="Put it on the calendar" shot="calendar">Sessions appear on their days, and Today starts showing them.</Step>
         </Steps>
         <Note>The plan checks itself every day against how you are recovering and what you did, and changes when it should. See <A to="changing">Change your plan</A>.</Note>

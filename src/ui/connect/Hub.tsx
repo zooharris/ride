@@ -8,7 +8,7 @@ import { notify } from '../store';
 import { devicesWords } from '../../data/deviceWords';
 import { ago } from '../stepWords';
 import { turnSaveOff, turnSaveOn } from '../../health';
-import { Crumbs, Glyph, HUB, Pill, Promise_, Row, Section, Switch, Tile } from './parts';
+import { Crumbs, Glyph, HUB, Pill, Promise_, ROUTES_WORDS, Row, Section, Switch, Tile } from './parts';
 import { onAuto, useHubState, type HubState } from './state';
 import { INTERVALS_IS, INTERVALS_STANDING } from '../intervalsWords';
 import { READING_KINDS } from '../../data/sources';
@@ -77,8 +77,8 @@ function HubBody({ s }: { s: HubState }) {
       <Section n={2} id="cx-out" title="Send your training out" caption="Where Antogo can deliver workouts and finished sessions.">
         {s.cockpit && (
           <Row icon="cockpit" name={BIKE_COMPUTER_NAME} href={`${HUB}/folder`}
-            what={<><span class="long">Workouts and routes go straight to Cockpit on your iPhone. Rides you record there come back.</span><span class="short">Workouts and routes, directly</span></>}
-            explain={`${BIKE_COMPUTER_NAME} is Antogo's bike computer for the iPhone. It shares your folder, so the workouts and routes you send it arrive directly, and the rides you record on it come back here.`}
+            what={<><span class="long">Workouts go straight to Cockpit on your iPhone. Rides you record there come back.</span><span class="short">Workouts, directly</span></>}
+            explain={`${BIKE_COMPUTER_NAME} is Antogo's bike computer for the iPhone. It shares your folder, so today's planned ride and any workout you send it arrive directly, and the rides you record on it come back here. ${ROUTES_WORDS}`}
             state={state(true, s.cockpitAt ? `Connected · seen ${ago(s.cockpitAt)}` : 'Connected', '')} action={go(`${HUB}/folder`, 'Manage')} />
         )}
         <Row icon="watch" name="Bike computer or watch" href={`${HUB}/devices`}

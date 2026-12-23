@@ -547,7 +547,7 @@ const SETTINGS_PAGES: Article[] = [
           ['Intervals.icu', 'It brings what your devices send there, and takes workouts out to them.'],
           ['Files', 'It brings in any ride file that you add by hand.'],
           ['Sources', 'It decides which copy is used when the same reading arrives from two places.'],
-          [BIKE_COMPUTER_NAME, 'Workouts and routes go to it, and rides come back, through your shared folder. It is listed once it has joined that folder.'],
+          [BIKE_COMPUTER_NAME, 'Workouts go to it, and rides come back, through your shared folder. It also reads route files that you place in a folder named routes there. It is listed once it has joined that folder.'],
           ['Bike computer or watch', 'It explains how to use a workout as a file.'],
           ['Save to Apple Health', 'It saves the sessions you ride in the player. It is off until you turn it on.'],
         ]} />

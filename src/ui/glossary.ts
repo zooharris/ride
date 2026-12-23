@@ -104,7 +104,7 @@ export const GLOSSARY = {
     // The bands are the ones in force, in the family of metrics that leads (engine/metrics).
     get long(): string {
       const { much, building, fresh, top } = fixedNumbers().form;
-      return `How fresh you are today: your fitness minus your fatigue. Fitness changes slowly and fatigue changes quickly, so a hard week pushes form down and an easy week lets it rise. Training raises fitness only while fatigue is above it, so form is negative whenever your training is building. From −${-building} to −${-much}, your training is building at a rate you can absorb. Below −${-much} you are doing more than you can absorb, and an easier week is due. From −${-building} to +${fresh} is neutral, as in a recovery week. From +${fresh} to +${top} you are fresh, which is where to be on the day of an event, although staying there for long means that fitness is falling. The charts shade these bands.`;
+      return `How fresh you are today: your fitness minus your fatigue. Fitness changes slowly and fatigue changes quickly, so a hard week pushes form down and an easy week lets it rise. Training raises fitness only while fatigue is above it, so form is negative whenever your training is building. From −${-building} to −${-much}, your training is building at a rate you can absorb. Below −${-much} you are doing more than you can absorb, and an easier week is due. From −${-building} to +${fresh} is balanced, as in a recovery week. From +${fresh} to +${top} you are fresh, which is where to be on the day of an event, although staying there for long means that fitness is falling. The charts shade these bands.`;
     },
   },
   ramp: {

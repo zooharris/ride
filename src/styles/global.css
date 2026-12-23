@@ -3263,6 +3263,8 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
 .cx-src-card .cx-select { width: 100%; min-height: 44px; }
 .cx-src-card > small { font-size: 13px; line-height: 1.4; color: var(--ink-2); }
 .cx-src-card > small b { color: var(--ink); }
+/* On an upright iPad the page is narrower than the table's 720, and its last column was cut off: there it takes the page's width (23 Dec 2026). */
+@media (max-width: 860px) { .cx-table { min-width: 0; } .cx-table .cx-select { min-width: 0; width: 100%; } }
 @media (max-width: 700px) { .cx-table-wrap { display: none; } .cx-src-cards { display: flex; } }
 /* The coach's question: a sheet from the bottom on a phone, a dialog on a wider screen */
 .cx-sheet-back { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, .55); display: flex; align-items: flex-end; justify-content: center; }

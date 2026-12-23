@@ -7,6 +7,9 @@ import { useState } from 'preact/hooks';
  * Drawn in the app's own look (styles: the .cx- rules in global.css).
  */
 
+/** How a route reaches Antogo Cockpit (23 Dec 2026): Antogo sends none; Cockpit reads the .gpx and .tcx files the rider puts in the folder. */
+export const ROUTES_WORDS = 'Antogo does not send routes: to add one, put its .gpx or .tcx file in a folder named “routes” inside your shared folder.';
+
 const PATHS: Record<string, ComponentChildren> = {
   maker: <><path d="M12 3v10m0 0l-4-4m4 4l4-4" /><rect x="4" y="15" width="16" height="6" rx="2" /></>,
   heart: <path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z" />,

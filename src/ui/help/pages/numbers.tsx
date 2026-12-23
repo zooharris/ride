@@ -11,7 +11,13 @@ const RIDER = 'You as a rider', RIDE = 'A single ride', TIME = 'Your training ov
 const LESSON: Partial<Record<Key, [string, string]>> = {
   ftp: ['ftp-steady-state', 'FTP: your steady-state power'], verifiedFtp: ['ftp-verified', 'Why a tested FTP can be wrong, and what “verified” means'],
   stc: ['stc', 'STC: the work you can do above FTP'], recovery: ['stc-recovery', 'Recovery: how STC comes back'],
-  ownPower: ['effective-power', 'Effective Power'], np: ['effective-power', 'Effective Power'], ownIntensity: ['effective-power', 'Effective Power'], ownLoad: ['effective-power', 'Effective Power'],
+  zones: ['zones', 'Zones, and where they come from'], lthr: ['zones', 'Zones, and where they come from'], vt: ['zones', 'Zones, and where they come from'],
+  ownPower: ['effective-power', 'Effective Power'], ownIntensity: ['effective-intensity', 'Effective Intensity: pacing a ride'],
+  ownLoad: ['effective-load', 'Effective Load, fitness, fatigue and form'], fitness: ['effective-load', 'Effective Load, fitness, fatigue and form'],
+  fatigue: ['effective-load', 'Effective Load, fitness, fatigue and form'], form: ['effective-load', 'Effective Load, fitness, fatigue and form'],
+  np: ['both-metrics', 'Antogo’s metrics and conventional metrics'], intensity: ['both-metrics', 'Antogo’s metrics and conventional metrics'], tss: ['both-metrics', 'Antogo’s metrics and conventional metrics'],
+  peakStc: ['stc-demand', 'STC demand: choosing a ride you can finish'], stcDemand: ['stc-demand', 'STC demand: choosing a ride you can finish'],
+  ef: ['reading-an-activity', 'Reading an activity'], drift: ['reading-an-activity', 'Reading an activity'],
 };
 const GROUPS: Array<[string, Key[]]> = [
   [RIDER, ['ftp', 'verifiedFtp', 'stc', 'recovery', 'lthr', 'zones', 'vt', 'vo2max', 'powerCurve']],

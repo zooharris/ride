@@ -209,6 +209,9 @@ export function useFilters(opts: { url?: boolean } = {}): [Filters, (next: Parti
   return [f, (next) => setF((prev) => ({ ...prev, ...next }))];
 }
 
+/** A workout the rider made, marked among the library's own (28 Nov 2026). */
+export const YoursTag = () => <span class="yours-tag" title="A workout you made">Yours</span>;
+
 const SHOW_LABEL: Record<Show, string> = { all: 'All workouts', favorites: 'Favorites', recent: 'Recently done', mine: 'My workouts' };
 
 /**

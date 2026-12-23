@@ -6,6 +6,7 @@ import { useWidth } from './useWidth';
 import type { SessionKind } from '../engine/types';
 import { today } from '../engine/load';
 import { fmtDate } from './derived';
+import { planWeekLabels } from './axisLabels';
 import { hoursLabel, type WeekSummary } from './week';
 import { KIND_ICON } from './icons';
 
@@ -217,7 +218,7 @@ export function PlanTimeline({ weeks, goalDate, event, bars = false, height }: {
         })}
         {todayIdx >= 0 && (() => { const x = padL + todayIdx * cw + cw / 2; return <g><line x1={x} x2={x} y1={padT - 2} y2={H - padB + 2} stroke="var(--ink)" stroke-width="1.5" /><text x={x} y={H - 1} font-size="10" text-anchor="middle" fill="var(--ink-2)">today</text></g>; })()}
         {event && <g><line x1={W - padR + 4} x2={W - padR + 4} y1={padT} y2={H - padB} stroke="var(--today)" stroke-width="1.5" /><path d={`M${W - padR + 4} ${padT}l8 3.5l-8 3.5z`} fill="var(--today)" /></g>}
-        {bars && weeks.map((w, i) => (i === 0 || i === n - 1 || i % Math.ceil(n / 6) === 0) && i !== todayIdx ? <text key={`x${i}`} x={padL + i * cw + cw / 2} y={H - 6} font-size="10" text-anchor="middle" fill="var(--ink-3)">{new Date(w.start + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</text> : null)}
+        {bars && planWeekLabels(weeks.map((w) => new Date(w.start + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })), { x0: padL, colW: cw, max: W }, todayIdx).map((l) => <text key={`x${l.i}`} x={l.x} y={H - 6} font-size="10" text-anchor={l.anchor} fill="var(--ink-3)">{l.text}</text>)}
       </svg>
       <div class="row wrap faint small" style="gap:4px 14px;margin-top:4px">
         {phasesUsed.filter((p) => p !== 'recovery').map((p) => <span key={p}><span class="sw-dot" style={`background:${PHASE_COLOR[p as Exclude<PlanPhaseKey, 'recovery'>]}`} /> {PHASE_WORD[p]}</span>)}

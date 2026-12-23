@@ -115,6 +115,6 @@ describe('Numbers as compact cells', () => {
   });
   it('a ride scored from its summary figures says so beside its power', () => {
     const says = (from: 'summary' | 'recording') => inFamily('effective', () => activityNumbers(full('ride', { ...both, effectiveFrom: from }), profile)).find(([l]) => l === 'Effective Power')![2]!;
-    expect(says('summary')).toContain('summary figures'); expect(says('recording')).not.toContain('summary');
+    expect(says('summary')).toContain('summary figures'); expect(says('summary')).not.toMatch(/no .*recording/); expect(says('recording')).not.toContain('summary');
   });
 });

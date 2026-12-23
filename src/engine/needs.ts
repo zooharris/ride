@@ -145,7 +145,7 @@ export interface NeedsInput {
   budgets?: Array<number | undefined>;
 }
 
-export interface NeedsResult { weeks: WeekNeeds[]; decisions: string[]; ramp: number; maxRamp: number; needRamp: number }
+export interface NeedsResult { weeks: WeekNeeds[]; decisions: string[]; ramp: number; maxRamp: number; needRamp: number; /** Fitness is already what the goal needs; the planner says what the plan does then. */ alreadyFit: boolean }
 
 const round1 = (x: number) => Math.round(x * 10) / 10;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * Math.max(0, Math.min(1, t));
@@ -282,10 +282,12 @@ export function planNeeds(inp: NeedsInput): NeedsResult {
     });
   });
 
-  decisions.push(`Fitness ${d.requiredCtl ? `needs to rise from ${Math.round(ctl0)} toward ${d.requiredCtl}` : `starts at ${Math.round(ctl0)}`}; the plan climbs about ${ramp.toFixed(1)} points a week (cap ${maxRamp}${maxRamp > usualRamp ? ', raised because your recovery data look good' : ''}).`);
+  // Fitness already there has nothing to rise toward (23 Dec 2026): the planner says so once it knows where the plan takes it.
+  const alreadyFit = d.requiredCtl > 0 && Math.round(ctl0) >= d.requiredCtl;
+  if (!alreadyFit) decisions.push(`Fitness ${d.requiredCtl ? `needs to rise from ${Math.round(ctl0)} toward ${d.requiredCtl}` : `starts at ${Math.round(ctl0)}`}; the plan climbs about ${ramp.toFixed(1)} points a week (cap ${maxRamp}${maxRamp > usualRamp ? ', raised because your recovery data look good' : ''}).`);
   if (needRamp > maxRamp) decisions.push(`The goal would want ${needRamp.toFixed(1)} a week, which is more than is safe; the verdict below says what that means.`);
   if (flat) decisions.push(`Weekly load is set 10% under what the climb would ask: your mornings after long rides (score ${a.afterLongRide.value.toFixed(2)}) and after hard rides (${a.afterHardRide.value.toFixed(2)}) are clearly flatter than your baseline, and easy days follow hard ones. If those scores improve, the plan removes the discount when it re-checks.`);
-  return { weeks, decisions, ramp, maxRamp, needRamp };
+  return { weeks, decisions, ramp, maxRamp, needRamp, alreadyFit };
 }
 
 function emptyWeek(index: number, start: string, label: Phase, loadingProgress: number): WeekNeeds {

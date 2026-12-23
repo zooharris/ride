@@ -7,7 +7,7 @@ import { assess, type PowerCurve } from '../engine/assessment';
 import { addDays, today, reachesIntensity } from '../engine/load';
 import { contribution } from '../engine/contribution';
 import { changeKeys, type Change, type Replan } from '../engine/adapt';
-import type { PlanWeek } from '../engine/planner';
+import { alreadyThere, type PlanWeek } from '../engine/planner';
 import type { PlannedWorkout, Profile, SessionKind, Workout } from '../engine/types';
 import { newId } from '../engine/workout';
 import { hrVsNormal, minutesWords, readWords, type ActivityRead } from '../engine/reads';
@@ -104,7 +104,8 @@ function adviceIn(check: Replan): string {
   const { plan } = check, k = check.scale ?? 1;
   if (k === 1) return plan.advice;
   if (plan.verdict === 'no-target') return '';
-  return `${plan.verdict === 'on-track' ? 'On track' : plan.verdict === 'close' ? 'Close' : 'Short'}: fitness should reach about ${Math.round(plan.projectedCtl * k)} against a goal that wants roughly ${Math.round(plan.requiredCtl * k)}.`;
+  const now = check.fitnessNow, projected = Math.round(plan.projectedCtl * k), required = Math.round(plan.requiredCtl * k);
+  return alreadyThere(plan.verdict, now, projected, required) ?? `${plan.verdict === 'on-track' ? 'On track' : plan.verdict === 'close' ? 'Close' : 'Short'}: fitness should reach about ${projected} against a goal that wants roughly ${required}.`;
 }
 
 /** Everything the judgment is made from. */

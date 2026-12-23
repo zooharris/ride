@@ -235,6 +235,7 @@ export function generatePlan(req: PlanRequest): Plan {
   const needs = planNeeds({ goal, demand: d, assessment: a, availability: av, seq, masters: req.masters, start: req.start, pastWeeks, awayDays, capMinutes,
     rideDays: slotsAll.length, bigSlots, daysWithTime: daysWithTime.length, footMinutes,
     budgets: req.keepBudgets && fixed ? fixed.map((w) => w.budget) : undefined });
+  const fitnessAt = decisions.length;
   decisions.push(...needs.decisions);
 
   const qualityScores: QualityScores = {
@@ -350,10 +351,11 @@ export function generatePlan(req: PlanRequest): Plan {
   const taperStart = weeks.find((w) => w.phase === 'taper')?.start;
   const peakPoint = taperStart ? projection.find((f) => f.date === taperStart) : projection[projection.length - 1];
   const projectedCtl = Math.round(peakPoint?.ctl ?? a.fitness.ctl);
+  if (needs.alreadyFit) decisions.splice(fitnessAt, 0, alreadyFitWords(goal, a.fitness.ctl, d.requiredCtl, projectedCtl, needs.ramp, !!taperStart));
   const formOnDay = Math.round(projection[projection.length - 1]?.tsb ?? 0);
   let verdict: Plan['verdict'] = 'no-target';
   if (d.requiredCtl > 0) verdict = projectedCtl >= d.requiredCtl ? 'on-track' : projectedCtl >= d.requiredCtl * 0.9 ? 'close' : 'short';
-  const advice = buildAdvice(verdict, d, projectedCtl, longestPlanned, formOnDay, goal, n, capTss, weeks);
+  const advice = buildAdvice(verdict, d, projectedCtl, longestPlanned, formOnDay, goal, n, capTss, weeks, a.fitness.ctl);
   return { weeks, demand: d, projection, goalDate, requiredCtl: d.requiredCtl, projectedCtl, formOnDay, longestPlanned, verdict, advice, decisions, qualityScores, family: family(), scoring: plannedScoring() };
 }
 
@@ -484,22 +486,44 @@ const PHASE_NOTE: Record<Phase, string> = {
   recovery: 'Load drops to about sixty percent so the last two weeks turn into fitness.',
 };
 
-function buildAdvice(v: Plan['verdict'], d: Demand, projected: number, longest: number, form: number, goal: Goal, n: number, capTss: number, weeks: PlanWeek[]): string {
+const whenWords = (tapers: boolean) => (tapers ? ' at the start of the taper' : ' at the end of the plan');
+
+/** The plan's reason about fitness when it is already what the goal needs: what the plan does with it, from the plan's own line. */
+function alreadyFitWords(goal: Goal, fitness: number, required: number, projected: number, ramp: number, tapers: boolean): string {
+  const now = Math.round(fitness), by = projected - now;
+  const does = by < -2 ? `The training in this plan is less than it takes to stay at that level, so your fitness is expected to ease to about ${projected}${whenWords(tapers)}.`
+    : by <= 2 ? `It holds your fitness close to where it is: about ${projected}${whenWords(tapers)}.`
+      : `It still adds load, at the slowest climb a plan uses (about ${ramp.toFixed(1)} ${ramp.toFixed(1) === '1.0' ? 'point' : 'points'} a week), so your fitness is expected to be about ${projected}${whenWords(tapers)}.`;
+  return `Your fitness is ${now}, already ${now > required ? 'above' : 'at'} the ${required} that ${goal.kind === 'event' ? 'the event' : 'the goal'} needs, so the plan does not have to raise it. ${does}`;
+}
+
+/** The verdict's first sentence when fitness is already at or above what the goal needs (23 Dec 2026): it has nothing to "reach". Undefined otherwise. */
+export function alreadyThere(v: Plan['verdict'], fitness: number, projected: number, required: number, when = ''): string | undefined {
+  const now = Math.round(fitness);
+  if (v === 'no-target' || !(required > 0) || now < required) return undefined;
+  const head = v === 'on-track' ? 'On track' : v === 'close' ? 'Close' : 'Short';
+  return `${head}: your fitness is ${now}, already ${now > required ? 'above' : 'at'} the ${required} or so the goal wants, ${v === 'on-track' ? 'and' : 'but'} it should be about ${projected}${when}.`;
+}
+
+function buildAdvice(v: Plan['verdict'], d: Demand, projected: number, longest: number, form: number, goal: Goal, n: number, capTss: number, weeks: PlanWeek[], fitness: number): string {
   const parts: string[] = [];
+  const tapers = weeks.some((w) => w.phase === 'taper'), when = whenWords(tapers);
+  const there = alreadyThere(v, fitness, projected, d.requiredCtl, when);
   if (v === 'no-target') parts.push(goal.kind === 'weight'
     ? 'No fitness target for a weight goal: the scoreboard is hours ridden and a modest, steady energy deficit you can keep. The plan keeps most riding easy and long so appetite stays level.'
     : 'No single number to hit for general fitness; the fitness chart is the scoreboard.');
-  else if (v === 'on-track') parts.push(`On track: fitness should reach about ${projected} at the start of the taper, and the goal wants roughly ${d.requiredCtl}.`);
+  else if (v === 'on-track') parts.push(there ?? `On track: fitness should reach about ${projected}${when}, and the goal wants roughly ${d.requiredCtl}.`);
   else {
     const gap = d.requiredCtl - projected;
     const { perHour, perWeek } = fixedNumbers().fitness;
     const capped = weeks.some((w) => w.targetTss >= capTss * 0.98);
-    parts.push(`${v === 'close' ? 'Close' : 'Short'}: fitness should reach about ${projected} against a goal that wants roughly ${d.requiredCtl}.`);
-    parts.push(capped ? `Your available hours are the ceiling; about ${Math.ceil(gap / perHour)} more hour${gap > perHour ? 's' : ''} a week would close the gap, or ${Math.ceil(gap / perWeek)} more week${gap > perWeek ? 's' : ''} (${n} planned now).` : `Following the plan as written is the first fix; if that holds, ${Math.ceil(gap / perWeek)} more week${gap > perWeek ? 's' : ''} would close the rest.`);
+    parts.push(there ?? `${v === 'close' ? 'Close' : 'Short'}: fitness should reach about ${projected} against a goal that wants roughly ${d.requiredCtl}.`);
+    // Fitness that eases down from above is held by more training each week, not by more weeks.
+    parts.push(there ? `${capped ? 'Your available hours are the ceiling. ' : ''}About ${Math.ceil(gap / perHour)} more hour${gap > perHour ? 's' : ''} a week would keep it at what the goal wants.` : capped ? `Your available hours are the ceiling; about ${Math.ceil(gap / perHour)} more hour${gap > perHour ? 's' : ''} a week would close the gap, or ${Math.ceil(gap / perWeek)} more week${gap > perWeek ? 's' : ''} (${n} planned now).` : `Following the plan as written is the first fix; if that holds, ${Math.ceil(gap / perWeek)} more week${gap > perWeek ? 's' : ''} would close the rest.`);
   }
   if (d.requiredLongest) parts.push(longest >= d.requiredLongest * 0.95
     ? `The longest planned ride reaches ${hm(longest)}, which covers the ${hm(d.requiredLongest)} the goal wants.`
-    : `The longest planned ride is ${hm(longest)}; the goal wants about ${hm(d.requiredLongest)} before the taper, so a longer slot on the big day would help.`);
+    : `The longest planned ride is ${hm(longest)}; the goal wants about ${hm(d.requiredLongest)}${tapers ? ' before the taper' : ''}, so a longer slot on the big day would help.`);
   if (goal.kind === 'event') parts.push(form >= fixedNumbers().form.fresh && form <= fixedNumbers().form.top ? `Form on the day projects at ${form > 0 ? '+' : ''}${form}, inside the fresh window.` : `Form on the day projects at ${form > 0 ? '+' : ''}${form}; the taper will be adjusted as the date nears.`);
   return parts.join(' ');
 }

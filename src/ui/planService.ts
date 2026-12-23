@@ -719,10 +719,15 @@ export async function movePlanned(p: PlannedWorkout, date: string): Promise<void
   notify();
 }
 
-/** Did a plan put this on the calendar? Older plan entries carry no id but point at generated sessions. */
-export function isPlanSession(p: { planId?: string; workoutId: string }, data: AppData): boolean {
+/**
+ * Did a plan put this on the calendar? Entries from before plans had ids (18 Oct 2026) carry none, but every one has the
+ * plan's name for its week as its note ("Base 1") and points at a generated session. The workout alone is not enough
+ * (23 Dec 2026): a strength, mobility, walk or run session the rider adds from the Library is also kept as a generated
+ * copy, and placing a first plan took it off the calendar. Nothing added by hand has a note.
+ */
+export function isPlanSession(p: Pick<PlannedWorkout, 'planId' | 'workoutId' | 'note'>, data: AppData): boolean {
   if (p.planId) return true;
-  return findWorkout(data.mine, p.workoutId)?.source === 'generated';
+  return !!p.note && findWorkout(data.mine, p.workoutId)?.source === 'generated';
 }
 
 /** Re-run the planner from today and explain the differences. */

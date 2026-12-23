@@ -6,7 +6,7 @@ import { DOSE_WORDS, EQUIPMENT_WORDS, FOCUS_WORDS, hasNeeds, redose } from '../l
 import { strengthTss } from '../library/sessions';
 import { QUALITY_LABEL } from '../library/strength';
 import { PictureStrip, picturedCount } from './ExercisePictures';
-import { applyFilters, lastDoneWords, NothingMatches, sortIn, type Filters, type Mine } from './LibraryFilters';
+import { applyFilters, lastDoneWords, NothingMatches, sortIn, YoursTag, type Filters, type Mine } from './LibraryFilters';
 import { libraryKey } from './favorites';
 import { Star } from './Star';
 
@@ -41,13 +41,22 @@ export function useStrengthPrefs(): [Prefs, (p: Partial<Prefs>) => void] {
   return [p, (next) => setP((prev) => { const v = { ...prev, ...next }; void setSetting(PREFS_KEY, v).catch(() => {}); return v; })];
 }
 
-export function StrengthLibrary({ f, mine: mineSets, onAdd, sortLine }: { f: Filters; mine: Mine; onAdd: (w: Workout) => void; sortLine?: (count: number) => preact.ComponentChildren }) {
+/**
+ * What the tab lists before its filters: the rider's own strength sessions first, as their own rides are (23 Dec 2026),
+ * then the Library's at the level chosen. The rider's own keep the sets, reps and equipment they gave them.
+ */
+export function strengthPool(own: Workout[], equipment: Equipment[], level: StrengthDose): Workout[] {
+  return [...own.filter((w) => w.kind === 'strength' && w.source === 'mine'),
+    ...readyMade(equipment).filter((w) => w.kind === 'strength' && w.source === 'library').map((w) => (w.strength ? redose(w, level, strengthTss) : w))];
+}
+
+export function StrengthLibrary({ own, f, mine: mineSets, onAdd, sortLine }: { /** The rider's own workouts, of every kind. */ own: Workout[]; f: Filters; mine: Mine; onAdd: (w: Workout) => void; sortLine?: (count: number) => preact.ComponentChildren }) {
   const [prefs, setPrefs] = useStrengthPrefs();
   const mine = getCurrentEquipment();
-  const pool = readyMade(prefs.show === 'all' ? ALL_EQUIPMENT : mine).filter((w) => w.kind === 'strength' && w.source === 'library');
-  const list = applyFilters(pool.map((w) => (w.strength ? redose(w, prefs.level, strengthTss) : w)), f, 'strength', mineSets);
-  const byQuality = (q: StrengthQuality) => list.filter((w) => w.strength?.quality === q);
-  const purpose = list.filter((w) => !w.strength);
+  const list = applyFilters(strengthPool(own, prefs.show === 'all' ? ALL_EQUIPMENT : mine, prefs.level), f, 'strength', mineSets);
+  const yours = list.filter((w) => w.source === 'mine');
+  const byQuality = (q: StrengthQuality) => list.filter((w) => w.source !== 'mine' && w.strength?.quality === q);
+  const purpose = list.filter((w) => w.source !== 'mine' && !w.strength);
   return (
     <div>
       <div class="str-switches">
@@ -70,6 +79,13 @@ export function StrengthLibrary({ f, mine: mineSets, onAdd, sortLine }: { f: Fil
       {list.length === 0 && <NothingMatches f={f} />}
       {/* Under any sort but Suggested, one flat list in that order (10 Nov 2026). */}
       {sortIn(f, 'strength') !== 'suggested' && list.length > 0 && <div class="grid">{list.map((w) => <StrengthCard key={w.id} w={w} have={mine} onAdd={() => onAdd(w)} f={f} done={mineSets} />)}</div>}
+      {sortIn(f, 'strength') === 'suggested' && yours.length > 0 && (
+        <section class="str-group">
+          <h2>My workouts</h2>
+          <p class="muted small str-lead">Sessions you made. They keep the sets, reps and weights you gave them, whatever level is chosen above.</p>
+          <div class="grid">{yours.map((w) => <StrengthCard key={w.id} w={w} have={mine} onAdd={() => onAdd(w)} />)}</div>
+        </section>
+      )}
       {sortIn(f, 'strength') === 'suggested' && QUALITIES.map((q) => byQuality(q).length > 0 && (
         <section key={q} class="str-group">
           <h2>{QUALITY_LABEL[q]}</h2>
@@ -94,7 +110,7 @@ function StrengthCard({ w, have, onAdd, f, done }: { w: Workout; have: Equipment
   return (
     <div class="wcard" style="display:flex;flex-direction:column;gap:8px">
       <div class="row between wrap" style="gap:6px">
-        <span class="faint small">Strength{w.strength ? ` · ${FOCUS_WORDS[w.strength.focus]}` : ''}</span>
+        <span class="faint small">Strength{w.strength ? ` · ${FOCUS_WORDS[w.strength.focus]}` : ''}{w.source === 'mine' && <> <YoursTag /></>}</span>
         <span class="row" style="gap:8px">{missing.length > 0 && !hasNeeds(w.strength!.needs, have) && <span class="tag" style="--c:var(--z5)">Needs {missing.map((q) => EQUIPMENT_WORDS[q] ?? q).join(', ').toLowerCase().replace(/^./, (c) => c.toUpperCase())}</span>}<Star w={w} /></span>
       </div>
       <a href={`#/workout/${w.id}?from=library`} style="color:inherit;text-decoration:none"><h3 style="margin:0">{w.name}</h3></a>

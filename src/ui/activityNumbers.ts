@@ -5,8 +5,8 @@ import { fahrenheit, miles } from '../engine/units';
 import { distance, elevation } from './derived';
 import { GLOSSARY, leadTerm } from './glossary';
 
-/** Said of a ride whose Effective Power had no recording to be worked out from. */
-const FROM_SUMMARY = "It is worked out from this ride's summary figures, because there is no second-by-second recording of it";
+/** Said of a ride whose Effective Power was worked out from its totals. Not that there is no recording: one may be on the same page (23 Dec 2026). */
+const FROM_SUMMARY = "For this ride it is worked out from the summary figures, its average power and weighted power, and not second by second";
 
 /** One number on an activity's page: its label, its value, and the sentence that explains it. */
 export type NumberRow = [string, string | number | undefined, string?];

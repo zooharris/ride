@@ -14,7 +14,7 @@ import { PageHead } from '../PageHead';
 import { toast } from '../Toast';
 import { fullNameTip } from '../glossary';
 import { PictureStrip, picturedCount } from '../ExercisePictures';
-import { applyFilters, FilterBar, lastDoneWords, NothingMatches, SortLine, sortIn, useFilters, type Filters, type Mine } from '../LibraryFilters';
+import { applyFilters, FilterBar, lastDoneWords, NothingMatches, SortLine, sortIn, useFilters, YoursTag, type Filters, type Mine } from '../LibraryFilters';
 import { libraryKey } from '../favorites';
 import { useNarrow } from '../Glance';
 import { useMine } from '../favorites';
@@ -53,7 +53,7 @@ export function Library({ data }: { data: AppData }) {
           {TABS.map(([t, l]) => <button key={t} class={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{KIND_ICON[t]({ size: 15 })}<span>{l}</span></button>)}
         </div>
       </div>
-      <FilterBar kind={tab} f={f} set={setF} mineCount={tab === 'strength' ? 0 : mineCount} />
+      <FilterBar kind={tab} f={f} set={setF} mineCount={mineCount} />
       {tab !== 'strength' && <SortLine kind={tab} f={f} set={setF} count={list.length} noun={tab === 'ride' ? ['ride', 'rides'] : ['session', 'sessions']} />}
       {/* One library (28 Nov 2026): the rider's own workouts sit among the rest, each tagged "Yours", and the My workouts filter shows only them. */}
       {rows ? <RideRows list={list} empty={<NothingMatches f={f} />} f={f} have={mineSets} profile={data.profile ?? undefined} /> : <>
@@ -63,7 +63,7 @@ export function Library({ data }: { data: AppData }) {
           <div class="grid">{ready.map((w) => <Card key={w.id} w={w} basis={data.profile?.basis ?? 'power'} profile={data.profile ?? undefined} onPick={() => setAdding(w)} f={f} have={mineSets} />)}</div>
         </>
       ) : tab === 'strength' ? (
-        <StrengthLibrary f={f} mine={mineSets} onAdd={setAdding} sortLine={(n: number) => <SortLine kind="strength" f={f} set={setF} count={n} noun={['session', 'sessions']} />} />
+        <StrengthLibrary own={data.mine} f={f} mine={mineSets} onAdd={setAdding} sortLine={(n: number) => <SortLine kind="strength" f={f} set={setF} count={n} noun={['session', 'sessions']} />} />
       ) : (
         <>
           <p class="muted small" style="margin:0 0 14px;max-width:62ch">
@@ -81,9 +81,6 @@ export function Library({ data }: { data: AppData }) {
     </div>
   );
 }
-
-/** A workout the rider made, marked among the library's own (28 Nov 2026). */
-const YoursTag = () => <span class="yours-tag" title="A workout you made">Yours</span>;
 
 /**
  * A ride in the library: family and basis, the workout's shape, its place name

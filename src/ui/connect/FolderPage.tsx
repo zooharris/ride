@@ -14,7 +14,7 @@ import { StepWays } from '../StepWays';
 import { notify } from '../store';
 import { toast } from '../Toast';
 import { folderLine } from '../stepWords';
-import { Card, Crumbs, HUB, Pill, Ticks } from './parts';
+import { Card, Crumbs, HUB, Pill, ROUTES_WORDS, Ticks } from './parts';
 
 /** The saved copy's size as Intervals.icu stores it, in words: a measure only, since no limit is published to compare it with. */
 export const noteSizeWords = (chars: number): string => (chars < 1024 ? 'under 1 KB in size' : chars < 1024 * 1024 ? `${Math.round(chars / 1024)} KB in size` : `${(chars / 1048576).toFixed(1)} MB in size`);
@@ -68,7 +68,7 @@ export function FolderPage() {
         <Card title="What it keeps in step"><Ticks items={['Your plan, calendar, workouts, day notes and settings', 'Your rides, as their original files', 'Your sleep and recovery readings, with where each came from']} /></Card>
         <Card title="How it works"><Ticks items={['iCloud Drive and Dropbox work on Mac, iPhone and iPad; OneDrive and Google Drive on a Mac only.', `Each device writes only its own file; ${APP_SHORT_NAME} never holds a key or a password there.`, 'Nothing passes through Antogo, the company.']} /></Card>
       </div>
-      {cockpit && <Card title={BIKE_COMPUTER_NAME}><p><b>Connected through this folder.</b> Workouts and routes you send go straight to it, and the rides you record on it come back. Last seen {new Date(cockpit.at).toLocaleString()}. To disconnect it, choose another folder in {BIKE_COMPUTER_NAME}'s own settings, or none.</p></Card>}
+      {cockpit && <Card title={BIKE_COMPUTER_NAME}><p><b>Connected through this folder.</b> Today's planned ride and any workout you send go straight to it, and the rides you record on it come back. {ROUTES_WORDS} Last seen {new Date(cockpit.at).toLocaleString()}. To disconnect it, choose another folder in {BIKE_COMPUTER_NAME}'s own settings, or none.</p></Card>}
       <section class="cx-card">
         <h2>On {thisDevice()}</h2>
         <StepWays connected={connected} credentials={async () => { const c = await getSetting<IntervalsCredentials | null>('intervals', null); return c?.apiKey ? c : null; }} onChanged={look}>

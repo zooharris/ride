@@ -13,7 +13,7 @@ const of = (id: string) => read.find((x) => x.l.id === id)!.text;
 describe('the lessons', () => {
   it('stand in their own topic, straight after Your training, in order', () => {
     expect(TOPICS.map((t) => t.id).slice(1, 3)).toEqual(['training', 'numbers']);
-    expect(LESSONS.map((l) => l.lesson)).toEqual([1, 2, 3, 4, 5, 8]);
+    expect(LESSONS.map((l) => l.lesson)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
   });
   it('each has a length for teaching, diagrams with captions, and closes with what to do', () => {
     for (const x of read) {

@@ -42,6 +42,7 @@ import { BreathHistoryPanel } from '../BreathHistoryPanel';
 import { StcHistoryPanel, useZonesFrom, ZonesCompared } from '../StcThresholds';
 import { getThresholdCtx } from '../../engine/thresholdCtx';
 import { entryOn } from '../../engine/thresholdHistory';
+import { inStepNow, otherDevicesWords, type InStep } from '../historyWords';
 import { historyCoverage, loadHistory } from '../../sync/syncService';
 import { keepCounts, keepState, watchKeeping, type KeepState } from '../../sync/keeper';
 import { watchChangeOver, type ChangeOverState } from '../../sync/ownService';
@@ -434,7 +435,10 @@ function HistoryLoader() {
   const [prog, setProg] = useState<{ done: number; total: number } | null>(null);
   const [custom, setCustom] = useState('');
   const [src, setSrc] = useState<{ garmin: number; files: number; service: number } | null>(null);
-  const refresh = () => { void historyCoverage().then(setCov); void activitySources().then(setSrc); };
+  // Whether what is brought in here reaches the rider's other devices depends on how this one is kept in step (23 Dec 2026).
+  const [step, setStep] = useState<InStep | null>(null);
+  const others = step ? otherDevicesWords(step) : { lead: '', rest: '' };
+  const refresh = () => { void historyCoverage().then(setCov); void activitySources().then(setSrc); void inStepNow().then(setStep); };
   // Counted again every few seconds while this is open (30 Nov 2026): an import from Garmin or from files, or the
   // keeping in the background, adds activities while the rider watches, and the line used to stay as it was on opening.
   useEffect(() => { refresh(); const id = setInterval(refresh, 4000); return () => clearInterval(id); }, []);
@@ -457,7 +461,7 @@ function HistoryLoader() {
     : cov?.from ? `${cov.activities} activities, back to ${fmtDate(cov.from, { month: 'short', year: 'numeric' })}` : 'Nothing synced yet';
   return (
     <Fold title="History" summary={summary}>
-      <p class="muted small" style="margin:4px 0 12px;max-width:70ch">The first sync brings the last 120 days; every sync after that brings the last two weeks. Load older history for the long ranges in the Lab, a fuller power curve, and a fitness number built on your whole record. It only adds what this device does not have, so it is safe to run again, for example after importing older history into Intervals.icu. <b>Your other devices follow</b>: load history from Intervals.icu on one and the rest load back to the same date on their own the next time they open, so fitness, readiness and the plan's suggestions are the same everywhere. Activities brought straight from Garmin, or from files, are on the device that brought them only: bring them on each device.</p>
+      <p class="muted small" style="margin:4px 0 12px;max-width:70ch">The first sync brings the last 120 days; every sync after that brings the last two weeks. Load older history for the long ranges in the Lab, a fuller power curve, and a fitness number built on your whole record. It only adds what this device does not have, so it is safe to run again, for example after importing older history into Intervals.icu. {others.lead && <b>{others.lead}</b>}{others.rest}</p>
       <div class="panel">
         <p class="small" style="margin-bottom:10px">{cov?.from ? <>This device has <b>{cov.activities}</b> activities, back to <b>{fmtDate(cov.from, { month: 'long', day: 'numeric', year: 'numeric' })}</b>{cov.wellnessFrom ? <>, and wellness (sleep, HRV, resting heart rate) back to <b>{fmtDate(cov.wellnessFrom, { month: 'long', day: 'numeric', year: 'numeric' })}</b>{cov.strayWellness ? <> (with {cov.strayWellness} scattered earlier {cov.strayWellness === 1 ? 'day' : 'days'}, which “All” leaves out)</> : null}</> : ''}.{cov.removed?.days.length ? <> {cov.removed.days.length} scattered {cov.removed.days.length === 1 ? 'morning' : 'mornings'} from long before your record begins ({strayWords(cov.removed.days)}) {cov.removed.days.length === 1 ? 'was' : 'were'} removed from this device on {fmtDate(cov.removed.at.slice(0, 10), { month: 'long', day: 'numeric', year: 'numeric' })}.</> : null}</> : 'Nothing synced yet. Press Sync on Today first.'}{cov?.from && src && (src.garmin > 0 || src.files > 0) ? <> Of the activities, <b>{src.service}</b> came from Intervals.icu{src.garmin ? <>, <b>{src.garmin}</b> straight from Garmin</> : null}{src.files ? <>, <b>{src.files}</b> from files you added</> : null}.</> : null}</p>
         <div class="row wrap" style="gap:8px">

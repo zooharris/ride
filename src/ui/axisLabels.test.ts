@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addDays } from '../engine/load';
 import { weekStart } from './derived';
-import { fitAxisLabels, weekGridMonths, type PlacedLabel } from './axisLabels';
+import { fitAxisLabels, planWeekLabels, weekGridMonths, type PlacedLabel } from './axisLabels';
 
 /** Where a placed label really sits, for a true width per letter (never more than the estimate). */
 const span = (l: PlacedLabel, perChar: number) => {
@@ -80,5 +80,20 @@ describe('the months over a grid of weeks (Progress › Consistency), on awkward
     const start = addDays(weekStart('2026-12-09'), -(cols - 1) * 7);
     const labels = weekGridMonths(start, cols, { x0: 30, colW: 14, max: W, charW: 6 }, month, addDays);
     expect(labels[labels.length - 1]).toMatchObject({ text: 'Dec', anchor: 'end', x: W });
+  });
+});
+
+describe('the dates under a plan\'s weekly load', () => {
+  const texts = (n: number) => Array.from({ length: n }, (_, i) => new Date(Date.parse('2026-12-21T12:00:00') + i * 7 * 864e5).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
+  it('never overlap at a phone\'s width, for any length of plan, and the last week is always dated', () => {
+    for (const W of [300, 326, 358, 480, 900]) for (let n = 2; n <= 30; n++) {
+      const out = planWeekLabels(texts(n), { x0: 36, colW: (W - 38) / n, max: W });
+      expect(inside(out, 0, W, 5.5), `${n} weeks at ${W}`).toEqual([]);
+      expect(out[out.length - 1].i).toBe(n - 1);
+    }
+  });
+  it('eleven weeks on a phone: Feb 22 gives way to Mar 1; this week is left to "today"', () => {
+    const out = planWeekLabels(texts(11), { x0: 36, colW: 290 / 11, max: 328 }, 0);
+    expect(out.map((l) => l.text)).toEqual(['Jan 4', 'Jan 18', 'Feb 1', 'Feb 15', 'Mar 1']);
   });
 });

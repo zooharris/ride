@@ -34,6 +34,13 @@ export function fitAxisLabels(ticks: ReadonlyArray<AxisTick>, room: AxisRoom): P
   return out.map(({ x, text, anchor, i }) => ({ x, text, anchor, i }));
 }
 
+/** Which weeks under a plan's weekly load bars are dated: the first, the last, and about six evenly between; never this week, which says "today". */
+export function planWeekLabels(texts: string[], at: { x0: number; colW: number; max: number }, todayIdx = -1): PlacedLabel[] {
+  const n = texts.length, every = Math.ceil(n / 6);
+  // Where the last week falls right after an evenly spaced one, the last is the one kept (23 Dec 2026: the two overlapped on a phone).
+  return fitAxisLabels(texts.map((text, i) => ({ x: at.x0 + i * at.colW + at.colW / 2, text: (i === 0 || i === n - 1 || i % every === 0) && i !== todayIdx ? text : '' })), { min: 0, max: at.max, charW: 5.5, keep: 'later' });
+}
+
 /**
  * The month names over a grid of weeks (a column a week, the oldest on the left): a month is named over the first
  * column that starts in it (or, for the first column, whatever month it starts in). When a month begins within three

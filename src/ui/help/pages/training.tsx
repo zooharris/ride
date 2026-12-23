@@ -1056,7 +1056,7 @@ export const TRAINING_PAGES: Article[] = [
         <Sec>The heart-rate range of a walk</Sec>
         <p>You can choose <b>Easy</b>, which is set to begin with, <b>Recovery</b>, <b>Zone 2</b> or <b>Brisk</b>, or set the low and high ends yourself. With <b>No minimum</b> as the low end, you can go as gently as you like. Devices need two ends to a target, so they receive a low end that is below any walking effort.</p>
         <Sec>Your saved workouts</Sec>
-        <p>Your workouts are in the Library among the rest, each marked <b>Yours</b>, and you can edit or delete them. A strength session you made is listed when you add or replace a session on the Calendar. Deleting one also takes it off your calendar, and off Intervals.icu and your devices if you had sent it.</p>
+        <p>Your workouts are in the Library among the rest, each marked <b>Yours</b>, and you can edit or delete them. You can also choose them when you add or replace a session on the Calendar. Deleting one also takes it off your calendar, and off Intervals.icu and your devices if you had sent it.</p>
       </>
     ),
   }),

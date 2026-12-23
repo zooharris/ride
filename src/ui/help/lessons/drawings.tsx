@@ -34,7 +34,7 @@ export function FourMeasures() {
         let y = HEAD;
         return (
           <>
-            <Tag x={0} y={14} lines={['What Antogo knows']} size={fs} /><Tag x={x2} y={14} lines={['What you see in the app']} size={fs} />
+            <Tag x={2} y={14} lines={['What Antogo knows']} size={fs} /><Tag x={x2} y={14} lines={['What you see in the app']} size={fs} />
             {rows(W).map((r, i) => {
               const group = i === 0 ? 'Measured in two test rides' : i === 3 ? 'Worked out from every ride with power' : '';
               if (group) y += GROUP;

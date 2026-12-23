@@ -2306,6 +2306,61 @@ body { padding-left: var(--safe-l); padding-right: var(--safe-r); }
 .h-fact { display: flex; flex-direction: column; gap: 3px; padding: 14px 16px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--bg-2); font-size: 14px; line-height: 1.5; color: var(--ink-2); }
 .h-fact b { color: var(--ink); font-size: 15px; }
 
+.h-table { width: 100%; max-width: 720px; border-collapse: collapse; margin: 14px 0 18px; font-size: 14.5px; line-height: 1.5; }
+.h-table th, .h-table td { text-align: left; vertical-align: top; padding: 10px 16px 10px 0; border-bottom: 1px solid var(--line); }
+.h-table thead th { font-size: 12px; font-weight: 500; color: var(--ink-3); padding-top: 0; }
+.h-table tbody th { font-weight: 600; color: var(--ink); width: 32%; }
+.h-table td { color: var(--ink-2); }
+.h-table tr > :last-child { padding-right: 0; }
+
+/* Help's index: a column beside the page where there is room, a menu at its top on an iPhone (help/HelpIndex.tsx). */
+.h-with-index { display: grid; grid-template-columns: minmax(0, 1fr); }
+.hx-side { display: none; }
+.hx-side ul, .hx-menu ul { list-style: none; margin: 0; padding: 0; }
+.hx-topic { display: block; padding: 0 10px 8px; font-size: 15px; font-weight: 700; color: var(--ink); text-decoration: none; }
+.hx-pages a { display: block; padding: 6px 10px; border-radius: var(--radius-s); font-size: 13.5px; line-height: 1.35; color: var(--ink-2); text-decoration: none; }
+.hx-pages a:hover { color: var(--ink); background: var(--bg-3); }
+.hx-pages a.on { color: var(--ink); font-weight: 600; background: var(--bg-3); }
+.hx-pages > li.open > a { color: var(--ink); font-weight: 600; }
+.hx-group { margin: 8px 0 0 10px; padding-left: 6px; border-left: 1px solid var(--line); }
+.hx-group:last-child { margin-bottom: 10px; }
+.hx-group-h { display: block; padding: 2px 10px; font-size: 11.5px; color: var(--ink-3); }
+.hx-secs { margin: 2px 0 8px 10px !important; padding-left: 6px !important; border-left: 1px solid var(--line); }
+.hx-pages .hx-secs a { font-size: 13px; padding: 4px 10px; }
+.hx-pages .hx-secs a.on { background: none; color: var(--accent); }
+.hx-menu { margin: 0 0 16px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--bg-2); }
+.hx-menu summary { cursor: pointer; display: flex; align-items: baseline; gap: 8px; padding: 12px 14px; font-size: 14px; list-style: none; }
+.hx-menu summary::-webkit-details-marker { display: none; }
+.hx-menu summary::after { content: ''; margin-left: auto; align-self: center; width: 8px; height: 8px; border-right: 2px solid var(--ink-3); border-bottom: 2px solid var(--ink-3); transform: translateY(-2px) rotate(45deg); }
+.hx-menu[open] summary::after { transform: translateY(2px) rotate(225deg); }
+.hx-menu summary span { color: var(--ink-3); }
+.hx-menu nav { padding: 6px 6px 10px; border-top: 1px solid var(--line); }
+.hx-menu .hx-pages a { padding-top: 10px; padding-bottom: 10px; font-size: 15px; }
+@media (min-width: 780px) and (min-height: 500px) {
+  .h-with-index { grid-template-columns: 190px minmax(0, 1fr); gap: 28px; align-items: start; }
+  .hx-side { display: block; position: sticky; top: calc(20px + var(--safe-t)); max-height: calc(100dvh - 40px - var(--safe-t)); overflow-y: auto; }
+  .hx-menu { display: none; }
+}
+@media (min-width: 1100px) and (min-height: 500px) { .h-with-index { grid-template-columns: 236px minmax(0, 1fr); gap: 40px; } }
+.h-article .h-sec { scroll-margin-top: calc(24px + var(--safe-t)); }
+.h-pages { margin-top: 30px; }
+.h-pages > h2 { font-size: 19px; margin: 0 0 12px; }
+.h-pages-groups { columns: 260px 2; column-gap: 14px; }
+.h-pages-group { padding: 14px 16px 6px; break-inside: avoid; margin-bottom: 14px; }
+.h-pages-group h3 { margin: 0 0 4px; font-size: 13px; font-weight: 600; color: var(--ink-3); }
+.h-pages-group a { display: flex; flex-direction: column; gap: 1px; padding: 9px 0; border-top: 1px solid var(--line); text-decoration: none; font-size: 13px; line-height: 1.45; color: var(--ink-2); }
+.h-pages-group h3 + a { border-top: 0; }
+.h-pages-group a b { font-size: 15px; font-weight: 600; color: var(--ink); }
+.h-pages-group a:hover b { color: var(--accent); }
+@media (max-width: 620px) {
+  .h-table, .h-table tbody, .h-table tr, .h-table tbody th, .h-table td { display: block; width: auto; }
+  .h-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .h-table tr { padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .h-table tbody th, .h-table td { padding: 0; border: 0; }
+  .h-table td { margin-top: 3px; }
+  .h-table td:nth-of-type(2)::before { content: attr(data-h) ': '; color: var(--ink-3); }
+}
+
 /* A lesson: sections, and the diagrams (help/lessons). */
 .h-sec { margin: 26px 0 6px; font-size: 19px; line-height: 1.3; }
 .h-lesson .h-article p { margin: 0 0 14px; }

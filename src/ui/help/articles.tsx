@@ -6,6 +6,7 @@ import { Flow } from './Flow';
 import { CheckSetup, GetHelp } from './guides';
 import { Facts, Note, Step, Steps } from './parts';
 import { LESSONS } from './lessons/lessons';
+import { RIDING_PAGES } from './pages/riding';
 import { Shot, type ShotName } from './Shot';
 import { NewsList, WHATS_NEW } from './whatsNew';
 import { INTERVALS_IS, INTERVALS_STANDING } from '../intervalsWords';
@@ -35,6 +36,9 @@ export interface Article {
   /** The long account folded away at its foot, by its id in reference.tsx. */
   detail?: string;
   related?: string[];
+  /** The page this one belongs to, and the heading it stands under there and in the side index (HelpIndex.tsx). */
+  parent?: string;
+  group?: string;
   /** A lesson (lessons/lessons.tsx), by its number: a longer page that teaches, free of the limit on a page's words. */
   lesson?: number;
   /** The glossary's entries that go with a lesson, by the words that find each one. */
@@ -314,7 +318,7 @@ export const ARTICLES: Article[] = [
     ),
   },
   {
-    id: 'riding', topic: 'riding', title: 'Ride indoors', summary: 'The session on your trainer, step by step.', thumb: 'riding', detail: 'player',
+    id: 'riding', topic: 'riding', title: 'Ride indoors', summary: 'The session on your trainer, step by step.', thumb: 'riding',
     related: ['trainer', 'activities', 'fix-bluetooth'],
     body: () => (
       <>
@@ -337,6 +341,7 @@ export const ARTICLES: Article[] = [
       </>
     ),
   },
+  ...RIDING_PAGES,
   {
     id: 'sending', topic: 'riding', title: 'Send a session to your device', summary: 'Bike computers and watches, through a platform you have connected.', thumb: 'send', detail: 'sending',
     related: ['connect-intervals', 'outdoors', 'fix-intervals'],

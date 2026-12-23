@@ -39,3 +39,18 @@ export function Note({ kind = 'know', title, children }: { kind?: keyof typeof N
 export function Facts({ items }: { items: Array<{ title: string; text: ComponentChildren }> }) {
   return <div class="h-facts">{items.map((f) => <div class="h-fact" key={f.title}><b>{f.title}</b><span>{f.text}</span></div>)}</div>;
 }
+
+/** A heading inside a page. A page with two or more has them in the side index (HelpIndex.tsx). */
+export function Sec({ children }: { children: ComponentChildren }) {
+  return <h2 class="h-sec">{children}</h2>;
+}
+
+/** Reference material as a table. On a narrow screen each row becomes a block, every cell under its column's name. */
+export function Table({ head, rows }: { head: string[]; rows: ComponentChildren[][] }) {
+  return (
+    <table class="h-table">
+      <thead><tr>{head.map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
+      <tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, k) => (k ? <td key={k} data-h={head[k]}>{c}</td> : <th key={k} scope="row">{c}</th>))}</tr>)}</tbody>
+    </table>
+  );
+}

@@ -15,7 +15,7 @@ import { latestNews, unseen, WHATS_NEW } from './whatsNew';
 const ROOT = join(__dirname, '..', '..', '..');
 const read = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? read(join(dir, e.name)) : /\.tsx?$/.test(e.name) && !/\.test\./.test(e.name) ? [join(dir, e.name)] : []));
 const sources = read(join(ROOT, 'src')).map((f) => readFileSync(f, 'utf8'));
-const articles = readFileSync(join(ROOT, 'src/ui/help/articles.tsx'), 'utf8');
+const articles = [join(ROOT, 'src/ui/help/articles.tsx'), ...read(join(ROOT, 'src/ui/help/pages'))].map((f) => readFileSync(f, 'utf8')).join('\n');
 
 describe('Help', () => {
   it('has every picture it shows, for a computer, an iPhone and an iPad', () => {
@@ -44,6 +44,8 @@ describe('Help', () => {
     const topics = new Set([...TOPICS.map((t) => t.id), 'tools']);
     expect(ARTICLES.filter((a) => !topics.has(a.topic)).map((a) => a.id)).toEqual([]);
     expect(ARTICLES.flatMap((a) => (a.related ?? []).filter((r) => !articleFor(r)).map((r) => `${a.id} -> ${r}`))).toEqual([]);
+    // A page that belongs to another is in the same topic, follows it, and stands under a heading in the index.
+    expect(ARTICLES.filter((a) => a.parent && !(articleFor(a.parent)?.topic === a.topic && !articleFor(a.parent)?.parent && a.group && ARTICLES.indexOf(a) > ARTICLES.indexOf(articleFor(a.parent)!))).map((a) => a.id)).toEqual([]);
     expect(TOPICS.filter((t) => !ARTICLES.some((a) => a.topic === t.id)).map((t) => t.id)).toEqual([]);
     expect(Object.values(OLD_NAMES).filter((id) => !ARTICLES.some((a) => a.id === id))).toEqual([]);
   });

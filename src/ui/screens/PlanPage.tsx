@@ -10,6 +10,9 @@ import { onScale } from '../../engine/metrics';
 import { changeKeys, diffPlan, type Change, type Replan } from '../../engine/adapt';
 import { weekSummary, type Availability, type AwayRange, type Plan as GeneratedPlan, type PlannedSession } from '../../engine/planner';
 import { contribution } from '../../engine/contribution';
+import { reasonFor } from '../../engine/rideReason';
+import { tooMuchWords } from '../../engine/planWords';
+import { eventDateProblem } from '../../engine/goals';
 import type { Goal } from '../../engine/goals';
 import type { PlannedWorkout, Profile, Workout } from '../../engine/types';
 import { addDays, today } from '../../engine/load';
@@ -139,6 +142,7 @@ export function PlanPage({ data, id, editing }: { data: AppData; id: string; edi
         <div class="panel">
           <FitnessChart series={series} projection={projection} events={plan.goal.kind === 'event' ? [{ date: plan.goalDate, label: 'event' }] : []} />
           <How>The solid lines are your fitness and fatigue to today, each day’s {midSentence(metricNames().load)} averaged over about six weeks and over one. The dashed lines carry them forward over what is on your calendar, with every session done as written. Form is fitness minus fatigue. Hover or touch the chart to read any day.</How>
+          {tooMuchWords(projection) && <p class="small" style="margin-top:6px">{tooMuchWords(projection)}</p>}
           <p class="faint small" style="margin-top:6px">
             {now != null && expected != null ? `Fitness today ${Math.round(now)}; the plan expected about ${Math.round(expected)} by now. ` : now != null ? `Fitness today ${Math.round(now)}. ` : ''}
             {projection.length ? `If you do every session on your calendar, it is expected to be about ${Math.round((atTaper ?? projection[projection.length - 1]).ctl)} ${atTaper ? 'when the taper starts' : 'at the end of the plan'}, ${fmtDate((atTaper ?? projection[projection.length - 1]).date, { month: 'short', day: 'numeric' })}.` : ''}

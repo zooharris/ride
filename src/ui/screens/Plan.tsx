@@ -18,7 +18,7 @@ import type { Availability, Plan as GeneratedPlan } from '../../engine/planner';
 import { eventDateProblem, usualKm, type Goal } from '../../engine/goals';
 import { hoursText } from '../../engine/goals';
 import { addDays, today } from '../../engine/load';
-import { weeksWords } from '../../engine/planWords';
+import { tooMuchWords, weeksWords } from '../../engine/planWords';
 import { clock } from '../../engine/workout';
 import { getSetting, setSetting } from '../../data/db';
 import { fmtDate } from '../derived';
@@ -359,6 +359,7 @@ function Projection({ now, series, required, taperStart, goalDate }: { now: numb
         readout={(i) => { const f = series[i]; return `${fmt(f.date)}, with that day’s sessions done · fitness ${Math.round(f.ctl)} · fatigue ${Math.round(f.atl)} · form ${f.tsb > 0 ? '+' : ''}${Math.round(f.tsb)}`; }}
       />
       <p class="faint small" style="margin-top:8px">Fitness is {Math.round(now)} today and is expected to be {Math.round(ti > 0 ? series[ti].ctl : last.ctl)}{ti > 0 ? ' when the taper starts' : ` by ${fmt(goalDate)}`}. Form is {last.tsb > 0 ? '+' : ''}{Math.round(last.tsb)} on {fmt(last.date)}. Tap or hover over the chart for any day.</p>
+      {tooMuchWords(series) && <p class="small" style="margin-top:8px">{tooMuchWords(series)}</p>}
     </div>
   );
 }

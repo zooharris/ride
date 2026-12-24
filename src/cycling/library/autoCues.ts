@@ -9,38 +9,38 @@ type Cue = NonNullable<WorkoutStep['cues']>[number];
  * hand-written cues always win. The words are general coaching, never a rider's number.
  */
 const LABELLED: Array<[RegExp, string]> = [
-  [/^warm/i, 'Ease in. Let the legs warm up before anything is asked of them.'],
+  [/^warm/i, 'Ease in. Ride very gently and let your legs warm up.'],
   [/^pickup/i, 'A short pickup. Lift the pace, then settle back.'],
-  [/^burst/i, 'Burst! Short and sharp.'],
-  [/^surge/i, 'Surge: a hard push, then hold on.'],
-  [/^hard start/i, 'A hard start to get the breathing up, then settle.'],
-  [/^sprint/i, 'Sprint! Everything, all the way through.'],
-  [/^blow out/i, 'Blow the legs out: hard to the end.'],
+  [/^burst/i, 'Burst! Short and hard.'],
+  [/^surge/i, 'A hard push. Keep it even until it ends.'],
+  [/^hard start/i, 'Start hard to bring your breathing up, then settle.'],
+  [/^sprint/i, 'Sprint! As hard as you can until it ends.'],
+  [/^(blow out|hard five minutes)/i, 'Five hard minutes, so the test does not come as a shock.'],
   [/^high cadence|^spin-up/i, 'Spin it up: a quick cadence at an easy effort. Smooth, no bouncing.'],
   [/^climb/i, 'A climb. Seated, steady pressure to the top.'],
-  [/^finish/i, 'The finish. Bring it home.'],
+  [/^finish/i, 'The finish. Hold it to the end.'],
   [/^test, lap/i, 'The test. As hard as you can hold evenly to the end. Press lap at ten minutes.'],
   [/^test/i, 'The test. As hard as you can hold evenly to the end.'],
   [/^step \d|^stage \d/i, 'A step up. Hold it steady until the next one.'],
   [/^zone 2 for the rest|^zone 2 home/i, 'Zone 2 for the rest of the ride. Steady and easy.'],
   [/^tempo finish/i, 'Tempo to finish. Steady pressure.'],
-  [/^tempo in the bunch/i, 'Tempo in the bunch. Stay near the front, smooth.'],
+  [/^tempo in the (bunch|group)/i, 'Tempo in the group. Stay near the front and ride smoothly.'],
 ];
 
 function byEffort(s: WorkoutStep, afterWork: boolean, first: boolean, last: boolean): string {
   // By the kind of effort, which goes by the middle of the range, so a wider range never changes what is said.
   const kind = kindOf(middleOf(s));
   if (kind === 'recovery') {
-    if (first) return 'Ease in. Let the legs warm up before anything is asked of them.';
-    if (last) return 'The work is done. Spin it out easy.';
-    return afterWork ? 'Recover. Easy spin; let the breathing settle.' : 'Easy. Keep the legs turning lightly.';
+    if (first) return 'Ease in. Ride very gently and let your legs warm up.';
+    if (last) return 'The main part is done. Pedal easily to the end.';
+    return afterWork ? 'Recover. Pedal easily and let your breathing settle.' : 'Easy. Keep the legs turning lightly.';
   }
-  if (kind === 'endurance') return first ? 'Ease in at zone 2.' : 'Zone 2. Steady and conversational.';
+  if (kind === 'endurance') return first ? 'Ease in at zone 2.' : 'Zone 2. Steady, and easy enough to talk.';
   if (kind === 'tempo') return 'Tempo: steady pressure, breathing deeper but controlled.';
-  if (kind === 'sweetspot') return 'Sweet spot: firm but sustainable. Smooth pedaling, relaxed shoulders.';
-  if (kind === 'threshold') return s.seconds < 120 ? 'A short hard effort. Lift the pace and hold it.' : 'Threshold: hard and steady. Settle in; do not spike it.';
-  if (kind === 'vo2max') return s.seconds < 60 ? 'Hard and short. Go.' : 'VO2max: breathing hard. Hold it even; do not start too fast.';
-  return s.seconds <= 20 ? 'Sprint! Everything, all the way through.' : 'Very hard. Commit to it, then hold on.';
+  if (kind === 'sweetspot') return 'Sweet spot: firm, but an effort you can keep up. Relax your shoulders.';
+  if (kind === 'threshold') return s.seconds < 120 ? 'A short hard effort. Lift the pace and hold it.' : 'Threshold: hard and steady. Settle in, and do not start too fast.';
+  if (kind === 'vo2max') return s.seconds < 60 ? 'A short, hard effort. Go.' : 'VO2max: breathing hard. Hold it even; do not start too fast.';
+  return s.seconds <= 20 ? 'Very hard and very short. Go.' : 'Very hard. Start strongly and keep it even.';
 }
 
 const isWork = (s: WorkoutStep) => !['recovery', 'endurance'].includes(kindOf(middleOf(s)));

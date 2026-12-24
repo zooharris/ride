@@ -134,6 +134,10 @@ export interface FrameInput {
 
 const round = (v: number | undefined, k = 1) => (v == null || !Number.isFinite(v) ? undefined : Math.round(v * k) / k);
 
+/** A step's name as the watch has room for it: a long one is said up to its comma ("Town-line sprint, all out"), rather than drawn too small to read or cut. */
+const LONGEST_NAME = 24;
+export const watchName = (name: string): string => (name.length > LONGEST_NAME && name.includes(',') ? name.split(',')[0] : name);
+
 export function watchFrame(i: FrameInput): WatchFrame {
   const l = i.live;
   const pw = round(l.p3 ?? l.power), hr = round(l.hr);
@@ -150,9 +154,9 @@ export function watchFrame(i: FrameInput): WatchFrame {
   };
   if (w) {
     f.wk = {
-      i: w.step.index, n: i.workoutSteps, dur: Math.round(w.step.seconds), name: w.name, step: w.step.cadence ? `${w.step.cadence} rpm · ${w.step.name.split(',')[0]}` : w.step.name, low: Math.round(w.band.low), high: Math.round(w.band.high), unit: i.workoutBasis === 'hr' ? 'bpm' : 'W',
+      i: w.step.index, n: i.workoutSteps, dur: Math.round(w.step.seconds), name: w.name, step: w.step.cadence ? `${w.step.cadence} rpm · ${w.step.name.split(',')[0]}` : watchName(w.step.name), low: Math.round(w.band.low), high: Math.round(w.band.high), unit: i.workoutBasis === 'hr' ? 'bpm' : 'W',
       left: Math.max(0, Math.round(w.left)), totalLeft: Math.max(0, Math.round(w.totalLeft)), standing: w.standing,
-      next: w.next ? `${onlyCadenceChanges(w.step, w.next.step) ? `${w.next.step.cadence} rpm` : w.next.step.name} · ${clockText(w.next.step.seconds)}` : undefined, held: w.held, done: w.done,
+      next: w.next ? `${onlyCadenceChanges(w.step, w.next.step) ? `${w.next.step.cadence} rpm` : watchName(w.next.step.name)} · ${clockText(w.next.step.seconds)}` : undefined, held: w.held, done: w.done,
     };
   }
   if (i.turn && i.turn.inM >= 0) f.tn = { id: Math.round(i.turn.cue.at), kind: i.turn.cue.kind, inM: Math.round(i.turn.inM), road: i.turn.road, words: i.turn.words, near: i.turn.inM <= WATCH.turnCloseM };

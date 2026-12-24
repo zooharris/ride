@@ -1262,7 +1262,7 @@ html[data-theme] .tile:not(.map) .tl .tcap .gicon { display: inline-block; verti
 .wk-stepcard { flex-shrink: 0; display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 16px; border-radius: 20px; background: var(--lk-tile); box-shadow: var(--lk-sh); }
 .wk-sc-words { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .wk-sc-of { font-size: 15px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #19C6E8; }
-.wk-sc-name { font-size: 22px; font-weight: 800; color: var(--lk-num); text-shadow: var(--lk-edge-cap); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wk-sc-name { font-size: 22px; font-weight: 800; color: var(--lk-num); text-shadow: var(--lk-edge-cap); white-space: normal; overflow-wrap: break-word; line-height: 1.1; }
 .wk-sc-left { font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 800; font-size: 56px; line-height: 1; color: var(--lk-num); text-shadow: var(--lk-edge-num); font-variant-numeric: tabular-nums; }
 .wk-sc-ring { flex-shrink: 0; }
 .wk-sc-ring .track { stroke: rgba(255,255,255,.18); } .wk-sc-ring .left { stroke: #19C6E8; transition: stroke-dasharray 1s linear; }
@@ -1430,7 +1430,7 @@ html[data-theme] .screen.ride.car .tile:not(.filled):not(.map):not(.empty-place)
 /* ═══ Stage 3 of the 5 Dec brief, and Fable's stage 2 corrections ══════════════════════════════════════════════════════ */
 /* The workout on the other pages: one line, 48 high, the edge in the step-so-far tone. */
 .wk-line { flex-shrink: 0; height: 48px; display: flex; align-items: center; gap: 10px; padding: 0 14px; border-radius: 16px; background: var(--lk-tile); box-shadow: var(--lk-sh), inset 4px 0 0 0 var(--wkl, transparent); color: var(--lk-num); }
-.wk-line .wkl-step { flex: 1; min-width: 0; font-size: 17px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wk-line .wkl-step { flex: 1; min-width: 0; font-size: 17px; font-weight: 800; white-space: normal; overflow-wrap: break-word; line-height: 1.1; }
 .wk-line .wkl-target { font-size: 16px; font-weight: 700; color: var(--lk-unit); white-space: nowrap; text-align: right; line-height: 1.15; } .wk-line .wkl-target small { display: block; font-size: 15px; }
 .wk-line .wkl-left { font-family: 'Barlow Semi Condensed', sans-serif; font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .wk-line.tone-inside { --wkl: #17C37B; } .wk-line.tone-close { --wkl: #9BE24A; } .wk-line.tone-drifting { --wkl: #FFCB3D; } .wk-line.tone-off { --wkl: #FF8A3D; } .wk-line.tone-wellOff { --wkl: #F0284F; }
@@ -1835,7 +1835,8 @@ button.wk-next { flex: none; display: flex; flex-direction: column; border: 0; w
 .wk-nrow.dim { opacity: .72; }
 .wk-ntag { width: 48px; flex: none; font-size: 15px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--lk-unit); }
 .wk-nrow > i { width: 12px; height: 12px; border-radius: 3px; flex: none; }
-.wk-nname { flex: 1; min-width: 0; font-size: 17px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A step's name is said whole: a long one ("Sweet spot, quicker legs") takes two lines of its row (24 Dec). */
+.wk-nname { flex: 1; min-width: 0; font-size: 16px; font-weight: 700; white-space: normal; overflow-wrap: break-word; line-height: 1.1; }
 .wk-nlen { font-size: 15px; font-weight: 600; color: var(--lk-unit); white-space: nowrap; }
 .wk-ntarget { font-family: 'Barlow Semi Condensed', sans-serif; font-size: 20px; font-weight: 800; white-space: nowrap; }
 button.wk-pic { border: 0; background: none; width: 100%; display: block; }

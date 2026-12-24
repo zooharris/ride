@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { WATCH, readyPick, urgent, watchFrame, workoutShape, type FrameInput } from './frame';
+import { WATCH, readyPick, urgent, watchFrame, watchName, workoutShape, type FrameInput } from './frame';
+import { LIBRARY } from '../cycling/library/workouts';
+import { roadSteps } from '../engine/road';
 import { POWER_ZONE_NAMES, HR_ZONE_NAMES, ZONE_COLOURS } from '../engine/zones';
 import { DI2_VOLUME_STEP } from '../sources/di2';
 import type { Live } from '../engine/recorder';
@@ -128,5 +130,14 @@ describe('the watch app, as written', () => {
   it('steps the volume from the watch as the Di2 buttons do', () => {
     const phoneSide = readFileSync(join(process.cwd(), 'ios/App/App/RideWatch.swift'), 'utf8');
     expect(Number(/static let volumeStep: Float = ([\d.]+)/.exec(phoneSide)?.[1])).toBe(DI2_VOLUME_STEP);
+  });
+});
+
+describe('a step’s name on the watch', () => {
+  it('fits every Library ride’s steps: a name too long for its line is said up to its comma', () => {
+    const names = new Set(LIBRARY.filter((w) => w.kind === 'ride').flatMap((w) => roadSteps(w, { ftp: 255, lthr: 166, maxHr: 185 } as never).map((s) => watchName(s.name))));
+    expect([...names].filter((n) => n.length > 24)).toEqual([]);
+    expect(watchName('Town-line sprint, all out')).toBe('Town-line sprint');
+    expect(watchName('Endurance, lower cadence')).toBe('Endurance, lower cadence');
   });
 });

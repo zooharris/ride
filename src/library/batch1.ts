@@ -127,7 +127,7 @@ export const BATCH1: Workout[] = [
   ride({ id: 'b1-vo2-2sets-5x3', name: 'Mount Rogers', subtitle: 'VO2max two sets of 5 × 3', family: 'vo2max', bases: POWER,
     purpose: 'Two sets of five three-minute VO2max efforts, with eleven easy minutes between the sets. Each effort leaves you breathing about as hard as you can. Thirty minutes of that is a lot, so do not start too fast.',
     physiology: 'Your ability to keep repeating hard three-minute efforts. The sign of it is a second set at the same power as the first.',
-    blocks: [warm(15), rep(5, 'Set 1', st(3, 1.16, { label: 'VO2max', cues: [{ at: 0, text: 'Set one. Steady and strong.' }] }), easy(3)), easy(8, { label: 'Between sets', cues: [{ at: 0, text: 'Halfway. Eat or drink something.' }] }), rep(5, 'Set 2', st(3, 1.16, { label: 'VO2max', cues: [{ at: 0, text: 'Set two. Same watts as set one.' }, lastRep('The very last one. Finish it well.', 0)] }), easy(3)), z2(10), cool(7)] }),
+    blocks: [warm(15), rep(5, 'Set 1', st(3, 1.145, { label: 'VO2max', cues: [{ at: 0, text: 'Set one. Steady and strong.' }] }), easy(3)), easy(8, { label: 'Between sets', cues: [{ at: 0, text: 'Halfway. Eat or drink something.' }] }), rep(5, 'Set 2', st(3, 1.145, { label: 'VO2max', cues: [{ at: 0, text: 'Set two. Same watts as set one.' }, lastRep('The very last one. Finish it well.', 0)] }), easy(3)), z2(10), cool(7)] }),
   ride({ id: 'b1-vo2-inside-z2', name: 'Whitetop', subtitle: 'VO2max 6 × 3 inside an endurance ride', family: 'vo2max', bases: POWER, setting: 'outdoor',
     purpose: 'Half an hour of easy zone 2 riding, six three-minute VO2max efforts that leave you breathing about as hard as you can, then easy riding home. You need a quiet stretch of road for the hard part.',
     physiology: 'Your ability to ride very hard for a few minutes in the middle of a longer ride, and then carry on.',
@@ -250,9 +250,9 @@ export const BATCH1: Workout[] = [
 
   // ── Anaerobic ────────────────────────────────────────────────────────────
   ride({ id: 'b1-ana-hr-hill-5x2', name: 'Hogback', subtitle: 'Anaerobic hill repeats 5 × 2 by heart rate', family: 'anaerobic', bases: BOTH,
-    purpose: 'Five two-minute hill repeats well above threshold, four minutes easy between. Heart rate takes most of two minutes to climb, so it reaches its range only near the end: start firmly and keep the effort even from the first minute to the last.',
+    purpose: 'Five two-minute hill repeats well above threshold, seated at about 75 rpm, with four minutes easy between. Heart rate takes most of two minutes to climb, so it reaches its range only near the end: start firmly and keep the effort even from the first minute to the last.',
     physiology: 'The power you can hold for two hard minutes, as on a short, steep hill.',
-    blocks: [warm(12), rep(5, 'Hill repeat', st(2, 1.25, { label: 'Hill repeat', cues: [{ at: 0, text: 'Hard up the hill, as even as you can.' }, lastRep('The last repeat. Make it your best.', 0)] }), easy(4)), z2(6), cool(10)] }),
+    blocks: [warm(12), rep(5, 'Hill repeat', st(2, 1.25, { label: 'Hill repeat', cadence: 75, cues: [{ at: 0, text: 'Hard up the hill, seated, about 75 rpm, as even as you can.' }, lastRep('The last repeat. Make it your best.', 0)] }), easy(4)), z2(6), cool(10)] }),
   ride({ id: 'b1-ana-3sets-3x1', name: 'Humpback Rocks', subtitle: 'Anaerobic, three sets of 3 × 1', family: 'anaerobic', bases: POWER,
     purpose: 'Three sets of three one-minute efforts far above threshold, with two minutes easy between efforts and seven between sets. The rests inside a set are too short to recover fully, so the third effort of each is the hardest.',
     physiology: 'Your ability to make a very hard one-minute effort again before you have fully recovered.',

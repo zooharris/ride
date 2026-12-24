@@ -283,7 +283,7 @@ export const BATCH2: Workout[] = [
     blocks: [...warmUp(), rep(3, 'Breakaway',
       st(1, 1.3, { label: 'Attack', cues: [say('Attack! A minute hard to get clear.')] }),
       st(8, 0.975, { label: 'Stay away', cues: [say('Settle at threshold. Stay away.'), lastMinute('One more minute here, then the sprint.')] }),
-      secs(30, 1.7, { label: 'Sprint', cues: [say('Sprint for the line: thirty seconds, hard and even all the way.')] }),
+      secs(30, 1.525, { label: 'Sprint', cues: [say('Sprint for the line: thirty seconds, hard and even all the way.')] }),
       st(6, 0.5, { label: 'Recover', cues: [say('Recover.'), lastRep('That was the last.')] })), cool(8.5)] }),
   ride({ id: 'b2-roadrace', name: 'Gunston Hall', subtitle: 'Road race simulation, 2 hours', family: 'vo2max', bases: POWER, tag: { purpose: 'mixed' },
     purpose: 'Two hours in the pattern of a road race: steady riding in a group, three hard hills, four short attacks to follow, a faster last ten minutes and a thirty-second sprint. Eat and drink in the steady parts.',

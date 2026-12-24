@@ -75,7 +75,7 @@ function group(opts: { id: string; name: string; total: number }): Workout {
 
 const ss = (reps: number, work: number, rest = 5): Set => ({ reps, work, at: 0.905, rest, label: 'Sweet spot' });
 const thr = (reps: number, work: number, rest = 4): Set => ({ reps, work, at: 0.975, rest, label: 'Threshold' });
-const vo2 = (reps: number, work: number, rest = 4): Set => ({ reps, work, at: 1.15, rest, label: 'VO2max' });
+const vo2 = (reps: number, work: number, rest = 4, at = 1.135): Set => ({ reps, work, at, rest, label: 'VO2max' });
 const tempo = (reps: number, work: number, rest = 5): Set => ({ reps, work, at: 0.83, rest, label: 'Tempo' });
 
 const PH_BASE: Phase[] = ['base', 'build'];
@@ -123,7 +123,7 @@ export const OUTDOOR: Workout[] = [
   trail({ id: 'trail-vo2-5x4', name: 'VO2max 5 x 4', family: 'vo2max', phases: ['build', 'peak'], bases: ['power'], total: 105, set: vo2(5, 4),
     purpose: 'Five four-minute VO2max efforts, hard enough that you can say only a word or two, with four minutes easy between. It is demanding, so it goes best on rested legs. If you feel tired on the day, ride easily in zone 2 instead.',
     physiology: 'Your ability to repeat a very hard four-minute effort, with your breathing near its limit each time.' }),
-  trail({ id: 'trail-vo2-6x3', name: 'VO2max 6 x 3', family: 'vo2max', phases: ['build', 'peak'], bases: ['power'], total: 90, set: vo2(6, 3, 3),
+  trail({ id: 'trail-vo2-6x3', name: 'VO2max 6 x 3', family: 'vo2max', phases: ['build', 'peak'], bases: ['power'], total: 90, set: vo2(6, 3, 3, 1.15),
     purpose: 'Six three-minute VO2max efforts with three minutes easy between. The efforts leave you breathing about as hard as you can, but each one is over sooner, so it is easier to hold the target to the end.',
     physiology: 'The oxygen your body can use at a hard effort, built up in shorter pieces. The sign of it is a sixth effort as strong as the first.' }),
 

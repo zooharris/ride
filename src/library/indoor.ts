@@ -16,9 +16,9 @@ export const INDOOR: Workout[] = [
     physiology: 'Your endurance, and your ability to settle your breathing after a short rise without stopping.',
     blocks: [warm(10), rep(6, 'Z2 with surge', st(9, 0.685, { label: 'Zone 2' }), st(1, 1.0, { label: 'Surge' })), cool(5)] }),
   lib({ id: 'in-z2-90', name: 'Indoor Foundation 90', family: 'endurance', phases: ['base', 'build'], bases: ['power', 'hr'],
-    purpose: 'Ninety minutes of easy zone 2 riding on the trainer, with two five-minute stretches of quicker pedaling to break it up. It takes the place of a ride outside when the weather is bad.',
+    purpose: 'Ninety minutes of easy zone 2 riding on the trainer, in which your cadence changes every five minutes: about 80, 90, then 100 rpm, five times over. It takes the place of a ride outside when the weather is bad.',
     physiology: 'Your ability to ride steadily for an hour and a half. The trainer never coasts, so the pedaling is more constant than outside.',
-    blocks: [warm(10), st(25, 0.66), st(5, 0.66, { cadence: 100, label: 'High cadence' }), st(25, 0.66), st(5, 0.66, { cadence: 100, label: 'High cadence' }), st(15, 0.66), cool(5)] }),
+    blocks: [warm(10), rep(5, 'Three gears', st(5, 0.66, { cadence: 80, label: 'Zone 2, 80 rpm', cues: [{ at: 0, text: 'About 80 rpm in a bigger gear, at the same easy effort.' }] }), st(5, 0.66, { cadence: 90, label: 'Zone 2, 90 rpm', cues: [{ at: 0, text: 'About 90 rpm now, at the same easy effort.' }] }), st(5, 0.66, { cadence: 100, label: 'Zone 2, 100 rpm', cues: [{ at: 0, text: 'About 100 rpm in a light gear, at the same easy effort.' }] })), cool(5)] }),
 
   // Sweet spot, short form
   lib({ id: 'in-ss-4x8', name: 'Sweet spot 9:30 down to 6:30, a descending ladder', family: 'sweetspot', phases: ['base', 'build'], bases: ['power', 'hr'],
@@ -84,9 +84,9 @@ export const INDOOR: Workout[] = [
     physiology: 'How long you can hold a firm effort without a break. Very long climbs ask for exactly this.', why: WHY_DESCENDING,
     blocks: [warm(12), ...descending('Sweet spot', [36, 24], 0.92, easy(8)), cool(2)] }),
   lib({ id: 'in-z2-120', name: 'Indoor Foundation 120', family: 'endurance', phases: ['base', 'build'], bases: ['power', 'hr'],
-    purpose: 'Two hours of easy zone 2 riding on the trainer, in four parts with quicker pedaling between them. Have a fan running and drink about a bottle an hour, because you sweat more indoors.',
+    purpose: 'Two hours of easy zone 2 riding on the trainer. Every ten minutes you change gear: about 80 rpm, then about 95, at the same effort. Have a fan running and drink about a bottle an hour, because you sweat more indoors.',
     physiology: 'Your ability to ride for two hours at an easy, constant effort when you cannot get outside.',
-    blocks: [warm(10), st(25, 0.66), st(5, 0.66, { cadence: 100, label: 'High cadence' }), st(25, 0.66), st(5, 0.66, { cadence: 100, label: 'High cadence' }), st(25, 0.66), st(5, 0.66, { cadence: 100, label: 'High cadence' }), st(15, 0.66), cool(5)] }),
+    blocks: [warm(10), rep(5, 'Two gears', st(10, 0.66, { cadence: 80, label: 'Zone 2, bigger gear', cues: [{ at: 0, text: 'About 80 rpm in a bigger gear, at the same easy effort.' }] }), st(10, 0.66, { cadence: 95, label: 'Zone 2, quicker legs', cues: [{ at: 0, text: 'About 95 rpm in a lighter gear, at the same easy effort.' }] })), st(5, 0.66, { cadence: 80, label: 'Zone 2, bigger gear', cues: [{ at: 0, text: 'Back to about 80 rpm for the last five minutes of zone 2.' }] }), cool(5)] }),
   lib({ id: 'in-rollr-45', name: 'Weather Backup 45', family: 'endurance', phases: ['any'], bases: ['power', 'hr'],
     purpose: 'Forty-five minutes of easy zone 2 riding on the trainer, with a change of cadence about every ten minutes. It stands in for a walk or an outdoor ride when the weather is bad.',
     physiology: 'Your endurance, in a small dose. Regular short rides help you keep what you have built.',

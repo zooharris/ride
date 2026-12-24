@@ -92,12 +92,13 @@ export const fastStarts = (times: number, label: string, minutes: number, rest: 
 export const WHY_FAST_STARTS = 'On the trainer, the first minute of each effort is harder than the rest. It brings your breathing up sooner, so you spend more of the effort breathing hard, which is what this ride is for.';
 
 const WAVES = [
-  { min: 20, cadence: 90, label: 'Zone 2', text: 'Easy pace at about 90 rpm. You should be able to talk in full sentences.' },
+  { min: 25, cadence: 90, label: 'Zone 2', text: 'Easy pace at about 90 rpm. You should be able to talk in full sentences.' },
   { min: 10, cadence: 80, label: 'Zone 2, bigger gear', text: 'The same easy effort in a bigger gear: about 80 rpm. Still easy to talk.' },
-  { min: 15, cadence: 100, label: 'Zone 2, quick feet', text: 'A lighter gear now, about 100 rpm. Keep your hips still. The effort does not go up.' },
+  { min: 5, cadence: 100, label: 'Zone 2, quick feet', text: 'A lighter gear for five minutes, about 100 rpm. Keep your hips still. The effort does not go up.' },
 ];
 /**
- * A long steady block in waves of cadence: 20, 10 and 15 minutes in turn at about 90, 80 and 100 rpm, at one easy effort.
+ * A long steady block in waves of cadence: 25, 10 and 5 minutes in turn at about 90, 80 and 100 rpm, at one easy effort.
+ * Quick pedaling comes five minutes at a time: a quarter of an hour of it, again and again, is tiring for most riders.
  * A last piece under five minutes joins the one before. `cues` are timed from the start of the block, each said in
  * whichever wave it falls in.
  */

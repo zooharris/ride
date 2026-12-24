@@ -25,6 +25,8 @@ export interface DaySession {
   minutes: number;
   done: boolean;
   handPlaced: boolean;
+  /** A ride that uses more of the rider's STC than the app proposes (engine/stcRule): never moved to another day (24 Dec 2026). */
+  stays?: boolean;
 }
 
 export interface DayOption { id: string; name: string; family: string; minutes: number; setting?: string }
@@ -194,14 +196,14 @@ function changesFor(stance: Stance, input: DayJudgeInput, reasons: string[]): Re
     return out;
   }
   // Easy or rest: a quality ride is kept for later this week if a day can hold it.
-  const later = quality ? freeDay(ride!.minutes) : undefined;
+  const later = quality && !ride!.stays ? freeDay(ride!.minutes) : undefined;
   if (stance === 'easy') {
     if (ride && ride.family !== 'recovery') {
       const spin = easiest();
       if (later) {
         out.push({ date: t, kind: 'ride', action: 'move', plannedId: ride.id, toDate: later, before: ride.name, after: ride.name, why: `${reason} ${ride.name} moves to later this week.`, ...hand(ride) });
         if (spin) out.push({ date: t, kind: 'ride', action: 'add', workoutId: spin.id, after: spin.name, why: reason });
-      } else if (spin) out.push({ date: t, kind: 'ride', action: 'replace', plannedId: ride.id, workoutId: spin.id, before: ride.name, after: spin.name, why: quality ? `${reason} No day later this week can hold ${ride.name}.` : reason, ...hand(ride) });
+      } else if (spin) out.push({ date: t, kind: 'ride', action: 'replace', plannedId: ride.id, workoutId: spin.id, before: ride.name, after: spin.name, why: ride.stays && quality ? `${reason} ${ride.name} is not moved to another day, because it would use more of your STC than Antogo proposes.` : quality ? `${reason} No day later this week can hold ${ride.name}.` : reason, ...hand(ride) });
     }
     return out;
   }

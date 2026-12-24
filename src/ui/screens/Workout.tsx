@@ -121,7 +121,7 @@ export function WorkoutScreen({ data, id, params }: { data: AppData; id: string;
       {w.subtitle && <p style="margin:2px 0 0;font-size:16px;color:var(--ink-2)">{w.subtitle}</p>}
       {isStc ? <><p class="muted small" style="margin:4px 0 14px">Two efforts at a set wattage, each {UNTIL}</p><StcAbout /></> : <><p class="muted small" style="margin:4px 0 14px">{isRamp && 'About '}{clock(s.seconds)}{s.load == null ? '' : ` · ${figuresLine(s)}`}</p>
       {isRamp && <p class="faint small" style="margin:-10px 0 14px">{rampAbout(knownFtp(profile))}</p>}
-      <StcDemand w={drawn} profile={profile} placed={!!plannedEntry && plannedEntry.status !== 'completed' && plannedEntry.date >= today()} />
+      <StcDemand w={w} profile={profile} day={plannedEntry && whereFor(plannedEntry, w, plans)} placed={!!plannedEntry && plannedEntry.status !== 'completed' && plannedEntry.date >= today()} />
       <WorkoutProfile blocks={drawn.blocks} height={110} hero targets={{ profile, basis, breath: w.bases.includes('hr'), touch: true }} /></>}
       <p style="margin:16px 0 6px;font-size:15px;line-height:1.6">{w.purpose}</p>
       {w.physiology && <p class="faint small"><b>What it develops:</b> {w.physiology}</p>}

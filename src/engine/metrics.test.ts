@@ -135,11 +135,11 @@ describe('the fixed numbers', () => {
   it('one set of form bands: Insights, the chart and Help agree, in each family', () => {
     expect(formZone(-28).id).toBe('building'); expect(formZone(-30).id).toBe('much');
     expect(formBands().map((b) => [b.from, b.to])).toEqual([[5, 25], [-10, 5], [-30, -10], [-60, -30]]);
-    expect(formBands()[3].explain).toContain('Too much is form below −30.'); expect(GLOSSARY.form.long).toContain('−30 to −10'); expect(GLOSSARY.form.long).toContain('+5 to +25');
+    expect(formBands()[3].explain).toContain('Too much is form of −30 or lower.'); expect(GLOSSARY.form.long).toContain('between −30 and −10'); expect(GLOSSARY.form.long).toContain('+5 to +25');
     setFamily('effective');
     expect(formZone(-20).id).toBe('building'); expect(formZone(-21).id).toBe('much'); expect(formZone(4).id).toBe('fresh');
     expect(formBands().map((b) => [b.from, b.to])).toEqual([[3, 18], [-7, 3], [-21, -7], [-42, -21]]);
-    expect(formBands()[3].explain).toContain('Too much is form below −21.'); expect(GLOSSARY.form.long).toContain('−21 to −7'); expect(GLOSSARY.form.long).toContain('+3 to +18');
+    expect(formBands()[3].explain).toContain('Too much is form of −21 or lower.'); expect(GLOSSARY.form.long).toContain('between −21 and −7'); expect(GLOSSARY.form.long).toContain('+3 to +18');
   });
   it('readiness moves with form as it did: the same share of the way gives the same score', () => {
     const was = [-25, -20, -10, 0, 5, 10].map(formScore);

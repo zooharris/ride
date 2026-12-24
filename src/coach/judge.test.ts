@@ -64,6 +64,10 @@ describe('C: the app holds the rider\'s lines', () => {
     expect(bad.dropped[0].why).toBe('no time that day');
     const { ok } = checkChanges([c({ action: 'move', session: 'C1', toDate: '2026-11-05', why: 'keep the tempo, two days later' })], ctx());
     expect(ok[0]).toMatchObject({ action: 'move', plannedId: 'p1', toDate: '2026-11-05' });
+    // One that uses more than 75% of the rider's STC stays on its day (24 Dec 2026).
+    const held = ctx(); held.sessions = held.sessions.map((x) => ({ ...x, stays: true }));
+    const kept = checkChanges([c({ action: 'move', session: 'C1', toDate: '2026-11-05', why: 'keep the tempo, two days later' })], held);
+    expect(kept.ok).toEqual([]); expect(kept.dropped[0].why).toContain('stays on its day');
     expect(toChange(ok[0])).toEqual({ kind: 'ride', date: '2026-11-05', before: 'Tempo 60', after: 'Tempo 60', note: 'moved', movedFrom: T });
   });
   it('a hand-placed session can be changed, and is marked so it is offered, never pre-selected', () => {

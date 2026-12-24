@@ -9,6 +9,7 @@ import { eventWeekNeeds, planNeeds, type WeekNeeds } from './needs';
 import { DEFAULT_PREFS, hoursWords, LTHR_TEST, longWords, shopWeek, type Prefs, type ShopLibrary, type ShopResult, type Slot, type Unmet } from './shop';
 import { alreadyFitWords, fitnessWords, forDate, noStrengthWords, phaseNote, whenWords } from './planWords';
 import { contribution } from './contribution';
+import { withinStc, type RiderStc } from './stcRule';
 import { LIBRARY } from '../library/workouts';
 import { readyMadeSessions } from '../library/sessions';
 import { knownFtp, knownLthr, numbersToFind } from './known';
@@ -302,6 +303,8 @@ export function generatePlan(req: PlanRequest): Plan {
   const calendarTest = (req.onCalendar ?? []).map((c) => ({ date: c.date, workout: inLibrary(c.id) })).find((c): c is { date: string; workout: Workout } => c.workout?.family === 'test');
   const pastTests = (req.pastSessions ?? []).filter((x) => x.workout.family === 'test');
   const missedTest = pastTests.length > 0 && pastTests.every((x) => x.missed);
+  // Ridden, and the number is still not known: the test gave none, or the rider did not take it. Nothing may rest on it.
+  const stillUnknown = !!toFind && pastTests.length > 0 && !missedTest;
   const wanted = toFind && 'test' in toFind ? toFind : undefined;
   const finder = wanted && LIBRARY.find((w) => (wanted.test === 'ramp' ? w.test === 'ramp' : w.id === LTHR_TEST))!;
   let testPending: { workout: Workout; date?: string } | undefined = calendarTest ?? (finder && (!fixed || missedTest) ? { workout: finder } : undefined);
@@ -312,7 +315,7 @@ export function generatePlan(req: PlanRequest): Plan {
   // throughout. A plan placed before this keeps the harder rides its calendar holds.
   const feel = !!toFind && ('none' in toFind || toFind.feel);
   let feelNow = feel;
-  const byFeelIn = (weekStart: string) => feelNow && (!fixed || missedTest || !req.keepQuality?.byWeek[weekStart]?.length);
+  const byFeelIn = (weekStart: string) => feelNow && (!fixed || missedTest || stillUnknown || !req.keepQuality?.byWeek[weekStart]?.length);
   if (toFind && 'none' in toFind && !fixed) decisions.push(toFind.none);
   let testOn: PlannedSession | undefined;
   const firstAt = decisions.length;
@@ -355,8 +358,9 @@ export function generatePlan(req: PlanRequest): Plan {
     let sessions = refit ? [...fixedSessions, ...shopped] : shopped;
     const testHere = shopped.find((x) => x.workout.family === 'test');
     if (testHere) { testPending = undefined; checkPending = false; testOn ??= testHere; }
-    if (wanted && !testPending) feelNow = false;   // from the next week on, the test has given the rides their targets
+    if (wanted && !testPending && !stillUnknown) feelNow = false;   // from the next week on, the test has given the rides their targets
     if (!byFeel && !isEvent) hardStop ??= shop.hardStop;
+    if (rider) sessions = stayPut(sessions, req.onCalendar?.filter((x) => x.date >= weekStart && x.date < addDays(weekStart, 7)), rider, av, library.rides);
     first ??= { need, sessions };
 
     if (refit) sessions = refitWeek(sessions, req);
@@ -483,6 +487,31 @@ function keepDays(sessions: PlannedSession[], onCalendar: Array<{ date: string; 
     const { workout, seconds, tss, type } = easy[now.indexOf(was[i])];
     return { ...x, workout, seconds, tss, type };
   });
+}
+
+/**
+ * A re-check never moves a ride that uses more of the rider's STC than the app proposes (stcRule) to another day of the
+ * week: to put it on a new day would be to propose it (24 Dec 2026). It goes back to its own day. The day it was moved to
+ * takes the ride the calendar has there, or the one the plan had chosen for the other day, whichever the week does not
+ * have yet and the day has time for; with neither, that day has no ride. `onCalendar`: that week's.
+ */
+export function stayPut(sessions: PlannedSession[], onCalendar: Array<{ date: string; id: string }> | undefined, rider: RiderStc, av: Pick<Availability, 'hours' | 'outdoor'>, rides: Workout[]): PlannedSession[] {
+  if (!onCalendar?.length) return sessions;
+  const idOf = (x: PlannedSession) => x.workout.libraryId ?? x.workout.id, on = (date: string, id: string) => onCalendar.some((c) => c.date === date && c.id === id);
+  let out = sessions;
+  for (const x of sessions) {
+    if (x.kind !== 'ride' || on(x.date, idOf(x)) || withinStc(x.workout, rider, av.outdoor[dow(x.date)] ? 'outdoor' : 'trainer')) continue;
+    const own = onCalendar.find((c) => c.id === idOf(x) && c.date !== x.date && !out.some((y) => y.date === c.date && idOf(y) === c.id))?.date;
+    if (!own || !out.includes(x)) continue;
+    const displaced = out.find((y) => y.date === own && y.kind === 'ride'), left = out.filter((y) => y !== x && y !== displaced);
+    const there = onCalendar.filter((c) => c.date === x.date).map((c) => rides.find((w) => w.id === c.id)).find((w): w is Workout => !!w);
+    const fits = (w: Workout) => contribution(w).minutes <= (av.hours[dow(x.date)] ?? 0) * 60 + 2 && !left.some((y) => idOf(y) === (w.libraryId ?? w.id));
+    const w = [there, displaced?.workout].find((r): r is Workout => !!r && fits(r)), c = w && contribution(w);
+    const type = w && (w === displaced?.workout ? displaced.type : w.family as SessionType);
+    out = [...left, { ...x, date: own }, ...(w && c ? [{ ...x, workout: w, type: type!, seconds: Math.round(c.minutes * 60), tss: Math.round(c.tss), reason: w === displaced?.workout ? displaced.reason : 'The ride your calendar has on this day.' }] : [])]
+      .sort((a, b) => a.date.localeCompare(b.date) || Number(b.kind === 'ride') - Number(a.kind === 'ride'));
+  }
+  return out;
 }
 
 /** The reasoning for the first week planned: the test, and why strength, foot work and mobility sit where they do. `weeks`: the whole plan, for what is said of it. */

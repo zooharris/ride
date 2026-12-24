@@ -57,6 +57,7 @@ import { LIBRARY } from '../../library/workouts';
 import { patchRecording } from '../../player/rides';
 import type { Recording } from '../../player/types';
 import { bestAverage, breathFields, rampBreathingFromStreams, rampResult, readAsTest, resultFromStreams, shapedLikeTest, stcResultKey, testResultKey, TEST_RESULT_VERSION, withActions, type RampContext, type TestResult } from '../../player/tests';
+import { lthrFromStreams } from '../../player/lthrTest';
 import { breathBand, buildTimeline } from '../../player/timeline';
 import { rampContextFor } from '../maxHrSeen';
 import { TestResults } from '../TestResults';
@@ -280,12 +281,12 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
   // Judged against the version it was ridden in: the trainer's, or the road's wider ranges (Build 2, 23 Dec 2026).
   const rodeAs = w && versionFor(w, riddenWhere(r, p, !!playerLaps?.some((l) => l.step != null)), profile.ftp);
   const judgedAs = rodeAs && sentBreath ? breathPowerVersion(rodeAs, profile, breathTable) : rodeAs;
-  const analysis: Analysis | undefined = streams && judgedAs && judgedAs.kind === 'ride' ? readAgainst(judgedAs, profile, basis, streams.time, streams.watts, streams.heartrate, laps) : undefined;
+  const analysis: Analysis | undefined = useMemo(() => (streams && judgedAs && judgedAs.kind === 'ride' ? readAgainst(judgedAs, profile, basis, streams.time, streams.watts, streams.heartrate, laps, streams.pauses) : undefined), [streams, judgedAs, profile, basis, laps]);
   // Planned targets for both charts: the ride's own basis as analysed, the other converted (watts to the matching heart rate, and back).
-  const targets = streams && w && w.kind === 'ride' ? {
-    watts: streams.watts?.length ? (basis === 'power' ? analysis : readAgainst(rodeAs!, profile, 'power', streams.time, streams.watts, streams.heartrate, laps)) : undefined,
-    hr: streams.heartrate?.length ? (basis === 'hr' ? analysis : readAgainst(rodeAs!, profile, 'hr', streams.time, streams.watts, streams.heartrate, laps)) : undefined,
-  } : undefined;
+  const targets = useMemo(() => (streams && w && w.kind === 'ride' ? {
+    watts: streams.watts?.length ? (basis === 'power' ? analysis : readAgainst(rodeAs!, profile, 'power', streams.time, streams.watts, streams.heartrate, laps, streams.pauses)) : undefined,
+    hr: streams.heartrate?.length ? (basis === 'hr' ? analysis : readAgainst(rodeAs!, profile, 'hr', streams.time, streams.watts, streams.heartrate, laps, streams.pauses)) : undefined,
+  } : undefined), [streams, w, rodeAs, profile, basis, laps, analysis]);
   // Part A9: a ramp's header says how far it was ridden (its best minute), not how it measured against a plan it has no length for.
   const rampTop = w?.test === 'ramp' && streams?.watts?.length && (r.name === w.name || shapedLikeTest('ramp', streams.watts, streams.time)) ? (() => { const b = bestAverage(streams.watts!, 60); return b != null ? Math.round(b) : undefined; })() : undefined;
   // Breathing is cut where a strap froze (2E), so nothing frozen is drawn or read.
@@ -322,7 +323,7 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
     const measure: TargetMeasure = (p?.rodeByBreath || p?.sentBreath) && breathZones(profile) ? 've' : (p?.basis ?? basis) === 'hr' ? 'hr' : 'watts';
     const has = measure === 'watts' ? !!shown.watts?.length : measure === 'hr' ? !!shown.heartrate?.length : !!shown.ve?.some((v) => v > 0);
     const forTarget = judgedAs && judgedAs.kind === 'ride' && !testKind && has
-      ? playerAligned(readAgainst(judgedAs, dayProfile, measure === 'hr' ? 'hr' : 'power', shown.time, shown.watts, shown.heartrate, laps), playerLaps) : undefined;
+      ? playerAligned(readAgainst(judgedAs, dayProfile, measure === 'hr' ? 'hr' : 'power', shown.time, shown.watts, shown.heartrate, laps, shown.pauses), playerLaps) : undefined;
     const steps = judgedAs && judgedAs.kind === 'ride' ? flattenStepsWithSets(judgedAs.blocks).map((x) => x.step) : [];
     const tl = measure === 've' && judgedAs ? buildTimeline(judgedAs, dayProfile) : [];
     const target = forTarget ? targetBands({ measure, analysis: forTarget, free: steps.map((st) => !!st.allOut || !(st.intensity > 0)), breath: tl.map((x) => breathBand(x, dayProfile)) }) : undefined;
@@ -801,7 +802,7 @@ function ActivityStcTest({ ride: r, profile }: { ride: Ride; profile: NonNullabl
  * the ride seen from another device). Update is offered while the suggestion
  * differs from the setting, so a Keep at the time can be changed later.
  */
-function ActivityTest({ ride: r, kind, streams, profile, mine }: { ride: Ride; kind: 'ramp' | '20min'; streams: StreamSet | null; profile: NonNullable<AppData['profile']>; mine: AppData['mine'] }) {
+function ActivityTest({ ride: r, kind, streams, profile, mine }: { ride: Ride; kind: 'ramp' | '20min' | 'lthr'; streams: StreamSet | null; profile: NonNullable<AppData['profile']>; mine: AppData['mine'] }) {
   const [rec, setRec] = useState<Recording | null | undefined>(undefined);
   const [kept, setKept] = useState<TestResult | null | undefined>(undefined);
   const [ctx, setCtx] = useState<RampContext | undefined>(undefined);
@@ -818,7 +819,8 @@ function ActivityTest({ ride: r, kind, streams, profile, mine }: { ride: Ride; k
   // 24 Dec 2026: a ride matched to a test that was not ridden as one, and does not look like one, gives no FTP. What the
   // rider already acted on (kept) stays as it was.
   const test = LIBRARY.find((x) => x.test === kind)!;
-  if (!kept && !own && (rec || streams?.watts?.length) && !readAsTest(kind, { name: r.name, testName: test.name, rec: rec ?? undefined, recIs: rec?.workoutId ? findWorkout(mine, rec.workoutId)?.test : undefined, watts: streams?.watts, time: streams?.time })) {
+  if (!kept && !own && (rec || (kind === 'lthr' ? streams?.heartrate : streams?.watts)?.length) && !readAsTest(kind, { name: r.name, testName: test.name, rec: rec ?? undefined, recIs: rec?.workoutId ? findWorkout(mine, rec.workoutId)?.test : undefined, watts: streams?.watts, heartrate: streams?.heartrate, time: streams?.time, pauses: streams?.pauses })) {
+    if (kind === 'lthr') return <p class="small" style="margin-top:14px">This ride doesn’t look like a threshold heart-rate test, so no threshold heart rate is taken from it. If it was something else, say so under Correct this activity, below.</p>;
     return <p class="small" style="margin-top:14px">This ride doesn’t look like {kind === 'ramp' ? 'a ramp test' : 'a 20-minute test'}, so no FTP is taken from it. If it was something else, say so under Correct this activity, below.</p>;
   }
   const stored = own ?? (rec?.test?.breath && !kept?.breath ? rec.test : undefined) ?? kept ?? rec?.test;
@@ -829,7 +831,7 @@ function ActivityTest({ ride: r, kind, streams, profile, mine }: { ride: Ride; k
     ? withActions(rampResult(rec, buildTimeline(ramp, { ...profile, ftp: rec.ftp }, { rampStep: rec.rampStep, rampEndAt: rec.rampEndAt }), profile.weightKg, ctx), stored ?? undefined)
     : undefined;
   const fromStreams = streams && (!stored || (kind === 'ramp' && (stored.v ?? 0) < TEST_RESULT_VERSION && stored.fromStreams))
-    ? withActions(resultFromStreams(kind, streams.watts, streams.heartrate, profile.weightKg, streams.time, kind === 'ramp' ? ctx : undefined), stored ?? undefined)
+    ? withActions(kind === 'lthr' ? lthrFromStreams(streams) : resultFromStreams(kind, streams.watts, streams.heartrate, profile.weightKg, streams.time, kind === 'ramp' ? ctx : undefined), stored ?? undefined)
     : undefined;
   const found: TestResult | undefined = again ?? fromStreams ?? stored;
   if (!found) return null;

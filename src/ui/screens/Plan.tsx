@@ -117,7 +117,7 @@ export function Plan({ data }: { data: AppData }) {
   }
 
   // As it is read here: the Ramp Test as this rider would ride it. What goes on the calendar is `plan` itself.
-  const seen = plan && shownPlan(plan, profile);
+  const seen = plan && shownPlan(plan, profile, av.outdoor);
   const planStart = plan ? (plan.weeks[0]?.sessions[0]?.date ?? plan.weeks[0]?.start) : startDate;
   const clash = plan ? overlapping(plans, planStart, plan.goalDate) : undefined;
   async function apply() {

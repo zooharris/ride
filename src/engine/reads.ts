@@ -26,8 +26,9 @@ import { addDays } from './load';
 /**
  * 3 (4 Nov 2026, Part A9): a planned test is marked, so its drift and its steps are not read.
  * 4 (22 Dec 2026, Build 1): Antogo's Effective figures beside the conventional ones; the words use the family that leads.
+ * 5 (24 Dec 2026): coasting counts in each step's average, so what the coach is told of the last 12 weeks is read once more.
  */
-export const READ_VERSION = 4;
+export const READ_VERSION = 5;
 /** How far back activities are read. */
 export const READ_DAYS = 84;
 /** The steady part of a ride starts after the warm-up. */
@@ -267,23 +268,23 @@ export function readActivity(r: Ride, s: Streams | undefined, ctx: ReadContext):
   }
 
   // Layer 2: against the plan, only when matched.
-  if (ctx.session) out.planned = ctx.session.byBreath ? { workoutId: ctx.session.workout.id, name: ctx.session.workout.name, steps: [], byBreath: true } : plannedRead(ctx.session.workout, ctx.session.basis, p, time, s?.watts?.length ? s.watts : undefined, s?.heartrate?.length ? s.heartrate : undefined, ctx.laps);
+  if (ctx.session) out.planned = ctx.session.byBreath ? { workoutId: ctx.session.workout.id, name: ctx.session.workout.name, steps: [], byBreath: true } : plannedRead(ctx.session.workout, ctx.session.basis, p, time, s?.watts?.length ? s.watts : undefined, s?.heartrate?.length ? s.heartrate : undefined, ctx.laps, s?.pauses);
   return out;
 }
 
 /** Each step ridden against its target. Steps the recording never reached are counted, not judged. */
-export function plannedRead(workout: Workout, basis: Basis, p: Profile, time: number[], watts?: number[], hr?: number[], laps?: RideLap[]): PlannedRead {
+export function plannedRead(workout: Workout, basis: Basis, p: Profile, time: number[], watts?: number[], hr?: number[], laps?: RideLap[], pauses?: Stops): PlannedRead {
   const base: PlannedRead = { workoutId: workout.id, name: workout.name, steps: [], ...(workout.test ? { test: true } : {}) };
   // Part A9: a test is read by its results, not step by step against targets (a ramp's steps are there to be failed).
   if (workout.kind !== 'ride' || !time.length || workout.test) return base;
   const series = basis === 'power' ? watts : hr;
   if (!series?.length) return base;
-  const a = analyseRide(workout, p, basis, time, watts, hr, laps);
+  const a = analyseRide(workout, p, basis, time, watts, hr, laps, pauses);
   const end = time[time.length - 1];
   const reached = a.steps.filter((s) => s.startSec < end - 5 && s.actual != null).length;
   const unit = basis === 'power' ? 'W' : 'bpm';
   const lines = a.steps.filter((s) => s.work && s.actual != null && s.endSec <= end + 5).map((s) => stepReadout(s, unit));
-  const verdict = judgeSession(workout, p, basis, time, watts, hr, laps);
+  const verdict = judgeSession(workout, p, basis, time, watts, hr, laps, pauses);
   return {
     ...base,
     steps: lines.slice(0, 12),

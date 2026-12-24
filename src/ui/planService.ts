@@ -831,7 +831,7 @@ export async function replan(data: AppData): Promise<Replan | null> {
   const shownReview = k === 1 ? review : reviewLastWeek(mine, workouts, data.rides);
   const summary = withNumbers(scale.numbers ?? 1, () => summarize(shownReview, changes, plan, fitnessNow, fitnessPlanned, active.projection, calendarLongest));
   const last = fitnessOn(fitnessFromRides(data.rides), today());
-  const line = last ? projectFitness(last, data.planned, data.mine, active.goalDate) : [], taper = layout.find((w) => w.phase === 'taper')?.start;
+  const line = last ? projectFitness(last, data.planned, data.mine, active.goalDate, data.profile) : [], taper = layout.find((w) => w.phase === 'taper')?.start;
   const projected = (line.find((f) => f.date === taper) ?? line[line.length - 1])?.ctl;
   return { review: shownReview, plan, changes, later, summary, fitnessNow, fitnessPlanned, scale: k, projected };
 }

@@ -152,8 +152,8 @@ describe('the Ramp Test before it is ridden: one set of figures and one advice',
     const other = LIBRARY.find((w) => w.kind === 'ride' && !w.test)!;
     expect(laidOut(other, 250)).toBe(other);
     // The words about its length hold for riders of every strength at the standard step.
-    for (const ftp of [0, 120, 160, 200, 250, 300, 350]) { const m = at(ftp).seconds / 60; expect(m, `${ftp} W`).toBeGreaterThanOrEqual(20); expect(m, `${ftp} W`).toBeLessThanOrEqual(31); }
-    expect(ramp.purpose).toContain('between 20 and 30 minutes');
+    for (const ftp of [0, 120, 160, 200, 250, 300, 350, 400, 450, 500]) { const m = at(ftp).seconds / 60; expect(m, `${ftp} W`).toBeGreaterThanOrEqual(20); expect(m, `${ftp} W`).toBeLessThanOrEqual(40); }
+    expect(ramp.purpose).toContain('usually between 20 and 40 minutes');
   });
   it('says the first step it really uses, and never to choose the smallest step', () => {
     expect(rampWords(undefined, 20).climb).toContain(`the first step is ${rampFirstStep(0, 20)} W`);

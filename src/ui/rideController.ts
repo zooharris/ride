@@ -163,6 +163,9 @@ export function startRide(setup: RideSetup): void {
   // where the page before the ride said 100).
   const steps = setup.workout ? buildTimeline(setup.workout, has, { rampStep: setup.rampStep, stc: setup.stc }) : [];
   if (setup.workout?.test === 'ramp' && !(has.ftp > 0)) setup = { ...setup, profile: { ...setup.profile, ftp: rampRef(0), unsure: markMine(setup.profile, ['ftp']).unsure } };
+  // The threshold heart-rate test is ridden by effort: the number the rider had is not something to steer by, so the ride
+  // shows no heart-rate target from it. The recording keeps it (`has`), and the ride's load is worked out with it.
+  if (setup.workout?.test === 'lthr') setup = { ...setup, mode: 'self', profile: { ...setup.profile, lthr: 0 } };
   // The STC test is ridden against the FTP its ramp test gave, whatever the rider's setting is: its watts are shares of that.
   if (setup.stc) setup = { ...setup, profile: { ...setup.profile, ftp: setup.stc.rampFtp, unsure: markMine(setup.profile, ['ftp']).unsure } };
   // On the simulated trainer the made-up rider gives out as a real one does. On any other ride they never do.

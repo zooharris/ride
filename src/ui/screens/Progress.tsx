@@ -1,4 +1,5 @@
 import { shownLoad } from '../../player/shown';
+import { lthrFromStreams } from '../../player/lthrTest';
 import { practiceTest } from '../../engine/practice';
 import { plural } from '../../engine/plural';
 import { fixedNumbers, rideLoad, loadsOf, metricNames, midSentence } from '../../engine/metrics';
@@ -125,10 +126,10 @@ export function Progress({ data, params, embed }: { data: AppData; params?: URLS
   const series = useMemo(() => fitnessFromRides(data.rides), [data.rides]);
   const last = series[series.length - 1];
   const projEnd = lastPlannedDate(data.planned, t);
-  const projection = last && projEnd ? projectFitness(last, data.planned, data.mine, projEnd > addDays(t, 180) ? addDays(t, 180) : projEnd) : [];
+  const projection = last && projEnd ? projectFitness(last, data.planned, data.mine, projEnd > addDays(t, 180) ? addDays(t, 180) : projEnd, profile) : [];
   const events = active && active.goal.kind === 'event' ? [{ date: active.goalDate, label: 'event' }] : [];
   const imperial = miles(profile);
-  const overlayData: OverlayData = { rides: data.rides, wellness: data.wellness, planned: data.planned, mine: data.mine, lthr: profile.lthr, hr: dayNumbers(profile, data.rides), imperial: pounds(profile) };
+  const overlayData: OverlayData = { rides: data.rides, wellness: data.wellness, planned: data.planned, mine: data.mine, lthr: profile.lthr, hr: dayNumbers(profile, data.rides), imperial: pounds(profile), rider: profile };
   const available = useMemo(() => overlayAvailability(data, from, t), [data, from, t]);
   const curvesState = useCurves(data);
   const tests = useTests(data);
@@ -1370,7 +1371,7 @@ function MorningAfterCard({ data, from, to, readout, coach }: { data: AppData; f
   );
 }
 
-export interface TestEntry { key: string; date: string; kind: 'ramp' | '20min' | 'stc'; result?: TestResult; rideId?: string }
+export interface TestEntry { key: string; date: string; kind: 'ramp' | '20min' | 'stc' | 'lthr'; result?: TestResult; rideId?: string }
 
 /**
  * Every fitness test: rides matched to a test on the calendar or named like one,
@@ -1401,8 +1402,8 @@ export function useTests(data: AppData): TestEntry[] {
         if (!result && kind !== 'stc') {
           const st = await cachedRecording(r.id), rec = allRecs.get(r.id);
           // 24 Dec 2026: only a ride that was the test, or has its shape, is read as one; another ride matched to it is not a test.
-          if ((st?.watts?.length || rec) && !readAsTest(kind, { name: r.name, testName: LIBRARY.find((x) => x.test === kind)!.name, rec, recIs: rec?.workoutId ? findWorkout(data.mine, rec.workoutId)?.test : undefined, watts: st?.watts, time: st?.time })) continue;
-          if (st) result = resultFromStreams(kind, st.watts, st.heartrate, data.profile?.weightKg, st.time);
+          if (((kind === 'lthr' ? st?.heartrate : st?.watts)?.length || rec) && !readAsTest(kind, { name: r.name, testName: LIBRARY.find((x) => x.test === kind)!.name, rec, recIs: rec?.workoutId ? findWorkout(data.mine, rec.workoutId)?.test : undefined, watts: st?.watts, heartrate: st?.heartrate, time: st?.time, pauses: st?.pauses })) continue;
+          if (st) result = kind === 'lthr' ? lthrFromStreams(st) : resultFromStreams(kind, st.watts, st.heartrate, data.profile?.weightKg, st.time);
         }
         list.push({ key: r.id, date: r.date, kind, result, rideId: r.id });
       }
@@ -1423,7 +1424,7 @@ export function useTests(data: AppData): TestEntry[] {
  */
 function TestsCard({ data, tests, from, to, plan, series, readout, coach }: { data: AppData; tests: TestEntry[]; from: string; to: string; plan: ActivePlan | null; series: Fitness[]; readout: string; coach: ProgressCoachState }) {
   const profile = data.profile!;
-  const label = (k: TestEntry['kind']) => (k === 'ramp' ? 'Ramp test' : k === 'stc' ? 'STC test' : '20-minute test');
+  const label = (k: TestEntry['kind']) => (k === 'ramp' ? 'Ramp test' : k === 'stc' ? 'STC test' : k === 'lthr' ? 'Threshold heart-rate test' : '20-minute test');
   const vo2 = (r?: TestResult) => (r?.vo2maxMlKgMin != null ? `${r.vo2maxMlKgMin}` : r?.vo2maxLmin != null ? `${r.vo2maxLmin} L/min` : '—');
   const g = plan && plan.goalDate >= to ? plan.goal : undefined;
   const title = g && g.kind !== 'general' ? 'Tests and goal' : 'Tests';
@@ -1445,7 +1446,7 @@ function TestsCard({ data, tests, from, to, plan, series, readout, coach }: { da
     if (!g || !plan) return null;
     if (g.kind === 'event') {
       const days = Math.max(0, Math.round((Date.parse(g.date) - Date.parse(to)) / 864e5));
-      const proj = series.length ? projectFitness(series[series.length - 1], data.planned, data.mine, g.date) : [];
+      const proj = series.length ? projectFitness(series[series.length - 1], data.planned, data.mine, g.date, profile) : [];
       return { words: `${plural(days, 'day')} to ${g.name || 'the event'} (${short(g.date)})`, chart: proj.length > 1 ? (h: number) => <LineChart series={[{ name: 'fitness, as planned', color: 'var(--info)', values: proj.map((p) => Math.round(p.ctl)), dash: '6 4', width: 2 }, { name: 'form, as planned', color: 'var(--ink-3)', values: proj.map((p) => Math.round(p.tsb)), dash: '3 3', width: 1.4 }]} xLabels={proj.map((p) => p.date)} xTick={(d, i) => (i === 0 || i === proj.length - 1) ? short(d) : null} yTitle="points" height={h} markers={[{ index: proj.length - 1, label: 'event', color: 'var(--today)' }]} /> : null };
     }
     if (g.kind === 'endurance') {
@@ -1484,14 +1485,14 @@ function TestsCard({ data, tests, from, to, plan, series, readout, coach }: { da
           onPick={(i) => { const x = onDay.get(dates[i]); if (x?.rideId) go(`rides/${x.rideId}`); }} pickLabel={(i) => (onDay.get(dates[i])?.rideId ? 'open the test' : null)} />}</Fill>
       )}
       {goalExtra?.chart && <Fill initial={120} min={80}>{(h) => goalExtra.chart!(h)}</Fill>}
-      {!tests.length ? <p class="faint small" style="margin:6px 0 0">{hasPowerHistory(data.rides) ? `No tests yet. The Ramp Test in the Library gives you an FTP and a VO2max figure. The STC test, taken within ${RAMP_FRESH_DAYS} days after a ramp test, then gives you a verified FTP, your STC and your recovery.` : <>No tests yet. Without a power meter, the <a href="#/workout/lib-lthr-30?from=library">threshold heart-rate test</a> (thirty minutes, ridden anywhere) sets the heart rate your zones are built on.</>}</p> : (
+      {!tests.length ? <p class="faint small" style="margin:6px 0 0">{hasPowerHistory(data.rides) ? `No tests yet. The Ramp Test in the Library gives you an FTP and a VO2max figure. The STC test, taken within ${RAMP_FRESH_DAYS} days after a ramp test, then gives you a verified FTP, your STC and your recovery.` : <>No tests yet. Without a power meter, the <a href="#/workout/lib-lthr-30?from=library">threshold heart-rate test</a> (thirty minutes, ridden anywhere) finds the threshold heart rate your zones are built on.</>}</p> : (
         <ul class="tests-list">{tests.map((x) => {
           const when = fmtDate(x.date, x.date.slice(0, 4) === to.slice(0, 4) ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' });
-          const chose = x.result?.ftpAction === 'updated' ? 'you updated your FTP' : x.result?.ftpAction === 'kept' ? 'you kept your FTP' : '';
+          const chose = x.kind === 'lthr' ? (x.result?.lthrAction === 'updated' ? 'you updated your threshold heart rate' : x.result?.lthrAction === 'kept' ? 'you kept your threshold heart rate' : '') : x.result?.ftpAction === 'updated' ? 'you updated your FTP' : x.result?.ftpAction === 'kept' ? 'you kept your FTP' : '';
           const b1 = x.result?.breath?.vt1, b2 = x.result?.breath?.vt2;
           const breath = b1 || b2 ? `${b1 && b2 ? `breathing thresholds ${b1.watts} W and ${b2.watts} W` : b1 ? `first breathing threshold ${b1.watts} W` : `second breathing threshold ${b2!.watts} W`}${x.result!.breath!.estimated ? ' (from imperfect data)' : ''}` : '';
           const s = x.result?.stc;
-          const numbers = s?.ftp ? [<>Verified FTP <b>{s.ftp} W</b></>, <>STC <b>{Math.round(s.stc! / 1000)} kJ</b></>, s.back != null ? <><b>{Math.round(s.back * 100)}%</b> back after 3 minutes</> : null].filter(Boolean) : [x.result?.ftpEstimate != null ? <>FTP estimate <b>{x.result.ftpEstimate} W</b></> : null, x.kind === 'ramp' && vo2(x.result) !== '\u2014' ? <>VO2max estimate <b>{vo2(x.result)}</b>{x.result?.vo2maxMlKgMin != null ? ' ml/kg/min' : ''}</> : null].filter(Boolean);
+          const numbers = s?.ftp ? [<>Verified FTP <b>{s.ftp} W</b></>, <>STC <b>{Math.round(s.stc! / 1000)} kJ</b></>, s.back != null ? <><b>{Math.round(s.back * 100)}%</b> back after 3 minutes</> : null].filter(Boolean) : [x.result?.ftpEstimate != null ? <>FTP estimate <b>{x.result.ftpEstimate} W</b></> : null, x.kind === 'ramp' && vo2(x.result) !== '\u2014' ? <>VO2max estimate <b>{vo2(x.result)}</b>{x.result?.vo2maxMlKgMin != null ? ' ml/kg/min' : ''}</> : null, x.kind === 'lthr' && x.result?.lthrEstimate != null ? <>Threshold heart rate <b>{x.result.lthrEstimate} bpm</b></> : null].filter(Boolean);
           return (
             <li key={x.key}>
               {(() => {

@@ -151,7 +151,7 @@ export const CORE: Workout[] = [
   // these blocks only give the plan's own sums a test to count. Every screen draws and measures the test as the player
   // lays it out (player/timeline, laidOut).
   lib({ id: 'lib-ramp', name: 'Ramp Test', family: 'test', phases: ['any'], bases: ['power'], trainerOnly: true, test: 'ramp',
-    purpose: 'Start easy and ride harder every minute until you can’t hold it. Antogo works out your FTP from your best minute and offers to update it. If you wear a breathing sensor, it also finds your two breathing thresholds and suggests power, heart-rate and breathing zones from them. With its warm-up and cool-down it takes between 20 and 30 minutes, because it ends when you stop. Ride it on the trainer.',
+    purpose: 'Start easy and ride harder every minute until you can’t hold it. Antogo works out your FTP from your best minute and offers to update it. If you wear a breathing sensor, it also finds your two breathing thresholds and suggests power, heart-rate and breathing zones from them. It ends when you stop, so the higher your FTP, the longer it takes: usually between 20 and 40 minutes, with its warm-up and cool-down. Ride it on the trainer.',
     physiology: 'Nothing: this is a measurement, not training. It gives your FTP and an estimate of your VO2max. With a breathing sensor, it also gives your two breathing thresholds, called VT1 and VT2.',
     blocks: [step(5, 0.46, { label: 'Warm up' }),step(1, 0.52), step(1, 0.58), step(1, 0.64), step(1, 0.7), step(1, 0.76), step(1, 0.82), step(1, 0.88), step(1, 0.94), step(1, 1.0), step(1, 1.06), step(1, 1.12), step(1, 1.18), step(1, 1.24), step(1, 1.3), step(1, 1.36), testCool(10)] }),
   // Build 1, Stage 3 (22 Dec 2026): the STC test. The player lays out its own steps from the rider's last ramp test
@@ -172,10 +172,10 @@ export const CORE: Workout[] = [
     purpose: 'A thorough warm-up with five hard minutes in it, then twenty minutes as hard as you can hold evenly. FTP is ninety-five percent of your average power. If you train by heart rate, your average over the last fifteen minutes is a good value for your threshold heart rate. It takes more effort than the ramp test, and suits riders who can judge a steady pace.',
     physiology: 'Nothing: this is a measurement, not training. It gives your FTP and your threshold heart rate.',
     blocks: [step(15, 0.5, { intensityHigh: 0.65, label: 'Warm up' }), step(5, 1.05, { label: 'Hard five minutes' }), step(10, 0.5), step(20, 1.0, { label: 'Test' }), testCool(10)] }),
-  lib({ id: 'lib-lthr-30', name: 'LTHR Test, 30 minutes', family: 'test', phases: ['any'], bases: ['hr'],
-    purpose: 'Thirty minutes at the hardest pace you can hold evenly, riding alone. Press lap at ten minutes: the average heart rate of the final twenty minutes is your threshold heart rate, also called LTHR. Choose this test if you train by heart rate.',
+  lib({ id: 'lib-lthr-30', name: 'LTHR Test, 30 minutes', family: 'test', phases: ['any'], bases: ['hr'], test: 'lthr',
+    purpose: 'Thirty minutes at the hardest pace you can hold evenly, riding alone and without stopping. Wear a heart-rate sensor. Antogo averages your heart rate over the final twenty minutes: that is your threshold heart rate, also called LTHR. It shows you the number and asks before it uses it. Choose this test if you train by heart rate.',
     physiology: 'Nothing: this is a measurement, not training. It gives your threshold heart rate, which your heart-rate zones are set from.',
-    blocks: [step(15, 0.5, { intensityHigh: 0.65, label: 'Warm up' }), step(30, 1.0, { label: 'Test, lap at 10 min' }), testCool(10)] }),
+    blocks: [step(15, 0.5, { intensityHigh: 0.65, label: 'Warm up' }), step(30, 1.0, { label: 'Test', cues: [{ at: 0, text: 'The test. As hard as you can hold evenly to the end.' }, { at: 600, text: 'The last twenty minutes start now. Your average heart rate over them is your result.', kind: 'focus' }] }), testCool(10)] }),
 
   // 23 Oct 2026 (Batch 6, B6): lengths the planner asks for that the Library lacked, so plans can be built from named rides.
   lib({ id: 'lib-z2-105', name: 'Foundation 105, gentle waves of cadence', family: 'endurance', phases: ['base', 'build', 'any'], bases: ['power', 'hr'],

@@ -5,6 +5,7 @@
  */
 import { hrTss, powerTss } from '../engine/load';
 import { averagePower, effectivePower, ridePower, weightedPower, type Stops } from '../engine/ridePower';
+import { averagesOver } from '../engine/laps';
 import { family } from '../engine/metrics';
 import type { Ladders } from '../engine/zones';
 import type { RideEvent, Sample } from './types';
@@ -95,9 +96,22 @@ export interface StepStats {
   onTarget?: number;
 }
 
-/** Each step ridden: its averages and how much of it was on target. `band(step)` gives the step's band, in watts (by 'power') or bpm (by 'hr'). */
-export function stepStats(samples: Sample[], tl: TimelineStep[], band: (s: TimelineStep) => { low: number; high: number }, by: 'power' | 'hr' | 'breath' = 'power'): StepStats[] {
+/** Each step's average power and heart rate, by the calculation the activity's page uses (engine/laps). A step gone back to is ridden in more than one stretch. */
+function stepAverages(samples: Sample[], tl: TimelineStep[], stops: Stops): Array<{ watts?: number; hr?: number }> {
+  const runs: Array<{ step?: number; start: number; end: number; n: number }> = [];
+  for (const s of samples) { const r = runs[runs.length - 1]; if (r && r.step === s.s) { r.end = s.t + 1; r.n++; } else runs.push({ step: s.s, start: s.t, end: s.t + 1, n: 1 }); }
+  const got = averagesOver({ time: samples.map((s) => s.t), watts: samples.map((s) => s.w), heartrate: samples.map((s) => s.hr), pauses: stops }, runs);
   return tl.map((step) => {
+    const mine = runs.map((r, i) => ({ n: r.n, ...got[i], step: r.step })).filter((r) => r.step === step.index);
+    const over = (of: 'watts' | 'hr') => { const xs = mine.filter((r) => r[of] != null), n = xs.reduce((a, r) => a + r.n, 0); return n ? xs.reduce((a, r) => a + r[of]! * r.n, 0) / n : undefined; };
+    return { watts: over('watts'), hr: over('hr') };
+  });
+}
+
+/** Each step ridden: its averages and how much of it was on target. `band(step)` gives the step's band, in watts (by 'power') or bpm (by 'hr'). */
+export function stepStats(samples: Sample[], tl: TimelineStep[], band: (s: TimelineStep) => { low: number; high: number }, by: 'power' | 'hr' | 'breath' = 'power', stops: Stops = []): StepStats[] {
+  const ridden = stepAverages(samples, tl, stops);
+  return tl.map((step, k) => {
     const xs = samples.filter((s) => s.s === step.index);
     if (!xs.length) return { step, seconds: 0 };
     const w = xs.map((s) => s.w).filter((x): x is number => x != null);
@@ -107,8 +121,8 @@ export function stepStats(samples: Sample[], tl: TimelineStep[], band: (s: Timel
     return {
       step,
       seconds: xs.length,
-      avgPower: w.length ? Math.round(mean(w)!) : undefined,
-      avgHr: h.length ? Math.round(mean(h)!) : undefined,
+      avgPower: ridden[k].watts != null ? Math.round(ridden[k].watts!) : undefined,
+      avgHr: ridden[k].hr != null ? Math.round(ridden[k].hr!) : undefined,
       maxHr: h.length ? Math.max(...h) : undefined,
       avgVe: v.length ? Math.round(mean(v)! * 10) / 10 : undefined,
       onTarget: by === 'breath'

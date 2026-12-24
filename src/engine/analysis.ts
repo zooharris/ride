@@ -2,6 +2,8 @@ import type { Profile, Workout, WorkoutStep } from './types';
 import { flattenStepsWithSets } from './workout';
 import { hrRangeOf, powerToHrFraction, rideLadders } from './zones';
 import { middleOf, rideVersion } from './ranges';
+import { averagesOver } from './laps';
+import type { Stops } from './ridePower';
 
 /**
  * Planned-versus-actual analysis of a ride from its streams. Each step of the
@@ -78,15 +80,17 @@ export interface Analysis {
   aligned: Alignment;
 }
 
-export function analyseRide(workout: Workout, profile: Profile, basis: 'power' | 'hr', time: number[], watts?: number[], hr?: number[], laps?: RideLap[]): Analysis {
+/**
+ * Each step's average is the lap table's own (engine/laps, 24 Dec 2026): coasting counts as the zero power it is. Until
+ * then it was left out, so a step ridden with coasting in it read higher than it was ridden.
+ */
+export function analyseRide(workout: Workout, profile: Profile, basis: 'power' | 'hr', time: number[], watts?: number[], hr?: number[], laps?: RideLap[], pauses?: Stops): Analysis {
   // The ride as shown, so its ranges are the ones the rider saw; one not in a version is taken in the trainer's.
   const withSets = flattenStepsWithSets((workout.shown ? workout : rideVersion(workout, 'trainer', profile.ftp)).blocks);
   const steps = withSets.map((x) => x.step);
   const { windows, by } = stepWindows(steps.map((s) => s.seconds), laps);
-  const series = basis === 'power' ? watts : hr;
-  const n = Math.min(time.length, series?.length ?? 0);
+  const ridden = averagesOver({ time, watts, heartrate: hr, pauses }, windows);
   const results: StepResult[] = [];
-  let idx = 0;
   const isWork = (s: WorkoutStep) => middleOf(s) > 0.75 + 1e-6 && !/warm|cool|easy|recovery|between/i.test(s.label ?? '');
   for (const [k, s] of steps.entries()) {
     const { start: startSec, end: endSec } = windows[k];
@@ -96,21 +100,7 @@ export function analyseRide(workout: Workout, profile: Profile, basis: 'power' |
     if (basis === 'power') [lo, hi] = s.watts ?? [s.noFloor ? 0 : s.intensity * profile.ftp, topShare * profile.ftp];
     else if (s.noFloor) { lo = 0; hi = powerToHrFraction(topShare, ladder.hr, ladder.power) * profile.lthr; }
     else { const r = hrRangeOf(s.intensity, topShare, profile); lo = r.low; hi = r.high; }
-    // average over the window
-    let sum = 0, count = 0, hsum = 0, hcount = 0;
-    if (series && n) {
-      if (idx >= n) idx = n - 1;
-      while (idx > 0 && time[idx] > startSec) idx--;
-      for (let i = idx; i < n && time[i] < endSec; i++) {
-        if (time[i] < startSec) continue;
-        const v = series[i];
-        if (typeof v === 'number' && v > 0) { sum += v; count++; }
-        const h = hr?.[i];
-        if (typeof h === 'number' && h > 0) { hsum += h; hcount++; }
-      }
-    }
-    const actual = count ? sum / count : undefined;
-    const actualHr = hcount ? hsum / hcount : undefined;
+    const actual = basis === 'power' ? ridden[k].watts : ridden[k].hr, actualHr = ridden[k].hr;
     // Judged on the step's average, against the range as it is shown: no allowance outside it (Build 2, 23 Dec 2026).
     const hit = actual != null && Math.round(actual) >= Math.round(lo) && Math.round(actual) <= Math.round(hi);
     results.push({ index: results.length, label: s.label ?? stepName(s), startSec, endSec, targetLow: Math.round(lo), targetHigh: Math.round(hi), actual: actual != null ? Math.round(actual) : undefined, actualHr: actualHr != null ? Math.round(actualHr) : undefined, hit, work: isWork(s), ...(withSets[k].set ? { set: { rep: withSets[k].set!.rep, times: withSets[k].set!.times } } : {}) });

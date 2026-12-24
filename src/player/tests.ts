@@ -5,6 +5,7 @@
 import type { Recording, Sample } from './types';
 import type { TimelineStep } from './timeline';
 import { breathThresholds, cleanBreathing, type BreathTest } from '../engine/breathThresholds';
+import { shapedLikeLthrTest } from './lthrTest';
 import { judgeRamp, type RampJudgement } from '../engine/rampJudge';
 
 /** Below this share of the step's target, held for ten seconds, the ramp has given out. */
@@ -42,7 +43,7 @@ export function rampGaveOut(last10: Array<number | undefined>, target: number, s
 export const TEST_RESULT_VERSION = 4;
 
 export interface TestResult {
-  kind: 'ramp' | '20min' | 'stc';
+  kind: 'ramp' | '20min' | 'stc' | 'lthr';
   /** Ridden on the simulated trainer, for practice: it says nothing about the rider. */
   simulated?: boolean;
   /** The STC test: what it found. */
@@ -69,6 +70,8 @@ export interface TestResult {
   hrAtFtp?: number;
   /** The 20-minute test: threshold heart rate it suggests (the last fifteen minutes' average). */
   lthrEstimate?: number;
+  /** The threshold heart-rate test: why it gave no number (player/lthrTest). */
+  lthrMissing?: import('./lthrTest').LthrMissing;
   lthrBefore?: number;
   lthrAction?: 'updated' | 'kept';
   endedBy?: 'rider' | 'auto';
@@ -443,10 +446,10 @@ export function shapedLikeTest(kind: 'ramp' | '20min', watts: number[] | undefin
  * player as the test, or carries the test's own name, or has the test's shape. A ride the player recorded as another
  * session is never read as one.
  */
-export function readAsTest(kind: 'ramp' | '20min', o: { name: string; testName: string; /** The player's recording, when this device has it. */ rec?: { test?: { kind: string }; workoutId?: string }; /** The test the session it was started from is, if it is one. */ recIs?: string; watts?: number[]; time?: number[] }): boolean {
+export function readAsTest(kind: 'ramp' | '20min' | 'lthr', o: { name: string; testName: string; /** The player's recording, when this device has it. */ rec?: { test?: { kind: string }; workoutId?: string }; /** The test the session it was started from is, if it is one. */ recIs?: string; watts?: number[]; heartrate?: number[]; time?: number[]; pauses?: Array<[number, number]> }): boolean {
   if (o.rec?.test) return o.rec.test.kind === kind;
   if (o.rec?.workoutId) return o.recIs === kind;
-  return o.name.trim().toLowerCase() === o.testName.trim().toLowerCase() || shapedLikeTest(kind, o.watts, o.time);
+  return o.name.trim().toLowerCase() === o.testName.trim().toLowerCase() || (kind === 'lthr' ? shapedLikeLthrTest(o.heartrate, o.time, o.pauses) : shapedLikeTest(kind, o.watts, o.time));
 }
 
 /** Whether a stream's timestamps are one a second with no gaps. */
@@ -471,6 +474,7 @@ export function perSecond(time: number[], watts: number[], heartrate?: number[])
 export function testLines(r: TestResult): string[] {
   const out: string[] = [];
   if (r.kind === 'stc') return out;
+  if (r.kind === 'lthr') return r.lthrEstimate != null ? [`Threshold heart rate estimate: ${r.lthrEstimate} bpm (the last 20 minutes of the test)`] : out;
   if (r.kind === 'ramp') {
     if (r.bestMinuteWatts != null) out.push(`Best minute: ${r.bestMinuteWatts} W`);
     if (r.ftpEstimate != null) out.push(`FTP estimate: ${r.ftpEstimate} W (${ftpBasisWords(r)})`);

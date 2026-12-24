@@ -183,8 +183,11 @@ export function shopWeek(needs: WeekNeeds, slotsIn: Slot[], ctx: ShopContext, fi
   const rides = ctx.library.rides.filter((w) => w.kind === 'ride');
   // The one rule about the rider's STC (stcRule): applied to each list the week chooses from. What the calendar has stays choosable.
   const onCal = (w: Workout) => !!ctx.onCalendar?.has(w.libraryId ?? w.id);
-  const tooMuch = (w: Workout) => !!ctx.rider && !onCal(w) && !withinStc(w, ctx.rider);
-  const choose = (list: Workout[], meets?: (w: Workout) => boolean) => proposable(list, ctx.rider, meets, onCal);
+  // It reads the version the day is ridden in, as the ride's page on that day does.
+  const ridden = (s: Pick<Slot, 'outdoor'>) => (s.outdoor ? 'outdoor' as const : 'trainer' as const);
+  /** For a day; without one, the day the ride was placed on. */
+  const tooMuchOn = (w: Workout, s: Pick<Slot, 'outdoor'> | undefined = slots.find((x) => x.date === sessions.find((y) => y.workout === w)?.date)) => !!ctx.rider && !onCal(w) && !withinStc(w, ctx.rider, s && ridden(s));
+  const chooseOn = (s: Pick<Slot, 'outdoor'>) => (list: Workout[], meets?: (w: Workout) => boolean) => proposable(list, ctx.rider, meets, onCal, ridden(s));
   /** `standsFor`: the ride this one takes the place of (the STC rule). The week counts that day's job as done, so its other days are chosen as they would have been. */
   const place = (s: Slot, w: Workout, type: PlannedSession['type'], reason: string, standsFor = w) => {
     const c = contribution(w);
@@ -269,7 +272,7 @@ export function shopWeek(needs: WeekNeeds, slotsIn: Slot[], ctx: ShopContext, fi
     if (!s) return;
     const want = Math.min(wantSec / 60, s.minutes);
     const tempoLeft = rem.tempo + rem.sweetspot;
-    const cands = choose(longRides(rides, s, ctx.basis, want, needs.label === 'recovery' || needs.label === 'taper' || !!needs.byFeel));
+    const cands = chooseOn(s)(longRides(rides, s, ctx.basis, want, needs.label === 'recovery' || needs.label === 'taper' || !!needs.byFeel));
     let best: Workout | null = null, bestScore = -Infinity, bestC: Contribution | null = null;
     for (const w of cands) {
       const c = contribution(w);
@@ -314,6 +317,7 @@ export function shopWeek(needs: WeekNeeds, slotsIn: Slot[], ctx: ShopContext, fi
     if (!cands.length) { hardStop = 'no-day'; break; }
     const s = [...cands].sort((x, y) => cost(x) - cost(y) || y.minutes - x.minutes)[0];
     if (hardDays.length > 0 && cost(s) >= 2.5) { hardStop = 'beside'; break; }
+    const choose = chooseOn(s), tooMuch = (w: Workout) => tooMuchOn(w, s);
     const isTest = needs.test && !ctx.test && !testDone && k === hardDone;
     const isOpenersDay = needs.openers && !openersDone && k === hardDone;
     let pick: Workout | null = null, standsFor: Workout | undefined;
@@ -326,7 +330,7 @@ export function shopWeek(needs: WeekNeeds, slotsIn: Slot[], ctx: ShopContext, fi
     } else if (isOpenersDay) {
       const shortest = Math.min(...rides.filter(isOpeners).map((w) => contribution(w).minutes));
       const day = openersSlot(needs.eventWeek ? rideSlots.filter((x) => x.minutes + 2 >= shortest) : rideSlots, ctx.eventDate, rideDays) ?? s;
-      pick = choose(rides.filter((w) => isOpeners(w) && contribution(w).minutes <= day.minutes + 2))[0] ?? null;
+      pick = chooseOn(day)(rides.filter((w) => isOpeners(w) && contribution(w).minutes <= day.minutes + 2))[0] ?? null;
       if (pick) {
         const eve = ctx.eventDate && addDaysIso(ctx.eventDate, -1) === day.date;
         place(day, pick, 'openers', eve ? 'The day before the event: short efforts to wake the legs without adding fatigue.' : 'Openers: short efforts that keep the legs awake for the event without adding fatigue.');
@@ -416,6 +420,7 @@ export function shopWeek(needs: WeekNeeds, slotsIn: Slot[], ctx: ShopContext, fi
   for (const s of slots) {
     if (rideDays.has(s.dow) || !open(s) || (testAt && !ctx.test!.date && s.date < testAt.date)) continue;
     if (['walk', 'run', 'mobility', 'strength'].includes(s.pin ?? '')) continue;
+    const choose = chooseOn(s);
     // A strength day takes an easy ride too when there is time left for one (the lifting first is fine either way).
     if (strengthDays.includes(s.dow) && free(s) < 40) continue;
     const afterLong = longDays.includes(prev(s.dow)) && ctx.costs.afterLong >= 0.4;
@@ -497,7 +502,7 @@ export function shopWeek(needs: WeekNeeds, slotsIn: Slot[], ctx: ShopContext, fi
     let bestGain = 0, bestSwap: { f: (typeof fills)[number]; w: Workout } | null = null;
     for (const f of fills) {
       const cur = sessions.find((x) => x.date === f.s.date && x.workout === f.w)!;
-      for (const w of choose(easyRides(rides, f.s, ctx.basis, f.afterLong))) {
+      for (const w of chooseOn(f.s)(easyRides(rides, f.s, ctx.basis, f.afterLong))) {
         if (w === f.w || (usedIds.has(w.id) && w.id !== f.w.id)) continue;
         const nt = t - cur.tss + Math.round(contribution(w).tss);
         // A swap must earn its place: a few TSS closer to the budget does not justify handing back a ride done recently.
@@ -520,6 +525,7 @@ export function shopWeek(needs: WeekNeeds, slotsIn: Slot[], ctx: ShopContext, fi
   if (testAt && !ctx.test!.date) for (const s of rideSlots) if (s.date < testAt.date && !sessions.some((x) => x.date === s.date && x.kind !== 'mobility')) restDates.push(s.date);
   const order: Record<SessionKind, number> = { ride: 0, walk: 1, run: 1, strength: 2, mobility: 3, other: 4 };
   sessions.sort((a, b) => a.date.localeCompare(b.date) || order[a.kind] - order[b.kind]);
+  const tooMuch = (w: Workout) => tooMuchOn(w);
   const over = sessions.filter((x) => x.kind === 'ride' && tooMuch(x.workout)).map((x) => x.workout.id);
   return { sessions, unmet, restDates: [...new Set(restDates)].sort(), remaining: rem, tss: t, hardStop, ...(over.length ? { overStc: over } : {}) };
 }

@@ -1,5 +1,7 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
+import type { PlannedWorkout } from '../engine/types';
+import { demandOn } from './stcService';
 import { db, setSetting } from '../data/db';
 import { readStc, refreshThresholds, riderStc, writeStc } from '../data/thresholds';
 import { buildPacket } from '../coach/packet';
@@ -71,6 +73,21 @@ describe('the Replace list', () => {
     expect(list).toContain(own); expect(list.map((w) => w.id)).not.toContain('trail-vo2-4x4');
     expect(list.filter((w) => w !== own).every((w) => (demandOf(w, P)?.peak ?? 0) < 0.755)).toBe(true);
     expect(replaceList([own, ...lib], P, true)).toHaveLength(lib.length + 1);
+  });
+  it('on a day outdoors it goes by the road version, and the ride\'s page gives the same figure and says which version it is (24 Dec 2026)', async () => {
+    await measure(5000, 0.5);
+    const p160 = { ...P, ftp: 160 }, w = lib.find((x) => proposes(x, p160, 'outdoor') && !proposes(x, p160) && x.setting !== 'indoor')!, entry = { id: 'a', date: T, workoutId: w.id, basis: 'power', status: 'planned', where: 'outdoor' } as PlannedWorkout;
+    expect(replaceList(lib, p160, false)).not.toContain(w); expect(replaceList(lib, p160, false, entry)).toContain(w);
+    const lib0 = demandOn(w, p160)!, road = demandOn(w, p160, 'outdoor')!, indoors = demandOn(w, p160, 'trainer')!;
+    expect(lib0.d.peak).toBe(indoors.d.peak); expect(road.d.peak).toBeLessThan(indoors.d.peak);
+    expect([lib0.on, road.on]).toEqual([' on the trainer', ' on the road']);
+    expect([placedAbove(w, p160, 'outdoor'), placedAbove(w, p160, 'trainer') !== '']).toEqual(['', true]);
+    // Said only where the two versions differ in a word, and always the figure the rule goes by.
+    for (const x of lib) for (const day of ['trainer', 'outdoor'] as const) {
+      const at = demandOn(x, p160, day), other = demandOn(x, p160, day === 'trainer' ? 'outdoor' : 'trainer');
+      expect(at?.on === '', x.name).toBe(at ? at.d.word === other!.d.word : false);
+      if (at) expect(proposes(x, p160, day), x.name).toBe(Math.round(at.d.peak * 100) / 100 <= PLAN_STC_MOST);
+    }
   });
   it('another ride suggested for the road, or by heart rate, keeps to the same rule', async () => {
     const hard = libraryById('trail-vo2-4x4')!, added = libraryById('c-vo2-4x2')!;

@@ -198,8 +198,8 @@ function fmtTick(v: number): string { return Math.abs(v) >= 100 ? v.toFixed(0) :
 export const formBands = (): ChartBand[] => { const name = (id: FormZone) => FORM_ZONES.find((z) => z.id === id)!.name; const { bottom, much, building, fresh, top } = fixedNumbers().form; return [
   { from: fresh, to: top, label: name('fresh'), color: 'var(--good)', explain: `${name('fresh')} is form from +${fresh} to +${top}. This is where to be on the day of an event. Staying here for long means that your fitness is falling.` },
   { from: building, to: fresh, label: name('balanced'), color: 'var(--ink-3)', explain: `${name('balanced')} is form from −${-building} to +${fresh}. Recovery weeks and easy stretches of training fall here.` },
-  { from: much, to: building, label: name('building'), color: 'var(--info)', explain: `${name('building')} is form from −${-much} to −${-building}. Fitness rises only while fatigue is above it, so this is where training makes you fitter.` },
-  { from: bottom, to: much, label: name('much'), color: 'var(--bad)', explain: `${name('much')} is form below −${-much}. You are doing more than you can absorb. A few days here at the end of a hard block do no harm, but an easier week is due.` },
+  { from: much, to: building, label: name('building'), color: 'var(--info)', explain: `${name('building')} is form between −${-much} and −${-building}. Fitness rises only while fatigue is above it, so this is where training makes you fitter.` },
+  { from: bottom, to: much, label: name('much'), color: 'var(--bad)', explain: `${name('much')} is form of −${-much} or lower. You are doing more than you can absorb. A few days here at the end of a hard block do no harm, but an easier week is due.` },
 ]; };
 
 /** A tick label with as many decimals as the step needs (0.05 steps show two). */

@@ -3,7 +3,7 @@ import { formatDuration, stepBreath, stepShare, stepTargets, stepZone } from '..
 import { breathProvisional, breathTargetWords, breathZones, ridePowerZones } from '../engine/zones';
 import { ZONE_VAR } from './Profile';
 import { stepName } from '../player/timeline';
-import { targetsAvailable } from '../engine/known';
+import { knownFtp, targetsAvailable } from '../engine/known';
 
 /** The steps of a ride as shown (engine/ranges rideVersion) with their targets in watts and in bpm, every one a range, with equal weight (10 Nov 2026 evening: which one the Garmin gets is chosen when it is sent); a set shows as a heading over the steps it repeats, with a line down their left to show where it ends. */
 /**
@@ -35,7 +35,7 @@ export function StepsTable({ blocks, profile, breath = true, explained }: { /** 
       {rows.map(({ step, set, inSet, setLabel }, i) => {
         const t = stepTargets(step, profile);
         const z = stepZone(step, ladder);
-        const share = stepShare(step);
+        const share = stepShare(step, knownFtp(profile));
         return (
           <>
             {set && <tr key={`s${i}`}><td colSpan={cols} class="set">{set}</td></tr>}

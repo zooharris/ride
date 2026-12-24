@@ -33,6 +33,24 @@ describe('Step 2b: the per-ride cache is re-read once for heart rate', () => {
   });
 });
 
+describe('24 Dec 2026: a planned session judged with coasting left out is judged once more', () => {
+  it('its verdict changes, by the FTP it was judged by, once; nothing else in its record does', async () => {
+    const { buildPowerCurves, curveRecord, JUDGE_VERSION } = await import('../ui/powerCurves');
+    const w = { id: 'thr', name: '3 x 10', family: 'threshold', source: 'mine', bases: ['power'], purpose: '', blocks: [{ kind: 'step', seconds: 600, intensity: 0.5 }, ...[1, 2, 3].flatMap(() => [{ kind: 'step', seconds: 600, intensity: 0.95, intensityHigh: 1 }, { kind: 'step', seconds: 300, intensity: 0.5 }])], kind: 'ride' } as never;
+    const time = Array.from({ length: 3300 }, (_, i) => i), at = (t: number) => (t >= 600 && (t - 600) % 900 < 600 ? 195 : 100);
+    const watts = time.map((t) => (t % 10 < 2 ? 0 : at(t))), s = { time, watts, heartrate: time.map(() => 150) };
+    await db.streams.put({ id: 'coast', ...s });
+    const ride = { id: 'coast', date: '2026-10-23', startTime: '', name: 'r', type: 'Ride', sport: 'ride', seconds: 3300, averagePower: 130, source: 'file' } as Ride;
+    const ctx = (ftp: number) => ({ profile: { ...DEFAULT_PROFILE, ftp, lthr: 160 }, sessionOf: () => ({ workout: w, basis: 'power' as const }) });
+    const was = { ...curveRecord(ride, s, ctx(200)), jv: 2, verdict: { kind: 'held' as const, hr: 'low' as const, work: 30, intervals: 3 }, w: [7] };
+    await db.powerCurves.put(was);
+    await new Promise((r) => setTimeout(r, 50));
+    buildPowerCurves([ride], () => {}, ctx(150));
+    await expect.poll(async () => (await db.powerCurves.get('coast'))!.jv, { timeout: 5000 }).toBe(JUDGE_VERSION);
+    expect(await db.powerCurves.get('coast')).toEqual({ ...was, jv: JUDGE_VERSION, verdict: { ...was.verdict, kind: 'short' } });
+  });
+});
+
 describe('2A: a Garmin ride with breathing is learned from in the background pass', () => {
   it('its bands are kept, the first breathing day noted, the normal learned; on a later pass the ride gets its offset', async () => {
     const { buildPowerCurves, BREATH_NORMAL_KEY } = await import('../ui/powerCurves');

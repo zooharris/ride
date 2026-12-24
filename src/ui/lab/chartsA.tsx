@@ -13,14 +13,16 @@ import { DurabilityPage, HOLDS } from './Durability';
 import { fitCp, FIT_SECONDS } from '../../engine/cpFit';
 import { kj } from '../../engine/stc';
 import { stcNow } from '../stcService';
+import { loadUnknownOn } from '../week';
 import { formZone, formEdges, FORM_ZONES } from '../../engine/formZones';
 import { hasPowerHistory } from '../../engine/hrRecords';
 import { periodBefore, PERIOD_LABEL } from '../../engine/lab';
 import { rampWise, weeklyGain } from '../../engine/labMore';
-import { knownFtp } from '../../engine/known';
+import { knownFtp, NOT_KNOWN } from '../../engine/known';
 import { findWorkout } from '../store';
 import { weekStart } from '../derived';
-import { plannedTss, projectFitness } from '../week';
+import { shownLoad } from '../../player/shown';
+import { projectFitness } from '../week';
 import { useWidth } from '../useWidth';
 import { ChartShell, Kv, Legend, Pill, Scope, type Band, type Series } from './Scope';
 import { C, FORM_C } from './look';
@@ -50,8 +52,8 @@ function FitnessPage({ L }: { L: LabData }) {
     if (!lastPlanned) return { proj: [], tss: new Map<string, number>() };
     const to = lastPlanned < far ? lastPlanned : far;
     const tss = new Map<string, number>();
-    for (const p of L.data.planned) { if (p.date <= L.t || p.date > to || !(p.status === 'planned' || p.status === 'sent')) continue; const w = findWorkout(L.data.mine, p.workoutId); if (w) tss.set(p.date, (tss.get(p.date) ?? 0) + plannedTss(w, p)); }
-    return { proj: projectFitness(last, L.data.planned, L.data.mine, to), tss };
+    for (const p of L.data.planned) { if (p.date <= L.t || p.date > to || !(p.status === 'planned' || p.status === 'sent')) continue; const w = findWorkout(L.data.mine, p.workoutId); if (w) tss.set(p.date, (tss.get(p.date) ?? 0) + shownLoad(w, L.data.profile, p)); }
+    return { proj: projectFitness(last, L.data.planned, L.data.mine, to, L.data.profile), tss };
   }, [L.data.planned, L.data.mine, L.to, L.t, last?.date, last?.ctl]);
   const proj = ahead.proj;
   const x1 = dayN(L.from, proj.length ? proj[proj.length - 1].date : L.to);
@@ -94,7 +96,7 @@ function FitnessPage({ L }: { L: LabData }) {
           { name: 'Fitness', value: f.ctl.toFixed(1), color: C.gold },
           { name: 'Fatigue', value: f.atl.toFixed(1), color: C.violet },
           { name: 'Form', value: sg(f.tsb), color: formColor(f.tsb), kind: 'block' },
-          { name: future ? `Planned ${ofLoad}` : `${loadName} that day`, value: `${Math.round(future ? ahead.tss.get(f.date) ?? 0 : day?.tss ?? 0)}`, color: C.bar, kind: 'block' },
+          { name: future ? `Planned ${ofLoad}` : `${loadName} that day`, value: future && loadUnknownOn(f.date, L.data.planned, L.data.mine, L.profile) ? NOT_KNOWN : `${Math.round(future ? ahead.tss.get(f.date) ?? 0 : day?.tss ?? 0)}`, color: C.bar, kind: 'block' },
           { name: 'Fitness gained in the 7 days to it', value: wk ? sg(f.ctl - wk.ctl, 1) : '–' },
         ]} />
         {!future && (day?.names.length ? <><ul class="lc-acts">{L.rides.filter((q) => q.date === f.date).map((q) => <li key={q.id}><a href={`#/rides/${q.id}`}>{q.name} ›</a></li>)}</ul><p><a href={`#/calendar?d=${f.date}`}>This day on the calendar ›</a></p></> : <p>Nothing recorded that day.</p>)}
@@ -102,7 +104,7 @@ function FitnessPage({ L }: { L: LabData }) {
       </>}
       legend={<Legend items={[{ name: 'Fitness', color: C.gold }, { name: 'Fatigue', color: C.violet }, { name: `${loadName} each day (right-hand scale)`, color: C.bar, kind: 'block' }, ...(proj.length ? [{ name: 'If the plan is ridden', color: C.gold, dash: '6 5' }] : []), ...FORM_ZONES.map((q, k) => ({ name: q.name, color: FORM_C[k], kind: 'block' as const })).reverse()]} />}
       how={<>Three lanes share one span of days. On top, the gold line is fitness, your average daily {ofLoad} over about six weeks; the thin violet line is fatigue, the same over one week; the faint bars are each day’s {ofLoad}.{proj.length ? ' Right of “Today”, the dashed lines are where both go if the rides on your calendar are ridden as written.' : ''} In the middle, form is fitness less fatigue, colored by the band it sits in. At the bottom, each bar is the fitness gained or lost in a week; the dashed line marks +{rampWise()}, above which a week is building faster than is wise for long. Run a finger across any lane to read a day in all three.</>}
-      plain={<>Fitness climbs when the weeks are steady and falls when they stop. Form below zero is normal while you are building; it is called Too much only when it is under {formEdges().much}. A week that adds more than {rampWise()} to fitness is a general sign of building faster than is wise for long.</>}
+      plain={<>Fitness climbs when the weeks are steady and falls when they stop. Form below zero is normal while you are building; it is called Too much only at {formEdges().much} or lower. A week that adds more than {rampWise()} to fitness is a general sign of building faster than is wise for long.</>}
       tiles={[
         { name: 'Fitness', value: Math.round(last.ctl), note: `${Math.abs(change) < fixedNumbers().fitness.change ? 'level' : sg(change)} over ${periodWords(L)}`, color: C.gold },
         { name: 'Fatigue', value: Math.round(last.atl), note: `the last week’s average daily ${ofLoad}`, color: C.violet },

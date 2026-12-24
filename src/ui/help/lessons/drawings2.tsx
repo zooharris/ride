@@ -1,12 +1,12 @@
 import { fitnessSeries } from '../../../engine/load';
 import { FIXED } from '../../../engine/metrics';
-import { DEMAND_BEYOND, DEMAND_HIGH, DEMAND_MODERATE, DEMAND_VERY_HIGH, demandWord, stcDemand, USUAL_FAST } from '../../../engine/stc';
+import { DEMAND_BEYOND, DEMAND_HIGH, DEMAND_MODERATE, DEMAND_VERY_HIGH, demandWord, fastShare, stcDemand } from '../../../engine/stc';
 import type { DayLoad, WorkoutBlock, WorkoutStep } from '../../../engine/types';
 import { flattenStepsWithSets, stepIntensity } from '../../../engine/workout';
 import { POWER_ZONES, powerZone, tableOf, type ZoneRow } from '../../../engine/zones';
 import { ZONE_NAMES } from '../../glossary';
 import { AXIS, Diagram, INK, pathOf, plot, Tag, WORDS, wrap, XTicks, YTicks } from './Diagram';
-import { RIDER } from './figures';
+import { RIDER, TESTS } from './figures';
 
 /** The diagrams of lessons 7 and 9 to 13 (Build 1, Stage 5b), made from the same block as those in drawings.tsx. */
 
@@ -233,7 +233,7 @@ export function ActivityPage() {
 /** The lesson's own session: four efforts of 4 minutes at 110% of FTP, with 3 minutes of easy riding between them. */
 const EFFORT: WorkoutStep = { kind: 'step', seconds: 240, intensity: 1.1 }, REST: WorkoutStep = { kind: 'step', seconds: 180, intensity: 0.5 };
 const SESSION: WorkoutBlock[] = [{ kind: 'step', seconds: 720, intensity: 0.6 }, { kind: 'repeat', times: 3, steps: [EFFORT, REST] }, EFFORT, { kind: 'step', seconds: 300, intensity: 0.5 }];
-const DEMAND = stcDemand(SESSION, RIDER.ftp, { joules: RIDER.stc, fast: USUAL_FAST })!;
+const DEMAND = stcDemand(SESSION, RIDER.ftp, { joules: RIDER.stc, fast: fastShare(RIDER.back, TESTS.easy, RIDER.ftp) })!;
 const TIMED = (() => { let at = 0; return flattenStepsWithSets(SESSION).map(({ step }) => { const from = at / 60; at += step.seconds; return { from, to: at / 60, share: stepIntensity(step), watts: Math.round(stepIntensity(step) * RIDER.ftp) }; }); })();
 const HARD = TIMED.filter((s) => s.share > 1), LENGTH = TIMED[TIMED.length - 1].to;
 /** The lines between the words; each word is read from the app for the share just under its line. */
@@ -273,7 +273,7 @@ export function DemandOfARide() {
           </>
         );
       }}>
-      Illustration: a rider with an FTP of {RIDER.ftp} watts and an STC of {(RIDER.stc / 1000).toFixed(1)} kilojoules, and four efforts of 4 minutes at 110% of FTP. The 3 minutes of easy riding after each effort give back only part of what it used, so each bar is higher than the one before. For this rider the session is marked “{DEMAND.word}”{DEMAND.over ? `, because the ${ORDINAL[DEMAND.over - 1]} effort would need more than all of the STC` : ''}.
+      Illustration: a rider with an FTP of {RIDER.ftp} watts and an STC of {(RIDER.stc / 1000).toFixed(1)} kilojoules who gets {Math.round(RIDER.back * 100)}% of it back in 3 minutes of easy riding, and four efforts of 4 minutes at 110% of FTP. The 3 minutes of easy riding after each effort give back only part of what it used, so each bar is higher than the one before. For this rider the session is marked “{DEMAND.word}”{DEMAND.over ? `, because the ${ORDINAL[DEMAND.over - 1]} effort would need more than all of the STC` : ''}.
     </Diagram>
   );
 }

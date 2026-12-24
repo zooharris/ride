@@ -307,8 +307,8 @@ export const LESSONS: Lesson[] = [
           <h2 class="h-sec">Form</h2>
           <p>Form is your fitness minus your fatigue, and it says how fresh you are. Fitness rises only while fatigue stands above it, so form is negative whenever your training is building. Antogo names the ranges of form, and its charts shade them. Under Antogo’s metrics the ranges are these.</p>
           <ol class="h-ol">
-            <li><b>Building, from −{-much} to −{-building}.</b> You are training more than your body is used to, at a rate it can absorb. This is where fitness is gained.</li>
-            <li><b>Too much, below −{-much}.</b> You are doing more than you can absorb, and an easier week is due.</li>
+            <li><b>Building, between −{-much} and −{-building}.</b> You are training more than your body is used to, at a rate it can absorb. This is where fitness is gained.</li>
+            <li><b>Too much, −{-much} or lower.</b> You are doing more than you can absorb, and an easier week is due.</li>
             <li><b>Balanced, from −{-building} to +{fresh}.</b> Your training is about what you are used to, as in a recovery week.</li>
             <li><b>Fresh, from +{fresh} to +{top}.</b> You are rested. This is where to be on the day of an event, although staying there for long means that fitness is falling.</li>
           </ol>
@@ -390,10 +390,10 @@ export const LESSONS: Lesson[] = [
         <DemandOfARide />
         <h2 class="h-sec">The five words</h2>
         <ol class="h-ol">
-          <li><b>Low.</b> The ride uses less than a quarter of your STC at its hardest moment.</li>
-          <li><b>Moderate.</b> It uses between a quarter and a half.</li>
-          <li><b>High.</b> It uses between a half and three quarters.</li>
-          <li><b>Very high.</b> It uses between three quarters and all of your STC. Expect the final efforts to take everything you have.</li>
+          <li><b>Low.</b> The ride uses less than 25% of your STC at its hardest moment.</li>
+          <li><b>Moderate.</b> It uses from 25% to 50%.</li>
+          <li><b>High.</b> It uses more than 50%, and up to 75%.</li>
+          <li><b>Very high.</b> It uses more than 75%, and up to all of your STC. Expect the final efforts to take everything you have.</li>
           <li><b>Beyond your STC.</b> At least one effort asks for more work above FTP than you have available when it begins. Ridden as written, you would not be able to finish it.</li>
         </ol>
         <p>In the Library’s list, a ride is marked only when its demand is beyond your STC, so that the list stays easy to scan. The full word is on the ride’s page. Press the <b>i</b> beside it to see how much of your STC the efforts use.</p>

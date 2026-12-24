@@ -204,7 +204,10 @@ export const FIXED: Record<MetricFamily, Fixed> = {
       hard: 0.75, ftpCurrent: 0.8,
       steady: 0.67, carbCentre: 0.4, labels: [0.7, 0.79, 0.87], even: 1.01, endurance: 0.57,
       // The events' figures (and endurance above): not converted yet at the rate of each event as really ridden. Known to be wrong, to be measured first.
-      event: { 'multi-day': 0.57, century: 0.59, other: 0.64, 'gran-fondo': 0.67, 'group-ride': 0.69, climbing: 0.71, 'time-trial': 0.85 } },
+      // Each event's own rate, measured on real rides (23 Dec 2026): Effective Load as a share of Training load is 76% for long
+      // continuous rides, 70% for group rides and races, 99% for time-trial efforts; a climbing event is put at 90%, between a
+      // steady climb (98%) and a surging ride. Effective Intensity is the conventional figure times the square root of that share.
+      event: { 'multi-day': 0.59, century: 0.61, other: 0.64, 'gran-fondo': 0.67, 'group-ride': 0.67, climbing: 0.78, 'time-trial': 0.95 } },
   },
 };
 /** The first set of Antogo's numbers (22 Dec 2026), kept only to check again the plans that were built on it. Never edit. */

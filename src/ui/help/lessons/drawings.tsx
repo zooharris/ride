@@ -15,7 +15,7 @@ const steps = (w: number[]): Array<[number, number]> => w.flatMap((v, i): Array<
 // ---------- 1. What Antogo measures ----------
 
 const FOUR: Array<{ name: string; what: string; sees: string }> = [
-  { name: 'Verified FTP', what: 'The highest power you can hold in a steady state', sees: 'Your training zones and the power targets of your workouts' },
+  { name: 'Verified FTP', what: 'The highest power you can hold in a steady state', sees: 'Your training zones and the power ranges of your workouts' },
   { name: 'STC', what: 'The work you can do above FTP before you have to ease off', sees: 'How long you can hold a hard effort, and which workouts ask too much' },
   { name: 'Recovery', what: 'How much of your STC returns in 3 minutes of easy riding', sees: 'Whether the rests in a workout are long enough for you to repeat its efforts' },
   { name: 'Effective Power', what: 'How demanding a ride was as a whole, as one figure in watts', sees: 'The intensity and load of each ride, and from them your fitness and fatigue' },

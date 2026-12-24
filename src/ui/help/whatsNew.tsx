@@ -2,6 +2,7 @@ import { BIKE_COMPUTER_NAME } from '../../appName';
 import { useEffect, useState } from 'preact/hooks';
 import { db, getSetting, setSetting } from '../../data/db';
 import { APP_SHORT_NAME } from '../../appName';
+import { EASY_TOP_PCT, SPRINT_SECONDS, STC_MOST } from './figures';
 
 /**
  * What's new (25 Nov 2026): shown once after an update, and kept in Help. The newest entry is first. Each entry says
@@ -11,6 +12,13 @@ import { APP_SHORT_NAME } from '../../appName';
 export interface NewsEntry { id: string; date: string; items: Array<{ title: string; text: string; help?: string }> }
 
 export const WHATS_NEW: NewsEntry[] = [
+  {
+    id: '2026-12-24', date: '24 December 2026', items: [
+      { title: 'Every target is a range', text: `Each step of a ride now gives you a range to stay in, and it is on target when your average is inside that range. Easy riding is up to ${EASY_TOP_PCT} of your FTP, with no lower limit. Only sprints of ${SPRINT_SECONDS} seconds or less are ridden all out. Every ride has a trainer version and a road version with wider ranges, and you choose between them when you send a ride or save it as a file. ${BIKE_COMPUTER_NAME} always uses the road version.`, help: 'library-ranges' },
+      { title: 'The Library’s rides, rewritten', text: 'Every ride has been rewritten so that each new step asks for something you can feel: a clearly different power, a different kind of effort, or a different cadence. The Library also has 24 new rides, from short days of 30 and 45 minutes to a long ride with hard efforts in it.', help: 'library-steps' },
+      { title: 'A plan that knows your STC', text: `Once an STC test has measured your Supra-Threshold Capacity, the work you can do above your FTP, your plan no longer offers rides that would use more than ${STC_MOST} of it. The daily check, the coach and the list for replacing a session follow the same limit. Rides already on your calendar stay where they are, and every ride remains in the Library for you to choose.`, help: 'plan-stc-limit' },
+    ],
+  },
   {
     id: '2026-12-22', date: '22 December 2026', items: [
       { title: 'Antogo’s own metrics', text: 'Effective Power, Effective Intensity and Effective Load follow your effort the way your body does. They lead every page now, with the conventional figures beside them on each ride. Settings, Metrics chooses which lead.', help: 'effective-power' },

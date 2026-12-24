@@ -243,7 +243,7 @@ const bi = (top: 110 | 120, spins: 6 | 8, x: number): WorkoutBlock[] => [
   st(5, 0.65, { label: 'Endurance', cadence: 90, cues: [c('focus', 0, 'Five steady minutes at 90. Let the pedaling settle.'), c('next', -30, 'Spin-ups next: twenty seconds as fast as you can pedal smoothly.')] }),
   rep(spins, 'Spin-ups',
     secs(20, x, { label: 'Spin-up', cadence: 120, cues: [c('hard', 0, 'Pedal faster and faster for twenty seconds. Slow down if it stops being smooth.')] }),
-    easySecs(100, { label: 'Easy', cues: [c('focus', 0, 'Easy, own cadence.')] })),
+    easySecs(100, { label: 'Easy', cues: [c('focus', 0, 'Easy, at any cadence you like.')] })),
   cool(5, undefined, 90),
 ];
 
@@ -272,7 +272,7 @@ const fl = (blocks: 2 | 3, at: number, legS: 30 | 45): WorkoutBlock[] => {
       easySecs(legS, { label: 'Right leg only', cues: [c('focus', 0, 'Switch legs. Pull through the top of the stroke.')] }),
       st(1, 0.5, { label: 'Both legs', cues: [c('focus', 0, 'Both legs. Keep the smoothness you just found.')] })),
     rep(2, 'Breathing',
-      st(4, 0.68, { label: 'Breathing to a count', cues: [c('focus', 0, 'Out for three strokes, in for two. Long breaths out slow everything down.'), c('why', 30, 'Breathing in a slow rhythm is a habit you can use on any hard climb.', 1)] }),
+      st(4, 0.68, { label: 'Breathing to a count', cues: [c('focus', 0, 'Breathe out for three pedal strokes and in for two. Keep the breaths long and calm.'), c('why', 30, 'Breathing in a slow rhythm is a habit you can use on any hard climb.', 1)] }),
       easy(2, again(2, -20, 'Another spell of counted breathing next.'))),
     cool(5),
   ];

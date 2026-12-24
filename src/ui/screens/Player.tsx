@@ -1,4 +1,5 @@
 import { metricNames } from '../../engine/metrics';
+import { plural } from '../../engine/plural';
 import { rideLoad } from '../../engine/metrics';
 import { coachSharesHealth, forCoach } from '../../coach/gate';
 import { canGoBack, goBack, replaceRoute } from '../router';
@@ -346,15 +347,15 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
               </>}
               {pad && !ramp && !isStc && (
                 <div class="pp-padsteps">
-                  <div class="caption">The {padSteps.length} steps</div>
+                  <div class="caption">The {plural(padSteps.length, 'step')}</div>
                   <div class="pp-padlist" style={`--rows:${Math.ceil(padSteps.length / 2)}`}>
                     {padSteps.map((st) => <div key={st.index}><i style={`background:${st.colour}`} /><b>{st.name}{st.cadence ? <span class="faint num"> · {st.cadence} rpm</span> : null}</b><span class="num">{mmss(st.seconds)} · {st.target}</span></div>)}
                   </div>
                 </div>
               )}
               {!isStc && <div class="pp-stepsline">
-                <span>{ramp ? `Step size ${rampStep} W · press the chart for more` : `${all.length} steps · press the chart to see them`}</span>
-                <button class="pp-link" onClick={() => setSheet(true)}>{ramp ? 'The test ›' : <><span class="pp-all">All {all.length} steps</span><span class="pp-few">Steps</span> ›</>}</button>
+                <span>{ramp ? `Step size ${rampStep} W · press the chart for more` : `${plural(all.length, 'step')} · press the chart to see ${all.length === 1 ? 'it' : 'them'}`}</span>
+                <button class="pp-link" onClick={() => setSheet(true)}>{ramp ? 'The test ›' : <><span class="pp-all">{all.length === 1 ? '1 step' : `All ${all.length} steps`}</span><span class="pp-few">Steps</span> ›</>}</button>
               </div>}
             </section>
           </div>

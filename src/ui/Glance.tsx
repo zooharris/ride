@@ -1,4 +1,5 @@
 import { fullNameTip } from './glossary';
+import { plural } from '../engine/plural';
 import { metricNames, midSentence } from '../engine/metrics';
 import { SOURCE_MARK } from '../engine/sourceMarks';
 import { useEffect, useState } from 'preact/hooks';
@@ -204,7 +205,7 @@ export function PlanTimeline({ weeks, goalDate, event, bars = false, height }: {
   const h = hover;
   return (
     <div class="timeline" style="position:relative" ref={box}>
-      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style="display:block;width:100%" role="img" aria-label={`Plan of ${n} weeks: ${phasesUsed.map((p) => PHASE_WORD[p]).join(', ')}`}
+      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style="display:block;width:100%" role="img" aria-label={`Plan of ${plural(n, 'week')}: ${phasesUsed.map((p) => PHASE_WORD[p]).join(', ')}`}
         onMouseMove={(e) => { const r = (e.currentTarget as SVGSVGElement).getBoundingClientRect(); const px = ((e.clientX - r.left) / r.width) * W; const i = Math.floor((px - padL) / cw); setHover(i >= 0 && i < n ? i : null); }}
         onMouseLeave={() => setHover(null)}>
         {bars && [0, step, 2 * step, 3 * step].filter((v) => v <= top).map((v) => <g key={v}><line x1={padL} x2={W - padR} y1={y(v)} y2={y(v)} stroke="var(--grid)" stroke-dasharray="2 4" /><text x={padL - 5} y={y(v) + 3} font-size="10" text-anchor="end" fill="var(--ink-3)">{v}</text></g>)}

@@ -99,7 +99,7 @@ export function WorkingOut() {
         <div style="min-width:0;flex:1 1 260px">
           <b>Working out Effective figures for your past rides: {words}</b>
           <div class="muted small">You can use Antogo as usual while this finishes. Until then, your past rides show their earlier figures.</div>
-          <div class="ws-track" style="margin:10px 0 0" role="img" aria-label={`${words} rides`}><div class="ws-fill" style={`width:${(past.done / past.total) * 100}%`} /></div>
+          <div class="ws-track" style="margin:10px 0 0" role="img" aria-label={`${words} ${past.total === 1 ? 'ride' : 'rides'}`}><div class="ws-fill" style={`width:${(past.done / past.total) * 100}%`} /></div>
         </div>
       </div>
     </div>

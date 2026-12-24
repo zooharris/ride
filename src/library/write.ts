@@ -86,7 +86,7 @@ export const WHY_DESCENDING = 'Every effort has the same target. The longest com
 /** Efforts that open with a minute well above their target, to bring the breathing up. On the road each is one steady effort: a minute is hard to hit there. */
 export const fastStarts = (times: number, label: string, minutes: number, rest: WorkoutStep, cues?: Cue[]): WorkoutBlock =>
   rep(times, label,
-    st(1, 1.18, { label: `${label}, fast start`, cues: [{ at: 0, text: 'Open hard: one minute well above the target, to bring the breathing up.', kind: 'focus' }] }),
+    st(1, 1.18, { label: `${label}, fast start`, cues: [{ at: 0, text: 'Start hard: one minute well above the main target, to bring your breathing up.', kind: 'focus' }] }),
     st(minutes - 1, 1.075, { label: `${label}, settle`, cues: cues ?? [{ at: 0, text: 'Now settle, and hold this to the end.', kind: 'focus' }] }),
     rest);
 export const WHY_FAST_STARTS = 'On the trainer, the first minute of each effort is harder than the rest. It brings your breathing up sooner, so you spend more of the effort breathing hard, which is what this ride is for.';

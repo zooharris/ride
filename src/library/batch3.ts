@@ -80,7 +80,7 @@ export const BATCH3: Workout[] = [
     purpose: 'Five two-minute VO2max efforts that leave you breathing very hard, then twenty steady minutes at sweet spot, a firm effort just below your threshold. The second part asks you to settle down and hold one pace.',
     physiology: 'Your ability to ride hard for two minutes at a time, and then hold a firm effort on legs that have already worked.',
     blocks: [warm(12), rep(5, 'VO2max', st(2, 1.06, { label: 'VO2max', cues: [say('Lift over threshold for two minutes. Deep, steady breaths.'), LAST] }), rec(4.5, 'Recover. Easy, until your breathing settles.')),
-      st(20, 0.91, { label: 'Sweet spot', cues: [say('Twenty minutes of sweet spot. Find a rhythm and stay in it.'), at(600, 'Halfway. Hands loose, shoulders down.'), lastMinute('Last minute. Steady to the end.')] }), cool(10.5)] }),
+      st(20, 0.91, { label: 'Sweet spot', cues: [say('Twenty minutes of sweet spot. Find a rhythm and stay in it.'), at(600, 'Halfway. Relax your hands and shoulders.'), lastMinute('Last minute. Steady to the end.')] }), cool(10.5)] }),
   ride({ id: 'c-vo2-long-150', name: 'Mount Pleasant', subtitle: 'Long 2:30 with VO2max 6 × 2', family: 'vo2max', bases: BOTH,
     purpose: 'Two and a half hours, mostly easy zone 2, with six two-minute climbs above threshold in the middle hour and twenty minutes at tempo, a comfortably hard effort, near the end. The hard efforts are short and well apart.',
     physiology: 'Your endurance on a long ride with hills, and your ability to ride briskly near the end of it.',

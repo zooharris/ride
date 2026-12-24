@@ -246,7 +246,7 @@ export const BATCH1: Workout[] = [
   ride({ id: 'b1-mix-hillygroup-75', name: 'Luray', subtitle: 'Hilly group ride 75', family: 'threshold', bases: POWER, tag: { purpose: 'mixed' },
     purpose: 'Seventy-five minutes like a group ride over hills: tempo on the flat, three climbs at threshold, which is about your FTP, and one hard minute over the top of the second. There is easy riding between them.',
     physiology: 'Your ability to climb hard, keep going over the top, and recover before the next hill.',
-    blocks: [warm(12), st(8, 0.815, { label: 'Tempo' }), st(4, 0.985, { label: 'Climb', cues: [{ at: 0, text: 'A climb: threshold, seated.' }] }), z2(6), st(5, 0.985, { label: 'Climb' }), st(1, 1.2, { label: 'Over the top', cues: [{ at: 0, text: 'Attack over the top!' }] }), z2(8), st(8, 0.83, { label: 'Tempo' }), st(4, 1.005, { label: 'Climb', cues: [{ at: 0, text: 'Last climb.' }] }), z2(9), cool(10)] }),
+    blocks: [warm(12), st(8, 0.815, { label: 'Tempo' }), st(4, 0.985, { label: 'Climb', cues: [{ at: 0, text: 'A climb: threshold, seated.' }] }), z2(6), st(5, 0.985, { label: 'Climb' }), st(1, 1.2, { label: 'Over the top', cues: [{ at: 0, text: 'One very hard minute, over the top!' }] }), z2(8), st(8, 0.83, { label: 'Tempo' }), st(4, 1.005, { label: 'Climb', cues: [{ at: 0, text: 'Last climb.' }] }), z2(9), cool(10)] }),
 
   // ── Anaerobic ────────────────────────────────────────────────────────────
   ride({ id: 'b1-ana-hr-hill-5x2', name: 'Hogback', subtitle: 'Anaerobic hill repeats 5 × 2 by heart rate', family: 'anaerobic', bases: BOTH,

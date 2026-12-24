@@ -288,5 +288,7 @@ export function fmtValue(def: MeasureDef, v: number | undefined | null, withUnit
   if (def.id === 'form') { const r = Math.round(v); return r > 0 ? `+${r}` : r < 0 ? `−${-r}` : '0'; }
   const n = def.digits === 0 ? Math.round(v).toLocaleString() : v.toFixed(def.digits);
   const s = n.replace(/^-/, '−');
-  return withUnit && def.unit ? `${s}${def.unit === '%' ? '%' : ` ${def.unit}`}` : s;
+  // A unit that is a word is singular for one: "1 ride", "1 day", "1 step" (24 Dec 2026).
+  const unit = n === '1' && ['rides', 'days', 'steps', 'sessions'].includes(def.unit) ? def.unit.slice(0, -1) : def.unit;
+  return withUnit && unit ? `${s}${unit === '%' ? '%' : ` ${unit}`}` : s;
 }

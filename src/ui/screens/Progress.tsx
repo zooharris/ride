@@ -611,7 +611,7 @@ export function pageFacts({ data, from, to, range, series, curves, tests, plan, 
   let trained = 0, daysIn = 0;
   for (let d = heatFrom; d <= to; d = addDays(d, 1)) { daysIn++; if (load.has(d)) trained++; }
   const longest = rides.reduce((m, r) => (r.seconds > (m?.seconds ?? 0) ? r : m), undefined as Ride | undefined);
-  readouts.consistency = `${streak} week${streak === 1 ? '' : 's'} in a row with training · trained ${trained} of ${daysIn} days in this range${longest ? ` · longest ${hm(longest.seconds / 3600)} (${short(longest.date)})` : ''}`;
+  readouts.consistency = `${streak} week${streak === 1 ? '' : 's'} in a row with training · trained ${trained} of ${plural(daysIn, 'day')} in this range${longest ? ` · longest ${hm(longest.seconds / 3600)} (${short(longest.date)})` : ''}`;
 
   // totals: this calendar year so far
   const year = to.slice(0, 4);
@@ -909,7 +909,7 @@ function PowerCurveCard({ curvesState, from, to, range, ftp, weightKg, readout, 
       explain={`Your best average power for each length of effort, from a 1-second sprint to two hours. The solid line is the best in the range above; the dashed line is what you compare it with: the range of the same length before it, this calendar year's best, or the best of everything synced.`}
       foot={withPower.length ? <div class="pc-ctl"><span class="faint small">compare with</span>{opts.map(([k, l]) => <button key={k} class={`chip sm${cmp === k ? ' on' : ''}`} aria-pressed={cmp === k} onClick={() => setCmp(k)}>{l}</button>)}</div> : undefined}>
       {withPower.length === 0 ? (
-        <div class="empty small">{prog?.error ? `Could not build the curve: ${prog.error}` : building ? `Building the power curve: ${prog!.done} of ${prog!.total} rides read…` : 'Rides with a power meter draw here.'}</div>
+        <div class="empty small">{prog?.error ? `Could not build the curve: ${prog.error}` : building ? `Building the power curve: ${prog!.done} of ${plural(prog!.total, 'ride')} read…` : 'Rides with a power meter draw here.'}</div>
       ) : (
         <>
           <Opens target="card:power" card="power"><Fill initial={180}>{(h) => <LineChart

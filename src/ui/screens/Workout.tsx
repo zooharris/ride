@@ -1,4 +1,5 @@
 import { figuresLine, shown } from '../../player/shown';
+import { plural } from '../../engine/plural';
 import { useRampStep } from '../useRampStep';
 import { rampAbout, rampWords } from '../../player/timeline';
 import { oneLoadName } from '../activityNumbers';
@@ -296,7 +297,7 @@ function SessionScreen({ w, backHref, planned, recording, history, units, milesO
           )}
           {w.kind !== 'walk' && w.kind !== 'run' && (
             <details style="margin-top:10px"><summary class="small muted">What the watch will show, step by step</summary>
-              <pre class="panel small" style="white-space:pre-wrap;margin-top:8px;font-family:inherit">{sessionSteps(w).map((l) => /^\d+x$/.test(l) ? `${l.slice(0, -1)} sets of:` : l.replace(/^- /, '  ')).join('\n')}</pre>
+              <pre class="panel small" style="white-space:pre-wrap;margin-top:8px;font-family:inherit">{sessionSteps(w).map((l) => /^\d+x$/.test(l) ? `${plural(Number(l.slice(0, -1)), 'set')} of:` : l.replace(/^- /, '  ')).join('\n')}</pre>
               <p class="faint small">"Press lap" steps end when you press the lap button; the time after a set is only the estimate the plan uses. Rests and holds count down on the watch. Repeated sets appear as repeats.</p>
             </details>
           )}

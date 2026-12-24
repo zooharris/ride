@@ -280,12 +280,12 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
   // Judged against the version it was ridden in: the trainer's, or the road's wider ranges (Build 2, 23 Dec 2026).
   const rodeAs = w && versionFor(w, riddenWhere(r, p, !!playerLaps?.some((l) => l.step != null)), profile.ftp);
   const judgedAs = rodeAs && sentBreath ? breathPowerVersion(rodeAs, profile, breathTable) : rodeAs;
-  const analysis: Analysis | undefined = streams && judgedAs && judgedAs.kind === 'ride' ? readAgainst(judgedAs, profile, basis, streams.time, streams.watts, streams.heartrate, laps) : undefined;
+  const analysis: Analysis | undefined = useMemo(() => (streams && judgedAs && judgedAs.kind === 'ride' ? readAgainst(judgedAs, profile, basis, streams.time, streams.watts, streams.heartrate, laps, streams.pauses) : undefined), [streams, judgedAs, profile, basis, laps]);
   // Planned targets for both charts: the ride's own basis as analysed, the other converted (watts to the matching heart rate, and back).
-  const targets = streams && w && w.kind === 'ride' ? {
-    watts: streams.watts?.length ? (basis === 'power' ? analysis : readAgainst(rodeAs!, profile, 'power', streams.time, streams.watts, streams.heartrate, laps)) : undefined,
-    hr: streams.heartrate?.length ? (basis === 'hr' ? analysis : readAgainst(rodeAs!, profile, 'hr', streams.time, streams.watts, streams.heartrate, laps)) : undefined,
-  } : undefined;
+  const targets = useMemo(() => (streams && w && w.kind === 'ride' ? {
+    watts: streams.watts?.length ? (basis === 'power' ? analysis : readAgainst(rodeAs!, profile, 'power', streams.time, streams.watts, streams.heartrate, laps, streams.pauses)) : undefined,
+    hr: streams.heartrate?.length ? (basis === 'hr' ? analysis : readAgainst(rodeAs!, profile, 'hr', streams.time, streams.watts, streams.heartrate, laps, streams.pauses)) : undefined,
+  } : undefined), [streams, w, rodeAs, profile, basis, laps, analysis]);
   // Part A9: a ramp's header says how far it was ridden (its best minute), not how it measured against a plan it has no length for.
   const rampTop = w?.test === 'ramp' && streams?.watts?.length && (r.name === w.name || shapedLikeTest('ramp', streams.watts, streams.time)) ? (() => { const b = bestAverage(streams.watts!, 60); return b != null ? Math.round(b) : undefined; })() : undefined;
   // Breathing is cut where a strap froze (2E), so nothing frozen is drawn or read.
@@ -322,7 +322,7 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
     const measure: TargetMeasure = (p?.rodeByBreath || p?.sentBreath) && breathZones(profile) ? 've' : (p?.basis ?? basis) === 'hr' ? 'hr' : 'watts';
     const has = measure === 'watts' ? !!shown.watts?.length : measure === 'hr' ? !!shown.heartrate?.length : !!shown.ve?.some((v) => v > 0);
     const forTarget = judgedAs && judgedAs.kind === 'ride' && !testKind && has
-      ? playerAligned(readAgainst(judgedAs, dayProfile, measure === 'hr' ? 'hr' : 'power', shown.time, shown.watts, shown.heartrate, laps), playerLaps) : undefined;
+      ? playerAligned(readAgainst(judgedAs, dayProfile, measure === 'hr' ? 'hr' : 'power', shown.time, shown.watts, shown.heartrate, laps, shown.pauses), playerLaps) : undefined;
     const steps = judgedAs && judgedAs.kind === 'ride' ? flattenStepsWithSets(judgedAs.blocks).map((x) => x.step) : [];
     const tl = measure === 've' && judgedAs ? buildTimeline(judgedAs, dayProfile) : [];
     const target = forTarget ? targetBands({ measure, analysis: forTarget, free: steps.map((st) => !!st.allOut || !(st.intensity > 0)), breath: tl.map((x) => breathBand(x, dayProfile)) }) : undefined;

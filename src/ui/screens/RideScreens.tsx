@@ -25,7 +25,7 @@ import { targetWords } from '../../player/shown';
 import { breathTrend } from '../../player/breathControl';
 import { CUE_WORDS, hrSlot, zoneWords } from '../../player/hrCue';
 import { metricNames } from '../../engine/metrics';
-import { isEffort, observation, observationHr, stepStats, timeInZone, type StepStats } from '../../player/summary';
+import { isEffort, observation, observationHr, stepStats, stopsOf, timeInZone, type StepStats } from '../../player/summary';
 import { PRACTICE_RIDE } from '../../engine/practice';
 import { rideFigures } from '../../player/figures';
 import { heartMove, runs, skippedSpans, stepCaption, wasSkipped } from '../../player/ridden';
@@ -1164,7 +1164,7 @@ export function RideDone({ rec, workout, planned, timeline, profile, recovered, 
   const byBreath = !!rec.byBreath && !!breathZones(asRidden);
   const by: 'power' | 'hr' | 'breath' = byBreath ? 'breath' : rec.basis;
   const bandOf = (s: TimelineStep) => (byBreath ? breathBand(s, asRidden) : undefined) ?? targetBand(s, rec.basis, asRidden);
-  const stats = stepStats(rec.samples, timeline, bandOf, by);
+  const stats = stepStats(rec.samples, timeline, bandOf, by, stopsOf(rec.events));
   const work = stats.filter((s) => isEffort(s.step, by) && s.seconds > 0);
   const doneSteps = stats.filter((s) => s.seconds >= s.step.seconds * 0.9).length;
   const note = byBreath ? observationHr(stats, 'breathing') : byHr ? observationHr(stats) : observation(stats);

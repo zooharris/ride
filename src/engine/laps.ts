@@ -12,21 +12,32 @@ export interface LapStreams { time: number[]; watts?: Nums; heartrate?: Nums; pa
 
 const ok = (x: number | null | undefined): x is number => x != null && isFinite(x);
 
+/**
+ * The one calculation of what was ridden over stretches of a recording (24 Dec 2026): the laps of an activity, the steps
+ * of its plan and the steps in the player's own summary all take their averages from here, so they cannot disagree.
+ * Coasting is zero power and counts; a missing reading and stopped time do not (engine/ridePower). Heart rate is averaged
+ * over the readings above zero, with stopped time left out (engine/ownNumbers). A recording whose power is never above
+ * zero has no power meter behind it, so it has no average. A stretch ends as the next begins: its last second is the one before.
+ */
+export function averagesOver(s: LapStreams, stretches: Array<{ start: number; end: number }>): Array<{ watts?: number; hr?: number }> {
+  if (!stretches.length || !s.time.length) return stretches.map(() => ({}));
+  const clean = (xs: Nums) => xs.map((x) => (ok(x) ? x : null));
+  const above = (xs?: Nums): xs is Nums => !!xs?.some((x) => ok(x) && x > 0);
+  const last = (i: number) => (stretches[i + 1]?.start === stretches[i].end ? stretches[i].end - 1 : stretches[i].end);
+  const parts = above(s.watts) ? ridePower({ time: s.time, watts: clean(s.watts), stops: s.pauses }, stretches.map((l, i) => ({ from: l.start, to: last(i) }))).parts : undefined;
+  const H = above(s.heartrate) ? ridingSeconds(s.time, clean(s.heartrate), s.pauses) : undefined, at = (t: number) => Math.max(0, Math.round(t - s.time[0]));
+  return stretches.map((l, i) => {
+    if (l.end <= l.start) return {};
+    const watts = parts?.[i].n ? averagePower(parts[i]) : undefined, hr = H && averageHeart(H.slice(at(l.start), at(last(i) + 1)));
+    return { ...(watts != null ? { watts } : {}), ...(hr != null ? { hr } : {}) };
+  });
+}
+
 /** The laps, with the averages they lack filled in where the recording has them. One that came with its lap is kept. */
 export function withAverages(laps: LapIn[], s: LapStreams): LapIn[] {
-  if (!laps.length || s.time.length < 2) return laps;
-  const needW = !!s.watts?.some(ok) && laps.some((l) => l.avgWatts == null), needH = !!s.heartrate?.some((x) => ok(x) && x > 0) && laps.some((l) => l.avgHr == null);
-  if (!needW && !needH) return laps;
-  const clean = (xs: Nums) => xs.map((x) => (ok(x) ? x : null));
-  // A lap ends as the next begins: its last second is the one before.
-  const last = (i: number) => (laps[i + 1]?.start === laps[i].end ? laps[i].end - 1 : laps[i].end);
-  const parts = needW ? ridePower({ time: s.time, watts: clean(s.watts!), stops: s.pauses }, laps.map((l, i) => ({ from: l.start, to: last(i) }))).parts : undefined;
-  const H = needH ? ridingSeconds(s.time, clean(s.heartrate!), s.pauses) : undefined;
-  return laps.map((l, i) => {
-    const w = l.avgWatts ?? (parts?.[i]?.n ? averagePower(parts[i]) : undefined);
-    const h = l.avgHr ?? (H ? averageHeart(H.slice(Math.round(l.start - s.time[0]), Math.round(last(i) - s.time[0]) + 1)) : undefined);
-    return { ...l, avgWatts: w, avgHr: h };
-  });
+  if (!laps.length || s.time.length < 2 || laps.every((l) => l.avgWatts != null && l.avgHr != null)) return laps;
+  const got = averagesOver(s, laps);
+  return laps.map((l, i) => ({ ...l, avgWatts: l.avgWatts ?? got[i].watts, avgHr: l.avgHr ?? got[i].hr }));
 }
 
 /** A lap's average as a share of the threshold it is read against; nothing where either is not there. */

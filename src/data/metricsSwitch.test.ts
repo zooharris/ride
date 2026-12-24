@@ -47,7 +47,7 @@ describe('past rides are worked out once', () => {
     await withFile('a', '2026-10-20');
     await startChangeOver();
     const r = (await db.rides.get('a'))!, own = (await db.own.get('a'))!, sums = ridePower({ time: Array.from({ length: 3600 }, (_, i) => i), watts: Array.from({ length: 3600 }, (_, i) => uneven(i)) }).ride;
-    expect(OWN_VERSION).toBe(7); expect(READ_VERSION).toBe(4); expect(own.v).toBe(7);
+    expect(OWN_VERSION).toBe(7); expect(READ_VERSION).toBe(5); expect(own.v).toBe(7);
     expect(r.normalizedPower).toBe(Math.round(weightedPower(sums)!)); expect(r.averagePower).toBe(Math.round(averagePower(sums)!));
     expect(r.effectivePower).toBe(Math.round(effectivePower(sums)!)); expect(r.effectiveFrom).toBe('recording'); expect(own.nums.effectivePower).toBe(r.effectivePower);
     expect(r.tss).toBe(Math.round((3600 * (r.normalizedPower! / 250) ** 2) / 36)); expect(r.effectiveLoad).toBe(Math.round((3600 * (r.effectivePower! / 250) ** 2) / 36));

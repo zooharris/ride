@@ -112,7 +112,7 @@ export function renderIntervalsText(workout: Workout, basis: Basis, ladders?: La
       lines.push(renderStep(b, basis, ftp, ladders));
     } else {
       lines.push('');
-      lines.push(`${b.label ?? 'Set'} ${b.times}x`);
+      lines.push(`${nameInWords(b.label ?? '') || 'Set'} ${b.times}x`);
       for (const st of b.steps) lines.push(renderStep(st, basis, ftp, ladders));
       lines.push('');
     }
@@ -126,6 +126,20 @@ export function renderIntervalsText(workout: Workout, basis: Basis, ladders?: La
  * couple of dozen watts) or 20% of threshold heart rate (about 30 bpm).
  */
 export const NO_FLOOR: Record<Basis, number> = { power: 0.1, hr: 0.2 };
+
+const ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+const inWords = (n: number): string => (n < 20 ? ONES[n] : n < 100 ? `${TENS[Math.floor(n / 10)]}${n % 10 ? `-${ONES[n % 10]}` : ''}`
+  : n < 1000 ? `${ONES[Math.floor(n / 100)]} hundred${n % 100 ? ` ${inWords(n % 100)}` : ''}` : n < 1e6 ? `${inWords(Math.floor(n / 1000))} thousand${n % 1000 ? ` ${inWords(n % 1000)}` : ''}` : '');
+/**
+ * A step's name as Intervals.icu is sent it: a number in a name can be read as the step's length or target, and the watch
+ * then shows no name, so numbers are written as words ("Ladder three min", "Zone two", "VO two max"). Only in that text:
+ * on Antogo's own screens a ride's names are as the ride has them (24 Dec 2026).
+ */
+export function nameInWords(name: string): string {
+  return name.replace(/(\d)\s*[-–—]\s*(?=\d)/g, '$1 to ').replace(/(\d)\s*[/:×x]\s*(?=\d)/g, '$1 ').replace(/(\d)s\b/g, '$1 seconds').replace(/(\d)%/g, '$1 percent')
+    .replace(/\d+(?:\.\d+)?/g, (m) => ` ${inWords(Math.round(Number(m)))} `).replace(/\s+/g, ' ').replace(/ ([,.;:)])/g, '$1').trim();
+}
 
 function renderStep(step: WorkoutStep, basis: Basis, ftp: number, ladders?: Ladders): string {
   // An all-out step has no target: Intervals.icu's "freeride" step, which reaches a bike computer as an open step.
@@ -141,7 +155,8 @@ function renderStep(step: WorkoutStep, basis: Basis, ftp: number, ladders?: Ladd
   const e = ends(), target = step.single && basis === 'power' ? `${pct(middleOf(step))}%` : `${e.lo}-${e.hi}%`;
   const unit = basis === 'power' ? '' : ' LTHR';
   const cadence = step.cadence ? ` ${step.cadence}rpm` : '';
-  const label = step.label ? `${step.label} ` : '';
+  // A breathing target added to the name (library/breathSend) keeps its numbers: they are what the rider rides to.
+  const [own, breath] = (step.label ?? '').split(/(?= · breathing )/), name = `${nameInWords(own ?? '')}${breath ?? ''}`.trim(), label = name ? `${name} ` : '';
   return `- ${label}${formatDuration(step.seconds)} ${target}${unit}${cadence}`;
 }
 

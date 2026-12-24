@@ -154,6 +154,23 @@ describe('workout', () => {
     expect(t).toContain('- 5m 10-55%');
     expect(t).not.toContain('LTHR');
   });
+  it('no step or set of any Library ride carries a digit in its name, in either version, by power or heart rate; the ride keeps its own names', async () => {
+    const { nameInWords } = await import('./workout'), { LIBRARY } = await import('../library/workouts'), { rideVersion } = await import('./ranges');
+    expect(['Ladder 3 min', 'Zone 2, quick feet', 'VO2max 1 of 5', '30/15s', '20/40s', 'Sweet spot, 75 rpm', 'Cadence 110', 'Sets of 8-10', '5x5', 'Hard'].map(nameInWords))
+      .toEqual(['Ladder three min', 'Zone two, quick feet', 'VO two max one of five', 'thirty fifteen seconds', 'twenty forty seconds', 'Sweet spot, seventy-five rpm', 'Cadence one hundred ten', 'Sets of eight to ten', 'five five', 'Hard']);
+    let named = 0;
+    for (const w of LIBRARY.filter((x) => x.kind === 'ride')) {
+      const before = JSON.stringify(w);
+      for (const where of ['trainer', 'outdoor'] as const) for (const basis of w.bases) for (const line of renderIntervalsText(rideVersion(w, where, 200), basis).split('\n').filter(Boolean)) {
+        // What is left once the length, target and cadence are taken off a step, and the count off a set, is the name.
+        const name = line.startsWith('- ') ? line.slice(2).replace(/ ?(?:\d+h)?(?:\d+m)?(?:\d+s)? (?:freeride|[\d-]+%(?: LTHR)?(?: \d+rpm)?)$/, '') : line.replace(/ \d+x$/, '');
+        expect(name, `${w.name}: ${line}`).not.toMatch(/\d/);
+        if (name) named++;
+      }
+      expect(JSON.stringify(w)).toBe(before);
+    }
+    expect(named).toBeGreaterThan(3000);
+  });
   it('renders HR text entirely in % LTHR', () => {
     const t = renderIntervalsText(sweetSpot, 'hr');
     expect(t.split('\n').filter((l) => l.startsWith('- ')).every((l) => l.includes('LTHR'))).toBe(true);

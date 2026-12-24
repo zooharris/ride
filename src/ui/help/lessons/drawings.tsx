@@ -34,7 +34,7 @@ export function FourMeasures() {
         let y = HEAD;
         return (
           <>
-            <Tag x={2} y={14} lines={['What Antogo knows']} size={fs} /><Tag x={x2} y={14} lines={['What you see in the app']} size={fs} />
+            <Tag x={2} y={14} lines={['What Antogo knows']} size={fs} /><Tag x={x2} y={14} lines={['What you see in the app']} size={W < 280 ? 10 : fs} />
             {rows(W).map((r, i) => {
               const group = i === 0 ? 'Measured in two test rides' : i === 3 ? 'Worked out from every ride with power' : '';
               if (group) y += GROUP;
@@ -239,7 +239,7 @@ export function FastAndSlow() {
             })}
             <line x1={p.x0} x2={p.x1} y1={p.y(RIDER.ftp)} y2={p.y(RIDER.ftp)} stroke={INK.main} stroke-width="2.2" />
             <Tag x={p.x1 - 2} y={p.y(RIDER.ftp) + 18} anchor="end" lines={['FTP, 258 W']} size={AXIS} />
-            <text x={(p.x0 + p.x1) / 2} y={p.y0 + 19} fill={INK.soft} font-size={AXIS} text-anchor="middle">Width shows time; the scale begins at 200 W</text>
+            <text x={(p.x0 + p.x1) / 2} y={p.y0 + 19} fill={INK.soft} font-size={W < 280 ? 10 : AXIS} text-anchor="middle">Width shows time; the scale begins at 200 W</text>
           </>
         );
       }}>

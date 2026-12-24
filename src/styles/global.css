@@ -3455,3 +3455,48 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
 .stc-beyond-line { display: block; margin-top: 3px; }
 .stc-beyond-line .tag { color: color-mix(in srgb, var(--bad) 78%, var(--ink)); font-size: 11.5px; padding: 1px 8px; }
 .rd-ftp.at-left { right: auto; left: 0; }
+
+/* Names are shown whole (24 Dec 2026): a name too long for its line takes a second one, in lists and in the month. */
+.cal-item .t b, .ride-row-t b, .ride-row-t span { white-space: normal; overflow-wrap: anywhere; }
+.month-item .mi-name { white-space: normal; overflow: visible; overflow-wrap: break-word; hyphens: auto; }
+.month-item .mi-top { align-items: flex-start; }
+.month-item .mi-top > :first-child { flex: 0 0 auto; }
+@media (max-width: 599px) {
+  .month-cell { padding-left: 2px; padding-right: 2px; }
+  .month-item .mi-top { flex-wrap: wrap; gap: 2px 3px; }
+  .month-item .mi-top .mi-name { flex: 1 0 100%; font-size: 9.5px; }
+}
+/* The ride's own title in the player's head: whole, on a second line where one is not enough. */
+@media (orientation: portrait) { .rp .rp-sub { white-space: normal; line-height: 1.2; } }
+/* The smallest iPhones, 320 to 374 points wide (24 Dec 2026). Nothing here applies to a wider screen. */
+@media (max-width: 374px) {
+  /* The month has no room for a name in a day this narrow: the mark, the kind and the picture stay, and the name is read out. */
+  .month-item .mi-top .mi-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .month-item .mi-top .kind-tile { width: 14px !important; flex-basis: 14px !important; }
+  /* A session's row: its picture first, then its words across the whole row. */
+  .cal-item, .cal-item > a.row { flex-wrap: wrap; row-gap: 6px; }
+  .cal-item:has(> a.row) { flex-wrap: nowrap; }
+  .cal-item .t { flex: 1 1 100%; order: 3; }
+  .cal-item .t ~ * { order: 4; }
+  .cal-item.act .act-load { order: 2; margin-left: auto; }
+  .seg { flex-wrap: wrap; max-width: 100%; }
+  .seg button { padding-left: 9px; padding-right: 9px; }
+  .seg.kinds { flex-wrap: nowrap; }
+  .seg.kinds button { padding: 8px 2px; }
+  .seg.kinds button svg { display: none; }
+  .send-row { flex-wrap: wrap; }
+  .week-row { grid-template-columns: 32px 48px minmax(0, 1fr); gap: 6px; }
+  .week-row > * { min-width: 0; }
+  .week-row .seg button { padding: 7px 3px; font-size: 11.5px; }
+  .plan-edit-btns { flex-wrap: wrap; }
+  .stat-boxes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kn-h, .kn-r { grid-template-columns: minmax(60px, 1fr) 46px 40px 40px 30px; gap: 3px; }
+  .kn-t svg { width: 30px; }
+  .th-row.th-stc { grid-template-columns: minmax(0, 1fr) auto; }
+  .th-row.th-stc > :first-child { white-space: normal; }
+  /* The dial first, and what it means under it, across the card. */
+  .readiness .rd-top { flex-wrap: wrap; }
+  .readiness .rd-top .rd-advice { flex: 1 1 100%; }
+  .chip { white-space: normal; text-align: left; max-width: 100%; }
+  .kn-m { white-space: normal; overflow: visible; font-size: 12px; }
+}

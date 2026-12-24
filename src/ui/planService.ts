@@ -333,8 +333,7 @@ export function pastPlanSessions(data: AppData, from: string, before: string): P
   const HARD = ['tempo', 'sweetspot', 'threshold', 'vo2max', 'anaerobic'];
   for (const p of data.planned) {
     if (!p.planId || p.date < from || p.date >= before) continue;
-    // An old Upperville already ridden counts as the easy ride it was, not the sweet spot day it is now.
-    const w = findWorkout(data.mine, gaveOldUpperville(p) ? CLARKES_GAP : p.workoutId);
+    const w = findWorkout(data.mine, p.workoutId);   // an old Upperville already ridden is Clarke's Gap here: the calendar is read so (data/uppervilleMove)
     if (!w) continue;
     const c = contribution(w);
     const type = w.kind !== 'ride' ? w.kind : w.family === 'test' ? 'test' : /openers/i.test(`${w.name} ${w.subtitle ?? ''}`) ? 'openers' : HARD.includes(w.family) ? w.family : w.family === 'recovery' ? 'recovery' : 'endurance';   // the shopper tells the long ride by its reason and its day

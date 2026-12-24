@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db, DEFAULT_PROFILE, setSetting, untracked } from './db';
 import { DEVICE_VIA } from './devicesync';
 import { MemoryFolder } from './folder/store';
+import { asPlacedThen } from './uppervilleMove';
 import { folderRound } from './folderSync';
 import { availabilityOf, EQUIPMENT_SETS } from '../engine/sweep';
 import { addDays, today } from '../engine/load';
@@ -129,10 +130,10 @@ describe('across the rider’s devices', () => {
 describe('an old Upperville already ridden', () => {
   it('counts in the week as the easy long ride it was; one the rider chose, or a plan meant for sweet spot, as what it is now', async () => {
     const { pastPlanSessions } = await import('../ui/planService');
-    const day = (n: number) => addDays(today(), -n), done = { status: 'completed' as const, activityId: 'r' };
-    const planned = [entry('easy', { ...done, date: day(3) }), entry('chosen', { ...done, date: day(2), userEdited: true, replacedAt: STAMP }), entry('meant', { ...done, date: day(1), reason: 'Sweet spot: this week asks for 55 minutes just under FTP.' })];
-    const seen = pastPlanSessions({ planned, mine: [] } as never, day(5), today());
-    expect(seen.map((x) => [x.date, x.workout.id, x.type])).toEqual([[day(3), SAME, 'endurance'], [day(2), OLD, 'sweetspot'], [day(1), OLD, 'sweetspot']]);
+    const done = { status: 'completed' as const, activityId: 'r' };
+    const planned = [entry('easy', { ...done, date: '2026-12-28' }), entry('chosen', { ...done, date: '2026-12-29', userEdited: true, replacedAt: STAMP }), entry('meant', { ...done, date: '2026-12-30', reason: 'Sweet spot: this week asks for 55 minutes just under FTP.' })];
+    const seen = pastPlanSessions({ planned: asPlacedThen(planned), mine: [] } as never, '2026-12-27', '2026-12-31');
+    expect(seen.map((x) => [x.date, x.workout.id, x.type])).toEqual([['2026-12-28', SAME, 'endurance'], ['2026-12-29', OLD, 'sweetspot'], ['2026-12-30', OLD, 'sweetspot']]);
   });
 });
 

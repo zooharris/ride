@@ -3,7 +3,7 @@ import { plural } from '../../engine/plural';
 import { HEALTH_SAVE, saveSession } from '../../health';
 import { appHealth } from '../../shell';
 import { thisDevice } from '../../shell';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { brShown } from '../../engine/breathThresholds';
 import type { Profile, Workout, PlannedWorkout } from '../../engine/types';
 import { clock, workoutStats } from '../../engine/workout';
@@ -599,7 +599,8 @@ const MODE_WORD: Record<TrainerMode, string> = { erg: 'ERG', resistance: 'Resist
 
 function KeysHelp() {
   const [open, setOpen] = useState(false);
-  useEffect(() => {
+  // Before it is drawn, so Esc closes it from the moment it is seen.
+  useLayoutEffect(() => {
     if (!open) return;
     const onKey = (ev: KeyboardEvent) => { if (ev.key === 'Escape') setOpen(false); };
     addEventListener('keydown', onKey);

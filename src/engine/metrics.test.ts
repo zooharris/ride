@@ -55,7 +55,7 @@ describe('the switch point', () => {
     const root = fileURLToPath(new URL('..', import.meta.url));
     const walk = (d: string): string[] => readdirSync(d).flatMap((n) => { const p = join(d, n); return statSync(p).isDirectory() ? (n === 'fixtures' ? [] : walk(p)) : /\.tsx?$/.test(n) && !/\.test\./.test(n) ? [p] : []; });
     // Working out, keeping, exporting (which stays conventional until Stage 2), and the coach's kept reading, which holds both.
-    const may = new Set(['engine/metrics.ts', 'engine/ownNumbers.ts', 'engine/load.ts', 'engine/reads.ts', 'data/metrics.ts', 'data/db.ts', 'sync/ownService.ts', 'sync/syncService.ts', 'export/activityFiles.ts', 'export/activity.ts', 'export/bulk.ts']);
+    const may = new Set(['engine/metrics.ts', 'engine/ownNumbers.ts', 'engine/load.ts', 'engine/reads.ts', 'data/metrics.ts', 'data/db.ts', 'sync/ownService.ts', 'sync/syncService.ts', 'player/figures.ts', 'export/activityFiles.ts', 'export/activity.ts', 'export/bulk.ts']);
     const FIGURE = /\b(\w+)\??\.(normalizedPower|variabilityIndex|efficiencyFactor|carbsUsedG|uncountedTss|effectivePower|effectiveIntensity|effectiveLoad|effectiveCarbsG|uncountedEffective)\b/g;
     // A planned ride's own intensity and load (workoutStats) carry the same two names, from variables called s, st, t, x or stats.
     const RIDE = /\b(r|ride|rec|recorded|recording|activity)\??\.(tss|intensityFactor)\b/g;
@@ -135,11 +135,11 @@ describe('the fixed numbers', () => {
   it('one set of form bands: Insights, the chart and Help agree, in each family', () => {
     expect(formZone(-28).id).toBe('building'); expect(formZone(-30).id).toBe('much');
     expect(formBands().map((b) => [b.from, b.to])).toEqual([[5, 25], [-10, 5], [-30, -10], [-60, -30]]);
-    expect(formBands()[3].explain).toContain('Form below −30:'); expect(GLOSSARY.form.long).toContain('−10 to −30'); expect(GLOSSARY.form.long).toContain('+5 to +25');
+    expect(formBands()[3].explain).toContain('Too much is form below −30.'); expect(GLOSSARY.form.long).toContain('−30 to −10'); expect(GLOSSARY.form.long).toContain('+5 to +25');
     setFamily('effective');
     expect(formZone(-20).id).toBe('building'); expect(formZone(-21).id).toBe('much'); expect(formZone(4).id).toBe('fresh');
     expect(formBands().map((b) => [b.from, b.to])).toEqual([[3, 18], [-7, 3], [-21, -7], [-42, -21]]);
-    expect(formBands()[3].explain).toContain('Form below −21:'); expect(GLOSSARY.form.long).toContain('−7 to −21'); expect(GLOSSARY.form.long).toContain('+3 to +18');
+    expect(formBands()[3].explain).toContain('Too much is form below −21.'); expect(GLOSSARY.form.long).toContain('−21 to −7'); expect(GLOSSARY.form.long).toContain('+3 to +18');
   });
   it('readiness moves with form as it did: the same share of the way gives the same score', () => {
     const was = [-25, -20, -10, 0, 5, 10].map(formScore);

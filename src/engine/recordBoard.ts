@@ -61,7 +61,7 @@ export function recordLines(rides: Ride[], curves: Curve[], weekStartOf: (d: str
   add({ key: 'fast', group: 'rides', label: 'Fastest ride', sub: 'average, outdoors', unit: 'speed', points: of(outside.filter((r) => (r.distanceM ?? 0) >= FAST_RIDE_M), (r) => r.averageSpeedMs) });
   add({ key: 'vout', group: 'rides', label: 'Top speed', sub: `outdoors, held ${TOP_SPEED_SECONDS} s`, unit: 'speed', points: curves.filter((c) => kind.get(c.id) === false).map((c) => ({ date: c.date, value: c.vmax ?? 0, id: c.id })) });
   add({ key: 'vin', group: 'rides', label: 'Top speed', sub: 'indoors', unit: 'speed', points: curves.filter((c) => kind.get(c.id) === true).map((c) => ({ date: c.date, value: c.vmax ?? 0, id: c.id })) });
-  add({ key: 'load', group: 'rides', label: 'Biggest load', sub: 'in one ride', unit: 'load', points: of(bike, (r) => rideLoad(r)) });
+  add({ key: 'load', group: 'rides', label: `Biggest ${midSentence(metricNames().load)}`, sub: 'in one ride', unit: 'load', points: of(bike, (r) => rideLoad(r)) });
   add({ key: 'work', group: 'rides', label: 'Most work', sub: 'in one ride', unit: 'kJ', points: of(bike, (r) => r.workKj) });
 
   // Weeks and months: riding added up, each week or month a point on its first day.

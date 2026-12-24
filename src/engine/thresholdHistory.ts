@@ -228,8 +228,12 @@ export function dayWords(d: string, today?: string): string {
   return `${day} ${MONTHS[m - 1]}${today && today.slice(0, 4) === String(y) ? '' : ` ${y}`}`;
 }
 
+/** A number the rider took from a practice ride, whose note says so (TestResults, takeStcTest): it is a made-up rider's, so it is never called verified, nor a test of theirs (24 Dec 2026). */
+export const fromPractice = (e: Pick<ThresholdEntry, 'note'>): boolean => /^Practice /.test(e.note ?? '');
+export const FROM_PRACTICE = 'from a practice ride';
 /** How an entry got there, in the words the page uses (A4). */
 export function sourceWords(e: Pick<ThresholdEntry, 'source' | 'note'>, app = 'Antogo'): string {
+  if (fromPractice(e)) return FROM_PRACTICE;
   switch (e.source) {
     case 'test': return `${e.note ?? 'A test'} in ${app}`;
     case 'stc': return `${e.note ?? 'STC test'} in ${app}`;
@@ -251,7 +255,7 @@ export function usedWords(u: Used, unit: 'W' | 'bpm', today: string, app = 'Anto
     case 'you': return `${v} · set by you for this ${what}`;
     case 'device': return `${v} · your device's setting that day`;
     case 'device-before': return `${v} · your device's setting that day (older than ${app}'s history)`;
-    case 'history': { const e = u.why.entry; const how = e.source === 'stc' ? 'verified by your STC test' : e.source === 'test' ? (e.note ?? 'a test') : e.source === 'typed' ? 'typed by you' : sourceWords(e, app); return `${v} · ${app}'s history (${how}, ${dayWords(e.from, today)})`; }
+    case 'history': { const e = u.why.entry; const how = fromPractice(e) ? FROM_PRACTICE : e.source === 'stc' ? 'verified by your STC test' : e.source === 'test' ? (e.note ?? 'a test') : e.source === 'typed' ? 'typed by you' : sourceWords(e, app); return `${v} · ${app}'s history (${how}, ${dayWords(e.from, today)})`; }
     case 'first': return `${v} · ${app}'s history: its first entry (${dayWords(u.why.entry.from, today)}), as this ${what} is older`;
     default: return `${v} · your setting now`;
   }

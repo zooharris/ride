@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { db } from '../data/db';
 import { knownFtp } from '../engine/known';
+import { practiceAsk } from '../engine/practice';
 import { holdSeconds, holdTable, holdWords, kj } from '../engine/stc';
 import type { PlannedWorkout, Profile, Workout } from '../engine/types';
 import { ladderTops, ridePowerZones } from '../engine/zones';
@@ -73,7 +74,7 @@ export function StcResult({ result: r, profile, onChange, compact, testDay }: { 
   const band = (ftp: number, i: number) => { const t = ladderTops(ridePowerZones({ ...profile, ftp }), ftp); return `${t[i - 1] + 1}–${t[i]} W`; };
 
   const use = async () => {
-    if (f.practice && !await ask('Use the numbers from a practice run?\n\nThey belong to a made-up rider on a simulated trainer, not to you. Your FTP, zones and every ride’s targets would follow them. You can change your FTP back, and remove the STC, in Settings, Thresholds and zones.')) return;
+    if (f.practice && !await ask(practiceAsk('Your FTP, zones and every ride’s targets would follow them. You can change your FTP back, and remove the STC, in Settings, Thresholds and zones.'))) return;
     setBusy(true);
     const before = r.ftpBefore ?? profile.ftp;
     const res = await takeStcTest(f, day);
@@ -86,13 +87,13 @@ export function StcResult({ result: r, profile, onChange, compact, testDay }: { 
   return (
     <div class={`test-res stc-res${compact ? ' compact' : ''}`}>
       <h2 class="pl-h2">STC test</h2>
-      {f.practice && <p class="muted small stc-practice">A practice run on the simulated trainer: these numbers are a made-up rider's.</p>}
+      {f.practice && <p class="muted small stc-practice">A practice ride on the simulated trainer: these numbers are a made-up rider's.</p>}
       {f.first != null && <p class="test-lead">First effort: <b class="num">{f.watts} W</b> held for <b class="num">{clockOf(f.first)}</b>.{f.second != null && <> Second effort: <b class="num">{f.watts} W</b> held for <b class="num">{clockOf(f.second)}</b>.</>}</p>}
       {f.outcome !== 'ok' ? <NoResult f={f} /> : <>
         <div class="test-row">
-          <p class="test-lead">Your FTP is <b class="num">{f.ftp} W</b>, verified. Its range is {f.ftpLo} to {f.ftpHi} W.</p>
-          <p class="test-lead">Your Supra-Threshold Capacity (STC) is <b class="num">{kj(f.stc!)}{'\u00a0'}kJ</b>, range {kj(f.stcLo!)} to {kj(f.stcHi!)}: {holdExample(f.ftp!, f.stc!)}.</p>
-          {f.back != null ? <p class="test-lead">Your recovery: <b class="num">{pct(f.back)}</b> of it was back after 3 minutes easy.</p> : <p class="test-lead">{NO_RECOVERY[f.noBack ?? 'none']}</p>}
+          <p class="test-lead">{f.practice ? <>The FTP from this practice ride is <b class="num">{f.ftp} W</b>.</> : <>Your FTP is <b class="num">{f.ftp} W</b>, verified.</>} Its range is {f.ftpLo} to {f.ftpHi} W.</p>
+          <p class="test-lead">{f.practice ? 'Its' : 'Your'} Supra-Threshold Capacity (STC) is <b class="num">{kj(f.stc!)}{'\u00a0'}kJ</b>, range {kj(f.stcLo!)} to {kj(f.stcHi!)}: {holdExample(f.ftp!, f.stc!)}.</p>
+          {f.back != null ? <p class="test-lead">{f.practice ? 'Its' : 'Your'} recovery: <b class="num">{pct(f.back)}</b> of it was back after 3 minutes easy.</p> : <p class="test-lead">{NO_RECOVERY[f.noBack ?? 'none']}</p>}
         </div>
         <div class="test-row">
           {r.ftpAction === 'updated' && !replaced ? (
@@ -101,7 +102,7 @@ export function StcResult({ result: r, profile, onChange, compact, testDay }: { 
             <span class="caption">What changes</span>
             <table class="stc-change">
               <tbody>
-                <tr><td>FTP</td><td class="num muted">{now ? `${now} W` : 'not known'}</td><td class="muted" aria-label="becomes">→</td><td class="num"><b>{f.ftp} W</b></td></tr>
+                <tr><td>FTP</td><td class="num muted">{now ? `${now} W` : 'not known yet'}</td><td class="muted" aria-label="becomes">→</td><td class="num"><b>{f.ftp} W</b></td></tr>
                 {now && follows && [['Endurance zone', 1], ['Threshold zone', 3], ['VO2max zone', 4]].map(([n, i]) => <tr key={n}><td>{n}</td><td class="num muted">{band(now, i as number)}</td><td class="muted" aria-label="becomes">→</td><td class="num"><b>{band(f.ftp!, i as number)}</b></td></tr>)}
               </tbody>
             </table>

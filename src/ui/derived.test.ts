@@ -39,11 +39,11 @@ describe('when this device last pulled', () => {
 });
 
 describe('the readiness panel says what the score rests on', () => {
-  it('nothing missing: no sentence', () => expect(missingText({ missing: [], formOnly: false }, false)).toBeUndefined());
-  it('one missing', () => expect(missingText({ missing: ['Sleep'], formOnly: false }, false)).toBe("Sleep hasn't arrived yet; the score uses the rest."));
-  it('two missing', () => expect(missingText({ missing: ['HRV', 'Sleep'], formOnly: false }, false)).toBe("HRV and sleep haven't arrived yet; the score uses the rest."));
-  it('all three: form alone', () => expect(missingText({ missing: ['HRV', 'Sleep', 'Resting HR'], formOnly: true }, false)).toBe("This morning's HRV, sleep and resting heart rate haven't arrived yet. This score is from form alone."));
-  it('set aside by the rider', () => expect(missingText({ missing: ['HRV', 'Sleep', 'Resting HR'], formOnly: true }, true)).toBe("Today's numbers are set aside (your note). This score is from form alone."));
+  it('nothing missing: no sentence', () => expect(missingText({ missing: [], formOnly: false, known: true }, false)).toBeUndefined());
+  it('one missing', () => expect(missingText({ missing: ['Sleep'], formOnly: false, known: true }, false)).toBe("Sleep hasn't arrived yet; the score uses the rest."));
+  it('two missing', () => expect(missingText({ missing: ['HRV', 'Sleep'], formOnly: false, known: true }, false)).toBe("HRV and sleep haven't arrived yet; the score uses the rest."));
+  it('all three: form alone', () => expect(missingText({ missing: ['HRV', 'Sleep', 'Resting HR'], formOnly: true, known: true }, false)).toBe("This morning's HRV, sleep and resting heart rate haven't arrived yet. This score is from form alone."));
+  it('set aside by the rider', () => expect(missingText({ missing: ['HRV', 'Sleep', 'Resting HR'], formOnly: true, known: true }, true)).toBe("Today's numbers are set aside (your note). This score is from form alone."));
 });
 
 describe('how Today lays out the day', () => {

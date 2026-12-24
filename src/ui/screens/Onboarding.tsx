@@ -1,3 +1,4 @@
+import { ensureHistories } from '../../data/thresholds';
 import { useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { Glyph, Promise_, Tile, type CxIcon } from '../connect/parts';
@@ -18,8 +19,9 @@ import { setupFolderWords, storagePlace } from '../storageWords';
 import { appKind, inApp, thisDevice } from '../../shell';
 import { APP_SHORT_NAME } from '../../appName';
 import { addDays, today } from '../../engine/load';
+import { afterSetup } from '../router';
 import { deviceRegion, distUnitsOf, legacyUnits, mastersFor, miles, pounds, unitsForRegion, weightUnitsOf, type DistUnits, type WeightUnits } from '../../engine/units';
-import { maxHrFromAge, standIns } from '../../engine/known';
+import { maxHrFromAge, standIns, targetsStart } from '../../engine/known';
 import { fmtDate } from '../derived';
 import { ask } from '../ask';
 
@@ -89,7 +91,7 @@ export function historyHints(rides: Ride[], todayIso: string): HistoryHints {
 /** The profile the setup saves: the rider's own numbers, estimates marked, unknowns marked with stand-ins for the maths. */
 export function setupProfile(base: Profile, boxes: Record<UnsureNumber, Box>, hours: number, hasPower: boolean | undefined, hasHr: boolean | undefined, historyPower: boolean): Profile {
   const unsure: NonNullable<Profile['unsure']> = {};
-  const p: Profile = { ...base, hoursPerWeek: hours, hasPower, hasHr };
+  const p: Profile = { ...base, hoursPerWeek: hours, hasPower: hasPower ?? (historyPower || undefined), hasHr };
   delete p.unsure;
   const keys = Object.keys(boxes) as UnsureNumber[];
   for (const k of keys) {
@@ -212,11 +214,13 @@ export function Onboarding() {
     const prof = setupProfile(p, boxes, hours, hasPower, hasHr, historyPower);
     // Masters recovery from the birth year: on from 40, off when younger or not given.
     await saveProfile({ ...prof, masters: mastersFor(prof.birthYear, today()) });
+    // The app's start-up ran before there was a rider: what it sets up for one (the threshold histories) is set up now.
+    if (!found) await ensureHistories();
     notify();
     // Where the first screen's option said it would go next (Garmin's page, Apple Health's, the folder, files), else Today.
     let after: string | null = null;
     try { after = sessionStorage.getItem(AFTER_SETUP); sessionStorage.removeItem(AFTER_SETUP); } catch { /* none */ }
-    location.hash = after && /^#\/settings\/connections/.test(after) ? after.slice(1) : '/today';
+    location.hash = after && /^#\/settings\/connections/.test(after) ? after.slice(1) : afterSetup(location.hash);
     if (found) syncAll().then(notify).catch(() => { /* Today shows the sync state; a failed first pull is retried from the Sync button */ });
   }
 
@@ -348,7 +352,7 @@ export function Onboarding() {
         <div class="panel ob-card">
           <h2>Your numbers</h2>
           <p class="muted small" style="margin:6px 0 18px">
-            {found ? `Connected as ${found.name}. Numbers Intervals.icu holds are filled in; check them. ` : ''}Type any number you know. For one you don't, press <b>I don't know</b>: the app finds it with a test in your first week, or estimates it and marks it as an estimate. You can change any of them later in Settings.
+            {found ? `Connected as ${found.name}. Numbers Intervals.icu holds are filled in; check them. ` : ''}Type any number you know. For one you don't, press <b>I don't know</b>: what is written under it then says how Antogo can find it. You can change any of them later in Settings.
           </p>
           <div class="form">
             <div class="field"><label for="ob-name">Name</label><input id="ob-name" value={p.name} onInput={(e) => upd('name', (e.target as HTMLInputElement).value)} /></div>
@@ -366,22 +370,23 @@ export function Onboarding() {
           </div>
 
           <div class="ob-numbers">
-            {numberField('ftp', 'FTP (watts)', 'The highest power you can hold in a steady state. Power targets are shares of it.', within(50, 600, 'FTP'), () => (
+            {numberField('ftp', 'FTP (watts)', 'FTP stands for functional threshold power: the highest power you can hold in a steady state. Power targets are percentages of it.', within(50, 600, 'FTP'), () => (
               <p class="small" style="margin:0">
                 {hints?.ftp
                   ? <>Your history has an estimate: <b>{hints.ftp.value} W</b>, {hints.ftp.from}. <button class="btn sm" onClick={() => setBox('ftp', { source: 'estimate', estimate: hints.ftp! })}>Use this estimate</button><br /></>
                   : null}
                 {hasPower || historyPower
-                  ? 'Your plan puts an FTP test in your first week, and rides go by heart rate until it is done.'
+                  ? 'When you build a plan, it starts with the Ramp Test on your first riding day, which finds it.'
                   : 'Without a power meter or smart trainer there is nothing to set it from, and you don\'t need it: rides go by heart rate.'}
               </p>
             ))}
-            {numberField('lthr', 'Threshold heart rate (bpm)', 'Your heart rate when you ride steadily at your FTP. Heart-rate targets are shares of it.', within(80, 220, 'Threshold heart rate'), () => (
+            {numberField('lthr', 'Threshold heart rate (bpm)', 'Your heart rate when you ride steadily at your FTP. Heart-rate targets are percentages of it.', within(80, 220, 'Threshold heart rate'), () => (
               <p class="small" style="margin:0">
                 {hints?.lthr ? <>Your history has an estimate: <b>{hints.lthr.value} bpm</b>, from {hints.lthr.from}. <button class="btn sm" onClick={() => setBox('lthr', { source: 'estimate', estimate: hints.lthr! })}>Use this estimate</button><br /></> : null}
                 {(hasPower || historyPower) && isFtpPending(boxes)
-                  ? 'The FTP test in your first week finds it too, if you wear a heart-rate sensor for it.'
-                  : hasHr || hasPower || historyPower ? 'Your plan puts a threshold heart-rate test in your first week. Until then, rides show zones without beats per minute.'
+                  ? 'The Ramp Test that your plan starts with finds it too, if you wear a heart-rate sensor for it.'
+                  : hasHr && !(hasPower || historyPower) ? 'When you build a plan, it starts with a threshold heart-rate test on your first riding day, which finds it.'
+                  : hasHr ? 'The LTHR Test in the Library finds it, on a day you choose. Until then, no ride shows a target in beats per minute.'
                   : 'Without a heart-rate sensor or watch there is nothing to measure it with yet. Rides show zones and how they should feel.'}
               </p>
             ))}
@@ -389,7 +394,7 @@ export function Onboarding() {
               <p class="small" style="margin:0">
                 {hints?.maxHr ? <><b>{hints.maxHr.value} bpm</b> is {hints.maxHr.from}. <button class="btn sm" onClick={() => setBox('maxHr', { source: 'estimate', estimate: hints.maxHr! })}>Use it</button><br /></> : null}
                 {ageEstimate ? <><b>{ageEstimate.value} bpm</b> is an estimate from your age. <button class="btn sm" onClick={() => setBox('maxHr', { source: 'estimate', estimate: ageEstimate })}>Use this estimate</button><br /></> : null}
-                Left unknown, it is set the first time a recording shows it. {ageEstimate || hints?.maxHr ? '' : 'Add your birth year above for an estimate from your age.'}
+                Left unknown, {APP_SHORT_NAME} asks you about it once a hard effort, such as a ramp test, shows it. {ageEstimate || hints?.maxHr ? '' : 'Add your birth year above for an estimate from your age.'}
               </p>
             ))}
             {numberField('weightKg', `Weight (${W})`, 'For watts per kilogram and for how hard a trainer starts when riding by heart rate.', pounds(p) ? within(66, 550, 'Weight in pounds') : within(30, 250, 'Weight in kilograms'), () => (
@@ -415,7 +420,7 @@ export function Onboarding() {
           <p class="faint small" style="margin:10px 0 0">{p.birthYear
             ? (mastersFor(p.birthYear, today()) ? 'Masters recovery will be on: from 40, plans give you a lighter week every third week. You can turn it off in Settings.' : 'Masters recovery will be off: it is for riders of 40 and over. You can turn it on in Settings.')
             : 'Masters recovery, a lighter week every third week for riders of 40 and over, starts off. Turn it on in Settings, under You, if you want it.'}</p>
-          <p class="faint small" style="margin:6px 0 0">Targets start {setupProfile(p, boxes, hours ?? 1, hasPower, hasHr, historyPower).basis === 'power' ? 'on power' : 'on heart rate'}. You can change this in Settings.</p>
+          <p class="faint small" style="margin:6px 0 0">{targetsStart(setupProfile(p, boxes, hours ?? 1, hasPower, hasHr, historyPower))}</p>
           {!ready && <p class="small" style="margin:18px 0 0;color:var(--ink-2)">Still to answer: {[...notAnswered.map((k) => ({ ftp: 'FTP', lthr: 'threshold heart rate', maxHr: 'max heart rate', weightKg: 'weight' }[k])), !hours && 'hours a week'].filter(Boolean).join(', ')}. A number or “I don't know” for each.</p>}
           <button class="btn primary block" style="margin-top:14px" onClick={start} disabled={!ready}>{found ? 'Start and pull my rides' : 'Start'}</button>
           {!found && <button class="btn quiet block" style="margin-top:8px" onClick={() => setStep('welcome')}>Back</button>}

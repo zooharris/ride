@@ -1,7 +1,9 @@
+import { plural } from '../../engine/plural';
 import { db, getSetting } from '../../data/db';
 import { deviceStanding, type DeviceSyncState } from '../../data/devicesync';
 import { ageWords } from '../../data/restoreWords';
 import { testConnection, type IntervalsCredentials } from '../../sync/intervals';
+import { sideReport } from '../../safeSides';
 import { appBluetoothStanding, appKey, appKind, inApp, thisDevice } from '../../shell';
 import { bluetoothAvailable } from '../../player/ble/web';
 import { platform } from '../../player/platform';
@@ -139,7 +141,9 @@ export async function diagnosticReport(lines?: SetupLine[]): Promise<string> {
     `Version: ${appKind() === 'mac' ? 'the Mac app' : appKind() === 'ios' ? 'the iPhone and iPad app' : 'a browser'}, built ${buildTime()}`,
     `Device: ${navigator.userAgent}`,
     `Window: ${innerWidth} by ${innerHeight}`,
-    `On this device: ${counts[0]} activities, ${counts[1]} calendar entries, ${counts[2]} of my own workouts, ${counts[3]} plans`,
+    // What the device reports about its screen, for a page that does not fit (it stood at the foot of Settings until 24 Dec 2026).
+    `Screen: ${sideReport()}`,
+    `On this device: ${plural(counts[0], 'activity', 'activities')}, ${plural(counts[1], 'calendar entry', 'calendar entries')}, ${plural(counts[2], 'workout')} of my own, ${plural(counts[3], 'plan')}`,
     '',
     'Check my setup found:',
     ...l.map((x) => `- ${x.what}: ${x.state === 'ok' ? 'fine' : x.state === 'bad' ? 'PROBLEM' : x.state === 'off' ? 'not set up' : 'note'}. ${x.words}`),

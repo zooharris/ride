@@ -4,6 +4,7 @@
  * answered it). Each point is a steady stretch; the line is the rider's settled heart rate at each power; where it
  * crosses a power boundary it is set beside the heart-rate boundary of the same number.
  */
+import { plural } from '../../engine/plural';
 import type { ComponentChildren } from 'preact';
 import { useMemo, useState } from 'preact/hooks';
 import { useWidth } from '../useWidth';
@@ -83,7 +84,7 @@ export function ZoneCheck({ points, ridingSeconds, rides, boundaries, hrTops, ft
       <div class="ze-h">The exact gap at each boundary <em class="ze-sm" style="font-weight:400;font-style:normal">{label}</em></div>
       <p class="lb-note" style="margin:0">Every steady effort as a dot, and where the line through them crosses the top of each power zone. This checks the boundaries themselves, where the page above checks whole zones. </p>
       <p style="margin:0;font-weight:600">{judged.length === 0 ? <>There are not yet enough steady stretches near any boundary to judge it.</>
-        : worst ? <>{judged.length - checks.filter((c) => c.reading === 'disagree').length} of the {judged.length} boundaries judged agree. At the {worst.name.toLowerCase()} your heart settles <b style={`color:${C.vo2}`}>{Math.abs(worst.gap!)} beats {worst.gap! > 0 ? 'above' : 'below'}</b> the heart-rate boundary you have set.</>
+        : worst ? <>{judged.length - checks.filter((c) => c.reading === 'disagree').length} of the {judged.length} boundaries judged agree. At the {worst.name.toLowerCase()} your heart settles <b style={`color:${C.vo2}`}>{plural(Math.abs(worst.gap!), 'beat')} {worst.gap! > 0 ? 'above' : 'below'}</b> the heart-rate boundary you have set.</>
         : <>The {judged.length === 1 ? 'boundary' : `${judged.length} boundaries`} judged {judged.length === 1 ? 'agrees' : 'agree'}: where your power zones end, your heart-rate zones end within {GAP_BEATS} beats.</>}</p>
       <p class="lb-note" style="margin:0">Judged only from steady riding, where your heart had time to settle. Short efforts are left out: the heart answers the legs a minute or two late, so a surge says nothing about where a boundary belongs.</p>
       <ol class="zc-how">
@@ -135,7 +136,7 @@ export function ZoneCheck({ points, ridingSeconds, rides, boundaries, hrTops, ft
             {sel.id && <p><a href={`#/rides/${sel.id}`}>Open the ride</a></p>}
           </> : worst ? <>
             <div class="zn-find">At the {worst.name.toLowerCase()} ({Math.round(worst.watts)} W) your heart settles at <b style={`color:${C.vo2}`}>{worst.settles} bpm</b>. The heart-rate boundary you have set is {Math.round(worst.set)}.</div>
-            <p>So on a steady ride at that effort your power zones and your heart-rate zones name different zones. The two boundaries disagree by {Math.abs(worst.gap!)} beats. This page cannot tell you which one is misplaced; a test can.</p>
+            <p>So on a steady ride at that effort your power zones and your heart-rate zones name different zones. The two boundaries disagree by {plural(Math.abs(worst.gap!), 'beat')}. This page cannot tell you which one is misplaced; a test can.</p>
           </> : <>
             <div class="zn-find">{judged.length ? 'Your power and heart-rate boundaries agree where they could be judged.' : 'Nothing could be judged yet.'}</div>
             <p>Run a finger over a point to read that stretch.</p>

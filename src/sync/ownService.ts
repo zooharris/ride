@@ -1,4 +1,4 @@
-import { db, deviceMade, getSetting, setSetting, type OwnRecord } from '../data/db';
+import { db, deviceMade, getSetting, setSetting, type OwnRecord, riderProfile } from '../data/db';
 import { keepWorked, numbersOn, ownNumbers, OWN_VERSION, perSecond, STANDS_FROM, stcNumbers, withOwn, type OwnNumbers } from '../engine/ownNumbers';
 import type { ActivityEdit, Profile, Ride } from '../engine/types';
 import { effectivePower, insideStop, ridePower } from '../engine/ridePower';
@@ -9,6 +9,7 @@ import { NOT_ACTIVITY, readActivityFile } from '../import/readers';
 import type { StreamSet } from '../data/db';
 import { getThresholdCtx, stcForRide, thresholdsOf } from '../engine/thresholdCtx';
 import { stcSig } from '../engine/stc';
+import { isPracticeRide, practiceEdit } from '../engine/practice';
 import { applyCorrections, applyTotals, correctionsPending, correctRecording, fixSig, partTotals, validTrim } from '../engine/corrections';
 import { durationFor } from './intervals';
 import { riddenIn } from '../engine/movingTime';
@@ -196,7 +197,7 @@ export function layStc(r: Ride, ftp: number, s: Pick<StreamSet, 'time' | 'watts'
 }
 /** The same for one ride already here, once its data has arrived on this device. Whether it gave a figure. */
 export async function layStcOn(id: string): Promise<boolean> {
-  const [r, p, s] = await Promise.all([db.rides.get(id), db.profile.get('me'), cachedRecording(id)]);
+  const [r, p, s] = await Promise.all([db.rides.get(id), riderProfile(), cachedRecording(id)]);
   if (!r || !p || !s) return false;
   layStc(r, thresholdsFor(r, p).ftp, s);
   if (r.peakStc == null) return false;
@@ -228,15 +229,18 @@ let again = false;
  */
 export function outOfStep(r: Ride, p: Profile, kept: boolean, rec: OwnRecord | undefined): boolean {
   const edit = getThresholdCtx()?.edits.get(r.id);
-  if (correctionsPending(r, edit)) return true;
+  if (correctionsPending(r, edit) || practiceEdit(edit) !== isPracticeRide(r)) return true;
   if (kept && r.noRecV !== OWN_VERSION) return !r.ownNumbers || !current(rec, r, p);
   if (needsEffective(r)) return true;
-  if (!getThresholdCtx()?.ftp) return r.tss == null;
+  // One waiting for the rider's first threshold is as it should be until there is one.
+  const unscored = r.tss == null && r.tssBasis !== 'waiting';
+  if (!getThresholdCtx()?.ftp) return unscored;
   const t = thresholdsOf(r, p);
   const usesFtp = r.sport === 'ride' && !!r.normalizedPower;
   const usesHr = !!r.averageHr;
   if (usesFtp && (r.stcSig ?? '') !== stcSig(stcForRide(r))) return true;
-  return r.tss == null || (usesFtp && !!t.ftp && r.ftpAtRide !== t.ftp.value) || (usesHr && !!t.lthr && r.lthrAtRide !== t.lthr.value);
+  const own = !!r.ownNumbers || r.source === 'file';
+  return unscored || (usesFtp && (!!t.ftp || own) && (r.ftpAtRide ?? 0) !== (t.ftp?.value ?? 0)) || (usesHr && (!!t.lthr || own) && (r.lthrAtRide ?? 0) !== (t.lthr?.value ?? 0));
 }
 
 /**
@@ -251,7 +255,7 @@ export function changeOver(score: (r: Ride, p: Profile) => void | Promise<void>,
     let total = 0;
     do {
       again = false;
-      const p = await db.profile.get('me');
+      const p = await riderProfile();
       if (!p) return 0;
       const kept = new Set((await db.files.where('status').equals('kept').primaryKeys()) as string[]);
       const recs = new Map((await db.own.toArray()).map((x) => [x.id, x]));
@@ -378,7 +382,7 @@ let improving: Promise<number> | null = null;
 export function improveFromStreams(get: (id: string) => Promise<StreamSet | undefined>, score: (r: Ride, p: Profile) => void | Promise<void>, onChanged: () => void, gapMs = 1500): Promise<number> {
   if (improving) return improving;
   improving = (async () => {
-    const p = await db.profile.get('me');
+    const p = await riderProfile();
     if (!p) return 0;
     const noFile = new Set((await db.files.where('status').equals('none').primaryKeys()) as string[]);
     const todo = (await db.rides.orderBy('date').reverse().toArray()).filter((r) => r.source !== 'file' && noFile.has(r.id) && wantsStream(r));
@@ -437,7 +441,7 @@ export async function forgetReadings(id: string): Promise<void> {
 
 /** One activity changed over, as soon as its file is kept (Stage 1), or as soon as the rider corrects it. */
 export async function changeOne(id: string, score: (r: Ride, p: Profile) => void | Promise<void>, onChanged: () => void): Promise<boolean> {
-  const [r, p] = await Promise.all([db.rides.get(id), db.profile.get('me')]);
+  const [r, p] = await Promise.all([db.rides.get(id), riderProfile()]);
   if (!r || !p) return false;
   const kept = (await db.files.get(id))?.status === 'kept';
   const done = await workOutOne(r, p, kept, await db.own.get(id), score);

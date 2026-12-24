@@ -106,7 +106,7 @@ test('a ramp test, the STC test on a later day, "Use these", and the same number
   await page.clock.pauseAt(noon);
   await page.clock.resume();
   await go(page, '#/workout/lib-stc');
-  await page.getByRole('link', { name: /on the simulated trainer/ }).click();
+  await page.getByRole('link', { name: 'Ride indoors on the trainer' }).click();
   await connect(page);
   await expect(page.locator('.stc-steps').first()).toContainText(`${Math.round(Number(rampFtp) * 1.1)} W`);
   await looksRight(s, info, 'The STC test, ready');
@@ -138,15 +138,15 @@ test('a ramp test, the STC test on a later day, "Use these", and the same number
   if (phone) await page.locator('.rp-dots button', { hasText: 'Result' }).click();
   const result = page.locator('.stc-res');
   await expect(result).toContainText('First effort:'); await expect(result).toContainText('Second effort:');
-  await expect(result).toContainText('A practice run on the simulated trainer');
+  await expect(result).not.toContainText('practice');
   const words = (await result.innerText()).replace(/\s+/g, ' ');
   const [, ftp, stc] = words.match(/Your FTP is (\d+ W), verified.*?\(STC\) is (\d+ kJ)/)!;
   const [, back] = words.match(/Your recovery: (\d+%)/)!;
   await looksRight(s, info, 'The result');
-  // Nothing has changed until the rider says so; practice is asked about.
+  // Nothing has changed until the rider says so.
   await page.getByRole('button', { name: 'Use these' }).click();
   await expect(result).toContainText('In use');
-  expect(asked.some((q) => q.startsWith('Use the numbers from a practice run?'))).toBe(true);
+  expect(asked.some((q) => q.startsWith('Use the numbers from a practice ride?'))).toBe(false);
   await page.getByRole('button', { name: 'Save ride' }).first().click();
   await expect(page.locator('.rd-saved').first()).toBeVisible({ timeout: 20_000 });
   await page.getByRole('button', { name: 'Done', exact: true }).first().click();
@@ -246,4 +246,57 @@ test('a rider who never takes the STC test sees the test, an invitation, and not
   await expect(page.locator('.ng-cell', { hasText: 'Effective Power' })).toBeVisible();
   await expect(page.locator('main')).not.toContainText(/Peak STC use|reserve/);
   await looksRight(s, info, 'A ride, no STC test');
+});
+
+/** 24 Dec 2026: a rider who knows none of their numbers tries a ramp test on the simulated trainer. One set of watts, no number of theirs made up, and nothing kept from it. */
+test('a practice ramp test, for a rider who knows none of their numbers', async ({ page }, info) => {
+  test.skip(info.project.name !== 'laptop-day', 'one size is enough');
+  test.setTimeout(240_000);
+  page.setDefaultTimeout(15_000);
+  await page.clock.install({ time: noon });
+  await setUp(page, 'new');
+  const asked: string[] = [];
+  await answers(page, asked);
+  await simulatedTrainer(page, 'practice');
+  await go(page, '#/play/workout/lib-ramp');
+  await connect(page);
+  await expect(page.locator('.pl-ramp')).toContainText('the first step is 100 W');
+  await page.getByRole('button', { name: 'Start ride' }).click();
+  await page.clock.runFor(60_000);
+  await expect(page.locator('.player')).toContainText('60 W');
+  await expect(page.locator('.player')).not.toContainText(/FTP \d+ W/);
+  await page.clock.runFor((4 * 60 + 10) * 1000);
+  await expect(page.locator('.player')).toContainText('100 W');
+  await page.clock.runFor(10 * 60_000);
+  await page.getByRole('button', { name: 'Stop the test' }).click();
+  await page.clock.runFor(30_000);
+  await page.getByRole('button', { name: 'End ride' }).first().click();
+  await expect(page.locator('.test-res')).toContainText('A practice ride on the simulated trainer');
+  await page.getByRole('button', { name: 'Save ride' }).first().click();
+  await expect(page.locator('.rd-saved').first()).toContainText('practice ride');
+  expect(asked.some((q) => q.startsWith('Use the numbers from a practice ride?'))).toBe(false);
+  await page.getByRole('button', { name: 'Done', exact: true }).first().click();
+  await page.clock.resume();
+  await go(page, '#/rides?all=1');
+  await expect(page.locator('.actlist')).toContainText('Practice ride');
+  await go(page, '#/settings?open=thresholds');
+  await expect(row(page, /^FTP/)).not.toContainText(/\d+ W/);
+  await go(page, '#/today');
+  await expect(page.locator('.readiness')).toContainText('Too early to say');
+  await expect(page.locator('main')).not.toContainText('Not synced');
+  // They may still use the number, after a question; Settings then says what it is, and never that it is verified or theirs.
+  await go(page, '#/rides?all=1');
+  await page.locator('.actlist a', { hasText: 'Practice ride' }).first().click();
+  await page.getByRole('button', { name: /^Update my FTP to \d+ W$/ }).click();
+  await expect.poll(() => asked.some((q) => q.startsWith('Use the numbers from a practice ride?'))).toBe(true);
+  await go(page, '#/settings?open=thresholds');
+  await expect(row(page, /^FTP/)).toContainText(/\d+ W/);
+  await expect(row(page, /^FTP/)).toContainText('from a practice ride');
+  await expect(row(page, /^FTP/)).not.toContainText(/verified|from ramp test/);
+  // With no FTP the test had no load anywhere; now it has one figure on its card and on its page.
+  await go(page, '#/workout/lib-ramp?from=library');
+  const line = (await page.locator('main').innerText()).match(/About (\d+:\d\d) · Effective Load (\d+)/)!;
+  await go(page, '#/library?q=ramp%20test');
+  await expect(page.locator('.wcard', { hasText: 'Ramp Test' }).first()).toContainText(line[1]);
+  await expect(page.locator('.wcard', { hasText: 'Ramp Test' }).first()).toContainText(`${line[2]} Effective Load`);
 });

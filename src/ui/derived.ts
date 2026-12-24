@@ -1,7 +1,7 @@
 import { fixedNumbers, loadsOf } from '../engine/metrics';
 import type { DayLoad, Fitness, PlannedWorkout, Profile, Ride, Wellness } from '../engine/types';
 import { addDays, fitnessSeries, historyStart, isoDate, today } from '../engine/load';
-import { BASELINE_DAYS, readiness, type Readiness, type ReadinessInput } from '../engine/readiness';
+import { BASELINE_DAYS, earlyReadiness, readiness, type Readiness, type ReadinessInput } from '../engine/readiness';
 import { miles } from '../engine/units';
 
 /** Fitness series from stored activities, from the start of the history (see historyStart) to today. */
@@ -47,7 +47,7 @@ export function loadRatio(loads: DayLoad[] | undefined, date: string): number | 
 
 function readinessOn(date: string, map: Map<string, Wellness>, tsb: number, loads?: DayLoad[]): Readiness {
   const y = addDays(date, -1);
-  return readiness(map.get(date), baselineFor(map, date), tsb, { yesterday: map.get(y), yesterdayBaseline: baselineFor(map, y), loadRatio: loadRatio(loads, date) });
+  return readiness(map.get(date), baselineFor(map, date), tsb, { yesterday: map.get(y), yesterdayBaseline: baselineFor(map, y), loadRatio: loadRatio(loads, date), trainingDays: loads ? new Set(loads.filter((l) => l.tss > 0 && l.date <= date).map((l) => l.date)).size : undefined });
 }
 
 /**
@@ -62,7 +62,7 @@ export function readinessSeries(wellness: Wellness[], series: Fitness[], loads: 
   for (let d = from; d <= to; d = addDays(d, 1)) {
     if (!map.has(d)) continue;
     const r = readinessOn(d, map, tsbOn.get(d) ?? 0, loads);
-    if (r.drivers.length > 1 && !r.formOnly) out.push({ date: d, score: r.score, band: r.band });
+    if (r.drivers.some((x) => x.normal != null) && !r.formOnly) out.push({ date: d, score: r.score, band: r.band });
   }
   return out;
 }
@@ -168,7 +168,8 @@ const capital = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
  * set aside by the rider's note, waiting for the morning's numbers, or missing some of them.
  * Undefined when nothing is missing.
  */
-export function missingText(r: { missing: ReadinessInput[]; formOnly: boolean }, setAside: boolean): string | undefined {
+export function missingText(r: Pick<Readiness, 'missing' | 'formOnly' | 'known' | 'trainingDays'>, setAside: boolean): string | undefined {
+  if (!r.known) return `Too early to say. ${earlyReadiness(r)} Until then, go by how you feel.`;
   if (setAside) return "Today's numbers are set aside (your note). This score is from form alone.";
   if (!r.missing.length) return undefined;
   const words = r.missing.map((m) => MISSING_WORD[m]);

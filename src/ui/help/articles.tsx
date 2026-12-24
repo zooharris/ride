@@ -13,6 +13,7 @@ import { NUMBERS_PAGES } from './pages/numbers';
 import { REST_PAGES } from './pages/rest';
 import { Shot, type ShotName } from './Shot';
 import { NewsList, WHATS_NEW } from './whatsNew';
+import { metricNames } from '../../engine/metrics';
 import { INTERVALS_IS, INTERVALS_STANDING } from '../intervalsWords';
 
 /**
@@ -133,8 +134,8 @@ export const ARTICLES: Article[] = [
       <>
         <p class="h-lead">You need nothing except the app, and setup takes a few minutes.</p>
         <Steps>
-          <Step title={`${tap()} Set up ${APP_SHORT_NAME}`} shot="welcome" alt="The first screen">The choices below the button are optional, and you can find each of them in Settings later.</Step>
-          <Step title="Answer a few questions about you" shot="setup-you" alt="The questions about you">One question asks for your FTP, the highest power you can hold in a steady state. If you don't know a number, choose <b>I don't know</b>. The app tells you how it will find the number, and never makes one up.</Step>
+          <Step title={`${tap()} Start using ${APP_SHORT_NAME}`} shot="welcome" alt="The first screen">The choices below the button are optional, and you can find each of them in Settings later.</Step>
+          <Step title="Answer a few questions about you" shot="setup-you" alt="The questions about you">One question asks for your FTP, the highest power you can hold in a steady state. If you don't know a number, choose <b>I don't know</b>. The app tells you how it will find the number. It never makes one up, and leaves the number out until it is known.</Step>
           <Step title="Plan your training" shot="plan-new" alt="Plan my training">On Plan, enter your goal, the hours you have each day and the equipment you own. Read the plan, and then put it on your calendar.</Step>
           <Step title="Open Today" shot="today" alt="Today">Today shows the first session of your plan when its day comes.</Step>
         </Steps>
@@ -155,6 +156,7 @@ export const ARTICLES: Article[] = [
           <Step title="Check the week on the Calendar" shot="calendar">You can move a session to another day if you need to. The plan checks itself again and takes your change into account.</Step>
         </Steps>
         <Note>In the first week, {APP_SHORT_NAME} knows little about your training. Its figures for your fitness and readiness, and the coach's advice, become more accurate as you record more rides.</Note>
+        <Note title="If you do not know your FTP">If you ride with a power meter or a smart trainer, your plan starts with a Ramp Test, on the first riding day with enough time for it. The other rides that week go by heart rate if your threshold heart rate is known, and otherwise are easy ones ridden by feel. <A to="plan-no-ftp">When your FTP is not known yet</A> explains what to expect.</Note>
       </>
     ),
   },
@@ -318,7 +320,7 @@ export const ARTICLES: Article[] = [
         </Steps>
         <Note kind="tip" title="Next time">{Device()} remembers your devices and reconnects them when you open the ride screen.</Note>
         <Note title="One app at a time">Most trainers accept only one Bluetooth connection. If another app is connected to yours, {APP_SHORT_NAME} cannot connect. <A to="fix-trainer-busy">The trainer says another app is connected</A> explains what to do.</Note>
-        <Note kind="tip" title="Try it without a bike">You can try the ride player without a trainer. In Settings, Ride player, turn on <b>Practice with a simulated trainer</b>.</Note>
+        <Note kind="tip" title="Try it without a bike">You can try the ride player without a trainer. In Settings, Ride player, turn on <b>Practice with a simulated trainer</b>. The ride is saved as a <b>Practice ride</b> and does not count toward your training. <A to="riding-practice">Practice without a trainer</A> explains how.</Note>
       </>
     ),
   },
@@ -378,7 +380,7 @@ export const ARTICLES: Article[] = [
         <Facts items={[
           { title: 'On your device', text: <>The {BIKE_COMPUTER_NAME} bike computer app for iPhone, or another bike computer or watch, can show each step and its target as you ride. See <A to="sending">Send a session to your device</A>.</> },
           { title: 'By feel', text: 'Each step also describes how it should feel, so you can ride the workout without any numbers.' },
-          { title: 'After the ride', text: `The recording arrives at the next sync, or when you add its file. ${APP_SHORT_NAME} then matches it to the planned session.` },
+          { title: 'After the ride', text: `The recording arrives at the next sync, or when you add its file. ${APP_SHORT_NAME} then matches it to the planned session. You match a fitness test done in another app by hand, on the activity’s page, unless it has the test’s own name.` },
         ]} />
         <Note kind="warn">Obey traffic laws, and keep your eyes on the road rather than on a screen.</Note>
       </>
@@ -461,7 +463,7 @@ export const ARTICLES: Article[] = [
           { title: 'Fitness', text: 'Fitness shows how much you have been training over about the last six weeks. It rises slowly when you train consistently.' },
           { title: 'Fatigue', text: 'Fatigue shows how tired the last week or so of training has left you. It falls quickly when you rest.' },
           { title: 'Form', text: 'Form is your fitness minus your fatigue, and shows how fresh you are.' },
-          { title: 'The other charts', text: 'Weekly load against the plan, aerobic efficiency, monthly totals, fitness tests and key numbers each have a tile in the Lab. The power curve, records, zones, recovery and weight have newer charts there.' },
+          { title: 'The other charts', text: 'Weekly load against the plan, aerobic efficiency (the power you produce for each heartbeat), monthly totals, fitness tests and key numbers each have a tile in the Lab. The power curve, records, zones, recovery and weight have newer charts there.' },
         ]} />
         <Note kind="tip">{tap()} the arrows on the chart to open it large.</Note>
       </>
@@ -495,11 +497,11 @@ export const ARTICLES: Article[] = [
     related: ['what-antogo-measures', 'progress', 'activities'],
     body: () => (
       <>
-        <p class="h-lead">Every number in the app is explained here in plain words. Wherever a number appears in the app, you can also {touch() ? 'tap' : 'click'} its name to read what it means.</p>
+        <p class="h-lead">Every number in the app is explained here in plain words. On an activity’s page, you can also {touch() ? 'tap' : 'click'} the <b>i</b> beside a number to read what it means.</p>
         <Facts items={[
           { title: 'FTP', text: `FTP stands for functional threshold power. It is the highest power, in watts, that you can hold while your breathing and the effort in your legs remain stable. ${APP_SHORT_NAME} sets your power targets from it.` },
           { title: 'Zones', text: 'Zones are bands of effort, numbered from the easiest to the hardest. Each zone is a range of power and a range of heart rate.' },
-          { title: 'Load', text: 'Load is how much a ride took out of you, from how hard it was and how long it lasted. One hour at your FTP scores 100. The app calls it Effective Load, or Training load if you choose conventional metrics in Settings.' },
+          { title: metricNames().load, text: `${metricNames().load} is one number for how much a ride took out of you, from how hard it was and how long it lasted. One hour at your FTP scores 100. Antogo’s metrics call it Effective Load, and conventional metrics call it Training load.` },
         ]} />
         <p>Each figure has a short page of its own, listed below and in the index beside this page.</p>
       </>
@@ -529,7 +531,7 @@ export const ARTICLES: Article[] = [
       <>
         <p class="h-lead">Each copy of {APP_SHORT_NAME} keeps all of its own data and works without an internet connection. To share changes between your devices, connect each one to your Antogo folder, which is a folder you choose in your own cloud storage, such as iCloud Drive or Dropbox.</p>
         <Steps>
-          <Step title="Open Settings, Connections, Keep your devices in step" shot="other-devices" alt="Keeping your devices in step">Under <b>Keeping your devices in step</b>, choose <b>Your Antogo folder</b>.</Step>
+          <Step title="Open Settings, Connections, Keep your devices in step" shot="other-devices" alt="Keeping your devices in step">Under <b>Keeping your devices in step</b>, choose <b>Antogo folder</b>.</Step>
           <Step title="Press Choose your Antogo folder">Make a new folder for this, for example one named Antogo. If you use an iPhone or iPad, make it in iCloud Drive or Dropbox. The app first checks the folder you chose, and saves a backup of the device before it combines anything.</Step>
           <Step title="Do the same on each other device">Choose the same folder that you chose on your other devices. If your other devices' data is already there, the app shows what joining would add, change and remove, and waits for your answer.</Step>
           <Step title="Name each device, if you like">Under the same heading, enter a name in <b>This device is called</b>. Your other devices show this name.</Step>
@@ -619,7 +621,7 @@ export const ARTICLES: Article[] = [
           { kind: 'ask', title: 'Do your other devices use your Antogo folder?', paths: [
             { answer: 'Yes', steps: [
               { title: 'Set up the new device, or restore a backup file on it' },
-              { title: 'In Settings, choose Your Antogo folder, and then the same folder that you chose on your other devices' },
+              { title: 'In Settings, choose Antogo folder, and then the same folder that you chose on your other devices' },
               { kind: 'end', title: 'Keep this device in step', text: 'The app first shows what joining adds, and then takes your plan and settings from your Antogo folder.' },
             ] },
             { answer: 'No', steps: [
@@ -663,9 +665,11 @@ export const ARTICLES: Article[] = [
         <Steps>
           <Step title="Make a personal key in Garmin Connect">Garmin shows the key only once, so copy it somewhere you can find it again.</Step>
           <Step title="Open Settings, Connections, Garmin" shot="garmin-key" alt="The Garmin key page" />
-          <Step title="Paste the key and save">The page also has a test that uses the key to ask Garmin for an answer.</Step>
+          <Step title="Paste the key and save">{inApp() ? 'The page also has a test that uses the key to ask Garmin for an answer.' : 'A browser can keep the key for you to copy again, but only the apps can use it to fetch your data.'}</Step>
         </Steps>
-        <Note title="Where the key is kept">The key is kept in {thisDevice()}'s own password store. It is never in a backup, and it is sent only to Garmin. You need to enter it once on each device.</Note>
+        <Note title="Where the key is kept">{inApp()
+          ? <>The key is kept in {thisDevice()}'s own password store. The app never puts it in a backup or in your Antogo folder, and sends it only to Garmin. You need to enter it once on each device.</>
+          : <>In a browser, the key is kept with the app's data, and <b>Back up everything</b> includes it, so keep the backup file as safe as a password. The apps for the Mac, iPhone and iPad keep the key in the device's own password store, and never put it in a backup. The key is never in your Antogo folder.</>}</Note>
       </>
     ),
   },
@@ -849,7 +853,7 @@ export const ARTICLES: Article[] = [
       <>
         <p class="h-lead">This is a test version of {APP_SHORT_NAME}, and it does not have a support address yet. Ask the person who gave it to you, and send them a report.</p>
         <Facts items={[
-          { title: 'What the report holds', text: 'The report holds the version of the app, the kind of device you use, and what Check my setup found.' },
+          { title: 'What the report holds', text: 'The report holds the version of the app, the kind of device you use and the size of its screen, how many activities and sessions are on it, and what Check my setup found.' },
           { title: 'What it never holds', text: 'The report never holds your keys, your account names, or any training or health number.' },
           { title: 'How it is sent', text: 'Nothing is sent for you. You read the report, change it if you like, and copy it yourself.' },
         ]} />

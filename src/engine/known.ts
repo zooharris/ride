@@ -1,12 +1,12 @@
-import type { Profile, UnsureNumber } from './types';
+import type { Equipment, Profile, UnsureNumber } from './types';
 import { pounds } from './units';
 
 /**
  * Which of a rider's numbers are really theirs (13 Nov 2026). The first-run setup
  * no longer fills in made-up numbers: a number the rider doesn't know is left
  * unknown, or is the app's estimate, marked as one. An unknown number still has
- * a stand-in in the profile so the training maths keeps working, but the stand-in
- * is never shown and no target is built on it: screens ask these helpers first.
+ * a stand-in in storage, for devices on older versions, but nothing reads it: every
+ * reader gets the profile through onlyKnown, where an unknown number is 0.
  */
 
 export const NUMBER_WORDS: Record<UnsureNumber, string> = { ftp: 'FTP', lthr: 'threshold heart rate', maxHr: 'max heart rate', weightKg: 'weight' };
@@ -17,22 +17,75 @@ export const isUnknown = (p: Pick<Profile, 'unsure'> | null | undefined, k: Unsu
 export const estimateOf = (p: Pick<Profile, 'unsure'> | null | undefined, k: UnsureNumber): string | undefined => p?.unsure?.[k]?.estimate;
 
 /** The FTP when it can be shown and targets built on it; undefined when unknown. */
-export const knownFtp = (p: Profile): number | undefined => (isUnknown(p, 'ftp') ? undefined : p.ftp);
+export const knownFtp = (p: Profile): number | undefined => (isUnknown(p, 'ftp') || !(p.ftp > 0) ? undefined : p.ftp);
 /** The threshold heart rate when it can be shown and targets built on it; undefined when unknown. */
-export const knownLthr = (p: Profile): number | undefined => (isUnknown(p, 'lthr') ? undefined : p.lthr);
-export const knownMaxHr = (p: Profile): number | undefined => (isUnknown(p, 'maxHr') ? undefined : p.maxHr);
-export const knownWeight = (p: Profile): number | undefined => (isUnknown(p, 'weightKg') ? undefined : p.weightKg);
+export const knownLthr = (p: Profile): number | undefined => (isUnknown(p, 'lthr') || !(p.lthr > 0) ? undefined : p.lthr);
+export const knownMaxHr = (p: Profile): number | undefined => (isUnknown(p, 'maxHr') || !(p.maxHr > 0) ? undefined : p.maxHr);
+export const knownWeight = (p: Profile): number | undefined => (isUnknown(p, 'weightKg') || !(p.weightKg > 0) ? undefined : p.weightKg);
+
+/** The resting heart rate every new rider was given until 24 Dec 2026, whatever theirs was. */
+const FILLED_RESTING = 55;
+/**
+ * A resting heart rate nobody gave: 0 for a rider set up since 24 Dec 2026; before that, the 55 setup filled in, which
+ * is told from a rider's own 55 by its time being that of the profile's first save (a record from before numbers
+ * carried times can't be told, and keeps its number).
+ */
+function restingGiven(p: Profile): boolean {
+  if (!(p.restingHr > 0)) return false;
+  return p.restingHr !== FILLED_RESTING || !sinceSetup(p, 'restingHr');
+}
+/** Whether a number still stands as the profile's first save put it there. */
+function sinceSetup(p: Profile, k: string): boolean {
+  if (!p.changed?.[k]) return false;
+  return p.changed[k] === Object.entries(p.changed).filter(([x, t]) => x !== '*' && t).map(([, t]) => t).sort()[0];
+}
+/** The riding days filled in for every new rider until 24 Dec 2026, without asking, and not touched since. */
+const filledDays = (p: Profile): boolean => JSON.stringify(p.rideDays) === '[0,2,4,6]' && sinceSetup(p, 'rideDays');
+export const knownRestingHr = (p: Profile): number | undefined => (restingGiven(p) ? p.restingHr : undefined);
+
+/**
+ * The profile as every screen and every calculation gets it (24 Dec 2026): a number the rider does not know is 0, never
+ * the stand-in kept in storage. A stand-in used to be read here as if it were the rider's (their FTP on the ride
+ * screen, their rides' load, their heart-rate zones). The stand-in stays in storage only so that a device on an older
+ * version, and a merge with it, find what they expect; saveProfile puts it back under a profile that has none.
+ */
+export function onlyKnown<T extends Profile>(p: T): T {
+  const zero = (Object.keys(p.unsure ?? {}) as UnsureNumber[]).filter((k) => isUnknown(p, k) && p[k] !== 0);
+  const resting = !!p.restingHr && !restingGiven(p), days = filledDays(p);
+  if (!zero.length && !resting && !days) return p;
+  const out = { ...p };
+  for (const k of zero) out[k] = 0;
+  if (resting) out.restingHr = 0;
+  if (days) out.rideDays = [];
+  return out;
+}
 
 /** Whether a ride's targets can be given in watts, in heart rate, both or neither. */
 export function targetsAvailable(p: Profile): { watts: boolean; bpm: boolean } {
-  return { watts: !isUnknown(p, 'ftp'), bpm: !isUnknown(p, 'lthr') };
+  return { watts: !!knownFtp(p), bpm: !!knownLthr(p) };
 }
+
+/** What a new rider's targets start on, said at the end of setup. With neither number known there are none, and it says so. */
+export function targetsStart(p: Profile): string {
+  const { watts, bpm } = targetsAvailable(p);
+  if (!watts && !bpm) return 'Your rides start without targets in watts or beats per minute, as neither your FTP nor your threshold heart rate is known yet. You ride by feel: each step names its zone, and its page says how the effort should feel. Targets begin once a test, or a number you type in Settings, gives one of the two.';
+  if (p.basis === 'power') return 'Targets start on power. You can change this in Settings.';
+  return `Targets start on heart rate${!watts && p.hasPower ? ', and change to power once your FTP is known' : ''}. You can change this in Settings.`;
+}
+
+/**
+ * Setup starts a rider with power on heart rate only because their FTP is not known (setupProfile). When it becomes
+ * known, targets go to power, unless the rider has chosen heart rate since (24 Dec 2026: Send, and the ride player,
+ * stayed on heart rate for a rider who had said they ride with power).
+ */
+export const basisFollows = (before: Profile, settled: UnsureNumber[], after: Profile): boolean =>
+  settled.includes('ftp') && after.basis === 'hr' && before.basis === 'hr' && after.hasPower === true && !after.preferBreath && sinceSetup(before, 'basis');
 
 /** Max heart rate from age (Tanaka: 208 − 0.7 × age), rounded. */
 export const maxHrFromAge = (birthYear: number, todayIso: string): number => Math.round(208 - 0.7 * (Number(todayIso.slice(0, 4)) - birthYear));
 
 /**
- * Stand-ins for numbers not known, used only so the maths has something to work with: never shown, never sent.
+ * Stand-ins for numbers not known, kept in storage only for devices on older versions: never read here (onlyKnown), never shown, never sent.
  * Built from what is known where possible, otherwise from broad population figures.
  */
 export function standIns(p: Pick<Profile, 'ftp' | 'lthr' | 'maxHr' | 'weightKg' | 'unsure'>): Pick<Profile, 'ftp' | 'lthr' | 'maxHr' | 'weightKg'> {
@@ -80,17 +133,30 @@ export function settledText(p: Profile, settled: UnsureNumber[]): string | undef
   return `Your ${settled.map(one).join(', and your ')}. Sessions from now on use ${settled.length > 1 ? 'them' : 'it'}.`;
 }
 
+/** Shown where a figure would be, while the number it rests on is not known. */
+export const NOT_KNOWN = 'not known yet';
+/** Why an activity has no load yet, and what gives it one (`tssBasis: 'waiting'`). */
+export const loadWaits = (o: { power: boolean }): string => (o.power
+  ? 'A load is worked out from your FTP, or from your threshold heart rate, and neither is known yet. Once a test or Settings gives one, this activity gets its load from it'
+  : 'A load is worked out from your threshold heart rate, which is not known yet. Once a test or Settings gives it, this activity gets its load from it');
+
 /**
- * What a new plan's first week should find (13 Nov 2026): the test that will measure a number the rider doesn't know,
- * by what they ride with. A power test (the Ramp, or the 20-minute test outdoors) when the FTP is unknown and they have
- * power; it reads the threshold heart rate too when they wear a strap. Otherwise the threshold heart-rate test when that
- * is unknown and they can read heart rate. Nothing to find, or nothing to find it with: said in `none`.
+ * Whether the rider can ride the Ramp Test, which needs something that reads power: what they said they ride with, or,
+ * for a profile from before that was asked, a trainer among their equipment.
  */
-export function numbersToFind(p: Profile): { basis: 'power' | 'hr'; why: string } | { none: string } | undefined {
-  const ftp = isUnknown(p, 'ftp'), lthr = isUnknown(p, 'lthr');
-  if (!ftp && !lthr) return undefined;
-  if (ftp && p.hasPower) return { basis: 'power', why: `your FTP is not known yet${lthr && p.hasHr !== false ? ' (nor your threshold heart rate, which the same test finds if you wear a heart-rate sensor)' : ''}, and this test finds it` };
-  if (lthr && p.hasHr !== false) return { basis: 'hr', why: 'your threshold heart rate is not known yet, and this test finds it' };
-  if (lthr) return { none: 'No test in week 1: your threshold heart rate is not known, and without a heart-rate sensor or a power meter there is nothing to measure it with. Rides show zones and how each should feel.' };
-  return undefined;
+export const canRideRamp = (p: Pick<Profile, 'hasPower'>, equipment: Equipment[] = []): boolean => p.hasPower ?? equipment.includes('trainer');
+
+/**
+ * What a new plan does when the number its targets rest on is not known (24 Dec 2026). The first riding day is the test
+ * that finds it (`test`): the Ramp Test for a rider with power and no FTP, the threshold heart-rate test for one who goes
+ * by heart rate and has no threshold. With nothing to measure either, there is no test, and `none` says what would find
+ * the number. Undefined when the number is known: the plan is then as it always was. `feel`: nothing gives a ride a
+ * target yet, so the rides around the test are easy and go by feel.
+ */
+export function numbersToFind(p: Profile, equipment: Equipment[] = []): { test: 'ramp' | 'lthr'; why: string; feel: boolean } | { none: string } | undefined {
+  const ftp = !knownFtp(p), lthr = !knownLthr(p);
+  if (ftp && canRideRamp(p, equipment)) return { test: 'ramp', feel: lthr, why: `your FTP is not known yet${lthr && p.hasHr !== false ? ' (nor your threshold heart rate, which the same test finds if you wear a heart-rate sensor)' : ''}, and this test finds it` };
+  if (!lthr || (!ftp && (p.basis === 'power' || canRideRamp(p, equipment)))) return undefined;
+  if (p.hasHr) return { test: 'lthr', feel: true, why: 'your threshold heart rate is not known yet, and this test finds it' };
+  return { none: 'No test is in this plan. Neither your FTP nor your threshold heart rate can be measured without a trainer, a power meter or a heart-rate sensor. Every ride is an easy one, ridden by feel, until one of them is known.' };
 }

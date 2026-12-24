@@ -27,6 +27,7 @@ export const AFTER_PAGES: Article[] = [
           [`The ${BIKE_COMPUTER_NAME} bike computer app for iPhone`, `The ride arrives through your Antogo folder.`],
           ['Another bike computer or a watch', 'The activity arrives through any platform you have connected in Settings, Connections, such as Garmin, Apple Health or Intervals.icu.'],
           ['Any device or app that can give you a file', 'You bring the file in with Add files, at the top of Activities.'],
+          ['The simulated trainer, for trying the ride player', 'The ride is saved as a Practice ride. It is left out of your load, your fitness and your records.'],
           ['A session done with no device', 'You log it by hand, and it is listed with what you entered.'],
         ]} />
         <Sec>All kinds of training are listed</Sec>
@@ -39,12 +40,12 @@ export const AFTER_PAGES: Article[] = [
     id: 'activities-list', title: 'Read the list, and see a whole month', summary: 'Each row shows a picture, the time, the load and how a planned ride went.', related: ['activities-verdicts', 'activities-numbers'],
     body: () => (
       <>
-        <p class="h-lead">Activities opens as a list with the newest week first. Each week has a heading with its number of activities, its hours and its load. <b>Month</b>, at the top, shows the same activities on a calendar.</p>
+        <p class="h-lead">Activities opens as a list with the newest week first. Each week has a heading with its number of activities, its hours and its {midSentence(metricNames().load)}. <b>Month</b>, at the top, shows the same activities on a calendar.</p>
         <Shot name="activities" alt="The list of activities" />
         <Table head={['On each row', 'What it shows']} rows={[
-          ['The picture', 'This is the route on a small map. A ride with no GPS shows the shape of the effort instead, and an activity with neither shows the icon for its kind.'],
-          ['The strip of colors', 'This is how the time was divided among your zones, which are bands of effort numbered from the easiest to the hardest.'],
-          ['The load', 'This is how much the activity took out of you, as one number. An hour of riding at your FTP scores 100.'],
+          ['The picture', 'You see the route on a small map. A ride with no GPS shows the shape of the effort instead, and an activity with neither shows the icon for its kind.'],
+          ['The strip of colors', 'The colors show how the time was divided among your zones, which are bands of effort numbered from the easiest to the hardest.'],
+          ['The load', `${metricNames().load} is one number for how much the activity took out of you. An hour of riding at your FTP scores 100.`],
           ['≈ before the load', 'The activity has neither power nor heart rate, so the load was worked out from its length alone.'],
           ['A colored edge and a word', 'The ride was done from your plan, and the word says how closely it followed the session.'],
         ]} />
@@ -80,17 +81,17 @@ export const AFTER_PAGES: Article[] = [
         <>
           <p class="h-lead">An activity’s page opens with up to five main figures. Every figure it has is further down, under <b>Numbers</b>. Select the <b>i</b> beside a figure to read what it means.</p>
           <Shot name="activity" alt="An activity's page" />
-          <Table head={['Group', 'What it holds']} rows={[
-            [own, 'This group has Effective Power, Effective Intensity, Effective Load and Peak STC use.'],
-            [other, 'This group has Weighted power, Intensity and Training load, the figures many other apps show.'],
-            ['Time and distance', 'Here are the moving time, the time from start to finish, the distance, and the climbing and descent.'],
-            ['Power', 'Here are the average power, the steadiness, and the work done.'],
-            ['Heart rate', 'Here are the average, the highest, and the threshold heart rate the activity was measured against.'],
-            ['Breathing', 'Here are the highest readings from a breathing sensor.'],
-            ['Cadence and speed', 'Here are the average cadence, the time coasting and the top speed.'],
-            ['Conditions', 'Here are the temperature, the weather and the wind.'],
-            ['Energy', 'Here are the energy burned and the carbohydrate used.'],
-            ['About this recording', 'This says what the activity was recorded on and how it came in.'],
+          <Table head={['Group', 'What is in it']} rows={[
+            [own, 'Effective Power, Effective Intensity and Effective Load say how hard the ride was for you. Peak STC use joins them after an STC test.'],
+            [other, 'Weighted power, Intensity and Training load are the figures many other apps show.'],
+            ['Time and distance', 'Your moving time stands beside the time from start to finish, the distance, and the climbing and descent.'],
+            ['Power', 'Average power is followed by steadiness and the work done.'],
+            ['Heart rate', 'Your average and highest heart rates come with the threshold heart rate the activity was measured against.'],
+            ['Breathing', 'Your highest readings appear when you wore a breathing sensor.'],
+            ['Cadence and speed', 'Average cadence stands beside the time you were coasting and your top speed.'],
+            ['Conditions', 'The temperature, the weather and the wind are given when they are known.'],
+            ['Energy', 'The energy you burned is given with the carbohydrate you used.'],
+            ['About this recording', 'The page names the device that made the recording, and says how the activity reached Antogo.'],
           ]} />
           <p>The metrics you chose in Settings come first, which for you is {first}. A number that was not recorded is not listed. A group with only one number joins the group above it.</p>
           <Note title="Why there are two groups of metrics">{APP_SHORT_NAME}’s own metrics follow the burden a ride really placed on your body, so they are the truer guide to your training. The conventional figures are there so that you can compare with other apps.</Note>
@@ -104,17 +105,17 @@ export const AFTER_PAGES: Article[] = [
       <>
         <p class="h-lead">These figures appear when your device, or the platform an activity came through, provides what they need.</p>
         <Table head={['Number', 'What it tells you']} rows={[
-          ['Steadiness', `This is ${midSentence(metricNames().power)} divided by average power. A figure of 1.00 means perfectly even power, and ${fixedNumbers().intensity.even.toFixed(2)} or less is a steady ride.`],
-          ['Work done', 'This is the energy you put through the pedals, in kilojoules, a unit of energy.'],
-          ['Work above FTP', 'This is the part of that work done harder than your FTP, also in kilojoules. It shows what your hard efforts added up to.'],
-          ['Peak STC use', 'This is the largest share of your Supra-Threshold Capacity (STC) in use at any moment. STC is the work you can do above your FTP before you have to ease off. The figure appears once an STC test has measured yours.'],
-          ['Time coasting', 'This is the time you were moving without pedaling.'],
-          ['Top speed, Total descent', 'These are the fastest you went and the height you came down.'],
-          ['Weather, Wind', 'These describe the air along your route, and how much of the ride was into the wind.'],
-          ['Energy burned', 'This is the energy your body used, in kilocalories.'],
-          ['Carbohydrate used', 'This is roughly how many grams of carbohydrate the ride used.'],
-          ['Effort you rated', 'This is the effort from 1 to 10 that you gave the activity in Intervals.icu, if you use it.'],
-          ['Recorded on', 'This is the device that made the recording.'],
+          ['Steadiness', `Steadiness is ${midSentence(metricNames().power)} divided by average power. A figure of 1.00 means perfectly even power, and ${fixedNumbers().intensity.even.toFixed(2)} or less is a steady ride.`],
+          ['Work done', 'Work is the energy you put through the pedals, in kilojoules, a unit of energy.'],
+          ['Work above FTP', 'Part of your work was done at a power above your FTP. This figure, also in kilojoules, shows what those hard efforts added up to.'],
+          ['Peak STC use', 'The figure is the largest share of your Supra-Threshold Capacity (STC) in use at any moment. STC is the work you can do above your FTP before you have to ease off. The figure appears once an STC test has measured yours.'],
+          ['Time coasting', 'You were moving for this long without pedaling.'],
+          ['Top speed, Total descent', 'Top speed is the fastest you went. Total descent is the height you came down.'],
+          ['Weather, Wind', 'You see what the weather was along your route, and how much of the ride was into the wind.'],
+          ['Energy burned', 'Your body used this much energy, in kilocalories.'],
+          ['Carbohydrate used', 'The ride used roughly this many grams of carbohydrate.'],
+          ['Effort you rated', 'You gave the activity this effort, from 1 to 10, in Intervals.icu, if you use it.'],
+          ['Recorded on', 'The device named here made the recording.'],
         ]} />
         <p>Activities that were already here before {APP_SHORT_NAME} showed these figures gain them in the background at the next Sync.</p>
       </>
@@ -164,10 +165,10 @@ export const AFTER_PAGES: Article[] = [
         <p class="h-lead">Open a chart large and choose one part of the activity, with the strip beneath the chart or by selecting a lap. The figures beside the chart then describe that part alone.</p>
         <p>Every measure shows its lowest, highest and average for the part. <b>More</b> adds the figures below. Some of them mean little over a short time, so each appears only when the part is long enough and the recording has what it needs.</p>
         <Table head={['Number', 'When it appears']} rows={[
-          [metricNames().power, 'The part lasts 20 minutes or more. This is the steady power that the changing power of the part was worth.'],
-          ['Heart-rate drift', 'The part holds half an hour or more of steady pedaling after the ride’s first ten minutes. This is how much your heart rate rose in the second half for the same power. It is never shown for a fitness test.'],
-          ['Watts per heartbeat', 'The part lasts 10 minutes or more. This is the power you produced for each heartbeat.'],
-          ['Work done', 'The part lasts a minute or more. This is the energy you put through the pedals.'],
+          [metricNames().power, 'The part lasts 20 minutes or more. The figure is the steady power that the changing power of the part was worth.'],
+          ['Heart-rate drift', 'The part holds half an hour or more of steady pedaling after the ride’s first ten minutes. Drift is how much your heart rate rose in the second half for the same power. It is never shown for a fitness test.'],
+          ['Watts per heartbeat', 'The part lasts 10 minutes or more. The figure is the power you produced for each heartbeat.'],
+          ['Work done', 'The part lasts a minute or more. Work is the energy you put through the pedals.'],
           ['Distance and climb', 'The recording has distance and height for the part.'],
         ]} />
         <Sec>Ask the coach about the part</Sec>
@@ -189,14 +190,14 @@ export const AFTER_PAGES: Article[] = [
     ),
   }),
   page('activities', PARTS, {
-    id: 'activities-laps', title: 'Read the laps of a ride', summary: 'Each lap is a bar with its average, its zone and its share of your FTP.', related: ['activities-sets', 'activities-zones'],
+    id: 'activities-laps', title: 'Read the laps of a ride', summary: 'Each lap is a bar with its average, its zone and its percentage of your FTP.', related: ['activities-sets', 'activities-zones'],
     body: () => (
       <>
         <p class="h-lead"><b>Laps and intervals</b> lists the parts a ride was divided into, in order. A lap begins when you press the lap button, or when a bike computer moves to the next step of a workout.</p>
         <Table head={['On each row', 'What it shows']} rows={[
-          ['The bar', 'Its length is the lap’s average power, and its color is the zone that power falls in. A ride without power uses average heart rate.'],
-          ['The upright tick', 'This marks your FTP, or your threshold heart rate when the ride has no power. FTP is the highest power you can hold in a steady state, and threshold heart rate is your heart rate at that power.'],
-          ['The percentage', 'This is the lap’s average as a share of the figure at the tick. At 100% you rode the lap at your FTP.'],
+          ['The bar', 'The length of the bar is the lap’s average power, and its color is the zone that power falls in. A ride without power uses average heart rate.'],
+          ['The upright tick', 'The tick marks your FTP, or your threshold heart rate when the ride has no power. FTP is the highest power you can hold in a steady state, and threshold heart rate is your heart rate at that power.'],
+          ['The percentage', 'The lap’s average is given as a percentage of the figure at the tick. At 100% you rode the lap at your FTP.'],
         ]} />
         <p>On a phone, a small square at the start of the row takes the place of the bar, so that the table fits the screen. Its color is the zone, in the same colors as Time in zone.</p>
         <Sec>Laps called Work and Recovery</Sec>
@@ -227,9 +228,9 @@ export const AFTER_PAGES: Article[] = [
       <>
         <p class="h-lead">A ride with a breathing sensor has a <b>Breathing</b> chart beneath power and heart rate. It has two lines, each with its own scale.</p>
         <Table head={['On the chart', 'What it is']} rows={[
-          ['The main line', 'This is your ventilation, the liters of air you breathe each minute. It is averaged over 30 seconds so that it can be read.'],
-          ['The thinner line', 'This is your breathing rate, the number of breaths you take each minute. Its scale is at the right.'],
-          ['The pointer’s reading', 'This gives both figures for the moment you point at, and the size of each breath.'],
+          ['The main line', 'The main line is your ventilation, the liters of air you breathe each minute. It is averaged over 30 seconds so that it can be read.'],
+          ['The thinner line', 'The thinner line is your breathing rate, the number of breaths you take each minute. Its scale is at the right.'],
+          ['The pointer’s reading', 'You read both figures for the moment you point at, and the size of each breath.'],
         ]} />
         <p>Rides recorded in {APP_SHORT_NAME}’s ride player show their breathing on all your devices. Rides recorded on a bike computer show it too, when the bike computer has the sensor maker’s data field, which is a small add-on for its screens. <b>About this activity</b> names the sensor, or says “through your bike computer”.</p>
         <Sec>“At least” beside a breathing rate</Sec>
@@ -277,7 +278,7 @@ export const AFTER_PAGES: Article[] = [
           ['Breathing thresholds', 'Open Breathing across the season.'],
           ['Whether you have improved', 'Open Have I improved?'],
           ['Your best heart-rate figures', 'Open Records, and choose Heart rate.'],
-          ['The coach’s summary', 'It is at the top of Insights.'],
+          ['The coach’s summary', 'Look at the top of Insights.'],
         ]} />
         <p>You can also type a word such as “sleep” in the search box at the top of the Lab. The star on a tile pins it to the top of the page, so that the charts you use most come first.</p>
       </>
@@ -313,16 +314,16 @@ export const AFTER_PAGES: Article[] = [
           <p class="h-lead">Fitness Big Picture shows how much training you are used to, how tired it has left you, and how fresh you are as a result.</p>
           <Shot name="progress" alt="Fitness Big Picture: the fitness chart in the Lab" />
           <Table head={['Line', 'What it tells you']} rows={[
-            ['Fitness', 'This is your average daily load over about the last six weeks. It rises slowly while you train consistently.'],
-            ['Fatigue', 'This is your average daily load over about the last week. It rises quickly after hard days and falls quickly with rest.'],
-            ['Form', 'This is fitness minus fatigue. It is negative while your training is building, and positive when you are rested.'],
+            ['Fitness', `Fitness is your average daily ${midSentence(metricNames().load)} over about the last six weeks. It rises slowly while you train consistently.`],
+            ['Fatigue', `Fatigue is your average daily ${midSentence(metricNames().load)} over about the last week. It rises quickly after hard days and falls quickly with rest.`],
+            ['Form', 'Form is fitness minus fatigue. It is negative while your training is building, and positive when you are rested.'],
           ]} />
           <Sec>The shaded bands behind form</Sec>
-          <Table head={['Form', 'What it means']} rows={[
-            [`+${fresh} to +${top}`, 'You are fresh. This is the range to be in for an event.'],
-            [`−${-building} to +${fresh}`, 'You are in the neutral range, as in a recovery week.'],
-            [`−${-much} to −${-building}`, 'Your training is building at a rate you can absorb.'],
-            [`Below −${-much}`, 'You are overreaching, which means doing more than you can absorb. An easier week is due.'],
+          <Table head={['Name', 'Form', 'What it means']} rows={[
+            ['Fresh', `+${fresh} to +${top}`, 'You are rested. Aim for this range on the day of an event.'],
+            ['Balanced', `−${-building} to +${fresh}`, 'Your training and your recovery are in balance, as in a recovery week.'],
+            ['Building', `−${-much} to −${-building}`, 'Your training is raising your fitness at a rate you can absorb.'],
+            ['Too much', `Below −${-much}`, 'You are doing more than you can absorb. An easier week is due.'],
           ]} />
           <Sec>The days ahead</Sec>
           <p>After today, dashed lines carry all three forward over the sessions on your calendar. They show where you will be if you do them as planned.</p>
@@ -337,12 +338,12 @@ export const AFTER_PAGES: Article[] = [
       <>
         <p class="h-lead">Beneath the fitness chart is a row of chips, one for each measure. Select a chip to add that measure to the chart, and select it again to remove it. Up to six can show at once.</p>
         <Table head={['Chip', 'What it adds']} rows={[
-          [`Daily ${midSentence(metricNames().load)}`, 'A bar shows each day’s load. The load planned for the days ahead has a dotted outline.'],
-          ['Readiness', 'This is your score out of 100 for how ready you were to train. It is worked out for past days in the same way as today’s, and it begins once there is a week of mornings to compare with.'],
+          [`Daily ${midSentence(metricNames().load)}`, 'A bar shows the load of each day. The load planned for the days ahead has a dotted outline.'],
+          ['Readiness', 'Readiness is a score out of 100 for how ready you were to train. It is worked out for past days in the same way as today’s, and it begins once there is a week of mornings to compare with.'],
           ['HRV', 'Heart-rate variability is the small variation in time between heartbeats, measured overnight.'],
-          ['Sleep, Resting HR, Weight', 'These are the readings from your watch, ring or scales.'],
-          ['Watts per heartbeat', 'This is the power you produce for each heartbeat on steady rides.'],
-          ['Drift', 'This is how much your heart rate rose in the second half of a steady ride for the same power.'],
+          ['Sleep, Resting HR, Weight', 'The readings come from your watch, ring or scales.'],
+          ['Watts per heartbeat', 'Each figure is the power you produced for each heartbeat on a steady ride.'],
+          ['Drift', 'Drift is how much your heart rate rose in the second half of a steady ride for the same power.'],
         ]} />
         <Sec>Reading several lines together</Sec>
         <p>Fitness, fatigue and form share the scale at the left. Every other line has a scale of its own, so compare the shapes of the lines and not their heights. The line above the chart gives the real figure of each for any day you point at. Readiness always uses a scale from 0 to 100, and its bands are shaded when those of form are off.</p>
@@ -376,10 +377,10 @@ export const AFTER_PAGES: Article[] = [
       <>
         <p class="h-lead">This chart answers the question in words. It sets the period you chose against the same length of time just before it.</p>
         <Table head={['The evidence', 'What is compared']} rows={[
-          ['Power you can hold', 'This is the average of your three best rides, at each length of effort.'],
-          ['What the same work costs', 'This is your heart rate at the same power, from steady riding only.'],
-          ['How you last', 'This is your best 20 minutes after an hour’s worth of work, as a share of your best 20 minutes before it.'],
-          ['The same thing, done again', 'This is the watts you produced for each heartbeat on workouts and rides you have repeated.'],
+          ['Power you can hold', 'The average of your three best rides is compared, at each length of effort.'],
+          ['What the same work costs', 'Your heart rate at the same power is compared, from steady riding only.'],
+          ['How you last', 'Your best 20 minutes after an hour’s worth of work is compared with your best 20 minutes before it.'],
+          ['The same thing, done again', 'The watts you produced for each heartbeat are compared, on workouts and rides you have repeated.'],
         ]} />
         <p>Each has the figure before, the figure now and the change between them.</p>
         <Sec>How large a change must be to count</Sec>
@@ -417,8 +418,8 @@ export const AFTER_PAGES: Article[] = [
       <>
         <p class="h-lead">Aerobic efficiency has two charts on the same dates. Both use only steady rides of an hour or more that have power and heart rate.</p>
         <Table head={['Chart', 'What it shows', 'What improvement looks like']} rows={[
-          ['Watts per heartbeat', `This is ${midSentence(metricNames().power)} divided by average heart rate: the power you produce for each heartbeat.`, 'The line rises over months. Your heart is doing less work for the same power.'],
-          ['Heart-rate drift', 'This is how much your heart rate rose in the second half of the ride for the same power.', 'The line falls. Under 5% on a long ride is a sign of good endurance fitness.'],
+          ['Watts per heartbeat', `${metricNames().power} is divided by average heart rate, which gives the power you produce for each heartbeat.`, 'The line rises over months. Your heart is doing less work for the same power.'],
+          ['Heart-rate drift', 'Drift is how much your heart rate rose in the second half of the ride for the same power.', 'The line falls. Under 5% on a long ride is a sign of good endurance fitness.'],
         ]} />
         <p>Each dot is one ride. The line is the average of your last five, and it is the line to follow. Select a dot to open its ride.</p>
         <Sec>Why one ride says little</Sec>
@@ -452,9 +453,9 @@ export const AFTER_PAGES: Article[] = [
       <>
         <p class="h-lead">The Zones chart shows how much of your riding was easy and how much was hard. Each column is a week. Each row is a level of effort, with the hardest at the top. The brighter a cell, the more time you spent there.</p>
         <Table head={['Your choice', 'What it does']} rows={[
-          ['Power, Heart rate or Breathing', 'This sorts your time by that measure. Breathing is offered once a test has found both of your breathing thresholds.'],
-          ['Every 10 watts, or By zone', 'This sets how finely power is divided. The line for your FTP follows its value in each week.'],
-          ['The gold bar at the top', 'This sets the weeks measured: 1, 4 or 8 weeks, or the whole period. Press a week in the grid to end them there.'],
+          ['Power, Heart rate or Breathing', 'Your time is sorted by the measure you choose. Breathing is offered once a test has found both of your breathing thresholds.'],
+          ['Every 10 watts, or By zone', 'You choose how finely power is divided. The line for your FTP follows its value in each week.'],
+          ['The gold bar at the top', 'The bar sets the weeks measured: 1, 4 or 8 weeks, or the whole period. Press a week in the grid to end them there.'],
         ]} />
         <p>The bars at the right add up the weeks measured. The outline on each is the same number of weeks just before them.</p>
         <Sec>What a good mix looks like</Sec>
@@ -474,10 +475,10 @@ export const AFTER_PAGES: Article[] = [
         <Sec>What made up this time</Sec>
         <p>Choose a zone to see how your time there was built.</p>
         <Table head={['What you see', 'What it tells you']} rows={[
-          ['The time', 'This is how long you spent in the zone in the weeks measured.'],
-          ['The longest unbroken stretch', 'This is the longest you stayed in the zone at one time. Power is averaged over 30 seconds, so a brief change does not break it.'],
-          ['Your heart rate while in it', 'This is what the zone costs you.'],
-          ['The rides', 'These are the rides that gave you the time. Select one to open it.'],
+          ['The time', 'You spent this long in the zone in the weeks measured.'],
+          ['The longest unbroken stretch', 'You never stayed in the zone longer than this at one time. Power is averaged over 30 seconds, so a brief change does not break it.'],
+          ['Your heart rate while in it', 'Your average heart rate there shows how hard the zone is for you.'],
+          ['The rides', 'The time came from the rides listed here. Select one to open it.'],
         ]} />
       </>
     ),
@@ -507,7 +508,7 @@ export const AFTER_PAGES: Article[] = [
         <p class="h-lead">If your zones do not agree, open <b>The exact gap at each boundary</b> on the Zones chart. It shows how many beats apart your power zones and heart-rate zones are, at the top of each zone.</p>
         <p>Each dot is one steady effort from a ride. The further right it is, the more power you held, and the higher it is, the faster your heart was beating once it settled. A line runs through the dots. It answers one question: when you hold this power steadily, what does your heart rate settle at?</p>
         <Table head={['What to look at', 'How to read it']} rows={[
-          ['A ringed number on the line', 'This is your heart rate at the top of a power zone. If your zones agree, it sits on the edge between two heart-rate bands: the top of power zone 2 meets the top of heart-rate zone 2.'],
+          ['A ringed number on the line', 'The number is your heart rate at the top of a power zone. If your zones agree, it sits on the edge between two heart-rate bands: the top of power zone 2 meets the top of heart-rate zone 2.'],
           ['A ringed number well inside a band', 'The two boundaries disagree. The figure beside it gives the gap in beats.'],
           ['Your breathing thresholds', 'If a test with a breathing sensor has found them, they are set beside the boundaries as a second opinion.'],
         ]} />
@@ -523,10 +524,10 @@ export const AFTER_PAGES: Article[] = [
       <>
         <p class="h-lead">The power curve shows the highest average power you have held for every length of effort, from one second to two hours. It shows at a glance whether your strength is in short efforts, long ones, or both.</p>
         <Table head={['On the chart', 'What it is']} rows={[
-          ['The colored line', 'This is your best in the period you chose.'],
-          ['The two gray lines', 'These are your best in the period before, and in your whole history.'],
-          ['The dotted line', 'This is what your best efforts of 2 to 30 minutes predict for the lengths between.'],
-          ['The strip beneath', 'This shows how long ago each best was set. A dim part is an old best.'],
+          ['The colored line', 'The line in color is your best in the period you chose.'],
+          ['The two gray lines', 'One gray line is your best in the period before, and the other is your best in your whole history.'],
+          ['The dotted line', 'The line is what your best efforts of 2 to 30 minutes predict for the lengths between.'],
+          ['The strip beneath', 'The strip shows how long ago each best was set. A dim part is an old best.'],
         ]} />
         <p>Move across the chart to read any length. <b>Watts per kilo</b> divides the power by your body weight, which is the fairer figure for climbing.</p>
         <Sec>What to look for</Sec>
@@ -541,18 +542,18 @@ export const AFTER_PAGES: Article[] = [
     body: () => (
       <>
         <p class="h-lead">Records sets the best you have ever done beside your best in the period you chose, and shows how close the two are.</p>
-        <Table head={['Group', 'What it holds']} rows={[
-          ['Power', 'This has your best average power for 5 and 15 seconds, and for 1, 5, 20 and 60 minutes.'],
-          ['Rides', 'This has your longest ride by distance and by time, most climbing, fastest ride, top speed outdoors and indoors, biggest load and most work.'],
-          ['Weeks and months', 'This has your biggest week and month, and your longest run of days in a row with a ride.'],
-          ['Heart rate', 'This has the highest heart rate you held for 1, 5, 20 and 60 minutes, and the highest you reached.'],
+        <Table head={['Group', 'What is in it']} rows={[
+          ['Power', 'Your best average power is listed for 5 and 15 seconds, and for 1, 5, 20 and 60 minutes.'],
+          ['Rides', 'Your longest ride by distance and by time is followed by your most climbing, fastest ride, top speed outdoors and indoors, biggest load and most work.'],
+          ['Weeks and months', 'Your biggest week and month are listed with your longest run of days in a row with a ride.'],
+          ['Heart rate', 'The highest heart rate you held is listed for 1, 5, 20 and 60 minutes, with the highest you reached.'],
         ]} />
         <p>Choose a row to see the best of each week or month. A bar is gold where it was a record when you set it.</p>
         <Sec>What counts as a record</Sec>
         <Table head={['Record', 'The rule']} rows={[
           ['Distance, climbing and speed', 'Only outdoor rides count, because an indoor trainer can only work these out approximately. Indoor top speed has a row of its own.'],
-          ['Fastest ride', 'This is the average speed of a whole outdoor ride of 20 miles (32 km) or more.'],
-          ['Top speed', 'This is the fastest speed you held for three seconds, so that a brief GPS error cannot set it. It is read from the recordings kept on this device.'],
+          ['Fastest ride', 'The average speed of the whole ride counts, on outdoor rides of 20 miles (32 km) or more.'],
+          ['Top speed', 'You must hold the speed for three seconds, so that a brief GPS error cannot set a record. Top speed is read from the recordings kept on this device.'],
         ]} />
         <Note title="Riding without a power meter">The Heart rate group needs only a heart-rate sensor. A group with nothing to show is left out.</Note>
       </>
@@ -566,10 +567,10 @@ export const AFTER_PAGES: Article[] = [
         <Sec>When “late” begins</Sec>
         <p>Late begins once you have done as much work as an hour at your FTP. Work is measured in kilojoules, and an hour at your FTP is your FTP in watts multiplied by 3.6. For an FTP of 250 watts, that is 900 kilojoules. The point is therefore set by your own fitness, and is not the same for every rider.</p>
         <Table head={['On the chart', 'What it shows']} rows={[
-          ['The dial', 'This is the share of your fresh power that you still held, averaged over your rides. The mark is at 90%: a rider who holds that much loses very little.'],
-          ['Each bar', 'This is one ride. Green is 90% or more, gold is 80 to 89%, and red is less.'],
-          ['1, 5, 10 or 20 minutes', 'This chooses the length of effort compared.'],
-          ['By length', 'This sets all four lengths side by side, so you can see where you lose the most.'],
+          ['The dial', 'The dial shows how much of your fresh power you still held, averaged over your rides. The mark is at 90%: a rider who holds that much loses very little.'],
+          ['Each bar', 'Each bar is one ride. Green is 90% or more, gold is 80 to 89%, and red is less.'],
+          ['1, 5, 10 or 20 minutes', 'You choose the length of effort to compare.'],
+          ['By length', 'All four lengths stand side by side, so you can see where you lose the most.'],
         ]} />
         <p>The dial needs at least three rides with a hard effort of that length on both sides of the point. Until then, the page says how many it has. When you first open the chart, your rides may still be being read to find their late efforts.</p>
         <Note title="A fair reading needs a hard effort late">The chart uses the efforts you actually made. If you never ride hard late in a ride, your power there will look lower than it could be.</Note>
@@ -580,13 +581,13 @@ export const AFTER_PAGES: Article[] = [
     id: 'progress-load', title: 'Compare each week’s load with your plan', summary: 'What you did each week, what was planned, and how fast it is rising.', related: ['progress-fitness', 'plan'],
     body: () => (
       <>
-        <p class="h-lead">Weekly load against the plan has a bar for each week. Load is one number for how much training took out of you, and the bar adds up every session of the week.</p>
+        <p class="h-lead">Weekly load against the plan has a bar for each week. {metricNames().load} is one number for how much training took out of you, and the bar adds up every session of the week.</p>
         <p>Each bar is divided by kind of session: rides, strength, walks, runs and mobility. With <b>vs planned</b> on, a dashed outline behind the bar shows what your calendar had for that week. Select a week to open it on the Calendar.</p>
         <Table head={['In the line above the chart', 'What it tells you']} rows={[
-          ['This week', 'This is the load done so far, against the load planned for the week.'],
-          ['Done vs planned', 'This is how much of the planned load you did over the period. A session you did counts at the load you recorded, and a session you missed counts as nothing.'],
-          ['Ramp', 'This is how much your weekly load has changed, on average, from one week to the next over the last six whole weeks.'],
-          ['Biggest week', 'This is the week with the highest load in the period.'],
+          ['This week', 'The load done so far is set against the load planned for the week.'],
+          ['Done vs planned', 'The percentage is how much of the planned load you did over the period. A session you did counts at the load you recorded, and a session you missed counts as nothing.'],
+          ['Ramp', 'Ramp is how much your weekly load has changed, on average, from one week to the next over the last six whole weeks.'],
+          ['Biggest week', 'The week named here has the highest load in the period.'],
         ]} />
         <Sec>What to look for</Sec>
         <p>A plan raises the load for a few weeks and then has an easier week, so the bars should rise and dip. A dip that was planned is part of the training. If the bars stay well under the outline for several weeks, the plan is asking for more than you have time for. Enter fewer hours under Plan, and build it again.</p>
@@ -603,10 +604,10 @@ export const AFTER_PAGES: Article[] = [
         <Sec>Consistency</Sec>
         <p>Every day of the last year is a square, and a darker square is a day with more load. An empty square is a rest day, or a day with nothing recorded. A phone shows as many recent weeks as fit. Select a day to open its week on the Calendar.</p>
         <Table head={['Box', 'What it counts']} rows={[
-          ['Weeks in a row', 'These are the weeks up to now with any training in them. A rest day never breaks the run.'],
-          ['Days trained', 'These are the days in the period with an activity.'],
-          ['Longest session', 'This is your longest single activity in the period.'],
-          ['Biggest week', 'This is the week with the highest load in the period.'],
+          ['Weeks in a row', 'You have trained in each of these weeks, up to now. A rest day never breaks the run.'],
+          ['Days trained', 'You did an activity on this many days of the period.'],
+          ['Longest', 'Your longest single activity in the period took this long.'],
+          ['Biggest week', 'The week named here has the highest load in the period.'],
         ]} />
         <Note title="The year by kind of training">The year in days, another tile in the Lab, colors each day by what you did, such as endurance, threshold or strength.</Note>
       </>
@@ -620,10 +621,10 @@ export const AFTER_PAGES: Article[] = [
         <Sec>The balance of your strength work</Sec>
         <p>The card divides the strength work of the period into four groups. They have the same meanings as the <b>Includes</b> filter in the Library.</p>
         <Table head={['Group', 'What it covers']} rows={[
-          ['Push', 'These are exercises in which you push a weight, or your body, away from you.'],
-          ['Pull', 'These are exercises in which you pull a weight, or your body, toward you.'],
-          ['Posterior chain', 'These work the muscles along the back of your body. They are deadlifts, swings, hip thrusts, bridges and other movements that bend at the hips.'],
-          ['Trunk', 'These work the muscles around your middle, which hold you steady on the bike.'],
+          ['Push', 'You push a weight, or your body, away from you.'],
+          ['Pull', 'You pull a weight, or your body, toward you.'],
+          ['Posterior chain', 'You work the muscles along the back of your body, with deadlifts, swings, hip thrusts, bridges and other movements that bend at the hips.'],
+          ['Trunk', 'You work the muscles around your middle, which hold you steady on the bike.'],
         ]} />
         <p>The work is called balanced when no group has less than 20% of it. Otherwise the card names the group you have done least of, so that you can pick a session that includes it.</p>
         <p>The balance counts only the strength sessions that {APP_SHORT_NAME} can match to one in the Library or to one of your own, because it needs to know the exercises. The card says how many could not be matched. The balance appears once there are four sessions to judge.</p>
@@ -636,11 +637,11 @@ export const AFTER_PAGES: Article[] = [
       <>
         <p class="h-lead">Recovery shows what your watch or ring measured overnight, against what is normal for you. A higher HRV and a lower resting heart rate than your normal are signs that you have recovered. HRV is heart-rate variability, the small variation in time between heartbeats.</p>
         <Table head={['On the chart', 'What it is']} rows={[
-          ['A dot, or a bar for sleep', 'This is one morning’s reading.'],
-          ['The line', 'This is the average of the seven days up to that morning.'],
-          ['The shaded band', 'This is your own normal range, from the 28 mornings before. It needs seven mornings to begin.'],
+          ['A dot, or a bar for sleep', 'Each dot or bar is one morning’s reading.'],
+          ['The line', 'The line is the average of the seven days up to that morning.'],
+          ['The shaded band', 'The band is your own normal range, from the 28 mornings before. It needs seven mornings to begin.'],
           ['An orange reading', 'This morning was outside your normal in the direction that usually means strain.'],
-          ['The gold bars at the foot', 'These are the load of each day, so you can see what came before a change.'],
+          ['The gold bars at the foot', 'The bars are the load of each day, so you can see what came before a change.'],
         ]} />
         <p>One orange morning means little. Two or three in a row are a common sign of tiredness, poor sleep or the start of an illness. Days you marked as not being real measurements are left out.</p>
         <Sec>The morning after</Sec>
@@ -672,10 +673,10 @@ export const AFTER_PAGES: Article[] = [
         <p>Your breathing rises steadily as you ride harder, and then rises more steeply at two points. The first point marks the top of easy endurance riding, which you can continue for hours. The second marks the hardest effort you can sustain.</p>
         <Table head={['On the page', 'What it shows']} rows={[
           ['Your zones', 'Your thresholds are set against your power zones, so you can see whether the two agree.'],
-          ['Both thresholds', 'These are the watts at which each test found them, over the period.'],
-          ['Air breathed at endurance power', 'This is the air you breathed each minute at 55 to 75% of your FTP, ride by ride.'],
-          ['Breaths a minute at endurance power', 'This is how often you took a breath at the same easy effort.'],
-          ['Hours in three breathing zones', 'This is your time each week below the first threshold, between the two, and above the second.'],
+          ['Both thresholds', 'The chart gives the watts at which each test found them, over the period.'],
+          ['Air breathed at endurance power', 'The chart follows how much air you breathed each minute at 55 to 75% of your FTP, ride by ride.'],
+          ['Breaths a minute at endurance power', 'A second chart follows how often you took a breath at the same easy effort.'],
+          ['Hours in three breathing zones', 'Your time each week is divided into three: below the first threshold, between the two, and above the second.'],
         ]} />
         <Sec>What improvement looks like</Sec>
         <p>Thresholds that move to higher watts mean that you can ride harder before your breathing limits you. Fewer breaths and less air for the same easy power, over several weeks, are signs of growing endurance fitness.</p>
@@ -690,11 +691,11 @@ export const AFTER_PAGES: Article[] = [
         <p class="h-lead">With an AI service connected in Settings, the coach writes two or three sentences on your fitness and progress, at the top of Insights. The cards from Progress that are now in the Lab each gain a line from the coach too. Without a service, none of this appears and nothing else is missing.</p>
         <Shot name="insights" alt="Insights, with a card for each question" />
         <Table head={['What you can press', 'What it does']} rows={[
-          ['A ready question', 'This asks a question chosen to suit the data you have, such as “Am I on track for my goal?”'],
-          ['Ask', 'This sends a question of your own about the whole page. The answer takes the place of the summary.'],
-          ['Summary', 'This brings the summary back.'],
-          ['Refresh', 'This asks the coach to write the summary again.'],
-          ['Ask the coach, on a card', 'This asks about that card alone. The answer stays on the card.'],
+          ['A ready question', 'The coach answers a question chosen to suit the data you have, such as “Am I on track for my goal?”'],
+          ['Ask', 'You send a question of your own about the whole page. The answer takes the place of the summary.'],
+          ['Summary', 'The summary comes back.'],
+          ['Refresh', 'The coach writes the summary again.'],
+          ['Ask the coach, on a card', 'You ask about that card alone. The answer stays on the card.'],
         ]} />
         <p>The last question and answer are kept on this device, for each card and for the page in each period. If no answer comes, the panel or the card says why, and nothing else changes.</p>
         <Note title="The coach’s words are always marked">Everything the coach writes has the word <b>Coach</b> beside it. It is a reading of your numbers and not a measurement.</Note>
@@ -707,9 +708,9 @@ export const AFTER_PAGES: Article[] = [
       <>
         <p class="h-lead">The coach is sent the figures that the charts show, and never your recordings. They go from this device straight to the AI service you chose.</p>
         <Table head={['What is sent', 'What it includes']} rows={[
-          ['For the summary', 'This has your main figures, Key numbers, the line of figures on each card, the period, your plan and goal, and your name as it is in Settings.'],
-          ['For a question about the page', 'This has the same figures and your question.'],
-          ['For a question about one card', 'This has that card’s figures, your question, and what is switched on in the card, such as the measures added to the fitness chart.'],
+          ['For the summary', 'The coach receives your main figures, Key numbers, the line of figures on each card, the period, your plan and goal, and your name as it is in Settings.'],
+          ['For a question about the page', 'The coach receives the same figures and your question.'],
+          ['For a question about one card', 'The coach receives that card’s figures, your question, and what is switched on in the card, such as the measures added to the fitness chart.'],
         ]} />
         <Sec>When a request is made</Sec>
         <p>An AI service charges for each request, so {APP_SHORT_NAME} makes as few as it can. One request writes the summary and the line on every card together.</p>
@@ -751,9 +752,9 @@ export const AFTER_PAGES: Article[] = [
           <Step title="Start the export">Before it starts, the page says how many items there are and roughly how large the folder will be. Keep the page open until it has finished.</Step>
         </Steps>
         <Table head={['If this happens', 'What the export does']} rows={[
-          ['You press Cancel', 'It stops and keeps what was ready.'],
-          ['An item cannot be fetched', 'It tries again. If that does not work, it lists the item as not exported and carries on with the rest.'],
-          ['The device runs short of memory', 'It keeps the folders already made and offers to carry on from there.'],
+          ['You press Cancel', 'The export stops and keeps what was ready.'],
+          ['An item cannot be fetched', 'The export tries again. If that does not work, it lists the item as not exported and carries on with the rest.'],
+          ['The device runs short of memory', 'The folders already made are kept, and you can carry on from there.'],
         ]} />
         <Sec>Activities that came from another place</Sec>
         <p>If you import a file into the place it first came from, you will have the activity twice there. When your export includes activities from a device or service, the page offers <b>Leave out activities that came from</b> it. This is off unless you tick it. An activity whose source is not known is always kept.</p>
@@ -765,16 +766,16 @@ export const AFTER_PAGES: Article[] = [
     body: () => (
       <>
         <p class="h-lead">An export is one zipped folder with the date in its name. Open it to get at the files inside, because most apps import files one at a time.</p>
-        <Table head={['In the folder', 'What it holds']} rows={[
-          ['The files', 'There is one for each activity or workout, named by its date, name and kind. An example is “2026-11-08 Lovettsville ride.fit”.'],
-          ['Read me first', 'This note says what is in the folder, which format each kind is in, where each kind of file can go, and where each activity came from. It also lists anything that was left out, and why.'],
-          ['List of everything', 'This is a list that any spreadsheet opens, with one row for each file.'],
+        <Table head={['In the folder', 'What you find']} rows={[
+          ['The files', 'There is one file for each activity or workout, named by its date, name and kind. An example is “2026-11-08 Lovettsville ride.fit”.'],
+          ['Read me first', 'A note says what is in the folder, which format each kind is in, where each kind of file can go, and where each activity came from. It also lists anything that was left out, and why.'],
+          ['List of everything', 'Any spreadsheet can open this list, which has one row for each file.'],
         ]} />
         <Sec>The columns of the list</Sec>
         <p>Each row has the item’s date, name, kind and length, where it came from, the name of its file and how the file was made. It also has the load and the intensity in both families of metrics, and the power for activities:</p>
         <Facts items={[
-          { title: 'Antogo’s metrics', text: 'These columns are Effective Load, Effective Power and Effective Intensity.' },
-          { title: 'Conventional metrics', text: 'These columns are Training load, Weighted power and Intensity.' },
+          { title: 'Antogo’s metrics', text: 'The columns are Effective Load, Effective Power and Effective Intensity.' },
+          { title: 'Conventional metrics', text: 'The columns are Training load, Weighted power and Intensity.' },
         ]} />
         <Note title="A very large export">It is split into numbered folders, so that a phone can save each one. A folder is split at about 100 MB. Each has its own note and its own list, and you can save the first while the rest are still being made.</Note>
       </>
@@ -786,13 +787,13 @@ export const AFTER_PAGES: Article[] = [
       <>
         <p class="h-lead">Choose <b>.fit</b> if you are not sure. Most bike computers, watches and training apps that take workout files can read it.</p>
         <Table head={['Format', 'Where it can go', 'How it holds the targets']} rows={[
-          ['.fit', 'It suits Garmin and most other bike computers and watches. On a Garmin, copy it into the NewFiles folder with a cable.', 'It holds power as a share of your FTP, or heart rate. It is the only format that holds heart-rate targets.'],
-          ['.zwo', 'It suits Zwift and many other trainer apps. For Zwift on a computer, put it in Documents, Zwift, Workouts, and then the folder named with your Zwift number.', 'It holds power as a share of your FTP.'],
-          ['.mrc', 'It suits older trainer apps. Riders also report that a Wahoo ELEMNT reads it from its plans folder, although Wahoo does not officially support this.', 'It holds power as a share of your FTP.'],
-          ['.erg', 'It suits older trainer apps that take a fixed list of watts.', 'It holds watts, worked out from your FTP on the day you download it.'],
-          ['.txt', 'It suits a phone or a printer. Strength and mobility sessions always use it, because no workout format can hold exercises.', 'It holds each exercise with its sets, repetitions, and weight or time.'],
+          ['.fit', 'Garmin and most other bike computers and watches read this file. On a Garmin, copy it into the NewFiles folder with a cable.', 'Targets are power, as a percentage of your FTP, or heart rate. No other format holds heart-rate targets.'],
+          ['.zwo', 'Zwift and many other trainer apps read this file. For Zwift on a computer, put it in Documents, Zwift, Workouts, and then the folder named with your Zwift number.', 'Targets are power, as a percentage of your FTP.'],
+          ['.mrc', 'Older trainer apps read this file. Riders also report that a Wahoo ELEMNT reads it from its plans folder, although Wahoo does not officially support this.', 'Targets are power, as a percentage of your FTP.'],
+          ['.erg', 'Older trainer apps that take a fixed list of watts read this file.', 'Targets are watts, worked out from your FTP on the day you download the file.'],
+          ['.txt', 'You can read this file on a phone or print it. Strength and mobility sessions always use it, because no workout format can hold exercises.', 'Each exercise is listed with its sets, repetitions, and weight or time.'],
         ]} />
-        <Note title="When targets are a share of your FTP">The device or app uses the FTP that is set there. Set it to the same figure as in {APP_SHORT_NAME}, or the watts will differ. An .erg file does not change when your FTP does, so download it again after a test.</Note>
+        <Note title="When targets are a percentage of your FTP">The device or app uses the FTP that is set there. Set it to the same figure as in {APP_SHORT_NAME}, or the watts will differ. An .erg file does not change when your FTP does, so download it again after a test.</Note>
       </>
     ),
   }),
@@ -802,9 +803,9 @@ export const AFTER_PAGES: Article[] = [
       <>
         <p class="h-lead">Choose <b>.fit</b> for a full copy of an activity. The other two are for apps that cannot read it.</p>
         <Table head={['Format', 'What it holds', 'What it is for']} rows={[
-          ['.fit', 'It holds the fullest record, with every second of the activity.', 'Garmin Connect, Strava and most training apps import it.'],
-          ['.tcx', 'It holds the recording in an older form.', 'It is for older apps that do not read .fit files.'],
-          ['.gpx', 'It holds the route, with heart rate, cadence and power where they were recorded.', 'It is for mapping apps.'],
+          ['.fit', 'The file has the fullest record, with every second of the activity.', 'Garmin Connect, Strava and most training apps import it.'],
+          ['.tcx', 'The recording is kept in an older form.', 'Older apps that do not read .fit files can use it.'],
+          ['.gpx', 'The file has the route, with heart rate, cadence and power where they were recorded.', 'Mapping apps read it.'],
         ]} />
         <Sec>How the file is made</Sec>
         <Table head={['What exists for the activity', 'What you get']} rows={[
@@ -878,10 +879,10 @@ export const AFTER_PAGES: Article[] = [
         <p class="h-lead">Garmin gives every account holder a free personal key for their own data. With it, the {APP_SHORT_NAME} apps for Mac, iPhone and iPad bring in your activities and wellness straight from Garmin. A browser cannot do this, because Garmin does not answer one.</p>
         <p>Make the key in Garmin Connect, under Settings, Personal API Key, and paste it in Settings, Connections, Garmin. Garmin shows it only once. <b>Show</b> and <b>Copy</b> on that page bring it back. The key only reads your data. It cannot send a workout to a device.</p>
         <Table head={['Button', 'What it does']} rows={[
-          ['Bring my activities and wellness from Garmin', 'It fetches the original file of each activity that is not here yet, and then your daily wellness. The first time covers everything Garmin holds, so it can take a while.'],
-          ['Fetch from Garmin now', 'It asks for anything new at once. The app also asks a little after it opens, and every few hours while it is open.'],
-          ['Stop bringing from Garmin', 'It turns this off. What was brought in stays.'],
-          ['Run the check', 'It shows what the key can read. Copy the results gives you a summary without the key.'],
+          ['Bring my activities and wellness from Garmin', 'The app fetches the original file of each activity that is not here yet, and then your daily wellness. The first time covers everything Garmin holds, so it can take a while.'],
+          ['Fetch from Garmin now', 'The app asks for anything new at once. The app also asks a little after it opens, and every few hours while it is open.'],
+          ['Stop bringing from Garmin', 'The app no longer asks Garmin for anything. What was brought in stays.'],
+          ['Run the check', 'You see what the key can read. Copy the results gives you a summary without the key.'],
         ]} />
         <p>An activity that is already here is not added again, but it gains its original file. When a daily reading also arrives another way, Garmin’s own copy is used unless you choose otherwise in Settings, Connections, Sources. Garmin may update its own figures from the last week, because steps, for example, grow through the day. An activity brought in this way says “From Garmin” among its numbers. If Garmin refuses the key, the page says so.</p>
         <Note title="Where the key is kept">The apps keep it in your device’s own password store, and in no backup. A browser keeps it in the app’s data, and Back up everything includes it there. It goes only to Garmin.</Note>
@@ -909,13 +910,13 @@ export const AFTER_PAGES: Article[] = [
       <>
         <p class="h-lead">{APP_SHORT_NAME} works out the numbers of every activity from its own recording, second by second. A ride from the ride player, a bike computer or a file is therefore measured in the same way.</p>
         <Table head={['What is worked out', 'The figures']} rows={[
-          ['Antogo’s metrics', 'These are Effective Power, Effective Intensity and Effective Load. They follow the burden that the ride placed on your own body.'],
-          ['Conventional metrics', 'These are Weighted power, Intensity and Training load. They are there for comparison with other apps.'],
-          ['Power', 'These are average power, steadiness, work done, work above FTP, and time in each power zone.'],
-          ['Heart rate', 'These are the average, the highest, watts per heartbeat, and heart-rate drift.'],
-          ['The ride', 'These are cadence, time coasting and top speed.'],
+          ['Antogo’s metrics', 'Effective Power, Effective Intensity and Effective Load are worked out. They follow the burden that the ride placed on your own body.'],
+          ['Conventional metrics', 'Weighted power, Intensity and Training load are worked out too, for comparison with other apps.'],
+          ['Power', 'Average power, steadiness, work done and work above FTP come with the time in each power zone.'],
+          ['Heart rate', 'The average and the highest come with watts per heartbeat and heart-rate drift.'],
+          ['The ride', 'Cadence, time coasting and top speed are worked out.'],
           ['Energy', 'Energy burned is your device’s own figure, or comes from the work you did when it gave none. Carbohydrate is worked out from the work you did and how hard it was.'],
-          ['Your bests', 'These are the best efforts behind your power curve and your records.'],
+          ['Your bests', 'The best efforts of each ride are kept for your power curve and your records.'],
         ]} />
         <p>Each ride is measured against your FTP on the day you rode it. What a recording cannot give, such as the weather, the effort you rated and the name of the device, is kept as it arrived.</p>
         <Note title="Where a number came from">Under Numbers on an activity’s page, About this recording says where its figures came from. If an activity has no recording at all, {APP_SHORT_NAME} uses the figures that came with it.</Note>
@@ -933,7 +934,7 @@ export const AFTER_PAGES: Article[] = [
           ['Heart-rate drift', 'The first ten minutes are left out as a warm-up. The power for each heartbeat in the first half of the steady riding is then compared with the second half. There is no figure for less than half an hour of steady riding.'],
           ['Pauses', 'When the recording says that your device’s timer was stopped, that is a pause. A slow stretch is not mistaken for one. A .tcx or .gpx file does not record this, so a gap of more than five seconds between points is a pause, left out of averages, time in zones, moving time and load. Lap times in a .tcx file give the moving time if they leave out pauses, and where points are few, moving time leaves out only gaps of over a minute.'],
           ['Power that dropped out', 'If your power meter gave no reading for more than a fifth of a ride, the ride’s load comes from heart rate. The page says how much of the ride has power.'],
-          ['Effective Power', 'It follows the effort your body felt, so on a ride with many surges it is lower than the figure in many other apps.'],
+          ['Effective Power', 'Effective Power follows the effort your body felt, so on a ride with many surges it is lower than the figure in many other apps.'],
         ]} />
         <p>To compare {APP_SHORT_NAME} with another app, use Weighted power, Intensity and Training load. Check first that both apps have the same FTP for that day, because a different FTP is the most common cause of a large difference.</p>
       </>
@@ -963,11 +964,11 @@ export const AFTER_PAGES: Article[] = [
       <>
         <p class="h-lead">Your FTP history is a dated list: “from this day, my FTP was this”. It is in Settings, Thresholds and zones, under the FTP box. You can add, change or remove any entry, in the past too.</p>
         <Table head={['How an entry arrives', 'The day it starts from']} rows={[
-          ['You take the result of a test', 'It starts on the day of the test.'],
-          ['You change your FTP in Settings', 'It starts that day.'],
-          ['You accept a higher FTP that your rides have shown', 'It starts that day, and says that your rides raised it.'],
-          ['Your FTP changes in Intervals.icu, if you use it', 'It starts on the day the change arrives here.'],
-          ['You type it yourself', 'It starts on the day you choose.'],
+          ['You take the result of a test', 'The new entry starts on the day of the test.'],
+          ['You change your FTP in Settings', 'The new entry starts that day.'],
+          ['You accept a higher FTP that your rides have shown', 'The new entry starts that day, and says that your rides raised it.'],
+          ['Your FTP changes in Intervals.icu, if you use it', 'The new entry starts on the day the change arrives here.'],
+          ['You type it yourself', 'You choose the day the entry starts.'],
         ]} />
         <p>If you had activities before this list existed, it was filled in once from the FTP kept with them. Look through it and correct it.</p>
         <Sec>What your device had set</Sec>
@@ -1048,7 +1049,7 @@ export const AFTER_PAGES: Article[] = [
           <Step title="On the other device, press Restore from a backup">Choose the file. On a new installation, <b>Choose a backup file</b> on the first screen does the same.</Step>
         </Steps>
         <p>The restore replaces that device’s data with the backup’s. If the device is already in step with your others, the two are combined and nothing newer is replaced.</p>
-        <Note title="Your Garmin key">Enter it once on each device. The apps never put it in a backup. If you no longer have it anywhere, make a new one in Garmin Connect.</Note>
+        <Note title="Your Garmin key">Enter it once on each device. The Mac, iPhone and iPad apps never put it in a backup. If you no longer have it anywhere, make a new one in Garmin Connect.</Note>
       </>
     ),
   }),
@@ -1058,9 +1059,9 @@ export const AFTER_PAGES: Article[] = [
       <>
         <p class="h-lead">Export takes your rides and workouts to other apps. <b>Back up everything</b> keeps {APP_SHORT_NAME} itself safe, or moves it to another device.</p>
         <Table head={['', 'Export', 'Back up everything']} rows={[
-          ['What it is for', 'It lets you use your activities and workouts somewhere else.', `It puts ${APP_SHORT_NAME} back as it was, on this device or another.`],
-          ['What it holds', 'It holds the activities and workouts you ticked, as files, with a note and a list.', 'It holds your plans, calendar, workouts, settings, what the app has learned about you, and your whole history.'],
-          ['Where to find it', 'It is in Settings and at the top of Activities.', 'It is in Settings, Backup and restore.'],
+          ['What it is for', 'You can use your activities and workouts somewhere else.', `You can put ${APP_SHORT_NAME} back as it was, on this device or another.`],
+          ['What it holds', 'The folder has the activities and workouts you ticked, as files, with a note and a list.', 'The file has your plans, calendar, workouts, settings, what the app has learned about you, and your whole history.'],
+          ['Where to find it', 'Look in Settings, or at the top of Activities.', 'Look in Settings, Backup and restore.'],
           ['What reads it', 'Other training apps, bike computers and spreadsheets can read the files.', `Only ${APP_SHORT_NAME} can restore it.`],
         ]} />
         <Sec>Looking inside a backup</Sec>

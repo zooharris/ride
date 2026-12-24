@@ -1,10 +1,12 @@
+import { figuresLine, shown } from '../../player/shown';
+import { plural } from '../../engine/plural';
 import { useState } from 'preact/hooks';
 import type { AppData } from '../store';
 import { allWorkouts, alreadyText, findWorkout, scheduleWorkout } from '../store';
 import { runBandText } from '../../engine/run';
 import { WorkoutProfile } from '../Profile';
-import { clock, workoutStats } from '../../engine/workout';
-import { PURPOSE_LABEL, tagsOf } from '../../library/tags';
+import { clock } from '../../engine/workout';
+import { PURPOSE_LABEL, purposeColor, tagsOf } from '../../library/tags';
 import type { Profile, SessionKind, Workout } from '../../engine/types';
 import { KIND_LABEL, KindDot } from './Plan';
 import { KIND_ICON } from '../icons';
@@ -39,7 +41,7 @@ export function Library({ data }: { data: AppData }) {
   const [adding, setAdding] = useState<Workout | null>(null);
   const [f, setF] = useFilters({ url: true });
   const mineSets = useMine(data.planned, (id) => findWorkout(data.mine, id), data);
-  const list = applyFilters(allWorkouts(data.mine).filter((w) => w.kind === tab && w.source !== 'generated'), f, tab, mineSets);
+  const list = applyFilters(allWorkouts(data.mine).filter((w) => w.kind === tab && w.source !== 'generated'), f, tab, mineSets, data.profile);
   const ready = list.filter((w) => w.source === 'mine' || w.source === 'library');
   const mineCount = allWorkouts(data.mine).filter((w) => w.kind === tab && w.source === 'mine').length;
   // On a phone, rides are compact rows under folding headings (10 Nov 2026); a laptop keeps the cards.
@@ -90,9 +92,9 @@ export function Library({ data }: { data: AppData }) {
  * row of its own: Schedule (today, tomorrow, a date) and Ride now. On a
  * phone, tapping the card opens the workout's page, which has them all.
  */
-function Card({ w, basis, profile, onPick, f, have }: { w: Workout; basis: 'power' | 'hr'; profile?: Profile; onPick: () => void; f: Filters; have: Mine }) {
+function Card({ w: written, basis, profile, onPick, f, have }: { w: Workout; basis: 'power' | 'hr'; profile?: Profile; onPick: () => void; f: Filters; have: Mine }) {
+  const s = shown(written, profile), w = s.w;
   const hi = (k: Filters['sort']) => (sortIn(f, 'ride') === k ? ' sorted-by' : '');
-  const s = workoutStats(w.blocks);
   const t = tagsOf(w);
   const [menu, setMenu] = useState(false);
   const add = async (date: string, day: string) => {
@@ -104,13 +106,13 @@ function Card({ w, basis, profile, onPick, f, have }: { w: Workout; basis: 'powe
     <div class="wcard ride">
       <a class="wcard-main" href={`#/workout/${w.id}?from=library`}>
         <div class="row between">
-          <span class="row" style="gap:6px"><span class="tag" style={`--c:var(--z${s.dominantZone})`}>{PURPOSE_LABEL[t.purpose]}</span>{w.trainerOnly && <TrainerOnlyTag />}{w.source === 'mine' && <YoursTag />}</span>
+          <span class="row" style="gap:6px"><span class="tag" style={`--c:${purposeColor(t.purpose)}`}>{PURPOSE_LABEL[t.purpose]}</span>{w.trainerOnly && <TrainerOnlyTag />}{w.source === 'mine' && <YoursTag />}</span>
           <span class="row" style="gap:8px">{!w.trainerOnly && <span class="faint small" style="white-space:nowrap">{w.bases.includes('hr') ? 'power or HR' : 'power only'}</span>}<Star w={w} /></span>
         </div>
         <div class="profile"><WorkoutProfile blocks={w.blocks} height={56} targets={profile ? { profile, basis } : undefined} /></div>
         <h3>{w.name}<BeyondTag w={w} profile={profile} /></h3>
         <p class="wc-sub small">{w.subtitle ?? (w.test === 'stc' ? 'Two hard efforts that verify your FTP and measure your STC.' : '\u00a0')}</p>
-        {w.test === 'stc' ? <p class="wc-stats"><span><b class="num">about {STC_MINUTES}</b> minutes</span><span>two efforts, each {UNTIL}</span></p> : <p class="wc-stats"><span><b class={`num${hi('length')}`}>{clock(s.seconds)}</b> time</span><span title={fullNameTip('load')}><b class={`num${hi('tss')}`}>{s.tss}</b> {midSentence(metricNames().load)}</span><span title={fullNameTip('intensity')}><b class={`num${hi('intensity')}`}>{s.intensityFactor.toFixed(2)}</b> {midSentence(metricNames().intensity)}</span>{sortIn(f, 'ride') === 'last' && <span class="sorted-by">done {lastDoneWords((have.last ?? have.recent).get(libraryKey(w)))}</span>}{t.outdoor === 'indoor' && !w.trainerOnly ? <span>indoors only</span> : w.setting !== 'any' && <span>{w.setting === 'outdoor' ? 'outdoors' : 'indoor'}</span>}</p>}
+        {w.test === 'stc' ? <p class="wc-stats"><span><b class="num">about {STC_MINUTES}</b> minutes</span><span>two efforts, each {UNTIL}</span></p> : <p class="wc-stats"><span><b class={`num${hi('length')}`}>{clock(s.seconds)}</b> time</span>{s.load == null || s.intensity == null ? <span>{figuresLine(s)}</span> : <><span title={fullNameTip('load')}><b class={`num${hi('tss')}`}>{s.load}</b> {midSentence(metricNames().load)}</span><span title={fullNameTip('intensity')}><b class={`num${hi('intensity')}`}>{s.intensity.toFixed(2)}</b> {midSentence(metricNames().intensity)}</span></>}{sortIn(f, 'ride') === 'last' && <span class="sorted-by">done {lastDoneWords((have.last ?? have.recent).get(libraryKey(w)))}</span>}{t.outdoor === 'indoor' && !w.trainerOnly ? <span>indoors only</span> : w.setting !== 'any' && <span>{w.setting === 'outdoor' ? 'outdoors' : 'indoor'}</span>}</p>}
       </a>
       <div class="wcard-actions">
         <div class="menu">
@@ -135,7 +137,7 @@ function SessionCard({ w, onAdd, profile, f, have }: { w: Workout; onAdd: () => 
   const detail = w.kind === 'walk'
     ? `${w.walk?.minutes ?? w.minutes} min · ${w.walk?.packKg ? `${Math.round(w.walk.packKg * 2.2)} lb pack` : 'no pack'} · ${w.setting === 'indoor' ? 'treadmill' : 'outdoors'}`
     : w.kind === 'run' ? `${w.minutes ?? '–'} min · ${runBandText(w, profile)} · ${w.setting === 'indoor' ? 'treadmill' : 'outdoors'}`
-    : `${w.minutes ?? '–'} min · ${n} ${w.kind === 'strength' ? 'exercises' : 'stretches'}`;
+    : `${w.minutes ?? '–'} min · ${w.kind === 'strength' ? plural(n, 'exercise') : plural(n, 'stretch', 'stretches')}`;
   return (
     <div class="wcard" style="display:flex;flex-direction:column;gap:8px">
       <div class="row between"><span class="row" style="gap:8px"><KindDot kind={w.kind as SessionKind} big /><span class="faint small">{KIND_LABEL[w.kind]}</span>{w.source === 'mine' && <YoursTag />}</span><span class="row" style="gap:8px"><span class="faint small" title="About what this session costs you; it counts toward fitness and fatigue the way a ride’s load does.">{w.estimatedTss ? `≈ ${w.estimatedTss} ${midSentence(oneLoadName())}` : ''}</span><Star w={w} /></span></div>
@@ -183,8 +185,8 @@ function RideRows({ list, empty, f, have, profile }: { list: Workout[]; empty: p
 }
 
 /** One ride as a row: its shape, name, one line of what it is, and the star. Tapping it opens the ride. */
-function RideRow({ w, f, have, profile }: { w: Workout; f: Filters; have: Mine; profile?: Profile }) {
-  const s = workoutStats(w.blocks);
+function RideRow({ w: written, f, have, profile }: { w: Workout; f: Filters; have: Mine; profile?: Profile }) {
+  const s = shown(written, profile), w = s.w;
   const oneWay = w.trainerOnly ? 'trainer only' : w.bases.length > 1 ? '' : w.bases[0] === 'hr' ? 'heart rate only' : 'power only';
   // Length first and the one-way note next, so a long description is what gets cut short, never those.
   const mins = Math.round(s.seconds / 60);
@@ -192,7 +194,7 @@ function RideRow({ w, f, have, profile }: { w: Workout; f: Filters; have: Mine; 
   // It leads with what the list is sorted by, in brighter text (10 Nov 2026); the length follows when it isn't the lead.
   const by = sortIn(f, 'ride');
   const open = w.test === 'stc';
-  const lead = open ? 'two efforts' : by === 'tss' ? `${s.tss} load` : by === 'intensity' ? `${s.intensityFactor.toFixed(2)} ${midSentence(metricNames().intensityShort)}` : by === 'last' ? `done ${lastDoneWords((have.last ?? have.recent).get(libraryKey(w)))}` : length;
+  const lead = open ? 'two efforts' : by === 'tss' ? figuresLine({ ...s, intensity: undefined }) : by === 'intensity' ? s.intensity == null ? `${midSentence(metricNames().intensity)} not known yet` : `${s.intensity.toFixed(2)} ${midSentence(metricNames().intensityShort)}` : by === 'last' ? `done ${lastDoneWords((have.last ?? have.recent).get(libraryKey(w)))}` : length;
   const rest = [lead === length || open ? '' : length, oneWay, w.subtitle ?? PURPOSE_LABEL[tagsOf(w).purpose]].filter(Boolean).join(' · ');
   return (
     <div class="ride-row">

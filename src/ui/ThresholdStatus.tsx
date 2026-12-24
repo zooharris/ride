@@ -60,7 +60,7 @@ export function ThresholdSummary({ data, stamp, onTab, onChanged }: { data: AppD
       {rows.slice(1).map((x) => (
         <button class="th-row" role="row" key={x.key} onClick={() => onTab(TAB[x.key])}>
           <span class="th-name" role="cell">{x.name}</span>
-          <span class={`th-val num${x.value ? '' : ' none'}`} role="cell">{x.value ?? 'Not set yet'}</span>
+          <span class={`th-val num${x.value ? '' : ' none'}`} role="cell">{x.value ?? (x.key === 'lthr' ? 'Not known yet' : 'Not set yet')}</span>
           <span class="th-from" role="cell">{x.value ? [x.setOn ? `Set ${day(x.setOn)}` : '', x.from ?? ''].filter(Boolean).join(' · ') : x.from ?? ''}</span>
         </button>
       ))}

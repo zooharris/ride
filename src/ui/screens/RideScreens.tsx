@@ -11,7 +11,7 @@ import { breathZones, powerZone, ridePowerZones, rideHrZones, zoneAt } from '../
 import { Mark } from '../Brand';
 import { breathZoneVar, ZONE_VAR } from '../Profile';
 import { toast } from '../Toast';
-import { notify } from '../store';
+import { notify, useSyncState } from '../store';
 import { go } from '../router';
 import { useSensors } from './Player';
 import { phoneScreen } from '../../player/platform';
@@ -19,12 +19,14 @@ import { usePadSide, usePadUpright } from '../usePad';
 import { TrainerSeg } from '../TrainerSeg';
 import { controlledTrainer, type SensorState } from '../../player/hub';
 import { cleanName } from '../../player/devices';
-import { breathBand, cueAt, hrZoneOf, rampView, targetBand, totalSeconds, type TimelineStep } from '../../player/timeline';
+import { breathBand, cueAt, hrZoneOf, rampRef, rampView, targetBand, totalSeconds, type TimelineStep } from '../../player/timeline';
 import { breathTrend } from '../../player/breathControl';
 import { CUE_WORDS, hrSlot, zoneWords } from '../../player/hrCue';
 import { metricNames } from '../../engine/metrics';
-import { oneLoadName } from '../activityNumbers';
-import { isEffort, observation, observationHr, stepStats, stopsOf, timeInZone, shownTotals, totals, type StepStats, type Totals } from '../../player/summary';
+import { isEffort, observation, observationHr, stepStats, timeInZone, type StepStats } from '../../player/summary';
+import { PRACTICE_RIDE } from '../../engine/practice';
+import { rideFigures } from '../../player/figures';
+import { heartMove, runs, skippedSpans, stepCaption, wasSkipped } from '../../player/ridden';
 import { rampResult, resultKeyFor, twentyMinResult, withActions, type TestResult } from '../../player/tests';
 import { stcResult, stcView } from '../../player/stcTest';
 import { UNTIL } from '../StcTest';
@@ -37,9 +39,9 @@ import { plannedSeconds, TRIVIAL_SECONDS } from '../../sync/syncService';
 import type { Recording, Sample } from '../../player/types';
 import type { TrainerMode } from '../../player/engine';
 import { miles } from '../../engine/units';
-import { isUnknown } from '../../engine/known';
+import { knownFtp, knownLthr, NOT_KNOWN } from '../../engine/known';
 import {
-  answerBreath, answerHr, carryOnWithout, clearRide, nudgeBreath, currentRide, endRide, lapNow, pauseRide, resumeRide, setRideEffort, setRideFreeWatts, setRideLevel, setRideMode, setRideScale, skipStep, stopTest, subscribeRide, type ActiveRide,
+  answerBreath, answerHr, carryOnWithout, clearRide, refreshRide, nudgeBreath, currentRide, endRide, lapNow, pauseRide, resumeRide, setRideEffort, setRideFreeWatts, setRideLevel, setRideMode, setRideScale, skipStep, stopTest, subscribeRide, type ActiveRide,
 } from '../rideController';
 import { ask } from '../ask';
 
@@ -49,6 +51,8 @@ export function useRide(): ActiveRide | undefined {
   return currentRide();
 }
 
+/** A load's name where the full one does not fit: "Eff. Load". */
+const briefLoad = (name: string) => name.replace(/^Effective /, 'Eff. ');
 const mmss = (s: number) => clock(Math.max(0, Math.round(s)));
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const mph = (kmh: number, p: Profile) => (miles(p) ? `${(kmh / 1.609344).toFixed(1)}` : kmh.toFixed(1));
@@ -86,14 +90,14 @@ function useRideKeys(): void {
 }
 
 /** The ride, while riding. A phone gets two pages of one screen each, an iPad one screen upright or on its side (27 Nov 2026); a computer, the wide screen. */
-export function Riding({ ride, profile }: { ride: ActiveRide; profile: Profile }) {
+export function Riding({ ride, profile, rider = profile }: { ride: ActiveRide; profile: Profile; /** The rider's own numbers, which score the ride; `profile` is what its targets are built on. */ rider?: Profile }) {
   const [phone] = useState(phoneScreen);
   const pad = usePadUpright();
   const side = usePadSide();
-  return phone || pad || side ? <RideBoard ride={ride} profile={profile} shape={phone ? 'phone' : pad ? 'pad' : 'side'} /> : <RidingWide ride={ride} profile={profile} />;
+  return phone || pad || side ? <RideBoard ride={ride} profile={profile} rider={rider} shape={phone ? 'phone' : pad ? 'pad' : 'side'} /> : <RidingWide ride={ride} profile={profile} rider={rider} />;
 }
 
-function RidingWide({ ride, profile }: { ride: ActiveRide; profile: Profile }) {
+function RidingWide({ ride, profile, rider }: { ride: ActiveRide; profile: Profile; rider: Profile }) {
   const { sensors } = useSensors();
   const e = ride.engine;
   const tl = ride.timeline;
@@ -102,7 +106,7 @@ function RidingWide({ ride, profile }: { ride: ActiveRide; profile: Profile }) {
   const then = next ? tl[next.index + 1] : undefined;
   const byHr = ride.setup.basis === 'hr';
   const byBreath = !!ride.setup.byBreath;
-  const t = shownTotals(totals(e.samples, profile.ftp, profile.lthr, undefined, ride.setup.basis, stopsOf(e.events)));
+  const t = rideFigures({ samples: e.samples, events: e.events, date: ride.rec.date }, rider, { live: true });
   const testing = isOpenTest(ride.setup.workout?.test);
   // An open-ended test has no planned length or load to measure against.
   const planned = ride.setup.workout && !testing ? workoutStats(ride.setup.workout.blocks) : undefined;
@@ -166,7 +170,7 @@ function RidingWide({ ride, profile }: { ride: ActiveRide; profile: Profile }) {
             {zoneTime ? <div><span class="caption">Time in target zone</span><div><b class="num">{mmss(zoneTime.seconds)}</b>{zoneTime.share != null && <small> · {pct(zoneTime.share)} of steps</small>}</div></div>
               : <div><span class="caption">Highest heart rate</span><div><b class="num">{t.maxHr ?? '—'}</b><small> bpm</small></div></div>}
             <div><span class="caption">Average heart rate</span><div><b class="num">{t.avgHr ?? '—'}</b><small> bpm</small></div></div>
-            <div title={fullNameTip('load')}><span class="caption">{oneLoadName()} so far</span><div><b class="num">{t.tss}</b>{planned && <small> of {planned.tss}</small>}</div></div>
+            <div title={fullNameTip('load')}><span class="caption">{t.loadName} so far</span><div><b class="num">{t.load ?? '—'}</b>{t.waiting ? <small> not known yet</small> : planned && <small> of {planned.tss}</small>}</div></div>
             {hasPower && <div><span class="caption">Average power</span><div><b class="num">{t.avgPower}</b><small> W</small></div></div>}
             <div><span class="caption">Distance</span><div><b class="num">{distText(t.distanceM, profile).split(' ')[0]}</b><small> {miles(profile) ? 'mi' : 'km'}</small></div></div>
             {veCell}{cadenceCell}
@@ -177,7 +181,7 @@ function RidingWide({ ride, profile }: { ride: ActiveRide; profile: Profile }) {
             <div><span class="caption">Average power</span><div><b class="num">{t.avgPower ?? '—'}</b><small> W</small></div></div>
             <div><span class="caption">{names.power}</span><div><b class="num">{t.np ?? '—'}</b><small> W</small></div></div>
             <div><span class="caption">{names.intensity}</span><div><b class="num">{t.intensity?.toFixed(2) ?? '—'}</b></div></div>
-            <div title={fullNameTip('load')}><span class="caption">{names.load}</span><div><b class="num">{t.tss}</b>{planned && <small> of {planned.tss}</small>}</div></div>
+            <div title={fullNameTip('load')}><span class="caption">{names.load}</span><div><b class="num">{t.load ?? '—'}</b>{t.waiting ? <small> not known yet</small> : planned && <small> of {planned.tss}</small>}</div></div>
             <div><span class="caption">Average heart rate</span><div><b class="num">{t.avgHr ?? '—'}</b><small> bpm</small></div></div>
             <div><span class="caption">Work done</span><div><b class="num">{t.kj ?? '—'}</b><small> kJ</small></div></div>
             {veCell}{cadenceCell}
@@ -197,13 +201,13 @@ function RidingWide({ ride, profile }: { ride: ActiveRide; profile: Profile }) {
               {hasPower && <span class="rd-key"><i class="ln" />Power</span>}
             </> : <>
               <span class="rd-key"><i class="ln" />Your power</span>
-              {tl.length > 0 && <span class="rd-key"><i class="bx" />Target, colored by zone</span>}
+              {tl.length > 0 && <span class="rd-key"><i class="bx" />{knownFtp(rider) ? 'Target, colored by zone' : 'Target'}</span>}
               <span class="rd-key"><i class="ln hr" />Heart rate</span>
             </>}
             <span style="flex:1" />
             {step && !step.ramp && !e.testing && <button class="btn sm quiet" onClick={skipStep}>Skip this step ›</button>}
           </div>
-          <RideChart timeline={testView(tl, e.position)} samples={e.samples} profile={profile} position={e.position} live by={byBreath ? 'breath' : ride.setup.basis} />
+          <RideChart timeline={testView(tl, e.position)} samples={e.samples} profile={profile} position={e.position} live by={byBreath ? 'breath' : ride.setup.basis} rider={rider} />
         </section>
       </main>
 
@@ -251,6 +255,7 @@ function PhoneSteps({ ride, profile, title }: { ride: ActiveRide; profile: Profi
   const tl = ride.timeline;
   const cur = e.step?.index ?? (e.workoutDone ? tl.length : -1);
   const box = useRef<HTMLDivElement>(null);
+  const spans = skippedSpans(e.samples, e.position);
   useEffect(() => {
     // Moved by hand, never by scrollIntoView: that would also slide the pages sideways to this one.
     const b = box.current;
@@ -263,11 +268,11 @@ function PhoneSteps({ ride, profile, title }: { ride: ActiveRide; profile: Profi
       <div class="rp-steps" ref={box} role="list" aria-label="Steps">
         {tl.map((s) => {
           const t = stepTarget(ride, profile, s);
-          const state = s.index < cur ? 'done' : s.index === cur ? 'now' : s.index === cur + 1 ? 'next' : '';
+          const state = s.index < cur ? (wasSkipped(s, spans) ? 'done skipped' : 'done') : s.index === cur ? 'now' : s.index === cur + 1 ? 'next' : '';
           return (
             <div key={s.index} role="listitem" class={`rp-step ${state}`}>
               {state === 'done' ? <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="var(--good)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-label="Done"><path d="M2 6.5l2.6 2.6L10 3.4" /></svg> : <i style={`background:${t.colour}`} />}
-              <div class="rp-step-n"><b>{s.name}</b>{state === 'now' && <small class="num">Now · {t.text}</small>}{state === 'next' && <small>Next</small>}</div>
+              <div class="rp-step-n"><b>{s.name}</b>{state === 'now' && <small class="num">Now · {t.text}</small>}{state === 'next' && <small>Next</small>}{state === 'done skipped' && <small>Skipped</small>}</div>
               <span class="num">{s.open && s.index >= cur ? UNTIL : mmss(s.seconds)}</span>
             </div>
           );
@@ -330,8 +335,8 @@ function StepBox({ ride, profile }: { ride: ActiveRide; profile: Profile }) {
   return (
     <section class="rd-card rb-step">
       <div class="rb-step-head">
-        <span class="caption">{step.ramp ? `Ramp step ${step.ramp}` : `Step ${step.index + 1} of ${ride.timeline.length}${step.setNote ? ` · ${step.setNote}` : ''}`}</span>
-        <span class="rd-zone" style={`--c:${colour}`}>{bz ? 'Breathing zone' : 'Zone'} {z}{step.ramp ? '' : ` · ${step.name}`}</span>
+        <span class="caption">{stepCaption(step, ride.timeline)}</span>
+        {!ride.noShares && <span class="rd-zone" style={`--c:${colour}`}>{bz ? 'Breathing zone' : 'Zone'} {z}{step.ramp ? '' : ` · ${step.name}`}</span>}
       </div>
       <div class="rb-step-body">
         <div class="rb-ring">
@@ -367,7 +372,7 @@ function StepBox({ ride, profile }: { ride: ActiveRide; profile: Profile }) {
  * the step in its ring with the ride's elapsed time, the other readings grouped by subject, the ride so far, the
  * ride's profile, and the whole list of steps.
  */
-function RideBoard({ ride, profile, shape }: { ride: ActiveRide; profile: Profile; shape: 'phone' | 'pad' | 'side' }) {
+function RideBoard({ ride, profile, rider, shape }: { ride: ActiveRide; profile: Profile; rider: Profile; shape: 'phone' | 'pad' | 'side' }) {
   const { sensors } = useSensors();
   useRideKeys();
   const e = ride.engine;
@@ -375,7 +380,7 @@ function RideBoard({ ride, profile, shape }: { ride: ActiveRide; profile: Profil
   const step = e.step;
   const byHr = ride.setup.basis === 'hr';
   const byBreath = !!ride.setup.byBreath;
-  const t = shownTotals(totals(e.samples, profile.ftp, profile.lthr, undefined, ride.setup.basis, stopsOf(e.events)));
+  const t = rideFigures({ samples: e.samples, events: e.events, date: ride.rec.date }, rider, { live: true });
   const testing = isOpenTest(ride.setup.workout?.test);
   const planned = ride.setup.workout && !testing ? workoutStats(ride.setup.workout.blocks) : undefined;
   const onRamp = (!!step?.ramp && e.rampEndAt == null) || !!step?.open;
@@ -394,14 +399,14 @@ function RideBoard({ ride, profile, shape }: { ride: ActiveRide; profile: Profil
   const bpm = ride.live.bpm != null ? Math.round(ride.live.bpm) : undefined;
   const cadence = ride.live.cadence != null ? Math.round(ride.live.cadence) : undefined;
   const speed = ride.live.speedKmh != null ? mph(ride.live.speedKmh, profile) : undefined;
-  const lthrKnown = !isUnknown(profile, 'lthr');
+  const lthrKnown = !!knownLthr(profile);
   const st = step && !step.step.allOut ? ride.band.state : undefined;
   const zoneWord = st === 'on' ? 'in zone' : st === 'under' ? 'below zone' : st === 'over' ? 'above zone' : undefined;
 
   // The live readings in brief, for the Workout page.
   const first: Cell = byBreath ? { label: `Breathing${zoneWord && breathBand(step!, profile, e.scale) ? ` · ${zoneWord}` : ''}`, value: ride.veNow != null ? Math.round(ride.veNow) : dash, unit: 'L/min' }
     : byHr ? { label: `Heart rate${zoneWord && lthrKnown ? ` · ${zoneWord}` : ''}`, value: ride.shownBpm ?? dash, unit: 'bpm', cls: 'rd-hr' }
-    : { label: `Power${st && !isUnknown(profile, 'ftp') ? ` · ${st === 'on' ? 'on target' : st}` : ''}`, value: ride.shownWatts ?? dash, unit: 'W' };
+    : { label: `Power${st && knownFtp(profile) ? ` · ${st === 'on' ? 'on target' : st}` : ''}`, value: ride.shownWatts ?? dash, unit: 'W' };
   const second: Cell = step?.open ? { label: 'Held so far', value: mmss(e.position - step.start) } : step ? { label: 'Left in step', value: mmss(step.end - e.position) } : { label: 'Elapsed', value: mmss(e.timer) };
   const third: Cell = byHr ? { label: 'Power', value: ride.shownWatts ?? dash, unit: 'W' } : { label: 'Heart rate', value: bpm ?? dash, unit: 'bpm', cls: 'rd-hr' };
   const live = (cls: string) => (
@@ -425,7 +430,7 @@ function RideBoard({ ride, profile, shape }: { ride: ActiveRide; profile: Profil
   const readings = (byBreath ? [pwR, hrR, cadR, spR] : byHr ? [pwR, brR, cadR, spR] : [hrR, brR, cadR, spR]).filter((c): c is Reading => !!c);
 
   // The ride so far: the totals that suit what the ride is ridden by.
-  const load: Cell = { label: shape === 'side' && !byBreath && !byHr ? metricNames().load : 'Load', value: t.tss, unit: planned ? `of ${planned.tss}` : '' }, m = metricNames();
+  const load: Cell = { label: shape === 'side' ? t.loadName : briefLoad(t.loadName), value: t.load ?? dash, unit: t.waiting ? NOT_KNOWN : planned ? `of ${planned.tss}` : '' }, m = metricNames();
   const power3: Cell[] = [{ label: 'Avg power', value: t.avgPower ?? dash, unit: 'W' }, { label: shape !== 'side' ? m.powerShort : m.power, value: t.np ?? dash, unit: 'W' }, { label: shape !== 'side' ? m.intensityShort : m.intensity, value: t.intensity?.toFixed(2) ?? dash, unit: '' }];
   const soFar: Cell[] = byBreath ? [{ label: 'Avg breathing', value: avgVe ?? dash, unit: 'L/min' }, power3[0], { label: 'Work done', value: t.kj ?? dash, unit: 'kJ' }, load]
     : byHr ? [...(zoneTime ? [{ label: 'In zone', value: mmss(zoneTime.seconds), unit: zoneTime.share != null ? pct(zoneTime.share) : '' }] : []), { label: 'Average', value: t.avgHr ?? dash, unit: 'bpm' }, { label: 'Highest', value: t.maxHr ?? dash, unit: 'bpm' }, load]
@@ -472,7 +477,7 @@ function RideBoard({ ride, profile, shape }: { ride: ActiveRide; profile: Profil
           <span class="rd-key"><i class="ln hr" />Heart rate</span>
         </>}
       </div>
-      <RideChart timeline={testView(tl, e.position)} samples={e.samples} profile={profile} position={e.position} live by={byBreath ? 'breath' : ride.setup.basis} />
+      <RideChart timeline={testView(tl, e.position)} samples={e.samples} profile={profile} position={e.position} live by={byBreath ? 'breath' : ride.setup.basis} rider={rider} />
     </section>
   );
   const controls = (
@@ -592,6 +597,12 @@ const MODE_WORD: Record<TrainerMode, string> = { erg: 'ERG', resistance: 'Resist
 
 function KeysHelp() {
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (ev: KeyboardEvent) => { if (ev.key === 'Escape') setOpen(false); };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, [open]);
   return (
     <div class="menu rd-keys-help">
       <button class="icon-btn" aria-label="Keyboard keys" title="Keyboard keys" aria-expanded={open} onClick={() => setOpen(!open)}><span style="font-weight:700;font-size:14px">⌨</span></button>
@@ -627,7 +638,7 @@ function HrHero({ ride, profile, trainerOk, bare }: { ride: ActiveRide; profile:
   const e = ride.engine;
   const step = e.step;
   // Threshold heart rate not known yet (13 Nov 2026): no band built on a stand-in; the zone, by feel.
-  const noNumber = isUnknown(profile, 'lthr');
+  const noNumber = !knownLthr(profile);
   const band = step && !step.step.allOut && !noNumber ? targetBand(step, 'hr', profile) : undefined;
   const bpm = ride.shownBpm;
   const mb = ride.markerBpm ?? bpm;
@@ -821,7 +832,7 @@ function FreeCard({ ride, trainerOk, phone }: { ride: ActiveRide; trainerOk: boo
 function Hero({ ride, profile, trainerOk, bare }: { ride: ActiveRide; profile: Profile; trainerOk: boolean; bare?: boolean }) {
   const e = ride.engine;
   const step = e.step ?? (e.workoutDone ? undefined : undefined);
-  const noNumber = isUnknown(profile, 'ftp');
+  const noNumber = !knownFtp(profile);
   const band = step && !step.step.allOut && !noNumber ? targetBand(step, 'power', profile, e.scale) : undefined;
   const w = ride.shownWatts;
   // The marker and the label use the calmer reading (smooth.ts); the big number stays the rider's chosen average.
@@ -839,7 +850,7 @@ function Hero({ ride, profile, trainerOk, bare }: { ride: ActiveRide; profile: P
       <div class="rd-big num">{w ?? '—'}<small>W</small></div>
       {band ? (
         <>
-          <div class="rd-target"><span class="muted">Target</span><b class="num" style={`color:${ZONE_VAR[step!.zone - 1]}`}>{band.text}</b><span class="faint">{pct(step!.low === step!.high ? step!.low * e.scale : ((step!.low + step!.high) / 2) * e.scale)} of FTP{ergNow ? ' · the trainer holds it' : ''}</span></div>
+          <div class="rd-target"><span class="muted">Target</span><b class="num" style={`color:${ZONE_VAR[step!.zone - 1]}`}>{band.text}</b><span class="faint">{ride.noShares ? (ergNow ? 'the trainer holds it' : '') : `${pct(step!.low === step!.high ? step!.low * e.scale : ((step!.low + step!.high) / 2) * e.scale)} of FTP${ergNow ? ' · the trainer holds it' : ''}`}</span></div>
           <div class="rd-band" aria-hidden="true">
             <div class="rd-band-track" />
             <div class="rd-band-ok" style={`left:${pos(band.low)}%;width:${Math.max(2, pos(band.high) - pos(band.low))}%`} />
@@ -941,12 +952,11 @@ function Dial({ ride, step, next, then, profile }: { ride: ActiveRide; step?: Ti
   const frac = step.open ? 1 : Math.max(0, Math.min(1, done / step.seconds));
   const band = (s: TimelineStep) => (ride.setup.byBreath ? breathBand(s, profile, e.scale)?.text : undefined) ?? targetBand(s, ride.setup.basis, profile, e.scale).text;
   const zoneColour = (s: TimelineStep) => { const bz = ride.setup.byBreath ? breathBand(s, profile, e.scale)?.zone : undefined; return bz ? breathZoneVar(bz) : ZONE_VAR[(ride.setup.basis === 'hr' ? hrZoneOf(s, profile) : s.zone) - 1]; };
-  const index = step.index + 1, of = ride.timeline.length;
   return (
     <section class="rd-card rd-dial">
       <div class="row between" style="align-self:stretch">
-        <span class="caption">{step.ramp ? `Ramp step ${step.ramp}` : `Step ${index} of ${of}${step.setNote ? ` · ${step.setNote}` : ''}`}</span>
-        {(() => { const bz = ride.setup.byBreath ? breathBand(step, profile, e.scale)?.zone : undefined; const z = bz ?? (ride.setup.basis === 'hr' ? hrZoneOf(step, profile) : step.zone); return <span class="rd-zone" style={`--c:${bz ? breathZoneVar(bz) : ZONE_VAR[z - 1]}`}>{bz ? 'Breathing zone' : 'Zone'} {z}{step.ramp ? '' : ` · ${step.name}`}</span>; })()}
+        <span class="caption">{stepCaption(step, ride.timeline)}</span>
+        {(() => { const bz = ride.setup.byBreath ? breathBand(step, profile, e.scale)?.zone : undefined; const z = bz ?? (ride.setup.basis === 'hr' ? hrZoneOf(step, profile) : step.zone); return !ride.noShares && <span class="rd-zone" style={`--c:${bz ? breathZoneVar(bz) : ZONE_VAR[z - 1]}`}>{bz ? 'Breathing zone' : 'Zone'} {z}{step.ramp ? '' : ` · ${step.name}`}</span>; })()}
       </div>
       <div class="rd-ring">
         <svg viewBox="0 0 260 260" aria-hidden="true">
@@ -979,18 +989,18 @@ function Dial({ ride, step, next, then, profile }: { ride: ActiveRide; step?: Ti
 }
 
 function HrTile({ bpm, samples, profile }: { bpm?: number; samples: Sample[]; profile: Profile }) {
-  const zone = bpm ? zoneAt(bpm, profile.lthr, rideHrZones(profile)) : undefined;
+  const zone = bpm && knownLthr(profile) ? zoneAt(bpm, profile.lthr, rideHrZones(profile)) : undefined;
   const last = samples.slice(-600).map((s) => s.hr).filter((x): x is number => x != null && x > 0);
   const lo = last.length ? Math.min(...last) - 3 : 0, hi = last.length ? Math.max(...last) + 3 : 1;
   const pts = last.map((h, i) => `${(i / Math.max(1, last.length - 1)) * 200},${40 - ((h - lo) / Math.max(1, hi - lo)) * 36 - 2}`).join(' ');
-  const trend = last.length > 120 ? Math.round(((last[last.length - 1] - last[Math.max(0, last.length - 121)]) / 2) * 10) / 10 : undefined;
+  const move = heartMove(samples);
   return (
     <section class="rd-card rd-tile">
       <div class="row between"><span class="caption">Heart rate</span>{zone && <span class="rd-zone" style={`--c:${ZONE_VAR[zone - 1]}`}>Zone {zone}</span>}</div>
       <div class="rd-big2 num rd-hr">{bpm != null ? Math.round(bpm) : '—'}<small> bpm</small></div>
       <div class="rd-grow" />
       {last.length > 10 && <svg class="rd-spark" viewBox="0 0 200 40" preserveAspectRatio="none" aria-hidden="true"><polyline points={pts} fill="none" stroke="var(--z6)" stroke-width="2" vector-effect="non-scaling-stroke" /></svg>}
-      <div class="faint small">{last.length > 10 ? `Last ${(() => { const m = Math.min(10, Math.round(last.length / 60)) || 1; return m === 1 ? 'minute' : `${m} minutes`; })()}${trend != null && Math.abs(trend) >= 0.5 ? ` · ${trend > 0 ? 'rising' : 'falling'} ${Math.abs(trend)} bpm a minute` : ' · steady'}` : 'Heart rate over the last ten minutes appears here.'}</div>
+      <div class="faint small">{move ? move.words : 'How your heart rate has moved appears here after a minute.'}</div>
     </section>
   );
 }
@@ -1001,7 +1011,7 @@ function HrTile({ bpm, samples, profile }: { bpm?: number; samples: Sample[]; pr
  * targets, heart rate beneath. By heart rate: heart rate over the zone bands,
  * power beneath (when there is any).
  */
-export function RideChart({ timeline, samples, profile, position, live, by = 'power' }: { timeline: TimelineStep[]; samples: Sample[]; profile: Profile; position?: number; live?: boolean; by?: 'power' | 'hr' | 'breath' }) {
+export function RideChart({ timeline, samples, profile, position, live, by = 'power', rider = profile }: { /** Whose FTP the line stands for: `profile` can hold a test's own reference in its place. No line for a rider with none. */ rider?: Profile; timeline: TimelineStep[]; samples: Sample[]; profile: Profile; position?: number; live?: boolean; by?: 'power' | 'hr' | 'breath' }) {
   // A free ride's chart starts ten minutes wide and grows with the ride.
   const total = Math.max(totalSeconds(timeline), samples.length ? (samples[samples.length - 1].p ?? samples.length) + 1 : 0, timeline.length ? 60 : 600);
   const W = 1000, H = 200, HH = 56;
@@ -1030,20 +1040,25 @@ export function RideChart({ timeline, samples, profile, position, live, by = 'po
   // The main line, smoothed over 5 s so it reads at a glance (breathing over 30 s, as the big number is).
   const val = (s: Sample) => (byBreath ? s.ve : byHr ? s.hr : s.w);
   const span = byBreath ? 29 : 4;
-  const line = samples.map((s, i) => {
+  const lineAt = samples.map((s, i) => {
     const from = Math.max(0, i - span);
     let sum = 0, n = 0; for (let k = from; k <= i; k++) { const v = val(samples[k]); if (v != null && v > 0) { sum += v; n++; } }
     return n ? `${x(s.p ?? i).toFixed(1)},${y(sum / n).toFixed(1)}` : '';
-  }).filter(Boolean).join(' ');
-  const strip = alt
-    ? (hasPower ? samples.map((s, i) => `${x(s.p ?? i).toFixed(1)},${sy(s.w ?? 0).toFixed(1)}`).join(' ') : '')
-    : samples.filter((s) => s.hr).map((s, i) => `${x(s.p ?? i).toFixed(1)},${sy(s.hr!).toFixed(1)}`).join(' ');
+  });
+  // Each stretch ridden is a line of its own: nothing is drawn across a part that was skipped (24 Dec 2026).
+  const order = new Map(samples.map((s, i) => [s, i]));
+  const stretches = runs(samples);
+  const lines = stretches.map((r) => r.map((s) => lineAt[order.get(s)!]).filter(Boolean).join(' ')).filter(Boolean);
+  const skipped = timeline.length ? skippedSpans(samples, live ? position : undefined) : [];
+  const strips = stretches.map((r) => (alt
+    ? (hasPower ? r.map((s) => `${x(s.p ?? order.get(s)!).toFixed(1)},${sy(s.w ?? 0).toFixed(1)}`).join(' ') : '')
+    : r.filter((s) => s.hr).map((s) => `${x(s.p ?? order.get(s)!).toFixed(1)},${sy(s.hr!).toFixed(1)}`).join(' '))).filter(Boolean);
   const tick = total <= 12 * 60 ? 120 : total <= 35 * 60 ? 300 : total <= 90 * 60 ? 600 : total <= 150 * 60 ? 900 : total <= 240 * 60 ? 1800 : 3600;
   const ticks: number[] = [];
   for (let t = 0; t <= total; t += tick) ticks.push(t);
   const nowX = position != null ? x(position) : undefined;
   const ladder = ridePowerZones(profile);
-  const threshold = byBreath ? (profile.vt2Ve ?? 0) : byHr ? profile.lthr : profile.ftp;
+  const threshold = byBreath ? (profile.vt2Ve ?? 0) : byHr ? profile.lthr : knownFtp(rider) ? profile.ftp : 0;
   return (
     <div class="rd-chart">
       <div class="rd-chart-pw">
@@ -1071,16 +1086,18 @@ export function RideChart({ timeline, samples, profile, position, live, by = 'po
             return <g key={s.index}><rect x={bx} y={t} width={bw} height={H - t} fill={ZONE_VAR[powerZone((s.low + s.high) / 2, ladder) - 1]} opacity={op} />{edge(t)}</g>;
           })}
           {threshold > 0 && <line x1="0" x2={W} y1={y(threshold)} y2={y(threshold)} stroke="var(--ink-3)" stroke-dasharray="4 5" vector-effect="non-scaling-stroke" />}
-          {line && <polyline points={line} fill="none" stroke="var(--bg-2)" stroke-opacity="0.6" stroke-width="4.5" stroke-linejoin="round" vector-effect="non-scaling-stroke" />}
-          {line && <polyline points={line} fill="none" stroke={byBreath ? 'var(--aqua)' : byHr ? 'var(--z6)' : 'var(--ink)'} stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke" />}
+          {/* A part that was skipped is paled almost to the card: it was planned, and not ridden. */}
+          {skipped.map((k) => <rect key={`k${k.from}`} class="rd-skipped" x={x(k.from)} y="0" width={Math.max(0, x(k.to) - x(k.from))} height={H} fill="var(--bg-2)" opacity="0.8" />)}
+          {lines.map((line, i) => <polyline key={`b${i}`} points={line} fill="none" stroke="var(--bg-2)" stroke-opacity="0.6" stroke-width="4.5" stroke-linejoin="round" vector-effect="non-scaling-stroke" />)}
+          {lines.map((line, i) => <polyline key={`l${i}`} points={line} fill="none" stroke={byBreath ? 'var(--aqua)' : byHr ? 'var(--z6)' : 'var(--ink)'} stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke" />)}
           {nowX != null && live && <line x1={nowX} x2={nowX} y1="0" y2={H} stroke="var(--today)" stroke-width="2" vector-effect="non-scaling-stroke" />}
         </svg>
-        {threshold > 0 && <span class={`rd-ftp${timeline.some((s) => s.open) ? ' at-left' : ''}`} style={`top:calc(${(y(threshold) / H) * 100}% - 15px)`}>{byBreath ? `Second threshold ${Math.round(threshold)} L/min` : byHr ? `Threshold ${profile.lthr} bpm` : `FTP ${profile.ftp} W`}</span>}
+        {threshold > 0 && <span class={`rd-ftp${timeline.some((s) => s.open) ? ' at-left' : ''}`} style={y(threshold) < H * 0.12 ? `top:calc(${(y(threshold) / H) * 100}% + 4px)` : `bottom:calc(${100 - (y(threshold) / H) * 100}% + 4px)`}>{byBreath ? `Second threshold ${Math.round(threshold)} L/min` : byHr ? `Threshold ${profile.lthr} bpm` : `FTP ${profile.ftp} W`}</span>}
       </div>
       {(!alt || hasPower) && (
         <svg class="rd-chart-h" viewBox={`0 0 ${W} ${HH}`} preserveAspectRatio="none" role="img" aria-label={alt ? 'Power' : 'Heart rate'}>
           <rect x="0" y="0" width={W} height={HH} fill="var(--bg)" />
-          {strip && stripVals.length > 0 && <polyline points={strip} fill="none" stroke={alt ? 'var(--ink-2)' : 'var(--z6)'} stroke-width="1.5" stroke-linejoin="round" vector-effect="non-scaling-stroke" />}
+          {stripVals.length > 0 && strips.map((strip, i) => <polyline key={i} points={strip} fill="none" stroke={alt ? 'var(--ink-2)' : 'var(--z6)'} stroke-width="1.5" stroke-linejoin="round" vector-effect="non-scaling-stroke" />)}
           {nowX != null && live && <line x1={nowX} x2={nowX} y1="0" y2={HH} stroke="var(--today)" stroke-width="2" vector-effect="non-scaling-stroke" />}
         </svg>
       )}
@@ -1094,9 +1111,9 @@ export function RideChart({ timeline, samples, profile, position, live, by = 'po
 
 // ── Ride complete (spec screen 4) ───────────────────────────────────────────
 
-export function RideDone({ rec, workout, planned, timeline, profile, recovered }: { rec: Recording; workout?: Workout; planned?: PlannedWorkout; timeline: TimelineStep[]; profile: Profile; recovered?: boolean }) {
+export function RideDone({ rec, workout, planned, timeline, profile, recovered, stamp }: { /** Changes when the rider's record does. */ stamp?: unknown; rec: Recording; workout?: Workout; planned?: PlannedWorkout; timeline: TimelineStep[]; profile: Profile; recovered?: boolean }) {
   const byHr = rec.basis === 'hr';
-  const t: Totals = shownTotals(totals(rec.samples, rec.ftp, rec.lthr, undefined, rec.basis, stopsOf(rec.events)));
+  const t = rideFigures(rec, profile);
   const testKind = workout?.test;
   // An open-ended ramp has no planned length or load to measure against.
   const plannedStats = workout && !isOpenTest(testKind) ? workoutStats(workout.blocks) : undefined;
@@ -1130,7 +1147,8 @@ export function RideDone({ rec, workout, planned, timeline, profile, recovered }
     for (const id of [now?.activityId, now?.localId]) if (id) await setSetting(resultKeyFor(r, id), r);
   };
   // The ride is drawn and judged with the numbers it was ridden at, even after a test result changes the settings.
-  const asRidden: Profile = { ...profile, ftp: rec.ftp, lthr: rec.lthr };
+  // A ramp test ridden with no FTP was built on the ramp's own fixed watts, and is drawn from them.
+  const asRidden: Profile = { ...profile, ftp: testKind === 'ramp' ? rampRef(rec.ftp) : rec.ftp, lthr: rec.lthr };
   // Step 5 (11 Nov 2026): a ride by breathing is judged against its breathing targets, with the zones it was ridden with.
   const byBreath = !!rec.byBreath && !!breathZones(asRidden);
   const by: 'power' | 'hr' | 'breath' = byBreath ? 'breath' : rec.basis;
@@ -1140,8 +1158,14 @@ export function RideDone({ rec, workout, planned, timeline, profile, recovered }
   const doneSteps = stats.filter((s) => s.seconds >= s.step.seconds * 0.9).length;
   const note = byBreath ? observationHr(stats, 'breathing') : byHr ? observationHr(stats) : observation(stats);
   const zoneTime = byBreath && timeline.length ? timeInZone(rec.samples, timeline, (s) => breathBand(s, asRidden), (x) => x.ve) : byHr && timeline.length ? timeInZone(rec.samples, timeline, bandOf) : undefined;
+  // Said only where there is an upload to wait for.
+  const uploads = !!useSyncState().connected;
   const [rpe, setRpe] = useState<number | undefined>(rec.rpe);
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'waiting'>(rec.activityId || rec.localId || rec.supersededBy ? 'saved' : 'idle');
+  // The app saves a waiting ride by itself when it comes back to the front: the summary says so and does not offer Save again.
+  const isSaved = !!(rec.activityId || rec.localId || rec.supersededBy);
+  useEffect(() => { if (isSaved) setState((s) => (s === 'idle' ? 'saved' : s)); }, [isSaved]);
+  useEffect(() => { if (!recovered) void refreshRide(); }, [profile, stamp]);
   const [said, setSaid] = useState<string>(rec.supersededBy ? KEPT_GARMIN : '');
   const [garmins, setGarmins] = useState(!!rec.supersededBy);
   const want = plannedSeconds(workout);
@@ -1162,6 +1186,7 @@ export function RideDone({ rec, workout, planned, timeline, profile, recovered }
   const save = async () => {
     setState('saving');
     const r = await uploadRide(rec.id);
+    await refreshRide();
     // The ride is in the record now: every screen reads it again (23 Nov 2026: no pull from a data service does that for it).
     notify();
     setSaid(r.text);
@@ -1187,20 +1212,24 @@ export function RideDone({ rec, workout, planned, timeline, profile, recovered }
           </> : byHr ? <>
             <span class="rd-key"><i class="ln hr" />Your heart rate</span>{timeline.length > 0 && <span class="rd-key"><i class="bx" />Target zone</span>}{hasPower && <span class="rd-key"><i class="ln" />Power</span>}
           </> : <>
-            <span class="rd-key"><i class="ln" />Your power</span>{timeline.length > 0 && <span class="rd-key"><i class="bx" />{brief ? 'Target' : 'Target, colored by zone'}</span>}<span class="rd-key"><i class="ln hr" />Heart rate</span>
+            <span class="rd-key"><i class="ln" />Your power</span>{timeline.length > 0 && <span class="rd-key"><i class="bx" />{brief || !rec.ftp ? 'Target' : 'Target, colored by zone'}</span>}<span class="rd-key"><i class="ln hr" />Heart rate</span>
           </>}</div>
-          <RideChart timeline={timeline} samples={rec.samples} profile={asRidden} by={by} />
+          <RideChart timeline={timeline} samples={rec.samples} profile={asRidden} rider={{ ...profile, ftp: rec.ftp }} by={by} />
         </section>
   );
   const discard = async () => {
     if (!await ask('Discard this ride?\n\nIt won\'t be saved anywhere.')) return;
+    // Saved meanwhile by the app itself (it saves a waiting ride when it comes back to the front): it is in the record now.
+    const now = await getRecording(rec.id);
+    if (now?.localId || now?.activityId) { setState('saved'); setSaid('Your ride was saved while this page was open. To remove it, open it in Activities and delete it there.'); return; }
     await deleteRecording(rec.id);
     clearRide();
     go('today');
   };
 
   // The ride's six numbers (five where one has nothing to show), by what the ride was ridden by.
-  const load: Cell = { label: hasPower && !byHr ? metricNames().load : 'Load', value: t.tss, unit: plannedStats ? `of ${plannedStats.tss}` : undefined };
+  // With no FTP and no threshold heart rate yet there is nothing to score it with: said, never worked out on a stand-in.
+  const load: Cell = { label: brief ? briefLoad(t.loadName) : t.loadName, value: t.load ?? '—', unit: t.waiting ? 'not known yet' : rec.simulated ? '· practice' : plannedStats ? `of ${plannedStats.tss}` : undefined };
   const length: Cell = { label: 'Duration', value: clock(t.seconds) };
   const avgHr: Cell = { label: 'Average heart rate', value: t.avgHr ?? '—', unit: 'bpm' };
   const topHr: Cell = { label: 'Highest heart rate', value: t.maxHr ?? '—', unit: 'bpm' };
@@ -1218,7 +1247,7 @@ export function RideDone({ rec, workout, planned, timeline, profile, recovered }
     </div>
   );
   const verdict = <>
-    {short ? <span class="pill">Too short to count as this workout: saved as a ride on its own</span>
+    {rec.simulated ? <span class="pill">{PRACTICE_RIDE}</span> : short ? <span class="pill">Too short to count as this workout: saved as a ride on its own</span>
       : planned && planned.date === rec.date ? <span class="rd-state on">Today's planned session</span> : workout ? <span class="pill">Goes on {rec.date === today() ? "today's" : 'its day\'s'} calendar as done</span> : null}
     {timeline.length > 0 && !isOpenTest(testKind) && <span class="pill">{doneSteps === timeline.length ? `All ${timeline.length} steps done` : `${doneSteps} of ${timeline.length} steps done`}</span>}
   </>;
@@ -1418,7 +1447,7 @@ export function RideDone({ rec, workout, planned, timeline, profile, recovered }
               {state !== 'saved' && <button class="btn danger" style="flex:1 1 auto" onClick={() => void discard()}>Discard ride…</button>}
               {state === 'waiting' && <button class="btn quiet" onClick={done}>Done for now</button>}
             </div>
-            <p class="faint small" style="text-align:center;margin:0">{state === 'waiting' ? `The ride is kept on ${thisDevice()} and tried again each time the app opens.` : `A copy stays on ${thisDevice()} until the upload succeeds.`}</p>
+            <p class="faint small" style="text-align:center;margin:0">{state === 'waiting' ? `The ride is kept on ${thisDevice()} and tried again each time the app opens.` : rec.simulated ? `A practice ride is kept on ${thisDevice()} when you save it, and counts toward nothing.` : uploads ? `A copy stays on ${thisDevice()} until the upload succeeds.` : `The ride is kept on ${thisDevice()} when you save it.`}</p>
           </div>
         </section>
         {test && rideChart}

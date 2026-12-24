@@ -31,8 +31,12 @@ export interface WeekNeeds {
   secondLongRideSeconds: number;
   /** How many hard ride days the week can carry. */
   hardSessions: number;
-  /** A test this week (FTP not verified), carried by the first hard day. */
+  /** A test this week: the one a plan opens with while the number its targets rest on is not known, one for an FTP nothing recent confirms, or one already on the calendar. Settled by the planner. */
   test: boolean;
+  /** Neither an FTP nor a threshold heart rate exists for this week's rides, so every one is easy and ridden by feel (24 Dec 2026). */
+  byFeel?: boolean;
+  /** The week of the event itself (24 Dec 2026): only the days before it are planned. */
+  eventWeek?: boolean;
   /** Openers the day before the event (the final taper week). */
   openers: boolean;
   strength: { quality: StrengthQuality; dose: StrengthDose; count: number };
@@ -145,7 +149,7 @@ export interface NeedsInput {
   budgets?: Array<number | undefined>;
 }
 
-export interface NeedsResult { weeks: WeekNeeds[]; decisions: string[]; ramp: number; maxRamp: number; needRamp: number; /** Fitness is already what the goal needs; the planner says what the plan does then. */ alreadyFit: boolean }
+export interface NeedsResult { weeks: WeekNeeds[]; decisions: string[]; ramp: number; maxRamp: number; needRamp: number; /** Fitness is already what the goal needs; the planner says what the plan does then. */ alreadyFit: boolean; /** The limit on the climb is above the usual one, because the rider recovers well or has climbed faster before. */ raised: boolean }
 
 const round1 = (x: number) => Math.round(x * 10) / 10;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * Math.max(0, Math.min(1, t));
@@ -282,15 +286,24 @@ export function planNeeds(inp: NeedsInput): NeedsResult {
     });
   });
 
-  // Fitness already there has nothing to rise toward (23 Dec 2026): the planner says so once it knows where the plan takes it.
+  // What the plan does to fitness is said by the planner, from the plan's own line (24 Dec 2026).
   const alreadyFit = d.requiredCtl > 0 && Math.round(ctl0) >= d.requiredCtl;
-  if (!alreadyFit) decisions.push(`Fitness ${d.requiredCtl ? `needs to rise from ${Math.round(ctl0)} toward ${d.requiredCtl}` : `starts at ${Math.round(ctl0)}`}; the plan climbs about ${ramp.toFixed(1)} points a week (cap ${maxRamp}${maxRamp > usualRamp ? ', raised because your recovery data look good' : ''}).`);
-  if (needRamp > maxRamp) decisions.push(`The goal would want ${needRamp.toFixed(1)} a week, which is more than is safe; the verdict below says what that means.`);
   if (flat) decisions.push(`Weekly load is set 10% under what the climb would ask: your mornings after long rides (score ${a.afterLongRide.value.toFixed(2)}) and after hard rides (${a.afterHardRide.value.toFixed(2)}) are clearly flatter than your baseline, and easy days follow hard ones. If those scores improve, the plan removes the discount when it re-checks.`);
-  return { weeks, decisions, ramp, maxRamp, needRamp, alreadyFit };
+  return { weeks, decisions, ramp, maxRamp, needRamp, alreadyFit, raised: maxRamp > usualRamp };
 }
 
-function emptyWeek(index: number, start: string, label: Phase, loadingProgress: number): WeekNeeds {
+/**
+ * The week of the event (24 Dec 2026): the days before it hold short easy rides, short efforts the day before, and rest.
+ * `budgetTss` covers only those days. By feel, there are no short efforts: they need a target.
+ */
+export function eventWeekNeeds(o: { index: number; start: string; daysBefore: number; taperTss: number; kept?: number; byFeel: boolean; mobility: boolean }): WeekNeeds {
+  const budgetTss = Math.round(o.kept ?? o.taperTss * 0.6 * o.daysBefore / 7);
+  return { ...emptyWeek(o.index, o.start, 'taper', 1), budgetTss, budgetHours: Math.round(budgetTss / fixedNumbers().load.budgetHour * 10) / 10,
+    minutes: { ...zeroMinutes(), easy: Math.round(budgetTss / easyLoadPerMinute()) }, hardSessions: o.byFeel || !o.daysBefore ? 0 : 1, openers: !o.byFeel && o.daysBefore > 0,
+    restDays: 7 - o.daysBefore + Math.floor(o.daysBefore / 2), mobilityMinutes: o.mobility ? 10 : 0, specificity: 1, byFeel: o.byFeel || undefined, eventWeek: true };
+}
+
+export function emptyWeek(index: number, start: string, label: Phase, loadingProgress: number): WeekNeeds {
   return { index, start, label, budgetTss: 0, budgetHours: 0, minutes: zeroMinutes(), longRideSeconds: 0, secondLongRideSeconds: 0, hardSessions: 0, test: false, openers: false,
     strength: { quality: 'heavy', dose: 'light', count: 0 }, mobilityMinutes: 0, pairedMobility: { afterLongRide: false, afterStrength: false }, footAerobicMinutes: 0, restDays: 0,
     specificity: 0, loadingProgress, mostlyAway: false };

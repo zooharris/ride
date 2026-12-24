@@ -13,6 +13,7 @@ import { ZONE_VAR } from './Profile';
 import { getSetting } from '../data/db';
 import { SIM_KEY } from '../player/hub';
 import { fmtDate } from './derived';
+import { addDays } from '../engine/load';
 import type { StcGate } from './stcService';
 
 export const UNTIL = 'until you can’t';
@@ -31,7 +32,8 @@ export function useSimulated(): boolean {
 /** Why the test can’t be ridden yet, in words, and the way on. */
 export function gateWords(g: Extract<StcGate, { ok: false }>): { head: string; text: string; ramp: boolean } {
   switch (g.why) {
-    case 'today': return { head: 'Ride it on another day', text: 'This test starts from your ramp test, and you rode that today. Ride this one on a later day, when your legs are fresh.', ramp: false };
+    case 'today': return { head: 'Your ramp test is done', text: `You rode it today, and this test can be ridden from tomorrow. Ride it on a day when your legs are fresh, within ${RAMP_FRESH_DAYS} days of the ramp test${g.date ? `: by ${day(addDays(g.date, RAMP_FRESH_DAYS))}` : ''}.`, ramp: false };
+    case 'practice': return { head: 'Ride a ramp test first', text: `The ramp test of ${day(g.date)} was a practice ride on the simulated trainer, so this test cannot be set from it. Ride a ramp test on your own trainer, then this one on a later day, within ${RAMP_FRESH_DAYS} days.`, ramp: true };
     case 'tomorrow': return { head: 'Once a day is enough', text: 'You rode an STC test today. Ride it again on another day, when your legs are fresh.', ramp: false };
     case 'old': return { head: 'Ride a ramp test first', text: `This test is set from a ramp test ridden in Antogo in the last ${RAMP_FRESH_DAYS} days. Yours was on ${day(g.date)}. Ride another, then this one on a later day.`, ramp: true };
     case 'lost': return { head: 'Ride a ramp test first', text: `The recording of your ramp test of ${day(g.date)} is not on this device, and this test is worked out with it. Ride another, then this one on a later day.`, ramp: true };
@@ -85,7 +87,7 @@ export function StcSteps({ setup, profile, compact }: { setup?: StcSetup; profil
     <>
       <p class="faint small stc-lead" style="margin:4px 0 8px">{setup
         ? <>The trainer holds each wattage. Both efforts are at {Math.round(setup.share * 100)}% of {setup.practice ? 'a made-up rider’s' : 'your'} ramp-test FTP ({setup.rampFtp} W).</>
-        : <>The trainer holds each step. The shares are of the FTP your ramp test gives.</>}</p>
+        : <>The trainer holds each step. The percentages are of the FTP that your ramp test gives.</>}</p>
       <table class={`steps stc-steps${compact ? ' compact' : ''}`}>
         <tbody>{rows.map(([name, time, watts, share, open]) => (
           <tr key={name}><td><span class="z" style={`background:${ZONE_VAR[powerZone(share, zones) - 1]}`} /></td><td>{name}</td><td class="r num">{open ? <b>{time}</b> : time}</td><td class="r num"><b>{watts}</b></td></tr>

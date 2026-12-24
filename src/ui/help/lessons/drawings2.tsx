@@ -152,8 +152,8 @@ const { much: MUCH, building: BUILDING, fresh: FRESH, top: FORM_TOP } = FIXED.ef
 export function FitnessAndForm() {
   const LOW = Math.min(MUCH - 9, ...SERIES.map((s) => s.tsb - 2)), HIGH = Math.max(...DAILY.map((d) => d.tss)) + 6;
   const bands = [
-    { name: 'fresh', from: FRESH, to: FORM_TOP, color: zoneColor(3) }, { name: 'balanced', from: BUILDING, to: FRESH, color: zoneColor(1) },
-    { name: 'building', from: MUCH, to: BUILDING, color: zoneColor(4) }, { name: 'too much', from: LOW, to: MUCH, color: zoneColor(6) },
+    { name: 'Fresh', from: FRESH, to: FORM_TOP, color: zoneColor(3) }, { name: 'Balanced', from: BUILDING, to: FRESH, color: zoneColor(1) },
+    { name: 'Building', from: MUCH, to: BUILDING, color: zoneColor(4) }, { name: 'Too much', from: LOW, to: MUCH, color: zoneColor(6) },
   ];
   const last = SERIES[SERIES.length - 1], first = SERIES[0], ends = [4, 8, 12].map((w) => SERIES[w * 7 - 1].tsb), before = [3, 7, 11].map((w) => SERIES[w * 7 - 1].tsb);
   return (

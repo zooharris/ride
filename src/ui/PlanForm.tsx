@@ -3,31 +3,58 @@ import { useState } from 'preact/hooks';
 import { addDays, today } from '../engine/load';
 import { mayOf, type Availability, type AwayRange, type MaySchedule } from '../engine/planner';
 import { DEFAULT_PREFS } from '../engine/shop';
-import type { EventType, Goal } from '../engine/goals';
+import { usualKm, type EventType, type Goal } from '../engine/goals';
 import type { Equipment, Profile, SessionKind } from '../engine/types';
 import { toast } from './Toast';
 import { NumberBox } from './NumberBox';
 import { dayOrder, fmtDate } from './derived';
 import { miles, pounds } from '../engine/units';
-import { knownFtp } from '../engine/known';
+import { canRideRamp, knownFtp } from '../engine/known';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const EVENT_TYPES: Array<[EventType, string]> = [
-  ['century', 'Century or long endurance ride'], ['gran-fondo', 'Gran fondo or hard sportive'], ['climbing', 'Climbing event'],
+  ['century', 'Century or long ride'], ['gran-fondo', 'Gran fondo or hard sportive'], ['climbing', 'Climbing event'],
   ['time-trial', 'Time trial'], ['group-ride', 'Fast group ride or race'], ['multi-day', 'Multi-day tour'], ['other', 'Something else'],
 ];
 export const GOAL_KIND_LABEL: Record<Goal['kind'], string> = { event: 'An event on a date', ftp: 'Raise FTP', vo2max: 'Raise VO2max', endurance: 'Ride longer comfortably', weight: 'Lose weight', general: 'General fitness' };
 
 const GOAL_KIND_ABOUT: Record<Goal['kind'], string> = {
-  event: 'Be ready for a ride on a date you name.', ftp: 'Lift the highest power you can hold in a steady state.', vo2max: 'Lift your top-end aerobic power.',
+  event: 'Be ready for a ride on a date you name.', ftp: 'Lift the highest power you can hold in a steady state.', vo2max: 'Be able to use more oxygen at full effort, for hard efforts of several minutes.',
   endurance: 'Ride for longer without fading.', weight: 'Steady riding that supports losing weight.', general: 'Stay fit and well, with no finish line.',
 };
 const GOAL_KINDS: Array<Goal['kind']> = ['event', 'ftp', 'vo2max', 'endurance', 'weight', 'general'];
 const freshGoal = (k: Goal['kind'], profile: Profile, weeks: number): Goal =>
-  k === 'event' ? { kind: 'event', date: addDays(today(), 84), name: '', eventType: 'century', priority: 'A' }
+  k === 'event' ? { kind: 'event', date: addDays(today(), 84), name: '', eventType: 'century', distanceKm: usualKm('century'), priority: 'A' }
     : k === 'ftp' ? { kind: 'ftp', weeks, targetWatts: knownFtp(profile) ? Math.round(profile.ftp * 1.06) : 0 }
     : k === 'endurance' ? { kind: 'endurance', weeks, targetHours: 4 }
     : { kind: k, weeks } as Goal;
+
+/** The event changed to another kind: a distance that was only the usual one for the old kind becomes the usual one for the new. */
+export function withType(goal: Goal & { kind: 'event' }, eventType: EventType): Goal {
+  return { ...goal, eventType, distanceKm: goal.distanceKm == null || goal.distanceKm === usualKm(goal.eventType) ? usualKm(eventType) : goal.distanceKm };
+}
+
+/** Trainer and indoor days say the same thing (24 Dec 2026): a day ridden indoors needs the trainer, and without one no day is ridden indoors. */
+export function withTrainer(av: Availability, trainer: boolean): Availability {
+  if (trainer === av.equipment.includes('trainer')) return av;
+  return trainer ? { ...av, equipment: [...av.equipment, 'trainer'] }
+    : { ...av, equipment: av.equipment.filter((q) => q !== 'trainer'), outdoor: av.outdoor.map((out, i) => out || !av.noBike?.[i]) };
+}
+
+/** Whether the rider has said, or their FTP shows, that they could ride indoors to a target. */
+const ridesIndoors = (p: Profile): boolean => p.hasPower ?? !!knownFtp(p);
+export const indoorDays = (av: Availability): number[] => [0, 1, 2, 3, 4, 5, 6].filter((d) => av.hours[d] > 0 && !av.outdoor[d] && !av.noBike?.[d]);
+/** A week saved before the trainer and the indoor days were kept in step: its indoor days get the trainer they need, or, for a rider with nothing to ride indoors with, become outdoor days. */
+export function inStep(av: Availability, p: Profile): Availability {
+  if (av.equipment.includes('trainer') || !indoorDays(av).length) return av;
+  return ridesIndoors(p) ? withTrainer(av, true) : { ...av, outdoor: av.outdoor.map((out, i) => out || !av.noBike?.[i]) };
+}
+
+/** The form's starting week: indoors on weekdays for a rider with a trainer or a power meter, with the trainer ticked; outdoors every day otherwise. */
+export function startingWeek(profile: Profile, hours: number[]): Availability {
+  const indoors = ridesIndoors(profile);
+  return { hours, outdoor: [0, 1, 2, 3, 4, 5, 6].map((d) => !indoors || d === 0 || d === 6), noBike: [false, false, false, false, false, false, false], equipment: indoors ? ['bodyweight', 'trainer'] : ['bodyweight'], pins: [] };
+}
 
 /** One box of the goal's details: its name above, the box (with its unit beside it), and a line of help beneath. */
 function GoalBox({ label, unit, hint, children }: { label: string; unit?: string; hint?: ComponentChildren; children: ComponentChildren }) {
@@ -39,7 +66,7 @@ function GoalBox({ label, unit, hint, children }: { label: string; unit?: string
  * "Change goal" beside it (28 Nov 2026): pressing it opens the same six tiles, and saving rebuilds only the sessions
  * still to come. An existing plan's length is set by an end date instead of a number of weeks.
  */
-export function GoalFields({ goal, setGoal, profile, fixedKind = false, endDate, setEndDate, was }: { goal: Goal; setGoal: (g: Goal) => void; profile: Profile; fixedKind?: boolean; endDate?: string; setEndDate?: (d: string) => void; was?: Goal['kind'] }) {
+export function GoalFields({ goal, setGoal, profile, equipment, fixedKind = false, endDate, setEndDate, was }: { goal: Goal; setGoal: (g: Goal) => void; profile: Profile; equipment?: Equipment[]; fixedKind?: boolean; endDate?: string; setEndDate?: (d: string) => void; was?: Goal['kind'] }) {
   const imperial = miles(profile);
   const [choosing, setChoosing] = useState(!fixedKind);
   // Weight follows the rider's weight setting, not the distance one (28 Nov 2026): miles with kilograms is a real choice.
@@ -61,14 +88,14 @@ export function GoalFields({ goal, setGoal, profile, fixedKind = false, endDate,
         {goal.kind === 'event' && <>
           <GoalBox label="Event name"><input value={goal.name} placeholder="Seagull Century" onInput={(e) => setGoal({ ...goal, name: (e.target as HTMLInputElement).value })} /></GoalBox>
           <GoalBox label="Date"><input type="date" min={addDays(today(), 28)} value={goal.date} onInput={(e) => setGoal({ ...goal, date: (e.target as HTMLInputElement).value })} /></GoalBox>
-          <GoalBox label="Kind of event"><select value={goal.eventType} onChange={(e) => setGoal({ ...goal, eventType: (e.target as HTMLSelectElement).value as EventType })}>{EVENT_TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></GoalBox>
-          <GoalBox label="Distance" unit={imperial ? 'miles' : 'km'}><input type="number" value={goal.distanceKm != null ? Math.round(imperial ? goal.distanceKm / 1.609 : goal.distanceKm) : ''} placeholder={imperial ? '100' : '160'} onInput={(e) => { const v = Number((e.target as HTMLInputElement).value); setGoal({ ...goal, distanceKm: v ? (imperial ? v * 1.609 : v) : undefined }); }} /></GoalBox>
+          <GoalBox label="Kind of event"><select value={goal.eventType} onChange={(e) => setGoal(withType(goal, (e.target as HTMLSelectElement).value as EventType))}>{EVENT_TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></GoalBox>
+          <GoalBox label="Distance" unit={imperial ? 'miles' : 'km'} hint={goal.distanceKm == null ? `With no distance here, the plan uses ${Math.round(imperial ? usualKm(goal.eventType) / 1.609 : usualKm(goal.eventType))}.` : undefined}><input type="number" value={goal.distanceKm != null ? Math.round(imperial ? goal.distanceKm / 1.609 : goal.distanceKm) : ''} onInput={(e) => { const v = Number((e.target as HTMLInputElement).value); setGoal({ ...goal, distanceKm: v ? (imperial ? v * 1.609 : v) : undefined }); }} /></GoalBox>
           <GoalBox label="Climbing" unit={imperial ? 'feet' : 'meters'} hint="Optional."><input type="number" value={goal.climbingM != null ? Math.round(imperial ? goal.climbingM * 3.281 : goal.climbingM) : ''} onInput={(e) => { const v = Number((e.target as HTMLInputElement).value); setGoal({ ...goal, climbingM: v ? (imperial ? v / 3.281 : v) : undefined }); }} /></GoalBox>
           <GoalBox label="Priority" hint="A is the event the whole plan builds to."><div class="seg">{(['A', 'B', 'C'] as const).map((p) => <button key={p} type="button" class={goal.priority === p ? 'on' : ''} onClick={() => setGoal({ ...goal, priority: p })}>{p}</button>)}</div></GoalBox>
         </>}
         {goal.kind !== 'event' && setEndDate && <GoalBox label="Ends on"><input type="date" min={addDays(today(), 7)} value={endDate} onInput={(e) => setEndDate((e.target as HTMLInputElement).value || endDate!)} /></GoalBox>}
         {goal.kind !== 'event' && !setEndDate && <GoalBox label="Length" unit="weeks" hint="From 4 to 24."><input type="number" min="4" max="24" value={goal.weeks} onInput={(e) => setGoal({ ...goal, weeks: Number((e.target as HTMLInputElement).value) || 8 })} /></GoalBox>}
-        {goal.kind === 'ftp' && <GoalBox label="Target FTP" unit="W" hint={knownFtp(profile) ? `Your FTP is ${knownFtp(profile)} W now.` : 'Your FTP is not known yet: the test in week 1 finds it.'}><input type="number" value={goal.targetWatts || ''} onInput={(e) => setGoal({ ...goal, targetWatts: Number((e.target as HTMLInputElement).value) || 0 })} /></GoalBox>}
+        {goal.kind === 'ftp' && <GoalBox label="Target FTP" unit="W" hint={knownFtp(profile) ? `Your FTP is ${knownFtp(profile)} W now.` : canRideRamp(profile, equipment) ? 'Your FTP is not known yet. The plan starts with the Ramp Test, which finds it.' : 'Your FTP is not known yet. Finding it takes a trainer or a power meter.'}><input type="number" value={goal.targetWatts || ''} onInput={(e) => setGoal({ ...goal, targetWatts: Number((e.target as HTMLInputElement).value) || 0 })} /></GoalBox>}
         {goal.kind === 'weight' && <GoalBox label="Target weight" unit={wUnit} hint={<>Optional.{profile.weightKg > 0 ? ` You are ${(profile.weightKg * lb).toFixed(1)} ${wUnit} now.` : ''} With a target, Antogo can say whether you are on course.</>}>
           <NumberBox decimals ariaLabel={`Target weight, ${wUnit}`} value={goal.targetKg ? Math.round(goal.targetKg * lb * 10) / 10 : undefined} onValue={(v) => setGoal({ ...goal, targetKg: v && v > 0 ? v / lb : undefined })} /></GoalBox>}
         {goal.kind === 'endurance' && <GoalBox label="Ride this long comfortably" unit="hours"><NumberBox decimals value={goal.targetHours} onValue={(v) => setGoal({ ...goal, targetHours: v || 3 })} /></GoalBox>}
@@ -83,7 +110,7 @@ const NEVER_LABEL = { ride: 'Ride', strength: 'Strength', walk: 'Walk', run: 'Ru
 /** The rider's week: hours, where they can ride, standing commitments, equipment, recovery rhythm. */
 export function WeekFields({ av, setAv, masters, setMasters, profile }: { av: Availability; setAv: (a: Availability) => void; masters: boolean; setMasters: (m: boolean) => void; profile: Profile }) {
   const setHours = (i: number, v: number) => setAv({ ...av, hours: av.hours.map((h, k) => (k === i ? v : h)) });
-  const toggleEquipment = (q: Equipment) => setAv({ ...av, equipment: av.equipment.includes(q) ? av.equipment.filter((e) => e !== q) : [...av.equipment, q] });
+  const toggleEquipment = (q: Equipment) => setAv(q === 'trainer' ? withTrainer(av, !av.equipment.includes('trainer')) : { ...av, equipment: av.equipment.includes(q) ? av.equipment.filter((e) => e !== q) : [...av.equipment, q] });
   // A day's "Always" and "Never" for the same kind cannot both stand: choosing one clears the other.
   const setPin = (dow: number, kind: SessionKind | 'rest' | '') => setAv({ ...av, pins: [...(av.pins ?? []).filter((p) => p.dow !== dow), ...(kind ? [{ dow, kind }] : [])], never: (av.never ?? []).filter((x) => !(x.dow === dow && x.kind === kind)) });
   const may = mayOf(av);
@@ -123,7 +150,7 @@ export function WeekFields({ av, setAv, masters, setMasters, profile }: { av: Av
           {dayOrder().map((i) => {
             const d = DAYS[i];
             const where: 'out' | 'in' | 'none' = av.noBike?.[i] ? 'none' : av.outdoor[i] ? 'out' : 'in';
-            const setWhere = (w: 'out' | 'in' | 'none') => setAv({ ...av, outdoor: [0, 1, 2, 3, 4, 5, 6].map((k) => (k === i ? w === 'out' : !!av.outdoor[k])), noBike: [0, 1, 2, 3, 4, 5, 6].map((k) => (k === i ? w === 'none' : !!av.noBike?.[k])) });
+            const setWhere = (w: 'out' | 'in' | 'none') => setAv({ ...(w === 'in' ? withTrainer(av, true) : av), outdoor: [0, 1, 2, 3, 4, 5, 6].map((k) => (k === i ? w === 'out' : !!av.outdoor[k])), noBike: [0, 1, 2, 3, 4, 5, 6].map((k) => (k === i ? w === 'none' : !!av.noBike?.[k])) });
             const pin = (av.pins ?? []).find((p) => p.dow === i)?.kind ?? '';
             return (
               <div class="week-row" key={d}>
@@ -150,9 +177,10 @@ export function WeekFields({ av, setAv, masters, setMasters, profile }: { av: Av
         <div class="field" style="margin-top:14px"><label>What you have</label>
           <div class="chips">
             {([['dumbbells', 'Dumbbells'], ['kettlebell', 'Kettlebell'], ['bench', 'Bench'], ['band', 'Bands'], ['barbell', 'Barbell'], ['pullup-bar', 'Pull-up bar'], ['dip-bars', 'Dip bars'], ['bodyweight', 'Bodyweight only'], ['trainer', 'Indoor trainer'], ['treadmill', 'Treadmill'], ['outdoor-walk', 'Somewhere to walk']] as Array<[Equipment, string]>).map(([q, l]) => (
-              <button key={q} class={`chip${av.equipment.includes(q) ? ' on' : ''}`} onClick={() => toggleEquipment(q)}>{l}</button>
+              <button key={q} class={`chip${av.equipment.includes(q) ? ' on' : ''}`} aria-pressed={av.equipment.includes(q)} onClick={() => toggleEquipment(q)}>{l}</button>
             ))}
           </div>
+          <span class="faint small">{indoorDays(av).length ? `Rides on ${dayOrder().filter((d) => indoorDays(av).includes(d)).map((d) => DAYS[d]).join(', ')} are planned for the indoor trainer, and the others for outdoors.` : 'Every ride is planned for outdoors.'}</span>
         </div>
         <div class="row wrap" style="margin-top:14px;gap:18px">
           <div class="field"><label>Recovery rhythm</label>

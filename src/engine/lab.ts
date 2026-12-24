@@ -97,14 +97,14 @@ export function labDefs(i: Pick<LabInput, 'distUnit' | 'weightUnit'>): Extra[] {
     // Load and form
     x('ramp', 'load', NEEDS.any, 'Fitness gained in a week', 'fitness gained in a week', 'How far fitness has moved in the seven days to each day. Above zero it is rising.', '', 'day', 'line', 1, 'Training'),
     x('loadRatio', 'load', NEEDS.any, 'This week against your month', 'the week against the month', `Average daily ${midSentence(n.load)} over seven days divided by the average over twenty-eight. 1.00 means a week like your month; readiness uses the same figure.`, '', 'day', 'line', 2, 'Training'),
-    x('intensity', 'load', NEEDS.power, `${n.intensity}, each ride`, midSentence(n.intensity), `${n.power} as a share of your FTP on the day. 1.00 is an hour at threshold.`, '', 'day', 'dots', 2, 'Training'),
+    x('intensity', 'load', NEEDS.power, `${n.intensity}, each ride`, midSentence(n.intensity), `${n.power} divided by your FTP on the day. A ride at 1.00 was as demanding as riding at your FTP.`, '', 'day', 'dots', 2, 'Training'),
     x('hrLoad', 'load', NEEDS.hr, 'Load scored from heart rate, each week', 'load scored from heart rate', `The part of each week’s ${midSentence(n.load)} that was scored from heart rate because the activity had no power.`, 'load', 'week', 'bars', 0, 'Training', { family: 'load' }),
     x('plannedLoad', 'load', NEEDS.plan, `Planned ${midSentence(n.load)}, each week`, `planned ${midSentence(n.load)}`, `The ${midSentence(n.load)} your plan asked for each week.`, 'load', 'week', 'bars', 0, 'Training', { family: 'load' }),
     // Power
     x('eftp', 'power', NEEDS.power, 'FTP shown by your rides', 'FTP shown by your rides', 'The FTP a hard ride points to, on the days a ride was hard enough to give one.', 'W', 'day', 'dots', 0, 'Riding'),
     x('np', 'power', NEEDS.power, `${n.power}, each ride`, midSentence(n.power), 'The steady power each ride was worth, its harder stretches counted for more than its easy ones.', 'W', 'day', 'dots', 0, 'Riding'),
     x('avgPower', 'power', NEEDS.power, 'Average power, each ride', 'average power', 'Plain average power of each ride.', 'W', 'day', 'dots', 0, 'Riding'),
-    x('variability', 'power', NEEDS.power, 'Unevenness, each ride', 'unevenness', `${n.power} divided by average power. 1.00 is perfectly steady; a hilly or surging ride is higher.`, '', 'day', 'dots', 2, 'Riding'),
+    x('variability', 'power', NEEDS.power, 'Steadiness, each ride', 'steadiness', `${n.power} divided by average power. A figure of 1.00 means perfectly even power, and a hilly or surging ride is higher.`, '', 'day', 'dots', 2, 'Riding'),
     x('work', 'power', NEEDS.power, 'Work done, each ride', 'work done', 'Mechanical work at the pedals on each ride.', 'kJ', 'day', 'dots', 0, 'Riding', { family: 'work' }),
     x('weekWork', 'power', NEEDS.power, 'Work done, each week', 'weekly work', 'Mechanical work at the pedals each week.', 'kJ', 'week', 'bars', 0, 'Riding', { family: 'work' }),
     x('workAbove', 'power', NEEDS.power, 'Work above FTP, each ride', 'work above FTP', 'The part of each ride’s work done above your FTP.', 'kJ', 'day', 'dots', 0, 'Riding'),

@@ -81,7 +81,7 @@ export async function setUp(page: Page, kind: RiderKind, opts?: StandInOptions):
     await page.getByLabel('Name').fill('Nova Example');
     for (let i = 0; i < 4; i++) await page.getByRole('button', { name: "I don't know" }).first().click();
     await page.getByRole('button', { name: '5 h', exact: true }).click();
-    await expect(page.getByText('Targets start on heart rate.')).toBeVisible();
+    await expect(page.getByText('You ride by feel')).toBeVisible();
     await page.getByRole('button', { name: 'Start', exact: true }).click();
   } else {
     await firstRunOption(page, INTERVALS_OPTION);
@@ -97,7 +97,9 @@ export async function setUp(page: Page, kind: RiderKind, opts?: StandInOptions):
     }
     await connect.click();
     await expect(page.getByRole('heading', { name: 'Your numbers' })).toBeVisible();
-    await page.getByRole('button', { name: kind === 'hr' ? 'A heart-rate sensor or a watch that reads heart rate' : 'A power meter or smart trainer' }).click();
+    // Already on for a rider whose history has power: pressed again it would be taken off, and the rider would have said they have none.
+    const have = page.getByRole('button', { name: kind === 'hr' ? 'A heart-rate sensor or a watch that reads heart rate' : 'A power meter or smart trainer' });
+    if ((await have.getAttribute('aria-pressed')) !== 'true') await have.click();
     // What Intervals.icu doesn't hold, the rider doesn't know.
     for (const box of await page.locator('.ob-number').all()) {
       const input = box.locator('input');
@@ -166,8 +168,12 @@ export async function go(page: Page, hash: string): Promise<void> {
   if (!page.url().includes(hash)) await page.evaluate((h) => { location.hash = h; }, hash);
 }
 
-/** Settings, Ride player: practise with a simulated trainer. */
-export async function simulatedTrainer(page: Page): Promise<void> {
+/**
+ * Settings, Ride player: practise with a simulated trainer. A ride on it is a practice ride, which counts toward nothing
+ * (24 Dec 2026); so unless a journey is about practice itself, the simulated trainer stands for a real one (player/hub, madeUp).
+ */
+export async function simulatedTrainer(page: Page, as: 'real' | 'practice' = 'real'): Promise<void> {
+  await page.evaluate((v) => localStorage.setItem('antogo-journeys-real-rider', v), as === 'real' ? '1' : '0');
   await go(page, '#/settings');
   await page.getByRole('button', { name: 'Ride player' }).click();
   const field = page.locator('.field', { hasText: 'Practice with a simulated trainer' });

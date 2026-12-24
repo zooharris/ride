@@ -19,9 +19,9 @@ type From = 'verified' | 'rides' | 'test' | 'other';
 interface Point { d: string; w: number; from: From; words: string; stc?: StcEntry }
 
 function points(): { ftp: Point[]; tests: StcEntry[] } {
-  const c = getThresholdCtx(), tests = stcSorted(c?.stc).filter((e) => e.source === 'stc');
+  const c = getThresholdCtx(), tests = stcSorted(c?.stc).filter((e) => e.source === 'stc' && !e.practice);
   const ftp = sorted(c?.ftp).map((e): Point => ({
-    d: e.from, w: e.value, from: e.source === 'stc' ? 'verified' : e.source === 'rides' ? 'rides' : e.source === 'test' ? 'test' : 'other',
+    d: e.from, w: e.value, from: ftpStatus(e, short).verified ? 'verified' : e.source === 'stc' ? 'other' : e.source === 'rides' ? 'rides' : e.source === 'test' ? 'test' : 'other',
     words: ftpStatus(e, short).words, stc: tests.find((t) => t.from === e.from && t.ftp === e.value),
   }));
   // A test whose FTP has since been changed on the same day is still a test.

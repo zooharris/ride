@@ -186,7 +186,7 @@ export function ImprovedPage({ L }: { L: LabData }) {
       {!repeats && <div class="lc-deep"><button class="lnk" onClick={showRepeats}>Every repeated workout and ride, and two efforts displayed over each other ›</button></div>}
       <Figures name={`Have I improved ${L.from} to ${L.to}`} head={['Evidence', `Before (${R.before.from} to ${R.before.to})`, `Now (${R.now.from} to ${R.now.to})`, 'Change', 'Counts beyond', 'Reading', 'Rests on']}
         rows={R.lines.flatMap((l) => { const f = figures(l); const row = [NAME[l.key], f?.before ?? '', f?.now ?? '', f?.change ?? '', f?.beyond ?? '', CHIP[l.reading], rests(l, R.comparable)];
-          return l.key === 'power' ? [row, ...(l.lengths ?? []).map((x) => [`Power, ${lengthName(x.seconds, true)}`, x.before != null ? `${Math.round(x.before)} W` : '', x.now != null ? `${Math.round(x.now)} W` : '', x.change != null ? `${Math.round(x.change)} W` : '', x.beyond != null ? `${Math.max(1, Math.round(x.beyond))} W` : '', CHIP[x.reading], `${x.nNow} rides now, ${x.nBefore} before`])] : [row]; })} />
+          return l.key === 'power' ? [row, ...(l.lengths ?? []).map((x) => [`Power, ${lengthName(x.seconds, true)}`, x.before != null ? `${Math.round(x.before)} W` : '', x.now != null ? `${Math.round(x.now)} W` : '', x.change != null ? `${Math.round(x.change)} W` : '', x.beyond != null ? `${Math.max(1, Math.round(x.beyond))} W` : '', CHIP[x.reading], `${plural(x.nNow, 'ride')} now, ${x.nBefore} before`])] : [row]; })} />
       <div class="lc-up"><a class="lb-jump" href="#/insights/fitter">What does this mean? Am I getting fitter?</a></div>
     </div>
   );
@@ -243,7 +243,7 @@ function Detail({ L, line: l, R, onRepeats, len, onLen }: { L: LabData; line: Im
       {keys}
       <p class="hv-keynote">Each dot is one steady effort, read from two minutes in.</p>
       <Scope label="Heart rate against power in steady riding, before and now" height={H} x0={x0} x1={x1} xTicks={ticks} yUnit="bpm" series={series} snap={judged ? snap : undefined} at={judged ? p : null} onAt={judged ? setAt : undefined} />
-      {judged ? <div class="hv-read" aria-live="polite"><b>At {p} W: {nn} beats now, {nb} before.</b><span>{plural(l.nNow, 'steady effort')} now, {l.nBefore} before. A change counts beyond {beats(Math.max(1, Math.round(l.beyond!)))}. Drag or tap the chart to read another power.</span></div>
+      {judged ? <div class="hv-read" aria-live="polite"><b>At {p} W: {plural(nn, 'beat')} now, {nb} before.</b><span>{plural(l.nNow, 'steady effort')} now, {l.nBefore} before. A change counts beyond {beats(Math.max(1, Math.round(l.beyond!)))}. Drag or tap the chart to read another power.</span></div>
         : <div class="hv-read"><b>{plural(l.nNow, 'steady effort')} now, {l.nBefore} before.</b><span>{IMPROVED.minEfforts} are needed in each period before the two are compared.</span></div>}
       {links}
     </>);

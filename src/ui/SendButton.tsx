@@ -8,7 +8,7 @@ import { sendPlanned } from './planService';
 import { credentials } from '../sync/syncService';
 import { notify } from './store';
 import { toast } from './Toast';
-import { NothingReceives, SEND_LABEL, SendWhereLine, sentWords, useDestinations } from './Destinations';
+import { canSend, NothingReceives, SEND_LABEL, SendWhereLine, sentWords, useDestinations } from './Destinations';
 import { nameList } from '../sync/destinations';
 
 /**
@@ -83,6 +83,7 @@ export function SendButton({ w, entry, profile, plans, large, primary }: { w: Wo
   // Where it will go, read from the rider's Intervals.icu settings (13 Nov 2026); nothing set to receive it replaces the button.
   const dest = useDestinations();
   const nothing = !sent && dest.kind === 'ok' && !dest.d.receiving.length ? dest : undefined;
+  if (!sent && !canSend(dest)) return null;
   const arrow = twoWay || two;
   const size = `${large ? '' : ' sm'}${primary ? ' primary' : ''}`;
   return (
@@ -173,6 +174,7 @@ export function WeekSendButton({ items, profile, plans }: { items: Array<{ p: Pl
   const dest = useDestinations();
   const nothing = dest.kind === 'ok' && !dest.d.receiving.length ? dest : undefined;
   const first = items.map((x) => x.p.date).sort()[0];
+  if (!canSend(dest)) return null;
   const rest = n - choosers.length;
   return (
     <span class="send-wrap">

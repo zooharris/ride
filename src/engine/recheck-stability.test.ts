@@ -20,12 +20,13 @@ for (let i = 84; i >= 1; i--) {
   if (dw === 6) r(1.75, 0.82); if (dw === 0) r(2.75, 0.68); if (dw === 3) r(1.25, 0.72);
   wellness.push({ date: d, hrv: 50, restingHr: 50, sleepSeconds: 25200 });
 }
-const assessment = assess({ today: T0, profile, rides, wellness, planned: [] });
+const old = assess({ today: T0, profile, rides, wellness, planned: [] });   // no hard ride in it, so the plan holds a test
+const recent = { ...old, ftpStatus: { ...old.ftpStatus, value: 'fresh' as const } };
 const AV: Availability = { hours: [3, 1, 1.5, 1, 1.5, 0, 4], outdoor: [true, false, false, false, false, false, true], noBike: [false, false, false, false, false, false, false],
   equipment: ['dumbbells', 'bench', 'bodyweight', 'kettlebell', 'band', 'treadmill', 'outdoor-walk'], pins: [], may: { strength: true, mobility: true, walk: true, run: false } };
 const CENTURY: Goal = { kind: 'event', date: '2027-01-29', name: 'Century', eventType: 'century', distanceKm: 161, climbingM: 900, priority: 'A' };
 
-export function steady(goal: Goal, basis: Basis, placedOn: string, doneAsPlanned: boolean): string[] {
+export function steady(goal: Goal, basis: Basis, placedOn: string, doneAsPlanned: boolean, assessment = old): string[] {
   const base: PlanRequest = { start: addDays(placedOn, -((new Date(placedOn + 'T00:00:00').getDay() + 6) % 7)), notBefore: placedOn, goal, availability: AV, basis, masters: true, profile: { ...profile, basis }, assessment };
   const plan = generatePlan(base);
   // Placed: rides by Library id; everything else as a copy remembering its Library session.
@@ -49,7 +50,7 @@ export function steady(goal: Goal, basis: Basis, placedOn: string, doneAsPlanned
     const done = doneAsPlanned ? pastSessions.filter((x) => x.date >= wkStart).map((x) => ({ date: x.date, tss: x.tss, seconds: 3600, kind: x.kind })) : [];
     const byWeek: Record<string, SessionType[]> = {};
     for (const p of cal) { const w = workouts.get(p.workoutId)!; if (p.date < t || w.kind !== 'ride' || !['sweetspot', 'tempo', 'threshold', 'vo2max', 'anaerobic'].includes(w.family)) continue; const ws = addDays(p.date, -((new Date(p.date + 'T00:00:00').getDay() + 6) % 7)); (byWeek[ws] ??= []).push(w.family as SessionType); }
-    const again = generatePlan({ ...base, start: layout[0].start, notBefore: t, layout, keepBudgets: true, recentPicks, planStart, pastSessions, done, keepQuality: { scores: plan.qualityScores, byWeek } });
+    const again = generatePlan({ ...base, start: layout[0].start, notBefore: t, layout, keepBudgets: true, recentPicks, onCalendar: cal.filter((p) => p.date >= t).map((p) => ({ date: p.date, id: workouts.get(p.workoutId)!.libraryId ?? p.workoutId })), planStart, pastSessions, done, keepQuality: { scores: plan.qualityScores, byWeek } });
     const changes = diffPlan(cal.filter((p) => p.date >= t), workouts, again, t);
     if ((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.DBG && changes.length && day === Number((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.DAY ?? 1)) {
       const wk = changes[0].date.slice(0, 10); const ws = addDays(wk, -((new Date(wk + 'T00:00:00').getDay() + 6) % 7));
@@ -62,18 +63,18 @@ export function steady(goal: Goal, basis: Basis, placedOn: string, doneAsPlanned
   return problems;
 }
 
-describe('the steady re-check: a placed plan, re-checked on the same evidence, offers nothing', () => {
+describe.each([['an FTP nothing recent confirms', old], ['an FTP recent rides confirm', recent]] as const)('%s: a placed plan, re-checked on the same evidence, offers nothing', (_name, assessment) => {
   const days = [0, 1, 2, 3, 4, 5, 6].map((k) => addDays(T0, k));   // placed on a Monday through a Sunday
   it('a century, by power, nothing recorded yet', () => {
-    expect(days.flatMap((d) => steady(CENTURY, 'power', d, false))).toEqual([]);
+    expect(days.flatMap((d) => steady(CENTURY, 'power', d, false, assessment))).toEqual([]);
   });
   it('a century, by power, every session done as planned', () => {
-    expect(days.flatMap((d) => steady(CENTURY, 'power', d, true))).toEqual([]);
+    expect(days.flatMap((d) => steady(CENTURY, 'power', d, true, assessment))).toEqual([]);
   });
   it('general fitness, by power', () => {
-    expect(days.flatMap((d) => steady({ kind: 'general', weeks: 10 }, 'power', d, false))).toEqual([]);
+    expect(days.flatMap((d) => steady({ kind: 'general', weeks: 10 }, 'power', d, false, assessment))).toEqual([]);
   });
   it('a century, by heart rate', () => {
-    expect(days.flatMap((d) => steady(CENTURY, 'hr', d, false))).toEqual([]);
+    expect(days.flatMap((d) => steady(CENTURY, 'hr', d, false, assessment))).toEqual([]);
   });
 });

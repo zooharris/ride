@@ -102,7 +102,7 @@ export function WeekBar({ week, children }: { week: WeekSummary; children?: prea
         <h2>{fmtDate(week.start, { month: 'short', day: 'numeric' })} – {fmtDate(week.days[6].date, { month: 'short', day: 'numeric' })}</h2>
         <div class="wb-stats small muted">
           <span title="Hours done of hours planned"><b class="num">{hoursLabel(week.doneMinutes)}</b> of {hoursLabel(week.plannedMinutes)}</span>
-          <span title={`${metricNames().load} done, of planned`}><b class="num">{week.doneTss}</b> of {week.plannedTss} load</span>
+          <span title={`${metricNames().load} done, of planned`}><b class="num">{week.doneTss}</b> of {week.plannedTss} {midSentence(metricNames().load)}</span>
           <KindStack week={week} width={120} />
         </div>
       </div>
@@ -141,9 +141,10 @@ const BAND_LINES: Record<Band, string[]> = { go: ['Ready'], ease: ['Ease off', '
 /** The readiness score as the brand's dial: a 270° gauge open at the bottom, filled to the score in the band's colour. */
 /**
  * `waiting`: the score rests on form alone because the morning's numbers have not arrived (or were
- * set aside). The dial goes grey and says Waiting, so it does not read as a real verdict.
+ * set aside). The dial goes grey and says Waiting, so it does not read as a real verdict. No `score`: too early to say, so the dial has no figure.
  */
-export function ReadinessDial({ score, band, size = 156, waiting = false }: { score: number; band: Band; size?: number; waiting?: boolean }) {
+export function ReadinessDial({ score: given, band, size = 156, waiting = false }: { score?: number; band: Band; size?: number; waiting?: boolean }) {
+  const score = given ?? 0, early = given == null;
   const r = 40, cx = 50, cy = 50, sweep = 270, start = 135;   // degrees, measured clockwise from 3 o'clock
   const arc = (from: number, to: number) => {
     const a0 = (from * Math.PI) / 180, a1 = (to * Math.PI) / 180;
@@ -151,16 +152,14 @@ export function ReadinessDial({ score, band, size = 156, waiting = false }: { sc
     return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 ${to - from > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
   };
   const end = start + (sweep * Math.max(0, Math.min(100, score))) / 100;
-  const ticks = [55, 75].map((v) => start + (sweep * v) / 100);
   // The band word must fit inside the ring: anything longer than one short word goes on two lines.
-  const lines = waiting ? ['Waiting'] : BAND_LINES[band];
+  const lines = early ? ['Too early', 'to say'] : waiting ? ['Waiting'] : BAND_LINES[band];
   const arcColour = waiting ? 'var(--ink-3)' : BAND_ARC[band];
   return (
-    <svg viewBox="0 0 100 100" width={size} height={size} role="img" aria-label={waiting ? `Readiness ${score} of 100, from form alone: waiting for this morning's numbers` : `Readiness ${score} of 100: ${BAND_WORD[band]}`} style="display:block;flex:0 0 auto">
+    <svg viewBox="0 0 100 100" width={size} height={size} role="img" aria-label={early ? 'Readiness: too early to say' : waiting ? `Readiness ${score} of 100, from form alone: waiting for this morning's numbers` : `Readiness ${score} of 100: ${BAND_WORD[band]}`} style="display:block;flex:0 0 auto">
       <path d={arc(start, start + sweep)} fill="none" stroke="var(--bg-3)" stroke-width="9" stroke-linecap="round" />
       {score > 0 && <path d={arc(start, Math.max(start + 0.5, end))} fill="none" stroke={arcColour} stroke-width="9" stroke-linecap="round" class="dial-fill" opacity={waiting ? 0.35 : undefined} />}
-      {ticks.map((a) => { const t = (a * Math.PI) / 180; return <line key={a} x1={cx + 33 * Math.cos(t)} y1={cy + 33 * Math.sin(t)} x2={cx + 36 * Math.cos(t)} y2={cy + 36 * Math.sin(t)} stroke="var(--ink-3)" stroke-width="1" />; })}
-      <text x="50" y={lines.length > 1 ? 50 : 53} text-anchor="middle" font-size="25" font-weight="700" fill={waiting ? 'var(--ink-3)' : 'var(--ink)'} style="letter-spacing:-0.02em;font-variant-numeric:tabular-nums">{score}</text>
+      <text x="50" y={lines.length > 1 ? 50 : 53} text-anchor="middle" font-size="25" font-weight="700" fill={waiting ? 'var(--ink-3)' : 'var(--ink)'} style="letter-spacing:-0.02em;font-variant-numeric:tabular-nums">{early ? '–' : score}</text>
       <text x="50" y={lines.length > 1 ? 61 : 66} text-anchor="middle" font-size="6.4" font-weight="600" fill={waiting ? 'var(--ink-3)' : BAND_COLOR[band]} style="text-transform:uppercase;letter-spacing:.05em">
         {lines.map((l, i) => <tspan key={i} x="50" dy={i ? 7.4 : 0}>{l}</tspan>)}
       </text>
@@ -216,7 +215,7 @@ export function PlanTimeline({ weeks, goalDate, event, bars = false, height }: {
           const full = H - padT - padB, hh = w.phase === 'recovery' ? full * 0.5 : full;
           return <rect key={w.start} x={x} y={padT + full - hh} width={cwid} height={hh} rx="2" fill={colours[i]} fill-opacity={i < todayIdx ? 0.45 : h === i ? 1 : 0.85} />;
         })}
-        {todayIdx >= 0 && (() => { const x = padL + todayIdx * cw + cw / 2; return <g><line x1={x} x2={x} y1={padT - 2} y2={H - padB + 2} stroke="var(--ink)" stroke-width="1.5" /><text x={x} y={H - 1} font-size="10" text-anchor="middle" fill="var(--ink-2)">today</text></g>; })()}
+        {todayIdx >= 0 && (() => { const x = padL + todayIdx * cw + cw / 2; return <g><line x1={x} x2={x} y1={padT - 2} y2={H - padB + 2} stroke="var(--ink)" stroke-width="1.5" /><text x={x} y={bars ? H - 6 : H - 3} font-size="10" text-anchor="middle" fill="var(--ink-2)">today</text></g>; })()}
         {event && <g><line x1={W - padR + 4} x2={W - padR + 4} y1={padT} y2={H - padB} stroke="var(--today)" stroke-width="1.5" /><path d={`M${W - padR + 4} ${padT}l8 3.5l-8 3.5z`} fill="var(--today)" /></g>}
         {bars && planWeekLabels(weeks.map((w) => new Date(w.start + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })), { x0: padL, colW: cw, max: W }, todayIdx).map((l) => <text key={`x${l.i}`} x={l.x} y={H - 6} font-size="10" text-anchor={l.anchor} fill="var(--ink-3)">{l.text}</text>)}
       </svg>

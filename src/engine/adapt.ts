@@ -4,6 +4,8 @@ import type { Plan, PlannedSession } from './planner';
 import { scoreRide } from './compliance';
 import { addDays, today } from './load';
 import { hm } from './assessment';
+import { contribution } from './contribution';
+import { stopsShort } from './planWords';
 import { sameWithin } from './snap';
 
 /**
@@ -35,6 +37,8 @@ export interface Change {
   /** What a named Library workout is ("Long Endurance 3:00" for "Purcellville"), shown beside the name. */
   beforeSub?: string;
   afterSub?: string;
+  /** Why, in plain sentences, from what the plan now has on the day (24 Dec 2026). Every change has one; the coach's own reason stands in its place. */
+  why?: string;
   /** A move (note 'moved', Batch 6 C1): the date the session leaves. `date` is where it goes. */
   movedFrom?: string;
   /** The other date-and-kind slots a move touches (the date it leaves, and mobility attached to it), accepted with it. */
@@ -55,6 +59,8 @@ export interface Replan {
   fitnessPlanned?: number;   // what the applied plan expected today
   /** What the plan's own figures (`plan`) are multiplied by to be in the family of metrics that leads. Absent: 1. */
   scale?: number;
+  /** Where fitness ends up over what is on the calendar now, at the start of the taper or the plan's end, in the family that leads. */
+  projected?: number;
 }
 
 export function reviewLastWeek(planned: PlannedWorkout[], workouts: Map<string, Workout>, rides: Ride[], date = today()): WeekReview {
@@ -108,7 +114,7 @@ export const NEAR_DAYS = 14;
  * "remove" for both, one tap below the move, and lost them, 21 Oct 2026). Only
  * Edit plan › Preview lists those changes, unticked, with `includeEdited`.
  */
-export function diffPlan(current: PlannedWorkout[], workouts: Map<string, Workout>, plan: Plan, from = today(), opts: { includeEdited?: boolean } = {}): Change[] {
+export function diffPlan(current: PlannedWorkout[], workouts: Map<string, Workout>, plan: Plan, from = today(), opts: { includeEdited?: boolean; /** Fitness is off the plan's line: under it (-1) or above it (1). */ offLine?: -1 | 1 } = {}): Change[] {
   const future = current.filter((p) => p.date >= from && p.status !== 'completed');
   const key = (date: string, kind: string) => `${date}|${kind}`;
   const before = new Map<string, Workout[]>();
@@ -160,12 +166,41 @@ export function diffPlan(current: PlannedWorkout[], workouts: Map<string, Workou
     if (userEdited && !opts.includeEdited) continue;
     const beforeSub = b.map((w) => w.subtitle).filter(Boolean).join(', ') || undefined;
     const afterSub = a.map((x) => x.workout.subtitle).filter(Boolean).join(', ') || undefined;
-    if (!b.length) changes.push({ date, kind, after: aNames.join(', '), afterSub, note: 'added', userEdited, userAdded });
-    else if (!a.length) changes.push({ date, kind, before: bNames.join(', '), beforeSub, note: 'removed', userEdited, userAdded });
-    else changes.push({ date, kind, before: bNames.join(', '), beforeSub, after: aNames.join(', '), afterSub, note: 'changed', userEdited, userAdded });
+    if (!b.length) changes.push({ date, kind, after: aNames.join(', '), afterSub, note: 'added', userEdited, userAdded, why: whyChange(date, kind, b, a, plan, opts.offLine) });
+    else if (!a.length) changes.push({ date, kind, before: bNames.join(', '), beforeSub, note: 'removed', userEdited, userAdded, why: whyChange(date, kind, b, a, plan, opts.offLine) });
+    else changes.push({ date, kind, before: bNames.join(', '), beforeSub, after: aNames.join(', '), afterSub, note: 'changed', userEdited, userAdded, why: whyChange(date, kind, b, a, plan, opts.offLine) });
     removedW.set(k, b); addedW.set(k, a.map((x) => x.workout));
   }
   return pairMoves(changes, removedW, addedW, plan);
+}
+
+const KIND_WORDS: Record<string, string> = { ride: 'ride', strength: 'strength session', walk: 'walk', run: 'run', mobility: 'mobility session' };
+const onDay = (plan: Plan, date: string) => plan.weeks.flatMap((w) => w.sessions).filter((s) => s.date === date);
+const names = (ss: PlannedSession[]) => ss.map((s) => s.workout.name).join(' and ');
+const minutes = (w: Workout) => contribution(w).minutes;
+
+/** Why one change is recommended: what it is for, and how it differs from what is there, read from the two sessions and the day. */
+function whyChange(date: string, kind: string, before: Workout[], after: PlannedSession[], plan: Plan, offLine?: -1 | 1): string {
+  const what = KIND_WORDS[kind] ?? 'session', load = (ws: Workout[]) => ws.reduce((t, w) => t + contribution(w).tss, 0);
+  const more = load(after.map((s) => s.workout)) - load(before), parts: string[] = [];
+  if (offLine === -1 && more < -1) parts.push('Your fitness is below what the plan expected by now, so the days ahead ask for a little less.');
+  if (offLine === 1 && more > 1) parts.push('Your fitness is above what the plan expected by now, so the days ahead ask for a little more.');
+  if (!after.length) {
+    const left = onDay(plan, date);
+    parts.push(left.length ? `The plan no longer needs this ${what}, and keeps ${names(left)} on this day.` : `The plan no longer needs this ${what}, and keeps the day free for rest.`);
+  } else {
+    if (!before.length) parts.push(`The plan now has a ${what} on this day.`);
+    else {
+      const d = Math.round(after.reduce((t, s) => t + minutes(s.workout), 0) - before.reduce((t, w) => t + minutes(w), 0));
+      parts.push(Math.abs(d) >= 5 ? `It is ${Math.abs(d)} minutes ${d > 0 ? 'longer' : 'shorter'} than the ${what} it replaces.` : `It is about as long as the ${what} it replaces, with different work in it.`);
+    }
+    parts.push(...new Set(after.map((s) => s.reason).filter(Boolean)));
+  }
+  return parts.join(' ');
+}
+function whyMoved(from: string, to: Change, plan: Plan): string {
+  const left = onDay(plan, from), s = onDay(plan, to.date).find((x) => x.kind === to.kind);
+  return `The plan now keeps ${left.length ? `${names(left)} on ${DAY_NAME(from)}` : `${DAY_NAME(from)} free for rest`}, and this fits better on ${DAY_NAME(to.date)}.${s?.reason ? ` ${s.reason}` : ''}`;
 }
 
 /**
@@ -195,7 +230,7 @@ function pairMoves(changes: Change[], removedW: Map<string, Workout[]>, addedW: 
     const mobOut = changes.find((c) => c.kind === 'mobility' && c.note === 'removed' && c.date === r.date && !c.userEdited && !gone.has(c));
     const mobIn = changes.find((c) => c.kind === 'mobility' && c.note === 'added' && c.date === a.date && !c.userEdited && !gone.has(c));
     if (mobOut && mobIn) { gone.add(mobOut); gone.add(mobIn); also.push(changeKey(mobOut), changeKey(mobIn)); }
-    out.push({ date: a.date, kind: a.kind, before: r.before, beforeSub: r.beforeSub, after: a.after, afterSub: a.afterSub, note: 'moved', movedFrom: r.date, alsoKeys: also });
+    out.push({ date: a.date, kind: a.kind, before: r.before, beforeSub: r.beforeSub, after: a.after, afterSub: a.afterSub, note: 'moved', movedFrom: r.date, alsoKeys: also, why: whyMoved(r.date, a, plan) });
   }
   return out.filter((c) => !gone.has(c)).sort((x, y) => x.date.localeCompare(y.date) || x.kind.localeCompare(y.kind));
 }
@@ -234,7 +269,7 @@ export function summarize(review: WeekReview, changes: Change[], plan: Plan, fit
   const qualityChanged = rideChanges.filter((c) => c.note !== 'moved' && QUALITY.test(said(c)));
   if (qualityChanged.length) out.push(`${qualityChanged.length} quality session${qualityChanged.length > 1 ? 's' : ''} changed to match where the block now stands.`);
   if (!changes.length) out.push('No changes: the plan on the calendar still fits.');
-  if (projection) out.push(plan.verdict === 'on-track' ? 'Still on track for the goal.' : plan.verdict === 'close' ? 'Close to the goal; worth protecting the key sessions.' : plan.verdict === 'short' ? 'Projected short of the goal; see the plan page for the smallest fix.' : '');
+  if (projection) out.push(stopsShort(plan));
   return out.filter(Boolean);
 }
 

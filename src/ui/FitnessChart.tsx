@@ -188,7 +188,7 @@ export function FitnessChart({ series, projection = [], range = '3m', events = [
       series={lines}
       xLabels={dates}
       xTick={(d, i) => (i === 0 || i === all.length - 1 || (i % step === 0 && i < all.length - step / 2)) ? fmt(d) : null}
-      yTitle="load points"
+      yTitle={`${midSentence(metricNames().load)} points`}
       bands={has('form') ? formBands() : []}
       markers={markers}
       height={height}

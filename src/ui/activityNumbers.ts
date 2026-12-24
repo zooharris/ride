@@ -1,5 +1,7 @@
 import { holdsBoth, hasRidePower, rideCarbs, rideLoad, ridePowerIntensity, rideSteadiness, rideUncounted, rideWatts, rideWattsPerBeat, family, fixedNumbers, inFamily, hasWeighted, metricNames } from '../engine/metrics';
 import type { Profile, Ride } from '../engine/types';
+import { loadWaits, NOT_KNOWN } from '../engine/known';
+import { isPracticeRide, PRACTICE_RIDE, PRACTICE_SAYS } from '../engine/practice';
 import { clock } from '../engine/workout';
 import { fahrenheit, miles } from '../engine/units';
 import { distance, elevation } from './derived';
@@ -13,6 +15,10 @@ export type NumberRow = [string, string | number | undefined, string?];
 
 /** An activity with one load, the same in both families: "Load", or its usual name where the conventional figures lead. */
 export const oneLoadName = (): string => (family() === 'effective' ? 'Load' : 'Training load');
+/** The name of an activity's load: the leading family's when it was ridden with power, or the one load's. */
+export const loadNameOf = (r: Ride): string => (holdsBoth(r) ? metricNames().load : oneLoadName());
+/** An activity's load in a row, by its full name (24 Dec 2026): "Effective Load 66". */
+export const loadWords = (r: Ride): string => (isPracticeRide(r) ? PRACTICE_RIDE : `${loadNameOf(r)} ${rideLoad(r) ?? (r.tssBasis === 'waiting' ? NOT_KNOWN : '–')}`);
 
 export const KIND_NOUN: Record<Ride['sport'], string> = { ride: 'ride', walk: 'walk', run: 'run', strength: 'session', mobility: 'session', other: 'activity' };
 
@@ -69,7 +75,8 @@ export function activityNumbers(r: Ride, profile: Profile, tempF?: string, effor
     // Both families, the one that leads first on the page (ui/numberGroups). A ride with one load (from heart rate, or its
     // time alone) that has no power figures says it once, beside its time.
     const both = holdsBoth(r), shownLoad = rideLoad(r);
-    const loadSays = r.notTraining === 'drive' ? 'Counts 0: at this speed with no power it was not a ride (a car, a train, a watch left recording).' : r.notTraining === 'trivial' ? 'Counts 0: under five minutes is not training. If it was a planned session, match it by hand below.' : r.tssBasis === 'estimate' ? 'Worked out from the time alone (no power and no heart rate were recorded), at the cost of easy endurance riding, about ' + fixedNumbers().load.rideNoSensor + ' an hour' : r.tssBasis === 'heart-rate' ? 'How much the ride cost you, from average heart rate against your threshold heart rate (' + (says.edit?.noPower ? 'you left its power out' : r.powerCoverage != null && r.powerCoverage < 0.8 ? 'the power meter recorded only part of the ride' : 'no power was recorded') + '). An hour at threshold is 100, and it is the same in both families' : undefined;
+    const waits = r.tssBasis === 'waiting' && !r.notTraining, soon = (v: number | string | undefined) => v ?? (waits ? NOT_KNOWN : undefined);
+    const loadSays = isPracticeRide(r) ? PRACTICE_SAYS : waits ? loadWaits({ power: hasRidePower(r) }) : r.notTraining === 'drive' ? 'Counts 0: at this speed with no power it was not a ride (a car, a train, a watch left recording).' : r.notTraining === 'trivial' ? 'Counts 0: under five minutes is not training. If it was a planned session, match it by hand below.' : r.tssBasis === 'estimate' ? 'Worked out from the time alone (no power and no heart rate were recorded), at the cost of easy endurance riding, about ' + fixedNumbers().load.rideNoSensor + ' an hour' : r.tssBasis === 'heart-rate' ? 'How much the ride cost you, from average heart rate against your threshold heart rate (' + (says.edit?.noPower ? 'you left its power out' : r.powerCoverage != null && r.powerCoverage < 0.8 ? 'the power meter recorded only part of the ride' : 'no power was recorded') + '). An hour at threshold is 100, and it is the same in both families' : undefined;
     const effectiveSays = r.effectiveFrom === 'summary' ? `${GLOSSARY.ownPower.short}. ${FROM_SUMMARY}` : GLOSSARY.ownPower.short;
     const steady = `${metricNames().power} divided by average power. 1.00 is perfectly even; ${fixedNumbers().intensity.even.toFixed(2)} or less is a steady ride; a hilly or stop-start ride runs higher`;
     return [
@@ -77,15 +84,15 @@ export function activityNumbers(r: Ride, profile: Profile, tempF?: string, effor
       ['Elapsed time', r.elapsedSeconds && r.elapsedSeconds - r.seconds >= 60 ? clock(r.elapsedSeconds) : undefined, 'Start to finish, stops included'],
       ['Distance', distance(r.distanceM, profile)],
       ['Total climbing', elevation(r.elevationM, profile)],
-      [load, !both ? shownLoad : undefined, loadSays ?? leadTerm('load').short],
+      [load, !both ? soon(shownLoad) : undefined, loadSays ?? leadTerm('load').short],
       leftOut[0],
       ['Effective Power', both ? `${inFamily('effective', () => rideWatts(r))} W` : undefined, effectiveSays],
-      ['Effective Intensity', both ? inFamily('effective', () => ridePowerIntensity(r))?.toFixed(2) : undefined, GLOSSARY.ownIntensity.short],
-      ['Effective Load', both ? inFamily('effective', () => rideLoad(r)) : undefined, loadSays ?? GLOSSARY.ownLoad.short],
+      ['Effective Intensity', both ? soon(inFamily('effective', () => ridePowerIntensity(r))?.toFixed(2)) : undefined, GLOSSARY.ownIntensity.short],
+      ['Effective Load', both ? soon(inFamily('effective', () => rideLoad(r))) : undefined, loadSays ?? GLOSSARY.ownLoad.short],
       ['Peak STC use', r.peakStc != null ? `${Math.round(r.peakStc * 100)}%` : undefined, GLOSSARY.peakStc.short],
       ['Weighted power', hasWeighted(r) ? `${inFamily('conventional', () => rideWatts(r))} W` : undefined, GLOSSARY.np.short],
-      ['Intensity', hasWeighted(r) ? inFamily('conventional', () => ridePowerIntensity(r))?.toFixed(2) : undefined, GLOSSARY.intensity.short],
-      ['Training load', both ? inFamily('conventional', () => rideLoad(r)) : undefined, loadSays ?? GLOSSARY.tss.short],
+      ['Intensity', hasWeighted(r) ? soon(inFamily('conventional', () => ridePowerIntensity(r))?.toFixed(2)) : undefined, GLOSSARY.intensity.short],
+      ['Training load', both ? soon(inFamily('conventional', () => rideLoad(r))) : undefined, loadSays ?? GLOSSARY.tss.short],
       ['Average power', r.averagePower ? `${r.averagePower} W` : undefined, 'Plain average over the whole ride, coasting included'],
       ['Power recorded for', r.powerCoverage != null && r.powerCoverage < 0.95 ? `${Math.round(r.powerCoverage * 100)}% of the ride` : undefined, r.powerCoverage != null && r.powerCoverage < 0.8 ? 'The power meter gave no reading for the rest. The power numbers describe only the part it recorded, so this ride’s load is from heart rate.' : 'The power meter gave no reading for the rest. The power numbers describe the part it recorded.'],
       ['Steadiness', rideSteadiness(r) ? rideSteadiness(r)!.toFixed(2) : undefined, steady],
@@ -112,7 +119,7 @@ export function activityNumbers(r: Ride, profile: Profile, tempF?: string, effor
     ['Distance', distance(r.distanceM, profile)],
     ['Average pace', showPace(r) ? pace(r.averageSpeedMs, profile) : undefined],
     ['Total climbing', elevation(r.elevationM, profile)],
-    [load, rideLoad(r), 'How much the walk cost you, from heart rate and time. An hour at threshold is 100; an easy walk is a small fraction of that'],
+    [load, rideLoad(r) ?? (r.tssBasis === 'waiting' ? NOT_KNOWN : undefined), r.tssBasis === 'waiting' ? loadWaits({ power: false }) : 'How much the walk cost you, from heart rate and time. An hour at threshold is 100; an easy walk is a small fraction of that'],
     ...hr,
     ['Average temperature', tempF],
     ...weather,
@@ -124,7 +131,7 @@ export function activityNumbers(r: Ride, profile: Profile, tempF?: string, effor
     ['Distance', distance(r.distanceM, profile)],
     ['Average pace', showPace(r) ? pace(r.averageSpeedMs, profile) : undefined, 'Moving time over distance'],
     ['Total climbing', elevation(r.elevationM, profile)],
-    [load, rideLoad(r), r.tssBasis === 'heart-rate' ? 'From heart rate and time, in the same way as a ride recorded without a power meter' : r.tssBasis === 'intervals' ? 'Intervals.icu\'s own load for the run (no heart rate recorded)' : 'Worked out at 55 an hour: no heart rate or load came with the recording'],
+    [load, rideLoad(r) ?? (r.tssBasis === 'waiting' ? NOT_KNOWN : undefined), r.tssBasis === 'waiting' ? loadWaits({ power: false }) : r.tssBasis === 'heart-rate' ? 'From heart rate and time, in the same way as a ride recorded without a power meter' : r.tssBasis === 'intervals' ? 'Intervals.icu\'s own load for the run (no heart rate recorded)' : 'Worked out at 55 an hour: no heart rate or load came with the recording'],
     ...hr,
     ['Average temperature', tempF],
     ...weather,

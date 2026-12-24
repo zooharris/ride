@@ -288,7 +288,7 @@ test('Records: a scoreboard in four groups, and the history of a record one choi
   // The other groups: rides with both speeds, weeks and months, heart rate.
   await page.getByRole('radio', { name: 'Rides' }).click();
   await expect(page.locator('.rk-row').filter({ hasText: 'Longest ride' }).first()).toBeVisible();
-  await expect(page.locator('.rk-row').filter({ hasText: 'Biggest load' })).toBeVisible();
+  await expect(page.locator('.rk-row').filter({ hasText: 'Biggest Effective Load' })).toBeVisible();
   await looksRight(s, info, 'Records, rides');
   await page.getByRole('radio', { name: 'Weeks and months' }).click();
   await expect(page.locator('.rk-row').filter({ hasText: 'Biggest week' }).first()).toBeVisible();

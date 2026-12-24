@@ -5,6 +5,7 @@ import { SHOTS, SHOT_LOOKS, SHOT_VERSIONS, shotFile } from './Shot';
 import { ARTICLES, articleFor, OLD_NAMES, TOPICS } from './articles';
 import { reference } from './reference';
 import { textOf } from './search';
+import { FORM_ZONES } from '../../engine/formZones';
 import { latestNews, unseen, WHATS_NEW } from './whatsNew';
 
 /**
@@ -63,6 +64,39 @@ describe('Help', () => {
     const lessons = new Set(ARTICLES.filter((a) => a.lesson).map((a) => a.id));
     // What's new grows with each version, and is a list by nature.
     expect(words.filter((w) => w.n > 340 && w.id !== 'new' && !lessons.has(w.id))).toEqual([]);
+  });
+});
+
+describe('Help says what the app does (24 Dec 2026)', () => {
+  const pages = ARTICLES.filter((a) => a.id !== 'new').map((a) => ({ id: a.id, text: `${a.title} ${a.summary} ${textOf(a.body())}` }));
+  const of = (id: string) => pages.find((p) => p.id === id)!.text;
+  const saying = (re: RegExp) => pages.filter((p) => re.test(p.text)).map((p) => p.id);
+  it('uses one name for each thing', () => {
+    expect(saying(/\b(neutral|overreaching|unevenness|neuromuscular|limiters?|contra)\b/i)).toEqual([]);
+    for (const name of FORM_ZONES.map((z) => z.name)) for (const id of ['progress-fitness', 'numbers-form', 'effective-load']) expect(of(id), id).toContain(name);
+  });
+  it('in a browser, says that a backup holds the Garmin key, on every page that speaks of it', () => {
+    for (const id of ['garmin-key', 'settings-backup', 'export-garmin']) { expect(of(id), id).toMatch(/browser/); expect(of(id), id).toMatch(/Back up everything|includes your Garmin key/); }
+    expect(saying(/never in a backup|Garmin key is not in it/)).toEqual([]);
+  });
+  it('gives one rule for heart-rate drift: ten minutes of warm-up, then half an hour', () => {
+    for (const id of ['numbers-drift', 'export-differences', 'activities-part']) { expect(of(id), id).toMatch(/first ten minutes/i); expect(of(id), id).toMatch(/half an hour/); }
+  });
+  it('says what a plan does about tests, and what a practice ride counts for', () => {
+    expect(saying(/never schedules the tests for you/)).toEqual([]);
+    expect(of('plan-no-ftp')).toContain('No plan ever schedules the STC test'); expect(of('taking-the-tests')).toContain('A plan never schedules the STC test');
+    expect(of('riding-practice')).toContain('Practice ride');
+    // The planner's rule (engine/known, numbersToFind; engine/planner): which test, and for whom.
+    for (const id of ['plan-no-ftp', 'taking-the-tests']) expect(of(id), id).toMatch(/recent hard ride shows that your (FTP|number) is still right/);
+    expect(of('taking-the-tests')).toContain('a threshold heart-rate test if you ride by heart rate alone');
+    // A practice result can be used, after a question: Help never says that it cannot (24 Dec 2026).
+    expect(saying(/practice (ride|test) never sets|simulated trainer never sets/i)).toEqual([]);
+    expect(saying(/effort ends when[^.]*cadence/)).toEqual([]);
+    expect(of('today-readiness')).toContain('Too early to say');
+  });
+  it('cells do not open with a bare “It is”, “It holds”, “This is” or “These are” in place of what the row is about', () => {
+    const cells = readFileSync(join(ROOT, 'src/ui/help/pages/training.tsx'), 'utf8') + readFileSync(join(ROOT, 'src/ui/help/pages/after.tsx'), 'utf8') + readFileSync(join(ROOT, 'src/ui/help/pages/rest.tsx'), 'utf8') + readFileSync(join(ROOT, 'src/ui/help/pages/riding.tsx'), 'utf8');
+    expect([...cells.matchAll(/, ['`]((?:It|They) (?:is|are|has|have|holds?|shows?|sets?|gives?|names?|lists?|keeps?|goes|go)|This (?:is|has|shows|sets)|These (?:are|have)|Here are) [^'`]{0,40}/g)].map((m) => m[0])).toEqual([]);
   });
 });
 

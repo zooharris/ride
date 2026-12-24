@@ -4,8 +4,8 @@ import type { ActivePlan } from '../ui/planService';
 import type { Recording } from '../player/types';
 import type { Thumb } from './thumbs';
 import Dexie, { type Table } from 'dexie';
-import type { DayNote, PlannedWorkout, Profile, Ride, Wellness, Workout, ActivityEdit } from '../engine/types';
-import { settleUnsure, settledText } from '../engine/known';
+import type { DayNote, PlannedWorkout, Profile, Ride, Wellness, Workout, ActivityEdit, UnsureNumber } from '../engine/types';
+import { basisFollows, isUnknown, markMine, onlyKnown, settleUnsure, settledText } from '../engine/known';
 import { FOOT_LTHR_HISTORY, FTP_HISTORY, LTHR_HISTORY, type HistoryKey } from '../engine/thresholdCtx';
 import { dayWords, entryOn, sorted, withEntry, type EntrySource, type ThresholdHistory } from '../engine/thresholdHistory';
 
@@ -272,13 +272,15 @@ export const DEFAULT_PROFILE: Profile = {
   ftp: 200,
   lthr: 155,
   maxHr: 175,
-  restingHr: 55,
+  // Not asked in setup, so not known until the rider types it or their service supplies it (24 Dec 2026).
+  restingHr: 0,
   weightKg: 75,
   basis: 'power',
   // A new rider's masters recovery and units are set in the first-run setup, from their birth year and region.
   masters: false,
   units: 'metric',
-  rideDays: [0, 2, 4, 6],
+  // Not chosen: a plan asks which days, and Settings shows none until the rider picks them (24 Dec 2026).
+  rideDays: [],
   hoursPerWeek: 7,
 };
 
@@ -287,7 +289,12 @@ export async function loadProfile(): Promise<Profile | null> {
   if (!p) return null;
   // `setAt` is for combining devices' copies only (profileMerge): no page needs it, and a save takes it from the stored copy.
   const { id: _id, setAt: _s, ...rest } = p;
-  return rest;
+  return onlyKnown(rest);
+}
+/** The stored profile for a calculation: as stored, but a number the rider does not know is 0 (engine/known). Only what copies profiles between devices reads the record itself. */
+export async function riderProfile(): Promise<(Profile & { id: 'me' }) | undefined> {
+  const p = await db.profile.get('me');
+  return p && onlyKnown(p);
 }
 
 /** How a changed threshold came about, for the entry it adds to Antogo's history (22 Nov 2026). */
@@ -327,13 +334,17 @@ export async function saveProfile(p: Profile, why: ChangeWhy = {}, madeFrom?: Pr
       for (const k of new Set([...Object.keys(from), ...Object.keys(to)])) {
         if (k === 'id' || k === 'updatedAt' || k === 'changed' || k === 'removed' || k === 'setAt' || JSON.stringify(from[k] ?? null) === JSON.stringify(to[k] ?? null)) continue;
         if (to[k] === undefined) delete onto[k]; else onto[k] = to[k];
+        // A number that was not known and now has a value is the rider's own, whatever stand-in was kept for it, the
+        // very same figure included (settleUnsure can only tell by the stored figure having changed).
+        const mark = k as UnsureNumber, still = (onto.unsure as Profile['unsure'])?.[mark];
+        if (still && !still.estimate && isUnknown(before, mark) && Number(to[k]) > 0) onto.unsure = markMine({ ...(onto as unknown as Profile) }, [mark]).unsure;
       }
       p = onto as unknown as Profile;
     }
     p = keepThresholds(before, p, why.removes);
     // A number the setup left unknown or estimated becomes the rider's own once it changes (13 Nov 2026).
     const settled = settleUnsure(before, p);
-    const q = settled.profile;
+    const q = before && basisFollows(before, settled.settled, settled.profile) ? { ...settled.profile, basis: 'power' as const } : settled.profile;
     const stamp = {
       ...(before && before.ftp !== q.ftp && q.ftpSetOn === before.ftpSetOn ? { ftpSetOn: localDay() } : {}),
       ...(before && before.lthr !== q.lthr && q.lthrSetOn === before.lthrSetOn ? { lthrSetOn: localDay() } : {}),

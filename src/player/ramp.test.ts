@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Profile } from '../engine/types';
 import { LIBRARY } from '../library/workouts';
-import { buildTimeline, endRamp, ergWatts, rampExpectedSteps, rampView, RAMP_STEPS_MAX, totalSeconds } from './timeline';
+import { workoutStats } from '../engine/workout';
+import { buildTimeline, endRamp, ergWatts, laidOut, rampExpectedSteps, rampFirstStep, rampWords, rampView, RAMP_STEPS_MAX, totalSeconds } from './timeline';
 import { RideEngine, type Live } from './engine';
 import { rampGaveOut } from './tests';
 
@@ -138,5 +139,26 @@ describe('the ramp in the ride engine', () => {
     ride(e, 404, 2, 1e9);
     expect(e.step?.name).toBe('Cool down');
     expect(e.events.find((x) => x.type === 'test')?.value).toBe('rider');
+  });
+});
+
+/** 24 Dec 2026: the Library's page said 30:00, load 39 and 0.88 where the ride player said 25:00, 30 and 0.85, and the two gave opposite advice on the step. */
+describe('the Ramp Test before it is ridden: one set of figures and one advice', () => {
+  it('is drawn by one function, for the rider’s FTP and step; other workouts are as written', () => {
+    const at = (ftp: number | undefined, step?: number) => workoutStats(laidOut(ramp, ftp, step).blocks);
+    expect(at(undefined).seconds).toBe(300 + rampExpectedSteps(0, 20) * 60 + 600);
+    expect(at(250)).toEqual(at(250, 20));
+    expect(at(250, 10).seconds).toBeGreaterThan(at(250).seconds);
+    const other = LIBRARY.find((w) => w.kind === 'ride' && !w.test)!;
+    expect(laidOut(other, 250)).toBe(other);
+    // The words about its length hold for riders of every strength at the standard step.
+    for (const ftp of [0, 120, 160, 200, 250, 300, 350]) { const m = at(ftp).seconds / 60; expect(m, `${ftp} W`).toBeGreaterThanOrEqual(20); expect(m, `${ftp} W`).toBeLessThanOrEqual(31); }
+    expect(ramp.purpose).toContain('between 20 and 30 minutes');
+  });
+  it('says the first step it really uses, and never to choose the smallest step', () => {
+    expect(rampWords(undefined, 20).climb).toContain(`the first step is ${rampFirstStep(0, 20)} W`);
+    expect(rampWords(250, 15).climb).toContain(`the first step is ${rampFirstStep(250, 15)} W`);
+    expect(rampWords(undefined, 20).steps).toContain('standard step of 20 W');
+    expect(Object.values(rampWords(undefined, 10)).join(' ')).not.toMatch(/smallest/);
   });
 });

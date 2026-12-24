@@ -482,7 +482,18 @@ export function setSimLimit(l: { ftp: number; joules: number; fast: number } | u
 }
 let simTimer: ReturnType<typeof setInterval> | undefined;
 
-export function setRiderNumbers(p: RiderNumbers): void {
+/**
+ * Whether a sensor's readings are a made-up rider's, so that the ride is practice (engine/practice). The one exception is the
+ * journeys' own build of the site (VITE_MAP_ORIGIN, see map/look): there a journey may have the simulated trainer stand for a
+ * real one, since what a real rider's ride goes through can be ridden no other way. In a build for riders that is left out.
+ */
+export const madeUp = (s: Pick<SensorState, 'simulated'>): boolean => !!s.simulated && !(import.meta.env.VITE_MAP_ORIGIN && standsForReal());
+function standsForReal(): boolean { try { return localStorage.getItem('antogo-journeys-real-rider') === '1'; } catch { return false; } }
+
+/** The made-up rider of practice, for any number the real one does not know. Theirs alone: no screen reads these. */
+const MADE_UP: RiderNumbers = { ftp: 220, lthr: 160, restingHr: 55, maxHr: 180 };
+export function setRiderNumbers(given: RiderNumbers): void {
+  const p = { ftp: given.ftp || MADE_UP.ftp, lthr: given.lthr || MADE_UP.lthr, restingHr: given.restingHr || MADE_UP.restingHr, maxHr: given.maxHr || Math.max(MADE_UP.maxHr, (given.lthr || 0) + 15) };
   if (rider) rider.setNumbers(p); else rider = new SimRider(p);
 }
 
@@ -492,7 +503,7 @@ export function addSimulated(kind: SensorKind): void {
   const id = `sim-${kind}`;
   for (const s of sensors.filter((x) => x.kind === kind)) drop(s.id);
   sensors = [...sensors, { id, kind, name: SIM_NAME[kind], status: 'connected', simulated: true, connectedAt: Date.now(), controllable: kind === 'trainer' ? true : undefined, powerRange: kind === 'trainer' ? { min: 0, max: 2000, step: 1 } : undefined }];
-  rider ??= new SimRider({ ftp: 220, lthr: 160, restingHr: 55, maxHr: 180 });
+  rider ??= new SimRider(MADE_UP);
   simTimer ??= setInterval(simTick, 1000);
   emitNow();
 }

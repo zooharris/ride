@@ -113,12 +113,6 @@ export interface TestResult {
 /** Part B: a stream missing for this many seconds of the ramp or more is reported. */
 export const GAP_REPORT_SECONDS = 15;
 /**
- * Part B: a heart-rate value that has not changed for a full minute is a dropped sensor holding its last number, and
- * counts as missing. A real heart can hold one number for half a minute early in a ramp (seen on a real test), not a minute.
- */
-export const FROZEN_SECONDS = 60;
-
-/**
  * Part B (review fix, 7 Nov 2026): what is saved when the rider presses a button while Estimate anyway is showing.
  * The estimate travels with the result only when the button used it: Use these zones, Set my second breathing
  * threshold, or Update threshold heart rate taken from the estimate's second threshold. Any other button (Keep,
@@ -246,20 +240,16 @@ export function rampResult(rec: Pick<Recording, 'samples' | 'rampStep' | 'rampEn
   };
 }
 
-/** Part B: seconds of the ramp with no heart rate and with no power (a reading of 0 watts is a reading), when worth saying. */
+/**
+ * Part B: seconds of the ramp with no heart rate and with no power (a reading of 0 watts is a reading), when worth saying.
+ * Missing means that no reading arrived (24 Dec 2026). A heart rate that holds one number is a reading: a rider at their
+ * limit can sit at the same beat for a minute and more, and a sensor that has really dropped sends nothing, which the
+ * player takes as no reading after three seconds (player/sources).
+ */
 export function rampGaps(ss: Sample[], span: { from: number; to: number }): TestResult['gaps'] | undefined {
   const on = ss.filter((x) => x.t >= span.from && x.t < span.to);
   const hrHad = on.some((x) => x.hr != null && x.hr > 0), wHad = on.some((x) => x.w != null);
-  // A heart rate held at exactly the same number for FROZEN_SECONDS is a sensor that dropped, not a heart; those seconds are missing too.
-  let hr = 0;
-  if (hrHad) {
-    let run = 0, last: number | undefined;
-    for (const x of on) {
-      if (!(x.hr != null && x.hr > 0)) { hr++; run = 0; last = undefined; continue; }
-      if (x.hr === last) { run++; if (run === FROZEN_SECONDS) hr += FROZEN_SECONDS; else if (run > FROZEN_SECONDS) hr++; }
-      else { run = 1; last = x.hr; }
-    }
-  }
+  const hr = hrHad ? on.filter((x) => !(x.hr != null && x.hr > 0)).length : 0;
   const power = wHad ? on.filter((x) => x.w == null).length : 0;
   const out: NonNullable<TestResult['gaps']> = {};
   if (hr >= GAP_REPORT_SECONDS) out.hr = hr;
@@ -284,6 +274,15 @@ function judgeOf(ss: Sample[], span: { from: number; to: number }, o: RampContex
   const time = ss.map((x) => x.t);
   const clean = cleanBreathing(time, ss.map((x) => x.ve ?? NaN), ss.map((x) => x.br ?? NaN), ss.map((x) => x.tv ?? NaN));
   return judgeRamp({ time, watts: ss.map((x) => x.w), hr: ss.map((x) => x.hr), ve: clean.ve, ...span, ...o });
+}
+
+/**
+ * The recordings with a test's result that no activity in the record stands for (24 Dec 2026): a test not saved yet, or one
+ * sent to a data service whose copy has not come back. A test saved in Antogo's own record is listed by its activity, and
+ * was listed a second time by its recording; one whose activity the rider deleted is not listed at all.
+ */
+export function testsWithoutRide<T extends Pick<Recording, 'activityId' | 'localId'>>(recs: T[], rideIds: ReadonlySet<string>): T[] {
+  return recs.filter((r) => !(r.activityId && rideIds.has(r.activityId)) && !(r.localId && rideIds.has(r.localId)) && !(r.localId && !r.activityId));
 }
 
 /** What the rider did with a result, carried onto the same test read again. */

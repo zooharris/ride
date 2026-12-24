@@ -31,7 +31,8 @@ export const HARD_MINUTES = 8;
 const SLACK = 0.03, SHORT = 0.05, FADE = 0.92;
 
 export function judgeSession(workout: Workout, profile: Profile, basis: Basis, time: number[], watts?: number[], hr?: number[], laps?: RideLap[]): SessionVerdict | undefined {
-  if (workout.kind !== 'ride' || !time.length) return undefined;
+  // Targets are percentages of the number the ride was by: without it there is nothing to judge against.
+  if (workout.kind !== 'ride' || !time.length || !((basis === 'power' ? profile.ftp : profile.lthr) > 0)) return undefined;
   const steps = flattenSteps(workout.blocks);
   const hard = steps.map((s, i) => ({ s, i })).filter(({ s }) => s.intensity >= HARD_SHARE);
   const plannedWork = hard.reduce((t, x) => t + x.s.seconds, 0);

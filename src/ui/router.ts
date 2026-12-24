@@ -17,6 +17,15 @@ const scrolls = new Map<number, number>();
 
 const idxOf = (s: unknown): number | undefined => (s && typeof (s as { idx?: unknown }).idx === 'number' ? (s as { idx: number }).idx : undefined);
 
+/** Added to a home screen or installed from the browser: opened by its icon, never by an address. */
+export const onHomeScreen = (): boolean => !!(navigator as { standalone?: boolean }).standalone || !!window.matchMedia?.('(display-mode: standalone)').matches;
+
+/** The page a launch opens: an address's own in a browser, Today in an installed app and for no address at all. */
+export const launchHash = (hash: string, installed: boolean): string => (hash && !installed ? hash : hash ? '#/today' : hash);
+
+/** Where first-run setup ends: the page whose address Antogo was opened with, else Today. */
+export const afterSetup = (hash: string): string => { const at = hash.replace(/^#?\/?/, ''); return at ? `/${at}` : '/today'; };
+
 /** Called once at launch, after main.tsx has settled the first address: this entry is the visit's first. */
 export function startHistory(): void {
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';

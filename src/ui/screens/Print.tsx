@@ -1,3 +1,5 @@
+import { shownLoad } from '../../player/shown';
+import { plannedMinutes } from '../week';
 import { metricNames } from '../../engine/metrics';
 import { BackLink } from '../BackLink';
 import { useEffect, useState } from 'preact/hooks';
@@ -5,7 +7,6 @@ import type { AppData } from '../store';
 import { findWorkout } from '../store';
 import { getPlans, type ActivePlan } from '../planService';
 import { addDays, today } from '../../engine/load';
-import { workoutStats } from '../../engine/workout';
 import { DAY_SHORT, dayOrder, weekStart } from '../derived';
 import { APP_NAME } from '../../appName';
 import type { PlannedWorkout, SessionKind, Workout } from '../../engine/types';
@@ -39,7 +40,7 @@ export function PrintView({ data, planId, params }: { data: AppData; planId?: st
   for (let ws = first, i = 1; ws <= last; ws = addDays(ws, 7), i++) {
     const days = [0, 1, 2, 3, 4, 5, 6].map((k) => sessions.filter((p) => p.date === addDays(ws, k)).sort((a, b) => kindOrder(workoutOf(a)?.kind) - kindOrder(workoutOf(b)?.kind)));
     let secs = 0, tss = 0;
-    for (const p of days.flat()) { const w = workoutOf(p); if (!w) continue; const m = minutesOf(w); secs += m * 60; tss += tssOf(w); }
+    for (const p of days.flat()) { const w = workoutOf(p); if (!w) continue; const m = plannedMinutes(w, profile); secs += m * 60; tss += shownLoad(w, profile); }
     const phase = days.flat().map((p) => p.note).find((n) => n && /^(Base|Build|Peak|Taper|Recovery)/.test(n));
     weeks.push({ index: i, start: ws, days, hours: Math.round(secs / 360) / 10, tss: Math.round(tss), phase: phase ? phase.split(' ')[0] : undefined });
   }
@@ -97,7 +98,7 @@ export function PrintView({ data, planId, params }: { data: AppData; planId?: st
                       {w.days.map((ds, k) => (
                         <td key={k}>
                           {ds.length === 0 && <div class="rest">rest</div>}
-                          {ds.map((p) => { const w2 = workoutOf(p); if (!w2) return null; return <div class={`s k-${w2.kind}${p.status === 'completed' ? ' done' : p.status === 'missed' ? ' missed' : ''}`} key={p.id}><span class="nm">{p.status === 'completed' ? '✓ ' : p.status === 'missed' ? '✗ ' : ''}{shortName(w2)}</span> <span class="du">{hm(minutesOf(w2))}</span></div>; })}
+                          {ds.map((p) => { const w2 = workoutOf(p); if (!w2) return null; return <div class={`s k-${w2.kind}${p.status === 'completed' ? ' done' : p.status === 'missed' ? ' missed' : ''}`} key={p.id}><span class="nm">{p.status === 'completed' ? '✓ ' : p.status === 'missed' ? '✗ ' : ''}{shortName(w2)}</span> <span class="du">{hm(plannedMinutes(w2, profile))}</span></div>; })}
                         </td>
                       ))}
                       <td class="tot"><div><b>{w.hours.toFixed(1)} h</b></div><div>{w.tss} load</div></td>
@@ -112,7 +113,7 @@ export function PrintView({ data, planId, params }: { data: AppData; planId?: st
                 <div class={`p-lw${w.phase === 'Recovery' ? ' recovery' : ''}`} key={w.start}>
                   <div class="p-lh"><b>Week {w.index}</b> · {fmt(w.start)}{w.phase ? ` · ${PHASE[w.phase.toLowerCase()] ?? w.phase}` : ''} · {w.hours.toFixed(1)} h · {w.tss} load</div>
                   {w.days.map((ds, k) => ds.length ? (
-                    <div class="p-li" key={k}><span class="ld">{fmt(addDays(w.start, k), { weekday: 'short', day: 'numeric' })}</span><span>{ds.map((p, j) => { const w2 = workoutOf(p); if (!w2) return null; return <span key={p.id}>{j ? ' · ' : ''}<span class={`lk k-${w2.kind}`}>{p.status === 'completed' ? '✓ ' : p.status === 'missed' ? '✗ ' : ''}{shortName(w2)} <span class="du">({hm(minutesOf(w2))})</span></span></span>; })}</span></div>
+                    <div class="p-li" key={k}><span class="ld">{fmt(addDays(w.start, k), { weekday: 'short', day: 'numeric' })}</span><span>{ds.map((p, j) => { const w2 = workoutOf(p); if (!w2) return null; return <span key={p.id}>{j ? ' · ' : ''}<span class={`lk k-${w2.kind}`}>{p.status === 'completed' ? '✓ ' : p.status === 'missed' ? '✗ ' : ''}{shortName(w2)} <span class="du">({hm(plannedMinutes(w2, profile))})</span></span></span>; })}</span></div>
                   ) : null)}
                 </div>
               ))}
@@ -126,8 +127,6 @@ export function PrintView({ data, planId, params }: { data: AppData; planId?: st
 }
 
 function kindOrder(k?: SessionKind): number { return { ride: 0, walk: 1, run: 1, strength: 2, mobility: 3, other: 4 }[k ?? 'other'] ?? 5; }
-function minutesOf(w: Workout): number { return w.kind === 'ride' ? Math.round(workoutStats(w.blocks).seconds / 60) : (w.walk?.minutes ?? w.minutes ?? 0); }
-function tssOf(w: Workout): number { return w.kind === 'ride' ? workoutStats(w.blocks).tss : (w.estimatedTss ?? 0); }
 function hm(m: number): string { return m >= 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}` : `${m} min`; }
 function shortName(w: Workout): string {
   return w.name

@@ -69,7 +69,7 @@ describe('which rides, and the player’s choice', () => {
     expect(settingsSrc).toMatch(/breathZones\(p\) && <div class="field"><label>In the ride player, start on/);
   });
   it('the ride page’s steps show breathing only for a rider with zones', () => {
-    expect(stepsSrc).toMatch(/const showBreath = breath && !!breathZones\(profile\)/);
+    expect(stepsSrc).toMatch(/const showBreath = breath && !plain && !!breathZones\(profile\)/);
   });
   it('the riding screen has the breathing hero, the way on when breathing stops, and the trainer adjusting to breathing', () => {
     expect(rideSrc).toMatch(/function BreathHero/);

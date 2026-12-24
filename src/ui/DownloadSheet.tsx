@@ -58,7 +58,7 @@ export function DownloadWorkout({ w, entry, profile, plans, onClose }: { w: Work
   const [basis, setBasis] = useState<SendBasis>(start.basis);
   const [where, setWhere] = useState<Where | undefined>(start.where);
   // Watts need an FTP: with none known yet, the watts file is offered with the reason it can't be made (13 Nov 2026).
-  const noFtp = (o: { format: WorkoutFormat; ok: boolean; why?: string }) => (o.format === 'erg' && o.ok && !knownFtp(profile) ? { ...o, ok: false, why: 'This file holds watts, and your FTP is not known yet. The other types hold shares of FTP.' } : o);
+  const noFtp = (o: { format: WorkoutFormat; ok: boolean; why?: string }) => (o.format === 'erg' && o.ok && !knownFtp(profile) ? { ...o, ok: false, why: 'This file holds watts, and your FTP is not known yet. The other types hold percentages of FTP.' } : o);
   const offers = workoutOffers(w, basis).map(noFtp);
   const firstOk = (b: SendBasis) => workoutOffers(w, b).map(noFtp).find((o) => o.ok)?.format;
   const [format, setFormat] = useState<WorkoutFormat | undefined>(firstOk(start.basis));

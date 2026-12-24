@@ -1,6 +1,8 @@
+import { figuresLine, shown } from '../../player/shown';
+import { useRampStep } from '../useRampStep';
+import { rampAbout, rampWords } from '../../player/timeline';
 import { oneLoadName } from '../activityNumbers';
 import { midSentence } from '../../engine/metrics';
-import { fullFigures } from '../../engine/metrics';
 import { RideTrains } from '../RideTrains';
 import { SendToComputer } from '../SendToComputer';
 import { canSendByBreath, shapedForSend } from '../../library/breathSend';
@@ -11,7 +13,7 @@ import type { ComponentChildren } from 'preact';
 import type { AppData } from '../store';
 import { alreadyText, doneHistory, findWorkout, notify, scheduleWorkout } from '../store';
 import { WorkoutProfile } from '../Profile';
-import { clock, renderIntervalsText, workoutStats } from '../../engine/workout';
+import { clock, renderIntervalsText } from '../../engine/workout';
 import { addDays, today } from '../../engine/load';
 import { go, goBack, replaceRoute } from '../router';
 import { BackLink } from '../BackLink';
@@ -30,7 +32,7 @@ import { ChangeSheet } from '../ChangeSheet';
 import { toast } from '../Toast';
 import { Empty } from '../PageHead';
 import { Star } from '../Star';
-import { outdoorVersion, PURPOSE_LABEL, tagsOf } from '../../library/tags';
+import { outdoorVersion, PURPOSE_LABEL, purposeColor, tagsOf } from '../../library/tags';
 import { basisFor, hasTwoVersions, onGarmin, sendDefault, sendWords, versionFor, type PlanDays } from '../../library/sendWhere';
 import { SendButton, useBreathTable } from '../SendButton';
 import { LIBRARY } from '../../library/workouts';
@@ -70,6 +72,7 @@ export function WorkoutScreen({ data, id, params }: { data: AppData; id: string;
   // The plans' outdoor weekdays, for where a ride with an outdoor version will be ridden (10 Nov 2026).
   const [plans, setPlans] = useState<PlanDays[]>([]);
   const isStc = w?.test === 'stc';
+  const [rampStep] = useRampStep(w?.test === 'ramp');
   const sim = useSimulated(), gate = useStcGate(isStc), practice = usePracticeSetup(isStc && sim, profile);
   const stcSetup = gate?.ok ? gate.setup : practice;
   const breathTable = useBreathTable();
@@ -89,7 +92,9 @@ export function WorkoutScreen({ data, id, params }: { data: AppData; id: string;
   const canDownload = workoutExportable(w).ok;
   const downloadSheet = downloading && <DownloadWorkout w={w} entry={plannedEntry} profile={profile} plans={plans} onClose={() => setDownloading(false)} />;
   if (w.kind !== 'ride') return <><SessionScreen w={w} backHref={backHref} planned={plannedEntry} recording={recording} history={doneHistory(data.planned, data.edits)} units={units} milesOn={milesOn} basis={data.profile?.basis ?? 'power'} maxHr={data.profile?.maxHr ?? 0} lthr={data.profile?.lthr ?? 0} hr={data.profile ?? undefined} thresholdPace={data.profile?.thresholdPaceSec} changeButtons={changeButtons} changeSheet={changeSheet} onRemove={plannedEntry ? async () => { if (await removePlanned(plannedEntry.id, data.mine)) goBack(backHref); } : undefined} onDownload={canDownload ? () => setDownloading(true) : undefined} />{downloadSheet}</>;
-  const s = workoutStats(w.blocks);
+  // The Ramp Test as the player lays it out for this rider: one length, load and intensity in both (24 Dec 2026).
+  const s = shown(w, profile, rampStep), drawn = s.w, isRamp = w.test === 'ramp', words = rampWords(knownFtp(profile), rampStep);
+  const neither = !knownFtp(profile) && !knownLthr(profile);
 
   async function schedule(date: string) {
     // Through the one adding function, so the duplicate check (and the library-copy step) apply here too.
@@ -103,16 +108,17 @@ export function WorkoutScreen({ data, id, params }: { data: AppData; id: string;
     <div>
       <BackLink fallback={backHref} style="margin-left:-10px;margin-bottom:8px" />
       <div class="row between" style="margin-bottom:6px">
-        <span class="row" style="gap:6px"><span class="tag" style={`--c:var(--z${s.dominantZone})`}>{PURPOSE_LABEL[tagsOf(w).purpose]}</span>{w.trainerOnly && <TrainerOnlyTag />}</span>
+        <span class="row" style="gap:6px"><span class="tag" style={`--c:${purposeColor(tagsOf(w).purpose)}`}>{PURPOSE_LABEL[tagsOf(w).purpose]}</span>{w.trainerOnly && <TrainerOnlyTag />}</span>
         <span class="faint small">{w.bases.length > 1 ? (breathZones(profile) ? 'Works by power, heart rate or breathing' : 'Works by power or by heart rate') : w.bases[0] === 'power' ? 'power only' : 'heart rate only'}</span>
       </div>
       <div class="row" style="gap:8px;align-items:center"><h1>{w.name}</h1><Star w={w} /></div>
       {w.subtitle && <p style="margin:2px 0 0;font-size:16px;color:var(--ink-2)">{w.subtitle}</p>}
-      {isStc ? <><p class="muted small" style="margin:4px 0 14px">Two efforts at a set wattage, each {UNTIL}</p><StcAbout /></> : <><p class="muted small" style="margin:4px 0 14px">{clock(s.seconds)} · {fullFigures(s)}</p>
+      {isStc ? <><p class="muted small" style="margin:4px 0 14px">Two efforts at a set wattage, each {UNTIL}</p><StcAbout /></> : <><p class="muted small" style="margin:4px 0 14px">{isRamp && 'About '}{clock(s.seconds)}{s.load == null ? '' : ` · ${figuresLine(s)}`}</p>
+      {isRamp && <p class="faint small" style="margin:-10px 0 14px">{rampAbout(knownFtp(profile))}</p>}
       <StcDemand w={w} profile={profile} />
-      <WorkoutProfile blocks={w.blocks} height={110} hero targets={{ profile, basis, breath: w.bases.includes('hr'), touch: true }} /></>}
+      <WorkoutProfile blocks={drawn.blocks} height={110} hero targets={{ profile, basis, breath: w.bases.includes('hr'), touch: true }} /></>}
       <p style="margin:16px 0 6px;font-size:15px;line-height:1.6">{w.purpose}</p>
-      {w.physiology && <p class="faint small">{w.physiology}</p>}
+      {w.physiology && <p class="faint small"><b>{w.family === 'test' ? 'What it measures:' : 'What it develops:'}</b> {w.physiology}</p>}
       <OutdoorNote w={w} />
       <RideTrains w={w} />
 
@@ -139,10 +145,10 @@ export function WorkoutScreen({ data, id, params }: { data: AppData; id: string;
       <section class="section">
         <h2>Steps</h2>
         {isStc ? <StcSteps setup={stcSetup} profile={profile} /> : <>
-        {w.test === 'ramp' ? <p class="faint small" style="margin:4px 0 8px">The standard ramp, each step as a share of FTP{knownFtp(profile) ? ` (yours is ${profile.ftp} W)` : ''}. In the ride player you choose the step size, the trainer holds each step, and the steps keep climbing until you stop.{knownFtp(profile) ? '' : ' Your FTP is not known yet, so start on the smallest step: the ramp finds where you are.'}</p>
+        {w.test === 'ramp' ? <p class="faint small" style="margin:4px 0 8px">{words.climb} The trainer holds each step. You choose the step size in the ride player. {words.steps}</p>
         : (knownFtp(profile) || knownLthr(profile)) ? <p class="faint small" style="margin:4px 0 8px">Each step's targets {[knownFtp(profile) && `in watts (FTP ${profile.ftp})`, knownLthr(profile) && `in beats per minute (threshold ${profile.lthr}, through your zone tables)`].filter(Boolean).join(' and ')}{breathZones(profile) && w.bases.includes('hr') ? <>, and as breathing: a share of your second breathing threshold ({Math.round(profile.vt2Ve!)} L/min) and liters a minute, for riding by breathing in the ride player</> : null}. Your device holds you to whichever you send.</p>
-        : <p class="faint small" style="margin:4px 0 8px">Each step's zone and its share of threshold. Your FTP and threshold heart rate are not known yet, so there are no watts or beats per minute: ride each zone by feel (zone 1 very easy, zone 2 can talk in full sentences, zone 3 short sentences, zone 4 a few words, zone 5 and up flat out for minutes or less).</p>}
-        <StepsTable blocks={w.blocks} basis={basis} profile={profile} breath={w.bases.includes('hr')} />
+        : <p class="faint small" style="margin:4px 0 8px">Each step's zone and its percentage of threshold. Your FTP and threshold heart rate are not known yet, so there are no watts or beats per minute: ride each zone by feel (zone 1 very easy, zone 2 can talk in full sentences, zone 3 short sentences, zone 4 a few words, zone 5 and up flat out for minutes or less). A test finds each number, and the targets then appear here.</p>}
+        <StepsTable explained={isRamp || neither} blocks={drawn.blocks} basis={basis} profile={profile} breath={w.bases.includes('hr')} />
         </>}
       </section>
 
@@ -155,13 +161,13 @@ export function WorkoutScreen({ data, id, params }: { data: AppData; id: string;
       {plannedEntry && plannedEntry.status !== 'completed' && (
         <section class="section">
           <h2>Rode it without a device?</h2>
-          <p class="faint small" style="margin:4px 0 8px">Normally the ride arrives from Intervals.icu on the next Sync. Use this only when nothing recorded it.</p>
+          <p class="faint small" style="margin:4px 0 8px">A ride in the ride player, or a recording brought in from your device, completes this session by itself. Use this only when nothing recorded it.</p>
           <SessionLog planned={plannedEntry} workout={w} defaultMinutes={Math.round(s.seconds / 60)} units={units} miles={milesOn} history={doneHistory(data.planned, data.edits)} />
         </section>
       )}
 
       {!w.trainerOnly && <section class="section">
-        <button class="btn quiet sm" style="margin-left:-10px" onClick={() => setShowText(!showText)}>{showText ? 'Hide' : 'Show'} what is sent to Intervals.icu</button>
+        <button class="btn quiet sm" style="margin-left:-10px" onClick={() => setShowText(!showText)}>{showText ? 'Hide' : 'Show'} what is sent to your devices</button>
         {showText && (() => { const c = plannedEntry?.status === 'sent' ? onGarmin(plannedEntry, w, plans) : sendDefault(plannedEntry ?? { date: today() }, w, profile.basis, plans, !!profile.preferBreath && canSendByBreath(w, profile, breathTable)); return <><p class="faint small" style="margin:8px 0 0">{plannedEntry?.status === 'sent' ? 'As it was sent' : 'As Send to my devices sends it'}: {sendWords(c)}.</p><pre class="panel small" style="white-space:pre-wrap;margin-top:6px;font-family:inherit">{(() => { const x = shapedForSend(w, c.basis, profile, breathTable); return renderIntervalsText(versionFor(x.workout, c.where ?? 'trainer').workout, x.targets); })()}</pre></>; })()}
       </section>}
       {changeSheet}

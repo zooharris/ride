@@ -20,14 +20,14 @@ export const RIDING_PAGES: Article[] = [
       <>
         <p class="h-lead">The ride screen has one box for your smart trainer and one for each number a ride can record. You choose the device for each box separately.</p>
         <Shot name="device-boxes" alt="The device boxes" />
-        <p>Select a box to see what can fill it. The list shows the device connected now with its live reading, the devices used here before, with the date of last use, and <b>Find nearby</b> for pairing a new one. <b>None for this ride</b> leaves the box empty. One device can fill several boxes: power pedals supply both power and cadence, and most trainers supply power and speed. The label at the top says <b>All set</b> when the ride can start.</p>
+        <p>Select a box to see what can fill it. The list shows the device connected now with its live reading, the devices used here before, with the date of last use, and a button that finds another one nearby. <b>None for this ride</b> leaves the box empty. One device can fill several boxes: power pedals supply both power and cadence, and most trainers supply power and speed. The label at the top says <b>All set</b> when the ride can start.</p>
         <Sec>What is used until you choose</Sec>
         <Table head={['Number', 'Taken from, in this order']} rows={[
-          ['Power', 'A power meter, then the trainer'],
-          ['Cadence', 'The power meter, then a cadence sensor, then the trainer'],
-          ['Speed', 'The trainer, then a speed sensor'],
-          ['Heart rate', 'A heart-rate sensor, or a watch that broadcasts heart rate'],
-          ['Breathing', 'A Tymewear VitalPro breathing sensor, if you have one'],
+          ['Power', 'A power meter is used first, and then the trainer.'],
+          ['Cadence', 'The power meter is used first, then a cadence sensor, and then the trainer.'],
+          ['Speed', 'The trainer is used first, and then a speed sensor.'],
+          ['Heart rate', 'A heart-rate sensor supplies it, or a watch that broadcasts heart rate.'],
+          ['Breathing', 'A Tymewear VitalPro breathing sensor supplies it, if you have one.'],
         ]} />
         <Sec>The next time you ride</Sec>
         <p>{APP_SHORT_NAME} remembers each trainer and sensor, and the box you chose it for. In the apps for Mac, iPhone and iPad, they reconnect when you open the ride screen. Some browsers, including Chrome on a Mac, ask you to confirm each device again: select the box and pick the device from the list.</p>
@@ -41,9 +41,9 @@ export const RIDING_PAGES: Article[] = [
       <>
         <p class="h-lead">With a smart trainer connected, you decide how much of the work of reaching a target the trainer does for you. The choice is under <b>How the ride runs</b>, and you can change it during the ride.</p>
         <Table head={['Mode', 'What the trainer does', 'When it suits']} rows={[
-          ['ERG', 'Adjusts its resistance so that you produce the step’s watts, whichever gear you are in and however fast you pedal.', 'Structured workouts, where holding the target matters most.'],
-          ['Resistance', 'Behaves like a road of fixed steepness, from level 0 to level 10. You reach the target with your gears and cadence.', 'Practicing pacing, or short efforts where you want to set the power yourself.'],
-          ['Free ride', 'Behaves like a flat road.', 'Riding as you like, with the targets shown for guidance.'],
+          ['ERG', 'The trainer adjusts its resistance so that you produce the step’s watts, whichever gear you are in and however fast you pedal.', 'Choose ERG for workouts in which holding the target matters most.'],
+          ['Resistance', 'The trainer behaves like a road of fixed steepness, from level 0 to level 10. You reach the target with your gears and cadence.', 'Choose Resistance to practice pacing, or for short efforts in which you want to set the power yourself.'],
+          ['Free ride', 'The trainer behaves like a flat road.', 'Choose Free ride to ride as you like, with the targets shown for guidance.'],
         ]} />
         <p>Without a trainer that {APP_SHORT_NAME} can control, such as rollers, a basic trainer or a power meter alone, you ride to the targets with your gears.</p>
         <Sec>Making the whole workout easier or harder</Sec>
@@ -54,7 +54,7 @@ export const RIDING_PAGES: Article[] = [
     ),
   }),
   page(READY, {
-    id: 'riding-free', title: 'Ride without a workout', summary: 'A free ride: no steps and no targets.', related: ['activities'],
+    id: 'riding-free', title: 'Ride without a workout', summary: 'A free ride records what you do, with no steps and no targets.', related: ['activities'],
     body: () => (
       <>
         <p class="h-lead">A free ride records what you do without giving you a workout to follow.</p>
@@ -64,11 +64,11 @@ export const RIDING_PAGES: Article[] = [
           <Step title="Choose how the trainer behaves">You can change this at any time during the ride, with the buttons or the + and − keys.</Step>
         </Steps>
         <Table head={['Choice', 'What the trainer does']} rows={[
-          ['Resistance', 'Holds a level from 0 to 10, like a road of fixed steepness'],
-          ['Hold watts', 'Holds the watts you choose, whatever gear you are in'],
-          ['Free ride', 'Behaves like a flat road'],
+          ['Resistance', 'The trainer holds a level from 0 to 10, like a road of fixed steepness.'],
+          ['Hold watts', 'The trainer holds the watts you choose, whatever gear you are in.'],
+          ['Free ride', 'The trainer behaves like a flat road.'],
         ]} />
-        <p>The ride is saved like any other. It appears on that day’s calendar as a ride of its own, and it counts toward your training load.</p>
+        <p>The ride is saved like any other. It appears on that day’s calendar as a ride of its own, and its load counts toward your fitness and fatigue.</p>
       </>
     ),
   }),
@@ -84,31 +84,52 @@ export const RIDING_PAGES: Article[] = [
         ]} />
         <Sec>Riding something similar by heart rate</Sec>
         <p>When a workout can only be ridden by power and you have no power to record, the panel offers <b>Ride one of these by heart rate instead</b>. These are Library rides close to yours in length and effort, each shown with its diagram. When the panel holds more than fits, it shows <b>More below</b>.</p>
-        <Note kind="tip" title="Trying it without a trainer">Turn on <b>Practice with a simulated trainer</b> in Settings, Ride player. Each device box then also offers a simulated device, and a simulated rider pedals for you.</Note>
+        <Note kind="tip" title="Trying it without a trainer"><a href="#/help/riding-practice">Practice without a trainer</a> explains how to try the ride player with a simulated trainer.</Note>
+      </>
+    ),
+  }),
+  page(READY, {
+    id: 'riding-practice', title: 'Practice without a trainer', summary: 'A simulated trainer lets you try the ride player, and nothing it does counts as training.', related: ['riding-screen', 'trainer'],
+    body: () => (
+      <>
+        <p class="h-lead">You can see how the ride player works before you have a trainer, or away from your bike. A simulated trainer and a simulated rider take the place of the real ones.</p>
+        <Steps>
+          <Step title="Turn it on">Open Settings, Ride player, and turn on <b>Practice with a simulated trainer</b>.</Step>
+          <Step title="Open a ride">Each device box then also offers a simulated device. Choose it as you would choose a real one.</Step>
+          <Step title="Press Start ride">The simulated rider pedals for you, and the screen behaves as it does on a real ride.</Step>
+        </Steps>
+        <Sec>What happens to a practice ride</Sec>
+        <p>If you save the ride, it is labeled <b>Practice ride</b>. You did not ride those watts, so they say nothing about you.</p>
+        <Table head={['Part of Antogo', 'How a practice ride is treated']} rows={[
+          ['Your load, fitness and fatigue', 'A practice ride adds nothing to them. You see a load while you practice, but it counts 0 once the ride is saved.'],
+          ['Your records and power curve', 'A practice ride is left out of both.'],
+          ['Your FTP and other thresholds', 'A practice test never changes them by itself. If you choose to use its result, Antogo first asks whether you are sure, and Settings then says that the number is from a practice ride.'],
+        ]} />
+        <p>Turn the setting off again when you have finished, so that the device boxes offer only your own devices.</p>
       </>
     ),
   }),
   page(RIDE, {
-    id: 'riding-screen', title: 'Reading the ride screen', summary: 'The big number, the target band, the dial and the chart.', related: ['riding-modes', 'riding-pause'],
+    id: 'riding-screen', title: 'Reading the ride screen', summary: 'What the big number, the target band, the dial and the chart tell you.', related: ['riding-modes', 'riding-pause'],
     body: () => (
       <>
         <p class="h-lead">The ride screen shows three things at a glance: what you are doing now, what the workout asks for, and what comes next.</p>
         <Shot name="riding" alt="The riding screen" />
         <Facts items={[
-          { title: 'The big number', text: 'Your power, averaged over three seconds so that it can be read. Settings, Ride player offers 1, 3, 5 or 10 seconds.' },
-          { title: 'The target band', text: 'The range the step asks for. It is green while you are inside it.' },
-          { title: 'The dial', text: 'The time left in the step, with the next step named beside it.' },
-          { title: 'The chart', text: 'The whole workout, with your power drawn over the targets and your heart rate beneath.' },
+          { title: 'The big number', text: 'The number is your power, averaged over three seconds so that it can be read. Settings, Ride player offers 1, 3, 5 or 10 seconds.' },
+          { title: 'The target band', text: 'The band is the range the step asks for. It is green while you are inside it.' },
+          { title: 'The dial', text: 'The dial counts down the time left in the step, with the next step named beside it.' },
+          { title: 'The chart', text: 'The chart shows the whole workout, with your power drawn over the targets and your heart rate beneath.' },
         ]} />
         <p>The ride begins after a three-second countdown. Three beeps sound before each change of step. One line under the dial says what this part of the workout is about. Many Library rides carry their own guidance for particular moments, which arrives in teal and then turns white. Where a step has none, the line gives a plain reminder, such as the cadence to hold. <b>Skip this step</b> moves on to the next one. The screen stays awake while you ride.</p>
         <p>With a breathing sensor connected, a Breathing tile takes the place of cadence, and cadence moves to the row of numbers beneath.</p>
         <Sec>Keys on a computer</Sec>
         <Table head={['Key', 'What it does']} rows={[
-          ['Space', 'Pauses, and resumes'],
-          ['+ and −', 'Change the workout intensity, the resistance level or the watts, depending on the mode'],
-          ['L', 'Marks a lap'],
-          ['F', 'Fills the screen'],
-          ['E', 'Ends the ride, after asking'],
+          ['Space', 'The ride pauses, or resumes.'],
+          ['+ and −', 'The workout intensity, the resistance level or the watts change, depending on the mode.'],
+          ['L', 'A lap is marked.'],
+          ['F', 'The player fills the screen.'],
+          ['E', 'The ride ends, once you confirm.'],
         ]} />
       </>
     ),
@@ -119,9 +140,9 @@ export const RIDING_PAGES: Article[] = [
       <>
         <p class="h-lead"><b>Pause</b> stops the clock and releases the trainer. The ride can also pause by itself when you stop pedaling.</p>
         <Table head={['What happens', 'When']} rows={[
-          ['The ride pauses by itself', 'After ten seconds without pedaling. A roller or flywheel that is still turning does not count as pedaling.'],
-          ['The ride carries on', 'After three seconds of pedaling at 30 rpm or more, so that knocking a pedal does not restart it.'],
-          ['The ride never pauses by itself', 'When only a heart-rate sensor is connected. Nothing then shows whether you are pedaling, so use the Pause button.'],
+          ['The ride pauses by itself', 'You have not pedaled for ten seconds. A roller or flywheel that is still turning does not count as pedaling.'],
+          ['The ride carries on', 'You have pedaled for three seconds at 30 rpm or more. Knocking a pedal does not restart the ride.'],
+          ['The ride never pauses by itself', 'Only a heart-rate sensor is connected. Nothing then shows whether you are pedaling, so use the Pause button.'],
         ]} />
         <p>{APP_SHORT_NAME} knows that you have stopped from your trainer, your power meter, or a speed or cadence sensor. You can turn automatic pause off in Settings, Ride player.</p>
       </>
@@ -137,7 +158,7 @@ export const RIDING_PAGES: Article[] = [
         <HeartRateFollows />
         <Sec>What the screen tells you</Sec>
         <Table head={['You see', 'What it means']} rows={[
-          ['In zone, Below the zone, Above the zone', 'Where your heart rate is now. The words under the bar give the number of beats.'],
+          ['In zone, Below the zone, Above the zone', 'The words say where your heart rate is now. Under the bar is the number of beats.'],
           ['Rising or falling', 'Your heart rate is already moving toward the zone. Hold your effort.'],
           ['Increase intensity, Reduce intensity', 'Your heart rate has stopped moving toward the zone and has been outside it for 20 seconds. Change your effort. A soft beep sounds, at most once a minute.'],
         ]} />
@@ -152,17 +173,17 @@ export const RIDING_PAGES: Article[] = [
         <p class="h-lead">With a smart trainer that {APP_SHORT_NAME} can control, choose <b>Heart rate</b> and then <b>ERG</b>. The trainer changes its resistance a few watts at a time to bring your heart rate into each zone and hold it there. A line under the heart rate says what it is doing and why.</p>
         <p>This works on steady efforts. Steps under three minutes are too short for heart rate to respond, so the trainer holds them at the watts that usually put you in that zone. Your first ride starts gently and finds those watts. Later rides begin from them, on any of your devices.</p>
         <Sec>What the trainer does when your heart rate is not where it should be</Sec>
-        <Table head={['If your heart rate', 'The trainer']} rows={[
-          ['Stays low, even at a quarter more than the step’s first watts', 'Asks before going further. Allow harder lets it continue. Keep it here holds the watts for the rest of the step.'],
-          ['Goes well above the zone', 'Eases off at once.'],
-          ['Drifts upward during a long ride', 'Eases off gradually. Heart rate tends to rise over a long ride at the same power, so holding it in a zone means riding at fewer watts later on.'],
-          ['Is not received for a minute', 'Changes to a set resistance. You ride to the zones with your gears until the reading returns.'],
+        <Table head={['If your heart rate', 'What the trainer does']} rows={[
+          ['Stays low, even at a quarter more than the step’s first watts', 'Antogo asks before the trainer goes further. Allow harder lets it continue. Keep it here holds the watts for the rest of the step.'],
+          ['Goes well above the zone', 'The trainer eases off at once.'],
+          ['Drifts upward during a long ride', 'The trainer eases off gradually. Heart rate tends to rise over a long ride at the same power, so holding it in a zone means riding at fewer watts later on.'],
+          ['Is not received for a minute', 'The trainer changes to a set resistance. You ride to the zones with your gears until the reading returns.'],
         ]} />
       </>
     ),
   }),
   page(HR, {
-    id: 'riding-breathing', title: 'Ride by breathing', summary: 'Targets that come from your breathing thresholds.', related: ['riding-sensor'],
+    id: 'riding-breathing', title: 'Ride by breathing', summary: 'Your breathing thresholds give each step its target.', related: ['riding-sensor'],
     body: () => (
       <>
         <p class="h-lead">With a breathing sensor connected and your breathing zones set in Settings, Thresholds and zones, <b>Breathing</b> appears beside Power and Heart rate at the top of a workout.</p>
@@ -190,9 +211,9 @@ export const RIDING_PAGES: Article[] = [
       <>
         <p class="h-lead">A breathing sensor is optional, and every ride works without one. The Tymewear VitalPro is the one {APP_SHORT_NAME} supports today.</p>
         <Table head={['It measures', 'What that is']} rows={[
-          ['Ventilation', 'The liters of air you breathe each minute (L/min). It climbs with effort.'],
-          ['Breathing rate', 'Breaths each minute'],
-          ['Breath size', 'The liters of air in each breath'],
+          ['Ventilation', 'Ventilation is how many liters of air you breathe each minute (L/min). It climbs with effort.'],
+          ['Breathing rate', 'The rate is how many breaths you take each minute.'],
+          ['Breath size', 'The size is how many liters of air are in each breath.'],
         ]} />
         <p>The sensor connects to one app at a time, so close the Tymewear app on your phone first. Then select the breathing box and choose the sensor. {APP_SHORT_NAME} starts a session on the sensor when the ride starts and stops it when the ride ends. Your breathing is saved in the ride and appears on the activity’s page on every device. Tymewear’s TymeHR heart-rate pod connects as an ordinary heart-rate sensor, in the Heart rate box.</p>
         <Sec>If no breathing arrives</Sec>
@@ -211,14 +232,15 @@ export const RIDING_PAGES: Article[] = [
       <>
         <p class="h-lead">When the last step is over, the dial says so and the ride keeps recording until you press <b>End ride</b>. You then see the summary, where you save the ride.</p>
         <Shot name="ride-summary" alt="After the ride" />
-        <p>The summary shows the totals, your ride over its plan, each effort’s power, time on target and heart rate, and a sentence on how your heart rate changed across equal efforts. You can also say how hard the ride felt. <b>Save ride</b> stores it on this device, and it appears on Today and in Activities at once. If Intervals.icu is connected, the ride is sent there afterward. A ride that was not in your plan counts as extra training load, and the plan takes it into account when it next checks itself.</p>
+        <p>The summary shows the totals, your ride over its plan, each effort’s power, time on target and heart rate, and a sentence on how your heart rate changed across equal efforts. You can also say how hard the ride felt. <b>Save ride</b> stores it on this device, and it appears on Today and in Activities at once. If Intervals.icu is connected, the ride is sent there afterward. A ride that was not in your plan adds to your load for the week, and the plan takes it into account when it next checks itself.</p>
         <Sec>Whether the ride completes its session</Sec>
         <Table head={['The ride', 'What happens']} rows={[
           ['Was started from a session planned for today', 'That session is marked done.'],
           ['Was started from a session planned for another day', 'The ride is a new entry on today’s calendar. The planned session stays where it is, still to do.'],
           ['Was cut short, but lasted at least five minutes and a fifth of the workout', 'The session is marked done, and its page shows how much of the plan you rode.'],
-          ['Was shorter than that', 'It is saved as a ride of its own, and the session stays to do. The summary says so before you save.'],
-          ['Lasted under five minutes', 'It is kept but adds no training load. Tick the box at the top of Activities to see it.'],
+          ['Was shorter than that', 'The ride is saved as a ride of its own, and the session stays to do. The summary says so before you save.'],
+          ['Lasted under five minutes', 'The ride is kept but adds no load. Tick the box at the top of Activities to see it.'],
+          ['Was ridden on the simulated trainer', 'The ride is saved as a Practice ride, and does not count as training.'],
         ]} />
         <Note title="To keep the file"><b>Download the ride file</b> gives you a copy. You can import it into another service, such as Garmin Connect, when your own device was not recording.</Note>
       </>
@@ -252,9 +274,10 @@ export const RIDING_PAGES: Article[] = [
         <p class="h-lead">The ride is saved on your device every few seconds while you ride, so what you had ridden before an interruption is kept.</p>
         <Table head={['If this happens', 'What to do']} rows={[
           ['The app or browser closes during a ride', 'Open it again. Today offers Save it for the part you rode.'],
-          ['A sensor drops out', `Nothing. ${APP_SHORT_NAME} reconnects it by itself, trying every few seconds.`],
-          ['The trainer drops out', 'Nothing. When it comes back it is given the current target at once.'],
-          ['There is no internet connection when you save', 'Nothing. The ride is saved on your device. If it is due to go to Intervals.icu, it is sent the next time the app opens, or when you press Try now on Today.'],
+          ['You open Antogo in a second window during a ride', 'Today says that the ride is being recorded in another window. Go back to that window to ride on or to end it.'],
+          ['A sensor drops out', `You need to do nothing. ${APP_SHORT_NAME} reconnects the sensor by itself, trying every few seconds.`],
+          ['The trainer drops out', 'You need to do nothing. When the trainer comes back, it is given the current target at once.'],
+          ['There is no internet connection when you save', 'You need to do nothing. The ride is saved on your device. If it is due to go to Intervals.icu, it is sent the next time the app opens, or when you press Try now on Today.'],
         ]} />
       </>
     ),

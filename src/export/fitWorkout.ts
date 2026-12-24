@@ -44,6 +44,8 @@ function rideStep(w: Workout, s: WorkoutStep, targets: 'power' | 'hr', profile: 
     const lo = s.noFloor ? NO_FLOOR.power : s.intensity;
     return { ...base, target: 'power', low: Math.round(lo * 100), high: Math.round(hi * 100) };
   }
+  // No threshold heart rate, no beats a minute: the step goes with its name and time and no target, as a run's does.
+  if (!(profile.lthr > 0)) return { ...base, target: 'open' };
   const l = rideLadders(profile);
   const bpm = (f: number) => powerToHrFraction(f, l.hr, l.power) * profile.lthr;
   const lo = s.noFloor ? NO_FLOOR.hr * profile.lthr : bpm(s.intensity);

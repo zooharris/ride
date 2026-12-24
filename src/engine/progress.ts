@@ -209,6 +209,6 @@ export function ftpByDay(rides: Ride[], from: string, to: string, current: numbe
     while (k < known.length && known[k].date <= d) { ftp = known[k].ftpAtRide!; k++; }
     out.push({ date: d, ftp });
   }
-  if (out.length) out[out.length - 1].ftp = current;
+  if (out.length && current > 0) out[out.length - 1].ftp = current;
   return out;
 }

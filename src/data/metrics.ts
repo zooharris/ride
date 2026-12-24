@@ -23,9 +23,21 @@ export const effectiveReady = (): Promise<boolean> => getSetting<boolean>(READY_
 
 /** Read the setting and whether this device is ready, and put the family in force. Called before anything is drawn from the data. */
 export async function refreshMetrics(): Promise<MetricFamily> {
-  const [choice, ready] = await Promise.all([metricsChoice(), effectiveReady()]);
+  const [choice, done] = await Promise.all([metricsChoice(), effectiveReady()]);
+  const ready = done || (choice === 'effective' && await nothingToWorkOut());
   setFamily(choice === 'effective' && ready ? 'effective' : 'conventional');
   return family();
+}
+/**
+ * A device with no past ride waiting for its Effective figures has nothing to work out, so the setting leads from the
+ * first screen (24 Dec 2026). The change-over used to be the only thing that said so, and it had already run, and found no
+ * rider, before a new rider finished setup: their first session was in conventional figures until something else set it
+ * going, and a second tab, which found a rider at its start, showed the other family. Kept once there is a rider.
+ */
+async function nothingToWorkOut(): Promise<boolean> {
+  if ((await db.rides.toArray()).some(needsEffective)) return false;
+  if (await db.profile.get('me')) await setSetting(READY_KEY, true);
+  return true;
 }
 /** The rider chose. Nothing is worked out again: the figures are all here. */
 export async function chooseMetrics(f: MetricFamily): Promise<void> {

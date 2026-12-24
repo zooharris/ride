@@ -1,7 +1,7 @@
 import { metricNames } from '../../engine/metrics';
 import { rideLoad } from '../../engine/metrics';
 import { coachSharesHealth, forCoach } from '../../coach/gate';
-import { goBack } from '../router';
+import { canGoBack, goBack, replaceRoute } from '../router';
 import { appKind, inApp, thisDevice } from '../../shell';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { brShown } from '../../engine/breathThresholds';
@@ -18,11 +18,13 @@ import { WorkoutProfile, ZONE_VAR } from '../Profile';
 import { Logo } from '../Brand';
 import { Empty } from '../PageHead';
 import { getSetting, setSetting } from '../../data/db';
-import { buildTimeline, rampBlocks, rampExpectedSteps, rampFirstStep, rampRef } from '../../player/timeline';
-import { getRecording, patchRecording } from '../../player/rides';
+import { buildTimeline, laidOut, rampAbout, RAMP_STEP, rampRef, rampWords, wattsOnly } from '../../player/timeline';
+import { RAMP_STEPS, useRampStep } from '../useRampStep';
+import { getRecording, patchRecording, unfinishedRides } from '../../player/rides';
 import type { Recording } from '../../player/types';
 import type { TrainerMode } from '../../player/engine';
-import { startRide } from '../rideController';
+import { clearRide, currentRide, leaveRide, startRide } from '../rideController';
+import { inOtherWindow } from '../../player/inHand';
 import { LESSONS, withLessons } from '../../library/cueKinds';
 import { aiCues } from '../../coach/rideCues';
 import { coachConfig } from '../coachConfig';
@@ -34,7 +36,7 @@ import { TrainerSeg } from '../TrainerSeg';
 import { targetBand, breathBand } from '../../player/timeline';
 const mmss = (sec: number) => clock(Math.max(0, Math.round(sec)));
 import { APP_SHORT_NAME } from '../../appName';
-import { addSensor, addSimulated, breathDetails, connectSaved, disconnect, getSensors, getSlots, knownNow, loadSlots, restoreSaved, savedDevices, setRiderNumbers, setSlot, SIM_KEY, subscribe, wakeStrap, WAKE_WORDS, type SensorState, type WakeStep } from '../../player/hub';
+import { addSensor, addSimulated, breathDetails, connectSaved, disconnect, getSensors, getSlots, knownNow, loadSlots, madeUp, restoreSaved, savedDevices, setRiderNumbers, setSlot, SIM_KEY, subscribe, wakeStrap, WAKE_WORDS, type SensorState, type WakeStep } from '../../player/hub';
 import { breathQuiet, pickSources, type Metric, type Supplied } from '../../player/sources';
 import { breathBlocked, chooseBreathMode, chooseFreeMode, chooseMode } from '../../player/mode';
 import { breathZones } from '../../engine/zones';
@@ -87,27 +89,42 @@ export function Player({ data, parts }: { data: AppData; parts: string[] }) {
   }, [profile.ftp, profile.lthr, profile.restingHr, profile.maxHr]);
 
   const ride = useRide();
-  const [recovered, setRecovered] = useState<Recording | null | undefined>(undefined);
+  // A finished ride's summary belongs to the address it was ridden at. Any other ride opened here starts clean
+  // (24 Dec 2026: a ramp test's summary, left by its address and not by Done, stood in the way of the next test).
+  const at = parts.join('/');
+  const old = !!ride && ride.engine.phase === 'finished' && ride.at !== at;
+  useEffect(() => { if (old) clearRide(); }, [old]);
+  useEffect(() => () => { void leaveRide(); }, []);
+  // Opened straight at a ride's address after the browser closed in the middle of one: Today comes first, where the ride
+  // left behind is offered to be saved.
+  useEffect(() => {
+    if (canGoBack() || how === 'recovered') return;
+    void unfinishedRides(currentRide()?.rec.id).then((r) => { if (r.left.length && !currentRide()) replaceRoute('today'); }).catch(() => undefined);
+  }, []);
+  const [recovered, setRecovered] = useState<Recording | null | undefined | 'elsewhere'>(undefined);
   useEffect(() => {
     if (how !== 'recovered' || !id) return;
     // A ride the browser closed in the middle of: it ends where the recording stopped.
     getRecording(id).then(async (r) => {
+      if (r && (await inOtherWindow())(r)) { setRecovered('elsewhere'); return; }
       if (r && r.status === 'recording') { r = { ...r, status: 'finished' }; await patchRecording(r.id, { status: 'finished' }); }
       setRecovered(r ?? null);
     });
   }, [how, id]);
 
-  if (ride) {
-    // The STC test is ridden and drawn against the FTP its ramp test gave.
-    if (ride.engine.phase !== 'finished') return <Riding ride={ride} profile={ride.setup.stc ? ride.setup.profile : profile} />;
-    return <RideDone rec={ride.rec} workout={ride.setup.workout} planned={ride.setup.planned} timeline={ride.timeline} profile={profile} />;
+  if (ride && !old) {
+    // The STC test is ridden and drawn against the FTP its ramp test gave, and a ramp test against its own fixed watts
+    // while there is no FTP: the screen's targets and the trainer's come from the one setup.
+    if (ride.engine.phase !== 'finished') return <Riding ride={ride} profile={ride.setup.workout?.test ? ride.setup.profile : profile} rider={profile} />;
+    return <RideDone key={ride.rec.id} rec={ride.rec} workout={ride.setup.workout} planned={ride.setup.planned} timeline={ride.timeline} profile={profile} stamp={data.rides} />;
   }
   if (how === 'recovered') {
     if (recovered === undefined) return <Frame><div class="pl-empty" /></Frame>;
+    if (recovered === 'elsewhere') return <Frame><div class="pl-empty"><Empty title="This ride is open in another window" action={<button class="btn" onClick={back}>Back</button>}>Go to the window it is being ridden in to carry on, end it or save it.</Empty></div></Frame>;
     if (!recovered) return <Frame><div class="pl-empty"><Empty title="That ride isn't here" action={<button class="btn" onClick={back}>Back</button>}>It has already been saved or discarded.</Empty></div></Frame>;
     const w = recovered.workoutId ? findWorkout(data.mine, recovered.workoutId) : undefined;
     const p = recovered.plannedId ? data.planned.find((x) => x.id === recovered.plannedId) : undefined;
-    return <RideDone rec={recovered} workout={w} planned={p} timeline={w ? buildTimeline(w, profile, { rampStep: recovered.rampStep, rampEndAt: recovered.rampEndAt, stc: recovered.stc, openEnds: recovered.openEnds }) : []} profile={profile} recovered />;
+    return <RideDone key={recovered.id} rec={recovered} workout={w} planned={p} timeline={w ? buildTimeline(w, profile, { rampStep: recovered.rampStep, rampEndAt: recovered.rampEndAt, stc: recovered.stc, openEnds: recovered.openEnds }) : []} profile={profile} recovered />;
   }
   const bt = bluetoothAvailable();
   if (!bt && !sim) return <Frame><NoBluetooth /></Frame>;
@@ -211,9 +228,7 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
   const pick = (b: 'power' | 'hr' | 'breath') => { setTouched(true); setByBreath(b === 'breath'); if (b !== 'breath') setBasis(b); };
   const choice = byBreath ? chooseBreathMode(sensors, sources) : chooseMode(basis, sensors, sources, allowsHr);
   const ramp = workout.test === 'ramp';
-  const [rampStep, setRampStep] = useState(RAMP_STEP_DEFAULT);
-  useEffect(() => { if (ramp) getSetting<number>(RAMP_STEP_KEY, RAMP_STEP_DEFAULT).then((v) => setRampStep(RAMP_STEPS.includes(v) ? v : RAMP_STEP_DEFAULT)); }, [ramp]);
-  const pickRampStep = (v: number) => { setRampStep(v); void setSetting(RAMP_STEP_KEY, v); };
+  const [rampStep, pickRampStep] = useRampStep(ramp);
   // The Ramp Test is drawn as it will be ridden at the chosen step, as far as a typical rider gets; it goes on until the rider stops.
   // A number the rider doesn't know yet (13 Nov 2026): the ramp starts at its fixed first step, as with no FTP, and
   // no target is built on a stand-in.
@@ -223,9 +238,9 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
   const isStc = workout.test === 'stc';
   const gate = useStcGate(isStc), practice = usePracticeSetup(isStc && sim, profile);
   const trainer = sensors.find((x) => x.kind === 'trainer' && x.status === 'connected');
-  const asPractice = trainer ? !!trainer.simulated : sim && !gate?.ok;
+  const asPractice = trainer ? madeUp(trainer) : sim && !gate?.ok;
   const stc = !isStc ? undefined : asPractice ? practice : gate?.ok ? gate.setup : undefined;
-  const shown: Workout = ramp ? { ...workout, blocks: rampBlocks(rampFtp, rampStep, rampExpectedSteps(rampFtp, rampStep)) } : workout;
+  const shown: Workout = laidOut(workout, rampFtp, rampStep), noShares = wattsOnly(workout, rampFtp);
   const shownProfile: Profile = ramp ? { ...profile, ftp: rampRef(rampFtp), unsure: undefined } : profile;
   const s = workoutStats(shown.blocks);
   const when = planned ? (planned.date === today() ? `Today · ${fmtDate(planned.date)}` : `Planned for ${fmtDate(planned.date)}`) : 'Not on your calendar';
@@ -245,7 +260,8 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
   const isTest = !!workout.test || workout.family === 'test';
   const numberBlocked = !!unknownNumber && !isTest;
   const startable = isStc ? !!stc && choice.mode === 'erg' && !!trainer?.controllable : !numberBlocked && (byBreath ? (choice.mode === 'breath-self' || choice.mode === 'breath-trainer') : basis === 'power' ? (choice.mode === 'erg' || choice.mode === 'power-self') : (choice.mode === 'hr-self' || choice.mode === 'hr-trainer'));
-  const trainerRuns = (isStc || !unknownNumber) && (choice.mode === 'erg' || choice.mode === 'hr-trainer' || choice.mode === 'breath-trainer');
+  // By breathing, the trainer works from watts, which are shares of the FTP: without one, the rider holds each zone with the gears.
+  const trainerRuns = (isStc || !unknownNumber) && !(byBreath && !ftpKnown) && (choice.mode === 'erg' || choice.mode === 'hr-trainer' || choice.mode === 'breath-trainer');
   const [open, setOpen] = useState<Slot | null>(null);
   // When the ride can't start, the place where Start would be says why, and opens the box that fixes it.
   const other = unknownNumber === 'ftp' ? (lthrKnown && allowsHr ? 'hr' : undefined) : (ftpKnown ? 'power' : undefined);
@@ -254,7 +270,7 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
       : trainer ? { head: 'This test needs a trainer Antogo can control', text: 'The trainer has to hold one set power until you can’t. The one connected can’t be controlled from here.', action: ['Choose another trainer', () => setOpen('trainer')] }
       : { head: 'Connect your trainer to start', text: 'This test needs a trainer Antogo can control: it holds one set power until you can’t.', action: ['Choose your trainer', () => setOpen('trainer')] })
     : numberBlocked ? { head: unknownNumber === 'ftp' ? 'Your FTP is not known yet' : 'Your threshold heart rate is not known yet',
-      text: `This ride's ${unknownNumber === 'ftp' ? 'watts are' : 'heart rates are'} shares of it, so there is nothing to hold you to. The test in your plan finds it${other ? `; or ride this by ${other === 'hr' ? 'heart rate' : 'power'}` : ''}.`,
+      text: `This ride's ${unknownNumber === 'ftp' ? 'watts are' : 'heart rates are'} percentages of it, so there is nothing to hold you to. The test in your plan finds it${other ? `; or ride this by ${other === 'hr' ? 'heart rate' : 'power'}` : ''}.`,
       action: other ? [other === 'hr' ? 'Ride by heart rate' : 'Ride by power', () => pick(other)] : undefined }
     : byBreath ? { head: 'Waiting for breathing', text: choice.says, action: ['Ride by heart rate instead', () => pick('hr')] }
     : choice.needsPower ? { head: 'This workout needs a power meter', text: 'Connect a power meter, or a smart trainer that measures power, to ride it.', action: ['Choose power', () => setOpen('watts')] }
@@ -262,7 +278,7 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
     : basis === 'hr' && sources.watts ? { head: 'Connect a heart-rate monitor', text: 'This ride is by heart rate: connect a heart-rate sensor, or your watch broadcasting heart rate.', action: ['Choose heart rate', () => setOpen('bpm')] }
     : { head: 'Connect your trainer to start', text: basis === 'hr' ? 'Or a heart-rate monitor: this ride is by heart rate.' : 'Or a power meter: this ride is by power.', action: ['Choose your trainer', () => setOpen('trainer')] };
   const start = () => { started.current = true; if (prepared.used) void setSetting(LESSON_NEXT, (prepared.from + prepared.used) % LESSONS.length); startRide({
-    workout, planned, basis: byBreath ? 'power' : basis, byBreath: byBreath || undefined, profile: ramp && !ftpKnown ? { ...profile, ftp: 0, unsure: undefined } : profile, scale, level, rampStep: ramp ? rampStep : undefined, stc, cuesBy: prepared.by,
+    workout, planned, basis: byBreath ? 'power' : basis, byBreath: byBreath || undefined, profile, scale, level, rampStep: ramp ? rampStep : undefined, stc, cuesBy: prepared.by,
     mode: isStc ? 'erg' : trainerRuns ? mode : 'self',
     sound: prefs.sound, autoPause: prefs.autoPause, guard: prefs.guard, smoothing: prefs.smoothing,
   }); };
@@ -279,7 +295,7 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
     const saved = planned ? 'saved to this session when you finish' : 'saved when you finish';
     const startNote = first && !ramp && !isStc ? `Starts with ${clock(first.seconds)} of ${(first.label ?? 'the first step').toLowerCase()} · ${saved}` : `${saved[0].toUpperCase()}${saved.slice(1)}`;
     const outline = shown.blocks.map((b) => b.kind === 'step'
-      ? { name: b.label ?? `Zone ${powerZone(b.intensity, ladder)}`, time: clock(b.seconds), z: powerZone(b.intensity, ladder) }
+      ? { name: b.label ?? `Zone ${powerZone(b.intensity, ladder)}`, time: clock(b.seconds), z: b.watts != null ? 1 : powerZone(b.intensity, ladder) }
       : { name: `${b.label ?? 'Set'}${b.times > 1 ? ` × ${b.times}` : ''}`, time: `${clock(b.steps.reduce((a, st) => a + st.seconds, 0))}${b.times > 1 ? ' each' : ''}`, z: powerZone(Math.max(...b.steps.map((st) => st.intensity)), ladder) });
     const says = !startable ? (choice.needsPower ? '' : 'Choices for the trainer appear here once what the ride needs is connected.')
       : isStc ? 'The trainer holds one set power. You ride each effort until you can’t.'
@@ -310,14 +326,14 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
               {isStc ? <><StcFigures setup={stc} /><div class="pp-stc"><StcSteps setup={stc} profile={profile} compact /></div></> : <>
               <div class="pl-figures">
                 <div><div class="caption">Duration</div><div class="pl-fig num">{ramp && <small>about </small>}{clock(s.seconds)}</div></div>
-                <div><div class="caption">{metricNames().load}</div><div class="pl-fig num">{ramp && <small>about </small>}{s.tss}</div></div>
-                <div><div class="caption">{metricNames().intensity}</div><div class="pl-fig num">{s.intensityFactor.toFixed(2)}<small> of {power || byBreath ? 'FTP' : 'threshold'}</small></div></div>
+                <div><div class="caption">{metricNames().load}</div>{noShares ? <div class="pl-fig" style="font-size:15px">not known yet</div> : <div class="pl-fig num">{ramp && <small>about </small>}{s.tss}</div>}</div>
+                <div><div class="caption">{metricNames().intensity}</div>{noShares ? <div class="pl-fig" style="font-size:15px">not known yet</div> : <div class="pl-fig num">{s.intensityFactor.toFixed(2)}<small> of {power || byBreath ? 'FTP' : 'threshold'}</small></div>}</div>
                 {byBreath && profile.vt2Ve
                   ? <div><div class="caption">Second breathing threshold</div><div class="pl-fig num">{Math.round(profile.vt2Ve)}<small> L/min</small></div></div>
                   : <div><div class="caption">{power ? 'Your FTP' : 'Threshold'}</div>{(power ? ftpKnown : lthrKnown) ? <div class="pl-fig num">{power ? profile.ftp : profile.lthr}<small>{power ? ' W' : ' bpm'}</small></div> : <div class="pl-fig" style="font-size:15px">not known yet</div>}</div>}
               </div>
               <button class="pp-chart" aria-label="See the steps" onClick={() => setSheet(true)}>
-                <WorkoutChart workout={shown} profile={shownProfile} basis={basis} seconds={s.seconds} known={ramp || (basis === 'power' ? ftpKnown : lthrKnown)} />
+                <WorkoutChart workout={shown} profile={shownProfile} basis={basis} seconds={s.seconds}  known={ramp ? !noShares : (basis === 'power' ? ftpKnown : lthrKnown)}  />
               </button>
               <div class="pp-outline">
                 {outline.slice(0, outline.length > 3 ? 2 : 3).map((o, i) => <div key={i}><i style={`background:${ZONE_VAR[o.z - 1]}`} /><b>{o.name}</b><span class="num">{o.time}</span></div>)}
@@ -419,15 +435,15 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
           {isStc ? <><StcFigures setup={stc} /><StcSteps setup={stc} profile={profile} /></> : <>
           <div class="pl-figures">
             <div><div class="caption">{ramp ? 'Expected duration' : 'Duration'}</div><div class="pl-fig num">{ramp && <small>about </small>}{clock(s.seconds)}</div></div>
-            <div><div class="caption">{metricNames().load}</div><div class="pl-fig num">{ramp && <small>about </small>}{s.tss}</div></div>
-            <div><div class="caption">{metricNames().intensity}</div><div class="pl-fig num">{s.intensityFactor.toFixed(2)}<small> of {power || byBreath ? 'FTP' : 'threshold'}</small></div></div>
+            <div><div class="caption">{metricNames().load}</div>{noShares ? <div class="pl-fig" style="font-size:15px">not known yet</div> : <div class="pl-fig num">{ramp && <small>about </small>}{s.tss}</div>}</div>
+            <div><div class="caption">{metricNames().intensity}</div>{noShares ? <div class="pl-fig" style="font-size:15px">not known yet</div> : <div class="pl-fig num">{s.intensityFactor.toFixed(2)}<small> of {power || byBreath ? 'FTP' : 'threshold'}</small></div>}</div>
             {byBreath && profile.vt2Ve
               ? <div><div class="caption">Second breathing threshold</div><div class="pl-fig num">{Math.round(profile.vt2Ve)}<small> L/min</small></div></div>
               : <div><div class="caption">{power ? 'Your FTP' : 'Threshold heart rate'}</div>{(power ? ftpKnown : lthrKnown) ? <div class="pl-fig num">{power ? profile.ftp : profile.lthr}<small>{power ? ' W' : ' bpm'}</small></div> : <div class="pl-fig" style="font-size:15px">not known yet</div>}</div>}
           </div>
           {strapOn && whyNotBreath && !workout.test && <p class="faint small" style="margin:-4px 0 8px">{whyNotBreath}</p>}
           {profile.preferBreath && !byBreath && !touched && !workout.test && <p class="faint small" style="margin:-4px 0 8px">{!strapOn ? `Starting on ${power ? 'power' : 'heart rate'}: no breathing sensor connected yet.` : whyNotBreath ? `Starting on ${power ? 'power' : 'heart rate'}.` : ''}</p>}
-          <WorkoutChart workout={shown} profile={shownProfile} basis={basis} seconds={s.seconds} known={ramp || (basis === 'power' ? ftpKnown : lthrKnown)} />
+          <WorkoutChart workout={shown} profile={shownProfile} basis={basis} seconds={s.seconds}  known={ramp ? !noShares : (basis === 'power' ? ftpKnown : lthrKnown)}  />
           {unknownNumber && isTest && <p class="faint small" style="margin:-4px 0 8px">Your {unknownNumber === 'ftp' ? 'FTP' : 'threshold heart rate'} is not known yet: this test finds it. Ride the warm-up easy and the test effort as hard as you can hold evenly; the trainer doesn't hold a target.</p>}
           {ramp && <RampCard step={rampStep} onStep={pickRampStep} ftp={rampFtp} ergOff={!trainerRuns || mode !== 'erg'} startable={startable} />}
           <StepList workout={shown} profile={shownProfile} basis={basis} byBreath={byBreath} />
@@ -514,30 +530,24 @@ function StcFigures({ setup }: { setup?: import('../../player/stcTest').StcSetup
   );
 }
 
-/** The Ramp Test's step size, remembered on this computer. */
-const RAMP_STEP_KEY = 'rampStep';
-const RAMP_STEPS = [10, 15, 20, 25];
-const RAMP_STEP_DEFAULT = 20;
 
 /**
  * The Ramp Test's one choice, above the devices: how big each minute's step is.
- * The first step and the climb are shown in watts; with no FTP the test starts at
- * a fixed 100 watts. In ERG the trainer holds each step; otherwise the rider is told.
+ * The first step and the climb are shown in watts, in the words the Library's page uses (player/timeline, rampWords). In ERG the trainer holds each step; otherwise the rider is told.
  */
 function RampCard({ step, onStep, ftp, ergOff, startable }: { step: number; onStep: (v: number) => void; ftp: number; ergOff: boolean; startable: boolean }) {
-  const first = rampFirstStep(ftp, step);
-  const share = ftp > 0 ? Math.round((step / ftp) * 200) / 2 : undefined; // to the nearest half percent
+  const words = rampWords(ftp || undefined, step);
   return (
     <section class="pl-ramp">
       <div class="pl-runs-row">
         <span><b>The test</b> · step size</span>
         <div class="seg" role="group" aria-label="Step size">
-          {RAMP_STEPS.map((v) => <button key={v} class={step === v ? 'on' : ''} aria-pressed={step === v} onClick={() => onStep(v)}>{v === RAMP_STEP_DEFAULT ? `${v} W (standard)` : `${v} W`}</button>)}
+          {RAMP_STEPS.map((v) => <button key={v} class={step === v ? 'on' : ''} aria-pressed={step === v} onClick={() => onStep(v)}>{v === RAMP_STEP ? `${v} W (standard)` : `${v} W`}</button>)}
         </div>
       </div>
 
-      <p class="pl-runs" style="margin:0">{ftp > 0 ? <>First step <b class="num">{first} W</b>, then +{step} W every minute{share ? <span class="muted"> (about {share}% of your FTP)</span> : null}, until you can’t hold it. Press <b>Stop the test</b> when you're done.</> : <>No FTP yet, so the test starts at <b class="num">100 watts</b> and climbs {step} W every minute until you can’t hold it.</>}</p>
-      <p class="pl-runs muted small pl-ramp-why" style="margin:0">Smaller steps make a longer, gentler test that reads a little low (the FTP rule was worked out on 20 W). The diagram shows as far as most riders get.</p>
+      <p class="pl-runs" style="margin:0">{words.climb} Press <b>Stop the test</b> when you can’t.</p>
+      <p class="pl-runs muted small pl-ramp-why" style="margin:0">{words.steps} {rampAbout(ftp || undefined)}</p>
       {startable && ergOff && <p class="pl-runs muted small" style="margin:0">The test works best with the trainer holding each step (ERG). You can carry on and hold each step's watts yourself.</p>}
     </section>
   );
@@ -556,7 +566,7 @@ function WorkoutChart({ workout, profile, basis, seconds, known = true }: { work
   return (
     <div class="pl-chart">
       <div class="pl-chart-y" aria-hidden="true">
-        <span style={`top:calc(${thresholdFromTop}% - 7px)`}>{!known ? 'threshold' : basis === 'power' ? `${profile.ftp} W` : `${profile.lthr} bpm`}</span>
+        {!steps.some((st) => st.watts != null) && <span style={`top:calc(${thresholdFromTop}% - 7px)`}>{!known ? 'threshold' : basis === 'power' ? `${profile.ftp} W` : `${profile.lthr} bpm`}</span>}
         <span style="bottom:-7px">0</span>
       </div>
       <div class="pl-chart-plot">
@@ -581,7 +591,7 @@ function StepList({ workout, profile, basis, byBreath }: { workout: Workout; pro
     const inSet = !!set && !flat;
     return (
       <div key={key} class={`pl-step${inSet ? ' in-set' : ''}`}>
-        <span class="z" style={`background:${ZONE_VAR[z - 1]}`} />
+        <span class="z" style={`background:${ZONE_VAR[st.watts != null ? 0 : z - 1]}`} />
         <span class="pl-step-name">{nameOf(st, z, set)}{st.cadence ? <span class="faint"> · {st.cadence} rpm</span> : null}</span>
         <span class="num muted">{formatDuration(st.seconds)}</span>
         <span class="num pl-step-target">{byBreath ? (() => { const b = stepBreath(st, profile); return b ? (b.ceiling ? `up to ${Math.round(b.hi)} L/min` : `${Math.round(b.lo)}–${Math.round(b.hi)} L/min`) : `${t.watts} W`; })() : basis === 'power' ? (isUnknown(profile, 'ftp') ? `zone ${z}` : `${t.watts} W`) : (isUnknown(profile, 'lthr') ? `zone ${z}` : `${t.bpm} bpm`)}</span>

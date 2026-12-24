@@ -1,16 +1,17 @@
+import { markPracticeRides } from '../sync/records';
+import { plural } from '../engine/plural';
 import { correctSavedWords } from '../data/savedWords';
 import { warmLibrary } from '../library/warm';
 import { readHealth } from '../health';
 import { applyArrivedChoices, ensureReadings } from '../data/sources';
 import { GarminKey } from './screens/GarminKey';
 import { Notices } from './screens/Notices';
-import { db, loadProfile, saveProfile } from '../data/db';
-import { isUnknown, markMine } from '../engine/known';
-import { maxHrSeen } from './maxHrSeen';
+import { db } from '../data/db';
 import { arrival, canGoBack, useRoute } from './router';
 import { loadAppData, notify, useAppData } from './store';
 import { useEffect, useRef } from 'preact/hooks';
 import { startChangeOver } from '../sync/syncService';
+import { loadRampStep } from './useRampStep';
 import { askToKeep } from '../data/keepSafe';
 import { keepInStep } from '../data/inStep';
 import { autoSync, credentials, matchHistory, onHistoryMatched, onSyncRunning, syncRunning } from '../sync/syncService';
@@ -75,7 +76,7 @@ export function App() {
   // Merge with the rider's other devices on launch and whenever the app comes back to the front (at most once a minute),
   // then bring this device's history level with theirs.
   // The rider's record lives on this device, so the browser is asked to keep it for good (22 Nov 2026).
-  useEffect(() => { void askToKeep(); }, []);
+  useEffect(() => { void askToKeep(); void loadRampStep(); }, []);
   // Back and forward from the keyboard, as in a browser: Command and [ or ] (Control on other keyboards). The Mac app
   // has no browser around it to do this (1 Dec 2026).
   useEffect(() => {
@@ -100,6 +101,8 @@ export function App() {
       await keepInStep(c); if (c) void matchHistory();
       // Stage 1 (22 Nov 2026): activities not yet on Antogo's own numbers change over, in the background.
       // Once any have changed, the coach's readings that waited for them are made (Build 1, Stage 1).
+      // Rides ridden for practice before they were marked as such are marked first, so they leave every total with it.
+      try { await markPracticeRides(); } catch { /* tried again next time */ }
       void startChangeOver().then(async (n) => { if (n && (await buildReads(readsInput(await loadAppData())))) notify(); }).catch(() => { /* tried again next time */ });
       // Batch 6: walks and runs on the calendar move to their new targets once, after the merge, so a
       // device that already has another device's conversion does nothing.
@@ -142,7 +145,7 @@ export function App() {
     };
     const off = onHistoryMatched((r) => {
       notify();
-      if (r.activities || r.wellness) toast({ ok: true, text: `Loaded ${r.activities} older activities and ${r.wellness} days of wellness, so this device has the same history as your others.` });
+      if (r.activities || r.wellness) toast({ ok: true, text: `Loaded ${plural(r.activities, 'older activity', 'older activities')} and ${plural(r.wellness, 'day')} of wellness, so this device has the same history as your others.` });
     });
     // Pull from Intervals.icu when the app opens and whenever it comes back to the front, if the last
     // pull is ten minutes old or more (Batch 9 A1). The coach's judgment (1 Nov 2026) is asked for after
@@ -170,20 +173,6 @@ export function App() {
     window.addEventListener('antogo:numbers-settled', on);
     return () => window.removeEventListener('antogo:numbers-settled', on);
   }, []);
-  // A max heart rate left unknown or estimated is replaced by the highest a recording shows, when that is higher (13 Nov 2026).
-  // It is marked as learned (15 Dec 2026), so a number the rider typed on another device wins over it when the two meet.
-  const unsureMax = !!data.profile?.unsure?.maxHr;
-  useEffect(() => {
-    if (!unsureMax) return;
-    void maxHrSeen().then(async (seen) => {
-      const p = await loadProfile();
-      if (!seen || !p?.unsure?.maxHr) return;
-      const shown = !isUnknown(p, 'maxHr');
-      if (shown && seen.bpm <= p.maxHr) return;
-      await saveProfile(markMine({ ...p, maxHr: seen.bpm, maxHrLearned: seen.bpm }, ['maxHr']), {}, p);
-      notify();
-    }).catch(() => { /* tried again at the next start */ });
-  }, [unsureMax, data.rides.length]);
   // A new screen starts at its top; a screen returned to (Back, or the browser's back or forward) is put
   // back where it was left (8 Nov 2026). A change of query inside a screen (the Calendar's ?d=) does not
   // jump; a screen that places itself (the Calendar's focused day, Progress's chart) scrolls after this.
@@ -198,6 +187,9 @@ export function App() {
       put(6);
     } else if (moved && nav !== 'replace') window.scrollTo(0, 0);
   }, [route.raw]);
+  // Setup giving way to the app is a new page too, though the address may not change: Today used to open wherever setup had been scrolled to.
+  const set = !!data.profile, wasSet = useRef(set);
+  useEffect(() => { if (data.loaded && set !== wasSet.current) { wasSet.current = set; window.scrollTo(0, 0); } }, [data.loaded, set]);
   if (!data.loaded) return <Loading />;
   if (!data.profile) return <Onboarding />;
 

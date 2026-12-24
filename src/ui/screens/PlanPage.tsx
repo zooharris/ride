@@ -1,20 +1,22 @@
+import { shownLoad } from '../../player/shown';
 import { RowLines } from '../RowLines';
 import { metricNames, midSentence } from '../../engine/metrics';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { How } from '../lab/Scope';
 import type { AppData } from '../store';
 import { findWorkout, sessionHref, setCurrentEquipment } from '../store';
-import { applyPlan, buildPlan, cancelPlan, changeSig, freshData, getActivePlan, getPlans, planIn, plannedTss, putPlan, rebuildScale, rejectChanges, renamePlan, replan, type ActivePlan, type PlanWeekSummary, plannedFitness } from '../planService';
+import { applyPlan, buildPlan, cancelPlan, changeSig, freshData, getActivePlan, getPlans, planIn, putPlan, rebuildScale, rejectChanges, renamePlan, replan, type ActivePlan, type PlanWeekSummary, plannedFitness } from '../planService';
 import { onScale } from '../../engine/metrics';
 import { changeKeys, diffPlan, type Change, type Replan } from '../../engine/adapt';
 import { weekSummary, type Availability, type AwayRange, type Plan as GeneratedPlan, type PlannedSession } from '../../engine/planner';
 import { contribution } from '../../engine/contribution';
 import type { Goal } from '../../engine/goals';
-import type { PlannedWorkout, Workout } from '../../engine/types';
+import type { PlannedWorkout, Profile, Workout } from '../../engine/types';
 import { addDays, today } from '../../engine/load';
 import { fitnessFromRides, fitnessOn, fmtDate, weekStart } from '../derived';
 import { PlanTimeline } from '../Glance';
 import { FitnessChart } from '../FitnessChart';
+import { projectFitness } from '../week';
 import { StatusMark, StatusPill, statusOf } from '../StatusMark';
 import { Empty, PageHead } from '../PageHead';
 import { go } from '../router';
@@ -57,7 +59,7 @@ export function PlanPage({ data, id, editing }: { data: AppData; id: string; edi
   if (editing) return <EditPlan data={data} plan={plan} />;
 
   const sessions = data.planned.filter((p) => p.planId === plan.id).sort((a, b) => a.date.localeCompare(b.date));
-  const weeks = weeksOf(plan, sessions, data.mine);
+  const weeks = weeksOf(plan, sessions, data.mine, data.profile);
   const status = statusOfPlan(plan);
   const series = fitnessFromRides(data.rides);
   const now = fitnessOn(series, today())?.ctl;
@@ -65,7 +67,10 @@ export function PlanPage({ data, id, editing }: { data: AppData; id: string; edi
   const shown = planIn(plan);
   // Measured as the re-check measures it, so the page and the re-check speak of the same gap, and there is none on the day the plan is placed.
   const expected = plannedFitness(data, shown, today());
-  const projection = shown.projection.filter((f) => f.date >= today());
+  // Carried forward over what is on the calendar now, the one way everywhere (week.ts projectFitness).
+  const projection = series.length ? projectFitness(series[series.length - 1], data.planned, data.mine, plan.goalDate) : [];
+
+  const taperStart = (plan.weeks ?? []).find((w) => w.phase === 'taper')?.start, atTaper = projection.find((f) => f.date === taperStart);
 
   async function rename(n: string) {
     await renamePlan(plan!.id, n);
@@ -133,10 +138,10 @@ export function PlanPage({ data, id, editing }: { data: AppData; id: string; edi
         <h2 style="margin-bottom:12px">Fitness</h2>
         <div class="panel">
           <FitnessChart series={series} projection={projection} events={plan.goal.kind === 'event' ? [{ date: plan.goalDate, label: 'event' }] : []} />
-          <How>The solid lines are your fitness and fatigue to today, each day’s {midSentence(metricNames().load)} averaged over about six weeks and over one. The dashed lines carry them forward as the plan would take them, every session done as written. Form is fitness minus fatigue. Hover or touch the chart to read any day.</How>
+          <How>The solid lines are your fitness and fatigue to today, each day’s {midSentence(metricNames().load)} averaged over about six weeks and over one. The dashed lines carry them forward over what is on your calendar, with every session done as written. Form is fitness minus fatigue. Hover or touch the chart to read any day.</How>
           <p class="faint small" style="margin-top:6px">
             {now != null && expected != null ? `Fitness today ${Math.round(now)}; the plan expected about ${Math.round(expected)} by now. ` : now != null ? `Fitness today ${Math.round(now)}. ` : ''}
-            {projection.length ? 'The dashed line is where the plan, as built, takes it.' : 'No fitness forecast is saved for this plan; editing it, or the next re-check you accept, adds one.'}
+            {projection.length ? `If you do every session on your calendar, it is expected to be about ${Math.round((atTaper ?? projection[projection.length - 1]).ctl)} ${atTaper ? 'when the taper starts' : 'at the end of the plan'}, ${fmtDate((atTaper ?? projection[projection.length - 1]).date, { month: 'short', day: 'numeric' })}.` : ''}
           </p>
         </div>
       </section>
@@ -155,7 +160,7 @@ export function PlanPage({ data, id, editing }: { data: AppData; id: string; edi
                 </summary>
                 {w.summary && <p class="small muted" style="margin:8px 0 0">{w.summary.charAt(0).toUpperCase() + w.summary.slice(1)}</p>}
                 <div class="stack" style="gap:6px;margin-top:10px">
-                  {ws.length === 0 && <span class="faint small">Nothing planned this week.</span>}
+                  {ws.length === 0 && !(plan.goal.kind === 'event' && weekStart(plan.goal.date) === w.start) && <span class="faint small">Nothing planned this week.</span>}
                   {ws.map((p) => {
                     const wk = findWorkout(data.mine, p.workoutId);
                     if (!wk) return null;
@@ -168,6 +173,7 @@ export function PlanPage({ data, id, editing }: { data: AppData; id: string; edi
                       </a>
                     );
                   })}
+                  {plan.goal.kind === 'event' && weekStart(plan.goal.date) === w.start && <div class="cal-item" style="border-color:var(--today)"><div class="t"><b>{plan.goal.name || 'The event'}</b><span>{fmtDate(plan.goal.date, { weekday: 'short', month: 'short', day: 'numeric' })} · Event</span></div></div>}
                 </div>
               </details>
             );
@@ -180,13 +186,13 @@ export function PlanPage({ data, id, editing }: { data: AppData; id: string; edi
 }
 
 /** The plan's weeks with each week's load as it stands on the calendar now (moves and swaps included). */
-function weeksOf(plan: ActivePlan, sessions: PlannedWorkout[], mine: Workout[]): PlanWeekSummary[] {
+function weeksOf(plan: ActivePlan, sessions: PlannedWorkout[], mine: Workout[], rider?: Profile | null): PlanWeekSummary[] {
   const load = new Map<string, number>();
   const label = new Map<string, string>();
   for (const s of sessions) {
     const ws = weekStart(s.date);
     const w = findWorkout(mine, s.workoutId);
-    load.set(ws, (load.get(ws) ?? 0) + (w ? plannedTss(w) : 0));
+    load.set(ws, (load.get(ws) ?? 0) + (w ? shownLoad(w, rider) : 0));
     if (s.note && !label.has(ws)) label.set(ws, s.note);
   }
   const stored = new Map((plan.weeks ?? []).map((w) => [weekStart(w.start), w]));
@@ -197,7 +203,7 @@ function weeksOf(plan: ActivePlan, sessions: PlannedWorkout[], mine: Workout[]):
     const phase = st?.phase ?? ((['recovery', 'taper', 'peak', 'build', 'base'] as const).find((ph) => lab.toLowerCase().startsWith(ph)) ?? 'base');
     // The week's sentence is read from the calendar as it stands, so a plan placed before the sentences existed, and a week rearranged by hand, both read true.
     const inWeek = sessions.filter((s) => weekStart(s.date) === ws);
-    const summary = inWeek.length ? calendarWeekSummary(inWeek, mine, ws) : st?.summary;
+    const summary = inWeek.length ? calendarWeekSummary(inWeek, mine, ws, plan.goal.kind === 'event' ? plan.goal : undefined) : st?.summary;
     return { start: ws, phase, label: lab, tss: Math.round(load.get(ws) ?? 0), summary };
   });
 }
@@ -289,7 +295,7 @@ function EditPlan({ data, plan }: { data: AppData; plan: ActivePlan }) {
         <h2 style="margin-bottom:12px">Goal and dates</h2>
         <div class="panel"><div class="form">
           {upcoming && <div class="field"><label>Starts on</label><input type="date" value={startDate} min={today()} onInput={(e) => setStartDate((e.target as HTMLInputElement).value || startDate)} /></div>}
-          <GoalFields goal={goal} setGoal={setGoal} profile={profile} fixedKind was={plan.goal.kind} endDate={endDate} setEndDate={setEndDate} />
+          <GoalFields goal={goal} setGoal={setGoal} profile={profile} equipment={av.equipment} fixedKind was={plan.goal.kind} endDate={endDate} setEndDate={setEndDate} />
         </div></div>
       </section>
 
@@ -344,7 +350,7 @@ function EditPlan({ data, plan }: { data: AppData; plan: ActivePlan }) {
 }
 
 /** "3½ hours easy, a 3-hour long ride, two hard days (threshold), one strength session, mobility, two rest days." from what is on the calendar. */
-function calendarWeekSummary(entries: PlannedWorkout[], mine: Workout[], ws: string): string {
+function calendarWeekSummary(entries: PlannedWorkout[], mine: Workout[], ws: string, event?: { date: string; name: string }): string {
   const items = entries.map((p) => ({ p, w: findWorkout(mine, p.workoutId) })).filter((x): x is { p: PlannedWorkout; w: Workout } => !!x.w);
   const rides = items.filter((x) => x.w.kind === 'ride');
   const minutesOf = (w: Workout) => contribution(w).minutes;
@@ -358,6 +364,6 @@ function calendarWeekSummary(entries: PlannedWorkout[], mine: Workout[], ws: str
     return { date: p.date, kind: w.kind, type: type as PlannedSession['type'], workout: w, seconds: Math.round(c.minutes * 60), tss: Math.round(c.tss), reason: p.reason ?? '' };
   });
   const days = new Set(entries.map((p) => p.date));
-  const rest = [0, 1, 2, 3, 4, 5, 6].map((k) => addDays(ws, k)).filter((d) => !days.has(d) && d >= today()).length;
-  return weekSummary(0, sessions, rest).replace(/^Week 0: /, '');
+  const rest = [0, 1, 2, 3, 4, 5, 6].map((k) => addDays(ws, k)).filter((d) => !days.has(d) && d >= today() && !(event && d >= event.date)).length;
+  return weekSummary(0, sessions, rest, event && weekStart(event.date) === ws ? event.name || 'the event' : undefined).replace(/^Week 0: /, '');
 }

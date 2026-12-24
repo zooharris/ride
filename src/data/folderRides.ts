@@ -1,4 +1,4 @@
-import { db, getSetting, setSetting } from './db';
+import { db, getSetting, setSetting, riderProfile } from './db';
 import { FolderFault, type FolderStore } from './folder/store';
 
 /**
@@ -113,7 +113,7 @@ export function ridesPass(store: FolderStore, onChanged: () => void = () => {}):
       if (fresh.length) {
         const { readActivityFile, NOT_ACTIVITY } = await import('../import/readers');
         const { addActivity } = await import('../import/importer');
-        const p = (await db.profile.get('me')) ?? undefined;
+        const p = (await riderProfile()) ?? undefined;
         for (const [name, path] of fresh.slice(0, PER_PASS)) {
           let bytes: Uint8Array | null;
           try { bytes = await store.readBytes(path); }

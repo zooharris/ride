@@ -15,7 +15,7 @@ export const POWER_ZONES: Zone[] = [
   { n: 4, name: 'Threshold',     low: 0.90, high: 1.05 },
   { n: 5, name: 'VO2max',        low: 1.05, high: 1.20 },
   { n: 6, name: 'Anaerobic',     low: 1.20, high: 1.50 },
-  { n: 7, name: 'Neuromuscular', low: 1.50, high: Infinity },
+  { n: 7, name: 'Sprint', low: 1.50, high: Infinity },
 ];
 
 /**
@@ -33,7 +33,7 @@ export const HR_ZONES: Zone[] = [
   { n: 4, name: 'Threshold',     low: 0.94, high: 1.00 },
   { n: 5, name: 'VO2max',        low: 1.00, high: 1.06 },
   { n: 6, name: 'Anaerobic',     low: 1.06, high: 1.10 },
-  { n: 7, name: 'Neuromuscular', low: 1.10, high: Infinity },
+  { n: 7, name: 'Sprint', low: 1.10, high: Infinity },
 ];
 
 /**

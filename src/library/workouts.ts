@@ -205,7 +205,7 @@ export const CORE: Workout[] = [
     physiology: 'Maximal oxygen uptake, with time at intensity.', why: WHY_FAST_STARTS,
     blocks: [warm(10), fastStarts(5, 'VO2max', 5, easy(5)), st(20, 0.66, { label: 'Zone 2' }), cool(10)] }),
   lib({ id: 'lib-anaerobic-hr', name: 'Anaerobic 6 x 2 by heart rate', family: 'anaerobic', phases: ['peak'], bases: ['power', 'hr'],
-    purpose: 'Six two-minute efforts well above threshold with four minutes easy between. Heart rate will not settle in two minutes, so the watch\'s target is a floor to pass, not a band to hold: go by feel, as hard as you can keep even for the whole two minutes.',
+    purpose: 'Six two-minute efforts well above threshold with four minutes easy between. Heart rate takes most of two minutes to climb, so it reaches its range only near the end: start firmly and keep the effort even from the first minute to the last.',
     physiology: 'Anaerobic capacity; tolerance of hard efforts.',
     blocks: [warm(12), rep(6, 'Anaerobic', st(2, 1.25), easy(4)), st(4, 0.62, { label: 'Zone 2' }), cool(8)] }),
   // 30 Oct 2026 (the plan engine, from the sweep): short hard rides for 45-minute days, by heart rate and by power.
@@ -218,7 +218,7 @@ export const CORE: Workout[] = [
     physiology: 'Anaerobic capacity and buffering.',
     blocks: [warm(12), rep(6, 'Anaerobic', st(1, 1.35), easy(3)), cool(9)] }),
   lib({ id: 'lib-anaerobic-hr-45', name: 'Short anaerobic 5 x 2 by heart rate', family: 'anaerobic', phases: ['peak'], bases: ['power', 'hr'],
-    purpose: 'Five two-minute efforts well above threshold in forty-five minutes. Heart rate will not settle in two minutes, so its target is a floor to pass: go by feel, as hard as you can keep even for the whole two minutes.',
+    purpose: 'Five two-minute efforts well above threshold in forty-five minutes. Heart rate takes most of two minutes to climb, so it reaches its range only near the end: start firmly and keep the effort even from the first minute to the last.',
     physiology: 'Anaerobic capacity; tolerance of hard efforts.',
     blocks: [warm(10), rep(5, 'Anaerobic', st(2, 1.25), easy(3)), cool(10)] }),
 ];

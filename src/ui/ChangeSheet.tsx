@@ -16,6 +16,7 @@ import { toast } from './Toast';
 import { applyFilters, FilterBar, SortLine, useFilters } from './LibraryFilters';
 import { useMine } from './favorites';
 import { replaceList } from './stcService';
+import { PLAN_STC_MOST } from '../engine/stcRule';
 import { packWords } from '../engine/units';
 
 /**
@@ -110,7 +111,8 @@ export function WorkoutPicker({ data, title, onPick, onClose, onBack, startKind,
   const [f, setF] = useFilters();
   const mine = useMine(data.planned, (id) => findWorkout(data.mine, id), data);
   const all = allWorkouts(data.mine).filter((w) => w.kind === kind && w.source !== 'generated');
-  const list = applyFilters(replacing ? replaceList(all, data.profile, !!f.query.trim() || f.show !== 'all') : all, f, kind, mine, data.profile);
+  const offered = replacing ? replaceList(all, data.profile, !!f.query.trim() || f.show !== 'all') : all;
+  const list = applyFilters(offered, f, kind, mine, data.profile);
   return (
     <div class="modal-bg" onClick={onClose}>
       <div class="modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={title}>
@@ -124,6 +126,7 @@ export function WorkoutPicker({ data, title, onPick, onClose, onBack, startKind,
         <FilterBar kind={kind} f={f} set={setF} />
         <SortLine kind={kind} f={f} set={setF} count={list.length} noun={kind === 'ride' ? ['ride', 'rides'] : ['session', 'sessions']} />
         <p class="faint small" style="margin:0 0 10px">{list.length === 0 ? (f.show === 'favorites' ? 'No favorites of this kind yet. ' : f.show === 'recent' ? 'Nothing of this kind done in the last 90 days. ' : 'Nothing matches: widen the length or clear the search. ') : ''}Or <a href="#/build">make a new workout</a>.</p>
+        {offered.length < all.length && <p class="faint small" style="margin:0 0 10px">Rides that would use more than {Math.round(PLAN_STC_MOST * 100)}% of your STC are left out. Search for one by name to see it.</p>}
         <div class="stack">
           {list.map((w) => {
             const s = shown(w, data.profile);

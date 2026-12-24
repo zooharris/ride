@@ -2,6 +2,7 @@
  * The STC test's result (Build 1, Stage 3), after the test and on its activity's page, in the pattern of the ramp test's
  * (TestResults): what was ridden, what it found, and one question. Nothing changes until the rider answers it.
  */
+import { PLAN_STC_MOST } from '../engine/stcRule';
 import { useEffect, useState } from 'preact/hooks';
 import { db } from '../data/db';
 import { knownFtp } from '../engine/known';
@@ -106,7 +107,7 @@ export function StcResult({ result: r, profile, onChange, compact, testDay }: { 
                 {now && follows && [['Endurance zone', 1], ['Threshold zone', 3], ['VO2max zone', 4]].map(([n, i]) => <tr key={n}><td>{n}</td><td class="num muted">{band(now, i as number)}</td><td class="muted" aria-label="becomes">→</td><td class="num"><b>{band(f.ftp!, i as number)}</b></td></tr>)}
               </tbody>
             </table>
-            <p class="faint small" style="margin:6px 0 0">{follows ? 'Every ride ahead takes the new targets.' : 'Your power zones are set in watts and stay as they are.'} Hard rides in the Library then show their STC demand.</p>
+            <p class="faint small" style="margin:6px 0 0">{follows ? 'Every ride ahead takes the new targets.' : 'Your power zones are set in watts and stay as they are.'} Hard rides in the Library then show their STC demand, and your plan offers rides that use no more than {Math.round(PLAN_STC_MOST * 100)}% of your STC.</p>
             {r.ftpAction === 'kept' && <p class="muted small" style="margin:6px 0 0">You kept your settings.</p>}
             <div class="row wrap" style="gap:8px;margin-top:10px">
               <button class="btn primary" disabled={busy} onClick={() => void use()}>Use these</button>

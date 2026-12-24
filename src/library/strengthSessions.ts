@@ -2,6 +2,7 @@ import type { Equipment, Exercise, StrengthDose, StrengthFocus, StrengthQuality,
 import { EXERCISES, firstFirst, lightLoad, type ExerciseDef } from './strength';
 import { STRENGTH_D1 } from './strengthD1';
 import { STRENGTH_D2 } from './strengthD2';
+import { STRENGTH_R1 } from './strengthR1';
 
 /**
  * The Library's strength sessions by quality and focus (30 Oct 2026, the plan
@@ -108,10 +109,12 @@ export const STRENGTH_SESSIONS: StrengthSessionDef[] = [
   ...STRENGTH_D1,
   // Part D, batch 2 (11 Nov 2026)
   ...STRENGTH_D2,
+  // Strength round 1 (24 Dec 2026)
+  ...STRENGTH_R1,
 ];
 
 // ---------------------------------------------------------------------------
-// Doses. Sets and reps by quality and level; trunk, hip and carry work takes the lighter set count.
+// Doses. Sets and reps by quality and level; trunk, hip, carry and arm work takes the lighter set count.
 
 interface Scheme { sets: number; trunkSets: number; reps: string; load: string; hold: number }
 const DOSE: Record<StrengthQuality, Record<StrengthDose, Scheme>> = {
@@ -147,7 +150,7 @@ const DOSE_EFFORT: Record<StrengthDose, number> = { foundation: 6, build: 7, mai
 export const DOSE_WORDS: Record<StrengthDose, string> = { foundation: 'Foundation', build: 'Build', maintain: 'Maintain', light: 'Light' };
 
 const isHold = (d: ExerciseDef) => /plank|dead bug|bird dog|pallof|wall sit|hollow|carry/i.test(d.name);
-const accessory = (d: ExerciseDef) => d.pattern === 'trunk' || d.pattern === 'hip' || d.pattern === 'rotate' || d.pattern === 'carry';
+const accessory = (d: ExerciseDef) => d.pattern === 'trunk' || d.pattern === 'hip' || d.pattern === 'rotate' || d.pattern === 'carry' || d.pattern === 'arms';
 
 /** "Build: 4 × 6–8": the level and the main sets, for the card and the calendar. */
 export function doseLine(quality: StrengthQuality, dose: StrengthDose): string {
@@ -200,7 +203,9 @@ export function hasNeeds(needs: Equipment[], equipment: Equipment[]): boolean {
 }
 
 /** Equipment names for a "Needs …" tag. */
-export const EQUIPMENT_WORDS: Partial<Record<Equipment, string>> = { dumbbells: 'Dumbbells', bench: 'Bench', kettlebell: 'Kettlebell', band: 'Bands', barbell: 'Barbell', 'pullup-bar': 'Pull-up bar', 'dip-bars': 'Dip bars' };
+export const EQUIPMENT_WORDS: Partial<Record<Equipment, string>> = { dumbbells: 'Dumbbells', bench: 'Bench', kettlebell: 'Kettlebell', band: 'Bands', barbell: 'Barbell', 'pullup-bar': 'Pull-up bar', 'dip-bars': 'Dip bars',
+  'stability-ball': 'Stability ball', 'suspension-straps': 'Suspension straps', cable: 'Cable machine', 'leg-press': 'Leg press', 'leg-curl': 'Leg curl machine', 'leg-extension': 'Leg extension machine',
+  smith: 'Smith machine', 'roman-bench': 'Roman bench', 'lat-pulldown': 'Lat pulldown machine', 'seated-row': 'Seated row machine' };
 
 /** Re-dose a strength workout (a Library session, or a calendar copy of one) at another level. */
 export function redose(w: Workout, dose: StrengthDose, estimate: (minutes: number, effort: number) => number): Workout {

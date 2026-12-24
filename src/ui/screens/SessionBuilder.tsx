@@ -17,10 +17,11 @@ import { go, goBack } from '../router';
 import { deleteWorkoutEverywhere } from '../planService';
 import { KIND_LABEL } from './Plan';
 import { PageHead } from '../PageHead';
-import { ExThumb } from '../ExercisePictures';
 import { toast } from '../Toast';
-import { AddList, ChipPicker, ExerciseSheet, InsertHere, countsOf, type AddItem } from '../ExerciseAdd';
+import { AddList, ChipPicker, ExerciseSheet, InsertHere, ThumbOrMore, countsOf, seeTitle, type AddItem } from '../ExerciseAdd';
 import { ask } from '../ask';
+import { EquipmentChoice } from '../EquipmentChoice';
+import { canDo } from '../../library/equipment';
 
 /** Build a strength, mobility or walk session by hand. */
 export function SessionBuilder({ data, kind, id, copyId }: { data: AppData; kind: Exclude<SessionKind, 'ride' | 'other'>; id?: string; copyId?: string }) {
@@ -59,7 +60,7 @@ export function SessionBuilder({ data, kind, id, copyId }: { data: AppData; kind
   const bandNow = { zoneLow: hrLow, zoneHigh: hrHigh };
   const bpmNow = bandBpm(bandNow, data.profile ?? undefined);
 
-  const pool = kind === 'strength' ? EXERCISES.filter((e) => e.equipment.some((q) => equipment.includes(q))) : [];
+  const pool = kind === 'strength' ? EXERCISES.filter((e) => canDo(e, equipment)) : [];
   /** Where the "Add an exercise here" list is open (the index the new one goes in at), if anywhere. */
   const [insertAt, setInsertAt] = useState<number | null>(null);
   /** The details sheet: an item that can be added, or an exercise already in the session (no Add button). */
@@ -93,7 +94,7 @@ export function SessionBuilder({ data, kind, id, copyId }: { data: AppData; kind
     if (then === 'date') go('calendar'); else goBack('library');
   }
 
-  const PATTERN_LABEL: Record<Pattern, string> = { squat: 'Squat', hinge: 'Hinge', 'single-leg': 'Single leg', push: 'Push', pull: 'Pull', carry: 'Carry', rotate: 'Rotate', trunk: 'Trunk', hip: 'Hips and calves' };
+  const PATTERN_LABEL: Record<Pattern, string> = { squat: 'Squat', hinge: 'Hinge', 'single-leg': 'Single leg', push: 'Push', pull: 'Pull', carry: 'Carry', rotate: 'Rotate', trunk: 'Trunk', hip: 'Hips and calves', arms: 'Arms' };
   const TARGET_LABEL: Record<Target, string> = { hips: 'Hips', hamstrings: 'Hamstrings', thoracic: 'Upper back', glutes: 'Glutes', quads: 'Quads', calves: 'Calves', 'neck-shoulders': 'Neck and shoulders', 'low-back': 'Lower back' };
 
   // What can be added, in the chips' order: strength by movement for the equipment chosen, stretches by target.
@@ -142,7 +143,7 @@ export function SessionBuilder({ data, kind, id, copyId }: { data: AppData; kind
       {kind === 'strength' && (
         <section class="section">
           <div class="field"><label>Equipment to choose from</label>
-            <div class="chips">{([['dumbbells', 'Dumbbells'], ['kettlebell', 'Kettlebell'], ['bench', 'Bench'], ['band', 'Bands'], ['bodyweight', 'Bodyweight'], ['barbell', 'Barbell'], ['pullup-bar', 'Pull-up bar'], ['dip-bars', 'Dip bars']] as Array<[Equipment, string]>).map(([q, l]) => <button key={q} class={`chip${equipment.includes(q) ? ' on' : ''}`} onClick={() => setEquipment(equipment.includes(q) ? equipment.filter((e) => e !== q) : [...equipment, q])}>{l}</button>)}</div></div>
+            <EquipmentChoice have={equipment} more={[['bodyweight', 'Bodyweight']]} onSet={setEquipment} onToggle={(q) => setEquipment(equipment.includes(q) ? equipment.filter((e) => e !== q) : [...equipment, q])} /></div>
           <ChipPicker counts={counts} onAdd={(i) => addItem(i)} onDetails={(i) => setSheet({ item: i, ex: i.make() })} label="Add an exercise" items={addItems} />
         </section>
       )}
@@ -161,7 +162,7 @@ export function SessionBuilder({ data, kind, id, copyId }: { data: AppData; kind
               <Fragment key={i}>
               {insertButton(i)}
               <div class="panel" style="padding:10px 12px">
-                <div class="row between"><span class="row" style="gap:10px;min-width:0"><button type="button" class="ex-thumb-btn" onClick={() => setSheet({ ex: e })} aria-label={`Details: ${e.name}`} title="See its pictures and how to do it"><ExThumb name={e.name} size={44} /></button><b>{e.name}</b></span>
+                <div class="row between"><span class="row" style="gap:10px;min-width:0"><button type="button" class="ex-thumb-btn" onClick={() => setSheet({ ex: e })} aria-label={`Details: ${e.name}`} title={seeTitle(e.name)}><ThumbOrMore name={e.name} /></button><b>{e.name}</b></span>
                   <span class="row" style="gap:2px"><button class="btn sm quiet" onClick={() => move(i, -1)}>↑</button><button class="btn sm quiet" onClick={() => move(i, 1)}>↓</button><button class="btn sm quiet" onClick={() => remove(i)}>×</button></span></div>
                 <div class="row wrap" style="gap:8px;margin-top:6px">
                   {kind === 'strength' ? (

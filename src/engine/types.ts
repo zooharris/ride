@@ -185,7 +185,10 @@ export interface Exercise {
   equipment: Equipment[];
 }
 
-export type Equipment = 'bodyweight' | 'dumbbells' | 'kettlebell' | 'bench' | 'band' | 'barbell' | 'pullup-bar' | 'dip-bars' | 'treadmill' | 'outdoor-walk' | 'trainer';
+export type Equipment = 'bodyweight' | 'dumbbells' | 'kettlebell' | 'bench' | 'band' | 'barbell' | 'pullup-bar' | 'dip-bars'
+  /** Strength round 1 (24 Dec 2026). */
+  | 'stability-ball' | 'suspension-straps' | 'cable' | 'leg-press' | 'leg-curl' | 'leg-extension' | 'smith' | 'roman-bench' | 'lat-pulldown' | 'seated-row'
+  | 'treadmill' | 'outdoor-walk' | 'trainer';
 
 export interface WalkSpec {
   minutes: number;

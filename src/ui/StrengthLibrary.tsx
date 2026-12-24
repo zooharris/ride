@@ -5,6 +5,7 @@ import { getSetting, setSetting } from '../data/db';
 import { getCurrentEquipment, readyMade } from './store';
 import { DOSE_WORDS, EQUIPMENT_WORDS, FOCUS_WORDS, hasNeeds, redose } from '../library/strengthSessions';
 import { strengthTss } from '../library/sessions';
+import { ALL_EQUIPMENT } from '../library/equipment';
 import { QUALITY_LABEL } from '../library/strength';
 import { PictureStrip, picturedCount } from './ExercisePictures';
 import { applyFilters, lastDoneWords, NothingMatches, sortIn, YoursTag, type Filters, type Mine } from './LibraryFilters';
@@ -17,7 +18,6 @@ import { Star } from './Star';
  * switch that sets the sets, reps and load on every card. A session the rider's
  * equipment does not allow says what it needs and can still be added.
  */
-export const ALL_EQUIPMENT: Equipment[] = ['bodyweight', 'dumbbells', 'bench', 'kettlebell', 'band', 'barbell', 'pullup-bar', 'dip-bars', 'treadmill', 'outdoor-walk'];
 const LEVELS: StrengthDose[] = ['foundation', 'build', 'maintain', 'light'];
 const QUALITIES: StrengthQuality[] = ['heavy', 'power', 'endurance', 'stability'];
 const LEAD: Record<StrengthQuality, string> = {

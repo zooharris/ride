@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Equipment, Exercise } from '../engine/types';
 import { picturesFor } from '../art/pictures';
+import { EXERCISES } from '../library/strength';
 import { ExThumb } from './ExercisePictures';
 
 /**
@@ -19,9 +20,17 @@ export const ExpandIcon = () => (
   <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 1.5h4v4M12.5 1.5 8 6M5.5 12.5h-4v-4M1.5 12.5 6 8" /></svg>
 );
 
+/** What the button that opens an exercise's details says it shows. */
+export const seeTitle = (name: string, exerciseId?: string): string => (picturesFor(name, exerciseId).a ? 'See its pictures and how to do it' : 'See how to do it');
+/** What that button holds: the exercise's picture, or the expand icon until there is one. */
+export const ThumbOrMore = ({ name, exerciseId }: { name: string; exerciseId?: string }) => (picturesFor(name, exerciseId).a
+  ? <ExThumb name={name} exerciseId={exerciseId} size={44} />
+  : <span class="ex-chip-mark" style="width:44px;height:44px;align-items:center;justify-content:center"><ExpandIcon /></span>);
+
 const EQUIPMENT_WORDS: Record<Equipment, string> = {
   bodyweight: 'no equipment', dumbbells: 'dumbbells', kettlebell: 'a kettlebell', bench: 'a bench or sturdy chair', band: 'a resistance band',
-  barbell: 'a barbell', 'pullup-bar': 'a pull-up bar', 'dip-bars': 'dip bars', treadmill: 'a treadmill', 'outdoor-walk': 'somewhere to walk', trainer: 'a trainer',
+  barbell: 'a barbell', 'pullup-bar': 'a pull-up bar', 'dip-bars': 'dip bars', 'stability-ball': 'a stability ball', 'suspension-straps': 'suspension straps', cable: 'a cable machine', 'leg-press': 'a leg press', 'leg-curl': 'a leg curl machine', 'leg-extension': 'a leg extension machine',
+  smith: 'a Smith machine', 'roman-bench': 'a Roman bench', 'lat-pulldown': 'a lat pulldown machine', 'seated-row': 'a seated row machine', treadmill: 'a treadmill', 'outdoor-walk': 'somewhere to walk', trainer: 'a trainer',
 };
 
 /** "3 × 8–10 per side", "45 s each side": what the builder puts in by default. */
@@ -31,13 +40,14 @@ export function usualText(e: Exercise): string {
   return [e.sets ? `${e.sets} ×` : '', e.reps ?? ''].filter(Boolean).join(' ');
 }
 
-/** "Dumbbells or a bench or sturdy chair"; nothing when it needs no equipment. */
-export function equipmentText(eq: Equipment[] | undefined): string {
+/** "Dumbbells or a bench or sturdy chair"; "A Smith machine and a bench or sturdy chair" when it needs both; nothing when it needs no equipment. */
+export function equipmentText(eq: Equipment[] | undefined, also: Equipment[] = []): string {
   const list = (eq ?? []).filter((q) => q !== 'bodyweight');
   if (!list.length) return (eq ?? []).includes('bodyweight') ? 'No equipment' : '';
   const words = list.map((q) => EQUIPMENT_WORDS[q] ?? q);
   const s = words.length > 1 ? `${words.slice(0, -1).join(', ')} or ${words[words.length - 1]}` : words[0];
-  return s.charAt(0).toUpperCase() + s.slice(1);
+  const all = [s, ...also.map((q) => EQUIPMENT_WORDS[q])].join(' and ');
+  return all.charAt(0).toUpperCase() + all.slice(1);
 }
 
 /**
@@ -55,7 +65,7 @@ export function ExerciseSheet({ ex, count = 0, addLabel, onAdd, onClose }: { ex:
     return () => window.removeEventListener('keydown', key, true);
   }, [onClose]);
   const usual = usualText(ex);
-  const eq = equipmentText(ex.equipment);
+  const eq = equipmentText(ex.equipment, EXERCISES.find((d) => d.name === ex.name)?.also);
   return (
     <div class="modal-bg" onClick={(e) => { e.stopPropagation(); onClose(); }}>
       <div class="modal ex-sheet" onClick={(e) => e.stopPropagation()} style="max-width:560px" role="dialog" aria-modal="true" aria-label={ex.name}>
@@ -118,7 +128,7 @@ export function ChipPicker({ items, label, counts, onAdd, onDetails }: { items: 
                     {n === 1 && <span class="ex-chip-mark"><TickMark /></span>}
                     {n > 1 && <span class="ex-chip-count" aria-label={`in this session ${n} times`}>{n}</span>}
                   </button>
-                  <button type="button" class="ex-chip-more" onClick={() => onDetails(i)} aria-label={`Details: ${i.name}`} title="See its pictures and how to do it"><ExpandIcon /></button>
+                  <button type="button" class="ex-chip-more" onClick={() => onDetails(i)} aria-label={`Details: ${i.name}`} title={seeTitle(i.name)}><ExpandIcon /></button>
                 </span>
               );
             })}
@@ -191,7 +201,7 @@ export function AddList({ items, counts, placeholder, autoFocus, onChoose, onDet
                       <span class="addlist-name">{i.name}{n > 0 && <span class="faint small"> · in this workout{n > 1 ? ` ×${n}` : ''}</span>}</span>
                       {n > 0 && <span class="ex-chip-mark"><TickMark /></span>}
                     </button>
-                    <button type="button" class="addlist-more" tabIndex={-1} onMouseDown={(e) => e.preventDefault()} onClick={() => onDetails(i)} aria-label={`Details: ${i.name}`} title="See its pictures and how to do it"><ExpandIcon /></button>
+                    <button type="button" class="addlist-more" tabIndex={-1} onMouseDown={(e) => e.preventDefault()} onClick={() => onDetails(i)} aria-label={`Details: ${i.name}`} title={seeTitle(i.name)}><ExpandIcon /></button>
                   </div>
                 );
               })}

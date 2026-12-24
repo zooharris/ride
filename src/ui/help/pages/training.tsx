@@ -286,7 +286,7 @@ export const TRAINING_PAGES: Article[] = [
       <>
         <p class="h-lead">Three more settings complete the form: the equipment you have, how much recovery you want, and any dates when you will be away.</p>
         <Sec>Equipment</Sec>
-        <p>Under <b>What you have</b>, tick the equipment you can use, such as dumbbells, a kettlebell, a bench, bands, a barbell, a pull-up bar or dip bars. If you have none, tick <b>Bodyweight only</b>. The plan uses the strength sessions in the Library that your equipment allows. With a barbell or a kettlebell ticked, it uses the sessions built around them.</p>
+        <p>Under <b>What you have</b>, tick the equipment you can use. The list has two parts, <b>At home</b> and <b>In a gym</b>, and <b>A full gym</b> ticks everything in the second part at once. If you train in a gym that also has dumbbells, kettlebells and benches, tick those too. If you have none, tick <b>Bodyweight only</b>. The plan uses the strength sessions in the Library that your equipment allows. With a barbell or a kettlebell ticked, it uses the sessions built around them. Machines, suspension straps and a stability ball add sessions of their own. The sessions with weights that you had before stay in the plan’s choice.</p>
         <Sec>Recovery rhythm</Sec>
         <Table head={['Choice', 'What it does']} rows={[
           ['Masters (more recovery)', 'The plan starts with a recovery week in every third week, and raises your fitness more gently. It is meant for older riders and for anyone who needs longer to recover.'],
@@ -1053,7 +1053,7 @@ export const TRAINING_PAGES: Article[] = [
         ]} />
         <Sec>Finding the right one</Sec>
         <p><b>Show sessions for</b> offers <b>My equipment</b>, which is what you ticked in your plan, or <b>Everything, gym included</b>. A session that needs something you have not ticked says what, and you can still add it.</p>
-        <p>You can also choose a part of the body. <b>Includes</b> finds sessions with a push, a pull, trunk work or the posterior chain, which is the muscles along the back of the body. Choose several and a session must have them all. Every upper-body session has a push and a pull. Every leg session has both a hip-bending exercise, such as a deadlift, and a squat or single-leg one.</p>
+        <p>You can also choose a part of the body. <b>Includes</b> finds sessions with a push, a pull, trunk work, arm work or the posterior chain, which is the muscles along the back of the body. Choose several and a session must have them all. Every upper-body session has a push and a pull. Every leg session has both a hip-bending exercise, such as a deadlift, and a squat or single-leg one. Arm work is one or two exercises at the end of an upper-body session.</p>
       </>
     ),
   }),
@@ -1164,7 +1164,7 @@ export const TRAINING_PAGES: Article[] = [
         <p class="h-lead">When you build a strength or mobility session, every exercise or stretch you can use is listed for you to choose from. Strength exercises are limited to those your equipment allows.</p>
         <Table head={['To do this', 'Do this']} rows={[
           ['Add an exercise', 'Select it, and it goes at the end of the session.'],
-          ['See how it is done', 'Select the arrows on the exercise to see its pictures and instructions.'],
+          ['See how it is done', 'Select the arrows on the exercise to see its instructions, and its pictures if it has them.'],
           ['Add one from beneath your list', 'Use the list under Exercises, or under Stretches in a mobility session.'],
           ['Add one at an exact place', 'Select Add an exercise here, or Add a stretch here, between two of them.'],
           ['Use one twice', 'Add it again. A session can contain the same exercise more than once, and a message offers Undo in case you did not mean to.'],

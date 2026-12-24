@@ -1,11 +1,13 @@
 import type { Equipment, Exercise, StrengthQuality } from '../engine/types';
+import { canDo } from './equipment';
+import { EXERCISES_R1 } from './strengthR1Exercises';
 
 /**
  * Strength exercises for cyclists, by movement pattern. Each one says how to do
  * it and why it matters on the bike. Sessions are built from these by pattern,
  * so a rider with only bodyweight still gets a complete session.
  */
-export type Pattern = 'squat' | 'hinge' | 'single-leg' | 'push' | 'pull' | 'carry' | 'rotate' | 'trunk' | 'hip';
+export type Pattern = 'squat' | 'hinge' | 'single-leg' | 'push' | 'pull' | 'carry' | 'rotate' | 'trunk' | 'hip' | 'arms';
 
 /**
  * What a strength exercise trains, apart from the muscles (30 Oct 2026): heavy strength
@@ -26,6 +28,10 @@ export interface ExerciseDef extends Omit<Exercise, 'sets' | 'reps' | 'load'> {
   reps?: string;
   /** An explosive move that goes first in any session that includes it, while the legs are fresh (swings). */
   first?: true;
+  /** `equipment` lists things it can be done with, any one of them; this lists what it needs besides (a bench for the Smith machine hip thrust). */
+  also?: Equipment[];
+  /** For an exercise not done heavy: the load advice it carries, instead of the one worked out from its equipment. */
+  light?: string;
   /** What it trains: heavy strength, power, strength endurance, stability (one or two). */
   qualities: StrengthQuality[];
 }
@@ -164,6 +170,8 @@ export const EXERCISES: ExerciseDef[] = [
   E('bb-hip-thrust', 'hinge', 'Barbell hip thrust', ['barbell'], 'Shoulders on the bench, a padded bar across the hips, feet flat; drive the hips up until the body is level, squeeze, lower slowly.', 'The heaviest glute work there is: the muscles behind every hard pedal stroke.'),
   E('band-kickback', 'hip', 'Band kickback', ['band'], 'Band round the ankles, hands on a wall or chair; push one leg straight back against the band, hips square, no arching of the back.', 'Glutes one leg at a time, with no weights: hips that stay level on each stroke.', false, true, '12–15 each side'),
   E('band-march', 'hip', 'Band hip flexor march', ['band'], 'Band round the feet, lying on your back or standing tall; lift one knee up against the band and lower slowly, then the other.', 'The hip flexors that pull the pedal up over the top of the stroke, and that cramp late in long rides.', false, true, '10–15 each side'),
+  // ── Strength round 1 (24 Dec 2026): the 45 exercises approved on 22 Nov, for ten new kinds of equipment and the arms. ──
+  ...EXERCISES_R1,
 ];
 
 /** The 22 exercises approved on 11 Nov 2026 (Part D batch 2); their pictures arrived 12 Nov. */
@@ -177,13 +185,14 @@ export function exercisesFor(pattern: Pattern, have: Equipment[]): ExerciseDef[]
   // When the rider has gym equipment, its exercises lead the rotation: a barbell should be used, not saved for week five.
   // A kettlebell comes next, for the same reason.
   const gym = (e: ExerciseDef) => (e.equipment.some((q) => GYM.includes(q)) ? 0 : e.equipment.includes('kettlebell') ? 1 : 2);
-  const found = EXERCISES.filter((e) => e.pattern === pattern && e.equipment.some((q) => have.includes(q))).sort((x, y) => gym(x) - gym(y));
+  const found = EXERCISES.filter((e) => e.pattern === pattern && canDo(e, have)).sort((x, y) => gym(x) - gym(y));
   const fb = FALLBACK[pattern];
   return found.length || !fb ? found : exercisesFor(fb, have);
 }
 
 /** Load advice for an exercise that is not loaded heavily: a band says so, the rest is bodyweight. */
-export function lightLoad(e: Pick<ExerciseDef, 'equipment'>): string {
+export function lightLoad(e: Pick<ExerciseDef, 'equipment' | 'light'>): string {
+  if (e.light) return e.light;
   if (e.equipment.length === 1 && e.equipment[0] === 'band') return 'Light to medium band; slow and controlled';
   if (e.equipment.length === 1 && e.equipment[0] === 'kettlebell') return 'Light kettlebell; slow and controlled';
   return 'Bodyweight; slow and controlled';

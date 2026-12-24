@@ -3,17 +3,18 @@ import { useState } from 'preact/hooks';
 import type { ActivityEdit, DoneExercise, DoneRecord, Exercise, PlannedWorkout, Ride, Workout } from '../engine/types';
 import { buildDoneRecord, exerciseIdFor, isHold, lastDone, setsText, unitOf, weightText } from '../engine/record';
 import { EXERCISES, type Pattern } from '../library/strength';
+import { canDo } from '../library/equipment';
 import { MOBILITY } from '../library/mobility';
 import { getCurrentEquipment, notify } from './store';
 import { saveActivityEffort, saveActivityRecord, saveEffort, saveRecord } from '../sync/records';
 import { fmtDate } from './derived';
 import { toast } from './Toast';
 import { ExThumb } from './ExercisePictures';
-import { AddList, ExerciseSheet, countsOf, type AddItem } from './ExerciseAdd';
+import { AddList, ExerciseSheet, ThumbOrMore, countsOf, seeTitle, type AddItem } from './ExerciseAdd';
 import { NumberBox } from './NumberBox';
 import { packWords } from '../engine/units';
 
-const PATTERN_LABEL: Record<Pattern, string> = { squat: 'Squat', 'single-leg': 'Lunge and single leg', hinge: 'Hinge', push: 'Push', pull: 'Pull', carry: 'Carry', rotate: 'Rotate', trunk: 'Trunk', hip: 'Hips and calves' };
+const PATTERN_LABEL: Record<Pattern, string> = { squat: 'Squat', 'single-leg': 'Lunge and single leg', hinge: 'Hinge', push: 'Push', pull: 'Pull', carry: 'Carry', rotate: 'Rotate', trunk: 'Trunk', hip: 'Hips and calves', arms: 'Arms' };
 const LB_PER_KG = 2.2046;
 
 type Kind = Workout['kind'];
@@ -98,8 +99,8 @@ export function Effort({ rpe, kind, onEffort }: { rpe?: number; kind: Kind; onEf
 function choices(kind: Workout['kind']): Array<{ group: string; items: Array<{ id: string; name: string }> }> {
   if (kind === 'mobility') return [{ group: 'Stretches', items: MOBILITY.map((m) => ({ id: m.id, name: m.name })) }];
   const have = getCurrentEquipment();
-  const order: Pattern[] = ['squat', 'single-leg', 'hinge', 'push', 'pull', 'carry', 'rotate', 'trunk', 'hip'];
-  return order.map((p) => ({ group: PATTERN_LABEL[p], items: EXERCISES.filter((e) => e.pattern === p && e.equipment.some((q) => have.includes(q))).map((e) => ({ id: e.id, name: e.name })) })).filter((g) => g.items.length);
+  const order: Pattern[] = ['squat', 'single-leg', 'hinge', 'push', 'pull', 'carry', 'rotate', 'trunk', 'hip', 'arms'];
+  return order.map((p) => ({ group: PATTERN_LABEL[p], items: EXERCISES.filter((e) => e.pattern === p && canDo(e, have)).map((e) => ({ id: e.id, name: e.name })) })).filter((g) => g.items.length);
 }
 
 function fromLibrary(id: string): Partial<DoneExercise> | undefined {
@@ -158,7 +159,7 @@ export function DoneEditor({ rec, kind, date, units, history, plannedRec, onSave
         return (
           <div class={`done-edit${e.skipped ? ' skipped' : ''}`} key={i}>
             <div class="row" style="gap:8px;align-items:flex-end">
-              <button type="button" class="ex-thumb-btn" onClick={() => { const lib = fromLibrary(key); setSheet({ ex: { name: e.name, cue: e.cue ?? lib?.cue ?? '', why: e.why ?? lib?.why, equipment: e.equipment ?? lib?.equipment ?? [], sets: e.sets, reps: e.reps, holdSeconds: e.holdSeconds } }); }} aria-label={`Details: ${e.name}`} title="See its pictures and how to do it"><ExThumb name={e.name} exerciseId={e.exerciseId} size={44} /></button>
+              <button type="button" class="ex-thumb-btn" onClick={() => { const lib = fromLibrary(key); setSheet({ ex: { name: e.name, cue: e.cue ?? lib?.cue ?? '', why: e.why ?? lib?.why, equipment: e.equipment ?? lib?.equipment ?? [], sets: e.sets, reps: e.reps, holdSeconds: e.holdSeconds } }); }} aria-label={`Details: ${e.name}`} title={seeTitle(e.name, e.exerciseId)}><ThumbOrMore name={e.name} exerciseId={e.exerciseId} /></button>
               <div class="field" style="flex:1;min-width:0">
                 <label>{kind === 'mobility' ? 'Stretch' : 'Exercise'}</label>
                 <select value={key} onChange={(ev) => { const v = (ev.target as HTMLSelectElement).value; const lib = fromLibrary(v); if (lib) set(i, { ...lib, holdSeconds: lib.holdSeconds ?? e.holdSeconds }); }}>

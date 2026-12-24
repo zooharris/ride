@@ -4,6 +4,7 @@ import { exercisesFor, firstFirst, lightLoad, type Pattern } from './strength';
 import { MOBILITY } from './mobility';
 import { STRENGTH_SESSIONS, hasNeeds, strengthWorkout } from './strengthSessions';
 import { withTags } from './tags';
+import { ROUND1_EQUIPMENT } from './equipment';
 import { packWords } from '../engine/units';
 
 /** Load estimate for a strength session of these minutes and effort. */
@@ -55,11 +56,14 @@ export function readyMadeSessions(equipment: Equipment[]): Workout[] {
     { id: 'hip-power', effort: 7, name: 'Hips: power (25 min)', minutes: 25, purpose: 'The kick over a rise and the jump from the group: hips moved fast.', physiology: 'Rate of force development falls with age faster than strength does; moving moderate loads quickly keeps it.', patterns: ['hinge', 'hinge', 'single-leg', 'hip', 'carry'], sets: 4, reps: '6–8', load: 'Moderate, moved fast; full rest between sets', prefer: ['kb-swing|db-swing', 'hip-thrust', 'step-up', 'monster-walk', 'farmer-carry'] },
     { id: 'aero-trunk', effort: 4, name: 'Trunk for the aero position (20 min)', minutes: 20, purpose: 'A front and side trunk that holds a low position for hours.', physiology: 'Holding the aero position is a long isometric effort for the trunk; when it tires, the lower back and shoulders take over and the position collapses.', patterns: ['trunk', 'trunk', 'rotate', 'trunk', 'hip'], sets: 3, reps: '12', load: 'Bodyweight; holds of 40 seconds, breathing through every one', prefer: ['hollow-hold', 'side-plank', 'pallof|russian-twist', 'bird-dog', 'clamshell'] },
   ];
+  // These are put together from what the rider has, and stay as they were when a machine, a ball or straps is ticked as
+  // well (strength round 1, 24 Dec 2026): that equipment has its own sessions above, and does not replace what is here.
+  const themedEq: Equipment[] = eq.some((q) => ROUND1_EQUIPMENT.includes(q)) ? [...new Set<Equipment>([...eq.filter((q) => !ROUND1_EQUIPMENT.includes(q)), 'bodyweight'])] : eq;
   for (const t of themed) {
     if (RETIRED_THEMED.has(t.id)) continue;
     if (t.needs && !eq.includes(t.needs)) continue;
     if (t.needsAny && !t.needsAny.some((q) => eq.includes(q))) continue;
-    const have = t.only ?? eq;
+    const have = t.only ?? themedEq;
     const used = new Set<string>();
     const exercises: Exercise[] = [];
     // A prefer entry "a|b" names alternatives: whichever the rider has, and only one of them.

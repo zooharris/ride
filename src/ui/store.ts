@@ -15,6 +15,7 @@ import { lastDone, weightText } from '../engine/record';
 import { today } from '../engine/load';
 import { packUnit, sameSessionName, setPackUnit, weightUnitsOf } from '../engine/units';
 import { refreshMetrics } from '../data/metrics';
+import { ALL_EQUIPMENT } from '../library/equipment';
 import { REMEMBERED, setPlanDays, setRemembered, type PlanDays, type Remembered } from '../library/sendWhere';
 import { learnWalkRates, setWalkRates, WALK_RATES_KEY, type WalkRates } from '../engine/walkRates';
 
@@ -133,9 +134,8 @@ export function allWorkouts(mine: Workout[]): Workout[] {
 
 export function findWorkout(mine: Workout[], id: string): Workout | undefined {
   // A session the rider's equipment does not allow (shown under "Everything, gym included") is still found.
-  return mine.find((w) => w.id === id) ?? LIBRARY.find((w) => w.id === id) ?? readyMade().find((w) => w.id === id) ?? readyMade(EVERY_EQUIPMENT).find((w) => w.id === id);
+  return mine.find((w) => w.id === id) ?? LIBRARY.find((w) => w.id === id) ?? readyMade().find((w) => w.id === id) ?? readyMade(ALL_EQUIPMENT).find((w) => w.id === id);
 }
-const EVERY_EQUIPMENT: Equipment[] = ['bodyweight', 'dumbbells', 'bench', 'kettlebell', 'band', 'barbell', 'pullup-bar', 'dip-bars', 'treadmill', 'outdoor-walk'];
 
 /**
  * Put a workout on a date. A ready-made session is stored as its own copy

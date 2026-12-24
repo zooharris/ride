@@ -1,3 +1,4 @@
+import { EquipmentChoice } from './EquipmentChoice';
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import { addDays, today } from '../engine/load';
@@ -175,11 +176,8 @@ export function WeekFields({ av, setAv, masters, setMasters, profile }: { av: Av
           })}
         </div>
         <div class="field" style="margin-top:14px"><label>What you have</label>
-          <div class="chips">
-            {([['dumbbells', 'Dumbbells'], ['kettlebell', 'Kettlebell'], ['bench', 'Bench'], ['band', 'Bands'], ['barbell', 'Barbell'], ['pullup-bar', 'Pull-up bar'], ['dip-bars', 'Dip bars'], ['bodyweight', 'Bodyweight only'], ['trainer', 'Indoor trainer'], ['treadmill', 'Treadmill'], ['outdoor-walk', 'Somewhere to walk']] as Array<[Equipment, string]>).map(([q, l]) => (
-              <button key={q} class={`chip${av.equipment.includes(q) ? ' on' : ''}`} aria-pressed={av.equipment.includes(q)} onClick={() => toggleEquipment(q)}>{l}</button>
-            ))}
-          </div>
+          <EquipmentChoice have={av.equipment} onToggle={toggleEquipment} onSet={(equipment) => setAv({ ...av, equipment })}
+            more={[['bodyweight', 'Bodyweight only'], ['trainer', 'Indoor trainer'], ['treadmill', 'Treadmill'], ['outdoor-walk', 'Somewhere to walk']]} />
           <span class="faint small">{indoorDays(av).length ? `Rides on ${dayOrder().filter((d) => indoorDays(av).includes(d)).map((d) => DAYS[d]).join(', ')} are planned for the indoor trainer, and the others for outdoors.` : 'Every ride is planned for outdoors.'}</span>
         </div>
         <div class="row wrap" style="margin-top:14px;gap:18px">

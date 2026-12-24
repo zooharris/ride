@@ -135,10 +135,11 @@ function compute(w: Workout): Contribution {
       patterns.push(d.pattern);
       d.qualities.forEach((q, i) => { qualities[q] = (qualities[q] ?? 0) + (i === 0 ? 1 : 0.5); });
       for (const q of e.equipment ?? d.equipment) if (q !== 'bodyweight') needs.add(q);
+      for (const q of d.also ?? []) needs.add(q);
     }
     const quality = w.strength?.quality ?? (Object.entries(qualities).sort((a, b) => b[1] - a[1])[0]?.[0] as StrengthQuality | undefined);
     const legs = patterns.filter((p) => LEG_PATTERNS.includes(p)).length / Math.max(1, patterns.length);
-    const upper = patterns.filter((p) => p === 'push' || p === 'pull').length / Math.max(1, patterns.length);
+    const upper = patterns.filter((p) => p === 'push' || p === 'pull' || p === 'arms').length / Math.max(1, patterns.length);
     const focus: StrengthFocus = w.strength?.focus ?? (upper >= 0.4 ? 'upper' : legs >= 0.5 ? 'legs' : 'full');
     return { kind: 'strength', minutes, tss, at, dominant: 'easy', work: 0, quality, qualities, focus, patterns, needs: w.strength?.needs ?? [...needs] };
   }

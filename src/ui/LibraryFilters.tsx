@@ -83,13 +83,13 @@ export const NO_FILTERS: Filters = { query: '', purpose: 'all', intensity: 'all'
 
 /**
  * What a strength session works (Part D batch 2, 11 Nov 2026), from its exercises' movement patterns: push, pull,
- * posterior chain (any hinge: deadlifts, swings, hip thrusts, bridges, good mornings, Nordic lowering) and trunk.
+ * posterior chain (any hinge: deadlifts, swings, hip thrusts, bridges, good mornings, Nordic lowering), trunk, and arms (strength round 1, 24 Dec 2026).
  */
-export type Includes = 'push' | 'pull' | 'posterior' | 'trunk';
-export const INCLUDES: Includes[] = ['push', 'pull', 'posterior', 'trunk'];
-export const INCLUDES_LABEL: Record<Includes, string> = { push: 'Push', pull: 'Pull', posterior: 'Posterior chain', trunk: 'Trunk' };
+export type Includes = 'push' | 'pull' | 'posterior' | 'trunk' | 'arms';
+export const INCLUDES: Includes[] = ['push', 'pull', 'posterior', 'trunk', 'arms'];
+export const INCLUDES_LABEL: Record<Includes, string> = { push: 'Push', pull: 'Pull', posterior: 'Posterior chain', trunk: 'Trunk', arms: 'Arms' };
 const PATTERN_OF = new Map(EXERCISES.map((e) => [e.name, e.pattern]));
-const INCLUDES_PATTERN: Record<Includes, string> = { push: 'push', pull: 'pull', posterior: 'hinge', trunk: 'trunk' };
+const INCLUDES_PATTERN: Record<Includes, string> = { push: 'push', pull: 'pull', posterior: 'hinge', trunk: 'trunk', arms: 'arms' };
 /** Whether a session has at least one exercise of that kind of movement. */
 export const sessionIncludes = (w: Pick<Workout, 'exercises'>, x: Includes): boolean => (w.exercises ?? []).some((e) => PATTERN_OF.get(e.name) === INCLUDES_PATTERN[x]);
 
@@ -288,6 +288,7 @@ export function NothingMatches({ f }: { f: Filters }) {
   if (f.show === 'favorites') return <div class="empty small"><b>No favorites here yet.</b><span class="small muted">Tap the star on any workout to keep it in Favorites.</span></div>;
   if (f.show === 'mine') return <div class="empty small"><b>None of yours match.</b><span class="small muted">Clear the other filters, or make one with New workout.</span></div>;
   if (f.show === 'recent') return <div class="empty small"><b>Nothing done here in the last 90 days.</b><span class="small muted">Workouts you complete from the calendar show up here.</span></div>;
+  if (f.includes.join() === 'arms' && !narrowed({ ...f, includes: [] })) return <div class="empty small"><b>No session here has arm work.</b><span class="small muted">In the Library, arm work comes at the end of upper-body sessions that use gym machines, suspension straps or a stability ball. Choose Everything, gym included, to see them, or add an arm exercise to a session of your own.</span></div>;
   return <div class="empty small"><b>Nothing matches.</b><span class="small muted">Widen the length, choose another purpose, or clear the search.</span></div>;
 }
 

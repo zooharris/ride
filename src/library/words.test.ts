@@ -57,6 +57,16 @@ describe('the Library’s rides are in plain English', () => {
     for (const w of rides) { expect(w.physiology, w.id).toMatch(/^[A-Z].*\.$/); expect(w.physiology!.split(' ').length, w.id).toBeGreaterThanOrEqual(9); expect(w.physiology, w.id).not.toContain(';'); }
     expect(new Set(own).size).toBe(own.length);
   });
+  it('a VO2max ride held just above threshold says so: nobody is told it is as hard as riding gets (24 Dec 2026)', () => {
+    let gentle = 0;
+    for (const w of rides.filter((x) => x.family === 'vo2max')) {
+      const hard = flattenSteps(w.blocks).filter((s) => s.intensity > 1);
+      if (!hard.length || Math.max(...hard.map((s) => (s.intensity + (s.intensityHigh ?? s.intensity)) / 2)) > 1.085 || Math.max(...hard.map((s) => s.seconds)) > 180) continue;
+      gentle++;
+      for (const t of texts(w)) expect(t.replace(/No single effort is very hard/, ''), w.id).not.toMatch(/very hard|as hard as you can|only a word or two|far above/i);
+    }
+    expect(gentle).toBe(11);
+  });
   it('a rider is told to go all out only on a ride with a sprint in it, and every cue is short enough', () => {
     for (const w of rides) {
       const sprints = [...flattenSteps(w.blocks), ...flattenSteps(w.road ?? [])].some((s) => s.allOut);

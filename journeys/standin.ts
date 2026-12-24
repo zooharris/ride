@@ -143,7 +143,8 @@ export interface MadeUpHistory {
 
 /** Choices for a journey's stand-in (9 Dec 2026). `gps`: the rides are recorded with GPS. `maps`: the map service answers
  *  (from the made-up town); without it every map request is refused, as with no connection. */
-export interface StandInOptions { gps?: boolean; maps?: boolean; /** A ride done this morning too, so Today shows a done ride. */ rideToday?: boolean; /** The rider's year, handed in whole. */ history?: MadeUpHistory }
+export interface StandInOptions { gps?: boolean; maps?: boolean; /** A ride done this morning too, so Today shows a done ride. */ rideToday?: boolean; /** The rider's year, handed in whole. */ history?: MadeUpHistory;
+  /** The account holds rides and nothing about the rider: no FTP, no heart rates, no weight, no zones, and no load on any activity (24 Dec 2026). */ noNumbers?: boolean }
 
 const json = (route: Route, body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
@@ -154,6 +155,11 @@ export async function standIn(page: Page, kind: RiderKind, shared?: Ledger, opts
   const r = kind === 'new' ? undefined : { ...rider(kind), gps: !!opts.gps };
   const own = opts.history;
   if (r && own) { r.activities = [...own.activities]; r.wellness = own.wellness; r.athlete.icu_garmin_last_upload = own.lastUpload; }
+  if (r && opts.noNumbers) {
+    r.athlete = { id: r.athlete.id, name: r.athlete.name, sportSettings: [{ id: 1, types: ['Ride', 'VirtualRide'] }, { id: 2, types: ['Run'] }] };
+    for (const a of r.activities) for (const k of Object.keys(a)) if (/^icu_(ftp|eftp|intensity|training_load|zone_times|hr_zone_times)$/.test(k)) delete a[k];
+    r.wellness = r.wellness.map(({ id, hrv, sleepSecs }) => ({ id, hrv, sleepSecs }));
+  }
   if (r && opts.rideToday) r.activities.push({ ...r.activities.find((a) => a.name === 'Endurance'), id: 'i999', start_date_local: `${day(0)}T07:00:00`, name: 'Morning ride' });
   let nextId = 5000 + ledger.events.length * 100 + Math.floor(Math.random() * 90);
   // Registered first, so matched last: anything not served locally and not Intervals.icu is refused.

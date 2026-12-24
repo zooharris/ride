@@ -440,6 +440,8 @@ export function shapedLikeTest(kind: 'ramp' | '20min', watts: number[] | undefin
   return best >= rest * 1.25 && Math.abs(mean(end - N, end - N / 2) - mean(end - N / 2, end)) <= best * 0.1;
 }
 
+/** The threshold heart-rate test's name in the Library until 24 Dec 2026: rides sent and ridden under it are still that test. */
+const FORMER_LTHR_NAME = 'lthr test, 30 minutes';
 /**
  * Whether a ride is read as the test it is matched to, and its FTP offered (24 Dec 2026). Being matched is not enough:
  * the match can be wrong, and an FTP taken from an ordinary ride is far too low. It is read when it was ridden in the
@@ -449,7 +451,8 @@ export function shapedLikeTest(kind: 'ramp' | '20min', watts: number[] | undefin
 export function readAsTest(kind: 'ramp' | '20min' | 'lthr', o: { name: string; testName: string; /** The player's recording, when this device has it. */ rec?: { test?: { kind: string }; workoutId?: string }; /** The test the session it was started from is, if it is one. */ recIs?: string; watts?: number[]; heartrate?: number[]; time?: number[]; pauses?: Array<[number, number]> }): boolean {
   if (o.rec?.test) return o.rec.test.kind === kind;
   if (o.rec?.workoutId) return o.recIs === kind;
-  return o.name.trim().toLowerCase() === o.testName.trim().toLowerCase() || (kind === 'lthr' ? shapedLikeLthrTest(o.heartrate, o.time, o.pauses) : shapedLikeTest(kind, o.watts, o.time));
+  const name = o.name.trim().toLowerCase();
+  return name === o.testName.trim().toLowerCase() || (kind === 'lthr' && name === FORMER_LTHR_NAME) || (kind === 'lthr' ? shapedLikeLthrTest(o.heartrate, o.time, o.pauses) : shapedLikeTest(kind, o.watts, o.time));
 }
 
 /** Whether a stream's timestamps are one a second with no gaps. */

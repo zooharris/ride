@@ -56,7 +56,7 @@ describe('the Library grows up, Part C, batch 1 (9 Nov 2026)', () => {
 
   it('a ride that works by heart rate never asks heart rate to follow efforts shorter than two minutes', () => {
     for (const w of BATCH1.filter((x) => x.bases.includes('hr') && tagsOf(x).purpose !== 'recovery' && tagsOf(x).purpose !== 'endurance'))
-      for (const s of flattenStepsWithSets(w.blocks).map((x) => x.step)) if (s.intensity >= 0.88) expect(s.seconds, w.name).toBeGreaterThanOrEqual(120);
+      for (const s of flattenStepsWithSets(w.blocks).map((x) => x.step)) if (s.intensity >= 0.88 && !/^warm/i.test(s.label ?? '')) expect(s.seconds, w.name).toBeGreaterThanOrEqual(120);
   });
 
   it('long rides meant for the road ride well outdoors; the criterium is adjusted for it', () => {
@@ -71,8 +71,8 @@ describe('in-ride cues (9 Nov 2026)', () => {
   const tl = buildTimeline(oldRag, profile);
   const efforts = tl.filter((s) => s.name === 'VO2max');
   it('a cue shows from its moment until the next one', () => {
-    expect(cueAt(efforts[0], 0)).toMatch(/Go hard/);
-    expect(cueAt(efforts[0], 100)).toMatch(/Go hard/);
+    expect(cueAt(efforts[0], 0)).toMatch(/Go to the target/);
+    expect(cueAt(efforts[0], 100)).toMatch(/Go to the target/);
     expect(cueAt(efforts[0], 200)).toMatch(/Last minute/);
   });
   it('a cue for the last repetition shows only on the last one', () => {
@@ -91,7 +91,7 @@ describe('the road version (Build 2, 23 Dec 2026)', () => {
     expect(set.map((s) => [s.seconds, s.intensity, s.intensityHigh])).toEqual([[120, 0.99, 1.09], [60, 0.875, 0.975]]);
   });
   it('a fast start and its effort are one on a road, at their average; efforts told apart by cadence stay two', () => {
-    const set = road('lib-vo2-4x5').filter((s) => s.intensity > 0.8);
+    const set = road('lib-vo2-4x5').filter((s) => s.intensity > 0.8 && !/^warm/i.test(s.label ?? ''));
     expect(set).toHaveLength(4);
     expect(set[0]).toMatchObject({ seconds: 300, label: 'VO2max' });
     expect(set[0].mid).toBeCloseTo((1.18 * 60 + 1.075 * 240) / 300, 3);

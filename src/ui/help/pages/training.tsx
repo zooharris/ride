@@ -716,7 +716,7 @@ export const TRAINING_PAGES: Article[] = [
         <Table head={['On the card', 'What it tells you']} rows={[
           ['Purpose', 'The label names the ability the ride trains, such as endurance or threshold. Each purpose has a color of its own.'],
           ['Shape', 'Each block is one step. A taller block asks for more power, and its color is its zone.'],
-          ['Name and description', 'The description says what the ride contains, such as “Sweet Spot 3 × 12”, which is three efforts of twelve minutes.'],
+          ['Name and description', 'The description says what the ride contains, such as “Sweet spot 3 × 12”, which is three efforts of twelve minutes.'],
           ['Time, load and intensity', `The load is the ride’s ${load()}, and the intensity is its ${midSentence(metricNames().intensity)}.`],
         ]} />
         <Sec>On a computer and on a phone</Sec>
@@ -892,7 +892,7 @@ export const TRAINING_PAGES: Article[] = [
         <Table head={['Test', 'When to choose it']} rows={[
           ['Ramp Test', 'Choose it when you have a smart trainer. The trainer sets the pace for you, and the test is the first step toward a Verified FTP.'],
           ['20-Minute FTP Test', 'Choose it when you want to test outdoors, or without a trainer that Antogo can control.'],
-          ['LTHR Test, 30 minutes', 'Choose it when you train by heart rate. It gives your threshold heart rate, from the last twenty of thirty minutes ridden as hard as you can hold evenly. It needs only a heart-rate sensor, and it gives no FTP. Until you accept the number, the plan’s daily check suggests easy rides in place of the harder ones.'],
+          ['Threshold heart-rate test, 30 minutes', 'Choose it when you train by heart rate. It gives your threshold heart rate, from the last twenty of thirty minutes ridden as hard as you can hold evenly. It needs only a heart-rate sensor, and it gives no FTP. Until you accept the number, the plan’s daily check suggests easy rides in place of the harder ones.'],
         ]} />
         <p>The result is also on the test’s page in Activities, and you can update from there later.</p>
       </>

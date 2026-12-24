@@ -78,6 +78,7 @@ describe('what is read as the test', () => {
     expect(readAsTest('lthr', { ...o, heartrate: undefined, rec: { workoutId: test.id, test: { kind: 'lthr' } } })).toBe(true);
     expect(readAsTest('lthr', { ...o, heartrate: undefined, rec: { workoutId: test.id }, recIs: 'lthr' })).toBe(true);
     expect(readAsTest('lthr', { ...o, heartrate: undefined, name: test.name })).toBe(true);
+    expect(readAsTest('lthr', { ...o, heartrate: undefined, name: 'LTHR Test, 30 minutes' })).toBe(true); // its name before 24 Dec 2026
     expect(readAsTest('lthr', o)).toBe(true);
   });
   it('never a ride recorded as another session, or one that only shares its day', () => {

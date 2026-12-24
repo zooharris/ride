@@ -59,8 +59,8 @@ describe('the limit', () => {
     expect(shownShare(libraryById('lib-ramp')!, small)).toBeUndefined();
   });
   it('a day outdoors goes by the road version, as the ride\'s page on that day does (24 Dec 2026)', () => {
-    const r = { ftp: 160, stc: { joules: 5000, fast: 0.3 } }, w = libraryById('g-thunder-ridge-4')!, road = stcDemand(rideVersion(w, 'outdoor', 160).blocks, 160, r.stc)!;
-    expect([shownShare(w, r), shownShare(w, r, 'trainer'), shownShare(w, r, 'outdoor')]).toEqual([0.9, 0.9, Math.round(road.peak * 100) / 100]);
+    const r = { ftp: 200, stc: { joules: 7000, fast: 0.3 } }, w = libraryById('g-damascus-1')!, road = stcDemand(rideVersion(w, 'outdoor', 200).blocks, 200, r.stc)!;
+    expect([shownShare(w, r), shownShare(w, r, 'trainer'), shownShare(w, r, 'outdoor')]).toEqual([0.83, 0.83, Math.round(road.peak * 100) / 100]);
     expect([withinStc(w, r), withinStc(w, r, 'outdoor'), mayPropose(w, r, 'outdoor')]).toEqual([false, true, true]);
     expect(proposable([w, libraryById('lib-z2-105')!], r, (x) => x === w, undefined, 'outdoor')).toContain(w);
   });

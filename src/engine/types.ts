@@ -127,7 +127,7 @@ export interface WorkoutStep {
    * the step's end. `rep` limits a line in a repeated set to one repetition ('last' for the final one).
    * Not sent to the Garmin, which shows the step's label as it always has.
    */
-  cues?: Array<{ at: number; text: string; rep?: number | 'last'; kind?: CueKind }>;
+  cues?: Array<{ at: number; text: string; rep?: number | 'last'; kind?: CueKind; /** What it says in the road version, where that differs (steps joined there make the next effort longer). */ road?: string }>;
   /**
    * All out (12 Nov 2026, the ride design guide, section 6): no target. The player lets go of the trainer and the
    * rider pushes freely; a bike computer gets an open step. `intensity` is then only the stand-in a load estimate

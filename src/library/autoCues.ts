@@ -11,12 +11,11 @@ type Cue = NonNullable<WorkoutStep['cues']>[number];
 const LABELLED: Array<[RegExp, string]> = [
   [/^warm/i, 'Ease in. Ride very gently and let your legs warm up.'],
   [/^pickup/i, 'A short pickup. Lift the pace, then settle back.'],
-  [/^burst/i, 'Burst! Short and hard.'],
-  [/^surge/i, 'A hard push. Keep it even until it ends.'],
+  [/^push/i, 'A hard push. Keep it even until it ends.'],
   [/^hard start/i, 'Start hard to bring your breathing up, then settle.'],
   [/^sprint/i, 'Sprint! As hard as you can until it ends.'],
   [/^(blow out|hard five minutes)/i, 'Five hard minutes, so the test does not come as a shock.'],
-  [/^high cadence|^spin-up/i, 'Spin it up: a quick cadence at an easy effort. Smooth, no bouncing.'],
+  [/^quick pedaling|^spin-up/i, 'Spin it up: a quick cadence at an easy effort. Smooth, no bouncing.'],
   [/^climb/i, 'A climb. Seated, steady pressure to the top.'],
   [/^finish/i, 'The finish. Hold it to the end.'],
   [/^test/i, 'The test. As hard as you can hold evenly to the end.'],
@@ -44,12 +43,12 @@ function byEffort(s: WorkoutStep, afterWork: boolean, first: boolean, last: bool
 
 const isWork = (s: WorkoutStep) => !['recovery', 'endurance'].includes(kindOf(middleOf(s)));
 
-function cuesFor(s: WorkoutStep, afterWork: boolean, first: boolean, last: boolean, inRepeat: number): Cue[] {
+function cuesFor(s: WorkoutStep, afterWork: boolean, first: boolean, last: boolean, inRepeat: number, more = false): Cue[] {
   const label = s.label ?? '';
   const text = LABELLED.find(([re]) => re.test(label))?.[1] ?? byEffort(s, afterWork, first, last);
   const out: Cue[] = [{ at: 0, text }];
   if (isWork(s) && s.seconds >= 8 * 60) out.push({ at: -60, text: 'Last minute. Hold it to the end.' });
-  if (isWork(s) && inRepeat >= 3 && s.seconds >= 60) out.push({ at: 0, text: 'The last one. Finish it as well as the first.', rep: 'last' });
+  if (isWork(s) && inRepeat >= 3 && s.seconds >= 60) out.push({ at: 0, text: more ? 'The last of this set. The same effort as the others.' : 'The last one. Finish it as well as the first.', rep: 'last' });
   return out;
 }
 
@@ -64,13 +63,15 @@ export function withAutoCues(w: Workout): Workout {
       prevWork = isWork(b);
       return s;
     }
+    // "The last one" is said only when no more hard riding follows the set.
+    const more = w.blocks.slice(bi + 1).some((x) => (x.kind === 'step' ? [x] : x.steps).some((y) => isWork(y) && !/^(warm|cool)/i.test(y.label ?? '')));
     // Inside a repeat, the step before the first is the set's last step (from the second round on).
     const steps = b.steps.map((s, si) => {
       const before = si > 0 ? b.steps[si - 1] : b.steps[b.steps.length - 1];
       const afterWork = si > 0 ? isWork(before) : prevWork || (b.times > 1 && isWork(before));
       // "The last one" goes on the set's last hard step only, so an over-under says it once.
       const lastWork = b.steps.map(isWork).lastIndexOf(true);
-      return s.cues?.length ? s : { ...s, cues: cuesFor(s, afterWork, false, false, si === lastWork ? b.times : 0) };
+      return s.cues?.length ? s : { ...s, cues: cuesFor(s, afterWork, false, false, si === lastWork ? b.times : 0, more) };
     });
     prevWork = isWork(b.steps[b.steps.length - 1]);
     return { ...b, steps };

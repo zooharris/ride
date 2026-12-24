@@ -87,6 +87,8 @@ export const STRENGTH_R1: StrengthSessionDef[] = [
     purpose: 'The front and the back of the thighs in turn, with squats and lunges on either side of the machines.' },
   { id: 'r1-endurance-legs-curl', name: 'Legs: endurance, squats and leg curl', quality: 'endurance', focus: 'legs', needs: ['leg-curl'], ids: ['bw-squat', 'leg-curl', 'walking-lunge', 'tibialis-raise', 'side-plank'],
     purpose: 'Many squats and lunges with the hamstrings worked between them, and the shins.' },
+  { id: 'r1-endurance-legs-extension', name: 'Legs: endurance, squats and leg extension', quality: 'endurance', focus: 'legs', needs: ['leg-extension'], ids: ['bw-squat', 'leg-extension', 'glute-bridge', 'walking-lunge', 'side-plank'],
+    purpose: 'Many squats and lunges with the front of the thighs worked between them, and a bridge for the glutes.' },
   { id: 'r1-endurance-legs-roman', name: 'Legs: endurance, back extensions and lunges', quality: 'endurance', focus: 'legs', needs: ['roman-bench'], ids: ['back-extension', 'walking-lunge', 'wall-sit', 'calf-raise', 'roman-side-bend'],
     purpose: 'The lower back, glutes and thighs for many repetitions: what holds the riding position on a long climb.' },
   { id: 'r1-endurance-legs-ball', name: 'Legs: endurance, stability ball', quality: 'endurance', focus: 'legs', needs: ['stability-ball'], ids: ['ball-wall-squat', 'ball-hamstring-curl', 'walking-lunge', 'calf-raise', 'ball-knee-tuck', 'side-plank'],

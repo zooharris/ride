@@ -1071,7 +1071,7 @@ export const TRAINING_PAGES: Article[] = [
         <p>Sessions for power, endurance and one leg at a time keep the same number of sets. Their repetitions suit the work: fewer and faster for power, more for endurance, and slower for one leg at a time. The sessions under <b>For a purpose</b> have their own sets and repetitions.</p>
         <Sec>Adding a session</Sec>
         <p><b>Add to a date</b> puts the session on your calendar at the level shown. {APP_SHORT_NAME} remembers both the level and the equipment choice.</p>
-        <p>In a plan, you do not have to choose. The planner picks the session and sets its level to match the week. Between them, the sessions use every exercise that <b>New workout</b> offers for your equipment.</p>
+        <p>In a plan, you do not have to choose. The planner picks the session and sets its level to match the week. Between them, the sessions use every exercise that <b>New workout</b> offers for your equipment, apart from some arm exercises that you can add to a session of your own.</p>
       </>
     ),
   }),
@@ -1090,12 +1090,12 @@ export const TRAINING_PAGES: Article[] = [
         ]} />
         <p>Select <b>Add to a date</b> to put a routine on your calendar.</p>
         <Sec>Pictures of the exercises</Sec>
-        <p>Strength and mobility exercises have pictures that show where the movement starts and where it finishes. Select a picture to see it larger, with a short instruction. You find them in these places:</p>
+        <p>Most strength exercises and every stretch have pictures that show where the movement starts and where it finishes. Select a picture to see it larger, with a short instruction. You find them in these places:</p>
         <Facts items={[
           { title: 'On Today', text: 'A strip of pictures is under each strength or mobility session.' },
           { title: 'In the Library', text: 'Each card shows the first few exercises.' },
-          { title: 'On a session’s page', text: 'Every exercise is shown, before and after you do the session.' },
-          { title: 'In New workout', text: 'A picture is beside each exercise as you build.' },
+          { title: 'On a session’s page', text: 'Every exercise has its instructions, with its pictures above or beside them, before and after you do the session.' },
+          { title: 'In New workout', text: 'A picture is beside each exercise that has one as you build.' },
         ]} />
       </>
     ),

@@ -43,9 +43,9 @@ describe('Library, Batch 5c', () => {
     expect(names('lib-str-hip-power').filter((n) => /swing/i.test(n))).toHaveLength(1);
     expect(names('lib-sq-heavy-legs-kb')).toContain('Kettlebell single-leg deadlift');
   });
-  it('every mobility routine uses stretches that exist; every exercise in the Library is one of the 108 (22 added 11 Nov 2026)', () => {
+  it('every mobility routine uses stretches that exist; every exercise in the Library is one of the 153 (22 added 11 Nov 2026, 45 added 24 Dec 2026)', () => {
     const known = new Set([...EXERCISES.map((e) => e.name), ...MOBILITY.map((m) => m.name)]);
-    expect(known.size).toBe(108);
+    expect(known.size).toBe(153);
     for (const w of readyMadeSessions(EVERYTHING)) for (const e of w.exercises ?? []) expect(known.has(e.name), e.name).toBe(true);
     for (const w of readyMadeSessions(EVERYTHING).filter((x) => x.kind === 'mobility')) expect(w.exercises!.length).toBeGreaterThanOrEqual(4);
   });
@@ -67,7 +67,8 @@ describe('strength by quality (30 Oct 2026)', () => {
   };
   for (const [name, eq] of Object.entries(SETS)) {
     it(`every exercise New workout offers for ${name} is in at least one Library session for it`, () => {
-      const offered = EXERCISES.filter((e) => e.equipment.some((q) => eq.includes(q))).map((e) => e.name);
+      // Arm work with dumbbells, bands or no equipment can be added in New workout by everyone; the Library's own sessions with it use the equipment of strength round 1 (24 Dec 2026).
+      const offered = EXERCISES.filter((e) => e.pattern !== 'arms' && e.equipment.some((q) => eq.includes(q))).map((e) => e.name);
       const inLibrary = new Set(readyMadeSessions(eq).filter((w) => w.kind === 'strength').flatMap((w) => (w.exercises ?? []).map((e) => e.name)));
       expect(offered.filter((n) => !inLibrary.has(n))).toEqual([]);
     });

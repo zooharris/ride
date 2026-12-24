@@ -29,7 +29,7 @@ export interface StrengthSessionDef {
 
 const LEGS = 'legs and trunk', UPPER = 'upper body and posterior chain';
 
-export const STRENGTH_SESSIONS: StrengthSessionDef[] = [
+const BEFORE_ROUND1: StrengthSessionDef[] = [
   // Heavy strength
   { id: 'heavy-legs', name: 'Heavy legs', quality: 'heavy', focus: 'legs', needs: ['dumbbells', 'bench'], ids: ['db-front-squat', 'split-squat', 'db-deadlift', 'hip-thrust', 'calf-raise', 'plank'],
     purpose: 'Few reps, big lifts for the legs: the strength riding alone never builds, and which fades fastest with age.' },
@@ -109,9 +109,24 @@ export const STRENGTH_SESSIONS: StrengthSessionDef[] = [
   ...STRENGTH_D1,
   // Part D, batch 2 (11 Nov 2026)
   ...STRENGTH_D2,
-  // Strength round 1 (24 Dec 2026)
-  ...STRENGTH_R1,
 ];
+
+/**
+ * The sessions of strength round 1 (24 Dec 2026) take turns with the ones there were: each follows an older session of
+ * the same quality, focus and amount of equipment, and the rest come at the end. A plan that finds several equally good
+ * takes the first in this list, so a rider with machines is given both kinds in turn (machines are added to free-weight
+ * work and do not replace it). For a rider without the new equipment the older sessions keep the order they had.
+ */
+function takingTurns(before: StrengthSessionDef[], added: StrengthSessionDef[]): StrengthSessionDef[] {
+  const like = (s: StrengthSessionDef) => `${s.quality}|${s.focus}|${s.needs.length}`;
+  const left = [...added];
+  const out = before.flatMap((s) => {
+    const i = left.findIndex((x) => like(x) === like(s));
+    return i < 0 ? [s] : [s, ...left.splice(i, 1)];
+  });
+  return [...out, ...left];
+}
+export const STRENGTH_SESSIONS: StrengthSessionDef[] = takingTurns(BEFORE_ROUND1, STRENGTH_R1);
 
 // ---------------------------------------------------------------------------
 // Doses. Sets and reps by quality and level; trunk, hip, carry and arm work takes the lighter set count.

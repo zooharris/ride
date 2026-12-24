@@ -702,7 +702,7 @@ export async function retargetFootSessions(c: IntervalsCredentials | null): Prom
  * entry's slot, date and plan membership are kept; if it was already on the
  * Garmin the old event is removed and the new one waits to be sent.
  */
-export async function replacePlanned(p: PlannedWorkout, w: Workout, basis: Basis): Promise<'replaced' | 'already'> {
+export async function replacePlanned(p: PlannedWorkout, w: Workout, basis: Basis, o: { /** The rider is offered Undo: the workout replaced is kept until that has passed (undoWindowPassed). */ undoable?: boolean } = {}): Promise<'replaced' | 'already'> {
   // Replacing with a workout that is already another entry on that day would make a duplicate (Batch 10 B).
   if (await alreadyOnDay(w, p.date, p.id)) return 'already';
   const c = await credentials();
@@ -710,9 +710,25 @@ export async function replacePlanned(p: PlannedWorkout, w: Workout, basis: Basis
   let workoutId = w.id;
   if (w.source === 'library' && w.kind !== 'ride') { workoutId = `gen-${newId()}`; await db.workouts.put({ ...w, id: workoutId, source: 'generated', libraryId: w.libraryId ?? w.id }); }
   await db.planned.put({ ...p, workoutId, basis: w.bases.includes(basis) ? basis : w.bases[0], status: 'planned', icuEventId: undefined, activityId: undefined, userEdited: p.planId ? true : p.userEdited, replacedAt: new Date().toISOString() });
-  await pruneOrphanWorkouts();
+  if (!o.undoable) await pruneOrphanWorkouts();
   notify();
   return 'replaced';
+}
+
+/**
+ * A move or a replacement taken back (24 Dec 2026): the entry is as it was, and the change back is the newer one, so the
+ * rider's other devices take it too. Only for a session that was not sent: what has come off another service cannot be
+ * put back exactly. Nothing is done when the entry has changed again since.
+ */
+export const undoable = (before: PlannedWorkout): boolean => !before.icuEventId && before.status !== 'sent' && before.status !== 'completed';
+export async function putBack(before: PlannedWorkout, changed: 'moved' | 'replaced'): Promise<boolean> {
+  const now = await db.planned.get(before.id);
+  if (!now || now.status === 'completed' || now.icuEventId || (changed === 'moved' ? now.workoutId !== before.workoutId : now.date !== before.date)) return false;
+  const { updatedAt: _stamp, ...was } = before as PlannedWorkout & { updatedAt?: string };
+  await db.planned.put({ ...was, [changed === 'moved' ? 'movedAt' : 'replacedAt']: new Date().toISOString() });
+  await pruneOrphanWorkouts();
+  notify();
+  return true;
 }
 
 /**
@@ -744,7 +760,7 @@ export async function removePlanned(id: string, mine: Workout[]): Promise<boolea
   if (!p) return false;
   const w = findWorkout(mine, p.workoutId);
   const what = `${w?.name ?? 'this session'} from ${fmtDate(p.date)}`;
-  const also = p.status === 'completed' ? ' The recording stays in Intervals.icu and in your activities; only the calendar entry goes.' : p.icuEventId ? ' It will also be removed from Intervals.icu and your devices.' : '';
+  const also = p.status === 'completed' ? ' The recording stays in your activities; only the calendar entry goes.' : p.icuEventId ? ' It will also be removed from Intervals.icu and your devices.' : '';
   if (!await ask(`Remove ${what}?${also}`)) return false;
   if (p.icuEventId && p.status !== 'completed') {
     const c = await credentials();

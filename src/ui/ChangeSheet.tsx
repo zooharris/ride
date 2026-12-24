@@ -11,7 +11,7 @@ import { fmtDate, quickMoveDays, quickMoveLabel } from './derived';
 import { PURPOSE_LABEL, tagsOf } from '../library/tags';
 import type { PlannedWorkout, Workout } from '../engine/types';
 import { KIND_LABEL, KindDot } from './screens/Plan';
-import { movePlanned, removePlanned, replacePlanned } from './planService';
+import { movePlanned, pruneOrphanWorkouts, putBack, removePlanned, replacePlanned, undoable } from './planService';
 import { toast } from './Toast';
 import { applyFilters, FilterBar, SortLine, useFilters } from './LibraryFilters';
 import { useMine } from './favorites';
@@ -31,7 +31,23 @@ export async function moveSession(data: AppData, p: PlannedWorkout, date: string
   const wasSent = p.status === 'sent';
   await movePlanned(p, date);
   const kindWord = kind === 'ride' ? 'a ride' : kind === 'walk' ? 'a walk' : kind ? `a ${KIND_LABEL[kind].toLowerCase()} session` : 'a session';
-  toast({ ok: true, text: `Moved ${w?.name ?? 'the session'} to ${fmtDate(date)}.${clash ? ` That day already has ${kindWord}.` : ''}${wasSent ? ' It came off Intervals.icu and your devices; send it again when you are ready.' : ''}` });
+  toast({ ok: true, text: `Moved ${w?.name ?? 'the session'} to ${fmtDate(date)}.${clash ? ` That day already has ${kindWord}.` : ''}${wasSent ? ' It came off Intervals.icu and your devices; send it again when you are ready.' : ''}`, action: undoAction(p, 'moved') });
+}
+
+/** Undo for a change just made, where the change can be taken back exactly (planService, undoable). */
+const undoAction = (before: PlannedWorkout, changed: 'moved' | 'replaced') => undoable(before)
+  ? { label: 'Undo', run: async () => { toast(await putBack(before, changed) ? { ok: true, text: 'Undone.' } : { ok: false, text: 'Not undone: this session has changed since.' }); } }
+  : undefined;
+
+/** Replace a session with another workout and say so. Returns false when that workout is already on that day. */
+export async function replaceSession(data: AppData, p: PlannedWorkout, nw: Workout, basis: 'power' | 'hr'): Promise<boolean> {
+  const was = findWorkout(data.mine, p.workoutId)?.name ?? 'the session';
+  const canUndo = undoable(p);
+  if (await replacePlanned(p, nw, basis, { undoable: canUndo }) === 'already') { toast({ ok: false, text: alreadyText(nw.name, p.date) }); return false; }
+  toast({ ok: true, text: `${fmtDate(p.date)}: ${nw.name} instead of ${was}.`, action: undoAction(p, 'replaced') });
+  // The workout replaced, when the plan made it, is let go once Undo has left the screen.
+  if (canUndo) setTimeout(() => void pruneOrphanWorkouts(), 6000);
+  return true;
 }
 
 /**
@@ -62,8 +78,8 @@ export function ChangeSheet({ data, planned, onClose, onDone, startWith }: {
   async function replace(nw: Workout) {
     setBusy(true);
     try {
-      if (await replacePlanned(planned, nw, basis) === 'already') { toast({ ok: false, text: alreadyText(nw.name, planned.date) }); return; }
-      toast({ ok: true, text: `${fmtDate(planned.date)}: ${nw.name} instead of ${w?.name ?? 'the session'}.` }); onClose(); onDone?.('replaced', planned);
+      if (!await replaceSession(data, planned, nw, basis)) return;
+      onClose(); onDone?.('replaced', planned);
     }
     finally { setBusy(false); }
   }

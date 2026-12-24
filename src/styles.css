@@ -2439,7 +2439,7 @@ html:not([data-theme='red']) .wk-tile:not(.tone-none) .wk-bar2 .live { width: 7p
 @container under (max-width: 230px) { .wind-field:not(.plain) .wf-word i, .wind-field:not(.plain) .wf-sub { display: none; } .wf-n { font-size: min(calc(100cqh - 30px), calc(36cqw / (var(--ch) * 0.535))); } }
 @container under (max-width: 130px) { .wf-word i, .wf-sub { display: none; } .wf-n, .wind-field.plain .wf-n { font-size: min(calc(100cqh - 24px), 44px); } }
 /* Squeezed: the side the wind is on goes, and the word stands beside the number. */
-@container under (max-height: 84px) { .wf-sub { display: none; } .wf-side { flex-direction: row; align-items: center; justify-content: flex-end; gap: 8px; } .wind-field.plain .wf-side { justify-content: flex-start; } .wf-n, .wind-field.plain .wf-n { font-size: min(100cqh, 44px); } }
+@container under (max-height: 84px) { .wf-sub { display: none; } .wf-side { flex-direction: row; align-items: baseline; align-content: center; flex-wrap: nowrap; justify-content: flex-end; gap: 8px; } .wind-field.plain .wf-side { justify-content: flex-start; } .wf-n, .wind-field.plain .wf-n { font-size: min(100cqh, 44px); } }
 @container under (max-height: 84px) and (max-width: 230px) { .wf-n, .wind-field.plain .wf-n { font-size: min(100cqh, 34px); } .wf-word { font-size: 15px; letter-spacing: 0; } }
 @container under (max-width: 130px) { .wind-field:not(.plain) .wf-word { display: none; } .wind-field .wf-n { font-size: min(100cqh, 34px); } .wind-field.plain .wf-side { gap: 5px; } .wind-field.plain .wf-n { font-size: min(100cqh, 28px); } .wind-field .wf-word { font-size: 12px; letter-spacing: 0; padding: 1px 4px; } }
 /* Weather ahead: the second line only where there is room for it, and no picture on the narrowest, where the words need the room. */
@@ -2494,3 +2494,4 @@ html[data-theme='red'] .tile.filled :is(.tl, .num, .tunit), html[data-theme='red
 /* Red night: marks drawn in a green or a blue come out nearly black under its wash, so they are red like the rest. */
 [data-theme='red'] .wk-sc-ring .left, [data-theme='red'] .home-tile .tile-icon { stroke: #ff4a3d; }
 [data-theme='red'] .pf-tag, [data-theme='red'] .map-start { background: #ff4a3d; color: #000; }
+[data-theme='red'] .next-turn.start .nt-icon, [data-theme='red'] .next-turn .nt-icon { color: #ff4a3d; }

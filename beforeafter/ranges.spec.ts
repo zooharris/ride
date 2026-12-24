@@ -10,7 +10,7 @@ import { NOW, onTheDay, prepare, SAFE, shooter } from './shots';
  * looking over the Library's rides as they are rewritten; the full set of pictures leaves these out.
  */
 const OUT = process.env.PICTURES_OUT ?? '';
-const RIDES = (process.env.PICTURES_RIDES ?? 'lib-ss-3x15,lib-tempo-3x15,lib-vo2-4x5,lib-long-150,b1-z2-rolling-60,b2-ou-3x12,b2-ou-4x8,b2-thr-progressive,b2-vo2-pyramid,b2-tempo-surges,b2-breakaway,g-damascus-2,trail-ss-4x15,b2-ou-2x20-long,lib-spin-45,lib-sprints').split(',');
+const RIDES = (process.env.PICTURES_RIDES ?? 'lib-ss-3x15,lib-tempo-3x15,lib-vo2-4x5,lib-long-150,b1-z2-rolling-60,b2-ou-3x12,b2-ou-4x8,b2-thr-progressive,b2-vo2-pyramid,b2-tempo-surges,b2-breakaway,g-damascus-2,trail-ss-4x15,b2-ou-2x20-long,lib-spin-45,lib-sprints,c-vo2-30-30,c-sprint-8x6,c-vo2-long-150').split(',');
 
 test('rides in both versions', async ({ page, context }, info) => {
   test.skip(!OUT || !/ranges/.test(process.env.PICTURES_ONLY ?? ''), 'run through npm run pictures -- <folder> --only ranges');
@@ -79,4 +79,68 @@ for (const [name, id, skips, seconds] of [['cadence', 'lib-ss-3x15', 1, 532], ['
   await at.take(page, `ranges-player-${name}-workout`, true);
   const ride = page.locator('.rp-dots button', { hasText: 'Ride' });
   if (await ride.isVisible().catch(() => false)) { await ride.click(); await page.clock.runFor(500); await at.take(page, `ranges-player-${name}`, true); }
+});
+
+/** The Replace list for a rider with no measured STC and for one with a small one (Stage C): 200 W, 7 kJ, 45% back. */
+test('the Replace list, without and with a measured STC', async ({ page, context }, info) => {
+  test.skip(!OUT || !/ranges/.test(process.env.PICTURES_ONLY ?? ''), 'run through npm run pictures -- <folder> --only ranges');
+  const { app, size } = info.project.metadata as { app: string; size: string };
+  const at = shooter(join(OUT, info.project.name), SAFE[size]);
+  await prepare(context, app);
+  await page.clock.setFixedTime(NOW);
+  await answers(page);
+  await onTheDay(() => setUp(page, 'power'));
+  const put = async (rows: Array<{ key: string; value: unknown }>, profile: object) => {
+    await page.goto('./web-version.json');
+    await page.evaluate(({ rows, profile }) => new Promise<void>((done, fail) => {
+      const open = indexedDB.open('ride');
+      open.onsuccess = () => {
+        const tx = open.result.transaction(['settings', 'profile'], 'readwrite');
+        for (const r of rows) tx.objectStore('settings').put({ ...r, updatedAt: '2026-12-07T19:00:00.000Z' });
+        const get = tx.objectStore('profile').get('me'); get.onsuccess = () => tx.objectStore('profile').put({ ...get.result, ...profile });
+        tx.oncomplete = () => { open.result.close(); done(); }; tx.onerror = () => fail(tx.error);
+      };
+    }), { rows, profile });
+    await page.goto('./');
+    await page.locator('main').waitFor();
+  };
+  const list = async (name: string) => {
+    await go(page, '#/calendar?v=list');
+    await go(page, '#/workout/lib-vo2-4x5?from=calendar&date=2026-12-16');
+    await page.getByRole('button', { name: 'Replace', exact: true }).first().click();
+    await page.getByRole('dialog').or(page.locator('.modal')).first().waitFor();
+    const fold = page.locator('.modal').getByRole('button', { name: /^Filters/ });
+    if (await fold.isVisible()) await fold.click();
+    await page.locator('.modal').getByRole('button', { name: 'VO2max', exact: true }).first().click();
+    const done = page.locator('.modal').getByRole('button', { name: 'Done', exact: true });
+    if (await done.isVisible()) await done.click();
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: join(OUT, info.project.name, `ranges-replace-${name}.png`) });
+  };
+  await put([], { ftp: 200, ftpSetOn: '2026-12-07' });
+  await go(page, '#/workout/lib-vo2-4x5');
+  await page.getByRole('button', { name: 'Ride today', exact: true }).click();
+  await page.waitForTimeout(1500);
+  await list('no-stc');
+  const tested = '2026-12-07', stamp = `${tested}T19:00:00.000Z`;
+  await put([{ key: 'ftpHistory', value: { entries: [{ from: tested, value: 200, source: 'stc', tested, at: stamp }] } },
+    { key: 'stcHistory', value: { entries: [{ from: tested, value: 7000, source: 'stc', lo: 6000, hi: 8000, back: 0.45, fast: 0.355, ftp: 200, ftpLo: 196, ftpHi: 204, tested, rampDate: '2026-12-01', rampFtp: 200, rideFtp: 200, at: stamp }] } }], { ftp: 200, ftpSetOn: tested });
+  await list('small-stc');
+  await go(page, '#/workout/lib-vo2-4x5'); await at.take(page, 'ranges-small-stc-page');
+});
+
+/** A rider whose FTP is not known: a ride's targets are shares of it, never watts; the Ramp Test is watts and nothing else. */
+test('a rider with no FTP', async ({ page, context }, info) => {
+  test.skip(!OUT || !/ranges/.test(process.env.PICTURES_ONLY ?? ''), 'run through npm run pictures -- <folder> --only ranges');
+  const { app, size } = info.project.metadata as { app: string; size: string };
+  const at = shooter(join(OUT, info.project.name), SAFE[size]);
+  await prepare(context, app);
+  await page.clock.setFixedTime(NOW);
+  await answers(page);
+  await onTheDay(() => setUp(page, 'new'));
+  await go(page, '#/workout/lib-ss-3x15'); await at.take(page, 'ranges-no-ftp-page');
+  await go(page, '#/workout/lib-ramp'); await at.take(page, 'ranges-no-ftp-ramp');
+  await go(page, '#/play/workout/lib-ss-3x15'); await at.take(page, 'ranges-no-ftp-player');
+  await go(page, '#/play/workout/lib-ramp'); await at.take(page, 'ranges-no-ftp-player-ramp');
+  await go(page, '#/library'); await page.waitForTimeout(500); await page.screenshot({ path: join(OUT, info.project.name, 'ranges-no-ftp-library.png') });
 });

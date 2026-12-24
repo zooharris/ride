@@ -133,7 +133,7 @@ export function Player({ data, parts }: { data: AppData; parts: string[] }) {
   if (!workout || workout.kind !== 'ride') {
     return <Frame><div class="pl-empty"><Empty title="That ride isn't here" action={<button class="btn" onClick={back}>Back</button>}>It may have been removed from your calendar or your workouts on another device.</Empty></div></Frame>;
   }
-  return <Frame fit bare={phoneScreen() || pad}><PreRide workout={workout} planned={planned} profile={profile} sim={sim} bt={bt} mine={data.mine} history={rideHistory(data, workout)} historyNoHealth={rideHistory(forCoach(data, false), workout)} /></Frame>;
+  return <Frame fit bare={phoneScreen() || pad}><PreRide key={`${planned?.id ?? ""}:${workout.id}`} workout={workout} planned={planned} profile={profile} sim={sim} bt={bt} mine={data.mine} history={rideHistory(data, workout)} historyNoHealth={rideHistory(forCoach(data, false), workout)} /></Frame>;
 }
 
 function Frame({ children, fit, bare }: { children: ComponentChildren; fit?: boolean; bare?: boolean }) {

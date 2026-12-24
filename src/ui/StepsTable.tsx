@@ -30,7 +30,7 @@ export function StepsTable({ blocks, profile, breath = true, explained }: { /** 
   return (
     <>
     {missing.length > 0 && !explained && !plain && <p class="faint small steps-missing">No {missing.join(' or ')}: each step shows its zone and its percentage of threshold. A test sets the number, and the targets appear here.</p>}
-    <table class="steps">
+    <table class={`steps${have.watts || have.bpm ? '' : ' shares-only'}`}>
       <tr><td /><td class="faint small">Step</td><td class="r faint small">Time</td>{!plain && <td class="r faint small share-col">% of FTP</td>}{have.watts && <td class="r faint small">Watts</td>}{have.bpm && <td class="r faint small">Heart rate<span class="u-head"> (bpm)</span></td>}{showBreath && <td class="r faint small" title={breathProvisional(profile) ? 'Provisional: your first breathing threshold is not yet known.' : 'Ventilation, as a share of your second breathing threshold and in liters a minute.'}>Breathing{breathProvisional(profile) ? ' (provisional)' : ''}</td>}</tr>
       {rows.map(({ step, set, inSet, setLabel }, i) => {
         const t = stepTargets(step, profile);

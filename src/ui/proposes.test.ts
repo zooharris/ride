@@ -1,5 +1,7 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
+import type { PlannedWorkout } from '../engine/types';
+import { demandOn } from './stcService';
 import { db, setSetting } from '../data/db';
 import { readStc, refreshThresholds, riderStc, writeStc } from '../data/thresholds';
 import { buildPacket } from '../coach/packet';
@@ -8,13 +10,13 @@ import { addDays, today } from '../engine/load';
 import { fastShare, withStc } from '../engine/stc';
 import { PLAN_STC_MOST, shownShare } from '../engine/stcRule';
 import { availabilityOf } from '../engine/sweep';
-import type { PlannedWorkout, Profile, Workout } from '../engine/types';
+import type { Profile, Workout } from '../engine/types';
 import { ADDED_FOR_STC } from '../library/batch3';
 import { LIBRARY, libraryById } from '../library/workouts';
 import { allWorkouts, loadAppData } from './store';
 import { applyPlan, buildPlan, getActivePlan, replan } from './planService';
 import { judgeInputs } from './judgeService';
-import { demandOf, demandOn, placedAbove, proposes, replaceList } from './stcService';
+import { demandOf, placedAbove, proposes, replaceList } from './stcService';
 
 /** Where the app proposes a ride (Build 2, Stage C, 24 Dec 2026): the plan, the Replace list and the coach, with and without a measured STC. */
 (globalThis as { navigator?: unknown }).navigator ??= { userAgent: 'test' };

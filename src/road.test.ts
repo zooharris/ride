@@ -42,6 +42,9 @@ describe('Cockpit always rides the road version (23 Dec 2026)', () => {
       expect(roadSteps(w, rider(250)).reduce((a, s) => a + s.seconds, 0), w.name).toBe(workoutStats(w.blocks).seconds);
       expect(Math.abs(workoutStats(r.blocks).tss - workoutStats(w.blocks).tss), w.name).toBeLessThanOrEqual(2);
     }
+    // Made easier, a range is still at least 20 watts wide.
+    const easier = new WorkoutRun(libraryById('lib-ss-3x15')!, rider(150), 'power', 0.9);
+    for (const s of easier.timeline) { const b = easier.band(s); if (!s.noFloor) expect(b.high - b.low, s.name).toBeGreaterThanOrEqual(20); }
     const w = libraryById('lib-ss-3x15')!, before = JSON.stringify(w);
     roadRide(w, rider(250));
     expect(JSON.stringify(w)).toBe(before);

@@ -322,8 +322,8 @@ export const AFTER_PAGES: Article[] = [
           <Table head={['Name', 'Form', 'What it means']} rows={[
             ['Fresh', `+${fresh} to +${top}`, 'You are rested. Aim for this range on the day of an event.'],
             ['Balanced', `−${-building} to +${fresh}`, 'Your training and your recovery are in balance, as in a recovery week.'],
-            ['Building', `−${-much} to −${-building}`, 'Your training is raising your fitness at a rate you can absorb.'],
-            ['Too much', `Below −${-much}`, 'You are doing more than you can absorb. An easier week is due.'],
+            ['Building', `Between −${-much} and −${-building}`, 'Your training is raising your fitness at a rate you can absorb.'],
+            ['Too much', `−${-much} or lower`, 'You are doing more than you can absorb. An easier week is due.'],
           ]} />
           <Sec>The days ahead</Sec>
           <p>After today, dashed lines carry all three forward over the sessions on your calendar. They show where you will be if you do them as planned.</p>

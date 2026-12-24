@@ -307,8 +307,8 @@ export const LESSONS: Lesson[] = [
           <h2 class="h-sec">Form</h2>
           <p>Form is your fitness minus your fatigue, and it says how fresh you are. Fitness rises only while fatigue stands above it, so form is negative whenever your training is building. Antogo names the ranges of form, and its charts shade them. Under Antogo’s metrics the ranges are these.</p>
           <ol class="h-ol">
-            <li><b>Building, from −{-much} to −{-building}.</b> You are training more than your body is used to, at a rate it can absorb. This is where fitness is gained.</li>
-            <li><b>Too much, below −{-much}.</b> You are doing more than you can absorb, and an easier week is due.</li>
+            <li><b>Building, between −{-much} and −{-building}.</b> You are training more than your body is used to, at a rate it can absorb. This is where fitness is gained.</li>
+            <li><b>Too much, −{-much} or lower.</b> You are doing more than you can absorb, and an easier week is due.</li>
             <li><b>Balanced, from −{-building} to +{fresh}.</b> Your training is about what you are used to, as in a recovery week.</li>
             <li><b>Fresh, from +{fresh} to +{top}.</b> You are rested. This is where to be on the day of an event, although staying there for long means that fitness is falling.</li>
           </ol>

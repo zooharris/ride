@@ -412,7 +412,91 @@ export const EASY: Workout[] = [
     blocks: [rep(3, 'Spin and stretch', st(4, 0.5, { label: 'Easy spin', cadence: 92, cues: [c('focus', 0, 'Pedal lightly, about 92 rpm. Almost no pressure.'), c('lesson', 90, 'Gentle movement can make tired legs feel better sooner than sitting still.', 2)] }), st(1, 0.5, { label: 'Stand and stretch', cadence: 65, cues: [c('focus', 0, 'Shift up two gears and stand. Straighten your back and drop your heels.')] })), cool(5, 'Sit down, and pedal lightly until the end. You are done.')] }),
 ];
 
-export const BATCH4: Workout[] = [...MIXED, ...EVENTS, ...CLIMBS, ...LATE, ...EASY];
+// ── Skills ────────────────────────────────────────────────────────────────────────────────────────
+
+const QUARTERS: Array<[string, string]> = [
+  ['the top', 'Push your foot forward over the top, as if sliding it into a shoe.'],
+  ['the way down', 'Push straight down from the front, evenly, without stamping.'],
+  ['the bottom', 'Pull your foot back along the bottom, as if scraping mud off your shoe.'],
+  ['the way up', 'Lift your foot on the way up, so that the other leg does not have to.'],
+  ['the whole circle', 'Put it all together: over the top, down, back and up.'],
+];
+const quarters = (rounds: 4 | 5, slow: number, normal: number, light: number, end: number): WorkoutBlock[] => [
+  warmUp(8, 'Ease in. Light gear, and notice how each foot moves.', 90),
+  rep(rounds, 'Around the circle',
+    z(slow, 60, 'Slow, one part of the circle', QUARTERS.slice(0, rounds).map(([, how], i) => c('focus', 0, how, i + 1)).concat([c('why', 40, 'At 60 rpm you have time to feel one part of the circle.', 1)])),
+    z(normal, 85, 'The whole circle', [c('focus', 0, 'Normal cadence, about 85 rpm. Keep the part you just practiced.')]),
+    st(light, 0.5, { label: 'Easy, quick and smooth', cadence: 100, cues: [c('focus', 0, 'Very light, about 100 rpm. No bouncing.'), c('lesson', 30, 'If you can hear your chain get louder and quieter, your push is uneven.', 2)] })),
+  cool(end)];
+
+export const SKILLS: Workout[] = [
+  ride({ id: 'd-leg-speed-30', name: 'Wachapreague', subtitle: 'Leg speed in half an hour', family: 'endurance', bases: BOTH, skills: ['leg-speed', 'smooth'],
+    indoorWhy: 'Holding 120 rpm at light resistance needs the steady surface of a trainer.',
+    purpose: 'Half an hour of practice at pedaling fast. Three times over, the fast spells get quicker and shorter: a minute at about 100 rpm, forty-five seconds at 110 and thirty at 120, with slow, light pedaling after each. The resistance stays very light.',
+    physiology: 'How fast you can pedal before you start to bounce. It does little for your fitness, and is not meant to.',
+    why: 'As the speed goes up, the time comes down, so you can stay smooth at every step. The rests get longer as well.',
+    blocks: [warmUp(7, 'Ease in. Light gear, smooth circles.', 88), rep(3, 'Quicker and shorter', ...([[60, 100, 60], [45, 110, 75], [30, 120, 90]] as const).flatMap(([on, rpm, off], i): WorkoutStep[] => [
+      easySecs(on, { label: `Cadence ${rpm}`, cadence: rpm, cues: [c('focus', 0, ['About 100 rpm for a minute. Quick feet, still hips.', 'Up to about 110. Same light gear.', 'About 120 rpm for thirty seconds. If you bounce, slow down by five.'][i]), ...(i === 2 ? [c('hard', 0, 'The last one, about 120 rpm. Fast, light and quiet.', 'last')] : [])] }),
+      easySecs(off, { label: 'Easy, slow legs', cadence: 80, cues: [i === 0 ? c('why', 0, 'Slow and light. The contrast helps you feel what fast is.', 1) : i === 1 ? c('lesson', 15, 'Fast pedaling takes coordination more than strength, so do it while you can concentrate.', 2) : c('focus', 0, 'Slow and light. Shake out your hands.')] })])), cool(5)] }),
+  ...levels({ id: 'd-smooth', name: 'Kiptopeke', subtitle: 'Smooth pedaling, a quarter at a time', family: 'endurance', bases: BOTH, skills: ['smooth'],
+    physiology: 'A rounder pedal stroke, with less of a gap in your push at the top and bottom. The sign of it is a quieter bike at a quick cadence.',
+    why: 'You practice each part slowly, then use it at a normal cadence, then test it at a quick one. A stroke that is still smooth at 100 rpm has improved.' }, [
+    { blocks: quarters(4, 2, 3, 2, 9),
+      purpose: 'Easy riding that teaches you to pedal in circles. In each of four rounds you think about one part of the stroke: two minutes at about 60 rpm to feel it, three at about 85 to use it, and two very light at 100 to see whether it holds.' },
+    { change: 'longer rounds, and a fifth for the whole circle', blocks: quarters(5, 3, 4, 2, 7),
+      purpose: 'An easy hour that teaches you to pedal in circles. In each of four rounds you think about one part of the stroke, and in the fifth about all of it: three minutes at about 60 rpm, four at about 85, and two very light at 100.' },
+  ]),
+  ride({ id: 'd-single-leg-40', name: 'False Cape', subtitle: 'One-leg ladder, 20 to 60 seconds', family: 'endurance', bases: BOTH, skills: ['single-leg', 'smooth'],
+    indoorWhy: 'Pedaling with one leg is not safe on the road.',
+    purpose: 'Pedaling with one leg at a time against light resistance. The spells go up from twenty seconds a leg to sixty and come back down, with a minute on both legs after each pair. Ten easy minutes in zone 2 finish the ride.',
+    physiology: 'An even push from both legs. The sign of it is that your weaker leg stops clunking over the top of the stroke.',
+    why: 'The spells grow slowly so that you can keep each one smooth. If a longer one turns jerky, stop early and use both legs.',
+    blocks: [warmUp(8, 'Ease in. Check that both shoes are clipped in well.', 90), ...[20, 30, 40, 50, 60, 40, 20].flatMap((s, k): WorkoutStep[] => [
+      easySecs(s, { label: 'Left leg only', cadence: 80, cues: [k === 0 ? c('focus', 0, 'Left leg only. Rest the other foot well clear of the crank.') : k === 4 ? c('hard', 0, 'Left leg for a full minute, the longest. Keep it round.') : c('focus', 0, `Left leg, ${s} seconds. Pull through the bottom.`)] }),
+      easySecs(s, { label: 'Right leg only', cadence: 80, cues: [k === 0 ? c('focus', 0, 'Right leg. Which of the two is smoother?') : k === 4 ? c('hard', 0, 'Right leg for a full minute. Stop early if it turns jerky.') : c('focus', 0, 'Right leg. Lift the foot over the top.')] }),
+      easySecs(60, { label: 'Both legs', cadence: 95, cues: [k === 0 ? c('why', 0, 'Both legs. One leg alone shows you where your push stops; two legs hide it.') : k === 3 ? c('lesson', 10, 'Most riders have one smoother leg. Practice helps the other catch up.') : k === 6 ? c('next', 10, 'Zone 2 next. Keep the smoothness you found.') : c('focus', 0, 'Both legs. Keep that roundness.')] })]),
+      z(10, 90, 'Zone 2', [c('focus', 0, 'Zone 2 on both legs, about 90 rpm. Easy enough to talk.')]), easySecs(380, { label: 'Cool down', cues: [c('focus', 0, DONE)] })] }),
+  ride({ id: 'd-standing-50', name: 'Meadows of Dan', subtitle: 'Learning to stand, 1 and 2 minutes', family: 'endurance', bases: BOTH, skills: ['standing'],
+    purpose: 'Fifty easy minutes, in zone 2, of moving in and out of the saddle. Four times over, you stand for one minute and later for two, in a bigger gear at about 65 rpm, and sit at about 85 between. The effort stays easy whether you sit or stand.',
+    physiology: 'Your balance and rhythm out of the saddle, so that standing on a real hill feels natural and costs you less.',
+    why: 'Standing is easiest to learn at an easy effort, with time to notice what your body does. The longer spell comes second, once you have found the rhythm.',
+    blocks: [warmUp(8), rep(4, 'Sit and stand', z(1, 65, 'Standing', [c('focus', 0, 'Up a gear and stand. Hips over the pedals, hands light.'), c('why', 20, 'Learn it here, where it is easy, and it will be there on a hill.', 1)], 0.67),
+      z(2, 85, 'Seated', [c('focus', 0, 'Sit down gently. Do not let the pedals stop.')], 0.67),
+      z(2, 65, 'Standing, longer', [c('focus', 0, 'Two minutes standing. Let the bike rock a little from side to side.'), c('hard', -30, 'Thirty seconds more. Relax your arms.', 'last')], 0.67),
+      z(4, 85, 'Seated', [c('focus', 0, 'Seated, about 85 rpm. Easy enough to talk.'), c('lesson', 60, 'When you stand, the bike slows for a moment. One gear harder helps keep the pace.', 1), c('next', -20, 'Standing again next. Shift first, then rise.')], 0.67)), cool(6)] }),
+  ride({ id: 'd-steady-stairs-55', name: 'Lake Moomaw', subtitle: 'Find the power and hold it still', family: 'tempo', bases: BOTH, skills: ['steady-power'],
+    purpose: 'Practice at reaching a target quickly and then keeping your power still. Four times, you ride four minutes in zone 2 and three at tempo, a comfortably hard effort, followed by three easy ones. The work is in the control, not in the effort.',
+    physiology: 'Your control of the pedals: finding a new effort within a few seconds, without going past it, and holding it without looking at the screen all the time.',
+    why: 'Two different targets make you find each one again and again. Going past a target and dropping back is the habit this ride helps you lose.',
+    blocks: [warmUp(10), rep(4, 'Two steps', go(4, 0.64, 'First step, zone 2', [c('focus', 0, 'Zone 2. Find the target within ten seconds, then keep it still.'), c('why', 60, 'Even power is easier on your legs than power that jumps about.', 1), c('focus', 120, 'Look away for thirty seconds. Then check: did it move?', 2)]),
+      go(3, 0.8, 'Second step, tempo', [c('focus', 0, 'Up to tempo. Do not go past it: come to it from below.'), c('hard', -30, 'The last thirty seconds. Keep the power as still as you can.', 'last')]),
+      rec(3, c('focus', 0, 'Easy. Loosen your hands.'), c('lesson', 60, 'Small corrections, made early, keep the power steadier than big ones made late.', 1))), cool(5)] }),
+  ride({ id: 'd-sprint-starts-65', name: 'Bristol', subtitle: 'Easy ride with six sprint starts', family: 'endurance', bases: BOTH, skills: ['sprint-starts'],
+    purpose: 'An easy ride with six all-out sprints of six seconds in the middle, each begun from almost a standstill. You try two seated, two standing, and two that begin seated and rise. Almost four easy minutes follow each, and the rest is zone 2.',
+    physiology: 'The first few pedal strokes of a sprint: which gear to start in, when to stand, and how to push before the bike is moving.',
+    why: 'The sprints are too short to tire you, so you can think about how you start. Each way of starting is done twice, so the second can be better than the first.',
+    blocks: [warmUp(8), go(13, 0.66, 'Zone 2', [c('focus', 0, 'Zone 2, easy enough to talk.'), c('why', 120, 'A sprint is often decided in its first few strokes. That is all you practice today.'), c('next', -30, 'Sprint starts next. Slow right down, in a middle gear.')]),
+      rep(6, 'Sprint starts', ...sprint(6, 4, [c('hard', 0, 'Seated! Push hard from almost a stop.', 1), c('hard', 0, 'Seated again! Harder on the first stroke.', 2), c('hard', 0, 'Standing! Drive down with your whole weight.', 3), c('hard', 0, 'Standing again! Pull up on the bars.', 4), c('hard', 0, 'Start seated, then stand after three strokes!', 5), c('hard', 0, 'The last one! Seated, then up.', 6)],
+        [c('focus', 0, 'Easy. Which gear felt right?'), c('lesson', 60, 'Too big a gear and you stall. Too small and your legs spin with nothing to push.', 2), c('next', -30, 'The next two are standing.', 2), c('next', -30, 'The last two start seated, then rise.', 4)])),
+      go(14, 0.66, 'Zone 2', [c('focus', 0, 'Zone 2 again. Smooth and easy after the sprints.')]), cool(6)] }),
+  ...levels({ id: 'd-breathing', name: 'Tangier', subtitle: 'Breathing in time with your pedaling', family: 'endurance', bases: BOTH, skills: ['breathing'],
+    physiology: 'Calm, deep breathing that you can call on when a ride gets hard. It does little for your fitness, and is not meant to.',
+    why: 'The count is easiest to learn when the riding is easy. Between the counted spells you pedal faster and breathe as you like, so you can feel the difference.' }, [
+    { subtitle: 'Breathing to a count, 30 minutes', purpose: 'Half an hour of very light pedaling in which you breathe in time with your legs: out for three pedal strokes and in for two. After each counted spell, you pedal faster and breathe as you like.',
+      blocks: [warmUp(6), rep(4, 'Counted breathing', st(3, 0.5, { label: 'Breathing to a count', cadence: 80, cues: [c('focus', 0, 'Out for three strokes, in for two, at about 80 rpm. Let your belly move.'), c('why', 60, 'A long breath out makes the next breath in deeper without any effort.', 1)] }), st(2, 0.5, { label: 'Easy, breathe freely', cadence: 95, cues: [c('focus', 0, 'About 95 rpm. Forget the count and breathe as you like.'), c('lesson', 30, 'Fast, shallow breathing moves less fresh air than slow, deep breathing.', 2), c('next', -20, 'The count again next, at a slower cadence.', 1)] })), cool(4)] },
+    { change: '45 minutes, with the counted spells in zone 2', subtitle: 'Breathing to a count, 45 minutes', purpose: 'Forty-five minutes in which you breathe in time with your legs while riding in zone 2: out for three pedal strokes and in for two. After each counted spell, you pedal faster at a lighter effort and breathe as you like.',
+      blocks: [warmUp(8), rep(5, 'Counted breathing', z(4, 80, 'Breathing to a count', [c('focus', 0, 'Zone 2 at about 80 rpm. Out for three strokes, in for two.'), c('why', 60, 'If you lose the count, start again. Noticing is part of the practice.', 1), c('hard', 0, 'The last counted spell. Keep it calm to the end.', 'last')]), st(2, 0.5, { label: 'Easy, breathe freely', cadence: 95, cues: [c('focus', 0, 'Light gear, about 95 rpm. Breathe as you like.'), c('lesson', 30, 'Fast, shallow breathing moves less fresh air than slow, deep breathing.', 2), c('next', -20, 'The count again next, back in zone 2.', 1)] })), cool(7)] },
+  ]),
+  ride({ id: 'd-gear-ladder-45', name: 'Big Stone Gap', subtitle: 'Tempo 3 × 6, a bigger gear each time', family: 'tempo', bases: BOTH, skills: ['low-cadence'],
+    purpose: 'Three efforts of six minutes at tempo, a comfortably hard effort. The power stays the same, but each one is in a bigger gear: about 75 rpm, then 65, then 55. By the last you push hard on every turn. If your knees ache, go back a gear.',
+    physiology: 'Your strength at a slow cadence, built up one gear at a time, for hills that are steeper than your gears.',
+    why: 'Each gear prepares your legs for the next, so the slowest cadence comes last, when your knees and muscles are warm.',
+    blocks: [warmUp(10), ...([75, 65, 55] as const).flatMap((rpm, i): WorkoutStep[] => [
+      go(6, 0.82, `Tempo, ${rpm} rpm`, [c('focus', 0, ['Tempo in a bigger gear, about 75 rpm. Seated, hands light.', 'One gear bigger, about 65 rpm. The same power, more push.', 'The biggest gear, about 55 rpm. Push all the way round.'][i]), i === 0 ? c('why', 60, 'Slower legs must push harder for the same power. That is the training here.') : i === 2 ? c('hard', -60, 'Last minute. Hips still, steady pressure.') : c('focus', 180, 'Halfway. Do not rock your shoulders.')], rpm),
+      st(3, 0.5, { label: 'Recover, quick legs', cadence: 95, cues: [c('focus', 0, 'Easy, about 95 rpm. Let the legs loosen.'), ...(i === 0 ? [c('lesson', 60, 'Low-cadence work asks a lot of knees. Pain there is a reason to stop, always.')] : [])] })]), cool(8)] }),
+];
+
+export const BATCH4: Workout[] = [...MIXED, ...EVENTS, ...CLIMBS, ...LATE, ...EASY, ...SKILLS];
 
 const ids = new Set(BATCH4.map((w) => w.id));
 /** The Library rides the app does not propose yet; none, once PROPOSE_BATCH4 is on. */

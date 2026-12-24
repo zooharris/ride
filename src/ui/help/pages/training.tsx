@@ -245,7 +245,7 @@ export const TRAINING_PAGES: Article[] = [
     ),
   }),
   page('plan', P_SET, {
-    id: 'plan-no-ftp', title: 'When your FTP is not known yet', summary: 'You can make a plan at once, and a test in the first week finds the number.', related: ['library-ramp', 'today-ftp', 'plan-how'],
+    id: 'plan-no-ftp', title: 'When your FTP is not known yet', summary: 'You can make a plan at once, and a test in the first week finds the number.', related: ['library-ramp', 'library-20min', 'today-ftp', 'plan-how'],
     body: () => (
       <>
         <p class="h-lead">FTP is the highest power you can hold in a steady state, and it sets the watts of every ride. You do not have to know yours to start. {APP_SHORT_NAME} leaves the watts out until a test, or you, supply it.</p>
@@ -257,7 +257,7 @@ export const TRAINING_PAGES: Article[] = [
         <Sec>Until your FTP is known</Sec>
         <p>A ride recorded with power still shows its power and its time. It has no {midSentence(metricNames().intensity)}, and no load worked out from power, because both compare the ride with your FTP. If your threshold heart rate is known, the load comes from heart rate instead. Otherwise the load is not known yet, and the ride gets one as soon as either number is known.</p>
         <Sec>If you cannot ride a ramp test</Sec>
-        <p>With a power meter, you can ride the 20-Minute FTP Test from the Library, on a road or on any trainer. With only a heart-rate sensor you do not need an FTP. If your threshold heart rate is not known, your plan opens with a test that finds it, and your rides go by heart rate afterward. With no sensor at all, the plan has no test, and every ride goes by feel.</p>
+        <p>With a power meter, you can ride the 20-Minute FTP Test from the Library, on a road or on any trainer. With only a heart-rate sensor you do not need an FTP. If your threshold heart rate is not known, your plan opens with a test that finds it, and your rides go by heart rate once you accept it. With no sensor, the plan has no test, and every ride goes by feel.</p>
         <Sec>If you already know your FTP</Sec>
         <p>The plan includes a test only if no recent hard ride shows that your FTP is still right. No plan ever schedules the STC test, which verifies your FTP. Choose a day for it when you are rested.</p>
       </>
@@ -892,6 +892,7 @@ export const TRAINING_PAGES: Article[] = [
         <Table head={['Test', 'When to choose it']} rows={[
           ['Ramp Test', 'Choose it when you have a smart trainer. The trainer sets the pace for you, and the test is the first step toward a Verified FTP.'],
           ['20-Minute FTP Test', 'Choose it when you want to test outdoors, or without a trainer that Antogo can control.'],
+          ['LTHR Test, 30 minutes', 'Choose it when you train by heart rate. It gives your threshold heart rate, from the last twenty of thirty minutes ridden as hard as you can hold evenly. It needs only a heart-rate sensor, and it gives no FTP. Until you accept the number, the plan’s daily check suggests easy rides in place of the harder ones.'],
         ]} />
         <p>The result is also on the test’s page in Activities, and you can update from there later.</p>
       </>

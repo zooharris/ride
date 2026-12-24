@@ -172,10 +172,10 @@ export const CORE: Workout[] = [
     purpose: 'A thorough warm-up with five hard minutes in it, then twenty minutes as hard as you can hold evenly. FTP is ninety-five percent of your average power. If you train by heart rate, your average over the last fifteen minutes is a good value for your threshold heart rate. It takes more effort than the ramp test, and suits riders who can judge a steady pace.',
     physiology: 'Nothing: this is a measurement, not training. It gives your FTP and your threshold heart rate.',
     blocks: [step(15, 0.5, { intensityHigh: 0.65, label: 'Warm up' }), step(5, 1.05, { label: 'Hard five minutes' }), step(10, 0.5), step(20, 1.0, { label: 'Test' }), testCool(10)] }),
-  lib({ id: 'lib-lthr-30', name: 'LTHR Test, 30 minutes', family: 'test', phases: ['any'], bases: ['hr'],
-    purpose: 'Thirty minutes at the hardest pace you can hold evenly, riding alone. Press lap at ten minutes: the average heart rate of the final twenty minutes is your threshold heart rate, also called LTHR. Choose this test if you train by heart rate.',
+  lib({ id: 'lib-lthr-30', name: 'LTHR Test, 30 minutes', family: 'test', phases: ['any'], bases: ['hr'], test: 'lthr',
+    purpose: 'Thirty minutes at the hardest pace you can hold evenly, riding alone and without stopping. Wear a heart-rate sensor. Antogo averages your heart rate over the final twenty minutes: that is your threshold heart rate, also called LTHR. It shows you the number and asks before it uses it. Choose this test if you train by heart rate.',
     physiology: 'Nothing: this is a measurement, not training. It gives your threshold heart rate, which your heart-rate zones are set from.',
-    blocks: [step(15, 0.5, { intensityHigh: 0.65, label: 'Warm up' }), step(30, 1.0, { label: 'Test, lap at 10 min' }), testCool(10)] }),
+    blocks: [step(15, 0.5, { intensityHigh: 0.65, label: 'Warm up' }), step(30, 1.0, { label: 'Test', cues: [{ at: 0, text: 'The test. As hard as you can hold evenly to the end.' }, { at: 600, text: 'The last twenty minutes start now. Your average heart rate over them is your result.', kind: 'focus' }] }), testCool(10)] }),
 
   // 23 Oct 2026 (Batch 6, B6): lengths the planner asks for that the Library lacked, so plans can be built from named rides.
   lib({ id: 'lib-z2-105', name: 'Foundation 105, gentle waves of cadence', family: 'endurance', phases: ['base', 'build', 'any'], bases: ['power', 'hr'],

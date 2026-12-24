@@ -189,6 +189,8 @@ function rideHistory(data: AppData, w: Workout): string[] {
   return lines;
 }
 
+const LTHR_SAYS = 'You set the effort yourself, with your gears. The trainer does not hold a target.';
+
 function PreRide({ workout: given, planned, profile, sim, bt, mine, history, historyNoHealth }: { workout: Workout; planned?: PlannedWorkout; profile: Profile; sim: boolean; bt: boolean; mine: Workout[]; history: string[]; historyNoHealth: string[] }) {
   // The ride's cues are made ready here, before it starts (12 Nov 2026, B5 and B6): the next lessons in turn, and
   // with an AI connected (and the setting on) the cues reworded for this rider. Start never waits for the AI: after
@@ -239,6 +241,8 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
   const rampFtp = ftpKnown ? profile.ftp : 0;
   // The STC test (Build 1, Stage 3): set from the rider's last ramp test; on the simulated trainer, a practice run.
   const isStc = workout.test === 'stc';
+  // The threshold heart-rate test is ridden by effort, whatever the number was before: nothing holds the rider to it.
+  const isLthr = workout.test === 'lthr';
   const gate = useStcGate(isStc), practice = usePracticeSetup(isStc && sim, profile);
   const trainer = sensors.find((x) => x.kind === 'trainer' && x.status === 'connected');
   const asPractice = trainer ? madeUp(trainer) : sim && !gate?.ok;
@@ -266,7 +270,7 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
   const numberBlocked = !!unknownNumber && !isTest;
   const startable = isStc ? !!stc && choice.mode === 'erg' && !!trainer?.controllable : !numberBlocked && (byBreath ? (choice.mode === 'breath-self' || choice.mode === 'breath-trainer') : basis === 'power' ? (choice.mode === 'erg' || choice.mode === 'power-self') : (choice.mode === 'hr-self' || choice.mode === 'hr-trainer'));
   // By breathing, the trainer works from watts, which are shares of the FTP: without one, the rider holds each zone with the gears.
-  const trainerRuns = (isStc || !unknownNumber) && !(byBreath && !ftpKnown) && (choice.mode === 'erg' || choice.mode === 'hr-trainer' || choice.mode === 'breath-trainer');
+  const trainerRuns = !isLthr && (isStc || !unknownNumber) && !(byBreath && !ftpKnown) && (choice.mode === 'erg' || choice.mode === 'hr-trainer' || choice.mode === 'breath-trainer');
   const [open, setOpen] = useState<Slot | null>(null);
   // When the ride can't start, the place where Start would be says why, and opens the box that fixes it.
   const other = unknownNumber === 'ftp' ? (lthrKnown && allowsHr ? 'hr' : undefined) : (ftpKnown ? 'power' : undefined);
@@ -304,13 +308,14 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
       : { name: `${b.label ?? 'Set'}${b.times > 1 ? ` × ${b.times}` : ''}`, time: `${clock(b.steps.reduce((a, st) => a + st.seconds, 0))}${b.times > 1 ? ' each' : ''}`, z: Math.max(...b.steps.map((st) => stepZone(st, ladder))) });
     const says = !startable ? (choice.needsPower ? '' : 'Choices for the trainer appear here once what the ride needs is connected.')
       : isStc ? 'The trainer holds one set power. You ride each effort until you can’t.'
+      : isLthr ? LTHR_SAYS
       : !trainerRuns ? (choice.mode === 'breath-self' ? 'You ride to each breathing zone with your gears.' : choice.mode === 'hr-self' ? 'You ride to each heart-rate zone with your gears.' : choice.says.replace(/^Ready\.\s*/, ''))
       : byBreath ? (mode === 'erg' ? 'The trainer adjusts its resistance to keep your breathing in each zone.' : 'You ride to each breathing zone with your gears.')
       : !power ? (mode === 'erg' ? 'The trainer adjusts its resistance to keep your heart rate in each zone.' : 'You ride to each heart-rate zone with your gears.')
       : mode === 'erg' ? 'The trainer holds each step’s watts. You just pedal.' : mode === 'resistance' ? 'You hold each step’s watts with your gears, at the resistance you set.' : 'You hold each step’s watts with your gears, on a flat road.';
     const more = trainerRuns && (byBreath || !power)
       ? (mode === 'erg' ? (byBreath ? 'Steps under two minutes are held at steady watts, and the first few minutes are held while Antogo reads your breathing sensor for today.' : 'Steps under three minutes are held at steady watts.') : 'After 20 seconds outside the zone the screen says Reduce intensity or Increase intensity.')
-      : startable && !trainerRuns && (choice.mode === 'breath-self' || choice.mode === 'hr-self') ? 'After 20 seconds outside the zone the screen says Reduce intensity or Increase intensity.' : '';
+      : startable && !isLthr && !trainerRuns && (choice.mode === 'breath-self' || choice.mode === 'hr-self') ? 'After 20 seconds outside the zone the screen says Reduce intensity or Increase intensity.' : '';
     const beeps = <button class={`pl-switch${prefs.sound ? ' on' : ''}`} role="switch" aria-checked={prefs.sound} aria-label="Beeps before each step" onClick={() => setSound(!prefs.sound)}><i /></button>;
     // An upright iPad has room for every step, named with its length and target (26 Nov 2026).
     const padSteps = pad && !ramp && !isStc ? buildTimeline(drawn, shownProfile).map((st) => {
@@ -490,7 +495,7 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
               </>
             ) : (
               <>
-              {startable ? <p class="pl-runs">{choice.mode === 'breath-self' ? <>You ride to each breathing zone with your gears. After 20 seconds outside the zone the screen says <b>Reduce intensity</b> or <b>Increase intensity</b>.</> : choice.mode === 'hr-self' ? <>You ride to each heart-rate zone with your gears. After 20 seconds outside the zone the screen says <b>Reduce intensity</b> or <b>Increase intensity</b>.</> : choice.says.replace(/^Ready\.\s*/, '')}</p>
+              {startable ? <p class="pl-runs">{isLthr ? LTHR_SAYS : choice.mode === 'breath-self' ? <>You ride to each breathing zone with your gears. After 20 seconds outside the zone the screen says <b>Reduce intensity</b> or <b>Increase intensity</b>.</> : choice.mode === 'hr-self' ? <>You ride to each heart-rate zone with your gears. After 20 seconds outside the zone the screen says <b>Reduce intensity</b> or <b>Increase intensity</b>.</> : choice.says.replace(/^Ready\.\s*/, '')}</p>
                 : !choice.needsPower && <p class="pl-runs muted">Choices for the trainer appear here once what the ride needs is connected.</p>}
               {startable && <div class="pl-runs-row"><span>Beeps before each step</span>
                 <button class={`pl-switch${prefs.sound ? ' on' : ''}`} role="switch" aria-checked={prefs.sound} aria-label="Beeps before each step" onClick={() => setSound(!prefs.sound)}><i /></button></div>}

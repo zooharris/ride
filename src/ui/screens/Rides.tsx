@@ -57,6 +57,7 @@ import { LIBRARY } from '../../library/workouts';
 import { patchRecording } from '../../player/rides';
 import type { Recording } from '../../player/types';
 import { bestAverage, breathFields, rampBreathingFromStreams, rampResult, readAsTest, resultFromStreams, shapedLikeTest, stcResultKey, testResultKey, TEST_RESULT_VERSION, withActions, type RampContext, type TestResult } from '../../player/tests';
+import { lthrFromStreams } from '../../player/lthrTest';
 import { breathBand, buildTimeline } from '../../player/timeline';
 import { rampContextFor } from '../maxHrSeen';
 import { TestResults } from '../TestResults';
@@ -801,7 +802,7 @@ function ActivityStcTest({ ride: r, profile }: { ride: Ride; profile: NonNullabl
  * the ride seen from another device). Update is offered while the suggestion
  * differs from the setting, so a Keep at the time can be changed later.
  */
-function ActivityTest({ ride: r, kind, streams, profile, mine }: { ride: Ride; kind: 'ramp' | '20min'; streams: StreamSet | null; profile: NonNullable<AppData['profile']>; mine: AppData['mine'] }) {
+function ActivityTest({ ride: r, kind, streams, profile, mine }: { ride: Ride; kind: 'ramp' | '20min' | 'lthr'; streams: StreamSet | null; profile: NonNullable<AppData['profile']>; mine: AppData['mine'] }) {
   const [rec, setRec] = useState<Recording | null | undefined>(undefined);
   const [kept, setKept] = useState<TestResult | null | undefined>(undefined);
   const [ctx, setCtx] = useState<RampContext | undefined>(undefined);
@@ -818,7 +819,8 @@ function ActivityTest({ ride: r, kind, streams, profile, mine }: { ride: Ride; k
   // 24 Dec 2026: a ride matched to a test that was not ridden as one, and does not look like one, gives no FTP. What the
   // rider already acted on (kept) stays as it was.
   const test = LIBRARY.find((x) => x.test === kind)!;
-  if (!kept && !own && (rec || streams?.watts?.length) && !readAsTest(kind, { name: r.name, testName: test.name, rec: rec ?? undefined, recIs: rec?.workoutId ? findWorkout(mine, rec.workoutId)?.test : undefined, watts: streams?.watts, time: streams?.time })) {
+  if (!kept && !own && (rec || (kind === 'lthr' ? streams?.heartrate : streams?.watts)?.length) && !readAsTest(kind, { name: r.name, testName: test.name, rec: rec ?? undefined, recIs: rec?.workoutId ? findWorkout(mine, rec.workoutId)?.test : undefined, watts: streams?.watts, heartrate: streams?.heartrate, time: streams?.time, pauses: streams?.pauses })) {
+    if (kind === 'lthr') return <p class="small" style="margin-top:14px">This ride doesn’t look like a threshold heart-rate test, so no threshold heart rate is taken from it. If it was something else, say so under Correct this activity, below.</p>;
     return <p class="small" style="margin-top:14px">This ride doesn’t look like {kind === 'ramp' ? 'a ramp test' : 'a 20-minute test'}, so no FTP is taken from it. If it was something else, say so under Correct this activity, below.</p>;
   }
   const stored = own ?? (rec?.test?.breath && !kept?.breath ? rec.test : undefined) ?? kept ?? rec?.test;
@@ -829,7 +831,7 @@ function ActivityTest({ ride: r, kind, streams, profile, mine }: { ride: Ride; k
     ? withActions(rampResult(rec, buildTimeline(ramp, { ...profile, ftp: rec.ftp }, { rampStep: rec.rampStep, rampEndAt: rec.rampEndAt }), profile.weightKg, ctx), stored ?? undefined)
     : undefined;
   const fromStreams = streams && (!stored || (kind === 'ramp' && (stored.v ?? 0) < TEST_RESULT_VERSION && stored.fromStreams))
-    ? withActions(resultFromStreams(kind, streams.watts, streams.heartrate, profile.weightKg, streams.time, kind === 'ramp' ? ctx : undefined), stored ?? undefined)
+    ? withActions(kind === 'lthr' ? lthrFromStreams(streams) : resultFromStreams(kind, streams.watts, streams.heartrate, profile.weightKg, streams.time, kind === 'ramp' ? ctx : undefined), stored ?? undefined)
     : undefined;
   const found: TestResult | undefined = again ?? fromStreams ?? stored;
   if (!found) return null;

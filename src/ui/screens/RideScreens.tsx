@@ -29,6 +29,7 @@ import { isEffort, observation, observationHr, stepStats, stopsOf, timeInZone, t
 import { PRACTICE_RIDE } from '../../engine/practice';
 import { rideFigures } from '../../player/figures';
 import { heartMove, runs, skippedSpans, stepCaption, wasSkipped } from '../../player/ridden';
+import { lthrResult } from '../../player/lthrTest';
 import { rampResult, resultKeyFor, twentyMinResult, withActions, type TestResult } from '../../player/tests';
 import { stcResult, stcView } from '../../player/stcTest';
 import { UNTIL } from '../StcTest';
@@ -1132,7 +1133,7 @@ export function RideDone({ rec, workout, planned, timeline, profile, recovered, 
   const [test, setTest] = useState<TestResult | undefined>(() => {
     if (!testKind) return undefined;
     // Read against the settings the test was ridden with; the highest heart rate seen and the riding's FTP follow below.
-    const found = testKind === 'stc' && rec.stc ? stcResult(rec, timeline) : testKind === 'ramp' ? rampResult(rec, timeline, profile.weightKg, { ftp: rec.ftp, lthr: rec.lthr, maxHr: profile.maxHr }) : twentyMinResult(rec, timeline);
+    const found = testKind === 'stc' && rec.stc ? stcResult(rec, timeline) : testKind === 'ramp' ? rampResult(rec, timeline, profile.weightKg, { ftp: rec.ftp, lthr: rec.lthr, maxHr: profile.maxHr }) : testKind === 'lthr' ? lthrResult(rec, timeline) : twentyMinResult(rec, timeline);
     const was = rec.test;
     return { ...found, ftpBefore: was?.ftpBefore ?? profile.ftp, ftpAction: was?.ftpAction, lthrBefore: was?.lthrBefore ?? (found.lthrEstimate != null ? profile.lthr : undefined), lthrAction: was?.lthrAction, zonesAction: was?.zonesAction };
   });

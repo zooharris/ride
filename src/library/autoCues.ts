@@ -19,7 +19,6 @@ const LABELLED: Array<[RegExp, string]> = [
   [/^high cadence|^spin-up/i, 'Spin it up: a quick cadence at an easy effort. Smooth, no bouncing.'],
   [/^climb/i, 'A climb. Seated, steady pressure to the top.'],
   [/^finish/i, 'The finish. Hold it to the end.'],
-  [/^test, lap/i, 'The test. As hard as you can hold evenly to the end. Press lap at ten minutes.'],
   [/^test/i, 'The test. As hard as you can hold evenly to the end.'],
   [/^step \d|^stage \d/i, 'A step up. Hold it steady until the next one.'],
   [/^zone 2 for the rest|^zone 2 home/i, 'Zone 2 for the rest of the ride. Steady and easy.'],

@@ -9,6 +9,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { db } from '../data/db';
 import type { PlannedWorkout, Profile, Workout } from '../engine/types';
 import { breathCoveredRamp, clockOf, ftpBasisWords, spanWords, type TestResult, withEstimateIfUsed } from '../player/tests';
+import { LTHR_WHY } from '../player/lthrTest';
 export { testLines } from '../player/tests';
 import { fmtDate } from './derived';
 import { resendRides, sentRidesAhead, takeThreshold, zonesFollowFtp } from './testService';
@@ -25,7 +26,44 @@ import { ask } from './ask';
 import { NotVerified, StcResult } from './StcResult';
 
 interface ResultProps { result: TestResult; profile: Profile; onChange: (r: TestResult) => void; compact?: boolean; /** The day the test was ridden, when not today: its result enters the FTP history from that day. */ testDay?: string }
-export function TestResults(p: ResultProps) { return p.result.kind === 'stc' ? <StcResult {...p} /> : <RampOrTwenty {...p} />; }
+export function TestResults(p: ResultProps) { return p.result.kind === 'stc' ? <StcResult {...p} /> : p.result.kind === 'lthr' ? <LthrResult {...p} /> : <RampOrTwenty {...p} />; }
+
+/** The threshold heart-rate test's result (24 Dec 2026): what was measured, and the number offered, or why there is none. */
+function LthrResult({ result: r, profile, onChange, compact, testDay }: ResultProps) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const now = knownLthr(profile), found = r.lthrEstimate, practice = practiceTest(r);
+  const take = async () => {
+    if (practice && !await ask(practiceAsk('Your heart-rate zones and targets would follow them. You can change your threshold heart rate back in Settings, Thresholds and zones.'))) return;
+    setBusy(true);
+    setMsg(await takeThreshold({ lthr: found }, { name: practice ? 'Practice threshold heart-rate test' : 'Threshold heart-rate test', day: testDay }));
+    onChange({ ...r, lthrAction: 'updated', lthrBefore: r.lthrAction ? r.lthrBefore : now });
+    setBusy(false);
+  };
+  return (
+    <div class={`test-res${compact ? ' compact' : ''}`}>
+      <h2 class="pl-h2">Threshold heart-rate test</h2>
+      {practice && <p class="muted small stc-practice">A practice ride on the simulated trainer: these numbers are a made-up rider’s.</p>}
+      {found == null ? <>
+        <p class="muted">{LTHR_WHY[r.lthrMissing ?? 'short']}</p>
+        <p class="muted small">{now ? `Your threshold heart rate stays at ${now} bpm.` : 'Your threshold heart rate is not known yet. Ride the test again on another day, or type the number in Settings if you know it.'}</p>
+      </> : <>
+        <p class="test-lead">Your heart rate over the last twenty minutes of the test averaged <b class="num">{found} bpm</b>.</p>
+        <p class="muted small">That is your threshold heart rate, if you rode the thirty minutes as hard as you could hold evenly. Your heart-rate zones are set from it. This test does not measure your FTP.</p>
+        {r.lthrAction === 'updated' && found === now ? <p class="small"><span class="rd-state on">Updated</span> Your threshold heart rate is {now} bpm{r.lthrBefore && r.lthrBefore !== now ? ` (was ${r.lthrBefore})` : ''}.</p>
+          : found === now ? <p class="muted small">That matches your threshold heart rate setting.</p>
+          : <>
+            <p class="muted small">{now ? `Yours is currently ${now} bpm.` : 'Your threshold heart rate is not known yet.'}{r.lthrAction === 'kept' && now ? ' You kept it.' : ''}</p>
+            <div class="row wrap" style="gap:8px;margin-top:8px">
+              <button class="btn primary" disabled={busy} onClick={() => void take()}>Update my threshold heart rate to {found} bpm</button>
+              {r.lthrAction !== 'kept' && <button class="btn quiet" disabled={busy} onClick={() => onChange({ ...r, lthrAction: 'kept', lthrBefore: now })}>{now ? `Keep ${now} bpm` : 'Not now'}</button>}
+            </div>
+          </>}
+        {msg && <p class="small" style={`margin:8px 0 0;color:${msg.ok ? 'var(--ink-2)' : 'var(--bad)'}`}>{msg.text}</p>}
+      </>}
+    </div>
+  );
+}
 
 function RampOrTwenty({ result, profile, onChange, compact, testDay }: ResultProps) {
   // Diagnostics brief, Part B (7 Nov 2026): Estimate anyway shows the best estimate from imperfect data in place of the

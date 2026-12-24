@@ -394,7 +394,7 @@ export function generatePlan(req: PlanRequest): Plan {
   const testWords = (): string | undefined => {
     if (finder && wanted) return testOn
       ? `${wanted.test === 'ramp' ? 'The Ramp Test' : 'The threshold heart-rate test'} is on your first riding day, ${forDate(testOn.date, true)}, because ${wanted.why}. ${feel ? 'Your other rides that week are easy and go by feel. The harder rides, which need a target, start the week after.' : 'Until you have ridden it, your rides go by heart rate.'}`
-      : `Your plan needs ${wanted.test === 'ramp' ? 'the Ramp Test' : 'the threshold heart-rate test'}, because ${wanted.why}, but no day in your week has the ${Math.round(contribution(finder).minutes)} minutes it takes.${feel ? ' Every ride is an easy one, ridden by feel, until that number is known.' : ''}`;
+      : `Your plan needs ${wanted.test === 'ramp' ? 'the Ramp Test' : 'the threshold heart-rate test'}, because ${wanted.why}, but ${daysWithTime.some((i) => av.hours[i] * 60 + 2 >= contribution(finder).minutes) ? 'no riding day comes before the event that has' : 'no day in your week has'} the ${Math.round(contribution(finder).minutes)} minutes it takes.${feel ? ' Every ride is an easy one, ridden by feel, until that number is known.' : ''}`;
     const s = a.ftpStatus, byHr = testOn && testOn.workout.bases.length === 1 && testOn.workout.bases[0] === 'hr';
     if (testOn) return `A test is planned for ${forDate(testOn.date, true)}${findLthr ? ', because your threshold heart rate is not known yet, and this test finds it.' : s.value === 'stale' ? `, because no recent hard ride shows whether your ${byHr || !knownFtp(req.profile) ? 'threshold heart rate' : 'FTP'} is still right.` : `. ${s.note}`}`;
     return s.value === 'fresh' && s.confidence !== 'none' && goal.kind !== 'weight' ? `No test is planned. ${s.note}` : undefined;
@@ -597,8 +597,7 @@ function weekLabel(phase: Phase, seq: Phase[], i: number): string {
 export function alreadyThere(v: Plan['verdict'], fitness: number, projected: number, required: number, when = ''): string | undefined {
   const now = Math.round(fitness);
   if (v === 'no-target' || !(required > 0) || now < required) return undefined;
-  const head = v === 'on-track' ? 'On track' : v === 'close' ? 'Close' : 'Short';
-  return `${head}: your fitness is ${now}, already ${now > required ? 'above' : 'at'} the ${required} or so the goal wants, ${v === 'on-track' ? 'and' : 'but'} it should be about ${projected}${when}.`;
+  return `Your fitness is ${now}, already ${now > required ? 'above' : 'at'} the ${required} or so that the goal needs, ${v === 'on-track' ? 'and' : 'but'} it is expected to be about ${projected}${when}.`;
 }
 
 function buildAdvice(v: Plan['verdict'], d: Demand, projected: number, longest: number, form: number, goal: Goal, n: number, capTss: number, weeks: PlanWeek[], fitness: number): { advice: string; fix?: string } {
@@ -609,12 +608,12 @@ function buildAdvice(v: Plan['verdict'], d: Demand, projected: number, longest: 
   if (v === 'no-target') parts.push(goal.kind === 'weight'
     ? 'No fitness target for a weight goal: the scoreboard is hours ridden and a modest, steady energy deficit you can keep. The plan keeps most riding easy and long so appetite stays level.'
     : 'No single number to hit for general fitness; the fitness chart is the scoreboard.');
-  else if (v === 'on-track') parts.push(there ?? `On track: fitness should reach about ${projected}${when}, and the goal wants roughly ${d.requiredCtl}.`);
+  else if (v === 'on-track') parts.push(there ?? `Your fitness is expected to reach about ${projected}${when}, and the goal needs about ${d.requiredCtl}.`);
   else {
     const gap = d.requiredCtl - projected;
     const { perHour, perWeek } = fixedNumbers().fitness;
     const capped = weeks.some((w) => w.targetTss >= capTss * 0.98);
-    parts.push(there ?? `${v === 'close' ? 'Close' : 'Short'}: fitness should reach about ${projected} against a goal that wants roughly ${d.requiredCtl}.`);
+    parts.push(there ?? `Your fitness is expected to reach about ${projected}${when}, and the goal needs about ${d.requiredCtl}.`);
     // Fitness that eases down from above is held by more training each week, not by more weeks.
     fix = there ? `${capped ? 'Your available hours are the ceiling. ' : ''}About ${Math.ceil(gap / perHour)} more hour${gap > perHour ? 's' : ''} a week would keep it at what the goal wants.` : capped ? `Your available hours are the ceiling; about ${Math.ceil(gap / perHour)} more hour${gap > perHour ? 's' : ''} a week would close the gap, or ${Math.ceil(gap / perWeek)} more week${gap > perWeek ? 's' : ''} (${n} planned now).` : `Following the plan as written is the first fix; if that holds, ${Math.ceil(gap / perWeek)} more week${gap > perWeek ? 's' : ''} would close the rest.`;
     parts.push(fix);
@@ -625,4 +624,12 @@ function buildAdvice(v: Plan['verdict'], d: Demand, projected: number, longest: 
   const { fresh, top } = fixedNumbers().form;
   if (goal.kind === 'event') parts.push(`Form on the day projects at ${form > 0 ? '+' : ''}${form}, ${form >= fresh && form <= top ? 'inside the fresh window' : `${form < fresh ? 'below' : 'above'} the fresh window of +${fresh} to +${top}`}.`);
   return { advice: parts.join(' '), fix };
+    // An event's date is fixed, so more weeks are not something the rider can add; and in a week or two no plan raises fitness (24 Dec 2026).
+    if (goal.kind === 'event' && !there) {
+      const training = weeks.filter((w) => w.phase !== 'taper').length;
+      fix = !training ? 'There is no full week of training before the event, which is too little time to raise your fitness. This plan does not try to: it keeps you riding a little and leaves you fresh for the day.'
+        : training < 4 ? `There ${training === 1 ? 'is one full week' : `are ${training} full weeks`} of training before the event, and fitness rises slowly, so most of what you will have on the day you have already. Doing every session as planned adds what the time allows.`
+          : capped ? `Your available hours are the ceiling. About ${Math.ceil(gap / perHour)} more hour${gap > perHour ? 's' : ''} a week would close the gap.`
+            : `Reaching it would take about ${Math.ceil(gap / perWeek)} more week${gap > perWeek ? 's' : ''} of training than there are before the event. Doing every session as planned brings you as close as the time allows.`;
+    }
 }

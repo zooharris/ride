@@ -21,7 +21,7 @@ describe('a plan for a goal the rider is already fit enough for', () => {
     expect(p.requiredCtl).toBeGreaterThan(30);
     expect(said(p)).toContain(`Your fitness is 30 today, and the goal needs about ${p.requiredCtl}.`);
     expect(said(p)).toContain(`expected to take it to about ${p.projectedCtl} at the start of the taper`);
-    expect(p.advice).toContain('fitness should reach about');
+    expect(p.advice).toContain('fitness is expected to reach about');
   });
   it('above it, says so, and what the plan does with it, by the plan’s own line', () => {
     const need = planAt(30, 10).requiredCtl, seen = new Set<string>();
@@ -30,7 +30,7 @@ describe('a plan for a goal the rider is already fit enough for', () => {
       expect(s).toContain(`Your fitness is ${need + over}, already above the ${need} that the event needs`);
       const does = by < -2 ? 'expected to ease to about' : by <= 2 ? 'close to where it is: about' : 'expected to be about';
       expect(s).toContain(`${does} ${p.projectedCtl} at the start of the taper`); seen.add(does);
-      expect(p.advice).toContain(`your fitness is ${need + over}, already above the ${need} or so the goal wants`);
+      expect(p.advice).toContain(`Your fitness is ${need + over}, already above the ${need} or so that the goal needs`);
       expect(`${p.decisions.join(' ')} ${p.advice}`).not.toMatch(/needs to rise|should reach|more weeks/);
     }
     expect(seen.size).toBeGreaterThan(1);

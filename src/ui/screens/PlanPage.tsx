@@ -244,6 +244,8 @@ function EditPlan({ data, plan }: { data: AppData; plan: ActivePlan }) {
     setBusy(true, 'preview');
     try {
       const { built, changes } = await build();
+  const badDate = goal.kind === 'event' && (!goal.date || !!eventDateProblem(goal.date, today(), upcoming ? startDate : undefined));
+
       setPreview({ plan: built, changes });
       setTicked(new Set(changes.filter((c) => !c.userEdited).map(sig)));
     } finally { setBusy(false); }
@@ -295,7 +297,7 @@ function EditPlan({ data, plan }: { data: AppData; plan: ActivePlan }) {
         <h2 style="margin-bottom:12px">Goal and dates</h2>
         <div class="panel"><div class="form">
           {upcoming && <div class="field"><label>Starts on</label><input type="date" value={startDate} min={today()} onInput={(e) => setStartDate((e.target as HTMLInputElement).value || startDate)} /></div>}
-          <GoalFields goal={goal} setGoal={setGoal} profile={profile} equipment={av.equipment} fixedKind was={plan.goal.kind} endDate={endDate} setEndDate={setEndDate} />
+          <GoalFields goal={goal} setGoal={setGoal} profile={profile} equipment={av.equipment} fixedKind was={plan.goal.kind} starts={upcoming ? startDate : today()} endDate={endDate} setEndDate={setEndDate} />
         </div></div>
       </section>
 
@@ -311,8 +313,8 @@ function EditPlan({ data, plan }: { data: AppData; plan: ActivePlan }) {
       </section>
 
       <div class="row" style="margin-top:20px;gap:8px">
-        {!preview && <button class="btn primary" style="flex:1" onClick={saveNow} disabled={!!busy || av.hours.reduce((s, h) => s + (h || 0), 0) < 2}>{busy === 'save' ? 'Saving…' : 'Save'}</button>}
-        <button class="btn" style="flex:1" onClick={makePreview} disabled={!!busy || av.hours.reduce((s, h) => s + (h || 0), 0) < 2}>{busy === 'preview' ? 'Working…' : 'Preview changes'}</button>
+        {!preview && <button class="btn primary" style="flex:1" onClick={saveNow} disabled={!!busy || badDate || av.hours.reduce((s, h) => s + (h || 0), 0) < 2}>{busy === 'save' ? 'Saving…' : 'Save'}</button>}
+        <button class="btn" style="flex:1" onClick={makePreview} disabled={!!busy || badDate || av.hours.reduce((s, h) => s + (h || 0), 0) < 2}>{busy === 'preview' ? 'Working…' : 'Preview changes'}</button>
         <a class="btn quiet" href={`#/plan/${plan.id}`}>Cancel</a>
       </div>
 

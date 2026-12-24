@@ -3,7 +3,7 @@ import { useState } from 'preact/hooks';
 import { addDays, today } from '../engine/load';
 import { mayOf, type Availability, type AwayRange, type MaySchedule } from '../engine/planner';
 import { DEFAULT_PREFS } from '../engine/shop';
-import { usualKm, type EventType, type Goal } from '../engine/goals';
+import { eventDateProblem, usualKm, type EventType, type Goal } from '../engine/goals';
 import type { Equipment, Profile, SessionKind } from '../engine/types';
 import { toast } from './Toast';
 import { NumberBox } from './NumberBox';
@@ -66,7 +66,7 @@ function GoalBox({ label, unit, hint, children }: { label: string; unit?: string
  * "Change goal" beside it (28 Nov 2026): pressing it opens the same six tiles, and saving rebuilds only the sessions
  * still to come. An existing plan's length is set by an end date instead of a number of weeks.
  */
-export function GoalFields({ goal, setGoal, profile, equipment, fixedKind = false, endDate, setEndDate, was }: { goal: Goal; setGoal: (g: Goal) => void; profile: Profile; equipment?: Equipment[]; fixedKind?: boolean; endDate?: string; setEndDate?: (d: string) => void; was?: Goal['kind'] }) {
+export function GoalFields({ goal, setGoal, profile, equipment, fixedKind = false, endDate, setEndDate, was, starts }: { /** The plan's first day. */ starts?: string; goal: Goal; setGoal: (g: Goal) => void; profile: Profile; equipment?: Equipment[]; fixedKind?: boolean; endDate?: string; setEndDate?: (d: string) => void; was?: Goal['kind'] }) {
   const imperial = miles(profile);
   const [choosing, setChoosing] = useState(!fixedKind);
   // Weight follows the rider's weight setting, not the distance one (28 Nov 2026): miles with kilograms is a real choice.
@@ -87,7 +87,7 @@ export function GoalFields({ goal, setGoal, profile, equipment, fixedKind = fals
       <div class="goal-grid">
         {goal.kind === 'event' && <>
           <GoalBox label="Event name"><input value={goal.name} placeholder="Seagull Century" onInput={(e) => setGoal({ ...goal, name: (e.target as HTMLInputElement).value })} /></GoalBox>
-          <GoalBox label="Date"><input type="date" min={addDays(today(), 28)} value={goal.date} onInput={(e) => setGoal({ ...goal, date: (e.target as HTMLInputElement).value })} /></GoalBox>
+          <GoalBox label="Date" hint={eventDateProblem(goal.date, today(), starts)}><input type="date" min={addDays(today(), 1)} value={goal.date} onInput={(e) => setGoal({ ...goal, date: (e.target as HTMLInputElement).value })} /></GoalBox>
           <GoalBox label="Kind of event"><select value={goal.eventType} onChange={(e) => setGoal(withType(goal, (e.target as HTMLSelectElement).value as EventType))}>{EVENT_TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></GoalBox>
           <GoalBox label="Distance" unit={imperial ? 'miles' : 'km'} hint={goal.distanceKm == null ? `With no distance here, the plan uses ${Math.round(imperial ? usualKm(goal.eventType) / 1.609 : usualKm(goal.eventType))}.` : undefined}><input type="number" value={goal.distanceKm != null ? Math.round(imperial ? goal.distanceKm / 1.609 : goal.distanceKm) : ''} onInput={(e) => { const v = Number((e.target as HTMLInputElement).value); setGoal({ ...goal, distanceKm: v ? (imperial ? v * 1.609 : v) : undefined }); }} /></GoalBox>
           <GoalBox label="Climbing" unit={imperial ? 'feet' : 'meters'} hint="Optional."><input type="number" value={goal.climbingM != null ? Math.round(imperial ? goal.climbingM * 3.281 : goal.climbingM) : ''} onInput={(e) => { const v = Number((e.target as HTMLInputElement).value); setGoal({ ...goal, climbingM: v ? (imperial ? v / 3.281 : v) : undefined }); }} /></GoalBox>

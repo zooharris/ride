@@ -14,7 +14,7 @@ import { LIBRARY, libraryById } from '../library/workouts';
 import { allWorkouts, loadAppData } from './store';
 import { applyPlan, buildPlan, getActivePlan, replan } from './planService';
 import { judgeInputs } from './judgeService';
-import { demandOf, proposes, replaceList } from './stcService';
+import { demandOf, placedAbove, proposes, replaceList } from './stcService';
 
 /** Where the app proposes a ride (Build 2, Stage C, 24 Dec 2026): the plan, the Replace list and the coach, with and without a measured STC. */
 (globalThis as { navigator?: unknown }).navigator ??= { userAgent: 'test' };
@@ -77,6 +77,16 @@ describe('the Replace list', () => {
     expect([proposes(hard, P), proposes(added, P)]).toEqual([true, false]);
     await measure();
     expect([proposes(hard, P), proposes(added, P)]).toEqual([false, true]);
+  });
+});
+
+describe('a ride above the limit that is on the calendar', () => {
+  it('says why it is there, once the STC is measured; a ride within the limit says nothing', async () => {
+    const hard = libraryById('trail-vo2-4x4')!, within = libraryById('c-vo2-4x2')!;
+    expect([placedAbove(hard, P), placedAbove(within, P)]).toEqual(['', '']);
+    await measure();
+    expect(placedAbove(hard, P)).toBe(' Your plan placed this ride before your STC was measured, or you chose it yourself. It stays unless you change it.');
+    expect(placedAbove(within, P)).toBe('');
   });
 });
 

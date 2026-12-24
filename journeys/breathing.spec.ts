@@ -55,9 +55,12 @@ test('breathing thresholds lost earlier are put back from their history, and sta
   await there();
   // The older backup, which has none of them.
   await backupFold(page);
+  // The app opens itself again 0.8 seconds after a restore: watched for from before it, or it can pass unseen on a slow machine.
+  const again = page.waitForEvent('load', { timeout: 40_000 });
   await page.getByLabel('Put everything back as it was').setInputFiles(older!);
   await expect.poll(() => asked.find((w) => /numbers were kept/.test(w)) ?? '', { timeout: 20_000 }).toMatch(/first breathing threshold.*breathing zones/);
-  await page.waitForEvent('load', { timeout: 20_000 }).catch(() => {});
+  await again;
+  await expect(page.locator('main')).toBeVisible();
   await go(page, '#/settings?open=thresholds');
   await there();
   // Cleared by the rider: gone, and still in the list.

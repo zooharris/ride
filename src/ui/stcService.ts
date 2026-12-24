@@ -107,6 +107,9 @@ export function proposes(w: Workout, p: Profile | undefined | null): boolean {
   return mayPropose(w, stc && ftp ? { ftp, stc } : undefined);
 }
 
+/** Added to the STC demand explanation of a ride still to come on the calendar that the plan would not offer now (the owner's choice, 24 Dec 2026); '' for any other. */
+export const placedAbove = (w: Workout, p: Profile): string => (stcInUse() && !proposes(w, p) ? ' Your plan placed this ride before your STC was measured, or you chose it yourself. It stays unless you change it.' : '');
+
 /**
  * The Library as the Replace list proposes it (24 Dec 2026): for a rider whose STC is measured, without the Library rides
  * that would use too much of it. A rider who looks for one (a search, or their favorites and recent rides) finds it, and

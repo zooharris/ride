@@ -6,7 +6,7 @@ import { useState } from 'preact/hooks';
 import type { Profile, Workout } from '../engine/types';
 import type { Demand } from '../engine/stc';
 import { Explain, Info } from './connect/parts';
-import { demandOf } from './stcService';
+import { demandOf, placedAbove } from './stcService';
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 /** More efforts than this are summed up, not listed. */
@@ -19,7 +19,7 @@ export function demandFigures(d: Demand): string {
   return `In use at the end of each effort: ${d.efforts.map(pct).join(', ')}.`;
 }
 
-export function StcDemand({ w, profile }: { w: Workout; profile: Profile }) {
+export function StcDemand({ w, profile, placed }: { w: Workout; profile: Profile; /** On the calendar, and still to ride. */ placed?: boolean }) {
   const [open, setOpen] = useState(false);
   const d = demandOf(w, profile);
   if (!d) return null;
@@ -27,7 +27,7 @@ export function StcDemand({ w, profile }: { w: Workout; profile: Profile }) {
     <div class="stc-demand">
       <span class="small">STC demand: <b style={d.over ? 'color:var(--bad)' : undefined}>{d.word}</b></span>
       <Info label="STC demand" open={open} onToggle={() => setOpen(!open)} />
-      {open && <Explain title="STC demand">How much of your Supra-Threshold Capacity (STC) this ride uses at its hardest moment, ridden at the middle of its targets. {demandFigures(d)}{d.over ? ` Effort ${d.over} asks for more than you have left: you would have to ease off before its end.` : ''} Antogo works it out from your FTP, your STC and your recovery. Nothing here changes the ride.</Explain>}
+      {open && <Explain title="STC demand">How much of your Supra-Threshold Capacity (STC) this ride uses at its hardest moment, ridden at the middle of its targets. {demandFigures(d)}{d.over ? ` Effort ${d.over} asks for more than you have left: you would have to ease off before its end.` : ''}{placed ? placedAbove(w, profile) : ''} Antogo works it out from your FTP, your STC and your recovery. Nothing here changes the ride.</Explain>}
     </div>
   );
 }

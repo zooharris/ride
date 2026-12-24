@@ -708,7 +708,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
 .wcard-main { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px 12px; text-decoration: none; color: inherit; flex: 1; }
 .wcard-main .profile { margin: 10px 0 10px; }
 .wcard-main h3 { font-size: 16px; line-height: 22px; }
-.wc-sub { color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wc-sub { color: var(--ink-2); }
 .wc-stats { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 6px; font-size: 12px; color: var(--ink-3); }
 .wc-stats b { color: var(--ink-2); font-weight: 600; }
 .wcard-actions { display: flex; gap: 6px; padding: 0 14px 12px; }
@@ -1194,7 +1194,7 @@ a.stat-link:hover .l, a.stat-link:focus-visible .l { color: var(--ink-2); }
 .rd-dial > .rd-grow { flex: 1 1 8px; }
 /* The ring is the one part of the dial card that gives way when the window is short (10 Nov 2026 review, Part A):
    it shrinks to its minimum before anything is clipped, so Next always has its room. */
-.rd-dial > .rd-ring { flex: 0 1 auto; }
+.rd-dial > .rd-ring { flex: 0 1 auto; container: ring / size; }
 .rd-cue-inline { font-size: inherit; }
 /* A short window: the ring shrinks first; below this the "Then" line goes before anything is cut off. */
 @media (max-height: 760px) {
@@ -1208,7 +1208,9 @@ a.stat-link:hover .l, a.stat-link:focus-visible .l { color: var(--ink-2); }
 .rd-ring svg { width: 100%; height: 100%; }
 .rd-ring-text span.small { max-width: 72%; line-height: 1.35; }
 .rd-ring-text { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding-bottom: 8%; text-align: center; }
-.rd-dial-time { font-size: clamp(46px, 7.5vh, 72px); line-height: 1; font-weight: 600; letter-spacing: -0.03em; font-stretch: 112%; }
+.rd-dial-time { font-size: clamp(30px, 28cqh, 72px); line-height: 1; font-weight: 600; letter-spacing: -0.03em; font-stretch: 112%; }
+/* The words in the ring go by the ring's own size, which gives way to a long cue and long step names (24 Dec 2026). */
+@container ring (max-height: 165px) { .rd-ring-text span.small { display: none; } .rd-ring-text span.muted { font-size: 12.5px; max-width: 70%; line-height: 1.2; } }
 .rd-cue { margin: 0; text-align: center; font-size: 15px; }
 /* A long step name ("Sweet spot, quicker legs") takes a line of its own rather than being cut (24 Dec 2026). */
 .rd-dial > .row { flex-wrap: wrap; gap: 4px 8px; }
@@ -1216,7 +1218,7 @@ a.stat-link:hover .l, a.stat-link:focus-visible .l { color: var(--ink-2); }
 .rd-next { align-self: stretch; border-top: 1px solid var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 8px; }
 .rd-next > div { display: grid; grid-template-columns: 44px 10px minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 14.5px; }
 .rd-next i { width: 10px; height: 10px; border-radius: 3px; }
-.rd-next b, .rd-next > div > span:nth-child(3) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rd-next b, .rd-next > div > span:nth-child(3) { min-width: 0; line-height: 1.2; }
 .rd-dial-done { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; }
 .rd-tile-foot { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; color: var(--ink-2); border-top: 1px solid var(--line); padding-top: 10px; }
 .rd-spark { width: 100%; height: 40px; display: block; margin-bottom: 4px; }
@@ -2513,10 +2515,11 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
 .rp .rd-dial > .row { flex-wrap: wrap; gap: 4px 8px; }
 .rp .rd-dial > .row > .caption { white-space: nowrap; }
 .rp .rd-zone { display: inline-block; max-width: 100%; line-height: 26px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (orientation: landscape) and (max-width: 720px) { .rp .rd-zone { padding: 0 7px; font-size: 11.25px; letter-spacing: -.01em; } }
 .rp .rd-msg { min-height: calc(2 * 1.35em + 2px); margin-top: 4px; font-size: 15px; line-height: 1.35; }
 .rp .rd-next { padding-top: 8px; gap: 5px; }
 .rp .rd-next > div { font-size: 13px; gap: 8px; grid-template-columns: 34px 9px minmax(0, 1fr) auto; }
-.rp .rd-next b, .rp .rd-next > div > span:nth-child(3) { white-space: normal; overflow: visible; line-height: 1.15; }
+.rp .rd-next b, .rp .rd-next > div > span:nth-child(3) { line-height: 1.15; }
 .rp .rd-free-v { font-size: clamp(48px, calc(var(--uh) * 0.0945), 96px); }
 .rp .rd-free-body { gap: 6px; }
 .rp .rd-free-btns .btn { height: 44px; }

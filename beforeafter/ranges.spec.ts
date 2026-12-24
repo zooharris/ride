@@ -128,6 +128,7 @@ test('the Replace list, without and with a measured STC', async ({ page, context
     { key: 'stcHistory', value: { entries: [{ from: tested, value: 7000, source: 'stc', lo: 6000, hi: 8000, back: 0.45, fast: 0.355, ftp: 200, ftpLo: 196, ftpHi: 204, tested, rampDate: '2026-12-01', rampFtp: 200, rideFtp: 200, at: stamp }] } }], { ftp: 200, ftpSetOn: tested });
   await list('small-stc');
   await go(page, '#/workout/lib-vo2-4x5'); await at.take(page, 'ranges-small-stc-page');
+  await page.getByRole('button', { name: /STC demand/ }).first().click(); await at.take(page, 'ranges-small-stc-placed');
 });
 
 /** A rider whose FTP is not known: a ride's targets are shares of it, never watts; the Ramp Test is watts and nothing else. */

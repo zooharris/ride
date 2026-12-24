@@ -1,4 +1,4 @@
-import { family, fixedNumbers, numbersSet, plannedScoring, type MetricFamily, type NumbersSet, type PlannedScoring } from './metrics';
+import { family, fixedNumbers, numbersSet, plannedScoring, shortDayRides, type MetricFamily, type NumbersSet, type PlannedScoring } from './metrics';
 import type { Assessment } from './assessment';
 import { hm } from './assessment';
 import { demand, type Demand, type Goal } from './goals';
@@ -13,7 +13,7 @@ import { LIBRARY } from '../library/workouts';
 import { readyMadeSessions } from '../library/sessions';
 import { knownFtp, knownLthr, numbersToFind } from './known';
 import type { Stc } from './stc';
-import { ADDED_FOR_STC } from '../library/batch3';
+import { ADDED_FOR_STC, SHORT_DAYS } from '../library/batch3';
 
 /**
  * The planner: an assessment of the rider and a model of the goal go in; a
@@ -167,6 +167,8 @@ export interface Plan {
   scoring?: PlannedScoring;
   /** Which set of Antogo's fixed numbers it was built on (23 Dec 2026). Absent: the first, or a conventional plan, whose numbers are the same in both. */
   numbers?: NumbersSet;
+  /** Whether it chose from the rides added for short days (24 Dec 2026). Absent: it did not. */
+  shortDays?: boolean;
 }
 
 const DAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -275,6 +277,7 @@ export function generatePlan(req: PlanRequest): Plan {
   };
   const ftp = knownFtp(profile), rider = req.stc && ftp ? { ftp, stc: req.stc } : undefined;
   const library = shopLibrary(req.basis, av.equipment, req.ownWorkouts ?? []);
+  const everyRide = [...library.rides, ...(library.shortRides ?? [])];
   // Variety: what was picked in the last three weeks, from this run and from the calendar before it.
   const picks: Array<{ date: string; id: string }> = [...(req.recentPicks ?? [])];
   const recentFor = (weekStart: string) => {
@@ -350,8 +353,8 @@ export function generatePlan(req: PlanRequest): Plan {
     const coming = (req.onCalendar ?? []).filter((x) => x.date >= weekStart && x.date < addDays(weekStart, 7)).map((x) => x.id), keep = new Set(coming);
     // What the week holds twice, the days already ridden counted, is kept twice (shop.ts, onCalendarTwice).
     const inWeek = [...coming, ...fixedSessions.map((x) => x.workout.libraryId ?? x.workout.id)], twice = new Set(coming.filter((id) => inWeek.filter((x) => x === id).length > 1));
-    const shop = shopWeek(need, slots, { ...ctxBase, test, testBasis: findLthr ? 'hr' : undefined, recent: recentFor(weekStart), heldFamilies: held?.length ? held : undefined, onCalendar: keep.size ? keep : undefined, onCalendarTwice: twice.size ? twice : undefined, keepOn: req.keepBudgets && held?.length ? new Map((req.onCalendar ?? []).filter((x) => library.rides.some((w) => w.id === x.id)).map((x) => [x.date, x.id])) : undefined }, refit ? { before: req.notBefore!, sessions: fixedSessions } : undefined);
-    const shopped = keepDays(keepEasy(shop.sessions, req.onCalendar, library.rides, slots, need.budgetTss, fixedSessions.reduce((t, x) => t + x.tss, 0)), req.onCalendar);
+    const shop = shopWeek(need, slots, { ...ctxBase, test, testBasis: findLthr ? 'hr' : undefined, recent: recentFor(weekStart), heldFamilies: held?.length ? held : undefined, onCalendar: keep.size ? keep : undefined, onCalendarTwice: twice.size ? twice : undefined, keepOn: req.keepBudgets && held?.length ? new Map((req.onCalendar ?? []).filter((x) => everyRide.some((w) => w.id === x.id)).map((x) => [x.date, x.id])) : undefined }, refit ? { before: req.notBefore!, sessions: fixedSessions } : undefined);
+    const shopped = keepDays(keepEasy(shop.sessions, req.onCalendar, everyRide, slots, need.budgetTss, fixedSessions.reduce((t, x) => t + x.tss, 0)), req.onCalendar);
     let sessions = refit ? [...fixedSessions, ...shopped] : shopped;
     const testHere = shopped.find((x) => x.workout.family === 'test');
     if (testHere) { testPending = undefined; checkPending = false; testOn ??= testHere; }
@@ -361,6 +364,7 @@ export function generatePlan(req: PlanRequest): Plan {
 
     if (refit) sessions = refitWeek(sessions, req);
     for (const x of sessions) picks.push({ date: x.date, id: x.workout.libraryId ?? x.workout.id });
+    for (const id of shop.stoodIn ?? []) picks.push({ date: weekStart, id });
     if (sessions.length === 0 && awayDays[i] === 0 && !isEvent) return;   // a first week already over; a week away stays, empty, so the timeline keeps its shape
     for (const s of sessions) if (s.kind === 'ride' && s.seconds > longestPlanned) longestPlanned = s.seconds;
     const total = sessions.reduce((s, x) => s + x.tss, 0);
@@ -408,7 +412,7 @@ export function generatePlan(req: PlanRequest): Plan {
   let verdict: Plan['verdict'] = 'no-target';
   if (d.requiredCtl > 0) verdict = projectedCtl >= d.requiredCtl ? 'on-track' : projectedCtl >= d.requiredCtl * 0.9 ? 'close' : 'short';
   const { advice, fix } = buildAdvice(verdict, d, projectedCtl, longestPlanned, formOnDay, goal, weeks.length, capTss, weeks, a.fitness.ctl);
-  return { weeks, demand: d, projection, goalDate, requiredCtl: d.requiredCtl, projectedCtl, formOnDay, longestPlanned, verdict, advice, ...(fix ? { fix } : {}), decisions, qualityScores, family: family(), scoring: plannedScoring(), ...(family() === 'effective' && numbersSet() !== 1 ? { numbers: numbersSet() } : {}) };
+  return { weeks, demand: d, projection, goalDate, requiredCtl: d.requiredCtl, projectedCtl, formOnDay, longestPlanned, verdict, advice, ...(fix ? { fix } : {}), decisions, qualityScores, family: family(), scoring: plannedScoring(), ...(family() === 'effective' && numbersSet() !== 1 ? { numbers: numbersSet() } : {}), ...(shortDayRides() ? { shortDays: true } : {}) };
 }
 
 /**
@@ -426,7 +430,8 @@ function projectFrom(a: Assessment, from: string, to: string, loads: Array<{ dat
 /**
  * The Library the plan shops from, for the rider's basis and equipment, with their own workouts alongside. The rides of
  * batch 3 are kept apart: the shopper turns to them only when the ride it would have chosen asks too much of the rider's
- * STC, so every other choice is made from the rides it always was.
+ * STC, so every other choice is made from the rides it always was. The eight of them for short days are
+ * choices for every rider in a plan built since 24 Dec 2026 (metrics shortDayRides), on the days they are for (shop, 7).
  */
 export function shopLibrary(basis: Basis, equipment: Equipment[], own: Workout[]): ShopLibrary {
   const eq = equipment.length ? equipment : (['bodyweight'] as Equipment[]);
@@ -436,6 +441,7 @@ export function shopLibrary(basis: Basis, equipment: Equipment[], own: Workout[]
     // Openers are power-only wherever they come from (one-minute efforts cannot be held by heart rate), so the basis does not restrict them.
     rides: [...own.filter((w) => w.kind === 'ride'), ...LIBRARY].filter((w) => (w.bases.includes(basis) || openers(w)) && !ADDED_FOR_STC.has(w.id)),
     insteadRides: LIBRARY.filter((w) => ADDED_FOR_STC.has(w.id) && w.bases.includes(basis)),
+    ...(shortDayRides() ? { shortRides: LIBRARY.filter((w) => SHORT_DAYS.has(w.id) && w.bases.includes(basis)) } : {}),
     strength: ready.filter((w) => w.kind === 'strength' && w.strength),
     mobility: [...own.filter((w) => w.kind === 'mobility'), ...ready.filter((w) => w.kind === 'mobility')],
     walks: ready.filter((w) => w.kind === 'walk'),

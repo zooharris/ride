@@ -11,7 +11,8 @@ import { allOut, cool, easy, easySecs, lastMinute, lastRep, rep, secs, st, warm,
  * The hard ones follow what a small STC allows: a little less far above threshold, each effort short, and enough easy
  * riding after it that the next one starts fresh. They are rides in their own right, the same for everyone.
  *
- * The planner chooses them only for a rider whose STC is measured (ADDED_FOR_STC), so no other plan moves because the
+ * The planner chooses them only for a rider whose STC is measured (ADDED_FOR_STC), but for the eight that every rider's
+ * short days were missing (SHORT_DAYS), which any plan built since may use, so no other plan moves because the
  * Library grew. Names follow the Virginia pool: places for everyday rides, mountains and gaps for the hard ones,
  * landmarks for sprint days.
  */
@@ -160,3 +161,9 @@ export const BATCH3: Workout[] = [
 
 /** The Library ids the app proposes only to a rider whose STC is measured (engine/stcRule). */
 export const ADDED_FOR_STC: ReadonlySet<string> = new Set(BATCH3.map((w) => w.id));
+
+/**
+ * The eight of them written for days every rider has: threshold, sweet spot and tempo in 45 minutes, endurance in 30. A
+ * plan built from 24 Dec 2026 on may give them to any rider, on a day as short as they are (engine/shop, forDay).
+ */
+export const SHORT_DAYS: ReadonlySet<string> = new Set(['c-thr-2x9', 'c-thr-4x4', 'c-ss-2x11', 'c-ss-1x22', 'c-ss-4x5', 'c-tempo-1x26', 'c-tempo-3x8', 'c-z2-30']);

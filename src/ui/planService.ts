@@ -17,6 +17,7 @@ import { generatePlan, type Availability, type AwayRange, type Plan, type Phase 
 import { contribution } from '../engine/contribution';
 import { weeklyLoad } from '../engine/progress';
 import type { SessionKind, Basis, Equipment, Fitness, PlannedWorkout, Profile, StrengthDose, StrengthQuality, Workout } from '../engine/types';
+import { SHORT_DAYS } from '../library/batch3';
 import { pickStrength, strengthReason } from '../engine/shop';
 import { newId } from '../engine/workout';
 import { retargetWorkout } from '../engine/sessions';
@@ -74,7 +75,8 @@ export interface ActivePlan {
 /** `scoring`: how the plan's rides were scored when it was built (Stage 2). Absent: by their steps, as every plan before was; it is checked again that way, so the new scoring moves none of its sessions.
  *  `numbers`: which set of Antogo's fixed numbers it was built on (23 Dec 2026). Absent: the first, as every plan built from 22 Dec until the correction was; it is checked again with
  *  those, so the correction neither moves a session nor suggests a change. Only the rider building it again (a new plan, or an edit of this one) puts it on the corrected set. */
-export interface PlanMetrics { family: MetricFamily; ratio?: number; scoring?: 'simulated'; numbers?: NumbersSet }
+export interface PlanMetrics { family: MetricFamily; ratio?: number; scoring?: 'simulated'; numbers?: NumbersSet;
+  /** Built since the rides for short days joined every plan's choices (24 Dec 2026). Absent: checked again without them, so none of its sessions is offered a change for that. */ shortDays?: boolean }
 /** The family a plan's figures are in. Undefined for one this version does not know: such a plan is shown, never re-checked. */
 export function planFamily(p: Pick<ActivePlan, 'metrics'>): MetricFamily | undefined {
   if (!p.metrics) return 'conventional';
@@ -83,11 +85,13 @@ export function planFamily(p: Pick<ActivePlan, 'metrics'>): MetricFamily | undef
   return FAMILIES.includes(p.metrics.family) ? p.metrics.family : undefined;
 }
 /** The scale a plan is checked again on: its own family, and its rides scored as they were when it was built. */
-export const ownScale = (p: Pick<ActivePlan, 'metrics'>): PlanScale => ({ family: planFamily(p) ?? 'conventional', scoring: p.metrics?.scoring ?? 'steps', numbers: p.metrics?.numbers ?? 1 });
+export const ownScale = (p: Pick<ActivePlan, 'metrics'>): PlanScale => ({ family: planFamily(p) ?? 'conventional', scoring: p.metrics?.scoring ?? 'steps', numbers: p.metrics?.numbers ?? 1, shortDays: !!p.metrics?.shortDays });
 /**
  * The scale a plan is built again on when the rider edits it: its own, with the corrected fixed numbers (23 Dec 2026).
  * The edit works out every week afresh, and the rider sees what it changes, so this is where a plan from before the
  * correction gets its full recovery and taper weeks back. A plan scored by its steps stays wholly as it was built.
+ * The rides added for short days stay as they were for it, in or out: an edit to a day away brings no swap of its own
+ * for them (24 Dec 2026).
  */
 export const rebuildScale = (p: Pick<ActivePlan, 'metrics'>): PlanScale => { const s = ownScale(p); return s.scoring === 'steps' ? s : { ...s, numbers: NUMBERS_NOW }; };
 /** Sessions placed before plans kept a scale were measured this way. */
@@ -233,7 +237,7 @@ async function recoverPlans(plans: ActivePlan[]): Promise<ActivePlan[]> {
       byWeek.get(ws)!.tss += sessionTss(s);
     }
     const name = sessions.find((s) => s.planName)?.planName ?? defaultPlanName(goal);
-    const plan: ActivePlan = { id, name, goal, availability, masters: req?.masters ?? true, start, goalDate, requiredCtl: 0, projection: [], appliedAt: new Date().toISOString(), lastCheck: t, weeks: [...byWeek.values()], metrics: { family: family(), scoring: 'simulated' } };
+    const plan: ActivePlan = { id, name, goal, availability, masters: req?.masters ?? true, start, goalDate, requiredCtl: 0, projection: [], appliedAt: new Date().toISOString(), lastCheck: t, weeks: [...byWeek.values()], metrics: { family: family(), scoring: 'simulated', ...(sessions.some((s) => SHORT_DAYS.has(s.workoutId)) ? { shortDays: true } : {}) } };
     // A plan being placed at this moment has its sessions on the calendar a little before its record: the record that has
     // arrived meanwhile is the plan, and is never replaced by one rebuilt from its sessions (22 Dec 2026).
     out.push(await db.transaction('rw', db.plans, async () => { const have = await db.plans.get(id); if (have) return have; await db.plans.put(plan); return plan; }));
@@ -415,7 +419,7 @@ export async function applyPlan(data: AppData, plan: Plan, goal: Goal, availabil
   const planStart = plan.weeks[0]?.sessions[0]?.date ?? plan.weeks[0]?.start ?? from;
   // The plan is kept on the scale it was worked out on; what is left of an earlier plan on another scale joins it there.
   const planScaleNow = plan.family ?? 'conventional';
-  const metrics: PlanMetrics = { family: planScaleNow, ...scoringMark(plan.scoring ?? 'steps'), ...(plan.numbers ? { numbers: plan.numbers } : {}), ratio: existingPlan?.metrics?.ratio ?? ((await effectiveReady()) ? ratioFrom(data.rides) : undefined) };
+  const metrics: PlanMetrics = { family: planScaleNow, ...scoringMark(plan.scoring ?? 'steps'), ...(plan.numbers ? { numbers: plan.numbers } : {}), ...(plan.shortDays ? { shortDays: true } : {}), ratio: existingPlan?.metrics?.ratio ?? ((await effectiveReady()) ? ratioFrom(data.rides) : undefined) };
   // Only this plan's own sessions are replaced; anything added by hand, or by another plan, stays.
   const future = data.planned.filter((p) => p.date >= from && p.status !== 'completed' && (existingPlan ? p.planId === planId : (p.planId ? p.planId === planId : isPlanSession(p, data) && !plans.length)));
   const incoming = plan.weeks.flatMap((w) => w.sessions.filter((s) => s.date >= from).map((s) => ({ s, label: w.label })));

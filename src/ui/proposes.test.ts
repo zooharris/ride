@@ -9,10 +9,10 @@ import { fastShare, withStc } from '../engine/stc';
 import { PLAN_STC_MOST, shownShare } from '../engine/stcRule';
 import { availabilityOf } from '../engine/sweep';
 import type { Profile, Workout } from '../engine/types';
-import { ADDED_FOR_STC } from '../library/batch3';
+import { ADDED_FOR_STC, SHORT_DAYS } from '../library/batch3';
 import { LIBRARY, libraryById } from '../library/workouts';
 import { allWorkouts, loadAppData } from './store';
-import { applyPlan, buildPlan, getActivePlan, replan } from './planService';
+import { applyPlan, buildPlan, getActivePlan, ownScale, rebuildScale, replan } from './planService';
 import { judgeInputs } from './judgeService';
 import { demandOf, placedAbove, proposes, replaceList } from './stcService';
 
@@ -59,6 +59,30 @@ describe('the plan', () => {
     const after = await offered();
     expect((await getActivePlan())!.id).toBe(active!.id);
     expect(after.filter((c) => c.kind === 'ride' && over.some((p) => p.date === c.date) && !before.some((b) => b.date === c.date))).toEqual([]);
+  }, 30_000);
+});
+
+describe('the rides for short days (24 Dec 2026)', () => {
+  // Three weekday evenings of 45 minutes, two of them outdoors.
+  const SHORT = { ...AV, hours: [1.5, 0.75, 0.75, 0.75, 0, 0, 2.5], outdoor: [true, true, true, false, false, false, true] }, FTP = { kind: 'ftp' as const, weeks: 8, targetWatts: 215 };
+  const place = async (old: boolean) => {
+    const data = await loadAppData(), scale = { family: 'conventional' as const, scoring: 'simulated' as const, numbers: 2 as const, ...(old ? {} : { shortDays: true }) };
+    await applyPlan(data, await buildPlan(data, FTP, SHORT, false, undefined, undefined, undefined, undefined, undefined, false, scale), FTP, SHORT, false);
+    const after = await loadAppData(), active = (await getActivePlan())!, check = (await replan(after))!;
+    return { ids: after.planned.map((p) => p.workoutId), active, offered: [...check.changes, ...(check.later ?? [])].filter((c) => c.kind === 'ride'), fits: check.plan };
+  };
+  it('are in a plan built now, which is marked so, keeps them, and is offered no other ride the next moment', async () => {
+    const { ids, active, offered } = await place(false);
+    expect(ids.some((x) => SHORT_DAYS.has(x))).toBe(true);
+    expect(active.metrics?.shortDays).toBe(true); expect(ownScale(active).shortDays).toBe(true);
+    expect(offered).toEqual([]);
+  }, 30_000);
+  it('are never offered to a plan placed before them, whether it is checked again or edited', async () => {
+    const { ids, active, offered, fits } = await place(true);
+    expect(ids.some((x) => SHORT_DAYS.has(x))).toBe(false);
+    expect(active.metrics?.shortDays).toBeUndefined(); expect(ownScale(active).shortDays).toBe(false); expect(rebuildScale(active).shortDays).toBe(false);
+    expect(offered).toEqual([]);
+    expect(fits.weeks.flatMap((w) => w.sessions).some((s) => SHORT_DAYS.has(s.workout.id))).toBe(false);
   }, 30_000);
 });
 

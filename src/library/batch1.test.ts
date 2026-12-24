@@ -97,6 +97,11 @@ describe('the road version (Build 2, 23 Dec 2026)', () => {
     expect(set[0].mid).toBeCloseTo((0.9 * 540 + 0.935 * 360) / 900, 3);
     expect(set[0].intensityHigh! - set[0].intensity).toBeCloseTo(0.1, 3);
   });
+  it('a joined effort is named for what it now is, and keeps a low cadence', () => {
+    expect(road('b2-ou-3x12').filter((s) => s.seconds === 720).map((s) => s.label)).toEqual(['Threshold', 'Threshold', 'Threshold']);
+    const climb = rideVersion(LIBRARY.find((w) => w.name === 'Crabtree Falls, level 1')!, 'outdoor').blocks.flatMap((b) => (b.kind === 'repeat' ? b.steps : []));
+    expect(climb[0]).toMatchObject({ seconds: 480, cadence: 59 });
+  });
   it('sprints and surges are left alone', () => {
     const out = flattenStepsWithSets(rideVersion(BATCH1.find((w) => w.name === 'Jamestown')!, 'outdoor').blocks).map((x) => x.step);
     expect(out.filter((s) => s.label === 'Corner exit')).toHaveLength(12);

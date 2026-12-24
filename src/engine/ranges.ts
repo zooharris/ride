@@ -36,7 +36,7 @@ export function kindOf(middle: number): EffortKind {
 
 /** Easy riding is "up to" this, with no floor. */
 export const EASY_TOP = 0.55;
-/** An easy step written as a range keeps its own top up to here ("50–60%" is "up to 60%"); one that reaches higher is a range. */
+/** An easy step in the older form that reached a little higher ("50–60%") is easy riding too, "up to 55%"; one that reaches past this is a range. */
 const EASY_TOP_MOST = 0.6;
 /** The longest an effort can be and still be all out. A longer one has a range. */
 export const ALL_OUT_MAX_S = 15;
@@ -93,8 +93,8 @@ export function isWorkStep(s: WorkoutStep): boolean {
 function ranged(s: WorkoutStep, where: Where, typed: boolean): WorkoutStep {
   if (s.allOut) return s;
   const mid = middleOf(s);
-  // A ceiling the rider typed stays where they put it; any other is at least "up to 55%".
-  if (isEasy(s)) return { ...s, noFloor: true, intensity: s.noFloor ? s.intensity : r3(mid), intensityHigh: typed && s.noFloor ? topOf(s) : Math.max(EASY_TOP, topOf(s)), mid };
+  // Easy riding is "up to 55%"; only what a rider typed themselves keeps a higher place, and a ceiling they typed its own.
+  if (isEasy(s)) return { ...s, noFloor: true, intensity: s.noFloor ? s.intensity : r3(mid), intensityHigh: typed && s.noFloor ? topOf(s) : typed || mid > EASY_TOP + EPS ? Math.max(EASY_TOP, topOf(s)) : EASY_TOP, mid };
   const lo = s.intensity, hi = topOf(s), w = widthOf(kindOf(mid), s.seconds, where);
   if (hi - lo >= w - EPS || (typed && where === 'trainer' && hi > lo)) return { ...s, mid };
   return { ...s, intensity: r3(mid - w / 2), intensityHigh: r3(mid + w / 2), mid };
@@ -110,17 +110,20 @@ export function cadenceDiffers(a: WorkoutStep, b: WorkoutStep): boolean {
   return Math.abs((a.cadence ?? OWN_CADENCE) - (b.cadence ?? OWN_CADENCE)) >= REAL_CADENCE;
 }
 
+/** What a joined effort is called when its parts have different names ("Under" and "Over"): the kind of effort it is now. */
+const JOINED_NAME: Record<EffortKind, string> = { recovery: 'Easy', endurance: 'Endurance', tempo: 'Tempo', sweetspot: 'Sweet spot', threshold: 'Threshold', vo2max: 'VO2max', above: 'Hard effort' };
+
 /** Two neighboring steps as one, at their average, in the range that average calls for. */
 function joined(a: WorkoutStep, b: WorkoutStep, where: Where): WorkoutStep {
   const seconds = a.seconds + b.seconds;
   const mid = (middleOf(a) * a.seconds + middleOf(b) * b.seconds) / seconds;
   const head = (s: WorkoutStep) => (s.label ?? '').split(/[,:(]| \d+ of \d+/)[0].trim();
-  const longer = b.seconds > a.seconds ? b : a;
   const w = widthOf(kindOf(mid), seconds, where);
   return {
     kind: 'step', seconds, intensity: r3(mid - w / 2), intensityHigh: r3(mid + w / 2), mid,
-    label: (head(a) && head(a) === head(b) ? head(a) : head(longer)) || undefined,
-    ...(a.cadence && a.cadence === b.cadence ? { cadence: a.cadence } : {}),
+    label: head(a) === head(b) ? head(a) || undefined : JOINED_NAME[kindOf(mid)],
+    // Two cadences close enough to join are kept as their average, so a low-cadence climb stays one.
+    ...(a.cadence && b.cadence ? { cadence: Math.round((a.cadence * a.seconds + b.cadence * b.seconds) / seconds) } : {}),
     cues: [{ at: 0, text: 'One steady effort. Your average is what counts, so let the road move it a little.', kind: 'focus' }],
   };
 }

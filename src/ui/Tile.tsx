@@ -6,8 +6,10 @@ import { POWER_ZONE_NAMES, hrBounds, hrZone, hrZoneColourIndex, powerBounds, pow
 import type { Finish, Settings } from '../settings';
 import { GroupIcon } from './bits';
 import { hub } from '../hub';
+import { tileLabel } from './tileLabel';
 import { TurnArrow, farText, turnWord } from './MapBlock';
 import { sideWords } from '../engine/guide';
+import { cueRoad } from '../engine/turnRoad';
 import { Clock, Compass, Speedo, Tilt, ZoneDial } from './gauges';
 import { Bars, Ring, Tape } from './looks';
 import { WeatherAhead, WindField } from './WeatherFields';
@@ -97,13 +99,6 @@ function Trend({ data, scale, colour }: { data: number[]; scale: number; colour:
   );
 }
 
-/** A label cut to the words that matter, for a tile too narrow for the whole of it. */
-/** On the smallest tiles (three across), the plainest short names, so the label is never cut. */
-const TINY: Record<string, string> = { 'Time left in the workout': 'Workout left', 'Time left in the step': 'Step left', 'Power · 3 s': 'Power', 'Average power': 'Avg power', 'This climb: distance left': 'To the top', 'This climb: climbing left': 'Climb left', 'Gradient of the next 100 m': 'Grade ahead', 'This climb: time on it': 'On climb', 'This climb: climbed so far': 'Climbed', 'This climb: average gradient so far': 'Climb avg', 'Distance to the next climb': 'Next climb', 'Distance left on the route': 'Distance left', 'Time left on the route': 'Time left', 'Climbing left on the route': 'Climbing left', 'Arrival at the end of the route': 'Arrival', 'Distance to the next turn': 'Next turn in', 'Heart rate': 'HR', Cadence: 'Cad', Distance: 'Dist', Intensity: 'Int.', 'Weighted power': 'WP', 'Effective Power': 'EP', 'Effective Intensity': 'Eff. int.', 'Effective Load': 'Eff. load', 'Lap weighted power': 'Lap WP', 'Last lap weighted power': 'Last lap WP', 'Lap intensity': 'Lap int.', 'Lap Effective Power': 'Lap EP', 'Last lap Effective Power': 'Last lap EP', 'Lap Effective Intensity': 'Lap eff. int.', 'Lap Effective Load': 'Lap eff. load', 'Climbing rate': 'VAM', Climbed: 'Climb', 'Ride time': 'Time', 'Time of day': 'Clock', Gradient: 'Grade', Temperature: 'Temp', Headwind: 'Head', 'Feels like': 'Feels', 'Chance of rain': 'Rain', 'Power to weight': 'W/kg', Weight: 'Weight' };
-/** A field's plainest short name, for a page's picture (board 194). */
-export const tinyLabel = (id: string): string => { const f = field(id); return TINY[f.label] ?? f.short ?? f.label; };
-const shorten = (label: string) => label.replace('Average', 'Avg').replace('Maximum', 'Max').replace(/heart rate/i, 'HR').replace('cadence', 'cad.').replace('% of max', '% max');
-
 export function Tile({ id, look, finish, live, settings, recent, across = 1 }: { id: string | undefined; look: Look | undefined; /** This field's own finish, if it has one. */ finish?: Finish; live: Live; settings: Settings; recent: Recent; /** How many tiles share the row. */ across?: number }) {
   // Dials are drawn with Depth, decided once (5 Dec); a field's own finish from before is no longer used.
   void finish; void settings.finish;
@@ -111,15 +106,14 @@ export function Tile({ id, look, finish, live, settings, recent, across = 1 }: {
   const compact = across >= 3;
   const f = field(id);
   if (f.id === 'none') return <div class="tile empty-place"><span>+</span><small>Choose</small></div>;
-  if (f.id === 'rtNext') return <NextTurn live={live} settings={settings} compact={compact} />;
+  if (f.id === 'rtNext') return <NextTurn live={live} settings={settings} compact={compact} narrow={across > 1} />;
   if (f.id === 'wind') return <WindField live={live} settings={settings} compact={compact} picture={(look ?? 'windpic') === 'windpic'} />;
   if (f.id === 'wxAhead') return <WeatherAhead compact={compact} />;
-  if (f.id === 'climb') return <ClimbField settings={settings} compact={compact} />;
+  if (f.id === 'climb') return <ClimbField settings={settings} compact={compact} narrow={across > 1} />;
   const v = f.value(live, settings);
   const empty = v == null || Number.isNaN(v);
   const text = empty ? '–' : f.text(v, settings);
-  // Live power is always 3-second now, so its caption says only "Power" (Fable, stage 1 review); the chooser keeps the full name.
-  const label = f.id === 'p3' ? 'Power' : across >= 3 ? (TINY[f.label] ?? shorten(f.label)) : across === 2 && f.label.length > 12 ? (TINY[f.label] ?? shorten(f.label)) : f.label;
+  const label = tileLabel(f, across);
   const zone = zoneOf(f, live, settings, v);
   const wanted = look && f.looks.includes(look) ? look : 'number';
   const accent = zone?.[1] ?? 'var(--accent)';
@@ -230,7 +224,7 @@ function Trace({ data, colour }: { data: number[]; colour: string }) {
  * The next turn as a field: its arrow, how far, and the road (from the route file) or the turn in words. Before the
  * route is joined, or off it, the arrow points the way to the start or back to the route, as the turn line does.
  */
-function NextTurn({ live, settings, compact }: { live: Live; settings: Settings; compact: boolean }) {
+function NextTurn({ live, settings, compact, narrow }: { live: Live; settings: Settings; compact: boolean; /** Shares its row: the arrow says which way, so the words are the road's name alone. */ narrow: boolean }) {
   const imperial = settings.units === 'imperial', a = hub.ahead, phase = hub.routePhase(), p = hub.pointer;
   let arrow: preact.ComponentChildren = null, far = '–', words = hub.route ? '' : 'No route chosen';
   let tone = '';
@@ -238,14 +232,14 @@ function NextTurn({ live, settings, compact }: { live: Live; settings: Settings;
     const rel = live.heading != null ? p.bearing - live.heading : p.bearing;
     arrow = <svg class="nt-arrow" viewBox="0 0 24 24" style={{ transform: `rotate(${rel}deg)` }} aria-hidden="true"><path d="M12 2l7 18-7-4-7 4z" fill="currentColor" /></svg>;
     far = farText(p.dist, imperial);
-    words = `${phase === 'off' ? 'Back to the route' : 'To the start'} · ${sideWords(p.bearing, live.heading)}`;
+    words = `${phase === 'off' ? 'Back to the route' : 'To the start'}${narrow ? '' : ` · ${sideWords(p.bearing, live.heading)}`}`;
     tone = phase === 'off' ? ' off' : ' start';
   } else if (a?.cue && a.cueIn != null) {
     arrow = <TurnArrow kind={a.cue.kind} size={64} />;
     far = farText(a.cueIn, imperial);
-    words = (a.cue.text ?? '').trim() || turnWord(a.cue.kind);
+    words = (narrow ? cueRoad(a.cue) : undefined) ?? ((a.cue.text ?? '').trim() || turnWord(a.cue.kind));
     tone = a.cueIn < 150 ? ' near' : a.cueIn <= 400 ? ' soon' : '';
-  } else if (a) { far = farText(a.left, imperial); words = 'No more turns: to the end of the route'; }
+  } else if (a) { far = farText(a.left, imperial); words = narrow ? 'To the end' : 'No more turns: to the end of the route'; }
   return (
     <div class={`tile next-turn${tone}${compact ? ' compact' : ''}`}>
       <div class="tl"><span>Next turn</span><span class="tu" /></div>

@@ -12,7 +12,7 @@
 /* Red night (4 Dec): deep red on black for riding in real darkness. Nothing white, nothing blue: every color is a red,
    and a red wash over the whole screen catches anything drawn in a fixed color, maps included. */
 [data-theme='red'] {
-  --bg: #000000; --panel: #140303; --panel2: #1f0505; --line: #5a1512; --ink: #ff4a3d; --mute: #b3332a; --accent: #ff4a3d; --blue: #d03b30; --go: #ff4a3d; --go-ink: #000000; --z6-ink: #000000; --bad-ink: #000000; --accent-ink: #000000; --z4-ink: #000000;
+  --bg: #000000; --panel: #140303; --panel2: #1f0505; --line: #5a1512; --ink: #ff4a3d; --mute: #fa483b; --accent: #ff4a3d; --blue: #d03b30; --go: #ff4a3d; --go-ink: #000000; --z6-ink: #000000; --bad-ink: #000000; --accent-ink: #000000; --z4-ink: #000000;
   --hr: #ff4a3d; --good: #d03b30; --warn: #ff4a3d; --bad: #ff4a3d; --fill-ink: #000000; --map-filter: none; --shade: none;
   --z1: #7a241d; --z2: #8f2a22; --z3: #a32e26; --z4: #b8342a; --z5: #d03b30; --z6: #ff4a3d; --z7: #ff7466;
 }
@@ -298,7 +298,7 @@ select { -webkit-appearance: none; appearance: none; background-image: linear-gr
 /* Antogo Night: a fine drafting grid, and a faint tint of the zone the rider is in. */
 [data-theme='night'] .screen { background-image: none; }
 [data-theme='night'] .screen.ride { background-image: none; }
-[data-theme='night'] .tile, [data-theme='night'] .card { background: #1f3e7c; border-color: #5a80cc; box-shadow: none; }
+[data-theme='night'] .tile:not(.filled), [data-theme='night'] .card { background: #1f3e7c; border-color: #5a80cc; box-shadow: none; }
 
 /* Black: the Obsidian look. No boxes, only hairlines; plain tight numerals; colour only where it means something. */
 [data-theme='black'] { --dw: 0.68; }
@@ -1034,7 +1034,7 @@ button.turn-band { font: inherit; }
 :root, [data-theme='night'] { --wx-head: #FF9636; --wx-cross: #FFE04D; --wx-tail: #2EE6A6; --wx-edge: #0b1830; --wx-face: rgba(10, 24, 52, .45); --wx-me: #ffffff; --wx-rain: #19C6E8; --wx-storm: #FF5A5F; --wx-dry: #2EE6A6; }
 [data-theme='black'] { --wx-edge: #000000; --wx-face: #0a0a0c; }
 [data-theme='day'] { --wx-edge: #0b1830; --wx-face: #ffffff; --wx-me: #000814; --wx-rain: #0057d8; --wx-storm: #b3002d; --wx-dry: #007a4d; }
-[data-theme='red'] { --wx-head: #ff4a3d; --wx-cross: #ff4a3d; --wx-tail: #ff4a3d; --wx-edge: #000000; --wx-face: #000000; --wx-me: #ff4a3d; --wx-rain: #ff4a3d; --wx-storm: #ff4a3d; --wx-dry: #b3332a; }
+[data-theme='red'] { --wx-head: #ff4a3d; --wx-cross: #ff4a3d; --wx-tail: #ff4a3d; --wx-edge: #000000; --wx-face: #000000; --wx-me: #ff4a3d; --wx-rain: #ff4a3d; --wx-storm: #ff4a3d; --wx-dry: #fa483b; }
 .tile.wind-field { display: flex; flex-direction: column; gap: 2px; container-type: size; }
 .wf-body { flex: 1; min-height: 0; display: flex; align-items: center; gap: 10px; }
 .wx-dial { height: min(96cqh, 54cqw); aspect-ratio: 1; flex-shrink: 0; overflow: visible; }
@@ -1203,7 +1203,7 @@ button.turn-band { font: inherit; }
   --lk-page: #000000;
   --lk-tile: linear-gradient(165deg, #2a0503 0%, #140201 100%);
   --lk-sh: inset 0 0 0 1.5px #5a100b;
-  --lk-cap: #d93a2e; --lk-unit: #d93a2e; --lk-num: #ff4a3d;
+  --lk-cap: #fa483b; --lk-unit: #fa483b; --lk-num: #ff4a3d;
   --lk-edge-cap: none; --lk-edge-num: none;
   --lk-dot: #5a100b; --lk-dot-on: #ff4a3d; --lk-rec: #ff4a3d;
 }
@@ -1854,7 +1854,7 @@ button.wk-pic { border: 0; background: none; width: 100%; display: block; }
 [data-theme='day'] .steps-sheet .sl-words span, [data-theme='day'] .steps-sheet .sl-len, [data-theme='day'] .steps-sheet .sl-head, [data-theme='day'] .steps-head span { color: #51607d; }
 [data-theme='red'] .steps-sheet { background: #000; box-shadow: inset 0 0 0 1.5px #5a100b; color: #ff4a3d; }
 [data-theme='red'] .steps-sheet .sl-words b, [data-theme='red'] .steps-sheet .sl-target, [data-theme='red'] .steps-sheet .sl-head b, [data-theme='red'] .steps-head b { color: #ff4a3d; }
-[data-theme='red'] .steps-sheet .sl-words span, [data-theme='red'] .steps-sheet .sl-len, [data-theme='red'] .steps-sheet .sl-head, [data-theme='red'] .steps-head span { color: #d93a2e; }
+[data-theme='red'] .steps-sheet .sl-words span, [data-theme='red'] .steps-sheet .sl-len, [data-theme='red'] .steps-sheet .sl-head, [data-theme='red'] .steps-head span { color: #fa483b; }
 
 /* ── Home, version A (board 261, 6 Dec): Menu at the top right, the date on the scene, the Ride bar last, and words that read over any sky ── */
 .home-top .home-menu-btn { margin-left: auto; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px; border-radius: 22px; border: 0; background: var(--panel2, var(--panel)); box-shadow: inset 0 0 0 1.5px var(--line); color: var(--lk-num, var(--ink)); font-size: 17px; font-weight: 800; white-space: nowrap; }
@@ -2261,7 +2261,7 @@ html[data-theme='day'] body .screen.ride.m-clear { animation-name: clearsweep-da
 .tz { --tz-panel: rgba(255,255,255,.17); --tz-btn: rgba(0,0,0,.40); --tz-ink: #ffffff; --tz-dim: rgba(255,255,255,.72); --tz-rule: rgba(255,255,255,.18); --tz-hr: rgba(255,255,255,.22); --tz-sub: #dfe7f7; --tz-card: rgba(0,0,0,.22); --tz-card2: rgba(0,0,0,.36); --tz-mark: #ffffff; --tz-on: #FFE04D; --tz-on-ink: #1a0c00; --tz-on-edge: none; --tz-stop: #D7263D; --tz-stop-ink: #ffffff; --tz-btn-edge: none; }
 [data-theme='day'] .tz { --tz-panel: #ffffff; --tz-btn: #e3e9f3; --tz-ink: #06122b; --tz-dim: #3d4a66; --tz-rule: #c9d3e3; --tz-hr: #b9c4d6; --tz-sub: #3d4a66; --tz-card: #eef2f8; --tz-card2: #eef2f8; --tz-mark: #06122b; --tz-btn-edge: inset 0 0 0 1.5px #c3cddd; --tz-on-edge: inset 0 0 0 1.5px #c9a400; --tz-stop: #c8102e; }
 [data-theme='black'] .tz { --tz-panel: #24262c; --tz-btn: #0b0c0f; --tz-dim: #c3c8d2; --tz-rule: #4a505c; --tz-hr: #4a505c; --tz-sub: #d0d6e2; --tz-card: #16171b; --tz-card2: #16171b; --tz-btn-edge: inset 0 0 0 1.5px #3a3f4a; }
-[data-theme='red'] .tz { --tz-panel: #250605; --tz-btn: #000000; --tz-ink: #ff4a3d; --tz-dim: #d93a2e; --tz-rule: #5a100b; --tz-hr: #5a100b; --tz-sub: #ff4a3d; --tz-card: #120202; --tz-card2: #120202; --tz-mark: #ff4a3d; --tz-on: #ff4a3d; --tz-on-ink: #000000; --tz-stop: #ff4a3d; --tz-stop-ink: #000000; --tz-btn-edge: inset 0 0 0 1.5px #5a100b; }
+[data-theme='red'] .tz { --tz-panel: #250605; --tz-btn: #000000; --tz-ink: #ff4a3d; --tz-dim: #fa483b; --tz-rule: #5a100b; --tz-hr: #5a100b; --tz-sub: #ff4a3d; --tz-card: #120202; --tz-card2: #120202; --tz-mark: #ff4a3d; --tz-on: #ff4a3d; --tz-on-ink: #000000; --tz-stop: #ff4a3d; --tz-stop-ink: #000000; --tz-btn-edge: inset 0 0 0 1.5px #5a100b; }
 [data-theme='day'] .rm-sheet.tz { background: #e6ecf5; }
 .rm-sheet.tz { gap: 8px; }
 .tz-hr { flex-shrink: 0; height: 1.5px; margin: 4px 2px 0; border-radius: 1px; background: var(--tz-hr); }
@@ -2419,3 +2419,67 @@ html:not([data-theme='red']) .wk-tile:not(.tone-none) .wk-bar2 .live { width: 7p
 /* The way to the start in Red night: the green arrow and edge went dark under the red wash, so they are its red. */
 [data-theme='red'] .turn-band.start { background: #000; border-color: #ff4a3d; } [data-theme='red'] .turn-band.start .point-arrow { color: #ff4a3d; }
 [data-theme='red'] .map-turn.start { background: #000; border-color: #ff4a3d; } [data-theme='red'] .map-turn.start span { color: #ff4a3d; }
+
+/* ── 24 Dec, the look over every screen: words cut off or run together ─────────────────────────────────────────────── */
+/* The order chip is blue: its word is white, as on every blue button. */
+.screen:not(.ride) .chip.sort { color: var(--go-ink); }
+/* Wind and Weather ahead measure their words against the room under the caption, not the whole tile, so nothing climbs over the caption. */
+.wf-body, .wa-body { container: under / size; }
+.tl .wf-cap { overflow: visible; }
+.wf-word i { font-style: normal; }
+.wf-side, .wa-words { min-height: 0; }
+.wf-n, .wind-field.plain .wf-n { font-size: min(calc(100cqh - 46px), calc(40cqw / (var(--ch) * 0.535))); }
+.wind-field.plain .wf-n { font-size: min(calc(100cqh - 46px), calc(80cqw / (var(--ch) * 0.535))); }
+.wf-sub { white-space: nowrap; }
+.wx-dial { height: min(100cqh, 54cqw); }
+.wa-icon { height: min(80cqh, 22cqw); }
+.wa-words b { font-size: min(34cqh, 9cqw, 30px); }
+.wa-words span { white-space: normal; line-height: 1.15; }
+/* Half the width, with the dial: the word is HEAD, TAIL or CROSS, and which side the wind is on is left to the arrow. */
+@container under (max-width: 230px) { .wind-field:not(.plain) .wf-word i, .wind-field:not(.plain) .wf-sub { display: none; } .wf-n { font-size: min(calc(100cqh - 30px), calc(36cqw / (var(--ch) * 0.535))); } }
+@container under (max-width: 130px) { .wf-word i, .wf-sub { display: none; } .wf-n, .wind-field.plain .wf-n { font-size: min(calc(100cqh - 24px), 44px); } }
+/* Squeezed: the side the wind is on goes, and the word stands beside the number. */
+@container under (max-height: 84px) { .wf-sub { display: none; } .wf-side { flex-direction: row; align-items: center; justify-content: flex-end; gap: 8px; } .wind-field.plain .wf-side { justify-content: flex-start; } .wf-n, .wind-field.plain .wf-n { font-size: min(100cqh, 44px); } }
+@container under (max-height: 84px) and (max-width: 230px) { .wf-n, .wind-field.plain .wf-n { font-size: min(100cqh, 34px); } .wf-word { font-size: 15px; letter-spacing: 0; } }
+@container under (max-width: 130px) { .wind-field:not(.plain) .wf-word { display: none; } .wind-field .wf-n { font-size: min(100cqh, 34px); } .wind-field.plain .wf-side { gap: 5px; } .wind-field.plain .wf-n { font-size: min(100cqh, 28px); } .wind-field .wf-word { font-size: 12px; letter-spacing: 0; padding: 1px 4px; } }
+/* Weather ahead: the second line only where there is room for it, and no picture on the narrowest, where the words need the room. */
+@container under (max-width: 230px) { .wa-words b { font-size: min(calc(100cqh / 2.2), 17px); } .wa-words span { font-size: 13px; } }
+@container under (max-width: 230px) and (max-height: 84px) { .wa-words span { display: none; } }
+@container under (max-width: 130px) { .wa-icon { display: none; } .wa-words b { font-size: min(calc(100cqh / 3.3), 15px); } }
+/* The next turn's words take two lines where they need them, and are never cut; its arrow and distance take the room that is left. */
+.nt-body { container: under / size; } .nt-icon, .next-turn.compact .nt-icon { height: min(96cqh, 32cqw); } .nt-far { font-size: min(90cqh, calc(56cqw / (var(--ch) * 0.535))); }
+.nt-words { white-space: normal; line-height: 1.12; overflow: visible; }
+/* The map's buttons keep to its right edge, clear of the turn banner, and only those there is height for are shown. */
+.map-zoom { align-items: flex-end; }
+@container cell (max-height: 214px) { .map-zoom .map-up { display: none; } }
+@container cell (max-height: 164px) { .map-zoom .map-explore { display: none; } }
+@container cell (max-height: 112px) { .map-zoom { flex-direction: row; } }
+/* The flag at the top of a climb stands clear of the words above it. */
+.climb-field .cl-prof { padding-top: 14px; }
+.climb-field .tl .cl-cap { white-space: normal; }
+/* A device's name is said whole. */
+.src-name { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+/* The end of a workout: its words keep off the edge of the glass, as the cards' do. */
+.wk-page.done > .cap, .wk-page.done > .wk-title, .wk-page.done > .wk-facts { padding-left: 14px; padding-right: 14px; }
+/* The Menu with a Watch row, on the smallest iPhone: every row is whole. */
+@media (max-height: 700px) { .mn-grid:has(~ .mn-row + .mn-row + .mn-row) .mn-tile { min-height: 84px; padding: 8px 12px; gap: 2px; } .mn-grid:has(~ .mn-row + .mn-row + .mn-row) .mn-tile i { width: 22px; height: 22px; border-radius: 8px; } .mn-grid:has(~ .mn-row + .mn-row + .mn-row) ~ .mn-row { min-height: 52px; padding: 6px 14px; } }
+/* Words that were hard to read in the ordinary look, with nothing coloring the page (24 Dec). A dash for a number not known is
+   quieter than a number, never faint; Red night's quieter red is as bright as reading needs. */
+:root { --unlit: .6; } [data-theme='red'] { --unlit: .97; }
+.num.empty { opacity: var(--unlit); }
+[data-theme='night'] { --wx-storm: #FFA3A6; }
+[data-theme='night'] .g-rose.north { fill: #FF9CB0; }
+[data-theme='night'] .fc-measure.on { color: #FFBE85; } [data-theme='day'] .fc-measure.on { color: #b34700; }
+[data-theme='night'] .wk-sc-of, [data-theme='night'] .wk-sc-steps { color: #5ADAF5; }
+[data-theme='night'] .climb-field .tl .cl-cap { color: #FFD770; }
+.wk-nrow.dim { opacity: .88; } [data-theme='red'] .wk-nrow.dim { opacity: 1; }
+.sl-row.done, .sl-set.done .sl-head { opacity: .72; } [data-theme='red'] .sl-row.done, [data-theme='red'] .sl-set.done .sl-head { opacity: .84; }
+.music-vol i { background: linear-gradient(90deg, #32558f, #4f9fbd); }
+[data-theme='day'] .music-vol i { background: linear-gradient(90deg, #8db4e8, #a9e4f5); }
+[data-theme='red'] .music-vol i { background: #360905; box-shadow: inset -2px 0 0 #ff4a3d; }
+.screen.still > .mn-row b { white-space: normal; }
+/* Three across, the wind's unit gives way to its name, as every field's does. */
+@container cell (max-width: 150px) { .wind-field .tl .tu { display: none; } }
+.before-hint .link { display: block; margin: 0 auto; }
+[data-theme='day'] .wx-hour em.wet, [data-theme='day'] .wx-day em.wet { color: #00708a; } [data-theme='red'] .wx-hour em.wet, [data-theme='red'] .wx-day em.wet { color: var(--ink); }
+.screen.home .today-cap.wx-cap { color: #6fd6ef; } [data-theme='day'] .screen.home .today-cap.wx-cap { color: #00708a; } [data-theme='red'] .screen.home .today-cap.wx-cap { color: var(--mute); }

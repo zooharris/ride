@@ -64,7 +64,7 @@ export function Profile({ s, theme, legend }: { s: Shape; theme: string; legend?
 }
 
 /** The Climb field: the climb you are on or the next one (on a route), one noticed as you ride (with no route), or what the last one took. */
-export function ClimbField({ settings, compact }: { settings: Settings; compact: boolean }) {
+export function ClimbField({ settings, compact, narrow }: { settings: Settings; compact: boolean; /** Shares its row: its caption alone, no key and no figures beside it. */ narrow: boolean }) {
   const imperial = settings.units === 'imperial', theme = settings.theme, r = hub.route, a = hub.ahead, now = hub.climbNow();
   let cap = 'Climb', right = '', body: preact.ComponentChildren = null;
   if (now.kind === 'top' && hub.climbTop) {
@@ -76,25 +76,25 @@ export function ClimbField({ settings, compact }: { settings: Settings; compact:
     const c = a.climb, n = r.climbs.indexOf(c) + 1;
     cap = a.onClimb ? `Climb ${n} of ${r.climbs.length}` : `Next climb in ${farWords(a.climbIn ?? 0, imperial)}`;
     right = climbWords(c, imperial);
-    body = <Profile s={routeShape(r, c, a.onClimb ? a.along : undefined)} theme={theme} legend={!compact} />;
+    body = <Profile s={routeShape(r, c, a.onClimb ? a.along : undefined)} theme={theme} legend={!narrow} />;
   } else if (r && !a && r.climbs.length) {
     // Before the route is joined: its first climb.
     const c = r.climbs[0];
     cap = `First climb at ${farWords(c.from, imperial)}`;
     right = climbWords(c, imperial);
-    body = <Profile s={routeShape(r, c)} theme={theme} legend={!compact} />;
+    body = <Profile s={routeShape(r, c)} theme={theme} legend={!narrow} />;
   } else if (r) {
     body = <div class="cl-empty">{r.hasEle ? (r.climbs.length ? 'No more climbs on this route.' : 'No climbs on this route at the size you chose.') : 'This route has no heights, so its climbs are not known.'}</div>;
   } else {
     const fs = freeShape(), o = hub.free.climb;
     if (fs && o) {
       cap = 'Climbing';
-      body = <Profile s={fs} theme={theme} legend={!compact} />;
-    } else body = <div class="cl-empty">Climbs show here as you ride them. With a route, each climb shows before you reach it.</div>;
+      body = <Profile s={fs} theme={theme} legend={!narrow} />;
+    } else body = <div class="cl-empty">Climbs show here as you ride them.{narrow ? '' : ' With a route, each climb shows before you reach it.'}</div>;
   }
   return (
     <div class={`tile climb-field${compact ? ' compact' : ''}`} role="img" aria-label={`${cap}. ${right}`}>
-      <div class="tl"><span class="cl-cap">{cap}</span>{right && !compact ? <span class="cl-right">{right}</span> : null}</div>
+      <div class="tl"><span class="cl-cap">{cap}</span>{right && !narrow ? <span class="cl-right">{right}</span> : null}</div>
       {body}
     </div>
   );

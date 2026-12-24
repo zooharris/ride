@@ -72,7 +72,7 @@ export function StepList({ workout, tl, band, colour, now, left }: { workout: Wo
         const allDone = now != null && now >= e.first + e.size * e.times;
         return (
           <div class={`sl-set${allDone ? ' done' : ''}`}>
-            <div class="sl-head"><b>{e.label} × {e.times}</b><span> · {stepLength(e.perRound)} each{inside ? ` · set ${round + 1} of ${e.times}` : ''}</span></div>
+            <div class="sl-head"><b>{e.label} × {e.times}</b><span> · {stepLength(e.perRound)} each{inside ? ` · ${/^set\b/i.test(e.label) ? '' : 'set '}${round + 1} of ${e.times}` : ''}</span></div>
             <div class="sl-body">{e.steps.map((s, j) => row(s, e.first + round * e.size + j, true))}</div>
           </div>
         );

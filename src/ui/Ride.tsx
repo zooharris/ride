@@ -303,7 +303,8 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
           {(() => {
             // Drawn: the page in view and the pages either side of it, each in one place only.
             const pg = pager.current, now = Date.now();
-            const drawn = count > 0 ? [at, ...pg.neighbours().filter((i) => i !== at)] : [];
+            // (As a workout is dropped the pages are one fewer for a moment, before the row goes to its first page.)
+            const drawn = [...new Set([Math.min(at, count - 1), ...pg.neighbours()])].filter((i) => (wk && i === 0) || shown[i - lead]);
             return drawn.sort((a, b) => a - b).map((i) => (
               <div class={`strip-page${wk && i === 0 ? ' workout' : ''}`} key={wk && i === 0 ? 'workout' : shown[i - lead].id} ref={(el) => { if (el) slots.current.set(i, el); else slots.current.delete(i); }}
                 style={{ transform: `translate3d(${pg.place(i, now) * 100}%,0,0)` }} aria-hidden={i !== at ? 'true' : undefined}>
@@ -333,7 +334,7 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
             <button class={`turn-band ${phase === 'off' ? 'off' : 'start'}`} role="status" onClick={() => setMapsAsk(true)}>
               <svg class="point-arrow" width="34" height="34" viewBox="0 0 24 24" style={{ transform: `rotate(${rel}deg)` }} aria-hidden="true"><path d="M12 2l7 18-7-4-7 4z" fill="currentColor" /></svg>
               <b>{farText(p.dist, imperial)}</b>
-              <span>{phase === 'off' ? 'back to the route' : 'to the start'} · {sideWords(p.bearing, live.heading)}</span>
+              <span class="fit2">{phase === 'off' ? 'back to the route' : 'to the start'} · {sideWords(p.bearing, live.heading)}</span>
             </button>
           );
         }
@@ -350,7 +351,7 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
               <button class="btn leave" onClick={() => { hub.screen({ brightness: -1 }); onLeave(); }}><span aria-hidden="true">✕</span>Leave</button>
               <button class="btn go start" onClick={() => hub.startRide(false)}>Start</button>
             </div>
-            <div class="before-hint">Swipe up for workout, route and sensors · <button class="link" onClick={() => hub.startRide(true)}>Simulated ride</button></div>
+            <div class="before-hint">Swipe up for workout, route and sensors<button class="link" onClick={() => hub.startRide(true)}>Simulated ride</button></div>
           </div>
         </>
       ) : buttons ? (

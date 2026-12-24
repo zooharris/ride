@@ -542,7 +542,9 @@ struct WorkoutPage: View {
                 // A turn close, or off the route: the turn band, as on board 12, then it clears (item 3 of 10 Dec).
                 let band = !old && (m.frame?.off == true || m.frame?.tn?.near == true)
                 if band { TurnBand(dark: Color(hex: 0x14213a)).padding(.leading, 16 * k).padding(.top, 4 * k).clearOfClock() }
-                Caption(text: w.step.uppercased() + of, color: old ? Ink.grey : Ink.soft)
+                let cap = Caption(text: w.step.uppercased() + of, color: old ? Ink.grey : Ink.soft)
+                // A long step name ("NEAR THE FINISH, HARDER · 20 OF 22") keeps out of the clock's corner; below the turn band there is no clock.
+                if band || w.step.count + of.count <= 20 { cap } else { cap.clearOfClock(center: true) }
                 ZStack {
                     Circle().stroke(Ink.button, lineWidth: 16 * k)
                     // In Red night the three standings differ by the ring's fill as well as in words: solid, dashed, thin.
@@ -558,7 +560,7 @@ struct WorkoutPage: View {
                 Text(w.held ? "PRESS LAP TO START" : "LEFT IN STEP").font(barlow(18, .semibold, k)).tracking(1 * k).foregroundColor(Ink.soft).lineLimit(1).fixedSize()
                 HStack(alignment: .firstTextBaseline, spacing: 10 * k) {
                     Text(Words.whole(reading.value)).font(barlow(60, .bold, k)).foregroundColor(old ? .white : standingColor(w.standing, red: m.red))
-                    Text(w.high > 0 ? "\(w.unit) · target \(w.low > 0 ? "\(Int(w.low))–" : "up to ")\(Int(w.high))" : "\(w.unit) · ride by feel").font(barlow(24, .semibold, k)).foregroundColor(Ink.soft)
+                    Text(Self.aim(w)).font(barlow(24, .semibold, k)).foregroundColor(Ink.soft)
                 }
                 // The color also said in a word, for every rider.
                 if let st = w.standing, !old { Text(st == "on" ? "ON TARGET" : st == "edge" ? "NEAR THE EDGE" : "OFF TARGET").font(barlow(17, .bold, k)).tracking(1.5 * k).foregroundColor(standingColor(st, red: m.red))
@@ -583,6 +585,11 @@ struct WorkoutPage: View {
 }
 
 extension WorkoutPage.Inner {
+    /// What the step asks for, beside the live number: its range, "up to", all out, or by feel.
+    static func aim(_ w: Frame.Workout) -> String {
+        if w.high > 0 { return w.low > 0 ? "\(w.unit) · target \(Int(w.low))–\(Int(w.high))" : "\(w.unit) · target up to \(Int(w.high))" }
+        return w.all == true ? "\(w.unit) · all out" : "\(w.unit) · ride by feel"
+    }
     static func ringStyle(_ standing: String?, _ k: CGFloat) -> StrokeStyle {
         switch standing {
         case "edge": return StrokeStyle(lineWidth: 16 * k, lineCap: .butt, dash: [14 * k, 8 * k])

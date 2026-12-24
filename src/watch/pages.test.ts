@@ -31,7 +31,7 @@ describe(`the watch's pages (item 2)`, () => {
   it(`uses the phone's own fields, by the same names, leaving out only pictures and sentences`, () => {
     expect(WATCH_FIELDS.length).toBe(FIELDS.length - Object.keys(WATCH_LEFT_OUT).length);
     const names = WATCH_FIELDS.map((f) => f.label);
-    for (const n of ['Weighted power', 'Intensity', 'Load']) expect(names).toContain(n);
+    for (const n of ['Weighted power', 'Intensity', 'Training load']) expect(names).toContain(n);
     expect(setWatchField(startingWatchPages(), 'w-key', 0, 'rtNext')).toEqual(startingWatchPages());
   });
 

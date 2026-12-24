@@ -246,7 +246,7 @@ export function WeatherTile({ open, fallback, words }: { open: () => void; fallb
   const days = w.days.slice(0, 5);
   return (
     <div class="home-tile wide wx" role="button" tabIndex={0} onClick={open} onKeyDown={(e) => { if (e.key === 'Enter') open(); }}>
-      <div class="wx-head"><span class="today-cap" style={{ color: '#6fd6ef' }}>Weather{pane === 1 ? ' · days' : ''}{old ? ` · as of ${clock(w.at)}` : ''}</span><span class="swiper-dots wx-dots"><i class={pane === 0 ? 'on' : ''} /><i class={pane === 1 ? 'on' : ''} /></span></div>
+      <div class="wx-head"><span class="today-cap wx-cap">Weather{pane === 1 ? ' · days' : ''}{old ? ` · as of ${clock(w.at)}` : ''}</span><span class="swiper-dots wx-dots"><i class={pane === 0 ? 'on' : ''} /><i class={pane === 1 ? 'on' : ''} /></span></div>
       {words ? <div class="wx-sky">{words}</div> : null}
       <div class="wx-panes" ref={row} onScroll={() => { const el = row.current; if (el && el.clientWidth) setPane(Math.round(el.scrollLeft / el.clientWidth)); }}>
         <div class="wx-pane">{hours.map((h, i) => <div class="wx-col"><span>{i === 0 ? 'Now' : hourText(h.t)}</span><WxIcon cond={h.cond} day={h.day} /><b>{degText(i === 0 ? w.now.tempC : h.tempC, imperial)}</b></div>)}</div>

@@ -66,8 +66,8 @@ export function Summary({ ride, onDone, onDelete }: { ride: RideRecord; onDone: 
   const lead = metricsOf(hub.settings), own = lead === 'effective', x = figuresOf(ride, lead);
   const stats: Array<[string, string, string]> = [
     ['Avg speed', spd(m.spdAvg), u ? 'mph' : 'km/h'], ['Max speed', spd(m.spdMax), u ? 'mph' : 'km/h'], ['Elapsed', clockText(m.secs), ''],
-    ['Avg power', n0(m.pAvg), 'W'], [own ? 'Eff. power' : 'Weighted', n0(x.power), 'W'], [own ? 'Eff. intensity' : 'Intensity', x.intensity == null ? '––' : x.intensity.toFixed(2), ''],
-    ['Max power', n0(m.pMax), 'W'], ['Work', n0(m.kj), 'kJ'], [own ? 'Eff. load' : 'Load', n0(x.load), ''],
+    ['Avg power', n0(m.pAvg), 'W'], [own ? 'Eff. power' : 'Weighted power', n0(x.power), 'W'], [own ? 'Eff. intensity' : 'Intensity', x.intensity == null ? '––' : x.intensity.toFixed(2), ''],
+    ['Max power', n0(m.pMax), 'W'], ['Work', n0(m.kj), 'kJ'], [own ? 'Eff. load' : 'Training load', n0(x.load), ''],
     ['Avg heart', n0(m.hrAvg), 'bpm'], ['Max heart', n0(m.hrMax), 'bpm'], ['Cadence', n0(m.cadAvg), 'rpm'],
   ];
   // A finger on the chart: the same place on the map, found by how far along the ride it is.

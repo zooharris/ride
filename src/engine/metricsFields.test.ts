@@ -32,9 +32,9 @@ const show = (id: string, r: Recorder, secs: number) => { const f = field(id), v
 
 describe('the fields of both families', () => {
   it('the ids riders\' pages were saved with keep their meaning, and each new field has its own', () => {
-    expect(['np', 'if', 'load', 'lapNp'].map((id) => field(id).label)).toEqual(['Weighted power', 'Intensity', 'Load', 'Lap weighted power']);
+    expect(['np', 'if', 'load', 'lapNp'].map((id) => field(id).label)).toEqual(['Weighted power', 'Intensity', 'Training load', 'Lap weighted power']);
     expect(['ep', 'ei', 'el', 'lapEp', 'lapEi', 'lapEl', 'lastLapEp', 'lapIf', 'lapLoad', 'lastLapNp'].map((id) => field(id).label)).toEqual(
-      ['Effective Power', 'Effective Intensity', 'Effective Load', 'Lap Effective Power', 'Lap Effective Intensity', 'Lap Effective Load', 'Last lap Effective Power', 'Lap intensity', 'Lap load', 'Last lap weighted power']);
+      ['Effective Power', 'Effective Intensity', 'Effective Load', 'Lap Effective Power', 'Lap Effective Intensity', 'Lap Effective Load', 'Last lap Effective Power', 'Lap intensity', 'Lap training load', 'Last lap weighted power']);
     const power = fieldsIn('Power').map((f) => f.id);
     for (const id of ['np', 'if', 'load', 'ep', 'ei', 'el', 'lapEp', 'lapIf', 'lapLoad']) expect(power).toContain(id);
   });

@@ -52,7 +52,7 @@ export interface WatchFrame {
   z?: { by: 'power' | 'hr'; n: number; name: string; col: string };
   /** The workout being followed. */
   /** `i` the step's number from 0 and `n` how many steps (board 3: "THRESHOLD · 3 OF 4"); `next` the next step's name and length. */
-  wk?: { i: number; n?: number; dur: number; name: string; step: string; low: number; high: number; unit: 'W' | 'bpm'; left: number; totalLeft: number; standing?: 'on' | 'edge' | 'off'; next?: string; held: boolean; done: boolean };
+  wk?: { i: number; n?: number; dur: number; name: string; step: string; low: number; high: number; unit: 'W' | 'bpm'; left: number; totalLeft: number; standing?: 'on' | 'edge' | 'off'; next?: string; held: boolean; done: boolean; /** Ridden all out: it has no target, and is not "by feel". */ all?: boolean };
   /** The next turn: its kind, how far (metres), the road it leads onto, the words for it; `near` when it is close enough
    *  to be shown inside the car-behind takeover. */
   tn?: { id: number; kind: Cue['kind']; inM: number; road?: string; words: string; near: boolean };
@@ -156,7 +156,7 @@ export function watchFrame(i: FrameInput): WatchFrame {
     f.wk = {
       i: w.step.index, n: i.workoutSteps, dur: Math.round(w.step.seconds), name: w.name, step: w.step.cadence ? `${w.step.cadence} rpm · ${w.step.name.split(',')[0]}` : watchName(w.step.name), low: Math.round(w.band.low), high: Math.round(w.band.high), unit: i.workoutBasis === 'hr' ? 'bpm' : 'W',
       left: Math.max(0, Math.round(w.left)), totalLeft: Math.max(0, Math.round(w.totalLeft)), standing: w.standing,
-      next: w.next ? `${onlyCadenceChanges(w.step, w.next.step) ? `${w.next.step.cadence} rpm` : watchName(w.next.step.name)} · ${clockText(w.next.step.seconds)}` : undefined, held: w.held, done: w.done,
+      next: w.next ? `${onlyCadenceChanges(w.step, w.next.step) ? `${w.next.step.cadence} rpm` : watchName(w.next.step.name)} · ${clockText(w.next.step.seconds)}` : undefined, held: w.held, done: w.done, ...(w.step.step?.allOut ? { all: true } : {}),
     };
   }
   if (i.turn && i.turn.inM >= 0) f.tn = { id: Math.round(i.turn.cue.at), kind: i.turn.cue.kind, inM: Math.round(i.turn.inM), road: i.turn.road, words: i.turn.words, near: i.turn.inM <= WATCH.turnCloseM };

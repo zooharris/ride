@@ -44,13 +44,16 @@ export const SUGGEST = {
   progression: 0.5,
 };
 
+/** The longest reason of Cockpit's own that is said whole on Home's card on the smallest iPhone. */
+export const REASON_CHARS = 46;
+
 export type Who = 'antogo' | 'cockpit' | 'phone';
 export interface SuggestCard {
   who: Who;
   /** The day a read is from, when it is not today ("as of Tuesday"). */
   asOf?: string;
   title: string;
-  /** One short line at most (7 Dec): the session's own reason. Never the day's reasons from Antogo, which may be the
+  /** One short line at most (7 Dec): the session's own reason; Cockpit's own fit the card on the smallest iPhone (REASON_CHARS). Never the day's reasons from Antogo, which may be the
    *  coach's whole note: that stays in Antogo. */
   reason?: string;
   /** On a day for rest or riding easy: the card is only what to ride if the rider rides ("If you ride today"). */
@@ -105,7 +108,7 @@ export function suggestToday(inp: SuggestInput): SuggestCard[] {
     const named = type === 'endurance' || type === 'long' ? 'Endurance ride' : type === 'recovery' ? 'Recovery spin' : made.name;
     const first: SuggestCard = { who, asOf, title: title ?? named, reason, workout: { ...made, name: title ?? named }, basis, ...extra };
     const phone = fits(made.family, minutes)[0];
-    const alt: SuggestCard[] = phone ? [{ who: 'phone', title: phone.workout.name, reason: `On your phone, and the same kind of work: ${made.family === 'endurance' ? 'steady riding' : made.family}.`, workout: phone.workout, basis: 'basis' in phone ? phone.basis : basis }] : [];
+    const alt: SuggestCard[] = phone ? [{ who: 'phone', title: phone.workout.name, reason: 'On your phone, and the same kind of work.', workout: phone.workout, basis: 'basis' in phone ? phone.basis : basis }] : [];
     return [first, ...alt];
   };
 
@@ -128,14 +131,14 @@ export function suggestToday(inp: SuggestInput): SuggestCard[] {
   // 2. Cockpit's own read. Nothing to go on: a plain hour of endurance, said as much.
   if (!recent.length && !inp.near.length) {
     const asOf = inp.dayReads.filter((r) => r.date < day && r.phase).sort((a, b) => b.date.localeCompare(a.date))[0];
-    return cards('cockpit', 'endurance', SUGGEST.defaultMinutes, 'Endurance, one hour', asOf?.phase ? `Few rides to go on yet. As of ${weekday(asOf.date)}, you were in a ${asOf.phase} phase.` : 'Few rides to go on yet.', asOf?.phase ? asOf.date : undefined);
+    return cards('cockpit', 'endurance', SUGGEST.defaultMinutes, 'Endurance, one hour', asOf?.phase ? `As of ${weekday(asOf.date)}, you were in a ${asOf.phase} phase.` : 'Few rides to go on yet.', asOf?.phase ? asOf.date : undefined);
   }
   // Antogo's read of today, where it has one, is the judgment of the day: Cockpit's own call for rest gives way to it.
   const antogoJudged = !!read?.stance;
   const hardTomorrow = inp.near.some((n) => n.date === tomorrow && n.status !== 'completed' && isHard(n.family));
   if (hardTomorrow) {
     const m = Math.max(SUGGEST.minMinutes, Math.round(usual * SUGGEST.shortShare));
-    return cards('cockpit', 'endurance', m, undefined, 'A hard session is planned tomorrow: keep today easy and short.');
+    return cards('cockpit', 'endurance', m, undefined, 'Hard work tomorrow: keep today easy and short.');
   }
   const running = Array.from({ length: SUGGEST.runningDays }, (_, i) => shift(day, -1 - i)).every(rodeOn);
   if (!antogoJudged && (hardOn(yesterday) || running)) {
@@ -143,13 +146,13 @@ export function suggestToday(inp: SuggestInput): SuggestCard[] {
     return cards('cockpit', 'recovery', SUGGEST.minMinutes, 'Recovery spin', undefined, undefined, { ifRide: true, call });
   }
   const rested = Array.from({ length: SUGGEST.restedDays }, (_, i) => shift(day, -1 - i)).every((d) => !rodeOn(d));
-  if (rested) return cards('cockpit', 'endurance', usual, undefined, `No ride in ${SUGGEST.restedDays} days: steady endurance to get going again.`);
+  if (rested) return cards('cockpit', 'endurance', usual, undefined, `No ride in ${SUGGEST.restedDays} days: a steady one to begin.`);
   const lastHard = Array.from({ length: SUGGEST.recentDays }, (_, i) => shift(day, -1 - i)).find(hardOn);
   const longAgo = !lastHard || lastHard <= shift(day, -SUGGEST.sinceHard);
   if (!hardOn(yesterday) && longAgo) {
     const kinds = inp.near.filter((n) => n.date < day && isHard(n.family) && n.family !== 'test').sort((a, b) => b.date.localeCompare(a.date));
     const kind = (kinds[0]?.family ?? 'sweetspot') as SessionType;
-    return cards('cockpit', kind, usual, undefined, `${lastHard ? `Last hard ride ${weekday(lastHard)}` : 'No hard ride lately'}, an easy day behind you and nothing hard tomorrow: a good day for ${kind === 'sweetspot' ? 'sweet spot' : kind === 'vo2max' ? 'VO2max work' : kind}.`);
+    return cards('cockpit', kind, usual, undefined, `${lastHard ? `Last hard ride ${weekday(lastHard)}` : 'No hard ride lately'}: a day for ${kind === 'sweetspot' ? 'sweet spot' : kind === 'vo2max' ? 'VO2max' : kind}.`);
   }
-  return cards('cockpit', 'endurance', usual, undefined, 'A hard ride lately and nothing hard tomorrow: steady endurance keeps the week moving.');
+  return cards('cockpit', 'endurance', usual, undefined, 'A hard ride lately: steady riding today.');
 }

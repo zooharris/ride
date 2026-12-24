@@ -213,7 +213,7 @@ function CameraTab({ close, devices }: { close: () => void; devices: (tab: Devic
 
 /** Boards 255 and 258. Lap and Pause come first only when their buttons are hidden from the ride pages. */
 export function BottomMenu({ close, more, end, paused }: { close: () => void; more: () => void; end: () => void; paused: boolean }) {
-  const run = hub.run, wk = run && hub.workoutNow && !hub.workoutNow.done ? hub.workoutNow : undefined, power = run?.basis === 'power';
+  const run = hub.run, wk = run && hub.workoutNow && !hub.workoutNow.done ? hub.workoutNow : undefined, power = run?.basis === 'power' && run.profile.ftp > 0;   // with no FTP there is no target to change
   const buttons = hub.settings.lapPauseButtons !== false;
   return (
     <div class="rm-back" onClick={close}>

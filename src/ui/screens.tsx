@@ -4,7 +4,7 @@ import { homeLine } from '../engine/homeLine';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { clockText, field, looksFor } from '../engine/fields';
 import { metricsOf } from '../engine/figures';
-import { EXAMPLE, numberWords, onlyKnownReadings } from '../engine/unknown';
+import { EXAMPLE, basisWords, numberWords, onlyKnownReadings } from '../engine/unknown';
 import { NOT_KNOWN, estimateOf } from '../cycling/engine/known';
 import { sunTimes } from '../engine/sun';
 import type { Live, RideRecord } from '../engine/recorder';
@@ -20,7 +20,7 @@ import { Header, Logo, NumberField, dateText } from './bits';
 import { FieldChooser } from './FieldChooser';
 import { rowWeight, rowsOf } from './layout';
 import { PageView } from './PageView';
-import { tinyLabel } from './Tile';
+import { tinyLabel } from './tileLabel';
 import { FolderCard, WorkoutBars } from './Workouts';
 import { SAVER_LINE } from './RideMenus';
 import { sensorsNow } from './Devices';
@@ -95,12 +95,12 @@ export function Home({ go, look, recovered, onRecovered }: { go: Go; look: (l: L
   const sh = hub.shared;
   const planned = (sh?.coming ?? []).filter((c) => c.date === day);
   const open = planned.filter((c) => c.status !== 'completed');
-  const by = (b: 'power' | 'hr') => (b === 'power' ? 'by power' : 'by heart rate');
+  const by = (b: 'power' | 'hr', w?: Workout) => basisWords(b, s, w);
   let todayTile: preact.ComponentChildren = null;
   let shownReason: string | undefined;
   let cockpitCall: string | undefined;
   if (open.length) {
-    todayTile = <Swiper colour="#FFB877">{open.map((c, i) => <TodayCard cap={`Today${open.length > 1 ? ` · ${i + 1} of ${open.length}` : ''}`} title={c.workout.name} w={c.workout} by={by(c.basis)} onOpen={() => look({ workout: c.workout, basis: c.basis, plannedId: c.id, when: 'planned for today' })} />)}</Swiper>;
+    todayTile = <Swiper colour="#FFB877">{open.map((c, i) => <TodayCard cap={`Today${open.length > 1 ? ` · ${i + 1} of ${open.length}` : ''}`} title={c.workout.name} w={c.workout} by={by(c.basis, c.workout)} onOpen={() => look({ workout: c.workout, basis: c.basis, plannedId: c.id, when: 'planned for today' })} />)}</Swiper>;
   } else if (planned.length) {
     // The same card as any other, so the tile keeps its size (7 Dec).
     todayTile = <Swiper colour="#2EE6A6">{[<TodayCard cap="Today · done" title={planned[0].workout.name} w={planned[0].workout} by="✓" reason="Today’s ride is done." />]}</Swiper>;
@@ -112,7 +112,7 @@ export function Home({ go, look, recovered, onRecovered }: { go: Go; look: (l: L
     shownReason = cards[0]?.reason;
     cockpitCall = cards[0]?.call;
     // The Today tile is what to ride (7 Dec): always a workout card, one fixed size, with one line of reason at most.
-    if (cards.length) todayTile = <Swiper colour={colour(cards[0])}>{cards.map((c) => <TodayCard cap={capOf(c)} title={c.title} w={c.workout} by={by(c.basis)} reason={c.reason} onOpen={c.workout ? () => look({ workout: c.workout!, basis: c.basis, brief: c.who !== 'phone', when: c.who === 'phone' ? 'fits today' : 'suggested for today' }) : undefined} />)}</Swiper>;
+    if (cards.length) todayTile = <Swiper colour={colour(cards[0])}>{cards.map((c) => <TodayCard cap={capOf(c)} title={c.title} w={c.workout} by={by(c.basis, c.workout)} reason={c.reason} onOpen={c.workout ? () => look({ workout: c.workout!, basis: c.basis, brief: c.who !== 'phone', when: c.who === 'phone' ? 'fits today' : 'suggested for today' }) : undefined} />)}</Swiper>;
   }
 
   // The line under the greeting: Antogo's read of today, the plan, the forecast, then your own rides (homeLine).
@@ -564,7 +564,7 @@ export function SettingsScreen({ back, setup, part = 'settings' }: { back: () =>
         <div class="st-row col"><b>Colors</b><div class="seg2 five">{LOOKS5.map(([t, name]) => <button class={lookOn(t) ? 'on' : ''} onClick={() => hub.chooseLook(t)}>{name}</button>)}</div></div>
         <div class="st-row col"><b>Metrics</b><div class="seg2">{([['effective', "Antogo's"], ['conventional', 'Conventional']] as const).map(([v, name]) => <button class={metricsOf(s) === v ? 'on' : ''} aria-pressed={metricsOf(s) === v} onClick={() => hub.update({ metrics: v })}>{name}</button>)}</div>
           <small><b class="st-lead">Antogo's metrics</b>: Effective Power, Effective Intensity and Effective Load come first.</small>
-          <small><b class="st-lead">Conventional metrics</b>: Weighted power, Intensity and Load come first.</small></div>
+          <small><b class="st-lead">Conventional metrics</b>: Weighted power, Intensity and Training load come first.</small></div>
         <Switch name="3D map" sub="Tilts the map toward the road ahead while you ride" on={!!s.map3d} set={(v) => hub.update({ map3d: v })} />
         <Switch name="Lap and Pause buttons" sub="On every ride page, beside the page dots" on={s.lapPauseButtons !== false} set={(v) => hub.update({ lapPauseButtons: v })} />
         <Switch name="Battery saver" sub={SAVER_LINE} on={s.saver === 'on'} set={(v) => hub.setSaver(v)} />
@@ -586,7 +586,7 @@ export function SettingsScreen({ back, setup, part = 'settings' }: { back: () =>
         {s.numbers === 'cycling' ? <div class="card"><div class="mute">FTP {numberWords(s.ftp, 'W')}{guess('ftp')} · maximum heart rate {numberWords(s.maxHr, 'bpm')}{guess('maxHr')} · weight {numberWords(lb ? s.weightKg * 2.20462 : s.weightKg, lb ? 'lb' : 'kg', 1)}{guess('weightKg')}{s.age ? ` · age ${s.age}` : ''}. Your zones are the ones Antogo uses. Change them in the Antogo app, or choose "Set here" to use numbers of your own on this phone.</div></div> : <>
           {num('FTP', s.ftp, 'W', (v) => hub.update({ ftp: Math.round(v) }), 50, 600, 'Sets your power zones and their colors.')}
           {num('Maximum heart rate', s.maxHr, 'bpm', (v) => hub.update({ maxHr: Math.round(v) }), 100, 230, 'Sets the top of your heart-rate dials.')}
-          {num('Threshold heart rate', s.lthr, 'bpm', (v) => hub.update({ lthr: Math.round(v) }), 80, 220, 'Sets your seven heart-rate zones. If you do not know it, nine tenths of your maximum is a fair start.')}
+          {num('Threshold heart rate', s.lthr, 'bpm', (v) => hub.update({ lthr: Math.round(v) }), 80, 220, 'Sets your seven heart-rate zones. If you do not know it, leave it empty.')}
           {num('Weight', Math.round((lb ? s.weightKg * 2.20462 : s.weightKg) * 10) / 10, lb ? 'lb' : 'kg', (v) => hub.update({ weightKg: lb ? v / 2.20462 : v }), lb ? 66 : 30, lb ? 660 : 300, 'For watts per kilo.')}
           {num('Age', s.age ?? 0, 'years', (v) => hub.update({ age: Math.round(v) }), 12, 99)}
         </>}

@@ -49,10 +49,11 @@ export function WindField({ live, settings, compact, picture }: { live: Live; se
   const sp = live.wxWindMs, rel = live.wxRel, kind = rel != null ? windKind(rel) : undefined;
   const n = sp == null ? '–' : String(Math.round(sp * k));
   const gust = live.wxGustMs != null && sp != null && live.wxGustMs > sp * 1.15 ? Math.round(live.wxGustMs * k) : undefined;
-  const word = kind ? (compact ? WORD[kind].replace('wind', '').toUpperCase() : WORD[kind].toUpperCase()) : sp == null ? '' : 'MOVE TO SEE';
+  // Where the field is short of width, the word gives up "wind", which its caption says already (styles.css).
+  const word = kind ? <>{WORD[kind].replace('wind', '').toUpperCase()}<i>WIND</i></> : sp == null ? '' : compact ? '' : 'MOVE TO SEE';
   return (
     <div class={`tile wind-field${compact ? ' compact' : ''}${picture ? '' : ' plain'}`} role="img" aria-label={sp == null ? 'Wind: no forecast yet' : `${WORD[kind ?? 'cross']} ${n} ${unit}`}>
-      <div class="tl"><span>Wind</span><span class="tu">{unit}</span></div>
+      <div class="tl"><span class="wf-cap">Wind</span><span class="tu">{unit}</span></div>
       <div class="wf-body">
         {picture ? <WindDial rel={rel} speed={sp} kind={kind} /> : null}
         <div class="wf-side">
@@ -77,7 +78,7 @@ export function WeatherAhead({ compact }: { compact: boolean }) {
   const a = hub.wxAhead ?? { kind: 'none' as const, line: 'No forecast yet', sub: '' };
   return (
     <div class={`tile wx-ahead ${a.kind}${compact ? ' compact' : ''}`} role="status">
-      <div class="tl"><span>Weather ahead</span><span class="tu" /></div>
+      <div class="tl"><span>{compact ? 'Weather' : 'Weather ahead'}</span><span class="tu" /></div>
       <div class="wa-body">
         <svg class="wa-icon" viewBox="0 0 24 24" aria-hidden="true"><path d={ICON[a.kind]} /></svg>
         <div class="wa-words"><b>{a.line}</b>{a.sub && !compact ? <span>{a.sub}</span> : null}</div>

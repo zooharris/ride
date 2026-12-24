@@ -9,6 +9,8 @@ import type { ComponentChildren } from 'preact';
 import type { Finish } from '../settings';
 
 let serial = 0;
+/** A dial with no reading: quieter than one with, never faint (its strength is each look's own, styles.css). */
+const UNLIT = 'var(--unlit)';
 const C = 85, SWEEP = 270, START = 135;
 const at = (r: number, share: number): [number, number] => { const a = ((START + SWEEP * share) * Math.PI) / 180; return [C + r * Math.cos(a), C + r * Math.sin(a)]; };
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
@@ -47,7 +49,7 @@ export function ZoneDial({ finish, colours, zone, label }: { finish: Finish; col
       {(shadow) => [
         colours.map((c, i) => arc(62, i / n, (i + 1) / n, c, z === i + 1 ? 16 : 10, z && z !== i + 1 ? { opacity: 0.75 } : {})),
         z ? <line x1={x0} y1={y0} x2={x1} y2={y1} class="g-needle" stroke-width="4" stroke-linecap="round" filter={shadow} /> : null,
-        <text x={C} y="100" text-anchor="middle" class="g-num" font-size="54" fill={z ? colours[z - 1] : undefined} opacity={z ? 1 : 0.35}>{z ?? '–'}</text>,
+        <text x={C} y="100" text-anchor="middle" class="g-num" font-size="54" fill={z ? colours[z - 1] : undefined} opacity={z ? 1 : UNLIT}>{z ?? '–'}</text>,
         <Label y={119}>{label}</Label>,
       ]}
     </Face>
@@ -69,7 +71,7 @@ export function Speedo({ finish, min, max, value, text, unit, colour }: { finish
         marks.filter((m) => m.big).map(({ v }) => { const [x, y] = at(47, (v - min) / (max - min)); return <text x={x} y={y + 4} text-anchor="middle" class="g-rim">{v}</text>; }),
         share != null && share > 0.01 ? arc(66, 0, share, colour, 5) : null,
         tip ? [<line x1={C} y1={C} x2={tip[0]} y2={tip[1]} class="g-hand" stroke-width="4" stroke-linecap="round" filter={shadow} />, <circle cx={C} cy={C} r="6" class="g-hub" />] : null,
-        <text x={C} y="130" text-anchor="middle" class="g-num" font-size="27" opacity={value == null ? 0.35 : 1}>{text}</text>,
+        <text x={C} y="130" text-anchor="middle" class="g-num" font-size="27" opacity={value == null ? UNLIT : 1}>{text}</text>,
         <Label y={144}>{unit}</Label>,
       ]}
     </Face>
@@ -82,12 +84,12 @@ export function Compass({ finish, heading, text }: { finish: Finish; heading?: n
   return (
     <Face finish={finish} lit={(f) => <path d="M85 12 L92 28 L78 28Z" class="g-point" filter={f} />}>
       {(shadow) => [
-        <g transform={`rotate(${turn} ${C} ${C})`} opacity={heading == null ? 0.4 : 1}>
+        <g transform={`rotate(${turn} ${C} ${C})`} opacity={heading == null ? UNLIT : 1}>
           {Array.from({ length: 24 }, (_, i) => <line x1={C} y1={C - (i % 3 ? 64 : 60)} x2={C} y2={C - 69} class="g-tick" stroke-width="1.5" transform={`rotate(${i * 15} ${C} ${C})`} />)}
           {['N', 'E', 'S', 'W'].map((l, i) => <text x={C} y={C - 46} text-anchor="middle" class={`g-rose${l === 'N' ? ' north' : ''}`} transform={`rotate(${i * 90} ${C} ${C}) rotate(${-i * 90 - turn} ${C} ${C - 51})`}>{l}</text>)}
         </g>,
         <path d="M85 12 L92 28 L78 28Z" class="g-point" filter={shadow} />,
-        <text x={C} y="97" text-anchor="middle" class="g-num" font-size="34" opacity={heading == null ? 0.35 : 1}>{text}</text>,
+        <text x={C} y="97" text-anchor="middle" class="g-num" font-size="34" opacity={heading == null ? UNLIT : 1}>{text}</text>,
         <Label y={113}>Heading</Label>,
       ]}
     </Face>
@@ -118,7 +120,7 @@ export function Tilt({ finish, grade, text, colour }: { finish: Finish; grade?: 
       {(shadow) => [
         <line x1="27" y1="78" x2="143" y2="78" class="g-tick" stroke-width="1.5" stroke-dasharray="3 4" />,
         line(5, shadow),
-        <text x={C} y="128" text-anchor="middle" class="g-num" font-size="28" fill={colour} opacity={grade == null ? 0.35 : 1}>{text}{grade == null ? '' : '%'}</text>,
+        <text x={C} y="128" text-anchor="middle" class="g-num" font-size="28" fill={colour} opacity={grade == null ? UNLIT : 1}>{text}{grade == null ? '' : '%'}</text>,
         <Label y={143}>Gradient</Label>,
       ]}
     </Face>

@@ -96,7 +96,7 @@ export const FIELDS: FieldDef[] = [
   { ...plain('pZone', 'Power zone', 'Power', none, (l) => l.pZone), zone: 'power', zoneOf: (l) => l.p3, looks: ['number', 'fill', 'zonedial'] },
   plain('wkg', 'Watts per kilo', 'Power', () => 'W/kg', (l) => l.wkg, dp2),
   plain('kj', 'Work', 'Power', () => 'kJ', (l) => l.kj),
-  plain('load', 'Load', 'Power', none, (l) => l.load),
+  plain('load', 'Training load', 'Power', none, (l) => l.load),
   plain('balance', 'Left / right', 'Power', () => '% left', (l) => l.balance),
 
   heart('hr', 'Heart rate', (l) => l.hr, true),
@@ -131,7 +131,7 @@ export const FIELDS: FieldDef[] = [
   { ...power('lapNp', 'Lap weighted power', (l) => l.lapNp, ['number', 'fill']), family: 'Laps', also: ['Power'] },
   { ...power('lastLapNp', 'Last lap weighted power', (l) => l.lastLapNp, ['number', 'fill']), family: 'Laps', also: ['Power'] },
   { ...plain('lapIf', 'Lap intensity', 'Laps', none, (l) => l.lapIntensity, dp2), also: ['Power'], zone: 'power', zoneOf: (l) => l.lapNp, looks: ['number', 'fill'] },
-  { ...plain('lapLoad', 'Lap load', 'Laps', none, (l) => l.lapLoad), also: ['Power'] },
+  { ...plain('lapLoad', 'Lap training load', 'Laps', none, (l) => l.lapLoad), also: ['Power'] },
   { ...power('lapEp', 'Lap Effective Power', (l) => l.lapEp, ['number', 'fill']), family: 'Laps', also: ['Power'] },
   { ...power('lastLapEp', 'Last lap Effective Power', (l) => l.lastLapEp, ['number', 'fill']), family: 'Laps', also: ['Power'] },
   { ...plain('lapEi', 'Lap Effective Intensity', 'Laps', none, (l) => l.lapEIntensity, dp2), also: ['Power'], zone: 'power', zoneOf: (l) => l.lapEp, looks: ['number', 'fill'] },

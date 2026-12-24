@@ -57,6 +57,14 @@ describe('the frame the watch is sent', () => {
     expect(watchFrame(input({ workout: w, workoutBasis: 'power', workoutSteps: 4 })).wk).toMatchObject({ step: '80 rpm · Sweet spot', next: '95 rpm · 6:00' });
   });
 
+  it('tells an all-out step from one ridden by feel: both have no target', () => {
+    const w = (allOut: boolean) => ({ name: 'W', step: { name: 'Sprint, all out', index: 1, seconds: 15, step: { allOut } }, band: { low: 0, high: 0 }, left: 1, totalLeft: 1, held: false, done: false }) as unknown as WorkoutNow;
+    expect(watchFrame(input({ workout: w(true), workoutBasis: 'power' })).wk).toMatchObject({ low: 0, high: 0, all: true });
+    expect(watchFrame(input({ workout: w(false), workoutBasis: 'power' })).wk?.all).toBeUndefined();
+    const page = readFileSync(join(process.cwd(), 'ios/App/Watch/Pages.swift'), 'utf8'), model = readFileSync(join(process.cwd(), 'ios/App/Watch/Model.swift'), 'utf8');
+    expect(model).toMatch(/struct Workout[\s\S]*?var all: Bool\?/); expect(page).toMatch(/w\.all == true \? "[^"]*all out"/);
+  });
+
   it(`is sent at once when the ride's state, a car, the route or a lap changes`, () => {
     const a = watchFrame(input());
     expect(urgent(undefined, a)).toBe(true);

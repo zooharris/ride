@@ -53,6 +53,10 @@ describe('a new rider', () => {
 
 describe('a workout with no number to set its targets from', () => {
   const w = LIBRARY.find((x) => x.kind === 'ride' && !x.test && !x.trainerOnly && x.bases.includes('power') && x.bases.includes('hr'))!;
+  it('but the Ramp Test keeps its own watts, as in Antogo: it is how an FTP is found', () => {
+    const run = new WorkoutRun(LIBRARY.find((w) => w.test === 'ramp')!, { ...none, restingHr: 0, name: '', units: 'imperial' } as Profile, 'power');
+    expect(run.timeline.slice(0, 3).map((s) => run.band(s).text)).toEqual(['60 W', '100 W', '120 W']);
+  });
   it('is ridden by feel: no target, no judgment; and each basis needs only its own number', () => {
     const p = (o: object) => ({ name: '', ...none, restingHr: 0, units: 'metric', ...o }) as Profile;
     for (const b of ['power', 'hr'] as const) {

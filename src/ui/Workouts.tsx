@@ -8,13 +8,13 @@ import { clockText } from '../engine/fields';
 import { zoneColoursFor } from '../engine/zones';
 import { comingWords, totalSeconds } from '../cycling/player/timeline';
 import { sameStepsOnRoad } from '../cycling/engine/ranges';
-import { roadRide, roadSteps } from '../engine/road';
+import { roadRide, roadSteps, targetProfile } from '../engine/road';
 import type { Basis, Workout } from '../cycling/engine/types';
 import type { TimelineStep } from '../cycling/player/timeline';
 import { workoutStats } from '../cycling/engine/workout';
 import type { Live } from '../engine/recorder';
 import { metricsOf } from '../engine/figures';
-import { bandFor } from '../engine/unknown';
+import { bandFor, basisWords } from '../engine/unknown';
 import type { WorkoutNow } from '../engine/workoutRun';
 import { hub, isNative } from '../hub';
 import type { Settings } from '../settings';
@@ -37,6 +37,8 @@ const sentText = (at: string) => {
   const days = Math.round((start(now) - start(d)) / 864e5);
   return days <= 0 ? 'Sent today' : days === 1 ? 'Sent yesterday' : `Sent ${d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}`;
 };
+/** Such words after others on a line: "today", "sent yesterday"; a day of the week or a month keeps its capital. */
+export const midLine = (t: string) => t.replace(/^(Today|Tomorrow|Sent)\b/, (w) => w.toLowerCase());
 /** Hours and minutes as a clock reads them: "1:16", "0:45". */
 export const hmText = (secs: number) => { const m = Math.round(secs / 60); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; };
 export const lengthText = (secs: number) => { const m = Math.round(secs / 60); return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`; };
@@ -96,7 +98,7 @@ export function Preview({ workout: chosen, basis: planned, plannedId, when, brie
   const profile = hub.profile(), tl = roadSteps(workout, profile), total = totalSeconds(tl), stats = workoutStats(workout.blocks, metricsOf(hub.settings));
   const hard = tl.filter((s) => s.work).reduce((n, s) => n + s.seconds, 0);
   const cols = zoneColoursFor(hub.settings.theme);
-  const band = (s: TimelineStep) => bandFor(s, basis, profile, scale).text;
+  const band = (s: TimelineStep) => bandFor(s, basis, targetProfile(workout, profile), scale).text;
   // Steps are listed the way the workout is built (board 262): each repeated set under its own heading.
   const entries = stepEntries(workout, tl);
   const colour = (s: TimelineStep) => cols[Math.max(0, Math.min(6, s.zone - 1))];
@@ -106,7 +108,7 @@ export function Preview({ workout: chosen, basis: planned, plannedId, when, brie
       <Header title="Workout" onBack={back} />
       <div><b class="wk-title">{workout.name}</b><div class="mute">{[workout.subtitle, when].filter(Boolean).join(' · ')}</div></div>
       <div class="card"><WorkoutBars workout={workout} height={92} /><div class="wk-scale"><span>0</span><span>{lengthText(total / 2)}</span><span>{lengthText(total)}</span></div></div>
-      <div class="wk-facts"><div><b>{lengthText(total)}</b><small>riding time</small></div>{hard ? <div><b>{lengthText(hard)}</b><small>of hard work</small></div> : null}<div><b>{stats.tss}</b><small>load</small></div></div>
+      <div class="wk-facts"><div><b>{lengthText(total)}</b><small>riding time</small></div>{hard ? <div><b>{lengthText(hard)}</b><small>of hard work</small></div> : null}<div><b>{stats.tss}</b><small>{metricsOf(hub.settings) === 'effective' ? 'Effective Load' : 'Training load'}</small></div></div>
       <div class="card wk-steps">
         <button class="wk-steps-head" aria-expanded={stepsOpen} onClick={() => setStepsOpen(!stepsOpen)}><span>Steps<small class="mute"> · {tl.length} in all{entries.some((e) => e.kind === 'set') ? `, ${entries.filter((e) => e.kind === 'set').map((e) => e.kind === 'set' ? `${e.label.toLowerCase()} × ${e.times}` : '').join(', ')}` : ''}</small></span><span class="mute">{stepsOpen ? 'Hide' : 'Show'}</span><i class={`chev ${stepsOpen ? 'up' : 'down'}`} aria-hidden="true" /></button>
         {stepsOpen ? <StepList workout={workout} tl={tl} band={band} colour={colour} /> : null}
@@ -114,7 +116,7 @@ export function Preview({ workout: chosen, basis: planned, plannedId, when, brie
       {workout.purpose ? <div class={brief ? 'mute one-line' : 'mute'}>{workout.purpose}{brief || sameStepsOnRoad(chosen) ? '' : ' (On the road some of the steps are different, as listed below.)'}</div> : null}
       <RoutePick workoutSeconds={total} />
       {both ? <div class="seg">{(['power', 'hr'] as Basis[]).map((b) => <button class={basis === b ? 'on' : ''} onClick={() => setBasis(b)}>{b === 'power' ? 'By power' : 'By heart rate'}</button>)}</div> : null}
-      {basis === 'power' ? <div class="wk-intensity"><span>Intensity</span><span><button aria-label="1% easier" disabled={scale <= 0.9} onClick={() => nudge(-1)}>−</button><b>{Math.round(scale * 100)}%</b><button aria-label="1% harder" disabled={scale >= 1.1} onClick={() => nudge(1)}>+</button></span></div> : null}
+      {basis === 'power' && profile.ftp > 0 ? <div class="wk-intensity"><span>Intensity</span><span><button aria-label="1% easier" disabled={scale <= 0.9} onClick={() => nudge(-1)}>−</button><b>{Math.round(scale * 100)}%</b><button aria-label="1% harder" disabled={scale >= 1.1} onClick={() => nudge(1)}>+</button></span></div> : null}
       <button class="btn go big" onClick={() => { hub.useWorkout({ workout: chosen, basis, plannedId, scale }); start(); }}>Ride</button>
 
     </div>
@@ -135,8 +137,8 @@ export function Workouts({ back, start, openId }: { back: () => void; start: () 
   const coming = hub.shared?.coming ?? [], sent = hub.shared?.sent ?? [], chosen = hub.workout;
   useEffect(() => { if (hub.brought?.kind === 'workout' && hub.brought.id && !hub.brought.fault && hub.brought.opened) setOpen(`file:${hub.brought.id}`); }, [hub.brought?.at]);
   const rows: Row[] = [
-    ...coming.map((c): Row => ({ key: `cal:${c.id}`, source: 'calendar', workout: c.workout, basis: c.basis, plannedId: c.id, cap: dayCap(c.date), when: `planned for ${dayText(c.date).toLowerCase()}`, date: c.date, done: c.status === 'completed', added: 0 })),
-    ...sent.map((x): Row => ({ key: `sent:${x.id}`, source: 'sent', workout: x.workout, basis: x.basis, sentId: x.id, cap: sentText(x.at), when: sentText(x.at).toLowerCase(), added: Date.parse(x.at) || 0 })),
+    ...coming.map((c): Row => ({ key: `cal:${c.id}`, source: 'calendar', workout: c.workout, basis: c.basis, plannedId: c.id, cap: dayCap(c.date), when: `planned for ${midLine(dayText(c.date))}`, date: c.date, done: c.status === 'completed', added: 0 })),
+    ...sent.map((x): Row => ({ key: `sent:${x.id}`, source: 'sent', workout: x.workout, basis: x.basis, sentId: x.id, cap: sentText(x.at), when: midLine(sentText(x.at)), added: Date.parse(x.at) || 0 })),
     ...hub.fileWorkouts.map((f): Row => ({ key: `file:${f.id}`, source: 'file', workout: f.workout, basis: f.basis, fileId: f.id, ext: (/\.([a-z0-9]+)$/i.exec(f.fileName)?.[1] ?? '').toLowerCase(), cap: addedWords(f.added), when: f.fileName, added: f.added })),
   ];
   const looked = rows.find((r) => r.key === open);
@@ -165,7 +167,7 @@ export function Workouts({ back, start, openId }: { back: () => void; start: () 
             <div class={`row-card wk-row-card${r.done ? ' asleep' : ''}`}>
               <div class="wk-row-top"><b class="row-title">{r.workout.name}</b><b class="row-len">{hmText(secs)}</b></div>
               <WorkoutBars workout={r.workout} height={28} />
-              <div class="wk-row-foot"><span class={`src ${r.source}`}>{on ? 'Chosen · ' : ''}{r.cap}{r.done ? ' · done' : ''}</span><span class="mute">by {r.basis === 'power' ? 'power' : 'heart rate'}</span></div>
+              <div class="wk-row-foot"><span class={`src ${r.source}`}>{on ? 'Chosen · ' : ''}{r.cap}{r.done ? ' · done' : ''}</span><span class="mute">{basisWords(r.basis, hub.settings, r.workout)}</span></div>
             </div>
           </SwipeRow>
         );
@@ -286,7 +288,7 @@ export function WorkoutPage({ live: live2, settings, n, onHoldField, endRide, op
 /** Where the rider is in the workout, for the step card: "Climb · set 2 of 4" inside a repeated set, else "Step 3 of 22". */
 function whereIn(run: { workout: Workout; timeline: TimelineStep[] }, s: TimelineStep): string {
   for (const e of stepEntries(run.workout, run.timeline)) {
-    if (e.kind === 'set' && s.index >= e.first && s.index < e.first + e.size * e.times) return `${e.label} · set\u00a0${Math.floor((s.index - e.first) / e.size) + 1}\u00a0of\u00a0${e.times}`;   // kept on one line
+    if (e.kind === 'set' && s.index >= e.first && s.index < e.first + e.size * e.times) return `${e.label} · ${/^set\b/i.test(e.label) ? '' : 'set\u00a0'}${Math.floor((s.index - e.first) / e.size) + 1}\u00a0of\u00a0${e.times}`;   // kept on one line
   }
   return `Step ${s.index + 1} of ${run.timeline.length}`;
 }

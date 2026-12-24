@@ -158,7 +158,7 @@ struct Frame: Decodable, Equatable {
     struct Workout: Decodable, Equatable {
         var i: Int?; var n: Int?; var dur: Double?
         var name: String; var step: String; var low: Double; var high: Double; var unit: String
-        var left: Double; var totalLeft: Double; var standing: String?; var next: String?; var held: Bool; var done: Bool
+        var left: Double; var totalLeft: Double; var standing: String?; var next: String?; var held: Bool; var done: Bool; var all: Bool?
     }
     struct Turn: Decodable, Equatable { var id: Int?; var kind: String; var inM: Double; var road: String?; var words: String; var near: Bool }
     struct Car: Decodable, Equatable { var eta: Double?; var n: Int; var lit: Int }

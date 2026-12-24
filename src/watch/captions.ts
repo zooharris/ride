@@ -10,7 +10,7 @@ import type { Settings } from '../settings';
 
 /** Whole captions where shortening word by word is not enough. */
 const OWN: Record<string, string> = {
-  balance: 'Left / right', pctFtp: '% of FTP', hrPct: '% of max HR', wkg: 'W per kg', vam: 'Climb rate',
+  balance: 'Left / right', load: 'Load', lapLoad: 'Lap load', pctFtp: '% of FTP', hrPct: '% of max HR', wkg: 'W per kg', vam: 'Climb rate',
   ep: 'Eff. power', ei: 'Eff. int.', el: 'Eff. load', lapEp: 'Lap eff. pwr', lapEi: 'Lap eff. int.', lapEl: 'Lap eff. load',
   lastLapEp: 'Last lap eff.', lastLapNp: 'Last lap wtd',
   lapNp: 'Lap wtd pwr', lapPMax: 'Lap max pwr', lastLapP: 'Last lap pwr', lastLapHr: 'Last lap HR', lastLapSpd: 'Last lap spd',

@@ -1647,6 +1647,8 @@ a.stat-link:hover .l, a.stat-link:focus-visible .l { color: var(--ink-2); }
 .send-sheet-row:last-child { border-bottom: 0; }
 .send-sheet-picks { display: inline-flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; margin-left: auto; }
 @media (max-width: 520px) { .send-pop.right { right: auto; left: 0; } }
+/* Never past the edge of the screen: no wider than the button it opens from, which keeps to its card (24 Dec 2026). */
+@media (max-width: 520px) { .send-pop { max-width: max(100%, 260px); } }
 /* A long "Send to Garmin by power, outdoor version" wraps inside a phone's width rather than pushing past it. */
 .send-wrap, .split { max-width: 100%; }
 .split .split-main { white-space: normal; min-width: 0; text-align: left; flex: 0 1 auto; }
@@ -3008,6 +3010,8 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
 .rb-note, .rb-brief { font-style: normal; font-size: 11.5px; line-height: 1.25; color: var(--ink-3); }
 .rb-note { white-space: nowrap; }
 .rb-brief { display: none; }
+.rb-aim { display: none; font-style: normal; text-transform: none; letter-spacing: 0; color: var(--ink-2); }
+.rp-step-cad { color: var(--ink-3); }
 .rb-foot { display: flex; flex-wrap: wrap; gap: 0 12px; margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--line); font-size: 11.5px; color: var(--ink-2); }
 .rb-foot span { white-space: nowrap; }
 .rb-foot b { color: var(--ink); }
@@ -3044,7 +3048,7 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
 .rphone .rb-card { padding: 4px 12px; }
 .rphone .rp-workout > .rb-list { flex: 1 1 40%; }
 @container rbc (max-height: 236px) { .rb-foot, .rb-note { display: none; } .rb-brief { display: block; white-space: nowrap; } }
-@container rbc (max-height: 148px) { .rb-brief { display: none; } }
+@container rbc (max-height: 148px) { .rb-brief { display: none; } .rb-card .caption:has(.rb-aim) { display: flex; justify-content: space-between; } .rb-aim { display: inline; } }
 /* A very short phone: each reading on one line, its name on the left and its value on the right. */
 @container rbc (max-height: 104px) { .rb-card { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; } }
 @media (orientation: landscape) and (max-width: 720px) { .rp-away .rp-live-bar > div:nth-child(3), .rp-away .rp-sub { display: none; } }

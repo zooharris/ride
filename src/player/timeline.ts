@@ -107,6 +107,12 @@ export function stepAt(tl: TimelineStep[], at: number): TimelineStep | undefined
   return tl.find((s) => at >= s.start && at < s.end);
 }
 
+/** Whether the next step asks for the same target at another cadence: then the cadence is what a rider needs told (Build 2, 24 Dec 2026). */
+export const onlyCadenceChanges = (from: TimelineStep, to: TimelineStep): boolean =>
+  !!to.cadence && to.cadence !== from.cadence && to.low === from.low && to.high === from.high && to.noFloor === from.noFloor && !to.step.allOut;
+/** What to say of a step that is coming: its target, or its cadence when that is all that changes. */
+export const comingWords = (from: TimelineStep | undefined, to: TimelineStep, target: string): string => (from && onlyCadenceChanges(from, to) ? `${to.cadence} rpm` : target);
+
 /**
  * What the trainer holds for a step in ERG, in watts: the middle of its range,
  * the expected effort for a no-minimum recovery step, scaled by the rider's

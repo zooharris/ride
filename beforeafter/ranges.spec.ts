@@ -1,4 +1,4 @@
-import { test } from '@playwright/test';
+import { test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { answers, go, setUp } from '../journeys/rider';
@@ -10,7 +10,7 @@ import { NOW, onTheDay, prepare, SAFE, shooter } from './shots';
  * looking over the Library's rides as they are rewritten; the full set of pictures leaves these out.
  */
 const OUT = process.env.PICTURES_OUT ?? '';
-const RIDES = (process.env.PICTURES_RIDES ?? 'lib-over-under,lib-ss-3x15,lib-vo2-30-30,lib-spin-45,b2-vo2-pyramid').split(',');
+const RIDES = (process.env.PICTURES_RIDES ?? 'lib-ss-3x15,lib-tempo-3x15,lib-vo2-4x5,lib-long-150,b1-z2-rolling-60,b2-ou-3x12,b2-ou-4x8,b2-thr-progressive,b2-vo2-pyramid,b2-tempo-surges,b2-breakaway,g-damascus-2,trail-ss-4x15,b2-ou-2x20-long,lib-spin-45,lib-sprints').split(',');
 
 test('rides in both versions', async ({ page, context }, info) => {
   test.skip(!OUT || !/ranges/.test(process.env.PICTURES_ONLY ?? ''), 'run through npm run pictures -- <folder> --only ranges');
@@ -32,5 +32,51 @@ test('rides in both versions', async ({ page, context }, info) => {
   await page.getByRole('dialog').getByText(/Zwift/).first().click();
   await page.waitForTimeout(300);
   await page.screenshot({ path: join(folder, 'ranges-download-zwift.png') });
+  await page.getByRole('dialog').getByRole('button', { name: /Cancel|Close/ }).first().click();
+  // On today's calendar: Today, the calendar, the choices when it is sent, and once sent.
+  await go(page, '#/workout/lib-ss-3x15');
+  await page.getByRole('button', { name: 'Ride today', exact: true }).click();
+  await page.waitForTimeout(1500);
+  await go(page, '#/today'); await at.take(page, 'ranges-day-today');
+  await page.getByRole('button', { name: /steps/i }).first().click({ timeout: 4000 }).then(() => at.take(page, 'ranges-day-today-steps'), () => undefined);
+  await go(page, '#/calendar?v=list'); await at.take(page, 'ranges-day-calendar-list');
+  await go(page, '#/calendar'); await at.take(page, 'ranges-day-calendar');
+  await go(page, '#/today');
+  const arrow = page.locator('.split-arrow').first();
+  await arrow.click({ timeout: 4000 }).then(async () => { await page.waitForTimeout(400); await page.screenshot({ path: join(folder, 'ranges-day-send.png') }); }, () => at.missed.push('the send panel'));
+  await go(page, '#/export');
+  await page.getByRole('button', { name: 'Workouts to ride', exact: true }).click(); await at.take(page, 'ranges-day-export');
   writeFileSync(join(folder, 'not-settled-ranges.txt'), at.missed.join('\n'));
+});
+
+/** The player at one step of a ride: the clock is the test's own, so the ride is the same second for second. */
+async function rideTo(page: Page, id: string, skips: number, seconds: number): Promise<void> {
+  await go(page, `#/play/workout/${id}`);
+  await page.getByRole('button', { name: /^(Choose your trainer|Smart trainer)/ }).first().click();
+  await page.getByRole('menuitem', { name: /Simulated smart trainer/i }).click();
+  await page.waitForTimeout(900);
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  await page.getByRole('button', { name: /Start ride/ }).click();
+  await page.clock.runFor(5000);
+  const tab = (name: string) => page.locator('.rp-dots button', { hasText: name });
+  if (await tab('Workout').isVisible().catch(() => false)) { await tab('Workout').click(); await page.clock.runFor(500); }
+  for (let k = 0; k < skips; k++) { await page.getByRole('button', { name: /^Skip/ }).first().click(); await page.clock.runFor(1500); }
+  await page.clock.runFor(seconds * 1000);
+}
+for (const [name, id, skips, seconds] of [['cadence', 'lib-ss-3x15', 1, 532], ['cadence-after', 'lib-ss-3x15', 2, 10], ['ranges', 'b2-ou-3x12', 4, 113], ['sprint', 'lib-sprints', 1, 4]] as const) test(`the player: ${name}`, async ({ page, context }, info) => {
+  test.setTimeout(300_000);
+  test.skip(!OUT || !/ranges/.test(process.env.PICTURES_ONLY ?? ''), 'run through npm run pictures -- <folder> --only ranges');
+  const { app, size } = info.project.metadata as { app: string; size: string };
+  const at = shooter(join(OUT, info.project.name), SAFE[size]);
+  await prepare(context, app);
+  await page.clock.install({ time: NOW - 30 * 60_000 });
+  await answers(page);
+  await onTheDay(() => setUp(page, 'power'));
+  await go(page, '#/settings');
+  await page.getByRole('button', { name: /^Ride player/ }).click();
+  await page.getByText('Practice with a simulated trainer', { exact: true }).locator('..').getByRole('button', { name: 'On', exact: true }).click();
+  await rideTo(page, id, skips, seconds);
+  await at.take(page, `ranges-player-${name}-workout`, true);
+  const ride = page.locator('.rp-dots button', { hasText: 'Ride' });
+  if (await ride.isVisible().catch(() => false)) { await ride.click(); await page.clock.runFor(500); await at.take(page, `ranges-player-${name}`, true); }
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Decoder, Stream } from '@garmin/fitsdk';
 import type { Profile, Workout } from '../engine/types';
-import { buildTimeline, ergWatts, stepAt, targetBand, totalSeconds } from './timeline';
+import { buildTimeline, comingWords, ergWatts, stepAt, targetBand, totalSeconds } from './timeline';
 import { guardStep, type GuardState } from './erg';
 import { powerOfSeconds, weightedPower } from '../engine/ridePower';
 import { observation, stepStats, totals } from './summary';
@@ -17,6 +17,16 @@ const workout: Workout = {
     { kind: 'step', seconds: 300, intensity: 0.5, noFloor: true, intensityHigh: 0.55, label: 'Cool down' },
   ],
 } as unknown as Workout;
+
+describe('what a rider is told of the step to come', () => {
+  const step = (o: object) => ({ kind: 'step' as const, seconds: 300, intensity: 0.88, intensityHigh: 0.94, ...o });
+  const tl = buildTimeline({ ...workout, blocks: [step({ cadence: 80 }), step({ cadence: 95 }), step({ intensity: 0.97, intensityHigh: 1.03, cadence: 80 }), step({})] }, profile);
+  it('its cadence when that is all that changes, else its target', () => {
+    expect(comingWords(tl[0], tl[1], '211–226 W')).toBe('95 rpm');
+    expect(comingWords(tl[1], tl[2], '233–247 W')).toBe('233–247 W');
+    expect(comingWords(undefined, tl[1], '211–226 W')).toBe('211–226 W');
+  });
+});
 
 describe('the timeline', () => {
   const tl = buildTimeline(workout, profile);

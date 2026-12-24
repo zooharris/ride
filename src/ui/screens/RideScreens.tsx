@@ -19,7 +19,7 @@ import { usePadSide, usePadUpright } from '../usePad';
 import { TrainerSeg } from '../TrainerSeg';
 import { controlledTrainer, type SensorState } from '../../player/hub';
 import { cleanName } from '../../player/devices';
-import { breathBand, cueAt, hrZoneOf, rampView, targetBand, totalSeconds, type TimelineStep } from '../../player/timeline';
+import { comingWords, breathBand, cueAt, hrZoneOf, rampView, targetBand, totalSeconds, type TimelineStep } from '../../player/timeline';
 import { breathTrend } from '../../player/breathControl';
 import { CUE_WORDS, hrSlot, zoneWords } from '../../player/hrCue';
 import { metricNames } from '../../engine/metrics';
@@ -267,7 +267,7 @@ function PhoneSteps({ ride, profile, title }: { ride: ActiveRide; profile: Profi
           return (
             <div key={s.index} role="listitem" class={`rp-step ${state}`}>
               {state === 'done' ? <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="var(--good)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-label="Done"><path d="M2 6.5l2.6 2.6L10 3.4" /></svg> : <i style={`background:${t.colour}`} />}
-              <div class="rp-step-n"><b>{s.name}</b>{state === 'now' && <small class="num">Now · {t.text}</small>}{state === 'next' && <small>Next</small>}</div>
+              <div class="rp-step-n"><b>{s.name}</b>{s.cadence ? <small class="num rp-step-cad">{s.cadence} rpm</small> : null}{state === 'now' && <small class="num">Now · {t.text}</small>}{state === 'next' && <small>Next</small>}</div>
               <span class="num">{s.open && s.index >= cur ? UNTIL : mmss(s.seconds)}</span>
             </div>
           );
@@ -279,7 +279,7 @@ function PhoneSteps({ ride, profile, title }: { ride: ActiveRide; profile: Profi
 
 interface Cell { label: string; value: string | number; unit?: string; note?: string; cls?: string }
 /** One of the readings beside the big number: its live value, a line about it, and what the ride has made of it so far. */
-interface Reading extends Cell { key: string; foot?: [string, string][]; brief?: string }
+interface Reading extends Cell { key: string; /** The target, kept beside the name when there is no room for a line of its own. */ aim?: string; foot?: [string, string][]; brief?: string }
 
 /** A phone's pages: a strip that snaps from one to the next, the page kept when the phone is turned. */
 function usePages(count: number) {
@@ -420,7 +420,7 @@ function RideBoard({ ride, profile, shape }: { ride: ActiveRide; profile: Profil
   const brR: Reading | undefined = strap ? { key: 'br', label: 'Breathing', value: ride.shownBreath?.ve != null ? Math.round(ride.shownBreath.ve) : dash, unit: 'L/min', cls: 'rp-br',
     note: ride.shownBreath?.br != null ? `${brShown(ride.shownBreath.br)} breaths a minute` : '', foot: avgVe != null ? [['Average', `${avgVe} L/min`]] : undefined,
     brief: ride.shownBreath?.br != null ? `${brShown(ride.shownBreath.br)} a minute` : '' } : undefined;
-  const cadR: Reading = { key: 'cad', label: 'Cadence', value: cadence ?? dash, unit: 'rpm', note: step?.cadence ? `Target ${step.cadence} rpm` : 'Any comfortable cadence', brief: step?.cadence ? `Target ${step.cadence}` : '' };
+  const cadR: Reading = { key: 'cad', label: 'Cadence', value: cadence ?? dash, unit: 'rpm', note: step?.cadence ? `Target ${step.cadence} rpm` : 'Any comfortable cadence', brief: step?.cadence ? `Target ${step.cadence}` : '', aim: step?.cadence ? `Target ${step.cadence}` : undefined };
   const spR: Reading = { key: 'sp', label: 'Speed', value: speed ?? dash, unit: speedUnit(profile), note: `Distance ${dist}`, brief: dist };
   const readings = (byBreath ? [pwR, hrR, cadR, spR] : byHr ? [pwR, brR, cadR, spR] : [hrR, brR, cadR, spR]).filter((c): c is Reading => !!c);
 
@@ -439,7 +439,7 @@ function RideBoard({ ride, profile, shape }: { ride: ActiveRide; profile: Profil
     <div class={`rb-cards n${readings.length}`}>
       {readings.map((c) => (
         <div key={c.key} class="rd-card rb-card">
-          <span class="caption">{c.label}</span>
+          <span class="caption">{c.label}{c.aim && <em class="rb-aim num">{c.aim}</em>}</span>
           <div class="rb-v"><b class={`num ${c.cls ?? ''}`}>{c.value}</b><small>{c.unit}</small></div>
           {c.note && <em class="rb-note">{c.note}</em>}
           {c.foot && <div class="rb-foot">{c.foot.map(([k, v]) => <span key={k}>{k} <b class="num">{v}</b></span>)}</div>}
@@ -970,9 +970,9 @@ function Dial({ ride, step, next, then, profile }: { ride: ActiveRide; step?: Ti
       </div>
       <div class="rd-grow" />
       <div class="rd-next">
-        {next ? <div><span class="caption">Next</span><i style={`background:${zoneColour(next)}`} /><b>{next.name}</b><span class="num muted">{lengthOf(next)} · {band(next)}</span></div>
+        {next ? <div><span class="caption">Next</span><i style={`background:${zoneColour(next)}`} /><b>{next.name}</b><span class="num muted">{lengthOf(next)} · {comingWords(step, next, band(next))}</span></div>
           : <div><span class="caption">Next</span><i style="background:var(--good)" /><b>Workout complete</b><span class="muted">ride on, or end</span></div>}
-        {then && <div><span class="caption">Then</span><i style={`background:${zoneColour(then)}`} /><span class="muted">{then.name}</span><span class="num muted">{lengthOf(then)} · {band(then)}</span></div>}
+        {then && <div><span class="caption">Then</span><i style={`background:${zoneColour(then)}`} /><span class="muted">{then.name}</span><span class="num muted">{lengthOf(then)} · {comingWords(next, then, band(then))}</span></div>}
       </div>
     </section>
   );

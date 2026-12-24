@@ -39,7 +39,7 @@ export function StepsTable({ blocks, profile, breath = true }: { blocks: Workout
             {set && <tr key={`s${i}`}><td colSpan={cols} class="set">{set}</td></tr>}
             <tr key={i} class={inSet ? 'in-set' : undefined}>
               <td><span class="z" style={`background:${ZONE_VAR[z - 1]}`} /></td>
-              <td>{stepName(step, z, setLabel)}{step.cadence ? <span class="faint"> · {step.cadence} rpm</span> : null}</td>
+              <td>{stepName(step, z, setLabel)}{step.cadence ? <> <span class="faint" style="white-space:nowrap">· {step.cadence} rpm</span></> : null}</td>
               <td class="r muted">{formatDuration(step.seconds)}</td>
               <td class="r num muted share-col">{share}</td>
               {step.allOut ? (have.watts || have.bpm ? <td class="r" colSpan={(have.watts ? 1 : 0) + (have.bpm ? 1 : 0)}><b>All out</b> <span class="faint small">no target</span></td> : null) : <>{have.watts && <td class="r num">{t.watts}<span class="u"> W</span></td>}

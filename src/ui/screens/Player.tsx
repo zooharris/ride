@@ -297,7 +297,7 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
     // An upright iPad has room for every step, named with its length and target (26 Nov 2026).
     const padSteps = pad && !ramp && !isStc ? buildTimeline(drawn, shownProfile).map((st) => {
       const bb = byBreath ? breathBand(st, shownProfile, scale) : undefined;
-      return { index: st.index, name: st.name, seconds: st.seconds, target: bb?.text ?? targetBand(st, basis, shownProfile, scale).text, colour: ZONE_VAR[st.zone - 1] };
+      return { index: st.index, name: st.name, cadence: st.cadence, seconds: st.seconds, target: bb?.text ?? targetBand(st, basis, shownProfile, scale).text, colour: ZONE_VAR[st.zone - 1] };
     }) : [];
     return (
       <>
@@ -331,7 +331,7 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
                 <div class="pp-padsteps">
                   <div class="caption">The {padSteps.length} steps</div>
                   <div class="pp-padlist" style={`--rows:${Math.ceil(padSteps.length / 2)}`}>
-                    {padSteps.map((st) => <div key={st.index}><i style={`background:${st.colour}`} /><b>{st.name}</b><span class="num">{mmss(st.seconds)} · {st.target}</span></div>)}
+                    {padSteps.map((st) => <div key={st.index}><i style={`background:${st.colour}`} /><b>{st.name}{st.cadence ? <span class="faint num"> · {st.cadence} rpm</span> : null}</b><span class="num">{mmss(st.seconds)} · {st.target}</span></div>)}
                   </div>
                 </div>
               )}

@@ -498,9 +498,9 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
             <tr><td colSpan={2} class="faint small">Step</td><td class="r faint small">Target</td><td class="r faint small">Ridden</td></tr>
             {analysis.steps.filter((s) => s.work).map((s) => (
               <tr key={s.index}>
-                <td><span class="z" style={`background:${s.hit ? 'var(--good)' : (s.actual ?? 0) < s.targetLow ? 'var(--warn)' : 'var(--z5)'}`} /></td>
+                <td><span class="z" style={`background:${s.allOut ? 'var(--z7)' : s.hit ? 'var(--good)' : (s.actual ?? 0) < s.targetLow ? 'var(--warn)' : 'var(--z5)'}`} /></td>
                 <td>{s.label}<div class="faint small">{clock(s.endSec - s.startSec)}{s.actualHr ? ` · HR ${s.actualHr}` : ''}</div></td>
-                <td class="r num">{s.targetLow}{s.targetHigh !== s.targetLow ? `–${s.targetHigh}` : ''}</td>
+                <td class="r num">{s.allOut ? 'All out' : <>{s.targetLow}{s.targetHigh !== s.targetLow ? `–${s.targetHigh}` : ''}</>}</td>
                 <td class="r num" style={`color:${s.hit ? 'var(--good)' : 'var(--ink)'}`}>{s.actual ?? '–'}</td>
               </tr>
             ))}

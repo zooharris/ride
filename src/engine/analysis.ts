@@ -20,6 +20,8 @@ export interface StepResult {
   actualHr?: number;
   hit: boolean;           // the average is inside the step's range
   work: boolean;          // a work step (not warm-up, recovery or cool-down)
+  /** A sprint: it has no target, so it is neither on one nor off it (targetLow and targetHigh are only where it is drawn). */
+  allOut?: true;
   /** Which round of a repeat the step is in ("Hard effort 2 of 3"); none outside a repeat. */
   set?: { rep: number; times: number };
 }
@@ -112,10 +114,10 @@ export function analyseRide(workout: Workout, profile: Profile, basis: 'power' |
     const actual = count ? sum / count : undefined;
     const actualHr = hcount ? hsum / hcount : undefined;
     // Judged on the step's average, against the range as it is shown: no allowance outside it (Build 2, 23 Dec 2026).
-    const hit = actual != null && Math.round(actual) >= Math.round(lo) && Math.round(actual) <= Math.round(hi);
-    results.push({ index: results.length, label: s.label ?? stepName(s), startSec, endSec, targetLow: Math.round(lo), targetHigh: Math.round(hi), actual: actual != null ? Math.round(actual) : undefined, actualHr: actualHr != null ? Math.round(actualHr) : undefined, hit, work: isWork(s), ...(withSets[k].set ? { set: { rep: withSets[k].set!.rep, times: withSets[k].set!.times } } : {}) });
+    const hit = !s.allOut && actual != null && Math.round(actual) >= Math.round(lo) && Math.round(actual) <= Math.round(hi);
+    results.push({ index: results.length, label: s.label ?? stepName(s), startSec, endSec, targetLow: Math.round(lo), targetHigh: Math.round(hi), actual: actual != null ? Math.round(actual) : undefined, actualHr: actualHr != null ? Math.round(actualHr) : undefined, hit, work: isWork(s), ...(s.allOut ? { allOut: true as const } : {}), ...(withSets[k].set ? { set: { rep: withSets[k].set!.rep, times: withSets[k].set!.times } } : {}) });
   }
-  const work = results.filter((r) => r.work && r.actual != null);
+  const work = results.filter((r) => r.work && !r.allOut && r.actual != null);
   const hitCount = work.filter((r) => r.hit).length;
   const under = work.filter((r) => !r.hit && (r.actual ?? 0) < r.targetLow).length;
   const over = work.filter((r) => !r.hit && (r.actual ?? 0) > r.targetHigh).length;
@@ -133,16 +135,16 @@ export function stepAt(a: Analysis | undefined, sec: number): StepResult | undef
 
 /** "in target", "under" or "over", the words of the Intervals-against-plan table. */
 export function verdictWord(s: StepResult): string | undefined {
-  if (s.actual == null) return undefined;
+  if (s.actual == null || s.allOut) return undefined;
   return s.hit ? 'in target' : s.actual < s.targetLow ? 'under' : 'over';
 }
 
 /** The readout line for a planned step under the cursor (31 Oct): "Hard effort 2 of 3 · target 300 to 320 W · you rode 318 W, in target". */
 export function stepReadout(s: StepResult, unit: 'W' | 'bpm'): string {
   const name = `${s.label}${s.set && s.work ? ` ${s.set.rep} of ${s.set.times}` : ''}`;
-  const target = s.targetLow <= 0 ? `target up to ${s.targetHigh} ${unit}` : `target ${s.targetLow} to ${s.targetHigh} ${unit}`;
+  const target = s.allOut ? 'all out, no target' : s.targetLow <= 0 ? `target up to ${s.targetHigh} ${unit}` : `target ${s.targetLow} to ${s.targetHigh} ${unit}`;
   const v = verdictWord(s);
-  return [name, target, v ? `${unit === 'W' ? 'you rode' : 'you averaged'} ${s.actual} ${unit}, ${v}` : ''].filter(Boolean).join(' · ');
+  return [name, target, s.actual != null ? `${unit === 'W' ? 'you rode' : 'you averaged'} ${s.actual} ${unit}${v ? `, ${v}` : ''}` : ''].filter(Boolean).join(' · ');
 }
 
 function stepName(s: WorkoutStep): string {

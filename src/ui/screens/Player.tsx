@@ -599,7 +599,7 @@ function StepList({ workout, profile, basis, byBreath }: { workout: Workout; pro
         <span class="z" style={`background:${ZONE_VAR[st.fixedWatts != null ? 0 : z - 1]}`} />
         <span class="pl-step-name">{nameOf(st, z, set)}{st.cadence ? <span class="faint"> · {st.cadence} rpm</span> : null}</span>
         <span class="num muted">{formatDuration(st.seconds)}</span>
-        <span class="num pl-step-target">{byBreath ? (() => { const b = stepBreath(st, profile); return b ? (b.ceiling ? `up to ${Math.round(b.hi)} L/min` : `${Math.round(b.lo)}–${Math.round(b.hi)} L/min`) : `${t.watts} W`; })() : basis === 'power' ? (isUnknown(profile, 'ftp') ? `zone ${z}` : `${t.watts} W`) : (isUnknown(profile, 'lthr') ? `zone ${z}` : `${t.bpm} bpm`)}</span>
+        <span class="num pl-step-target">{st.allOut ? 'All out' : byBreath ? (() => { const b = stepBreath(st, profile); return b ? (b.ceiling ? `up to ${Math.round(b.hi)} L/min` : `${Math.round(b.lo)}–${Math.round(b.hi)} L/min`) : `${t.watts} W`; })() : basis === 'power' ? (isUnknown(profile, 'ftp') ? `zone ${z}` : `${t.watts} W`) : (isUnknown(profile, 'lthr') ? `zone ${z}` : `${t.bpm} bpm`)}</span>
       </div>
     );
   };

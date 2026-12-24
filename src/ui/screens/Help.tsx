@@ -110,7 +110,7 @@ function Home() {
                   <span class="h-topic-icon" aria-hidden="true">{I({})}</span>
                   <b>{t.title}</b>
                   <span>{t.text}</span>
-                  <span class="h-topic-count">{inOrder(t.id).length} pages</span>
+                  <span class="h-topic-count">{mainPages(t.id).length} {mainPages(t.id).length === 1 ? 'page' : 'pages'}</span>
                 </a>
               );
             })}

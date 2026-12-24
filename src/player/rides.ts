@@ -103,9 +103,9 @@ export async function longEnough(r: Recording): Promise<boolean> {
 }
 
 /** Where a practice ride is found. */
-export const PRACTICE_WHERE = 'In Activities, tick "Show the recordings that are not training" to see it.';
+export const PRACTICE_WHERE = 'In Activities, tick the box for recordings that are not training to see it.';
 /** Where a ride under five minutes is found: it is kept, counts 0, and is not listed. */
-export const UNDER_FIVE = 'It ran under five minutes, so it counts 0 and is not listed: in Activities, tick "Show the recordings that are not training" to see it.';
+export const UNDER_FIVE = 'It ran under five minutes, so it counts 0 and is not listed: in Activities, tick the box for recordings that are not training to see it.';
 
 /** A test's result kept with its activity, so it outlasts the recording and reaches the rider's other devices; and a ramp's power, which an STC test is worked out with. */
 async function keepTest(activityId: string, r: Recording, test: TestResult): Promise<void> {

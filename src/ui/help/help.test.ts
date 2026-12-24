@@ -1,3 +1,4 @@
+import { LIBRARY } from '../../library/workouts';
 import { describe, expect, it } from 'vitest';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -21,6 +22,8 @@ const ROOT = join(__dirname, '..', '..', '..');
 const read = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? read(join(dir, e.name)) : /\.tsx?$/.test(e.name) && !/\.test\./.test(e.name) ? [join(dir, e.name)] : []));
 const sources = read(join(ROOT, 'src')).map((f) => readFileSync(f, 'utf8'));
 const articles = [join(ROOT, 'src/ui/help/articles.tsx'), ...read(join(ROOT, 'src/ui/help/pages'))].map((f) => readFileSync(f, 'utf8')).join('\n');
+
+const findName = (id: string) => LIBRARY.find((w) => w.id === id)!.name;
 
 describe('Help', () => {
   const files = SHOTS.flatMap((n) => SHOT_VERSIONS.flatMap((v) => SHOT_LOOKS.map((l) => shotFile(n, v, l))));
@@ -123,6 +126,15 @@ describe('Help says what the app does (24 Dec 2026)', () => {
   it('cells do not open with a bare “It is”, “It holds”, “This is” or “These are” in place of what the row is about', () => {
     const cells = readFileSync(join(ROOT, 'src/ui/help/pages/training.tsx'), 'utf8') + readFileSync(join(ROOT, 'src/ui/help/pages/after.tsx'), 'utf8') + readFileSync(join(ROOT, 'src/ui/help/pages/rest.tsx'), 'utf8') + readFileSync(join(ROOT, 'src/ui/help/pages/riding.tsx'), 'utf8');
     expect([...cells.matchAll(/, ['`]((?:It|They) (?:is|are|has|have|holds?|shows?|sets?|gives?|names?|lists?|keeps?|goes|go)|This (?:is|has|shows|sets)|These (?:are|have)|Here are) [^'`]{0,40}/g)].map((m) => m[0])).toEqual([]);
+  });
+  it('says what the app does: the counts on its home, the player on an iPhone, the names in the Library, rest days (faults 56 to 57, 24 Dec 2026)', () => {
+    const home = readFileSync(join(ROOT, 'src/ui/screens/Help.tsx'), 'utf8');
+    expect(home).toContain('{mainPages(t.id).length} {mainPages(t.id).length === 1 ? \'page\' : \'pages\'}');
+    expect(of('riding-screen')).toMatch(/On an iPhone, the next step is on the Workout page/);
+    expect(saying(/\bteal\b/i)).toEqual([]);
+    expect(saying(/20-Minute FTP Test/)).toEqual([]);
+    expect(of('library-20min')).toContain(findName('lib-20min'));
+    expect(saying(/a rest day or two/)).toEqual([]);
   });
 });
 

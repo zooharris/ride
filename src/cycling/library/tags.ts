@@ -47,6 +47,13 @@ export const PURPOSE_LABEL: Record<Purpose, string> = {
   vo2: 'VO2max', anaerobic: 'Anaerobic and sprints', mixed: 'Race and group rides', test: 'Test',
   strength: 'Strength', mobility: 'Mobility',
 };
+/**
+ * The zone whose color a ride's label takes (24 Dec 2026): one for each purpose, so the same label is the same color on
+ * every ride. Until then it took the zone the ride spent longest in, and "Threshold" could be blue on one card and orange on the next.
+ */
+const PURPOSE_ZONE: Record<Purpose, number> = { recovery: 1, endurance: 2, tempo: 3, sweetspot: 3, threshold: 4, vo2: 5, anaerobic: 6, mixed: 5, test: 4, strength: 1, mobility: 1 };
+export const purposeColor = (p: Purpose): string => `var(--z${PURPOSE_ZONE[p]})`;
+export const familyColor = (f: Workout['family']): string => purposeColor(RIDE_PURPOSE[f]);
 export const INTENSITY_LABEL: Record<Intensity, string> = { easy: 'Easy', moderate: 'Moderate', hard: 'Hard', 'very-hard': 'Very hard' };
 export const OUTDOOR_LABEL: Record<OutdoorRating, string> = { well: 'Rides well outdoors', adjustable: 'Adjusted for outdoors', indoor: 'Indoors only' };
 

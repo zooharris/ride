@@ -156,6 +156,7 @@ export function stepTargets(step: WorkoutStep, profile: Profile): { watts: strin
   const l = rideLadders(profile);
   const b = (f: number) => Math.round(powerToHrFraction(f, l.hr, l.power) * profile.lthr);
   if (step.allOut) return { watts: 'All out', bpm: 'All out' };
+  if (step.watts != null) return { watts: `${step.watts}`, bpm: '' };
   if (step.noFloor) {
     const top = step.intensityHigh ?? step.intensity;
     return { watts: `up to ${w(top)}`, bpm: `up to ${b(top)}` };
@@ -206,7 +207,7 @@ export function stepTip(step: WorkoutStep, set: StepSet | undefined, profile: Pr
   // A step with no name of its own inside a set takes the set's name: "Sweet spot · set 2 of 3".
   const title = `${step.label ?? set?.label ?? `Zone ${zone}`}${set ? ` · set ${set.rep} of ${set.times}` : ''}${step.cadence ? ` · ${step.cadence} rpm` : ''}`;
   const t = stepTargets(step, profile);
-  return { title, time: formatDuration(step.seconds), share: stepShare(step), watts: step.allOut ? 'All out, no target' : `${t.watts} W`, bpm: step.allOut ? 'no target' : `${t.bpm} bpm`, zone };
+  return { title, time: formatDuration(step.seconds), share: stepShare(step), watts: step.allOut ? 'All out, no target' : `${t.watts} W`, bpm: step.allOut ? 'no target' : t.bpm && `${t.bpm} bpm`, zone };
 }
 
 export function newId(): string {

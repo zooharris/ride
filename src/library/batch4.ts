@@ -358,7 +358,61 @@ export const LATE: Workout[] = [
         go(3, 1.07, 'The steep top', [c('hard', 0, 'The steep top. Three minutes over threshold.')]), rec(4, c('focus', 0, 'Down the other side. Easy.'))), cool(4)] }),
 ];
 
-export const BATCH4: Workout[] = [...MIXED, ...EVENTS, ...CLIMBS, ...LATE];
+// ── Easy rides with something to do ───────────────────────────────────────────────────────────────
+
+const z = (minutes: number, cadence: number, label: string, cues: Cue[], middle = 0.66): WorkoutStep => go(minutes, middle, label, cues, cadence);
+const sprinkled = (first: number, then: number, s: 8 | 10): WorkoutBlock[] => [
+  warmUp(12, 'Ease in. An easy day, with six very short sprints.', 90),
+  rep(6, 'Easy, then a sprint',
+    z(first, 88, 'Zone 2', [c('focus', 0, 'Zone 2 at about 88 rpm. Easy enough to talk in full sentences.'), c('lesson', 240, 'Short sprints on an easy ride tire you very little, because you rest fully after each.', 2)]),
+    z(then, 100, 'Zone 2, quick feet', [c('focus', 0, 'The same easy effort at about 100 rpm, in a lighter gear.'), c('next', -30, 'A sprint in thirty seconds, from a rolling start. It is a very short one.')]),
+    ...sprint(s, 4, [c('hard', 0, `Sprint! ${s === 8 ? 'Eight' : 'Ten'} seconds, as fast as your legs will go.`), c('why', 0, 'A few very short sprints keep your legs used to turning fast.', 1)], [c('focus', 0, 'Very easy again. Let your legs recover completely.')])),
+  cool(6)];
+
+export const EASY: Workout[] = [
+  ride({ id: 'd-z2-cadence-40', name: 'Onancock', subtitle: 'Endurance 40, quicker by the minute', family: 'endurance', bases: BOTH, skills: ['leg-speed'],
+    purpose: 'Forty minutes at one easy effort, in zone 2. Four times over, you pedal four minutes at about 85 rpm, two at 97 and one at 110. The faster your legs go, the lighter your gear, so it should never feel harder.',
+    physiology: 'Your endurance in a short ride, and quick, smooth pedaling at an effort that stays easy.',
+    blocks: [warmUp(7), rep(4, 'Quicker by the minute', z(4, 85, 'Zone 2', [c('focus', 0, 'Zone 2 at about 85 rpm. Easy enough to talk.'), c('lesson', 90, 'If your heart rate climbs when your legs speed up, use a lighter gear.', 2)]), z(2, 97, 'Zone 2, quicker', [c('focus', 0, 'Up to about 97 rpm, one gear easier.')]), z(1, 110, 'Zone 2, quickest', [c('focus', 0, 'One minute at about 110. If you bounce on the saddle, slow down a little.')])), cool(5)] }),
+  ride({ id: 'd-z2-valleys-90', name: 'Scottsville', subtitle: 'Endurance 90, valleys and gentle hills', family: 'endurance', bases: BOTH,
+    purpose: 'Ninety easy minutes shaped like a road through gentle hills. Six times, you ride eight minutes along a valley and then four up a rise in a bigger gear. On the trainer the rises are a little firmer. On the road only the gear changes. You can talk throughout.',
+    physiology: 'Your endurance, and the habit of letting a hill change your gear instead of your breathing.',
+    why: 'Even the rises stay inside zone 2, so the ride is easy from beginning to end. The changes give you something to do every few minutes.',
+    blocks: [warmUp(10), rep(6, 'Valley and rise', z(8, 90, 'Valley', [c('focus', 0, 'The valley. Light gear, about 90 rpm, easy breathing.'), c('lesson', 240, 'Most riders go too hard uphill on easy days. Shift early and let the speed drop.', 2)], 0.61), z(4, 78, 'Gentle rise', [c('focus', 0, 'A gentle rise in a bigger gear, about 78 rpm. You can still talk.')], 0.735)), cool(8)],
+    road: [warmOnRoad(10, { cues: [c('focus', 0, EASE)] }), rep(6, 'Valley and rise', onRoad(8, 0.66, { label: 'Valley', cadence: 90, cues: [c('focus', 0, 'The valley. Light gear, about 90 rpm, easy breathing.'), c('lesson', 240, 'Most riders go too hard uphill on easy days. Shift early and let the speed drop.', 2)] }), onRoad(4, 0.66, { label: 'Gentle rise', cadence: 78, cues: [c('focus', 0, 'A gentle rise in a bigger gear, about 78 rpm. You can still talk.')] })), cool(8)] }),
+  ...levels({ id: 'd-z2-sprinkles', name: 'Lynnhaven', subtitle: 'Long and easy with six short sprints', family: 'endurance', bases: BOTH,
+    physiology: 'Your endurance on a long, easy ride, with a little practice at pedaling as fast as you can.',
+    why: 'Each sprint lasts ten seconds or less and is followed by almost four very easy minutes, so the ride stays easy. The sprints break up the time and give you a change of speed.' }, [
+    { blocks: sprinkled(8, 5, 8), subtitle: 'Easy 2 hours with six short sprints',
+      purpose: 'Two hours of easy riding in zone 2 with an all-out sprint of eight seconds about every seventeen minutes. The sprints are so short, and the rests so long, that you should finish feeling as if you had ridden an easy ride.' },
+    { change: '3 hours, and sprints of 10 seconds', blocks: sprinkled(15, 8, 10), subtitle: 'Easy 3 hours with six short sprints',
+      purpose: 'Three hours of easy riding in zone 2 with an all-out sprint of ten seconds about every twenty-seven minutes. The sprints are so short, and the rests so long, that you should finish feeling as if you had ridden an easy ride.' },
+  ]),
+  ride({ id: 'd-z2-four-parts-150', name: 'Poquoson', subtitle: 'Endurance 2:30 in four parts', family: 'endurance', bases: BOTH, skills: ['standing'],
+    purpose: 'Two and a half easy hours in four parts, all in zone 2. First a bigger gear, then quick legs, then a minute out of the saddle in every five, and last a long, steady stretch. The effort is the same in all four, and always easy enough to talk.',
+    physiology: 'Your endurance, and a body that is comfortable on the bike for hours because it changes how it sits and pedals.',
+    why: 'A new task every half hour makes a long, easy ride go by more quickly. The steady stretch comes last, when staying even takes the most attention.',
+    blocks: [warmUp(12), rep(4, 'Bigger gear', z(6, 75, 'Zone 2, bigger gear', [c('focus', 0, 'Part one: a bigger gear, about 75 rpm, at an easy effort.', 1), c('focus', 0, 'The bigger gear again, about 75 rpm. Push gently all the way round.', 2)]), z(2, 90, 'Zone 2', [c('focus', 0, 'Two minutes at about 90 rpm to loosen your legs.')])),
+      rep(4, 'Quick legs', z(6, 100, 'Zone 2, quick legs', [c('focus', 0, 'Part two: quick legs, about 100 rpm, in a light gear.', 1), c('focus', 0, 'Quick legs again. Keep your hips still.', 2)]), z(2, 80, 'Zone 2', [c('focus', 0, 'Two minutes at about 80 rpm. Drink, and eat something small.')])),
+      rep(6, 'Out of the saddle', z(4, 90, 'Zone 2, seated', [c('focus', 0, 'Part three: four minutes seated, then one standing.', 1), c('lesson', 60, 'Standing for a minute now and then helps your back and hands on a long ride.', 2)]), z(1, 68, 'Zone 2, standing', [c('focus', 0, 'Up a gear, then stand. The effort stays easy.')])),
+      z(38, 90, 'Zone 2, steady', [c('focus', 0, 'Part four: steady at about 90 rpm, all the way home.'), c('focus', 900, 'Drop your shoulders. Is your grip loose?'), c('focus', 1800, 'Eight minutes more. As even as the first ones.')]), cool(6)] }),
+  ride({ id: 'd-z2-four-hours', name: 'Northern Neck', subtitle: 'Endurance 4:00, a new task each hour', family: 'endurance', bases: BOTH, skills: ['leg-speed', 'standing'],
+    purpose: 'Four easy hours in zone 2 with something different in each. The first is steady. The second has short spells of quick pedaling, the third a minute out of the saddle in every six, and the last four all-out sprints of eight seconds. Eat and drink all day.',
+    physiology: 'Endurance for very long rides, and the patience to keep a whole day easy.',
+    why: 'The first hour is plain so that you settle into an easy pace. The sprints come in the last hour, when a change is most welcome, and they are too short to make the ride hard.',
+    blocks: [warmUp(15, 'Ease in. Four hours is a long time; there is no hurry.'), z(45, 90, 'Zone 2', [c('focus', 0, 'The first hour: steady, about 90 rpm, easy enough to talk.'), c('focus', 1200, 'Start eating now, before you feel you need to.'), c('lesson', 2100, 'On a ride this long, food and drink matter as much as fitness.')]),
+      rep(4, 'Second hour', z(8, 80, 'Zone 2', [c('focus', 0, 'The second hour: eight minutes at about 80 rpm, then three quick ones.', 1), c('focus', 0, 'Back to about 80 rpm. Take a drink.', 2)]), z(3, 100, 'Zone 2, quick feet', [c('focus', 0, 'Quick feet, about 100 rpm. The effort does not go up.')])),
+      rep(8, 'Third hour', z(5, 90, 'Zone 2, seated', [c('focus', 0, 'The third hour: five minutes seated, then one standing.', 1), c('focus', 0, 'Eat something. More than half the ride is done.', 5)]), z(1, 68, 'Zone 2, standing', [c('focus', 0, 'Stand for a minute, one gear harder. Stretch your back.')])),
+      rep(4, 'Fourth hour', z(9, 90, 'Zone 2', [c('focus', 0, 'The last hour. Steady at about 90 rpm, with a sprint every thirteen minutes.', 1), c('next', -30, 'A sprint next: eight seconds, from a rolling start.')]),
+        ...sprint(8, 4, [c('hard', 0, 'Sprint! Eight seconds, and then easy again.'), c('why', 0, 'A few seconds of speed is a welcome change this late, and tires you very little.', 1)], [c('focus', 0, 'Very easy. Let your legs recover completely.')])),
+      z(28, 90, 'Zone 2', [c('focus', 0, 'The way home. Even and easy to the end.'), c('focus', 1080, 'Ten minutes to go. Finish as gently as you began.')]), cool(8)] }),
+  ride({ id: 'd-rec-20', name: 'Urbanna', subtitle: 'Recovery 20, spin and stretch', family: 'recovery', bases: BOTH,
+    purpose: 'Twenty very easy minutes for a day when you want to move but not train. Three times, you pedal lightly for four minutes and then stand for one, in a bigger gear, to stretch your back and legs.',
+    physiology: 'Nothing new, and that is the purpose: it loosens stiff legs and a stiff back, and leaves you no more tired.',
+    blocks: [rep(3, 'Spin and stretch', st(4, 0.5, { label: 'Easy spin', cadence: 92, cues: [c('focus', 0, 'Pedal lightly, about 92 rpm. Almost no pressure.'), c('lesson', 90, 'Gentle movement can make tired legs feel better sooner than sitting still.', 2)] }), st(1, 0.5, { label: 'Stand and stretch', cadence: 65, cues: [c('focus', 0, 'Shift up two gears and stand. Straighten your back and drop your heels.')] })), cool(5, 'Sit down, and pedal lightly until the end. You are done.')] }),
+];
+
+export const BATCH4: Workout[] = [...MIXED, ...EVENTS, ...CLIMBS, ...LATE, ...EASY];
 
 const ids = new Set(BATCH4.map((w) => w.id));
 /** The Library rides the app does not propose yet; none, once PROPOSE_BATCH4 is on. */

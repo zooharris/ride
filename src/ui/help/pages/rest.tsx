@@ -324,7 +324,7 @@ const SENDING_PAGES: Article[] = [
         <Table head={['What you are doing', 'Where to choose']} rows={[
           ['Sending one ride', 'Press the arrow beside Send to my devices, and choose Road or Trainer.'],
           ['Sending a week', 'Press the arrow beside Send this week to my devices, then Choose for each ride.'],
-          ['Saving one ride as a file', 'Press Download on the ride’s page, and choose under Version.'],
+          ['Saving one ride as a file', 'Press Download, or Download workout file for a ride on your calendar, and choose under Version.'],
           ['Exporting many workouts', 'Choose under Version on the Export page. Each ride’s usual gives every ride the version it would start on by itself.'],
           [`Riding with ${BIKE_COMPUTER_NAME}`, 'There is nothing to choose. The app always uses the road version.'],
         ]} />

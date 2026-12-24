@@ -26,10 +26,13 @@ export function StepsTable({ blocks, profile, breath = true, explained }: { /** 
     }
   }
   const ladder = ridePowerZones(profile);
-  const missing = [!have.watts && 'watts (your FTP is not known yet)', !have.bpm && 'beats per minute (your threshold heart rate is not known yet)'].filter(Boolean);
+  // What the table does show depends on what is known: with one number missing, the other's column is there (24 Dec 2026: the
+  // line said "each step shows its zone and its percentage" over a table of watts).
+  const missing = [!have.watts && 'FTP', !have.bpm && 'threshold heart rate'].filter(Boolean);
+  const without = [!have.watts && 'no watts', !have.bpm && 'no beats per minute'].filter(Boolean).join(' and ');
   return (
     <>
-    {missing.length > 0 && !explained && !plain && <p class="faint small steps-missing">No {missing.join(' or ')}: each step shows its zone and its percentage of threshold. A test sets the number, and the targets appear here.</p>}
+    {missing.length > 0 && !explained && !plain && <p class="faint small steps-missing">Your {missing.join(' and ')} {missing.length > 1 ? 'are' : 'is'} not known yet, so there are {without} here{missing.length > 1 ? ': each step shows its percentage of FTP' : ''}. A test finds {missing.length > 1 ? 'each number' : 'it'}, and the targets then appear.</p>}
     <table class={`steps${have.watts || have.bpm ? '' : ' shares-only'}`}>
       <tr><td /><td class="faint small">Step</td><td class="r faint small">Time</td>{!plain && <td class="r faint small share-col">% of FTP</td>}{have.watts && <td class="r faint small">Watts</td>}{have.bpm && <td class="r faint small">Heart rate<span class="u-head"> (bpm)</span></td>}{showBreath && <td class="r faint small" title={breathProvisional(profile) ? 'Provisional: your first breathing threshold is not yet known.' : 'Ventilation, as a share of your second breathing threshold and in liters a minute.'}>Breathing{breathProvisional(profile) ? ' (provisional)' : ''}</td>}</tr>
       {rows.map(({ step, set, inSet, setLabel }, i) => {

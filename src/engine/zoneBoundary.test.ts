@@ -5,6 +5,9 @@ import { ownNumbers } from './ownNumbers';
 import { zoneTime } from './reads';
 import { breathFrom, breathZoneOf, breathZones, footHrZones, HR_ZONES, ladderTops, POWER_ZONES, rideHrZones, ridePowerZones, tableOf, zoneAt, type Zone } from './zones';
 import type { Profile } from './types';
+import { LIBRARY } from '../library/workouts';
+import { middleOf, rideVersion } from './ranges';
+import { flattenSteps, stepZone } from './workout';
 
 /**
  * One rule for a value at a zone boundary (23 Dec 2026): the table the rider sees and everything that counts or colors by
@@ -78,5 +81,17 @@ describe('breathing zones', () => {
         if (partZoneTime([0, 1], [ve, ve], 0, 1, bands)[rows[0] - 1] !== 2) throw new Error(`${ve} is counted in another band`);
       }
     }
+  });
+});
+
+describe('a planned step whose middle is exactly on a zone line', () => {
+  it('is in the zone below it, in both versions of every Library ride (24 Dec 2026: 431 steps once took the color above)', () => {
+    for (const w of LIBRARY) if (w.kind === 'ride' && w.test !== 'ramp') for (const where of ['trainer', 'outdoor'] as const) for (const s of flattenSteps(rideVersion(w, where, 0).blocks)) {
+      const mid = middleOf(s), i = POWER_ZONES.findIndex((z) => Math.abs(z.high - mid) < 1e-6);
+      if (s.allOut || i < 0) continue;
+      expect(stepZone(s), `${w.name}: ${mid}`).toBeLessThanOrEqual(POWER_ZONES[i].n);
+    }
+    // And one made for each line, whatever the Library holds.
+    for (const z of POWER_ZONES.slice(0, 6)) for (const wide of [0, 0.03]) expect(stepZone({ kind: 'step', seconds: 300, intensity: z.high - wide, intensityHigh: z.high + wide })).toBeLessThanOrEqual(z.n);
   });
 });

@@ -81,7 +81,7 @@ describe('the rides for short days (24 Dec 2026)', () => {
   it('are never offered to a plan placed before them, whether it is checked again or edited', async () => {
     const { ids, active, offered, fits } = await place(true);
     expect(ids.some((x) => SHORT_DAYS.has(x))).toBe(false);
-    expect(active.metrics?.shortDays).toBeUndefined(); expect(ownScale(active).shortDays).toBe(false); expect(rebuildScale(active).shortDays).toBe(false);
+    expect(active.metrics?.shortDays).toBeUndefined(); expect(ownScale(active).shortDays).toBeUndefined(); expect(rebuildScale(active).shortDays).toBeUndefined();
     expect(offered).toEqual([]);
     expect(fits.weeks.flatMap((w) => w.sessions).some((s) => SHORT_DAYS.has(s.workout.id))).toBe(false);
   }, 30_000);

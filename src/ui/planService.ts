@@ -86,7 +86,7 @@ export function planFamily(p: Pick<ActivePlan, 'metrics'>): MetricFamily | undef
   return FAMILIES.includes(p.metrics.family) ? p.metrics.family : undefined;
 }
 /** The scale a plan is checked again on: its own family, and its rides scored as they were when it was built. */
-export const ownScale = (p: Pick<ActivePlan, 'metrics'>): PlanScale => ({ family: planFamily(p) ?? 'conventional', scoring: p.metrics?.scoring ?? 'steps', numbers: p.metrics?.numbers ?? 1, shortDays: !!p.metrics?.shortDays });
+export const ownScale = (p: Pick<ActivePlan, 'metrics'>): PlanScale => ({ family: planFamily(p) ?? 'conventional', scoring: p.metrics?.scoring ?? 'steps', numbers: p.metrics?.numbers ?? 1, ...(p.metrics?.shortDays ? { shortDays: true } : {}) });
 /**
  * The scale a plan is built again on when the rider edits it: its own, with the corrected fixed numbers (23 Dec 2026).
  * The edit works out every week afresh, and the rider sees what it changes, so this is where a plan from before the

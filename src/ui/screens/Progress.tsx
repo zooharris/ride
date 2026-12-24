@@ -1175,7 +1175,7 @@ function WeightCard({ data, from, to, imperial, readout, coach, wide }: { data: 
   const tick = (d: string, i: number) => (i === 0 || i === days.length - 1 || i % Math.ceil(days.length / 4) === 0) ? short(d) : null;
   return (
     <PCard id="weight" title="Weight and power to weight" coach={coach} readout={readout} big="weight"
-      explain="Body weight from your wellness data, and FTP divided by it. FTP is the value on record each day (it changes when you or Intervals.icu update it). Weight changes are never marked good or bad.">
+      explain="Body weight from your wellness data, and FTP divided by it. FTP is the value on record each day (it changes when a test, you or a service you have connected updates it). Weight changes are never marked good or bad.">
       <Fill initial={236}>{(h) => {
         const each = wide ? Math.max(90, h - 50) : Math.max(60, Math.round((h - 44) / 2));
         return (<div class={wide ? 'pmulti two' : undefined}><Opens target="weight" card="weight"><div>

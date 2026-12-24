@@ -145,3 +145,14 @@ describe('zone 2 inside a repeated set is endurance, not a rest (13 Nov 2026)', 
     expect(by('Aldie').touches).toEqual([]);   // its two one-minute pickups come before the sweet spot
   });
 });
+
+describe('a set of short efforts and short rests counts whole, and says so (24 Dec 2026)', () => {
+  it('only where no rest is longer than the efforts', async () => {
+    const { LIBRARY } = await import('./workouts');
+    const vo2 = (id: string) => trainsOf(LIBRARY.find((w) => w.id === id)!).parts.find((p) => p.sys === 'vo2');
+    expect(vo2('c-vo2-30-30')).toEqual({ sys: 'vo2', amount: 18 * 60, counts: true, rests: 9 * 60 });
+    expect(vo2('lib-vo2-30-30')).toMatchObject({ amount: 1200, rests: 600 });
+    expect(vo2('c-vo2-10x1')).toEqual({ sys: 'vo2', amount: 600, counts: true });   // two easy minutes after each minute: the rests are not counted
+    expect(vo2('b2-2040')).toBeUndefined();
+  });
+});

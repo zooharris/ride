@@ -71,8 +71,8 @@ describe('in-ride cues (9 Nov 2026)', () => {
   const tl = buildTimeline(oldRag, profile);
   const efforts = tl.filter((s) => s.name === 'VO2max');
   it('a cue shows from its moment until the next one', () => {
-    expect(cueAt(efforts[0], 0)).toMatch(/Go hard/);
-    expect(cueAt(efforts[0], 100)).toMatch(/Go hard/);
+    expect(cueAt(efforts[0], 0)).toMatch(/Go to the target/);
+    expect(cueAt(efforts[0], 100)).toMatch(/Go to the target/);
     expect(cueAt(efforts[0], 200)).toMatch(/Last minute/);
   });
   it('a cue for the last repetition shows only on the last one', () => {

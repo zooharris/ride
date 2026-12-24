@@ -77,7 +77,7 @@ function flat(blocks: WorkoutBlock[]): Flat[] {
   return out;
 }
 
-export interface TrainsPart { sys: System; amount: number; counts: boolean }
+export interface TrainsPart { sys: System; amount: number; counts: boolean; /** Seconds of `amount` that are the short rests of an on-off set, which counts whole: said beside the figure (24 Dec 2026). */ rests?: number }
 export interface Trains {
   /** Every system present, hardest first, with how much and whether it reaches the least that counts. */
   parts: TrainsPart[];
@@ -96,6 +96,7 @@ export function trainsOf(w: Pick<Workout, 'blocks' | 'family' | 'skills'>): Trai
   const steps = flat(w.blocks);
   const amount: Record<System, number> = { sprint: 0, anaerobic: 0, vo2: 0, threshold: 0, sweetspot: 0, tempo: 0, endurance: 0 };
   const taken = new Set<number>();
+  let rests = 0;
   const gave: Array<{ k: number; sys: System; amt: number }> = [];
   // A short on-off set: efforts of a minute or less at VO2max or above, each followed by a rest no longer than it
   // and below tempo; three pairs or more in a row. The whole set's length counts as VO2max.
@@ -106,7 +107,7 @@ export function trainsOf(w: Pick<Workout, 'blocks' | 'family' | 'skills'>): Trai
       const onI = middleOf(on);
       if (!on.allOut && onI > 1.05 && on.seconds <= 60 && !isWork(off) && off.seconds <= on.seconds) { pairs++; j += 2; } else break;
     }
-    if (pairs >= 3) { for (let k = i; k < j; k++) { taken.add(k); amount.vo2 += steps[k].st.seconds; gave.push({ k, sys: 'vo2', amt: steps[k].st.seconds }); } i = j; } else i++;
+    if (pairs >= 3) { for (let k = i; k < j; k++) { taken.add(k); amount.vo2 += steps[k].st.seconds; if ((k - i) % 2) rests += steps[k].st.seconds; gave.push({ k, sys: 'vo2', amt: steps[k].st.seconds }); } i = j; } else i++;
   }
   // The first and last runs of easy steps are the warm-up and cool-down, whatever their labels say, in a ride with work.
   const anyWork = steps.some((x) => isWork(x.st));
@@ -130,7 +131,7 @@ export function trainsOf(w: Pick<Workout, 'blocks' | 'family' | 'skills'>): Trai
     amount[sys] += sys === 'sprint' ? 1 : st.seconds;
     gave.push({ k, sys, amt: sys === 'sprint' ? 1 : st.seconds });
   });
-  const parts: TrainsPart[] = SYSTEMS.filter((s) => amount[s.id] > 0).map((s) => ({ sys: s.id, amount: amount[s.id], counts: amount[s.id] >= s.min }));
+  const parts: TrainsPart[] = SYSTEMS.filter((s) => amount[s.id] > 0).map((s) => ({ sys: s.id, amount: amount[s.id], counts: amount[s.id] >= s.min, ...(s.id === 'vo2' && rests ? { rests } : {}) }));
   const counted = parts.filter((p) => p.counts).map((p) => p.sys);
   // What a ride merely touches (13 Nov 2026): efforts short of their system's minimum, once the main work has begun.
   const begins = counted.length ? Math.min(...gave.filter((g) => counted.includes(g.sys)).map((g) => g.k)) : -1;

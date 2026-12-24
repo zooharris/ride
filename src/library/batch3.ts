@@ -103,10 +103,10 @@ export const BATCH3: Workout[] = [
     physiology: 'Your sprint, both seated and standing, so that you can use whichever the moment calls for.',
     blocks: [...warmFirm(12), rep(4, 'Seated sprints', ...sprint(6, 3, 'Sprint, seated! Hold the bars firmly and spin it up.', undefined, 'The last seated sprint. As quick as the first.')), easy(3, { label: 'Between sets', cues: [say('Three more easy minutes. The next four are standing.')] }),
       rep(4, 'Standing sprints', ...sprint(6, 3, 'Sprint, standing! Drive down through each stroke.', undefined, 'The last standing sprint. As quick as the first.')), cool(6)] }),
-  ride({ id: 'c-an-14x20', name: 'Veach Gap', subtitle: 'Short surges 14 × 20 seconds', family: 'anaerobic', bases: POWER,
+  ride({ id: 'c-an-14x20', name: 'Veach Gap', subtitle: 'Short pushes 14 × 20 seconds', family: 'anaerobic', bases: POWER,
     purpose: 'Fourteen quick twenty-second pushes above threshold, one every three minutes. It is the kind of effort that closes a gap to another rider or gets you over the top of a rise. You have time to be ready for each one.',
     physiology: 'Your ability to speed up sharply for a few seconds, many times in one ride.',
-    blocks: [...warmFirm(12), rep(14, 'Surges', secs(20, 1.29, { label: 'Surge', cues: [say('Push! Twenty quick, strong seconds.'), LAST] }), easySecs(160, { label: 'Easy', cues: [say('Easy. Let your legs recover before the next one.')] })), cool(6)] }),
+    blocks: [...warmFirm(12), rep(14, 'Pushes', secs(20, 1.29, { label: 'Push', cues: [say('Push! Twenty quick, strong seconds.'), LAST] }), easySecs(160, { label: 'Easy', cues: [say('Easy. Let your legs recover before the next one.')] })), cool(6)] }),
 
   ride({ id: 'c-sprint-ss-70', name: 'Kenmore', subtitle: 'Sprints 6 × 8 s, then sweet spot 2 × 12', family: 'anaerobic', bases: BOTH,
     purpose: 'Six all-out sprints of eight seconds on fresh legs, then two twelve-minute efforts at sweet spot, a firm effort just below your threshold. The fast work comes first because sprints need fresh legs.',
@@ -153,7 +153,7 @@ export const BATCH3: Workout[] = [
 
   // ── Easy, half an hour ───────────────────────────────────────────────────
   ride({ id: 'c-z2-30', name: 'Hume', subtitle: 'Endurance 30', family: 'endurance', bases: BOTH,
-    purpose: 'Half an hour of easy zone 2 riding for a day with no more time than that. You should be able to talk the whole way. Short rides like this still count toward your month.',
+    purpose: 'Half an hour of easy zone 2 riding for a day with no more time than that. You should be able to talk the whole way. A short ride still adds a little to your endurance.',
     physiology: 'Your endurance, a little at a time, and the habit of riding even when you are busy.',
     blocks: [warm(6), z2(20, { cues: [say('Zone 2. Easy enough to talk the whole way.'), at(600, 'Halfway. Keep it easy; there is nothing to prove today.')] }), cool(4)] }),
 ];

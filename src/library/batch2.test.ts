@@ -52,7 +52,7 @@ describe('the Library grows up, Part C, batch 2 (10 Nov 2026)', () => {
     const has = (re: RegExp) => BATCH2.filter((w) => re.test(w.subtitle ?? '')).length;
     expect(has(/over-under|criss-cross/i)).toBeGreaterThanOrEqual(4);
     expect(has(/30\/15/)).toBe(1);
-    expect(has(/^Long ride.*(late|after 2 hours|threshold finish.*)/)).toBe(5);
+    expect(has(/^Long ride.*(late|after 2 hours|sweet spot finish.*)/)).toBe(5);
     expect(has(/^Low cadence|Big gear|Low-cadence/)).toBeGreaterThanOrEqual(3);
     expect(has(/Standing starts|Flying sprints|Tabata|Micro-bursts|20\/40/)).toBe(5);
     // Sweet spot by heart rate in 45 to 60 minutes, and easy rides of 65 to 80 minutes.
@@ -66,7 +66,7 @@ describe('the Library grows up, Part C, batch 2 (10 Nov 2026)', () => {
   });
 
   it('fast on/off work is for the trainer; long rides for the road ride well outdoors', () => {
-    expect(tagsOf(byName("Mary's Rock")).outdoor).toBe('indoor');
+    expect(tagsOf(byName('Mary’s Rock')).outdoor).toBe('indoor');
     expect(tagsOf(byName('Natural Chimneys')).outdoor).toBe('indoor');
     for (const w of BATCH2.filter((x) => x.setting === 'outdoor')) expect(tagsOf(w).outdoor, w.name).not.toBe('indoor');
   });

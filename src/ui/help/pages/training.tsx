@@ -716,7 +716,7 @@ export const TRAINING_PAGES: Article[] = [
         <Table head={['On the card', 'What it tells you']} rows={[
           ['Purpose', 'The label names the ability the ride trains, such as endurance or threshold. Each purpose has a color of its own.'],
           ['Shape', 'Each block is one step. A taller block asks for more power, and its color is its zone.'],
-          ['Name and description', 'The description says what the ride contains, such as “Sweet Spot 3 × 12”, which is three efforts of twelve minutes.'],
+          ['Name and description', 'The description says what the ride contains, such as “Sweet spot 3 × 12”, which is three efforts of twelve minutes.'],
           ['Time, load and intensity', `The load is the ride’s ${load()}, and the intensity is its ${midSentence(metricNames().intensity)}.`],
         ]} />
         <Sec>On a computer and on a phone</Sec>

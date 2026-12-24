@@ -238,7 +238,7 @@ function pairMoves(changes: Change[], removedW: Map<string, Workout[]>, addedW: 
 const DAY_NAME = (date: string) => new Date(date + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'long' });
 /** A change's names and what they are: the long-ride and quality checks read "Purcellville · Long Endurance 3:00", not the place alone. */
 const said = (c: Change) => `${c.before ?? ''} ${c.beforeSub ?? ''} > ${c.after ?? ''} ${c.afterSub ?? ''}`;
-const QUALITY = /Sweet Spot|Threshold|VO2max|Tempo|Anaerobic|[Tt]est/;
+const QUALITY = /Sweet [Ss]pot|Threshold|VO2max|Tempo|Anaerobic|[Tt]est/;
 
 /**
  * Why the re-check suggests what it does, in sentences. `calendarLongest` is the

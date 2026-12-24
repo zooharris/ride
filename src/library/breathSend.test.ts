@@ -29,7 +29,7 @@ describe('each step’s breathing target goes in its text', () => {
   });
   it('added for a rider with zones on a ride that works by breathing; nothing otherwise', () => {
     const text = renderIntervalsText(withBreathText(ride, rider()), 'power');
-    expect(text).toMatch(/Threshold · breathing \d+ to \d+ litres a minute 15m 91-97%/);
+    expect(text).toMatch(/Sweet spot · breathing \d+ to \d+ litres a minute 15m 91-97%/);
     expect(renderIntervalsText(withBreathText(ride, rider({ vt2Ve: undefined })), 'power')).not.toMatch(/breathing/);
     expect(renderIntervalsText(withBreathText(powerOnly, rider()), 'power')).not.toMatch(/breathing/);
   });

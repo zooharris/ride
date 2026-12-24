@@ -58,7 +58,7 @@ export function RideTrains({ w }: { w: Workout }) {
 export function TrainsLine({ w }: { w: Pick<Workout, 'blocks' | 'family' | 'skills'> }) {
   const t = trainsOf(w);
   const low = (n: string) => n.toLowerCase().replace('vo2max', 'VO2max');
-  const got = t.parts.filter((p) => p.counts).map((p) => `${low(SYSTEM[p.sys].name)}, ${amountWords(p)}`);
+  const got = t.parts.filter((p) => p.counts).map((p) => `${low(SYSTEM[p.sys].name)}, ${amountWords(p)}${p.rests ? ' counting the short rests' : ''}`);
   const listed = (xs: string[]) => (xs.length === 1 ? xs[0] : xs.length === 2 ? `${xs[0]}, and ${xs[1]}` : `${xs.slice(0, -1).join('; ')}; and ${xs[xs.length - 1]}`);
   const touched = t.touches.length ? listed(t.touches.map((p) => `${low(SYSTEM[p.sys].name)}, ${amountWords(p)}`)) : '';
   const said = got.length === 0

@@ -139,7 +139,7 @@ export function applyFilters(list: Workout[], f: Filters, kind: string, mine: Mi
     if (kind === 'ride' && f.trains.length && !f.trains.every((x) => rideTrains(w, x))) return false;
     if (kind === 'strength' && f.focus !== 'all' && w.strength?.focus !== f.focus) return false;
     if (kind === 'strength' && f.includes.length && !f.includes.every((x) => sessionIncludes(w, x))) return false;
-    return !q || `${w.name} ${w.subtitle ?? ''} ${PURPOSE_LABEL[t.purpose]} ${w.purpose}`.toLowerCase().includes(q);
+    return !q || `${w.name} ${w.subtitle ?? ''} ${PURPOSE_LABEL[t.purpose]} ${w.purpose}`.toLowerCase().replace(/’/g, "'").includes(q.replace(/’/g, "'"));
   });
   // A sort the kind doesn't offer falls back to Suggested; ties keep the Suggested order (the sort is stable).
   const key = sortIn(f, kind);

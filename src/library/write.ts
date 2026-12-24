@@ -97,8 +97,8 @@ export const WHY_BUILDING = 'The target stays the same through each effort. You 
 export function descending(label: string, lengths: number[], middle: number, rest: WorkoutStep, cues?: Cue[]): WorkoutStep[] {
   const n = lengths.length;
   return lengths.flatMap((min, k): WorkoutStep[] => [
-    st(min, middle, { label: `${label} ${k + 1} of ${n}`, cues: k === 0 ? cues ?? [{ at: 0, text: 'The longest of the set. Settle in.', kind: 'focus' }]
-      : k === n - 1 ? [{ at: 0, text: min < lengths[k - 1] ? 'The last and the shortest, at the same target. Steady to the end.' : 'The last one, at the same target. Steady to the end.', kind: 'hard' }]
+    st(min, middle, { label: `${label} ${k + 1} of ${n}`, cues: k === 0 ? cues ?? [{ at: 0, text: n === 2 ? 'The longer of the two. Settle in.' : 'The longest of the set. Settle in.', kind: 'focus' }]
+      : k === n - 1 ? [{ at: 0, text: n === 2 ? 'The shorter one, at the same target. Steady to the end.' : min < lengths[k - 1] ? 'The last and the shortest, at the same target. Steady to the end.' : 'The last one, at the same target. Steady to the end.', kind: 'hard' }]
       : [{ at: 0, text: min < lengths[k - 1] ? 'A little shorter now, at the same target. Keep it smooth.' : 'The same again. Keep it smooth.', kind: 'focus' }] }),
     { ...rest }]);
 }
@@ -115,7 +115,7 @@ export const WHY_FAST_STARTS = 'On the trainer, the first minute of each effort 
 const WAVES = [
   { min: 25, cadence: 90, label: 'Zone 2', text: 'Easy pace at about 90 rpm. You should be able to talk in full sentences.' },
   { min: 10, cadence: 80, label: 'Zone 2, bigger gear', text: 'The same easy effort in a bigger gear: about 80 rpm. Still easy to talk.' },
-  { min: 5, cadence: 100, label: 'Zone 2, quick feet', text: 'A lighter gear for five minutes, about 100 rpm. Keep your hips still. The effort does not go up.' },
+  { min: 5, cadence: 100, label: 'Zone 2, quick pedaling', text: 'A lighter gear for five minutes, about 100 rpm. Keep your hips still. The effort does not go up.' },
 ];
 /**
  * A long steady block in waves of cadence: 25, 10 and 5 minutes in turn at about 90, 80 and 100 rpm, at one easy effort.

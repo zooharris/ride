@@ -1,0 +1,104 @@
+import 'fake-indexeddb/auto';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { db, setSetting } from '../data/db';
+import { readStc, refreshThresholds, riderStc, writeStc } from '../data/thresholds';
+import { buildPacket } from '../coach/packet';
+import { judgeSystem, STC_RULES } from '../coach/judge';
+import { addDays, today } from '../engine/load';
+import { fastShare, withStc } from '../engine/stc';
+import { PLAN_STC_MOST, shownShare } from '../engine/stcRule';
+import { availabilityOf } from '../engine/sweep';
+import type { Profile, Workout } from '../engine/types';
+import { ADDED_FOR_STC } from '../library/batch3';
+import { LIBRARY, libraryById } from '../library/workouts';
+import { allWorkouts, loadAppData } from './store';
+import { applyPlan, buildPlan, getActivePlan, replan } from './planService';
+import { judgeInputs } from './judgeService';
+import { demandOf, proposes, replaceList } from './stcService';
+
+/** Where the app proposes a ride (Build 2, Stage C, 24 Dec 2026): the plan, the Replace list and the coach, with and without a measured STC. */
+(globalThis as { navigator?: unknown }).navigator ??= { userAgent: 'test' };
+const T = today();
+const P = { name: 'Pat Example', ftp: 200, lthr: 166, maxHr: 186, restingHr: 50, weightKg: 75, basis: 'power', masters: false, units: 'metric', rideDays: [], hoursPerWeek: 8 } as unknown as Profile;
+const measure = async (joules = 7000, back = 0.45) => {
+  await writeStc(withStc(await readStc(), { from: addDays(T, -1), value: joules, source: 'stc', lo: joules, hi: joules, back, fast: fastShare(back, 100, 200), rest: 100, ftp: 200, ftpLo: 195, ftpHi: 205, tested: addDays(T, -1), rampDate: addDays(T, -5), rampFtp: 200 }));
+  await refreshThresholds();
+};
+const AV = availabilityOf(9, 5, ['bodyweight'], { walk: false, run: false });
+const GOAL = { kind: 'vo2max' as const, weeks: 8 };
+
+beforeEach(async () => {
+  await db.delete(); await db.open();
+  await db.profile.put({ ...P, id: 'me' } as never);
+  await setSetting('effectiveReady', true);
+  await refreshThresholds();
+});
+
+describe('the plan', () => {
+  it('reads the rider\'s STC once it is measured, and gives no ride above the limit', async () => {
+    const data = await loadAppData();
+    const rides = async () => (await buildPlan(data, GOAL, AV, false)).weeks.flatMap((w) => w.sessions).filter((s) => s.kind === 'ride').map((s) => s.workout);
+    const before = await rides();
+    await measure();
+    const r = (await riderStc(data.profile))!, over = (w: Workout) => (shownShare(w, r) ?? 0) > PLAN_STC_MOST;
+    expect(before.some(over)).toBe(true); expect(before.some((w) => ADDED_FOR_STC.has(w.id))).toBe(false);
+    const after = await rides();
+    expect(after.some(over)).toBe(false); expect(after.some((w) => ADDED_FOR_STC.has(w.id))).toBe(true);
+    for (const w of after) if (w.family !== 'test') expect(shownShare(w, r)).toBe(Math.round(demandOf(w, data.profile!)!.peak * 100) / 100);
+  }, 30_000);
+  it('one placed before the test keeps its sessions: the re-check offers no change because of it', async () => {
+    let data = await loadAppData();
+    await applyPlan(data, await buildPlan(data, GOAL, AV, false), GOAL, AV, false);
+    data = await loadAppData();
+    const offered = async () => { const r = (await replan(data))!; return [...r.changes, ...(r.later ?? [])]; };
+    const before = await offered(), active = await getActivePlan();
+    await measure();
+    const r = (await riderStc(data.profile))!;
+    const over = data.planned.filter((p) => { const w = libraryById(p.workoutId); return w && (shownShare(w, r) ?? 0) > PLAN_STC_MOST; });
+    expect(over.length).toBeGreaterThan(0);
+    const after = await offered();
+    expect((await getActivePlan())!.id).toBe(active!.id);
+    expect(after.filter((c) => c.kind === 'ride' && over.some((p) => p.date === c.date) && !before.some((b) => b.date === c.date))).toEqual([]);
+  }, 30_000);
+});
+
+describe('the Replace list', () => {
+  const lib = LIBRARY.filter((w) => w.kind === 'ride'), own: Workout = { ...libraryById('trail-vo2-4x4')!, id: 'own', source: 'mine' };
+  it('is the whole Library without a measured STC', () => { expect(replaceList([own, ...lib], P, false)).toEqual([own, ...lib]); });
+  it('leaves out Library rides above the limit once it is measured, unless the rider is looking for one; never their own', async () => {
+    await measure();
+    const list = replaceList([own, ...lib], P, false);
+    expect(list).toContain(own); expect(list.map((w) => w.id)).not.toContain('trail-vo2-4x4');
+    expect(list.filter((w) => w !== own).every((w) => (demandOf(w, P)?.peak ?? 0) < 0.755)).toBe(true);
+    expect(replaceList([own, ...lib], P, true)).toHaveLength(lib.length + 1);
+  });
+  it('another ride suggested for the road, or by heart rate, keeps to the same rule', async () => {
+    const hard = libraryById('trail-vo2-4x4')!, added = libraryById('c-vo2-4x2')!;
+    expect([proposes(hard, P), proposes(added, P)]).toEqual([true, false]);
+    await measure();
+    expect([proposes(hard, P), proposes(added, P)]).toEqual([false, true]);
+  });
+});
+
+describe('the coach', () => {
+  const packet = async () => { const i = await judgeInputs(await loadAppData()); return { ...i, text: buildPacket(i.packet) }; };
+  it('without a measured STC: told what it always was', async () => {
+    const { packet: p, check, text } = await packet();
+    expect(p.stc).toBeUndefined(); expect(text).not.toMatch(/STC demand/);
+    expect(check.workouts.some((w) => ADDED_FOR_STC.has(w.id))).toBe(false); expect(check.workouts.some((w) => w.id === 'lib-vo2-5x3')).toBe(true);
+    expect(judgeSystem('I.', 'M.')).not.toMatch(/STC/);
+  });
+  it('with one: each ride\'s demand as a word and a percentage, none above the limit, and never the STC itself', async () => {
+    await measure();
+    const { packet: p, check, text } = await packet(), r = (await riderStc(P))!;
+    expect(p.stc).toBe(true);
+    const rides = p.catalogue.filter((g) => g.label.startsWith('ride')).flatMap((g) => g.items);
+    expect(rides.length).toBeGreaterThan(50);
+    for (const x of rides) { const w = allWorkouts([]).find((y) => y.id === check.workouts.find((c) => c.ref === x.ref)!.id)!; const s = shownShare(w, r); if (s == null) expect(x.demand).toBeUndefined(); else { expect(s, x.name).toBeLessThanOrEqual(PLAN_STC_MOST); expect(x.demand).toMatch(new RegExp(`^(Low|Moderate|High|Very high), ${Math.round(s * 100)}%$`)); } }
+    expect(text).toMatch(/, STC demand (Low|Moderate|High), \d+%\)/);
+    expect(text).not.toMatch(/7000|7 kJ|7\.0/);
+    // Said to it only then; the rest of its instructions are the same.
+    expect(judgeSystem('I.', 'M.', true).replace(STC_RULES, '')).toBe(judgeSystem('I.', 'M.'));
+    expect(STC_RULES).toMatch(/not above 75%/); expect(STC_RULES).toMatch(/Never invent a workout/);
+  });
+});

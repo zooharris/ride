@@ -281,8 +281,8 @@ export async function askAboutChart(apiKey: CoachKey, ctx: ChartContext, questio
  * packet and returns the note, an assessment, today's stance and any changes,
  * in a fixed JSON form. It thinks first, at high effort.
  */
-export async function judgeDay(apiKey: CoachKey, profile: Profile, date: string, packet: string): Promise<ReturnType<typeof readJudge>> {
-  const r = await complete(cfgOf(apiKey), { system: judgeSystem(coachIntro(profile, date), MEDICAL_RULE), messages: [{ role: 'user', content: packet }], schema: JUDGE_SCHEMA as unknown as Record<string, unknown>, maxTokens: 16000, think: 'high' });
+export async function judgeDay(apiKey: CoachKey, profile: Profile, date: string, packet: string, stc = false): Promise<ReturnType<typeof readJudge>> {
+  const r = await complete(cfgOf(apiKey), { system: judgeSystem(coachIntro(profile, date), MEDICAL_RULE, stc), messages: [{ role: 'user', content: packet }], schema: JUDGE_SCHEMA as unknown as Record<string, unknown>, maxTokens: 16000, think: 'high' });
   return readJudge(r);
 }
 

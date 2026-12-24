@@ -23,7 +23,7 @@ export interface PacketSession {
   handPlaced: boolean;
 }
 
-export interface PacketOption { ref: string; name: string; kind: SessionKind; minutes: number; tss?: number; family?: string }
+export interface PacketOption { ref: string; name: string; kind: SessionKind; minutes: number; tss?: number; family?: string; /** Of the rider's STC, for a rider whose STC is measured: "Moderate, 34%". */ demand?: string }
 /** One line per day: "Tuesday 3 November (2026-11-03): 1.5 h available, rides indoors; may hold ride, strength, mobility." */
 export interface PacketDay { date: string; header: string }
 /** The Library once, grouped by kind (and ride family), each group spread across lengths. */
@@ -42,6 +42,8 @@ export interface PacketInput {
   days: PacketDay[];
   catalogue: PacketGroup[];
   appView: string[];
+  /** The rider's STC is measured: every ride in the catalogue with power says its demand. */
+  stc?: boolean;
 }
 
 /** About how many words the packet may run to before it is trimmed. */
@@ -58,7 +60,7 @@ function sessionLine(s: PacketSession): string {
 }
 
 function optionLine(o: PacketOption): string {
-  return `${o.ref} ${o.name} (${o.minutes} min${o.tss != null ? `, load ${o.tss}` : ''})`;
+  return `${o.ref} ${o.name} (${o.minutes} min${o.tss != null ? `, load ${o.tss}` : ''}${o.demand ? `, STC demand ${o.demand}` : ''})`;
 }
 
 function render(input: PacketInput, perGroup: number, activityDays: number): string {

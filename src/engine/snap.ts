@@ -4,6 +4,7 @@ import { workoutStats } from './workout';
 import { LIBRARY } from '../library/workouts';
 import { readyMadeSessions } from '../library/sessions';
 import type { Equipment } from './types';
+import { ADDED_FOR_STC } from '../library/batch3';
 
 /**
  * Library-only plans (Batch 6, Parts B and B2, 23 Oct 2026). The planner still
@@ -87,7 +88,7 @@ export interface SnapOptions {
 /** The Library sessions that could carry a generated one. Indoor sessions take any ride; outdoor sessions take outdoor-shaped or core rides, never trainer-only ones. */
 function candidates(w: Workout, opts: SnapOptions): Workout[] {
   if (w.kind === 'ride') {
-    const pool = [...(opts.extra ?? []).filter((x) => x.kind === 'ride'), ...LIBRARY];
+    const pool = [...(opts.extra ?? []).filter((x) => x.kind === 'ride'), ...LIBRARY.filter((x) => !ADDED_FOR_STC.has(x.id))];   // the same answer on every device, whatever it knows of the rider
     // Openers are a session of their own (short efforts the day before an event), not just a short
     // recovery ride: they are carried by a Library ride that is openers, whatever its length.
     const openers = (x: Workout) => x.name === 'Openers' || x.subtitle === 'Openers';

@@ -235,7 +235,7 @@ export function Calendar({ data, params }: { data: AppData; params?: URLSearchPa
         </div>
       )}
 
-      {picking && <WorkoutPicker data={data} title={picking.replace ? `Replace ${findWorkout(data.mine, picking.replace.workoutId)?.name ?? 'this session'}` : fmtDate(picking.date)} onPick={(w) => add(picking.date, w)} onClose={() => setPicking(null)} />}
+      {picking && <WorkoutPicker data={data} replacing={!!picking.replace} title={picking.replace ? `Replace ${findWorkout(data.mine, picking.replace.workoutId)?.name ?? 'this session'}` : fmtDate(picking.date)} onPick={(w) => add(picking.date, w)} onClose={() => setPicking(null)} />}
       {dnd.ghost}
     </div>
   );

@@ -83,8 +83,13 @@ export const JUDGE_SCHEMA = {
   additionalProperties: false,
 } as const;
 
+/** Said only for a rider whose STC is measured (24 Dec 2026): each ride in section 9 then says its STC demand. */
+export const STC_RULES = `- Each ride in section 9 says its STC demand: how much of this rider's Supra-Threshold Capacity, their capacity for work above FTP, it uses at its hardest moment, as a word and a percentage. Recommend rides that meet the need and are not above 75% for this rider. A higher demand is not better, and a lower one is not worse: the need decides.
+- Never invent a workout, and never change or size the efforts of one: every ride is ridden as the Library has it. A session already on the calendar is never changed because of its STC demand.
+`;
+
 /** The judge's instructions. Short: the packet carries the facts. */
-export function judgeSystem(intro: string, medical: string): string {
+export function judgeSystem(intro: string, medical: string, stc = false): string {
   return `${intro}
 
 Judge from the evidence below what the rider needs today and over the next two weeks, and compare that with the calendar. Answer in the JSON form given.
@@ -96,7 +101,7 @@ Judge from the evidence below what the rider needs today and over the next two w
 - A workout you put in must be one of the Library refs in section 9, of a kind that day allows. The C and W refs belong only in the "session" and "workout" fields; the rider never sees them. In "note", "assessment" and every "why", call a session by its day and name ("Monday's Elden Street Spin"), never by ref.
 - Read form and fatigue against this rider's own history in the packet, not against a fixed scale.
 - "note" speaks to today's calendar and agrees with your stance and changes. "assessment" is your view of where the rider is.
-- Do not invent numbers. Use the rider's name only exactly as given, or none.
+${stc ? STC_RULES : ''}- Do not invent numbers. Use the rider's name only exactly as given, or none.
 ${medical}`;
 }
 

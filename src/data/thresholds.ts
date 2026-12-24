@@ -1,7 +1,9 @@
 import { db, getSetting, untracked } from './db';
 import type { Profile, Ride } from '../engine/types';
 import { knownFtp, knownLthr } from '../engine/known';
-import { STC_HISTORY, type StcHistory } from '../engine/stc';
+import { STC_HISTORY, stcOf, stcOn, type StcHistory } from '../engine/stc';
+import type { RiderStc } from '../engine/stcRule';
+import { today } from '../engine/load';
 import { FOOT_LTHR_HISTORY, FTP_HISTORY, FTP_SCORING, LTHR_HISTORY, setThresholdCtx, type HistoryKey, type ThresholdCtx } from '../engine/thresholdCtx';
 import { BREATH_LOG, breathSetOf, holds, sameLog, withBreath, type BreathLog } from '../engine/breathLog';
 import { earlierSeed, EMPTY_HISTORY, periodsOf, sameHistory, seedFtp, sorted, withEntry, type FtpScoring, type Period, type ThresholdHistory } from '../engine/thresholdHistory';
@@ -31,6 +33,11 @@ export async function writeHistory(key: HistoryKey, h: ThresholdHistory): Promis
 export async function readStc(): Promise<StcHistory | undefined> {
   const v = (await db.settings.get(STC_HISTORY))?.value as StcHistory | undefined;
   return v && Array.isArray(v.entries) ? v : undefined;
+}
+/** The rider as the rule for proposing rides reads them (engine/stcRule): undefined until an STC test has measured their STC. */
+export async function riderStc(p: Profile | undefined | null): Promise<RiderStc | undefined> {
+  const h = await readStc(), stc = stcOf(stcOn(h, today()), h), ftp = p ? knownFtp(p) : undefined;
+  return stc && ftp ? { ftp, stc } : undefined;
 }
 export async function writeStc(h: StcHistory): Promise<void> { await db.settings.put({ key: STC_HISTORY, value: h }); }
 

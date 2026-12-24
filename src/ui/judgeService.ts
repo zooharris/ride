@@ -19,6 +19,9 @@ import { buildPacket, type PacketDay, type PacketGroup, type PacketInput, type P
 import { ceilingsFrom, checkChanges, judgeSig, kindAllowed, plainWords, toChange, type CheckContext, type CheckSession, type CheckWorkout, type Judgment, type ResolvedChange } from '../coach/judge';
 import { deleteEvent } from '../sync/intervals';
 import { credentials } from '../sync/syncService';
+import { demandWord } from '../engine/stc';
+import { mayPropose, shownShare } from '../engine/stcRule';
+import { riderStc } from '../data/thresholds';
 import { fitnessFromRides, fitnessOn, loadRatio, readinessToday, weekStart } from './derived';
 import { readsContext } from './reads';
 import { allWorkouts, findWorkout, notify, type AppData } from './store';
@@ -229,7 +232,11 @@ export async function judgeInputs(data: AppData, check?: Replan | null, date = t
   for (const r of away) params.push(`Away ${r.from} to ${r.to}${r.note ? ` (${r.note})` : ''}: nothing may go on these days.`);
 
   // 9. The next 7 days, and the Library once: every kind some day allows, up to the longest day's hours.
-  const pool = allWorkouts(data.mine).filter((w) => w.source !== 'generated' && (w.kind !== 'ride' || w.bases.includes(profile.basis)));
+  // Once the rider's STC is measured, each ride says what it asks of it, and one that asks too much is not among them
+  // (engine/stcRule). The STC itself is not sent.
+  const stc = await riderStc(profile);
+  const demand = (w: Workout) => { const x = stc && shownShare(w, stc); return x == null ? undefined : `${demandWord(x)}, ${Math.round(x * 100)}%`; };
+  const pool = allWorkouts(data.mine).filter((w) => w.source !== 'generated' && (w.kind !== 'ride' || (w.bases.includes(profile.basis) && mayPropose(w, stc))));
   const refOf = new Map<string, string>();
   const checkWorkouts: CheckWorkout[] = [];
   const ref = (w: Workout) => {
@@ -256,14 +263,14 @@ export async function judgeInputs(data: AppData, check?: Replan | null, date = t
     const families = kind === 'ride' ? [...new Set(fit.map((w) => w.family))] : [kind];
     for (const fam of families) {
       const items = fit.filter((w) => (kind === 'ride' ? w.family === fam : true));
-      catalogue.push({ label: kind === 'ride' ? `ride · ${fam}` : kind, items: items.map((w): PacketOption => ({ ref: ref(w), name: `${w.subtitle ? `${w.name} (${w.subtitle})` : w.name}${kind === 'ride' && w.setting && w.setting !== 'any' ? `, ${w.setting} only` : ''}`, kind: w.kind, minutes: minutesOf(w), tss: tssOf(w, profile), family: w.family })) });
+      catalogue.push({ label: kind === 'ride' ? `ride · ${fam}` : kind, items: items.map((w): PacketOption => ({ ref: ref(w), name: `${w.subtitle ? `${w.name} (${w.subtitle})` : w.name}${kind === 'ride' && w.setting && w.setting !== 'any' ? `, ${w.setting} only` : ''}`, kind: w.kind, minutes: minutesOf(w), tss: tssOf(w, profile), family: w.family, ...(demand(w) ? { demand: demand(w) } : {}) })) });
     }
   }
 
   // 10. The app's own view.
   const appView = check ? check.changes.map(changeWords) : [];
 
-  const packet: PacketInput = { date, rider, morning, notes, activities, week, calendar: sessions, plan, params, days, catalogue, appView };
+  const packet: PacketInput = { date, rider, morning, notes, activities, week, calendar: sessions, plan, params, days, catalogue, appView, ...(stc ? { stc: true } : {}) };
   return { packet, check: { today: date, horizon: HORIZON, availability: av, away, sessions: checkSessions, workouts: checkWorkouts, ...(ceilings ? { ceilingMinutes: ceilings } : {}) }, sig: signatureOf(data, date), active };
 }
 
@@ -315,9 +322,9 @@ async function ask(data: AppData, key: CoachConfig, sig: string, check?: Replan 
     const c = check ?? await replan(data).catch(() => null);
     const inputs = await judgeInputs(data, c);
     const text = buildPacket(inputs.packet);
-    let reply = await judgeDay(key, data.profile as Profile, inputs.packet.date, text);
+    let reply = await judgeDay(key, data.profile as Profile, inputs.packet.date, text, inputs.packet.stc);
     // A reply that does not keep to the form is asked for once more.
-    if ('failed' in reply) reply = await judgeDay(key, data.profile as Profile, inputs.packet.date, `${text}\n\nAnswer only in the JSON form given: note, assessment, stance, changes.`);
+    if ('failed' in reply) reply = await judgeDay(key, data.profile as Profile, inputs.packet.date, `${text}\n\nAnswer only in the JSON form given: note, assessment, stance, changes.`, inputs.packet.stc);
     if ('failed' in reply) { failedThisSession.add(sig); await noteModelResult(false); return getJudgment(); }
     await noteModelResult(true);
     const { ok, dropped } = checkChanges(reply.changes, inputs.check);
@@ -500,7 +507,8 @@ export async function dayJudgment(data: AppData, date = today()): Promise<DayJud
     return w ? { id: p.id, date: p.date, kind: w.kind, name: w.name, ...(w.kind === 'ride' ? { family: w.family as string } : {}), minutes: minutesOf(w), done: p.status === 'completed', handPlaced: !p.planId || !!p.userEdited } : undefined;
   }).filter((x): x is DaySession => !!x);
   const outdoor = av?.outdoor[dowOf(date)];
-  const rides: DayOption[] = allWorkouts(data.mine).filter((w) => w.kind === 'ride' && w.source !== 'generated' && w.bases.includes(profile.basis) && w.family !== 'test' && (!av || w.setting === 'any' || w.setting === (outdoor ? 'outdoor' : 'indoor')))
+  const stc = await riderStc(profile);
+  const rides: DayOption[] = allWorkouts(data.mine).filter((w) => w.kind === 'ride' && mayPropose(w, stc) && w.source !== 'generated' && w.bases.includes(profile.basis) && w.family !== 'test' && (!av || w.setting === 'any' || w.setting === (outdoor ? 'outdoor' : 'indoor')))
     .map((w) => ({ id: w.id, name: w.name, family: w.family, minutes: minutesOf(w), setting: w.setting }));
   return judgeTheDay({
     date, readiness: ready, setAside, loads: loadsOf(data.rides),

@@ -58,8 +58,9 @@ const FAMILIES: Family[] = ['recovery', 'endurance', 'tempo', 'sweetspot', 'thre
 function guessFamily(blocks: WorkoutBlock[]): Family {
   const z = workoutStats(blocks).dominantZone;
   const steps = blocks.flatMap((b) => b.kind === 'step' ? [b] : b.steps);
-  const hasSweetSpot = steps.some((s) => kindOf(stepIntensity(s)) === 'sweetspot' && s.seconds >= 300);
-  if (z === 3 && hasSweetSpot) return 'sweetspot';
+  const has = (kind: ReturnType<typeof kindOf>) => steps.some((s) => kindOf(stepIntensity(s)) === kind && s.seconds >= 300);
+  // Sweet spot lies across the top of zone 3 and the bottom of zone 4.
+  if (has('sweetspot') && (z === 3 || (z === 4 && !has('threshold')))) return 'sweetspot';
   return (['recovery', 'endurance', 'tempo', 'threshold', 'vo2max', 'anaerobic', 'anaerobic'] as Family[])[z - 1];
 }
 

@@ -2,7 +2,7 @@ import type { Basis, Profile, Workout, WorkoutBlock, WorkoutStats, WorkoutStep }
 import { family, plannedScoring, type MetricFamily } from './metrics';
 import { effectivePower, powerOfSeconds, weightedPower } from './ridePower';
 import { breathTargetOf, hrRangeOf, hrShares, powerToHrFraction, powerZone, rideHrZones, ridePowerZones, POWER_ZONES, type BreathTarget, type Ladders, type Zone } from './zones';
-import { filePercents, kindOf, middleOf, rideVersion, stepShown, widthOf } from './ranges';
+import { filePercents, kindOf, middleOf, rideVersion, stepShown } from './ranges';
 
 /** Flatten repeats into a plain list of steps, in ride order. */
 export function flattenSteps(blocks: WorkoutBlock[]): WorkoutStep[] {
@@ -22,14 +22,14 @@ export function workoutSeconds(blocks: WorkoutBlock[]): number {
 export const stepIntensity = (step: WorkoutStep): number => middleOf(step);
 
 /**
- * The power zone a step is in, for its color and for the time a ride spends in each zone: the zone of its middle, a
- * middle on a boundary counting as the zone below it, as the kinds of effort do. Sweet spot lies across the top of
- * zone 3 and the bottom of zone 4 and goes by its foot, so 88–94% is zone 3. The width of a range never changes it.
+ * The power zone a step is in, for its color, its label and the time a ride spends in each zone: the zone of its middle by
+ * the rider's own table, a middle on a boundary counting as the zone below it. So the zone the player names is the one the
+ * ridden minutes are counted in (24 Dec 2026: sweet spot went by the foot of its range, and was "Zone 3" in the player
+ * and zone 4 on the activity). The kind of effort is the step's name, and is not the zone.
  */
 export function stepZone(step: WorkoutStep, zones: Zone[] = POWER_ZONES): number {
   const mid = middleOf(step);
-  if (step.allOut) return powerZone(mid, zones);
-  return powerZone(kindOf(mid) === 'sweetspot' ? mid - widthOf('sweetspot', step.seconds, 'trainer') / 2 : mid - 1e-6, zones);
+  return powerZone(step.allOut ? mid : mid - 1e-6, zones);
 }
 
 /** What a planned ride is worth in each family: its power as a share of FTP (which is its intensity), unrounded. */

@@ -1,4 +1,4 @@
-import { family, fixedNumbers, metricNames } from '../engine/metrics';
+import { family, fixedNumbers, metricNames, midSentence } from '../engine/metrics';
 /**
  * The app's words for its numbers, in one place: Help's "The numbers,
  * explained" reads `long`, the hover texts on Today, the fitness chart and the
@@ -90,13 +90,13 @@ export const GLOSSARY = {
   },
   fitness: {
     term: 'Fitness',
-    short: 'Your average daily training load over about the last six weeks, with recent days counting most',
-    long: 'A measure of how much training you have been doing: the average of your daily load over about the last six weeks, with recent days counting more than older ones. It rises slowly when you train consistently and falls slowly when you stop. A plan toward a goal is built to bring your fitness to the level the goal needs by its date. When Antogo\'s metrics are chosen in Settings, this number is usually lower than under conventional metrics, because a ride with many surges scores a lower load. A lower number for that reason does not mean that you are less fit.',
+    get short(): string { return `Your average daily ${loadName()} over about the last six weeks, with recent days counting most`; },
+    get long(): string { return `A measure of how much training you have been doing: the average of your daily ${loadName()} over about the last six weeks, with recent days counting more than older ones. It rises slowly when you train consistently and falls slowly when you stop. A plan toward a goal is built to bring your fitness to the level the goal needs by its date. When Antogo’s metrics are chosen in Settings, this number is usually lower than under conventional metrics, because a ride with many surges scores a lower load. A lower number for that reason does not mean that you are less fit.`; },
   },
   fatigue: {
     term: 'Fatigue',
-    short: 'Your average daily training load over about the last week, with recent days counting most',
-    long: 'A measure of how tired your recent training has left you: the average of your daily load over about the last week, with recent days counting most. It is on the same scale as fitness. It rises quickly after hard days and falls quickly with rest.',
+    get short(): string { return `Your average daily ${loadName()} over about the last week, with recent days counting most`; },
+    get long(): string { return `A measure of how tired your recent training has left you: the average of your daily ${loadName()} over about the last week, with recent days counting most. It is on the same scale as fitness. It rises quickly after hard days and falls quickly with rest.`; },
   },
   form: {
     term: 'Form',
@@ -104,7 +104,7 @@ export const GLOSSARY = {
     // The bands are the ones in force, in the family of metrics that leads (engine/metrics).
     get long(): string {
       const { much, building, fresh, top } = fixedNumbers().form;
-      return `How fresh you are today: your fitness minus your fatigue. Fitness changes slowly and fatigue changes quickly, so a hard week pushes form down and an easy week lets it rise. Training raises fitness only while fatigue is above it, so form is negative whenever your training is building. From −${-building} to −${-much}, your training is building at a rate you can absorb. Below −${-much} you are doing more than you can absorb, and an easier week is due. From −${-building} to +${fresh} is balanced, as in a recovery week. From +${fresh} to +${top} you are fresh, which is where to be on the day of an event, although staying there for long means that fitness is falling. The charts shade these bands.`;
+      return `How fresh you are today: your fitness minus your fatigue. Fitness changes slowly and fatigue changes quickly, so a hard week pushes form down and an easy week lets it rise. Training raises fitness only while fatigue is above it, so form is negative whenever your training is building. The charts shade four ranges of form and name them. Too much is below −${-much}: you are doing more than you can absorb, and an easier week is due. Building is from −${-much} to −${-building}: your training is raising your fitness at a rate you can absorb. Balanced is from −${-building} to +${fresh}, as in a recovery week. Fresh is from +${fresh} to +${top}, which is where to be on the day of an event, although staying there for long means that your fitness is falling.`;
     },
   },
   ramp: {
@@ -125,7 +125,7 @@ export const GLOSSARY = {
   drift: {
     term: 'Heart-rate drift',
     short: 'How much your heart rate rose in the second half of a ride for the same power. Under 5% on a long, steady ride is a sign of good endurance fitness',
-    long: 'How much your heart rate rose in the second half of a ride, compared with the first half, for the same power. On a long ride the heart gradually has to work harder to produce the same power, and the better your endurance fitness, the smaller that rise. Under 5% on a long, steady ride is a sign of good endurance fitness. Antogo measures drift only on steady endurance rides of an hour or more. A figure beyond 15% in either direction means that the ride was not steady enough to judge, for example because of stops or a tailwind on the way home, so it is left out.',
+    long: 'How much your heart rate rose in the second half of a ride, compared with the first half, for the same power. On a long ride the heart gradually has to work harder to produce the same power, and the better your endurance fitness, the smaller that rise. Under 5% on a long, steady ride is a sign of good endurance fitness. Antogo leaves out the first ten minutes as a warm-up, and gives a figure when at least half an hour of pedaling remains. The charts that follow drift over months use only steady endurance rides of an hour or more, and leave out a figure beyond 15% in either direction, because it means that the ride was not steady enough to judge.',
   },
   hrv: {
     term: 'HRV',
@@ -155,7 +155,7 @@ export const GLOSSARY = {
   readiness: {
     term: 'Readiness',
     short: 'A score out of 100 for how ready you are to train today, from your overnight readings and your form, each compared with your own normal over the last four weeks',
-    long: 'A score out of 100 for how ready you are to train today. It combines your overnight readings and your form, each compared with your own normal range over the last four weeks: HRV (35% of the score), sleep (25%, from its length and your device’s sleep score), your resting heart rate and your heart rate while asleep (20% between them), your breathing rate while asleep (5%) and form (15%). A morning at your normal scores about 70. A score of 65 or more reads Ready, 50–64 Ease off a little, 35–49 Keep it easy, and under 35 Rest. Two low mornings in a row count extra, a breathing rate well above your normal moves the result down one step, and a rapid rise in training load takes 5 points off.',
+    long: 'A score out of 100 for how ready you are to train today. It combines your overnight readings and your form, each compared with your own normal range over the last four weeks: HRV (35% of the score), sleep (25%, from its length and your device’s sleep score), your resting heart rate and your heart rate while asleep (20% between them), your breathing rate while asleep (5%) and form (15%). A morning at your normal scores about 70. A score of 65 or more reads Ready, 50–64 Ease off a little, 35–49 Keep it easy, and under 35 Rest. Two low mornings in a row count extra, a breathing rate well above your normal moves the result down one step, and a rapid rise in your load takes 5 points off.',
   },
   effort: {
     term: 'Effort',
@@ -175,6 +175,9 @@ export const leadTerm = (of: 'power' | 'intensity' | 'load'): Term => (family() 
  * name, from engine/metrics' metricNames.
  */
 export const fullNameTip = (of: 'intensity' | 'load'): string => `${metricNames()[of]}: ${leadTerm(of).short}`;
+
+/** The load of the family that leads, inside a sentence. */
+const loadName = (): string => midSentence(metricNames().load);
 
 /** The order of Help's "The numbers, explained". */
 export const NUMBERS_ORDER: Array<keyof typeof GLOSSARY> = ['ftp', 'verifiedFtp', 'stc', 'recovery', 'peakStc', 'stcDemand', 'ownPower', 'ownIntensity', 'ownLoad', 'np', 'intensity', 'tss', 'lthr', 'vo2max', 'vt', 'zones', 'fitness', 'fatigue', 'form', 'ramp', 'powerCurve', 'ef', 'drift', 'hrv', 'readiness', 'effort', 'runLoad'];

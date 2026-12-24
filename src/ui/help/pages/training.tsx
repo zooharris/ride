@@ -27,15 +27,15 @@ export const TRAINING_PAGES: Article[] = [
     id: 'today-page', title: 'What is on the Today page', summary: 'Each part of the page is described here, with where it leads.', related: ['today-sessions', 'today-readiness'],
     body: () => (
       <>
-        <p class="h-lead">{APP_SHORT_NAME} always opens on Today. The page starts with your week, then shows today’s sessions, your readiness and your fitness.</p>
+        <p class="h-lead">{APP_SHORT_NAME} opens on Today. The page starts with your week, then shows today’s sessions, your readiness and your fitness.</p>
         <Shot name="today" alt="Today" />
         <Table head={['Part of the page', 'What it shows']} rows={[
-          ['The week strip', 'It shows each day of this week with its sessions. Select a day to open the Calendar at that day.'],
-          ['The plan card', 'It names the plan you are following and gives the days left until your event. If changes to the plan are recommended, Review shows them.'],
+          ['The week strip', 'The strip has each day of this week with its sessions. Select a day to open the Calendar at that day.'],
+          ['The plan card', 'The card names the plan you are following and gives the days left until your event. If changes to the plan are recommended, Review shows them.'],
           ['Today’s sessions', 'The first ride has a large card. Every other session is listed under Also today.'],
-          ['Coach', 'It shows the coach’s view of the day, and a box for your questions.'],
-          ['Readiness', 'It shows how ready you are to train today, and the readings behind the score.'],
-          ['Fitness', 'It charts your fitness, fatigue and form up to today and into the weeks ahead.'],
+          ['Coach', 'You can read the coach’s view of the day here, and type a question of your own.'],
+          ['Readiness', 'A score says how ready you are to train today, and the readings behind it are listed beneath.'],
+          ['Fitness', 'A chart follows your fitness, fatigue and form up to today and into the weeks ahead.'],
         ]} />
         <Sec>The marks in the week strip</Sec>
         <Table head={['Mark', 'What it means']} rows={[
@@ -44,8 +44,8 @@ export const TRAINING_PAGES: Article[] = [
           ['An icon with a dashed outline', 'The session is still to do.'],
           ['A gray icon', 'The session was missed.'],
           ['A tick under the day', 'Every session on that day is done.'],
-          ['An orange outline', 'This day is today.'],
-          ['A number such as +2', 'The day holds more sessions than there is room to show, and this is how many are not shown.'],
+          ['An outline around a day', 'This day is today. The outline’s color changes with the season, as the rest of the app’s colors do.'],
+          ['A number such as +2', 'The day has more sessions than there is room to show, and the number says how many are not shown.'],
         ]} />
         <p>On a phone, Settings and Help are the two icons at the top of the page. On a computer they are at the bottom of the menu on the left.</p>
       </>
@@ -64,7 +64,7 @@ export const TRAINING_PAGES: Article[] = [
         <Sec>Why the session is there</Sec>
         <p>A session that your plan put on the calendar gives its reason in one sentence, such as “Threshold work: this week asks for 40 minutes at FTP” or “An easy hour on foot: no bike today”. On the large card the reason stands above the workout’s own description. Under <b>Also today</b> it stands beneath each session.</p>
         <Sec>If you did it without a device</Sec>
-        <p>You can log any session on its own page, including a ride, when nothing recorded it. Enter the minutes and how hard it was, from 1 for easy to 10 for as hard as you could go. {APP_SHORT_NAME} works out the session’s training load from those two answers, so that it counts toward your fitness and fatigue.</p>
+        <p>You can log any session on its own page, including a ride, when nothing recorded it. Enter the minutes and how hard it was, from 1 for easy to 10 for as hard as you could go. {APP_SHORT_NAME} works out the session’s load from those two answers, so that it counts toward your fitness and fatigue.</p>
       </>
     ),
   }),
@@ -72,7 +72,7 @@ export const TRAINING_PAGES: Article[] = [
     id: 'today-readiness', title: 'What your readiness score means', summary: 'The score out of 100 tells you whether to train as planned today.', related: ['today-readiness-how', 'today-waiting'],
     body: () => (
       <>
-        <p class="h-lead">Readiness is a score out of 100 for how ready you are to train today. It compares this morning with your own normal over the last four weeks, so an ordinary morning for you scores about 70.</p>
+        <p class="h-lead">Readiness is a score out of 100 for how ready you are to train today. It compares this morning with your own normal over the last four weeks, so an ordinary morning for you scores about 70. The dial says <b>Too early to say</b> until there is enough to go on: either seven earlier mornings to compare this one with, or seven days of training.</p>
         <Table head={['Score', 'What the dial says', 'What it means']} rows={[
           ['65 or more', 'Ready', 'You are at or above your normal, and can train as planned.'],
           ['50 to 64', 'Ease off a little', 'You are a little below your normal. Make the session slightly easier if it feels heavy.'],
@@ -92,10 +92,10 @@ export const TRAINING_PAGES: Article[] = [
       <>
         <p class="h-lead">{APP_SHORT_NAME} compares each overnight reading with your own normal range over the last four weeks: its average, and how much it varies from day to day. A lower band therefore marks a real change for you, and not a difference from other people.</p>
         <Table head={['What goes into the score', 'How it is used']} rows={[
-          ['HRV', 'Heart-rate variability is the small variation in time between your heartbeats. It counts the most.'],
+          ['HRV', 'Heart-rate variability is the small variation in time between your heartbeats. It counts for more than any other reading.'],
           ['Sleep', 'The length of your sleep counts next, together with a sleep score when your device gives one.'],
           ['Resting heart rate', 'A rate above your normal lowers the score.'],
-          ['Heart rate while asleep, and breathing rate', 'These are used when your watch or ring sends them.'],
+          ['Heart rate while asleep, and breathing rate', 'Both are used when your watch or ring sends them.'],
           ['Form', 'Form is your fitness minus your fatigue, and shows how fresh your recent training has left you.'],
         ]} />
         <Sec>What can lower the score further</Sec>
@@ -150,9 +150,9 @@ export const TRAINING_PAGES: Article[] = [
       <>
         <p class="h-lead">The chart shows how much training you have been doing, how tired it has left you, and what will happen to both if you do every session on your calendar.</p>
         <Table head={['Line', 'What it tells you']} rows={[
-          ['Fitness', `Your average daily ${load()} over about the last six weeks. It rises slowly while you train consistently.`],
-          ['Fatigue', `Your average daily ${load()} over about the last week. It rises quickly after hard days and falls quickly with rest.`],
-          ['Form', 'Your fitness minus your fatigue. It is below zero while your training is building, and above zero when you are rested.'],
+          ['Fitness', `Fitness is your average daily ${load()} over about the last six weeks. It rises slowly while you train consistently.`],
+          ['Fatigue', `Fatigue is your average daily ${load()} over about the last week. It rises quickly after hard days and falls quickly with rest.`],
+          ['Form', 'Form is your fitness minus your fatigue. It is below zero while your training is building, and above zero when you are rested.'],
         ]} />
         <Sec>The solid and dashed lines</Sec>
         <p>The solid lines run up to today. The dashed lines continue all three into the future, on the assumption that you do each session on your calendar as planned. Today and your event are marked, so you can see how fresh you are expected to be on the day.</p>
@@ -173,30 +173,30 @@ export const TRAINING_PAGES: Article[] = [
         <Sec>After you have verified your FTP</Sec>
         <p>A Verified FTP is one that {APP_SHORT_NAME} has measured from a ramp test and an STC test together. Once you are using one, the messages start from that measurement.</p>
         <Table head={['What Antogo sees', 'What it offers']} rows={[
-          ['Your hardest rides have become stronger since the test', 'It offers to raise your FTP by the same percentage.'],
-          ['One effort used more work above FTP than your test found', 'It offers to raise your STC, the amount of work you can do above FTP.'],
-          ['About ten weeks have passed since the test', 'It suggests that you take the STC test again.'],
+          ['Your hardest rides have become stronger since the test', 'You are offered a higher FTP, raised by the same percentage.'],
+          ['One effort used more work above FTP than your test found', 'You are offered a higher STC, the amount of work you can do above FTP.'],
+          ['About ten weeks have passed since the test', 'Antogo suggests that you take the STC test again.'],
         ]} />
       </>
     ),
   }),
   page('today', T_FIT, {
-    id: 'today-ftp-how', title: 'How Antogo decides that your FTP has risen', summary: 'It looks for agreement between your hard efforts, your planned sessions and your steady riding.', related: ['today-ftp', 'ftp-verified'],
+    id: 'today-ftp-how', title: 'How Antogo decides that your FTP has risen', summary: 'Antogo looks for agreement between your hard efforts, your planned sessions and your steady riding.', related: ['today-ftp', 'ftp-verified'],
     body: () => (
       <>
         <p class="h-lead">Before a test has verified your FTP, {APP_SHORT_NAME} suggests a higher figure only when several signs in your own riding agree.</p>
         <Table head={['What it looks at', 'What it learns']} rows={[
-          ['Your hardest efforts of the last eight weeks, from two minutes to half an hour long', 'They show the FTP that would explain what you did at all those lengths.'],
-          ['Your planned hard sessions', 'They show whether you are reaching the targets set from your present FTP.'],
+          ['Your hardest efforts of the last eight weeks, from two minutes to half an hour long', 'These efforts show the FTP that would explain what you did at all those lengths.'],
+          ['Your planned hard sessions', 'These sessions show whether you are reaching the targets set from your present FTP.'],
           ['The power you hold at a steady heart rate', 'More power at the same heart rate is a sign that you are fitter.'],
         ]} />
         <Sec>Why it never lowers your FTP from your rides</Sec>
         <p>Easy weeks contain no efforts at your limit, so they say nothing about how high your FTP is. A lower figure comes only from a test that you ride.</p>
         <Sec>When it suggests a test</Sec>
         <Table head={['Your situation', 'When the suggestion appears']} rows={[
-          ['You have tested before', 'It appears when your FTP has not changed for twelve weeks.'],
-          ['You have never tested', 'It appears after six weeks.'],
-          ['Your hard sessions and your steady riding both suggest that the setting is wrong', 'It appears sooner.'],
+          ['You have tested before', 'Antogo suggests a test when your FTP has not changed for twelve weeks.'],
+          ['You have never tested', 'Antogo suggests a test after six weeks.'],
+          ['Your hard sessions and your steady riding both suggest that the setting is wrong', 'Antogo suggests a test sooner than that.'],
         ]} />
         <p>{APP_SHORT_NAME} does not use an FTP estimate made by any other platform, including the one Intervals.icu shows.</p>
       </>
@@ -228,7 +228,7 @@ export const TRAINING_PAGES: Article[] = [
       <>
         <p class="h-lead">Under <b>Your week</b>, tell the planner how much time you have on each day and where you can ride. It arranges the training inside those limits.</p>
         <Table head={['Setting', 'What it does']} rows={[
-          ['Hours', 'This is the most time the plan may use on that day.'],
+          ['Hours', 'The plan never uses more time than this on that day.'],
           ['Outdoors', 'Rides on that day are shaped for the road.'],
           ['Indoors', 'Rides on that day are shaped for the trainer.'],
           ['No bike', 'No ride is planned for that day. A strength session, a walk or mobility can still go there.'],
@@ -236,10 +236,29 @@ export const TRAINING_PAGES: Article[] = [
         <Sec>Days that are fixed</Sec>
         <p>Leave the commitment on <b>App decides</b> unless a day really is fixed, such as a day when you always lift with a friend. The planner can then place each session where it does the most good.</p>
         <Table head={['Commitment', 'What it does']} rows={[
-          ['Always', 'You can choose always a ride, strength, a walk, a run, mobility or rest. The plan keeps it every week and arranges everything else around it.'],
-          ['Never', 'This keeps one kind of session off that day. For example, you can say that a run never goes on Tuesday, or strength never on Saturday.'],
+          ['Always', 'Choose a ride, strength, a walk, a run, mobility or rest. The plan keeps it on that day every week and arranges everything else around it.'],
+          ['Never', 'One kind of session stays off that day. For example, you can say that a run never goes on Tuesday, or strength never on Saturday.'],
         ]} />
         <p>A day cannot have both for the same kind of session. Choosing one of them clears the other.</p>
+      </>
+    ),
+  }),
+  page('plan', P_SET, {
+    id: 'plan-no-ftp', title: 'When your FTP is not known yet', summary: 'You can make a plan at once, and a test in the first week finds the number.', related: ['library-ramp', 'today-ftp', 'plan-how'],
+    body: () => (
+      <>
+        <p class="h-lead">FTP is the highest power you can hold in a steady state, and it sets the watts of every ride. You do not have to know yours to start. {APP_SHORT_NAME} leaves the watts out until a test, or you, supply it.</p>
+        <Table head={['In the first week', 'What to expect']} rows={[
+          ['Your first riding day', 'The plan puts a Ramp Test on the first day with enough time for it, if you told Antogo that you ride with a power meter or a smart trainer. It is ridden on a smart trainer.'],
+          ['Your other rides', 'If your threshold heart rate is known, the rides go by heart rate. If it is not, every other ride is easy and ridden by feel, and each step says how the effort should feel.'],
+          ['After the test', 'If you use the FTP it found, every ride then shows its targets in watts.'],
+        ]} />
+        <Sec>Until your FTP is known</Sec>
+        <p>A ride recorded with power still shows its power and its time. It has no {midSentence(metricNames().intensity)}, and no load worked out from power, because both compare the ride with your FTP. If your threshold heart rate is known, the load comes from heart rate instead. Otherwise the load is not known yet, and the ride gets one as soon as either number is known.</p>
+        <Sec>If you cannot ride a ramp test</Sec>
+        <p>With a power meter, you can ride the 20-Minute FTP Test from the Library, on a road or on any trainer. With only a heart-rate sensor you do not need an FTP. If your threshold heart rate is not known, your plan opens with a test that finds it, and your rides go by heart rate afterward. With no sensor at all, the plan has no test, and every ride goes by feel.</p>
+        <Sec>If you already know your FTP</Sec>
+        <p>The plan includes a test only if no recent hard ride shows that your FTP is still right. No plan ever schedules the STC test, which verifies your FTP. Choose a day for it when you are rested.</p>
       </>
     ),
   }),
@@ -251,9 +270,9 @@ export const TRAINING_PAGES: Article[] = [
         <Sec>How readily each kind is used</Sec>
         <p>Beside walks, runs and mobility you choose <b>Prefer</b>, <b>Fine</b> or <b>Only if needed</b>.</p>
         <Table head={['Choice', 'Walks and runs', 'Mobility']} rows={[
-          ['Prefer', 'They take a short day that an easy ride would otherwise fill.', 'It gets more time, on rest days too.'],
-          ['Fine', 'They take the days when you cannot ride.', 'It follows the long ride and strength sessions, up to about half an hour a week.'],
-          ['Only if needed', 'They appear only on days when you cannot use the bike.', 'It appears only after the long ride and after strength.'],
+          ['Prefer', 'A walk or run takes a short day that an easy ride would otherwise fill.', 'Mobility gets more time, on rest days too.'],
+          ['Fine', 'A walk or run takes a day when you cannot ride.', 'Mobility follows the long ride and strength sessions, up to about half an hour a week.'],
+          ['Only if needed', 'Walks and runs appear only on days when you cannot use the bike.', 'Mobility appears only after the long ride and after strength.'],
         ]} />
         <Sec>What to expect from runs</Sec>
         <p>Runs in a plan are easy and are guided by heart rate. The plan never places one on the day before a hard ride or on the day after the long ride. You get at most two a week in the early weeks and one a week once the riding becomes hard. There are none in the last week before an event.</p>
@@ -292,11 +311,11 @@ export const TRAINING_PAGES: Article[] = [
         </Steps>
         <Sec>What is on a week’s list</Sec>
         <Table head={['Item', 'What the planner decides']} rows={[
-          ['Easy riding', 'It sets the hours.'],
-          ['Harder riding', 'It sets the minutes at each level of effort: tempo, sweet spot (just below FTP), threshold (at about FTP), VO2max and sprints.'],
-          ['The long ride', 'It sets the length.'],
-          ['Strength', 'It sets the kind and the level.'],
-          ['Everything else', 'It sets the mobility, the rest days, and walks or runs where you cannot ride.'],
+          ['Easy riding', 'The planner sets the number of hours.'],
+          ['Harder riding', 'The planner sets the minutes at each level of effort: tempo, sweet spot (just below FTP), threshold (at about FTP), VO2max and sprints.'],
+          ['The long ride', 'The planner sets how long the ride is.'],
+          ['Strength', 'The planner chooses the kind of session and its level.'],
+          ['Everything else', 'The planner adds mobility, rest days, and walks or runs where you cannot ride.'],
         ]} />
       </>
     ),
@@ -314,7 +333,7 @@ export const TRAINING_PAGES: Article[] = [
         ]} />
         <p>Whatever holds you back most, according to your data, gets a quarter more of its own kind of work.</p>
         <Sec>Recovery weeks and the taper</Sec>
-        <p>Every third or fourth week is a recovery week, at about 60% of the usual total, so that your body can adapt to the training. Before an event the plan ends with a taper: one or two easier weeks that let you arrive fresh.</p>
+        <p>Every third or fourth week is a recovery week, at about 60% of the usual total, so that your body can adapt to the training. Before an event the plan ends with a taper: one or two easier weeks that let you arrive fresh. In the week of the event itself, the days before it have only short, easy rides and rest.</p>
         <Sec>The names of the weeks</Sec>
         <p>Weeks are labeled base, build, peak and taper. The labels describe how far along the plan is, from general riding to the most demanding work to the final easier days. They are not rules. An easy ride or a short run is right on any day that calls for it.</p>
       </>
@@ -326,12 +345,12 @@ export const TRAINING_PAGES: Article[] = [
       <>
         <p class="h-lead">Once a week’s list is ready, the planner chooses sessions from the Library and gives each one a day.</p>
         <Table head={['Session', 'Where it goes']} rows={[
-          ['The long ride', 'It goes on the day when you have the most time.'],
-          ['Hard rides', 'They go on the days that suit you best. There are never two in a row, and none on the day before the long ride when another day is possible.'],
-          ['Strength', 'It goes on days where it does not interfere with the rides. Legs and upper body are trained on different days.'],
-          ['Easy rides', 'They fill the remaining riding days.'],
-          ['Walks and runs', 'They go on the days without a bike.'],
-          ['Mobility', 'It follows the long ride and strength sessions.'],
+          ['The long ride', 'The day with the most time gets the long ride.'],
+          ['Hard rides', 'Hard rides go on the days that suit you best. There are never two in a row, and none on the day before the long ride when another day is possible.'],
+          ['Strength', 'Strength goes where it does not interfere with the rides. Legs and upper body are trained on different days.'],
+          ['Easy rides', 'Easy riding fills the remaining riding days.'],
+          ['Walks and runs', 'Days without a bike get a walk or a run.'],
+          ['Mobility', 'A mobility routine follows the long ride and strength sessions.'],
           ['Rest', 'You get a rest day or two when the week can hold its training without them.'],
         ]} />
         <Sec>Where the sessions come from</Sec>
@@ -344,16 +363,16 @@ export const TRAINING_PAGES: Article[] = [
     id: 'plan-data', title: 'Read “What your data say”', summary: 'This list shows what your rides and recovery say about you, and how certain each finding is.', related: ['plan-how', 'changing-check'],
     body: () => (
       <>
-        <p class="h-lead">The Plan page lists what your rides and recovery show <b>as of today</b>. It is worked out again each time you open the page, and the daily check of your plan uses the same findings.</p>
+        <p class="h-lead">The Plan page lists what your rides and recovery show <b>As of today</b>. It is worked out again each time you open the page, and the daily check of your plan uses the same findings.</p>
         <Table head={['Dot', 'How certain the finding is']} rows={[
-          ['Green', 'Your data supports it well.'],
-          ['Amber', 'There is only a little evidence for it.'],
-          ['Gray', 'It is an assumption, because there is no data for it yet.'],
+          ['Green', 'Your data supports the finding well.'],
+          ['Amber', 'There is only a little evidence for the finding.'],
+          ['Gray', 'Antogo is assuming this, because you have no data for it yet.'],
         ]} />
-        <p>The line about hours gives your riding hours, which are what the plan works from. When you do other training as well, the total for every recorded activity is in brackets beside it. Below the list is the limiter to work on first, which is the ability holding you back most.</p>
+        <p>The line about hours gives your riding hours, which are what the plan works from. When you do other training as well, the total for every recorded activity is in brackets beside it. Below the list, <b>What to work on first</b> names the ability that is holding you back most.</p>
         <Sec>What the plan was built on</Sec>
-        <p>A plan keeps the findings it was built from, and its two main limiters. It keeps a new set whenever you edit the plan and rebuild it. The daily check leaves them alone. They travel with the plan to your other devices and into your backups. The full list is folded away under today’s findings.</p>
-        <p>When a finding has clearly moved since then, by a tenth or more or to a different dot, the earlier figure is shown in fainter text beneath it. If your first limiter is different now, the page says so and suggests that you select <b>Check the plan</b>. Nothing in the plan changes by itself.</p>
+        <p>A plan keeps the findings it was built from, and the two things it set out to work on. It keeps a new set whenever you edit the plan and rebuild it. The daily check leaves them alone. They travel with the plan to your other devices and into your backups. The full list is folded away under today’s findings.</p>
+        <p>When a finding has clearly moved since then, by a tenth or more or to a different dot, the earlier figure is shown in fainter text beneath it. If something else is holding you back most now, the page says so and suggests that you select <b>Check the plan</b>. Nothing in the plan changes by itself.</p>
         <Note>Older plans did not keep their findings. {APP_SHORT_NAME} works them out once from your history at the time, marks them as worked out afterward, and leaves out what cannot be known.</Note>
       </>
     ),
@@ -365,11 +384,11 @@ export const TRAINING_PAGES: Article[] = [
         <p class="h-lead">Select <b>Build the plan</b> to see the result. Nothing is on your calendar yet, so you can change your answers and build it again.</p>
         <Shot name="plan" alt="The finished plan" />
         <Table head={['Part of the result', 'What it tells you']} rows={[
-          ['The verdict', 'It says whether the plan is on track, close to the goal or short of it, with advice. A goal with no fitness figure to reach says that instead.'],
-          ['Fitness projection', 'It shows how your fitness should rise if you do every session. A dashed line marks the fitness your goal needs.'],
-          [`Weekly ${load()}`, `It shows each week’s planned ${load()} as a bar, colored by its stage: base, build, peak or taper. The lower bars are recovery weeks. Today and your event are marked. Hold the pointer over a week, or tap it, to see its name and figure.`],
-          ['Why it looks like this', 'It gives the planner’s decisions in plain sentences.'],
-          ['Weeks', 'It sums up every week in a sentence, such as “3½ hours easy, a 3-hour long ride with tempo late, two hard days, one strength session, mobility, one rest day”. Open a week to see its sessions and the reason for each one.'],
+          ['The verdict', 'The first line says whether the plan is on track, close to the goal or short of it, with advice. If your goal has no fitness figure to reach, the line says that instead.'],
+          ['Fitness projection', 'A chart shows how your fitness should rise if you do every session. A dashed line marks the fitness your goal needs.'],
+          [`Weekly ${load()}`, `Each week’s planned ${load()} is a bar, colored by its stage: base, build, peak or taper. The lower bars are recovery weeks. Today and your event are marked. Hold the pointer over a week, or tap it, to see its name and figure.`],
+          ['Why it looks like this', 'The planner’s decisions are given in plain sentences.'],
+          ['Weeks', 'Every week is summed up in a sentence, such as “3½ hours easy, a 3-hour long ride with tempo late, two hard days, one strength session, mobility, one rest day”. Open a week to see its sessions and the reason for each one.'],
         ]} />
         <p>When you are satisfied, select <b>Put it on the calendar</b>. Sessions you added yourself stay where they are.</p>
       </>
@@ -383,9 +402,9 @@ export const TRAINING_PAGES: Article[] = [
         <Sec>A plan’s own page</Sec>
         <p>Select a plan’s name here, or on Today, to open its page.</p>
         <Table head={['Part of the page', 'What it shows']} rows={[
-          [`Weekly ${load()}`, 'It shows each week as it now stands on your calendar, including any sessions you have moved or replaced.'],
-          ['Fitness', 'It compares your fitness today with what the plan expected by now, and shows where the plan leads.'],
-          ['Week by week', 'It lists every week’s sessions with the reason for each one.'],
+          [`Weekly ${load()}`, 'The bars show each week as it now stands on your calendar, including any sessions you have moved or replaced.'],
+          ['Fitness', 'Your fitness today is compared with what the plan expected by now, and the chart shows where the plan leads.'],
+          ['Week by week', 'Every week’s sessions are listed, with the reason for each one.'],
         ]} />
         <Sec>Printing a plan</Sec>
         <Steps>
@@ -405,10 +424,10 @@ export const TRAINING_PAGES: Article[] = [
       <>
         <p class="h-lead">When your recovery or your recent training calls for something different, Today and the plan’s page show how many changes are recommended. Select <b>Review</b> to read them. Nothing on your calendar changes until you accept it.</p>
         <Table head={['Button', 'What it does']} rows={[
-          ['Accept', 'It makes that one change on your calendar.'],
-          ['Reject', 'It dismisses that change, and the same change is not offered again.'],
-          ['See the ride', 'It shows a recommended ride’s shape, length and purpose before you decide.'],
-          ['Accept all, Reject all', 'They answer the whole list at once.'],
+          ['Accept', 'That one change is made on your calendar.'],
+          ['Reject', 'The change is dismissed, and the same one is not offered again.'],
+          ['See the ride', 'You can look at a recommended ride’s shape, length and purpose before you decide.'],
+          ['Accept all, Reject all', 'Either button answers the whole list at once.'],
         ]} />
         <Sec>Who recommends them</Sec>
         <p>If you have a coach and it judges your plan, these are the coach’s recommendations, each with its reason. Without the coach, they come from {APP_SHORT_NAME}’s own daily check, which also gives its reasons.</p>
@@ -430,7 +449,7 @@ export const TRAINING_PAGES: Article[] = [
         <Sec>When it is worth running</Sec>
         <Table head={['Situation', 'Why the check helps']} rows={[
           ['You have missed several sessions', 'The weeks ahead can start again from your present fitness.'],
-          ['The Plan page says that your first limiter has changed', 'The work ahead may need a different emphasis.'],
+          ['The Plan page says that something else now holds you back most', 'The work ahead may need a different emphasis.'],
           ['You have done much more or much less than planned', 'The next weeks can take that into account.'],
         ]} />
         <p>The daily check works on the plan that covers today. A plan that starts later is checked once it begins.</p>
@@ -445,7 +464,7 @@ export const TRAINING_PAGES: Article[] = [
         <Table head={['What you can change', 'What to know']} rows={[
           ['Your week', 'You can change your hours, where you ride, fixed days, equipment and how much recovery you want.'],
           ['Goal and dates', 'You can change the end date or event date and the goal’s own details, such as the target power, the target weight, or the distance of the event. If the plan has not begun, you can also change its start date.'],
-          ['Change goal', 'This opens the six kinds of goal. The sessions still to come are then rebuilt toward the one you choose.'],
+          ['Change goal', 'You can choose again among the six kinds of goal. The sessions still to come are then rebuilt toward the one you choose.'],
           ['Time away', 'You can add or remove dates when you cannot train.'],
         ]} />
         <Sec>See the changes before you save</Sec>
@@ -465,7 +484,7 @@ export const TRAINING_PAGES: Article[] = [
         <p class="h-lead">You can move, replace or add a session on any day without editing the plan. {APP_SHORT_NAME} keeps your version, and never recommends going back to the old one.</p>
         <Table head={['What you did', 'What happens next']} rows={[
           ['You moved or replaced a session that had been sent', 'The old one comes off Intervals.icu and your devices. Send the new one when you are ready.'],
-          ['You moved a missed session to today or later', 'It is to do again.'],
+          ['You moved a missed session to today or later', 'The session goes back to the sessions still to do.'],
           ['You moved, replaced or added a session within a plan', 'The plan keeps your change and plans around it.'],
         ]} />
         <Sec>If you want the plan to decide again</Sec>
@@ -505,9 +524,9 @@ export const TRAINING_PAGES: Article[] = [
         <Sec>Cancel a plan</Sec>
         <p>Select <b>Cancel plan</b>. {APP_SHORT_NAME} first tells you how many sessions will be removed, and asks you to confirm.</p>
         <Table head={['Session', 'What happens to it']} rows={[
-          ['Planned by the plan, and not yet done', 'It is removed from the calendar, and from Intervals.icu and your devices if it was sent.'],
-          ['Already done', 'It stays on the calendar and in your history.'],
-          ['Added by you', 'It stays where it is.'],
+          ['Planned by the plan, and not yet done', 'The session is removed from the calendar, and from Intervals.icu and your devices if it was sent.'],
+          ['Already done', 'The session stays on the calendar and in your history.'],
+          ['Added by you', 'The session stays where it is.'],
         ]} />
         <p>You do not have to cancel a plan when your circumstances change. If the goal, the dates or your hours are different, edit the plan. That keeps your history with it and rebuilds only the sessions still to come. Cancel a plan when you no longer want to follow it at all, or when you want to put a different plan on the same dates.</p>
       </>
@@ -526,7 +545,7 @@ export const TRAINING_PAGES: Article[] = [
           ['List', 'Two weeks are shown, with a row for every session. The arrows move one week at a time, and This week brings you back.'],
         ]} />
         <Sec>The total for each week</Sec>
-        <p>In the month on a computer, each row ends with the week’s load. It shows how much is done against how much was planned, with a bar.</p>
+        <p>In the month on a computer, each row ends with the week’s {load()}: how much is done, how much was planned, and a bar that fills as the week goes on.</p>
         <Sec>Opening the Calendar at one day</Sec>
         <p>When you select a day in the week strip on Today, or <b>Open the calendar</b> after you add a session, the Calendar opens as the list. It scrolls to that day and outlines it for a moment.</p>
       </>
@@ -538,14 +557,14 @@ export const TRAINING_PAGES: Article[] = [
       <>
         <p class="h-lead">Every row in the list has a mark at its left and a word at its right that say where the session stands.</p>
         <Table head={['Word', 'Mark', 'What it means']} rows={[
-          ['Done', 'It has a green tick.', 'You have done the session. The line under its name now shows what was recorded, instead of what was planned.'],
-          ['To do', 'It has an empty ring.', 'The session is planned and has not been sent to a device.'],
-          ['Sent', 'It has a ring with an arrow.', 'The session has been sent. A ride also says how, for example “Sent, by power”.'],
-          ['Missed', 'It has a gray ring with a dash.', 'The day has passed without the session. Move it to today or later if you still want to do it.'],
+          ['Done', 'A green tick', 'You have done the session. The line under its name now shows what was recorded, instead of what was planned.'],
+          ['To do', 'An empty ring', 'The session is planned and has not been sent to a device.'],
+          ['Sent', 'A ring with an arrow', 'The session has been sent. A ride also says how, for example “Sent, by power”.'],
+          ['Missed', 'A gray ring with a dash', 'The day has passed without the session. Move it to today or later if you still want to do it.'],
         ]} />
         <Sec>Notes under a session’s name</Sec>
         <Table head={['Note', 'What it means']} rows={[
-          ['Unscheduled', 'You recorded this activity without a session planned for it. It has a green tick, because it is done.'],
+          ['Unscheduled', 'You recorded this activity without a session planned for it. The green tick means that it is done.'],
           ['Moved by you from a date', 'You moved the session here from that date.'],
         ]} />
       </>
@@ -557,10 +576,10 @@ export const TRAINING_PAGES: Article[] = [
       <>
         <p class="h-lead">Each session has a small picture, which changes once the session is done.</p>
         <Table head={['Session', 'Its picture']} rows={[
-          ['A planned ride', 'It shows the shape of the workout, step by step.'],
-          ['A finished ride, walk or run recorded with GPS', 'It shows the route on a small map.'],
-          ['A finished ride without GPS, such as one on the trainer', 'It shows the shape of what you rode, colored by zone.'],
-          ['Strength, mobility, and walks or runs without GPS', 'They show the icon of their kind. The pictures of the exercises are on the session’s own page and on Today.'],
+          ['A planned ride', 'The picture is the shape of the workout, step by step.'],
+          ['A finished ride, walk or run recorded with GPS', 'The picture is the route on a small map.'],
+          ['A finished ride without GPS, such as one on the trainer', 'The picture is the shape of what you rode, colored by zone.'],
+          ['Strength, mobility, and walks or runs without GPS', 'The picture is the icon for the kind of session. The pictures of the exercises are on the session’s own page and on Today.'],
         ]} />
         <Sec>If a picture is not there yet</Sec>
         <p>Pictures are collected once and then kept on your device, so older months fill in the first time you open them. The small maps are drawn a few at a time, starting with those on your screen. Until a map is ready, you see the line of the route without the map behind it.</p>
@@ -596,8 +615,8 @@ export const TRAINING_PAGES: Article[] = [
         <Sec>Choosing how rides are sent</Sec>
         <p>The arrow beside the button appears when a ride in the week can be sent in more than one way.</p>
         <Table head={['The week has', 'What the arrow offers']} rows={[
-          ['One ride with a choice', 'It offers that ride’s own choices.'],
-          ['Several rides with a choice', 'It offers All by heart rate, All by power, and Choose for each ride.'],
+          ['One ride with a choice', 'You see that ride’s own choices.'],
+          ['Several rides with a choice', 'You can choose All by heart rate, All by power, or Choose for each ride.'],
           ['No ride with a choice', 'There is no arrow, and everything goes in the one way it can.'],
         ]} />
         <p><b>Choose for each ride</b> lists the rides. For each one you can choose its targets, and <b>Road</b> or <b>Trainer</b>. Every other session goes as it is.</p>
@@ -612,9 +631,9 @@ export const TRAINING_PAGES: Article[] = [
       <>
         <p class="h-lead">Every kind of session can be sent. What you see on the bike computer or watch depends on the kind.</p>
         <Table head={['Session', 'What arrives']} rows={[
-          ['Ride', 'It arrives as a cycling workout, with a power or heart-rate target for each step.'],
-          ['Run', 'It arrives as a running workout, with a heart-rate range for each step.'],
-          ['Walk', 'It arrives with a heart-rate target.'],
+          ['Ride', 'A cycling workout arrives, with a power or heart-rate target for each step.'],
+          ['Run', 'A running workout arrives, with a heart-rate range for each step.'],
+          ['Walk', 'A walking workout arrives, with a heart-rate target.'],
           ['Strength', 'Each step names the exercise, its repetitions and its weight. Press the lap button at the end of each set. Rests count down by themselves.'],
           ['Mobility', 'Each stretch is a timed step, with one step for each side. Between stretches, the device waits until you are in position and press lap, so every stretch gets its full time.'],
         ]} />
@@ -672,7 +691,7 @@ export const TRAINING_PAGES: Article[] = [
         <p class="h-lead">The Library holds rides of every kind, from easy recovery rides to sprints and race-style rides, and from thirty minutes to six hours. Each card tells you what you need to choose one.</p>
         <Shot name="library" alt="The Library" />
         <Table head={['On the card', 'What it tells you']} rows={[
-          ['Purpose', 'It names the ability the ride trains, such as endurance or threshold.'],
+          ['Purpose', 'The label names the ability the ride trains, such as endurance or threshold. Each purpose has a color of its own.'],
           ['Shape', 'Each block is one step. A taller block is harder, and its color is its zone.'],
           ['Name and description', 'The description says what the ride contains, such as “Sweet Spot 3 × 12”, which is three efforts of twelve minutes.'],
           ['Time, load and intensity', `The load is the ride’s ${load()}, and the intensity is its ${midSentence(metricNames().intensity)}.`],
@@ -689,12 +708,12 @@ export const TRAINING_PAGES: Article[] = [
     body: () => (
       <>
         <p class="h-lead">Start with <b>What do you want to work on?</b> at the top of the rides. Select a purpose to see only those rides, and select it again to see them all. The other filters can be combined with it.</p>
-        <Table head={['Filter', 'What it keeps']} rows={[
-          ['Search by name', 'It keeps the workouts whose name contains what you type.'],
-          ['Length', 'It keeps the workouts within a range of time.'],
-          ['Trains', 'It keeps rides that do enough work of a certain kind to count toward it. Choose two to see rides that train both.'],
-          ['Rides well outdoors', 'It leaves out drills and rides whose efforts change too quickly to follow on an open road.'],
-          ['Works by heart rate', 'It keeps rides that have a heart-rate version. Short, hard efforts are by power only, because heart rate takes too long to respond.'],
+        <Table head={['Filter', 'What you see']} rows={[
+          ['Search by name', 'You see the workouts whose name contains what you type.'],
+          ['Length', 'You see the workouts within a range of time.'],
+          ['Trains', 'You see rides that do enough work of a certain kind to count toward it. Choose two kinds to see rides that train both.'],
+          ['Rides well outdoors', 'You see rides you can follow on an open road. Drills, and rides whose efforts change too quickly, are left out.'],
+          ['Works by heart rate', 'You see rides that have a heart-rate version. Short, hard efforts are by power only, because heart rate takes too long to respond.'],
         ]} />
         <Sec>Sorting</Sec>
         <p>The line above the list says how many workouts match. Select the words after <b>Sort</b> to order them by name, length, {load()}, {midSentence(metricNames().intensity)} or when you last did them. Strength can also be sorted by the number of exercises. <b>Suggested</b> groups them by purpose. The arrow reverses the order. Each row or card highlights the figure it is sorted by. Rides open sorted by name, and the other tabs open on <b>Suggested</b>.</p>
@@ -708,10 +727,10 @@ export const TRAINING_PAGES: Article[] = [
       <>
         <p class="h-lead">Select the star on a workout to keep it in your favorites, and select it again to remove it. The <b>Show</b> menu, which says <b>All workouts</b> until you change it, then lets you see only the workouts you want.</p>
         <Table head={['Choice', 'What it lists']} rows={[
-          ['All workouts', 'It lists the whole Library, with your own workouts among the rest.'],
-          ['Favorites', 'It lists every workout you gave a star. A star on a session in your calendar counts for the Library workout it came from.'],
-          ['Recently done', 'It lists what you completed in the last 90 days, with the most recent first.'],
-          ['My workouts', 'It lists only the workouts you made. It appears once you have made one.'],
+          ['All workouts', 'The whole Library is listed, with your own workouts among the rest.'],
+          ['Favorites', 'Every workout you gave a star is listed. A star on a session in your calendar counts for the Library workout it came from.'],
+          ['Recently done', 'What you completed in the last 90 days is listed, with the most recent first.'],
+          ['My workouts', 'Only the workouts you made are listed. This choice appears once you have made one.'],
         ]} />
         <p>Each workout you made is marked <b>Yours</b>. On a computer there is also a <b>My workouts</b> button beside the menu, which shows how many you have. On a phone, it is behind <b>Filters</b>.</p>
         <Sec>The same list when you replace a session</Sec>
@@ -726,9 +745,9 @@ export const TRAINING_PAGES: Article[] = [
         <p class="h-lead">Open any ride to see what each step asks of you. The targets come from your own FTP, threshold heart rate and zones, so they follow you when those change.</p>
         <Shot name="workout" alt="A ride’s page" />
         <Table head={['Target', 'When you see it']} rows={[
-          ['Power, in watts and as a share of your FTP', 'It is shown once Antogo knows your FTP.'],
-          ['Heart rate, in beats per minute', 'It is shown when the ride has steps that heart rate can follow.'],
-          ['Breathing, in liters a minute and as a share of your second breathing threshold', 'It is shown when you have breathing zones and the ride works by heart rate.'],
+          ['Power, in watts and as a percentage of your FTP', 'Watts appear once Antogo knows your FTP. Until then you see the percentages alone.'],
+          ['Heart rate, in beats per minute', 'Beats per minute appear when the ride has steps that heart rate can follow, once Antogo knows your threshold heart rate.'],
+          ['Breathing, in liters a minute and as a percentage of your second breathing threshold', 'Breathing targets appear when you have breathing zones and the ride works by heart rate.'],
         ]} />
         <p>Move the pointer across the ride’s diagram to read each step’s time and targets. On a phone or iPad, press the diagram and slide your finger.</p>
         <Sec>Choosing which target to follow</Sec>
@@ -767,10 +786,10 @@ export const TRAINING_PAGES: Article[] = [
       <>
         <p class="h-lead">The result shows your best minute and the FTP it suggests. Your settings stay as they are until you choose.</p>
         <Table head={['Button', 'What it does']} rows={[
-          ['Update my FTP', 'It saves the new FTP, and sends it to Intervals.icu if you have connected it.'],
-          ['Keep', 'It leaves your FTP as it was.'],
-          ['Re-send', 'It appears after an update. Rides you already sent keep the old watts on your devices until you select it.'],
-          ['?', 'It explains how Antogo works out the figure from your test and your other data.'],
+          ['Update my FTP', 'The new FTP is saved, and sent to Intervals.icu if you have connected it.'],
+          ['Keep', 'Your FTP stays as it was.'],
+          ['Re-send', 'This button appears after an update. Rides you already sent keep the old watts on your devices until you select it.'],
+          ['?', 'Help opens, and explains how Antogo works out the figure from your test and your other data.'],
         ]} />
         <p>Power zones set as percentages of FTP follow the new figure, so every ride’s targets change with it. Zones set in watts stay as they are.</p>
         <Sec>Your VO2max estimate</Sec>
@@ -787,8 +806,8 @@ export const TRAINING_PAGES: Article[] = [
       <>
         <p class="h-lead">The 20-Minute FTP Test measures the average power you can hold for twenty minutes. Unlike the ramp test, it can be sent to your devices, so you can ride it outdoors as well as on the trainer.</p>
         <Table head={['What it suggests', 'How it is worked out']} rows={[
-          ['Your FTP', 'It is 95% of your average power over the twenty minutes, because a rider can hold a little more than their FTP for that long.'],
-          ['Your threshold heart rate', 'It is your average heart rate over the last fifteen minutes, once your heart rate has settled.'],
+          ['Your FTP', 'The figure is 95% of your average power over the twenty minutes, because a rider can hold a little more than their FTP for that long.'],
+          ['Your threshold heart rate', 'The figure is your average heart rate over the last fifteen minutes, once your heart rate has settled.'],
         ]} />
         <p>Each figure has its own <b>Update</b> and <b>Keep</b>, so you can take one and leave the other. The twenty minutes must be ridden in full and recorded with power. If they were not, the result says that there is no FTP to take from the test.</p>
         <Sec>Which test to choose</Sec>
@@ -806,9 +825,9 @@ export const TRAINING_PAGES: Article[] = [
       <>
         <p class="h-lead">The STC test measures how long you can hold a hard effort and how quickly you recover from one. It describes you far more exactly than one test and a fixed percentage can.</p>
         <Table head={['What it gives you', 'What that is']} rows={[
-          ['Verified FTP', 'This is your FTP measured from your own efforts, instead of estimated from an average rider’s.'],
+          ['Verified FTP', 'Your FTP is measured from your own efforts, instead of estimated from an average rider’s.'],
           ['STC', 'Supra-Threshold Capacity is the amount of work you can do above your FTP before you have to ease off.'],
-          ['Recovery', 'This is how much of that capacity comes back in 3 minutes of easy riding.'],
+          ['Recovery', 'Your recovery is how much of that capacity comes back in 3 minutes of easy riding.'],
         ]} />
         <Sec>What you need</Sec>
         <p>You need a trainer {APP_SHORT_NAME} can control, and a ramp test that you rode in {APP_SHORT_NAME} on an earlier day in the last 21 days. Use the same trainer and power meter for both, and calibrate before you start.</p>
@@ -828,16 +847,16 @@ export const TRAINING_PAGES: Article[] = [
       <>
         <p class="h-lead">The result shows your Verified FTP, your STC and your recovery. FTP and STC each come with a range, and the STC comes with an example, such as how long you could hold a certain power starting fresh.</p>
         <Table head={['Button', 'What it does']} rows={[
-          ['Use these', 'It puts all three figures to use. A table shows what will change first, including your main power zones if they follow your FTP.'],
-          ['Keep my settings', 'It leaves everything as it was.'],
+          ['Use these', 'All three figures are put to use. A table first shows what will change, including your main power zones if they follow your FTP.'],
+          ['Keep my settings', 'Everything stays as it was.'],
         ]} />
         <p>Nothing changes until you choose <b>Use these</b>. Hard rides in the Library then show their STC demand, which is how much of your capacity the ride would use at its hardest moment. Your STC and recovery are kept on your own devices.</p>
         <Sec>When the test cannot give a result</Sec>
         <Table head={['What happened', 'What Antogo does']} rows={[
-          ['The first effort ended before 4 minutes', 'The power was too high, so it sets a lower one for another day.'],
-          ['You were still riding after 20 minutes', 'The power was too low, so it sets a higher one for another day.'],
-          ['Too many power readings were missing', 'It asks you to check your trainer’s connection and ride the test another day.'],
-          ['The second effort could not be used', 'You still get your FTP and STC, and it says why recovery was not measured.'],
+          ['The first effort ended before 4 minutes', 'The power was too high, so Antogo sets a lower one for another day.'],
+          ['You were still riding after 20 minutes', 'The power was too low, so Antogo sets a higher one for another day.'],
+          ['Too many power readings were missing', 'You are asked to check your trainer’s connection and ride the test another day.'],
+          ['The second effort could not be used', 'You still get your FTP and STC, and the result says why recovery was not measured.'],
         ]} />
         <p>Your numbers stay as they are in the first three cases. Ride the STC test no more than once a day.</p>
       </>
@@ -849,8 +868,8 @@ export const TRAINING_PAGES: Article[] = [
       <>
         <p class="h-lead">As the ramp becomes harder, you breathe steadily more. At two points your breathing starts to rise more steeply. These are your breathing thresholds, and the result gives the power, heart rate and breathing at each.</p>
         <Table head={['Threshold', 'What it marks']} rows={[
-          ['First threshold (VT1)', 'It is the top of endurance riding that you can continue all day.'],
-          ['Second threshold (VT2)', 'It is the hardest effort you can sustain for long.'],
+          ['First threshold (VT1)', 'The first marks the top of endurance riding, which you can continue all day.'],
+          ['Second threshold (VT2)', 'The second marks the hardest effort you can sustain for long.'],
         ]} />
         <p>Laboratories find two similar points, called LT1 and LT2, by measuring lactate in blood samples. The breathing thresholds stand in for them without a blood test.</p>
         <Sec>What to do</Sec>
@@ -894,7 +913,7 @@ export const TRAINING_PAGES: Article[] = [
           ['Your breathing barely rose', 'This usually means that the sensor was too loose to follow your breathing, so tighten it.'],
           ['The test ended too early', 'Continue next time until you truly cannot turn the pedals.'],
         ]} />
-        <p>The result also says when heart rate or power was missing for part of the ramp. A heart rate that stays at exactly the same number for a full minute counts as missing, because a sensor that has lost contact often repeats its last reading.</p>
+        <p>The result also says when heart rate or power was missing for part of the ramp. Missing means that no reading arrived. A heart rate that holds one number is still a reading, and it counts in full.</p>
         <Sec>Estimate anyway</Sec>
         <p>When the sensor stopped early or had gaps, <b>Estimate anyway</b> asks {APP_SHORT_NAME} to use the breathing it has. Anything it finds is marked <b>from imperfect data</b>, and is kept only if you act on it. A sensor that stopped before the end still cannot show the second threshold.</p>
         <Sec>During the ride</Sec>
@@ -934,9 +953,9 @@ export const TRAINING_PAGES: Article[] = [
         <p>In the power and heart-rate tables, the zones above zone 4 keep the percentages you have now.</p>
         <Sec>Your choices</Sec>
         <Table head={['Button', 'What it does']} rows={[
-          ['Use these zones', 'It saves all three tables. Power and heart rate also go to Intervals.icu if you have connected it.'],
-          ['Keep my zones', 'It leaves your tables as they are.'],
-          ['Check them against my riding', 'It asks the coach to compare the test with your recent rides before you decide. You see it if you have set up a coach.'],
+          ['Use these zones', 'All three tables are saved. Power and heart rate also go to Intervals.icu if you have connected it.'],
+          ['Keep my zones', 'Your tables stay as they are.'],
+          ['Check them against my riding', 'The coach compares the test with your recent rides before you decide. You see this button if you have set up a coach.'],
         ]} />
         <p>If a threshold was marked less certain, treat the new zones as a first version until a later test confirms them.</p>
       </>
@@ -948,8 +967,8 @@ export const TRAINING_PAGES: Article[] = [
       <>
         <p class="h-lead">The Strength tab groups its sessions by what they do for you as a rider. Each group has sessions for the legs and trunk and for the upper body, in full versions and in short ones of four exercises and half an hour.</p>
         <Table head={['Group', 'What it trains']} rows={[
-          ['Heavy strength', 'You lift heavy weights a few times. It builds strength that riding alone never does, and that fades fastest with age.'],
-          ['Power', 'You move a weight fast, as in swings and quick step-ups. It turns strength into sprints and climbing out of the saddle.'],
+          ['Heavy strength', 'You lift heavy weights a few times. This builds strength that riding alone never does, and that fades fastest with age.'],
+          ['Power', 'You move a weight fast, as in swings and quick step-ups. This turns strength into sprints and climbing out of the saddle.'],
           ['Strength endurance', 'You do more repetitions, carries and long holds, so that your legs and trunk last through a long day.'],
           ['One leg at a time', 'You work each leg and hip alone, to find and correct a weaker side.'],
           ['For a purpose', 'Each session has one job, such as a hotel room, the upper back or the aero position. Plans do not schedule these.'],
@@ -966,10 +985,10 @@ export const TRAINING_PAGES: Article[] = [
       <>
         <p class="h-lead">The <b>Level</b> switch at the top of the Strength tab changes every session on the page. A repetition is one complete movement, and a set is a group of repetitions done without a rest.</p>
         <Table head={['Level', 'Sets and repetitions', 'When it suits']} rows={[
-          ['Foundation', 'You do 3 sets of 10 to 12 at a moderate weight.', 'It is for learning the movements.'],
-          ['Build', 'You do 4 sets of 6 to 8 at a heavier weight.', 'It is the level that builds strength.'],
-          ['Maintain', 'You do 2 sets of 8 at the weights you reached in Build.', 'It keeps your strength while the riding is hard.'],
-          ['Light', 'You do 2 sets of 10, light and quick.', 'It is for recovery weeks and the easier weeks before an event.'],
+          ['Foundation', 'You do 3 sets of 10 to 12 at a moderate weight.', 'Choose Foundation while you learn the movements.'],
+          ['Build', 'You do 4 sets of 6 to 8 at a heavier weight.', 'Choose Build when you want to become stronger.'],
+          ['Maintain', 'You do 2 sets of 8 at the weights you reached in Build.', 'Choose Maintain to keep your strength while the riding is hard.'],
+          ['Light', 'You do 2 sets of 10, light and quick.', 'Choose Light in recovery weeks and in the easier weeks before an event.'],
         ]} />
         <p>Sessions for power, endurance and one leg at a time keep the same number of sets. Their repetitions suit the work: fewer and faster for power, more for endurance, and slower for one leg at a time. The sessions under <b>For a purpose</b> have their own sets and repetitions.</p>
         <Sec>Adding a session</Sec>
@@ -1086,15 +1105,15 @@ export const TRAINING_PAGES: Article[] = [
       <>
         <p class="h-lead">The coach is an artificial intelligence (AI) service that reads your training and advises you. You choose the service: Claude, ChatGPT or Gemini. It is optional, and without it every other part of {APP_SHORT_NAME} works in full.</p>
         <Table head={['The coach', 'What to know']} rows={[
-          ['Recommends', 'It suggests changes and explains them. It never changes your plan or your calendar.'],
+          ['Recommends', 'The coach suggests changes and explains them. It never changes your plan or your calendar.'],
           ['Works on all your devices', 'Its view of the day travels with your plan, so every device kept in step shows the latest one. To ask it something, or to ask it to look again, that device needs a key of its own.'],
-          ['Is not a doctor', 'If your note or question mentions illness, chest pain, dizziness, fainting, an irregular heartbeat or an injury, it recommends rest and seeing a doctor. It gives no other advice that day.'],
+          ['Is not a doctor', 'If your note or question mentions illness, chest pain, dizziness, fainting, an irregular heartbeat or an injury, the coach recommends rest and seeing a doctor. It gives no other advice that day.'],
         ]} />
         <Sec>What it knows about you</Sec>
         <Facts items={[
-          { title: 'You', text: 'It knows your name, your age from your birth year, your units, and whether you chose more recovery.' },
-          { title: 'Your numbers', text: 'It knows your weekly hours, your FTP and your threshold heart rate.' },
-          { title: 'Your plan', text: 'It knows the goal, the stage this week is at, the days left and what is on tomorrow.' },
+          { title: 'You', text: 'The coach knows your name, your age from your birth year, your units, and whether you chose more recovery.' },
+          { title: 'Your numbers', text: 'The coach knows your weekly hours, and your FTP and threshold heart rate once they are known.' },
+          { title: 'Your plan', text: 'The coach knows the goal, the stage this week is at, the days left and what is on tomorrow.' },
         ]} />
         <p>If you change any of these in Settings, the day’s note is written again. If you save with nothing changed, the note stays.</p>
       </>
@@ -1106,16 +1125,16 @@ export const TRAINING_PAGES: Article[] = [
       <>
         <p class="h-lead">Set <b>The coach judges your plan</b> to <b>On</b> in Settings. Each morning the coach then decides what you need today and over the next two weeks.</p>
         <Table head={['What it reads', 'What it looks for']} rows={[
-          ['Your notes', 'It reads them first, because they explain the rest.'],
-          ['Your recent activities, planned or not', 'It looks at time in each zone, whether you held your power and your targets, your heart rate and breathing for the power you rode, and whether your heart rate rose during the ride.'],
-          ['Your overnight readings and recent training', 'It compares each with your own normal.'],
-          ['Your plan', 'It considers your goal, and the hours and kinds of session you allow on each day.'],
+          ['Your notes', 'The coach reads your notes first, because they explain the rest.'],
+          ['Your recent activities, planned or not', 'The coach looks at your time in each zone, whether you held your power and your targets, your heart rate and breathing for the power you rode, and whether your heart rate rose during the ride.'],
+          ['Your overnight readings and recent training', 'The coach compares each with your own normal.'],
+          ['Your plan', 'The coach considers your goal, and the hours and kinds of session you allow on each day.'],
         ]} />
         <Sec>What appears on Today</Sec>
         <Table head={['Part', 'What it tells you']} rows={[
-          ['A short note', 'It sums up the day.'],
-          ['Where you are', 'It is the coach’s view of your recovery and form.'],
-          ['A line under readiness', 'It says whether to train as planned, train lighter, keep it easy or rest.'],
+          ['A short note', 'The note sums up the day.'],
+          ['Where you are', 'Here you read the coach’s view of your recovery and form.'],
+          ['A line under readiness', 'The coach says whether to train as planned, train lighter, keep it easy or rest.'],
           ['Recommended changes', 'Each one names a Library workout and the evidence behind it.'],
         ]} />
         <p>Most days the coach keeps the plan as it is. When something should change, it prefers to move a session within the week instead of dropping it. It never goes outside what you set for each day. You accept or reject each change.</p>
@@ -1123,15 +1142,15 @@ export const TRAINING_PAGES: Article[] = [
     ),
   }),
   page('coach', A_WHAT, {
-    id: 'coach-when', title: 'When the coach looks at your training', summary: 'It looks when your morning readings arrive, and again when something has changed.', related: ['coach-day', 'today-waiting'],
+    id: 'coach-when', title: 'When the coach looks at your training', summary: 'The coach looks when your morning readings arrive, and again when something has changed.', related: ['coach-day', 'today-waiting'],
     body: () => (
       <>
         <p class="h-lead">The coach looks at your training once in the morning, and again only when there is something new to consider.</p>
         <Table head={['When', 'What happens']} rows={[
-          ['Your overnight readings arrive', 'It makes its view of the day. Until then you see yesterday’s, marked as yesterday’s. If the readings have not come by 11 in the morning, or you do not wear a watch at night, it does not wait for them.'],
-          ['A new activity arrives', 'It looks again, with that activity included.'],
-          ['You change your calendar or a note', 'It looks again.'],
-          ['You press Check again', 'It looks again at once.'],
+          ['Your overnight readings arrive', 'The coach makes its view of the day. Until then you see yesterday’s, marked as yesterday’s. If the readings have not come by 11 in the morning, or you do not wear a watch at night, the coach does not wait for them.'],
+          ['A new activity arrives', 'The coach looks again, with that activity included.'],
+          ['You change your calendar or a note', 'The coach looks again.'],
+          ['You press Check again', 'The coach looks again at once.'],
         ]} />
         <Sec>If you cut a ride short</Sec>
         <p>The coach never holds this against you. How long you rode compared with the plan does not show how fit or tired you are. It considers only what happened while you were riding.</p>
@@ -1150,7 +1169,7 @@ export const TRAINING_PAGES: Article[] = [
         <p class="h-lead">Type a question in the box under the coach’s note on Today and select <b>Ask</b>. The coach answers from the same evidence it uses for its view of the day, and from what it has already told you today.</p>
         <p>It cannot change your plan. When a change would help, it says what to change. You can then make the change on the calendar, or accept it if it is among the recommended changes.</p>
         <Table head={['What happens', 'What to know']} rows={[
-          ['Your conversation', 'It is kept until the end of the day.'],
+          ['You ask several questions', 'The conversation is kept until the end of the day.'],
           ['A red line that begins “No answer”', 'The question did not get through, for example because there was no connection. The line is not advice, and it is not kept. Ask again when you are connected.'],
         ]} />
         <Sec>Ask about a chart</Sec>
@@ -1169,9 +1188,9 @@ export const TRAINING_PAGES: Article[] = [
       <>
         <p class="h-lead">A key is a long code that lets {APP_SHORT_NAME} use an AI service under your account. You get it from the provider, and you enter it once on each device where you want to ask questions.</p>
         <Table head={['Provider', 'Coach', 'Where to get a key']} rows={[
-          ['Anthropic', 'It provides Claude.', 'Get it at console.anthropic.com.'],
-          ['OpenAI', 'It provides ChatGPT.', 'Get it at platform.openai.com.'],
-          ['Google', 'It provides Gemini.', 'Get it at aistudio.google.com.'],
+          ['Anthropic', 'Claude', 'You make a key at console.anthropic.com.'],
+          ['OpenAI', 'ChatGPT', 'You make a key at platform.openai.com.'],
+          ['Google', 'Gemini', 'You make a key at aistudio.google.com.'],
         ]} />
         <Steps>
           <Step title="Open Settings, Connections, Your coach">Choose the provider, then paste your key.</Step>
@@ -1189,10 +1208,10 @@ export const TRAINING_PAGES: Article[] = [
       <>
         <p class="h-lead">A model is the particular version of the AI that answers you. One model does everything the coach does. We recommend <b>Most capable</b>, which is already selected.</p>
         <Table head={['Choice', 'What it does']} rows={[
-          ['Most capable (recommended)', 'It uses the provider’s best general model. The choice is read from the provider’s own list, so it moves to newer models as they are released.'],
-          ['Faster', 'It costs less and answers sooner. It may be less careful to give its answers in the form that Antogo needs.'],
-          ['More', 'It lists the provider’s other models.'],
-          ['Other model…', 'It lets you type the name of any model.'],
+          ['Most capable (recommended)', 'The coach uses the provider’s best general model. The choice is read from the provider’s own list, so it moves to newer models as they are released.'],
+          ['Faster', 'A faster model costs less and answers sooner. It may be less careful to give its answers in the form that Antogo needs.'],
+          ['More', 'The provider’s other models are listed.'],
+          ['Other model…', 'You can type the name of any model.'],
         ]} />
         <Sec>If a model does not work well</Sec>
         <p>The coach has to answer in a set form so that {APP_SHORT_NAME} can show its recommendations. If the model you chose fails to do this twice, Settings suggests that you return to <b>Most capable</b>. Until the coach gives a usable answer, Today shows {APP_SHORT_NAME}’s own recommended changes.</p>

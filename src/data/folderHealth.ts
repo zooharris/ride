@@ -1,4 +1,4 @@
-import { db, getSetting, setSetting } from './db';
+import { db, getSetting, setSetting, riderProfile } from './db';
 import { deviceId } from './devicesync';
 import { nameOf } from './folderRides';
 import { FolderFault, type FolderStore } from './folder/store';
@@ -41,7 +41,7 @@ export async function healthPass(store: FolderStore): Promise<{ put: number; tak
   }
   // ---- the others' ----
   const { bringIn } = await import('../health');
-  const profile = (await db.profile.get('me')) ?? undefined;
+  const profile = (await riderProfile()) ?? undefined;
   for (const name of there) {
     if (!/\.json$/i.test(name) || name === `${me}.json`) continue;
     let entries: Entry[];

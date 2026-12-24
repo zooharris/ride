@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { APP_NAME, APP_SHORT_NAME, BIKE_COMPUTER_NAME } from '../../../appName';
 import { family, fixedNumbers, metricNames, midSentence } from '../../../engine/metrics';
+import { inApp } from '../../../shell';
 import type { Article } from '../articles';
 import { Note, Sec, Step, Steps, Table } from '../parts';
 
@@ -63,9 +64,9 @@ const SETUP_PAGES: Article[] = [
       <>
         <p class="h-lead">The first sync runs by itself and brings in the last 120 days of activities and wellness readings. After that, {APP_SHORT_NAME} keeps itself up to date whenever you use it.</p>
         <Table head={['When', 'What happens']} rows={[
-          [`You open ${APP_SHORT_NAME}, or come back to it`, 'It fetches your latest activities and overnight readings, if the last sync was ten minutes ago or more.'],
-          ['You press Sync on Today', 'It fetches them immediately, however recent the last sync was.'],
-          ['Any later sync', 'It covers the last two weeks, so that a recording uploaded late, or changed afterward, is brought in too.'],
+          [`You open ${APP_SHORT_NAME}, or come back to it`, 'Your latest activities and overnight readings are fetched, if the last sync was ten minutes ago or more.'],
+          ['You press Sync on Today', 'The same things are fetched immediately, however recent the last sync was.'],
+          ['Any later sync', 'Each sync covers the last two weeks, so that a recording uploaded late, or changed afterward, is brought in too.'],
         ]} />
         <p>The line under the Sync button on Today says when the last sync was. Two devices show the same numbers once both have synced.</p>
         <Sec>Load older years</Sec>
@@ -170,10 +171,10 @@ const WEEK_PAGES: Article[] = [
       <>
         <p class="h-lead">{APP_SHORT_NAME} recommends a change only when the difference matters to your training, so that you are not asked about small adjustments every day.</p>
         <Table head={['Difference', 'When it is recommended']} rows={[
-          ['A different kind of session', 'It is always recommended, for example when a hard ride should become an easy one.'],
+          ['A different kind of session', 'Antogo always recommends this, for example when a hard ride should become an easy one.'],
           ['A longer, shorter, harder or easier ride', `The ride must differ by more than 12%, and by at least 10 minutes or ${fixedNumbers().load.same} points of ${load()}.`],
           ['A longer, shorter, harder or easier session of another kind', `The session must differ by more than 15%, and by at least 10 minutes or ${fixedNumbers().load.same} points of ${load()}.`],
-          ['A session on another day', 'It is shown as one change, such as “moves here from Saturday”. Any mobility session that goes with it moves too.'],
+          ['A session on another day', 'You see the move as one change, such as “moves here from Saturday”. Any mobility session that goes with it moves too.'],
         ]} />
         <p>{metricNames().load} is one number for how much a session took out of you, from how hard it was and how long it lasted.</p>
         <Sec>What stays the same</Sec>
@@ -222,10 +223,10 @@ const OUTDOOR_PAGES: Article[] = [
       <>
         <p class="h-lead">Set up one screen for workouts, with only the figures you need, so that you can read it at a glance and keep your eyes on the road.</p>
         <Table head={['Figure', 'What it is for']} rows={[
-          ['3-second power', 'This is your power now, averaged over three seconds so that it can be read. Use it to stay inside the target range.'],
-          ['Lap average power', 'This is your average since the current step began. Use it for short, hard efforts, and to check steady ones.'],
-          ['Lap time', 'This shows how long you have been in the current step.'],
-          [metricNames().intensity, `This shows how hard the whole ride has been so far. ${BIKE_COMPUTER_NAME} shows it live, for the ride and for the lap.`],
+          ['3-second power', 'The figure is your power now, averaged over three seconds so that it can be read. Use it to stay inside the target range.'],
+          ['Lap average power', 'The figure is your average since the current step began. Use it for short, hard efforts, and to check steady ones.'],
+          ['Lap time', 'You can see how long you have been in the current step.'],
+          [metricNames().intensity, `You can see how hard the whole ride has been so far. ${BIKE_COMPUTER_NAME} shows it live, for the ride and for the lap.`],
         ]} />
         <p>In {BIKE_COMPUTER_NAME} you can place any of these figures on your ride pages. On a Garmin Edge, or another bike computer, put the first three on a workout data screen.</p>
         <Sec>Other bike computers’ figures</Sec>
@@ -267,11 +268,11 @@ const OUTDOOR_PAGES: Article[] = [
           ['Sprints of 15 seconds or less', 'All out', 'All out'],
         ]} />
         <p>A range is also never narrower than 15 watts on the trainer or 20 watts on the road. When the trainer holds the power for you, it holds the middle of the range.</p>
-        <p>On the road, two efforts that would be too alike to tell apart are joined into one steady effort at their average. Press <b>Trainer</b> or <b>Road</b> on the ride’s page to see each version.</p>
+        <p>On the road, two efforts too alike to tell apart are joined into one steady effort at their average. Press <b>Trainer</b> or <b>Road</b> on the ride’s page to see each version.</p>
         <Sec>Which version is used</Sec>
         <Table head={['Where', 'The version']} rows={[
-          ['The ride player', 'It is always the trainer version.'],
-          [BIKE_COMPUTER_NAME, 'It is always the road version.'],
+          ['The ride player', 'The player uses the trainer version.'],
+          [BIKE_COMPUTER_NAME, `${BIKE_COMPUTER_NAME} uses the road version.`],
           ['Your calendar and Today', 'They follow the plan’s setting for the weekday. Outside a plan they show the trainer version.'],
           ['A ride you send, or a file for a bike computer', 'You choose. It starts on your last choice for that kind of day. Before that, it follows the plan, or starts on the road version.'],
           ['A file for a trainer app', 'You choose, starting on the trainer version.'],
@@ -291,8 +292,8 @@ const SENDING_PAGES: Article[] = [
       <>
         <p class="h-lead">A session reaches your device directly through your Antogo folder, through a platform you have connected, or as a file that you copy yourself.</p>
         <Table head={['Your device', 'How the session gets there']} rows={[
-          [`The ${BIKE_COMPUTER_NAME} app for iPhone`, 'It arrives directly, through your Antogo folder.'],
-          ['Another bike computer or a watch', 'It goes to a platform you have connected, which today is Intervals.icu. That platform passes it to the maker of your device, and the device receives it at its next sync.'],
+          [`The ${BIKE_COMPUTER_NAME} app for iPhone`, 'The session arrives directly, through your Antogo folder.'],
+          ['Another bike computer or a watch', 'The session goes to a platform you have connected, which today is Intervals.icu. That platform passes it to the maker of your device, and the device receives it at its next sync.'],
           ['Any device that takes workout files', 'You download the workout and put the file on the device.'],
         ]} />
         <Sec>Send to {BIKE_COMPUTER_NAME}</Sec>
@@ -374,9 +375,9 @@ const SETTINGS_PAGES: Article[] = [
       <>
         <p class="h-lead">These settings change how {APP_SHORT_NAME} looks. Each takes effect immediately, without pressing Save.</p>
         <Table head={['Setting', 'What it does', 'Choices']} rows={[
-          ['Theme', 'It sets a light or a dark background for the whole app.', 'Dark and Light stay as you set them. System follows the setting on your phone, tablet or computer.'],
-          ['Season colors', 'It sets the app’s colors, which can change with the seasons.', 'Automatic follows the date. Spring, Summer, Autumn or Winter keeps one season’s colors all year.'],
-          ['Hemisphere', 'It tells Automatic which season it is where you live. The setting appears only while the season is on Automatic.', 'Choose Northern or Southern. It starts from your device’s time zone, and you can change it if that is wrong.'],
+          ['Theme', 'The whole app has a light or a dark background.', 'Dark and Light stay as you set them. System follows the setting on your phone, tablet or computer.'],
+          ['Season colors', 'The app’s colors can change with the seasons.', 'Automatic follows the date. Spring, Summer, Autumn or Winter keeps one season’s colors all year.'],
+          ['Hemisphere', 'Automatic needs to know which season it is where you live. The setting appears only while the season is on Automatic.', 'Choose Northern or Southern. It starts from your device’s time zone, and you can change it if that is wrong.'],
         ]} />
         <Sec>When the colors change</Sec>
         <p>On Automatic, the colors change on the first day of March, June, September and December. In the Northern Hemisphere those dates begin spring, summer, autumn and winter. In the Southern Hemisphere the seasons are reversed, so the first of March brings autumn and the first of June brings winter.</p>
@@ -390,17 +391,17 @@ const SETTINGS_PAGES: Article[] = [
       <>
         <p class="h-lead">These are the facts about you that {APP_SHORT_NAME} uses for your plan, your targets and your figures. Press <b>Save</b> after a change.</p>
         <Table head={['Setting', 'What it does', 'Choices']} rows={[
-          ['Name', 'It is what the coach calls you.', 'Enter any name.'],
-          ['Resting heart rate', 'It is your heart rate at complete rest.', 'Enter beats per minute.'],
-          ['Weight', 'It gives your power per kilogram, a fair way to compare riders on climbs.', 'Enter pounds or kilograms.'],
-          ['Hours per week', 'It is the training time you have.', 'Enter a number of hours.'],
-          ['Birth year', 'It tells the coach your age.', 'You can leave it empty.'],
-          ['Targets sent to your devices', 'It is the kind of target a workout carries, since a device takes one kind in each workout.', 'Choose Power or Heart rate.'],
-          ['In the ride player, start on', 'It is the target the player opens with. It appears once you have breathing zones.', 'Choose your target above, or Breathing.'],
-          ['Distances and Weights', 'They set the units used everywhere.', 'Choose Miles or Kilometers, and Pounds or Kilograms.'],
-          ['Week starts on', 'It sets the first day of each week in the Calendar and in weekly totals.', 'Choose Monday or Sunday.'],
-          ['Masters recovery', 'It gives plans more recovery, with a lighter week every third week.', 'Choose On or Off. It is meant for riders aged 40 and over.'],
-          ['Days you can ride', 'They are the days open to rides.', 'Select each day.'],
+          ['Name', 'The coach calls you by this name.', 'Enter any name.'],
+          ['Resting heart rate', 'Your heart beats at this rate at complete rest.', 'Enter beats per minute, or leave it empty if you do not know it.'],
+          ['Weight', 'Antogo uses your weight for power per kilogram, a fair way to compare riders on climbs.', 'Enter pounds or kilograms.'],
+          ['Hours per week', 'Your plans start from the training time you have.', 'Enter a number of hours.'],
+          ['Birth year', 'The coach works out your age from it.', 'You can leave it empty.'],
+          ['Targets sent to your devices', 'Workouts carry this kind of target, because a device takes one kind in each workout.', 'Choose Power or Heart rate.'],
+          ['In the ride player, start on', 'The player opens with this target. The setting appears once you have breathing zones.', 'Choose your target above, or Breathing.'],
+          ['Distances and Weights', 'The whole app uses the units you choose.', 'Choose Miles or Kilometers, and Pounds or Kilograms.'],
+          ['Week starts on', 'Each week in the Calendar and in weekly totals begins on this day.', 'Choose Monday or Sunday.'],
+          ['Masters recovery', 'Your plans have more recovery, with a lighter week every third week.', 'Choose On or Off. The setting is meant for riders aged 40 and over.'],
+          ['Days you can ride', 'Rides are planned only on these days.', 'Select each day.'],
         ]} />
       </>
     ),
@@ -427,13 +428,13 @@ const SETTINGS_PAGES: Article[] = [
       <>
         <p class="h-lead">These settings are for riding indoors in {APP_SHORT_NAME}. They belong to this device only, and they are saved as you change them.</p>
         <Table head={['Setting', 'What it does', 'Choices']} rows={[
-          ['Your trainer and sensors', 'It lists the devices remembered here for the next ride.', 'Forget removes one. You can add it again on the ride screen.'],
-          ['Power shown as', 'It sets how many seconds the large power figure is averaged over. A longer time gives a steadier figure.', 'Choose each second, or 3, 5 or 10 seconds.'],
-          ['Beeps before each step', 'It sounds three beeps before the target changes.', 'Choose On or Off.'],
-          ['Pause when you stop pedaling', 'It pauses the ride and releases the trainer after ten seconds without pedaling.', 'Choose On or Off.'],
-          ['Ease off if your cadence drops', 'When the trainer is holding a set wattage, it halves the target if you pedal at under 50 rpm for three seconds. The target returns once you are above 70 rpm.', 'Choose On or Off.'],
-          ['Cues written by your AI', 'It lets your AI provider reword the ride’s written guidance for you before the ride. It never changes a target.', 'Choose On or Off. When it is off, you always see the written guidance.'],
-          ['Practice with a simulated trainer', 'It adds simulated devices to the ride screen, so that you can try the player without a bike.', 'Choose On or Off.'],
+          ['Your trainer and sensors', 'The devices remembered here for the next ride are listed.', 'Forget removes one. You can add it again on the ride screen.'],
+          ['Power shown as', 'The large power figure is averaged over this many seconds. A longer time gives a steadier figure.', 'Choose each second, or 3, 5 or 10 seconds.'],
+          ['Beeps before each step', 'Three beeps sound before the target changes.', 'Choose On or Off.'],
+          ['Pause when you stop pedaling', 'The ride pauses and the trainer is released after ten seconds without pedaling.', 'Choose On or Off.'],
+          ['Ease off if your cadence drops', 'When the trainer is holding a set wattage, the target is halved if you pedal at under 50 rpm for three seconds. The target returns once you are above 70 rpm.', 'Choose On or Off.'],
+          ['Cues written by your AI', 'Your AI provider rewords the ride’s written guidance for you before the ride. A target never changes.', 'Choose On or Off. When it is off, you always see the written guidance.'],
+          ['Practice with a simulated trainer', <>Simulated devices are added to the ride screen, so that you can try the player without a bike. Such a ride does not count as training: see <A to="riding-practice">Practice without a trainer</A>.</>, 'Choose On or Off.'],
         ]} />
       </>
     ),
@@ -444,12 +445,12 @@ const SETTINGS_PAGES: Article[] = [
       <>
         <p class="h-lead">A threshold is a level of effort above which your body responds differently, and your zones are set from it. The list at the top of <b>Thresholds and zones</b> shows each of yours, the day it was set and where it came from.</p>
         <Table head={['Row', 'What it shows']} rows={[
-          ['FTP', 'It is the highest power you can hold in a steady state. The mark beside it says how it was found, such as “from ramp test”. Only an STC test marks it verified.'],
-          ['Supra-Threshold Capacity (STC)', 'It is the work you can do above your FTP before you have to ease off. An STC test measures it.'],
-          ['Recovery', 'It is how much of your STC came back in 3 minutes of easy riding during that test.'],
-          ['Threshold heart rate', 'It is your heart rate at your FTP, with one figure for the bike and one for activities on foot.'],
-          ['First and second breathing thresholds', 'They are the two efforts at which your breathing changes. They need a breathing sensor.'],
-          ['Breathing zones', 'It shows the top of zones 1 to 4.'],
+          ['FTP', 'Your FTP is the highest power you can hold in a steady state. The mark beside it says how it was found, such as “from ramp test”. Only an STC test marks it verified.'],
+          ['Supra-Threshold Capacity (STC)', 'Your STC is the work you can do above your FTP before you have to ease off. An STC test measures it.'],
+          ['Recovery', 'Your recovery is how much of your STC came back in 3 minutes of easy riding during that test.'],
+          ['Threshold heart rate', 'Your heart beats at this rate when you ride at your FTP. There is one figure for the bike and one for activities on foot.'],
+          ['First and second breathing thresholds', 'Your breathing changes at these two efforts. Finding them needs a breathing sensor.'],
+          ['Breathing zones', 'The row gives the top of zones 1 to 4.'],
         ]} />
         <p>The source can be a test, your rides with a breathing sensor, Intervals.icu, or a number you typed. A breathing threshold names its source when it matches a reading from a test or from your rides. Press a row to open the tab where you can change it.</p>
         <p>FTP and threshold heart rate also have a history in their tabs. Each entry says “from this day, it was this”. You can add, change or remove entries, and {APP_SHORT_NAME} scores each ride with the one in force on its day.</p>
@@ -461,15 +462,15 @@ const SETTINGS_PAGES: Article[] = [
     body: () => (
       <>
         <p class="h-lead">A zone is a range of effort. Library workouts are written as percentages of FTP, and your zone tables turn each step into watts and into beats per minute. Every workout can therefore show both.</p>
-        <Table head={['Setting', 'What it is']} rows={[
-          ['FTP, and the power zones', 'They set every power target.'],
-          ['Threshold heart rate on the bike, and its zones', 'They set every heart-rate target for rides.'],
-          ['Maximum heart rate', 'It is learned from your recordings if you did not know it. A number you type on any device always replaces the learned one. The highest reading of the last year, held for 30 seconds, is shown under the box. Tests are read against whichever is higher.'],
-          ['Threshold heart rate on foot, and its zones', 'They are for runs and walks. The figure is usually a few beats above the bike’s.'],
-          ['Threshold run pace', 'It is optional: the pace you could hold for about an hour. Without it, runs go by heart rate.'],
+        <Table head={['Setting', 'What to know']} rows={[
+          ['FTP, and the power zones', 'Every power target comes from these.'],
+          ['Threshold heart rate on the bike, and its zones', 'Every heart-rate target for rides comes from these.'],
+          ['Maximum heart rate', 'If you do not know yours, Antogo offers you the figure that a hard effort has shown, and you choose whether to use it. The highest reading of the last year, held for 30 seconds, is shown under the box. Tests are read against whichever is higher.'],
+          ['Threshold heart rate on foot, and its zones', 'Runs and walks use these. The figure is usually a few beats above the bike’s.'],
+          ['Threshold run pace', 'You can enter the pace you could hold for about an hour. Without it, runs go by heart rate.'],
         ]} />
         <Sec>Two ways to enter a table</Sec>
-        <p>Each table has a switch. Enter the top of each zone as a percentage of the threshold, and the zones move when the threshold changes. Enter watts or beats per minute, and they stay where you put them. The table always shows both. <b>Back to standard shares</b> restores the percentages {APP_SHORT_NAME} starts with.</p>
+        <p>Each table has a switch. Enter the top of each zone as a percentage of the threshold, and the zones move when the threshold changes. Enter watts or beats per minute, and they stay where you put them. The table always shows both. <b>Back to standard percentages</b> restores the percentages {APP_SHORT_NAME} starts with.</p>
         <Sec>Save</Sec>
         <p>If Intervals.icu is connected, <b>Save</b> also sends the numbers there. It uses them for the workouts it passes to your devices and for filing your recordings. Your bike computer or watch keeps its own copy, so set the same zones on it once.</p>
       </>
@@ -481,8 +482,8 @@ const SETTINGS_PAGES: Article[] = [
       <>
         <p class="h-lead">With a breathing sensor, {APP_SHORT_NAME} can find the two efforts at which your breathing changes. The Breathing tab holds both, and the zones set from them. Both are in liters of air a minute.</p>
         <Table head={['Threshold', 'What it is', 'How it is found']} rows={[
-          ['The first', 'It is the upper limit of riding you could keep up all day.', 'It comes from your easy and steady rides with the sensor, or from a ramp test ridden with it.'],
-          ['The second', 'It is the most you can sustain for a long effort.', 'It comes from a ramp test ridden with the sensor.'],
+          ['The first', 'You could ride all day just below this effort.', 'Antogo finds it from your easy and steady rides with the sensor, or from a ramp test ridden with it.'],
+          ['The second', 'You cannot sustain more than this for a long effort.', 'Antogo finds it from a ramp test ridden with the sensor.'],
         ]} />
         <p>A ramp test is a test in which the power rises in small steps until you stop. You can also type either number.</p>
         <Sec>When a new reading differs</Sec>
@@ -517,12 +518,12 @@ const SETTINGS_PAGES: Article[] = [
         <p class="h-lead">With a coach key saved, <b>Estimate my FTP</b> appears in the Power tab of Thresholds and zones. The coach studies your riding and answers with a number and the evidence it relied on most.</p>
         <Sec>What the coach is sent</Sec>
         <Table head={['Evidence', 'What it shows']} rows={[
-          ['Your best efforts', 'They show the power you have held for different lengths of time, and the power they suggest you can sustain.'],
-          ['Your tests', 'They show what you did when you were measured.'],
-          ['Your time in each zone', 'It shows how your riding is divided between easy and hard.'],
-          ['Your heart rate in each power zone', 'It shows how hard a given power is for you.'],
-          ['Heart rate on steady rides', 'It shows whether your heart rate rises during a long ride at an even power.'],
-          ['Your notes and today’s readiness', 'They show whether illness or tiredness may explain a figure.'],
+          ['Your best efforts', 'Your efforts show the power you have held for different lengths of time, and the power they suggest you can sustain.'],
+          ['Your tests', 'A test shows what you did when you were measured.'],
+          ['Your time in each zone', 'The times show how your riding is divided between easy and hard.'],
+          ['Your heart rate in each power zone', 'Your heart rate shows how hard a given power is for you.'],
+          ['Heart rate on steady rides', 'Steady rides show whether your heart rate rises during a long ride at an even power.'],
+          ['Your notes and today’s readiness', 'Illness or tiredness may explain a figure.'],
         ]} />
         <Sec>Your answer</Sec>
         <p>Your FTP stays as it is until you press the button that updates it. You can also keep the one you have. If there is too little evidence, or the evidence disagrees, the coach says so and tells you whether a ramp test would settle it. The answer waits on all your devices until you decide. The line beside the button then says when you last asked and what you chose.</p>
@@ -536,10 +537,10 @@ const SETTINGS_PAGES: Article[] = [
         <p class="h-lead"><b>Analyze my zones</b>, under the zone tables, asks the coach for a power table, a heart-rate table and, once there is breathing data, a breathing table. You need a coach key.</p>
         <p>Each suggested table stands beside your own, with the changed figures in bold and a sentence for every boundary that moves. The coach also says which table to trust where they disagree. It relies first on a recent test and checks that against your riding since. Your present zones are only a comparison, never a reason to keep a boundary. If there is too little to go on, it says what would be enough. For breathing, that is a ramp test with the sensor, or a few more rides with it.</p>
         <Table head={['Button', 'What it does']} rows={[
-          ['Use these power zones, heart-rate zones or breathing zones', 'It takes that one table and leaves the others.'],
-          ['Apply all of them', 'It takes every suggested table and saves them, as Save does. Power and heart-rate zones also go to Intervals.icu if it is connected.'],
-          ['Edit first', 'It puts the suggestions into your tables so that you can change a number before you press Save.'],
-          ['Keep my zones', 'It leaves everything as it is.'],
+          ['Use these power zones, heart-rate zones or breathing zones', 'That one table is saved, and the others stay as they are.'],
+          ['Apply all of them', 'Every suggested table is saved, as Save would do. Power and heart-rate zones also go to Intervals.icu if it is connected.'],
+          ['Edit first', 'The suggestions are put into your tables, so that you can change a number before you press Save.'],
+          ['Keep my zones', 'Everything stays as it is.'],
         ]} />
         <Sec>After a test</Sec>
         <p>The result of a ramp test or a 20-minute test offers the same analysis, as <b>Analyze my zones with this test</b>. When a ramp test found both breathing thresholds, the button says <b>Check them against my riding</b>. Your answer waits until you decide, on all your devices.</p>
@@ -552,14 +553,14 @@ const SETTINGS_PAGES: Article[] = [
       <>
         <p class="h-lead">Settings, Connections lists everything you can connect. None of it is required, and you can add or remove a connection at any time.</p>
         <Table head={['Connection', 'What it does']} rows={[
-          ['Garmin', 'It brings your activities and readings directly from Garmin, with a personal key. It works in the apps for Mac, iPhone and iPad.'],
-          ['Apple Health', 'It brings what your Apple Watch and other apps have saved. You turn it on in the iPhone or iPad app.'],
-          ['Intervals.icu', 'It brings what your devices send there, and takes workouts out to them.'],
-          ['Files', 'It brings in any ride file that you add by hand.'],
-          ['Sources', 'It decides which copy is used when the same reading arrives from two places.'],
-          [BIKE_COMPUTER_NAME, 'Workouts go to it, and rides come back, through your Antogo folder. It also reads route files that you place in a folder named “routes” inside your Antogo folder. It is listed once it is connected to your Antogo folder.'],
-          ['Bike computer or watch', 'It explains how to use a workout as a file.'],
-          ['Save to Apple Health', 'It saves the sessions you ride in the player. It is off until you turn it on.'],
+          ['Garmin', 'Your activities and readings come directly from Garmin, with a personal key. This works in the apps for Mac, iPhone and iPad.'],
+          ['Apple Health', 'What your Apple Watch and other apps have saved comes in. You turn it on in the iPhone or iPad app.'],
+          ['Intervals.icu', 'What your devices send there comes in, and workouts go out to them.'],
+          ['Files', 'You add any ride file by hand.'],
+          ['Sources', 'You choose which copy is used when the same reading arrives from two places.'],
+          [BIKE_COMPUTER_NAME, 'Workouts go out, and rides come back, through your Antogo folder. The app also reads route files that you place in a folder named “routes” inside your Antogo folder. It is listed once it is connected to your Antogo folder.'],
+          ['Bike computer or watch', 'The page explains how to use a workout as a file.'],
+          ['Save to Apple Health', 'The sessions you ride in the player are saved there. This is off until you turn it on.'],
         ]} />
         <Sec>The Intervals.icu page</Sec>
         <p>It holds your athlete ID and API key. <b>Run connection checks</b> tries each thing {APP_SHORT_NAME} does with Intervals.icu and reports what passed. Your FTP, heart rates and zone tables stay the same in both places: Save sends a change there, and the next sync brings a change here. <b>Disconnect Intervals.icu</b> asks first, and then removes the ID and the key from this device. Everything already brought in stays.</p>
@@ -572,12 +573,12 @@ const SETTINGS_PAGES: Article[] = [
       <>
         <p class="h-lead">The coach is optional. It uses an AI service that you choose, under your own account there. The settings are in Settings, Connections, Your coach, and that page has its own Save button.</p>
         <Table head={['Setting', 'What it does', 'Choices']} rows={[
-          ['Provider', 'It is the company whose AI service answers.', 'Choose Anthropic (Claude), OpenAI (ChatGPT) or Google (Gemini).'],
-          ['API key', 'It is the password that lets this device use your account with that provider.', 'Paste the key you made on the provider’s website. Each of your devices needs its own copy.'],
-          ['Model', 'It is the version of the provider’s AI that does all the coach’s work.', 'Most capable is recommended. Faster costs less. You can also name another model.'],
-          ['Test', 'It asks the provider for an answer with these settings, and says whether they work.', 'Press it after any change.'],
-          ['The coach judges your plan', 'It lets the coach review your plan each day and recommend changes.', `Choose On or Off. When it is off, ${APP_SHORT_NAME} recommends changes from its own check.`],
-          ['Apple Health readings', 'It is your answer on whether these readings may go to the provider. It appears if you use Apple Health.', 'You are asked once, and you can change your answer here.'],
+          ['Provider', 'This company’s AI service answers you.', 'Choose Anthropic (Claude), OpenAI (ChatGPT) or Google (Gemini).'],
+          ['API key', 'The key is the password that lets this device use your account with that provider.', 'Paste the key you made on the provider’s website. Each of your devices needs its own copy.'],
+          ['Model', 'One version of the provider’s AI does all the coach’s work.', 'Most capable is recommended. Faster costs less. You can also name another model.'],
+          ['Test', 'The provider is asked for an answer with these settings, and you see whether they work.', 'Press it after any change.'],
+          ['The coach judges your plan', 'The coach reviews your plan each day and recommends changes.', `Choose On or Off. When it is off, ${APP_SHORT_NAME} recommends changes from its own check.`],
+          ['Apple Health readings', 'You decide whether these readings may go to the provider. The setting appears if you use Apple Health.', 'You are asked once, and you can change your answer here.'],
         ]} />
         <p>Your training goes from your device directly to the provider. Antogo, the company, never receives it. Whatever the coach recommends, your plan changes only when you accept.</p>
       </>
@@ -589,17 +590,17 @@ const SETTINGS_PAGES: Article[] = [
       <>
         <p class="h-lead">Each copy of {APP_SHORT_NAME} keeps all of its own data and works without a connection. This setting decides whether it also shares changes with your other devices.</p>
         <Table head={['Choice', 'What it does']} rows={[
-          ['Your Antogo folder', 'Your devices exchange changes through your Antogo folder. It carries your plan and settings, your activities and your readings, and never your keys.'],
+          ['Antogo folder', 'Your devices exchange changes through your Antogo folder. It carries your plan and settings, your activities and your readings, and never your keys.'],
           ['Off', 'The device stands alone. You can move data with a backup file.'],
-          ['Through Intervals.icu', 'This is the earlier way, for riders who have connected Intervals.icu. A private note named “App backup” in your calendar there, dated 31 December 2099, carries the plan, the calendar and settings only. This way will be removed in time.'],
+          ['Through Intervals.icu', 'Riders who have connected Intervals.icu can keep using this earlier way. A private note named “App backup” in your calendar there, dated 31 December 2099, carries the plan, the calendar and settings only. This way will be removed in time.'],
         ]} />
         <p>A device uses one way at a time. When one device starts to use your Antogo folder, any others still using the note are told, and stop writing to it.</p>
         <Sec>The buttons</Sec>
         <Table head={['Button or box', 'What it does']} rows={[
-          ['Sync now', 'It exchanges changes immediately, without waiting.'],
-          ['Check your Antogo folder', 'It tests that this device can use your Antogo folder.'],
-          ['Check another folder', 'It runs the same test on another folder without moving to it.'],
-          ['This device is called', 'It names the device for your others. Without a name, they show what it is, such as “an iPad”.'],
+          ['Sync now', 'Changes are exchanged immediately, without waiting.'],
+          ['Check your Antogo folder', 'The app tests that this device can use your Antogo folder.'],
+          ['Check another folder', 'The app runs the same test on another folder without moving to it.'],
+          ['This device is called', 'Your other devices show the name you type here. Without a name, they show what the device is, such as “an iPad”.'],
         ]} />
         <Note title="Which storage to use">iCloud Drive and Dropbox work on a Mac, an iPhone and an iPad. A folder in OneDrive or Google Drive cannot be chosen on an iPhone or iPad, because those apps do not let other apps choose a folder.</Note>
       </>
@@ -613,7 +614,7 @@ const SETTINGS_PAGES: Article[] = [
         <Table head={['When', 'What happens']} rows={[
           ['You choose your Antogo folder', 'The folder you chose is checked, and a backup of the device is saved before it is first used.'],
           ['Your Antogo folder already holds your other devices’ data', 'You see what joining would add, change and remove, and nothing happens until you answer.'],
-          ['You delete something on one device', 'It is deleted on the others too.'],
+          ['You delete something on one device', 'The same thing is deleted on the others too.'],
           ['More than a few things would be removed at once', `${APP_SHORT_NAME} stops and asks you first.`],
           ['Your Antogo folder could not be reached, a file is still arriving, or the storage service has made a second copy of a file', 'Today and Settings say so, and the device tries again by itself.'],
         ]} />
@@ -635,7 +636,7 @@ const SETTINGS_PAGES: Article[] = [
           <Step title="Press Encrypt the note">Every other device then asks once for the passphrase or the answer.</Step>
         </Steps>
         <Table head={['Situation', 'What happens']} rows={[
-          ['A device does not have the passphrase yet', 'It neither sends nor receives changes. Nothing is lost.'],
+          ['A device does not have the passphrase yet', 'The device neither sends nor receives changes. Nothing is lost.'],
           ['You want another passphrase or question', 'You can change both on a device that has the note open.'],
           ['You no longer want encryption', 'Press Turn off. The note is then stored in readable form, and your devices stop asking.'],
         ]} />
@@ -648,9 +649,9 @@ const SETTINGS_PAGES: Article[] = [
       <>
         <p class="h-lead">History says how many activities this device holds and how far back they go. Here you can load more from Intervals.icu or bring in files.</p>
         <Table head={['Control', 'What it does']} rows={[
-          ['Back one year, Back two years', 'It loads that much older history from Intervals.icu.'],
-          ['A date, and Load', 'It loads everything from the date you choose.'],
-          ['Add activity files', 'It brings in .fit, .tcx or .gpx files from any device or app. An activity already here is never added twice.'],
+          ['Back one year, Back two years', 'That much older history is loaded from Intervals.icu.'],
+          ['A date, and Load', 'Everything from the date you choose is loaded.'],
+          ['Add activity files', 'You bring in .fit, .tcx or .gpx files from any device or app. An activity already here is never added twice.'],
         ]} />
         <Sec>While it loads</Sec>
         <p>History arrives two months at a time, with a bar that shows progress, and you can go on using the app. If loading stops partway, what arrived is kept. Press the button again to continue.</p>
@@ -668,12 +669,12 @@ const SETTINGS_PAGES: Article[] = [
         <p class="h-lead"><b>Back up everything</b> saves all that is yours in {APP_SHORT_NAME} in one file. The two restore buttons bring it back in different ways.</p>
         <Sec>What the file holds</Sec>
         <p>It holds your plans, calendar, workouts, settings, favorites, day notes, effort ratings and conversations with the coach. It also holds the ride player’s preferences, recordings still on this device, and what {APP_SHORT_NAME} has learned about you, such as the watts that hold each heart-rate or breathing zone. Every activity, its original file, and every day of readings on the device are included.</p>
-        <Note kind="warn" title="Keep the file safe">It contains your API keys, so store it where you keep passwords. Your Garmin key is not in it. That key never leaves the device’s own password store.</Note>
+        <Note kind="warn" title="Keep the file safe">It contains your API keys, so store it where you keep passwords. {inApp() ? 'Your Garmin key is not in it. The app keeps that key in the device’s own password store.' : 'In a browser, that includes your Garmin key if you saved one. A backup made in the Mac, iPhone or iPad app never contains the Garmin key, because those apps keep it in the device’s own password store.'}</Note>
         <Sec>What each button does</Sec>
         <Table head={['Button', 'What it does']} rows={[
-          ['Restore from a backup, on a device that stands alone', 'It replaces what is on the device with the backup. No other device changes.'],
-          ['Restore from a backup, on a device kept in step', 'It combines the backup with what you have, and never replaces anything newer.'],
-          ['Put everything back as it was', 'It is for undoing a mistake, and appears only on a device kept in step. The backup replaces newer changes on every device. You are warned first.'],
+          ['Restore from a backup, on a device that stands alone', 'The backup replaces what is on the device. No other device changes.'],
+          ['Restore from a backup, on a device kept in step', 'The backup is combined with what you have, and nothing newer is ever replaced.'],
+          ['Put everything back as it was', 'Use this to undo a mistake. It appears only on a device kept in step. The backup replaces newer changes on every device. You are warned first.'],
         ]} />
         <p>You see the backup’s date, its age and its contents before anything happens. Activities, readings, files and recordings are only ever added. If the backup lacks a threshold, a zone table or a threshold history, yours is kept, and you are told which.</p>
       </>
@@ -684,10 +685,10 @@ const SETTINGS_PAGES: Article[] = [
     body: () => (
       <>
         <p class="h-lead">The last sections of Settings take your data to other apps, hold the legal information, and say which version you have.</p>
-        <Table head={['Section', 'What it holds']} rows={[
-          ['Export to other apps', 'It opens a page where you can download many activities or workouts at once, as files that other apps can read. To download one, use the button on its own page.'],
-          ['About and legal', 'It holds the copyright notice, the license agreement, the privacy policy, the notices for open-source software, and the credits for the maps.'],
-          ['Your version', 'It says when your copy was built. In a browser and in the Mac app, Check for updates looks for a newer one.'],
+        <Table head={['Section', 'What you can do there']} rows={[
+          ['Export to other apps', 'A page opens where you can download many activities or workouts at once, as files that other apps can read. To download one, use the button on its own page.'],
+          ['About and legal', 'You can read the copyright notice, the notices for open-source software and the credits for the maps. The license agreement and the privacy policy are still being drafted. Until they are finished, a short summary stands in place of the privacy policy.'],
+          ['Your version', 'You can see when your copy was built. In a browser and in the Mac app, Check for updates looks for a newer one.'],
         ]} />
         <Sec>Backup or export</Sec>
         <p>Use a backup to move everything to another copy of {APP_SHORT_NAME}, or to keep it safe. Use an export when you want your rides or workouts in a different app.</p>
@@ -724,10 +725,10 @@ const TROUBLE_PAGES: Article[] = [
         <Table head={['If the activity', 'What to do']} rows={[
           ['Is from the last few minutes', 'Wait a few minutes and sync again. Intervals.icu receives an activity a little after your device’s own app does.'],
           ['Is more than two weeks old', 'A sync covers the last two weeks. Load older activities with Settings, History.'],
-          ['Lasted under five minutes', 'It is kept out of the list because it is too short to be training. Tick the box at the top of Activities to see it.'],
-          [`Was recorded in ${BIKE_COMPUTER_NAME}`, 'It arrives through your Antogo folder. Check that you chose the same folder in both apps.'],
+          ['Lasted under five minutes', 'The recording is kept out of the list because it is too short to be training. Tick the box at the top of Activities to see it.'],
+          [`Was recorded in ${BIKE_COMPUTER_NAME}`, 'The ride arrives through your Antogo folder. Check that you chose the same folder in both apps.'],
           ['Is not on any platform you have connected', 'Get its file from your device’s own app, and bring it in with Add files on Activities.'],
-          ['Was deleted at Intervals.icu', `It disappears from ${APP_SHORT_NAME} at the next sync.`],
+          ['Was deleted at Intervals.icu', `The activity disappears from ${APP_SHORT_NAME} at the next sync.`],
         ]} />
         <p>Adding a file is always safe. An activity that is already here is never added a second time.</p>
       </>
@@ -755,11 +756,13 @@ const TROUBLE_PAGES: Article[] = [
         <p class="h-lead">A planned session and its recording should become one row, marked Done. {APP_SHORT_NAME} pairs them by the link that Intervals.icu keeps between them. If there is none, it looks for the same day and name, and then for the same day and kind of session, taking the one closest in length.</p>
         <Sec>The session shows twice</Sec>
         <p>The names or the dates probably differ. Open the recording and check its date. Then match it by hand: under <b>Correct this activity</b>, find <b>Planned session</b>, choose the session and press <b>Match</b>. You can choose any session within a week before or after. If you did it on another day, the session moves to that day.</p>
+        <Sec>A fitness test done in another app</Sec>
+        <p>A ride on the same day as a planned fitness test does not complete the test just by being on that day. If you rode the test in another app, and its recording has an ordinary name, match it by hand in the same way.</p>
         <Sec>The wrong recording completed the session</Sec>
         <p>This can happen when you do an extra workout on the same day. Open the session, which opens the recording. Under <b>Correct this activity</b>, press <b>This was a different workout</b>.</p>
         <Table head={['What', 'What happens to it']} rows={[
-          ['The session', 'It goes back to the sessions still to do, or is marked missed if its day has passed.'],
-          ['The recording', 'It stays as an activity of its own and still counts toward your training load. It is never matched to that session again.'],
+          ['The session', 'The session goes back to those still to do, or is marked missed if its day has passed.'],
+          ['The recording', 'The recording stays as an activity of its own, and its load still counts. It is never matched to that session again.'],
           ['Its type at Intervals.icu', `If ${APP_SHORT_NAME} changed the type when it matched the two, the original is restored.`],
         ]} />
       </>
@@ -771,13 +774,13 @@ const TROUBLE_PAGES: Article[] = [
       <>
         <p class="h-lead">Open the activity and scroll to <b>Correct this activity</b>. The recording itself is never changed, you can undo each correction, and your other devices receive them.</p>
         <Table head={['Correction', 'What it does']} rows={[
-          ['Name', 'It renames the activity, at Intervals.icu too if it is connected.'],
-          ['What it was', 'It corrects the kind of activity when the device filed it wrongly. The load is worked out again, and the type at Intervals.icu is corrected.'],
-          ['Leave out of training load', 'It is for something that should not count as training. The activity stays in your history with a load of 0.'],
-          ['Planned session', 'It matches the activity to a session, or separates the two.'],
-          ['FTP or threshold heart rate used', 'It changes the figure that this one activity is measured against.'],
-          ['Leave out the power, or the heart rate', 'It is for a sensor that read wrongly.'],
-          ['When it started, and Trim', 'They move the activity to its right time, or remove its start or end.'],
+          ['Name', 'You can rename the activity. The name changes at Intervals.icu too, if it is connected.'],
+          ['What it was', 'You can correct the kind of activity when the device filed it wrongly. The load is worked out again, and the type at Intervals.icu is corrected.'],
+          ['Leave out of training load', 'Use this for something that should not count as training. The activity stays in your history with a load of 0.'],
+          ['Planned session', 'You can match the activity to a session, or separate the two.'],
+          ['FTP or threshold heart rate used', 'You can change the figure that this one activity is measured against.'],
+          ['Leave out the power, or the heart rate', 'Use this when a sensor read wrongly.'],
+          ['When it started, and Trim', 'You can move the activity to its right time, or remove its start or end.'],
         ]} />
         <Sec>Delete an activity</Sec>
         <p>For an accidental recording or a duplicate, press <b>Delete this activity</b> at the foot of its page and confirm. It is deleted here, at Intervals.icu if that is connected, and on your other devices kept in step. A session that it completed goes back to the sessions still to do. Your device’s own app keeps its copy, so delete it there as well if you want it gone everywhere. To bring it back, add its file again with Add files on Activities.</p>
@@ -869,7 +872,7 @@ const TROUBLE_PAGES: Article[] = [
       <>
         <p class="h-lead">{APP_SHORT_NAME} keeps your data on your own device, so clearing the browser’s data or deleting the app removes that copy. You can bring it back from a backup file, from your Antogo folder, or from the platforms you have connected.</p>
         <Table head={['If you have', 'What to do', 'What comes back']} rows={[
-          ['A backup file', 'On the first screen, open the option for another device and press Choose a backup file.', 'Everything in the file returns: your plans, settings, activities and recordings.'],
+          ['A backup file', 'On the first screen, open “I have Antogo on another device” and press Choose a backup file.', 'Everything in the file returns: your plans, settings, activities and recordings.'],
           ['Your Antogo folder', 'Set up the app, and then choose your Antogo folder again in Settings, Connections, Keep your devices in step.', 'Your plans, calendar and settings return, and so do the activities and readings that your Antogo folder holds.'],
           ['A connected platform', 'Connect it again, and load older years in Settings, History.', 'The activities and readings that the platform holds return.'],
           ['Only activity files', 'Bring them in with Add files on Activities.', 'Those activities return.'],

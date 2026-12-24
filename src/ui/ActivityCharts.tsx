@@ -59,6 +59,12 @@ export function trailingMean(time: number[], v: number[], seconds: number): numb
 }
 
 type Axis = 'time' | 'distance';
+/** Whether the last tenth of a line runs above a value, by its average there. */
+export function endsAbove(values: number[], v: number): boolean {
+  const last = values.slice(-Math.max(1, Math.round(values.length / 10)));
+  return last.reduce((a, b) => a + b, 0) / last.length > v;
+}
+
 export type PanelDef = { key: string; title: string; unit: string; color: string; get: (p: Sample) => number | undefined; area?: boolean; explain: string; refs?: Array<{ v: number; label: string }>;
   /** A second line on its own axis (breathing rate on the breathing chart). */
   second?: { get: (p: Sample) => number | undefined; color: string; unit: string };
@@ -108,8 +114,8 @@ export function ActivityCharts({ samples, targets, profile, hover, onHover, kind
     const list: PanelDef[] = [];
     // The sensor's ceiling, if the ride's breathing-rate readings showed one; read from the ride, never assumed.
     const plateau = breathRatePlateau(samples.map((s) => s.br));
-    if (ride && samples.some((s) => s.watts != null)) list.push({ key: 'watts', title: 'Power', unit: 'W', color: 'var(--ink)', get: (p) => p.watts, explain: 'Watts at the pedals, smoothed to the chart’s resolution. The dashed line is your FTP. When the ride was from a plan, its steps are drawn underneath in their zone colors, up to each step’s target.', refs: [{ v: profile.ftp, label: `FTP ${profile.ftp}` }] });
-    if (samples.some((s) => s.hr != null)) list.push({ key: 'hr', title: 'Heart rate', unit: 'bpm', color: 'var(--z5)', get: (p) => p.hr, explain: ride ? 'Beats per minute. The dashed line is your threshold heart rate. When the ride was from a plan, its steps are drawn underneath, up to the heart rate that matches each step’s target.' : 'Beats per minute. The dashed line is your threshold heart rate.', refs: (ride ? profile.lthr : footLthr(profile)) ? [{ v: ride ? profile.lthr : footLthr(profile), label: `threshold ${ride ? profile.lthr : footLthr(profile)}` }] : [] });
+    if (ride && samples.some((s) => s.watts != null)) list.push({ key: 'watts', title: 'Power', unit: 'W', color: 'var(--ink)', get: (p) => p.watts, explain: `Watts at the pedals, smoothed to the chart’s resolution. ${profile.ftp > 0 ? 'The dashed line is your FTP. ' : ''}When the ride was from a plan, its steps are drawn underneath in their zone colors, up to each step’s target.`, refs: profile.ftp > 0 ? [{ v: profile.ftp, label: `FTP ${profile.ftp}` }] : [] });
+    if (samples.some((s) => s.hr != null)) list.push({ key: 'hr', title: 'Heart rate', unit: 'bpm', color: 'var(--z5)', get: (p) => p.hr, explain: `Beats per minute.${(ride ? profile.lthr : footLthr(profile)) ? ` The dashed line is your threshold heart rate.${ride ? ' When the ride was from a plan, its steps are drawn underneath, up to the heart rate that matches each step’s target.' : ''}` : ''}`, refs: (ride ? profile.lthr : footLthr(profile)) ? [{ v: ride ? profile.lthr : footLthr(profile), label: `threshold ${ride ? profile.lthr : footLthr(profile)}` }] : [] });
     if (ride && samples.some((s) => s.ve != null)) list.push({ key: 've', title: 'Breathing', unit: 'L/min', color: 'var(--z2)', get: (p) => p.ve, second: { get: (p) => p.br, color: 'var(--ink-3)', unit: 'breaths a minute' },
       explain: 'From your breathing sensor. The line is ventilation, the liters of air you breathe a minute, as a 30-second average; the thinner line is breaths a minute, on its own scale at the right.',
       readout: (p) => [p.ve != null ? `ventilation ${plateau != null && p.br != null && p.br >= plateau - 0.05 ? 'at least ' : ''}${Math.round(p.ve)} L/min` : '', p.br != null ? `${brShown(p.br, plateau)} breaths a minute` : '', p.tv != null ? `breath size ${p.tv.toFixed(1)} L` : ''].filter(Boolean).join(' · ') || undefined,
@@ -228,11 +234,13 @@ function Panel({ samples, panel, xOf, xMax, fmtX, hover, onHover, analysis, padR
             {s.targetLow < s.targetHigh && s.targetLow > lo && <line x1={x1} x2={x2} y1={y(s.targetLow)} y2={y(s.targetLow)} stroke={colour} stroke-opacity="0.6" />}
           </g>;
         })}
-        {panel.refs?.map((r) => <g key={r.label}><line x1={padL} x2={W - padR} y1={y(r.v)} y2={y(r.v)} stroke="var(--line-2)" stroke-dasharray="3 4" /><text x={W - padR - 2} y={y(r.v) - 2} fill="var(--ink-3)" font-size="10" text-anchor="end">{r.label}</text></g>)}
+        {panel.refs?.map((r) => <g key={r.label}><line x1={padL} x2={W - padR} y1={y(r.v)} y2={y(r.v)} stroke="var(--line-2)" stroke-dasharray="3 4" /></g>)}
         {area && <path d={area} fill={panel.color} fill-opacity="0.18" />}
         {d2 && <path d={d2} fill="none" stroke={panel.second!.color} stroke-width="0.9" stroke-linejoin="round" />}
         {d2 && [lo2, (lo2 + hi2) / 2, hi2].map((t, i) => <text key={`r${i}`} x={W - 2} y={Math.min(H - padB, Math.max(padT + 8, y2(t) + 3))} fill="var(--ink-3)" font-size="10" text-anchor="end">{Math.round(t)}</text>)}
         <path d={d} fill="none" stroke={panel.color} stroke-width="1.4" stroke-linejoin="round" />
+        {/* On the side of its line that the ride's last part leaves free, so that the ride does not strike the words through (24 Dec 2026). */}
+        {panel.refs?.map((r) => <text key={r.label} x={W - padR - 2} y={y(r.v) + (endsAbove(present, r.v) ? 10 : -2)} fill="var(--ink-3)" font-size="10" text-anchor="end">{r.label}</text>)}
         {hover != null && <line x1={x(xOf(samples[hover]))} x2={x(xOf(samples[hover]))} y1={padT} y2={H - padB} stroke="var(--accent)" />}
         {hover != null && hv != null && <circle cx={x(xOf(samples[hover]))} cy={y(hv)} r="3" fill="var(--accent)" />}
       </svg>

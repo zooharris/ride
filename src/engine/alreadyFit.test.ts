@@ -16,10 +16,11 @@ function planAt(ctl: number, hours: number) {
 const said = (p: ReturnType<typeof planAt>) => p.decisions.find((d) => /itness/.test(d) && d.includes(`${p.requiredCtl}`))!;
 
 describe('a plan for a goal the rider is already fit enough for', () => {
-  it('below what the event needs, fitness needs to rise, as before', () => {
+  it('below what the event needs, says what it needs and where the plan takes it', () => {
     const p = planAt(30, 10);
     expect(p.requiredCtl).toBeGreaterThan(30);
-    expect(said(p)).toContain(`needs to rise from 30 toward ${p.requiredCtl}`);
+    expect(said(p)).toContain(`Your fitness is 30 today, and the goal needs about ${p.requiredCtl}.`);
+    expect(said(p)).toContain(`expected to take it to about ${p.projectedCtl} at the start of the taper`);
     expect(p.advice).toContain('fitness should reach about');
   });
   it('above it, says so, and what the plan does with it, by the plan’s own line', () => {

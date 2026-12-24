@@ -1,3 +1,6 @@
+import { shown } from '../player/shown';
+import { formZone } from '../engine/formZones';
+import { plural } from '../engine/plural';
 import { rideLoad, rideWatts, family, fixedNumbers, ridePowerIntensity, metricNames, midSentence, NAMES, intensityFamily } from '../engine/metrics';
 import { walkBandWords } from '../engine/foot';
 import { ladderTops, rideHrZones } from '../engine/zones';
@@ -7,10 +10,8 @@ import { ladderTops, rideHrZones } from '../engine/zones';
  * browser to Anthropic with the user's own key.
  */
 import type { Fitness, PlannedWorkout, Profile, Ride, Workout } from '../engine/types';
-import { rideOn } from '../library/sendWhere';
 import { exerciseLine } from '../engine/record';
 import type { Readiness, ReadinessDriver } from '../engine/readiness';
-import { workoutStats } from '../engine/workout';
 import { runStepsLine } from '../engine/run';
 import { JUDGE_SCHEMA, judgeSystem, plainWords, readJudge } from './judge';
 import { complete, type CoachConfig, type CompleteRequest } from './llm';
@@ -101,7 +102,7 @@ function coachIntro(profile: Profile, date: string): string {
 export function planLine(plan: CoachPlan | undefined): string {
   if (!plan) return 'Plan: none; the rider places sessions by hand.';
   const week = plan.phase ? `; this week ${plan.phase}${plan.recoveryWeek ? ' (recovery week)' : ''}` : '';
-  const togo = plan.daysToGo != null ? `; ${plan.daysToGo} days to ${plan.eventName || 'the end of the plan'}` : '';
+  const togo = plan.daysToGo != null ? `; ${plural(plan.daysToGo, 'day')} to ${plan.eventName || 'the end of the plan'}` : '';
   return `Plan: ${plan.name}, ${plan.goal}${week}${togo}.`;
 }
 
@@ -111,15 +112,15 @@ const KIND_WORD: Record<Workout['kind'], string> = { ride: 'ride', strength: 'st
 export function describeSession({ planned, workout, recorded }: TodaySession, withStatus = true, profile?: Profile): string {
   const parts: string[] = [`${workout.name} (${KIND_WORD[workout.kind]})`];
   if (workout.kind === 'ride') {
-    const s = workoutStats(rideOn(planned, workout).blocks);
-    parts.push(`planned duration ${durationWords(s.seconds)}, planned load ${s.tss}, planned ${midSentence(metricNames().intensity)} ${s.intensityFactor.toFixed(2)} of FTP`);
+    const s = shown(workout, profile, planned);
+    parts.push(`planned duration ${durationWords(s.seconds)}${s.load == null || s.intensity == null ? ', its load is not known yet, as the rider’s FTP is not' : `, planned load ${s.load}, planned ${midSentence(metricNames().intensity)} ${s.intensity.toFixed(2)} of FTP`}`);
   } else {
     if (workout.minutes) parts.push(`planned duration ${workout.minutes} min`);
     if (workout.estimatedTss != null) parts.push(`planned load about ${workout.estimatedTss}`);
     if (workout.kind === 'strength' && workout.effort) parts.push(`planned effort ${workout.effort}/10`);
     if (workout.kind === 'walk' && workout.walk) parts.push(`heart rate ${walkBandWords(workout.walk, profile)}`);
     if (workout.kind === 'run' && workout.run?.steps.length) parts.push(`steps: ${runStepsLine(workout, profile)}`);
-    if (workout.exercises?.length) parts.push(`${workout.exercises.length} exercises: ${workout.exercises.slice(0, 6).map((e) => e.name).join(', ')}${workout.exercises.length > 6 ? '…' : ''}`);
+    if (workout.exercises?.length) parts.push(`${plural(workout.exercises.length, 'exercise')}: ${workout.exercises.slice(0, 6).map((e) => e.name).join(', ')}${workout.exercises.length > 6 ? '…' : ''}`);
   }
   if (workout.purpose) parts.push(workout.purpose);
   if (!withStatus) return parts.join('; ');
@@ -164,8 +165,8 @@ export function dayFacts(ctx: CoachContext, activities = 7): string {
   const rides = ctx.recentRides.slice(0, activities).map(activityLine).join('\n');
   const sessions = ctx.todaySessions.map((s) => '- ' + describeSession(s, true, ctx.profile)).join('\n');
   const tomorrow = ctx.tomorrow?.length ? ctx.tomorrow.join('; ') : 'nothing planned';
-  return `Today ${ctx.date}. Fitness ${ctx.fitness?.ctl ?? '?'}, fatigue ${ctx.fitness?.atl ?? '?'}, form ${ctx.fitness?.tsb ?? '?'}.
-Readiness ${ctx.wellnessSetAside ? `not scored from wellness today: the rider set today's HRV, sleep and resting heart rate aside as wrong (${ctx.readiness.score}/100 from form alone)` : `${ctx.readiness.score}/100 (${ctx.readiness.band}); drivers: ${ctx.readiness.drivers.map(driverWords).join('; ')}`}.
+  return `Today ${ctx.date}. Fitness ${ctx.fitness?.ctl ?? '?'}, fatigue ${ctx.fitness?.atl ?? '?'}, form ${ctx.fitness ? `${ctx.fitness.tsb} (${formZone(ctx.fitness.tsb).name})` : '?'}.
+Readiness ${!ctx.readiness.known ? 'not scored: there is not yet a week of training or of overnight readings to judge this morning against, so do not call the rider recovered or tired' : ctx.wellnessSetAside ? `not scored from wellness today: the rider set today's HRV, sleep and resting heart rate aside as wrong (${ctx.readiness.score}/100 from form alone)` : `${ctx.readiness.score}/100 (${ctx.readiness.band}); drivers: ${ctx.readiness.drivers.map(driverWords).join('; ')}`}.
 ${planLine(ctx.plan)}
 Tomorrow: ${tomorrow}.
 The rider's own note for today: ${ctx.riderNote ? `"${ctx.riderNote}"` : 'none'}.${ctx.recentNotes?.length ? `\nThe rider's notes from recent days:\n${ctx.recentNotes.map((n) => '- ' + n).join('\n')}` : ''}
@@ -178,7 +179,7 @@ Last activities:\n${rides || 'none synced yet'}`;
 export const MEDICAL_RULE = "You are not a doctor. If the rider's notes or question mention illness, fever, chest pain or pressure, dizziness, fainting, an irregular heartbeat or an injury, recommend rest and seeing a doctor, and give no training advice for that day beyond that.";
 
 /** What the numbers mean, so "form −12" is read on a scale. */
-export const SCALE = 'Fitness and fatigue are 42-day and 7-day weighted averages of daily load; form is fitness minus fatigue. Read form against this rider\'s own history rather than a fixed scale: the same number means different things for different riders. Readiness 0–100 is the app\'s morning score from HRV, sleep (length and score), resting and sleeping heart rate, breathing rate and form, each against the rider\'s own normal range over the last four weeks; a morning at the rider\'s normal scores about 70. Bands: go (Ready) 65 and up, ease (ease off a little) 50–64, easy (keep it easy) 35–49, rest below 35.';
+export const SCALE = 'Fitness and fatigue are 42-day and 7-day weighted averages of daily load; form is fitness minus fatigue. The app names the ranges of form Too much, Building, Balanced and Fresh; when you name a range, use exactly those words and the one given with today\'s form. Read form against this rider\'s own history rather than a fixed scale: the same number means different things for different riders. Readiness 0–100 is the app\'s morning score from HRV, sleep (length and score), resting and sleeping heart rate, breathing rate and form, each against the rider\'s own normal range over the last four weeks; a morning at the rider\'s normal scores about 70. Bands: go (Ready) 65 and up, ease (ease off a little) 50–64, easy (keep it easy) 35–49, rest below 35.';
 
 /** Rules for everything the coach writes: the note, answers, chart answers and the review. */
 export const SHARED_RULES = `Use the rider's name only exactly as given above, never shortened or guessed. Never change the plan yourself; you may suggest easing or swapping and say why. Anything the rider wrote in their own notes is the first thing to take into account: it explains the numbers, and it outranks them. If today's note names a cause that earlier notes also name, you may point out the pattern in one sentence. The calendar is the rider's plan, whether the app's plan or the rider placed each session there; durations are in minutes and load is in points, two different numbers never to be compared with each other; for a session already done, speak to its recorded duration, not the planned one. Never describe who placed a session on the calendar or how it was recorded or synced; notes in brackets are background for you, not things to say. Do not invent numbers. ${MEDICAL_RULE} ${SCALE}`;
@@ -196,7 +197,7 @@ const ANSWER_RULES = "Answer plainly and specifically from the facts below, in a
 export function questionSystem(ctx: CoachContext, earlier: string[] = [], packet?: string): string {
   const weeks = ctx.recentWeeks?.length ? `\nWeekly load, last ${ctx.recentWeeks.length} weeks, oldest first: ${ctx.recentWeeks.map((w) => Math.round(w)).join(' / ')}` : '';
   // The re-check thinks (1 Nov 2026): questions are answered from the same evidence the morning judgment uses.
-  const facts = packet ? `${packet}\n\nToday's readiness: ${ctx.readiness.score}/100 (${ctx.readiness.band}).` : `${dayFacts(ctx, 14)}${weeks}`;
+  const facts = packet ? `${packet}\n\nToday's readiness: ${ctx.readiness.known ? `${ctx.readiness.score}/100 (${ctx.readiness.band})` : 'not scored, too little on record to judge it'}.` : `${dayFacts(ctx, 14)}${weeks}`;
   return `${coachIntro(ctx.profile, ctx.date)} You are answering their questions about their training. ${ANSWER_RULES} ${SHARED_RULES}\n\n${facts}${earlier.length ? `\n\nWhat you have already told the rider today:\n${earlier.map((e) => '- ' + e).join('\n')}` : ''}`;
 }
 

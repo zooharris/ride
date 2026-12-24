@@ -17,7 +17,7 @@
  * Saving: off for everyone until the rider turns it on; then each session ridden in Antogo's player is written once,
  * when it is saved, marked as Cockpit marks its rides so no app counts it twice. Never a discarded or simulated one.
  */
-import { db, getSetting, setSetting } from './data/db';
+import { db, getSetting, setSetting, riderProfile } from './data/db';
 import { healthSource, takeReadings } from './data/sources';
 import type { Ride, Wellness } from './engine/types';
 import type { Recording } from './player/types';
@@ -177,7 +177,7 @@ export function antogoMade(w: HealthWorkoutSummary): boolean {
 async function takeWorkouts(list: HealthWorkoutSummary[], port: HealthPort, prog: HealthProgress): Promise<{ seen: string[]; added: number; matched: number }> {
   const seen = new Set(prog.seen);
   let added = 0, matched = 0;
-  const profile = (await db.profile.get('me')) ?? undefined;
+  const profile = (await riderProfile()) ?? undefined;
   for (const w of list) {
     if (!w?.uuid || seen.has(w.uuid)) continue;
     const k = kindOf(w);

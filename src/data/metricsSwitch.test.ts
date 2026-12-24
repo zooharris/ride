@@ -473,8 +473,9 @@ describe('a plan under way', () => {
     expect(planFamily({ metrics: { family: 'effective', scoring: 'simulated', numbers: 3 as never } })).toBeUndefined();
     expect(await replan(await loadAppData())).toBeNull();
     await putPlan({ ...p, metrics: { family: 'effective', ratio: 0.8 } });
-    expect(await replan(await loadAppData())).toBeNull();                      // not ready
-    await setSetting(READY_KEY, true); await refreshMetrics();
+    await db.rides.put(plain('old', day(T0, -30))); await setSetting(READY_KEY, false);
+    expect(await replan(await loadAppData())).toBeNull();                      // not ready: a past ride still waits for its figures
+    await db.rides.delete('old'); await setSetting(READY_KEY, true); await refreshMetrics();
     expect(await replan(await loadAppData())).not.toBeNull();
   }, 60_000);
 });

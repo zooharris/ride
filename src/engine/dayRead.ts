@@ -1,3 +1,4 @@
+import { plural } from './plural';
 import { addDays } from './load';
 import type { SessionType } from './generate';
 import type { Stance } from '../coach/judge';
@@ -110,7 +111,7 @@ export function dayReadOf(i: DayReadInput): DayRead {
   const longEnough = !lastHard || lastHard <= addDays(i.date, -DAY_READ.daysSinceHard);
   if (!yesterdayHard && longEnough) {
     const days = lastHard ? Math.round((Date.parse(i.date) - Date.parse(lastHard)) / 864e5) : undefined;
-    return make('sweetspot', Math.min(usual, DAY_READ.qualityMax), `You are ready, and ${days ? `your last hard ride was ${days} days ago` : 'you have had no hard ride in two weeks'}: a sweet-spot session.`);
+    return make('sweetspot', Math.min(usual, DAY_READ.qualityMax), `You are ready, and ${days ? `your last hard ride was ${plural(days, 'day')} ago` : 'you have had no hard ride in two weeks'}: a sweet-spot session.`);
   }
   return make('endurance', usual, yesterdayHard ? 'Yesterday was hard: steady endurance today.' : 'A hard ride in the last few days: steady endurance today.');
 }

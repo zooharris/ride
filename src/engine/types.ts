@@ -31,7 +31,8 @@ export interface Profile {
    * carry it unread.
    */
   maxHrLearned?: number;
-  restingHr: number;    // bpm
+  /** Beats a minute; 0 while not known (24 Dec 2026). */
+  restingHr: number;
   /**
    * The rider's zone tables. Each has a mode: 'pct' (shares of the threshold,
    * which move when the threshold changes) or 'abs' (watts or bpm, which stay
@@ -76,7 +77,7 @@ export interface Profile {
   /**
    * First-run setup without made-up numbers (13 Nov 2026): a number listed here is not the rider's own. With an
    * `estimate`, it is the app's estimate, shown marked as one ("estimate from your age"). Without, it is not known:
-   * the stored figure is a stand-in for the maths only and is never shown, and no target is built on it. An entry
+   * the stored figure is a stand-in kept for devices on older versions, and every reader gets 0 instead (engine/known). An entry
    * goes when the rider types the number, a test sets it, Intervals.icu supplies it, or (max heart rate) a recording
    * shows a higher one. Absent for every rider set up before: their numbers are theirs.
    */
@@ -99,7 +100,8 @@ export interface Profile {
   weightUnits?: 'lb' | 'kg';
   /** First day of the week on calendars, lists and printouts: 0 = Sunday, 1 = Monday. */
   weekStartsOn?: 0 | 1;
-  rideDays: number[];   // 0 = Sunday .. 6 = Saturday
+  /** 0 = Sunday .. 6 = Saturday; empty until the rider chooses (24 Dec 2026). */
+  rideDays: number[];
   hoursPerWeek: number;
 }
 
@@ -141,6 +143,11 @@ export interface WorkoutStep {
   watts?: [low: number, high: number];
   /** Only on a ride as shown: a test's set watts, shown as the one number the trainer holds and judged in its range. */
   single?: boolean;
+  /**
+   * The Ramp Test for a rider whose FTP is not known (24 Dec 2026): the step is this many watts, and a share of nothing.
+   * `intensity` then only gives its height in a drawing; no zone, percentage, load or heart rate is said of it.
+   */
+  fixedWatts?: number;
 }
 
 /**
@@ -293,6 +300,8 @@ export interface PlannedWorkout {
   sentOn?: string;
   activityId?: string;
   note?: string;
+  /** A ride started from the Library, not from the calendar, made this entry for itself (24 Dec 2026): done, but never planned. */
+  extra?: boolean;
   /** Set when a plan put this on the calendar; hand-added sessions have none. */
   planId?: string;
   /** The plan's name when it was put here, so a plan record lost to a sync can be rebuilt under its real name. */
@@ -382,6 +391,8 @@ export interface ActivityEdit {
   rpe?: number;
   /** Made by the Antogo ride player (uploaded from a ride on the trainer). Only such activities may ever be deleted by the Garmin rule. */
   source?: 'veloiq';
+  /** Ridden on a simulated trainer or sensor, for practice (engine/practice). */
+  practice?: boolean;
   /** The rider chose to keep Antogo's recording over the Garmin's: the Garmin rule leaves it alone. */
   keepVeloiq?: boolean;
   /** Ridden with a breathing strap (its name): every device reads the breathing back for the activity's page. */
@@ -463,10 +474,10 @@ export interface Ride {
   streamV?: number;
   /** Left out of training load by the rider: what `effectiveLoad` would have been, beside `uncountedTss`. */
   uncountedEffective?: number;
-  /** How `tss` was arrived at: 'power', 'heart-rate', Intervals.icu's own load, or a duration estimate (no power, no heart rate). */
-  tssBasis?: 'power' | 'heart-rate' | 'intervals' | 'estimate' | 'effort';
-  /** Not training: a "ride" at car speed, or a recording too short to mean anything. Counts 0 and is hidden from lists. */
-  notTraining?: 'drive' | 'trivial';
+  /** How `tss` was arrived at: 'power', 'heart-rate', Intervals.icu's own load, or a duration estimate (no power, no heart rate). 'waiting': power or heart rate was recorded, but neither the FTP nor the threshold heart rate it would be scored against is known yet, so there is no `tss`. */
+  tssBasis?: 'power' | 'heart-rate' | 'intervals' | 'estimate' | 'effort' | 'waiting';
+  /** Not training: a "ride" at car speed, a recording too short to mean anything, or a practice ride on a simulated trainer (engine/practice). Counts 0 and is hidden from lists. */
+  notTraining?: 'drive' | 'trivial' | 'practice';
   averageCadence?: number;
   averageSpeedMs?: number;
   averageTempC?: number;

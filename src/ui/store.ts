@@ -194,13 +194,13 @@ export function sessionHref(p: { status: string; activityId?: string }, workoutI
 }
 
 /** This device's pull from Intervals.icu: when it last succeeded, when it last failed, and whether one is running now. */
-export function useSyncState(): { last?: string; errorAt?: string; running: boolean } {
-  const [state, setState] = useState<{ last?: string; errorAt?: string; running: boolean }>({ running: syncRunning() });
+export function useSyncState(): { last?: string; errorAt?: string; running: boolean; /** Intervals.icu is connected; undefined until read. Without it there is no sync to report on. */ connected?: boolean } {
+  const [state, setState] = useState<{ last?: string; errorAt?: string; running: boolean; connected?: boolean }>({ running: syncRunning() });
   useEffect(() => {
     let alive = true;
     const read = async () => {
-      const s = await db.sync.get('intervals');
-      if (alive) setState({ last: s?.lastActivitySync, errorAt: s?.lastErrorAt, running: syncRunning() });
+      const [s, c] = await Promise.all([db.sync.get('intervals'), credentials()]);
+      if (alive) setState({ connected: !!c, last: s?.lastActivitySync, errorAt: s?.lastErrorAt, running: syncRunning() });
     };
     read();
     listeners.add(read);

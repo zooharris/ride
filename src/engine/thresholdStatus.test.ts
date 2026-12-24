@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { breathFrom, breathNotices, thresholdStatus } from './thresholdStatus';
+import { breathSourceWords } from './breathLog';
+import { usedWords } from './thresholdHistory';
 import type { Profile } from './types';
 
 const today = '2026-11-28';
@@ -18,6 +20,15 @@ describe('the thresholds in one place', () => {
     expect(rows.find((r) => r.key === 'ftp')).toMatchObject({ value: '250 W', setOn: '2026-11-07', from: 'Ramp Test in Antogo' });
     expect(rows.find((r) => r.key === 'vt1')).toMatchObject({ value: '60 L/min', from: 'Ramp Test of 7 Nov' });
     expect(rows.find((r) => r.key === 'lthr')?.from).toBeUndefined();
+  });
+  it('says plainly that a number came from a practice ride, and never calls it verified or a test of the rider’s (24 Dec 2026)', () => {
+    for (const e of [{ source: 'stc', note: 'Practice STC test' }, { source: 'test', note: 'Practice ramp test' }, { source: 'test', note: 'Practice 20-minute test' }] as const) {
+      const rows = thresholdStatus(p, { ftp: { entries: [{ from: '2026-11-07', value: 250, at: '', ...e }] }, lthr: { entries: [{ from: '2026-10-01', value: 160, at: '', source: 'test', note: 'Practice ramp test' }] }, tests: [], today });
+      expect(rows[0].status).toEqual({ words: 'from a practice ride', verified: false });
+      expect([rows[0].from, rows[1].from]).toEqual(['from a practice ride', 'from a practice ride']);
+      expect(usedWords({ value: 250, why: { kind: 'history', entry: { from: '2026-11-07', value: 250, at: '', ...e } } }, 'W', today)).toContain('(from a practice ride,');
+    }
+    expect(breathSourceWords('practice')).toBe('from a practice ride');
   });
   it('leaves a number that is not known without a value', () => {
     const rows = thresholdStatus({ ...p, unsure: { ftp: {} }, vt1Ve: undefined }, { tests: [], today });

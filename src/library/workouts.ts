@@ -147,9 +147,10 @@ export const CORE: Workout[] = [
 
   // Tests
   // 29 Oct 2026 (Step 1): a real test. The player builds its own open-ended ramp from the step size the rider picks;
-  // these blocks only draw the familiar shape in the Library and on the calendar.
+  // these blocks only give the plan's own sums a test to count. Every screen draws and measures the test as the player
+  // lays it out (player/timeline, laidOut).
   lib({ id: 'lib-ramp', name: 'Ramp Test', family: 'test', phases: ['any'], bases: ['power'], trainerOnly: true, test: 'ramp',
-    purpose: 'Start easy and add a step every minute until you can’t hold it. Antogo works out your FTP from your best minute and offers to update it. Wear a breathing sensor and it also finds your two breathing thresholds and suggests power, heart-rate and breathing zones from them. About twenty minutes; ride it on the trainer at the start of each block.',
+    purpose: 'Start easy and add a step every minute until you can’t hold it. Antogo works out your FTP from your best minute and offers to update it. Wear a breathing sensor and it also finds your two breathing thresholds and suggests power, heart-rate and breathing zones from them. With its warm-up and cool-down it takes between 20 and 30 minutes, because it ends when you stop. Ride it on the trainer at the start of each block.',
     physiology: 'FTP and VO2max estimates; with a breathing sensor, breathing thresholds (VT1 and VT2).',
     blocks: [step(5, 0.46, { label: 'Warm up' }),step(1, 0.52), step(1, 0.58), step(1, 0.64), step(1, 0.7), step(1, 0.76), step(1, 0.82), step(1, 0.88), step(1, 0.94), step(1, 1.0), step(1, 1.06), step(1, 1.12), step(1, 1.18), step(1, 1.24), step(1, 1.3), step(1, 1.36), testCool(10)] }),
   // Build 1, Stage 3 (22 Dec 2026): the STC test. The player lays out its own steps from the rider's last ramp test

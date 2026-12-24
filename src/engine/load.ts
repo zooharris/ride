@@ -118,6 +118,19 @@ export function fitnessSeries(loads: DayLoad[], from: string, to: string, start 
   return out;
 }
 
+/**
+ * Fitness, fatigue and form carried forward from today over sessions still to do: the one projection, used by the plan
+ * before it is placed, the calendar's dashed lines and Insights (24 Dec 2026; they each had their own, and disagreed).
+ * `now` already holds whatever was done today, so today's sessions still to do are added to it and the days are stepped
+ * from tomorrow. The first point is today with those sessions done.
+ */
+export function carryForward(now: Pick<Fitness, 'date' | 'ctl' | 'atl'>, toDo: DayLoad[], to: string): Fitness[] {
+  const today = toDo.filter((l) => l.date === now.date).reduce((t, l) => t + l.tss, 0);
+  const start = { ctl: now.ctl + today / 42, atl: now.atl + today / 7 };
+  const first = { date: now.date, ctl: round1(start.ctl), atl: round1(start.atl), tsb: round1(start.ctl - start.atl) };
+  return to <= now.date ? [first] : [first, ...fitnessSeries(toDo.filter((l) => l.date > now.date), addDays(now.date, 1), to, start)];
+}
+
 export function* eachDay(from: string, to: string): Generator<string> {
   const d = new Date(from + 'T00:00:00');
   const end = new Date(to + 'T00:00:00');

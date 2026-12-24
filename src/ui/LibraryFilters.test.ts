@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyFilters, filtersFromQuery, filtersToQuery, lastDoneWords, minutesOf, NO_FILTERS, sortsFor, type Filters } from './LibraryFilters';
-import { workoutStats } from '../engine/workout';
+import { shown } from '../player/shown';
 import { recentlyDone } from './favorites';
 import { LIBRARY, libraryById } from '../library/workouts';
 import { readyMadeSessions } from '../library/sessions';
@@ -18,9 +18,9 @@ describe('the shared filters', () => {
     expect(out.length).toBeLessThan(rides.length);
   });
   it('shortest first orders by minutes, longest first the other way', () => {
-    const short = applyFilters(rides, { ...NO_FILTERS, sort: 'length' }, 'ride').map(minutesOf);
+    const short = applyFilters(rides, { ...NO_FILTERS, sort: 'length' }, 'ride').map((w) => minutesOf(w));
     expect(short).toEqual([...short].sort((a, b) => a - b));
-    const long = applyFilters(rides, { ...NO_FILTERS, sort: 'length', desc: true }, 'ride').map(minutesOf);
+    const long = applyFilters(rides, { ...NO_FILTERS, sort: 'length', desc: true }, 'ride').map((w) => minutesOf(w));
     expect(long).toEqual([...long].sort((a, b) => b - a));
   });
   it('search matches the name, and the purpose', () => {
@@ -112,9 +112,9 @@ describe('sorting the Library (10 Nov 2026)', () => {
     expect(applyFilters(rides, { ...NO_FILTERS, sort: 'name', desc: true }, 'ride').map(name)).toEqual([...az].reverse());
   });
   it('training load and intensity follow the figures on the card', () => {
-    const tss = applyFilters(rides, { ...NO_FILTERS, sort: 'tss' }, 'ride').map((w) => workoutStats(w.blocks).tss);
+    const tss = applyFilters(rides, { ...NO_FILTERS, sort: 'tss' }, 'ride').map((w) => shown(w, null).load ?? 0);
     expect(tss).toEqual([...tss].sort((a, b) => a - b));
-    const ifs = applyFilters(rides, { ...NO_FILTERS, sort: 'intensity', desc: true }, 'ride').map((w) => workoutStats(w.blocks).intensityFactor);
+    const ifs = applyFilters(rides, { ...NO_FILTERS, sort: 'intensity', desc: true }, 'ride').map((w) => shown(w, null).intensity ?? 0);
     expect(ifs).toEqual([...ifs].sort((a, b) => b - a));
   });
   it('last done: never done first, then longest ago', () => {

@@ -26,7 +26,7 @@ function facts(r: Ride[], over: Partial<InsightFacts> = {}, wellness: Wellness[]
   const profile = { id: 'me', ftp: 250, lthr: 160, maxHr: 185, weightKg: 75 } as never;
   const assessment = assess({ today: T, profile, rides: r, wellness, planned: [], powerCurve: over.curves?.length ? [5, 60, 300, 1200, 3600].map((s, k) => ({ seconds: s, watts: Math.max(...over.curves!.map((c) => c.w?.[[1, 4, 6, 8, 10][k]] ?? 0)) })) : undefined });
   const last = series[series.length - 1];
-  return { today: T, rides: r, wellness, series, assessment, readiness: last ? readiness(wellness.find((w) => w.date === T), wellness.filter((w) => w.date < T && w.date >= addDays(T, -28)), last.tsb) : undefined, curves: [], tests: [], ftpHistory: [], ftp: 250, lthr: 160, plan: null, planned: [], weekStartOf: ws, ...over };
+  return { today: T, rides: r, wellness, series, assessment, readiness: last ? readiness(wellness.find((w) => w.date === T), wellness.filter((w) => w.date < T && w.date >= addDays(T, -28)), last.tsb, { trainingDays: new Set(r.map((x) => x.date)).size }) : undefined, curves: [], tests: [], ftpHistory: [], ftp: 250, lthr: 160, plan: null, planned: [], weekStartOf: ws, ...over };
 }
 const mornings = (days: number, rhr: (k: number) => number, extra: (k: number) => Partial<Wellness> = () => ({})): Wellness[] => Array.from({ length: days }, (_, i) => ({ date: addDays(T, -(days - 1 - i)), restingHr: rhr(days - 1 - i) + (i % 3) - 1, hrv: 60 + (i % 5) - 2, sleepSeconds: 7.2 * 3600 + (i % 4) * 300, ...extra(days - 1 - i) }));
 const w = (b20: number, date: string, b5 = 320) => ({ id: date, date, w: [900, 800, 600, 500, 420, 380, b5, 290, b20, 240, 230, 0, 0] });
@@ -267,5 +267,23 @@ describe('every question for a rider', () => {
     expect(all.answers.map((a) => [a.id, a.strength])).toEqual([['fitter', 'early'], ['ready', 'early'], ['enough', 'early'], ['mix', 'early']]);
     expect(all.notShown.map((n) => n.id)).toEqual(['profile', 'health']);
     for (const a of all.answers) { expect(a.needs!.length).toBeGreaterThan(20); expect(a.supporting).toEqual([]); }
+  });
+});
+
+describe('the sentences for a rider with little on record (24 Dec 2026)', () => {
+  const one = [{ ...rides(9)[0], date: T }];
+  it('say one of each thing in the singular, and none in words', () => {
+    expect(fitter(facts(one)).needs).toMatch(/You have 1 activity over 1 day\.$/);
+    expect(enough(facts(one)).needs).toMatch(/You have 1 activity over 1 day\.$/);
+    expect(enough(facts([])).needs).toMatch(/You have no activities yet\.$/);
+  });
+  it('a plan none of whose sessions has come due says "None have", never "No have"', () => {
+    const p: InsightPlan = { goal: { kind: 'general', weeks: 8 }, name: 'P', start: T, goalDate: addDays(T, 55), projection: [], requiredCtl: 0 } as never;
+    expect(plan(facts(rides(60), { plan: p, planned: [] }))!.needs).toContain('None have come due so far.');
+    expect(plan(facts(rides(60), { plan: { ...p, start: addDays(T, -5) }, planned: [{ date: addDays(T, -2), status: 'completed' }] }))!.needs).toContain('One has come due so far.');
+  });
+  it('one ride a week is a ride, not rides', () => {
+    const weekly = Array.from({ length: 6 }, (_, k) => ({ ...rides(9)[0], id: `w${k}`, date: addDays(T, -7 * k - 1), seconds: 9000 }));
+    expect(enough(facts([...weekly].reverse())).card!.label).toBe('a week · 1 ride');
   });
 });

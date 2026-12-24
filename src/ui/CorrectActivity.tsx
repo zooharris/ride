@@ -1,3 +1,4 @@
+import { NOT_KNOWN } from '../engine/known';
 import { hasRidePower, rideUncounted } from '../engine/metrics';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
@@ -9,7 +10,6 @@ import { fixWords, validTrim, type Fix } from '../engine/corrections';
 import { getThresholdCtx, thresholdsOf } from '../engine/thresholdCtx';
 import { usedWords } from '../engine/thresholdHistory';
 import { today } from '../engine/load';
-import { isUnknown } from '../engine/known';
 import { renameActivity, saveActivityEffort, saveEffort, setActivityKind, setExcluded, setFix, setFromRideOnward } from '../sync/records';
 import { wholeRecordingOf } from '../sync/ownService';
 import { sportOf } from '../sync/intervals';
@@ -128,10 +128,9 @@ export function CorrectActivity({ ride: r, data, planned, workout, onDifferent, 
     const unit = what === 'ftp' ? 'W' : 'bpm';
     const u = what === 'ftp' ? used.ftp : used.lthr;
     // Where the figure came from is said here, for the rider who opens this; the page's Numbers list the figure alone.
-    const standIn = what === 'ftp' && u?.why.kind === 'now' && isUnknown(profile, 'ftp');
     return (
       <>
-        {u && <p class="small fix-why" style="margin:0 0 6px">{standIn ? `${u.value} W · a stand-in until your FTP is known` : usedWords(u, unit, t, APP_SHORT_NAME)}</p>}
+        {u && <p class="small fix-why" style="margin:0 0 6px">{usedWords(u, unit, t, APP_SHORT_NAME)}</p>}
         <p class="faint small" style="margin:0 0 8px">{what === 'ftp' ? `Training load, intensity and time in power zones are measured against it. If the figure used for this ride is wrong, type the right one.` : `Heart-rate zones and heart-rate load are measured against it${onFoot ? ' (the one on foot, for a walk or run)' : ''}. If the figure used for this activity is wrong, type the right one.`}</p>
         <div class="row wrap" style="gap:8px;align-items:flex-end">
           <div class="field" style="width:130px"><label>{what === 'ftp' ? 'FTP (watts)' : 'Threshold (bpm)'}</label><input inputMode="numeric" value={val} placeholder={own ? String(own) : undefined} aria-label={what === 'ftp' ? 'FTP for this ride, in watts' : 'Threshold heart rate for this activity, in beats per minute'} onInput={(e) => set((e.target as HTMLInputElement).value.replace(/[^\d]/g, ''))} /></div>
@@ -158,10 +157,10 @@ export function CorrectActivity({ ride: r, data, planned, workout, onDifferent, 
   return (
     <section class="section correct">
       <h2>Correct this activity</h2>
-      <p class="faint small" style="margin:4px 0 10px">The recording itself is never changed. Each correction is labeled on this page, can be undone on its own, and stays with the activity through a sync, a restore and a move to another device. Corrections stay in {APP_SHORT_NAME}: they are not sent to Intervals.icu, whose own pages keep showing the activity as recorded.</p>
+      <p class="faint small" style="margin:4px 0 10px">The recording itself is never changed. Each correction is labeled on this page, can be undone on its own, and stays with the activity through a sync, a restore and a move to another device. Corrections stay in {APP_SHORT_NAME}{r.source === 'file' ? '.' : ': they are not sent to Intervals.icu, whose own pages keep showing the activity as recorded.'}</p>
       <div class="panel stack" style="gap:0">
-        {isRide && hadPower && <Item cls="fix-ftp" title="FTP used for this ride" state={used.ftp ? `${used.ftp.value} W` : 'none'}>{thresholdBody('ftp')}</Item>}
-        {hadHr && <Item cls="fix-lthr" title="Threshold heart rate used for this activity" state={used.lthr ? `${used.lthr.value} bpm` : 'none'}>{thresholdBody('lthr')}</Item>}
+        {isRide && hadPower && <Item cls="fix-ftp" title="FTP used for this ride" state={used.ftp ? `${used.ftp.value} W` : NOT_KNOWN}>{thresholdBody('ftp')}</Item>}
+        {hadHr && <Item cls="fix-lthr" title="Threshold heart rate used for this activity" state={used.lthr ? `${used.lthr.value} bpm` : NOT_KNOWN}>{thresholdBody('lthr')}</Item>}
         {(hadPower || hadHr) && (
           <Item cls="fix-leave" title="Leave out the power, or the heart rate" state={[edit?.noPower ? 'power left out' : '', edit?.noHr ? 'heart rate left out' : ''].filter(Boolean).join(', ') || 'both are used'}>
             {isRide && hadPower && (
@@ -204,7 +203,7 @@ export function CorrectActivity({ ride: r, data, planned, workout, onDifferent, 
               <option value="">As recorded ({KIND_WORD[sportOf(r.type, r.averageSpeedMs)]})</option>
               {KIND_CHOICES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
             </select>
-            <span class="faint small">Correct it when the device filed it wrongly (a treadmill walk as a run, say). The training load is worked out again for that kind, and the type in Intervals.icu is corrected too.</span>
+            <span class="faint small">Correct it when the device filed it wrongly (a treadmill walk as a run, say). The training load is worked out again for that kind{r.source === 'file' ? '.' : ', and the type in Intervals.icu is corrected too.'}</span>
           </div>
         )}
         {(r.sport === 'strength' || r.sport === 'mobility' || r.sport === 'walk') && (!planned || (workout && workout.kind !== 'ride')) && (

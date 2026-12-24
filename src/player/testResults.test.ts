@@ -5,7 +5,7 @@ import { LIBRARY } from '../library/workouts';
 import { db, saveProfile } from '../data/db';
 import { buildTimeline } from './timeline';
 import { RideEngine } from './engine';
-import { bestAverage, rampResult, resultFromStreams, testLines, twentyMinResult, vo2maxFromPeak } from './tests';
+import { bestAverage, rampResult, resultFromStreams, testLines, testsWithoutRide, twentyMinResult, vo2maxFromPeak } from './tests';
 import { sentRidesAhead, zonesFollowFtp } from '../ui/testService';
 import type { Recording, Sample } from './types';
 
@@ -164,5 +164,16 @@ describe('the day FTP changed', () => {
     expect((await db.profile.get('me'))!.lthrSetOn).toBe('2026-09-01');
     await saveProfile({ ...profile, lthrSetOn: '2026-09-01', lthr: 163 });
     expect((await db.profile.get('me'))!.lthrSetOn).not.toBe('2026-09-01');
+  });
+});
+
+/** 24 Dec 2026: the Lab listed the one ramp test twice and said "2 tests". */
+describe('each test is listed once', () => {
+  const rides = new Set(['file-a', 'i7']);
+  it('a test saved in Antogo’s own record, or sent on, is its activity’s to list', () => {
+    expect(testsWithoutRide([{ localId: 'file-a' }, { localId: 'file-b', activityId: 'i7' }], rides)).toEqual([]);
+  });
+  it('one not saved yet, or sent and not back, is listed by its recording; one whose activity was deleted is not', () => {
+    expect(testsWithoutRide([{}, { activityId: 'i9', localId: 'file-c' }, { localId: 'file-gone' }], rides)).toEqual([{}, { activityId: 'i9', localId: 'file-c' }]);
   });
 });

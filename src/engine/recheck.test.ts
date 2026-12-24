@@ -52,6 +52,30 @@ describe('Batch 6 C1: a move is one row', () => {
   });
 });
 
+describe('every recommended change says why, in full sentences (24 Dec 2026)', () => {
+  const { planned, workouts } = cal([{ id: 'a', date: SAT, w: LONG }, { id: 'b', date: SUN, w: TEMPO }]);
+  const all = (plan: Plan, opts = {}) => diffPlan(planned, workouts, plan, T, opts);
+  it('added, taken away, replaced and moved', () => {
+    const fri = addDays(T, 4), cases = [...all(planOf([{ date: SAT, w: LONG }, { date: SUN, w: TEMPO }, { date: fri, w: TEMPO }])), ...all(planOf([{ date: SAT, w: LONG }])), ...all(planOf([{ date: SAT, w: TEMPO }, { date: SUN, w: TEMPO }])), ...all(planOf([{ date: fri, w: LONG }, { date: SUN, w: TEMPO }]))];
+    expect(cases.map((c) => c.note)).toEqual(['added', 'removed', 'changed', 'moved']);
+    for (const c of cases) expect(c.why, c.note).toMatch(/^[A-Z].*\.( r)?$/);
+    expect(cases[1].why).toBe('The plan no longer needs this ride, and keeps the day free for rest.');
+    expect(cases[2].why).toMatch(/^It is 1[12]\d minutes shorter than the ride it replaces\./);
+    expect(cases[3].why).toMatch(/^The plan now keeps Saturday free for rest, and this fits better on Friday\./);
+  });
+  it('fitness off the plan’s line is given as the reason only where the change goes that way', () => {
+    const shorter = planOf([{ date: SAT, w: TEMPO }, { date: SUN, w: TEMPO }]);
+    expect(all(shorter, { offLine: -1 })[0].why).toMatch(/^Your fitness is below what the plan expected by now/);
+    expect(all(shorter, { offLine: 1 })[0].why).not.toMatch(/fitness/);
+  });
+  it('a plan that ends short says what would change that, and points nowhere', () => {
+    const review: WeekReview = { from: T, to: T, planned: 0, completed: 0, missed: 0, lines: [] };
+    const said = summarize(review, [], { ...planOf([]), verdict: 'short', fix: 'About 4 more hours a week would close the gap.' }, 50, 50, []).join(' ');
+    expect(said).toContain('The plan is expected to end short of the goal. About 4 more hours a week would close the gap.');
+    expect(said).not.toMatch(/plan page/);
+  });
+});
+
 describe('Batch 6 C2: two weeks on Today, later changes only with a cause', () => {
   const quiet: WeekReview = { from: T, to: T, planned: 3, completed: 3, missed: 0, lines: [], unplannedTss: 0 };
   const near: Change = { date: addDays(T, 3), kind: 'ride', note: 'changed' };
@@ -101,5 +125,33 @@ describe('Batch 6 C3: the quality type holds unless the evidence moves', () => {
     expect(held.weeks.find((w) => w.start === wk.start)!.sessions.some((x) => x.workout.family === other)).toBe(true);
     const moved = generatePlan({ ...req, keepQuality: { scores: { ...base.qualityScores, threshold: base.qualityScores.threshold + 0.5 }, byWeek: { [wk.start]: [other as never] } } });
     expect(moved.weeks.find((w) => w.start === wk.start)!.sessions.filter((x) => x.kind === 'ride').map((x) => x.workout.family)).toContain(was[0]);
+  });
+});
+
+describe('the Ramp Test on a re-check (24 Dec 2026)', () => {
+  const profile: Profile = { name: 'T', ftp: 0, lthr: 0, maxHr: 0, restingHr: 0, weightKg: 70, basis: 'hr', masters: false, units: 'imperial', rideDays: [0, 6], hoursPerWeek: 6, hasPower: true, hasHr: true, unsure: { ftp: {}, lthr: {} } };
+  const req: PlanRequest = { start: T, notBefore: T, goal: { kind: 'general', weeks: 8 }, availability: { hours: [2, 0, 1, 0, 1, 0, 2], outdoor: [true, false, false, false, false, false, true], noBike: [false, false, false, false, false, false, false], equipment: ['bodyweight', 'trainer'], pins: [] }, basis: 'hr', masters: false, profile, assessment: { ...assess({ today: T, profile, rides: [], wellness: [], planned: [] }), asOf: T } };
+  const plan = generatePlan(req), placed = plan.weeks.flatMap((w) => w.sessions);
+  const again = (on: string, done: boolean, p: Profile = profile) => {
+    const byWeek: Record<string, never[]> = {};
+    for (const w of plan.weeks) for (const x of w.sessions) if (x.date >= on && ['tempo', 'sweetspot', 'threshold', 'vo2max', 'anaerobic'].includes(x.type)) (byWeek[w.start] ??= []).push(x.type as never);
+    return generatePlan({ ...req, profile: p, notBefore: on, planStart: placed[0].date, layout: plan.weeks.map((w) => ({ start: w.start, phase: w.phase, budget: w.targetTss })), keepBudgets: true, keepQuality: { scores: plan.qualityScores, byWeek },
+      onCalendar: placed.filter((x) => x.date >= on).map((x) => ({ date: x.date, id: x.workout.id })), pastSessions: placed.filter((x) => x.date < on).map((x) => ({ ...x, ...(done ? {} : { missed: true }) })) }).weeks.flatMap((w) => w.sessions);
+  };
+  const tests = (ss: PlannedSession[]) => ss.filter((x) => x.workout.family === 'test').map((x) => x.date);
+  it('still to come, it stays on its day; done, it is not placed again; missed, it is offered on the next riding day', () => {
+    const on = tests(placed)[0];
+    expect(on).toBe(addDays(T, 1));
+    expect(tests(again(T, true))).toEqual([on]);
+    expect(tests(again(addDays(on, 1), true))).toEqual([]);
+    expect(tests(again(addDays(on, 1), false))).toEqual([addDays(T, 3)]);
+    expect(tests(again(addDays(on, 1), false, { ...profile, ftp: 200, unsure: { lthr: {} } }))).toEqual([]);   // found another way: no test
+  });
+  it('a plan placed before this, with no test on it, keeps its sessions', () => {
+    const old = generatePlan({ ...req, profile: { ...profile, ftp: 200, unsure: undefined, lthr: 160 } });
+    const ss = old.weeks.flatMap((w) => w.sessions), byWeek: Record<string, never[]> = {};
+    for (const w of old.weeks) for (const x of w.sessions) if (['tempo', 'sweetspot', 'threshold', 'vo2max', 'anaerobic'].includes(x.type)) (byWeek[w.start] ??= []).push(x.type as never);
+    const now = generatePlan({ ...req, planStart: ss[0].date, layout: old.weeks.map((w) => ({ start: w.start, phase: w.phase, budget: w.targetTss })), keepBudgets: true, keepQuality: { scores: old.qualityScores, byWeek }, onCalendar: ss.map((x) => ({ date: x.date, id: x.workout.id })), pastSessions: [] });
+    expect(now.weeks.flatMap((w) => w.sessions).filter((x) => x.kind === 'ride').map((x) => `${x.date} ${x.workout.id}`)).toEqual(ss.filter((x) => x.kind === 'ride').map((x) => `${x.date} ${x.workout.id}`));
   });
 });

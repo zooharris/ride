@@ -25,7 +25,7 @@ export const FTP_INFO = 'FTP is the highest power you can hold in a steady state
 export const STC_INFO = 'STC is the amount of work you can do above your FTP before you have to ease off. It is measured in kilojoules, the same unit your bike computer uses for work. Ride a little above FTP and it lasts several minutes. Ride far above FTP and it is gone in a minute or two. Either way the total is about the same. Two riders with the same FTP can have very different STC, which is why the same hard workout can feel easy to one and impossible to the other. Antogo calculates your STC from your ramp test and your STC test.';
 export const RECOVERY_INFO = 'When you ease off below your FTP, your STC comes back. It returns quickly at first and then more slowly. This figure is how much of yours came back in 3 minutes of easy riding during your STC test. The closer you ride to your FTP, the more slowly it comes back. A higher figure means you are ready for the next hard effort sooner.';
 
-const ZONES = ['Recovery', 'Endurance', 'Tempo', 'Threshold', 'VO2max', 'Anaerobic', 'Neuromuscular'];
+const ZONES = ['Recovery', 'Endurance', 'Tempo', 'Threshold', 'VO2max', 'Anaerobic', 'Sprint'];
 const long = (d: string) => fmtDate(d, { month: 'long', day: 'numeric', ...(d.slice(0, 4) === today().slice(0, 4) ? {} : { year: 'numeric' }) });
 const short = (d: string) => fmtDate(d, { month: 'short', day: 'numeric' });
 
@@ -54,15 +54,16 @@ export function StcRows({ profile, ftp, now, history, onGo }: { profile: Profile
   const verified = ftp.status?.verified;
   const back = async (e: StcEntry) => { setBusy(true); toast(await takeVerified(e)); setBusy(false); };
   const invite = 'Take the STC test to measure this';
-  const src = (e: StcEntry) => (e.source === 'rides' ? `Raised by your ride of ${long(e.from)}` : `STC test · ${long(e.tested)}`);
+  const from = (e: StcEntry) => `${e.practice ? 'From a practice ride' : 'STC test'} · ${long(e.tested)}`;
+  const src = (e: StcEntry) => (e.source === 'rides' ? `Raised by your ride of ${long(e.from)}` : from(e));
   return (
     <>
-      <Row name="FTP" title="FTP" info={FTP_INFO} lesson="ftp-steady-state" onGo={onGo} value={ftp.value} none="Not set yet" tag={ftp.value && ftp.status && <StatusTag s={ftp.status} />} range={ftp.range}
+      <Row name="FTP" title="FTP" info={FTP_INFO} lesson="ftp-steady-state" onGo={onGo} value={ftp.value} none="Not known yet" tag={ftp.value && ftp.status && <StatusTag s={ftp.status} />} range={ftp.range}
         from={verified && v ? `STC test · ${long(v.tested)}` : ftp.value ? [ftp.setOn ? `Set ${long(ftp.setOn)}` : '', now?.source === 'test' ? now.note ?? '' : ''].filter(Boolean).join(' · ') : ftp.from}>
         {v && !verified && knownFtp(profile) !== v.ftp && <>Verified on {long(v.tested)}: <b class="num">{v.ftp} W</b>{now?.source === 'rides' ? '. Take the STC test again to verify the new figure.' : <button class="btn sm" disabled={busy} onClick={() => void back(v)}>Use {v.ftp} W again</button>}</>}
       </Row>
       <Row name="Supra-Threshold Capacity (STC)" title="STC" info={STC_INFO} lesson="stc" value={stc && `${kj(stc.value)} kJ`} none={invite} range={stc && `range ${kj(stc.lo)} to ${kj(stc.hi)}`} from={stc && src(stc)} />
-      <Row name="Recovery" title="recovery" info={RECOVERY_INFO} lesson="stc-recovery" value={rec && `${Math.round(rec.back! * 100)}% back`} none={stc ? 'Not measured yet: the next STC test can' : invite} range={rec && 'after 3 minutes easy'} from={rec && `STC test · ${long(rec.tested)}`} />
+      <Row name="Recovery" title="recovery" info={RECOVERY_INFO} lesson="stc-recovery" value={rec && `${Math.round(rec.back! * 100)}% back`} none={stc ? 'Not measured yet: the next STC test can' : invite} range={rec && 'after 3 minutes easy'} from={rec && from(rec)} />
       {!stc && <div class="th-invite"><span class="small muted">One session on the trainer: two efforts at a set wattage, 3 minutes easy between. It verifies your FTP and measures your STC and recovery.</span><a class="btn primary sm" href="#/workout/lib-stc">STC test</a></div>}
     </>
   );
@@ -78,7 +79,7 @@ export function useZonesFrom(profile: Profile | null | undefined, history: StcHi
   useEffect(() => { let alive = true; if (history) void latestRampFtp(history).then((x) => { if (alive) setRamp(x); }); return () => { alive = false; }; }, [history, now?.value]);
   const verified = lastVerified(history), stc = stcOn(history, today());
   if (!profile || !verified || !stc || !knownFtp(profile)) return undefined;
-  return { verified, stc, ramp: ramp ?? verified.rampFtp, now, hold: holdFtp(profile, verified, now) };
+  return { verified, stc, ramp, now, hold: holdFtp(profile, verified, now) };
 }
 
 /** The one choice, and how long each power can be held. */
@@ -101,7 +102,7 @@ export function ZonesFromAndHold({ profile, z, onChanged }: { profile: Profile; 
     <>
       {z.ramp && <div class="field stc-from">
         <label>Set my zones from <Info label="Set my zones from" open={open === 'from'} onToggle={() => flip('from')} /></label>
-        {open === 'from' && <Explain title="Set my zones from">Every power zone is a share of one FTP. Your verified FTP is measured, so Antogo recommends it. You can keep the FTP from your ramp test instead.</Explain>}
+        {open === 'from' && <Explain title="Set my zones from">Every power zone is a percentage of one FTP. Your verified FTP is measured, so Antogo recommends it. You can keep the FTP from your ramp test instead.</Explain>}
         <div class="seg" role="group" aria-label="Set my zones from">
           <button class={onV ? 'on' : ''} aria-pressed={onV} disabled={busy} onClick={() => void pick('v')}>Verified FTP ({z.verified.ftp} W)</button>
           <button class={onR ? 'on' : ''} aria-pressed={onR} disabled={busy} onClick={() => void pick('r')}>Ramp-test FTP ({z.ramp} W)</button>
@@ -183,7 +184,7 @@ export function StcHistoryPanel({ history, onChanged }: { history: StcHistory; o
       <p class="muted small" style="margin:8px 0 10px">Each ride's Peak STC use is worked out with the entry in force on its day. Kept on your own devices.</p>
       <div class="th-list stack" style="gap:4px">{list.map((e) => (
         <div class="th-row row wrap small" key={e.from} style="gap:4px 10px;align-items:center;justify-content:space-between">
-          <span><b class="num">{kj(e.value)} kJ</b> from {fmtDate(e.from, { day: 'numeric', month: 'short', year: 'numeric' })} <span class="faint">· {e.source === 'rides' ? 'raised by your rides' : `STC test, range ${kj(e.lo)} to ${kj(e.hi)}`}{e.back != null && e.source === 'stc' ? ` · ${Math.round(e.back * 100)}% back after 3 minutes` : ''}</span></span>
+          <span><b class="num">{kj(e.value)} kJ</b> from {fmtDate(e.from, { day: 'numeric', month: 'short', year: 'numeric' })} <span class="faint">· {e.source === 'rides' ? 'raised by your rides' : `${e.practice ? 'from a practice ride' : 'STC test'}, range ${kj(e.lo)} to ${kj(e.hi)}`}{e.back != null && e.source === 'stc' ? ` · ${Math.round(e.back * 100)}% back after 3 minutes` : ''}</span></span>
           <button class="btn quiet sm" aria-label={`Remove the STC from ${short(e.from)}`} onClick={() => void remove(e)}>Remove</button>
         </div>
       ))}</div>

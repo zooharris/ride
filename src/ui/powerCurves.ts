@@ -80,7 +80,9 @@ async function run(rides: Ride[], ctx0?: CurveContext): Promise<void> {
   // And (2A) rides of the last 12 weeks read before breathing was kept.
   const breathFrom = addDays(today(), -84);
   const hrFrom = addDays(today(), -365);
-  const stale = ctx0 ? withPower.filter((r) => { const c = have.get(r.id); return !!c && (c.v !== CURVE_VERSION || (!c.judged && !!ctx0.sessionOf(r.id)) || (!!c.judged && c.jv !== JUDGE_VERSION) || (c.bv !== BREATH_VERSION && (r.date >= breathFrom || !!c.veAtPower?.length)) || (r.date >= hrFrom && c.hv !== HR_VERSION) || c.dv !== DETAIL_VERSION || (r.date >= hrFrom && c.late?.v !== LATE_VERSION)); })
+  // Read before the rider had an FTP or a threshold heart rate, so without what is measured against them: read again now there is one.
+  const readWithout = (c: PowerCurve) => (c.ftpAtBuild === 0 && ctx0!.profile.ftp > 0) || (c.lthrAtBuild === 0 && ctx0!.profile.lthr > 0);
+  const stale = ctx0 ? withPower.filter((r) => { const c = have.get(r.id); return !!c && (c.v !== CURVE_VERSION || readWithout(c) || (!c.judged && !!ctx0.sessionOf(r.id)) || (!!c.judged && c.jv !== JUDGE_VERSION) || (c.bv !== BREATH_VERSION && (r.date >= breathFrom || !!c.veAtPower?.length)) || (r.date >= hrFrom && c.hv !== HR_VERSION) || c.dv !== DETAIL_VERSION || (r.date >= hrFrom && c.late?.v !== LATE_VERSION)); })
     .sort((a, b) => Number(b.date >= recent) - Number(a.date >= recent) || b.date.localeCompare(a.date)) : [];
   // Rides with no power meter (30 Nov 2026): their top speed and the heart rate they held, for Records, read only from
   // a recording already on this device (its cached copy, or its own file). Nothing is asked of the data service, and a

@@ -4,7 +4,7 @@ import { applyOwnTo, changeOne, changeOver, improveFromStreams } from './ownServ
 import { mergeFileCopies } from '../import/importer';
 import { sameRide, spanOf } from '../player/twin';
 import { fileRefusal, keepHistory } from './keeper';
-import { db, deviceMade, getSetting, keepingStamp, saveProfile, setSetting } from '../data/db';
+import { db, deviceMade, getSetting, keepingStamp, saveProfile, setSetting, riderProfile } from '../data/db';
 import { addDays, estimatedRideTss, hrTss, looksLikeADrive, powerTss, rideTss, strayDays, today, SCORING_RULES } from '../engine/load';
 import { fillEffective, setOneLoad } from '../engine/metrics';
 import type { ActivityEdit, DoneRecord, PlannedWorkout, Profile, Ride, Wellness, Workout } from '../engine/types';
@@ -19,6 +19,8 @@ import { keepInStep, stepSoon } from '../data/inStep';
 import { ensureHistories, refreshThresholds } from '../data/thresholds';
 import { getThresholdCtx, thresholdsOf } from '../engine/thresholdCtx';
 import { weightSystem } from '../engine/units';
+import { onlyKnown } from '../engine/known';
+import { isPracticeRide, practiceEdit } from '../engine/practice';
 import { backToPlannedDay, toDoneDay } from './doneDay';
 
 export async function credentials(): Promise<IntervalsCredentials | null> {
@@ -59,6 +61,8 @@ async function recordSyncError(e: unknown): Promise<void> {
   try {
     const prev = await db.sync.get('intervals');
     const c = await credentials();
+    // Nothing is connected, so nothing failed: a rider using Antogo by itself has no sync to speak of (24 Dec 2026).
+    if (!c) return;
     await db.sync.put({ ...(prev ?? { key: 'intervals', athleteId: c?.athleteId ?? '' }), key: 'intervals', lastError: (e as Error)?.message ?? String(e), lastErrorAt: new Date().toISOString() });
   } catch { /* nothing more to do */ }
 }
@@ -115,12 +119,12 @@ async function pullAll(): Promise<SyncResult> {
   const oldest = addDays(today(), first ? -120 : -14);
   const newest = addDays(today(), 1);
   // Intervals.icu is where FTP and thresholds live (Garmin feeds it); keep the profile in step.
-  let profile = await db.profile.get('me');
+  let profile = await riderProfile();
   const numbers = await testConnection(c);
   if (profile) {
     const next = { ...applyAthleteNumbers(profile, numbers), id: 'me' as const };
     // A threshold that arrives changed from Intervals.icu adds an entry to Antogo's history from today, saying so.
-    if (JSON.stringify(next) !== JSON.stringify(profile)) { await saveProfile(next, { from: 'service' }, profile); profile = (await db.profile.get('me')) ?? next; }
+    if (JSON.stringify(next) !== JSON.stringify(profile)) { await saveProfile(next, { from: 'service' }, profile); profile = (await riderProfile()) ?? next; }
   }
   // Antogo's histories and the rider's corrections, as they stand now, are what the activities are scored with.
   await refreshThresholds();
@@ -302,7 +306,7 @@ export async function writeRecord(c: IntervalsCredentials, ride: Ride, workoutNa
  */
 export async function rescoreAllOnce(): Promise<boolean> {
   if ((await getSetting<string>('scoringRules', '')) === SCORING_RULES) return false;
-  const [rides, planned, edits, profile] = await Promise.all([db.rides.toArray(), db.planned.toArray(), db.activityEdits.toArray(), db.profile.get('me')]);
+  const [rides, planned, edits, profile] = await Promise.all([db.rides.toArray(), db.planned.toArray(), db.activityEdits.toArray(), riderProfile()]);
   if (!profile) return false;
   const handMatched = new Set(planned.filter((p) => p.matchedByHand && p.activityId).map((p) => p.activityId!));
   // Runs recorded before 21 Oct 2026 were filed as "other"; they are runs now. Nothing else changes kind here.
@@ -377,7 +381,7 @@ export async function recheckMatches(): Promise<number> {
   const [rides, planned, profile] = await Promise.all([
     db.rides.where('date').between(oldest, newest, true, true).toArray(),
     db.planned.where('date').between(oldest, newest, true, true).toArray(),
-    db.profile.get('me'),
+    riderProfile(),
   ]);
   const edits = await db.activityEdits.toArray();
   applyKindEdits(rides, edits, profile);
@@ -436,10 +440,18 @@ export function isTrivialRecording(r: Pick<Ride, 'seconds' | 'elapsedSeconds'>):
 /** The least share of a ride that must have power for the ride to be scored by power. */
 export const POWER_ENOUGH = 0.8;
 
+/** The figures of an activity that rest on an FTP or a threshold heart rate, taken off one that has none: worked out from a stand-in before 24 Dec 2026. A data service's own are left, as they rest on its own settings. */
+function dropUnfounded(r: Ride, has: { ftp: boolean; lthr: boolean }): void {
+  if (!r.ownNumbers && r.source !== 'file') return;
+  if (!has.ftp && r.sport === 'ride') for (const k of ['ftpAtRide', 'intensityFactor', 'effectiveIntensity', 'powerZoneSeconds', 'sweetSpotSeconds', 'workAboveFtpKj', ...(r.carbsEstimated ? ['carbsUsedG', 'effectiveCarbsG'] as const : [])] as const) delete r[k];
+  if (!has.lthr) { delete r.lthrAtRide; delete r.hrZoneSeconds; }
+}
+
 export function scoreActivity(r: Ride, profile: Pick<Profile, 'ftp' | 'lthr'> & Partial<Profile> | undefined | null, opts: { handMatched?: boolean } = {}): void {
   // The thresholds of the activity's day (22 Nov 2026): Antogo's history, the device's FTP where the rider chose that,
   // or their own figure for this activity. They are kept on the activity so its page can say what was used.
   const ctx = getThresholdCtx();
+  if (profile) profile = onlyKnown(profile as Profile);
   const used = ctx ? thresholdsOf(r, profile, ctx) : undefined;
   if (used?.ftp && r.sport === 'ride' && (ctx?.ftp || used.ftp.why.kind === 'you') && r.ftpAtRide !== used.ftp.value) {
     // The FTP the data service kept with the activity stays on record beside the one that scores it.
@@ -449,7 +461,8 @@ export function scoreActivity(r: Ride, profile: Pick<Profile, 'ftp' | 'lthr'> & 
     if (r.normalizedPower && !r.ownNumbers) r.intensityFactor = Math.round((r.normalizedPower / used.ftp.value) * 100) / 100;
   }
   if (used?.lthr) r.lthrAtRide = used.lthr.value;
-  r.notTraining = looksLikeADrive(r) ? 'drive' : !opts.handMatched && isTrivialRecording(r) ? 'trivial' : undefined;
+  if (ctx) dropUnfounded(r, { ftp: !!used?.ftp || !ctx.ftp, lthr: !!used?.lthr });
+  r.notTraining = practiceEdit(ctx?.edits.get(r.id)) ? 'practice' : looksLikeADrive(r) ? 'drive' : !opts.handMatched && isTrivialRecording(r) ? 'trivial' : undefined;
   // Both families (Build 1, Stage 1): Effective Power from the ride's two totals where its recording gave none, and its
   // intensity against the same FTP.
   fillEffective(r, r.ftpAtRide || profile?.ftp || 0);
@@ -461,6 +474,9 @@ export function scoreActivity(r: Ride, profile: Pick<Profile, 'ftp' | 'lthr'> & 
   const hrOnly = r.averageHr ? hrTss(r.seconds, r.averageHr, lthr, ladder) : 0;
   // One load for both families, unless a second is given.
   const set = (tss: number, basis: Ride['tssBasis'], effective?: number) => { setOneLoad(r, tss); r.tssBasis = basis; if (effective != null) r.effectiveLoad = effective; };
+  // What was recorded can be scored, but not yet: its load comes with the first FTP or threshold heart rate the rider has
+  // (24 Dec 2026). Until then it was scored against a stand-in, and every number after it was wrong.
+  const wait = () => { delete r.tss; delete r.effectiveLoad; r.tssBasis = 'waiting'; };
   if (r.sport === 'ride') {
     // A power meter that dropped out for a good part of the ride (22 Nov 2026): the power recorded is not the whole
     // ride's, so heart rate, which was there throughout, scores it.
@@ -468,15 +484,18 @@ export function scoreActivity(r: Ride, profile: Pick<Profile, 'ftp' | 'lthr'> & 
     if (r.normalizedPower && (r.ftpAtRide || profile?.ftp) && !(partial && hrOnly)) set(rideTss(r, profile?.ftp ?? 0, lthr, ladder), 'power', r.effectivePower != null ? powerTss(r.seconds, r.effectivePower, r.ftpAtRide || profile?.ftp || 0) : undefined);
     else if (hrOnly) set(hrOnly, 'heart-rate');
     else if (r.icuLoad) set(r.icuLoad, 'intervals');
+    else if (r.normalizedPower || r.averageHr) wait();
     else set(estimatedRideTss(r.seconds), 'estimate', estimatedRideTss(r.seconds, 'effective'));
   } else if (r.sport === 'walk') {
     if (hrOnly) set(hrOnly, 'heart-rate');
     else if (r.icuLoad) set(r.icuLoad, 'intervals');
+    else if (r.averageHr) wait();
     else set(Math.round(r.seconds / 3600 * 38), 'estimate');
   } else if (r.sport === 'run') {
     // Heart rate first, through the same zone mapping as rides; then Intervals' own load; then 55 an hour.
     if (hrOnly) set(hrOnly, 'heart-rate');
     else if (r.icuLoad) set(r.icuLoad, 'intervals');
+    else if (r.averageHr) wait();
     else set(Math.round(r.seconds / 3600 * 55), 'estimate');
   } else if (r.sport === 'strength') {
     // A strap on the wrist says more than Intervals' guess; and when the session was sent to the
@@ -630,7 +649,8 @@ export async function startChangeOver(): Promise<number> {
   // Second copies of one recording (brought in from a file, and here already) are made one, here as after every sync.
   void mergeFileCopies().then((n) => { if (n) void import('../ui/store').then((m) => m.notify()); }).catch(() => {});
   await refreshThresholds();
-  await ensureHistories();
+  // A page open on the thresholds reads the histories when they appear.
+  if (await ensureHistories()) void import('../ui/store').then((m) => m.notify());
   return changeOver(rescorer(), () => { void import('../ui/store').then((m) => m.notify()); });
 }
 /** Rides with no file: Effective Power from the data service's second-by-second data, in the background (see ownService). */
@@ -654,7 +674,7 @@ export const KEEP_DELAY_MS = 10_000;
 export async function loadHistory(back: string, onProgress: (done: number, total: number) => void): Promise<{ activities: number; wellness: number }> {
   const c = await credentials();
   if (!c) throw new Error('Connect Intervals.icu in Settings first.');
-  const profile = await db.profile.get('me');
+  const profile = await riderProfile();
   const until = today();
   if (back > until) return { activities: 0, wellness: 0 };
   const pieces: Array<[string, string]> = [];
@@ -806,7 +826,7 @@ export async function unmatchRecording(plannedId: string): Promise<void> {
   });
   // The recording keeps its own load again, not the one the rider's effort for this session gave it.
   const r = await db.rides.get(p.activityId);
-  if (r) { const prof = await db.profile.get('me'); scoreActivity(r, prof); await db.rides.put(r); }
+  if (r) { const prof = await riderProfile(); scoreActivity(r, prof); await db.rides.put(r); }
 }
 
 /** The planned length of a session in seconds, when the workout says. */
@@ -854,7 +874,8 @@ export function pairRecordings(planned: PlannedWorkout[], rides: Ride[], workout
   // Every pass, Intervals.icu's own pairing included, needs a believable recording.
   // A session held by a recording that is not among these (`held`) takes only another recording of that same ride.
   const heldFrom = (p: PlannedWorkout, r: Ride) => { const h = held?.get(p.id); return !!h && !sameRide(spanOf(h), spanOf(r)); };
-  const fits = (p: PlannedWorkout, r: Ride) => free(r) && !heldFrom(p, r) && !p.notActivityIds?.includes(r.id) && plausibleFor(r, plannedSeconds(workoutOf(p.workoutId)));
+  // A practice ride completes nothing (engine/practice).
+  const fits = (p: PlannedWorkout, r: Ride) => free(r) && !isPracticeRide(r) && !heldFrom(p, r) && !p.notActivityIds?.includes(r.id) && plausibleFor(r, plannedSeconds(workoutOf(p.workoutId)));
   // Matches the rider made by hand stand first, whatever the day, name or length.
   for (const p of planned) {
     if (!p.matchedByHand || !p.activityId) continue;

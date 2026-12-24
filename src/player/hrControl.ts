@@ -89,7 +89,7 @@ export function startWatts(table: HrPowerTable, zone: number, profile: Pick<Prof
   const higher = Math.min(Infinity, ...zones.filter((z) => z > zone));
   if (Number.isFinite(lower) && (!Number.isFinite(higher) || zone - lower <= higher - zone)) return { watts: round5(table[lower].watts * 1.15 ** (zone - lower)), learned: false };
   if (Number.isFinite(higher)) return { watts: round5(table[higher].watts * 0.87 ** (higher - zone)), learned: false };
-  if (profile.ftp > 0 && profile.ftp !== 200) {
+  if (profile.ftp > 0) {
     const z = ridePowerZones(profile as Profile)[Math.max(0, Math.min(6, zone - 1))];
     const low = z.n === 1 ? z.high * 0.8 : z.low;
     const high = Number.isFinite(z.high) ? z.high : z.low * 1.2;

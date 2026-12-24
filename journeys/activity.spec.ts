@@ -144,9 +144,9 @@ test('Plan my training: today\'s findings without a plan, with one, and what has
   await go(page, '#/plan');
   await expect(page.getByText(/^When the plan was built \(.+\): About 3\.5 hours of riding a week/)).toBeVisible();
   await expect(page.getByText(/^When the plan was built \(.+\): No hard efforts in six weeks, so the FTP in use was unverified/)).toBeVisible();
-  await expect(page.getByText(/^When the plan was built, the first limiter was top-end aerobic power \(VO2max\)\. Check the plan/)).toBeVisible();
+  await expect(page.getByText(/^When the plan was built, the first thing to work on was power in hard efforts of about five minutes \(VO2max\)\. Check the plan/)).toBeVisible();
   await page.getByText(/^What this plan was built on, /).click();
-  await expect(page.locator('.built-on')).toContainText('Limiter worked on first: top-end aerobic power (VO2max), then short, sharp power.');
+  await expect(page.locator('.built-on')).toContainText('What was worked on first: power in hard efforts of about five minutes (VO2max), then power in short, hard efforts of about a minute.');
   await page.locator('.built-on').scrollIntoViewIfNeeded();
   await looksRight(s, info, 'Plan my training, lines that moved');
 });

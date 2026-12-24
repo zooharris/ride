@@ -172,18 +172,19 @@ export function RouteThumb({ thumb, height, width }: { thumb: Thumb & { route: A
 export function EffortThumb({ thumb, profile, height }: { thumb: NonNullable<Thumb['profile']>; profile: Profile; height: number }) {
   const v = thumb.values, N = v.length;
   const threshold = thumb.basis === 'power' ? profile.ftp : profile.lthr;
-  if (!threshold || !N) return null;
-  const zones = thumb.basis === 'power' ? ridePowerZones(profile) : rideHrZones(profile);
+  if (!v.some((x) => x > 0)) return null;
+  // With no threshold known the ride is in no zone: the same shape against its own highest value, in one plain color, with no line for a threshold (24 Dec 2026).
+  const zones = !threshold ? undefined : thumb.basis === 'power' ? ridePowerZones(profile) : rideHrZones(profile);
   const top = Math.max(threshold * (thumb.basis === 'power' ? 1.25 : 1.08), ...v);
-  const floor = thumb.basis === 'hr' ? threshold * 0.55 : 0;   // heart rate never falls to zero: start the scale where easy riding sits
+  const floor = thumb.basis !== 'hr' ? 0 : threshold ? threshold * 0.55 : Math.min(...v.filter((x) => x > 0)) * 0.75;   // heart rate never falls to zero: start the scale where easy riding sits
   return (
     <div class="profile effort-thumb" aria-hidden="true">
       <svg viewBox={`0 0 ${N} ${height}`} preserveAspectRatio="none" style={`height:${height}px`}>
-        <line x1="0" x2={N} y1={height - ((threshold - floor) / (top - floor)) * height} y2={height - ((threshold - floor) / (top - floor)) * height} stroke="var(--line-2)" stroke-dasharray="3 4" vector-effect="non-scaling-stroke" />
+        {zones && <line x1="0" x2={N} y1={height - ((threshold - floor) / (top - floor)) * height} y2={height - ((threshold - floor) / (top - floor)) * height} stroke="var(--line-2)" stroke-dasharray="3 4" vector-effect="non-scaling-stroke" />}
         {v.map((x, i) => {
           if (!x) return null;
           const h = Math.max(1.5, ((x - floor) / (top - floor)) * height);
-          const zone = zoneAt(x, threshold, zones);
+          const zone = zones ? zoneAt(x, threshold, zones) : 1;
           return <rect key={i} x={i} y={height - h} width={1.04} height={h} fill={ZONE_VAR[zone - 1]} />;
         })}
       </svg>

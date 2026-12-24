@@ -30,6 +30,8 @@ export function WorkoutProfile({ blocks, height = 72, hero = false, ratio = 6, t
   const total = steps.reduce((s, st) => s + st.seconds, 0) || 1;
   const H = height;
   const W = Math.round(H * ratio);
+  // Steps in fixed watts, with no FTP for them to be a percentage of: one plain color, no zone and no threshold line (24 Dec 2026).
+  const plain = steps.some((s) => s.fixedWatts != null);
   const maxI = Math.max(1.25, ...steps.map((s) => s.intensityHigh ?? s.intensity));
   const banded = !!targets && H >= BAND_FROM;
   const [on, setOn] = useState<{ i: number; x: number } | null>(null);
@@ -39,7 +41,7 @@ export function WorkoutProfile({ blocks, height = 72, hero = false, ratio = 6, t
     const w = (st.seconds / total) * W;
     const top = st.single ? stepIntensity(st) : Math.max(st.intensity, st.intensityHigh ?? 0);
     const h = Math.max(2, (top / maxI) * H);
-    const at = { x, width: Math.max(w, 0.6), class: on?.i === i ? 'on' : undefined, fill: ZONE_VAR[stepZone(st) - 1], style: hero ? { animationDelay: `${Math.min(i, 40) * 8}ms` } : undefined };
+    const at = { x, width: Math.max(w, 0.6), class: on?.i === i ? 'on' : undefined, fill: ZONE_VAR[plain ? 0 : stepZone(st) - 1], style: hero ? { animationDelay: `${Math.min(i, 40) * 8}ms` } : undefined };
     x += w;
     // The band is the step's range; below it the bar is fainter, down to nothing. A ceiling, a test's set watts and an all-out step have none.
     if (!banded || st.noFloor || st.allOut || st.single || !st.intensityHigh) return <rect key={i} {...at} y={H - h} height={h} />;
@@ -78,11 +80,11 @@ export function WorkoutProfile({ blocks, height = 72, hero = false, ratio = 6, t
     const style = side === 'left' ? { left: `${Math.max(0, on.x - 12)}px` } : side === 'right' ? { right: `${Math.max(0, width - on.x - 12)}px` } : { left: `${on.x}px`, transform: 'translateX(-50%)' };
     return (
       <div class="profile-tip" style={style} role="status">
-        <div class="pt-title"><span class="z" style={`background:${ZONE_VAR[t.zone - 1]}`} />{t.title}</div>
-        <div class="pt-line"><span>{t.time}</span><span>{t.share} of FTP</span></div>
+        <div class="pt-title"><span class="z" style={`background:${ZONE_VAR[plain ? 0 : t.zone - 1]}`} />{t.title}</div>
+        <div class="pt-line"><span>{t.time}</span>{!plain && <span>{t.share} of FTP</span>}</div>
         {/* Power and heart rate with equal weight (10 Nov 2026 evening); breathing beneath when the rider has breathing zones (Step 5, 11 Nov). */}
-        <div class="pt-line"><span>{t.watts}</span><span>{t.bpm}</span></div>
-        {(() => { const b = targets.breath ? stepBreath(s.step, targets.profile) : undefined; return b ? <div class="pt-line"><span>Breathing {breathTargetWords(b)}</span></div> : null; })()}
+        <div class="pt-line"><span>{t.watts}</span>{t.bpm && <span>{t.bpm}</span>}</div>
+        {(() => { const b = targets.breath && !plain ? stepBreath(s.step, targets.profile) : undefined; return b ? <div class="pt-line"><span>Breathing {breathTargetWords(b)}</span></div> : null; })()}
       </div>
     );
   })() : null;
@@ -91,7 +93,7 @@ export function WorkoutProfile({ blocks, height = 72, hero = false, ratio = 6, t
     <div class={`profile${hero ? ' hero' : ''}${targets ? ' has-tip' : ''}${targets?.touch ? ' touch' : ''}`} ref={box} {...handlers}>
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
         {/* threshold line */}
-        <line x1="0" x2={W} y1={H - (1 / maxI) * H} y2={H - (1 / maxI) * H} stroke="var(--line-2)" stroke-dasharray="3 4" />
+        {!plain && <line x1="0" x2={W} y1={H - (1 / maxI) * H} y2={H - (1 / maxI) * H} stroke="var(--line-2)" stroke-dasharray="3 4" />}
         {rects}
       </svg>
       {tip}

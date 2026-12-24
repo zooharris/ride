@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { db, saveProfile } from '../data/db';
+import { saveProfile, riderProfile } from '../data/db';
 import { ensureBreathLog } from '../data/thresholds';
 import { breathNewest, breathSetOf, breathSourceWords, breathTops, sameBreath, type BreathEntry } from '../engine/breathLog';
 import type { Profile } from '../engine/types';
@@ -29,7 +29,7 @@ export function BreathHistoryPanel({ profile, onChanged }: { profile: Profile; o
     if (!await ask(`Put these breathing numbers back?\n\n${breathWords(e)}, from ${day(e.day)}.${tops ? ` Zones 1 to 4 end at ${topsWords(tops)}.` : ''}\n\n${now ? 'They take the place of the ones in use now, which stay in this list.' : 'They are in use at once, here and on your other devices at their next sync.'}`, { ok: 'Put back' })) return;
     setBusy(true);
     try {
-      const p = await db.profile.get('me');
+      const p = await riderProfile();
       if (p) await saveProfile({ ...p, ...e.set, breathSetOn: e.set.breathSetOn ?? e.day }, { breath: 'back' }, p);
       notify(); onChanged();
       toast({ ok: true, text: `Put back: ${breathWords(e).replace(/^./, (c) => c.toLowerCase())}.` });

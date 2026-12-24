@@ -157,6 +157,9 @@ test('in step, an old file restored the ordinary way: nothing newer is replaced'
 });
 
 test('in step, "put everything back as it was": warned first, then the backup wins', async ({ page, browser }, info) => {
+  // Two or three devices, each restored, reloaded and combined: about 65 seconds on Apple's engine on GitHub's usual machines, and over
+  // the ordinary 90 on a slow one (24 Dec 2026: the same code built 1.5 times slower there that night). Each step keeps its own limit.
+  test.setTimeout(180_000);
   const a = await firstDeviceWithAnOldFile(page);
   // A second device, in step, to see that the backup's version reaches it too.
   const b = await newDevice(browser, info, a.s.ledger);
@@ -213,6 +216,9 @@ test('a file newer than the saved copy: its newer data reaches the others', asyn
 });
 
 test('two new devices restored from different files, then joined: the newer of each thing on both', async ({ page, browser }, info) => {
+  // Two or three devices, each restored, reloaded and combined: about 65 seconds on Apple's engine on GitHub's usual machines, and over
+  // the ordinary 90 on a slow one (24 Dec 2026: the same code built 1.5 times slower there that night). Each step keeps its own limit.
+  test.setTimeout(180_000);
   const a = await firstDeviceWithAnOldFile(page);
   const newerFile = await backupFile(page);
   // A different account's saved copy starts empty: the first device to arrive writes it.

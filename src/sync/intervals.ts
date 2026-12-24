@@ -203,7 +203,7 @@ function footSettings(athlete: Record<string, unknown>): Array<Record<string, un
 }
 
 /** Intervals.icu wants a name per zone whenever a table is written, the same count as the table. */
-const HR_ZONE_NAMES = ['Recovery', 'Endurance', 'Tempo', 'Threshold', 'VO2max', 'Anaerobic', 'Neuromuscular'];
+const HR_ZONE_NAMES = ['Recovery', 'Endurance', 'Tempo', 'Threshold', 'VO2max', 'Anaerobic', 'Sprint'];
 
 /**
  * Push FTP, LTHR and max HR to Intervals.icu. This matters: Intervals.icu turns

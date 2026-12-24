@@ -1,3 +1,6 @@
+import { shown } from '../player/shown';
+import { formZone } from '../engine/formZones';
+import { plural } from '../engine/plural';
 import { loadsOf, NUMBERS_NOW, rideLoad, plannedLoad, withNumbers, type NumbersSet } from '../engine/metrics';
 import { coachView } from '../coach/gate';
 import { coachConfig, noteModelResult } from './coachConfig';
@@ -82,7 +85,8 @@ export function waitForMorning(data: AppData, date = today(), hour = new Date().
 }
 
 function minutesOf(w: Workout): number { return Math.round(contribution(w).minutes); }
-function tssOf(w: Workout): number | undefined { const t = contribution(w).tss; return t ? Math.round(t) : undefined; }
+/** None for a ramp test while the rider has no FTP: its load is not known yet. */
+function tssOf(w: Workout, rider: Profile): number | undefined { const t = shown(w, rider).load == null ? 0 : contribution(w).tss; return t ? Math.round(t) : undefined; }
 
 function needsWords(w: PlanWeek | undefined): string | undefined {
   const n = w?.needs;
@@ -104,7 +108,7 @@ function adviceIn(check: Replan): string {
   const { plan } = check, k = check.scale ?? 1;
   if (k === 1) return plan.advice;
   if (plan.verdict === 'no-target') return '';
-  const now = check.fitnessNow, projected = Math.round(plan.projectedCtl * k), required = Math.round(plan.requiredCtl * k);
+  const now = check.fitnessNow, projected = Math.round(check.projected ?? plan.projectedCtl * k), required = Math.round(plan.requiredCtl * k);
   return alreadyThere(plan.verdict, now, projected, required) ?? `${plan.verdict === 'on-track' ? 'On track' : plan.verdict === 'close' ? 'Close' : 'Short'}: fitness should reach about ${projected} against a goal that wants roughly ${required}.`;
 }
 
@@ -133,10 +137,11 @@ export async function judgeInputs(data: AppData, check?: Replan | null, date = t
 
   // 2. This morning.
   const morning: string[] = [];
-  morning.push(setAside ? `The rider set this morning's HRV, sleep and resting heart rate aside as wrong; readiness ${ready.score}/100 comes from form alone.`
+  morning.push(!ready.known ? 'Readiness is not scored: there is not yet a week of training or of overnight readings to judge this morning against. Do not call the rider recovered or tired.'
+    : setAside ? `The rider set this morning's HRV, sleep and resting heart rate aside as wrong; readiness ${ready.score}/100 comes from form alone.`
     : ready.formOnly ? `No overnight numbers this morning; readiness ${ready.score}/100 comes from form alone.`
     : `Readiness ${ready.score}/100 (${ready.band}), each input against the rider's own four-week normal: ${ready.drivers.map(driverWords).join('; ')}.`);
-  if (fit) morning.push(`Fitness ${Math.round(fit.ctl)}, fatigue ${Math.round(fit.atl)}, form ${Math.round(fit.tsb)} (42-day and 7-day weighted daily load; form is fitness minus fatigue).`);
+  if (fit) morning.push(`Fitness ${Math.round(fit.ctl)}, fatigue ${Math.round(fit.atl)}, form ${Math.round(fit.tsb)}, which the app calls ${formZone(fit.tsb).name} (42-day and 7-day weighted daily load; form is fitness minus fatigue).`);
   const forms = series.filter((f) => f.date > addDays(date, -90) && f.date <= date).map((f) => f.tsb).sort((a, b) => a - b);
   if (forms.length >= 30) morning.push(`This rider's form over the last 90 days: lowest ${Math.round(forms[0])}, middle ${Math.round(forms[Math.floor(forms.length / 2)])}, highest ${Math.round(forms[forms.length - 1])}.`);
   const ratio = loadRatio(loadsOf(data.rides), date);
@@ -180,14 +185,14 @@ export async function judgeInputs(data: AppData, check?: Replan | null, date = t
     const ref = `C${++ci}`;
     const hand = !p.planId || !!p.userEdited;
     const status: PacketSession['status'] = p.status === 'completed' ? 'done' : p.status === 'missed' ? 'missed' : 'to do';
-    sessions.push({ ref, date: p.date, kind: w.kind, name: w.subtitle ? `${w.name} (${w.subtitle})` : w.name, minutes: minutesOf(w), tss: tssOf(w), purpose: p.reason ?? w.purpose, status, handPlaced: hand });
+    sessions.push({ ref, date: p.date, kind: w.kind, name: w.subtitle ? `${w.name} (${w.subtitle})` : w.name, minutes: minutesOf(w), tss: tssOf(w, profile), purpose: p.reason ?? w.purpose, status, handPlaced: hand });
     checkSessions.push({ ref, id: p.id, date: p.date, kind: w.kind, name: w.name, minutes: minutesOf(w), done: p.status === 'completed', handPlaced: hand, workoutKey: keyOf(w) });
   }
 
   // 7. The plan.
   const plan: string[] = [];
   if (active) {
-    plan.push(`Plan "${active.name}": ${goalWords(active.goal)}; runs ${active.start} to ${active.goalDate} (${Math.max(0, Math.round((Date.parse(active.goalDate) - Date.parse(date)) / 864e5))} days left).`);
+    plan.push(`Plan "${active.name}": ${goalWords(active.goal)}; runs ${active.start} to ${active.goalDate} (${plural(Math.max(0, Math.round((Date.parse(active.goalDate) - Date.parse(date)) / 864e5)), 'day')} left).`);
     const weeks = [...(active.weeks ?? [])].sort((a, b) => a.start.localeCompare(b.start));
     const cur = weeks.filter((w) => w.start <= date).pop();
     const next = weeks.find((w) => w.start > date);
@@ -251,7 +256,7 @@ export async function judgeInputs(data: AppData, check?: Replan | null, date = t
     const families = kind === 'ride' ? [...new Set(fit.map((w) => w.family))] : [kind];
     for (const fam of families) {
       const items = fit.filter((w) => (kind === 'ride' ? w.family === fam : true));
-      catalogue.push({ label: kind === 'ride' ? `ride · ${fam}` : kind, items: items.map((w): PacketOption => ({ ref: ref(w), name: `${w.subtitle ? `${w.name} (${w.subtitle})` : w.name}${kind === 'ride' && w.setting && w.setting !== 'any' ? `, ${w.setting} only` : ''}`, kind: w.kind, minutes: minutesOf(w), tss: tssOf(w), family: w.family })) });
+      catalogue.push({ label: kind === 'ride' ? `ride · ${fam}` : kind, items: items.map((w): PacketOption => ({ ref: ref(w), name: `${w.subtitle ? `${w.name} (${w.subtitle})` : w.name}${kind === 'ride' && w.setting && w.setting !== 'any' ? `, ${w.setting} only` : ''}`, kind: w.kind, minutes: minutesOf(w), tss: tssOf(w, profile), family: w.family })) });
     }
   }
 

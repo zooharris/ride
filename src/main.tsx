@@ -8,7 +8,7 @@ import './styles/font.css';
 import './styles/global.css';
 import './styles/lab.css';
 import { initTheme } from './ui/theme';
-import { startHistory } from './ui/router';
+import { launchHash, onHomeScreen, startHistory } from './ui/router';
 import { checkForUpdate, setRegistration, setUpdateReady } from './ui/update';
 import { appBluetooth, appDevice, appKind, inApp } from './shell';
 import { BluetoothChooser } from './ui/BluetoothChooser';
@@ -38,8 +38,10 @@ setInterval(() => { void checkForUpdate(true); }, 15 * 60 * 1000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void checkForUpdate(); });
 window.addEventListener('focus', () => { void checkForUpdate(); });
 window.addEventListener('pageshow', () => { void checkForUpdate(); });
-// Every launch opens on Today, whatever screen was showing when the app was last closed.
-if (location.hash && location.hash !== '#/today') history.replaceState(null, '', `${location.pathname}#/today`);
+// An installed app opens on Today at every launch, whatever screen was showing when it was last closed. In a browser an
+// address opens its own page (24 Dec 2026: a link to a Help page or a workout opened Today whenever Antogo loaded fresh).
+const first = launchHash(location.hash, inApp() || onHomeScreen());
+if (first !== location.hash) history.replaceState(null, '', `${location.pathname}${first}`);
 // This entry is the visit's first: Back buttons on it fall back to their own page (8 Nov 2026).
 startHistory();
 initTheme();

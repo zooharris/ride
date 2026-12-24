@@ -41,7 +41,7 @@ export function afterRound(store: FolderStore, s: FolderState | undefined): void
     try { const w = await wellnessPass(store); if (w.filled) { arrived = true; tellDeviceSync(); } } catch { /* tried again at the next round */ }
     // Activities read from Apple Health travel apart from rides/ (11 Dec 2026, data/folderHealth).
     try { const h = await healthPass(store); if (h.taken) { arrived = true; tellDeviceSync(); } } catch { /* tried again at the next round */ }
-    await ridesPump(store, tellDeviceSync);
+    try { await ridesPump(store, tellDeviceSync); } catch { /* tried again at the next round */ }
     // Rides or wellness days that arrived change how the day is judged: the read is worked out again and written.
     if (arrived || ridesProgress().taken > 0) {
       try { await beforeRound(); await folderRound(store); } catch { /* written at the next round */ }
@@ -53,7 +53,7 @@ export function afterRound(store: FolderStore, s: FolderState | undefined): void
 let timer: ReturnType<typeof setTimeout> | undefined;
 export function stepSoon(getCredentials: () => Promise<IntervalsCredentials | null>, delayMs = 4000): void {
   clearTimeout(timer);
-  timer = setTimeout(async () => { await keepInStep(await getCredentials()).catch(() => undefined); }, delayMs);
+  timer = setTimeout(async () => { try { await keepInStep(await getCredentials()); } catch { /* the next change or round tries again */ } }, delayMs);
 }
 
 /**

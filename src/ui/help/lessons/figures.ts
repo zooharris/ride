@@ -1,6 +1,5 @@
 import { averagePower, effectivePower, powerOfSeconds, PowerRun, weightedPower } from '../../../engine/ridePower';
 import { comesBack, fastShare, holdSeconds } from '../../../engine/stc';
-import { LIBRARY } from '../../../library/workouts';
 
 /**
  * What the lessons' diagrams draw, worked out with the app's own calculations from a made-up rider and made-up rides
@@ -13,12 +12,17 @@ export const holdOf = (watts: number, stc: number = RIDER.stc): number => holdSe
 
 // ---------- the two test days ----------
 
+/**
+ * The lesson's ramp: five easy minutes, then a step of 6% of the set FTP (15 watts here) every minute. It is written out
+ * here, and not read from the Library, so a change to how the Library draws the test cannot change the lesson's figures (24 Dec 2026).
+ */
+const RAMP = [{ seconds: 300, intensity: 0.46 }, ...Array.from({ length: 15 }, (_, i) => ({ seconds: 60, intensity: Math.round((0.52 + i * 0.06) * 100) / 100 }))];
 /** Lesson 3: the rider's ramp test, ridden with their FTP set at 250 W, up to the moment their STC is all used. */
 function rampDay() {
-  const SET = 250, blocks = LIBRARY.find((w) => w.id === 'lib-ramp')!.blocks as Array<{ seconds: number; intensity: number }>;
+  const SET = 250, blocks = RAMP;
   const warm = Math.round(blocks[0].intensity * SET), watts: number[] = [];
   let left = RIDER.stc;
-  ramp: for (const b of blocks.slice(1, -1)) for (let i = 0; i < b.seconds; i++) {
+  ramp: for (const b of blocks.slice(1)) for (let i = 0; i < b.seconds; i++) {
     const w = Math.round(b.intensity * SET);
     if (w > RIDER.ftp && (left -= w - RIDER.ftp) < 0) break ramp;
     watts.push(w);

@@ -15,6 +15,7 @@ import { LIBRARY } from '../library/workouts';
 import type { StcFound } from '../player/stcTest';
 import { rampPowerKey, stcResultKey, testResultKey } from '../player/tests';
 import { startChangeOver } from '../sync/syncService';
+import { gateWords } from './StcTest';
 import { demandOf, latestRampFtp, practiceSetup, raiseStc, removeStc, stcGate, stcInUse, takeRampFtp, takeStcTest, takeVerified } from './stcService';
 
 (globalThis as { navigator?: unknown }).navigator ??= { userAgent: 'test' };
@@ -116,7 +117,12 @@ describe('whether the test can be ridden', () => {
   });
   it('one from another recording, or practiced on the simulated trainer, does not count', async () => {
     await ramp(addDays(T, -2), 254, { fromStreams: true }); expect(await stcGate(T)).toMatchObject({ ok: false, why: 'none' });
-    await ramp(addDays(T, -2), 254, { simulated: true }); expect(await stcGate(T)).toMatchObject({ ok: false, why: 'none' });
+    await ramp(addDays(T, -2), 254, { simulated: true }); expect(await stcGate(T)).toEqual({ ok: false, why: 'practice', date: addDays(T, -2) });
+    // The page says so, and never that none was ridden; after a real one today, that it is done and counts from tomorrow.
+    expect(gateWords({ ok: false, why: 'practice', date: '2026-12-22' }).text).toContain('December 22 was a practice ride on the simulated trainer');
+    const today = gateWords({ ok: false, why: 'today', date: '2026-12-24' });
+    expect(today).toMatchObject({ head: 'Your ramp test is done', ramp: false });
+    expect(today.text).toContain('can be ridden from tomorrow'); expect(today.text).toContain('within 21 days of the ramp test: by January 14');
     expect(await practiceSetup(P, T)).toMatchObject({ practice: true, rampFtp: 254, rampDate: addDays(T, -2) });
   });
   it('after one too long or too short: another day, at a wattage a step up or down', async () => {
@@ -181,5 +187,13 @@ describe('where it is kept', () => {
     try { await takeStcTest(found, T); } finally { vi.unstubAllGlobals(); }
     const all = sent.join(' ');
     expect(all).toContain('258'); expect(all).not.toMatch(/14300|stc|"back"/i);
+  });
+  it('a practice STC test the rider used never offers its made-up ramp test as theirs (24 Dec 2026)', async () => {
+    await ramp(addDays(T, -5), 199);
+    await takeStcTest({ ...found, practice: true, rampFtp: 217 }, T);
+    expect(stcOn(await readStc(), T)).toMatchObject({ practice: true, rampFtp: 217 });
+    expect(await latestRampFtp(await readStc())).toBe(199);
+    // It verified nothing: no screen calls it verified, and nothing offers to go back to it as if it were.
+    expect(lastVerified(await readStc())).toBeUndefined();
   });
 });

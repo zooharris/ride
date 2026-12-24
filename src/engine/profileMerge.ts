@@ -58,6 +58,8 @@ export function keepThresholds<T extends Stamped>(before: Stamped | undefined, a
   if (!before) return after;
   const b = before as unknown as Loose, out = { ...after } as unknown as Loose;
   for (const k of THRESHOLD_KEYS) if (has(b[k]) && !has(out[k]) && !removes.includes(k)) out[k] = b[k];
+  // A profile from the app holds 0 for a number not known (engine/known, onlyKnown): the record keeps the stand-in it had.
+  for (const k of UNSURE) if (has(b[k]) && !has(out[k]) && before.unsure?.[k]) out[k] = b[k];
   for (const k of UNSURE) if (has(b[k]) && !before.unsure?.[k] && after.unsure?.[k]) {
     out[k] = b[k];
     const on = SET_ON[k];

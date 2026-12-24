@@ -272,13 +272,15 @@ export interface StcEntry extends ThresholdEntry {
   tested: string; rampDate: string; rampFtp: number;
   /** The FTP the rider's rides alone showed on the day of the test: what later rides are compared with. */
   rideFtp?: number;
+  /** From a practice test the rider chose to use: its ramp test was a made-up rider's too, and is never offered as theirs. */
+  practice?: true;
 }
 export interface StcHistory extends ThresholdHistory { entries: StcEntry[] }
 
 export const stcOn = (h: StcHistory | undefined | null, day: string): StcEntry | undefined => entryOn(h, day) as StcEntry | undefined;
 export const stcSorted = (h: StcHistory | undefined | null): StcEntry[] => sorted(h) as StcEntry[];
-/** The latest STC test's own entry: the last time FTP was verified. */
-export const lastVerified = (h: StcHistory | undefined | null): StcEntry | undefined => stcSorted(h).filter((e) => e.source === 'stc').pop();
+/** The latest STC test's own entry: the last time FTP was verified. One from a practice ride verified nothing of the rider's. */
+export const lastVerified = (h: StcHistory | undefined | null): StcEntry | undefined => stcSorted(h).filter((e) => e.source === 'stc' && !e.practice).pop();
 export function withStc(h: StcHistory | undefined | null, e: Omit<StcEntry, 'at'> & { at?: string }): StcHistory {
   const at = e.at ?? new Date().toISOString();
   const { [e.from]: _gone, ...removed } = h?.removed ?? {};

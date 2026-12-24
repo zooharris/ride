@@ -1,3 +1,4 @@
+import { FORM_ZONES, type FormZone } from '../engine/formZones';
 import { fixedNumbers } from '../engine/metrics';
 import { SOURCE_MARK } from '../engine/sourceMarks';
 import { useRef, useState } from 'preact/hooks';
@@ -193,12 +194,12 @@ function niceStep(raw: number): number {
 }
 function fmtTick(v: number): string { return Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(0) : (Math.round(v * 10) / 10).toString(); }
 
-/** The form bands coaches use: where fitness-minus-fatigue sits tells you what the body is doing. */
-export const formBands = (): ChartBand[] => { const { bottom, much, building, fresh, top } = fixedNumbers().form; return [
-  { from: fresh, to: top, label: 'fresh', color: 'var(--good)', explain: `Form +${fresh} to +${top}: fresh. Where you want to be on an event day; staying here for long means fitness is slipping.` },
-  { from: building, to: fresh, label: 'neutral', color: 'var(--ink-3)', explain: `Form −${-building} to +${fresh}: neutral. Recovery weeks and easy stretches land here.` },
-  { from: much, to: building, label: 'building', color: 'var(--info)', explain: `Form −${-much} to −${-building}: building. Fatigue above fitness is how fitness rises; this is the productive zone.` },
-  { from: bottom, to: much, label: 'overreaching', color: 'var(--bad)', explain: `Form below −${-much}: overreaching. Fine for a few days at the end of a big block; a rest week is due.` },
+/** The bands behind form, by the app's own names for them (engine/formZones). */
+export const formBands = (): ChartBand[] => { const name = (id: FormZone) => FORM_ZONES.find((z) => z.id === id)!.name; const { bottom, much, building, fresh, top } = fixedNumbers().form; return [
+  { from: fresh, to: top, label: name('fresh'), color: 'var(--good)', explain: `${name('fresh')} is form from +${fresh} to +${top}. This is where to be on the day of an event. Staying here for long means that your fitness is falling.` },
+  { from: building, to: fresh, label: name('balanced'), color: 'var(--ink-3)', explain: `${name('balanced')} is form from −${-building} to +${fresh}. Recovery weeks and easy stretches of training fall here.` },
+  { from: much, to: building, label: name('building'), color: 'var(--info)', explain: `${name('building')} is form from −${-much} to −${-building}. Fitness rises only while fatigue is above it, so this is where training makes you fitter.` },
+  { from: bottom, to: much, label: name('much'), color: 'var(--bad)', explain: `${name('much')} is form below −${-much}. You are doing more than you can absorb. A few days here at the end of a hard block do no harm, but an easier week is due.` },
 ]; };
 
 /** A tick label with as many decimals as the step needs (0.05 steps show two). */

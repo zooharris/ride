@@ -3,6 +3,7 @@
  * test results, notes, readiness) and builds the evidence. The AI call and the
  * periodic check live here too (Parts B and C).
  */
+import { practiceTest } from '../engine/practice';
 import { loadsOf } from '../engine/metrics';
 import { coachView } from '../coach/gate';
 import { addDays } from '../engine/load';
@@ -34,7 +35,7 @@ const BAND_WORDS: Record<string, string> = { go: 'Ready', ease: 'Ease off a litt
 export async function loadTests(data: AppData): Promise<TestInput[]> {
   const prefix = testResultKey('');
   const kept = await db.settings.where('key').startsWith(prefix).toArray();
-  const recs = await db.recordings.filter((r) => !!r.test && r.status !== 'discarded').toArray();
+  const recs = await db.recordings.filter((r) => !!r.test && r.status !== 'discarded' && !r.simulated && !practiceTest(r.test)).toArray();
   const out: TestInput[] = [];
   const seen = new Set<string>();
   const take = (date: string, r: TestResult) => out.push({
@@ -55,7 +56,7 @@ export async function loadTests(data: AppData): Promise<TestInput[]> {
     if (ride && !seen.has(id)) { out.push({ date: ride.date, kind: 'stc' }); seen.add(id); }
   }
   for (const r of recs) if (r.test!.kind === 'stc') { if (![r.activityId, r.localId].some((id) => id && seen.has(id))) out.push({ date: r.date, kind: 'stc' }); for (const id of [r.activityId, r.localId]) if (id) seen.add(id); }
-  else if (!r.activityId || !seen.has(r.activityId)) { take(r.date, r.test!); if (r.activityId) seen.add(r.activityId); }
+  else if (![r.activityId, r.localId].some((id) => id && seen.has(id))) { take(r.date, r.test!); for (const id of [r.activityId, r.localId]) if (id) seen.add(id); }
   // A test ridden elsewhere and never opened has no result yet; it still counts as a test for "how long since" (no numbers).
   for (const ride of data.rides) {
     if (seen.has(ride.id)) continue;
@@ -77,8 +78,8 @@ export async function loadEvidence(data: AppData): Promise<ThresholdEvidence | u
   const health = new Set((await db.rides.filter((r) => !!r.health).primaryKeys()) as string[]);
   const curves = allCurves.filter((c) => !left.has(c.id) && !(health.has(c.id) && !given.has(c.id)));
   const fit = fitnessOn(fitnessFromRides(data.rides), t);
-  const band = readinessToday(data.wellness, fit, t, loadsOf(data.rides)).band;
-  return gatherEvidence({ profile: data.profile, rides: data.rides, curves, tests, notes: data.dayNotes, readinessBand: BAND_WORDS[band], today: t });
+  const { band, known } = readinessToday(data.wellness, fit, t, loadsOf(data.rides));
+  return gatherEvidence({ profile: data.profile, rides: data.rides, curves, tests, notes: data.dayNotes, readinessBand: known ? BAND_WORDS[band] : undefined, today: t });
 }
 
 /** The evidence for the screen, rebuilt when the rides or the profile change. */

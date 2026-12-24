@@ -4,7 +4,7 @@
  * Nothing here is stored: where a breathing threshold came from is worked out by finding the test or the rides whose
  * reading it matches, and left unsaid when neither does.
  */
-import { sorted, sourceWords, dayWords, type ThresholdEntry, type ThresholdHistory } from './thresholdHistory';
+import { FROM_PRACTICE, fromPractice, sorted, sourceWords, dayWords, type ThresholdEntry, type ThresholdHistory } from './thresholdHistory';
 import { breathEntryFor, breathSourceWords, breathTops, type BreathLog } from './breathLog';
 import type { StcEntry } from './stc';
 import type { Profile } from './types';
@@ -20,6 +20,7 @@ export interface StatusRow { key: 'ftp' | 'lthr' | 'footLthr' | 'vt1' | 'vt2' | 
  */
 export interface FtpStatus { words: string; verified: boolean }
 export function ftpStatus(e: Pick<ThresholdEntry, 'source' | 'note' | 'from' | 'tested'>, day: (d: string) => string): FtpStatus {
+  if (fromPractice(e)) return { words: FROM_PRACTICE, verified: false };
   switch (e.source) {
     case 'stc': return { words: `verified · ${day(e.tested ?? e.from)}`, verified: true };
     case 'rides': return { words: 'raised by your rides', verified: false };

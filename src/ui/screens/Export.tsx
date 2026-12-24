@@ -118,7 +118,7 @@ export function Export({ data }: { data: AppData }) {
   const wkList: Array<{ key: string; w: Workout; date?: string; from: string }> = useMemo(() => {
     if (src === 'calendar') return data.planned.filter((p) => p.date >= calFrom && p.date <= calTo).sort((a, b) => a.date.localeCompare(b.date)).flatMap((p) => { const w = findWorkout(data.mine, p.workoutId); return w ? [{ key: p.id, w, date: p.date, from: 'Your calendar' }] : []; });
     if (src === 'mine') return data.mine.filter((w) => w.source === 'mine').map((w) => ({ key: w.id, w, from: 'Your own workout' }));
-    return applyFilters(allWorkouts(data.mine).filter((w) => w.kind === kind && w.source === 'library'), f, kind, mineSets).map((w) => ({ key: w.id, w, from: 'Antogo Library' }));
+    return applyFilters(allWorkouts(data.mine).filter((w) => w.kind === kind && w.source === 'library'), f, kind, mineSets, data.profile).map((w) => ({ key: w.id, w, from: 'Antogo Library' }));
   }, [src, kind, f, data.mine, data.planned, calFrom, calTo, mineSets]);
   useEffect(() => setWkOff(new Set()), [src, kind]);
   const pickedWks = wkList.filter((x) => !wkOff.has(x.key));

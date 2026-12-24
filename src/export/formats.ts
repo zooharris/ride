@@ -95,5 +95,6 @@ export function workoutFile(w: Workout, format: WorkoutFormat, choice: { basis: 
   const { workout, targets } = preparedRide(w, choice.basis, choice.where, profile, table);
   if (format === 'fit') return { name, data: encodeFitWorkout(workout, targets, profile), mime: MIME.fit };
   if (format === 'zwo') return { name, data: encodeZwo(workout), mime: MIME.zwo };
+  if (format === 'erg' && !(profile.ftp > 0)) throw new Error('this type of file holds watts, and your FTP is not known yet');
   return { name, data: encodeMrcErg(workout, format, profile.ftp), mime: MIME[format] };
 }

@@ -104,7 +104,7 @@ export function ThresholdHistoryPanel({ kind, stamp, onChanged, open }: { kind: 
     <details ref={box} open={open || undefined} class={`th-history th-${kind}`} style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
       <summary><b class="small">{K.title}</b> <span class="faint small">{list.length ? `${list.length} ${list.length === 1 ? 'entry' : 'entries'}${now ? ` · ${now.value} ${K.unit} since ${day(now.from)}` : ''}` : 'no entries yet'}</span></summary>
       <p class="muted small" style="margin:8px 0 10px">"From this day, my {K.what} was this." {K.scores} {APP_SHORT_NAME} keeps this list itself; you can add, change or remove any entry, in the past too, and it travels to your other devices and into Back up everything.</p>
-      {list.length === 0 && <p class="faint small" style="margin:0 0 8px">{kind === 'footLthr' ? 'No entries: the bike\'s history is used for walks and runs.' : `No entries yet: your ${K.what} isn't known. Setting it above, or a test, adds the first.`}</p>}
+      {list.length === 0 && <p class="faint small" style="margin:0 0 8px">{kind === 'footLthr' ? 'No entries: the bike\'s history is used for walks and runs.' : `No entries yet: your ${K.what} is not known yet. Setting it above, or a test, adds the first.`}</p>}
       <div class="th-list stack" style="gap:4px">
         {list.map((e) => editing === e.from ? <div key={e.from}>{row(e.from)}</div> : (
           <div class="th-row row wrap small" key={e.from} style="gap:4px 10px;align-items:center;justify-content:space-between">
@@ -155,5 +155,5 @@ export function ThresholdHistoryPanel({ kind, stamp, onChanged, open }: { kind: 
 
 /** How many activities still wait to be worked out (brought in from files and not yet scored), for the line that says so. */
 export async function waitingCount(): Promise<number> {
-  return (await db.rides.filter((r) => r.source === 'file' && r.tss == null && !r.notTraining).count());
+  return (await db.rides.filter((r) => r.source === 'file' && r.tss == null && r.tssBasis !== 'waiting' && !r.notTraining).count());
 }

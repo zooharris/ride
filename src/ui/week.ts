@@ -1,17 +1,15 @@
 import { plannedLoad, rideLoad } from '../engine/metrics';
-import type { Fitness, PlannedWorkout, Ride, SessionKind, Workout } from '../engine/types';
-import { addDays, fitnessSeries } from '../engine/load';
-import { workoutStats } from '../engine/workout';
+import type { Fitness, PlannedWorkout, Profile, Ride, SessionKind, Workout } from '../engine/types';
+import { addDays, carryForward } from '../engine/load';
+import { shown, shownLoad } from '../player/shown';
 import { rideOn } from '../library/sendWhere';
 import { findWorkout } from './store';
 
 /** The planned load of a session: a ride's from its steps, in the version its day is ridden in when the calendar entry is given; anything else's from its estimate. */
 export const plannedTss = (w: Workout, entry?: PlannedWorkout): number => plannedLoad(entry ? rideOn(entry, w) : w);
 
-/** Planned length of a workout in minutes. */
-export function plannedMinutes(w: Workout): number {
-  return w.kind === 'ride' ? Math.round(workoutStats(w.blocks).seconds / 60) : (w.minutes ?? w.walk?.minutes ?? 0);
-}
+/** Planned length of a workout in minutes, as the rider would ride it. */
+export const plannedMinutes = (w: Workout, rider?: Profile | null): number => Math.round(shown(w, rider).seconds / 60);
 
 export interface DaySession {
   kind: SessionKind;
@@ -37,30 +35,38 @@ export interface WeekSummary {
 const KINDS: SessionKind[] = ['ride', 'strength', 'walk', 'run', 'mobility', 'other'];
 
 /**
+ * Whether a calendar entry was made by a ride the rider did, not by a plan or by their own planning (24 Dec 2026): the
+ * player gives such a ride an entry so that it shows with its workout. It adds to what was done, never to what was planned.
+ * Entries from before the mark are told by what the player wrote on them, in a week that a plan has sessions in.
+ */
+export const isExtra = (p: PlannedWorkout, planWeek: boolean): boolean => !!p.extra || (planWeek && !p.planId && !!p.matchedByHand && !!p.activityId && !p.note && !p.movedFrom && !p.plannedFor);
+
+/**
  * One week of the calendar read as numbers: what was planned (every session on
- * the calendar, whatever happened to it) against what was done (every recorded
+ * the calendar, whatever happened to it, but not the entry an extra ride made for itself) against what was done (every recorded
  * activity, planned or not). A session logged by hand with no recording counts
  * as done at its planned load.
  */
-export function weekSummary(ws: string, planned: PlannedWorkout[], rides: Ride[], mine: Workout[]): WeekSummary {
+export function weekSummary(ws: string, planned: PlannedWorkout[], rides: Ride[], mine: Workout[], rider?: Profile | null): WeekSummary {
   const end = addDays(ws, 6);
   const byKind = Object.fromEntries(KINDS.map((k) => [k, { done: 0, planned: 0 }])) as WeekSummary['byKind'];
   const days: WeekSummary['days'] = [];
   let pT = 0, dT = 0, pM = 0, dM = 0, sP = 0, sD = 0;
   const weekRides = rides.filter((r) => r.date >= ws && r.date <= end);
+  const planWeek = planned.some((p) => p.planId && p.date >= ws && p.date <= end);
   for (let i = 0; i < 7; i++) {
     const date = addDays(ws, i);
     const sessions: DaySession[] = [];
     for (const p of planned.filter((x) => x.date === date)) {
       const w = findWorkout(mine, p.workoutId);
       if (!w) continue;
-      const tss = plannedTss(w, p), minutes = plannedMinutes(w);
+      const extra = isExtra(p, planWeek);
+      const tss = shownLoad(w, rider, p), minutes = plannedMinutes(w, rider);
       const rec = p.activityId ? weekRides.find((r) => r.id === p.activityId) : undefined;
-      sessions.push({ kind: w.kind, minutes: rec ? Math.round(rec.seconds / 60) : (p.loggedSeconds ? Math.round(p.loggedSeconds / 60) : minutes), tss: (rec && rideLoad(rec)) ?? tss, status: p.status, name: w.name });
-      pT += tss; pM += minutes; sP++;
-      byKind[w.kind].planned += tss;
+      sessions.push({ kind: w.kind, minutes: rec ? Math.round(rec.seconds / 60) : (p.loggedSeconds ? Math.round(p.loggedSeconds / 60) : minutes), tss: rec ? rideLoad(rec) ?? 0 : tss, status: p.status, name: w.name });
+      if (!extra) { pT += tss; pM += minutes; sP++; byKind[w.kind].planned += tss; }
       if (p.status === 'completed') {
-        sD++;
+        if (!extra) sD++;
         if (!rec) { dT += tss; dM += p.loggedSeconds ? p.loggedSeconds / 60 : minutes; byKind[w.kind].done += tss; }
       }
     }
@@ -81,17 +87,16 @@ export function hoursLabel(minutes: number): string {
 }
 
 /**
- * Fitness and fatigue carried forward over what is on the calendar: every
- * session not yet done, at its planned load, from tomorrow to `to`. Starts from
- * today's values, so the dotted line picks up where the history ends.
+ * Fitness and fatigue carried forward over what is on the calendar: every session not yet done, today's included, at its
+ * planned load, for each day from tomorrow to `to`. The one projection of a plan under way (24 Dec 2026): the plan's page,
+ * Today, the Lab and Insights all read it, in the family of metrics that leads.
  */
 export function projectFitness(last: Fitness, planned: PlannedWorkout[], mine: Workout[], to: string): Fitness[] {
-  const from = addDays(last.date, 1);
-  if (to < from) return [];
+  if (to <= last.date) return [];
   const loads = planned
-    .filter((p) => p.date >= from && p.date <= to && (p.status === 'planned' || p.status === 'sent'))
+    .filter((p) => p.date >= last.date && p.date <= to && (p.status === 'planned' || p.status === 'sent'))
     .map((p) => { const w = findWorkout(mine, p.workoutId); return { date: p.date, tss: w ? plannedTss(w, p) : 0 }; });
-  return fitnessSeries(loads, from, to, { ctl: last.ctl, atl: last.atl });
+  return carryForward(last, loads, to).slice(1);
 }
 
 /** The last date anything is planned (not yet done), or undefined. */

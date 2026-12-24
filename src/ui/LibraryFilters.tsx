@@ -1,10 +1,9 @@
 import { metricNames } from '../engine/metrics';
-import { plannedLoad } from '../engine/metrics';
+import { shown } from '../player/shown';
 import { EXERCISES } from '../library/strength';
 import { useEffect, useState } from 'preact/hooks';
 import { useNarrow } from './Glance';
-import { workoutStats } from '../engine/workout';
-import type { StrengthFocus, Workout } from '../engine/types';
+import type { Profile, StrengthFocus, Workout } from '../engine/types';
 import { PURPOSE_LABEL, tagsOf, type Intensity, type Purpose } from '../library/tags';
 import { FOCUS_WORDS } from '../library/strengthSessions';
 import { readQuery, useUrlSync } from './router';
@@ -100,12 +99,12 @@ export interface Mine { favorites: Set<string>; recent: Map<string, string>; las
 const NOBODY: Mine = { favorites: new Set(), recent: new Map() };
 
 /** The value a sort orders by. Rides take load and intensity from their steps; other kinds from their estimate. */
-export function sortValue(w: Workout, key: SortKey, mine: Mine = NOBODY): string | number {
+export function sortValue(w: Workout, key: SortKey, mine: Mine = NOBODY, rider?: Profile | null): string | number {
   switch (key) {
     case 'name': return w.name.toLocaleLowerCase();
-    case 'length': return minutesOf(w);
-    case 'tss': return plannedLoad(w);
-    case 'intensity': return w.kind === 'ride' ? workoutStats(w.blocks).intensityFactor : 0;
+    case 'length': return minutesOf(w, rider);
+    case 'tss': return shown(w, rider).load ?? 0;
+    case 'intensity': return shown(w, rider).intensity ?? 0;
     case 'exercises': return w.exercises?.length ?? 0;
     case 'last': return (mine.last ?? mine.recent).get(libraryKey(w)) ?? '';   // never done: '' sorts first
     default: return 0;
@@ -113,7 +112,7 @@ export function sortValue(w: Workout, key: SortKey, mine: Mine = NOBODY): string
 }
 
 /** A workout's length in minutes: a ride from its steps, anything else from its stated minutes. */
-export const minutesOf = (w: Workout): number => (w.kind === 'ride' ? workoutStats(w.blocks).seconds / 60 : (w.minutes ?? 0));
+export const minutesOf = (w: Workout, rider?: Profile | null): number => (w.kind === 'ride' ? shown(w, rider).seconds / 60 : (w.minutes ?? 0));
 
 /**
  * The filters applied to a list of workouts of one kind: favourites or recent, search (name,
@@ -121,7 +120,7 @@ export const minutesOf = (w: Workout): number => (w.kind === 'ride' ? workoutSta
  * (strength), length band, then the order. Recently done lists the most recent first unless
  * the rider asked for an order by length.
  */
-export function applyFilters(list: Workout[], f: Filters, kind: string, mine: Mine = NOBODY): Workout[] {
+export function applyFilters(list: Workout[], f: Filters, kind: string, mine: Mine = NOBODY, rider?: Profile | null): Workout[] {
   const q = f.query.trim().toLowerCase();
   const [lo, hi] = DURATIONS.find((d) => d[0] === f.duration)![2];
   const kept = list.filter((w) => {
@@ -131,7 +130,7 @@ export function applyFilters(list: Workout[], f: Filters, kind: string, mine: Mi
     if (f.show === 'recent' && !mine.recent.has(key)) return false;
     // The rider's own workouts sit among the library's (28 Nov 2026): this shows only theirs.
     if (f.show === 'mine' && w.source !== 'mine') return false;
-    const m = minutesOf(w);
+    const m = minutesOf(w, rider);
     if (m < lo || m >= hi) return false;
     if (kind === 'ride' && f.purpose !== 'all' && t.purpose !== f.purpose) return false;
     if (f.intensity !== 'all' && t.intensity !== f.intensity) return false;
@@ -145,7 +144,7 @@ export function applyFilters(list: Workout[], f: Filters, kind: string, mine: Mi
   // A sort the kind doesn't offer falls back to Suggested; ties keep the Suggested order (the sort is stable).
   const key = sortIn(f, kind);
   if (key !== 'suggested') {
-    const v = new Map(kept.map((w) => [w, sortValue(w, key, mine)]));
+    const v = new Map(kept.map((w) => [w, sortValue(w, key, mine, rider)]));
     const dir = f.desc ? -1 : 1;
     return [...kept].sort((a, b) => { const x = v.get(a)!, y = v.get(b)!; return dir * (typeof x === 'number' ? x - (y as number) : (x as string).localeCompare(y as string)); });
   }

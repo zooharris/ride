@@ -1,3 +1,4 @@
+import { shownLoad } from '../../player/shown';
 import { loadsOf } from '../../engine/metrics';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { AppData } from '../store';
@@ -11,7 +12,6 @@ import { dayKind } from '../../engine/mornings';
 import type { Fitness, Profile, Ride } from '../../engine/types';
 import { miles, pounds } from '../../engine/units';
 import { getActivePlan, type ActivePlan } from '../planService';
-import { plannedTss } from '../week';
 import { dayNumbers, hrNumbers, pageFacts, useCurves, useTests, type TestEntry } from '../screens/Progress';
 import { useProgressCoach, type ProgressCoachState } from '../ProgressCoach';
 import { readQuery, replaceQuery } from '../router';
@@ -88,7 +88,7 @@ export function useLab(data: AppData): LabData {
       tests: tests.map((x) => ({ date: x.date, ftpEstimate: x.result?.ftpEstimate, vo2: x.result?.vo2maxMlKgMin, vt1: x.result?.breath?.vt1?.watts, vt2: x.result?.breath?.vt2?.watts })),
       plannedWeeks: () => {
         const out = new Map<string, number>();
-        for (const p of data.planned) { if (!p.planId) continue; const w = findWorkout(data.mine, p.workoutId); if (!w) continue; const s = weekStart(p.plannedFor ?? p.date); out.set(s, (out.get(s) ?? 0) + plannedTss(w, p)); }
+        for (const p of data.planned) { if (!p.planId) continue; const w = findWorkout(data.mine, p.workoutId); if (!w) continue; const s = weekStart(p.plannedFor ?? p.date); out.set(s, (out.get(s) ?? 0) + shownLoad(w, profile, p)); }
         return out;
       },
       loadRatio: (d) => loadRatio(loads, d),

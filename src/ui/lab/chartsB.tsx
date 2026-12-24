@@ -1,3 +1,4 @@
+import { drawn, shown } from '../../player/shown';
 import { metricNames, midSentence, rideLoad } from '../../engine/metrics';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { addDays } from '../../engine/load';
@@ -132,7 +133,8 @@ function ZonesPage({ L }: { L: LabData }) {
       const wk = findWorkout(L.data.mine, p.workoutId);
       if (!wk || wk.kind !== 'ride') continue;
       held.add(weekStart(d));
-      workoutStats(wk.blocks).zoneSeconds.forEach((s, z) => { t[Math.min(nz - 1, z)] += s; });
+      // A ramp with no FTP known is in no zone.
+      if (shown(wk, L.profile).load != null) workoutStats(drawn(wk, L.profile, p).blocks).zoneSeconds.forEach((s, z) => { t[Math.min(nz - 1, z)] += s; });
     }
     t[7] = held.size;
     return t;
@@ -323,7 +325,7 @@ function ZonesPage({ L }: { L: LabData }) {
         <Legend items={[{ name: 'Brighter means more time that week', color: C.end, kind: 'block' }, { name: fine ? 'Your FTP as it stood each week' : 'Your threshold', color: C.white }, { name: 'The weeks chosen', color: C.gold, kind: 'ring' }]} />
       </div>
       {power && fineData.rides > 0 && <div class="zn-cover">
-        <div class="zn-meter" role="img" aria-label={`${fineData.read} of ${fineData.rides} rides read second by second`}><i style={`width:${Math.round(fineData.read / fineData.rides * 100)}%`} /><small>{fineData.read} of {fineData.rides} rides</small></div>
+        <div class="zn-meter" role="img" aria-label={`${fineData.read} of ${fineData.rides} rides read second by second`}><i style={`width:${Math.round(fineData.read / fineData.rides * 100)}%`} /><small>{fineData.read} of {plural(fineData.rides, 'ride')}</small></div>
         <p>{fine ? <>Drawn from {fineData.read} of {fineData.rides} rides with power in this period, read second by second. Riding under {bLo * BIN_W} W is left out of the grid; everything over {bHi * BIN_W} W is in the top row. The figures beside the grid and below still count whole zones from every ride.</>
           : canFine ? <>{fineData.read} of {fineData.rides} rides with power in this period have been read second by second.</>
           : <>{L.building ? `Reading your rides second by second: ${fineData.read} of ${fineData.rides} in this period so far. ` : `${fineData.read} of ${fineData.rides} rides in this period have been read second by second. `}Once four-fifths have, this grid can be shown in steps of 10 watts.</>}</p>
@@ -338,7 +340,7 @@ export const zonesChart: LabChart = {
   id: 'zones', name: 'Zones', about: 'Where your time goes, against your plan, whether your zones are right, and the rides behind each zone.', question: 'mix', words: 'time in zones intensity distribution polarized sweet spot plan heart rate breathing matrix',
   ready: (L) => {
     const n = L.rides.filter((r) => r.sport === 'ride' && (r.powerZoneSeconds?.length || r.hrZoneSeconds?.length)).length;
-    return n >= 3 ? { state: 'ok' } : n ? { state: 'some', so: `Your data so far: ${plural(n, 'ride')} with time in zones` } : { state: 'none', why: 'Needs rides with power or heart rate' };
+    return n >= 3 ? { state: 'ok' } : n ? { state: 'some', so: `Your data so far: ${plural(n, 'ride')} with time in zones` } : { state: 'none', why: 'Needs rides with power or heart rate, and a threshold to sort them by' };
   },
   tile: (L) => {
     const weeks = zoneWeeks(L), mix = zoneMix(weeks);
@@ -678,7 +680,7 @@ function WeightPage({ L }: { L: LabData }) {
             <div class="zn-cards">
               <div><span>At your FTP ({ftpNow} W)</span><b>{(ftpNow / kgTry).toFixed(2)} <small>W/kg</small></b><small>{(ftpNow / nowKg).toFixed(2)} now · {part(ftpNow / kgTry - ftpNow / nowKg)}</small></div>
               {[{ n: '5 minutes', s: 300 }, { n: '20 minutes', s: 1200 }].map((q) => { const idx = RECORD_EFFORTS.find((e) => e.seconds === q.s)?.idx ?? -1, wv = idx >= 0 ? bestIn(idx) : 0; return wv > 0 ? <div key={q.s}><span>Your best {q.n} this period ({Math.round(wv)} W)</span><b>{(wv / kgTry).toFixed(2)} <small>W/kg</small></b><small>{(wv / nowKg).toFixed(2)} now</small></div> : null; })}
-              {tNow && tTry && <div><span>A climb of {climbName(climb)}, at your FTP</span><b>{clock(tTry)}</b><small>{clock(tNow)} now · {Math.abs(tNow - tTry) < 0.5 ? 'the same' : `${Math.round(Math.abs(tNow - tTry))} seconds ${tTry < tNow ? 'quicker' : 'slower'}`}</small></div>}
+              {tNow && tTry && <div><span>A climb of {climbName(climb)}, at your FTP</span><b>{clock(tTry)}</b><small>{clock(tNow)} now · {Math.abs(tNow - tTry) < 0.5 ? 'the same' : `${plural(Math.round(Math.abs(tNow - tTry)), 'second')} ${tTry < tNow ? 'quicker' : 'slower'}`}</small></div>}
             </div>
             <div class="seg lc-seg" style="margin:0" role="radiogroup" aria-label="The climb">{CLIMBS.map((c, i) => <button key={i} role="radio" aria-checked={climbI === i} class={climbI === i ? 'on' : ''} onClick={() => setClimbI(i)}>{climbName(c)}</button>)}</div>
             <p class="lb-note" style="margin:0">Worked from physics, with nothing taken from other riders. It assumes the same power at the new weight, which holds for small changes and not for large or fast ones. The climb sum assumes a steady grade and effort at your FTP, a {unit === 'lb' ? `${Math.round(CLIMB.bikeKg * 2.20462)} lb` : `${CLIMB.bikeKg} kg`} bike, no wind, ordinary road tires (rolling resistance {CLIMB.rolling}), an upright road position (drag area {CLIMB.dragArea} m²), air at sea level, and {Math.round((1 - CLIMB.drivetrain) * 100)}% lost in the drivetrain.</p>

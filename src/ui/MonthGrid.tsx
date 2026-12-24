@@ -1,3 +1,4 @@
+import { metricNames, midSentence } from '../engine/metrics';
 import { fullNameTip } from './glossary';
 import type { ComponentChildren } from 'preact';
 import { addDays, today } from '../engine/load';
@@ -59,7 +60,7 @@ export function WeekNote({ done, planned, tag }: { done: number; planned: number
     <>
       <span><b class="num">{done}</b>{planned > 0 && <span class="faint"> of {planned}</span>}</span>
       <span class="faint" title={fullNameTip('load')}>load</span>
-      <span class="mn-bar" title={planned > 0 ? `${Math.round(share * 100)}% of the week's planned load done` : undefined}><i style={`width:${Math.round(share * 100)}%`} /></span>
+      <span class="mn-bar" title={planned > 0 ? `${Math.round(share * 100)}% of the week's planned ${midSentence(metricNames().load)} done` : undefined}><i style={`width:${Math.round(share * 100)}%`} /></span>
       {tag && <span class="mn-tag">{tag}</span>}
     </>
   );

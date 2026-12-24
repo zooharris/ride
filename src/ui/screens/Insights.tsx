@@ -17,7 +17,7 @@ import { labMeta, readings } from '../../engine/lab';
 import { pounds } from '../../engine/units';
 import { knownFtp } from '../../engine/known';
 import { fmtDate, readinessToday, weekStart } from '../derived';
-import { weekSummary } from '../week';
+import { projectFitness, weekSummary } from '../week';
 import { replaceRoute } from '../router';
 import { useLab, useOpensOn, type LabData } from '../lab/useLab';
 import { Spark } from '../lab/Spark';
@@ -46,7 +46,8 @@ function useInsights(L: LabData) {
       curves: L.curves, tests: L.tests.map((x) => ({ date: x.date, vo2: x.result?.vo2maxMlKgMin, vt1: x.result?.breath?.vt1?.watts, vt2: x.result?.breath?.vt2?.watts })),
       ftpHistory: [...L.measures.values('ftp').entries()].map(([date, ftp]) => ({ date, ftp })).sort((a, b) => a.date.localeCompare(b.date)),
       ftp: knownFtp(profile) ?? undefined, lthr: profile.lthr,
-      plan: L.plan ? { goal: L.plan.goal, start: L.plan.start, goalDate: L.plan.goalDate, requiredCtl: planIn(L.plan).requiredCtl, projection: planIn(L.plan).projection ?? [], name: L.plan.name, expectedNow: plannedFitness(L.data, planIn(L.plan), t), taperStart: L.plan.weeks?.find((w) => w.phase === 'taper')?.start } : null,
+      plan: L.plan ? { goal: L.plan.goal, start: L.plan.start, goalDate: L.plan.goalDate, requiredCtl: planIn(L.plan).requiredCtl, projection: planIn(L.plan).projection ?? [], name: L.plan.name, expectedNow: plannedFitness(L.data, planIn(L.plan), t), taperStart: L.plan.weeks?.find((w) => w.phase === 'taper')?.start,
+        forecast: L.series.length ? projectFitness(L.series[L.series.length - 1], data.planned, data.mine, L.plan.goalDate) : undefined } : null,
       planned: data.planned.filter((p) => p.planId && findWorkout(data.mine, p.workoutId)).map((p) => ({ date: p.plannedFor ?? p.date, status: p.status })),
       weekStartOf: (d) => weekStart(d), pounds: pounds(profile),
       links: workoutLinks(data.planned),
@@ -119,7 +120,7 @@ function Home({ L, answers, notShown }: { L: LabData; answers: Answer[]; notShow
           <ul>{notShown.map((n) => <li key={n.id} data-not-shown={n.id}><b>{n.ask}</b> {n.reason}</li>)}</ul>
         </section>
       )}
-      <p class="lb-note">Every answer is worked out on this device from your own rides and readings. None compares you with other riders.</p>
+      <p class="lb-note">Every answer is worked out on this device from your own rides and readings. Some also use a general mark that is the same for every rider, such as ×1.02 for your best 20 minutes against your FTP.</p>
     </>
   );
 }
@@ -142,11 +143,11 @@ function seeHref(p: Piece, L: LabData): string | undefined {
   return undefined;
 }
 
-function Evidence({ L, p, n, kind }: { L: LabData; p: Piece; n: number; kind: 'Supporting' | 'Contra' }) {
+function Evidence({ L, p, n, kind }: { L: LabData; p: Piece; n: number; kind: 'For' | 'Against' }) {
   const href = seeHref(p, L);
   return (
-    <div class={`in-ev ${kind === 'Contra' ? 'contra' : ''}`} data-evidence={p.id}>
-      <div class="in-ev-k">{kind} evidence {n}{p.support === 'thin' ? ' · thinly supported' : ''}{p.indirect ? ' · indirect' : ''}</div>
+    <div class={`in-ev ${kind === 'Against' ? 'contra' : ''}`} data-evidence={p.id}>
+      <div class="in-ev-k">Evidence {kind === 'For' ? 'for this answer' : 'against it'}, {n}{p.support === 'thin' ? ' · few readings' : ''}{p.indirect ? ' · indirect' : ''}</div>
       <h3>{p.title}</h3>
       <p>{p.text}</p>
       {p.figure && <div class="in-num"><b>{p.figure.value}</b><span>{p.figure.label}</span></div>}
@@ -164,7 +165,7 @@ function Explain({ L, a, all }: { L: LabData; a: Answer; all: Answer[] }) {
       <p class="in-big" data-strength={a.strength}>{a.answer}</p>
       <p class="in-sure"><Meter s={a.strength} /><b>{STRENGTH_SENTENCE[a.strength]}</b> {a.why}</p>
       {a.caution && <p class="in-caution">{a.caution}</p>}
-      <How>The sentence at the top is the answer; the line under it says how sure Antogo is and why. <b>Each box below is one piece of evidence:</b> a measure from your own data, what it shows in words, and its figure. “Supporting” evidence agrees with the answer; “Contra” evidence speaks against it and is shown so you can weigh it yourself. “Thinly supported” means that piece rests on few readings; “indirect” means it bears on the question without measuring it outright. <b>The small chart</b> in a box is that measure over the last twelve weeks, for its direction only. “See the data” opens the full chart in the Lab, with its scales and every reading.</How>
+      <How>The sentence at the top is the answer; the line under it says how sure Antogo is and why. <b>Each box below is one piece of evidence:</b> a measure from your own data, what it shows in words, and its figure. “Evidence for this answer” agrees with it. “Evidence against it” points the other way, and is shown so that you can weigh it yourself. “Few readings” means that the piece rests on only a little data. “Indirect” means that it bears on the question without measuring it outright. <b>The small chart</b> in a box is that measure over the last twelve weeks, for its direction only. “See the data” opens the full chart in the Lab, with its scales and every reading.</How>
       {a.strength === 'early' ? (
         <div class="in-ev-grid">
           <div class="in-ev"><div class="in-ev-k">What Antogo needs</div><p>{a.needs}</p></div>
@@ -172,8 +173,8 @@ function Explain({ L, a, all }: { L: LabData; a: Answer; all: Answer[] }) {
         </div>
       ) : (
         <div class="in-ev-grid">
-          {a.supporting.map((p, k) => <Evidence key={p.id} L={L} p={p} n={k + 1} kind="Supporting" />)}
-          {a.contra.map((p, k) => <Evidence key={p.id} L={L} p={p} n={k + 1} kind="Contra" />)}
+          {a.supporting.map((p, k) => <Evidence key={p.id} L={L} p={p} n={k + 1} kind="For" />)}
+          {a.contra.map((p, k) => <Evidence key={p.id} L={L} p={p} n={k + 1} kind="Against" />)}
         </div>
       )}
       {a.strength !== 'early' && a.id === 'fitter' && <BuiltFitness L={L} />}
@@ -235,7 +236,7 @@ function BuiltFitness({ L }: { L: LabData }) {
 function AgainstPlan({ L }: { L: LabData }) {
   const { from, to } = thirteen(L);
   const [at, setAt] = useState<number | null>(null);
-  const weeks = useMemo(() => { const out = []; for (let w = from; w <= to; w = addDays(w, 7)) out.push(weekSummary(w, L.data.planned, L.rides, L.data.mine)); return out; }, [L.data.planned, L.rides, L.data.mine, from, to]);
+  const weeks = useMemo(() => { const out = []; for (let w = from; w <= to; w = addDays(w, 7)) out.push(weekSummary(w, L.data.planned, L.rides, L.data.mine, L.data.profile)); return out; }, [L.data.planned, L.rides, L.data.mine, from, to]);
   const x = (d: string) => dayN(from, d);
   const asked = weeks.filter((w) => w.plannedTss > 0);
   if (!asked.length) return null;

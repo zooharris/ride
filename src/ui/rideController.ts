@@ -9,7 +9,7 @@ import { appKeepAwake, appRideKeeper } from '../shell';
 import { APP_SHORT_NAME } from '../appName';
 import { catchUp } from '../player/catchUp';
 import { replayDropped, replayKept } from '../player/ble/native';
-import { onAnyReading, trainerWrites } from '../player/hub';
+import { onAnyReading, trainerWrites, madeUp } from '../player/hub';
 import type { Basis, PlannedWorkout, Profile, Workout } from '../engine/types';
 import { newId } from '../engine/workout';
 import { today } from '../engine/load';
@@ -17,13 +17,15 @@ import { getSensors, getSlots, commandTrainer, resetTrainerSession, onTrainerCon
 import { pickSources } from '../player/sources';
 import { cleanName } from '../player/devices';
 import { RideEngine, type TrainerMode } from '../player/engine';
-import { breathBand, buildTimeline, hrZoneOf, rampRef, targetBand, type TimelineStep } from '../player/timeline';
+import { breathBand, buildTimeline, hrZoneOf, rampRef, targetBand, type TimelineStep, wattsOnly } from '../player/timeline';
 import { BREATH_OFFSET_FALLBACK_S, BREATH_TABLE, breathAnswer, breathLearn, breathLearns, breathResumed, breathStartWatts, breathStatus, breathStepStart, breathTick, type BreathCtl, type BreathPowerTable, type BreathStep } from '../player/breathControl';
 import { todayOffset, type BreathNormal } from '../engine/breathOffset';
 import { BREATH_NORMAL_KEY } from './powerCurves';
 import { hrAnswer, hrLearn, hrLearns, hrResumed, hrStatus, hrStepStart, hrTick, startWatts, type HrCtl, type HrPowerTable, type HrStep } from '../player/hrControl';
 import { db, getSetting, setSetting } from '../data/db';
-import { putRecording, patchRecording } from '../player/rides';
+import { putRecording, patchRecording, getRecording } from '../player/rides';
+import { BEAT_MS, holdRide, releaseRide } from '../player/inHand';
+import { markMine, onlyKnown } from '../engine/known';
 import { bandOf, breathShown, ewma, settle, type Settled } from '../player/smooth';
 import type { Recording } from '../player/types';
 import { hrCue, type Cue, type CueState } from '../player/hrCue';
@@ -57,6 +59,10 @@ export interface RideSetup {
 
 export interface ActiveRide {
   setup: RideSetup;
+  /** A ramp ridden with no FTP known: its steps are watts, and no percentage of FTP or power zone is said of them. */
+  noShares?: boolean;
+  /** The address the ride was started on: its summary is shown there and nowhere else. */
+  at: string;
   engine: RideEngine;
   timeline: TimelineStep[];
   rec: Recording;
@@ -136,6 +142,8 @@ export function trainerBack(): void {
 export function currentRide(): ActiveRide | undefined { return active; }
 export function subscribeRide(fn: () => void): () => void { listeners.add(fn); return () => { listeners.delete(fn); }; }
 const emit = () => listeners.forEach((l) => l());
+/** The page's address, without its query. */
+const whereNow = (): string => (typeof location === 'undefined' ? '' : location.hash.replace(/^#\/?/, '').split('?')[0]);
 
 function localIso(ms: number): string {
   const d = new Date(ms);
@@ -147,13 +155,19 @@ function localIso(ms: number): string {
 export function startRide(setup: RideSetup): void {
   if (active && active.engine.phase !== 'finished') return;
   const now = Date.now();
-  // The Ramp Test with no FTP yet is built in watts against a reference FTP, so the trainer still gets its watts.
-  if (setup.workout?.test === 'ramp' && !(setup.profile.ftp > 0)) setup = { ...setup, profile: { ...setup.profile, ftp: rampRef(setup.profile.ftp) } };
+  // The FTP and threshold heart rate the rider has, before a test's own reference takes the FTP's place: 0 when not known.
+  const has = onlyKnown(setup.profile);
+  // The Ramp Test with no FTP yet has fixed watts (player/timeline, rampBlocks), written as shares of a reference. The
+  // steps are laid out from "no FTP", and only then does the reference stand where the FTP would, so that the screen and
+  // the trainer read the same watts from the same shares (24 Dec 2026: laid out from the reference, the trainer held 112 W
+  // where the page before the ride said 100).
+  const steps = setup.workout ? buildTimeline(setup.workout, has, { rampStep: setup.rampStep, stc: setup.stc }) : [];
+  if (setup.workout?.test === 'ramp' && !(has.ftp > 0)) setup = { ...setup, profile: { ...setup.profile, ftp: rampRef(0), unsure: markMine(setup.profile, ['ftp']).unsure } };
   // The STC test is ridden against the FTP its ramp test gave, whatever the rider's setting is: its watts are shares of that.
-  if (setup.stc) setup = { ...setup, profile: { ...setup.profile, ftp: setup.stc.rampFtp, unsure: undefined } };
+  if (setup.stc) setup = { ...setup, profile: { ...setup.profile, ftp: setup.stc.rampFtp, unsure: markMine(setup.profile, ['ftp']).unsure } };
   // On the simulated trainer the made-up rider gives out as a real one does. On any other ride they never do.
   setSimLimit(setup.stc ? practiceLimit(setup.stc) : undefined);
-  const timeline = setup.workout ? buildTimeline(setup.workout, setup.profile, { rampStep: setup.rampStep, stc: setup.stc }) : [];
+  const timeline = steps;
   const targetOf = setup.basis === 'hr'
     ? (s: TimelineStep, scale: number) => targetBand(s, 'hr', setup.profile, scale).mid
     : undefined;
@@ -164,14 +178,14 @@ export function startRide(setup: RideSetup): void {
   const rec: Recording = {
     id: newId(), status: 'recording', startedAt: localIso(now), startMs: now, date: today(),
     plannedId: setup.planned?.id, workoutId: setup.workout?.id, name: setup.workout?.name ?? 'Free ride',
-    basis: setup.basis, ftp: setup.profile.ftp, lthr: setup.profile.lthr, rampStep: setup.rampStep, ...(setup.stc ? { stc: setup.stc } : {}),
+    basis: setup.basis, ftp: setup.stc ? setup.stc.rampFtp : has.ftp, lthr: has.lthr, rampStep: setup.rampStep, ...(setup.stc ? { stc: setup.stc } : {}),
     samples: [], laps: [], events: [], timerSeconds: 0, distanceM: 0, savedMs: now,
   };
   if (setup.byBreath) rec.byBreath = true;
   // The cues as they will be shown, kept with the recording so its summary can show what was said.
   const cueLines = timeline.flatMap((st) => (st.step.cues ?? []).filter((c) => (c.rep === 'last' ? st.rep === st.reps : c.rep == null || c.rep === st.rep)).map((c) => ({ t: st.start + (c.at >= 0 ? c.at : st.seconds + c.at), text: c.text })));
   if (cueLines.length) rec.cues = { by: setup.cuesBy ?? 'written', lines: cueLines.sort((a, b) => a.t - b.t) };
-  active = { setup, engine, timeline, rec, live: {}, band: { count: 0 }, cueState: {}, hrTable: {}, breathTable: {} };
+  active = { setup, noShares: !!setup.workout && wattsOnly(setup.workout, has.ftp), at: whereNow(), engine, timeline, rec, live: {}, band: { count: 0 }, cueState: {}, hrTable: {}, breathTable: {} };
   if (setup.byBreath) void Promise.all([getSetting<BreathPowerTable>(BREATH_TABLE, {}), getSetting<BreathNormal | undefined>(BREATH_NORMAL_KEY, undefined)]).then(([t, n]) => { if (active?.rec.id === rec.id) { active.breathTable = t ?? {}; active.breathNormal = n; } });
   if (setup.basis === 'hr') void getSetting<HrPowerTable>(HR_TABLE, {}).then((t) => { if (active?.rec.id === rec.id) active.hrTable = t ?? {}; });
   recent.length = 0;
@@ -192,6 +206,7 @@ export function startRide(setup: RideSetup): void {
   refreshKeeper();
   // The strap brief: a session is started on the breathing strap, as the Tymewear app does.
   void strapRideStart();
+  holdRide(rec.id);
   void putRecording(rec);
   emit();
 }
@@ -282,6 +297,9 @@ function loop() {
   if (due > 5) { lostMs += (due - 5) * 1000; lastTick = now - 5000; due = 5; }
   if (keeper && now - keptAt > 20_000) refreshKeeper();
   for (let i = 0; i < due; i++) { lastTick += 1000; second(lastTick); }
+  // A paused ride's clock stands still, so its recording is not saved by it: it is written all the same, so that another
+  // window can tell a paused ride from one left behind (player/inHand).
+  if (active && now - lastSave >= BEAT_MS) save();
   emit();
 }
 
@@ -613,12 +631,13 @@ function snapshot(a: ActiveRide): Recording {
   const e = a.engine;
   const breathing = e.samples.some((x) => x.ve != null) || undefined;
   // A ride on a simulated trainer or sensor is marked as one (11 Dec 2026): it is never saved to Apple Health.
-  const simulated = a.rec.simulated || getSensors().some((s) => s.simulated && s.status === 'connected') || undefined;
+  const simulated = a.rec.simulated || getSensors().some((s) => madeUp(s) && s.status === 'connected') || undefined;
   return { ...a.rec, samples: e.samples, laps: [...e.laps], events: e.events, timerSeconds: e.timer, distanceM: Math.round(e.distanceM), rampEndAt: e.rampEndAt, ...(e.openEnds.length ? { openEnds: e.openEnds } : {}), breathing, breathSensor: breathing ? a.rec.breathSensor : undefined, simulated };
 }
 
 
-function save() { if (active) void putRecording(snapshot(active)); }
+let lastSave = 0;
+function save() { if (active) { lastSave = Date.now(); void putRecording(snapshot(active)); } }
 
 // ── The rider's controls ───────────────────────────────────────────────────
 
@@ -706,7 +725,27 @@ export async function endRide(): Promise<Recording | undefined> {
 }
 
 /** The summary is done with (saved or discarded): forget the ride. */
-export function clearRide() { active = undefined; emit(); }
+export function clearRide() { active = undefined; releaseRide(); emit(); }
+
+const isSaved = (r: Recording): boolean => !!(r.activityId || r.localId || r.supersededBy);
+/** The finished ride as it stands in storage now: saved by the rider, or by the app itself while its summary was open. */
+export async function refreshRide(): Promise<void> {
+  const a = active;
+  if (!a || a.engine.phase !== 'finished') return;
+  const now = await getRecording(a.rec.id);
+  if (!now || active !== a || !isSaved(now)) return;
+  a.rec = { ...a.rec, status: now.status, localId: now.localId, activityId: now.activityId, supersededBy: now.supersededBy };
+  emit();
+}
+/**
+ * The rider has gone to another page (24 Dec 2026). A ride already saved is let go, whichever way they left its summary,
+ * so it can never be offered for saving again; one not saved yet keeps its summary at its own address, and Today lists it.
+ */
+export async function leaveRide(): Promise<void> {
+  const a = active;
+  await refreshRide();
+  if (a && active === a && a.engine.phase === 'finished' && isSaved(a.rec)) clearRide();
+}
 
 export async function setRideEffort(rpe: number | undefined) {
   if (!active) return;

@@ -1,3 +1,4 @@
+import { plural } from './plural';
 import type { DoneExercise, DoneRecord, PlannedWorkout, Workout } from './types';
 import { loggedTss } from './sessions';
 import { EXERCISES } from '../library/strength';
@@ -52,7 +53,7 @@ export function weightText(e: Pick<DoneExercise, 'weight' | 'unit'>, fallback: '
 export function setsText(e: Pick<DoneExercise, 'sets' | 'reps' | 'holdSeconds'>): string {
   // A hold reads in seconds; a stretch's "each side" goes after it ("60 s each side").
   const what = isHold(e) ? `${e.holdSeconds} s${e.reps ? ` ${e.reps}` : ''}` : e.reps ?? '';
-  return e.sets && what ? `${e.sets} × ${what}` : e.sets ? `${e.sets} sets` : what;
+  return e.sets && what ? `${e.sets} × ${what}` : e.sets ? `${plural(e.sets, 'set')}` : what;
 }
 
 /** A timed hold rather than counted reps: hold seconds set, and reps (if any) carry no number. */

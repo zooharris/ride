@@ -3,7 +3,7 @@
  * heart rate from a test, and it is saved and sent to Intervals.icu exactly as
  * Save in Settings does it. Also the "re-send this week's rides" offer.
  */
-import { db, saveProfile, setSetting, type ChangeWhy } from '../data/db';
+import { saveProfile, setSetting, type ChangeWhy, riderProfile } from '../data/db';
 import { addDays, today } from '../engine/load';
 import type { PlannedWorkout, Profile, Workout } from '../engine/types';
 import { garminSendable } from '../engine/workout';
@@ -64,7 +64,7 @@ export function breathProfile(b?: BreathPatch): Partial<Profile> {
 
 /** Save numbers on the profile, freshen the coach's note, and send them to Intervals.icu, saying what happened as Settings does. */
 export async function applyNumbers(change: Partial<Profile>, what: string, why?: ChangeWhy): Promise<{ ok: boolean; text: string }> {
-  const before = await db.profile.get('me');
+  const before = await riderProfile();
   if (!before) return { ok: false, text: 'No profile on this device yet.' };
   const next: Profile = { ...before, ...change };
   await saveProfile(next, why, before);
@@ -94,7 +94,7 @@ export function sentRidesAhead(planned: PlannedWorkout[], mine: Workout[], on = 
 export async function resendRides(items: Array<{ p: PlannedWorkout; w: Workout }>): Promise<{ ok: boolean; text: string }> {
   const c = await credentials();
   if (!c) return { ok: false, text: 'Connect Intervals.icu in Settings to send rides to your devices.' };
-  const profile = await db.profile.get('me');
+  const profile = await riderProfile();
   let sent = 0;
   try {
     for (const { p, w } of items) { await sendPlanned(c, p, w, profile ?? undefined); sent++; }

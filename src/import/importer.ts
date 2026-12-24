@@ -1,6 +1,6 @@
 import { dropReadings, takeReadings } from '../data/sources';
 import { noteRideRemoved, removalOf, ridesRemoved, takeBackRemoval } from '../data/marks';
-import { db, getSetting, type KeptFile } from '../data/db';
+import { db, getSetting, type KeptFile, riderProfile } from '../data/db';
 import type { Profile, Ride, Wellness } from '../engine/types';
 import { durationFor, sportOf, uploadActivityFile } from '../sync/intervals';
 import { NOT_ACTIVITY, readActivityFile, type ParsedActivity } from './readers';
@@ -119,7 +119,7 @@ export async function importFiles(files: File[], onChanged: () => void): Promise
     const { activities, wellness, skipped } = await itemsOf(files);
     result.notRead.push(...skipped);
     emit({ total: activities.length + wellness.length });
-    const p = await db.profile.get('me');
+    const p = await riderProfile();
     const upload = await getSetting<boolean>(UPLOAD_IMPORTS, false);
     const fresh: Ride[] = [];
     // The FTP each file says the device had set, so the summary can say what was found before anything is scored (Part E).
@@ -211,7 +211,7 @@ export async function finishImport(onChanged: () => void): Promise<void> {
   await startChangeOver();
   const fresh = (await db.rides.bulkGet(ids)).filter((r): r is Ride => !!r);
   if (fresh.length) {
-    await pairNew(fresh, (await db.profile.get('me')) ?? undefined);
+    await pairNew(fresh, (await riderProfile()) ?? undefined);
     await db.rides.bulkPut(fresh);
   }
   if (state.result?.waiting) emit({ result: { ...state.result, waiting: false } });
@@ -333,7 +333,7 @@ async function pairNew(rides: Ride[], p: Profile | undefined): Promise<void> {
 export async function pairAdded(ids: string[]): Promise<void> {
   const fresh = (await db.rides.bulkGet(ids)).filter((r): r is Ride => !!r);
   if (!fresh.length) return;
-  await pairNew(fresh, (await db.profile.get('me')) ?? undefined);
+  await pairNew(fresh, (await riderProfile()) ?? undefined);
   await db.rides.bulkPut(fresh);
 }
 

@@ -9,7 +9,7 @@ export const median = (l: number[]) => { const s = [...l].sort((a, b) => a - b);
 /** A signed figure with a real minus sign. */
 export const sg = (v: number, digits = 0) => { const r = Math.round(v * 10 ** digits) / 10 ** digits; return r > 0 ? `+${r.toFixed(digits)}` : r < 0 ? `−${Math.abs(r).toFixed(digits)}` : '0'; };
 export const hm = (h: number) => `${Math.floor(h)} h ${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
-export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+export { plural } from '../../engine/plural';
 
 /** Tick marks for a span of days: weeks for a short span, months for a longer one, then quarters, half-years and years. */
 export function dayTicks(from: string, to: string): Array<[number, string]> {

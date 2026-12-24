@@ -167,8 +167,8 @@ describe('planner', () => {
   });
   it('builds phases from the goal and limiters, tests only when the FTP looks unverified, and tapers', () => {
     const plan = generatePlan(req());
-    // the history has no hard efforts (IF under 0.9), so the FTP in use is unverified: one test in week 1, none after
     expect(baseAssessment.ftpStatus.value).toBe('stale');
+    // the history has no hard efforts (IF under 0.9), so the FTP in use is unverified: one test in week 1, none after
     expect(plan.weeks[0].sessions.some((s) => s.type === 'test')).toBe(true);
     expect(plan.weeks.slice(1).every((w) => !w.sessions.some((s) => s.type === 'test'))).toBe(true);
     const fresh: Assessment = { ...baseAssessment, ftpStatus: { value: 'fresh', confidence: 'good', note: 'x' } };

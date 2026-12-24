@@ -4,9 +4,10 @@
  * the FTP itself, which goes where a changed FTP always has.
  */
 import { useEffect, useState } from 'preact/hooks';
-import { db } from '../data/db';
+import { db, riderProfile } from '../data/db';
 import { readStc, refreshThresholds, writeStc } from '../data/thresholds';
 import { knownFtp, markMine } from '../engine/known';
+import { practiceTest } from '../engine/practice';
 import { addDays, today } from '../engine/load';
 import { withoutEntry } from '../engine/thresholdHistory';
 import { getThresholdCtx } from '../engine/thresholdCtx';
@@ -55,14 +56,14 @@ export async function rampPowerOf(t: Pick<Ridden, 'rideId' | 'recId' | 'result'>
 /** Whether the STC test can be ridden now, and what it is set from; or the plain reason it can't. */
 export type StcGate =
   | { ok: true; setup: StcSetup }
-  | { ok: false; why: 'none' | 'old' | 'today' | 'lost' | 'tomorrow' | 'new-ramp'; /** The day of the ramp test the reason is about. */ date?: string };
+  | { ok: false; why: 'none' | 'old' | 'today' | 'practice' | 'lost' | 'tomorrow' | 'new-ramp'; /** The day of the ramp test the reason is about. */ date?: string };
 
 const rampsUpTo = async (on: string) => (await testsRidden('ramp')).filter((t) => t.result.ftpEstimate && !t.result.fromStreams && t.date <= on);
 export async function stcGate(on = today()): Promise<StcGate> {
-  const ramps = (await rampsUpTo(on)).filter((t) => !t.simulated);
+  const all = await rampsUpTo(on), ramps = all.filter((t) => !t.simulated);
   const from = addDays(on, -RAMP_FRESH_DAYS);
   const ramp = ramps.find((t) => t.date < on && t.date >= from);
-  if (!ramp) return ramps[0] ? { ok: false, why: ramps[0].date === on ? 'today' : 'old', date: ramps[0].date } : { ok: false, why: 'none' };
+  if (!ramp) return ramps[0] ? { ok: false, why: ramps[0].date === on ? 'today' : 'old', date: ramps[0].date } : all[0] ? { ok: false, why: 'practice', date: all[0].date } : { ok: false, why: 'none' };
   const last = (await testsRidden('stc')).find((t) => !t.result.stc?.practice && t.result.stc?.outcome !== 'unridden');
   if (last?.date === on) return { ok: false, why: 'tomorrow' };
   // After a test that could not be measured from, the same ramp test sets a different wattage.
@@ -117,16 +118,16 @@ export function demandOf(w: Workout, p: Profile, at: 'middle' | 'top' = 'middle'
 
 /** "Use these": the FTP verified, the STC and the recovery, from the day of the test. */
 export async function takeStcTest(f: StcFound, day = today()): Promise<{ ok: boolean; text: string }> {
-  const p = await db.profile.get('me');
+  const p = await riderProfile();
   if (!p || f.outcome !== 'ok' || !f.ftp || !f.stc) return { ok: false, text: 'There is nothing to use from this test.' };
   const rideFtp = await ridingFitFtp(undefined, [day]);
   await writeStc(withStc(await readStc(), {
     from: day, value: f.stc, source: 'stc', lo: f.stcLo!, hi: f.stcHi!, ...(f.back != null ? { back: f.back, fast: f.fast, rest: f.easy } : {}),
-    ftp: f.ftp, ftpLo: f.ftpLo!, ftpHi: f.ftpHi!, tested: day, rampDate: f.rampDate, rampFtp: f.rampFtp, ...(rideFtp ? { rideFtp } : {}),
+    ftp: f.ftp, ftpLo: f.ftpLo!, ftpHi: f.ftpHi!, tested: day, rampDate: f.rampDate, rampFtp: f.rampFtp, ...(rideFtp ? { rideFtp } : {}), ...(f.practice ? { practice: true as const } : {}),
   }));
   await refreshThresholds();
   const { unsure } = markMine(p, ['ftp']);
-  return applyNumbers({ ftp: f.ftp, ftpSetOn: day, unsure }, `FTP ${f.ftp} W`, { from: 'stc', note: 'STC test', on: day, tested: day });
+  return applyNumbers({ ftp: f.ftp, ftpSetOn: day, unsure }, `FTP ${f.ftp} W`, { from: 'stc', note: f.practice ? 'Practice STC test' : 'STC test', on: day, tested: day });
 }
 /** Back to the FTP the last STC test verified, or to the ramp test's: zones, and everything that reads FTP, follow. */
 export async function takeVerified(e: StcEntry): Promise<{ ok: boolean; text: string }> {
@@ -135,10 +136,15 @@ export async function takeVerified(e: StcEntry): Promise<{ ok: boolean; text: st
 export async function takeRampFtp(ftp: number): Promise<{ ok: boolean; text: string }> {
   return applyNumbers({ ftp }, `FTP ${ftp} W`, { from: 'test', note: 'Ramp Test' });
 }
-/** The latest ramp test's FTP: the one the STC test was set from, unless a later one has been ridden. */
+/**
+ * The latest ramp test's FTP: the one the STC test was set from, unless a later one has been ridden. A practice STC test
+ * is set from a made-up rider's ramp test, whose figure is never the rider's: then only a ramp test of their own counts.
+ */
 export async function latestRampFtp(h: StcHistory | undefined): Promise<number | undefined> {
   const v = lastVerified(h);
   const t = (await testsRidden('ramp')).find((x) => x.result.ftpEstimate && !x.simulated);
+  const practiced = !!v && (!!v.practice || (await testsRidden('stc')).some((x) => x.date === v.tested && practiceTest(x.result) && x.result.stc?.rampFtp === v.rampFtp));
+  if (practiced) return t?.result.ftpEstimate;
   return t && v && t.date > v.rampDate ? t.result.ftpEstimate : v?.rampFtp ?? t?.result.ftpEstimate;
 }
 export async function lastStcTestDay(): Promise<string | undefined> {

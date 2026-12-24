@@ -11,7 +11,7 @@ export const BREATH_LOG = 'breathThresholdHistory';
 export const BREATH_KEYS = ['vt1Ve', 'vt2Ve', 'breathSetOn', 'breathZoneMode', 'breathZonePcts', 'breathZoneTops'] as const;
 export type BreathSet = Pick<Profile, typeof BREATH_KEYS[number]>;
 /** How a set came into use. 'start': it was in use when this list began, or came from another device before the list did. */
-export type BreathSource = 'settings' | 'test' | 'rides' | 'coach' | 'back' | 'start';
+export type BreathSource = 'settings' | 'test' | 'rides' | 'coach' | 'back' | 'start' | 'practice';
 export interface BreathEntry { /** The day and the numbers: the same change heard of on two devices is one entry. */ id: string; day: string; source: BreathSource; at: string; set: BreathSet }
 export interface BreathLog { entries: BreathEntry[] }
 
@@ -61,6 +61,7 @@ export function breathNewest(log: BreathLog | undefined): BreathEntry[] {
 export function breathSourceWords(s: BreathSource): string {
   switch (s) {
     case 'test': return 'from your test';
+    case 'practice': return 'from a practice ride';
     case 'rides': return 'from your rides with the breathing sensor';
     case 'coach': return 'suggested by your coach';
     case 'back': return 'put back from this list';

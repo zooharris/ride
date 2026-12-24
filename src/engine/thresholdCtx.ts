@@ -1,5 +1,6 @@
 import type { ActivityEdit, Profile, Ride } from './types';
 import { footLthr } from './zones';
+import { onlyKnown } from './known';
 import { STC_HISTORY, stcOf, stcOn, type Stc, type StcHistory } from './stc';
 import { ftpFor, lthrFor, type FtpScoring, type ThresholdHistory, type Used } from './thresholdHistory';
 
@@ -50,9 +51,14 @@ type R = Pick<Ride, 'id' | 'date' | 'sport'> & Partial<Pick<Ride, 'ftpDevice' | 
 export function thresholdsOf(r: R, p: P | undefined | null, c: ThresholdCtx | undefined = ctx): { ftp?: Used; lthr?: Used } {
   const edit = c?.edits.get(r.id);
   const onFoot = r.sport === 'walk' || r.sport === 'run';
+  // Only a number the rider has: with none, the activity is scored with none (24 Dec 2026).
+  if (p) p = onlyKnown(p as Profile);
   const nowLthr = p ? (onFoot ? footLthr(p as Profile) : p.lthr) : 0;
+  // Antogo's own recording is not a device with a setting of its own: the FTP in its file was Antogo's that day, which
+  // the history answers for (and, in a ride from before an FTP was known, a stand-in).
+  const device = edit?.source === 'veloiq' ? undefined : r.ftpDevice;
   let ftp: Used | undefined;
-  if (c?.ftp) ftp = ftpFor(r.date, { history: c.ftp, scoring: c.scoring, device: r.ftpDevice, own: edit?.ftp, now: p?.ftp });
+  if (c?.ftp) ftp = ftpFor(r.date, { history: c.ftp, scoring: c.scoring, device, own: edit?.ftp, now: p?.ftp });
   else if (edit?.ftp) ftp = { value: edit.ftp, why: { kind: 'you' } };
   else { const v = r.ftpAtRide || p?.ftp; ftp = v ? { value: v, why: { kind: 'now' } } : undefined; }
   // On foot: the foot history when the rider has one; otherwise the bike's, as the setting itself falls back.

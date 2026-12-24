@@ -3,7 +3,7 @@ import { BREATH_TABLE, type BreathPowerTable } from '../player/breathControl';
 import { canSendByBreath, shapedForSend } from '../library/breathSend';
 import { basisFor, defaultWhere, hasTwoVersions, onGarmin, REMEMBERED, remembering, rideOn, sendDefault, setRemembered, type SendChoice } from '../library/sendWhere';
 import { rideLadders } from '../engine/zones';
-import { db, deviceMade, getSetting, setSetting, untracked } from '../data/db';
+import { db, deviceMade, getSetting, setSetting, untracked, riderProfile } from '../data/db';
 import { assess, type PowerCurve } from '../engine/assessment';
 import { findingsAsOf, findingsOf, type PlanFindings } from '../engine/findings';
 import { describeSession, type CoachPlan } from '../coach/claude';
@@ -29,6 +29,7 @@ import { effectiveReady, ratioFrom } from '../data/metrics';
 import type { AppData } from './store';
 import { alreadyOnDay, findWorkout, getCurrentEquipment, loadAppData, notify, readyMade } from './store';
 import { sameSessionName } from '../engine/units';
+import { projectFitness } from './week';
 import { ask } from './ask';
 
 /** The plan in force: what was asked for, and the fitness line it expected. */
@@ -276,6 +277,13 @@ export function defaultPlanName(goal: Goal): string {
   return { ftp: 'FTP block', vo2max: 'VO2max block', endurance: 'Endurance block', weight: 'Weight block', general: 'General fitness' }[goal.kind] ?? 'Training plan';
 }
 
+/** The plan whose event is on this day: the Calendar shows it there, though it is no session (24 Dec 2026). */
+export const eventOn = (plans: ActivePlan[], date: string): ActivePlan | undefined => plans.find((p) => p.goal.kind === 'event' && p.goal.date === date);
+export const eventName = (p: ActivePlan): string => (p.goal.kind === 'event' && p.goal.name) || p.name;
+/** A day in the week before a plan's event that has nothing on it: rest, and said to be. */
+export const restBefore = (plans: ActivePlan[], planned: Array<{ date: string }>, date: string): boolean =>
+  plans.some((p) => p.goal.kind === 'event' && date < p.goal.date && date >= addDays(p.goal.date, -6) && date >= p.start) && !planned.some((x) => x.date === date);
+
 /** The plan whose dates collide with [start, end], if any. */
 export function overlapping(plans: ActivePlan[], start: string, end: string, exceptId?: string): ActivePlan | undefined {
   return plans.find((p) => p.id !== exceptId && p.start <= end && p.goalDate >= start);
@@ -326,7 +334,7 @@ export function pastPlanSessions(data: AppData, from: string, before: string): P
     if (!w) continue;
     const c = contribution(w);
     const type = w.kind !== 'ride' ? w.kind : w.family === 'test' ? 'test' : /openers/i.test(`${w.name} ${w.subtitle ?? ''}`) ? 'openers' : HARD.includes(w.family) ? w.family : w.family === 'recovery' ? 'recovery' : 'endurance';   // the shopper tells the long ride by its reason and its day
-    out.push({ date: p.date, kind: w.kind, type: type as PlannedSession['type'], workout: w, seconds: Math.round(c.minutes * 60), tss: Math.round(c.tss), reason: p.reason ?? '' });
+    out.push({ date: p.date, kind: w.kind, type: type as PlannedSession['type'], workout: w, seconds: Math.round(c.minutes * 60), tss: Math.round(c.tss), reason: p.reason ?? '', ...(p.status !== 'completed' ? { missed: true } : {}) });
   }
   return out.sort((a, b) => a.date.localeCompare(b.date));
 }
@@ -620,7 +628,7 @@ export async function sendPlanned(c: IntervalsCredentials, p: PlannedWorkout, w:
   // What goes (10 Nov 2026 evening): chosen when sent. Without a choice, a sent entry goes again as the Garmin has it
   // (a re-send after new numbers); an unsent one with the rider's default targets and the plan's version for that day.
   const plans = await getPlans();
-  const me = await db.profile.get('me');
+  const me = await riderProfile();
   const preferred = me?.basis ?? p.basis;
   // Step 6 (11 Nov 2026): "by breathing" goes only where the learned watts cover the ride; otherwise the usual way.
   const full = (profile && 'ftp' in profile && profile.ftp ? profile : me) as Profile | undefined;
@@ -667,7 +675,7 @@ export async function sendPlanned(c: IntervalsCredentials, p: PlannedWorkout, w:
  */
 export async function retargetFootSessions(c: IntervalsCredentials | null): Promise<{ walks: number; runs: number; resent: number; failed: number }> {
   const out = { walks: 0, runs: 0, resent: 0, failed: 0 };
-  const profile = await db.profile.get('me');
+  const profile = await riderProfile();
   const planned = await db.planned.toArray();
   const t = today();
   const usedByDone = new Set(planned.filter((p) => p.status === 'completed').map((p) => p.workoutId));
@@ -824,7 +832,7 @@ export async function replan(data: AppData): Promise<Replan | null> {
   const review = onScale(scale, () => reviewLastWeek(mine, workouts, data.rides));
   const rejected = await rejectedSigs();
   // From today: days already gone are history (done or missed), the days left respond to them.
-  const all = onScale(scale, () => diffPlan(mine, workouts, plan, today())).filter((c) => c.date <= active.goalDate && !rejected.has(changeSig(c)));
+  const all = onScale(scale, () => diffPlan(mine, workouts, plan, today(), { offLine: onLine || fitPlanned == null ? undefined : fitNow < fitPlanned ? -1 : 1 })).filter((c) => c.date <= active.goalDate && !rejected.has(changeSig(c)));
   // Batch 6, C2: the next two weeks' changes, and later ones only with a cause; the rest wait their turn.
   const { now: changes, later } = onScale(scale, () => splitByHorizon(all, review, fitNow, fitPlanned, today()));
   // The longest ride on the calendar from today, so "the longest planned is now …" is said only when it changes.
@@ -835,7 +843,10 @@ export async function replan(data: AppData): Promise<Replan | null> {
   const fitnessPlanned = fitPlanned == null ? undefined : k === 1 ? fitPlanned : fitnessNow - (fitNow - fitPlanned) * k;
   const shownReview = k === 1 ? review : reviewLastWeek(mine, workouts, data.rides);
   const summary = withNumbers(scale.numbers ?? 1, () => summarize(shownReview, changes, plan, fitnessNow, fitnessPlanned, active.projection, calendarLongest));
-  return { review: shownReview, plan, changes, later, summary, fitnessNow, fitnessPlanned, scale: k };
+  const last = fitnessOn(fitnessFromRides(data.rides), today());
+  const line = last ? projectFitness(last, data.planned, data.mine, active.goalDate) : [], taper = layout.find((w) => w.phase === 'taper')?.start;
+  const projected = (line.find((f) => f.date === taper) ?? line[line.length - 1])?.ctl;
+  return { review: shownReview, plan, changes, later, summary, fitnessNow, fitnessPlanned, scale: k, projected };
 }
 
 /**
@@ -955,7 +966,7 @@ export function coachPlan(active: ActivePlan | null, date: string): CoachPlan | 
 /** Tomorrow's sessions, one line each: what they are, not whether they are done. */
 export function tomorrowLines(data: AppData, date: string): string[] {
   const next = addDays(date, 1);
-  return plannedOn(data.planned, next).map((p) => { const w = findWorkout(data.mine, p.workoutId); return w ? describeSession({ planned: p, workout: w }, false).replace(/\.$/, '') : undefined; }).filter((x): x is string => !!x);
+  return plannedOn(data.planned, next).map((p) => { const w = findWorkout(data.mine, p.workoutId); return w ? describeSession({ planned: p, workout: w }, false, data.profile ?? undefined).replace(/\.$/, '') : undefined; }).filter((x): x is string => !!x);
 }
 
 /** Total training load of each of the last four weeks, oldest first (this week so far last). */
@@ -1073,7 +1084,7 @@ export async function moveSessionsToLibrary(opts: { dryRun?: boolean } = {}): Pr
     await deviceMade('planned', [p.id], () => db.planned.update(p.id, { workoutId, reason }));
     left.add(w.id);
     if (p.status === 'sent' && p.icuEventId && c) {
-      const profile = await db.profile.get('me');
+      const profile = await riderProfile();
       try { await sendPlanned(c, { ...p, workoutId }, (await db.workouts.get(workoutId))!, profile ?? undefined); out.resent++; }
       catch {
         try { await deleteEvent(c, p.icuEventId); } catch { /* already gone */ }

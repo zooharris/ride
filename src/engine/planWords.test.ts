@@ -1,3 +1,4 @@
+import { harderPart } from './rideReason';
 import { afterEach, describe, expect, it } from 'vitest';
 import { assess, type Assessment } from './assessment';
 import { contribution } from './contribution';
@@ -94,10 +95,10 @@ describe('the plan page’s sentences hold for the plan beside them', () => {
       for (const { w, s } of longs) {
         const minutes = contribution(s.workout).minutes;
         expect(s.reason).toContain(`: ${hoursWords(minutes)}`);
-        expect(s.reason.includes('with tempo late')).toBe(contribution(s.workout).at.tempo + contribution(s.workout).at.sweetspot >= 10);
+        expect(/Most of it is easy, and it has|full sentences, with .* in it/.test(s.reason)).toBe(!!harderPart(s.workout));
         const toward = /building toward (.*?) later in the plan/.exec(s.reason)?.[1];
         if (toward) { met(n, 'toward'); const later = rides(plan).filter((x) => x.w.start > w.start && loading(x.w)).map((x) => contribution(x.s.workout).minutes); expect(later.some((m) => hoursWords(m) === toward && m > minutes)).toBe(true); expect(Math.max(...later)).toBeGreaterThan(minutes); }
-        if (/the longest in this plan/.test(s.reason)) { met(n, 'longest'); expect(minutes).toBeGreaterThanOrEqual(Math.max(...longs.map((x) => contribution(x.s.workout).minutes)) - 1); }
+        if (/the longest in this plan|as long as the rides in this plan get/.test(s.reason)) { met(n, 'longest'); expect(minutes).toBeGreaterThanOrEqual(Math.max(...longs.map((x) => contribution(x.s.workout).minutes)) - 1); }
       }
       for (const { w, s } of rides(plan)) if (/and shorter than last week’s/.test(s.reason)) {
         met(n, 'shorter'); const before = plan.weeks[plan.weeks.indexOf(w) - 1];

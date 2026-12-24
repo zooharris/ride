@@ -168,7 +168,7 @@ export function PlanPage({ data, id, editing }: { data: AppData; id: string; edi
                       <a class={`cal-item ${p.status}`} key={p.id} href={sessionHref(p, wk.id, 'calendar', p.date, data.rides)}>
                         <StatusMark status={statusOf(p.status)} />
                         <KindDot kind={wk.kind} big />
-                        <div class="t"><b>{wk.name}</b><span>{fmtDate(p.date, { weekday: 'short', month: 'short', day: 'numeric' })} · {KIND_LABEL[wk.kind]}{p.reason ? ` · ${p.reason}` : wk.purpose ? ` · ${wk.purpose}` : ''}</span></div>
+                        <div class="t"><b>{wk.name}</b><span>{fmtDate(p.date, { weekday: 'short', month: 'short', day: 'numeric' })} · {KIND_LABEL[wk.kind]}{p.reason ? ` · ${reasonFor(p, wk)}` : wk.purpose ? ` · ${wk.purpose}` : ''}</span></div>
                         <StatusPill status={statusOf(p.status)} />
                       </a>
                     );

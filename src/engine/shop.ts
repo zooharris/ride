@@ -288,7 +288,7 @@ export function shopWeek(needs: WeekNeeds, slotsIn: Slot[], ctx: ShopContext, fi
     }
     if (!best || !bestC) { unmet.push({ kind: 'ride', want: 'long', minutes: Math.round(want), short: Math.round(want), slotMinutes: s.minutes, setting: s.outdoor ? 'outdoor' : 'indoor', noCandidate: true }); return; }
     if (bestC.minutes < want * 0.85) unmet.push({ kind: 'ride', want: 'long', minutes: Math.round(want), short: Math.round(want - bestC.minutes), slotMinutes: s.minutes, setting: s.outdoor ? 'outdoor' : 'indoor', nearest: label(best) });
-    const reason = longReason(needs, ctx, wantSec, bestC, k);
+    const reason = longWords({ phase: needs.label, workout: best, second: k > 0, byFeel: needs.byFeel, basis: ctx.basis });
     place(s, best, needs.label === 'recovery' ? 'endurance' : 'long', reason);
     unhold(best.family);
     longDays.push(s.dow);
@@ -369,8 +369,8 @@ export function shopWeek(needs: WeekNeeds, slotsIn: Slot[], ctx: ShopContext, fi
         unmet.push({ kind: 'ride', want: target, minutes: Math.round(wanted), short: Math.round(wanted - bestPossible), slotMinutes: s.minutes, setting: s.outdoor ? 'outdoor' : 'indoor', nearest: near ? label(near) : undefined });
       }
       void c;
-      const what = c.dominant !== 'easy' && c.at[c.dominant] >= 5 ? c.dominant : target;
-      reason = qualityReason(what, Math.max(Math.round(needs.minutes[what]), Math.round(c.at[what])));
+      const what = c.dominant !== 'easy' && c.at[c.dominant] >= 5 ? c.dominant : target as Exclude<Ability, 'easy'>;
+      reason = hardReason(pick, needs.minutes, ctx.basis, what);
       type = pick.family as SessionType;
     }
     place(s, pick, type, reason, standsFor);
@@ -430,9 +430,9 @@ export function shopWeek(needs: WeekNeeds, slotsIn: Slot[], ctx: ShopContext, fi
     if (rideable(s) && (!short || s.pin === 'ride') && !walkInstead) {
       const w = fillRide(rides, { ...s, minutes: free(s) }, afterLong, 0, ctx, variety, choose);
       if (!w) { unmet.push({ kind: 'ride', want: 'easy', minutes: s.minutes, short: s.minutes, slotMinutes: s.minutes, setting: s.outdoor ? 'outdoor' : 'indoor', noCandidate: true }); continue; }
-      const reason = afterLong ? 'Easy spin the day after the long ride: long days leave a dent, so this one asks nothing.' : needs.eventWeek ? 'A short, easy ride before the event: it keeps your legs moving and leaves them fresh.'
-        : needs.byFeel ? 'Easy riding by feel, at a pace at which you could talk in full sentences.' : 'Easy riding: the rest of the week’s load, in zone 2.';
-      place(s, w, w.family === 'recovery' ? 'recovery' : 'endurance', reason);
+      const easyDay: EasyDay = { ...(afterLong ? { afterLong } : {}), ...(needs.eventWeek ? { eventWeek: true } : {}), ...(needs.byFeel ? { byFeel: true } : {}) };
+      place(s, w, w.family === 'recovery' ? 'recovery' : 'endurance', easyReason(w, easyDay, ctx.basis));
+      sessions[sessions.length - 1].easyDay = easyDay;
       fills.push({ s: { ...s, minutes: free(s) + contribution(w).minutes }, w, afterLong });
     }
   }
@@ -478,7 +478,7 @@ export function shopWeek(needs: WeekNeeds, slotsIn: Slot[], ctx: ShopContext, fi
     usedIds.add(w.libraryId ?? w.id);
   }
   for (const s of slots.filter((x) => x.pin === 'mobility')) {
-    const w = floorMobility(ctx.library.mobility, Math.min(30, s.minutes), sessions, variety);
+    const w = floorMobility(ctx.library.mobility.filter((x) => suitsDay(x, s)), Math.min(30, s.minutes), sessions, variety);
     if (w) { mobility += contribution(w).minutes; sessions.push(sessionOf(s, w, 'mobility', 'Your standing mobility day: the whole body, unhurried.')); usedIds.add(w.libraryId ?? w.id); take(s, contribution(w).minutes); }
   }
   // Up to the floor: rest days first, then any day with ten minutes to spare.
@@ -486,10 +486,10 @@ export function shopWeek(needs: WeekNeeds, slotsIn: Slot[], ctx: ShopContext, fi
   for (const s of floorDays) {
     if (mobility >= mobilityFloor - 5) break;
     if (never(s, 'mobility') || sessions.some((x) => x.date === s.date && x.kind === 'mobility') || free(s) < 10) continue;
-    const w = floorMobility(ctx.library.mobility, Math.min(free(s), Math.max(10, mobilityFloor - mobility + 5), 30), sessions, variety);
+    const w = floorMobility(ctx.library.mobility.filter((x) => suitsDay(x, s)), Math.min(free(s), Math.max(10, mobilityFloor - mobility + 5), 30), sessions, variety);
     if (!w) { unmet.push({ kind: 'mobility', want: 'mobility', minutes: Math.round(mobilityFloor - mobility), short: Math.round(mobilityFloor - mobility), slotMinutes: free(s), noCandidate: true }); break; }
     mobility += contribution(w).minutes;
-    sessions.push(sessionOf(s, w, 'mobility', !open(s) ? 'A rest day with a little mobility: the week asks for some, and today has nothing else.' : 'Mobility: the week asks for some, and today has the time.'));
+    sessions.push(sessionOf(s, w, 'mobility', !open(s) ? 'A rest day with a little mobility. The plan gives each week some, and nothing else is on this day.' : 'Mobility: the plan gives each week some, and this day has the time.'));
     usedIds.add(w.libraryId ?? w.id);
     take(s, contribution(w).minutes);
   }
@@ -688,6 +688,10 @@ function pairedMobility(pool: Workout[], after: 'long' | 'strength', variety: (w
   return best;
 }
 
+/** A routine named for a moment that an ordinary day may not have ("After the long ride", "Travel day") is not one to fill a day with (24 Dec 2026). */
+const NAMED_FOR = /\b(before|after) (the|strength)\b|travel day|desk day/i;
+const suitsDay = (w: Workout, s: Slot): boolean => !!s.has?.has(w.libraryId ?? w.id) || !(NAMED_FOR.test(w.name) || (/^sunday/i.test(w.name) && s.dow !== 0));
+
 function floorMobility(pool: Workout[], maxMin: number, week: PlannedSession[], variety: (w: Workout) => number): Workout | null {
   const covered = new Set(week.filter((x) => x.kind === 'mobility').flatMap((x) => contribution(x.workout).targets ?? []));
   let best: Workout | null = null, bestScore = -Infinity;
@@ -717,28 +721,13 @@ export function hoursWords(minutes: number): string {
  * Why a long ride is there. The planner says it again once every week is filled (sayLong), when the plan's own longest ride
  * is known; "long ride" and "long day" stay in the words, because a re-check tells a long ride already ridden by them.
  */
-function longReason(needs: WeekNeeds, _ctx: ShopContext, _wantSec: number, c: Contribution, k: number): string {
-  return longWords({ phase: needs.label, minutes: c.minutes, tempo: c.at.tempo + c.at.sweetspot >= 10, second: k > 0, byFeel: needs.byFeel });
-}
-
 /** `toward`: the plan's longest ride still ahead, in minutes; `last`: the long ride of the week before. Both from the plan as built. */
-export function longWords(o: { phase: WeekNeeds['label']; minutes: number; tempo: boolean; second: boolean; byFeel?: boolean; toward?: number; last?: number; longest?: boolean }): string {
-  const length = hoursWords(o.minutes);
-  if (o.phase === 'recovery') return `Recovery week: ${o.second ? 'the second long day' : 'the long ride'} is an easy one${!o.second && o.last && o.last - o.minutes >= 10 ? ', and shorter than last week’s' : ''}.`;
+export function longWords(o: { phase: WeekNeeds['label']; workout: Workout; second: boolean; byFeel?: boolean; basis?: Basis; toward?: number; last?: number; longest?: 'one' | 'first' }): string {
+  const minutes = contribution(o.workout).minutes, length = hoursWords(minutes);
+  if (o.phase === 'recovery') return `Recovery week: ${o.second ? 'the second long day' : 'the long ride'} is an easy one${!o.second && o.last && o.last - minutes >= 10 ? ', and shorter than last week’s' : ''}.`;
   if (o.phase === 'taper') return 'Taper: enough riding to stay sharp, not enough to add fatigue.';
-  const next = o.second ? '' : o.toward && o.toward - o.minutes >= 10 && hoursWords(o.toward) !== length ? `, building toward ${hoursWords(o.toward)} later in the plan` : o.longest ? ', the longest in this plan' : '';
-  return `${o.second ? 'The second long day of the week' : 'The long ride'}: ${length}${o.tempo ? ', with tempo late' : ''}${next}. ${o.byFeel ? 'Ride it by feel, at a pace at which you could talk in full sentences, and eat from the first half hour.' : 'Steady zone 2, fuel from the first half hour.'}`;
-}
-
-function qualityReason(a: Ability, minutes: number): string {
-  switch (a) {
-    case 'tempo': return `Tempo: this week asks for ${minutes} minutes at tempo, brisk but sustainable.`;
-    case 'sweetspot': return `Sweet spot: this week asks for ${minutes} minutes just under FTP.`;
-    case 'threshold': return `Threshold work: this week asks for ${minutes} minutes at FTP.`;
-    case 'vo2': return `VO2max work: this week asks for ${minutes} minutes above FTP.`;
-    case 'anaerobic': return `Short, sharp efforts: this week asks for ${minutes} minutes well above FTP.`;
-    default: return 'Easy riding.';
-  }
+  const next = o.second ? '' : o.toward && o.toward - minutes >= 10 && hoursWords(o.toward) !== length ? `, building toward ${hoursWords(o.toward)} later in the plan` : o.longest === 'one' ? ', the longest in this plan' : o.longest === 'first' ? ', which is as long as the rides in this plan get' : '';
+  return `${o.second ? 'The second long day of the week' : 'The long ride'}: ${length}${next}. ${longHow(o.workout, o.byFeel, o.basis)}`;
 }
 
 export function strengthReason(q: StrengthQuality, focus: StrengthFocus, dose: WeekNeeds['strength']['dose']): string {

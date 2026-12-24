@@ -10,6 +10,7 @@ import { db, getSetting, setSetting } from '../data/db';
 import { assess, type PowerCurve } from '../engine/assessment';
 import { addDays, today, reachesIntensity, ridingRatio } from '../engine/load';
 import { contribution } from '../engine/contribution';
+import { reasonFor } from '../engine/rideReason';
 import { changeKeys, type Change, type Replan } from '../engine/adapt';
 import { alreadyThere, type PlanWeek } from '../engine/planner';
 import type { PlannedWorkout, Profile, SessionKind, Workout } from '../engine/types';

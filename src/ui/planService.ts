@@ -15,9 +15,10 @@ import type { SessionType } from '../engine/generate';
 import { addDays, rideIntensity, today } from '../engine/load';
 import { generatePlan, type Availability, type AwayRange, type Plan, type Phase as PlanPhase, type PlannedSession, type QualityScores } from '../engine/planner';
 import { contribution } from '../engine/contribution';
+import { chosenReason, easyReason, isPlansOwn, longHow } from '../engine/rideReason';
 import { weeklyLoad } from '../engine/progress';
 import type { SessionKind, Basis, Equipment, Fitness, PlannedWorkout, Profile, StrengthDose, StrengthQuality, Workout } from '../engine/types';
-import { pickStrength, strengthReason } from '../engine/shop';
+import { hoursWords, pickStrength, strengthReason } from '../engine/shop';
 import { newId } from '../engine/workout';
 import { retargetWorkout } from '../engine/sessions';
 import { sameWithin, snap } from '../engine/snap';
@@ -709,7 +710,9 @@ export async function replacePlanned(p: PlannedWorkout, w: Workout, basis: Basis
   if (p.icuEventId && c) { try { await deleteEvent(c, p.icuEventId); } catch { /* harmless */ } }
   let workoutId = w.id;
   if (w.source === 'library' && w.kind !== 'ride') { workoutId = `gen-${newId()}`; await db.workouts.put({ ...w, id: workoutId, source: 'generated', libraryId: w.libraryId ?? w.id }); }
-  await db.planned.put({ ...p, workoutId, basis: w.bases.includes(basis) ? basis : w.bases[0], status: 'planned', icuEventId: undefined, activityId: undefined, userEdited: p.planId ? true : p.userEdited, replacedAt: new Date().toISOString() });
+  await db.planned.put({ ...p, workoutId, basis: w.bases.includes(basis) ? basis : w.bases[0], status: 'planned', icuEventId: undefined, activityId: undefined, userEdited: p.planId ? true : p.userEdited, replacedAt: new Date().toISOString(),
+    // What a coach said of the session before is not about this one. A plan's own sentence is told apart as it is shown (engine/rideReason).
+    ...(p.reason && !isPlansOwn(p.reason) ? { reason: chosenReason(w.kind) } : {}) });
   await pruneOrphanWorkouts();
   notify();
   return 'replaced';
@@ -1092,8 +1095,8 @@ export async function moveSessionsToLibrary(opts: { dryRun?: boolean } = {}): Pr
 function rideReason(w: Workout, longest: boolean): string | undefined {
   const m = Math.round(workoutStats(w.blocks).seconds / 60);
   switch (w.family) {
-    case 'endurance': return longest && m >= 90 ? 'The long ride: steady zone 2, fuel from the first half hour.' : 'Easy riding: zone 2, the quiet work that makes everything else possible.';
-    case 'recovery': return /openers/i.test(`${w.name} ${w.subtitle ?? ''}`) ? 'Openers: short efforts that wake the legs without adding fatigue.' : 'An easy spin: blood through the legs, nothing more.';
+    case 'endurance': return longest && m >= 90 ? `The long ride: ${hoursWords(m)}. ${longHow(w)}` : easyReason(w);
+    case 'recovery': return /openers/i.test(`${w.name} ${w.subtitle ?? ''}`) ? 'Openers: short efforts that wake the legs without adding fatigue.' : easyReason(w);
     case 'tempo': return 'Tempo: brisk but sustainable, the pace of a strong group ride.';
     case 'sweetspot': return 'Sweet spot: just under FTP, the most fitness per minute.';
     case 'threshold': return 'Threshold work: efforts at FTP, which raise it directly.';

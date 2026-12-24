@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { clockText } from '../engine/fields';
 import { zoneColoursFor } from '../engine/zones';
 import { comingWords, totalSeconds } from '../cycling/player/timeline';
+import { sameStepsOnRoad } from '../cycling/engine/ranges';
 import { roadRide, roadSteps } from '../engine/road';
 import type { Basis, Workout } from '../cycling/engine/types';
 import { targetBand, type TimelineStep } from '../cycling/player/timeline';
@@ -109,7 +110,7 @@ export function Preview({ workout: chosen, basis: planned, plannedId, when, brie
         <button class="wk-steps-head" aria-expanded={stepsOpen} onClick={() => setStepsOpen(!stepsOpen)}><span>Steps<small class="mute"> · {tl.length} in all{entries.some((e) => e.kind === 'set') ? `, ${entries.filter((e) => e.kind === 'set').map((e) => e.kind === 'set' ? `${e.label.toLowerCase()} × ${e.times}` : '').join(', ')}` : ''}</small></span><span class="mute">{stepsOpen ? 'Hide' : 'Show'}</span><i class={`chev ${stepsOpen ? 'up' : 'down'}`} aria-hidden="true" /></button>
         {stepsOpen ? <StepList workout={workout} tl={tl} band={band} colour={colour} /> : null}
       </div>
-      {workout.purpose ? <div class={brief ? 'mute one-line' : 'mute'}>{workout.purpose}</div> : null}
+      {workout.purpose ? <div class={brief ? 'mute one-line' : 'mute'}>{workout.purpose}{brief || sameStepsOnRoad(chosen) ? '' : ' (On the road some of the steps are different, as listed below.)'}</div> : null}
       <RoutePick workoutSeconds={total} />
       {both ? <div class="seg">{(['power', 'hr'] as Basis[]).map((b) => <button class={basis === b ? 'on' : ''} onClick={() => setBasis(b)}>{b === 'power' ? 'By power' : 'By heart rate'}</button>)}</div> : null}
       {basis === 'power' ? <div class="wk-intensity"><span>Intensity</span><span><button aria-label="1% easier" disabled={scale <= 0.9} onClick={() => nudge(-1)}>−</button><b>{Math.round(scale * 100)}%</b><button aria-label="1% harder" disabled={scale >= 1.1} onClick={() => nudge(1)}>+</button></span></div> : null}

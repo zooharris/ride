@@ -84,7 +84,7 @@ export const CORE: Workout[] = [
   lib({ id: 'lib-over-under', name: 'Over-Unders 3 x 9', family: 'threshold', phases: ['build', 'peak'], bases: ['power'],
     purpose: 'Three nine-minute blocks alternating two minutes just over threshold with one minute just under. Teaches the body to clear lactate while still working, which is what a surging climb feels like.',
     physiology: 'Lactate shuttling and tolerance.',
-    blocks: [warm(15), rep(3, 'Over-under', st(2, 1.04), st(1, 0.92), st(2, 1.04), st(1, 0.92), st(2, 1.04), st(1, 0.92), easy(6)), cool(10)] }),
+    blocks: [warm(15), rep(3, 'Over-under', st(2, 1.04), st(1, 0.925), st(2, 1.04), st(1, 0.925), st(2, 1.04), st(1, 0.925), easy(6)), cool(10)] }),
 
   // VO2max
   lib({ id: 'lib-vo2-5x3', name: 'VO2max 5 efforts, 3:30 to 2:30, a descending ladder', family: 'vo2max', phases: ['build', 'peak'], bases: ['power'],

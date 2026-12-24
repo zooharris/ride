@@ -66,7 +66,7 @@ export const INDOOR: Workout[] = [
   lib({ id: 'in-race-sim', name: 'Group Ride Simulation', family: 'threshold', phases: ['peak'], bases: ['power'],
     purpose: 'Seventy-five minutes that never settle: tempo with threshold surges, two short climbs, a sprint. Everything a Saturday group ride throws at you, in order.',
     physiology: 'Variable-intensity tolerance.',
-    blocks: [warm(12), st(10, 0.82), st(2, 1.05, { label: 'Surge' }), st(8, 0.82), st(3, 1.0, { label: 'Climb' }), st(5, 0.6, { label: 'Zone 2' }), st(10, 0.85), allOut(15, 'Sprint, all out', [{ at: 0, text: 'Sprint! Everything, all the way through.' }]), st(5, 0.6, { label: 'Zone 2' }), st(4, 1.02, { label: 'Climb' }), st(3, 0.6, { label: 'Zone 2' }), st(1, 1.1, { label: 'Finish' }), cool(10)] }),
+    blocks: [warm(12), st(10, 0.82), st(2, 1.045, { label: 'Surge' }), st(8, 0.82), st(3, 1.0, { label: 'Climb' }), st(5, 0.6, { label: 'Zone 2' }), st(10, 0.835), allOut(15, 'Sprint, all out', [{ at: 0, text: 'Sprint! Everything, all the way through.' }]), st(5, 0.6, { label: 'Zone 2' }), st(4, 1.02, { label: 'Climb' }), st(3, 0.6, { label: 'Zone 2' }), st(1, 1.1, { label: 'Finish' }), cool(10)] }),
   lib({ id: 'in-spinups', name: 'Spin-ups and Single Leg', family: 'recovery', phases: ['any'], bases: ['power', 'hr'],
     purpose: 'Forty-five easy minutes of pedaling drills: spin-ups to the fastest smooth cadence you can hold, and single-leg blocks. Recovery-day work that makes the stroke better.',
     physiology: 'Pedaling economy; neuromuscular coordination.',

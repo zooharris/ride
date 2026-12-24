@@ -88,7 +88,7 @@ describe('the road version (Build 2, 23 Dec 2026)', () => {
   const road = (id: string) => flattenStepsWithSets(rideVersion(LIBRARY.find((w) => w.id === id)!, 'outdoor').blocks).map((x) => x.step);
   it('over-unders far enough apart stay over-unders, each in the road\'s wider range', () => {
     const set = road('lib-over-under').filter((s) => s.intensity > 0.8).slice(0, 2);
-    expect(set.map((s) => [s.seconds, s.intensity, s.intensityHigh])).toEqual([[120, 0.99, 1.09], [60, 0.87, 0.97]]);
+    expect(set.map((s) => [s.seconds, s.intensity, s.intensityHigh])).toEqual([[120, 0.99, 1.09], [60, 0.875, 0.975]]);
   });
   it('a fast start and its effort are one on a road, at their average; efforts told apart by cadence stay two', () => {
     const set = road('lib-vo2-4x5').filter((s) => s.intensity > 0.8);

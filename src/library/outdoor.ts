@@ -9,7 +9,7 @@ import { allOut, cool, easy, rep, span, st, z2 } from './write';
  * still delivers its endurance hours. Durations are the whole ride.
  */
 function warmUp(): WorkoutBlock[] {
-  return [span(15, 0.55, 0.7, { label: 'Warm up, build gently' }), st(1, 0.95, { label: 'Pickup' }), easy(3), st(1, 0.95, { label: 'Pickup' }), easy(5)];
+  return [span(15, 0.57, 0.72, { label: 'Warm up, build gently' }), st(1, 0.975, { label: 'Pickup' }), easy(3), st(1, 0.975, { label: 'Pickup' }), easy(5)];
 }
 
 /** `at`: the middle of the efforts' target. */
@@ -64,7 +64,7 @@ function century(opts: { id: string; name: string; total: number }): Workout {
 function group(opts: { id: string; name: string; total: number }): Workout {
   const blocks: WorkoutBlock[] = [...warmUp(),
     st(10, 0.83, { label: 'Tempo in the bunch' }), st(2, 1.05, { label: 'Surge' }), st(8, 0.83), st(4, 1.0, { label: 'Climb' }), st(5, 0.6, { label: 'Zone 2' }),
-    st(10, 0.85), allOut(15, 'Sprint, all out', [{ at: 0, text: 'Sprint! Everything, all the way through.' }]), st(5, 0.6, { label: 'Zone 2' }), st(5, 1.0, { label: 'Climb' }), st(3, 0.6, { label: 'Zone 2' }), st(1, 1.1, { label: 'Finish' })];
+    st(10, 0.835), allOut(15, 'Sprint, all out', [{ at: 0, text: 'Sprint! Everything, all the way through.' }]), st(5, 0.6, { label: 'Zone 2' }), st(5, 1.0, { label: 'Climb' }), st(3, 0.6, { label: 'Zone 2' }), st(1, 1.1, { label: 'Finish' })];
   const used = 25 + 53.25;
   blocks.push(z2(opts.total - used - 5, { label: 'Zone 2 home' }));
   blocks.push(cool(5));

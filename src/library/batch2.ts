@@ -25,8 +25,8 @@ const rec = (minutes: number, text = 'Recover. Easy spin; let the breathing sett
 const primer = (road = false): WorkoutStep[] => {
   const at = road ? onRoad : st;
   return [
-    at(2, 0.79, { label: 'Warm up, building', cues: [say('Build to tempo. Breathing deeper, still easy to control.')] }),
-    at(2, 0.9, { label: 'Warm up, primer', cues: [say('Two minutes of sweet spot to open the legs. Not a test.')] }),
+    at(2, 0.83, { label: 'Warm up, building', cues: [say('Build to tempo. Breathing deeper, still easy to control.')] }),
+    at(2, 0.92, { label: 'Warm up, primer', cues: [say('Two minutes of sweet spot to open the legs. Not a test.')] }),
     easy(1, { cues: [say('Easy for a minute, then the work starts.')] }),
   ];
 };
@@ -329,7 +329,7 @@ export const BATCH2: Workout[] = [
   ride({ id: 'b2-z2-steady-100', name: 'Smith Mountain Lake', subtitle: 'Endurance 100, waves of cadence', family: 'endurance', bases: BOTH,
     purpose: 'An hour and forty minutes at one zone 2 effort in gentle waves of cadence, with a reminder to eat and drink every twenty minutes. The bread and butter of a base.',
     physiology: 'Aerobic base and durability.', why: WHY_WAVES,
-    blocks: [warm(10), ...waves(85, 0.655, [
+    blocks: [warm(10), ...waves(85, 0.659, [
       { at: 720, text: 'Eat something and drink. Little and often is easier than catching up.', kind: 'focus' },
       { at: 1920, text: 'Twenty minutes since the last reminder: eat and drink again.', kind: 'focus' },
       { at: 3120, text: 'Eat and drink again. Check that your shoulders are relaxed, too.', kind: 'focus' },
@@ -434,8 +434,8 @@ export const BATCH2: Workout[] = [
   ride({ id: 'b2-long-240', name: 'Blue Ridge', subtitle: 'Long ride, 4 hours', family: 'endurance', bases: BOTH, setting: 'outdoor',
     purpose: 'Four hours of zone 2 with a short tempo section in the third hour. The ride for building to a century: practice eating, drinking and pacing.',
     physiology: 'Aerobic base and durability.',
-    blocks: [warm(10), st(140, 0.655, { label: 'Zone 2', cues: [say('Zone 2. Eat every twenty minutes from now on.'), at(2400, 'Forty minutes. Eat.'), at(4200, 'Into the second hour of zone 2. Keep the eating going.'), at(6600, 'Eat and drink.')] }),
-      st(15, 0.805, { label: 'Tempo', cues: [say('Fifteen minutes of tempo to wake the legs.')] }), st(65, 0.655, { label: 'Zone 2', cues: [say('Zone 2 for the last hour.'), at(2100, 'Half an hour to go.')] }), cool(10)] }),
+    blocks: [warm(10), st(140, 0.658, { label: 'Zone 2', cues: [say('Zone 2. Eat every twenty minutes from now on.'), at(2400, 'Forty minutes. Eat.'), at(4200, 'Into the second hour of zone 2. Keep the eating going.'), at(6600, 'Eat and drink.')] }),
+      st(15, 0.808, { label: 'Tempo', cues: [say('Fifteen minutes of tempo to wake the legs.')] }), st(65, 0.658, { label: 'Zone 2', cues: [say('Zone 2 for the last hour.'), at(2100, 'Half an hour to go.')] }), cool(10)] }),
   // ── Batch 3 (11 Nov 2026): the small gaps the sweep found after batch 2 ───────────────────────────
   ride({ id: 'b3-dur-vo2-5x3', name: 'Mattaponi', subtitle: 'Durability: VO2max 5 × 3 late', family: 'vo2max', bases: BOTH, tag: { series: { id: 'durability-vo2', rung: 1 } },
     purpose: 'Ninety minutes of zone 2, then five three-minute VO2max efforts. Shorter efforts than Powell, after less riding: the way into hard work late in a ride.',

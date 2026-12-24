@@ -28,13 +28,13 @@ describe('which version goes to the Garmin', () => {
     expect(hasTwoVersions(overUnder)).toBe(true);
     const text = await sent(overUnder, 'trainer');
     expect(text).toMatch(/101-107%/);   // the over, about 104%
-    expect(text).toMatch(/89-95%/);     // and the under, about 92%
+    expect(text).toMatch(/90-96%/);     // and the under, a little over 92%
   });
 
   it('on the road: the wider ranges, and never one number', async () => {
     const text = await sent(overUnder, 'outdoor');
     expect(text).toMatch(/99-109%/);
-    expect(text).toMatch(/87-97%/);
+    expect(text).toMatch(/88-98%/);
     for (const where of ['outdoor', 'trainer'] as const) for (const line of (await sent(sweetSpot, where)).split('\n').filter((l) => l.startsWith('- '))) expect(line).toMatch(/\d+-\d+%/);
   });
 

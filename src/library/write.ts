@@ -101,7 +101,7 @@ const WAVES = [
  * A last piece under five minutes joins the one before. `cues` are timed from the start of the block, each said in
  * whichever wave it falls in.
  */
-export function waves(minutes: number, middle = 0.655, cues: Cue[] = []): WorkoutStep[] {
+export function waves(minutes: number, middle = 0.657, cues: Cue[] = []): WorkoutStep[] {
   const out: WorkoutStep[] = [];
   for (let from = 0, k = 0; from < minutes; k++) {
     const w = WAVES[k % WAVES.length], left = minutes - from, len = left - w.min > 0 && left - w.min < 5 ? left : Math.min(left, w.min);

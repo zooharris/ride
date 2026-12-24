@@ -13,6 +13,7 @@ import { getThresholdCtx } from '../engine/thresholdCtx';
 import { lastVerified, stcDemand, stcOf, stcOn, withStc, type Demand, type Stc, type StcEntry, type StcHistory, type Stretch } from '../engine/stc';
 import type { Profile, Workout } from '../engine/types';
 import { rideVersion } from '../engine/ranges';
+import { mayPropose } from '../engine/stcRule';
 import { EFFORT_SHARE, nextShare, practiceRamp, RAMP_FRESH_DAYS, rampStretches, type StcFound, type StcSetup } from '../player/stcTest';
 import { rampPowerKey, stcResultKey, testResultKey, type TestResult } from '../player/tests';
 import { cachedRecording, recordingOf } from '../sync/ownService';
@@ -99,6 +100,20 @@ export async function practiceSetup(profile: Profile, on = today()): Promise<Stc
 /** The rider's STC now, for the screens: held with the other thresholds, so it is read without waiting. */
 export const stcNow = (): StcEntry | undefined => stcOn(getThresholdCtx()?.stc, today());
 export const stcInUse = (): Stc | undefined => stcOf(stcNow(), getThresholdCtx()?.stc);
+/** Whether the app may propose a ride to this rider (engine/stcRule), for the screens. */
+export function proposes(w: Workout, p: Profile | undefined | null): boolean {
+  const stc = stcInUse(), ftp = p ? knownFtp(p) : undefined;
+  return mayPropose(w, stc && ftp ? { ftp, stc } : undefined);
+}
+
+/**
+ * The Library as the Replace list proposes it (24 Dec 2026): for a rider whose STC is measured, without the Library rides
+ * that would use too much of it. A rider who looks for one (a search, or their favorites and recent rides) finds it, and
+ * their own workouts are always there: the rule is about what the app proposes, not what a rider may ride.
+ */
+export function replaceList(all: Workout[], p: Profile | undefined | null, looking: boolean): Workout[] {
+  return looking || !stcInUse() ? all : all.filter((w) => w.source === 'mine' || proposes(w, p));
+}
 
 const demands = new Map<string, Demand | undefined>();
 /**

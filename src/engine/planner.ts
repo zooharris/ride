@@ -10,7 +10,9 @@ import { DEFAULT_PREFS, hoursWords, shopWeek, type Prefs, type ShopLibrary, type
 import { contribution } from './contribution';
 import { LIBRARY } from '../library/workouts';
 import { readyMadeSessions } from '../library/sessions';
-import { numbersToFind } from './known';
+import { knownFtp, numbersToFind } from './known';
+import type { Stc } from './stc';
+import { ADDED_FOR_STC } from '../library/batch3';
 
 /**
  * The planner: an assessment of the rider and a model of the goal go in; a
@@ -107,6 +109,8 @@ export interface PlanRequest {
   pastSessions?: PlannedSession[];
   /** Re-checking: the kinds of the plan's own sessions already done today. Today's fitness holds them, so the projection does not add them again. */
   doneToday?: SessionKind[];
+  /** The rider's STC, once a test has measured it (24 Dec 2026): the plan then chooses no ride that would use more than the share in stcRule. Absent: chosen for as before. */
+  stc?: Stc;
   /** What the rider has actually done this week up to today, planned or not, so the days left can respond to it. */
   done?: Array<{ date: string; tss: number; seconds: number; intensity?: number; kind?: SessionKind }>;
 }
@@ -136,6 +140,8 @@ export interface PlanWeek {
   summary?: string;
   /** What the Library could not supply this week: for the developers' sweep only, never shown or stored. */
   unmet?: Unmet[];
+  /** Rides chosen though above the limit on the rider's STC, because none under it meets the need: for the tests only, never shown or stored. */
+  overStc?: string[];
 }
 
 export interface Plan {
@@ -259,6 +265,7 @@ export function generatePlan(req: PlanRequest): Plan {
     afterHard: a.afterHardRide.confidence === 'none' ? 0.3 : a.afterHardRide.value,
     afterStrength: a.afterStrength.confidence === 'none' ? 0.3 : a.afterStrength.value,
   };
+  const ftp = knownFtp(profile), rider = req.stc && ftp ? { ftp, stc: req.stc } : undefined;
   const library = shopLibrary(req.basis, av.equipment, req.ownWorkouts ?? []);
   // Variety: what was picked in the last three weeks, from this run and from the calendar before it.
   const picks: Array<{ date: string; id: string }> = [...(req.recentPicks ?? [])];
@@ -271,7 +278,7 @@ export function generatePlan(req: PlanRequest): Plan {
     }
     return m;
   };
-  const ctxBase = { basis: req.basis, equipment: av.equipment, may, prefs: { ...DEFAULT_PREFS, ...av.prefs, ...req.prefs }, costs, masters: req.masters, library,
+  const ctxBase = { basis: req.basis, equipment: av.equipment, may, prefs: { ...DEFAULT_PREFS, ...av.prefs, ...req.prefs }, costs, masters: req.masters, library, ...(rider ? { rider } : {}),
     eventDate: goal.kind === 'event' ? goal.date : undefined, requiredLongest: d.requiredLongest };
 
   const weeks: PlanWeek[] = [];
@@ -343,7 +350,7 @@ export function generatePlan(req: PlanRequest): Plan {
       index: i + 1, start: weekStart, phase, label: weekLabel(phase, seq, i), targetTss: Math.round(need.budgetTss), tss: Math.round(total),
       hours: Math.round(sessions.reduce((s, x) => s + x.seconds, 0) / 360) / 10, sessions,
       note: awayDays[i] >= 7 ? 'Away all week: nothing planned.' : need.mostlyAway ? `Away ${awayDays[i]} of 7 days: a light week.` : PHASE_NOTE[phase],
-      needs: need, summary: weekSummary(i + 1, sessions, shop.restDates.filter((dt) => !refit || dt >= req.notBefore!).length), unmet: shop.unmet,
+      needs: need, summary: weekSummary(i + 1, sessions, shop.restDates.filter((dt) => !refit || dt >= req.notBefore!).length), unmet: shop.unmet, ...(shop.overStc ? { overStc: shop.overStc } : {}),
     });
   });
 
@@ -382,14 +389,19 @@ function projectFrom(a: Assessment, from: string, to: string, loads: Array<{ dat
   return [{ date: from, ctl: r1(now.ctl), atl: r1(now.atl), tsb: r1(now.ctl - now.atl) }, ...fitnessSeries(loads, addDays(from, 1), to, now)];
 }
 
-/** The Library the plan shops from, for the rider's basis and equipment, with their own workouts alongside. */
+/**
+ * The Library the plan shops from, for the rider's basis and equipment, with their own workouts alongside. The rides of
+ * batch 3 are kept apart: the shopper turns to them only when the ride it would have chosen asks too much of the rider's
+ * STC, so every other choice is made from the rides it always was.
+ */
 export function shopLibrary(basis: Basis, equipment: Equipment[], own: Workout[]): ShopLibrary {
   const eq = equipment.length ? equipment : (['bodyweight'] as Equipment[]);
   const ready = readyMadeSessions(eq);
   const openers = (w: Workout) => w.name === 'Openers' || w.subtitle === 'Openers';
   return {
     // Openers are power-only wherever they come from (one-minute efforts cannot be held by heart rate), so the basis does not restrict them.
-    rides: [...own.filter((w) => w.kind === 'ride'), ...LIBRARY].filter((w) => w.bases.includes(basis) || openers(w)),
+    rides: [...own.filter((w) => w.kind === 'ride'), ...LIBRARY].filter((w) => (w.bases.includes(basis) || openers(w)) && !ADDED_FOR_STC.has(w.id)),
+    insteadRides: LIBRARY.filter((w) => ADDED_FOR_STC.has(w.id) && w.bases.includes(basis)),
     strength: ready.filter((w) => w.kind === 'strength' && w.strength),
     mobility: [...own.filter((w) => w.kind === 'mobility'), ...ready.filter((w) => w.kind === 'mobility')],
     walks: ready.filter((w) => w.kind === 'walk'),

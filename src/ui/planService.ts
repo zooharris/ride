@@ -26,6 +26,7 @@ import { credentials } from '../sync/syncService';
 import { fitnessFromRides, fitnessOn, fmtDate, plannedOn, weekStart } from './derived';
 import { plannedLoad, FAMILIES, family, NUMBERS_NOW, onScale, scaleNow, USUAL_RATIO, withNumbers, type MetricFamily, type NumbersSet, type PlannedScoring, type PlanScale } from '../engine/metrics';
 import { effectiveReady, ratioFrom } from '../data/metrics';
+import { riderStc } from '../data/thresholds';
 import type { AppData } from './store';
 import { alreadyOnDay, findWorkout, getCurrentEquipment, loadAppData, notify, readyMade } from './store';
 import { sameSessionName } from '../engine/units';
@@ -284,6 +285,8 @@ export function overlapping(plans: ActivePlan[], start: string, end: string, exc
 export async function buildPlan(data: AppData, goal: Goal, availability: Availability, masters: boolean, startDate?: string, endDate?: string, away?: AwayRange[], layout?: Array<{ start: string; phase: PlanPhase; budget?: number }>, keepQuality?: PlanRequestKeep, keepBudgets = false, scale: PlanScale = scaleNow()): Promise<Plan> {
   const profile = data.profile as Profile;
   const curve = (await getSetting<{ curve: PowerCurve } | null>('powerCurve', null))?.curve;
+  // Once the rider's STC is measured, the plan proposes no ride that asks too much of it (engine/stcRule).
+  const stc = (await riderStc(profile))?.stc;
   // On the scale asked for: the family that leads for a new plan, the plan's own for one already placed. From here on
   // nothing waits, so nothing else is worked out on it.
   return onScale(scale, () => {
@@ -307,11 +310,11 @@ export async function buildPlan(data: AppData, goal: Goal, availability: Availab
         .map((r) => ({ date: r.date, tss: rideLoad(r) ?? 0, seconds: r.seconds, intensity: rideIntensity(r, profile.lthr, rideLadders(profile)), kind: r.sport }));
       // The plan's sessions from its first day until today stand as they are (the steady re-check, 30 Oct 2026).
       const planStart = startDate && startDate < t ? startDate : undefined;
-      return generatePlan({ start: layout[0].start, notBefore: t, goal, availability, basis: profile.basis, masters, profile, assessment, longRideKmh, away, layout, done, ownWorkouts: ownWorkouts(data.mine), keepQuality, keepBudgets, recentPicks: recentPicks(data, t), onCalendar: upcomingPlanIds(data, t),
+      return generatePlan({ start: layout[0].start, notBefore: t, goal, availability, basis: profile.basis, masters, profile, assessment, longRideKmh, away, layout, done, ...(stc ? { stc } : {}), ownWorkouts: ownWorkouts(data.mine), keepQuality, keepBudgets, recentPicks: recentPicks(data, t), onCalendar: upcomingPlanIds(data, t),
         doneToday: data.planned.filter((p) => p.planId && p.date === t && p.status === 'completed').map((p) => findWorkout(data.mine, p.workoutId)?.kind).filter((k): k is SessionKind => !!k),
         planStart: startDate, pastSessions: planStart ? pastPlanSessions(data, planStart, t) : [] });
     }
-    return generatePlan({ start, notBefore, goal: g, availability, basis: profile.basis, masters, profile, assessment, longRideKmh, away, ownWorkouts: ownWorkouts(data.mine), recentPicks: recentPicks(data, notBefore) });
+    return generatePlan({ start, notBefore, goal: g, availability, basis: profile.basis, masters, profile, assessment, longRideKmh, away, ...(stc ? { stc } : {}), ownWorkouts: ownWorkouts(data.mine), recentPicks: recentPicks(data, notBefore) });
   });
 }
 

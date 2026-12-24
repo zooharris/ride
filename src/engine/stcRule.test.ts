@@ -1,0 +1,132 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { leastDemand, mayPropose, PLAN_STC_MOST, proposable, shownShare, withinStc } from './stcRule';
+import { demandWord, stcDemand } from './stc';
+import { rideVersion } from './ranges';
+import { generatePlan, type Plan, type PlannedSession, type PlanRequest } from './planner';
+import { doesJob } from './shop';
+import { snap } from './snap';
+import { availabilityOf, EQUIPMENT_SETS, GOAL_KINDS, riderAssessment, type GoalKey } from './sweep';
+import { addDays } from './load';
+import { onScale, scaleNow, setFamily, type MetricFamily } from './metrics';
+import { ADDED_FOR_STC } from '../library/batch3';
+import { riderOf } from '../library/coverage';
+import { LIBRARY, libraryById } from '../library/workouts';
+import type { Goal } from './goals';
+import type { Basis, Profile, Workout } from './types';
+
+const START = '2026-11-02';
+const goal = (k: GoalKey, weeks: number): Goal => (k === 'ftp' ? { kind: k, weeks, targetWatts: 270 } : k === 'endurance' ? { kind: k, weeks, targetHours: 4 } : ['vo2max', 'weight', 'general'].includes(k) ? { kind: k, weeks } as Goal
+  : { kind: 'event', date: addDays(START, weeks * 7 + 5), name: k, eventType: k as never, priority: 'A' });
+interface Case { family: MetricFamily; req: PlanRequest }
+const cases = (o: { hours: number[]; days: number[]; ftp?: number; where?: Array<'weekend' | 'trainer'> }): Case[] => (['conventional', 'effective'] as const).flatMap((family) => GOAL_KINDS.flatMap((g) => o.hours.flatMap((h) => o.days.flatMap((d) => (['power', 'hr'] as Basis[]).flatMap((basis) => (o.where ?? ['weekend', 'trainer']).map((where): Case => {
+  const av = availabilityOf(h, d, EQUIPMENT_SETS.bodyweight, { walk: false, run: false });
+  const profile: Profile = { name: 'S', ftp: o.ftp ?? 230, lthr: 158, maxHr: 178, restingHr: 52, weightKg: 82, basis, masters: true, units: 'imperial', rideDays: [0, 6], hoursPerWeek: h };
+  return { family, req: { start: START, goal: goal(g, 10), availability: where === 'trainer' ? { ...av, outdoor: av.outdoor.map(() => false) } : av, basis, masters: h !== 8, profile, assessment: riderAssessment(h === 5 ? 'beginner' : 'masters') } };
+}))))));
+const build = (c: Case, more: Partial<PlanRequest> = {}): Plan => { setFamily(c.family); return onScale(scaleNow(), () => generatePlan({ ...c.req, ...more })); };
+const all = (p: Plan): PlannedSession[] => p.weeks.flatMap((w) => w.sessions);
+const id = (s: PlannedSession) => s.workout.libraryId ?? s.workout.id;
+const said = (p: Plan) => JSON.stringify([all(p).map((s) => [s.date, s.type, id(s), s.seconds, s.tss, s.reason]), p.projection, p.decisions, p.advice]);
+/** The plan checked again some days on, with everything on its calendar as it was placed. */
+function again(c: Case, p: Plan, day: number, more: Partial<PlanRequest> = {}): Plan {
+  const t = addDays(START, day), ss = all(p), byWeek: Record<string, never[]> = {};
+  for (const w of p.weeks) for (const s of w.sessions) if (s.date >= t && s.kind === 'ride' && ['sweetspot', 'tempo', 'threshold', 'vo2max', 'anaerobic'].includes(s.workout.family)) (byWeek[w.start] ??= []).push(s.workout.family as never);
+  return build(c, { layout: p.weeks.map((w) => ({ start: w.start, phase: w.phase, budget: w.targetTss })), notBefore: t, planStart: ss[0].date, keepBudgets: true, keepQuality: { scores: p.qualityScores, byWeek },
+    onCalendar: ss.filter((s) => s.date >= t).map((s) => ({ date: s.date, id: id(s) })), recentPicks: ss.filter((s) => s.date < t).map((s) => ({ date: s.date, id: id(s) })), pastSessions: ss.filter((s) => s.date < t), ...more });
+}
+afterEach(() => setFamily('conventional'));
+
+const small = riderOf(200, 7, 0.45), big = riderOf(300, 25, 0.75);
+const share = (w: Workout, r = small) => shownShare(w, r) ?? 0;
+
+describe('the limit', () => {
+  it('is three quarters of the STC, and only above it', () => {
+    expect(PLAN_STC_MOST).toBe(0.75);
+    const at = (peak: number): Workout => ({ id: `at-${peak}`, name: 'x', kind: 'ride', family: 'vo2max', purpose: '', phases: ['any'], bases: ['power'], setting: 'any', source: 'mine',
+      blocks: [{ kind: 'step', seconds: 60, intensity: 1 + (peak * 7000) / (200 * 60) - 0.04, intensityHigh: 1 + (peak * 7000) / (200 * 60) + 0.04 }] });
+    expect([0.74, 0.75, 0.754, 0.76].map((x) => withinStc(at(x), small))).toEqual([true, true, true, false]);   // 75.4% is shown as 75%
+  });
+  it('goes by the figure a ride\'s page shows: the trainer\'s version, at the middle of its ranges', () => {
+    for (const w of LIBRARY.filter((x) => x.kind === 'ride' && x.family !== 'test' && x.bases.includes('power'))) {
+      const d = stcDemand(rideVersion(w, 'trainer', 200).blocks, 200, small.stc)!;
+      expect(share(w), w.name).toBe(Math.round(d.peak * 100) / 100); expect(demandWord(share(w)), w.name).toBe(d.word);
+    }
+    expect(shownShare(libraryById('lib-ramp')!, small)).toBeUndefined();
+  });
+  it('where every ride for a need is above it, the one that asks least', () => {
+    const hard = ['trail-vo2-4x4', 'b1-vo2-hr-5x4', 'lib-vo2-5x3'].map((x) => libraryById(x)).filter((w): w is Workout => !!w);
+    expect(hard.every((w) => !withinStc(w, small))).toBe(true);
+    expect(proposable(hard, small)).toEqual([leastDemand(hard, small)]);
+    expect(proposable(hard, undefined)).toBe(hard);
+    expect(proposable(hard, small, undefined, (w) => w === hard[0])).toEqual([hard[0]]);
+  });
+  it('the rides added with it are proposed only to a rider whose STC is measured', () => {
+    const one = libraryById('c-vo2-4x2')!;
+    expect([mayPropose(one), mayPropose(one, small), mayPropose(libraryById('trail-vo2-4x4')!), mayPropose(libraryById('trail-vo2-4x4')!, small)]).toEqual([false, true, true, false]);
+  });
+});
+
+describe('a rider without a measured STC, or with one big enough for every ride', () => {
+  const some = cases({ hours: [5, 8, 12], days: [4, 6] });
+  it('several hundred plans: none holds a ride added for the rule, and the rule on a big STC changes nothing in them', () => {
+    expect(some.length).toBeGreaterThan(500);
+    let n = 0;
+    for (const c of some) {
+      const p = build(c);
+      expect(all(p).some((s) => ADDED_FOR_STC.has(id(s)))).toBe(false);
+      if (n++ % 3 === 0) expect(said(build(c, { stc: { joules: 1e9, fast: 0.4 } }))).toBe(said(p));
+    }
+  }, 180_000);
+  it('an older plan\'s sessions are pointed at the rides they always were', () => {
+    for (const x of ['c-vo2-4x2', 'c-thr-2x9', 'c-z2-30']) expect(ADDED_FOR_STC.has(snap({ ...libraryById(x)!, id: 'own', source: 'generated' }, { basis: 'power' })!.id)).toBe(false);
+  });
+});
+
+describe('a rider with a small STC', () => {
+  const some = cases({ hours: [5, 8], days: [4, 6], ftp: 200, where: ['weekend'] });
+  it('is given no ride above the limit; the day keeps its kind, and the week its budget and most of its load', () => {
+    let swaps = 0, same = 0, was = 0, is = 0, weeks = 0, fewer = 0;
+    for (const c of some) {
+      const a = build(c), b = build(c, { stc: small.stc });
+      expect(b.weeks.map((w) => [w.start, w.phase, w.targetTss])).toEqual(a.weeks.map((w) => [w.start, w.phase, w.targetTss]));
+      expect(b.weeks.every((w) => !w.overStc)).toBe(true);
+      for (const s of all(b)) if (s.kind === 'ride') expect(share(s.workout), s.workout.name).toBeLessThanOrEqual(PLAN_STC_MOST);
+      b.weeks.forEach((w, i) => { weeks++; was += a.weeks[i].tss; is += w.tss; expect(w.tss).toBe(w.sessions.reduce((t, s) => t + s.tss, 0));
+        if (w.sessions.filter((s) => s.type in HARD).length < a.weeks[i].sessions.filter((s) => s.type in HARD).length) fewer++; });
+      for (const s of all(a)) if (s.kind === 'ride' && share(s.workout) > PLAN_STC_MOST) { swaps++; if (all(b).find((x) => x.date === s.date && x.kind === 'ride')?.type === s.type) same++; }
+    }
+    expect(swaps).toBeGreaterThan(100);
+    expect(same / swaps).toBeGreaterThan(0.85);
+    expect(is / was).toBeGreaterThan(0.97);
+    expect(fewer / weeks).toBeLessThan(0.01);
+  }, 120_000);
+  const HARD: Record<string, true> = { tempo: true, sweetspot: true, threshold: true, vo2max: true, anaerobic: true };
+  it('a week with nothing above the limit in it, in a plan with none, is as it was', () => {
+    for (const c of some.filter((_, i) => i % 4 === 0)) { const a = build(c); if (all(a).every((s) => s.kind !== 'ride' || share(s.workout) <= PLAN_STC_MOST)) expect(said(build(c, { stc: small.stc }))).toBe(said(a)); }
+  }, 60_000);
+  it('keeps every ride a plan already placed, whatever it asks: the re-check never swaps one for that', () => {
+    let kept = 0;
+    for (const c of some.filter((x) => x.family === 'effective')) {
+      const p = build(c), t = addDays(START, 1), without = again(c, p, 1), withIt = again(c, p, 1, { stc: small.stc });
+      for (const s of all(p)) {
+        if (s.date < t || s.kind !== 'ride' || share(s.workout) <= PLAN_STC_MOST || !all(without).some((x) => x.date === s.date && id(x) === id(s))) continue;
+        kept++;
+        expect(all(withIt).some((x) => x.date === s.date && id(x) === id(s)), `${s.date} ${s.workout.name}`).toBe(true);
+      }
+    }
+    expect(kept).toBeGreaterThan(50);
+  }, 120_000);
+  it('with an STC so small that nothing for the day is under the limit, takes the ride that asks least, and says nothing of it', () => {
+    const tiny = riderOf(350, 5, 0.3), c = cases({ hours: [8], days: [4], ftp: 350, where: ['weekend'] }).find((x) => x.req.goal.kind === 'vo2max')!;
+    const p = build(c, { stc: tiny.stc }), over = p.weeks.flatMap((w) => w.overStc ?? []);
+    expect(over.length).toBeGreaterThan(0);
+    for (const x of over) expect(doesJob(libraryById(x)!, 'vo2')).toBe(true);
+    expect([...p.decisions, p.advice, ...all(p).map((s) => s.reason)].join(' ')).not.toMatch(/STC|too (much|hard)/);
+  });
+});
+
+describe('riders with a large STC', () => {
+  it('are chosen for exactly as before', () => {
+    for (const c of cases({ hours: [8], days: [4], ftp: 300, where: ['weekend'] })) expect(said(build(c, { stc: big.stc }))).toBe(said(build(c)));
+  }, 60_000);
+});

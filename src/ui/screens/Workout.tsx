@@ -15,7 +15,7 @@ import { clock, renderIntervalsText, workoutStats } from '../../engine/workout';
 import { addDays, today } from '../../engine/load';
 import { go, goBack, replaceRoute } from '../router';
 import { BackLink } from '../BackLink';
-import type { Basis, PlannedWorkout, Ride, Workout } from '../../engine/types';
+import type { Basis, PlannedWorkout, Profile, Ride, Workout } from '../../engine/types';
 import { fmtDate } from '../derived';
 import { SessionLog } from '../SessionLog';
 import { type HrProfile } from '../../sync/intervals';
@@ -47,7 +47,7 @@ import { miles, weightSystem } from '../../engine/units';
 import { packWords, sameSessionName } from '../../engine/units';
 import { knownFtp, knownLthr } from '../../engine/known';
 import { StcAbout, StcBlocked, StcSteps, UNTIL, useSimulated } from '../StcTest';
-import { usePracticeSetup, useStcGate } from '../stcService';
+import { proposes, usePracticeSetup, useStcGate } from '../stcService';
 import { StcDemand } from '../StcDemand';
 import { AfterSend, NothingReceives, SEND_LABEL, SendWhereLine, sentWords, useDestinations } from '../Destinations';
 
@@ -118,7 +118,7 @@ export function WorkoutScreen({ data, id, params }: { data: AppData; id: string;
       <WorkoutProfile blocks={shownRide.blocks} height={110} hero targets={{ profile, basis, breath: w.bases.includes('hr'), touch: true }} /></>}
       <p style="margin:16px 0 6px;font-size:15px;line-height:1.6">{w.purpose}</p>
       {w.physiology && <p class="faint small">{w.physiology}</p>}
-      <OutdoorNote w={w} />
+      <OutdoorNote w={w} profile={profile} />
       <RideTrains w={w} />
 
       {isStc && gate && !gate.ok && <StcBlocked gate={gate} />}
@@ -334,12 +334,12 @@ function VersionPick({ w, where, set }: { w: Workout; where: Where; set: (w: Whe
  * A word on a ride that is best indoors (9 Nov 2026, Part C): why, or the nearest Library ride of the same purpose that
  * rides well outdoors.
  */
-function OutdoorNote({ w }: { w: Workout }) {
+function OutdoorNote({ w, profile }: { w: Workout; profile: Profile }) {
   const t = tagsOf(w);
   if (w.trainerOnly) return null;
   if (t.outdoor !== 'indoor') return null;
   if (w.indoorWhy) return <p class="faint small" style="margin-top:6px"><b>Trainer only:</b> {w.indoorWhy}</p>;
-  const alt = LIBRARY.filter((x) => x.id !== w.id && tagsOf(x).purpose === t.purpose && tagsOf(x).outdoor === 'well' && w.bases.some((b) => x.bases.includes(b)))
+  const alt = LIBRARY.filter((x) => x.id !== w.id && tagsOf(x).purpose === t.purpose && tagsOf(x).outdoor === 'well' && w.bases.some((b) => x.bases.includes(b)) && proposes(x, profile))
     .sort((a, b) => Math.abs(tagsOf(a).minutes - t.minutes) - Math.abs(tagsOf(b).minutes - t.minutes))[0];
   return <p class="faint small" style="margin-top:6px"><b>Best on the trainer:</b> its quick changes can't be followed on an open road.{alt ? <> For a road ride, <a href={`#/workout/${alt.id}?from=library`}>{alt.name}</a> ({alt.subtitle ?? PURPOSE_LABEL[t.purpose]}) does a similar job.</> : null}</p>;
 }

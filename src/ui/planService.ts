@@ -12,7 +12,7 @@ import { workoutStats } from '../engine/workout';
 import { diffPlan, reviewLastWeek, splitByHorizon, summarize, type Change, type Replan } from '../engine/adapt';
 import type { Goal } from '../engine/goals';
 import type { SessionType } from '../engine/generate';
-import { addDays, rideIntensity, today } from '../engine/load';
+import { addDays, isoDate, rideIntensity, today } from '../engine/load';
 import { generatePlan, type Availability, type AwayRange, type Plan, type Phase as PlanPhase, type PlannedSession, type QualityScores } from '../engine/planner';
 import { contribution } from '../engine/contribution';
 import { weeklyLoad } from '../engine/progress';
@@ -1160,7 +1160,8 @@ export function plannedFitness(data: AppData, active: ActivePlan, date: string):
   const proj = active.projection ?? [];
   const at = proj.find((f) => f.date === date)?.ctl;
   if (at == null) return undefined;
-  const placed = active.appliedAt?.slice(0, 10);
+  // The day it was placed where the rider is: the stamp is in universal time, and an evening in America is the next day there (24 Dec 2026).
+  const placed = active.appliedAt ? isoDate(new Date(active.appliedAt)) : undefined;
   const base = placed ? proj.find((f) => f.date === placed)?.ctl : undefined;
   const actualThen = placed ? fitnessOn(fitnessFromRides(data.rides, placed), placed)?.ctl : undefined;
   return base != null && actualThen != null ? at - base + actualThen : at;

@@ -52,6 +52,9 @@ jobs:
           xcodebuild -version | tee logs/0-xcode.txt
           xcodebuild -showsdks | grep -q watchsimulator || xcodebuild -downloadPlatform watchOS
           xcodebuild -list -project "Grand Tour.xcodeproj" 2>&1 | tee -a logs/0-xcode.txt
+      - name: No complication picture over Apple's limit
+        run: |
+          find "Grand Tour Widgets/Assets.xcassets" -name "*.png" -print0 | xargs -0 sips -g pixelWidth -g pixelHeight | awk '/pixelWidth/{w=$2} /pixelHeight/{if(w*$2>9900){print "too large",w,$2; bad=1}} END{exit bad}'
       - name: Build for the watch simulator
         run: |
           xcodebuild -project "Grand Tour.xcodeproj" -scheme "Grand Tour Watch App" -configuration Debug -destination 'generic/platform=watchOS Simulator' \
@@ -75,6 +78,7 @@ jobs:
             xcrun simctl launch --terminate-running-process "$DEV" $B -face $f -chime off 2>&1 | tee -a logs/2-devices.txt
             sleep 14; xcrun simctl io "$DEV" screenshot "logs/$f.png"
           done
+          xcrun simctl spawn "$DEV" log show --last 10m --style compact --predicate 'eventMessage CONTAINS[c] "archival" OR (process CONTAINS "Grand Tour Widgets" AND messageType >= 16)' 2>/dev/null | tail -60 | cut -c1-300 > logs/2-widget-log.txt || true
           find ~/Library/Logs/DiagnosticReports -name "*Grand*" -exec head -c 6000 {} \; > logs/2-crash.txt 2>/dev/null || true
       - name: Archive for the App Store (unsigned)
         run: |

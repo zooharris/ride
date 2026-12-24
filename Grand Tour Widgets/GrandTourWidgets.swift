@@ -52,8 +52,8 @@ struct MinuteEntry: TimelineEntry {
     let date: Date
 }
 
-/// Hands over ninety minutes of entries at a time, one a minute. The watch shows each on
-/// schedule without waking us; about sixteen refills a day is well inside Apple's allowance.
+/// Hands over an hour of entries at a time, one a minute. The watch shows each on schedule
+/// without waking us; twenty-four refills a day is well inside Apple's allowance.
 struct MinuteProvider: TimelineProvider {
     func placeholder(in context: Context) -> MinuteEntry { MinuteEntry(date: MinuteProvider.sample) }
 
@@ -63,7 +63,7 @@ struct MinuteProvider: TimelineProvider {
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<MinuteEntry>) -> Void) {
         let start = Calendar.current.dateInterval(of: .minute, for: Date())?.start ?? Date()
-        let entries = (0..<90).map { MinuteEntry(date: start.addingTimeInterval(Double($0) * 60)) }
+        let entries = (0..<60).map { MinuteEntry(date: start.addingTimeInterval(Double($0) * 60)) }
         completion(Timeline(entries: entries, policy: .atEnd))
     }
 
@@ -83,8 +83,7 @@ struct DialView: View {
         GeometryReader { geo in
             let k = min(geo.size.width, geo.size.height) / 200
             ZStack {
-                art("round-\(kind.rawValue)\(dimmed ? "-dim" : "")")
-                    .frame(width: 200 * k, height: 200 * k)
+                face(200 * k)
                 if kind == .night {
                     digits(k)
                 } else {
@@ -93,8 +92,26 @@ struct DialView: View {
             }
             .frame(width: geo.size.width, height: geo.size.height)
         }
+        .unredacted()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(date, style: .time))
+    }
+
+    /// Apple refuses any picture much larger than a small complication (about 100 pixels square) and then shows only a
+    /// grey stand-in. So the dial is laid out as nine small tiles, each overlapping its neighbours by a pixel.
+    private func face(_ side: CGFloat) -> some View {
+        let cell = side / 3
+        let tile = cell * 98 / 96
+        let name = "round-\(kind.rawValue)\(dimmed ? "-dim" : "")"
+        return ZStack {
+            ForEach(0..<9, id: \.self) { i in
+                art("\(name)-\(i / 3)\(i % 3)")
+                    .frame(width: tile, height: tile)
+                    .offset(x: CGFloat(i % 3 - 1) * cell, y: CGFloat(i / 3 - 1) * cell)
+            }
+        }
+        .frame(width: side, height: side)
+        .clipShape(Circle())
     }
 
     /// On a tinted face the art turns to greys, which suits metal; otherwise it keeps its colours.

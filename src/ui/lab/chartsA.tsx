@@ -13,6 +13,7 @@ import { DurabilityPage, HOLDS } from './Durability';
 import { fitCp, FIT_SECONDS } from '../../engine/cpFit';
 import { kj } from '../../engine/stc';
 import { stcNow } from '../stcService';
+import { loadUnknownOn } from '../week';
 import { formZone, formEdges, FORM_ZONES } from '../../engine/formZones';
 import { hasPowerHistory } from '../../engine/hrRecords';
 import { periodBefore, PERIOD_LABEL } from '../../engine/lab';
@@ -20,7 +21,8 @@ import { rampWise, weeklyGain } from '../../engine/labMore';
 import { knownFtp, NOT_KNOWN } from '../../engine/known';
 import { findWorkout } from '../store';
 import { weekStart } from '../derived';
-import { loadNotKnown, plannedTss, projectFitness } from '../week';
+import { shownLoad } from '../../player/shown';
+import { projectFitness } from '../week';
 import { useWidth } from '../useWidth';
 import { ChartShell, Kv, Legend, Pill, Scope, type Band, type Series } from './Scope';
 import { C, FORM_C } from './look';
@@ -44,15 +46,15 @@ function FitnessPage({ L }: { L: LabData }) {
   const first = s[0], last = s[s.length - 1];
   // What the calendar holds from tomorrow, carried forward from today's figures: shown only when the period ends today.
   const ahead = useMemo(() => {
-    if (L.to !== L.t || !last) return { proj: [], tss: new Map<string, number>(), notKnown: new Set<string>() };
+    if (L.to !== L.t || !last) return { proj: [], tss: new Map<string, number>() };
     const span = dayN(L.from, L.to), far = addDays(L.t, Math.max(14, Math.min(84, Math.round(span * 0.3))));
     const lastPlanned = L.data.planned.filter((p) => p.date > L.t && (p.status === 'planned' || p.status === 'sent')).reduce((m, p) => (p.date > m ? p.date : m), '');
-    if (!lastPlanned) return { proj: [], tss: new Map<string, number>(), notKnown: new Set<string>() };
+    if (!lastPlanned) return { proj: [], tss: new Map<string, number>() };
     const to = lastPlanned < far ? lastPlanned : far;
-    const tss = new Map<string, number>(), notKnown = new Set<string>();
-    for (const p of L.data.planned) { if (p.date <= L.t || p.date > to || !(p.status === 'planned' || p.status === 'sent')) continue; const w = findWorkout(L.data.mine, p.workoutId); if (w && loadNotKnown(w, L.profile)) notKnown.add(p.date); else if (w) tss.set(p.date, (tss.get(p.date) ?? 0) + plannedTss(w, p)); }
-    return { proj: projectFitness(last, L.data.planned, L.data.mine, to, L.profile), tss, notKnown };
-  }, [L.data.planned, L.data.mine, L.profile, L.to, L.t, last?.date, last?.ctl]);
+    const tss = new Map<string, number>();
+    for (const p of L.data.planned) { if (p.date <= L.t || p.date > to || !(p.status === 'planned' || p.status === 'sent')) continue; const w = findWorkout(L.data.mine, p.workoutId); if (w) tss.set(p.date, (tss.get(p.date) ?? 0) + shownLoad(w, L.data.profile, p)); }
+    return { proj: projectFitness(last, L.data.planned, L.data.mine, to, L.data.profile), tss };
+  }, [L.data.planned, L.data.mine, L.to, L.t, last?.date, last?.ctl]);
   const proj = ahead.proj;
   const x1 = dayN(L.from, proj.length ? proj[proj.length - 1].date : L.to);
   const z = formZone(last.tsb);
@@ -94,7 +96,7 @@ function FitnessPage({ L }: { L: LabData }) {
           { name: 'Fitness', value: f.ctl.toFixed(1), color: C.gold },
           { name: 'Fatigue', value: f.atl.toFixed(1), color: C.violet },
           { name: 'Form', value: sg(f.tsb), color: formColor(f.tsb), kind: 'block' },
-          { name: future ? `Planned ${ofLoad}` : `${loadName} that day`, value: future && ahead.notKnown.has(f.date) ? NOT_KNOWN : `${Math.round(future ? ahead.tss.get(f.date) ?? 0 : day?.tss ?? 0)}`, color: C.bar, kind: 'block' },
+          { name: future ? `Planned ${ofLoad}` : `${loadName} that day`, value: future && loadUnknownOn(f.date, L.data.planned, L.data.mine, L.profile) ? NOT_KNOWN : `${Math.round(future ? ahead.tss.get(f.date) ?? 0 : day?.tss ?? 0)}`, color: C.bar, kind: 'block' },
           { name: 'Fitness gained in the 7 days to it', value: wk ? sg(f.ctl - wk.ctl, 1) : '–' },
         ]} />
         {!future && (day?.names.length ? <><ul class="lc-acts">{L.rides.filter((q) => q.date === f.date).map((q) => <li key={q.id}><a href={`#/rides/${q.id}`}>{q.name} ›</a></li>)}</ul><p><a href={`#/calendar?d=${f.date}`}>This day on the calendar ›</a></p></> : <p>Nothing recorded that day.</p>)}

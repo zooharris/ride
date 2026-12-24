@@ -2,15 +2,12 @@ import { plannedLoad, rideLoad } from '../engine/metrics';
 import type { Fitness, PlannedWorkout, Profile, Ride, SessionKind, Workout } from '../engine/types';
 import { addDays, carryForward } from '../engine/load';
 import { shown, shownLoad } from '../player/shown';
-import { knownFtp } from '../engine/known';
 import { rideOn } from '../library/sendWhere';
 import { findWorkout } from './store';
 
 /** The planned load of a session: a ride's from its steps, in the version its day is ridden in when the calendar entry is given; anything else's from its estimate. */
 export const plannedTss = (w: Workout, entry?: PlannedWorkout): number => plannedLoad(entry ? rideOn(entry, w) : w);
 
-/** Whether a planned session's load cannot be known yet: the Ramp Test, while the rider's FTP is not known (player/shown). Charts and sums count nothing for it. */
-export const loadNotKnown = (w: Workout, rider?: Profile | null): boolean => w.test === 'ramp' && !(rider && knownFtp(rider));
 
 /** Planned length of a workout in minutes, as the rider would ride it. */
 export const plannedMinutes = (w: Workout, rider?: Profile | null): number => Math.round(shown(w, rider).seconds / 60);
@@ -93,13 +90,14 @@ export function hoursLabel(minutes: number): string {
 /**
  * Fitness and fatigue carried forward over what is on the calendar: every session not yet done, today's included, at its
  * planned load, for each day from tomorrow to `to`. The one projection of a plan under way (24 Dec 2026): the plan's page,
- * Today, the Lab and Insights all read it, in the family of metrics that leads. A session whose load is not known yet adds none.
+ * Today, the Lab and Insights all read it, in the family of metrics that leads. The Ramp Test counts
+ * the load its card shows for this rider (player/shown), and none while that is not known.
  */
 export function projectFitness(last: Fitness, planned: PlannedWorkout[], mine: Workout[], to: string, rider: Profile | null | undefined): Fitness[] {
   if (to <= last.date) return [];
   const loads = planned
     .filter((p) => p.date >= last.date && p.date <= to && (p.status === 'planned' || p.status === 'sent'))
-    .map((p) => { const w = findWorkout(mine, p.workoutId); return { date: p.date, tss: w && !loadNotKnown(w, rider) ? plannedTss(w, p) : 0 }; });
+    .map((p) => { const w = findWorkout(mine, p.workoutId); return { date: p.date, tss: w ? shownLoad(w, rider, p) : 0 }; });
   return carryForward(last, loads, to).slice(1);
 }
 
@@ -109,3 +107,7 @@ export function lastPlannedDate(planned: PlannedWorkout[], after: string): strin
   for (const p of planned) if (p.date > after && (p.status === 'planned' || p.status === 'sent') && (!last || p.date > last)) last = p.date;
   return last;
 }
+
+/** Whether a day ahead has a session still to do whose load is not known yet: the Ramp Test, while there is no FTP. The charts count nothing for it, and say so. */
+export const loadUnknownOn = (date: string, planned: PlannedWorkout[], mine: Workout[], rider: Profile | null | undefined): boolean =>
+  planned.some((p) => p.date === date && (p.status === 'planned' || p.status === 'sent') && (() => { const w = findWorkout(mine, p.workoutId); return w?.test === 'ramp' && shown(w, rider).load == null; })());

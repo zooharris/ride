@@ -471,7 +471,8 @@ export function scoreActivity(r: Ride, profile: Pick<Profile, 'ftp' | 'lthr'> & 
   const onFoot = r.sport === 'walk' || r.sport === 'run';
   const lthr = used?.lthr?.value ?? (profile ? (onFoot ? footLthr(profile) : profile.lthr) : 0);
   const ladder = profile ? (onFoot ? { hr: footHrZones(profile), power: ridePowerZones(profile) } : rideLadders(profile)) : undefined;
-  const hrOnly = r.averageHr ? hrTss(r.seconds, r.averageHr, lthr, ladder) : 0;
+  // Over the time its timer ran, where that is known: a walk's or a lifting session's length counts its stops, its average heart rate does not.
+  const hrOnly = r.averageHr ? hrTss(Math.min(r.seconds, r.timerSeconds ?? r.seconds), r.averageHr, lthr, ladder) : 0;
   // One load for both families, unless a second is given.
   const set = (tss: number, basis: Ride['tssBasis'], effective?: number) => { setOneLoad(r, tss); r.tssBasis = basis; if (effective != null) r.effectiveLoad = effective; };
   // What was recorded can be scored, but not yet: its load comes with the first FTP or threshold heart rate the rider has

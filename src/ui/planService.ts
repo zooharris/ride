@@ -32,7 +32,7 @@ import { riderStc } from '../data/thresholds';
 import type { AppData } from './store';
 import { alreadyOnDay, findWorkout, getCurrentEquipment, loadAppData, notify, readyMade } from './store';
 import { sameSessionName } from '../engine/units';
-import { projectFitness } from './week';
+import { isExtra, projectFitness } from './week';
 import { ask } from './ask';
 
 /** The plan in force: what was asked for, and the fitness line it expected. */
@@ -831,7 +831,10 @@ export async function replan(data: AppData): Promise<Replan | null> {
   const k = planScale(active);
   const fitnessNow = k === 1 ? fitNow : fitnessOn(fitnessFromRides(data.rides), today())?.ctl ?? 0;
   const fitnessPlanned = fitPlanned == null ? undefined : k === 1 ? fitPlanned : fitnessNow - (fitNow - fitPlanned) * k;
-  const shownReview = k === 1 ? review : reviewLastWeek(mine, workouts, data.rides);
+  // What the rider reads as last week is the week Activities, the Calendar and Insights call last week: the calendar's (24
+  // Dec 2026). What makes the re-check show later changes stays the seven days up to today, which hold this week's misses too.
+  const thisWeek = weekStart(today()), from = addDays(thisWeek, -7), inPlan = data.planned.some((p) => p.planId && p.date >= from && p.date < thisWeek);
+  const shownReview = reviewLastWeek(mine.filter((p) => !isExtra(p, inPlan)), workouts, data.rides, thisWeek, from);
   const summary = withNumbers(scale.numbers ?? 1, () => summarize(shownReview, changes, plan, fitnessNow, fitnessPlanned, active.projection, calendarLongest));
   const last = fitnessOn(fitnessFromRides(data.rides), today());
   const line = last ? projectFitness(last, data.planned, data.mine, active.goalDate) : [], taper = layout.find((w) => w.phase === 'taper')?.start;

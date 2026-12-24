@@ -241,7 +241,7 @@ function AgainstPlan({ L }: { L: LabData }) {
   const asked = weeks.filter((w) => w.plannedTss > 0);
   if (!asked.length) return null;
   const wk = at != null ? weeks.find((w) => x(w.start) + 3 === at) : undefined;
-  const doneAll = asked.reduce((s, w) => s + w.doneTss, 0), askedAll = asked.reduce((s, w) => s + w.plannedTss, 0);
+  const doneAll = asked.reduce((s, w) => s + w.ofPlanTss, 0), askedAll = asked.reduce((s, w) => s + w.plannedTss, 0);
   return (
     <section class="in-full" data-picture="plan">
       <h2 class="in-full-h">The last thirteen weeks against the plan</h2>

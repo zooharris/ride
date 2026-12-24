@@ -423,7 +423,7 @@ export function ReplanView({ check, rec, onAccept, onReject, busy, mine, rider }
   return (
     <div style="margin-top:12px">
       {(r.planned > 0 || r.lines.length > 0) && <>
-        <div class="small"><b>Last week:</b> {r.completed} of {r.planned} done{r.missed ? `, ${r.missed} missed` : ''}.</div>
+        <div class="small"><b>Last week:</b> {r.planned ? `${r.completed} of ${plural(r.planned, 'planned session')} done${r.missed ? `, ${r.missed} missed` : ''}` : 'nothing was planned'}.</div>
         {r.lines.map((l, i) => <div class="muted small" key={i} style="margin-top:3px">{l}</div>)}
         <div class="hr" />
       </>}

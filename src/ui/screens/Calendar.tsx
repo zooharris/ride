@@ -110,7 +110,7 @@ export function Calendar({ data, params }: { data: AppData; params?: URLSearchPa
       {view === 'month' && (
         <MonthGrid month={month} onPrev={() => setMonth(shiftMonth(month, -1))} onNext={() => setMonth(shiftMonth(month, 1))} onToday={() => setMonth(monthOf(today()))}
           cellClass={(d) => `${recoveryWeeks.has(weekStart(d)) ? 'recovery' : ''} ${dnd.dropClass(d)}`}
-          weekNote={(ws) => { const wk = weekSummary(ws, data.planned, data.rides, data.mine, profile); return wk.plannedTss || wk.doneTss ? <WeekNote done={wk.doneTss} planned={wk.plannedTss} tag={recoveryWeeks.has(ws) ? 'recovery' : undefined} /> : null; }}
+          weekNote={(ws) => { const wk = weekSummary(ws, data.planned, data.rides, data.mine, profile); return wk.plannedTss || wk.doneTss ? <WeekNote done={wk.plannedTss ? wk.ofPlanTss : wk.doneTss} planned={wk.plannedTss} tag={recoveryWeeks.has(ws) ? 'recovery' : undefined} /> : null; }}
           render={(d) => {
             const plans = plannedOn(data.planned, d, (id) => findWorkout(data.mine, id)?.kind ?? 'ride');
             const rides = data.rides.filter((r) => r.date === d && !plans.some((p) => p.activityId === r.id));

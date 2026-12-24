@@ -545,7 +545,7 @@ export function pageFacts({ data, from, to, range, series, curves, tests, plan, 
   // this week, weeks in a row, plan done
   const ws = weekStart(to);
   const week = weekSummary(ws, data.planned, data.rides, data.mine, profile);
-  ticker.push({ label: 'This week', value: `${week.doneTss}`, change: week.plannedTss > 0 ? `of ${week.plannedTss} ${midSentence(metricNames().load)}` : midSentence(metricNames().load), card: 'load' });
+  ticker.push({ label: 'This week', value: `${week.plannedTss > 0 ? week.ofPlanTss : week.doneTss}`, change: week.plannedTss > 0 ? `of ${week.plannedTss} ${midSentence(metricNames().load)}` : midSentence(metricNames().load), card: 'load' });
   const streak = weekStreak(data.rides, to, (d) => weekStart(d));
   ticker.push({ label: 'Weeks in a row', value: `${streak}`, card: 'consistency' });
   const entries = data.planned.filter((p) => p.date >= from && p.date <= to).map((p) => {
@@ -562,7 +562,7 @@ export function pageFacts({ data, from, to, range, series, curves, tests, plan, 
   const rp = ramp(whole);
   const big = weeks.reduce((m, w) => (w.total > (m?.total ?? -1) ? w : m), weeks[0]);
   readouts.load = [
-    `this week ${week.doneTss}${week.plannedTss > 0 ? ` of ${week.plannedTss} planned` : ''}`,
+    `this week ${week.plannedTss > 0 ? week.ofPlanTss : week.doneTss}${week.plannedTss > 0 ? ` of ${week.plannedTss} planned` : ''}`,
     pd.share != null ? `done vs planned ${pd.share}%` : '',
     rp != null ? `ramp ${sg(rp)} a week over the last six weeks` : '',
     big ? `biggest week ${Math.round(big.total)} (week of ${short(big.start)})` : '',

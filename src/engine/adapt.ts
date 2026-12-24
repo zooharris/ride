@@ -1,4 +1,4 @@
-import { fixedNumbers, rideLoad, FIXED } from './metrics';
+import { fixedNumbers, metricNames, midSentence, rideLoad, FIXED } from './metrics';
 import type { Fitness, PlannedWorkout, Ride, Workout } from './types';
 import type { Plan, PlannedSession } from './planner';
 import { scoreRide } from './compliance';
@@ -63,8 +63,8 @@ export interface Replan {
   projected?: number;
 }
 
-export function reviewLastWeek(planned: PlannedWorkout[], workouts: Map<string, Workout>, rides: Ride[], date = today()): WeekReview {
-  const from = addDays(date, -7);
+/** What was done of what was planned from `from` up to the day before `date`: the seven days to it, unless another first day is given. */
+export function reviewLastWeek(planned: PlannedWorkout[], workouts: Map<string, Workout>, rides: Ride[], date = today(), from = addDays(date, -7)): WeekReview {
   const past = planned.filter((p) => p.date >= from && p.date < date);
   const completed = past.filter((p) => p.status === 'completed');
   const missed = past.filter((p) => p.status === 'missed' || (p.status !== 'completed' && p.date < date));
@@ -84,7 +84,7 @@ export function reviewLastWeek(planned: PlannedWorkout[], workouts: Map<string, 
   }
   const unplanned = rides.filter((r) => r.date >= from && r.date < date && !planned.some((p) => p.activityId === r.id));
   const unplannedTss = unplanned.reduce((s, r) => s + (rideLoad(r) ?? 0), 0);
-  if (unplanned.length) lines.push(`${unplanned.length} unplanned ${unplanned.length === 1 ? 'activity' : 'activities'} added ${unplannedTss} to your load.`);
+  if (unplanned.length) lines.push(`${unplanned.length} unplanned ${unplanned.length === 1 ? 'activity' : 'activities'} added ${unplannedTss} to your ${midSentence(metricNames().load)}.`);
   if (!lines.length && past.length) lines.push('Everything planned was done, close to plan.');
   return { from, to: addDays(date, -1), planned: past.length, completed: completed.length, missed: missed.length, lines, unplannedTss };
 }

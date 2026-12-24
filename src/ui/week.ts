@@ -26,6 +26,9 @@ export interface WeekSummary {
   doneTss: number;               // what was recorded (all activities in the week)
   plannedMinutes: number;
   doneMinutes: number;
+  /** The part of what was done that was planned: a ride nobody planned adds to the week, and not to what is left of its plan (24 Dec 2026). */
+  ofPlanTss: number;
+  ofPlanMinutes: number;
   sessionsPlanned: number;
   sessionsDone: number;
   /** Done and planned TSS by kind, for the stacked bar. */
@@ -51,7 +54,7 @@ export function weekSummary(ws: string, planned: PlannedWorkout[], rides: Ride[]
   const end = addDays(ws, 6);
   const byKind = Object.fromEntries(KINDS.map((k) => [k, { done: 0, planned: 0 }])) as WeekSummary['byKind'];
   const days: WeekSummary['days'] = [];
-  let pT = 0, dT = 0, pM = 0, dM = 0, sP = 0, sD = 0;
+  let pT = 0, dT = 0, pM = 0, dM = 0, sP = 0, sD = 0, oT = 0, oM = 0;
   const weekRides = rides.filter((r) => r.date >= ws && r.date <= end);
   const planWeek = planned.some((p) => p.planId && p.date >= ws && p.date <= end);
   for (let i = 0; i < 7; i++) {
@@ -66,7 +69,7 @@ export function weekSummary(ws: string, planned: PlannedWorkout[], rides: Ride[]
       sessions.push({ kind: w.kind, minutes: rec ? Math.round(rec.seconds / 60) : (p.loggedSeconds ? Math.round(p.loggedSeconds / 60) : minutes), tss: rec ? rideLoad(rec) ?? 0 : tss, status: p.status, name: w.name });
       if (!extra) { pT += tss; pM += minutes; sP++; byKind[w.kind].planned += tss; }
       if (p.status === 'completed') {
-        if (!extra) sD++;
+        if (!extra) { sD++; oT += rec ? rideLoad(rec) ?? 0 : tss; oM += rec ? rec.seconds / 60 : p.loggedSeconds ? p.loggedSeconds / 60 : minutes; }
         if (!rec) { dT += tss; dM += p.loggedSeconds ? p.loggedSeconds / 60 : minutes; byKind[w.kind].done += tss; }
       }
     }
@@ -78,7 +81,7 @@ export function weekSummary(ws: string, planned: PlannedWorkout[], rides: Ride[]
     }
     days.push({ date, sessions });
   }
-  return { start: ws, days, plannedTss: Math.round(pT), doneTss: Math.round(dT), plannedMinutes: Math.round(pM), doneMinutes: Math.round(dM), sessionsPlanned: sP, sessionsDone: sD, byKind };
+  return { start: ws, days, plannedTss: Math.round(pT), doneTss: Math.round(dT), plannedMinutes: Math.round(pM), doneMinutes: Math.round(dM), ofPlanTss: Math.round(oT), ofPlanMinutes: Math.round(oM), sessionsPlanned: sP, sessionsDone: sD, byKind };
 }
 
 export function hoursLabel(minutes: number): string {

@@ -27,6 +27,9 @@ export function useNarrow(px: number): boolean {
   return n;
 }
 
+/** What was done in the week beside its plan, when anything was. */
+const notPlanned = (w: WeekSummary): string => (w.doneTss > w.ofPlanTss ? ` · ${w.doneTss - w.ofPlanTss} more not planned` : '');
+
 /**
  * The week at a glance: a cell per day with each session's kind icon (filled on
  * a tint when done, a dashed outline when planned, grey when missed), a tick
@@ -37,7 +40,7 @@ export function WeekStrip({ week }: { week: WeekSummary }) {
   const t = today();
   // How many icons fit in a day's box: four on a computer, two on a phone; beyond that the last place says +n.
   const small = useNarrow(420), fit = small ? 2 : 4;
-  const pct = week.plannedTss ? Math.min(100, (week.doneTss / week.plannedTss) * 100) : 0;
+  const pct = week.plannedTss ? Math.min(100, (week.ofPlanTss / week.plannedTss) * 100) : 0;
   return (
     <section class="weekstrip" aria-label="This week">
       <div class="ws-days">
@@ -63,11 +66,11 @@ export function WeekStrip({ week }: { week: WeekSummary }) {
         })}
       </div>
       <div class="ws-load">
-        <div class="ws-track" role="img" aria-label={`${week.doneTss} of ${week.plannedTss} planned ${midSentence(metricNames().load)} done`}>
+        <div class="ws-track" role="img" aria-label={`${week.ofPlanTss} of ${week.plannedTss} planned ${midSentence(metricNames().load)} done`}>
           <div class="ws-fill" style={`width:${pct}%`} />
         </div>
         {week.sessionsPlanned > 0
-          ? <p class="small muted"><b class="num" style="color:var(--ink)">{week.doneTss}</b> of {week.plannedTss} <span title={fullNameTip('load')}>{midSentence(metricNames().load)}</span> · {week.sessionsDone} of {week.sessionsPlanned} planned sessions done · {hoursLabel(week.doneMinutes)} of {hoursLabel(week.plannedMinutes)}</p>
+          ? <p class="small muted"><b class="num" style="color:var(--ink)">{week.ofPlanTss}</b> of {week.plannedTss} <span title={fullNameTip('load')}>{midSentence(metricNames().load)}</span> · {week.sessionsDone} of {week.sessionsPlanned} planned sessions done · {hoursLabel(week.ofPlanMinutes)} of {hoursLabel(week.plannedMinutes)}{notPlanned(week)}</p>
           : <p class="small muted">This week: <b class="num" style="color:var(--ink)">{week.doneTss}</b> <span title={fullNameTip('load')}>{midSentence(metricNames().load)}</span> in {hoursLabel(week.doneMinutes)}. Nothing planned yet.</p>}
       </div>
     </section>
@@ -102,8 +105,8 @@ export function WeekBar({ week, children }: { week: WeekSummary; children?: prea
       <div class="wb-title">
         <h2>{fmtDate(week.start, { month: 'short', day: 'numeric' })} – {fmtDate(week.days[6].date, { month: 'short', day: 'numeric' })}</h2>
         <div class="wb-stats small muted">
-          <span title="Hours done of hours planned"><b class="num">{hoursLabel(week.doneMinutes)}</b> of {hoursLabel(week.plannedMinutes)}</span>
-          <span title={`${metricNames().load} done, of planned`}><b class="num">{week.doneTss}</b> of {week.plannedTss} {midSentence(metricNames().load)}</span>
+          <span title="Hours done of hours planned"><b class="num">{hoursLabel(week.ofPlanMinutes)}</b> of {hoursLabel(week.plannedMinutes)}</span>
+          <span title={`${metricNames().load} done, of planned`}><b class="num">{week.ofPlanTss}</b> of {week.plannedTss} {midSentence(metricNames().load)}{notPlanned(week)}</span>
           <KindStack week={week} width={120} />
         </div>
       </div>

@@ -41,7 +41,7 @@ async function take(out) {
   try {
     for (let i = 0; i < 60; i++) { try { if ((await fetch(`http://localhost:${port}/ride/`)).ok) break; } catch { /* not up yet */ } await new Promise((r) => setTimeout(r, 500)); }
     const projects = ['mac', 'ipad', 'iphone'].filter((s) => !named.size || s === named.size).flatMap((s) => ['light', 'dark'].filter((l) => !named.light || l === named.light).map((l) => `--project=${s}-${l}`));
-    code = await new Promise((done) => spawn(process.execPath, [join(HERE, 'node_modules', '@playwright', 'test', 'cli.js'), 'test', '-c', 'playwright.pictures.config.ts', ...(named.only === 'stc' ? ['stc.spec'] : []), ...projects],
+    code = await new Promise((done) => spawn(process.execPath, [join(HERE, 'node_modules', '@playwright', 'test', 'cli.js'), 'test', '-c', 'playwright.pictures.config.ts', ...(['stc', 'ranges'].includes(named.only) ? [`${named.only}.spec`] : []), ...projects],
       { cwd: HERE, env: { ...env, PICTURES_OUT: out, PICTURES_PORT: port, ...(named.only ? { PICTURES_ONLY: named.only } : {}), ...(named.metrics ? { PICTURES_METRICS: named.metrics } : {}) }, stdio: 'inherit' }).on('close', done));
   } finally { server.kill(); }
   const n = walk(out).filter((p) => p.endsWith('.png')).length;

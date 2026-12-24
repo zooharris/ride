@@ -773,6 +773,16 @@ export async function movePlanned(p: PlannedWorkout, date: string): Promise<void
   notify();
 }
 
+/** A move taken back: the session as it was before it, waiting to be sent again if it had been sent. */
+export async function undoMove(before: PlannedWorkout): Promise<void> {
+  const now = await db.planned.get(before.id);
+  if (!now) return;
+  const c = await credentials();
+  if (now.icuEventId && now.icuEventId !== before.icuEventId && c) { try { await deleteEvent(c, now.icuEventId); } catch { /* harmless */ } }
+  await db.planned.put({ ...before, status: before.status === 'sent' ? 'planned' : before.status, icuEventId: undefined, movedAt: new Date().toISOString() });
+  notify();
+}
+
 /**
  * Did a plan put this on the calendar? Entries from before plans had ids (18 Oct 2026) carry none, but every one has the
  * plan's name for its week as its note ("Base 1") and points at a generated session. The workout alone is not enough

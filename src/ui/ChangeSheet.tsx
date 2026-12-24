@@ -12,7 +12,7 @@ import { fmtDate, quickMoveDays, quickMoveLabel } from './derived';
 import { PURPOSE_LABEL, tagsOf } from '../library/tags';
 import type { PlannedWorkout, Workout } from '../engine/types';
 import { KIND_LABEL, KindDot } from './screens/Plan';
-import { movePlanned, removePlanned, replacePlanned } from './planService';
+import { movePlanned, removePlanned, replacePlanned, undoMove } from './planService';
 import { toast } from './Toast';
 import { applyFilters, FilterBar, SortLine, useFilters } from './LibraryFilters';
 import { useMine } from './favorites';
@@ -32,7 +32,7 @@ export async function moveSession(data: AppData, p: PlannedWorkout, date: string
   const wasSent = p.status === 'sent';
   await movePlanned(p, date);
   const kindWord = kind === 'ride' ? 'a ride' : kind === 'walk' ? 'a walk' : kind ? `a ${KIND_LABEL[kind].toLowerCase()} session` : 'a session';
-  toast({ ok: true, text: `Moved ${w?.name ?? 'the session'} to ${fmtDate(date)}.${clash ? ` That day already has ${kindWord}.` : ''}${wasSent ? ' It came off Intervals.icu and your devices; send it again when you are ready.' : ''}` });
+  toast({ ok: true, text: `Moved ${w?.name ?? 'the session'} to ${fmtDate(date)}.${clash ? ` That day already has ${kindWord}.` : ''}${wasSent ? ' It came off Intervals.icu and your devices; send it again when you are ready.' : ''}`, action: { label: 'Undo', run: () => undoMove(p) } });
 }
 
 /**

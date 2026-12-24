@@ -29,7 +29,8 @@ import { bandBpm, bandKeyOf, bandZoneWords, capFirst, hasNoFloor, recoveryBand, 
 import { KIND_LABEL, KindDot } from './Plan';
 import { AddToDate } from './Library';
 import { getPlans, removePlanned, sendPlanned } from '../planService';
-import { ChangeSheet } from '../ChangeSheet';
+import { ChangeSheet, moveSession } from '../ChangeSheet';
+import { reasonFor } from '../../engine/rideReason';
 import { toast } from '../Toast';
 import { Empty } from '../PageHead';
 import { Star } from '../Star';
@@ -104,6 +105,8 @@ export function WorkoutScreen({ data, id, params }: { data: AppData; id: string;
   const outdoorDay = !!plannedEntry && plannedEntry.status !== 'completed' && planSays(plannedEntry, plans) === 'outdoor';
 
   async function schedule(date: string) {
+    // This page is a session of the calendar: riding it on another day moves it there, as dragging it on the calendar does (24 Dec 2026). A second copy of it is never placed.
+    if (plannedEntry && plannedEntry.status !== 'completed' && plannedEntry.date !== date) { await moveSession(data, plannedEntry, date); go('calendar'); return; }
     // Through the one adding function, so the duplicate check (and the library-copy step) apply here too.
     if (await scheduleWorkout(w!, date, basis) === 'already') { toast({ ok: false, text: alreadyText(w!.name, date) }); return; }
     go('calendar');

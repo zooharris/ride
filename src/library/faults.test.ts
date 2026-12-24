@@ -47,7 +47,7 @@ describe('a label an author set is kept', () => {
 describe('the outdoor version leaves a warm-up out of the set', () => {
   it('Blackrock keeps its primer and its first effort apart', () => {
     const steps = flattenSteps(rideVersion(libraryById('b2-vo2-pyramid')!, 'outdoor').blocks);
-    const i = steps.findIndex((s) => s.label === 'Warm up, primer');
+    const i = steps.findIndex((s) => s.label === 'Warm up, firmer');
     expect(steps[i]).toMatchObject({ seconds: 120, intensity: 0.87, intensityHigh: 0.97 });
     expect(steps[i + 1]).toMatchObject({ label: 'Easy', seconds: 60 });
     expect(steps[i + 2]).toMatchObject({ seconds: 60, intensity: 1.115, intensityHigh: 1.235 });

@@ -41,13 +41,13 @@ export const span = (minutes: number, lo: number, hi: number, o: Opts = {}): Wor
 /** A sprint: no target. The stand-in is for load estimates only. */
 export const allOut = (seconds: number, label: string, cues: Cue[]): WorkoutStep => ({ kind: 'step', seconds, intensity: ALL_OUT_STANDIN, allOut: true, label, cues });
 
-const EASE_IN = 'Ease in. Let the legs find their rhythm before anything is asked of them.';
+const EASE_IN = 'Ease in. Ride gently and let your legs warm up before the pace goes up.';
 /** The usual warm-up: one step that rises gently through its range. */
 export const warm = (minutes: number, o: Opts = {}): WorkoutStep => span(minutes, 0.5, 0.65, { label: 'Warm up', cues: [{ at: 0, text: EASE_IN }], ...o });
 /** The same on the road. */
 export const warmOnRoad = (minutes: number, o: Opts = {}): WorkoutStep => span(minutes, 0.485, 0.665, { label: 'Warm up', cues: [{ at: 0, text: EASE_IN }], ...o });
 /** The cool-down. It stays a step of its own after the last recovery: it asks for the same easy riding, and says the work is over. */
-export const cool = (minutes: number, text = 'The work is done. Spin it out easy.', o: Opts = {}): WorkoutStep => easySecs(m(minutes), { label: 'Cool down', cues: [{ at: 0, text }], ...o });
+export const cool = (minutes: number, text = 'The main part is done. Pedal easily to the end.', o: Opts = {}): WorkoutStep => easySecs(m(minutes), { label: 'Cool down', cues: [{ at: 0, text }], ...o });
 export const z2 = (minutes: number, o: Opts = {}): WorkoutStep => st(minutes, 0.66, { label: 'Zone 2', ...o });
 export const easy = (minutes: number, o: Opts = {}): WorkoutStep => easySecs(m(minutes), { label: 'Easy', ...o });
 export const rep = (times: number, label: string, ...steps: WorkoutStep[]): WorkoutBlock => ({ kind: 'repeat', times, label, steps });
@@ -70,7 +70,7 @@ export function building(times: number, label: string, minutes: number, middle: 
     secs(b, middle, { label: `${label}, quicker legs`, cadence: 95, cues: [{ at: 0, text: 'Same effort, quicker legs: shift to an easier gear and lift to about 95 rpm.', kind: 'focus' }, { at: -Math.min(60, Math.round(b / 3)), text: 'Nearly there. Hold it to the end.', kind: 'hard', rep: 'last' }] }),
     rest);
 }
-export const WHY_BUILDING = 'Each effort builds by leg speed, at one power: settle in at a steady cadence, then spin faster for the last part, when holding form counts most.';
+export const WHY_BUILDING = 'The target stays the same through each effort. You start at about 80 rpm and move up to about 95 rpm for the last part, so you practice pedaling quickly when your legs are already working hard.';
 
 /** A descending ladder: efforts that get shorter, all at one target, each followed by the same rest. */
 export function descending(label: string, lengths: number[], middle: number, rest: WorkoutStep, cues?: Cue[]): WorkoutStep[] {
@@ -81,7 +81,7 @@ export function descending(label: string, lengths: number[], middle: number, res
       : [{ at: 0, text: min < lengths[k - 1] ? 'A little shorter now, at the same target. Keep it smooth.' : 'The same again. Keep it smooth.', kind: 'focus' }] }),
     { ...rest }]);
 }
-export const WHY_DESCENDING = 'Every effort asks for the same power and each is shorter than the last, so the set stays within reach as the legs tire.';
+export const WHY_DESCENDING = 'Every effort has the same target. The longest come first, while you are fresh, and the shortest come last, when your legs are tired.';
 
 /** Efforts that open with a minute well above their target, to bring the breathing up. On the road each is one steady effort: a minute is hard to hit there. */
 export const fastStarts = (times: number, label: string, minutes: number, rest: WorkoutStep, cues?: Cue[]): WorkoutBlock =>
@@ -89,12 +89,12 @@ export const fastStarts = (times: number, label: string, minutes: number, rest: 
     st(1, 1.18, { label: `${label}, fast start`, cues: [{ at: 0, text: 'Open hard: one minute well above the target, to bring the breathing up.', kind: 'focus' }] }),
     st(minutes - 1, 1.075, { label: `${label}, settle`, cues: cues ?? [{ at: 0, text: 'Now settle, and hold this to the end.', kind: 'focus' }] }),
     rest);
-export const WHY_FAST_STARTS = 'Each effort opens well above its target to bring the breathing up quickly, then settles, so more of it is spent where it counts.';
+export const WHY_FAST_STARTS = 'On the trainer, the first minute of each effort is harder than the rest. It brings your breathing up sooner, so you spend more of the effort breathing hard, which is what this ride is for.';
 
 const WAVES = [
-  { min: 20, cadence: 90, label: 'Zone 2', text: 'All-day pace at about 90 rpm. Full sentences, steady breathing.' },
+  { min: 20, cadence: 90, label: 'Zone 2', text: 'Easy pace at about 90 rpm. You should be able to talk in full sentences.' },
   { min: 10, cadence: 80, label: 'Zone 2, bigger gear', text: 'The same easy effort in a bigger gear: about 80 rpm. Still easy to talk.' },
-  { min: 15, cadence: 100, label: 'Zone 2, quick feet', text: 'Back to a light gear and about 100 rpm. Light feet, quiet hips, no harder.' },
+  { min: 15, cadence: 100, label: 'Zone 2, quick feet', text: 'A lighter gear now, about 100 rpm. Keep your hips still. The effort does not go up.' },
 ];
 /**
  * A long steady block in waves of cadence: 20, 10 and 15 minutes in turn at about 90, 80 and 100 rpm, at one easy effort.
@@ -111,7 +111,7 @@ export function waves(minutes: number, middle = 0.657, cues: Cue[] = []): Workou
   }
   return out;
 }
-export const WHY_WAVES = 'An easy ride stays easy: changes of cadence at one steady effort keep the legs and the mind awake for the whole of it.';
+export const WHY_WAVES = 'The effort stays easy from beginning to end. Changing your cadence from time to time gives you something to do, and means your legs do not repeat exactly the same movement for hours.';
 
 /** A set whose last rest runs into the easy or steady riding after it: that rest is written once, as part of what follows. */
 export const setThen = (times: number, label: string, effort: (last: boolean) => WorkoutStep, between: WorkoutStep, after: WorkoutStep): WorkoutBlock[] =>

@@ -294,7 +294,71 @@ export const EVENTS: Workout[] = [
   ]),
 ];
 
-export const BATCH4: Workout[] = [...MIXED, ...EVENTS];
+// ── Climbs ────────────────────────────────────────────────────────────────────────────────────────
+
+export const CLIMBS: Workout[] = [
+  ride({ id: 'd-sit-stand-60', name: 'Fancy Gap', subtitle: 'One 36-minute climb, sit and stand', family: 'sweetspot', bases: BOTH, skills: ['standing'],
+    purpose: 'One climb of thirty-six minutes at sweet spot, a firm effort just below your threshold. You ride five minutes seated and then one standing, six times. The power does not change when you stand. That is harder than it sounds.',
+    physiology: 'Your ability to stand up on a long climb to rest your legs and back without your effort jumping up.',
+    why: 'Standing every few minutes gives the muscles you sit on a rest. Riders tend to push too hard when they stand, so practice doing it at the same effort.',
+    blocks: [warmUp(12), rep(6, 'Sit and stand', go(5, 0.9, 'Seated', [c('focus', 0, 'Seated, about 80 rpm. Firm and even.'), c('why', 60, 'A long climb is easier when you can change position without changing effort.', 1), c('lesson', 120, 'Most of a long climb is ridden best sitting down. Standing is a short change.', 3), c('next', -20, 'Shift up one gear, then stand.')], 80),
+      go(1, 0.9, 'Standing', [c('focus', 0, 'Standing, about 65 rpm. Let the bike move, and keep the power where it was.'), c('hard', 0, 'The last time out of the saddle. Same power, all the way to the top.', 'last')], 65)), cool(12)] }),
+  ride({ id: 'd-short-hills-90', name: 'Crozet', subtitle: 'Eight short hills in an easy 90 min', family: 'anaerobic', bases: POWER,
+    purpose: 'Ninety minutes on a rolling road. Eight times you ride a short, steep hill, one minute well above threshold, and then seven easy minutes in zone 2 on the way to the next. The hills are hard. The road between them is not.',
+    physiology: 'Your ability to get over a short, steep hill hard and settle straight back into an easy pace.',
+    why: 'You recover from each hill while riding on in zone 2, not by stopping. That way the ride builds endurance as well as strength on short hills.',
+    blocks: [...ready(14, 'Easy for a minute. The first hill comes soon.'), rep(8, 'Hill and road', go(1, 1.26, 'Short hill', [c('hard', 0, 'A short, steep hill. One hard minute, over the top and a little beyond.'), c('why', 20, 'Rolling roads ask for this effort again and again.', 1)]),
+      go(7, 0.67, 'Zone 2', [c('focus', 0, 'Zone 2 again. It will take a minute or two to feel easy.'), c('lesson', 180, 'Keep pushing gently on the way down a hill. Your legs recover better than when they stop.', 2), c('next', -30, 'The next hill is in sight. Pick your gear.')])), cool(12)] }),
+  ride({ id: 'd-big-gear-ramps', name: 'Peters Mountain', subtitle: 'Threshold ramps 6 × 3 at 60 rpm', family: 'threshold', bases: BOTH, skills: ['low-cadence'],
+    purpose: 'Six short ramps of three minutes at threshold, about your FTP, seated in a big gear at about 60 rpm. You push hard on every turn of the pedals. Three minutes of quick, light pedaling follow each one. If your knees ache, use an easier gear.',
+    physiology: 'The strength to stay seated on a steep hill when you have run out of easier gears.',
+    why: 'The slow cadence puts the work on your legs more than on your breathing. The quick pedaling after each ramp loosens them before the next.',
+    blocks: [...ready(14, 'Easy for a minute. Then the first ramp, in a big gear.'), rep(6, 'Ramps', go(3, 0.99, 'Ramp, big gear', [c('focus', 0, 'Big gear, about 60 rpm. Seated, hands light, hips still.'), c('why', 40, 'On a steep hill your legs turn slowly whether you like it or not. This is practice for it.', 1), c('hard', 0, 'The last ramp. Push all the way round, to the end.', 'last')], 60),
+      st(3, 0.5, { label: 'Recover, quick legs', cadence: 95, cues: [c('focus', 0, 'Very easy, about 95 rpm. Let the legs loosen.'), c('lesson', 60, 'Push over the top of the stroke as well as down. It smooths a slow cadence.', 2)] })), cool(5)] }),
+];
+
+// ── Hard riding late in a long ride ───────────────────────────────────────────────────────────────
+
+export const LATE: Workout[] = [
+  ride({ id: 'd-bookends-150', name: 'Piankatank', subtitle: 'The same 12 minutes, early and late', family: 'threshold', bases: BOTH,
+    purpose: 'Twelve minutes at threshold, about your FTP, near the start of the ride and the same twelve near the end, with more than an hour and a half of easy zone 2 between. Compare the two: your heart rate, your breathing, and how hard the second one feels.',
+    physiology: 'Your ability to ride as hard after two hours as you can at the start. The sign of it is a second effort that feels much like the first.',
+    why: 'The first effort shows what you can do fresh. The second asks for the same power when you are tired, so the ride tells you how much two hours of riding takes out of you.',
+    blocks: [...ready(14, 'Easy for a minute. The first of the two efforts is next.'), go(12, 0.98, 'Threshold, early', [c('focus', 0, 'Twelve minutes at threshold, fresh. Remember how this feels.'), c('focus', -60, 'Last minute. Notice your breathing and your heart rate now.')]), rec(4),
+      ...waves(96, 0.657, [c('why', 1200, 'The easy hours are part of the test. Eat and drink as you would on a long ride.'), c('lesson', 3000, 'Riders of equal strength when fresh can be far apart after two hours.'), c('next', 5700, 'The second effort is close. Same power as the first.')]),
+      go(12, 0.98, 'Threshold, late', [c('focus', 0, 'The same twelve minutes. Start at the same power, not harder.'), c('hard', -120, 'Two minutes left. This is the part you came for.')]), cool(12)] }),
+  ride({ id: 'd-late-sprints-180', name: 'Bullpasture', subtitle: 'Three hours, 8 sprints near the end', family: 'anaerobic', bases: BOTH,
+    purpose: 'More than two hours of easy riding in zone 2, then eight all-out sprints of ten seconds, one every four minutes. The sprints are short and the rests are long. What makes them hard is how long you have been riding.',
+    physiology: 'Your sprint at the end of a long ride, when you need it most and it is hardest to find.',
+    why: 'Sprints are usually done on fresh legs, to make them faster. Here they come last on purpose, so that you learn to sprint when you are tired.',
+    blocks: [warmUp(12, 'Ease in. Three hours today, and nothing hard for the first two.'), ...waves(128, 0.657, [c('focus', 1500, 'Eat something now, and keep doing it every half hour.'), c('lesson', 4200, 'How fast you can sprint late in a ride depends on how easily you rode before it.'), c('next', 7620, 'Eight sprints next. Shift down a gear and roll into the first.')]),
+      rep(8, 'Late sprints', ...sprint(10, 4, [c('hard', 0, 'Sprint! Ten seconds, all out, on tired legs.'), c('why', 0, 'Most finishes come after hours of riding. This is what they feel like.', 1)], [c('focus', 0, 'Easy. Let your legs recover completely.')])), cool(8)] }),
+  ride({ id: 'd-long-thirties-180', name: 'Nansemond', subtitle: 'Three hours with 30-second efforts', family: 'anaerobic', bases: POWER,
+    purpose: 'Three hours of mostly easy riding in zone 2. Three times, about forty-five minutes apart, you ride three efforts of thirty seconds far above your threshold, with three and a half easy minutes after each. In all, only four and a half minutes are hard.',
+    physiology: 'Your endurance, and the power of your short, hard efforts, which can fade when all your riding is easy.',
+    why: 'The hard efforts are few and well apart, so the ride stays a long, easy one. They come in the first, second and third hours, so you feel how tiredness changes them.',
+    blocks: [...ready(14, 'Easy for a minute, then into zone 2.'), rep(3, 'Easy, then hard',
+      go(35, 0.66, 'Zone 2', [c('focus', 0, 'Zone 2. Easy enough to talk, for thirty-five minutes.'), c('why', 300, 'Long rides build endurance. A few hard efforts keep your legs used to pushing hard.', 1), c('lesson', 900, 'Drink before you are thirsty, and eat before you are hungry.', 2), c('next', -30, 'Three short, hard efforts next.')]),
+      ...[0, 1, 2].flatMap((k): WorkoutStep[] => [secs(30, 1.5, { label: 'Hard thirty seconds', cues: [c('hard', 0, ['Thirty seconds, very hard. Quick to the target, then hold it.', 'The second one. Same power, smooth legs.', 'The last of the three. Hold it to the end.'][k])] }), easySecs(210, { label: 'Easy', cues: [c('focus', 0, 'Easy. Let your breathing come right down.')] })])),
+      go(17, 0.66, 'Zone 2', [c('focus', 0, 'Zone 2 for the way home. Steady and easy.')]), cool(8)] }),
+  ride({ id: 'd-hourly-vo2-210', name: 'Russell Fork', subtitle: '3½ hours, a hard hill every 45 min', family: 'vo2max', bases: BOTH,
+    purpose: 'Three and a half hours of mostly easy zone 2 riding with four hard hills. Each hill is five minutes over threshold, when you can say only a word or two, and they come about forty-five minutes apart. All four ask for the same power.',
+    physiology: 'Your ability to climb hard again and again through a long day, with long, easy stretches between the hills.',
+    why: 'The hills are spread through the ride, not gathered at one end. The first is ridden fresh and the last after more than three hours, so you see how well your power lasts.',
+    blocks: [...ready(14, 'Easy for a minute, then into zone 2.'), rep(4, 'Road and hill',
+      go(37, 0.66, 'Zone 2', [c('focus', 0, 'Zone 2 toward the next hill. Easy enough to talk.'), c('focus', 900, 'Eat something small, and drink.'), c('lesson', 1500, 'On a long day, the easy parts decide how good the hard parts are.', 2), c('next', -30, 'The hill is next. Five minutes, over threshold.')]),
+      go(5, 1.08, 'Hard hill', [c('focus', 0, 'Five hard minutes. Start evenly; the hill does not get shorter if you rush.'), c('why', 60, 'Remember this effort. You will ride it three more times today.', 1), c('hard', -90, 'The last hill, after three hours. Ninety seconds to the top.', 'last')]),
+      rec(4)), cool(12)] }),
+  ride({ id: 'd-late-climbs-120', name: 'Big Otter', subtitle: 'Three steepening climbs after an hour', family: 'vo2max', bases: BOTH,
+    purpose: 'More than an hour of easy riding in zone 2, then three climbs of eight minutes: five at threshold, about your FTP, and three over it, when you can say only a word or two. The climbs are hard because of when they come.',
+    physiology: 'Your ability to finish strongly on hilly roads after riding for more than an hour.',
+    why: 'The easy riding comes first so that you start the climbs already a little tired. Each one ends with its hardest part, as the last climb of an event often does.',
+    blocks: [warmUp(12), ...waves(68, 0.657, [c('focus', 1500, 'Eat and drink now, while it is easy.'), c('lesson', 2700, 'Strength late in a ride is trained by riding hard late in a ride.'), c('next', 4020, 'The climbs are next. Start the first at threshold.')]),
+      rep(3, 'Late climb', go(5, 0.95, 'The climb', [c('focus', 0, 'The climb, at threshold. Settle in; the hard part is at the top.'), c('why', 60, 'You have been riding for more than an hour. Climbing well now is what this trains.', 1)]),
+        go(3, 1.07, 'The steep top', [c('hard', 0, 'The steep top. Three minutes over threshold.')]), rec(4, c('focus', 0, 'Down the other side. Easy.'))), cool(4)] }),
+];
+
+export const BATCH4: Workout[] = [...MIXED, ...EVENTS, ...CLIMBS, ...LATE];
 
 const ids = new Set(BATCH4.map((w) => w.id));
 /** The Library rides the app does not propose yet; none, once PROPOSE_BATCH4 is on. */

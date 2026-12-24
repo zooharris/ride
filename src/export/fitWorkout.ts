@@ -7,7 +7,7 @@
  */
 import type { Profile, RunStep, Workout, WorkoutBlock, WorkoutStep } from '../engine/types';
 import { NO_FLOOR } from '../engine/workout';
-import { fileShares, middleOf, rideVersion } from '../engine/ranges';
+import { filePercents, middleOf, rideVersion } from '../engine/ranges';
 import { footLthr, hrRangeOf, powerToHrFraction, rideLadders } from '../engine/zones';
 import { EASY_WALK, bandBpm, hasNoFloor, recoveryBand, stepBand, walkBand, type FootBand } from '../engine/foot';
 import { ENUM, FILE_ID, FitWriter, MANUFACTURER_DEVELOPMENT, STRING, UINT16, UINT32, fitTime, type MesgDef } from './fitWriter';
@@ -42,8 +42,8 @@ function rideStep(w: Workout, s: WorkoutStep, targets: 'power' | 'hr', profile: 
   if (isOpenEffort(w, s)) return { ...base, target: 'open' };
   const hi = s.intensityHigh ?? s.intensity;
   if (targets === 'power') {
-    const f = fileShares(s, profile.ftp);
-    return { ...base, target: 'power', low: Math.round((s.noFloor ? NO_FLOOR.power : f.lo) * 100), high: Math.round(f.hi * 100) };
+    const f = filePercents(s, profile.ftp);
+    return { ...base, target: 'power', low: s.noFloor ? Math.round(NO_FLOOR.power * 100) : f.lo, high: f.hi };
   }
   if (!s.noFloor) { const r = hrRangeOf(s.intensity, hi, profile); return { ...base, target: 'hr', low: BPM(r.low), high: BPM(r.high) }; }
   const l = rideLadders(profile);

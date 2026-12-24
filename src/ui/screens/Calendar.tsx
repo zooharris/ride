@@ -119,11 +119,11 @@ export function Calendar({ data, params }: { data: AppData; params?: URLSearchPa
                 {plans.map((p) => {
                   const w = findWorkout(data.mine, p.workoutId);
                   if (!w) return null;
-                  const colour = w.kind === 'ride' ? ZONE_VAR[workoutStats(w.blocks).dominantZone - 1] : KIND_COLOR[w.kind];
+                  const colour = w.kind === 'ride' ? ZONE_VAR[workoutStats(rideOn(p, w).blocks).dominantZone - 1] : KIND_COLOR[w.kind];
                   const rec = p.status === 'completed' && p.activityId ? data.rides.find((r) => r.id === p.activityId) : undefined;
                   // The picture: the route or effort shape of a done ride or walk, else a planned ride's diagram; other kinds show only their icon beside the name.
                   const pic = rec ? <ActivityPicture ride={rec} w={w} profile={profile} height={56} />
-                    : w.kind === 'ride' ? <span class="mi-diag"><WorkoutProfile blocks={w.blocks} height={30} ratio={6} /></span>
+                    : w.kind === 'ride' ? <span class="mi-diag"><WorkoutProfile blocks={rideOn(p, w).blocks} height={30} ratio={6} /></span>
                     : null;
                   return (
                     <a class={`month-item ${p.status} k-${w.kind}${pic ? ' has-pic' : ''}${movable(p) ? ' movable' : ''}${dnd.dragging === p.id ? ' drag-src' : ''}`} key={p.id} {...(movable(p) ? dnd.source(p.id, d, w.name) : {})} href={sessionHref(p, w.id, 'calendar', d, data.rides)} title={`${w.name} · ${STATUS_WORD[statusOf(p.status)]}${p.plannedFor ? ` · planned for ${shortDay(p.plannedFor)}` : ''}`} style={`--c:${colour}`}>
@@ -174,7 +174,7 @@ export function Calendar({ data, params }: { data: AppData; params?: URLSearchPa
                           <div class={`cal-item ${p.status}${movable(p) ? ' movable' : ''}${dnd.dragging === p.id ? ' drag-src' : ''}`} key={p.id} {...(movable(p) ? dnd.source(p.id, d, w.name) : {})}>
                             <a href={sessionHref(p, w.id, 'calendar', d, data.rides)} draggable={false} class="row" style="flex:1;min-width:0;text-decoration:none">
                               <StatusMark status={st} />
-                              {rec ? <ActivityPicture ride={rec} w={w} profile={profile} height={52} width={88}  /> : <PlanPicture w={w} />}
+                              {rec ? <ActivityPicture ride={rec} w={w} profile={profile} height={52} width={88}  /> : <PlanPicture w={rideOn(p, w)} />}
                               <div class="t"><b>{w.name}</b><RowLines title={fullNameTip('load')} groups={st === 'done' ? recorded : plannedLine} />{rowWord && <span class="t2 row-sent">{rowWord}</span>}{(p.note || p.userEdited || p.plannedFor) && <span class="t2">{[p.note, p.plannedFor ? `planned for ${shortDay(p.plannedFor)}` : p.userEdited ? (p.movedFrom && p.movedFrom !== p.date ? `moved by you from ${fmtDate(p.movedFrom, { month: 'short', day: 'numeric' })}` : 'changed by you') : ''].filter(Boolean).join(' · ')}</span>}</div>
                             </a>
                             <StatusPill status={st} word={rowWord} />
@@ -217,7 +217,7 @@ export function Calendar({ data, params }: { data: AppData; params?: URLSearchPa
                 return (
                   <button class="cal-item" key={p.id} style="cursor:pointer;text-align:left" onClick={() => { setChoosing(null); setChanging(p); }}>
                     <StatusMark status={statusOf(p.status)} />
-                    {w.kind === 'ride' ? <WorkoutProfile blocks={w.blocks} height={28} ratio={2.2} /> : <KindDot kind={w.kind} big />}
+                    {w.kind === 'ride' ? <WorkoutProfile blocks={rideOn(p, w).blocks} height={28} ratio={2.2} /> : <KindDot kind={w.kind} big />}
                     <div class="t"><b>{w.name}</b><span>{KIND_LABEL[w.kind]}</span></div>
                   </button>
                 );

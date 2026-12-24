@@ -139,7 +139,7 @@ function RideList({ data, mph }: { data: AppData; mph: (ms?: number) => string }
                 {rides.map((r) => {
                   const p = data.planned.find((x) => x.activityId === r.id);
                   const w = p ? findWorkout(data.mine, p.workoutId) : undefined;
-                  const c = w && w.kind === 'ride' ? scoreRide(w, r) : undefined;
+                  const c = w && w.kind === 'ride' ? scoreRide(versionFor(w, riddenWhere(r, p)), r) : undefined;
                   const zones = r.powerZoneSeconds?.length ? r.powerZoneSeconds : r.hrZoneSeconds;
                   return (
                     <a class="cal-item act" key={r.id} href={`#/rides/${r.id}`} style={c ? `--edge:${verdictColor(c.verdict)}` : ''}>
@@ -199,7 +199,7 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
   const profile = data.profile!;
   const p = data.planned.find((x) => x.activityId === r.id);
   const w = p ? findWorkout(data.mine, p.workoutId) : undefined;
-  const c = w && w.kind === 'ride' ? scoreRide(w, r) : undefined;
+  const c = w && w.kind === 'ride' ? scoreRide(versionFor(w, riddenWhere(r, p)), r) : undefined;
   // The recording as it was made; `streams` below is what the page shows: the same with the rider's corrections laid over
   // (the part kept, a measure left out). The recording itself is never changed.
   const [rawStreams, setStreams] = useState<StreamSet | null | undefined>(undefined);

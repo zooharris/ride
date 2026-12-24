@@ -273,7 +273,7 @@ const OUTDOOR_PAGES: Article[] = [
           ['The ride player', 'It is always the trainer version.'],
           [BIKE_COMPUTER_NAME, 'It is always the road version.'],
           ['Your calendar and Today', 'They follow the plan’s setting for the weekday. Outside a plan they show the trainer version.'],
-          ['A ride you send, or a file for a bike computer', 'You choose. It starts on your last choice for that kind of day. Before that, it follows the plan’s setting for the weekday, and outside a plan it starts on the road version.'],
+          ['A ride you send, or a file for a bike computer', 'You choose. It starts on your last choice for that kind of day. Before that, it follows the plan, or starts on the road version.'],
           ['A file for a trainer app', 'You choose, starting on the trainer version.'],
         ]} />
         <p>A workout you built is kept as you typed it. A single number is shown as a range.</p>

@@ -6,7 +6,7 @@ import { LIBRARY } from '../library/workouts';
 import { readyMadeSessions } from '../library/sessions';
 import { flattenSteps, NO_FLOOR, stepIntensity, workoutSeconds } from '../engine/workout';
 import { hrRangeOf, powerToHrFraction, rideLadders } from '../engine/zones';
-import { fileShares } from '../engine/ranges';
+import { filePercents } from '../engine/ranges';
 import { versionFor, hasTwoVersions } from '../library/sendWhere';
 import { encodeFitWorkout } from './fitWorkout';
 import { encodeMrcErg, encodeZwo, heldPower } from './trainerFiles';
@@ -72,9 +72,9 @@ describe('Garmin workout files', () => {
             if (isOpenEffort(w, s)) { expect(p.target).toBe('open'); return; }
             if (basis === 'power') {
               expect(p.target).toBe('power');
-              const share = fileShares(s, profile.ftp);
-              expect(p.high).toBe(Math.round(share.hi * 100));
-              expect(p.low).toBe(Math.round((s.noFloor ? NO_FLOOR.power : share.lo) * 100));
+              const share = filePercents(s, profile.ftp);
+              expect(p.high).toBe(share.hi);
+              expect(p.low).toBe(s.noFloor ? Math.round(NO_FLOOR.power * 100) : share.lo);
               expect(p.high! > p.low!, `${w.name} ${s.label}`).toBe(true);
             } else {
               const l = rideLadders(profile), hi = s.intensityHigh ?? s.intensity;

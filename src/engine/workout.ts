@@ -2,7 +2,7 @@ import type { Basis, Profile, Workout, WorkoutBlock, WorkoutStats, WorkoutStep }
 import { family, plannedScoring, type MetricFamily } from './metrics';
 import { effectivePower, powerOfSeconds, weightedPower } from './ridePower';
 import { breathTargetOf, hrRangeOf, hrShares, powerToHrFraction, powerZone, rideHrZones, ridePowerZones, POWER_ZONES, type BreathTarget, type Ladders, type Zone } from './zones';
-import { fileShares, kindOf, middleOf, rideVersion, stepShown, widthOf } from './ranges';
+import { filePercents, kindOf, middleOf, rideVersion, stepShown, widthOf } from './ranges';
 
 /** Flatten repeats into a plain list of steps, in ride order. */
 export function flattenSteps(blocks: WorkoutBlock[]): WorkoutStep[] {
@@ -130,14 +130,15 @@ export const NO_FLOOR: Record<Basis, number> = { power: 0.1, hr: 0.2 };
 function renderStep(step: WorkoutStep, basis: Basis, ftp: number, ladders?: Ladders): string {
   // An all-out step has no target: Intervals.icu's "freeride" step, which reaches a bike computer as an open step.
   if (step.allOut) return `- Sprint, all out ${formatDuration(step.seconds)} freeride`;
-  const ends = (): { lo: number; hi: number } => {
-    if (basis === 'power') { const f = fileShares(step, ftp); return step.noFloor ? { lo: NO_FLOOR.power, hi: f.hi } : f; }
-    if (step.noFloor) return { lo: NO_FLOOR.hr, hi: powerToHrFraction(step.intensityHigh ?? step.intensity, ladders?.hr, ladders?.power) };
-    return hrShares(step.intensity, step.intensityHigh ?? step.intensity, ladders?.hr, ladders?.power);
-  };
   const pct = (f: number) => Math.round(f * 100);
+  const ends = (): { lo: number; hi: number } => {
+    if (basis === 'power') { const f = filePercents(step, ftp); return step.noFloor ? { lo: pct(NO_FLOOR.power), hi: f.hi } : f; }
+    const hi = step.intensityHigh ?? step.intensity;
+    const s = step.noFloor ? { lo: NO_FLOOR.hr, hi: powerToHrFraction(hi, ladders?.hr, ladders?.power) } : hrShares(step.intensity, hi, ladders?.hr, ladders?.power);
+    return { lo: pct(s.lo), hi: pct(s.hi) };
+  };
   // A test's set watts are one number: the trainer in Antogo holds them, and nothing else is sent them.
-  const e = ends(), target = step.single && basis === 'power' ? `${pct(middleOf(step))}%` : `${pct(e.lo)}-${pct(e.hi)}%`;
+  const e = ends(), target = step.single && basis === 'power' ? `${pct(middleOf(step))}%` : `${e.lo}-${e.hi}%`;
   const unit = basis === 'power' ? '' : ' LTHR';
   const cadence = step.cadence ? ` ${step.cadence}rpm` : '';
   const label = step.label ? `${step.label} ` : '';
@@ -227,14 +228,14 @@ export function newId(): string {
 }
 
 /**
- * A recovery workout enforces no minimum: every easy step (under 60% of
- * threshold) becomes "up to" its ceiling, so the rider may spin as softly as
+ * A recovery workout enforces no minimum: every easy step (its middle at 55% of
+ * FTP or below) becomes "up to" its ceiling, so the rider may spin as softly as
  * they like without the Garmin complaining. Harder steps (openers' efforts) keep
  * their targets.
  */
 export function relaxFloors(w: Workout): Workout {
   if (w.family !== 'recovery' || w.kind !== 'ride') return w;
-  const relax = (s: WorkoutStep): WorkoutStep => (s.intensity < 0.6 && (s.intensityHigh ?? s.intensity) <= 0.65 ? { ...s, noFloor: true } : s);
+  const relax = (s: WorkoutStep): WorkoutStep => (!s.allOut && kindOf(middleOf(s)) === 'recovery' && (s.intensityHigh ?? s.intensity) <= 0.65 ? { ...s, noFloor: true } : s);
   return { ...w, blocks: w.blocks.map((b) => b.kind === 'step' ? relax(b) : { ...b, steps: b.steps.map(relax) }) };
 }
 

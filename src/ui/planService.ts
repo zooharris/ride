@@ -1,7 +1,7 @@
 import { rideLoad, fixedNumbers } from '../engine/metrics';
 import { BREATH_TABLE, type BreathPowerTable } from '../player/breathControl';
 import { canSendByBreath, shapedForSend } from '../library/breathSend';
-import { basisFor, defaultWhere, hasTwoVersions, onGarmin, REMEMBERED, remembering, sendDefault, setRemembered, type SendChoice } from '../library/sendWhere';
+import { basisFor, defaultWhere, hasTwoVersions, onGarmin, REMEMBERED, remembering, rideOn, sendDefault, setRemembered, type SendChoice } from '../library/sendWhere';
 import { rideLadders } from '../engine/zones';
 import { db, deviceMade, getSetting, setSetting, untracked } from '../data/db';
 import { assess, type PowerCurve } from '../engine/assessment';
@@ -209,7 +209,7 @@ async function recoverPlans(plans: ActivePlan[]): Promise<ActivePlan[]> {
   for (const id of candidates) if (!(await db.tombstones.get(`plans:${id}`))) orphanIds.push(id);
   if (!orphanIds.length) return [];
   const workouts = await db.workouts.toArray();
-  const sessionTss = (workoutId: string) => { const w = findWorkout(workouts, workoutId); return w ? plannedTss(w) : 0; };
+  const sessionTss = (p: PlannedWorkout) => { const w = findWorkout(workouts, p.workoutId); return w ? plannedTss(w, p) : 0; };
   const req = await getSetting<{ goal: Goal; availability: Availability; masters: boolean } | null>('planRequest', null);
   const out: ActivePlan[] = [];
   for (const id of orphanIds) {
@@ -227,7 +227,7 @@ async function recoverPlans(plans: ActivePlan[]): Promise<ActivePlan[]> {
         const phase = (['recovery', 'taper', 'peak', 'build', 'base'] as PlanPhase[]).find((ph) => label.toLowerCase().startsWith(ph)) ?? 'base';
         byWeek.set(ws, { start: ws, phase, label, tss: 0 });
       }
-      byWeek.get(ws)!.tss += sessionTss(s.workoutId);
+      byWeek.get(ws)!.tss += sessionTss(s);
     }
     const name = sessions.find((s) => s.planName)?.planName ?? defaultPlanName(goal);
     const plan: ActivePlan = { id, name, goal, availability, masters: req?.masters ?? true, start, goalDate, requiredCtl: 0, projection: [], appliedAt: new Date().toISOString(), lastCheck: t, weeks: [...byWeek.values()], metrics: { family: family(), scoring: 'simulated' } };
@@ -957,7 +957,7 @@ export async function freshData(data: AppData): Promise<AppData> {
 }
 
 /** The planned load of one workout: a ride from its steps, anything else from its estimate. */
-export const plannedTss = (w: Workout): number => plannedLoad(w);
+export const plannedTss = (w: Workout, entry?: PlannedWorkout): number => plannedLoad(entry ? rideOn(entry, w) : w);
 
 /** A strength session the planner built before 30 Oct 2026 ("Strength A: legs and trunk"), or one of the Library's old level copies ("Build B: …"). */
 const OLD_STRENGTH = /^(Strength|Foundation|Build|Maintain|Light) ([AB]): /;

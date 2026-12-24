@@ -8,15 +8,15 @@
  *  4. All out is for 15 seconds or less.
  *  5. A change from one effort to the next is a real one (realChange). A cue does not make it one.
  *  6. The ranges of two neighboring efforts do not overlap; the same range twice, for a change of cadence, is allowed.
- *  7. No step has no length.
+ *  7. No step has no length, and a road version written by hand lasts as long as the trainer version.
  *  8. In watts, for any FTP from 120 to 450: at least 15 wide on the trainer and 20 on the road, neighbors never cross,
  *     and on the trainer the middle it holds is inside the range shown.
  */
 import type { Workout, WorkoutBlock, WorkoutStep } from '../engine/types';
 import { ALL_OUT_MAX_S, cadenceDiffers, EASY_TOP, isWorkStep, kindOf, LEAST_WATTS, middleOf, overlap, REAL_STEP, rideVersion, setWatts, widthOf, withWatts, type Where } from '../engine/ranges';
-import { flattenSteps, formatDuration } from '../engine/workout';
+import { flattenSteps, formatDuration, workoutSeconds } from '../engine/workout';
 
-export type Rule = 'single number' | 'too narrow' | 'too wide' | 'easy step with a floor' | '"up to" not 55%' | 'all out too long' | 'not a real change' | 'ranges overlap' | 'no length' | 'watts';
+export type Rule = 'single number' | 'too narrow' | 'too wide' | 'easy step with a floor' | '"up to" not 55%' | 'all out too long' | 'not a real change' | 'ranges overlap' | 'no length' | 'versions differ in length' | 'watts';
 export interface Problem { version: Where; rule: Rule; what: string }
 export interface Guarded { problems: Problem[]; /** Joins that change nothing but are not between two efforts: into, inside or out of easy riding, the warm-up or the cool-down. Worth merging, never a failure. */ notes: string[] }
 
@@ -90,6 +90,7 @@ export function guardRide(w: Workout): Guarded {
   if (w.kind !== 'ride' || setWatts(w)) return out;
   checkVersion(w.blocks, 'trainer', out);
   checkVersion(w.road ?? rideVersion(w, 'outdoor').blocks, 'outdoor', out);
+  if (w.road && workoutSeconds(w.road) !== workoutSeconds(w.blocks)) out.problems.push({ version: 'outdoor', rule: 'versions differ in length', what: `${formatDuration(workoutSeconds(w.road))} on the road, ${formatDuration(workoutSeconds(w.blocks))} on the trainer` });
   checkWatts(rideVersion(w, 'trainer'), 'trainer', out);
   checkWatts(rideVersion(w, 'outdoor'), 'outdoor', out);
   return out;

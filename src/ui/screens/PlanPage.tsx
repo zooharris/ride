@@ -186,7 +186,7 @@ function weeksOf(plan: ActivePlan, sessions: PlannedWorkout[], mine: Workout[]):
   for (const s of sessions) {
     const ws = weekStart(s.date);
     const w = findWorkout(mine, s.workoutId);
-    load.set(ws, (load.get(ws) ?? 0) + (w ? plannedTss(w) : 0));
+    load.set(ws, (load.get(ws) ?? 0) + (w ? plannedTss(w, s) : 0));
     if (s.note && !label.has(ws)) label.set(ws, s.note);
   }
   const stored = new Map((plan.weeks ?? []).map((w) => [weekStart(w.start), w]));

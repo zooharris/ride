@@ -20,24 +20,32 @@ import { TrainsLine } from '../RideTrains';
 import { ask } from '../ask';
 
 /** A row in the editor: either a single step or a repeated set of steps. */
-type Row = { id: string; kind: 'step'; minutes: number; pct: number; pctHigh?: number; label: string; cadence?: number }
-         | { id: string; kind: 'repeat'; times: number; label: string; steps: Array<{ id: string; minutes: number; pct: number; pctHigh?: number; label: string; cadence?: number }> };
+interface StepRow { minutes: number; pct: number; pctHigh?: number; label: string; cadence?: number; /** The step's target as it was stored, for a step opened from a saved workout or a Library ride. */ was?: Pick<WorkoutStep, 'intensity' | 'intensityHigh' | 'mid' | 'noFloor' | 'allOut'> }
+type Row = ({ id: string; kind: 'step' } & StepRow)
+         | { id: string; kind: 'repeat'; times: number; label: string; steps: Array<{ id: string } & StepRow> };
 
-function toBlocks(rows: Row[]): WorkoutBlock[] {
-  const st = (r: { minutes: number; pct: number; pctHigh?: number; label: string; cadence?: number }): WorkoutStep => ({
+/** What a stored target shows in the two percentage boxes. */
+const boxes = (s: Pick<WorkoutStep, 'intensity' | 'intensityHigh' | 'noFloor'>) => ({ pct: s.noFloor ? 0 : Math.round(s.intensity * 100), pctHigh: s.intensityHigh ? Math.round(s.intensityHigh * 100) : undefined });
+
+export function toBlocks(rows: Row[]): WorkoutBlock[] {
+  // Percentages nobody has changed keep the target exactly as it was stored: the easy effort an "up to" step is ridden
+  // at, an all-out sprint, a half percent. The boxes can't show those, so they were lost from a copy before (23 Dec 2026).
+  const kept = (r: StepRow) => r.was && boxes(r.was).pct === r.pct && boxes(r.was).pctHigh === r.pctHigh ? r.was : undefined;
+  const st = (r: StepRow): WorkoutStep => ({
     // A low of 0 means no minimum: the step is "up to" its high end (50% if none given), and the
     // load estimate assumes the rider sits around half of that.
     kind: 'step', seconds: Math.round(r.minutes * 60),
     intensity: r.pct === 0 ? (r.pctHigh || 50) / 200 : r.pct / 100,
     intensityHigh: r.pct === 0 ? (r.pctHigh || 50) / 100 : r.pctHigh ? r.pctHigh / 100 : undefined,
     noFloor: r.pct === 0 || undefined,
+    ...kept(r),
     label: r.label || undefined, cadence: r.cadence || undefined,
   });
   return rows.map((r) => r.kind === 'step' ? st(r) : { kind: 'repeat', times: r.times, label: r.label || undefined, steps: r.steps.map(st) });
 }
 
-function fromBlocks(blocks: WorkoutBlock[]): Row[] {
-  const row = (s: WorkoutStep) => ({ id: newId(), minutes: Math.round(s.seconds / 6) / 10, pct: s.noFloor ? 0 : Math.round(s.intensity * 100), pctHigh: s.intensityHigh ? Math.round(s.intensityHigh * 100) : undefined, label: s.label ?? '', cadence: s.cadence });
+export function fromBlocks(blocks: WorkoutBlock[]): Row[] {
+  const row = (s: WorkoutStep) => ({ id: newId(), minutes: Math.round(s.seconds / 6) / 10, ...boxes(s), label: s.label ?? '', cadence: s.cadence, was: { intensity: s.intensity, ...(s.intensityHigh != null ? { intensityHigh: s.intensityHigh } : {}), ...(s.mid != null ? { mid: s.mid } : {}), ...(s.noFloor ? { noFloor: true } : {}), ...(s.allOut ? { allOut: true } : {}) } });
   return blocks.map((b) => b.kind === 'step' ? { kind: 'step', ...row(b) } : { id: newId(), kind: 'repeat', times: b.times, label: b.label ?? '', steps: b.steps.map(row) });
 }
 

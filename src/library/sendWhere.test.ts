@@ -49,7 +49,7 @@ describe('which version goes to the Garmin', () => {
     vi.stubGlobal('fetch', fetchMock);
     await sendWorkout({ athleteId: 'x', apiKey: 'y' }, sweetSpot, '2026-11-14', 'power', { ftp: 150, lthr: 160, maxHr: 180 }, 'outdoor');
     const text = JSON.parse((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body as string).description as string;
-    expect(text).toMatch(/Sweet spot 15m 85-98%/);   // 127 to 147 W
+    expect(text).toMatch(/Sweet spot 15m 84-98%/);   // 127 to 147 W: 85–98% would be 19.5 wide
   });
 });
 

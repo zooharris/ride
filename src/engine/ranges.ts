@@ -103,10 +103,11 @@ function ranged(s: WorkoutStep, where: Where, typed: boolean): WorkoutStep {
 /** Whether two ranges share more than an edge. */
 export const overlap = (a: WorkoutStep, b: WorkoutStep): boolean => topOf(a) > (b.noFloor ? 0 : b.intensity) + EPS && topOf(b) > (a.noFloor ? 0 : a.intensity) + EPS;
 
-/** Whether two steps ask for a different cadence: ten rpm or more apart, or one names a cadence and the other does not. */
+/** What a rider turns at when a step names no cadence: near enough for asking whether the next step's is a change. */
+const OWN_CADENCE = 90;
+/** Whether two steps ask for a different cadence: ten rpm or more apart, a step that names none counting as about 90. */
 export function cadenceDiffers(a: WorkoutStep, b: WorkoutStep): boolean {
-  if (!a.cadence || !b.cadence) return !!a.cadence !== !!b.cadence;
-  return Math.abs(a.cadence - b.cadence) >= REAL_CADENCE;
+  return Math.abs((a.cadence ?? OWN_CADENCE) - (b.cadence ?? OWN_CADENCE)) >= REAL_CADENCE;
 }
 
 /** Two neighboring steps as one, at their average, in the range that average calls for. */
@@ -294,4 +295,17 @@ export function stepShown(s: WorkoutStep, ftp: number, where: Where = 'trainer')
 /** The low and high a file holds for a step, as shares of FTP: the rider's own watts turned back into shares where they are known. */
 export function fileShares(s: WorkoutStep, ftp: number): { lo: number; hi: number } {
   return s.watts && ftp > 0 ? { lo: s.watts[0] / ftp, hi: s.watts[1] / ftp } : { lo: s.intensity, hi: topOf(s) };
+}
+
+/**
+ * The same in the whole percents a file or Intervals.icu holds. Rounding both ends can lose most of a percent, which for
+ * a light rider would take a range under the least width; the end that was rounded inward is then moved out by one.
+ */
+export function filePercents(s: WorkoutStep, ftp: number): { lo: number; hi: number } {
+  const f = fileShares(s, ftp);
+  let lo = Math.round(f.lo * 100), hi = Math.round(f.hi * 100);
+  if (s.watts && !s.noFloor && ((hi - lo) * ftp) / 100 < Math.min(LEAST_WATTS.outdoor, s.watts[1] - s.watts[0]) - EPS) {
+    if (lo - f.lo * 100 > f.hi * 100 - hi) lo--; else hi++;
+  }
+  return { lo, hi };
 }

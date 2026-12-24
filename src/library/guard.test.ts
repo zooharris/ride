@@ -28,6 +28,7 @@ describe('the guard itself', () => {
     expect(rules(ride([s(20, 1.8, undefined, { allOut: true })]))).toContain('all out too long');
     expect(rules(ride([s(15, 1.8, undefined, { allOut: true })]))).toEqual([]);
     expect(rules(ride([s(0, 0.88, 0.94)]))).toContain('no length');
+    expect(rules(ride([s(600, 0.88, 0.94)], { road: [s(540, 0.86, 0.96)] }), 'outdoor')).toEqual(['versions differ in length']);
   });
   it('a cue does not make a change of step; a kind of effort, a cadence or ten points do', () => {
     const cue = { cues: [{ at: 0, text: 'Lift it a notch.' }] };
@@ -35,6 +36,7 @@ describe('the guard itself', () => {
     expect(realChange(s(600, 0.56, 0.68), s(600, 0.72, 0.84))).toBe(true);                           // endurance, then tempo
     expect(realChange(s(600, 0.62, 0.74), s(600, 0.62, 0.74, { cadence: 100 }))).toBe(true);
     expect(realChange(s(600, 0.62, 0.74, { cadence: 92 }), s(600, 0.62, 0.74, { cadence: 100 }))).toBe(false);
+    expect(realChange(s(600, 0.62, 0.74), s(600, 0.62, 0.74, { cadence: 85 }))).toBe(false);         // about what a rider turns anyway
     expect(realChange(s(180, 1.05, 1.11), s(180, 1.13, 1.19))).toBe(false);                          // eight points, the same kind
     expect(rules(ride([s(600, 0.8, 0.88, { label: 'Tempo' }), s(600, 0.86, 0.94, { label: 'Sweet spot' })]))).toContain('ranges overlap');
   });

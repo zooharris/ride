@@ -1,7 +1,7 @@
 import type { Basis, Profile, Workout } from './types';
 import { analyseRide, type RideLap } from './analysis';
 import { flattenSteps } from './workout';
-import { kindOf, middleOf, rideVersion, widthOf } from './ranges';
+import { middleOf, rideVersion } from './ranges';
 
 /**
  * Step 2b, Part B (30 Oct 2026): how a planned hard session went, judged from
@@ -10,12 +10,13 @@ import { kindOf, middleOf, rideVersion, widthOf } from './ranges';
  *
  * A hard session: work steps at or above 0.88 of threshold totalling 8 minutes
  * or more, with at least half that work in the recording.
- * The bottom is always that of the step's trainer range, on the road too (Build 2, 23 Dec 2026): this feeds what
- * Antogo thinks the rider's FTP is, and a wider range for uneven ground says nothing about that.
- *  - held: every work interval within its band with 3% slack under the bottom,
+ * By power, the bottom is two points of FTP under the step's middle, whichever version was ridden (Build 2, 23 Dec
+ * 2026). That is where most of the Library's ranges had it before every target became a wider range. This feeds what
+ * Antogo thinks the rider's FTP is, and it must ask for the same watts as it did: a wider range is no evidence of less.
+ *  - held: every work interval with 3% slack under the bottom,
  *    and the last of a repeated set at 92% or more of the first;
- *  - short (fell short): any work interval more than 5% under the bottom of its
- *    band, or the last of a repeated set more than 8% below the first;
+ *  - short (fell short): any work interval more than 5% under the
+ *    bottom, or the last of a repeated set more than 8% below the first;
  *  - under (a little under): neither; counts for nothing either way.
  * Heart rate over the last work interval: high at 1.05 of threshold heart rate
  * or more, low at 0.95 or less, otherwise settled.
@@ -31,6 +32,8 @@ export interface SessionVerdict {
 
 export const HARD_SHARE = 0.88;
 export const HARD_MINUTES = 8;
+/** How far under the middle of a step its bottom is, as a share of FTP. */
+const BELOW_MIDDLE = 0.02;
 const SLACK = 0.03, SHORT = 0.05, FADE = 0.92;
 
 export function judgeSession(workout: Workout, profile: Profile, basis: Basis, time: number[], watts?: number[], hr?: number[], laps?: RideLap[]): SessionVerdict | undefined {
@@ -50,8 +53,7 @@ export function judgeSession(workout: Workout, profile: Profile, basis: Basis, t
 
   let short = false, held = true;
   for (const { s, r } of done) {
-    const mid = middleOf(s), low = mid - widthOf(kindOf(mid), s.seconds, 'trainer') / 2;
-    const bottom = basis === 'power' ? Math.max(r.targetLow, low * profile.ftp) : r.targetLow;
+    const bottom = basis === 'power' ? (middleOf(s) - BELOW_MIDDLE) * profile.ftp : r.targetLow;
     const miss = (bottom - r.actual!) / bottom;
     if (miss > SHORT) short = true;
     if (miss > SLACK) held = false;

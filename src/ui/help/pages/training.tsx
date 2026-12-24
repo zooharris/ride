@@ -799,7 +799,7 @@ export const TRAINING_PAGES: Article[] = [
           ...RANGE_KINDS.map(({ name, kind, seconds }) => [name, `${points(kind, seconds, 'trainer')} points`, `${points(kind, seconds, 'outdoor')} points`]),
           [`Sprints of ${SPRINT_SECONDS} seconds or less`, 'All out', 'All out'],
         ]} />
-        <p>A range is never narrower than {LEAST_TRAINER} watts on the trainer or {LEAST_ROAD} watts on the road, whatever your FTP. A warm-up has a wider range, so that you can begin gently.</p>
+        <p>At a lower FTP, a range is widened to at least {LEAST_TRAINER} watts on the trainer or {LEAST_ROAD} watts on the road, and its percentage follows. A warm-up has a wider range, so that you can begin gently.</p>
         <p>With an FTP of {EXAMPLE_FTP} watts, an effort just below FTP asks for {wattsAt(SWEET_MIDDLE, 'trainer')} on the trainer and {wattsAt(SWEET_MIDDLE, 'outdoor')} on the road.</p>
         <Sec>Where you see one number, or none</Sec>
         <p>The Ramp Test, the STC test and Breathing Steps give one number of watts for each step, because the result depends on holding exactly that power. A sprint of {SPRINT_SECONDS} seconds or less has no number. You ride it as hard as you can. Any longer effort has a range.</p>

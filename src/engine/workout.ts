@@ -190,9 +190,15 @@ export function stepBreath(step: WorkoutStep, profile: Profile): BreathTarget | 
   return breathTargetOf(s.intensity, s.intensityHigh ?? s.intensity, !!s.noFloor, profile);
 }
 
-/** A step's share of FTP, as the steps table and the diagram's label both show it: "88–94%", "up to 55%". */
-export function stepShare(step: WorkoutStep): string {
+/**
+ * A step's share of FTP, as the steps table and the diagram's label both show it: "88–94%", "up to 55%". With the FTP known
+ * it is worked out from the watts beside it, as the exported files do (24 Dec 2026): at a lower FTP a range has its least
+ * width in watts, and the percentage says the same width.
+ */
+export function stepShare(step: WorkoutStep, ftp = 0): string {
   if (step.allOut) return 'all out';
+  const own = ftp > 0 ? stepShown(step, ftp) : step;
+  if (own.watts && !own.noFloor && !own.single) { const f = filePercents(own, ftp); return `${f.lo}–${f.hi}%`; }
   const s = stepShown(step, 0), pct = (f: number) => Math.round(f * 100 + 1e-6);
   if (s.noFloor) return `up to ${pct(s.intensityHigh ?? s.intensity)}%`;
   return s.single ? `${pct(middleOf(s))}%` : `${pct(s.intensity)}–${pct(s.intensityHigh ?? s.intensity)}%`;
@@ -221,7 +227,7 @@ export function stepTip(step: WorkoutStep, set: StepSet | undefined, profile: Pr
   // A step with no name of its own inside a set takes the set's name: "Sweet spot · set 2 of 3".
   const title = `${step.label ?? set?.label ?? `Zone ${zone}`}${set ? ` · set ${set.rep} of ${set.times}` : ''}${step.cadence ? ` · ${step.cadence} rpm` : ''}`;
   const t = stepTargets(step, profile);
-  return { title, time: formatDuration(step.seconds), share: stepShare(step), watts: step.allOut ? 'All out, no target' : `${t.watts} W`, bpm: step.allOut ? 'no target' : t.bpm && `${t.bpm} bpm`, zone };
+  return { title, time: formatDuration(step.seconds), share: stepShare(step, profile.ftp), watts: step.allOut ? 'All out, no target' : `${t.watts} W`, bpm: step.allOut ? 'no target' : t.bpm && `${t.bpm} bpm`, zone };
 }
 
 export function newId(): string {

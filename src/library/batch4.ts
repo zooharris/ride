@@ -496,7 +496,41 @@ export const SKILLS: Workout[] = [
       st(3, 0.5, { label: 'Recover, quick legs', cadence: 95, cues: [c('focus', 0, 'Easy, about 95 rpm. Let the legs loosen.'), ...(i === 0 ? [c('lesson', 60, 'Low-cadence work asks a lot of knees. Pain there is a reason to stop, always.')] : [])] })]), cool(8)] }),
 ];
 
-export const BATCH4: Workout[] = [...MIXED, ...EVENTS, ...CLIMBS, ...LATE, ...EASY, ...SKILLS];
+// ── Short days ────────────────────────────────────────────────────────────────────────────────────
+
+export const SHORT: Workout[] = [
+  ride({ id: 'd-tempo-30', name: 'Crewe', subtitle: 'Tempo 30, no rests, three cadences', family: 'tempo', bases: BOTH,
+    purpose: 'Seventeen minutes of tempo without a rest, in a ride of half an hour. Tempo is comfortably hard: brisk, with breathing you control. The power stays the same while you move from about 80 rpm to 90 and then 100.',
+    physiology: 'Your ability to hold a brisk pace on a day with almost no time, and to change your cadence while you hold it.',
+    blocks: [warmUp(8), go(6, 0.81, 'Tempo, 80 rpm', [c('focus', 0, 'Straight into tempo, at about 80 rpm. Steady pressure.'), c('why', 60, 'Seventeen minutes in one piece is worth more than it looks.')], 80), go(5, 0.81, 'Tempo, 90 rpm', [c('focus', 0, 'One gear lighter, about 90 rpm. The same power.')], 90),
+      go(6, 0.81, 'Tempo, 100 rpm', [c('focus', 0, 'Lighter again, about 100 rpm. Keep your hips still.'), c('hard', -60, 'Last minute. Quick legs to the end.')], 100), cool(5)] }),
+  ride({ id: 'd-ss-30', name: 'Boyce', subtitle: 'Sweet spot 30, 2 × 8 minutes', family: 'sweetspot', bases: BOTH,
+    purpose: 'Two eight-minute efforts at sweet spot, a firm effort just below your threshold, with only two minutes easy between. The warm-up is short, so start the first one gently. It is a complete ride in half an hour.',
+    physiology: 'The power you can hold steadily, kept up on days when half an hour is all you have.',
+    blocks: [warmUp(8), go(8, 0.9, 'Sweet spot', [c('focus', 0, 'Sweet spot. Take the first minute to reach the target.'), c('why', 120, 'Short rides count when they have a purpose. This is a firm sixteen minutes.')]), rec(2, c('focus', 0, 'Two minutes easy. Drink.'), c('next', -30, 'The second eight minutes next. Same power.')),
+      go(8, 0.9, 'Sweet spot', [c('focus', 0, 'The second one. Firm from the start this time.'), c('hard', -60, 'Last minute. Even to the end.')]), cool(4)] }),
+  ride({ id: 'd-thr-30', name: 'Floyd', subtitle: 'Threshold 30, 3 × 4 minutes', family: 'threshold', bases: BOTH,
+    purpose: 'Three four-minute efforts at threshold, which is about your FTP, with ninety seconds easy between, in half an hour. The rests are short enough that the third effort takes some concentration.',
+    physiology: 'Your ability to hold a hard, steady effort when there is no time for long efforts or long rests.',
+    blocks: [warmUp(10), rep(2, 'Threshold', go(4, 0.99, 'Threshold', [c('focus', 0, 'Four minutes at threshold: hard and steady.'), c('why', 45, 'With short rests, three short efforts feel much like one long one.', 1)]), rec(1.5, c('focus', 0, 'Ninety seconds. Breathe out fully, and loosen your hands.'), c('next', -20, 'Again in twenty seconds.'))),
+      go(4, 0.99, 'Threshold', [c('focus', 0, 'The last four minutes, at the same power.'), c('hard', -60, 'Last minute. Hold it to the end.')]), cool(5)] }),
+  ride({ id: 'd-vo2-30', name: 'Dayton', subtitle: 'VO2max 30, 3 × 3 minutes', family: 'vo2max', bases: BOTH,
+    purpose: 'Three three-minute efforts over threshold with two minutes easy after each, in half an hour. These are VO2max efforts, hard enough that you can say only a word or two. The ride is short, but it is not an easy one.',
+    physiology: 'How much oxygen your body can take in and use, worked on in the time some riders spend getting ready.',
+    blocks: [...ready(10), rep(3, 'VO2max', go(3, 1.09, 'VO2max', [c('focus', 0, 'Three minutes over threshold. Build to it over a few seconds, then hold it even.'), c('why', 60, 'Your breathing needs a minute or two to catch up. The last minute is the one that counts.', 1), c('hard', -60, 'The last minute of the last one. Breathe out hard.', 'last')]), rec(2, c('focus', 0, 'Two minutes easy. Let your breathing slow.'))), cool(5)] }),
+  ride({ id: 'd-sprint-30', name: 'Elkton', subtitle: 'Sprints 30, 6 × 8 seconds', family: 'anaerobic', bases: BOTH,
+    purpose: 'Six all-out sprints of eight seconds in half an hour, each followed by more than two minutes of very easy riding. It is a good choice when you are short of time but not tired, because sprints need fresh legs.',
+    physiology: 'How quickly you can reach top speed, practiced six times with a proper rest after each.',
+    blocks: [warmUp(11, 'Ease in. In the last two minutes, let your legs turn a little faster.'), rep(6, 'Sprints', ...sprint(8, 2.5, [c('hard', 0, 'Sprint! Eight seconds, as fast as you can.'), c('why', 0, 'Eight seconds is short enough that every one can be fast.', 1)], [c('focus', 0, 'Very easy. Let your legs recover completely.'), c('next', -20, 'Another sprint in twenty seconds. Pick your gear.', 1), c('lesson', 40, 'In a sprint, speed comes from quick legs as much as from hard ones.', 2)])), cool(4)] }),
+  ride({ id: 'd-vo2-tempo-45', name: 'Galax', subtitle: 'VO2max 3 × 3, then 12 min at tempo', family: 'vo2max', bases: BOTH,
+    purpose: 'Two kinds of riding in forty-five minutes. Three efforts of three minutes over threshold come first, hard enough that you can say only a word or two, and then twelve steady minutes at tempo, which is comfortably hard, on tired legs.',
+    physiology: 'Your ability to ride very hard for three minutes at a time, and then to settle into a brisk pace and hold it.',
+    why: 'The hard efforts come first, while you are fresh. The tempo turns a short, sharp ride into a fuller one and gives you practice at riding evenly when tired.',
+    blocks: [...ready(10), rep(3, 'VO2max', go(3, 1.07, 'VO2max', [c('focus', 0, 'Three minutes over threshold. Even from start to finish.'), c('why', 60, 'Three minutes is long enough to bring your breathing to a high level.', 1)]), rec(3, c('focus', 0, 'Three minutes easy.'), c('lesson', 60, 'Your legs can be ready before your breathing is, or after. Wait for both.', 1), c('next', -30, 'Next: twelve minutes at tempo. Settle into it.', 'last'))),
+      go(12, 0.81, 'Tempo', [c('focus', 0, 'Tempo now. It will feel harder than usual at first, then settle.'), c('hard', -120, 'Two minutes left. Keep it smooth.')]), cool(5)] }),
+];
+
+export const BATCH4: Workout[] = [...MIXED, ...EVENTS, ...CLIMBS, ...LATE, ...EASY, ...SKILLS, ...SHORT];
 
 const ids = new Set(BATCH4.map((w) => w.id));
 /** The Library rides the app does not propose yet; none, once PROPOSE_BATCH4 is on. */

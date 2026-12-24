@@ -1,12 +1,12 @@
-import { knownFtp } from '../engine/known';
+import { knownFtp, knownLthr } from '../engine/known';
 import { metricNames, plannedLoad } from '../engine/metrics';
 import type { Plan } from '../engine/planner';
 import { phaseNote } from '../engine/planWords';
-import type { PlannedWorkout, Profile, Workout } from '../engine/types';
+import type { Basis, PlannedWorkout, Profile, Workout } from '../engine/types';
 import { rideVersion, type Where } from '../engine/ranges';
 import { workoutStats } from '../engine/workout';
 import { whereFor } from '../library/sendWhere';
-import { laidOut, RAMP_STEP, wattsOnly } from './timeline';
+import { laidOut, RAMP_STEP, targetBand, type TimelineStep, wattsOnly } from './timeline';
 
 /**
  * A planned workout's figures as a screen shows them (24 Dec 2026): the one place every card, list, page, week's total
@@ -82,3 +82,7 @@ export const shownLoad = (w: Workout, rider: Rider, day?: Day): number => (w.tes
 export const loadFigure = (s: Shown): string => (s.load == null ? '' : `${metricNames().load} ${s.load}`);
 /** "Effective Load 62 · Effective Intensity 0.81", or that neither is known yet. */
 export const figuresLine = (s: Shown): string => (s.load == null ? `${metricNames().load} not known yet` : `${loadFigure(s)}${s.intensity == null ? '' : ` · ${metricNames().intensity} ${s.intensity.toFixed(2)}`}`);
+
+/** A step's target in a list of steps: "227–242 W", or its zone when the number it would be worked out from is not known. */
+export const targetWords = (s: TimelineStep, basis: Basis, p: Profile, scale = 1): string =>
+  (!s.step.allOut && (basis === 'power' ? knownFtp(p) : knownLthr(p)) == null ? `zone ${s.zone}` : targetBand(s, basis, p, scale).text);

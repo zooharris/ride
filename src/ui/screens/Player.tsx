@@ -34,7 +34,8 @@ import { bluetoothAvailable } from '../../player/ble/web';
 import { platform, phoneScreen } from '../../player/platform';
 import { usePadUpright } from '../usePad';
 import { TrainerSeg } from '../TrainerSeg';
-import { targetBand, breathBand } from '../../player/timeline';
+import { breathBand } from '../../player/timeline';
+import { targetWords } from '../../player/shown';
 const mmss = (sec: number) => clock(Math.max(0, Math.round(sec)));
 import { APP_SHORT_NAME } from '../../appName';
 import { addSensor, addSimulated, breathDetails, connectSaved, disconnect, getSensors, getSlots, knownNow, loadSlots, madeUp, restoreSaved, savedDevices, setRiderNumbers, setSlot, SIM_KEY, subscribe, wakeStrap, WAKE_WORDS, type SensorState, type WakeStep } from '../../player/hub';
@@ -313,7 +314,7 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
     // An upright iPad has room for every step, named with its length and target (26 Nov 2026).
     const padSteps = pad && !ramp && !isStc ? buildTimeline(drawn, shownProfile).map((st) => {
       const bb = byBreath ? breathBand(st, shownProfile, scale) : undefined;
-      return { index: st.index, name: st.name, cadence: st.cadence, seconds: st.seconds, target: bb?.text ?? targetBand(st, basis, shownProfile, scale).text, colour: ZONE_VAR[st.zone - 1] };
+      return { index: st.index, name: st.name, cadence: st.cadence, seconds: st.seconds, target: bb?.text ?? targetWords(st, basis, shownProfile, scale), colour: ZONE_VAR[st.zone - 1] };
     }) : [];
     return (
       <>

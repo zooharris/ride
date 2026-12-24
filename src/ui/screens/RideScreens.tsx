@@ -20,6 +20,7 @@ import { TrainerSeg } from '../TrainerSeg';
 import { controlledTrainer, type SensorState } from '../../player/hub';
 import { cleanName } from '../../player/devices';
 import { comingWords, breathBand, cueAt, hrZoneOf, rampRef, rampView, targetBand, totalSeconds, type TimelineStep } from '../../player/timeline';
+import { targetWords } from '../../player/shown';
 import { breathTrend } from '../../player/breathControl';
 import { CUE_WORDS, hrSlot, zoneWords } from '../../player/hrCue';
 import { metricNames } from '../../engine/metrics';
@@ -244,7 +245,7 @@ function stepTarget(ride: ActiveRide, profile: Profile, s: TimelineStep): { text
   const e = ride.engine;
   const bb = ride.setup.byBreath ? breathBand(s, profile, e.scale) : undefined;
   return {
-    text: bb?.text ?? targetBand(s, ride.setup.basis, profile, e.scale).text,
+    text: bb?.text ?? targetWords(s, ride.setup.basis, profile, e.scale),
     colour: bb?.zone ? breathZoneVar(bb.zone) : ZONE_VAR[(ride.setup.basis === 'hr' ? hrZoneOf(s, profile) : s.zone) - 1],
   };
 }
@@ -950,7 +951,7 @@ function Dial({ ride, step, next, then, profile }: { ride: ActiveRide; step?: Ti
   const done = e.position - step.start;
   const left = step.end - e.position;
   const frac = step.open ? 1 : Math.max(0, Math.min(1, done / step.seconds));
-  const band = (s: TimelineStep) => (ride.setup.byBreath ? breathBand(s, profile, e.scale)?.text : undefined) ?? targetBand(s, ride.setup.basis, profile, e.scale).text;
+  const band = (s: TimelineStep) => (ride.setup.byBreath ? breathBand(s, profile, e.scale)?.text : undefined) ?? targetWords(s, ride.setup.basis, profile, e.scale);
   const zoneColour = (s: TimelineStep) => { const bz = ride.setup.byBreath ? breathBand(s, profile, e.scale)?.zone : undefined; return bz ? breathZoneVar(bz) : ZONE_VAR[(ride.setup.basis === 'hr' ? hrZoneOf(s, profile) : s.zone) - 1]; };
   return (
     <section class="rd-card rd-dial">

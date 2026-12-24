@@ -10,7 +10,7 @@ import { weekSummary } from '../ui/week';
 import { applyFilters, sortValue } from '../ui/LibraryFilters';
 import { describeSession } from '../coach/claude';
 import { buildTimeline, laidOut, RAMP_STEP } from './timeline';
-import { drawn, figuresLine, setRampStepNow, shown, shownLoad, shownPlan } from './shown';
+import { drawn, figuresLine, setRampStepNow, shown, shownLoad, shownPlan, targetWords } from './shown';
 
 // One set of figures for the Ramp Test, wherever it is shown (24 Dec 2026).
 const all = allWorkouts([]), ramp = all.find((w) => w.id === 'lib-ramp')!, ride = all.find((w) => w.kind === 'ride' && w.family === 'endurance')!;
@@ -64,6 +64,11 @@ describe('a planned workout’s figures', () => {
       expect(shownLoad(ride, p)).toBe(plannedLoad(ride));
       expect(shown(ride, p).load).toBe(plannedLoad(ride));
     }
+  });
+  it('a step in a list says its zone, never a made-up target, when the number it needs is not known', () => {
+    const say = (p: Profile, basis: 'power' | 'hr') => targetWords(buildTimeline(ride, { ...p, ftp: p === rider ? 250 : 0 })[1], basis, p);
+    expect(say(rider, 'power')).toMatch(/^\d+–\d+ W$/); expect(say(rider, 'hr')).toMatch(/^\d+–\d+ bpm$/);
+    expect(say(newRider, 'power')).toMatch(/^zone \d$/); expect(say({ ...newRider, unsure: { ftp: {}, lthr: {} } } as Profile, 'hr')).toMatch(/^zone \d$/);
   });
   it('are put into a plan’s weeks as they are shown, and the plan that is placed is not touched', () => {
     const c = workoutStats(ramp.blocks), e = workoutStats(ride.blocks);

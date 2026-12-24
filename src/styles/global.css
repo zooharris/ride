@@ -2930,10 +2930,10 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
 .pp.pad .pp-few { display: none; }
 .pp-padsteps { flex: 1 1 0; min-height: 120px; display: flex; flex-direction: column; gap: 2px; padding-top: 8px; border-top: 1px solid var(--line); }
 .pp-padsteps .caption { flex: none; font-size: 10.5px; padding: 0 8px; }
-.pp-padlist { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: column; grid-template-rows: repeat(var(--rows, 6), minmax(28px, 1fr)); column-gap: 24px; align-items: center; font-size: 13.5px; }
-.pp-padlist > div { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 8px; max-height: 44px; }
+.pp-padlist { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: column; grid-template-rows: repeat(var(--rows, 6), minmax(min-content, 1fr)); column-gap: 24px; align-items: center; font-size: 13.5px; }
+.pp-padlist > div { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 28px; padding: 0 8px; max-height: 44px; }
 .pp-padlist i { flex: none; width: 9px; height: 9px; border-radius: 2px; }
-.pp-padlist b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pp-padlist b { min-width: 0; font-weight: 600; line-height: 1.15; }
 .pp-padlist span { margin-left: auto; color: var(--ink-2); white-space: nowrap; }
 .pp.pad .pp-devices { flex: none; }
 .pp.pad .pl-devgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: auto; max-height: none; gap: 8px; }
@@ -3053,7 +3053,7 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
 @container rbc (max-height: 236px) { .rb-foot, .rb-note { display: none; } .rb-brief { display: block; white-space: nowrap; } }
 @container rbc (max-height: 148px) { .rb-brief { display: none; } .rb-card .caption:has(.rb-aim) { display: flex; justify-content: space-between; } .rb-aim { display: inline; } }
 /* A very short phone: each reading on one line, its name on the left and its value on the right. */
-@container rbc (max-height: 104px) { .rb-card { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; } }
+@container rbc (max-height: 104px) { .rb-card { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; } .rb-card .caption:has(.rb-aim) { flex-direction: column; gap: 1px; } }
 @media (orientation: landscape) and (max-width: 720px) { .rp-away .rp-live-bar > div:nth-child(3), .rp-away .rp-sub { display: none; } }
 .rphone .rd-big { font-size: clamp(56px, calc(var(--uh) * .105), 92px); }
 @media (orientation: portrait) and (max-height: 720px) {

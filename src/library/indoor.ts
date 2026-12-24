@@ -1,6 +1,6 @@
 import { relaxFloors } from '../engine/workout';
 import type { Workout } from '../engine/types';
-import { allOut, building, cool, descending, easy, fastStarts, onRoad, rep, st, warm, warmOnRoad, WHY_BUILDING, WHY_DESCENDING, WHY_FAST_STARTS } from './write';
+import { allOut, building, cool, descending, easy, fastStarts, onRoad, rep, st, warm, warmFirm, warmOnRoad, WHY_BUILDING, WHY_DESCENDING, WHY_FAST_STARTS } from './write';
 
 /** Indoor and short-form workouts: tighter structure, less filler, trainer-friendly. */
 const lib = (w: Omit<Workout, 'source' | 'setting' | 'kind'>): Workout => relaxFloors({ ...w, source: 'library', setting: 'indoor', kind: 'ride' });
@@ -52,15 +52,15 @@ export const INDOOR: Workout[] = [
   lib({ id: 'in-vo2-4x4', name: 'VO2max 4 x 4, fast starts', family: 'vo2max', phases: ['build', 'peak'], bases: ['power'],
     purpose: 'Four four-minute VO2max efforts with four minutes easy between. They leave you breathing about as hard as you can. On the trainer, each opens with a harder minute and then settles to a target you hold to the end.',
     physiology: 'How much oxygen your body can use at a hard effort, which limits how fast you can ride for several minutes.', why: WHY_FAST_STARTS,
-    blocks: [warm(15), fastStarts(4, 'VO2max', 4, easy(4)), cool(10)] }),
+    blocks: [...warmFirm(15), fastStarts(4, 'VO2max', 4, easy(4)), cool(10)] }),
   lib({ id: 'in-vo2-40-20', name: '40/20s', family: 'vo2max', phases: ['build', 'peak'], bases: ['power'],
     purpose: 'Two sets of eight: forty seconds hard, twenty seconds easy. Twenty seconds is not enough to catch your breath, so your breathing stays high for the whole set. Ride it by power, because heart rate changes too slowly to follow.',
     physiology: 'Your body’s ability to take in and use oxygen, and your ability to go again before you feel ready.',
-    blocks: [warm(15), rep(8, 'Set 1', st(2 / 3, 1.19), st(1 / 3, 0.5, { cues: [{ at: 0, text: 'Off. Push very lightly, but keep your legs turning.' }] })), st(5, 0.5, { label: 'Between sets', cues: [{ at: 0, text: 'Between sets. Easy until the next one.' }] }), rep(8, 'Set 2', st(2 / 3, 1.19), st(1 / 3, 0.5, { cues: [{ at: 0, text: 'Off. Push very lightly, but keep your legs turning.' }] })), cool(10)] }),
+    blocks: [...warmFirm(15), rep(8, 'Set 1', st(2 / 3, 1.19), st(1 / 3, 0.5, { cues: [{ at: 0, text: 'Off. Push very lightly, but keep your legs turning.' }] })), st(5, 0.5, { label: 'Between sets', cues: [{ at: 0, text: 'Between sets. Easy until the next one.' }] }), rep(8, 'Set 2', st(2 / 3, 1.19), st(1 / 3, 0.5, { cues: [{ at: 0, text: 'Off. Push very lightly, but keep your legs turning.' }] })), cool(10)] }),
   lib({ id: 'in-vo2-hard-start', name: 'Hard-Start VO2max 4 x 4', family: 'vo2max', phases: ['peak'], bases: ['power'],
     purpose: 'Four four-minute VO2max efforts, hard enough that you can say only a word or two. On the trainer, each opens with thirty seconds well above the target, then settles. That brings your breathing up sooner. On the road, each is one steady effort.',
     physiology: 'How quickly your breathing and heart respond when you start riding hard, and how much oxygen you can use once they have.',
-    blocks: [warm(15), rep(4, 'VO2max', st(0.5, 1.35, { label: 'Hard start' }), st(3.5, 1.1), easy(4)), cool(10)], road: [warmOnRoad(15), rep(4, 'VO2max', onRoad(4, 1.13, { label: 'VO2max', cues: [{ at: 0, text: 'Start it firmly, then hold one steady hard effort to the end.' }, { at: -60, text: 'Last minute. Hold it even.' }] }), easy(4)), cool(10)] }),
+    blocks: [...warmFirm(15), rep(4, 'VO2max', st(0.5, 1.35, { label: 'Hard start' }), st(3.5, 1.1), easy(4)), cool(10)], road: [...warmFirm(15, true), rep(4, 'VO2max', onRoad(4, 1.13, { label: 'VO2max', cues: [{ at: 0, text: 'Start it firmly, then hold one steady hard effort to the end.' }, { at: -60, text: 'Last minute. Hold it even.' }] }), easy(4)), cool(10)] }),
 
   // Mixed and skills
   lib({ id: 'in-race-sim', name: 'Group Ride Simulation', family: 'threshold', phases: ['peak'], bases: ['power'],
@@ -104,5 +104,5 @@ export const INDOOR: Workout[] = [
   lib({ id: 'in-vo2-5x2', name: 'VO2max 5 efforts, 2:30 to 1:30, a descending ladder', family: 'vo2max', phases: ['build', 'peak'], bases: ['power'],
     purpose: 'Five VO2max efforts in forty minutes: two and a half minutes, three of two minutes, then ninety seconds, all at the same target. They are hard enough that you can say only a word or two. Ride it by power, because heart rate cannot keep up with efforts this short.',
     physiology: 'Your body’s ability to take in and use oxygen, in efforts short enough to ride well.', why: WHY_DESCENDING,
-    blocks: [warm(12), ...descending('VO2max', [2.5, 2, 2, 2, 1.5], 1.115, easy(2)), cool(8)] }),
+    blocks: [...warmFirm(12), ...descending('VO2max', [2.5, 2, 2, 2, 1.5], 1.115, easy(2)), cool(8)] }),
 ];

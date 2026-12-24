@@ -105,3 +105,18 @@ describe('the least width in watts', () => {
     expect(w).toEqual([[0, 66], [66, 81]]);
   });
 });
+
+/** The ride design guide's rule for work well above threshold (approved 12 Nov 2026; held on every ride since 24 Dec 2026). */
+describe('a hard effort never comes straight after easy riding', () => {
+  it('before the first one there are ten minutes or more, with a firm minute near threshold; or half an hour of riding, or two firm minutes that lead into it', () => {
+    const bad: string[] = [];
+    for (const w of RIDES.filter((x) => !['endurance', 'recovery'].includes(x.family))) for (const where of ['trainer', 'outdoor'] as const) {
+      const steps = flattenSteps(rideVersion(w, where).blocks), k = steps.findIndex((x) => x.allOut || middleOf(x) >= 1.09);
+      if (k < 0) continue;
+      const before = steps.slice(0, k), secs = before.reduce((a, x) => a + x.seconds, 0), last = before[k - 1];
+      const firm = before.some((x) => x.seconds >= 60 && middleOf(x) >= 0.9), leads = last.seconds >= 100 && middleOf(last) >= 0.75;
+      if (secs < 600 || !(firm || leads || secs >= 1800)) bad.push(`${w.name} (${w.id}), ${where}`);
+    }
+    expect(bad).toEqual([]);
+  });
+});

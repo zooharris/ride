@@ -10,7 +10,7 @@ import { BATCH3 } from './batch3';
 import { withAutoCues } from './autoCues';
 import { GUIDE_RIDES } from './guide';
 import { withCueKinds } from './cueKinds';
-import { allOut, building, cool, descending, easy, fastStarts, m, rep, st, waves, warm, WHY_BUILDING, WHY_DESCENDING, WHY_FAST_STARTS, WHY_WAVES } from './write';
+import { allOut, building, cool, descending, easy, fastStarts, m, rep, st, waves, warm, warmFirm, WHY_BUILDING, WHY_DESCENDING, WHY_FAST_STARTS, WHY_WAVES } from './write';
 
 /** A step exactly as written: the tests alone hold a set wattage. */
 const step = (minutes: number, intensity: number, extra: Partial<WorkoutStep> = {}): WorkoutStep =>
@@ -94,21 +94,21 @@ export const CORE: Workout[] = [
   lib({ id: 'lib-vo2-5x3', name: 'VO2max 5 efforts, 3:30 to 2:30, a descending ladder', family: 'vo2max', phases: ['build', 'peak'], bases: ['power'],
     purpose: 'Five VO2max efforts, which are hard efforts of a few minutes that leave you breathing about as hard as you can. They go from three and a half minutes down to two and a half, all at the same target, with three minutes easy between.',
     physiology: 'How much oxygen your body can take in and use when you ride hard. The more it can use, the more power you can hold for a few minutes.', why: WHY_DESCENDING,
-    blocks: [warm(15), ...descending('VO2max', [3.5, 3.5, 3, 2.5, 2.5], 1.11, easy(3)), cool(10)] }),
+    blocks: [...warmFirm(15), ...descending('VO2max', [3.5, 3.5, 3, 2.5, 2.5], 1.11, easy(3)), cool(10)] }),
   lib({ id: 'lib-vo2-30-30', name: '30/30s', family: 'vo2max', phases: ['build', 'peak'], bases: ['power'],
     purpose: 'Two sets of ten: thirty seconds hard, then thirty seconds easy. The rests are so short that your breathing stays high for most of each set, although no single effort is long. Ride it by power, because heart rate changes too slowly to follow efforts this short.',
     physiology: 'Your body’s ability to take in and use oxygen, built up in short pieces that feel more manageable than one long, hard effort.',
-    blocks: [warm(15), rep(10, 'Set 1', st(0.5, 1.19), easy(0.5, { cues: [{ at: 0, text: 'Off. Push very lightly, but keep your legs turning.' }] })), st(5, 0.5, { label: 'Between sets', cues: [{ at: 0, text: 'Between sets. Easy until the next one.' }] }), rep(10, 'Set 2', st(0.5, 1.19), easy(0.5, { cues: [{ at: 0, text: 'Off. Push very lightly, but keep your legs turning.' }] })), cool(10)] }),
+    blocks: [...warmFirm(15), rep(10, 'Set 1', st(0.5, 1.19), easy(0.5, { cues: [{ at: 0, text: 'Off. Push very lightly, but keep your legs turning.' }] })), st(5, 0.5, { label: 'Between sets', cues: [{ at: 0, text: 'Between sets. Easy until the next one.' }] }), rep(10, 'Set 2', st(0.5, 1.19), easy(0.5, { cues: [{ at: 0, text: 'Off. Push very lightly, but keep your legs turning.' }] })), cool(10)] }),
 
   // Anaerobic and sprint
   lib({ id: 'lib-sprints', name: 'Short Sprints', family: 'anaerobic', phases: ['build', 'peak', 'any'], bases: ['power'],
     purpose: 'Eight all-out sprints of fifteen seconds, each followed by almost five minutes of very easy riding. The long rests are there so that every sprint can be as fast as the first. Do not cut them short.',
     physiology: 'Your fastest sprint: how quickly your legs can push hard and speed up from an easy pace.',
-    blocks: [warm(15), rep(8, 'Sprints', allOut(15, 'Sprint, all out', [{ at: 0, text: 'Sprint! As hard as you can until it ends.' }]), easy(4.75)), cool(10)] }),
+    blocks: [...warmFirm(15), rep(8, 'Sprints', allOut(15, 'Sprint, all out', [{ at: 0, text: 'Sprint! As hard as you can until it ends.' }]), easy(4.75)), cool(10)] }),
   lib({ id: 'lib-anaerobic-6x1', name: 'Anaerobic 6 x 1', family: 'anaerobic', phases: ['peak'], bases: ['power'],
     purpose: 'Six one-minute efforts far above your threshold, with five minutes easy between. They are the kind of effort you make to pass someone, to close a gap to a rider in front, or to get over a short, steep hill.',
     physiology: 'The power you can hold for about a minute, when you are riding much harder than you could keep up.',
-    blocks: [warm(15), rep(6, 'Anaerobic', st(1, 1.35), easy(5)), cool(10)] }),
+    blocks: [...warmFirm(15), rep(6, 'Anaerobic', st(1, 1.35), easy(5)), cool(10)] }),
 
   // Longer and extra sessions
   lib({ id: 'lib-spin-45', name: 'Easy Spin 45', family: 'recovery', phases: ['any'], bases: ['power', 'hr'],
@@ -147,7 +147,7 @@ export const CORE: Workout[] = [
   lib({ id: 'lib-vo2-4x5', name: 'VO2max 4 x 5, fast starts', family: 'vo2max', phases: ['peak'], bases: ['power'],
     purpose: 'Four five-minute efforts above threshold with five minutes easy between. These are VO2max efforts: by the end of each one you are breathing about as hard as you can. On the trainer, the first minute of each is ridden harder than the rest.',
     physiology: 'How long you can keep riding when your breathing is close to its limit.', why: WHY_FAST_STARTS,
-    blocks: [warm(15), fastStarts(4, 'VO2max', 5, easy(5)), cool(10)] }),
+    blocks: [...warmFirm(15), fastStarts(4, 'VO2max', 5, easy(5)), cool(10)] }),
 
   // Tests
   // 29 Oct 2026 (Step 1): a real test. The player builds its own open-ended ramp from the step size the rider picks;
@@ -202,28 +202,28 @@ export const CORE: Workout[] = [
   lib({ id: 'lib-vo2-hr-4x4', name: 'VO2max 4 x 4 by heart rate', family: 'vo2max', phases: ['build', 'peak'], bases: ['power', 'hr'],
     purpose: 'Four four-minute efforts above threshold for a rider who trains by heart rate. These are VO2max efforts, which leave you breathing about as hard as you can. Start each one firmly and hold it. Your heart rate takes a minute or more to catch up, so do not chase it.',
     physiology: 'How much oxygen your heart and lungs can deliver when you ride hard for several minutes.', why: 'All four efforts ask for the same power. Your heart rate needs most of the four minutes to climb to its target, and a change of effort on the way would hide how high it has reached.',
-    blocks: [warm(10), rep(4, 'VO2max', st(4, 1.105), easy(4)), st(10, 0.66, { label: 'Zone 2' }), cool(8)] }),
+    blocks: [...warmFirm(10), rep(4, 'VO2max', st(4, 1.105), easy(4)), st(10, 0.66, { label: 'Zone 2' }), cool(8)] }),
   lib({ id: 'lib-vo2-hr-5x5', name: 'VO2max 5 x 5 by heart rate', family: 'vo2max', phases: ['build', 'peak'], bases: ['power', 'hr'],
     purpose: 'Five five-minute VO2max efforts, which leave you breathing about as hard as you can. Five minutes gives your heart rate time to climb to its target and stay there. Easy zone 2 riding follows.',
     physiology: 'Your ability to ride for minutes at a time with your heart and breathing close to their limit.',
-    blocks: [warm(10), rep(5, 'VO2max', st(5, 1.095, { label: 'VO2max', cues: [{ at: 0, text: 'Go to the target at once and hold it. Heart rate takes a minute or more to catch up.' }, { at: 0, text: 'The last one. The same as the others.', rep: 'last' }, { at: -60, text: 'Last minute. Hold it even.' }] }), easy(5)), st(20, 0.66, { label: 'Zone 2' }), cool(10)] }),
+    blocks: [...warmFirm(10), rep(5, 'VO2max', st(5, 1.095, { label: 'VO2max', cues: [{ at: 0, text: 'Go to the target at once and hold it. Heart rate takes a minute or more to catch up.' }, { at: 0, text: 'The last one. The same as the others.', rep: 'last' }, { at: -60, text: 'Last minute. Hold it even.' }] }), easy(5)), st(20, 0.66, { label: 'Zone 2' }), cool(10)] }),
   lib({ id: 'lib-anaerobic-hr', name: 'Anaerobic 6 x 2 by heart rate', family: 'anaerobic', phases: ['peak'], bases: ['power', 'hr'],
     purpose: 'Six two-minute efforts well above threshold with four minutes easy between. Heart rate takes most of two minutes to climb, so it reaches its range only near the end: start firmly and keep the effort even from the first minute to the last.',
     physiology: 'The power you can hold for about two minutes, well above what you could keep up for longer. A short, steep hill asks for it.',
-    blocks: [warm(12), rep(6, 'Anaerobic', st(2, 1.25), easy(4)), st(4, 0.62, { label: 'Zone 2' }), cool(8)] }),
+    blocks: [...warmFirm(12), rep(6, 'Anaerobic', st(2, 1.25), easy(4)), st(4, 0.62, { label: 'Zone 2' }), cool(8)] }),
   // 30 Oct 2026 (the plan engine, from the sweep): short hard rides for 45-minute days, by heart rate and by power.
   lib({ id: 'lib-vo2-hr-45', name: 'Short VO2max 4 x 4 by heart rate', family: 'vo2max', phases: ['build', 'peak'], bases: ['power', 'hr'],
     purpose: 'Four four-minute VO2max efforts in forty-five minutes, for a rider who trains by heart rate. They are hard enough that you can say only a word or two. Start each one firmly and hold it; your heart rate takes a minute or more to catch up.',
     physiology: 'Your body’s ability to take in and use oxygen, in a ride short enough for a busy day.',
-    blocks: [warm(10), rep(4, 'VO2max', st(4, 1.13), easy(3)), cool(7)] }),
+    blocks: [...warmFirm(10), rep(4, 'VO2max', st(4, 1.13), easy(3)), cool(7)] }),
   lib({ id: 'lib-anaerobic-45', name: 'Short anaerobic 6 x 1', family: 'anaerobic', phases: ['peak'], bases: ['power'],
     purpose: 'Six one-minute efforts far above your threshold in forty-five minutes, with three minutes easy between. The rests are not quite long enough to recover completely, so the last two efforts will feel harder than the first two.',
     physiology: 'The power you can hold for one very hard minute, and your ability to do it again before you have fully recovered.',
-    blocks: [warm(12), rep(6, 'Anaerobic', st(1, 1.35), easy(3)), cool(9)] }),
+    blocks: [...warmFirm(12), rep(6, 'Anaerobic', st(1, 1.35), easy(3)), cool(9)] }),
   lib({ id: 'lib-anaerobic-hr-45', name: 'Short anaerobic 5 x 2 by heart rate', family: 'anaerobic', phases: ['peak'], bases: ['power', 'hr'],
     purpose: 'Five two-minute efforts well above threshold in forty-five minutes. Heart rate takes most of two minutes to climb, so it reaches its range only near the end: start firmly and keep the effort even from the first minute to the last.',
     physiology: 'Your ability to ride very hard for two minutes and be ready to do it again after three easy ones.',
-    blocks: [warm(10), rep(5, 'Anaerobic', st(2, 1.25), easy(3)), cool(10)] }),
+    blocks: [...warmFirm(10), rep(5, 'Anaerobic', st(2, 1.25), easy(3)), cool(10)] }),
 ];
 
 /** A ride's cues, and those of the road version it carries, if it has one. */

@@ -1,6 +1,6 @@
 import type { Workout, WorkoutStep } from '../engine/types';
 import { BOTH, POWER, ride } from './batch1';
-import { allOut, cool, descending, easy, lastMinute, lastRep, onRoad, rep, secs, st, warm, warmOnRoad, waves, WHY_DESCENDING, WHY_WAVES, z2, type Cue } from './write';
+import { allOut, cool, descending, easy, lastMinute, lastRep, onRoad, rep, secs, st, warm, warmFirm, warmOnRoad, waves, WHY_DESCENDING, WHY_WAVES, z2, type Cue } from './write';
 
 /**
  * The Library grows up, Part C, batch 2 (10 Nov 2026): the ride types modern training science uses that the
@@ -181,14 +181,14 @@ export const BATCH2: Workout[] = [
   ride({ id: 'b2-sprint-standing', name: 'Natural Bridge', subtitle: 'Standing starts 8 × 12 seconds', family: 'anaerobic', bases: POWER,
     purpose: 'Eight all-out sprints of twelve seconds, each from almost a standstill in a big gear, with nearly four minutes to recover. Stand up and push as hard as you can from the first turn of the pedals.',
     physiology: 'How hard you can push when the bike is barely moving, as when you set off quickly or sprint up a slope.',
-    blocks: [warm(15), rep(8, 'Standing starts', allOut(12, 'Standing start, all out', [say('From a slow roll in a big gear: stand up and push as hard as you can for twelve seconds.')]), st(3.8, 0.5, { label: 'Recover', cues: [say('Recover fully. Slow down to a crawl before the next one.'), lastRep('That was the last. Easy now.')] })), cool(13)] }),
+    blocks: [...warmFirm(15), rep(8, 'Standing starts', allOut(12, 'Standing start, all out', [say('From a slow roll in a big gear: stand up and push as hard as you can for twelve seconds.')]), st(3.8, 0.5, { label: 'Recover', cues: [say('Recover fully. Slow down to a crawl before the next one.'), lastRep('That was the last. Easy now.')] })), cool(13)] }),
   ride({ id: 'b2-sprint-flying', name: 'Grand Caverns', subtitle: 'Flying sprints 6 × 15 seconds', family: 'anaerobic', bases: POWER,
     purpose: 'Six all-out sprints of fifteen seconds that begin when you are already moving fast. On the trainer you build speed for forty-five seconds first; on the road you roll up to it easily. Four minutes easy follow each one.',
     physiology: 'Your top speed in a sprint, when your legs are already turning quickly.',
-    blocks: [warm(15), rep(6, 'Flying sprints',
+    blocks: [...warmFirm(15), rep(6, 'Flying sprints',
       secs(45, 0.75, { label: 'Wind up', cues: [say('Build your speed, seated, with your legs turning faster and faster.')] }),
       allOut(15, 'Sprint, all out', [say('Sprint! Out of the saddle, as hard as you can.')]),
-      easy(4, { label: 'Recover', cues: [say('Recover fully.'), lastRep('That was the last.')] })), cool(15)], road: [warmOnRoad(15), rep(6, 'Flying sprints',
+      easy(4, { label: 'Recover', cues: [say('Recover fully.'), lastRep('That was the last.')] })), cool(15)], road: [...warmFirm(15, true), rep(6, 'Flying sprints',
       easy(0.75, { label: 'Roll up to it', cues: [say('Pick a clear stretch of road and let the speed build, still easy.')] }),
       allOut(15, 'Sprint, all out', [say('Sprint! Out of the saddle, as hard as you can.')]),
       easy(4, { label: 'Recover', cues: [say('Recover fully.'), lastRep('That was the last.')] })), cool(15)] }),

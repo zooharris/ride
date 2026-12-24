@@ -1,6 +1,6 @@
 import type { Workout, WorkoutStep } from '../engine/types';
 import { BOTH, POWER, ride } from './batch1';
-import { allOut, cool, easy, easySecs, lastMinute, lastRep, rep, secs, st, warm, z2, type Cue } from './write';
+import { allOut, cool, easy, easySecs, lastMinute, lastRep, rep, secs, st, warm, warmFirm, z2, type Cue } from './write';
 
 /**
  * Rides for the days the Library had too few for (Build 2, Stage C, 24 Dec 2026). A plan now chooses no ride that would
@@ -93,25 +93,25 @@ export const BATCH3: Workout[] = [
   ride({ id: 'c-sprint-8x6', name: 'Sky Meadows', subtitle: 'Sprints 8 × 6 seconds', family: 'anaerobic', bases: BOTH,
     purpose: 'Eight all-out sprints of six seconds, each followed by nearly three minutes easy. Six seconds is over before your legs tire, so every sprint can be as fast as you are able to go.',
     physiology: 'How quickly your legs can go from easy pedaling to full power.',
-    blocks: [warm(12), rep(8, 'Sprints', ...sprint(6, 3, 'Sprint! Six seconds, as quick as you can.')), cool(9)] }),
+    blocks: [...warmFirm(12), rep(8, 'Sprints', ...sprint(6, 3, 'Sprint! Six seconds, as quick as you can.')), cool(9)] }),
   ride({ id: 'c-sprint-6x8', name: 'Belle Grove', subtitle: 'Sprints 6 × 8 seconds from a slow roll', family: 'anaerobic', bases: BOTH,
     purpose: 'Six all-out sprints of eight seconds from a slow roll in a bigger gear, about four minutes apart. Because you start slowly, you have to push hard before your legs can turn quickly.',
     physiology: 'How hard you can push in the first moments of a sprint, before the bike is moving fast.',
-    blocks: [warm(12), rep(6, 'Sprints', ...sprint(8, 4, 'From a slow roll in a bigger gear: push as hard as you can until your legs turn fast.', 'Easy, in a lighter gear. Let your legs recover.')), cool(9)] }),
+    blocks: [...warmFirm(12), rep(6, 'Sprints', ...sprint(8, 4, 'From a slow roll in a bigger gear: push as hard as you can until your legs turn fast.', 'Easy, in a lighter gear. Let your legs recover.')), cool(9)] }),
   ride({ id: 'c-sprint-2x4x6', name: 'Ferry Farm', subtitle: 'Sprints, two sets of 4 × 6 seconds', family: 'anaerobic', bases: BOTH,
     purpose: 'Two sets of four all-out sprints of six seconds: the first set seated, the second standing, with a longer easy spell between. You learn how each position feels at full power.',
     physiology: 'Your sprint, both seated and standing, so that you can use whichever the moment calls for.',
-    blocks: [warm(12), rep(4, 'Seated sprints', ...sprint(6, 3, 'Sprint, seated! Hold the bars firmly and spin it up.', undefined, 'The last seated sprint. As quick as the first.')), easy(3, { label: 'Between sets', cues: [say('Three more easy minutes. The next four are standing.')] }),
+    blocks: [...warmFirm(12), rep(4, 'Seated sprints', ...sprint(6, 3, 'Sprint, seated! Hold the bars firmly and spin it up.', undefined, 'The last seated sprint. As quick as the first.')), easy(3, { label: 'Between sets', cues: [say('Three more easy minutes. The next four are standing.')] }),
       rep(4, 'Standing sprints', ...sprint(6, 3, 'Sprint, standing! Drive down through each stroke.', undefined, 'The last standing sprint. As quick as the first.')), cool(6)] }),
   ride({ id: 'c-an-14x20', name: 'Veach Gap', subtitle: 'Short surges 14 × 20 seconds', family: 'anaerobic', bases: POWER,
     purpose: 'Fourteen quick twenty-second pushes above threshold, one every three minutes. It is the kind of effort that closes a gap to another rider or gets you over the top of a rise. You have time to be ready for each one.',
     physiology: 'Your ability to speed up sharply for a few seconds, many times in one ride.',
-    blocks: [warm(12), rep(14, 'Surges', secs(20, 1.29, { label: 'Surge', cues: [say('Push! Twenty quick, strong seconds.'), LAST] }), easySecs(160, { label: 'Easy', cues: [say('Easy. Let your legs recover before the next one.')] })), cool(6)] }),
+    blocks: [...warmFirm(12), rep(14, 'Surges', secs(20, 1.29, { label: 'Surge', cues: [say('Push! Twenty quick, strong seconds.'), LAST] }), easySecs(160, { label: 'Easy', cues: [say('Easy. Let your legs recover before the next one.')] })), cool(6)] }),
 
   ride({ id: 'c-sprint-ss-70', name: 'Kenmore', subtitle: 'Sprints 6 × 8 s, then sweet spot 2 × 12', family: 'anaerobic', bases: BOTH,
     purpose: 'Six all-out sprints of eight seconds on fresh legs, then two twelve-minute efforts at sweet spot, a firm effort just below your threshold. The fast work comes first because sprints need fresh legs.',
     physiology: 'The speed of your sprint, then the power you can hold on a steady effort.',
-    blocks: [warm(12), rep(6, 'Sprints', ...sprint(8, 3, 'Sprint! Eight seconds, as fast as you can.')),
+    blocks: [...warmFirm(12), rep(6, 'Sprints', ...sprint(8, 3, 'Sprint! Eight seconds, as fast as you can.')),
       rep(2, 'Sweet spot', st(12, 0.91, { label: 'Sweet spot', cues: [say('Sweet spot: firm and smooth, at an effort you can keep up.'), lastMinute('Last minute. Keep it even.')] }), rec(4)), cool(8)] }),
 
   // ── Threshold, sweet spot and tempo, 45 minutes ──────────────────────────

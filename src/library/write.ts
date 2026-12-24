@@ -46,6 +46,17 @@ const EASE_IN = 'Ease in. Ride gently and let your legs warm up before the pace 
 export const warm = (minutes: number, o: Opts = {}): WorkoutStep => span(minutes, 0.5, 0.65, { label: 'Warm up', cues: [{ at: 0, text: EASE_IN }], ...o });
 /** The same on the road. */
 export const warmOnRoad = (minutes: number, o: Opts = {}): WorkoutStep => span(minutes, 0.485, 0.665, { label: 'Warm up', cues: [{ at: 0, text: EASE_IN }], ...o });
+/**
+ * The warm-up before work above threshold (the ride design guide: ten minutes or more, with a minute near threshold): easy
+ * riding, a minute of tempo, a minute at threshold and two easy. It lasts as long as the plain one it takes the place of.
+ */
+export const warmFirm = (minutes: number, road = false): WorkoutStep[] => [
+  (road ? warmOnRoad : warm)(minutes - 4),
+  (road ? onRoad : st)(1, 0.83, { label: 'Warm up, building', cues: [{ at: 0, text: 'Build up to tempo for a minute. Your breathing gets deeper but stays under control.' }] }),
+  (road ? onRoad : st)(1, 0.95, { label: 'Warm up, firmer', cues: [{ at: 0, text: 'One firm minute, near threshold, so that the first hard effort is less of a shock.' }] }),
+  easy(2, { cues: [{ at: 0, text: 'Easy for two minutes. The harder riding starts next.' }] }),
+];
+
 /** The cool-down. It stays a step of its own after the last recovery: it asks for the same easy riding, and says the work is over. */
 export const cool = (minutes: number, text = 'The main part is done. Pedal easily to the end.', o: Opts = {}): WorkoutStep => easySecs(m(minutes), { label: 'Cool down', cues: [{ at: 0, text }], ...o });
 export const z2 = (minutes: number, o: Opts = {}): WorkoutStep => st(minutes, 0.66, { label: 'Zone 2', ...o });

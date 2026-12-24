@@ -1,7 +1,7 @@
 import { relaxFloors } from '../engine/workout';
 import type { Basis, Family, Workout, WorkoutBlock } from '../engine/types';
 import { withTags, type WorkoutTags } from './tags';
-import { allOut, building, cool, easy, lastMinute, lastRep, onRoad, rep, secs, setThen, st, warm, warmOnRoad, WHY_BUILDING, z2 } from './write';
+import { allOut, building, cool, easy, lastMinute, lastRep, onRoad, rep, secs, setThen, st, warm, warmFirm, warmOnRoad, WHY_BUILDING, z2 } from './write';
 
 /**
  * The Library grows up, Part C, batch 1 (9 Nov 2026): the 52 rides the depth sweep said plans need so
@@ -103,31 +103,31 @@ export const BATCH1: Workout[] = [
   ride({ id: 'b1-vo2-hr-5x4', name: 'Old Rag', subtitle: 'VO2max 5 × 4 by heart rate', family: 'vo2max', bases: BOTH, tag: { series: { id: 'vo2-hr', rung: 2 } },
     purpose: 'Five four-minute VO2max efforts with four minutes easy between, then easy zone 2 riding. They leave you breathing about as hard as you can, and four minutes gives your heart rate time to climb to its target.',
     physiology: 'How much oxygen your heart and lungs can deliver when you ride hard, five times over.',
-    blocks: [warm(15), rep(5, 'VO2max', st(4, 1.115, { label: 'VO2max', cues: [{ at: 0, text: 'Go hard from the start; heart rate takes a minute to catch up.' }, lastMinute('Last minute. Hold it even.'), lastRep('The last one. Same as the others; no more.', 0)] }), easy(4, { cues: [{ at: 0, text: 'Easy. Let your breathing settle.' }] })), z2(15), cool(10)] }),
+    blocks: [...warmFirm(15), rep(5, 'VO2max', st(4, 1.115, { label: 'VO2max', cues: [{ at: 0, text: 'Go hard from the start; heart rate takes a minute to catch up.' }, lastMinute('Last minute. Hold it even.'), lastRep('The last one. Same as the others; no more.', 0)] }), easy(4, { cues: [{ at: 0, text: 'Easy. Let your breathing settle.' }] })), z2(15), cool(10)] }),
   ride({ id: 'b1-vo2-hr-3x6', name: 'Spy Rock', subtitle: 'VO2max 3 × 6 by heart rate', family: 'vo2max', bases: BOTH, tag: { series: { id: 'vo2-hr', rung: 1 } },
     purpose: 'Three six-minute efforts just above threshold. These are VO2max efforts, longer and a little less hard than most. Your heart rate has time to rise near its highest and stay there for the last few minutes.',
     physiology: 'Your ability to keep riding hard for several minutes with your heart rate close to its highest.',
-    blocks: [warm(15), rep(3, 'VO2max', st(6, 1.083, { label: 'VO2max', cues: [{ at: 0, text: 'Six minutes. Start firmly, but not as hard as you can.' }, { at: 180, text: 'Halfway. Heart rate should be near its top now.' }, lastMinute('One minute. Stay relaxed and keep it even.')] }), easy(5)), z2(15), cool(10)] }),
+    blocks: [...warmFirm(15), rep(3, 'VO2max', st(6, 1.083, { label: 'VO2max', cues: [{ at: 0, text: 'Six minutes. Start firmly, but not as hard as you can.' }, { at: 180, text: 'Halfway. Heart rate should be near its top now.' }, lastMinute('One minute. Stay relaxed and keep it even.')] }), easy(5)), z2(15), cool(10)] }),
   ride({ id: 'b1-vo2-hr-4x5', name: 'Three Ridges', subtitle: 'VO2max 4 × 5 by heart rate', family: 'vo2max', bases: BOTH,
     purpose: 'Four five-minute VO2max efforts with five minutes easy between, then easy zone 2 riding. By the third minute of each you should be breathing very hard. Hold the same power to the end.',
     physiology: 'The oxygen your body can use at a hard effort, and your ability to hold on when your breathing is already high.',
-    blocks: [warm(15), rep(4, 'VO2max', st(5, 1.095, { label: 'VO2max', cues: [{ at: 0, text: 'Five minutes. Get up to the target early, then hold it.' }, lastMinute('Last minute. Even to the end.')] }), easy(5)), z2(15), cool(10)] }),
+    blocks: [...warmFirm(15), rep(4, 'VO2max', st(5, 1.095, { label: 'VO2max', cues: [{ at: 0, text: 'Five minutes. Get up to the target early, then hold it.' }, lastMinute('Last minute. Even to the end.')] }), easy(5)), z2(15), cool(10)] }),
   ride({ id: 'b1-vo2-hr-ladder', name: 'Reddish Knob', subtitle: 'VO2max ladder 3-4-5-4-3 by heart rate', family: 'vo2max', bases: BOTH,
     purpose: 'Five VO2max efforts at one target: three, four, five, four and three minutes, with the same time easy after each. They leave you breathing about as hard as you can, and the longest one is in the middle.',
     physiology: 'Your ability to hold a very hard effort for three, four or five minutes, and to pace it to the length it has.',
-    blocks: [warm(15), st(3, 1.105, { label: 'Ladder 3 min', cues: [{ at: 0, text: 'The first one: three minutes.' }] }), easy(3), st(4, 1.105, { label: 'Ladder 4 min' }), easy(4), st(5, 1.105, { label: 'Ladder 5 min', cues: [{ at: 0, text: 'The longest one: five minutes.' }, lastMinute('One more minute of the longest one.')] }), easy(5), st(4, 1.105, { label: 'Ladder 4 min', cues: [{ at: 0, text: 'They get shorter from here. Four minutes.' }] }), easy(4), st(3, 1.105, { label: 'Ladder 3 min', cues: [{ at: 0, text: 'The last one. Three minutes.' }] }), easy(3), z2(10), cool(10)] }),
+    blocks: [...warmFirm(15), st(3, 1.105, { label: 'Ladder 3 min', cues: [{ at: 0, text: 'The first one: three minutes.' }] }), easy(3), st(4, 1.105, { label: 'Ladder 4 min' }), easy(4), st(5, 1.105, { label: 'Ladder 5 min', cues: [{ at: 0, text: 'The longest one: five minutes.' }, lastMinute('One more minute of the longest one.')] }), easy(5), st(4, 1.105, { label: 'Ladder 4 min', cues: [{ at: 0, text: 'They get shorter from here. Four minutes.' }] }), easy(4), st(3, 1.105, { label: 'Ladder 3 min', cues: [{ at: 0, text: 'The last one. Three minutes.' }] }), easy(3), z2(10), cool(10)] }),
   ride({ id: 'b1-vo2-hr-3x5', name: "Dragon's Tooth", subtitle: 'Short VO2max 3 × 5 by heart rate', family: 'vo2max', bases: BOTH,
     purpose: 'Three five-minute VO2max efforts in under fifty minutes, for a short day. They are hard enough that you can say only a word or two. Your heart rate takes a minute or more to catch up, so start by feel.',
     physiology: 'How much oxygen your body can use when you ride hard for minutes at a time.',
-    blocks: [warm(12), rep(3, 'VO2max', st(5, 1.095, { label: 'VO2max', cues: [{ at: 0, text: 'Hard from the start; heart rate catches up.' }, lastRep('Last one.', 0)] }), easy(4)), cool(8)] }),
+    blocks: [...warmFirm(12), rep(3, 'VO2max', st(5, 1.095, { label: 'VO2max', cues: [{ at: 0, text: 'Hard from the start; heart rate catches up.' }, lastRep('Last one.', 0)] }), easy(4)), cool(8)] }),
   ride({ id: 'b1-vo2-hr-4x4-shrink', name: 'McAfee Knob', subtitle: 'VO2max 4 × 4, shrinking rests, by heart rate', family: 'vo2max', bases: BOTH,
     purpose: 'Four four-minute VO2max efforts, hard enough that you can say only a word or two, with rests that get shorter: four, three, then two minutes. The target stays the same, so each effort feels harder than the one before.',
     physiology: 'How quickly you catch your breath between hard efforts, as well as how hard you can ride during them.',
-    blocks: [warm(12), st(4, 1.115, { label: 'VO2max 1' }), easy(4), st(4, 1.115, { label: 'VO2max 2' }), easy(3, { cues: [{ at: 0, text: 'A shorter rest this time.' }] }), st(4, 1.115, { label: 'VO2max 3' }), easy(2, { cues: [{ at: 0, text: 'Two minutes only. Breathe deep.' }] }), st(4, 1.115, { label: 'VO2max 4', cues: [{ at: 0, text: 'Last one, on short rest. Hold the same target.' }] }), z2(8), cool(10)] }),
+    blocks: [...warmFirm(12), st(4, 1.115, { label: 'VO2max 1' }), easy(4), st(4, 1.115, { label: 'VO2max 2' }), easy(3, { cues: [{ at: 0, text: 'A shorter rest this time.' }] }), st(4, 1.115, { label: 'VO2max 3' }), easy(2, { cues: [{ at: 0, text: 'Two minutes only. Breathe deep.' }] }), st(4, 1.115, { label: 'VO2max 4', cues: [{ at: 0, text: 'Last one, on short rest. Hold the same target.' }] }), z2(8), cool(10)] }),
   ride({ id: 'b1-vo2-2sets-5x3', name: 'Mount Rogers', subtitle: 'VO2max two sets of 5 × 3', family: 'vo2max', bases: POWER,
     purpose: 'Two sets of five three-minute VO2max efforts, with eleven easy minutes between the sets. Each effort leaves you breathing about as hard as you can. Thirty minutes of that is a lot, so do not start too fast.',
     physiology: 'Your ability to keep repeating hard three-minute efforts. The sign of it is a second set at the same power as the first.',
-    blocks: [warm(15), rep(5, 'Set 1', st(3, 1.145, { label: 'VO2max', cues: [{ at: 0, text: 'Set one. Steady and strong.' }] }), easy(3)), easy(8, { label: 'Between sets', cues: [{ at: 0, text: 'Halfway. Eat or drink something.' }] }), rep(5, 'Set 2', st(3, 1.145, { label: 'VO2max', cues: [{ at: 0, text: 'Set two. Same watts as set one.' }, lastRep('The very last one. Finish it well.', 0)] }), easy(3)), z2(10), cool(7)] }),
+    blocks: [...warmFirm(15), rep(5, 'Set 1', st(3, 1.145, { label: 'VO2max', cues: [{ at: 0, text: 'Set one. Steady and strong.' }] }), easy(3)), easy(8, { label: 'Between sets', cues: [{ at: 0, text: 'Halfway. Eat or drink something.' }] }), rep(5, 'Set 2', st(3, 1.145, { label: 'VO2max', cues: [{ at: 0, text: 'Set two. Same watts as set one.' }, lastRep('The very last one. Finish it well.', 0)] }), easy(3)), z2(10), cool(7)] }),
   ride({ id: 'b1-vo2-inside-z2', name: 'Whitetop', subtitle: 'VO2max 6 × 3 inside an endurance ride', family: 'vo2max', bases: POWER, setting: 'outdoor',
     purpose: 'Half an hour of easy zone 2 riding, six three-minute VO2max efforts that leave you breathing about as hard as you can, then easy riding home. You need a quiet stretch of road for the hard part.',
     physiology: 'Your ability to ride very hard for a few minutes in the middle of a longer ride, and then carry on.',
@@ -135,11 +135,11 @@ export const BATCH1: Workout[] = [
   ride({ id: 'b1-vo2-short-4x3', name: 'Elliott Knob', subtitle: 'Short VO2max 4 × 3', family: 'vo2max', bases: POWER,
     purpose: 'Four three-minute VO2max efforts in forty minutes, with three minutes easy between. They are hard enough that you can say only a word or two, so warm up properly even though time is short.',
     physiology: 'The oxygen your body can use at a hard effort, with only twelve minutes of hard riding.',
-    blocks: [warm(10), rep(4, 'VO2max', st(3, 1.16, { label: 'VO2max', cues: [{ at: 0, text: 'Three minutes. Take deep breaths.' }, lastRep('Last one.', 0)] }), easy(3)), cool(6)] }),
+    blocks: [...warmFirm(10), rep(4, 'VO2max', st(3, 1.16, { label: 'VO2max', cues: [{ at: 0, text: 'Three minutes. Take deep breaths.' }, lastRep('Last one.', 0)] }), easy(3)), cool(6)] }),
   ride({ id: 'b1-vo2-short-6x2', name: 'High Knob', subtitle: 'Short VO2max 6 × 2', family: 'vo2max', bases: POWER,
     purpose: 'Six two-minute VO2max efforts with two minutes easy between, in forty minutes. Two minutes is just long enough for your breathing to reach a very hard level before you rest.',
     physiology: 'Your ability to reach a very hard effort quickly and hold it evenly for two minutes.',
-    blocks: [warm(10), rep(6, 'VO2max', st(2, 1.2, { label: 'VO2max', cues: [{ at: 0, text: 'Two minutes. Hard but even.' }, lastRep('The sixth and last. Keep it even to the end.', 0)] }), easy(2)), cool(6)] }),
+    blocks: [...warmFirm(10), rep(6, 'VO2max', st(2, 1.2, { label: 'VO2max', cues: [{ at: 0, text: 'Two minutes. Hard but even.' }, lastRep('The sixth and last. Keep it even to the end.', 0)] }), easy(2)), cool(6)] }),
 
   // ── Sweet spot ───────────────────────────────────────────────────────────
   ride({ id: 'b1-ss-long-3x20', name: 'Shenandoah', subtitle: 'Long 3:30 with sweet spot 3 × 20', family: 'sweetspot', bases: BOTH, setting: 'outdoor',
@@ -252,9 +252,9 @@ export const BATCH1: Workout[] = [
   ride({ id: 'b1-ana-hr-hill-5x2', name: 'Hogback', subtitle: 'Anaerobic hill repeats 5 × 2 by heart rate', family: 'anaerobic', bases: BOTH,
     purpose: 'Five two-minute hill repeats well above threshold, seated at about 75 rpm, with four minutes easy between. Heart rate takes most of two minutes to climb, so it reaches its range only near the end: start firmly and keep the effort even from the first minute to the last.',
     physiology: 'The power you can hold for two hard minutes, as on a short, steep hill.',
-    blocks: [warm(12), rep(5, 'Hill repeat', st(2, 1.25, { label: 'Hill repeat', cadence: 75, cues: [{ at: 0, text: 'Hard up the hill, seated, about 75 rpm, as even as you can.' }, lastRep('The last repeat. Make it your best.', 0)] }), easy(4)), z2(6), cool(10)] }),
+    blocks: [...warmFirm(12), rep(5, 'Hill repeat', st(2, 1.25, { label: 'Hill repeat', cadence: 75, cues: [{ at: 0, text: 'Hard up the hill, seated, about 75 rpm, as even as you can.' }, lastRep('The last repeat. Make it your best.', 0)] }), easy(4)), z2(6), cool(10)] }),
   ride({ id: 'b1-ana-3sets-3x1', name: 'Humpback Rocks', subtitle: 'Anaerobic, three sets of 3 × 1', family: 'anaerobic', bases: POWER,
     purpose: 'Three sets of three one-minute efforts far above threshold, with two minutes easy between efforts and seven between sets. The rests inside a set are too short to recover fully, so the third effort of each is the hardest.',
     physiology: 'Your ability to make a very hard one-minute effort again before you have fully recovered.',
-    blocks: [warm(15), rep(3, 'Set 1', st(1, 1.375, { label: 'Anaerobic', cues: [{ at: 0, text: 'One minute, very hard.' }] }), easy(2)), easy(5, { cues: [{ at: 0, text: 'Between sets. Easy until the next one.' }], label: 'Between sets' }), rep(3, 'Set 2', st(1, 1.375, { label: 'Anaerobic' }), easy(2)), easy(5, { cues: [{ at: 0, text: 'Between sets. Easy until the next one.' }], label: 'Between sets' }), rep(3, 'Set 3', st(1, 1.375, { label: 'Anaerobic', cues: [{ at: 0, text: 'The last set.' }] }), easy(2)), z2(8), cool(8)] }),
+    blocks: [...warmFirm(15), rep(3, 'Set 1', st(1, 1.375, { label: 'Anaerobic', cues: [{ at: 0, text: 'One minute, very hard.' }] }), easy(2)), easy(5, { cues: [{ at: 0, text: 'Between sets. Easy until the next one.' }], label: 'Between sets' }), rep(3, 'Set 2', st(1, 1.375, { label: 'Anaerobic' }), easy(2)), easy(5, { cues: [{ at: 0, text: 'Between sets. Easy until the next one.' }], label: 'Between sets' }), rep(3, 'Set 3', st(1, 1.375, { label: 'Anaerobic', cues: [{ at: 0, text: 'The last set.' }] }), easy(2)), z2(8), cool(8)] }),
 ];

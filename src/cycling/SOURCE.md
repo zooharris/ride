@@ -25,10 +25,10 @@ Files:
 - `library/indoor.ts`
 - `library/names.ts`
 - `library/outdoor.ts`
-- `library/rework.ts`
 - `library/tags.ts`
 - `library/trains.ts`
 - `library/workouts.ts`
+- `library/write.ts` (24 Dec 2026, Build 2, Stage B: how a Library ride is written)
 - `player/timeline.ts`
 
 On 22 Dec 2026 every file here was copied again from Antogo's local line `build1`, except `player/timeline.ts`. Antogo's now also lays out the STC test, which is ridden only on a trainer in Antogo, and needs four more of its files for it (`player/stcTest.ts`, `player/tests.ts`, `player/types.ts`, `engine/stc.ts`) and what those need. For every workout Cockpit can ride, the two give the same steps.
@@ -44,3 +44,5 @@ Antogo's word check, `tools/words.cjs`, is copied to Cockpit's `scripts/words.cj
 Also copied, as single functions inside Cockpit's own files (checked by the same script): `nameOf` from `src/data/folderRides.ts`, in `src/folderRides.ts`; and the iPhone side's `AntogoFolder` class, at the foot of `ios/App/App/SceneDelegate.swift`.
 
 For Build 2, Stage A (23 Dec 2026) the shared files were brought level with Antogo's local line `b2-antogo`: `engine/ranges.ts` is new, and `engine/types.ts`, `engine/workout.ts`, `engine/zones.ts`, `library/cueKinds.ts`, `library/tags.ts`, `library/trains.ts` and `player/timeline.ts` changed. Check them with `CYCLING_REF=b2-antogo node scripts/drift.mjs`; it lists `player/timeline.ts` alone, which still differs from Antogo's for the STC test and nothing else.
+
+On 24 Dec 2026 every shared file was copied again from `b2-antogo`, with the 259 Library rides rewritten so that every target is a range (Build 2, Stage B). `library/rework.ts` is gone from Antogo and from here. `player/timeline.ts` still leaves out the STC test; `scripts/drift.mjs` now takes exactly those lines out of Antogo's copy before comparing, so any other difference is listed.

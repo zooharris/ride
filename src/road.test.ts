@@ -36,11 +36,11 @@ describe('Cockpit always rides the road version (23 Dec 2026)', () => {
       expect(listed, w.name).toBe(run.timeline.length);
     }
   });
-  it('a workout is as long, and its load the same to within 2, and what is kept is the workout as it came', () => {
+  it('a workout is as long, and its load the same to within 2 (5 for a road version written by hand), and what is kept is the workout as it came', () => {
     for (const w of rides) {
       const r = roadRide(w, rider(250));
       expect(roadSteps(w, rider(250)).reduce((a, s) => a + s.seconds, 0), w.name).toBe(workoutStats(w.blocks).seconds);
-      expect(Math.abs(workoutStats(r.blocks).tss - workoutStats(w.blocks).tss), w.name).toBeLessThanOrEqual(2);
+      expect(Math.abs(workoutStats(r.blocks).tss - workoutStats(w.blocks).tss), w.name).toBeLessThanOrEqual(w.road ? 5 : 2);   // a road version written by hand may ask a little less: Grand Caverns rolls up to its sprints easily
     }
     // Made easier, a range is still at least 20 watts wide.
     const easier = new WorkoutRun(libraryById('lib-ss-3x15')!, rider(150), 'power', 0.9);

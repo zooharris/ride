@@ -99,7 +99,7 @@ describe('words that match the ride', () => {
     }
     for (const w of lv('thunder-ridge')) {
       const set = w.blocks.find((b) => b.kind === 'repeat')!;
-      if (set.kind === 'repeat') expect(w.subtitle).toBe(`Hard starts, ${set.times} × ${(set.steps[0].seconds + set.steps[1].seconds) / 60} minutes`);
+      if (set.kind === 'repeat') expect(w.subtitle).toBe(`Hard starts, ${set.times} × ${(set.steps[0].seconds + set.steps[1].seconds) / 60} minutes${w.id.endsWith('3') ? ', longer starts' : ''}`);
     }
     for (const w of lv('damascus')) expect(w.subtitle).toBe(`Race simulation, ${workoutSeconds(w.blocks) / 60} minutes`);
     for (const w of lv('back-bay')) expect(w.subtitle).toBe(`Rolling endurance with ${flattenSteps(w.blocks).filter((s) => s.allOut).length === 6 ? 'six' : 'four'} short sprints`);

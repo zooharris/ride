@@ -49,7 +49,7 @@ const sk = (vo2: number, thrMin: number, thrN: number, at = 1.15): WorkoutBlock[
     allOut(10, 'Sprint, all out', [c('hard', 0, 'No target to hit. Out of the saddle, as hard as you can, for ten seconds.'), c('why', 0, 'Sprints first, while the legs are fresh enough to make them real sprints.', 1)]),
     easySecs(140, { label: 'Easy', cues: [c('focus', 0, 'Easy. Let your legs recover completely before the next one.'), c('next', -30, 'Next: VO2max, two minutes. Settle your breathing now.', 'last')] })),
   rep(vo2, 'VO2max',
-    st(2, at, { label: 'VO2max', cues: [c('why', 0, 'Two minutes well over threshold. Hard efforts like this train your body to use more oxygen.', 1), c('focus', 0, 'Breathe out hard and keep the cadence up. Even pressure all the way through.'), c('hard', 0, 'The last one. Breathe out hard and keep the cadence up.', 'last')] }),
+    st(2, at, { label: 'VO2max', cues: [c('why', 30, 'Hard efforts like this one train your body to use more oxygen.', 1), c('focus', 0, 'Breathe out hard and keep the cadence up. Even pressure all the way through.'), c('hard', 0, 'The last two-minute effort. Breathe out hard and keep the cadence up.', 'last')] }),
     easy(2, [c('lesson', 30, 'Easy spells are part of the session: the next effort is only as good as this rest.', 1), c('next', -30, 'Next effort in thirty seconds.')])),
   rep(thrN, 'Threshold',
     st(thrMin, 0.98, { label: 'Threshold', cues: [c('focus', 0, 'Threshold: hard and steady. Settle in, and do not start too fast.'), c('hard', -120, 'Tired legs, steady power. This is what the end of a hard climb asks of you.', 'last')] }),
@@ -65,9 +65,10 @@ const pyramid = (top: 3 | 4, vo2: number): WorkoutStep[] => {
   const out: WorkoutStep[] = [];
   [...up, ...down].forEach(([min, x, rest], i) => {
     const isTop = top === 4 ? i === 3 : i === 2;
-    const cues: Cue[] = i === 0 ? [c('focus', 0, 'Each effort is longer than the last, at the same power. Do not start too fast.')]
+    const cues: Cue[] = i === 0 ? [c('focus', 0, 'The efforts get longer, then shorter again. Do not start this one too fast.')]
       : isTop ? [c('hard', 0, top === 4 ? 'The longest one, at threshold: a step easier. Settle in. They get shorter after this.' : 'The longest one: three minutes. The next two are shorter.')]
-      : i > (top === 4 ? 3 : 2) ? [c('focus', 0, 'They get shorter from here, at the same hard power.')]
+      : i === up.length + down.length - 1 ? [c('focus', 0, 'The last and shortest, at the same hard power.')]
+      : i > (top === 4 ? 3 : 2) ? [c('focus', 0, i === 4 && top === 4 ? 'Three minutes, back at the hard power. They get shorter from here.' : 'Shorter again, at the same hard power.')]
       : [c('focus', 0, 'Longer, at the same power. Find a rhythm you can hold to the end of this step.')];
     out.push(st(min, x, { label: `Pyramid, ${min} min`, cues }));
     const last = i === up.length + down.length - 1;
@@ -81,7 +82,7 @@ const wt = (top: 3 | 4, ssMin: number, ssN: number, vo2: number): WorkoutBlock[]
   ...warmHard(14),
   ...pyramid(top, vo2),
   rep(ssN, 'Sweet spot',
-    st(ssMin, 0.915, { label: 'Sweet spot', cues: [c('why', 0, 'The hardest part is done. This is steady riding on legs that are already tired.', 1), c('focus', 0, 'Sweet spot: firm, but an effort you can keep up. Relax your shoulders.'), c('hard', -120, 'Two minutes left. Hold it exactly where it is.', 'last')] }),
+    st(ssMin, 0.915, { label: 'Sweet spot', cues: [c('why', 60, 'The hardest part is done. This is steady riding on legs that are already tired.', 1), c('focus', 0, 'Sweet spot: firm, but an effort you can keep up. Relax your shoulders.'), c('hard', -120, 'Two minutes left. Hold it exactly where it is.', 'last')] }),
     easy(3, again(ssN, -30, 'Another sweet spot effort next. Start it gently.'))),
   cool(5),
 ];
@@ -90,7 +91,7 @@ const wt = (top: 3 | 4, ssMin: number, ssN: number, vo2: number): WorkoutBlock[]
 const ouSet = (overs: number, over: number, sets: number): WorkoutStep[] => {
   const out: WorkoutStep[] = [];
   for (let k = 0; k < overs; k++) {
-    out.push(st(2, 0.95, { label: 'Under', cues: k === 0 ? [c('focus', 0, "Under: just below threshold. Don't ease off further than the target.")] : [c('focus', 0, 'Back under. Stay at the target: recovering while you keep riding is what this trains.')] }));
+    out.push(st(2, 0.95, { label: 'Under', cues: k === 0 ? [c('focus', 0, 'Under: just below threshold. Don’t ease off further than the target.')] : [c('focus', 0, 'Back under. Stay at the target: recovering while you keep riding is what this trains.')] }));
     out.push(st(1, over, { label: 'Over', cues: k === 0 ? [c('hard', 0, 'One minute over threshold. It should feel hard, but not as hard as you can go.'), c('why', 0, 'The harder minute tires you; the two minutes under it let you recover while you keep riding.', 1)] : [c('hard', 0, 'Over. Seated, smooth, one minute.')] }));
   }
   out.push(st(1, 0.95, { label: 'Under', cues: [c('focus', 0, 'The last minute of the set, just under threshold. Hold it to the end.'), c('hard', 0, 'The last minute of the last set. Hold it steady.', 'last')] }));
@@ -123,12 +124,12 @@ const tr = (n: number, startS: number, effortMin: number, start = 1.3): WorkoutB
   cool(7),
 ];
 
-/** On the road: a hard first minute that a rider can judge without watching a screen, then threshold. */
-const trRoad = (n: number, effortMin: number): WorkoutBlock[] => [
+/** On the road: a hard first minute, or a minute and a quarter at the upper levels, that a rider can judge without watching a screen, then threshold. */
+const trRoad = (n: number, effortMin: number, startS: 60 | 75 = 60): WorkoutBlock[] => [
   ...warmHard(14, true),
   rep(n, 'Hard starts',
-    onRoad(1, 1.2, { label: 'Hard start', cues: [c('hard', 0, 'Go. A hard minute, as if the climb had just begun.'), c('why', 0, 'After a hard start, the threshold minutes that follow feel harder. That is what you are practicing.', 1), c('hard', 0, 'Last one. Start it as hard as the first.', 'last')] }),
-    onRoad(effortMin - 1, 0.975, { label: 'Threshold', cues: [c('focus', 0, 'Now settle. Stay at the target: your legs can recover from the start while you ride.')] }),
+    onRoad(startS / 60, 1.2, { label: 'Hard start', cues: [c('hard', 0, `Go. ${startS === 60 ? 'A hard minute' : 'A hard minute and a quarter'}, as if the climb had just begun.`), c('why', 0, 'After a hard start, the threshold minutes that follow feel harder. That is what you are practicing.', 1), c('hard', 0, 'Last one. Start it as hard as the first.', 'last')] }),
+    onRoad(effortMin - startS / 60, 0.975, { label: 'Threshold', cues: [c('focus', 0, 'Now settle. Stay at the target: your legs can recover from the start while you ride.')] }),
     easySecs(210, { label: 'Easy', cues: [c('lesson', 40, 'Climbs often begin like this: you go hard at the bottom, then have to keep going.', 2), ...again(n, -30, 'Next hard start in thirty seconds.')] })),
   cool(7),
 ];
@@ -173,12 +174,12 @@ const dm = (attacks: number, climbMin: 8 | 10, attackAt = 1.3, road = false): Wo
 const hb = (thrN: number, endRounds: number, extraEnd: boolean, thrMin: number, sprintS: number): WorkoutBlock[] => [
   span(10, 0.5, 0.62, { label: 'Warm up', cues: [c('focus', 0, 'Ease in. Long day; nothing hard for nearly an hour.')] }),
   rep(endRounds, 'Endurance',
-    st(6, 0.68, { label: 'Endurance', cadence: 85, cues: [c('why', 0, 'This easy hour tires your legs a little for the harder part later. Eat and drink now.', 2), c('focus', 0, 'Easy pace. You should be able to talk in full sentences.')] }),
-    st(4, 0.68, { label: 'Endurance, quick feet', cadence: 97, cues: [c('focus', 0, 'Same easy effort, quicker legs: about 97 rpm.')] })),
+    st(6, 0.68, { label: 'Endurance', cadence: 85, cues: [c('why', 60, 'This easy hour tires your legs a little for the harder part later. Eat and drink now.', 2), c('focus', 0, 'Easy pace. You should be able to talk in full sentences.')] }),
+    st(4, 0.68, { label: 'Endurance, quick pedaling', cadence: 97, cues: [c('focus', 0, 'Same easy effort, quicker legs: about 97 rpm.')] })),
   ...(extraEnd ? [st(5, 0.68, { label: 'Endurance', cadence: 85, cues: [c('focus', 0, 'Five more easy, steady minutes before the hard part.')] })] : []),
   easy(2, [c('next', -30, `Next: ${thrN} threshold efforts on tired legs.`)]),
   rep(thrN - 1, 'Threshold',
-    st(thrMin, 0.975, { label: 'Threshold', cues: [c('hard', 0, 'You have already ridden for an hour. Hold the same power you would on fresh legs.', 1), c('focus', 0, 'Threshold. Settle in, smooth and steady.')] }),
+    st(thrMin, 0.975, { label: 'Threshold', cues: [c('hard', 60, 'You have already ridden for an hour. Hold the same power you would on fresh legs.', 1), c('focus', 0, 'Threshold. Settle in, smooth and steady.')] }),
     easy(4, [c('lesson', 60, 'Riding hard when you are tired is an ability of its own, and you are practicing it now.', 1), c('next', -30, 'Another threshold effort next. Same power.')])),
   st(thrMin, 0.975, { label: 'Threshold', cues: [c('focus', 0, 'The last threshold effort. Settle in, smooth and steady.'), c('hard', -120, 'Two minutes to go. Hold it steady to the end.')] }),
   easy(3, [c('focus', 0, 'Easy. Let your breathing settle.'), c('next', -30, 'Two short sprints to finish.')]),
@@ -214,7 +215,7 @@ const bb = (minutes: 60 | 75 | 90, sprints: 4 | 6, s: 8 | 9 | 10): WorkoutBlock[
     ...sprintBB(s, true),
     st(8, 0.7, { label: 'Endurance, lower cadence', cadence: 80, cues: [c('focus', 0, 'A touch firmer at 80 rpm. Still easy breathing.'), SPRINT_NEXT] }),
     ...sprintBB(s, false),
-    st(6, 0.6, { label: 'Endurance, quick feet', cadence: 100, cues: [c('focus', 0, 'A lighter gear and quicker legs: 100 rpm. Keep your hips still on the saddle.'), SPRINT_NEXT] }),
+    st(6, 0.6, { label: 'Endurance, quick pedaling', cadence: 100, cues: [c('focus', 0, 'A lighter gear and quicker legs: 100 rpm. Keep your hips still on the saddle.'), SPRINT_NEXT] }),
     ...sprintBB(s, false),
     st(10, 0.68, { label: 'Endurance', cadence: 90, cues: [c('focus', 0, 'Back to an easy pace at 90 rpm.'), c('lesson', 300, 'Your body gets fitter while it recovers, so easy days matter as much as hard ones.'), SPRINT_NEXT] }),
     ...sprintBB(s, false),
@@ -249,15 +250,16 @@ const bi = (top: 110 | 120, spins: 6 | 8, x: number): WorkoutBlock[] => [
 
 // ── 11. Crabtree Falls: climbing strength ────────────────────────────────────────────────────────
 /** `seatedAt`: the seated target. Standing is a clear step up, in the same gear with the legs turning quicker; on the road the two are a little further apart, so they stay two. */
-const cf = (climbs: number, standS: number, seatedRpm: 60 | 55, seatedAt = 0.83, road = false): WorkoutBlock[] => {
+const cf = (climbs: number, standS: number, seatedRpm: 60 | 55, seatedAt = 0.83, road = false, rest: 3 | 2 = 3): WorkoutBlock[] => {
   const at = (s: number, middle: number, o: Parameters<typeof secs>[2]) => secs(s, middle, o, road ? 'outdoor' : 'trainer');
   const seated = (first: boolean) => at(180, road ? 0.82 : seatedAt, { label: 'Seated climb', cadence: seatedRpm, cues: [c('focus', 0, `${seatedRpm === 60 ? 'Sixty' : 'Fifty-five'} rpm. Keep your hands light on the bars and your hips still, and push all the way round.`), ...(first ? [c('why', 0, 'Seated first, so your legs push hard at a low cadence. Standing then uses other muscles too.', 1)] : [])] });
   const stand = at(standS, road ? 0.93 : 0.915, { label: 'Standing', cadence: 70, cues: [c('hard', 0, 'Stand in the same gear and let the legs turn quicker, about 70 rpm. Let the bike move under you.')] });
   return [
     ...(road ? [warmOnRoad(12, { cadence: 90, cues: [c('focus', 0, 'Ease in. Light gear, smooth circles.')] })] : warmEasy(12, 90)),
     rep(climbs, 'Climb', seated(true), stand, seated(false), { ...stand },
-      easy(3, [c('focus', 0, 'Easy, at about 95 rpm. If your knees ache at the low cadence, stop the ride.'), c('lesson', 60, 'At a low cadence your legs push harder on each turn. It is strength training on the bike.', 2), ...again(climbs, -30, 'Next climb: seated, low cadence.')], 95)),
-    cool(7, undefined, 95),
+      easy(rest, [c('focus', 0, 'Easy, at about 95 rpm. If your knees ache at the low cadence, stop the ride.'), c('lesson', 60, 'At a low cadence your legs push harder on each turn. It is strength training on the bike.', 2), ...again(climbs, -30, 'Next climb: seated, low cadence.')], 95)),
+    // Shorter rests are made up in the cool-down, so the ride keeps its length.
+    cool(7 + climbs * (3 - rest), undefined, 95),
   ];
 };
 
@@ -286,19 +288,19 @@ const FAMILIES: FamilyDef[] = [
     levels: [
       { change: 'three VO2max efforts', blocks: sk(3, 6, 2) },
       { change: 'a fourth VO2max effort', blocks: sk(4, 6, 2) },
-      { change: 'threshold efforts of 8 minutes, and VO2max a touch harder', blocks: sk(4, 8, 2, 1.16) },
-      { change: 'a third threshold effort, and VO2max a touch harder', blocks: sk(4, 8, 3, 1.17) },
+      { change: 'threshold efforts of 8 minutes', blocks: sk(4, 8, 2, 1.16) },
+      { change: 'a third threshold effort', blocks: sk(4, 8, 3, 1.17) },
     ] },
   { key: 'woodstock-tower', name: 'Woodstock Tower', subtitle: 'A pyramid, then sweet spot', bases: ['power'],
     purpose: 'Hard efforts that get longer and then shorter, 1, 2, 3, 4, 3, 2 and 1 minutes, then firm efforts at sweet spot, just below your threshold. The short efforts share one hard VO2max target. The longest is a step easier, at threshold.',
     physiology: 'Your ability to ride very hard for one to three minutes, and then hold a firm, steady effort on tired legs.',
-    why: 'The hard target stays the same while the time changes, so you learn how each length feels and how hard to start it. After the longest effort they get shorter again, which makes the set easier to finish.',
+    why: 'The short efforts share one hard target while the time changes, so you learn how each length feels and how hard to start it. After the longest effort they get shorter again, which makes the set easier to finish.',
     levels: [
       { change: 'a pyramid to 3 minutes', blocks: wt(3, 8, 2, 1.105),
         purpose: 'Hard efforts that get longer and then shorter, 1, 2, 3, 2 and 1 minutes, then firm efforts at sweet spot, just below your threshold. The first five share one VO2max target, hard enough that you can say only a word or two.' },
       { change: 'a pyramid to 4 minutes', blocks: wt(4, 8, 2, 1.105) },
-      { change: 'sweet-spot efforts of 10 minutes, and the pyramid a touch harder', blocks: wt(4, 10, 2, 1.1075) },
-      { change: 'a third sweet-spot effort, and the pyramid a touch harder', blocks: wt(4, 10, 3, 1.11) },
+      { change: 'sweet-spot efforts of 10 minutes', blocks: wt(4, 10, 2, 1.1075) },
+      { change: 'a third sweet-spot effort', blocks: wt(4, 10, 3, 1.11) },
     ] },
   { key: 'goshen-pass', name: 'Goshen Pass', subtitle: 'Over-unders, 3 × 10 minutes', bases: ['power'],
     purpose: 'Long efforts that switch between two minutes just under threshold and one minute well over it, called over-unders. There is no easy riding inside an effort: the minutes under threshold are where you recover while still riding hard.',
@@ -307,8 +309,8 @@ const FAMILIES: FamilyDef[] = [
     levels: [
       { change: 'two sets', blocks: gp(2, 1.09, 3), subtitle: 'Over-unders, 2 × 10 minutes' },
       { change: 'a third set', blocks: gp(3, 1.09, 3) },
-      { change: 'overs a little harder', blocks: gp(3, 1.1, 3) },
-      { change: 'sets of 13 minutes, four overs each', blocks: gp(3, 1.1, 4), subtitle: 'Over-unders, 3 × 13 minutes' },
+      { change: 'overs a clear step harder', blocks: gp(3, 1.12, 3) },
+      { change: 'sets of 13 minutes, four overs each', blocks: gp(3, 1.12, 4), subtitle: 'Over-unders, 3 × 13 minutes' },
     ] },
   { key: 'edinburg-gap', name: 'Edinburg Gap', subtitle: '30/15s, then tempo on tired legs', bases: ['power'],
     purpose: 'Two sets of thirty seconds hard and fifteen easy, in which your breathing rises and stays high, then one steady effort at tempo, a comfortably hard effort, on tired legs.',
@@ -316,9 +318,9 @@ const FAMILIES: FamilyDef[] = [
     why: 'The rests are too short to recover in, so your breathing stays high for most of the set. The tempo riding afterward lets you practice holding a steady pace on tired legs.',
     levels: [
       { change: 'sets of 9 repeats', blocks: eg(9, 15, 1.25) },
-      { change: 'sets of 12 repeats, each a touch harder', blocks: eg(12, 15, 1.26) },
-      { change: 'a tempo effort of 20 minutes, and the repeats a touch harder', blocks: eg(12, 20, 1.265) },
-      { change: 'sets of 14 repeats, each a touch harder', blocks: eg(14, 20, 1.27) },
+      { change: 'sets of 12 repeats', blocks: eg(12, 15, 1.26) },
+      { change: 'a tempo effort of 20 minutes', blocks: eg(12, 20, 1.265) },
+      { change: 'sets of 14 repeats', blocks: eg(14, 20, 1.27) },
     ] },
   { key: 'thunder-ridge', name: 'Thunder Ridge', subtitle: 'Hard starts, 5 × 5 minutes', bases: ['power'],
     purpose: 'Efforts that start with less than a minute far above threshold and then settle at about threshold, close to your FTP, without a rest. Many climbs begin like this. On the road, the hard start is a full minute.',
@@ -327,8 +329,10 @@ const FAMILIES: FamilyDef[] = [
     levels: [
       { change: 'four efforts', blocks: tr(4, 40, 5), road: trRoad(4, 5), subtitle: 'Hard starts, 4 × 5 minutes' },
       { change: 'a fifth effort', blocks: tr(5, 40, 5), road: trRoad(5, 5) },
-      { change: 'hard starts of 50 seconds', blocks: tr(5, 50, 5), road: trRoad(5, 5) },
-      { change: 'efforts of 6 minutes, and the starts a touch harder', blocks: tr(5, 50, 6, 1.31), road: trRoad(5, 6), subtitle: 'Hard starts, 5 × 6 minutes' },
+      { change: 'hard starts of 50 seconds, or a minute and a quarter on the road', blocks: tr(5, 50, 5), road: trRoad(5, 5, 75), subtitle: 'Hard starts, 5 × 5 minutes, longer starts',
+        purpose: 'Efforts that start with less than a minute far above threshold and then settle at about threshold, close to your FTP, without a rest. Many climbs begin like this. On the road, the hard start is a minute and a quarter.' },
+      { change: 'efforts of 6 minutes', blocks: tr(5, 50, 6, 1.31), road: trRoad(5, 6, 75), subtitle: 'Hard starts, 5 × 6 minutes',
+        purpose: 'Efforts that start with less than a minute far above threshold and then settle at about threshold, close to your FTP, without a rest. Many climbs begin like this. On the road, the hard start is a minute and a quarter.' },
     ] },
   { key: 'damascus', name: 'Damascus', subtitle: 'Race simulation, 75 minutes', bases: ['power'],
     purpose: 'A ride that follows the pattern of a road race: short pushes to stay with the group, hard attacks that you follow with five minutes at threshold, a climb that gets steeper at the top, and an all-out sprint on tired legs.',
@@ -338,8 +342,8 @@ const FAMILIES: FamilyDef[] = [
       { change: 'one attack', blocks: dm(1, 8, 1.28), road: dm(1, 8, 1.28, true), subtitle: 'Race simulation, 66 minutes',
         purpose: 'A ride that follows the pattern of a road race: short pushes to stay with the group, one hard attack that you follow with five minutes at threshold, a climb that gets steeper at the top, and an all-out sprint on tired legs.',
         why: 'The efforts come in the order they often do in a race: short pushes in the group first, then an attack, then a climb, and a sprint when you are already tired.' },
-      { change: 'a second attack, and both a touch harder', blocks: dm(2, 8), road: dm(2, 8, 1.3, true) },
-      { change: 'a climb of 10 minutes, and attacks a touch harder', blocks: dm(2, 10, 1.31), road: dm(2, 10, 1.31, true), subtitle: 'Race simulation, 77 minutes' },
+      { change: 'a second attack', blocks: dm(2, 8), road: dm(2, 8, 1.3, true) },
+      { change: 'a climb of 10 minutes', blocks: dm(2, 10, 1.31), road: dm(2, 10, 1.31, true), subtitle: 'Race simulation, 77 minutes' },
       { change: 'a third attack', blocks: dm(3, 10, 1.31), road: dm(3, 10, 1.31, true), subtitle: 'Race simulation, 86 minutes' },
     ] },
   { key: 'high-bridge', name: 'High Bridge', subtitle: 'Threshold late, on tired legs', bases: ['power', 'hr'],
@@ -376,7 +380,7 @@ const FAMILIES: FamilyDef[] = [
     indoorWhy: 'Holding 120 rpm at light resistance needs the steady surface of a trainer.',
     purpose: 'Practice at pedaling fast: sets in which the cadence goes up a minute at a time, then twenty-second spells at about 120 rpm. The resistance stays light. Nothing here is hard on your legs or lungs, but it takes attention.',
     physiology: 'How fast and how smoothly you can pedal. It does little for your fitness, and is not meant to.',
-    why: 'The cadence goes up in steps first, so that your legs get used to each speed. The fastest pedaling comes last, once it feels smooth. The resistance stays light so that you can think about how you pedal.',
+    why: 'The cadence goes up in steps first, so that your legs get used to each speed. The short spells of fast pedaling come last, once it feels smooth. The resistance stays light so that you can think about how you pedal.',
     levels: [
       { change: 'ladders to 110 rpm', blocks: bi(110, 6, 0.5) },
       { change: 'ladders to 120 rpm', blocks: bi(120, 6, 0.5) },
@@ -391,18 +395,18 @@ const FAMILIES: FamilyDef[] = [
       { change: 'three climbs', blocks: cf(3, 60, 60), road: cf(3, 60, 60, 0.83, true) },
       { change: 'a fourth climb', blocks: cf(4, 60, 60), road: cf(4, 60, 60, 0.83, true) },
       { change: 'standing spells of 90 seconds', blocks: cf(4, 90, 60), road: cf(4, 90, 60, 0.83, true) },
-      { change: 'seated at 55 rpm, and a little firmer', blocks: cf(4, 90, 55, 0.84), road: cf(4, 90, 55, 0.84, true) },
+      { change: 'seated at 55 rpm, and 2 easy minutes between climbs instead of 3', blocks: cf(4, 90, 55, 0.84, false, 2), road: cf(4, 90, 55, 0.84, true, 2) },
     ] },
   { key: 'first-landing', name: 'First Landing', subtitle: 'Steady hands', bases: ['power', 'hr'], easyDay: true, skills: ['steady-power', 'single-leg', 'breathing'],
     indoorWhy: 'Pedaling with one leg is not safe on the road.',
-    purpose: 'Easy riding that takes attention: holding your power as still as you can, pedaling with one leg at a time against light resistance, and breathing in time with your pedaling.',
+    purpose: 'Easy riding that takes attention: holding your power as still as you can, with the trainer not set to hold it for you, pedaling with one leg at a time against light resistance, and breathing in time with your pedaling.',
     physiology: 'Control: steady power, a smooth pedal stroke and calm breathing. It does little for your fitness, and is not meant to.',
     why: 'Holding a steady power comes first, while you are fresh enough to notice small changes. One-legged pedaling comes next, against light resistance, and the breathing practice comes last, when you are settled.',
     levels: [
       { change: 'two steady parts', blocks: fl(2, 0.65, 30) },
       { change: 'a third steady part', blocks: fl(3, 0.65, 30) },
-      { change: 'steady parts a little firmer', blocks: fl(3, 0.665, 30) },
-      { change: 'single-leg spells of 45 seconds', blocks: fl(3, 0.665, 45) },
+      { change: 'steady parts a step firmer, still easy zone 2 riding', blocks: fl(3, 0.69, 30) },
+      { change: 'single-leg spells of 45 seconds', blocks: fl(3, 0.69, 45) },
     ] },
 ];
 

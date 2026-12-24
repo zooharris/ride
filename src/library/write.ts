@@ -16,7 +16,7 @@ import { ALL_OUT_STANDIN } from './trains';
  *    VO2max beside VO2max, 15 for zone 2 beside tempo. A ride that cannot be written so has a `road` version of its own.
  */
 
-export type Cue = { at: number; text: string; rep?: number | 'last'; kind?: CueKind };
+export type Cue = { at: number; text: string; rep?: number | 'last'; kind?: CueKind; road?: string };
 export type Opts = { label?: string; cadence?: number; cues?: Cue[] };
 
 /** What easy riding is ridden at: what the trainer holds and planned load counts. */
@@ -32,6 +32,16 @@ export function secs(seconds: number, middle: number, o: Opts = {}, where: Where
   const half = widthOf(kindOf(middle), seconds, where) / 2;
   return { kind: 'step', seconds, intensity: r3(middle - half), intensityHigh: r3(middle + half), ...o };
 }
+/**
+ * What is said during the twenty minutes of both FTP tests. The trainer lets go for them: held at a share of the FTP the
+ * rider already has, their average, and so the result, could only be that share again (24 Dec 2026).
+ */
+export const TWENTY_MINUTE_CUES: Cue[] = [
+  { at: 0, text: 'The test: the highest power you can hold evenly for the whole 20 minutes.' },
+  { at: 20, text: 'The trainer has let go. Set the power yourself, with your gears.', road: 'Set the power yourself, and keep it even from the start.' },
+  { at: 600, text: 'Halfway. Keep the power where it is.' },
+  { at: -60, text: 'Last minute. Hold it to the end.' },
+];
 /** An effort by its minutes and the middle of its target. */
 export const st = (minutes: number, middle: number, o: Opts = {}): WorkoutStep => secs(m(minutes), middle, o);
 /** The same with the road's wider range, for a road version written by hand. */
@@ -46,6 +56,17 @@ const EASE_IN = 'Ease in. Ride gently and let your legs warm up before the pace 
 export const warm = (minutes: number, o: Opts = {}): WorkoutStep => span(minutes, 0.5, 0.65, { label: 'Warm up', cues: [{ at: 0, text: EASE_IN }], ...o });
 /** The same on the road. */
 export const warmOnRoad = (minutes: number, o: Opts = {}): WorkoutStep => span(minutes, 0.485, 0.665, { label: 'Warm up', cues: [{ at: 0, text: EASE_IN }], ...o });
+/**
+ * The warm-up before work above threshold (the ride design guide: ten minutes or more, with a minute near threshold): easy
+ * riding, a minute of tempo, a minute at threshold and two easy. It lasts as long as the plain one it takes the place of.
+ */
+export const warmFirm = (minutes: number, road = false): WorkoutStep[] => [
+  (road ? warmOnRoad : warm)(minutes - 4),
+  (road ? onRoad : st)(1, 0.83, { label: 'Warm up, building', cues: [{ at: 0, text: 'Build up to tempo for a minute. Your breathing gets deeper but stays under control.' }] }),
+  (road ? onRoad : st)(1, 0.95, { label: 'Warm up, firmer', cues: [{ at: 0, text: 'One firm minute, near threshold, so that the first hard effort is less of a shock.' }] }),
+  easy(2, { cues: [{ at: 0, text: 'Easy for two minutes. The harder riding starts next.' }] }),
+];
+
 /** The cool-down. It stays a step of its own after the last recovery: it asks for the same easy riding, and says the work is over. */
 export const cool = (minutes: number, text = 'The main part is done. Pedal easily to the end.', o: Opts = {}): WorkoutStep => easySecs(m(minutes), { label: 'Cool down', cues: [{ at: 0, text }], ...o });
 export const z2 = (minutes: number, o: Opts = {}): WorkoutStep => st(minutes, 0.66, { label: 'Zone 2', ...o });
@@ -76,8 +97,8 @@ export const WHY_BUILDING = 'The target stays the same through each effort. You 
 export function descending(label: string, lengths: number[], middle: number, rest: WorkoutStep, cues?: Cue[]): WorkoutStep[] {
   const n = lengths.length;
   return lengths.flatMap((min, k): WorkoutStep[] => [
-    st(min, middle, { label: `${label} ${k + 1} of ${n}`, cues: k === 0 ? cues ?? [{ at: 0, text: 'The longest of the set. Settle in.', kind: 'focus' }]
-      : k === n - 1 ? [{ at: 0, text: min < lengths[k - 1] ? 'The last and the shortest, at the same target. Steady to the end.' : 'The last one, at the same target. Steady to the end.', kind: 'hard' }]
+    st(min, middle, { label: `${label} ${k + 1} of ${n}`, cues: k === 0 ? cues ?? [{ at: 0, text: n === 2 ? 'The longer of the two. Settle in.' : 'The longest of the set. Settle in.', kind: 'focus' }]
+      : k === n - 1 ? [{ at: 0, text: n === 2 ? 'The shorter one, at the same target. Steady to the end.' : min < lengths[k - 1] ? 'The last and the shortest, at the same target. Steady to the end.' : 'The last one, at the same target. Steady to the end.', kind: 'hard' }]
       : [{ at: 0, text: min < lengths[k - 1] ? 'A little shorter now, at the same target. Keep it smooth.' : 'The same again. Keep it smooth.', kind: 'focus' }] }),
     { ...rest }]);
 }
@@ -92,12 +113,13 @@ export const fastStarts = (times: number, label: string, minutes: number, rest: 
 export const WHY_FAST_STARTS = 'On the trainer, the first minute of each effort is harder than the rest. It brings your breathing up sooner, so you spend more of the effort breathing hard, which is what this ride is for.';
 
 const WAVES = [
-  { min: 20, cadence: 90, label: 'Zone 2', text: 'Easy pace at about 90 rpm. You should be able to talk in full sentences.' },
+  { min: 25, cadence: 90, label: 'Zone 2', text: 'Easy pace at about 90 rpm. You should be able to talk in full sentences.' },
   { min: 10, cadence: 80, label: 'Zone 2, bigger gear', text: 'The same easy effort in a bigger gear: about 80 rpm. Still easy to talk.' },
-  { min: 15, cadence: 100, label: 'Zone 2, quick feet', text: 'A lighter gear now, about 100 rpm. Keep your hips still. The effort does not go up.' },
+  { min: 5, cadence: 100, label: 'Zone 2, quick pedaling', text: 'A lighter gear for five minutes, about 100 rpm. Keep your hips still. The effort does not go up.' },
 ];
 /**
- * A long steady block in waves of cadence: 20, 10 and 15 minutes in turn at about 90, 80 and 100 rpm, at one easy effort.
+ * A long steady block in waves of cadence: 25, 10 and 5 minutes in turn at about 90, 80 and 100 rpm, at one easy effort.
+ * Quick pedaling comes five minutes at a time: a quarter of an hour of it, again and again, is tiring for most riders.
  * A last piece under five minutes joins the one before. `cues` are timed from the start of the block, each said in
  * whichever wave it falls in.
  */

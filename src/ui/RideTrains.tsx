@@ -28,7 +28,7 @@ export function RideTrains({ w }: { w: Workout }) {
       {levels.length > 1 && (
         <section class="section">
           <h2>Its family</h2>
-          <p class="faint small" style="margin:4px 0 8px">The same ride at {levels.length} levels; each asks a little more than the one before.</p>
+          <p class="faint small" style="margin:4px 0 8px">{seriesId!.startsWith('g-') ? <>The same ride at {levels.length} levels; each asks a little more than the one before.</> : <>{levels.length} rides of the same kind, in order of how much work they add up to.</>}</p>
           <ol class="fam" role="list">
             {levels.map((x) => {
               const s = workoutStats(x.blocks);
@@ -58,11 +58,11 @@ export function RideTrains({ w }: { w: Workout }) {
 export function TrainsLine({ w }: { w: Pick<Workout, 'blocks' | 'family' | 'skills'> }) {
   const t = trainsOf(w);
   const low = (n: string) => n.toLowerCase().replace('vo2max', 'VO2max');
-  const got = t.parts.filter((p) => p.counts).map((p) => `${low(SYSTEM[p.sys].name)}, ${amountWords(p)}`);
+  const got = t.parts.filter((p) => p.counts).map((p) => `${low(SYSTEM[p.sys].name)}, ${amountWords(p)}${p.rests ? ' counting the short rests' : ''}`);
   const listed = (xs: string[]) => (xs.length === 1 ? xs[0] : xs.length === 2 ? `${xs[0]}, and ${xs[1]}` : `${xs.slice(0, -1).join('; ')}; and ${xs[xs.length - 1]}`);
   const touched = t.touches.length ? listed(t.touches.map((p) => `${low(SYSTEM[p.sys].name)}, ${amountWords(p)}`)) : '';
   const said = got.length === 0
-    ? (w.skills?.length ? 'a skill rather than an energy system' : 'nothing hard or long enough to count: an easy ride')
+    ? (w.skills?.length ? 'a skill, not fitness' : 'nothing hard or long enough to count: an easy ride')
     : listed(got);
   return <p class="trains-line" style="margin:0"><b>Trains:</b> {said}.{touched ? <> <span class="muted"><b>Also touches:</b> {touched}.</span></> : null}</p>;
 }

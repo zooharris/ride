@@ -53,7 +53,7 @@ describe('the rides written for it', () => {
     }
   });
   it('a ride that works by heart rate asks it to follow nothing shorter than two minutes; a sprint has no target to follow', () => {
-    for (const w of rides.filter((x) => x.bases.includes('hr'))) for (const { step: s } of flattenStepsWithSets(w.blocks)) if (s.intensity >= 0.88 && !s.allOut) expect(s.seconds, w.name).toBeGreaterThanOrEqual(120);
+    for (const w of rides.filter((x) => x.bases.includes('hr'))) for (const { step: s } of flattenStepsWithSets(w.blocks)) if (s.intensity >= 0.88 && !s.allOut && !/^warm/i.test(s.label ?? '')) expect(s.seconds, w.name).toBeGreaterThanOrEqual(120);
   });
   it('the road has the same steps as the trainer', () => {
     for (const w of rides) expect(flattenStepsWithSets(rideVersion(w, 'outdoor').blocks).map((x) => x.step.seconds), w.name).toEqual(flattenStepsWithSets(w.blocks).map((x) => x.step.seconds));

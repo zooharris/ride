@@ -103,7 +103,7 @@ export function WeekBar({ week, children }: { week: WeekSummary; children?: prea
         <h2>{fmtDate(week.start, { month: 'short', day: 'numeric' })} – {fmtDate(week.days[6].date, { month: 'short', day: 'numeric' })}</h2>
         <div class="wb-stats small muted">
           <span title="Hours done of hours planned"><b class="num">{hoursLabel(week.doneMinutes)}</b> of {hoursLabel(week.plannedMinutes)}</span>
-          <span title={`${metricNames().load} done, of planned`}><b class="num">{week.doneTss}</b> of {week.plannedTss} {midSentence(metricNames().load)}</span>
+          <span title={`Done, of planned. ${fullNameTip('load')}`}><b class="num">{week.doneTss}</b> of {week.plannedTss} {midSentence(metricNames().load)}</span>
           <KindStack week={week} width={120} />
         </div>
       </div>

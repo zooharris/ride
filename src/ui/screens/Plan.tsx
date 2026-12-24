@@ -301,7 +301,7 @@ export function Plan({ data }: { data: AppData }) {
                             {s.kind === 'ride' ? <WorkoutProfile blocks={s.workout.blocks} height={28} ratio={2.2} /> : <KindDot kind={s.kind} big />}
                             <div class="t">
                               <b>{s.workout.name} <span class="faint" style="font-weight:400">· {fmtDate(s.date, { weekday: 'short', day: 'numeric' })}</span></b>
-                              <span>{clock(s.seconds)} · {s.workout.test === 'ramp' && !shown(s.workout, profile).load ? '' : `${s.kind === 'ride' ? metricNames().load : oneLoadName()} ${s.tss} · `}{s.kind === 'ride' ? FAMILY_LABEL[s.workout.family] : KIND_LABEL[s.kind]}</span>
+                              <span title={s.kind === 'ride' ? fullNameTip('load') : undefined}>{clock(s.seconds)} · {s.workout.test === 'ramp' && !shown(s.workout, profile).load ? '' : `${s.kind === 'ride' ? metricNames().load : oneLoadName()} ${s.tss} · `}{s.kind === 'ride' ? FAMILY_LABEL[s.workout.family] : KIND_LABEL[s.kind]}</span>
                               <div class="muted small" style="margin-top:4px;white-space:normal;line-height:1.4">{s.reason}</div>
                             </div>
                           </div>

@@ -26,7 +26,7 @@ import { db, getSetting, setSetting } from '../data/db';
 import { putRecording, patchRecording, getRecording } from '../player/rides';
 import { BEAT_MS, holdRide, releaseRide } from '../player/inHand';
 import { markMine, onlyKnown } from '../engine/known';
-import { bandOf, breathShown, ewma, settle, type Settled } from '../player/smooth';
+import { agreedBand, bandOf, breathShown, ewma, settle, type Settled } from '../player/smooth';
 import type { Recording } from '../player/types';
 import { hrCue, type Cue, type CueState } from '../player/hrCue';
 import { practiceLimit, type StcSetup } from '../player/stcTest';
@@ -331,7 +331,7 @@ function second(now: number) {
     a.markerWatts = ewma(a.markerWatts, a.live.watts);
     if (step) {
       const b = targetBand(step, 'power', a.setup.profile, a.engine.scale);
-      a.band = settle(a.band, bandOf(a.markerWatts, b.low, b.high));
+      a.band = settle(a.band, agreedBand(a.markerWatts, a.shownWatts, b.low, b.high));
     }
   }
   if (!replaying && byHr && a.timeline.length && (a.engine.mode === 'erg' || a.hrLost)) steerByHr(a, now, step, a.live.bpm != null ? lastHr(30) : undefined);

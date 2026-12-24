@@ -304,7 +304,7 @@ describe('the ride engine', () => {
   });
 });
 
-import { bandOf, ewma, settle, type Settled } from './smooth';
+import { agreedBand, bandOf, bandWords, ewma, settle, type Settled } from './smooth';
 
 describe('the calm power marker', () => {
   it('follows a jittery ride far more steadily than the raw numbers', () => {
@@ -363,5 +363,26 @@ describe('what the trainer will be asked for from here on (26 Nov 2026)', () => 
     const { e, now } = riding();
     e.pause(now);
     expect(e.foresee(now, 300)).toEqual([]);
+  });
+});
+
+describe('the words under the bar agree with the big number (24 Dec 2026)', () => {
+  it('a step up: the number reaches the range before the calmer marker does, and nothing says "under" from then on', () => {
+    const low = 230, high = 250; let marker: number | undefined = 140, band: Settled = { count: 0 }; const recent = [140, 140, 140];
+    let trailed = 0;
+    for (const w of [160, 190, 220, 238, 240, 241, 239, 240, 240, 240, 240]) {
+      marker = ewma(marker, w); recent.push(w); recent.shift();
+      const shown = Math.round(recent.reduce((a, b) => a + b, 0) / 3), inside = bandOf(shown, low, high) === 'on';
+      band = settle(band, agreedBand(marker, shown, low, high));
+      if (inside && bandOf(marker, low, high) !== 'on') trailed++;
+      const words = bandWords(band.state, marker, shown, low, high);
+      if (inside) expect(words).toBe('In the range'); else expect(words).toBe(`${low - shown} W under the range`);
+    }
+    expect(trailed).toBeGreaterThan(0); expect(band.state).toBe('on');
+  });
+  it('out of the range, says by how much from the number shown; with none yet, nothing', () => {
+    expect(bandWords('over', 262, 260, 230, 250)).toBe('10 W over the range');
+    expect(bandWords('under', 226, 229.6, 230, 250)).toBe('1 W under the range');
+    expect(bandWords(undefined, undefined, 240, 230, 250)).toBe('');
   });
 });

@@ -1,4 +1,5 @@
 import { fullNameTip, leadTerm } from '../glossary';
+import { agreedBand, bandWords } from '../../player/smooth';
 import { plural } from '../../engine/plural';
 import { HEALTH_SAVE, saveSession } from '../../health';
 import { appHealth } from '../../shell';
@@ -402,7 +403,10 @@ function RideBoard({ ride, profile, rider, shape }: { ride: ActiveRide; profile:
   const cadence = ride.live.cadence != null ? Math.round(ride.live.cadence) : undefined;
   const speed = ride.live.speedKmh != null ? mph(ride.live.speedKmh, profile) : undefined;
   const lthrKnown = !!knownLthr(profile);
-  const st = step && !step.step.allOut ? ride.band.state : undefined;
+  const settledAs = step && !step.step.allOut ? ride.band.state : undefined;
+  // By power, a number inside the range is never said to be under or over it (player/smooth).
+  const pb = settledAs && !byHr && !byBreath && ride.shownWatts != null && knownFtp(profile) ? targetBand(step!, 'power', profile, e.scale) : undefined;
+  const st = pb && agreedBand(ride.shownWatts!, ride.shownWatts, pb.low, pb.high) === 'on' ? 'on' : settledAs;
   const zoneWord = st === 'on' ? 'in zone' : st === 'under' ? 'below zone' : st === 'over' ? 'above zone' : undefined;
 
   // The live readings in brief, for the Workout page.
@@ -840,7 +844,7 @@ function Hero({ ride, profile, trainerOk, bare }: { ride: ActiveRide; profile: P
   const w = ride.shownWatts;
   // The marker and the label use the calmer reading (smooth.ts); the big number stays the rider's chosen average.
   const mw = ride.markerWatts ?? w;
-  const state = band && mw != null ? ride.band.state : undefined;
+  const settled = band && mw != null ? ride.band.state : undefined, state = settled && agreedBand(mw!, w, band!.low, band!.high) === 'on' ? 'on' : settled;
   const span = band ? Math.max(30, band.mid * 0.25) : 1;
   const pos = (x: number) => Math.max(0, Math.min(100, band ? ((x - (band.mid - span)) / (2 * span)) * 100 : 50));
   const ergNow = e.mode === 'erg' && trainerOk;
@@ -859,7 +863,7 @@ function Hero({ ride, profile, trainerOk, bare }: { ride: ActiveRide; profile: P
             <div class="rd-band-ok" style={`left:${pos(band.low)}%;width:${Math.max(2, pos(band.high) - pos(band.low))}%`} />
             {mw != null && <div class="rd-band-mark" style={`left:${pos(mw)}%`} />}
           </div>
-          <div class="rd-band-words"><span>Too easy</span><span>{mw != null ? (state === 'on' || (mw >= band.low && mw <= band.high) ? 'In the range' : `${Math.max(1, Math.round(mw < band.low ? band.low - mw : mw - band.high))} W ${mw < band.low ? 'under' : 'over'} the range`) : ''}</span><span>Too hard</span></div>
+          <div class="rd-band-words"><span>Too easy</span><span>{bandWords(state, mw, w, band.low, band.high)}</span><span>Too hard</span></div>
         </>
       ) : <div class="rd-target"><span class="muted">{e.workoutDone && ride.timeline.length ? 'Workout complete: ride on, or end the ride.' : step?.step.allOut ? ALL_OUT_WORDS : noNumber && step ? `Zone ${step.zone}, ${pct(step.mid * e.scale)} of FTP, by feel: your FTP is not known yet.` : 'Free ride: no target.'}</span></div>}
       {!bare && <><div class="rd-grow" /><PowerControls ride={ride} trainerOk={trainerOk} /></>}

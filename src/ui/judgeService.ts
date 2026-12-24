@@ -1,4 +1,5 @@
 import { shown } from '../player/shown';
+import { asPlacedThen } from '../data/uppervilleMove';
 import { formZone } from '../engine/formZones';
 import { plural } from '../engine/plural';
 import { loadsOf, NUMBERS_NOW, rideLoad, plannedLoad, withNumbers, type NumbersSet } from '../engine/metrics';
@@ -404,7 +405,7 @@ export async function applyJudged(data: AppData, changes: ResolvedChange[], acti
   if (j && made) {
     const applied = new Set(changes.map((x) => `${x.action}|${x.plannedId ?? ''}|${x.workoutId ?? ''}|${x.date}`));
     const left = j.changes.filter((x) => !applied.has(`${x.action}|${x.plannedId ?? ''}|${x.workoutId ?? ''}|${x.date}`));
-    await setSetting(JUDGMENT_KEY, { ...j, changes: left, sig: signatureOf({ ...data, planned: await db.planned.toArray() }) });
+    await setSetting(JUDGMENT_KEY, { ...j, changes: left, sig: signatureOf({ ...data, planned: asPlacedThen(await db.planned.toArray()) }) });
   }
   notify();
   return { made, wereSent };

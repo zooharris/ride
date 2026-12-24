@@ -1,4 +1,5 @@
 import { rideLoad, fixedNumbers } from '../engine/metrics';
+import { asPlacedThen, CLARKES_GAP, gaveOldUpperville, UPPERVILLE } from '../data/uppervilleMove';
 import { BREATH_TABLE, type BreathPowerTable } from '../player/breathControl';
 import { canSendByBreath, shapedForSend } from '../library/breathSend';
 import { basisFor, defaultWhere, hasTwoVersions, onGarmin, REMEMBERED, remembering, rideOn, sendDefault, setRemembered, type SendChoice } from '../library/sendWhere';
@@ -525,22 +526,6 @@ export async function nameRideSessions(): Promise<number> {
   return n;
 }
 
-/** The Library ride Upperville, "Sweet Spot 4 x 15", and Clarke's Gap, "Long 2:30". */
-const UPPERVILLE = 'trail-ss-4x15', CLARKES_GAP = 'trail-long-150';
-/**
- * The reasons a plan gives a day meant for tempo or harder: those a plan built since the correction gives Upperville. The
- * old one had no tempo in it, so the easy days it was put on never say this.
- */
-const HARD_REASON = /with tempo late|^(Tempo|Sweet spot|Threshold work|VO2max work|Short, sharp efforts): this week asks for/;
-
-/**
- * Did a plan put the old Upperville here? The plan's own sessions carry its id and its name for
- * the week; one the rider added has neither, one the coach added has no name for the week, and one the rider (or a
- * change of the coach's they accepted) put in place of another says when, or, before 10 Dec 2026, is marked as edited
- * without having been moved. A plan's session that was only moved is still the plan's.
- */
-const gaveOldUpperville = (p: PlannedWorkout): boolean =>
-  p.workoutId === UPPERVILLE && !!p.planId && !!p.note && !p.replacedAt && !(p.userEdited && !p.movedFrom) && !HARD_REASON.test(p.reason ?? '');
 /** The same, on a day still to do. */
 const isOldUpperville = (p: PlannedWorkout, t: string): boolean => gaveOldUpperville(p) && p.date >= t && p.status !== 'completed' && !p.activityId;
 
@@ -1011,7 +996,7 @@ export function recentNoteLines(notes: { date: string; text?: string; badWellnes
 /** The calendar as it is now in storage, for a re-check right after the plan changed (the screen's copy updates a moment later). */
 export async function freshData(data: AppData): Promise<AppData> {
   const [planned, mine] = await Promise.all([db.planned.toArray(), db.workouts.toArray()]);
-  return { ...data, planned, mine };
+  return { ...data, planned: asPlacedThen(planned), mine };
 }
 
 /** The planned load of one workout: a ride from its steps, anything else from its estimate. */

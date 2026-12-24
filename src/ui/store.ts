@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { asPlacedThen } from '../data/uppervilleMove';
 import { db, getSetting, loadProfile, setSetting } from '../data/db';
 import { walkBand } from '../engine/foot';
 import type { ActivityEdit, DayNote, Equipment, PlannedWorkout, Profile, Ride, Wellness, Workout } from '../engine/types';
@@ -61,7 +62,7 @@ let rechecked = false;
 
 /** Everything the screens read, as it is in storage now. Also used by the automatic pull to give the coach the same picture. */
 export async function loadAppData(): Promise<AppData> {
-  const [profile, planned, ridesAll, wellnessAll, mine, dayNotes, edits] = await Promise.all([
+  const [profile, stored, ridesAll, wellnessAll, mine, dayNotes, edits] = await Promise.all([
     loadProfile(),
     db.planned.toArray(),
     db.rides.orderBy('date').reverse().toArray(),
@@ -70,6 +71,7 @@ export async function loadAppData(): Promise<AppData> {
     db.dayNotes.toArray(),
     db.activityEdits.toArray(),
   ]);
+  const planned = asPlacedThen(stored);
   // The family of metrics that leads, before anything is worked out from the data (Build 1, Stage 1).
   await refreshMetrics();
   // Which version each day shows (library/sendWhere): the plans' outdoor days, and what the rider chose last when sending.

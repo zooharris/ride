@@ -136,6 +136,61 @@ describe('an old Upperville already ridden', () => {
   });
 });
 
+describe('an old Upperville already ridden is compared with the ride it was', () => {
+  const P = { ...DEFAULT_PROFILE, id: 'me', ftp: 200, lthr: 160, maxHr: 180 };
+  const time = Array.from({ length: 9000 }, (_, i) => i);
+  /** Two and a half hours held in zone 2: the old ride, ridden as asked. */
+  const streams = { time, watts: time.map(() => 132), heartrate: time.map(() => 130) };
+  const ride = (id: string, date: string) => ({ id, date, startTime: `${date}T08:00:00`, name: 'Upperville', type: 'Ride', sport: 'ride', seconds: 9000, movingSeconds: 9000, tss: 107, icuLoad: 107, normalizedPower: 132, averagePower: 132, averageHr: 130, intensityFactor: 0.66, effectiveFrom: 'recording', effectivePower: 132, effectiveLoad: 107 });
+  const rode = (id: string, date: string, over: Partial<PlannedWorkout> = {}) => entry(id, { date, status: 'completed', activityId: `r-${id}`, ...over });
+  const CHOSEN = { planId: undefined, planName: undefined, note: undefined, reason: undefined };
+
+  it('its page, its read and the hard-session judging behind FTP all hold it to Clarke’s Gap; the stored entry is untouched', async () => {
+    const { loadAppData, findWorkout } = await import('../ui/store');
+    const { curveContext, curveRecord } = await import('../ui/powerCurves');
+    const { buildReads, readsInput } = await import('../ui/reads');
+    const { scoreRide } = await import('../engine/compliance');
+    const planned = [rode('easy', '2026-12-20'), rode('later', '2026-12-28'), rode('chosen-then', '2026-12-19', CHOSEN), rode('chosen-now', '2026-12-29', CHOSEN), rode('meant', '2026-12-30', { reason: 'Sweet spot: this week asks for 55 minutes just under FTP.' })];
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-31T12:00:00'));
+    await untracked(async () => {
+      await db.profile.put(P as never);
+      await db.planned.bulkPut(planned);
+      await db.rides.bulkPut(planned.map((p) => ride(p.activityId!, p.date)) as never[]);
+    });
+    const data = await loadAppData();
+    const against = Object.fromEntries(data.planned.map((p) => [p.id, p.workoutId]));
+    expect(against).toEqual({ easy: SAME, later: SAME, 'chosen-then': SAME, 'chosen-now': OLD, meant: OLD });
+    // The activity page and the list: time and load against the plan.
+    const says = (id: string) => scoreRide(findWorkout(data.mine, against[id])!, data.rides.find((r) => r.id === `r-${id}`)!).verdict;
+    expect(['easy', 'later', 'chosen-then'].map(says)).toEqual(['nailed', 'nailed', 'nailed']);
+    expect(says('chosen-now')).not.toBe('nailed');
+    // The hard sessions behind an FTP suggestion: this was not one.
+    const ctx = curveContext(data.profile, data.planned, (id) => findWorkout(data.mine, id));
+    const judged = (id: string) => curveRecord(data.rides.find((r) => r.id === `r-${id}`)!, streams, ctx).verdict?.kind;
+    expect(['easy', 'later', 'chosen-then', 'chosen-now'].map(judged)).toEqual([undefined, undefined, undefined, 'short']);
+    // The read kept for each activity names the ride it was; one kept from before is made again.
+    await untracked(() => db.reads.put({ id: 'r-easy', planned: { workoutId: OLD, name: 'Upperville', steps: [], verdict: { kind: 'short' } } } as never));
+    await buildReads(readsInput(data));
+    expect((await db.reads.get('r-easy'))?.planned).toMatchObject({ workoutId: SAME });
+    expect((await db.reads.get('r-easy'))?.planned?.verdict).toBeUndefined();
+    expect((await db.planned.toArray()).every((p) => p.workoutId === OLD)).toBe(true);
+  });
+
+  it('a verdict kept while it was held to the corrected ride is judged again', async () => {
+    const { buildPowerCurves, curveContext, curveRecord } = await import('../ui/powerCurves');
+    const { loadAppData, findWorkout } = await import('../ui/store');
+    const date = addDays(today(), -3), p = rode('easy', date);
+    await untracked(async () => { await db.profile.put(P as never); await db.planned.put(p); await db.rides.put(ride('r-easy', date) as never); await db.streams.put({ id: 'r-easy', ...streams, at: new Date().toISOString() } as never); });
+    const data = await loadAppData(), find = (id: string) => findWorkout(data.mine, id);
+    const wrong = curveRecord(data.rides[0], streams, curveContext(data.profile, [p], find));
+    expect(wrong.verdict?.kind).toBe('short');
+    await untracked(() => db.powerCurves.put(wrong as never));
+    await new Promise<void>((done) => { let stop = () => undefined as void; stop = buildPowerCurves(data.rides, (x) => { if (x.done >= x.total) { stop(); done(); } }, curveContext(data.profile, data.planned, find)); });
+    expect((await db.powerCurves.get('r-easy'))?.verdict).toBeUndefined();
+  });
+});
+
 /** The app's own modules, loaded afresh after vi.resetModules. */
 const start = async () => ({ ...(await import('./db')), ...(await import('../ui/store')), ...(await import('../ui/planService')) });
 

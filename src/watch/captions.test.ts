@@ -9,6 +9,11 @@ import opentype from 'opentype.js';
 import { WATCH_FIELDS } from './pages';
 import { fullCaption, shortCaption } from './captions';
 import { loadSettings } from '../settings';
+import { LIBRARY } from '../cycling/library/workouts';
+import { onlyCadenceChanges } from '../cycling/player/timeline';
+import { roadSteps } from '../engine/road';
+import { clockText } from '../engine/fields';
+import { watchName } from './frame';
 
 const font = opentype.loadSync(new URL('../../ios/App/Watch/Fonts/BarlowSemiCondensed-SemiBold.ttf', import.meta.url).pathname);
 const width = (t: string) => font.getAdvanceWidth(t.toUpperCase(), 19) + 1.5 * (t.length - 1);
@@ -37,5 +42,20 @@ describe('the watch captions', () => {
     expect(cell).toMatch(/ViewThatFits\(in: \.horizontal\)/);
     expect(cell).toMatch(/r\.short/);
     expect(readFileSync(new URL('../../ios/App/Watch/Style.swift', import.meta.url), 'utf8')).toMatch(/struct Caption[\s\S]*?\.minimumScaleFactor\(0\.7\)/);
+  });
+  it('every step of every Library ride fits the watch\'s workout page: its caption beside the clock, and the Next line', () => {
+    // Pages.swift, WorkoutPage: over 20 characters the caption keeps out of the clock's third of the screen, and may shrink to 0.7; Next to 0.6.
+    const beside = BOARD * (1 - 0.34) - 30, nextRoom = BOARD - 2 * 10 - 2 * 18 - font.getAdvanceWidth('NEXT', 24) - 2 * 10;
+    const over = new Set<string>();
+    for (const w of LIBRARY) {
+      const steps = roadSteps(w, { ftp: 264, lthr: 164, maxHr: 182 } as never);
+      steps.forEach((x, i) => {
+        const c = `${x.cadence ? `${x.cadence} rpm · ${x.name.split(',')[0]}` : watchName(x.name)} · ${i + 1} of ${steps.length}`, n = steps[i + 1];
+        if (width(c) * 0.7 > beside) over.add(c);
+        const next = n && `${onlyCadenceChanges(x, n) ? `${n.cadence} rpm` : watchName(n.name)} · ${clockText(n.seconds)}`;
+        if (next && font.getAdvanceWidth(next, 24) * 0.6 > nextRoom) over.add(next);
+      });
+    }
+    expect([...over]).toEqual([]);
   });
 });

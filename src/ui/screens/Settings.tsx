@@ -51,7 +51,8 @@ import { watchPowerCurves, type CurveProgress } from '../powerCurves';
 import { addDays, today } from '../../engine/load';
 import { useMaxHrSeen } from '../maxHrSeen';
 import { maxHrKind } from '../../engine/profileMerge';
-import { estimateOf, isUnknown, knownFtp, knownLthr, knownMaxHr, knownWeight, markMine, settleUnsure } from '../../engine/known';
+import { numberChecks } from '../../engine/numberChecks';
+import { estimateOf, forget, isUnknown, powerOnceKnown, knownFtp, knownLthr, knownMaxHr, knownWeight, markMine, settleUnsure } from '../../engine/known';
 import type { UnsureNumber } from '../../engine/types';
 import { distUnitsOf, legacyUnits, miles, pounds, setPackUnit, weightUnitsOf } from '../../engine/units';
 import { ask } from '../ask';
@@ -134,10 +135,10 @@ export function Settings({ data }: { data: AppData }) {
     if (!await ask('Discard the changes on this page?')) return;
     setP(data.profile!); base.current = data.profile!; cleared.current.clear(); setMsg(null);
   }
-  // Sense checks for the single-number boxes (12 Nov): wide human ranges, never one rider's numbers.
-  const within = (lo: number, hi: number, what: string) => (v: number) => v < lo || v > hi ? `${what} is usually between ${lo} and ${hi}.` : undefined;
-  const firstOf = (...cs: Array<(v: number) => string | undefined>) => (v: number) => { for (const c of cs) { const m = c(v); if (m) return m; } return undefined; };
-  const thisYear = new Date().getFullYear();
+  // The checks every box for a number has, here and at set-up (engine/numberChecks).
+  const checks = numberChecks({ lthr: knownLthr(p), footLthr: p.footLthr, maxHr: knownMaxHr(p), restingHr: p.restingHr, vt1Ve: p.vt1Ve, vt2Ve: p.vt2Ve }, today());
+  // An emptied box sets its number back to not known (24 Dec 2026): it used to put the old number back.
+  const forgetIt = (k: UnsureNumber) => () => { cleared.current.add(k); setP((cur) => forget(cur, k)); };
   const num = (k: keyof Profile) => (v: number | undefined) => { if (v != null) upd(k, v as never); };
 
   async function save() {
@@ -228,16 +229,17 @@ export function Settings({ data }: { data: AppData }) {
         <h2>You</h2>
         <div class="form">
           <div class="field"><label>Name</label><input value={p.name} onInput={(e) => upd('name', (e.target as HTMLInputElement).value)} /></div>
-          <div class="field"><label>Resting heart rate</label><NumberBox value={p.restingHr || undefined} placeholder={p.restingHr ? undefined : 'not known yet'} onValue={num('restingHr')} check={firstOf(within(25, 120, 'Resting heart rate'), (v) => knownLthr(p) && v >= p.lthr ? `It must be below your threshold heart rate (${p.lthr}).` : undefined)} /></div>
+          <div class="field"><label>Resting heart rate</label><NumberBox value={p.restingHr || undefined} placeholder={p.restingHr ? undefined : 'not known yet'} onValue={num('restingHr')} check={checks.restingHr} onEmpty={() => upd('restingHr', 0)} /></div>
           <div class="field"><label>Weight ({pounds(p) ? 'lb' : 'kg'})</label>
-            <NumberBox value={knownWeight(p) == null ? undefined : pounds(p) ? Math.round(p.weightKg * 2.2046) : Math.round(p.weightKg)} placeholder={knownWeight(p) == null ? 'not known yet' : undefined} onValue={(v) => { if (v) setP(markMine({ ...p, weightKg: pounds(p) ? v / 2.2046 : v }, ['weightKg'])); }} check={pounds(p) ? within(66, 550, 'Weight in pounds') : within(30, 250, 'Weight in kilograms')} />
+            <NumberBox value={knownWeight(p) == null ? undefined : pounds(p) ? Math.round(p.weightKg * 2.2046) : Math.round(p.weightKg)} placeholder={knownWeight(p) == null ? 'not known yet' : undefined} onValue={(v) => { if (v) setP(markMine({ ...p, weightKg: pounds(p) ? v / 2.2046 : v }, ['weightKg'])); }} check={checks.weight(pounds(p) ? 'lb' : 'kg')} onEmpty={forgetIt('weightKg')} />
             <Unsure p={p} k="weightKg" unknown="Not known yet: watts per kilogram are not shown until you add it." /></div>
-          <div class="field"><label>Hours per week</label><NumberBox decimals value={p.hoursPerWeek} onValue={num('hoursPerWeek')} check={within(0.5, 40, 'Hours per week')} /></div>
-          <div class="field"><label>Birth year</label><NumberBox value={p.birthYear} onValue={(v) => upd('birthYear', v || undefined)} check={within(1920, thisYear - 10, 'Birth year')} /></div>
+          <div class="field"><label>Hours per week</label><NumberBox decimals value={p.hoursPerWeek} onValue={num('hoursPerWeek')} check={checks.hours} /></div>
+          <div class="field"><label>Birth year</label><NumberBox value={p.birthYear} onValue={(v) => upd('birthYear', v || undefined)} check={checks.birthYear} /></div>
         </div>
         <div class="row wrap" style="margin-top:14px;gap:18px">
           <div class="field"><label>Targets sent to your devices</label>
-            <div class="seg"><button class={p.basis === 'power' ? 'on' : ''} onClick={() => upd('basis', 'power' as Basis)}>Power</button><button class={p.basis === 'hr' ? 'on' : ''} onClick={() => upd('basis', 'hr' as Basis)}>Heart rate</button></div></div>
+            <div class="seg"><button class={p.basis === 'power' ? 'on' : ''} onClick={() => upd('basis', 'power' as Basis)}>Power</button><button class={p.basis === 'hr' ? 'on' : ''} onClick={() => upd('basis', 'hr' as Basis)}>Heart rate</button></div>
+            {powerOnceKnown(p) && <span class="faint small">These change to power once your FTP is known.</span>}</div>
           {/* Step 5 (11 Nov 2026): Breathing as the player's starting choice, offered only with breathing zones; the Garmin keeps power or heart rate. */}
           {breathZones(p) && <div class="field"><label>In the ride player, start on</label>
             <div class="seg"><button class={!p.preferBreath ? 'on' : ''} onClick={() => upd('preferBreath', undefined)}>{p.basis === 'hr' ? 'Heart rate' : 'Power'}</button><button class={p.preferBreath ? 'on' : ''} onClick={() => upd('preferBreath', true)}>Breathing</button></div>
@@ -272,7 +274,7 @@ export function Settings({ data }: { data: AppData }) {
 
         <div class="panel" style={pane('power')} role="tabpanel">
           <div class="form">
-            <div class="field"><label>FTP (watts)</label><NumberBox value={knownFtp(p)} placeholder={knownFtp(p) == null ? 'not known yet' : undefined} onValue={(v) => { if (v) setP(markMine({ ...p, ftp: v }, ['ftp'])); }} check={within(50, 600, 'FTP')} />
+            <div class="field"><label>FTP (watts)</label><NumberBox value={knownFtp(p)} placeholder={knownFtp(p) == null ? 'not known yet' : undefined} onValue={(v) => { if (v) setP(markMine({ ...p, ftp: v }, ['ftp'])); }} check={checks.ftp} onEmpty={forgetIt('ftp')} />
               <Unsure p={p} k="ftp" unknown="Not known yet: a power test sets it (the Ramp Test on a smart trainer, or the 20-minute FTP test). Until then rides have no watts." /></div>
           </div>
           <ThresholdHistoryPanel kind="ftp" open={readQuery().get('open') === 'ftp-history'} stamp={data.profile?.updatedAt} onChanged={() => void takeSaved()} />
@@ -287,9 +289,9 @@ export function Settings({ data }: { data: AppData }) {
 
         <div class="panel" style={pane('hr')} role="tabpanel">
           <div class="form">
-            <div class="field"><label>Threshold heart rate (bpm)</label><NumberBox value={knownLthr(p)} placeholder={knownLthr(p) == null ? 'not known yet' : undefined} onValue={(v) => { if (v) setP(markMine({ ...p, lthr: v }, ['lthr'])); }} check={firstOf(within(80, 220, 'Threshold heart rate'), (v) => knownMaxHr(p) && v >= p.maxHr ? `It must be below your max heart rate (${p.maxHr}).` : undefined, (v) => p.restingHr && v <= p.restingHr ? `It must be above your resting heart rate (${p.restingHr}).` : undefined)} />
+            <div class="field"><label>Threshold heart rate (bpm)</label><NumberBox value={knownLthr(p)} placeholder={knownLthr(p) == null ? 'not known yet' : undefined} onValue={(v) => { if (v) setP(markMine({ ...p, lthr: v }, ['lthr'])); }} check={checks.lthr} onEmpty={forgetIt('lthr')} />
               <Unsure p={p} k="lthr" unknown="Not known yet: the threshold heart-rate test sets it, or the Ramp Test ridden with a heart-rate sensor. Until then rides have no beats per minute." /></div>
-            <div class="field"><label>Max heart rate</label><NumberBox value={knownMaxHr(p)} placeholder={knownMaxHr(p) == null ? 'not known yet' : undefined} onValue={(v) => { if (v) { const { maxHrLearned: _learned, ...rest } = p; setP(markMine({ ...rest, maxHr: v }, ['maxHr'])); } }} check={firstOf(within(100, 230, 'Max heart rate'), (v) => knownLthr(p) && v <= p.lthr ? `It must be above your threshold heart rate (${p.lthr}).` : undefined, (v) => p.footLthr && v <= p.footLthr ? `It must be above your threshold heart rate on foot (${p.footLthr}).` : undefined)} />
+            <div class="field"><label>Max heart rate</label><NumberBox value={knownMaxHr(p)} placeholder={knownMaxHr(p) == null ? 'not known yet' : undefined} onValue={(v) => { if (v) { const { maxHrLearned: _learned, ...rest } = p; setP(markMine({ ...rest, maxHr: v }, ['maxHr'])); } }} check={checks.maxHr} onEmpty={forgetIt('maxHr')} />
               <Unsure p={p} k="maxHr" unknown="Not known yet. Antogo asks you on Today once a hard effort, such as a ramp test, shows it." />
               {maxHrKind(p) === 'learned' && <p class="faint small" style="margin:4px 0 0">Learned from your recordings. A number you type here, on any of your devices, takes its place.</p>}
               {maxSeen && <div class="faint small" style="margin-top:4px">Highest seen in your rides: {maxSeen.bpm} bpm ({fmtDate(maxSeen.date, { month: 'short', day: 'numeric', year: 'numeric' })})</div>}
@@ -304,7 +306,7 @@ export function Settings({ data }: { data: AppData }) {
             <b class="small">On foot</b>
             <p class="muted small" style="margin:4px 0 10px">Runs and walks have their own numbers: threshold heart rate on foot is usually a few beats above the bike's.</p>
             <div class="form">
-              <div class="field"><label>Threshold heart rate (bpm)</label><NumberBox value={!p.footLthr && isUnknown(p, 'lthr') ? undefined : footThreshold(p)} placeholder={!p.footLthr && isUnknown(p, 'lthr') ? 'not known yet' : undefined} onValue={(v) => (v ? upd('footLthr', v) : clear('footLthr'))} check={firstOf(within(80, 220, 'Threshold heart rate on foot'), (v) => p.maxHr && v >= p.maxHr ? `It must be below your max heart rate (${p.maxHr}).` : undefined)} />
+              <div class="field"><label>Threshold heart rate (bpm)</label><NumberBox value={!p.footLthr && isUnknown(p, 'lthr') ? undefined : footThreshold(p)} placeholder={!p.footLthr && isUnknown(p, 'lthr') ? 'not known yet' : undefined} onValue={(v) => (v ? upd('footLthr', v) : clear('footLthr'))} check={checks.footLthr} />
                 {!p.footLthr && <span class="faint small">{isUnknown(p, 'lthr') ? 'Not known yet, nor the bike\'s: walks and runs show zones until one is set.' : 'Not set yet: the bike\'s number is used. Most people run 3 to 6 beats higher.'}</span>}</div>
               <PaceField key={distUnitsOf(p)} value={p.thresholdPaceSec} imperial={miles(p)} onChange={(v) => (v ? upd('thresholdPaceSec', v) : clear('thresholdPaceSec'))} />
             </div>
@@ -319,8 +321,8 @@ export function Settings({ data }: { data: AppData }) {
         <div class="panel" style={pane('breath')} role="tabpanel">
           <p class="muted small" style="margin:0 0 10px">Your two breathing thresholds, in liters of air a minute, from a breathing sensor. A Ramp Test ridden with the sensor sets the second; your easy and steady rides with the sensor find the first; you can also type them in. They stand in for your lactate thresholds: the first (VT1) is the top of all-day endurance riding, the second (VT2) the most you can sustain for long. Kept on your devices; Intervals.icu has no breathing zones.</p>
           <div class="form">
-            <div class="field"><label>First threshold, VT1 (L/min)</label><NumberBox decimals value={p.vt1Ve} onValue={(v) => (v ? setP({ ...p, vt1Ve: v, breathSetOn: today() }) : clear('vt1Ve'))} check={firstOf(within(5, 250, 'The first threshold'), (v) => p.vt2Ve && v >= p.vt2Ve ? `It must be below your second threshold (${p.vt2Ve} L/min).` : undefined)} /></div>
-            <div class="field"><label>Second threshold, VT2 (L/min)</label><NumberBox decimals value={p.vt2Ve} onValue={(v) => (v ? setP({ ...p, vt2Ve: v, breathSetOn: today() }) : clear('vt2Ve'))} check={firstOf(within(10, 300, 'The second threshold'), (v) => p.vt1Ve && v <= p.vt1Ve ? `It must be above your first threshold (${p.vt1Ve} L/min).` : undefined)} />
+            <div class="field"><label>First threshold, VT1 (L/min)</label><NumberBox decimals value={p.vt1Ve} onValue={(v) => (v ? setP({ ...p, vt1Ve: v, breathSetOn: today() }) : clear('vt1Ve'))} check={checks.vt1Ve} /></div>
+            <div class="field"><label>Second threshold, VT2 (L/min)</label><NumberBox decimals value={p.vt2Ve} onValue={(v) => (v ? setP({ ...p, vt2Ve: v, breathSetOn: today() }) : clear('vt2Ve'))} check={checks.vt2Ve} />
               {p.breathSetOn && <span class="faint small">Set {fmtDate(p.breathSetOn, { month: 'long', day: 'numeric' })}.</span>}</div>
           </div>
           <BreathFromRides p={p} setP={setP} data={data} />

@@ -102,6 +102,9 @@ export interface AthleteNumbers {
  * rider changed it in Intervals.icu, and it arrives in Intervals.icu's unit.
  */
 export function applyAthleteNumbers(p: Profile, a: AthleteNumbers): Profile {
+  // A number the rider has said is not known (they emptied its box) is not brought back by a sync: they type it, or a test finds it (24 Dec 2026).
+  const said = (k: UnsureNumber) => !!p.removed?.[k] && !(p[k] > 0 && !p.unsure?.[k]);
+  a = { ...a, ...(said('ftp') ? { ftp: undefined } : {}), ...(said('lthr') ? { lthr: undefined } : {}), ...(said('maxHr') ? { maxHr: undefined } : {}), ...(said('weightKg') ? { weight: undefined } : {}) };
   // A number Intervals.icu holds is the rider's own: it replaces an unknown or an estimate (13 Nov 2026).
   const supplied = ([['ftp', a.ftp], ['lthr', a.lthr], ['maxHr', a.maxHr], ['weightKg', a.weight]] as Array<[UnsureNumber, number | undefined]>).filter(([, v]) => !!v).map(([k]) => k);
   const next: Profile = markMine({ ...p, ftp: a.ftp ?? p.ftp, lthr: a.lthr ?? p.lthr, maxHr: a.maxHr ?? p.maxHr, restingHr: a.restingHr ?? p.restingHr, weightKg: a.weight ?? p.weightKg, footLthr: a.footLthr ?? p.footLthr }, supplied);

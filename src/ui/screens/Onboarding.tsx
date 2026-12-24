@@ -22,6 +22,7 @@ import { APP_SHORT_NAME } from '../../appName';
 import { addDays, today } from '../../engine/load';
 import { afterSetup } from '../router';
 import { deviceRegion, distUnitsOf, legacyUnits, mastersFor, miles, pounds, unitsForRegion, weightUnitsOf, type DistUnits, type WeightUnits } from '../../engine/units';
+import { numberChecks } from '../../engine/numberChecks';
 import { maxHrFromAge, standIns, targetsStart } from '../../engine/known';
 import { fmtDate } from '../derived';
 import { ask } from '../ask';
@@ -106,7 +107,9 @@ export function setupProfile(base: Profile, boxes: Record<UnsureNumber, Box>, ho
   const s = standIns(p);
   for (const k of keys) if (unsure[k] && !unsure[k]!.estimate) p[k] = s[k];
   // Targets start on heart rate unless the rider's history shows power, or they said they ride with power, and the FTP is not unknown.
-  const power = (historyPower || hasPower === true) && !(p.unsure?.ftp && !p.unsure.ftp.estimate);
+  // An FTP with no threshold heart rate can only give targets in power, whatever was picked.
+  const known = (k: 'ftp' | 'lthr') => !(p.unsure?.[k] && !p.unsure[k]!.estimate);
+  const power = known('ftp') && (historyPower || hasPower === true || (hasPower == null && hasHr == null && !known('lthr')));
   p.basis = power ? 'power' : 'hr';
   return p;
 }
@@ -130,13 +133,9 @@ export function Onboarding() {
   const [boxes, setBoxes] = useState<Record<UnsureNumber, Box>>(EMPTY);
   const [answered, setAnswered] = useState<Answered>({ ftp: false, lthr: false, maxHr: false, weightKg: false });
   const [hours, setHours] = useState<number | undefined>(undefined);
-  // The birth year as typed. The box shows this, not the year the profile holds: a year is only a year once all four
-  // digits are in, and showing the profile's value wiped each digit as it was typed (found 27 Nov 2026).
-  const [birth, setBirth] = useState<string | null>(null);
   const [hasPower, setHasPower] = useState<boolean | undefined>(undefined);
   const [hasHr, setHasHr] = useState<boolean | undefined>(undefined);
   const setUnits = (d: DistUnits, w: WeightUnits) => setP({ ...p, distUnits: d, weightUnits: w, units: legacyUnits(d, w) });
-  const thisYear = Number(today().slice(0, 4));
   const upd = <K extends keyof Profile>(k: K, v: Profile[K]) => setP({ ...p, [k]: v });
   // The first screen's options (11 Dec 2026, board 9): one open at a time; "then" goes to setup, and on to its page after.
   const [opt, setOpt] = useState<string | null>(null);
@@ -207,7 +206,11 @@ export function Onboarding() {
   );
 
   const historyPower = (hints?.ridesWithPower ?? 0) > 0;
-  const ready = !!hours && hours > 0 && (Object.keys(answered) as UnsureNumber[]).every((k) => answered[k]);
+  // The checks Settings has (engine/numberChecks), each number against the others as they stand here.
+  const inBox = (k: UnsureNumber) => (boxes[k].source === 'estimate' ? boxes[k].estimate?.value : boxes[k].source === 'unknown' ? undefined : boxes[k].value);
+  const checks = numberChecks({ lthr: inBox('lthr'), maxHr: inBox('maxHr') }, today());
+  const clash = inBox('lthr') ? checks.lthr(inBox('lthr')!) : undefined;
+  const ready = !!hours && hours > 0 && !clash && (Object.keys(answered) as UnsureNumber[]).every((k) => answered[k]);
   const notAnswered = (Object.keys(answered) as UnsureNumber[]).filter((k) => !answered[k]);
 
   async function start() {
@@ -228,7 +231,6 @@ export function Onboarding() {
   const W = pounds(p) ? 'lb' : 'kg';
   const toShown = (k: UnsureNumber, v: number | undefined) => (v == null ? undefined : k === 'weightKg' && pounds(p) ? Math.round(v * 2.2046) : Math.round(v));
   const fromShown = (k: UnsureNumber, v: number) => (k === 'weightKg' && pounds(p) ? v / 2.2046 : v);
-  const within = (lo: number, hi: number, what: string) => (v: number) => (v < lo || v > hi ? `${what} is usually between ${lo} and ${hi}.` : undefined);
 
   /** One number: its box, where it came from, and "I don't know" with what that leads to. */
   const numberField = (k: UnsureNumber, label: string, what: string, check: (v: number) => string | undefined, unknownPanel: () => preact.JSX.Element) => {
@@ -256,7 +258,8 @@ export function Onboarding() {
     );
   };
 
-  const ageEstimate = p.birthYear ? { value: maxHrFromAge(p.birthYear, today()), from: 'your age' } : undefined;
+  // An estimate that does not fit what the rider typed is not offered.
+  const ageEstimate = p.birthYear && !(checks.maxHr(maxHrFromAge(p.birthYear, today()))) ? { value: maxHrFromAge(p.birthYear, today()), from: 'your age' } : undefined;
 
   return (
     <main class="main onboard">
@@ -358,7 +361,7 @@ export function Onboarding() {
           <div class="form">
             <div class="field"><label for="ob-name">Name</label><input id="ob-name" value={p.name} onInput={(e) => upd('name', (e.target as HTMLInputElement).value)} /></div>
             <div class="field"><label for="ob-birth">Birth year (optional)</label>
-              <input id="ob-birth" type="number" inputMode="numeric" placeholder="e.g. 1975" value={birth ?? p.birthYear ?? ''} onInput={(e) => { const t = (e.target as HTMLInputElement).value; setBirth(t); const v = Number(t); upd('birthYear', v >= 1920 && v <= thisYear - 10 ? v : undefined); }} /></div>
+              <NumberBox id="ob-birth" placeholder="e.g. 1975" value={p.birthYear} check={checks.birthYear} onValue={(v) => upd('birthYear', v || undefined)} /></div>
           </div>
 
           <div class="field" style="margin-top:16px"><label>What do you ride with?</label>
@@ -371,7 +374,7 @@ export function Onboarding() {
           </div>
 
           <div class="ob-numbers">
-            {numberField('ftp', 'FTP (watts)', 'FTP stands for functional threshold power: the highest power you can hold in a steady state. Power targets are percentages of it.', within(50, 600, 'FTP'), () => (
+            {numberField('ftp', 'FTP (watts)', 'FTP stands for functional threshold power: the highest power you can hold in a steady state. Power targets are percentages of it.', checks.ftp, () => (
               <p class="small" style="margin:0">
                 {hints?.ftp
                   ? <>Your history has an estimate: <b>{hints.ftp.value} W</b>, {hints.ftp.from}. <button class="btn sm" onClick={() => setBox('ftp', { source: 'estimate', estimate: hints.ftp! })}>Use this estimate</button><br /></>
@@ -381,7 +384,7 @@ export function Onboarding() {
                   : 'Without a power meter or smart trainer there is nothing to set it from, and you don\'t need it: rides go by heart rate.'}
               </p>
             ))}
-            {numberField('lthr', 'Threshold heart rate (bpm)', 'Your heart rate when you ride steadily at your FTP. Heart-rate targets are percentages of it.', within(80, 220, 'Threshold heart rate'), () => (
+            {numberField('lthr', 'Threshold heart rate (bpm)', 'Your heart rate when you ride steadily at your FTP. Heart-rate targets are percentages of it.', checks.lthr, () => (
               <p class="small" style="margin:0">
                 {hints?.lthr ? <>Your history has an estimate: <b>{hints.lthr.value} bpm</b>, from {hints.lthr.from}. <button class="btn sm" onClick={() => setBox('lthr', { source: 'estimate', estimate: hints.lthr! })}>Use this estimate</button><br /></> : null}
                 {(hasPower || historyPower) && isFtpPending(boxes)
@@ -391,14 +394,14 @@ export function Onboarding() {
                   : 'Without a heart-rate sensor or watch there is nothing to measure it with yet. Rides show zones and how they should feel.'}
               </p>
             ))}
-            {numberField('maxHr', 'Max heart rate (bpm)', 'The highest your heart reaches flat out. Used to read your rides, not for targets.', within(100, 230, 'Max heart rate'), () => (
+            {numberField('maxHr', 'Max heart rate (bpm)', 'The highest your heart reaches flat out. Used to read your rides, not for targets.', checks.maxHr, () => (
               <p class="small" style="margin:0">
                 {hints?.maxHr ? <><b>{hints.maxHr.value} bpm</b> is {hints.maxHr.from}. <button class="btn sm" onClick={() => setBox('maxHr', { source: 'estimate', estimate: hints.maxHr! })}>Use it</button><br /></> : null}
                 {ageEstimate ? <><b>{ageEstimate.value} bpm</b> is an estimate from your age. <button class="btn sm" onClick={() => setBox('maxHr', { source: 'estimate', estimate: ageEstimate })}>Use this estimate</button><br /></> : null}
                 Left unknown, {APP_SHORT_NAME} asks you about it once a hard effort, such as a ramp test, shows it. {ageEstimate || hints?.maxHr ? '' : 'Add your birth year above for an estimate from your age.'}
               </p>
             ))}
-            {numberField('weightKg', `Weight (${W})`, 'For watts per kilogram and for how hard a trainer starts when riding by heart rate.', pounds(p) ? within(66, 550, 'Weight in pounds') : within(30, 250, 'Weight in kilograms'), () => (
+            {numberField('weightKg', `Weight (${W})`, 'For watts per kilogram and for how hard a trainer starts when riding by heart rate.', checks.weight(pounds(p) ? 'lb' : 'kg'), () => (
               <p class="small" style="margin:0">Left unknown, watts per kilogram are not shown. You can add it in Settings at any time.</p>
             ))}
           </div>
@@ -408,7 +411,7 @@ export function Onboarding() {
             {hints?.weeklyHours ? <p class="small" style="margin:0 0 6px">You have averaged <b>{plural(hints.weeklyHours, 'hour')}</b> a week over the last eight weeks. <button class="btn sm" onClick={() => setHours(hints.weeklyHours)}>Use {hints.weeklyHours}</button></p> : null}
             <div class="chips" role="group" aria-label="Hours a week">
               {[3, 4, 5, 6, 8, 10, 12].map((h) => <button key={h} class={`chip${hours === h ? ' on' : ''}`} aria-pressed={hours === h} onClick={() => setHours(h)}>{h} h</button>)}
-              <span class="row" style="gap:6px;align-items:center"><span class="faint small">or</span><NumberBox decimals ariaLabel="Hours a week, typed" style="width:80px" value={hours && ![3, 4, 5, 6, 8, 10, 12].includes(hours) ? hours : undefined} placeholder="other" check={within(1, 30, 'Hours a week')} onValue={(v) => setHours(v)} /></span>
+              <span class="row" style="gap:6px;align-items:center"><span class="faint small">or</span><NumberBox decimals ariaLabel="Hours a week, typed" style="width:80px" value={hours && ![3, 4, 5, 6, 8, 10, 12].includes(hours) ? hours : undefined} placeholder="other" check={checks.hours} onValue={(v) => setHours(v)} /></span>
             </div>
           </div>
 
@@ -421,8 +424,10 @@ export function Onboarding() {
           <p class="faint small" style="margin:10px 0 0">{p.birthYear
             ? (mastersFor(p.birthYear, today()) ? 'Masters recovery will be on: from 40, plans give you a lighter week every third week. You can turn it off in Settings.' : 'Masters recovery will be off: it is for riders of 40 and over. You can turn it on in Settings.')
             : 'Masters recovery, a lighter week every third week for riders of 40 and over, starts off. Turn it on in Settings, under You, if you want it.'}</p>
+          {hasPower == null && hasHr == null && !historyPower && <p class="small" style="margin:10px 0 0;color:var(--ink-2)">You have not picked anything under “What do you ride with?”. Antogo then takes it that you have neither a power meter or smart trainer, nor a heart-rate sensor.</p>}
           <p class="faint small" style="margin:6px 0 0">{targetsStart(setupProfile(p, boxes, hours ?? 1, hasPower, hasHr, historyPower))}</p>
-          {!ready && <p class="small" style="margin:18px 0 0;color:var(--ink-2)">Still to answer: {[...notAnswered.map((k) => ({ ftp: 'FTP', lthr: 'threshold heart rate', maxHr: 'max heart rate', weightKg: 'weight' }[k])), !hours && 'hours a week'].filter(Boolean).join(', ')}. A number or “I don't know” for each.</p>}
+          {clash && <p class="small" style="margin:18px 0 0;color:var(--bad)">Threshold heart rate and max heart rate do not fit each other. {clash}</p>}
+          {!ready && (notAnswered.length > 0 || !hours) && <p class="small" style="margin:18px 0 0;color:var(--ink-2)">Still to answer: {[...notAnswered.map((k) => ({ ftp: 'FTP', lthr: 'threshold heart rate', maxHr: 'max heart rate', weightKg: 'weight' }[k])), !hours && 'hours a week'].filter(Boolean).join(', ')}. A number or “I don't know” for each.</p>}
           <button class="btn primary block" style="margin-top:14px" onClick={start} disabled={!ready}>{found ? 'Start and pull my rides' : 'Start'}</button>
           {!found && <button class="btn quiet block" style="margin-top:8px" onClick={() => setStep('welcome')}>Back</button>}
         </div>

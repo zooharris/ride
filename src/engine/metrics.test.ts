@@ -123,7 +123,7 @@ describe('the fixed numbers', () => {
     ];
     expect(pick(FIXED.conventional)).toEqual([[-60, -30, -20, -10, 5, 20, 25, 0, 0], [30, 35, 40, 40, 45, 4, 6, 2.5, 1, 2, 5, 5, 6, 11, 4, 2.5, 3, 1], [1, 40, 80, 130, 200], [100, 120, 8, 45, 55, 62, 0.65], [0.85, 0.9, 0.78, 0.5],
       { 'multi-day': 0.68, century: 0.7, other: 0.75, 'gran-fondo': 0.78, 'group-ride': 0.8, climbing: 0.82, 'time-trial': 0.95 }]);
-    const events = { 'multi-day': 0.57, century: 0.59, other: 0.64, 'gran-fondo': 0.67, 'group-ride': 0.69, climbing: 0.71, 'time-trial': 0.85 };
+    const events = { 'multi-day': 0.59, century: 0.61, other: 0.64, 'gran-fondo': 0.67, 'group-ride': 0.67, climbing: 0.78, 'time-trial': 0.95 };
     // Those that meet the plan's own rides were corrected on 23 Dec 2026 (planRates.test.ts holds each to its rate).
     expect(pick(FIXED.effective)).toEqual([[-42, -21, -14, -7, 3, 14, 18, 0, 0], [22, 25, 29, 29, 32, 3.8, 5.7, 2.4, 0.95, 1.9, 3.6, 4.8, 5.7, 8, 3.8, 2.4, 2.9, 0.7], [1, 30, 60, 95, 140], [75, 90, 6, 31, 52, 59, 0.645], [0.75, 0.8, 0.67, 0.4], events]);
     // The first set, which plans built on it are still checked again with: exactly as it was on 22 Dec.

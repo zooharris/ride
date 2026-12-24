@@ -1432,7 +1432,7 @@ html[data-theme='red'] .screen.ride.car .tile .tl, html[data-theme='red'] .scree
 /* The workout on the other pages: one line, 48 high, the edge in the step-so-far tone. */
 .wk-line { flex-shrink: 0; height: 48px; display: flex; align-items: center; gap: 10px; padding: 0 14px; border-radius: 16px; background: var(--lk-tile); box-shadow: var(--lk-sh), inset 4px 0 0 0 var(--wkl, transparent); color: var(--lk-num); }
 .wk-line .wkl-step { flex: 1; min-width: 0; font-size: 17px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wk-line .wkl-target { font-size: 16px; font-weight: 700; color: var(--lk-unit); white-space: nowrap; }
+.wk-line .wkl-target { font-size: 16px; font-weight: 700; color: var(--lk-unit); white-space: nowrap; text-align: right; line-height: 1.15; } .wk-line .wkl-target small { display: block; font-size: 15px; }
 .wk-line .wkl-left { font-family: 'Barlow Semi Condensed', sans-serif; font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .wk-line.tone-inside { --wkl: #17C37B; } .wk-line.tone-close { --wkl: #9BE24A; } .wk-line.tone-drifting { --wkl: #FFCB3D; } .wk-line.tone-off { --wkl: #FF8A3D; } .wk-line.tone-wellOff { --wkl: #F0284F; }
 .wk-line.done { --wkl: #17C37B; } .wk-line.done span { font-size: 15px; color: var(--lk-unit); }

@@ -9,6 +9,7 @@
  *
  * Pure: the same ride at the same moment always gives the same frame. Every number the watch judges by is in WATCH.
  */
+import { onlyCadenceChanges } from '../cycling/player/timeline';
 import type { Cue } from '../engine/route';
 import type { Live } from '../engine/recorder';
 import type { WorkoutNow } from '../engine/workoutRun';
@@ -149,9 +150,9 @@ export function watchFrame(i: FrameInput): WatchFrame {
   };
   if (w) {
     f.wk = {
-      i: w.step.index, n: i.workoutSteps, dur: Math.round(w.step.seconds), name: w.name, step: w.step.name, low: Math.round(w.band.low), high: Math.round(w.band.high), unit: i.workoutBasis === 'hr' ? 'bpm' : 'W',
+      i: w.step.index, n: i.workoutSteps, dur: Math.round(w.step.seconds), name: w.name, step: w.step.cadence ? `${w.step.cadence} rpm · ${w.step.name.split(',')[0]}` : w.step.name, low: Math.round(w.band.low), high: Math.round(w.band.high), unit: i.workoutBasis === 'hr' ? 'bpm' : 'W',
       left: Math.max(0, Math.round(w.left)), totalLeft: Math.max(0, Math.round(w.totalLeft)), standing: w.standing,
-      next: w.next ? `${w.next.step.name} · ${clockText(w.next.step.seconds)}` : undefined, held: w.held, done: w.done,
+      next: w.next ? `${onlyCadenceChanges(w.step, w.next.step) ? `${w.next.step.cadence} rpm` : w.next.step.name} · ${clockText(w.next.step.seconds)}` : undefined, held: w.held, done: w.done,
     };
   }
   if (i.turn && i.turn.inM >= 0) f.tn = { id: Math.round(i.turn.cue.at), kind: i.turn.cue.kind, inM: Math.round(i.turn.inM), road: i.turn.road, words: i.turn.words, near: i.turn.inM <= WATCH.turnCloseM };

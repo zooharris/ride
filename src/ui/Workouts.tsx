@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { clockText } from '../engine/fields';
 import { zoneColoursFor } from '../engine/zones';
-import { totalSeconds } from '../cycling/player/timeline';
+import { comingWords, totalSeconds } from '../cycling/player/timeline';
 import { roadRide, roadSteps } from '../engine/road';
 import type { Basis, Workout } from '../cycling/engine/types';
 import { targetBand, type TimelineStep } from '../cycling/player/timeline';
@@ -184,7 +184,7 @@ export function WorkoutStrip() {
   return (
     <div class={`wk-line tone-${n.tone ?? 'none'}`} role="status">
       <b class="wkl-step">{n.step.name}</b>
-      <span class="wkl-target">{n.band.text}</span>
+      <span class="wkl-target">{n.band.text}{n.step.cadence ? <small>{n.step.cadence} rpm</small> : null}</span>
       <b class="wkl-left">{clockText(n.left)}</b>
     </div>
   );
@@ -246,9 +246,9 @@ export function WorkoutPage({ live: live2, settings, n, onHoldField, endRide, op
   if (fieldsTall != null) nextGone.current = nextGone.current ? fieldsTall < ONE_ROW_PX + nextRoom.current + 6 : fieldsTall < ONE_ROW_PX;
   return (
     <div class="wk-page v2">
-      {soon ? <div class="wk-soon"><span>In {Math.ceil(n.left)} s · {n.next!.step.name} · {n.next!.band.text}</span><b>{clockText(n.left)}</b></div> : null}
+      {soon ? <div class="wk-soon"><span>In {Math.ceil(n.left)} s · {n.next!.step.name} · {comingWords(n.step, n.next!.step, n.next!.band.text)}</span><b>{clockText(n.left)}</b></div> : null}
       <button class="wk-stepcard" data-dbl onClick={openSteps} aria-label="Show all the steps">
-        <div class="wk-sc-words"><span class="wk-sc-of">{whereIn(run, n.step)}</span><b class="wk-sc-name">{n.step.name}</b><b class="wk-sc-left">{clockText(n.left)}<small> left</small></b></div>
+        <div class="wk-sc-words"><span class="wk-sc-of">{whereIn(run, n.step)}</span><b class="wk-sc-name">{n.step.name}</b><b class="wk-sc-left">{clockText(n.left)}<small> left{n.step.cadence ? ` · ${n.step.cadence} rpm` : ''}</small></b></div>
         <span class="wk-sc-steps">Steps ›</span>
         <svg class="wk-sc-ring" width="74" height="74" viewBox="0 0 74 74" aria-hidden="true"><circle cx="37" cy="37" r="31" class="track" stroke-width="8" fill="none" /><circle cx="37" cy="37" r="31" class="left" stroke-width="8" fill="none" stroke-linecap="round" stroke-dasharray={`${ring * share} ${ring}`} transform="rotate(-90 37 37)" /></svg>
       </button>
@@ -269,8 +269,8 @@ export function WorkoutPage({ live: live2, settings, n, onHoldField, endRide, op
       </div>
       {/* What is coming: the next step and the one after it; a tap opens the whole list. */}
       {nextGone.current ? null : <button class="wk-next" ref={nextBox} data-dbl onClick={openSteps} aria-label="What comes next; tap for all the steps">
-        {n.next ? <ComingRow tag="Next" s={n.next.step} text={n.next.band.text} /> : <div class="wk-nrow"><b class="wk-ntag">Next</b><b class="wk-nname">The end of the workout</b></div>}
-        {then ? <ComingRow tag="Then" s={then} text={run.band(then).text} dim /> : null}
+        {n.next ? <ComingRow tag="Next" s={n.next.step} text={comingWords(n.step, n.next.step, n.next.band.text)} /> : <div class="wk-nrow"><b class="wk-ntag">Next</b><b class="wk-nname">The end of the workout</b></div>}
+        {then ? <ComingRow tag="Then" s={then} text={comingWords(n.next?.step, then, run.band(then).text)} dim /> : null}
       </button>}
       {/* The workout's own fields, with or without a route (Todd, 10 Dec): route information is on the route and map
           pages; a turn coming up shows here only as the turn sign, as any alert does, and then clears. */}

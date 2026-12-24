@@ -49,6 +49,12 @@ describe('the frame the watch is sent', () => {
     expect(watchFrame(input({ workout: w, workoutBasis: 'power', workoutSteps: 4 })).wk).toEqual({ i: 3, n: 4, dur: 720, name: 'Sweet spot', step: '2 × 12 min', low: 230, high: 250, unit: 'W', left: 312, totalLeft: 1800, standing: 'edge', next: 'Easy · 3:00', held: false, done: false });
   });
 
+  it('says the cadence a step asks for, and says it of the next step when that is all that changes', () => {
+    const s = (cadence: number, name: string) => ({ name, index: 1, seconds: 360, cadence, low: 0.89, high: 0.95, noFloor: false, step: {} });
+    const w = { name: 'W', step: s(80, 'Sweet spot, settle'), band: { low: 230, high: 250 }, left: 1, totalLeft: 1, held: false, done: false, next: { step: s(95, 'Sweet spot, quicker legs'), band: {} } } as unknown as WorkoutNow;
+    expect(watchFrame(input({ workout: w, workoutBasis: 'power', workoutSteps: 4 })).wk).toMatchObject({ step: '80 rpm · Sweet spot', next: '95 rpm · 6:00' });
+  });
+
   it(`is sent at once when the ride's state, a car, the route or a lap changes`, () => {
     const a = watchFrame(input());
     expect(urgent(undefined, a)).toBe(true);

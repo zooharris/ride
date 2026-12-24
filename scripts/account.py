@@ -52,5 +52,13 @@ print("App Store Connect listing:", "present, named " + mine[0]["attributes"]["n
 if mine:
     b = call("GET", f"builds?filter[app]={mine[0]['id']}&sort=-uploadedDate&limit=5")
     for x in (b or {}).get("data", []):
-        print("build", x["attributes"]["version"], x["attributes"]["processingState"])
+        d = (call("GET", f"builds/{x['id']}/buildBetaDetail") or {}).get("data") or {}
+        print("build", x["attributes"]["version"], x["attributes"]["processingState"], "expired" if x["attributes"].get("expired") else "",
+              "internal:", d.get("attributes", {}).get("internalBuildState"), "encryption:", x["attributes"].get("usesNonExemptEncryption"))
+    # Counts only: this log is public, so no names or addresses.
+    for g in (call("GET", f"betaGroups?filter[app]={mine[0]['id']}") or {}).get("data", []):
+        t = call("GET", f"betaGroups/{g['id']}/betaTesters?limit=50") or {}
+        n = call("GET", f"betaGroups/{g['id']}/builds?limit=50") or {}
+        print("tester group: internal", g["attributes"].get("isInternalGroup"), "| gets every build", g["attributes"].get("hasAccessToAllBuilds"),
+              "| testers", len(t.get("data", [])), [y["attributes"].get("state") for y in t.get("data", [])], "| builds", len(n.get("data", [])))
 sys.exit(0 if ok else 1)

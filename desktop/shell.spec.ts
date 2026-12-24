@@ -292,11 +292,11 @@ test('a folder in OneDrive is said to be for a Mac only before it is used, and w
   await expect(ways).toContainText('Connected to your Antogo folder: Antogo, in OneDrive.', { timeout: 30_000 });
   const check = ways.getByRole('status', { name: 'Folder check' });
   await expect(check).toContainText('Folder check, on this computer: Antogo, in OneDrive');
-  await expect(check).toContainText('An iPhone or iPad will not be able to join it');
+  await expect(check).toContainText('cannot be chosen on an iPhone or iPad');
   // The check alone, on another folder (the same one here), says so as information.
   await ways.getByRole('button', { name: 'Check another folder…' }).click();
   await expect(ways).toContainText('That was a check only.');
-  await expect(check).toContainText('An iPhone or iPad will not be able to join it');
+  await expect(check).toContainText('cannot be chosen on an iPhone or iPad');
   expect(r.problems).toEqual([]);
   await r.app.close();
 });

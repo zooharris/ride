@@ -204,7 +204,97 @@ export const MIXED: Workout[] = [
       go(10, 0.66, 'Zone 2', [c('focus', 0, 'Zone 2 to finish: easy enough to talk.')]), cool(6)] }),
 ];
 
-export const BATCH4: Workout[] = [...MIXED];
+// ── Races and events ──────────────────────────────────────────────────────────────────────────────
+
+const MIXED_TAG = { purpose: 'mixed' as const };
+const crit = (set: string, first: boolean): WorkoutBlock => rep(9, set,
+  secs(20, 1.35, { label: 'Out of the corner', cues: [c('hard', 0, 'Out of the corner: twenty seconds, very hard.'), ...(first ? [c('why', 5, 'A criterium asks for this effort on every lap, corner after corner.', 2)] : [])] }),
+  secs(40, 0.8, { label: 'In the group', cues: [c('focus', 0, 'Tempo in the group. Breathe before the next corner.')] }));
+const cxLap = (set: string): WorkoutBlock => rep(9, set,
+  secs(20, 1.42, { label: 'Out of the corner', cues: [c('hard', 0, 'Out of the corner, very hard, for twenty seconds.')] }),
+  secs(40, 0.91, { label: 'Firm ground', cues: [c('focus', 0, 'Firm riding. Smooth and seated.')] }),
+  easySecs(20, { label: 'Into the corner', cues: [c('focus', 0, 'Almost no pressure. Look where you want to go.')] }));
+const fondo = (flat: number, climb: number, over: number, end: WorkoutBlock[]): WorkoutBlock[] => [
+  warmUp(15, 'Ease in. It is a long day, so start slower than you want to.'),
+  rep(3, 'Valley and climb',
+    go(flat, 0.66, 'Valley, zone 2', [c('focus', 0, 'The valley. Easy enough to talk. Eat and drink here, not on the climb.'), c('lesson', 240, 'On a long ride, start eating in the first hour. By the time you feel hungry it is late.', 1), c('next', -30, 'The climb starts in thirty seconds. Begin it gently.')]),
+    go(climb, 0.9, 'The climb', [c('focus', 0, 'The climb: sweet spot, firm but under control.'), c('why', 120, 'You could go faster here. Holding back is what lets you climb well on the last one.', 1), c('focus', Math.round(climb * 30), 'Halfway up. Loosen your grip and keep the legs turning.')]),
+    go(3, over, 'Over the top', [c('hard', 0, 'Three minutes over threshold, up and over the top.')])),
+  ...end];
+const hours = (n: number): WorkoutBlock =>
+  rep(n, 'Hour',
+    go(38, 0.64, 'Zone 2', [c('focus', 0, 'A new hour. Settle into zone 2, easy enough to talk.'), c('why', 300, 'Every hour has the same shape, so you can judge how the last one compares with the first.', 1), c('next', -30, 'Tempo next: twelve brisk minutes.')]),
+    go(12, 0.8, 'Tempo', [c('focus', 0, 'Tempo, as on a long gentle hill. Same effort as in the hour before.'), c('hard', 60, 'The last tempo of the day. If you paced well, it feels like the first.', 'last')]),
+    easySecs(240, { label: 'Eat and drink', cues: [c('focus', 0, 'Very easy. Eat something, and drink.'), c('lesson', 90, 'A little food often is easier on the stomach than a lot at once.', 1)] }));
+
+export const EVENTS: Workout[] = [
+  ride({ id: 'd-crit-45', name: 'Harrisonburg', subtitle: 'Criterium in 45 minutes', family: 'anaerobic', bases: POWER, tag: MIXED_TAG,
+    indoorWhy: 'The pace changes every few seconds, which is too quick to follow safely on a road.',
+    purpose: 'A short criterium, a race of many laps around sharp corners. Two spells of nine minutes, each minute a very hard twenty seconds out of a corner and forty at tempo, a comfortably hard effort. An all-out sprint of ten seconds finishes it.',
+    physiology: 'Your ability to speed up hard every minute and settle straight back into a brisk pace.',
+    why: 'The hard part of a criterium is not one effort but the number of them. The sprint comes last because that is when the race asks for it.',
+    blocks: [...ready(14, 'Easy for a minute. The race starts fast.'), crit('Laps', true), rec(4, c('focus', 0, 'The pace drops for a few minutes. Drink, and breathe.'), c('lesson', 60, 'Riders who look ahead through a corner need to speed up less coming out of it.'), c('next', -30, 'The race speeds up again in thirty seconds.')), crit('Laps', false),
+      rec(3, c('next', -30, 'The finish: one sprint of ten seconds. Pick your gear.')), allOut(10, 'Sprint, all out', [c('hard', 0, 'Sprint! Ten seconds to the line, as hard as you can.')]), easySecs(350, { label: 'Cool down', cues: [c('focus', 0, DONE)] })] }),
+  ride({ id: 'd-cyclocross-65', name: 'Blacksburg', subtitle: 'Cyclocross, 3 × 12 minutes', family: 'anaerobic', bases: POWER, tag: MIXED_TAG,
+    indoorWhy: 'The pace changes every few seconds, which is too quick to follow safely on a road.',
+    purpose: 'Cyclocross is a short, hard race on grass and mud, where every corner almost stops you. Three spells of twelve minutes repeat one pattern: twenty seconds very hard, forty at sweet spot, just below your threshold, and twenty almost coasting.',
+    physiology: 'Your ability to restart hard from a slow speed again and again, with only a few seconds to breathe.',
+    why: 'The seconds of easy pedaling are too short to recover in. You learn to use them anyway: breathe, loosen your grip, and look ahead.',
+    blocks: [...ready(14, 'Easy for a minute. The race is short, and it is hard from the start.'), cxLap('First part'), rec(5, c('why', 0, 'Speeding up from slow costs more than holding a pace. That is what tires you here.'), c('next', -30, 'Second part next. Same pattern.')),
+      cxLap('Second part'), rec(5, c('lesson', 60, 'Relax your hands in the easy seconds. A tight grip tires the whole upper body.'), c('next', -30, 'The last twelve minutes start soon.')), cxLap('Last part'), cool(5)] }),
+  ride({ id: 'd-gravel-120', name: 'Monterey', subtitle: 'Gravel ride, 2 hours, long efforts', family: 'threshold', bases: BOTH, tag: MIXED_TAG,
+    purpose: 'Two hours like a gravel event in the hills. Five times over: ten minutes at tempo, which is comfortably hard, four at threshold, about your FTP, as if up a loose climb, and six easy in zone 2. Every part is long enough to ride by heart rate.',
+    physiology: 'Your ability to ride firmly for two hours, climb hard within it, and still be able to climb hard in the last twenty minutes.',
+    why: 'The climbs come at the end of each tempo stretch, never after a rest. That is how they come in an event, and it teaches you not to ride the flat too hard.',
+    blocks: [warmUp(15), rep(5, 'Gravel and climb',
+      go(10, 0.79, 'Gravel road', [c('focus', 0, 'Tempo on a rough road: seated, hands loose, legs smooth.'), c('why', 120, 'The climb comes straight after this. Save a little for it.', 1)]),
+      go(4, 1.01, 'Loose climb', [c('focus', 0, 'The climb, at threshold. Stay seated so that the back wheel grips.'), c('hard', 0, 'The last climb. Hold the same power as on the first.', 'last')]),
+      go(6, 0.64, 'Zone 2', [c('focus', 0, 'Down the other side. Easy, and take a drink.'), c('lesson', 120, 'Rough ground tires your hands and back first. Change position often.', 1), c('next', -30, 'Back to tempo in thirty seconds.', 1)])), cool(5)] }),
+  ride({ id: 'd-road-race-90', name: 'Roanoke', subtitle: 'Hilly road race by heart rate or power', family: 'vo2max', bases: BOTH, tag: MIXED_TAG,
+    purpose: 'A road race with one hill climbed twice. In the group you ride at tempo, a comfortably hard effort. The hill takes eight minutes at threshold, about your FTP, and three well over it near the top. An all-out sprint of twelve seconds finishes the ride.',
+    physiology: 'Your ability to stay with a group on a long hill when the pace goes up near the top.',
+    why: 'Races on hilly roads are often decided near the top of the last climb. Here the top is the hardest part both times, and the second time your legs are tired.',
+    blocks: [...ready(14, 'Easy for a minute. The race starts at a steady pace.'), go(14, 0.8, 'In the group', [c('focus', 0, 'Tempo in the group. Stay near the front and ride smoothly.'), c('next', -30, 'The hill starts in thirty seconds.')]),
+      go(8, 1.0, 'The hill', [c('focus', 0, 'The hill, at threshold. Do not answer every change of pace.')]), go(3, 1.12, 'Near the top', [c('hard', 0, 'The pace goes up. Three minutes to stay with the group.'), c('why', 45, 'This is where races split. You are practicing being there when they do.')]),
+      go(8, 0.64, 'The descent', [c('focus', 0, 'The descent. Easy, and eat something now.'), c('lesson', 120, 'Position in a group saves more energy than any piece of equipment.')]),
+      go(14, 0.8, 'In the group', [c('focus', 0, 'Together again, at tempo. Drink before the hill.'), c('next', -30, 'The hill again. This time it decides the race.')]),
+      go(8, 1.0, 'The hill', [c('focus', 0, 'The same hill, on tired legs. Same power as before.')]), go(3, 1.12, 'Near the top', [c('hard', 0, 'The top, one more time. Three minutes. Stay with the rider in front.')]),
+      rec(8, c('focus', 0, 'A small group is away, and you are in it. Recover.'), c('next', -30, 'The finish: a sprint of twelve seconds.')), allOut(12, 'Sprint, all out', [c('hard', 0, 'Sprint! Twelve seconds, as hard as you can.')]), easySecs(588, { label: 'Cool down', cues: [c('focus', 0, DONE)] })] }),
+  ...levels({ id: 'd-gran-fondo', name: 'Warm Springs', subtitle: 'Gran fondo pacing, three climbs', family: 'vo2max', bases: BOTH, tag: MIXED_TAG,
+    physiology: 'Your pacing over several long climbs, so that the last one is as good as the first.',
+    why: 'The climbs are held just under threshold because going over it early costs you later. The push over the top is where a little extra gains the most: you carry the speed down the other side.' }, [
+    { blocks: fondo(18, 15, 1.06, [cool(12)]), subtitle: 'Gran fondo pacing, 2¼ hours',
+      purpose: 'A long, hilly event in two and a quarter hours. Three valleys in easy zone 2 lead to three climbs of fifteen minutes at sweet spot, a firm effort just below your threshold. Each climb ends with three minutes over threshold, when you can say only a word or two.' },
+    { change: 'valleys of 26 minutes and climbs of 20, and the push over the top a touch harder', subtitle: 'Gran fondo pacing, 3 hours', blocks: fondo(26, 20, 1.08, [go(10, 0.66, 'Zone 2', [c('focus', 0, 'Zone 2 toward the finish. Steady and easy.')]), cool(8)]),
+      purpose: 'A long, hilly event in three hours. Three valleys in easy zone 2 lead to three climbs of twenty minutes at sweet spot, a firm effort just below your threshold. Each climb ends with three minutes over threshold, when you can say only a word or two.' },
+  ]),
+  ride({ id: 'd-tt-wind-60', name: 'Chincoteague', subtitle: 'Time trial, into the wind and back', family: 'threshold', bases: BOTH,
+    purpose: 'A time trial of thirty-six minutes on a windy road: nine minutes into the wind a little over your FTP, nine with the wind at sweet spot, a firm effort just below your threshold, and then the same again. There is no easy riding until the end.',
+    physiology: 'Your pacing in a time trial: when a little more power is worth it, and how to recover without slowing down much.',
+    why: 'You spend more time going into the wind, so extra power gains more there than it does with the wind behind you. Riders who know this ride hardest into the wind.',
+    blocks: [...ready(14, 'Easy for a minute. Then thirty-six minutes against the clock.'), rep(2, 'Out and back',
+      go(9, 1.02, 'Into the wind', [c('focus', 0, 'Into the wind. Hard and steady: get low, elbows in.'), c('why', 60, 'Power gains you the most time here, where you are slowest.', 1), c('hard', -120, 'Two minutes more into the wind, and then it is behind you.', 'last')]),
+      go(9, 0.9, 'With the wind', [c('focus', 0, 'The wind is behind you. A step easier, in a bigger gear.'), c('lesson', 120, 'Going a little easier when you are already fast costs very little time.', 1), c('hard', -60, 'One minute to the finish. Hold it to the line.', 'last')])), cool(10)] }),
+  ride({ id: 'd-paceline-75', name: 'Cape Charles', subtitle: 'Taking turns at the front, 16 pulls', family: 'threshold', bases: POWER, tag: MIXED_TAG,
+    purpose: 'Riding in a small group in which everyone takes turns at the front. For one minute you ride at the front, at threshold, about your FTP. For two you sit behind at tempo, a comfortably hard effort. There are two spells of eight turns.',
+    physiology: 'Your ability to take a turn at the front of a fast group and recover behind it before the next.',
+    why: 'The turns are short and the time behind is not easy, so they add up. The aim is sixteen turns that are all the same, not a few hard ones.',
+    blocks: [...ready(14, 'Easy for a minute. Then you join the group.'), rep(8, 'Turns',
+      go(1, 1.03, 'At the front', [c('focus', 0, 'Your turn at the front. Keep the speed the same; do not surge.'), c('why', 20, 'A smooth turn is easier on you and on everyone behind you.', 2)]),
+      go(2, 0.8, 'Behind', [c('focus', 0, 'Behind the others. Ease to tempo and stay close.')])),
+      rec(5, c('focus', 0, 'The group stops for a sign. Easy, and drink.'), c('lesson', 60, 'Riding behind another rider can save a quarter of your effort or more.'), c('next', -30, 'Eight more turns, just like the first eight.')),
+      rep(8, 'Turns', go(1, 1.03, 'At the front', [c('focus', 0, 'At the front. Smooth and even.'), c('hard', 0, 'Your last turn. As smooth as the first.', 'last')]), go(2, 0.8, 'Behind', [c('focus', 0, 'Behind. Breathe, and stay close.')])), cool(8)] }),
+  ...levels({ id: 'd-century', name: 'Banister', subtitle: 'Century rehearsal, hour by hour', family: 'tempo', bases: BOTH,
+    physiology: 'The habits a hundred-mile ride needs: an even pace, regular food and drink, and something left for the last hour.',
+    why: 'Every hour repeats the same pattern. If the tempo in the last hour feels much harder than in the first, you started too fast or ate too little.' }, [
+    { blocks: [warmUp(12, 'Ease in. The first hour of a long ride should feel too easy.'), hours(3), cool(6)], subtitle: 'Century rehearsal, 3 hours',
+      purpose: 'Three hours, each with the same shape: most of it easy riding in zone 2, twelve minutes at tempo, a comfortably hard effort, and four very easy minutes to eat and drink. Try to make the last hour match the first.' },
+    { change: 'a fourth hour', blocks: [warmUp(12, 'Ease in. The first hour of a long ride should feel too easy.'), hours(4), cool(12)], subtitle: 'Century rehearsal, 4 hours',
+      purpose: 'Four hours, each with the same shape: most of it easy riding in zone 2, twelve minutes at tempo, a comfortably hard effort, and four very easy minutes to eat and drink. Try to make the last hour match the first.' },
+  ]),
+];
+
+export const BATCH4: Workout[] = [...MIXED, ...EVENTS];
 
 const ids = new Set(BATCH4.map((w) => w.id));
 /** The Library rides the app does not propose yet; none, once PROPOSE_BATCH4 is on. */

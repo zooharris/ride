@@ -1204,6 +1204,9 @@ a.stat-link:hover .l, a.stat-link:focus-visible .l { color: var(--ink-2); }
 .rd-ring-text { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding-bottom: 8%; text-align: center; }
 .rd-dial-time { font-size: clamp(46px, 7.5vh, 72px); line-height: 1; font-weight: 600; letter-spacing: -0.03em; font-stretch: 112%; }
 .rd-cue { margin: 0; text-align: center; font-size: 15px; }
+/* A long step name ("Sweet spot, quicker legs") takes a line of its own rather than being cut (24 Dec 2026). */
+.rd-dial > .row { flex-wrap: wrap; gap: 4px 8px; }
+.rd-dial > .row > .caption, .rd-dial .rd-zone { white-space: nowrap; } .rd-dial > .row > .rd-zone { max-width: 100%; }
 .rd-next { align-self: stretch; border-top: 1px solid var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 8px; }
 .rd-next > div { display: grid; grid-template-columns: 44px 10px minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 14.5px; }
 .rd-next i { width: 10px; height: 10px; border-radius: 3px; }

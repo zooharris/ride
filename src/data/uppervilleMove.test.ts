@@ -15,6 +15,8 @@ import type { PlannedWorkout, Workout } from '../engine/types';
  * Upperville was missing its set, and was step for step the steady ride Clarke's Gap (23 Dec 2026). Corrected, it holds
  * an hour of sweet spot, so each easy day still to come that a plan gave it is pointed at Clarke's Gap instead.
  */
+// A save starts the device sync four seconds later, by when these tests have closed or deleted the database it reads.
+vi.mock('./inStep', async (original) => ({ ...(await original<typeof import('./inStep')>()), stepSoon: () => undefined }));
 (globalThis as { navigator?: unknown }).navigator ??= { userAgent: 'test' };
 const OLD = 'trail-ss-4x15', SAME = 'trail-long-150';
 const SECOND = 'The second long day of the week: this week asks for 2½ hours. Steady zone 2, fuel from the first half hour.';
@@ -200,5 +202,6 @@ describe('no session moves', () => {
     expect((await now.planned.orderBy('date').toArray()).map(seen)).toEqual(placed.map((p) => seen(p.workoutId === OLD ? { ...p, workoutId: SAME } : p)));
     expect(await now.plans.toArray()).toEqual(plans);
     expect((await offered(app)).filter((x) => !before.includes(x))).toEqual([]);
+    now.close();
   }, 120_000);
 });

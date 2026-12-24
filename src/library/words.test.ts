@@ -45,15 +45,15 @@ describe('the Library’s rides are in plain English', () => {
   const found = (list: string[]) => list.flatMap((t) => AVOID.filter((re) => re.test(t)).map((re) => `${re.source}: ${t}`));
 
   it('no name, description, reason, label or cue uses a word a new rider could not follow', () => {
-    expect(rides).toHaveLength(289);
+    expect(rides).toHaveLength(354);
     expect(rides.flatMap((w) => found(texts(w)).map((x) => `${w.id} ${x}`))).toEqual([]);
     expect(found(LESSONS)).toEqual([]);
   });
   it('the check finds what it is for', () => {
     for (const t of ['Aerobic durability and glycogen sparing; the decoupling test ride.', 'Muscular endurance at moderate strain.', 'the staple of a base block', 'top of the VO2max progression', 'Easy riding builds the engine.']) expect(found([t]), t).not.toEqual([]);
   });
-  it('what a ride develops is a sentence, and no two rides of the Library’s own say the same', () => {
-    const own = rides.filter((w) => !w.id.startsWith('g-')).map((w) => w.physiology ?? '');
+  it('what a ride develops is a sentence, and no two rides say the same, but for the levels of one family', () => {
+    const own = rides.filter((w) => !w.id.startsWith('g-') && !w.levelChange).map((w) => w.physiology ?? '');
     for (const w of rides) { expect(w.physiology, w.id).toMatch(/^[A-Z].*\.$/); expect(w.physiology!.split(' ').length, w.id).toBeGreaterThanOrEqual(9); expect(w.physiology, w.id).not.toContain(';'); }
     expect(new Set(own).size).toBe(own.length);
   });

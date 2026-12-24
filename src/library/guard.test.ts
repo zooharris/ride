@@ -41,7 +41,7 @@ describe('the guard itself', () => {
   });
 });
 
-/** Every ride as it is written, in both versions (the 259 rewritten in the new form in Build 2, Stage B, and the 24 written in Stage C, 24 Dec 2026). */
+/** Every ride as it is written, in both versions (the 259 rewritten in the new form in Build 2, Stage B, the 24 written in Stage C, 24 Dec 2026, and the 65 of batch 4). */
 describe('every Library ride keeps the rules', () => {
   const report: string[] = [];
   let notes = 0;
@@ -52,10 +52,10 @@ describe('every Library ride keeps the rules', () => {
     if (g.problems.length || g.notes.length) report.push(`${w.name}${w.subtitle ? ` (${w.subtitle})` : ''} [${w.id}]: ${g.problems.length}`,
       ...g.problems.map((p) => `    ${p.version === 'outdoor' ? 'road' : 'trainer'}: ${p.rule}: ${p.what}`), ...(g.notes.length ? [`    note, easy joins that change nothing: ${[...new Set(g.notes)].join('; ')}`] : []), '');
   }
-  it('is all 283 of them, tests left out', () => {
+  it('is all 348 of them, tests left out', () => {
     const to = process.env.GUARD_REPORT;
     if (to) writeFileSync(to, [`The Library's guard, ${RIDES.length} rides (tests are left out). ${RIDES.filter((w) => guardRide(w).problems.length).length} break a rule. ${notes} joins between easy parts change nothing (not a failure).`, '', ...report].join('\n'));
-    expect(RIDES.length).toBe(283);
+    expect(RIDES.length).toBe(348);
   });
 });
 

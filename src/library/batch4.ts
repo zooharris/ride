@@ -530,7 +530,36 @@ export const SHORT: Workout[] = [
       go(12, 0.81, 'Tempo', [c('focus', 0, 'Tempo now. It will feel harder than usual at first, then settle.'), c('hard', -120, 'Two minutes left. Keep it smooth.')]), cool(5)] }),
 ];
 
-export const BATCH4: Workout[] = [...MIXED, ...EVENTS, ...CLIMBS, ...LATE, ...EASY, ...SKILLS, ...SHORT];
+// ── Around an event, and after time off ───────────────────────────────────────────────────────────
+
+export const AROUND: Workout[] = [
+  ride({ id: 'd-openers-45', name: 'Front Royal', subtitle: 'Day before: openers with sprints', family: 'recovery', bases: BOTH,
+    purpose: 'For the day before an event, by power or by heart rate. Mostly easy riding, with three minutes at threshold, about your FTP, and three all-out sprints of six seconds. You should get off the bike wanting to ride more.',
+    physiology: 'Nothing new: the training is already done. It reminds your legs how fast and hard riding feels, so the start of the event is less of a shock.',
+    why: 'The harder parts are very short and the rests are long, so they remind your legs of hard riding without tiring them. The sprints come after the three steady minutes, when you are warm.',
+    blocks: [warmUp(12, 'Ease in. Today is about tomorrow. Keep everything light.'), go(10, 0.66, 'Zone 2', [c('focus', 0, 'Zone 2, easy enough to talk.'), c('next', -30, 'Next: three minutes at threshold, just to feel it.')]),
+      go(3, 0.98, 'Threshold', [c('focus', 0, 'Three minutes at threshold. Smooth, and well within yourself.'), c('why', 40, 'One steady effort reminds you of the pace. It is too short to tire you.')]), rec(4, c('lesson', 60, 'You cannot get fitter the day before an event. You can only get tired.')),
+      rep(3, 'Sprints', ...sprint(6, 3, [c('hard', 0, 'Sprint! Six seconds, quick and light.')], [c('focus', 0, 'Easy. Three minutes, or as long as you like.')])), cool(7, 'All done. Easy to the end, then eat well and rest.')] }),
+  ride({ id: 'd-taper-60', name: 'Salem', subtitle: 'Taper ride: sprints, then 3 × 3', family: 'anaerobic', bases: BOTH,
+    purpose: 'A short, sharp ride for the days before an event, when you ride less but keep some hard efforts. Four all-out sprints of eight seconds, then three efforts of three minutes over threshold, when you can say only a word or two, with long rests.',
+    physiology: 'It keeps the speed and the hard-riding ability you already have, while the short length lets you rest.',
+    why: 'Before an event it helps to ride less, but not to ride only slowly. The efforts here are as hard as usual. There are just fewer of them.',
+    blocks: [...ready(14, 'Easy for a minute. Sprints come first.'), rep(4, 'Sprints', ...sprint(8, 3, [c('hard', 0, 'Sprint! Eight seconds, fast and light.')], [c('focus', 0, 'Easy. Let your legs recover completely.')])),
+      rep(3, 'VO2max', go(3, 1.07, 'VO2max', [c('focus', 0, 'Three minutes over threshold. Smooth and controlled.'), c('why', 60, 'Efforts like this hold on to your fitness while you rest from longer rides.', 1), c('hard', 0, 'The last one. Finish it feeling that you could do another.', 'last')]), rec(4, c('focus', 0, 'Easy for four minutes.'), c('lesson', 60, 'Feeling restless or heavy before an event is common. It says little about the day.', 1))),
+      go(8, 0.66, 'Zone 2', [c('focus', 0, 'Zone 2 for a few minutes. Easy, and nearly done.')]), cool(5)] }),
+  ...levels({ id: 'd-return', name: 'Radford', subtitle: 'Back on the bike after time off', family: 'endurance', bases: BOTH,
+    physiology: 'The habit of riding again, and the endurance that comes back with it. It comes back faster than it was first built.',
+    why: 'The easy riding comes in parts, with very easy minutes between, so that you never ride longer than feels comfortable. From one level to the next, the parts grow.' }, [
+    { subtitle: 'Back after time off, 30 minutes', blocks: [warmUp(8, 'Ease in. There is nothing to prove today.'), rep(3, 'Easy parts', go(4, 0.63, 'Zone 2', [c('focus', 0, 'Four minutes of gentle riding. You should be able to talk easily.'), c('why', 60, 'After time off, riding often matters more than riding long.', 1)]), rec(2, c('focus', 0, 'Two very easy minutes. How do your legs feel?'), c('lesson', 30, 'Fitness returns sooner than you expect. Give it a little time.', 2))), cool(4)],
+      purpose: 'A first ride after a break from cycling. Three easy parts of four minutes in zone 2, with two very easy minutes after each. You should be able to talk the whole time and finish feeling that you could have done more.' },
+    { change: 'easy parts of 7 minutes', subtitle: 'Back after time off, 40 minutes', blocks: [warmUp(8, 'Ease in. Start slower than you remember.'), rep(3, 'Easy parts', go(7, 0.63, 'Zone 2', [c('focus', 0, 'Seven minutes of gentle riding. You should be able to talk easily.'), c('why', 60, 'After time off, riding often matters more than riding long.', 1)]), rec(2, c('focus', 0, 'Two very easy minutes. Loosen your shoulders.'), c('lesson', 30, 'Fitness returns sooner than you expect. Give it a little time.', 2))), cool(5)],
+      purpose: 'For when the first short rides after a break feel comfortable. Three easy parts of seven minutes in zone 2, with two very easy minutes after each. You should be able to talk the whole time.' },
+    { change: 'two parts of 16 minutes', subtitle: 'Back after time off, 50 minutes', blocks: [warmUp(8, 'Ease in. This one is a little longer.'), rep(2, 'Easy parts', go(16, 0.63, 'Zone 2', [c('focus', 0, 'Sixteen minutes of gentle riding. You should be able to talk easily.'), c('focus', 480, 'Halfway. Change your hand position and drink.'), c('why', 60, 'Longer parts with fewer rests bring your endurance back.', 1)]), rec(2, c('focus', 0, 'Two very easy minutes.'), c('lesson', 30, 'If you feel tired tomorrow, wait a day. If you feel fine, ride again.', 1))), cool(6)],
+      purpose: 'The last step before ordinary easy rides. Two easy parts of sixteen minutes in zone 2, with two very easy minutes after each. If you can do this and feel fine the next day, you are ready for longer rides.' },
+  ]),
+];
+
+export const BATCH4: Workout[] = [...MIXED, ...EVENTS, ...CLIMBS, ...LATE, ...EASY, ...SKILLS, ...SHORT, ...AROUND];
 
 const ids = new Set(BATCH4.map((w) => w.id));
 /** The Library rides the app does not propose yet; none, once PROPOSE_BATCH4 is on. */

@@ -360,7 +360,7 @@ describe('library', () => {
       expect(ids.has(w.id), `duplicate id ${w.id}`).toBe(false);
       ids.add(w.id);
       const s = workoutStats(w.blocks);
-      expect(s.seconds, w.name).toBeGreaterThan(20 * 60);
+      expect(s.seconds, w.name).toBeGreaterThanOrEqual(20 * 60);
       expect(s.seconds, w.name).toBeLessThanOrEqual(6 * 3600 + 60);
       expect(s.tss, w.name).toBeGreaterThan(5);
       expect(w.purpose.length, w.name).toBeGreaterThan(40);

@@ -10,6 +10,7 @@ import { PLAN_STC_MOST, shownShare } from '../engine/stcRule';
 import { availabilityOf } from '../engine/sweep';
 import type { Profile, Workout } from '../engine/types';
 import { ADDED_FOR_STC } from '../library/batch3';
+import { NOT_PROPOSED } from '../library/batch4';
 import { LIBRARY, libraryById } from '../library/workouts';
 import { allWorkouts, loadAppData } from './store';
 import { applyPlan, buildPlan, getActivePlan, replan } from './planService';
@@ -64,7 +65,10 @@ describe('the plan', () => {
 
 describe('the Replace list', () => {
   const lib = LIBRARY.filter((w) => w.kind === 'ride'), own: Workout = { ...libraryById('trail-vo2-4x4')!, id: 'own', source: 'mine' };
-  it('is the whole Library without a measured STC', () => { expect(replaceList([own, ...lib], P, false)).toEqual([own, ...lib]); });
+  it('is the whole Library without a measured STC, but for the rides not proposed yet, which a rider who looks for one finds', () => {
+    expect(replaceList([own, ...lib], P, false)).toEqual([own, ...lib.filter((w) => !NOT_PROPOSED.has(w.id))]);
+    expect(replaceList([own, ...lib], P, true)).toEqual([own, ...lib]);
+  });
   it('leaves out Library rides above the limit once it is measured, unless the rider is looking for one; never their own', async () => {
     await measure();
     const list = replaceList([own, ...lib], P, false);

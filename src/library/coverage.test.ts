@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { gaps, LEAST_CHOICE, PAIRS, planNeedsOf, RIDERS, riderOf } from './coverage';
 import { BATCH3, ADDED_FOR_STC } from './batch3';
+import { NOT_PROPOSED } from './batch4';
 import { LIBRARY } from './workouts';
 import { flattenStepsWithSets, workoutSeconds } from '../engine/workout';
 import { rideVersion } from '../engine/ranges';
@@ -13,7 +14,8 @@ import { withinStc } from '../engine/stcRule';
  * a ride taken out, or made harder, may have been one of the few a rider with a small STC could be given.
  */
 describe('the Library holds enough rides for every rider', () => {
-  const needs = planNeedsOf(LIBRARY);
+  // Counted without the rides the app does not propose yet: a plan cannot give them.
+  const needs = planNeedsOf(LIBRARY.filter((w) => !NOT_PROPOSED.has(w.id)));
   it('looks at riders across the real spread, leaving out only pairs of FTP and STC no rider has', () => {
     expect(PAIRS.filter((p) => !p.real).map((p) => `${p.ftp}/${p.kj}`)).toEqual(['120/20', '120/25', '120/32', '160/25', '160/32', '200/32', '250/5', '300/5', '350/5']);
     expect(RIDERS).toHaveLength(33 * 4);
@@ -27,7 +29,7 @@ describe('the Library holds enough rides for every rider', () => {
     expect(said, said.join('\n')).toEqual([]);
   }, 60_000);
   it('the test can fail: without the rides written for it, many are short', () => {
-    const before = gaps(planNeedsOf(LIBRARY.filter((w) => !ADDED_FOR_STC.has(w.id))), [riderOf(200, 7, 0.45)]);
+    const before = gaps(planNeedsOf(LIBRARY.filter((w) => !ADDED_FOR_STC.has(w.id) && !NOT_PROPOSED.has(w.id))), [riderOf(200, 7, 0.45)]);
     expect(before.length).toBeGreaterThan(20);
     expect(before.some((g) => g.need.startsWith('vo2, 45 min') && g.has === 0)).toBe(true);
   });
@@ -60,7 +62,7 @@ describe('the rides written for it', () => {
     for (const w of rides.filter((x) => x.family === 'vo2max')) expect(trainsOf(w).counted[0], w.name).toBe('vo2');
   });
   it('the hard ones are within reach of a rider with 7 kJ at 200 W, for whom most of the Library\'s are not', () => {
-    const small = riderOf(200, 7, 0.45), hard = LIBRARY.filter((w) => w.family === 'vo2max' && !ADDED_FOR_STC.has(w.id));
+    const small = riderOf(200, 7, 0.45), hard = LIBRARY.filter((w) => w.family === 'vo2max' && !ADDED_FOR_STC.has(w.id) && !NOT_PROPOSED.has(w.id));
     expect(rides.every((w) => withinStc(w, small))).toBe(true);
     expect(hard.filter((w) => withinStc(w, small)).length).toBeLessThan(hard.length / 4);
   });

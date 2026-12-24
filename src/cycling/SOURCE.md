@@ -14,6 +14,7 @@ Files:
 - `engine/types.ts`
 - `engine/metrics.ts` (22 Dec 2026, Build 1, Stage 4: which figures lead, and Antogo's fixed numbers)
 - `export/ownFields.ts` (the same: Antogo's added fields in a ride file)
+- `engine/ranges.ts` (23 Dec 2026, Build 2, Stage A: every target a range, and a ride's trainer and road versions)
 - `engine/workout.ts`
 - `engine/zones.ts`
 - `library/autoCues.ts`
@@ -41,3 +42,5 @@ Later still on 23 Dec 2026, before the change was committed in `b1-antogo` (it f
 Antogo's word check, `tools/words.cjs`, is copied to Cockpit's `scripts/words.cjs` and checked by the same script.
 
 Also copied, as single functions inside Cockpit's own files (checked by the same script): `nameOf` from `src/data/folderRides.ts`, in `src/folderRides.ts`; and the iPhone side's `AntogoFolder` class, at the foot of `ios/App/App/SceneDelegate.swift`.
+
+For Build 2, Stage A (23 Dec 2026) the shared files were brought level with Antogo's local line `b2-antogo`: `engine/ranges.ts` is new, and `engine/types.ts`, `engine/workout.ts`, `engine/zones.ts`, `library/cueKinds.ts`, `library/tags.ts`, `library/trains.ts` and `player/timeline.ts` changed. Check them with `CYCLING_REF=b2-antogo node scripts/drift.mjs`; it lists `player/timeline.ts` alone, which still differs from Antogo's for the STC test and nothing else.

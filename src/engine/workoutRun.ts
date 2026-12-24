@@ -1,6 +1,6 @@
 /**
  * A workout followed on the road. The steps and their targets come from Antogo's own code (buildTimeline,
- * targetBand), so a step means the same in both apps; what is Ride's own is how it is followed outdoors:
+ * targetBand), in the workout's road version (road.ts), so a step means the same in both apps; what is Ride's own is how it is followed outdoors:
  *  - on riding time (the clock stops when the rider does);
  *  - the whole workout made up to 10% easier or harder in 1% steps (power targets);
  *  - a step skipped, begun again, or held when the road does not suit it (a junction, a descent, traffic);
@@ -9,6 +9,7 @@
  */
 import type { Basis, Profile, Workout } from '../cycling/engine/types';
 import { buildTimeline, stepAt, targetBand, totalSeconds, type TimelineStep } from '../cycling/player/timeline';
+import { roadRide } from './road';
 import { THRESHOLDS } from './thresholds';
 import { PowerRun, START_S, addWhole, averagePower, effectivePower, noPower, type PowerSums } from '../cycling/engine/ridePower';
 import type { MetricFamily } from './figures';
@@ -97,8 +98,11 @@ export class WorkoutRun {
   private rodeSeen = 0;
   private broken = false;
   private lastTick?: number;
-  constructor(readonly workout: Workout, readonly profile: Profile, readonly basis: Basis, scale = 1) {
-    this.timeline = buildTimeline(workout, profile);
+  /** The workout in its road version, which is what is ridden and listed. */
+  readonly workout: Workout;
+  constructor(workout: Workout, readonly profile: Profile, readonly basis: Basis, scale = 1) {
+    this.workout = roadRide(workout, profile);
+    this.timeline = buildTimeline(this.workout, profile);
     this.total = totalSeconds(this.timeline);
     this.scale = scale;
   }

@@ -55,7 +55,7 @@ import { addWatchPage, hideWatchPage, moveWatchPage, removeWatchPage, setWatchFi
 import { RoadsNear } from './watch/roads';
 import { cardChoice, watchCards, type HeldWorkout } from './watch/cards';
 import { watchLookFor } from './watch/look';
-import { buildTimeline } from './cycling/player/timeline';
+import { roadSteps } from './engine/road';
 import { turnWords } from './engine/guide';
 import { TURN_ROAD, cueRoad, pointAt, roadAfterTurn } from './engine/turnRoad';
 
@@ -218,7 +218,7 @@ export class Hub {
       routes: this.routesHeld.map((r) => ({ ...r, used: used[`r:${r.id}`] })),
       profiles: this.settings.profiles.length ? this.settings.profiles.map((p) => ({ id: p.id, name: p.name })) : [{ id: '', name: 'Road' }],
       profileId: this.settings.profileId,
-      shape: (x) => { try { const steps = buildTimeline(x, this.profile()); return { mins: Math.round(steps.reduce((a, s) => a + s.seconds, 0) / 60), shape: workoutShape(steps, 16) }; } catch { return { mins: 0, shape: [] }; } },
+      shape: (x) => { try { const steps = roadSteps(x, this.profile()); return { mins: Math.round(steps.reduce((a, s) => a + s.seconds, 0) / 60), shape: workoutShape(steps, 16) }; } catch { return { mins: 0, shape: [] }; } },
     });
     this.watch.sendCards(JSON.stringify(cards));
   }
@@ -1699,7 +1699,7 @@ export class Hub {
     if (w) {
       const key = `${w.workout.id}|${w.workout.name}|${this.settings.ftp}`;
       if (this.readyShape?.key !== key) {
-        try { const steps = buildTimeline(w.workout, this.profile()); this.readyShape = { key, shape: workoutShape(steps), mins: Math.round(steps.reduce((a, x) => a + x.seconds, 0) / 60) }; } catch { this.readyShape = { key, shape: [], mins: 0 }; }
+        try { const steps = roadSteps(w.workout, this.profile()); this.readyShape = { key, shape: workoutShape(steps), mins: Math.round(steps.reduce((a, x) => a + x.seconds, 0) / 60) }; } catch { this.readyShape = { key, shape: [], mins: 0 }; }
       }
       wk = { name: w.workout.name, mins: this.readyShape.mins, shape: this.readyShape.shape, ...(planned ? { notLoaded: true } : {}) };
     }

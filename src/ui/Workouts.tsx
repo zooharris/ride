@@ -6,7 +6,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { clockText } from '../engine/fields';
 import { zoneColoursFor } from '../engine/zones';
-import { buildTimeline, totalSeconds } from '../cycling/player/timeline';
+import { totalSeconds } from '../cycling/player/timeline';
+import { roadRide, roadSteps } from '../engine/road';
 import type { Basis, Workout } from '../cycling/engine/types';
 import { targetBand, type TimelineStep } from '../cycling/player/timeline';
 import { workoutStats } from '../cycling/engine/workout';
@@ -42,12 +43,12 @@ export const lengthText = (secs: number) => { const m = Math.round(secs / 60); r
 /** On the ride's workout page the picture is in three blues, not zone colors: done, now, to come (board 225). */
 const RIDE_BARS = { done: '#5f86d6', now: '#19C6E8', next: '#33559e' };
 export function WorkoutBars({ workout, at, height = 56, ride }: { workout: Workout; at?: number; height?: number; ride?: boolean }) {
-  const tl = buildTimeline(workout, hub.profile()), total = totalSeconds(tl) || 1;
+  const tl = roadSteps(workout, hub.profile()), total = totalSeconds(tl) || 1;
   const cols = zoneColoursFor(hub.settings.theme);
   const top = Math.max(1.2, ...tl.map((s) => Math.min(1.6, s.high)));
   return (
     <svg class="wk-bars" viewBox={`0 0 300 ${height}`} preserveAspectRatio="none" style={{ height: `${height}px` }} aria-hidden="true">
-      {tl.map((s) => { const h = Math.max(4, (Math.min(1.6, s.step.allOut ? 1.5 : (s.low + s.high) / 2) / top) * (height - 2)); return <rect x={(s.start / total) * 300} y={height - h} width={Math.max(0.6, (s.seconds / total) * 300 - 0.6)} height={h} fill={ride && at != null ? (s.end <= at ? RIDE_BARS.done : s.start <= at ? RIDE_BARS.now : RIDE_BARS.next) : cols[Math.max(0, Math.min(6, s.zone - 1))]} opacity={!ride && at != null && s.end <= at ? 0.35 : 1} rx={ride ? 3 : 0} />; })}
+      {tl.map((s) => { const h = Math.max(4, (Math.min(1.6, s.step.allOut ? 1.5 : s.mid) / top) * (height - 2)); return <rect x={(s.start / total) * 300} y={height - h} width={Math.max(0.6, (s.seconds / total) * 300 - 0.6)} height={h} fill={ride && at != null ? (s.end <= at ? RIDE_BARS.done : s.start <= at ? RIDE_BARS.now : RIDE_BARS.next) : cols[Math.max(0, Math.min(6, s.zone - 1))]} opacity={!ride && at != null && s.end <= at ? 0.35 : 1} rx={ride ? 3 : 0} />; })}
       {at != null && !ride ? <rect x={Math.min(299, (at / total) * 300)} y="0" width="2" height={height} fill="var(--ink)" /> : null}
     </svg>
   );
@@ -82,13 +83,15 @@ export function FolderCard() {
 }
 
 /** A workout looked over before riding it: its shape, its totals, every step with its target and length, and the choices. */
-export function Preview({ workout, basis: planned, plannedId, when, brief, back, start }: { workout: Workout; basis: Basis; plannedId?: string; when?: string; /** A suggestion: its reason stays one line, as on its card. */ brief?: boolean; back: () => void; start: () => void }) {
+export function Preview({ workout: chosen, basis: planned, plannedId, when, brief, back, start }: { workout: Workout; basis: Basis; plannedId?: string; when?: string; /** A suggestion: its reason stays one line, as on its card. */ brief?: boolean; back: () => void; start: () => void }) {
   // The steps start folded away: the shape above says most of it, and Ride stays in reach.
   const [stepsOpen, setStepsOpen] = useState(false);
+  // Shown as it will be ridden: the road version. What is chosen for the ride is the workout as it came.
+  const workout = roadRide(chosen, hub.profile());
   const both = workout.bases.includes('power') && workout.bases.includes('hr');
   const [basis, setBasis] = useState<Basis>(planned);
   const [scale, setScale] = useState(1);
-  const profile = hub.profile(), tl = buildTimeline(workout, profile), total = totalSeconds(tl), stats = workoutStats(workout.blocks, metricsOf(hub.settings));
+  const profile = hub.profile(), tl = roadSteps(workout, profile), total = totalSeconds(tl), stats = workoutStats(workout.blocks, metricsOf(hub.settings));
   const hard = tl.filter((s) => s.work).reduce((n, s) => n + s.seconds, 0);
   const cols = zoneColoursFor(hub.settings.theme);
   const band = (s: TimelineStep) => targetBand(s, basis, profile, basis === 'power' ? scale : 1).text;
@@ -110,7 +113,7 @@ export function Preview({ workout, basis: planned, plannedId, when, brief, back,
       <RoutePick workoutSeconds={total} />
       {both ? <div class="seg">{(['power', 'hr'] as Basis[]).map((b) => <button class={basis === b ? 'on' : ''} onClick={() => setBasis(b)}>{b === 'power' ? 'By power' : 'By heart rate'}</button>)}</div> : null}
       {basis === 'power' ? <div class="wk-intensity"><span>Intensity</span><span><button aria-label="1% easier" disabled={scale <= 0.9} onClick={() => nudge(-1)}>−</button><b>{Math.round(scale * 100)}%</b><button aria-label="1% harder" disabled={scale >= 1.1} onClick={() => nudge(1)}>+</button></span></div> : null}
-      <button class="btn go big" onClick={() => { hub.useWorkout({ workout, basis, plannedId, scale }); start(); }}>Ride</button>
+      <button class="btn go big" onClick={() => { hub.useWorkout({ workout: chosen, basis, plannedId, scale }); start(); }}>Ride</button>
 
     </div>
   );
@@ -154,7 +157,7 @@ export function Workouts({ back, start, openId }: { back: () => void; start: () 
       {rows.length === 0 ? <div class="card"><div class="strong">No workouts yet</div><div class="mute">{hub.settings.folder ? "Antogo has no bike rides on the calendar from today on, and none has been sent to Antogo Cockpit. Plan one there, or use “Send to Antogo Cockpit” on a workout, and it appears here." + ' You can also add a workout file: .zwo, .erg, .mrc or .fit.' : 'Add a workout file: .zwo, .erg, .mrc or .fit. Open it on your phone and choose Antogo Cockpit, or tap Add.'}</div></div> : null}
       {rows.length && !shown.length ? <div class="note">No workout fits{words ? ` “${q.trim()}”` : ''} with this filter.</div> : null}
       {shown.map((r) => {
-        const secs = totalSeconds(buildTimeline(r.workout, hub.profile())), on = r.plannedId ? chosen?.plannedId === r.plannedId : !chosen?.plannedId && chosen?.workout.id === r.workout.id;
+        const secs = totalSeconds(roadSteps(r.workout, hub.profile())), on = r.plannedId ? chosen?.plannedId === r.plannedId : !chosen?.plannedId && chosen?.workout.id === r.workout.id;
         return (
           <SwipeRow onTap={() => setOpen(r.key)} action={action(r)}>
             <div class={`row-card wk-row-card${r.done ? ' asleep' : ''}`}>

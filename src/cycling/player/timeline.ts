@@ -3,12 +3,13 @@
  * unrolled), with when it starts and ends, its name and its target. Pure.
  */
 import type { Basis, Profile, Workout, WorkoutStep } from '../engine/types';
-import { flattenStepsWithSets, stepTargets } from '../engine/workout';
-import { breathTargetOf, breathTargetWords, powerZone, rideHrZones, ridePowerZones, zoneAt } from '../engine/zones';
+import { flattenStepsWithSets, stepTargets, stepZone } from '../engine/workout';
+import { middleOf, rideVersion, type Where } from '../engine/ranges';
+import { breathTargetOf, breathTargetWords, hrRangeOf, rideHrZones, ridePowerZones, zoneAt } from '../engine/zones';
 
 export interface TimelineStep {
   index: number;
-  /** The step's share of threshold (its low end), for telling steady blocks from easy ones. */
+  /** The step's share of threshold (the middle of its range), for telling steady blocks from easy ones. */
   intensity: number;
   start: number;            // seconds from the start of the workout
   end: number;
@@ -20,9 +21,12 @@ export interface TimelineStep {
   rep?: number;
   reps?: number;
   zone: number;             // power zone 1..7, for colour
-  /** Target as a share of threshold: low and high (equal for a single value). */
+  /** Target as a share of threshold: the range's low and high, and its middle, which the trainer holds. */
   low: number;
   high: number;
+  mid: number;
+  /** The range in the rider's watts, never narrower than the least width (engine/ranges). Absent with no FTP. */
+  watts?: [low: number, high: number];
   noFloor: boolean;
   cadence?: number;
   /** A work step (not warm-up, recovery or cool-down): the ones the summary tables. */
@@ -36,12 +40,14 @@ export interface TimelineStep {
 
 /** A step without a name of its own: inside a set, the set's name for the work and "Recovery" for the easy part; elsewhere, its zone. */
 export function stepName(st: WorkoutStep, zone: number, setLabel?: string): string {
-  return st.label ?? (setLabel ? (st.intensity < 0.6 ? 'Recovery' : setLabel) : `Zone ${zone}`);
+  return st.label ?? (setLabel ? (middleOf(st) < 0.6 ? 'Recovery' : setLabel) : `Zone ${zone}`);
 }
 
 const EASY = /warm|cool|recover|easy|spin/i;
 
 export interface TimelineOptions {
+  /** Which version is ridden (engine/ranges): the trainer's unless said, or unless the ride given is already in one. */
+  where?: Where;
   /** The Ramp Test: watts added each minute (default 20). */
   rampStep?: number;
   /** The Ramp Test ended at this point of the workout (seconds): the ramp stops there and the cool-down follows. */
@@ -51,29 +57,30 @@ export interface TimelineOptions {
 export function buildTimeline(workout: Workout, profile: Profile, opts: TimelineOptions = {}): TimelineStep[] {
   if (workout.test === 'ramp') {
     const ref = rampRef(profile.ftp);
-    const tl = plainTimeline({ ...workout, blocks: rampBlocks(profile.ftp, opts.rampStep ?? 20, RAMP_STEPS_MAX) }, { ...profile, ftp: ref });
+    const tl = plainTimeline({ ...workout, shown: undefined, blocks: rampBlocks(profile.ftp, opts.rampStep ?? 20, RAMP_STEPS_MAX) }, { ...profile, ftp: ref });
     tl.forEach((s, i) => { if (i > 0 && i < tl.length - 1) s.ramp = i; });
     tl[tl.length - 1].rampOpen = true;
     if (opts.rampEndAt != null) { const at = stepAt(tl, opts.rampEndAt); if (at?.ramp) return endRamp(tl, opts.rampEndAt); }
     return tl;
   }
-  return plainTimeline(workout, profile);
+  return plainTimeline(workout, profile, opts.where);
 }
 
-function plainTimeline(workout: Workout, profile: Profile): TimelineStep[] {
+function plainTimeline(workout: Workout, profile: Profile, where?: Where): TimelineStep[] {
   const ladder = ridePowerZones(profile);
   let t = 0;
-  return flattenStepsWithSets(workout.blocks).map(({ step, set }, index) => {
-    const zone = powerZone(step.intensity, ladder);
+  return flattenStepsWithSets(rideVersion(workout, where ?? workout.shown?.where ?? 'trainer', profile.ftp > 0 ? profile.ftp : 0).blocks).map(({ step, set }, index) => {
+    const zone = stepZone(step, ladder);
     const name = stepName(step, zone, set?.label);
     const low = step.intensity;
     const high = step.intensityHigh ?? step.intensity;
+    const mid = middleOf(step);
     const s: TimelineStep = {
-      index, intensity: step.intensity, start: t, end: t + step.seconds, seconds: step.seconds, name,
+      index, intensity: mid, start: t, end: t + step.seconds, seconds: step.seconds, name,
       setNote: set && set.times > 1 ? `set ${set.rep} of ${set.times}` : undefined,
       rep: set?.rep, reps: set?.times,
-      zone, low, high, noFloor: !!step.noFloor, cadence: step.cadence,
-      work: step.intensity >= 0.75 && !EASY.test(name),
+      zone, low, high, mid, ...(step.watts ? { watts: step.watts } : {}), noFloor: !!step.noFloor, cadence: step.cadence,
+      work: mid > 0.75 + 1e-6 && !EASY.test(name),
       step,
     };
     t += step.seconds;
@@ -89,41 +96,39 @@ export function stepAt(tl: TimelineStep[], at: number): TimelineStep | undefined
 }
 
 /**
- * What the trainer holds for a step in ERG, in watts: the middle of a range,
+ * What the trainer holds for a step in ERG, in watts: the middle of its range,
  * the expected effort for a no-minimum recovery step, scaled by the rider's
  * workout intensity.
  */
 export function ergWatts(s: TimelineStep, ftp: number, scale = 1): number {
-  const share = s.noFloor ? s.low : (s.low + s.high) / 2;
-  return Math.round(share * ftp * scale);
+  return Math.round((s.noFloor ? s.low : s.mid) * ftp * scale);
 }
 
-/** The band shown around a target, in watts or bpm: the range itself, or 5% either side of a single value. */
+/**
+ * The range a step is shown and judged in, in watts or bpm (Build 2, 23 Dec 2026: every target is a range, so there is
+ * no allowance around a single number any more). `mid` is what the trainer holds: the middle the ride was written at.
+ */
 export function targetBand(s: TimelineStep, basis: Basis, profile: Profile, scale = 1): { low: number; high: number; mid: number; text: string } {
   // All out: no target, in any mode (12 Nov 2026).
   if (s.step.allOut) return { low: 0, high: 0, mid: 0, text: 'All out' };
   if (basis === 'power') {
-    const lo = s.low * profile.ftp * scale, hi = s.high * profile.ftp * scale;
-    const mid = ergWatts(s, profile.ftp, scale);
-    const low = Math.round(s.noFloor ? 0 : s.low === s.high ? mid * 0.95 : lo);
-    const high = Math.round(s.low === s.high ? mid * 1.05 : hi);
-    const text = s.noFloor ? `up to ${Math.round(hi)} W` : s.low === s.high ? `${mid} W` : `${Math.round(lo)}–${Math.round(hi)} W`;
-    return { low, high, mid, text };
+    const [lo, hi] = s.watts ?? [s.low * profile.ftp, s.high * profile.ftp];
+    const mid = ergWatts(s, profile.ftp, scale), low = Math.round(lo * scale), high = Math.round(hi * scale);
+    if (s.noFloor) return { low: 0, high, mid, text: `up to ${high} W` };
+    return { low, high, mid, text: s.step.single ? `${mid} W` : `${low}–${high} W` };
   }
-  const t = stepTargets(s.step, profile).bpm; // "136" or "130–142" or "up to 135"
-  const nums = (t.match(/\d+/g) ?? []).map(Number);
-  const low = s.noFloor ? 0 : nums[0] ?? 0;
-  const high = nums[nums.length - 1] ?? low;
-  return { low, high, mid: Math.round((low + high) / 2), text: `${t} bpm` };
+  const { bpm } = stepTargets(s.step, profile); // "130–142" or "up to 135"
+  if (s.noFloor) { const high = Number(bpm.match(/\d+/)?.[0] ?? 0); return { low: 0, high, mid: Math.round(high / 2), text: `${bpm} bpm` }; }
+  const r = hrRangeOf(s.low, s.high, profile);
+  return { ...r, mid: Math.round((r.low + r.high) / 2), text: `${bpm} bpm` };
 }
 
 /**
- * Step 5 (11 Nov 2026): a step's breathing band in litres a minute, from its power target (a single value is a band
- * of 3% either side, as on the ride's page), with its words and breathing zone; undefined with no breathing zones.
+ * Step 5 (11 Nov 2026): a step's breathing band in litres a minute, from its power range, with its words and
+ * breathing zone; undefined with no breathing zones.
  */
 export function breathBand(s: TimelineStep, profile: Profile, scale = 1): { low: number; high: number; mid: number; text: string; zone: number } | undefined {
-  const lo = s.low * scale, hi = s.high * scale;
-  const t = s.noFloor || s.low !== s.high ? breathTargetOf(lo, hi, s.noFloor, profile) : breathTargetOf(lo * 0.97, hi * 1.03, false, profile);
+  const t = breathTargetOf(s.low * scale, s.high * scale, s.noFloor, profile);
   if (!t) return undefined;
   return { low: t.lo, high: t.hi, mid: (t.lo + t.hi) / 2, text: breathTargetWords(t), zone: t.zone };
 }

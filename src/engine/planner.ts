@@ -302,6 +302,8 @@ export function generatePlan(req: PlanRequest): Plan {
   const calendarTest = (req.onCalendar ?? []).map((c) => ({ date: c.date, workout: inLibrary(c.id) })).find((c): c is { date: string; workout: Workout } => c.workout?.family === 'test');
   const pastTests = (req.pastSessions ?? []).filter((x) => x.workout.family === 'test');
   const missedTest = pastTests.length > 0 && pastTests.every((x) => x.missed);
+  // Ridden, and the number is still not known: the test gave none, or the rider did not take it. Nothing may rest on it.
+  const stillUnknown = !!toFind && pastTests.length > 0 && !missedTest;
   const wanted = toFind && 'test' in toFind ? toFind : undefined;
   const finder = wanted && LIBRARY.find((w) => (wanted.test === 'ramp' ? w.test === 'ramp' : w.id === LTHR_TEST))!;
   let testPending: { workout: Workout; date?: string } | undefined = calendarTest ?? (finder && (!fixed || missedTest) ? { workout: finder } : undefined);
@@ -312,7 +314,7 @@ export function generatePlan(req: PlanRequest): Plan {
   // throughout. A plan placed before this keeps the harder rides its calendar holds.
   const feel = !!toFind && ('none' in toFind || toFind.feel);
   let feelNow = feel;
-  const byFeelIn = (weekStart: string) => feelNow && (!fixed || missedTest || !req.keepQuality?.byWeek[weekStart]?.length);
+  const byFeelIn = (weekStart: string) => feelNow && (!fixed || missedTest || stillUnknown || !req.keepQuality?.byWeek[weekStart]?.length);
   if (toFind && 'none' in toFind && !fixed) decisions.push(toFind.none);
   let testOn: PlannedSession | undefined;
   const firstAt = decisions.length;
@@ -355,7 +357,7 @@ export function generatePlan(req: PlanRequest): Plan {
     let sessions = refit ? [...fixedSessions, ...shopped] : shopped;
     const testHere = shopped.find((x) => x.workout.family === 'test');
     if (testHere) { testPending = undefined; checkPending = false; testOn ??= testHere; }
-    if (wanted && !testPending) feelNow = false;   // from the next week on, the test has given the rides their targets
+    if (wanted && !testPending && !stillUnknown) feelNow = false;   // from the next week on, the test has given the rides their targets
     if (!byFeel && !isEvent) hardStop ??= shop.hardStop;
     first ??= { need, sessions };
 

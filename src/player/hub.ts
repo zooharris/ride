@@ -480,6 +480,10 @@ let rider: SimRider | undefined;
 export function setSimLimit(l: { ftp: number; joules: number; fast: number } | undefined): void {
   if (rider) rider.setLimit(l);
 }
+/** On a ramp test the simulated rider's legs give out too (24 Dec 2026: they rode on past 700 W, and the result was an FTP nobody has). */
+export function setSimRamp(): void { rider?.limitForRamp(); }
+/** While the trainer has let go for a test, the simulated rider paces themselves. */
+export function setSimEffort(on: boolean): void { rider?.setEffort(on); }
 let simTimer: ReturnType<typeof setInterval> | undefined;
 
 /**

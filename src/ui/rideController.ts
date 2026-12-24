@@ -13,7 +13,7 @@ import { onAnyReading, trainerWrites, madeUp } from '../player/hub';
 import type { Basis, PlannedWorkout, Profile, Workout } from '../engine/types';
 import { newId } from '../engine/workout';
 import { today } from '../engine/load';
-import { getSensors, getSlots, commandTrainer, resetTrainerSession, onTrainerControl, strapRideStart, strapRideEnd, setSimLimit, strapRideDetails, strapStalledNow, wakeStrap, WAKE_WORDS } from '../player/hub';
+import { getSensors, getSlots, commandTrainer, resetTrainerSession, onTrainerControl, strapRideStart, strapRideEnd, setSimEffort, setSimLimit, setSimRamp, strapRideDetails, strapStalledNow, wakeStrap, WAKE_WORDS } from '../player/hub';
 import { pickSources } from '../player/sources';
 import { cleanName } from '../player/devices';
 import { RideEngine, type TrainerMode } from '../player/engine';
@@ -167,6 +167,8 @@ export function startRide(setup: RideSetup): void {
   if (setup.stc) setup = { ...setup, profile: { ...setup.profile, ftp: setup.stc.rampFtp, unsure: markMine(setup.profile, ['ftp']).unsure } };
   // On the simulated trainer the made-up rider gives out as a real one does. On any other ride they never do.
   setSimLimit(setup.stc ? practiceLimit(setup.stc) : undefined);
+  setSimEffort(false);
+  if (setup.workout?.test === 'ramp') setSimRamp();
   const timeline = steps;
   const targetOf = setup.basis === 'hr'
     ? (s: TimelineStep, scale: number) => (hasTarget(s, 'hr') ? targetBand(s, 'hr', setup.profile, scale).mid : undefined)
@@ -323,6 +325,7 @@ function second(now: number) {
   const byHr = a.setup.basis === 'hr';
   const byBreath = !!a.setup.byBreath;
   const step = a.engine.step;
+  setSimEffort(!!step?.step.letGo && a.engine.phase === 'riding');
   // Time already gone is recorded, not steered: the trainer held what it had.
   if (byBreath && !replaying) breathSecond(a, now, step);
   // A new step starts its label and cue afresh, so a target change is not met with a stale verdict.
@@ -693,6 +696,7 @@ export async function endRide(): Promise<Recording | undefined> {
   if (a.breath && a.engine.mode === 'erg') learnBreath(a);
   // Ending the ride while still on the ramp is stopping the test: the result then knows where it ended.
   a.engine.endTest(Date.now(), 'rider');
+  setSimEffort(false);
   const cmd = a.engine.finish(Date.now());
   if (cmd) commandTrainer(cmd);
   // The strap's session is stopped and its stored sessions erased, as the Tymewear app does.

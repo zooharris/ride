@@ -27,7 +27,7 @@ export function StcDemand({ w, profile, placed }: { w: Workout; profile: Profile
     <div class="stc-demand">
       <span class="small">STC demand: <b style={d.over ? 'color:var(--bad)' : undefined}>{d.word}</b></span>
       <Info label="STC demand" open={open} onToggle={() => setOpen(!open)} />
-      {open && <Explain title="STC demand">How much of your Supra-Threshold Capacity (STC) this ride uses at its hardest moment, ridden at the middle of its targets. {demandFigures(d)}{d.over ? ` Effort ${d.over} asks for more than you have left: you would have to ease off before its end.` : ''}{placed ? placedAbove(w, profile) : ''} Antogo works it out from your FTP, your STC and your recovery. Nothing here changes the ride.</Explain>}
+      {open && <Explain title="STC demand">How much of your Supra-Threshold Capacity (STC) this ride uses at its hardest moment, ridden at the middle of its targets. {demandFigures(d)}{d.over ? ` Effort ${d.over} asks for more than you have left: you would have to ease off before its end.` : ''} Antogo works it out from your FTP, your STC and your recovery. Nothing here changes the ride.{placed ? placedAbove(w, profile) : ''}</Explain>}
     </div>
   );
 }

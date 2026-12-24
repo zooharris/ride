@@ -346,8 +346,9 @@ struct FaceRenderer {
             if !dimmed { part(name + "-shadow", 16, reach + 6, 6, angle, light ? 0.62 : 1, drop: drop) }
             // Each hand is rendered lit from either side; blending them makes the facets catch the light as it turns.
             let rad = angle * .pi / 180
-            var k = min(max(0.5 - 0.5 * (0.2 * cos(rad) + 0.98 * sin(rad)), 0), 1)
-            k = k * k * (3 - 2 * k)
+            let facing: Double = 0.2 * cos(rad) + 0.98 * sin(rad)
+            let raw: Double = min(max(0.5 - 0.5 * facing, 0.0), 1.0)
+            let k: Double = raw * raw * (3.0 - 2.0 * raw)
             part("\(name)-\(tone)-a", 16, reach + 6, 6, angle, strength)
             part("\(name)-\(tone)-b", 16, reach + 6, 6, angle, strength * k)
         }

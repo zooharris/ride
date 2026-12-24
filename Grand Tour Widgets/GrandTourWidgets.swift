@@ -142,8 +142,9 @@ struct DialView: View {
     @ViewBuilder
     private func hand(_ name: String, _ reach: CGFloat, _ angle: Double, _ tone: String, _ s: CGFloat, drop: CGFloat) -> some View {
         let r = angle * .pi / 180
-        let raw = min(max(0.5 - 0.5 * (0.2 * cos(r) + 0.98 * sin(r)), 0), 1)
-        let lit = raw * raw * (3 - 2 * raw)
+        let facing: Double = 0.2 * cos(r) + 0.98 * sin(r)
+        let raw: Double = min(max(0.5 - 0.5 * facing, 0.0), 1.0)
+        let lit: Double = raw * raw * (3.0 - 2.0 * raw)
         if !dimmed {
             piece(name + "-shadow", reach, angle, s).offset(x: drop * 0.62 * s, y: drop * s)
         }

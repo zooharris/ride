@@ -10,6 +10,7 @@ struct GrandTourApp: App {
             FacePager()
                 .environment(model)
                 .task { await model.keepFresh() }
+                .task { await model.chimes.schedule() }
                 .onOpenURL { url in
                     if let face = FaceStyle(rawValue: url.host() ?? "") { model.face = face }
                 }

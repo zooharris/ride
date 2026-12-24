@@ -72,7 +72,7 @@ jobs:
           xcrun simctl privacy "$DEV" grant location $B || true
           xcrun simctl location "$DEV" set 38.9500,-77.3500 || true
           for f in touring classic horizon; do
-            xcrun simctl launch --terminate-running-process "$DEV" $B -face $f 2>&1 | tee -a logs/2-devices.txt
+            xcrun simctl launch --terminate-running-process "$DEV" $B -face $f -chime off 2>&1 | tee -a logs/2-devices.txt
             sleep 14; xcrun simctl io "$DEV" screenshot "logs/$f.png"
           done
           find ~/Library/Logs/DiagnosticReports -name "*Grand*" -exec head -c 6000 {} \; > logs/2-crash.txt 2>/dev/null || true

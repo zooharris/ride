@@ -14,6 +14,7 @@ final class AppModel {
         }
     }
     let ride = RideMode()
+    let chimes = ChimeService()
 
     private let location = LocationService()
     private let health = HealthService()

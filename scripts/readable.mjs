@@ -340,7 +340,11 @@ for (const look of LOOKS) {
       const found = []; if (colors) seen.set(colors, found);
       const T0 = performance.now(); const items = await tab.evaluate(() => window.toMeasure()); const T1 = performance.now();
       const shot = async (c) => { await tab.evaluate((c) => { document.documentElement.classList.remove('shot-a', 'shot-n', 'shot-m'); document.documentElement.classList.add(c); }, c); const { data } = await cdp.send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true, clip: { x: 0, y: 0, width: W, height: H, scale: DPR } }); return raw(Buffer.from(data, 'base64')); };
-      const shots = { red: look === 'red', a: await shot('shot-a'), n: await shot('shot-n'), m: await shot('shot-m') };
+      const take = async () => ({ red: look === 'red', a: await shot('shot-a'), n: await shot('shot-n'), m: await shot('shot-m') });
+      let shots = await take();
+      // A live map can be caught half drawn, its words not yet on the picture. Words with no contrast at all are therefore
+      // photographed once more; words that truly are the color of their ground fail the second time as well.
+      if (items.some((it) => measureItem(shots, it)?.r < 1.02)) { await tab.waitForTimeout(400); shots = await take(); }
       if (process.env.T) console.log(p.name, state, 'settle', T0 - Ts | 0, 'measure', T1 - T0 | 0, 'shots', performance.now() - T1 | 0, shots.a.w, shots.a.h, items.length);
       await tab.evaluate(() => document.documentElement.classList.remove('shot-a', 'shot-n', 'shot-m'));
       if (OUT && PICTURES) await tab.screenshot({ path: `${OUT}/${look}--${p.name}--${state}.png`.replaceAll(/[ ,:]+/g, '-') });

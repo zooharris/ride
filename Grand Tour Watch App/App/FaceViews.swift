@@ -31,7 +31,11 @@ struct FaceScreen: View {
     @Binding var editing: Editing?
     @Environment(AppModel.self) private var model
     @Environment(\.isLuminanceReduced) private var dimmed
+    @State private var compass = Compass()
 
+    @MainActor private var windShown: Bool {
+        FaceRenderer(face: face, config: model.config, data: model.snapshot, dimmed: dimmed).showsWindArrow
+    }
     @MainActor private var isShown: Bool { model.face == face }
 
     var body: some View {
@@ -58,6 +62,12 @@ struct FaceScreen: View {
                     .accessibilityLabel(Text("\(face.title) face, \(tick.date, style: .time)"))
                     .accessibilityAction(named: Text("Edit")) { editing = .face(face) }
                 }
+                if draw.showsWindArrow {
+                    Canvas { context, size in
+                        draw.drawWind(CanvasPen(context, size: size), now: Date(), heading: compass.heading)
+                    }
+                    .accessibilityHidden(true)
+                }
                 if isShown {
                     TimelineView(HandSchedule(seconds: model.config.showSeconds)) { tick in
                         Canvas { context, size in
@@ -80,6 +90,9 @@ struct FaceScreen: View {
             }
         }
         .clipped()
+        .onChange(of: isShown && !dimmed && model.config.windFollowsCompass && windShown, initial: true) { _, on in
+            compass.run(on)
+        }
     }
 }
 

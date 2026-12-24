@@ -181,7 +181,6 @@ struct FaceRenderer {
         ring(pen, o)
         if c.metric == .wind {
             say(pen, r.label, o.x, o.y - 12.8, 12.5, room: 34)
-            if let b = r.bearing { arrow(pen, o, b) }
             measure(pen, c, o.x, o.y + 21, 12.5, 40, small: true)
         } else if let s = r.symbol {
             say(pen, r.value + r.unit, o.x, o.y - 5.6, 16.5, room: 44)
@@ -192,6 +191,23 @@ struct FaceRenderer {
             say(pen, r.label, o.x, o.y - (unit ? 9.5 : 8), 8.5, room: 40)
             say(pen, r.value, o.x, o.y + (unit ? 8 : 10.5), 18.5, room: 46)
             if unit { say(pen, r.unit, o.x, o.y + 19.2, 8.5) }
+        }
+    }
+
+    /// Whether an arrow is on this face at all.
+    var showsWindArrow: Bool { face != .horizon && (config[face, .left] == .wind || (face == .touring && config[face, .right] == .wind)) }
+
+    /// The wind arrows, kept apart so they can turn without redrawing the rest.
+    /// With a heading, the arrow shows where the wind is around you, and a gold mark shows north.
+    func drawWind(_ pen: Pen, now: Date, heading: Double?) {
+        let places: [(Slot, CGPoint)] = face == .touring
+            ? [(.left, CGPoint(x: 50.5, y: 143)), (.right, CGPoint(x: 149.5, y: 143))]
+            : face == .classic ? [(.left, CGPoint(x: 42, y: 118))] : []
+        for (slot, o) in places where config[face, slot] == .wind {
+            guard let from = item(slot, now).read.bearing else { continue }
+            let turn = heading ?? 0
+            arrow(pen, o, from - turn)
+            pen.fill(.polygon([polar(-turn, 25.4, o), polar(-turn - 6, 30.4, o), polar(-turn + 6, 30.4, o)]), t.gold)
         }
     }
 

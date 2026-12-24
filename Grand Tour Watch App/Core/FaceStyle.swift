@@ -58,6 +58,18 @@ struct FaceConfig: Codable, Equatable {
     var chosen: [String: Metric] = [:]
     var goals = Goals()
     var showSeconds = true
+    var windFollowsCompass = true
+
+    init() {}
+
+    /// Settings saved by an earlier version keep working when a new one is added.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        chosen = (try? c.decode([String: Metric].self, forKey: .chosen)) ?? [:]
+        goals = (try? c.decode(Goals.self, forKey: .goals)) ?? Goals()
+        showSeconds = (try? c.decode(Bool.self, forKey: .showSeconds)) ?? true
+        windFollowsCompass = (try? c.decode(Bool.self, forKey: .windFollowsCompass)) ?? true
+    }
 
     subscript(_ face: FaceStyle, _ slot: Slot) -> Metric {
         get { chosen["\(face.rawValue).\(slot.rawValue)"] ?? face.standard(slot) }

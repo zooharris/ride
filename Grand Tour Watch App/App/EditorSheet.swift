@@ -47,6 +47,7 @@ struct FaceEditor: View {
             }
             Section("All faces") {
                 Toggle("Second hand", isOn: $model.config.showSeconds)
+                Toggle("Wind follows compass", isOn: $model.config.windFollowsCompass)
                 Stepper("Weekly goal: \(Int(model.config.goals.weekMiles)) mi",
                         value: $model.config.goals.weekMiles, in: 10...600, step: 10)
             }

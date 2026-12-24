@@ -1,4 +1,5 @@
 import type { Workout, WorkoutBlock, WorkoutStep } from '../engine/types';
+import { kindOf, middleOf } from '../engine/ranges';
 
 type Cue = NonNullable<WorkoutStep['cues']>[number];
 
@@ -27,21 +28,22 @@ const LABELLED: Array<[RegExp, string]> = [
 ];
 
 function byEffort(s: WorkoutStep, afterWork: boolean, first: boolean, last: boolean): string {
-  const x = s.intensity;
-  if (x < 0.6) {
+  // By the kind of effort, which goes by the middle of the range, so a wider range never changes what is said.
+  const kind = kindOf(middleOf(s));
+  if (kind === 'recovery') {
     if (first) return 'Ease in. Let the legs warm up before anything is asked of them.';
     if (last) return 'The work is done. Spin it out easy.';
     return afterWork ? 'Recover. Easy spin; let the breathing settle.' : 'Easy. Keep the legs turning lightly.';
   }
-  if (x < 0.76) return first ? 'Ease in at zone 2.' : 'Zone 2. Steady and conversational.';
-  if (x < 0.84) return 'Tempo: steady pressure, breathing deeper but controlled.';
-  if (x < 0.91) return 'Sweet spot: firm but sustainable. Smooth pedaling, relaxed shoulders.';
-  if (x < 1.06) return s.seconds < 120 ? 'A short hard effort. Lift the pace and hold it.' : 'Threshold: hard and steady. Settle in; do not spike it.';
-  if (x < 1.2) return s.seconds < 60 ? 'Hard and short. Go.' : 'VO2max: breathing hard. Hold it even; do not start too fast.';
+  if (kind === 'endurance') return first ? 'Ease in at zone 2.' : 'Zone 2. Steady and conversational.';
+  if (kind === 'tempo') return 'Tempo: steady pressure, breathing deeper but controlled.';
+  if (kind === 'sweetspot') return 'Sweet spot: firm but sustainable. Smooth pedaling, relaxed shoulders.';
+  if (kind === 'threshold') return s.seconds < 120 ? 'A short hard effort. Lift the pace and hold it.' : 'Threshold: hard and steady. Settle in; do not spike it.';
+  if (kind === 'vo2max') return s.seconds < 60 ? 'Hard and short. Go.' : 'VO2max: breathing hard. Hold it even; do not start too fast.';
   return s.seconds <= 20 ? 'Sprint! Everything, all the way through.' : 'Very hard. Commit to it, then hold on.';
 }
 
-const isWork = (s: WorkoutStep) => s.intensity >= 0.76;
+const isWork = (s: WorkoutStep) => !['recovery', 'endurance'].includes(kindOf(middleOf(s)));
 
 function cuesFor(s: WorkoutStep, afterWork: boolean, first: boolean, last: boolean, inRepeat: number): Cue[] {
   const label = s.label ?? '';

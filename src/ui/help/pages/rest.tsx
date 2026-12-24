@@ -264,19 +264,19 @@ const OUTDOOR_PAGES: Article[] = [
           ['VO2max', '8 points', '12 points'],
           ['Above VO2max', '12 points', '18 points'],
           ['Hard efforts under a minute', '15 points', '20 points'],
-          ['Sprints of 15 seconds or less', 'All out, with no target', 'All out, with no target'],
+          ['Sprints of 15 seconds or less', 'All out', 'All out'],
         ]} />
         <p>A range is also never narrower than 15 watts on the trainer or 20 watts on the road. When the trainer holds the power for you, it holds the middle of the range.</p>
-        <p>On the road, two efforts that would be too alike to tell apart are joined into one steady effort at their average. The ride’s page shows both versions: press <b>Trainer</b> or <b>Road</b> above its steps.</p>
+        <p>On the road, two efforts that would be too alike to tell apart are joined into one steady effort at their average. Press <b>Trainer</b> or <b>Road</b> on the ride’s page to see each version.</p>
         <Sec>Which version is used</Sec>
         <Table head={['Where', 'The version']} rows={[
           ['The ride player', 'It is always the trainer version.'],
           [BIKE_COMPUTER_NAME, 'It is always the road version.'],
-          ['Your calendar and Today', 'They follow the plan’s setting for that weekday, Outdoors or Indoors. Outside a plan they show the trainer version.'],
+          ['Your calendar and Today', 'They follow the plan’s setting for the weekday. Outside a plan they show the trainer version.'],
           ['A ride you send, or a file for a bike computer', 'You choose. It starts on your last choice for that kind of day. Before that, it follows the plan’s setting for the weekday, and outside a plan it starts on the road version.'],
-          ['A file for a trainer app', 'You choose. It starts on the trainer version.'],
+          ['A file for a trainer app', 'You choose, starting on the trainer version.'],
         ]} />
-        <p>A workout you built is kept exactly as you typed it. A single number is shown as a range around it.</p>
+        <p>A workout you built is kept as you typed it. A single number is shown as a range.</p>
         <Sec>Rides best done on the trainer</Sec>
         <p>A few rides change too quickly to follow on any road. Their page says <b>Best on the trainer</b>, and they start on the trainer version when you send them. The page also names a similar Library ride that suits the road.</p>
       </>

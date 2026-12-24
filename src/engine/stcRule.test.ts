@@ -46,6 +46,9 @@ describe('the limit', () => {
       blocks: [{ kind: 'step', seconds: 60, intensity: 1 + (peak * 7000) / (200 * 60) - 0.04, intensityHigh: 1 + (peak * 7000) / (200 * 60) + 0.04 }] });
     expect([0.74, 0.75, 0.754, 0.76].map((x) => withinStc(at(x), small))).toEqual([true, true, true, false]);   // 75.4% is shown as 75%
   });
+  it('and nothing within it is ever called Very high', () => {
+    for (let x = 0; x <= 1.2; x += 0.001) { const shown = Math.round(x * 100) / 100; expect(demandWord(x) === 'Very high' || demandWord(x) === 'Beyond your STC', `${x}`).toBe(shown > PLAN_STC_MOST); }
+  });
   it('goes by the figure a ride\'s page shows: the trainer\'s version, at the middle of its ranges', () => {
     for (const w of LIBRARY.filter((x) => x.kind === 'ride' && x.family !== 'test' && x.bases.includes('power'))) {
       const d = stcDemand(rideVersion(w, 'trainer', 200).blocks, 200, small.stc)!;

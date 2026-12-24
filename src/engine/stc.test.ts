@@ -152,7 +152,9 @@ describe('STC demand', () => {
   const small: Stc = { joules: 7000, fast: fastShare(0.5, 127, 258) }, large: Stc = { joules: 25000, fast: fastShare(0.65, 127, 258) };
   const word = (name: string, stc: Stc, ftp = 258) => { const w = LIBRARY.find((x) => x.name === name)!; return stcDemand(w.blocks, ftp, stc)!.word; };
   it('one word each side of its lines', () => {
-    expect([0, 0.24, 0.25, 0.49, 0.5, 0.74, 0.75, 1, 1.004, 1.01].map(demandWord)).toEqual(['Low', 'Low', 'Moderate', 'Moderate', 'High', 'High', 'Very high', 'Very high', 'Very high', 'Beyond your STC']);
+    expect([0, 0.24, 0.25, 0.49, 0.5, 0.74, 0.75, 1, 1.004, 1.01].map(demandWord)).toEqual(['Low', 'Low', 'Moderate', 'Moderate', 'Moderate', 'High', 'High', 'Very high', 'Very high', 'Beyond your STC']);
+    // As the rider reads it: 75.4% is shown as 75%, and 75.6% as 76%.
+    expect([0.504, 0.506, 0.754, 0.756, 1.004, 1.006].map(demandWord)).toEqual(['Moderate', 'High', 'High', 'Very high', 'Very high', 'Beyond your STC']);
   });
   it('the same three Library rides, for a rider with a small STC and one with a large STC', () => {
     // An endurance ride asks nothing of either; a VO2max ride is beyond one and comfortable for the other.

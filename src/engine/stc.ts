@@ -220,6 +220,10 @@ export function solveWithRange(ramp: Stretch[], effort: Held): Solved | undefine
  * STC demand in one word, from the highest share of the rider's STC the ride would draw down. The lines are quarters:
  * under a quarter leaves STC out of it, half is where the last effort starts to feel different from the first, and
  * past three quarters a tired day or a little too much power is enough to end an effort early.
+ *
+ * One rule for the lines (24 Dec 2026), read from the whole percent the rider sees and from nothing finer: Low is under
+ * 25%, Moderate 25 to 50%, High 51 to 75%, Very high 76 to 100%, and anything more is Beyond your STC. So the most a plan
+ * offers (stcRule, up to and including 75%) is always High or lower. Until then 75% itself was called Very high.
  */
 export const DEMAND_MODERATE = 0.25;
 export const DEMAND_HIGH = 0.5;
@@ -228,7 +232,7 @@ export const DEMAND_BEYOND = 1;
 export type DemandWord = 'Low' | 'Moderate' | 'High' | 'Very high' | 'Beyond your STC';
 export const demandWord = (share: number): DemandWord => {
   const s = Math.round(share * 100) / 100;
-  return s > DEMAND_BEYOND ? 'Beyond your STC' : s >= DEMAND_VERY_HIGH ? 'Very high' : s >= DEMAND_HIGH ? 'High' : s >= DEMAND_MODERATE ? 'Moderate' : 'Low';
+  return s > DEMAND_BEYOND ? 'Beyond your STC' : s > DEMAND_VERY_HIGH ? 'Very high' : s > DEMAND_HIGH ? 'High' : s >= DEMAND_MODERATE ? 'Moderate' : 'Low';
 };
 export interface Demand { word: DemandWord; /** The highest share. */ peak: number; /** The share in use at the end of each effort above FTP, in order. */ efforts: number[]; /** The effort (from 1) at which it was highest, and the first that would go past the STC. */ at: number; over?: number }
 

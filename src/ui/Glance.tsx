@@ -216,7 +216,7 @@ export function PlanTimeline({ weeks, goalDate, event, bars = false, height }: {
           const full = H - padT - padB, hh = w.phase === 'recovery' ? full * 0.5 : full;
           return <rect key={w.start} x={x} y={padT + full - hh} width={cwid} height={hh} rx="2" fill={colours[i]} fill-opacity={i < todayIdx ? 0.45 : h === i ? 1 : 0.85} />;
         })}
-        {todayIdx >= 0 && (() => { const x = padL + todayIdx * cw + cw / 2; return <g><line x1={x} x2={x} y1={padT - 2} y2={H - padB + 2} stroke="var(--ink)" stroke-width="1.5" /><text x={x} y={bars ? H - 6 : H - 3} font-size="10" text-anchor="middle" fill="var(--ink-2)">today</text></g>; })()}
+        {todayIdx >= 0 && (() => { const x = padL + todayIdx * cw + cw / 2; return <g><line x1={x} x2={x} y1={padT - 2} y2={H - padB + 2} stroke="var(--ink)" stroke-width="1.5" /><text x={Math.max(14, Math.min(W - 14, x))} y={bars ? H - 6 : H - 3} font-size="10" text-anchor="middle" fill="var(--ink-2)">today</text></g>; })()}
         {event && <g><line x1={W - padR + 4} x2={W - padR + 4} y1={padT} y2={H - padB} stroke="var(--today)" stroke-width="1.5" /><path d={`M${W - padR + 4} ${padT}l8 3.5l-8 3.5z`} fill="var(--today)" /></g>}
         {bars && planWeekLabels(weeks.map((w) => new Date(w.start + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })), { x0: padL, colW: cw, max: W }, todayIdx).map((l) => <text key={`x${l.i}`} x={l.x} y={H - 6} font-size="10" text-anchor={l.anchor} fill="var(--ink-3)">{l.text}</text>)}
       </svg>

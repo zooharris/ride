@@ -18,40 +18,40 @@ export const CUE_MAX = 110;
 export const LESSONS: string[] = [
   'Easy spells are part of the session: the next effort is only as good as this rest.',
   'Fitness is built in the recovery after training, not during the effort itself.',
-  'Breathing comes down before the legs recover. Wait for both before going again.',
-  'Easy riding builds the engine every harder effort runs on.',
+  'Your breathing settles before your legs recover. Give both time before the next effort.',
+  'Easy riding builds the endurance that every harder effort depends on.',
   'Most of a good week is easy. The hard days only work because the easy ones are easy.',
   'Drink a little now. Thirst is a late signal on a trainer.',
-  'A steady effort costs less than the same average ridden in surges.',
+  'A steady effort tires you less than speeding up and slowing down at the same average.',
   'Relaxed shoulders and a loose grip save energy for the legs.',
   'Smooth circles waste less than stamping on the pedals.',
-  'Heart rate lags the legs by a minute or more; power tells you the effort now.',
-  'Cadence is a choice: higher spares the muscles, lower spares the heart and lungs.',
-  'Short hard efforts teach the body to clear what it makes while still working.',
-  'Sweet spot gives a lot of fitness for the recovery it costs.',
-  'Threshold is the effort you could hold for about an hour, fresh and well paced.',
-  'VO2max work raises the ceiling every other effort sits under.',
-  'Sprints train the nerves as much as the muscles, so they need fresh legs.',
+  'Your heart rate takes a minute or more to catch up with your legs; power shows the effort at once.',
+  'A quick cadence is easier on your leg muscles. A slow one is easier on your breathing.',
+  'Short hard efforts teach your body to recover while you are still riding.',
+  'Sweet spot is firm riding that you can recover from sooner than riding at threshold.',
+  'Threshold is about the hardest effort you can hold steadily. A little above it, you soon have to ease off.',
+  'VO2max is the most oxygen your body can use. Hard efforts of a few minutes train it.',
+  'Sprints are about speed, so they need fresh legs. Rest fully between them.',
   'The first effort of a set should feel too easy. If it does not, the last will be too hard.',
   'Even pacing beats a fast start: the last effort tells you how well you paced the first.',
-  'Sleep is where the training turns into fitness.',
+  'Much of the benefit of training comes while you sleep.',
   'Carbohydrate fuels hard efforts; eat before the hard part, not after it.',
   'A rest week is part of training, not a break from it.',
   'Consistency over weeks matters more than any single session.',
-  'Long easy rides teach the body to use fat and spare its carbohydrate.',
-  'A hard day ridden easy is a missed chance; an easy day ridden hard spoils the next one.',
+  'On long easy rides your body learns to get more of its energy from fat.',
+  'If you ride an easy day too hard, you will be tired for the next hard one.',
   'Breathe out fully. A full breath out makes room for a full breath in.',
   'Keep the upper body still: movement there is power that never reaches the pedals.',
-  'Pedal through the bottom of the stroke as if scraping mud off your shoe.',
+  'At the bottom of each turn, pull your foot back as if scraping mud off your shoe.',
   'In a long effort, settle in the first minute and judge it in the last.',
   'Riding well when tired is a skill, and it is trained by doing it.',
-  'Variety in training keeps the body adapting; the same session every week stops working.',
+  'If your rides are always the same, your body has less to respond to. Some variety helps.',
   'Strength and mobility work off the bike keep the body able to train on it.',
   'A cool-down helps you feel better tomorrow; it is not wasted time.',
   'Feeling flat one day is normal. One session never makes or breaks a season.',
   'Fitness comes back faster than it was first built.',
   'Recovery between efforts is active: keep the legs turning lightly.',
-  'The body adapts to what you ask of it, so ask clearly: easy easy, hard hard.',
+  'Ride the easy days easily, so that you are rested enough for the hard ones.',
   'Tempo is comfortably hard: you could talk in short sentences.',
   'Zone 2 should feel easy enough to hold a conversation the whole way.',
   'Standing shares the work with other muscles; sit back down before the effort drops.',
@@ -62,13 +62,13 @@ export const LESSONS: string[] = [
 
 /** Why a hard effort matters, by the system it trains. */
 const WHY: Record<System, string> = {
-  sprint: 'Sprints keep the top end sharp: short, all out, and done on fresh legs.',
-  anaerobic: 'Efforts this hard train the power to attack, close a gap or get over a steep rise.',
-  vo2: 'Efforts well over threshold raise your ceiling, which lifts every effort under it.',
-  threshold: 'Threshold work raises the power you can hold for a long climb or a hard hour.',
-  sweetspot: 'Sweet spot builds the power you can hold for a long time, at a modest cost in recovery.',
+  sprint: 'Short, very hard efforts train your speed. They work best on fresh legs.',
+  anaerobic: 'This trains the power to close a gap to a rider in front or get over a short, steep hill.',
+  vo2: 'These hard efforts train your body to use more oxygen, which helps at every pace.',
+  threshold: 'Threshold riding trains the power you can hold on a long climb.',
+  sweetspot: 'Sweet spot trains the power you can hold for a long time, and does not take long to recover from.',
   tempo: 'Tempo builds endurance at a steady, firm pace you could hold for a long time.',
-  endurance: 'Steady endurance riding builds the aerobic base every harder effort depends on.',
+  endurance: 'Steady, easy riding builds the endurance that every harder effort depends on.',
 };
 
 const isEasy = (s: WorkoutStep) => !s.allOut && middleOf(s) < 0.75;
@@ -157,7 +157,7 @@ export function withCueKinds(w: Workout): Workout {
       const s = get(pos[k]);
       if (!isHard(s) || WARM.test(s.label ?? '')) continue;
       const at = s.allOut || s.seconds < 40 ? 0 : -Math.min(60, Math.round(s.seconds / 3));
-      if (!near(s.cues, s.seconds, at, 15)) set(pos[k], add(s, 'hard', at, at === 0 ? 'The last one. Everything you have left.' : s.seconds >= 300 ? 'The last part of the last effort. Hold it steady to the end.' : 'Last one, nearly done. Hold it to the end.', pos[k][1] >= 0 ? 'last' : undefined));
+      if (!near(s.cues, s.seconds, at, 15)) set(pos[k], add(s, 'hard', at, at === 0 ? (s.allOut ? 'The last one. As hard as you can.' : 'The last one. Hold it to the end.') : s.seconds >= 300 ? 'The last part of the last effort. Hold it steady to the end.' : 'Last one, nearly done. Hold it to the end.', pos[k][1] >= 0 ? 'last' : undefined));
       // A line the ride already has at that moment ("Last minute. Hold it to the end.") is its word at the hard point.
       else set(pos[k], { ...s, cues: s.cues!.map((c) => (!c.kind && Math.abs((c.at < 0 ? s.seconds + c.at : c.at) - (at < 0 ? s.seconds + at : at)) < 15 ? { ...c, kind: 'hard' as const } : c)) });
       break;

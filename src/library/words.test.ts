@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import readme from '../../README.md?raw';
+import { LESSONS, CUE_MAX } from './cueKinds';
+import { flattenSteps } from '../engine/workout';
+import { LIBRARY } from './workouts';
+import type { Workout, WorkoutBlock } from '../engine/types';
 
 /** Every source file a rider can read text from. */
 const sources = import.meta.glob(['../**/*.ts', '../**/*.tsx', '!../**/*.test.ts', '!../**/*.test.tsx'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
@@ -23,5 +27,44 @@ describe('words that assume one rider (12 Nov 2026)', () => {
     // A British and a German device write the day their own way.
     expect(new Date('2026-11-12T00:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })).toBe('Thursday 12 November');
     expect(new Date('2026-11-12T00:00:00').toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })).toBe('Donnerstag, 12. November');
+  });
+});
+
+/**
+ * Every Library ride speaks to a rider new to training (24 Dec 2026): no training jargon, no shorthand for the science, no
+ * slang, no metaphor for the body. A name another company owns is never here either.
+ */
+describe('the Library’s rides are in plain English', () => {
+  const AVOID = [/glycogen/i, /lactate/i, /neuro-?muscular/i, /decoupl/i, /mitochondri/i, /capillar/i, /\baerobic\b/i, /\bmuscular\b/i, /stroke volume/i, /oxygen uptake/i, /energy system/i, /\bdurability\b/i,
+    /\bblocks?\b/i, /\bprogressions?\b/i, /\bstaple\b/i, /\bpolari[sz]ed\b/i, /\bengines?\b/i, /\bmatches\b/i, /\bburn/i, /\bred zone\b/i, /\btop end\b/i, /\bbunch\b/i, /\bfull gas\b/i, /\bempty (it|the)\b/i, /\bprimer\b/i, /\bblow\b/i,
+    /\bTSS\b/, /\bNP\b/, /\bIF\b/, /intensity factor/i, /training stress/i, /efficiency factor/i,
+    /once a week|(this|last|every|any) week\b|(build|base|recovery) week/i];
+  const rides = LIBRARY.filter((w) => w.kind === 'ride');
+  const spoken = (blocks: WorkoutBlock[]): string[] => blocks.flatMap((b) => [b.label ?? '', ...(b.kind === 'step' ? [b] : b.steps).flatMap((s) => [s.label ?? '', ...(s.cues ?? []).map((c) => c.text)])]);
+  const texts = (w: Workout): string[] => [w.name, w.subtitle ?? '', w.purpose, w.physiology ?? '', w.why ?? '', w.levelChange ?? '', w.indoorWhy ?? '', ...spoken(w.blocks), ...spoken(w.road ?? [])];
+  const found = (list: string[]) => list.flatMap((t) => AVOID.filter((re) => re.test(t)).map((re) => `${re.source}: ${t}`));
+
+  it('no name, description, reason, label or cue uses a word a new rider could not follow', () => {
+    expect(rides).toHaveLength(289);
+    expect(rides.flatMap((w) => found(texts(w)).map((x) => `${w.id} ${x}`))).toEqual([]);
+    expect(found(LESSONS)).toEqual([]);
+  });
+  it('the check finds what it is for', () => {
+    for (const t of ['Aerobic durability and glycogen sparing; the decoupling test ride.', 'Muscular endurance at moderate strain.', 'the staple of a base block', 'top of the VO2max progression', 'Easy riding builds the engine.']) expect(found([t]), t).not.toEqual([]);
+  });
+  it('what a ride develops is a sentence, and no two rides of the Library’s own say the same', () => {
+    const own = rides.filter((w) => !w.id.startsWith('g-')).map((w) => w.physiology ?? '');
+    for (const w of rides) { expect(w.physiology, w.id).toMatch(/^[A-Z].*\.$/); expect(w.physiology!.split(' ').length, w.id).toBeGreaterThanOrEqual(9); expect(w.physiology, w.id).not.toContain(';'); }
+    expect(new Set(own).size).toBe(own.length);
+  });
+  it('a rider is told to go all out only on a ride with a sprint in it, and every cue is short enough', () => {
+    for (const w of rides) {
+      const sprints = [...flattenSteps(w.blocks), ...flattenSteps(w.road ?? [])].some((s) => s.allOut);
+      if (!sprints) for (const t of texts(w)) expect(t.replace(/not all out/g, ''), w.id).not.toMatch(/all[- ]out|everything you have|flat out/i);
+      for (const b of [...w.blocks, ...(w.road ?? [])]) for (const s of b.kind === 'step' ? [b] : b.steps) for (const c of s.cues ?? []) {
+        expect(c.text.length, c.text).toBeLessThanOrEqual(CUE_MAX);
+        if (!s.allOut) expect(c.text.replace(/not as hard as you can|as hard as you can hold/gi, ''), `${w.id} ${s.label}`).not.toMatch(/as hard as you can|^Sprint!/i);
+      }
+    }
   });
 });

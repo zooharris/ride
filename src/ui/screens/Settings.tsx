@@ -748,7 +748,7 @@ function BreathFromRides({ p, setP, data }: { p: Profile; setP: (p: Profile) => 
   return (
     <div class="breath-rides" style="margin-top:12px">
       {v ? <>
-        <p class="small" style="margin:0">From your rides with the breathing sensor (last 12 weeks, {h.rides} ride{h.rides === 1 ? '' : 's'}, {h.minutes} minutes): first threshold about <b class="num">{v.watts} W</b>{v.hr ? <>, <b class="num">{v.hr} bpm</b></> : null}, <b class="num">{Math.round(v.ve * 10) / 10} L/min</b>{v.certainty === 'unsure' ? <> <span class="pill">less certain</span></> : null}.</p>
+        <p class="small" style="margin:0">From your rides with the breathing sensor (last 12 weeks, {plural(h.rides, 'ride')}, {plural(h.minutes, 'minute')}): first threshold about <b class="num">{v.watts} W</b>{v.hr ? <>, <b class="num">{v.hr} bpm</b></> : null}, <b class="num">{Math.round(v.ve * 10) / 10} L/min</b>{v.certainty === 'unsure' ? <> <span class="pill">less certain</span></> : null}.</p>
         <div class="row wrap" style="gap:8px;margin-top:8px">
           {fitsBelowVt2 && Math.abs((p.vt1Ve ?? 0) - v.ve) >= 0.1 && <button class="btn sm" disabled={busy} onClick={() => void apply({ vt1Ve: Math.round(v.ve * 10) / 10, breathSetOn: today() }, 'your first breathing threshold')}>Use it</button>}
           {nextP && Math.round(pTops[1]) !== Math.round(v.watts) && <button class="btn sm quiet" disabled={busy} onClick={() => void apply(z2Patch('power', nextP), `power zone 2 ending at ${Math.round(v.watts)} W`)}>End power zone 2 at {Math.round(v.watts)} W</button>}

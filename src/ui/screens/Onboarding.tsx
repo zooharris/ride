@@ -1,4 +1,5 @@
 import { ensureHistories } from '../../data/thresholds';
+import { plural } from '../../engine/plural';
 import { useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { Glyph, Promise_, Tile, type CxIcon } from '../connect/parts';
@@ -404,7 +405,7 @@ export function Onboarding() {
 
           <div class="field" style="margin-top:16px"><label>Hours a week you can train</label>
             <p class="faint small ob-what">Your plan is built to fit this. It is needed to make a plan.</p>
-            {hints?.weeklyHours ? <p class="small" style="margin:0 0 6px">You have averaged <b>{hints.weeklyHours} hours</b> a week over the last eight weeks. <button class="btn sm" onClick={() => setHours(hints.weeklyHours)}>Use {hints.weeklyHours}</button></p> : null}
+            {hints?.weeklyHours ? <p class="small" style="margin:0 0 6px">You have averaged <b>{plural(hints.weeklyHours, 'hour')}</b> a week over the last eight weeks. <button class="btn sm" onClick={() => setHours(hints.weeklyHours)}>Use {hints.weeklyHours}</button></p> : null}
             <div class="chips" role="group" aria-label="Hours a week">
               {[3, 4, 5, 6, 8, 10, 12].map((h) => <button key={h} class={`chip${hours === h ? ' on' : ''}`} aria-pressed={hours === h} onClick={() => setHours(h)}>{h} h</button>)}
               <span class="row" style="gap:6px;align-items:center"><span class="faint small">or</span><NumberBox decimals ariaLabel="Hours a week, typed" style="width:80px" value={hours && ![3, 4, 5, 6, 8, 10, 12].includes(hours) ? hours : undefined} placeholder="other" check={within(1, 30, 'Hours a week')} onValue={(v) => setHours(v)} /></span>

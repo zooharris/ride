@@ -1,4 +1,5 @@
 import { fullNameTip } from '../glossary';
+import { plural } from '../../engine/plural';
 import { HEALTH_SAVE, saveSession } from '../../health';
 import { appHealth } from '../../shell';
 import { thisDevice } from '../../shell';
@@ -265,7 +266,7 @@ function PhoneSteps({ ride, profile, title }: { ride: ActiveRide; profile: Profi
   }, [cur]);
   return (
     <section class="rd-card rb-list">
-      {title && <span class="caption">The {tl.length} steps</span>}
+      {title && <span class="caption">The {plural(tl.length, 'step')}</span>}
       <div class="rp-steps" ref={box} role="list" aria-label="Steps">
         {tl.map((s) => {
           const t = stepTarget(ride, profile, s);
@@ -1258,7 +1259,7 @@ export function RideDone({ rec, workout, planned, timeline, profile, recovered, 
   const verdict = <>
     {rec.simulated ? <span class="pill">{PRACTICE_RIDE}</span> : short ? <span class="pill">Too short to count as this workout: saved as a ride on its own</span>
       : planned && planned.date === rec.date ? <span class="rd-state on">Today's planned session</span> : workout ? <span class="pill">Goes on {rec.date === today() ? "today's" : 'its day\'s'} calendar as done</span> : null}
-    {timeline.length > 0 && !isOpenTest(testKind) && <span class="pill">{doneSteps === timeline.length ? `All ${timeline.length} steps done` : `${doneSteps} of ${timeline.length} steps done`}</span>}
+    {timeline.length > 0 && !isOpenTest(testKind) && <span class="pill">{doneSteps === timeline.length && timeline.length > 1 ? `All ${timeline.length} steps done` : `${doneSteps} of ${plural(timeline.length, 'step')} done`}</span>}
   </>;
   const whenWords = `${when.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} · ${when.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
   // The efforts' columns: on a phone, three after the step's name, in fewer words.

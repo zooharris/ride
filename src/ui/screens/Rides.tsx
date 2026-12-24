@@ -1,4 +1,5 @@
 import { hasRidePower, holdsBoth, metricNames, midSentence } from '../../engine/metrics';
+import { plural } from '../../engine/plural';
 import { loadWaits, NOT_KNOWN, knownFtp } from '../../engine/known';
 import { isPracticeRide, PRACTICE_RIDE, PRACTICE_SAYS } from '../../engine/practice';
 import { fullNameTip } from '../glossary';
@@ -532,7 +533,7 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
         <section class="section">
           <h2>{r.sport === 'strength' || r.sport === 'mobility' ? 'Sets and rests' : isRide ? 'Laps and intervals' : 'Laps'}</h2>
           <p class="faint small" style="margin:4px 0 10px">{r.sport === 'strength' ? 'Each set ended on the lap button; rests were timed. In order, with heart rate.' : r.sport === 'mobility' ? 'Each stretch or hold, and each move into position, in order, with heart rate.' : playerLaps ? 'Each step you rode, and any lap you pressed, in order.' : isRide && r.source !== 'file' ? 'The laps you pressed and the efforts Intervals.icu found, in order.' : 'The laps in the recording, in order.'}</p>
-          {lapNames && !lapNames.matched && w && <p class="faint small" style="margin:-4px 0 10px">The laps don't line up with the {lapSteps!.length} steps of {w.name} (a lap press missed or extra), so they're numbered rather than named.</p>}
+          {lapNames && !lapNames.matched && w && <p class="faint small" style="margin:-4px 0 10px">The laps don't line up with the {plural(lapSteps!.length, 'step')} of {w.name} (a lap press missed or extra), so they're numbered rather than named.</p>}
           <div class="panel" style="overflow-x:auto"><LapsTable names={lapNames?.names} intervals={streams.intervals} watts={streams.watts} heartrate={streams.heartrate} pauses={streams.pauses} ftp={r.ftpAtRide ?? profile.ftp} lthr={r.lthrAtRide ?? (isRide ? profile.lthr : footLthr(profile))} hrZones={isRide ? rideHrZones(profile) : footHrZones(profile)} powerZones={ridePowerZones(profile)} heartRateOnly={!isRide} distance={r.sport === 'run' ? streams.distance : undefined} time={streams.time} imperial={miles(profile)} /></div>
         </section>
       ) : null}

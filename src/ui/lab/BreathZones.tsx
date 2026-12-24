@@ -80,7 +80,7 @@ export function BreathZones({ L }: { L: LabData }) {
   const why = (w: 'vt1' | 'vt2' | 'scaled' | 'same') => (w === 'vt1' ? 'first threshold' : w === 'vt2' ? 'second threshold' : w === 'scaled' ? 'in proportion' : 'does not move');
   return (
     <div class="bz">
-      <h3 class="lc-sub">Your breathing thresholds against your zones <em>{plural(B.rides, 'ride')} with the breathing sensor · {B.minutes} minutes of steady riding</em></h3>
+      <h3 class="lc-sub">Your breathing thresholds against your zones <em>{plural(B.rides, 'ride')} with the breathing sensor · {plural(B.minutes, 'minute')} of steady riding</em></h3>
       <div class="bz-top">
         <p class="ba-lead">{m1 || m2 ? <>Your breathing {m1}{m1 && m2 ? ', and ' : ''}{m2 && (m1 ? m2 : m2)}.</> : !B.ve1 && !B.ve2 ? 'No breathing thresholds are set yet, so there is nothing to set against your zones.' : 'Your breathing thresholds cannot be placed on these zones yet.'}</p>
         {bases.length > 1 && <div class="seg lc-seg" style="margin:0" role="radiogroup" aria-label="Zones by">{bases.map((b) => <button key={b.key} role="radio" aria-checked={B.key === b.key} class={B.key === b.key ? 'on' : ''} onClick={() => setWant(b.key)}>{b.key === 'power' ? 'By power' : 'By heart rate'}</button>)}</div>}

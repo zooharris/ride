@@ -1,4 +1,5 @@
 import { shownLoad } from '../../player/shown';
+import { plural } from '../../engine/plural';
 import { plannedMinutes } from '../week';
 import { metricNames } from '../../engine/metrics';
 import { BackLink } from '../BackLink';
@@ -59,9 +60,9 @@ export function PrintView({ data, planId, params }: { data: AppData; planId?: st
     <div class="p-hd">
       <div>
         <h1>{plan.name}</h1>
-        <div class="p-sub">{goalText} · {weeks.length} weeks · {fmt(plan.start, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })} to {fmt(plan.goalDate, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}{pages.length > 1 ? ` · page ${page} of ${pages.length}` : ''}</div>
+        <div class="p-sub">{goalText} · {plural(weeks.length, 'week')} · {fmt(plan.start, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })} to {fmt(plan.goalDate, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}{pages.length > 1 ? ` · page ${page} of ${pages.length}` : ''}</div>
       </div>
-      <div class="p-meta"><b>{profile.name}</b> · FTP {knownFtp(profile) ? `${profile.ftp} W` : 'not known yet'} · threshold HR {knownLthr(profile) ? `${profile.lthr} bpm` : 'not known yet'}{commitments ? <><br />Standing: {commitments}</> : null}<br />{Math.round(totalHours)} hours · {metricNames().load} planned: {totalTss}</div>
+      <div class="p-meta"><b>{profile.name}</b> · FTP {knownFtp(profile) ? `${profile.ftp} W` : 'not known yet'} · threshold HR {knownLthr(profile) ? `${profile.lthr} bpm` : 'not known yet'}{commitments ? <><br />Standing: {commitments}</> : null}<br />{plural(Math.round(totalHours), 'hour')} · {metricNames().load} planned: {totalTss}</div>
     </div>
   );
   const Legend = () => (

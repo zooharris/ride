@@ -5,7 +5,7 @@ import { powerHistogram } from '../engine/progress';
 import { BarChart } from './BarChart';
 import { ZONE_VAR } from './Profile';
 import { ZONE_NAMES } from './glossary';
-import { lapShare, withAverages, type LapStreams } from '../engine/laps';
+import { lapSeconds, lapShare, withAverages, type LapStreams } from '../engine/laps';
 
 /** Time in each zone as a row of labelled bars: zone, bar, share and time. */
 /** `names` and `colours` (Step 5, 11 Nov 2026): a ladder of its own, such as the five breathing zones. */
@@ -42,7 +42,7 @@ export function LapsTable({ intervals, ftp, lthr, hrZones = HR_ZONES, powerZones
     if (!distance?.length) return undefined;
     const d = (distance[at(r.end)] ?? 0) - (distance[at(r.start)] ?? 0);
     if (d < 20) return undefined;
-    const t = Math.round((r.end - r.start) / (d / (imperial ? 1609.344 : 1000)));
+    const t = Math.round(lapSeconds(r, pauses) / (d / (imperial ? 1609.344 : 1000)));
     return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
   };
   const rows = withAverages(intervals.filter((iv) => iv.end > iv.start), { time: time ?? [], watts, heartrate, pauses });
@@ -68,7 +68,7 @@ export function LapsTable({ intervals, ftp, lthr, hrZones = HR_ZONES, powerZones
             <tr key={i}>
               <td class="faint"><span class="wide-only">{i + 1}</span>{zone != null && <span class="z lap-z" style={`background:${ZONE_VAR[zone - 1]}`} />}</td>
               <td>{names ? names[i] : r.label || (r.type ? r.type.charAt(0) + r.type.slice(1).toLowerCase() : `Lap ${i + 1}`)}</td>
-              <td class="r num">{clock(Math.round(r.end - r.start))}</td>
+              <td class="r num">{clock(Math.round(lapSeconds(r, pauses)))}</td>
               {distance?.length ? <td class="r num">{lapPace(r) ?? '–'}</td> : null}
               {showPower && <td class="r num">{r.avgWatts != null ? `${Math.round(r.avgWatts)} W` : '–'}</td>}
               <td class="r num">{r.avgHr ? `${Math.round(r.avgHr)} bpm` : '–'}</td>

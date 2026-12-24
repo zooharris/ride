@@ -161,6 +161,15 @@ export class RideEngine {
     this.openLap = undefined;
   }
 
+  /**
+   * The laps as they stand now, the step being ridden among them, ended where the recording has got to. Every save during
+   * a ride takes these (24 Dec 2026): a ride recovered after the page was closed was missing its last step.
+   */
+  get lapsNow(): Lap[] {
+    const end = this.samples.length ? this.samples[this.samples.length - 1].t + 1 : 0;
+    return this.openLap && end > this.openLap.start ? [...this.laps, { ...this.openLap, end }] : [...this.laps];
+  }
+
   /** Once a second. */
   tick(now: number, live: Live): TickOut {
     const t = this.wall(now);

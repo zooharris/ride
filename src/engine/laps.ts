@@ -31,3 +31,9 @@ export function withAverages(laps: LapIn[], s: LapStreams): LapIn[] {
 
 /** A lap's average as a share of the threshold it is read against; nothing where either is not there. */
 export const lapShare = (value: number | undefined, ref: number | undefined): number | undefined => (value != null && value >= 0 && ref && ref > 0 ? value / ref : undefined);
+
+/** A lap's length as it was ridden: a stop inside it left out, as moving time and the lap's averages leave it out, so the laps add up to the ride (24 Dec 2026). */
+export function lapSeconds(l: { start: number; end: number }, stops?: Stops): number {
+  const out = (stops ?? []).reduce((n, [a, b]) => n + Math.max(0, Math.min(l.end, b) - Math.max(l.start, a + 1)), 0);
+  return Math.max(0, l.end - l.start - out);
+}

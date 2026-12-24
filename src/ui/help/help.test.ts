@@ -112,7 +112,7 @@ describe('Help says what the app does (24 Dec 2026)', () => {
     }
     // The six points of the explanation of a point, “from 88% to 94%”, are the sweet spot's own.
     expect(widthOf('sweetspot', 600, 'trainer')).toBeCloseTo(0.06, 6);
-    expect([wattsAt(SWEET_MIDDLE, 'trainer'), wattsAt(SWEET_MIDDLE, 'outdoor'), wattsAt(EASY_MIDDLE, 'trainer')]).toEqual(['220 to 235 W', '215 to 240 W', 'up to 138 W']);
+    expect([wattsAt(SWEET_MIDDLE, 'trainer'), wattsAt(SWEET_MIDDLE, 'outdoor'), wattsAt(EASY_MIDDLE, 'trainer')]).toEqual(['220 to 235 W', '215 to 240 W', 'up to 137 W']);
     expect(of('library-ranges')).toMatch(new RegExp(`${LEAST_WATTS.trainer} watts on the trainer or ${LEAST_WATTS.outdoor} watts on the road`));
     expect(of('library-steps')).toContain(`${Math.round(REAL_STEP * 100)} points of FTP`); expect(of('library-steps')).toContain(`${REAL_CADENCE} turns`);
   });

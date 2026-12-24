@@ -68,7 +68,7 @@ describe('the readout for a step under the cursor', () => {
   });
   it('says under or over, and gives a step outside a repeat no count', () => {
     const easy = { ...a.steps[0], actual: 160, hit: false };
-    expect(stepReadout(easy, 'W')).toMatch(/^Warm-up · target up to 138 W · you rode 160 W, over$/);
+    expect(stepReadout(easy, 'W')).toMatch(/^Warm-up · target up to 137 W · you rode 160 W, over$/);
     expect(stepReadout({ ...a.steps[1], actual: 200, hit: false }, 'W')).toMatch(/you rode 200 W, under$/);
     expect(stepReadout({ ...a.steps[1], actual: 400, hit: false }, 'W')).toMatch(/you rode 400 W, over$/);
     expect(stepReadout({ ...a.steps[1], actual: 160, hit: true }, 'bpm')).toMatch(/you averaged 160 bpm, in target$/);

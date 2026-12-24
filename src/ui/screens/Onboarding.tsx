@@ -248,7 +248,7 @@ export function Onboarding() {
           <div class="row wrap" style="gap:8px;align-items:flex-start">
             <NumberBox ariaLabel={label} style="max-width:140px" value={typedOrService ? toShown(k, b.value) : undefined} check={check}
               onValue={(v) => setBox(k, v ? { value: fromShown(k, v), source: 'typed' } : { ...BLANK }, !!v)} />
-            <button class="btn quiet" onClick={() => setBox(k, { ...BLANK }, true)}>I don't know</button>
+            <button class="btn" onClick={() => setBox(k, { ...BLANK }, true)}>I don't know</button>
             {b.source === 'service' && <span class="faint small" style="align-self:center">from your Intervals.icu settings</span>}
           </div>
         )}
@@ -387,7 +387,7 @@ export function Onboarding() {
                 {(hasPower || historyPower) && isFtpPending(boxes)
                   ? 'The Ramp Test that your plan starts with finds it too, if you wear a heart-rate sensor for it.'
                   : hasHr && !(hasPower || historyPower) ? 'When you build a plan, it starts with a threshold heart-rate test on your first riding day, which finds it.'
-                  : hasHr ? 'The LTHR Test in the Library finds it, on a day you choose. Until then, no ride shows a target in beats per minute.'
+                  : hasHr ? 'The threshold heart-rate test in the Library finds it, on a day you choose. Until then, no ride shows a target in beats per minute.'
                   : 'Without a heart-rate sensor or watch there is nothing to measure it with yet. Rides show zones and how they should feel.'}
               </p>
             ))}
@@ -422,7 +422,7 @@ export function Onboarding() {
             ? (mastersFor(p.birthYear, today()) ? 'Masters recovery will be on: from 40, plans give you a lighter week every third week. You can turn it off in Settings.' : 'Masters recovery will be off: it is for riders of 40 and over. You can turn it on in Settings.')
             : 'Masters recovery, a lighter week every third week for riders of 40 and over, starts off. Turn it on in Settings, under You, if you want it.'}</p>
           <p class="faint small" style="margin:6px 0 0">{targetsStart(setupProfile(p, boxes, hours ?? 1, hasPower, hasHr, historyPower))}</p>
-          {!ready && <p class="small" style="margin:18px 0 0;color:var(--ink-2)">Still to answer: {[...notAnswered.map((k) => ({ ftp: 'FTP', lthr: 'threshold heart rate', maxHr: 'max heart rate', weightKg: 'weight' }[k])), !hours && 'hours a week'].filter(Boolean).join(', ')}. A number or “I don't know” for each.</p>}
+          {!ready && <p class="small" style="margin:18px 0 0;color:var(--ink-2)">Still to answer: {[...notAnswered.map((k) => ({ ftp: 'FTP', lthr: 'threshold heart rate', maxHr: 'max heart rate', weightKg: 'weight' }[k])), !hours && 'hours a week'].filter(Boolean).join(', ')}.{notAnswered.length > 0 && <> For {notAnswered.length === 1 ? 'that number' : 'each number'}, type it or press <b>I don't know</b>.</>}{!hours && ' Choose the hours above.'}</p>}
           <button class="btn primary block" style="margin-top:14px" onClick={start} disabled={!ready}>{found ? 'Start and pull my rides' : 'Start'}</button>
           {!found && <button class="btn quiet block" style="margin-top:8px" onClick={() => setStep('welcome')}>Back</button>}
         </div>

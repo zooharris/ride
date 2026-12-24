@@ -112,7 +112,7 @@ export function SendButton({ w, entry, profile, plans, large, primary }: { w: Wo
                   <div class="seg" role="group" aria-label="Targets">{ways.map((b) => <button key={b} class={pick.basis === b ? 'on' : ''} aria-pressed={pick.basis === b} disabled={b === 'breath' && !breathOk} title={b === 'breath' && !breathOk ? BREATH_SEND_NEEDS : undefined} onClick={() => setPick({ ...pick, basis: b })}>{SEG_WORD[b]}</button>)}</div></div>}
                 {twoWay && ways.includes('breath') && !breathOk && <p class="faint small" style="margin:0">{BREATH_SEND_NEEDS}</p>}
                 <div class="send-row"><span class="small muted">Version</span>
-                  <div class="seg" role="group" aria-label="Version">{(['outdoor', 'trainer'] as Where[]).map((x) => <button key={x} class={pick.where === x ? 'on' : ''} aria-pressed={pick.where === x} onClick={() => setPick({ ...pick, where: x })}>{WHERE_NAME[x]}</button>)}</div></div>
+                  <div class="seg" role="group" aria-label="Version">{(['trainer', 'outdoor'] as Where[]).map((x) => <button key={x} class={pick.where === x ? 'on' : ''} aria-pressed={pick.where === x} onClick={() => setPick({ ...pick, where: x })}>{WHERE_NAME[x]}</button>)}</div></div>
                 <p class="faint small" style="margin:0">{sent ? `Sent now: ${sendWords(now!)}.` : versionSource(entry, w, plans, def.where ?? 'trainer')}</p>
                 <button class="btn sm" style="align-self:flex-end" onClick={() => void go({ basis: fit(w, pick.basis, breathOk, profile), where: pick.where })}>{sent ? 'Send again' : 'Send'}</button>
               </div>
@@ -199,7 +199,7 @@ export function WeekSendButton({ items, profile, plans }: { items: Array<{ p: Pl
                 {only.w.bases.length > 1 && <div class="send-row"><span class="small muted">Targets</span>
                   <div class="seg" role="group" aria-label="Targets">{sendWays(only.w, profile).map((b) => <button key={b} class={pick.basis === b ? 'on' : ''} aria-pressed={pick.basis === b} disabled={b === 'breath' && !okFor(only.w)} title={b === 'breath' && !okFor(only.w) ? BREATH_SEND_NEEDS : undefined} onClick={() => setPick({ ...pick, basis: b })}>{SEG_WORD[b]}</button>)}</div></div>}
                 <div class="send-row"><span class="small muted">Version</span>
-                  <div class="seg" role="group" aria-label="Version">{(['outdoor', 'trainer'] as Where[]).map((x) => <button key={x} class={pick.where === x ? 'on' : ''} aria-pressed={pick.where === x} onClick={() => setPick({ ...pick, where: x })}>{WHERE_NAME[x]}</button>)}</div></div>
+                  <div class="seg" role="group" aria-label="Version">{(['trainer', 'outdoor'] as Where[]).map((x) => <button key={x} class={pick.where === x ? 'on' : ''} aria-pressed={pick.where === x} onClick={() => setPick({ ...pick, where: x })}>{WHERE_NAME[x]}</button>)}</div></div>
                 <p class="faint small" style="margin:0">{versionSource(only.p, only.w, plans, sendDefault(only.p, only.w, profile.basis, plans).where ?? 'trainer')}{rest > 0 ? ` The other ${rest} ${rest === 1 ? 'session goes' : 'sessions go'} as ${rest === 1 ? 'it is' : 'they are'}.` : ''}</p>
                 <button class="btn sm" style="align-self:flex-end" onClick={() => void send(withOnly({ basis: fit(only.w, pick.basis, okFor(only.w), profile), where: pick.where }))}>Send {n}</button>
               </div>
@@ -230,7 +230,7 @@ export function WeekSendButton({ items, profile, plans }: { items: Array<{ p: Pl
                     <span class="send-sheet-picks">
                       {w.bases.length > 1 ? <span class="seg" role="group" aria-label={`${w.name}: targets`}>{sendWays(w, profile).map((b) => <button key={b} class={c.basis === b ? 'on' : ''} aria-pressed={c.basis === b} disabled={b === 'breath' && !okFor(w)} title={b === 'breath' && !okFor(w) ? BREATH_SEND_NEEDS : undefined} onClick={() => set({ basis: b })}>{SEG_WORD[b]}</button>)}</span>
                         : <span class="faint small">{w.bases[0] === 'hr' ? 'heart rate only' : 'power only'}</span>}
-                      {hasTwoVersions(w) && <span class="seg" role="group" aria-label={`${w.name}: version`}>{(['outdoor', 'trainer'] as Where[]).map((x) => <button key={x} class={c.where === x ? 'on' : ''} aria-pressed={c.where === x} onClick={() => set({ where: x })}>{WHERE_NAME[x]}</button>)}</span>}
+                      {hasTwoVersions(w) && <span class="seg" role="group" aria-label={`${w.name}: version`}>{(['trainer', 'outdoor'] as Where[]).map((x) => <button key={x} class={c.where === x ? 'on' : ''} aria-pressed={c.where === x} onClick={() => set({ where: x })}>{WHERE_NAME[x]}</button>)}</span>}
                     </span>
                   </div>
                 );

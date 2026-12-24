@@ -84,7 +84,7 @@ export function DownloadWorkout({ w, entry, profile, plans, onClose }: { w: Work
             <div class="seg" role="group" aria-label="Targets">{ways.map((b) => <button key={b} class={basis === b ? 'on' : ''} aria-pressed={basis === b} disabled={b === 'breath' && !breathOk} onClick={() => setBasis(b)}>{SEG[b]}</button>)}</div></div>}
           {ride && ways.length === 1 && <p class="faint small" style="margin:0 0 10px">{ways[0] === 'hr' ? 'This ride works by heart rate only.' : 'This ride works by power only.'}</p>}
           {ride && hasTwoVersions(w) && <div class="send-row" style="margin-bottom:10px"><span class="small muted">Version</span>
-            <div class="seg" role="group" aria-label="Version">{(['outdoor', 'trainer'] as Where[]).map((x) => <button key={x} class={where === x ? 'on' : ''} aria-pressed={where === x} onClick={() => setWhere(x)}>{WHERE_NAME[x]}</button>)}</div></div>}
+            <div class="seg" role="group" aria-label="Version">{(['trainer', 'outdoor'] as Where[]).map((x) => <button key={x} class={where === x ? 'on' : ''} aria-pressed={where === x} onClick={() => setWhere(x)}>{WHERE_NAME[x]}</button>)}</div></div>}
           {basis === 'breath' && <p class="faint small" style="margin:-4px 0 10px">By breathing: power targets from the watts your breathing zones match, as Send uses.</p>}
           <Formats offers={offers} value={format as WorkoutFormat} set={setFormat} label={WORKOUT_FORMAT_LABEL} what={WORKOUT_FORMAT_WHAT} />
           {ride && format && trainerFile(format) && <p class="faint small" style="margin:8px 0 0">{MIDDLE_ONLY}</p>}

@@ -2,7 +2,7 @@
 import { ClimbField } from './ClimbFields';
 import { field, type FieldDef, type Look } from '../engine/fields';
 import type { Live } from '../engine/recorder';
-import { POWER_ZONE_NAMES, hrBounds, hrZone, hrZoneColourIndex, powerBounds, powerZone, zoneColoursFor } from '../engine/zones';
+import { POWER_ZONE_NAMES, hrBounds, hrZone, hrZoneColourIndex, powerBounds, powerZone, zoneInk } from '../engine/zones';
 import type { Finish, Settings } from '../settings';
 import { GroupIcon } from './bits';
 import { hub } from '../hub';
@@ -16,7 +16,7 @@ import { TAPE_BESIDE, TAPE_NEEDS_PX } from './layout';
 
 export interface Recent { pw: number[]; hr: number[]; spd: number[]; cad: number[]; alt: number[] }
 
-const palette = (s: Settings) => zoneColoursFor(s.theme);
+const palette = (s: Settings) => zoneInk(s.theme);
 
 /** The zone a field's value falls in, as [number from 1, colour], or nothing when the field has no zones or no value. */
 function zoneOf(f: FieldDef, l: Live, s: Settings, v: number | undefined): [number, string] | undefined {

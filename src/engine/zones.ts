@@ -23,6 +23,9 @@ export const ZONE_COLOURS = {
 };
 /** The zone colors for a look. */
 export const zoneColoursFor = (theme: string): string[] => (theme === 'day' ? ZONE_COLOURS.light : theme === 'red' ? ZONE_COLOURS.red : ZONE_COLOURS.dark);
+/** The same colors for a drawing on a ride page: each is the look's own unless the ground behind it has changed. Where the
+ *  page is red for a car and every tile is dark, styles.css gives the brighter set (--zc1 to --zc7). */
+export const zoneInk = (theme: string): string[] => zoneColoursFor(theme).map((c, i) => `var(--zc${i + 1}, ${c})`);
 
 /**
  * The rider's own zone tables, when they come from Antogo: the top of each zone but the last, as a share of FTP

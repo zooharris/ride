@@ -40,7 +40,7 @@ export const lengthText = (secs: number) => { const m = Math.round(secs / 60); r
 
 /** The workout drawn as bars: each step as wide as it is long and as tall as it is hard, in its zone's colour. */
 /** On the ride's workout page the picture is in three blues, not zone colors: done, now, to come (board 225). */
-const RIDE_BARS = { done: '#5f86d6', now: '#19C6E8', next: '#33559e' };
+const RIDE_BARS = { done: 'var(--wb-done, #5f86d6)', now: 'var(--wb-now, #19C6E8)', next: 'var(--wb-next, #33559e)' };
 export function WorkoutBars({ workout, at, height = 56, ride }: { workout: Workout; at?: number; height?: number; ride?: boolean }) {
   const tl = buildTimeline(workout, hub.profile()), total = totalSeconds(tl) || 1;
   const cols = zoneColoursFor(hub.settings.theme);

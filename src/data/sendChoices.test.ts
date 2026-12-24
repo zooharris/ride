@@ -73,7 +73,7 @@ describe('the main Send sends what its words say', () => {
     const { sendPlanned } = await import('../ui/planService');
     const r = await sendPlanned({ athleteId: 'x', apiKey: 'y' }, { id: 'e2', date: '2026-11-14', workoutId: overUnder.id, basis: 'hr', status: 'planned', planId: 'p1' }, overUnder, undefined, { basis: 'power', where: 'trainer' });
     expect(r.sent).toEqual({ basis: 'power', where: 'trainer' });
-    expect(bodies[0].description).toMatch(/102-108%/);
+    expect(bodies[0].description).toMatch(/101-107%/);
     expect(await getSetting(REMEMBERED, {})).toEqual({ outdoor: 'trainer' });
     expect(defaultWhere({ date: '2026-11-15', planId: 'p1' }, overUnder, [plan])).toBe('trainer');
   });
@@ -110,9 +110,9 @@ describe('a workout the rider built goes like any other, and is stored as it was
     const { sendPlanned } = await import('../ui/planService');
     const entry: PlannedWorkout = { id: 'e5', date: '2026-11-14', workoutId: mine.id, basis: 'power', status: 'planned', planId: 'p1' };
     expect((await sendPlanned({ athleteId: 'x', apiKey: 'y' }, entry, mine)).version).toBe('road');
-    expect(bodies[0].description).toMatch(/100-110%/);
+    expect(bodies[0].description).toMatch(/99-109%/);
     expect((await sendPlanned({ athleteId: 'x', apiKey: 'y' }, entry, mine, undefined, { basis: 'power', where: 'trainer' })).version).toBe('trainer');
-    expect(bodies[1].description).toMatch(/102-108%/);
+    expect(bodies[1].description).toMatch(/101-107%/);
   });
 });
 

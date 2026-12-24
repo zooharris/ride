@@ -428,15 +428,20 @@ describe('ready-made sessions', () => {
 describe('no minimum on recovery', () => {
   it('recovery-family rides lose their floors and render with a token floor', async () => {
     const { LIBRARY } = await import('../library/workouts');
-    const { renderIntervalsText, stepTargets } = await import('./workout');
+    const { relaxFloors, renderIntervalsText, stepTargets } = await import('./workout');
     const easy = LIBRARY.find((w) => w.family === 'recovery' && w.id === 'lib-spin-30')!;
     const steps = easy.blocks.flatMap((b) => (b.kind === 'step' ? [b] : b.steps));
     expect(steps.every((s) => s.noFloor)).toBe(true);
     expect(renderIntervalsText(easy, 'power')).toMatch(/ 10-\d+%/);
     expect(renderIntervalsText(easy, 'hr')).toMatch(/ 20-\d+% LTHR/);
     expect(stepTargets(steps[0], { ftp: 200, lthr: 150 } as never).watts).toMatch(/^up to \d+$/);
-    const hard = LIBRARY.find((w) => w.family === 'threshold')!;
-    expect(hard.blocks.flatMap((b) => (b.kind === 'step' ? [b] : b.steps)).some((s) => s.noFloor)).toBe(false);
+    // Only easy riding has no floor, in every ride: an effort always has one (easy riding is "up to 55%" everywhere since 24 Dec 2026).
+    for (const w of LIBRARY.filter((x) => x.kind === 'ride')) for (const s of w.blocks.flatMap((b) => (b.kind === 'step' ? [b] : b.steps))) if (s.noFloor) expect(s.intensityHigh ?? s.intensity, `${w.name}: ${s.label}`).toBeLessThanOrEqual(0.55);
+    // A recovery ride's floors go; its harder steps, and every step of a harder ride, keep theirs.
+    const step = (intensity: number, intensityHigh: number) => ({ kind: 'step' as const, seconds: 300, intensity, intensityHigh });
+    const of = (family: 'recovery' | 'threshold') => relaxFloors({ ...easy, family, blocks: [step(0.45, 0.55), step(0.97, 1.03)] }).blocks.map((b) => b.kind === 'step' && !!b.noFloor);
+    expect(of('recovery')).toEqual([true, false]);
+    expect(of('threshold')).toEqual([false, false]);
   });
   it('a walk with no minimum is estimated as a stroll', async () => {
     const { estimateSessionTss } = await import('./sessions');

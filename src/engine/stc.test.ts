@@ -162,7 +162,8 @@ describe('STC demand', () => {
   });
   it('says which effort is the hardest, and the first that is too much', () => {
     const w = LIBRARY.find((x) => x.name === 'Clarks Crossing')!, d = stcDemand(w.blocks, 258, small)!;
-    expect(d.efforts).toHaveLength(5); expect(d.at).toBe(5); expect(d.over).toBeGreaterThan(1);
+    expect(d.efforts).toHaveLength(5); expect(d.at).toBe(3);   // every effort asks for the same power, and after the third they are shorter for the same rest
+    expect(d.over).toBeGreaterThan(1);
     expect(d.efforts[d.over! - 1]).toBeGreaterThan(1); expect(d.efforts[d.over! - 2]).toBeLessThanOrEqual(1.005);
   });
 });

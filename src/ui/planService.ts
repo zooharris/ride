@@ -316,7 +316,7 @@ export async function buildPlan(data: AppData, goal: Goal, availability: Availab
 }
 
 /** The plan's sessions on the calendar from its first day until a date, as the planner's sessions (for the week under way). */
-function pastPlanSessions(data: AppData, from: string, before: string): PlannedSession[] {
+export function pastPlanSessions(data: AppData, from: string, before: string): PlannedSession[] {
   const out: PlannedSession[] = [];
   const HARD = ['tempo', 'sweetspot', 'threshold', 'vo2max', 'anaerobic'];
   for (const p of data.planned) {

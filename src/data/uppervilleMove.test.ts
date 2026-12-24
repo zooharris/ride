@@ -124,11 +124,24 @@ describe('across the rider’s devices', () => {
   });
 });
 
+describe('an old Upperville already ridden', () => {
+  it('counts in the week as the easy long ride it was; one the rider chose, or a plan meant for sweet spot, as what it is now', async () => {
+    const { pastPlanSessions } = await import('../ui/planService');
+    const day = (n: number) => addDays(today(), -n), done = { status: 'completed' as const, activityId: 'r' };
+    const planned = [entry('easy', { ...done, date: day(3) }), entry('chosen', { ...done, date: day(2), userEdited: true, replacedAt: STAMP }), entry('meant', { ...done, date: day(1), reason: 'Sweet spot: this week asks for 55 minutes just under FTP.' })];
+    const seen = pastPlanSessions({ planned, mine: [] } as never, day(5), today());
+    expect(seen.map((x) => [x.date, x.workout.id, x.type])).toEqual([[day(3), SAME, 'endurance'], [day(2), OLD, 'sweetspot'], [day(1), OLD, 'sweetspot']]);
+  });
+});
+
 /** The app's own modules, loaded afresh after vi.resetModules. */
 const start = async () => ({ ...(await import('./db')), ...(await import('../ui/store')), ...(await import('../ui/planService')) });
 
 describe('no session moves', () => {
-  it('a plan placed with the old Upperville is offered nothing by the re-check after the change', async () => {
+  it.each([
+    { hours: 8, days: 3, until: 61, eventType: 'century' as const, mornings: [0, 1, 2, 5, 7, 9, 10] },
+    { hours: 10, days: 5, until: 117, eventType: 'gran-fondo' as const, mornings: [1, 3, 5, 7, 9, 10] },
+  ])('a plan placed with the old Upperville is offered nothing by the re-check that it would not have been without it ($hours hours over $days days)', async ({ hours, days, until, eventType, mornings }) => {
     const START = '2026-11-02';   // a Monday
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(`${START}T12:00:00`));
@@ -139,36 +152,53 @@ describe('no session moves', () => {
       if (h) await db.rides.put({ id: `h${date}`, date, startTime: `${date}T08:00:00`, name: 'Ride', type: 'Ride', sport: 'ride', seconds: h * 3600, tss: Math.round(h * 100 * share * share), normalizedPower: share * 230, averageHr: 135, intensityFactor: share } as never);
       await db.wellness.put({ date, hrv: 50, restingHr: 52, sleepSeconds: 25200 } as never);
     }
-    const goal = { kind: 'event' as const, date: addDays(START, 61), name: 'Century', eventType: 'century' as const, priority: 'A' as const };
-    const av = availabilityOf(8, 3, EQUIPMENT_SETS['full gym'], { walk: false, run: false });
+    const goal = { kind: 'event' as const, date: addDays(START, until), name: 'The event', eventType, priority: 'A' as const };
+    const av = availabilityOf(hours, days, EQUIPMENT_SETS['full gym'], { walk: false, run: false });
     // Placed while Upperville was as it was. The app keeps what each Library ride gives a week, so the corrected Library
     // is a fresh start of the app, as it is for the rider.
+    /** What the re-check offers on each morning, everything before it ridden as planned; the calendar is put back after. */
+    const offered = async (m: Awaited<ReturnType<typeof start>>) => {
+      const had = await m.db.planned.toArray(), out: string[] = [];
+      for (const n of mornings) {
+        vi.setSystemTime(new Date(`${addDays(START, n)}T07:00:00`));
+        for (const p of had.filter((x) => x.date < today())) {
+          const w = libraryById(p.workoutId === OLD ? SAME : p.workoutId), s = w?.kind === 'ride' ? workoutStats(w.blocks, 'conventional') : undefined;
+          if (s) await m.db.rides.put({ id: `rode-${p.id}`, date: p.date, startTime: `${p.date}T08:00:00`, name: w!.name, type: 'Ride', sport: 'ride', seconds: s.seconds, tss: s.tss } as never);
+          await m.db.planned.update(p.id, { status: 'completed', ...(s ? { activityId: `rode-${p.id}` } : {}) });
+        }
+        const check = await m.replan(await m.loadAppData());
+        out.push(...[...check!.changes, ...(check!.later ?? [])].map((c) => `${today()}: ${c.date} ${c.before ?? '-'} → ${c.after ?? '-'}`.replace(/Upperville/g, 'Clarke’s Gap')));
+      }
+      vi.setSystemTime(new Date(`${START}T12:00:00`));
+      await m.db.rides.bulkDelete(had.map((p) => `rode-${p.id}`)); await m.db.planned.clear(); await untracked(() => m.db.planned.bulkPut(had));
+      return out;
+    };
     db.close();
     vi.resetModules();
+    let before: string[];
     {
       const { LIBRARY } = await import('../library/workouts');
       LIBRARY[LIBRARY.findIndex((w) => w.id === OLD)] = asItWas();
       const was = await start();
       const data = await was.loadAppData();
       await was.applyPlan(data, await was.buildPlan(data, goal, av, true), goal, av, true);
+      before = await offered(was);
       was.db.close();
     }
     vi.resetModules();
-    const { db: now, loadAppData, replan, keepEasyDaysEasy } = await start();
+    const app = await start(), { db: now, keepEasyDaysEasy } = app;
     const placed = await now.planned.orderBy('date').toArray();
     const his = placed.filter((p) => p.workoutId === OLD);
     expect(his.length).toBeGreaterThan(0);
     const plans = await now.plans.toArray();
+    // The case the planner has to allow for: it never picks a ride twice in a week, and here the calendar has one twice.
+    const week = (d: string) => addDays(d, -((new Date(`${d}T00:00:00`).getDay() + 6) % 7));
+    expect(his.some((u) => placed.some((p) => p.workoutId === SAME && week(p.date) === week(u.date)))).toBe(true);
     expect(await keepEasyDaysEasy()).toBe(his.length);
     // Same days, same order, same everything but the ride's name; the plan's own record is untouched.
     const seen = (p: PlannedWorkout) => ({ ...p, updatedAt: '' });
     expect((await now.planned.orderBy('date').toArray()).map(seen)).toEqual(placed.map((p) => seen(p.workoutId === OLD ? { ...p, workoutId: SAME } : p)));
     expect(await now.plans.toArray()).toEqual(plans);
-    for (const n of [0, 1, 2, 5, 7]) {
-      vi.setSystemTime(new Date(`${addDays(START, n)}T07:00:00`));
-      for (const p of placed.filter((x) => x.date < today())) await now.planned.update(p.id, { status: 'completed' });
-      const check = await replan(await loadAppData());
-      expect([...check!.changes, ...(check!.later ?? [])].map((c) => `${today()}: ${c.date} ${c.before ?? '-'} → ${c.after ?? '-'}`)).toEqual([]);
-    }
-  }, 60_000);
+    expect((await offered(app)).filter((x) => !before.includes(x))).toEqual([]);
+  }, 120_000);
 });

@@ -45,8 +45,8 @@ function rideStep(w: Workout, s: WorkoutStep, targets: 'power' | 'hr', profile: 
     const f = filePercents(s, profile.ftp);
     return { ...base, target: 'power', low: s.noFloor ? Math.round(NO_FLOOR.power * 100) : f.lo, high: f.hi };
   }
-  // No threshold heart rate, no beats a minute: the step goes with its name and time and no target, as a run's does.
-  if (!(profile.lthr > 0)) return { ...base, target: 'open' };
+  // No threshold heart rate, or a step too short for heart rate to follow, no beats a minute: the step goes with its name and time and no target, as a run's does.
+  if (!(profile.lthr > 0) || s.noBpm) return { ...base, target: 'open' };
   if (!s.noFloor) { const r = hrRangeOf(s.intensity, hi, profile); return { ...base, target: 'hr', low: BPM(r.low), high: BPM(r.high) }; }
   const l = rideLadders(profile);
   const bpm = (f: number) => powerToHrFraction(f, l.hr, l.power) * profile.lthr;

@@ -2,6 +2,7 @@
  * Words for exported workouts (12 Nov 2026, export at any time): a step's notes, the steps a test leaves free, and
  * strength and mobility sessions as a readable document, since no workout format carries exercises.
  */
+import { isMeasured } from '../engine/ranges';
 import type { Exercise, Workout, WorkoutStep } from '../engine/types';
 
 /**
@@ -9,9 +10,9 @@ import type { Exercise, Workout, WorkoutStep } from '../engine/types';
  * and the threshold heart-rate test's. A file leaves it free ("open"), because a trainer holding a set wattage
  * would spoil the test.
  */
-export function isOpenEffort(w: Pick<Workout, 'family'>, s: Pick<WorkoutStep, 'label' | 'allOut'>): boolean {
+export function isOpenEffort(w: Pick<Workout, 'family' | 'trainerOnly' | 'test'>, s: WorkoutStep): boolean {
   // An all-out sprint (12 Nov 2026) has no target either: an open step.
-  return !!s.allOut || (w.family === 'test' && /^test\b/i.test(s.label ?? ''));
+  return !!s.allOut || !!s.letGo || isMeasured(w, s);
 }
 
 /** Whether a ride has a step a file must leave free. */

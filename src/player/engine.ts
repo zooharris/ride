@@ -12,6 +12,9 @@ import { guardStep, type GuardState } from './erg';
 import type { Lap, RideEvent, Sample } from './types';
 import type { TrainerCommand } from './hub';
 
+/** Whether the trainer lets go for a step, whatever mode the player is in: an all-out sprint, and the effort a test measures (24 Dec 2026: held at the rider's present FTP, a 20-minute test could only give that FTP back). */
+const letsGo = (s: TimelineStep | undefined): boolean => !!s && (!!s.step.allOut || !!s.step.letGo);
+
 /** After an all-out step, the trainer eases back to the next target over this many seconds, starting from this share of it. */
 export const EASE_IN_S = 8;
 export const EASE_IN_FROM = 0.5;
@@ -36,7 +39,7 @@ export interface EngineOptions {
   autoPause: boolean;
   guard: boolean;
   /** The target in the units recorded beside each sample: watts for power, bpm for heart rate. */
-  targetOf?: (s: TimelineStep, scale: number) => number;
+  targetOf?: (s: TimelineStep, scale: number) => number | undefined;
 }
 
 export interface TickOut {
@@ -129,13 +132,13 @@ export class RideEngine {
     if (this.mode === 'resistance') return { grade: this.level };
     // An all-out sprint (12 Nov 2026): the trainer lets go, as on a flat road, and the rider pushes freely.
     const s = this.step;
-    if (s?.step.allOut) return { grade: 0 };
+    if (letsGo(s)) return { grade: 0 };
     const t = this.ergTarget();
     if (t == null) return { grade: 0 };
     // After an all-out step the trainer takes the resistance back gently over the first seconds, never as a wall.
     const prev = s ? this.o.timeline[s.index - 1] : undefined;
     const into = s ? this.position - s.start : EASE_IN_S;
-    if (prev?.step.allOut && into < EASE_IN_S) return { erg: Math.round(t * (EASE_IN_FROM + (1 - EASE_IN_FROM) * (into / EASE_IN_S))) };
+    if (letsGo(prev) && into < EASE_IN_S) return { erg: Math.round(t * (EASE_IN_FROM + (1 - EASE_IN_FROM) * (into / EASE_IN_S))) };
     return { erg: t };
   }
 
@@ -216,7 +219,7 @@ export class RideEngine {
     }
 
     this.distanceM += ((live.speedKmh ?? 0) / 3.6);
-    const tgt = step && !step.step.allOut ? (this.o.targetOf ? this.o.targetOf(step, this.scale) : ergWatts(step, this.o.ftp, this.scale)) : undefined;
+    const tgt = step && !letsGo(step) ? (this.o.targetOf ? this.o.targetOf(step, this.scale) : ergWatts(step, this.o.ftp, this.scale)) : undefined;
     this.samples.push({
       t,
       w: live.watts != null ? Math.round(live.watts) : undefined,
@@ -365,7 +368,7 @@ export class RideEngine {
       const at = now + k * 1000;
       const step = twin.step;
       // Power as asked, so a test that ends when the legs give out does not end in the copy.
-      const watts = step && !step.step.allOut ? ergWatts(step, this.o.ftp, twin.scale) : live.watts;
+      const watts = step && !letsGo(step) ? ergWatts(step, this.o.ftp, twin.scale) : live.watts;
       const t = twin.tick(at, { ...live, watts });
       if (t.command) out.push({ at, command: t.command });
       if (twin.workoutDone && !t.command && k > 5 && twin.step == null) break;

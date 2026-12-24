@@ -6,15 +6,15 @@ import { PLAN_STC_MOST } from '../engine/stcRule';
 import { useEffect, useState } from 'preact/hooks';
 import { db } from '../data/db';
 import { knownFtp } from '../engine/known';
-import { practiceAsk } from '../engine/practice';
+import { practiceTest } from '../engine/practice';
 import { holdSeconds, holdTable, holdWords, kj } from '../engine/stc';
 import type { PlannedWorkout, Profile, Workout } from '../engine/types';
 import { ladderTops, ridePowerZones } from '../engine/zones';
 import { EFFORT_LEAST_S, EFFORT_MOST_S, nextShare, type StcFound } from '../player/stcTest';
 import { clockOf, type TestResult } from '../player/tests';
-import { ask } from './ask';
 import { resendRides, sentRidesAhead, zonesFollowFtp } from './testService';
-import { takeStcTest, useStc } from './stcService';
+import { useStc } from './stcService';
+import { takeFromTest } from './takeTest';
 import { lastVerified } from '../engine/stc';
 import { today } from '../engine/load';
 import { fmtDate } from './derived';
@@ -67,6 +67,7 @@ export function StcResult({ result: r, profile, onChange, compact, testDay }: { 
     void Promise.all([db.planned.toArray(), db.workouts.toArray()]).then(([p, w]) => setAhead(sentRidesAhead(p, w)));
   }, [r.ftpAction]);
   if (!f) return null;
+  const practice = practiceTest(r);
   const now = knownFtp(profile);
   const day = testDay ?? today();
   const later = lastVerified(history);
@@ -75,26 +76,26 @@ export function StcResult({ result: r, profile, onChange, compact, testDay }: { 
   const band = (ftp: number, i: number) => { const t = ladderTops(ridePowerZones({ ...profile, ftp }), ftp); return `${t[i - 1] + 1}–${t[i]} W`; };
 
   const use = async () => {
-    if (f.practice && !await ask(practiceAsk('Your FTP, zones and every ride’s targets would follow them. You can change your FTP back, and remove the STC, in Settings, Thresholds and zones.'))) return;
     setBusy(true);
     const before = r.ftpBefore ?? profile.ftp;
-    const res = await takeStcTest(f, day);
-    setMsg(res);
-    onChange({ ...r, ftpAction: 'updated', ftpBefore: before });
+    const res = await takeFromTest(r, { what: 'stc' }, day);
     setBusy(false);
+    if (!res) return;
+    setMsg(res);
+    onChange({ ...res.result, ftpAction: 'updated', ftpBefore: before });
   };
   const resend = async () => { setBusy(true); const x = await resendRides(ahead); toast(x); if (x.ok) setResent(true); setBusy(false); };
 
   return (
     <div class={`test-res stc-res${compact ? ' compact' : ''}`}>
       <h2 class="pl-h2">STC test</h2>
-      {f.practice && <p class="muted small stc-practice">A practice ride on the simulated trainer: these numbers are a made-up rider's.</p>}
+      {practice && <p class="muted small stc-practice">A practice ride on the simulated trainer: these numbers are a made-up rider's.</p>}
       {f.first != null && <p class="test-lead">First effort: <b class="num">{f.watts} W</b> held for <b class="num">{clockOf(f.first)}</b>.{f.second != null && <> Second effort: <b class="num">{f.watts} W</b> held for <b class="num">{clockOf(f.second)}</b>.</>}</p>}
       {f.outcome !== 'ok' ? <NoResult f={f} /> : <>
         <div class="test-row">
-          <p class="test-lead">{f.practice ? <>The FTP from this practice ride is <b class="num">{f.ftp} W</b>.</> : <>Your FTP is <b class="num">{f.ftp} W</b>, verified.</>} Its range is {f.ftpLo} to {f.ftpHi} W.</p>
-          <p class="test-lead">{f.practice ? 'Its' : 'Your'} Supra-Threshold Capacity (STC) is <b class="num">{kj(f.stc!)}{'\u00a0'}kJ</b>, range {kj(f.stcLo!)} to {kj(f.stcHi!)}: {holdExample(f.ftp!, f.stc!)}.</p>
-          {f.back != null ? <p class="test-lead">{f.practice ? 'Its' : 'Your'} recovery: <b class="num">{pct(f.back)}</b> of it was back after 3 minutes easy.</p> : <p class="test-lead">{NO_RECOVERY[f.noBack ?? 'none']}</p>}
+          <p class="test-lead">{practice ? <>The FTP from this practice ride is <b class="num">{f.ftp} W</b>.</> : <>Your FTP is <b class="num">{f.ftp} W</b>, verified.</>} Its range is {f.ftpLo} to {f.ftpHi} W.</p>
+          <p class="test-lead">{practice ? 'Its' : 'Your'} Supra-Threshold Capacity (STC) is <b class="num">{kj(f.stc!)}{'\u00a0'}kJ</b>, range {kj(f.stcLo!)} to {kj(f.stcHi!)}: {holdExample(f.ftp!, f.stc!)}.</p>
+          {f.back != null ? <p class="test-lead">{practice ? 'Its' : 'Your'} recovery: <b class="num">{pct(f.back)}</b> of it was back after 3 minutes easy.</p> : <p class="test-lead">{NO_RECOVERY[f.noBack ?? 'none']}</p>}
         </div>
         <div class="test-row">
           {r.ftpAction === 'updated' && !replaced ? (

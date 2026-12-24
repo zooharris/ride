@@ -48,7 +48,7 @@ export function judgeSession(workout: Workout, profile: Profile, basis: Basis, t
   const a = analyseRide(ride, profile, basis, time, watts, hr, laps);
   const end = time[time.length - 1];
   // A work interval counts when the recording covers it and has data for it.
-  const done = hard.map(({ s, i }) => ({ s, r: a.steps[i] })).filter(({ r }) => r && r.actual != null && r.endSec <= end + 5);
+  const done = hard.map(({ s, i }) => ({ s, r: a.steps[i] })).filter(({ s, r }) => r && !(basis === 'hr' && s.noBpm) && r.actual != null && r.endSec <= end + 5);
   const covered = done.reduce((t, x) => t + x.s.seconds, 0);
   if (covered < plannedWork / 2) return undefined;
 

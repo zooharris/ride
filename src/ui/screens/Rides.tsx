@@ -325,7 +325,7 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
       ? playerAligned(readAgainst(judgedAs, dayProfile, measure === 'hr' ? 'hr' : 'power', shown.time, shown.watts, shown.heartrate, laps), playerLaps) : undefined;
     const steps = judgedAs && judgedAs.kind === 'ride' ? flattenStepsWithSets(judgedAs.blocks).map((x) => x.step) : [];
     const tl = measure === 've' && judgedAs ? buildTimeline(judgedAs, dayProfile) : [];
-    const target = forTarget ? targetBands({ measure, analysis: forTarget, free: steps.map((st) => !!st.allOut || !(st.intensity > 0)), breath: tl.map((x) => breathBand(x, dayProfile)) }) : undefined;
+    const target = forTarget ? targetBands({ measure, analysis: forTarget, free: steps.map((st) => !!st.allOut || !!st.letGo || (measure === 'hr' && !!st.noBpm) || !(st.intensity > 0)), breath: tl.map((x) => breathBand(x, dayProfile)) }) : undefined;
     const aligned = playerAligned(analysis, playerLaps);
     const lapAnalysis = aligned && aligned.aligned === 'laps' ? aligned : undefined;
     return {
@@ -791,7 +791,7 @@ function ActivityStcTest({ ride: r, profile }: { ride: Ride; profile: NonNullabl
     void setSetting(stcResultKey(r.id), x);
     if (t.rec) void patchRecording(t.rec, { test: x });
   };
-  return <div class="panel" style="margin-top:14px"><TestResults result={t.result} profile={profile} onChange={change} compact testDay={r.date} /></div>;
+  return <div class="panel" style="margin-top:14px"><TestResults result={isPracticeRide(r) ? { ...t.result, simulated: true } : t.result} profile={profile} onChange={change} compact testDay={r.date} /></div>;
 }
 
 /**
@@ -829,14 +829,20 @@ function ActivityTest({ ride: r, kind, streams, profile, mine }: { ride: Ride; k
     ? withActions(rampResult(rec, buildTimeline(ramp, { ...profile, ftp: rec.ftp }, { rampStep: rec.rampStep, rampEndAt: rec.rampEndAt }), profile.weightKg, ctx), stored ?? undefined)
     : undefined;
   const fromStreams = streams && (!stored || (kind === 'ramp' && (stored.v ?? 0) < TEST_RESULT_VERSION && stored.fromStreams))
-    ? withActions(resultFromStreams(kind, streams.watts, streams.heartrate, profile.weightKg, streams.time, kind === 'ramp' ? ctx : undefined), stored ?? undefined)
+    ? withActions(resultFromStreams(kind, streams.watts, streams.heartrate, profile.weightKg, streams.time, kind === 'ramp' ? ctx : { ftp: rec?.ftp || r.ftpAtRide }), stored ?? undefined)
     : undefined;
   const found: TestResult | undefined = again ?? fromStreams ?? stored;
   if (!found) return null;
   // Step 4 (3 Nov 2026): a ramp ridden with a breathing strap but read before breathing thresholds existed is read for them here,
   // for showing; it is kept only when the rider acts on it (Update, Use these zones, Keep), so a rougher copy never replaces a better one.
   const late = kind === 'ramp' && !found.breath && streams ? rampBreathingFromStreams(streams, found.endedAt, ctx) : undefined;
-  const result: TestResult = late ? { ...found, ...breathFields(late), lthrEstimate: found.lthrEstimate ?? late.vt2?.hr, lthrBefore: found.lthrBefore ?? (late.vt2?.hr ? profile.lthr : undefined) } : found;
+  // A 20-minute test kept from before the trainer let go of it (24 Dec 2026): what is kept stays as it is; the page says when the power was the trainer's.
+  const held = kind === '20min' && !found.trainerHeld ? (() => {
+    const at = rec?.ftp || r.ftpAtRide, ws = rec?.samples.length ? rec.samples.map((x) => x.w) : streams?.watts;
+    return at && ws ? resultFromStreams('20min', ws.map((x) => x ?? 0), undefined, undefined, rec?.samples.length ? undefined : streams?.time, { ftp: at }).trainerHeld : undefined;
+  })() : undefined;
+  const shownAs: TestResult = { ...found, ...(held ? { trainerHeld: held } : {}), ...(isPracticeRide(r) ? { simulated: true } : {}) };
+  const result: TestResult = late ? { ...shownAs, ...breathFields(late), lthrEstimate: found.lthrEstimate ?? late.vt2?.hr, lthrBefore: found.lthrBefore ?? (late.vt2?.hr ? profile.lthr : undefined) } : shownAs;
   const change = (x: TestResult) => {
     setOwn(x);
     void setSetting(testResultKey(r.id), x);

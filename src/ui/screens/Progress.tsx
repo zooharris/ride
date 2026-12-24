@@ -1402,7 +1402,7 @@ export function useTests(data: AppData): TestEntry[] {
           const st = await cachedRecording(r.id), rec = allRecs.get(r.id);
           // 24 Dec 2026: only a ride that was the test, or has its shape, is read as one; another ride matched to it is not a test.
           if ((st?.watts?.length || rec) && !readAsTest(kind, { name: r.name, testName: LIBRARY.find((x) => x.test === kind)!.name, rec, recIs: rec?.workoutId ? findWorkout(data.mine, rec.workoutId)?.test : undefined, watts: st?.watts, time: st?.time })) continue;
-          if (st) result = resultFromStreams(kind, st.watts, st.heartrate, data.profile?.weightKg, st.time);
+          if (st) result = resultFromStreams(kind, st.watts, st.heartrate, data.profile?.weightKg, st.time, kind === '20min' ? { ftp: r.ftpAtRide } : undefined);
         }
         list.push({ key: r.id, date: r.date, kind, result, rideId: r.id });
       }

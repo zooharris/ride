@@ -141,6 +141,10 @@ export interface WorkoutStep {
   mid?: number;
   /** Only on a ride as shown (engine/ranges rideVersion), never stored: the range in this rider's watts, the least width kept. */
   watts?: [low: number, high: number];
+  /** Only on a ride as shown (engine/ranges, isMeasured): the effort a test takes its number from. No target; the player lets go of the trainer, and a file leaves the step open. */
+  letGo?: boolean;
+  /** Only on a ride as shown (engine/ranges, withMarks): too short for heart rate to follow, so it has no target in beats per minute. */
+  noBpm?: boolean;
   /** Only on a ride as shown: a test's set watts, shown as the one number the trainer holds and judged in its range. */
   single?: boolean;
   /**

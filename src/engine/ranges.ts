@@ -239,6 +239,45 @@ export function withWatts(blocks: WorkoutBlock[], ftp: number, where: Where): Wo
 /** A test ridden to set watts (the ramp test, the STC test, Breathing Steps): its steps are one number, held by the trainer. */
 export const setWatts = (w: Pick<Workout, 'trainerOnly' | 'test'>): boolean => !!w.trainerOnly || w.test === 'ramp' || w.test === 'stc';
 
+/** The shortest effort a test takes a number from when its name does not say so. */
+const MEASURED_LEAST_S = 15 * 60;
+/**
+ * The effort a test measures (24 Dec 2026): the 20-minute FTP tests' twenty minutes and the threshold heart-rate test's
+ * thirty. The rider rides it as hard as they can hold evenly, so nothing may hold them to a number: a trainer holding the
+ * present FTP would give the present FTP back. It goes by what the step is, not by its name alone, so a test keeps it
+ * when it is reworded. The ramp test, the STC test and Breathing Steps are ridden to set watts by design.
+ */
+export function isMeasured(w: Pick<Workout, 'family' | 'trainerOnly' | 'test'>, s: Pick<WorkoutStep, 'label' | 'allOut' | 'seconds' | 'intensity' | 'intensityHigh' | 'mid'>): boolean {
+  return w.family === 'test' && !setWatts(w) && !s.allOut && (/^test\b/i.test(s.label ?? '') || (s.seconds >= MEASURED_LEAST_S && middleOf(s) >= 0.9));
+}
+
+/** The shortest a stretch of riding can be for heart rate to follow it: the length the heart-rate player steers from (player/hrControl). */
+export const HR_LEAST_S = 180;
+/**
+ * Which steps have no target in beats per minute (24 Dec 2026), by the rule the Library was built to (library/guide.test,
+ * 6): under three minutes, unless the step is a small change inside a longer block, its neighbors within ten points of
+ * FTP. A shorter one is over before heart rate has answered it.
+ */
+function withoutBpm(blocks: WorkoutBlock[]): Set<WorkoutStep> {
+  const all = flat(blocks), alone = new Map<WorkoutStep, number>();
+  for (let i = 0; i < all.length;) {
+    let k = i, seconds = all[i].seconds;
+    if (!all[i].allOut) while (k + 1 < all.length && !all[k + 1].allOut && Math.abs(middleOf(all[k + 1]) - middleOf(all[k])) <= REAL_STEP + EPS) seconds += all[++k].seconds;
+    // A repeated step is met once a round, and goes by most of them: the last rest of a set can run on into easy riding.
+    if (!all[i].allOut) for (let j = i; j <= k; j++) alone.set(all[j], (alone.get(all[j]) ?? 0) + (seconds < HR_LEAST_S ? 1 : -1));
+    i = k + 1;
+  }
+  return new Set([...alone].filter(([s, n]) => n > 0 && s.seconds < HR_LEAST_S).map(([s]) => s));
+}
+/** What is true of each step of a ride as shown beside its range: the effort a test measures, and a step heart rate cannot follow. */
+function withMarks(w: Workout, blocks: WorkoutBlock[]): WorkoutBlock[] {
+  const none = withoutBpm(blocks);
+  return mapSteps(blocks, (s) => {
+    const letGo = isMeasured(w, s), noBpm = none.has(s);
+    return letGo || noBpm ? { ...s, ...(letGo ? { letGo } : {}), ...(noBpm ? { noBpm } : {}) } : s;
+  });
+}
+
 /** A ride as shown: which version, and for which FTP. Only ever in memory; a ride is saved as it was written. */
 export interface RideShown { where: Where; ftp: number }
 const kept = new WeakMap<Workout, Map<string, Workout>>();
@@ -269,6 +308,7 @@ export function rideVersion(w: Workout, where: Where, ftp = 0): Workout {
     if (where === 'outdoor' && !own.road) blocks = joinBlocks(blocks, where);
     blocks = withWatts(blocks, ftp, where);
   }
+  blocks = withMarks(own, blocks);
   const out: Workout = { ...own, blocks, shown: { where, ftp } };
   writtenAs.set(out, own);
   if (!kept.has(own)) kept.set(own, new Map());

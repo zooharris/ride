@@ -46,7 +46,7 @@ export function applyCues(w: Workout, written: Record<string, unknown>): { worko
   return { workout: { ...w, blocks }, changed };
 }
 
-const step = (s: WorkoutStep) => `${Math.round(s.seconds / 60 * 10) / 10} min${s.allOut ? ', all out' : `, ${stepShare(s)} of FTP`}${s.cadence ? `, ${s.cadence} rpm` : ''}${s.label ? ` (${s.label})` : ''}`;
+const step = (s: WorkoutStep) => `${Math.round(s.seconds / 60 * 10) / 10} min${s.allOut ? ', all out' : s.letGo ? ', the highest power the rider can hold evenly, with no target' : `, ${stepShare(s)} of FTP`}${s.cadence ? `, ${s.cadence} rpm` : ''}${s.label ? ` (${s.label})` : ''}`;
 
 /** The request: the ride, its cues by id, and the rider's history. */
 export function cuePrompt(w: Workout, history: string[]): { system: string; user: string } {

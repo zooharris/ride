@@ -288,6 +288,10 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
     sound: prefs.sound, autoPause: prefs.autoPause, guard: prefs.guard, smoothing: prefs.smoothing,
   }); };
 
+  // The effort a test measures (24 Dec 2026): said before the ride, as the player says it during it.
+  const measured = flattenSteps(drawn.blocks).find((st) => st.letGo);
+  const letGoSays = measured && trainerRuns ? `For the ${Math.round(measured.seconds / 60)}-minute test the trainer lets go, so that it measures you: ride the highest power you can hold evenly for the whole ${Math.round(measured.seconds / 60)} minutes, using your gears.` : '';
+
   // On a phone, the screen before the ride is one screen (26 Nov 2026): the ride, your devices, how it runs, Start.
   // The steps, the test's own choice and the longer explanations open over it.
   const [phone] = useState(phoneScreen);
@@ -381,7 +385,7 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
                     <TrainerSeg modes={['erg', 'resistance', 'free']} value={mode} onPick={setMode} by={power ? 'power' : byBreath ? 'breath' : 'hr'} />
                   </div>
                 )}
-                {says && <p class="pp-says">{says}</p>}
+                {says && <p class="pp-says">{says}{letGoSays && ` ${letGoSays}`}</p>}
                 {startable && (
                   <div class="pp-tune">
                     {trainerRuns && mode === 'resistance' ? <div class="pp-pair"><span>Level</span><StepperSmall value={`${level}`} onDown={() => setLevel(Math.max(0, level - 1))} onUp={() => setLevel(Math.min(10, level + 1))} label="resistance level" /></div>
@@ -406,8 +410,8 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
             <div class="pp-sheet-body">
               {prepared.by === 'ai' && <p class="faint small">The cues on this ride were written for you by your AI.</p>}
               {strapOn && whyNotBreath && !workout.test && <p class="faint small">{whyNotBreath}</p>}
-              {unknownNumber && isTest && <p class="faint small">Your {unknownNumber === 'ftp' ? 'FTP' : 'threshold heart rate'} is not known yet: this test finds it. Ride the warm-up easy and the test effort as hard as you can hold evenly; the trainer doesn't hold a target.</p>}
-              {says && <p class="pp-sheet-says"><b>How the ride runs.</b> {says}{more ? ` ${more}` : ''}</p>}
+              {unknownNumber && isTest && <p class="faint small">Your {unknownNumber === 'ftp' ? 'FTP' : 'threshold heart rate'} is not known yet: this test finds it. Ride the warm-up easy, and the test effort at the highest power you can hold evenly to its end. The trainer does not hold a target.</p>}
+              {says && <p class="pp-sheet-says"><b>How the ride runs.</b> {says}{more ? ` ${more}` : ''}{letGoSays && ` ${letGoSays}`}</p>}
               {ramp && <RampCard step={rampStep} onStep={pickRampStep} ftp={rampFtp} ergOff={!trainerRuns || mode !== 'erg'} startable={startable} />}
               <StepList workout={drawn} profile={shownProfile} basis={basis} byBreath={byBreath} />
             </div>
@@ -449,7 +453,7 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
           {strapOn && whyNotBreath && !workout.test && <p class="faint small" style="margin:-4px 0 8px">{whyNotBreath}</p>}
           {profile.preferBreath && !byBreath && !touched && !workout.test && <p class="faint small" style="margin:-4px 0 8px">{!strapOn ? `Starting on ${power ? 'power' : 'heart rate'}: no breathing sensor connected yet.` : whyNotBreath ? `Starting on ${power ? 'power' : 'heart rate'}.` : ''}</p>}
           <WorkoutChart workout={drawn} profile={shownProfile} basis={basis} seconds={s.seconds} known={ramp ? !noShares : (basis === 'power' ? ftpKnown : lthrKnown)} />
-          {unknownNumber && isTest && <p class="faint small" style="margin:-4px 0 8px">Your {unknownNumber === 'ftp' ? 'FTP' : 'threshold heart rate'} is not known yet: this test finds it. Ride the warm-up easy and the test effort as hard as you can hold evenly; the trainer doesn't hold a target.</p>}
+          {unknownNumber && isTest && <p class="faint small" style="margin:-4px 0 8px">Your {unknownNumber === 'ftp' ? 'FTP' : 'threshold heart rate'} is not known yet: this test finds it. Ride the warm-up easy, and the test effort at the highest power you can hold evenly to its end. The trainer does not hold a target.</p>}
           {ramp && <RampCard step={rampStep} onStep={pickRampStep} ftp={rampFtp} ergOff={!trainerRuns || mode !== 'erg'} startable={startable} />}
           <StepList workout={drawn} profile={shownProfile} basis={basis} byBreath={byBreath} />
           </>}
@@ -480,6 +484,7 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
                   <span>Trainer</span>
                   <TrainerSeg modes={['erg', 'resistance', 'free']} value={mode} onPick={setMode} by={power ? 'power' : byBreath ? 'breath' : 'hr'} />
                 </div>}
+                {letGoSays && <p class="pl-runs">{letGoSays}</p>}
                 {mode === 'resistance' ? (
                   <div class="pl-runs-row"><span>Resistance level</span><StepperSmall value={`${level}`} onDown={() => setLevel(Math.max(0, level - 1))} onUp={() => setLevel(Math.min(10, level + 1))} label="resistance level" /></div>
                 ) : mode === 'erg' && power && !workout.test ? (
@@ -599,7 +604,7 @@ function StepList({ workout, profile, basis, byBreath }: { workout: Workout; pro
         <span class="z" style={`background:${ZONE_VAR[st.fixedWatts != null ? 0 : z - 1]}`} />
         <span class="pl-step-name">{nameOf(st, z, set)}{st.cadence ? <span class="faint"> · {st.cadence} rpm</span> : null}</span>
         <span class="num muted">{formatDuration(st.seconds)}</span>
-        <span class="num pl-step-target">{byBreath ? (() => { const b = stepBreath(st, profile); return b ? (b.ceiling ? `up to ${Math.round(b.hi)} L/min` : `${Math.round(b.lo)}–${Math.round(b.hi)} L/min`) : `${t.watts} W`; })() : basis === 'power' ? (isUnknown(profile, 'ftp') ? `zone ${z}` : `${t.watts} W`) : (isUnknown(profile, 'lthr') ? `zone ${z}` : `${t.bpm} bpm`)}</span>
+        <span class="num pl-step-target">{st.allOut || st.letGo ? (st.allOut ? 'all out' : 'your best, no target') : byBreath ? (() => { const b = stepBreath(st, profile); return b ? (b.ceiling ? `up to ${Math.round(b.hi)} L/min` : `${Math.round(b.lo)}–${Math.round(b.hi)} L/min`) : `${t.watts} W`; })() : basis === 'power' ? (isUnknown(profile, 'ftp') ? `zone ${z}` : `${t.watts} W`) : (isUnknown(profile, 'lthr') || !t.bpm ? `zone ${z}, by feel` : `${t.bpm} bpm`)}</span>
       </div>
     );
   };

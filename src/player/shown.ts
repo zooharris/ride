@@ -85,4 +85,4 @@ export const figuresLine = (s: Shown): string => (s.load == null ? `${metricName
 
 /** A step's target in a list of steps: "227–242 W", or its zone when the number it would be worked out from is not known. */
 export const targetWords = (s: TimelineStep, basis: Basis, p: Profile, scale = 1): string =>
-  (!s.step.allOut && (basis === 'power' ? knownFtp(p) : knownLthr(p)) == null ? `zone ${s.zone}` : targetBand(s, basis, p, scale).text);
+  (!s.step.allOut && !s.step.letGo && (basis === 'power' ? knownFtp(p) : knownLthr(p)) == null ? `zone ${s.zone}` : targetBand(s, basis, p, scale).text);

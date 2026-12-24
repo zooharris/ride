@@ -20,7 +20,7 @@ const setOf = (s: Set): WorkoutBlock => rep(s.reps, s.label, st(s.work, s.at), .
 
 function trail(opts: {
   id: string; name: string; family: Family; phases: Phase[]; bases: Array<'power' | 'hr'>;
-  total: number; set?: Set; purpose: string; physiology?: string;
+  total: number; set?: Set; purpose: string; physiology?: string; /** A fitness test the app reads results from. */ test?: Workout['test'];
 }): Workout {
   const blocks: WorkoutBlock[] = [...warmUp()];
   let used = 25;
@@ -189,7 +189,7 @@ export const OUTDOOR: Workout[] = [
   group({ id: 'trail-group-150', name: 'Group Ride 2:30', total: 150 }),
 
   // Test
-  trail({ id: 'trail-20min-test', name: 'FTP Retest, 20 minutes', family: 'test', phases: ['any'], bases: BOTH, total: 75,
+  trail({ id: 'trail-20min-test', name: 'FTP Retest, 20 minutes', family: 'test', test: '20min', phases: ['any'], bases: BOTH, total: 75,
     set: { reps: 1, work: 20, at: 1.025, rest: 0, label: '20 minutes, hard and even' },
     purpose: 'After the full warm-up, twenty minutes as hard as you can hold evenly, on the longest stretch of road you have without crossings. New FTP is ninety-five percent of the average power. Pick a still day.',
     physiology: 'Nothing: this is a measurement, not training. It gives your FTP, which your power zones and targets are set from.' }),

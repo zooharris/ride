@@ -4,7 +4,7 @@
  */
 import { endOpen, stcBlocks, type OpenEnd, type StcSetup } from './stcTest';
 import type { Basis, Profile, Workout, WorkoutStep } from '../engine/types';
-import { flattenStepsWithSets, stepTargets, stepZone } from '../engine/workout';
+import { flattenStepsWithSets, LET_GO, stepTargets, stepZone } from '../engine/workout';
 import { LEAST_WATTS, middleOf, rideVersion, type Where } from '../engine/ranges';
 import { breathTargetOf, breathTargetWords, hrRangeOf, rideHrZones, ridePowerZones, zoneAt } from '../engine/zones';
 
@@ -111,7 +111,7 @@ export function stepAt(tl: TimelineStep[], at: number): TimelineStep | undefined
 
 /** Whether the next step asks for the same target at another cadence: then the cadence is what a rider needs told (Build 2, 24 Dec 2026). */
 export const onlyCadenceChanges = (from: TimelineStep, to: TimelineStep): boolean =>
-  !!to.cadence && to.cadence !== from.cadence && to.low === from.low && to.high === from.high && to.noFloor === from.noFloor && !to.step.allOut;
+  !!to.cadence && to.cadence !== from.cadence && to.low === from.low && to.high === from.high && to.noFloor === from.noFloor && !to.step.allOut && !to.step.letGo;
 /** What to say of a step that is coming: its target, or its cadence when that is all that changes. */
 export const comingWords = (from: TimelineStep | undefined, to: TimelineStep, target: string): string => (from && onlyCadenceChanges(from, to) ? `${to.cadence} rpm` : target);
 
@@ -129,8 +129,19 @@ export function ergWatts(s: TimelineStep, ftp: number, scale = 1): number {
  * no allowance around a single number any more). `mid` is what the trainer holds: the middle the ride was written at.
  */
 export function targetBand(s: TimelineStep, basis: Basis, profile: Profile, scale = 1): { low: number; high: number; mid: number; text: string } {
-  // All out: no target, in any mode (12 Nov 2026).
-  if (s.step.allOut) return { low: 0, high: 0, mid: 0, text: 'All out' };
+  // No target: all out (12 Nov 2026), the effort a test measures, and by heart rate a step too short for it (24 Dec 2026).
+  if (!hasTarget(s, basis)) return { low: 0, high: 0, mid: 0, text: s.step.allOut ? 'All out' : s.step.letGo ? LET_GO : `zone ${s.zone}, by feel` };
+  return heldBand(s, basis, profile, scale);
+}
+
+/** Whether a step has a number to ride to, in watts or in beats a minute. */
+export const hasTarget = (s: TimelineStep, basis: Basis): boolean => !s.step.allOut && !s.step.letGo && !(basis === 'hr' && s.step.noBpm);
+
+/**
+ * The band whether or not it is shown as a target: what the trainer works from while it adjusts to heart rate or
+ * breathing, which for a step too short for heart rate is steady watts from the zone the step is in.
+ */
+export function heldBand(s: TimelineStep, basis: Basis, profile: Profile, scale = 1): { low: number; high: number; mid: number; text: string } {
   if (basis === 'power') {
     const [lo, hi] = s.watts ?? [s.low * profile.ftp, s.high * profile.ftp];
     const mid = ergWatts(s, profile.ftp, scale);
@@ -141,7 +152,7 @@ export function targetBand(s: TimelineStep, basis: Basis, profile: Profile, scal
     if (s.watts && short > 0) { low = Math.max(0, low - Math.floor(short / 2)); high += Math.ceil(short / 2); }
     return { low, high, mid, text: s.step.single ? `${mid} W` : `${low}–${high} W` };
   }
-  const { bpm } = stepTargets(s.step, profile); // "130–142" or "up to 135"
+  const { bpm } = stepTargets({ ...s.step, noBpm: undefined }, profile); // "130–142" or "up to 135"
   if (s.noFloor) { const high = Number(bpm.match(/\d+/)?.[0] ?? 0); return { low: 0, high, mid: Math.round(high / 2), text: `${bpm} bpm` }; }
   const r = hrRangeOf(s.low, s.high, profile);
   return { ...r, mid: Math.round((r.low + r.high) / 2), text: `${bpm} bpm` };
@@ -152,6 +163,7 @@ export function targetBand(s: TimelineStep, basis: Basis, profile: Profile, scal
  * breathing zone; undefined with no breathing zones.
  */
 export function breathBand(s: TimelineStep, profile: Profile, scale = 1): { low: number; high: number; mid: number; text: string; zone: number } | undefined {
+  if (s.step.letGo) return undefined;
   const t = breathTargetOf(s.low * scale, s.high * scale, s.noFloor, profile);
   if (!t) return undefined;
   return { low: t.lo, high: t.hi, mid: (t.lo + t.hi) / 2, text: breathTargetWords(t), zone: t.zone };
@@ -159,7 +171,7 @@ export function breathBand(s: TimelineStep, profile: Profile, scale = 1): { low:
 
 /** The heart-rate zone a step's band sits in (its middle), for colour and the zone pill on a ride by heart rate. */
 export function hrZoneOf(s: TimelineStep, profile: Profile): number {
-  const b = targetBand(s, 'hr', profile);
+  const b = heldBand(s, 'hr', profile);
   const mid = s.noFloor ? b.high * 0.97 : b.mid;
   return zoneAt(mid, profile.lthr, rideHrZones(profile));
 }

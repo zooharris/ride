@@ -27,6 +27,15 @@ export function settle(prev: Settled, now: BandState, need = 3): Settled {
   return count >= need ? { state: now, count: 0 } : { state: prev.state, pending: now, count };
 }
 
+/**
+ * The label beside the target, only while it says the same as the big number (24 Dec 2026). The label is slower than the
+ * number by design, so for some seconds after a change of step "Under" stood beside a number inside its range. While the
+ * two differ, nothing is said.
+ */
+export function agreed(label: Settled, shown: number | undefined, band: { low: number; high: number } | undefined): BandState | undefined {
+  return band && shown != null && label.state === bandOf(shown, band.low, band.high) ? label.state : undefined;
+}
+
 /** The breathing tile's numbers: ventilation over the last 30 seconds, rate and size over the last 10. */
 export function breathShown(xs: Array<{ ve: number; br?: number; tv?: number }>): { ve: number; br?: number; tv?: number } {
   const mean = (v: Array<number | undefined>) => { const n = v.filter((x): x is number => x != null); return n.length ? n.reduce((p, q) => p + q, 0) / n.length : undefined; };

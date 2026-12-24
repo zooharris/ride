@@ -113,7 +113,7 @@ export function analyseRide(workout: Workout, profile: Profile, basis: 'power' |
     const actualHr = hcount ? hsum / hcount : undefined;
     // Judged on the step's average, against the range as it is shown: no allowance outside it (Build 2, 23 Dec 2026).
     const hit = actual != null && Math.round(actual) >= Math.round(lo) && Math.round(actual) <= Math.round(hi);
-    results.push({ index: results.length, label: s.label ?? stepName(s), startSec, endSec, targetLow: Math.round(lo), targetHigh: Math.round(hi), actual: actual != null ? Math.round(actual) : undefined, actualHr: actualHr != null ? Math.round(actualHr) : undefined, hit, work: isWork(s), ...(withSets[k].set ? { set: { rep: withSets[k].set!.rep, times: withSets[k].set!.times } } : {}) });
+    results.push({ index: results.length, label: s.label ?? stepName(s), startSec, endSec, targetLow: Math.round(lo), targetHigh: Math.round(hi), actual: actual != null ? Math.round(actual) : undefined, actualHr: actualHr != null ? Math.round(actualHr) : undefined, hit, work: isWork(s) && !s.letGo && !(basis === 'hr' && s.noBpm), ...(withSets[k].set ? { set: { rep: withSets[k].set!.rep, times: withSets[k].set!.times } } : {}) });
   }
   const work = results.filter((r) => r.work && r.actual != null);
   const hitCount = work.filter((r) => r.hit).length;

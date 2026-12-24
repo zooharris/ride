@@ -43,6 +43,10 @@ export const TEST_RESULT_VERSION = 4;
 
 export interface TestResult {
   kind: 'ramp' | '20min' | 'stc';
+  /** The 20-minute test: the trainer held these watts for the twenty minutes, so the average is the trainer's and says nothing of the rider: no FTP and no threshold heart rate are taken from it. */
+  trainerHeld?: number;
+  /** The rider's numbers as they stood before any was taken from this test (ui/takeTest), so that discarding the ride can put them back. Dropped once the ride is saved. */
+  before?: import('../ui/takeTest').BeforeTest;
   /** Ridden on the simulated trainer, for practice: it says nothing about the rider. */
   simulated?: boolean;
   /** The STC test: what it found. */
@@ -337,9 +341,22 @@ export function rampBreathingFromStreams(s: { time: number[]; watts?: number[]; 
   return breathThresholds({ time: s.time, watts: s.watts, hr: s.heartrate, ve: s.ve, br: s.br, tv: s.tv, from: RAMP_WARMUP_SECONDS, to, ...ctx });
 }
 
-/** The 20-minute test's twenty minutes, at least nineteen of them ridden: the step named "Test". */
-const TEST_STEP = /^test$/i;
+/** The 20-minute test's twenty minutes, at least nineteen of them ridden. */
 const MIN_TEST_SECONDS = 19 * 60;
+/** Power that stays this near a set number, in stretches of half a minute, was held by a trainer: nobody rides twenty minutes on their own legs that evenly. */
+const HELD_S = 30, HELD_WITHIN = 0.025, HELD_MEAN = 0.015, HELD_SHARE = 0.95;
+/**
+ * Whether a trainer held the power at one of these watts for the whole effort (24 Dec 2026). Until then the player held
+ * the 20-minute test at the rider's present FTP, so its result was always 95% of that. Nothing kept is changed by this:
+ * it only says what a test's page may offer.
+ */
+export function heldAt(watts: Array<number | undefined>, sets: Array<number | undefined>): number | undefined {
+  const blocks: number[] = [];
+  for (let i = 0; i + HELD_S <= watts.length; i += HELD_S) { const m = avg(watts.slice(i, i + HELD_S).filter((w): w is number => w != null)); if (m != null) blocks.push(m); }
+  const all = avg(blocks);
+  if (all == null || blocks.length < 20) return undefined;
+  return sets.find((s) => !!s && Math.abs(all / s - 1) <= HELD_MEAN && blocks.filter((b) => Math.abs(b / s - 1) <= HELD_WITHIN).length >= HELD_SHARE * blocks.length);
+}
 
 /**
  * The 20-minute test's results: FTP at 95% of the average power over the
@@ -347,15 +364,18 @@ const MIN_TEST_SECONDS = 19 * 60;
  * fifteen minutes. Nothing when the twenty minutes weren't ridden.
  */
 export function twentyMinResult(rec: Pick<Recording, 'samples'>, timeline: TimelineStep[]): TestResult {
-  const step = timeline.find((s) => TEST_STEP.test(s.name));
+  const step = timeline.find((s) => s.step.letGo && s.seconds >= MIN_TEST_SECONDS);
   const inStep = step ? rec.samples.filter((s) => s.s === step.index) : [];
   if (!step || inStep.length < MIN_TEST_SECONDS) return { kind: '20min' };
-  return twentyMinFrom(inStep.map((s) => s.w), inStep.map((s) => s.hr));
+  // A test ridden since the trainer lets go has no target recorded for these minutes; one from before has what was held.
+  return twentyMinFrom(inStep.map((s) => s.w), inStep.map((s) => s.hr), [inStep.find((s) => s.tgt != null)?.tgt]);
 }
 
-function twentyMinFrom(watts: Array<number | undefined>, hr: Array<number | undefined>): TestResult {
+function twentyMinFrom(watts: Array<number | undefined>, hr: Array<number | undefined>, sets: Array<number | undefined> = []): TestResult {
   const ws = watts.filter((w): w is number => w != null);
   const testWatts = ws.length >= MIN_TEST_SECONDS * 0.9 ? avg(ws) : undefined;
+  const held = testWatts != null ? heldAt(watts, sets) : undefined;
+  if (held) return { kind: '20min', testWatts: Math.round(testWatts!), trainerHeld: Math.round(held) };
   const lastHr = hr.slice(-15 * 60).filter((h): h is number => h != null && h > 0);
   return {
     kind: '20min',
@@ -364,6 +384,9 @@ function twentyMinFrom(watts: Array<number | undefined>, hr: Array<number | unde
     lthrEstimate: lastHr.length >= 12 * 60 ? Math.round(avg(lastHr)!) : undefined,
   };
 }
+
+/** The shares of FTP the two 20-minute tests in the Library are written at: what a trainer would have held. */
+const TWENTY_SHARES = [1, 1.025];
 
 /**
  * A test ridden on something else (the Garmin), from Intervals.icu's
@@ -402,7 +425,7 @@ export function resultFromStreams(kind: 'ramp' | '20min', watts: number[] | unde
     if (i >= N) sum -= watts[i - N] ?? 0;
     if (i >= N - 1 && sum > best) { best = sum; at = i - N + 1; }
   }
-  return { ...twentyMinFrom(watts.slice(at, at + N), (heartrate ?? []).slice(at, at + N)), fromStreams: true };
+  return { ...twentyMinFrom(watts.slice(at, at + N), (heartrate ?? []).slice(at, at + N), ctx?.ftp ? TWENTY_SHARES.map((x) => x * ctx.ftp!) : []), fromStreams: true };
 }
 
 /**

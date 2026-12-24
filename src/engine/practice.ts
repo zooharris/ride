@@ -20,3 +20,9 @@ export const practiceEdit = (e?: Pick<ActivityEdit, 'practice'> | null): boolean
 export const isPracticeRide = (r: Pick<Ride, 'notTraining'>): boolean => r.notTraining === 'practice';
 /** A test ridden by the made-up rider, by its own result. */
 export const practiceTest = (t?: Pick<TestResult, 'simulated' | 'stc'> | null): boolean => !!(t?.simulated || t?.stc?.practice);
+
+const TEST_NAME: Record<TestResult['kind'], [own: string, practice: string]> = {
+  ramp: ['Ramp Test', 'Practice ramp test'], '20min': ['20-minute test', 'Practice 20-minute test'], stc: ['STC test', 'Practice STC test'],
+};
+/** The test's name in the history; one beginning "Practice" is shown as "from a practice ride" (engine/thresholdHistory). */
+export const testNameOf = (r: Pick<TestResult, 'kind' | 'simulated' | 'stc'>): string => TEST_NAME[r.kind][practiceTest(r) ? 1 : 0];

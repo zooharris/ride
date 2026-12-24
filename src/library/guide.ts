@@ -124,12 +124,12 @@ const tr = (n: number, startS: number, effortMin: number, start = 1.3): WorkoutB
   cool(7),
 ];
 
-/** On the road: a hard first minute that a rider can judge without watching a screen, then threshold. */
-const trRoad = (n: number, effortMin: number): WorkoutBlock[] => [
+/** On the road: a hard first minute, or a minute and a quarter at the upper levels, that a rider can judge without watching a screen, then threshold. */
+const trRoad = (n: number, effortMin: number, startS: 60 | 75 = 60): WorkoutBlock[] => [
   ...warmHard(14, true),
   rep(n, 'Hard starts',
-    onRoad(1, 1.2, { label: 'Hard start', cues: [c('hard', 0, 'Go. A hard minute, as if the climb had just begun.'), c('why', 0, 'After a hard start, the threshold minutes that follow feel harder. That is what you are practicing.', 1), c('hard', 0, 'Last one. Start it as hard as the first.', 'last')] }),
-    onRoad(effortMin - 1, 0.975, { label: 'Threshold', cues: [c('focus', 0, 'Now settle. Stay at the target: your legs can recover from the start while you ride.')] }),
+    onRoad(startS / 60, 1.2, { label: 'Hard start', cues: [c('hard', 0, `Go. ${startS === 60 ? 'A hard minute' : 'A hard minute and a quarter'}, as if the climb had just begun.`), c('why', 0, 'After a hard start, the threshold minutes that follow feel harder. That is what you are practicing.', 1), c('hard', 0, 'Last one. Start it as hard as the first.', 'last')] }),
+    onRoad(effortMin - startS / 60, 0.975, { label: 'Threshold', cues: [c('focus', 0, 'Now settle. Stay at the target: your legs can recover from the start while you ride.')] }),
     easySecs(210, { label: 'Easy', cues: [c('lesson', 40, 'Climbs often begin like this: you go hard at the bottom, then have to keep going.', 2), ...again(n, -30, 'Next hard start in thirty seconds.')] })),
   cool(7),
 ];
@@ -287,8 +287,8 @@ const FAMILIES: FamilyDef[] = [
     levels: [
       { change: 'three VO2max efforts', blocks: sk(3, 6, 2) },
       { change: 'a fourth VO2max effort', blocks: sk(4, 6, 2) },
-      { change: 'threshold efforts of 8 minutes, and VO2max a touch harder', blocks: sk(4, 8, 2, 1.16) },
-      { change: 'a third threshold effort, and VO2max a touch harder', blocks: sk(4, 8, 3, 1.17) },
+      { change: 'threshold efforts of 8 minutes', blocks: sk(4, 8, 2, 1.16) },
+      { change: 'a third threshold effort', blocks: sk(4, 8, 3, 1.17) },
     ] },
   { key: 'woodstock-tower', name: 'Woodstock Tower', subtitle: 'A pyramid, then sweet spot', bases: ['power'],
     purpose: 'Hard efforts that get longer and then shorter, 1, 2, 3, 4, 3, 2 and 1 minutes, then firm efforts at sweet spot, just below your threshold. The short efforts share one hard VO2max target. The longest is a step easier, at threshold.',
@@ -298,8 +298,8 @@ const FAMILIES: FamilyDef[] = [
       { change: 'a pyramid to 3 minutes', blocks: wt(3, 8, 2, 1.105),
         purpose: 'Hard efforts that get longer and then shorter, 1, 2, 3, 2 and 1 minutes, then firm efforts at sweet spot, just below your threshold. The first five share one VO2max target, hard enough that you can say only a word or two.' },
       { change: 'a pyramid to 4 minutes', blocks: wt(4, 8, 2, 1.105) },
-      { change: 'sweet-spot efforts of 10 minutes, and the pyramid a touch harder', blocks: wt(4, 10, 2, 1.1075) },
-      { change: 'a third sweet-spot effort, and the pyramid a touch harder', blocks: wt(4, 10, 3, 1.11) },
+      { change: 'sweet-spot efforts of 10 minutes', blocks: wt(4, 10, 2, 1.1075) },
+      { change: 'a third sweet-spot effort', blocks: wt(4, 10, 3, 1.11) },
     ] },
   { key: 'goshen-pass', name: 'Goshen Pass', subtitle: 'Over-unders, 3 × 10 minutes', bases: ['power'],
     purpose: 'Long efforts that switch between two minutes just under threshold and one minute well over it, called over-unders. There is no easy riding inside an effort: the minutes under threshold are where you recover while still riding hard.',
@@ -308,8 +308,8 @@ const FAMILIES: FamilyDef[] = [
     levels: [
       { change: 'two sets', blocks: gp(2, 1.09, 3), subtitle: 'Over-unders, 2 × 10 minutes' },
       { change: 'a third set', blocks: gp(3, 1.09, 3) },
-      { change: 'overs a little harder', blocks: gp(3, 1.1, 3) },
-      { change: 'sets of 13 minutes, four overs each', blocks: gp(3, 1.1, 4), subtitle: 'Over-unders, 3 × 13 minutes' },
+      { change: 'overs a clear step harder', blocks: gp(3, 1.12, 3) },
+      { change: 'sets of 13 minutes, four overs each', blocks: gp(3, 1.12, 4), subtitle: 'Over-unders, 3 × 13 minutes' },
     ] },
   { key: 'edinburg-gap', name: 'Edinburg Gap', subtitle: '30/15s, then tempo on tired legs', bases: ['power'],
     purpose: 'Two sets of thirty seconds hard and fifteen easy, in which your breathing rises and stays high, then one steady effort at tempo, a comfortably hard effort, on tired legs.',
@@ -317,9 +317,9 @@ const FAMILIES: FamilyDef[] = [
     why: 'The rests are too short to recover in, so your breathing stays high for most of the set. The tempo riding afterward lets you practice holding a steady pace on tired legs.',
     levels: [
       { change: 'sets of 9 repeats', blocks: eg(9, 15, 1.25) },
-      { change: 'sets of 12 repeats, each a touch harder', blocks: eg(12, 15, 1.26) },
-      { change: 'a tempo effort of 20 minutes, and the repeats a touch harder', blocks: eg(12, 20, 1.265) },
-      { change: 'sets of 14 repeats, each a touch harder', blocks: eg(14, 20, 1.27) },
+      { change: 'sets of 12 repeats', blocks: eg(12, 15, 1.26) },
+      { change: 'a tempo effort of 20 minutes', blocks: eg(12, 20, 1.265) },
+      { change: 'sets of 14 repeats', blocks: eg(14, 20, 1.27) },
     ] },
   { key: 'thunder-ridge', name: 'Thunder Ridge', subtitle: 'Hard starts, 5 × 5 minutes', bases: ['power'],
     purpose: 'Efforts that start with less than a minute far above threshold and then settle at about threshold, close to your FTP, without a rest. Many climbs begin like this. On the road, the hard start is a full minute.',
@@ -328,8 +328,10 @@ const FAMILIES: FamilyDef[] = [
     levels: [
       { change: 'four efforts', blocks: tr(4, 40, 5), road: trRoad(4, 5), subtitle: 'Hard starts, 4 × 5 minutes' },
       { change: 'a fifth effort', blocks: tr(5, 40, 5), road: trRoad(5, 5) },
-      { change: 'hard starts of 50 seconds', blocks: tr(5, 50, 5), road: trRoad(5, 5) },
-      { change: 'efforts of 6 minutes, and the starts a touch harder', blocks: tr(5, 50, 6, 1.31), road: trRoad(5, 6), subtitle: 'Hard starts, 5 × 6 minutes' },
+      { change: 'hard starts of 50 seconds, or a minute and a quarter on the road', blocks: tr(5, 50, 5), road: trRoad(5, 5, 75),
+        purpose: 'Efforts that start with less than a minute far above threshold and then settle at about threshold, close to your FTP, without a rest. Many climbs begin like this. On the road, the hard start is a minute and a quarter.' },
+      { change: 'efforts of 6 minutes', blocks: tr(5, 50, 6, 1.31), road: trRoad(5, 6, 75), subtitle: 'Hard starts, 5 × 6 minutes',
+        purpose: 'Efforts that start with less than a minute far above threshold and then settle at about threshold, close to your FTP, without a rest. Many climbs begin like this. On the road, the hard start is a minute and a quarter.' },
     ] },
   { key: 'damascus', name: 'Damascus', subtitle: 'Race simulation, 75 minutes', bases: ['power'],
     purpose: 'A ride that follows the pattern of a road race: short pushes to stay with the group, hard attacks that you follow with five minutes at threshold, a climb that gets steeper at the top, and an all-out sprint on tired legs.',
@@ -339,8 +341,8 @@ const FAMILIES: FamilyDef[] = [
       { change: 'one attack', blocks: dm(1, 8, 1.28), road: dm(1, 8, 1.28, true), subtitle: 'Race simulation, 66 minutes',
         purpose: 'A ride that follows the pattern of a road race: short pushes to stay with the group, one hard attack that you follow with five minutes at threshold, a climb that gets steeper at the top, and an all-out sprint on tired legs.',
         why: 'The efforts come in the order they often do in a race: short pushes in the group first, then an attack, then a climb, and a sprint when you are already tired.' },
-      { change: 'a second attack, and both a touch harder', blocks: dm(2, 8), road: dm(2, 8, 1.3, true) },
-      { change: 'a climb of 10 minutes, and attacks a touch harder', blocks: dm(2, 10, 1.31), road: dm(2, 10, 1.31, true), subtitle: 'Race simulation, 77 minutes' },
+      { change: 'a second attack', blocks: dm(2, 8), road: dm(2, 8, 1.3, true) },
+      { change: 'a climb of 10 minutes', blocks: dm(2, 10, 1.31), road: dm(2, 10, 1.31, true), subtitle: 'Race simulation, 77 minutes' },
       { change: 'a third attack', blocks: dm(3, 10, 1.31), road: dm(3, 10, 1.31, true), subtitle: 'Race simulation, 86 minutes' },
     ] },
   { key: 'high-bridge', name: 'High Bridge', subtitle: 'Threshold late, on tired legs', bases: ['power', 'hr'],
@@ -392,7 +394,7 @@ const FAMILIES: FamilyDef[] = [
       { change: 'three climbs', blocks: cf(3, 60, 60), road: cf(3, 60, 60, 0.83, true) },
       { change: 'a fourth climb', blocks: cf(4, 60, 60), road: cf(4, 60, 60, 0.83, true) },
       { change: 'standing spells of 90 seconds', blocks: cf(4, 90, 60), road: cf(4, 90, 60, 0.83, true) },
-      { change: 'seated at 55 rpm, and a little firmer', blocks: cf(4, 90, 55, 0.84), road: cf(4, 90, 55, 0.84, true) },
+      { change: 'seated at 55 rpm', blocks: cf(4, 90, 55, 0.84), road: cf(4, 90, 55, 0.84, true) },
     ] },
   { key: 'first-landing', name: 'First Landing', subtitle: 'Steady hands', bases: ['power', 'hr'], easyDay: true, skills: ['steady-power', 'single-leg', 'breathing'],
     indoorWhy: 'Pedaling with one leg is not safe on the road.',
@@ -402,8 +404,8 @@ const FAMILIES: FamilyDef[] = [
     levels: [
       { change: 'two steady parts', blocks: fl(2, 0.65, 30) },
       { change: 'a third steady part', blocks: fl(3, 0.65, 30) },
-      { change: 'steady parts a little firmer', blocks: fl(3, 0.665, 30) },
-      { change: 'single-leg spells of 45 seconds', blocks: fl(3, 0.665, 45) },
+      { change: 'steady parts a step firmer, still easy zone 2 riding', blocks: fl(3, 0.69, 30) },
+      { change: 'single-leg spells of 45 seconds', blocks: fl(3, 0.69, 45) },
     ] },
 ];
 

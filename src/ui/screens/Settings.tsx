@@ -260,7 +260,7 @@ export function Settings({ data }: { data: AppData }) {
 
       <section class="section">
         <h2 id="thresholds">Thresholds and zones</h2>
-        <p class="muted small" style="margin-bottom:12px">Your numbers live here. Save sends them to Intervals.icu, which uses them for every workout it passes to your devices and for how it files your recordings. Set the same zones on your bike computer or watch once (it keeps its own copy), and all three agree. Each table can be entered as shares of its threshold, which move when the threshold changes, or as watts or beats per minute, which stay where you put them.</p>
+        <p class="muted small" style="margin-bottom:12px">Your numbers live here. {connected && 'Save sends them to Intervals.icu, which uses them for every workout it passes to your devices and for how it files your recordings. '}Set the same zones on your bike computer or watch once, because it keeps its own copy. Each table can be entered as percentages of its threshold, which move when the threshold changes, or as watts or beats per minute, which stay where you put them.</p>
 
         <ThresholdSummary data={data} stamp={data.profile?.updatedAt} onTab={setZoneTab} onChanged={() => void takeSaved()} />
 

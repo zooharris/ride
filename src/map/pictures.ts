@@ -21,7 +21,7 @@ import { antogoStyle, canDrawMaps, mapEngine, MAP_ORIGIN, type MapTheme } from '
 
 /** Raised when Antogo's own way of drawing the pictures changes. */
 export const PICTURES_VERSION = 1;
-const VERSION = `${MAP_STYLE_VERSION}.${PICTURES_VERSION}`;
+export const VERSION = `${MAP_STYLE_VERSION}.${PICTURES_VERSION}`;
 /** The most the kept pictures may take on this device. A year of rides in both looks takes a few megabytes. */
 export const PICTURES_CAP_BYTES = 40 * 1024 * 1024;
 /** How long one picture may take to draw before it is left for another time (ms), and how many times it is tried while
@@ -110,8 +110,11 @@ export function askPicture(id: string, look: MapTheme, size: PictureSize, route:
   const once = (p: Picture, justDrawn = false) => { if (alive) { alive = false; got(p, justDrawn); } };
   void (async () => {
     const kept = await fromStore(key, fp).catch(() => undefined);
+    // Counted as it is read, whether or not the box that asked is still on the page: it is in memory from now on, and the
+    // next box to ask for it takes it from there (24 Dec 2026: a page reloaded in place asks, and may be left at once).
+    if (kept) pictureCounts.kept++;
     if (!alive) return;
-    if (kept) { pictureCounts.kept++; once(kept); return; }
+    if (kept) { once(kept); return; }
     if (missed.has(key)) return;
     if (!canDrawMaps()) { pictureCounts.why = 'this device cannot draw maps (no WebGL)'; return; }
     const j = jobs.get(key);

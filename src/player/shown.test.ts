@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { endsAbove } from '../ui/ActivityCharts';
 import { readFileSync } from 'node:fs';
 import { inFamily, plannedLoad } from '../engine/metrics';
 import { flattenSteps, stepTargets, workoutStats } from '../engine/workout';
@@ -8,7 +9,8 @@ import { allWorkouts } from '../ui/store';
 import { weekSummary } from '../ui/week';
 import { applyFilters, sortValue } from '../ui/LibraryFilters';
 import { describeSession } from '../coach/claude';
-import { laidOut, RAMP_STEP } from './timeline';
+import { ridePowerZones } from '../engine/zones';
+import { buildTimeline, drawnZone, laidOut, RAMP_STEP } from './timeline';
 import { drawn, figuresLine, setRampStepNow, shown, shownLoad, shownPlan } from './shown';
 
 // One set of figures for the Ramp Test, wherever it is shown (24 Dec 2026).
@@ -47,6 +49,11 @@ describe('a planned workout’s figures', () => {
     expect(describeSession({ planned: on(ramp.id)[0], workout: ramp }, false, newRider)).toContain('its load is not known yet');
     expect(applyFilters([ramp], { show: 'all', query: '', purpose: 'all', intensity: 'all', duration: 'u60', trains: [], includes: [], focus: 'all' } as never, 'ride', undefined, newRider)).toHaveLength(1);
   });
+  it('are drawn in one plain color all along the ride’s chart with no FTP known, and in the rider’s zones with one', () => {
+    const colors = (p: Profile, ftp: number) => new Set(buildTimeline(ramp, { ...p, ftp }).map((s) => drawnZone(s, ridePowerZones({ ...p, ftp: ftp || 200 }))));
+    expect([...colors(newRider, 0)]).toEqual([1]);
+    expect(colors(rider, 250).size).toBeGreaterThan(5);
+  });
   it('are as they always were for every other ride', () => {
     for (const p of [rider, newRider]) {
       expect(drawn(ride, p)).toBe(ride);
@@ -65,5 +72,13 @@ describe('a planned workout’s figures', () => {
   it('are read by the screens from here, and not from the workout as it is written', () => {
     for (const f of ['screens/Today', 'screens/Library', 'screens/Print', 'screens/Plan', 'screens/Workout', 'ChangeSheet'])
       expect(readFileSync(`src/ui/${f}.tsx`, 'utf8'), f).not.toMatch(/workoutStats\(/);
+  });
+});
+
+describe('a threshold’s label on an activity’s chart', () => {
+  it('goes to the side of its line that the end of the ride leaves free', () => {
+    const ride = Array.from({ length: 100 }, (_, i) => (i < 80 ? 180 : 290));
+    expect(endsAbove(ride, 255)).toBe(true);
+    expect(endsAbove([...ride].reverse(), 255)).toBe(false);
   });
 });

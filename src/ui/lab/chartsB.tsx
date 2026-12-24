@@ -340,7 +340,7 @@ export const zonesChart: LabChart = {
   id: 'zones', name: 'Zones', about: 'Where your time goes, against your plan, whether your zones are right, and the rides behind each zone.', question: 'mix', words: 'time in zones intensity distribution polarized sweet spot plan heart rate breathing matrix',
   ready: (L) => {
     const n = L.rides.filter((r) => r.sport === 'ride' && (r.powerZoneSeconds?.length || r.hrZoneSeconds?.length)).length;
-    return n >= 3 ? { state: 'ok' } : n ? { state: 'some', so: `Your data so far: ${plural(n, 'ride')} with time in zones` } : { state: 'none', why: 'Needs rides with power or heart rate' };
+    return n >= 3 ? { state: 'ok' } : n ? { state: 'some', so: `Your data so far: ${plural(n, 'ride')} with time in zones` } : { state: 'none', why: 'Needs rides with power or heart rate, and a threshold to sort them by' };
   },
   tile: (L) => {
     const weeks = zoneWeeks(L), mix = zoneMix(weeks);

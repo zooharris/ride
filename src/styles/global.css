@@ -1002,6 +1002,8 @@ a.stat-link:hover .l, a.stat-link:focus-visible .l { color: var(--ink-2); }
 .pl-figures > div:first-child { padding-left: 0; border-left: 0; }
 .pl-figures > div:nth-child(3) { padding-right: 20px; }
 .pl-fig { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; margin-top: 2px; font-stretch: 112%; white-space: nowrap; }
+/* "not known yet" where a figure would be: two short lines where four stand side by side on a phone. */
+.pl-fig.nk { font-size: 15px; }
 .pl-fig small, .pl-tile-v small { font-size: 14px; font-weight: 500; color: var(--ink-3); letter-spacing: 0; font-stretch: 100%; }
 .pl-chart { display: grid; grid-template-columns: 52px minmax(0, 1fr); margin-top: 22px; flex: none; }
 .pl-chart-y { position: relative; height: 150px; font-size: 11px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
@@ -1943,6 +1945,7 @@ body {
 .rtable td, .rtable th, .mtable2 td, .mtable2 th { white-space: nowrap; }
 .rtable .r { padding-left: 6px; }
 
+.rd-key i.bx.plain { background: color-mix(in srgb, var(--z1) 70%, transparent); }
 .rd-key i.ln.br { background: var(--aqua); }
 
 /* Export at any time (12 Nov 2026): the download sheet's format choices, and the Export page. */
@@ -2609,6 +2612,8 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
 .pp .pl-figures > div { padding: 0; border: 0; }
 .pp .pl-figures .caption { font-size: 9.5px; letter-spacing: .02em; white-space: nowrap; }
 .pp .pl-fig { font-size: 17px; margin-top: 1px; white-space: nowrap; }
+.pp .pl-fig.nk { font-size: 12px; line-height: 1.15; white-space: normal; max-width: 60px; letter-spacing: 0; }
+.pp.pad .pl-fig.nk { font-size: 15px; white-space: nowrap; max-width: none; }
 .pp .pl-fig small { font-size: 10px; }
 .pp-chart { display: block; width: 100%; margin: 8px 0 2px; padding: 0; background: none; border: 0; color: inherit; text-align: left; cursor: pointer; font: inherit; }
 .pp .pl-chart { margin-top: 0; grid-template-columns: minmax(0, 1fr); }

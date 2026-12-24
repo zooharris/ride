@@ -326,11 +326,11 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
               {isStc ? <><StcFigures setup={stc} /><div class="pp-stc"><StcSteps setup={stc} profile={profile} compact /></div></> : <>
               <div class="pl-figures">
                 <div><div class="caption">Duration</div><div class="pl-fig num">{ramp && <small>about </small>}{clock(s.seconds)}</div></div>
-                <div><div class="caption">{metricNames().load}</div>{noShares ? <div class="pl-fig" style="font-size:15px">not known yet</div> : <div class="pl-fig num">{ramp && <small>about </small>}{s.tss}</div>}</div>
-                <div><div class="caption">{metricNames().intensity}</div>{noShares ? <div class="pl-fig" style="font-size:15px">not known yet</div> : <div class="pl-fig num">{s.intensityFactor.toFixed(2)}<small> of {power || byBreath ? 'FTP' : 'threshold'}</small></div>}</div>
+                <div><div class="caption">{metricNames().load}</div>{noShares ? <div class="pl-fig nk">not known yet</div> : <div class="pl-fig num">{ramp && <small>about </small>}{s.tss}</div>}</div>
+                <div><div class="caption">{metricNames().intensity}</div>{noShares ? <div class="pl-fig nk">not known yet</div> : <div class="pl-fig num">{s.intensityFactor.toFixed(2)}<small> of {power || byBreath ? 'FTP' : 'threshold'}</small></div>}</div>
                 {byBreath && profile.vt2Ve
                   ? <div><div class="caption">Second breathing threshold</div><div class="pl-fig num">{Math.round(profile.vt2Ve)}<small> L/min</small></div></div>
-                  : <div><div class="caption">{power ? 'Your FTP' : 'Threshold'}</div>{(power ? ftpKnown : lthrKnown) ? <div class="pl-fig num">{power ? profile.ftp : profile.lthr}<small>{power ? ' W' : ' bpm'}</small></div> : <div class="pl-fig" style="font-size:15px">not known yet</div>}</div>}
+                  : <div><div class="caption">{power ? 'Your FTP' : 'Threshold'}</div>{(power ? ftpKnown : lthrKnown) ? <div class="pl-fig num">{power ? profile.ftp : profile.lthr}<small>{power ? ' W' : ' bpm'}</small></div> : <div class="pl-fig nk">not known yet</div>}</div>}
               </div>
               <button class="pp-chart" aria-label="See the steps" onClick={() => setSheet(true)}>
                 <WorkoutChart workout={shown} profile={shownProfile} basis={basis} seconds={s.seconds}  known={ramp ? !noShares : (basis === 'power' ? ftpKnown : lthrKnown)}  />
@@ -435,11 +435,11 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
           {isStc ? <><StcFigures setup={stc} /><StcSteps setup={stc} profile={profile} /></> : <>
           <div class="pl-figures">
             <div><div class="caption">{ramp ? 'Expected duration' : 'Duration'}</div><div class="pl-fig num">{ramp && <small>about </small>}{clock(s.seconds)}</div></div>
-            <div><div class="caption">{metricNames().load}</div>{noShares ? <div class="pl-fig" style="font-size:15px">not known yet</div> : <div class="pl-fig num">{ramp && <small>about </small>}{s.tss}</div>}</div>
-            <div><div class="caption">{metricNames().intensity}</div>{noShares ? <div class="pl-fig" style="font-size:15px">not known yet</div> : <div class="pl-fig num">{s.intensityFactor.toFixed(2)}<small> of {power || byBreath ? 'FTP' : 'threshold'}</small></div>}</div>
+            <div><div class="caption">{metricNames().load}</div>{noShares ? <div class="pl-fig nk">not known yet</div> : <div class="pl-fig num">{ramp && <small>about </small>}{s.tss}</div>}</div>
+            <div><div class="caption">{metricNames().intensity}</div>{noShares ? <div class="pl-fig nk">not known yet</div> : <div class="pl-fig num">{s.intensityFactor.toFixed(2)}<small> of {power || byBreath ? 'FTP' : 'threshold'}</small></div>}</div>
             {byBreath && profile.vt2Ve
               ? <div><div class="caption">Second breathing threshold</div><div class="pl-fig num">{Math.round(profile.vt2Ve)}<small> L/min</small></div></div>
-              : <div><div class="caption">{power ? 'Your FTP' : 'Threshold heart rate'}</div>{(power ? ftpKnown : lthrKnown) ? <div class="pl-fig num">{power ? profile.ftp : profile.lthr}<small>{power ? ' W' : ' bpm'}</small></div> : <div class="pl-fig" style="font-size:15px">not known yet</div>}</div>}
+              : <div><div class="caption">{power ? 'Your FTP' : 'Threshold heart rate'}</div>{(power ? ftpKnown : lthrKnown) ? <div class="pl-fig num">{power ? profile.ftp : profile.lthr}<small>{power ? ' W' : ' bpm'}</small></div> : <div class="pl-fig nk">not known yet</div>}</div>}
           </div>
           {strapOn && whyNotBreath && !workout.test && <p class="faint small" style="margin:-4px 0 8px">{whyNotBreath}</p>}
           {profile.preferBreath && !byBreath && !touched && !workout.test && <p class="faint small" style="margin:-4px 0 8px">{!strapOn ? `Starting on ${power ? 'power' : 'heart rate'}: no breathing sensor connected yet.` : whyNotBreath ? `Starting on ${power ? 'power' : 'heart rate'}.` : ''}</p>}

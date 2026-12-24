@@ -58,7 +58,7 @@ export const MIN_BASELINE = 7;
 /** The fewest days of training on record before form means anything. */
 export const MIN_TRAINING = 7;
 /** What readiness needs before it can say anything, and what there is so far: the same words on Today and in Insights. */
-export const earlyReadiness = (r: Pick<Readiness, 'trainingDays'>): string => `Antogo needs a week of training on record before form means anything, or a week of overnight readings before it knows your normal. You have ${r.trainingDays === 1 ? 'one day' : `${r.trainingDays || 'no'} days`} of training.`;
+export const earlyReadiness = (r: Pick<Readiness, 'trainingDays'>): string => `Antogo needs a week of training on record before form means anything, or a week of overnight readings before it knows your normal. ${r.trainingDays === 1 ? 'One day of training counts' : `${r.trainingDays || 'No'} days of training count`} toward your fitness so far.`;
 
 /** The bands: a morning at the rider's normal scores about 70, which is Ready. */
 export function bandOf(score: number): Readiness['band'] {

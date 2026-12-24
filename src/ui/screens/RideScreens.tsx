@@ -7,7 +7,7 @@ import { brShown } from '../../engine/breathThresholds';
 import type { Profile, Workout, PlannedWorkout } from '../../engine/types';
 import { clock, workoutStats } from '../../engine/workout';
 import { today } from '../../engine/load';
-import { breathZones, powerZone, ridePowerZones, rideHrZones, zoneAt } from '../../engine/zones';
+import { breathZones, ridePowerZones, rideHrZones, zoneAt } from '../../engine/zones';
 import { Mark } from '../Brand';
 import { breathZoneVar, ZONE_VAR } from '../Profile';
 import { toast } from '../Toast';
@@ -19,7 +19,7 @@ import { usePadSide, usePadUpright } from '../usePad';
 import { TrainerSeg } from '../TrainerSeg';
 import { controlledTrainer, type SensorState } from '../../player/hub';
 import { cleanName } from '../../player/devices';
-import { breathBand, cueAt, hrZoneOf, rampRef, rampView, targetBand, totalSeconds, type TimelineStep } from '../../player/timeline';
+import { breathBand, cueAt, drawnZone, hrZoneOf, rampRef, rampView, targetBand, totalSeconds, type TimelineStep } from '../../player/timeline';
 import { breathTrend } from '../../player/breathControl';
 import { CUE_WORDS, hrSlot, zoneWords } from '../../player/hrCue';
 import { metricNames } from '../../engine/metrics';
@@ -201,7 +201,7 @@ function RidingWide({ ride, profile, rider }: { ride: ActiveRide; profile: Profi
               {hasPower && <span class="rd-key"><i class="ln" />Power</span>}
             </> : <>
               <span class="rd-key"><i class="ln" />Your power</span>
-              {tl.length > 0 && <span class="rd-key"><i class="bx" />{knownFtp(rider) ? 'Target, colored by zone' : 'Target'}</span>}
+              {tl.length > 0 && <span class="rd-key"><i class={boxOf(tl)} />{knownFtp(rider) ? 'Target, colored by zone' : 'Target'}</span>}
               <span class="rd-key"><i class="ln hr" />Heart rate</span>
             </>}
             <span style="flex:1" />
@@ -473,7 +473,7 @@ function RideBoard({ ride, profile, rider, shape }: { ride: ActiveRide; profile:
           {hasPower && <span class="rd-key"><i class="ln" />Power</span>}
         </> : <>
           <span class="rd-key"><i class="ln" />Your power</span>
-          {tl.length > 0 && <span class="rd-key"><i class="bx" />Target</span>}
+          {tl.length > 0 && <span class="rd-key"><i class={boxOf(tl)} />Target</span>}
           <span class="rd-key"><i class="ln hr" />Heart rate</span>
         </>}
       </div>
@@ -1083,7 +1083,7 @@ export function RideChart({ timeline, samples, profile, position, live, by = 'po
               </g>;
             }
             const t = y(((s.low + s.high) / 2) * profile.ftp);
-            return <g key={s.index}><rect x={bx} y={t} width={bw} height={H - t} fill={ZONE_VAR[powerZone((s.low + s.high) / 2, ladder) - 1]} opacity={op} />{edge(t)}</g>;
+            return <g key={s.index}><rect x={bx} y={t} width={bw} height={H - t} fill={ZONE_VAR[drawnZone(s, ladder) - 1]} opacity={op} />{edge(t)}</g>;
           })}
           {threshold > 0 && <line x1="0" x2={W} y1={y(threshold)} y2={y(threshold)} stroke="var(--ink-3)" stroke-dasharray="4 5" vector-effect="non-scaling-stroke" />}
           {/* A part that was skipped is paled almost to the card: it was planned, and not ridden. */}
@@ -1110,6 +1110,9 @@ export function RideChart({ timeline, samples, profile, position, live, by = 'po
 }
 
 // ── Ride complete (spec screen 4) ───────────────────────────────────────────
+
+/** The swatch beside "Target": the plain color the steps are drawn in when no FTP is known. */
+const boxOf = (tl: TimelineStep[]): string => (tl[0]?.step.watts != null ? 'bx plain' : 'bx');
 
 export function RideDone({ rec, workout, planned, timeline, profile, recovered, stamp }: { /** Changes when the rider's record does. */ stamp?: unknown; rec: Recording; workout?: Workout; planned?: PlannedWorkout; timeline: TimelineStep[]; profile: Profile; recovered?: boolean }) {
   const byHr = rec.basis === 'hr';
@@ -1212,7 +1215,7 @@ export function RideDone({ rec, workout, planned, timeline, profile, recovered, 
           </> : byHr ? <>
             <span class="rd-key"><i class="ln hr" />Your heart rate</span>{timeline.length > 0 && <span class="rd-key"><i class="bx" />Target zone</span>}{hasPower && <span class="rd-key"><i class="ln" />Power</span>}
           </> : <>
-            <span class="rd-key"><i class="ln" />Your power</span>{timeline.length > 0 && <span class="rd-key"><i class="bx" />{brief || !rec.ftp ? 'Target' : 'Target, colored by zone'}</span>}<span class="rd-key"><i class="ln hr" />Heart rate</span>
+            <span class="rd-key"><i class="ln" />Your power</span>{timeline.length > 0 && <span class="rd-key"><i class={boxOf(timeline)} />{brief || !rec.ftp ? 'Target' : 'Target, colored by zone'}</span>}<span class="rd-key"><i class="ln hr" />Heart rate</span>
           </>}</div>
           <RideChart timeline={timeline} samples={rec.samples} profile={asRidden} rider={{ ...profile, ftp: rec.ftp }} by={by} />
         </section>

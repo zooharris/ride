@@ -5,7 +5,7 @@
 import { endOpen, stcBlocks, type OpenEnd, type StcSetup } from './stcTest';
 import type { Basis, Profile, Workout, WorkoutStep } from '../engine/types';
 import { flattenStepsWithSets, stepTargets } from '../engine/workout';
-import { breathTargetOf, breathTargetWords, powerZone, rideHrZones, ridePowerZones, zoneAt } from '../engine/zones';
+import { type Zone, breathTargetOf, breathTargetWords, powerZone, rideHrZones, ridePowerZones, zoneAt } from '../engine/zones';
 
 export interface TimelineStep {
   index: number;
@@ -141,6 +141,9 @@ export function breathBand(s: TimelineStep, profile: Profile, scale = 1): { low:
   if (!t) return undefined;
   return { low: t.lo, high: t.hi, mid: (t.lo + t.hi) / 2, text: breathTargetWords(t), zone: t.zone };
 }
+
+/** The zone a step is drawn in by power: its middle's in the rider's own table, or, for a step in fixed watts with no FTP known, the one plain color. */
+export const drawnZone = (s: Pick<TimelineStep, 'low' | 'high' | 'zone' | 'step'>, ladder: Zone[]): number => (s.step.watts != null ? s.zone : powerZone((s.low + s.high) / 2, ladder));
 
 /** The heart-rate zone a step's band sits in (its middle), for colour and the zone pill on a ride by heart rate. */
 export function hrZoneOf(s: TimelineStep, profile: Profile): number {

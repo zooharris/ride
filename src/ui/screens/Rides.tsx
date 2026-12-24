@@ -1,5 +1,5 @@
 import { hasRidePower, holdsBoth, metricNames, midSentence } from '../../engine/metrics';
-import { loadWaits, NOT_KNOWN } from '../../engine/known';
+import { loadWaits, NOT_KNOWN, knownFtp } from '../../engine/known';
 import { isPracticeRide, PRACTICE_RIDE, PRACTICE_SAYS } from '../../engine/practice';
 import { fullNameTip } from '../glossary';
 import { routePoints } from '../routePoints';
@@ -521,7 +521,7 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
       {isRide && streams?.watts?.length ? (
         <section class="section">
           <h2>Power distribution</h2>
-          <How>Minutes spent in each 25-watt band, colored by zone. A steady endurance ride is one tall hump; intervals show two.</How>
+          <How>Minutes spent in each 25-watt band{r.ftpAtRide || knownFtp(profile) ? ', colored by zone' : ''}. A steady endurance ride is one tall hump; intervals show two.</How>
           <div class="panel"><PowerDistribution streams={streams} ftp={r.ftpAtRide ?? profile.ftp} powerZones={ridePowerZones(profile)} /></div>
         </section>
       ) : null}

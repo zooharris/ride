@@ -387,7 +387,7 @@ export function Onboarding() {
                 {(hasPower || historyPower) && isFtpPending(boxes)
                   ? 'The Ramp Test that your plan starts with finds it too, if you wear a heart-rate sensor for it.'
                   : hasHr && !(hasPower || historyPower) ? 'When you build a plan, it starts with a threshold heart-rate test on your first riding day, which finds it.'
-                  : hasHr ? 'The LTHR Test in the Library finds it, on a day you choose. Until then, no ride shows a target in beats per minute.'
+                  : hasHr ? 'The threshold heart-rate test in the Library finds it, on a day you choose. Until then, no ride shows a target in beats per minute.'
                   : 'Without a heart-rate sensor or watch there is nothing to measure it with yet. Rides show zones and how they should feel.'}
               </p>
             ))}

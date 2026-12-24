@@ -202,3 +202,17 @@ describe('every written cue is shown', () => {
     expect([...bad]).toEqual([]);
   }, 60_000);
 });
+
+describe('the two 20-minute FTP tests', () => {
+  it('say on the page and in the ride that the trainer lets go, and never ask for an all-out twenty minutes', () => {
+    for (const id of ['lib-20min', 'trail-20min-test']) {
+      const w = LIBRARY.find((x) => x.id === id)!;
+      const at = (v: Where, t: number) => cueAt(timeline(w, v).find((s) => s.seconds === 1200)!, t);
+      expect(w.purpose, id).toMatch(/the highest power you can hold evenly for the whole of it.*trainer lets go/s);
+      expect(at('trainer', 0), id).toBe('The test: the highest power you can hold evenly for the whole 20 minutes.');
+      expect(at('trainer', 30), id).toMatch(/^The trainer has let go\. Set the power yourself/);
+      expect(at('outdoor', 30), id).not.toMatch(/trainer/);
+      expect(JSON.stringify(w), id).not.toMatch(/all[- ]out|as hard as you can/i);
+    }
+  });
+});

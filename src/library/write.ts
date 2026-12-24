@@ -16,7 +16,7 @@ import { ALL_OUT_STANDIN } from './trains';
  *    VO2max beside VO2max, 15 for zone 2 beside tempo. A ride that cannot be written so has a `road` version of its own.
  */
 
-export type Cue = { at: number; text: string; rep?: number | 'last'; kind?: CueKind };
+export type Cue = { at: number; text: string; rep?: number | 'last'; kind?: CueKind; road?: string };
 export type Opts = { label?: string; cadence?: number; cues?: Cue[] };
 
 /** What easy riding is ridden at: what the trainer holds and planned load counts. */
@@ -32,6 +32,16 @@ export function secs(seconds: number, middle: number, o: Opts = {}, where: Where
   const half = widthOf(kindOf(middle), seconds, where) / 2;
   return { kind: 'step', seconds, intensity: r3(middle - half), intensityHigh: r3(middle + half), ...o };
 }
+/**
+ * What is said during the twenty minutes of both FTP tests. The trainer lets go for them: held at a share of the FTP the
+ * rider already has, their average, and so the result, could only be that share again (24 Dec 2026).
+ */
+export const TWENTY_MINUTE_CUES: Cue[] = [
+  { at: 0, text: 'The test: the highest power you can hold evenly for the whole 20 minutes.' },
+  { at: 20, text: 'The trainer has let go. Set the power yourself, with your gears.', road: 'Set the power yourself, and keep it even from the start.' },
+  { at: 600, text: 'Halfway. Keep the power where it is.' },
+  { at: -60, text: 'Last minute. Hold it to the end.' },
+];
 /** An effort by its minutes and the middle of its target. */
 export const st = (minutes: number, middle: number, o: Opts = {}): WorkoutStep => secs(m(minutes), middle, o);
 /** The same with the road's wider range, for a road version written by hand. */

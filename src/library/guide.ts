@@ -291,7 +291,7 @@ const FAMILIES: FamilyDef[] = [
     physiology: 'Maximal oxygen uptake, then sub-threshold endurance.',
     why: 'One hard power, held for longer at each step and then for less, so you learn what it costs to hold it. The top of the pyramid is the hinge: after it, every effort is shorter.',
     levels: [
-      { change: 'a pyramid to 3 minutes', blocks: wt(3, 8, 2, 1.104) },
+      { change: 'a pyramid to 3 minutes', blocks: wt(3, 8, 2, 1.105) },
       { change: 'a pyramid to 4 minutes', blocks: wt(4, 8, 2, 1.105) },
       { change: 'sweet-spot efforts of 10 minutes, and the pyramid a touch harder', blocks: wt(4, 10, 2, 1.1075) },
       { change: 'a third sweet-spot effort, and the pyramid a touch harder', blocks: wt(4, 10, 3, 1.11) },
@@ -312,9 +312,9 @@ const FAMILIES: FamilyDef[] = [
     why: 'The rests are too short to recover, so breathing stays high for the whole set. The tempo block afterward trains you to keep riding well on loaded legs.',
     levels: [
       { change: 'sets of 9 repeats', blocks: eg(9, 15, 1.25) },
-      { change: 'sets of 12 repeats', blocks: eg(12, 15, 1.26) },
+      { change: 'sets of 12 repeats, each a touch harder', blocks: eg(12, 15, 1.26) },
       { change: 'a tempo block of 20 minutes, and the repeats a touch harder', blocks: eg(12, 20, 1.265) },
-      { change: 'sets of 14 repeats', blocks: eg(14, 20, 1.27) },
+      { change: 'sets of 14 repeats, each a touch harder', blocks: eg(14, 20, 1.27) },
     ] },
   { key: 'thunder-ridge', name: 'Thunder Ridge', subtitle: 'Hard starts, 5 × 5 minutes', bases: ['power'],
     purpose: 'Efforts that open well over threshold for less than a minute and then settle to just under it: the start of a climb or a breakaway.',
@@ -332,7 +332,7 @@ const FAMILIES: FamilyDef[] = [
     why: 'In the order a race happens: surges in the bunch, an attack you have to hold, a climb that steepens, a sprint on what is left.',
     levels: [
       { change: 'one attack', blocks: dm(1, 8, 1.28), road: dm(1, 8, 1.28, true), subtitle: 'Race simulation, 66 minutes' },
-      { change: 'a second attack', blocks: dm(2, 8), road: dm(2, 8, 1.3, true) },
+      { change: 'a second attack, and both a touch harder', blocks: dm(2, 8), road: dm(2, 8, 1.3, true) },
       { change: 'a climb of 10 minutes, and attacks a touch harder', blocks: dm(2, 10, 1.31), road: dm(2, 10, 1.31, true), subtitle: 'Race simulation, 77 minutes' },
       { change: 'a third attack', blocks: dm(3, 10, 1.31), road: dm(3, 10, 1.31, true), subtitle: 'Race simulation, 86 minutes' },
     ] },

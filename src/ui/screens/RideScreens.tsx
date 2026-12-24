@@ -1,4 +1,4 @@
-import { fullNameTip } from '../glossary';
+import { fullNameTip, leadTerm } from '../glossary';
 import { plural } from '../../engine/plural';
 import { HEALTH_SAVE, saveSession } from '../../health';
 import { appHealth } from '../../shell';
@@ -284,7 +284,7 @@ function PhoneSteps({ ride, profile, title }: { ride: ActiveRide; profile: Profi
   );
 }
 
-interface Cell { label: string; value: string | number; unit?: string; note?: string; cls?: string }
+interface Cell { label: string; value: string | number; unit?: string; note?: string; cls?: string; /** Its full name and what it is, on hover. */ tip?: string }
 /** One of the readings beside the big number: its live value, a line about it, and what the ride has made of it so far. */
 interface Reading extends Cell { key: string; /** The target, kept beside the name when there is no room for a line of its own. */ aim?: string; foot?: [string, string][]; brief?: string }
 
@@ -432,8 +432,8 @@ function RideBoard({ ride, profile, rider, shape }: { ride: ActiveRide; profile:
   const readings = (byBreath ? [pwR, hrR, cadR, spR] : byHr ? [pwR, brR, cadR, spR] : [hrR, brR, cadR, spR]).filter((c): c is Reading => !!c);
 
   // The ride so far: the totals that suit what the ride is ridden by.
-  const load: Cell = { label: shape === 'side' ? t.loadName : briefLoad(t.loadName), value: t.load ?? dash, unit: t.waiting ? NOT_KNOWN : planned ? `of ${planned.tss}` : '' }, m = metricNames();
-  const power3: Cell[] = [{ label: 'Avg power', value: t.avgPower ?? dash, unit: 'W' }, { label: shape !== 'side' ? m.powerShort : m.power, value: t.np ?? dash, unit: 'W' }, { label: shape !== 'side' ? m.intensityShort : m.intensity, value: t.intensity?.toFixed(2) ?? dash, unit: '' }];
+  const load: Cell = { label: shape === 'side' ? t.loadName : briefLoad(t.loadName), value: t.load ?? dash, unit: t.waiting ? NOT_KNOWN : planned ? `of ${planned.tss}` : '', tip: fullNameTip('load') }, m = metricNames();
+  const power3: Cell[] = [{ label: 'Avg power', value: t.avgPower ?? dash, unit: 'W' }, { label: shape !== 'side' ? m.powerShort : m.power, value: t.np ?? dash, unit: 'W', tip: `${m.power}: ${leadTerm('power').short}` }, { label: shape !== 'side' ? m.intensityShort : m.intensity, value: t.intensity?.toFixed(2) ?? dash, unit: '', tip: fullNameTip('intensity') }];
   const soFar: Cell[] = byBreath ? [{ label: 'Avg breathing', value: avgVe ?? dash, unit: 'L/min' }, power3[0], { label: 'Work done', value: t.kj ?? dash, unit: 'kJ' }, load]
     : byHr ? [...(zoneTime ? [{ label: 'In zone', value: mmss(zoneTime.seconds), unit: zoneTime.share != null ? pct(zoneTime.share) : '' }] : []), { label: 'Average', value: t.avgHr ?? dash, unit: 'bpm' }, { label: 'Highest', value: t.maxHr ?? dash, unit: 'bpm' }, load]
     : [...power3, load];
@@ -458,7 +458,7 @@ function RideBoard({ ride, profile, rider, shape }: { ride: ActiveRide; profile:
   const soFarRow = (
     <section class="rd-card rb-sofar" style={`--n:${soFar.length}`}>
       <span class="caption rb-sofar-h"><span>The ride so far</span><span>So far</span></span>
-      {soFar.map((c) => <div key={c.label}><span class="caption">{c.label}</span><div><b class="num">{c.value}</b>{c.unit && <small> {c.unit}</small>}</div></div>)}
+      {soFar.map((c) => <div key={c.label} title={c.tip}><span class="caption">{c.label}</span><div><b class="num">{c.value}</b>{c.unit && <small> {c.unit}</small>}</div></div>)}
     </section>
   );
   const chartCard = (
@@ -1240,7 +1240,7 @@ export function RideDone({ rec, workout, planned, timeline, profile, recovered, 
 
   // The ride's six numbers (five where one has nothing to show), by what the ride was ridden by.
   // With no FTP and no threshold heart rate yet there is nothing to score it with: said, never worked out on a stand-in.
-  const load: Cell = { label: brief ? briefLoad(t.loadName) : t.loadName, value: t.load ?? '—', unit: t.waiting ? 'not known yet' : rec.simulated ? '· practice' : plannedStats ? `of ${plannedStats.tss}` : undefined };
+  const load: Cell = { label: t.loadName, value: t.load ?? '—', unit: t.waiting ? 'not known yet' : rec.simulated ? '· practice' : plannedStats ? `of ${plannedStats.tss}` : undefined };
   const length: Cell = { label: 'Duration', value: clock(t.seconds) };
   const avgHr: Cell = { label: 'Average heart rate', value: t.avgHr ?? '—', unit: 'bpm' };
   const topHr: Cell = { label: 'Highest heart rate', value: t.maxHr ?? '—', unit: 'bpm' };

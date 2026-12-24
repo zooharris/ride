@@ -29,6 +29,12 @@ describe('the full names of load and intensity', () => {
       expect(src, f).not.toMatch(/(s|st|stats|w)\.tss\}? load\b|· intensity \$?\{|caption">(\{ramp \? 'Expected load' : 'Load'\}|Load|Intensity)</);
     }
   });
+  it('are used in the month\'s week column, a week of a plan and a finished ride; a bare "load" is left only on the printed plan, whose heading names it in full', () => {
+    const read = (f: string) => readFileSync(`src/ui/${f}.tsx`, 'utf8');
+    for (const f of ['MonthGrid', 'screens/Rides', 'screens/Plan', 'screens/Calendar', 'screens/Today', 'StrengthLibrary', 'Glance']) expect(read(f), f).not.toMatch(/>load<|\} load\b/);
+    expect(read('screens/RideScreens').match(/briefLoad\(/g)).toHaveLength(1);
+    expect(read('screens/Print').match(/\} load</g)).toHaveLength(2); expect(read('screens/Print')).toContain('{metricNames().load} planned: {totalTss}');
+  });
 });
 
 /** The review of 23 Dec 2026. */

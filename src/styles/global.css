@@ -661,6 +661,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); outline
   .month.with-notes { grid-template-columns: repeat(7, 1fr) 76px; }
   .month-note, .month-note-head { display: flex; }
   .month-note { flex-direction: column; justify-content: center; align-items: flex-end; gap: 1px; padding: 4px 2px 4px 6px; font-size: 12px; line-height: 1.25; }
+  .month-note .mn-name { text-align: right; }
   .month-note .mn-tag { margin-top: 3px; font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); }
   .month-note-head { justify-content: flex-end; }
 }

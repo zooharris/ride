@@ -43,7 +43,7 @@ import { breathBands, lapMarks, playerAligned, targetBands, zoneBands, type Targ
 import { flattenStepsWithSets } from '../../engine/workout';
 import { RouteMap } from '../RouteMap';
 import { KIND_LABEL } from './Plan';
-import { MonthGrid, monthOf, shiftMonth } from '../MonthGrid';
+import { LoadName, MonthGrid, monthOf, shiftMonth } from '../MonthGrid';
 import { addDays, today } from '../../engine/load';
 import { Empty, PageHead, Skeleton } from '../PageHead';
 import { LapsTable, PowerDistribution, ZoneBars } from '../RideCharts';
@@ -121,7 +121,7 @@ function RideList({ data, mph }: { data: AppData; mph: (ms?: number) => string }
       {view === 'month' && (
         <MonthGrid month={month} onPrev={() => setMonth(shiftMonth(month, -1))} onNext={() => setMonth(shiftMonth(month, 1))} onToday={() => setMonth(monthOf(today()))}
           cellClass={() => ''}
-          weekNote={(ws) => { const rs = list.filter((r) => r.date >= ws && r.date <= addDays(ws, 6) && !isPracticeRide(r)); const tss = Math.round(rs.reduce((a, r) => a + (rideLoad(r) ?? 0), 0)); return tss ? <><b class="num">{tss}</b><span class="faint" title={fullNameTip('load')}>load</span><span class="faint">{hoursLabel(rs.reduce((a, r) => a + r.seconds, 0) / 60)}</span></> : null; }}
+          weekNote={(ws) => { const rs = list.filter((r) => r.date >= ws && r.date <= addDays(ws, 6) && !isPracticeRide(r)); const tss = Math.round(rs.reduce((a, r) => a + (rideLoad(r) ?? 0), 0)); return tss ? <><b class="num">{tss}</b><LoadName /><span class="faint">{hoursLabel(rs.reduce((a, r) => a + r.seconds, 0) / 60)}</span></> : null; }}
           render={(d) => list.filter((r) => r.date === d).map((r) => <MonthDone key={r.id} r={r} data={data} title={`${r.name} · ${loadWords(r)}`} />)} />
       )}
       {view === 'list' && <div class="actlist">

@@ -321,7 +321,8 @@ function pastPlanSessions(data: AppData, from: string, before: string): PlannedS
   const HARD = ['tempo', 'sweetspot', 'threshold', 'vo2max', 'anaerobic'];
   for (const p of data.planned) {
     if (!p.planId || p.date < from || p.date >= before) continue;
-    const w = findWorkout(data.mine, p.workoutId);
+    // An old Upperville already ridden counts as the easy ride it was, not the sweet spot day it is now.
+    const w = findWorkout(data.mine, gaveOldUpperville(p) ? CLARKES_GAP : p.workoutId);
     if (!w) continue;
     const c = contribution(w);
     const type = w.kind !== 'ride' ? w.kind : w.family === 'test' ? 'test' : /openers/i.test(`${w.name} ${w.subtitle ?? ''}`) ? 'openers' : HARD.includes(w.family) ? w.family : w.family === 'recovery' ? 'recovery' : 'endurance';   // the shopper tells the long ride by its reason and its day
@@ -510,6 +511,49 @@ export async function nameRideSessions(): Promise<number> {
     n++;
   }
   if (n) { await letGoQuietly(left); notify(); }
+  return n;
+}
+
+/** The Library ride Upperville, "Sweet Spot 4 x 15", and Clarke's Gap, "Long 2:30". */
+const UPPERVILLE = 'trail-ss-4x15', CLARKES_GAP = 'trail-long-150';
+/**
+ * The reasons a plan gives a day meant for tempo or harder: those a plan built since the correction gives Upperville. The
+ * old one had no tempo in it, so the easy days it was put on never say this.
+ */
+const HARD_REASON = /with tempo late|^(Tempo|Sweet spot|Threshold work|VO2max work|Short, sharp efforts): this week asks for/;
+
+/**
+ * Did a plan put the old Upperville here? The plan's own sessions carry its id and its name for
+ * the week; one the rider added has neither, one the coach added has no name for the week, and one the rider (or a
+ * change of the coach's they accepted) put in place of another says when, or, before 10 Dec 2026, is marked as edited
+ * without having been moved. A plan's session that was only moved is still the plan's.
+ */
+const gaveOldUpperville = (p: PlannedWorkout): boolean =>
+  p.workoutId === UPPERVILLE && !!p.planId && !!p.note && !p.replacedAt && !(p.userEdited && !p.movedFrom) && !HARD_REASON.test(p.reason ?? '');
+/** The same, on a day still to do. */
+const isOldUpperville = (p: PlannedWorkout, t: string): boolean => gaveOldUpperville(p) && p.date >= t && p.status !== 'completed' && !p.activityId;
+
+/**
+ * 23 Dec 2026: Upperville was missing its set, and was step for step the steady ride Clarke's Gap, so plans used it as
+ * an easy long day. Corrected, it holds an hour of sweet spot. A calendar entry names its Library ride by id, so each
+ * day still to come that a plan gave the old Upperville is pointed at Clarke's Gap: the same ride under its other name.
+ * Nothing else about the entry changes, its copy on the Garmin included, which has the same steps. Entries the rider
+ * chose, and done ones, are left alone.
+ *
+ * Looked for at every start, with no marker that could hide an entry arriving later from a backup or from a device on an
+ * older version; an entry changes once. Done by the device, not by the rider (see deviceMade): it never outranks a
+ * change made elsewhere, and two devices doing it write the same.
+ */
+export async function keepEasyDaysEasy(): Promise<number> {
+  const t = today();
+  let n = 0;
+  for (const { id } of (await db.planned.where('workoutId').equals(UPPERVILLE).toArray()).filter((p) => isOldUpperville(p, t))) {
+    await deviceMade('planned', [id], () => db.transaction('rw', db.planned, async () => {
+      const now = await db.planned.get(id);
+      if (now && isOldUpperville(now, t)) { await db.planned.update(id, { workoutId: CLARKES_GAP }); n++; }
+    }));
+  }
+  if (n) notify();
   return n;
 }
 

@@ -59,6 +59,12 @@ export interface ShopContext {
   heldFamilies?: Family[];
   /** Re-checking: Library ids the calendar already has this week; preferred over an equally good alternative (9 Nov 2026). */
   onCalendar?: Set<string>;
+  /**
+   * Re-checking: of those, the ids the week has twice, days already ridden included (24 Dec 2026). A plan never picks a
+   * ride twice in a week, but a calendar can hold one twice (Upperville's easy days became Clarke's Gap, which some weeks
+   * had already). Both are kept, so the re-check has nothing to say about either.
+   */
+  onCalendarTwice?: Set<string>;
   /** The kind of test a number the rider doesn't know needs (13 Nov 2026); absent: the plan's basis decides. */
   testBasis?: Basis;
 }
@@ -119,7 +125,8 @@ export function shopWeek(needs: WeekNeeds, slotsIn: Slot[], ctx: ShopContext, fi
 
   const variety = (w: Workout) => {
     const id = w.libraryId ?? w.id;
-    if (usedIds.has(id)) return 40;
+    const secondOfTwo = () => !!ctx.onCalendarTwice?.has(id) && [...(fixed?.sessions ?? []), ...sessions].filter((x) => (x.workout.libraryId ?? x.workout.id) === id).length < 2;
+    if (usedIds.has(id) && !secondOfTwo()) return 40;
     // Already on the calendar this week: keep it unless something better is genuinely called for.
     if (ctx.onCalendar?.has(id)) return -6;
     const ago = ctx.recent.get(id);

@@ -6,7 +6,7 @@ import { familyFor, trainsOf, type Skill } from './trains';
 
 /**
  * The twelve sample rides of the ride design guide (12 Nov 2026), each built as a family of four levels: 48 rides.
- * The sample is level 2; each level differs from the one before by exactly the one thing its `change` says. Every
+ * The sample is level 2; each level differs from the one before by what its `change` says, and nothing else. Every
  * ride carries its steps as in the guide, a descriptive subtitle, why it is built in this order, how it can be
  * ridden, its skills, and written cues of the five kinds. Intensities are shares of FTP; an all-out step has no
  * target at all. Names approved by Todd, 12 Nov 2026.

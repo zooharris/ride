@@ -27,7 +27,7 @@ export function RideTrains({ w }: { w: Workout }) {
       {levels.length > 1 && (
         <section class="section">
           <h2>Its family</h2>
-          <p class="faint small" style="margin:4px 0 8px">The same ride at {levels.length} levels; each changes one thing from the one before.</p>
+          <p class="faint small" style="margin:4px 0 8px">The same ride at {levels.length} levels; each asks a little more than the one before.</p>
           <ol class="fam" role="list">
             {levels.map((x) => {
               const s = workoutStats(x.blocks);

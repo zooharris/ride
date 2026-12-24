@@ -92,7 +92,7 @@ export interface StepStats {
   maxHr?: number;
   /** Average ventilation, L/min (Step 5, 11 Nov 2026), when the strap was worn. */
   avgVe?: number;
-  /** Share of the step's seconds inside its band (0..1): power on a power ride, heart rate on a heart-rate ride. */
+  /** Share of the step's seconds inside its band (0..1): power on a power ride, heart rate on a heart-rate ride. None for an all-out step. */
   onTarget?: number;
 }
 
@@ -125,7 +125,8 @@ export function stepStats(samples: Sample[], tl: TimelineStep[], band: (s: Timel
       avgHr: ridden[k].hr != null ? Math.round(ridden[k].hr!) : undefined,
       maxHr: h.length ? Math.max(...h) : undefined,
       avgVe: v.length ? Math.round(mean(v)! * 10) / 10 : undefined,
-      onTarget: by === 'breath'
+      // A sprint is all out and has no target, so no part of it was on or off one.
+      onTarget: step.step.allOut ? undefined : by === 'breath'
         ? (v.length ? v.filter((x) => x >= b.low && x <= b.high).length / v.length : undefined)
         : by === 'hr'
         ? (h.length ? h.filter((x) => x >= b.low && x <= b.high).length / h.length : undefined)

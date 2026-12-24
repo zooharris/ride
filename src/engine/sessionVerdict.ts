@@ -10,7 +10,8 @@ import { middleOf, rideVersion } from './ranges';
  * Today's two FTP messages and the coach.
  *
  * A hard session: work steps at or above 0.88 of threshold totalling 8 minutes
- * or more, with at least half that work in the recording.
+ * or more, with at least half that work in the recording. A sprint is all out: it has no target to hold or fall short
+ * of, and sprints fade, so it is no part of this (24 Dec 2026).
  * By power, the bottom is two points of FTP under the step's middle, whichever version was ridden (Build 2, 23 Dec
  * 2026). That is where most of the Library's ranges had it before every target became a wider range. This feeds what
  * Antogo thinks the rider's FTP is, and it must ask for the same watts as it did: a wider range is no evidence of less.
@@ -42,7 +43,7 @@ export function judgeSession(workout: Workout, profile: Profile, basis: Basis, t
   if (workout.kind !== 'ride' || !time.length || !((basis === 'power' ? profile.ftp : profile.lthr) > 0)) return undefined;
   const ride = workout.shown ? workout : rideVersion(workout, 'trainer', profile.ftp);
   const steps = flattenSteps(ride.blocks);
-  const hard = steps.map((s, i) => ({ s, i })).filter(({ s }) => middleOf(s) >= HARD_SHARE - 1e-6);
+  const hard = steps.map((s, i) => ({ s, i })).filter(({ s }) => !s.allOut && middleOf(s) >= HARD_SHARE - 1e-6);
   const plannedWork = hard.reduce((t, x) => t + x.s.seconds, 0);
   if (plannedWork < HARD_MINUTES * 60) return undefined;
   // The steps are found by the recording's laps when they line up (31 Oct), so a stop mid-ride doesn't make an effort look short.

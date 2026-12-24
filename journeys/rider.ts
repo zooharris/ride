@@ -106,7 +106,7 @@ export async function setUp(page: Page, kind: RiderKind, opts?: StandInOptions):
       if (await input.count() && !(await input.inputValue())) await box.getByRole('button', { name: "I don't know" }).click();
     }
     await page.getByRole('button', { name: /^Use \d/ }).click();
-    await expect(page.getByText(kind === 'hr' ? 'Targets start on heart rate.' : 'Targets start on power.')).toBeVisible();
+    await expect(page.getByText(opts?.noNumbers ? 'You ride by feel' : kind === 'hr' ? 'Targets start on heart rate.' : 'Targets start on power.')).toBeVisible();
     await page.getByRole('button', { name: 'Start and pull my rides' }).click();
   }
   await expect(page).toHaveURL(/#\/today/);
@@ -217,4 +217,25 @@ export async function readFolderWhole<T>(read: () => Promise<FolderRead<T>>): Pr
   const whole: T[] = [];
   await expect.poll(async () => { const r = await read(); if (!('got' in r)) return r.notYet; whole.push(r.got); return 'read'; }, { message: 'the folder can be read' }).toBe('read');
   return whole[whole.length - 1];
+}
+
+/** What a rider says at setup (24 Dec 2026): what they ride with, and the numbers they know. A number left out is "I don't know". */
+export interface Answers { power?: boolean; hr?: boolean; ftp?: number; lthr?: number; maxHr?: number; weightLb?: number }
+/** First-run setup answered by hand, with nothing connected, through to Today. */
+export async function setUpByHand(page: Page, a: Answers, opts?: StandInOptions): Promise<Session> {
+  const s = await open(page, 'new', undefined, opts);
+  await page.getByRole('button', { name: 'Start using Antogo' }).click();
+  await page.getByLabel('Name').fill('Nova Example');
+  if (a.power) await page.getByRole('button', { name: 'A power meter or smart trainer' }).click();
+  if (a.hr) await page.getByRole('button', { name: 'A heart-rate sensor or a watch that reads heart rate' }).click();
+  const boxes = page.locator('.ob-number');
+  for (const [i, v] of [a.ftp, a.lthr, a.maxHr, a.weightLb].entries()) {
+    if (v == null) await boxes.nth(i).getByRole('button', { name: "I don't know" }).click();
+    else { await boxes.nth(i).locator('input').fill(String(v)); await boxes.nth(i).locator('input').blur(); }
+  }
+  await page.getByRole('button', { name: '5 h', exact: true }).click();
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await expect(page).toHaveURL(/#\/today/);
+  await expect(page.locator('main')).toBeVisible();
+  return s;
 }

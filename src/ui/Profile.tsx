@@ -44,7 +44,7 @@ export function WorkoutProfile({ blocks, height = 72, hero = false, ratio = 6, t
     // The band is the step's range; below it the bar is fainter, down to nothing. A ceiling, a test's set watts and an all-out step have none.
     if (!banded || st.noFloor || st.allOut || st.single || !st.intensityHigh) return <rect key={i} {...at} y={H - h} height={h} />;
     const low = (st.intensity / maxI) * H;
-    return <g key={i}><rect {...at} y={H - low} height={low} opacity={BELOW_BAND} /><rect {...at} y={H - h} height={h - low} /></g>;
+    return <g key={i}><rect {...at} y={H - low} height={low} fill-opacity={BELOW_BAND} /><rect {...at} y={H - h} height={h - low} /></g>;
   });
 
   // Which step is under the pointer: its place along the ride, by time, over the diagram's width.

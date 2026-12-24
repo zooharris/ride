@@ -26,7 +26,7 @@ test('rides in both versions', async ({ page, context }, info) => {
     const version = (name: string) => page.locator('.section').getByRole('group', { name: 'Version' }).first().getByRole('button', { name, exact: true });
     for (const name of ['Trainer', 'Road']) { await version(name).click(); await at.take(page, `ranges-${id}-${name.toLowerCase()}`); }
   }
-  await page.getByRole('button', { name: 'Download', exact: true }).first().click();
+  await page.getByRole('button', { name: /^Download/ }).first().click();
   await page.waitForTimeout(500);
   await page.screenshot({ path: join(folder, 'ranges-download.png') });
   await page.getByRole('dialog').getByText(/Zwift/).first().click();

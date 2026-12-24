@@ -173,7 +173,7 @@ export function Plan({ data }: { data: AppData }) {
 
   return (
     <div>
-      <PageHead eyebrow={`Fitness today ${assessment.fitness.ctl.toFixed(0)}`} title="Plan my training" help="plan" />
+      <PageHead eyebrow={data.rides.length ? `Fitness today ${assessment.fitness.ctl.toFixed(0)}` : 'No training on record yet'} title="Plan my training" help="plan" />
 
       {plans.length > 0 && (
         <section style="margin-bottom:22px">
@@ -500,7 +500,7 @@ function DataSay({ assessment, covering, saved }: { assessment: Assessment; cove
         })}
       </div>
       <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
-        <p class="small" style="margin:0">What to work on first: <b>{LIMITER_LABEL[assessment.limiters[0]]}</b>{assessment.limiters[1] ? <span class="muted">, then {LIMITER_LABEL[assessment.limiters[1]]}</span> : null}.</p>
+        <p class="small" style="margin:0">{assessment.limiterFrom === 'none' ? 'What to work on first is not known yet, because your rides do not show what holds you back most.' : <>What to work on first: <b>{LIMITER_LABEL[assessment.limiters[0]]}</b>{assessment.limiters[1] ? <span class="muted">, then {LIMITER_LABEL[assessment.limiters[1]]}</span> : null}.{assessment.limiterFrom === 'bests' ? ' This rests on best efforts that were probably not all-out, so an all-out effort at that length may change it.' : ''}</>}</p>
         {wasFirst && <p class="small faint" style="margin:4px 0 0">When the plan was built, the first thing to work on was {LIMITER_LABEL[wasFirst]}. Check the plan to see whether it should change.</p>}
       </div>
       {then && (

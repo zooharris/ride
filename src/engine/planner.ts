@@ -204,9 +204,17 @@ export function phaseSequence(n: number, d: Demand, a: Assessment, goal: Goal, m
     seq[n - 1] = 'recovery';
   }
   const count = (ph: Phase) => seq.filter((x) => x === ph).length;
-  decisions.push(`${count('base')} base week${count('base') === 1 ? '' : 's'}, ${count('build')} build, ${count('peak')} peak, ${count('recovery')} recovery${taper ? `, ${taper} taper, and the days before the event` : ''}: the split follows what the goal rewards (${topEmphasis(d)}) and what your data show is holding you back most (${QUALITY_WORDS[a.limiters[0]] ?? a.limiters[0]}).`);
+  decisions.push(`${count('base')} base week${count('base') === 1 ? '' : 's'}, ${count('build')} build, ${count('peak')} peak, ${count('recovery')} recovery${taper ? `, ${taper} taper, and the days before the event` : ''}: ${splitWords(d, a)}`);
   decisions.push(`A recovery week every ${cycle} weeks${masters ? ' for a masters rider' : ''}. Day to day, the coach (or, without one, the app) looks at how you are responding and recommends lighter days when your riding and your mornings call for them.`);
   return { seq, decisions };
+}
+
+/** What the split of the weeks rests on: the goal, and what holds the rider back only where their rides show it (24 Dec 2026). */
+function splitWords(d: Demand, a: Assessment): string {
+  const goal = `the split follows what the goal rewards (${topEmphasis(d)})`, first = QUALITY_WORDS[a.limiters[0]] ?? a.limiters[0];
+  return a.limiterFrom === 'none' ? `${goal}. Your rides do not show yet what holds you back most, so the plan starts from ${first}.`
+    : a.limiterFrom === 'bests' ? `${goal} and what your best efforts suggest is holding you back most (${first}). Those efforts were probably not all-out, so this may change.`
+      : `${goal} and what your data show is holding you back most (${first}).`;
 }
 
 /** The qualities a goal rewards, and a rider is held back by, as a rider reads them. */

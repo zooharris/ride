@@ -31,6 +31,9 @@ function facts(r: Ride[], over: Partial<InsightFacts> = {}, wellness: Wellness[]
 const mornings = (days: number, rhr: (k: number) => number, extra: (k: number) => Partial<Wellness> = () => ({})): Wellness[] => Array.from({ length: days }, (_, i) => ({ date: addDays(T, -(days - 1 - i)), restingHr: rhr(days - 1 - i) + (i % 3) - 1, hrv: 60 + (i % 5) - 2, sleepSeconds: 7.2 * 3600 + (i % 4) * 300, ...extra(days - 1 - i) }));
 const w = (b20: number, date: string, b5 = 320) => ({ id: date, date, w: [900, 800, 600, 500, 420, 380, b5, 290, b20, 240, 230, 0, 0] });
 
+/** All-out bests that belong together: a weak five minutes for an FTP of 250. */
+const allOut = (date: string) => ({ id: date, date, w: [900, 800, 600, 500, 420, 320, 278, 268, 262, 258, 250, 0, 0] });
+
 describe('the rules: how strong a conclusion is', () => {
   it('clear: two well-supported pieces the same way, none contra', () => {
     expect(judge([P('yes'), P('yes')])).toMatchObject({ strength: 'clear', lean: 'yes' });
@@ -134,10 +137,10 @@ describe('What am I good at, and what holds me back?', () => {
     expect('reason' in a && a.reason).toContain('power meter');
   });
   it('names the limiter from the rider’s own efforts against their own FTP; an old best makes it only likely', () => {
-    const fresh = profile(facts(rides(140, { power: true }), { curves: [w(262, addDays(T, -10), 270)] }));
+    const fresh = profile(facts(rides(140, { power: true }), { curves: [allOut(addDays(T, -10))] }));
     expect('strength' in fresh && fresh.strength).toBe('clear');
     expect('strength' in fresh && fresh.answer).toContain('What holds you back most is');
-    const old = profile(facts(rides(140, { power: true }), { curves: [w(262, addDays(T, -80), 270)] }));
+    const old = profile(facts(rides(140, { power: true }), { curves: [allOut(addDays(T, -80))] }));
     expect('strength' in old && old.strength).toBe('likely');
     expect('strength' in old && old.why).toContain('more than six weeks old');
   });
@@ -285,5 +288,36 @@ describe('the sentences for a rider with little on record (24 Dec 2026)', () => 
   it('one ride a week is a ride, not rides', () => {
     const weekly = Array.from({ length: 6 }, (_, k) => ({ ...rides(9)[0], id: `w${k}`, date: addDays(T, -7 * k - 1), seconds: 9000 }));
     expect(enough(facts([...weekly].reverse())).card!.label).toBe('a week · 1 ride');
+  });
+});
+
+describe('nothing is claimed without its evidence (24 Dec 2026, the tester’s faults 10, 17, 18, 19 and 27)', () => {
+  const ask = (r: Ride[], over: Partial<InsightFacts> = {}) => {
+    const goalDate = addDays(T, 60), projection = Array.from({ length: 90 }, (_, k) => ({ date: addDays(T, k - 29), ctl: 0, atl: 0, tsb: 0 }));
+    const pl = { goal: { kind: 'event', date: goalDate, name: 'Fondo', eventType: 'gran-fondo', priority: 'A' }, start: T, goalDate, requiredCtl: 37, projection } as InsightPlan;
+    return insights(facts(r, { plan: pl, ...over })).answers;
+  };
+  /** Ten rides at one steady effort: a best at every length, none of them all-out. */
+  const steadyBests = { id: 'c', date: addDays(T, -3), w: [260, 255, 250, 248, 245, 240, 236, 232, 228, 226, 222, 0, 0] };
+  it('no history: every answer is too early to say, and says what is missing', () => {
+    const all = ask([]);
+    expect(all.length).toBeGreaterThan(3);
+    for (const a of all) { expect(a.strength, a.id).toBe('early'); expect(a.needs!.length).toBeGreaterThan(20); expect(a.needs).not.toMatch(/usual weekly movement/); }
+  });
+  it('ten steady rides: no weakness is named, and no usual weekly movement is claimed', () => {
+    const r = rides(18, { power: true }), all = ask(r, { curves: [steadyBests] });
+    const p = all.find((a) => a.id === 'profile')!;
+    expect(p.strength).toBe('early'); expect(p.needs).toMatch(/all-out efforts at several lengths/);
+    expect(JSON.stringify(all)).not.toMatch(/usual weekly movement/);
+    expect(assess({ today: T, profile: { ftp: 250, lthr: 160 } as never, rides: r, wellness: [], planned: [], powerCurve: [60, 120, 300, 600, 1200, 1800].map((s, k) => ({ seconds: s, watts: [245, 240, 236, 232, 228, 226][k] })) }).limiterFrom).toBe('bests');
+  });
+  it('a full year with all-out efforts: the answer is given as before', () => {
+    const all = ask(rides(365, { power: true }), { curves: [allOut(addDays(T, -10))] });
+    expect(all.find((a) => a.id === 'profile')!.strength).toBe('clear'); expect(all.find((a) => a.id === 'event')!.strength).not.toBe('early');
+  });
+  it('a score of "ease off a little" is answered in the same words', () => {
+    const r = readiness(undefined, [], -16, { trainingDays: 20 });
+    if (r.band === 'ease') expect(ready(facts(rides(60), { readiness: r })).answer).toMatch(/ease off a little/);
+    expect(r.band).toBe('ease');
   });
 });

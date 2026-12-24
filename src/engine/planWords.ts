@@ -19,7 +19,7 @@ const loading = (w: Pick<PlanWeek, 'phase'>) => w.phase === 'base' || w.phase ==
 export function fitnessWords(o: { now: number; required: number; projected: number; from: string; by: string; tapers: boolean; max: number; raised: boolean }): string {
   const now = Math.round(o.now), weeks = (Date.parse(o.by) - Date.parse(o.from)) / (7 * 864e5), rate = weeks >= 1 ? (o.projected - now) / weeks : 0;
   const pace = rate >= 0.05 ? `, which is about ${points(rate)} a week on average` : '';
-  const line = `Your fitness is ${now} today${o.required ? `, and the goal needs about ${o.required}` : ''}. If you do every session, the plan is expected to take it to about ${o.projected}${whenWords(o.tapers)}, ${day(o.by)}${pace}.`;
+  const line = `Your fitness is ${now} today${o.now ? '' : ', because no training is on record yet'}${o.required ? `, and the goal needs about ${o.required}` : ''}. If you do every session, the plan is expected to take it to about ${o.projected}${whenWords(o.tapers)}, ${day(o.by)}${pace}.`;
   if (!(o.required > o.projected)) return line;
   const limit = ` The plan aims for a climb of no more than ${points(o.max)} in a training week${o.raised ? ', a little above the usual limit because your record shows that you recover well' : ''}.`;
   return `${line}${limit}${weeks >= 1 ? ` Reaching ${o.required} by then would take about ${points((o.required - now) / weeks)} a week on average.` : ''}`;

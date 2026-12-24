@@ -29,6 +29,16 @@ export interface CpFit {
   problem?: string;
 }
 
+/**
+ * Whether a rider's best efforts can be read as all-out ones (24 Dec 2026), as anything said of a weakness needs: together
+ * they fit a line (where there are enough of them for one), and the short ones are above the FTP, as any all-out effort of
+ * five minutes or less is. Ten steady rides have a best at every length and an all-out effort at none.
+ */
+export function bestsAllOut(efforts: Array<{ seconds: number; watts: number }>, ftp: number): boolean {
+  const fit = fitCp(efforts);
+  return !(fit && !fit.ok) && !efforts.some((e) => (e.seconds === 60 || e.seconds === 300) && e.watts > 0 && e.watts <= ftp);
+}
+
 /** Fit CP and W′ to best efforts. Needs at least three efforts spanning a five-fold range of lengths. */
 export function fitCp(efforts: Array<{ seconds: number; watts: number }>): CpFit | undefined {
   const pts = efforts.filter((e) => e.watts > 0 && FIT_SECONDS.includes(e.seconds)).sort((a, b) => a.seconds - b.seconds);

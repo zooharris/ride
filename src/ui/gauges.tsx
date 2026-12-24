@@ -86,7 +86,7 @@ export function Compass({ finish, heading, text }: { finish: Finish; heading?: n
       {(shadow) => [
         <g transform={`rotate(${turn} ${C} ${C})`} opacity={heading == null ? UNLIT : 1}>
           {Array.from({ length: 24 }, (_, i) => <line x1={C} y1={C - (i % 3 ? 64 : 60)} x2={C} y2={C - 69} class="g-tick" stroke-width="1.5" transform={`rotate(${i * 15} ${C} ${C})`} />)}
-          {['N', 'E', 'S', 'W'].map((l, i) => <text x={C} y={C - 46} text-anchor="middle" class={`g-rose${l === 'N' ? ' north' : ''}`} transform={`rotate(${i * 90} ${C} ${C}) rotate(${-i * 90 - turn} ${C} ${C - 51})`}>{l}</text>)}
+          {['N', 'E', 'S', 'W'].map((l, i) => <text x={C} y={C - 46} text-anchor="middle" class={`g-rose${l === 'N' && heading != null ? ' north' : ''}`} transform={`rotate(${i * 90} ${C} ${C}) rotate(${-i * 90 - turn} ${C} ${C - 51})`}>{l}</text>)}
         </g>,
         <path d="M85 12 L92 28 L78 28Z" class="g-point" filter={shadow} />,
         <text x={C} y="97" text-anchor="middle" class="g-num" font-size="34" opacity={heading == null ? UNLIT : 1}>{text}</text>,

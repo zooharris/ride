@@ -2465,10 +2465,10 @@ html:not([data-theme='red']) .wk-tile:not(.tone-none) .wk-bar2 .live { width: 7p
 @media (max-height: 700px) { .mn-grid:has(~ .mn-row + .mn-row + .mn-row) .mn-tile { min-height: 84px; padding: 8px 12px; gap: 2px; } .mn-grid:has(~ .mn-row + .mn-row + .mn-row) .mn-tile i { width: 22px; height: 22px; border-radius: 8px; } .mn-grid:has(~ .mn-row + .mn-row + .mn-row) ~ .mn-row { min-height: 52px; padding: 6px 14px; } }
 /* Words that were hard to read in the ordinary look, with nothing coloring the page (24 Dec). A dash for a number not known is
    quieter than a number, never faint; Red night's quieter red is as bright as reading needs. */
-:root { --unlit: .6; } [data-theme='red'] { --unlit: .97; }
+:root { --unlit: .64; } [data-theme='red'] { --unlit: 1; }
 .num.empty { opacity: var(--unlit); }
 [data-theme='night'] { --wx-storm: #FFA3A6; }
-[data-theme='night'] .g-rose.north { fill: #FF9CB0; }
+[data-theme='night'] .g-rose.north { fill: #FFC2CD; }
 [data-theme='night'] .fc-measure.on { color: #FFBE85; } [data-theme='day'] .fc-measure.on { color: #b34700; }
 [data-theme='night'] .wk-sc-of, [data-theme='night'] .wk-sc-steps { color: #5ADAF5; }
 [data-theme='night'] .climb-field .tl .cl-cap { color: #FFD770; }
@@ -2483,3 +2483,14 @@ html:not([data-theme='red']) .wk-tile:not(.tone-none) .wk-bar2 .live { width: 7p
 .before-hint .link { display: block; margin: 0 auto; }
 [data-theme='day'] .wx-hour em.wet, [data-theme='day'] .wx-day em.wet { color: #00708a; } [data-theme='red'] .wx-hour em.wet, [data-theme='red'] .wx-day em.wet { color: var(--ink); }
 .screen.home .today-cap.wx-cap { color: #6fd6ef; } [data-theme='day'] .screen.home .today-cap.wx-cap { color: #00708a; } [data-theme='red'] .screen.home .today-cap.wx-cap { color: var(--mute); }
+[data-theme='red'] .g-rim, [data-theme='red'] .g-label, [data-theme='red'] .chart-key .k-pw, [data-theme='red'] .tile.empty-place span { color: #ff4a3d; } [data-theme='red'] .g-rim, [data-theme='red'] .g-label { fill: #ff4a3d; }
+[data-theme='red'] .rm-btn small { opacity: 1; }
+/* A color-filled field in Red night was black writing on a dim red, unreadable in the easier zones: it is an outline of its red, as with a car behind. */
+html[data-theme='red'] .tile.filled { background: #000; box-shadow: inset 0 0 0 4px var(--z); }
+html[data-theme='red'] .tile.filled :is(.tl, .num, .tunit), html[data-theme='red'] .tile.filled .tl .gicon { color: #ff4a3d; }
+[data-theme='day'] .tile.empty-place span { color: #00708a; }
+/* On the smallest iPhone the scene is short, and its road ran through the words: the picture sits lower, the road under them. */
+@media (max-height: 680px) { .hero-card.scene .sky { height: calc(100% + 34px); } }
+/* Red night: marks drawn in a green or a blue come out nearly black under its wash, so they are red like the rest. */
+[data-theme='red'] .wk-sc-ring .left, [data-theme='red'] .home-tile .tile-icon { stroke: #ff4a3d; }
+[data-theme='red'] .pf-tag, [data-theme='red'] .map-start { background: #ff4a3d; color: #000; }

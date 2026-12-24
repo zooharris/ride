@@ -63,10 +63,13 @@ export function Summary({ ride, onDone, onDelete }: { ride: RideRecord; onDone: 
   const line = useMemo(() => rideLine(ride), [ride.id, ride.trimmed]);
   const head: Array<[string, string]> = [[dist(m.dist), u ? 'mi' : 'km'], [clockText(m.movSecs), '']];
   if (m.asc > 0 || line) head.push([alt(m.asc), u ? 'ft up' : 'm up']);
+  const [tall, setTall] = useState(() => (typeof window === 'undefined' ? 900 : window.innerHeight));
+  useEffect(() => { const read = () => setTall(window.innerHeight); window.addEventListener('resize', read); return () => window.removeEventListener('resize', read); }, []);
+  const small = tall < SUMMARY_FIT.keyBelowPx;
   const lead = metricsOf(hub.settings), own = lead === 'effective', x = figuresOf(ride, lead);
   const stats: Array<[string, string, string]> = [
     ['Avg speed', spd(m.spdAvg), u ? 'mph' : 'km/h'], ['Max speed', spd(m.spdMax), u ? 'mph' : 'km/h'], ['Elapsed', clockText(m.secs), ''],
-    ['Avg power', n0(m.pAvg), 'W'], [own ? 'Eff. power' : 'Weighted power', n0(x.power), 'W'], [own ? 'Eff. intensity' : 'Intensity', x.intensity == null ? '––' : x.intensity.toFixed(2), ''],
+    ['Avg power', n0(m.pAvg), 'W'], [own ? 'Eff. power' : small ? 'Weighted' : 'Weighted power', n0(x.power), 'W'], [own ? 'Eff. intensity' : 'Intensity', x.intensity == null ? '––' : x.intensity.toFixed(2), ''],
     ['Max power', n0(m.pMax), 'W'], ['Work', n0(m.kj), 'kJ'], [own ? 'Eff. load' : 'Training load', n0(x.load), ''],
     ['Avg heart', n0(m.hrAvg), 'bpm'], ['Max heart', n0(m.hrMax), 'bpm'], ['Cadence', n0(m.cadAvg), 'rpm'],
   ];
@@ -80,9 +83,6 @@ export function Summary({ ride, onDone, onDelete }: { ride: RideRecord; onDone: 
   };
   // The smallest phone (brief 2.4): no color key under the chart; and if the map is still shorter than it was before
   // the redesign, the grid's rows are packed closer.
-  const [tall, setTall] = useState(() => (typeof window === 'undefined' ? 900 : window.innerHeight));
-  useEffect(() => { const read = () => setTall(window.innerHeight); window.addEventListener('resize', read); return () => window.removeEventListener('resize', read); }, []);
-  const small = tall < SUMMARY_FIT.keyBelowPx;
   const mapBox = useRef<HTMLDivElement>(null);
   const [tight, setTight] = useState(false);
   useLayoutEffect(() => {

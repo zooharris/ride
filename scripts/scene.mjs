@@ -79,9 +79,10 @@ export const inPage = () => {
     if (p.ride) {
       h.run ??= (h.useWorkout({ workout: p.ride.workout, basis: p.ride.basis }), h.newRun());
       const at = p.ride.at === 'end' ? 1e6 : p.ride.step != null ? h.run.timeline[p.ride.step].start + (p.ride.into ?? Math.min(12, h.run.timeline[p.ride.step].seconds / 3)) : p.ride.at;
-      const hr = p.ride.basis === 'hr', b0 = h.run.at(at).band, now = b0.high ? b0.low ? b0.mid - 6 : b0.high * 0.9 : hr ? 131 : 214;
+      const hr = p.ride.basis === 'hr', b0 = h.run.at(at).band, // The number now stands clear of the step so far, so each has its own place on the bar.
+        now = b0.high ? b0.low ? b0.low - (b0.high - b0.low) * 0.5 : b0.high * 0.45 : hr ? 131 : 214;
       if (hr) l.hr = Math.round(now); else l.p3 = l.power = Math.round(now);
-      const base = h.run.at(at, now), so = b0.high ? b0.low ? b0.mid + 2 : b0.high * 0.86 : undefined;
+      const base = h.run.at(at, now), so = b0.high ? b0.low ? b0.high - (b0.high - b0.low) * 0.12 : b0.high * 0.86 : undefined;
       h.workoutNow = { ...base, soFar: so, soFarKind: hr ? 'average' : h.settings.metrics === 'conventional' ? 'weighted' : 'effective', tone: so ? 'inside' : undefined };
       Object.assign(l, { wkAvg: b0.high ? b0.mid : 212, wkLeft: base.left, wkTotalLeft: base.totalLeft });
     } else if (p.workout) {

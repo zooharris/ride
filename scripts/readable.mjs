@@ -191,7 +191,9 @@ for (const look of LOOKS) {
       strips.add(strip);
       const found = []; if (colors) seen.set(colors, found);
       const T0 = performance.now(); const items = await tab.evaluate(() => window.toMeasure()); const T1 = performance.now();
-      const shot = async (c) => { await tab.evaluate((c) => { document.documentElement.classList.remove('shot-a', 'shot-n', 'shot-m'); document.documentElement.classList.add(c); }, c); const { data } = await cdp.send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true, clip: { x: 0, y: 0, width: W, height: H, scale: DPR } }); return raw(Buffer.from(data, 'base64')); };
+      const shot = async (c) => { await tab.evaluate((c) => { document.documentElement.classList.remove('shot-a', 'shot-n', 'shot-m'); document.documentElement.classList.add(c); }, c); 
+        // On a busy machine the browser now and then cannot take a picture at once: it is asked again.
+        for (let k = 0; ; k++) { try { const { data } = await cdp.send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true, clip: { x: 0, y: 0, width: W, height: H, scale: DPR } }); return raw(Buffer.from(data, 'base64')); } catch (e) { if (k >= 4) throw e; await tab.waitForTimeout(1500); } } };
       const take = async () => ({ red: look === 'red', a: await shot('shot-a'), n: await shot('shot-n'), m: await shot('shot-m') });
       let shots = await take();
       // A live map can be caught half drawn, its words not yet on the picture. Words with no contrast at all are therefore

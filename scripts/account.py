@@ -50,6 +50,13 @@ apps = call("GET", "apps?filter[bundleId]=cycling.antogo.grandtour")
 mine = [a for a in (apps or {}).get("data", []) if a["attributes"]["bundleId"] == "cycling.antogo.grandtour"]
 print("App Store Connect listing:", "present, named " + mine[0]["attributes"]["name"] if mine else "none yet")
 if mine:
+    if "declare" in sys.argv:
+        # Todd's declaration (24 Dec 2026): only the system's own secure web connection is used.
+        for x in (call("GET", f"builds?filter[app]={mine[0]['id']}&limit=5") or {}).get("data", []):
+            if x["attributes"].get("usesNonExemptEncryption") is None:
+                r = call("PATCH", f"builds/{x['id']}", {"data": {"type": "builds", "id": x["id"], "attributes": {"usesNonExemptEncryption": False}}})
+                print("build", x["attributes"]["version"], "encryption answer:", "sent" if r else "refused")
+        time.sleep(20)
     b = call("GET", f"builds?filter[app]={mine[0]['id']}&sort=-uploadedDate&limit=5")
     for x in (b or {}).get("data", []):
         d = (call("GET", f"builds/{x['id']}/buildBetaDetail") or {}).get("data") or {}

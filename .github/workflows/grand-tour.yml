@@ -28,7 +28,7 @@ jobs:
       - run: pip install --quiet "pyjwt[crypto]==2.10.1"
       - name: The developer account
         env:
-          MODE: ${{ contains(github.event.head_commit.message, '[register]') && 'register' || 'look' }}
+          MODE: ${{ contains(github.event.head_commit.message, '[register]') && 'register' || contains(github.event.head_commit.message, '[declare]') && 'declare' || 'look' }}
         run: |
           set -o pipefail
           python scripts/account.py "$MODE" 2>&1 | tee account.txt

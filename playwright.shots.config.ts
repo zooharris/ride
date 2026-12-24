@@ -15,6 +15,8 @@ const VERSIONS = [
   { name: 'iphone', use: { viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: IPHONE }, metadata: { app: 'ios', width: 600 } },
   { name: 'ipad', use: { viewport: { width: 820, height: 1180 }, deviceScaleFactor: 1.5, hasTouch: true, userAgent: IPAD }, metadata: { app: 'ios', width: 900 } },
 ];
+/** Where the two copies of the site answer: SHOTS_PORT and SHOTS_MAP_PORT move them, when another run on this machine has the usual ones. */
+const PORT = process.env.SHOTS_PORT ?? '4173', MAP_PORT = process.env.SHOTS_MAP_PORT ?? '4175';
 const LOOKS = ['light', 'dark'] as const;
 
 export default defineConfig({
@@ -23,13 +25,13 @@ export default defineConfig({
   expect: { timeout: 15_000 },
   workers: Number(process.env.SHOTS_WORKERS) || 1,
   reporter: 'list',
-  use: { baseURL: 'http://localhost:4173/ride/', serviceWorkers: 'block', actionTimeout: 30_000, ...devices['Desktop Chrome'], ...chrome },
+  use: { baseURL: `http://localhost:${PORT}/ride/`, serviceWorkers: 'block', actionTimeout: 30_000, ...devices['Desktop Chrome'], ...chrome },
   // Each version in each look: the project's name is the end of the picture's name (today-iphone-light.webp).
   projects: VERSIONS.flatMap((v) => LOOKS.map((look) => ({ name: `${v.name}-${look}`, use: { ...devices['Desktop Chrome'], ...chrome, ...v.use, colorScheme: look }, metadata: v.metadata }))),
   // The journeys' made-up town, for the ride with a map (shots/more.spec.ts), and the copy of the site that asks it.
   globalSetup: './journeys/mapServer.ts',
   webServer: [
-    { command: 'npx vite preview --port 4173 --strictPort', url: 'http://localhost:4173/ride/', reuseExistingServer: true, timeout: 60_000 },
-    { command: 'npx vite build --outDir dist-journeys --emptyOutDir --logLevel warn && npx vite preview --outDir dist-journeys --port 4175 --strictPort', env: { VITE_MAP_ORIGIN: MAP_STANDIN_ORIGIN }, url: 'http://localhost:4175/ride/', reuseExistingServer: true, timeout: 240_000 },
+    { command: `npx vite preview --port ${PORT} --strictPort`, url: `http://localhost:${PORT}/ride/`, reuseExistingServer: true, timeout: 60_000 },
+    { command: `npx vite build --outDir dist-journeys --emptyOutDir --logLevel warn && npx vite preview --outDir dist-journeys --port ${MAP_PORT} --strictPort`, env: { VITE_MAP_ORIGIN: MAP_STANDIN_ORIGIN }, url: `http://localhost:${MAP_PORT}/ride/`, reuseExistingServer: true, timeout: 240_000 },
   ],
 });

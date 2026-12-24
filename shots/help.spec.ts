@@ -14,6 +14,9 @@ import { PICTURE_TIME, season, spring } from './season';
  * the player. The page's clock is run forward for it, so the app rides every second of it as it would on the day.
  */
 const OUT = join(process.cwd(), 'public', 'help');
+// The journeys' own copy of the site: only there may the simulated trainer stand for a real one, so that the ride pictured
+// counts, as a rider's would, and is not marked as practice (player/hub madeUp).
+test.use({ baseURL: `http://localhost:${process.env.SHOTS_MAP_PORT ?? 4175}/ride/` });
 /** Today's two sessions, from the Library: a pyramid of threshold efforts, and strength for the upper body. */
 const RIDE = { id: 'b2-thr-pyramid', name: 'Hawksbill' };
 const STRENGTH = 'lib-str-upper-back';
@@ -21,6 +24,7 @@ const STRENGTH = 'lib-str-upper-back';
 /** The page is told it is inside the installed app of this kind, so every picture carries that version's own words. */
 async function asApp(context: BrowserContext, kind: string): Promise<void> {
   await context.addInitScript((k) => {
+    localStorage.setItem('antogo-journeys-real-rider', '1');
     const w = window as unknown as { antogoApp: unknown; __found?: (list: unknown[]) => void };
     w.antogoApp = {
       kind: k,
@@ -81,7 +85,7 @@ test('the pictures in Help', async ({ page, context, browser }, info) => {
   /** Every page's clock starts at the same made-up morning, and runs on from there. */
   const morning = (p: Page) => p.clock.install({ time: new Date(PICTURE_TIME) });
   const fresh = async () => {
-    const c = await browser.newContext({ ...info.project.use, serviceWorkers: 'block' });
+    const c = await browser.newContext({ ...info.project.use, baseURL: `http://localhost:${process.env.SHOTS_MAP_PORT ?? 4175}/ride/`, serviceWorkers: 'block' });
     await asApp(c, app);
     const p = await c.newPage();
     await morning(p);

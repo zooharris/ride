@@ -2,6 +2,7 @@ import { test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { answers, go, setUp } from '../journeys/rider';
+import { LESSONS } from '../src/ui/help/lessons/lessons';
 import { NOW, onTheDay, prepare, SAFE, shooter } from './shots';
 
 /**
@@ -143,4 +144,16 @@ test('a rider with no FTP', async ({ page, context }, info) => {
   await go(page, '#/play/workout/lib-ss-3x15'); await at.take(page, 'ranges-no-ftp-player');
   await go(page, '#/play/workout/lib-ramp'); await at.take(page, 'ranges-no-ftp-player-ramp');
   await go(page, '#/library'); await page.waitForTimeout(500); await page.screenshot({ path: join(OUT, info.project.name, 'ranges-no-ftp-library.png') });
+});
+
+/** Help's pages on ranges, versions and the plan's STC limit (Stage D), and the lesson on STC demand. */
+test('Help on ranges', async ({ page, context }, info) => {
+  test.skip(!OUT || !/ranges/.test(process.env.PICTURES_ONLY ?? ''), 'run through npm run pictures -- <folder> --only ranges');
+  const { app, size } = info.project.metadata as { app: string; size: string };
+  const at = shooter(join(OUT, info.project.name), SAFE[size]);
+  await prepare(context, app);
+  await page.clock.setFixedTime(NOW);
+  await answers(page);
+  await onTheDay(() => setUp(page, 'power'));
+  for (const id of ['library-ranges', 'library-easy', 'library-steps', 'plan-stc-limit', 'sending-version', LESSONS.find((l) => l.lesson === 13)!.id]) { await go(page, `#/help/${id}`); await at.take(page, `ranges-help-${id}`); }
 });

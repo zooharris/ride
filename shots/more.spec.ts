@@ -14,7 +14,7 @@ import { PICTURE_TIME, season, spring } from './season';
  * asks it for them (playwright.shots.config.ts), and the outdoor rides are given a route along that town's roads.
  */
 const OUT = join(process.cwd(), 'public', 'help');
-test.use({ baseURL: 'http://localhost:4175/ride/' });
+test.use({ baseURL: `http://localhost:${process.env.SHOTS_MAP_PORT ?? 4175}/ride/` });
 
 /** Five laps on the made-up town's own roads: its streets, past the park, and home on the Creek Trail. */
 function laps(distance: number[]): { data: number[]; data2: number[] } {

@@ -224,6 +224,7 @@ export function Today({ data }: { data: AppData }) {
       <PageHead help="today" eyebrow={fmtDate(date)} title={profile.name ? `Hello, ${profile.name.split(' ')[0]}` : 'Today'}>
         <div class="sync-stack">
           <button class="btn sm" onClick={sync} disabled={busy === 'sync' || syncState.running || connected === false}><Icon.sync size={15} />{busy === 'sync' || syncState.running ? 'Syncing…' : 'Sync'}</button>
+          {connected === false && <span class="sync-when">Nothing is connected to sync with</span>}
           {connected && <span class={`sync-when${line.failed ? ' failed' : ''}`}>{line.text}</span>}
         </div>
       </PageHead>

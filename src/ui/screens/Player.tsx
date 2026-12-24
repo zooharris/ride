@@ -275,7 +275,7 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
       : trainer ? { head: 'This test needs a trainer Antogo can control', text: 'The trainer has to hold one set power until you can’t. The one connected can’t be controlled from here.', action: ['Choose another trainer', () => setOpen('trainer')] }
       : { head: 'Connect your trainer to start', text: 'This test needs a trainer Antogo can control: it holds one set power until you can’t.', action: ['Choose your trainer', () => setOpen('trainer')] })
     : numberBlocked ? { head: unknownNumber === 'ftp' ? 'Your FTP is not known yet' : 'Your threshold heart rate is not known yet',
-      text: `This ride's ${unknownNumber === 'ftp' ? 'watts are' : 'heart rates are'} percentages of it, so there is nothing to hold you to. The test in your plan finds it${other ? `; or ride this by ${other === 'hr' ? 'heart rate' : 'power'}` : ''}.`,
+      text: `This ride's ${unknownNumber === 'ftp' ? 'watts are' : 'heart rates are'} percentages of it, so there is nothing to hold you to. ${unknownNumber === 'ftp' ? 'The Ramp Test in the Library finds it' : 'The threshold heart-rate test in the Library finds it'}${other ? `; or ride this by ${other === 'hr' ? 'heart rate' : 'power'}` : ''}.`,
       action: other ? [other === 'hr' ? 'Ride by heart rate' : 'Ride by power', () => pick(other)] : undefined }
     : byBreath ? { head: 'Waiting for breathing', text: choice.says, action: ['Ride by heart rate instead', () => pick('hr')] }
     : choice.needsPower ? { head: 'This workout needs a power meter', text: 'Connect a power meter, or a smart trainer that measures power, to ride it.', action: ['Choose power', () => setOpen('watts')] }

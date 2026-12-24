@@ -629,7 +629,7 @@ export async function sendPlanned(c: IntervalsCredentials, p: PlannedWorkout, w:
   const asked = choice?.basis ?? base.basis;
   const sent: SendChoice = {
     basis: asked === 'breath' ? (breathOk ? 'breath' : basisFor(w, preferred)) : w.bases.includes(asked) ? asked : basisFor(w, asked),
-    where: two ? (choice?.where ?? base.where ?? defaultWhere(p, w, plans)) : undefined,
+    where: two ? (choice?.where ?? base.where ?? defaultWhere(p, w, plans)) : sendDefault(p, w, preferred, plans).where,
   };
   if (p.icuEventId) { try { await deleteEvent(c, p.icuEventId); } catch { /* already gone: harmless */ } }
   const byBreath = sent.basis === 'breath';

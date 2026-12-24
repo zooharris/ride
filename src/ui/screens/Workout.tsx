@@ -101,8 +101,8 @@ export function WorkoutScreen({ data, id, params }: { data: AppData; id: string;
   // for this rider: one length, load and intensity in both (24 Dec 2026).
   const where: Where = look ?? whereFor(plannedEntry, w, plans);
   const s = shown(w, profile, where, rampStep), drawn = s.w, isRamp = w.test === 'ramp', words = rampWords(knownFtp(profile), rampStep);
-  const neither = !knownFtp(profile) && !knownLthr(profile);
   const outdoorDay = !!plannedEntry && plannedEntry.status !== 'completed' && planSays(plannedEntry, plans) === 'outdoor';
+  const neither = !knownFtp(profile) && !knownLthr(profile);
 
   async function schedule(date: string) {
     // This page is a session of the calendar: riding it on another day moves it there, as dragging it on the calendar does (24 Dec 2026). A second copy of it is never placed.
@@ -194,12 +194,12 @@ export const trainerOnlyWhy = (w: Pick<Workout, 'test'>): string => (w.test === 
   ? 'a workout on a bike computer or watch is a fixed list of steps, and this one goes on until you can’t.'
   : 'the trainer has to hold each of its steps at a set wattage.');
 
-  const [sending, setSending] = useState(false);
-  const setSendMsg = toast;
-  async function sendWalk() {
 /** Strength, mobility and walk sessions: the checklist is the player. */
 function SessionScreen({ w, backHref, planned, recording, history, units, milesOn, basis, maxHr, lthr, hr, thresholdPace, onRemove, changeButtons, changeSheet, onDownload }: { w: NonNullable<ReturnType<typeof findWorkout>>; backHref: string; planned?: PlannedWorkout; recording?: Ride; history: PlannedWorkout[]; units: 'imperial' | 'metric'; milesOn: boolean; basis: 'power' | 'hr'; maxHr: number; lthr: number; hr?: HrProfile; thresholdPace?: number; onRemove?: () => void; changeButtons?: ComponentChildren; changeSheet?: ComponentChildren; onDownload?: () => void }) {
   const [adding, setAdding] = useState(false);
+  const [sending, setSending] = useState(false);
+  const setSendMsg = toast;
+  async function sendWalk() {
     if (!planned) return;
     const c = await credentials();
     if (!c) { setSendMsg({ ok: false, text: 'Sending a session straight to a bike computer or watch goes through Intervals.icu, which is not connected. You can connect it in Settings, or save the session as a file under Settings, Export to other apps.' }); return; }

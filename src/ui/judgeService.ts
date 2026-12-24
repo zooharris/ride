@@ -515,7 +515,7 @@ export async function dayJudgment(data: AppData, date = today()): Promise<DayJud
   return judgeTheDay({
     date, readiness: ready, setAside, loads: loadsOf(data.rides),
     yesterdayKind, morningAfterCost, performance, week,
-    hours: av?.hours, rideAllowed: (d) => !kindAllowed('ride', d, { availability: av, away }), rides,
+    hours: av?.hours, rideAllowed: (d) => !kindAllowed('ride', d, { availability: av, away }), outdoor: (d) => !!av?.outdoor[dowOf(d)], rides,
   });
 }
 

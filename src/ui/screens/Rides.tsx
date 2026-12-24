@@ -692,7 +692,7 @@ function MatchByHand({ ride: r, data }: { ride: Ride; data: AppData }) {
     .map((p) => ({ p, w: findWorkout(data.mine, p.workoutId) }))
     .filter((x): x is { p: PlannedWorkout; w: NonNullable<typeof x.w> } => !!x.w)
     .sort((a, b) => (a.w.kind === r.sport ? 0 : 1) - (b.w.kind === r.sport ? 0 : 1) || dist(a.p) - dist(b.p));
-  if (!options.length) return null;
+  if (!options.length) return <p class="faint small" style="margin:4px 0 0">Not matched to a planned session, and none within a week either side is waiting to be done.</p>;
   const chosen = options.find((x) => x.p.id === pick);
   const go2 = async () => {
     if (!chosen) return;

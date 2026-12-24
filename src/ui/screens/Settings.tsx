@@ -253,7 +253,7 @@ export function Settings({ data }: { data: AppData }) {
         </div>
         <div class="field" style="margin-top:14px"><label>Days you can ride</label>
           <div class="chips">{dayOrder().map((i) => <button key={i} class={`chip${p.rideDays.includes(i) ? ' on' : ''}`} onClick={() => upd('rideDays', p.rideDays.includes(i) ? p.rideDays.filter((x) => x !== i) : [...p.rideDays, i].sort())}>{DAY_SHORT[i]}</button>)}</div>
-          {!p.rideDays.length && <p class="faint small" style="margin:4px 0 0">Not chosen yet. A plan asks which days you can ride when you make one.</p>}</div>
+          {!p.rideDays.length && <p class="faint small" style="margin:4px 0 0">None chosen here. A plan does not use these: it asks for your days when you make it.</p>}</div>
       </section>
 
       <MetricsSetting />

@@ -173,9 +173,11 @@ export async function uploadRide(id: string): Promise<UploadResult> {
     void import('../health').then((m) => m.saveSession(id)).catch(() => undefined);
   }
   const day = r.date === today() ? "today's" : `${new Date(r.date + 'T12:00').toLocaleDateString(undefined, { weekday: 'long' })}'s`;
-  const text = r.simulated ? `Saved as a practice ride. It counts toward nothing${r.workoutId ? ', and the session is still to do' : ''}. ${PRACTICE_WHERE}`
-    : tiny ? `Saved. ${UNDER_FIVE}${r.workoutId ? ' The session is still on your calendar.' : ''}`
-    : tooShort ? `Saved. Too short to count as ${r.name}, so it's saved as a ride on its own. The session is still on your calendar.`
+  // Only a ride started from the calendar has a session there that is still to do.
+  const planned = r.plannedId ? await db.planned.get(r.plannedId) : undefined, toDo = !!planned && planned.status !== 'completed';
+  const text = r.simulated ? `Saved as a practice ride. It counts toward nothing${toDo ? ', and the session is still to do' : ''}. ${PRACTICE_WHERE}`
+    : tiny ? `Saved. ${UNDER_FIVE}${toDo ? ' The session is still on your calendar.' : ''}`
+    : tooShort ? `Saved. Too short to count as ${r.name}, so it's saved as a ride on its own.${toDo ? ' The session is still on your calendar.' : ''}`
     : !entry ? 'Saved.' : entry.added ? `Saved, and added to ${day} calendar as done.` : `Saved, and matched to ${r.name} on ${day} calendar.`;
   const done = (activityId: string): UploadResult => ({ ok: true, text, activityId, matched: entry ? r.name : undefined, tooShort });
 

@@ -1,12 +1,12 @@
 import { loadsOf, metricNames, midSentence } from '../engine/metrics';
 import type { HrNumbers } from '../engine/mornings';
-import type { Fitness, PlannedWorkout, Ride, Wellness, Workout } from '../engine/types';
+import type { Fitness, PlannedWorkout, Profile, Ride, Wellness, Workout } from '../engine/types';
 import { addDays } from '../engine/load';
 import { aerobicPoints, dailyLoad, rollingDays, rollingMean } from '../engine/progress';
 import { DAY_KIND_PHRASE, dayKind } from '../engine/mornings';
 import { formBands, LineChart, type ChartMarker, type ChartSeries } from './LineChart';
 import { findWorkout } from './store';
-import { plannedTss } from './week';
+import { loadNotKnown, plannedTss } from './week';
 import { GLOSSARY } from './glossary';
 import { monthYear, readinessSeries } from './derived';
 import { SOURCE_CHANGED, SOURCE_KIND_OF, sourceChangeDays } from '../engine/sourceMarks';
@@ -63,6 +63,8 @@ export interface OverlayData {
   hr?: HrNumbers;
   /** Weight in pounds. */
   imperial: boolean;
+  /** The rider, for a planned session whose load needs a number of theirs. */
+  rider?: Profile;
 }
 
 export const hm = (h: number) => { const m = Math.round(h * 60); return `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}`; };
@@ -108,6 +110,8 @@ export function FitnessChart({ series, projection = [], range = '3m', events = [
   const first = all[0].date, last = all[all.length - 1].date;
 
   const lines: ChartSeries[] = [];
+  // Days ahead with a session whose load is not known yet: no bar for it, and the day says so.
+  const notKnown = new Set<string>();
   if (has('fitness')) lines.push({ name: 'fitness', group: 'fitness', color: 'var(--info)', values: histOnly((f) => f.ctl), width: 2.2, explain: GLOSSARY.fitness.short });
   if (has('fatigue')) lines.push({ name: 'fatigue', group: 'fatigue', color: 'var(--fat)', values: histOnly((f) => f.atl), width: 1.3, explain: GLOSSARY.fatigue.short });
   if (has('form')) lines.push({ name: 'form', group: 'form', color: 'var(--ink-3)', values: histOnly((f) => f.tsb), width: 1.2, explain: GLOSSARY.form.short, format: signed });
@@ -125,7 +129,8 @@ export function FitnessChart({ series, projection = [], range = '3m', events = [
       for (const p of data.planned) {
         if (p.date <= dates[n - 1] || (p.status !== 'planned' && p.status !== 'sent')) continue;
         const w = findWorkout(data.mine, p.workoutId);
-        if (w) plannedOn.set(p.date, (plannedOn.get(p.date) ?? 0) + plannedTss(w, p));
+        if (w && loadNotKnown(w, data.rider)) notKnown.add(p.date);
+        else if (w) plannedOn.set(p.date, (plannedOn.get(p.date) ?? 0) + plannedTss(w, p));
       }
       lines.push({ name: `daily ${midSentence(metricNames().load)}`, color: 'var(--ride)', kind: 'bars', projectedFrom: n, explain: `${metricNames().load} done each day; beyond today, what the calendar plans`,
         values: dates.map((d, i) => { const v = i < n ? done.get(d)?.tss : plannedOn.get(d); return v ? Math.round(v) : null; }) });
@@ -176,7 +181,7 @@ export function FitnessChart({ series, projection = [], range = '3m', events = [
   const ridesOn = new Map<string, Ride[]>();
   for (const r of data?.rides ?? []) { const l = ridesOn.get(r.date) ?? []; l.push(r); ridesOn.set(r.date, l); }
   const suffix = (i: number) => {
-    if (i >= n) return ' · planned';
+    if (i >= n) return ` · planned${notKnown.has(dates[i]) ? `; the Ramp Test’s ${midSentence(metricNames().load)} is not known yet` : ''}`;
     if (!data) return '';
     const d = dates[i];
     const today = (ridesOn.get(d) ?? []).map((r) => `${r.name}, ${dur(r.seconds)}`).join('; ');

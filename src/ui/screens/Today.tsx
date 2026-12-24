@@ -203,7 +203,7 @@ export function Today({ data }: { data: AppData }) {
 
   const last = series[series.length - 1];
   const projEnd = lastPlannedDate(data.planned, date);
-  const projection = last && projEnd ? projectFitness(last, data.planned, data.mine, projEnd > addDays(date, 180) ? addDays(date, 180) : projEnd) : [];
+  const projection = last && projEnd ? projectFitness(last, data.planned, data.mine, projEnd > addDays(date, 180) ? addDays(date, 180) : projEnd, data.profile) : [];
   const event = active && eventOn([active], date);
   const events = active && active.goal.kind === 'event' ? [{ date: active.goalDate, label: 'event' }] : [];
 

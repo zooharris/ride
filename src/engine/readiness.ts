@@ -122,6 +122,13 @@ export function formScore(tsb: number): number {
   return 70;
 }
 
+/** The lowest form, as a whole number, that reads as Ready by itself. */
+export function READY_FORM(): number {
+  let n = Math.ceil(fixedNumbers().form.building);
+  while (bandOf(Math.round(formScore(n - 1))) === 'go') n--;
+  return n;
+}
+
 /** One input's score for a morning, or undefined when it has no value or no normal. */
 function inputScore(w: Wellness | undefined, baseline: Wellness[], key: Key): number | undefined {
   const v = w?.[key];

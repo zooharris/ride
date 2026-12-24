@@ -49,6 +49,8 @@ import type { Change, Replan } from '../../engine/adapt';
 import type { DayNote } from '../../engine/types';
 import type { ReadinessDriver } from '../../engine/readiness';
 import { NOT_KNOWN } from '../../engine/known';
+import { READY_FORM } from '../../engine/readiness';
+import { reasonFor } from '../../engine/rideReason';
 import { toast } from '../Toast';
 import { Empty, PageHead } from '../PageHead';
 import { RideNotices } from '../RideNotices';
@@ -207,6 +209,8 @@ export function Today({ data }: { data: AppData }) {
   const event = active && eventOn([active], date);
   const events = active && active.goal.kind === 'event' ? [{ date: active.goalDate, label: 'event' }] : [];
 
+  // With nothing on record, fitness, fatigue and form have no figure: a nought would read as a measurement (24 Dec 2026).
+  const onRecord = data.rides.length ? series : [];
   const line = syncLine(syncState, new Date());
   // Batch 9 B: say plainly when the score does not rest on every input.
   const gap = missingText(ready, wellnessSetAside);
@@ -365,11 +369,11 @@ export function Today({ data }: { data: AppData }) {
             <a href="#/lab/chart/overlay?on=readiness,fatigue,load&r=6w" class="rd-dial-link" aria-label="Readiness over time"><ReadinessDial score={ready.known ? ready.score : undefined} band={ready.band} waiting={waiting} /></a>
             <p class="rd-advice">{waiting ? gap : <>{bandText}.{gap && <> <span class="faint">{gap}</span></>}</>}</p>
           </div>
-          <ReadinessRows data={data} date={date} series={series} drivers={ready.drivers} />
+          <ReadinessRows data={data} date={date} series={onRecord} drivers={ready.drivers} />
           {wellnessSetAside ? (
             <p class="small" style="margin-top:10px;color:var(--warn)">The day is also left out of your four-week normal.</p>
           ) : (
-            <p class="faint small" style="margin-top:10px">Each number is compared with your own normal range over the last four weeks; a morning at your normal is Ready. The score weighs HRV most, then sleep, heart rate overnight, breathing rate and form. Lines show the last two weeks; green is better than normal, red worse. Tap the dial for readiness over time.</p>
+            <p class="faint small" style="margin-top:10px">{ready.drivers.some((d) => d.normal != null) ? 'Each overnight reading is compared with your own normal range over the last four weeks, and a morning at your normal is Ready. ' : ready.known ? 'This score comes from your form alone, because there are no overnight readings to compare with your normal. ' : ''}{ready.known ? `Form is read on its own scale, where ${signed(READY_FORM())} or higher is Ready. ` : ''}The score weighs HRV most, then sleep, heart rate overnight, breathing rate and form. Lines show the last two weeks. Green is better than normal and red is worse. Tap the dial for readiness over time.</p>
           )}
           {data.wellnessAll.length === 0 && <p class="faint small" style="margin-top:10px">HRV, sleep and resting heart rate appear once {APP_SHORT_NAME} has a source of overnight readings: a watch, ring or service you connect in <a href="#/settings/connections">Settings, Connections</a>.</p>}
           <DayNoteEditor date={date} note={todayNote} hasWellness={data.wellnessAll.some((w) => w.date === date)} />
@@ -382,7 +386,7 @@ export function Today({ data }: { data: AppData }) {
           <RangePicker value={range} onChange={pickRange} />
         </div>
         <div class="panel">
-          <FitnessTiles series={series} />
+          <FitnessTiles series={onRecord} />
           <FitnessChart series={series} range={range} projection={projection} events={events} />
         </div>
         <How>Hover or touch the chart to read any day. Form is fitness minus fatigue. It runs below zero while fitness is being built (the blue band), returns toward zero in a recovery week, and should sit above zero on an event day. Dashed lines carry all three forward over what is on your calendar, every session done as planned; form is the mirror of fatigue because fitness moves slowly. Tap or hover over a band or a line for more.</How>
@@ -491,6 +495,8 @@ export function readinessAdvice(band: 'go' | 'ease' | 'easy' | 'rest', kinds: st
 
 
 /** Fitness, fatigue and form today, each with its change over the last seven days. */
+const signed = (n: number) => (n < 0 ? `−${-n}` : n > 0 ? `+${n}` : '0');
+
 function FitnessTiles({ series }: { series: ReturnType<typeof fitnessFromRides> }) {
   const now = series[series.length - 1], ago = valueDaysAgo(series, 7);
   const tile = (label: string, v: number | undefined, prev: number | undefined, color: string, help: string, signed = false) => {

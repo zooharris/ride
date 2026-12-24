@@ -358,7 +358,7 @@ export function ready(f: InsightFacts): Answer {
   let why = strength === 'mixed' ? 'your readings point both ways, so both are shown.' : strength === 'clear' ? 'your training load and this morning’s readings agree.' : v.why;
   if (r.formOnly || (formKnown && pieces.length === 1)) { strength = 'likely'; why = 'it rests on your training load alone. There are no overnight readings this morning to confirm it.'; }
   else if (r.missing.length && strength === 'clear') { strength = 'likely'; why = `${r.missing.join(' and ')} ${r.missing.length === 1 ? 'has' : 'have'} not arrived this morning, so part of the usual picture is missing.`; }
-  const answer = { go: 'Yes. You are ready for a hard session.', ease: 'Yes, with care. Keep the hard part controlled.', easy: 'Not today. An easy day will serve you better.', rest: 'No. Today is a day to rest.' }[r.band];
+  const answer = { go: 'Yes. You are ready for a hard session.', ease: 'Yes, but ease off a little. Keep the hard part controlled.', easy: 'Not today. An easy day will serve you better.', rest: 'No. Today is a day to rest.' }[r.band];
   return {
     id: 'ready', ask: QUESTIONS.ready, strength, answer, why, supporting, contra,
     card: { value: `${r.score}`, label: formKnown ? `readiness · form ${sgn(now.tsb)}, ${z.name.toLowerCase()}` : 'readiness' }, spark: 'form',

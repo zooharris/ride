@@ -18,7 +18,7 @@ struct EditorSheet: View {
         NavigationStack {
             switch target {
             case .face(let face): FaceEditor(face: face)
-            case .slot(let face, let slot): MetricPicker(face: face, slot: slot)
+            case .slot(let face, let slot): MetricPicker(face: face, slot: slot, offersFaceSettings: true)
             }
         }
     }
@@ -107,19 +107,37 @@ struct FaceEditor: View {
 struct MetricPicker: View {
     let face: FaceStyle
     let slot: Slot
+    /// Opened straight from the face: the color and other face settings are one tap away.
+    var offersFaceSettings = false
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        List(Metric.allCases) { metric in
-            Button {
-                model.set(metric, for: slot, on: face)
-                dismiss()
-            } label: {
-                HStack {
-                    Text(metric.title)
-                    Spacer()
-                    if model.config[face, slot] == metric { Image(systemName: "checkmark") }
+        List {
+            if offersFaceSettings {
+                Section {
+                    NavigationLink {
+                        FaceEditor(face: face)
+                    } label: {
+                        VStack(alignment: .leading) {
+                            Text(face == .touring ? "Color and face settings" : "Face settings")
+                            Text(face.title).font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+            Section(offersFaceSettings ? "Show here" : "") {
+                ForEach(Metric.allCases) { metric in
+                    Button {
+                        model.set(metric, for: slot, on: face)
+                        dismiss()
+                    } label: {
+                        HStack {
+                            Text(metric.title)
+                            Spacer()
+                            if model.config[face, slot] == metric { Image(systemName: "checkmark") }
+                        }
+                    }
                 }
             }
         }

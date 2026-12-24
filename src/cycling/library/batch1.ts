@@ -242,7 +242,7 @@ export const BATCH1: Workout[] = [
   ride({ id: 'b1-mix-crit-70', name: 'Jamestown', subtitle: 'Criterium simulation 70', family: 'threshold', bases: POWER, setting: 'indoor', tag: { purpose: 'mixed' },
     purpose: 'Seventy minutes shaped like a criterium: a fast start, repeated hard accelerations out of corners, a breakaway effort and a final sprint. Best on the trainer, where the accelerations can be exact.',
     physiology: 'Repeated surge tolerance; anaerobic and threshold power together.',
-    blocks: [warm(15), st(3, 1.045, { label: 'Fast start', cues: [{ at: 0, text: 'The gun goes. Hold the wheel in front.' }] }), rep(6, 'Corners', st(0.25, 1.5, { label: 'Corner exit', cues: [{ at: 0, text: 'Out of the corner: accelerate!' }] }), st(1.75, 0.885, { label: 'In the bunch' })), easy(4), st(5, 1.05, { label: 'Breakaway', cues: [{ at: 0, text: 'The break goes. Commit for five minutes.' }] }), easy(5), rep(6, 'Corners', st(0.25, 1.5, { label: 'Corner exit' }), st(1.75, 0.885, { label: 'In the bunch' })), st(0.5, 1.7, { label: 'Final sprint', cues: [{ at: 0, text: 'The final sprint: thirty seconds, as hard as you can keep up to the line.' }] }), cool(13.5)] }),
+    blocks: [warm(15), st(3, 1.045, { label: 'Fast start', cues: [{ at: 0, text: 'The gun goes. Hold the wheel in front.' }] }), rep(6, 'Corners', st(0.25, 1.5, { label: 'Corner exit', cues: [{ at: 0, text: 'Out of the corner: accelerate!' }] }), st(1.75, 0.885, { label: 'In the bunch' })), easy(4), st(5, 1.05, { label: 'Breakaway', cues: [{ at: 0, text: 'The break goes. Commit for five minutes.' }] }), easy(5), rep(6, 'Corners', st(0.25, 1.5, { label: 'Corner exit' }), st(1.75, 0.885, { label: 'In the bunch' })), st(0.5, 1.7, { label: 'Final sprint', cues: [{ at: 0, text: 'The final sprint: thirty seconds, hard and even to the line.' }] }), cool(13.5)] }),
   ride({ id: 'b1-mix-hillygroup-75', name: 'Luray', subtitle: 'Hilly group ride 75', family: 'threshold', bases: POWER, tag: { purpose: 'mixed' },
     purpose: 'Seventy-five minutes over rolling hills with a group: tempo between, threshold on the climbs, one attack over the top. Hard but varied.',
     physiology: 'Variable-intensity tolerance; climbing.',
@@ -250,7 +250,7 @@ export const BATCH1: Workout[] = [
 
   // ── Anaerobic ────────────────────────────────────────────────────────────
   ride({ id: 'b1-ana-hr-hill-5x2', name: 'Hogback', subtitle: 'Anaerobic hill repeats 5 × 2 by heart rate', family: 'anaerobic', bases: BOTH,
-    purpose: 'Five two-minute hill repeats well above threshold, four minutes easy between. Heart rate won’t settle in two minutes, so the target is a floor to pass: go by feel, as hard as you can keep even.',
+    purpose: 'Five two-minute hill repeats well above threshold, four minutes easy between. Heart rate takes most of two minutes to climb, so it reaches its range only near the end: start firmly and keep the effort even from the first minute to the last.',
     physiology: 'Anaerobic capacity; tolerance of hard efforts.',
     blocks: [warm(12), rep(5, 'Hill repeat', st(2, 1.25, { label: 'Hill repeat', cues: [{ at: 0, text: 'Hard up the hill, as even as you can.' }, lastRep('The last repeat. Make it your best.', 0)] }), easy(4)), z2(6), cool(10)] }),
   ride({ id: 'b1-ana-3sets-3x1', name: 'Humpback Rocks', subtitle: 'Anaerobic capacity, three sets of 3 × 1', family: 'anaerobic', bases: POWER,

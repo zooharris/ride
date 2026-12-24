@@ -68,7 +68,7 @@ export function PlanPage({ data, id, editing }: { data: AppData; id: string; edi
   // Measured as the re-check measures it, so the page and the re-check speak of the same gap, and there is none on the day the plan is placed.
   const expected = plannedFitness(data, shown, today());
   // Carried forward over what is on the calendar now, the one way everywhere (week.ts projectFitness).
-  const projection = series.length ? projectFitness(series[series.length - 1], data.planned, data.mine, plan.goalDate) : [];
+  const projection = series.length ? projectFitness(series[series.length - 1], data.planned, data.mine, plan.goalDate, data.profile) : [];
 
   const taperStart = (plan.weeks ?? []).find((w) => w.phase === 'taper')?.start, atTaper = projection.find((f) => f.date === taperStart);
 

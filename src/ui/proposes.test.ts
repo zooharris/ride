@@ -14,6 +14,7 @@ import { LIBRARY, libraryById } from '../library/workouts';
 import { allWorkouts, loadAppData } from './store';
 import { applyPlan, buildPlan, getActivePlan, ownScale, rebuildScale, replan } from './planService';
 import { judgeInputs } from './judgeService';
+import { shown } from '../player/shown';
 import { demandOf, placedAbove, proposes, replaceList } from './stcService';
 
 /** Where the app proposes a ride (Build 2, Stage C, 24 Dec 2026): the plan, the Replace list and the coach, with and without a measured STC. */
@@ -84,6 +85,22 @@ describe('the rides for short days (24 Dec 2026)', () => {
     expect(offered).toEqual([]);
     expect(fits.weeks.flatMap((w) => w.sessions).some((s) => SHORT_DAYS.has(s.workout.id))).toBe(false);
   }, 30_000);
+});
+
+describe('the Ramp Test’s figures (24 Dec 2026)', () => {
+  it('are the ones on its card where the coach is told of it', async () => {
+    const data = await loadAppData(), s = shown(libraryById('lib-ramp')!, data.profile);
+    await db.planned.put({ id: 'r', date: T, workoutId: 'lib-ramp', basis: 'power', status: 'planned' } as never);
+    const text = buildPacket((await judgeInputs(await loadAppData())).packet);
+    expect([Math.round(s.seconds / 60), s.load]).not.toEqual([30, 39]);
+    expect(text).toMatch(new RegExp(`${libraryById('lib-ramp')!.name}.* ${Math.round(s.seconds / 60)} min · planned load ${s.load} `));
+  });
+  it('and in the sentence that says no day can hold it', async () => {
+    await db.profile.put({ ...P, unsure: { ftp: {} }, id: 'me' } as never);
+    const av = { ...AV, hours: AV.hours.map((h) => (h ? 0.25 : 0)), equipment: ['bodyweight', 'trainer'] as never };
+    const plan = await buildPlan(await loadAppData(), GOAL, av, false);
+    expect(plan.decisions.join(' ')).toContain('no day in your week has the 25 minutes it takes');
+  });
 });
 
 describe('the Replace list', () => {

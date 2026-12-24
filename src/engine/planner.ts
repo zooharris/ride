@@ -112,6 +112,8 @@ export interface PlanRequest {
   doneToday?: SessionKind[];
   /** The rider's STC, once a test has measured it (24 Dec 2026): the plan then chooses no ride that would use more than the share in stcRule. Absent: chosen for as before. */
   stc?: Stc;
+  /** The test's length on its own card for this rider, in minutes (24 Dec 2026), for the sentence that says no day can hold it. Absent: as the Library writes it. */
+  testMinutes?: number;
   /** What the rider has actually done this week up to today, planned or not, so the days left can respond to it. */
   done?: Array<{ date: string; tss: number; seconds: number; intensity?: number; kind?: SessionKind }>;
 }
@@ -394,7 +396,7 @@ export function generatePlan(req: PlanRequest): Plan {
   const testWords = (): string | undefined => {
     if (finder && wanted) return testOn
       ? `${wanted.test === 'ramp' ? 'The Ramp Test' : 'The threshold heart-rate test'} is on your first riding day, ${forDate(testOn.date, true)}, because ${wanted.why}. ${feel ? 'Your other rides that week are easy and go by feel. The harder rides, which need a target, start the week after.' : 'Until you have ridden it, your rides go by heart rate.'}`
-      : `Your plan needs ${wanted.test === 'ramp' ? 'the Ramp Test' : 'the threshold heart-rate test'}, because ${wanted.why}, but no day in your week has the ${Math.round(contribution(finder).minutes)} minutes it takes.${feel ? ' Every ride is an easy one, ridden by feel, until that number is known.' : ''}`;
+      : `Your plan needs ${wanted.test === 'ramp' ? 'the Ramp Test' : 'the threshold heart-rate test'}, because ${wanted.why}, but no day in your week has the ${wanted.test === 'ramp' && req.testMinutes || Math.round(contribution(finder).minutes)} minutes it takes.${feel ? ' Every ride is an easy one, ridden by feel, until that number is known.' : ''}`;
     const s = a.ftpStatus, byHr = testOn && testOn.workout.bases.length === 1 && testOn.workout.bases[0] === 'hr';
     if (testOn) return `A test is planned for ${forDate(testOn.date, true)}${findLthr ? ', because your threshold heart rate is not known yet, and this test finds it.' : s.value === 'stale' ? `, because no recent hard ride shows whether your ${byHr || !knownFtp(req.profile) ? 'threshold heart rate' : 'FTP'} is still right.` : `. ${s.note}`}`;
     return s.value === 'fresh' && s.confidence !== 'none' && goal.kind !== 'weight' ? `No test is planned. ${s.note}` : undefined;

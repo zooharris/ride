@@ -89,8 +89,11 @@ export function waitForMorning(data: AppData, date = today(), hour = new Date().
 }
 
 function minutesOf(w: Workout): number { return Math.round(contribution(w).minutes); }
-/** None for a ramp test while the rider has no FTP: its load is not known yet. */
-function tssOf(w: Workout, rider: Profile): number | undefined { const t = shown(w, rider).load == null ? 0 : contribution(w).tss; return t ? Math.round(t) : undefined; }
+/** What the coach is told of a workout's length and load: the figures on its card. The Ramp Test's are this rider's, and it has no load while there is no FTP. */
+function toldOf(w: Workout, rider: Profile): { minutes: number; tss?: number } {
+  const s = w.test === 'ramp' ? shown(w, rider) : undefined, t = s ? s.load ?? 0 : contribution(w).tss;
+  return { minutes: s ? Math.round(s.seconds / 60) : minutesOf(w), tss: t ? Math.round(t) : undefined };
+}
 
 function needsWords(w: PlanWeek | undefined): string | undefined {
   const n = w?.needs;
@@ -189,7 +192,7 @@ export async function judgeInputs(data: AppData, check?: Replan | null, date = t
     const ref = `C${++ci}`;
     const hand = !p.planId || !!p.userEdited;
     const status: PacketSession['status'] = p.status === 'completed' ? 'done' : p.status === 'missed' ? 'missed' : 'to do';
-    sessions.push({ ref, date: p.date, kind: w.kind, name: w.subtitle ? `${w.name} (${w.subtitle})` : w.name, minutes: minutesOf(w), tss: tssOf(w, profile), purpose: p.reason ?? w.purpose, status, handPlaced: hand });
+    sessions.push({ ref, date: p.date, kind: w.kind, name: w.subtitle ? `${w.name} (${w.subtitle})` : w.name, ...toldOf(w, profile), purpose: p.reason ?? w.purpose, status, handPlaced: hand });
     checkSessions.push({ ref, id: p.id, date: p.date, kind: w.kind, name: w.name, minutes: minutesOf(w), done: p.status === 'completed', handPlaced: hand, workoutKey: keyOf(w) });
   }
 
@@ -264,7 +267,7 @@ export async function judgeInputs(data: AppData, check?: Replan | null, date = t
     const families = kind === 'ride' ? [...new Set(fit.map((w) => w.family))] : [kind];
     for (const fam of families) {
       const items = fit.filter((w) => (kind === 'ride' ? w.family === fam : true));
-      catalogue.push({ label: kind === 'ride' ? `ride · ${fam}` : kind, items: items.map((w): PacketOption => ({ ref: ref(w), name: `${w.subtitle ? `${w.name} (${w.subtitle})` : w.name}${kind === 'ride' && w.setting && w.setting !== 'any' ? `, ${w.setting} only` : ''}`, kind: w.kind, minutes: minutesOf(w), tss: tssOf(w, profile), family: w.family, ...(demand(w) ? { demand: demand(w) } : {}) })) });
+      catalogue.push({ label: kind === 'ride' ? `ride · ${fam}` : kind, items: items.map((w): PacketOption => ({ ref: ref(w), name: `${w.subtitle ? `${w.name} (${w.subtitle})` : w.name}${kind === 'ride' && w.setting && w.setting !== 'any' ? `, ${w.setting} only` : ''}`, kind: w.kind, ...toldOf(w, profile), family: w.family, ...(demand(w) ? { demand: demand(w) } : {}) })) });
     }
   }
 

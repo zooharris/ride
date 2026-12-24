@@ -89,13 +89,14 @@ export function hoursLabel(minutes: number): string {
 /**
  * Fitness and fatigue carried forward over what is on the calendar: every session not yet done, today's included, at its
  * planned load, for each day from tomorrow to `to`. The one projection of a plan under way (24 Dec 2026): the plan's page,
- * Today, the Lab and Insights all read it, in the family of metrics that leads.
+ * Today, the Lab and Insights all read it, in the family of metrics that leads. The Ramp Test counts
+ * the load its card shows for this rider (player/shown), and none while that is not known.
  */
-export function projectFitness(last: Fitness, planned: PlannedWorkout[], mine: Workout[], to: string): Fitness[] {
+export function projectFitness(last: Fitness, planned: PlannedWorkout[], mine: Workout[], to: string, rider: Profile | null | undefined): Fitness[] {
   if (to <= last.date) return [];
   const loads = planned
     .filter((p) => p.date >= last.date && p.date <= to && (p.status === 'planned' || p.status === 'sent'))
-    .map((p) => { const w = findWorkout(mine, p.workoutId); return { date: p.date, tss: w ? plannedTss(w, p) : 0 }; });
+    .map((p) => { const w = findWorkout(mine, p.workoutId); return { date: p.date, tss: w ? shownLoad(w, rider, p) : 0 }; });
   return carryForward(last, loads, to).slice(1);
 }
 

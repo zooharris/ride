@@ -1,12 +1,12 @@
 import { loadsOf, metricNames, midSentence } from '../engine/metrics';
 import type { HrNumbers } from '../engine/mornings';
-import type { Fitness, PlannedWorkout, Ride, Wellness, Workout } from '../engine/types';
+import type { Fitness, PlannedWorkout, Profile, Ride, Wellness, Workout } from '../engine/types';
 import { addDays } from '../engine/load';
 import { aerobicPoints, dailyLoad, rollingDays, rollingMean } from '../engine/progress';
 import { DAY_KIND_PHRASE, dayKind } from '../engine/mornings';
 import { formBands, LineChart, type ChartMarker, type ChartSeries } from './LineChart';
 import { findWorkout } from './store';
-import { plannedTss } from './week';
+import { shownLoad } from '../player/shown';
 import { GLOSSARY } from './glossary';
 import { monthYear, readinessSeries } from './derived';
 import { SOURCE_CHANGED, SOURCE_KIND_OF, sourceChangeDays } from '../engine/sourceMarks';
@@ -63,6 +63,8 @@ export interface OverlayData {
   hr?: HrNumbers;
   /** Weight in pounds. */
   imperial: boolean;
+  /** The rider, for a planned session whose load needs a number of theirs. */
+  rider?: Profile;
 }
 
 export const hm = (h: number) => { const m = Math.round(h * 60); return `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}`; };
@@ -125,7 +127,7 @@ export function FitnessChart({ series, projection = [], range = '3m', events = [
       for (const p of data.planned) {
         if (p.date <= dates[n - 1] || (p.status !== 'planned' && p.status !== 'sent')) continue;
         const w = findWorkout(data.mine, p.workoutId);
-        if (w) plannedOn.set(p.date, (plannedOn.get(p.date) ?? 0) + plannedTss(w, p));
+        if (w) plannedOn.set(p.date, (plannedOn.get(p.date) ?? 0) + shownLoad(w, data.rider, p));
       }
       lines.push({ name: `daily ${midSentence(metricNames().load)}`, color: 'var(--ride)', kind: 'bars', projectedFrom: n, explain: `${metricNames().load} done each day; beyond today, what the calendar plans`,
         values: dates.map((d, i) => { const v = i < n ? done.get(d)?.tss : plannedOn.get(d); return v ? Math.round(v) : null; }) });

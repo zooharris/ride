@@ -33,6 +33,7 @@ import type { AppData } from './store';
 import { alreadyOnDay, findWorkout, getCurrentEquipment, loadAppData, notify, readyMade } from './store';
 import { sameSessionName } from '../engine/units';
 import { projectFitness } from './week';
+import { shown } from '../player/shown';
 import { ask } from './ask';
 
 /** The plan in force: what was asked for, and the fitness line it expected. */
@@ -302,6 +303,7 @@ export async function buildPlan(data: AppData, goal: Goal, availability: Availab
   const stc = (await riderStc(profile))?.stc;
   // On the scale asked for: the family that leads for a new plan, the plan's own for one already placed. From here on
   // nothing waits, so nothing else is worked out on it.
+  const testMinutes = Math.round(shown(findWorkout([], 'lib-ramp')!, profile).seconds / 60);   // the sentence about it only: the planner's sums are its own
   return onScale(scale, () => {
     const assessment = assess({ today: today(), profile, rides: data.rides, wellness: data.wellness, planned: data.planned, powerCurve: curve });
     const longs = data.rides.filter((r) => r.sport === 'ride' && r.seconds >= 7200 && r.averageSpeedMs);
@@ -327,7 +329,7 @@ export async function buildPlan(data: AppData, goal: Goal, availability: Availab
         doneToday: data.planned.filter((p) => p.planId && p.date === t && p.status === 'completed').map((p) => findWorkout(data.mine, p.workoutId)?.kind).filter((k): k is SessionKind => !!k),
         planStart: startDate, pastSessions: planStart ? pastPlanSessions(data, planStart, t) : [] });
     }
-    return generatePlan({ start, notBefore, goal: g, availability, basis: profile.basis, masters, profile, assessment, longRideKmh, away, ...(stc ? { stc } : {}), ownWorkouts: ownWorkouts(data.mine), recentPicks: recentPicks(data, notBefore) });
+    return generatePlan({ start, notBefore, goal: g, availability, basis: profile.basis, masters, profile, assessment, longRideKmh, away, testMinutes, ...(stc ? { stc } : {}), ownWorkouts: ownWorkouts(data.mine), recentPicks: recentPicks(data, notBefore) });
   });
 }
 
@@ -835,7 +837,7 @@ export async function replan(data: AppData): Promise<Replan | null> {
   const shownReview = k === 1 ? review : reviewLastWeek(mine, workouts, data.rides);
   const summary = withNumbers(scale.numbers ?? 1, () => summarize(shownReview, changes, plan, fitnessNow, fitnessPlanned, active.projection, calendarLongest));
   const last = fitnessOn(fitnessFromRides(data.rides), today());
-  const line = last ? projectFitness(last, data.planned, data.mine, active.goalDate) : [], taper = layout.find((w) => w.phase === 'taper')?.start;
+  const line = last ? projectFitness(last, data.planned, data.mine, active.goalDate, data.profile) : [], taper = layout.find((w) => w.phase === 'taper')?.start;
   const projected = (line.find((f) => f.date === taper) ?? line[line.length - 1])?.ctl;
   return { review: shownReview, plan, changes, later, summary, fitnessNow, fitnessPlanned, scale: k, projected };
 }

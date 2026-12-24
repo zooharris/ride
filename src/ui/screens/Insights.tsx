@@ -47,7 +47,7 @@ function useInsights(L: LabData) {
       ftpHistory: [...L.measures.values('ftp').entries()].map(([date, ftp]) => ({ date, ftp })).sort((a, b) => a.date.localeCompare(b.date)),
       ftp: knownFtp(profile) ?? undefined, lthr: profile.lthr,
       plan: L.plan ? { goal: L.plan.goal, start: L.plan.start, goalDate: L.plan.goalDate, requiredCtl: planIn(L.plan).requiredCtl, projection: planIn(L.plan).projection ?? [], name: L.plan.name, expectedNow: plannedFitness(L.data, planIn(L.plan), t), taperStart: L.plan.weeks?.find((w) => w.phase === 'taper')?.start,
-        forecast: L.series.length ? projectFitness(L.series[L.series.length - 1], data.planned, data.mine, L.plan.goalDate) : undefined } : null,
+        forecast: L.series.length ? projectFitness(L.series[L.series.length - 1], data.planned, data.mine, L.plan.goalDate, data.profile) : undefined } : null,
       planned: data.planned.filter((p) => p.planId && findWorkout(data.mine, p.workoutId)).map((p) => ({ date: p.plannedFor ?? p.date, status: p.status })),
       weekStartOf: (d) => weekStart(d), pounds: pounds(profile),
       links: workoutLinks(data.planned),

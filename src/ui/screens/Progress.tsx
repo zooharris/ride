@@ -125,10 +125,10 @@ export function Progress({ data, params, embed }: { data: AppData; params?: URLS
   const series = useMemo(() => fitnessFromRides(data.rides), [data.rides]);
   const last = series[series.length - 1];
   const projEnd = lastPlannedDate(data.planned, t);
-  const projection = last && projEnd ? projectFitness(last, data.planned, data.mine, projEnd > addDays(t, 180) ? addDays(t, 180) : projEnd) : [];
+  const projection = last && projEnd ? projectFitness(last, data.planned, data.mine, projEnd > addDays(t, 180) ? addDays(t, 180) : projEnd, profile) : [];
   const events = active && active.goal.kind === 'event' ? [{ date: active.goalDate, label: 'event' }] : [];
   const imperial = miles(profile);
-  const overlayData: OverlayData = { rides: data.rides, wellness: data.wellness, planned: data.planned, mine: data.mine, lthr: profile.lthr, hr: dayNumbers(profile, data.rides), imperial: pounds(profile) };
+  const overlayData: OverlayData = { rides: data.rides, wellness: data.wellness, planned: data.planned, mine: data.mine, lthr: profile.lthr, hr: dayNumbers(profile, data.rides), imperial: pounds(profile), rider: profile };
   const available = useMemo(() => overlayAvailability(data, from, t), [data, from, t]);
   const curvesState = useCurves(data);
   const tests = useTests(data);
@@ -1445,7 +1445,7 @@ function TestsCard({ data, tests, from, to, plan, series, readout, coach }: { da
     if (!g || !plan) return null;
     if (g.kind === 'event') {
       const days = Math.max(0, Math.round((Date.parse(g.date) - Date.parse(to)) / 864e5));
-      const proj = series.length ? projectFitness(series[series.length - 1], data.planned, data.mine, g.date) : [];
+      const proj = series.length ? projectFitness(series[series.length - 1], data.planned, data.mine, g.date, profile) : [];
       return { words: `${plural(days, 'day')} to ${g.name || 'the event'} (${short(g.date)})`, chart: proj.length > 1 ? (h: number) => <LineChart series={[{ name: 'fitness, as planned', color: 'var(--info)', values: proj.map((p) => Math.round(p.ctl)), dash: '6 4', width: 2 }, { name: 'form, as planned', color: 'var(--ink-3)', values: proj.map((p) => Math.round(p.tsb)), dash: '3 3', width: 1.4 }]} xLabels={proj.map((p) => p.date)} xTick={(d, i) => (i === 0 || i === proj.length - 1) ? short(d) : null} yTitle="points" height={h} markers={[{ index: proj.length - 1, label: 'event', color: 'var(--today)' }]} /> : null };
     }
     if (g.kind === 'endurance') {

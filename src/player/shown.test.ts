@@ -1,12 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { endsAbove } from '../ui/ActivityCharts';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { inFamily, plannedLoad } from '../engine/metrics';
 import { flattenSteps, stepTargets, workoutStats } from '../engine/workout';
 import type { PlannedWorkout, Profile } from '../engine/types';
 import type { Plan, PlanWeek } from '../engine/planner';
 import { allWorkouts } from '../ui/store';
-import { weekSummary } from '../ui/week';
+import { projectFitness, weekSummary } from '../ui/week';
+import { carryForward } from '../engine/load';
 import { applyFilters, sortValue } from '../ui/LibraryFilters';
 import { describeSession } from '../coach/claude';
 import { buildTimeline, laidOut, RAMP_STEP } from './timeline';
@@ -28,6 +29,19 @@ describe('a planned workout’s figures', () => {
     expect(week.plannedTss).not.toBe(plannedLoad(ramp));
     expect(describeSession({ planned: on(ramp.id)[0], workout: ramp }, false, rider)).toContain(`planned load ${s.load}`);
     expect(sortValue(ramp, 'tss', undefined, rider)).toBe(s.load);
+  });
+  it('are what the fitness ahead is worked out from, at any FTP', () => {
+    const now = { date: '2026-12-21', ctl: 40, atl: 40, tsb: 0 };
+    for (const ftp of [120, 250, 450]) {
+      const p = { ...rider, ftp }, load = shown(ramp, p).load!;
+      expect(projectFitness(now, on(ramp.id), [], '2026-12-23', p)).toEqual(carryForward(now, [{ date: '2026-12-22', tss: load }], '2026-12-23').slice(1));
+      expect(load).not.toBe(plannedLoad(ramp));
+    }
+    expect(projectFitness(now, on(ramp.id), [], '2026-12-23', newRider)).toEqual(carryForward(now, [], '2026-12-23').slice(1));
+  });
+  it('are asked for here by every screen: none adds up the load the Library writes for a planned session', () => {
+    const walk = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${d}/${e.name}`) : /\.tsx?$/.test(e.name) && !/\.test\./.test(e.name) ? [`${d}/${e.name}`] : []));
+    expect(walk('src/ui').filter((f) => /\bplannedTss\(/.test(readFileSync(f, 'utf8'))).map((f) => f.slice(7))).toEqual(['planService.ts']);
   });
   it('follow the step size the rider chose', () => {
     setRampStepNow(10);

@@ -20,7 +20,8 @@ import { rampWise, weeklyGain } from '../../engine/labMore';
 import { knownFtp } from '../../engine/known';
 import { findWorkout } from '../store';
 import { weekStart } from '../derived';
-import { plannedTss, projectFitness } from '../week';
+import { shownLoad } from '../../player/shown';
+import { projectFitness } from '../week';
 import { useWidth } from '../useWidth';
 import { ChartShell, Kv, Legend, Pill, Scope, type Band, type Series } from './Scope';
 import { C, FORM_C } from './look';
@@ -50,8 +51,8 @@ function FitnessPage({ L }: { L: LabData }) {
     if (!lastPlanned) return { proj: [], tss: new Map<string, number>() };
     const to = lastPlanned < far ? lastPlanned : far;
     const tss = new Map<string, number>();
-    for (const p of L.data.planned) { if (p.date <= L.t || p.date > to || !(p.status === 'planned' || p.status === 'sent')) continue; const w = findWorkout(L.data.mine, p.workoutId); if (w) tss.set(p.date, (tss.get(p.date) ?? 0) + plannedTss(w, p)); }
-    return { proj: projectFitness(last, L.data.planned, L.data.mine, to), tss };
+    for (const p of L.data.planned) { if (p.date <= L.t || p.date > to || !(p.status === 'planned' || p.status === 'sent')) continue; const w = findWorkout(L.data.mine, p.workoutId); if (w) tss.set(p.date, (tss.get(p.date) ?? 0) + shownLoad(w, L.data.profile, p)); }
+    return { proj: projectFitness(last, L.data.planned, L.data.mine, to, L.data.profile), tss };
   }, [L.data.planned, L.data.mine, L.to, L.t, last?.date, last?.ctl]);
   const proj = ahead.proj;
   const x1 = dayN(L.from, proj.length ? proj[proj.length - 1].date : L.to);

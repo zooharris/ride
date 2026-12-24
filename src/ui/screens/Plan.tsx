@@ -283,7 +283,7 @@ export function Plan({ data }: { data: AppData }) {
             <div class="stack" style="margin-top:8px">
               {seen!.weeks.map((w) => (
                 <div class="panel" key={w.index} style="padding:10px 12px">
-                  <button class="row between" style="width:100%;background:none;border:0;padding:0;cursor:pointer;text-align:left" onClick={() => setOpenWeek(openWeek === w.index ? null : w.index)}>
+                  <button class="row between plan-week" style="width:100%;background:none;border:0;padding:0;cursor:pointer;text-align:left" onClick={() => setOpenWeek(openWeek === w.index ? null : w.index)}>
                     <div>
                       <b>{w.label}</b> <span class="faint small">· {fmtDate(w.start, { month: 'short', day: 'numeric' })}</span>
                       <div class="faint small">{w.summary ? w.summary.replace(/^Week \d+: /, '').replace(/^./, (c) => c.toUpperCase()) : <>{plural(w.sessions.filter((s) => s.kind === 'ride').length, 'ride')}, {w.sessions.filter((s) => s.kind === 'strength').length} strength{w.sessions.some((s) => s.kind === 'walk') ? `, ${w.sessions.filter((s) => s.kind === 'walk').length} walk${w.sessions.filter((s) => s.kind === 'walk').length > 1 ? 's' : ''}` : ''} · {w.hours} h · <span title={fullNameTip('load')}>{w.tss} load</span></>}</div>

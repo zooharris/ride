@@ -30,11 +30,8 @@ import { Icon } from '../icons';
 import { ActivityPicture } from '../Thumbs';
 import { WeekNote } from '../MonthGrid';
 
-/** A name short enough for a month cell: the part before any colon ("Strength A"), at most 14 characters. The full name is the cell's title. */
-function shortName(name: string): string {
-  const n = name.split(':')[0].trim();
-  return n.length > 14 ? `${n.slice(0, 13).trimEnd()}…` : n;
-}
+/** The name in a month cell: the part before any colon ("Mobility"), whole, on as many lines as it takes (24 Dec 2026: "Bluemont Junc…" had room under it). The full name is the cell's title. */
+const shortName = (name: string): string => name.split(':')[0].trim();
 
 
 export function Calendar({ data, params }: { data: AppData; params?: URLSearchParams }) {

@@ -55,6 +55,7 @@ describe('words and names (faults 64, 67, 69, 70, 71)', () => {
     expect(mine).toMatch(/\.cal-item \.t b, \.ride-row-t b, \.ride-row-t span \{ white-space: normal/);
     expect(mine).toMatch(/\.month-item \.mi-name \{ white-space: normal/);
     expect(mine).toMatch(/@media \(max-width: 374px\)/);
+    expect(src('screens/Calendar.tsx')).not.toMatch(/slice\(0, 13\)/);
   });
   it('the heading over "Planned session" always has something under it', () => {
     expect(src('screens/Rides.tsx')).toMatch(/if \(!options\.length\) return <p[^>]*>Not matched to a planned session/);

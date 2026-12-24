@@ -3458,13 +3458,20 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
 
 /* Names are shown whole (24 Dec 2026): a name too long for its line takes a second one, in lists and in the month. */
 .cal-item .t b, .ride-row-t b, .ride-row-t span { white-space: normal; overflow-wrap: anywhere; }
-.month-item .mi-name { white-space: normal; overflow: visible; overflow-wrap: break-word; hyphens: auto; }
+.month-item .mi-name { white-space: normal; overflow-wrap: break-word; hyphens: auto; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; line-clamp: 5; }
+.side-name { white-space: normal; }
 .month-item .mi-top { align-items: flex-start; }
 .month-item .mi-top > :first-child { flex: 0 0 auto; }
 @media (max-width: 599px) {
   .month-cell { padding-left: 2px; padding-right: 2px; }
   .month-item .mi-top { flex-wrap: wrap; gap: 2px 3px; }
   .month-item .mi-top .mi-name { flex: 1 0 100%; font-size: 9.5px; }
+}
+/* A week of a plan just built: its pictures go under its words where the two do not fit side by side. */
+@media (max-width: 599px) {
+  .plan-week { flex-wrap: wrap; gap: 8px; }
+  .plan-week > :first-child { flex: 1 1 200px; min-width: 0; }
+  .plan-week > .row { flex-wrap: wrap; }
 }
 /* The ride's own title in the player's head: whole, on a second line where one is not enough. */
 @media (orientation: portrait) { .rp .rp-sub { white-space: normal; line-height: 1.2; } }

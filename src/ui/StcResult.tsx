@@ -68,7 +68,7 @@ export function StcResult({ result: r, profile, onChange, compact, testDay }: { 
   const now = knownFtp(profile);
   const day = testDay ?? today();
   const later = lastVerified(history);
-  const replaced = r.ftpAction !== 'updated' && !!later && later.tested > day;
+  const replaced = !!later && later.tested > day;
   const follows = zonesFollowFtp(profile);
   const band = (ftp: number, i: number) => { const t = ladderTops(ridePowerZones({ ...profile, ftp }), ftp); return `${t[i - 1] + 1}–${t[i]} W`; };
 
@@ -95,9 +95,9 @@ export function StcResult({ result: r, profile, onChange, compact, testDay }: { 
           {f.back != null ? <p class="test-lead">Your recovery: <b class="num">{pct(f.back)}</b> of it was back after 3 minutes easy.</p> : <p class="test-lead">{NO_RECOVERY[f.noBack ?? 'none']}</p>}
         </div>
         <div class="test-row">
-          {r.ftpAction === 'updated' ? (
+          {r.ftpAction === 'updated' && !replaced ? (
             <p class="small" style="margin:0"><span class="rd-state on">In use</span> {msg?.text ?? <>These numbers from this test are in use from {fmtDate(day, { month: 'long', day: 'numeric' })}.</>} {follows ? 'Your power zones follow your FTP, so every ride’s targets are updated.' : <>Your power zones are set in watts and stay as they are. <a href="#/settings?open=thresholds">Review them in Settings</a>.</>}</p>
-          ) : replaced ? <p class="muted small" style="margin:0">Your STC test of {fmtDate(later!.tested, { month: 'long', day: 'numeric' })} is newer, and its numbers are in use.</p> : <>
+          ) : replaced ? <p class="muted small" style="margin:0">{r.ftpAction === 'updated' ? `These numbers were in use from ${fmtDate(day, { month: 'long', day: 'numeric' })}. ` : ''}Your STC test of {fmtDate(later!.tested, { month: 'long', day: 'numeric' })} is newer, and its numbers are in use.</p> : <>
             <span class="caption">What changes</span>
             <table class="stc-change">
               <tbody>
@@ -120,5 +120,10 @@ export function StcResult({ result: r, profile, onChange, compact, testDay }: { 
   );
 }
 
-/** Said on a ramp test's and a 20-minute test's result: their FTP is not verified, and what verifies one. */
-export const NotVerified = () => <p class="muted small" style="margin:8px 0 0">This FTP is not verified. The <a href="#/workout/lib-stc">STC test</a>, ridden on a later day, verifies it and measures your STC and recovery.</p>;
+/** Said on a ramp test's and a 20-minute test's result: their FTP is not verified, and what verifies one, or that an STC test since has. */
+export function NotVerified({ day, stamp }: { day?: string; stamp?: unknown }) {
+  const since = lastVerified(useStc(stamp));
+  return since && day && since.tested > day
+    ? <p class="muted small" style="margin:8px 0 0">Your STC test of {fmtDate(since.tested, { month: 'long', day: 'numeric' })} has since verified your FTP at {since.ftp} W.</p>
+    : <p class="muted small" style="margin:8px 0 0">This FTP is not verified. The <a href="#/workout/lib-stc">STC test</a>, ridden on a later day, verifies it and measures your STC and recovery.</p>;
+}

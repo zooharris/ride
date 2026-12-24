@@ -1,4 +1,5 @@
 import { encodeFitActivity } from '../src/export/activityFiles';
+import { NOT_ACTIVITY, readActivityFile } from '../src/import/readers';
 import type { Page, Route } from '@playwright/test';
 import { mapStandIn, rideRoute, type MapLedger } from './mapStandin';
 
@@ -10,7 +11,26 @@ import { mapStandIn, rideRoute, type MapLedger } from './mapStandin';
 
 export type RiderKind = 'new' | 'hr' | 'power';
 
-const day = (offset: number) => { const d = new Date(); d.setDate(d.getDate() + offset); return d.toISOString().slice(0, 10); };
+/** A day by the rider's own clock, which is what the service dates activities by (24 Dec 2026; by UTC, "yesterday" was today every evening in New York). */
+const dayOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const day = (offset: number) => { const d = new Date(); d.setDate(d.getDate() + offset); return dayOf(d); };
+
+/**
+ * When an uploaded ride began and how long it was, read from its own file as the real service reads it (24 Dec 2026).
+ * It was the moment of the upload by the machine's clock, in UTC, whatever the page's clock said: a ride ridden at
+ * midday came back dated the next day whenever the journeys ran in the evening. Where the browser does not hand over
+ * the file, the page's own clock says when.
+ */
+async function uploaded(page: Page, body: Buffer | null): Promise<{ start: string; moving: number; elapsed: number }> {
+  const at = body ? body.indexOf('.FIT', 0, 'latin1') - 8 : -1;
+  if (body && at >= 0) {
+    const end = body.lastIndexOf('\r\n--', body.length - 5, 'latin1');
+    const p = await readActivityFile('ride.fit', new Uint8Array(body.subarray(at, end > at ? end : undefined)));
+    if (p && p !== NOT_ACTIVITY) return { start: p.startLocal, moving: Math.round(p.movingS ?? p.elapsedS), elapsed: Math.round(p.elapsedS) };
+  }
+  const start = await page.evaluate(() => { const d = new Date(Date.now() - 600_000); return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 19); });
+  return { start, moving: 600, elapsed: 600 };
+}
 
 /** A made-up history: `days` back, `perWeek` rides, power or not. */
 function activities(days: number, withPower: boolean): Array<Record<string, unknown>> {
@@ -25,7 +45,7 @@ function activities(days: number, withPower: boolean): Array<Record<string, unkn
     const secs = long ? 2.5 * 3600 : dow === 4 ? 3600 : 5400;
     const hard = dow === 4;
     out.push({
-      id: `i${1000 + n}`, start_date_local: `${d.toISOString().slice(0, 10)}T08:00:00`, name: long ? 'Long ride' : hard ? 'Intervals' : 'Endurance', type: 'Ride',
+      id: `i${1000 + n}`, start_date_local: `${dayOf(d)}T08:00:00`, name: long ? 'Long ride' : hard ? 'Intervals' : 'Endurance', type: 'Ride',
       moving_time: secs, elapsed_time: secs + 300, distance: secs * 8, total_elevation_gain: 400, icu_training_load: long ? 140 : hard ? 85 : 70,
       average_heartrate: hard ? 152 : 132, max_heartrate: hard ? 178 : 158, average_cadence: 88, average_speed: 8,
       // Time in zones (27 Nov 2026, for the Lab): mostly endurance, the interval day with time at threshold and above. A little different each week.
@@ -37,7 +57,7 @@ function activities(days: number, withPower: boolean): Array<Record<string, unkn
   // The last two weeks also have a walk and a strength session, so an activity of each kind is on record.
   for (const [back, type, name, secs] of [[3, 'Walk', 'Evening walk', 2700], [5, 'WeightTraining', 'Strength', 2400], [10, 'Walk', 'Lunch walk', 1800]] as const) {
     const d = new Date(); d.setDate(d.getDate() - back);
-    out.push({ id: `i${9000 + back}`, start_date_local: `${d.toISOString().slice(0, 10)}T18:00:00`, name, type, moving_time: secs, elapsed_time: secs + 60, distance: type === 'Walk' ? secs * 1.4 : 0, total_elevation_gain: type === 'Walk' ? 30 : 0, icu_training_load: type === 'Walk' ? 15 : 25, average_heartrate: type === 'Walk' ? 98 : 112, max_heartrate: type === 'Walk' ? 112 : 141, calories: type === 'Walk' ? 210 : 260, average_speed: type === 'Walk' ? 1.4 : 0 });
+    out.push({ id: `i${9000 + back}`, start_date_local: `${dayOf(d)}T18:00:00`, name, type, moving_time: secs, elapsed_time: secs + 60, distance: type === 'Walk' ? secs * 1.4 : 0, total_elevation_gain: type === 'Walk' ? 30 : 0, icu_training_load: type === 'Walk' ? 15 : 25, average_heartrate: type === 'Walk' ? 98 : 112, max_heartrate: type === 'Walk' ? 112 : 141, calories: type === 'Walk' ? 210 : 260, average_speed: type === 'Walk' ? 1.4 : 0 });
   }
   return out;
 }
@@ -152,7 +172,8 @@ export async function standIn(page: Page, kind: RiderKind, shared?: Ledger, opts
       // A ride file from the ride player: take it, and keep a summary so the next sync finds it.
       const id = `iUP${nextId++}`;
       const name = url.searchParams.get('name') ?? 'Ride';
-      r.activities.push({ id, start_date_local: new Date().toISOString().slice(0, 19), name, type: 'VirtualRide', moving_time: 600, elapsed_time: 600, external_id: url.searchParams.get('external_id') });
+      const ride = await uploaded(page, req.postDataBuffer());
+      r.activities.push({ id, start_date_local: ride.start, name, type: 'VirtualRide', moving_time: ride.moving, elapsed_time: ride.elapsed, external_id: url.searchParams.get('external_id') });
       ledger.requests.push(`uploaded ${name}`);
       return json(route, { id, activities: [{ id }] });
     }

@@ -145,7 +145,7 @@ export function ZonesCompared({ profile, z, onEdit }: { profile: Profile; z: Zon
       </div>
       <table class="steps zone-ed zone-two">
         <tbody>
-          <tr><td /><td class="faint small">Zone</td>{view === 'pct' ? <td class="r faint small">% of FTP</td> : <>{r && <td class="r faint small">From ramp-test FTP</td>}<td class="r faint small">{either ? 'From verified FTP' : 'From your FTP'}</td><td class="faint small zt-hold">can hold for about</td></>}</tr>
+          <tr><td /><td class="faint small">Zone</td>{view === 'pct' ? <td class="r faint small">% of FTP</td> : <>{r && <td class="r faint small">From ramp-test FTP</td>}<td class="r faint small">{either ? 'From verified FTP' : 'From your FTP'}</td><td class="faint small zt-hold">Can hold for about</td></>}</tr>
           {ZONES.map((name, i) => (
             <tr key={name}>
               <td><span class="z" style={`background:${ZONE_VAR[i]}`} /></td>

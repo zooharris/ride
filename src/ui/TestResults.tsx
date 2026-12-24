@@ -83,7 +83,7 @@ function RampOrTwenty({ result, profile, onChange, compact, testDay }: ResultPro
         {ramp && r.ftpDisagree && <p class="muted small" style="margin:2px 0 0">{disagreeWords(r)}</p>}
         {ramp && r.hrAtFtp != null && r.lthrEstimate == null && <p class="muted small" style="margin:2px 0 0">{r.ftpHrAgrees ? <>Your heart rate when the ramp reached it was <b class="num">{r.hrAtFtp} bpm</b>, in line with your threshold heart rate.</> : <>Your heart rate when the ramp reached it was <b class="num">{r.hrAtFtp} bpm</b>.</>}</p>}
         {r.ftpAction === 'updated' ? (
-          <p class="small"><span class="rd-state on">Updated</span> Your FTP is {ftpNow} W{r.ftpBefore != null && r.ftpBefore !== ftpNow ? ` (was ${r.ftpBefore} W)` : ''}. {zonesFollowFtp(profile) ? 'Your power zones follow your FTP, so every ride’s targets are updated.' : <>Your power zones are set in watts and stay as they are. <a href="#/settings">Review them in Settings</a>.</>}</p>
+          <p class="small"><span class="rd-state on">Updated</span> {ftpEq ? <>Your FTP is {ftpNow} W{r.ftpBefore != null && r.ftpBefore !== ftpNow ? ` (was ${r.ftpBefore} W)` : ''}.</> : <>You took {r.ftpEstimate} W from this test{r.ftpBefore != null && r.ftpBefore !== r.ftpEstimate ? ` (your FTP was ${r.ftpBefore} W before it)` : ''}. Your FTP is now {ftpNow} W.</>} {zonesFollowFtp(profile) ? 'Your power zones follow your FTP, so every ride’s targets are updated.' : <>Your power zones are set in watts and stay as they are. <a href="#/settings">Review them in Settings</a>.</>}</p>
         ) : ftpEq ? (
           <p class="muted small">That matches your FTP setting.</p>
         ) : <>
@@ -93,7 +93,7 @@ function RampOrTwenty({ result, profile, onChange, compact, testDay }: ResultPro
             {r.ftpAction !== 'kept' && ftpNow > 0 && <button class="btn quiet" disabled={busy} onClick={() => keep('ftp')}>Keep {ftpNow} W</button>}
           </div>
         </>}
-        <NotVerified />
+        <NotVerified day={testDay} stamp={r.ftpAction} />
         {msg && <p class="small" style={`margin:8px 0 0;color:${msg.ok ? 'var(--ink-2)' : 'var(--bad)'}`}>{msg.text}</p>}
         {r.ftpAction === 'updated' && ahead.length > 0 && !resent && (
           <button class="btn" style="margin-top:10px" disabled={busy} onClick={() => void resend()}>Re-send {ahead.length} ride{ahead.length === 1 ? '' : 's'} to your devices with the new numbers</button>

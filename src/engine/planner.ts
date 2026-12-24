@@ -194,15 +194,17 @@ export function phaseSequence(n: number, d: Demand, a: Assessment, goal: Goal, m
     seq[n - 1] = 'recovery';
   }
   const count = (ph: Phase) => seq.filter((x) => x === ph).length;
-  decisions.push(`${count('base')} base week${count('base') === 1 ? '' : 's'}, ${count('build')} build, ${count('peak')} peak, ${count('recovery')} recovery${taper ? `, ${taper} taper` : ''}: the split follows what the goal rewards (${topEmphasis(d)}) and what your data flag as the limiter (${a.limiters[0]}).`);
+  decisions.push(`${count('base')} base week${count('base') === 1 ? '' : 's'}, ${count('build')} build, ${count('peak')} peak, ${count('recovery')} recovery${taper ? `, ${taper} taper` : ''}: the split follows what the goal rewards (${topEmphasis(d)}) and what your data flag as the limiter (${QUALITY_WORDS[a.limiters[0]] ?? a.limiters[0]}).`);
   decisions.push(`A recovery week every ${cycle} weeks${masters ? ' for a masters rider' : ''}. Day to day, the coach (or, without one, the app) looks at how you are responding and recommends lighter days when your riding and your mornings call for them.`);
   if (!taper && n >= 4) decisions.push('No event to taper for, so the last week is a recovery week: you finish the block with form back near zero and rising, and the fitness in the bank for the next one.');
   return { seq, decisions };
 }
 
+/** The qualities a goal rewards, and a rider is held back by, as a rider reads them. */
+const QUALITY_WORDS: Record<string, string> = { durability: 'durability', threshold: 'threshold power', vo2max: 'top-end power', anaerobic: 'sharp power', base: 'aerobic base' };
 function topEmphasis(d: Demand): string {
   const e = Object.entries(d.emphasis).sort((x, y) => y[1] - x[1])[0][0];
-  return { durability: 'durability', threshold: 'threshold power', vo2max: 'top-end power', anaerobic: 'sharp power', base: 'aerobic base' }[e] ?? e;
+  return QUALITY_WORDS[e] ?? e;
 }
 
 export function generatePlan(req: PlanRequest): Plan {

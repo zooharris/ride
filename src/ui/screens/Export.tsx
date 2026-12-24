@@ -230,7 +230,7 @@ export function Export({ data }: { data: AppData }) {
           <TickList items={acts} keyOf={(r) => r.id} off={actOff} setOff={setActOff} label={(r) => `${r.name}${r.sport !== 'ride' ? ` · ${KIND_LABEL[r.sport]}` : ''}`} detail={(r) => `${fmtDate(r.date, { month: 'short', day: 'numeric', year: 'numeric' })} · ${clock(r.seconds)} · ${origins.get(r.id)?.source ?? ''}`} />
           {outside.length > 0 && (
             <div class="panel" style="margin-top:12px;padding:10px 14px">
-              <label class="row small" style="gap:8px;cursor:pointer;align-items:flex-start"><input type="checkbox" checked={leaveOut} onChange={() => setLeaveOut(!leaveOut)} style="margin-top:3px" />
+              <label class="row small" style="gap:8px;cursor:pointer;align-items:center;flex-wrap:nowrap"><input type="checkbox" checked={leaveOut} onChange={() => setLeaveOut(!leaveOut)} style="flex:0 0 auto" />
                 <span>Leave out activities that came from {namedOutside.length ? namedOutside.join(', ').replace(/, ([^,]*)$/, ' and $1') : 'outside Antogo'}</span></label>
               <p class="faint small" style="margin:4px 0 0 26px">You might want this if the files are going back to {namedOutside.length === 1 ? namedOutside[0] : 'where they came from'}: importing them there again would create duplicates.{outside.includes(UNKNOWN_SOURCE) ? ' Activities whose source can’t be told are kept either way.' : ''}</p>
             </div>

@@ -170,7 +170,7 @@ export function ReadinessDial({ score, band, size = 156, waiting = false }: { sc
 }
 
 export type PlanPhaseKey = 'base' | 'build' | 'peak' | 'taper' | 'recovery';
-export const PHASE_COLOR: Record<Exclude<PlanPhaseKey, 'recovery'>, string> = { base: 'var(--info)', build: 'var(--accent)', peak: 'var(--today)', taper: 'var(--z1)' };
+export const PHASE_COLOR: Record<Exclude<PlanPhaseKey, 'recovery'>, string> = { base: 'var(--phase-base)', build: 'var(--accent)', peak: 'var(--today)', taper: 'var(--z1)' };
 export const PHASE_WORD: Record<PlanPhaseKey, string> = { base: 'Base', build: 'Build', peak: 'Peak', taper: 'Taper', recovery: 'Recovery' };
 interface TLWeek { start: string; phase: PlanPhaseKey; label?: string; tss: number }
 

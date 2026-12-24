@@ -2,6 +2,7 @@ import { applyArrivedChoices, takeReadings } from '../data/sources';
 import { removalOf, ridesRemoved, standing } from '../data/marks';
 import { applyOwnTo, changeOne, changeOver, improveFromStreams } from './ownService';
 import { mergeFileCopies } from '../import/importer';
+import { sameRide, spanOf } from '../player/twin';
 import { fileRefusal, keepHistory } from './keeper';
 import { db, deviceMade, getSetting, keepingStamp, saveProfile, setSetting } from '../data/db';
 import { addDays, estimatedRideTss, hrTss, looksLikeADrive, powerTss, rideTss, strayDays, today, SCORING_RULES } from '../engine/load';
@@ -152,14 +153,23 @@ async function pullAll(): Promise<SyncResult> {
   // paired to a planned walk, strength or mobility session is treated as that
   // kind whatever the device said, scored for it, and relabelled in Intervals.icu
   // so its record there is right too (again on any later sync if it drifts).
+  applyKindEdits(rides, await db.activityEdits.toArray(), profile);
+  // Second copies are made one before anything is matched (24 Dec 2026). A ride saved here first is held by its session
+  // under this device's own id; matched while the service's copy of it was still a separate activity, that copy looked
+  // like a ride nobody had claimed, and completed another session as well (a ramp test planned the next day, and its FTP
+  // was offered). Made one first, the copy arrives already holding the ride's own session.
+  applyLoadEdits(rides, await db.activityEdits.toArray(), await db.planned.where('date').between(oldest, newest, true, true).toArray());
+  await db.rides.bulkPut(rides);
+  if (await mergeFileCopies()) {
+    // What that found out about when each began stays with the activities, which are written again below.
+    const now = new Map((await db.rides.bulkGet(rides.map((r) => r.id))).filter((r): r is Ride => !!r).map((r) => [r.id, r]));
+    for (const r of rides) { const n = now.get(r.id); if (n?.startFromFile) { r.startUtc = n.startUtc; r.startFromFile = true; } }
+  }
   const edits = await db.activityEdits.toArray();
-  applyKindEdits(rides, edits, profile);
   const planned = await db.planned.where('date').between(oldest, newest, true, true).toArray();
   await applyPairing(rides, planned, await workoutLookup(), c, profile, { markMissed: true, gone: new Set(gone) });
   applyLoadEdits(rides, edits, planned);
   await db.rides.bulkPut(rides);
-  // A file brought in earlier that is now also here from the data service becomes one activity (Stage 1).
-  await mergeFileCopies();
   await markMissedAll();
 
   // Power curve over the last 90 days feeds the limiter assessment; a failure here is not a failed sync.
@@ -211,9 +221,14 @@ async function workoutLookup(): Promise<(id: string) => Workout | undefined> {
  * The caller saves `rides` afterwards.
  */
 export async function applyPairing(rides: Ride[], planned: PlannedWorkout[], workoutOf: (id: string) => Workout | undefined, c: IntervalsCredentials | null, profile: Profile | undefined | null, opts: { markMissed?: boolean; gone?: Set<string> } = {}): Promise<number> {
-  const matches = pairRecordings(planned, rides, workoutOf);
-  let changed = 0;
   const here = new Set(rides.map((r) => r.id));
+  // Sessions held, by the player or by the rider's own hand, by a recording that is on this device but not among these
+  // (a sync brings only the data service's activities, an import only the new ones): they are not open to another ride.
+  const away = planned.filter((p) => p.matchedByHand && p.activityId && !here.has(p.activityId) && !opts.gone?.has(p.activityId));
+  const kept = new Map((await db.rides.bulkGet(away.map((p) => p.activityId!))).filter((r): r is Ride => !!r).map((r) => [r.id, r]));
+  const held = new Map(away.filter((p) => kept.has(p.activityId!)).map((p) => [p.id, kept.get(p.activityId!)!]));
+  const matches = pairRecordings(planned, rides, workoutOf, held);
+  let changed = 0;
   // A done session comes undone only when its recording is known to be gone (deleted in
   // Intervals.icu), or is here and no longer fits it. A recording this device simply does not
   // hold (synced on another device, or older than the window) says nothing, and a match the
@@ -758,7 +773,8 @@ export const matchingHistory = (): boolean => matching != null;
  * Which recording belongs to which planned session. Certain matches first:
  * Intervals.icu's own pairing, then the same day and name (the watch names its
  * recording after the workout, whatever type it files it under). Then the same
- * day and kind for whatever is left. Each recording pairs once.
+ * day and kind for whatever is left, except that a fitness test is never
+ * matched by day and kind alone. Each recording pairs once.
  */
 /** If the app relabelled a recording's type when it matched it, put the original type back. */
 async function undoRelabel(c: IntervalsCredentials, p: PlannedWorkout): Promise<void> {
@@ -829,14 +845,16 @@ export function shownName(recordingName: string, w?: { name: string; subtitle?: 
   return a.length >= CUT_NAME_MIN && full.length > a.length && full.startsWith(a) ? w.name : recordingName;
 }
 
-export function pairRecordings(planned: PlannedWorkout[], rides: Ride[], workoutOf: (id: string) => (Pick<Workout, 'name' | 'subtitle' | 'kind'> & Partial<Pick<Workout, 'minutes' | 'walk' | 'blocks'>>) | undefined): Map<string, Ride> {
+export function pairRecordings(planned: PlannedWorkout[], rides: Ride[], workoutOf: (id: string) => (Pick<Workout, 'name' | 'subtitle' | 'kind'> & Partial<Pick<Workout, 'minutes' | 'walk' | 'blocks' | 'family' | 'test'>>) | undefined, held?: Map<string, Ride>): Map<string, Ride> {
   const taken = new Set<string>();
   const free = (r: Ride) => !taken.has(r.id);
   const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
   const named = (r: Ride, w: { name: string; subtitle?: string }) => sameName(r.name, w.name) || (!!w.subtitle && sameName(r.name, `${w.name} · ${w.subtitle}`));
   const matches = new Map<string, Ride>();
   // Every pass, Intervals.icu's own pairing included, needs a believable recording.
-  const fits = (p: PlannedWorkout, r: Ride) => free(r) && !p.notActivityIds?.includes(r.id) && plausibleFor(r, plannedSeconds(workoutOf(p.workoutId)));
+  // A session held by a recording that is not among these (`held`) takes only another recording of that same ride.
+  const heldFrom = (p: PlannedWorkout, r: Ride) => { const h = held?.get(p.id); return !!h && !sameRide(spanOf(h), spanOf(r)); };
+  const fits = (p: PlannedWorkout, r: Ride) => free(r) && !heldFrom(p, r) && !p.notActivityIds?.includes(r.id) && plausibleFor(r, plannedSeconds(workoutOf(p.workoutId)));
   // Matches the rider made by hand stand first, whatever the day, name or length.
   for (const p of planned) {
     if (!p.matchedByHand || !p.activityId) continue;
@@ -893,12 +911,21 @@ export function pairRecordings(planned: PlannedWorkout[], rides: Ride[], workout
     if (!name || sameName(name, workoutOf(p.workoutId)?.name ?? '')) return false;
     return !planned.some((q) => q.notActivityIds?.includes(r.id) && sameName(workoutOf(q.workoutId)?.name ?? '', name));
   };
+  // A fitness test is never given a ride only because both were on the same day (24 Dec 2026): its result is offered as
+  // the rider's FTP. It takes a ride that is the test by Intervals.icu's pairing, by its name (all above), by a name that
+  // says it was a test, or by the rider's own hand. One completed before this rule keeps its recording: the rider may
+  // have acted on it, and "This was a different workout" is there if it was wrong.
+  const notTheTest = (p: PlannedWorkout, r: Ride) => {
+    const w = workoutOf(p.workoutId);
+    if (!w || !(w.test || w.family === 'test')) return false;
+    return !/\b(ramp|test)\b/i.test(r.name) && !(p.status === 'completed' && p.activityId === r.id);
+  };
   const closeness = (p: PlannedWorkout, r: Ride) => { const want = plannedSeconds(workoutOf(p.workoutId)); return want ? Math.abs(Math.max(r.seconds, r.elapsedSeconds ?? 0) - want) / want : 0; };
   const byLength = [...planned].sort((a, b) => (plannedSeconds(workoutOf(b.workoutId)) ?? 0) - (plannedSeconds(workoutOf(a.workoutId)) ?? 0));
   for (const p of byLength) {
     if (matches.has(p.id)) continue;
     const kind = workoutOf(p.workoutId)?.kind ?? 'ride';
-    const candidates = rides.filter((r) => r.date === p.date && r.sport === kind && fits(p, r) && !(kind === 'ride' && nameOfOther(r)) && !recordOfOther(p, r));
+    const candidates = rides.filter((r) => r.date === p.date && r.sport === kind && fits(p, r) && !(kind === 'ride' && nameOfOther(r)) && !recordOfOther(p, r) && !notTheTest(p, r));
     const m = candidates.sort((a, b) => closeness(p, a) - closeness(p, b))[0];
     if (m) { taken.add(m.id); matches.set(p.id, m); }
   }

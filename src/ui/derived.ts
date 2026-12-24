@@ -92,6 +92,9 @@ export function missedThisWeek(planned: PlannedWorkout[], date = today()): numbe
   return planned.filter((p) => p.date >= ws && p.date < date && p.status === 'missed').length;
 }
 
+/** "Jul ’26": with its mark, so that it is never read as the 26th of July. */
+export const monthYear = (d: string): string => `${fmtDate(d, { month: 'short' })} ’${d.slice(2, 4)}`;
+
 export function fmtDate(date: string, opts: Intl.DateTimeFormatOptions = { weekday: 'long', month: 'long', day: 'numeric' }): string {
   return new Date(date + 'T00:00:00').toLocaleDateString(undefined, opts);
 }

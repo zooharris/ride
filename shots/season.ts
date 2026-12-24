@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import type { MadeUpHistory } from '../journeys/standin';
 
 /**
@@ -73,7 +74,23 @@ function ride(kind: Kind, ftp: number, stretch: number, seed: number, outdoors: 
     }
     if (secs >= 60) m.laps.push([from, i]);
   }
+  // A loop ends at the height it began: what the ride gained overall is taken off evenly along it.
+  const gained = m.altitude[m.altitude.length - 1] - m.altitude[0];
+  m.altitude = m.altitude.map((a, k) => Math.round((a - (gained * k) / m.altitude.length) * 10) / 10);
   return m;
+}
+/** Breathing that follows the power, as it does: slowly up at easy efforts, steeply past the two thresholds, a little less air for the same work as fitness comes. */
+function breathing(watts: number[], ftp: number, on: string): Array<{ type: string; data: number[] }> {
+  const fitter = 1 - 0.09 * Math.min(1, Math.max(0, (Date.parse(on.slice(0, 10)) - Date.parse('2026-08-15')) / (124 * 86400e3))) + 0.02 * scatter(Date.parse(on.slice(0, 10)) / 86400e3);
+  let ve = 14, br = 15;
+  const air: number[] = [], breaths: number[] = [];
+  watts.forEach((w, i) => {
+    const f = w / ftp;
+    ve += ((12 + 56 * f + 60 * Math.max(0, f - 0.74) + 110 * Math.max(0, f - 1)) * fitter - ve) / 40;
+    br += (13 + 15 * f + 14 * Math.max(0, f - 0.74) + 30 * Math.max(0, f - 1) - br) / 35;
+    air.push(Math.round((ve + 1.2 * scatter(i * 7)) * 10) / 10); breaths.push(Math.round((br + 0.8 * scatter(i * 5)) * 10) / 10);
+  });
+  return [{ type: 'tidal_volume_min', data: air }, { type: 'respiration', data: breaths }];
 }
 const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
 /** The service's own weighted average: thirty-second averages, the hard parts counting for more. */
@@ -134,7 +151,7 @@ export function season(): MadeUpHistory {
     if (dow === 4 && !(easy && week % 8 === 2)) add(back, STEADY[week % STEADY.length], Math.min(1.15, size), false);
     if (dow === 6) add(back, easy ? STEADY[2] : HILLY[week % HILLY.length], size, true);
     if (dow === 0) add(back, LONG[week % LONG.length], size * 1.08, true);
-    if (dow === 1 && back < 200) other(back, 'WeightTraining', 'Strength', 40, 25, 112);
+    if (dow === 1 && back < 200) other(back, 'WeightTraining', week % 2 ? 'Legs and core' : 'Upper body', 40, 25, 112);
     if (dow === 3 && week % 2 === 1) other(back, 'Walk', 'Evening walk', 45, 14, 98);
   }
   const wellness = Array.from({ length: DAYS + 1 }, (_, i) => {
@@ -155,8 +172,19 @@ export function season(): MadeUpHistory {
       return [
         { type: 'time', data: m.watts.map((_, i) => i) }, { type: 'watts', data: m.watts }, { type: 'heartrate', data: m.hr }, { type: 'cadence', data: m.cadence },
         { type: 'distance', data: m.speed.map((v) => Math.round((d += v) * 10) / 10) }, ...(a.type === 'Ride' ? [{ type: 'altitude', data: m.altitude }] : []),
+        // Indoors since the fall this rider wears a breathing sensor: the air breathed a minute, and breaths a minute.
+        ...(a.type === 'VirtualRide' && String(a.start_date_local) >= '2026-08-15' ? breathing(m.watts, Number(a.icu_ftp), String(a.start_date_local)) : []),
       ];
     },
     laps: (a) => rides.get(String(a.id))?.laps.map(([from, to], i) => ({ type: 'WORK', label: `Lap ${i + 1}`, start_time: from, end_time: to })),
   };
+}
+
+/** The rider's goal, typed into the plan's form: a hilly century in the spring, and hours enough for fitness to build toward it. */
+export async function spring(page: Page): Promise<void> {
+  await page.getByPlaceholder('Seagull Century').fill('Spring Century');
+  await page.locator('.goal-box', { hasText: 'Distance' }).locator('input').fill('100');
+  await page.locator('.goal-box', { hasText: 'Climbing' }).locator('input').fill('6000');
+  const hours = page.locator('.week-row input');
+  for (const [i, h] of [0.5, 1.5, 1, 1.5, 0, 4, 4.5].entries()) await hours.nth(i).fill(String(h));
 }

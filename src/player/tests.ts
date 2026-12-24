@@ -406,6 +406,50 @@ export function resultFromStreams(kind: 'ramp' | '20min', watts: number[] | unde
   return { ...twentyMinFrom(watts.slice(at, at + N), (heartrate ?? []).slice(at, at + N)), fromStreams: true };
 }
 
+/**
+ * Whether a recording has the shape of the test (24 Dec 2026), read minute by minute.
+ * A ramp: the five minutes up to its best minute climb by even steps, with nothing harder before and only easy riding after.
+ * The 20-minute test: its best twenty minutes were held evenly, well above the rest of the ride.
+ */
+export function shapedLikeTest(kind: 'ramp' | '20min', watts: number[] | undefined, time?: number[]): boolean {
+  if (!watts?.length) return false;
+  const w = time && time.length === watts.length && !isOneHz(time) ? perSecond(time, watts).watts : watts;
+  const sums = [0];
+  for (const x of w) sums.push(sums[sums.length - 1] + (x ?? 0));
+  const mean = (from: number, to: number) => (sums[to] - sums[from]) / (to - from);
+  const bestEnd = (secs: number) => { let end = secs; for (let i = secs; i <= w.length; i++) if (mean(i - secs, i) > mean(end - secs, end)) end = i; return end; };
+  if (kind === 'ramp') {
+    const MIN = 5;
+    if (w.length < MIN * 60) return false;
+    const end = bestEnd(60);
+    if (end < MIN * 60) return false;
+    const mins = Array.from({ length: MIN }, (_, k) => mean(end - (MIN - k) * 60, end - (MIN - k - 1) * 60)), top = mins[MIN - 1];
+    const rises = mins.slice(1).map((m, k) => m - mins[k]), usual = [...rises].sort((x, y) => x - y)[Math.floor(rises.length / 2)];
+    // Climbing by even steps (one may be off: the last is often unfinished) ...
+    if (top < mins[0] * 1.06 || rises.filter((r) => r >= top * 0.015 && r <= usual * 1.8).length < rises.length - 1) return false;
+    // ... with nothing harder than the foot of the climb before it, and only easy riding after the rider stopped.
+    for (let at = end - MIN * 60; at >= 60; at -= 60) if (mean(at - 60, at) > mins[0]) return false;
+    for (let at = end + 60; at + 60 <= w.length; at += 60) if (mean(at, at + 60) > top * 0.75) return false;
+    return true;
+  }
+  const N = 20 * 60;
+  if (w.length < N + 300) return false;
+  const end = bestEnd(N), best = mean(end - N, end), rest = (sums[w.length] - best * N) / (w.length - N);
+  return best >= rest * 1.25 && Math.abs(mean(end - N, end - N / 2) - mean(end - N / 2, end)) <= best * 0.1;
+}
+
+/**
+ * Whether a ride is read as the test it is matched to, and its FTP offered (24 Dec 2026). Being matched is not enough:
+ * the match can be wrong, and an FTP taken from an ordinary ride is far too low. It is read when it was ridden in the
+ * player as the test, or carries the test's own name, or has the test's shape. A ride the player recorded as another
+ * session is never read as one.
+ */
+export function readAsTest(kind: 'ramp' | '20min', o: { name: string; testName: string; /** The player's recording, when this device has it. */ rec?: { test?: { kind: string }; workoutId?: string }; /** The test the session it was started from is, if it is one. */ recIs?: string; watts?: number[]; time?: number[] }): boolean {
+  if (o.rec?.test) return o.rec.test.kind === kind;
+  if (o.rec?.workoutId) return o.recIs === kind;
+  return o.name.trim().toLowerCase() === o.testName.trim().toLowerCase() || shapedLikeTest(kind, o.watts, o.time);
+}
+
 /** Whether a stream's timestamps are one a second with no gaps. */
 function isOneHz(time: number[]): boolean {
   for (let i = 1; i < time.length; i++) if (time[i] - time[i - 1] !== 1) return false;

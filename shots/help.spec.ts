@@ -2,7 +2,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import sharp from 'sharp';
 import { join } from 'node:path';
 import { go, open, setUp } from '../journeys/rider';
-import { PICTURE_TIME, season } from './season';
+import { PICTURE_TIME, season, spring } from './season';
 
 /**
  * Makes Help's pictures: one made-up rider's app, as the Mac app and as the iPhone and iPad app, each screen saved
@@ -48,6 +48,7 @@ test('the pictures in Help', async ({ page, context, browser }, info) => {
   };
   const shot = async (p: Page, name: string) => {
     await read(p, name);
+    await p.mouse.move(0, 0);   // left where it last clicked, it would light up whatever is under it now
     await p.waitForLoadState('networkidle').catch(() => undefined);
     await p.waitForTimeout(700);
     const png = await p.screenshot({ animations: 'disabled' });
@@ -114,8 +115,7 @@ test('the pictures in Help', async ({ page, context, browser }, info) => {
   await expect(page).toHaveURL(/#\/calendar/);
 
   await go(page, '#/plan');
-  await page.getByPlaceholder('Seagull Century').fill('Spring Metric Century');
-  await page.locator('.goal-box', { hasText: 'Distance' }).locator('input').fill('62');
+  await spring(page);
   await from(page, page.getByRole('heading', { name: 'Goal' }), iPhone ? 20 : 150);
   await shot(page, 'plan-new');
   await top(page);

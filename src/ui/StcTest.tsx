@@ -83,7 +83,7 @@ export function StcSteps({ setup, profile, compact }: { setup?: StcSetup; profil
   ];
   return (
     <>
-      <p class="faint small" style="margin:4px 0 8px">{setup
+      <p class="faint small stc-lead" style="margin:4px 0 8px">{setup
         ? <>The trainer holds each wattage. Both efforts are at {Math.round(setup.share * 100)}% of {setup.practice ? 'a made-up rider’s' : 'your'} ramp-test FTP ({setup.rampFtp} W).</>
         : <>The trainer holds each step. The shares are of the FTP your ramp test gives.</>}</p>
       <table class={`steps stc-steps${compact ? ' compact' : ''}`}>
@@ -91,7 +91,7 @@ export function StcSteps({ setup, profile, compact }: { setup?: StcSetup; profil
           <tr key={name}><td><span class="z" style={`background:${ZONE_VAR[powerZone(share, zones) - 1]}`} /></td><td>{name}</td><td class="r num">{open ? <b>{time}</b> : time}</td><td class="r num"><b>{watts}</b></td></tr>
         ))}</tbody>
       </table>
-      <p class="faint small" style="margin:6px 0 0">Press Stop the test when you can’t hold an effort. The easy riding starts at once and lasts exactly 3 minutes.</p>
+      <p class="faint small stc-stop" style="margin:6px 0 0">Press <b>Stop the test</b> when you can’t hold an effort. The easy riding starts at once and lasts exactly 3 minutes.</p>
     </>
   );
 }

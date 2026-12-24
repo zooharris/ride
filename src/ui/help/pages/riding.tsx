@@ -96,7 +96,7 @@ export const RIDING_PAGES: Article[] = [
         <Shot name="riding" alt="The riding screen" />
         <Facts items={[
           { title: 'The big number', text: 'Your power, averaged over three seconds so that it can be read. Settings, Ride player offers 1, 3, 5 or 10 seconds.' },
-          { title: 'The target band', text: 'The range the step asks for. It is green while you are inside it.' },
+          { title: 'The target band', text: 'The range the step asks for. It is green while you are inside it. In ERG, the trainer holds the middle of it.' },
           { title: 'The dial', text: 'The time left in the step, with the next step named beside it.' },
           { title: 'The chart', text: 'The whole workout, with your power drawn over the targets and your heart rate beneath.' },
         ]} />

@@ -726,7 +726,7 @@ export const AFTER_PAGES: Article[] = [
       <>
         <p class="h-lead">Every workout’s page and every finished activity’s page has a <b>Download</b> button. You choose the kind of file, and it is saved to your device.</p>
         <Table head={['What you download', 'What you choose']} rows={[
-          ['A workout to ride', 'You choose the format. A ride also lets you choose targets by power, heart rate or breathing, where the ride can use them. If it has an outdoor version, you choose between that and the ride as written. The choices begin where Send would begin.'],
+          ['A workout to ride', 'You choose the format. A ride also lets you choose targets by power, heart rate or breathing, where the ride can use them. You also choose the trainer version or the road version. The choices begin where Send would begin, and a file for a trainer app begins on the trainer version.'],
           ['A finished activity', 'You choose the format. If you have trimmed or corrected the activity, you also choose between the corrected activity and the original file.'],
         ]} />
         <Sec>Where the file goes</Sec>

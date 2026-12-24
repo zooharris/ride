@@ -252,23 +252,33 @@ const OUTDOOR_PAGES: Article[] = [
     ),
   }),
   page('riding', 'outdoors', ROAD, {
-    id: 'outdoors-versions', title: 'The outdoor version of a ride', summary: 'Some rides have a second version that is easier to follow on an open road.', related: ['sending-button', 'outdoors-kinds', 'library'],
+    id: 'outdoors-versions', title: 'The trainer version and the road version', summary: 'Every ride has two versions: narrower ranges for a trainer, wider ones for a road.', related: ['sending-button', 'outdoors-kinds', 'library'],
     body: () => (
       <>
-        <p class="h-lead">Some rides change target quickly, or have a target too narrow to hold on an open road. For these, {APP_SHORT_NAME} has an outdoor version that asks for about the same work in a form you can ride.</p>
-        <Table head={['In the ride as written', 'In the outdoor version']} rows={[
-          ['The target moves quickly back and forth.', 'Those efforts become one steady effort at their average.'],
-          ['The target range is very narrow.', 'The range is wider, around the same effort.'],
+        <p class="h-lead">Every target in {APP_SHORT_NAME} is a range, and every ride has two versions of it. On a road, hills and wind move your power about, so the ranges are wider there and your average over each step is what counts.</p>
+        <Table head={['The effort', 'On the trainer', 'On the road']} rows={[
+          ['Easy riding and recoveries', 'Up to 55% of FTP', 'Up to 55% of FTP'],
+          ['Endurance', '12 points of FTP wide', '18 points wide'],
+          ['Tempo', '8 points', '12 points'],
+          ['Sweet spot and threshold', '6 points', '10 points'],
+          ['VO2max', '8 points', '12 points'],
+          ['Above VO2max', '12 points', '18 points'],
+          ['Hard efforts under a minute', '15 points', '20 points'],
+          ['Sprints of 15 seconds or less', 'All out, with no target', 'All out, with no target'],
         ]} />
-        <p>The ride’s page says what its outdoor version changes. You choose the version when you send the ride, and the Send button names it. The ride player on the trainer always uses the steps as written.</p>
-        <Sec>Which version is chosen for you</Sec>
-        <Table head={['The ride', 'The version it starts on']} rows={[
-          ['Is in your plan', 'It follows the plan’s setting for that weekday, Outdoors or Indoors.'],
-          ['Is outside a plan', 'A ride written for the trainer starts as written. Any other ride starts on its outdoor version.'],
-          ['Is a workout you built', `It starts as written. ${APP_SHORT_NAME} does not alter your own workout unless you choose Outdoor when you send it.`],
+        <p>A range is also never narrower than 15 watts on the trainer or 20 watts on the road. When the trainer holds the power for you, it holds the middle of the range.</p>
+        <p>On the road, two efforts that would be too alike to tell apart are joined into one steady effort at their average. The ride’s page shows both versions: press <b>Trainer</b> or <b>Road</b> above its steps.</p>
+        <Sec>Which version is used</Sec>
+        <Table head={['Where', 'The version']} rows={[
+          ['The ride player', 'It is always the trainer version.'],
+          [BIKE_COMPUTER_NAME, 'It is always the road version.'],
+          ['Your calendar and Today', 'They follow the plan’s setting for that weekday, Outdoors or Indoors. Outside a plan they show the trainer version.'],
+          ['A ride you send, or a file for a bike computer', 'You choose. It starts on your last choice for that kind of day. Before that, it follows the plan’s setting for the weekday, and outside a plan it starts on the road version.'],
+          ['A file for a trainer app', 'You choose. It starts on the trainer version.'],
         ]} />
+        <p>A workout you built is kept exactly as you typed it. A single number is shown as a range around it.</p>
         <Sec>Rides best done on the trainer</Sec>
-        <p>A few rides change too quickly to follow on any road. They have no outdoor version, and their page says <b>Best on the trainer</b>. You can still send one to your device, for a ride on the trainer. The page also names a similar Library ride that suits the road.</p>
+        <p>A few rides change too quickly to follow on any road. Their page says <b>Best on the trainer</b>, and they start on the trainer version when you send them. The page also names a similar Library ride that suits the road.</p>
       </>
     ),
   }),
@@ -302,14 +312,14 @@ const SENDING_PAGES: Article[] = [
       <>
         <p class="h-lead"><b>Send to my devices</b> puts a session on your Intervals.icu calendar in one press, with your default targets from Settings. The button is on Today and on the page of a session on your calendar. Nothing is sent until you press it.</p>
         <Sec>What the button says</Sec>
-        <p>The button names what it will send, such as “Send to my devices by power”. The arrow beside it offers the other choices. A ride that works in only one way has no arrow.</p>
+        <p>The button names what it will send, such as “Send to my devices by power, road version”. The arrow beside it offers the other choices.</p>
         <Table head={['Choice', 'What you can send']} rows={[
           ['Targets', 'You can choose power or heart rate, because a device takes one kind of target in each workout.'],
           ['Breathing', <>With breathing zones set, you can also send by breathing. The device then receives the watts that match each breathing zone. {APP_SHORT_NAME} learns those watts when you ride <A to="riding-breathing">by breathing on the trainer</A>.</>],
-          ['Version', 'A ride with an outdoor version can go in that form or as written. The arrow then opens a panel for the targets and the version, with its own Send button.'],
+          ['Version', <>You can send the trainer version or the road version, which has wider ranges. {APP_SHORT_NAME} remembers what you chose. The arrow opens a panel for the targets and the version, with its own Send button.</>],
         ]} />
         <Sec>Send it again</Sec>
-        <p>After sending, the page says “Sent to Intervals.icu” with the day and how it went, such as “By power.” <b>Send again</b> and its arrow let you send it another way. Intervals.icu replaces the copy on your devices at its next upload.</p>
+        <p>After sending, the page says “Sent to Intervals.icu” with the day and how it went, such as “By power, road version.” <b>Send again</b> and its arrow let you send it another way. Intervals.icu replaces the copy on your devices at its next upload.</p>
         <Sec>Send a whole week</Sec>
         <p>On the Calendar, <b>Send this week to my devices</b> sends every session in the week that has not been sent. Its arrow offers the same choices, for all the rides together or for each one.</p>
       </>

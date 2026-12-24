@@ -592,7 +592,7 @@ export const TRAINING_PAGES: Article[] = [
     body: () => (
       <>
         <p class="h-lead">In the list, <b>Send this week to my devices</b> sends each session that is still to be sent. The sessions go to your Intervals.icu calendar, which passes them to the bike computers and watches connected there. A line under the button names them.</p>
-        <p>Rides go with the targets you chose in Settings, power or heart rate. Some rides have two versions: the ride as written, and one that is easier to follow on an open road. Those go in the version that your plan gives for that day.</p>
+        <p>Rides go with the targets you chose in Settings, power or heart rate. Each goes in the version that your plan gives for that day: the road version outdoors, or the trainer version indoors.</p>
         <Sec>Choosing how rides are sent</Sec>
         <p>The arrow beside the button appears when a ride in the week can be sent in more than one way.</p>
         <Table head={['The week has', 'What the arrow offers']} rows={[
@@ -600,8 +600,8 @@ export const TRAINING_PAGES: Article[] = [
           ['Several rides with a choice', 'It offers All by heart rate, All by power, and Choose for each ride.'],
           ['No ride with a choice', 'There is no arrow, and everything goes in the one way it can.'],
         ]} />
-        <p><b>Choose for each ride</b> lists only the rides with a choice. For each one you can choose its targets and, where there are two versions, <b>Outdoor</b> or <b>As written</b>. Every other session goes as it is.</p>
-        <p>Once a ride is sent, its row says how, such as “Sent, by power, outdoor”.</p>
+        <p><b>Choose for each ride</b> lists the rides. For each one you can choose its targets, and <b>Road</b> or <b>Trainer</b>. Every other session goes as it is.</p>
+        <p>Once a ride is sent, its row says how, such as “Sent, by power, road”.</p>
         <p>If you use {BIKE_COMPUTER_NAME}, our bike computer app for iPhone, today’s session appears there through your Antogo folder.</p>
       </>
     ),
@@ -693,7 +693,7 @@ export const TRAINING_PAGES: Article[] = [
           ['Search by name', 'It keeps the workouts whose name contains what you type.'],
           ['Length', 'It keeps the workouts within a range of time.'],
           ['Trains', 'It keeps rides that do enough work of a certain kind to count toward it. Choose two to see rides that train both.'],
-          ['Rides well outdoors', 'It keeps rides with steady efforts that you can hold on an open road, and leaves out drills and quick changes of effort.'],
+          ['Rides well outdoors', 'It leaves out drills and rides whose efforts change too quickly to follow on an open road.'],
           ['Works by heart rate', 'It keeps rides that have a heart-rate version. Short, hard efforts are by power only, because heart rate takes too long to respond.'],
         ]} />
         <Sec>Sorting</Sec>

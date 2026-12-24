@@ -12,7 +12,7 @@ import { allWorkouts, findWorkout, setCurrentEquipment, subscribe } from '../sto
 
 import { assess, LIMITER_LABEL, type Assessment, type PowerCurve } from '../../engine/assessment';
 import { changedSince, findingsOf, limiterChanged, pastTense, type Finding, type PlanFindings } from '../../engine/findings';
-import { applyPlan, buildPlan, cancelPlan, changeSig, defaultPlanName, ensureFindings, type Recommended, freshData, getActivePlan, getPlans, markChecked, overlapping, rejectChanges, renamePlan, replan, type ActivePlan } from '../planService';
+import { applyPlan, buildPlan, cancelPlan, changeSig, defaultPlanName, ensureFindings, type Recommended, freshData, getActivePlan, getPlans, markChecked, planIn, planScale, overlapping, rejectChanges, renamePlan, replan, type ActivePlan } from '../planService';
 import { changeKey, type Change, type Replan } from '../../engine/adapt';
 import type { Availability, Plan as GeneratedPlan } from '../../engine/planner';
 import { eventDateProblem, usualKm, type Goal } from '../../engine/goals';
@@ -188,7 +188,7 @@ export function Plan({ data }: { data: AppData }) {
                   <div class="row between wrap" style="gap:8px">
                     <div>
                       <a class="plain-link" href={`#/plan/${p.id}`}><b>{p.name}</b></a> <span class="faint small">· {status}</span>
-                      <div class="muted small">{p.goal.kind === 'event' ? `${p.goal.name || 'Event'} on ${fmtDate(p.goal.date, { month: 'long', day: 'numeric' })} · ` : `${GOAL_LABEL[p.goal.kind]} · `}{fmtDate(p.start, { month: 'short', day: 'numeric' })} to {fmtDate(p.goalDate, { month: 'short', day: 'numeric', year: 'numeric' })}{p.requiredCtl ? ` · goal needs fitness ${p.requiredCtl}` : ''}</div>
+                      <div class="muted small">{p.goal.kind === 'event' ? `${p.goal.name || 'Event'} on ${fmtDate(p.goal.date, { month: 'long', day: 'numeric' })} · ` : `${GOAL_LABEL[p.goal.kind]} · `}{fmtDate(p.start, { month: 'short', day: 'numeric' })} to {fmtDate(p.goalDate, { month: 'short', day: 'numeric', year: 'numeric' })}{p.requiredCtl ? ` · goal needs fitness ${planIn(p).requiredCtl}` : ''}</div>
                     </div>
                     <div class="row wrap" style="gap:6px">
                       {isActive && status === 'current' && <button class="btn sm" onClick={recheck} disabled={busy}>{busy ? 'Checking…' : 'Check the plan'}</button>}
@@ -198,7 +198,7 @@ export function Plan({ data }: { data: AppData }) {
                       {status !== 'finished' && <button class="btn danger sm" onClick={() => cancel(p)} disabled={busy}>Cancel plan</button>}
                     </div>
                   </div>
-                  {p.weeks && p.weeks.length > 0 && <div style="margin-top:12px"><PlanTimeline weeks={p.weeks} goalDate={p.goalDate} event={p.goal.kind === 'event' ? (p.goal.name || 'Event') : undefined} /></div>}
+                  {p.weeks && p.weeks.length > 0 && <div style="margin-top:12px"><PlanTimeline weeks={p.weeks.map((w) => ({ ...w, tss: Math.round(w.tss * planScale(p)) }))} goalDate={p.goalDate} event={p.goal.kind === 'event' ? (p.goal.name || 'Event') : undefined} /></div>}
                   {isActive && check && coachChecking && <div class="small muted row" style="gap:8px;margin-top:12px"><span class="spinner" aria-hidden="true" />Checking your plan…</div>}
                   {isActive && check && !coachChecking && rec && (rec.changes.length > 0 ? <ReplanView check={check} rec={rec} onAccept={acceptChanges} onReject={rejectSuggested} busy={busy} rider={profile} /> : <div class="muted small" style="margin-top:12px">No changes recommended: the plan on the calendar still fits.</div>)}
                 </div>

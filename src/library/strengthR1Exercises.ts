@@ -13,8 +13,8 @@ const X = (id: string, pattern: Pattern, name: string, equipment: Equipment, qua
 });
 
 const LIGHT = 'Light weight; slow and controlled';
-const MODERATE = 'Light to moderate weight; leave 2–3 reps in reserve';
-const FAST_BACK_SLOW = 'Moderate weight; fast one way, slow and controlled back';
+const MODERATE = 'Moderate; leave 2–3 reps in reserve';
+const FAST_BACK_SLOW = 'Moderate; fast out, slow and controlled back';
 const BODY = 'Bodyweight; slow and controlled';
 const BAND = 'Light to medium band; slow and controlled';
 
@@ -61,7 +61,7 @@ export const EXERCISES_R1: ExerciseDef[] = [
   X('leg-extension', 'squat', 'Leg extension', 'leg-extension', ['endurance', 'heavy'], 'The quads on their own, at the top of the pedal stroke.',
     'Sit with your back against the pad, your knees in line with the pivot of the machine and the pad just above your ankles. Straighten the knees without snapping them, pause, and lower slowly. You should feel the fronts of the thighs, not the kneecaps. The common mistake is swinging the weight up. If it hurts at the front of the knee, use less weight and straighten only as far as is comfortable; stop if the pain stays.', { reps: '10–15' }),
   X('leg-extension-single-slow', 'squat', 'Single-leg leg extension, slow lowering', 'leg-extension', ['stability', 'heavy'], 'Knee-tendon strength, one side at a time.',
-    'Sit as for the leg extension with one ankle behind the pad. Straighten that knee, pause, then count to four as you lower it. Use the other leg to help on the way up if you need to, and lower with one. You should feel the front of the thigh working hardest on the way down. The common mistake is letting the weight drop. Mild effort around the knee is expected; stop if it is sharp or grows with each repetition.', { uni: true, reps: '6–8', light: 'Light to moderate weight; lowering slow and controlled, for a count of four' }),
+    'Sit as for the leg extension with one ankle behind the pad. Straighten that knee, pause, then count to four as you lower it. Use the other leg to help on the way up if you need to, and lower with one. You should feel the front of the thigh working hardest on the way down. The common mistake is letting the weight drop. Mild effort around the knee is expected; stop if it is sharp or grows with each repetition.', { uni: true, reps: '6–8', light: 'Light to moderate; slow and controlled' }),
 
   // ── Smith machine ───────────────────────────────────────────────────────────────────────────────
   X('smith-squat', 'squat', 'Smith machine squat', 'smith', ['heavy'], 'A heavy squat on a guided bar, for riders new to barbells.',

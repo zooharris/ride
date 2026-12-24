@@ -355,7 +355,7 @@ export function generatePlan(req: PlanRequest): Plan {
     const coming = (req.onCalendar ?? []).filter((x) => x.date >= weekStart && x.date < addDays(weekStart, 7)).map((x) => x.id), keep = new Set(coming);
     // What the week holds twice, the days already ridden counted, is kept twice (shop.ts, onCalendarTwice).
     const inWeek = [...coming, ...fixedSessions.map((x) => x.workout.libraryId ?? x.workout.id)], twice = new Set(coming.filter((id) => inWeek.filter((x) => x === id).length > 1));
-    const shop = shopWeek(need, slots, { ...ctxBase, test, testBasis: findLthr ? 'hr' : undefined, recent: recentFor(weekStart), heldFamilies: held?.length ? held : undefined, onCalendar: keep.size ? keep : undefined, onCalendarTwice: twice.size ? twice : undefined, keepOn: req.keepBudgets && held?.length ? new Map((req.onCalendar ?? []).filter((x) => everyRide.some((w) => w.id === x.id)).map((x) => [x.date, x.id])) : undefined }, refit ? { before: req.notBefore!, sessions: fixedSessions } : undefined);
+    const shop = shopWeek(need, slots, { ...ctxBase, test, testBasis: findLthr ? 'hr' : undefined, recent: recentFor(weekStart), heldFamilies: held?.length ? held : undefined, onCalendar: keep.size ? keep : undefined, onCalendarTwice: twice.size ? twice : undefined, calendarOn: req.onCalendar?.length ? new Map(req.onCalendar.filter((x) => everyRide.some((w) => w.id === x.id)).map((x) => [x.date, x.id])) : undefined, keepOn: req.keepBudgets && held?.length ? new Map((req.onCalendar ?? []).filter((x) => everyRide.some((w) => w.id === x.id)).map((x) => [x.date, x.id])) : undefined }, refit ? { before: req.notBefore!, sessions: fixedSessions } : undefined);
     const shopped = keepDays(keepEasy(shop.sessions, req.onCalendar, everyRide, slots, need.budgetTss, fixedSessions.reduce((t, x) => t + x.tss, 0)), req.onCalendar);
     let sessions = refit ? [...fixedSessions, ...shopped] : shopped;
     const testHere = shopped.find((x) => x.workout.family === 'test');
@@ -475,21 +475,27 @@ function keepEasy(sessions: PlannedSession[], onCalendar: Array<{ date: string; 
 /**
  * The same easy rides as the calendar has this week, on other days of it, are not a change: they stay on the days they
  * are on (22 Dec 2026). Fitting a week to its budget swaps easy rides one at a time, and a re-check, which starts from
- * the calendar's rides, can end with the same ones in another order.
+ * the calendar's rides, can end with the same ones in another order. The same goes for the week's strength sessions
+ * (24 Dec 2026), where each still fits the time its day now gives strength.
  */
 function keepDays(sessions: PlannedSession[], onCalendar: Array<{ date: string; id: string }> | undefined): PlannedSession[] {
   if (!onCalendar?.length) return sessions;
-  const easy = sessions.filter((x) => x.kind === 'ride' && (x.type === 'endurance' || x.type === 'recovery'));
+  const easy = sessions.filter((x) => x.kind === 'ride' && (x.type === 'endurance' || x.type === 'recovery')), lifting = sessions.filter((x) => x.kind === 'strength');
+  return keepOrder(keepOrder(sessions, easy, onCalendar), lifting, onCalendar, 5 * 60);
+}
+/** `easy`: the sessions looked at. `longer`: how much longer than the one it replaces a session put back may be, seconds; absent, any. */
+function keepOrder(sessions: PlannedSession[], easy: PlannedSession[], onCalendar: Array<{ date: string; id: string }>, longer = Infinity): PlannedSession[] {
   const idOf = (x: PlannedSession) => x.workout.libraryId ?? x.workout.id;
   const here = easy.map((x) => onCalendar.filter((c) => c.date === x.date && easy.some((y) => idOf(y) === c.id)).map((c) => c.id));
   if (easy.length < 2 || here.some((ids) => ids.length !== 1)) return sessions;
   const was = here.map((ids) => ids[0]), now = easy.map(idOf);
   if (was.join() === now.join() || [...was].sort().join() !== [...now].sort().join()) return sessions;
+  if (easy.some((x, i) => easy[now.indexOf(was[i])].seconds > x.seconds + longer)) return sessions;
   return sessions.map((x) => {
     const i = easy.indexOf(x);
     if (i < 0) return x;
-    const { workout, seconds, tss, type } = easy[now.indexOf(was[i])];
-    return { ...x, workout, seconds, tss, type };
+    const { workout, seconds, tss, type, reason } = easy[now.indexOf(was[i])];
+    return { ...x, workout, seconds, tss, type, ...(x.kind === 'strength' ? { reason } : {}) };
   });
 }
 

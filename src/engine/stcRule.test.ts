@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { leastDemand, mayPropose, PLAN_STC_MOST, proposable, shownShare, withinStc } from './stcRule';
 import { demandWord, stcDemand } from './stc';
 import { rideVersion, type Where } from './ranges';
-import { generatePlan, type Plan, type PlannedSession, type PlanRequest } from './planner';
+import { generatePlan, stayPut, type Plan, type PlannedSession, type PlanRequest } from './planner';
 import { doesJob } from './shop';
 import { snap } from './snap';
 import { availabilityOf, EQUIPMENT_SETS, GOAL_KINDS, riderAssessment, type GoalKey } from './sweep';
@@ -140,4 +140,24 @@ describe('riders with a large STC', () => {
   it('are chosen for exactly as before', () => {
     for (const c of cases({ hours: [8], days: [4], ftp: 300, where: ['weekend'] })) expect(said(build(c, { stc: big.stc }))).toBe(said(build(c)));
   }, 60_000);
+});
+
+describe('a re-check never moves a ride above the limit (24 Dec 2026)', () => {
+  const day = (n: number) => addDays(START, n), av = { hours: [3, 1.5, 1.5, 1.5, 1.5, 1.5, 3], outdoor: Array(7).fill(false) as boolean[] };
+  const on = (n: number, x: string): PlannedSession => { const w = libraryById(x)!; return { date: day(n), kind: 'ride', type: w.family as never, workout: w, seconds: 3600, tss: 60, reason: 'r' }; };
+  const hard = 'trail-vo2-4x4', easy = 'lib-z2-60', other = 'c-vo2-4x2', cal = [{ date: day(1), id: hard }, { date: day(3), id: easy }];
+  const put = (xs: PlannedSession[], c = cal) => stayPut(xs, c, small, av, LIBRARY).map((s) => [s.date, id(s)]);
+  it('it goes back to its own day, and the other day has the ride the calendar has there', () => {
+    expect(share(libraryById(hard)!)).toBeGreaterThan(PLAN_STC_MOST);
+    expect(put([on(1, easy), on(3, hard)])).toEqual([[day(1), hard], [day(3), easy]]);
+    expect(put([on(3, hard)])).toEqual([[day(1), hard], [day(3), easy]]);
+  });
+  it('where the week already has that ride, the day takes the one displaced; no ride is in the week twice', () => {
+    expect(put([on(1, other), on(3, hard), on(5, easy)])).toEqual([[day(1), hard], [day(3), other], [day(5), easy]]);
+  });
+  it('a ride within the limit may still move, and one the rider moved is on its own day already', () => {
+    const within = [on(1, easy), on(3, other)]; expect(stayPut(within, [{ date: day(1), id: other }], small, av, LIBRARY)).toEqual(within);
+    const here = [on(1, hard), on(3, easy)]; expect(stayPut(here, cal, small, av, LIBRARY)).toEqual(here);
+    expect(stayPut(here, undefined, small, av, LIBRARY)).toBe(here);
+  });
 });

@@ -21,7 +21,8 @@ import { ceilingsFrom, checkChanges, judgeSig, kindAllowed, plainWords, toChange
 import { deleteEvent } from '../sync/intervals';
 import { credentials } from '../sync/syncService';
 import { demandWord } from '../engine/stc';
-import { mayPropose, shownShare } from '../engine/stcRule';
+import { mayPropose, shownShare, withinStc, type RiderStc } from '../engine/stcRule';
+import { whereFor } from '../library/sendWhere';
 import { riderStc } from '../data/thresholds';
 import { fitnessFromRides, fitnessOn, loadRatio, readinessToday, weekStart } from './derived';
 import { readsContext } from './reads';
@@ -236,6 +237,8 @@ export async function judgeInputs(data: AppData, check?: Replan | null, date = t
   // Once the rider's STC is measured, each ride says what it asks of it, and one that asks too much is not among them
   // (engine/stcRule). The STC itself is not sent.
   const stc = await riderStc(profile);
+  // A ride that uses more of the rider's STC than the app proposes is never moved to another day (24 Dec 2026).
+  for (const x of checkSessions) if (stc && x.kind === 'ride' && staysPut(data, x.id, stc)) x.stays = true;
   const demand = (w: Workout) => { const x = stc && shownShare(w, stc); return x == null ? undefined : `${demandWord(x)}, ${Math.round(x * 100)}%`; };
   const pool = allWorkouts(data.mine).filter((w) => w.source !== 'generated' && (w.kind !== 'ride' || (w.bases.includes(profile.basis) && mayPropose(w, stc))));
   const refOf = new Map<string, string>();
@@ -452,6 +455,8 @@ export async function acceptRecommended(data: AppData, check: Replan | null, rec
 
 // ---- without a coach: the app's own day judge (Part E) ----------------------
 
+const staysPut = (data: AppData, id: string, stc: RiderStc): boolean => { const p = data.planned.find((x) => x.id === id), w = p && findWorkout(data.mine, p.workoutId); return !!w && !withinStc(w, stc, whereFor(p, w)); };
+
 /**
  * The day judged by the app itself, from the same data the coach's packet is
  * made from: this morning against the rider's normal, recent load among the
@@ -509,6 +514,8 @@ export async function dayJudgment(data: AppData, date = today()): Promise<DayJud
   }).filter((x): x is DaySession => !!x);
   const outdoor = av?.outdoor[dowOf(date)];
   const stc = await riderStc(profile);
+  // A ride that uses more of the rider's STC than the app proposes is never moved to another day (24 Dec 2026).
+  for (const x of week) if (stc && x.kind === 'ride' && staysPut(data, x.id, stc)) x.stays = true;
   const rides: DayOption[] = allWorkouts(data.mine).filter((w) => w.kind === 'ride' && mayPropose(w, stc, outdoor ? 'outdoor' : 'trainer') && w.source !== 'generated' && w.bases.includes(profile.basis) && w.family !== 'test' && (!av || w.setting === 'any' || w.setting === (outdoor ? 'outdoor' : 'indoor')))
     .map((w) => ({ id: w.id, name: w.name, family: w.family, minutes: minutesOf(w), setting: w.setting }));
   return judgeTheDay({

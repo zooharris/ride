@@ -85,7 +85,7 @@ export const JUDGE_SCHEMA = {
 
 /** Said only for a rider whose STC is measured (24 Dec 2026): each ride in section 9 then says its STC demand. */
 export const STC_RULES = `- Each ride in section 9 says its STC demand: how much of this rider's Supra-Threshold Capacity, their capacity for work above FTP, it uses at its hardest moment, as a word and a percentage. Recommend rides that meet the need and are not above 75% for this rider. A higher demand is not better, and a lower one is not worse: the need decides.
-- Never invent a workout, and never change or size the efforts of one: every ride is ridden as the Library has it. A session already on the calendar is never changed because of its STC demand.
+- Never invent a workout, and never change or size the efforts of one: every ride is ridden as the Library has it. A session already on the calendar is never changed because of its STC demand, and one above 75% is never moved to another day.
 `;
 
 /** The judge's instructions. Short: the packet carries the facts. */
@@ -142,7 +142,7 @@ export function plainWords(text: string, names: Map<string, string>): string {
 
 // ---- holding the lines -------------------------------------------------------
 
-export interface CheckSession { ref: string; id: string; date: string; kind: SessionKind; name: string; minutes: number; done: boolean; handPlaced: boolean; workoutKey: string }
+export interface CheckSession { ref: string; id: string; date: string; kind: SessionKind; name: string; minutes: number; done: boolean; handPlaced: boolean; workoutKey: string; /** Uses more of the rider's STC than the app proposes: never moved to another day. */ stays?: boolean }
 export interface CheckWorkout { ref: string; id: string; kind: SessionKind; name: string; minutes: number; key: string }
 
 export interface CheckContext {
@@ -258,6 +258,7 @@ export function checkChanges(changes: JudgedChange[], ctx: CheckContext): { ok: 
         break;
       case 'move': {
         const to = c.toDate;
+        if (s!.stays) { fail('uses more than 75% of the rider\'s STC: it stays on its day'); continue; }
         if (!inRange(to) || to === c.date) { fail('move to a date outside today to two weeks ahead'); continue; }
         const no = kindAllowed(s!.kind, to!, ctx);
         if (no) { fail(no); continue; }

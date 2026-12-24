@@ -90,3 +90,22 @@ describe('what a plan\'s fitness line is called on the chart', () => {
     expect(crosses([0, 0, 10, 0], { left: 4, right: 6, top: 4, bottom: 6 })).toBe(false);
   });
 });
+
+describe('a threshold\'s name on an activity\'s chart (24 Dec 2026)', () => {
+  it('stands clear of the ride\'s line on an iPhone, and of the other names', async () => {
+    const { clearSpots } = await import('./refLabel');
+    const W = 330, plot = { left: 34, right: W - 6, top: 0, bottom: 62 };
+    // An hour of intervals: up through the threshold and down again, ending hard.
+    const pts = Array.from({ length: 241 }, (_, i): [number, number] => [34 + (i / 240) * (W - 40), Math.floor(i / 60) % 2 ? 14 + (i % 3) : 42 + (i % 4)]);
+    const segs = pts.slice(1).map((p, i): [number, number, number, number] => [...pts[i], ...p]);
+    const refs = [{ label: 'FTP 255', y: 22 }, { label: 'VT1 190', y: 33 }], at = clearSpots(refs, plot, segs);
+    const boxes = at.map((a, i) => { expect(a, refs[i].label).toBeDefined(); return wordsBox(refs[i].label, a!.x, a!.y, 'end'); });
+    for (const b of boxes) expect(segs.some((s) => crosses(s, b))).toBe(false);
+    expect(boxes[0].left >= boxes[1].right || boxes[1].left >= boxes[0].right || boxes[0].bottom <= boxes[1].top || boxes[1].bottom <= boxes[0].top).toBe(true);
+  });
+  it('a chart with no clear place says so, and the chart keeps the side the ride\'s end leaves free', async () => {
+    const { clearSpots } = await import('./refLabel');
+    const segs = Array.from({ length: 300 }, (_, i): [number, number, number, number] => [34 + i, i % 2 ? 2 : 60, 35 + i, i % 2 ? 60 : 2]);
+    expect(clearSpots([{ label: 'FTP 255', y: 30 }], { left: 34, right: 324, top: 0, bottom: 62 }, segs)).toEqual([undefined]);
+  });
+});

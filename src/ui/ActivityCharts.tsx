@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'preact/hooks';
 import { breathRatePlateau, brShown } from '../engine/breathThresholds';
 import { useWidth } from './useWidth';
+import { clearSpots, type Seg } from './refLabel';
 import type { StreamSet } from '../data/db';
 import { stepAt, stepReadout, type Analysis } from '../engine/analysis';
 import type { Profile, SessionKind } from '../engine/types';
@@ -191,6 +192,14 @@ function Panel({ samples, panel, xOf, xMax, fmtX, hover, onHover, analysis, padR
   const y2 = (v: number) => padT + (1 - (v - lo2) / ((hi2 - lo2) || 1)) * (H - padT - padB);
   let d2 = '';
   samples.forEach((p, i) => { const v = vals2[i]; if (v == null || !isFinite(v)) return; d2 += `${d2 && vals2[i - 1] != null ? 'L' : 'M'}${x(xOf(p)).toFixed(1)} ${y2(v).toFixed(1)}`; });
+  // The thresholds' names stand clear of the ride's line. Worked out once for a width, not at every move of the pointer.
+  const spots = useMemo(() => {
+    if (!panel.refs?.length) return [];
+    const segs: Seg[] = []; let prev: [number, number] | undefined;
+    const trace = (get: (p: Sample) => number | undefined, at: (v: number) => number) => { prev = undefined; for (const p of samples) { const v = get(p); if (v == null || !isFinite(v)) { prev = undefined; continue; } const q: [number, number] = [x(xOf(p)), at(v)]; if (prev) segs.push([...prev, ...q]); prev = q; } };
+    trace(panel.get, (v) => y(Math.max(lo, v))); if (panel.second) trace(panel.second.get, y2);
+    return clearSpots(panel.refs.map((r) => ({ label: r.label, y: y(r.v) })), { left: padL, right: W - padR, top: 0, bottom: H - padB }, segs);
+  }, [samples, panel.key, W, xMax, padR, H, lo, hi]);
   const area = panel.area ? `M${x(xOf(samples[0])).toFixed(1)} ${H - padB} ${samples.map((p, i) => `L${x(xOf(p)).toFixed(1)} ${y(vals[i] ?? lo).toFixed(1)}`).join(' ')} L${x(xOf(samples[samples.length - 1])).toFixed(1)} ${H - padB} Z` : '';
   const step = (() => { const raw = (hi - lo) / 2; const p = Math.pow(10, Math.floor(Math.log10(raw || 1))); const r = raw / p; return (r <= 1 ? 1 : r <= 2 ? 2 : r <= 5 ? 5 : 10) * p; })();
   const ticks: number[] = [];
@@ -239,8 +248,8 @@ function Panel({ samples, panel, xOf, xMax, fmtX, hover, onHover, analysis, padR
         {d2 && <path d={d2} fill="none" stroke={panel.second!.color} stroke-width="0.9" stroke-linejoin="round" />}
         {d2 && [lo2, (lo2 + hi2) / 2, hi2].map((t, i) => <text key={`r${i}`} x={W - 2} y={Math.min(H - padB, Math.max(padT + 8, y2(t) + 3))} fill="var(--ink-3)" font-size="10" text-anchor="end">{Math.round(t)}</text>)}
         <path d={d} fill="none" stroke={panel.color} stroke-width="1.4" stroke-linejoin="round" />
-        {/* On the side of its line that the ride's last part leaves free, so that the ride does not strike the words through (24 Dec 2026). */}
-        {panel.refs?.map((r) => <text key={r.label} x={W - padR - 2} y={y(r.v) + (endsAbove(present, r.v) ? 10 : -2)} fill="var(--ink-3)" font-size="10" text-anchor="end">{r.label}</text>)}
+        {/* Where the ride leaves a clear place; with none, on the side of its line that the ride's last part leaves free, so that the ride does not strike the words through (24 Dec 2026). */}
+        {panel.refs?.map((r, i) => <text key={r.label} x={spots[i]?.x ?? W - padR - 2} y={spots[i]?.y ?? y(r.v) + (endsAbove(present, r.v) ? 10 : -2)} fill="var(--ink-3)" font-size="10" text-anchor="end">{r.label}</text>)}
         {hover != null && <line x1={x(xOf(samples[hover]))} x2={x(xOf(samples[hover]))} y1={padT} y2={H - padB} stroke="var(--accent)" />}
         {hover != null && hv != null && <circle cx={x(xOf(samples[hover]))} cy={y(hv)} r="3" fill="var(--accent)" />}
       </svg>

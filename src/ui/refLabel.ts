@@ -35,6 +35,15 @@ export function crosses([x1, y1, x2, y2]: Seg, b: Box): boolean {
   return from < to || (from === to && x1 === x2 && y1 === y2);
 }
 
+/**
+ * Where each threshold's words go on an activity's chart (24 Dec 2026: "FTP 255" sat on the ride's line on an iPhone):
+ * the clear place nearest the right edge, clear of one another too; undefined for one with no clear place.
+ */
+export function clearSpots(refs: Array<{ label: string; y: number }>, plot: Box, lines: Seg[]): Array<{ x: number; y: number } | undefined> {
+  const boxes: Box[] = [];
+  return refs.map((r) => { const at = clearSpot(r.label, r.y, plot, lines, boxes); if (at) boxes.push(wordsBox(r.label, at.x, at.y, 'end')); return at; });
+}
+
 /** Where to write the words of a line at height `lineY` (they end at x), or undefined when no place on the chart is clear. */
 export function clearSpot(text: string, lineY: number, plot: Box, lines: Seg[], labels: Box[]): { x: number; y: number } | undefined {
   const w = text.length * CHAR_W;

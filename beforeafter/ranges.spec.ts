@@ -1,4 +1,4 @@
-import { test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { answers, go, setUp } from '../journeys/rider';
@@ -118,15 +118,24 @@ test('the Replace list, without and with a measured STC', async ({ page, context
     await page.waitForTimeout(600);
     await page.screenshot({ path: join(OUT, info.project.name, `ranges-replace-${name}.png`) });
   };
-  await put([], { ftp: 200, ftpSetOn: '2026-12-07' });
+  // As a rider sets it, a minute after the setup: with the clock held still the two would be changes of the same moment.
+  await page.clock.setFixedTime(NOW + 60_000);
+  await go(page, '#/settings');
+  const box = page.locator('.field:has(> label:text-is("FTP (watts)")) input');
+  await box.fill('200'); await box.blur();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
   await go(page, '#/workout/lib-vo2-4x5');
   await page.getByRole('button', { name: 'Ride today', exact: true }).click();
   await page.waitForTimeout(1500);
   await list('no-stc');
+  await page.locator('.modal').getByRole('button', { name: 'Cancel', exact: true }).click();
   const tested = '2026-12-07', stamp = `${tested}T19:00:00.000Z`;
   await put([{ key: 'ftpHistory', value: { entries: [{ from: tested, value: 200, source: 'stc', tested, at: stamp }] } },
-    { key: 'stcHistory', value: { entries: [{ from: tested, value: 7000, source: 'stc', lo: 6000, hi: 8000, back: 0.45, fast: 0.355, ftp: 200, ftpLo: 196, ftpHi: 204, tested, rampDate: '2026-12-01', rampFtp: 200, rideFtp: 200, at: stamp }] } }], { ftp: 200, ftpSetOn: tested });
+    { key: 'stcHistory', value: { entries: [{ from: tested, value: 7000, source: 'stc', lo: 6000, hi: 8000, back: 0.45, fast: 0.355, ftp: 200, ftpLo: 196, ftpHi: 204, tested, rampDate: '2026-12-01', rampFtp: 200, rideFtp: 200, at: stamp }] } }], {});
   await list('small-stc');
+  await page.locator('.modal').getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(page.locator('main')).toContainText('FTP 200');
   await go(page, '#/workout/lib-vo2-4x5'); await at.take(page, 'ranges-small-stc-page');
   await page.getByRole('button', { name: /STC demand/ }).first().click(); await at.take(page, 'ranges-small-stc-placed');
 });

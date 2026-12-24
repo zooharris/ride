@@ -65,9 +65,10 @@ const pyramid = (top: 3 | 4, vo2: number): WorkoutStep[] => {
   const out: WorkoutStep[] = [];
   [...up, ...down].forEach(([min, x, rest], i) => {
     const isTop = top === 4 ? i === 3 : i === 2;
-    const cues: Cue[] = i === 0 ? [c('focus', 0, 'Each effort is longer than the last, at the same power. Do not start too fast.')]
+    const cues: Cue[] = i === 0 ? [c('focus', 0, 'The efforts get longer, then shorter again. Do not start this one too fast.')]
       : isTop ? [c('hard', 0, top === 4 ? 'The longest one, at threshold: a step easier. Settle in. They get shorter after this.' : 'The longest one: three minutes. The next two are shorter.')]
-      : i > (top === 4 ? 3 : 2) ? [c('focus', 0, 'They get shorter from here, at the same hard power.')]
+      : i === up.length + down.length - 1 ? [c('focus', 0, 'The last and shortest, at the same hard power.')]
+      : i > (top === 4 ? 3 : 2) ? [c('focus', 0, i === 4 && top === 4 ? 'Three minutes, back at the hard power. They get shorter from here.' : 'Shorter again, at the same hard power.')]
       : [c('focus', 0, 'Longer, at the same power. Find a rhythm you can hold to the end of this step.')];
     out.push(st(min, x, { label: `Pyramid, ${min} min`, cues }));
     const last = i === up.length + down.length - 1;
@@ -292,7 +293,7 @@ const FAMILIES: FamilyDef[] = [
   { key: 'woodstock-tower', name: 'Woodstock Tower', subtitle: 'A pyramid, then sweet spot', bases: ['power'],
     purpose: 'Hard efforts that get longer and then shorter, 1, 2, 3, 4, 3, 2 and 1 minutes, then firm efforts at sweet spot, just below your threshold. The short efforts share one hard VO2max target. The longest is a step easier, at threshold.',
     physiology: 'Your ability to ride very hard for one to three minutes, and then hold a firm, steady effort on tired legs.',
-    why: 'The hard target stays the same while the time changes, so you learn how each length feels and how hard to start it. After the longest effort they get shorter again, which makes the set easier to finish.',
+    why: 'The short efforts share one hard target while the time changes, so you learn how each length feels and how hard to start it. After the longest effort they get shorter again, which makes the set easier to finish.',
     levels: [
       { change: 'a pyramid to 3 minutes', blocks: wt(3, 8, 2, 1.105),
         purpose: 'Hard efforts that get longer and then shorter, 1, 2, 3, 2 and 1 minutes, then firm efforts at sweet spot, just below your threshold. The first five share one VO2max target, hard enough that you can say only a word or two.' },
@@ -376,7 +377,7 @@ const FAMILIES: FamilyDef[] = [
     indoorWhy: 'Holding 120 rpm at light resistance needs the steady surface of a trainer.',
     purpose: 'Practice at pedaling fast: sets in which the cadence goes up a minute at a time, then twenty-second spells at about 120 rpm. The resistance stays light. Nothing here is hard on your legs or lungs, but it takes attention.',
     physiology: 'How fast and how smoothly you can pedal. It does little for your fitness, and is not meant to.',
-    why: 'The cadence goes up in steps first, so that your legs get used to each speed. The fastest pedaling comes last, once it feels smooth. The resistance stays light so that you can think about how you pedal.',
+    why: 'The cadence goes up in steps first, so that your legs get used to each speed. The short spells of fast pedaling come last, once it feels smooth. The resistance stays light so that you can think about how you pedal.',
     levels: [
       { change: 'ladders to 110 rpm', blocks: bi(110, 6, 0.5) },
       { change: 'ladders to 120 rpm', blocks: bi(120, 6, 0.5) },
@@ -395,7 +396,7 @@ const FAMILIES: FamilyDef[] = [
     ] },
   { key: 'first-landing', name: 'First Landing', subtitle: 'Steady hands', bases: ['power', 'hr'], easyDay: true, skills: ['steady-power', 'single-leg', 'breathing'],
     indoorWhy: 'Pedaling with one leg is not safe on the road.',
-    purpose: 'Easy riding that takes attention: holding your power as still as you can, pedaling with one leg at a time against light resistance, and breathing in time with your pedaling.',
+    purpose: 'Easy riding that takes attention: holding your power as still as you can, with the trainer not set to hold it for you, pedaling with one leg at a time against light resistance, and breathing in time with your pedaling.',
     physiology: 'Control: steady power, a smooth pedal stroke and calm breathing. It does little for your fitness, and is not meant to.',
     why: 'Holding a steady power comes first, while you are fresh enough to notice small changes. One-legged pedaling comes next, against light resistance, and the breathing practice comes last, when you are settled.',
     levels: [

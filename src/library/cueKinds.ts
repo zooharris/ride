@@ -22,7 +22,7 @@ export const LESSONS: string[] = [
   'Your breathing settles before your legs recover. Give both time before the next effort.',
   'Easy riding builds the endurance that every harder effort depends on.',
   'Most of a good week is easy. The hard days only work because the easy ones are easy.',
-  'Drink a little now. Thirst is a late signal on a trainer.',
+  'Drink a little now, before you feel thirsty.',
   'A steady effort tires you less than speeding up and slowing down at the same average.',
   'Relaxed shoulders and a loose grip save energy for the legs.',
   'Smooth circles waste less than stamping on the pedals.',

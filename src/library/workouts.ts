@@ -17,6 +17,9 @@ const step = (minutes: number, intensity: number, extra: Partial<WorkoutStep> = 
   ({ kind: 'step', seconds: m(minutes), intensity, ...extra });
 const testCool = (minutes: number) => step(minutes, 0.5, { label: 'Cool down', cues: [{ at: 0, text: 'The main part is done. Pedal easily to the end.' }] });
 
+const OVER = { cues: [{ at: 0, text: 'Over: two minutes a little above threshold.' }] };
+const UNDER = { cues: [{ at: 0, text: 'Under: one minute a little below threshold. Catch your breath.' }] };
+
 const lib = (w: Omit<Workout, 'source' | 'setting' | 'kind'>): Workout => relaxFloors({ ...w, source: 'library', setting: 'any', kind: 'ride' });
 
 /**
@@ -45,7 +48,7 @@ export const CORE: Workout[] = [
     physiology: 'Your endurance on a longer easy ride, along with the habit of eating and drinking before you feel you need to.',
     blocks: [warm(10), st(35, 0.67), st(5, 0.67, { cadence: 100, label: 'High cadence' }), st(30, 0.67), st(5, 0.67, { cadence: 100, label: 'High cadence' }), cool(5)] }),
   lib({ id: 'lib-long-150', name: 'Long Steady, gentle waves of cadence', family: 'endurance', phases: ['base', 'build'], bases: ['power', 'hr'],
-    purpose: 'Two and a half hours at one easy effort, in zone 2. In the last hour, compare your heart rate with what it was earlier at the same power. If it has risen by more than about five percent, more easy riding is what will help you most.',
+    purpose: 'Two and a half hours at one easy effort, in zone 2. In the last hour, compare your heart rate with what it was in the first hour, both times at about 90 rpm and the same power. If it has risen by more than about five percent, more easy riding is what will help you most.',
     physiology: 'Your ability to keep riding at a steady effort for hours without your heart rate creeping up.', why: WHY_WAVES,
     blocks: [warm(15), ...waves(130), cool(5)] }),
 
@@ -85,7 +88,7 @@ export const CORE: Workout[] = [
   lib({ id: 'lib-over-under', name: 'Over-Unders 3 x 9', family: 'threshold', phases: ['build', 'peak'], bases: ['power'],
     purpose: 'Three nine-minute efforts that switch between two minutes just over threshold and one minute just under it. There is no easy riding until the nine minutes are over, so you catch your breath while still pushing.',
     physiology: 'Your ability to recover from a short, harder stretch without slowing down, as you need to when a hill gets steeper and then eases.',
-    blocks: [warm(15), rep(3, 'Over-under', st(2, 1.04), st(1, 0.925), st(2, 1.04), st(1, 0.925), st(2, 1.04), st(1, 0.925), easy(6)), cool(10)] }),
+    blocks: [warm(15), rep(3, 'Over-under', st(2, 1.04, OVER), st(1, 0.925, UNDER), st(2, 1.04, OVER), st(1, 0.925, UNDER), st(2, 1.04, OVER), st(1, 0.925, { cues: [...UNDER.cues, { at: 0, text: 'The last minute, a little easier. Hold it to the end.', rep: 'last' }] }), easy(6)), cool(10)] }),
 
   // VO2max
   lib({ id: 'lib-vo2-5x3', name: 'VO2max 5 efforts, 3:30 to 2:30, a descending ladder', family: 'vo2max', phases: ['build', 'peak'], bases: ['power'],
@@ -95,7 +98,7 @@ export const CORE: Workout[] = [
   lib({ id: 'lib-vo2-30-30', name: '30/30s', family: 'vo2max', phases: ['build', 'peak'], bases: ['power'],
     purpose: 'Two sets of ten: thirty seconds hard, then thirty seconds easy. The rests are so short that your breathing stays high for most of each set, although no single effort is long. Ride it by power, because heart rate changes too slowly to follow efforts this short.',
     physiology: 'Your body’s ability to take in and use oxygen, built up in short pieces that feel more manageable than one long, hard effort.',
-    blocks: [warm(15), rep(10, 'Set 1', st(0.5, 1.19), easy(0.5)), st(5, 0.5, { label: 'Between sets', cues: [{ at: 0, text: 'Between sets. Easy until the next one.' }] }), rep(10, 'Set 2', st(0.5, 1.19), easy(0.5)), cool(10)] }),
+    blocks: [warm(15), rep(10, 'Set 1', st(0.5, 1.19), easy(0.5, { cues: [{ at: 0, text: 'Off. Push very lightly, but keep your legs turning.' }] })), st(5, 0.5, { label: 'Between sets', cues: [{ at: 0, text: 'Between sets. Easy until the next one.' }] }), rep(10, 'Set 2', st(0.5, 1.19), easy(0.5, { cues: [{ at: 0, text: 'Off. Push very lightly, but keep your legs turning.' }] })), cool(10)] }),
 
   // Anaerobic and sprint
   lib({ id: 'lib-sprints', name: 'Short Sprints', family: 'anaerobic', phases: ['build', 'peak', 'any'], bases: ['power'],
@@ -114,7 +117,7 @@ export const CORE: Workout[] = [
     // Spin-ups inside one easy ceiling (10 Nov 2026, step rule): the change is cadence, said in a cue, never watts.
     blocks: [easy(15), rep(4, 'Spin-ups', st(1, 0.5, { cadence: 105, label: 'Spin-up', cues: [{ at: 0, text: 'Spin up to 105 rpm. No extra effort: same light gear.' }] }), st(1, 0.5, { label: 'Easy', cues: [{ at: 0, text: 'Back to your own cadence.' }] })), st(1, 0.5, { cadence: 105, label: 'Spin-up', cues: [{ at: 0, text: 'The last spin-up. Same light gear.' }] }), st(21, 0.5, { label: 'Easy', cues: [{ at: 0, text: 'Easy to the end.' }] })] }),
   lib({ id: 'lib-z2-120', name: 'Foundation 120', family: 'endurance', phases: ['base', 'build', 'any'], bases: ['power', 'hr'],
-    purpose: 'Two hours of zone 2, the easy endurance zone. In every half hour, five minutes of quicker pedaling at about 100 rpm give your legs a change. The effort does not go up.',
+    purpose: 'Two hours of zone 2, the easy endurance zone. Three times, five minutes of quicker pedaling at about 100 rpm give your legs a change. The effort does not go up.',
     physiology: 'Your ability to ride for two hours and still feel comfortable at the end. Riding this long at an easy effort also accustoms your body to using fat as fuel.',
     blocks: [warm(10), st(25, 0.67), st(5, 0.67, { cadence: 100, label: 'High cadence' }), st(25, 0.67), st(5, 0.67, { cadence: 100, label: 'High cadence' }), st(25, 0.67), st(5, 0.67, { cadence: 100, label: 'High cadence' }), st(15, 0.67), cool(5)] }),
   lib({ id: 'lib-long-180', name: 'Long Steady 3:00, gentle waves of cadence', family: 'endurance', phases: ['base', 'build'], bases: ['power', 'hr'],
@@ -122,7 +125,7 @@ export const CORE: Workout[] = [
     physiology: 'Your ability to ride for three hours without fading. The sign of it is a last hour that feels much like the first.', why: WHY_WAVES,
     blocks: [warm(15), ...waves(160), cool(5)] }),
   lib({ id: 'lib-long-210', name: 'Long Steady 3:30, gentle waves of cadence', family: 'endurance', phases: ['build'], bases: ['power', 'hr'],
-    purpose: 'Three and a half hours of easy zone 2 riding. In the final hour, compare your heart rate with what it was earlier at the same power. A rise of less than about five percent shows that you have the endurance for this distance.',
+    purpose: 'Three and a half hours of easy zone 2 riding. In the final hour, compare your heart rate with what it was in the first hour, both times at about 90 rpm and the same power. A rise of less than about five percent shows that you have the endurance for a ride this long.',
     physiology: 'Your ability to hold the same easy power late in a long ride without your heart working harder for it.', why: WHY_WAVES,
     blocks: [warm(15), ...waves(190), cool(5)] }),
   lib({ id: 'lib-long-240', name: 'Long Steady 4:00, gentle waves of cadence', family: 'endurance', phases: ['build', 'peak'], bases: ['power', 'hr'],
@@ -130,7 +133,7 @@ export const CORE: Workout[] = [
     physiology: 'Endurance for a very long day, and practice at eating, drinking and sitting comfortably for hours.', why: WHY_WAVES,
     blocks: [warm(15), ...waves(220), cool(5)] }),
   lib({ id: 'lib-long-300', name: 'Long Steady 5:00, gentle waves of cadence', family: 'endurance', phases: ['peak'], bases: ['power', 'hr'],
-    purpose: 'Five hours of easy zone 2 riding, about as long as many riders need for a hundred-mile event. Never go above zone 2, and stop once for proper food.',
+    purpose: 'Five hours of easy zone 2 riding, about as long as a fast rider needs for a hundred miles. Never go above zone 2, and stop once for proper food.',
     physiology: 'Your ability to keep going in the fourth and fifth hours, when most of the difficulty is tiredness, food and comfort and not speed.', why: WHY_WAVES,
     blocks: [warm(15), ...waves(280), cool(5)] }),
   lib({ id: 'lib-tempo-3x15', name: 'Tempo 18, 15 and 12 minutes, a descending ladder', family: 'tempo', phases: ['base', 'build'], bases: ['power', 'hr'],

@@ -64,12 +64,12 @@ function century(opts: { id: string; name: string; total: number }): Workout {
 function group(opts: { id: string; name: string; total: number }): Workout {
   const blocks: WorkoutBlock[] = [...warmUp(),
     st(10, 0.83, { label: 'Tempo in the group', cues: [{ at: 0, text: 'Tempo in the group. Stay near the front and ride smoothly.' }, { at: 30, text: 'A fast group ride is mostly tempo, with short, harder efforts when the pace goes up.', kind: 'why' }, { at: -60, text: 'Last minute of tempo. The pace goes up next.' }] }), st(2, 1.05, { label: 'Surge' }), st(8, 0.83), st(4, 1.0, { label: 'Climb' }), st(5, 0.6, { label: 'Zone 2' }),
-    st(10, 0.835), allOut(15, 'Sprint, all out', [{ at: 0, text: 'Sprint! As hard as you can until it ends.' }]), st(5, 0.6, { label: 'Zone 2' }), st(5, 1.0, { label: 'Climb' }), st(3, 0.6, { label: 'Zone 2' }), st(1, 1.1, { label: 'Finish' })];
+    st(10, 0.835), allOut(15, 'Sprint, all out', [{ at: 0, text: 'Sprint! As hard as you can until it ends.' }]), st(5, 0.6, { label: 'Zone 2' }), st(5, 1.0, { label: 'Climb' }), st(3, 0.6, { label: 'Zone 2' }), st(1, 1.1, { label: 'Last push', cues: [{ at: 0, text: 'One hard minute, the last of the fast part. Then easy riding home.' }] })];
   const used = 25 + 53.25;
   blocks.push(z2(opts.total - used - 5, { label: 'Zone 2 home' }));
   blocks.push(cool(5));
   return { id: opts.id, name: opts.name, family: 'threshold', phases: ['build', 'peak'], bases: ['power'], blocks, source: 'library', setting: 'outdoor', kind: 'ride',
-    purpose: 'Two and a half hours like a fast group ride: tempo riding, a two-minute push, two climbs at threshold and an all-out sprint in the first part, then more than an hour of easy zone 2 riding home. Ride it alone for practice, or use it as a guide when you ride with a group.',
+    purpose: 'Two and a half hours like a fast group ride: tempo riding, a two-minute push, two climbs at threshold, an all-out sprint and one last hard minute in the first part, then more than an hour of easy zone 2 riding home. Ride it alone for practice, or use it as a guide when you ride with a group.',
     physiology: 'Your ability to cope with a pace that keeps changing, and to recover while you are still riding.' };
 }
 
@@ -165,7 +165,7 @@ export const OUTDOOR: Workout[] = [
     purpose: 'Four and a half hours, most of it steady zone 2. On rides this long, running short of food and getting uncomfortable stop more riders than lack of fitness. Practice both, and stop once for a proper meal.',
     physiology: 'Your ability to ride for more than four hours, and to eat and drink enough to do it.' }),
   trail({ id: 'trail-long-300', name: 'Long 5:00', family: 'endurance', phases: ['build', 'peak'], bases: BOTH, total: 300,
-    purpose: 'Five hours, most of it steady zone 2. Stay in zone 2 even when your legs feel good. The last ninety minutes are what the ride is for, and they go well only if the first three hours were easy.',
+    purpose: 'Five hours, most of it steady zone 2. Stay in zone 2 even when your legs feel good. The last ninety minutes are what the ride is for, and they go well only if everything before them was easy.',
     physiology: 'Your ability to keep a steady effort in the fifth hour of a ride, when the early miles have already tired you.' }),
   trail({ id: 'trail-long-360', name: 'Long 6:00', family: 'endurance', phases: ['peak'], bases: BOTH, total: 360,
     purpose: 'Six hours, most of it steady zone 2, for riders preparing for something very long or curious about how such a day feels. Plan before you leave where you will get food and water every hour.',
@@ -181,7 +181,7 @@ export const OUTDOOR: Workout[] = [
     purpose: 'Forty-five minutes at threshold, which is about your FTP, in three efforts of fifteen minutes with seven minutes easy between. It is one of the hardest steady rides in the Library. Hold back in the first effort.',
     physiology: 'How long you can ride at about your FTP. The third effort tests whether you started at a pace you can keep up.' }),
   finish({ id: 'trail-long-tempo-180', name: 'Long 3:00 with Tempo Finish', total: 180, set: tempo(1, 30, 0),
-    purpose: 'Three hours, mostly easy zone 2, with the last half hour at tempo, a comfortably hard effort. It is how the final miles of a long event feel. Ride the first two hours as though you did not know what was coming, and do not speed up early.',
+    purpose: 'Three hours, mostly easy zone 2, with the last half hour at tempo, a comfortably hard effort. It is how the final miles of a long event feel. Keep everything before it easy, so that you have something left for the tempo.',
     physiology: 'Your ability to ride briskly when you are already tired from hours on the bike.' }),
   finish({ id: 'trail-long-ss-210', name: 'Long 3:30 with Sweet Spot', total: 210, set: ss(2, 15, 6),
     purpose: 'Three and a half hours, mostly easy zone 2, with two fifteen-minute sweet spot efforts in the final hour. Sweet spot is a firm effort just below your threshold, and after nearly three hours it feels harder than usual. Eat well beforehand.',

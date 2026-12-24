@@ -3,7 +3,6 @@ import { LIBRARY } from './workouts';
 import { effortWords, mainWork, mins, nextWords } from './cueKinds';
 import { bandOf, trainsOf, type System } from './trains';
 import { middleOf, rideVersion, type Where } from '../engine/ranges';
-import { flattenSteps } from '../engine/workout';
 import type { Workout, WorkoutStep } from '../engine/types';
 import { buildTimeline, cueAt, type TimelineStep } from '../player/timeline';
 

@@ -216,6 +216,18 @@ describe('questions that depend on a plan or a goal', () => {
     const short = event(facts(r, { plan: { ...planOf({ kind: 'event', date: addDays(T, 60), name: 'Spring Fondo', eventType: 'gran-fondo', priority: 'A' }, r), requiredCtl: 90 } }))!;
     expect(short.strength).toBe('mixed');
   });
+  it('an event is judged at the start of the taper, as the plan is, and the day a plan is placed is no gap', () => {
+    const r = rides(120, { power: true });
+    const base = planOf({ kind: 'event', date: addDays(T, 60), name: 'Spring Fondo', eventType: 'gran-fondo', priority: 'A' }, r);
+    const now = base.projection.find((p) => p.date === T)!.ctl, taperStart = addDays(T, 46), needs = Math.round(now) + 5;
+    // Fitness peaks above what the event needs as the taper starts, and is under it by the day; today's sessions are in the line but not yet ridden.
+    const projection = [...base.projection.slice(0, -1).map((p) => (p.date === T ? { ...p, ctl: now + 6 } : p)), { date: taperStart, ctl: now + 9, atl: 0, tsb: 0 }, { date: addDays(T, 60), ctl: now + 1, atl: 0, tsb: 0 }];
+    const a = event(facts(r, { plan: { ...base, projection, requiredCtl: needs, taperStart, expectedNow: now } }))!;
+    expect(a.answer).toMatch(/^Probably/);
+    expect(a.supporting.find((p) => p.id === 'needed')!.text).toContain('when the taper starts');
+    // As it was read until 23 Dec 2026, from the same plan: behind on the first day, and short on the last.
+    expect(event(facts(r, { plan: { ...base, projection, requiredCtl: needs } }))!.answer).toBe('Not as things stand.');
+  });
   it('a rider with a weight goal: too early without weighings; then judged on the trend and the rate', () => {
     const r = rides(120);
     const pl = planOf({ kind: 'weight', weeks: 12, targetKg: 78 }, r);

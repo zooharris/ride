@@ -15,6 +15,7 @@ import { fitAxisLabels } from '../axisLabels';
 import { Figures } from './Scope';
 import { C } from './look';
 import type { LabData } from './useLab';
+import { monthYear } from '../derived';
 import { dayN, plural, short } from './util';
 
 const GROUPS: RecordGroup[] = ['power', 'rides', 'weeks', 'heart'];
@@ -151,7 +152,7 @@ function History({ L, row }: { L: LabData; row: BoardRow }) {
             {vals.map((x, k) => x && <circle key={k} cx={X(k)} cy={Y(x.best)} r={x.record || x.date === row.record.date ? 5 : spans.length > 40 ? 2.2 : 3.2} fill={x.record || x.date === row.record.date ? C.gold : C.grey} />)}
             {b && <circle cx={X(spans.indexOf(sel))} cy={Y(b.best)} r="8" fill="none" stroke={C.white} stroke-width="2" />}
             {/* The dates beneath, each held inside the chart and none over another (axisLabels.ts, 10 Dec 2026). */}
-            {fitAxisLabels(spans.flatMap((m, k) => (k % tick === 0 ? [{ x: X(k), text: byWeek ? short(m) : new Date(`${m}-15T00:00:00`).toLocaleDateString(undefined, spans.length > 14 ? { month: 'short', year: '2-digit' } : { month: 'short' }), anchor: k === 0 ? 'start' as const : 'middle' as const }] : [])), { min: 0, max: W, charW: 6.4 })
+            {fitAxisLabels(spans.flatMap((m, k) => (k % tick === 0 ? [{ x: X(k), text: byWeek ? short(m) : (spans.length > 14 ? monthYear(`${m}-15`) : new Date(`${m}-15T00:00:00`).toLocaleDateString(undefined, { month: 'short' })), anchor: k === 0 ? 'start' as const : 'middle' as const }] : [])), { min: 0, max: W, charW: 6.4 })
               .map((l) => <text key={`x${l.i}`} class="sc-num" x={l.x} y={H - 6} text-anchor={l.anchor}>{l.text}</text>)}
           </svg>
         </div>

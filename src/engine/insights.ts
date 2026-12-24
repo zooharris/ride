@@ -162,7 +162,9 @@ export function compare(earlier: number[], recent: number[]): { diff: number; mo
 // ---------- what the rules read ----------
 
 export interface InsightCurve { id: string; date: string; w?: number[]; steady?: Array<[number, number, number, number]>; steadyAtHr?: { watts: number; seconds: number }; lthrAtBuild?: number; late?: { b5?: number; a5?: number; b20?: number; a20?: number } }
-export interface InsightPlan { goal: Goal; start: string; goalDate: string; requiredCtl: number; projection: Fitness[]; name?: string }
+export interface InsightPlan { goal: Goal; start: string; goalDate: string; requiredCtl: number; projection: Fitness[]; name?: string;
+  /** The fitness the plan expected by today, measured as its own page and the daily re-check measure it. Absent: read off the line. */ expectedNow?: number;
+  /** The taper's first day: what an event needs is judged there, as the planner judges it, not after the taper has let fitness fall. */ taperStart?: string }
 
 export interface InsightFacts {
   today: string;
@@ -441,6 +443,7 @@ export function enough(f: InsightFacts): Answer {
 
 /** Fitness the plan expected on a day, from the line it kept when it was built. */
 const expected = (plan: InsightPlan, d: string) => { let v: Fitness | undefined; for (const p of plan.projection) if (p.date <= d && (!v || p.date > v.date)) v = p; return v; };
+const expectedToday = (plan: InsightPlan, t: string) => { const v = expected(plan, t); return v && plan.expectedNow != null ? { ...v, ctl: plan.expectedNow } : v; };
 const cap = (v: Verdict, far: boolean): Verdict => (far && v.strength === 'clear' ? { ...v, strength: 'likely', why: 'this is a forecast, and a forecast is a range. The evidence so far agrees, but the day is still some way off.' } : v);
 
 export function event(f: InsightFacts): Answer | undefined {
@@ -449,13 +452,13 @@ export function event(f: InsightFacts): Answer | undefined {
   const t = f.today, now = f.series[f.series.length - 1], left = daysApart(t, plan.goalDate);
   const name = plan.goal.name || 'your event';
   if (left < 0) return undefined;
-  const exp = expected(plan, t), end = plan.projection[plan.projection.length - 1];
+  const exp = expectedToday(plan, t), taper = plan.taperStart ? plan.projection.find((p) => p.date === plan.taperStart) : undefined, end = taper ?? plan.projection[plan.projection.length - 1];
   if (!now || !exp || !end) return early('event', 'Antogo needs the fitness line your plan was built on. A plan made before plans kept that line has none until it is next rebuilt.', `${name} is ${left} days away.`, ['plan', 'fitter']);
   const move = fitnessMove(f.series, t), gap = now.ctl - exp.ctl, pieces: Piece[] = [];
   pieces.push({ id: 'online', points: gap >= -move ? 'yes' : 'no', support: daysApart(plan.start, t) >= 14 ? 'good' : 'thin', title: gap >= -move ? 'Your fitness is where the plan expected.' : 'Your fitness is behind the plan’s line.', text: `The plan expected ${r0(exp.ctl)} today; you are at ${r0(now.ctl)}. A gap smaller than your usual weekly movement (${move.toFixed(1)}) is not a gap.`, figure: { value: `${r0(now.ctl)}`, label: `plan expected ${r0(exp.ctl)}` }, see: { chart: 'fitness', label: 'fitness, fatigue and form' }, spark: 'fitness' });
   if (plan.requiredCtl > 0) {
     const forecast = end.ctl + gap;
-    pieces.push({ id: 'needed', points: forecast >= plan.requiredCtl ? 'yes' : 'no', support: 'good', title: forecast >= plan.requiredCtl ? `The plan leads to the fitness ${name} needs.` : `The plan stops short of what ${name} needs.`, text: `${name} wants fitness of about ${plan.requiredCtl}, the level at which the day is hard but finished well. Carried forward from where you are, the plan reaches about ${r0(forecast)} by ${day(end.date)}.`, figure: { value: `${r0(forecast)}`, label: `needs ${plan.requiredCtl}` }, see: { chart: 'fitness', label: 'fitness, fatigue and form' } });
+    pieces.push({ id: 'needed', points: forecast >= plan.requiredCtl ? 'yes' : 'no', support: 'good', title: forecast >= plan.requiredCtl ? `The plan leads to the fitness ${name} needs.` : `The plan stops short of what ${name} needs.`, text: `${name} wants fitness of about ${plan.requiredCtl}, the level at which the day is hard but finished well. Carried forward from where you are, the plan reaches about ${r0(forecast)} by ${day(end.date)}${taper ? ', when the taper starts' : ''}.`, figure: { value: `${r0(forecast)}`, label: `needs ${plan.requiredCtl}` }, see: { chart: 'fitness', label: 'fitness, fatigue and form' } });
   }
   const need = (f.assessment.longestRide.value ?? 0);
   if (need > 0) pieces.push({ id: 'longest', points: 'level', support: 'thin', title: `Your longest ride in eight weeks is ${hm(need / 3600)}.`, text: 'The plan lengthens the long ride toward the event. This is where it stands.', figure: { value: hm(need / 3600), label: 'longest ride' }, see: { measure: 'longest', label: 'longest ride, each week' }, spark: 'longest' });
@@ -534,7 +537,7 @@ export function plan(f: InsightFacts): Answer | undefined {
   if (due.length < PLAN_MIN_SESSIONS || !now) return early('plan', `Antogo needs six planned sessions to have come due. ${count(due.length)} ${due.length === 1 ? 'has' : 'have'} so far.`, due.length ? `You have done ${done} of ${due.length}.` : 'The plan has only just begun.', ['fitter', 'enough'], due.length ? { value: `${done} of ${due.length}`, label: 'planned sessions done' } : undefined);
   const share = done / due.length, pieces: Piece[] = [];
   pieces.push({ id: 'done', points: share >= PLAN_DONE.yes ? 'yes' : share < PLAN_DONE.no ? 'no' : 'level', support: 'good', title: `You did ${done} of ${due.length} planned sessions.`, text: `That is ${r0(share * 100)}% over the last six weeks of the plan. Three in four or more counts as following it; under half does not.`, figure: { value: `${r0(share * 100)}%`, label: 'of planned sessions' }, see: { chart: 'zones', label: 'time in zones, against the plan' } });
-  const exp = expected(pl, t), move = fitnessMove(f.series, t);
+  const exp = expectedToday(pl, t), move = fitnessMove(f.series, t);
   if (exp) { const gap = now.ctl - exp.ctl; pieces.push({ id: 'line', points: gap >= -move ? 'yes' : 'no', support: daysApart(pl.start, t) >= 14 ? 'good' : 'thin', title: gap >= -move ? 'Your fitness is where the plan expected.' : 'Your fitness is behind the plan’s line.', text: `The plan expected ${r0(exp.ctl)} today; you are at ${r0(now.ctl)}. A gap smaller than your usual weekly movement (${move.toFixed(1)}) is not a gap.`, figure: { value: `${r0(now.ctl)}`, label: `plan expected ${r0(exp.ctl)}` }, see: { chart: 'fitness', label: 'fitness, fatigue and form' }, spark: 'fitness' }); }
   const start = fitnessOn(f, pl.start);
   if (start && daysApart(pl.start, t) >= 21) { const d = now.ctl - start.ctl; pieces.push({ id: 'since', points: Math.abs(d) <= move ? 'level' : d > 0 ? 'yes' : 'no', support: 'good', title: Math.abs(d) <= move ? 'Fitness is level since the plan began.' : `Fitness is ${d > 0 ? 'up' : 'down'} ${r0(Math.abs(d))} since the plan began.`, text: `${r0(start.ctl)} on ${day(pl.start)}, ${r0(now.ctl)} today.`, figure: { value: sgn(d), label: 'since the plan began' }, see: { chart: 'fitness', label: 'fitness, fatigue and form' }, spark: 'fitness' }); }

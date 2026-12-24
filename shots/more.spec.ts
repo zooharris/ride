@@ -3,7 +3,7 @@ import sharp from 'sharp';
 import { join } from 'node:path';
 import { go, setUp } from '../journeys/rider';
 import { GRID, TOWN, useMapStandIn } from '../journeys/mapStandin';
-import { PICTURE_TIME, season } from './season';
+import { PICTURE_TIME, season, spring } from './season';
 
 /**
  * More of Help's pictures (23 Dec 2026), for the pages that had none: a ride's map, a figure explained, Export, the
@@ -55,6 +55,7 @@ test('more pictures in Help', async ({ page, context }, info) => {
     await page.waitForTimeout(700);
     // A card in Help shows the top of its picture. An iPhone's is wide and low, so there the picture starts under the
     // page's own title, with what it is about at the top.
+    await page.mouse.move(0, 0);
     const vp = page.viewportSize()!, y = iPhone ? head - 8 : 0;
     const png = await page.screenshot({ animations: 'disabled', clip: { x: 0, y, width: vp.width, height: vp.height - y } });
     await sharp(png).resize({ width, withoutEnlargement: true }).webp({ quality: 78 }).toFile(join(OUT, `${name}-${version}.webp`));
@@ -83,6 +84,12 @@ test('more pictures in Help', async ({ page, context }, info) => {
   await go(page, '#/workout/b2-thr-pyramid');
   await page.getByRole('button', { name: 'Ride today' }).click();
   await expect(page).toHaveURL(/#\/calendar/);
+  // And the plan they follow, so that the week beside every page is the same week.
+  await go(page, '#/plan');
+  await spring(page);
+  await page.getByRole('button', { name: 'Build the plan' }).click();
+  await page.getByRole('button', { name: 'Put it on the calendar' }).click();
+  await expect(page).toHaveURL(/#\/calendar/, { timeout: 30_000 });
   await go(page, '#/rides');
   await expect(page.locator('main')).toContainText('Group ride');
   await page.waitForTimeout(8000);   // the older months of the year arrive

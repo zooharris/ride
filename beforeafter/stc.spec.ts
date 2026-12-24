@@ -33,7 +33,7 @@ async function seed(page: Page, settings: Row[], profile?: object, ride?: { date
           found = c.value.id;
           const n = 3600, time = Array.from({ length: n }, (_, i) => i), watts = time.map((i) => (i >= 900 && i < 900 + 9 * 240 && Math.floor((i - 900) / 240) % 2 === 0 ? 290 : 150) + Math.round(5 * Math.sin(i / 7)));
           tx.objectStore('streams').put({ id: found, v: 99, time, watts, heartrate: watts.map((w) => Math.round(95 + w * 0.25)), cadence: time.map(() => 88) });
-          c.update({ ...c.value, name: ride.name, stcSig: undefined });
+          c.update({ ...c.value, name: ride.name, stcSig: undefined, averagePower: Math.round(watts.reduce((a, w) => a + w, 0) / n), seconds: n });
         }
         c.continue();
       };
@@ -52,7 +52,12 @@ test('a rider with an STC test', async ({ page, context }, info) => {
   const folder = join(OUT, info.project.name), at = shooter(folder, SAFE[size]);
   mkdirSync(folder, { recursive: true });
   /** One part of a long page, at its own size. */
-  const part = async (name: string, css: string) => { await page.waitForTimeout(400); writeFileSync(join(folder, `${name}.png`), await page.locator(css).first().screenshot({ animations: 'disabled' })); };
+  const part = async (name: string, css: string) => {
+    // The page's head stays at the top as it scrolls, and would lie over the part.
+    const still = await page.addStyleTag({ content: '.page-head { position: static !important; }' });
+    await page.waitForTimeout(400); writeFileSync(join(folder, `${name}.png`), await page.locator(css).first().screenshot({ animations: 'disabled' }));
+    await still.evaluate((el) => (el as unknown as HTMLElement).remove());
+  };
   await prepare(context, app);
   await page.clock.setFixedTime(NOW);
   await answers(page);
@@ -73,10 +78,10 @@ test('a rider with an STC test', async ({ page, context }, info) => {
     open.onsuccess = () => { const q = open.result.transaction('rides').objectStore('rides').getAll(); q.onsuccess = () => { const on = (d: string) => (q.result as Array<{ date: string; sport: string; id: string }>).filter((r) => r.sport === 'ride' && r.date <= d).sort((a, b) => b.date.localeCompare(a.date))[0].id; open.result.close(); done([on('2026-12-01'), on('2026-12-08')]); }; };
   }));
   const ramp: Row[] = [{ key: `testResult:${rampRide}`, value: { kind: 'ramp', v: 4, ftpEstimate: 254, bestMinuteWatts: 339, stepWatts: 20, ftpAction: 'updated', ftpBefore: 250 } }, { key: `rampPower:${rampRide}`, value: [[140, 300], [260, 60], [300, 60], [339, 60]] }];
-  const asTest = async (id: string, name: string) => page.evaluate(({ id, name }) => new Promise<void>((done) => { const o = indexedDB.open('ride'); o.onsuccess = () => { const s = o.result.transaction('rides', 'readwrite').objectStore('rides'); s.get(id).onsuccess = (e) => { s.put({ ...(e.target as IDBRequest).result, name }).onsuccess = () => { o.result.close(); done(); }; }; }; }), { id, name });
+  const asTest = async (id: string, name: string, date: string) => page.evaluate(({ id, name, date }) => new Promise<void>((done) => { const o = indexedDB.open('ride'); o.onsuccess = () => { const s = o.result.transaction('rides', 'readwrite').objectStore('rides'); s.get(id).onsuccess = (e) => { s.put({ ...(e.target as IDBRequest).result, name, date }).onsuccess = () => { o.result.close(); done(); }; }; }; }), { id, name, date });
   await seed(page, ramp);
   // From a page that is not the app: its background work would write a ride's old name back.
-  await page.goto('./web-version.json'); await asTest(rampRide, 'Ramp Test'); await asTest(testRide, 'STC test'); await page.goto('./');
+  await page.goto('./web-version.json'); await asTest(rampRide, 'Ramp Test', '2026-12-01'); await asTest(testRide, 'STC test', '2026-12-07'); await page.goto('./');
   await go(page, '#/today'); await go(page, '#/workout/lib-stc'); await at.take(page, 'stc-page');
   await go(page, '#/library?p=test'); await at.take(page, 'stc-library-tests');
   // The result on the test's own page: asked, then what an effort too long and one too short say.
@@ -98,6 +103,7 @@ test('a rider with an STC test', async ({ page, context }, info) => {
   await part('stc-activity-numbers', '.numgrid');
   await page.getByRole('button', { name: 'What peak stc use means' }).click(); await part('stc-activity-numbers-open', '.numgrid');
   await go(page, `#/rides/${testRide}`); await part('stc-result-in-use', '.panel:has(> .test-res)');
+  await go(page, `#/rides/${rampRide}`); await part('stc-ramp-result-since-verified', '.panel:has(> .test-res)');
   await go(page, '#/library?p=vo2'); await at.take(page, 'stc-library');
   await go(page, '#/workout/lib-vo2-5x3'); await page.getByRole('button', { name: /STC demand\?$/ }).click(); await at.take(page, 'stc-demand');
   const beyond = page.locator('.stc-beyond').first();

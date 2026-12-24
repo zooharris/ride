@@ -68,7 +68,7 @@ export const aerobicChart: LabChart = {
 export const testsChart: LabChart = {
   id: 'tests', name: 'Fitness tests', about: 'Every test you have ridden and what it found, against your FTP on record.', question: 'fitter', words: 'ramp test ftp vo2max 20 minute',
   ready: any,
-  tile: (L) => ({ mini: <Mini label="The FTP each of your tests found" lines={[{ vals: L.tests.filter((x) => x.result?.ftpEstimate).map((x) => x.result!.ftpEstimate!), color: C.vo2, width: 2 }]} />, figure: plural(L.tests.length, 'test'), label: L.tests.length ? `the newest on ${short(L.tests.reduce((m, x) => (x.date > m ? x.date : m), ''))}` : 'none ridden yet' }),
+  tile: (L) => ({ mini: <Mini label="The FTP each of your tests found" lines={[{ vals: L.tests.filter((x) => x.result?.ftpEstimate).sort((a, b) => a.date.localeCompare(b.date)).map((x) => x.result!.ftpEstimate!), color: C.vo2, width: 2 }]} />, figure: plural(L.tests.length, 'test'), label: L.tests.length ? `the newest on ${short(L.tests.reduce((m, x) => (x.date > m ? x.date : m), ''))}` : 'none ridden yet' }),
   ownPeriod: true,
   Page: card(['tests', 'body']),
 };

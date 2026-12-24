@@ -1,7 +1,7 @@
 import { fullNameTip } from '../glossary';
 import { metricNames, midSentence } from '../../engine/metrics';
 import { loadsOf } from '../../engine/metrics';
-import { planIn } from '../planService';
+import { planIn, plannedFitness } from '../planService';
 import { ProgressCoach } from '../ProgressCoach';
 import { workoutLinks } from '../../engine/compareRides';
 import { useEffect, useMemo, useState } from 'preact/hooks';
@@ -46,7 +46,7 @@ function useInsights(L: LabData) {
       curves: L.curves, tests: L.tests.map((x) => ({ date: x.date, vo2: x.result?.vo2maxMlKgMin, vt1: x.result?.breath?.vt1?.watts, vt2: x.result?.breath?.vt2?.watts })),
       ftpHistory: [...L.measures.values('ftp').entries()].map(([date, ftp]) => ({ date, ftp })).sort((a, b) => a.date.localeCompare(b.date)),
       ftp: knownFtp(profile) ?? undefined, lthr: profile.lthr,
-      plan: L.plan ? { goal: L.plan.goal, start: L.plan.start, goalDate: L.plan.goalDate, requiredCtl: planIn(L.plan).requiredCtl, projection: planIn(L.plan).projection ?? [], name: L.plan.name } : null,
+      plan: L.plan ? { goal: L.plan.goal, start: L.plan.start, goalDate: L.plan.goalDate, requiredCtl: planIn(L.plan).requiredCtl, projection: planIn(L.plan).projection ?? [], name: L.plan.name, expectedNow: plannedFitness(L.data, planIn(L.plan), t), taperStart: L.plan.weeks?.find((w) => w.phase === 'taper')?.start } : null,
       planned: data.planned.filter((p) => p.planId && findWorkout(data.mine, p.workoutId)).map((p) => ({ date: p.plannedFor ?? p.date, status: p.status })),
       weekStartOf: (d) => weekStart(d), pounds: pounds(profile),
       links: workoutLinks(data.planned),

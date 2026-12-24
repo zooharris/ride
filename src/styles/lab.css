@@ -452,7 +452,7 @@ svg .lc-day { cursor: pointer; }
 @media (min-width: 700px) { .main { max-width: 1280px; } }
 
 /* The thresholds in one place, at the top of Settings' thresholds (28 Nov 2026). */
-.th-sum { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; margin: 0 0 16px; background: var(--card, transparent); }
+.th-sum { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; margin: 0 0 16px; background: var(--bg-2); }
 .th-row { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(88px, auto) minmax(0, 1.6fr); gap: 4px 16px; align-items: baseline; width: 100%; padding: 11px 14px; border: 0; border-top: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 @media (min-width: 620px) { .th-sum .th-row { grid-template-columns: minmax(240px, 1.3fr) minmax(200px, 1fr) minmax(0, 1.2fr); } }
 .th-row:first-child { border-top: 0; }

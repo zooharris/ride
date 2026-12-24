@@ -8,7 +8,7 @@ import { formBands, LineChart, type ChartMarker, type ChartSeries } from './Line
 import { findWorkout } from './store';
 import { plannedTss } from './week';
 import { GLOSSARY } from './glossary';
-import { readinessSeries } from './derived';
+import { monthYear, readinessSeries } from './derived';
 import { SOURCE_CHANGED, SOURCE_KIND_OF, sourceChangeDays } from '../engine/sourceMarks';
 
 /** Readiness's bands, shaded behind its line when form's bands are not on (the dial's colours). */
@@ -96,7 +96,7 @@ export function FitnessChart({ series, projection = [], range = '3m', events = [
   const dates = all.map((f) => f.date);
   const n = hist.length;
   const has = (k: OverlayKey) => on.includes(k);
-  const fmt = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString(undefined, hist.length > 200 ? { month: 'short', year: '2-digit' } : { month: 'short', day: 'numeric' });
+  const fmt = (d: string) => (hist.length > 200 ? monthYear(d) : new Date(d + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }));
   const fmtDay = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
   const histOnly = (f: (x: Fitness) => number) => all.map((x, i) => (i < n ? Math.round(f(x)) : null));
   const projOnly = (f: (x: Fitness) => number) => all.map((x, i) => (i >= n - 1 && proj.length ? Math.round(f(x)) : null));

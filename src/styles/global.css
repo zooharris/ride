@@ -1486,6 +1486,10 @@ a.stat-link:hover .l, a.stat-link:focus-visible .l { color: var(--ink-2); }
   .month-item .act-pic.eff { height: 22px !important; padding: 2px 2px 0; }
   .month-item .act-pic.eff .profile svg { height: 20px !important; }
 }
+/* A plan's base weeks, always told from its build weeks: in the dark the two colors they are drawn from are one and the same (23 Dec 2026). */
+:root { --phase-base: color-mix(in srgb, var(--info) 52%, var(--bg-2)); }
+:root[data-theme="light"] { --phase-base: var(--info); }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --phase-base: var(--info); } }
 /* week column: load done against planned, and a bar */
 .month-note .mn-bar { display: block; width: 52px; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; margin-top: 4px; }
 .month-note .mn-bar i { display: block; height: 100%; background: var(--accent); border-radius: 2px; }

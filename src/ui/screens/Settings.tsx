@@ -1,5 +1,5 @@
 import { plural } from '../../engine/plural';
-import { activitySources } from '../../sync/keeper';
+import { activitySources, type ActivitySources } from '../../sync/keeper';
 import { PlayerSettings } from '../PlayerSettings';
 import { NumberBox } from '../NumberBox';
 import { Fold } from '../Fold';
@@ -42,7 +42,7 @@ import { BreathHistoryPanel } from '../BreathHistoryPanel';
 import { StcHistoryPanel, useZonesFrom, ZonesCompared } from '../StcThresholds';
 import { getThresholdCtx } from '../../engine/thresholdCtx';
 import { entryOn } from '../../engine/thresholdHistory';
-import { inStepNow, otherDevicesWords, type InStep } from '../historyWords';
+import { inStepNow, keptLines, otherDevicesWords, sourceWords, type InStep } from '../historyWords';
 import { historyCoverage, loadHistory } from '../../sync/syncService';
 import { keepCounts, keepState, watchKeeping, type KeepState } from '../../sync/keeper';
 import { watchChangeOver, type ChangeOverState } from '../../sync/ownService';
@@ -317,7 +317,7 @@ export function Settings({ data }: { data: AppData }) {
         </div>
 
         <div class="panel" style={pane('breath')} role="tabpanel">
-          <p class="muted small" style="margin:0 0 10px">Your two breathing thresholds, in liters of air a minute, from a breathing sensor. A Ramp Test ridden with the sensor sets the second; your easy and steady rides with the sensor find the first; you can also type them in. They stand in for your lactate thresholds: the first (VT1) is the top of all-day endurance riding, the second (VT2) the most you can sustain for long. Kept on your devices; Intervals.icu has no breathing zones.</p>
+          <p class="muted small" style="margin:0 0 10px">Your two breathing thresholds, in liters of air a minute, from a breathing sensor. A Ramp Test ridden with the sensor sets the second; your easy and steady rides with the sensor find the first; you can also type them in. The first (VT1) is the top of all-day endurance riding, the second (VT2) the most you can sustain for long. Kept on your devices{connected ? '; Intervals.icu has no breathing zones' : ''}.</p>
           <div class="form">
             <div class="field"><label>First threshold, VT1 (L/min)</label><NumberBox decimals value={p.vt1Ve} onValue={(v) => (v ? setP({ ...p, vt1Ve: v, breathSetOn: today() }) : clear('vt1Ve'))} check={firstOf(within(5, 250, 'The first threshold'), (v) => p.vt2Ve && v >= p.vt2Ve ? `It must be below your second threshold (${p.vt2Ve} L/min).` : undefined)} /></div>
             <div class="field"><label>Second threshold, VT2 (L/min)</label><NumberBox decimals value={p.vt2Ve} onValue={(v) => (v ? setP({ ...p, vt2Ve: v, breathSetOn: today() }) : clear('vt2Ve'))} check={firstOf(within(10, 300, 'The second threshold'), (v) => p.vt1Ve && v <= p.vt1Ve ? `It must be above your first threshold (${p.vt1Ve} L/min).` : undefined)} />
@@ -438,7 +438,7 @@ function HistoryLoader() {
   const [custom, setCustom] = useState('');
   // Going further back is something a data service does: a rider with none has what they rode and what they brought in.
   const { connected } = useSyncState();
-  const [src, setSrc] = useState<{ garmin: number; files: number; service: number } | null>(null);
+  const [src, setSrc] = useState<ActivitySources | null>(null);
   // Whether what is brought in here reaches the rider's other devices depends on how this one is kept in step (23 Dec 2026).
   const [step, setStep] = useState<InStep | null>(null);
   const others = step ? otherDevicesWords(step) : { lead: '', rest: '' };
@@ -467,7 +467,7 @@ function HistoryLoader() {
     <Fold title="History" summary={summary}>
       <p class="muted small" style="margin:4px 0 12px;max-width:70ch">{!connected ? <>Your history is every ride you save here, and what you bring in from elsewhere: activity files, or a source you connect in <a href="#/settings/connections">Connections</a>. </> : <>The first sync brings the last 120 days; every sync after that brings the last two weeks. Load older history for the long ranges in the Lab, a fuller power curve, and a fitness number built on your whole record. It only adds what this device does not have, so it is safe to run again, for example after importing older history into Intervals.icu. </>}{others.lead && <b>{others.lead}</b>}{others.rest}</p>
       <div class="panel">
-        <p class="small" style="margin-bottom:10px">{cov?.from ? <>This device has <b>{cov.activities}</b> activities, back to <b>{fmtDate(cov.from, { month: 'long', day: 'numeric', year: 'numeric' })}</b>{cov.wellnessFrom ? <>, and wellness (sleep, HRV, resting heart rate) back to <b>{fmtDate(cov.wellnessFrom, { month: 'long', day: 'numeric', year: 'numeric' })}</b>{cov.strayWellness ? <> (with {cov.strayWellness} scattered earlier {cov.strayWellness === 1 ? 'day' : 'days'}, which “All” leaves out)</> : null}</> : ''}.{cov.removed?.days.length ? <> {cov.removed.days.length} scattered {cov.removed.days.length === 1 ? 'morning' : 'mornings'} from long before your record begins ({strayWords(cov.removed.days)}) {cov.removed.days.length === 1 ? 'was' : 'were'} removed from this device on {fmtDate(cov.removed.at.slice(0, 10), { month: 'long', day: 'numeric', year: 'numeric' })}.</> : null}</> : connected ? 'Nothing synced yet. Press Sync on Today first.' : 'Nothing is recorded on this device yet. Your first saved ride starts your history.'}{cov?.from && src && (src.garmin > 0 || src.files > 0) ? <> Of the activities, <b>{src.service}</b> came from Intervals.icu{src.garmin ? <>, <b>{src.garmin}</b> straight from Garmin</> : null}{src.files ? <>, <b>{src.files}</b> from files you added</> : null}.</> : null}</p>
+        <p class="small" style="margin-bottom:10px">{cov?.from ? <>This device has <b>{cov.activities}</b> activities, back to <b>{fmtDate(cov.from, { month: 'long', day: 'numeric', year: 'numeric' })}</b>{cov.wellnessFrom ? <>, and wellness (sleep, HRV, resting heart rate) back to <b>{fmtDate(cov.wellnessFrom, { month: 'long', day: 'numeric', year: 'numeric' })}</b>{cov.strayWellness ? <> (with {cov.strayWellness} scattered earlier {cov.strayWellness === 1 ? 'day' : 'days'}, which “All” leaves out)</> : null}</> : ''}.{cov.removed?.days.length ? <> {cov.removed.days.length} scattered {cov.removed.days.length === 1 ? 'morning' : 'mornings'} from long before your record begins ({strayWords(cov.removed.days)}) {cov.removed.days.length === 1 ? 'was' : 'were'} removed from this device on {fmtDate(cov.removed.at.slice(0, 10), { month: 'long', day: 'numeric', year: 'numeric' })}.</> : null}</> : connected ? 'Nothing synced yet. Press Sync on Today first.' : 'Nothing is recorded on this device yet. Your first saved ride starts your history.'}{cov?.from && src && sourceWords(src).length ? <> Of these, {bold(sourceWords(src).join(', ').replace(/, ([^,]*)$/, ' and $1'))}.</> : null}</p>
         {connected && <div class="row wrap" style="gap:8px">
           <button class="btn sm" disabled={busy || !cov?.from} onClick={() => load(addDays(t, -365))}>Back one year</button>
           <button class="btn sm" disabled={busy || !cov?.from} onClick={() => load(addDays(t, -730))}>Back two years</button>
@@ -485,7 +485,7 @@ function HistoryLoader() {
           <SecondCopies />
           <ImportsList />
         </div>
-        <KeepingLine />
+        <KeepingLine connected={!!connected} garmin={!!src?.garmin} />
         <p class="faint small" style="margin-top:10px">Fitness and the charts count your whole history, from your first activity. The power curve reads each newly loaded ride in the background the next time you open the Lab.</p>
         <p class="faint small" style="margin-top:6px" hidden={!connected}>This can only bring what Intervals.icu holds. If your device is a Garmin: Intervals.icu's Garmin link fetches at most a year of history from before you connected it; for older years, use <b>Import all Garmin Data</b> in Intervals.icu's Garmin settings, then load here again. Activities that reached Intervals.icu only from Strava are not shared with other apps.</p>
       </div>
@@ -493,11 +493,14 @@ function HistoryLoader() {
   );
 }
 
+/** Words with their figures between ** shown in bold (historyWords). */
+const bold = (words: string) => words.split('**').map((t, i) => (i % 2 ? <b>{t}</b> : t));
+
 /**
  * Stage 0 (22 Nov 2026): how far this device has got keeping the whole history and each activity's original file,
  * in plain words. The keeping runs by itself after a sync; nothing here needs pressing.
  */
-function KeepingLine() {
+function KeepingLine({ connected, garmin }: { connected: boolean; garmin: boolean }) {
   const [k, setK] = useState<KeepState>(keepState());
   useEffect(() => {
     void keepCounts().then((c) => setK((x) => ({ ...x, ...c })));
@@ -511,18 +514,18 @@ function KeepingLine() {
     : k.phase === 'files' ? `Keeping the rest in the background, one at a time${left ? `: ${left} to go` : ''}. You can keep using the app.`
     : k.phase === 'stopped' ? `Stopped: ${k.error ?? 'something went wrong'} It carries on after the next sync.`
     : left ? `${left} still to keep; it carries on after the next sync.` : k.total ? 'All kept.' : '';
+  const lines = keptLines(k, connected, (d) => fmtDate(d, { month: 'long', day: 'numeric', year: 'numeric' }), mb(k.bytes));
   return (
     <div class="keeping" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
-      <p class="small" style="margin:0 0 4px"><b>Kept on this device</b>, in case Intervals.icu stops passing on Garmin's detail</p>
+      <p class="small" style="margin:0 0 4px"><b>Kept on this device</b>{lines.why}</p>
       <p class="small muted" style="margin:0">
-        {k.from ? <>Everything Intervals.icu holds for you, which starts on <b>{fmtDate(k.from, { month: 'long', day: 'numeric', year: 'numeric' })}</b> (its first activity or day of wellness, whichever is earlier), with anything you have brought from Garmin or from files. </> : 'Everything Intervals.icu holds for you, once its start has been found. '}
-        Original files: <b>{k.kept}</b> of <b>{k.total}</b> activities{k.kept ? ` (${mb(k.bytes)})` : ''}{k.none ? `; ${k.none} have no file at Intervals.icu (entered by hand, or shared only by another service)` : ''}.
+        {bold(lines.whole + lines.files)}
       </p>
-      {doing && <p class="faint small" style="margin:4px 0 0">{doing}</p>}
+      {connected && doing && <p class="faint small" style="margin:4px 0 0">{doing}</p>}
       {k.total > 0 && <div class="ws-track" style="margin-top:6px"><div class="ws-fill" style={`width:${((k.kept + k.none) / k.total) * 100}%`} /></div>}
       <KeepSafeLine />
-      <p class="faint small" style="margin:6px 0 0">Back up everything now includes all of it, so it is not tied to this browser. A Garmin rider can also ask Garmin for a copy of everything: in Garmin's account settings, under data management, request an export.</p>
-      <p class="small" style="margin:8px 0 0"><a href="#/settings/connections/garmin">Garmin, with your personal key</a> <span class="faint">· {inApp() ? "bring your activities and wellness straight from Garmin, and see what the key can read" : "keep the key where you can copy it again; bringing from Garmin needs Antogo for the Mac"}</span></p>
+      <p class="faint small" style="margin:6px 0 0">Back up everything now includes all of it, so it is not tied to this browser.{(connected || garmin) && ' A Garmin rider can also ask Garmin for a copy of everything: in Garmin\'s account settings, under data management, request an export.'}</p>
+      {(connected || garmin) && <p class="small" style="margin:8px 0 0"><a href="#/settings/connections/garmin">Garmin, with your personal key</a> <span class="faint">· {inApp() ? "bring your activities and wellness straight from Garmin, and see what the key can read" : "keep the key where you can copy it again; bringing from Garmin needs Antogo for the Mac"}</span></p>}
     </div>
   );
 }

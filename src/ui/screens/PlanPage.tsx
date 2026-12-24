@@ -78,7 +78,7 @@ export function PlanPage({ data, id, editing }: { data: AppData; id: string; edi
   }
   async function cancel() {
     const pending = sessions.filter((x) => x.date >= today() && x.status !== 'completed').length;
-    if (!await ask(`Cancel “${plan!.name}”? ${pending} planned session${pending === 1 ? '' : 's'} from today onward will be removed from the calendar, from Intervals.icu and from your devices. Sessions already done, and anything you added by hand, are kept.`)) return;
+    if (!await ask(`Cancel “${plan!.name}”? ${pending} planned session${pending === 1 ? '' : 's'} from today onward will be removed from the calendar${sessions.some((x) => x.icuEventId && x.status !== 'completed') ? ', from Intervals.icu and from your devices' : ''}. Sessions already done, and anything you added by hand, are kept.`)) return;
     setBusy(true);
     try { await cancelPlan(data, plan!.id); go('plan'); } finally { setBusy(false); }
   }
@@ -310,7 +310,7 @@ function EditPlan({ data, plan }: { data: AppData; plan: ActivePlan }) {
         <div class="panel"><AwayFields away={away} setAway={setAway} /></div>
       </section>
 
-      <div class="row" style="margin-top:20px;gap:8px">
+      <div class="row plan-edit-btns" style="margin-top:20px;gap:8px">
         {!preview && <button class="btn primary" style="flex:1" onClick={saveNow} disabled={!!busy || av.hours.reduce((s, h) => s + (h || 0), 0) < 2}>{busy === 'save' ? 'Saving…' : 'Save'}</button>}
         <button class="btn" style="flex:1" onClick={makePreview} disabled={!!busy || av.hours.reduce((s, h) => s + (h || 0), 0) < 2}>{busy === 'preview' ? 'Working…' : 'Preview changes'}</button>
         <a class="btn quiet" href={`#/plan/${plan.id}`}>Cancel</a>

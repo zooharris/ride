@@ -1,4 +1,5 @@
 import { fullNameTip, leadTerm } from '../glossary';
+import { timePlace } from '../axisLabels';
 import { agreedBand, bandWords } from '../../player/smooth';
 import { plural } from '../../engine/plural';
 import { HEALTH_SAVE, saveSession } from '../../health';
@@ -1114,7 +1115,7 @@ export function RideChart({ timeline, samples, profile, position, live, by = 'po
         </svg>
       )}
       <div class="rd-chart-x" aria-hidden="true">
-        {ticks.filter((t) => !(nowX != null && live && Math.abs(x(t) - nowX) < W * (timeline.some((s) => s.open) ? 0.1 : 0.045))).map((t) => <span key={t} style={t === 0 ? 'left:0' : `left:${(t / total) * 100}%;transform:translateX(-50%)`}>{clock(t)}</span>)}
+        {ticks.filter((t) => !(nowX != null && live && Math.abs(x(t) - nowX) < W * (timeline.some((s) => s.open) ? 0.1 : 0.045))).map((t) => <span key={t} style={timePlace(t / total)}>{clock(t)}</span>)}
         {nowX != null && live && <span class="now" style={`left:${(nowX / W) * 100}%;transform:translateX(-50%)`}>Now</span>}
       </div>
     </div>

@@ -46,6 +46,13 @@ if HEALTH in found:
     elif "register" in sys.argv:
         print("Apple Health: turned on" if call("POST", "bundleIdCapabilities", {"data": {"type": "bundleIdCapabilities", "attributes": {"capabilityType": "HEALTHKIT"},
               "relationships": {"bundleId": {"data": {"type": "bundleIds", "id": found[HEALTH]}}}}}) else "Apple Health: NOT turned on")
+    if "WEATHERKIT" in caps:
+        print("Apple Weather: on")
+    elif "register" in sys.argv:
+        print("Apple Weather: turned on" if call("POST", "bundleIdCapabilities", {"data": {"type": "bundleIdCapabilities", "attributes": {"capabilityType": "WEATHERKIT"},
+              "relationships": {"bundleId": {"data": {"type": "bundleIds", "id": found[HEALTH]}}}}}) else "Apple Weather: NOT turned on")
+    else:
+        print("Apple Weather: off")
 apps = call("GET", "apps?filter[bundleId]=cycling.antogo.grandtour")
 mine = [a for a in (apps or {}).get("data", []) if a["attributes"]["bundleId"] == "cycling.antogo.grandtour"]
 print("App Store Connect listing:", "present, named " + mine[0]["attributes"]["name"] if mine else "none yet")

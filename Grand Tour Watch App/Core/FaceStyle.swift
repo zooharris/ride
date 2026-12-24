@@ -53,12 +53,21 @@ enum Slot: String, Codable, Identifiable {
     }
 }
 
+/// Touring's dial colors.
+enum DialColor: String, CaseIterable, Codable, Identifiable {
+    case black, red, blue
+    var id: String { rawValue }
+    var title: String { rawValue.capitalized }
+}
+
 /// The user's choices. Anything not chosen falls back to the original design.
 struct FaceConfig: Codable, Equatable {
     var chosen: [String: Metric] = [:]
     var goals = Goals()
     var showSeconds = true
     var windFollowsCompass = true
+    var touringColor = DialColor.black
+    var showEmblem = true
 
     init() {}
 
@@ -69,6 +78,8 @@ struct FaceConfig: Codable, Equatable {
         goals = (try? c.decode(Goals.self, forKey: .goals)) ?? Goals()
         showSeconds = (try? c.decode(Bool.self, forKey: .showSeconds)) ?? true
         windFollowsCompass = (try? c.decode(Bool.self, forKey: .windFollowsCompass)) ?? true
+        touringColor = (try? c.decode(DialColor.self, forKey: .touringColor)) ?? .black
+        showEmblem = (try? c.decode(Bool.self, forKey: .showEmblem)) ?? true
     }
 
     subscript(_ face: FaceStyle, _ slot: Slot) -> Metric {

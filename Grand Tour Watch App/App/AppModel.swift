@@ -13,6 +13,9 @@ final class AppModel {
             Task { await refresh() }
         }
     }
+    /// Which service the weather on screen came from, for the credit in settings.
+    private(set) var weatherFromApple = false
+    private var appleMisses = 0
     let ride = RideMode()
     let chimes = ChimeService()
 
@@ -57,11 +60,19 @@ final class AppModel {
 
         let needed = Set(face.slots.map { config[face, $0].source })
         if needed.contains(.weather), due(.weather, every: 15) {
-            if let place = await location.current(), let fresh = try? await WeatherService.fetch(at: place, into: snapshot) {
-                snapshot = fresh
-            } else {
-                retrySoon(.weather)
+            // Apple's weather first. If the account does not allow it yet, the free service fills in.
+            let place = await location.current()
+            var fresh: Snapshot?
+            if let place, appleMisses < 3 {
+                fresh = try? await AppleWeather.fetch(at: place, into: snapshot)
+                appleMisses = fresh == nil ? appleMisses + 1 : 0
+                if fresh != nil { weatherFromApple = true }
             }
+            if fresh == nil, let place {
+                fresh = try? await WeatherService.fetch(at: place, into: snapshot)
+                if fresh != nil { weatherFromApple = false }
+            }
+            if let fresh { snapshot = fresh } else { retrySoon(.weather) }
         }
         if needed.contains(.health), due(.health, every: 5) {
             snapshot = await health.read(into: snapshot)

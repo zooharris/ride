@@ -37,7 +37,9 @@ struct FaceRenderer {
     private typealias Item = (metric: Metric, read: Reading)
     private var t: Theme { Theme.of(face, dimmed: dimmed) }
     private var light: Bool { face == .classic && !dimmed }
-    private var art: String { face.rawValue + (dimmed ? "-dim" : "") }
+    /// Touring's red and blue dials; with the display dimmed every color is the same dark dial.
+    private var tint: DialColor { face == .touring && !dimmed ? config.touringColor : .black }
+    private var art: String { (tint == .black ? "" : tint.rawValue + "-") + face.rawValue + (dimmed ? "-dim" : "") }
 
     private func item(_ slot: Slot, _ now: Date) -> Item {
         let m = config[face, slot]
@@ -59,6 +61,11 @@ struct FaceRenderer {
             if has(.pillLeft) || has(.pillRight) { pen.image(art + "-pill", in: CGRect(x: 38, y: 169, width: 124, height: 42)) }
         case .horizon:
             if has(.arc) { pen.image(art + "-arc", in: CGRect(x: 0, y: 0, width: 200, height: 100)) }
+        }
+        // The rider emblem, applied under 12 o'clock. Horizon's arc leaves no room for it.
+        if config.showEmblem, face != .horizon {
+            pen.image(light ? "emblem-navy" : "emblem-silver", in: CGRect(x: 85.5, y: 32.6, width: 29, height: 17.8),
+                      opacity: dimmed ? 0.5 : 1, angle: 0, about: .zero)
         }
     }
 
@@ -376,8 +383,9 @@ struct FaceRenderer {
             // Eight small steps a second, like a mechanical movement.
             let a = (sec * 8).rounded(.down) / 8 * 6
             part("second-shadow", 8, 90, 30, a, light ? 0.6 : 1, drop: 3.8)
-            part("second", 8, 90, 30, a)
-            part("cap", 12, 6, 6, 0)
+            // Blue clashes with the red dial, so its second hand is steel.
+            part(tint == .red ? "red-second" : "second", 8, 90, 30, a)
+            part(tint == .red ? "red-cap" : "cap", 12, 6, 6, 0)
         }
     }
 

@@ -33,6 +33,13 @@ struct FaceEditor: View {
         let ride = model.ride
         @Bindable var chimes = model.chimes
         List {
+            if face == .touring {
+                Section("Dial") {
+                    Picker("Color", selection: $model.config.touringColor) {
+                        ForEach(DialColor.allCases) { Text($0.title).tag($0) }
+                    }
+                }
+            }
             Section("Complications") {
                 ForEach(face.slots) { slot in
                     NavigationLink {
@@ -48,6 +55,7 @@ struct FaceEditor: View {
             Section("All faces") {
                 Toggle("Second hand", isOn: $model.config.showSeconds)
                 Toggle("Wind follows compass", isOn: $model.config.windFollowsCompass)
+                Toggle("Rider emblem", isOn: $model.config.showEmblem)
                 Stepper("Weekly goal: \(Int(model.config.goals.weekMiles)) mi",
                         value: $model.config.goals.weekMiles, in: 10...600, step: 10)
             }
@@ -78,7 +86,14 @@ struct FaceEditor: View {
             Section {
                 Button("Reset this face", role: .destructive) { model.config.reset(face) }
             } footer: {
-                Text("Weather data by Open-Meteo.com")
+                if model.weatherFromApple {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\u{F8FF} Weather")
+                        Link("Weather data sources", destination: AppleWeather.legal)
+                    }
+                } else {
+                    Text("Weather data by Open-Meteo.com")
+                }
             }
         }
         .navigationTitle(face.title)

@@ -353,9 +353,9 @@ function VersionPick({ w, where, set }: { w: Workout; where: Where; set: (w: Whe
 function OutdoorNote({ w, profile, outdoorDay }: { w: Workout; profile: Profile; outdoorDay: boolean }) {
   const t = tagsOf(w);
   if (w.trainerOnly) return null;
+  if (w.indoorWhy) return <p class="faint small" style="margin-top:6px"><b>Trainer only:</b> {trainerOnlyWords(w, outdoorDay)}</p>;
   if (t.outdoor !== 'indoor') return null;
   const alt = LIBRARY.filter((x) => x.id !== w.id && tagsOf(x).purpose === t.purpose && tagsOf(x).outdoor === 'well' && w.bases.some((b) => x.bases.includes(b)) && proposes(x, profile))
-  if (w.indoorWhy) return <p class="faint small" style="margin-top:6px"><b>Trainer only:</b> {trainerOnlyWords(w, outdoorDay)}</p>;
     .sort((a, b) => Math.abs(tagsOf(a).minutes - t.minutes) - Math.abs(tagsOf(b).minutes - t.minutes))[0];
   return <p class="faint small" style="margin-top:6px"><b>Best on the trainer:</b> its quick changes can't be followed on an open road.{alt ? <> For a road ride, <a href={`#/workout/${alt.id}?from=library`}>{alt.name}</a> ({alt.subtitle ?? PURPOSE_LABEL[t.purpose]}) does a similar job.</> : null}</p>;
 }

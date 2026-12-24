@@ -319,12 +319,12 @@ export function Today({ data }: { data: AppData }) {
             {plan.status !== 'completed' && <button class="icon-btn" style="margin-left:auto" onClick={() => setChanging(plan)} title="Move, replace or remove" aria-label="Move, replace or remove"><Icon.more /></button>}
           </div>
           {workout.trainerOnly && plan.status !== 'completed' && !playerOffered() && <p class="faint small" style="margin:10px 0 0">{TRAINER_ONLY_ELSEWHERE}</p>}
+          {workout.indoorWhy && plan.status !== 'completed' && <p class="faint small" style="margin:10px 0 0"><b>Trainer only:</b> {trainerOnlyWords(workout, planSays(plan, planDays) === 'outdoor')}</p>}
           {showSteps && <div style="margin-top:14px"><StepsTable blocks={stats.w.blocks} basis={plan.basis} profile={profile} breath={workout.bases.includes('hr')} /></div>}
         </section>
       ) : rest.length === 0 && extras.length === 0 ? (
         event ? <Empty title={`Today is ${eventName(event)}.`} action={<a class="btn sm" href={`#/plan/${event.id}`}>Open the plan</a>}>This is the day your plan has been leading to. Nothing else is planned.</Empty>
         : <Empty title="Nothing planned today." action={<a class="btn primary sm" href="#/library">Choose a workout</a>}>Pick something from the library, build a plan, or take the day.</Empty>
-          {workout.indoorWhy && plan.status !== 'completed' && <p class="faint small" style="margin:10px 0 0"><b>Trainer only:</b> {trainerOnlyWords(workout, planSays(plan, planDays) === 'outdoor')}</p>}
       ) : null}
 
       {(rest.length > 0 || extras.length > 0) && (
@@ -495,9 +495,9 @@ export function readinessAdvice(band: 'go' | 'ease' | 'easy' | 'rest', kinds: st
 
 
 
-/** Fitness, fatigue and form today, each with its change over the last seven days. */
 const signed = (n: number) => (n < 0 ? `−${-n}` : n > 0 ? `+${n}` : '0');
 
+/** Fitness, fatigue and form today, each with its change over the last seven days. */
 function FitnessTiles({ series }: { series: ReturnType<typeof fitnessFromRides> }) {
   const now = series[series.length - 1], ago = valueDaysAgo(series, 7);
   const tile = (label: string, v: number | undefined, prev: number | undefined, color: string, help: string, signed = false) => {

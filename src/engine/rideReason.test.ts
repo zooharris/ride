@@ -98,7 +98,7 @@ describe('an event’s date', () => {
   it('near dates: what the plan can do is said, and never how many more weeks would do it', () => {
     for (const [days, says] of [[1, /no full week of training/], [6, /no full week of training/], [16, /one full week|no full week/], [30, /full weeks? of training before the event/]] as Array<[number, RegExp]>) {
       const now = '2026-12-24', p = plan(event(addDays(now, days)), 7, 5, 'power', now);
-      expect(p.advice).toMatch(says); expect(p.advice).not.toMatch(/more weeks? would|Short:|NaN|Invalid/);
+      expect(p.advice).toMatch(says); if (days < 7) expect(p.advice).not.toMatch(/expected to reach about|longer slot/); expect(p.advice).not.toMatch(/more weeks? would|Short:|NaN|Invalid/);
     }
     expect(plan(event(addDays(START, 60)), 5, 5).advice).not.toMatch(/more weeks would close/);
   });

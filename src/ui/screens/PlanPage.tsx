@@ -244,12 +244,12 @@ function EditPlan({ data, plan }: { data: AppData; plan: ActivePlan }) {
     return { built, changes };
   }
 
+  const badDate = goal.kind === 'event' && (!goal.date || !!eventDateProblem(goal.date, today(), upcoming ? startDate : undefined));
+
   async function makePreview() {
     setBusy(true, 'preview');
     try {
       const { built, changes } = await build();
-  const badDate = goal.kind === 'event' && (!goal.date || !!eventDateProblem(goal.date, today(), upcoming ? startDate : undefined));
-
       setPreview({ plan: built, changes });
       setTicked(new Set(changes.filter((c) => !c.userEdited).map(sig)));
     } finally { setBusy(false); }

@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlannedWorkout, Profile, Workout } from '../engine/types';
-import { renderIntervalsText } from '../engine/workout';
+import { renderIntervalsText, stepIntensity } from '../engine/workout';
 import { libraryById } from './workouts';
 import { breathPowerVersion, breathStepText, breathZonesUsed, canSendByBreath, shapedForSend, withBreathText, worksByBreath } from './breathSend';
 import { onGarmin, sendDefault, sendWords } from './sendWhere';
@@ -29,7 +29,7 @@ describe('each step’s breathing target goes in its text', () => {
   });
   it('added for a rider with zones on a ride that works by breathing; nothing otherwise', () => {
     const text = renderIntervalsText(withBreathText(ride, rider()), 'power');
-    expect(text).toMatch(/Threshold · breathing \d+ to \d+ litres a minute 15m 91-96%/);
+    expect(text).toMatch(/Threshold · breathing \d+ to \d+ litres a minute 15m 91-97%/);
     expect(renderIntervalsText(withBreathText(ride, rider({ vt2Ve: undefined })), 'power')).not.toMatch(/breathing/);
     expect(renderIntervalsText(withBreathText(powerOnly, rider()), 'power')).not.toMatch(/breathing/);
   });
@@ -57,7 +57,7 @@ describe('a third way to send: by breathing', () => {
     const short = libraryById('b2-vo2-3015')!;   // 30/15s: the efforts are short
     const flat = (w: Workout) => w.blocks.flatMap((b) => (b.kind === 'step' ? [b] : b.steps));
     const before = flat(short), after = flat(breathPowerVersion(short, p, { [z]: { watts: 300, at: 'x', n: 1 }, 1: { watts: 120, at: 'x', n: 1 }, 2: { watts: 160, at: 'x', n: 1 }, 4: { watts: 260, at: 'x', n: 1 } }));
-    before.forEach((st, i) => { if (st.seconds < 120) expect(after[i]).toEqual(st); });
+    before.forEach((st, i) => { if (st.seconds < 120) expect(stepIntensity(after[i])).toBe(stepIntensity(st)); });
     const shaped = shapedForSend(ride, 'breath', p, t);
     expect(shaped.targets).toBe('power');
     expect(renderIntervalsText(shaped.workout, 'power')).toMatch(/breathing \d+ to \d+ litres a minute/);

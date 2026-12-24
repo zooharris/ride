@@ -17,7 +17,7 @@ import type { PlannedWorkout, Ride, Workout } from '../../engine/types';
 import { KIND_LABEL, KindDot } from './Plan';
 import { getPlans, replacePlanned } from '../planService';
 import { sentRowWord, WeekSendButton } from '../SendButton';
-import type { PlanDays } from '../../library/sendWhere';
+import { rideOn, type PlanDays } from '../../library/sendWhere';
 import { ChangeSheet, WorkoutPicker, moveSession } from '../ChangeSheet';
 import { useDragMove } from '../useDragMove';
 import { toast } from '../Toast';
@@ -163,7 +163,7 @@ export function Calendar({ data, params }: { data: AppData; params?: URLSearchPa
                       {plans.map((p) => {
                         const w = findWorkout(data.mine, p.workoutId);
                         if (!w) return null;
-                        const s = workoutStats(w.blocks);
+                        const s = workoutStats(rideOn(p, w).blocks);
                         const rec = p.status === 'completed' && p.activityId ? data.rides.find((r) => r.id === p.activityId) : undefined;
                         // A done row shows what was recorded; a scheduled one what is planned.
                         const recorded = rec ? [`${clock(rec.seconds)} · ${rideLoad(rec) ?? '–'} load`, rideWatts(rec) ? `${rideWatts(rec)} W ${rideWattsWord(rec)}` : rec.averageHr ? `${rec.averageHr} bpm` : ''] : p.status === 'completed' ? ['logged by hand'] : [];

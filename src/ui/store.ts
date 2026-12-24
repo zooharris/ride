@@ -14,6 +14,7 @@ import { lastDone, weightText } from '../engine/record';
 import { today } from '../engine/load';
 import { packUnit, sameSessionName, setPackUnit, weightUnitsOf } from '../engine/units';
 import { refreshMetrics } from '../data/metrics';
+import { REMEMBERED, setPlanDays, setRemembered, type PlanDays, type Remembered } from '../library/sendWhere';
 import { learnWalkRates, setWalkRates, WALK_RATES_KEY, type WalkRates } from '../engine/walkRates';
 
 /** A tiny change bus: screens re-read from IndexedDB after any write. */
@@ -71,6 +72,9 @@ export async function loadAppData(): Promise<AppData> {
   ]);
   // The family of metrics that leads, before anything is worked out from the data (Build 1, Stage 1).
   await refreshMetrics();
+  // Which version each day shows (library/sendWhere): the plans' outdoor days, and what the rider chose last when sending.
+  setPlanDays((await db.plans.toArray()) as unknown as PlanDays[]);
+  setRemembered(await getSetting<Remembered>(REMEMBERED, {}));
   setFirstDay(profile?.weekStartsOn === 0 ? 0 : 1);
   setPackUnit(weightUnitsOf(profile));
   // The rider's own walk rates: worked out again from their recorded walks, kept (and synced) only when they change.

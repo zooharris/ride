@@ -17,6 +17,7 @@ import { clock } from '../../engine/workout';
 import { distance, fmtDate, shortDay, weekStart } from '../derived';
 import { scoreRide } from '../../engine/compliance';
 import type { Ride } from '../../engine/types';
+import { riddenWhere, versionFor } from '../../library/sendWhere';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { db, getSetting, setSetting, STREAMS_VERSION, type StreamSet } from '../../data/db';
 import { credentials, plannedSeconds, shownName, unmatchRecording } from '../../sync/syncService';
@@ -268,12 +269,14 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
   // in the recording it is judged against what the Garmin had. With breathing, the breathing table below judges it.
   const breathTable = useBreathTable();
   const sentBreath = !!p?.sentBreath && !!w && breathZones(profile) != null;
-  const judgedAs = w && sentBreath ? breathPowerVersion(w, profile, breathTable) : w;
+  // Judged against the version it was ridden in: the trainer's, or the road's wider ranges (Build 2, 23 Dec 2026).
+  const rodeAs = w && versionFor(w, riddenWhere(r, p, !!playerLaps?.some((l) => l.step != null)), profile.ftp);
+  const judgedAs = rodeAs && sentBreath ? breathPowerVersion(rodeAs, profile, breathTable) : rodeAs;
   const analysis: Analysis | undefined = streams && judgedAs && judgedAs.kind === 'ride' ? analyseRide(judgedAs, profile, basis, streams.time, streams.watts, streams.heartrate, laps) : undefined;
   // Planned targets for both charts: the ride's own basis as analysed, the other converted (watts to the matching heart rate, and back).
   const targets = streams && w && w.kind === 'ride' ? {
-    watts: streams.watts?.length ? (basis === 'power' ? analysis : analyseRide(w, profile, 'power', streams.time, streams.watts, streams.heartrate, laps)) : undefined,
-    hr: streams.heartrate?.length ? (basis === 'hr' ? analysis : analyseRide(w, profile, 'hr', streams.time, streams.watts, streams.heartrate, laps)) : undefined,
+    watts: streams.watts?.length ? (basis === 'power' ? analysis : analyseRide(rodeAs!, profile, 'power', streams.time, streams.watts, streams.heartrate, laps)) : undefined,
+    hr: streams.heartrate?.length ? (basis === 'hr' ? analysis : analyseRide(rodeAs!, profile, 'hr', streams.time, streams.watts, streams.heartrate, laps)) : undefined,
   } : undefined;
   // Part A9: a ramp's header says how far it was ridden (its best minute), not how it measured against a plan it has no length for.
   const rampTop = w?.test === 'ramp' && streams?.watts?.length ? (() => { const b = bestAverage(streams.watts!, 60); return b != null ? Math.round(b) : undefined; })() : undefined;
@@ -289,7 +292,7 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
   // Step 5/6 (11 Nov 2026): a ride ridden or sent by breathing, with breathing in its recording, is judged by its breathing.
   const byBreathSteps = useMemo(() => {
     if (!(p?.rodeByBreath || p?.sentBreath) || !w || w.kind !== 'ride' || !analysis || !shown?.ve?.length || !breathZones(profile)) return undefined;
-    const tl = buildTimeline(w, profile);
+    const tl = buildTimeline(rodeAs!, profile);
     const rows = analysis.steps.filter((s) => s.work).map((s) => {
       const b = tl[s.index] ? breathBand(tl[s.index], profile) : undefined;
       const vs: number[] = [];
@@ -434,7 +437,7 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
           <details class="planned-fold">
             <summary><h2 style="display:inline">What was planned</h2></summary>
             <div class="panel" style="margin-top:10px">
-              {w.kind === 'ride' ? <StepsTable blocks={w.blocks} basis={basis} profile={profile} breath={w.bases.includes('hr')} /> : <PlannedList workout={w} />}
+              {w.kind === 'ride' ? <StepsTable blocks={(rodeAs ?? w).blocks} basis={basis} profile={profile} breath={w.bases.includes('hr')} /> : <PlannedList workout={w} />}
               <p class="faint small" style="margin-top:8px">{w.purpose} <a href={`#/workout/${w.id}?from=rides&ride=${r.id}&date=${p.date}`}>The session in full ›</a></p>
             </div>
           </details>

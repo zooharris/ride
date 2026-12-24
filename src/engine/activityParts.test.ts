@@ -59,13 +59,13 @@ describe('the planned target (C2)', () => {
     expect(t && 'bands' in t).toBe(true);
     const bands = (t as { bands: Array<{ start: number; low: number }> }).bands;
     expect(bands).toHaveLength(8);
-    expect(bands.find((b) => b.start === 600)!.low).toBe(275);
+    expect(bands.find((b) => b.start === 600)!.low).toBe(265);   // 106 to 114%
     expect(bands.some((b) => b.start === 2040)).toBe(false);   // the sprint
   });
   it('uses the FTP on record for the day of the ride', () => {
     const a = analyseRide(workout, { ...profile, ftp: 200 }, 'power', time, watts, hr, lapsFromSteps());
     const t = targetBands({ measure: 'watts', analysis: a, free: FREE }) as { bands: Array<{ start: number; low: number }> };
-    expect(t.bands.find((b) => b.start === 600)!.low).toBe(220);
+    expect(t.bands.find((b) => b.start === 600)!.low).toBe(212);
   });
   it('grayed, with one plain reason, when a device recording\'s laps do not line up', () => {
     const a = analyseRide(workout, profile, 'power', time, watts, hr, [{ start: 0, end: total }]);

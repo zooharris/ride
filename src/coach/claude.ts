@@ -7,6 +7,7 @@ import { ladderTops, rideHrZones } from '../engine/zones';
  * browser to Anthropic with the user's own key.
  */
 import type { Fitness, PlannedWorkout, Profile, Ride, Workout } from '../engine/types';
+import { rideOn } from '../library/sendWhere';
 import { exerciseLine } from '../engine/record';
 import type { Readiness, ReadinessDriver } from '../engine/readiness';
 import { workoutStats } from '../engine/workout';
@@ -110,7 +111,7 @@ const KIND_WORD: Record<Workout['kind'], string> = { ride: 'ride', strength: 'st
 export function describeSession({ planned, workout, recorded }: TodaySession, withStatus = true, profile?: Profile): string {
   const parts: string[] = [`${workout.name} (${KIND_WORD[workout.kind]})`];
   if (workout.kind === 'ride') {
-    const s = workoutStats(workout.blocks);
+    const s = workoutStats(rideOn(planned, workout).blocks);
     parts.push(`planned duration ${durationWords(s.seconds)}, planned load ${s.tss}, planned ${midSentence(metricNames().intensity)} ${s.intensityFactor.toFixed(2)} of FTP`);
   } else {
     if (workout.minutes) parts.push(`planned duration ${workout.minutes} min`);

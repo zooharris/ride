@@ -232,14 +232,19 @@ export const demandWord = (share: number): DemandWord => {
 };
 export interface Demand { word: DemandWord; /** The highest share. */ peak: number; /** The share in use at the end of each effort above FTP, in order. */ efforts: number[]; /** The effort (from 1) at which it was highest, and the first that would go past the STC. */ at: number; over?: number }
 
-/** A ride's STC demand, ridden at the middle of its targets as shares of FTP. */
-export function stcDemand(blocks: WorkoutBlock[], ftp: number, stc: Stc): Demand | undefined {
+/**
+ * A ride's STC demand. `at` 'middle' (the word a rider is shown) rides every step at the middle of its range; 'top'
+ * rides every step at the top of its range, which is what a rider who stays at the top would use (Build 2, 23 Dec 2026:
+ * for the plan's rule that a ride should leave a share of the STC unused). Give the ride as shown for the rider's own
+ * ranges; any other steps are ridden at the top they were written with.
+ */
+export function stcDemand(blocks: WorkoutBlock[], ftp: number, stc: Stc, at: 'middle' | 'top' = 'middle'): Demand | undefined {
   if (!(ftp > 0) || !(stc.joules > 0) || !blocks.length) return undefined;
   const run = new StcRun(ftp, stc);
   const efforts: number[] = [];
   let above = false;
   for (const { step } of flattenStepsWithSets(blocks)) {
-    const w = stepIntensity(step) * ftp, hard = w > ftp;
+    const w = at === 'top' && !step.allOut && !step.single ? step.watts?.[1] ?? (step.intensityHigh ?? step.intensity) * ftp : stepIntensity(step) * ftp, hard = w > ftp;
     for (let k = 0; k < step.seconds; k++) run.second(w);
     // Steps above FTP one after another are one effort.
     if (hard && above) efforts[efforts.length - 1] = run.used / stc.joules; else if (hard) efforts.push(run.used / stc.joules);

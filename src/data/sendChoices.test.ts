@@ -1,8 +1,8 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { db } from './db';
+import { db, getSetting } from './db';
 import { libraryById } from '../library/workouts';
-import { defaultWhere, hasTwoVersions, sendWords, type PlanDays } from '../library/sendWhere';
+import { defaultWhere, hasTwoVersions, REMEMBERED, sendWords, setRemembered, type PlanDays } from '../library/sendWhere';
 import type { PlannedWorkout, Profile, Workout } from '../engine/types';
 import playerSrc from '../ui/screens/Player.tsx?raw';
 import workoutSrc from '../ui/screens/Workout.tsx?raw';
@@ -32,7 +32,7 @@ function captureSends() {
   return bodies;
 }
 
-beforeEach(async () => { await db.delete(); await db.open(); });
+beforeEach(async () => { await db.delete(); await db.open(); setRemembered({}); });
 afterEach(() => vi.unstubAllGlobals());
 
 describe('nothing is set on a ride’s page or the calendar', () => {
@@ -61,19 +61,21 @@ describe('the main Send sends what its words say', () => {
     await db.planned.put(e1);
     const r = await sendPlanned({ athleteId: 'x', apiKey: 'y' }, e1, overUnder);
     expect(r.sent).toEqual({ basis: 'hr', where: 'outdoor' });
-    expect(sendWords(r.sent)).toBe('by heart rate, outdoor version');
+    expect(sendWords(r.sent)).toBe('by heart rate, road version');
     expect(bodies).toHaveLength(1);
     const after = await db.planned.get('e1');
     expect(after).toMatchObject({ status: 'sent', basis: 'hr', sentBasis: 'hr', sentWhere: 'outdoor' });
   });
 
-  it('the arrow’s choice wins: by power, as written', async () => {
+  it('the arrow’s choice wins: by power, trainer version; and it is where the next such day starts', async () => {
     await db.profile.put(me('hr')); await putPlan();
     const bodies = captureSends();
     const { sendPlanned } = await import('../ui/planService');
     const r = await sendPlanned({ athleteId: 'x', apiKey: 'y' }, { id: 'e2', date: '2026-11-14', workoutId: overUnder.id, basis: 'hr', status: 'planned', planId: 'p1' }, overUnder, undefined, { basis: 'power', where: 'trainer' });
     expect(r.sent).toEqual({ basis: 'power', where: 'trainer' });
-    expect(bodies[0].description).toMatch(/105%/);   // as written keeps the over at 105%
+    expect(bodies[0].description).toMatch(/102-108%/);
+    expect(await getSetting(REMEMBERED, {})).toEqual({ outdoor: 'trainer' });
+    expect(defaultWhere({ date: '2026-11-15', planId: 'p1' }, overUnder, [plan])).toBe('trainer');
   });
 
   it('a one-way ride goes its one way whatever is asked', async () => {
@@ -96,30 +98,30 @@ describe('the main Send sends what its words say', () => {
   });
 });
 
-describe('a workout the rider built goes as written unless they choose Outdoor', () => {
-  it("as written on a plan's outdoor weekday", () => {
+describe('a workout the rider built goes like any other, and is stored as it was typed', () => {
+  it("the road version on a plan's outdoor weekday", () => {
     expect(hasTwoVersions(mine)).toBe(true);
-    expect(defaultWhere({ date: '2026-11-14', planId: 'p1' }, mine, [plan])).toBe('trainer');
+    expect(defaultWhere({ date: '2026-11-14', planId: 'p1' }, mine, [plan])).toBe('outdoor');
     expect(defaultWhere({ date: '2026-11-14', planId: 'p1' }, overUnder, [plan])).toBe('outdoor');
   });
-  it('sent as written by default, and softened when Outdoor is chosen', async () => {
+  it('on the road by default there, and in the trainer version when that is chosen', async () => {
     await db.profile.put(me('power')); await putPlan();
     const bodies = captureSends();
     const { sendPlanned } = await import('../ui/planService');
     const entry: PlannedWorkout = { id: 'e5', date: '2026-11-14', workoutId: mine.id, basis: 'power', status: 'planned', planId: 'p1' };
-    expect((await sendPlanned({ athleteId: 'x', apiKey: 'y' }, entry, mine)).version).toBe('as written');
-    expect(bodies[0].description).toMatch(/105%/);
-    expect((await sendPlanned({ athleteId: 'x', apiKey: 'y' }, entry, mine, undefined, { basis: 'power', where: 'outdoor' })).version).toBe('outdoor');
-    expect(bodies[1].description).not.toMatch(/105%/);
+    expect((await sendPlanned({ athleteId: 'x', apiKey: 'y' }, entry, mine)).version).toBe('road');
+    expect(bodies[0].description).toMatch(/100-110%/);
+    expect((await sendPlanned({ athleteId: 'x', apiKey: 'y' }, entry, mine, undefined, { basis: 'power', where: 'trainer' })).version).toBe('trainer');
+    expect(bodies[1].description).toMatch(/102-108%/);
   });
 });
 
 describe('the calendar row says how a ride went', () => {
-  it('"Sent, by power, outdoor" (13 Nov 2026: the app says sent, never "on your Garmin")', async () => {
+  it('"Sent, by power, road" (13 Nov 2026: the app says sent, never "on your Garmin")', async () => {
     const { sentRowWord } = await import('../ui/SendButton');
     const e: PlannedWorkout = { id: 'e6', date: '2026-11-14', workoutId: overUnder.id, basis: 'power', status: 'sent', sentBasis: 'power', sentWhere: 'outdoor' };
-    expect(sentRowWord(e, overUnder, [plan])).toBe('Sent, by power, outdoor');
-    expect(sentRowWord({ ...e, sentBasis: 'hr', sentWhere: 'trainer' }, overUnder, [plan])).toBe('Sent, by heart rate');
+    expect(sentRowWord(e, overUnder, [plan])).toBe('Sent, by power, road');
+    expect(sentRowWord({ ...e, sentBasis: 'hr', sentWhere: 'trainer' }, overUnder, [plan])).toBe('Sent, by heart rate, trainer');
     expect(sentRowWord({ ...e, status: 'planned' }, overUnder, [plan])).toBeUndefined();
     expect(sentRowWord(e, { ...overUnder, kind: 'strength' }, [plan])).toBeUndefined();
   });

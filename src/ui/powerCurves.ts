@@ -20,6 +20,7 @@ import { bestMean } from '../engine/rampJudge';
 import { lateEfforts, LATE_VERSION } from '../engine/progressMore';
 import { DETAIL_VERSION, rideDetail } from '../engine/rideDetail';
 import { ridePowerZones } from '../engine/zones';
+import { riddenWhere, versionFor, type Where } from '../library/sendWhere';
 
 /**
  * Builds the per-ride cache: for every ride with power, its mean-maximal curve and (Step 2b, 30 Oct 2026)
@@ -43,7 +44,7 @@ export const BREATH_NORMAL_KEY = 'breathNormal';
 export interface CurveContext {
   profile: Profile;
   /** The planned session a recording was matched to, if any. */
-  sessionOf: (rideId: string) => { workout: Workout; basis: Basis; byBreath?: boolean } | undefined;
+  sessionOf: (rideId: string) => { workout: Workout; basis: Basis; byBreath?: boolean; sentWhere?: Where } | undefined;
   /** The rider's normal breathing as learned so far, for each ride's offset (2A). */
   breathNormal?: BreathNormal;
 }
@@ -181,7 +182,7 @@ export async function relearnBreathNormal(ftp: number): Promise<BreathNormal | u
 type StreamsIn = { time: number[]; watts?: number[]; heartrate?: number[]; cadence?: number[]; ve?: number[]; br?: number[]; tv?: number[]; velocity?: number[] };
 
 /** One ride's record. Pure apart from the context's lookups. */
-export function curveRecord(r: Pick<Ride, 'id' | 'date'> & { ftpAtRide?: number }, s: StreamsIn, ctx?: CurveContext, laps?: RideLap[]): PowerCurve {
+export function curveRecord(r: Pick<Ride, 'id' | 'date'> & Partial<Pick<Ride, 'ftpAtRide' | 'type' | 'distanceM'>>, s: StreamsIn, ctx?: CurveContext, laps?: RideLap[]): PowerCurve {
   const w = s.watts?.length ? meanMaxPower(s.time, s.watts, CURVE_SECONDS) : CURVE_SECONDS.map(() => 0);
   const h = s.heartrate?.length ? bestMean(s.time, s.heartrate, -Infinity, Infinity, 30) : undefined;
   const hr: Pick<PowerCurve, 'hr30' | 'hv' | 'dv' | 'bins' | 'cp' | 'hrc' | 'hrDrop' | 'ph' | 'zrun' | 'zt' | 'steady' | 'sth' | 'vmax'> = { ...(h != null ? { hr30: Math.round(h) } : {}), hv: HR_VERSION,
@@ -194,7 +195,7 @@ export function curveRecord(r: Pick<Ride, 'id' | 'date'> & { ftpAtRide?: number 
   const steady = steadyAtHr(s.time, s.watts, s.heartrate, p.lthr);
   const session = ctx.sessionOf(r.id);
   // A ride by breathing (Step 5, 11 Nov 2026), or sent by breathing (Step 6), is not judged by its watts against the plan's power targets: they were set by the breathing, so they say nothing about FTP.
-  const verdict = session && !session.byBreath ? judgeSession(session.workout, p, session.basis, s.time, s.watts, s.heartrate, laps) : undefined;
+  const verdict = session && !session.byBreath ? judgeSession(versionFor(session.workout, riddenWhere(r, session, !!laps?.some((l) => l.step != null)), p.ftp), p, session.basis, s.time, s.watts, s.heartrate, laps) : undefined;
   // Breathing alongside power (2A), with any frozen stretch cut off first.
   const b = s.ve ? breathingOf(s) : undefined;
   const ve = b ? veAtPower(s.time, s.watts, b.ve, p.ftp) : [];
@@ -211,8 +212,8 @@ export function curveRecord(r: Pick<Ride, 'id' | 'date'> & { ftpAtRide?: number 
 }
 
 /** What the cache needs from the app's data: the profile, and each recording's planned session. */
-export function curveContext(profile: Profile | null | undefined, planned: Array<{ activityId?: string; workoutId: string; basis: Basis; rodeByBreath?: boolean; sentBreath?: boolean }>, find: (id: string) => Workout | undefined): CurveContext | undefined {
+export function curveContext(profile: Profile | null | undefined, planned: Array<{ activityId?: string; workoutId: string; basis: Basis; rodeByBreath?: boolean; sentBreath?: boolean; sentWhere?: Where }>, find: (id: string) => Workout | undefined): CurveContext | undefined {
   if (!profile) return undefined;
   const byActivity = new Map(planned.filter((p) => p.activityId).map((p) => [p.activityId!, p]));
-  return { profile, sessionOf: (id) => { const p = byActivity.get(id); const w = p ? find(p.workoutId) : undefined; return p && w && w.kind === 'ride' ? { workout: w, basis: p.basis, byBreath: p.rodeByBreath || p.sentBreath } : undefined; } };
+  return { profile, sessionOf: (id) => { const p = byActivity.get(id); const w = p ? find(p.workoutId) : undefined; return p && w && w.kind === 'ride' ? { workout: w, basis: p.basis, byBreath: p.rodeByBreath || p.sentBreath, sentWhere: p.sentWhere } : undefined; } };
 }

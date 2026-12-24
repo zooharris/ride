@@ -64,11 +64,12 @@ describe('the readout for a step under the cursor', () => {
   const a = analyseRide(w, profile, 'power', r.time, r.watts, undefined, r.laps);
   it('names the round of a repeat and judges what was ridden', () => {
     const s = stepAt(a, 600 + 480 + 100)!;
-    expect(stepReadout(s, 'W')).toBe('Hard effort 2 of 3 · target 300 W · you rode 300 W, in target');
+    expect(stepReadout(s, 'W')).toBe('Hard effort 2 of 3 · target 290 to 310 W · you rode 300 W, in target');
   });
   it('says under or over, and gives a step outside a repeat no count', () => {
-    const easy = { ...a.steps[0], actual: 100, hit: false };
-    expect(stepReadout(easy, 'W')).toMatch(/^Warm-up · target 138 W · you rode 100 W, under$/);
+    const easy = { ...a.steps[0], actual: 160, hit: false };
+    expect(stepReadout(easy, 'W')).toMatch(/^Warm-up · target up to 138 W · you rode 160 W, over$/);
+    expect(stepReadout({ ...a.steps[1], actual: 200, hit: false }, 'W')).toMatch(/you rode 200 W, under$/);
     expect(stepReadout({ ...a.steps[1], actual: 400, hit: false }, 'W')).toMatch(/you rode 400 W, over$/);
     expect(stepReadout({ ...a.steps[1], actual: 160, hit: true }, 'bpm')).toMatch(/you averaged 160 bpm, in target$/);
   });

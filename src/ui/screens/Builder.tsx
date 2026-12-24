@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { AppData } from '../store';
 import { alreadyText, findWorkout, notify, scheduleWorkout } from '../store';
 import { WorkoutProfile, ZONE_VAR } from '../Profile';
-import { clock, newId, stepTargets, workoutStats } from '../../engine/workout';
+import { clock, newId, stepIntensity, stepTargets, workoutStats } from '../../engine/workout';
+import { kindOf, rideVersion } from '../../engine/ranges';
 import { powerZone, ridePowerZones } from '../../engine/zones';
 import type { Family, Workout, WorkoutBlock, WorkoutStep } from '../../engine/types';
 import { db } from '../../data/db';
@@ -40,12 +41,15 @@ function fromBlocks(blocks: WorkoutBlock[]): Row[] {
   return blocks.map((b) => b.kind === 'step' ? { kind: 'step', ...row(b) } : { id: newId(), kind: 'repeat', times: b.times, label: b.label ?? '', steps: b.steps.map(row) });
 }
 
+/** The steps being edited as a ride, for the picture of it. */
+const MINE: Workout = { id: 'building', name: '', kind: 'ride', family: 'endurance', purpose: '', phases: ['any'], bases: ['power'], setting: 'any', blocks: [], source: 'mine' };
+
 const FAMILIES: Family[] = ['recovery', 'endurance', 'tempo', 'sweetspot', 'threshold', 'vo2max', 'anaerobic', 'test'];
 
 function guessFamily(blocks: WorkoutBlock[]): Family {
   const z = workoutStats(blocks).dominantZone;
   const steps = blocks.flatMap((b) => b.kind === 'step' ? [b] : b.steps);
-  const hasSweetSpot = steps.some((s) => s.intensity >= 0.84 && s.intensity < 0.95 && s.seconds >= 300);
+  const hasSweetSpot = steps.some((s) => kindOf(stepIntensity(s)) === 'sweetspot' && s.seconds >= 300);
   if (z === 3 && hasSweetSpot) return 'sweetspot';
   return (['recovery', 'endurance', 'tempo', 'threshold', 'vo2max', 'anaerobic', 'anaerobic'] as Family[])[z - 1];
 }
@@ -129,7 +133,7 @@ export function Builder({ data, id, copyId }: { data: AppData; id?: string; copy
           <span class="tag" style={`--c:var(--z${stats.dominantZone})`}>{FAMILY_LABEL[fam]}</span>
           <span class="faint small">{knownFtp(profile) ? `intensity as % of FTP ${profile.ftp} W` : 'intensity as % of FTP (yours is not known yet)'}</span>
         </div>
-        <WorkoutProfile blocks={blocks} height={88} targets={{ profile, basis: profile.basis, touch: true }} />
+        <WorkoutProfile blocks={rideVersion({ ...MINE, blocks }, 'trainer', profile.ftp).blocks} height={88} targets={{ profile, basis: profile.basis, touch: true }} />
         {/* What the steps train, as on a ride's page, following each edit (13 Nov 2026). Tests are measured differently and say nothing. */}
         {fam !== 'test' && <div style="margin-top:10px"><TrainsLine w={{ blocks, family: fam, skills: source?.skills }} /></div>}
       </div>
@@ -147,7 +151,7 @@ export function Builder({ data, id, copyId }: { data: AppData; id?: string; copy
 
       <section class="section">
         <h2>Steps</h2>
-        <p class="faint small" style="margin-bottom:10px">Minutes, then intensity as a percentage of FTP. Give a high value for a range (88 to 93). Sets repeat their steps in order.</p>
+        <p class="faint small" style="margin-bottom:10px">Minutes, then intensity as a percentage of FTP. Give a high value for a range (88 to 93). A single number is kept as you typed it and shown as a range around it, as wide as that kind of effort needs. Sets repeat their steps in order.</p>
         <div class="stack">
           {rows.map((r, i) => (
             <div class="panel" key={r.id} style="padding:10px 12px">

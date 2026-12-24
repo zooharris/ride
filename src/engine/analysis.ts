@@ -1,6 +1,7 @@
 import type { Profile, Workout, WorkoutStep } from './types';
 import { flattenStepsWithSets } from './workout';
-import { powerToHrFraction, rideLadders } from './zones';
+import { hrRangeOf, powerToHrFraction, rideLadders } from './zones';
+import { middleOf, rideVersion } from './ranges';
 
 /**
  * Planned-versus-actual analysis of a ride from its streams. Each step of the
@@ -17,7 +18,7 @@ export interface StepResult {
   targetHigh: number;
   actual?: number;        // average over the window
   actualHr?: number;
-  hit: boolean;           // within the target band, with a 3% allowance
+  hit: boolean;           // the average is inside the step's range
   work: boolean;          // a work step (not warm-up, recovery or cool-down)
   /** Which round of a repeat the step is in ("Hard effort 2 of 3"); none outside a repeat. */
   set?: { rep: number; times: number };
@@ -78,19 +79,23 @@ export interface Analysis {
 }
 
 export function analyseRide(workout: Workout, profile: Profile, basis: 'power' | 'hr', time: number[], watts?: number[], hr?: number[], laps?: RideLap[]): Analysis {
-  const withSets = flattenStepsWithSets(workout.blocks);
+  // The ride as shown, so its ranges are the ones the rider saw; one not in a version is taken in the trainer's.
+  const withSets = flattenStepsWithSets((workout.shown ? workout : rideVersion(workout, 'trainer', profile.ftp)).blocks);
   const steps = withSets.map((x) => x.step);
   const { windows, by } = stepWindows(steps.map((s) => s.seconds), laps);
   const series = basis === 'power' ? watts : hr;
   const n = Math.min(time.length, series?.length ?? 0);
   const results: StepResult[] = [];
   let idx = 0;
-  const isWork = (s: WorkoutStep) => s.intensity >= 0.75 && !/warm|cool|easy|recovery|between/i.test(s.label ?? '');
+  const isWork = (s: WorkoutStep) => middleOf(s) > 0.75 + 1e-6 && !/warm|cool|easy|recovery|between/i.test(s.label ?? '');
   for (const [k, s] of steps.entries()) {
     const { start: startSec, end: endSec } = windows[k];
     const ladder = rideLadders(profile);
-    const lo = basis === 'power' ? s.intensity * profile.ftp : powerToHrFraction(s.intensity, ladder.hr, ladder.power) * profile.lthr;
-    const hi = basis === 'power' ? (s.intensityHigh ?? s.intensity) * profile.ftp : powerToHrFraction(s.intensityHigh ?? s.intensity, ladder.hr, ladder.power) * profile.lthr;
+    const topShare = s.intensityHigh ?? s.intensity;
+    let lo: number, hi: number;
+    if (basis === 'power') [lo, hi] = s.watts ?? [s.noFloor ? 0 : s.intensity * profile.ftp, topShare * profile.ftp];
+    else if (s.noFloor) { lo = 0; hi = powerToHrFraction(topShare, ladder.hr, ladder.power) * profile.lthr; }
+    else { const r = hrRangeOf(s.intensity, topShare, profile); lo = r.low; hi = r.high; }
     // average over the window
     let sum = 0, count = 0, hsum = 0, hcount = 0;
     if (series && n) {
@@ -106,9 +111,8 @@ export function analyseRide(workout: Workout, profile: Profile, basis: 'power' |
     }
     const actual = count ? sum / count : undefined;
     const actualHr = hcount ? hsum / hcount : undefined;
-    const band = Math.max(hi - lo, (hi + lo) / 2 * 0.06);
-    const centre = (hi + lo) / 2;
-    const hit = actual != null && Math.abs(actual - centre) <= band / 2 + centre * 0.03;
+    // Judged on the step's average, against the range as it is shown: no allowance outside it (Build 2, 23 Dec 2026).
+    const hit = actual != null && Math.round(actual) >= Math.round(lo) && Math.round(actual) <= Math.round(hi);
     results.push({ index: results.length, label: s.label ?? stepName(s), startSec, endSec, targetLow: Math.round(lo), targetHigh: Math.round(hi), actual: actual != null ? Math.round(actual) : undefined, actualHr: actualHr != null ? Math.round(actualHr) : undefined, hit, work: isWork(s), ...(withSets[k].set ? { set: { rep: withSets[k].set!.rep, times: withSets[k].set!.times } } : {}) });
   }
   const work = results.filter((r) => r.work && r.actual != null);
@@ -118,7 +122,7 @@ export function analyseRide(workout: Workout, profile: Profile, basis: 'power' |
   const unit = basis === 'power' ? 'W' : 'bpm';
   const summary = !work.length ? 'No work intervals to compare, or the recording has no data for them.'
     : hitCount === work.length ? `All ${work.length} work intervals on target.`
-    : `${hitCount} of ${work.length} work intervals on target${under ? `, ${under} under` : ''}${over ? `, ${over} over` : ''}. Targets in ${unit}; an interval counts as on target within about 3% of its band.`;
+    : `${hitCount} of ${work.length} work intervals on target${under ? `, ${under} under` : ''}${over ? `, ${over} over` : ''}. An interval is on target when its average, in ${unit}, is inside its range.`;
   return { basis, steps: results, workSteps: work.length, workHit: hitCount, summary, aligned: by };
 }
 
@@ -136,14 +140,14 @@ export function verdictWord(s: StepResult): string | undefined {
 /** The readout line for a planned step under the cursor (31 Oct): "Hard effort 2 of 3 · target 300 to 320 W · you rode 318 W, in target". */
 export function stepReadout(s: StepResult, unit: 'W' | 'bpm'): string {
   const name = `${s.label}${s.set && s.work ? ` ${s.set.rep} of ${s.set.times}` : ''}`;
-  const target = s.targetLow === s.targetHigh ? `target ${s.targetLow} ${unit}` : `target ${s.targetLow} to ${s.targetHigh} ${unit}`;
+  const target = s.targetLow <= 0 ? `target up to ${s.targetHigh} ${unit}` : `target ${s.targetLow} to ${s.targetHigh} ${unit}`;
   const v = verdictWord(s);
   return [name, target, v ? `${unit === 'W' ? 'you rode' : 'you averaged'} ${s.actual} ${unit}, ${v}` : ''].filter(Boolean).join(' · ');
 }
 
 function stepName(s: WorkoutStep): string {
-  const i = s.intensityHigh ? (s.intensity + s.intensityHigh) / 2 : s.intensity;
-  return i < 0.55 ? 'Easy' : i < 0.75 ? 'Zone 2' : i < 0.9 ? 'Tempo / sweet spot' : i < 1.05 ? 'Threshold' : 'Hard';
+  const i = middleOf(s);
+  return i <= 0.55 ? 'Easy' : i < 0.75 ? 'Zone 2' : i < 0.9 ? 'Tempo / sweet spot' : i < 1.05 ? 'Threshold' : 'Hard';
 }
 
 /** Downsample a stream to about `points` values by averaging, for drawing. */

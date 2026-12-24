@@ -1,6 +1,7 @@
 import type { Workout, WorkoutBlock, WorkoutStep } from '../engine/types';
 import { complete, type CoachConfig } from './llm';
 import { CUE_MAX } from '../library/cueKinds';
+import { stepShare } from '../engine/workout';
 
 /**
  * Cues written by the rider's own AI (12 Nov 2026, brief B6). Only on trainer rides in the player, only with an AI
@@ -45,7 +46,7 @@ export function applyCues(w: Workout, written: Record<string, unknown>): { worko
   return { workout: { ...w, blocks }, changed };
 }
 
-const step = (s: WorkoutStep) => `${Math.round(s.seconds / 60 * 10) / 10} min${s.allOut ? ', all out' : `, ${Math.round(s.intensity * 100)}${s.intensityHigh ? `–${Math.round(s.intensityHigh * 100)}` : ''}% of FTP`}${s.cadence ? `, ${s.cadence} rpm` : ''}${s.label ? ` (${s.label})` : ''}`;
+const step = (s: WorkoutStep) => `${Math.round(s.seconds / 60 * 10) / 10} min${s.allOut ? ', all out' : `, ${stepShare(s)} of FTP`}${s.cadence ? `, ${s.cadence} rpm` : ''}${s.label ? ` (${s.label})` : ''}`;
 
 /** The request: the ride, its cues by id, and the rider's history. */
 export function cuePrompt(w: Workout, history: string[]): { system: string; user: string } {

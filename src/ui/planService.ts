@@ -1,7 +1,7 @@
 import { rideLoad, fixedNumbers } from '../engine/metrics';
 import { BREATH_TABLE, type BreathPowerTable } from '../player/breathControl';
-import { breathPowerVersion, canSendByBreath, withBreathText } from '../library/breathSend';
-import { basisFor, defaultWhere, hasTwoVersions, onGarmin, sendDefault, type SendChoice } from '../library/sendWhere';
+import { canSendByBreath, shapedForSend } from '../library/breathSend';
+import { basisFor, defaultWhere, hasTwoVersions, onGarmin, REMEMBERED, remembering, sendDefault, setRemembered, type SendChoice } from '../library/sendWhere';
 import { rideLadders } from '../engine/zones';
 import { db, deviceMade, getSetting, setSetting, untracked } from '../data/db';
 import { assess, type PowerCurve } from '../engine/assessment';
@@ -572,7 +572,7 @@ export async function storeSessionWorkout(w: Workout, copyId?: string): Promise<
  * sent has its old event deleted first, so "Send again" replaces the copy on
  * the Garmin with the current version instead of adding a second one.
  */
-export async function sendPlanned(c: IntervalsCredentials, p: PlannedWorkout, w: Workout, profile?: HrProfile, choice?: Partial<SendChoice>): Promise<{ id: number; version?: 'outdoor' | 'as written'; sent: SendChoice }> {
+export async function sendPlanned(c: IntervalsCredentials, p: PlannedWorkout, w: Workout, profile?: HrProfile, choice?: Partial<SendChoice>): Promise<{ id: number; version?: 'road' | 'trainer'; sent: SendChoice }> {
   // What goes (10 Nov 2026 evening): chosen when sent. Without a choice, a sent entry goes again as the Garmin has it
   // (a re-send after new numbers); an unsent one with the rider's default targets and the plan's version for that day.
   const plans = await getPlans();
@@ -584,6 +584,8 @@ export async function sendPlanned(c: IntervalsCredentials, p: PlannedWorkout, w:
   const breathOk = canSendByBreath(w, full, table);
   const base = p.status === 'sent' ? onGarmin(p, w, plans) : sendDefault(p, w, preferred, plans, !!me?.preferBreath && breathOk);
   const two = hasTwoVersions(w);
+  // A version the rider picked, not the one a send starts on, is where the next send for this kind of day starts.
+  if (two && choice?.where && choice.where !== defaultWhere(p, w, plans)) { const r = remembering(p, plans, choice.where); setRemembered(r); await setSetting(REMEMBERED, r); }
   const asked = choice?.basis ?? base.basis;
   const sent: SendChoice = {
     basis: asked === 'breath' ? (breathOk ? 'breath' : basisFor(w, preferred)) : w.bases.includes(asked) ? asked : basisFor(w, asked),
@@ -593,11 +595,11 @@ export async function sendPlanned(c: IntervalsCredentials, p: PlannedWorkout, w:
   const byBreath = sent.basis === 'breath';
   const targets: Basis = byBreath ? 'power' : (sent.basis as Basis);
   // Every step carries its breathing target in its text for a rider with breathing zones (Step 6), whichever way it goes.
-  const shaped = withBreathText(byBreath && full ? breathPowerVersion(w, full, table) : w, full);
+  const shaped = w.kind === 'ride' ? shapedForSend(w, sent.basis, full, table, sent.where).workout : w;
   const id = await sendWorkout(c, shaped, p.date, targets, profile ?? full, sent.where);
   // The one record kept: how it went. The entry's own setting follows it, so a ride from the Garmin is judged by its targets.
   await db.planned.update(p.id, { status: 'sent', icuEventId: id, sentOn: today(), basis: targets, sentBasis: targets, sentBreath: byBreath || undefined, where: sent.where, sentWhere: sent.where });
-  return { id, version: two ? (sent.where === 'outdoor' ? 'outdoor' : 'as written') : undefined, sent };
+  return { id, version: two ? (sent.where === 'outdoor' ? 'road' : 'trainer') : undefined, sent };
 }
 
 /**

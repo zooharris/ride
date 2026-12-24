@@ -9,14 +9,14 @@ import { clock } from '../../engine/workout';
 import { db } from '../../data/db';
 import type { Recording } from '../../player/types';
 import { originOf, UNKNOWN_SOURCE, type Origin } from '../../export/activity';
-import { ACTIVITY_FORMAT_LABEL, ACTIVITY_FORMAT_WHAT, WORKOUT_FORMAT_LABEL, WORKOUT_FORMAT_WHAT, type ActivityFormat, type FileOut, type WorkoutFormat } from '../../export/formats';
+import { ACTIVITY_FORMAT_LABEL, ACTIVITY_FORMAT_WHAT, WORKOUT_FORMAT_LABEL, WORKOUT_FORMAT_WHAT, MIDDLE_ONLY, trainerFile, type ActivityFormat, type FileOut, type WorkoutFormat } from '../../export/formats';
 import { estimateBytes, fallbackFormat, PART_BYTES, runBulk, sizeWords, workoutFits, type BulkResult, type ExportItem, type WorkoutItem } from '../../export/bulk';
 import { workoutExportable } from '../../export/formats';
 import { deliver } from '../../export/deliver';
 import { applyFilters, FilterBar, useFilters } from '../LibraryFilters';
 import { useMine } from '../favorites';
 import { KIND_LABEL } from './Plan';
-import { defaultWhere, basisFor, type PlanDays, type SendBasis, type Where } from '../../library/sendWhere';
+import { defaultWhere, fileWhere, basisFor, type PlanDays, type SendBasis, type Where } from '../../library/sendWhere';
 import { breathZones } from '../../engine/zones';
 import { canSendByBreath } from '../../library/breathSend';
 import { useBreathTable } from '../SendButton';
@@ -126,7 +126,7 @@ export function Export({ data }: { data: AppData }) {
     if (w.kind !== 'ride') return { basis: 'hr' };
     const basis: SendBasis = targets === 'breath' ? (canSendByBreath(w, profile, table) ? 'breath' : basisFor(w, profile.basis)) : basisFor(w, targets);
     const entry = date ? data.planned.find((p) => p.date === date && p.workoutId === w.id) : undefined;
-    return { basis, where: version === 'usual' ? defaultWhere(entry, w, plans) : version };
+    return { basis, where: version === 'usual' ? (trainerFile(wkFormat) ? fileWhere() : defaultWhere(entry, w, plans)) : version };
   };
   const wkItems: WorkoutItem[] = pickedWks.map((x) => ({ kind: 'workout', w: x.w, date: x.date, from: x.from, choice: choiceFor(x.w, x.date) }));
   const otherWay = wkItems.filter((it) => it.w.kind === 'ride' && targets !== 'breath' && it.choice.basis !== targets);
@@ -262,7 +262,7 @@ export function Export({ data }: { data: AppData }) {
           <TickList items={wkList} keyOf={(x) => x.key} off={wkOff} setOff={setWkOff} label={(x) => `${x.w.name}${x.w.kind !== 'ride' ? ` · ${KIND_LABEL[x.w.kind]}` : ''}`} detail={(x) => (x.date ? fmtDate(x.date, { weekday: 'short', month: 'short', day: 'numeric' }) : x.w.kind === 'ride' ? (x.w.bases.length > 1 ? 'power or heart rate' : x.w.bases[0] === 'hr' ? 'heart rate only' : 'power only') : '')} />
           {wkItems.some((it) => it.w.kind === 'ride') && <>
             <div class="send-row" style="margin-top:12px"><span class="small muted">Targets for rides</span><Seg value={targets} set={setTargets} label="Targets" options={[['power', 'Power'], ['hr', 'Heart rate'], ...(breathy ? [['breath', 'Breathing'] as [SendBasis, string]] : [])]} /></div>
-            <div class="send-row" style="margin-top:8px"><span class="small muted">Version</span><Seg value={version} set={setVersion} label="Version" options={[['usual', 'Each ride’s usual'], ['outdoor', 'Outdoor'], ['trainer', 'As written']]} /></div>
+            <div class="send-row" style="margin-top:8px"><span class="small muted">Version</span><Seg value={version} set={setVersion} label="Version" options={[['usual', 'Each ride’s usual'], ['outdoor', 'Road'], ['trainer', 'Trainer']]} /></div>
             {otherWay.length > 0 && <p class="faint small" style="margin:6px 0 0">{otherWay.length} {otherWay.length === 1 ? 'ride works' : 'rides work'} only {targets === 'hr' ? 'by power' : 'by heart rate'}, so {otherWay.length === 1 ? 'it goes' : 'they go'} that way.</p>}
           </>}
           <h3 class="ex-step small">Format</h3>
@@ -271,6 +271,7 @@ export function Export({ data }: { data: AppData }) {
               <label key={x} class="dl-opt"><input type="radio" name="ex-wk" checked={wkFormat === x} onChange={() => setWkFormat(x)} /><span><b>{WORKOUT_FORMAT_LABEL[x]}</b><span class="faint small" style="display:block">{WORKOUT_FORMAT_WHAT[x]}</span></span></label>
             ))}
           </div>
+          {trainerFile(wkFormat) && wkItems.some((it) => it.w.kind === 'ride') && <p class="faint small" style="margin:6px 0 0">{MIDDLE_ONLY}</p>}
           <p class="faint small" style="margin:6px 0 0">Strength and mobility sessions always go as a readable list (.txt).</p>
           {wkFormat === 'erg' && <p class="faint small" style="margin:6px 0 0">{knownFtp(profile) ? `Watts from your FTP today, ${profile.ftp} W.` : 'Your FTP is not known yet, and this type holds watts: choose another, which holds shares of FTP.'}</p>}
           {fixable.length > 0 && (

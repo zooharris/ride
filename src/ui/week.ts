@@ -2,10 +2,11 @@ import { plannedLoad, rideLoad } from '../engine/metrics';
 import type { Fitness, PlannedWorkout, Ride, SessionKind, Workout } from '../engine/types';
 import { addDays, fitnessSeries } from '../engine/load';
 import { workoutStats } from '../engine/workout';
+import { rideOn } from '../library/sendWhere';
 import { findWorkout } from './store';
 
-/** Planned training stress of a workout: rides from their steps, everything else from its estimate. */
-export const plannedTss = (w: Workout): number => plannedLoad(w);
+/** The planned load of a session: a ride's from its steps, in the version its day is ridden in when the calendar entry is given; anything else's from its estimate. */
+export const plannedTss = (w: Workout, entry?: PlannedWorkout): number => plannedLoad(entry ? rideOn(entry, w) : w);
 
 /** Planned length of a workout in minutes. */
 export function plannedMinutes(w: Workout): number {
@@ -53,7 +54,7 @@ export function weekSummary(ws: string, planned: PlannedWorkout[], rides: Ride[]
     for (const p of planned.filter((x) => x.date === date)) {
       const w = findWorkout(mine, p.workoutId);
       if (!w) continue;
-      const tss = plannedTss(w), minutes = plannedMinutes(w);
+      const tss = plannedTss(w, p), minutes = plannedMinutes(w);
       const rec = p.activityId ? weekRides.find((r) => r.id === p.activityId) : undefined;
       sessions.push({ kind: w.kind, minutes: rec ? Math.round(rec.seconds / 60) : (p.loggedSeconds ? Math.round(p.loggedSeconds / 60) : minutes), tss: (rec && rideLoad(rec)) ?? tss, status: p.status, name: w.name });
       pT += tss; pM += minutes; sP++;
@@ -89,7 +90,7 @@ export function projectFitness(last: Fitness, planned: PlannedWorkout[], mine: W
   if (to < from) return [];
   const loads = planned
     .filter((p) => p.date >= from && p.date <= to && (p.status === 'planned' || p.status === 'sent'))
-    .map((p) => { const w = findWorkout(mine, p.workoutId); return { date: p.date, tss: w ? plannedTss(w) : 0 }; });
+    .map((p) => { const w = findWorkout(mine, p.workoutId); return { date: p.date, tss: w ? plannedTss(w, p) : 0 }; });
   return fitnessSeries(loads, from, to, { ctl: last.ctl, atl: last.atl });
 }
 

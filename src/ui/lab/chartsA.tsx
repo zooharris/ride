@@ -50,7 +50,7 @@ function FitnessPage({ L }: { L: LabData }) {
     if (!lastPlanned) return { proj: [], tss: new Map<string, number>() };
     const to = lastPlanned < far ? lastPlanned : far;
     const tss = new Map<string, number>();
-    for (const p of L.data.planned) { if (p.date <= L.t || p.date > to || !(p.status === 'planned' || p.status === 'sent')) continue; const w = findWorkout(L.data.mine, p.workoutId); if (w) tss.set(p.date, (tss.get(p.date) ?? 0) + plannedTss(w)); }
+    for (const p of L.data.planned) { if (p.date <= L.t || p.date > to || !(p.status === 'planned' || p.status === 'sent')) continue; const w = findWorkout(L.data.mine, p.workoutId); if (w) tss.set(p.date, (tss.get(p.date) ?? 0) + plannedTss(w, p)); }
     return { proj: projectFitness(last, L.data.planned, L.data.mine, to), tss };
   }, [L.data.planned, L.data.mine, L.to, L.t, last?.date, last?.ctl]);
   const proj = ahead.proj;

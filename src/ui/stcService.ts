@@ -12,6 +12,7 @@ import { withoutEntry } from '../engine/thresholdHistory';
 import { getThresholdCtx } from '../engine/thresholdCtx';
 import { lastVerified, stcDemand, stcOf, stcOn, withStc, type Demand, type Stc, type StcEntry, type StcHistory, type Stretch } from '../engine/stc';
 import type { Profile, Workout } from '../engine/types';
+import { rideVersion } from '../engine/ranges';
 import { EFFORT_SHARE, nextShare, practiceRamp, RAMP_FRESH_DAYS, rampStretches, type StcFound, type StcSetup } from '../player/stcTest';
 import { rampPowerKey, stcResultKey, testResultKey, type TestResult } from '../player/tests';
 import { cachedRecording, recordingOf } from '../sync/ownService';
@@ -100,12 +101,17 @@ export const stcNow = (): StcEntry | undefined => stcOn(getThresholdCtx()?.stc, 
 export const stcInUse = (): Stc | undefined => stcOf(stcNow(), getThresholdCtx()?.stc);
 
 const demands = new Map<string, Demand | undefined>();
-/** What a ride would ask of the rider's STC, or nothing for a rider without one, a test, and rides without power. */
-export function demandOf(w: Workout, p: Profile): Demand | undefined {
+/**
+ * What a ride would ask of the rider's STC, or nothing for a rider without one, a test, and rides without power: at the
+ * middle of its ranges, which is what the word on screen says, or at the top of them, for the plan. In the trainer's
+ * version unless the ride given is in the road's.
+ */
+export function demandOf(w: Workout, p: Profile, at: 'middle' | 'top' = 'middle'): Demand | undefined {
   const stc = stcInUse(), ftp = knownFtp(p);
   if (!stc || !ftp || w.kind !== 'ride' || w.family === 'test' || !w.bases.includes('power')) return undefined;
-  const key = `${ftp}:${stc.joules}:${stc.fast}:${w.id}:${JSON.stringify(w.blocks)}`;
-  if (!demands.has(key)) { if (demands.size > 2000) demands.clear(); demands.set(key, stcDemand(w.blocks, ftp, stc)); }
+  const ride = rideVersion(w, w.shown?.where ?? 'trainer', ftp);
+  const key = `${at}:${ride.shown?.where}:${ftp}:${stc.joules}:${stc.fast}:${w.id}:${JSON.stringify(ride.blocks)}`;
+  if (!demands.has(key)) { if (demands.size > 2000) demands.clear(); demands.set(key, stcDemand(ride.blocks, ftp, stc, at)); }
   return demands.get(key);
 }
 

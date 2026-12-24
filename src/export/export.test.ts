@@ -5,7 +5,8 @@ import type { Profile, Ride, Workout } from '../engine/types';
 import { LIBRARY } from '../library/workouts';
 import { readyMadeSessions } from '../library/sessions';
 import { flattenSteps, NO_FLOOR, stepIntensity, workoutSeconds } from '../engine/workout';
-import { powerToHrFraction, rideLadders } from '../engine/zones';
+import { hrRangeOf, powerToHrFraction, rideLadders } from '../engine/zones';
+import { fileShares } from '../engine/ranges';
 import { versionFor, hasTwoVersions } from '../library/sendWhere';
 import { encodeFitWorkout } from './fitWorkout';
 import { encodeMrcErg, encodeZwo, heldPower } from './trainerFiles';
@@ -58,7 +59,7 @@ describe('Garmin workout files', () => {
       if (!workoutExportable(w).ok) continue;
       for (const basis of w.bases) {
         for (const where of hasTwoVersions(w) ? (['outdoor', 'trainer'] as const) : (['trainer'] as const)) {
-          const v = versionFor(w, where).workout;
+          const v = versionFor(w, where, profile.ftp);
           const m = decode(encodeFitWorkout(v, basis, profile));
           files++;
           expect(m.fileIdMesgs![0]).toMatchObject({ type: 'workout', manufacturer: 'development' });
@@ -71,12 +72,15 @@ describe('Garmin workout files', () => {
             if (isOpenEffort(w, s)) { expect(p.target).toBe('open'); return; }
             if (basis === 'power') {
               expect(p.target).toBe('power');
-              expect(p.high).toBe(Math.round((s.intensityHigh ?? s.intensity) * 100));
-              expect(p.low).toBe(Math.round((s.noFloor ? NO_FLOOR.power : s.intensity) * 100));
+              const share = fileShares(s, profile.ftp);
+              expect(p.high).toBe(Math.round(share.hi * 100));
+              expect(p.low).toBe(Math.round((s.noFloor ? NO_FLOOR.power : share.lo) * 100));
+              expect(p.high! > p.low!, `${w.name} ${s.label}`).toBe(true);
             } else {
-              const l = rideLadders(profile);
+              const l = rideLadders(profile), hi = s.intensityHigh ?? s.intensity;
               expect(p.target).toBe('heartRate');
-              expect(p.high! - 100).toBe(Math.round(powerToHrFraction(s.intensityHigh ?? s.intensity, l.hr, l.power) * profile.lthr));
+              expect(p.high! - 100).toBe(s.noFloor ? Math.round(powerToHrFraction(hi, l.hr, l.power) * profile.lthr) : hrRangeOf(s.intensity, hi, profile).high);
+              expect(p.high! - p.low!, `${w.name} ${s.label}`).toBeGreaterThanOrEqual(4);
             }
             if (s.cadence) expect(p.cad).toBe(s.cadence);
           });

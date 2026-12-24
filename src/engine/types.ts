@@ -132,6 +132,15 @@ export interface WorkoutStep {
    * uses (library/trains ALL_OUT_STANDIN), never shown or held as a target.
    */
   allOut?: boolean;
+  /**
+   * The middle of the target, when it is not halfway between its two ends (Build 2, 23 Dec 2026; engine/ranges): what
+   * the trainer holds and planned load counts. Written on a ceiling step ("up to 55%", usually ridden at 50%).
+   */
+  mid?: number;
+  /** Only on a ride as shown (engine/ranges rideVersion), never stored: the range in this rider's watts, the least width kept. */
+  watts?: [low: number, high: number];
+  /** Only on a ride as shown: a test's set watts, shown as the one number the trainer holds and judged in its range. */
+  single?: boolean;
 }
 
 /**
@@ -252,6 +261,13 @@ export interface Workout {
   why?: string;
   /** In a family: what this level changes from the one before ("one more VO2max effort"). */
   levelChange?: string;
+  /**
+   * The ride's road version written out in full, for a ride the rule for the road (engine/ranges rideVersion) does not
+   * suit, such as one with timed bursts. Left out, the road version is worked out from `blocks`, the trainer version.
+   */
+  road?: WorkoutBlock[];
+  /** Set only on a ride as shown (engine/ranges rideVersion), never stored: which version it is, and for which FTP. */
+  shown?: import('./ranges').RideShown;
   /** Why a ride has no outdoor version, in plain words (its drills are not safe or not possible on a road). */
   indoorWhy?: string;
 }

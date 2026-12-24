@@ -3,7 +3,8 @@ import { LIBRARY, libraryById } from './workouts';
 import { BATCH1 } from './batch1';
 import { BATCH2 } from './batch2';
 import { GUIDE_RIDES } from './guide';
-import { outdoorVersion, retag, tagsOf, withTags } from './tags';
+import { retag, tagsOf, withTags } from './tags';
+import { rideVersion } from '../engine/ranges';
 import { trainsOf } from './trains';
 import { flattenSteps, workoutSeconds } from '../engine/workout';
 import type { Workout, WorkoutStep } from '../engine/types';
@@ -16,7 +17,7 @@ const efforts = (w: Workout) => flattenSteps(w.blocks).filter((s) => !s.allOut &
 
 describe('no step of no length', () => {
   it('every Library ride, as it loads and in its outdoor version', () => {
-    for (const w of RIDES) for (const [how, v] of [['as written', w], ['outdoors', outdoorVersion(w).workout]] as const)
+    for (const w of RIDES) for (const [how, v] of [['as written', w], ['outdoors', rideVersion(w, 'outdoor')]] as const)
       for (const s of flattenSteps(v.blocks)) expect(s.seconds, `${w.name}, ${how}: ${s.label}`).toBeGreaterThan(0);
   });
 });
@@ -54,13 +55,14 @@ describe('a label an author set is kept', () => {
 
 describe('the outdoor version leaves a warm-up out of the set', () => {
   it('Blackrock keeps its primer and its first effort apart', () => {
-    const steps = flattenSteps(outdoorVersion(libraryById('b2-vo2-pyramid')!).workout.blocks);
+    const steps = flattenSteps(rideVersion(libraryById('b2-vo2-pyramid')!, 'outdoor').blocks);
     const i = steps.findIndex((s) => s.label === 'Primer');
-    expect(steps[i]).toMatchObject({ seconds: 120, intensity: 0.88, intensityHigh: 0.92 });
-    expect(steps[i + 1]).toMatchObject({ seconds: 60, intensity: 1.15, intensityHigh: 1.2 });
+    expect(steps[i]).toMatchObject({ seconds: 120, intensity: 0.85, intensityHigh: 0.95 });
+    expect(steps[i + 1]).toMatchObject({ seconds: 60, intensity: 1.115, intensityHigh: 1.235 });
   });
   it('no ride outdoors has a warm-up step ridden together with an effort', () => {
-    for (const w of RIDES) for (const s of flattenSteps(outdoorVersion(w).workout.blocks)) expect(s.label ?? '', w.name).not.toMatch(/^(warm|primer).*ridden steady/i);
+    const opening = (w: Workout) => flattenSteps(w.blocks).filter((s) => /^(warm|primer)/i.test(s.label ?? '')).map((s) => s.seconds);
+    for (const w of RIDES) expect(opening(rideVersion(w, 'outdoor')), w.name).toEqual(opening(w));
   });
 });
 

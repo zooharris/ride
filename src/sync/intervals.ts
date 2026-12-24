@@ -475,17 +475,16 @@ export async function fetchWellness(c: IntervalsCredentials, oldest: string, new
  * Returns the event id, which is how the ride is later paired back.
  */
 /**
- * Send a workout to the Garmin through Intervals.icu. A ride with an outdoor version goes in the version `where`
- * names (10 Nov 2026): softened for the road, or as written for a trainer. The caller decides; the default keeps the
- * outdoor version, as before the choice existed.
+ * Send a workout to the Garmin through Intervals.icu. A ride goes in the version `where` names, the road's or the
+ * trainer's (engine/ranges), every target a range; one already put in a version by the caller goes in that. With
+ * nothing said it goes in the road's.
  */
 export async function sendWorkout(c: IntervalsCredentials, workout: Workout, date: string, basis: Basis, profile?: HrProfile, where: Where = 'outdoor'): Promise<number> {
   if (workout.trainerOnly) throw new Error(`${workout.name} is ridden on the trainer in Antogo, so it isn't sent to your devices.`);
   const body = workout.kind === 'walk' ? walkEvent(workout, date, profile)
     : workout.kind === 'run' ? runEvent(workout, date, profile)
     : workout.kind === 'strength' || workout.kind === 'mobility' ? sessionEvent(workout, date)
-    // A ride the Library rates adjusted for outdoors goes to the bike computer in its outdoor version (9 Nov 2026).
-    : rideEvent(versionFor(workout, where).workout, date, basis, profile);
+    : rideEvent(workout.shown ? workout : versionFor(workout, where, profile?.ftp), date, basis, profile);
   const ev = await call<{ id: number }>(c, `/athlete/${c.athleteId}/events`, { method: 'POST', body: JSON.stringify(body) });
   return ev.id;
 }

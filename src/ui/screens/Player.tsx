@@ -10,8 +10,9 @@ import type { AppData } from '../store';
 import { allWorkouts, findWorkout } from '../store';
 import { hrAlternatives } from '../../player/alternatives';
 import type { Basis, PlannedWorkout, Profile, Workout, WorkoutStep } from '../../engine/types';
-import { clock, flattenSteps, formatDuration, stepBreath, stepTargets, workoutStats } from '../../engine/workout';
-import { powerZone, ridePowerZones } from '../../engine/zones';
+import { clock, flattenSteps, formatDuration, stepBreath, stepIntensity, stepTargets, stepZone, workoutStats } from '../../engine/workout';
+import { rideVersion } from '../../engine/ranges';
+import { ridePowerZones } from '../../engine/zones';
 import { addDays, today } from '../../engine/load';
 import { fmtDate } from '../derived';
 import { WorkoutProfile, ZONE_VAR } from '../Profile';
@@ -228,6 +229,8 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
   const shown: Workout = ramp ? { ...workout, blocks: rampBlocks(rampFtp, rampStep, rampExpectedSteps(rampFtp, rampStep)) } : workout;
   const shownProfile: Profile = ramp ? { ...profile, ftp: rampRef(rampFtp), unsure: undefined } : profile;
   const s = workoutStats(shown.blocks);
+  // The trainer's version, in the rider's own ranges (Build 2, 23 Dec 2026): what the player rides.
+  const drawn = rideVersion(shown, 'trainer', ramp || ftpKnown ? shownProfile.ftp : 0);
   const when = planned ? (planned.date === today() ? `Today · ${fmtDate(planned.date)}` : `Planned for ${fmtDate(planned.date)}`) : 'Not on your calendar';
   const power = basis === 'power' && !byBreath;
   // A test measures power, so no other ride stands in for it: no heart-rate alternatives.
@@ -273,14 +276,14 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
   const pad = usePadUpright();
   const [sheet, setSheet] = useState(false);
   if (phone || pad) {
-    const all = flattenSteps(shown.blocks);
+    const all = flattenSteps(drawn.blocks);
     const ladder = ridePowerZones(shownProfile);
     const first = all[0];
     const saved = planned ? 'saved to this session when you finish' : 'saved when you finish';
     const startNote = first && !ramp && !isStc ? `Starts with ${clock(first.seconds)} of ${(first.label ?? 'the first step').toLowerCase()} · ${saved}` : `${saved[0].toUpperCase()}${saved.slice(1)}`;
-    const outline = shown.blocks.map((b) => b.kind === 'step'
-      ? { name: b.label ?? `Zone ${powerZone(b.intensity, ladder)}`, time: clock(b.seconds), z: powerZone(b.intensity, ladder) }
-      : { name: `${b.label ?? 'Set'}${b.times > 1 ? ` × ${b.times}` : ''}`, time: `${clock(b.steps.reduce((a, st) => a + st.seconds, 0))}${b.times > 1 ? ' each' : ''}`, z: powerZone(Math.max(...b.steps.map((st) => st.intensity)), ladder) });
+    const outline = drawn.blocks.map((b) => b.kind === 'step'
+      ? { name: b.label ?? `Zone ${stepZone(b, ladder)}`, time: clock(b.seconds), z: stepZone(b, ladder) }
+      : { name: `${b.label ?? 'Set'}${b.times > 1 ? ` × ${b.times}` : ''}`, time: `${clock(b.steps.reduce((a, st) => a + st.seconds, 0))}${b.times > 1 ? ' each' : ''}`, z: Math.max(...b.steps.map((st) => stepZone(st, ladder))) });
     const says = !startable ? (choice.needsPower ? '' : 'Choices for the trainer appear here once what the ride needs is connected.')
       : isStc ? 'The trainer holds one set power. You ride each effort until you can’t.'
       : !trainerRuns ? (choice.mode === 'breath-self' ? 'You ride to each breathing zone with your gears.' : choice.mode === 'hr-self' ? 'You ride to each heart-rate zone with your gears.' : choice.says.replace(/^Ready\.\s*/, ''))
@@ -292,7 +295,7 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
       : startable && !trainerRuns && (choice.mode === 'breath-self' || choice.mode === 'hr-self') ? 'After 20 seconds outside the zone the screen says Reduce intensity or Increase intensity.' : '';
     const beeps = <button class={`pl-switch${prefs.sound ? ' on' : ''}`} role="switch" aria-checked={prefs.sound} aria-label="Beeps before each step" onClick={() => setSound(!prefs.sound)}><i /></button>;
     // An upright iPad has room for every step, named with its length and target (26 Nov 2026).
-    const padSteps = pad && !ramp && !isStc ? buildTimeline(shown, shownProfile).map((st) => {
+    const padSteps = pad && !ramp && !isStc ? buildTimeline(drawn, shownProfile).map((st) => {
       const bb = byBreath ? breathBand(st, shownProfile, scale) : undefined;
       return { index: st.index, name: st.name, seconds: st.seconds, target: bb?.text ?? targetBand(st, basis, shownProfile, scale).text, colour: ZONE_VAR[st.zone - 1] };
     }) : [];
@@ -317,7 +320,7 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
                   : <div><div class="caption">{power ? 'Your FTP' : 'Threshold'}</div>{(power ? ftpKnown : lthrKnown) ? <div class="pl-fig num">{power ? profile.ftp : profile.lthr}<small>{power ? ' W' : ' bpm'}</small></div> : <div class="pl-fig" style="font-size:15px">not known yet</div>}</div>}
               </div>
               <button class="pp-chart" aria-label="See the steps" onClick={() => setSheet(true)}>
-                <WorkoutChart workout={shown} profile={shownProfile} basis={basis} seconds={s.seconds} known={ramp || (basis === 'power' ? ftpKnown : lthrKnown)} />
+                <WorkoutChart workout={drawn} profile={shownProfile} basis={basis} seconds={s.seconds} known={ramp || (basis === 'power' ? ftpKnown : lthrKnown)} />
               </button>
               <div class="pp-outline">
                 {outline.slice(0, outline.length > 3 ? 2 : 3).map((o, i) => <div key={i}><i style={`background:${ZONE_VAR[o.z - 1]}`} /><b>{o.name}</b><span class="num">{o.time}</span></div>)}
@@ -388,7 +391,7 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
               {unknownNumber && isTest && <p class="faint small">Your {unknownNumber === 'ftp' ? 'FTP' : 'threshold heart rate'} is not known yet: this test finds it. Ride the warm-up easy and the test effort as hard as you can hold evenly; the trainer doesn't hold a target.</p>}
               {says && <p class="pp-sheet-says"><b>How the ride runs.</b> {says}{more ? ` ${more}` : ''}</p>}
               {ramp && <RampCard step={rampStep} onStep={pickRampStep} ftp={rampFtp} ergOff={!trainerRuns || mode !== 'erg'} startable={startable} />}
-              <StepList workout={shown} profile={shownProfile} basis={basis} byBreath={byBreath} />
+              <StepList workout={drawn} profile={shownProfile} basis={basis} byBreath={byBreath} />
             </div>
           </div>
         )}
@@ -427,10 +430,10 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
           </div>
           {strapOn && whyNotBreath && !workout.test && <p class="faint small" style="margin:-4px 0 8px">{whyNotBreath}</p>}
           {profile.preferBreath && !byBreath && !touched && !workout.test && <p class="faint small" style="margin:-4px 0 8px">{!strapOn ? `Starting on ${power ? 'power' : 'heart rate'}: no breathing sensor connected yet.` : whyNotBreath ? `Starting on ${power ? 'power' : 'heart rate'}.` : ''}</p>}
-          <WorkoutChart workout={shown} profile={shownProfile} basis={basis} seconds={s.seconds} known={ramp || (basis === 'power' ? ftpKnown : lthrKnown)} />
+          <WorkoutChart workout={drawn} profile={shownProfile} basis={basis} seconds={s.seconds} known={ramp || (basis === 'power' ? ftpKnown : lthrKnown)} />
           {unknownNumber && isTest && <p class="faint small" style="margin:-4px 0 8px">Your {unknownNumber === 'ftp' ? 'FTP' : 'threshold heart rate'} is not known yet: this test finds it. Ride the warm-up easy and the test effort as hard as you can hold evenly; the trainer doesn't hold a target.</p>}
           {ramp && <RampCard step={rampStep} onStep={pickRampStep} ftp={rampFtp} ergOff={!trainerRuns || mode !== 'erg'} startable={startable} />}
-          <StepList workout={shown} profile={shownProfile} basis={basis} byBreath={byBreath} />
+          <StepList workout={drawn} profile={shownProfile} basis={basis} byBreath={byBreath} />
           </>}
         </section>
 
@@ -574,9 +577,9 @@ function WorkoutChart({ workout, profile, basis, seconds, known = true }: { work
 function StepList({ workout, profile, basis, byBreath }: { workout: Workout; profile: Profile; basis: Basis; byBreath?: boolean }) {
   const ladder = ridePowerZones(profile);
   // A step without a name of its own: inside a set, the set's name for the work and "Recovery" for the easy part; elsewhere, its zone.
-  const nameOf = (st: WorkoutStep, z: number, set?: string) => st.label ?? (set ? (st.intensity < 0.6 ? 'Recovery' : set) : `Zone ${z}`);
+  const nameOf = (st: WorkoutStep, z: number, set?: string) => st.label ?? (set ? (stepIntensity(st) < 0.6 ? 'Recovery' : set) : `Zone ${z}`);
   const row = (st: WorkoutStep, key: string, set?: string, flat = false) => {
-    const z = powerZone(st.intensity, ladder);
+    const z = stepZone(st, ladder);
     const t = stepTargets(st, profile);
     const inSet = !!set && !flat;
     return (

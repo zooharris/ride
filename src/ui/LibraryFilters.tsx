@@ -135,7 +135,7 @@ export function applyFilters(list: Workout[], f: Filters, kind: string, mine: Mi
     if (m < lo || m >= hi) return false;
     if (kind === 'ride' && f.purpose !== 'all' && t.purpose !== f.purpose) return false;
     if (f.intensity !== 'all' && t.intensity !== f.intensity) return false;
-    if (kind === 'ride' && f.outdoor && t.outdoor !== 'well') return false;
+    if (kind === 'ride' && f.outdoor && t.outdoor === 'indoor') return false;
     if (kind === 'ride' && f.hrOnly && !w.bases.includes('hr')) return false;
     if (kind === 'ride' && f.trains.length && !f.trains.every((x) => rideTrains(w, x))) return false;
     if (kind === 'strength' && f.focus !== 'all' && w.strength?.focus !== f.focus) return false;

@@ -9,6 +9,7 @@ import { workoutStats } from '../../engine/workout';
 import { DAY_SHORT, dayOrder, weekStart } from '../derived';
 import { APP_NAME } from '../../appName';
 import type { PlannedWorkout, SessionKind, Workout } from '../../engine/types';
+import { rideOn } from '../../library/sendWhere';
 import { KIND_LABEL } from './Plan';
 import { GOAL_LABEL_FULL } from './Plan';
 import { knownFtp, knownLthr } from '../../engine/known';
@@ -39,7 +40,7 @@ export function PrintView({ data, planId, params }: { data: AppData; planId?: st
   for (let ws = first, i = 1; ws <= last; ws = addDays(ws, 7), i++) {
     const days = [0, 1, 2, 3, 4, 5, 6].map((k) => sessions.filter((p) => p.date === addDays(ws, k)).sort((a, b) => kindOrder(workoutOf(a)?.kind) - kindOrder(workoutOf(b)?.kind)));
     let secs = 0, tss = 0;
-    for (const p of days.flat()) { const w = workoutOf(p); if (!w) continue; const m = minutesOf(w); secs += m * 60; tss += tssOf(w); }
+    for (const p of days.flat()) { const w = workoutOf(p); if (!w) continue; const m = minutesOf(w); secs += m * 60; tss += tssOf(w, p); }
     const phase = days.flat().map((p) => p.note).find((n) => n && /^(Base|Build|Peak|Taper|Recovery)/.test(n));
     weeks.push({ index: i, start: ws, days, hours: Math.round(secs / 360) / 10, tss: Math.round(tss), phase: phase ? phase.split(' ')[0] : undefined });
   }
@@ -127,7 +128,7 @@ export function PrintView({ data, planId, params }: { data: AppData; planId?: st
 
 function kindOrder(k?: SessionKind): number { return { ride: 0, walk: 1, run: 1, strength: 2, mobility: 3, other: 4 }[k ?? 'other'] ?? 5; }
 function minutesOf(w: Workout): number { return w.kind === 'ride' ? Math.round(workoutStats(w.blocks).seconds / 60) : (w.walk?.minutes ?? w.minutes ?? 0); }
-function tssOf(w: Workout): number { return w.kind === 'ride' ? workoutStats(w.blocks).tss : (w.estimatedTss ?? 0); }
+function tssOf(w: Workout, p?: PlannedWorkout): number { return w.kind === 'ride' ? workoutStats((p ? rideOn(p, w) : w).blocks).tss : (w.estimatedTss ?? 0); }
 function hm(m: number): string { return m >= 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}` : `${m} min`; }
 function shortName(w: Workout): string {
   return w.name

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { BATCH1 } from './batch1';
 import { LIBRARY } from './workouts';
-import { outdoorVersion, tagsOf } from './tags';
+import { tagsOf } from './tags';
+import { rideVersion } from '../engine/ranges';
 import { bandOf } from '../engine/depth';
 import { flattenStepsWithSets } from '../engine/workout';
 import { buildTimeline, cueAt } from '../player/timeline';
@@ -59,7 +60,7 @@ describe('the Library grows up, Part C, batch 1 (9 Nov 2026)', () => {
   });
 
   it('long rides meant for the road ride well outdoors; the criterium is adjusted for it', () => {
-    for (const w of BATCH1.filter((x) => x.setting === 'outdoor')) expect(tagsOf(w).outdoor, w.name).toBe('well');
+    for (const w of BATCH1.filter((x) => x.setting === 'outdoor')) expect(tagsOf(w).outdoor, w.name).not.toBe('indoor');
     expect(tagsOf(BATCH1.find((w) => w.name === 'Jamestown')!).outdoor).not.toBe('well');
   });
 });
@@ -83,26 +84,21 @@ describe('in-ride cues (9 Nov 2026)', () => {
   });
 });
 
-describe('the outdoor version (9 Nov 2026, Part C)', () => {
-  it('over-unders become steady efforts at their average; the note says so', () => {
-    const ou = LIBRARY.find((w) => w.id === 'lib-over-under')!;
-    const { workout, note } = outdoorVersion(ou);
-    expect(note).toMatch(/steady efforts/);
-    const set = workout.blocks.find((b) => b.kind === 'repeat');
-    expect(set && set.kind === 'repeat' && set.steps).toHaveLength(2);
-    const steady = set!.kind === 'repeat' ? set!.steps[0] : undefined;
-    expect(steady!.seconds).toBe(540);
-    expect((steady!.intensity + steady!.intensityHigh!) / 2).toBeCloseTo((1.05 * 360 + 0.92 * 180) / 540, 2);
-    expect(steady!.intensityHigh! - steady!.intensity).toBeCloseTo(0.06, 2);
+describe('the road version (Build 2, 23 Dec 2026)', () => {
+  const road = (id: string) => flattenStepsWithSets(rideVersion(LIBRARY.find((w) => w.id === id)!, 'outdoor').blocks).map((x) => x.step);
+  it('over-unders far enough apart stay over-unders, each in the road\'s wider range', () => {
+    const set = road('lib-over-under').filter((s) => s.intensity > 0.8).slice(0, 2);
+    expect(set.map((s) => [s.seconds, s.intensity, s.intensityHigh])).toEqual([[120, 1, 1.1], [60, 0.87, 0.97]]);
   });
-  it('a ride that rides well outdoors goes out exactly as written', () => {
-    const w = LIBRARY.find((x) => x.id === 'lib-ss-3x15')!;
-    expect(outdoorVersion(w).workout).toBe(w);
-    expect(outdoorVersion(w).note).toBeUndefined();
+  it('steps too alike to tell apart on a road are one, at their average', () => {
+    const set = road('lib-ss-3x15').filter((s) => s.intensity > 0.8);
+    expect(set).toHaveLength(3);
+    expect(set[0]).toMatchObject({ seconds: 900, label: 'Sweet spot' });
+    expect(set[0].mid).toBeCloseTo((0.9 * 540 + 0.935 * 360) / 900, 3);
+    expect(set[0].intensityHigh! - set[0].intensity).toBeCloseTo(0.1, 3);
   });
   it('sprints and surges are left alone', () => {
-    const crit = BATCH1.find((w) => w.name === 'Jamestown')!;
-    const out = flattenStepsWithSets(outdoorVersion(crit).workout.blocks).map((x) => x.step);
+    const out = flattenStepsWithSets(rideVersion(BATCH1.find((w) => w.name === 'Jamestown')!, 'outdoor').blocks).map((x) => x.step);
     expect(out.filter((s) => s.label === 'Corner exit')).toHaveLength(12);
   });
 });

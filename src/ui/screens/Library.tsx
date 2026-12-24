@@ -6,6 +6,7 @@ import { WorkoutProfile } from '../Profile';
 import { clock, workoutStats } from '../../engine/workout';
 import { PURPOSE_LABEL, tagsOf } from '../../library/tags';
 import type { Profile, SessionKind, Workout } from '../../engine/types';
+import { rideVersion } from '../../engine/ranges';
 import { KIND_LABEL, KindDot } from './Plan';
 import { KIND_ICON } from '../icons';
 import { addDays, today } from '../../engine/load';
@@ -107,7 +108,7 @@ function Card({ w, basis, profile, onPick, f, have }: { w: Workout; basis: 'powe
           <span class="row" style="gap:6px"><span class="tag" style={`--c:var(--z${s.dominantZone})`}>{PURPOSE_LABEL[t.purpose]}</span>{w.trainerOnly && <TrainerOnlyTag />}{w.source === 'mine' && <YoursTag />}</span>
           <span class="row" style="gap:8px">{!w.trainerOnly && <span class="faint small" style="white-space:nowrap">{w.bases.includes('hr') ? 'power or HR' : 'power only'}</span>}<Star w={w} /></span>
         </div>
-        <div class="profile"><WorkoutProfile blocks={w.blocks} height={56} targets={profile ? { profile, basis } : undefined} /></div>
+        <div class="profile"><WorkoutProfile blocks={profile ? rideVersion(w, 'trainer', profile.ftp).blocks : w.blocks} height={56} targets={profile ? { profile, basis } : undefined} /></div>
         <h3>{w.name}<BeyondTag w={w} profile={profile} /></h3>
         <p class="wc-sub small">{w.subtitle ?? (w.test === 'stc' ? 'Two hard efforts that verify your FTP and measure your STC.' : '\u00a0')}</p>
         {w.test === 'stc' ? <p class="wc-stats"><span><b class="num">about {STC_MINUTES}</b> minutes</span><span>two efforts, each {UNTIL}</span></p> : <p class="wc-stats"><span><b class={`num${hi('length')}`}>{clock(s.seconds)}</b> time</span><span title={fullNameTip('load')}><b class={`num${hi('tss')}`}>{s.tss}</b> {midSentence(metricNames().load)}</span><span title={fullNameTip('intensity')}><b class={`num${hi('intensity')}`}>{s.intensityFactor.toFixed(2)}</b> {midSentence(metricNames().intensity)}</span>{sortIn(f, 'ride') === 'last' && <span class="sorted-by">done {lastDoneWords((have.last ?? have.recent).get(libraryKey(w)))}</span>}{t.outdoor === 'indoor' && !w.trainerOnly ? <span>indoors only</span> : w.setting !== 'any' && <span>{w.setting === 'outdoor' ? 'outdoors' : 'indoor'}</span>}</p>}

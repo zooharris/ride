@@ -17,7 +17,8 @@ import { GettingStarted } from './Help';
 import { findWorkout } from '../store';
 import { WorkoutProfile } from '../Profile';
 import { FAMILY_LABEL } from '../../library/workouts';
-import { type PlanDays } from '../../library/sendWhere';
+import { rideOn, type PlanDays } from '../../library/sendWhere';
+import { knownFtp } from '../../engine/known';
 import { SendButton } from '../SendButton';
 import { clock, workoutStats } from '../../engine/workout';
 import { today } from '../../engine/load';
@@ -81,7 +82,9 @@ export function Today({ data }: { data: AppData }) {
   const plan = ridePlan?.p;
   const workout = ridePlan?.w;
   const doneRide = plan?.status === 'completed' && plan.activityId ? data.rides.find((r) => r.id === plan.activityId) : undefined;
-  const stats = workout ? workoutStats(workout.blocks) : undefined;
+  // Today's ride in the version its day is ridden in, every target a range (Build 2, 23 Dec 2026).
+  const shownRide = workout ? rideOn(plan, workout, knownFtp(profile) ? profile.ftp : 0) : undefined;
+  const stats = shownRide ? workoutStats(shownRide.blocks) : undefined;
   // What is on today's calendar, in one string: the coach note is remade when this changes.
   const recOf = (p: { activityId?: string }) => (p.activityId ? data.rides.find((r) => r.id === p.activityId) : undefined);
   // Everything done today that was not on the calendar (7 Nov 2026): Today shows what was done, not only what was planned.
@@ -296,7 +299,7 @@ export function Today({ data }: { data: AppData }) {
           {workout.subtitle && <div style="color:var(--ink-2);font-size:15px">{workout.subtitle}</div>}
           {!doneRide && <p class="muted small">{durationWords(stats.seconds)} · {fullFigures(stats)}</p>}
           {doneRide ? <DoneHero ride={doneRide} profile={profile} fallback={<WorkoutProfile blocks={workout.blocks} height={96} />} />
-            : <div style="margin:14px 0 12px"><WorkoutProfile blocks={workout.blocks} height={96} hero targets={{ profile, basis: plan.basis, breath: workout.bases.includes('hr'), touch: true }} /></div>}
+            : <div style="margin:14px 0 12px"><WorkoutProfile blocks={shownRide!.blocks} height={96} hero targets={{ profile, basis: plan.basis, breath: workout.bases.includes('hr'), touch: true }} /></div>}
           {plan.reason && <p style="font-size:14px;margin:0 0 4px">{plan.reason}</p>}
           <p class="muted" style="font-size:14px">{workout.purpose}</p>
           <div class="row wrap" style="margin-top:14px;gap:8px">
@@ -309,7 +312,7 @@ export function Today({ data }: { data: AppData }) {
             {plan.status !== 'completed' && <button class="icon-btn" style="margin-left:auto" onClick={() => setChanging(plan)} title="Move, replace or remove" aria-label="Move, replace or remove"><Icon.more /></button>}
           </div>
           {workout.trainerOnly && plan.status !== 'completed' && !playerOffered() && <p class="faint small" style="margin:10px 0 0">{TRAINER_ONLY_ELSEWHERE}</p>}
-          {showSteps && <div style="margin-top:14px"><StepsTable blocks={workout.blocks} basis={plan.basis} profile={profile} breath={workout.bases.includes('hr')} /></div>}
+          {showSteps && <div style="margin-top:14px"><StepsTable blocks={shownRide!.blocks} basis={plan.basis} profile={profile} breath={workout.bases.includes('hr')} /></div>}
         </section>
       ) : rest.length === 0 && extras.length === 0 ? (
         <Empty title="Nothing planned today." action={<a class="btn primary sm" href="#/library">Choose a workout</a>}>Pick something from the library, build a plan, or take the day.</Empty>
@@ -326,7 +329,7 @@ export function Today({ data }: { data: AppData }) {
                 <StatusPill status="done" />
               </a>
             ))}
-            {rest.map(({ p, w }) => { const rs = w!.kind === 'ride' ? workoutStats(w!.blocks) : undefined; return (
+            {rest.map(({ p, w }) => { const rs = w!.kind === 'ride' ? workoutStats(rideOn(p, w!).blocks) : undefined; return (
               <div class={`cal-item ${p.status}`} key={p.id}>
               <a class="row" style="flex:1;min-width:0;text-decoration:none" href={sessionHref(p, w!.id, 'today', date, data.rides)}>
                 {(() => { const r = p.status === 'completed' && p.activityId ? data.rides.find((x) => x.id === p.activityId) : undefined; return r ? <ActivityPicture ride={r} w={w} profile={profile} height={52} width={88} /> : <PlanPicture w={w!} />; })()}

@@ -125,7 +125,7 @@ export function FitnessChart({ series, projection = [], range = '3m', events = [
       for (const p of data.planned) {
         if (p.date <= dates[n - 1] || (p.status !== 'planned' && p.status !== 'sent')) continue;
         const w = findWorkout(data.mine, p.workoutId);
-        if (w) plannedOn.set(p.date, (plannedOn.get(p.date) ?? 0) + plannedTss(w));
+        if (w) plannedOn.set(p.date, (plannedOn.get(p.date) ?? 0) + plannedTss(w, p));
       }
       lines.push({ name: `daily ${midSentence(metricNames().load)}`, color: 'var(--ride)', kind: 'bars', projectedFrom: n, explain: `${metricNames().load} done each day; beyond today, what the calendar plans`,
         values: dates.map((d, i) => { const v = i < n ? done.get(d)?.tss : plannedOn.get(d); return v ? Math.round(v) : null; }) });

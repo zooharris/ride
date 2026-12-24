@@ -34,7 +34,7 @@ describe('Batch 7 B: what the ride diagram shows under the pointer', () => {
     expect(t.title).toBe('Sweet spot · set 2 of 3 · 90 rpm');
     expect(stepTip(flattenStepsWithSets(blocks)[4].step, flattenStepsWithSets(blocks)[4].set, todd).title).toBe('Easy · set 2 of 3');   // its own name wins
     expect(t.share).toBe('88–93%');
-    expect(t.watts).toBe('185–195 W');
+    expect(t.watts).toBe('183–198 W');
   });
 
   it('a step with no minimum reads "up to"', () => {

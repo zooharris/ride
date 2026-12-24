@@ -1,12 +1,16 @@
 import { useRef, useState } from 'preact/hooks';
 import type { Basis, Profile, WorkoutBlock } from '../engine/types';
-import { flattenSteps, flattenStepsWithSets, stepBreath, stepTip } from '../engine/workout';
-import { breathTargetWords, powerZone } from '../engine/zones';
+import { flattenSteps, flattenStepsWithSets, stepBreath, stepIntensity, stepTip, stepZone } from '../engine/workout';
+import { breathTargetWords } from '../engine/zones';
 
 export const ZONE_VAR = ['var(--z1)', 'var(--z2)', 'var(--z3)', 'var(--z4)', 'var(--z5)', 'var(--z6)', 'var(--z7)'];
 /** Breathing zones 1–5 (Step 5, 11 Nov 2026) in the power ladder's colours for the same kind of effort: easy, endurance, tempo to threshold, VO2max, above. */
 const BREATH_ZONE_COLOUR = [1, 2, 3, 5, 6];
 export const breathZoneVar = (z: number) => ZONE_VAR[BREATH_ZONE_COLOUR[Math.max(1, Math.min(5, z)) - 1] - 1];
+
+/** A diagram this tall or more has room to show each step's range as a band; and how strong the bar is below it. */
+const BAND_FROM = 88;
+export const BELOW_BAND = 0.62;
 
 /**
  * The zone-coloured silhouette of a workout. Width is time, height is intensity.
@@ -16,7 +20,8 @@ export const breathZoneVar = (z: number) => ZONE_VAR[BREATH_ZONE_COLOUR[Math.max
  * `targets` (Batch 7, B): moving the pointer across the diagram shows a label
  * with what that moment of the ride asks for, the step's name, time, share of
  * FTP, watts and heart rate, from the rider's own tables (the same numbers as
- * the steps table), both with equal weight (10 Nov 2026 evening). With
+ * the steps table), both with equal weight (10 Nov 2026 evening). A diagram with targets and room for it shows each
+ * step's range as a band across the top of its bar (Build 2, 23 Dec 2026): give it a ride as shown. With
  * `touch`, pressing and sliding does the same on a phone. Without `targets` the
  * diagram is exactly as it always was.
  */
@@ -26,16 +31,20 @@ export function WorkoutProfile({ blocks, height = 72, hero = false, ratio = 6, t
   const H = height;
   const W = Math.round(H * ratio);
   const maxI = Math.max(1.25, ...steps.map((s) => s.intensityHigh ?? s.intensity));
+  const banded = !!targets && H >= BAND_FROM;
   const [on, setOn] = useState<{ i: number; x: number } | null>(null);
   const box = useRef<HTMLDivElement>(null);
   let x = 0;
   const rects = steps.map((st, i) => {
     const w = (st.seconds / total) * W;
-    const top = Math.max(st.intensity, st.intensityHigh ?? 0);
+    const top = st.single ? stepIntensity(st) : Math.max(st.intensity, st.intensityHigh ?? 0);
     const h = Math.max(2, (top / maxI) * H);
-    const r = <rect key={i} class={on?.i === i ? 'on' : undefined} x={x} y={H - h} width={Math.max(w, 0.6)} height={h} fill={ZONE_VAR[powerZone(st.intensity) - 1]} style={hero ? { animationDelay: `${Math.min(i, 40) * 8}ms` } : undefined} />;
+    const at = { x, width: Math.max(w, 0.6), class: on?.i === i ? 'on' : undefined, fill: ZONE_VAR[stepZone(st) - 1], style: hero ? { animationDelay: `${Math.min(i, 40) * 8}ms` } : undefined };
     x += w;
-    return r;
+    // The band is the step's range; below it the bar is fainter, down to nothing. A ceiling, a test's set watts and an all-out step have none.
+    if (!banded || st.noFloor || st.allOut || st.single || !st.intensityHigh) return <rect key={i} {...at} y={H - h} height={h} />;
+    const low = (st.intensity / maxI) * H;
+    return <g key={i}><rect {...at} y={H - low} height={low} opacity={BELOW_BAND} /><rect {...at} y={H - h} height={h - low} /></g>;
   });
 
   // Which step is under the pointer: its place along the ride, by time, over the diagram's width.

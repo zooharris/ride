@@ -5,7 +5,7 @@ import { RideTrains } from '../RideTrains';
 import { SendToComputer } from '../SendToComputer';
 import { canSendByBreath, shapedForSend } from '../../library/breathSend';
 import { breathZones } from '../../engine/zones';
-import { footLthr } from '../../engine/zones';
+import { footLthr, rideLadders } from '../../engine/zones';
 import { useEffect, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import type { AppData } from '../store';
@@ -30,11 +30,12 @@ import { ChangeSheet } from '../ChangeSheet';
 import { toast } from '../Toast';
 import { Empty } from '../PageHead';
 import { Star } from '../Star';
-import { outdoorVersion, PURPOSE_LABEL, tagsOf } from '../../library/tags';
-import { basisFor, hasTwoVersions, onGarmin, sendDefault, sendWords, versionFor, type PlanDays } from '../../library/sendWhere';
+import { PURPOSE_LABEL, tagsOf } from '../../library/tags';
+import { basisFor, hasTwoVersions, onGarmin, sendDefault, sendWords, versionFor, whereFor, type PlanDays, type Where } from '../../library/sendWhere';
 import { SendButton, useBreathTable } from '../SendButton';
 import { LIBRARY } from '../../library/workouts';
 import { StepsTable } from '../StepsTable';
+import { LEAST_WATTS, WHERE_NAME } from '../../engine/ranges';
 import { lastDone, setsText, weightText } from '../../engine/record';
 import { ExercisePictures } from '../ExercisePictures';
 import { playerOffered, TRAINER_ONLY_ELSEWHERE } from '../../player/platform';
@@ -73,6 +74,8 @@ export function WorkoutScreen({ data, id, params }: { data: AppData; id: string;
   const sim = useSimulated(), gate = useStcGate(isStc), practice = usePracticeSetup(isStc && sim, profile);
   const stcSetup = gate?.ok ? gate.setup : practice;
   const breathTable = useBreathTable();
+  // Which version the page shows (Build 2, 23 Dec 2026): the one its day is ridden in, until the rider looks at the other.
+  const [look, setLook] = useState<Where | null>(null);
   useEffect(() => { void getPlans().then(setPlans).catch(() => {}); }, [data.planned]);
   if (!w) return <Empty title="That workout is not in the library." action={<a class="btn sm" href="#/library">Open the library</a>}>It may have been deleted from My Workouts on this or another device.</Empty>;
   const from = params.get('from') ?? 'library';
@@ -89,7 +92,9 @@ export function WorkoutScreen({ data, id, params }: { data: AppData; id: string;
   const canDownload = workoutExportable(w).ok;
   const downloadSheet = downloading && <DownloadWorkout w={w} entry={plannedEntry} profile={profile} plans={plans} onClose={() => setDownloading(false)} />;
   if (w.kind !== 'ride') return <><SessionScreen w={w} backHref={backHref} planned={plannedEntry} recording={recording} history={doneHistory(data.planned, data.edits)} units={units} milesOn={milesOn} basis={data.profile?.basis ?? 'power'} maxHr={data.profile?.maxHr ?? 0} lthr={data.profile?.lthr ?? 0} hr={data.profile ?? undefined} thresholdPace={data.profile?.thresholdPaceSec} changeButtons={changeButtons} changeSheet={changeSheet} onRemove={plannedEntry ? async () => { if (await removePlanned(plannedEntry.id, data.mine)) goBack(backHref); } : undefined} onDownload={canDownload ? () => setDownloading(true) : undefined} />{downloadSheet}</>;
-  const s = workoutStats(w.blocks);
+  const where: Where = look ?? whereFor(plannedEntry, w, plans);
+  const shownRide = versionFor(w, where, knownFtp(profile) ? profile.ftp : 0);
+  const s = workoutStats(shownRide.blocks);
 
   async function schedule(date: string) {
     // Through the one adding function, so the duplicate check (and the library-copy step) apply here too.
@@ -109,8 +114,8 @@ export function WorkoutScreen({ data, id, params }: { data: AppData; id: string;
       <div class="row" style="gap:8px;align-items:center"><h1>{w.name}</h1><Star w={w} /></div>
       {w.subtitle && <p style="margin:2px 0 0;font-size:16px;color:var(--ink-2)">{w.subtitle}</p>}
       {isStc ? <><p class="muted small" style="margin:4px 0 14px">Two efforts at a set wattage, each {UNTIL}</p><StcAbout /></> : <><p class="muted small" style="margin:4px 0 14px">{clock(s.seconds)} · {fullFigures(s)}</p>
-      <StcDemand w={w} profile={profile} />
-      <WorkoutProfile blocks={w.blocks} height={110} hero targets={{ profile, basis, breath: w.bases.includes('hr'), touch: true }} /></>}
+      <StcDemand w={shownRide} profile={profile} />
+      <WorkoutProfile blocks={shownRide.blocks} height={110} hero targets={{ profile, basis, breath: w.bases.includes('hr'), touch: true }} /></>}
       <p style="margin:16px 0 6px;font-size:15px;line-height:1.6">{w.purpose}</p>
       {w.physiology && <p class="faint small">{w.physiology}</p>}
       <OutdoorNote w={w} />
@@ -142,7 +147,8 @@ export function WorkoutScreen({ data, id, params }: { data: AppData; id: string;
         {w.test === 'ramp' ? <p class="faint small" style="margin:4px 0 8px">The standard ramp, each step as a share of FTP{knownFtp(profile) ? ` (yours is ${profile.ftp} W)` : ''}. In the ride player you choose the step size, the trainer holds each step, and the steps keep climbing until you stop.{knownFtp(profile) ? '' : ' Your FTP is not known yet, so start on the smallest step: the ramp finds where you are.'}</p>
         : (knownFtp(profile) || knownLthr(profile)) ? <p class="faint small" style="margin:4px 0 8px">Each step's targets {[knownFtp(profile) && `in watts (FTP ${profile.ftp})`, knownLthr(profile) && `in beats per minute (threshold ${profile.lthr}, through your zone tables)`].filter(Boolean).join(' and ')}{breathZones(profile) && w.bases.includes('hr') ? <>, and as breathing: a share of your second breathing threshold ({Math.round(profile.vt2Ve!)} L/min) and liters a minute, for riding by breathing in the ride player</> : null}. Your device holds you to whichever you send.</p>
         : <p class="faint small" style="margin:4px 0 8px">Each step's zone and its share of threshold. Your FTP and threshold heart rate are not known yet, so there are no watts or beats per minute: ride each zone by feel (zone 1 very easy, zone 2 can talk in full sentences, zone 3 short sentences, zone 4 a few words, zone 5 and up flat out for minutes or less).</p>}
-        <StepsTable blocks={w.blocks} basis={basis} profile={profile} breath={w.bases.includes('hr')} />
+        {hasTwoVersions(w) && <VersionPick where={where} set={setLook} />}
+        <StepsTable blocks={shownRide.blocks} basis={basis} profile={profile} breath={w.bases.includes('hr')} />
         </>}
       </section>
 
@@ -162,7 +168,7 @@ export function WorkoutScreen({ data, id, params }: { data: AppData; id: string;
 
       {!w.trainerOnly && <section class="section">
         <button class="btn quiet sm" style="margin-left:-10px" onClick={() => setShowText(!showText)}>{showText ? 'Hide' : 'Show'} what is sent to Intervals.icu</button>
-        {showText && (() => { const c = plannedEntry?.status === 'sent' ? onGarmin(plannedEntry, w, plans) : sendDefault(plannedEntry ?? { date: today() }, w, profile.basis, plans, !!profile.preferBreath && canSendByBreath(w, profile, breathTable)); return <><p class="faint small" style="margin:8px 0 0">{plannedEntry?.status === 'sent' ? 'As it was sent' : 'As Send to my devices sends it'}: {sendWords(c)}.</p><pre class="panel small" style="white-space:pre-wrap;margin-top:6px;font-family:inherit">{(() => { const x = shapedForSend(w, c.basis, profile, breathTable); return renderIntervalsText(versionFor(x.workout, c.where ?? 'trainer').workout, x.targets); })()}</pre></>; })()}
+        {showText && (() => { const c = plannedEntry?.status === 'sent' ? onGarmin(plannedEntry, w, plans) : sendDefault(plannedEntry ?? { date: today() }, w, profile.basis, plans, !!profile.preferBreath && canSendByBreath(w, profile, breathTable)); return <><p class="faint small" style="margin:8px 0 0">{plannedEntry?.status === 'sent' ? 'As it was sent' : 'As Send to my devices sends it'}: {sendWords(c)}.</p><pre class="panel small" style="white-space:pre-wrap;margin-top:6px;font-family:inherit">{(() => { const x = shapedForSend(w, c.basis, profile, breathTable, c.where); return renderIntervalsText(x.workout, x.targets, rideLadders(profile)); })()}</pre></>; })()}
       </section>}
       {changeSheet}
       {downloadSheet}
@@ -310,18 +316,25 @@ function SessionScreen({ w, backHref, planned, recording, history, units, milesO
 }
 
 /**
- * How the ride fares on a bike computer outdoors (9 Nov 2026, Part C): what its outdoor version changes, as
- * information (which version goes is chosen when it is sent, 10 Nov 2026 evening), or, for a ride with no honest
- * outdoor version, the nearest Library ride of the same purpose that rides well outdoors.
+ * The ride's two versions (Build 2, 23 Dec 2026): the same ride with ranges for a trainer, or wider ones for a road, where
+ * steps too close to tell apart are ridden as one. Looking at the other changes nothing about the day or the send.
+ */
+function VersionPick({ where, set }: { where: Where; set: (w: Where) => void }) {
+  return (
+    <div class="send-row" style="margin:0 0 10px">
+      <div class="seg" role="group" aria-label="Version">{(['trainer', 'outdoor'] as Where[]).map((x) => <button key={x} class={where === x ? 'on' : ''} aria-pressed={where === x} onClick={() => set(x)}>{WHERE_NAME[x]}</button>)}</div>
+      <span class="faint small" style="flex:1;min-width:200px">{where === 'outdoor' ? `For riding outdoors: wider ranges, at least ${LEAST_WATTS.outdoor} watts, and your average over each step is what counts. Steps too close to tell apart on a road are joined.` : `For a trainer: each range is at least ${LEAST_WATTS.trainer} watts wide. When the trainer holds the power, it holds the middle.`}</span>
+    </div>
+  );
+}
+
+/**
+ * A word on a ride that is best indoors (9 Nov 2026, Part C): why, or the nearest Library ride of the same purpose that
+ * rides well outdoors.
  */
 function OutdoorNote({ w }: { w: Workout }) {
   const t = tagsOf(w);
   if (w.trainerOnly) return null;
-  if (hasTwoVersions(w)) {
-    const { note } = outdoorVersion(w);
-    if (!note) return null;
-    return <p class="faint small" style="margin-top:6px">This ride has an outdoor version for riding outdoors: {note.replace(/^Adjusted for riding outdoors: /, '')} You choose it or the ride as written when you send it; the ride player on the trainer always keeps the steps as written.</p>;
-  }
   if (t.outdoor !== 'indoor') return null;
   if (w.indoorWhy) return <p class="faint small" style="margin-top:6px"><b>Trainer only:</b> {w.indoorWhy}</p>;
   const alt = LIBRARY.filter((x) => x.id !== w.id && tagsOf(x).purpose === t.purpose && tagsOf(x).outdoor === 'well' && w.bases.some((b) => x.bases.includes(b)))

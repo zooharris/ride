@@ -67,7 +67,7 @@ describe('the Library grows up, Part C, batch 2 (10 Nov 2026)', () => {
   it('fast on/off work is for the trainer; long rides for the road ride well outdoors', () => {
     expect(tagsOf(byName("Mary's Rock")).outdoor).toBe('indoor');
     expect(tagsOf(byName('Natural Chimneys')).outdoor).toBe('indoor');
-    for (const w of BATCH2.filter((x) => x.setting === 'outdoor')) expect(tagsOf(w).outdoor, w.name).toBe('well');
+    for (const w of BATCH2.filter((x) => x.setting === 'outdoor')) expect(tagsOf(w).outdoor, w.name).not.toBe('indoor');
   });
 
   it('the progression families climb in order', () => {

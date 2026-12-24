@@ -1,4 +1,5 @@
 import type { CueKind, Workout, WorkoutBlock, WorkoutStep } from '../engine/types';
+import { middleOf } from '../engine/ranges';
 import { bandOf, SPRINT_MAX_S, type System } from './trains';
 
 /**
@@ -70,7 +71,7 @@ const WHY: Record<System, string> = {
   endurance: 'Steady endurance riding builds the aerobic base every harder effort depends on.',
 };
 
-const isEasy = (s: WorkoutStep) => !s.allOut && (s.intensityHigh ? (s.intensity + s.intensityHigh) / 2 : s.intensity) < 0.75;
+const isEasy = (s: WorkoutStep) => !s.allOut && middleOf(s) < 0.75;
 const isHard = (s: WorkoutStep) => !!s.allOut || !isEasy(s);
 const WARM = /warm|cool/i;
 

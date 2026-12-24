@@ -216,6 +216,30 @@ export function powerToHrFraction(powerFraction: number, hr: Zone[] = HR_ZONES, 
   return round3(hz.low + t * (hiHigh - hz.low));
 }
 
+/** The least a heart-rate range spans, as a share of threshold heart rate: about 5 beats for most riders, the smallest change that can be ridden to. */
+export const HR_LEAST = 0.03;
+/** The least a breathing range spans, as a share of the second breathing threshold. */
+export const BREATH_LEAST = 0.03;
+
+/**
+ * A step's heart-rate range, as shares of threshold heart rate, from its power range (Build 2, 23 Dec 2026): each end
+ * carried through the zones as before, then never narrower than a third of the rider's own zone its middle is in, nor
+ * than HR_LEAST. A power range that spans little of a zone would otherwise be two or three beats wide.
+ */
+export function hrShares(lo: number, hi: number, hr: Zone[] = HR_ZONES, power: Zone[] = POWER_ZONES): { lo: number; hi: number } {
+  const a = powerToHrFraction(lo, hr, power), b = powerToHrFraction(hi, hr, power), mid = (a + b) / 2;
+  const at = hr.findIndex((z) => mid < z.high), z = hr[at < 0 || at > 5 ? 5 : Math.max(1, at)];
+  const least = Math.max(HR_LEAST, (z.high - z.low) / 3);
+  return b - a >= least ? { lo: a, hi: b } : { lo: mid - least / 2, hi: mid + least / 2 };
+}
+
+/** The same in beats a minute, as every screen shows it. */
+export function hrRangeOf(lo: number, hi: number, profile: Profile): { low: number; high: number } {
+  const l = rideLadders(profile), s = hrShares(lo, hi, l.hr, l.power);
+  const low = Math.round(s.lo * profile.lthr);
+  return { low, high: Math.max(Math.round(s.hi * profile.lthr), low + 1) };
+}
+
 /**
  * The inverse, for scoring a ride by heart rate: a fraction of threshold heart
  * rate as the power fraction it costs. Piecewise linear through the zone
@@ -396,16 +420,21 @@ export function breathTargetOf(lo: number, hi: number, noFloor: boolean, profile
   const zones = breathZones(profile);
   if (!zones || !profile.vt2Ve) return undefined;
   const power = ridePowerZones(profile);
-  const vLo = noFloor ? 0 : powerToVe(lo, power, zones), vHi = powerToVe(hi, power, zones);
+  let vLo = noFloor ? 0 : powerToVe(lo, power, zones), vHi = powerToVe(hi, power, zones);
+  // Never narrower than a third of the breathing zone its middle is in, nor than BREATH_LEAST, as a heart-rate range is (Build 2, 23 Dec 2026).
+  if (!noFloor) {
+    const at = zones[Math.max(1, Math.min(3, (breathZoneOf((vLo + vHi) / 2, zones) ?? 1) - 1))];
+    const least = Math.max(BREATH_LEAST * profile.vt2Ve, (at.high - at.low) / 3), m = (vLo + vHi) / 2;
+    if (vHi - vLo < least) { vLo = Math.max(0, Math.round((m - least / 2) * 10) / 10); vHi = Math.round((m + least / 2) * 10) / 10; }
+  }
   const pct = (v: number) => Math.round((v / profile.vt2Ve!) * 100);
   const mid = noFloor ? vHi * 0.97 : (vLo + vHi) / 2;
   return { lo: vLo, hi: vHi, loPct: pct(vLo), hiPct: pct(vHi), ceiling: noFloor, zone: breathZoneOf(mid, zones) ?? 1 };
 }
 
-/** The words for a breathing target, share first: "78–92% · 31–37 L/min", "under 70% · 28 L/min", "85% · 34 L/min". */
+/** The words for a breathing target, share first: "78–92% · 31–37 L/min", "under 70% · 28 L/min". */
 export function breathTargetWords(t: BreathTarget): string {
   const L = (v: number) => Math.round(v);
   if (t.ceiling) return `under ${t.hiPct}% · ${L(t.hi)} L/min`;
-  if (t.loPct === t.hiPct) return `${t.hiPct}% · ${L(t.hi)} L/min`;
   return `${t.loPct}–${t.hiPct}% · ${L(t.lo)}–${L(t.hi)} L/min`;
 }

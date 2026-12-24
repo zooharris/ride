@@ -2,7 +2,7 @@
  * A ride for trainer apps (12 Nov 2026, export at any time): Zwift's .zwo, and the older .mrc (shares of FTP) and
  * .erg (watts). All three carry power only. Repeats are written out step by step, which every app reads the same
  * way. A range target is written at its middle, since these files hold one number per step; "up to" steps at the
- * effort expected of them. The step's name and cues go in as text, where the format has a place for it.
+ * effort expected of them. (A ride as shown and the ride as written have the same middles.) The step's name and cues go in as text, where the format has a place for it.
  */
 import type { Workout, WorkoutStep } from '../engine/types';
 import { flattenSteps, stepIntensity } from '../engine/workout';

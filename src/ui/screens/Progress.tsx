@@ -548,7 +548,7 @@ export function pageFacts({ data, from, to, range, series, curves, tests, plan, 
   const entries = data.planned.filter((p) => p.date >= from && p.date <= to).map((p) => {
     const w = findWorkout(data.mine, p.workoutId);
     const rec = p.activityId ? data.rides.find((r) => r.id === p.activityId) : undefined;
-    return { date: p.date, status: p.status, plannedTss: w ? plannedTss(w) : 0, doneTss: rec && rideLoad(rec) };
+    return { date: p.date, status: p.status, plannedTss: w ? plannedTss(w, p) : 0, doneTss: rec && rideLoad(rec) };
   });
   const pd = planDone(entries, from, to);
   if (pd.share != null) ticker.push({ label: 'Plan done', value: `${pd.share}%`, card: 'load' });

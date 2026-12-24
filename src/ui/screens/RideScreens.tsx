@@ -7,9 +7,9 @@ import { brShown } from '../../engine/breathThresholds';
 import type { Profile, Workout, PlannedWorkout } from '../../engine/types';
 import { clock, workoutStats } from '../../engine/workout';
 import { today } from '../../engine/load';
-import { breathZones, powerZone, ridePowerZones, rideHrZones, zoneAt } from '../../engine/zones';
+import { breathZones, rideHrZones, zoneAt } from '../../engine/zones';
 import { Mark } from '../Brand';
-import { breathZoneVar, ZONE_VAR } from '../Profile';
+import { BELOW_BAND, breathZoneVar, ZONE_VAR } from '../Profile';
 import { toast } from '../Toast';
 import { notify } from '../store';
 import { go } from '../router';
@@ -839,15 +839,15 @@ function Hero({ ride, profile, trainerOk, bare }: { ride: ActiveRide; profile: P
       <div class="rd-big num">{w ?? '—'}<small>W</small></div>
       {band ? (
         <>
-          <div class="rd-target"><span class="muted">Target</span><b class="num" style={`color:${ZONE_VAR[step!.zone - 1]}`}>{band.text}</b><span class="faint">{pct(step!.low === step!.high ? step!.low * e.scale : ((step!.low + step!.high) / 2) * e.scale)} of FTP{ergNow ? ' · the trainer holds it' : ''}</span></div>
+          <div class="rd-target"><span class="muted">Target</span><b class="num" style={`color:${ZONE_VAR[step!.zone - 1]}`}>{band.text}</b><span class="faint">{ergNow && !step!.step.single ? `the trainer holds ${band.mid} W` : `${pct(step!.noFloor ? step!.high * e.scale : step!.mid * e.scale)} of FTP${ergNow ? ' · the trainer holds it' : ''}`}</span></div>
           <div class="rd-band" aria-hidden="true">
             <div class="rd-band-track" />
             <div class="rd-band-ok" style={`left:${pos(band.low)}%;width:${Math.max(2, pos(band.high) - pos(band.low))}%`} />
             {mw != null && <div class="rd-band-mark" style={`left:${pos(mw)}%`} />}
           </div>
-          <div class="rd-band-words"><span>Too easy</span><span>{mw != null ? (state === 'on' ? 'In the band' : `${Math.abs(Math.round(mw - band.mid))} W ${mw < band.mid ? 'under' : 'over'} the target`) : ''}</span><span>Too hard</span></div>
+          <div class="rd-band-words"><span>Too easy</span><span>{mw != null ? (state === 'on' || (mw >= band.low && mw <= band.high) ? 'In the range' : `${Math.max(1, Math.round(mw < band.low ? band.low - mw : mw - band.high))} W ${mw < band.low ? 'under' : 'over'} the range`) : ''}</span><span>Too hard</span></div>
         </>
-      ) : <div class="rd-target"><span class="muted">{e.workoutDone && ride.timeline.length ? 'Workout complete: ride on, or end the ride.' : step?.step.allOut ? ALL_OUT_WORDS : noNumber && step ? `Zone ${step.zone}, ${pct(((step.low + step.high) / 2) * e.scale)} of FTP, by feel: your FTP is not known yet.` : 'Free ride: no target.'}</span></div>}
+      ) : <div class="rd-target"><span class="muted">{e.workoutDone && ride.timeline.length ? 'Workout complete: ride on, or end the ride.' : step?.step.allOut ? ALL_OUT_WORDS : noNumber && step ? `Zone ${step.zone}, ${pct(step.mid * e.scale)} of FTP, by feel: your FTP is not known yet.` : 'Free ride: no target.'}</span></div>}
       {!bare && <><div class="rd-grow" /><PowerControls ride={ride} trainerOk={trainerOk} /></>}
     </section>
   );
@@ -1018,7 +1018,7 @@ export function RideChart({ timeline, samples, profile, position, live, by = 'po
   const hasPower = samples.some((s) => s.w != null);
   // The main plot's scale: watts from 0, or bpm across the useful range.
   const bands = byHr ? timeline.map((s) => targetBand(s, 'hr', profile)) : [];
-  const top = byBreath ? Math.max((profile.vt2Ve ?? 60) * 1.25, ...ves.map((v) => v * 1.05), ...bBands.map((b) => (b ? b.high * 1.1 : 0))) : byHr ? Math.max(profile.maxHr, ...hrs, ...bands.map((b) => b.high + 5)) : Math.max(profile.ftp * 1.25, ...timeline.map((s) => s.high * profile.ftp * 1.1), ...(ws.length ? [Math.max(...ws) * 1.05] : []));
+  const top = byBreath ? Math.max((profile.vt2Ve ?? 60) * 1.25, ...ves.map((v) => v * 1.05), ...bBands.map((b) => (b ? b.high * 1.1 : 0))) : byHr ? Math.max(profile.maxHr, ...hrs, ...bands.map((b) => b.high + 5)) : Math.max(profile.ftp * 1.25, ...timeline.map((s) => (s.step.single ? s.mid : s.high) * profile.ftp * 1.1), ...(ws.length ? [Math.max(...ws) * 1.05] : []));
   // Breathing's scale starts a little under the lowest target or reading, not at zero, so the bands have room to be read.
   const bLows = bBands.map((b) => (b ? b.low || b.high * 0.8 : 0)).filter((v) => v > 0);
   const bottom = byBreath ? Math.max(0, Math.floor(Math.min(...ves, ...bLows, (profile.vt2Ve ?? 60) * 0.5) * 0.75)) : byHr ? Math.min(Math.round(profile.lthr * 0.55), ...hrs.map((h) => h - 5)) : 0;
@@ -1042,7 +1042,6 @@ export function RideChart({ timeline, samples, profile, position, live, by = 'po
   const ticks: number[] = [];
   for (let t = 0; t <= total; t += tick) ticks.push(t);
   const nowX = position != null ? x(position) : undefined;
-  const ladder = ridePowerZones(profile);
   const threshold = byBreath ? (profile.vt2Ve ?? 0) : byHr ? profile.lthr : profile.ftp;
   return (
     <div class="rd-chart">
@@ -1067,8 +1066,14 @@ export function RideChart({ timeline, samples, profile, position, live, by = 'po
                 {edge(y1)}
               </g>;
             }
-            const t = y(((s.low + s.high) / 2) * profile.ftp);
-            return <g key={s.index}><rect x={bx} y={t} width={bw} height={H - t} fill={ZONE_VAR[powerZone((s.low + s.high) / 2, ladder) - 1]} opacity={op} />{edge(t)}</g>;
+            // By power, the brighter top of the bar is the step's range (Build 2, 23 Dec 2026); an all-out step, a ceiling and a test's set watts have none.
+            const [lo, hi] = s.watts ?? [s.low * profile.ftp, s.high * profile.ftp], whole = s.noFloor || s.step.allOut || !!s.step.single;
+            const t = y(whole && !s.noFloor ? s.mid * profile.ftp : hi), t0 = whole ? H : y(lo), fill = ZONE_VAR[s.zone - 1];
+            return <g key={s.index}>
+              {t0 < H && <rect x={bx} y={t0} width={bw} height={H - t0} fill={fill} opacity={op * BELOW_BAND} />}
+              <rect x={bx} y={t} width={bw} height={Math.max(1, t0 - t)} fill={fill} opacity={op} />
+              {edge(t)}
+            </g>;
           })}
           {threshold > 0 && <line x1="0" x2={W} y1={y(threshold)} y2={y(threshold)} stroke="var(--ink-3)" stroke-dasharray="4 5" vector-effect="non-scaling-stroke" />}
           {line && <polyline points={line} fill="none" stroke="var(--bg-2)" stroke-opacity="0.6" stroke-width="4.5" stroke-linejoin="round" vector-effect="non-scaling-stroke" />}

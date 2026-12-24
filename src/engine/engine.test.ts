@@ -148,10 +148,10 @@ describe('workout', () => {
   });
   it('renders power text with % FTP and repeats', () => {
     const t = renderIntervalsText(sweetSpot, 'power');
-    expect(t).toContain('- Warm up 10m 55%');
+    expect(t).toContain('- Warm up 10m 10-55%');
     expect(t).toContain('Sweet spot 3x');
-    expect(t).toContain('- 10m 88-92%');
-    expect(t).toContain('- 5m 50%');
+    expect(t).toContain('- 10m 87-93%');
+    expect(t).toContain('- 5m 10-55%');
     expect(t).not.toContain('LTHR');
   });
   it('renders HR text entirely in % LTHR', () => {

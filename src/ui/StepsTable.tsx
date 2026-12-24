@@ -1,11 +1,11 @@
 import type { Basis, Profile, WorkoutBlock, WorkoutStep } from '../engine/types';
-import { formatDuration, stepBreath, stepShare, stepTargets } from '../engine/workout';
-import { breathProvisional, breathTargetWords, breathZones, powerZone, ridePowerZones } from '../engine/zones';
+import { formatDuration, stepBreath, stepShare, stepTargets, stepZone } from '../engine/workout';
+import { breathProvisional, breathTargetWords, breathZones, ridePowerZones } from '../engine/zones';
 import { ZONE_VAR } from './Profile';
 import { stepName } from '../player/timeline';
 import { targetsAvailable } from '../engine/known';
 
-/** A ride's steps with their targets in watts and in bpm, with equal weight (10 Nov 2026 evening: which one the Garmin gets is chosen when it is sent); a set shows as a heading over the steps it repeats, with a line down their left to show where it ends. */
+/** The steps of a ride as shown (engine/ranges rideVersion) with their targets in watts and in bpm, every one a range, with equal weight (10 Nov 2026 evening: which one the Garmin gets is chosen when it is sent); a set shows as a heading over the steps it repeats, with a line down their left to show where it ends. */
 /**
  * Step 5 (11 Nov 2026): a breathing column beside watts and heart rate, at equal weight, when the rider has breathing
  * zones and the ride works by breathing (any ride that works by heart rate); shares of the second threshold first.
@@ -32,7 +32,7 @@ export function StepsTable({ blocks, profile, breath = true }: { blocks: Workout
       <tr><td /><td class="faint small">Step</td><td class="r faint small">Time</td><td class="r faint small share-col">% of FTP</td>{have.watts && <td class="r faint small">Watts</td>}{have.bpm && <td class="r faint small">Heart rate<span class="u-head"> (bpm)</span></td>}{showBreath && <td class="r faint small" title={breathProvisional(profile) ? 'Provisional: your first breathing threshold is not yet known.' : 'Ventilation, as a share of your second breathing threshold and in liters a minute.'}>Breathing{breathProvisional(profile) ? ' (provisional)' : ''}</td>}</tr>
       {rows.map(({ step, set, inSet, setLabel }, i) => {
         const t = stepTargets(step, profile);
-        const z = powerZone(step.intensity, ladder);
+        const z = stepZone(step, ladder);
         const share = stepShare(step);
         return (
           <>

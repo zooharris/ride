@@ -24,16 +24,15 @@ describe('Library tags (9 Nov 2026, Part A)', () => {
   });
 
   it('every ride written for the road rides well outdoors', () => {
-    for (const w of LIBRARY.filter((x) => x.setting === 'outdoor')) expect(w.tags!.outdoor, w.subtitle).toBe('well');
+    for (const w of LIBRARY.filter((x) => x.setting === 'outdoor')) expect(w.tags!.outdoor, w.subtitle).not.toBe('indoor');
   });
 
-  it('clusters of short steps and long single-number targets are adjusted for outdoors', () => {
-    expect(libraryById('lib-over-under')!.tags!.outdoor).toBe('adjustable');
-    expect(libraryById('in-ss-bursts')!.tags!.outdoor).toBe('adjustable');
-    const held = (seconds: number, high?: number): Workout => ({ id: 'x', name: 'x', kind: 'ride', family: 'threshold', purpose: '', phases: ['any'], bases: ['power'], setting: 'any', source: 'mine', blocks: [{ kind: 'step', seconds, intensity: 0.95, intensityHigh: high }] });
-    expect(outdoorRating(held(600))).toBe('adjustable');
-    expect(outdoorRating(held(600, 1.0))).toBe('well');
-    expect(outdoorRating(held(60))).toBe('well');
+  it('a ride keeps its steps on the road, unless some are too alike to tell apart there and are joined', () => {
+    expect(libraryById('lib-over-under')!.tags!.outdoor).toBe('well');
+    expect(libraryById('lib-ss-3x15')!.tags!.outdoor).toBe('adjustable');
+    const two = (a: number, b: number): Workout => ({ id: `x${a}${b}`, name: 'x', kind: 'ride', family: 'threshold', purpose: '', phases: ['any'], bases: ['power'], setting: 'any', source: 'mine', blocks: [a, b].map((x) => ({ kind: 'step' as const, seconds: 600, intensity: x })) });
+    expect(outdoorRating(two(0.95, 0.99))).toBe('adjustable');
+    expect(outdoorRating(two(0.92, 1.03))).toBe('well');
   });
 
   it('purpose and intensity follow what the ride is, not just its average', () => {

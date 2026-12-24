@@ -52,7 +52,7 @@ describe('the Library grows up (9 Nov 2026, Part B)', () => {
   });
   it('rides well outdoors leaves out the fast on/off work and the drills', () => {
     const out = applyFilters(rides, { ...NO_FILTERS, outdoor: true }, 'ride');
-    expect(out.every((w) => tagsOf(w).outdoor === 'well')).toBe(true);
+    expect(out.every((w) => tagsOf(w).outdoor !== 'indoor')).toBe(true);
     expect(out.map((w) => w.id)).not.toContain('lib-vo2-30-30');
   });
   it('works by heart rate keeps only rides with a heart-rate version (10 Nov 2026)', () => {

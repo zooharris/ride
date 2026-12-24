@@ -88,7 +88,7 @@ export function useLab(data: AppData): LabData {
       tests: tests.map((x) => ({ date: x.date, ftpEstimate: x.result?.ftpEstimate, vo2: x.result?.vo2maxMlKgMin, vt1: x.result?.breath?.vt1?.watts, vt2: x.result?.breath?.vt2?.watts })),
       plannedWeeks: () => {
         const out = new Map<string, number>();
-        for (const p of data.planned) { if (!p.planId) continue; const w = findWorkout(data.mine, p.workoutId); if (!w) continue; const s = weekStart(p.plannedFor ?? p.date); out.set(s, (out.get(s) ?? 0) + plannedTss(w)); }
+        for (const p of data.planned) { if (!p.planId) continue; const w = findWorkout(data.mine, p.workoutId); if (!w) continue; const s = weekStart(p.plannedFor ?? p.date); out.set(s, (out.get(s) ?? 0) + plannedTss(w, p)); }
         return out;
       },
       loadRatio: (d) => loadRatio(loads, d),

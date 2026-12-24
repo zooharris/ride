@@ -35,7 +35,7 @@ describe('the timeline', () => {
     expect(ergWatts(tl[7], 240)).toBe(120);
   });
   it('gives the band around the target', () => {
-    expect(targetBand(tl[1], 'power', profile)).toMatchObject({ low: 210, high: 232, mid: 221, text: '221 W' });
+    expect(targetBand(tl[1], 'power', profile)).toMatchObject({ low: 213, high: 228, mid: 221, text: '213–228 W' });
     expect(targetBand(tl[0], 'power', profile)).toMatchObject({ low: 120, high: 156, text: '120–156 W' });
     expect(targetBand(tl[7], 'power', profile).low).toBe(0);
   });

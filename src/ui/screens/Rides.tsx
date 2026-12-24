@@ -52,7 +52,7 @@ import { MonthDone } from './Calendar';
 import { LIBRARY } from '../../library/workouts';
 import { patchRecording } from '../../player/rides';
 import type { Recording } from '../../player/types';
-import { bestAverage, breathFields, rampBreathingFromStreams, rampResult, resultFromStreams, stcResultKey, testResultKey, TEST_RESULT_VERSION, withActions, type RampContext, type TestResult } from '../../player/tests';
+import { bestAverage, breathFields, rampBreathingFromStreams, rampResult, readAsTest, resultFromStreams, shapedLikeTest, stcResultKey, testResultKey, TEST_RESULT_VERSION, withActions, type RampContext, type TestResult } from '../../player/tests';
 import { breathBand, buildTimeline } from '../../player/timeline';
 import { rampContextFor } from '../maxHrSeen';
 import { TestResults } from '../TestResults';
@@ -276,7 +276,7 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
     hr: streams.heartrate?.length ? (basis === 'hr' ? analysis : analyseRide(w, profile, 'hr', streams.time, streams.watts, streams.heartrate, laps)) : undefined,
   } : undefined;
   // Part A9: a ramp's header says how far it was ridden (its best minute), not how it measured against a plan it has no length for.
-  const rampTop = w?.test === 'ramp' && streams?.watts?.length ? (() => { const b = bestAverage(streams.watts!, 60); return b != null ? Math.round(b) : undefined; })() : undefined;
+  const rampTop = w?.test === 'ramp' && streams?.watts?.length && (r.name === w.name || shapedLikeTest('ramp', streams.watts, streams.time)) ? (() => { const b = bestAverage(streams.watts!, 60); return b != null ? Math.round(b) : undefined; })() : undefined;
   // Breathing is cut where a strap froze (2E), so nothing frozen is drawn or read.
   const shown = useMemo(() => (streams ? breathingOf(streams) : streams), [streams]);
   const samples = useMemo(() => (shown ? resample(shown, 700) : []), [shown]);
@@ -409,12 +409,12 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
         <div class="panel hub" style={`margin-top:14px;border-color:${verdictColor(c.verdict)}`}>
           <b style={`color:${verdictColor(c.verdict)}`}>{w.test ? 'Done' : verdictLabel(c.verdict)}</b> <span class="muted">against {planLink}</span>
           {p.plannedFor && <p class="faint small" style="margin-top:2px">planned for {shortDay(p.plannedFor)}</p>}
-          <p class="muted small" style="margin-top:4px">{w.test === 'ramp' && rampTop != null ? `Ramp test: ridden to ${rampTop} W.` : c.reason}{analysis && !w.test ? ` ${analysis.summary}` : ''}</p>
+          <p class="muted small" style="margin-top:4px">{w.test === 'ramp' && rampTop != null ? `Ramp test: ridden to ${rampTop} W.` : w.test === 'ramp' && streams?.watts?.length ? '' : c.reason}{analysis && !w.test ? ` ${analysis.summary}` : ''}</p>
           {shortRec && <p class="small" style="margin-top:6px;color:var(--warn)">This recording is much shorter than the ride ({lengths(r.seconds, plannedSecs).join(' of ')}). If it was something else, say so under Correct this activity, below.</p>}
           {hubActions}
         </div>
       )}
-      {testKind === 'stc' ? <ActivityStcTest ride={r} profile={profile} /> : testKind && streams !== undefined && <ActivityTest ride={r} kind={testKind} streams={streams} profile={profile} />}
+      {testKind === 'stc' ? <ActivityStcTest ride={r} profile={profile} /> : testKind && streams !== undefined && <ActivityTest ride={r} kind={testKind} streams={streams} profile={profile} mine={data.mine} />}
       {refused && <p class="muted small" style="margin-top:14px">Not matched to a planned session: you said it was a different workout from {refusedW?.name ?? 'the session'} on {fmtDate(refused.date)}.</p>}
 
       {!p && (r.sport === 'strength' || r.sport === 'mobility' || r.sport === 'walk') && (
@@ -782,7 +782,7 @@ function ActivityStcTest({ ride: r, profile }: { ride: Ride; profile: NonNullabl
  * the ride seen from another device). Update is offered while the suggestion
  * differs from the setting, so a Keep at the time can be changed later.
  */
-function ActivityTest({ ride: r, kind, streams, profile }: { ride: Ride; kind: 'ramp' | '20min'; streams: StreamSet | null; profile: NonNullable<AppData['profile']> }) {
+function ActivityTest({ ride: r, kind, streams, profile, mine }: { ride: Ride; kind: 'ramp' | '20min'; streams: StreamSet | null; profile: NonNullable<AppData['profile']>; mine: AppData['mine'] }) {
   const [rec, setRec] = useState<Recording | null | undefined>(undefined);
   const [kept, setKept] = useState<TestResult | null | undefined>(undefined);
   const [ctx, setCtx] = useState<RampContext | undefined>(undefined);
@@ -796,6 +796,12 @@ function ActivityTest({ ride: r, kind, streams, profile }: { ride: Ride; kind: '
   }, [r.id]);
   const [own, setOwn] = useState<TestResult | undefined>(undefined);
   if (rec === undefined || kept === undefined || (kind === 'ramp' && !ctx)) return null;
+  // 24 Dec 2026: a ride matched to a test that was not ridden as one, and does not look like one, gives no FTP. What the
+  // rider already acted on (kept) stays as it was.
+  const test = LIBRARY.find((x) => x.test === kind)!;
+  if (!kept && !own && (rec || streams?.watts?.length) && !readAsTest(kind, { name: r.name, testName: test.name, rec: rec ?? undefined, recIs: rec?.workoutId ? findWorkout(mine, rec.workoutId)?.test : undefined, watts: streams?.watts, time: streams?.time })) {
+    return <p class="small" style="margin-top:14px">This ride doesn’t look like {kind === 'ramp' ? 'a ramp test' : 'a 20-minute test'}, so no FTP is taken from it. If it was something else, say so under Correct this activity, below.</p>;
+  }
   const stored = own ?? (rec?.test?.breath && !kept?.breath ? rec.test : undefined) ?? kept ?? rec?.test;
   // Part A (4 Nov 2026): a ramp worked out before the ramp was judged is read again from its recording on this computer, keeping what the rider chose.
   // Shown, not saved: it is kept only when the rider acts on it.

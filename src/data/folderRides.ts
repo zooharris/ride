@@ -134,11 +134,12 @@ export function ridesPass(store: FolderStore, onChanged: () => void = () => {}):
       }
       await setSetting(KEPT, { names: kept.names, seen: [...seen] });
       if (added.length) {
-        // Worked out and scored in the background, matched to planned sessions, and made one with any second copy.
+        // Worked out and scored in the background, made one with any second copy, and only then matched to planned
+        // sessions (24 Dec 2026): matched first, a second copy could complete another session planned that day.
         const { pairAdded, mergeFileCopies } = await import('../import/importer');
         const { startChangeOver } = await import('../sync/syncService');
-        await pairAdded(added).catch(() => undefined);
         await mergeFileCopies().catch(() => undefined);
+        await pairAdded(added).catch(() => undefined);
         void startChangeOver().catch(() => undefined);
         onChanged();
       }

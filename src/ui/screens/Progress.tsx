@@ -44,7 +44,7 @@ import { ZONE_KEY, fullNameTip } from '../glossary';
 import { RAMP_FRESH_DAYS } from '../../player/stcTest';
 import { LIBRARY } from '../../library/workouts';
 import { EXERCISES } from '../../library/strength';
-import { resultFromStreams, stcResultKey, testResultKey, type TestResult } from '../../player/tests';
+import { readAsTest, resultFromStreams, stcResultKey, testResultKey, type TestResult } from '../../player/tests';
 import { go } from '../router';
 import { ProgressCoach, CardCoachLine, useProgressCoach, type ProgressCoachState } from '../ProgressCoach';
 import { Measures } from '../../engine/measures';
@@ -1382,6 +1382,7 @@ export function useTests(data: AppData): TestEntry[] {
     (async () => {
       const recs = await db.recordings.filter((r) => !!r.test && r.status !== 'discarded').toArray();
       const byRide = new Map(recs.filter((r) => r.activityId).map((r) => [r.activityId!, r]));
+      const allRecs = new Map((await db.recordings.toArray()).flatMap((r) => [r.activityId, r.localId].filter((x): x is string => !!x).map((x) => [x, r] as const)));
       const kept = new Map((await db.settings.where('key').startsWith(testResultKey('')).toArray()).map((s) => [s.key.slice(testResultKey('').length), s.value as TestResult]));
       for (const s of await db.settings.where('key').startsWith(stcResultKey('')).toArray()) kept.set(s.key.slice(stcResultKey('').length), s.value as TestResult);
       const kindOf = (r: Ride): TestEntry['kind'] | undefined => {
@@ -1394,7 +1395,12 @@ export function useTests(data: AppData): TestEntry[] {
         const kind = kindOf(r);
         if (!kind) continue;
         let result = kept.get(r.id) ?? byRide.get(r.id)?.test;
-        if (!result && kind !== 'stc') { const st = await cachedRecording(r.id); if (st) result = resultFromStreams(kind, st.watts, st.heartrate, data.profile?.weightKg, st.time); }
+        if (!result && kind !== 'stc') {
+          const st = await cachedRecording(r.id), rec = allRecs.get(r.id);
+          // 24 Dec 2026: only a ride that was the test, or has its shape, is read as one; another ride matched to it is not a test.
+          if ((st?.watts?.length || rec) && !readAsTest(kind, { name: r.name, testName: LIBRARY.find((x) => x.test === kind)!.name, rec, recIs: rec?.workoutId ? findWorkout(data.mine, rec.workoutId)?.test : undefined, watts: st?.watts, time: st?.time })) continue;
+          if (st) result = resultFromStreams(kind, st.watts, st.heartrate, data.profile?.weightKg, st.time);
+        }
         list.push({ key: r.id, date: r.date, kind, result, rideId: r.id });
       }
       for (const rec of recs) if (!rec.activityId || !data.rides.some((x) => x.id === rec.activityId)) list.push({ key: rec.id, date: rec.date, kind: rec.test!.kind, result: rec.test });

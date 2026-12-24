@@ -63,7 +63,7 @@ function century(opts: { id: string; name: string; total: number }): Workout {
 /** A group ride, outdoors: tempo with surges, two climbs, a sprint, then zone 2 home. */
 function group(opts: { id: string; name: string; total: number }): Workout {
   const blocks: WorkoutBlock[] = [...warmUp(),
-    st(10, 0.83, { label: 'Tempo in the group' }), st(2, 1.05, { label: 'Surge' }), st(8, 0.83), st(4, 1.0, { label: 'Climb' }), st(5, 0.6, { label: 'Zone 2' }),
+    st(10, 0.83, { label: 'Tempo in the group', cues: [{ at: 0, text: 'Tempo in the group. Stay near the front and ride smoothly.' }, { at: 30, text: 'A fast group ride is mostly tempo, with short, harder efforts when the pace goes up.', kind: 'why' }, { at: -60, text: 'Last minute of tempo. The pace goes up next.' }] }), st(2, 1.05, { label: 'Surge' }), st(8, 0.83), st(4, 1.0, { label: 'Climb' }), st(5, 0.6, { label: 'Zone 2' }),
     st(10, 0.835), allOut(15, 'Sprint, all out', [{ at: 0, text: 'Sprint! As hard as you can until it ends.' }]), st(5, 0.6, { label: 'Zone 2' }), st(5, 1.0, { label: 'Climb' }), st(3, 0.6, { label: 'Zone 2' }), st(1, 1.1, { label: 'Finish' })];
   const used = 25 + 53.25;
   blocks.push(z2(opts.total - used - 5, { label: 'Zone 2 home' }));

@@ -21,8 +21,8 @@ const at = (seconds: number, text: string): Cue => ({ at: seconds, text });
 const rec = (minutes: number, text = 'Recover. Pedal easily, and let your breathing settle.'): WorkoutStep => easy(minutes, { label: 'Recover', cues: [say(text)] });
 const LAST = lastRep('The last one. Finish it as well as the first.');
 /** A sprint and the easy riding that fills the rest of its minutes. */
-const sprint = (seconds: number, minutes: number, go: string, off = 'Easy. Let your legs recover completely.'): WorkoutStep[] => [
-  allOut(seconds, 'Sprint, all out', [say(go), lastRep('The last sprint. As quick as the first.')]),
+const sprint = (seconds: number, minutes: number, go: string, off = 'Easy. Let your legs recover completely.', last = 'The last sprint. As quick as the first.'): WorkoutStep[] => [
+  allOut(seconds, 'Sprint, all out', [say(go), lastRep(last)]),
   easySecs(minutes * 60 - seconds, { label: 'Easy', cues: [say(off)] })];
 
 export const BATCH3: Workout[] = [
@@ -74,18 +74,18 @@ export const BATCH3: Workout[] = [
   ride({ id: 'c-vo2-thr-75', name: 'Neighbor Mountain', subtitle: 'VO2max 4 × 2, then threshold 2 × 10', family: 'vo2max', bases: BOTH,
     purpose: 'Four two-minute VO2max efforts that leave you breathing very hard, while your legs are fresh, then two ten-minute efforts at threshold, which is about your FTP. The long rests in the first part save your legs for the second.',
     physiology: 'Two abilities in one ride: riding very hard for a couple of minutes, and holding a hard, steady effort for ten.',
-    blocks: [warm(12), rep(4, 'VO2max', st(2, 1.07, { label: 'VO2max', cues: [say('Two minutes above threshold. Quick to the target, then even.'), LAST] }), rec(5, 'Recover. Five easy minutes.')),
+    blocks: [warm(12), rep(4, 'VO2max', st(2, 1.07, { label: 'VO2max', cues: [say('Two minutes above threshold. Quick to the target, then even.'), lastRep('The last two-minute effort. Finish it as well as the first.')] }), rec(5, 'Recover. Five easy minutes.')),
       rep(2, 'Threshold', st(10, 0.98, { label: 'Threshold', cues: [say('Threshold now: hard and steady. Settle into it.'), lastMinute('Last minute. Hold it even.')] }), rec(4)), cool(7)] }),
   ride({ id: 'c-vo2-ss-75', name: 'Knob Mountain', subtitle: 'VO2max 5 × 2, then 20 at sweet spot', family: 'vo2max', bases: BOTH,
     purpose: 'Five two-minute VO2max efforts that leave you breathing very hard, then twenty steady minutes at sweet spot, a firm effort just below your threshold. The second part asks you to settle down and hold one pace.',
     physiology: 'Your ability to ride hard for two minutes at a time, and then hold a firm effort on legs that have already worked.',
-    blocks: [warm(12), rep(5, 'VO2max', st(2, 1.06, { label: 'VO2max', cues: [say('Lift over threshold for two minutes. Deep, steady breaths.'), LAST] }), rec(4.5, 'Recover. Easy, until your breathing settles.')),
+    blocks: [warm(12), rep(5, 'VO2max', st(2, 1.06, { label: 'VO2max', cues: [say('Lift over threshold for two minutes. Deep, steady breaths.'), lastRep('The last two-minute effort. Finish it as well as the first.')] }), rec(4.5, 'Recover. Easy, until your breathing settles.')),
       st(20, 0.91, { label: 'Sweet spot', cues: [say('Twenty minutes of sweet spot. Find a rhythm and stay in it.'), at(600, 'Halfway. Relax your hands and shoulders.'), lastMinute('Last minute. Steady to the end.')] }), cool(10.5)] }),
   ride({ id: 'c-vo2-long-150', name: 'Mount Pleasant', subtitle: 'Long 2:30 with VO2max 6 × 2', family: 'vo2max', bases: BOTH,
     purpose: 'Two and a half hours, mostly easy zone 2, with six two-minute climbs above threshold in the middle hour and twenty minutes at tempo, a comfortably hard effort, near the end. The hard efforts are short and well apart.',
     physiology: 'Your endurance on a long ride with hills, and your ability to ride briskly near the end of it.',
     blocks: [warm(15), z2(25, { cues: [say('Zone 2. Easy and steady; start eating in the first half hour.')] }),
-      rep(6, 'Every ten minutes', st(2, 1.07, { label: 'VO2max', cues: [say('A short, firm climb: two minutes above threshold.'), LAST] }), z2(8, { cues: [say('Back to zone 2. Let the breathing come down as you ride.')] })),
+      rep(6, 'Every ten minutes', st(2, 1.07, { label: 'VO2max', cues: [say('A short, firm climb: two minutes above threshold.'), lastRep('The last short climb. Finish it as well as the first.')] }), z2(8, { cues: [say('Back to zone 2. Let the breathing come down as you ride.')] })),
       st(20, 0.81, { label: 'Tempo', cues: [say('Tempo for twenty minutes. Brisk, smooth, breathing under control.'), lastMinute('Last minute of tempo.')] }),
       z2(20, { cues: [say('Zone 2 for the way home. Drink, and keep the pedals turning.')] }), cool(10)] }),
 
@@ -101,8 +101,8 @@ export const BATCH3: Workout[] = [
   ride({ id: 'c-sprint-2x4x6', name: 'Ferry Farm', subtitle: 'Sprints, two sets of 4 × 6 seconds', family: 'anaerobic', bases: BOTH,
     purpose: 'Two sets of four all-out sprints of six seconds: the first set seated, the second standing, with a longer easy spell between. You learn how each position feels at full power.',
     physiology: 'Your sprint, both seated and standing, so that you can use whichever the moment calls for.',
-    blocks: [warm(12), rep(4, 'Seated sprints', ...sprint(6, 3, 'Sprint, seated! Hold the bars firmly and spin it up.')), easy(3, { label: 'Between sets', cues: [say('Three more easy minutes. The next four are standing.')] }),
-      rep(4, 'Standing sprints', ...sprint(6, 3, 'Sprint, standing! Drive down through each stroke.')), cool(6)] }),
+    blocks: [warm(12), rep(4, 'Seated sprints', ...sprint(6, 3, 'Sprint, seated! Hold the bars firmly and spin it up.', undefined, 'The last seated sprint. As quick as the first.')), easy(3, { label: 'Between sets', cues: [say('Three more easy minutes. The next four are standing.')] }),
+      rep(4, 'Standing sprints', ...sprint(6, 3, 'Sprint, standing! Drive down through each stroke.', undefined, 'The last standing sprint. As quick as the first.')), cool(6)] }),
   ride({ id: 'c-an-14x20', name: 'Veach Gap', subtitle: 'Short surges 14 × 20 seconds', family: 'anaerobic', bases: POWER,
     purpose: 'Fourteen twenty-second pushes far above threshold, one every three minutes. It is the kind of effort that closes a gap to another rider or gets you over the top of a rise. You have time to be ready for each one.',
     physiology: 'Your ability to make a short, very hard effort many times in one ride.',

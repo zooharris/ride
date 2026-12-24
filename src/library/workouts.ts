@@ -33,7 +33,7 @@ export const CORE: Workout[] = [
   lib({ id: 'lib-opener', name: 'Openers', family: 'recovery', phases: ['peak', 'taper'], bases: ['power'],
     purpose: 'For the day before an event: a short ride with three brisk one-minute efforts and a fourth that is a clear step harder. They remind your legs what a hard effort feels like without tiring them. You should finish with plenty left.',
     physiology: 'Practice, not fitness. A few short efforts let you practice the change from easy to hard, so it feels familiar when the event begins.',
-    blocks: [warm(10), rep(3, 'Openers', st(1, 1.0), easy(3)), st(1, 1.2, { label: 'Last opener', cues: [{ at: 0, text: 'One last minute, a clear step harder than the others.' }] }), cool(10)] }),
+    blocks: [warm(10), rep(3, 'Openers', st(1, 1.0, { cues: [{ at: 0, text: 'A short hard effort. Lift the pace and hold it.' }, { at: 0, text: 'The third. Same effort as the others.', rep: 'last' }, { at: 25, text: 'These short efforts remind your legs what hard riding feels like. They should not tire you.', rep: 1, kind: 'why' }] }), easy(3)), st(1, 1.2, { label: 'Last opener', cues: [{ at: 0, text: 'One last minute, a clear step harder than the others.' }] }), cool(10)] }),
 
   // Endurance
   lib({ id: 'lib-z2-60', name: 'Foundation 60', family: 'endurance', phases: ['base', 'build', 'any'], bases: ['power', 'hr'],
@@ -75,7 +75,7 @@ export const CORE: Workout[] = [
   lib({ id: 'lib-ss-long', name: 'Sweet Spot 3 x 12, then threshold', family: 'sweetspot', phases: ['build'], bases: ['power', 'hr'],
     purpose: 'Three twelve-minute efforts at sweet spot, a firm effort just below your threshold, then ten minutes a clear step harder, at threshold. It takes eighty minutes, and the hardest part comes last.',
     physiology: 'Your ability to go harder at the end of a ride, when your legs have already done half an hour of firm work.',
-    blocks: [warm(12), rep(3, 'Sweet spot', st(12, 0.885), easy(4)), st(10, 0.99, { label: 'Threshold' }), cool(10)] }),
+    blocks: [warm(12), rep(3, 'Sweet spot', st(12, 0.885, { cues: [{ at: 0, text: 'Sweet spot: firm, but an effort you can keep up. Relax your shoulders.' }, { at: 0, text: 'The last at sweet spot. Hold it steady: ten minutes at threshold come next.', rep: 'last' }, { at: -60, text: 'Last minute. Hold it to the end.' }] }), easy(4)), st(10, 0.99, { label: 'Threshold' }), cool(10)] }),
 
   // Threshold
   lib({ id: 'lib-thr-2x20', name: 'Threshold 2 x 20, building leg speed', family: 'threshold', phases: ['build', 'peak'], bases: ['power', 'hr'],

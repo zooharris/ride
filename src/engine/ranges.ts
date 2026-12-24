@@ -266,7 +266,7 @@ export function rideVersion(w: Workout, where: Where, ftp = 0): Workout {
   else {
     const typed = own.source === 'mine';
     blocks = mapSteps(where === 'outdoor' && own.road ? own.road : own.blocks, (s) => ranged(s, where, typed));
-    if (where === 'outdoor' && !own.road) blocks = joinBlocks(blocks, where);
+    if (where === 'outdoor' && !own.road) blocks = mapSteps(joinBlocks(blocks, where), roadCues);
     blocks = withWatts(blocks, ftp, where);
   }
   const out: Workout = { ...own, blocks, shown: { where, ftp } };
@@ -277,6 +277,9 @@ export function rideVersion(w: Workout, where: Where, ftp = 0): Workout {
   m.set(key, out);
   return out;
 }
+
+/** A step's cues as the road version says them. */
+const roadCues = (s: WorkoutStep): WorkoutStep => (s.cues?.some((c) => c.road) ? { ...s, cues: s.cues.map(({ road, ...c }) => (road ? { ...c, text: road } : c)) } : s);
 
 /** A test's set watts, with the range it is judged in: easy steps too, since the trainer holds exactly this. */
 function rangedAlways(s: WorkoutStep): WorkoutStep {

@@ -8,10 +8,11 @@ import { clockText } from '../engine/fields';
 import { zoneColoursFor } from '../engine/zones';
 import { buildTimeline, totalSeconds } from '../cycling/player/timeline';
 import type { Basis, Workout } from '../cycling/engine/types';
-import { targetBand, type TimelineStep } from '../cycling/player/timeline';
+import type { TimelineStep } from '../cycling/player/timeline';
 import { workoutStats } from '../cycling/engine/workout';
 import type { Live } from '../engine/recorder';
 import { metricsOf } from '../engine/figures';
+import { bandFor } from '../engine/unknown';
 import type { WorkoutNow } from '../engine/workoutRun';
 import { hub, isNative } from '../hub';
 import type { Settings } from '../settings';
@@ -91,7 +92,7 @@ export function Preview({ workout, basis: planned, plannedId, when, brief, back,
   const profile = hub.profile(), tl = buildTimeline(workout, profile), total = totalSeconds(tl), stats = workoutStats(workout.blocks, metricsOf(hub.settings));
   const hard = tl.filter((s) => s.work).reduce((n, s) => n + s.seconds, 0);
   const cols = zoneColoursFor(hub.settings.theme);
-  const band = (s: TimelineStep) => targetBand(s, basis, profile, basis === 'power' ? scale : 1).text;
+  const band = (s: TimelineStep) => bandFor(s, basis, profile, scale).text;
   // Steps are listed the way the workout is built (board 262): each repeated set under its own heading.
   const entries = stepEntries(workout, tl);
   const colour = (s: TimelineStep) => cols[Math.max(0, Math.min(6, s.zone - 1))];
@@ -205,16 +206,17 @@ export function WorkoutPage({ live: live2, settings, n, onHoldField, endRide, op
     const ro = new ResizeObserver(read); ro.observe(el); return () => ro.disconnect();
   }, [fieldsBox.current]);
   if (n.done) {
-    const sets = run.results().filter((r) => r.work && r.secs > 5), all = sets.reduce((a, r) => a + r.secs, 0);
-    const on = all ? sets.reduce((a, r) => a + r.onTarget * r.secs, 0) / all : 0, avg = sets.filter((r) => r.average != null);
+    // A step ridden by feel or all out had no target, so it is not counted as missed.
+    const sets = run.results().filter((r) => r.work && r.secs > 5), aimed = sets.filter((r) => r.band.high > 0), all = aimed.reduce((a, r) => a + r.secs, 0);
+    const on = all ? aimed.reduce((a, r) => a + r.onTarget * r.secs, 0) / all : 0, avg = sets.filter((r) => r.average != null);
     return (
       <div class="wk-page done">
         <div class="cap"><span>Workout complete</span></div>
         <b class="wk-title">{n.name}</b>
-        <div class="wk-facts">{sets.length ? <div><b>{Math.round(on * 100)}%</b><small>of hard time on target</small></div> : null}<div><b>{sets.length}</b><small>hard {sets.length === 1 ? 'step' : 'steps'} ridden</small></div>{avg.length ? <div><b>{Math.round(avg.reduce((a, r) => a + r.average!, 0) / avg.length)}</b><small>{unit}, their average</small></div> : null}</div>
+        <div class="wk-facts">{aimed.length ? <div><b>{Math.round(on * 100)}%</b><small>of hard time on target</small></div> : null}<div><b>{sets.length}</b><small>hard {sets.length === 1 ? 'step' : 'steps'} ridden</small></div>{avg.length ? <div><b>{Math.round(avg.reduce((a, r) => a + r.average!, 0) / avg.length)}</b><small>{unit}, their average</small></div> : null}</div>
         <div class="card"><WorkoutBars workout={run.workout} /></div>
         <div class="card wk-steps scrolls">
-          {sets.map((r) => <div class="wk-step-row"><div class="grow"><div class="strong">{r.name}{r.setNote ? ` · ${r.setNote}` : ''}</div><div class="mute">target {r.band.text}</div></div><div class="wk-step-nums"><b>{r.average != null ? `${Math.round(r.average)} ${unit}` : '–'}</b><small class={r.onTarget >= 0.9 ? 'good' : r.onTarget >= 0.75 ? 'fair' : 'poor'}>{Math.round(r.onTarget * 100)}% on target</small></div></div>)}
+          {sets.map((r) => <div class="wk-step-row"><div class="grow"><div class="strong">{r.name}{r.setNote ? ` · ${r.setNote}` : ''}</div><div class="mute">{r.band.high > 0 ? `target ${r.band.text}` : r.band.text}</div></div><div class="wk-step-nums"><b>{r.average != null ? `${Math.round(r.average)} ${unit}` : '–'}</b>{r.band.high > 0 ? <small class={r.onTarget >= 0.9 ? 'good' : r.onTarget >= 0.75 ? 'fair' : 'poor'}>{Math.round(r.onTarget * 100)}% on target</small> : null}</div></div>)}
           {sets.length ? null : <div class="mute">No hard steps were ridden.</div>}
         </div>
         <div class="grow" />

@@ -25,7 +25,7 @@ async function open(phone, look) {
   const page = await ctx.newPage();
   page.on('pageerror', (e) => faults.push(`${phone} ${look}: page error ${e}`));
   await page.addInitScript(({ look, P }) => {
-    localStorage.setItem('antogoRideSettings', JSON.stringify({ theme: look, autoLook: false, autoLookSet: true, ftp: 264, maxHr: 182, welcomed: true, setupDone: true, swipeHintSeen: true }));
+    localStorage.setItem('antogoRideSettings', JSON.stringify({ theme: look, autoLook: false, autoLookSet: true, ftp: 264, maxHr: 182, lthr: 164, weightKg: 75, welcomed: true, setupDone: true, swipeHintSeen: true }));
     const css = `.screen, .rm-page { padding-top: ${P.top + 10}px !important; padding-bottom: ${P.bottom + 12}px !important; } .tz-panel > .note:not(.warn) { display: none !important; } .tz-spin { animation: none !important; }`;
     document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = css; document.head.appendChild(s); });
   }, { look, P });

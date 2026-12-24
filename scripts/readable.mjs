@@ -304,7 +304,7 @@ for (const look of LOOKS) {
   await ctx.route((u) => u.hostname !== 'localhost' && u.protocol.startsWith('http'), (r) => r.abort());
   tab.on('pageerror', (e) => errors.push(`${look}: ${e.stack}`));
   await tab.addInitScript((look) => {
-    localStorage.setItem('antogoRideSettings', JSON.stringify({ version: 3, metrics: 'effective', units: 'imperial', climbShow: 'off', theme: look, autoLook: false, autoLookSet: true, ftp: 264, maxHr: 182, weightKg: 77, welcomed: true, setupDone: true, swipeHintSeen: true, pages: [0, 1].map((i) => ({ id: `p${i}`, name: `P${i}`, blocks: [{ id: `z${i}`, kind: 'field', field: 'clock', size: 'L' }] })) }));
+    localStorage.setItem('antogoRideSettings', JSON.stringify({ version: 3, metrics: 'effective', units: 'imperial', climbShow: 'off', theme: look, autoLook: false, autoLookSet: true, ftp: 264, maxHr: 182, lthr: 164, weightKg: 77, welcomed: true, setupDone: true, swipeHintSeen: true, pages: [0, 1].map((i) => ({ id: `p${i}`, name: `P${i}`, blocks: [{ id: `z${i}`, kind: 'field', field: 'clock', size: 'L' }] })) }));
     document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = '.screen.ride{padding-top:69px!important;padding-bottom:46px!important}'; document.head.appendChild(s); });
   }, look);
   await tab.goto(`http://localhost:${PORT}/?nosplash`);

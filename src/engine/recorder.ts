@@ -9,7 +9,8 @@ import { stepSensorGrade, type SensorGrade } from './climb';
 import { hrZone, powerZone } from './zones';
 import { FirstSeconds, PowerRun, START_S, averagePower, effectivePower, intensityOf, loadOf, weightedPower, WINDOW_S, type PowerSums } from '../cycling/engine/ridePower';
 
-export interface RiderConfig { ftp: number; maxHr: number; weightKg: number; autoPause: boolean }
+/** The rider's numbers a ride is read with; 0 while not known (engine/unknown). The heart-rate zones come from `lthr`. */
+export interface RiderConfig { ftp: number; maxHr: number; lthr?: number; weightKg: number; autoPause: boolean }
 
 export interface Fix { lat: number; lon: number; alt?: number; acc: number; vacc?: number; spd?: number; crs?: number }
 export interface Reading { power?: number; hr?: number; cad?: number; wheelSpd?: number; balance?: number }
@@ -304,7 +305,7 @@ export class Recorder {
   // ── what the fields read ─────────────────────────────────────────────────
 
   live(now: number): Live {
-    const { ftp, maxHr, weightKg } = this.cfg;
+    const { ftp, maxHr, lthr = 0, weightKg } = this.cfg;
     const power = this.fresh(this.cur.power, now, FRESH_MS.power);
     const hr = this.fresh(this.cur.hr, now, FRESH_MS.hr);
     const cad = this.fresh(this.cur.cad, now, FRESH_MS.cad);
@@ -338,7 +339,7 @@ export class Recorder {
       lapIntensity: intensityOf(lapNp, ftp), lapLoad: loadOf(this.lap.movSecs, lapNp, ftp), lastLapNp: last && normPower(last),
       lapP: avgPower(this.lap), lapNp, lapPMax: this.lap.pwN ? this.lap.pwMax : undefined, lastLapP: last ? avgPower(last) : undefined,
       balance: this.fresh(this.cur.balance, now, FRESH_MS.power),
-      hr, hrAvg: avgHr(this.ride), hrMax: this.ride.hrMax || undefined, hrPct: hr != null && maxHr > 0 ? (hr / maxHr) * 100 : undefined, hrZone: hrZone(hr, maxHr), lapHr: avgHr(this.lap), lastLapHr: last ? avgHr(last) : undefined,
+      hr, hrAvg: avgHr(this.ride), hrMax: this.ride.hrMax || undefined, hrPct: hr != null && maxHr > 0 ? (hr / maxHr) * 100 : undefined, hrZone: hrZone(hr, lthr), lapHr: avgHr(this.lap), lastLapHr: last ? avgHr(last) : undefined,
       spd, spdAvg: avgSpeed(this.ride), spdMax: this.ride.spdMax > 0 ? this.ride.spdMax : undefined, lapSpd: avgSpeed(this.lap), lastLapSpd: last ? avgSpeed(last) : undefined,
       cad, cadAvg: avgCad(this.ride), cadMax: this.ride.cadN ? this.ride.cadMax : undefined, lapCad: avgCad(this.lap), lastLapCad: last ? avgCad(last) : undefined,
       dist: this.ride.dist, lapDist: this.lap.dist, movSecs: this.ride.movSecs,
@@ -356,7 +357,9 @@ export interface RideSummary {
   pAvg?: number; pMax?: number; np?: number; intensity?: number; load?: number; kj?: number;
   /** Effective Power, Effective Intensity and Effective Load. Read them through engine/figures: rides saved before Build 1 have none. */
   ep?: number; eIntensity?: number; eLoad?: number;
-  hrAvg?: number; hrMax?: number; cadAvg?: number; spdAvg?: number; spdMax?: number; ftp: number;
+  hrAvg?: number; hrMax?: number; cadAvg?: number; spdAvg?: number; spdMax?: number;
+  /** The FTP the ride was scored with; 0 when it was not known, and the ride then has no intensity or load. */
+  ftp: number;
 }
 export interface RideRecord {
   id: string; start: number; summary: RideSummary; laps: Totals[]; samples: Samples; name?: string;

@@ -28,7 +28,7 @@ function WatchPicture({ page, pages, selected, onPick }: { page: WatchPage; page
   const [img, setImg] = useState<{ key: string; png: string; hits: string } | undefined>();
   const hitCanvas = useRef<HTMLCanvasElement | null>(null);
   const s = hub.settings;
-  const key = JSON.stringify([page.id, selected, pages, s.watchLook, s.theme, s.units, s.ftp, s.maxHr]);
+  const key = JSON.stringify([page.id, selected, pages, s.watchLook, s.theme, s.units, s.ftp, s.maxHr, s.lthr, s.weightKg]);
   useEffect(() => {
     if (!native?.watchPicture) return;
     let gone = false;

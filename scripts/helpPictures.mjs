@@ -17,7 +17,7 @@ for (const w of [320, 393, 440]) for (const look of ['night', 'day', 'black', 'r
   const ctx = await browser.newContext({ viewport: { width: w, height: 800 }, deviceScaleFactor: 2, hasTouch: true });
   const page = await ctx.newPage(), where = `${w} ${look}`;
   page.on('pageerror', (e) => faults.push(`${where}: page error ${e}`));
-  await page.addInitScript((look) => localStorage.setItem('antogoRideSettings', JSON.stringify({ version: 3, theme: look, autoLook: false, autoLookSet: true, ftp: 250, maxHr: 182, welcomed: true, setupDone: true, swipeHintSeen: true })), look);
+  await page.addInitScript((look) => localStorage.setItem('antogoRideSettings', JSON.stringify({ version: 3, theme: look, autoLook: false, autoLookSet: true, ftp: 250, maxHr: 182, lthr: 164, weightKg: 75, welcomed: true, setupDone: true, swipeHintSeen: true })), look);
   await page.goto(`http://localhost:${PORT}/?nosplash`);
   await page.getByRole('button', { name: /^Menu/ }).click();
   await page.getByRole('button', { name: /^Help/ }).click();

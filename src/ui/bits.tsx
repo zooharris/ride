@@ -3,6 +3,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Family } from '../engine/fields';
 import { hub } from '../hub';
+import { NOT_KNOWN } from '../cycling/engine/known';
 
 /** The Antogo logo, from the approved artwork: the reverse version on dark grounds, the standard one on white. */
 export function Logo({ height, onDark }: { height: number; onDark?: boolean }) {
@@ -34,19 +35,21 @@ export const timeText = (ms: number) => new Date(ms).toLocaleTimeString(undefine
  * A valid number is kept as it is typed; anything else returns to the stored value when the box is left.
  */
 export function NumberField({ label, value, unit, set, min, max, help }: { label: string; value: number; unit: string; set: (v: number) => void; min: number; max: number; help?: string }) {
-  const [text, setText] = useState(String(value));
+  // A number not known (0) is an empty box that says so, never a figure to be left as it is (24 Dec).
+  const words = (v: number) => (v > 0 ? String(v) : '');
+  const [text, setText] = useState(words(value));
   const [bad, setBad] = useState(false);
   const editing = useRef(false);
-  useEffect(() => { if (!editing.current) setText(String(value)); }, [value]);
+  useEffect(() => { if (!editing.current) setText(words(value)); }, [value]);
   const read = (t: string) => { const v = Number(t.replace(',', '.')); return t.trim() !== '' && Number.isFinite(v) && v >= min && v <= max ? v : undefined; };
   return (
     <label class="field"><span>{label}</span>
       <div class="with-unit">
-        <input type="text" inputMode="decimal" autocomplete="off" enterkeyhint="done" class={bad ? 'bad' : ''} value={text}
+        <input type="text" inputMode="decimal" autocomplete="off" enterkeyhint="done" class={bad ? 'bad' : ''} value={text} placeholder={value > 0 ? '' : NOT_KNOWN}
           onFocus={(e) => { editing.current = true; (e.target as HTMLInputElement).select(); }}
-          onInput={(e) => { const t = (e.target as HTMLInputElement).value; setText(t); const v = read(t); setBad(v == null); if (v != null) set(v); }}
+          onInput={(e) => { const t = (e.target as HTMLInputElement).value; setText(t); const v = read(t); setBad(v == null && !(t.trim() === '' && !(value > 0))); if (v != null) set(v); }}
           onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
-          onBlur={() => { editing.current = false; setBad(false); setText(String(read(text) ?? value)); }} />
+          onBlur={() => { editing.current = false; setBad(false); setText(words(read(text) ?? value)); }} />
         <i>{unit}</i>
       </div>
       {bad ? <small class="bad">Enter a number from {min} to {max}.</small> : help ? <small>{help}</small> : null}

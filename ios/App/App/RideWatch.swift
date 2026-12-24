@@ -185,7 +185,7 @@ final class RideWatch: NSObject, WCSessionDelegate {
     private static let radarFull = "6a4e3204-667b-11e3-949a-0800200c9a66"
     /// The phone's zone names and colors (src/engine/zones.ts; a test holds the two together).
     private static let powerNames = ["Recovery", "Endurance", "Tempo", "Threshold", "VO2max", "Anaerobic", "Sprint"]
-    private static let heartNames = ["Recovery", "Endurance", "Tempo", "Threshold", "VO2max", "Anaerobic", "Neuromuscular"]
+    private static let heartNames = ["Recovery", "Endurance", "Tempo", "Threshold", "VO2max", "Anaerobic", "Sprint"]
     private static let colors = ["#d3dcec", "#3B8FFF", "#2EE6A6", "#FFC53D", "#FF9636", "#FF4D6A", "#D17BFF"]
 
     private var rideTime: Double { rideBase + (st == "recording" ? max(0, Date().timeIntervalSince(rideAt)) : 0) }

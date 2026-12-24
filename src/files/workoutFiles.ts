@@ -89,6 +89,7 @@ export function readErgMrc(text: string, fileName: string, riderFtp: number, id 
   const headVal = (k: string) => new RegExp(`^\\s*${k}\\s*=\\s*(.+)$`, 'im').exec(head)?.[1]?.trim();
   const fileFtp = Number(headVal('FTP'));
   const ftp = Number.isFinite(fileFtp) && fileFtp > 0 ? fileFtp : riderFtp;
+  if (!mrc && !(ftp > 0)) throw new Error('This file gives its targets in watts, and your FTP is not known yet. Set your FTP in My profile, and then add the file again.');
   const notes: string[] = [];
   if (!mrc && !(Number.isFinite(fileFtp) && fileFtp > 0)) notes.push(`The file gives watts but no FTP; they were read against your FTP of ${Math.round(riderFtp)} W.`);
   const pts = data.split(/\r?\n/).map((l) => l.trim().split(/\s+/).map(Number)).filter((p) => p.length >= 2 && Number.isFinite(p[0]) && Number.isFinite(p[1])).map(([t, v]) => [t * 60, mrc ? v / 100 : v / ftp] as [number, number]);
@@ -143,7 +144,9 @@ export function readFitWorkout(bytes: Uint8Array, fileName: string, profile: Pro
   if (sport != null && sport !== 2 && sport !== 0) throw new Error('That workout is not for the bike.');
   const notes: string[] = [];
   const ladders = rideLadders(profile);
-  const hrShare = (bpm: number) => hrToPowerFraction(bpm / Math.max(1, profile.lthr), ladders.hr, ladders.power);
+  const need = (n: number, what: string, gives: string): number => { if (!(n > 0)) throw new Error(`This file gives its targets in ${gives}, and your ${what} is not known yet. Set it in My profile, and then add the file again.`); return n; };
+  // A share of threshold heart rate, as the share of FTP Antogo writes a step in.
+  const ofLthr = (share: number) => hrToPowerFraction(share, ladders.hr, ladders.power);
   let hrSteps = 0, powerSteps = 0, open = 0;
   // Each step as it stands in the file, with its index; a repeat step folds the ones before it into a set.
   const items: Array<{ idx: number; block: WorkoutBlock }> = [];
@@ -165,7 +168,7 @@ export function readFitWorkout(bytes: Uint8Array, fileName: string, profile: Pro
     let s: WorkoutStep;
     if (tType === TGT_POWER && (lo != null || hi != null)) {
       powerSteps++;
-      const share = (x: number) => (x > 1000 ? (x - 1000) / Math.max(1, profile.ftp) : x / 100);
+      const share = (x: number) => (x > 1000 ? (x - 1000) / need(profile.ftp, 'FTP', 'watts') : x / 100);
       s = step(seconds, share(lo ?? hi!), share(hi ?? lo!), name, cad);
     } else if (tType === TGT_POWER && zone) {
       powerSteps++;
@@ -173,12 +176,12 @@ export function readFitWorkout(bytes: Uint8Array, fileName: string, profile: Pro
       s = step(seconds, z.low, Number.isFinite(z.high) ? z.high : z.low + 0.2, name, cad);
     } else if (tType === TGT_HR && (lo != null || hi != null)) {
       hrSteps++;
-      const share = (x: number) => hrShare(x > 100 ? x - 100 : (x / 100) * profile.maxHr);
+      const share = (x: number) => ofLthr((x > 100 ? x - 100 : (x / 100) * need(profile.maxHr, 'maximum heart rate', 'shares of the maximum heart rate')) / need(profile.lthr, 'threshold heart rate', 'heart rate'));
       s = step(seconds, share(lo ?? hi!), share(hi ?? lo!), name, cad);
     } else if (tType === TGT_HR && zone) {
       hrSteps++;
       const z = ladders.hr[Math.min(6, zone - 1)];
-      s = step(seconds, hrShare(z.low * profile.lthr), hrShare((Number.isFinite(z.high) ? z.high : z.low + 0.05) * profile.lthr), name, cad);
+      s = step(seconds, ofLthr(z.low), ofLthr(Number.isFinite(z.high) ? z.high : z.low + 0.05), name, cad);
     } else {
       // No target: ride as you like. Easy unless the file calls it work.
       s = intensityKind === INT_WARMUP || intensityKind === INT_COOLDOWN || intensityKind === INT_RECOVERY

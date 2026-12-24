@@ -25,7 +25,7 @@ function zoneOf(f: FieldDef, l: Live, s: Settings, v: number | undefined): [numb
   if (raw == null) return undefined;
   const cols = palette(s);
   if (f.zone === 'power') { const z = powerZone(raw, s.ftp); return z ? [z, cols[z - 1]] : undefined; }
-  const z = hrZone(raw, s.maxHr);
+  const z = hrZone(raw, s.lthr);
   return z ? [z, cols[hrZoneColourIndex(z)]] : undefined;
 }
 
@@ -38,11 +38,14 @@ function rangeOf(f: FieldDef, s: Settings, v?: number): [number, number] {
   return f.range!(s, v != null && Number.isFinite(v) ? v : undefined);
 }
 
+/** Whether a field's zones can be drawn: it has some, and the number they are set from is known. */
+const zoned = (f: FieldDef, s: Settings): boolean => (f.zone === 'power' ? s.ftp > 0 : f.zone === 'hr' ? s.lthr > 0 : false);
+
 /** Zone edges along a field's range, as [from, to, colour] in shares of the range. */
 function segments(f: FieldDef, s: Settings, v?: number): Array<[number, number, string]> {
   const [min, max] = rangeOf(f, s, v);
   const cols = palette(s);
-  const bounds = f.zone === 'power' ? powerBounds().map((b) => b * s.ftp) : hrBounds().map((b) => b * s.maxHr);
+  const bounds = f.zone === 'power' ? powerBounds().map((b) => b * s.ftp) : hrBounds().map((b) => b * s.lthr);
   const idx = (i: number) => (f.zone === 'power' ? i : hrZoneColourIndex(i + 1));
   const edges = [min, ...bounds.filter((b) => b > min && b < max), max];
   const first = bounds.filter((b) => b <= min).length;
@@ -61,7 +64,7 @@ const arc = (cx: number, cy: number, r: number, from: number, to: number) => {
 function Dial({ f, s, v, colour }: { f: FieldDef; s: Settings; v: number | undefined; colour: string }) {
   const [min, max] = rangeOf(f, s, v);
   const share = v == null ? undefined : Math.max(0.012, Math.min(0.988, (v - min) / (max - min)));
-  const segs = f.zone ? segments(f, s, v) : undefined;
+  const segs = zoned(f, s) ? segments(f, s, v) : undefined;
   const gap = 0.006;
   const m0 = share == null ? undefined : polar(100, 100, 66, share), m1 = share == null ? undefined : polar(100, 100, 98, share);
   return (
@@ -150,18 +153,18 @@ export function Tile({ id, look, finish, live, settings, recent, across = 1 }: {
   } else if (wanted === 'ring' && f.range) {
     body = (
       <div class="tv ringv"><div class="ring-box">
-        <Ring segs={f.zone ? segments(f, settings, v) : undefined} share={shareOf()} colour={accent} />
+        <Ring segs={zoned(f, settings) ? segments(f, settings, v) : undefined} share={shareOf()} colour={accent} />
         <div class="ring-num">{num()}{unit ? <small>{unit}</small> : null}</div>
       </div></div>
     );
   } else if (wanted === 'tape' && f.range) {
     const [min, max] = rangeOf(f, settings, v);
-    body = <TapeBody num={num()} tape={<Tape min={min} max={max} value={v} segs={f.zone ? segments(f, settings, v) : undefined} colour={accent} wide={across === 1} />} narrow={across !== 1} />;
+    body = <TapeBody num={num()} tape={<Tape min={min} max={max} value={v} segs={zoned(f, settings) ? segments(f, settings, v) : undefined} colour={accent} wide={across === 1} />} narrow={across !== 1} />;
   } else if (wanted === 'bars' && f.trend) {
     const cols = palette(settings);
     const colourOf = (x: number) => {
       if (f.zone === 'power') { const z = powerZone(x, settings.ftp); return z ? cols[z - 1] : 'var(--accent)'; }
-      if (f.zone === 'hr') { const z = hrZone(x, settings.maxHr); return z ? cols[hrZoneColourIndex(z)] : 'var(--accent)'; }
+      if (f.zone === 'hr') { const z = hrZone(x, settings.lthr); return z ? cols[hrZoneColourIndex(z)] : 'var(--accent)'; }
       return 'var(--accent)';
     };
     body = [<div class="tv short">{num()}</div>, <div class="graphic tall barsbox"><Bars data={recent[f.trend.of]} colourOf={colourOf} top={f.range ? rangeOf(f, settings, v)[1] / f.trend.scale(settings) : 0} /></div>];
@@ -169,7 +172,7 @@ export function Tile({ id, look, finish, live, settings, recent, across = 1 }: {
     body = <div class="tv dial"><div class="dial-box"><Dial f={f} s={settings} v={v} colour={accent} /><div class="dial-num">{num()}</div></div></div>;
   } else if (wanted === 'trend' && f.trend) {
     body = [<div class="tv short">{num()}</div>, <div class="graphic tall"><Trend data={recent[f.trend.of]} scale={f.trend.scale(settings)} colour={accent} /></div>];
-  } else if (wanted === 'zonebar' && f.range && f.zone) {
+  } else if (wanted === 'zonebar' && f.range && zoned(f, settings)) {
     const [min, max] = rangeOf(f, settings, v);
     const share = v == null ? undefined : Math.max(0, Math.min(1, (v - min) / (max - min)));
     body = [<div class="tv">{num()}</div>, (

@@ -8,8 +8,9 @@
  *  - each step's average and the share of it ridden on target, kept for the end.
  */
 import type { Basis, Profile, Workout } from '../cycling/engine/types';
-import { buildTimeline, stepAt, targetBand, totalSeconds, type TimelineStep } from '../cycling/player/timeline';
+import { buildTimeline, stepAt, totalSeconds, type TimelineStep } from '../cycling/player/timeline';
 import { THRESHOLDS } from './thresholds';
+import { bandFor } from './unknown';
 import { PowerRun, START_S, addWhole, averagePower, effectivePower, noPower, type PowerSums } from '../cycling/engine/ridePower';
 import type { MetricFamily } from './figures';
 import type { Samples } from './recorder';
@@ -102,7 +103,7 @@ export class WorkoutRun {
     this.total = totalSeconds(this.timeline);
     this.scale = scale;
   }
-  band(s: TimelineStep): Band { return targetBand(s, this.basis, this.profile, this.basis === 'power' ? this.scale : 1); }
+  band(s: TimelineStep): Band { return bandFor(s, this.basis, this.profile, this.scale); }
   private pos(rode: number): number { return Math.max(0, this.heldAt ?? rode + this.shift); }
   /** Where the workout stands after `rode` seconds of riding, judged against a reading (watts or beats a minute). */
   at(rode: number, reading?: number): WorkoutNow | undefined {

@@ -28,7 +28,7 @@ async function open(phone, look, o = {}) {
   const page = await ctx.newPage();
   page.on('pageerror', (e) => faults.push(`${phone} ${look}: page error ${e}`));
   await page.addInitScript(({ look, P, o, KNOWN }) => {
-    const set = { theme: look, autoLook: false, autoLookSet: true, ftp: 264, maxHr: 182, welcomed: !o.welcome, setupDone: !o.welcome, swipeHintSeen: true, ...(o.known ? { sensors: KNOWN } : {}) };
+    const set = { theme: look, autoLook: false, autoLookSet: true, ftp: 264, maxHr: 182, lthr: 164, weightKg: 75, welcomed: !o.welcome, setupDone: !o.welcome, swipeHintSeen: true, ...(o.known ? { sensors: KNOWN } : {}) };
     localStorage.setItem('antogoRideSettings', JSON.stringify(set));
     const css = `.screen, .rm-page, .hero { padding-top: ${P.top + 10}px !important; padding-bottom: ${P.bottom + 12}px !important; }`;
     document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = css; document.head.appendChild(s); });

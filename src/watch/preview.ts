@@ -10,17 +10,19 @@ import { watchFrame, type WatchFrame } from './frame';
 import { watchFieldValues, watchFieldList, WATCH_KINDS, type WatchPage, type WatchPageKind } from './pages';
 import { watchLookFor } from './look';
 import { field } from '../engine/fields';
+import { EXAMPLE, onlyKnownReadings, type RiderNumbers } from '../engine/unknown';
 
-/** Sample readings for the picture, following the rider's own FTP and maximum heart rate so the zone shown is theirs. */
-export function sampleWatchLive(ftp: number, maxHr: number): Live {
-  return {
+/** Sample readings for the picture, following the rider's own FTP and maximum heart rate so the zone shown is theirs; an example ride's while those are not known. */
+export function sampleWatchLive(n: RiderNumbers): Live {
+  const ftp = n.ftp || EXAMPLE.ftp, maxHr = n.maxHr || EXAMPLE.maxHr;
+  return onlyKnownReadings({
     state: 'recording', moving: true, power: ftp * 0.93, p3: ftp * 0.94, p5: ftp * 0.94, p10: ftp * 0.92, p30: ftp * 0.9, pAvg: ftp * 0.78, pMax: ftp * 2.4, np: ftp * 0.86,
     ep: ftp * 0.81, eIntensity: 0.81, eLoad: 82, lapEp: ftp * 0.88, lapEIntensity: 0.88, lapELoad: 11, lastLapEp: ftp * 0.83, lapIntensity: 0.92, lapLoad: 12, lastLapNp: ftp * 0.87,
     intensity: 0.86, pctFtp: 94, pZone: 4, wkg: 3.3, kj: 946, load: 96, lapP: ftp * 0.9, lapNp: ftp * 0.92, lapPMax: ftp * 1.9, lastLapP: ftp * 0.84, balance: 49,
     hr: maxHr * 0.84, hrAvg: maxHr * 0.78, hrMax: maxHr * 0.95, hrPct: 84, hrZone: 4, lapHr: maxHr * 0.83, spd: 8.22, spdAvg: 8.1, spdMax: 17.2, lapSpd: 8.4,
     cad: 88, cadAvg: 87, cadMax: 118, lapCad: 90, dist: 37980, lapDist: 4020, movSecs: 4360, elapsed: 4710, lapSecs: 492, lapN: 4,
     alt: 138, asc: 378, desc: 351, grade: 2.4, vam: 520, heading: 0, kcal: 946, gpsAcc: 5, rtLeft: 21400, rtEta: 11 * 60 + 42,
-  } as Live;
+  } as Live, n);
 }
 
 /** The pages in the order the crown turns through them, with the one being edited shown even while it is hidden. */
@@ -47,7 +49,7 @@ export interface PreviewInput { pages: WatchPage[]; selectedId: string; settings
 export function previewFrame(i: PreviewInput): WatchFrame {
   const s = i.settings;
   const shown = previewPages(i.pages, i.selectedId);
-  const live = sampleWatchLive(s.ftp, s.maxHr);
+  const live = sampleWatchLive(s);
   const lk = watchLookFor(s.watchLook, s.theme);
   const kind = shown.find((p) => p.id === i.selectedId)?.kind;
   const f = watchFrame({

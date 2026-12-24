@@ -175,7 +175,7 @@ export function stepTargets(step: WorkoutStep, profile: Profile): { watts: strin
   if (step.fixedWatts != null) return { watts: `${step.fixedWatts}`, bpm: '' };
   const s = stepShown(step, profile.ftp);
   const [lo, hi] = s.watts ?? [0, 0];
-  if (s.noFloor) return { watts: `up to ${hi}`, bpm: `up to ${Math.round(powerToHrFraction(s.intensityHigh ?? s.intensity, rideHrZones(profile), ridePowerZones(profile)) * profile.lthr)}` };
+  if (s.noFloor) return { watts: `up to ${hi}`, bpm: `up to ${Math.floor(powerToHrFraction(s.intensityHigh ?? s.intensity, rideHrZones(profile), ridePowerZones(profile)) * profile.lthr + 1e-6)}` };
   const b = hrRangeOf(s.intensity, s.intensityHigh ?? s.intensity, profile);
   return { watts: s.single ? `${Math.round(middleOf(s) * profile.ftp)}` : `${lo}–${hi}`, bpm: `${b.low}–${b.high}` };
 }

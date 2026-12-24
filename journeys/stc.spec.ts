@@ -165,7 +165,7 @@ test('a ramp test, the STC test on a later day, "Use these", and the same number
   await looksRight(s, info, 'The test, afterwards');
   // The Library's hard rides say what they would ask, and the Lab has FTP over time.
   await go(page, '#/workout/lib-vo2-5x3');
-  await expect(page.locator('.stc-demand')).toContainText(/STC demand: (Low|Moderate|High|Very high|Beyond your STC)/);
+  await expect(page.locator('.stc-demand')).toContainText(/STC demand( on the (trainer|road))?: (Low|Moderate|High|Very high|Beyond your STC)/);
   await page.getByRole('button', { name: /STC demand/ }).click();
   await expect(page.locator('.stc-demand')).toContainText('In use at the end of each effort:');
   await go(page, '#/lab/chart/ftp');

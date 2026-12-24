@@ -2,6 +2,7 @@ import type { Workout } from './types';
 import { rideVersion } from './ranges';
 import { stcDemand, type Stc } from './stc';
 import { ADDED_FOR_STC } from '../library/batch3';
+import { NOT_PROPOSED } from '../library/batch4';
 
 /**
  * Which rides the app proposes to a rider whose STC has been measured (Build 2, Stage C, 24 Dec 2026; the owner's
@@ -33,11 +34,14 @@ export function shownShare(w: Workout, r: RiderStc): number | undefined {
 }
 export const withinStc = (w: Workout, r: RiderStc): boolean => (shownShare(w, r) ?? 0) <= PLAN_STC_MOST;
 
+/** Whether a ride is one the app proposes to anyone (library/batch4, PROPOSE_BATCH4). A rider's own workout, or their edited copy of any ride, always is. */
+export const isProposed = (w: Workout): boolean => w.source === 'mine' || !NOT_PROPOSED.has(w.libraryId ?? w.id);
+
 /**
  * Whether the app may propose a ride at all. The rides added with this rule are for riders whose STC is known, so that
- * nobody else's plan moves because the Library grew.
+ * nobody else's plan moves because the Library grew. Those of batch 4 are proposed to nobody until the owner turns them on.
  */
-export const mayPropose = (w: Workout, r?: RiderStc): boolean => (r ? withinStc(w, r) : !ADDED_FOR_STC.has(w.libraryId ?? w.id));
+export const mayPropose = (w: Workout, r?: RiderStc): boolean => isProposed(w) && (r ? withinStc(w, r) : !ADDED_FOR_STC.has(w.libraryId ?? w.id));
 
 /** The ride of a list that uses the least of the rider's STC; the first of them, where several do. */
 export const leastDemand = (list: Workout[], r: RiderStc): Workout =>

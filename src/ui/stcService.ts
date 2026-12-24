@@ -14,7 +14,7 @@ import { getThresholdCtx } from '../engine/thresholdCtx';
 import { lastVerified, stcDemand, stcOf, stcOn, withStc, type Demand, type Stc, type StcEntry, type StcHistory, type Stretch } from '../engine/stc';
 import type { Profile, Workout } from '../engine/types';
 import { rideVersion } from '../engine/ranges';
-import { mayPropose } from '../engine/stcRule';
+import { isProposed, mayPropose, withinStc } from '../engine/stcRule';
 import { EFFORT_SHARE, nextShare, practiceRamp, RAMP_FRESH_DAYS, rampStretches, type StcFound, type StcSetup } from '../player/stcTest';
 import { rampPowerKey, stcResultKey, testResultKey, type TestResult } from '../player/tests';
 import { cachedRecording, recordingOf } from '../sync/ownService';
@@ -107,16 +107,20 @@ export function proposes(w: Workout, p: Profile | undefined | null): boolean {
   return mayPropose(w, stc && ftp ? { ftp, stc } : undefined);
 }
 
+const aboveStc = (w: Workout, p: Profile): boolean => { const stc = stcInUse(), ftp = knownFtp(p); return !!stc && !!ftp && !withinStc(w, { ftp, stc }); };
+
 /** Added to the STC demand explanation of a ride still to come on the calendar that the plan would not offer now (the owner's choice, 24 Dec 2026); '' for any other. */
-export const placedAbove = (w: Workout, p: Profile): string => (stcInUse() && !proposes(w, p) ? ' Your plan placed this ride before your STC was measured, or you chose it yourself. It stays unless you change it.' : '');
+export const placedAbove = (w: Workout, p: Profile): string => (aboveStc(w, p) ? ' Your plan placed this ride before your STC was measured, or you chose it yourself. It stays unless you change it.' : '');
 
 /**
  * The Library as the Replace list proposes it (24 Dec 2026): for a rider whose STC is measured, without the Library rides
  * that would use too much of it. A rider who looks for one (a search, or their favorites and recent rides) finds it, and
- * their own workouts are always there: the rule is about what the app proposes, not what a rider may ride.
+ * their own workouts are always there: the rule is about what the app proposes, not what a rider may ride. The rides of
+ * batch 4, which the app does not propose yet, are found the same way.
  */
 export function replaceList(all: Workout[], p: Profile | undefined | null, looking: boolean): Workout[] {
-  return looking || !stcInUse() ? all : all.filter((w) => w.source === 'mine' || proposes(w, p));
+  if (looking) return all;
+  return stcInUse() ? all.filter((w) => w.source === 'mine' || proposes(w, p)) : all.filter(isProposed);
 }
 
 const demands = new Map<string, Demand | undefined>();

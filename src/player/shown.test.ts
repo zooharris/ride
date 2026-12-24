@@ -78,6 +78,15 @@ describe('a planned workout’s figures', () => {
     expect(shownPlan(plan, rider).weeks[0].tss).toBe(e.tss + shown(ramp, rider).load!);
     expect(JSON.stringify(plan)).toBe(kept);
   });
+  it('count a day outdoors in the road version, as the calendar does; the plan that is placed is not touched', () => {
+    const w = all.find((x) => x.id === 'b2-sprint-flying')!, load = plannedLoad(w), road = plannedLoad(drawn(w, undefined, 'outdoor'));
+    expect(road).not.toBe(load);
+    // 2026-12-26 is a Saturday, 2026-12-29 a Tuesday.
+    const plan = { weeks: [{ index: 1, tss: 2 * load, hours: 2, phase: 'base', note: 'x', sessions: ['2026-12-26', '2026-12-29'].map((date) => ({ kind: 'ride', type: 'anaerobic', workout: w, seconds: 3600, tss: load, date, reason: '' })) }] } as unknown as Plan, kept = JSON.stringify(plan);
+    const seen = shownPlan(plan, rider, [false, false, false, false, false, false, true]).weeks[0];
+    expect(seen.sessions.map((s) => s.tss)).toEqual([road, load]); expect(seen.tss).toBe(load + road); expect(seen.sessions[0].workout.id).toBe(w.id);
+    expect(shownPlan(plan, rider, Array(7).fill(false))).toBe(plan); expect(JSON.stringify(plan)).toBe(kept);
+  });
   it('are read by the screens from here, and not from the workout as it is written', () => {
     for (const f of ['screens/Today', 'screens/Library', 'screens/Print', 'screens/Plan', 'screens/Workout', 'ChangeSheet'])
       expect(readFileSync(`src/ui/${f}.tsx`, 'utf8'), f).not.toMatch(/workoutStats\(/);

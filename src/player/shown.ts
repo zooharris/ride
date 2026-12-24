@@ -58,12 +58,19 @@ export function shown(written: Workout, rider: Rider, day?: Day, rampStep = step
 /**
  * A plan before it is placed, with the figures its page shows (24 Dec 2026): the Ramp Test as this rider would ride it,
  * and each week's total and hours with it. The plan itself is not touched: it is what goes on the calendar.
+ * `outdoor`: the weekdays ridden outdoors (from Sunday), whose rides count in the road version, as on the calendar.
  */
-export function shownPlan(plan: Plan, rider: Rider): Plan {
-  if (!plan.weeks.some((w) => w.sessions.some((s) => s.workout.test === 'ramp'))) return plan;
+export function shownPlan(plan: Plan, rider: Rider, outdoor: boolean[] = []): Plan {
+  const road = (s: Plan['weeks'][number]['sessions'][number]) => s.kind === 'ride' && s.workout.test !== 'ramp' && !!outdoor[new Date(`${s.date}T00:00:00`).getDay()];
+  if (!plan.weeks.some((w) => w.sessions.some((s) => s.workout.test === 'ramp' || road(s)))) return plan;
   const weeks = plan.weeks.map((w) => {
     let load = 0, seconds = 0;
     const sessions = w.sessions.map((s) => {
+      if (road(s)) {
+        const workout = drawn(s.workout, rider, 'outdoor'), tss = shownLoad(s.workout, rider, 'outdoor');
+        load += tss - s.tss;
+        return { ...s, workout, tss };
+      }
       if (s.workout.test !== 'ramp') return s;
       const x = shown(s.workout, rider);
       load += (x.load ?? 0) - s.tss; seconds += x.seconds - s.seconds;

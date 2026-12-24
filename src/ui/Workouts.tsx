@@ -283,7 +283,7 @@ export function WorkoutPage({ live: live2, settings, n, onHoldField, endRide, op
 /** Where the rider is in the workout, for the step card: "Climb · set 2 of 4" inside a repeated set, else "Step 3 of 22". */
 function whereIn(run: { workout: Workout; timeline: TimelineStep[] }, s: TimelineStep): string {
   for (const e of stepEntries(run.workout, run.timeline)) {
-    if (e.kind === 'set' && s.index >= e.first && s.index < e.first + e.size * e.times) return `${e.label} · set ${Math.floor((s.index - e.first) / e.size) + 1} of ${e.times}`;
+    if (e.kind === 'set' && s.index >= e.first && s.index < e.first + e.size * e.times) return `${e.label} · set\u00a0${Math.floor((s.index - e.first) / e.size) + 1}\u00a0of\u00a0${e.times}`;   // kept on one line
   }
   return `Step ${s.index + 1} of ${run.timeline.length}`;
 }

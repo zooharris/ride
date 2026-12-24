@@ -18,7 +18,7 @@ import type { UnsureNumber } from '../engine/types';
 import { markMine } from '../engine/known';
 import type { Basis, Ride, SessionKind, Wellness, Workout } from '../engine/types';
 import { NO_FLOOR, renderIntervalsText, workoutStats } from '../engine/workout';
-import { defaultHrZoneTops, defaultZonePcts, footHrZones, footLthr as footThreshold, ladderPcts, ladderTops, rideHrZones, rideLadders, ridePowerZones, validTops } from '../engine/zones';
+import { defaultHrZoneTops, defaultZonePcts, footHrZones, footLthr as footThreshold, ladderPcts, hrCeiling, hrTopsUnder, ladderTops, rideHrZones, rideLadders, ridePowerZones, validTops, type Zone } from '../engine/zones';
 import type { Profile } from '../engine/types';
 import { EASY_WALK, bandFractions, hasNoFloor, recoveryBand, stepBand, walkBand, type FootBand } from '../engine/foot';
 import { packWords } from '../engine/units';
@@ -107,10 +107,13 @@ export function applyAthleteNumbers(p: Profile, a: AthleteNumbers): Profile {
   const next: Profile = markMine({ ...p, ftp: a.ftp ?? p.ftp, lthr: a.lthr ?? p.lthr, maxHr: a.maxHr ?? p.maxHr, restingHr: a.restingHr ?? p.restingHr, weightKg: a.weight ?? p.weightKg, footLthr: a.footLthr ?? p.footLthr }, supplied);
   const same = (x?: number[], y?: number[]) => !!x && !!y && x.length === y.length && x.every((v, i) => Math.abs(v - y[i]) <= 1);
   if (a.powerZonePcts && !same(a.powerZonePcts, ladderPcts(ridePowerZones(next)))) { next.powerZoneMode = 'pct'; next.powerZonePcts = a.powerZonePcts; }
-  if (a.hrZoneTops && !same(a.hrZoneTops, ladderTops(rideHrZones(next), next.lthr))) { next.hrZoneMode = 'abs'; next.hrZoneTops = a.hrZoneTops; }
-  if (a.footHrZoneTops && !same(a.footHrZoneTops, ladderTops(footHrZones(next), footThreshold(next)))) { next.footHrZoneMode = 'abs'; next.footHrZoneTops = a.footHrZoneTops; }
+  if (a.hrZoneTops && !same(a.hrZoneTops, sentTops(rideHrZones(next), next.lthr, next.maxHr))) { next.hrZoneMode = 'abs'; next.hrZoneTops = a.hrZoneTops; }
+  if (a.footHrZoneTops && !same(a.footHrZoneTops, sentTops(footHrZones(next), footThreshold(next), next.maxHr))) { next.footHrZoneMode = 'abs'; next.footHrZoneTops = a.footHrZoneTops; }
   return next;
 }
+
+/** Heart-rate zone tops as they are sent, all under the max heart rate sent with them; what comes back is compared with the same. */
+const sentTops = (zones: Zone[], threshold: number, max: number) => hrTopsUnder(ladderTops(zones, threshold), max > threshold ? max : 0);
 
 /** What Save sends: thresholds, and each table in the unit Intervals.icu keeps it in. */
 export function numbersToPush(p: Profile): Parameters<typeof pushAthleteNumbers>[1] {
@@ -120,9 +123,9 @@ export function numbersToPush(p: Profile): Parameters<typeof pushAthleteNumbers>
   return {
     ftp: mine('ftp') ? p.ftp : undefined, lthr: mine('lthr') ? p.lthr : undefined, maxHr: mine('maxHr') ? p.maxHr : undefined,
     powerZonePcts: ladderPcts(ridePowerZones(p)),
-    hrZoneTops: mine('lthr') && mine('maxHr') ? ladderTops(rideHrZones(p), p.lthr) : undefined,
+    hrZoneTops: mine('lthr') && mine('maxHr') ? sentTops(rideHrZones(p), p.lthr, p.maxHr) : undefined,
     footLthr: mine('lthr') || p.footLthr ? footThreshold(p) : undefined,
-    footHrZoneTops: (mine('lthr') || p.footLthr) && mine('maxHr') ? ladderTops(footHrZones(p), footThreshold(p)) : undefined,
+    footHrZoneTops: (mine('lthr') || p.footLthr) && mine('maxHr') ? sentTops(footHrZones(p), footThreshold(p), p.maxHr) : undefined,
   };
 }
 
@@ -744,7 +747,7 @@ function walkEvent(workout: Workout, date: string, profile?: HrProfile) {
 function footTarget(b: FootBand, profile?: HrProfile): string {
   const f = bandFractions(b, profile);
   const lo = hasNoFloor(b) ? Math.round(NO_FLOOR.hr * 100) : Math.round(f.low * 100);
-  return `${lo}-${Math.round(f.high * 100)}% LTHR`;
+  return `${lo}-${Math.min(Math.round(f.high * 100), Math.floor((profile ? hrCeiling(profile, footThreshold(profile)) / footThreshold(profile) || Infinity : Infinity) * 100 + 1e-6))}% LTHR`;
 }
 
 /**

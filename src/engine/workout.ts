@@ -1,7 +1,7 @@
 import type { Basis, Profile, Workout, WorkoutBlock, WorkoutStats, WorkoutStep } from './types';
 import { family, plannedScoring, type MetricFamily } from './metrics';
 import { effectivePower, powerOfSeconds, weightedPower } from './ridePower';
-import { breathTargetOf, hrRangeOf, hrShares, powerToHrFraction, powerZone, rideHrZones, ridePowerZones, POWER_ZONES, type BreathTarget, type Ladders, type Zone } from './zones';
+import { breathTargetOf, bpmFor, hrRangeOf, hrShares, hrTopShare, powerZone, ridePowerZones, POWER_ZONES, type BreathTarget, type Ladders, type Zone } from './zones';
 import { filePercents, kindOf, middleOf, rideVersion, stepShown } from './ranges';
 
 /** Flatten repeats into a plain list of steps, in ride order. */
@@ -136,8 +136,9 @@ function renderStep(step: WorkoutStep, basis: Basis, ftp: number, ladders?: Ladd
   const ends = (): { lo: number; hi: number } => {
     if (basis === 'power') { const f = filePercents(step, ftp); return step.noFloor ? { lo: pct(NO_FLOOR.power), hi: f.hi } : f; }
     const hi = step.intensityHigh ?? step.intensity;
-    const s = step.noFloor ? { lo: NO_FLOOR.hr, hi: powerToHrFraction(hi, ladders?.hr, ladders?.power) } : hrShares(step.intensity, hi, ladders?.hr, ladders?.power);
-    return { lo: pct(s.lo), hi: pct(s.hi) };
+    const s = step.noFloor ? { lo: NO_FLOOR.hr, hi: hrTopShare(hi, ladders) } : hrShares(step.intensity, hi, ladders?.hr, ladders?.power, ladders?.hrMax);
+    // A percentage rounded up could pass the rider's max heart rate by a beat.
+    return { lo: pct(s.lo), hi: Math.min(pct(s.hi), Math.floor((ladders?.hrMax ?? Infinity) * 100 + 1e-6)) };
   };
   // A test's set watts are one number: the trainer in Antogo holds them, and nothing else is sent them.
   const e = ends(), target = step.single && basis === 'power' ? `${pct(middleOf(step))}%` : `${e.lo}-${e.hi}%`;
@@ -180,7 +181,7 @@ export function stepTargets(step: WorkoutStep, profile: Profile): { watts: strin
   if (step.fixedWatts != null) return { watts: `${step.fixedWatts}`, bpm: '' };
   const s = stepShown(step, profile.ftp);
   const [lo, hi] = s.watts ?? [0, 0];
-  if (s.noFloor) return { watts: `up to ${hi}`, bpm: s.noBpm ? '' : `up to ${Math.round(powerToHrFraction(s.intensityHigh ?? s.intensity, rideHrZones(profile), ridePowerZones(profile)) * profile.lthr)}` };
+  if (s.noFloor) return { watts: `up to ${hi}`, bpm: s.noBpm ? '' : `up to ${bpmFor(profile, s.intensityHigh ?? s.intensity)}` };
   const b = hrRangeOf(s.intensity, s.intensityHigh ?? s.intensity, profile);
   return { watts: s.single ? `${Math.round(middleOf(s) * profile.ftp)}` : `${lo}–${hi}`, bpm: s.noBpm ? '' : `${b.low}–${b.high}` };
 }

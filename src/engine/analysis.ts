@@ -1,6 +1,6 @@
 import type { Profile, Workout, WorkoutStep } from './types';
 import { flattenStepsWithSets } from './workout';
-import { hrRangeOf, powerToHrFraction, rideLadders } from './zones';
+import { hrRangeOf, hrTopShare, rideLadders } from './zones';
 import { middleOf, rideVersion } from './ranges';
 
 /**
@@ -94,7 +94,7 @@ export function analyseRide(workout: Workout, profile: Profile, basis: 'power' |
     const topShare = s.intensityHigh ?? s.intensity;
     let lo: number, hi: number;
     if (basis === 'power') [lo, hi] = s.watts ?? [s.noFloor ? 0 : s.intensity * profile.ftp, topShare * profile.ftp];
-    else if (s.noFloor) { lo = 0; hi = powerToHrFraction(topShare, ladder.hr, ladder.power) * profile.lthr; }
+    else if (s.noFloor) { lo = 0; hi = hrTopShare(topShare, ladder) * profile.lthr; }
     else { const r = hrRangeOf(s.intensity, topShare, profile); lo = r.low; hi = r.high; }
     // average over the window
     let sum = 0, count = 0, hsum = 0, hcount = 0;

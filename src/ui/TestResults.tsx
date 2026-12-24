@@ -17,7 +17,7 @@ import { toast } from './Toast';
 import { CoachZones, ZoneCompare, breathTopsOf } from './ThresholdAdvice';
 import { useHasKey } from './thresholdService';
 import { zonesFromTest, type BreathTest, type VtPoint } from '../engine/breathThresholds';
-import { BREATH_ZONE_NAMES, ladderPcts, ladderTops, rideHrZones, ridePowerZones, PROVISIONAL_BREATH_PCTS } from '../engine/zones';
+import { BREATH_ZONE_NAMES, ladderPcts, hrTopsShown, ladderTops, rideHrZones, ridePowerZones, PROVISIONAL_BREATH_PCTS } from '../engine/zones';
 import { maxHrInUse, useMaxHrSeen } from './maxHrSeen';
 import { knownFtp, knownLthr } from '../engine/known';
 import { practiceTest } from '../engine/practice';
@@ -292,7 +292,7 @@ function TestZones({ r, profile, onChange, hasKey, testDay }: { testDay?: string
   const z = zonesFromTest(r.breath, { ftp: r.ftpEstimate ?? profile.ftp, lthr: r.lthrEstimate ?? profile.lthr, maxHr: maxHrInUse(profile.maxHr, seen ?? undefined), powerPcts: ladderPcts(ridePowerZones(profile)), hrPcts: ladderPcts(rideHrZones(profile)) });
   if (!z.powerTops && !z.hrTops && !z.breathPcts) return r.breath?.vt2 && !r.breath.vt1 ? <SecondOnly testDay={testDay} r={r} profile={profile} onChange={onChange} /> : null;
   const nowP = knownFtp(profile) ? ladderTops(ridePowerZones(profile), profile.ftp) : undefined;
-  const nowH = knownLthr(profile) ? ladderTops(rideHrZones(profile), profile.lthr) : undefined;
+  const nowH = knownLthr(profile) ? hrTopsShown(rideHrZones(profile), profile) : undefined;
   const nowB = breathTopsOf(profile);
   const nextB = z.breathPcts && z.vt2Ve ? z.breathPcts.map((x) => Math.round((x / 100) * z.vt2Ve! * 10) / 10) : undefined;
   const use = async () => {

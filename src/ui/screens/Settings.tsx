@@ -666,8 +666,9 @@ function ZoneEditor({ title, unit, threshold, max, zones, mode, custom, onMode, 
   onMode: (m: ZoneMode) => void; onPcts: (v: number[]) => void; onAbs: (v: number[]) => void; onStandard: () => void;
 }) {
   const pcts = ladderPcts(zones), tops = ladderTops(zones, threshold);
-  const rows = tableOf(zones, threshold);
-  const ok = validTops(mode === 'pct' ? pcts : tops) && (unit === 'W' || !max || tops[5] < max);
+  const top = unit === 'bpm' && max && max > threshold ? max : 0;
+  const rows = tableOf(zones, threshold, top);
+  const ok = validTops(mode === 'pct' ? pcts : tops), empty = rows.filter((r) => r.empty).map((r) => r.zone.n);
   const set = (i: number, v: number) => { const next = [...(mode === 'pct' ? pcts : tops)]; next[i] = v; (mode === 'pct' ? onPcts : onAbs)(next); };
   const absLabel = unit === 'W' ? 'Watts' : 'Beats per minute';
   return (
@@ -681,7 +682,7 @@ function ZoneEditor({ title, unit, threshold, max, zones, mode, custom, onMode, 
         {ZONE_NAMES.map((name, i) => {
           const r = rows[i];
           const pctText = i < 6 ? `${i === 0 ? 'up to ' : `${pcts[i - 1] + 1}–`}${pcts[i]}%` : `${pcts[5] + 1}%+`;
-          const absText = i < 6 ? `${i === 0 ? 'up to ' : `${r.low}–`}${r.high}` : unit === 'bpm' && max ? `${r.low}–${max}` : `${r.low}+`;
+          const absText = r.empty ? '–' : i === 0 ? `up to ${r.high}` : r.high == null ? `${r.low}+` : r.high === r.low ? `${r.low}` : `${r.low}–${r.high}`;
           return (
             <tr key={i}>
               <td><span class="z" style={`background:${ZONE_VAR[i]}`} /></td>
@@ -694,7 +695,8 @@ function ZoneEditor({ title, unit, threshold, max, zones, mode, custom, onMode, 
         })}
       </table>
       <div class="row wrap" style="margin-top:8px;gap:12px;align-items:center">
-        {!ok && <span class="small" style="color:var(--bad)">Each top must be higher than the one before{unit === 'bpm' ? ' and below max heart rate' : ''}; until it is, the standard percentages are used.</span>}
+        {!ok && <span class="small" style="color:var(--bad)">Each top must be higher than the one before; until it is, the standard percentages are used.</span>}
+        {empty.length > 0 && <span class="small muted zone-empty">{empty.length > 1 ? `Zones ${empty.join(' and ')} begin` : `Zone ${empty[0]} begins`} above your max heart rate ({top}), so no beats are in {empty.length > 1 ? 'them' : 'it'}. No target goes above your max either.</span>}
         <span class="faint small">{mode === 'pct' ? 'Shares of the threshold: change the threshold and these move with it.' : `${absLabel}: these stay where you put them when the threshold changes.`}</span>
         {custom && <button class="btn sm quiet" style="margin-left:auto" onClick={onStandard}>Back to standard percentages</button>}
       </div>

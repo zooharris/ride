@@ -1,5 +1,5 @@
 import type { Profile, RunStep, WalkSpec } from './types';
-import { HR_ZONES, footHrZones, footLthr, fractionAt, hrToPowerFraction, type Zone } from './zones';
+import { hrCeiling, HR_LEAST, HR_ZONES, footHrZones, footLthr, fractionAt, hrToPowerFraction, type Zone } from './zones';
 
 /**
  * Heart-rate bands on foot, for walks and runs. A band is written as zone
@@ -84,8 +84,11 @@ function legacyBand(hrLow: number, hrHigh: number, profile?: FootProfile): FootB
 
 /** A band as fractions of the foot threshold: what Intervals.icu and the Garmin take. The low end is 0 for no minimum. */
 export function bandFractions(b: FootBand, profile?: FootProfile): { low: number; high: number } {
-  const { zones } = ladderOf(profile);
-  return { low: hasNoFloor(b) ? 0 : fractionAt(b.zoneLow, zones), high: fractionAt(b.zoneHigh, zones) };
+  const { zones, lthr } = ladderOf(profile);
+  const low = hasNoFloor(b) ? 0 : fractionAt(b.zoneLow, zones), high = fractionAt(b.zoneHigh, zones);
+  // Never past the rider's max heart rate (24 Dec 2026), and no narrower than a heart-rate range ever is.
+  const max = profile && lthr ? hrCeiling(profile, lthr) / lthr : 0;
+  return max && high > max ? { low: low ? Math.min(low, max - HR_LEAST) : 0, high: max } : { low, high };
 }
 
 /** A band in whole beats per minute on the rider's foot table (first beat inside to last beat inside); undefined without a rider. */

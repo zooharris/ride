@@ -241,6 +241,13 @@ export function relaxFloors(w: Workout): Workout {
 }
 
 /**
+ * A ride for the trainer and never for the road (24 Dec 2026): one only the ride player can run, or one that says why it
+ * is not for a road (`indoorWhy`: pedaling with one leg, say). A plan never chooses one for a day ridden outdoors, and it
+ * has no road version to show or send.
+ */
+export const forTrainerOnly = (w?: Partial<Pick<Workout, 'trainerOnly' | 'indoorWhy'>>): boolean => !!w && (!!w.trainerOnly || !!w.indoorWhy);
+
+/**
  * Whether a session can be sent to the Garmin: every kind the app sends, except
  * a trainer-only workout (the Ramp Test), which only the ride player can run.
  */

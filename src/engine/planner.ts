@@ -302,6 +302,8 @@ export function generatePlan(req: PlanRequest): Plan {
   const calendarTest = (req.onCalendar ?? []).map((c) => ({ date: c.date, workout: inLibrary(c.id) })).find((c): c is { date: string; workout: Workout } => c.workout?.family === 'test');
   const pastTests = (req.pastSessions ?? []).filter((x) => x.workout.family === 'test');
   const missedTest = pastTests.length > 0 && pastTests.every((x) => x.missed);
+  const onDay = new Map<string, Set<string>>();
+  for (const c of req.onCalendar ?? []) onDay.set(c.date, (onDay.get(c.date) ?? new Set()).add(c.id));
   const wanted = toFind && 'test' in toFind ? toFind : undefined;
   const finder = wanted && LIBRARY.find((w) => (wanted.test === 'ramp' ? w.test === 'ramp' : w.id === LTHR_TEST))!;
   let testPending: { workout: Workout; date?: string } | undefined = calendarTest ?? (finder && (!fixed || missedTest) ? { workout: finder } : undefined);
@@ -343,7 +345,7 @@ export function generatePlan(req: PlanRequest): Plan {
       const date = addDays(weekStart, k);
       const dw = dow(date);
       if (gone(date)) continue;
-      slots.push({ dow: dw, date, minutes: isEvent ? Math.min(60, (av.hours[dw] ?? 0) * 60) : (av.hours[dw] ?? 0) * 60, outdoor: av.outdoor[dw] ?? false, noBike: !!av.noBike?.[dw], pin: pinOf(dw), never: (av.never ?? []).filter((x) => x.dow === dw).map((x) => x.kind) });
+      slots.push({ dow: dw, date, minutes: isEvent ? Math.min(60, (av.hours[dw] ?? 0) * 60) : (av.hours[dw] ?? 0) * 60, outdoor: av.outdoor[dw] ?? false, noBike: !!av.noBike?.[dw], pin: pinOf(dw), never: (av.never ?? []).filter((x) => x.dow === dw).map((x) => x.kind), ...(onDay.has(date) ? { has: onDay.get(date) } : {}) });
     }
     const held = req.keepQuality && !scoresMoved ? req.keepQuality.byWeek[weekStart]?.filter((q) => q !== 'test') as Family[] | undefined : undefined;
     const fixedSessions = refit ? (req.pastSessions ?? []).filter((x) => x.date >= weekStart && x.date < req.notBefore! && !gone(x.date) && !(x.missed && x.workout.family === 'test')) : [];

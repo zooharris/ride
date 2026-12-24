@@ -142,8 +142,8 @@ export function plainWords(text: string, names: Map<string, string>): string {
 
 // ---- holding the lines -------------------------------------------------------
 
-export interface CheckSession { ref: string; id: string; date: string; kind: SessionKind; name: string; minutes: number; done: boolean; handPlaced: boolean; workoutKey: string }
-export interface CheckWorkout { ref: string; id: string; kind: SessionKind; name: string; minutes: number; key: string }
+export interface CheckSession { ref: string; id: string; date: string; kind: SessionKind; name: string; minutes: number; done: boolean; handPlaced: boolean; workoutKey: string; /** A ride for the trainer only (engine/workout forTrainerOnly). */ trainerOnly?: boolean }
+export interface CheckWorkout { ref: string; id: string; kind: SessionKind; name: string; minutes: number; key: string; trainerOnly?: boolean }
 
 export interface CheckContext {
   today: string;
@@ -192,6 +192,8 @@ export function kindAllowed(kind: SessionKind, date: string, ctx: Pick<CheckCont
   return undefined;
 }
 
+const outdoorDay = (date: string, ctx: CheckContext): boolean => !!ctx.availability?.outdoor?.[dowOf(date)];
+
 /** Minutes already on a date (undone sessions), leaving out the given entries. */
 function minutesOn(date: string, ctx: CheckContext, except: Set<string>): number {
   return ctx.sessions.filter((s) => s.date === date && !s.done && !except.has(s.id)).reduce((t, s) => t + s.minutes, 0);
@@ -239,6 +241,7 @@ export function checkChanges(changes: JudgedChange[], ctx: CheckContext): { ok: 
       if (!w) { fail('no such Library workout'); continue; }
       const no = kindAllowed(w.kind, c.date, ctx);
       if (no) { fail(no); continue; }
+      if (w.trainerOnly && outdoorDay(c.date, ctx)) { fail('a trainer-only ride on a day ridden outdoors'); continue; }
       const except = new Set(s ? [s.id] : []);
       if (!fits(c.date, w.minutes, ctx, except, w.kind)) { fail('does not fit the hours that day'); continue; }
       if (ctx.sessions.some((x) => x.date === c.date && !except.has(x.id) && x.workoutKey === w.key)) { fail('already on that day'); continue; }
@@ -261,6 +264,7 @@ export function checkChanges(changes: JudgedChange[], ctx: CheckContext): { ok: 
         if (!inRange(to) || to === c.date) { fail('move to a date outside today to two weeks ahead'); continue; }
         const no = kindAllowed(s!.kind, to!, ctx);
         if (no) { fail(no); continue; }
+        if (s!.trainerOnly && outdoorDay(to!, ctx)) { fail('a trainer-only ride on a day ridden outdoors'); continue; }
         if (!fits(to!, s!.minutes, ctx, new Set([s!.id]), s!.kind)) { fail('does not fit the hours on the new day'); continue; }
         if (ctx.sessions.some((x) => x.date === to && x.id !== s!.id && x.workoutKey === s!.workoutKey)) { fail('already on the new day'); continue; }
         ok.push({ date: c.date, kind: s!.kind, action: 'move', plannedId: s!.id, toDate: to, before: s!.name, after: s!.name, why: c.why, ...(s!.handPlaced ? { handPlaced: true } : {}) });

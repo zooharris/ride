@@ -7,6 +7,8 @@ import { contribution, QUALITY_ABILITIES, type Ability, type Contribution, type 
 import { redose, DOSE_WORDS, FOCUS_WORDS } from '../library/strengthSessions';
 import { QUALITY_LABEL } from '../library/strength';
 import { estimateSessionTss } from './sessions';
+import { forTrainerOnly } from './workout';
+import { easyReason, hardReason, longHow, type EasyDay } from './rideReason';
 import { familyFor, trainsOf } from '../library/trains';
 import { proposable, withinStc, type RiderStc } from './stcRule';
 
@@ -38,6 +40,8 @@ export interface Slot {
   noBike: boolean;
   pin?: SessionKind | 'rest';
   never: SessionKind[];
+  /** Re-checking: the Library ids the calendar has on this day. */
+  has?: Set<string>;
 }
 
 export interface ShopLibrary { rides: Workout[]; /** Rides looked at only in place of one that asks too much of the rider's STC (stcRule). */ insteadRides?: Workout[]; strength: Workout[]; mobility: Workout[]; walks: Workout[]; runs: Workout[] }
@@ -113,9 +117,10 @@ const FAMILY_ABILITY: Partial<Record<Family, Ability>> = { tempo: 'tempo', sweet
  */
 export const doesJob = (w: Workout, want: Ability): boolean => FAMILY_ABILITY[w.family] === want && familyFor(trainsOf(w), 'endurance') === w.family;
 const isOpeners = (w: Workout) => w.name === 'Openers' || w.subtitle === 'Openers';
-const fitsSetting = (w: Workout, s: Pick<Slot, 'outdoor'>) => !s.outdoor || (w.setting !== 'indoor' && !w.trainerOnly);
+/** A day ridden outdoors takes no ride that is for the trainer only (24 Dec 2026), unless a plan already placed has it on that day: a placed plan keeps its sessions. */
+const fitsSetting = (w: Workout, s: Pick<Slot, 'outdoor' | 'has'>) => !s.outdoor || (w.setting !== 'indoor' && !forTrainerOnly(w)) || (!!w.indoorWhy && w.setting !== 'indoor' && !!s.has?.has(w.libraryId ?? w.id));
 /** The day a ride is wanted for, as far as choosing one goes. */
-export type Day = Pick<Slot, 'minutes' | 'outdoor'>;
+export type Day = Pick<Slot, 'minutes' | 'outdoor' | 'has'>;
 /** The rides a hard day can choose from. */
 export const hardRides = (rides: Workout[], s: Day, basis: Basis, held?: Family): Workout[] =>
   rides.filter((w) => HARD_FAMILIES.includes(w.family) && !isOpeners(w) && w.bases.includes(basis) && fitsSetting(w, s) && !(held && w.family !== held) && contribution(w).minutes <= s.minutes + 2);

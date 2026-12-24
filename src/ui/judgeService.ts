@@ -13,7 +13,7 @@ import { contribution } from '../engine/contribution';
 import { changeKeys, type Change, type Replan } from '../engine/adapt';
 import { alreadyThere, type PlanWeek } from '../engine/planner';
 import type { PlannedWorkout, Profile, SessionKind, Workout } from '../engine/types';
-import { newId } from '../engine/workout';
+import { forTrainerOnly, newId } from '../engine/workout';
 import { hrVsNormal, minutesWords, readWords, type ActivityRead } from '../engine/reads';
 import { activityLine, driverWords, judgeDay, riderLine } from '../coach/claude';
 import { buildPacket, type PacketDay, type PacketGroup, type PacketInput, type PacketOption, type PacketSession } from '../coach/packet';
@@ -189,8 +189,8 @@ export async function judgeInputs(data: AppData, check?: Replan | null, date = t
     const ref = `C${++ci}`;
     const hand = !p.planId || !!p.userEdited;
     const status: PacketSession['status'] = p.status === 'completed' ? 'done' : p.status === 'missed' ? 'missed' : 'to do';
-    sessions.push({ ref, date: p.date, kind: w.kind, name: w.subtitle ? `${w.name} (${w.subtitle})` : w.name, minutes: minutesOf(w), tss: tssOf(w, profile), purpose: p.reason ?? w.purpose, status, handPlaced: hand });
-    checkSessions.push({ ref, id: p.id, date: p.date, kind: w.kind, name: w.name, minutes: minutesOf(w), done: p.status === 'completed', handPlaced: hand, workoutKey: keyOf(w) });
+    sessions.push({ ref, date: p.date, kind: w.kind, name: w.subtitle ? `${w.name} (${w.subtitle})` : w.name, minutes: minutesOf(w), tss: tssOf(w, profile), purpose: reasonFor(p, w) ?? w.purpose, status, handPlaced: hand });
+    checkSessions.push({ ref, id: p.id, date: p.date, kind: w.kind, name: w.name, minutes: minutesOf(w), done: p.status === 'completed', handPlaced: hand, workoutKey: keyOf(w), ...(forTrainerOnly(w) ? { trainerOnly: true } : {}) });
   }
 
   // 7. The plan.
@@ -242,7 +242,7 @@ export async function judgeInputs(data: AppData, check?: Replan | null, date = t
   const checkWorkouts: CheckWorkout[] = [];
   const ref = (w: Workout) => {
     let r = refOf.get(w.id);
-    if (!r) { r = `W${refOf.size + 1}`; refOf.set(w.id, r); checkWorkouts.push({ ref: r, id: w.id, kind: w.kind, name: w.name, minutes: minutesOf(w), key: keyOf(w) }); }
+    if (!r) { r = `W${refOf.size + 1}`; refOf.set(w.id, r); checkWorkouts.push({ ref: r, id: w.id, kind: w.kind, name: w.name, minutes: minutesOf(w), key: keyOf(w), ...(forTrainerOnly(w) ? { trainerOnly: true } : {}) }); }
     return r;
   };
   const days: PacketDay[] = [];
@@ -260,11 +260,11 @@ export async function judgeInputs(data: AppData, check?: Replan | null, date = t
   }
   const catalogue: PacketGroup[] = [];
   for (const kind of KIND_ORDER.filter((x) => kindsAny.has(x))) {
-    const fit = pool.filter((w) => w.kind === kind && minutesOf(w) > 0 && minutesOf(w) <= maxCap * 1.1 + 5 && (kind !== 'ride' || settings.has('any') || w.setting === 'any' || settings.has(w.setting ?? 'any')));
+    const fit = pool.filter((w) => w.kind === kind && minutesOf(w) > 0 && minutesOf(w) <= maxCap * 1.1 + 5 && (kind !== 'ride' || settings.has('any') || ((w.setting === 'any' || settings.has(w.setting ?? 'any')) && (settings.has('indoor') || !forTrainerOnly(w)))));
     const families = kind === 'ride' ? [...new Set(fit.map((w) => w.family))] : [kind];
     for (const fam of families) {
       const items = fit.filter((w) => (kind === 'ride' ? w.family === fam : true));
-      catalogue.push({ label: kind === 'ride' ? `ride · ${fam}` : kind, items: items.map((w): PacketOption => ({ ref: ref(w), name: `${w.subtitle ? `${w.name} (${w.subtitle})` : w.name}${kind === 'ride' && w.setting && w.setting !== 'any' ? `, ${w.setting} only` : ''}`, kind: w.kind, minutes: minutesOf(w), tss: tssOf(w, profile), family: w.family, ...(demand(w) ? { demand: demand(w) } : {}) })) });
+      catalogue.push({ label: kind === 'ride' ? `ride · ${fam}` : kind, items: items.map((w): PacketOption => ({ ref: ref(w), name: `${w.subtitle ? `${w.name} (${w.subtitle})` : w.name}${kind === 'ride' && forTrainerOnly(w) ? ', trainer only' : kind === 'ride' && w.setting && w.setting !== 'any' ? `, ${w.setting} only` : ''}`, kind: w.kind, minutes: minutesOf(w), tss: tssOf(w, profile), family: w.family, ...(demand(w) ? { demand: demand(w) } : {}) })) });
     }
   }
 
@@ -505,11 +505,11 @@ export async function dayJudgment(data: AppData, date = today()): Promise<DayJud
   const end = addDays(date, 6 - ((dowOf(date) + 6) % 7));
   const week: DaySession[] = data.planned.filter((p) => p.date >= date && p.date <= end).map((p): DaySession | undefined => {
     const w = findWorkout(data.mine, p.workoutId);
-    return w ? { id: p.id, date: p.date, kind: w.kind, name: w.name, ...(w.kind === 'ride' ? { family: w.family as string } : {}), minutes: minutesOf(w), done: p.status === 'completed', handPlaced: !p.planId || !!p.userEdited } : undefined;
+    return w ? { id: p.id, date: p.date, kind: w.kind, name: w.name, ...(w.kind === 'ride' ? { family: w.family as string } : {}), minutes: minutesOf(w), done: p.status === 'completed', handPlaced: !p.planId || !!p.userEdited, ...(forTrainerOnly(w) ? { trainerOnly: true } : {}) } : undefined;
   }).filter((x): x is DaySession => !!x);
   const outdoor = av?.outdoor[dowOf(date)];
   const stc = await riderStc(profile);
-  const rides: DayOption[] = allWorkouts(data.mine).filter((w) => w.kind === 'ride' && mayPropose(w, stc) && w.source !== 'generated' && w.bases.includes(profile.basis) && w.family !== 'test' && (!av || w.setting === 'any' || w.setting === (outdoor ? 'outdoor' : 'indoor')))
+  const rides: DayOption[] = allWorkouts(data.mine).filter((w) => w.kind === 'ride' && mayPropose(w, stc) && w.source !== 'generated' && w.bases.includes(profile.basis) && w.family !== 'test' && (!av || ((w.setting === 'any' || w.setting === (outdoor ? 'outdoor' : 'indoor')) && !(outdoor && forTrainerOnly(w)))))
     .map((w) => ({ id: w.id, name: w.name, family: w.family, minutes: minutesOf(w), setting: w.setting }));
   return judgeTheDay({
     date, readiness: ready, setAside, loads: loadsOf(data.rides),

@@ -5,7 +5,7 @@ import type { Ride, Workout } from '../../engine/types';
 import { PageHead } from '../PageHead';
 import { addDays, today } from '../../engine/load';
 import { fmtDate } from '../derived';
-import { clock } from '../../engine/workout';
+import { clock, forTrainerOnly } from '../../engine/workout';
 import { db } from '../../data/db';
 import type { Recording } from '../../player/types';
 import { originOf, UNKNOWN_SOURCE, type Origin } from '../../export/activity';
@@ -126,7 +126,7 @@ export function Export({ data }: { data: AppData }) {
     if (w.kind !== 'ride') return { basis: 'hr' };
     const basis: SendBasis = targets === 'breath' ? (canSendByBreath(w, profile, table) ? 'breath' : basisFor(w, profile.basis)) : basisFor(w, targets);
     const entry = date ? data.planned.find((p) => p.date === date && p.workoutId === w.id) : undefined;
-    return { basis, where: version === 'usual' ? (trainerFile(wkFormat) ? fileWhere() : defaultWhere(entry, w, plans)) : version };
+    return { basis, where: forTrainerOnly(w) ? 'trainer' : version === 'usual' ? (trainerFile(wkFormat) ? fileWhere() : defaultWhere(entry, w, plans)) : version };
   };
   const wkItems: WorkoutItem[] = pickedWks.map((x) => ({ kind: 'workout', w: x.w, date: x.date, from: x.from, choice: choiceFor(x.w, x.date) }));
   const otherWay = wkItems.filter((it) => it.w.kind === 'ride' && targets !== 'breath' && it.choice.basis !== targets);

@@ -19,7 +19,7 @@ import { GettingStarted } from './Help';
 import { findWorkout } from '../store';
 import { WorkoutProfile } from '../Profile';
 import { FAMILY_LABEL } from '../../library/workouts';
-import { type PlanDays } from '../../library/sendWhere';
+import { planSays, trainerOnlyWords, type PlanDays } from '../../library/sendWhere';
 import { SendButton } from '../SendButton';
 import { clock } from '../../engine/workout';
 import { today } from '../../engine/load';
@@ -319,6 +319,7 @@ export function Today({ data }: { data: AppData }) {
       ) : rest.length === 0 && extras.length === 0 ? (
         event ? <Empty title={`Today is ${eventName(event)}.`} action={<a class="btn sm" href={`#/plan/${event.id}`}>Open the plan</a>}>This is the day your plan has been leading to. Nothing else is planned.</Empty>
         : <Empty title="Nothing planned today." action={<a class="btn primary sm" href="#/library">Choose a workout</a>}>Pick something from the library, build a plan, or take the day.</Empty>
+          {workout.indoorWhy && plan.status !== 'completed' && <p class="faint small" style="margin:10px 0 0"><b>Trainer only:</b> {trainerOnlyWords(workout, planSays(plan, planDays) === 'outdoor')}</p>}
       ) : null}
 
       {(rest.length > 0 || extras.length > 0) && (

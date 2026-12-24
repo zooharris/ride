@@ -59,7 +59,7 @@ async function doSend(entry: PlannedWorkout, w: Workout, profile: Profile, choic
     const r = await sendPlanned(c, entry, w, profile, choice);
     notify();
     const words = w.kind === 'ride' ? ` ${sendWords(r.sent)}` : '';
-    toast({ ok: true, text: again ? `Sent again${words}: Intervals.icu replaces the copy it passed to your devices at its next upload.` : `Sent${words} to Intervals.icu. It passes it to the devices you've connected there; each picks it up at its next sync.` });
+    toast({ ok: true, text: again ? `Sent again${words}: Intervals.icu replaces the copy it passed to your devices at its next upload.` : `Sent${words} to Intervals.icu. It passes it to the devices you've connected there; each picks it up at its next sync.${w.indoorWhy ? ` Only the trainer version was sent. ${w.indoorWhy}` : ''}` });
     return true;
   } catch (e) { toast({ ok: false, text: `Could not send: ${(e as Error).message}` }); return false; }
 }

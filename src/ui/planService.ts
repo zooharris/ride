@@ -638,7 +638,7 @@ export async function sendPlanned(c: IntervalsCredentials, p: PlannedWorkout, w:
   const id = await sendWorkout(c, shaped, p.date, targets, profile ?? full, sent.where);
   // The one record kept: how it went. The entry's own setting follows it, so a ride from the Garmin is judged by its targets.
   await db.planned.update(p.id, { status: 'sent', icuEventId: id, sentOn: today(), basis: targets, sentBasis: targets, sentBreath: byBreath || undefined, where: sent.where, sentWhere: sent.where });
-  return { id, version: two ? (sent.where === 'outdoor' ? 'road' : 'trainer') : undefined, sent };
+  return { id, version: sent.where ? (sent.where === 'outdoor' ? 'road' : 'trainer') : undefined, sent };
 }
 
 /**

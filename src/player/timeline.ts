@@ -5,7 +5,7 @@
 import { endOpen, stcBlocks, type OpenEnd, type StcSetup } from './stcTest';
 import type { Basis, Profile, Workout, WorkoutStep } from '../engine/types';
 import { flattenStepsWithSets, stepTargets, stepZone } from '../engine/workout';
-import { middleOf, rideVersion, type Where } from '../engine/ranges';
+import { LEAST_WATTS, middleOf, rideVersion, type Where } from '../engine/ranges';
 import { breathTargetOf, breathTargetWords, hrRangeOf, rideHrZones, ridePowerZones, zoneAt } from '../engine/zones';
 
 export interface TimelineStep {
@@ -125,8 +125,12 @@ export function targetBand(s: TimelineStep, basis: Basis, profile: Profile, scal
   if (s.step.allOut) return { low: 0, high: 0, mid: 0, text: 'All out' };
   if (basis === 'power') {
     const [lo, hi] = s.watts ?? [s.low * profile.ftp, s.high * profile.ftp];
-    const mid = ergWatts(s, profile.ftp, scale), low = Math.round(lo * scale), high = Math.round(hi * scale);
+    const mid = ergWatts(s, profile.ftp, scale);
+    let low = Math.round(lo * scale), high = Math.round(hi * scale);
     if (s.noFloor) return { low: 0, high, mid, text: `up to ${high} W` };
+    // A workout made easier keeps the least width: 15 watts in the trainer's version, 20 in the road's.
+    const short = Math.min(hi - lo, LEAST_WATTS.outdoor) - (high - low);
+    if (s.watts && short > 0) { low = Math.max(0, low - Math.floor(short / 2)); high += Math.ceil(short / 2); }
     return { low, high, mid, text: s.step.single ? `${mid} W` : `${low}–${high} W` };
   }
   const { bpm } = stepTargets(s.step, profile); // "130–142" or "up to 135"

@@ -1,0 +1,12 @@
+{
+  "images": [
+    {
+      "filename": "wx-snow-light.png",
+      "idiom": "universal"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
+}

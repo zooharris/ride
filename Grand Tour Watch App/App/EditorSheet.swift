@@ -1,0 +1,88 @@
+import SwiftUI
+
+enum Editing: Identifiable {
+    case face(FaceStyle)
+    case slot(FaceStyle, Slot)
+    var id: String {
+        switch self {
+        case .face(let f): return f.rawValue
+        case .slot(let f, let s): return f.rawValue + s.rawValue
+        }
+    }
+}
+
+struct EditorSheet: View {
+    let target: Editing
+
+    var body: some View {
+        NavigationStack {
+            switch target {
+            case .face(let face): FaceEditor(face: face)
+            case .slot(let face, let slot): MetricPicker(face: face, slot: slot)
+            }
+        }
+    }
+}
+
+struct FaceEditor: View {
+    let face: FaceStyle
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var model = model
+        let ride = model.ride
+        List {
+            Section("Complications") {
+                ForEach(face.slots) { slot in
+                    NavigationLink {
+                        MetricPicker(face: face, slot: slot)
+                    } label: {
+                        VStack(alignment: .leading) {
+                            Text(slot.title)
+                            Text(model.config[face, slot].title).font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+            Section("All faces") {
+                Toggle("Second hand", isOn: $model.config.showSeconds)
+                Stepper("Weekly goal: \(Int(model.config.goals.weekMiles)) mi",
+                        value: $model.config.goals.weekMiles, in: 10...600, step: 10)
+            }
+            Section {
+                Toggle("Ride mode", isOn: Binding(get: { ride.isOn }, set: { on in Task { await ride.set(on) } }))
+            } footer: {
+                Text(ride.problem ?? "Keeps the face up past the one-hour limit by running a workout session. Uses more battery, may add to your rings, and stops after six hours. No workout is saved.")
+            }
+            Section {
+                Button("Reset this face", role: .destructive) { model.config.reset(face) }
+            } footer: {
+                Text("Weather data by Open-Meteo.com")
+            }
+        }
+        .navigationTitle(face.title)
+    }
+}
+
+struct MetricPicker: View {
+    let face: FaceStyle
+    let slot: Slot
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        List(Metric.allCases) { metric in
+            Button {
+                model.set(metric, for: slot, on: face)
+                dismiss()
+            } label: {
+                HStack {
+                    Text(metric.title)
+                    Spacer()
+                    if model.config[face, slot] == metric { Image(systemName: "checkmark") }
+                }
+            }
+        }
+        .navigationTitle(slot.title)
+    }
+}

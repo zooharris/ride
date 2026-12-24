@@ -1,0 +1,69 @@
+import Foundation
+
+enum FaceStyle: String, CaseIterable, Codable, Identifiable {
+    case touring, classic, horizon
+    var id: String { rawValue }
+    var title: String { rawValue.capitalized }
+
+    /// The complication positions on this face, in editor order.
+    var slots: [Slot] {
+        switch self {
+        case .touring: return [.top, .left, .right, .bottom]
+        case .classic: return [.top, .left, .window, .pillLeft, .pillRight]
+        case .horizon: return [.arc, .top, .cellLeft, .cellMiddle, .cellRight, .bottom]
+        }
+    }
+
+    func standard(_ slot: Slot) -> Metric {
+        switch (self, slot) {
+        case (_, .top): return .digitalTime
+        case (.touring, .left): return .wind
+        case (.touring, .right): return .temperature
+        case (_, .bottom): return .daylight
+        case (.classic, .left): return .rain
+        case (.classic, .window): return .date
+        case (.classic, .pillLeft): return .temperature
+        case (.classic, .pillRight): return .wind
+        case (.horizon, .arc): return .weekMiles
+        case (.horizon, .cellLeft): return .temperature
+        case (.horizon, .cellMiddle): return .wind
+        case (.horizon, .cellRight): return .rain
+        default: return .none
+        }
+    }
+}
+
+enum Slot: String, Codable, Identifiable {
+    case top, left, right, bottom, window, pillLeft, pillRight, arc, cellLeft, cellMiddle, cellRight
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .top: return "Top"
+        case .left: return "Left dial"
+        case .right: return "Right dial"
+        case .bottom: return "Bottom"
+        case .window: return "Right window"
+        case .pillLeft: return "Lower left"
+        case .pillRight: return "Lower right"
+        case .arc: return "Outer arc"
+        case .cellLeft: return "Row, left"
+        case .cellMiddle: return "Row, middle"
+        case .cellRight: return "Row, right"
+        }
+    }
+}
+
+/// The user's choices. Anything not chosen falls back to the original design.
+struct FaceConfig: Codable, Equatable {
+    var chosen: [String: Metric] = [:]
+    var goals = Goals()
+    var showSeconds = true
+
+    subscript(_ face: FaceStyle, _ slot: Slot) -> Metric {
+        get { chosen["\(face.rawValue).\(slot.rawValue)"] ?? face.standard(slot) }
+        set { chosen["\(face.rawValue).\(slot.rawValue)"] = newValue }
+    }
+    mutating func reset(_ face: FaceStyle) {
+        for slot in face.slots { chosen["\(face.rawValue).\(slot.rawValue)"] = nil }
+    }
+}

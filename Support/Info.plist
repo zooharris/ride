@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Your next event appears on the watch face when you choose it.</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Health data such as heart rate, sleep, steps and rides appears on your watch face when you choose it.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Ride mode runs a workout session to keep the face on screen. It does not save a workout.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Your location is used to show the weather, wind and daylight where you are.</string>
+	<key>NSMotionUsageDescription</key>
+	<string>Wrist tilt moves the light across the dial.</string>
+	<key>UIAppFonts</key>
+	<array>
+		<string>GrandTourSerif-Regular.ttf</string>
+		<string>GrandTourSerif-Bold.ttf</string>
+		<string>GrandTourSerif-Italic.ttf</string>
+		<string>GrandTourSerif-Light.ttf</string>
+	</array>
+	<key>WKApplication</key>
+	<true/>
+	<key>WKBackgroundModes</key>
+	<array>
+		<string>workout-processing</string>
+	</array>
+	<key>WKWatchOnly</key>
+	<true/>
+</dict>
+</plist>

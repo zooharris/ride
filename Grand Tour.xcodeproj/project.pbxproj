@@ -1,0 +1,510 @@
+// !$*UTF8*$!
+{
+archiveVersion = 1;
+classes = {
+};
+objectVersion = 77;
+objects = {
+6A7000000000000000000002 = {
+isa = PBXBuildFile;
+fileRef = 6A7000000000000000000001;
+settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); };
+};
+6A7000000000000000000005 = {
+isa = PBXContainerItemProxy;
+containerPortal = 6A7000000000000000000003;
+proxyType = 1;
+remoteGlobalIDString = 6A7000000000000000000004;
+remoteInfo = "Grand Tour Watch App";
+};
+6A7000000000000000000006 = {
+isa = PBXCopyFilesBuildPhase;
+buildActionMask = 2147483647;
+dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+dstSubfolderSpec = 16;
+files = (
+6A7000000000000000000002,
+);
+name = "Embed Watch Content";
+runOnlyForDeploymentPostprocessing = 0;
+};
+6A7000000000000000000007 = {
+isa = PBXFileReference;
+explicitFileType = wrapper.application;
+includeInIndex = 0;
+path = "Grand Tour.app";
+sourceTree = BUILT_PRODUCTS_DIR;
+};
+6A7000000000000000000001 = {
+isa = PBXFileReference;
+explicitFileType = wrapper.application;
+includeInIndex = 0;
+path = "Grand Tour Watch App.app";
+sourceTree = BUILT_PRODUCTS_DIR;
+};
+6A7000000000000000000008 = {
+isa = PBXFileReference;
+lastKnownFileType = text.plist.xml;
+path = Info.plist;
+sourceTree = "<group>";
+};
+6A7000000000000000000009 = {
+isa = PBXFileReference;
+lastKnownFileType = text.plist.entitlements;
+path = GrandTour.entitlements;
+sourceTree = "<group>";
+};
+6A700000000000000000000A = {
+isa = PBXFileSystemSynchronizedRootGroup;
+path = "Grand Tour Watch App";
+sourceTree = "<group>";
+};
+6A700000000000000000000B = {
+isa = PBXGroup;
+children = (
+6A7000000000000000000008,
+6A7000000000000000000009,
+6A710000000000000000010B,
+);
+path = Support;
+sourceTree = "<group>";
+};
+6A700000000000000000000C = {
+isa = PBXGroup;
+children = (
+6A7000000000000000000007,
+6A7000000000000000000001,
+6A7100000000000000000101,
+);
+name = Products;
+sourceTree = "<group>";
+};
+6A700000000000000000000D = {
+isa = PBXGroup;
+children = (
+6A710000000000000000010A,
+6A700000000000000000000A,
+6A700000000000000000000B,
+6A700000000000000000000C,
+);
+sourceTree = "<group>";
+};
+6A700000000000000000000E = {
+isa = PBXResourcesBuildPhase;
+buildActionMask = 2147483647;
+files = (
+);
+runOnlyForDeploymentPostprocessing = 0;
+};
+6A700000000000000000000F = {
+isa = PBXSourcesBuildPhase;
+buildActionMask = 2147483647;
+files = (
+);
+runOnlyForDeploymentPostprocessing = 0;
+};
+6A7000000000000000000010 = {
+isa = PBXFrameworksBuildPhase;
+buildActionMask = 2147483647;
+files = (
+);
+runOnlyForDeploymentPostprocessing = 0;
+};
+6A7000000000000000000011 = {
+isa = PBXResourcesBuildPhase;
+buildActionMask = 2147483647;
+files = (
+);
+runOnlyForDeploymentPostprocessing = 0;
+};
+6A7000000000000000000014 = {
+isa = PBXNativeTarget;
+buildConfigurationList = 6A7000000000000000000012;
+buildPhases = (
+6A700000000000000000000E,
+6A7000000000000000000006,
+);
+buildRules = (
+);
+dependencies = (
+6A7000000000000000000013,
+);
+name = "Grand Tour";
+productName = "Grand Tour";
+productReference = 6A7000000000000000000007;
+productType = "com.apple.product-type.application.watchapp2-container";
+};
+6A7000000000000000000004 = {
+isa = PBXNativeTarget;
+buildConfigurationList = 6A7000000000000000000015;
+buildPhases = (
+6A700000000000000000000F,
+6A7000000000000000000010,
+6A7000000000000000000011,
+6A7100000000000000000103,
+);
+buildRules = (
+);
+dependencies = (
+6A7100000000000000000105,
+);
+fileSystemSynchronizedGroups = (
+6A700000000000000000000A,
+);
+name = "Grand Tour Watch App";
+productName = "Grand Tour Watch App";
+productReference = 6A7000000000000000000001;
+productType = "com.apple.product-type.application";
+};
+6A7000000000000000000013 = {
+isa = PBXTargetDependency;
+target = 6A7000000000000000000004;
+targetProxy = 6A7000000000000000000005;
+};
+6A7000000000000000000003 = {
+isa = PBXProject;
+attributes = {
+BuildIndependentTargetsInParallel = 1;
+LastSwiftUpdateCheck = 1600;
+LastUpgradeCheck = 1600;
+TargetAttributes = {
+6A7100000000000000000106 = {
+CreatedOnToolsVersion = 16.0;
+};
+6A7000000000000000000014 = {
+CreatedOnToolsVersion = 16.0;
+};
+6A7000000000000000000004 = {
+CreatedOnToolsVersion = 16.0;
+};
+};
+};
+buildConfigurationList = 6A7000000000000000000016;
+developmentRegion = en;
+hasScannedForEncodings = 0;
+knownRegions = (
+en,
+Base,
+);
+mainGroup = 6A700000000000000000000D;
+minimizedProjectReferenceProxies = 1;
+preferredProjectObjectVersion = 77;
+productRefGroup = 6A700000000000000000000C;
+projectDirPath = "";
+projectRoot = "";
+targets = (
+6A7000000000000000000014,
+6A7000000000000000000004,
+6A7100000000000000000106,
+);
+};
+6A7000000000000000000017 = {
+isa = XCBuildConfiguration;
+buildSettings = {
+ALWAYS_SEARCH_USER_PATHS = NO;
+CLANG_ENABLE_MODULES = YES;
+CLANG_ENABLE_OBJC_ARC = YES;
+COPY_PHASE_STRIP = NO;
+ENABLE_USER_SCRIPT_SANDBOXING = YES;
+GCC_NO_COMMON_BLOCKS = YES;
+LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+DEBUG_INFORMATION_FORMAT = dwarf;
+ENABLE_TESTABILITY = YES;
+GCC_OPTIMIZATION_LEVEL = 0;
+ONLY_ACTIVE_ARCH = YES;
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+};
+name = Debug;
+};
+6A7000000000000000000018 = {
+isa = XCBuildConfiguration;
+buildSettings = {
+ALWAYS_SEARCH_USER_PATHS = NO;
+CLANG_ENABLE_MODULES = YES;
+CLANG_ENABLE_OBJC_ARC = YES;
+COPY_PHASE_STRIP = NO;
+ENABLE_USER_SCRIPT_SANDBOXING = YES;
+GCC_NO_COMMON_BLOCKS = YES;
+LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+ENABLE_NS_ASSERTIONS = NO;
+SWIFT_COMPILATION_MODE = wholemodule;
+};
+name = Release;
+};
+6A7000000000000000000016 = {
+isa = XCConfigurationList;
+buildConfigurations = (
+6A7000000000000000000017,
+6A7000000000000000000018,
+);
+defaultConfigurationIsVisible = 0;
+defaultConfigurationName = Release;
+};
+6A7000000000000000000019 = {
+isa = XCBuildConfiguration;
+buildSettings = {
+CODE_SIGN_STYLE = Automatic;
+CURRENT_PROJECT_VERSION = 1;
+GENERATE_INFOPLIST_FILE = YES;
+INFOPLIST_KEY_CFBundleDisplayName = "Grand Tour";
+MARKETING_VERSION = 1.0;
+PRODUCT_BUNDLE_IDENTIFIER = cycling.antogo.grandtour;
+PRODUCT_NAME = "$(TARGET_NAME)";
+IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+SDKROOT = iphoneos;
+SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
+SWIFT_VERSION = 5.0;
+};
+name = Debug;
+};
+6A700000000000000000001A = {
+isa = XCBuildConfiguration;
+buildSettings = {
+CODE_SIGN_STYLE = Automatic;
+CURRENT_PROJECT_VERSION = 1;
+GENERATE_INFOPLIST_FILE = YES;
+INFOPLIST_KEY_CFBundleDisplayName = "Grand Tour";
+MARKETING_VERSION = 1.0;
+PRODUCT_BUNDLE_IDENTIFIER = cycling.antogo.grandtour;
+PRODUCT_NAME = "$(TARGET_NAME)";
+IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+SDKROOT = iphoneos;
+SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
+SWIFT_VERSION = 5.0;
+VALIDATE_PRODUCT = YES;
+};
+name = Release;
+};
+6A7000000000000000000012 = {
+isa = XCConfigurationList;
+buildConfigurations = (
+6A7000000000000000000019,
+6A700000000000000000001A,
+);
+defaultConfigurationIsVisible = 0;
+defaultConfigurationName = Release;
+};
+6A700000000000000000001B = {
+isa = XCBuildConfiguration;
+buildSettings = {
+ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+CODE_SIGN_ENTITLEMENTS = Support/GrandTour.entitlements;
+CODE_SIGN_STYLE = Automatic;
+CURRENT_PROJECT_VERSION = 1;
+ENABLE_PREVIEWS = YES;
+GENERATE_INFOPLIST_FILE = YES;
+INFOPLIST_FILE = Support/Info.plist;
+INFOPLIST_KEY_CFBundleDisplayName = "Grand Tour";
+INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+INFOPLIST_KEY_WKWatchOnly = YES;
+LD_RUNPATH_SEARCH_PATHS = (
+"$(inherited)",
+"@executable_path/Frameworks",
+);
+MARKETING_VERSION = 1.0;
+PRODUCT_BUNDLE_IDENTIFIER = cycling.antogo.grandtour.watchkitapp;
+PRODUCT_NAME = "$(TARGET_NAME)";
+SDKROOT = watchos;
+SKIP_INSTALL = YES;
+SWIFT_EMIT_LOC_STRINGS = YES;
+SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
+SWIFT_VERSION = 5.0;
+TARGETED_DEVICE_FAMILY = 4;
+WATCHOS_DEPLOYMENT_TARGET = 11.0;
+};
+name = Debug;
+};
+6A700000000000000000001C = {
+isa = XCBuildConfiguration;
+buildSettings = {
+ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+CODE_SIGN_ENTITLEMENTS = Support/GrandTour.entitlements;
+CODE_SIGN_STYLE = Automatic;
+CURRENT_PROJECT_VERSION = 1;
+ENABLE_PREVIEWS = YES;
+GENERATE_INFOPLIST_FILE = YES;
+INFOPLIST_FILE = Support/Info.plist;
+INFOPLIST_KEY_CFBundleDisplayName = "Grand Tour";
+INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+INFOPLIST_KEY_WKWatchOnly = YES;
+LD_RUNPATH_SEARCH_PATHS = (
+"$(inherited)",
+"@executable_path/Frameworks",
+);
+MARKETING_VERSION = 1.0;
+PRODUCT_BUNDLE_IDENTIFIER = cycling.antogo.grandtour.watchkitapp;
+PRODUCT_NAME = "$(TARGET_NAME)";
+SDKROOT = watchos;
+SKIP_INSTALL = YES;
+SWIFT_EMIT_LOC_STRINGS = YES;
+SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
+SWIFT_VERSION = 5.0;
+TARGETED_DEVICE_FAMILY = 4;
+WATCHOS_DEPLOYMENT_TARGET = 11.0;
+};
+name = Release;
+};
+6A7000000000000000000015 = {
+isa = XCConfigurationList;
+buildConfigurations = (
+6A700000000000000000001B,
+6A700000000000000000001C,
+);
+defaultConfigurationIsVisible = 0;
+defaultConfigurationName = Release;
+};
+6A7100000000000000000101 = {
+isa = PBXFileReference;
+explicitFileType = "wrapper.app-extension";
+includeInIndex = 0;
+path = "Grand Tour Widgets.appex";
+sourceTree = BUILT_PRODUCTS_DIR;
+};
+6A7100000000000000000102 = {
+isa = PBXBuildFile;
+fileRef = 6A7100000000000000000101;
+settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); };
+};
+6A7100000000000000000103 = {
+isa = PBXCopyFilesBuildPhase;
+buildActionMask = 2147483647;
+dstPath = "";
+dstSubfolderSpec = 13;
+files = (
+6A7100000000000000000102,
+);
+name = "Embed Foundation Extensions";
+runOnlyForDeploymentPostprocessing = 0;
+};
+6A7100000000000000000104 = {
+isa = PBXContainerItemProxy;
+containerPortal = 6A7000000000000000000003;
+proxyType = 1;
+remoteGlobalIDString = 6A7100000000000000000106;
+remoteInfo = "Grand Tour Widgets";
+};
+6A7100000000000000000105 = {
+isa = PBXTargetDependency;
+target = 6A7100000000000000000106;
+targetProxy = 6A7100000000000000000104;
+};
+6A7100000000000000000107 = {
+isa = PBXSourcesBuildPhase;
+buildActionMask = 2147483647;
+files = (
+);
+runOnlyForDeploymentPostprocessing = 0;
+};
+6A7100000000000000000108 = {
+isa = PBXFrameworksBuildPhase;
+buildActionMask = 2147483647;
+files = (
+);
+runOnlyForDeploymentPostprocessing = 0;
+};
+6A7100000000000000000109 = {
+isa = PBXResourcesBuildPhase;
+buildActionMask = 2147483647;
+files = (
+);
+runOnlyForDeploymentPostprocessing = 0;
+};
+6A710000000000000000010A = {
+isa = PBXFileSystemSynchronizedRootGroup;
+path = "Grand Tour Widgets";
+sourceTree = "<group>";
+};
+6A710000000000000000010B = {
+isa = PBXFileReference;
+lastKnownFileType = text.plist.xml;
+path = "Widgets-Info.plist";
+sourceTree = "<group>";
+};
+6A7100000000000000000106 = {
+isa = PBXNativeTarget;
+buildConfigurationList = 6A710000000000000000010C;
+buildPhases = (
+6A7100000000000000000107,
+6A7100000000000000000108,
+6A7100000000000000000109,
+);
+buildRules = (
+);
+dependencies = (
+);
+fileSystemSynchronizedGroups = (
+6A710000000000000000010A,
+);
+name = "Grand Tour Widgets";
+productName = "Grand Tour Widgets";
+productReference = 6A7100000000000000000101;
+productType = "com.apple.product-type.app-extension";
+};
+6A710000000000000000010D = {
+isa = XCBuildConfiguration;
+buildSettings = {
+CODE_SIGN_STYLE = Automatic;
+CURRENT_PROJECT_VERSION = 1;
+GENERATE_INFOPLIST_FILE = YES;
+INFOPLIST_FILE = "Support/Widgets-Info.plist";
+INFOPLIST_KEY_CFBundleDisplayName = "Grand Tour";
+LD_RUNPATH_SEARCH_PATHS = (
+"$(inherited)",
+"@executable_path/Frameworks",
+"@executable_path/../../Frameworks",
+);
+MARKETING_VERSION = 1.0;
+PRODUCT_BUNDLE_IDENTIFIER = cycling.antogo.grandtour.watchkitapp.widgets;
+PRODUCT_NAME = "$(TARGET_NAME)";
+SDKROOT = watchos;
+SKIP_INSTALL = YES;
+SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
+SWIFT_EMIT_LOC_STRINGS = YES;
+SWIFT_VERSION = 5.0;
+TARGETED_DEVICE_FAMILY = 4;
+WATCHOS_DEPLOYMENT_TARGET = 11.0;
+};
+name = Debug;
+};
+6A710000000000000000010E = {
+isa = XCBuildConfiguration;
+buildSettings = {
+CODE_SIGN_STYLE = Automatic;
+CURRENT_PROJECT_VERSION = 1;
+GENERATE_INFOPLIST_FILE = YES;
+INFOPLIST_FILE = "Support/Widgets-Info.plist";
+INFOPLIST_KEY_CFBundleDisplayName = "Grand Tour";
+LD_RUNPATH_SEARCH_PATHS = (
+"$(inherited)",
+"@executable_path/Frameworks",
+"@executable_path/../../Frameworks",
+);
+MARKETING_VERSION = 1.0;
+PRODUCT_BUNDLE_IDENTIFIER = cycling.antogo.grandtour.watchkitapp.widgets;
+PRODUCT_NAME = "$(TARGET_NAME)";
+SDKROOT = watchos;
+SKIP_INSTALL = YES;
+SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
+SWIFT_EMIT_LOC_STRINGS = YES;
+SWIFT_VERSION = 5.0;
+TARGETED_DEVICE_FAMILY = 4;
+WATCHOS_DEPLOYMENT_TARGET = 11.0;
+};
+name = Release;
+};
+6A710000000000000000010C = {
+isa = XCConfigurationList;
+buildConfigurations = (
+6A710000000000000000010D,
+6A710000000000000000010E,
+);
+defaultConfigurationIsVisible = 0;
+defaultConfigurationName = Release;
+};
+};
+rootObject = 6A7000000000000000000003;
+}

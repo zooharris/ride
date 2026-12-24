@@ -1,0 +1,91 @@
+import Foundation
+import Observation
+import WatchKit
+
+@MainActor
+@Observable
+final class AppModel {
+    var config: FaceConfig { didSet { Self.save(config, "config") } }
+    var snapshot: Snapshot { didSet { Self.save(snapshot, "snapshot") } }
+    var face: FaceStyle {
+        didSet {
+            UserDefaults.standard.set(face.rawValue, forKey: "face")
+            Task { await refresh() }
+        }
+    }
+    let ride = RideMode()
+
+    private let location = LocationService()
+    private let health = HealthService()
+    private let events = EventService()
+    private var refreshing = false
+    private var again = false
+    private var lastTry: [Source: Date] = [:]
+
+    init() {
+        config = Self.load("config") ?? FaceConfig()
+        snapshot = Self.load("snapshot") ?? Snapshot()
+        face = FaceStyle(rawValue: UserDefaults.standard.string(forKey: "face") ?? "") ?? .touring
+        WKInterfaceDevice.current().isBatteryMonitoringEnabled = true
+    }
+
+    func set(_ metric: Metric, for slot: Slot, on face: FaceStyle) {
+        config[face, slot] = metric
+        lastTry[metric.source] = nil
+        Task { await refresh() }
+    }
+
+    /// Checks once a minute while the app is running; each source has its own pace.
+    func keepFresh() async {
+        while !Task.isCancelled {
+            await refresh()
+            try? await Task.sleep(for: .seconds(60))
+        }
+    }
+
+    func refresh() async {
+        guard !refreshing else { again = true; return }
+        refreshing = true
+        defer {
+            refreshing = false
+            if again { again = false; Task { await refresh() } }
+        }
+
+        let level = Double(WKInterfaceDevice.current().batteryLevel)
+        snapshot.battery = level >= 0 ? level : nil
+
+        let needed = Set(face.slots.map { config[face, $0].source })
+        if needed.contains(.weather), due(.weather, every: 15) {
+            if let place = await location.current(), let fresh = try? await WeatherService.fetch(at: place, into: snapshot) {
+                snapshot = fresh
+            } else {
+                retrySoon(.weather)
+            }
+        }
+        if needed.contains(.health), due(.health, every: 5) {
+            snapshot = await health.read(into: snapshot)
+        }
+        if needed.contains(.calendar), due(.calendar, every: 5) {
+            snapshot = await events.read(into: snapshot)
+        }
+    }
+
+    private func due(_ source: Source, every minutes: Double) -> Bool {
+        let now = Date()
+        if let last = lastTry[source], now.timeIntervalSince(last) < minutes * 60 { return false }
+        lastTry[source] = now
+        return true
+    }
+
+    /// After a failure, try again in about two minutes rather than fifteen.
+    private func retrySoon(_ source: Source) {
+        lastTry[source] = Date().addingTimeInterval(-13 * 60)
+    }
+
+    private static func save<T: Encodable>(_ value: T, _ key: String) {
+        if let data = try? JSONEncoder().encode(value) { UserDefaults.standard.set(data, forKey: key) }
+    }
+    private static func load<T: Decodable>(_ key: String) -> T? {
+        UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(T.self, from: $0) }
+    }
+}

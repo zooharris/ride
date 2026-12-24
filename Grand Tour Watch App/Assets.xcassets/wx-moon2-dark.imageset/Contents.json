@@ -1,0 +1,12 @@
+{
+  "images": [
+    {
+      "filename": "wx-moon2-dark.png",
+      "idiom": "universal"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
+}

@@ -1,0 +1,95 @@
+import SwiftUI
+
+/// Swipe sideways between faces. Press and hold to change what is shown.
+struct FacePager: View {
+    @Environment(AppModel.self) private var model
+    @State private var editing: Editing?
+
+    var body: some View {
+        @Bindable var model = model
+        TabView(selection: $model.face) {
+            ForEach(FaceStyle.allCases) { face in
+                FaceScreen(face: face, editing: $editing)
+                    .tag(face)
+                    .ignoresSafeArea()
+            }
+        }
+        .tabViewStyle(.page(indexDisplayMode: .never))
+        .ignoresSafeArea()
+        .background(Color.black)
+        // Hides the small system clock. Not an official Apple call; delete this line if a
+        // future Xcode rejects it, and the system clock simply shows in the corner.
+        ._statusBarHidden(true)
+        .sheet(item: $editing) { target in
+            EditorSheet(target: target)
+        }
+    }
+}
+
+struct FaceScreen: View {
+    let face: FaceStyle
+    @Binding var editing: Editing?
+    @Environment(AppModel.self) private var model
+    @Environment(\.isLuminanceReduced) private var dimmed
+
+    @MainActor private var isShown: Bool { model.face == face }
+
+    var body: some View {
+        GeometryReader { geo in
+            let space = FaceRenderer.size
+            let scale = max(geo.size.width / space.width, geo.size.height / space.height)
+            let shift = CGSize(width: (geo.size.width - space.width * scale) / 2, height: (geo.size.height - space.height * scale) / 2)
+            let draw = FaceRenderer(face: face, config: model.config, data: model.snapshot, dimmed: dimmed)
+            ZStack {
+                // Rendered dial and frames, then light, then lettering, then hands.
+                Canvas { context, size in
+                    draw.drawBase(CanvasPen(context, size: size))
+                }
+                .accessibilityHidden(true)
+                if isShown, !dimmed {
+                    Sheen(face: face, scale: scale)
+                        .position(x: FaceRenderer.center.x * scale + shift.width, y: FaceRenderer.center.y * scale + shift.height)
+                }
+                TimelineView(.everyMinute) { tick in
+                    Canvas { context, size in
+                        draw.drawContent(CanvasPen(context, size: size), now: tick.date)
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text("\(face.title) face, \(tick.date, style: .time)"))
+                    .accessibilityAction(named: Text("Edit")) { editing = .face(face) }
+                }
+                if isShown {
+                    TimelineView(HandSchedule(seconds: model.config.showSeconds)) { tick in
+                        Canvas { context, size in
+                            draw.drawHands(CanvasPen(context, size: size), now: tick.date)
+                        }
+                    }
+                    .accessibilityHidden(true)
+                }
+                Color.clear
+                    .contentShape(Rectangle())
+                    .onLongPressGesture { editing = .face(face) }
+                ForEach(face.slots) { slot in
+                    let r = draw.area(slot)
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .frame(width: r.width * scale, height: r.height * scale)
+                        .onLongPressGesture { editing = .slot(face, slot) }
+                        .position(x: r.midX * scale + shift.width, y: r.midY * scale + shift.height)
+                }
+            }
+        }
+        .clipped()
+    }
+}
+
+/// Eight steps a second while you look; once a minute when the display dims.
+struct HandSchedule: TimelineSchedule {
+    let seconds: Bool
+
+    func entries(from start: Date, mode: TimelineScheduleMode) -> AnySequence<Date> {
+        let step: TimeInterval = mode == .lowFrequency ? 60 : (seconds ? 0.125 : 1)
+        let first = (start.timeIntervalSinceReferenceDate / step).rounded(.down) * step
+        return AnySequence(sequence(first: Date(timeIntervalSinceReferenceDate: first)) { $0.addingTimeInterval(step) })
+    }
+}

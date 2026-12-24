@@ -1,0 +1,130 @@
+name: Grand Tour — build the watch faces, photograph them, and (when asked) send them to TestFlight
+
+on:
+  push:
+    branches: [grand-tour]
+
+permissions:
+  # write: logs and simulator pictures are kept on the branch grand-tour-log.
+  contents: write
+
+concurrency:
+  group: grand-tour
+  cancel-in-progress: true
+
+jobs:
+  account:
+    if: contains(github.event.head_commit.message, '[register]') || contains(github.event.head_commit.message, '[account]')
+    runs-on: ubuntu-latest
+    env:
+      APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+      APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+      APPLE_API_KEY_TEXT: ${{ secrets.APPLE_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet "pyjwt[crypto]==2.10.1"
+      - name: The developer account
+        env:
+          MODE: ${{ contains(github.event.head_commit.message, '[register]') && 'register' || 'look' }}
+        run: |
+          set -o pipefail
+          python scripts/account.py "$MODE" 2>&1 | tee account.txt
+      - name: Keep the answer
+        if: always()
+        run: |
+          mkdir -p /tmp/l && cp account.txt /tmp/l/ && cd /tmp/l && echo "${{ github.sha }}" > commit.txt
+          git init -q -b grand-tour-account && git add -A
+          git -c user.name="Antogo publishing" -c user.email="publishing@users.noreply.github.com" commit -qm "Account look"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" grand-tour-account
+
+  build:
+    if: ${{ !contains(github.event.head_commit.message, '[account]') }}
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apple's tools
+        run: |
+          mkdir -p logs
+          xcodebuild -version | tee logs/0-xcode.txt
+          xcodebuild -showsdks | grep -q watchsimulator || xcodebuild -downloadPlatform watchOS
+          xcodebuild -list -project "Grand Tour.xcodeproj" 2>&1 | tee -a logs/0-xcode.txt
+      - name: Build for the watch simulator
+        run: |
+          xcodebuild -project "Grand Tour.xcodeproj" -scheme "Grand Tour Watch App" -configuration Debug -destination 'generic/platform=watchOS Simulator' \
+            -derivedDataPath build/sim CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO build > logs/1-simulator.log 2>&1 || true
+          grep -E "error:|BUILD (SUCCEEDED|FAILED)" logs/1-simulator.log | sort -u | head -60
+          grep -q "BUILD SUCCEEDED" logs/1-simulator.log
+      - name: Photograph it
+        continue-on-error: true
+        timeout-minutes: 20
+        run: |
+          xcrun simctl list devices available > logs/2-devices.txt
+          DEV=$(xcrun simctl list devices available | grep "Apple Watch Ultra" | tail -1 | grep -oE "[0-9A-F]{8}-[0-9A-F-]{27}")
+          [ -n "$DEV" ] || DEV=$(xcrun simctl list devices available | grep "Apple Watch" | tail -1 | grep -oE "[0-9A-F]{8}-[0-9A-F-]{27}")
+          xcrun simctl boot "$DEV" || true; xcrun simctl bootstatus "$DEV" -b
+          APP="build/sim/Build/Products/Debug-watchsimulator/Grand Tour Watch App.app"
+          B=cycling.antogo.grandtour.watchkitapp
+          xcrun simctl install "$DEV" "$APP"
+          xcrun simctl privacy "$DEV" grant location $B || true
+          xcrun simctl location "$DEV" set 38.9500,-77.3500 || true
+          for f in touring classic horizon; do
+            xcrun simctl launch --terminate-running-process "$DEV" $B -face $f 2>&1 | tee -a logs/2-devices.txt
+            sleep 14; xcrun simctl io "$DEV" screenshot "logs/$f.png"
+          done
+          find ~/Library/Logs/DiagnosticReports -name "*Grand*" -exec head -c 6000 {} \; > logs/2-crash.txt 2>/dev/null || true
+      - name: Archive for the App Store (unsigned)
+        run: |
+          xcodebuild -project "Grand Tour.xcodeproj" -scheme "Grand Tour TestFlight" -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath build/GrandTour.xcarchive CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" archive > logs/3-archive.log 2>&1 || true
+          grep -E "error:|ARCHIVE (SUCCEEDED|FAILED)" logs/3-archive.log | sort -u | head -60
+          grep -q "ARCHIVE SUCCEEDED" logs/3-archive.log
+          APP="build/GrandTour.xcarchive/Products/Applications/Grand Tour.app"; W="$APP/Watch/Grand Tour Watch App.app"
+          find build/GrandTour.xcarchive/Products -maxdepth 6 > logs/3-contents.txt
+          plutil -p "$APP/Info.plist" >> logs/3-contents.txt; plutil -p "$W/Info.plist" >> logs/3-contents.txt
+          codesign --force --sign - "$W/PlugIns/Grand Tour Widgets.appex"
+          codesign --force --sign - --entitlements Support/GrandTour.entitlements "$W"
+          codesign --force --sign - "$APP"
+          codesign -d --entitlements - "$W" 2>/dev/null | grep -q healthkit && echo "Apple Health carried" >> logs/3-contents.txt
+      - name: Sign and upload to TestFlight
+        if: contains(github.event.head_commit.message, '[testflight]')
+        env:
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_KEY_TEXT: ${{ secrets.APPLE_API_KEY }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          printf '%s\n' "$APPLE_API_KEY_TEXT" > "$RUNNER_TEMP/AuthKey.p8"
+          cat > build/ExportOptions.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$APPLE_TEAM_ID</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>testFlightInternalTestingOnly</key><true/>
+            <key>uploadSymbols</key><true/>
+          </dict></plist>
+          PLIST
+          R=0
+          xcodebuild -exportArchive -archivePath build/GrandTour.xcarchive -exportOptionsPlist build/ExportOptions.plist -exportPath build/export \
+            -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" -authenticationKeyID "$APPLE_API_KEY_ID" -authenticationKeyIssuerID "$APPLE_API_ISSUER_ID" > upload.log 2>&1 || R=$?
+          rm -f "$RUNNER_TEMP/AuthKey.p8"
+          # The log branch is public: keep only the lines that say what happened, with the account's own numbers taken out.
+          grep -iE "error|succeeded|failed|uploaded|warning" upload.log | sort -u | sed -e "s/$APPLE_TEAM_ID/TEAM/g" -e "s/$APPLE_API_KEY_ID/KEY/g" -e "s/$APPLE_API_ISSUER_ID/ISSUER/g" | head -60 > logs/4-upload.txt
+          echo "exit $R" >> logs/4-upload.txt; cat logs/4-upload.txt; exit $R
+      - name: Keep the logs and pictures
+        if: always()
+        run: |
+          rm -rf /tmp/l && mkdir -p /tmp/l && cp -R logs/. /tmp/l/ && cd /tmp/l
+          for f in *.log; do grep -E "error:|warning:|(BUILD|ARCHIVE) (SUCCEEDED|FAILED)" "$f" | sed "s#$GITHUB_WORKSPACE/##g" | sort -u | head -200 > "${f%.log}.txt"; tail -c 30000 "$f" > "${f%.log}-tail.txt"; rm "$f"; done
+          echo "${{ github.sha }} ${{ job.status }}" > commit.txt
+          git init -q -b grand-tour-log && git add -A
+          git -c user.name="Antogo publishing" -c user.email="publishing@users.noreply.github.com" commit -qm "Grand Tour run ${{ github.run_number }}"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" grand-tour-log

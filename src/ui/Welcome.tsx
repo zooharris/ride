@@ -4,6 +4,7 @@ import { FolderCard } from './Workouts';
 import { hub, isNative } from '../hub';
 import type { Units } from '../settings';
 import { BackButton, Logo, NumberField } from './bits';
+import { numberWords } from '../engine/unknown';
 import { ADVERT_WORDS, GIVES_WORDS, UNNAMED, givesShown } from './devicesLogic';
 
 const useHub = () => { const [, redraw] = useState(0); useEffect(() => hub.subscribe(() => redraw((n) => n + 1)), []); };
@@ -82,13 +83,13 @@ export function Welcome({ done }: { done: () => void }) {
       {step === 1 ? (
         <Step n={1} title="First, your numbers." sub="Zones and colors are only right when they are yours." back={() => setStep(0)}>
           <FolderCard />
-          {s.numbers === 'cycling' ? <p class="hint">Your numbers are coming from Antogo: FTP {s.ftp} W, maximum heart rate {s.maxHr} bpm. You can change this later in Settings.</p> : <>
+          {s.numbers === 'cycling' ? <p class="hint">Your numbers are coming from Antogo: FTP {numberWords(s.ftp, 'W')}, maximum heart rate {numberWords(s.maxHr, 'bpm')}. You can change this later in Settings.</p> : <>
           <div class="choice">{(['imperial', 'metric'] as Units[]).map((u) => <button class={s.units === u ? 'on' : ''} onClick={() => hub.update({ units: u })}>{u === 'imperial' ? 'Miles and feet' : 'Kilometers and meters'}</button>)}</div>
           {num('FTP', s.ftp, 'W', (v) => hub.update({ ftp: Math.round(v) }), 50, 600, 'The highest power you can hold in a steady state. It sets your power zones.')}
-          {num('Maximum heart rate', s.maxHr, 'bpm', (v) => hub.update({ maxHr: Math.round(v) }), 100, 230, 'It sets your heart-rate zones.')}
+          {num('Maximum heart rate', s.maxHr, 'bpm', (v) => hub.update({ maxHr: Math.round(v) }), 100, 230, 'It sets the top of your heart-rate dials.')}
       {num('Threshold heart rate', s.lthr, 'bpm', (v) => hub.update({ lthr: Math.round(v) }), 80, 220, 'It sets your heart-rate zones. If you do not know it, nine tenths of your maximum is a fair start.')}
           {num('Weight', Math.round((lb ? s.weightKg * 2.20462 : s.weightKg) * 10) / 10, lb ? 'lb' : 'kg', (v) => hub.update({ weightKg: lb ? v / 2.20462 : v }), lb ? 66 : 30, lb ? 660 : 300, 'For watts per kilo and energy.')}
-          <p class="hint">Not sure of a number? Leave it as it is. All of these can be changed later in Settings.</p>
+          <p class="hint">Not sure of a number? Leave it empty. What needs it shows a dash until you know it. All of these can be changed later in Settings.</p>
           </>}
           <div class="spacer" />
           <button class="btn go big" onClick={() => setStep(2)}>Continue</button>

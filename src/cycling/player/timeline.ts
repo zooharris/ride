@@ -60,6 +60,8 @@ export function buildTimeline(workout: Workout, profile: Profile, opts: Timeline
     const tl = plainTimeline({ ...workout, shown: undefined, blocks: rampBlocks(profile.ftp, opts.rampStep ?? 20, RAMP_STEPS_MAX) }, { ...profile, ftp: ref });
     tl.forEach((s, i) => { if (i > 0 && i < tl.length - 1) s.ramp = i; });
     tl[tl.length - 1].rampOpen = true;
+    // With no FTP its watts are in no zone of the rider's: every step is drawn alike, in the plain color of the first (24 Dec 2026).
+    if (!(profile.ftp > 0)) tl.forEach((s) => { s.zone = 1; });
     if (opts.rampEndAt != null) { const at = stepAt(tl, opts.rampEndAt); if (at?.ramp) return endRamp(tl, opts.rampEndAt); }
     return tl;
   }
@@ -176,6 +178,7 @@ export function rampBlocks(ftp: number, step: number, count: number): WorkoutSte
   const out: WorkoutStep[] = [{ kind: 'step', seconds: 300, intensity: warm, label: 'Warm up' }];
   for (let n = 1; n <= count; n++) out.push({ kind: 'step', seconds: 60, intensity: (first + (n - 1) * step) / ref, label: `Step ${n}` });
   out.push({ kind: 'step', seconds: 600, intensity: 0.4, label: 'Cool down' });
+  if (!(ftp > 0)) for (const s of out) s.fixedWatts = Math.round(s.intensity * ref);
   return out;
 }
 
@@ -185,6 +188,32 @@ export function rampExpectedSteps(ftp: number, step: number): number {
   const first = rampFirstStep(ftp, step);
   return Math.max(5, Math.ceil((ref * 1.35 - first) / step) + 1);
 }
+
+/** The standard step, watts a minute: the one the FTP calculation was worked out on. */
+export const RAMP_STEP = 20;
+/**
+ * A workout as it is drawn and measured before it is ridden (24 Dec 2026): the Ramp Test from the rider's FTP and step,
+ * as far as most riders get, and every other workout as it is written. The Library's page, its cards, the calendar and
+ * the ride player all take the test's length, load and intensity from here; the page and the player each had their own.
+ */
+export function laidOut<W extends Pick<Workout, 'test' | 'blocks'>>(w: W, ftp: number | undefined, step = RAMP_STEP): W {
+  return w.test === 'ramp' ? { ...w, blocks: rampBlocks(ftp ?? 0, step, rampExpectedSteps(ftp ?? 0, step)) } : w;
+}
+/** How the ramp starts and climbs, in words: the same wherever it is said. */
+export function rampWords(ftp: number | undefined, step: number): { climb: string; steps: string } {
+  const first = rampFirstStep(ftp ?? 0, step);
+  return {
+    climb: ftp ? `Your FTP is ${ftp} W, so the first step is ${first} W. The power then rises by ${step} W every minute until you can’t hold it.`
+      : `Your FTP is not known yet, so the first step is ${first} W whatever step size you choose. The power then rises by ${step} W every minute until you can’t hold it.`,
+    steps: `The standard step of ${RAMP_STEP} W suits most riders, whether or not their FTP is known. Smaller steps make a longer, gentler test that reads a little low.`,
+  };
+}
+/** What its length and load rest on: said beside them. */
+export const rampAbout = (ftp: number | undefined): string => (ftp
+  ? 'The test ends when you stop. Its length and load are shown as far as most riders get, so yours can be shorter or longer.'
+  : 'The test ends when you stop. Its length is shown as far as most riders get, so yours can be shorter or longer. Its load is not known until it has given you an FTP.');
+/** A ramp for a rider with no FTP yet: its steps are watts and nothing else. No percentage, zone or load can be said of them. */
+export const wattsOnly = (w: Pick<Workout, 'test'>, ftp: number | undefined): boolean => w.test === 'ramp' && !ftp;
 
 /**
  * The test is over at `at` (seconds into the workout): the step being ridden

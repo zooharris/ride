@@ -16,7 +16,7 @@ export const SCALE_KEEP = { days: 90, rides: 40 } as const;
  * Before a rider has a ride of their own, the top is worked out from what the app knows of them: power from FTP,
  * heart rate from their maximum; speed and cadence from what a strong ride reaches. These are starting points only.
  */
-export const SCALE_START = { pwOfFtp: 2.5, hrOfMax: 1, spdMps: 13.4, cad: 120 } as const;
+export const SCALE_START = { pwOfFtp: 2.5, hrOfMax: 1, spdMps: 13.4, cad: 120, /** With the FTP or the maximum not known: only where an empty scale ends, as for speed. */ pwNoFtp: 500, hrNoMax: 180 } as const;
 
 /** Round up to a number a scale can carry: watts in fifties (hundreds past a thousand), beats and turns in tens. Speed
  *  is rounded in the rider's own units (5 mph or 5 km/h), so it is passed in already converted. */
@@ -45,7 +45,7 @@ export function rideHigh(kind: ScaleKind): number | undefined { return ride[kind
  */
 export function scaleTop(kind: ScaleKind, opts: { rides?: RideBests[]; ftp: number; maxHr: number; toShown?: (v: number) => number; now?: number }): number {
   const shown = opts.toShown ?? ((v: number) => v);
-  const start = kind === 'pw' ? opts.ftp * SCALE_START.pwOfFtp : kind === 'hr' ? opts.maxHr * SCALE_START.hrOfMax : kind === 'spd' ? SCALE_START.spdMps : SCALE_START.cad;
+  const start = kind === 'pw' ? (opts.ftp > 0 ? opts.ftp * SCALE_START.pwOfFtp : SCALE_START.pwNoFtp) : kind === 'hr' ? (opts.maxHr > 0 ? opts.maxHr * SCALE_START.hrOfMax : SCALE_START.hrNoMax) : kind === 'spd' ? SCALE_START.spdMps : SCALE_START.cad;
   // Heart rate's top is the rider's maximum; the other three, the best of recent rides.
   const best = kind === 'hr' ? Math.max(opts.maxHr || 0, bestOf(opts.rides, 'hr') ?? 0) || start : bestOf(opts.rides, kind) ?? start;
   const top = tidyUp(shown(best) * (1 + THRESHOLDS.scaleRoomAbove), kind);

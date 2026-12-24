@@ -77,7 +77,7 @@ const scan = (where) => (where2) => {
 for (const look of LOOKS) {
   const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 1, hasTouch: true });
   const page = await ctx.newPage();
-  await page.addInitScript((look) => localStorage.setItem('antogoRideSettings', JSON.stringify({ theme: look, autoLook: false, autoLookSet: true, ftp: 264, maxHr: 182, welcomed: true, setupDone: true, swipeHintSeen: true })), look);
+  await page.addInitScript((look) => localStorage.setItem('antogoRideSettings', JSON.stringify({ theme: look, autoLook: false, autoLookSet: true, ftp: 264, maxHr: 182, lthr: 164, weightKg: 75, welcomed: true, setupDone: true, swipeHintSeen: true })), look);
   await page.goto('http://localhost:4185/?nosplash');
   const take = async (where) => { for (const f of await page.evaluate(scan(), `${look} ${where}`)) found.set(`${look}|${f.cls}|${f.el}|${f.fg}|${f.bg}`, f); };
   await take('home');

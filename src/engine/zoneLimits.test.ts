@@ -22,10 +22,10 @@ describe('a value at a zone boundary', () => {
   it('and for every threshold heart rate from 120 to 200', () => {
     for (let lthr = 120; lthr <= 200; lthr++) for (const maxHr of [lthr + 15, 222]) {
       const p = rider({ lthr, maxHr }), table = zoneTable(p, 'hr');
-      for (const own of [HR_LADDER.map((f) => (f * lthr) / maxHr), numbersFrom(p).hrTops!.map((b) => b / maxHr)]) {
+      for (const own of [HR_LADDER, numbersFrom(p).hrTops!.map((b) => b / lthr)]) {
         setOwnZones({ hr: own });
-        expect(hrTops(maxHr), `${lthr}`).toEqual(table.slice(0, 6).map((r) => r.high));
-        for (const row of table) for (const b of [row.low, row.high ?? row.low + 5]) if (hrZone(b, maxHr) !== row.zone.n || zoneAt(b, lthr, rideHrZones(p)) !== row.zone.n) throw new Error(`threshold ${lthr}, ${b} bpm`);
+        expect(hrTops(lthr), `${lthr}`).toEqual(table.slice(0, 6).map((r) => r.high));
+        for (const row of table) for (const b of [row.low, row.high ?? row.low + 5]) if (hrZone(b, lthr) !== row.zone.n || zoneAt(b, lthr, rideHrZones(p)) !== row.zone.n) throw new Error(`threshold ${lthr}, ${b} bpm`);
       }
     }
   });

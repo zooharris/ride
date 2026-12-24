@@ -91,7 +91,7 @@ export function RideChart({ data, ftp, caption }: { data: ChartData; ftp: number
     return [lo - pad, Math.max(hi + pad, lo + pad * 4)];
   };
   const ra = range(data.alt, 4);
-  const pmax = Math.max(ftp * 1.25, ...data.pw.filter(fin));
+  const pmax = Math.max(ftp * 1.25, 1, ...data.pw.filter(fin));
   const X = (i: number) => (n > 1 ? (i / (n - 1)) * W : 0);
   const line = (a: number[], y: (v: number) => number) => { let d = '', pen = false; a.forEach((v, i) => { if (!fin(v)) { pen = false; return; } d += `${pen ? 'L' : 'M'}${X(i).toFixed(1)} ${y(v).toFixed(1)} `; pen = true; }); return d; };
   const altY = (v: number) => H - 6 - ((v - ra![0]) / (ra![1] - ra![0])) * (H * 0.5);
@@ -107,12 +107,12 @@ export function RideChart({ data, ftp, caption }: { data: ChartData; ftp: number
             <g class="grid"><path d={`M0 ${H * 0.25} H${W} M0 ${H * 0.5} H${W} M0 ${H * 0.75} H${W}`} vector-effect="non-scaling-stroke" /><path d={`M${W * 0.25} 0 V${H} M${W * 0.5} 0 V${H} M${W * 0.75} 0 V${H}`} vector-effect="non-scaling-stroke" /></g>
             {altLine.startsWith('M') ? <path d={`${altLine}L${X(data.alt.length - 1).toFixed(1)} ${H} L0 ${H}Z`} class="alt-fill" /> : null}
             {altLine ? <path d={altLine} class="alt-line" fill="none" vector-effect="non-scaling-stroke" /> : null}
-            {hasPower ? <path d={`M0 ${pwY(ftp)} H${W}`} class="ftp-line" vector-effect="non-scaling-stroke" /> : null}
+            {hasPower && ftp > 0 ? <path d={`M0 ${pwY(ftp)} H${W}`} class="ftp-line" vector-effect="non-scaling-stroke" /> : null}
             {hasPower ? <path d={line(data.pw, pwY)} class="pw-line" fill="none" vector-effect="non-scaling-stroke" stroke-linejoin="round" /> : null}
           </svg>
         )}
       </div>
-      <div class="chart-key"><b class="k-pw">Your power</b><b class="k-alt">The road</b>{hasPower ? <span>dashed: FTP {Math.round(ftp)}</span> : null}</div>
+      <div class="chart-key"><b class="k-pw">Your power</b><b class="k-alt">The road</b>{hasPower && ftp > 0 ? <span>dashed: FTP {Math.round(ftp)}</span> : null}</div>
     </div>
   );
 }

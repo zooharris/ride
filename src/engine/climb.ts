@@ -39,6 +39,8 @@ export const BAND_COLOURS: Record<'vivid' | 'day' | 'red', { bands: string[]; ri
   red: { bands: ['#4a0c08', '#7a160f', '#a82018', '#d42a20', '#ff4a3d'], ridden: '#260504', down: '#3a0a08' },
 };
 export const bandColoursFor = (theme: string) => BAND_COLOURS[theme === 'day' ? 'day' : theme === 'red' ? 'red' : 'vivid'];
+/** The same colors for a climb drawn in a field: the look's own unless styles.css gives a set for a dark tile (a car behind). */
+export const bandInk = (theme: string) => { const c = bandColoursFor(theme); return { bands: c.bands.map((x, i) => `var(--cb${i}, ${x})`), ridden: `var(--cb-ridden, ${c.ridden})`, down: `var(--cb-down, ${c.down})` }; };
 
 const scoreOf = (c: { to: number; from: number; grade: number }) => (c.to - c.from) * c.grade;
 

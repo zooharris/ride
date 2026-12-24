@@ -11,6 +11,7 @@ import { FolderFault, type FolderStore } from './cycling/data/folder/store';
 import { mergeProfile, restoredProfile, setTime } from './cycling/engine/profileMerge';
 import type { PlannedWorkout, Profile, Workout } from './cycling/engine/types';
 import { zoneTable } from './cycling/engine/zones';
+import { knownFtp, knownLthr, knownMaxHr, knownWeight } from './cycling/engine/known';
 import { LIBRARY } from './cycling/library/workouts';
 import { native } from './sources/native';
 import { workoutSeconds } from './cycling/engine/workout';
@@ -188,14 +189,13 @@ export async function readShared(store: FolderStore, day = today(), me?: string,
   return { at: Date.now(), label: await store.label(), profile, coming, sent, removed, near, dayReads: [...reads.values()].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 14), devices: docs.map((d) => d.deviceName ?? d.device ?? 'A device'), arriving };
 }
 
-/** The rider's numbers as Cockpit uses them, taken from the platform's profile. A number the rider left unknown at setup is not taken. */
+/** The rider's numbers as Cockpit uses them, taken from the platform's profile. A number the rider does not know is not taken; Antogo's own estimate is, as Antogo uses it (cycling/engine/known). */
 export function numbersFrom(p: Profile): { ftp?: number; maxHr?: number; lthr?: number; weightKg?: number; units?: 'imperial' | 'metric'; powerTops?: number[]; hrTops?: number[]; age?: number } {
-  const known = (k: 'ftp' | 'lthr' | 'maxHr' | 'weightKg') => !(p.unsure && k in p.unsure) && p[k] > 0;
   const tops = (basis: 'power' | 'hr') => zoneTable(p, basis).slice(0, -1).map((r) => r.high ?? Infinity);
   return {
-    ftp: known('ftp') ? p.ftp : undefined, maxHr: known('maxHr') ? p.maxHr : undefined, lthr: known('lthr') ? p.lthr : undefined, weightKg: known('weightKg') ? p.weightKg : undefined,
+    ftp: knownFtp(p), maxHr: knownMaxHr(p), lthr: knownLthr(p), weightKg: knownWeight(p),
     units: p.distUnits ? (p.distUnits === 'mi' ? 'imperial' : 'metric') : p.units,
-    powerTops: known('ftp') ? tops('power') : undefined, hrTops: known('lthr') ? tops('hr') : undefined,
+    powerTops: knownFtp(p) ? tops('power') : undefined, hrTops: knownLthr(p) ? tops('hr') : undefined,
     age: p.birthYear && p.birthYear > 1900 ? new Date().getFullYear() - p.birthYear : undefined,
   };
 }

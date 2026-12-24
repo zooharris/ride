@@ -20,6 +20,7 @@ Files:
 - `library/autoCues.ts`
 - `library/batch1.ts`
 - `library/batch2.ts`
+- `library/batch3.ts` (24 Dec 2026, Build 2, Stage C: 24 rides for riders with a small STC, and for short days)
 - `library/cueKinds.ts`
 - `library/guide.ts`
 - `library/indoor.ts`
@@ -39,6 +40,8 @@ Later on 23 Dec 2026 the same two files were copied again from `b1-antogo`, befo
 
 Later still on 23 Dec 2026, before the change was committed in `b1-antogo` (it follows commit `aca7d86`), these were copied again: `engine/ridePower.ts` and its test (Effective Power's delay starts at the average of the first 30 seconds ridden, and Cockpit's "Step so far" now takes that rule from here instead of keeping its own), `engine/zones.ts` (one rule for a value at a zone boundary: `zoneAt`, `zoneEdges`), `engine/types.ts` and `engine/workout.ts` (a comment). `player/timeline.ts` has the same one-line change as Antogo's (`hrZoneOf`), and still differs from it for the STC test alone. Until the change is committed, `scripts/drift.mjs` lists the first five; compared directly, they are the same.
 
+On 24 Dec 2026 these were copied again from `b1-antogo` (commit `80b7588`): `engine/profileMerge.ts`, `engine/types.ts`, `engine/workout.ts`, `engine/zones.ts`, `library/tags.ts` and `library/workouts.ts`. Two are new here, for the rule that a number the rider does not know is never made up: `engine/known.ts`, and `engine/units.ts`, which it needs. `player/timeline.ts` took everything new in Antogo's (the Ramp Test with no FTP) and still differs for the STC test alone.
+
 Antogo's word check, `tools/words.cjs`, is copied to Cockpit's `scripts/words.cjs` and checked by the same script.
 
 Also copied, as single functions inside Cockpit's own files (checked by the same script): `nameOf` from `src/data/folderRides.ts`, in `src/folderRides.ts`; and the iPhone side's `AntogoFolder` class, at the foot of `ios/App/App/SceneDelegate.swift`.
@@ -46,3 +49,5 @@ Also copied, as single functions inside Cockpit's own files (checked by the same
 For Build 2, Stage A (23 Dec 2026) the shared files were brought level with Antogo's local line `b2-antogo`: `engine/ranges.ts` is new, and `engine/types.ts`, `engine/workout.ts`, `engine/zones.ts`, `library/cueKinds.ts`, `library/tags.ts`, `library/trains.ts` and `player/timeline.ts` changed. Check them with `CYCLING_REF=b2-antogo node scripts/drift.mjs`; it lists `player/timeline.ts` alone, which still differs from Antogo's for the STC test and nothing else.
 
 On 24 Dec 2026 every shared file was copied again from `b2-antogo`, with the 259 Library rides rewritten so that every target is a range (Build 2, Stage B). `library/rework.ts` is gone from Antogo and from here. `player/timeline.ts` still leaves out the STC test; `scripts/drift.mjs` now takes exactly those lines out of Antogo's copy before comparing, so any other difference is listed.
+
+Later on 24 Dec 2026 every shared file was copied again from `b2-antogo`, once it held Antogo's live line (`b1-antogo`, commit `80b7588`: a number the rider does not know is never made up) and Stage C: `library/batch3.ts` is new, and the Library has 283 rides. A step's fixed watts, for the Ramp Test with no FTP, are `fixedWatts`; `watts` is a step's range.

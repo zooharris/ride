@@ -2,17 +2,15 @@
 
 /** Upper bound of each power zone as a share of FTP (the classic seven). The last zone has no upper bound. */
 export const POWER_BOUNDS = [0.55, 0.75, 0.9, 1.05, 1.2, 1.5];
-/** Upper bound of each heart-rate zone as a share of maximum heart rate (five zones). */
 /**
  * Heart-rate zones are seven, as in Antogo, and are set from the threshold heart rate: these are the tops of
- * zones one to six as shares of it (Cycling's own ladder). As shares of maximum heart rate they depend on the rider's
- * threshold, so the hub supplies them (setOwnZones); these stand in for a threshold at nine tenths of maximum.
+ * zones one to six as shares of it (Cycling's own ladder). With no threshold known there are no heart-rate zones; the
+ * maximum heart rate never stands in for it (24 Dec 2026).
  */
 export const HR_LADDER = [0.82, 0.89, 0.94, 1.0, 1.06, 1.1];
-export const HR_BOUNDS = HR_LADDER.map((f) => f * 0.9);
 
 export const POWER_ZONE_NAMES = ['Recovery', 'Endurance', 'Tempo', 'Threshold', 'VO2max', 'Anaerobic', 'Sprint'];
-export const HR_ZONE_NAMES = ['Recovery', 'Endurance', 'Tempo', 'Threshold', 'VO2max', 'Anaerobic', 'Neuromuscular'];
+export const HR_ZONE_NAMES = ['Recovery', 'Endurance', 'Tempo', 'Threshold', 'VO2max', 'Anaerobic', 'Sprint'];
 
 /** Zone colours, one set per ground: bright on dark, deeper on white, so each stays readable. */
 export const ZONE_COLOURS = {
@@ -23,23 +21,27 @@ export const ZONE_COLOURS = {
 };
 /** The zone colors for a look. */
 export const zoneColoursFor = (theme: string): string[] => (theme === 'day' ? ZONE_COLOURS.light : theme === 'red' ? ZONE_COLOURS.red : ZONE_COLOURS.dark);
+/** The same colors for a drawing on a ride page: each is the look's own unless the ground behind it has changed. Where the
+ *  page is red for a car and every tile is dark, styles.css gives the brighter set (--zc1 to --zc7). */
+export const zoneInk = (theme: string): string[] => zoneColoursFor(theme).map((c, i) => `var(--zc${i + 1}, ${c})`);
 
 /**
  * The rider's own zone tables, when they come from Antogo: the top of each zone but the last, as a share of FTP
- * and of maximum heart rate.
+ * and of threshold heart rate.
  */
 let own: { power?: number[]; hr?: number[] } = {};
 export function setOwnZones(z: { power?: number[]; hr?: number[] }): void { own = z; }
 export const powerBounds = (): number[] => own.power ?? POWER_BOUNDS;
-export const hrBounds = (): number[] => own.hr ?? HR_BOUNDS;
+export const hrBounds = (): number[] => own.hr ?? HR_LADDER;
 
 /**
  * The top of each zone but the last in whole watts or beats, by the one rule both apps follow (Antogo's engine/zones,
  * topOf, 23 Dec 2026): the last whole watt or beat inside it. The next zone begins one above.
  */
 const wholeTops = (bounds: number[], of: number): number[] => bounds.map((b) => Math.floor(b * of + 1e-6));
-export const powerTops = (ftp: number): number[] => wholeTops(powerBounds(), ftp);
-export const hrTops = (maxHr: number): number[] => wholeTops(hrBounds(), maxHr);
+/** None when the number they rest on is not known. */
+export const powerTops = (ftp: number): number[] => (ftp > 0 ? wholeTops(powerBounds(), ftp) : []);
+export const hrTops = (lthr: number): number[] => (lthr > 0 ? wholeTops(hrBounds(), lthr) : []);
 /** A reading is taken to the whole number the screen shows, so the number and its zone never disagree. */
 const zoneIn = (v: number, tops: number[]): number => { const x = Math.round(v); let z = 0; while (z < tops.length && x > tops[z]) z++; return z + 1; };
 
@@ -48,8 +50,8 @@ export function powerZone(watts: number | undefined, ftp: number): number | unde
   return watts == null || !(ftp > 0) ? undefined : zoneIn(watts, powerTops(ftp));
 }
 
-export function hrZone(bpm: number | undefined, maxHr: number): number | undefined {
-  return bpm == null || !(maxHr > 0) ? undefined : zoneIn(bpm, hrTops(maxHr));
+export function hrZone(bpm: number | undefined, lthr: number): number | undefined {
+  return bpm == null || !(lthr > 0) ? undefined : zoneIn(bpm, hrTops(lthr));
 }
 
 /** Power zones and heart-rate zones are both seven: a heart-rate zone is drawn in the colour of the same-numbered effort. */

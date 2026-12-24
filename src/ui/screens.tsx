@@ -4,6 +4,8 @@ import { homeLine } from '../engine/homeLine';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { clockText, field, looksFor } from '../engine/fields';
 import { metricsOf } from '../engine/figures';
+import { EXAMPLE, numberWords, onlyKnownReadings } from '../engine/unknown';
+import { NOT_KNOWN, estimateOf } from '../cycling/engine/known';
 import { sunTimes } from '../engine/sun';
 import type { Live, RideRecord } from '../engine/recorder';
 import { hub } from '../hub';
@@ -186,7 +188,7 @@ export function Menu({ back, go }: { back: () => void; go: (to: MenuTo) => void 
     <div class="screen still">
       <Header title="Menu" onBack={back} />
       <div class="mn-grid">
-        {tile('profile', '#FF9636', 'My profile', `FTP ${s.ftp} W · zones`)}
+        {tile('profile', '#FF9636', 'My profile', s.ftp > 0 ? `FTP ${s.ftp} W · zones` : `FTP ${NOT_KNOWN}`)}
         {tile('profiles', '#2EE6A6', 'Ride profiles', `${prof?.name ?? 'Road'} · ${s.pages.filter((p) => !p.hidden && p.id !== WORKOUT_FIELDS).length} pages`)}
         {tile('sensors', '#19C6E8', 'Sensors', connected ? `${connected} connected` : 'None connected now')}
         {tile('lights', '#FFC53D', 'Lights', lights ? `${lights} ${lights === 1 ? 'light' : 'lights'} · sets` : 'Light sets')}
@@ -208,7 +210,7 @@ export { Devices as Sensors } from './Devices';
 // ── Pages ───────────────────────────────────────────────────────────────────
 
 /** A sample ride for the chart block's preview: a road that rises and falls, and power that follows it. */
-const sampleChart = () => ({ alt: Array.from({ length: 120 }, (_, i) => 120 + 40 * Math.sin(i / 19) + 14 * Math.sin(i / 6)), pw: Array.from({ length: 120 }, (_, i) => hub.settings.ftp * (0.78 + 0.2 * Math.cos(i / 19) + 0.06 * Math.sin(i / 3))) });
+const sampleChart = () => ({ alt: Array.from({ length: 120 }, (_, i) => 120 + 40 * Math.sin(i / 19) + 14 * Math.sin(i / 6)), pw: Array.from({ length: 120 }, (_, i) => (hub.settings.ftp || EXAMPLE.ftp) * (0.78 + 0.2 * Math.cos(i / 19) + 0.06 * Math.sin(i / 3))) });
 /** Sample readings so a page being edited shows what it will look like, whether or not sensors are connected. */
 const SAMPLE: Live = {
   state: 'recording', moving: true, power: 246, p3: 248, p5: 247, p10: 244, p30: 239, pAvg: 214, pMax: 612, np: 231, intensity: 0.88, pctFtp: 94, pZone: 4, wkg: 3.3, kj: 946, load: 96,
@@ -220,14 +222,14 @@ const sampleLive = (): Live => {
   const l = hub.live;
   const has = l.state !== 'idle' || l.power != null || l.hr != null;
   if (has) return l;
-  const { ftp, maxHr } = hub.settings;
+  const ftp = hub.settings.ftp || EXAMPLE.ftp, maxHr = hub.settings.maxHr || EXAMPLE.maxHr;
   // The sample follows the rider's own settings, so the zone colours shown are the ones they will see.
-  return { ...SAMPLE, power: ftp * 0.93, p3: ftp * 0.94, p5: ftp * 0.94, p10: ftp * 0.92, p30: ftp * 0.9, pAvg: ftp * 0.78, np: ftp * 0.86, ep: ftp * 0.81, lapEp: ftp * 0.88, lastLapEp: ftp * 0.83, lastLapNp: ftp * 0.87, lapP: ftp * 0.9, lapNp: ftp * 0.92, lastLapP: ftp * 0.84, pMax: ftp * 2.4, hr: maxHr * 0.84, hrAvg: maxHr * 0.78, hrMax: maxHr * 0.95, lapHr: maxHr * 0.83 };
+  return onlyKnownReadings({ ...SAMPLE, power: ftp * 0.93, p3: ftp * 0.94, p5: ftp * 0.94, p10: ftp * 0.92, p30: ftp * 0.9, pAvg: ftp * 0.78, np: ftp * 0.86, ep: ftp * 0.81, lapEp: ftp * 0.88, lastLapEp: ftp * 0.83, lastLapNp: ftp * 0.87, lapP: ftp * 0.9, lapNp: ftp * 0.92, lastLapP: ftp * 0.84, pMax: ftp * 2.4, hr: maxHr * 0.84, hrAvg: maxHr * 0.78, hrMax: maxHr * 0.95, lapHr: maxHr * 0.83 }, hub.settings);
 };
 const sampleRecent = () => {
   const r = hub.rec.recent;
   if (r.pw.some((v) => !Number.isNaN(v)) || r.hr.some((v) => !Number.isNaN(v))) return r;
-  const { ftp, maxHr } = hub.settings;
+  const ftp = hub.settings.ftp || EXAMPLE.ftp, maxHr = hub.settings.maxHr || EXAMPLE.maxHr;
   const wave = (base: number, amp: number, k: number) => Array.from({ length: 300 }, (_, i) => base + amp * Math.sin(i / k) + amp * 0.4 * Math.sin(i / 7));
   return { pw: wave(ftp * 0.85, ftp * 0.12, 40), hr: wave(maxHr * 0.8, maxHr * 0.04, 60), spd: wave(8.2, 1.2, 50), cad: wave(88, 5, 30), alt: wave(130, 14, 80) };
 };
@@ -542,6 +544,8 @@ export function SettingsScreen({ back, setup, part = 'settings' }: { back: () =>
   const shown = sub ?? part;
   const num = (label: string, value: number, unit: string, set: (v: number) => void, min: number, max: number, help?: string) => <NumberField label={label} value={value} unit={unit} set={set} min={min} max={max} help={help} />;
   const lb = s.units === 'imperial';
+  // A number Antogo has worked out for a rider who did not know theirs is marked as one, as Antogo marks it.
+  const guess = (k: 'ftp' | 'maxHr' | 'weightKg') => { const e = estimateOf(hub.shared?.profile, k); return e ? ` (estimate ${e})` : ''; };
   const leave = sub && part === 'settings' ? () => setSub(undefined) : back;
   const wheel = hub.sensors().some((d) => d.connected && d.found.includes('speed'));
   const lookOn = (t: Theme | 'auto') => (t === 'auto' ? s.autoLook : !s.autoLook && s.theme === t);
@@ -579,12 +583,12 @@ export function SettingsScreen({ back, setup, part = 'settings' }: { back: () =>
       <Header title={PART_TITLE[shown]} onBack={leave} />
       {shown === 'profile' ? <>
         {s.folder ? <div class="seg">{(['cycling', 'hand'] as const).map((v) => <button class={s.numbers === v ? 'on' : ''} onClick={() => hub.useNumbers(v)}>{v === 'cycling' ? 'From Antogo' : 'Set here'}</button>)}</div> : null}
-        {s.numbers === 'cycling' ? <div class="card"><div class="mute">FTP {s.ftp} W · maximum heart rate {s.maxHr} bpm · weight {(lb ? s.weightKg * 2.20462 : s.weightKg).toFixed(1)} {lb ? 'lb' : 'kg'}{s.age ? ` · age ${s.age}` : ''}. Your zones are the ones Antogo uses. Change them in the Antogo app, or choose "Set here" to use numbers of your own on this phone.</div></div> : <>
+        {s.numbers === 'cycling' ? <div class="card"><div class="mute">FTP {numberWords(s.ftp, 'W')}{guess('ftp')} · maximum heart rate {numberWords(s.maxHr, 'bpm')}{guess('maxHr')} · weight {numberWords(lb ? s.weightKg * 2.20462 : s.weightKg, lb ? 'lb' : 'kg', 1)}{guess('weightKg')}{s.age ? ` · age ${s.age}` : ''}. Your zones are the ones Antogo uses. Change them in the Antogo app, or choose "Set here" to use numbers of your own on this phone.</div></div> : <>
           {num('FTP', s.ftp, 'W', (v) => hub.update({ ftp: Math.round(v) }), 50, 600, 'Sets your power zones and their colors.')}
-          {num('Maximum heart rate', s.maxHr, 'bpm', (v) => hub.update({ maxHr: Math.round(v) }), 100, 230, 'Sets your heart-rate zones.')}
+          {num('Maximum heart rate', s.maxHr, 'bpm', (v) => hub.update({ maxHr: Math.round(v) }), 100, 230, 'Sets the top of your heart-rate dials.')}
           {num('Threshold heart rate', s.lthr, 'bpm', (v) => hub.update({ lthr: Math.round(v) }), 80, 220, 'Sets your seven heart-rate zones. If you do not know it, nine tenths of your maximum is a fair start.')}
           {num('Weight', Math.round((lb ? s.weightKg * 2.20462 : s.weightKg) * 10) / 10, lb ? 'lb' : 'kg', (v) => hub.update({ weightKg: lb ? v / 2.20462 : v }), lb ? 66 : 30, lb ? 660 : 300, 'For watts per kilo.')}
-          {num('Age', s.age ?? 40, 'years', (v) => hub.update({ age: Math.round(v) }), 12, 99)}
+          {num('Age', s.age ?? 0, 'years', (v) => hub.update({ age: Math.round(v) }), 12, 99)}
         </>}
       </> : null}
       {shown === 'sound' ? <>

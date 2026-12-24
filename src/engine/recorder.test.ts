@@ -143,11 +143,12 @@ describe('zones', () => {
     expect(powerZone(250, 250)).toBe(4);
     expect(powerZone(400, 250)).toBe(7);
     expect(powerZone(undefined, 250)).toBeUndefined();
-    expect(hrZone(100, 185)).toBe(1);
-    // Seven heart-rate zones, set from a threshold at nine tenths of maximum until the rider gives their own.
-    expect(hrZone(160, 185)).toBe(4);
-    expect(hrZone(180, 185)).toBe(6);
-    expect(hrZone(184, 185)).toBe(7);
+    // Seven heart-rate zones, set from the threshold heart rate; none while it is not known.
+    expect(hrZone(100, 166)).toBe(1);
+    expect(hrZone(160, 166)).toBe(4);
+    expect(hrZone(180, 166)).toBe(6);
+    expect(hrZone(184, 166)).toBe(7);
+    expect(hrZone(160, 0)).toBeUndefined();
   });
 });
 

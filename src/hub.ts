@@ -20,11 +20,13 @@ import { ModeTrial, OffTrial, inLightSets, lightCard, modesWithOff, offButton, o
 import { SL_IO, SL_MODES, SL_OFF, SettingsLight } from './sources/settingsLight';
 import { PretendSettingsLight } from './sources/pretendSettingsLight';
 import { FolderFault } from './cycling/data/folder/store';
+import { onlyKnown } from './cycling/engine/known';
 import type { Basis, Profile, Workout } from './cycling/engine/types';
 import { ahead, nearest, heightAt, type Ahead, type Climb, type Route } from './engine/route';
 import { CLIMB, begin, climbsAt, extend, result, routeClimbs, routeGradeAt, startFree, stepFree, type ClimbResult, type FreeState, type Ongoing } from './engine/climb';
 import { WorkoutRun, type WorkoutNow } from './engine/workoutRun';
-import { HR_LADDER, hrTops, powerTops, setOwnZones } from './engine/zones';
+import { EXAMPLE } from './engine/unknown';
+import { hrTops, powerTops, setOwnZones } from './engine/zones';
 import { DEFAULT_DEVICE_NAME, leaveCheck, newDeviceId, numbersFrom, phoneFolder, readShared, takeOff, writeOwn, type OwnEntries, type Shared } from './link';
 import { clearLive, deleteRide, deleteWorkout, getRide, getRoute, listRides, listRoutes, listWorkouts, saveLive, saveRide, saveRoute, saveWorkout, type StoredWorkout } from './store/db';
 import { extOf, readWorkoutFile } from './files/workoutFiles';
@@ -392,8 +394,8 @@ export class Hub {
   }
 
   private riderConfig() {
-    const { ftp, maxHr, weightKg, autoPause } = this.settings;
-    return { ftp, maxHr, weightKg, autoPause };
+    const { ftp, maxHr, lthr, weightKg, autoPause } = this.settings;
+    return { ftp, maxHr, lthr, weightKg, autoPause };
   }
 
   subscribe(fn: () => void): () => void { this.listeners.add(fn); return () => this.listeners.delete(fn); }
@@ -683,7 +685,7 @@ export class Hub {
       this.lastTick = now;
       if (this.practice) {
         const paused = this.rec.state === 'paused';
-        const s = (this.sim ??= new PracticeRide(this.settings.ftp, this.simFrom?.[0], this.simFrom?.[1], this.route)).step(now, paused);
+        const s = (this.sim ??= new PracticeRide(this.settings.ftp || EXAMPLE.ftp, this.simFrom?.[0], this.simFrom?.[1], this.route)).step(now, paused);
         // The pretend devices go through the same one-source rule: a power meter, a heart strap, and a watch that also
         // sends heart rate, standing by (antogoHub.practiceQuiet silences one, to try falling back).
         const q = this.practiceQuiet, pr = s.reading;
@@ -882,22 +884,23 @@ export class Hub {
   }
   // ── Antogo, through the Antogo folder ────────────────────────────
 
-  /** The rider's profile as Cycling holds it, or one made from the numbers set here. */
+  /** The rider's profile as Cycling holds it, or one made from the numbers set here. A number not known is 0, never the stand-in a record keeps for older versions. */
   profile(): Profile {
     const s = this.settings, p = this.settings.numbers === 'cycling' ? this.shared?.profile : undefined;
-    return p ?? ({ name: '', ftp: s.ftp, lthr: s.lthr, maxHr: s.maxHr, restingHr: 55, weightKg: s.weightKg, units: s.units } as Profile);
+    return p ? onlyKnown(p) : ({ name: '', ftp: s.ftp, lthr: s.lthr, maxHr: s.maxHr, restingHr: 0, weightKg: s.weightKg, units: s.units } as Profile);
   }
   /** Put Cycling's numbers and zone tables to use, when the rider has chosen them; otherwise Ride's own stand. */
   private applyShared(): void {
     const p = this.shared?.profile;
     if (this.settings.numbers !== 'cycling' || !p) { this.handZones(); return; }
+    // A number Antogo does not know is not known here either, whatever was set on this phone (24 Dec).
     const n = numbersFrom(p), s = this.settings;
-    const next = { ftp: n.ftp ?? s.ftp, maxHr: n.maxHr ?? s.maxHr, lthr: n.lthr ?? s.lthr, weightKg: n.weightKg ?? s.weightKg, units: n.units ?? s.units, age: n.age ?? s.age };
-    setOwnZones({ power: n.powerTops && next.ftp > 0 ? n.powerTops.map((w) => w / next.ftp) : undefined, hr: n.hrTops && next.maxHr > 0 ? n.hrTops.map((b) => b / next.maxHr) : undefined });
+    const next = { ftp: n.ftp ?? 0, maxHr: n.maxHr ?? 0, lthr: n.lthr ?? 0, weightKg: n.weightKg ?? 0, units: n.units ?? s.units, age: n.age ?? s.age };
+    setOwnZones({ power: n.powerTops && next.ftp > 0 ? n.powerTops.map((w) => w / next.ftp) : undefined, hr: n.hrTops && next.lthr > 0 ? n.hrTops.map((b) => b / next.lthr) : undefined });
     if (next.ftp !== s.ftp || next.maxHr !== s.maxHr || next.lthr !== s.lthr || next.weightKg !== s.weightKg || next.units !== s.units || next.age !== s.age) this.update(next);
   }
   /** With numbers set here: the seven heart-rate zones from the rider's threshold heart rate, by Cycling's own ladder. */
-  private handZones(): void { const s = this.settings; setOwnZones(s.maxHr > 0 && s.lthr > 0 ? { hr: HR_LADDER.map((f) => (f * s.lthr) / s.maxHr) } : {}); }
+  private handZones(): void { setOwnZones({}); }
 
   /** Choose the Antogo folder in Apple's Files window, read it, and leave the folder check's file there. */
   async chooseFolder(): Promise<void> {
@@ -1684,7 +1687,7 @@ export class Hub {
       profile: this.settings.profiles.find((p) => p.id === this.settings.profileId)?.name,
       ready: this.watchReady(),
       lights: [...this.lights.keys()].some((id) => this.linked.has(id) || (this.practice && id.startsWith('practice-'))) ? { set: this.settings.lightSets.find((x) => x.id === this.settings.lightSet)?.name } : undefined,
-      zones: { pw: powerTops(this.settings.ftp), hr: hrTops(this.settings.maxHr) },
+      zones: { pw: powerTops(this.settings.ftp), hr: hrTops(this.settings.lthr) },
       ids: { hr: this.sourceNow('hr'), pw: this.sourceNow('power'), cad: this.sourceNow('cadence'), rd: this.sourceNow('radar') },
     };
   }

@@ -22,7 +22,10 @@ export interface KnownSensor { id: string; name: string; /** The rider's own nam
 export interface LightSet { id: string; name: string; icon: 'day' | 'night' | 'off' | 'own'; modes: Record<string, number> }
 
 export interface Settings {
+  /** The rider's numbers; 0 while not known, never a figure that stands in for one (engine/unknown). */
   ftp: number; maxHr: number; weightKg: number;
+  /** Set once this phone no longer holds the numbers every new rider was given before 24 Dec 2026. */
+  numbersOwn?: boolean;
   /** Threshold heart rate: what the seven heart-rate zones are set from, as in Antogo. */
   lthr: number;
   /** Which figures lead: Antogo's metrics (unless chosen otherwise) or the conventional ones. Cockpit's own choice, never read from Antogo's folder; read it with metricsOf (engine/figures). */
@@ -230,7 +233,7 @@ export function applyLayout(page: Page, layout: Layout, looks: (field: string | 
 const tpl = (name: string, lead?: MetricFamily): Page => ({ id: newId(), name, blocks: TEMPLATES.find((t) => t.name === name)!.make(lead) });
 
 export const defaults = (): Settings => ({
-  ftp: 200, maxHr: 180, lthr: 162, weightKg: 75, units: 'imperial', theme: 'night', autoLook: true, autoLookSet: true, autoPause: true, wheelMm: 2105,
+  ftp: 0, maxHr: 0, lthr: 0, weightKg: 0, numbersOwn: true, units: 'imperial', theme: 'night', autoLook: true, autoLookSet: true, autoPause: true, wheelMm: 2105,
   pages: starterPages(), profiles: [], profileId: '', finish: 'depth', dimAfter: 0, keepAwake: true, saver: 'off', recent: [], radarSound: true, mapUp: 'heading',
   sensors: [], numbers: 'hand', stepStart: 'clock', workoutGauge: 'bar', lightSets: [{ id: 'day', name: 'Day', icon: 'day', modes: {} }, { id: 'night', name: 'Night', icon: 'night', modes: {} }, { id: 'off', name: 'Off', icon: 'off', modes: {} }], welcomed: false, setupDone: false, version: VERSION,
 });
@@ -304,6 +307,15 @@ export function switchProfile(s: Settings, id: string): Settings {
 }
 
 const KEY = 'antogoRideSettings';
+/**
+ * Until 24 Dec 2026 every new rider began with an FTP of 200 W, a maximum heart rate of 180, a threshold of 162 (nine
+ * tenths of it) and 75 kg, and was told to leave a number they were not sure of. Where all three of the first still stand
+ * together nobody gave them, so they are not known. A rider who changed any of them keeps every number.
+ */
+function withoutFilledIn(n: { ftp: number; maxHr: number; lthr?: number; weightKg: number }): Partial<Pick<Settings, 'ftp' | 'maxHr' | 'lthr' | 'weightKg'>> {
+  if (n.ftp !== 200 || n.maxHr !== 180 || (n.lthr || 162) !== 162) return {};
+  return { ftp: 0, maxHr: 0, lthr: 0, ...(n.weightKg === 75 ? { weightKg: 0 } : {}) };
+}
 export function loadSettings(): Settings {
   try {
     const raw = localStorage.getItem(KEY);
@@ -313,8 +325,11 @@ export function loadSettings(): Settings {
     s.saver = readSaver(s.saver);
     // Riders from before Auto existed are switched to it once (Todd, 4 Dec); a look they choose afterwards is kept.
     if (!(JSON.parse(raw) as Partial<Settings>).autoLookSet) { s.autoLook = true; s.autoLookSet = true; }
-    // A rider set up before heart-rate zones were set from threshold starts at nine tenths of their maximum, as Antogo does for a threshold not yet known.
-    if (!((JSON.parse(raw) as Partial<Settings>).lthr! > 0)) s.lthr = Math.round(s.maxHr * 0.9);
+    if (!(JSON.parse(raw) as Partial<Settings>).numbersOwn) {
+      Object.assign(s, withoutFilledIn(s));
+      if (s.hand) s.hand = { ...s.hand, ...withoutFilledIn(s.hand) };
+      s.numbersOwn = true;
+    }
     if ((JSON.parse(raw) as Partial<Settings>).version !== VERSION) {
       // The rider's own pages are kept exactly as they are; the new looks arrive as extra pages in front of them.
       const have = new Set(s.pages.map((p) => p.name));

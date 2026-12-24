@@ -92,7 +92,7 @@ export function encodeFit(ride: RideRecord): Uint8Array {
   f.write(sessionDef, {
     254: 0, 253: at(end), 0: 8, 1: 1, 2: at(0), 5: SPORT_CYCLING, 6: 0, 7: end * 1000, 8: m.movSecs * 1000, 9: m.dist * 100,
     11: m.kj, 16: m.hrAvg, 17: m.hrMax, 18: m.cadAvg, 20: m.pAvg, 21: m.pMax, 22: m.asc, 23: m.desc, 25: 0, 26: Math.max(1, r.laps.length), 28: 0,
-    34: m.np, 35: m.load != null ? m.load * 10 : undefined, 36: m.intensity != null ? m.intensity * 1000 : undefined, 45: m.ftp,
+    34: m.np, 35: m.load != null ? m.load * 10 : undefined, 36: m.intensity != null ? m.intensity * 1000 : undefined, 45: m.ftp > 0 ? m.ftp : undefined,
   }, own ? effectiveValues(effective(m.ep, m.movSecs, ftp)) : []);
   const offset = -new Date(r.start).getTimezoneOffset() * 60;
   f.write(ACTIVITY, { 253: at(end), 0: m.movSecs * 1000, 1: 1, 2: 0, 3: 26, 4: 1, 5: at(end) + offset });

@@ -7,7 +7,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "test": "vitest run"
+    "test": "vitest run",
+    "readable": "vite build && node scripts/readable.mjs"
   },
   "dependencies": {
     "@capacitor/core": "^8.6.2",

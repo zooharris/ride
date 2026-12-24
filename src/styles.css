@@ -1270,11 +1270,11 @@ html[data-theme] .tile:not(.map) .tl .tcap .gicon { display: inline-block; verti
 /* The tile: five tones by the step so far (emerald, spring green, amber, burnt orange, crimson). */
 .wk-tile { flex: 1.7 1 0; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 12px 18px 18px; border-radius: 20px; color: #fff; background: var(--lk-tile); box-shadow: 0 10px 24px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.4); container-type: size; }
 .wk-tile.tone-none { color: var(--lk-num); box-shadow: var(--lk-sh); }
-.wk-tile.tone-inside { background: linear-gradient(160deg, #17C37B, #0A8F52); color: #ffffff; }
+.wk-tile.tone-inside { background: linear-gradient(160deg, #0C8049, #07633A); color: #ffffff; }
 .wk-tile.tone-close { background: linear-gradient(160deg, #9BE24A, #6FC222); color: #10300a; }
 .wk-tile.tone-drifting { background: linear-gradient(160deg, #FFCB3D, #F5A000); color: #3a2400; }
 .wk-tile.tone-off { background: linear-gradient(160deg, #FF8A3D, #EE5A0C); color: #2a0d00; }
-.wk-tile.tone-wellOff { background: linear-gradient(160deg, #F0284F, #B80F33); color: #ffffff; }
+.wk-tile.tone-wellOff { background: linear-gradient(160deg, #D61F45, #B80F33); color: #ffffff; }
 .wk-tcap, .wk-so-words { display: flex; justify-content: space-between; gap: 10px; font-size: 16px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
 .wk-tcap span:first-child, .wk-so-words span:first-child { overflow: hidden; text-overflow: ellipsis; }
 .wk-live { font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 800; font-size: min(132px, 58cqh); line-height: .9; font-variant-numeric: tabular-nums; }
@@ -1304,7 +1304,7 @@ html[data-theme] .tile:not(.map) .tl .tcap .gicon { display: inline-block; verti
 [data-theme='red'] .screen.ride .tl-time.is-paused b { color: #ff4a3d; }
 .screen.ride .tl-time .pause-mark b, [data-theme='red'] .screen.ride .tl-time .pause-mark b { width: 5px; height: 16px; }
 [data-theme='red'] .pause-mark b { background: #ff4a3d; }
-[data-theme='day'] .screen.ride .tl-time.is-paused b { color: #9a6400; } [data-theme='day'] .pause-mark b { background: #9a6400; }
+[data-theme='day'] .screen.ride .tl-time.is-paused b { color: #8f5c00; } [data-theme='day'] .pause-mark b { background: #8f5c00; }
 /* With a car behind, the top line keeps the timer and clock (board 226): the older red-night top-line fill is gone. */
 html[data-theme] .screen.ride.car .topline { background: none; border: 0; padding: 0; color: inherit; }
 html[data-theme='red'] .screen.ride.car .tl-time b, html[data-theme='red'] .screen.ride.car .tl-clock { color: #ff4a3d; }
@@ -1317,7 +1317,7 @@ html[data-theme]:not([data-theme='red']) .screen.ride.car .tl-time b, html[data-
 .lp-btn { flex-shrink: 0; width: 108px; height: 40px; border: 0; border-radius: 20px; font-size: 17px; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; position: relative; overflow: hidden; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
 .lp-btn.lap { background: linear-gradient(160deg, #19C6E8, #0b9cc0); color: #06204a; box-shadow: 0 6px 14px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.45); }
 .lp-btn.pause { background: linear-gradient(160deg, #FFA14D, #F26A0C); color: #1a0c00; box-shadow: 0 6px 14px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.45); }
-.lp-btn.resume { width: 150px; background: linear-gradient(160deg, #17C37B, #0A8F52); color: #ffffff; box-shadow: 0 6px 14px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.4); }
+.lp-btn.resume { width: 150px; background: linear-gradient(160deg, #0C8049, #07633A); color: #ffffff; box-shadow: 0 6px 14px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.4); }
 .lp-btn.end { width: 150px; background: rgba(0,0,0,.45); color: #ffffff; box-shadow: inset 0 0 0 2px #FF6B6B; font-size: 15px; }
 [data-theme='day'] .lp-btn.end { background: #ffffff; color: #b3002d; box-shadow: inset 0 0 0 2px #b3002d; }
 [data-theme='red'] .lp-btn { background: #000 !important; color: #ff4a3d !important; box-shadow: inset 0 0 0 2px #ff4a3d !important; }
@@ -1329,8 +1329,10 @@ html[data-theme]:not([data-theme='red']) .screen.ride.car .tl-time b, html[data-
 .hold .hold-words { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
 @keyframes hold-fill { to { transform: scaleX(1); } }
 
-/* Paused (board 256): the fields dim to 55%; a strip in amber. */
-.screen.ride.paused .strip { opacity: .55; }
+/* Paused (board 256): the fields dim; a strip in amber. The big numbers carry the dimming (24 Dec): dimming the whole
+   page to 55% took the small words, the zone colors and the pictures below what can be read. */
+.screen.ride.paused .strip .tile:not(.filled) .num:not(.empty), .screen.ride.paused .strip .g-num, .screen.ride.paused .strip .wk-tile.tone-none .wk-live { opacity: .62; }
+[data-theme='red'] .screen.ride.paused .strip .tile:not(.filled) .num:not(.empty), [data-theme='red'] .screen.ride.paused .strip .g-num, [data-theme='red'] .screen.ride.paused .strip .wk-tile .wk-live { opacity: .95; }
 .paused-strip, .lap-strip, .alert-strip.amber2 { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; border-radius: 16px; padding: 10px 16px; box-shadow: 0 8px 18px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.4); }
 .paused-strip { background: linear-gradient(160deg, #FFCB3D, #F5A000); color: #3a2400; }
 .paused-strip b { font-size: 22px; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; }
@@ -1340,7 +1342,7 @@ html[data-theme]:not([data-theme='red']) .screen.ride.car .tl-time b, html[data-
 .ls-words { display: flex; flex-direction: column; min-width: 0; }
 .ls-words b { font-size: 20px; font-weight: 900; }
 .ls-words span { font-size: 16px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ls-undo { flex-shrink: 0; border: 0; border-radius: 12px; background: rgba(0,0,0,.2); color: inherit; padding: 10px 14px; font-size: 17px; font-weight: 900; }
+.ls-undo { flex-shrink: 0; border: 0; border-radius: 12px; background: rgba(255,255,255,.3); color: inherit; padding: 10px 14px; font-size: 17px; font-weight: 900; }
 [data-theme='red'] .paused-strip, [data-theme='red'] .lap-strip { background: #000; color: #ff4a3d; box-shadow: inset 0 0 0 2px #ff4a3d; }
 [data-theme='red'] .ls-undo { background: #ff4a3d; color: #000; }
 
@@ -1357,8 +1359,6 @@ html[data-theme]:not([data-theme='red']) .screen.ride.car .tl-time b, html[data-
 /* A car behind (board 226): the page warms; tiles darken; the band under the top line counts down. */
 html body .screen.ride.car { background-color: #5a0f0a; background-image: radial-gradient(120% 60% at 50% -10%, #ff5a4a 0%, #b3261b 40%, #5a0f0a 100%); animation: none; }
 html[data-theme] .screen.ride.car .tile:not(.filled):not(.map):not(.empty-place) { background: linear-gradient(165deg, rgba(0,0,0,.42), rgba(0,0,0,.55)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
-html[data-theme] .screen.ride.car .tile .tl, html[data-theme] .screen.ride.car .tile .num { color: #ffffff; }
-html[data-theme] .screen.ride.car .tile .tunit { color: #ffe3df; }
 .car-band { flex-shrink: 0; border-radius: 20px; background: rgba(0,0,0,.35); box-shadow: inset 0 0 0 2px rgba(255,255,255,.35); padding: 10px 16px 12px; color: #ffffff; }
 .cb-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .cb-words { display: flex; flex-direction: column; min-width: 0; }
@@ -1369,14 +1369,13 @@ html[data-theme] .screen.ride.car .tile .tunit { color: #ffe3df; }
 .cb-fuse { position: relative; height: 12px; border-radius: 6px; background: rgba(0,0,0,.4); margin-top: 8px; }
 .cb-fuse .burn { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px; background: #ffffff; transition: width .5s linear; }
 .cb-fuse .spark { position: absolute; top: 50%; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; background: #FFE04D; box-shadow: 0 0 12px #FFE04D; transition: left .5s linear; }
-.car-band.clear { display: flex; align-items: center; justify-content: space-between; background: linear-gradient(160deg, #17C37B, #0A8F52); box-shadow: none; }
+.car-band.clear { display: flex; align-items: center; justify-content: space-between; background: linear-gradient(160deg, #0C8049, #07633A); box-shadow: none; }
 .car-band.clear b { font-size: 18px; font-weight: 900; letter-spacing: .1em; text-transform: uppercase; }
 /* Red night: color cannot warn, so the band and the screen's edge do (as before). */
 [data-theme='red'] html body .screen.ride.car, html[data-theme='red'] body .screen.ride.car { background: #000; }
 [data-theme='red'] .car-band { background: #ff4a3d; color: #000; box-shadow: none; }
 [data-theme='red'] .car-band .cb-words span, [data-theme='red'] .car-band .cb-secs { color: #000; text-shadow: none; }
 [data-theme='red'] .cb-fuse { background: rgba(0,0,0,.35); } [data-theme='red'] .cb-fuse .burn, [data-theme='red'] .cb-fuse .spark { background: #000; box-shadow: none; }
-html[data-theme='red'] .screen.ride.car .tile .tl, html[data-theme='red'] .screen.ride.car .tile .num, html[data-theme='red'] .screen.ride.car .tile .tunit { color: #ff4a3d; }
 
 /* The menus (boards 244, 245, 255, 258, 188): sheets over the page, which dims behind them. */
 .rm-back { position: fixed; inset: 0; z-index: 2000; background: rgba(3,8,20,.62); display: flex; flex-direction: column; justify-content: flex-end; }
@@ -1788,11 +1787,7 @@ html[data-theme] .tile.empty-place { background: rgba(0,0,0,.18) !important; box
 .splash-foot span { max-width: none; padding: 0 18px; white-space: nowrap; font-size: 20px; font-weight: 800; color: #fff; text-shadow: 0 0 2px rgba(0,0,0,.95), 0 1px 3px rgba(0,0,0,.9), 0 0 12px rgba(0,0,0,.85), 0 0 26px rgba(0,0,0,.7); position: relative; z-index: 2; }
 /* Fable's final review (6 Dec): with a car behind, tiles go dark in every look, so the tape's marks and numbers go
    light with them (they stayed dark in Day); Red night keeps its red. An empty reading's dash is never under 15 points. */
-html[data-theme] .screen.ride.car .tape-svg .tick, html[data-theme] .screen.ride.car .tape-svg .pointer { fill: #ffffff; }
-html[data-theme] .screen.ride.car .tape-label { fill: #ffe3df; }
-html[data-theme='red'] .screen.ride.car .tape-svg .tick, html[data-theme='red'] .screen.ride.car .tape-svg .pointer, html[data-theme='red'] .screen.ride.car .tape-label { fill: #ff4a3d; }
 .num.empty { font-size: max(15px, min(60cqh, 30cqw)); }
-html[data-theme='day'] .screen.ride.car .tile:not(.filled) .tl .gicon { color: #ffffff; }
 /* Steps listed the way the workout is built (board 262). */
 .step-list { display: flex; flex-direction: column; }
 .sl-row { display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 4px 4px; }
@@ -2359,9 +2354,67 @@ html[data-theme='day'] body .screen.ride.m-clear { animation-name: clearsweep-da
 .hp-halo { paint-order: stroke; stroke: var(--panel); stroke-width: 5px; stroke-linejoin: round; }
 .hp-lap { fill: #19C6E8; } .hp-lapw { fill: #06204a; } .hp-pause { fill: #FF8A3D; } .hp-pausew { fill: #1a0c00; }
 /* The workout tile's own five colors (.wk-tile.tone-…), flat. */
-.hp-tone.inside { fill: #0A8F52; } .hp-tone.close { fill: #8AD63A; } .hp-tone.drifting { fill: #FFB91F; } .hp-tone.off { fill: #F6722A; } .hp-tone.wellOff { fill: #D4214B; }
+.hp-tone.inside { fill: #0A7241; } .hp-tone.close { fill: #8AD63A; } .hp-tone.drifting { fill: #FFB91F; } .hp-tone.off { fill: #F6722A; } .hp-tone.wellOff { fill: #D4214B; }
 .hp-on text { fill: #ffffff; } .hp-bar { fill: rgba(0,0,0,.3); } .hp-band { fill: rgba(255,255,255,.92); } .hp-now { fill: #ffffff; } .hp-mark { fill: #0b1830; stroke: #ffffff; stroke-width: 3; }
 /* In the Red look the real tile has no colors: a thick outline inside the range, a thin one outside. */
 [data-theme='red'] .hp-tone { fill: var(--panel); stroke: #ff4a3d; stroke-width: 1.5; } [data-theme='red'] .hp-tone.inside { stroke-width: 3; }
 [data-theme='red'] .hp-on text, [data-theme='red'] .hp-band, [data-theme='red'] .hp-now { fill: #ff4a3d; } [data-theme='red'] .hp-mark { fill: #000; stroke: #ff4a3d; }
 [data-theme='red'] .hp-lap { fill: #000; stroke: #ff4a3d; stroke-width: 1.5; } [data-theme='red'] .hp-lapw { fill: #ff4a3d; } [data-theme='red'] .hp-pause { fill: #ff4a3d; } [data-theme='red'] .hp-pausew { fill: #000; }
+
+/* ═══ The dark-tile colors (24 Dec) ═══════════════════════════════════════════════════════════════════════════════════
+   While a car is behind, the page is red and every field is dark, whatever look the rider has chosen. So everything in a
+   field takes its colors from this one set, made for a dark tile: light words, and bright versions of the colors that
+   mean something (zones, dry, rain, storm, the wind, a climb's steepness). A new field needs nothing here as long as it
+   uses the look's color names; src/ui/darkTile.test.ts stops a name being left out, and scripts/readable.mjs measures the
+   real screens. A field filled with its zone's color keeps its own fill and ink, and the map keeps its look. */
+html:not([data-theme='red']) .screen.ride.car .tile:not(.map):not(.filled), html:not([data-theme='red']) .screen.ride.car .wk-page.done > :not(.card) {
+  --bg: #1c0504; --panel: #2c0806; --panel2: #3a0f0c; --line: #b08a86; --ink: #ffffff; --mute: #ffe3df;
+  --accent: #19C6E8; --blue: #8CC0FF; --go: #FF9636; --good: #2EE6A6; --warn: #FFC53D; --bad: #FFA3B2; --hr: #FFA3B2;
+  --go-ink: #04101f; --bad-ink: #04101f; --accent-ink: #04101f; --z4-ink: #04101f; --z6-ink: #04101f; --fill-ink: #04101f;
+  --z1: #e4e8ee; --z2: #8CC0FF; --z3: #2EE6A6; --z4: #FFC53D; --z5: #FF9636; --z6: #FF9CB0; --z7: #DDA6FF;
+  --zc1: #e4e8ee; --zc2: #8CC0FF; --zc3: #2EE6A6; --zc4: #FFC53D; --zc5: #FF9636; --zc6: #FF9CB0; --zc7: #DDA6FF;
+  --cb0: #2EE6A6; --cb1: #FFE04D; --cb2: #FF9636; --cb3: #FF8F80; --cb4: #DDA6FF; --cb-ridden: #9c918f; --cb-down: #8CB4FF;
+  --wx-head: #FF9636; --wx-cross: #FFE04D; --wx-tail: #2EE6A6; --wx-edge: #150302; --wx-face: rgba(0,0,0,.35); --wx-me: #ffffff; --wx-rain: #5ADAF5; --wx-storm: #FFB03D; --wx-dry: #2EE6A6;
+  --lk-tile: none; --lk-cap: #ffffff; --lk-unit: #ffe3df; --lk-num: #ffffff;
+  --lk-edge-cap: 0 1px 0 rgba(0,0,0,.9), 0 2px 3px rgba(0,0,0,.75); --lk-edge-num: 0 2px 0 rgba(0,0,0,.55), 0 5px 12px rgba(0,0,0,.55);
+  color: var(--ink);
+}
+/* Red night stays red on black: its quieter red comes up to the full one, so nothing in a field is dim while a car is behind. */
+html[data-theme='red'] .screen.ride.car .strip { --mute: #ff4a3d; --lk-cap: #ff4a3d; --lk-unit: #ff4a3d; --wx-dry: #ff4a3d; --z4: #ff4a3d; }
+html[data-theme='red'] .screen.ride.car .trend-svg path[stroke] { stroke: #ff4a3d; }
+html[data-theme='red'] .screen.ride.car .track-bar i { background: #ff4a3d !important; }
+html[data-theme='red'] .screen.ride.car .next-turn.start .nt-icon, html[data-theme='red'] .screen.ride.car .tile.empty-place span { color: #ff4a3d; }
+/* A color-filled field in Red night is black writing on a dim red: with a car behind it is an outline of its red instead. */
+html[data-theme='red'] .screen.ride.car .tile.filled { background: #000; box-shadow: inset 0 0 0 4px var(--z); }
+html[data-theme='red'] .screen.ride.car .tile.filled :is(.tl, .num, .tunit, .gicon) { color: #ff4a3d; }
+html[data-theme='red'] .wk-tile:not(.tone-none) .wk-bar2 .live { opacity: 1; }
+html[data-theme='red'] .cb-fuse { background: transparent; box-shadow: inset 0 0 0 1.5px #000; }
+/* The few places where the Day look names a color outright. */
+html:not([data-theme='red']) .screen.ride.car .wx-face { stroke: var(--line); stroke-width: 1.5; }
+html:not([data-theme='red']) .screen.ride.car .wx-tick { stroke: var(--mute); }
+html:not([data-theme='red']) .screen.ride.car .climb-field .tl .cl-cap { color: var(--warn); }
+html:not([data-theme='red']) .screen.ride.car .tile:not(.filled) .zchip { color: #04101f; }
+/* What sits on the red page itself, not in a field: the page dots, the recording dot, the workout's small picture. */
+html:not([data-theme='red']) .screen.ride.car { --lk-dot: #d9a8a2; --lk-dot-on: #ffffff; --lk-rec: #ffffff; --wb-done: #c98f88; --wb-now: #ffffff; --wb-next: #f0c4be; }
+.screen.ride.car .num.empty { opacity: .7; }
+.screen.ride.car .tile .trace { opacity: 1; }
+/* A turn close by, and off the route: the Next turn field wrote in the ink meant for a filled tile, on a tile that is not
+   filled. It takes the look's own ink; its arrow keeps the color of the state. */
+html[data-theme] .tile.next-turn.near, html[data-theme] .tile.next-turn.off { color: var(--lk-num); }
+html[data-theme] .tile.next-turn.near .nt-icon { color: var(--go); }
+html[data-theme] .tile.next-turn.off .nt-icon { color: var(--lk-num); }
+/* The way to the start (a green band): its arrow and words are read on that green in the Day look too. */
+[data-theme='day'] .turn-band.start .point-arrow { color: #006b43; }
+[data-theme='day'] .map-turn.start, [data-theme='day'] .map-turn.start span { color: #ffffff; }
+/* The compass and dials with nothing to show yet are faint; on a dark field, less so. */
+.screen.ride.car .tile .gauge-svg [opacity='0.35'], .screen.ride.car .tile .gauge-svg [opacity='0.4'] { opacity: .8; }
+html[data-theme='red'] .screen.ride.car .tile .gauge-svg [opacity], html[data-theme='red'] .screen.ride.car .num.empty { opacity: 1; }
+/* Paused with a car behind: the amber timer is written on the red page, so it takes the bright amber in the Day look too. */
+[data-theme='day'] .screen.ride.car .tl-time.is-paused b { color: #FFCB3D; } [data-theme='day'] .screen.ride.car .tl-time .pause-mark b { background: #FFCB3D; }
+/* The workout tile's bar: on a colored tile the rider's own mark is white with a dark edge, and the groove a little deeper,
+   so the mark and the target range stand out on green, yellow, orange and red alike. */
+.wk-tile:not(.tone-none) .wk-bar2 { background: rgba(0,0,0,.44); }
+html:not([data-theme='red']) .wk-tile:not(.tone-none) .wk-bar2 .live { width: 7px; margin-left: -3.5px; border-radius: 3px; box-sizing: border-box; background: #ffffff; border: 1.5px solid #0b1830; opacity: 1; }
+/* The way to the start in Red night: the green arrow and edge went dark under the red wash, so they are its red. */
+[data-theme='red'] .turn-band.start { background: #000; border-color: #ff4a3d; } [data-theme='red'] .turn-band.start .point-arrow { color: #ff4a3d; }
+[data-theme='red'] .map-turn.start { background: #000; border-color: #ff4a3d; } [data-theme='red'] .map-turn.start span { color: #ff4a3d; }

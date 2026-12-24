@@ -23,7 +23,7 @@ for (const [phone, P] of phones) for (const look of LOOKS) {
   const page = await ctx.newPage();
   page.on('pageerror', (e) => faults.push(`${phone} ${look}: page error ${e}`));
   await page.addInitScript(({ look, P }) => {
-    localStorage.setItem('antogoRideSettings', JSON.stringify({ theme: look, autoLook: false, autoLookSet: true, ftp: 264, maxHr: 182, welcomed: true, setupDone: true, swipeHintSeen: true }));
+    localStorage.setItem('antogoRideSettings', JSON.stringify({ theme: look, autoLook: false, autoLookSet: true, ftp: 264, maxHr: 182, lthr: 164, weightKg: 75, welcomed: true, setupDone: true, swipeHintSeen: true }));
     // On a ride the status strip is hidden; elsewhere every phone keeps it (the SE's is 20 points).
     const css = `.screen { padding-top: ${P.top + 10}px !important; padding-bottom: ${P.bottom + 12}px !important; } .screen:not(.ride) { padding-top: ${(P.stTop ?? P.top) + 10}px !important; }`;
     document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = css; document.head.appendChild(s); });

@@ -5,7 +5,7 @@
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { hub } from '../hub';
-import { CLIMB, bandColoursFor, bandOf, climbBands, freeBands, type Band, type ClimbResult } from '../engine/climb';
+import { CLIMB, bandColoursFor, bandInk, bandOf, climbBands, freeBands, type Band, type ClimbResult } from '../engine/climb';
 import { heightAt, type Climb, type Route } from '../engine/route';
 import { clockText } from '../engine/fields';
 import type { Settings } from '../settings';
@@ -37,7 +37,7 @@ function freeShape(): Shape | undefined {
 
 /** The climb drawn: bands colored by steepness, the part ridden in grey, you as a dot, the steepest stretch marked, the top flagged. */
 export function Profile({ s, theme, legend }: { s: Shape; theme: string; legend?: boolean }) {
-  const col = bandColoursFor(theme), W = 1000, H = 400, n = 60;
+  const col = bandInk(theme), W = 1000, H = 400, n = 60;
   let lo = Infinity, hi = -Infinity;
   for (let i = 0; i <= n; i++) { const v = s.h(s.from + ((s.to - s.from) * i) / n); lo = Math.min(lo, v); hi = Math.max(hi, v); }
   const span = Math.max(hi - lo, 8);
@@ -51,7 +51,7 @@ export function Profile({ s, theme, legend }: { s: Shape; theme: string; legend?
       <div class="cl-draw">
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
           {s.bands.map((b) => <path d={area(Math.max(b.from, s.from), Math.min(b.to, s.to))} fill={b.grade < 0.5 ? col.down : col.bands[bandOf(b.grade)]} />)}
-          {at != null && s.top && at > s.from ? <path d={area(s.from, at)} fill={col.ridden} /> : null}
+          {at != null && s.top && at > s.from ? <path class="cl-ridden" d={area(s.from, at)} fill={col.ridden} /> : null}
           <polyline points={line} fill="none" class="cl-line" vector-effect="non-scaling-stroke" />
         </svg>
         {s.steep && (at == null || s.steep.d > at) ? <span class="cl-steep" style={{ left: pct(s.steep.d), top: top(s.steep.d) }}>{s.steep.g.toFixed(0)}%</span> : null}

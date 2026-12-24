@@ -7,6 +7,10 @@ import { reference } from './reference';
 import { textOf } from './search';
 import { FORM_ZONES } from '../../engine/formZones';
 import { latestNews, unseen, WHATS_NEW } from './whatsNew';
+import { EASY_TOP, LEAST_WATTS, REAL_CADENCE, REAL_STEP, widthOf } from '../../engine/ranges';
+import { PLAN_STC_MOST } from '../../engine/stcRule';
+import { GLOSSARY } from '../glossary';
+import { points, RANGE_KINDS, wattsAt, SWEET_MIDDLE, EASY_MIDDLE } from './figures';
 
 /**
  * Help holds together (rebuilt as pages 26 Nov 2026): every picture it shows exists for every version; every "?" and
@@ -68,7 +72,7 @@ describe('Help', () => {
 });
 
 describe('Help says what the app does (24 Dec 2026)', () => {
-  const pages = ARTICLES.filter((a) => a.id !== 'new').map((a) => ({ id: a.id, text: `${a.title} ${a.summary} ${textOf(a.body())}` }));
+  const pages = ARTICLES.filter((a) => a.id !== 'new').map((a) => ({ id: a.id, text: `${a.title} ${a.summary} ${textOf(a.body())}`.replace(/ +/g, ' ') }));
   const of = (id: string) => pages.find((p) => p.id === id)!.text;
   const saying = (re: RegExp) => pages.filter((p) => re.test(p.text)).map((p) => p.id);
   it('uses one name for each thing', () => {
@@ -93,6 +97,28 @@ describe('Help says what the app does (24 Dec 2026)', () => {
     expect(saying(/practice (ride|test) never sets|simulated trainer never sets/i)).toEqual([]);
     expect(saying(/effort ends when[^.]*cadence/)).toEqual([]);
     expect(of('today-readiness')).toContain('Too early to say');
+  });
+  it('states the widths of the ranges, easy riding and the STC limit as the code has them', () => {
+    const most = `${Math.round(PLAN_STC_MOST * 100)}%`, easy = `${Math.round(EASY_TOP * 100)}%`;
+    for (const id of ['plan-stc-limit', 'stc-demand', 'stc', 'numbers-stc-demand']) expect(of(id), id).toContain(most);
+    expect(GLOSSARY.stcDemand.long).toContain(most);
+    for (const id of ['library-ranges', 'library-easy', 'zones']) expect(of(id), id).toContain(easy);
+    for (const k of RANGE_KINDS) {
+      expect(points(k.kind, k.seconds, 'trainer') / 100, k.name).toBeCloseTo(widthOf(k.kind, k.seconds, 'trainer'), 6);
+      expect(of('library-ranges')).toContain(`${k.name} ${points(k.kind, k.seconds, 'trainer')} points ${points(k.kind, k.seconds, 'outdoor')} points`);
+    }
+    // The six points of the explanation of a point, “from 88% to 94%”, are the sweet spot's own.
+    expect(widthOf('sweetspot', 600, 'trainer')).toBeCloseTo(0.06, 6);
+    expect([wattsAt(SWEET_MIDDLE, 'trainer'), wattsAt(SWEET_MIDDLE, 'outdoor'), wattsAt(EASY_MIDDLE, 'trainer')]).toEqual(['220 to 235 W', '215 to 240 W', 'up to 138 W']);
+    expect(of('library-ranges')).toMatch(new RegExp(`${LEAST_WATTS.trainer} watts on the trainer or ${LEAST_WATTS.outdoor} watts on the road`));
+    expect(of('library-steps')).toContain(`${Math.round(REAL_STEP * 100)} points of FTP`); expect(of('library-steps')).toContain(`${REAL_CADENCE} turns`);
+  });
+  it('gives no target as one number, no allowance around one, and no advice to size a ride', () => {
+    expect(saying(/within 3%|±|adjusted for outdoors|outdoor version|gives its targets as zones|lower the power of the efforts|lower targets/i)).toEqual([]);
+    for (const id of ['plan-stc-limit', 'calendar-change', 'library-saved', 'coach-day', 'changing-check', 'library-stc-result']) expect(of(id), id).toMatch(/STC/);
+  });
+  it('gives each page about targets and the STC limit a picture on its card', () => {
+    for (const id of ['library-ranges', 'library-easy', 'library-steps', 'outdoors-versions', 'sending-version', 'plan-stc-limit']) expect(articleFor(id)?.thumb, id).toBeTruthy();
   });
   it('cells do not open with a bare “It is”, “It holds”, “This is” or “These are” in place of what the row is about', () => {
     const cells = readFileSync(join(ROOT, 'src/ui/help/pages/training.tsx'), 'utf8') + readFileSync(join(ROOT, 'src/ui/help/pages/after.tsx'), 'utf8') + readFileSync(join(ROOT, 'src/ui/help/pages/rest.tsx'), 'utf8') + readFileSync(join(ROOT, 'src/ui/help/pages/riding.tsx'), 'utf8');

@@ -3,6 +3,7 @@ import { metricNames, midSentence } from '../../../engine/metrics';
 import type { Article } from '../articles';
 import { Facts, Note, Sec, Step, Steps, Table } from '../parts';
 import { Shot } from '../Shot';
+import { EASY_MIDDLE, EASY_RIDDEN_PCT, EASY_TOP_PCT, EXAMPLE_FTP, LEAST_ROAD, LEAST_TRAINER, points, RANGE_KINDS, REAL_RPM, REAL_STEP_POINTS, SPRINT_SECONDS, STC_MOST, SWEET_MIDDLE, wattsAt } from '../figures';
 
 /**
  * The pages of "Your training" (23 Dec 2026): what used to be the long accounts folded away at the foot of Today, Plan,
@@ -229,8 +230,8 @@ export const TRAINING_PAGES: Article[] = [
         <p class="h-lead">Under <b>Your week</b>, tell the planner how much time you have on each day and where you can ride. It arranges the training inside those limits.</p>
         <Table head={['Setting', 'What it does']} rows={[
           ['Hours', 'The plan never uses more time than this on that day.'],
-          ['Outdoors', 'Rides on that day are shaped for the road.'],
-          ['Indoors', 'Rides on that day are shaped for the trainer.'],
+          ['Outdoors', 'The planner chooses rides that can be ridden on a road, and your calendar shows each one in its road version, which has wider ranges.'],
+          ['Indoors', 'Your calendar shows the rides of that day in their trainer version.'],
           ['No bike', 'No ride is planned for that day. A strength session, a walk or mobility can still go there.'],
         ]} />
         <Sec>Days that are fixed</Sec>
@@ -340,7 +341,7 @@ export const TRAINING_PAGES: Article[] = [
     ),
   }),
   page('plan', P_HOW, {
-    id: 'plan-placing', title: 'How sessions are given their days', summary: 'Hard sessions go where they cost you least, with easier days around them.', related: ['plan-week', 'changing-move'],
+    id: 'plan-placing', title: 'How sessions are given their days', summary: 'Hard sessions go where they cost you least, with easier days around them.', related: ['plan-stc-limit', 'plan-week', 'changing-move'],
     body: () => (
       <>
         <p class="h-lead">Once a week’s list is ready, the planner chooses sessions from the Library and gives each one a day.</p>
@@ -355,7 +356,28 @@ export const TRAINING_PAGES: Article[] = [
         ]} />
         <Sec>Where the sessions come from</Sec>
         <p>Every session in a plan is in the Library: rides, strength, mobility, walks and runs. The planner can also use workouts you made and saved. It never invents a workout, so you can find anything on your calendar in the Library, add it again, or replace it by name.</p>
+        <p>For each day the planner chooses a ride that gives the week the work it needs. Once your STC is measured, it also leaves out rides that ask for too much of it: see <a href="#/help/plan-stc-limit">Why your plan does not offer some rides</a>.</p>
         <p>The planner avoids repeating a session from the last three weeks when another one does the same job. For strength, it chooses the session and also sets its level, which decides the sets, repetitions and weights.</p>
+      </>
+    ),
+  }),
+  page('plan', P_HOW, {
+    id: 'plan-stc-limit', title: 'Why your plan does not offer some rides', summary: 'Once your STC is measured, you are offered rides that you can finish.', thumb: 'plan', related: ['stc-demand', 'library-stc', 'calendar-change'],
+    body: () => (
+      <>
+        <p class="h-lead">Once you have taken the STC test, {APP_SHORT_NAME} does not offer you a ride that would use more than {STC_MOST} of your STC. Your STC, or Supra-Threshold Capacity, is the amount of work you can do above your FTP before you have to ease off.</p>
+        <p>Two riders with the same FTP can have very different amounts of STC, so a ride that is hard for one can be impossible for the other. With this limit your hard days are still hard, and you can finish the last effort as well as the first. {APP_SHORT_NAME} chooses another ride of the same kind for that day. If every ride that suits the day is above the limit, it chooses the one that uses the least.</p>
+        <Table head={['Where a ride is offered', 'What the limit does']} rows={[
+          ['A new plan', 'Rides above the limit are not chosen.'],
+          ['A plan you edit', 'The plan is built again with the limit. The preview lists each ride that would change, and you decide on each one.'],
+          ['The daily check, and the coach', 'Both follow the same limit when they recommend a ride.'],
+          ['Replacing a session', 'Library rides above the limit are left out until you search, or look at your favorites or recent rides.'],
+          ['The Library', 'Every ride is there, and you can place any of them yourself.'],
+        ]} />
+        <Sec>What the limit never does</Sec>
+        <p>A ride that is already on your calendar is never taken off because of the limit, and neither is one you place yourself. The rides themselves are the same for every rider. If you have not taken the STC test, the limit does not apply, because {APP_SHORT_NAME} does not guess your STC.</p>
+        <Sec>Ride near the middle of the range</Sec>
+        <p>The share is worked out at the middle of each range, on the trainer. At threshold this matters: the middle of the range is usually just below your FTP and uses no STC, while the top can be above it and uses STC for the whole effort. Ride threshold efforts near the middle.</p>
       </>
     ),
   }),
@@ -453,6 +475,7 @@ export const TRAINING_PAGES: Article[] = [
           ['You have done much more or much less than planned', 'The next weeks can take that into account.'],
         ]} />
         <p>The daily check works on the plan that covers today. A plan that starts later is checked once it begins.</p>
+        <p>The check never removes a ride because of its STC demand, the share of your capacity above FTP that it would use. A new ride it recommends follows <a href="#/help/plan-stc-limit">the same limit as your plan</a>.</p>
       </>
     ),
   }),
@@ -588,7 +611,7 @@ export const TRAINING_PAGES: Article[] = [
     ),
   }),
   page('calendar', D_CHANGE, {
-    id: 'calendar-change', title: 'Add, move, replace or remove a session', summary: 'You can change any session that is not done, and add one to any day from today on.', related: ['changing-move', 'library-find'],
+    id: 'calendar-change', title: 'Add, move, replace or remove a session', summary: 'You can change any session that is not done, and add one to any day from today on.', related: ['changing-move', 'library-find', 'plan-stc-limit'],
     body: () => (
       <>
         <p class="h-lead">Select <b>+ Add</b> on a day to put a session on it, or the <b>⋯</b> button on a session to change it.</p>
@@ -598,7 +621,7 @@ export const TRAINING_PAGES: Article[] = [
         <p>The <b>⋯</b> button is in the list, in the month and on Today, on every session not yet done. A session’s own page has the same choices.</p>
         <Table head={['Choice', 'What it does']} rows={[
           ['Move to another day', 'Select Tomorrow or one of the next few days, or enter any later date.'],
-          ['Replace with another session', 'Choose any kind of session. The list has the Library’s search and filters, so you can look for a shorter ride by its length.'],
+          ['Replace with another session', 'Choose any kind of session. The list has the Library’s search and filters, so you can look for a shorter ride by its length. Once your STC is measured, rides that would use too much of it are not in the list until you search for one.'],
           ['Remove from the calendar', 'The session is taken off after you confirm.'],
         ]} />
         <Sec>Drag a session with a mouse</Sec>
@@ -607,11 +630,11 @@ export const TRAINING_PAGES: Article[] = [
     ),
   }),
   page('calendar', D_SEND, {
-    id: 'calendar-send', title: 'Send the whole week to your devices', summary: 'One button sends every session of the week that you have not sent yet.', related: ['calendar-send-kinds', 'sending'],
+    id: 'calendar-send', title: 'Send the whole week to your devices', summary: 'One button sends every session of the week that you have not sent yet.', related: ['sending-version', 'calendar-send-kinds', 'sending'],
     body: () => (
       <>
         <p class="h-lead">In the list, <b>Send this week to my devices</b> sends each session that is still to be sent. The sessions go to your Intervals.icu calendar, which passes them to the bike computers and watches connected there. A line under the button names them.</p>
-        <p>Rides go with the targets you chose in Settings, power or heart rate. Each goes in the version that your plan gives for that day: the road version outdoors, or the trainer version indoors.</p>
+        <p>Rides go with the targets you chose in Settings, power or heart rate. Each goes in the version you last chose for that kind of day. Until you choose, your plan decides: the road version for an outdoor day, or the trainer version for an indoor one.</p>
         <Sec>Choosing how rides are sent</Sec>
         <p>The arrow beside the button appears when a ride in the week can be sent in more than one way.</p>
         <Table head={['The week has', 'What the arrow offers']} rows={[
@@ -631,7 +654,7 @@ export const TRAINING_PAGES: Article[] = [
       <>
         <p class="h-lead">Every kind of session can be sent. What you see on the bike computer or watch depends on the kind.</p>
         <Table head={['Session', 'What arrives']} rows={[
-          ['Ride', 'A cycling workout arrives, with a power or heart-rate target for each step.'],
+          ['Ride', 'A cycling workout arrives, with a range of power or heart rate for each step.'],
           ['Run', 'A running workout arrives, with a heart-rate range for each step.'],
           ['Walk', 'A walking workout arrives, with a heart-rate target.'],
           ['Strength', 'Each step names the exercise, its repetitions and its weight. Press the lap button at the end of each set. Rests count down by themselves.'],
@@ -688,11 +711,11 @@ export const TRAINING_PAGES: Article[] = [
     id: 'library-rides', title: 'Read a ride’s card', summary: 'A card shows what a ride is for, its shape, its length and how hard it is.', related: ['library-find', 'library-targets'],
     body: () => (
       <>
-        <p class="h-lead">The Library holds rides of every kind, from easy recovery rides to sprints and race-style rides, and from thirty minutes to six hours. Each card tells you what you need to choose one.</p>
+        <p class="h-lead">The Library holds rides of every kind, from easy recovery rides to sprints and race-style rides, and from twenty-five minutes to six hours. Each card tells you what you need to choose one.</p>
         <Shot name="library" alt="The Library" />
         <Table head={['On the card', 'What it tells you']} rows={[
           ['Purpose', 'The label names the ability the ride trains, such as endurance or threshold. Each purpose has a color of its own.'],
-          ['Shape', 'Each block is one step. A taller block is harder, and its color is its zone.'],
+          ['Shape', 'Each block is one step. A taller block asks for more power, and its color is its zone.'],
           ['Name and description', 'The description says what the ride contains, such as “Sweet Spot 3 × 12”, which is three efforts of twelve minutes.'],
           ['Time, load and intensity', `The load is the ride’s ${load()}, and the intensity is its ${midSentence(metricNames().intensity)}.`],
         ]} />
@@ -735,29 +758,84 @@ export const TRAINING_PAGES: Article[] = [
         <p>Each workout you made is marked <b>Yours</b>. On a computer there is also a <b>My workouts</b> button beside the menu, which shows how many you have. On a phone, it is behind <b>Filters</b>.</p>
         <Sec>The same list when you replace a session</Sec>
         <p>When you replace a session on your calendar, the list you choose from has the same purposes, filters and favorites. If you want something shorter on a busy day, choose a length there. You do not need to visit the Library first.</p>
+        <p>Once your STC is measured, this list leaves out Library rides that would use too much of it. They appear when you search for them, or when you look at your favorites or recent rides. Your own workouts are always listed.</p>
       </>
     ),
   }),
   page('library', L_FIND, {
-    id: 'library-targets', title: 'The targets on a ride’s page', summary: 'A ride’s page shows every target side by side, worked out from your own numbers.', related: ['calendar-send', 'riding-hr', 'riding-breathing'],
+    id: 'library-targets', title: 'The targets on a ride’s page', summary: 'A ride’s page shows every target side by side, worked out from your own numbers.', related: ['library-ranges', 'outdoors-versions', 'calendar-send'],
     body: () => (
       <>
-        <p class="h-lead">Open any ride to see what each step asks of you. The targets come from your own FTP, threshold heart rate and zones, so they follow you when those change.</p>
+        <p class="h-lead">Open any ride to see what each step asks of you. Every target is a range, worked out from your own FTP, threshold heart rate and zones, so it follows you when those change.</p>
         <Shot name="workout" alt="A ride’s page" />
         <Table head={['Target', 'When you see it']} rows={[
           ['Power, in watts and as a percentage of your FTP', 'Watts appear once Antogo knows your FTP. Until then you see the percentages alone.'],
           ['Heart rate, in beats per minute', 'Beats per minute appear when the ride has steps that heart rate can follow, once Antogo knows your threshold heart rate.'],
           ['Breathing, in liters a minute and as a percentage of your second breathing threshold', 'Breathing targets appear when you have breathing zones and the ride works by heart rate.'],
         ]} />
-        <p>Move the pointer across the ride’s diagram to read each step’s time and targets. On a phone or iPad, press the diagram and slide your finger.</p>
+        <p>Easy steps have only an upper limit, such as “{wattsAt(EASY_MIDDLE, 'trainer')}”. Move the pointer across the ride’s diagram to read each step. On a phone or iPad, press the diagram and slide your finger.</p>
+        <p><b>Trainer</b> and <b>Road</b>, above the steps, show the ride’s two versions. Looking at one does not change the ride on your calendar.</p>
         <Sec>Choosing which target to follow</Sec>
-        <p>There is nothing to set on this page. You make the choice when you use the ride.</p>
+        <p>You choose between power, heart rate and breathing when you use the ride.</p>
         <Table head={['Where you ride', 'Where you choose']} rows={[
           ['On the trainer, in Antogo', 'Choose at the top of the workout in the ride player.'],
           ['On a bike computer or watch', 'Choose when you send the ride.'],
         ]} />
         <p>Settings holds your usual choice, so most of the time you do not have to choose at all.</p>
         <p>While you ride in the player, every Library ride also shows short coaching lines that tell you what each part is for.</p>
+      </>
+    ),
+  }),
+  page('library', L_FIND, {
+    id: 'library-ranges', title: 'Why every target is a range', summary: 'You ride inside a range of power, and your average over the step is what counts.', thumb: 'workout', related: ['library-easy', 'outdoors-versions', 'riding-screen'],
+    body: () => (
+      <>
+        <p class="h-lead">Every step of a ride gives you a range of power to stay in, such as {wattsAt(SWEET_MIDDLE, 'trainer')}. Nobody holds one exact number of watts, and your body does not need you to. The whole range trains the ability the step is meant for.</p>
+        <p>A finished step is on target when your average power over it is inside the range. Short moments above or below do not matter. When a trainer holds the power for you, it holds the middle.</p>
+        <Sec>How wide each range is</Sec>
+        <p>Ranges are wider for a road, where hills and wind move your power about. A point is one percent of your FTP, so a range from 88% to 94% is 6 points wide.</p>
+        <Table head={['The effort', 'On the trainer', 'On the road']} rows={[
+          ['Easy riding', `Up to ${EASY_TOP_PCT} of FTP`, `Up to ${EASY_TOP_PCT} of FTP`],
+          ...RANGE_KINDS.map(({ name, kind, seconds }) => [name, `${points(kind, seconds, 'trainer')} points`, `${points(kind, seconds, 'outdoor')} points`]),
+          [`Sprints of ${SPRINT_SECONDS} seconds or less`, 'All out', 'All out'],
+        ]} />
+        <p>A range is never narrower than {LEAST_TRAINER} watts on the trainer or {LEAST_ROAD} watts on the road, whatever your FTP. A warm-up has a wider range, so that you can begin gently.</p>
+        <p>With an FTP of {EXAMPLE_FTP} watts, an effort just below FTP asks for {wattsAt(SWEET_MIDDLE, 'trainer')} on the trainer and {wattsAt(SWEET_MIDDLE, 'outdoor')} on the road.</p>
+        <Sec>Where you see one number, or none</Sec>
+        <p>The Ramp Test, the STC test and Breathing Steps give one number of watts for each step, because the result depends on holding exactly that power. A sprint of {SPRINT_SECONDS} seconds or less has no number. You ride it as hard as you can. Any longer effort has a range.</p>
+      </>
+    ),
+  }),
+  page('library', L_FIND, {
+    id: 'library-easy', title: `Easy means up to ${EASY_TOP_PCT}`, summary: 'Easy steps have an upper limit and no lower one, so you cannot ride them too gently.', thumb: 'riding', related: ['library-ranges', 'riding-modes', 'outdoors-kinds'],
+    body: () => (
+      <>
+        <p class="h-lead">Recoveries between efforts, cool-downs and most recovery rides ask you to stay at or below {EASY_TOP_PCT} of your FTP. There is no lower limit. With an FTP of {EXAMPLE_FTP} watts, an easy step reads “{wattsAt(EASY_MIDDLE, 'trainer')}”.</p>
+        <p>The purpose of easy riding is to let your body recover. After a hard effort, your capacity for the next one comes back sooner the more gently you ride. If your legs ask for less than the limit, ride at less. The step is still on target.</p>
+        <Table head={['How you ride', 'What an easy step does']} rows={[
+          ['The trainer holds the power', `The trainer holds ${EASY_RIDDEN_PCT} of your FTP, which is easy for every rider.`],
+          ['You ride with your gears, or on a road', 'Stay below the limit. On a climb, use your easiest gear.'],
+          ['You ride by heart rate', 'The step gives an upper limit in beats per minute.'],
+        ]} />
+        <Sec>Easy riding and endurance riding are different</Sec>
+        <p>Endurance riding, also called zone 2, is steady riding that builds your ability to ride for a long time. It is comfortable, and it has a range with a lower end, because riding well below that range trains endurance less. A warm-up has a range too.</p>
+      </>
+    ),
+  }),
+  page('library', L_FIND, {
+    id: 'library-steps', title: 'What counts as a change of step', summary: 'A new step asks for something you can feel: another power, another kind of effort, or another cadence.', thumb: 'library', related: ['library-ranges', 'outdoors-versions', 'library-rides'],
+    body: () => (
+      <>
+        <p class="h-lead">When a Library ride moves from one effort to the next, the change is large enough to feel. {APP_SHORT_NAME} does not ask you to raise your power by a few watts, because the two ranges would overlap and you could ride both efforts the same way.</p>
+        <Table head={['What changes', 'How large the change is']} rows={[
+          ['Power', `The two ranges do not overlap, and their middles are at least ${REAL_STEP_POINTS} points of FTP apart.`],
+          ['The kind of effort', 'One effort is, for example, just below your FTP and the next is above it. Their ranges do not overlap.'],
+          ['Cadence, which is how fast you turn the pedals', `The two cadences are at least ${REAL_RPM} turns of the pedals a minute apart.`],
+        ]} />
+        <Sec>Why the cadence may change and the power may not</Sec>
+        <p>In some rides an effort begins at about 80 turns of the pedals a minute and ends at about 95, at the same power. A slower cadence puts more of the work on your leg muscles. A quicker one puts more of it on your heart and lungs, and teaches you to pedal smoothly. When a step names a cadence, use your gears to reach it and keep your power in the range.</p>
+        <Sec>When only the length changes</Sec>
+        <p>Some rides have efforts that become shorter, such as 18, 15 and 12 minutes, all in the same range. The later ones come when your legs are more tired, so the shorter length helps you ride each of them well.</p>
       </>
     ),
   }),
@@ -850,7 +928,7 @@ export const TRAINING_PAGES: Article[] = [
           ['Use these', 'All three figures are put to use. A table first shows what will change, including your main power zones if they follow your FTP.'],
           ['Keep my settings', 'Everything stays as it was.'],
         ]} />
-        <p>Nothing changes until you choose <b>Use these</b>. Hard rides in the Library then show their STC demand, which is how much of your capacity the ride would use at its hardest moment. Your STC and recovery are kept on your own devices.</p>
+        <p>Nothing changes until you choose <b>Use these</b>. Hard rides in the Library then show their STC demand, which is how much of your capacity the ride would use at its hardest moment. From then on your plan is built from rides within your reach: see <a href="#/help/plan-stc-limit">Why your plan does not offer some rides</a>. Your STC and recovery are kept on your own devices.</p>
         <Sec>When the test cannot give a result</Sec>
         <Table head={['What happened', 'What Antogo does']} rows={[
           ['The first effort ended before 4 minutes', 'The power was too high, so Antogo sets a lower one for another day.'],
@@ -1065,7 +1143,7 @@ export const TRAINING_PAGES: Article[] = [
       <>
         <p class="h-lead">Select <b>New workout</b> in the Library and choose the kind of session. To start from something ready-made, open a Library workout and select <b>Copy and edit</b>.</p>
         <Table head={['Kind', 'What you set']} rows={[
-          ['Ride', 'You set the steps, and groups of steps that repeat.'],
+          ['Ride', 'You set the steps, and groups of steps that repeat. Give each step a range, or one number, which is then shown as a range around it.'],
           ['Strength', 'You choose exercises for your equipment, with sets, repetitions and weight.'],
           ['Mobility', 'You choose stretches and how long to hold each one.'],
           ['Walk', 'You set the minutes, the weight of a pack and a heart-rate range.'],
@@ -1135,7 +1213,7 @@ export const TRAINING_PAGES: Article[] = [
           ['A short note', 'The note sums up the day.'],
           ['Where you are', 'Here you read the coach’s view of your recovery and form.'],
           ['A line under readiness', 'The coach says whether to train as planned, train lighter, keep it easy or rest.'],
-          ['Recommended changes', 'Each one names a Library workout and the evidence behind it.'],
+          ['Recommended changes', 'Each one names a Library workout and the evidence behind it. Once your STC is measured, the coach follows the same limit as your plan and leaves out rides that would use too much of it.'],
         ]} />
         <p>Most days the coach keeps the plan as it is. When something should change, it prefers to move a session within the week instead of dropping it. It never goes outside what you set for each day. You accept or reject each change.</p>
       </>

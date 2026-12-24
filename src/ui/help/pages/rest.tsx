@@ -209,9 +209,9 @@ const OUTDOOR_PAGES: Article[] = [
       <>
         <p class="h-lead">Use {intensity()} to judge the whole ride, and the power on your screen to ride each effort within it.</p>
         <Sec>Easy and endurance rides</Sec>
-        <p>These are ridden in zone 2, an effort you can keep up for hours. Treat the target as a limit, not as an average to reach. Keep your power inside the range on every climb. On hilly roads your average power will finish below the range, and that is correct. If the ride’s {intensity()} is about the planned figure or lower, the ride did its job. If it is well above, you rode the climbs too hard.</p>
+        <p>These are ridden in zone 2, an effort you can keep up for hours. Keep your power inside the range on every climb. You use little power on descents, so on hilly roads your average may finish low in the range or a little below it. Do not ride the climbs harder to make up for that. If the ride’s {intensity()} is about the planned figure or lower, the ride did its job. If it is well above, you rode the climbs too hard.</p>
         <Sec>Steady efforts</Sec>
-        <p>Tempo, sweet spot and threshold are steady efforts, from moderately hard up to about your FTP. Choose a flat road or one long, even climb, and avoid a road that keeps rising and falling. Keep your power, averaged over 3 or 10 seconds, inside the range. Afterward, compare the average power of each lap with its target. If your power varied a lot within a lap, the lap was harder than its average suggests. Ease off on the rises next time.</p>
+        <p>Tempo, sweet spot and threshold are steady efforts, from moderately hard up to about your FTP. Choose a flat road or one long, even climb, and avoid a road that keeps rising and falling. Keep your power, averaged over 3 or 10 seconds, inside the range. Afterward, look at the average power of each lap. The effort was on target if that average is inside its range. If your power varied a lot within a lap, the lap was harder than its average suggests. Ease off on the rises next time.</p>
         <Sec>Short, hard efforts</Sec>
         <p>VO2max efforts are the hard efforts of a few minutes that train your body to use more oxygen. For these, and for anything harder, ride by the average power of the lap. The effort is over before any other figure has settled.</p>
       </>
@@ -253,33 +253,23 @@ const OUTDOOR_PAGES: Article[] = [
     ),
   }),
   page('riding', 'outdoors', ROAD, {
-    id: 'outdoors-versions', title: 'The trainer version and the road version', summary: 'Every ride has two versions: narrower ranges for a trainer, wider ones for a road.', related: ['sending-button', 'outdoors-kinds', 'library'],
+    id: 'outdoors-versions', title: 'The trainer version and the road version', summary: 'Every ride has two versions: narrower ranges for a trainer, wider ones for a road.', thumb: 'workout', related: ['library-ranges', 'sending-version', 'outdoors-kinds'],
     body: () => (
       <>
-        <p class="h-lead">Every target in {APP_SHORT_NAME} is a range, and every ride has two versions of it. On a road, hills and wind move your power about, so the ranges are wider there and your average over each step is what counts.</p>
-        <Table head={['The effort', 'On the trainer', 'On the road']} rows={[
-          ['Easy riding and recoveries', 'Up to 55% of FTP', 'Up to 55% of FTP'],
-          ['Endurance', '12 points of FTP wide', '18 points wide'],
-          ['Tempo', '8 points', '12 points'],
-          ['Sweet spot and threshold', '6 points', '10 points'],
-          ['VO2max', '8 points', '12 points'],
-          ['Above VO2max', '12 points', '18 points'],
-          ['Hard efforts under a minute', '15 points', '20 points'],
-          ['Sprints of 15 seconds or less', 'All out', 'All out'],
-        ]} />
-        <p>A range is also never narrower than 15 watts on the trainer or 20 watts on the road. When the trainer holds the power for you, it holds the middle of the range.</p>
-        <p>On the road, two efforts too alike to tell apart are joined into one steady effort at their average. Press <b>Trainer</b> or <b>Road</b> on the ride’s page to see each version.</p>
+        <p class="h-lead">Every ride in {APP_SHORT_NAME} has two versions. On a road, hills and wind move your power about, so the road version has wider ranges, and your average over each step is what counts. Both versions have the same length and the same purpose.</p>
+        <p>Press <b>Trainer</b> or <b>Road</b> on the ride’s page to see each one. <A to="library-ranges">Why every target is a range</A> lists how wide the ranges are.</p>
+        <Sec>When the steps differ too</Sec>
+        <p>Most rides have the same steps in both versions. A change that is simple on a trainer can be hard to follow on a road, so some rides have road steps of their own, such as a longer and gentler effort in place of a very short one. Where two efforts would be too alike to tell apart on a road, they are joined into one steady effort at their average. The ride’s page says when its road steps are different.</p>
         <Sec>Which version is used</Sec>
         <Table head={['Where', 'The version']} rows={[
           ['The ride player', 'The player uses the trainer version.'],
-          [BIKE_COMPUTER_NAME, `${BIKE_COMPUTER_NAME} uses the road version.`],
-          ['Your calendar and Today', 'They follow the plan’s setting for the weekday. Outside a plan they show the trainer version.'],
-          ['A ride you send, or a file for a bike computer', 'You choose. It starts on your last choice for that kind of day. Before that, it follows the plan, or starts on the road version.'],
-          ['A file for a trainer app', 'You choose, starting on the trainer version.'],
+          [BIKE_COMPUTER_NAME, `${BIKE_COMPUTER_NAME} always uses the road version.`],
+          ['Your calendar and Today', 'After you send a ride, you see the version you sent. Before that, your plan’s setting for the weekday decides. Outside a plan you see the trainer version, or the road version for a ride written for the road.'],
+          ['A ride you send, or a file', <>You choose: see <A to="sending-version">Choose the version when you send or export a ride</A>.</>],
         ]} />
-        <p>A workout you built is kept as you typed it. A single number is shown as a range.</p>
+        <p>A workout you built has both versions too. The trainer version keeps the ranges you typed, and shows a single number as a range around it.</p>
         <Sec>Rides best done on the trainer</Sec>
-        <p>A few rides change too quickly to follow on any road. Their page says <b>Best on the trainer</b>, and they start on the trainer version when you send them. The page also names a similar Library ride that suits the road.</p>
+        <p>A few rides change too quickly to follow on any road, or have drills that are safe only indoors. Their page says so, and names a similar Library ride for the road where there is one.</p>
       </>
     ),
   }),
@@ -308,7 +298,7 @@ const SENDING_PAGES: Article[] = [
     ),
   }),
   page('riding', 'sending', SEND, {
-    id: 'sending-button', title: 'Choose the targets and send', summary: 'What the Send button does, and what the arrow beside it offers.', related: ['outdoors-versions', 'sending-check', 'settings-you'],
+    id: 'sending-button', title: 'Choose the targets and send', summary: 'What the Send button does, and what the arrow beside it offers.', related: ['sending-version', 'sending-check', 'settings-you'],
     body: () => (
       <>
         <p class="h-lead"><b>Send to my devices</b> puts a session on your Intervals.icu calendar in one press, with your default targets from Settings. The button is on Today and on the page of a session on your calendar. Nothing is sent until you press it.</p>
@@ -317,12 +307,33 @@ const SENDING_PAGES: Article[] = [
         <Table head={['Choice', 'What you can send']} rows={[
           ['Targets', 'You can choose power or heart rate, because a device takes one kind of target in each workout.'],
           ['Breathing', <>With breathing zones set, you can also send by breathing. The device then receives the watts that match each breathing zone. {APP_SHORT_NAME} learns those watts when you ride <A to="riding-breathing">by breathing on the trainer</A>.</>],
-          ['Version', <>You can send the trainer version or the road version, which has wider ranges. {APP_SHORT_NAME} remembers what you chose. The arrow opens a panel for the targets and the version, with its own Send button.</>],
+          ['Version', <>You can send the trainer version or the road version, which has wider ranges. The arrow opens a panel for the targets and the version, with its own Send button.</>],
         ]} />
         <Sec>Send it again</Sec>
         <p>After sending, the page says “Sent to Intervals.icu” with the day and how it went, such as “By power, road version.” <b>Send again</b> and its arrow let you send it another way. Intervals.icu replaces the copy on your devices at its next upload.</p>
         <Sec>Send a whole week</Sec>
         <p>On the Calendar, <b>Send this week to my devices</b> sends every session in the week that has not been sent. Its arrow offers the same choices, for all the rides together or for each one.</p>
+      </>
+    ),
+  }),
+  page('riding', 'sending', SEND, {
+    id: 'sending-version', title: 'Choose the version when you send or export a ride', summary: 'You decide whether your device gets the trainer version or the road version.', thumb: 'send', related: ['outdoors-versions', 'sending-button', 'export-one'],
+    body: () => (
+      <>
+        <p class="h-lead">When you send a ride to a bike computer or watch, or save it as a file, choose the version for the place where you will ride it. <b>Road</b> has wider ranges, and <b>Trainer</b> has narrower ones.</p>
+        <Table head={['What you are doing', 'Where to choose']} rows={[
+          ['Sending one ride', 'Press the arrow beside Send to my devices, and choose Road or Trainer.'],
+          ['Sending a week', 'Press the arrow beside Send this week to my devices, then Choose for each ride.'],
+          ['Saving one ride as a file', 'Press Download, or Download workout file for a ride on your calendar, and choose under Version.'],
+          ['Exporting many workouts', 'Choose under Version on the Export page. Each ride’s usual gives every ride the version it would start on by itself.'],
+          [`Riding with ${BIKE_COMPUTER_NAME}`, 'There is nothing to choose. The app always uses the road version.'],
+        ]} />
+        <Sec>Which version it starts on</Sec>
+        <p>{APP_SHORT_NAME} remembers your last choice, separately for the days your plan marks as outdoors and as indoors. Until you have made a choice, it follows your plan for that weekday. Outside a plan it starts on the road version, or on the trainer version for a ride that is best done indoors.</p>
+        <p>A .zwo, .mrc or .erg file is for a trainer app, so it starts on the trainer version until you choose the other.</p>
+        <Sec>What reaches the device</Sec>
+        <p>A ride you send, and a .fit file, carry the low and high end of each range, so your device can show both. The .zwo, .mrc and .erg formats hold one number for each step, so each target goes in as the middle of its range.</p>
+        <p>To change the version after you have sent a ride, press the arrow beside <b>Send again</b>.</p>
       </>
     ),
   }),

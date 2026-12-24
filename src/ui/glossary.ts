@@ -1,4 +1,5 @@
 import { family, fixedNumbers, metricNames, midSentence } from '../engine/metrics';
+import { PLAN_STC_MOST } from '../engine/stcRule';
 /**
  * The app's words for its numbers, in one place: Help's "The numbers,
  * explained" reads `long`, the hover texts on Today, the fitness chart and the
@@ -31,7 +32,7 @@ export const GLOSSARY = {
   ftp: {
     term: 'FTP',
     short: 'Functional threshold power: the highest power you can hold in a steady state, in watts',
-    long: 'Functional threshold power, in watts: the highest power you can hold while your breathing and the effort in your legs remain stable. A little below it you can continue for a long time. A little above it the effort becomes harder minute by minute, until you have to ease off. Antogo sets your power zones and the targets of your workouts as percentages of it. A note beside your FTP says where the figure came from: entered by you, a ramp test, a 20-minute test, your rides, or an STC test, which is the only one that verifies it. Help, under Settings, explains how a ramp test\'s figure is worked out (How Antogo works out your FTP).',
+    long: 'Functional threshold power, in watts: the highest power you can hold while your breathing and the effort in your legs remain stable. A little below it you can continue for a long time. A little above it the effort becomes harder minute by minute, until you have to ease off. Antogo sets your power zones and the ranges of your workouts as percentages of it. A note beside your FTP says where the figure came from: entered by you, a ramp test, a 20-minute test, your rides, or an STC test, which is the only one that verifies it. Help, under Settings, explains how a ramp test\'s figure is worked out (How Antogo works out your FTP).',
   },
   verifiedFtp: {
     term: 'Verified FTP',
@@ -55,8 +56,8 @@ export const GLOSSARY = {
   },
   stcDemand: {
     term: 'STC demand',
-    short: 'How much of your STC a planned ride would use at its hardest moment, if you rode at the middle of each target',
-    long: 'How much of your STC a planned ride would use at its hardest moment, if you rode at the middle of each target. It is given as a word: Low, Moderate, High, Very high, or Beyond your STC, which means that you could not finish one of the efforts as written. Antogo works it out from your FTP, your STC and your recovery, and shows it on a Library ride\'s page once you have taken the STC test.',
+    short: 'How much of your STC a planned ride would use at its hardest moment, if you rode at the middle of each range',
+    long: `How much of your STC a planned ride would use at its hardest moment, if you rode at the middle of each range. It is given as a word: Low, Moderate, High, Very high, or Beyond your STC, which means that you could not finish one of the efforts as written. Antogo works it out from your FTP, your STC and your recovery, and shows it on a Library ride’s page once you have taken the STC test. From then on, your plan does not offer you rides that would use more than ${Math.round(PLAN_STC_MOST * 100)}% of your STC.`,
   },
   lthr: {
     term: 'Threshold heart rate',
@@ -66,7 +67,7 @@ export const GLOSSARY = {
   zones: {
     term: 'Zones',
     short: ZONE_KEY,
-    long: `Bands of effort, numbered from the easiest to the hardest: ${ZONE_NAMES.map((n, i) => `${i + 1} ${n}`).join(', ')}. Riding in different zones trains different abilities, which is why a workout gives its targets as zones. Each zone is a range of power and a range of heart rate, set in the zone tables in Settings, with separate tables for riding and for runs and walks. The zones always have the same colors: gray, blue, green, yellow, orange, red, purple. Charts label them Z1 to Z7, with the names underneath. If Intervals.icu reports heart-rate zones of its own for an activity, Antogo shows those as it receives them.`,
+    long: `Bands of effort, numbered from the easiest to the hardest: ${ZONE_NAMES.map((n, i) => `${i + 1} ${n}`).join(', ')}. Riding in different zones trains different abilities, which is why each step of a workout asks for one kind of effort. Each zone is a range of power and a range of heart rate, set in the zone tables in Settings, with separate tables for riding and for runs and walks. The zones always have the same colors: gray, blue, green, yellow, orange, red, purple. Charts label them Z1 to Z7, with the names underneath. If Intervals.icu reports heart-rate zones of its own for an activity, Antogo shows those as it receives them.`,
   },
   np: {
     term: 'Weighted power',

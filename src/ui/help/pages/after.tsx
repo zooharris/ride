@@ -128,7 +128,7 @@ export const AFTER_PAGES: Article[] = [
         <p class="h-lead">Under <b>The recording</b>, the map stays in view while you scroll through the charts. A green dot marks the start of the route and a red dot marks the finish.</p>
         <p>Move your pointer or finger across any chart, and a marker on the map shows where you were at that moment. Move along the route, and the charts follow. Every chart reads out its value for the same moment.</p>
         <Sec>The plan, drawn under a planned ride</Sec>
-        <p>On a ride done from your plan, the steps of the session are drawn beneath your lines. Each is in the color of its zone and rises to its target, so you can see where you rode on the target, under it or over it.</p>
+        <p>On a ride done from your plan, the steps of the session are drawn beneath your lines. Each is in the color of its zone and rises to its range, so you can see where you rode inside it, under it or over it. A step is “in target” when its average is inside the range.</p>
         <p>Point at a step to read its name, its target and what you rode. For example: “Hard effort 2 of 3 · target 300 to 320 W · you rode 318 W, in target”.</p>
         <Sec>How the steps are lined up with your ride</Sec>
         <Table head={['What the recording has', 'How the steps are placed']} rows={[
@@ -722,12 +722,12 @@ export const AFTER_PAGES: Article[] = [
 
   // ---- Download and export -------------------------------------------------------------------------------------------
   page('export', OUT, {
-    id: 'export-one', title: 'Download one workout or activity', summary: 'The Download button on its page makes a file you can use elsewhere.', related: ['export-workout-formats', 'export-activity-formats'],
+    id: 'export-one', title: 'Download one workout or activity', summary: 'The Download button on its page makes a file you can use elsewhere.', related: ['export-workout-formats', 'sending-version', 'export-activity-formats'],
     body: () => (
       <>
         <p class="h-lead">Every workout’s page and every finished activity’s page has a <b>Download</b> button. You choose the kind of file, and it is saved to your device.</p>
         <Table head={['What you download', 'What you choose']} rows={[
-          ['A workout to ride', 'You choose the format. A ride also lets you choose targets by power, heart rate or breathing, where the ride can use them. You also choose the trainer version or the road version. The choices begin where Send would begin, and a file for a trainer app begins on the trainer version.'],
+          ['A workout to ride', 'You choose the format. A ride also lets you choose targets by power, heart rate or breathing, where the ride can use them. You also choose the trainer version or the road version. The choices begin where Send would begin, and a file for a trainer app begins on the trainer version until you choose the other.'],
           ['A finished activity', 'You choose the format. If you have trimmed or corrected the activity, you also choose between the corrected activity and the original file.'],
         ]} />
         <Sec>Where the file goes</Sec>
@@ -748,7 +748,7 @@ export const AFTER_PAGES: Article[] = [
         <Steps>
           <Step title="Choose what to take">Choose finished activities, workouts to ride, or both.</Step>
           <Step title="Choose which ones">For activities, choose the dates. For workouts, choose from the Library with its filters, from your own workouts, or from what is on the calendar between two dates. Everything is ticked to start, so untick what you do not want.</Step>
-          <Step title="Choose a format for each">If the format cannot carry something, the page lists it. You can leave those items out or take them in a format that can.</Step>
+          <Step title="Choose a format for each">For rides, choose the version too: road, trainer, or each ride’s usual. If the format cannot carry something, the page lists it. You can leave those items out or take them in a format that can.</Step>
           <Step title="Start the export">Before it starts, the page says how many items there are and roughly how large the folder will be. Keep the page open until it has finished.</Step>
         </Steps>
         <Table head={['If this happens', 'What the export does']} rows={[
@@ -787,10 +787,10 @@ export const AFTER_PAGES: Article[] = [
       <>
         <p class="h-lead">Choose <b>.fit</b> if you are not sure. Most bike computers, watches and training apps that take workout files can read it.</p>
         <Table head={['Format', 'Where it can go', 'How it holds the targets']} rows={[
-          ['.fit', 'Garmin and most other bike computers and watches read this file. On a Garmin, copy it into the NewFiles folder with a cable.', 'Targets are power, as a percentage of your FTP, or heart rate. No other format holds heart-rate targets.'],
-          ['.zwo', 'Zwift and many other trainer apps read this file. For Zwift on a computer, put it in Documents, Zwift, Workouts, and then the folder named with your Zwift number.', 'Targets are power, as a percentage of your FTP.'],
-          ['.mrc', 'Older trainer apps read this file. Riders also report that a Wahoo ELEMNT reads it from its plans folder, although Wahoo does not officially support this.', 'Targets are power, as a percentage of your FTP.'],
-          ['.erg', 'Older trainer apps that take a fixed list of watts read this file.', 'Targets are watts, worked out from your FTP on the day you download the file.'],
+          ['.fit', 'Garmin and most other bike computers and watches read this file. On a Garmin, copy it into the NewFiles folder with a cable.', 'Each step has the low and high end of its range, as a percentage of your FTP or as heart rate. No other format holds ranges or heart rate.'],
+          ['.zwo', 'Zwift and many other trainer apps read this file. For Zwift on a computer, put it in Documents, Zwift, Workouts, and then the folder named with your Zwift number.', 'Each step has the middle of its range, as a percentage of your FTP.'],
+          ['.mrc', 'Older trainer apps read this file. Riders also report that a Wahoo ELEMNT reads it from its plans folder, although Wahoo does not officially support this.', 'Each step has the middle of its range, as a percentage of your FTP.'],
+          ['.erg', 'Older trainer apps that take a fixed list of watts read this file.', 'Each step has the middle of its range in watts, worked out from your FTP on the day you download the file.'],
           ['.txt', 'You can read this file on a phone or print it. Strength and mobility sessions always use it, because no workout format can hold exercises.', 'Each exercise is listed with its sets, repetitions, and weight or time.'],
         ]} />
         <Note title="When targets are a percentage of your FTP">The device or app uses the FTP that is set there. Set it to the same figure as in {APP_SHORT_NAME}, or the watts will differ. An .erg file does not change when your FTP does, so download it again after a test.</Note>

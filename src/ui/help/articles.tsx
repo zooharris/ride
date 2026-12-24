@@ -332,7 +332,7 @@ export const ARTICLES: Article[] = [
         <p class="h-lead">The ride player runs the session on your trainer and records the ride.</p>
         <Steps>
           <Step title="Press Start ride" shot="player-devices" alt="Before the ride">Start ride appears once the ride has the devices it needs. Until then, the panel tells you what is missing.</Step>
-          <Step title="Ride to the target" shot="riding" alt="The riding screen">The big number is your power. In ERG mode, the trainer adjusts its resistance to hold each step's target, so you only need to keep pedaling.</Step>
+          <Step title="Ride to the target" shot="riding" alt="The riding screen">The big number is your power. In ERG mode, the trainer holds the middle of each step's range, so you only need to keep pedaling.</Step>
           <Step title="Change things as you go">You can make the whole session harder or easier, skip a step, pause, or switch the trainer out of ERG mode.</Step>
           <Step title="Press End ride" shot="ride-summary" alt="After the ride">A summary shows how the ride compared with the plan. Press <b>Save ride</b> to add it to your activities.</Step>
         </Steps>
@@ -378,7 +378,7 @@ export const ARTICLES: Article[] = [
       <>
         <p class="h-lead">You can follow a workout outdoors on a device that shows each step, or by reading the steps before you go.</p>
         <Facts items={[
-          { title: 'On your device', text: <>The {BIKE_COMPUTER_NAME} bike computer app for iPhone, or another bike computer or watch, can show each step and its target as you ride. See <A to="sending">Send a session to your device</A>.</> },
+          { title: 'On your device', text: <>The {BIKE_COMPUTER_NAME} bike computer app for iPhone, or another bike computer or watch, can show each step and its range as you ride. See <A to="sending">Send a session to your device</A>.</> },
           { title: 'By feel', text: 'Each step also describes how it should feel, so you can ride the workout without any numbers.' },
           { title: 'After the ride', text: `The recording arrives at the next sync, or when you add its file. ${APP_SHORT_NAME} then matches it to the planned session. You match a fitness test done in another app by hand, on the activity’s page, unless it has the test’s own name.` },
         ]} />
@@ -399,8 +399,8 @@ export const ARTICLES: Article[] = [
         </Steps>
         <h3>What the two apps share</h3>
         <Facts items={[
-          { title: 'Your numbers', text: `${BIKE_COMPUTER_NAME} takes your FTP and your zones from ${APP_SHORT_NAME}, so the colors and targets on both match.` },
-          { title: 'Your workouts', text: `The ride planned for today appears on its Home screen without being sent. You can send it any other ride from the ride's page in ${APP_SHORT_NAME}. Tests that need a trainer are not included.` },
+          { title: 'Your numbers', text: `${BIKE_COMPUTER_NAME} takes your FTP and your zones from ${APP_SHORT_NAME}, so the zones and their colors match in both.` },
+          { title: 'Your workouts', text: `The ride planned for today appears on its Home screen without being sent. Every ride is shown in its road version, with the wider ranges that suit a road. You can send it any other ride from the ride's page in ${APP_SHORT_NAME}. Tests that need a trainer are not included.` },
           { title: 'Your routes', text: 'A route saved as a .gpx or .tcx file in a folder named “routes” inside your Antogo folder is added to its list of routes.' },
           { title: 'Your rides', text: `Each ride you save goes into your Antogo folder, and ${APP_SHORT_NAME} adds it to your activities.` },
         ]} />

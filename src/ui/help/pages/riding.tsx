@@ -47,7 +47,7 @@ export const RIDING_PAGES: Article[] = [
         ]} />
         <p>Without a trainer that {APP_SHORT_NAME} can control, such as rollers, a basic trainer or a power meter alone, you ride to the targets with your gears.</p>
         <Sec>Making the whole workout easier or harder</Sec>
-        <p><b>Workout intensity</b> raises or lowers every power target by the same percentage, from 50% to 150%. At 95%, a step written for 200 watts asks for 190. Use it when a workout is right in shape but too hard or too easy on the day.</p>
+        <p><b>Workout intensity</b> raises or lowers every power range by the same percentage, from 50% to 150%. At 95%, a step whose middle is 200 watts moves to a middle of 190. Use it when a workout is right in shape but too hard or too easy on the day.</p>
         <Sec>If your cadence drops in ERG</Sec>
         <p>In ERG, pedaling more slowly makes each pedal stroke heavier, because the trainer is still asking for the same watts. If your cadence stays under 50 rpm for three seconds, {APP_SHORT_NAME} eases the target to half so that you can keep turning the pedals. The target builds back once you are above 70 rpm. You can turn this off in Settings, Ride player.</p>
       </>
@@ -117,7 +117,7 @@ export const RIDING_PAGES: Article[] = [
         <Shot name="riding" alt="The riding screen" />
         <Facts items={[
           { title: 'The big number', text: 'The number is your power, averaged over three seconds so that it can be read. Settings, Ride player offers 1, 3, 5 or 10 seconds.' },
-          { title: 'The target band', text: 'The band is the range the step asks for. It is green while you are inside it. In ERG, the trainer holds the middle of it.' },
+          { title: 'The target band', text: 'The band is the range the step asks for. It is green while you are inside it. In ERG, the trainer holds the middle of it. An easy step has only an upper limit, and a sprint has no number.' },
           { title: 'The dial', text: 'The dial counts down the time left in the step, with the next step named beside it.' },
           { title: 'The chart', text: 'The chart shows the whole workout, with your power drawn over the targets and your heart rate beneath.' },
         ]} />
@@ -232,7 +232,7 @@ export const RIDING_PAGES: Article[] = [
       <>
         <p class="h-lead">When the last step is over, the dial says so and the ride keeps recording until you press <b>End ride</b>. You then see the summary, where you save the ride.</p>
         <Shot name="ride-summary" alt="After the ride" />
-        <p>The summary shows the totals, your ride over its plan, each effort’s power, time on target and heart rate, and a sentence on how your heart rate changed across equal efforts. You can also say how hard the ride felt. <b>Save ride</b> stores it on this device, and it appears on Today and in Activities at once. If Intervals.icu is connected, the ride is sent there afterward. A ride that was not in your plan adds to your load for the week, and the plan takes it into account when it next checks itself.</p>
+        <p>The summary shows the totals, your ride over its plan, each effort’s power, how much of its time you spent inside the range, your heart rate, and a sentence on how your heart rate changed across equal efforts. You can also say how hard the ride felt. <b>Save ride</b> stores it on this device, and it appears on Today and in Activities at once. If Intervals.icu is connected, the ride is sent there afterward. A ride that was not in your plan adds to your load for the week, and the plan takes it into account when it next checks itself.</p>
         <Sec>Whether the ride completes its session</Sec>
         <Table head={['The ride', 'What happens']} rows={[
           ['Was started from a session planned for today', 'That session is marked done.'],

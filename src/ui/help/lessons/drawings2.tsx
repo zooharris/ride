@@ -241,8 +241,8 @@ const DEMAND_LINES = [DEMAND_MODERATE, DEMAND_HIGH, DEMAND_VERY_HIGH, DEMAND_BEY
 const ORDINAL = ['first', 'second', 'third', 'fourth'];
 export function DemandOfARide() {
   return (
-    <Diagram title="The STC demand of an interval session" about={`Two charts, one above the other. Above, the session’s power targets as blocks: a warm-up, four efforts above the FTP line with easy riding between them, and a cool-down. Below, one bar for each effort shows the share of STC in use at its end: ${DEMAND.efforts.map(pc).join(', ')}. Lines at 25, 50, 75 and 100% divide the words Low, Moderate, High and Very high.`}
-      says={`Four efforts of 4 minutes at ${HARD[0].watts} watts, with 3 minutes easy between them, for a rider with an FTP of ${RIDER.ftp} watts. Share of STC in use at the end of each effort: ${DEMAND.efforts.map(pc).join(', ')}. STC demand: ${DEMAND.word}.`}
+    <Diagram title="The STC demand of an interval session" about={`Two charts, one above the other. Above, the middle of each step’s power range as blocks: a warm-up, four efforts above the FTP line with easy riding between them, and a cool-down. Below, one bar for each effort shows the share of STC in use at its end: ${DEMAND.efforts.map(pc).join(', ')}. Lines at 25, 50, 75 and 100% divide the words Low, Moderate, High and Very high.`}
+      says={`Four efforts of 4 minutes ridden at ${HARD[0].watts} watts, the middle of their range, with 3 minutes easy between them, for a rider with an FTP of ${RIDER.ftp} watts. Share of STC in use at the end of each effort: ${DEMAND.efforts.map(pc).join(', ')}. STC demand: ${DEMAND.word}.`}
       height={(n) => (n ? 430 : 450)}
       draw={(W, H, n) => {
         const left = 42, right = W - 8, x: [number, number] = [0, LENGTH], split = n ? 172 : 184;
@@ -250,7 +250,7 @@ export function DemandOfARide() {
         const beyond = demandWord(DEMAND_BEYOND + 0.1);
         return (
           <>
-            <Tag x={3} y={12} lines={[n ? 'Power targets (W)' : 'Power targets, in watts']} />
+            <Tag x={3} y={12} lines={[n ? 'Middle of each range (W)' : 'Middle of each power range, in watts']} />
             <YTicks p={a} at={[0, 100, 200, 300]} />
             {TIMED.map((s, i) => { const z = zoneColor(powerZone(s.share)); return <rect key={i} x={a.x(s.from) + 0.5} y={a.y(s.watts)} width={a.x(s.to) - a.x(s.from) - 1} height={a.y0 - a.y(s.watts)} fill={z} fill-opacity=".75" />; })}
             <line x1={left} x2={right} y1={a.y(RIDER.ftp)} y2={a.y(RIDER.ftp)} stroke={INK.text} stroke-width="1.6" stroke-dasharray="5 4" />

@@ -9,6 +9,7 @@ import type { ActivePlan } from '../ui/planService';
 import { HISTORY_KEYS } from '../engine/thresholdCtx';
 import { STC_HISTORY } from '../engine/stc';
 import { mergeHistories, sameHistory, type ThresholdHistory } from '../engine/thresholdHistory';
+import { later, type Later } from './background';
 import { decodeSealed, encodeSealed, isSealed, makeLock, newDataKey, open, seal, unlockWithAnswer, unlockWithPassphrase, type LockEnvelope } from './notecrypto';
 
 /**
@@ -558,8 +559,8 @@ export function syncDevices(c: IntervalsCredentials): Promise<DeviceSyncState> {
 }
 
 /** A push a few seconds after the last local change, so edits reach the note without a Sync tap. */
-let timer: ReturnType<typeof setTimeout> | undefined;
+let timer: Later | undefined;
 export function schedulePush(getCredentials: () => Promise<IntervalsCredentials | null>, delayMs = 4000): void {
-  clearTimeout(timer);
-  timer = setTimeout(async () => { const c = await getCredentials(); if (c) syncDevices(c); }, delayMs);
+  timer?.cancel();
+  timer = later(async () => { const c = await getCredentials(); if (c) await syncDevices(c); }, delayMs);
 }

@@ -6,6 +6,7 @@ import { folderRound, leaveFolder, type FolderState } from './folderSync';
 import { forgetRides, ridesProgress, ridesPump } from './folderRides';
 import { wellnessPass } from './folderWellness';
 import { healthPass } from './folderHealth';
+import { inBackground, later, type Later } from './background';
 import type { IntervalsCredentials } from '../sync/intervals';
 
 /**
@@ -36,7 +37,7 @@ export async function keepInStep(c: IntervalsCredentials | null | undefined): Pr
  */
 export function afterRound(store: FolderStore, s: FolderState | undefined): void {
   if (!s?.joined || s.fault || s.waiting || s.held) return;
-  void (async () => {
+  inBackground(async () => {
     let arrived = false;
     try { const w = await wellnessPass(store); if (w.filled) { arrived = true; tellDeviceSync(); } } catch { /* tried again at the next round */ }
     // Activities read from Apple Health travel apart from rides/ (11 Dec 2026, data/folderHealth).
@@ -46,14 +47,14 @@ export function afterRound(store: FolderStore, s: FolderState | undefined): void
     if (arrived || ridesProgress().taken > 0) {
       try { await beforeRound(); await folderRound(store); } catch { /* written at the next round */ }
     }
-  })();
+  });
 }
 
 /** A round a few seconds after the last change here, so edits reach the other devices without a press. */
-let timer: ReturnType<typeof setTimeout> | undefined;
+let timer: Later | undefined;
 export function stepSoon(getCredentials: () => Promise<IntervalsCredentials | null>, delayMs = 4000): void {
-  clearTimeout(timer);
-  timer = setTimeout(async () => { try { await keepInStep(await getCredentials()); } catch { /* the next change or round tries again */ } }, delayMs);
+  timer?.cancel();
+  timer = later(async () => keepInStep(await getCredentials()), delayMs);   // one that fails is tried again at the next change or round
 }
 
 /**

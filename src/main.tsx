@@ -1,6 +1,7 @@
 import { setBeforeRound } from './data/inStep';
 import { refreshDayReads } from './ui/dayReads';
 import { setAppKind } from './data/devicesync';
+import { resumeBackground, stopBackground } from './data/background';
 import { render } from 'preact';
 import { registerSW } from 'virtual:pwa-register';
 import { App } from './ui/App';
@@ -37,7 +38,9 @@ setTimeout(() => { void checkForUpdate(true); }, 3000);
 setInterval(() => { void checkForUpdate(true); }, 15 * 60 * 1000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void checkForUpdate(); });
 window.addEventListener('focus', () => { void checkForUpdate(); });
-window.addEventListener('pageshow', () => { void checkForUpdate(); });
+window.addEventListener('pageshow', () => { resumeBackground(); void checkForUpdate(); });
+// Closing for good (not set aside to come back to): nothing that waits begins, so no write is cut off halfway through the close.
+window.addEventListener('pagehide', (e) => { if (!e.persisted) stopBackground(); });
 // An installed app opens on Today at every launch, whatever screen was showing when it was last closed. In a browser an
 // address opens its own page (24 Dec 2026: a link to a Help page or a workout opened Today whenever Antogo loaded fresh).
 const first = launchHash(location.hash, inApp() || onHomeScreen());

@@ -14,8 +14,12 @@ final class AppModel {
         }
     }
     /// Which service the weather on screen came from, for the credit in settings.
-    private(set) var weatherFromApple = false
-    private var appleMisses = 0
+    private(set) var weatherFromApple = UserDefaults.standard.bool(forKey: "weatherFromApple") {
+        didSet { UserDefaults.standard.set(weatherFromApple, forKey: "weatherFromApple") }
+    }
+    /// Why Apple's weather last failed, shown in settings so it can be reported.
+    private(set) var appleWeatherNote: String?
+    private var appleMissedAt: Date?
     let ride = RideMode()
     let chimes = ChimeService()
 
@@ -63,10 +67,15 @@ final class AppModel {
             // Apple's weather first. If the account does not allow it yet, the free service fills in.
             let place = await location.current()
             var fresh: Snapshot?
-            if let place, appleMisses < 3 {
-                fresh = try? await AppleWeather.fetch(at: place, into: snapshot)
-                appleMisses = fresh == nil ? appleMisses + 1 : 0
-                if fresh != nil { weatherFromApple = true }
+            // After a miss, Apple is asked again half an hour later, not every time.
+            if let place, appleMissedAt.map({ Date().timeIntervalSince($0) > 30 * 60 }) ?? true {
+                do {
+                    fresh = try await AppleWeather.fetch(at: place, into: snapshot)
+                    weatherFromApple = true; appleMissedAt = nil; appleWeatherNote = nil
+                } catch {
+                    appleMissedAt = Date()
+                    appleWeatherNote = String(String(describing: error).prefix(90))
+                }
             }
             if fresh == nil, let place {
                 fresh = try? await WeatherService.fetch(at: place, into: snapshot)

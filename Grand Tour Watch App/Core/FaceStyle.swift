@@ -53,11 +53,21 @@ enum Slot: String, Codable, Identifiable {
     }
 }
 
-/// Touring's dial colors.
+/// Dial colors. Each face lists its own, the original first.
 enum DialColor: String, CaseIterable, Codable, Identifiable {
-    case black, red, blue
+    case black, red, blue, silver
     var id: String { rawValue }
     var title: String { rawValue.capitalized }
+}
+
+extension FaceStyle {
+    var colors: [DialColor] {
+        switch self {
+        case .touring: return [.black, .red, .blue]
+        case .classic: return [.silver, .black, .red, .blue]
+        case .horizon: return [.blue, .black, .red]
+        }
+    }
 }
 
 /// The user's choices. Anything not chosen falls back to the original design.
@@ -67,6 +77,8 @@ struct FaceConfig: Codable, Equatable {
     var showSeconds = true
     var windFollowsCompass = true
     var touringColor = DialColor.black
+    var classicColor = DialColor.silver
+    var horizonColor = DialColor.blue
     var showEmblem = true
 
     init() {}
@@ -79,12 +91,30 @@ struct FaceConfig: Codable, Equatable {
         showSeconds = (try? c.decode(Bool.self, forKey: .showSeconds)) ?? true
         windFollowsCompass = (try? c.decode(Bool.self, forKey: .windFollowsCompass)) ?? true
         touringColor = (try? c.decode(DialColor.self, forKey: .touringColor)) ?? .black
+        classicColor = (try? c.decode(DialColor.self, forKey: .classicColor)) ?? .silver
+        horizonColor = (try? c.decode(DialColor.self, forKey: .horizonColor)) ?? .blue
         showEmblem = (try? c.decode(Bool.self, forKey: .showEmblem)) ?? true
     }
 
     subscript(_ face: FaceStyle, _ slot: Slot) -> Metric {
         get { chosen["\(face.rawValue).\(slot.rawValue)"] ?? face.standard(slot) }
         set { chosen["\(face.rawValue).\(slot.rawValue)"] = newValue }
+    }
+    func color(_ face: FaceStyle) -> DialColor {
+        let chosen: DialColor
+        switch face {
+        case .touring: chosen = touringColor
+        case .classic: chosen = classicColor
+        case .horizon: chosen = horizonColor
+        }
+        return face.colors.contains(chosen) ? chosen : face.colors[0]
+    }
+    mutating func setColor(_ color: DialColor, for face: FaceStyle) {
+        switch face {
+        case .touring: touringColor = color
+        case .classic: classicColor = color
+        case .horizon: horizonColor = color
+        }
     }
     mutating func reset(_ face: FaceStyle) {
         for slot in face.slots { chosen["\(face.rawValue).\(slot.rawValue)"] = nil }

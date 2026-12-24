@@ -33,11 +33,9 @@ struct FaceEditor: View {
         let ride = model.ride
         @Bindable var chimes = model.chimes
         List {
-            if face == .touring {
-                Section("Dial") {
-                    Picker("Color", selection: $model.config.touringColor) {
-                        ForEach(DialColor.allCases) { Text($0.title).tag($0) }
-                    }
+            Section("Dial") {
+                Picker("Color", selection: Binding(get: { model.config.color(face) }, set: { model.config.setColor($0, for: face) })) {
+                    ForEach(face.colors) { Text($0.title).tag($0) }
                 }
             }
             Section("Complications") {
@@ -93,6 +91,7 @@ struct FaceEditor: View {
                     }
                 } else {
                     Text("Weather data by Open-Meteo.com")
+                    if let note = model.appleWeatherNote { Text("Apple Weather did not answer: " + note) }
                 }
             }
         }
@@ -120,7 +119,7 @@ struct MetricPicker: View {
                         FaceEditor(face: face)
                     } label: {
                         VStack(alignment: .leading) {
-                            Text(face == .touring ? "Color and face settings" : "Face settings")
+                            Text("Color and face settings")
                             Text(face.title).font(.footnote).foregroundStyle(.secondary)
                         }
                     }

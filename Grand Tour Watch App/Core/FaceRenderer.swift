@@ -35,11 +35,21 @@ struct FaceRenderer {
     var calendar: Calendar = .current
 
     private typealias Item = (metric: Metric, read: Reading)
-    private var t: Theme { Theme.of(face, dimmed: dimmed) }
-    private var light: Bool { face == .classic && !dimmed }
-    /// Touring's red and blue dials; with the display dimmed every color is the same dark dial.
-    private var tint: DialColor { face == .touring && !dimmed ? config.touringColor : .black }
-    private var art: String { (tint == .black ? "" : tint.rawValue + "-") + face.rawValue + (dimmed ? "-dim" : "") }
+    private var color: DialColor { config.color(face) }
+    /// Only Classic's silver dial is light; in any other color it takes dark-dial lettering and steel hands.
+    private var light: Bool { face == .classic && color == .silver && !dimmed }
+    private var redDial: Bool { color == .red && !dimmed }
+    private var t: Theme {
+        var theme = Theme.of(face == .classic && !light ? .touring : face, dimmed: dimmed)
+        // Blue clashes with red, so on a red dial Horizon's arc is steel.
+        if redDial, face == .horizon { theme.accent = Ink(0xEDEAE3) }
+        return theme
+    }
+    /// A face's original color uses the original art; with the display dimmed every color is the same dark dial.
+    private var art: String {
+        let original = dimmed || color == face.colors[0]
+        return (original ? "" : color.rawValue + "-") + face.rawValue + (dimmed ? "-dim" : "")
+    }
 
     private func item(_ slot: Slot, _ now: Date) -> Item {
         let m = config[face, slot]
@@ -384,8 +394,8 @@ struct FaceRenderer {
             let a = (sec * 8).rounded(.down) / 8 * 6
             part("second-shadow", 8, 90, 30, a, light ? 0.6 : 1, drop: 3.8)
             // Blue clashes with the red dial, so its second hand is steel.
-            part(tint == .red ? "red-second" : "second", 8, 90, 30, a)
-            part(tint == .red ? "red-cap" : "cap", 12, 6, 6, 0)
+            part(redDial ? "red-second" : "second", 8, 90, 30, a)
+            part(redDial ? "red-cap" : "cap", 12, 6, 6, 0)
         }
     }
 

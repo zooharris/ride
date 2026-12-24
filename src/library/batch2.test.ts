@@ -3,7 +3,8 @@ import { BATCH2 } from './batch2';
 import { LIBRARY } from './workouts';
 import { tagsOf } from './tags';
 import { bandOf } from '../engine/depth';
-import { flattenStepsWithSets } from '../engine/workout';
+import { flattenStepsWithSets, plannedPower, workoutSeconds } from '../engine/workout';
+import { fastShare, stcDemand } from '../engine/stc';
 import { buildTimeline, cueAt } from '../player/timeline';
 import type { Profile } from '../engine/types';
 
@@ -70,10 +71,22 @@ describe('the Library grows up, Part C, batch 2 (10 Nov 2026)', () => {
     for (const w of BATCH2.filter((x) => x.setting === 'outdoor')) expect(tagsOf(w).outdoor, w.name).not.toBe('indoor');
   });
 
-  it('the progression families climb in order', () => {
-    for (const id of ['over-under', 'threshold-long', 'sweetspot-hr', 'durability']) {
-      const rungs = LIBRARY.filter((w) => tagsOf(w).series?.id === id).map((w) => tagsOf(w).series!.rung).sort();
-      expect(rungs, id).toEqual(id === 'durability' ? [1, 2, 3, 4, 5] : [1, 2, 3, 4]);
+  /** The numbers mean what they say (24 Dec 2026): held for every group with levels, the twelve families too. */
+  it('levels run from 1, and each asks more than the one before: more planned load, and more of a rider\'s STC where any effort is above FTP', () => {
+    const RIDERS = [[258, 14300, 0.6], [200, 7000, 0.45], [300, 25000, 0.75]];
+    const groups = new Map<string, Array<(typeof LIBRARY)[number]>>();
+    for (const w of LIBRARY) { const s = w.tags?.series; if (s) groups.set(s.id, [...(groups.get(s.id) ?? []), w]); }
+    expect([...groups.keys()].filter((k) => !k.startsWith('g-')).sort()).toEqual(['durability', 'durability-vo2', 'endurance-cadence', 'over-under', 'recovery', 'sweetspot-hr', 'threshold-long', 'threshold-short', 'vo2-hr']);
+    for (const [id, all] of groups) {
+      const levels = all.sort((a, b) => a.tags!.series!.rung - b.tags!.series!.rung);
+      expect(levels.map((w) => w.tags!.series!.rung), id).toEqual(levels.map((_, i) => i + 1));
+      const load = (w: (typeof LIBRARY)[number], f: 'conventional' | 'effective') => workoutSeconds(w.blocks) * plannedPower(w.blocks)[f] ** 2;
+      const demand = (w: (typeof LIBRARY)[number], [ftp, joules, back]: number[]) => stcDemand(w.blocks, ftp, { joules, fast: fastShare(back, ftp * 0.5, ftp) })?.peak ?? 0;
+      for (let i = 1; i < levels.length; i++) {
+        const [a, b] = [levels[i - 1], levels[i]];
+        for (const f of ['conventional', 'effective'] as const) expect(load(b, f), `${b.name} after ${a.name}, ${f}`).toBeGreaterThan(load(a, f));
+        for (const r of RIDERS) if (demand(b, r) > 0 || demand(a, r) > 0) expect(demand(b, r), `${b.name} after ${a.name}, STC at ${r[0]} W`).toBeGreaterThan(demand(a, r));
+      }
     }
   });
 });

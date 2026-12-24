@@ -27,21 +27,21 @@ describe('which version goes to the Garmin', () => {
   it('on the trainer: the ride\'s own ranges', async () => {
     expect(hasTwoVersions(overUnder)).toBe(true);
     const text = await sent(overUnder, 'trainer');
-    expect(text).toMatch(/102-108%/);   // the over, about 105%
+    expect(text).toMatch(/101-107%/);   // the over, about 104%
     expect(text).toMatch(/89-95%/);     // and the under, about 92%
   });
 
   it('on the road: the wider ranges, and never one number', async () => {
     const text = await sent(overUnder, 'outdoor');
-    expect(text).toMatch(/100-110%/);
+    expect(text).toMatch(/99-109%/);
     expect(text).toMatch(/87-97%/);
     for (const where of ['outdoor', 'trainer'] as const) for (const line of (await sent(sweetSpot, where)).split('\n').filter((l) => l.startsWith('- '))) expect(line).toMatch(/\d+-\d+%/);
   });
 
   it('every ride has a road version; there, steps too alike are one', () => {
     expect(hasTwoVersions(sweetSpot)).toBe(true);
-    const long = flattenStepsWithSets(versionFor(sweetSpot, 'outdoor').blocks).map((x) => x.step).filter((s) => s.seconds === 900);
-    expect(long.length).toBe(3);
+    const long = flattenStepsWithSets(versionFor(libraryById('lib-vo2-4x5')!, 'outdoor').blocks).map((x) => x.step).filter((s) => s.label === 'VO2max');
+    expect(long.map((s) => s.seconds)).toEqual([300, 300, 300, 300]);   // each fast start is part of its effort there
   });
 
   it('for a light rider the shares sent are the watts shown, at least 15 or 20 wide', async () => {
@@ -49,7 +49,8 @@ describe('which version goes to the Garmin', () => {
     vi.stubGlobal('fetch', fetchMock);
     await sendWorkout({ athleteId: 'x', apiKey: 'y' }, sweetSpot, '2026-11-14', 'power', { ftp: 150, lthr: 160, maxHr: 180 }, 'outdoor');
     const text = JSON.parse((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body as string).description as string;
-    expect(text).toMatch(/Sweet spot 15m 84-98%/);   // 127 to 147 W: 85–98% would be 19.5 wide
+    const range = text.match(/Sweet spot, settle 9m (\d+)-(\d+)%/)!;
+    expect((Number(range[2]) - Number(range[1])) * 1.5).toBeGreaterThanOrEqual(20);
   });
 });
 

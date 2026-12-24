@@ -1,7 +1,6 @@
 import { writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { guardRide, realChange } from './guard';
-import { isRewritten } from './rewritten';
 import { LIBRARY } from './workouts';
 import { rideVersion, withWatts, middleOf, setWatts, widthOf, kindOf, LEAST_WATTS } from '../engine/ranges';
 import { flattenSteps, workoutStats } from '../engine/workout';
@@ -42,36 +41,25 @@ describe('the guard itself', () => {
   });
 });
 
-/** The rides as they are written. Those rewritten are held to every rule; the rest are listed for Stage B. */
+/** Every ride as it is written, in both versions (all 259 rewritten in the new form, Build 2, Stage B, 24 Dec 2026). */
 describe('every Library ride keeps the rules', () => {
-  const report: string[] = [], count = new Map<string, { faults: number; rides: Set<string> }>();
-  let clean = 0, notes = 0, noteRides = 0;
+  const report: string[] = [];
+  let notes = 0;
   for (const w of RIDES) {
     const g = guardRide(w);
-    if (isRewritten(w.id)) it(w.name, () => expect(g.problems).toEqual([]));
-    if (g.notes.length) { notes += g.notes.length; noteRides++; }
-    if (!g.problems.length) { clean++; continue; }
-    const by = new Map<string, string[]>();
-    for (const p of g.problems) {
-      const k = `${p.version === 'outdoor' ? 'road' : 'trainer'}: ${p.rule}`;
-      by.set(k, [...(by.get(k) ?? []), p.what]);
-      const c = count.get(k) ?? { faults: 0, rides: new Set<string>() };
-      c.faults++; c.rides.add(w.id); count.set(k, c);
-    }
-    report.push(`${w.name}${w.subtitle ? ` (${w.subtitle})` : ''} [${w.id}]${isRewritten(w.id) ? ' REWRITTEN' : ''}: ${g.problems.length}`, ...[...by].map(([k, xs]) => `    ${k}: ${[...new Set(xs)].join('; ')}`), ...(g.notes.length ? [`    note, easy joins that change nothing: ${[...new Set(g.notes)].join('; ')}`] : []), '');
+    it(w.name, () => expect(g.problems).toEqual([]));
+    notes += g.notes.length;
+    if (g.problems.length || g.notes.length) report.push(`${w.name}${w.subtitle ? ` (${w.subtitle})` : ''} [${w.id}]: ${g.problems.length}`,
+      ...g.problems.map((p) => `    ${p.version === 'outdoor' ? 'road' : 'trainer'}: ${p.rule}: ${p.what}`), ...(g.notes.length ? [`    note, easy joins that change nothing: ${[...new Set(g.notes)].join('; ')}`] : []), '');
   }
-  it('reports what is left for Stage B', () => {
-    const head = [`The Library's guard, ${RIDES.length} rides (tests are left out). ${RIDES.filter((w) => isRewritten(w.id)).length} rewritten; ${clean} keep every rule as written.`,
-      `Counted once for each step as written, and once for each different change of step.`, '',
-      ...[...count].sort((a, b) => b[1].faults - a[1].faults).map(([k, c]) => `${k.padEnd(36)} ${String(c.faults).padStart(5)} in ${c.rides.size} rides`),
-      `${'note, easy joins (not a failure)'.padEnd(36)} ${String(notes).padStart(5)} in ${noteRides} rides`, '', ''];
+  it('is all 259 of them, tests left out', () => {
     const to = process.env.GUARD_REPORT;
-    if (to) writeFileSync(to, [...head, ...report].join('\n'));
+    if (to) writeFileSync(to, [`The Library's guard, ${RIDES.length} rides (tests are left out). ${RIDES.filter((w) => guardRide(w).problems.length).length} break a rule. ${notes} joins between easy parts change nothing (not a failure).`, '', ...report].join('\n'));
     expect(RIDES.length).toBe(259);
   });
 });
 
-/** What riders see today, whatever form a ride is stored in: the parts of the rules that showing a ride as ranges settles by itself. */
+/** What riders see, whatever form a ride is stored in (a rider's own can be in an older one): the parts of the rules that showing a ride as ranges settles by itself. */
 describe('every Library ride, as shown', () => {
   it('has no single number, no range under its width and no planned load moved, in either version', () => {
     for (const w of LIBRARY.filter((x) => x.kind === 'ride' && !setWatts(x))) for (const where of ['trainer', 'outdoor'] as const) {

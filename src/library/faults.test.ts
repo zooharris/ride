@@ -3,11 +3,11 @@ import { LIBRARY, libraryById } from './workouts';
 import { BATCH1 } from './batch1';
 import { BATCH2 } from './batch2';
 import { GUIDE_RIDES } from './guide';
-import { retag, tagsOf, withTags } from './tags';
+import { tagsOf } from './tags';
 import { rideVersion } from '../engine/ranges';
 import { trainsOf } from './trains';
 import { flattenSteps, workoutSeconds } from '../engine/workout';
-import type { Workout, WorkoutStep } from '../engine/types';
+import type { Workout } from '../engine/types';
 
 /** The plain faults the audit of the ride Library found (23 Dec 2026), each kept from coming back. */
 
@@ -22,8 +22,8 @@ describe('no step of no length', () => {
   });
 });
 
-// Upperville's missing sweet spot set waits for Build 2: correcting it changes rides already on riders' calendars (23 Dec 2026).
-describe.skip('Upperville is the ride its page promises', () => {
+// Its sweet spot set was never written until 24 Dec 2026: it was step for step Clarke's Gap.
+describe('Upperville is the ride its page promises', () => {
   const w = libraryById('trail-ss-4x15')!;
   it('four efforts of fifteen minutes of sweet spot, in two and a half hours', () => {
     expect(efforts(w)).toEqual([15, 15, 15, 15]);
@@ -42,23 +42,15 @@ describe('a label an author set is kept', () => {
     expect(written.length).toBe(8);
     for (const w of written) expect(libraryById(w.id)!.tags!.purpose, w.name).toBe('mixed');
   });
-  it('working the tags out again changes what the rules say and nothing the ride stated', () => {
-    const steps = (x: number): WorkoutStep[] => [{ kind: 'step', seconds: 1200, intensity: x, intensityHigh: x + 0.05 }];
-    const w: Workout = { id: 'kept', name: 'Kept', kind: 'ride', family: 'threshold', purpose: '', phases: ['any'], bases: ['power'], setting: 'any', source: 'library', blocks: steps(0.95) };
-    const own = withTags(w, { purpose: 'mixed', outdoor: 'indoor', series: { id: 'x', rung: 2 } });
-    expect(retag({ ...own, blocks: [...steps(1.1), ...steps(0.6)] }).tags).toEqual({ purpose: 'mixed', outdoor: 'indoor', series: { id: 'x', rung: 2 }, minutes: 40 });
-    const plain = withTags({ ...w, id: 'plain' });
-    expect(plain.tags!.purpose).toBe('threshold');
-    expect(retag({ ...plain, blocks: steps(0.8) }).tags!.purpose).toBe('tempo');
-  });
 });
 
 describe('the outdoor version leaves a warm-up out of the set', () => {
   it('Blackrock keeps its primer and its first effort apart', () => {
     const steps = flattenSteps(rideVersion(libraryById('b2-vo2-pyramid')!, 'outdoor').blocks);
-    const i = steps.findIndex((s) => s.label === 'Primer');
+    const i = steps.findIndex((s) => s.label === 'Warm up, primer');
     expect(steps[i]).toMatchObject({ seconds: 120, intensity: 0.85, intensityHigh: 0.95 });
-    expect(steps[i + 1]).toMatchObject({ seconds: 60, intensity: 1.115, intensityHigh: 1.235 });
+    expect(steps[i + 1]).toMatchObject({ label: 'Easy', seconds: 60 });
+    expect(steps[i + 2]).toMatchObject({ seconds: 60, intensity: 1.115, intensityHigh: 1.235 });
   });
   it('no ride outdoors has a warm-up step ridden together with an effort', () => {
     const opening = (w: Workout) => flattenSteps(w.blocks).filter((s) => /^(warm|primer)/i.test(s.label ?? '')).map((s) => s.seconds);
@@ -71,7 +63,7 @@ describe('words that match the ride', () => {
     for (const w of RIDES) for (const s of flattenSteps(w.blocks)) for (const c of s.cues ?? [])
       if (c.at > 0 && /^halfway[.,]/i.test(c.text)) expect(Math.abs(c.at / s.seconds - 0.5), `${w.name}: ${c.text}`).toBeLessThan(0.05);
   });
-  it('Evergreen Mills: eleven minutes to settle, then seven higher, and its cues say so', () => {
+  it('Evergreen Mills: eleven minutes to settle, then seven with quicker legs, and its cues say so', () => {
     const [a, b] = efforts(libraryById('b1-ss-2x18')!);
     expect([a, b]).toEqual([11, 7]);
     const cues = flattenSteps(libraryById('b1-ss-2x18')!.blocks).find((s) => s.seconds === 660)!.cues!;

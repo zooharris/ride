@@ -1,0 +1,118 @@
+import type { CueKind, WorkoutBlock, WorkoutStep } from '../engine/types';
+import { EASY_TOP, kindOf, widthOf, type Where } from '../engine/ranges';
+import { ALL_OUT_STANDIN } from './trains';
+
+/**
+ * How a Library ride is written (Build 2, Stage B, 24 Dec 2026). An effort is written by its length and the MIDDLE of its
+ * target, as a share of FTP; the range stored about that middle is as wide as its kind of effort needs (engine/ranges
+ * widthOf), so no ride states a width and none can be too narrow. Easy riding is "up to 55%", ridden at 50%. A sprint is
+ * all out, and lasts 15 seconds or less.
+ *
+ * Choosing middles, so a change from one effort to the next is a real one (library/guard):
+ *  - Next to each other, two efforts need ranges that do not touch and middles ten points apart, or another kind of
+ *    effort; or the same middle at a cadence ten rpm away.
+ *  - The road's ranges are wider and are joined where they overlap, so to stay two efforts on a road they must be further
+ *    apart: 10 points for sweet spot beside threshold, 11 for either beside tempo or VO2max, 12 for tempo beside tempo or
+ *    VO2max beside VO2max, 15 for zone 2 beside tempo. A ride that cannot be written so has a `road` version of its own.
+ */
+
+export type Cue = { at: number; text: string; rep?: number | 'last'; kind?: CueKind };
+export type Opts = { label?: string; cadence?: number; cues?: Cue[] };
+
+/** What easy riding is ridden at: what the trainer holds and planned load counts. */
+export const EASY = 0.5;
+export const m = (minutes: number) => Math.round(minutes * 60);
+const r3 = (x: number) => Math.round(x * 1000) / 1000;
+
+/** Easy riding: up to 55% of FTP, ridden at 50%. */
+export const easySecs = (seconds: number, o: Opts = {}): WorkoutStep => ({ kind: 'step', seconds, intensity: EASY, intensityHigh: EASY_TOP, noFloor: true, mid: EASY, ...o });
+/** An effort by its seconds and the middle of its target. Anything at 55% or below is easy riding. */
+export function secs(seconds: number, middle: number, o: Opts = {}, where: Where = 'trainer'): WorkoutStep {
+  if (middle <= EASY_TOP) return easySecs(seconds, o);
+  const half = widthOf(kindOf(middle), seconds, where) / 2;
+  return { kind: 'step', seconds, intensity: r3(middle - half), intensityHigh: r3(middle + half), ...o };
+}
+/** An effort by its minutes and the middle of its target. */
+export const st = (minutes: number, middle: number, o: Opts = {}): WorkoutStep => secs(m(minutes), middle, o);
+/** The same with the road's wider range, for a road version written by hand. */
+export const onRoad = (minutes: number, middle: number, o: Opts = {}): WorkoutStep => secs(m(minutes), middle, o, 'outdoor');
+/** A range wider than its kind needs, where the step is meant to move through it: a warm-up. */
+export const span = (minutes: number, lo: number, hi: number, o: Opts = {}): WorkoutStep => ({ kind: 'step', seconds: m(minutes), intensity: lo, intensityHigh: hi, ...o });
+/** A sprint: no target. The stand-in is for load estimates only. */
+export const allOut = (seconds: number, label: string, cues: Cue[]): WorkoutStep => ({ kind: 'step', seconds, intensity: ALL_OUT_STANDIN, allOut: true, label, cues });
+
+const EASE_IN = 'Ease in. Let the legs find their rhythm before anything is asked of them.';
+/** The usual warm-up: one step that rises gently through its range. */
+export const warm = (minutes: number, o: Opts = {}): WorkoutStep => span(minutes, 0.5, 0.65, { label: 'Warm up', cues: [{ at: 0, text: EASE_IN }], ...o });
+/** The same on the road. */
+export const warmOnRoad = (minutes: number, o: Opts = {}): WorkoutStep => span(minutes, 0.485, 0.665, { label: 'Warm up', cues: [{ at: 0, text: EASE_IN }], ...o });
+/** The cool-down. It stays a step of its own after the last recovery: it asks for the same easy riding, and says the work is over. */
+export const cool = (minutes: number, text = 'The work is done. Spin it out easy.', o: Opts = {}): WorkoutStep => easySecs(m(minutes), { label: 'Cool down', cues: [{ at: 0, text }], ...o });
+export const z2 = (minutes: number, o: Opts = {}): WorkoutStep => st(minutes, 0.66, { label: 'Zone 2', ...o });
+export const easy = (minutes: number, o: Opts = {}): WorkoutStep => easySecs(m(minutes), { label: 'Easy', ...o });
+export const rep = (times: number, label: string, ...steps: WorkoutStep[]): WorkoutBlock => ({ kind: 'repeat', times, label, steps });
+
+/** A line for the last minute of a step, and one for the last repetition of a set. */
+export const lastMinute = (text: string): Cue => ({ at: -60, text });
+export const lastRep = (text: string, at = 0): Cue => ({ at, text, rep: 'last' });
+
+
+const half = (minutes: number) => Math.round((minutes * 60 * 0.6) / 30) * 30;
+
+/**
+ * Efforts that build by leg speed: three fifths of each at about 80 rpm, the rest at about 95, at one power. (They used
+ * to build by a few watts, which nobody could tell apart.)
+ */
+export function building(times: number, label: string, minutes: number, middle: number, rest: WorkoutStep, cues?: Cue[]): WorkoutBlock {
+  const a = half(minutes), b = m(minutes) - a;
+  return rep(times, label,
+    secs(a, middle, { label: `${label}, settle`, cadence: 80, cues: cues ?? [{ at: 0, text: 'Settle in at about 80 rpm: smooth, steady pressure.', kind: 'focus' }] }),
+    secs(b, middle, { label: `${label}, quicker legs`, cadence: 95, cues: [{ at: 0, text: 'Same effort, quicker legs: shift to an easier gear and lift to about 95 rpm.', kind: 'focus' }, { at: -Math.min(60, Math.round(b / 3)), text: 'Nearly there. Hold it to the end.', kind: 'hard', rep: 'last' }] }),
+    rest);
+}
+export const WHY_BUILDING = 'Each effort builds by leg speed, at one power: settle in at a steady cadence, then spin faster for the last part, when holding form counts most.';
+
+/** A descending ladder: efforts that get shorter, all at one target, each followed by the same rest. */
+export function descending(label: string, lengths: number[], middle: number, rest: WorkoutStep, cues?: Cue[]): WorkoutStep[] {
+  const n = lengths.length;
+  return lengths.flatMap((min, k): WorkoutStep[] => [
+    st(min, middle, { label: `${label} ${k + 1} of ${n}`, cues: k === 0 ? cues ?? [{ at: 0, text: 'The longest of the set. Settle in.', kind: 'focus' }]
+      : k === n - 1 ? [{ at: 0, text: min < lengths[k - 1] ? 'The last and the shortest, at the same target. Steady to the end.' : 'The last one, at the same target. Steady to the end.', kind: 'hard' }]
+      : [{ at: 0, text: min < lengths[k - 1] ? 'A little shorter now, at the same target. Keep it smooth.' : 'The same again. Keep it smooth.', kind: 'focus' }] }),
+    { ...rest }]);
+}
+export const WHY_DESCENDING = 'Every effort asks for the same power and each is shorter than the last, so the set stays within reach as the legs tire.';
+
+/** Efforts that open with a minute well above their target, to bring the breathing up. On the road each is one steady effort: a minute is hard to hit there. */
+export const fastStarts = (times: number, label: string, minutes: number, rest: WorkoutStep, cues?: Cue[]): WorkoutBlock =>
+  rep(times, label,
+    st(1, 1.18, { label: `${label}, fast start`, cues: [{ at: 0, text: 'Open hard: one minute well above the target, to bring the breathing up.', kind: 'focus' }] }),
+    st(minutes - 1, 1.075, { label: `${label}, settle`, cues: cues ?? [{ at: 0, text: 'Now settle, and hold this to the end.', kind: 'focus' }] }),
+    rest);
+export const WHY_FAST_STARTS = 'Each effort opens well above its target to bring the breathing up quickly, then settles, so more of it is spent where it counts.';
+
+const WAVES = [
+  { min: 20, cadence: 90, label: 'Zone 2', text: 'All-day pace at about 90 rpm. Full sentences, steady breathing.' },
+  { min: 10, cadence: 80, label: 'Zone 2, bigger gear', text: 'The same easy effort in a bigger gear: about 80 rpm. Still easy to talk.' },
+  { min: 15, cadence: 100, label: 'Zone 2, quick feet', text: 'Back to a light gear and about 100 rpm. Light feet, quiet hips, no harder.' },
+];
+/**
+ * A long steady block in waves of cadence: 20, 10 and 15 minutes in turn at about 90, 80 and 100 rpm, at one easy effort.
+ * A last piece under five minutes joins the one before. `cues` are timed from the start of the block, each said in
+ * whichever wave it falls in.
+ */
+export function waves(minutes: number, middle = 0.655, cues: Cue[] = []): WorkoutStep[] {
+  const out: WorkoutStep[] = [];
+  for (let from = 0, k = 0; from < minutes; k++) {
+    const w = WAVES[k % WAVES.length], left = minutes - from, len = left - w.min > 0 && left - w.min < 5 ? left : Math.min(left, w.min);
+    const said = cues.filter((c) => c.at >= from * 60 && c.at < (from + len) * 60).map((c) => ({ ...c, at: c.at - from * 60 }));
+    out.push(st(len, middle, { label: w.label, cadence: w.cadence, cues: [{ at: 0, text: w.text, kind: 'focus' }, ...said] }));
+    from += len;
+  }
+  return out;
+}
+export const WHY_WAVES = 'An easy ride stays easy: changes of cadence at one steady effort keep the legs and the mind awake for the whole of it.';
+
+/** A set whose last rest runs into the easy or steady riding after it: that rest is written once, as part of what follows. */
+export const setThen = (times: number, label: string, effort: (last: boolean) => WorkoutStep, between: WorkoutStep, after: WorkoutStep): WorkoutBlock[] =>
+  [rep(times - 1, label, effort(false), between), effort(true), after];

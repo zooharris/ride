@@ -118,8 +118,11 @@ export function withCueKinds(w: Workout): Workout {
       if (text) {
         // Said just before the effort, in the easy spell that leads into it, so the effort's own opening line stands;
         // when there is no such spell, twenty seconds into the effort.
-        const p = k > 0 ? get(pos[k - 1]) : undefined;
-        if (p && isEasy(p) && p.seconds >= 90 && !near(p.cues, p.seconds, -50, 15)) set(pos[k - 1], add(p, 'why', -50, text, pos[k - 1][1] >= 0 ? 1 : undefined));
+        // An effort of under a minute has no room for it, so it is said in the last easy spell long enough, the warm-up if need be.
+        const fits = (i: number) => { const p = get(pos[i]); return isEasy(p) && p.seconds >= 90 && !near(p.cues, p.seconds, -50, 15); };
+        let q = k - 1;
+        if (s.seconds < 60) while (q > 0 && !fits(q)) q--;
+        if (q >= 0 && fits(q)) set(pos[q], add(get(pos[q]), 'why', -50, text, pos[q][1] >= 0 ? 1 : undefined));
         else if (s.seconds >= 60 && !near(s.cues, s.seconds, 20, 15)) set(pos[k], add(s, 'why', 20, text, inSet ? 1 : undefined));
       }
     }

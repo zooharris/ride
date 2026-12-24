@@ -23,7 +23,7 @@ describe('the twelve sample rides measure as the guide says', () => {
   it('7 High Bridge', () => expectCounts('high-bridge', { threshold: 1440, endurance: 3000 }, { sprint: 2 }));
   it('8 Seven Bends', () => expectCounts('seven-bends', { threshold: 600, sweetspot: 720, tempo: 900 }));
   it('9 Back Bay', () => expectCounts('back-bay', { sprint: 4, endurance: 2820 }));
-  it('10 Belle Isle', () => expectCounts('belle-isle', {}, { endurance: 960 }));
+  it('10 Belle Isle', () => expectCounts('belle-isle', {}, { endurance: 300 }));
   it('11 Crabtree Falls', () => expectCounts('crabtree-falls', { tempo: 1440 }, { sweetspot: 480 }));
   it('12 First Landing', () => expectCounts('first-landing', {}, { endurance: 1380 }));
   it('labels, hardest first', () => {
@@ -92,7 +92,7 @@ describe('every guide ride passes the check', () => {
   }
 });
 
-describe('families: each level differs from the last by one thing', () => {
+describe('families: each level asks a little more than the last', () => {
   const keys = [...new Set(GUIDE_RIDES.map((w) => w.tags!.series!.id))];
   it('twelve families of four', () => { expect(keys.length).toBe(12); for (const k of keys) expect(GUIDE_RIDES.filter((w) => w.tags!.series!.id === k).length).toBe(4); });
   for (const k of keys) it(k, () => {
@@ -105,12 +105,12 @@ describe('families: each level differs from the last by one thing', () => {
       const sa = workoutStats(a.blocks), sb = workoutStats(b.blocks);
       expect(sb.tss, `${b.name} is harder than ${a.name}`).toBeGreaterThan(sa.tss - 1);
       expect(JSON.stringify(a.blocks)).not.toBe(JSON.stringify(b.blocks));
-      // Only one kind of difference between the two step lists: count, length, or target.
+      // One thing grows. Where a level would then ask no more of a rider's STC than the last, its hard efforts are a touch
+      // harder or its sprints a second or two longer as well, and `levelChange` says so (24 Dec 2026).
       const fa = flattenSteps(a.blocks), fb = flattenSteps(b.blocks);
-      const sameCount = fa.length === fb.length;
-      const lenDiff = sameCount ? fa.filter((s, j) => s.seconds !== fb[j].seconds).length : 0;
-      const tgtDiff = sameCount ? fa.filter((s, j) => s.intensity !== fb[j].intensity || s.cadence !== fb[j].cadence || s.intensityHigh !== fb[j].intensityHigh).length : 0;
-      expect(sameCount ? (lenDiff > 0) !== (tgtDiff > 0) : true, `${b.name}: changes one thing`).toBe(true);
+      const lenDiff = fa.length === fb.length && fa.some((s, j) => s.seconds !== fb[j].seconds);
+      const tgtDiff = fa.length === fb.length && fa.some((s, j) => s.intensity !== fb[j].intensity || s.cadence !== fb[j].cadence);
+      if (lenDiff && tgtDiff) expect(b.levelChange, b.name).toMatch(/, and .*(touch harder|seconds)$/);
     }
   });
 });

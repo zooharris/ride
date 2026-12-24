@@ -172,9 +172,6 @@ function compute(w: Workout, given: Partial<WorkoutTags> = {}): StoredTags {
  */
 const withHardness = (w: Workout, t: StoredTags): WorkoutTags => ({ ...t, intensity: t.intensity ?? rideIntensity(w, t.purpose) });
 const cache = new Map<string, WorkoutTags>();
-/** What each Library workout stated about itself when it was tagged, by id (see retag). */
-const stated = new Map<string, Partial<WorkoutTags>>();
-
 /** A workout's tags: its own when it carries them, otherwise worked out from its content (and kept for Library workouts). */
 export function tagsOf(w: Workout): WorkoutTags {
   // A copy (on the calendar, or edited into the rider's own) may have changed since it was tagged: work it out again.
@@ -191,14 +188,5 @@ export function tagsOf(w: Workout): WorkoutTags {
  * the rest is worked out from its content.
  */
 export function withTags(w: Workout, given?: Partial<WorkoutTags>): Workout {
-  if (given) stated.set(w.id, given);
   return w.tags && !given ? w : { ...w, tags: compute(w, given) };
-}
-
-/**
- * The tags worked out again after a ride's steps have changed, keeping everything the ride stated about itself (its
- * purpose, its rating, its family and rung): what an author set is never replaced by what the rules would say.
- */
-export function retag(w: Workout): Workout {
-  return { ...w, tags: compute(w, stated.get(w.id)) };
 }

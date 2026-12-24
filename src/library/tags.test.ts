@@ -29,7 +29,9 @@ describe('Library tags (9 Nov 2026, Part A)', () => {
 
   it('a ride keeps its steps on the road, unless some are too alike to tell apart there and are joined', () => {
     expect(libraryById('lib-over-under')!.tags!.outdoor).toBe('well');
-    expect(libraryById('lib-ss-3x15')!.tags!.outdoor).toBe('adjustable');
+    expect(libraryById('lib-ss-3x15')!.tags!.outdoor).toBe('well');           // one power, told apart by cadence
+    expect(libraryById('lib-vo2-4x5')!.tags!.outdoor).toBe('adjustable');     // each fast start is joined to its effort
+    expect(libraryById('b2-ou-4x8')!.tags!.outdoor).toBe('well');             // a road version of its own
     const two = (a: number, b: number): Workout => ({ id: `x${a}${b}`, name: 'x', kind: 'ride', family: 'threshold', purpose: '', phases: ['any'], bases: ['power'], setting: 'any', source: 'mine', blocks: [a, b].map((x) => ({ kind: 'step' as const, seconds: 600, intensity: x })) });
     expect(outdoorRating(two(0.95, 0.99))).toBe('adjustable');
     expect(outdoorRating(two(0.92, 1.03))).toBe('well');

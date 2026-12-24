@@ -1,5 +1,6 @@
 import { relaxFloors } from '../engine/workout';
-import type { Family, Phase, Workout, WorkoutBlock, WorkoutStep } from '../engine/types';
+import type { Family, Phase, Workout, WorkoutBlock } from '../engine/types';
+import { allOut, cool, easy, rep, span, st, z2 } from './write';
 
 /**
  * Outdoor workouts, shaped for a long uninterrupted road or path:
@@ -7,25 +8,15 @@ import type { Family, Phase, Workout, WorkoutBlock, WorkoutStep } from '../engin
  * of the ride in zone 2, so the quality work happens on fresh legs and the ride
  * still delivers its endurance hours. Durations are the whole ride.
  */
-const m = (minutes: number) => Math.round(minutes * 60);
-const step = (minutes: number, intensity: number, extra: Partial<WorkoutStep> = {}): WorkoutStep =>
-  ({ kind: 'step', seconds: m(minutes), intensity, ...extra });
-
 function warmUp(): WorkoutBlock[] {
-  return [
-    step(15, 0.55, { intensityHigh: 0.7, label: 'Warm up, build gently' }),
-    step(1, 0.95, { label: 'Pickup' }),
-    step(3, 0.55, { label: 'Easy' }),
-    step(1, 0.95, { label: 'Pickup' }),
-    step(5, 0.55, { label: 'Easy' }),
-  ];
+  return [span(15, 0.55, 0.7, { label: 'Warm up, build gently' }), st(1, 0.95, { label: 'Pickup' }), easy(3), st(1, 0.95, { label: 'Pickup' }), easy(5)];
 }
 
-interface Set { reps: number; work: number; lo: number; hi: number; rest: number; label: string }
+/** `at`: the middle of the efforts' target. */
+interface Set { reps: number; work: number; at: number; rest: number; label: string }
 
 /** The set as blocks. A set with no rest has no rest step: a rest of 0 minutes would go to devices as a step of 0 seconds. */
-const setOf = (s: Set): WorkoutBlock =>
-  ({ kind: 'repeat', times: s.reps, label: s.label, steps: [step(s.work, s.lo, { intensityHigh: s.hi }), ...(s.rest > 0 ? [step(s.rest, 0.55, { label: 'Easy between' })] : [])] });
+const setOf = (s: Set): WorkoutBlock => rep(s.reps, s.label, st(s.work, s.at), ...(s.rest > 0 ? [easy(s.rest, { label: 'Easy between' })] : []));
 
 function trail(opts: {
   id: string; name: string; family: Family; phases: Phase[]; bases: Array<'power' | 'hr'>;
@@ -39,8 +30,8 @@ function trail(opts: {
     used += s.reps * (s.work + s.rest);
   }
   const fill = opts.total - used - 5;
-  if (fill > 0) blocks.push(step(fill, 0.6, { intensityHigh: 0.72, label: 'Zone 2 for the rest' }));
-  blocks.push(step(5, 0.5, { label: 'Cool down', cues: [{ at: 0, text: 'The work is done. Spin it out easy.' }] }));
+  if (fill > 0) blocks.push(z2(fill, { label: 'Zone 2 for the rest' }));
+  blocks.push(cool(5));
   return relaxFloors({ ...opts, blocks, source: 'library', setting: 'outdoor', kind: 'ride' });
 }
 
@@ -49,9 +40,9 @@ function finish(opts: { id: string; name: string; total: number; set: Set; purpo
   const blocks: WorkoutBlock[] = [...warmUp()];
   const setMinutes = opts.set.reps * (opts.set.work + opts.set.rest);
   const fill = opts.total - 25 - setMinutes - 5;
-  if (fill > 0) blocks.push(step(fill, 0.6, { intensityHigh: 0.72, label: 'Zone 2' }));
+  if (fill > 0) blocks.push(z2(fill));
   blocks.push(setOf(opts.set));
-  blocks.push(step(5, 0.5, { label: 'Cool down', cues: [{ at: 0, text: 'The work is done. Spin it out easy.' }] }));
+  blocks.push(cool(5));
   return { id: opts.id, name: opts.name, family: opts.set.label === 'Tempo' ? 'tempo' : 'sweetspot', phases: ['build', 'peak'], bases: BOTH, purpose: opts.purpose, physiology: opts.physiology, blocks, source: 'library', setting: 'outdoor', kind: 'ride' };
 }
 
@@ -59,11 +50,11 @@ function finish(opts: { id: string; name: string; total: number; set: Set; purpo
 function century(opts: { id: string; name: string; total: number }): Workout {
   const blocks: WorkoutBlock[] = [...warmUp()];
   const body = opts.total - 30;
-  const easy = (body - 3 * 15 - 20) / 4;
-  for (let i = 0; i < 3; i++) { blocks.push(step(easy, 0.6, { intensityHigh: 0.72, label: 'Zone 2' })); blocks.push(step(15, 0.86, { intensityHigh: 0.9, label: `Sweet spot block ${i + 1}` })); }
-  blocks.push(step(easy, 0.6, { intensityHigh: 0.72, label: 'Zone 2' }));
-  blocks.push(step(20, 0.78, { intensityHigh: 0.84, label: 'Tempo finish' }));
-  blocks.push(step(5, 0.5, { label: 'Cool down', cues: [{ at: 0, text: 'The work is done. Spin it out easy.' }] }));
+  const between = (body - 3 * 15 - 20) / 4;
+  for (let i = 0; i < 3; i++) { blocks.push(z2(between)); blocks.push(st(15, 0.885, { label: `Sweet spot block ${i + 1}` })); }
+  blocks.push(z2(between));
+  blocks.push(st(20, 0.81, { label: 'Tempo finish' }));
+  blocks.push(cool(5));
   return { id: opts.id, name: opts.name, family: 'endurance', phases: ['build', 'peak'], bases: BOTH, blocks, source: 'library', setting: 'outdoor', kind: 'ride',
     purpose: 'A dress rehearsal for a century: five hours with three fifteen-minute sweet-spot blocks where the climbs would be and a tempo finish for the last twenty minutes. Eat and drink on the schedule you will use on the day.',
     physiology: 'Event-specific durability; pacing and fueling rehearsal.' };
@@ -72,20 +63,20 @@ function century(opts: { id: string; name: string; total: number }): Workout {
 /** A group ride, outdoors: tempo with surges, two climbs, a sprint, then zone 2 home. */
 function group(opts: { id: string; name: string; total: number }): Workout {
   const blocks: WorkoutBlock[] = [...warmUp(),
-    step(10, 0.8, { intensityHigh: 0.86, label: 'Tempo in the bunch' }), step(2, 1.05, { label: 'Surge' }), step(8, 0.8, { intensityHigh: 0.86 }), step(4, 1.0, { label: 'Climb' }), step(5, 0.6),
-    step(10, 0.82, { intensityHigh: 0.88 }), step(0.25, 1.6, { label: 'Sprint' }), step(5, 0.6), step(5, 1.0, { label: 'Climb' }), step(3, 0.6), step(1, 1.1, { label: 'Finish' })];
+    st(10, 0.83, { label: 'Tempo in the bunch' }), st(2, 1.05, { label: 'Surge' }), st(8, 0.83), st(4, 1.0, { label: 'Climb' }), st(5, 0.6, { label: 'Zone 2' }),
+    st(10, 0.85), allOut(15, 'Sprint, all out', [{ at: 0, text: 'Sprint! Everything, all the way through.' }]), st(5, 0.6, { label: 'Zone 2' }), st(5, 1.0, { label: 'Climb' }), st(3, 0.6, { label: 'Zone 2' }), st(1, 1.1, { label: 'Finish' })];
   const used = 25 + 53.25;
-  blocks.push(step(opts.total - used - 5, 0.6, { intensityHigh: 0.72, label: 'Zone 2 home' }));
-  blocks.push(step(5, 0.5, { label: 'Cool down', cues: [{ at: 0, text: 'The work is done. Spin it out easy.' }] }));
+  blocks.push(z2(opts.total - used - 5, { label: 'Zone 2 home' }));
+  blocks.push(cool(5));
   return { id: opts.id, name: opts.name, family: 'threshold', phases: ['build', 'peak'], bases: ['power'], blocks, source: 'library', setting: 'outdoor', kind: 'ride',
     purpose: 'Two and a half hours shaped like a Saturday group ride: tempo in the bunch, surges, two climbs and a sprint, then zone 2 home. Ride it alone to practice the surges, or take it to the group and let the road set the timing.',
     physiology: 'Variable-intensity tolerance; surge recovery.' };
 }
 
-const ss = (reps: number, work: number, rest = 5): Set => ({ reps, work, lo: 0.88, hi: 0.93, rest, label: 'Sweet spot' });
-const thr = (reps: number, work: number, rest = 4): Set => ({ reps, work, lo: 0.95, hi: 1.0, rest, label: 'Threshold' });
-const vo2 = (reps: number, work: number, rest = 4): Set => ({ reps, work, lo: 1.1, hi: 1.18, rest, label: 'VO2max' });
-const tempo = (reps: number, work: number, rest = 5): Set => ({ reps, work, lo: 0.8, hi: 0.86, rest, label: 'Tempo' });
+const ss = (reps: number, work: number, rest = 5): Set => ({ reps, work, at: 0.905, rest, label: 'Sweet spot' });
+const thr = (reps: number, work: number, rest = 4): Set => ({ reps, work, at: 0.975, rest, label: 'Threshold' });
+const vo2 = (reps: number, work: number, rest = 4): Set => ({ reps, work, at: 1.15, rest, label: 'VO2max' });
+const tempo = (reps: number, work: number, rest = 5): Set => ({ reps, work, at: 0.83, rest, label: 'Tempo' });
 
 const PH_BASE: Phase[] = ['base', 'build'];
 const BOTH: Array<'power' | 'hr'> = ['power', 'hr'];
@@ -108,7 +99,7 @@ export const OUTDOOR: Workout[] = [
     purpose: 'Same total work as 2 x 20, broken into four. Easier on the head, slightly harder on the legs because the recoveries are short.',
     physiology: 'Sub-threshold repeatability.' }),
   trail({ id: 'trail-ss-3x20', name: 'Sweet Spot 3 x 20', family: 'sweetspot', phases: ['build'], bases: BOTH, total: 150, set: ss(3, 20, 6),
-    purpose: 'An hour of sweet spot. The biggest sweet-spot day in the library and a real test of fueling; eat from the first interval.',
+    purpose: 'An hour of sweet spot. One of the biggest sweet-spot days in the Library, and a real test of fueling; eat from the first interval.',
     physiology: 'Deep muscular endurance; fueling under load.' }),
 
   // Threshold progression
@@ -183,11 +174,11 @@ export const OUTDOOR: Workout[] = [
   trail({ id: 'trail-tempo-3x20', name: 'Tempo 3 x 20', family: 'tempo', phases: PH_BASE, bases: BOTH, total: 135, set: tempo(3, 20),
     purpose: 'An hour of tempo in three blocks. Century pace with a little more; the ride that turns a base block into event readiness without the recovery cost of threshold work.',
     physiology: 'Muscular endurance; sustained aerobic power.' }),
-  trail({ id: 'trail-ss-4x15', name: 'Sweet Spot 4 x 15', family: 'sweetspot', phases: ['build'], bases: BOTH, total: 150,
+  trail({ id: 'trail-ss-4x15', name: 'Sweet Spot 4 x 15', family: 'sweetspot', phases: ['build'], bases: BOTH, total: 150, set: ss(4, 15),
     purpose: 'Four fifteen-minute efforts: an hour of sweet spot broken small enough to hold the target on every one. The last one is the one that counts.',
     physiology: 'Sub-threshold repeatability; fueling under load.' }),
   trail({ id: 'trail-thr-3x15', name: 'Threshold 3 x 15', family: 'threshold', phases: ['build', 'peak'], bases: BOTH, total: 120, set: thr(3, 15, 7),
-    purpose: 'Forty-five minutes at FTP in three efforts. The hardest steady-state ride in the library; the day after must be easy.',
+    purpose: 'Forty-five minutes at FTP in three efforts. One of the hardest steady rides in the Library; the day after must be easy.',
     physiology: 'Sustained threshold; time-trial tolerance.' }),
   finish({ id: 'trail-long-tempo-180', name: 'Long 3:00 with Tempo Finish', total: 180, set: tempo(1, 30, 0),
     purpose: 'Three hours of zone 2 with the last half hour at tempo, on tired legs: the way the final miles of a long event feel. Save the effort for the end; ride the first two hours like it is not there.',
@@ -199,7 +190,7 @@ export const OUTDOOR: Workout[] = [
 
   // Test
   trail({ id: 'trail-20min-test', name: 'FTP Retest, 20 minutes', family: 'test', phases: ['any'], bases: BOTH, total: 75,
-    set: { reps: 1, work: 20, lo: 1.0, hi: 1.05, rest: 0, label: 'Test: 20 minutes all-out, steady' },
+    set: { reps: 1, work: 20, at: 1.025, rest: 0, label: 'Test: 20 minutes all-out, steady' },
     purpose: 'After the full warm-up, twenty minutes as hard as you can hold evenly on the longest uninterrupted stretch. New FTP is ninety-five percent of the average power. Pick a still day.',
     physiology: 'FTP estimate.' }),
 ];

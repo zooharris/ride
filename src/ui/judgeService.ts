@@ -509,7 +509,7 @@ export async function dayJudgment(data: AppData, date = today()): Promise<DayJud
   }).filter((x): x is DaySession => !!x);
   const outdoor = av?.outdoor[dowOf(date)];
   const stc = await riderStc(profile);
-  const rides: DayOption[] = allWorkouts(data.mine).filter((w) => w.kind === 'ride' && mayPropose(w, stc) && w.source !== 'generated' && w.bases.includes(profile.basis) && w.family !== 'test' && (!av || w.setting === 'any' || w.setting === (outdoor ? 'outdoor' : 'indoor')))
+  const rides: DayOption[] = allWorkouts(data.mine).filter((w) => w.kind === 'ride' && mayPropose(w, stc, outdoor ? 'outdoor' : 'trainer') && w.source !== 'generated' && w.bases.includes(profile.basis) && w.family !== 'test' && (!av || w.setting === 'any' || w.setting === (outdoor ? 'outdoor' : 'indoor')))
     .map((w) => ({ id: w.id, name: w.name, family: w.family, minutes: minutesOf(w), setting: w.setting }));
   return judgeTheDay({
     date, readiness: ready, setAside, loads: loadsOf(data.rides),

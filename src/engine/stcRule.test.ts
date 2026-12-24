@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { leastDemand, mayPropose, PLAN_STC_MOST, proposable, shownShare, withinStc } from './stcRule';
 import { demandWord, stcDemand } from './stc';
-import { rideVersion } from './ranges';
+import { rideVersion, type Where } from './ranges';
 import { generatePlan, type Plan, type PlannedSession, type PlanRequest } from './planner';
 import { doesJob } from './shop';
 import { snap } from './snap';
@@ -37,7 +37,9 @@ function again(c: Case, p: Plan, day: number, more: Partial<PlanRequest> = {}): 
 afterEach(() => setFamily('conventional'));
 
 const small = riderOf(200, 7, 0.45), big = riderOf(300, 25, 0.75);
-const share = (w: Workout, r = small) => shownShare(w, r) ?? 0;
+const share = (w: Workout, r = small, where?: Where) => shownShare(w, r, where) ?? 0;
+/** The version a plan's session is ridden in: the road's on a day outdoors. */
+const rideIn = (c: Case, s: PlannedSession): Where => (c.req.availability.outdoor[new Date(`${s.date}T12:00:00`).getDay()] ? 'outdoor' : 'trainer');
 
 describe('the limit', () => {
   it('is three quarters of the STC, and only above it', () => {
@@ -55,6 +57,12 @@ describe('the limit', () => {
       expect(share(w), w.name).toBe(Math.round(d.peak * 100) / 100); expect(demandWord(share(w)), w.name).toBe(d.word);
     }
     expect(shownShare(libraryById('lib-ramp')!, small)).toBeUndefined();
+  });
+  it('a day outdoors goes by the road version, as the ride\'s page on that day does (24 Dec 2026)', () => {
+    const r = { ftp: 160, stc: { joules: 5000, fast: 0.3 } }, w = libraryById('g-thunder-ridge-4')!, road = stcDemand(rideVersion(w, 'outdoor', 160).blocks, 160, r.stc)!;
+    expect([shownShare(w, r), shownShare(w, r, 'trainer'), shownShare(w, r, 'outdoor')]).toEqual([0.9, 0.9, Math.round(road.peak * 100) / 100]);
+    expect([withinStc(w, r), withinStc(w, r, 'outdoor'), mayPropose(w, r, 'outdoor')]).toEqual([false, true, true]);
+    expect(proposable([w, libraryById('lib-z2-105')!], r, (x) => x === w, undefined, 'outdoor')).toContain(w);
   });
   it('where every ride for a need is above it, the one that asks least', () => {
     const hard = ['trail-vo2-4x4', 'b1-vo2-hr-5x4', 'lib-vo2-5x3'].map((x) => libraryById(x)).filter((w): w is Workout => !!w);
@@ -93,10 +101,10 @@ describe('a rider with a small STC', () => {
       const a = build(c), b = build(c, { stc: small.stc });
       expect(b.weeks.map((w) => [w.start, w.phase, w.targetTss])).toEqual(a.weeks.map((w) => [w.start, w.phase, w.targetTss]));
       expect(b.weeks.every((w) => !w.overStc)).toBe(true);
-      for (const s of all(b)) if (s.kind === 'ride') expect(share(s.workout), s.workout.name).toBeLessThanOrEqual(PLAN_STC_MOST);
+      for (const s of all(b)) if (s.kind === 'ride') expect(share(s.workout, small, rideIn(c, s)), s.workout.name).toBeLessThanOrEqual(PLAN_STC_MOST);
       b.weeks.forEach((w, i) => { weeks++; was += a.weeks[i].tss; is += w.tss; expect(w.tss).toBe(w.sessions.reduce((t, s) => t + s.tss, 0));
         if (w.sessions.filter((s) => s.type in HARD).length < a.weeks[i].sessions.filter((s) => s.type in HARD).length) fewer++; });
-      for (const s of all(a)) if (s.kind === 'ride' && share(s.workout) > PLAN_STC_MOST) { swaps++; if (all(b).find((x) => x.date === s.date && x.kind === 'ride')?.type === s.type) same++; }
+      for (const s of all(a)) if (s.kind === 'ride' && share(s.workout, small, rideIn(c, s)) > PLAN_STC_MOST) { swaps++; if (all(b).find((x) => x.date === s.date && x.kind === 'ride')?.type === s.type) same++; }
     }
     expect(swaps).toBeGreaterThan(100);
     expect(same / swaps).toBeGreaterThan(0.85);
@@ -105,14 +113,14 @@ describe('a rider with a small STC', () => {
   }, 120_000);
   const HARD: Record<string, true> = { tempo: true, sweetspot: true, threshold: true, vo2max: true, anaerobic: true };
   it('a week with nothing above the limit in it, in a plan with none, is as it was', () => {
-    for (const c of some.filter((_, i) => i % 4 === 0)) { const a = build(c); if (all(a).every((s) => s.kind !== 'ride' || share(s.workout) <= PLAN_STC_MOST)) expect(said(build(c, { stc: small.stc }))).toBe(said(a)); }
+    for (const c of some.filter((_, i) => i % 4 === 0)) { const a = build(c); if (all(a).every((s) => s.kind !== 'ride' || share(s.workout, small, rideIn(c, s)) <= PLAN_STC_MOST)) expect(said(build(c, { stc: small.stc }))).toBe(said(a)); }
   }, 60_000);
   it('keeps every ride a plan already placed, whatever it asks: the re-check never swaps one for that', () => {
     let kept = 0;
     for (const c of some.filter((x) => x.family === 'effective')) {
       const p = build(c), t = addDays(START, 1), without = again(c, p, 1), withIt = again(c, p, 1, { stc: small.stc });
       for (const s of all(p)) {
-        if (s.date < t || s.kind !== 'ride' || share(s.workout) <= PLAN_STC_MOST || !all(without).some((x) => x.date === s.date && id(x) === id(s))) continue;
+        if (s.date < t || s.kind !== 'ride' || share(s.workout, small, rideIn(c, s)) <= PLAN_STC_MOST || !all(without).some((x) => x.date === s.date && id(x) === id(s))) continue;
         kept++;
         expect(all(withIt).some((x) => x.date === s.date && id(x) === id(s)), `${s.date} ${s.workout.name}`).toBe(true);
       }

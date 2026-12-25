@@ -51,6 +51,8 @@ final class AppModel {
         shareLook()
         // Stopped from Apple's alert: the timer is over, so it goes back to its length.
         alarm.stopped = { [weak self] in self?.setTimer(endsAt: nil) }
+        alarm.began = { [weak self] in self?.chimes.quietTimerFollowUps() }
+        watchTimer()
     }
 
     /// Starts, moves or clears the countdown timer, with its alarm and its back-up reminder.
@@ -58,6 +60,35 @@ final class AppModel {
         config.timers.timerEnd = end
         alarm.book(for: end)
         Task { await chimes.timer(endsAt: end) }
+        watchTimer()
+    }
+
+    /// Time is up and Grand Tour itself is tapping the wrist.
+    private(set) var selfRinging = false
+    /// The time is up and has not been stopped, whoever is doing the ringing.
+    var timeIsUp: Bool { selfRinging || alarm.ringing }
+    @ObservationIgnored private var ringer: Task<Void, Never>?
+
+    /// Waits for the timer's end, then taps the wrist until it is stopped. This is the app's own ringing: it
+    /// works whenever Grand Tour is on screen, whether or not the watch's alarm rings too. Away from the
+    /// screen the watch does not let an app tap, so the waiting resumes when Grand Tour is opened again.
+    private func watchTimer() {
+        ringer?.cancel()
+        selfRinging = false
+        guard let end = config.timers.timerEnd else { return }
+        ringer = Task { [weak self] in
+            let wait = end.timeIntervalSinceNow
+            if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+            // A moment for the watch's alarm to start; if it does, it does the ringing.
+            try? await Task.sleep(for: .milliseconds(1500))
+            let began = Date()
+            while !Task.isCancelled, let self, !self.alarm.ringing, Date().timeIntervalSince(began) < 30 * 60 {
+                if !self.selfRinging { self.selfRinging = true; self.chimes.quietTimerFollowUps() }
+                if WKApplication.shared().applicationState == .active { WKInterfaceDevice.current().play(.notification) }
+                try? await Task.sleep(for: .milliseconds(Date().timeIntervalSince(began) < 20 ? 2200 : 1200))
+            }
+            if !Task.isCancelled { self?.selfRinging = false }
+        }
     }
 
     func set(_ metric: Metric, for slot: Slot, on face: FaceStyle) {

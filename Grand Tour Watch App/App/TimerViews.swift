@@ -48,19 +48,25 @@ struct TimerView: View {
                         .lineLimit(1)
                         .frame(maxHeight: .infinity)
                     Button("Cancel", role: .destructive) { set(nil) }
+                    Text("Alarm: " + model.alarm.note).font(.system(size: 9)).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 } else if t.timerDone(tick.date) {
-                    Text("Time's up")
-                        .font(.system(size: 30, weight: .semibold, design: .rounded))
-                        .minimumScaleFactor(0.6)
-                        .lineLimit(1)
-                    Text("\(t.timerMinutes) min timer").font(.footnote).foregroundStyle(.secondary)
-                    Button {
-                        set(nil)
-                    } label: {
-                        Text("Stop").font(.title3.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44)
+                    ScrollView {
+                        VStack(spacing: 6) {
+                            Text("Time's up")
+                                .font(.system(size: 30, weight: .semibold, design: .rounded))
+                                .minimumScaleFactor(0.6)
+                                .lineLimit(1)
+                            Text("\(t.timerMinutes) min timer").font(.footnote).foregroundStyle(.secondary)
+                            Button {
+                                set(nil)
+                            } label: {
+                                Text("Stop").font(.title3.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44)
+                            }
+                            .tint(.red)
+                            Button("+1 min") { set(Date().addingTimeInterval(60)) }
+                            Text("Alarm: " + model.alarm.note).font(.system(size: 9)).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        }
                     }
-                    .tint(.red)
-                    Button("+1 min") { set(Date().addingTimeInterval(60)) }
                 } else {
                     Picker("Minutes", selection: $model.config.timers.timerMinutes) {
                         ForEach(Self.choices, id: \.self) { Text("\($0) min").tag($0) }

@@ -55,18 +55,30 @@ final class ChimeService: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
-    /// Sets, moves or clears the reminder for the countdown timer.
+    private static let timerNotes = ["timer"] + (1...12).map { "timer.\($0)" }
+
+    /// Sets, moves or clears the reminders for the countdown timer: one as it ends, then one every ten
+    /// seconds for two minutes, in case the watch's own alarm does not ring.
     func timer(endsAt end: Date?) async {
         let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: ["timer"])
+        center.removePendingNotificationRequests(withIdentifiers: Self.timerNotes)
+        center.removeDeliveredNotifications(withIdentifiers: Self.timerNotes)
         guard let end, end.timeIntervalSinceNow > 1 else { return }
         guard (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false else { return }
-        let note = UNMutableNotificationContent()
-        note.title = "Timer done"
-        note.body = "Tap to bring back Grand Tour."
-        note.sound = .default
-        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: end.timeIntervalSinceNow, repeats: false)
-        try? await center.add(UNNotificationRequest(identifier: "timer", content: note, trigger: trigger))
+        for (i, id) in Self.timerNotes.enumerated() {
+            let note = UNMutableNotificationContent()
+            note.title = i == 0 ? "Timer done" : "Timer done, still waiting"
+            note.body = "Tap to open Grand Tour and stop it."
+            note.sound = .default
+            let wait = end.timeIntervalSinceNow + Double(i) * 10
+            guard wait > 1 else { continue }
+            try? await center.add(UNNotificationRequest(identifier: id, content: note, trigger: UNTimeIntervalNotificationTrigger(timeInterval: wait, repeats: false)))
+        }
+    }
+
+    /// The watch's alarm is ringing, or the app is ringing itself: the follow-up reminders are not needed.
+    func quietTimerFollowUps() {
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: Array(Self.timerNotes.dropFirst()))
     }
 
     /// The timer's finish: a firm double tap, three times.
@@ -97,10 +109,9 @@ final class ChimeService: NSObject, UNUserNotificationCenterDelegate {
                                             withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
         let t = Calendar.current.dateComponents([.hour, .minute], from: notification.date)
         let count = Chime.taps(hour: t.hour ?? 0, minute: t.minute ?? 0)
-        let timer = notification.request.identifier == "timer"
+        // In the app the timer rings by itself, so its reminders stay quiet here.
+        let timer = notification.request.identifier.hasPrefix("timer")
         completionHandler([])
-        Task { @MainActor in
-            if !timer { self.strike(count) } else if !TimerAlarm.shared.armed { self.ring() }
-        }
+        Task { @MainActor in if !timer { self.strike(count) } }
     }
 }

@@ -121,6 +121,7 @@ jobs:
           grep -q "ARCHIVE SUCCEEDED" logs/3-archive.log
           APP="build/GrandTour.xcarchive/Products/Applications/Grand Tour.app"; W="$APP/Watch/Grand Tour Watch App.app"
           find build/GrandTour.xcarchive/Products -maxdepth 6 > logs/3-contents.txt
+          plutil -extract WKBackgroundModes json -o - "$W/Info.plist" > logs/3-modes.txt 2>&1 || true
           plutil -p "$APP/Info.plist" >> logs/3-contents.txt; plutil -p "$W/Info.plist" >> logs/3-contents.txt
           codesign --force --sign - --entitlements Support/Widgets.entitlements "$W/PlugIns/Grand Tour Widgets.appex"
           codesign --force --sign - --entitlements Support/GrandTour.entitlements "$W"

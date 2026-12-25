@@ -89,7 +89,7 @@ struct FaceRenderer {
         }
         // The rider emblem. On the newer faces it is a raised piece, set as far above the center as the data sits below.
         if config.showEmblem, face.choosesFields {
-            let y: CGFloat = face == .pilot ? 70 : face == .chrono ? 85 : 72
+            let y: CGFloat = face == .pilot ? 70 : face == .chrono ? 78 : 72
             pen.image(silver ? "emblem2-navy" : "emblem2-silver", in: CGRect(x: 83.5, y: y - 9.93, width: 33, height: 19.85),
                       opacity: dimmed ? 0.5 : 1, angle: 0, about: .zero)
         } else if config.showEmblem {

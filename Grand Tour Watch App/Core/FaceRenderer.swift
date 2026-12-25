@@ -36,12 +36,12 @@ struct FaceRenderer {
 
     private typealias Item = (metric: Metric, read: Reading)
     private var color: DialColor { config.color(face) }
-    /// Only Classic's silver dial is light; in any other color it takes dark-dial lettering and steel hands.
-    private var light: Bool { face == .classic && color == .silver && !dimmed }
-    private var redDial: Bool { color == .red && !dimmed }
+    /// A silver dial is light, with dark lettering and blued hands; every other color is a dark dial with steel hands.
+    private var light: Bool { color == .silver && !dimmed }
+    /// Blue clashes with red and green, so on those dials the second hand and Horizon's arc are steel.
+    private var redDial: Bool { (color == .red || color == .green) && !dimmed }
     private var t: Theme {
-        var theme = Theme.of(face == .classic && !light ? .touring : face, dimmed: dimmed)
-        // Blue clashes with red, so on a red dial Horizon's arc is steel.
+        var theme = Theme.of(light ? .classic : (face == .classic ? .touring : face), dimmed: dimmed)
         if redDial, face == .horizon { theme.accent = Ink(0xEDEAE3) }
         return theme
     }
@@ -72,9 +72,9 @@ struct FaceRenderer {
         case .horizon:
             if has(.arc) { pen.image(art + "-arc", in: CGRect(x: 0, y: 0, width: 200, height: 100)) }
         }
-        // The rider emblem, applied under 12 o'clock. Horizon's arc leaves no room for it.
-        if config.showEmblem, face != .horizon {
-            pen.image(light ? "emblem-navy" : "emblem-silver", in: CGRect(x: 85.5, y: 32.6, width: 29, height: 17.8),
+        // The rider emblem, applied just above the center.
+        if config.showEmblem {
+            pen.image(light ? "emblem-navy" : "emblem-silver", in: CGRect(x: 85.5, y: face == .horizon ? 88.6 : 82.6, width: 29, height: 17.8),
                       opacity: dimmed ? 0.5 : 1, angle: 0, about: .zero)
         }
     }
@@ -153,12 +153,14 @@ struct FaceRenderer {
     private func top(_ pen: Pen, _ c: Item) {
         guard c.metric != .none else { return }
         let y: CGFloat = face == .horizon ? 78 : 67.5
+        // With the emblem below it, the top complication has the whole space under twelve o'clock.
+        let big = face != .horizon
         switch c.metric {
-        case .digitalTime: say(pen, c.read.value, 100, y, 28, graded: !dimmed)
-        case .date: say(pen, c.read.label + " " + c.read.value, 100, y - 1, 20, graded: !dimmed)
+        case .digitalTime: say(pen, c.read.value, 100, big ? y + 1.5 : y, big ? 30 : 28, graded: !dimmed)
+        case .date: say(pen, c.read.label + " " + c.read.value, 100, big ? y - 0.5 : y - 1, big ? 21 : 20, graded: !dimmed)
         default:
-            measure(pen, c, 100, y - 7, 21, 80)
-            say(pen, c.read.label, 100, y + 3.5, 8, room: 74)
+            measure(pen, c, 100, big ? y - 5 : y - 7, big ? 23 : 21, 80)
+            say(pen, c.read.label, 100, big ? y + 6.5 : y + 3.5, big ? 9 : 8, room: 74)
         }
     }
 

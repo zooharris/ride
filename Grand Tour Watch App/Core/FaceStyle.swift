@@ -55,7 +55,7 @@ enum Slot: String, Codable, Identifiable {
 
 /// Dial colors. Each face lists its own, the original first.
 enum DialColor: String, CaseIterable, Codable, Identifiable {
-    case black, red, blue, silver
+    case black, red, blue, green, silver
     var id: String { rawValue }
     var title: String { rawValue.capitalized }
 }
@@ -63,9 +63,9 @@ enum DialColor: String, CaseIterable, Codable, Identifiable {
 extension FaceStyle {
     var colors: [DialColor] {
         switch self {
-        case .touring: return [.black, .red, .blue]
-        case .classic: return [.silver, .black, .red, .blue]
-        case .horizon: return [.blue, .black, .red]
+        case .touring: return [.black, .red, .blue, .green, .silver]
+        case .classic: return [.silver, .black, .red, .blue, .green]
+        case .horizon: return [.blue, .black, .red, .green, .silver]
         }
     }
 }

@@ -45,13 +45,18 @@ export function stepWords(s: RunStep, profile?: FootProfile): string {
 export function runStepsLine(w: Pick<Workout, 'run'>, profile?: FootProfile): string {
   return (w.run?.steps ?? []).map((s) => stepWords(s, profile)).join('; ');
 }
+/** The least time in all that makes a band the one a run is listed by. */
+const WORKING_S = 5 * 60;
 /**
  * The run's working band, for a list row: "zone 2" for an easy run, "upper
  * zone 3 to threshold" for a tempo run (its hardest step, not the warm-up).
  */
 export function runBandText(w: Pick<Workout, 'run'>, profile?: FootProfile): string {
-  const steps = (w.run?.steps ?? []).map((s) => stepBand(s, profile)).filter((b) => !hasNoFloor(b));
-  const b = steps.length ? steps.reduce((a, x) => (x.zoneHigh > a.zoneHigh ? x : a)) : (w.run?.steps?.[0] && stepBand(w.run.steps[0], profile));
+  // A few seconds at a time do not make it a hard run: a band counts from five minutes in all, or when no band has that (25 Dec 2026: an easy run with six 20-second strides was listed as zone 5).
+  const steps = (w.run?.steps ?? []).map((s) => ({ b: stepBand(s, profile), n: s.seconds * Math.max(1, s.repeat ?? 1) })).filter((x) => !hasNoFloor(x.b));
+  const held = steps.filter((x) => steps.filter((y) => y.b.zoneHigh === x.b.zoneHigh && y.b.zoneLow === x.b.zoneLow).reduce((n, y) => n + y.n, 0) >= WORKING_S);
+  const from = (held.length ? held : steps).map((x) => x.b);
+  const b = from.length ? from.reduce((a, x) => (x.zoneHigh > a.zoneHigh ? x : a)) : (w.run?.steps?.[0] && stepBand(w.run.steps[0], profile));
   return b ? bandWords(b, profile) : 'by heart rate';
 }
 

@@ -237,7 +237,7 @@ export function generateRun(intent: RunIntent): Workout {
     { seconds: 5 * 60, ...EASY, label: 'cool-down' },
   ];
   else if (intent.kind === 'run-walk') steps = [
-    { seconds: 2 * 60, ...EASY, label: 'run', repeat: 10, recoverSeconds: 60, recoverLow: 0, recoverHigh: 0.7 },
+    { seconds: 2 * 60, ...EASY, label: 'run', repeat: 10, recoverSeconds: 60, recoverBand: 'walk' },
     { seconds: 60, band: 'walk', label: 'walk' },
   ];
   else steps = [{ seconds: intent.minutes * 60, ...EASY, label: intent.kind === 'long' ? 'long and easy' : 'easy' }];

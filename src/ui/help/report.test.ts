@@ -6,6 +6,10 @@ let answer: () => unknown = () => ({ name: 'Zephyrina Quill' });
 vi.mock('../../sync/intervals', async (orig) => ({ ...(await orig<typeof import('../../sync/intervals')>()), testConnection: async () => answer() }));
 (globalThis as { navigator?: unknown }).navigator ??= { userAgent: 'test' };
 Object.assign(globalThis, { innerWidth: 1000, innerHeight: 800, window: globalThis });
+// The report gives the time it is made and the time the app was built. Both are fixed here: on 25 Dec 2026 GitHub built it at 9:47,
+// and 47 is also this rider's resting heart rate, which the report must never hold.
+vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-25T10:20:30') });
+vi.mock('../update', async (orig) => ({ ...(await orig<typeof import('../update')>()), buildTime: () => 'Fri, Dec 25, 10:15 AM' }));
 vi.mock('../../safeSides', () => ({ sideReport: () => 'ordinary' }));
 const { db, setSetting } = await import('../../data/db');
 const { checkSetup, diagnosticReport } = await import('./setup');
@@ -26,6 +30,7 @@ describe('the help report', () => {
     expect(lines.find((l) => l.what === 'Intervals.icu')!.words).toContain('Zephyrina Quill');
     const text = await diagnosticReport(lines);
     expect(text).toContain('Intervals.icu: fine. Connected, and it answered just now.');
+    expect(text).toMatch(/report, 12\/25\/2026, 10:20:30/); expect(text).toContain('built Fri, Dec 25, 10:15 AM');
     expect(text).not.toMatch(never);
   });
   it('leaves names and account numbers out of a service’s own error too', async () => {

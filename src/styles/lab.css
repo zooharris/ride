@@ -222,7 +222,8 @@ svg .lc-day { cursor: pointer; }
 .in-hello { color: var(--ink-2); font-size: 16px; margin: 0 0 20px; max-width: 64ch; }
 .in-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
 .in-card { display: grid; gap: 10px; align-content: start; background: var(--bg-2); border: 1px solid var(--line); border-radius: 20px; padding: 18px; text-decoration: none; color: inherit; transition: border-color .15s, transform .15s; }
-.in-card:hover, .in-card:focus-visible { border-color: var(--accent); transform: translateY(-2px); outline: none; }
+.in-card:hover, .in-card:focus-visible { border-color: var(--accent); transform: translateY(-2px); }
+.in-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .in-ask { color: var(--accent); font: 700 17px/1.3 var(--font); letter-spacing: -0.005em; padding-bottom: 11px; border-bottom: 1px solid var(--line); }
 .in-ans { font: 600 21px/1.2 var(--font); letter-spacing: -0.018em; color: var(--ink); text-wrap: balance; }
 .in-card.early .in-ans { color: var(--ink-2); }
@@ -723,7 +724,7 @@ button.hv-row:hover { background: color-mix(in srgb, var(--ink-3) 10%, transpare
 .ba { display: grid; gap: 8px; min-width: 0; } .ba-lead { margin: 0; font-size: 17px; font-weight: 650; line-height: 1.3; }
 .ba-key { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: var(--ink-2); } .ba-key i { display: inline-block; width: 18px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; } .ba-key i.dash { height: 0; border-top: 2px dashed var(--ink); background: none; }
 .ba-ax { font: 650 11.5px var(--font); fill: var(--ink-2); } .ba-ax.ba-h, .sc-num.ba-h { fill: var(--lc-hrline-t); font-weight: 650; } .ba-ax.ba-v, .sc-num.ba-v { fill: var(--lc-air-t); font-weight: 650; }
-.ba-zn { font: 650 11.5px var(--font); fill: var(--ink); } .ba-pt { cursor: pointer; outline: none; }
+.ba-zn { font: 650 11.5px var(--font); fill: var(--ink); } .ba-pt { cursor: pointer; outline: none; } .ba-pt:focus-visible circle { stroke: var(--ink); stroke-width: 2; }
 .ba-read { margin: 0; font-size: 13px; color: var(--ink-2); min-height: 18px; } .ba-read b { color: var(--ink); } .ba-read span { font-weight: 650; }
 
 .lc-acts { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }

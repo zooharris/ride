@@ -109,7 +109,7 @@ export function DurabilityPage({ L }: { L: LabData }) {
             <rect x={padL} y={padT} width={pw} height={ph} fill="none" stroke="var(--lc-edge)" />
             {yt.map((v) => <g key={v}><line x1={padL} x2={padL + pw} y1={Y(v)} y2={Y(v)} stroke="var(--lc-edge)" stroke-width="0.6" /><text class="sc-num" x={padL - 6} y={Y(v) + 3.5} text-anchor="end">{v}%</text></g>)}
             {held.map((h, i) => { const cx = padL + slot * (i + 0.5), top = Y(Math.min(hi, h.share)), on = r?.id === h.id; return (
-              <g key={h.id} class="du-bar" role="button" tabIndex={0} aria-label={`${short(h.date)}${h.ride ? `, ${h.ride.name}` : ''}: ${Math.round(h.share)}% held`} aria-pressed={on} onClick={() => setSel(h.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSel(h.id); } }}>
+              <g key={h.id} class="du-bar" role="button" tabindex={0} aria-label={`${short(h.date)}${h.ride ? `, ${h.ride.name}` : ''}: ${Math.round(h.share)}% held`} aria-pressed={on} onClick={() => setSel(h.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSel(h.id); } }}>
                 <rect x={padL + slot * i} y={padT} width={slot} height={ph} fill="transparent" />
                 <rect x={cx - bw / 2} y={top} width={bw} height={Math.max(1, padT + ph - top)} rx={Math.min(3, bw / 3)} fill={toneOf(h.share)} opacity={on ? 1 : 0.86} stroke={on ? 'var(--ink)' : 'none'} stroke-width="1.6" />
                 {slot >= 34 && <text class="sc-num" x={cx} y={top - 6} text-anchor="middle" style="fill:var(--ink);font-weight:650">{Math.round(h.share)}%</text>}

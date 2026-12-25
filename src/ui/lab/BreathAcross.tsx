@@ -92,7 +92,7 @@ export function BreathAcrossChart({ L }: { L: LabData }) {
             <text x={left + boxW / 2} y={y + 14} text-anchor="middle" style="font-size:11.5px;font-weight:650;fill:var(--lc-card)">{m.which === 'vt1' ? 'First threshold (VT1)' : 'Second threshold (VT2)'}</text>
             <text x={left + boxW / 2} y={y + 27} text-anchor="middle" style="font-size:10.5px;fill:var(--lc-card);opacity:.85">{m.watts} W{m.hr != null ? ` · ${m.hr} bpm` : ''} · {m.ve.toFixed(1)} L/min</text>
           </g>; })}
-          {A.points.map((q, i) => <g key={i} class="ba-pt" role="button" tabIndex={0} aria-label={`${q.watts} W: ${q.hr != null ? `${q.hr} bpm, ` : ''}${q.ve.toFixed(1)} liters a minute`} onPointerEnter={() => setSel(i)} onClick={() => setSel(i)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSel(i); } }}>
+          {A.points.map((q, i) => <g key={i} class="ba-pt" role="button" tabindex={0} aria-label={`${q.watts} W: ${q.hr != null ? `${q.hr} bpm, ` : ''}${q.ve.toFixed(1)} liters a minute`} onPointerEnter={() => setSel(i)} onClick={() => setSel(i)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSel(i); } }}>
             <rect x={X(q.watts) - 9} y={padT} width={18} height={ph} fill="transparent" />
             {sel === i && <line x1={X(q.watts)} x2={X(q.watts)} y1={padT} y2={foot} stroke="var(--ink)" stroke-opacity="0.35" stroke-width="1" />}
             {q.hr != null && <circle cx={X(q.watts)} cy={Yh(q.hr)} r={sel === i ? 5 : 3.6} fill={HEART} stroke="var(--lc-card)" stroke-width="1.5" />}

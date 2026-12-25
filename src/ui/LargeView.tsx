@@ -553,7 +553,7 @@ function Chart({ defs, vals, M, from: from0, to: to0, stacked, width, phone, mar
   const label = `${defs[0].name}${defs.length > 1 ? ` with ${defs.slice(1).map((d) => d.name.toLowerCase()).join(', ')}` : ''}, ${short(from)} to ${short(to)}${changeWords.length ? `; ${changeWords.join('; ')}` : ''}. Arrow keys move a day, Enter selects it.`;
 
   return (
-    <svg ref={svg} class="lv-svg" data-readings={scales[0].pts.length} data-source-marks={changes.reduce((a, c) => a + c.length, 0)} width={W} height={H} viewBox={`0 0 ${W} ${H}`} tabIndex={0} role="img" aria-label={label}
+    <svg ref={svg} class="lv-svg" data-readings={scales[0].pts.length} data-source-marks={changes.reduce((a, c) => a + c.length, 0)} width={W} height={H} viewBox={`0 0 ${W} ${H}`} tabindex={0} role="img" aria-label={label}
       onPointerMove={onMove} onPointerDown={onDown} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={(e) => { if (e.pointerType !== 'touch') setPointer(null); }}
       onClick={(e) => { if ((e as unknown as PointerEvent).pointerType === 'touch') return; const r = svg.current!.getBoundingClientRect(); openDay(dayAt(((e.clientX - r.left) / r.width) * W)); }}
       onKeyDown={onKey} style="touch-action:pan-y;cursor:pointer">
@@ -646,7 +646,7 @@ function Strip({ M, view, from, to, width, onChange }: { M: Measures; view: Meas
     }
   };
   return (
-    <svg ref={svg} class="lv-strip" width={width} height={H} viewBox={`0 0 ${width} ${H}`} tabIndex={0} role="slider" aria-label="All your history: drag the window to move the range, pull its ends to zoom, or use the arrow keys"
+    <svg ref={svg} class="lv-strip" width={width} height={H} viewBox={`0 0 ${width} ${H}`} tabindex={0} role="slider" aria-label="All your history: drag the window to move the range, pull its ends to zoom, or use the arrow keys"
       aria-valuetext={`${short(from)} to ${short(to)}`} onPointerDown={down} onPointerMove={move} onPointerUp={() => { drag.current = null; }} onKeyDown={keys}>
       <rect x={padL} y={1} width={plotW} height={H - 2} fill="var(--soft)" rx="3" />
       <path d={d} fill="none" stroke={COLORS[0]} stroke-width="1.2" opacity="0.8" />

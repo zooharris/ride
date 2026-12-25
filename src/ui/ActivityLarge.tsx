@@ -284,7 +284,7 @@ export function ActivityLarge({ name, samples: rawSamples, panels, open, xOf, fm
               </div>
             )}
             {showLaps && <LapStrip laps={laps!} idx={lapIdx} lo={lo} hi={hi} X={X} padL={padL} plotW={plotW} width={W} on={lapOn} onPick={pickLap} />}
-            <svg ref={svg} class="lv-svg" width={W} height={H} viewBox={`0 0 ${W} ${H}`} tabIndex={0} role="img" style="touch-action:pan-y"
+            <svg ref={svg} class="lv-svg" width={W} height={H} viewBox={`0 0 ${W} ${H}`} tabindex={0} role="img" style="touch-action:pan-y"
               aria-label={`${view.title}${defs.length > 1 ? ` with ${defs.slice(1).map((d) => d.title.toLowerCase()).join(', ')}` : ''}. Arrow keys move the pointer.`}
               onPointerMove={(e) => pick(e.clientX)} onPointerDown={(e) => pick(e.clientX)}
               onKeyDown={(e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); setAt(Math.max(lo, Math.min(hi, at + (e.key === 'ArrowLeft' ? -1 : 1)))); } }}>
@@ -409,7 +409,7 @@ function PartStrip({ samples, get, lo, hi, width, onChange }: { samples: Sample[
     const f = Math.max(0, Math.min(last - span, lo + k)); onChange(f, f + span);
   };
   return (
-    <svg ref={svg} class="lv-strip" width={width} height={H} viewBox={`0 0 ${width} ${H}`} tabIndex={0} role="slider" aria-label="The whole activity: drag the window to move along it, pull its ends to look at one part, or use the arrow keys"
+    <svg ref={svg} class="lv-strip" width={width} height={H} viewBox={`0 0 ${width} ${H}`} tabindex={0} role="slider" aria-label="The whole activity: drag the window to move along it, pull its ends to look at one part, or use the arrow keys"
       aria-valuetext={`from ${Math.round((lo / Math.max(1, last)) * 100)}% to ${Math.round((hi / Math.max(1, last)) * 100)}% of the activity`} onPointerDown={down} onPointerMove={move} onPointerUp={() => { drag.current = null; }} onKeyDown={keys}>
       <rect x={padL} y={1} width={plotW} height={H - 2} fill="var(--soft)" rx="3" />
       <path d={d} fill="none" stroke={COLORS[0]} stroke-width="1.2" opacity="0.8" />

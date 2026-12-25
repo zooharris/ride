@@ -3,9 +3,13 @@ import SwiftUI
 enum Editing: Identifiable {
     case face(FaceStyle)
     case slot(FaceStyle, Slot)
-    case forecast
+    case forecast, stopwatch, timer
+    /// Settings, not one of the screens a tap on the face opens.
+    var isSettings: Bool { if case .face = self { return true }; if case .slot = self { return true }; return false }
     var id: String {
         switch self {
+        case .stopwatch: return "stopwatch"
+        case .timer: return "timer"
         case .forecast: return "forecast"
         case .face(let f): return f.rawValue
         case .slot(let f, let s): return f.rawValue + s.rawValue
@@ -22,6 +26,8 @@ struct EditorSheet: View {
             case .face(let face): FaceEditor(face: face)
             case .slot(let face, let slot): MetricPicker(face: face, slot: slot, offersFaceSettings: true)
             case .forecast: ForecastView()
+            case .stopwatch: StopwatchView()
+            case .timer: TimerView()
             }
         }
     }
@@ -84,8 +90,13 @@ struct FaceEditor: View {
                 Toggle("Second hand", isOn: $model.config.showSeconds)
                 Toggle("Wind follows compass", isOn: $model.config.windFollowsCompass)
                 Toggle("Rider emblem", isOn: $model.config.showEmblem)
-                Stepper("Weekly goal: \(Int(model.config.goals.weekMiles)) mi",
-                        value: $model.config.goals.weekMiles, in: 10...600, step: 10)
+            }
+            Section {
+                Picker("Weekly cycling goal", selection: $model.config.goals.weekMiles) {
+                    ForEach(Array(stride(from: 10.0, through: 600.0, by: 10.0)), id: \.self) { Text("\(Int($0)) miles").tag($0) }
+                }
+            } footer: {
+                Text("Fills the ring of the Weekly cycling complication.")
             }
             Section {
                 Picker("Chime", selection: $chimes.chime) {
@@ -121,7 +132,14 @@ struct FaceEditor: View {
                     }
                 } else {
                     Text("Weather data by Open-Meteo.com")
-                    if let note = model.appleWeatherNote { Text("Apple Weather did not answer: " + note) }
+                }
+            }
+            if !model.weatherFromApple {
+                Section {
+                    Text(model.appleWeatherNote ?? "Apple Weather has not been asked yet. Show a weather complication, wait a minute and look again.")
+                        .font(.footnote)
+                } header: {
+                    Text("Why not Apple Weather")
                 }
             }
         }

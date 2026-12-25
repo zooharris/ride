@@ -26,7 +26,7 @@ struct FacePager: View {
         }
         // A tap on the wrist when settings open, so a long press is felt to have worked.
         .onChange(of: editing?.id) { _, opened in
-            if let opened, opened != "forecast" { WKInterfaceDevice.current().play(.click) }
+            if opened != nil, editing?.isSettings == true { WKInterfaceDevice.current().play(.click) }
         }
     }
 }
@@ -42,6 +42,11 @@ struct FaceScreen: View {
         FaceRenderer(face: face, config: model.config, data: model.snapshot, dimmed: dimmed).showsWindArrow
     }
     @MainActor private var isShown: Bool { model.face == face }
+    /// A running stopwatch or timer is on this face, so its lettering is redrawn every second.
+    @MainActor private var counts: Bool {
+        let c = model.config
+        return c.timers.ticking(Date()) && c.slots(face).contains { c[face, $0] == .stopwatch || c[face, $0] == .timer }
+    }
 
     var body: some View {
         GeometryReader { geo in
@@ -59,7 +64,7 @@ struct FaceScreen: View {
                     Sheen(face: face, scale: scale)
                         .position(x: FaceRenderer.center.x * scale + shift.width, y: FaceRenderer.center.y * scale + shift.height)
                 }
-                TimelineView(.everyMinute) { tick in
+                TimelineView(ContentSchedule(fast: isShown && counts)) { tick in
                     Canvas { context, size in
                         draw.drawContent(CanvasPen(context, size: size), now: tick.date)
                     }
@@ -92,7 +97,12 @@ struct FaceScreen: View {
                         .contentShape(Rectangle())
                         .frame(width: r.width * scale, height: r.height * scale)
                         // A tap on anything from the forecast opens the coming hours.
-                        .onTapGesture { if model.config[face, slot].source == .weather { editing = .forecast } }
+                        .onTapGesture {
+                            let shown = model.config[face, slot]
+                            if shown == .stopwatch { editing = .stopwatch }
+                            else if shown == .timer { editing = .timer }
+                            else if shown.source == .weather { editing = .forecast }
+                        }
                         .onLongPressGesture { editing = .slot(face, slot) }
                         .position(x: r.midX * scale + shift.width, y: r.midY * scale + shift.height)
                 }
@@ -102,6 +112,17 @@ struct FaceScreen: View {
         .onChange(of: isShown && !dimmed && model.config.windFollowsCompass && windShown, initial: true) { _, on in
             compass.run(on)
         }
+    }
+}
+
+/// The lettering: once a minute, or every second while a stopwatch or timer on the face is counting.
+struct ContentSchedule: TimelineSchedule {
+    let fast: Bool
+
+    func entries(from start: Date, mode: TimelineScheduleMode) -> AnySequence<Date> {
+        let step: TimeInterval = fast && mode != .lowFrequency ? 1 : 60
+        let first = (start.timeIntervalSinceReferenceDate / step).rounded(.down) * step
+        return AnySequence(sequence(first: Date(timeIntervalSinceReferenceDate: first)) { $0.addingTimeInterval(step) })
     }
 }
 

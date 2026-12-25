@@ -2,7 +2,7 @@ import Foundation
 
 /// Everything a complication can show. Add a case here and it appears in the editor.
 enum Metric: String, CaseIterable, Codable, Identifiable {
-    case none, digitalTime, date
+    case none, digitalTime, date, stopwatch, timer
     case temperature, feelsLike, wind, gusts, rain, humidity, uv, daylight
     case rideWindow, rainTiming, daylightLeft
     case christmas, newYear
@@ -16,6 +16,8 @@ enum Metric: String, CaseIterable, Codable, Identifiable {
         case .none: return "Off"
         case .digitalTime: return "Digital time"
         case .date: return "Date"
+        case .stopwatch: return "Stopwatch"
+        case .timer: return "Timer"
         case .temperature: return "Temperature"
         case .feelsLike: return "Feels like"
         case .wind: return "Wind"
@@ -51,7 +53,7 @@ enum Source { case clock, weather, health, calendar }
 extension Metric {
     var source: Source {
         switch self {
-        case .none, .digitalTime, .date, .moon, .battery, .christmas, .newYear: return .clock
+        case .none, .digitalTime, .date, .stopwatch, .timer, .moon, .battery, .christmas, .newYear: return .clock
         case .temperature, .feelsLike, .wind, .gusts, .rain, .humidity, .uv, .daylight, .rideWindow, .rainTiming, .daylightLeft: return .weather
         case .nextEvent: return .calendar
         default: return .health
@@ -119,6 +121,39 @@ struct Reading {
     var bearing: Double?
 }
 
+/// The stopwatch and the countdown timer. Saved, so they keep running while the app is away.
+struct Timers: Codable, Equatable {
+    /// When the stopwatch was last started; nil while it is stopped.
+    var stopwatchStart: Date?
+    /// Time counted before the last start.
+    var stopwatchBanked: Double = 0
+    var timerEnd: Date?
+    var timerMinutes = 10
+
+    var stopwatchRunning: Bool { stopwatchStart != nil }
+    func stopwatch(_ now: Date) -> Double { stopwatchBanked + (stopwatchStart.map { max(now.timeIntervalSince($0), 0) } ?? 0) }
+    mutating func toggleStopwatch(_ now: Date) {
+        if let start = stopwatchStart { stopwatchBanked += max(now.timeIntervalSince(start), 0); stopwatchStart = nil } else { stopwatchStart = now }
+    }
+    mutating func resetStopwatch() { stopwatchStart = nil; stopwatchBanked = 0 }
+
+    /// Seconds still to run, or nil when no timer is counting.
+    func timerLeft(_ now: Date) -> Double? {
+        guard let end = timerEnd, end > now else { return nil }
+        return end.timeIntervalSince(now)
+    }
+    /// It has run out and has not been cleared yet.
+    func timerDone(_ now: Date) -> Bool { timerEnd.map { $0 <= now } ?? false }
+    /// Something on the face is counting by the second.
+    func ticking(_ now: Date) -> Bool { stopwatchRunning || timerLeft(now) != nil }
+
+    /// 0:07, 12:34, 1:02:03. A countdown shows the second it is in, so it reaches 0:00 as it ends.
+    static func text(_ seconds: Double, down: Bool = false) -> String {
+        let t = Int((down ? seconds.rounded(.up) : seconds.rounded(.down)))
+        return t >= 3600 ? String(format: "%d:%02d:%02d", t / 3600, t % 3600 / 60, t % 60) : String(format: "%d:%02d", t / 60, t % 60)
+    }
+}
+
 struct Goals: Codable, Equatable {
     var weekMiles: Double = 200
     var steps: Double = 10_000
@@ -127,7 +162,7 @@ struct Goals: Codable, Equatable {
 extension Metric {
     static let weatherLifetime: TimeInterval = 3 * 3600
 
-    func reading(_ s: Snapshot, goals: Goals, now: Date, calendar: Calendar = .current) -> Reading {
+    func reading(_ s: Snapshot, goals: Goals, timers: Timers = Timers(), now: Date, calendar: Calendar = .current) -> Reading {
         // Old weather is worse than none, so it blanks out after three hours.
         let fresh = s.weatherDate.map { now.timeIntervalSince($0) < Metric.weatherLifetime } ?? false
         // Totals belong to the day or week in which they were read.
@@ -152,6 +187,12 @@ extension Metric {
             let c = calendar.dateComponents([.weekday, .day], from: now)
             let days = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"]
             return Reading(value: String(c.day ?? 1), label: days[((c.weekday ?? 1) - 1) % 7])
+        case .stopwatch:
+            return Reading(value: Timers.text(timers.stopwatch(now)), label: "STOPWATCH")
+        case .timer:
+            if timers.timerDone(now) { return Reading(value: "Done", label: "TIMER") }
+            return Reading(value: Timers.text(timers.timerLeft(now) ?? Double(timers.timerMinutes * 60), down: true), label: "TIMER",
+                           fraction: timers.timerLeft(now).map { $0 / max(Double(timers.timerMinutes * 60), 1) })
         case .temperature:
             return Reading(value: whole(s.temperature, fresh) + "°", unit: "F", label: "TEMP",
                            symbol: fresh ? Metric.symbol(s.weatherCode, day: s.isDay ?? true) : nil)

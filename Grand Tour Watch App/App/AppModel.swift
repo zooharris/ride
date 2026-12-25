@@ -87,7 +87,8 @@ final class AppModel {
                     weatherFromApple = true; appleMissedAt = nil; appleWeatherNote = nil
                 } catch {
                     appleMissedAt = Date()
-                    appleWeatherNote = String(String(describing: error).prefix(90))
+                    let e = error as NSError
+                    appleWeatherNote = String("\(e.domain) \(e.code): \(e.localizedDescription)".prefix(220))
                 }
             }
             if fresh == nil, let place {

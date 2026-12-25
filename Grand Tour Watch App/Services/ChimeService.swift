@@ -37,7 +37,9 @@ final class ChimeService: NSObject, UNUserNotificationCenterDelegate {
 
     func schedule() async {
         let center = UNUserNotificationCenter.current()
-        center.removeAllPendingNotificationRequests()
+        // Only the chimes are cleared; a running timer keeps its reminder.
+        let old = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix("chime.") }
+        center.removePendingNotificationRequests(withIdentifiers: old)
         guard chime != .off else { blocked = false; return }
         let allowed = (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
         blocked = !allowed
@@ -50,6 +52,32 @@ final class ChimeService: NSObject, UNUserNotificationCenterDelegate {
             note.sound = .default
             let trigger = UNCalendarNotificationTrigger(dateMatching: time, repeats: true)
             try? await center.add(UNNotificationRequest(identifier: "chime.\(h).\(m)", content: note, trigger: trigger))
+        }
+    }
+
+    /// Sets, moves or clears the reminder for the countdown timer.
+    func timer(endsAt end: Date?) async {
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: ["timer"])
+        guard let end, end.timeIntervalSinceNow > 1 else { return }
+        guard (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false else { return }
+        let note = UNMutableNotificationContent()
+        note.title = "Timer done"
+        note.body = "Tap to bring back Grand Tour."
+        note.sound = .default
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: end.timeIntervalSinceNow, repeats: false)
+        try? await center.add(UNNotificationRequest(identifier: "timer", content: note, trigger: trigger))
+    }
+
+    /// The timer's finish: a firm double tap, three times.
+    func ring() {
+        striking?.cancel()
+        striking = Task {
+            for i in 0..<3 {
+                if i > 0 { try? await Task.sleep(for: .milliseconds(900)) }
+                if Task.isCancelled { return }
+                WKInterfaceDevice.current().play(.notification)
+            }
         }
     }
 
@@ -69,7 +97,8 @@ final class ChimeService: NSObject, UNUserNotificationCenterDelegate {
                                             withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
         let t = Calendar.current.dateComponents([.hour, .minute], from: notification.date)
         let count = Chime.taps(hour: t.hour ?? 0, minute: t.minute ?? 0)
+        let timer = notification.request.identifier == "timer"
         completionHandler([])
-        Task { @MainActor in self.strike(count) }
+        Task { @MainActor in if timer { self.ring() } else { self.strike(count) } }
     }
 }

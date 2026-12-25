@@ -62,7 +62,7 @@ struct FaceRenderer {
 
     private func item(_ slot: Slot, _ now: Date) -> Item {
         let m = config[face, slot]
-        return (m, m.reading(data, goals: config.goals, now: now, calendar: calendar))
+        return (m, m.reading(data, goals: config.goals, timers: config.timers, now: now, calendar: calendar))
     }
     private func has(_ slot: Slot) -> Bool { config[face, slot] != .none }
 

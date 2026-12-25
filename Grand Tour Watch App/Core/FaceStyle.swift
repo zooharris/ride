@@ -97,6 +97,7 @@ extension FaceStyle {
 struct FaceConfig: Codable, Equatable {
     var chosen: [String: Metric] = [:]
     var goals = Goals()
+    var timers = Timers()
     var showSeconds = true
     var windFollowsCompass = true
     var touringColor = DialColor.black
@@ -121,6 +122,7 @@ struct FaceConfig: Codable, Equatable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         chosen = (try? c.decode([String: Metric].self, forKey: .chosen)) ?? [:]
         goals = (try? c.decode(Goals.self, forKey: .goals)) ?? Goals()
+        timers = (try? c.decode(Timers.self, forKey: .timers)) ?? Timers()
         showSeconds = (try? c.decode(Bool.self, forKey: .showSeconds)) ?? true
         windFollowsCompass = (try? c.decode(Bool.self, forKey: .windFollowsCompass)) ?? true
         touringColor = (try? c.decode(DialColor.self, forKey: .touringColor)) ?? .black

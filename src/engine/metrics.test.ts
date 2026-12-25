@@ -26,12 +26,13 @@ const figures = (r: Ride) => [rideLoad(r), rideWatts(r), ridePowerIntensity(r), 
 describe('the switch point', () => {
   it('gives every figure in the family that leads, and changing there and back changes nothing on the ride', () => {
     const r = ride(), before = JSON.stringify(r);
-    expect(figures(r)).toEqual([81, 225, 0.9, 1.18, 1.5, 120, 225]);
+    // Carbohydrate (the sixth) is a physical fact: one figure whichever leads (24 Dec 2026, fault 31).
+    expect(figures(r)).toEqual([81, 225, 0.9, 1.18, 1.5, 110, 225]);
     setFamily('effective');
     expect(figures(r)).toEqual([64, 200, 0.8, 1.05, 1.33, 110, 200]);
     expect(loadsOf([r])).toEqual([{ date: '2026-12-01', tss: 64 }]);
     setFamily('conventional');
-    expect(figures(r)).toEqual([81, 225, 0.9, 1.18, 1.5, 120, 225]);
+    expect(figures(r)).toEqual([81, 225, 0.9, 1.18, 1.5, 110, 225]);
     expect(JSON.stringify(r)).toBe(before);
   });
   it('an activity with one load has it in both families; one left out keeps both of what it would have counted', () => {

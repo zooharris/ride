@@ -120,7 +120,7 @@ function Home({ L, answers, notShown }: { L: LabData; answers: Answer[]; notShow
           <ul>{notShown.map((n) => <li key={n.id} data-not-shown={n.id}><b>{n.ask}</b> {n.reason}</li>)}</ul>
         </section>
       )}
-      <p class="lb-note">Every answer is worked out on this device from your own rides and readings. Some also use a general mark that is the same for every rider, such as ×1.02 for your best 20 minutes against your FTP.</p>
+      <p class="lb-note">Every answer is worked out on this device from your own rides and readings. Some also compare your power with a level that is the same for every rider: for example, whether your best 20 minutes reach 1.02 times your FTP.</p>
     </>
   );
 }

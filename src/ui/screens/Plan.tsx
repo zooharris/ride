@@ -141,7 +141,7 @@ export function Plan({ data }: { data: AppData }) {
 
   async function cancel(p: ActivePlan) {
     const pending = data.planned.filter((x) => x.date >= today() && x.status !== 'completed' && x.planId === p.id).length;
-    if (!await ask(`Cancel “${p.name}”? ${pending} planned session${pending === 1 ? '' : 's'} from today onward will be removed from the calendar, from Intervals.icu and from your devices. Sessions already done, and anything you added by hand, are kept.`)) return;
+    if (!await ask(`Cancel “${p.name}”? ${pending} planned session${pending === 1 ? '' : 's'} from today onward will be removed from the calendar${data.planned.some((x) => x.planId === p.id && x.icuEventId && x.status !== 'completed') ? ', from Intervals.icu and from your devices' : ''}. Sessions already done, and anything you added by hand, are kept.`)) return;
     setBusy(true);
     try { await cancelPlan(data, p.id); setCheck(null); await refreshPlans(); } finally { setBusy(false); }
   }
@@ -283,7 +283,7 @@ export function Plan({ data }: { data: AppData }) {
             <div class="stack" style="margin-top:8px">
               {seen!.weeks.map((w) => (
                 <div class="panel" key={w.index} style="padding:10px 12px">
-                  <button class="row between" style="width:100%;background:none;border:0;padding:0;cursor:pointer;text-align:left" onClick={() => setOpenWeek(openWeek === w.index ? null : w.index)}>
+                  <button class="row between plan-week" style="width:100%;background:none;border:0;padding:0;cursor:pointer;text-align:left" onClick={() => setOpenWeek(openWeek === w.index ? null : w.index)}>
                     <div>
                       <b>{w.label}</b> <span class="faint small">· {fmtDate(w.start, { month: 'short', day: 'numeric' })}</span>
                       <div class="faint small">{w.summary ? w.summary.replace(/^Week \d+: /, '').replace(/^./, (c) => c.toUpperCase()) : <>{plural(w.sessions.filter((s) => s.kind === 'ride').length, 'ride')}, {w.sessions.filter((s) => s.kind === 'strength').length} strength{w.sessions.some((s) => s.kind === 'walk') ? `, ${w.sessions.filter((s) => s.kind === 'walk').length} walk${w.sessions.filter((s) => s.kind === 'walk').length > 1 ? 's' : ''}` : ''} · {w.hours} h · <span title={fullNameTip('load')}>{metricNames().load} {w.tss}</span></>}</div>

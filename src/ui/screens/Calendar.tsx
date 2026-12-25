@@ -17,10 +17,10 @@ import { clock, garminSendable, workoutStats } from '../../engine/workout';
 import { fmtDate, plannedOn, shortDay, weekStart } from '../derived';
 import type { PlannedWorkout, Ride, Workout } from '../../engine/types';
 import { KIND_LABEL, KindDot } from './Plan';
-import { eventName, eventOn, getPlans, replacePlanned, restBefore, type ActivePlan } from '../planService';
+import { eventName, eventOn, getPlans, restBefore, type ActivePlan } from '../planService';
 import { sentRowWord, WeekSendButton } from '../SendButton';
 import { type PlanDays } from '../../library/sendWhere';
-import { ChangeSheet, WorkoutPicker, moveSession } from '../ChangeSheet';
+import { ChangeSheet, WorkoutPicker, moveSession, replaceSession } from '../ChangeSheet';
 import { useDragMove } from '../useDragMove';
 import { toast } from '../Toast';
 import { PageHead } from '../PageHead';
@@ -31,11 +31,8 @@ import { getSetting, setSetting } from '../../data/db';
 import { ActivityPicture } from '../Thumbs';
 import { WeekNote } from '../MonthGrid';
 
-/** A name short enough for a month cell: the part before any colon ("Strength A"), at most 14 characters. The full name is the cell's title. */
-function shortName(name: string): string {
-  const n = name.split(':')[0].trim();
-  return n.length > 14 ? `${n.slice(0, 13).trimEnd()}…` : n;
-}
+/** The name in a month cell: the part before any colon ("Mobility"), whole, on as many lines as it takes (24 Dec 2026: "Bluemont Junc…" had room under it). The full name is the cell's title. */
+const shortName = (name: string): string => name.split(':')[0].trim();
 
 
 /** The view last chosen, so that coming back to the Calendar does not first draw the other one. */
@@ -95,8 +92,9 @@ export function Calendar({ data, params }: { data: AppData; params?: URLSearchPa
   const dnd = useDragMove((id, date) => { const p = data.planned.find((x) => x.id === id); if (p) moveSession(data, p, date); });
   const movable = (p: PlannedWorkout) => p.status !== 'completed';
   async function add(date: string, w: Workout) {
-    const r = picking?.replace ? await replacePlanned(picking.replace, w, profile.basis) : await scheduleWorkout(w, date, profile.basis);
-    if (r === 'already') { toast({ ok: false, text: alreadyText(w.name, picking?.replace?.date ?? date) }); return; }
+    if (picking?.replace) { if (await replaceSession(data, picking.replace, w, profile.basis)) setPicking(null); return; }
+    const r = await scheduleWorkout(w, date, profile.basis);
+    if (r === 'already') { toast({ ok: false, text: alreadyText(w.name, date) }); return; }
     setPicking(null);
   }
 

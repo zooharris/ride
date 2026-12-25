@@ -194,7 +194,8 @@ export function withWatts(blocks: WorkoutBlock[], ftp: number, where: Where): Wo
     const k = levelKey(s);
     if (levels.has(k)) continue;
     const held = Math.round(middleOf(s) * ftp);
-    if (s.noFloor) { levels.set(k, { lo: 0, hi: Math.round(topOf(s) * ftp), held, ceiling: true }); continue; }
+    // An upper limit is rounded down, as the zone table is (zones, topOf): "up to 55%" of 230 is 126 W, the top of zone 1, never 127 (24 Dec 2026).
+    if (s.noFloor) { levels.set(k, { lo: 0, hi: Math.floor(topOf(s) * ftp + 1e-6), held, ceiling: true }); continue; }
     const asIs = Math.round(topOf(s) * ftp) - Math.round(s.intensity * ftp);
     if (asIs >= LEAST_WATTS[where]) { levels.set(k, { lo: Math.round(s.intensity * ftp), hi: Math.round(topOf(s) * ftp), held, ceiling: false }); continue; }
     const lo = Math.max(0, Math.round(middleOf(s) * ftp - LEAST_WATTS[where] / 2));

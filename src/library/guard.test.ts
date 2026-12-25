@@ -83,7 +83,7 @@ describe('the least width in watts', () => {
     expect(watts([s(600, 0.88, 0.94)], 150)).toEqual([[129, 144]]);                                  // 136.5 W in the middle
     expect(watts([s(600, 0.86, 0.96)], 150, 'outdoor')).toEqual([[127, 147]]);
   });
-  it('a ceiling keeps its place whatever the FTP', () => expect(watts([easy(300)], 250)).toEqual([[0, 138]]));
+  it('a ceiling keeps its place whatever the FTP', () => expect(watts([easy(300)], 250)).toEqual([[0, 137]]));
   it('neighbors pushed into each other are moved apart until they touch, by the same amount every time they come', () => {
     const under = s(120, 0.89, 0.95), over = s(60, 0.99, 1.05);
     expect(watts([under, over], 120)).toEqual([[102, 117], [117, 132]]);                             // 103–118 and 115–130 before

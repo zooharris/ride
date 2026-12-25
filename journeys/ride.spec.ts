@@ -147,7 +147,7 @@ test('a rider with no data service saves rides from the player', async ({ page }
   await page.clock.install({ time: new Date(new Date().setHours(15, 0, 0, 0)) });
   const short = await rideFor(3);
   expect(short).toContain('under five minutes');
-  expect(short).toContain('Show the recordings that are not training');
+  expect(short).toContain('tick the box for recordings that are not training');
   await page.clock.resume();
   await go(page, '#/rides');
   await expect(page.locator('main')).toContainText('1 activity · 1 not training');

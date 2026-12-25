@@ -44,10 +44,14 @@ export async function keepCounts(): Promise<Pick<KeepState, 'kept' | 'none' | 't
   return { kept, none, total, bytes };
 }
 
-/** Where this device's activities came from: its maker (Garmin, with the rider's key), files the rider added, or Intervals.icu. */
-export async function activitySources(): Promise<{ garmin: number; files: number; service: number }> {
-  const out = { garmin: 0, files: 0, service: 0 };
-  await db.rides.each((r) => { if (r.source === 'file') { if (r.via === 'garmin') out.garmin++; else out.files++; } else out.service++; });
+export interface ActivitySources { player: number; garmin: number; files: number; service: number }
+/** Where this device's activities came from: Antogo's own ride player, its maker (Garmin, with the rider's key), files the rider added, or Intervals.icu. */
+export async function activitySources(): Promise<ActivitySources> {
+  // A ride recorded by the player is kept as a file too, and was counted as one the rider had added (24 Dec 2026).
+  const made = new Set<string>();
+  await db.activityEdits.each((e) => { if (e.source === 'veloiq') made.add(e.id); });
+  const out = { player: 0, garmin: 0, files: 0, service: 0 };
+  await db.rides.each((r) => { if (made.has(r.id)) out.player++; else if (r.source === 'file') { if (r.via === 'garmin') out.garmin++; else out.files++; } else out.service++; });
   return out;
 }
 

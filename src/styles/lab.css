@@ -750,3 +750,5 @@ button.hv-row:hover { background: color-mix(in srgb, var(--ink-3) 10%, transpare
 .metrics-choice .goal-kind { align-content: start; }
 @media (max-width: 619px) { .metrics-choice { grid-template-columns: minmax(0, 1fr); } }
 .numbers-changed p { margin: 0 0 10px; line-height: 1.5; }
+/* On the smallest iPhones (320 to 374 points) a tile's words are whole: two lines there hold too few of them (24 Dec 2026). */
+@media (max-width: 374px) { .lb-fig span, .lb-tile small { display: block; overflow: visible; } }

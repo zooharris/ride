@@ -12,9 +12,10 @@ import { footLthr, rideLadders } from '../../engine/zones';
 import { useEffect, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import type { AppData } from '../store';
-import { alreadyText, doneHistory, findWorkout, notify, scheduleWorkout } from '../store';
+import { alreadyText, doneHistory, findWorkout, notify, scheduleWorkout, useSyncState } from '../store';
 import { WorkoutProfile } from '../Profile';
-import { clock, renderIntervalsText } from '../../engine/workout';
+import { clock } from '../../engine/workout';
+import { sentGroups } from '../sentWords';
 import { addDays, today } from '../../engine/load';
 import { go, goBack, replaceRoute } from '../router';
 import { BackLink } from '../BackLink';
@@ -68,6 +69,7 @@ export function WorkoutScreen({ data, id, params }: { data: AppData; id: string;
   // player. The page shows every target and sets nothing; the rider's default only orders what is drawn.
   const basis: Basis = w ? basisFor(w, profile.basis) : profile.basis;
   const [adding, setAdding] = useState(false);
+  const { connected } = useSyncState();
   const [showText, setShowText] = useState(false);
   const [change, setChange] = useState<'menu' | 'replace' | null>(null);
   // Download at any time (12 Nov 2026): the sheet with the format and, for a ride, the same choices as Send.
@@ -156,7 +158,7 @@ export function WorkoutScreen({ data, id, params }: { data: AppData; id: string;
         <h2>Steps</h2>
         {isStc ? <StcSteps setup={stcSetup} profile={profile} /> : <>
         {w.test === 'ramp' ? <p class="faint small" style="margin:4px 0 8px">{words.climb} The trainer holds each step. You choose the step size in the ride player. {words.steps}</p>
-        : (knownFtp(profile) || knownLthr(profile)) ? <p class="faint small" style="margin:4px 0 8px">Each step's targets {[knownFtp(profile) && `in watts (FTP ${profile.ftp})`, knownLthr(profile) && `in beats per minute (threshold ${profile.lthr}, through your zone tables)`].filter(Boolean).join(' and ')}{breathZones(profile) && w.bases.includes('hr') ? <>, and as breathing: a share of your second breathing threshold ({Math.round(profile.vt2Ve!)} L/min) and liters a minute, for riding by breathing in the ride player</> : null}. Your device holds you to whichever you send.</p>
+        : (knownFtp(profile) || knownLthr(profile)) ? <p class="faint small" style="margin:4px 0 8px">Each step's targets {[knownFtp(profile) && `in watts (FTP ${profile.ftp})`, knownLthr(profile) && `in beats per minute (threshold ${profile.lthr}, through your zone tables)`].filter(Boolean).join(' and ')}{breathZones(profile) && w.bases.includes('hr') ? <>, and as breathing: a share of your second breathing threshold ({Math.round(profile.vt2Ve!)} L/min) and liters a minute, for riding by breathing in the ride player</> : null}.{knownFtp(profile) && knownLthr(profile) && w.bases.includes('hr') && w.bases.includes('power') ? ' When you send the ride to a device, you choose which of the two it shows.' : ''}</p>
         : <p class="faint small" style="margin:4px 0 8px">Each step's zone and its percentage of threshold. Your FTP and threshold heart rate are not known yet, so there are no watts or beats per minute: ride each zone by feel (zone 1 very easy, zone 2 can talk in full sentences, zone 3 short sentences, zone 4 a few words, zone 5 and up flat out for minutes or less). A test finds each number, and the targets then appear here.</p>}
         {hasTwoVersions(w) && <VersionPick w={w} where={where} set={setLook} />}
         <StepsTable explained={isRamp || neither} blocks={drawn.blocks} basis={basis} profile={profile} breath={w.bases.includes('hr')} />
@@ -179,7 +181,7 @@ export function WorkoutScreen({ data, id, params }: { data: AppData; id: string;
 
       {!w.trainerOnly && <section class="section">
         <button class="btn quiet sm" style="margin-left:-10px" onClick={() => setShowText(!showText)}>{showText ? 'Hide' : 'Show'} what is sent to your devices</button>
-        {showText && (() => { const c = plannedEntry?.status === 'sent' ? onGarmin(plannedEntry, w, plans) : sendDefault(plannedEntry ?? { date: today() }, w, profile.basis, plans, !!profile.preferBreath && canSendByBreath(w, profile, breathTable)); return <><p class="faint small" style="margin:8px 0 0">{plannedEntry?.status === 'sent' ? 'As it was sent' : 'As Send to my devices sends it'}: {sendWords(c)}.</p><pre class="panel small" style="white-space:pre-wrap;margin-top:6px;font-family:inherit">{(() => { const x = shapedForSend(w, c.basis, profile, breathTable, c.where); return renderIntervalsText(x.workout, x.targets, rideLadders(profile)); })()}</pre></>; })()}
+        {showText && (() => { const c = plannedEntry?.status === 'sent' ? onGarmin(plannedEntry, w, plans) : sendDefault(plannedEntry ?? { date: today() }, w, profile.basis, plans, !!profile.preferBreath && canSendByBreath(w, profile, breathTable)); return <><p class="faint small" style="margin:8px 0 0">{plannedEntry?.status === 'sent' ? 'As it was sent' : connected ? 'As Send to my devices sends it' : 'As a bike computer or watch gets it'}: {sendWords(c)}.</p><div class="panel small sent-steps" style="margin-top:6px">{(() => { const x = shapedForSend(w, c.basis, profile, breathTable, c.where); return sentGroups(x.workout, x.targets, rideLadders(profile)).map((g, i) => <div key={i}>{g.times > 1 && <p style="margin:6px 0 2px"><b>{g.name ? `${g.name}, ` : ''}{g.times} times:</b></p>}<ul style={`margin:0 0 4px;padding-left:${g.times > 1 ? 34 : 18}px`}>{g.steps.map((st, j) => <li key={j}><b>{st.name}</b>: {st.time}, {st.target}</li>)}</ul></div>); })()}</div></>; })()}
       </section>}
       {changeSheet}
       {downloadSheet}
@@ -196,6 +198,7 @@ export const trainerOnlyWhy = (w: Pick<Workout, 'test'>): string => (w.test === 
 
 /** Strength, mobility and walk sessions: the checklist is the player. */
 function SessionScreen({ w, backHref, planned, recording, history, units, milesOn, basis, maxHr, lthr, hr, thresholdPace, onRemove, changeButtons, changeSheet, onDownload }: { w: NonNullable<ReturnType<typeof findWorkout>>; backHref: string; planned?: PlannedWorkout; recording?: Ride; history: PlannedWorkout[]; units: 'imperial' | 'metric'; milesOn: boolean; basis: 'power' | 'hr'; maxHr: number; lthr: number; hr?: HrProfile; thresholdPace?: number; onRemove?: () => void; changeButtons?: ComponentChildren; changeSheet?: ComponentChildren; onDownload?: () => void }) {
+  const { connected } = useSyncState();
   const [adding, setAdding] = useState(false);
   const [sending, setSending] = useState(false);
   const setSendMsg = toast;
@@ -292,7 +295,8 @@ function SessionScreen({ w, backHref, planned, recording, history, units, milesO
         </section>
       )}
 
-      {planned && w.kind !== 'ride' && planned.status !== 'completed' && (
+      {/* For a rider who has connected the service a send goes through, and no one else (24 Dec 2026): the ride's page leaves its Send out in the same way. */}
+      {planned && w.kind !== 'ride' && planned.status !== 'completed' && (connected || planned.status === 'sent') && (
         <section class="section">
           <h2>On your devices</h2>
           <p class="muted small" style="margin:4px 0 8px">{planned.status === 'sent' ? `${sentWords(planned)} ${w.kind === 'walk' ? 'It goes to your devices as a walking workout with the heart-rate target.' : w.kind === 'run' ? 'It goes to your devices as a running workout with each step and its heart-rate band.' : 'It goes to your devices as a step-by-step workout; start it from the device\u2019s workouts. The recording comes back here through Intervals.icu.'}` : w.kind === 'walk' ? 'Send it as a walking workout with the heart-rate target, so the watch or head unit guides the effort and records it; the recording then comes back through Intervals.icu like a ride.' : w.kind === 'run' ? 'Send it as a running workout: the watch shows each step with its heart-rate band and moves you on. The recording comes back through Intervals.icu and is matched to this session.' : w.kind === 'strength' ? 'Send it as a step-by-step strength workout: the watch names each exercise with its reps and load, each set ends when you press lap, and each rest counts down. The recording comes back through Intervals.icu and is matched to this session.' : 'Send it as a timed stretching routine: the watch names each stretch and counts the hold down, then moves you on. The recording comes back through Intervals.icu and is matched to this session.'}</p>

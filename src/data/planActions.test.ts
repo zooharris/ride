@@ -8,7 +8,7 @@ import { reviewLastWeek } from '../engine/adapt';
 import { reasonFor } from '../engine/rideReason';
 import type { PlannedWorkout, Ride } from '../engine/types';
 import { LIBRARY } from '../library/workouts';
-import { movePlanned, replacePlanned, undoMove, type ActivePlan, planIn } from '../ui/planService';
+import { movePlanned, putBack, replacePlanned, type ActivePlan, planIn } from '../ui/planService';
 import { weekSummary } from '../ui/week';
 import { setFamily } from '../engine/metrics';
 
@@ -34,7 +34,7 @@ describe('a planned session', () => {
     await db.planned.put(entry);
     await movePlanned(entry, T);
     expect((await db.planned.toArray()).map((p) => [p.id, p.date])).toEqual([['p', T]]);
-    await undoMove(entry);
+    expect(await putBack(entry, 'moved')).toBe(true);
     const p = (await db.planned.get('p'))!;
     expect(p).toMatchObject({ date: entry.date, status: 'planned', reason: entry.reason }); expect(p.movedFrom).toBeUndefined(); expect(p.userEdited).toBeUndefined();
   });

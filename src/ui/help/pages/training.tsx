@@ -257,7 +257,7 @@ export const TRAINING_PAGES: Article[] = [
         <Sec>Until your FTP is known</Sec>
         <p>A ride recorded with power still shows its power and its time. It has no {midSentence(metricNames().intensity)}, and no load worked out from power, because both compare the ride with your FTP. If your threshold heart rate is known, the load comes from heart rate instead. Otherwise the load is not known yet, and the ride gets one as soon as either number is known.</p>
         <Sec>If you cannot ride a ramp test</Sec>
-        <p>With a power meter, you can ride the 20-Minute FTP Test from the Library, on a road or on any trainer. With only a heart-rate sensor you do not need an FTP. If your threshold heart rate is not known, your plan opens with a test that finds it, and your rides go by heart rate once you accept it. With no sensor, the plan has no test, and every ride goes by feel.</p>
+        <p>With a power meter, you can ride <b>FTP Test, 20 minutes</b> from the Library, on a road or on any trainer. With only a heart-rate sensor you do not need an FTP. If your threshold heart rate is not known, your plan opens with a test that finds it, and your rides go by heart rate once you accept it. With no sensor, the plan has no test, and every ride goes by feel.</p>
         <Sec>If you already know your FTP</Sec>
         <p>The plan includes a test only if no recent hard ride shows that your FTP is still right. No plan ever schedules the STC test, which verifies your FTP. Choose a day for it when you are rested.</p>
       </>
@@ -352,7 +352,7 @@ export const TRAINING_PAGES: Article[] = [
           ['Easy rides', 'Easy riding fills the remaining riding days.'],
           ['Walks and runs', 'Days without a bike get a walk or a run.'],
           ['Mobility', 'A mobility routine follows the long ride and strength sessions.'],
-          ['Rest', 'You get a rest day or two when the week can hold its training without them.'],
+          ['Rest', 'A day with no ride, strength, walk or run is a rest day. How many you get depends on how many days you ride and what else you train.'],
         ]} />
         <Sec>Where the sessions come from</Sec>
         <p>Every session in a plan is in the Library: rides, strength, mobility, walks and runs. The planner can also use workouts you made and saved. It never invents a workout, so you can find anything on your calendar in the Library, add it again, or replace it by name.</p>
@@ -882,7 +882,7 @@ export const TRAINING_PAGES: Article[] = [
     id: 'library-20min', title: 'Ride the 20-minute FTP test', summary: 'This test suggests an FTP and a threshold heart rate, indoors or on the road.', related: ['library-ramp', 'library-ramp-result'],
     body: () => (
       <>
-        <p class="h-lead">The 20-Minute FTP Test measures the average power you can hold for twenty minutes. Unlike the ramp test, it can be sent to your devices, so you can ride it outdoors as well as on the trainer.</p>
+        <p class="h-lead">This test is in the Library as <b>FTP Test, 20 minutes</b>. It measures the average power you can hold for twenty minutes. Unlike the ramp test, it can be sent to your devices, so you can ride it outdoors as well as on the trainer.</p>
         <Table head={['What it suggests', 'How it is worked out']} rows={[
           ['Your FTP', 'The figure is 95% of your average power over the twenty minutes, because a rider can hold a little more than their FTP for that long.'],
           ['Your threshold heart rate', 'The figure is your average heart rate over the last fifteen minutes, once your heart rate has settled.'],
@@ -891,7 +891,7 @@ export const TRAINING_PAGES: Article[] = [
         <Sec>Which test to choose</Sec>
         <Table head={['Test', 'When to choose it']} rows={[
           ['Ramp Test', 'Choose it when you have a smart trainer. The trainer sets the pace for you, and the test is the first step toward a Verified FTP.'],
-          ['20-Minute FTP Test', 'Choose it when you want to test outdoors, or without a trainer that Antogo can control.'],
+          ['FTP Test, 20 minutes', 'Choose it when you want to test outdoors, or without a trainer that Antogo can control.'],
           ['Threshold heart-rate test, 30 minutes', 'Choose it when you train by heart rate. It gives your threshold heart rate, from the last twenty of thirty minutes ridden as hard as you can hold evenly. It needs only a heart-rate sensor, and it gives no FTP. Until you accept the number, the plan’s daily check suggests easy rides in place of the harder ones.'],
         ]} />
         <p>The result is also on the test’s page in Activities, and you can update from there later.</p>

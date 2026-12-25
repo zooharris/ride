@@ -190,7 +190,7 @@ function RampOrTwenty({ result, profile, onChange, compact, testDay }: ResultPro
           <p style="margin:0"><span class="caption">VO2max estimate</span>{' '}
             {r.vo2maxAtLeast ? 'at least ' : 'about '}<b class="num">{r.vo2maxMlKgMin != null ? `${Math.round(r.vo2maxMlKgMin)}` : `${r.vo2maxLmin}`}</b> {r.vo2maxMlKgMin != null ? 'ml/kg/min' : 'liters a minute'}
             {r.vo2maxRange && !r.vo2maxAtLeast ? <span class="muted"> (likely {r.vo2maxRange[0]}–{r.vo2maxRange[1]})</span> : null}</p>
-          <p class="faint small" style="margin:2px 0 0">{r.vo2maxAtLeast ? 'The test looks like it ended before you were all-out, so this is a floor rather than an estimate. ' : ''}Worked out from your peak power{r.peakWatts != null ? ` (${Math.round(r.peakWatts)} W)` : ''}{r.vo2maxMlKgMin != null ? ' and weight' : ''}. A lab measures it directly; this tracks your trend.{r.vo2maxMlKgMin == null ? <> <a href="#/settings">Add your weight in Settings</a> to see it per kilo.</> : null}</p>
+          <p class="faint small" style="margin:2px 0 0">{r.vo2maxAtLeast ? 'The test looks like it ended before you were all-out, so this is a floor rather than an estimate. ' : ''}Worked out from the power the ramp had reached when you stopped{r.peakWatts != null ? ` (${Math.round(r.peakWatts)} W)` : ''}{r.vo2maxMlKgMin != null ? ' and weight' : ''}. A lab measures it directly; this tracks your trend.{r.vo2maxMlKgMin == null ? <> <a href="#/settings">Add your weight in Settings</a> to see it per kilogram of body weight.</> : null}</p>
         </div>
       )}
       {ramp && r.breath && <TestZones r={r} profile={profile} onChange={save} hasKey={hasKey} />}

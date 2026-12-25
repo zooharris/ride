@@ -33,7 +33,8 @@ const KIND_WORD: Record<SessionKind, string> = { ride: 'ride', strength: 'streng
 
 /** When an activity started, as a rider would say it. */
 export function whenWords(iso: string): string {
-  const t = iso.slice(11, 16);
+  // The clock is written as the rider's own device writes it, as on a ride's summary (24 Dec 2026: "17:02" here, "5:02 PM" there).
+  const at = new Date(iso.slice(0, 16)), t = isNaN(at.getTime()) ? iso.slice(11, 16) : at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
   return `${fmtDate(iso.slice(0, 10), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}, ${t}`;
 }
 

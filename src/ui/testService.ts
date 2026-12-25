@@ -72,7 +72,8 @@ export async function applyNumbers(change: Partial<Profile>, what: string, why?:
   void startChangeOver().catch(() => {});
   notify();
   const c = await credentials();
-  if (!c?.apiKey) return { ok: true, text: `Saved: ${what}. Connect Intervals.icu in Settings to send it there too.` };
+  // Antogo stands alone: a service the rider has not connected is not offered after each save (24 Dec 2026).
+  if (!c?.apiKey) return { ok: true, text: `Saved: ${what}.` };
   try {
     await pushAthleteNumbers(c, numbersToPush(next));
     return { ok: true, text: `Saved, and sent to Intervals.icu: ${what}. Workouts sent to your devices and Intervals.icu now use it.` };

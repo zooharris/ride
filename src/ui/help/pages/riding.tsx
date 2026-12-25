@@ -118,10 +118,10 @@ export const RIDING_PAGES: Article[] = [
         <Facts items={[
           { title: 'The big number', text: 'The number is your power, averaged over three seconds so that it can be read. Settings, Ride player offers 1, 3, 5 or 10 seconds.' },
           { title: 'The target band', text: 'The band is the range the step asks for. It is green while you are inside it. In ERG, the trainer holds the middle of it. An easy step has only an upper limit, and a sprint has no number.' },
-          { title: 'The dial', text: 'The dial counts down the time left in the step, with the next step named beside it.' },
+          { title: 'The dial', text: 'The dial counts down the time left in the step. On a computer or an iPad, the next step is named beside it. On an iPhone, the next step is on the Workout page.' },
           { title: 'The chart', text: 'The chart shows the whole workout, with your power drawn over the targets and your heart rate beneath.' },
         ]} />
-        <p>The ride begins after a three-second countdown. Three beeps sound before each change of step. One line under the dial says what this part of the workout is about. Many Library rides carry their own guidance for particular moments, which arrives in teal and then turns white. Where a step has none, the line gives a plain reminder, such as the cadence to hold. <b>Skip this step</b> moves on to the next one. The screen stays awake while you ride.</p>
+        <p>The ride begins after a three-second countdown. Three beeps sound before each change of step. One line under the dial says what this part of the workout is about. Many Library rides carry their own guidance for particular moments, which arrives in the app’s main color and then settles to the color of the other words. Where a step has none, the line gives a plain reminder, such as the cadence to hold. <b>Skip this step</b> moves on to the next one. The screen stays awake while you ride.</p>
         <p>With a breathing sensor connected, a Breathing tile takes the place of cadence, and cadence moves to the row of numbers beneath.</p>
         <Sec>Keys on a computer</Sec>
         <Table head={['Key', 'What it does']} rows={[

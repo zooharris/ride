@@ -262,7 +262,7 @@ export function Export({ data }: { data: AppData }) {
           <TickList items={wkList} keyOf={(x) => x.key} off={wkOff} setOff={setWkOff} label={(x) => `${x.w.name}${x.w.kind !== 'ride' ? ` · ${KIND_LABEL[x.w.kind]}` : ''}`} detail={(x) => (x.date ? fmtDate(x.date, { weekday: 'short', month: 'short', day: 'numeric' }) : x.w.kind === 'ride' ? (x.w.bases.length > 1 ? 'power or heart rate' : x.w.bases[0] === 'hr' ? 'heart rate only' : 'power only') : '')} />
           {wkItems.some((it) => it.w.kind === 'ride') && <>
             <div class="send-row" style="margin-top:12px"><span class="small muted">Targets for rides</span><Seg value={targets} set={setTargets} label="Targets" options={[['power', 'Power'], ['hr', 'Heart rate'], ...(breathy ? [['breath', 'Breathing'] as [SendBasis, string]] : [])]} /></div>
-            <div class="send-row" style="margin-top:8px"><span class="small muted">Version</span><Seg value={version} set={setVersion} label="Version" options={[['usual', 'Each ride’s usual'], ['outdoor', 'Road'], ['trainer', 'Trainer']]} /></div>
+            <div class="send-row" style="margin-top:8px"><span class="small muted">Version</span><Seg value={version} set={setVersion} label="Version" options={[['usual', 'Each ride’s usual'], ['trainer', 'Trainer'], ['outdoor', 'Road']]} /></div>
             {otherWay.length > 0 && <p class="faint small" style="margin:6px 0 0">{otherWay.length} {otherWay.length === 1 ? 'ride works' : 'rides work'} only {targets === 'hr' ? 'by power' : 'by heart rate'}, so {otherWay.length === 1 ? 'it goes' : 'they go'} that way.</p>}
           </>}
           <h3 class="ex-step small">Format</h3>

@@ -1,3 +1,4 @@
+import { hoursFull } from './sixty';
 import { fixedNumbers, metricNames, midSentence } from './metrics';
 import type { Wellness } from './types';
 
@@ -235,8 +236,4 @@ function clamp(n: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, n));
 }
 
-function hm(seconds: number): string {
-  const h = Math.floor(seconds / 3600);
-  const m = Math.round((seconds % 3600) / 60);
-  return m === 60 ? `${h + 1}h00` : `${h}h${String(m).padStart(2, '0')}`;
-}
+const hm = (seconds: number): string => hoursFull(seconds / 3600);

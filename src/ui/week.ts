@@ -1,3 +1,4 @@
+import { hoursShort } from '../engine/sixty';
 import { plannedLoad, rideLoad } from '../engine/metrics';
 import type { Fitness, PlannedWorkout, Profile, Ride, SessionKind, Workout } from '../engine/types';
 import { addDays, carryForward } from '../engine/load';
@@ -86,8 +87,7 @@ export function weekSummary(ws: string, planned: PlannedWorkout[], rides: Ride[]
 }
 
 export function hoursLabel(minutes: number): string {
-  const h = Math.floor(minutes / 60), m = Math.round(minutes % 60);
-  return h ? `${h}h${m ? String(m).padStart(2, '0') : ''}` : `${m}m`;
+  return hoursShort(minutes / 60, 'm');
 }
 
 /**

@@ -1,3 +1,4 @@
+import { hoursFull, hoursSpaced } from '../../engine/sixty';
 import { shownLoad } from '../../player/shown';
 import { lthrFromStreams } from '../../player/lthrTest';
 import { practiceTest } from '../../engine/practice';
@@ -71,7 +72,7 @@ const KIND_NAME: Record<string, string> = { strength: 'Strength', mobility: 'Mob
 const short = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 /** A signed number with a real minus sign; ±0 for none. */
 const sg = (v: number, digits = 0) => { const r = Math.round(v * 10 ** digits) / 10 ** digits; return r > 0 ? `+${r.toFixed(digits)}` : r < 0 ? `−${Math.abs(r).toFixed(digits)}` : '±0'; };
-const hm = (h: number) => `${Math.floor(h)} h ${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
+const hm = hoursSpaced;
 const PATTERN_OF = new Map(EXERCISES.map((e) => [e.name, e.pattern as string]));
 
 /**
@@ -1064,7 +1065,7 @@ function WellnessCard({ data, from, to, readout, coach, wide }: { data: AppData;
         return (<div class={wide ? 'pmulti three' : undefined}>
           {panel('Heart-rate variability', 'ms', 'var(--aqua)', days.map((d) => d.w?.hrv ?? null), (v) => `${Math.round(v)} ms`, each, 'hrv')}
           {panel('Resting heart rate', 'bpm', 'var(--z5)', days.map((d) => d.w?.restingHr ?? null), (v) => `${Math.round(v)} bpm`, each, 'restingHr')}
-          {panel('Sleep', 'hours', 'var(--info)', days.map((d) => (d.w?.sleepSeconds ? Math.round((d.w.sleepSeconds / 3600) * 10) / 10 : null)), (v) => `${Math.floor(v)}h${String(Math.round((v % 1) * 60)).padStart(2, '0')}`, each, 'sleep')}
+          {panel('Sleep', 'hours', 'var(--info)', days.map((d) => (d.w?.sleepSeconds ? Math.round((d.w.sleepSeconds / 3600) * 10) / 10 : null)), hoursFull, each, 'sleep')}
         </div>);
       }}</Fill>
     </PCard>

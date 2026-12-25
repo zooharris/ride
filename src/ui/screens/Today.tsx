@@ -1,3 +1,4 @@
+import { hoursFull } from '../../engine/sixty';
 import { drawn, figuresLine, loadFigure, shown } from '../../player/shown';
 import { plural } from '../../engine/plural';
 import { loadWords, oneLoadName } from '../activityNumbers';
@@ -546,7 +547,7 @@ function ReadinessRows({ data, date, series, drivers }: { data: AppData; date: s
   const hrvToday = w(date)?.from?.hrv ?? [...days].reverse().map((d) => w(d)?.from?.hrv).find(Boolean);
   const rows: Row[] = [
     { name: 'HRV', get: (d) => w(d)?.hrv ?? null, fmt: (v) => `${Math.round(v)}`, unit: 'ms', help: READINESS_HELP.HRV },
-    { name: 'Sleep', get: (d) => { const s = w(d)?.sleepSeconds; return s ? s / 3600 : null; }, fmt: (v) => `${Math.floor(v)}h${String(Math.round((v % 1) * 60)).padStart(2, '0')}`, unit: '', help: READINESS_HELP.Sleep },
+    { name: 'Sleep', get: (d) => { const s = w(d)?.sleepSeconds; return s ? s / 3600 : null; }, fmt: hoursFull, unit: '', help: READINESS_HELP.Sleep },
     { name: 'Resting HR', get: (d) => w(d)?.restingHr ?? null, fmt: (v) => `${Math.round(v)}`, unit: 'bpm', help: READINESS_HELP['Resting HR'] },
     ...(has('Sleeping HR') ? [{ name: 'Sleeping HR', get: (d: string) => w(d)?.avgSleepingHr ?? null, fmt: (v: number) => `${Math.round(v)}`, unit: 'bpm', help: READINESS_HELP['Sleeping HR'] }] : []),
     ...(has('Breathing rate') ? [{ name: 'Breathing rate', get: (d: string) => w(d)?.respiration ?? null, fmt: (v: number) => v.toFixed(1), unit: '/min', help: READINESS_HELP['Breathing rate'] }] : []),

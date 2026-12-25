@@ -1,3 +1,4 @@
+import { hoursSpaced } from './sixty';
 import { plural } from './plural';
 import { fixedNumbers, hasRidePower } from './metrics';
 import type { Assessment } from './assessment';
@@ -198,7 +199,7 @@ export interface InsightFacts {
 const pos = (v: unknown): v is number => typeof v === 'number' && isFinite(v) && v > 0;
 const r0 = (v: number) => Math.round(v);
 const sgn = (v: number, d = 0) => { const r = Math.round(v * 10 ** d) / 10 ** d; return r > 0 ? `+${r.toFixed(d)}` : r < 0 ? `−${Math.abs(r).toFixed(d)}` : '0'; };
-const hm = (h: number) => `${Math.floor(h)} h ${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
+const hm = hoursSpaced;
 const day = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 const daysApart = (a: string, b: string) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 864e5);
 const hasPower = (f: InsightFacts) => f.rides.some((r) => r.sport === 'ride' && hasRidePower(r));

@@ -5,6 +5,7 @@
  * their start, climbs and levels off against the heart-rate zones. A zone matches when the level part is in the
  * heart-rate zone of the same number.
  */
+import { sixties } from '../../engine/sixty';
 import { plural } from '../../engine/plural';
 import type { ComponentChildren } from 'preact';
 import { useMemo, useState } from 'preact/hooks';
@@ -34,7 +35,7 @@ export interface ZoneEffortProps {
 
 const HEART = 'var(--lc-sprint)';
 const tone = (z: Z) => (z.reading === 'match' ? C.good : z.reading === 'close' ? C.gold : z.reading === 'off' ? C.vo2 : 'var(--ink-3)');
-const mmss = (sec: number) => (sec < 60 ? `${Math.round(sec / 10) * 10} s` : `${Math.floor(sec / 60)} min${Math.round((sec % 60) / 10) * 10 ? ` ${Math.round((sec % 60) / 10) * 10} s` : ''}`);
+const mmss = (sec: number) => { const [m, s] = sixties(Math.round(sec / 10) * 10); return m ? `${m} min${s ? ` ${s} s` : ''}` : `${s} s`; };
 const beats = (n: number) => `${Math.abs(n)} ${Math.abs(n) === 1 ? 'beat' : 'beats'}`;
 const hrBand = (z: Z) => (z.hrFrom > 0 ? (Number.isFinite(z.hrTo) ? `${Math.round(z.hrFrom)} to ${Math.round(z.hrTo) - 1} bpm` : `${Math.round(z.hrFrom)} bpm and up`) : `under ${Math.round(z.hrTo)} bpm`);
 const wattBand = (z: Z) => (z.from > 0 ? `${Math.round(z.from) + 1} to ${Math.round(z.to)} W` : `up to ${Math.round(z.to)} W`);

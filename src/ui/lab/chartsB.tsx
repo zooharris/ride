@@ -1,3 +1,4 @@
+import { sixties } from '../../engine/sixty';
 import { drawn, shown } from '../../player/shown';
 import { metricNames, midSentence, rideLoad } from '../../engine/metrics';
 import { useEffect, useMemo, useState } from 'preact/hooks';
@@ -631,7 +632,7 @@ function WeightPage({ L }: { L: LabData }) {
   const [climbI, setClimbI] = useState(1);
   const climb = CLIMBS[climbI];
   const tNow = nowKg && ftpNow ? climbSeconds(ftpNow, nowKg, climb.km, climb.grade) : undefined, tTry = nowKg && ftpNow ? climbSeconds(ftpNow, kgTry, climb.km, climb.grade) : undefined;
-  const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`;
+  const clock = (sec: number) => { const [m, s] = sixties(sec); return `${m}:${String(s).padStart(2, '0')}`; };
   const show = (kg: number) => `${(kg / toKg).toFixed(1)} ${unit}`;
   const imperialDist = L.imperial;
   const climbName = (c: { km: number; grade: number }) => `${imperialDist ? `${(c.km / 1.609).toFixed(1)} mi` : `${c.km} km`} at ${c.grade}%`;

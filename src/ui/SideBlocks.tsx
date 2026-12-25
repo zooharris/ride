@@ -1,3 +1,4 @@
+import { sixties } from '../engine/sixty';
 import { drawn } from '../player/shown';
 import { fullNameTip } from './glossary';
 import { metricNames } from '../engine/metrics';
@@ -46,7 +47,7 @@ export function blocksFor(page: string, has: Record<SideBlock, boolean>): SideBl
 }
 
 const KIND_WORD: Record<string, string> = { ride: 'Ride', strength: 'Strength', mobility: 'Mobility', walk: 'Walk', run: 'Run', other: 'Session' };
-const minutesWords = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${String(Math.round(m % 60)).padStart(2, '0')}` : ''}` : `${Math.round(m)} min`);
+const minutesWords = (m: number) => { const [h, r] = sixties(m); return h ? `${h} h${r ? ` ${String(r).padStart(2, '0')}` : ''}` : `${r} min`; };
 
 /** The day's main session: the first ride not yet done, else the first session not yet done, else the first. */
 export function mainSession(data: AppData, date: string): { p: PlannedWorkout; w: Workout } | undefined {

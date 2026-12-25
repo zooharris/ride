@@ -8,7 +8,7 @@ export const mean = (l: number[]) => (l.length ? l.reduce((a, b) => a + b, 0) / 
 export const median = (l: number[]) => { const s = [...l].sort((a, b) => a - b); const m = Math.floor(s.length / 2); return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : 0; };
 /** A signed figure with a real minus sign. */
 export const sg = (v: number, digits = 0) => { const r = Math.round(v * 10 ** digits) / 10 ** digits; return r > 0 ? `+${r.toFixed(digits)}` : r < 0 ? `−${Math.abs(r).toFixed(digits)}` : '0'; };
-export const hm = (h: number) => `${Math.floor(h)} h ${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
+export { hoursSpaced as hm } from '../../engine/sixty';
 export { plural } from '../../engine/plural';
 
 /** Tick marks for a span of days: weeks for a short span, months for a longer one, then quarters, half-years and years. */

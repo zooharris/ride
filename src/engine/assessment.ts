@@ -1,3 +1,4 @@
+import { hoursShort } from './sixty';
 import { bestsAllOut } from './cpFit';
 import type { Fitness, PlannedWorkout, Profile, Ride, Wellness } from './types';
 import { addDays, fitnessSeries, historyStart, reachesIntensity, ridingRatio } from './load';
@@ -215,8 +216,4 @@ function clamp(n: number, lo: number, hi: number) { return Math.max(lo, Math.min
 function round1(n: number) { return Math.round(n * 10) / 10; }
 function round2(n: number) { return Math.round(n * 100) / 100; }
 function fmtSigned(n: number) { return (n > 0 ? '+' : '') + n; }
-export function hm(seconds: number): string {
-  const h = Math.floor(seconds / 3600);
-  const m = Math.round((seconds % 3600) / 60);
-  return h ? `${h}h${m ? String(m).padStart(2, '0') : ''}` : `${m} min`;
-}
+export const hm = (seconds: number): string => hoursShort(seconds / 3600);

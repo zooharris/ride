@@ -3464,7 +3464,7 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
 
 /* Names are shown whole (24 Dec 2026): a name too long for its line takes a second one, in lists and in the month. */
 .cal-item .t b, .ride-row-t b, .ride-row-t span { white-space: normal; overflow-wrap: anywhere; }
-.month-item .mi-name { white-space: normal; overflow-wrap: break-word; hyphens: auto; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; line-clamp: 5; }
+.month-item .mi-name { white-space: normal; overflow-wrap: break-word; hyphens: manual; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; line-clamp: 5; }
 .side-name { white-space: normal; }
 .month-item .mi-top { align-items: flex-start; }
 .month-item .mi-top > :first-child { flex: 0 0 auto; }
@@ -3474,6 +3474,16 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
   .month-item .mi-top .mi-name { flex: 1 0 100%; font-size: 9px; letter-spacing: -0.02em; }
   .month-item.has-pic { border-left-width: 0; }
 }
+/* A name goes under its marks where its longest word does not fit beside them, never broken in the middle (25 Dec 2026: "Threshol / d" on an upright iPad). */
+@media (min-width: 600px) {
+  .month-item .mi-top { flex-wrap: wrap; row-gap: 2px; }
+  .month-item .mi-top .mi-name { flex: 1 1 min-content; }
+}
+/* Where a word too wide for its day divides (monthName.tsx): the narrower ones only where the days are narrower still. */
+.month-item .mi-name span { white-space: normal; overflow: visible; }
+.mi-name .mn-in { display: block; }
+.mi-name .shy { font-style: normal; }
+@media (min-width: 800px) { .mi-name .shy.narrow { display: none; } }
 /* A week of a plan just built: its pictures go under its words where the two do not fit side by side. */
 @media (max-width: 599px) {
   .plan-week { flex-wrap: wrap; gap: 8px; }

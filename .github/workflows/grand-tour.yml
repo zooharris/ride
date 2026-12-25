@@ -80,6 +80,34 @@ jobs:
           done
           xcrun simctl spawn "$DEV" log show --last 10m --style compact --predicate 'eventMessage CONTAINS[c] "archival" OR (process CONTAINS "Grand Tour Widgets" AND messageType >= 16)' 2>/dev/null | tail -60 | cut -c1-300 > logs/2-widget-log.txt || true
           find ~/Library/Logs/DiagnosticReports -name "*Grand*" -exec head -c 6000 {} \; > logs/2-crash.txt 2>/dev/null || true
+      - name: Photograph it on other watch sizes
+        if: contains(github.event.head_commit.message, '[sizes]')
+        continue-on-error: true
+        timeout-minutes: 35
+        run: |
+          xcrun simctl list devicetypes | grep -i watch > logs/5-sizes.txt
+          RT=$(xcrun simctl list runtimes | grep -i watchOS | tail -1 | grep -oE "com.apple.CoreSimulator.SimRuntime[^ ]*")
+          echo "runtime $RT" >> logs/5-sizes.txt
+          APP="build/sim/Build/Products/Debug-watchsimulator/Grand Tour Watch App.app"
+          B=cycling.antogo.grandtour.watchkitapp
+          # Series 8 and 9 share screens, so a Series 9 stands in if this Xcode has no Series 8.
+          for WANT in "s8-41|Apple Watch Series 8 (41mm)|Apple Watch Series 9 (41mm)" "s8-45|Apple Watch Series 8 (45mm)|Apple Watch Series 9 (45mm)" \
+                      "s11-42|Apple Watch Series 11 (42mm)|Apple Watch Series 10 (42mm)" "s11-46|Apple Watch Series 11 (46mm)|Apple Watch Series 10 (46mm)"; do
+            N=$(echo "$WANT" | cut -d'|' -f1); DEV=""
+            for T in "$(echo "$WANT" | cut -d'|' -f2)" "$(echo "$WANT" | cut -d'|' -f3)"; do
+              DEV=$(xcrun simctl create "gt-$N" "$T" "$RT" 2>/dev/null) && { echo "$N is $T" >> logs/5-sizes.txt; break; } || DEV=""
+            done
+            [ -n "$DEV" ] || { echo "$N: no such simulated watch" >> logs/5-sizes.txt; continue; }
+            xcrun simctl boot "$DEV" || true; xcrun simctl bootstatus "$DEV" -b
+            xcrun simctl install "$DEV" "$APP"
+            xcrun simctl privacy "$DEV" grant location $B || true
+            xcrun simctl location "$DEV" set 38.9500,-77.3500 || true
+            for f in touring classic horizon pilot chrono diver; do
+              xcrun simctl launch --terminate-running-process "$DEV" $B -face $f -chime off >/dev/null 2>&1
+              sleep 12; xcrun simctl io "$DEV" screenshot "logs/$N-$f.png"
+            done
+            xcrun simctl shutdown "$DEV" || true
+          done
       - name: Archive for the App Store (unsigned)
         run: |
           xcodebuild -project "Grand Tour.xcodeproj" -scheme "Grand Tour TestFlight" -configuration Release -destination 'generic/platform=iOS' \

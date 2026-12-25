@@ -27,6 +27,9 @@ export function internetWords(kind: 'mac' | 'ios' | null): string {
 /** Where copies of the rider's data go, said wherever a page says that it is kept on their own devices. */
 export const COPIES_WORDS = 'Copies go only where you choose: your Antogo folder in your cloud storage, a service or a coach you connect, Apple Health, or a file you save.';
 
+/** Under "Days you can ride" in Settings, and in Help: no plan, chart or coach reads them (settingsWords.test). */
+export const DAYS_NOTE = `These days are kept with your profile, and nothing in ${APP_SHORT_NAME} uses them. A plan asks for your days when you make it.`;
+
 /** What the note in Intervals.icu holds (data/devicesync, localDoc). */
 export const NOTE_HOLDS = 'your profile (your name, birth year, weight, thresholds and zones), settings, plans, calendar, workouts, day notes, corrections to activities, what your coach has written, the names of your devices, and a record of each activity you deleted';
 

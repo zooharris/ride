@@ -4,7 +4,7 @@ import { family, fixedNumbers, metricNames, midSentence } from '../../../engine/
 import { inApp } from '../../../shell';
 import type { Article } from '../articles';
 import { Note, Sec, Step, Steps, Table } from '../parts';
-import { keyWords, MATCHED, MATCH_CAN_BE_WRONG, NOTE_HOLDS } from '../../dataWords';
+import { DAYS_NOTE, keyWords, MATCHED, MATCH_CAN_BE_WRONG, NOTE_HOLDS } from '../../dataWords';
 
 /**
  * The pages of "Connect Intervals.icu", "Your first week", "Ride a workout outdoors", "Send a session to your device",
@@ -414,7 +414,7 @@ const SETTINGS_PAGES: Article[] = [
           ['Distances and Weights', 'The whole app uses the units you choose.', 'Choose Miles or Kilometers, and Pounds or Kilograms.'],
           ['Week starts on', 'Each week in the Calendar and in weekly totals begins on this day.', 'Choose Monday or Sunday.'],
           ['Masters recovery', 'Your plans have more recovery, with a lighter week every third week.', 'Choose On or Off. The setting is meant for riders aged 40 and over.'],
-          ['Days you can ride', 'Rides are planned only on these days.', 'Select each day.'],
+          ['Days you can ride', DAYS_NOTE, 'Select each day, or none.'],
         ]} />
       </>
     ),

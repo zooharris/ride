@@ -6,10 +6,12 @@
  */
 @media (pointer: coarse) {
   :where(.btn, .icon-btn, .chip, .ochip, .ph-back, .star-btn, .lnk, .lb-pin, .pc-big, .pc-i, .pc-ask, .plain-link, .link-btn, .th-go, .pp-link, .cal-add, .sort-link,
-    .fold-head, .lb-jump, .in-see, .in-rel a, .h-crumbs a, .hx-up, .help-link, .hv-mini button, .rd-row, .seg:not(.wrap) > button, .send-item, .goal-kind, .bt-item) { position: relative; }
+    .fold-head, .lb-jump, .in-see, .in-rel a, .h-crumbs a, .hx-up, .help-link, .hv-mini button, .rd-row, .seg:not(.wrap) > button, .send-item, 
+    .goal-kind, .bt-item, .rk-groups > button, .test-info, .insert-here-btn, .lc-acts a, summary) { position: relative; }
   .btn::before, .icon-btn::before, .chip::before, .ochip::before, .ph-back::before, .star-btn::before, .lnk::before, .lb-pin::before, .pc-big::before, .pc-i::before, .pc-ask::before,
   .plain-link::before, .link-btn::before, .th-go::before, .pp-link::before, .cal-add::before, .sort-link::before, .fold-head::before, .lb-jump::before, .in-see::before, .in-rel a::before,
-  .h-crumbs a::before, .hx-up::before, .seg:not(.wrap) > button::before {
+  .h-crumbs a::before, .hx-up::before, .seg:not(.wrap) > button::before, .rk-groups > button::before, .test-info::before, .insert-here-btn::before, .lc-acts a::before,
+  details:not(.planned-fold) > summary::before, .planned-fold > summary::after {
     content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%);
   }
   /* A row of choices joined together: each keeps its own width, and all reach above and below. The frame no longer cuts them

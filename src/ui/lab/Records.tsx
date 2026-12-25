@@ -17,7 +17,7 @@ import { C } from './look';
 import type { LabData } from './useLab';
 import { monthYear } from '../derived';
 import { dayN, plural, short } from './util';
-import { asText } from '../textColor';
+import { asText, onBand } from '../textColor';
 
 const GROUPS: RecordGroup[] = ['power', 'rides', 'weeks', 'heart'];
 const thousands = (n: number) => Math.round(n).toLocaleString('en-US');
@@ -75,7 +75,7 @@ export function RecordsPage({ L }: { L: LabData }) {
             <span class="rk-n">{r.line.label}{r.line.sub && <small>{r.line.sub}</small>}</span>
             <span class="rk-v"><b class="num">{rv}{ru && <em> {ru}</em>}</b><small>{when(r.record.date, L.t)}</small></span>
             <span class="rk-v">{p ? <><b class="num">{p[0]}{p[1] && <em> {p[1]}</em>}</b><small>{when(r.period!.date, L.t)}</small></> : <><b>–</b><small>none</small></>}</span>
-            <span class="rk-gap"><i><u style={`width:${fill}%;background:${set ? C.gold : C.grey}`} /></i><small style={set ? `color:${asText(C.gold)};font-weight:650` : ''}>{!r.period ? 'nothing in the period' : set ? 'a record' : top ? 'matches it' : `${Math.max(1, Math.round((1 - r.share!) * 100))}% under`}{!wide && <span aria-hidden="true"> ›</span>}</small></span>
+            <span class="rk-gap"><i><u style={`width:${fill}%;background:${set ? C.gold : C.grey}`} /></i><small style={set ? `color:${open?.line.key === r.line.key ? onBand(C.gold) : asText(C.gold)};font-weight:650` : ''}>{!r.period ? 'nothing in the period' : set ? 'a record' : top ? 'matches it' : `${Math.max(1, Math.round((1 - r.share!) * 100))}% under`}{!wide && <span aria-hidden="true"> ›</span>}</small></span>
           </button>); })}
     </div>
   );

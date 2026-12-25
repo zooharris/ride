@@ -498,7 +498,7 @@ p { margin: 0; }
 .filterbar input { flex: 1 1 160px; min-width: 140px; max-width: 320px; min-height: 36px; }
 .menu { position: relative; }
 .menu-btn { white-space: nowrap; }
-.menu-btn .caret { margin-left: 6px; font-size: 10px; opacity: .7; }
+.menu-btn .caret { margin-left: 6px; font-size: 10px; opacity: .78; }
 .menu-list { position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; min-width: 200px; background: var(--bg-2); border: 1px solid var(--line-2); border-radius: var(--radius-s); box-shadow: var(--shadow); padding: 6px; }
 .menu-title { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); padding: 6px 10px 4px; }
 .menu-list button { display: flex; justify-content: space-between; width: 100%; text-align: left; padding: 9px 10px; border: 0; background: transparent; color: var(--ink); border-radius: 6px; cursor: pointer; font-size: 14px; }
@@ -1362,7 +1362,7 @@ a.stat-link:hover .l, a.stat-link:focus-visible .l { color: var(--ink-2); }
 .pl-blocked { display: flex; align-items: center; gap: 14px; min-height: 58px; padding: 14px 16px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--line)); background: color-mix(in srgb, var(--warn) 11%, var(--bg-2)); flex: none; }
 .pl-blocked b { display: block; font-size: 16px; color: color-mix(in srgb, var(--warn) 70%, var(--ink)); }
 .pl-blocked p { margin: 2px 0 0; font-size: 13.5px; line-height: 1.45; color: var(--ink-2); }
-.pl-blocked-icon { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--warn); color: #fff; font-weight: 800; font-size: 17px; }
+.pl-blocked-icon { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--warn); color: var(--on-color); font-weight: 800; font-size: 17px; }
 .pl-blocked .btn { flex: none; white-space: nowrap; }
 
 /* A power-only workout with no power: notice first, then Ready, then the alternatives filling what is left, scrolling inside. */

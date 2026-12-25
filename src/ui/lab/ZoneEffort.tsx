@@ -34,6 +34,8 @@ export interface ZoneEffortProps {
 }
 
 const HEART = 'var(--lc-sprint)';
+/** The orange as a headline's large figure: a step toward the ink, enough for 3 to 1 on the pale ground. */
+const LEAD_VO2 = `color-mix(in srgb, ${C.vo2} 95%, var(--ink))`;
 const tone = (z: Z) => (z.reading === 'match' ? C.good : z.reading === 'close' ? C.gold : z.reading === 'off' ? C.vo2 : 'var(--ink-3)');
 const mmss = (sec: number) => (sec < 60 ? `${Math.round(sec / 10) * 10} s` : `${Math.floor(sec / 60)} min${Math.round((sec % 60) / 10) * 10 ? ` ${Math.round((sec % 60) / 10) * 10} s` : ''}`);
 const beats = (n: number) => `${Math.abs(n)} ${Math.abs(n) === 1 ? 'beat' : 'beats'}`;
@@ -98,7 +100,7 @@ export function ZoneEffort({ efforts, powerTops, hrTops, ftp, ridingSeconds, lab
     <div class="lc-deep lc-vs ze">
       {head}
       <p class="hi-lead" style="margin:0">{worst
-        ? <>In {fine.length} of the {judged.length} power zones judged, your heart settles in or close to the heart-rate zone of the same number. In power zone {worst.zone} it settles <b style={`color:${C.vo2}`}>{beats(worst.outside!)} {worst.outside! < 0 ? 'short of' : 'above'} heart zone {worst.zone}</b>.</>
+        ? <>In {fine.length} of the {judged.length} power zones judged, your heart settles in or close to the heart-rate zone of the same number. In power zone {worst.zone} it settles <b style={`color:${LEAD_VO2}`}>{beats(worst.outside!)} {worst.outside! < 0 ? 'short of' : 'above'} heart zone {worst.zone}</b>.</>
         : <>In {judged.length === 1 ? 'the one power zone' : `all ${judged.length} power zones`} judged, your heart settles in{judged.some((z) => z.reading === 'close') ? ` or within ${GAP_BEATS} beats of` : ''} the heart-rate zone of the same number.</>}</p>
       <p class="lb-note" style="margin:0">Built from every steady effort in your rides, lined up at the moment each began and averaged. Short efforts are left out: the heart answers the legs a minute or two late, so a surge says nothing about your zones. <span class="num">{used.length} steady efforts from {rides} {rides === 1 ? 'ride' : 'rides'}{share ? ` · ${share}% of your riding time with power` : ''}.</span></p>
       {lookback}
@@ -138,7 +140,7 @@ export function ZoneEffort({ efforts, powerTops, hrTops, ftp, ridingSeconds, lab
                   {!narrow && h >= 40 && z.watts != null && <text x={x0 + sw / 2} y={yb - h / 2 + 11} text-anchor="middle" dominant-baseline="central" style="font-size:11px;fill:var(--on-color);opacity:.85">{Math.round(z.watts)} W on average</text>}
                   {!narrow && (sw < 170 ? [0, 4, 8] : [0, 2, 4, 6, 8]).filter((m) => m * 60 <= STEADY_TRACE.seconds && (m < 8 || k === n - 1)).map((m) => <text key={m} class="sc-num" x={X(k, m * 60)} y={yb + 15} text-anchor={m ? 'middle' : 'start'}>{m ? (m === 4 && sw < 170 ? '4 min' : m) : sw < 170 ? '0' : '0 min'}</text>)}
                 </g>; })}
-              {!narrow && sw * STEADY.settle / STEADY_TRACE.seconds > 20 && <><text class="sc-num" x={ax + 6} y={top + 14} style="font-weight:650;fill:var(--ink)">First {skip}:</text><text class="sc-num" x={ax + 6} y={top + 27}>settling, not counted</text></>}
+              {!narrow && sw * STEADY.settle / STEADY_TRACE.seconds > 20 && <><text class="sc-num" x={ax + 6} y={top + 14} style="font-weight:650;fill:var(--ink)">First {skip}:</text><text class="sc-num" x={ax + 6} y={top + 27} style="fill:var(--ink-2)">settling, not counted</text></>}
             </svg>
           </div>
           {narrow && <p class="lb-note" style="margin:6px 0 0">Each step is up to {span} minutes. PZ: power zone. HZ: heart-rate zone. Hatched: the first {skip}, and the zones above threshold, are not counted.</p>}

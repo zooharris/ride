@@ -148,7 +148,7 @@ export function ImprovedPage({ L }: { L: LabData }) {
       {R.lines.map((l) => { const f = figures(shown(l)), on = open?.key === l.key, m = mini(l), x = lenOf(l); return (<>
         <button key={l.key} role="listitem" class={`hv-row${on ? ' on' : ''}${m ? ' has' : ''}`} aria-pressed={on} onClick={() => setOpen(l.key)}>
           <span class={`hv-n${f ? '' : ' all'}`}>{NAME[l.key]}{f ? <small>{under(l)}</small> : <><small>{about(l)}</small><em>{rests(l, R.comparable)}</em></>}</span>
-          {f ? <><span class="hv-v"><b class="num">{f.before}</b></span><span class="hv-v"><b class="num">{f.now}</b></span><span class="hv-v"><b class="num" style={`color:${asText(shownTone(l))}`}>{f.change}</b><small>{x ? `${lengthName(x.seconds, true)} · ` : ''}counts beyond {f.beyond}</small></span></> : null}
+          {f ? <><span class="hv-v"><b class="num">{f.before}</b></span><span class="hv-v"><b class="num">{f.now}</b></span><span class="hv-v"><b class="num" style={`color:${on ? onBand(shownTone(l)) : asText(shownTone(l))}`}>{f.change}</b><small>{x ? `${lengthName(x.seconds, true)} · ` : ''}counts beyond {f.beyond}</small></span></> : null}
           <span class="hv-c">{chip(l)}</span>
         </button>
         {m && <div key={`${l.key}-lengths`} class={`hv-under${on ? ' on' : ''}`}>{m}</div>}

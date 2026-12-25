@@ -25,6 +25,7 @@
   .split > .btn::before { width: 100%; }
   /* Ten numbers in a row, and the small chips of a week, close together: each reaches as far as it can without covering its neighbor. */
   .effort-chips .chip::before, .rd-effort .chip::before { width: 100%; }
+  .chips .chip.sm::before { height: calc(100% + 12px); }
   .week-never .chip.sm::before { width: 100%; height: calc(100% + 4px); }
   .row > .row > .btn.sm.quiet::before, .ph-actions > .row > *::before, .sort-link.sort-dir::before { width: 100%; }
   /* Buttons inside a line of text, which wraps: Remove must not reach over Move. */
@@ -35,10 +36,6 @@
   /* Help and Settings at the top of a phone, 9 points apart: each takes the side that is free, and the edge of the screen. */
   .topbar .help-link::before { content: ''; position: absolute; top: -12px; bottom: -12px; left: -23px; right: -1px; }
   .topbar .help-link + .help-link::before { left: -8px; right: -16px; }
-  /* Chips that wrap onto several lines: the lines stand far enough apart for each to have its own 44. */
-  main .chips:not(:has(.ex-chip)) { row-gap: 14px; }   /* an exercise’s own chip is taller than a finger already */
-  /* A list of links or of parts that open, one under the other: each line is a finger high. */
-  .hx-up, .hx-pages a, .hx-pages .hx-secs a { min-height: 44px; box-sizing: border-box; display: flex; align-items: center; }
-  .menu-list button, .pl-pick-it, .pl-pick-find { min-height: 44px; }
-  main input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), main select:not([hidden]), .modal input:not([type="checkbox"]):not([type="radio"]), .modal select:not([hidden]) { min-height: 44px; }
+  /* Boxes to type in, the rows of a menu and the lines of Help's index stay the height they are drawn: room for a finger there
+     would be seen, so it is proposed and not made. */
 }

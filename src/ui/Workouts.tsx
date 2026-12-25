@@ -299,7 +299,7 @@ function ComingRow({ tag, s, text, dim }: { tag: string; s: TimelineStep; text: 
   return (
     <div class={`wk-nrow${dim ? ' dim' : ''}`}>
       <b class="wk-ntag">{tag}</b><i style={{ background: cols[Math.max(0, Math.min(6, s.zone - 1))] }} />
-      <b class="wk-nname">{s.name}</b><span class="wk-nlen">{stepLength(s.seconds)}</span><b class="wk-ntarget">{text}</b>
+      <b class="wk-nname">{s.name}</b><span class="wk-nlen">{stepLength(s.seconds)}</span><b class={`wk-ntarget${text.length > 16 ? ' words' : ''}`}>{text}</b>
     </div>
   );
 }

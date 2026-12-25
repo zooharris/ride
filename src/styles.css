@@ -2503,3 +2503,6 @@ html[data-theme='red'] .tile.filled :is(.tl, .num, .tunit), html[data-theme='red
 [data-theme='red'] .ad-looking i { background: #ff4a3d; }
 /* Black: the page being edited has the same gaps between its boxes as on a ride; they touched. */
 [data-theme='black'] .screen:not(.ride) .page, [data-theme='black'] .screen:not(.ride) .page .row { gap: 8px; }
+/* A target said in words ("Your best even effort") takes two lines on the Next line, so the step's own name keeps its room. */
+.wk-nname { min-width: min-content; }
+.wk-ntarget.words { white-space: normal; max-width: 112px; font-size: 17px; line-height: 1.05; text-align: right; }

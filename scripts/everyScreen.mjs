@@ -92,6 +92,8 @@ const readScreen = () => {
     const lists = []; for (let e = el.parentElement; e && e !== root.parentElement; e = e.parentElement) if (/auto|scroll/.test(getComputedStyle(e).overflowY)) lists.push(e.getBoundingClientRect());
     const rects = [...r.getClientRects()].map((b) => ({ left: b.left, right: b.right, width: b.width, top: (b.top + b.bottom) / 2 - k, bottom: (b.top + b.bottom) / 2 + k })).filter((b) => b.width > 0.5 && b.right > 0 && b.left < innerWidth && b.bottom > 0 && b.top < innerHeight && lists.every((l) => b.bottom < l.bottom && b.top > l.top));
     if (!rects.length) continue;
+    // A word broken across two lines.
+    for (const m of t.textContent.matchAll(/[\p{L}\d]{2,}/gu)) { const q = document.createRange(); q.setStart(t, m.index); q.setEnd(t, m.index + m[0].length); const tops = [...q.getClientRects()].filter((b) => b.width > 0.5).map((b) => Math.round(b.top)); if (tops.some((y) => Math.abs(y - tops[0]) > size * 0.6)) { bad.push(`broken word: "${m[0]}"`); break; } }
     // Cut: the words reach past the edge of a box that hides what is outside it, sideways.
     for (let e = el; e && e !== root.parentElement; e = e.parentElement) {
       const c = getComputedStyle(e), b = e.getBoundingClientRect();

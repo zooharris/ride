@@ -114,6 +114,7 @@ export function useRoute(): { path: string; parts: string[]; params: URLSearchPa
   useEffect(() => {
     const on = () => setRaw(read());
     addEventListener('hashchange', on);
+    on();   // an address that changed after the first drawing and before this listened: the app stood on the page before for good (25 Dec 2026)
     return () => removeEventListener('hashchange', on);
   }, []);
   const [p, q] = raw.split('?');

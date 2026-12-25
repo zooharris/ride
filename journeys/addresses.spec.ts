@@ -87,3 +87,25 @@ test('reloading in the middle of a ride: what was ridden is kept, offered on Tod
   await expect(page.locator('.ride-notice')).toHaveCount(0);
   expect((await table<{ status: string }>(page, 'recordings')).length).toBe(1);
 });
+
+/**
+ * An address that changes in the instant between the app's first drawing and its listening for changes (25 Dec 2026): the
+ * app then stood on Today for good, with the new address above it. A page opened in the first moment, in Apple's engine
+ * above all, met this: the journey of the folder that fails its check (folder.spec), four runs on GitHub's machines.
+ */
+test('an address changed the moment the app is first drawn is followed', async ({ page }, info) => {
+  test.skip(!['laptop-day', 'iphone-apple-engine'].includes(info.project.name), 'one size in each engine is enough: nothing here depends on it');
+  const s = await setUp(page, 'new');
+  await page.addInitScript(() => {
+    const seen = new MutationObserver(() => {
+      if (!document.getElementById('app')?.firstElementChild) return;
+      seen.disconnect();
+      location.hash = '#/settings/connections/folder';
+    });
+    seen.observe(document, { childList: true, subtree: true });
+  });
+  await page.reload();
+  await expect(page).toHaveURL(/#\/settings\/connections\/folder/);
+  await expect(page.locator('.stepways')).toBeVisible();
+  expect(s.problems).toEqual([]);
+});

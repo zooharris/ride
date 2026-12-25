@@ -45,7 +45,7 @@ enum FaceStyle: String, CaseIterable, Codable, Identifiable {
         case (.classic, .window): return .date
         case (.classic, .pillLeft): return .temperature
         case (.classic, .pillRight): return .wind
-        case (.horizon, .arc): return .weekMiles
+        case (.horizon, .arc): return .battery
         case (.horizon, .cellLeft): return .temperature
         case (.horizon, .cellMiddle): return .wind
         case (.horizon, .cellRight): return .rain
@@ -121,6 +121,8 @@ struct FaceConfig: Codable, Equatable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         chosen = (try? c.decode([String: Metric].self, forKey: .chosen)) ?? [:]
+        // Weekly cycling is no longer offered; a place that showed it goes back to that place's usual reading.
+        chosen = chosen.filter { $0.value != .weekMiles }
         goals = (try? c.decode(Goals.self, forKey: .goals)) ?? Goals()
         timers = (try? c.decode(Timers.self, forKey: .timers)) ?? Timers()
         showSeconds = (try? c.decode(Bool.self, forKey: .showSeconds)) ?? true

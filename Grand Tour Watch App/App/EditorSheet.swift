@@ -92,13 +92,6 @@ struct FaceEditor: View {
                 Toggle("Rider emblem", isOn: $model.config.showEmblem)
             }
             Section {
-                Picker("Weekly cycling goal", selection: $model.config.goals.weekMiles) {
-                    ForEach(Array(stride(from: 10.0, through: 600.0, by: 10.0)), id: \.self) { Text("\(Int($0)) miles").tag($0) }
-                }
-            } footer: {
-                Text("Fills the ring of the Weekly cycling complication.")
-            }
-            Section {
                 Picker("Chime", selection: $chimes.chime) {
                     ForEach(Chime.allCases) { Text($0.title).tag($0) }
                 }
@@ -174,7 +167,7 @@ struct MetricPicker: View {
                 }
             }
             Section(offersFaceSettings ? "Show here" : "") {
-                ForEach(Metric.allCases) { metric in
+                ForEach(Metric.offered) { metric in
                     Button {
                         model.set(metric, for: slot, on: face)
                         dismiss()

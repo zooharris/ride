@@ -11,6 +11,9 @@ enum Metric: String, CaseIterable, Codable, Identifiable {
 
     var id: String { rawValue }
 
+    /// What the picker lists. Weekly cycling was retired; its name stays so older saved settings still open.
+    static var offered: [Metric] { allCases.filter { $0 != .weekMiles } }
+
     var title: String {
         switch self {
         case .none: return "Off"

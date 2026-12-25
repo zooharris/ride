@@ -116,10 +116,11 @@ describe('the Library grows up, Part C, batch 2 (10 Nov 2026)', () => {
       for (let i = 1; i < levels.length; i++) {
         const [a, b] = [asks(levels[i - 1]), asks(levels[i])];
         expect(harder(b, a), `${levels[i].name} after ${levels[i - 1].name}: ${JSON.stringify([a, b])}`).toBe(true);
-        // Where that could be said both ways round, the ride with more minutes of effort comes later.
-        if (harder(a, b)) expect(b.minutes, `${levels[i].name} after ${levels[i - 1].name}`).toBeGreaterThan(a.minutes);
       }
     }
+    // It can fail: forty unbroken minutes below two halves of it, or the order these groups had by load.
+    const of = (name: string) => asks(LIBRARY.find((w) => w.name === name)!);
+    for (const [above, below] of [['Banshee Reeks', 'Whiteoak Canyon'], ['Stony Man', 'Afton'], ['Wintergreen', 'The Priest'], ['Vesuvius', 'The Priest'], ['Wintergreen', 'Vesuvius']]) expect(harder(of(above), of(below)), `${above} above ${below}`).toBe(false);
   });
   it('the page says what the order means', () => {
     const says = (id: string) => familyOrder(id, LIBRARY.filter((w) => w.tags?.series?.id === id));

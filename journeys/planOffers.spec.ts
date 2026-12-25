@@ -183,7 +183,8 @@ test('Check the plan leaves a hard ride alone when the best one is hardly better
   await looksRight(s, info, 'Check the plan, another ride offered');
   // Accepted, it is on the calendar, and the check has nothing more to say about that day.
   await page.locator('.panel.accent .stack > div', { hasText: `${WORSE}` }).last().getByRole('button', { name: 'Accept' }).first().click();
-  await expect.poll(async () => rideOf.get((await ridesPlaced(page)).find((p) => p.date === iso(at(THURSDAY)))!.workoutId)!.name).toBe(OFFERED);
+  // For an instant the day has no ride: the one replaced is taken off before the new one goes on.
+  await expect.poll(async () => rideOf.get((await ridesPlaced(page)).find((p) => p.date === iso(at(THURSDAY)))?.workoutId ?? '')?.name).toBe(OFFERED);
   expect((await check(page)).filter((o) => o.day === dayWords(THURSDAY))).toEqual([]);
   expect(s.problems).toEqual([]);
 });

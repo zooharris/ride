@@ -148,7 +148,7 @@ export function Settings({ data }: { data: AppData }) {
   }, [data.profile]);
   const dirty = bare(p) !== bare(data.profile);
   async function discard() {
-    if (!await ask('Discard the changes on this page?')) return;
+    if (!await ask('Discard the changes on this page?', { ok: 'Discard', cancel: 'Keep editing' })) return;
     setP(data.profile!); base.current = data.profile!; cleared.current.clear(); setMsg(null);
   }
   // The checks every box for a number has, here and at set-up (engine/numberChecks).
@@ -212,7 +212,7 @@ export function Settings({ data }: { data: AppData }) {
         : mode === 'add'
           ? `${head}Restore from it?\n\n${thisDevice().replace(/^t/, 'T')} is in step with your other devices, so nothing newer is replaced. The backup is combined with what you have now: where both hold the same thing, the newer version is kept, and what you have deleted since stays deleted. ${ADDED_WORDS}\n\nTo go back to exactly how things were in this backup instead, cancel and use "Put everything back as it was".`
           : `${head}Restore it?\n\nThe profile, settings, calendar, workouts, plans and day notes on ${thisDevice()} are replaced with the backup's, as they were then. A threshold or zone table the backup does not have stays as it is now. ${ADDED_WORDS}\n\nYour other devices are not changed.${standing === 'separate' ? '' : ` If ${thisDevice()} is later kept in step with them, the newer version of each thing is kept.`}`;
-      if (!await ask(words)) { input.value = ''; return; }
+      if (!await ask(words, { ok: mode === 'everywhere' ? 'Put everything back' : 'Restore' })) { input.value = ''; return; }
       const r = await restoreBackupFile(f, mode);
       if (mode === 'device' && !(await getSetting<string | null>('deviceChoice', null))) await setSetting('devicesAsk', true);
       notify();
@@ -599,7 +599,7 @@ function ImportsList() {
   if (!list.length) return null;
   const words = (b: ImportBatch) => [b.rides.length ? `${b.rides.length} ${b.rides.length === 1 ? 'activity' : 'activities'}` : '', b.wellness.length ? `${b.wellness.length} ${b.wellness.length === 1 ? 'day' : 'days'} of wellness` : ''].filter(Boolean).join(' and ');
   const undo = async (b: ImportBatch) => {
-    if (!await ask(`Undo this?\n\nIt takes out the ${words(b)} that were added from ${b.label} on ${new Date(b.at).toLocaleDateString()}. Everything that was here before stays. This can't be reversed, though you can bring the files in again.`)) return;
+    if (!await ask(`Undo this?\n\nIt takes out the ${words(b)} that were added from ${b.label} on ${new Date(b.at).toLocaleDateString()}. Everything that was here before stays. This can't be reversed, though you can bring the files in again.`, { ok: 'Take them out' })) return;
     setBusy(true);
     try { await undoImport(b.id); notify(); } finally { setBusy(false); load(); }
   };

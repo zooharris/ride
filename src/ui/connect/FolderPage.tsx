@@ -44,7 +44,7 @@ export function FolderPage() {
     const words = choice === 'sync'
       ? `Keep ${thisDevice()} in step with your other devices?\n\nIts plans, calendar, workouts, day notes and settings are combined now with the saved copy in your Intervals.icu account: where both have the same thing, the newer change is kept. From then on, a change made on any of your devices reaches the others.`
       : `Keep ${thisDevice()} separate?\n\nIt stops reading and writing the saved copy in your Intervals.icu account. What is on it now stays. A plan you make here stays here, and changes on your other devices don't arrive. It still uses Intervals.icu for your history and for sending sessions to your devices. You can turn keeping in step back on here at any time.`;
-    if (!await ask(words)) return;
+    if (!await ask(words, { ok: choice === 'sync' ? 'Keep in step' : 'Keep separate' })) return;
     setBusy(true);
     try { setDevices(await chooseDevices(choice, c?.apiKey ? c : null)); setStanding(await deviceStanding()); notify(); } finally { setBusy(false); }
   }
@@ -150,7 +150,7 @@ function NoteLock({ devices, onChange, busy, setBusy, setMsg }: { devices: Devic
   }
 
   async function turnOff() {
-    if (!await ask('Turn encryption off? The note in Intervals.icu will be written in the clear on the next sync, and your other devices will stop asking for the passphrase. Are you sure?')) return;
+    if (!await ask('Turn encryption off? The note in Intervals.icu will be written in the clear on the next sync, and your other devices will stop asking for the passphrase. Are you sure?', { ok: 'Turn off' })) return;
     setBusy(true);
     try {
       await clearLock();

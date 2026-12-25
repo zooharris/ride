@@ -6,6 +6,10 @@ import { useEffect, useRef, useState } from 'preact/hooks';
  * file was chosen at first run and nothing happened. This one is drawn by the app, so it is the same everywhere.
  *
  * The words keep the shape they had: the first paragraph is the question, the rest explains what will happen.
+ *
+ * Each button says what it does (25 Dec 2026): "Cancel the plan?" with the buttons "Cancel" and "OK" kept the plan when
+ * the rider pressed Cancel. The words of the button that goes ahead are therefore always given, and a question about
+ * cancelling something names the other button too (askWords.test).
  */
 interface Asked { text: string; ok: string; cancel: string; done: (yes: boolean) => void }
 
@@ -19,11 +23,11 @@ function next(): void {
   show(open);
 }
 
-export function ask(text: string, words?: { ok?: string; cancel?: string }): Promise<boolean> {
+export function ask(text: string, words: { ok: string; cancel?: string }): Promise<boolean> {
   // With nowhere to draw it (a test of the logic alone), the browser's own is used.
   if (!show) return Promise.resolve(typeof confirm === 'function' ? confirm(text) : true);
   return new Promise((resolve) => {
-    waiting.push({ text, ok: words?.ok ?? 'OK', cancel: words?.cancel ?? 'Cancel', done: resolve });
+    waiting.push({ text, ok: words.ok, cancel: words.cancel ?? 'Cancel', done: resolve });
     next();
   });
 }

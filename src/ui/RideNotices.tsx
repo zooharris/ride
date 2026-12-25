@@ -36,7 +36,7 @@ export function RideNotices() {
     notify();
   };
   const discard = async (r: Recording) => {
-    if (!await ask(`Discard ${r.name}?\n\nThe part you rode won't be saved anywhere.`)) return;
+    if (!await ask(`Discard ${r.name}?\n\nThe part you rode won't be saved anywhere.`, { ok: 'Discard' })) return;
     // It may have been taken up in another window while the question was open.
     if ((await unfinishedRides(currentRide()?.rec.id)).left.some((x) => x.id === r.id)) await deleteRecording(r.id);
     load();

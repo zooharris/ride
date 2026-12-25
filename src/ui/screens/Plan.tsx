@@ -141,7 +141,7 @@ export function Plan({ data }: { data: AppData }) {
 
   async function cancel(p: ActivePlan) {
     const pending = data.planned.filter((x) => x.date >= today() && x.status !== 'completed' && x.planId === p.id).length;
-    if (!await ask(`Cancel “${p.name}”? ${pending} planned session${pending === 1 ? '' : 's'} from today onward will be removed from the calendar${data.planned.some((x) => x.planId === p.id && x.icuEventId && x.status !== 'completed') ? ', from Intervals.icu and from your devices' : ''}. Sessions already done, and anything you added by hand, are kept.`)) return;
+    if (!await ask(`Cancel “${p.name}”? ${pending} planned session${pending === 1 ? '' : 's'} from today onward will be removed from the calendar${data.planned.some((x) => x.planId === p.id && x.icuEventId && x.status !== 'completed') ? ', from Intervals.icu and from your devices' : ''}. Sessions already done, and anything you added by hand, are kept.`, { ok: 'Cancel the plan', cancel: 'Keep the plan' })) return;
     setBusy(true);
     try { await cancelPlan(data, p.id); setCheck(null); await refreshPlans(); } finally { setBusy(false); }
   }
@@ -163,7 +163,7 @@ export function Plan({ data }: { data: AppData }) {
 
   const DEFAULT_AV = startingWeek(profile, weekShape(profile.hoursPerWeek));
   async function resetForm() {
-    if (!await ask('Reset the goal and your week to what was last saved?')) return;
+    if (!await ask('Reset the goal and your week to what was last saved?', { ok: 'Reset', cancel: 'Keep editing' })) return;
     const saved = await getSetting<Saved | null>('planRequest', null);
     if (saved && saved.availability.equipment) { setGoal(saved.goal); setAv(inStep(saved.availability, profile)); setMasters(saved.masters); }
     else { setGoal(DEFAULT_GOAL); setAv(DEFAULT_AV); setMasters(profile.masters); }

@@ -62,7 +62,7 @@ export function CoachPage() {
     toast({ ok: true, text: 'Saved.' });
   }
   async function discard() {
-    if (!await ask('Discard the changes on this page?')) return;
+    if (!await ask('Discard the changes on this page?', { ok: 'Discard', cancel: 'Keep editing' })) return;
     setKey(savedKey); setAuto(savedAuto); setProvider(savedProvider); setModel(savedModel);
   }
   async function test() { setTesting(true); setTested(null); setTested(await testCoach({ provider, key: key.trim(), model: model.trim() })); setTesting(false); }

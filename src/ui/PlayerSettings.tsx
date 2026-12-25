@@ -27,7 +27,7 @@ export function PlayerSettings() {
     setSim(on);
   };
   const drop = async (d: SavedDevice) => {
-    if (!await ask(`Forget ${d.name} on ${thisDevice()}?\n\nIt disconnects now. To use it again, add it again on the ride screen.`)) return;
+    if (!await ask(`Forget ${d.name} on ${thisDevice()}?\n\nIt disconnects now. To use it again, add it again on the ride screen.`, { ok: 'Forget' })) return;
     await forget(d.id);
     load();
   };

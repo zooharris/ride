@@ -82,7 +82,7 @@ export function PlanPage({ data, id, editing }: { data: AppData; id: string; edi
   }
   async function cancel() {
     const pending = sessions.filter((x) => x.date >= today() && x.status !== 'completed').length;
-    if (!await ask(`Cancel “${plan!.name}”? ${pending} planned session${pending === 1 ? '' : 's'} from today onward will be removed from the calendar${sessions.some((x) => x.icuEventId && x.status !== 'completed') ? ', from Intervals.icu and from your devices' : ''}. Sessions already done, and anything you added by hand, are kept.`)) return;
+    if (!await ask(`Cancel “${plan!.name}”? ${pending} planned session${pending === 1 ? '' : 's'} from today onward will be removed from the calendar${sessions.some((x) => x.icuEventId && x.status !== 'completed') ? ', from Intervals.icu and from your devices' : ''}. Sessions already done, and anything you added by hand, are kept.`, { ok: 'Cancel the plan', cancel: 'Keep the plan' })) return;
     setBusy(true);
     try { await cancelPlan(data, plan!.id); go('plan'); } finally { setBusy(false); }
   }

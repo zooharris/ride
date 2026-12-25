@@ -81,11 +81,11 @@ export function Builder({ data, id, copyId }: { data: AppData; id?: string; copy
   const initial = useRef({ name, purpose, family, rows: JSON.stringify(rows) });
   const dirty = name !== initial.current.name || purpose !== initial.current.purpose || family !== initial.current.family || JSON.stringify(rows) !== initial.current.rows;
   async function reset() {
-    if (dirty && !await ask('Reset the builder to where it started? Your edits here will be lost.')) return;
+    if (dirty && !await ask('Reset the builder to where it started? Your edits here will be lost.', { ok: 'Reset', cancel: 'Keep editing' })) return;
     setName(initial.current.name); setPurpose(initial.current.purpose); setFamily(initial.current.family); setRows(JSON.parse(initial.current.rows));
   }
   async function cancel() {
-    if (dirty && !saved && !await ask('Leave without saving? Your edits here will be lost.')) return;
+    if (dirty && !saved && !await ask('Leave without saving? Your edits here will be lost.', { ok: 'Leave', cancel: 'Keep editing' })) return;
     goBack('library');
   }
 

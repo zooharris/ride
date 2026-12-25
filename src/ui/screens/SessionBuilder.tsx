@@ -43,12 +43,12 @@ export function SessionBuilder({ data, kind, id, copyId }: { data: AppData; kind
   const initial = useRef(snapshot());
   const dirty = snapshot() !== initial.current;
   async function reset() {
-    if (dirty && !await ask('Reset the builder to where it started? Your edits here will be lost.')) return;
+    if (dirty && !await ask('Reset the builder to where it started? Your edits here will be lost.', { ok: 'Reset', cancel: 'Keep editing' })) return;
     const s0 = JSON.parse(initial.current) as { name: string; purpose: string; exercises: Exercise[]; minutes: number; packLb: number; effort: number; hrLow: number; hrHigh: number };
     setName(s0.name); setPurpose(s0.purpose); setExercises(s0.exercises); setMinutes(s0.minutes); setPackLb(s0.packLb); setEffort(s0.effort); setHrLow(s0.hrLow); setHrHigh(s0.hrHigh);
   }
   async function cancel() {
-    if (dirty && !await ask('Leave without saving? Your edits here will be lost.')) return;
+    if (dirty && !await ask('Leave without saving? Your edits here will be lost.', { ok: 'Leave', cancel: 'Keep editing' })) return;
     goBack('library');
   }
   const walkSpec = { minutes, zoneLow: hrLow, zoneHigh: hrHigh, packKg: packLb ? packLb / 2.2 : undefined };

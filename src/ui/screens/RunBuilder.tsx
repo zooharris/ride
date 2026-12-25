@@ -54,12 +54,12 @@ export function RunBuilder({ data, id, copyId }: { data: AppData; id?: string; c
   const initial = useRef(snapshot());
   const dirty = snapshot() !== initial.current;
   async function reset() {
-    if (dirty && !await ask('Reset the builder to where it started? Your edits here will be lost.')) return;
+    if (dirty && !await ask('Reset the builder to where it started? Your edits here will be lost.', { ok: 'Reset', cancel: 'Keep editing' })) return;
     const s0 = JSON.parse(initial.current) as { name: string; purpose: string; where: 'outdoor' | 'treadmill'; rows: Row[] };
     setName(s0.name); setPurpose(s0.purpose); setWhere(s0.where); setRows(s0.rows);
   }
   async function cancel() {
-    if (dirty && !await ask('Leave without saving? Your edits here will be lost.')) return;
+    if (dirty && !await ask('Leave without saving? Your edits here will be lost.', { ok: 'Leave', cancel: 'Keep editing' })) return;
     goBack('library');
   }
 

@@ -78,17 +78,17 @@ export function ThresholdHistoryPanel({ kind, stamp, onChanged, open }: { kind: 
     const v = Number(draft.value);
     const bad = check(draft.from, v);
     if (bad) { toast({ ok: false, text: bad }); return; }
-    if (was == null && list.some((e) => e.from === draft.from) && !await ask(`There is already an entry from ${day(draft.from)}. Replace it?`)) return;
+    if (was == null && list.some((e) => e.from === draft.from) && !await ask(`There is already an entry from ${day(draft.from)}. Replace it?`, { ok: 'Replace' })) return;
     void act(was == null ? `Added: ${v} ${K.unit} from ${day(draft.from)}.` : `Changed to ${v} ${K.unit} from ${day(draft.from)}.`, () => (was == null ? setHistoryEntry(K.key, draft.from, v) : changeHistoryEntry(K.key, was, draft.from, v)));
   };
   const remove = async (e: ThresholdEntry) => {
-    if (!await ask(`Remove the entry "${e.value} ${K.unit} from ${day(e.from)}"?\n\nActivities from that day on are then scored with the entry before it${list.length === 1 ? ' (there is none: your setting now is used)' : ''}. You can add it again.`)) return;
+    if (!await ask(`Remove the entry "${e.value} ${K.unit} from ${day(e.from)}"?\n\nActivities from that day on are then scored with the entry before it${list.length === 1 ? ' (there is none: your setting now is used)' : ''}. You can add it again.`, { ok: 'Remove' })) return;
     void act('Removed.', () => removeHistoryEntry(K.key, e.from));
   };
   const use = async (s: Suggestion) => {
     const inside = sorted(h).filter((e) => e.from > s.from && (!s.to || e.from <= s.to)).length;
     const open = !s.to ? `\n\nThis stretch has no end yet, so every entry of ${APP_SHORT_NAME}'s from ${day(s.from)} on is replaced, and your FTP in Settings becomes ${s.value} W.` : '';
-    if (!await ask(`Use your device's ${s.value} W ${periodWords(s, day)}?\n\n${APP_SHORT_NAME}'s history takes ${s.value} W for that stretch${inside ? `, in place of the ${inside === 1 ? 'entry' : `${inside} entries`} inside it` : ''}, and carries on after it as it was.${open} The rides in it are worked out again.`)) return;
+    if (!await ask(`Use your device's ${s.value} W ${periodWords(s, day)}?\n\n${APP_SHORT_NAME}'s history takes ${s.value} W for that stretch${inside ? `, in place of the ${inside === 1 ? 'entry' : `${inside} entries`} inside it` : ''}, and carries on after it as it was.${open} The rides in it are worked out again.`, { ok: `Use ${s.value} W` })) return;
     void act(`${s.value} W used ${periodWords(s, day)}.`, () => useDevicePeriod(s));
   };
   const choose = async (v: FtpScoring) => {

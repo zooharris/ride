@@ -182,7 +182,7 @@ export function Onboarding() {
       const sum = await backupSummaryOf(f);
       if (!sum.ok) { setErr(sum.words); input.value = ''; return; }
       setWorking(null);
-      if (!await ask(`${backupMade(sum.exportedAt)}\n\nIt holds ${sum.words}.\n\nRestore it? Everything in it is brought onto ${thisDevice()} as it was then, and ${APP_SHORT_NAME} opens with it.\n\nYour other devices are not changed. If ${APP_SHORT_NAME} finds its saved copy from them, it asks what to do, and if you keep this device in step, the newer version of each thing is kept.`)) { input.value = ''; return; }
+      if (!await ask(`${backupMade(sum.exportedAt)}\n\nIt holds ${sum.words}.\n\nRestore it? Everything in it is brought onto ${thisDevice()} as it was then, and ${APP_SHORT_NAME} opens with it.\n\nYour other devices are not changed. If ${APP_SHORT_NAME} finds its saved copy from them, it asks what to do, and if you keep this device in step, the newer version of each thing is kept.`, { ok: 'Restore' })) { input.value = ''; return; }
       setWorking('Restoring. With a long history this can take a minute or two. Keep this page open.');
       const again = enterAgainWords(await restoreBackupFile(f, 'device'));
       if (again) { setWorking(null); await ask(again, { ok: 'Continue', cancel: 'Close' }); }

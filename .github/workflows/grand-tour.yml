@@ -64,7 +64,11 @@ jobs:
       - name: Photograph it
         continue-on-error: true
         timeout-minutes: 20
+        env:
+          MSG: ${{ github.event.head_commit.message }}
         run: |
+          # Two faces prove the build draws; "[allfaces]" in the commit message photographs every one.
+          FACES="touring newyear"; case "$MSG" in *"[allfaces]"*) FACES="touring classic horizon pilot chrono diver christmas newyear";; esac
           xcrun simctl list devices available > logs/2-devices.txt
           DEV=$(xcrun simctl list devices available | grep "Apple Watch Ultra" | tail -1 | grep -oE "[0-9A-F]{8}-[0-9A-F-]{27}")
           [ -n "$DEV" ] || DEV=$(xcrun simctl list devices available | grep "Apple Watch" | tail -1 | grep -oE "[0-9A-F]{8}-[0-9A-F-]{27}")
@@ -74,7 +78,7 @@ jobs:
           xcrun simctl install "$DEV" "$APP"
           xcrun simctl privacy "$DEV" grant location $B || true
           xcrun simctl location "$DEV" set 38.9500,-77.3500 || true
-          for f in touring classic horizon pilot chrono diver christmas newyear; do
+          for f in $FACES; do
             xcrun simctl launch --terminate-running-process "$DEV" $B -face $f -chime off 2>&1 | tee -a logs/2-devices.txt
             sleep 14; xcrun simctl io "$DEV" screenshot "logs/$f.png"
           done

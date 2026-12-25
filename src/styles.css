@@ -1576,7 +1576,7 @@ html[data-theme] .screen.ride.car .tile:not(.filled):not(.map):not(.empty-place)
 .ap-pic.blank { align-items: center; justify-content: center; border-radius: 10px; box-shadow: inset 0 0 0 2.5px #19C6E8; color: #19C6E8; font-size: 40px; font-weight: 300; }
 .ap-key { display: flex; justify-content: space-between; font-size: 15px; font-weight: 700; color: var(--lk-unit); }
 .ap-key span { display: flex; align-items: center; gap: 6px; } .ap-key i { flex: none; width: 13px; height: 13px; border-radius: 4px; }
-[data-theme='day'] .ap-pic i:not([class]), [data-theme='day'] .ap-key i:not([class]) { background: #d5deec; }
+[data-theme='day'] .ap-pic i:is(:not([class]), [class='']), [data-theme='day'] .ap-key i:not([class]) { background: #d5deec; }
 /* The builder (boards 238 and 239). */
 .bd-cap { font-size: 16px; font-weight: 800; text-shadow: var(--lk-edge-cap); }
 .bd-nums { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
@@ -1646,7 +1646,7 @@ html[data-theme] .tile.empty-place { background: rgba(0,0,0,.18) !important; box
 [data-theme='red'] .nthumb i.e { box-shadow: inset 0 0 0 1.5px rgba(255,74,61,.6); color: #ff4a3d; }
 [data-theme='red'] .ap-pic.blank { box-shadow: inset 0 0 0 2.5px #ff4a3d; color: #ff4a3d; }
 [data-theme='red'] .bd-way:not(.on) .bd-row i { background: rgba(255,74,61,.3); }
-[data-theme='black'] .ap-pic i:not([class]), [data-theme='black'] .ap-key i:not([class]), [data-theme='black'] .bd-way:not(.on) .bd-row i:not(.m) { background: #3a3d44; }
+[data-theme='black'] .ap-pic i:is(:not([class]), [class='']), [data-theme='black'] .ap-key i:not([class]), [data-theme='black'] .bd-way:not(.on) .bd-row i:not(.m) { background: #3a3d44; }
 /* Your pages, three across (Fable's stage 3 correction): twelve fit with no scrolling, and the grid fills the screen. */
 .pg-screen { display: flex; flex-direction: column; }
 .pg-screen .pg-grid { flex: 1 1 0; min-height: 0; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(4, minmax(0, 1fr)); gap: 8px; }
@@ -2497,4 +2497,9 @@ html[data-theme='red'] .tile.filled :is(.tl, .num, .tunit), html[data-theme='red
 [data-theme='red'] .next-turn.start .nt-icon, [data-theme='red'] .next-turn .nt-icon { color: #ff4a3d; }
 /* Red night: a switch that is off showed only its dot, and the dot beside "Looking" was a dark blue-green. */
 [data-theme='red'] .sw2:not(.on) { box-shadow: inset 0 0 0 1.5px #ff4a3d; }
+[data-theme='black'] .sw2:not(.on) { box-shadow: inset 0 0 0 1.5px #7b808a; }
+/* Night: the number boxes in the pictures of pages, and their square in the key, stood out too little from the card. */
+[data-theme='night'] .ap-pic i:is(:not([class]), [class='']), [data-theme='night'] .ap-key i:not([class]) { background: #5672ab; }
 [data-theme='red'] .ad-looking i { background: #ff4a3d; }
+/* Black: the page being edited has the same gaps between its boxes as on a ride; they touched. */
+[data-theme='black'] .screen:not(.ride) .page, [data-theme='black'] .screen:not(.ride) .page .row { gap: 8px; }

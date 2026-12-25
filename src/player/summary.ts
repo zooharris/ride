@@ -109,7 +109,7 @@ function stepAverages(samples: Sample[], tl: TimelineStep[], stops: Stops): Arra
 }
 
 /** Each step ridden: its averages and how much of it was on target. `band(step)` gives the step's band, in watts (by 'power') or bpm (by 'hr'). */
-export function stepStats(samples: Sample[], tl: TimelineStep[], band: (s: TimelineStep) => { low: number; high: number }, by: 'power' | 'hr' | 'breath' = 'power', stops: Stops = []): StepStats[] {
+export function stepStats(samples: Sample[], tl: TimelineStep[], band: (s: TimelineStep) => { low: number; high: number } | undefined, by: 'power' | 'hr' | 'breath' = 'power', stops: Stops = []): StepStats[] {
   const ridden = stepAverages(samples, tl, stops);
   return tl.map((step, k) => {
     const xs = samples.filter((s) => s.s === step.index);
@@ -125,8 +125,8 @@ export function stepStats(samples: Sample[], tl: TimelineStep[], band: (s: Timel
       avgHr: ridden[k].hr != null ? Math.round(ridden[k].hr!) : undefined,
       maxHr: h.length ? Math.max(...h) : undefined,
       avgVe: v.length ? Math.round(mean(v)! * 10) / 10 : undefined,
-      // A sprint is all out and has no target, so no part of it was on or off one.
-      onTarget: step.step.allOut ? undefined : by === 'breath'
+      // A sprint is all out and has no target, so no part of it was on or off one; nor has a step ridden by feel.
+      onTarget: step.step.allOut || !b ? undefined : by === 'breath'
         ? (v.length ? v.filter((x) => x >= b.low && x <= b.high).length / v.length : undefined)
         : by === 'hr'
         ? (h.length ? h.filter((x) => x >= b.low && x <= b.high).length / h.length : undefined)

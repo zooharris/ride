@@ -25,7 +25,7 @@ import { hrAnswer, hrLearn, hrLearns, hrResumed, hrStatus, hrStepStart, hrTick, 
 import { db, getSetting, setSetting } from '../data/db';
 import { putRecording, patchRecording, getRecording } from '../player/rides';
 import { BEAT_MS, holdRide, releaseRide } from '../player/inHand';
-import { markMine, onlyKnown } from '../engine/known';
+import { knownFtp, markMine, onlyKnown } from '../engine/known';
 import { bandOf, breathShown, ewma, settle, type Settled } from '../player/smooth';
 import type { Recording } from '../player/types';
 import { hrCue, type Cue, type CueState } from '../player/hrCue';
@@ -173,8 +173,9 @@ export function startRide(setup: RideSetup): void {
   setSimEffort(false);
   if (setup.workout?.test === 'ramp') setSimRamp();
   const timeline = steps;
-  const targetOf = setup.basis === 'hr'
-    ? (s: TimelineStep, scale: number) => (hasTarget(s, 'hr') ? targetBand(s, 'hr', setup.profile, scale).mid : undefined)
+  // A ride by feel, its number not known, has no target to record beside what was ridden.
+  const targetOf = setup.basis === 'hr' || (!setup.byBreath && !knownFtp(setup.profile))
+    ? (s: TimelineStep, scale: number) => (hasTarget(s, setup.basis, setup.profile) ? targetBand(s, setup.basis, setup.profile, scale).mid : undefined)
     : undefined;
   const engine = new RideEngine({ timeline, ftp: setup.profile.ftp, basis: setup.basis, mode: setup.mode, autoPause: setup.autoPause, guard: setup.guard, targetOf }, now);
   engine.scale = setup.scale;
@@ -335,7 +336,7 @@ function second(now: number) {
   if (step && step.index !== a.bandStep) { a.band = { count: 0 }; a.bandStep = step.index; a.cueState = { lastTone: a.cueState.lastTone, hist: a.cueState.hist }; a.cue = undefined; }
   if (!byHr && !byBreath && a.live.watts != null && a.engine.phase === 'riding') {
     a.markerWatts = ewma(a.markerWatts, a.live.watts);
-    if (step && hasTarget(step, 'power')) {
+    if (step && hasTarget(step, 'power', a.setup.profile)) {
       const b = targetBand(step, 'power', a.setup.profile, a.engine.scale);
       a.band = settle(a.band, bandOf(a.shownWatts ?? a.markerWatts, b.low, b.high));
     }
@@ -344,12 +345,12 @@ function second(now: number) {
   const adjusting = byHr && a.timeline.length > 0 && a.engine.mode === 'erg';
   if (byHr && a.live.bpm != null && a.engine.phase === 'riding') {
     a.markerBpm = ewma(a.markerBpm, a.live.bpm);
-    if (step && hasTarget(step, 'hr')) {
+    if (step && hasTarget(step, 'hr', a.setup.profile)) {
       const b = targetBand(step, 'hr', a.setup.profile);
       a.band = settle(a.band, bandOf(a.shownBpm ?? a.markerBpm, b.low, b.high));
     }
     // A step with no target in beats a minute has nothing to be told off for, whatever went before it.
-    if (step && !hasTarget(step, 'hr')) a.cue = undefined;
+    if (step && !hasTarget(step, 'hr', a.setup.profile)) a.cue = undefined;
     else if (step && !adjusting) {
       const b = targetBand(step, 'hr', a.setup.profile);
       const c = hrCue(a.cueState, lastHr(10), b, step.noFloor, a.engine.wall(now));

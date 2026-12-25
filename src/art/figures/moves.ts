@@ -23,7 +23,7 @@ const squatB = but(squatA, { hip: [-0.26, 0.5, 0], pel: [36, 0, 0], chest: [40, 
 // ── Dumbbell Romanian deadlift ───────────────────────────────────────────────────────────────────
 // The arms hang: they swing from the shoulder just enough to keep the dumbbells over the feet.
 const rdlA: Pose = { ...STAND, aR: { swing: [11.5, 0.572, 0.19], e: [-1, 0, 0.5] }, aL: { swing: [11.5, 0.572, -0.19], e: [-1, 0, -0.5] } };
-const rdlB = but(rdlA, { hip: [-0.23, 0.85, 0], pel: [72, 0, 0], chest: [74, 0, 0], head: [-14, 0], aR: { swing: [-12, 0.565, 0.19] }, aL: { swing: [-12, 0.565, -0.19] } });
+const rdlB = but(rdlA, { hip: [-0.222, 0.868, 0], pel: [72, 0, 0], chest: [74, 0, 0], head: [-14, 0], aR: { swing: [-12, 0.565, 0.19] }, aL: { swing: [-12, 0.565, -0.19] } });
 const rdlMid = but(rdlA, { hip: [-0.12, 0.9, 0], pel: [36, 0, 0], chest: [37, 0, 0], head: [-7, 0], aR: { swing: [-5, 0.555, 0.19] }, aL: { swing: [-5, 0.555, -0.19] } });
 
 // ── Push-up and planks: the body turns as one piece about the toes ───────────────────────────────

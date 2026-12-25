@@ -100,10 +100,11 @@ export function climbWords(plan: Pick<Plan, 'weeks' | 'projection'>, from: strin
 export function saidTruly(plan: Plan, req: Pick<PlanRequest, 'goal' | 'start' | 'notBefore' | 'assessment'>): Plan {
   const from = req.notBefore && req.notBefore > req.start ? req.notBefore : req.start;
   const onlyTaper = req.goal.kind === 'event' && plan.weeks.length > 0 && plan.weeks.every((w) => w.phase === 'taper');
+  const noWeek = !plan.weeks.some((w) => w.phase === 'recovery' || ((w.phase === 'base' || w.phase === 'build' || w.phase === 'peak') && !w.needs?.eventWeek));
   const tired = req.goal.kind === 'event' && plan.formOnDay < fixedNumbers().form.fresh;
   const end = plan.projection[plan.projection.length - 1], now = Math.round(req.assessment.fitness.ctl);
   const decisions = plan.decisions.map((d) => {
-    if (onlyTaper && /^0 base weeks, 0 build, 0 peak, 0 recovery/.test(d)) return 'There is no full week of training before the event, so the plan has no base, build or peak weeks. It is all taper.';
+    if (noWeek && /^0 base weeks, 0 build, 0 peak, 0 recovery/.test(d)) return `There is no full week of training before the event, so the plan has no base, build or peak weeks.${onlyTaper ? ' It is all taper.' : ''}`;
     if (!plan.weeks.some((w) => w.phase === 'recovery')) d = d.replace(/^A recovery week every \d weeks(?: for a [a-z ]+)?\. /, '');
     if (onlyTaper && end && /^Your fitness is \d+ today/.test(d)) return `Your fitness is ${now} today${req.assessment.fitness.ctl ? '' : ', because no training is on record yet'}${plan.requiredCtl ? `, and the goal needs about ${plan.requiredCtl}` : ''}. If you do every session, it is expected to be about ${Math.round(end.ctl)} on the day of the event, ${day(end.date)}.`;
     return / aims for a climb of no more than /.test(d) ? `${d}${climbWords(plan, from)}` : d;

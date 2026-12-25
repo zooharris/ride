@@ -410,7 +410,7 @@ async function planLayout(data: AppData, active: ActivePlan): Promise<Array<{ st
   const curve = (await getSetting<{ curve: PowerCurve } | null>('powerCurve', null))?.curve;
   const original = onScale(ownScale(active), () => generatePlan({ start: first, notBefore: active.start, goal: g, availability: active.availability, basis: profile.basis, masters: active.masters, profile, away: active.away,
     assessment: assess({ today: today(), profile, rides: data.rides, wellness: data.wellness, planned: data.planned, powerCurve: curve }) }));
-  const budgetOf = new Map(original.weeks.map((w) => [w.start, w.eased ? Math.round(w.targetTss / w.eased) : w.targetTss]))   // as it was placed: before a week could be eased;
+  const budgetOf = new Map(original.weeks.map((w) => [w.start, w.eased ? Math.round(w.targetTss / w.eased) : w.targetTss]));   // as it was placed: before a week could be eased
   const weeks: PlanWeekSummary[] = active.weeks?.length
     ? active.weeks.map((w) => ({ ...w, budget: budgetOf.get(w.start) }))
     : original.weeks.map((w) => ({ start: w.start, phase: w.phase, label: w.label, tss: Math.round(w.tss), budget: w.targetTss }));

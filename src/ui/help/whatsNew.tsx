@@ -2,7 +2,7 @@ import { BIKE_COMPUTER_NAME } from '../../appName';
 import { useEffect, useState } from 'preact/hooks';
 import { db, getSetting, setSetting } from '../../data/db';
 import { APP_SHORT_NAME } from '../../appName';
-import { EASY_TOP_PCT, SPRINT_SECONDS, STC_MOST } from './figures';
+import { EASE_DAYS, EASY_TOP_PCT, SPRINT_SECONDS, STC_MOST } from './figures';
 
 /**
  * What's new (25 Nov 2026): shown once after an update, and kept in Help. The newest entry is first. Each entry says
@@ -12,6 +12,11 @@ import { EASY_TOP_PCT, SPRINT_SECONDS, STC_MOST } from './figures';
 export interface NewsEntry { id: string; date: string; items: Array<{ title: string; text: string; help?: string }> }
 
 export const WHATS_NEW: NewsEntry[] = [
+  {
+    id: '2026-12-25', date: '25 December 2026', items: [
+      { title: 'An event’s priority now shapes the plan', text: `A plan tapers fully for an A event, eases only for the last ${EASE_DAYS} days before a B event, and does not ease for a C event, which you ride as hard training. Plans already on your calendar stay as they are until you edit them, and the edit page says what would change.`, help: 'plan-priority' },
+    ],
+  },
   {
     id: '2026-12-24b', date: '24 December 2026, evening', items: [
       { title: '61 new rides', text: 'The Library has 61 more rides, from recovery rides of 20 minutes to a four-hour ride with something to do in each part. They are yours to choose. Plans do not use them yet. Many other rides have clearer words and cues.', help: 'library' },

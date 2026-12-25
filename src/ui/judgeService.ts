@@ -31,7 +31,8 @@ import { readsContext } from './reads';
 import { allWorkouts, findWorkout, notify, type AppData } from './store';
 import { judgeTheDay, type DayJudgeInput, type DayJudgment, type DayOption, type DaySession } from '../engine/dayJudge';
 import { ownRecommendation, ownScale } from './planService';
-import { applyPlan, changeSig, changeWords, getActivePlan, goalWords, movePlanned, pruneOrphanWorkouts, recentNoteLines, rejectedSigs, replan, replacePlanned, storeSessionWorkout, withTimeout, type ActivePlan, type Recommended } from './planService';
+import { noHardDays } from '../engine/eventPriority';
+import { applyPlan, builtGoal, changeSig, changeWords, getActivePlan, goalWords, movePlanned, pruneOrphanWorkouts, recentNoteLines, rejectedSigs, replan, replacePlanned, storeSessionWorkout, withTimeout, type ActivePlan, type Recommended } from './planService';
 
 /**
  * The re-check thinks (1 Nov 2026), Part C: the coach's judgment of the day.
@@ -125,6 +126,9 @@ function adviceIn(check: Replan): string {
 /** The set of fixed numbers a day is judged with: the plan's own, so a correction to them never brings a suggestion of its own to a plan already placed; with no plan, today's. */
 const planNumbers = (active: ActivePlan | null): NumbersSet => (active ? ownScale(active).numbers ?? 1 : NUMBERS_NOW);
 
+/** A ride that asks for hard work: not one for the days that ease before an event, or its own day. Openers are made for those days. */
+const isHard = (w: Workout) => w.kind === 'ride' && ['tempo', 'sweetspot', 'threshold', 'vo2max', 'anaerobic', 'test'].includes(w.family) && !/openers/i.test(`${w.name} ${w.subtitle ?? ''}`);
+
 /** Everything the judgment is made from. */
 export async function judgeInputs(data: AppData, check?: Replan | null, date = today()): Promise<JudgeInputs> {
   // The coach's gate for Apple Health (coach/gate): everything below is worked out from what the coach may have.
@@ -214,13 +218,13 @@ export async function judgeInputs(data: AppData, check?: Replan | null, date = t
     // A session held back is still known to the app's own check of the coach's changes, so the day is not filled twice.
     // A kept reason may be the coach's or the app's own words about a morning's readings: the workout's purpose stands in for it.
     if (given.has(p.id)) sessions.push({ ref, date: p.date, kind: w.kind, name: w.subtitle ? `${w.name} (${w.subtitle})` : w.name, ...toldOf(w, profile), purpose: (held ? undefined : reasonFor(p, w)) ?? w.purpose, status, handPlaced: hand });
-    checkSessions.push({ ref, id: p.id, date: p.date, kind: w.kind, name: w.name, minutes: minutesOf(w), done: p.status === 'completed', handPlaced: hand, workoutKey: keyOf(w), ...(forTrainerOnly(w) ? { trainerOnly: true } : {}) });
+    checkSessions.push({ ref, id: p.id, date: p.date, kind: w.kind, name: w.name, minutes: minutesOf(w), done: p.status === 'completed', handPlaced: hand, workoutKey: keyOf(w), ...(forTrainerOnly(w) ? { trainerOnly: true } : {}), ...(isHard(w) ? { hard: true } : {}) });
   }
 
   // 7. The plan.
   const plan: string[] = [];
   if (active) {
-    plan.push(`Plan "${active.name}": ${goalWords(active.goal)}; runs ${active.start} to ${active.goalDate} (${plural(Math.max(0, Math.round((Date.parse(active.goalDate) - Date.parse(date)) / 864e5)), 'day')} left).`);
+    plan.push(`Plan "${active.name}": ${goalWords(active.goal, active.builtFor)}; runs ${active.start} to ${active.goalDate} (${plural(Math.max(0, Math.round((Date.parse(active.goalDate) - Date.parse(date)) / 864e5)), 'day')} left).`);
     const weeks = [...(active.weeks ?? [])].sort((a, b) => a.start.localeCompare(b.start));
     const cur = weeks.filter((w) => w.start <= date).pop();
     const next = weeks.find((w) => w.start > date);
@@ -268,7 +272,7 @@ export async function judgeInputs(data: AppData, check?: Replan | null, date = t
   const checkWorkouts: CheckWorkout[] = [];
   const ref = (w: Workout) => {
     let r = refOf.get(w.id);
-    if (!r) { r = `W${refOf.size + 1}`; refOf.set(w.id, r); checkWorkouts.push({ ref: r, id: w.id, kind: w.kind, name: w.name, minutes: minutesOf(w), key: keyOf(w), ...(forTrainerOnly(w) ? { trainerOnly: true } : {}) }); }
+    if (!r) { r = `W${refOf.size + 1}`; refOf.set(w.id, r); checkWorkouts.push({ ref: r, id: w.id, kind: w.kind, name: w.name, minutes: minutesOf(w), key: keyOf(w), ...(forTrainerOnly(w) ? { trainerOnly: true } : {}), ...(isHard(w) ? { hard: true } : {}) }); }
     return r;
   };
   const days: PacketDay[] = [];
@@ -298,7 +302,7 @@ export async function judgeInputs(data: AppData, check?: Replan | null, date = t
   const appView = check ? check.changes.map(changeWords) : [];
 
   const packet: PacketInput = { date, rider, morning, notes, activities, week, calendar: sessions, plan, params, days, catalogue, appView, ...(stc ? { stc: true } : {}) };
-  return { packet, check: { today: date, horizon: HORIZON, availability: av, away, sessions: checkSessions, workouts: checkWorkouts, ...(ceilings ? { ceilingMinutes: ceilings } : {}) }, sig: signatureOf(data, date), active };
+  return { packet, check: { today: date, horizon: HORIZON, availability: av, away, ...(active && noHardDays(builtGoal(active)) ? { noHard: noHardDays(builtGoal(active)) } : {}), sessions: checkSessions, workouts: checkWorkouts, ...(ceilings ? { ceilingMinutes: ceilings } : {}) }, sig: signatureOf(data, date), active };
 }
 
 // ---- asking ------------------------------------------------------------------
@@ -544,7 +548,7 @@ export async function dayJudgment(data: AppData, date = today()): Promise<DayJud
   return judgeTheDay({
     date, readiness: ready, setAside, loads: loadsOf(data.rides),
     yesterdayKind, morningAfterCost, performance, week,
-    hours: av?.hours, rideAllowed: (d) => !kindAllowed('ride', d, { availability: av, away }), outdoor: (d) => !!av?.outdoor[dowOf(d)], rides,
+    hours: av?.hours, rideAllowed: (d) => !kindAllowed('ride', d, { availability: av, away }), outdoor: (d) => !!av?.outdoor[dowOf(d)], rides, ...(active && noHardDays(builtGoal(active)) ? { noHard: noHardDays(builtGoal(active)) } : {}),
   });
 }
 

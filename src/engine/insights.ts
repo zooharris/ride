@@ -487,6 +487,13 @@ const expected = (plan: InsightPlan, d: string) => { let v: Fitness | undefined;
 const expectedToday = (plan: InsightPlan, t: string) => { const v = expected(plan, t); return v && plan.expectedNow != null ? { ...v, ctl: plan.expectedNow } : v; };
 const cap = (v: Verdict, far: boolean): Verdict => (far && v.strength === 'clear' ? { ...v, strength: 'likely', why: 'this is a forecast, and a forecast is a range. The evidence so far agrees, but the day is still some way off.' } : v);
 
+/** A C event is ridden as training: the question does not apply to it. */
+function trainingEvent(f: InsightFacts): NotShown | undefined {
+  const p = f.plan;
+  if (p?.goal.kind !== 'event' || p.goal.priority !== 'C' || p.goalDate < f.today) return undefined;
+  return { id: 'event', ask: QUESTIONS.event, reason: `${p.goal.name || 'Your event'} is a C event, which you ride as hard training. Your plan does not lead up to it, so there is nothing to be on course for. “Am I following my plan, and is it working?” answers how your training is going.` };
+}
+
 export function event(f: InsightFacts): Answer | undefined {
   const plan = f.plan;
   if (!plan || plan.goal.kind !== 'event') return undefined;
@@ -503,7 +510,7 @@ export function event(f: InsightFacts): Answer | undefined {
   pieces.push({ id: 'online', points: gap >= -move ? 'yes' : 'no', support: daysApart(plan.start, t) >= 14 ? 'good' : 'thin', title: gap >= -move ? 'Your fitness is where the plan expected.' : 'Your fitness is behind the plan’s line.', text: `The plan expected ${r0(exp.ctl)} today; you are at ${r0(now.ctl)}. ${moveWords(f, move)}`, figure: { value: `${r0(now.ctl)}`, label: `plan expected ${r0(exp.ctl)}` }, see: { chart: 'fitness', label: 'fitness, fatigue and form' }, spark: 'fitness' });
   if (plan.requiredCtl > 0) {
     const forecast = plan.forecast?.length ? end.ctl : end.ctl + gap;
-    pieces.push({ id: 'needed', points: forecast >= plan.requiredCtl ? 'yes' : 'no', support: 'good', title: forecast >= plan.requiredCtl ? `The plan leads to the fitness ${name} needs.` : `The plan stops short of what ${name} needs.`, text: `${name} wants fitness of about ${plan.requiredCtl}, the level at which the day is hard but finished well. Carried forward from today over what is on your calendar, your fitness reaches about ${r0(forecast)} by ${day(end.date)}${taper ? ', when the taper starts' : ''}.`, figure: { value: `${r0(forecast)}`, label: `needs ${plan.requiredCtl}` }, see: { chart: 'fitness', label: 'fitness, fatigue and form' } });
+    pieces.push({ id: 'needed', points: forecast >= plan.requiredCtl ? 'yes' : 'no', support: 'good', title: forecast >= plan.requiredCtl ? `The plan leads to the fitness ${name} needs.` : `The plan stops short of what ${name} needs.`, text: `${name} wants fitness of about ${plan.requiredCtl}, the level at which the day is hard but finished well. Carried forward from today over what is on your calendar, your fitness reaches about ${r0(forecast)} by ${day(end.date)}${taper ? plan.goal.priority === 'B' ? ', when the plan begins to ease' : ', when the taper starts' : ''}.`, figure: { value: `${r0(forecast)}`, label: `needs ${plan.requiredCtl}` }, see: { chart: 'fitness', label: 'fitness, fatigue and form' } });
   }
   const need = (f.assessment.longestRide.value ?? 0);
   if (need > 0) pieces.push({ id: 'longest', points: 'level', support: 'thin', title: `Your longest ride in eight weeks is ${hm(need / 3600)}.`, text: 'An event asks more of your long ride than of any other session. This is where yours stands.', figure: { value: hm(need / 3600), label: 'longest ride' }, see: { measure: 'longest', label: 'longest ride, each week' }, spark: 'longest' });
@@ -659,7 +666,7 @@ export interface Insights { answers: Answer[]; notShown: NotShown[] }
 
 /** Every question that applies to this rider, answered; the ones that cannot be are listed with the reason. */
 export function insights(f: InsightFacts): Insights {
-  const out: Array<Answer | NotShown | undefined> = [fitter(f), ready(f), profile(f), enough(f), event(f), goal(f), plan(f), mix(f), health(f)];
+  const out: Array<Answer | NotShown | undefined> = [fitter(f), ready(f), profile(f), enough(f), trainingEvent(f) ?? event(f), goal(f), plan(f), mix(f), health(f)];
   const answers: Answer[] = [], notShown: NotShown[] = [];
   for (const a of out) { if (!a) continue; if ('reason' in a) notShown.push(a); else answers.push(a); }
   return { answers, notShown };

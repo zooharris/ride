@@ -18,6 +18,7 @@ import { changedSince, findingsOf, limiterChanged, pastTense, type Finding, type
 import { applyPlan, buildPlan, cancelPlan, changeSig, defaultPlanName, ensureFindings, type Recommended, freshData, getActivePlan, getPlans, markChecked, planIn, planScale, overlapping, rejectChanges, renamePlan, replan, type ActivePlan } from '../planService';
 import { changeKey, type Change, type Replan } from '../../engine/adapt';
 import type { Availability, Plan as GeneratedPlan } from '../../engine/planner';
+import { judgedOn } from '../../engine/eventPriority';
 import { eventDateProblem, usualKm, type Goal } from '../../engine/goals';
 import { hoursText } from '../../engine/goals';
 import { addDays, today } from '../../engine/load';
@@ -252,7 +253,7 @@ export function Plan({ data }: { data: AppData }) {
         <div id="plan-result">
           <section class="section">
             <div class="panel" style={`border-color:${verdictColor(plan.verdict)}`}>
-              <b style={`color:${verdictColor(plan.verdict)}`}>{verdictLabel(plan.verdict)}</b>
+              <b style={`color:${verdictColor(plan.verdict)}`}>{plan.priority === 'C' ? 'Ridden as training' : verdictLabel(plan.verdict)}</b>
               <p style="margin-top:6px;font-size:14px;line-height:1.55">{plan.advice}</p>
               <p class="muted small" style="margin-top:8px">{plan.demand.why}</p>
             </div>
@@ -261,7 +262,7 @@ export function Plan({ data }: { data: AppData }) {
           <section class="section">
             <h2 style="margin-bottom:12px">Fitness projection</h2>
             <div class="panel">
-              <Projection now={assessment.fitness.ctl} series={plan.projection} required={plan.requiredCtl} taperStart={plan.weeks.find((w) => w.phase === 'taper')?.start} goalDate={plan.goalDate} />
+              <Projection now={assessment.fitness.ctl} series={plan.projection} required={plan.requiredCtl} taperStart={judgedOn(goal, plan.weeks)} eases={plan.priority === 'B'} goalDate={plan.goalDate} />
             </div>
           </section>
 
@@ -276,7 +277,7 @@ export function Plan({ data }: { data: AppData }) {
           <section class="section">
             <h2>Why it looks like this</h2>
             <ul class="muted small" style="margin:8px 0 0;padding-left:18px;line-height:1.55">
-              {plan.decisions.map((d, i) => <li key={i} style="margin-bottom:6px">{d}</li>)}
+              {[...(plan.priorityWords ? [plan.priorityWords] : []), ...plan.decisions].map((d, i) => <li key={i} style="margin-bottom:6px">{d}</li>)}
             </ul>
           </section>
 
@@ -332,12 +333,12 @@ export function Plan({ data }: { data: AppData }) {
   );
 }
 
-function Projection({ now, series, required, taperStart, goalDate }: { now: number; series: Fitness[]; required: number; taperStart?: string; goalDate: string }) {
+function Projection({ now, series, required, taperStart, eases, goalDate }: { now: number; series: Fitness[]; required: number; taperStart?: string; /** The start is a B event's easing, not a taper. */ eases?: boolean; goalDate: string }) {
   if (series.length < 2) return null;
   const fmt = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   const ti = taperStart ? series.findIndex((f) => f.date === taperStart) : -1;
   const markers = [];
-  if (ti > 0) markers.push({ index: ti, label: 'taper starts' });
+  if (ti > 0) markers.push({ index: ti, label: eases ? 'easing starts' : 'taper starts' });
   const last = series[series.length - 1];
   return (
     <div>
@@ -360,7 +361,7 @@ function Projection({ now, series, required, taperStart, goalDate }: { now: numb
         bands={formBands()}
         readout={(i) => { const f = series[i]; return `${fmt(f.date)}, with that day’s sessions done · fitness ${Math.round(f.ctl)} · fatigue ${Math.round(f.atl)} · form ${f.tsb > 0 ? '+' : ''}${Math.round(f.tsb)}`; }}
       />
-      <p class="faint small" style="margin-top:8px">Fitness is {Math.round(now)} today and is expected to be {Math.round(ti > 0 ? series[ti].ctl : last.ctl)}{ti > 0 ? ' when the taper starts' : ` by ${fmt(goalDate)}`}. Form is {last.tsb > 0 ? '+' : ''}{Math.round(last.tsb)} on {fmt(last.date)}. Tap or hover over the chart for any day.</p>
+      <p class="faint small" style="margin-top:8px">Fitness is {Math.round(now)} today and is expected to be {Math.round(ti > 0 ? series[ti].ctl : last.ctl)}{ti > 0 ? eases ? ' when the plan begins to ease' : ' when the taper starts' : ` by ${fmt(goalDate)}`}. Form is {last.tsb > 0 ? '+' : ''}{Math.round(last.tsb)} on {fmt(last.date)}. Tap or hover over the chart for any day.</p>
       {tooMuchWords(series) && <p class="small" style="margin-top:8px">{tooMuchWords(series)}</p>}
     </div>
   );

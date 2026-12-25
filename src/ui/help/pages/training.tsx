@@ -3,7 +3,7 @@ import { metricNames, midSentence } from '../../../engine/metrics';
 import type { Article } from '../articles';
 import { Facts, Note, Sec, Step, Steps, Table } from '../parts';
 import { Shot } from '../Shot';
-import { EASY_MIDDLE, EASY_RIDDEN_PCT, EASY_TOP_PCT, EXAMPLE_FTP, LEAST_ROAD, LEAST_TRAINER, points, RANGE_KINDS, REAL_RPM, REAL_STEP_POINTS, SPRINT_SECONDS, STC_MOST, SWEET_MIDDLE, wattsAt } from '../figures';
+import { EASE_DAYS, EASY_MIDDLE, EASY_RIDDEN_PCT, EASY_TOP_PCT, EXAMPLE_FTP, LEAST_ROAD, LEAST_TRAINER, points, RANGE_KINDS, REAL_RPM, REAL_STEP_POINTS, SPRINT_SECONDS, STC_MOST, SWEET_MIDDLE, wattsAt } from '../figures';
 import { COACH_KEEPS, keyWords } from '../../dataWords';
 
 /**
@@ -207,20 +207,20 @@ export const TRAINING_PAGES: Article[] = [
 
   // ---- Plan ----------------------------------------------------------------------------------------------------------
   page('plan', P_SET, {
-    id: 'plan-goal', title: 'Choose a goal', summary: 'A plan can prepare you for an event on a date, or for one of five other goals.', related: ['plan-week', 'plan-shape'],
+    id: 'plan-goal', title: 'Choose a goal', summary: 'A plan can prepare you for an event on a date, or for one of five other goals.', related: ['plan-priority', 'plan-week', 'plan-shape'],
     body: () => (
       <>
         <p class="h-lead">The goal decides what kind of work your plan leads up to. If you already have a plan, select <b>Build a new plan</b> on the Plan page to open the form.</p>
         <Shot name="plan-new" alt="Choosing a goal" />
         <Table head={['Goal', 'What it prepares you for', 'What you enter']} rows={[
-          ['An event on a date', 'You will be ready for one particular ride. It can be a century (a ride of 100 miles), a gran fondo (a long mass-start ride), a climbing event, a time trial, a fast group ride or race, a multi-day tour, or something else.', 'Enter the date, the kind of event, the distance and, if you know it, the climbing.'],
+          ['An event on a date', 'You will be ready for one particular ride. It can be a century (a ride of 100 miles), a gran fondo (a long mass-start ride), a climbing event, a time trial, a fast group ride or race, a multi-day tour, or something else.', 'Enter the date, the kind of event, the distance and, if you know it, the climbing. Then choose its priority: A, B or C.'],
           ['Raise FTP', 'You will be able to hold more power in a steady effort.', 'Enter the FTP you want to reach.'],
           ['Raise VO2max', 'Your body will be able to use more oxygen, which gives you more power for efforts of several minutes.', 'Enter the number of weeks.'],
           ['Ride longer comfortably', 'You will be able to ride for more hours without fading.', 'Enter the length of ride you want.'],
           ['Lose weight', 'You will do steady riding that supports losing weight.', 'A target weight is optional.'],
           ['General fitness', 'You will stay fit, with no end point to reach.', 'Enter the number of weeks.'],
         ]} />
-        <p>Every goal except an event has a length of 4 to 24 weeks. For an event, {APP_SHORT_NAME} estimates how demanding the day will be and how much fitness you need for it, and plans toward that.</p>
+        <p>Every goal except an event has a length of 4 to 24 weeks. For an event, {APP_SHORT_NAME} estimates how demanding the day will be and how much fitness you need for it, and plans toward that. Its priority decides how much the plan eases before it: see <a href="#/help/plan-priority">An event’s priority: A, B or C</a>.</p>
       </>
     ),
   }),
@@ -277,7 +277,7 @@ export const TRAINING_PAGES: Article[] = [
           ['Only if needed', 'Walks and runs appear only on days when you cannot use the bike.', 'Mobility appears only after the long ride and after strength.'],
         ]} />
         <Sec>What to expect from runs</Sec>
-        <p>Runs in a plan are easy and are guided by heart rate. The plan never places one on the day before a hard ride or on the day after the long ride. You get at most two a week in the early weeks and one a week once the riding becomes hard. There are none in the last week before an event.</p>
+        <p>Runs in a plan are easy and are guided by heart rate. The plan never places one on the day before a hard ride or on the day after the long ride. You get at most two a week in the early weeks and one a week once the riding becomes hard. There are none in the last week before an A event, or in the {EASE_DAYS} days before a B event.</p>
       </>
     ),
   }),
@@ -335,9 +335,27 @@ export const TRAINING_PAGES: Article[] = [
         ]} />
         <p>Whatever holds you back most, according to your data, gets a quarter more of its own kind of work.</p>
         <Sec>Recovery weeks and the taper</Sec>
-        <p>Every third or fourth week is a recovery week, at about 60% of the usual total, so that your body can adapt to the training. Before an event the plan ends with a taper: one or two easier weeks that let you arrive fresh. In the week of the event itself, the days before it have only short, easy rides and rest.</p>
+        <p>Every third or fourth week is a recovery week, at about 60% of the usual total, so that your body can adapt to the training. Before an A event the plan ends with a taper: one or two easier weeks that let you arrive fresh. In the week of the event itself, the days before it have only short, easy rides and rest. B and C events have no taper: see <a href="#/help/plan-priority">An event’s priority: A, B or C</a>.</p>
         <Sec>The names of the weeks</Sec>
         <p>Weeks are labeled base, build, peak and taper. The labels describe how far along the plan is, from general riding to the most demanding work to the final easier days. They are not rules. An easy ride or a short run is right on any day that calls for it.</p>
+      </>
+    ),
+  }),
+  page('plan', P_HOW, {
+    id: 'plan-priority', title: 'An event’s priority: A, B or C', summary: 'The priority you give an event decides how much the plan eases before it.', related: ['plan-goal', 'plan-shape', 'changing-edit'],
+    body: () => (
+      <>
+        <p class="h-lead">Fresh legs take days or weeks of easier training. An event’s priority says how much training you are willing to give up for them.</p>
+        <Table head={['Priority', 'What the plan does before the event', 'How the plan is judged']} rows={[
+          ['A, your main goal', 'The plan builds toward it and tapers fully: one easier week, or two in a plan of ten weeks or more, and then only short, easy rides in the days before it.', 'The plan says whether your fitness is expected to reach what the event needs when the taper starts.'],
+          ['B, it matters, but not most', `Training goes on as usual until the last ${EASE_DAYS} days. Those days have rides of an hour at most.`, 'The plan says whether your fitness is expected to reach what the event needs when those days begin. You will be less fresh than for an A event.'],
+          ['C, hard training', 'Nothing eases. The event counts as one of its week’s hard days, and it takes the place of the week’s longest ride if it lasts an hour and a half or more.', 'The plan is not judged against the event.'],
+        ]} />
+        <p>Before a B or C event the recovery weeks stay where they would have been, so one can fall just before the event. Every plan ends on the day of its event. Make the day after it easy, or rest.</p>
+        <Sec>Changing the priority</Sec>
+        <p>Select <b>Edit plan</b> and choose another. <b>Preview changes</b> lists each session before anything moves. A plan made before 25 December 2026 has the full taper of an A event, whatever its priority says, until you edit it.</p>
+        <Sec>Two events in one season</Sec>
+        <p>A plan leads to one event. For two, make a second plan that starts after the first event.</p>
       </>
     ),
   }),
@@ -407,7 +425,7 @@ export const TRAINING_PAGES: Article[] = [
         <p class="h-lead">Select <b>Build the plan</b> to see the result. Nothing is on your calendar yet, so you can change your answers and build it again.</p>
         <Shot name="plan" alt="The finished plan" />
         <Table head={['Part of the result', 'What it tells you']} rows={[
-          ['The verdict', 'The first line says whether the plan is on track, close to the goal or short of it, with advice. If your goal has no fitness figure to reach, the line says that instead.'],
+          ['The verdict', 'The first line says whether the plan is on track, close to the goal or short of it, with advice. If your goal has no fitness figure to reach, the line says that instead. A C event is ridden as training, so its plan is not judged against it.'],
           ['Fitness projection', 'A chart shows how your fitness should rise if you do every session. A dashed line marks the fitness your goal needs.'],
           [`Weekly ${load()}`, `Each week’s planned ${load()} is a bar, colored by its stage: base, build, peak or taper. The lower bars are recovery weeks. Today and your event are marked. Hold the pointer over a week, or tap it, to see its name and figure.`],
           ['Why it looks like this', 'The planner’s decisions are given in plain sentences.'],

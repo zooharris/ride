@@ -5,6 +5,7 @@ import type { PlannedSession, PlanWeek } from './planner';
 import type { Goal } from './goals';
 import { formZone } from './formZones';
 import type { Fitness } from './types';
+import { cutNote } from './priorityWords';
 
 /**
  * What the plan page says about a plan (24 Dec 2026). Every sentence here is worked out from the plan as it was built:
@@ -14,12 +15,14 @@ import type { Fitness } from './types';
 
 const day = (iso: string, withWeekday = false) => new Date(iso + 'T00:00:00').toLocaleDateString(undefined, { ...(withWeekday ? { weekday: 'long' as const } : {}), month: 'short', day: 'numeric' });
 export const forDate = day;
-export const whenWords = (tapers: boolean) => (tapers ? ' at the start of the taper' : ' at the end of the plan');
+/** When fitness is judged: at the start of an A event's taper, when a B event's plan begins to ease, or at the end. */
+export type Eases = boolean | 'days';
+export const whenWords = (tapers: Eases) => (tapers === 'days' ? ' when the plan begins to ease' : tapers ? ' at the start of the taper' : ' at the end of the plan');
 const points = (x: number) => `${x.toFixed(1)} ${x.toFixed(1) === '1.0' ? 'point' : 'points'}`;
 const loading = (w: Pick<PlanWeek, 'phase'>) => w.phase === 'base' || w.phase === 'build' || w.phase === 'peak';
 
 /** What the plan does to fitness, from its own line: where it starts, where it ends up and how fast that is. */
-export function fitnessWords(o: { now: number; required: number; projected: number; from: string; by: string; tapers: boolean; max: number; raised: boolean }): string {
+export function fitnessWords(o: { now: number; required: number; projected: number; from: string; by: string; tapers: Eases; max: number; raised: boolean }): string {
   const now = Math.round(o.now), weeks = (Date.parse(o.by) - Date.parse(o.from)) / (7 * 864e5), rate = weeks >= 1 ? (o.projected - now) / weeks : 0;
   const pace = rate >= 0.05 ? `, which is about ${points(rate)} a week on average` : '';
   const line = `Your fitness is ${now} today${o.now ? '' : ', because no training is on record yet'}${o.required ? `, and the goal needs about ${o.required}` : ''}. If you do every session, the plan is expected to take it to about ${o.projected}${whenWords(o.tapers)}, ${day(o.by)}${pace}.`;
@@ -29,7 +32,7 @@ export function fitnessWords(o: { now: number; required: number; projected: numb
 }
 
 /** The plan's reason about fitness when it is already what the goal needs: what the plan does with it, from the plan's own line. */
-export function alreadyFitWords(goal: Goal, fitness: number, required: number, projected: number, tapers: boolean): string {
+export function alreadyFitWords(goal: Goal, fitness: number, required: number, projected: number, tapers: Eases): string {
   const now = Math.round(fitness), by = projected - now;
   const does = by < -2 ? `The training in this plan is less than it takes to stay at that level, so your fitness is expected to ease to about ${projected}${whenWords(tapers)}.`
     : by <= 2 ? `It holds your fitness close to where it is: about ${projected}${whenWords(tapers)}.`
@@ -59,10 +62,10 @@ const hourWords = (h: number): string => (h === 0.5 ? 'half an hour' : h === 1 ?
  * at the pace those figures give, and for no more weeks than it has; more riding is the fitness line's own sum.
  * All the figures are the whole numbers shown beside it.
  */
-export function closeGap(o: { now: number; projected: number; required: number; days: number; event: boolean; trainingWeeks: number; /** Hours that a whole training week of the plan fills, on average, and the hours the rider gave. */ filled: number; given: number }): string {
+export function closeGap(o: { now: number; projected: number; required: number; days: number; event: boolean; /** An event the plan eases for over its last week: an A event. */ freshForIt?: boolean; trainingWeeks: number; /** Hours that a whole training week of the plan fills, on average, and the hours the rider gave. */ filled: number; given: number }): string {
   const now = Math.round(o.now), gap = o.required - o.projected, hours = hourWords(hoursToClose(gap, o.days));
   if (now >= o.required) return `About ${hours} more riding each week, on top of this plan, would keep it at ${o.required}.`;
-  if (o.event && !o.trainingWeeks) return 'There is no full week of training before the event, which is too little time to raise your fitness. This plan does not try to: it keeps you riding a little and leaves you fresh for the day.';
+  if (o.event && !o.trainingWeeks) return `There is no full week of training before the event, which is too little time to raise your fitness. This plan does not try to${o.freshForIt === false ? '' : ': it keeps you riding a little and leaves you fresh for the day'}.`;
   if (o.event && o.trainingWeeks < 4) return `There ${o.trainingWeeks === 1 ? 'is one full week' : `are ${o.trainingWeeks} full weeks`} of training before the event, and fitness rises slowly, so most of what you will have on the day you have already.`;
   const more = `about ${hours} more riding each week, on top of this plan, would`, full = o.given && o.filled >= o.given * 0.85 ? ` The plan’s training weeks already fill ${o.filled >= o.given ? `the ${hourWords(Math.round(o.given * 2) / 2)}` : `about ${hourWords(Math.round(o.filled * 2) / 2)} of the ${hourWords(Math.round(o.given * 2) / 2)}`} you gave, so that takes more time in your week.` : '';
   const rate = (o.projected - now) / (o.days / 7), weeks = Math.ceil(gap / rate);
@@ -81,7 +84,7 @@ export function fewerHardWords(stops: Array<'no-day' | 'rest' | 'beside'>): stri
 }
 
 /** One week's line on the plan page: what kind of week it is, and its load against the week it should be read beside. */
-export function phaseNote(w: PlanWeek, weeks: PlanWeek[]): string {
+export function phaseNote(w: PlanWeek, weeks: PlanWeek[], event?: Goal): string {
   const load = midSentence(metricNames().load), i = weeks.indexOf(w);
   const rides = w.sessions.filter((s) => s.kind === 'ride'), hard = hardKinds(w.sessions);
   const than = (ref: PlanWeek | undefined, name: string): string => {
@@ -92,15 +95,16 @@ export function phaseNote(w: PlanWeek, weeks: PlanWeek[]): string {
   // A first week that started part-way through is not a week to measure others by.
   const whole = weeks.filter((x) => loading(x) && !x.needs?.mostlyAway && !(x === weeks[0] && partWeek(x)));
   const biggest = whole.reduce<PlanWeek | undefined>((m, x) => (!m || x.tss > m.tss ? x : m), undefined);
-  if (w.needs?.eventWeek) return 'The event is this week. What is planned before it keeps your legs moving and leaves you fresh.';
+  const cut = event && cutNote(event, w.start);
+  if (w.needs?.eventWeek) return cut || 'The event is this week. What is planned before it keeps your legs moving and leaves you fresh.';
   if (w.phase === 'taper') return `This is a taper week: you train less so that your fatigue falls before the event.${than(biggest, 'the biggest week of the plan')}`;
   const before = weeks.slice(0, i).reverse().find((x) => whole.includes(x));
-  if (w.phase === 'recovery') return `This is a recovery week, so that your body can absorb the training before it.${than(before, 'the last full training week')}`;
+  if (w.phase === 'recovery') return `This is a recovery week, so that your body can absorb the training before it.${than(before, 'the last full training week')}${cut ?? ''}`;
   const kind = { base: 'This is a base week', build: 'This is a build week', peak: 'This is a peak week' }[w.phase];
   const easy = rides.reduce((t, s) => t + contribution(s.workout).at.easy, 0), all = rides.reduce((t, s) => t + contribution(s.workout).minutes, 0);
   const what = !rides.length ? '.' : w.sessions.some((s) => s.type === 'test') ? `, and it holds a test.${hard.length ? '' : ' Its other rides are easy.'}`
     : !hard.length ? ', and every ride in it is easy or long.' : `. Its hard riding is ${list(hard)}${easy > all / 2 ? ', and more than half of the riding time is easy' : ''}.`;
-  return `${kind}${what}${partWeek(w) && i === 0 ? '' : than(before, 'the training week before it')}`;
+  return `${kind}${what}${partWeek(w) && i === 0 ? '' : than(before, 'the training week before it')}${cut ?? ''}`;
 }
 /** Whether a plan's first week began after some of its days had gone. */
 const partWeek = (w: PlanWeek) => { const first = w.sessions[0]?.date; return !!first && first > w.start; };

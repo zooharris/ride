@@ -60,6 +60,8 @@ export interface ShopContext {
   library: ShopLibrary;
   /** An event's date, for the runs guard and the openers. */
   eventDate?: string;
+  /** A C event later this week, on this day: a hard ride, or a long one, for the days around it (engine/eventPriority). */
+  eventDay?: { dow: number; long: boolean };
   /** The longest ride the goal wants before the taper, seconds (0 when none). */
   requiredLongest: number;
   /** Quality families held from the calendar for this week (a re-check that keeps them). */
@@ -191,6 +193,7 @@ export function shopWeek(needs: WeekNeeds, slotsIn: Slot[], ctx: ShopContext, fi
   const longDays: number[] = [];
   const hardDays: number[] = [];
   const strengthDays: number[] = [];
+  if (ctx.eventDay) (ctx.eventDay.long ? longDays : hardDays).push(ctx.eventDay.dow);
 
   const variety = (w: Workout) => {
     const id = w.libraryId ?? w.id;

@@ -1,7 +1,8 @@
+import { judgedOn } from '../../engine/eventPriority';
 import { fullNameTip } from '../glossary';
 import { metricNames, midSentence } from '../../engine/metrics';
 import { loadsOf } from '../../engine/metrics';
-import { planIn, plannedFitness } from '../planService';
+import { builtGoal, planIn, plannedFitness } from '../planService';
 import { ProgressCoach } from '../ProgressCoach';
 import { workoutLinks } from '../../engine/compareRides';
 import { useEffect, useMemo, useState } from 'preact/hooks';
@@ -43,7 +44,7 @@ function useInsights(L: LabData) {
       curves: L.curves, tests: L.tests.map((x) => ({ date: x.date, vo2: x.result?.vo2maxMlKgMin, vt1: x.result?.breath?.vt1?.watts, vt2: x.result?.breath?.vt2?.watts })),
       ftpHistory: [...L.measures.values('ftp').entries()].map(([date, ftp]) => ({ date, ftp })).sort((a, b) => a.date.localeCompare(b.date)),
       ftp: knownFtp(profile) ?? undefined, lthr: profile.lthr,
-      plan: L.plan ? { goal: L.plan.goal, start: L.plan.start, goalDate: L.plan.goalDate, requiredCtl: planIn(L.plan).requiredCtl, projection: planIn(L.plan).projection ?? [], name: L.plan.name, expectedNow: plannedFitness(L.data, planIn(L.plan), t), taperStart: L.plan.weeks?.find((w) => w.phase === 'taper')?.start,
+      plan: L.plan ? { goal: builtGoal(L.plan), start: L.plan.start, goalDate: L.plan.goalDate, requiredCtl: planIn(L.plan).requiredCtl, projection: planIn(L.plan).projection ?? [], name: L.plan.name, expectedNow: plannedFitness(L.data, planIn(L.plan), t), taperStart: judgedOn(builtGoal(L.plan), L.plan.weeks),
         forecast: L.series.length ? projectFitness(L.series[L.series.length - 1], data.planned, data.mine, L.plan.goalDate, data.profile) : undefined } : null,
       planned: data.planned.filter((p) => p.planId && findWorkout(data.mine, p.workoutId)).map((p) => ({ date: p.plannedFor ?? p.date, status: p.status })),
       weekStartOf: (d) => weekStart(d), pounds: pounds(profile),

@@ -6,7 +6,9 @@ import { useEffect, useState } from 'preact/hooks';
 import { How } from '../lab/Scope';
 import type { AppData } from '../store';
 import { findWorkout, sessionHref, setCurrentEquipment } from '../store';
-import { applyPlan, cancelPlan, changeSig, freshData, getActivePlan, getPlans, planIn, putPlan, rebuildPlan, rejectChanges, stayWords, renamePlan, replan, type ActivePlan, type PlanWeekSummary, plannedFitness } from '../planService';
+import { judgedOn } from '../../engine/eventPriority';
+import { builtAsAWords, priorityWords, willChangeWords } from '../../engine/priorityWords';
+import { applyPlan, builtGoal, cancelPlan, changeSig, freshData, getActivePlan, getPlans, planIn, putPlan, rebuildPlan, rejectChanges, stayWords, renamePlan, replan, type ActivePlan, type PlanWeekSummary, plannedFitness } from '../planService';
 import { changeKeys, type Change, type Replan } from '../../engine/adapt';
 import { weekSummary, type Availability, type AwayRange, type Plan as GeneratedPlan, type PlannedSession } from '../../engine/planner';
 import { contribution } from '../../engine/contribution';
@@ -73,7 +75,7 @@ export function PlanPage({ data, id, editing }: { data: AppData; id: string; edi
   // Carried forward over what is on the calendar now, the one way everywhere (week.ts projectFitness).
   const projection = series.length ? projectFitness(series[series.length - 1], data.planned, data.mine, plan.goalDate, data.profile) : [];
 
-  const taperStart = (plan.weeks ?? []).find((w) => w.phase === 'taper')?.start, atTaper = projection.find((f) => f.date === taperStart);
+  const taperStart = judgedOn(builtGoal(plan), plan.weeks), atTaper = projection.find((f) => f.date === taperStart);
 
   async function rename(n: string) {
     await renamePlan(plan!.id, n);
@@ -112,6 +114,7 @@ export function PlanPage({ data, id, editing }: { data: AppData; id: string; edi
         {status !== 'finished' && <button class="btn danger sm" onClick={cancel} disabled={busy}>Cancel plan</button>}
       </div>
 
+      {plan.goal.kind === 'event' && <p class="muted small" style="margin-top:12px">{eventWords(plan)}</p>}
       {plan.away && plan.away.length > 0 && (
         <p class="muted small" style="margin-top:12px">Away: {plan.away.map((r) => `${range(r)}${r.note ? ` (${r.note})` : ''}`).join('; ')}.</p>
       )}
@@ -145,7 +148,7 @@ export function PlanPage({ data, id, editing }: { data: AppData; id: string; edi
           {tooMuchWords(projection) && <p class="small" style="margin-top:6px">{tooMuchWords(projection)}</p>}
           <p class="faint small" style="margin-top:6px">
             {now != null && expected != null ? `Fitness today ${Math.round(now)}; the plan expected about ${Math.round(expected)} by now. ` : now != null ? `Fitness today ${Math.round(now)}. ` : ''}
-            {projection.length ? `If you do every session on your calendar, it is expected to be about ${Math.round((atTaper ?? projection[projection.length - 1]).ctl)} ${atTaper ? 'when the taper starts' : 'at the end of the plan'}, ${fmtDate((atTaper ?? projection[projection.length - 1]).date, { month: 'short', day: 'numeric' })}.` : ''}
+            {projection.length ? `If you do every session on your calendar, it is expected to be about ${Math.round((atTaper ?? projection[projection.length - 1]).ctl)} ${atTaper ? builtGoal(plan).kind === 'event' && plan.builtFor === 'B' ? 'when the plan begins to ease' : 'when the taper starts' : 'at the end of the plan'}, ${fmtDate((atTaper ?? projection[projection.length - 1]).date, { month: 'short', day: 'numeric' })}.` : ''}
           </p>
         </div>
       </section>
@@ -189,6 +192,14 @@ export function PlanPage({ data, id, editing }: { data: AppData; id: string; edi
   );
 }
 
+/** What the event's priority did to this plan, from its own weeks; for a plan built before priorities counted, that it did nothing. */
+function eventWords(plan: ActivePlan): string {
+  const goal = plan.goal, built = builtGoal(plan);
+  if (goal.kind !== 'event' || built.kind !== 'event') return '';
+  if (!plan.builtFor && goal.priority !== 'A') return builtAsAWords(goal.priority);
+  return priorityWords({ priority: built.priority, date: goal.date, weeks: plan.weeks ?? [], from: plan.start, eventMinutes: plan.eventMinutes });
+}
+
 /** The plan's weeks with each week's load as it stands on the calendar now (moves and swaps included). */
 function weeksOf(plan: ActivePlan, sessions: PlannedWorkout[], mine: Workout[], rider?: Profile | null): PlanWeekSummary[] {
   const load = new Map<string, number>();
@@ -227,6 +238,7 @@ function EditPlan({ data, plan }: { data: AppData; plan: ActivePlan }) {
   const [endDate, setEndDate] = useState(plan.goalDate);
   const upcoming = plan.start > today();
   const [startDate, setStartDate] = useState(plan.start);
+  const willChange = willChangeWords(goal, plan.goal.kind === 'event' ? plan.builtFor : goal.kind === 'event' ? goal.priority : undefined);
   const [preview, setPreview] = useState<{ plan: GeneratedPlan; changes: Change[]; stay: PlannedWorkout[] } | null>(null);
   const [ticked, setTicked] = useState<Set<string>>(new Set());
   const [busy, setBusyDoing] = useState<false | 'save' | 'preview'>(false);
@@ -302,6 +314,7 @@ function EditPlan({ data, plan }: { data: AppData; plan: ActivePlan }) {
         <div class="panel"><div class="form">
           {upcoming && <div class="field"><label>Starts on</label><input type="date" value={startDate} min={today()} onInput={(e) => setStartDate((e.target as HTMLInputElement).value || startDate)} /></div>}
           <GoalFields goal={goal} setGoal={setGoal} profile={profile} equipment={av.equipment} fixedKind was={plan.goal.kind} starts={upcoming ? startDate : today()} endDate={endDate} setEndDate={setEndDate} />
+          {willChange && <p class="goal-note" style="grid-column:1/-1">{willChange}</p>}
         </div></div>
       </section>
 

@@ -56,6 +56,8 @@ export interface DayJudgeInput {
   /** Hours available on each day of the week (index 0 = Sunday), and which days allow a ride; without a plan, none. */
   hours?: number[];
   rideAllowed?: (date: string) => boolean;
+  /** Days that no hard ride may be moved to (engine/eventPriority noHardDays). */
+  noHard?: { from: string; to: string };
   /** Whether a day is ridden outdoors; without a plan, not known. */
   outdoor?: (date: string) => boolean;
   /** Library rides that may go on today (the right setting for today). */
@@ -184,6 +186,7 @@ function changesFor(stance: Stance, input: DayJudgeInput, reasons: string[]): Re
   const freeDay = ({ minutes, trainerOnly }: DaySession): string | undefined => {
     const end = addDays(t, 7 - ((dowOf(t) + 6) % 7) - 1);   // the week's last day (Sunday)
     for (let d = addDays(t, 1); d <= end; d = addDays(d, 1)) {
+      if (input.noHard && d >= input.noHard.from && d <= input.noHard.to) continue;
       if (input.rideAllowed && !input.rideAllowed(d)) continue;
       if (trainerOnly && input.outdoor?.(d)) continue;
       if (input.hours && input.hours[dowOf(d)] * 60 < minutes) continue;

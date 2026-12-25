@@ -17,7 +17,7 @@ import { clock, garminSendable, workoutStats } from '../../engine/workout';
 import { fmtDate, plannedOn, shortDay, weekStart } from '../derived';
 import type { PlannedWorkout, Ride, Workout } from '../../engine/types';
 import { KIND_LABEL, KindDot } from './Plan';
-import { eventName, eventOn, getPlans, restBefore, type ActivePlan } from '../planService';
+import { eventName, eventNote, eventOn, getPlans, restBefore, type ActivePlan } from '../planService';
 import { sentRowWord, WeekSendButton } from '../SendButton';
 import { type PlanDays } from '../../library/sendWhere';
 import { ChangeSheet, WorkoutPicker, moveSession, replaceSession } from '../ChangeSheet';
@@ -171,7 +171,7 @@ export function Calendar({ data, params }: { data: AppData; params?: URLSearchPa
                   <div class={`cal-day${isToday ? ' today' : ''}${flash === d ? ' focused' : ''} ${dnd.dropClass(d)}`} key={d} data-date={d}>
                     <div class="d" id={`day-${d}`}>{fmtDate(d, { weekday: 'short' })}<b>{Number(d.slice(8))}</b></div>
                     <div class="c">
-                      {event && <a class="cal-item" href={`#/plan/${event.id}`} style="border-color:var(--today)"><div class="t"><b>{eventName(event)}</b><span>Event · the day your plan leads to</span></div></a>}
+                      {event && <a class="cal-item" href={`#/plan/${event.id}`} style="border-color:var(--today)"><div class="t"><b>{eventName(event)}</b><span>{eventNote(event)}</span></div></a>}
                       {rides.length === 0 && restBefore(planDays, data.planned, d) && <span class="faint small">Rest</span>}
                       {plans.map((p) => {
                         const w = findWorkout(data.mine, p.workoutId);

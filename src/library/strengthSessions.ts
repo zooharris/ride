@@ -26,7 +26,7 @@ export interface StrengthSessionDef {
   /** Exercises to do fast: the reps say so. */
   fast?: string[];
   purpose: string;
-  /** The rider adds it; a plan never chooses it (Nordic curls: they need a rider who knows the movement, and make the hamstrings sore). */
+  /** The rider adds it; a plan never chooses it (Nordic curls and the sissy squat: each needs a rider who has learned it, and is hard on the hamstrings or the knees). */
   byHand?: true;
 }
 

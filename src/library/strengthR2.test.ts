@@ -87,12 +87,12 @@ describe('strength round 2 as proposed', () => {
     expect(new Set(mine.map((w) => w.strength!.focus))).toEqual(new Set(['legs', 'upper', 'full']));
     for (const s of STRENGTH_R2) expect(s.ids).not.toContain('bench-leg-extension');
   });
-  it('a plan never chooses a Nordic curl session: the rider adds it', async () => {
+  it('a plan never chooses a Nordic curl or sissy squat session: the rider adds it', async () => {
     const L = await on(), { shopLibrary } = await import('../engine/planner');
     const offered = L.readyMadeSessions(['bodyweight', 'glute-ham-bench']).map((w) => w.id), shop = shopLibrary('power', ['bodyweight', 'glute-ham-bench'], []).strength;
-    for (const id of ['lib-sq-r2-heavy-legs-ghb-nordic', 'lib-sq-r2-heavy-legs-ghb-nordic-full']) expect(offered).toContain(id);
+    for (const id of ['lib-sq-r2-heavy-legs-ghb-nordic', 'lib-sq-r2-heavy-legs-ghb-nordic-full', 'lib-sq-r2-heavy-legs-ghb-front']) expect(offered).toContain(id);
     expect(shop.some((w) => w.id === 'lib-sq-r2-heavy-legs-ghb')).toBe(true);
-    for (const w of shop) expect(w.exercises!.map((e) => e.name).join(), w.name).not.toMatch(/Nordic curl/);
+    for (const w of shop) expect(w.exercises!.map((e) => e.name).join(), w.name).not.toMatch(/Nordic curl|Sissy/);
   });
   it('names the Roman chair and the captain’s chair as two different things', async () => {
     const L = await on(), names = [...L.HOME_EQUIPMENT, ...L.GYM_EQUIPMENT].map(([, w]) => w);

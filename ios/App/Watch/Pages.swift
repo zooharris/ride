@@ -923,7 +923,9 @@ struct PausedView: View {
                     RoundedRectangle(cornerRadius: 2 * k).fill(Ink.amber).frame(width: 8 * k, height: 26 * k)
                 }
                 Text("PAUSED").font(barlow(30, .bold, k)).tracking(3 * k).foregroundColor(Ink.amber)
-            }.padding(.top, 4 * k)
+            }
+            // Centered in the room left of the clock (25 Dec): on the 40 mm watch a wide time (20:08) reached the D.
+            .clearOfClock(center: true).padding(.top, 4 * k)
             Text(Words.clock(m.rideTime)).font(barlow(92, .bold, k)).lineLimit(1).minimumScaleFactor(0.6)
             Text("\(Words.ridden(m.distance, m.imperial)) · \(Words.timeOfDay(Date()))").font(barlow(24, .semibold, k)).foregroundColor(Ink.soft)
             Spacer(minLength: 0)

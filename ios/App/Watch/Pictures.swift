@@ -130,6 +130,7 @@ enum Pictures {
         }
         if screen == "car" || screen == "carturn" { f["car"] = ["eta": 6, "n": 2, "lit": 5] as [String: Any] }
         if screen == "paused" || screen == "confirmend" || screen == "remote-paused" { f["st"] = "paused"; f["mv"] = false }
+        if screen == "remote-paused" { f["lt"] = ["set": "Day"] as [String: Any] }
         if ["splash", "summary"].contains(screen) || screen.hasPrefix("ready") {
             f["st"] = "idle"
             if screen == "summary" { f["fin"] = ["at": Date().timeIntervalSince1970 * 1000, "how": "saved", "im": true, "rt": 4362, "d": 37980, "asc": 378, "pw": 214, "hr": 141] as [String: Any] }

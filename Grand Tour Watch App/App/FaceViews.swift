@@ -24,6 +24,8 @@ struct FacePager: View {
         .sheet(item: $editing) { target in
             EditorSheet(target: target)
         }
+        // Time's up while Grand Tour is in front: the Stop button comes to you.
+        .onChange(of: model.alarm.ringing) { _, on in if on { editing = .timer } }
         // A tap on the wrist when settings open, so a long press is felt to have worked.
         .onChange(of: editing?.id) { _, opened in
             if opened != nil, editing?.isSettings == true { WKInterfaceDevice.current().play(.click) }

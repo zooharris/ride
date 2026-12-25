@@ -49,10 +49,18 @@ struct TimerView: View {
                         .frame(maxHeight: .infinity)
                     Button("Cancel", role: .destructive) { set(nil) }
                 } else if t.timerDone(tick.date) {
-                    Text("Done")
-                        .font(.system(size: 40, weight: .medium, design: .rounded))
-                        .frame(maxHeight: .infinity)
-                    Button("OK") { set(nil) }
+                    Text("Time's up")
+                        .font(.system(size: 30, weight: .semibold, design: .rounded))
+                        .minimumScaleFactor(0.6)
+                        .lineLimit(1)
+                    Text("\(t.timerMinutes) min timer").font(.footnote).foregroundStyle(.secondary)
+                    Button {
+                        set(nil)
+                    } label: {
+                        Text("Stop").font(.title3.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .tint(.red)
+                    Button("+1 min") { set(Date().addingTimeInterval(60)) }
                 } else {
                     Picker("Minutes", selection: $model.config.timers.timerMinutes) {
                         ForEach(Self.choices, id: \.self) { Text("\($0) min").tag($0) }
@@ -72,8 +80,5 @@ struct TimerView: View {
 
     private static let choices = Array(1...30) + [35, 40, 45, 50, 55, 60, 75, 90, 105, 120, 150, 180]
 
-    private func set(_ end: Date?) {
-        model.config.timers.timerEnd = end
-        Task { await model.chimes.timer(endsAt: end) }
-    }
+    private func set(_ end: Date?) { model.setTimer(endsAt: end) }
 }

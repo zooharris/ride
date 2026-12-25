@@ -26,6 +26,7 @@
 	<key>WKBackgroundModes</key>
 	<array>
 		<string>workout-processing</string>
+		<string>alarm</string>
 	</array>
 	<key>WKWatchOnly</key>
 	<true/>

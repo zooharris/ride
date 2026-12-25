@@ -99,6 +99,8 @@ final class ChimeService: NSObject, UNUserNotificationCenterDelegate {
         let count = Chime.taps(hour: t.hour ?? 0, minute: t.minute ?? 0)
         let timer = notification.request.identifier == "timer"
         completionHandler([])
-        Task { @MainActor in if timer { self.ring() } else { self.strike(count) } }
+        Task { @MainActor in
+            if !timer { self.strike(count) } else if !TimerAlarm.shared.armed { self.ring() }
+        }
     }
 }

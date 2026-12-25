@@ -34,6 +34,7 @@ final class AppModel {
     private var appleMissedAt: Date?
     let ride = RideMode()
     let chimes = ChimeService()
+    let alarm = TimerAlarm.shared
 
     private let location = LocationService()
     private let health = HealthService()
@@ -48,6 +49,15 @@ final class AppModel {
         face = FaceStyle(rawValue: UserDefaults.standard.string(forKey: "face") ?? "") ?? .touring
         WKInterfaceDevice.current().isBatteryMonitoringEnabled = true
         shareLook()
+        // Stopped from Apple's alert: the timer is over, so it goes back to its length.
+        alarm.stopped = { [weak self] in self?.setTimer(endsAt: nil) }
+    }
+
+    /// Starts, moves or clears the countdown timer, with its alarm and its back-up reminder.
+    func setTimer(endsAt end: Date?) {
+        config.timers.timerEnd = end
+        alarm.book(for: end)
+        Task { await chimes.timer(endsAt: end) }
     }
 
     func set(_ metric: Metric, for slot: Slot, on face: FaceStyle) {

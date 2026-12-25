@@ -1,8 +1,10 @@
 import SwiftUI
+import WatchKit
 
 @main @MainActor
 struct GrandTourApp: App {
     @State private var model = AppModel()
+    @WKApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @Environment(\.scenePhase) private var phase
 
     var body: some Scene {

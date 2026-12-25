@@ -67,6 +67,9 @@ export function buildPowerCurves(rides: Ride[], onProgress: (p: CurveProgress) =
   return () => listeners.delete(onProgress);
 }
 
+/** The build under way, if there is one. */
+export const curvesRunning = (): Promise<void> | null => running;
+
 /** Follow a build already under way (Settings > History), without starting one. */
 export function watchPowerCurves(onProgress: (p: CurveProgress) => void): () => void {
   listeners.add(onProgress);
@@ -131,8 +134,8 @@ async function run(rides: Ride[], ctx0?: CurveContext): Promise<void> {
   const todo = [...missing, ...stale];
   const rebuilding = stale.length > 0;
   if (!todo.length) { emit({ done: 0, total: 0 }); await noPower(); await mendSteady(); return; }
-  const c = await credentials();
-  let done = 0;
+  let c = await credentials();
+  let done = 0, problem: string | undefined;
   emit({ done, total: todo.length, rebuilding });
   if (ctx) ctx = { ...ctx, breathNormal: await getSetting<BreathNormal | undefined>(BREATH_NORMAL_KEY, undefined) };
   const recordings = await db.recordings.toArray();
@@ -151,7 +154,9 @@ async function run(rides: Ride[], ctx0?: CurveContext): Promise<void> {
         : c && r.source !== 'file' ? await corrected(r.id, await fetchPowerStream(c, r.id)) : full?.watts ? { time: full.time, watts: full.watts, heartrate: full.heartrate, cadence: full.cadence, pauses: full.pauses } : null;
       // A ride already read, wanted again only for a newer reading, is passed over when its recording cannot be reached now.
       if (!s && have.has(r.id)) { done++; emit({ done, total: todo.length, rebuilding }); continue; }
-      if (!s) { emit({ done, total: todo.length, rebuilding, error: 'Connect Intervals.icu to read your rides.' }); return; }
+      // One ride with no recording to be had never keeps the rest from being read (24 Dec 2026): a rider whose older rides
+      // came from Intervals.icu and whose newer ones are files had none of their best efforts after the first such ride.
+      if (!s) { problem ??= 'Connect Intervals.icu to read your rides.'; done++; emit({ done, total: todo.length, rebuilding }); continue; }
       // A player ride's breathing comes from its recording on this computer when Intervals.icu has none of it.
       const local = recordings.find((x) => x.activityId === r.id);
       if (local?.breathing && !hasBreathing(s)) { const b = breathFromRecording(local, s.time); if (b) s = { ...s, ...b }; }
@@ -174,12 +179,13 @@ async function run(rides: Ride[], ctx0?: CurveContext): Promise<void> {
         }
       }
     } catch (e) {
-      emit({ done, total: todo.length, rebuilding, error: (e as Error).message });
-      return;
+      // The data service cannot be reached, or one recording cannot be read: the rides whose recordings are here still are.
+      problem ??= (e as Error).message; c = null;
     }
     done++;
     emit({ done, total: todo.length, rebuilding });
   }
+  if (problem) emit({ done, total: todo.length, rebuilding, error: problem });
   if (breathSeen && ctx) await relearnBreathNormal(ctx.profile.ftp);
   await noPower();
   await mendSteady();

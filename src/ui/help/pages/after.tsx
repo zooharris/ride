@@ -56,15 +56,17 @@ export const AFTER_PAGES: Article[] = [
     ),
   }),
   page('activities', LIST, {
-    id: 'activities-verdicts', title: 'How a ride compared with your plan', summary: 'Nailed it, Close to plan, Partial and Over-cooked each have an exact meaning.', related: ['activities-recording', 'changing'],
+    id: 'activities-verdicts', title: 'How a ride compared with your plan', summary: 'As planned, close to plan, shorter, longer, harder and easier each have an exact meaning.', related: ['activities-recording', 'changing'],
     body: () => (
       <>
-        <p class="h-lead">When a ride is matched to a session in your plan, {APP_SHORT_NAME} compares its length and its load with what the session asked for. The result is a word and a color, in the list and at the top of the activity’s page.</p>
+        <p class="h-lead">When a ride is matched to a session in your plan, {APP_SHORT_NAME} compares its length and its load with what the session asked for. The result is a few words and a color, in the list and at the top of the activity’s page.</p>
         <Table head={['The word', 'What it means']} rows={[
-          ['Nailed it (green)', 'The time and the load were both within 10% of the plan.'],
-          ['Close to plan (blue)', 'You rode at least three quarters of the time and 70% of the load.'],
-          ['Partial (amber)', 'The ride was shorter than that, or its load was lower.'],
-          ['Over-cooked (orange)', 'The ride was about as long as planned, but its load was more than 30% above the plan. You rode harder than the session intended.'],
+          ['As planned (green)', 'The time and the load were both within 10% of the plan.'],
+          ['Close to plan (blue)', 'The time was within a quarter of the plan either way, and the load within 30%.'],
+          ['Shorter than planned (amber)', 'You rode less than three quarters of the time. Below half, it is much shorter. The session still counts as done.'],
+          ['Longer than planned (amber)', 'You rode more than a quarter longer. Above half as long again, it is much longer.'],
+          ['Harder than planned (orange)', 'The load was more than 30% above the plan, or, on a ride of another length, more than 30% above what that much time was meant to cost. Above 40%, it is much harder.'],
+          ['Easier than planned (amber)', 'The load was that far below instead. The words can stand together, as in “Longer and harder than planned”.'],
           ['Missed (red)', 'The day passed and the session was not done. There is no activity to open, so this word appears on the session itself.'],
           ['Done', 'You completed a strength, mobility or walking session from the plan, or a fitness test. These are not judged against a target.'],
         ]} />

@@ -1,10 +1,10 @@
 import { harderPart } from './rideReason';
 import { afterEach, describe, expect, it } from 'vitest';
-import { assess, type Assessment } from './assessment';
+import { assess, hm, type Assessment } from './assessment';
 import { contribution } from './contribution';
 import { demand, type Goal } from './goals';
-import { addDays } from './load';
-import { metricNames, midSentence, setFamily, type MetricFamily } from './metrics';
+import { addDays, fitnessSeries } from './load';
+import { fixedNumbers, metricNames, midSentence, setFamily, type MetricFamily } from './metrics';
 import { generatePlan, type Plan, type PlanRequest, type PlanWeek } from './planner';
 import { weeksWords } from './planWords';
 import { hoursWords } from './shop';
@@ -86,6 +86,79 @@ describe('the plan page’s sentences hold for the plan beside them', () => {
       expect(plan.verdict).toBe(v); expect(!!plan.fix).toBe(v === 'close' || v === 'short');
       expect(`${plan.advice} ${plan.decisions.join(' ')}`).not.toMatch(/below says|above says|by half|building toward/);
     });
+  });
+
+  it('fault 6: what would close a gap is worked out from the figures beside it: more weeks only on a line that rises, more riding by the line itself', () => {
+    const n: Record<string, number> = {};
+    each(({ plan, req }) => {
+      if (!plan.fix) return;
+      const now = Math.round(req.assessment.fitness.ctl), gap = plan.requiredCtl - plan.projectedCtl, taper = plan.weeks.find((w) => w.phase === 'taper')?.start;
+      const end = taper ? plan.projection.find((f) => f.date === taper)! : plan.projection[plan.projection.length - 1], days = Math.round((Date.parse(end.date) - Date.parse(plan.projection[0].date)) / 864e5);
+      const weeks = /about (\d+) more weeks?/.exec(plan.fix)?.[1];
+      if (weeks) { met(n, 'weeks'); const rate = (plan.projectedCtl - now) / (days / 7); expect(rate).toBeGreaterThan(0); expect(Number(weeks) * rate).toBeGreaterThanOrEqual(gap - 1e-9); expect((Number(weeks) - 1) * rate).toBeLessThan(gap); }
+      if (plan.projectedCtl <= now) { met(n, 'flat'); expect(plan.fix).not.toMatch(/at the pace of this plan/i); }
+      if (/lets your fitness ease/.test(plan.fix)) expect(plan.projectedCtl).toBeLessThan(now);
+      if (/keeps your fitness where it is/.test(plan.fix)) expect(plan.projectedCtl).toBe(now);
+      const h = /[Aa]bout (half an hour|an hour|\d+½? hours) more riding each week/.exec(plan.fix)?.[1];
+      if (h) {
+        met(n, 'hours'); const hours = h === 'half an hour' ? 0.5 : h === 'an hour' ? 1 : parseFloat(h) + (h.includes('½') ? 0.5 : 0);
+        // The line again, with that much more load on every day.
+        const line = fitnessSeries(Array.from({ length: days }, (_, i) => ({ date: addDays(plan.projection[0].date, i + 1), tss: hours * fixedNumbers().load.budgetHour / 7 })), addDays(plan.projection[0].date, 1), end.date);
+        const more = line[line.length - 1].ctl; expect(more).toBeGreaterThanOrEqual(gap - 0.6); if (hours > 0.5) expect(more * (hours - 0.5) / hours).toBeLessThan(gap + 0.3);
+      }
+      const whole = plan.weeks.filter((w, i) => loading(w) && !(i === 0 && w.sessions[0]?.date > w.start)), filled = whole.reduce((t, w) => t + w.hours, 0) / (whole.length || 1), given = req.availability.hours.reduce((t, h) => t + h, 0);
+      if (/training weeks already fill/.test(plan.fix)) { met(n, 'full'); expect(filled).toBeGreaterThanOrEqual(given * 0.85 - 0.01); }
+      expect(`${plan.advice}`).not.toMatch(/first fix|the ceiling|would close the rest/);
+    });
+    expect(n.weeks).toBeGreaterThan(5); expect(n.hours).toBeGreaterThan(40); expect(n.flat).toBeGreaterThan(0); expect(n.full).toBeGreaterThan(5);
+  });
+
+  it('fault 11: fewer hard rides than asked for: in how many weeks, and what those weeks really lacked', () => {
+    let some = 0;
+    each(({ plan, req }) => {
+      const s = plan.decisions.find((d) => /fewer hard rides than the goal/.test(d));
+      if (!s) return;
+      some++;
+      const said = /^In (one|\d+) weeks?/.exec(s)![1], hard = (w: PlanWeek) => w.sessions.filter((x) => HARD.includes(x.type) || x.type === 'test' || x.type === 'openers').length;
+      const whole = plan.weeks.filter((w) => !w.needs?.eventWeek && !(req.notBefore! > w.start) && hard(w) < w.needs!.hardSessions);
+      expect(whole.length).toBeGreaterThanOrEqual(said === 'one' ? 1 : Number(said));
+      // Where no other day is long enough, no easy ride is on a day that is.
+      if (/^In .*? ask for\. The reason is that no other day has the 45 minutes/.test(s)) expect(whole.some((w) => w.sessions.every((x) => x.kind !== 'ride' || x.type !== 'endurance' || (req.availability.hours[new Date(x.date + 'T00:00:00').getDay()] ?? 0) * 60 < 45))).toBe(true);
+    });
+    expect(some).toBeGreaterThan(3);
+  });
+
+  it('fault 12: a week’s line and its notes name a hard ride as the ride’s own reason does', () => {
+    const NAMED: Array<[RegExp, RegExp]> = [[/^Tempo:/, /tempo/], [/^Sweet spot:/, /sweet spot/], [/^Threshold work:/, /threshold/], [/^VO2max work:/, /VO2max/], [/^Short, sharp efforts:/, /sprints|short, sharp efforts/]];
+    let some = 0;
+    each(({ plan }) => { for (const w of plan.weeks) for (const s of w.sessions.filter((x) => x.kind === 'ride' && HARD.includes(x.type))) {
+      const m = NAMED.find(([r]) => r.test(s.reason));
+      if (!m) continue;
+      some++;
+      expect(/hard days? \((.*?)\)/.exec(w.summary!)![1], `${s.workout.name}: ${s.reason}`).toMatch(m[1]);
+      if (/Its hard riding is/.test(w.note)) expect(w.note).toMatch(m[1]);
+    } });
+    expect(some).toBeGreaterThan(500);
+  });
+
+  it('the goal’s own paragraph, the recovery weeks and the longest day hold for the plan', () => {
+    const n: Record<string, number> = {};
+    each(({ plan, req }) => {
+      const training = plan.weeks.filter((w) => loading(w) && !(w === plan.weeks[0] && w.sessions[0]?.date > w.start)), hard = training.map((w) => w.sessions.filter((x) => x.kind === 'ride' && HARD.includes(x.type)).length);
+      const NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six'], why = plan.demand.why;
+      const k = /Its training weeks have (?:(up to|\w+)(?: or)? )?(\w+) hard rides?/.exec(why);
+      if (k) { met(n, 'weight'); expect(NUM[Math.max(...hard)]).toBe(k[2]); if (/fitness rises as well/.test(why)) expect(plan.projectedCtl).toBeGreaterThan(Math.round(req.assessment.fitness.ctl)); }
+      expect(why).not.toMatch(/one quality session|grow steadily/);
+      const g = /longest ride of the week goes from (\S+(?: min)?) to (\S+(?: min)?)\./.exec(why);
+      if (g) { met(n, 'grows'); const longs = training.map((w) => Math.max(...w.sessions.filter((x) => x.kind === 'ride').map((x) => x.seconds))); expect([hm(longs[0]), hm(Math.max(...longs))]).toEqual([g[1], g[2]]); expect(Math.max(...longs)).toBeGreaterThan(longs[0]); }
+      const r = plan.decisions.find((d) => /recovery week comes/.test(d));
+      if (r) { met(n, 'recovery'); const seq = plan.weeks.filter((w) => !w.needs?.eventWeek).map((w) => w.phase), runs: number[] = []; let c = 0; for (const p of seq) if (p === 'recovery') { if (c) runs.push(c); c = 0; } else c++;
+        const m = /after (\w+)(?: to (\w+))? training/.exec(r)!; expect(m[1]).toBe(NUM[Math.min(...runs)] ?? 'seven'); expect(m[2] ?? m[1]).toBe(NUM[Math.max(...runs)] ?? 'seven'); }
+      const slot = /The longest day in your week has (\S+?)(,|\.) /.exec(plan.advice);
+      if (slot) { met(n, 'slot'); expect(hm(Math.max(...req.availability.hours) * 3600)).toBe(slot[1]); expect(Math.max(...req.availability.hours) * 3600).toBeLessThan(plan.demand.requiredLongest); }
+      if (/you have already ridden in the last eight weeks/.test(plan.advice)) { met(n, 'usual'); expect(req.assessment.longestRide.value).toBeGreaterThan(Math.max(...req.availability.hours) * 3600); }
+    });
+    for (const k of ['weight', 'grows', 'recovery', 'slot']) expect(n[k], k).toBeGreaterThan(5);
   });
 
   it('a long ride: its own length, and only a longer ride that is really ahead of it', () => {

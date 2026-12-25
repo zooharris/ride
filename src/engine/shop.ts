@@ -103,7 +103,7 @@ export interface Unmet {
 }
 
 /** `hardStop`: why the week holds fewer hard rides than it asked for, when a day was what was missing. */
-export interface ShopResult { hardStop?: 'no-day' | 'beside'; sessions: PlannedSession[]; unmet: Unmet[]; restDates: string[]; remaining: Minutes; tss: number;
+export interface ShopResult { hardStop?: 'no-day' | 'rest' | 'beside'; sessions: PlannedSession[]; unmet: Unmet[]; restDates: string[]; remaining: Minutes; tss: number;
   /** Library ids chosen though above the rider's limit, because nothing that meets the need is under it. For the tests only; absent when there are none. */
   overStc?: string[];
   /** Ids of the rides that one for a short day took the place of: the weeks after choose as if they had been ridden, so nothing else moves. */
@@ -345,7 +345,7 @@ export function shopWeek(needs: WeekNeeds, slotsIn: Slot[], ctx: ShopContext, fi
   const chosen: Array<{ s: Slot; w: Workout; target: Ability; rem: Minutes; held?: Family; last?: Family }> = [];
   for (let k = hardDone; k < needs.hardSessions; k++) {
     const cands = rideSlots.filter((s) => !rideDays.has(s.dow) && s.minutes >= 45);
-    if (!cands.length) { hardStop = 'no-day'; break; }
+    if (!cands.length) { hardStop = slots.some((x) => !open(x) && rideable(x) && x.minutes >= 45) ? 'rest' : 'no-day'; break; }
     const s = [...cands].sort((x, y) => cost(x) - cost(y) || y.minutes - x.minutes)[0];
     if (hardDays.length > 0 && cost(s) >= 2.5) { hardStop = 'beside'; break; }
     const choose = chooseOn(s), tooMuch = (w: Workout) => tooMuchOn(w, s);

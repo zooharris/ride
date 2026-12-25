@@ -1,6 +1,7 @@
-import { metricNames, midSentence } from './metrics';
+import { fixedNumbers, metricNames, midSentence } from './metrics';
 import { contribution } from './contribution';
-import type { Plan, PlannedSession, PlanWeek } from './planner';
+import { hardWord } from './rideReason';
+import type { PlannedSession, PlanWeek } from './planner';
 import type { Goal } from './goals';
 import { formZone } from './formZones';
 import type { Fitness } from './types';
@@ -36,11 +37,48 @@ export function alreadyFitWords(goal: Goal, fitness: number, required: number, p
   return `Your fitness is ${now}, already ${now > required ? 'above' : 'at'} the ${required} that ${goal.kind === 'event' ? 'the event' : 'the goal'} needs, so the plan does not have to raise it. ${does}`;
 }
 
-const WORD: Record<string, string> = { tempo: 'tempo', sweetspot: 'sweet spot', threshold: 'threshold', vo2max: 'VO2max', anaerobic: 'sprints' };
+const HARD = new Set(['tempo', 'sweetspot', 'threshold', 'vo2max', 'anaerobic']);
 const list = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 /** Hard riding in a week, by kind, in the order it is ridden. */
-const hardKinds = (sessions: PlannedSession[]) => [...new Set(sessions.filter((s) => s.kind === 'ride' && WORD[s.type]).map((s) => WORD[s.type]))];
+const hardKinds = (sessions: PlannedSession[]) => [...new Set(sessions.filter((s) => s.kind === 'ride' && HARD.has(s.type)).map((s) => hardWord(s.workout, s.type)))];
 const under = (x: number, of: number) => Math.round((1 - x / of) * 100);
+
+/**
+ * More riding each week, on top of a plan, that would raise its fitness by `gap` on the day it is judged, `days` from now:
+ * the fitness line's own sum turned round (load.ts fitnessSeries), at the load of an hour of a plan's riding. In half hours.
+ */
+export function hoursToClose(gap: number, days: number): number {
+  const perDay = gap / (1 - (1 - 1 / 42) ** Math.max(1, days));
+  return Math.max(0.5, Math.ceil(perDay * 7 / fixedNumbers().load.budgetHour * 2 - 0.05) / 2);
+}
+const hourWords = (h: number): string => (h === 0.5 ? 'half an hour' : h === 1 ? 'an hour' : `${Math.floor(h)}${h % 1 ? '½' : ''} hours`);
+
+/**
+ * What would close the gap between where a plan takes fitness and what the goal needs (24 Dec 2026). "3 more weeks would
+ * close the rest" stood on plans whose own line was flat. More weeks are spoken of only where the plan's own figures rise,
+ * at the pace those figures give, and for no more weeks than it has; more riding is the fitness line's own sum.
+ * All the figures are the whole numbers shown beside it.
+ */
+export function closeGap(o: { now: number; projected: number; required: number; days: number; event: boolean; trainingWeeks: number; /** Hours that a whole training week of the plan fills, on average, and the hours the rider gave. */ filled: number; given: number }): string {
+  const now = Math.round(o.now), gap = o.required - o.projected, hours = hourWords(hoursToClose(gap, o.days));
+  if (now >= o.required) return `About ${hours} more riding each week, on top of this plan, would keep it at ${o.required}.`;
+  if (o.event && !o.trainingWeeks) return 'There is no full week of training before the event, which is too little time to raise your fitness. This plan does not try to: it keeps you riding a little and leaves you fresh for the day.';
+  if (o.event && o.trainingWeeks < 4) return `There ${o.trainingWeeks === 1 ? 'is one full week' : `are ${o.trainingWeeks} full weeks`} of training before the event, and fitness rises slowly, so most of what you will have on the day you have already.`;
+  const more = `about ${hours} more riding each week, on top of this plan, would`, full = o.given && o.filled >= o.given * 0.85 ? ` The plan’s training weeks already fill ${o.filled >= o.given ? `the ${hourWords(Math.round(o.given * 2) / 2)}` : `about ${hourWords(Math.round(o.filled * 2) / 2)} of the ${hourWords(Math.round(o.given * 2) / 2)}`} you gave, so that takes more time in your week.` : '';
+  const rate = (o.projected - now) / (o.days / 7), weeks = Math.ceil(gap / rate);
+  if (o.projected - now < 1) return `This plan ${o.projected < now ? 'lets your fitness ease a little' : 'keeps your fitness where it is'}, so more weeks of it would not close the gap. ${more.charAt(0).toUpperCase()}${more.slice(1)}.${full}`;
+  if (weeks > o.trainingWeeks) return `At the pace of this plan, more weeks alone would not close the gap soon. ${more.charAt(0).toUpperCase()}${more.slice(1)}.${full}`;
+  return o.event ? `At the pace of this plan, reaching ${o.required} would take about ${weeks} more ${weeks === 1 ? 'week' : 'weeks'} than there ${o.trainingWeeks === 1 ? 'is' : 'are'} before the event. Or ${more} reach it in time.${full}`
+    : `At the pace of this plan, about ${weeks} more ${weeks === 1 ? 'week' : 'weeks'} would close the gap. Or ${more} close it by then.${full}`;
+}
+
+/** Weeks that hold fewer hard rides than the goal asks for, and what was missing in each: worked out from those weeks. */
+export function fewerHardWords(stops: Array<'no-day' | 'rest' | 'beside'>): string | undefined {
+  if (!stops.length) return undefined;
+  const why = { beside: 'the only day left for another one is next to a hard or long day, and an easy ride there does more good', rest: 'the other days with enough time are kept for rest', 'no-day': 'no other day has the 45 minutes that a hard ride needs' };
+  const kinds = [...new Set(stops)], of = (k: keyof typeof why) => stops.filter((s) => s === k).length, week = (n: number) => (n === 1 ? 'one week' : `${n} weeks`);
+  return `In ${week(stops.length)} the plan has fewer hard rides than the goal would ask for. ${kinds.map((k, i) => `${kinds.length === 1 ? 'The reason is that' : i ? `in ${week(of(k))},` : `In ${week(of(k))},`} ${why[k]}`).join('; ')}.`;
+}
 
 /** One week's line on the plan page: what kind of week it is, and its load against the week it should be read beside. */
 export function phaseNote(w: PlanWeek, weeks: PlanWeek[]): string {
@@ -87,9 +125,9 @@ export function weeksWords(weeks: Array<Pick<PlanWeek, 'start' | 'phase' | 'tss'
 
 export const noStrengthWords = 'No strength session fitted in the first week, because the days with time are taken by rides, are kept for rest or are too short. A strength session needs about 30 minutes on a day without a hard or long ride.';
 
-/** For a re-check's list: whether the plan still leads to the goal, and what would change it when it does not. */
-export function stopsShort(plan: Pick<Plan, 'verdict' | 'fix'>): string {
-  return plan.verdict === 'on-track' ? 'The plan is still on track for the goal.'
-    : plan.verdict === 'close' ? `The plan is expected to end close to the goal, but a little short of it.${plan.fix ? ` ${plan.fix}` : ''}`
-      : plan.verdict === 'short' ? `The plan is expected to end short of the goal.${plan.fix ? ` ${plan.fix}` : ''}` : '';
+/** For a re-check's list: where the calendar takes fitness, what the goal needs, and what would change that when it is short. */
+export function stopsShort(o: { projected: number; required: number; tapers: boolean; fix?: string }): string {
+  const p = Math.round(o.projected), r = Math.round(o.required);
+  const line = `If you do every session on your calendar, your fitness is expected to be about ${p}${whenWords(o.tapers)}, and the goal needs about ${r}.`;
+  return p >= r || !o.fix ? line : `${line} ${o.fix}`;
 }

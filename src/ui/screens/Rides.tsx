@@ -18,7 +18,7 @@ import type { AppData } from '../store';
 import { doneHistory, findWorkout, notify } from '../store';
 import { clock } from '../../engine/workout';
 import { distance, fmtDate, shortDay, weekStart } from '../derived';
-import { scoreRide } from '../../engine/compliance';
+import { scoreDone } from '../../engine/review';
 import type { Ride } from '../../engine/types';
 import { riddenWhere, versionFor } from '../../library/sendWhere';
 import { useEffect, useMemo, useState } from 'preact/hooks';
@@ -146,7 +146,7 @@ function RideList({ data, mph }: { data: AppData; mph: (ms?: number) => string }
                 {rides.map((r) => {
                   const p = data.planned.find((x) => x.activityId === r.id);
                   const w = p ? findWorkout(data.mine, p.workoutId) : undefined;
-                  const c = w && w.kind === 'ride' ? scoreRide(versionFor(w, riddenWhere(r, p)), r) : undefined;
+                  const c = scoreDone(w, r, p);
                   const zones = r.powerZoneSeconds?.length ? r.powerZoneSeconds : r.hrZoneSeconds;
                   return (
                     <a class="cal-item act" key={r.id} href={`#/rides/${r.id}`} style={c ? `--edge:${verdictColor(c.verdict)}` : ''}>
@@ -158,7 +158,7 @@ function RideList({ data, mph }: { data: AppData; mph: (ms?: number) => string }
                       {zones && zones.some((z) => z > 0) && <ZoneStrip seconds={zones} power={!!r.powerZoneSeconds?.length} />}
                       <div class="act-load">
                         <div class="num" style="font-size:18px;line-height:22px" title={loadTitle(r)}>{isPracticeRide(r) ? PRACTICE_RIDE : r.notTraining ? 'not training' : <>{r.tssBasis === 'estimate' ? '≈ ' : ''}{rideLoad(r) ?? (r.tssBasis === 'waiting' ? <span class="small muted">{NOT_KNOWN}</span> : '–')}<span class="faint small" style="font-weight:400"><span class="wide-only"> {midSentence(loadNameOf(r))}</span><span class="narrow-only"> load</span></span></>}</div>
-                        {c && <div class="small" style="color:var(--ink-2)"><span class="sw-dot" style={`background:${verdictColor(c.verdict)}`} /> {w?.test ? 'Done' : verdictLabel(c.verdict)}</div>}
+                        {c && <div class="small" style="color:var(--ink-2)"><span class="sw-dot" style={`background:${verdictColor(c.verdict)}`} /> {c.brief}</div>}
                         {!c && p?.status === 'completed' && <div style="margin-top:3px"><StatusPill status="done" /></div>}
                       </div>
                     </a>
@@ -209,7 +209,7 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
   const profile = data.profile!;
   const p = data.planned.find((x) => x.activityId === r.id);
   const w = p ? findWorkout(data.mine, p.workoutId) : undefined;
-  const c = w && w.kind === 'ride' ? scoreRide(versionFor(w, riddenWhere(r, p)), r) : undefined;
+  const c = scoreDone(w, r, p);
   // The recording as it was made; `streams` below is what the page shows: the same with the rider's corrections laid over
   // (the part kept, a measure left out). The recording itself is never changed.
   const [rawStreams, setStreams] = useState<StreamSet | null | undefined>(undefined);
@@ -425,9 +425,9 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
       )}
       {c && w && p && (
         <div class="panel hub" style={`margin-top:14px;border-color:${verdictColor(c.verdict)}`}>
-          <b style={`color:${verdictColor(c.verdict)}`}>{w.test ? 'Done' : verdictLabel(c.verdict)}</b> <span class="muted">against {planLink}</span>
+          <b style={`color:${verdictColor(c.verdict)}`}>{c.label}</b> <span class="muted">against {planLink}</span>
           {p.plannedFor && <p class="faint small" style="margin-top:2px">planned for {shortDay(p.plannedFor)}</p>}
-          <p class="muted small" style="margin-top:4px">{w.test === 'ramp' && rampTop != null ? `Ramp test: ridden to ${rampTop} W.` : w.test === 'ramp' && streams?.watts?.length ? '' : c.reason}{analysis && !w.test ? ` ${analysis.summary}` : ''}</p>
+          <p class="muted small" style="margin-top:4px">{w.test === 'ramp' && rampTop != null ? `Ramp test: ridden to ${rampTop} W.` : w.test === 'ramp' && streams?.watts?.length ? '' : c.reason}{analysis && !w.test && (c.durationRatio <= 1.25 || analysis.aligned === 'laps') ? ` ${analysis.summary}` : ''}</p>
           {shortRec && <p class="small" style="margin-top:6px;color:var(--warn)">This recording is much shorter than the ride ({lengths(r.seconds, plannedSecs).join(' of ')}). If it was something else, say so under Correct this activity, below.</p>}
           {hubActions}
         </div>
@@ -598,10 +598,7 @@ function StrapDetails({ activityId }: { activityId: string }) {
 }
 
 function verdictColor(v: string): string {
-  return { nailed: 'var(--good)', done: 'var(--z2)', partial: 'var(--warn)', overcooked: 'var(--z5)', missed: 'var(--bad)' }[v] ?? 'var(--ink-3)';
-}
-function verdictLabel(v: string): string {
-  return { nailed: 'Nailed it', done: 'Close to plan', partial: 'Partial', overcooked: 'Over-cooked', missed: 'Missed' }[v] ?? v;
+  return { nailed: 'var(--good)', done: 'var(--z2)', partial: 'var(--warn)', overcooked: 'var(--z5)', longer: 'var(--warn)', easier: 'var(--warn)', missed: 'var(--bad)' }[v] ?? 'var(--ink-3)';
 }
 
 /**

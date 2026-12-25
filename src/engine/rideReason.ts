@@ -66,6 +66,17 @@ export function hardReason(w: Workout, week: Partial<Record<Ability, number>>, b
   return `${NAME[a]}: this week asks for hard riding, and this ride has ${own}${a === 'anaerobic' && h.minutes.anaerobic < 1 ? '' : ` ${where(a, by)}`}.`;
 }
 
+const ONE_WORD: Record<Hard, string> = { tempo: 'tempo', sweetspot: 'sweet spot', threshold: 'threshold', vo2: 'VO2max', anaerobic: 'short, sharp efforts' };
+const FILED: Record<string, Hard> = { tempo: 'tempo', sweetspot: 'sweetspot', threshold: 'threshold', vo2max: 'vo2', anaerobic: 'anaerobic' };
+/**
+ * A hard ride's kind in a word, for a week's line: read from the ride as its own reason is (24 Dec 2026), so a week never
+ * has "sprints" where the ride's reason is "Threshold work".
+ */
+export function hardWord(w: Workout, filed: string): string {
+  const h = holds(w), a = h.top ?? FILED[filed] ?? 'tempo';
+  return a === 'anaerobic' && h.minutes.anaerobic < 1 ? 'sprints' : ONE_WORD[a];
+}
+
 /** The day an easy ride is for: the day after the long ride, one in the event's week, or one ridden by feel. */
 export interface EasyDay { afterLong?: boolean; eventWeek?: boolean; byFeel?: boolean }
 /** The harder part of a ride that is mostly easy: "12 minutes at tempo"; nothing when it has none worth a word. */

@@ -87,10 +87,10 @@ export function demand(goal: Goal, profile: Profile, a: Assessment, recentLongRi
         why: 'VO2max responds to short, very hard intervals, but only on a rider fresh enough to hit them, so the plan keeps volume moderate and protects the hard days.' };
     case 'endurance':
       return { eventHours: goal.targetHours, eventIF: fixedNumbers().intensity.endurance, eventTss: Math.round(goal.targetHours * fixedNumbers().intensity.endurance ** 2 * 100), requiredCtl: Math.round(Math.max(F.leastEndurance, goal.targetHours * F.perEnduranceHour)), requiredLongest: Math.round(goal.targetHours * 0.8 * 3600), emphasis: { durability: 1, threshold: 0.4, vo2max: 0.1, anaerobic: 0, base: 1 },
-        why: `Riding ${hoursText(goal.targetHours)} comfortably is about durability: long rides that grow steadily, fueling, and a little tempo so the pace feels easy.` };
+        why: `Riding ${hoursText(goal.targetHours)} comfortably takes long, easy rides, eating and drinking on them, and a little tempo so that the pace feels easy.` };
     case 'weight':
       return { eventHours: 0, eventIF: 0, eventTss: 0, requiredCtl: 0, requiredLongest: 0, emphasis: { durability: 0.7, threshold: 0.3, vo2max: 0.1, anaerobic: 0, base: 1 },
-        why: 'Weight comes off through consistent hours, mostly easy, which burn energy without the appetite surge hard riding brings. The plan keeps one quality session a week so fitness still rises.' };
+        why: 'Weight comes off through consistent hours, mostly easy, which burn energy without the appetite surge hard riding brings.' };
     default:
       return { eventHours: 0, eventIF: 0, eventTss: 0, requiredCtl: 0, requiredLongest: 0, emphasis: { durability: 0.6, threshold: 0.6, vo2max: 0.5, anaerobic: 0.3, base: 0.7 },
         why: 'General fitness has no finish line. The plan alternates base and build blocks with recovery weeks and keeps the whole range of intensities in play.' };

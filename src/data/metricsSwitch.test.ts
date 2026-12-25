@@ -369,7 +369,7 @@ describe('a plan under way', () => {
     const c = await of('conventional'), e = await of('effective');
     expect(c.changes.length + (c.later?.length ?? 0)).toBeGreaterThan(0);
     expect(e.changes).toEqual(c.changes); expect(e.later).toEqual(c.later);
-    expect(c.summary[0]).toContain('under the line'); expect(e.summary[0]).toContain('under the line');
+    expect(c.summary[0]).toContain('below what the plan expected'); expect(e.summary[0]).toContain('below what the plan expected');
     expect(e.fitnessPlanned! - e.fitnessNow).toBeCloseTo((c.fitnessPlanned! - c.fitnessNow) * (await getPlans())[0].metrics!.ratio!, 5);
   }, 60_000);
 
@@ -426,7 +426,7 @@ describe('a plan under way', () => {
     const p = await onFirstNumbers();
     vi.setSystemTime(new Date(`${day(T0, 21)}T07:00:00`));                     // three weeks with nothing done
     const data = await loadAppData(), check = (await replan(data))!;
-    expect(check.summary[0]).toContain('under the line');
+    expect(check.summary[0]).toContain('below what the plan expected');
     // What the corrected numbers would have said is something else: were the plan read as one of theirs, the list would differ.
     await putPlan({ ...p, metrics: { ...p.metrics!, numbers: 2 } });
     const asNew = (await replan(await loadAppData()))!;

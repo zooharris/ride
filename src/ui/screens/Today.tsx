@@ -39,7 +39,7 @@ import { ReadinessDial, Sparkline, WeekStrip } from '../Glance';
 import { lastPlannedDate, projectFitness, weekSummary } from '../week';
 import { StepsTable } from '../StepsTable';
 import { addDays } from '../../engine/load';
-import { KIND_LABEL, ReplanView } from './Plan';
+import { KIND_LABEL, RecentLines, ReplanView } from './Plan';
 import { useRecommended } from '../useRecommended';
 import { StatusPill, statusOf } from '../StatusMark';
 import { changeSig, coachPlan, freshData, getActivePlan, eventName, eventOn, markChecked, rejectChanges, replan, getPlans, type ActivePlan } from '../planService';
@@ -61,7 +61,9 @@ import { PictureStrip } from '../ExercisePictures';
 import { ActivityPicture, RouteThumb, EffortThumb, useThumb } from '../Thumbs';
 import { SOURCE_CHANGED } from '../../engine/sourceMarks';
 import { PlanPicture } from './Calendar';
-import type { Profile, Ride } from '../../engine/types';
+import type { Profile, Ride, Workout } from '../../engine/types';
+import { offPlan } from '../../engine/compliance';
+import { scoreDone } from '../../engine/review';
 import { GLOSSARY, READINESS_HELP } from '../glossary';
 import type { PlannedWorkout } from '../../engine/types';
 import { playerOffered, TRAINER_ONLY_ELSEWHERE } from '../../player/platform';
@@ -207,7 +209,8 @@ export function Today({ data }: { data: AppData }) {
   const waiting = !ready.known || wellnessSetAside || ready.formOnly;
   // With the coach's judgment of today, its stance; otherwise the score's own advice.
   const judgedToday = judgment && !judgment.failed && judgment.date === date ? judgment : null;
-  const bandText = judgedToday ? STANCE_TEXT[judgedToday.stance] : readinessAdvice(ready.band, withW.filter((x) => x.p.status !== 'completed').map((x) => x.w!.kind));
+  // Without a coach, the app's own view when it calls for less: the line never says to ride in full beside a change that eases the day.
+  const bandText = judgedToday ? STANCE_TEXT[judgedToday.stance] : rec?.stance && rec.reason ? rec.reason.replace(/\.$/, '') : readinessAdvice(ready.band, withW.filter((x) => x.p.status !== 'completed').map((x) => x.w!.kind));
 
   return (
     <div>
@@ -272,6 +275,7 @@ export function Today({ data }: { data: AppData }) {
               <button class="btn sm" aria-expanded={showSuggestions} onClick={() => setShowSuggestions(!showSuggestions)}>{showSuggestions ? 'Hide' : 'Review'}</button>
             </div>
           )}
+          {!!check?.recent?.some((l) => l.notable) && !(showSuggestions && !coachChecking && rec && rec.changes.length > 0) && <div style="margin-top:6px"><RecentLines lines={check.recent.filter((l) => l.notable)} /></div>}
           {!coachChecking && check && rec && rec.changes.length > 0 && showSuggestions && <ReplanView check={check} rec={rec} onAccept={acceptChanges} onReject={rejectSuggested} busy={checking} mine={data.mine} rider={profile} />}
         </section>
       )}
@@ -297,6 +301,7 @@ export function Today({ data }: { data: AppData }) {
           {!doneRide && <p class="muted small" title={workout.kind === 'ride' ? `${fullNameTip('load')}. ${fullNameTip('intensity')}.` : undefined}>{plan.status === 'completed' ? doneWords(plan) : `${durationWords(stats.seconds)} · ${figuresLine(stats)}`}</p>}
           {doneRide ? <DoneHero ride={doneRide} profile={profile} fallback={<WorkoutProfile blocks={workout.blocks} height={96} />} />
             : <div style="margin:14px 0 12px"><WorkoutProfile blocks={stats.w.blocks} height={96} hero targets={{ profile, basis: plan.basis, breath: workout.bases.includes('hr'), touch: true }} /></div>}
+          {doneRide && (() => { const c = scoreDone(workout, doneRide, plan); return c && offPlan(c) ? <p class="muted small" style="margin:8px 0 4px"><b>{c.label}.</b> {c.reason}</p> : null; })()}
           {reasonFor(plan, workout) && <p style="font-size:14px;margin:0 0 4px">{reasonFor(plan, workout)}</p>}
           <p class="muted" style="font-size:14px">{workout.purpose}</p>
           <div class="row wrap" style="margin-top:14px;gap:8px">
@@ -332,7 +337,7 @@ export function Today({ data }: { data: AppData }) {
               <div class={`cal-item ${p.status}`} key={p.id}>
               <a class="row" style="flex:1;min-width:0;text-decoration:none" href={sessionHref(p, w!.id, 'today', date, data.rides)}>
                 {(() => { const r = p.status === 'completed' && p.activityId ? data.rides.find((x) => x.id === p.activityId) : undefined; return r ? <ActivityPicture ride={r} w={w} profile={profile} height={52} width={88} /> : <PlanPicture w={drawn(w!, profile, p)} />; })()}
-                <div class="t"><b>{w!.name}</b>{p.status === 'completed' ? <span title={fullNameTip('load')}>{doneWords(p, recOf(p))}{rideCount > 1 && rs ? ` · Ride ${rideNo(p)} of ${rideCount}` : ''}</span> : rs ? <span title={fullNameTip('load')}>{[clock(rs.seconds), loadFigure(rs)].filter(Boolean).join(' · ')} · {w!.subtitle ?? FAMILY_LABEL[w!.family]}{rideCount > 1 ? ` · Ride ${rideNo(p)} of ${rideCount}` : ''}</span> : <span>{KIND_LABEL[w!.kind]}{w!.minutes ? ` · ${w!.minutes} min` : ''}{w!.kind === 'run' ? ` · ${runBandText(w!, profile)}` : ''} · tap to see it or log it</span>}</div>
+                <div class="t"><b>{w!.name}</b>{p.status === 'completed' ? <span title={fullNameTip('load')}>{doneWords(p, recOf(p), w)}{rideCount > 1 && rs ? ` · Ride ${rideNo(p)} of ${rideCount}` : ''}</span> : rs ? <span title={fullNameTip('load')}>{[clock(rs.seconds), loadFigure(rs)].filter(Boolean).join(' · ')} · {w!.subtitle ?? FAMILY_LABEL[w!.family]}{rideCount > 1 ? ` · Ride ${rideNo(p)} of ${rideCount}` : ''}</span> : <span>{KIND_LABEL[w!.kind]}{w!.minutes ? ` · ${w!.minutes} min` : ''}{w!.kind === 'run' ? ` · ${runBandText(w!, profile)}` : ''} · tap to see it or log it</span>}</div>
                 <StatusPill status={statusOf(p.status)} />
                 {p.reason && p.status !== 'completed' && <span class="small muted cal-why">{reasonFor(p, w)}</span>}
                 {(w!.kind === 'strength' || w!.kind === 'mobility') && w!.exercises && <PictureStrip exercises={w!.exercises} max={5} under />}
@@ -389,8 +394,9 @@ export function Today({ data }: { data: AppData }) {
 }
 
 /** A done session's line: what was done, never what was planned (24 Dec 2026). */
-export function doneWords(p: PlannedWorkout, rec?: Ride): string {
-  if (rec) return `${clock(rec.seconds)} · ${loadWords(rec)} · done, tap for the recording`;
+export function doneWords(p: PlannedWorkout, rec?: Ride, w?: Workout): string {
+  const c = rec && scoreDone(w, rec, p);
+  if (rec) return `${clock(rec.seconds)} · ${loadWords(rec)} · ${c && offPlan(c) ? c.label.charAt(0).toLowerCase() + c.label.slice(1) : 'done'}, tap for the recording`;
   return `${p.loggedSeconds ? `${clock(p.loggedSeconds)} · ` : ''}done, logged by hand`;
 }
 

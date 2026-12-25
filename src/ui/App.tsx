@@ -38,6 +38,7 @@ import { BuildChooser } from './screens/BuildChooser';
 import { RunBuilder } from './screens/RunBuilder';
 import { findWorkout } from './store';
 import { buildPowerCurves, curveContext } from './powerCurves';
+import { useKeepBests } from './bests';
 import { buildReads, readsInput } from './reads';
 import { ensureJudgment } from './judgeService';
 import { Plan } from './screens/Plan';
@@ -74,6 +75,7 @@ const TABS = [
 export function App() {
   const route = useRoute();
   const data = useAppData();
+  useKeepBests(data);
   // Merge with the rider's other devices on launch and whenever the app comes back to the front (at most once a minute),
   // then bring this device's history level with theirs.
   // The rider's record lives on this device, so the browser is asked to keep it for good (22 Nov 2026).

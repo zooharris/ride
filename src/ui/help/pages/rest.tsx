@@ -141,10 +141,10 @@ const WEEK_PAGES: Article[] = [
         <p>A recording completes a session only if it lasted at least five minutes and a fifth of the planned time. A watch button pressed by accident therefore completes nothing.</p>
         <Sec>The verdict on a planned ride</Sec>
         <Table head={['Verdict', 'What it means']} rows={[
-          ['Nailed it', `The time and the ${load()} were both within 10% of the plan.`],
-          ['Close to plan', `You rode at least three quarters of the planned time and 70% of the planned ${load()}.`],
-          ['Partial', `The ride fell further short of the planned time or ${load()} than that.`],
-          ['Over-cooked', `The ride took a similar time to the plan, but its ${load()} was more than 30% higher, so it was harder than intended.`],
+          ['As planned', `The time and the ${load()} were both within 10% of the plan.`],
+          ['Close to plan', `The time was within a quarter of the plan either way, and the ${load()} within 30%.`],
+          ['Shorter or longer than planned', 'The time was further from the plan than that. Below half of it, or above half as much again, the ride was much shorter or much longer.'],
+          ['Harder or easier than planned', `The ${load()} was more than 30% above or below the plan, or above or below what that much time was meant to cost.`],
         ]} />
         <p>Below the verdict, the page compares each interval with its target.</p>
       </>

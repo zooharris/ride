@@ -7,7 +7,8 @@ import { coachView, WITHHELD_LINE } from '../coach/gate';
 import { coachConfig, noteModelResult } from './coachConfig';
 import type { CoachConfig } from '../coach/llm';
 import { db, getSetting, setSetting } from '../data/db';
-import { assess, type PowerCurve } from '../engine/assessment';
+import { assess } from '../engine/assessment';
+import { readBests } from './bests';
 import { addDays, today, reachesIntensity, ridingRatio } from '../engine/load';
 import { contribution } from '../engine/contribution';
 import { reasonFor } from '../engine/rideReason';
@@ -15,7 +16,7 @@ import { changeKeys, type Change, type Replan } from '../engine/adapt';
 import { alreadyThere, type PlanWeek } from '../engine/planner';
 import type { PlannedWorkout, Profile, SessionKind, Workout } from '../engine/types';
 import { forTrainerOnly, newId } from '../engine/workout';
-import { hrVsNormal, minutesWords, readWords, type ActivityRead } from '../engine/reads';
+import { driftMeans, hrVsNormal, minutesWords, readWords } from '../engine/reads';
 import { activityLine, driverWords, judgeDay, riderLine } from '../coach/claude';
 import { buildPacket, type PacketDay, type PacketGroup, type PacketInput, type PacketOption, type PacketSession } from '../coach/packet';
 import { ceilingsFrom, checkChanges, judgeSig, kindAllowed, plainWords, toChange, type CheckContext, type CheckSession, type CheckWorkout, type Judgment, type ResolvedChange } from '../coach/judge';
@@ -143,8 +144,8 @@ export async function judgeInputs(data: AppData, check?: Replan | null, date = t
   const fit = fitnessOn(series, date);
   const ready = readinessToday(data.wellness, fit, date, loadsOf(data.rides));
   const setAside = data.dayNotes.some((n) => n.date === date && n.badWellness);
-  const curve = (await getSetting<{ curve: PowerCurve } | null>('powerCurve', null))?.curve;
-  const assessment = withNumbers(planNumbers(active), () => assess({ today: date, profile, rides: data.rides, wellness: data.wellness, planned: data.planned, powerCurve: curve }));
+  const bests = await readBests();
+  const assessment = withNumbers(planNumbers(active), () => assess({ today: date, profile, rides: data.rides, wellness: data.wellness, planned: data.planned, ...bests }));
   const rctx = await readsContext();
 
   // 1. The rider.
@@ -502,8 +503,8 @@ export async function dayJudgment(data: AppData, date = today()): Promise<DayJud
     : yRides.some((r) => r.sport === 'strength') ? 'strength' as const : undefined;
   let morningAfterCost: number | undefined;
   if (yesterdayKind) {
-    const curve = (await getSetting<{ curve: PowerCurve } | null>('powerCurve', null))?.curve;
-    const a = withNumbers(planNumbers(active), () => assess({ today: date, profile, rides: data.rides, wellness: data.wellness, planned: data.planned, powerCurve: curve }));
+    const bests = await readBests();
+    const a = withNumbers(planNumbers(active), () => assess({ today: date, profile, rides: data.rides, wellness: data.wellness, planned: data.planned, ...bests }));
     const ev = yesterdayKind === 'long' ? a.afterLongRide : yesterdayKind === 'hard' ? a.afterHardRide : a.afterStrength;
     if (ev.confidence !== 'none') morningAfterCost = ev.value;
   }
@@ -519,7 +520,7 @@ export async function dayJudgment(data: AppData, date = today()): Promise<DayJud
     const vs = hrVsNormal(latest, reads);
     const pastVs = prior.map((r) => hrVsNormal(r, reads)?.beats).filter((x): x is number => x != null);
     const spread = spreadOf(pastVs);
-    const steady = (r: ActivityRead) => r.drift != null && !r.planned?.steps.length;
+    const steady = driftMeans;
     const drifts = prior.filter(steady).map((r) => r.drift!);
     const driftSpread = spreadOf(drifts);
     performance = {
@@ -564,5 +565,6 @@ export async function fallbackRecommendation(data: AppData, check: Replan | null
   }
   const taken = new Set(day.changes.flatMap((r) => [`${r.date}|${r.kind}`, ...(r.toDate ? [`${r.toDate}|${r.kind}`] : [])]));
   const rest = base.changes.filter((c) => !taken.has(`${c.date}|${c.kind}`));
-  return { changes: [...rows, ...rest], reasons, judged, status: 'ready', byCoach: false, reason: `The app's view of today: ${day.stance === 'lighter' ? 'a lighter day than planned' : day.stance === 'easy' ? 'keep today easy' : 'rest'}.` };
+  if (!rows.length) return base;   // the rider turned down every change for today: nothing here speaks of them
+  return { changes: [...rows, ...rest], reasons, judged, status: 'ready', byCoach: false, stance: day.stance, reason: `The app's view of today: ${day.stance === 'lighter' ? 'a lighter day than planned' : day.stance === 'easy' ? 'keep today easy' : 'rest'}.` };
 }

@@ -133,7 +133,7 @@ test('today’s ride tried on the simulated trainer: labeled practice, nothing t
   await page.clock.runFor(20 * 60_000);
   await page.getByRole('button', { name: 'End ride' }).first().click();
   await expect(page.locator('body')).toContainText('Practice ride');
-  await expect(page.locator('body')).toContainText('and counts toward nothing.');
+  if (info.project.name.startsWith('laptop')) await expect(page.locator('body')).toContainText('and counts toward nothing.');   // said before saving on a computer only
   await expect(page.locator('body')).not.toContainText("Today's planned session");
   await looksRight(s, info, 'Practice, finished');
   await page.getByRole('button', { name: 'Save ride' }).first().click();

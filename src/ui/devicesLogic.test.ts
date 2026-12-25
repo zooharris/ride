@@ -35,7 +35,7 @@ describe('the one Devices screen (part 3)', () => {
     expect(tabShown(deviceTabs({ camera: false }), DEVICES_WAYS_IN.cameraSettings, 'sensors')).toBe('sensors');
   });
   it('reads a radar in words, and a camera as Ready or Recording', () => {
-    expect([radarWord(0), radarWord(1), radarWord(2)]).toEqual(['Clear', '1 car', '2 cars']);
+    expect([radarWord(0), radarWord(1), radarWord(2), radarWord(undefined)]).toEqual(['Clear', '1 car', '2 cars', '–']);
     expect([cameraWord(false), cameraWord(true)]).toEqual(['Ready', 'Recording']);
   });
   it('titles a device by its own name only: the rider\'s, else the one it reports; no kind made up (15 Dec)', () => {

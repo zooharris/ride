@@ -88,7 +88,7 @@ pages.push({ name: 'numbers not known', numbers: 'none', blocks: ['pctFtp', 'pZo
 for (const o of ['menu: Screen', 'menu: Lights', 'menu: Camera', 'ride menu', 'field chooser']) pages.push({ name: o, open: o, blocks: [block('p3', 'number', 'L'), block('hr', 'number', 'M')] });
 pages.push({ name: 'steps', open: 'steps', workout: 'inside', blocks: [block('spd', 'number', 'M')] });
 
-const STATES = ['ordinary', 'spotted', 'closing', 'passing', 'clear', 'paused', 'lap', 'alert', 'off route', 'turn near', 'paused, car behind'];
+const STATES = ['ordinary', 'spotted', 'closing', 'passing', 'clear', 'paused', 'lap', 'alert', 'off route', 'turn near', 'paused, car behind', 'radar lost'];
 const onlyPages = list('page'), onlyStates = list('state');
 pages.sort((a, b) => Number(!!a.workout) + Number(!!a.second) - Number(!!b.workout) - Number(!!b.second)); // a workout's pages last: the run is begun once; those on its second page after that
 const shownPages = pages.filter((p) => !onlyPages || onlyPages.some((x) => p.name.includes(x)));

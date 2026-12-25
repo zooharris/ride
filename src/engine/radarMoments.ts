@@ -23,6 +23,9 @@ export const RADAR = {
   nowLeadS: 2,
   /** How far the radar sits behind the rider (metres): the countdown counts to the rider, not to the radar. */
   radarBehindRiderM: 1,
+  /** With a car in view and no report of vehicles for longer than this, the radar is lost, connected or not (24 Dec). It
+   *  reports about ten times a second; the longest pause in a real unit's recording is 0.73 of a second. */
+  silentMs: 1500,
 } as const;
 
 /** The countdown's number for a car this many seconds from the rider: whole seconds until "Now", never under 1;
@@ -35,15 +38,21 @@ export function countdown(eta: number | undefined): number | undefined {
 /** Whether it is time for "Now" for a car this many seconds from the rider. */
 export const nowDue = (eta: number | undefined) => eta != null && eta - RADAR.nowLeadS <= 0;
 
-export type Moment = 'none' | 'spotted' | 'closing' | 'passing' | 'clear';
+/** 'lost': Cockpit has stopped hearing from the radar, so it does not know what is behind. It is never 'clear', which
+ *  only follows a report from the radar that no vehicle remains. */
+export type Moment = 'none' | 'spotted' | 'closing' | 'passing' | 'clear' | 'lost';
 export interface MomentState { moment: Moment; since: number; /** The nearest each vehicle came, by id, while it was in view. */ near: Record<number, { dist: number; eta?: number }>;
   /** The vehicles that have had their "Now", by id: each gets it once. */ nowed?: Record<number, true> }
 export const startMoments = (): MomentState => ({ moment: 'none', since: 0, near: {}, nowed: {} });
+/** The radar has gone or fallen silent: from any moment straight to 'lost', with nothing remembered of the cars. */
+export const lostMoments = (now: number): MomentState => ({ ...startMoments(), moment: 'lost', since: now });
+export const isCarMoment = (m: Moment): boolean => m === 'spotted' || m === 'closing' || m === 'passing';
 
 const closingNow = (v: RadarVehicle[]) => v.some((x) => (x.eta != null && x.eta <= RADAR.closingEtaS) || x.dist <= RADAR.closingDistM);
 
 /**
  * The next state, and the moment just entered (for its tone and words), if the moment changed. `now` in milliseconds.
+ * `vehicles` is what the radar last reported: never call this with an empty list because the radar has gone (lostMoments).
  * Passing interrupts whatever else is showing, for its short pulse; the rest follow from the vehicles still in view.
  */
 export function stepMoments(st: MomentState, vehicles: RadarVehicle[], now: number): { state: MomentState; entered?: Moment } {
@@ -75,6 +84,8 @@ export function stepMoments(st: MomentState, vehicles: RadarVehicle[], now: numb
   if (rest.length) return go(closingNow(rest) ? 'closing' : 'spotted');
   // Nothing in view: Clear behind for its sweep, after anything that was shown; then nothing at all.
   if (st.moment === 'clear') return now - st.since < RADAR.clearMs ? { state: { ...st, near, nowed } } : go('none');
+  // Heard again after being lost, with nothing behind: the notice goes, and nothing is announced.
+  if (st.moment === 'lost') return go('none');
   if (st.moment === 'none') return { state: { ...st, near, nowed } };
   return go('clear');
 }

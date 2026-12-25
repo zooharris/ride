@@ -44,7 +44,7 @@ export const DEVICES_WAYS_IN = {
 } as const satisfies Record<string, DeviceTab>;
 
 /** A radar's reading on its card: "Clear", "1 car", "2 cars". */
-export const radarWord = (cars: number): string => (cars <= 0 ? 'Clear' : `${cars} ${cars === 1 ? 'car' : 'cars'}`);
+export const radarWord = (cars: number | undefined): string => (cars == null ? '–' : cars <= 0 ? 'Clear' : `${cars} ${cars === 1 ? 'car' : 'cars'}`);
 /** A camera's state on its card: "Recording" while the camera reports it is, otherwise "Ready". */
 export const cameraWord = (recording: boolean): string => (recording ? 'Recording' : 'Ready');
 

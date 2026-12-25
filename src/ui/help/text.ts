@@ -152,7 +152,9 @@ export const TOPICS: Topic[] = [
     '“Now” comes two seconds before the car is expected to reach you, so you have time to hold your line as it passes. It has a tone of its own, which is short, bright and falling. If the car turns off or drops back before then, “Now” does not come.',
     'A tone sounds when a car is first seen and again as it comes closer. You can also have a voice say “Car behind, six seconds”. Turn on Radar voice in Settings, under Sound.',
     'The first time a Garmin unit connects, the iPhone asks to pair with it. Tap Pair. If the unit later forgets your phone, which can happen after an update or a reset, Cockpit tells you once in Sensors and gives the steps to pair it again.',
-    'Radar warnings keep working whatever the light or camera of the unit is doing.',
+    '“Clear behind” appears only when the radar reports that no vehicle is behind you.',
+    'If the radar disconnects, or stops sending while a car is on the screen, Cockpit no longer knows what is behind you. The car leaves the screen, no tone sounds, and a yellow strip says that the radar is lost. While the radar is lost, Cockpit cannot show cars. The strip goes when the radar reports again, or when you tap it. A drop in the first half minute of a ride, with no car on the screen, is not announced.',
+    'Changing the light or the camera of the unit does not turn off the radar warnings.',
     'A Wahoo TRACKR RADAR does not send the cars it sees over Bluetooth, so Cockpit can control its light but cannot warn you of the cars behind it.',
   ] },
   { title: 'Lights and light sets', sub: 'Controlling your Bluetooth lights', items: [

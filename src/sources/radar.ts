@@ -26,10 +26,13 @@ interface Track { dist: number; t: number; closing?: number; seen: number }
 
 export class RadarDecoder {
   private tracks = new Map<number, Track>();
+  /** When it last reported vehicles, or that there are none. Anything else it sends says nothing about the road. */
+  reportedAt?: number;
 
   /** Take one packet; returns the vehicles now behind, the one that will arrive first leading. */
   packet(bytes: Uint8Array, now: number): Vehicle[] {
     const n = bytes.length - 1;
+    if (n >= 0 && n % 3 === 0) this.reportedAt = now;
     if (n >= 3 && n % 3 === 0) {
       for (let i = 1; i + 2 < bytes.length; i += 3) {
         const raw = bytes[i], dist = bytes[i + 1];
@@ -66,6 +69,8 @@ export class RadarFull {
   private tracks = new Map<number, Vehicle & { seen: number }>();
   /** The rider's own speed as the radar sees it, metres a second. */
   own?: number;
+  /** When it last reported vehicles, or that there are none. Its own-speed packets say nothing about the road. */
+  reportedAt?: number;
   /** Packets of vehicles taken so far. */
   taken = 0;
 
@@ -75,6 +80,7 @@ export class RadarFull {
     if (flags & 0x0004) { if (bytes.length === 6) this.own = bytes[5] * 0.25; return this.vehicles(now); }
     if (flags & 0x0001) return this.vehicles(now);
     this.taken++;
+    if ((bytes.length - 2) % 9 === 0) this.reportedAt = now;
     for (let o = 2; o + 9 <= bytes.length; o += 9) {
       const id = bytes[o], cls = bytes[o + 1];
       const packed = bytes[o + 2] | (bytes[o + 3] << 8) | (bytes[o + 4] << 16);

@@ -245,9 +245,9 @@ for (const phone of phones) for (const look of looks) {
     await ride();
     const wind = { name: 'Squeezed', blocks: [block('p3', 'number', 'XL'), block('wind', 'number', 'M'), block('wind', 'windpic', 'M'), block('wxAhead', undefined, 'M'), block('rtNext', undefined, 'M'), block('ep', 'number', 'S'), block('wind', 'number', 'S'), block('hr', 'number', 'S')], setup: 'turn soon' };
     const flight = { name: 'Flight', blocks: TEMPLATES.find((t) => t.name === 'Flight deck').make('effective') };
-    for (const state of ['ordinary', 'spotted', 'closing', 'passing', 'clear', 'paused', 'lap', 'alert', 'off route', 'turn near', 'paused, car behind']) for (const [key, p] of [['main', main()], ['squeezed', wind], ['flight', flight]]) { await scene(p, state); await shot(`state-${state.replaceAll(/[ ,]+/g, '-')}-${key}`); }
+    for (const state of ['ordinary', 'spotted', 'closing', 'passing', 'clear', 'paused', 'lap', 'alert', 'off route', 'turn near', 'paused, car behind', 'radar lost', 'radar lost, paused']) for (const [key, p] of [['main', main()], ['squeezed', wind], ['flight', flight]]) { await scene(p, state); await shot(`state-${state.replaceAll(/[ ,]+/g, '-')}-${key}`); }
     const at = RIDES.find((r) => r.key === 'over-unders');
-    for (const state of ['closing', 'paused', 'alert', 'turn near', 'off route', 'lap']) { await scene({ name: 'w', workout: 'inside', ride: at, blocks: two }, state); await shot(`state-${state.replaceAll(' ', '-')}-workout`); }
+    for (const state of ['closing', 'paused', 'alert', 'turn near', 'off route', 'lap', 'radar lost']) { await scene({ name: 'w', workout: 'inside', ride: at, blocks: two }, state); await shot(`state-${state.replaceAll(' ', '-')}-workout`); }
   });
   await part('workouts', async () => {
     await ride();

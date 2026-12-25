@@ -37,12 +37,12 @@ import { loadWeatherFrom, wantsFresh, type Weather } from './weather';
 import { AUTO_LOOK, autoLookFor } from './engine/autoLook';
 import { MEASURE_WORDS, Sources, devicesUsed, type Measure } from './engine/sources';
 import { WXR, aheadNow, hourAt, rainAlertDue, windNow, type AheadNow, type Spot } from './engine/wxRide';
-import { dismissAlert, startAlerts, stepAlerts, type Alert, type AlertState } from './engine/alerts';
+import { dismissAlert, lostWords, startAlerts, stepAlerts, type Alert, type AlertState } from './engine/alerts';
 import { FOUND, answerFound, startFound, stepFound, type FoundState } from './engine/found';
 import { THRESHOLDS } from './engine/thresholds';
 import { saverOn } from './engine/saver';
 import { keepRideBests, noteRide, resetRideScale, rideHigh } from './engine/scales';
-import { RADAR, RADAR_TONES, countdown, startMoments, stepMoments, type Moment, type MomentState } from './engine/radarMoments';
+import { RADAR, RADAR_TONES, countdown, isCarMoment, lostMoments, startMoments, stepMoments, type Moment, type MomentState } from './engine/radarMoments';
 import { readRideFile } from './files/rideFile';
 import { isFit, readFit, num as fitNum } from './files/fitRead';
 import { readRoute } from './engine/route';
@@ -147,8 +147,23 @@ export class Hub {
   trial = new Map<string, string>();
   /** Whether a radar is in use (one added in Sensors, or the practice ride's pretend one): the ride screens keep room for it. */
   radarInUse(): boolean { return this.practice || this.radars.size + this.fulls.size > 0 || this.settings.sensors.some((s) => (s.kinds ?? []).includes('radar')); }
-  /** Radar's moment: Spotted, Closing, Passing, Clear behind, or nothing. */
+  /** Radar's moment: Spotted, Closing, Passing, Clear behind, lost, or nothing. */
   moment: MomentState = startMoments();
+  /** The radar in use, and when it last reported what is behind (vehicles, or none). */
+  private radarId?: string;
+  private radarAt?: number;
+  private radarLostSeen = false;
+  /** The radar is lost (24 Dec): its notice, until the radar reports again or the rider taps it. */
+  get radarLost(): { word: string; detail: string } | undefined {
+    if (this.moment.moment !== 'lost' || this.radarLostSeen) return undefined;
+    const id = this.radarId, title = this.practice ? PRACTICE_LIGHT_NAMES['practice-radar'] : (id && this.sensors().find((s) => s.id === id)?.title) || 'Radar';
+    return { word: `${title} lost`.toUpperCase(), detail: id && this.needsPairing.has(id) ? 'Pair it again in Sensors' : id && this.linked.has(id) ? 'Connected, but sending nothing' : lostWords(title) };
+  }
+  clearRadarLost(): void { this.radarLostSeen = true; this.tell(); }
+  /** How many vehicles the radar says are behind; undefined when it has not said so lately, which is not "none". */
+  carsBehind(now = Date.now()): number | undefined {
+    return this.moment.moment === 'lost' || this.radarAt == null || now - this.radarAt > THRESHOLDS.sourceSilentMs ? undefined : this.vehicles.length;
+  }
   charging = false;
   private batteryFrom?: { level: number; at: number };
   /** A workout loaded to begin at the first Lap, not begun yet; and the riding time it began at. */
@@ -332,7 +347,7 @@ export class Hub {
         if (was && !was.done && n.done) this.chime([660, 880, 1100], 0.16, 0.18);
       }
     }
-    if (!this.practice && this.radars.size + this.fulls.size === 0) return l;
+    if (this.carsBehind() == null) return l;
     const first = this.vehicles[0];
     return { ...l, rdCount: this.vehicles.length, rdEta: first?.eta, rdDist: first ? Math.min(...this.vehicles.map((v) => v.dist)) : undefined, rdClosing: first?.closing };
   }
@@ -405,7 +420,7 @@ export class Hub {
   applyAutoLook(): void {
     if (!this.settings.autoLook) return;
     // Never change the look while a car is behind; the next check after the road is clear does it.
-    if (this.moment.moment !== 'none') return;
+    if (this.moment.moment !== 'none' && this.moment.moment !== 'lost') return;
     const want = autoLookFor(new Date(), this.live.lat ?? this.weather?.lat, this.live.lon ?? this.weather?.lon);
     if (this.settings.theme !== want) this.update({ theme: want });
   }
@@ -556,7 +571,8 @@ export class Hub {
       }
     }
     // A practice ride's pretend strap drops out for half a minute every two minutes, so the alert strip can be seen.
-    const sensors = this.settings.sensors.map((s) => { const d = this.sensors().find((x) => x.id === s.id); return { id: s.id, title: d?.title ?? s.label ?? s.name ?? 'Sensor', connected: !!d?.connected, battery: d?.battery }; });
+    // A lost radar has its own notice, at once (radarLost), so it is not told again here.
+    const sensors = this.settings.sensors.filter((s) => !(this.moment.moment === 'lost' && s.id === this.radarId)).map((s) => { const d = this.sensors().find((x) => x.id === s.id); return { id: s.id, title: d?.title ?? s.label ?? s.name ?? 'Sensor', connected: !!d?.connected, battery: d?.battery }; });
     const r = stepAlerts(this.alertState, { now, riding, rideSecs: l.elapsed, sensors: this.practice ? [{ id: 'practice', title: PRACTICE_NAMES['practice-hr'], connected: !((now / 1000) % 120 >= 60 && (now / 1000) % 120 < 95) }] : sensors, gpsAcc: this.practice ? 5 : l.gpsAcc, rain, phone: { battery: this.battery, charging: this.charging, saverOn: this.saving }, stripHidden: this.alertStripHidden(now) });
     this.alertState = r.state; this.alerts = r.alerts;
     if (!riding) this.rainSaidAt = undefined;
@@ -564,7 +580,7 @@ export class Hub {
   /** Whether the ride screen's alert strip cannot be seen now: Paused, Lap, a change of source or a car behind has its
    *  place, or the off-route band does. The ride screen and the battery saver's offer go by this one answer. */
   alertStripHidden(now = Date.now()): boolean {
-    const m = this.moment.moment, carBehind = m === 'spotted' || m === 'closing' || m === 'passing';
+    const carBehind = isCarMoment(this.moment.moment);
     const lap = !!this.lapMarked && now - this.lapMarked.at <= THRESHOLDS.lapStripMs;
     const src = !!this.sourceNote && now - this.sourceNote.at <= THRESHOLDS.sourceNoteMs;
     return this.live.state === 'paused' || lap || src || carBehind || this.routePhase() === 'off';
@@ -631,7 +647,7 @@ export class Hub {
       void native?.btDrop({ id: k.id }).catch(() => undefined);
     }
     const nearby = this.nearbyUsed().map((f) => f.id).filter((id) => this.held.has(id));
-    const m = this.moment.moment, carBehind = m === 'spotted' || m === 'closing' || m === 'passing';
+    const carBehind = isCarMoment(this.moment.moment);
     const turnCalled = !!this.route && this.ahead?.cueIn != null && this.ahead.cueIn <= GUIDE.turnSoonM;
     const r = stepFound(this.foundState, { now, riding, nearby, hidden: carBehind || turnCalled || this.alertStripHidden(now) });
     this.foundState = r.state; this.foundAsk = r.show;
@@ -701,14 +717,14 @@ export class Hub {
         this.rec.baro(s.t, s.baro);
         // A pretend vehicle comes up from behind every forty seconds or so; none while the simulated rider is stopped.
         const cycle = (now / 1000) % 40;
-        this.setVehicles(!paused && cycle < 13 ? [{ id: 1, dist: Math.round(140 - cycle * 11), closing: 11, eta: (140 - cycle * 11) / 11 }, ...(cycle > 4 && cycle < 11 ? [{ id: 2, dist: Math.round(160 - cycle * 9), closing: 9, eta: (160 - cycle * 9) / 9, size: 'large' as const, side: -1.5 }] : [])] : []);
+        if (q !== 'practice-radar') this.radarReport('practice-radar', now, !paused && cycle < 13 ? [{ id: 1, dist: Math.round(140 - cycle * 11), closing: 11, eta: (140 - cycle * 11) / 11 }, ...(cycle > 4 && cycle < 11 ? [{ id: 2, dist: Math.round(160 - cycle * 9), closing: 9, eta: (160 - cycle * 9) / 9, size: 'large' as const, side: -1.5 }] : [])] : []);
       } else if (native) {
         const { events } = await native.drain();
         for (const e of events) this.take(e);
         if (events.length && now - this.remembered > 2000) { this.remembered = now; this.remember(); }
       }
       this.rec.advanceTo(Date.now());
-      if (this.moment.moment !== 'none') this.stepMoment(now);
+      if (this.moment.moment !== 'none' || this.vehicles.length) this.stepMoment(now);
       this.live = this.reading();
       // A paused ride starts again by itself when the rider rides off, so a pause by mistake costs nothing.
       if (this.rec.state === 'paused') {
@@ -764,12 +780,14 @@ export class Hub {
         if (e.c === RADAR_FULL) {
           const r = this.fulls.get(e.id) ?? new RadarFull();
           this.fulls.set(e.id, r);
-          this.setVehicles(r.packet(bytes, e.t));
+          const v = r.packet(bytes, e.t);
+          if (r.reportedAt === e.t) this.radarReport(e.id, e.t, v);
           if (r.taken > 0 || r.own != null) this.radarDetail.set(e.id, 'full');
         } else {
           const r = this.radars.get(e.id) ?? new RadarDecoder();
           this.radars.set(e.id, r);
-          this.setVehicles(r.packet(bytes, e.t));
+          const v = r.packet(bytes, e.t);
+          if (r.reportedAt === e.t) this.radarReport(e.id, e.t, v);
         }
         return;
       }
@@ -812,10 +830,13 @@ export class Hub {
           if (n >= THRESHOLDS.radarDropsBeforePairing) { this.needsPairing.add(e.id); void native?.btDrop({ id: e.id }).catch(() => undefined); }
         }
         // Gone: nothing it was showing stays on the screen, and an exchange in progress with it is given up.
-        const wasRadar = this.src.now('radar', Date.now()) === e.id;
+        const wasRadar = this.radarId ? this.radarId === e.id : radar;
         this.src.lost(e.id);
         this.linked.delete(e.id); this.decoders.delete(e.id);
-        if ((this.radars.delete(e.id) || this.fulls.delete(e.id)) && wasRadar) this.setVehicles([]);
+        this.radars.delete(e.id); this.fulls.delete(e.id);
+        // A radar gone is never "clear": Cockpit no longer knows what is behind, and says so at once. One that was not yet in
+        // use on this ride, with nothing showing, goes quietly.
+        if (wasRadar) { if (this.vehicles.length || this.moment.moment !== 'none' || (this.rec.state !== 'idle' && this.seenThisRide(e.id))) this.loseRadar(e.id); else this.radarAt = undefined; }
         this.radarDetail.delete(e.id);
         this.units.get(e.id)?.stop(); this.units.delete(e.id); this.lightTrouble.delete(e.id); this.cameras.delete(e.id);
         this.slights.get(e.id)?.stop(); this.slights.delete(e.id); this.trials.get(e.id)?.stop(); this.trials.delete(e.id);
@@ -833,13 +854,29 @@ export class Hub {
 
   // ── radar, lights, and the device log ───────────────────────────────────
 
-  private setVehicles(v: Vehicle[]): void {
+  /** The radar's own report of what is behind: vehicles, or none. The only way to "Clear behind". A report kept while the
+   *  app slept is taken in, but an old one moves nothing on the screen and sounds no tone. */
+  private radarReport(id: string, at: number, v: Vehicle[]): void {
+    const now = Date.now();
+    this.radarId = id; this.radarAt = at;
     this.vehicles = v;
-    this.stepMoment(Date.now());
+    if (now - at <= RADAR.silentMs) { this.radarLostSeen = false; this.stepMoment(now); }
+    // What was on the screen before the app slept is not known to be true now, whatever an old report said next.
+    else if (this.moment.moment !== 'none') this.loseRadar(id);
+    this.cameraRadar();
+  }
+  /** The radar has gone, or fallen silent with a car in view: no car, no "clear" and no tone; its notice shows at once. */
+  private loseRadar(id = this.radarId): void {
+    if (this.moment.moment !== 'lost') { this.moment = lostMoments(Date.now()); this.radarLostSeen = false; }
+    this.radarId = id; this.radarAt = undefined; this.vehicles = [];
     this.cameraRadar();
   }
   /** Which of the four moments it is: worked out with each picture from the radar, and on each look as time passes. */
   private stepMoment(now: number): void {
+    // Cars last reported, and nothing since: what is behind is no longer known.
+    if (this.vehicles.length && (this.radarAt == null || now - this.radarAt > RADAR.silentMs)) { this.loseRadar(); return; }
+    // Lost until the radar itself reports again.
+    if (this.moment.moment === 'lost' && this.radarAt == null) return;
     const r = stepMoments(this.moment, this.vehicles, now);
     this.moment = r.state;
     if (r.entered && r.entered !== 'none') this.sayMoment(r.entered);
@@ -1514,8 +1551,8 @@ export class Hub {
    *  with no radar connected. */
   private cameraRadar(): void {
     if (!this.cameras.size) return;
-    const radar = this.practice || this.radars.size + this.fulls.size > 0;
-    for (const u of this.cameras.values()) void u.camera?.radar(radar ? this.vehicles.length > 0 : undefined);
+    const cars = this.carsBehind();
+    for (const u of this.cameras.values()) void u.camera?.radar(cars == null ? undefined : cars > 0);
   }
   /** Cockpit's units and the phone's region, set on every camera (speed unit, 12 or 24 hour clock, date order). */
   private cameraFormats(): void { const f = phoneFormats(this.settings.units === 'imperial'); for (const u of this.cameras.values()) void u.camera?.pushFormats(f); }
@@ -1655,7 +1692,9 @@ export class Hub {
   async forgetSensor(id: string): Promise<void> {
     this.update({ sensors: this.settings.sensors.filter((s) => s.id !== id) });
     this.linked.delete(id);
-    this.decoders.delete(id);
+    this.decoders.delete(id); this.radars.delete(id); this.fulls.delete(id);
+    // Forgotten by the rider: not lost, and nothing is announced.
+    if (this.radarId === id) { this.vehicles = []; this.moment = startMoments(); this.radarId = this.radarAt = undefined; }
     await native?.btDrop({ id }).catch(() => undefined);
   }
 
@@ -1683,7 +1722,7 @@ export class Hub {
       workout: this.workoutNow, workoutBasis: this.workout?.basis === 'hr' ? 'hr' as const : 'power' as const, workoutSteps: this.run?.timeline.length,
       turn: this.route && cue && a?.cueIn != null && cue.kind !== 'note' ? { cue, inM: a.cueIn, road: cueRoad(cue), words: turnWords(cue) } : undefined,
       offRoute: off,
-      vehicles: this.vehicles,
+      vehicles: this.vehicles, radarLost: this.moment.moment === 'lost',
       profile: this.settings.profiles.find((p) => p.id === this.settings.profileId)?.name,
       ready: this.watchReady(),
       lights: [...this.lights.keys()].some((id) => this.linked.has(id) || (this.practice && id.startsWith('practice-'))) ? { set: this.settings.lightSets.find((x) => x.id === this.settings.lightSet)?.name } : undefined,
@@ -1741,7 +1780,7 @@ export class Hub {
     this.practice = practice;
     this.sim = undefined;
     this.guide = startGuide(); this.routeFix = '';
-    if (practice) this.rec = new Recorder(this.riderConfig());
+    if (practice) { this.rec = new Recorder(this.riderConfig()); this.vehicles = []; this.moment = startMoments(); this.radarId = this.radarAt = undefined; }
     // A practice ride has two pretend lights, so the light sets and the swipe-down menu can be tried (nothing is sent).
     if (practice) for (const [id, modes] of PRACTICE_LIGHTS) this.lights.set(id, { kind: id === 'practice-radar' ? 'tail' : 'camera', modes, mode: modes[0].mode });
     // The pretend front light is a pretend camera light too (14 Dec): a session of its own with a pretend unit, so its
@@ -1894,6 +1933,7 @@ export class Hub {
     this.units.get('practice-front')?.stop(); this.units.delete('practice-front'); this.cameras.delete('practice-front'); this.brakes.delete('practice-radar');
     this.vehicles = [];
     this.moment = startMoments();
+    if (wasPractice) this.radarId = this.radarAt = undefined;
     // A fresh recorder, so nothing of this ride (or of a practice ride) carries into the next.
     this.rec = new Recorder(this.riderConfig());
     void this.applyScan();

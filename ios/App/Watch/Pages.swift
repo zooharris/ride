@@ -24,6 +24,7 @@ struct RootView: View {
             else if !m.riding { ReadyView() }
             else if m.confirmingEnd { ConfirmEndView() }
             else if m.fresh, let car = m.frame?.car { CarView(car: car) }
+            else if m.radarJustLost { RadarLostView() }
             else if m.showRemote && !dimmed { RemoteView() }
             else if m.showMusic && !dimmed { MusicView() }
             else if m.state == "paused" { PausedView() }
@@ -718,6 +719,23 @@ struct CarView: View {
             Spacer(minLength: 0)
             if car.n > 1 { Text("\(car.n - 1) more behind it").font(barlow(band ? 24 : 26, .bold, k)) }
             if !band { Text("Wrist tap for each car").font(barlow(21, .semibold, k)) }
+        }
+    }
+}
+
+/// The radar is lost: what is behind is not known (24 Dec). In the car screen's place, on black, never green.
+struct RadarLostView: View {
+    @EnvironmentObject var m: RideModel
+    var body: some View { Board(edge: Ink.amber) { Inner() } }
+    private struct Inner: View {
+        @EnvironmentObject var m: RideModel
+        @Environment(\.k) var k
+        var body: some View {
+            TopLine(time: m.rideTime)
+            Spacer(minLength: 0)
+            Text("RADAR LOST").font(barlow(48, .bold, k)).tracking(2 * k).foregroundColor(Ink.amber).lineLimit(1).minimumScaleFactor(0.7)
+            Text("Cars behind are not shown").font(barlow(24, .semibold, k)).multilineTextAlignment(.center)
+            Spacer(minLength: 0)
         }
     }
 }

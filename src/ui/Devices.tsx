@@ -261,7 +261,7 @@ const BRAKES: Array<['solid' | 'flashing' | 'off', string]> = [['solid', 'Solid'
 function SensorCard({ s: d, open }: { s: SensorState; open: () => void }) {
   const radar = d.found.includes('radar'), camera = d.found.includes('camera') ? hub.cameras.get(d.id)?.camera : undefined;
   const r = reading(d), unit = d.power != null ? 'W' : d.hr != null ? 'bpm' : d.cad != null ? 'rpm' : '';
-  const value = !d.connected ? null : radar ? <span class="tz-read word">{radarWord(hub.vehicles.length)}</span>
+  const value = !d.connected ? null : radar ? <span class="tz-read word">{radarWord(hub.carsBehind())}</span>
     : camera ? <span class="tz-read word">{camera.recording ? <RecDot /> : null}{cameraWord(camera.recording)}</span>
     : r ? <span class="tz-read">{r}<small>{unit}</small></span> : null;
   const line = cardLine({ found: d.found, battery: d.battery, place: d.place, state: (m) => SOURCE_MEASURES.includes(m as Measure) ? stateOf(m, d.id, hub.giversOf(m as Measure), hub.sourceNow(m as Measure)) : undefined });

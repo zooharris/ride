@@ -55,11 +55,12 @@ export const inPage = () => {
     h.free = s === 'climb with no route' ? { behind: [], marks: [100, 103, 107, 112, 118, 122, 128], climb: { startDist: 24300, startAlt: 100, startT: 3500, maxAlt: 128, maxDist: 24600 } } : { behind: [], marks: [] };
     if (s !== 'on the climb' && s !== 'climb ahead' && s !== 'top of the climb') h.climbNow = () => (s === 'climb with no route' ? { kind: 'free' } : { kind: 'none' }); else delete h.climbNow;
     // What the page is colored for.
-    const car = state.includes('car behind') ? 'closing' : ['spotted', 'closing', 'passing', 'clear'].includes(state) ? state : 'none';
+    const car = state.includes('car behind') ? 'closing' : ['spotted', 'closing', 'passing', 'clear'].includes(state) ? state : state.startsWith('radar lost') ? 'lost' : 'none';
     h.stepMoment = () => {};
     h.vehicles = car === 'none' || car === 'clear' ? [] : [{ id: 1, dist: 48, closing: 8, eta: 6 }, { id: 2, dist: 90, closing: 8, eta: 11 }];
-    h.moment = { ...h.moment, moment: car, nowed: {} };
-    const paused = state.startsWith('paused');
+    h.moment = { ...h.moment, moment: car, nowed: {} }; h.radarLostSeen = false;
+    if (car === 'lost') for (const k of ['rdCount', 'rdEta', 'rdDist', 'rdClosing']) delete l[k];
+    const paused = state.includes('paused');
     h.rec.state = paused ? 'paused' : 'recording'; l.state = h.rec.state;
     if (!h.rec.laps.length) h.rec.laps = [{ ...h.rec.lap, movSecs: 602, dist: 5200 }];
     h.lapMarked = state === 'lap' ? { n: 1, at: Date.now() + 1e7 } : undefined;

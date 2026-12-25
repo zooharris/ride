@@ -266,14 +266,14 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
   // behind, a new alert in the strip, a turn being called (9 Dec). It dims again after the same wait.
   const eyes = useRef<EyesNeeded>();
   useEffect(() => {
-    const now: EyesNeeded = { carBehind, alerts: hub.alerts.map((a) => a.key), turnCalled };
+    const now: EyesNeeded = { carBehind, alerts: [...hub.alerts.map((a) => a.key), ...(hub.radarLost ? ['radarLost'] : [])], turnCalled };
     if (wakeScreen(eyes.current, now)) touched();
     eyes.current = now;
   });
   // Climbs show as the drawer, put away with a tap or a swipe (decided once, 5 Dec). Radar and a turn being called come
   // first; a workout's hard step is never interrupted (the drawer is not shown over the workout page).
   void climbing; void hardStep;
-  const drawer = climb.kind !== 'none' && moment === 'none' && !turnCalled && at !== climbAt && !(wk && at === 0) && !before;
+  const drawer = climb.kind !== 'none' && (moment === 'none' || moment === 'lost') && !turnCalled && at !== climbAt && !(wk && at === 0) && !before;
 
   const dots = (
     <div class="dots" role="tablist" aria-label="Pages">
@@ -289,11 +289,11 @@ export function Ride({ onEnd, onLeave, onPick }: { onEnd: (r: RideRecord | undef
     return <PageView page={p} live={live} settings={settings} recent={rec.recent} track={track} chart={hub.chart()} slowMap={saving} still={copy} onHold={(block) => { if (p.blocks.find((b) => b.id === block)?.kind === 'field') setChoosing({ page: p.id, block }); }} />;
   };
   return (
-    <div class={`screen ride m-${moment}${carBehind ? ' car' : ''}${paused ? ' paused' : ''}${paused || lapShown || srcNote || carBehind || moment === 'clear' || !!foundShown || (hub.alerts.length > 0 && hub.routePhase() !== 'off') ? ' striped' : ''}`} style={{ '--glow': glow }} onPointerDown={touched}>
+    <div class={`screen ride m-${moment}${carBehind ? ' car' : ''}${paused ? ' paused' : ''}${paused || lapShown || srcNote || carBehind || moment === 'clear' || !!hub.radarLost || !!foundShown || (hub.alerts.length > 0 && hub.routePhase() !== 'off') ? ' striped' : ''}`} style={{ '--glow': glow }} onPointerDown={touched}>
       {/* The two menus have buttons too, kept out of sight, for VoiceOver and switch control. */}
       <button class="sr-only" aria-label="Open lights, sound and lock" onClick={() => setSheet('top')} />
       <TopLine before={before} paused={paused} profileName={profileName} saving={saving} />
-      {carBehind || moment === 'clear' ? <CarBand /> : null}
+      {carBehind || moment === 'clear' ? <CarBand /> : hub.radarLost ? <RadarLostStrip /> : null}
       {paused ? <PausedStrip /> : lapShown ? <LapStrip /> : srcNote && !carBehind ? <div class="source-strip" role="status">{srcNote}</div> : foundShown ? <FoundPrompt id={foundShown} /> : !hub.alertStripHidden() && hub.alerts.length ? <AlertStrip open={alertsOpen} setOpen={setAlertsOpen} /> : null}
       {/* The practice note gives way to the Paused, Lap and source strips and to a car behind; it shows with the alert strip. */}
       {hub.practice && !paused && !carBehind && !lapShown && !srcNote ? <div class="practice-note">Simulated ride · pretend sensors · not saved</div> : null}
@@ -445,6 +445,19 @@ const ALERT_ICON: Record<string, string> = {
   gps: 'M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6M12 2v4M12 18v4M2 12h4M18 12h4',
   rain: 'M7 15a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 8 4 4 0 0 1 18 15.9H7zM8 19l-1 2M12 19l-1 2M16 19l-1 2',
 };
+/** The radar is lost: in the car band's place and at once, whatever else is showing, in the alert strip's look. A tap clears it. */
+function RadarLostStrip() {
+  const a = hub.radarLost;
+  if (!a) return null;
+  return (
+    <div class="alert-strip amber" role="alert">
+      <button class="as-main" aria-label={`${a.word}. ${a.detail}. Clear this alert`} onClick={() => hub.clearRadarLost()}>
+        <span class="as-row"><svg class="as-icon" viewBox="0 0 24 24" aria-hidden="true"><path d={ALERT_ICON.sensor} /></svg><span class="as-words"><b>{a.word}</b><span>{a.detail}</span></span></span>
+      </button>
+    </div>
+  );
+}
+
 /** The alert strip (4 Dec, night): one band under the top line for everything worth a glance. The most important shows,
  *  the rest are counted; a tap opens them all, and a tap on one clears it. An alert that offers something to do (the
  *  battery saver's offer, 9 Dec) carries its own button and a Not now, and is cleared by either. */

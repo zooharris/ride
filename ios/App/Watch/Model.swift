@@ -135,6 +135,7 @@ struct Frame: Decodable, Equatable {
     var tn: Turn?
     var off: Bool?
     var car: Car?
+    var rdl: Bool?
     var lap: Int?
     var prof: String?
     var rdy: Ready?
@@ -353,6 +354,9 @@ final class RideModel: ObservableObject {
     var fresh: Bool { guard let at = frameAt else { return false }; return now.timeIntervalSince(at) * 1000 < WatchConfig.waitMs }
     /// The screens are asleep: the basics come from the phone's own side; the workout step and next turn are old.
     var screensAsleep: Bool { fresh && frame?.nat == true }
+    /// The radar has just been lost: said on the whole screen for a few seconds, so a car's screen never gives way to a plain page as if the road were clear.
+    private var radarLostAt: Date?
+    var radarJustLost: Bool { fresh && frame?.rdl == true && (radarLostAt.map { now.timeIntervalSince($0) < 6 } ?? false) }
     var state: String { fresh ? (frame?.st ?? "idle") : ownState }
     var riding: Bool { state != "idle" }
     var practice: Bool { frame?.pr ?? false }
@@ -691,6 +695,7 @@ final class RideModel: ObservableObject {
             if t.inM <= WatchConfig.atTurnM && given < 2 { tap(.turnNow); turnTapped[id] = 2 }
         }
         if (f.car?.n ?? 0) > (old.car?.n ?? 0) { tap(.carBehind) }
+        if f.rdl != true { radarLostAt = nil } else if old.rdl != true { radarLostAt = Date() }
         if f.off == true && old.off != true { tap(.offRoute) }
     }
 

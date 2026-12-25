@@ -180,6 +180,9 @@ final class RideWatch: NSObject, WCSessionDelegate {
     private var crank: [String: (revs: Int, time: Int, at: Date)] = [:]
     private var taken: [String: String] = [:]
     private var tracks: [Int: (dist: Double, t: Double, closing: Double?, seen: Double)] = [:]
+    /// When the radar last reported what is behind (vehicles, or none), and whether it is lost: gone, or silent with a car in view.
+    private var radarAt: Double = 0
+    private var radarLost = false
 
     private static let radarPlain = "6a4e3203-667b-11e3-949a-0800200c9a66"
     private static let radarFull = "6a4e3204-667b-11e3-949a-0800200c9a66"
@@ -193,6 +196,7 @@ final class RideWatch: NSObject, WCSessionDelegate {
     private func fromPages(_ text: String) {
         guard let data = text.data(using: .utf8), let f = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return }
         page = f; pageAt = Date()
+        radarLost = (f["rdl"] as? Bool) ?? false
         st = (f["st"] as? String) ?? st
         rideBase = (f["rt"] as? Double) ?? rideBase; rideAt = Date()
         distBase = (f["d"] as? Double) ?? distBase; distAdd = 0
@@ -250,6 +254,7 @@ final class RideWatch: NSObject, WCSessionDelegate {
         f["cad"] = cadence.flatMap { now.timeIntervalSince($0.at) < 4 ? $0.v.rounded() : nil }
         f["z"] = zone(pw: pw, hr: f["hr"] as? Double, zt: f["zt"] as? [String: Any])
         f["car"] = cars(now.timeIntervalSince1970 * 1000)
+        if radarLost { f["rdl"] = true } else { f.removeValue(forKey: "rdl") }
         f["mu"] = RideMusic.shared.snapshot()
         if let p = last { f["pos"] = [p.lat, p.lon, course ?? -1] }
         guard let data = try? JSONSerialization.data(withJSONObject: f), let text = String(data: data, encoding: .utf8) else { return }
@@ -270,6 +275,7 @@ final class RideWatch: NSObject, WCSessionDelegate {
     }
 
     private func cars(_ nowMs: Double) -> Any? {
+        if !tracks.isEmpty && nowMs - radarAt > 1500 { radarLost = true; tracks = [:] }
         tracks = tracks.filter { nowMs - $0.value.seen <= 1500 }
         guard !tracks.isEmpty else { return nil }
         let list = tracks.values.map { t -> (dist: Double, eta: Double?) in
@@ -297,6 +303,10 @@ final class RideWatch: NSObject, WCSessionDelegate {
                 if step < 200 { distAdd += step }
             }
             if acc >= 0 && acc < 30 { last = (lat, lon) }
+            return
+        }
+        if k == "link", (e["on"] as? Bool) == false, let id = e["id"] as? String, id == ((page["ids"] as? [String: Any])?["rd"] as? String ?? taken["rd"]) {
+            radarLost = true; tracks = [:]
             return
         }
         guard k == "ble", let id = e["id"] as? String, let c = e["c"] as? String, let b64 = e["d"] as? String, let data = Data(base64Encoded: b64) else { return }
@@ -352,8 +362,9 @@ final class RideWatch: NSObject, WCSessionDelegate {
     private func radarPlainPacket(_ b: [UInt8]) {
         let now = RideQueue.nowMs()
         let n = b.count - 1
-        if n == 0 { tracks = [:]; return }
+        if n == 0 { tracks = [:]; radarAt = now; radarLost = false; return }
         guard n >= 3, n % 3 == 0 else { return }
+        radarAt = now; radarLost = false
         var i = 1
         while i + 2 < b.count {
             let raw = b[i], dist = b[i + 1]
@@ -374,6 +385,7 @@ final class RideWatch: NSObject, WCSessionDelegate {
         guard b.count >= 2 else { return }
         let flags = Int(b[0]) | Int(b[1]) << 8
         if flags & 0x0004 != 0 || flags & 0x0001 != 0 { return }
+        if (b.count - 2) % 9 == 0 { radarAt = now; radarLost = false }
         var o = 2
         while o + 9 <= b.count {
             let id = Int(b[o])

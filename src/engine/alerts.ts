@@ -67,7 +67,7 @@ const rank = { sensor: 0, rain: 1, gps: 2, battery: 3, saver: 4 };
 /** Whether alert a is shown ahead of alert b. */
 const before = (a: Alert, b: Alert) => (a.level === b.level ? rank[a.kind] < rank[b.kind] : a.level === 'red');
 
-const lostWords = (title: string) => `${title} · trying to reconnect`;
+export const lostWords = (title: string) => `${title} · trying to reconnect`;
 
 export function stepAlerts(st: AlertState, i: AlertInput): { state: AlertState; alerts: Alert[] } {
   if (!i.riding) return { state: startAlerts(), alerts: [] };

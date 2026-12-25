@@ -60,6 +60,8 @@ export interface WatchFrame {
   off?: boolean;
   /** Vehicles behind: seconds until the first arrives, how many, and how many of the bar's segments are lit. */
   car?: { eta?: number; n: number; lit: number };
+  /** The radar is lost: what is behind is not known. Never the same as no `car`. */
+  rdl?: boolean;
   /** Laps marked. */
   lap: number;
   /** The ride profile's name, and what Start would ride (board 1): the workout with its shape, and the route. */
@@ -116,6 +118,7 @@ export interface FrameInput {
   offRoute: boolean;
   /** Vehicles behind, nearest in time first. */
   vehicles: Array<{ eta?: number }>;
+  radarLost?: boolean;
   profile?: string;
   ready?: WatchFrame['rdy'];
   lights?: WatchFrame['lt'];
@@ -178,6 +181,7 @@ export function watchFrame(i: FrameInput): WatchFrame {
   if (i.diag) f.dg = i.diag;
   if (i.end) f.fin = i.end;
   if (i.look) f.lk = i.look;
+  if (i.radarLost) f.rdl = true;
   if (i.vehicles.length) f.car = { eta: countdown(first?.eta) ?? (first?.eta != null ? 1 : undefined), n: i.vehicles.length, lit: Math.max(1, Math.ceil(fuseShare(first?.eta) * WATCH.carSegments)) };
   return f;
 }
@@ -185,7 +189,7 @@ export function watchFrame(i: FrameInput): WatchFrame {
 /** What changed enough to be worth sending before the second is up: the ride's state, a car appearing or leaving. */
 export function urgent(prev: WatchFrame | undefined, next: WatchFrame): boolean {
   if (!prev) return true;
-  return prev.st !== next.st || !!prev.car !== !!next.car || (prev.car?.n ?? 0) < (next.car?.n ?? 0) || prev.off !== next.off || prev.lap !== next.lap || prev.wk?.i !== next.wk?.i || prev.lk?.m !== next.lk?.m || prev.lk?.red !== next.lk?.red;
+  return prev.st !== next.st || !!prev.car !== !!next.car || (prev.car?.n ?? 0) < (next.car?.n ?? 0) || prev.rdl !== next.rdl || prev.off !== next.off || prev.lap !== next.lap || prev.wk?.i !== next.wk?.i || prev.lk?.m !== next.lk?.m || prev.lk?.red !== next.lk?.red;
 }
 
 /** A workout's shape for the Ready screen (board 1): at most `bars` bars, each [share of the workout's time, share of

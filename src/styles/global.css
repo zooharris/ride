@@ -3075,7 +3075,9 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
 @container rbc (max-height: 236px) { .rb-foot, .rb-note { display: none; } .rb-brief { display: block; white-space: nowrap; } }
 @container rbc (max-height: 148px) { .rb-brief { display: none; } .rb-card .caption:has(.rb-aim) { display: flex; justify-content: space-between; } .rb-aim { display: inline; } }
 /* A very short phone: each reading on one line, its name on the left and its value on the right. */
-@container rbc (max-height: 104px) { .rb-card { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; } .rb-card .caption:has(.rb-aim) { flex-direction: column; gap: 1px; } }
+@container rbc (max-height: 104px) { .rb-card { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; } .rb-card .caption:has(.rb-aim) { flex-direction: column; gap: 1px; }
+  /* Its words stand in the middle whatever the space above and below; that space no longer counts against the card's height (25 Dec 2026: 3 pixels too many on an iPhone SE, an hour in). */
+  .rphone .rb-cards > .rb-card { padding-top: 0; padding-bottom: 0; } }
 @media (orientation: landscape) and (max-width: 720px) { .rp-away .rp-live-bar > div:nth-child(3), .rp-away .rp-sub { display: none; } }
 .rphone .rd-big { font-size: clamp(56px, calc(var(--uh) * .105), 92px); }
 @media (orientation: portrait) and (max-height: 720px) {

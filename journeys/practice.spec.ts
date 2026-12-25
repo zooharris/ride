@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
-import { answers, go, looksRight, makePlan, openFirstRide, setUp, simulatedTrainer } from './rider';
-import { oneLine, scored, settled, table } from './says';
+import { LIBRARY } from '../src/library/workouts';
+import { answers, go, looksRight, makePlan, openFirstRide, setUp, setUpByHand, simulatedTrainer } from './rider';
+import { dayFrom, oneLine, putRows, scored, settled, startAgain, table } from './says';
 
 /**
  * A practice ride on the simulated trainer (24 Dec 2026): named as one wherever it is shown, left out of load, fitness,
@@ -100,4 +101,60 @@ test('with the simulated trainer on, a ride says it is practice before it starts
   await expect(page.locator('main')).toContainText('You have no activities yet.');
   await go(page, '#/lab');
   await expect(page.locator('main')).toContainText('Needs a ride');
+});
+
+/**
+ * The same with a rider whose data stands still (25 Dec 2026): nothing connected, two weeks of rides of their own, and a
+ * ride planned for today. It is ridden for practice, long enough that a real one would have been the session done.
+ */
+test('today’s ride tried on the simulated trainer: labeled practice, nothing that counts has moved, and the session is still to do', async ({ page }, info) => {
+  test.setTimeout(240_000);
+  await answers(page);
+  const noon = new Date(); noon.setHours(12, 0, 0, 0);
+  await page.clock.install({ time: noon });
+  const s = await setUpByHand(page, { power: true, hr: true, ftp: 220, lthr: 162, maxHr: 184, weightLb: 160 });
+  await putRows(page, 'rides', [1, 3, 5, 8, 10, 12].map((n) => ({ id: `file-own-${n}`, date: dayFrom(-n), startTime: `${dayFrom(-n)}T08:00:00`, name: 'Made-up bridge loop', type: 'Ride', sport: 'ride', seconds: 5400, tss: 70, source: 'file' })));
+  await startAgain(page);
+  const RIDE = 'lib-ss-3x15', name = LIBRARY.find((w) => w.id === RIDE)!.name;
+  await go(page, `#/workout/${RIDE}?from=library`);
+  await page.getByRole('button', { name: 'Ride today' }).click();
+  await expect(page).toHaveURL(/#\/calendar/);
+  await simulatedTrainer(page, 'practice');
+  await whatCounts(page);
+  const before = await whatCounts(page), session = await table(page, 'planned');
+  expect(before['#/today']).toContain(name);
+
+  const href = `#/workout/${RIDE}?from=calendar&date=${dayFrom(0)}`;
+  await go(page, href);
+  await page.getByRole('link', { name: 'Ride indoors on the trainer' }).first().click();
+  await page.locator('.pl-dev', { hasText: /Smart trainer/i }).first().click();
+  await page.getByRole('menuitem', { name: /Simulated smart trainer/i }).click();
+  await page.getByRole('button', { name: 'Start ride' }).click();
+  await page.clock.runFor(20 * 60_000);
+  await page.getByRole('button', { name: 'End ride' }).first().click();
+  await expect(page.locator('body')).toContainText('Practice ride');
+  if (info.project.name.startsWith('laptop')) await expect(page.locator('body')).toContainText('and counts toward nothing.');   // said before saving on a computer only
+  await expect(page.locator('body')).not.toContainText("Today's planned session");
+  await looksRight(s, info, 'Practice, finished');
+  await page.getByRole('button', { name: 'Save ride' }).first().click();
+  await expect(page.locator('.rd-saved').first()).toContainText('Saved as a practice ride. It counts toward nothing, and the session is still to do.', { timeout: 20_000 });
+  await page.getByRole('button', { name: 'Done', exact: true }).first().click();
+
+  const after = await whatCounts(page);
+  for (const at of Object.keys(before)) expect(after[at], at).toBe(before[at]);
+  expect(await table(page, 'planned')).toEqual(session);
+  await go(page, href);
+  await expect(page.getByRole('link', { name: 'Ride indoors on the trainer' }).first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Done', exact: true })).toHaveCount(0);
+  // Listed only when asked for, and then by what it is.
+  await go(page, '#/rides');
+  await expect(page.locator('.actlist')).toContainText('Made-up bridge loop');
+  await expect(page.locator('.actlist')).not.toContainText('Practice ride');
+  await go(page, '#/rides?all=1');
+  const row = page.locator('.actlist a', { hasText: 'Practice ride' });
+  await expect(row).toHaveCount(1);
+  await row.click();
+  await expect(page.locator('main')).toContainText('A practice ride on a simulated trainer: its numbers are a made-up rider’s, so it counts toward nothing.');
+  await looksRight(s, info, 'Practice, its page');
+  expect(s.problems).toEqual([]);
 });

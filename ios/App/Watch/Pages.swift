@@ -585,8 +585,9 @@ struct WorkoutPage: View {
 }
 
 extension WorkoutPage.Inner {
-    /// What the step asks for, beside the live number: its range, "up to", all out, or by feel.
+    /// What the step asks for, beside the live number: a test's set power, its range, "up to", all out, or by feel.
     static func aim(_ w: Frame.Workout) -> String {
+        if let x = w.set { return "\(w.unit) · target \(Int(x))" }
         if w.high > 0 { return w.low > 0 ? "\(w.unit) · target \(Int(w.low))–\(Int(w.high))" : "\(w.unit) · target up to \(Int(w.high))" }
         return w.all == true ? "\(w.unit) · all out" : "\(w.unit) · ride by feel"
     }

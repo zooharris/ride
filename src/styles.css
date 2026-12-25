@@ -2495,3 +2495,6 @@ html[data-theme='red'] .tile.filled :is(.tl, .num, .tunit), html[data-theme='red
 [data-theme='red'] .wk-sc-ring .left, [data-theme='red'] .home-tile .tile-icon { stroke: #ff4a3d; }
 [data-theme='red'] .pf-tag, [data-theme='red'] .map-start { background: #ff4a3d; color: #000; }
 [data-theme='red'] .next-turn.start .nt-icon, [data-theme='red'] .next-turn .nt-icon { color: #ff4a3d; }
+/* Red night: a switch that is off showed only its dot, and the dot beside "Looking" was a dark blue-green. */
+[data-theme='red'] .sw2:not(.on) { box-shadow: inset 0 0 0 1.5px #ff4a3d; }
+[data-theme='red'] .ad-looking i { background: #ff4a3d; }

@@ -71,7 +71,7 @@ export function ClimbField({ settings, compact, narrow }: { settings: Settings; 
     const res = hub.climbTop.r;
     cap = res.n ? `Top · climb ${res.n} of ${res.of}` : 'Top of the climb';
     right = `${farWords(res.len, imperial)} · ${res.grade.toFixed(1)}%`;
-    body = <div class="cl-result"><b>{clockText(res.secs)}</b><span>{[res.watts != null ? `${res.watts} W` : '', rateWords(res.vam, imperial), upWords(res.gain, imperial)].filter(Boolean).join(' · ')}</span></div>;
+    body = <div class="cl-result"><b>{clockText(res.secs)}</b><span>{[res.watts != null ? `${res.watts} W` : '', rateWords(res.vam, imperial), /* Beside another field: one line, so the climb's height goes. */ narrow ? '' : upWords(res.gain, imperial)].filter(Boolean).join(' · ')}</span></div>;
   } else if (r && a?.climb) {
     const c = a.climb, n = r.climbs.indexOf(c) + 1;
     cap = a.onClimb ? `Climb ${n} of ${r.climbs.length}` : `Next climb in ${farWords(a.climbIn ?? 0, imperial)}`;

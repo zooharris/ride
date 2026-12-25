@@ -63,6 +63,10 @@ describe('the frame the watch is sent', () => {
     expect(watchFrame(input({ workout: w(false), workoutBasis: 'power' })).wk?.all).toBeUndefined();
     const page = readFileSync(join(process.cwd(), 'ios/App/Watch/Pages.swift'), 'utf8'), model = readFileSync(join(process.cwd(), 'ios/App/Watch/Model.swift'), 'utf8');
     expect(model).toMatch(/struct Workout[\s\S]*?var all: Bool\?/); expect(page).toMatch(/w\.all == true \? "[^"]*all out"/);
+    // A test's set power is said as one number on the watch too, as on the phone.
+    const t = { name: 'Ramp Test', step: { name: 'Step 4', index: 4, seconds: 60, step: { single: true } }, band: { low: 191, high: 211, mid: 201 }, left: 1, totalLeft: 1, held: false, done: false } as unknown as WorkoutNow;
+    expect(watchFrame(input({ workout: t, workoutBasis: 'power' })).wk).toMatchObject({ low: 191, high: 211, set: 201 });
+    expect(model).toMatch(/struct Workout[\s\S]*?var set: Double\?/); expect(page).toMatch(/if let x = w\.set/);
   });
 
   it(`is sent at once when the ride's state, a car, the route or a lap changes`, () => {

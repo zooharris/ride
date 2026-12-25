@@ -20,6 +20,7 @@ import { PageHead } from '../PageHead';
 import { ExThumb } from '../ExercisePictures';
 import { toast } from '../Toast';
 import { AddList, ChipPicker, ExerciseSheet, InsertHere, countsOf, type AddItem } from '../ExerciseAdd';
+import { missingWords } from '../builderWords';
 import { ask, useUnsaved } from '../ask';
 
 /** Build a strength, mobility or walk session by hand. */
@@ -76,7 +77,8 @@ export function SessionBuilder({ data, kind, id, copyId }: { data: AppData; kind
   const move = (i: number, d: -1 | 1) => { const j = i + d; if (j < 0 || j >= exercises.length) return; const n = [...exercises]; [n[i], n[j]] = [n[j], n[i]]; setExercises(n); };
 
   async function save(then: 'date' | 'library') {
-    if (!name.trim()) return;
+    const missing = missingWords('session', name, kind === 'walk' || exercises.length ? undefined : kind === 'strength' ? 'an exercise' : 'a stretch');
+    if (missing) { toast({ ok: false, text: missing }); return; }
     const w: Workout = {
       id: existing?.id ?? `mine-${newId()}`, name: name.trim(), kind, family: kind === 'walk' ? 'endurance' : 'recovery',
       purpose: purpose.trim() || (kind === 'walk' ? `A walk, heart rate ${bandZoneWords({ zoneLow: hrLow, zoneHigh: hrHigh })}.` : `Built in the app: ${exercises.length} ${kind === 'strength' ? 'exercises' : 'stretches'}.`),
@@ -191,8 +193,8 @@ export function SessionBuilder({ data, kind, id, copyId }: { data: AppData; kind
       {sheet && <ExerciseSheet ex={sheet.ex} count={sheet.item ? counts.get(sheet.ex.name) ?? 0 : 0} onAdd={sheet.item ? () => { addItem(sheet.item!, sheet.at); if (sheet.at != null) setInsertAt(null); } : undefined} onClose={() => setSheet(null)} />}
 
       <div class="row wrap" style="margin-top:22px;gap:8px;align-items:center">
-        <button class="btn primary" onClick={() => save('library')} disabled={!name.trim() || (kind !== 'walk' && exercises.length === 0) || (kind === 'walk' && hrHigh <= hrLow)}>Save to My Workouts</button>
-        <button class="btn" onClick={() => save('date')} disabled={date < today() || !name.trim() || (kind !== 'walk' && exercises.length === 0) || (kind === 'walk' && hrHigh <= hrLow)}>Save and put on {date === today() ? 'today' : fmtDate(date)}</button>
+        <button class="btn primary" onClick={() => save('library')} disabled={kind === 'walk' && hrHigh <= hrLow}>Save to My Workouts</button>
+        <button class="btn" onClick={() => save('date')} disabled={date < today() || (kind === 'walk' && hrHigh <= hrLow)}>Save and put on {date === today() ? 'today' : fmtDate(date)}</button>
         <input type="date" value={date} min={today()} onInput={(e) => setDate((e.target as HTMLInputElement).value || today())} style="width:auto" aria-label="Date to put it on" />
         <button class="btn quiet" onClick={reset} disabled={!dirty}>Reset</button>
         <button class="btn quiet" onClick={cancel}>Cancel</button>

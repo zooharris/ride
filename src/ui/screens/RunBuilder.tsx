@@ -7,7 +7,7 @@ import type { RunStep, Workout } from '../../engine/types';
 import { db } from '../../data/db';
 import { newId } from '../../engine/workout';
 import { runStepsTss } from '../../engine/sessions';
-import { RUN_BANDS, band, paceHint, runMinutes, runSeconds, type RunBandKey } from '../../engine/run';
+import { RUN_BANDS, band, paceHint, runMinutes, type RunBandKey } from '../../engine/run';
 import { bandBpm, bandKeyOf, bandZoneWords, recoveryBand, stepBand } from '../../engine/foot';
 import { footLthr } from '../../engine/zones';
 import { today } from '../../engine/load';
@@ -17,6 +17,7 @@ import { deleteWorkoutEverywhere } from '../planService';
 import { PageHead } from '../PageHead';
 import { toast } from '../Toast';
 import { miles } from '../../engine/units';
+import { missingWords } from '../builderWords';
 import { ask, useUnsaved } from '../ask';
 
 /** A step as the builder edits it: minutes and seconds, a band by name, an optional repeat with its recovery. */
@@ -74,7 +75,8 @@ export function RunBuilder({ data, id, copyId }: { data: AppData; id?: string; c
   const bandLine = (k: RunBandKey) => { const b = band(k); const p = paceHint(k, profile.thresholdPaceSec, imperial); return `${b.label} · ${bandZoneWords(b)}${p ? ` · about ${p}` : ''}`; };
 
   async function save(then: 'date' | 'library') {
-    if (!name.trim() || !steps.length) return;
+    const missing = missingWords('run', name, steps.length ? undefined : 'a step');
+    if (missing) { toast({ ok: false, text: missing }); return; }
     const w: Workout = {
       id: existing?.id ?? `mine-${newId()}`, name: name.trim(), kind: 'run', family: steps.some((s) => s.band === 'tempo' || s.band === 'hard') ? 'tempo' : 'endurance',
       purpose: purpose.trim() || 'A run built in the app, by heart rate.',
@@ -132,12 +134,12 @@ export function RunBuilder({ data, id, copyId }: { data: AppData; id?: string; c
           ))}
         </div>
         <button class="btn sm" style="margin-top:10px" onClick={addStep}>Add a step</button>
-        <p class="small" style="margin-top:10px"><b>{minutes} min</b> in all ({Math.round(runSeconds(spec))} s), {midSentence(oneLoadName())} about <b>{tss}</b>.</p>
+        <p class="small" style="margin-top:10px"><b>{minutes} min</b> in all, {midSentence(oneLoadName())} about <b>{tss}</b>.</p>
       </section>
 
       <div class="row wrap" style="margin-top:22px;gap:8px;align-items:center">
-        <button class="btn primary" onClick={() => save('library')} disabled={!name.trim() || !rows.length}>Save to My Workouts</button>
-        <button class="btn" onClick={() => save('date')} disabled={date < today() || !name.trim() || !rows.length}>Save and put on {date === today() ? 'today' : fmtDate(date)}</button>
+        <button class="btn primary" onClick={() => save('library')} >Save to My Workouts</button>
+        <button class="btn" onClick={() => save('date')} disabled={date < today()}>Save and put on {date === today() ? 'today' : fmtDate(date)}</button>
         <input type="date" value={date} min={today()} onInput={(e) => setDate((e.target as HTMLInputElement).value || today())} style="width:auto" aria-label="Date to put it on" />
         <button class="btn quiet" onClick={reset} disabled={!dirty}>Reset</button>
         <button class="btn quiet" onClick={cancel}>Cancel</button>

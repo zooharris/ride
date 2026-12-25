@@ -18,6 +18,7 @@ import { toast } from '../Toast';
 import { NumberBox } from '../NumberBox';
 import { knownFtp } from '../../engine/known';
 import { TrainsLine } from '../RideTrains';
+import { missingWords } from '../builderWords';
 import { ask, useUnsaved } from '../ask';
 
 /** A row in the editor: either a single step or a repeated set of steps. */
@@ -108,7 +109,8 @@ export function Builder({ data, id, copyId }: { data: AppData; id?: string; copy
   const addSet = () => setRows([...rows, { id: newId(), kind: 'repeat', times: 3, label: 'Set', steps: [{ id: newId(), minutes: 5, pct: 100, label: '' }, { id: newId(), minutes: 3, pct: 50, label: 'Easy' }] }]);
 
   async function save(then?: 'today' | 'library') {
-    if (!name.trim()) return;
+    const missing = missingWords('workout', name, rows.length ? undefined : 'a step');
+    if (missing) { toast({ ok: false, text: missing }); return; }
     const w: Workout = {
       id: existing?.id ?? `mine-${newId()}`, name: name.trim(), family: fam, purpose: purpose.trim() || `Built in the app: ${clock(stats.seconds)}.`,
       phases: ['any'], bases: stats.dominantZone >= 5 ? ['power'] : ['power', 'hr'], blocks, source: 'mine', setting: 'any', kind: 'ride',
@@ -213,8 +215,8 @@ export function Builder({ data, id, copyId }: { data: AppData; id?: string; copy
       </section>
 
       <div class="row wrap" style="margin-top:22px;gap:8px">
-        <button class="btn primary" onClick={() => save('library')} disabled={!name.trim() || rows.length === 0}>Save to My Workouts</button>
-        <button class="btn" onClick={() => save('today')} disabled={!name.trim() || rows.length === 0}>Save and ride today</button>
+        <button class="btn primary" onClick={() => save('library')}>Save to My Workouts</button>
+        <button class="btn" onClick={() => save('today')}>Save and ride today</button>
         <button class="btn quiet" onClick={reset} disabled={!dirty}>Reset</button>
         <button class="btn quiet" onClick={cancel}>Cancel</button>
         {existing && <button class="btn danger" onClick={async () => { if (await deleteWorkoutEverywhere(existing)) { leaveFreely(); go('library'); } }}>Delete</button>}

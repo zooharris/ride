@@ -34,20 +34,20 @@ import { KIND_ICON } from '../icons';
 import { formBands, LineChart } from '../LineChart';
 import { PageHead } from '../PageHead';
 import { PlanTimeline } from '../Glance';
-import { AwayFields, GoalFields, weeksWrong, inStep, startingWeek, WeekFields } from '../PlanForm';
+import { AwayFields, GoalFields, weeksWrong, DAY_SHAPE, hoursOn, inStep, onRideDays, startingWeek, WeekFields } from '../PlanForm';
 import type { AwayRange } from '../../engine/planner';
 import { NameSheet } from '../NameSheet';
 import { ask } from '../ask';
 
 
-interface Saved { goal: Goal; availability: Availability; masters: boolean }
+interface Saved { goal: Goal; availability: Availability; masters: boolean; /** Built and not yet on the calendar: when. Coming back to it, the form is as the rider left it. */ draft?: string }
 
 /**
  * The starting week, shaped like a typical one (longer weekend days, short weekday sessions, Friday off) and sized to
  * the hours the rider gave in setup (13 Nov 2026), in quarter hours; 9 hours when there is no figure.
  */
 export function weekShape(hours: number | undefined): number[] {
-  const shape = [3, 0.5, 1, 0.5, 1, 0, 3];
+  const shape = DAY_SHAPE;
   const k = (hours && hours > 0 ? hours : 9) / 9;
   const week = shape.map((h) => Math.round(h * k * 4) / 4), total = Math.round(9 * k * 4) / 4;
   // The days are rounded one by one, which gave 8 hours in setup a week of 8½ (25 Dec 2026): the quarter hours over or
@@ -59,12 +59,21 @@ export function weekShape(hours: number | undefined): number[] {
   return week;
 }
 
+const usualHours = (p: Profile) => (p.hoursPerWeek > 0 ? p.hoursPerWeek : 9);
+/** The week a new plan's form opens with: the last plan's, or a typical one, on the days in Settings. A week still being worked on is left as it is, unless the days in Settings have changed since. */
+export function openingWeek(p: Profile, saved?: Saved | null): Availability {
+  const days = p.rideDays ?? [];
+  if (!saved?.availability?.equipment) return startingWeek(p, days.length ? hoursOn(days, usualHours(p)) : weekShape(p.hoursPerWeek));
+  const week = inStep(saved.availability, p);
+  return saved.draft && saved.draft > (p.changed?.rideDays ?? '') ? week : inStep(onRideDays(week, days, usualHours(p)), p);
+}
+
 const DEFAULT_GOAL: Goal = { kind: 'event', date: addDays(today(), 84), name: '', eventType: 'century', distanceKm: usualKm('century'), priority: 'A' };
 
 export function Plan({ data }: { data: AppData }) {
   const profile = data.profile!;
   const [goal, setGoal] = useState<Goal>(DEFAULT_GOAL);
-  const [av, setAv] = useState<Availability>(() => startingWeek(profile, weekShape(profile.hoursPerWeek)));
+  const [av, setAv] = useState<Availability>(() => openingWeek(profile));
   const [masters, setMasters] = useState(profile.masters);
   const [plan, setPlan] = useState<GeneratedPlan | null>(null);
   const [openWeek, setOpenWeek] = useState<number | null>(null);
@@ -95,7 +104,7 @@ export function Plan({ data }: { data: AppData }) {
   };
 
   useEffect(() => {
-    getSetting<Saved | null>('planRequest', null).then((s) => { if (s && s.availability.equipment) { setGoal(s.goal); setAv(inStep(s.availability, profile)); setMasters(s.masters); } });
+    getSetting<Saved | null>('planRequest', null).then((s) => { if (s && s.availability.equipment) { setGoal(s.goal); setAv(openingWeek(profile, s)); setMasters(s.masters); } });
     void refreshPlans();
     return subscribe(() => { void refreshPlans(); });
   }, []);
@@ -120,7 +129,7 @@ export function Plan({ data }: { data: AppData }) {
       setName(datedPlanName(goal, from, p.goalDate));
     }
     setOpenWeek(1);
-    setSetting('planRequest', { goal, availability: av, masters } as Saved);
+    setSetting('planRequest', { goal, availability: av, masters, draft: new Date().toISOString() } as Saved);
     setCurrentEquipment(av.equipment);
     // The result opens at its first line, the verdict: #plan-result keeps clear of the pinned header (global.css).
     setTimeout(() => document.getElementById('plan-result')?.scrollIntoView({ block: 'start' }), 50);
@@ -134,7 +143,7 @@ export function Plan({ data }: { data: AppData }) {
     if (!plan || clash) return;
     setBusy(true);
     try {
-      await applyPlan(data, plan, goal, av, masters, undefined, { name: name.trim() || defaultPlanName(goal), away, saveFindings: true });
+      await applyPlan(data, plan, goal, av, masters, undefined, { name: name.trim() || defaultPlanName(goal), away, saveFindings: true, also: () => setSetting('planRequest', { goal, availability: av, masters } as Saved) });
       go('calendar');
     } finally { setBusy(false); }
   }
@@ -171,12 +180,11 @@ export function Plan({ data }: { data: AppData }) {
     setCheck({ ...check, changes: check.changes.filter((c) => !gone.has(changeSig(c))) });
   }
 
-  const DEFAULT_AV = startingWeek(profile, weekShape(profile.hoursPerWeek));
   async function resetForm() {
     if (!await ask('Reset the goal and your week to what was last saved?', { ok: 'Reset', cancel: 'Keep editing' })) return;
     const saved = await getSetting<Saved | null>('planRequest', null);
-    if (saved && saved.availability.equipment) { setGoal(saved.goal); setAv(inStep(saved.availability, profile)); setMasters(saved.masters); }
-    else { setGoal(DEFAULT_GOAL); setAv(DEFAULT_AV); setMasters(profile.masters); }
+    if (saved && saved.availability.equipment) { setGoal(saved.goal); setAv(openingWeek(profile, saved)); setMasters(saved.masters); }
+    else { setGoal(DEFAULT_GOAL); setAv(openingWeek(profile)); setMasters(profile.masters); }
     setPlan(null);
   }
   const totalHours = av.hours.reduce((s, h) => s + (h || 0), 0);

@@ -228,7 +228,7 @@ export const TRAINING_PAGES: Article[] = [
     id: 'plan-week', title: 'Describe your week', summary: 'For each day you give your hours, where you can ride, and anything that is fixed.', related: ['plan-kinds', 'plan-placing'],
     body: () => (
       <>
-        <p class="h-lead">Under <b>Your week</b>, tell the planner how much time you have on each day and where you can ride. It arranges the training inside those limits.</p>
+        <p class="h-lead">Under <b>Your week</b>, tell the planner how much time you have on each day and where you can ride. It arranges the training inside those limits. A new plan starts with the days that you chose under <b>Days you can ride</b> in Settings, and you can change them here.</p>
         <Table head={['Setting', 'What it does']} rows={[
           ['Hours', 'The plan never uses more time than this on that day.'],
           ['Outdoors', 'The planner chooses rides that can be ridden on a road, and your calendar shows each one in its road version, which has wider ranges.'],

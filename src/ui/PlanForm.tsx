@@ -58,6 +58,32 @@ export function startingWeek(profile: Profile, hours: number[]): Availability {
   return { hours, outdoor: [0, 1, 2, 3, 4, 5, 6].map((d) => !indoors || d === 0 || d === 6), noBike: [false, false, false, false, false, false, false], equipment: indoors ? ['bodyweight', 'trainer'] : ['bodyweight'], pins: [] };
 }
 
+/** The weight of a day in a typical week: longer weekend days, short weekday ones. Friday is off until the rider says they can ride on it. */
+export const DAY_SHAPE = [3, 0.5, 1, 0.5, 1, 0, 3];
+/** A week's hours laid on the days the rider can ride, in quarter hours that add up to the hours given: longer on a weekend day, as in a typical week. */
+export function hoursOn(days: number[], hours: number): number[] {
+  const on = [...new Set(days)].filter((d) => d >= 0 && d <= 6), weight = (d: number) => DAY_SHAPE[d] || 0.5, all = on.reduce((t, d) => t + weight(d), 0);
+  const quarters = Math.round(hours * 4), week = [0, 0, 0, 0, 0, 0, 0];
+  if (!on.length) return week;
+  for (const d of on) week[d] = Math.floor((quarters * weight(d)) / all);
+  // What rounding down left over goes to the days it took most from.
+  const short = [...on].sort((a, b) => ((quarters * weight(b)) / all - week[b]) - ((quarters * weight(a)) / all - week[a]) || a - b);
+  for (let i = 0, left = quarters - week.reduce((t, x) => t + x, 0); left > 0; i++, left--) week[short[i % short.length]]++;
+  return week.map((q) => q / 4);
+}
+/**
+ * The week a new plan's form starts from, on the days the rider chose under "Days you can ride" in Settings (26 Dec 2026;
+ * the owner). A day that rides were planned for and that is not among them gets no time; one that is among them and had no
+ * time gets its usual share of the rider's hours. The rest of the week, a day kept for strength or a walk with it, stays
+ * as it was. With no days chosen nothing changes. Only a new plan's form asks: never a plan that exists, nor its edit page.
+ */
+export function onRideDays(av: Availability, days: number[], hours: number): Availability {
+  if (!days.length) return av;
+  const notRiding = (d: number) => !!av.noBike?.[d] || (av.pins ?? []).some((p) => p.dow === d && p.kind !== 'ride'), share = hoursOn(days, hours);
+  const week = av.hours.map((h, d) => (notRiding(d) ? h : !days.includes(d) ? 0 : h > 0 ? h : share[d]));
+  return week.every((h, d) => h === av.hours[d]) ? av : { ...av, hours: week };
+}
+
 /** Whether a plan's length in weeks is one no plan has: its box says 4 to 24 (24 Dec 2026: 500 weeks was built). An event's date is checked by eventDateProblem. */
 export const weeksWrong = (goal: Goal): boolean => goal.kind !== 'event' && !(goal.weeks >= 4 && goal.weeks <= 24);
 

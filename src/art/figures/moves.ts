@@ -22,9 +22,9 @@ const squatB = but(squatA, { hip: [-0.26, 0.5, 0], pel: [36, 0, 0], chest: [40, 
 
 // ── Dumbbell Romanian deadlift ───────────────────────────────────────────────────────────────────
 // The arms hang: they swing from the shoulder just enough to keep the dumbbells over the feet.
-const rdlA: Pose = { ...STAND, aR: { swing: [11.5, 0.572, 0.19], e: [-1, 0, 0.5] }, aL: { swing: [11.5, 0.572, -0.19], e: [-1, 0, -0.5] } };
-const rdlB = but(rdlA, { hip: [-0.222, 0.868, 0], pel: [72, 0, 0], chest: [74, 0, 0], head: [-14, 0], aR: { swing: [-12, 0.565, 0.19] }, aL: { swing: [-12, 0.565, -0.19] } });
-const rdlMid = but(rdlA, { hip: [-0.12, 0.9, 0], pel: [36, 0, 0], chest: [37, 0, 0], head: [-7, 0], aR: { swing: [-5, 0.555, 0.19] }, aL: { swing: [-5, 0.555, -0.19] } });
+const rdlA: Pose = { ...STAND, aR: { swing: [11, 0.604, 0.19], e: [-1, 0, 0.5] }, aL: { swing: [11, 0.604, -0.19], e: [-1, 0, -0.5] } };
+const rdlB = but(rdlA, { hip: [-0.222, 0.868, 0], pel: [72, 0, 0], chest: [74, 0, 0], head: [-14, 0], aR: { swing: [-11, 0.622, 0.19] }, aL: { swing: [-11, 0.622, -0.19] } });
+const rdlMid = but(rdlA, { hip: [-0.12, 0.9, 0], pel: [36, 0, 0], chest: [37, 0, 0], head: [-7, 0], aR: { swing: [-5, 0.614, 0.19] }, aL: { swing: [-5, 0.614, -0.19] } });
 
 // ── Push-up and planks: the body turns as one piece about the toes ───────────────────────────────
 const TOES = { x: -0.86, y: 0.145 };
@@ -33,7 +33,7 @@ const straight = (pitch: number, x = TOES.x, y = TOES.y) => ({ rod: [x, y, pitch
 const toesDown = (z: number, f = 68) => ({ a: [TOES.x, TOES.y, z] as V, k: [0, -1, 0] as V, f: [f, 0] as [number, number] });
 const pushA: Pose = {
   ...STAND, hip: [0, 0, 0], ...straight(70.6), head: [-12, 0],
-  aR: { h: [0.44, 0.03, 0.24], g: [1, 0, 0.1], e: [-1, 0, 0.7] }, aL: { h: [0.44, 0.03, -0.24], g: [1, 0, -0.1], e: [-1, 0, -0.7] },
+  aR: { h: [0.385, 0.03, 0.24], g: [1, 0, 0.1], e: [-1, 0, 0.7] }, aL: { h: [0.385, 0.03, -0.24], g: [1, 0, -0.1], e: [-1, 0, -0.7] },
   lR: toesDown(0.09), lL: toesDown(-0.09),
 };
 const pushB = but(pushA, { ...straight(88.6) });
@@ -62,11 +62,11 @@ const hangTop = but(hang, { hip: [-0.07, 1.735, 0], pel: [-6, 0, 0], chest: [-12
 
 // ── One-arm dumbbell row ─────────────────────────────────────────────────────────────────────────
 const rowA: Pose = {
-  hip: [-0.14, 0.905, 0.02], pel: [80, 0, 0], chest: [82, 0, 0], head: [-12, 0],
-  aR: { h: [0.32, 0.4, 0.2], e: [-1, 0.2, 0.1] }, aL: { h: [0.36, 0.47, -0.14], g: [1, 0, 0], e: [-1, 0, -0.2] },
-  lR: { a: [-0.3, A, 0.24], k: [1, 0, 0.2], f: [0, -6] }, lL: { a: [-0.6, 0.5, -0.09], k: [1, -0.6, 0], f: [86, 0] },
+  hip: [-0.14, 0.905, 0.02], pel: [76, 0, 0], chest: [78, 0, 0], head: [-10, 0],
+  aR: { h: [0.33, 0.375, 0.2], e: [-1, 0.2, 0.1] }, aL: { h: [0.36, 0.47, -0.14], g: [1, 0, 0], e: [-1, 0, -0.2] },
+  lR: { a: [-0.3, A, 0.24], k: [1, 0, 0.2], f: [0, -6] }, lL: { a: [-0.6, 0.5, -0.09], k: [1, -0.6, 0], f: [122, 0] },
 };
-const rowB = but(rowA, { chest: [80, 0, 0], aR: { h: [0.08, 0.81, 0.21], e: [-1, 0.75, 0.05] } });
+const rowB = but(rowA, { chest: [76, 0, 0], aR: { h: [0.08, 0.81, 0.21], e: [-1, 0.75, 0.05] } });
 
 // ── Kettlebell swing ─────────────────────────────────────────────────────────────────────────────
 const swingFeet = { lR: { a: [-0.05, A, 0.19] as V, k: [1, 0, 0.22] as V, f: [0, -12] as [number, number] }, lL: { a: [-0.05, A, -0.19] as V, k: [1, 0, -0.22] as V, f: [0, 12] as [number, number] } };
@@ -74,9 +74,9 @@ const swing = (deg: number, reach: number, hip: V, trunk: number, head: number):
   ...STAND, ...swingFeet, hip, pel: [trunk, 0, 0], chest: [trunk * 1.02, 0, 0], head: [head, 0],
   aR: { swing: [deg, reach, 0.035], e: [0.1, -0.5, 1] }, aL: { swing: [deg, reach, -0.035], e: [0.1, -0.5, -1] },
 });
-const swingBack = swing(-42, 0.55, [-0.25, 0.79, 0], 66, -22);
-const swingSnap = swing(22, 0.56, [0.02, 0.9, 0], 6, 0);
-const swingTop = swing(86, 0.57, [0.02, 0.9, 0], -3, 0);
+const swingBack = swing(-42, 0.603, [-0.25, 0.79, 0], 66, -22);
+const swingSnap = swing(22, 0.604, [0.02, 0.9, 0], 6, 0);
+const swingTop = swing(86, 0.61, [0.02, 0.9, 0], -3, 0);
 
 // ── Bulgarian split squat ────────────────────────────────────────────────────────────────────────
 const splitA: Pose = {

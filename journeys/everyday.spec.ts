@@ -102,12 +102,19 @@ test('build a strength workout: chips, details, a repeat, the list at a spot; sa
   // It is on today's calendar: do it, and correct the record.
   await page.getByRole('link', { name: /Journey legs/ }).first().click();
   await expect(page).toHaveURL(/#\/workout\//);
-  // Nothing is rated for the rider: Mark done says what is missing until they have said how hard it was.
+  // Nothing is rated for the rider, and a session can be done with no rating (26 Dec 2026): none is kept, not a usual one.
   await expect(page.locator('.chips .chip.on')).toHaveCount(0);
+  const six = page.locator('.chips').getByRole('button', { name: '6', exact: true });
+  await six.click(); await expect(six).toHaveClass(/\bon\b/);
+  await six.click(); await expect(page.locator('.chips .chip.on')).toHaveCount(0);
   await page.getByRole('button', { name: 'Mark done' }).first().click();
-  await expect(page.getByText('Choose how hard it was, from 1 to 10, then press Mark done.')).toBeVisible();
-  await page.locator('.chips').getByRole('button', { name: '6', exact: true }).click();
-  await page.getByRole('button', { name: 'Mark done' }).first().click();
+  await expect(page.getByText(/^Done, logged by hand/)).toBeVisible();
+  const kept = await page.evaluate(() => new Promise<Array<{ rpe?: number }>>((ok, no) => {
+    const o = indexedDB.open('ride');
+    o.onerror = () => no(o.error);
+    o.onsuccess = () => { const q = o.result.transaction('planned').objectStore('planned').getAll(); q.onsuccess = () => { o.result.close(); ok(q.result.filter((p) => p.status === 'completed')); }; };
+  }));
+  expect(kept.map((p) => p.rpe)).toEqual([undefined]);
   await page.getByRole('button', { name: /^Edit$|Add what you did/ }).first().click();
   await expect(page.locator('.done-edit')).toHaveCount(3);
   await page.getByRole('button', { name: 'Save', exact: true }).click();

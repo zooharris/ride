@@ -66,7 +66,7 @@ export const TRAINING_PAGES: Article[] = [
         <Sec>Why the session is there</Sec>
         <p>A session that your plan put on the calendar gives its reason in one sentence, such as “Threshold work: this week asks for about 40 minutes at about your FTP, and this ride has 30 minutes of them” or “An easy hour on foot: no bike today”. On the large card the reason stands above the workout’s own description. Under <b>Also today</b> it stands beneath each session.</p>
         <Sec>If you did it without a device</Sec>
-        <p>You can log any session on its own page, including a ride, when nothing recorded it. Enter the minutes and how hard it was, from 1 for easy to 10 for as hard as you could go. {APP_SHORT_NAME} works out the session’s load from those two answers, so that it counts toward your fitness and fatigue.</p>
+        <p>You can log any session on its own page, including a ride, when nothing recorded it. Enter the minutes. You can also choose how hard it was, from 1 for easy to 10 for as hard as you could go, or leave that empty. {APP_SHORT_NAME} works out the session’s load from the minutes, and a strength session’s from your rating as well when you give one, so that the session counts toward your fitness and fatigue.</p>
       </>
     ),
   }),

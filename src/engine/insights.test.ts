@@ -134,7 +134,7 @@ describe('Am I ready to train hard today?', () => {
 describe('What am I good at, and what holds me back?', () => {
   it('is not shown without a power meter, and the reason is given', () => {
     const a = profile(facts(rides(120)));
-    expect('reason' in a && a.reason).toContain('power meter');
+    expect('reason' in a && a.reason).toContain('recorded with power');
   });
   it('names the limiter from the rider’s own efforts against their own FTP; an old best makes it only likely', () => {
     const fresh = profile(facts(rides(140, { power: true }), { curves: [allOut(addDays(T, -10))] }));

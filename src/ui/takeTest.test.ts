@@ -3,6 +3,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { db, riderProfile, saveProfile } from '../data/db';
+import { backgroundEnded } from '../data/background';
 import { readHistory, readStc, writeHistory } from '../data/thresholds';
 import { today } from '../engine/load';
 import { knownFtp, knownLthr } from '../engine/known';
@@ -19,10 +20,12 @@ const twenty: TestResult = { kind: '20min', simulated: true, testWatts: 230, ftp
 let asked: string[] = [], yes = true;
 
 beforeEach(async () => {
+  await backgroundEnded();   // what the test before set going is done before its records are cleared
   await Promise.all(db.tables.map((t) => t.clear()));
   asked = []; yes = true;
   vi.stubGlobal('confirm', (t: string) => { asked.push(t); return yes; });
   await db.profile.put({ ...rider, id: 'me' });
+  await writeHistory(LTHR_HISTORY, { entries: [] });   // both exist from the first start on (data/thresholds, ensureHistories)
   await writeHistory(FTP_HISTORY, withEntry(undefined, { from: T, value: 230, source: 'start' }));
 });
 
@@ -31,6 +34,7 @@ const CASES: Array<[string, TestResult, Take]> = [
   ['20-minute test, FTP', twenty, { what: 'ftp' }], ['20-minute test, threshold heart rate', twenty, { what: 'lthr', bpm: 161 }],
   ['ramp, FTP', { ...twenty, kind: 'ramp' }, { what: 'ftp' }], ['ramp, zones', { ...twenty, kind: 'ramp' }, { what: 'zones', power: [100, 150, 180, 220, 260, 320] }],
   ['ramp, second breathing threshold', { ...twenty, kind: 'ramp' }, { what: 'vt2', vt2Ve: 90 }], ['STC test', stc, { what: 'stc' }],
+  ['threshold heart-rate test', { kind: 'lthr', simulated: true, lthrEstimate: 161 }, { what: 'lthr', bpm: 161 }],
 ];
 
 describe('every number from a practice test is asked about first, and marked', () => {

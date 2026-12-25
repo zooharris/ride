@@ -72,3 +72,14 @@ describe('what targets are in, said as it is', () => {
     expect(targetsStart(x)).toContain('Targets start on power');
   });
 });
+describe('what the player opens on', () => {
+  it('the rider’s default, unless only the other has a number', async () => {
+    const { startsOn } = await import('../ui/screens/Player');
+    const both = p({ ftp: 230, lthr: 160 }), ftpOnly = p({ ftp: 230, unsure: { lthr: {} } }), none = p({ unsure: { ftp: {}, lthr: {} } });
+    expect(startsOn(['power', 'hr'], 'hr', both)).toBe('hr');
+    expect(startsOn(['power', 'hr'], 'power', both)).toBe('power');
+    expect(startsOn(['power', 'hr'], 'hr', ftpOnly)).toBe('power');
+    expect(startsOn(['hr'], 'hr', ftpOnly)).toBe('hr');
+    expect(startsOn(['power', 'hr'], 'hr', none)).toBe('hr');
+  });
+});

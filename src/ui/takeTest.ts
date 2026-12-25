@@ -6,6 +6,7 @@
  * question out, as the 20-minute test did.
  */
 import { riderProfile, saveProfile, setSetting } from '../data/db';
+import { inBackground } from '../data/background';
 import { readHistory, readStc, refreshThresholds, writeHistory, writeStc } from '../data/thresholds';
 import { today } from '../engine/load';
 import { isUnknown } from '../engine/known';
@@ -141,7 +142,7 @@ export async function putBack(r: TestResult): Promise<void> {
   await refreshThresholds();
   await setSetting('coachNote', null);
   notify();
-  void startChangeOver().catch(() => {});
+  inBackground(startChangeOver);
 }
 
 /** The STC history without this test's entry, and with the one it took the place of. Its removal is dated, so it reaches the rider's other devices. */

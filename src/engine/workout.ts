@@ -142,10 +142,12 @@ export function nameInWords(name: string): string {
 }
 
 function renderStep(step: WorkoutStep, basis: Basis, ftp: number, ladders?: Ladders): string {
+  // A breathing target added to the name (library/breathSend) keeps its numbers: they are what the rider rides to.
+  const [own, breath] = (step.label ?? '').split(/(?= · breathing )/), name = `${nameInWords(own ?? '')}${breath ?? ''}`.trim(), label = name ? `${name} ` : '';
   // An all-out step has no target: Intervals.icu's "freeride" step, which reaches a bike computer as an open step.
   if (step.allOut) return `- Sprint, all out ${formatDuration(step.seconds)} freeride`;
   // The effort a test measures goes the same way (a trainer holding a number would spoil it), and so, by heart rate, does a step too short for it.
-  if (step.letGo || (basis === 'hr' && step.noBpm)) return `- ${step.label ? `${step.label} ` : ''}${formatDuration(step.seconds)} freeride${step.cadence ? ` ${step.cadence}rpm` : ''}`;
+  if (step.letGo || (basis === 'hr' && step.noBpm)) return `- ${label}${formatDuration(step.seconds)} freeride${step.cadence ? ` ${step.cadence}rpm` : ''}`;
   const pct = (f: number) => Math.round(f * 100);
   const ends = (): { lo: number; hi: number } => {
     if (basis === 'power') { const f = filePercents(step, ftp); return step.noFloor ? { lo: pct(NO_FLOOR.power), hi: f.hi } : f; }
@@ -158,8 +160,6 @@ function renderStep(step: WorkoutStep, basis: Basis, ftp: number, ladders?: Ladd
   const e = ends(), target = step.single && basis === 'power' ? `${pct(middleOf(step))}%` : `${e.lo}-${e.hi}%`;
   const unit = basis === 'power' ? '' : ' LTHR';
   const cadence = step.cadence ? ` ${step.cadence}rpm` : '';
-  // A breathing target added to the name (library/breathSend) keeps its numbers: they are what the rider rides to.
-  const [own, breath] = (step.label ?? '').split(/(?= · breathing )/), name = `${nameInWords(own ?? '')}${breath ?? ''}`.trim(), label = name ? `${name} ` : '';
   return `- ${label}${formatDuration(step.seconds)} ${target}${unit}${cadence}`;
 }
 

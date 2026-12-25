@@ -251,7 +251,7 @@ export const TRAINING_PAGES: Article[] = [
         <p class="h-lead">FTP is the highest power you can hold in a steady state, and it sets the watts of every ride. You do not have to know yours to start. {APP_SHORT_NAME} leaves the watts out until a test, or you, supply it.</p>
         <Table head={['In the first week', 'What to expect']} rows={[
           ['Your first riding day', 'The plan puts a Ramp Test on the first day with enough time for it, if you told Antogo that you ride with a power meter or a smart trainer. It is ridden on a smart trainer.'],
-          ['Your other rides', 'If your threshold heart rate is known, the rides go by heart rate. If it is not, every other ride is easy and ridden by feel: each step names its zone, and the ride’s page says how each zone should feel.'],
+          ['Your other rides', 'If your threshold heart rate is known, the rides go by heart rate. If it is not, every other ride is easy and ridden by feel, and its page says how each zone should feel.'],
           ['After the test', 'If you use the FTP it found, every ride then shows its targets in watts.'],
         ]} />
         <Sec>Until your FTP is known</Sec>
@@ -882,8 +882,8 @@ export const TRAINING_PAGES: Article[] = [
     id: 'library-20min', title: 'Ride the 20-minute FTP test', summary: 'This test suggests an FTP and a threshold heart rate, indoors or on the road.', related: ['library-ramp', 'library-ramp-result'],
     body: () => (
       <>
-        <p class="h-lead">This test is in the Library as <b>FTP Test, 20 minutes</b>. It measures the average power you can hold for twenty minutes. Unlike the ramp test, it can be sent to your devices, so you can ride it outdoors as well as on the trainer.</p>
-        <p>On a trainer, the trainer holds your power in the warm-up and the easy riding, and lets go for the twenty minutes, so that the test measures you. Ride the highest power you can hold evenly for the whole twenty minutes, using your gears. The Library has a second test, for a road, with the same twenty minutes in a longer ride.</p>
+        <p class="h-lead">This test is in the Library as <b>FTP Test, 20 minutes</b>. It measures the average power you can hold for twenty minutes. It can be sent to your devices, so you can also ride it outdoors.</p>
+        <p>On a trainer, the trainer holds your power in the warm-up and the easy riding, and lets go for the twenty minutes, so that the test measures you. Ride the highest power you can hold evenly for the whole twenty minutes, using your gears. <b>FTP Retest, 20 minutes</b> is the same test in a longer ride for the road.</p>
         <Table head={['What it suggests', 'How it is worked out']} rows={[
           ['Your FTP', 'The figure is 95% of your average power over the twenty minutes, because a rider can hold a little more than their FTP for that long.'],
           ['Your threshold heart rate', 'The figure is your average heart rate over the last fifteen minutes, once your heart rate has settled.'],
@@ -893,7 +893,7 @@ export const TRAINING_PAGES: Article[] = [
         <Table head={['Test', 'When to choose it']} rows={[
           ['Ramp Test', 'Choose it when you have a smart trainer. The trainer sets the pace for you, and the test is the first step toward a Verified FTP.'],
           ['FTP Test, 20 minutes', 'Choose it when you want to test outdoors, or without a trainer that Antogo can control.'],
-          ['Threshold heart-rate test, 30 minutes', 'Choose it when you train by heart rate. It gives your threshold heart rate, from the last twenty of thirty minutes ridden as hard as you can hold evenly. It needs only a heart-rate sensor, and it gives no FTP. Until you accept the number, the plan’s daily check suggests easy rides in place of the harder ones.'],
+          ['Threshold heart-rate test, 30 minutes', 'Choose it when you train by heart rate. It gives your threshold heart rate, from the last twenty of thirty minutes ridden as hard as you can hold evenly. It needs only a heart-rate sensor and gives no FTP. Until you accept the number, the plan’s daily check suggests easy rides in place of the harder ones.'],
         ]} />
         <p>The result is also on the test’s page in Activities, and you can update from there later.</p>
       </>

@@ -43,7 +43,7 @@ const loading = (w: Pick<PlanWeek, 'phase' | 'needs'>) => (w.phase === 'base' ||
 /** The share of the training week before it that a recovery or taper week is given (needs.ts). */
 const shareOf = (phase: Phase, first: boolean, tapers: number) => (phase === 'recovery' ? 0.6 : first && tapers >= 2 ? 0.55 : 0.45);
 
-/** A recovery or taper week holds at least a tenth less than the training week before it. */
+/** A recovery week holds at least a tenth less than the training before it and after it, and a taper week than the training and the taper before it. */
 const LIGHTER = 0.9;
 
 /**
@@ -51,7 +51,7 @@ const LIGHTER = 0.9;
  * load it is to be fitted to instead. A week's load is a share of what the training week before it was meant to hold. Where the days given
  * are too short for that, the training week holds less than it was meant to and the recovery week holds all of its share, so
  * the two came out alike, or the wrong way round. The share is then taken of what the training week really holds. A recovery
- * week is also set lighter than a later training week that came out lighter than it.
+ * week is also set lighter than the training weeks after it, and the second taper week lighter than the first.
  */
 export function tooHeavy(weeks: PlanWeek[], startsLate: boolean): Map<string, number> {
   const out = new Map<string, number>(), whole = weeks.filter((w, i) => loading(w) && w.tss > 0 && !(i === 0 && startsLate) && !((w.needs?.budgetTss ?? w.targetTss) < w.targetTss * 0.95));   // a week cut short, by a late start or before an event, is not one to measure by
@@ -61,8 +61,9 @@ export function tooHeavy(weeks: PlanWeek[], startsLate: boolean): Map<string, nu
     const before = whole.filter((x) => x.start < w.start).pop();
     if (!before) continue;
     const later = w.phase === 'recovery' ? Math.min(Infinity, ...whole.filter((x) => x.start > w.start).map((x) => x.tss)) : Infinity;
-    if (w.tss <= before.tss * LIGHTER && w.tss < later) continue;
-    out.set(w.start, Math.min(w.targetTss - 1, Math.round(Math.min(before.tss * shareOf(w.phase, w === tapers[0], tapers.length), later * LIGHTER))));
+    const taperBefore = w.phase === 'taper' ? tapers[tapers.indexOf(w) - 1] : undefined, most = Math.min(before.tss, later, taperBefore && taperBefore.tss > 0 ? taperBefore.tss : Infinity) * LIGHTER;
+    if (w.tss <= most) continue;
+    out.set(w.start, Math.min(w.targetTss - 1, Math.round(Math.min(before.tss * shareOf(w.phase, w === tapers[0], tapers.length), most))));
   }
   return out;
 }

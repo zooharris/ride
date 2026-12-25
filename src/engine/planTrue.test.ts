@@ -61,6 +61,7 @@ it('a recovery or taper week is lighter than the training before it, for riders 
       for (const w of plan.weeks.filter((x) => (x.phase === 'recovery' || x.phase === 'taper') && !x.needs?.eventWeek)) {
         const before = loading(plan).filter((x) => x.start < w.start).pop()!;
         expect(w.tss, `${f} ${goal.kind} ${hours} ${w.start}`).toBeLessThan(before.tss); if (w.eased) met++;
+        const taper = plan.weeks[plan.weeks.indexOf(w) - 1]; if (w.phase === 'taper' && taper.phase === 'taper') expect(w.tss).toBeLessThan(taper.tss);
         expect(w.note).toMatch(/\d+% below/);
       }
     } }

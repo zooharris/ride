@@ -189,6 +189,12 @@ function rideHistory(data: AppData, w: Workout): string[] {
   return lines;
 }
 
+/** What the player opens on: the rider's default where the ride works by it, unless only the other has a number to ride to. */
+export function startsOn(bases: Basis[], usual: Basis, profile: Profile): Basis {
+  const has = (b: Basis) => !isUnknown(profile, b === 'power' ? 'ftp' : 'lthr'), first = bases.includes(usual) ? usual : bases[0];
+  return has(first) ? first : bases.find(has) ?? first;
+}
+
 function PreRide({ workout: given, planned, profile, sim, bt, mine, history, historyNoHealth }: { workout: Workout; planned?: PlannedWorkout; profile: Profile; sim: boolean; bt: boolean; mine: Workout[]; history: string[]; historyNoHealth: string[] }) {
   // The ride's cues are made ready here, before it starts (12 Nov 2026, B5 and B6): the next lessons in turn, and
   // with an AI connected (and the setting on) the cues reworded for this rider. Start never waits for the AI: after
@@ -218,10 +224,7 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
   // Power or heart rate (10 Nov 2026 evening): chosen here, on the opening screen, starting on the rider's default
   // whatever page the player was opened from and however the ride was sent.
   // Where that one's number is not known and the other's is, on the other (24 Dec 2026): it is the one there are targets for.
-  const [basis, setBasis] = useState<Basis>(() => {
-    const has = (b: Basis) => !isUnknown(profile, b === 'power' ? 'ftp' : 'lthr'), first = workout.bases.includes(profile.basis) ? profile.basis : workout.bases[0];
-    return has(first) ? first : workout.bases.find(has) ?? first;
-  });
+  const [basis, setBasis] = useState<Basis>(() => startsOn(workout.bases, profile.basis, profile));
   const { sensors, now } = useSensors();
   const sources = pickSources(sensors, now, getSlots());
   // Step 5 (11 Nov 2026): Breathing, offered when a breathing strap is connected; it can be pressed when the ride

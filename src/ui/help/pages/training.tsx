@@ -251,7 +251,7 @@ export const TRAINING_PAGES: Article[] = [
         <p class="h-lead">FTP is the highest power you can hold in a steady state, and it sets the watts of every ride. You do not have to know yours to start. {APP_SHORT_NAME} leaves the watts out until a test, or you, supply it.</p>
         <Table head={['In the first week', 'What to expect']} rows={[
           ['Your first riding day', 'The plan puts a Ramp Test on the first day with enough time for it, if you told Antogo that you ride with a power meter or a smart trainer. It is ridden on a smart trainer.'],
-          ['Your other rides', 'If your threshold heart rate is known, the rides go by heart rate. If it is not, every other ride is easy and ridden by feel: each step names its zone, and the ride’s page says how each zone should feel.'],
+          ['Your other rides', 'If your threshold heart rate is known, the rides go by heart rate. If it is not, every other ride is easy and ridden by feel, and its page says how each zone should feel.'],
           ['After the test', 'If you use the FTP it found, every ride then shows its targets in watts.'],
         ]} />
         <Sec>Until your FTP is known</Sec>

@@ -1,7 +1,7 @@
-import { fixedNumbers, metricNames, midSentence, rideLoad, FIXED } from './metrics';
-import type { Fitness, PlannedWorkout, Ride, Workout } from './types';
+import { fixedNumbers, metricNames, midSentence, FIXED } from './metrics';
+import type { PlannedWorkout, Workout } from './types';
 import type { Plan, PlannedSession } from './planner';
-import { scoreRide } from './compliance';
+import type { DayLine, WeekReview } from './review';
 import { addDays, today } from './load';
 import { hm } from './assessment';
 import { contribution } from './contribution';
@@ -13,16 +13,7 @@ import { sameWithin } from './snap';
  * what changed and why. There is no separate rulebook: the evidence that moved
  * the new plan is the evidence the assessment already carries.
  */
-export interface WeekReview {
-  from: string;
-  to: string;
-  planned: number;
-  completed: number;
-  missed: number;
-  lines: string[];        // what happened, in sentences
-  /** Training load of activities last week that were not on the calendar (Batch 6, C2: a big one is a cause to show later changes). */
-  unplannedTss?: number;
-}
+export { reviewLastWeek, type WeekReview } from './review';
 
 export interface Change {
   date: string;
@@ -39,6 +30,8 @@ export interface Change {
   afterSub?: string;
   /** Why, in plain sentences, from what the plan now has on the day (24 Dec 2026). Every change has one; the coach's own reason stands in its place. */
   why?: string;
+  /** What it adds to the calendar, or takes off it: minutes, and load on the plan's own scale (24 Dec 2026). A move changes neither. */
+  minutes?: number; load?: number;
   /** A move (note 'moved', Batch 6 C1): the date the session leaves. `date` is where it goes. */
   movedFrom?: string;
   /** The other date-and-kind slots a move touches (the date it leaves, and mobility attached to it), accepted with it. */
@@ -52,7 +45,11 @@ export interface Replan {
   review: WeekReview;
   plan: Plan;
   changes: Change[];
-  summary: string[];      // why the new plan differs
+  summary: string[];      // where the plan stands, and what `changes` do to it, in sentences
+  /** The same for the changes that are really shown, which are not always all of them: every figure in it is theirs (24 Dec 2026). */
+  explain?: (shown: Change[]) => string[];
+  /** Yesterday, session by session, and a missed test still open (24 Dec 2026). */
+  recent?: DayLine[];
   /** Changes more than two weeks out, held back from Today because nothing has happened to justify them yet (Batch 6, C2). */
   later?: Change[];
   fitnessNow: number;
@@ -61,32 +58,6 @@ export interface Replan {
   scale?: number;
   /** Where fitness ends up over what is on the calendar now, at the start of the taper or the plan's end, in the family that leads. */
   projected?: number;
-}
-
-/** What was done of what was planned from `from` up to the day before `date`: the seven days to it, unless another first day is given. */
-export function reviewLastWeek(planned: PlannedWorkout[], workouts: Map<string, Workout>, rides: Ride[], date = today(), from = addDays(date, -7)): WeekReview {
-  const past = planned.filter((p) => p.date >= from && p.date < date);
-  const completed = past.filter((p) => p.status === 'completed');
-  const missed = past.filter((p) => p.status === 'missed' || (p.status !== 'completed' && p.date < date));
-  const lines: string[] = [];
-  for (const p of completed) {
-    const w = workouts.get(p.workoutId);
-    if (!w || w.kind !== 'ride') continue;
-    const r = rides.find((x) => x.id === p.activityId);
-    if (!r) continue;
-    const c = scoreRide(w, r);
-    if (c.verdict === 'overcooked') lines.push(`${w.name} came in much harder than planned (${Math.round(c.loadRatio * 100)}% of the intended load).`);
-    else if (c.verdict === 'partial') lines.push(`${w.name} was cut short (${Math.round(c.durationRatio * 100)}% of the planned time).`);
-  }
-  for (const p of missed) {
-    const w = workouts.get(p.workoutId);
-    if (w) lines.push(`${w.name} on ${new Date(p.date + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'long' })} was missed.`);
-  }
-  const unplanned = rides.filter((r) => r.date >= from && r.date < date && !planned.some((p) => p.activityId === r.id));
-  const unplannedTss = unplanned.reduce((s, r) => s + (rideLoad(r) ?? 0), 0);
-  if (unplanned.length) lines.push(`${unplanned.length} unplanned ${unplanned.length === 1 ? 'activity' : 'activities'} added ${unplannedTss} to your ${midSentence(metricNames().load)}.`);
-  if (!lines.length && past.length) lines.push('Everything planned was done, close to plan.');
-  return { from, to: addDays(date, -1), planned: past.length, completed: completed.length, missed: missed.length, lines, unplannedTss };
 }
 
 /**
@@ -166,9 +137,11 @@ export function diffPlan(current: PlannedWorkout[], workouts: Map<string, Workou
     if (userEdited && !opts.includeEdited) continue;
     const beforeSub = b.map((w) => w.subtitle).filter(Boolean).join(', ') || undefined;
     const afterSub = a.map((x) => x.workout.subtitle).filter(Boolean).join(', ') || undefined;
-    if (!b.length) changes.push({ date, kind, after: aNames.join(', '), afterSub, note: 'added', userEdited, userAdded, why: whyChange(date, kind, b, a, plan, opts.offLine) });
-    else if (!a.length) changes.push({ date, kind, before: bNames.join(', '), beforeSub, note: 'removed', userEdited, userAdded, why: whyChange(date, kind, b, a, plan, opts.offLine) });
-    else changes.push({ date, kind, before: bNames.join(', '), beforeSub, after: aNames.join(', '), afterSub, note: 'changed', userEdited, userAdded, why: whyChange(date, kind, b, a, plan, opts.offLine) });
+    const load = (ws: Workout[]) => ws.reduce((t, w) => t + contribution(w).tss, 0), length = (ws: Workout[]) => ws.reduce((t, w) => t + minutes(w), 0), now = a.map((x) => x.workout);
+    const rest = { userEdited, userAdded, why: whyChange(date, kind, b, a, plan, opts.offLine), minutes: Math.round(length(now) - length(b)), load: load(now) - load(b) };
+    if (!b.length) changes.push({ date, kind, after: aNames.join(', '), afterSub, note: 'added', ...rest });
+    else if (!a.length) changes.push({ date, kind, before: bNames.join(', '), beforeSub, note: 'removed', ...rest });
+    else changes.push({ date, kind, before: bNames.join(', '), beforeSub, after: aNames.join(', '), afterSub, note: 'changed', ...rest });
     removedW.set(k, b); addedW.set(k, a.map((x) => x.workout));
   }
   return pairMoves(changes, removedW, addedW, plan);
@@ -236,41 +209,47 @@ function pairMoves(changes: Change[], removedW: Map<string, Workout[]>, addedW: 
 }
 
 const DAY_NAME = (date: string) => new Date(date + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'long' });
-/** A change's names and what they are: the long-ride and quality checks read "Purcellville · Long Endurance 3:00", not the place alone. */
-const said = (c: Change) => `${c.before ?? ''} ${c.beforeSub ?? ''} > ${c.after ?? ''} ${c.afterSub ?? ''}`;
-const QUALITY = /Sweet [Ss]pot|Threshold|VO2max|Tempo|Anaerobic|[Tt]est/;
+const points = (n: number) => `${n} ${n === 1 ? 'point' : 'points'}`;
+
+export interface Standing {
+  review: Pick<WeekReview, 'missed'>;
+  /** The changes shown to the rider, and no others: what is said of "these changes" is added up from them. */
+  changes: Change[];
+  fitnessNow: number;
+  fitnessPlanned?: number;
+  /** Where the calendar as it stands takes fitness, and by when, and what the goal needs: 0 for a goal with no figure. In the family that leads. */
+  projected?: number; required: number; tapers: boolean;
+  /** What would close the gap, from the plan (planner buildAdvice). */
+  fix?: string;
+  /** The longest ride on the calendar from today, before and with these changes, seconds. */
+  longest?: [number, number];
+  /** What a load on the plan's scale is multiplied by to be in the family that leads. */
+  scale?: number;
+}
 
 /**
- * Why the re-check suggests what it does, in sentences. `calendarLongest` is the
- * longest ride on the calendar from today, in seconds, so the long-ride line
- * says "now 3h" only when the longest ride actually changes (22 Oct: it said so
- * when the long ride had only moved a day).
+ * Where the plan stands and what the changes beside it do, in sentences (rewritten 24 Dec 2026). Each is worked out from
+ * the figures it names: "the targets edge up and the long ride grows a little sooner" stood over a change that made a ride
+ * shorter, and "No changes: the plan on the calendar still fits" beside a recommended change.
  */
-export function summarize(review: WeekReview, changes: Change[], plan: Plan, fitnessNow: number, fitnessPlanned: number | undefined, projection: Fitness[] | undefined, calendarLongest?: number): string[] {
+export function summarize(o: Standing): string[] {
   const out: string[] = [];
-  if (fitnessPlanned != null) {
-    const gap = Math.round(fitnessNow - fitnessPlanned);
+  if (o.fitnessPlanned != null) {
+    const gap = Math.round(o.fitnessNow - o.fitnessPlanned);
     // Off the line by the family's own measure (3 points; 2.9 in Effective figures).
-    const off = Math.round(((fitnessNow - fitnessPlanned) * FIXED.conventional.fitness.offLine) / fixedNumbers().fitness.offLine);
-    out.push(off <= -3 ? `Fitness is ${-gap} points under the line the plan expected today, so the new plan restarts the ramp from where you actually are rather than piling on to catch up.`
-      : off >= 3 ? `Fitness is ${gap} points ahead of the plan's line, so the targets edge up and the long ride grows a little sooner.`
-      : 'Fitness is on the plan’s line.');
+    const off = Math.round(((o.fitnessNow - o.fitnessPlanned) * FIXED.conventional.fitness.offLine) / fixedNumbers().fitness.offLine);
+    out.push(off <= -3 ? `Your fitness is ${points(-gap)} below what the plan expected by today.` : off >= 3 ? `Your fitness is ${points(gap)} above what the plan expected by today.` : 'Your fitness is about what the plan expected by today.');
   }
-  if (review.missed) out.push(`${review.missed} missed session${review.missed > 1 ? 's' : ''} last week ${review.missed > 1 ? 'are' : 'is'} not stacked onto this week; the load target reflects what was actually done.`);
-  const rideChanges = changes.filter((c) => c.kind === 'ride');
-  for (const m of rideChanges.filter((c) => c.note === 'moved')) {
-    const long = /Long/.test(said(m));
-    out.push(`${long ? 'The long ride' : m.after} moves from ${DAY_NAME(m.movedFrom!)} to ${DAY_NAME(m.date)}.`);
+  const own = o.changes.filter((c) => c.minutes != null && c.note !== 'moved'), minutesMore = own.reduce((t, c) => t + c.minutes!, 0), loadMore = Math.round(own.reduce((t, c) => t + (c.load ?? 0), 0) * (o.scale ?? 1));
+  if (o.review.missed && minutesMore <= 0) out.push(`The ${o.review.missed === 1 ? 'session' : `${o.review.missed} sessions`} missed last week ${o.review.missed === 1 ? 'is' : 'are'} not added to the days ahead.`);
+  for (const m of o.changes.filter((c) => c.note === 'moved' && c.kind === 'ride')) out.push(`${m.after} moves from ${DAY_NAME(m.movedFrom!)} to ${DAY_NAME(m.date)}.`);
+  if (own.length > 1) {
+    const load = midSentence(metricNames().load), time = Math.abs(minutesMore) >= 5 ? `${hm(Math.abs(minutesMore) * 60)} ${minutesMore > 0 ? 'more' : 'less'} training` : 'about the same training time';
+    out.push(`Together, the plan’s ${own.length} changes give ${time}, and ${Math.abs(loadMore) >= 5 ? `${Math.abs(loadMore)} ${loadMore > 0 ? 'more' : 'less'} ${load}` : `about the same ${load}`}.`);
   }
-  const resized = rideChanges.filter((c) => c.note !== 'moved' && /Long/.test(said(c)));
-  const longestChanged = calendarLongest == null || Math.abs(calendarLongest - plan.longestPlanned) >= 5 * 60;
-  if (resized.length && longestChanged) out.push(`${resized.length} long ride${resized.length > 1 ? 's' : ''} re-sized; the longest planned is now ${hm(plan.longestPlanned)}.`);
-  else if (resized.length) out.push(`${resized.length} long ride${resized.length > 1 ? 's' : ''} changed; the longest planned stays ${hm(plan.longestPlanned)}.`);
-  const qualityChanged = rideChanges.filter((c) => c.note !== 'moved' && QUALITY.test(said(c)));
-  if (qualityChanged.length) out.push(`${qualityChanged.length} quality session${qualityChanged.length > 1 ? 's' : ''} changed to match where the block now stands.`);
-  if (!changes.length) out.push('No changes: the plan on the calendar still fits.');
-  if (projection) out.push(stopsShort(plan));
-  return out.filter(Boolean);
+  if (o.longest && Math.abs(o.longest[0] - o.longest[1]) >= 5 * 60) out.push(`The longest ride ahead goes from ${hm(o.longest[0])} to ${hm(o.longest[1])}.`);
+  if (o.projected != null && o.required > 0) out.push(stopsShort({ projected: o.projected, required: o.required, tapers: o.tapers, fix: o.fix }));
+  return out;
 }
 
 /**

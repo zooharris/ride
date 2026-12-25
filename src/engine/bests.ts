@@ -16,7 +16,7 @@ export type Efforts = Array<{ seconds: number; watts: number }>;
 
 /** The days, today among them, whose rides give a rider's best efforts. */
 export const BESTS_DAYS = 90;
-/** The days, today among them, in which a hard effort shows that the number in use is current. */
+/** How many days back a hard effort still shows that the number in use is current. */
 export const RECENT_DAYS = 42;
 
 const counts = (r: Ride) => r.sport === 'ride' && !r.notTraining;

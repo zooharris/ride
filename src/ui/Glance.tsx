@@ -70,7 +70,7 @@ export function WeekStrip({ week }: { week: WeekSummary }) {
           <div class="ws-fill" style={`width:${pct}%`} />
         </div>
         {week.sessionsPlanned > 0
-          ? <p class="small muted"><b class="num" style="color:var(--ink)">{week.ofPlanTss}</b> of {week.plannedTss} <span title={fullNameTip('load')}>{midSentence(metricNames().load)}</span> · {week.sessionsDone} of {week.sessionsPlanned} planned sessions done · {hoursLabel(week.ofPlanMinutes)} of {hoursLabel(week.plannedMinutes)}{notPlanned(week)}</p>
+          ? <p class="small muted"><b class="num" style="color:var(--ink)">{week.ofPlanTss}</b> of {week.plannedTss} <span title={fullNameTip('load')}>{midSentence(metricNames().load)}</span> · {week.sessionsDone} of {week.sessionsPlanned} planned sessions done{week.sessionsShort ? `, ${week.sessionsShort} cut short` : ''} · {hoursLabel(week.ofPlanMinutes)} of {hoursLabel(week.plannedMinutes)}{notPlanned(week)}</p>
           : <p class="small muted">This week: <b class="num" style="color:var(--ink)">{week.doneTss}</b> <span title={fullNameTip('load')}>{midSentence(metricNames().load)}</span> in {hoursLabel(week.doneMinutes)}. Nothing planned yet.</p>}
       </div>
     </section>

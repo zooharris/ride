@@ -1,3 +1,4 @@
+import { hm } from './assessment';
 import { describe, expect, it } from 'vitest';
 import { changeKeys, diffPlan, splitByHorizon, summarize, type Change, type WeekReview } from './adapt';
 import { HOLD_QUALITY, generatePlan, qualityMoved, type Plan, type PlanRequest, type PlannedSession, type QualityScores } from './planner';
@@ -40,15 +41,20 @@ describe('Batch 6 C1: a move is one row', () => {
     expect(other.map((c) => c.note).sort()).toEqual(['added', 'removed']);
   });
 
-  it('the summary says the long ride moves, and says "now 3h" only when the longest ride changes', () => {
-    const review: WeekReview = { from: T, to: T, planned: 0, completed: 0, missed: 0, lines: [] };
-    const move: Change = { date: SUN, kind: 'ride', before: 'Purcellville', beforeSub: 'Long Endurance 3:00', after: 'Purcellville', afterSub: 'Long Endurance 3:00', note: 'moved', movedFrom: SAT };
-    const lines = summarize(review, [move], planOf([]), 50, 50, undefined, 3 * 3600);
-    expect(lines.some((l) => /^The long ride moves from \w+ to \w+\.$/.test(l))).toBe(true);
-    expect(lines.some((l) => /re-sized/.test(l))).toBe(false);
-    const resized: Change = { date: SUN, kind: 'ride', before: 'Purcellville', beforeSub: 'Long Endurance 3:00', after: 'Round Hill', afterSub: 'Long Endurance 3:15', note: 'changed' };
-    expect(summarize(review, [resized], planOf([]), 50, 50, undefined, 3 * 3600).some((l) => /re-sized/.test(l))).toBe(false);   // longest unchanged
-    expect(summarize(review, [resized], planOf([]), 50, 50, undefined, 2.5 * 3600).some((l) => /re-sized; the longest planned is now/.test(l))).toBe(true);
+  it('the summary says of the changes shown only what they add up to, and nothing where there are none', () => {
+    const review: WeekReview = { from: T, to: T, planned: 0, completed: 0, missed: 0, lines: [] }, base = { review, fitnessNow: 50, fitnessPlanned: 47, required: 0, tapers: false };
+    const { planned, workouts } = cal([{ id: 'a', date: SAT, w: LONG }, { id: 'b', date: SUN, w: TEMPO }]);
+    const [moved] = diffPlan(planned, workouts, planOf([{ date: addDays(T, 4), w: LONG }, { date: SUN, w: TEMPO }]), T);
+    expect(summarize({ ...base, changes: [moved], longest: [10800, 10800] })).toEqual(['Your fitness is 3 points above what the plan expected by today.', `${LONG.name} moves from Saturday to Friday.`]);
+    const two = diffPlan(planned, workouts, planOf([{ date: SAT, w: TEMPO }]), T), said = summarize({ ...base, changes: two, longest: [10800, 3600] }).join(' ');
+    expect(two).toHaveLength(2);
+    expect(two.every((c) => c.minutes! < 0)).toBe(true);
+    const less = -two.reduce((t, c) => t + c.minutes!, 0);
+    expect(said).toContain(`Together, the plan’s 2 changes give ${hm(less * 60)} less training, and `); expect(said).toMatch(/\d+ less training load\./);
+    expect(said).toContain('The longest ride ahead goes from 3h to 1h.');
+    expect(said).not.toMatch(/sooner|edge up|re-sized/);
+    const none = summarize({ ...base, changes: [] }).join(' ');
+    expect(none).not.toMatch(/No changes|still fits|change/);
   });
 });
 
@@ -70,8 +76,9 @@ describe('every recommended change says why, in full sentences (24 Dec 2026)', (
   });
   it('a plan that ends short says what would change that, and points nowhere', () => {
     const review: WeekReview = { from: T, to: T, planned: 0, completed: 0, missed: 0, lines: [] };
-    const said = summarize(review, [], { ...planOf([]), verdict: 'short', fix: 'About 4 more hours a week would close the gap.' }, 50, 50, []).join(' ');
-    expect(said).toContain('The plan is expected to end short of the goal. About 4 more hours a week would close the gap.');
+    const at = (projected: number) => summarize({ review, changes: [], fitnessNow: 50, projected, required: 60, tapers: true, fix: 'FIX.' }).join(' '), said = at(52.4);
+    expect(said).toBe('If you do every session on your calendar, your fitness is expected to be about 52 at the start of the taper, and the goal needs about 60. FIX.');
+    expect(at(60)).not.toContain('FIX');
     expect(said).not.toMatch(/plan page/);
   });
 });

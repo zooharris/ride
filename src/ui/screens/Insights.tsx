@@ -253,7 +253,7 @@ function AgainstPlan({ L }: { L: LabData }) {
       <aside class="lc-read" aria-live="polite">{wk ? <>
         <div class="lc-when">Week of {short(wk.start)}</div>
         <div class="lc-big">{Math.round(wk.doneTss)} <small>{midSentence(metricNames().load)} done</small></div>
-        <div class="lc-kv"><div><span>Asked for</span><b title={fullNameTip('load')}>{Math.round(wk.plannedTss)}</b></div><div><span>Sessions done</span><b>{wk.sessionsDone} of {wk.sessionsPlanned}</b></div></div>
+        <div class="lc-kv"><div><span>Asked for</span><b title={fullNameTip('load')}>{Math.round(wk.plannedTss)}</b></div><div><span>Sessions done</span><b>{wk.sessionsDone} of {wk.sessionsPlanned}{wk.sessionsShort ? `, ${wk.sessionsShort} cut short` : ''}</b></div></div>
       </> : <p>Run a finger across the weeks to read any one.</p>}</aside></div>
       <How>Each bar is the {midSentence(metricNames().load)} you did in a week. The stepped line is what your calendar asked for that week. A bar that reaches the line is a week done as planned.</How>
         <div class="lc-how"><b>In plain words</b><span>Bars a little under the line now and then are normal life. Bars well under it for weeks running mean the plan is asking for more than you are doing, and Check the plan will rebuild it from where you are.</span></div>

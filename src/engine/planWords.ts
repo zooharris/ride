@@ -1,6 +1,6 @@
 import { metricNames, midSentence } from './metrics';
 import { contribution } from './contribution';
-import type { Plan, PlannedSession, PlanWeek } from './planner';
+import type { PlannedSession, PlanWeek } from './planner';
 import type { Goal } from './goals';
 import { formZone } from './formZones';
 import type { Fitness } from './types';
@@ -87,9 +87,9 @@ export function weeksWords(weeks: Array<Pick<PlanWeek, 'start' | 'phase' | 'tss'
 
 export const noStrengthWords = 'No strength session fitted in the first week, because the days with time are taken by rides, are kept for rest or are too short. A strength session needs about 30 minutes on a day without a hard or long ride.';
 
-/** For a re-check's list: whether the plan still leads to the goal, and what would change it when it does not. */
-export function stopsShort(plan: Pick<Plan, 'verdict' | 'fix'>): string {
-  return plan.verdict === 'on-track' ? 'The plan is still on track for the goal.'
-    : plan.verdict === 'close' ? `The plan is expected to end close to the goal, but a little short of it.${plan.fix ? ` ${plan.fix}` : ''}`
-      : plan.verdict === 'short' ? `The plan is expected to end short of the goal.${plan.fix ? ` ${plan.fix}` : ''}` : '';
+/** For a re-check's list: where the calendar takes fitness, what the goal needs, and what would change that when it is short. */
+export function stopsShort(o: { projected: number; required: number; tapers: boolean; fix?: string }): string {
+  const p = Math.round(o.projected), r = Math.round(o.required);
+  const line = `If you do every session on your calendar, your fitness is expected to be about ${p}${whenWords(o.tapers)}, and the goal needs about ${r}.`;
+  return p >= r || !o.fix ? line : `${line} ${o.fix}`;
 }

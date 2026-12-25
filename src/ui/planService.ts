@@ -10,7 +10,9 @@ import { bestsForPlan, readBests } from './bests';
 import { findingsAsOf, findingsOf, type PlanFindings } from '../engine/findings';
 import { describeSession, type CoachPlan } from '../coach/claude';
 import { workoutStats } from '../engine/workout';
-import { diffPlan, reviewLastWeek, splitByHorizon, summarize, type Change, type Replan } from '../engine/adapt';
+import { changeKeys, diffPlan, reviewLastWeek, splitByHorizon, summarize, type Change, type Replan } from '../engine/adapt';
+import { missedTest, missedTestWords, reviewDay, type DayLine } from '../engine/review';
+import { knownLthr } from '../engine/known';
 import type { Goal } from '../engine/goals';
 import type { SessionType } from '../engine/generate';
 import { addDays, isoDate, rideIntensity, today } from '../engine/load';
@@ -824,8 +826,7 @@ export async function replan(data: AppData): Promise<Replan | null> {
   const known = planFamily(active), scale = ownScale(active);
   if (!known || (known === 'effective' && !(await effectiveReady()))) return null;
   const layout = await planLayout(data, active);
-  const workouts = new Map(data.mine.map((w) => [w.id, w]));
-  for (const p of data.planned) { const w = findWorkout(data.mine, p.workoutId); if (w) workouts.set(w.id, w); }
+  const workouts = calendarWorkouts(data);
   // Batch 6, C3: the quality sessions already on the calendar, by plan week, and the scores they were chosen with.
   // A plan made before the scores were kept gets them now, from today's data, so from here on it holds steady.
   const byWeek: Record<string, SessionType[]> = {};
@@ -857,8 +858,6 @@ export async function replan(data: AppData): Promise<Replan | null> {
   const all = onScale(scale, () => diffPlan(mine, workouts, plan, today(), { offLine: onLine || fitPlanned == null ? undefined : fitNow < fitPlanned ? -1 : 1 })).filter((c) => c.date <= active.goalDate && !rejected.has(changeSig(c)));
   // Batch 6, C2: the next two weeks' changes, and later ones only with a cause; the rest wait their turn.
   const { now: changes, later } = onScale(scale, () => splitByHorizon(all, review, fitNow, fitPlanned, today()));
-  // The longest ride on the calendar from today, so "the longest planned is now …" is said only when it changes.
-  const calendarLongest = Math.max(0, ...mine.filter((p) => p.date >= today() && p.status !== 'completed').map((p) => workouts.get(p.workoutId)).filter((w): w is Workout => !!w && w.kind === 'ride').map((w) => workoutStats(w.blocks).seconds));
   // What the rider and the coach read is in the family that leads: the same gap, restated.
   const k = planScale(active);
   const fitnessNow = k === 1 ? fitNow : fitnessOn(fitnessFromRides(data.rides), today())?.ctl ?? 0;
@@ -867,11 +866,33 @@ export async function replan(data: AppData): Promise<Replan | null> {
   // Dec 2026). What makes the re-check show later changes stays the seven days up to today, which hold this week's misses too.
   const thisWeek = weekStart(today()), from = addDays(thisWeek, -7), inPlan = data.planned.some((p) => p.planId && p.date >= from && p.date < thisWeek);
   const shownReview = reviewLastWeek(mine.filter((p) => !isExtra(p, inPlan)), workouts, data.rides, thisWeek, from);
-  const summary = withNumbers(scale.numbers ?? 1, () => summarize(shownReview, changes, plan, fitnessNow, fitnessPlanned, active.projection, calendarLongest));
   const last = fitnessOn(fitnessFromRides(data.rides), today());
   const line = last ? projectFitness(last, data.planned, data.mine, active.goalDate, data.profile) : [], taper = layout.find((w) => w.phase === 'taper')?.start;
   const projected = (line.find((f) => f.date === taper) ?? line[line.length - 1])?.ctl;
-  return { review: shownReview, plan, changes, later, summary, fitnessNow, fitnessPlanned, scale: k, projected };
+  // Said of the changes really shown, whichever they are (24 Dec 2026).
+  const secondsOf = (w: Workout) => workoutStats(w.blocks).seconds;
+  const ridesAhead = mine.filter((p) => p.date >= today() && p.status !== 'completed').map((p) => ({ date: p.date, w: workouts.get(p.workoutId) })).filter((x): x is { date: string; w: Workout } => x.w?.kind === 'ride');
+  const explain = (shown: Change[]): string[] => {
+    const slots = new Set(shown.filter((c) => c.kind === 'ride').flatMap(changeKeys));
+    const after = [...ridesAhead.filter((x) => !slots.has(`${x.date}|ride`)).map((x) => secondsOf(x.w)), ...plan.weeks.flatMap((w) => w.sessions).filter((s) => s.kind === 'ride' && slots.has(`${s.date}|ride`)).map((s) => secondsOf(s.workout))];
+    return withNumbers(scale.numbers ?? 1, () => summarize({ review: shownReview, changes: shown, fitnessNow, fitnessPlanned, projected, required: active.requiredCtl * k, tapers: !!taper, fix: plan.fix, scale: k,
+      longest: [Math.max(0, ...ridesAhead.map((x) => secondsOf(x.w))), Math.max(0, ...after)] }));
+  };
+  return { review: shownReview, plan, changes, later, summary: explain(changes), explain, recent: await recentLines(data, active, mine, workouts), fitnessNow, fitnessPlanned, scale: k, projected };
+}
+
+/** Yesterday against its plan, and a test missed in the last two weeks whose number still needs it. */
+async function recentLines(data: AppData, active: ActivePlan, mine: PlannedWorkout[], workouts: Map<string, Workout>): Promise<DayLine[]> {
+  const t = today(), y = addDays(t, -1), out = active.start <= y ? reviewDay(mine, workouts, data.rides, y) : [];
+  const test = missedTest(mine, workouts, t);
+  if (test && test.planned.date >= active.start) {
+    const a = assess({ today: t, profile: data.profile as Profile, rides: data.rides, wellness: data.wellness, planned: data.planned, ...(await readBests()) });
+    if (a.ftpStatus.value !== 'fresh' || a.ftpStatus.confidence === 'none' || !knownLthr(data.profile as Profile)) {
+      const line: DayLine = { date: test.planned.date, text: missedTestWords(test), notable: true, plannedId: test.planned.id };
+      return [line, ...out.filter((x) => x.plannedId !== test.planned.id)];
+    }
+  }
+  return out;
 }
 
 /**
@@ -893,6 +914,13 @@ export async function cancelPlan(data: AppData, planId?: string): Promise<{ remo
   await pruneOrphanWorkouts();
   notify();
   return { removed: future.length };
+}
+
+/** The workout behind every session on the calendar, a Library ride's as well as the rider's own and the plan's copies. */
+function calendarWorkouts(data: AppData): Map<string, Workout> {
+  const out = new Map(data.mine.map((w) => [w.id, w]));
+  for (const p of data.planned) { const w = findWorkout(data.mine, p.workoutId); if (w) out.set(w.id, w); }
+  return out;
 }
 
 /**
@@ -943,6 +971,8 @@ export interface Recommended {
   /** True when the coach chose the list. */
   byCoach: boolean;
   reason?: string;
+  /** The app's own view of today, when it calls for less than the plan (24 Dec 2026): the readiness line says the same. */
+  stance?: import('../coach/judge').Stance;
   /** The coach's changes behind the rows, by signature: accepting one makes it on the calendar (judgeService.applyJudged). */
   judged?: Map<string, import('../coach/judge').ResolvedChange>;
 }

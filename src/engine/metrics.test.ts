@@ -170,7 +170,7 @@ describe('the fixed numbers', () => {
     expect(splitByHorizon(far, { ...review, unplannedTss: 0 }, 40, 43, '2026-12-01').now).toHaveLength(1);     // 3 is over it
     expect(withNumbers(1, () => splitByHorizon(far, { ...review, unplannedTss: 0 }, 40, 42.5, '2026-12-01').now)).toHaveLength(1);   // a plan on the first set: over 2.2
     expect(tolerance('ride', 60, 40).tss).toBe(6);
-    expect(summarize(review, [], { verdict: 'no-target' } as never, 40, 43, undefined)[0]).toContain('under the line');
+    expect(summarize({ review, changes: [], fitnessNow: 40, fitnessPlanned: 43, required: 0, tapers: false })[0]).toBe('Your fitness is 3 points below what the plan expected by today.');
   });
 });
 

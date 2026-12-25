@@ -5,6 +5,7 @@ import { fullNameTip } from '../glossary';
 import { metricNames, midSentence } from '../../engine/metrics';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { How } from '../lab/Scope';
+import type { DayLine } from '../../engine/review';
 import { useBests } from '../bests';
 import { useRecommended } from '../useRecommended';
 import { acceptRecommended } from '../judgeService';
@@ -410,6 +411,14 @@ function ProposedRide({ w, date, rider }: { w: Workout; date: string; rider?: Pr
   );
 }
 
+/** What became of yesterday's sessions, each opening what it speaks of; and a missed test that is still open. */
+export function RecentLines({ lines }: { lines: DayLine[] }) {
+  return <>{lines.map((l) => {
+    const href = l.rideId ? `#/rides/${l.rideId}` : l.plannedId ? `#/calendar?d=${l.date}` : undefined;
+    return <div class="muted small" key={l.text} style="margin-top:3px">{l.text}{href && <> <a href={href}>{l.rideId ? 'Open the activity' : 'Open the day'}</a></>}</div>;
+  })}</>;
+}
+
 export function ReplanView({ check, rec, onAccept, onReject, busy, mine, rider }: { rider?: Profile | null; check: Replan; rec: Recommended; onAccept: (changes: Change[]) => void; onReject: (changes: Change[]) => void; busy: boolean; mine?: Workout[] }) {
   const [look, setLook] = useState<string | null>(null);
   const r = check.review;
@@ -419,13 +428,14 @@ export function ReplanView({ check, rec, onAccept, onReject, busy, mine, rider }
   const sub = (t?: string) => (t ? <span class="faint small"> · {t}</span> : null);
   const line = (c: Change) => c.note === 'moved' ? <span>{c.after}{sub(c.afterSub)} <span class="faint">· moves here from {fmtDate(c.movedFrom!, { weekday: 'long' })}</span>{c.before !== c.after && <span class="faint"> (was {c.before})</span>}</span> : c.note === 'added' ? <span><span style="color:var(--good)">+</span> {c.after}{sub(c.afterSub)}</span> : c.note === 'removed' ? <span><span style="color:var(--bad)">−</span> {c.before}{sub(c.beforeSub)}</span> : <span>{c.before}{sub(c.beforeSub)} <span class="faint">→</span> {c.after}{sub(c.afterSub)}</span>;
   // The coach's own sentence; without a coach, the app's view of today (Part E, when it has one) above the plan's own reasons.
-  const why = rec.byCoach ? (rec.reason ? [rec.reason] : []) : [...(rec.reason ? [rec.reason] : []), ...check.summary];
+  const why = rec.byCoach ? (rec.reason ? [rec.reason] : []) : [...(rec.reason ? [rec.reason] : []), ...(check.explain?.(changes.filter((c) => !rec.judged?.has(changeSig(c)))) ?? check.summary)];
   const later = check.later?.length ?? 0;
   return (
     <div style="margin-top:12px">
+      {!!check.recent?.length && <div style="margin-bottom:8px"><RecentLines lines={check.recent} /></div>}
       {(r.planned > 0 || r.lines.length > 0) && <>
-        <div class="small"><b>Last week:</b> {r.planned ? `${r.completed} of ${plural(r.planned, 'planned session')} done${r.missed ? `, ${r.missed} missed` : ''}` : 'nothing was planned'}.</div>
-        {r.lines.map((l, i) => <div class="muted small" key={i} style="margin-top:3px">{l}</div>)}
+        <div class="small"><b>Last week:</b> {r.planned ? `${r.completed} of ${plural(r.planned, 'planned session')} done${r.short ? `, ${r.short} of them cut short` : ''}${r.missed ? `, ${r.missed} missed` : ''}` : 'nothing was planned'}.</div>
+        {r.lines.filter((l) => !check.recent?.some((x) => x.text === l)).map((l, i) => <div class="muted small" key={i} style="margin-top:3px">{l}</div>)}
         <div class="hr" />
       </>}
       {changes.length > 0 && <>

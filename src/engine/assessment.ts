@@ -76,7 +76,7 @@ export function assess(inp: AssessmentInput): Assessment {
   // Ramp rate: fitness now versus six weeks ago.
   const sixAgo = series.find((f) => f.date === addDays(today, -42));
   const rampRate = sixAgo && rides.length >= 6
-    ? ev(round1((fitness.ctl - sixAgo.ctl) / 6), rides.filter((r) => r.date > addDays(today, -42)).length, 10, `Fitness has moved ${fmtSigned(round1((fitness.ctl - sixAgo.ctl) / 6))} ${Math.abs(round1((fitness.ctl - sixAgo.ctl) / 6)) === 1 ? 'point' : 'points'} a week over six weeks.`)
+    ? ev(round1((fitness.ctl - sixAgo.ctl) / 6), rides.filter((r) => r.date >= addDays(today, -42)).length, 10, `Fitness has moved ${fmtSigned(round1((fitness.ctl - sixAgo.ctl) / 6))} ${Math.abs(round1((fitness.ctl - sixAgo.ctl) / 6)) === 1 ? 'point' : 'points'} a week over six weeks.`)
     : none(0, 'Not enough ride history yet to see how fast your fitness has been climbing.');
 
   // Hours and load, last four weeks.
@@ -89,6 +89,9 @@ export function assess(inp: AssessmentInput): Assessment {
   const weeks = Math.max(1, coveredDays / 7);
   const span = coveredDays >= 28 ? 'over the last four weeks' : `over the last ${coveredDays === 1 ? 'day' : `${coveredDays} days`} (all the history so far)`;
   const hours = last4.reduce((s, r) => s + r.seconds, 0) / 3600 / weeks;
+  // What a plan is made and checked by still counts the 29th day, as every plan already placed does: on the day a rider's
+  // hours cross five a week by that one day, a placed plan would otherwise be offered a round of changes (24 Dec 2026).
+  const forPlan = rides.filter((r) => r.date >= addDays(today, -28)), planHours = forPlan.reduce((s, r) => s + r.seconds, 0) / 3600 / weeks;
   // All training (every recorded activity) over the same days, said beside the riding (22 Nov 2026): the figure the
   // plan uses is the riding alone, so the sentence says so. With no riding, over the days the other activities cover.
   const others = allActs.filter((r) => r.date > addDays(today, -28) && (last4.length ? r.date >= oldest : true));
@@ -102,11 +105,11 @@ export function assess(inp: AssessmentInput): Assessment {
       ? `About ${hoursWord(round1(hours))} of riding a week (${hoursWord(trainingHours)} of training in all) ${span}.`
       : `About ${hoursWord(round1(hours))} of riding a week ${span}.`)
     : others.length ? `No rides in the last four weeks (about ${hoursWord(trainingHours)} of other training a week ${allSpan}).` : 'No rides in the last four weeks.');
-  const tssWeek = Math.round(last4.reduce((s, r) => s + (rideLoad(r) ?? 0), 0) / weeks);
+  const tssWeek = Math.round(forPlan.reduce((s, r) => s + (rideLoad(r) ?? 0), 0) / weeks);
   const weeklyTss = ev(tssWeek, last4.length, 8, `${metricNames().load} of about ${tssWeek} a week from riding ${span}.`);
 
   // Longest ride, last eight weeks.
-  const last8 = rides.filter((r) => r.date > addDays(today, -56));
+  const last8 = rides.filter((r) => r.date >= addDays(today, -56));
   const longest = last8.reduce((m, r) => Math.max(m, r.seconds), 0);
   const longestRide = ev(longest, last8.length, 4, longest ? `Longest ride in eight weeks: ${hm(longest)}.` : 'No long rides on record yet.');
 
@@ -174,7 +177,7 @@ export function assess(inp: AssessmentInput): Assessment {
   // Is the FTP in use still right? Intervals.icu estimates FTP from hard rides; a
   // long gap without any hard effort, or an estimate drifting from the number in
   // use, is what makes a test worth its place.
-  const last6 = rides.filter((r) => r.date > addDays(today, -RECENT_DAYS)), byId = new Map(record.map((c) => [c.id, c]));
+  const last6 = rides.filter((r) => r.date >= addDays(today, -RECENT_DAYS)), byId = new Map(record.map((c) => [c.id, c]));
   const recentEst = last6.filter((r) => r.eftp).map((r) => r.eftp!);
   const bestEst = recentEst.length ? Math.max(...recentEst) : 0;
   // A whole ride at a high intensity, or an effort long and hard enough inside one (24 Dec 2026): intervals average low.
@@ -201,7 +204,7 @@ export function assess(inp: AssessmentInput): Assessment {
     if (prof.p1m && prof.p1m < 1.4) limiters.push('anaerobic');
     if (prof.p20m && prof.p20m < 1.02) limiters.push('threshold');
   }
-  if (weeklyHours.confidence !== 'none' && hours < 5) limiters.push('base');
+  if (forPlan.length && planHours < 5) limiters.push('base');
   const seen = limiters[0];
   const limiterFrom: Assessment['limiterFrom'] = !seen || (seen === 'base' && coveredDays < 28) ? 'none' : (seen === 'vo2max' || seen === 'anaerobic' || seen === 'threshold') && !bestsAllOut(curve, inp.profile.ftp) ? 'bests' : 'data';
   if (limiters.length === 0) limiters.push(decoupling.confidence === 'none' ? 'base' : 'threshold');

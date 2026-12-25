@@ -112,6 +112,16 @@ export interface ReadContext {
   effort?: number;
 }
 
+/**
+ * Whether a ride's drift can be read as tiredness (24 Dec 2026). It compares the ride's two halves, so it means something
+ * only on a steady ride: intervals after an easy first half read as 11.6% of drift, and brought a lighter day the next
+ * morning. Steady: no steps of hard work, and under a fifth of the ride in zone 3 or above.
+ */
+export function driftMeans(r: Pick<ActivityRead, 'drift' | 'planned' | 'powerZones' | 'hrZones'>): boolean {
+  const z = r.powerZones ?? r.hrZones ?? [], all = z.reduce((a, b) => a + b, 0), hard = z.slice(2).reduce((a, b) => a + b, 0);
+  return r.drift != null && !r.planned?.steps.length && !(all && hard >= all * 0.2);
+}
+
 /** A measure with the readings made while the timer was stopped taken out (engine/ownNumbers, ridingSeconds: the same rule). */
 export const whileRiding = (time: number[], v: number[], stops: Stops | undefined): number[] => (stops?.length ? v.map((x, i) => (insideStop(time[i], stops) ? NaN : x)) : v);
 

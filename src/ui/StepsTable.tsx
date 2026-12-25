@@ -1,9 +1,9 @@
 import type { Basis, Profile, WorkoutBlock, WorkoutStep } from '../engine/types';
-import { cadenceBeside, formatDuration, guideWatts, LET_GO, stepBreath, stepShare, stepTargets, stepZone } from '../engine/workout';
-import { breathProvisional, breathTargetWords, breathZones, ridePowerZones } from '../engine/zones';
+import { cadenceBeside, formatDuration, guideWatts, LET_GO, stepBreath, stepShare, stepTargets } from '../engine/workout';
+import { breathProvisional, breathTargetWords, breathZones } from '../engine/zones';
 import { ZONE_VAR } from './Profile';
-import { stepName } from '../player/timeline';
-import { knownFtp, targetsAvailable } from '../engine/known';
+import { stepName, zoneSaid } from '../player/timeline';
+import { knownFtp, targetsAvailable, whatFinds } from '../engine/known';
 
 /** The steps of a ride as shown (engine/ranges rideVersion) with their targets in watts and in bpm, every one a range, with equal weight (10 Nov 2026 evening: which one the Garmin gets is chosen when it is sent); a set shows as a heading over the steps it repeats, with a line down their left to show where it ends. */
 /**
@@ -25,7 +25,6 @@ export function StepsTable({ blocks, profile, breath = true, explained }: { /** 
       b.steps.forEach((st, j) => rows.push({ step: st, set: j === 0 && b.times > 1 ? `${b.label ?? 'Set'} × ${b.times}` : undefined, inSet: b.times > 1, setLabel: b.label ?? (b.times > 1 ? 'Set' : undefined) }));
     }
   }
-  const ladder = ridePowerZones(profile);
   // What the table does show depends on what is known: with one number missing, the other's column is there (24 Dec 2026: the
   // line said "each step shows its zone and its percentage" over a table of watts).
   const missing = [!have.watts && 'FTP', !have.bpm && 'threshold heart rate'].filter(Boolean);
@@ -35,12 +34,12 @@ export function StepsTable({ blocks, profile, breath = true, explained }: { /** 
   return (
     <>
     {short && <p class="faint small steps-short">A step under three minutes has no target in beats per minute, because heart rate takes longer than that to respond. Ride it {have.watts ? 'by its watts, or by feel' : 'by feel'}.</p>}
-    {missing.length > 0 && !explained && !plain && <p class="faint small steps-missing">Your {missing.join(' and ')} {missing.length > 1 ? 'are' : 'is'} not known yet, so there are {without} here{missing.length > 1 ? ': each step shows its zone' : ''}. A test finds {missing.length > 1 ? 'each number' : 'it'}, and the targets then appear.</p>}
+    {missing.length > 0 && !explained && !plain && <p class="faint small steps-missing">Your {missing.join(' and ')} {missing.length > 1 ? 'are' : 'is'} not known yet, so there are {without} here{missing.length > 1 ? ': each step shows its zone' : ''}. {whatFinds(profile)}</p>}
     <table class={`steps${have.watts || have.bpm ? '' : ' shares-only'}`}>
       <tr><td /><td class="faint small">Step</td><td class="r faint small">Time</td>{!plain && <td class="r faint small share-col">{have.watts ? '% of FTP' : 'Zone'}</td>}{have.watts && <td class="r faint small">Watts</td>}{have.bpm && <td class="r faint small">Heart rate<span class="u-head"> (bpm)</span></td>}{showBreath && <td class="r faint small" title={breathProvisional(profile) ? 'Provisional: your first breathing threshold is not yet known.' : 'Ventilation, as a share of your second breathing threshold and in liters a minute.'}>Breathing{breathProvisional(profile) ? ' (provisional)' : ''}</td>}</tr>
       {rows.map(({ step, set, inSet, setLabel }, i) => {
         const t = stepTargets(step, profile);
-        const z = stepZone(step, ladder);
+        const z = zoneSaid(step, profile);
         const share = stepShare(step, knownFtp(profile));
         return (
           <>

@@ -1,6 +1,6 @@
 import { hasRidePower, holdsBoth, metricNames, midSentence } from '../../engine/metrics';
 import { plural } from '../../engine/plural';
-import { FTP_NOT_KNOWN_THEN, loadWaits, NOT_KNOWN, knownFtp, rideFtp } from '../../engine/known';
+import { FTP_NOT_KNOWN_THEN, loadWaits, knownFtp, rideFtp } from '../../engine/known';
 import { isPracticeRide, PRACTICE_RIDE, PRACTICE_SAYS } from '../../engine/practice';
 import { fullNameTip } from '../glossary';
 import { routePoints } from '../routePoints';
@@ -31,14 +31,15 @@ import { keepableRecording, keepVeloiqInstead, undoWindowOpen } from '../../play
 import { ActivityWhatYouDid, PlannedList, WhatYouDid } from '../DoneRecord';
 import { StepsTable } from '../StepsTable';
 import { toast } from '../Toast';
-import { go, goBack, readQuery, useUrlSync } from '../router';
+import { isLogId, plannedOfLog } from '../handLog';
+import { go, goBack, readQuery, replaceRoute, useUrlSync } from '../router';
 import { DownloadActivity } from '../DownloadSheet';
 import { fetchActivityFile, fetchStreams, nameLaps, sessionLapNames, sportOf } from '../../sync/intervals';
 import { breathingOf } from '../../engine/breathFreeze';
 import { cachedStreamsUsable, fillBreathing, FIRST_BREATHING_KEY, hasBreathing, noteBreathingDate } from '../../player/breathRead';
 import { StatusPill } from '../StatusMark';
 import { analyseRide, type Analysis, type RideLap } from '../../engine/analysis';
-import { ActivityCharts, resample } from '../ActivityCharts';
+import { ActivityCharts, anyChart, resample } from '../ActivityCharts';
 import type { LargeExtras } from '../ActivityLarge';
 import { whatStays } from '../deleteWords';
 import { breathBands, lapMarks, playerAligned, targetBands, zoneBands, type TargetMeasure } from '../../engine/activityParts';
@@ -67,7 +68,7 @@ import { FULL_IN_STRIP } from '../numberGroups';
 import { TwoRecordings } from '../TwoRecordings';
 import { activityWords, onReadsBuilt, readOne, readsInput } from '../reads';
 import { fahrenheit, miles, weightSystem } from '../../engine/units';
-import { activityNumbers, isIndoor, KIND_NOUN, loadNameOf, loadWords, oneLoadName } from '../activityNumbers';
+import { activityNumbers, isIndoor, KIND_NOUN, loadNameOf, loadNotKnown, loadShown, loadWords, oneLoadName } from '../activityNumbers';
 import { layStcOn, wholeRecordingOf } from '../../sync/ownService';
 import { stcForRide } from '../../engine/thresholdCtx';
 import { correctRecording, fixSig } from '../../engine/corrections';
@@ -78,6 +79,10 @@ import { ask } from '../ask';
 
 export function Rides({ data, id }: { data: AppData; id?: string }) {
   const profile = data.profile!;
+  // An entry made from a session logged by hand has no recording: its page is the session's own.
+  const logged = id && isLogId(id) ? data.planned.find((p) => p.id === plannedOfLog(id)) : undefined;
+  useEffect(() => { if (logged) replaceRoute(`workout/${logged.workoutId}?from=rides&date=${logged.date}`); }, [logged?.id]);
+  if (logged) return <Skeleton />;
   if (id) {
     const r = data.ridesAll.find((x) => x.id === id);
     if (!r) return <Empty title="That activity is not synced." action={<a class="btn sm" href="#/rides">All activities</a>}>It may have been deleted on another device, or it has not reached this one yet.</Empty>;
@@ -147,18 +152,18 @@ function RideList({ data, mph }: { data: AppData; mph: (ms?: number) => string }
                 {rides.map((r) => {
                   const p = data.planned.find((x) => x.activityId === r.id);
                   const w = p ? findWorkout(data.mine, p.workoutId) : undefined;
-                  const c = scoreDone(w, r, p);
+                  const c = r.log ? undefined : scoreDone(w, r, p);
                   const zones = r.powerZoneSeconds?.length ? r.powerZoneSeconds : r.hrZoneSeconds;
                   return (
                     <a class="cal-item act" key={r.id} href={`#/rides/${r.id}`} style={c ? `--edge:${verdictColor(c.verdict)}` : ''}>
                       <ActivityPicture ride={r} w={w} profile={profile} height={56} width={96} />
                       <div class="t">
                         <b>{shownName(r.name, w)}{r.sport !== 'ride' ? <span class="faint" style="font-weight:400"> · {KIND_LABEL[r.sport]}</span> : null}</b>
-                        <RowLines groups={[[fmtDate(r.date, { weekday: 'short', month: 'short', day: 'numeric' }), arrivedEmpty(r) ? 'detail missing' : clock(r.seconds)], [r.distanceM ? distance(r.distanceM, profile) : '', r.sport === 'ride' ? mph(r.averageSpeedMs) : '']].map((g) => g.filter(Boolean).map((s) => s!.replace(/ /g, '\u00a0')).join(' · '))} />
+                        <RowLines groups={[[fmtDate(r.date, { weekday: 'short', month: 'short', day: 'numeric' }), arrivedEmpty(r) ? 'detail missing' : clock(r.seconds)], [r.log ? 'logged by hand' : '', r.distanceM ? distance(r.distanceM, profile) : '', r.sport === 'ride' ? mph(r.averageSpeedMs) : '']].map((g) => g.filter(Boolean).map((s) => s!.replace(/ /g, '\u00a0')).join(' · '))} />
                       </div>
                       {zones && zones.some((z) => z > 0) && <ZoneStrip seconds={zones} power={!!r.powerZoneSeconds?.length} />}
                       <div class="act-load">
-                        <div class="num" style="font-size:18px;line-height:22px" title={loadTitle(r, !!knownFtp(profile))}>{isPracticeRide(r) ? PRACTICE_RIDE : r.notTraining ? 'not training' : <>{r.tssBasis === 'estimate' ? '≈ ' : ''}{rideLoad(r) ?? (r.tssBasis === 'waiting' ? <span class="small muted">{NOT_KNOWN}</span> : '–')}<span class="faint small" style="font-weight:400"><span class="wide-only"> {midSentence(loadNameOf(r))}</span><span class="narrow-only"> load</span></span></>}</div>
+                        <div class="num" style="font-size:18px;line-height:22px" title={loadTitle(r, !!knownFtp(profile))}>{isPracticeRide(r) ? PRACTICE_RIDE : r.notTraining ? 'not training' : loadNotKnown(r) ? <span class="small muted">{loadNotKnown(r)}</span> : <>{loadShown(r) ?? '–'}<span class="faint small" style="font-weight:400"><span class="wide-only"> {midSentence(loadNameOf(r))}</span><span class="narrow-only"> load</span></span></>}</div>
                         {c && <div class="small" style="color:var(--ink-2)"><span class="sw-dot" style={`background:${verdictColor(c.verdict)}`} /> {c.brief}</div>}
                         {!c && p?.status === 'completed' && <div style="margin-top:3px"><StatusPill status="done" /></div>}
                       </div>
@@ -424,7 +429,7 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
         <div class="panel hub" style="margin-top:14px;border-color:var(--good)">
           <b style="color:var(--good)">Done</b> <span class="muted">against {planLink}</span>
           {p.plannedFor && <p class="faint small" style="margin-top:2px">planned for {shortDay(p.plannedFor)}</p>}
-          <p class="muted small" style="margin-top:4px">{doneAgainst(r.seconds, plannedSecs, handLogged ? 'logged' : 'recorded')}{rideLoad(r) != null ? `, ${midSentence(holdsBoth(r) ? metricNames().load : oneLoadName())} ${rideLoad(r)}` : ''}{w.estimatedTss != null ? ` (about ${w.estimatedTss} planned)` : ''}{r.averageHr ? `, average heart rate ${Math.round(r.averageHr)} bpm` : ''}.</p>
+          <p class="muted small" style="margin-top:4px">{doneAgainst(r.seconds, plannedSecs, handLogged ? 'logged' : 'recorded')}{rideLoad(r) != null ? `, ${midSentence(holdsBoth(r) ? metricNames().load : oneLoadName())} ${loadShown(r)}` : ''}{w.estimatedTss != null ? ` (about ${w.estimatedTss} planned)` : ''}{r.averageHr ? `, average heart rate ${Math.round(r.averageHr)} bpm` : ''}.</p>
           {shortRec && !handLogged && <p class="small" style="margin-top:6px;color:var(--warn)">This recording is much shorter than the session ({lengths(r.seconds, plannedSecs).join(' of ')}). If it was something else, say so under Correct this activity, below.</p>}
           {hubActions}
         </div>
@@ -467,7 +472,8 @@ function RideDetail({ ride: r, data }: { ride: Ride; data: AppData }) {
 
       {showRecording && streams === undefined && <section class="section" aria-busy="true"><div class="stack" style="gap:10px"><Skeleton h={12} w={160} /><Skeleton h={320} r={12} /><Skeleton h={140} r={12} /></div></section>}
       {showRecording && streams === null && <section class="section"><div class="empty small">{streamErr === NO_DETAIL ? NO_DETAIL : streamErr ? `Could not load the recording: ${streamErr}` : r.source === 'file' ? 'The second-by-second recording of this activity is not on this device.' : 'Connect Intervals.icu to see the recording: the route, and power, heart rate, cadence, speed and elevation through the activity.'}</div></section>}
-      {showRecording && streams && samples.length > 1 && (
+      {showRecording && streams && samples.length > 1 && !hasRoute && !anyChart(samples, r.sport) && <section class="section"><div class="empty small">This recording holds its time and nothing a chart could show: no heart rate, power, cadence or speed.</div></section>}
+      {showRecording && streams && samples.length > 1 && (hasRoute || anyChart(samples, r.sport)) && (
         <>
           <section class="section">
             <h2>The recording</h2>
@@ -645,6 +651,7 @@ function loadTitle(r: Ride, ftpKnownNow = false): string {
     case 'power': return `${holdsBoth(r) ? metricNames().load : oneLoadName()}, from power.`;
     case 'heart-rate': return !hasRidePower(r) ? 'Load from heart rate (no power recorded).' : r.scoreByDay && !r.ftpAtRide ? 'Load from heart rate: your FTP on this date is not known.' : 'Load from heart rate: power was recorded for only part of it.';
     case 'intervals': return 'Load as Intervals.icu scored it.';
+    case 'log': return 'From what you logged by hand: no device recorded this session.';
     case 'effort': return 'Load from your effort rating.';
     case 'waiting': return `${ftpKnownNow && r.scoreByDay && hasRidePower(r) ? FTP_NOT_KNOWN_THEN : loadWaits({ power: hasRidePower(r) })}.`;
     case 'estimate': return 'Worked out from the time alone: no power and no heart rate were recorded.';

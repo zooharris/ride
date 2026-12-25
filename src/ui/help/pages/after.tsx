@@ -29,7 +29,7 @@ export const AFTER_PAGES: Article[] = [
           ['Another bike computer or a watch', 'The activity arrives through any platform you have connected in Settings, Connections, such as Garmin, Apple Health or Intervals.icu.'],
           ['Any device or app that can give you a file', 'You bring the file in with Add files, at the top of Activities.'],
           ['The simulated trainer, for trying the ride player', 'The ride is saved as a Practice ride. It is left out of your load, your fitness and your records.'],
-          ['A session done with no device', 'You log it by hand, and it is listed with what you entered.'],
+          ['A session done with no device', 'You log it by hand on the session’s page. It is listed with what you entered and the words “logged by hand”, and it counts toward your load and your fitness. A ride counts the load that was planned for it, in proportion to the time you entered. It is never used for your records or your thresholds.'],
         ]} />
         <Sec>All kinds of training are listed</Sec>
         <p>Rides, runs, walks, strength sessions and mobility sessions all appear in the same list. Anything other than a ride has its kind written after its name.</p>

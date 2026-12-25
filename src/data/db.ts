@@ -268,6 +268,10 @@ for (const name of TRACKED) {
   });
 }
 
+// A session logged by hand is tied to the activity made from its log only while a screen reads it (ui/handLog): the tie is never stored.
+db.planned.hook('creating', (_pk, p) => { if (p.activityId?.startsWith('hand-')) delete p.activityId; });
+db.planned.hook('updating', (mods) => (String((mods as Partial<PlannedWorkout>).activityId ?? '').startsWith('hand-') ? { activityId: undefined } : undefined));
+
 // Workouts saved before `setting` existed get the neutral value on read.
 db.workouts.hook('reading', (w) => (w ? { ...w, setting: w.setting ?? 'any', kind: w.kind ?? 'ride' } : w));
 db.rides.hook('reading', (r) => (r && !r.sport ? { ...r, sport: 'ride' } : r));

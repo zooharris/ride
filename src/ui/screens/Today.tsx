@@ -1,3 +1,4 @@
+import { isLogId, recordedOnly, recordingOfSession } from '../handLog';
 import { drawn, figuresLine, loadFigure, shown } from '../../player/shown';
 import { plural } from '../../engine/plural';
 import { loadWords, oneLoadName } from '../activityNumbers';
@@ -89,9 +90,9 @@ export function Today({ data }: { data: AppData }) {
   const plan = ridePlan?.p;
   // Today's ride in the version its day is ridden in (Build 2); `workout` is the ride as written, which is what a send starts from.
   const workout = ridePlan?.w, stats = workout && shown(workout, profile, plan);
-  const doneRide = plan?.status === 'completed' && plan.activityId ? data.rides.find((r) => r.id === plan.activityId) : undefined;
+  const doneRide = plan?.status === 'completed' ? recordingOfSession(plan, data.rides) : undefined;
   // What is on today's calendar, in one string: the coach note is remade when this changes.
-  const recOf = (p: { activityId?: string }) => (p.activityId ? data.rides.find((r) => r.id === p.activityId) : undefined);
+  const recOf = (p: { activityId?: string }) => recordingOfSession(p, data.rides);
   // Everything done today that was not on the calendar (7 Nov 2026): Today shows what was done, not only what was planned.
   const extras = data.rides.filter((r) => r.date === date && !data.planned.some((p) => p.activityId === r.id));
 
@@ -230,7 +231,7 @@ export function Today({ data }: { data: AppData }) {
       <div class="today-grid">
       <div class="today-main">
       {tourDone === false && connected !== null && (
-        <GettingStarted connected={connected === true} synced={data.rides.length > 0} planned={!!active} sent={data.planned.some((p) => p.status === 'sent' || p.status === 'completed')} reviewed={data.planned.some((p) => p.status === 'completed' && !!p.activityId)} onDismiss={() => { setTourDone(true); setSetting('tourDone', true); }} />
+        <GettingStarted connected={connected === true} synced={recordedOnly(data.rides).length > 0} planned={!!active} sent={data.planned.some((p) => p.status === 'sent' || p.status === 'completed')} reviewed={data.planned.some((p) => p.status === 'completed' && !!p.activityId && !isLogId(p.activityId))} onDismiss={() => { setTourDone(true); setSetting('tourDone', true); }} />
       )}
       {connected === false && tourDone !== false && !offerDone && (
         <div class="panel" style="margin-bottom:14px">
@@ -309,7 +310,7 @@ export function Today({ data }: { data: AppData }) {
             {/* How it goes to the Garmin is chosen here, when it is sent (10 Nov 2026 evening). */}
             {!workout.trainerOnly && (plan.status === 'planned' || plan.status === 'sent') && <SendButton w={workout} entry={plan} profile={profile} plans={planDays} large primary={!playerOffered() && plan.status === 'planned'} />}
             <button class="btn" aria-expanded={showSteps} onClick={() => setShowSteps(!showSteps)}>{showSteps ? 'Hide steps' : 'Steps and targets'}</button>
-            {plan.status === 'completed' && plan.activityId && data.rides.some((r) => r.id === plan.activityId) && <a class="btn primary" href={`#/rides/${plan.activityId}`}>See the recording</a>}
+            {doneRide && <a class="btn primary" href={`#/rides/${doneRide.id}`}>See the recording</a>}
             <a class="btn quiet" href={`#/workout/${workout.id}?from=today&date=${date}`}>{plan.status === 'completed' ? 'The plan' : 'Details'}</a>
             {plan.status !== 'completed' && <button class="icon-btn" style="margin-left:auto" onClick={() => setChanging(plan)} title="Move, replace or remove" aria-label="Move, replace or remove"><Icon.more /></button>}
           </div>
@@ -336,7 +337,7 @@ export function Today({ data }: { data: AppData }) {
             {rest.map(({ p, w }) => { const rs = w!.kind === 'ride' ? shown(w!, profile, p) : undefined; return (
               <div class={`cal-item ${p.status}`} key={p.id}>
               <a class="row" style="flex:1;min-width:0;text-decoration:none" href={sessionHref(p, w!.id, 'today', date, data.rides)}>
-                {(() => { const r = p.status === 'completed' && p.activityId ? data.rides.find((x) => x.id === p.activityId) : undefined; return r ? <ActivityPicture ride={r} w={w} profile={profile} height={52} width={88} /> : <PlanPicture w={drawn(w!, profile, p)} />; })()}
+                {(() => { const r = p.status === 'completed' ? recOf(p) : undefined; return r ? <ActivityPicture ride={r} w={w} profile={profile} height={52} width={88} /> : <PlanPicture w={drawn(w!, profile, p)} />; })()}
                 <div class="t"><b>{w!.name}</b>{p.status === 'completed' ? <span title={fullNameTip('load')}>{doneWords(p, recOf(p), w)}{rideCount > 1 && rs ? ` · Ride ${rideNo(p)} of ${rideCount}` : ''}</span> : rs ? <span title={fullNameTip('load')}>{[clock(rs.seconds), loadFigure(rs)].filter(Boolean).join(' · ')} · {w!.subtitle ?? FAMILY_LABEL[w!.family]}{rideCount > 1 ? ` · Ride ${rideNo(p)} of ${rideCount}` : ''}</span> : <span>{KIND_LABEL[w!.kind]}{w!.minutes ? ` · ${w!.minutes} min` : ''}{w!.kind === 'run' ? ` · ${runBandText(w!, profile)}` : ''} · tap to see it or log it</span>}</div>
                 <StatusPill status={statusOf(p.status)} />
                 {p.reason && p.status !== 'completed' && <span class="small muted cal-why">{reasonFor(p, w)}</span>}

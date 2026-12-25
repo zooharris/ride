@@ -17,8 +17,12 @@ export type NumberRow = [string, string | number | undefined, string?];
 export const oneLoadName = (): string => (family() === 'effective' ? 'Load' : 'Training load');
 /** The name of an activity's load: the leading family's when it was ridden with power, or the one load's. */
 export const loadNameOf = (r: Ride): string => (holdsBoth(r) ? metricNames().load : oneLoadName());
+/** An activity's load as a figure, with the mark that says it was worked out from the time alone. */
+export const loadShown = (r: Ride): string | number | undefined => (r.tssBasis === 'estimate' && rideLoad(r) ? `≈ ${rideLoad(r)}` : rideLoad(r));
+/** What stands in the load's place in the Activities list while there is none: "load not known yet". */
+export const loadNotKnown = (r: Ride): string | undefined => (r.tssBasis === 'waiting' && rideLoad(r) == null ? `load ${NOT_KNOWN}` : undefined);
 /** An activity's load in a row, by its full name (24 Dec 2026): "Effective Load 66". */
-export const loadWords = (r: Ride): string => (isPracticeRide(r) ? PRACTICE_RIDE : `${loadNameOf(r)} ${rideLoad(r) ?? (r.tssBasis === 'waiting' ? NOT_KNOWN : '–')}`);
+export const loadWords = (r: Ride): string => (isPracticeRide(r) ? PRACTICE_RIDE : `${loadNameOf(r)} ${loadShown(r) ?? (r.tssBasis === 'waiting' ? NOT_KNOWN : '–')}`);
 
 export const KIND_NOUN: Record<Ride['sport'], string> = { ride: 'ride', walk: 'walk', run: 'run', strength: 'session', mobility: 'session', other: 'activity' };
 
@@ -74,7 +78,7 @@ export function activityNumbers(r: Ride, profile: Profile, tempF?: string, effor
   if (r.sport === 'ride') {
     // Both families, the one that leads first on the page (ui/numberGroups). A ride with one load (from heart rate, or its
     // time alone) that has no power figures says it once, beside its time.
-    const both = holdsBoth(r), shownLoad = rideLoad(r);
+    const both = holdsBoth(r), shownLoad = loadShown(r);
     const noFtp = ftpNotKnownForDay(r, profile);
     const waits = r.tssBasis === 'waiting' && !r.notTraining, soon = (v: number | string | undefined) => v ?? (waits ? NOT_KNOWN : undefined);
     const loadSays = isPracticeRide(r) ? PRACTICE_SAYS : waits ? (noFtp ? FTP_NOT_KNOWN_THEN : loadWaits({ power: hasRidePower(r) })) : r.notTraining === 'drive' ? 'Counts 0: at this speed with no power it was not a ride (a car, a train, a watch left recording).' : r.notTraining === 'trivial' ? 'Counts 0: under five minutes is not training. If it was a planned session, match it by hand below.' : r.tssBasis === 'estimate' ? 'Worked out from the time alone (no power and no heart rate were recorded), at the cost of easy endurance riding, about ' + fixedNumbers().load.rideNoSensor + ' an hour' : r.tssBasis === 'heart-rate' ? 'How much the ride cost you, from average heart rate against your threshold heart rate (' + (says.edit?.noPower ? 'you left its power out' : r.powerCoverage != null && r.powerCoverage < 0.8 ? 'the power meter recorded only part of the ride' : noFtp ? 'your FTP on this date is not known' : 'no power was recorded') + '). An hour at threshold is 100, and it is the same in both families' : undefined;
@@ -120,7 +124,7 @@ export function activityNumbers(r: Ride, profile: Profile, tempF?: string, effor
     ['Distance', distance(r.distanceM, profile)],
     ['Average pace', showPace(r) ? pace(r.averageSpeedMs, profile) : undefined],
     ['Total climbing', elevation(r.elevationM, profile)],
-    [load, rideLoad(r) ?? (r.tssBasis === 'waiting' ? NOT_KNOWN : undefined), r.tssBasis === 'waiting' ? loadWaits({ power: false }) : 'How much the walk cost you, from heart rate and time. An hour at threshold is 100; an easy walk is a small fraction of that'],
+    [load, loadShown(r) ?? (r.tssBasis === 'waiting' ? NOT_KNOWN : undefined), r.tssBasis === 'waiting' ? loadWaits({ power: false }) : 'How much the walk cost you, from heart rate and time. An hour at threshold is 100; an easy walk is a small fraction of that'],
     ...hr,
     ['Average temperature', tempF],
     ...weather,
@@ -132,7 +136,7 @@ export function activityNumbers(r: Ride, profile: Profile, tempF?: string, effor
     ['Distance', distance(r.distanceM, profile)],
     ['Average pace', showPace(r) ? pace(r.averageSpeedMs, profile) : undefined, 'Moving time over distance'],
     ['Total climbing', elevation(r.elevationM, profile)],
-    [load, rideLoad(r) ?? (r.tssBasis === 'waiting' ? NOT_KNOWN : undefined), r.tssBasis === 'waiting' ? loadWaits({ power: false }) : r.tssBasis === 'heart-rate' ? 'From heart rate and time, in the same way as a ride recorded without a power meter' : r.tssBasis === 'intervals' ? 'Intervals.icu\'s own load for the run (no heart rate recorded)' : 'Worked out at 55 an hour: no heart rate or load came with the recording'],
+    [load, loadShown(r) ?? (r.tssBasis === 'waiting' ? NOT_KNOWN : undefined), r.tssBasis === 'waiting' ? loadWaits({ power: false }) : r.tssBasis === 'heart-rate' ? 'From heart rate and time, in the same way as a ride recorded without a power meter' : r.tssBasis === 'intervals' ? 'Intervals.icu\'s own load for the run (no heart rate recorded)' : 'Worked out at 55 an hour: no heart rate or load came with the recording'],
     ...hr,
     ['Average temperature', tempF],
     ...weather,
@@ -141,7 +145,7 @@ export function activityNumbers(r: Ride, profile: Profile, tempF?: string, effor
   ];
   if (r.sport === 'strength' || r.sport === 'mobility') return [
     ['Time', clock(r.seconds), 'From start to finish of the recording, rests included'],
-    [load, rideLoad(r), rideUncounted(r) != null ? `Left out of training load at your request; it would be ${rideUncounted(r)}.` : r.sport === 'strength' && effort ? `From your effort rating (${effort}/10) and the time: heart rate under-reads lifting, so your rating sets the load.` : r.sport === 'strength' ? 'How much the session cost you, from heart rate and time. Lifting loads the muscles more than the heart shows, so treat this as a floor' : 'How much the session cost you, from heart rate and time; mobility is meant to cost very little'],
+    [load, loadShown(r), rideUncounted(r) != null ? `Left out of training load at your request; it would be ${rideUncounted(r)}.` : r.sport === 'strength' && effort ? `From your effort rating (${effort}/10) and the time: heart rate under-reads lifting, so your rating sets the load.` : r.sport === 'strength' ? 'How much the session cost you, from heart rate and time. Lifting loads the muscles more than the heart shows, so treat this as a floor' : 'How much the session cost you, from heart rate and time; mobility is meant to cost very little'],
     ...hr,
     ...energy.slice(0, 1),
     ...tail,
@@ -151,7 +155,7 @@ export function activityNumbers(r: Ride, profile: Profile, tempF?: string, effor
     ['Distance', distance(r.distanceM, profile)],
     ['Average pace', showPace(r) ? pace(r.averageSpeedMs, profile) : undefined],
     ['Total climbing', elevation(r.elevationM, profile)],
-    [load, rideLoad(r), 'How much it cost you, from heart rate and time'],
+    [load, loadShown(r), 'How much it cost you, from heart rate and time'],
     ...hr,
     ['Average temperature', tempF],
   ];

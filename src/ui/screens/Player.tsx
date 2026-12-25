@@ -11,16 +11,15 @@ import type { AppData } from '../store';
 import { allWorkouts, findWorkout } from '../store';
 import { hrAlternatives } from '../../player/alternatives';
 import type { Basis, PlannedWorkout, Profile, Workout, WorkoutStep } from '../../engine/types';
-import { cadenceBeside, clock, flattenSteps, formatDuration, guideWatts, stepBreath, stepIntensity, stepTargets, stepZone, workoutStats } from '../../engine/workout';
+import { cadenceBeside, clock, flattenSteps, formatDuration, guideWatts, stepBreath, stepIntensity, stepTargets, workoutStats } from '../../engine/workout';
 import { rideVersion } from '../../engine/ranges';
-import { ridePowerZones } from '../../engine/zones';
 import { addDays, today } from '../../engine/load';
 import { fmtDate } from '../derived';
 import { WorkoutProfile, ZONE_VAR } from '../Profile';
 import { Logo } from '../Brand';
 import { Empty } from '../PageHead';
 import { getSetting, setSetting } from '../../data/db';
-import { buildTimeline, laidOut, rampAbout, RAMP_STEP, rampRef, rampWords, wattsOnly } from '../../player/timeline';
+import { buildTimeline, laidOut, rampAbout, RAMP_STEP, rampRef, rampWords, wattsOnly, zoneSaid } from '../../player/timeline';
 import { RAMP_STEPS, useRampStep } from '../useRampStep';
 import { getRecording, patchRecording, unfinishedRides } from '../../player/rides';
 import type { Recording } from '../../player/types';
@@ -41,7 +40,7 @@ const mmss = (sec: number) => clock(Math.max(0, Math.round(sec)));
 import { APP_SHORT_NAME } from '../../appName';
 import { addSensor, addSimulated, breathDetails, connectSaved, disconnect, getSensors, getSlots, knownNow, loadSlots, madeUp, restoreSaved, savedDevices, setRiderNumbers, setSlot, SIM_KEY, subscribe, wakeStrap, WAKE_WORDS, type SensorState, type WakeStep } from '../../player/hub';
 import { breathQuiet, pickSources, type Metric, type Supplied } from '../../player/sources';
-import { breathBlocked, chooseBreathMode, chooseFreeMode, chooseMode } from '../../player/mode';
+import { breathBlocked, chooseBreathMode, chooseFreeMode, chooseMode, type ModeChoice } from '../../player/mode';
 import { breathZones } from '../../engine/zones';
 import { BREATH_OPTIONAL, BREATH_QUIET, cleanName, FIND_KIND, FIND_WORDS, KIND_NOUN, optionsFor, pillFor, SLOT_BRIEF, SLOT_CAPTION, slotView, WAKE, type Slot } from '../../player/devices';
 import { toast } from '../Toast';
@@ -189,6 +188,8 @@ export function rideHistory(data: AppData, w: Workout): string[] {
   return lines;
 }
 
+/** A ride whose number is not known yet (25 Dec 2026): set-up promises that it is ridden by feel, so it starts, whatever is connected. */
+const feelSays = (sources: Partial<Record<Metric, Supplied>>): string => `You ride by feel, with your gears: each step says how hard it should feel.${sources.watts || sources.bpm || sources.speedKmh ? '' : ' Nothing is connected, so the ride records its time and nothing else.'}`;
 const LTHR_SAYS = 'You set the effort yourself, with your gears. The trainer does not hold a target.';
 
 /** What the player opens on: the rider's default where the ride works by it, unless only the other has a number to ride to. */
@@ -238,13 +239,17 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
   useEffect(() => { if (!touched && profile.preferBreath && strapOn && !whyNotBreath && !workout.test) setByBreath(true); }, [strapOn, touched]);
   useEffect(() => { if (!strapOn) setByBreath(false); }, [strapOn]);
   const pick = (b: 'power' | 'hr' | 'breath') => { setTouched(true); setByBreath(b === 'breath'); if (b !== 'breath') setBasis(b); };
-  const choice = byBreath ? chooseBreathMode(sensors, sources) : chooseMode(basis, sensors, sources, allowsHr);
-  const ramp = workout.test === 'ramp';
+  const ramp = workout.test === 'ramp', isTest = !!workout.test || workout.family === 'test';
   const [rampStep, pickRampStep] = useRampStep(ramp);
   // The Ramp Test is drawn as it will be ridden at the chosen step, as far as a typical rider gets; it goes on until the rider stops.
   // A number the rider doesn't know yet (13 Nov 2026): the ramp starts at its fixed first step, as with no FTP, and
   // no target is built on a stand-in.
   const ftpKnown = !isUnknown(profile, 'ftp'), lthrKnown = !isUnknown(profile, 'lthr');
+  // The number this ride's targets are built on, when the rider doesn't know it yet. A test is still ridden (it is how
+  // the number is found) with the trainer not holding a target, and any other ride goes by feel.
+  const unknownNumber: 'ftp' | 'lthr' | undefined = ramp || byBreath ? undefined : basis === 'power' ? (ftpKnown ? undefined : 'ftp') : (lthrKnown ? undefined : 'lthr');
+  const byFeel = !!unknownNumber && !isTest;
+  const choice: ModeChoice = byFeel ? { says: feelSays(sources) } : byBreath ? chooseBreathMode(sensors, sources) : chooseMode(basis, sensors, sources, allowsHr);
   const rampFtp = ftpKnown ? profile.ftp : 0;
   // The STC test (Build 1, Stage 3): set from the rider's last ramp test; on the simulated trainer, a practice run.
   const isStc = workout.test === 'stc';
@@ -270,29 +275,20 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
   const [scale, setScale] = useState(1);
   const [level, setLevel] = useState(3);
   const setSound = (on: boolean) => { void setSetting(PREF.sound, on); prefs.set({ ...prefs, sound: on }); };
-  // The number this ride's targets are built on, when the rider doesn't know it yet. A test is still ridden (it is
-  // how the number is found), by feel and with the trainer not holding a target; any other ride waits for the number.
-  const unknownNumber: 'ftp' | 'lthr' | undefined = ramp || byBreath ? undefined : power ? (ftpKnown ? undefined : 'ftp') : (lthrKnown ? undefined : 'lthr');
-  const isTest = !!workout.test || workout.family === 'test';
-  const numberBlocked = !!unknownNumber && !isTest;
-  const startable = isStc ? !!stc && choice.mode === 'erg' && !!trainer?.controllable : !numberBlocked && (byBreath ? (choice.mode === 'breath-self' || choice.mode === 'breath-trainer') : basis === 'power' ? (choice.mode === 'erg' || choice.mode === 'power-self') : (choice.mode === 'hr-self' || choice.mode === 'hr-trainer'));
+  const startable = isStc ? !!stc && choice.mode === 'erg' && !!trainer?.controllable : byFeel || (byBreath ? (choice.mode === 'breath-self' || choice.mode === 'breath-trainer') : basis === 'power' ? (choice.mode === 'erg' || choice.mode === 'power-self') : (choice.mode === 'hr-self' || choice.mode === 'hr-trainer'));
   // By breathing, the trainer works from watts, which are shares of the FTP: without one, the rider holds each zone with the gears.
   const trainerRuns = !isLthr && (isStc || !unknownNumber) && !(byBreath && !ftpKnown) && (choice.mode === 'erg' || choice.mode === 'hr-trainer' || choice.mode === 'breath-trainer');
   const [open, setOpen] = useState<Slot | null>(null);
   // When the ride can't start, the place where Start would be says why, and opens the box that fixes it.
-  const other = unknownNumber === 'ftp' ? (lthrKnown && allowsHr ? 'hr' : undefined) : (ftpKnown ? 'power' : undefined);
   const blocked: { head: string; text: string; action?: [string, () => void] } | undefined = startable ? undefined
     : isStc ? (gate && !gate.ok && !asPractice ? (() => { const w = gateWords(gate); return { head: w.head, text: w.text, action: w.ramp ? ['Ramp Test', () => { location.hash = '#/workout/lib-ramp'; }] : undefined }; })()
       : trainer ? { head: 'This test needs a trainer Antogo can control', text: 'The trainer has to hold one set power until you can’t. The one connected can’t be controlled from here.', action: ['Choose another trainer', () => setOpen('trainer')] }
       : { head: 'Connect your trainer to start', text: 'This test needs a trainer Antogo can control: it holds one set power until you can’t.', action: ['Choose your trainer', () => setOpen('trainer')] })
-    : numberBlocked ? { head: unknownNumber === 'ftp' ? 'Your FTP is not known yet' : 'Your threshold heart rate is not known yet',
-      text: `This ride's ${unknownNumber === 'ftp' ? 'watts are' : 'heart rates are'} percentages of it, so there is nothing to hold you to. ${unknownNumber === 'ftp' ? 'The Ramp Test in the Library finds it' : 'The threshold heart-rate test in the Library finds it'}${other ? `; or ride this by ${other === 'hr' ? 'heart rate' : 'power'}` : ''}.`,
-      action: other ? [other === 'hr' ? 'Ride by heart rate' : 'Ride by power', () => pick(other)] : undefined }
     : byBreath ? { head: 'Waiting for breathing', text: choice.says, action: ['Ride by heart rate instead', () => pick('hr')] }
     : choice.needsPower ? { head: 'This workout needs a power meter', text: 'Connect a power meter, or a smart trainer that measures power, to ride it.', action: ['Choose power', () => setOpen('watts')] }
     : choice.suggestHr ? { head: 'No power source connected', text: 'Connect your trainer or a power meter to ride by power, or ride this workout by heart rate.', action: ['Ride by heart rate', () => setBasis('hr')] }
-    : basis === 'hr' && sources.watts ? { head: 'Connect a heart-rate monitor', text: 'This ride is by heart rate: connect a heart-rate sensor, or your watch broadcasting heart rate.', action: ['Choose heart rate', () => setOpen('bpm')] }
-    : { head: 'Connect your trainer to start', text: basis === 'hr' ? 'Or a heart-rate monitor: this ride is by heart rate.' : 'Or a power meter: this ride is by power.', action: ['Choose your trainer', () => setOpen('trainer')] };
+    : basis === 'hr' ? { head: 'Connect a heart-rate monitor', text: 'This ride is by heart rate: connect a heart-rate sensor, or your watch broadcasting heart rate.', action: ['Choose heart rate', () => setOpen('bpm')] }
+    : { head: 'Connect your trainer to start', text: 'Or a power meter: this ride is by power.', action: ['Choose your trainer', () => setOpen('trainer')] };
   const start = () => { started.current = true; if (prepared.used) void setSetting(LESSON_NEXT, (prepared.from + prepared.used) % LESSONS.length); startRide({
     workout, planned, basis: byBreath ? 'power' : basis, byBreath: byBreath || undefined, profile, scale, level, rampStep: ramp ? rampStep : undefined, stc, cuesBy: prepared.by,
     mode: isStc ? 'erg' : trainerRuns ? mode : 'self',
@@ -310,13 +306,13 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
   const [sheet, setSheet] = useState(false);
   if (phone || pad) {
     const all = flattenSteps(drawn.blocks);
-    const ladder = ridePowerZones(shownProfile);
+    const zoneIs = (st: WorkoutStep) => zoneSaid(st, shownProfile, byBreath ? 'power' : basis);
     const first = all[0];
     const saved = planned ? 'saved to this session when you finish' : 'saved when you finish';
     const startNote = first && !ramp && !isStc ? `Starts with ${clock(first.seconds)} of ${(first.label ?? 'the first step').toLowerCase()} · ${saved}` : `${saved[0].toUpperCase()}${saved.slice(1)}`;
     const outline = drawn.blocks.map((b) => b.kind === 'step'
-      ? { name: b.label ?? `Zone ${stepZone(b, ladder)}`, time: clock(b.seconds), z: b.fixedWatts != null ? 1 : stepZone(b, ladder) }
-      : { name: `${b.label ?? 'Set'}${b.times > 1 ? ` × ${b.times}` : ''}`, time: `${clock(b.steps.reduce((a, st) => a + st.seconds, 0))}${b.times > 1 ? ' each' : ''}`, z: Math.max(...b.steps.map((st) => stepZone(st, ladder))) });
+      ? { name: b.label ?? `Zone ${zoneIs(b)}`, time: clock(b.seconds), z: b.fixedWatts != null ? 1 : zoneIs(b) }
+      : { name: `${b.label ?? 'Set'}${b.times > 1 ? ` × ${b.times}` : ''}`, time: `${clock(b.steps.reduce((a, st) => a + st.seconds, 0))}${b.times > 1 ? ' each' : ''}`, z: Math.max(...b.steps.map((st) => zoneIs(st))) });
     const says = !startable ? (choice.needsPower ? '' : 'Choices for the trainer appear here once what the ride needs is connected.')
       : isStc ? 'The trainer holds one set power. You ride each effort until you can’t.'
       : isLthr ? LTHR_SAYS
@@ -331,7 +327,7 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
     // An upright iPad has room for every step, named with its length and target (26 Nov 2026).
     const padSteps = pad && !ramp && !isStc ? buildTimeline(drawn, shownProfile).map((st) => {
       const bb = byBreath ? breathBand(st, shownProfile, scale) : undefined;
-      return { index: st.index, name: st.name, cadence: cadenceBeside(st.name, st.cadence), seconds: st.seconds, target: bb?.text ?? targetWords(st, basis, shownProfile, scale), colour: ZONE_VAR[st.zone - 1] };
+      return { index: st.index, name: st.name, cadence: cadenceBeside(st.name, st.cadence), seconds: st.seconds, target: bb?.text ?? targetWords(st, basis, shownProfile, scale), colour: ZONE_VAR[zoneIs(st.step) - 1] };
     }) : [];
     return (
       <>
@@ -422,7 +418,7 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
             <div class="pp-sheet-body">
               {prepared.by === 'ai' && <p class="faint small">The cues on this ride were written for you by your AI.</p>}
               {strapOn && whyNotBreath && !workout.test && <p class="faint small">{whyNotBreath}</p>}
-              {unknownNumber && isTest && <p class="faint small">Your {unknownNumber === 'ftp' ? 'FTP' : 'threshold heart rate'} is not known yet: this test finds it. Ride the warm-up easy, and the test effort at the highest power you can hold evenly to its end. The trainer does not hold a target.</p>}
+              {unknownNumber && isTest && <p class="faint small">Your {unknownNumber === 'ftp' ? 'FTP' : 'threshold heart rate'} is not known yet: this test finds it. Ride the warm-up easy, and the test effort at the {bestWords(basis)} you can hold evenly to its end. The trainer does not hold a target.</p>}
               {says && <p class="pp-sheet-says"><b>How the ride runs.</b> {says}{more ? ` ${more}` : ''}{letGoSays && ` ${letGoSays}`}</p>}
               {ramp && <RampCard step={rampStep} onStep={pickRampStep} ftp={rampFtp} ergOff={!trainerRuns || mode !== 'erg'} startable={startable} />}
               <StepList workout={drawn} profile={shownProfile} basis={basis} byBreath={byBreath} />
@@ -465,7 +461,7 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
           {strapOn && whyNotBreath && !workout.test && <p class="faint small" style="margin:-4px 0 8px">{whyNotBreath}</p>}
           {profile.preferBreath && !byBreath && !touched && !workout.test && <p class="faint small" style="margin:-4px 0 8px">{!strapOn ? `Starting on ${power ? 'power' : 'heart rate'}: no breathing sensor connected yet.` : whyNotBreath ? `Starting on ${power ? 'power' : 'heart rate'}.` : ''}</p>}
           <WorkoutChart workout={drawn} profile={shownProfile} basis={basis} seconds={s.seconds} known={ramp ? !noShares : (basis === 'power' ? ftpKnown : lthrKnown)} />
-          {unknownNumber && isTest && <p class="faint small" style="margin:-4px 0 8px">Your {unknownNumber === 'ftp' ? 'FTP' : 'threshold heart rate'} is not known yet: this test finds it. Ride the warm-up easy, and the test effort at the highest power you can hold evenly to its end. The trainer does not hold a target.</p>}
+          {unknownNumber && isTest && <p class="faint small" style="margin:-4px 0 8px">Your {unknownNumber === 'ftp' ? 'FTP' : 'threshold heart rate'} is not known yet: this test finds it. Ride the warm-up easy, and the test effort at the {bestWords(basis)} you can hold evenly to its end. The trainer does not hold a target.</p>}
           {ramp && <RampCard step={rampStep} onStep={pickRampStep} ftp={rampFtp} ergOff={!trainerRuns || mode !== 'erg'} startable={startable} />}
           <StepList workout={drawn} profile={shownProfile} basis={basis} byBreath={byBreath} />
           </>}
@@ -605,11 +601,10 @@ function WorkoutChart({ workout, profile, basis, seconds, known = true }: { work
 
 /** The steps, compact: a repeated set once under its heading, each step with its length and the one target that matters on this basis. */
 function StepList({ workout, profile, basis, byBreath }: { workout: Workout; profile: Profile; basis: Basis; byBreath?: boolean }) {
-  const ladder = ridePowerZones(profile);
   // A step without a name of its own: inside a set, the set's name for the work and "Recovery" for the easy part; elsewhere, its zone.
   const nameOf = (st: WorkoutStep, z: number, set?: string) => st.label ?? (set ? (stepIntensity(st) < 0.6 ? 'Recovery' : set) : `Zone ${z}`);
   const row = (st: WorkoutStep, key: string, set?: string, flat = false) => {
-    const z = stepZone(st, ladder);
+    const z = zoneSaid(st, profile, byBreath ? 'power' : basis);
     const t = stepTargets(st, profile);
     const inSet = !!set && !flat;
     return (

@@ -388,7 +388,7 @@ export function Onboarding() {
                   : null}
                 {hasPower || historyPower
                   ? 'When you build a plan, it starts with the Ramp Test on your first riding day, which finds it.'
-                  : 'Without a power meter or smart trainer there is nothing to set it from, and you don\'t need it: rides go by heart rate.'}
+                  : `Without a power meter or smart trainer there is nothing to set it from, and you don't need it: ${hasHr || !isLthrPending(boxes) ? 'rides go by heart rate' : 'rides go by feel'}.`}
               </p>
             ))}
             {numberField('lthr', 'Threshold heart rate (bpm)', 'Your heart rate when you ride steadily at your FTP. Heart-rate targets are percentages of it.', checks.lthr, () => (
@@ -444,4 +444,5 @@ export function Onboarding() {
   );
 }
 
+const isLthrPending = (b: Record<UnsureNumber, Box>) => b.lthr.source === 'unknown';
 const isFtpPending = (b: Record<UnsureNumber, Box>) => b.ftp.source === 'unknown';

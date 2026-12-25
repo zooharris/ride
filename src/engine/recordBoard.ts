@@ -47,7 +47,7 @@ type Curve = { id: string; date: string; w?: number[]; hrc?: number[]; vmax?: nu
 export function recordLines(rides: Ride[], curves: Curve[], weekStartOf: (d: string) => string): RecordLine[] {
   const out: RecordLine[] = [];
   const add = (l: RecordLine) => { l.points = l.points.filter((p) => p.value > 0).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)); if (l.points.length) out.push(l); };
-  const bike = rides.filter((r) => r.sport === 'ride' && !r.notTraining), outside = bike.filter((r) => !indoors(r));
+  const bike = rides.filter((r) => r.sport === 'ride' && !r.notTraining && !r.log), outside = bike.filter((r) => !indoors(r));
   const kind = new Map(bike.map((r) => [r.id, indoors(r)]));
   const of = (list: Ride[], get: (r: Ride) => number | undefined): RecordPoint[] => list.map((r) => ({ date: r.date, value: get(r) ?? 0, id: r.id }));
 

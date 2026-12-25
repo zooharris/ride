@@ -125,7 +125,7 @@ async function run(rides: Ride[], ctx0?: CurveContext): Promise<void> {
   // never holds up the power curves that Today and the plan's findings read.
   const noPower = async (): Promise<void> => {
   let wrote = false;
-  for (const r of rides.filter((x) => x.sport === 'ride' && !x.notTraining && !hasRidePower(x) && (have.get(x.id)?.dv !== DETAIL_VERSION || have.get(x.id)?.bv !== BREATH_VERSION))) {
+  for (const r of rides.filter((x) => x.sport === 'ride' && !x.notTraining && !x.log && !hasRidePower(x) && (have.get(x.id)?.dv !== DETAIL_VERSION || have.get(x.id)?.bv !== BREATH_VERSION))) {
     try {
       const s = (await cachedRecording(r.id)) ?? (await recordingOf(r.id));
       if (!s?.time?.length) continue;

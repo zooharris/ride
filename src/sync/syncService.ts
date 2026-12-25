@@ -222,6 +222,32 @@ async function workoutLookup(): Promise<(id: string) => Workout | undefined> {
  * runs it at launch on stored ones, so a rule change applies without a Sync.
  * The caller saves `rides` afterwards.
  */
+/**
+ * The rides that were a planned threshold heart-rate test, told by their recordings (25 Dec 2026): on the day the test is
+ * planned and still to do, one half hour of hard riding far above the rest of the ride (player/lthrTest). A test ridden
+ * outdoors carries a name such as "Morning Ride", so its name never says so, and its page had promised that it would be
+ * recognized. The rule is the one that already decides whether a matched ride gives a threshold, and it errs toward no.
+ * The result is only ever offered. A recording not on this device says nothing.
+ */
+async function shapedAsTest(planned: PlannedWorkout[], rides: Ride[], workoutOf: (id: string) => Workout | undefined): Promise<Set<string>> {
+  const out = new Set<string>();
+  for (const p of planned) {
+    const w = workoutOf(p.workoutId);
+    if (w?.test !== 'lthr' || p.status === 'completed') continue;
+    for (const r of rides) {
+      if (r.date !== p.date || r.sport !== 'ride' || !r.averageHr || out.has(r.id)) continue;
+      try {
+        const own = await import('./ownService'), s = (await own.cachedRecording(r.id)) ?? (await own.recordingOf(r.id));
+        if (!s?.heartrate?.length) continue;
+        const rec = await db.recordings.filter((x) => x.activityId === r.id || x.localId === r.id).first();
+        const { readAsTest } = await import('../player/tests');
+        if (readAsTest('lthr', { name: r.name, testName: w.name, rec, recIs: rec?.workoutId ? workoutOf(rec.workoutId)?.test : undefined, heartrate: s.heartrate, time: s.time, pauses: s.pauses })) out.add(r.id);
+      } catch { /* a recording that cannot be read says nothing */ }
+    }
+  }
+  return out;
+}
+
 export async function applyPairing(rides: Ride[], planned: PlannedWorkout[], workoutOf: (id: string) => Workout | undefined, c: IntervalsCredentials | null, profile: Profile | undefined | null, opts: { markMissed?: boolean; gone?: Set<string> } = {}): Promise<number> {
   const here = new Set(rides.map((r) => r.id));
   // Sessions held, by the player or by the rider's own hand, by a recording that is on this device but not among these
@@ -229,7 +255,7 @@ export async function applyPairing(rides: Ride[], planned: PlannedWorkout[], wor
   const away = planned.filter((p) => p.matchedByHand && p.activityId && !here.has(p.activityId) && !opts.gone?.has(p.activityId));
   const kept = new Map((await db.rides.bulkGet(away.map((p) => p.activityId!))).filter((r): r is Ride => !!r).map((r) => [r.id, r]));
   const held = new Map(away.filter((p) => kept.has(p.activityId!)).map((p) => [p.id, kept.get(p.activityId!)!]));
-  const matches = pairRecordings(planned, rides, workoutOf, held);
+  const matches = pairRecordings(planned, rides, workoutOf, held, await shapedAsTest(planned, rides, workoutOf));
   let changed = 0;
   // A done session comes undone only when its recording is known to be gone (deleted in
   // Intervals.icu), or is here and no longer fits it. A recording this device simply does not
@@ -866,7 +892,7 @@ export function shownName(recordingName: string, w?: { name: string; subtitle?: 
   return a.length >= CUT_NAME_MIN && full.length > a.length && full.startsWith(a) ? w.name : recordingName;
 }
 
-export function pairRecordings(planned: PlannedWorkout[], rides: Ride[], workoutOf: (id: string) => (Pick<Workout, 'name' | 'subtitle' | 'kind'> & Partial<Pick<Workout, 'id' | 'libraryId' | 'minutes' | 'walk' | 'blocks' | 'family' | 'test'>>) | undefined, held?: Map<string, Ride>): Map<string, Ride> {
+export function pairRecordings(planned: PlannedWorkout[], rides: Ride[], workoutOf: (id: string) => (Pick<Workout, 'name' | 'subtitle' | 'kind'> & Partial<Pick<Workout, 'id' | 'libraryId' | 'minutes' | 'walk' | 'blocks' | 'family' | 'test'>>) | undefined, held?: Map<string, Ride>, /** Rides whose recordings show that they were a threshold heart-rate test (shapedAsTest). */ tested?: ReadonlySet<string>): Map<string, Ride> {
   const taken = new Set<string>();
   const free = (r: Ride) => !taken.has(r.id);
   const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -950,6 +976,13 @@ export function pairRecordings(planned: PlannedWorkout[], rides: Ride[], workout
     if (!w || !(w.test || w.family === 'test')) return false;
     return !/\b(ramp|test)\b/i.test(r.name) && !(p.status === 'completed' && p.activityId === r.id);
   };
+  // A ride that its recording shows was the threshold heart-rate test planned that day is the test, before any other session
+  // of the day may take it; and it stays with the test it completed.
+  for (const p of planned) {
+    if (matches.has(p.id) || workoutOf(p.workoutId)?.test !== 'lthr') continue;
+    const m = rides.find((r) => r.date === p.date && r.sport === 'ride' && fits(p, r) && (p.status === 'completed' ? p.activityId === r.id : tested?.has(r.id)));
+    if (m) { taken.add(m.id); matches.set(p.id, m); }
+  }
   const closeness = (p: PlannedWorkout, r: Ride) => { const want = plannedSeconds(workoutOf(p.workoutId)); return want ? Math.abs(Math.max(r.seconds, r.elapsedSeconds ?? 0) - want) / want : 0; };
   const byLength = [...planned].sort((a, b) => (plannedSeconds(workoutOf(b.workoutId)) ?? 0) - (plannedSeconds(workoutOf(a.workoutId)) ?? 0));
   for (const p of byLength) {

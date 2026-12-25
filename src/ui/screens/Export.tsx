@@ -1,3 +1,4 @@
+import { recordedOnly } from '../handLog';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { AppData } from '../store';
 import { allWorkouts, findWorkout } from '../store';
@@ -93,7 +94,7 @@ export function Export({ data }: { data: AppData }) {
   useEffect(() => { void db.files.where('status').equals('kept').primaryKeys().then((ks) => setFiled(new Set(ks as string[]))).catch(() => {}); }, []);
   const playerIds = useMemo(() => new Set(recs.map((r) => r.activityId).filter((x): x is string => !!x)), [recs]);
   const [lo, hi] = range === '30' ? [addDays(today(), -30), today()] : range === 'year' ? [startOfYear(), today()] : range === 'all' ? ['0000-01-01', '9999-12-31'] : [from, to];
-  const acts = useMemo(() => (notTraining ? data.ridesAll : data.rides).filter((r) => r.date >= lo && r.date <= hi).sort((a, b) => b.date.localeCompare(a.date) || b.startTime.localeCompare(a.startTime)), [data.rides, data.ridesAll, notTraining, lo, hi]);
+  const acts = useMemo(() => recordedOnly(notTraining ? data.ridesAll : data.rides).filter((r) => r.date >= lo && r.date <= hi).sort((a, b) => b.date.localeCompare(a.date) || b.startTime.localeCompare(a.startTime)), [data.rides, data.ridesAll, notTraining, lo, hi]);
   const origins = useMemo(() => new Map<string, Origin>(acts.map((r) => [r.id, originOf(r, data.edits, data.planned, playerIds)])), [acts, data.edits, data.planned, playerIds]);
   const pickedActs = acts.filter((r) => !actOff.has(r.id));
   const outside = [...new Set(pickedActs.map((r) => origins.get(r.id)!).filter((o) => !o.antogo).map((o) => o.source))].sort((a, b) => (a === UNKNOWN_SOURCE ? 1 : b === UNKNOWN_SOURCE ? -1 : a.localeCompare(b)));

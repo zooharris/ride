@@ -143,7 +143,7 @@ export function describeSession({ planned, workout, recorded }: TodaySession, wi
 
 /** One activity for the coach, every number named, so a duration cannot be read as a load or the other way round. */
 export function activityLine(r: Ride): string {
-  return `${r.date}: ${r.name} (${r.sport}), duration ${durationWords(r.seconds)}, load ${rideLoad(r) ?? '?'}${rideWatts(r) ? `, ${midSentence(NAMES[intensityFamily(r)].power)} ${rideWatts(r)} W${ridePowerIntensity(r) ? ` (${midSentence(NAMES[intensityFamily(r)].intensity)} ${ridePowerIntensity(r)!.toFixed(2)} of the FTP that day)` : ''}` : ''}${r.averageHr ? `, average heart rate ${Math.round(r.averageHr)} bpm` : ''}`;
+  return `${r.date}: ${r.name} (${r.sport}${r.log ? ', logged by hand, no recording' : ''}), duration ${durationWords(r.seconds)}, load ${rideLoad(r) ?? '?'}${rideWatts(r) ? `, ${midSentence(NAMES[intensityFamily(r)].power)} ${rideWatts(r)} W${ridePowerIntensity(r) ? ` (${midSentence(NAMES[intensityFamily(r)].intensity)} ${ridePowerIntensity(r)!.toFixed(2)} of the FTP that day)` : ''}` : ''}${r.averageHr ? `, average heart rate ${Math.round(r.averageHr)} bpm` : ''}`;
 }
 
 /** A driver's effect on readiness in words: "down" meant it pulled readiness down, which read as "heart rate went down". */

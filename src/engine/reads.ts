@@ -437,7 +437,10 @@ export function readWords(read: ActivityRead, ctx: WordsContext): string[] {
     }
   }
   if (read.effort) bits.push(`effort ${read.effort}/10`);
-  if (!read.has.streams && !read.zoneSource) bits.push('no recording beyond its duration and load');
+  if (!read.has.streams && !read.zoneSource) {
+    const known = ['duration', ...(load != null ? ['load'] : []), ...(read.averageHr ? ['average heart rate'] : [])];
+    bits.push(`no recording beyond its ${known.length > 2 ? `${known.slice(0, -1).join(', ')} and ${known[known.length - 1]}` : known.join(' and ')}`);
+  }
   out.push(`${minutesWords(read.seconds)} ${KIND_WORD[read.kind]}${load != null ? `, ${loadName} ${load}` : ''}${bits.length ? `: ${bits.join('; ')}` : ''}.`);
   if (read.planned) {
     const pl = read.planned;

@@ -68,6 +68,21 @@ export function Settings({ data }: { data: AppData }) {
   // What the rider has removed on this page: a cleared box, "Back to standard shares". Only these can go (22 Dec 2026).
   const cleared = useRef(new Set<string>());
   const clear = (...keys: Array<keyof Profile>) => { for (const k of keys) cleared.current.add(k); setP((cur) => { const next = { ...cur }; for (const k of keys) delete next[k]; return next; }); };
+  // A box that refused what was typed: this page's copy of its number goes back to the stored one, so that no part of what was typed is saved.
+  const putBack = (...keys: Array<keyof Profile>) => () => {
+    const was = data.profile!;
+    for (const k of keys) cleared.current.delete(k);
+    setP((cur) => {
+      const next = { ...cur } as unknown as Record<string, unknown>, unsure = { ...cur.unsure };
+      for (const k of keys) {
+        if (was[k] === undefined) delete next[k]; else next[k] = was[k];
+        const mark = was.unsure?.[k as UnsureNumber];
+        if (mark) unsure[k as UnsureNumber] = mark;
+      }
+      if (Object.keys(unsure).length) next.unsure = unsure;
+      return next as unknown as Profile;
+    });
+  };
   const hasKey = useHasKey();
   // A card that saved numbers itself (Update, Apply, Use): bring those into this page's copy, so Save never puts the old ones back.
   const SAVED_BY_CARDS = ['ftp', 'ftpSetOn', 'lthr', 'lthrSetOn', 'powerZoneMode', 'powerZonePcts', 'powerZoneWatts', 'hrZoneMode', 'hrZonePcts', 'hrZoneTops', 'vt1Ve', 'vt2Ve', 'breathSetOn', 'breathZoneMode', 'breathZonePcts', 'breathZoneTops', 'updatedAt', 'footLthr', 'unsure'] as const;
@@ -229,12 +244,12 @@ export function Settings({ data }: { data: AppData }) {
         <h2>You</h2>
         <div class="form">
           <div class="field"><label>Name</label><input value={p.name} onInput={(e) => upd('name', (e.target as HTMLInputElement).value)} /></div>
-          <div class="field"><label>Resting heart rate</label><NumberBox value={p.restingHr || undefined} placeholder={p.restingHr ? undefined : 'not known yet'} onValue={num('restingHr')} check={checks.restingHr} onEmpty={() => upd('restingHr', 0)} /></div>
+          <div class="field"><label>Resting heart rate</label><NumberBox onRefused={putBack('restingHr')} value={p.restingHr || undefined} placeholder={p.restingHr ? undefined : 'not known yet'} onValue={num('restingHr')} check={checks.restingHr} onEmpty={() => upd('restingHr', 0)} /></div>
           <div class="field"><label>Weight ({pounds(p) ? 'lb' : 'kg'})</label>
-            <NumberBox value={knownWeight(p) == null ? undefined : pounds(p) ? Math.round(p.weightKg * 2.2046) : Math.round(p.weightKg)} placeholder={knownWeight(p) == null ? 'not known yet' : undefined} onValue={(v) => { if (v) setP(markMine({ ...p, weightKg: pounds(p) ? v / 2.2046 : v }, ['weightKg'])); }} check={checks.weight(pounds(p) ? 'lb' : 'kg')} onEmpty={forgetIt('weightKg')} />
+            <NumberBox onRefused={putBack('weightKg')} value={knownWeight(p) == null ? undefined : pounds(p) ? Math.round(p.weightKg * 2.2046) : Math.round(p.weightKg)} placeholder={knownWeight(p) == null ? 'not known yet' : undefined} onValue={(v) => { if (v) setP(markMine({ ...p, weightKg: pounds(p) ? v / 2.2046 : v }, ['weightKg'])); }} check={checks.weight(pounds(p) ? 'lb' : 'kg')} onEmpty={forgetIt('weightKg')} />
             <Unsure p={p} k="weightKg" unknown="Not known yet: watts per kilogram are not shown until you add it." /></div>
-          <div class="field"><label>Hours per week</label><NumberBox decimals value={p.hoursPerWeek} onValue={num('hoursPerWeek')} check={checks.hours} /></div>
-          <div class="field"><label>Birth year</label><NumberBox value={p.birthYear} onValue={(v) => upd('birthYear', v || undefined)} check={checks.birthYear} /></div>
+          <div class="field"><label>Hours per week</label><NumberBox onRefused={putBack('hoursPerWeek')} decimals value={p.hoursPerWeek} onValue={num('hoursPerWeek')} check={checks.hours} /></div>
+          <div class="field"><label>Birth year</label><NumberBox onRefused={putBack('birthYear')} value={p.birthYear} onValue={(v) => upd('birthYear', v || undefined)} check={checks.birthYear} /></div>
         </div>
         <div class="row wrap" style="margin-top:14px;gap:18px">
           <div class="field"><label>Targets sent to your devices</label>
@@ -274,7 +289,7 @@ export function Settings({ data }: { data: AppData }) {
 
         <div class="panel" style={pane('power')} role="tabpanel">
           <div class="form">
-            <div class="field"><label>FTP (watts)</label><NumberBox value={knownFtp(p)} placeholder={knownFtp(p) == null ? 'not known yet' : undefined} onValue={(v) => { if (v) setP(markMine({ ...p, ftp: v }, ['ftp'])); }} check={checks.ftp} onEmpty={forgetIt('ftp')} />
+            <div class="field"><label>FTP (watts)</label><NumberBox onRefused={putBack('ftp')} value={knownFtp(p)} placeholder={knownFtp(p) == null ? 'not known yet' : undefined} onValue={(v) => { if (v) setP(markMine({ ...p, ftp: v }, ['ftp'])); }} check={checks.ftp} onEmpty={forgetIt('ftp')} />
               <Unsure p={p} k="ftp" unknown="Not known yet: a power test sets it (the Ramp Test on a smart trainer, or the 20-minute FTP test). Until then rides have no watts." /></div>
           </div>
           <ThresholdHistoryPanel kind="ftp" open={readQuery().get('open') === 'ftp-history'} stamp={data.profile?.updatedAt} onChanged={() => void takeSaved()} />
@@ -289,9 +304,9 @@ export function Settings({ data }: { data: AppData }) {
 
         <div class="panel" style={pane('hr')} role="tabpanel">
           <div class="form">
-            <div class="field"><label>Threshold heart rate (bpm)</label><NumberBox value={knownLthr(p)} placeholder={knownLthr(p) == null ? 'not known yet' : undefined} onValue={(v) => { if (v) setP(markMine({ ...p, lthr: v }, ['lthr'])); }} check={checks.lthr} onEmpty={forgetIt('lthr')} />
+            <div class="field"><label>Threshold heart rate (bpm)</label><NumberBox onRefused={putBack('lthr')} value={knownLthr(p)} placeholder={knownLthr(p) == null ? 'not known yet' : undefined} onValue={(v) => { if (v) setP(markMine({ ...p, lthr: v }, ['lthr'])); }} check={checks.lthr} onEmpty={forgetIt('lthr')} />
               <Unsure p={p} k="lthr" unknown="Not known yet: the threshold heart-rate test sets it, or the Ramp Test ridden with a heart-rate sensor. Until then rides have no beats per minute." /></div>
-            <div class="field"><label>Max heart rate</label><NumberBox value={knownMaxHr(p)} placeholder={knownMaxHr(p) == null ? 'not known yet' : undefined} onValue={(v) => { if (v) { const { maxHrLearned: _learned, ...rest } = p; setP(markMine({ ...rest, maxHr: v }, ['maxHr'])); } }} check={checks.maxHr} onEmpty={forgetIt('maxHr')} />
+            <div class="field"><label>Max heart rate</label><NumberBox onRefused={putBack('maxHr', 'maxHrLearned')} value={knownMaxHr(p)} placeholder={knownMaxHr(p) == null ? 'not known yet' : undefined} onValue={(v) => { if (v) { const { maxHrLearned: _learned, ...rest } = p; setP(markMine({ ...rest, maxHr: v }, ['maxHr'])); } }} check={checks.maxHr} onEmpty={forgetIt('maxHr')} />
               <Unsure p={p} k="maxHr" unknown="Not known yet. Antogo asks you on Today once a hard effort, such as a ramp test, shows it." />
               {maxHrKind(p) === 'learned' && <p class="faint small" style="margin:4px 0 0">Learned from your recordings. A number you type here, on any of your devices, takes its place.</p>}
               {maxSeen && <div class="faint small" style="margin-top:4px">Highest seen in your rides: {maxSeen.bpm} bpm ({fmtDate(maxSeen.date, { month: 'short', day: 'numeric', year: 'numeric' })})</div>}
@@ -306,7 +321,7 @@ export function Settings({ data }: { data: AppData }) {
             <b class="small">On foot</b>
             <p class="muted small" style="margin:4px 0 10px">Runs and walks have their own numbers: threshold heart rate on foot is usually a few beats above the bike's.</p>
             <div class="form">
-              <div class="field"><label>Threshold heart rate (bpm)</label><NumberBox value={!p.footLthr && isUnknown(p, 'lthr') ? undefined : footThreshold(p)} placeholder={!p.footLthr && isUnknown(p, 'lthr') ? 'not known yet' : undefined} onValue={(v) => (v ? upd('footLthr', v) : clear('footLthr'))} check={checks.footLthr} />
+              <div class="field"><label>Threshold heart rate (bpm)</label><NumberBox onRefused={putBack('footLthr')} value={!p.footLthr && isUnknown(p, 'lthr') ? undefined : footThreshold(p)} placeholder={!p.footLthr && isUnknown(p, 'lthr') ? 'not known yet' : undefined} onValue={(v) => (v ? upd('footLthr', v) : clear('footLthr'))} check={checks.footLthr} />
                 {!p.footLthr && <span class="faint small">{isUnknown(p, 'lthr') ? 'Not known yet, nor the bike\'s: walks and runs show zones until one is set.' : 'Not set yet: the bike\'s number is used. Most people run 3 to 6 beats higher.'}</span>}</div>
               <PaceField key={distUnitsOf(p)} value={p.thresholdPaceSec} imperial={miles(p)} onChange={(v) => (v ? upd('thresholdPaceSec', v) : clear('thresholdPaceSec'))} />
             </div>
@@ -321,8 +336,8 @@ export function Settings({ data }: { data: AppData }) {
         <div class="panel" style={pane('breath')} role="tabpanel">
           <p class="muted small" style="margin:0 0 10px">Your two breathing thresholds, in liters of air a minute, from a breathing sensor. A Ramp Test ridden with the sensor sets the second; your easy and steady rides with the sensor find the first; you can also type them in. The first (VT1) is the top of all-day endurance riding, the second (VT2) the most you can sustain for long. Kept on your devices{connected ? '; Intervals.icu has no breathing zones' : ''}.</p>
           <div class="form">
-            <div class="field"><label>First threshold, VT1 (L/min)</label><NumberBox decimals value={p.vt1Ve} onValue={(v) => (v ? setP({ ...p, vt1Ve: v, breathSetOn: today() }) : clear('vt1Ve'))} check={checks.vt1Ve} /></div>
-            <div class="field"><label>Second threshold, VT2 (L/min)</label><NumberBox decimals value={p.vt2Ve} onValue={(v) => (v ? setP({ ...p, vt2Ve: v, breathSetOn: today() }) : clear('vt2Ve'))} check={checks.vt2Ve} />
+            <div class="field"><label>First threshold, VT1 (L/min)</label><NumberBox onRefused={putBack('vt1Ve', 'breathSetOn')} decimals value={p.vt1Ve} onValue={(v) => (v ? setP({ ...p, vt1Ve: v, breathSetOn: today() }) : clear('vt1Ve'))} check={checks.vt1Ve} /></div>
+            <div class="field"><label>Second threshold, VT2 (L/min)</label><NumberBox onRefused={putBack('vt2Ve', 'breathSetOn')} decimals value={p.vt2Ve} onValue={(v) => (v ? setP({ ...p, vt2Ve: v, breathSetOn: today() }) : clear('vt2Ve'))} check={checks.vt2Ve} />
               {p.breathSetOn && <span class="faint small">Set {fmtDate(p.breathSetOn, { month: 'long', day: 'numeric' })}.</span>}</div>
           </div>
           <BreathFromRides p={p} setP={setP} data={data} />

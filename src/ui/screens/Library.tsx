@@ -165,7 +165,7 @@ export function AddToDate({ w, basis, onClose }: { w: Workout; basis: 'power' | 
         ) : (
           <div class="row wrap" style="gap:8px;align-items:center">
             <input type="date" value={date} min={today()} onInput={(e) => setDate((e.target as HTMLInputElement).value || today())} style="width:auto" aria-label="Date" />
-            <button class="btn primary" onClick={async () => { if (await scheduleWorkout(w, date, basis) === 'already') toast({ ok: false, text: alreadyText(w.name, date) }); else setDone(true); }}>Add to {date === today() ? 'today' : fmtDate(date)}</button>
+            <button class="btn primary" disabled={date < today()} onClick={async () => { if (await scheduleWorkout(w, date, basis) === 'already') toast({ ok: false, text: alreadyText(w.name, date) }); else setDone(true); }}>Add to {date === today() ? 'today' : fmtDate(date)}</button>
             <button class="btn quiet" onClick={onClose}>Cancel</button>
           </div>
         )}

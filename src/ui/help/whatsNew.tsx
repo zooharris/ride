@@ -13,6 +13,16 @@ export interface NewsEntry { id: string; date: string; items: Array<{ title: str
 
 export const WHATS_NEW: NewsEntry[] = [
   {
+    id: '2026-12-24b', date: '24 December 2026, evening', items: [
+      { title: '61 new rides', text: 'The Library has 61 more rides, from recovery rides of 20 minutes to a four-hour ride with something to do in each part. They are yours to choose. Plans do not use them yet. Many other rides have clearer words and cues.', help: 'library' },
+      { title: 'Fitness tests that measure you', text: 'In the 20-minute FTP test, the trainer now lets go for the twenty minutes, so that you set the power. The threshold heart-rate test now gives you its result, on the summary and on the activity’s page. Antogo shows you each number and asks before using it.', help: 'library-20min' },
+      { title: 'Every second counts in an average', text: 'The average power of each step now includes the seconds when you were not pedaling. Steps of rides on the road may show a lower average than before. The totals of your rides have not changed.', help: 'activities-verdicts' },
+      { title: 'Colors and heart-rate targets', text: 'A step now has the name and the color of the zone that the middle of its target is in, so most sweet spot steps are gold. No heart-rate target goes above your max heart rate, and a step under three minutes has no heart-rate target unless it is part of a longer effort.' },
+      { title: 'Plans that say why', text: 'The reason beside each ride now describes the ride that is there. Rides that need a trainer are no longer chosen for days you ride outdoors, and new plans have more rides written for short days. A plan already on your calendar keeps its sessions.', help: 'plan-how' },
+      { title: 'Undo', text: 'After you move a session to another day, or replace it with another, a message offers Undo for a few seconds.' },
+    ],
+  },
+  {
     id: '2026-12-24', date: '24 December 2026', items: [
       { title: 'Every target is a range', text: `Each step of a ride now gives you a range to stay in, and it is on target when your average is inside that range. Easy riding is up to ${EASY_TOP_PCT} of your FTP, with no lower limit. Only sprints of ${SPRINT_SECONDS} seconds or less are ridden all out. Every ride has a trainer version and a road version with wider ranges, and you choose between them when you send a ride or save it as a file. ${BIKE_COMPUTER_NAME} always uses the road version.`, help: 'library-ranges' },
       { title: 'The Library’s rides, rewritten', text: 'Every ride has been rewritten so that each new step asks for something you can feel: a clearly different power, a different kind of effort, or a different cadence. The Library also has 24 new rides, from short days of 30 and 45 minutes to a long ride with hard efforts in it.', help: 'library-steps' },

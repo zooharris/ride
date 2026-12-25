@@ -100,7 +100,7 @@ export function RunBuilder({ data, id, copyId }: { data: AppData; id?: string; c
 
       <section class="section">
         <h2>Steps <span class="muted" style="font-weight:400">· {rows.length}</span></h2>
-        <p class="muted small" style="margin:6px 0 10px;max-width:68ch">Each step is a time and a heart-rate band, named by zone on your foot table (threshold {footLthr(profile)} bpm); your device holds you in it. A repeated step runs its recovery between repeats.{profile.thresholdPaceSec ? ' The pace beside each band comes from your threshold pace and is a guide only.' : ' Set a threshold run pace in Settings to see the pace each band implies.'}</p>
+        <p class="muted small" style="margin:6px 0 10px;max-width:68ch">Each step is a time and a heart-rate band, named by zone on your foot table{footLthr(profile) > 0 ? ` (threshold ${footLthr(profile)} bpm)` : ''}; your device holds you in it. A repeated step runs its recovery between repeats.{profile.thresholdPaceSec ? ' The pace beside each band comes from your threshold pace and is a guide only.' : ' Set a threshold run pace in Settings to see the pace each band implies.'}</p>
         <div class="stack">
           {rows.map((r, i) => (
             <div class="panel" key={i} style="padding:10px 12px">
@@ -137,7 +137,7 @@ export function RunBuilder({ data, id, copyId }: { data: AppData; id?: string; c
 
       <div class="row wrap" style="margin-top:22px;gap:8px;align-items:center">
         <button class="btn primary" onClick={() => save('library')} disabled={!name.trim() || !rows.length}>Save to My Workouts</button>
-        <button class="btn" onClick={() => save('date')} disabled={!name.trim() || !rows.length}>Save and put on {date === today() ? 'today' : fmtDate(date)}</button>
+        <button class="btn" onClick={() => save('date')} disabled={date < today() || !name.trim() || !rows.length}>Save and put on {date === today() ? 'today' : fmtDate(date)}</button>
         <input type="date" value={date} min={today()} onInput={(e) => setDate((e.target as HTMLInputElement).value || today())} style="width:auto" aria-label="Date to put it on" />
         <button class="btn quiet" onClick={reset} disabled={!dirty}>Reset</button>
         <button class="btn quiet" onClick={cancel}>Cancel</button>

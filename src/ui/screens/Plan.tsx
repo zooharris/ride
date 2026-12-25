@@ -30,7 +30,7 @@ import { KIND_ICON } from '../icons';
 import { formBands, LineChart } from '../LineChart';
 import { PageHead } from '../PageHead';
 import { PlanTimeline } from '../Glance';
-import { AwayFields, GoalFields, inStep, startingWeek, WeekFields } from '../PlanForm';
+import { AwayFields, GoalFields, weeksWrong, inStep, startingWeek, WeekFields } from '../PlanForm';
 import type { AwayRange } from '../../engine/planner';
 import { NameSheet } from '../NameSheet';
 import { ask } from '../ask';
@@ -242,7 +242,7 @@ export function Plan({ data }: { data: AppData }) {
       </section>
 
       <div class="row" style="margin-top:20px;gap:8px">
-        <button class="btn primary" style="flex:1" onClick={build} disabled={totalHours < 2 || (goal.kind === 'event' && (!goal.date || !!eventDateProblem(goal.date, today(), startDate)))}>Build the plan</button>
+        <button class="btn primary" style="flex:1" onClick={build} disabled={totalHours < 2 || startDate < today() || weeksWrong(goal) || (goal.kind === 'event' && (!goal.date || !!eventDateProblem(goal.date, today(), startDate)))}>Build the plan</button>
         <button class="btn quiet" onClick={resetForm}>Reset</button>
       </div>
 

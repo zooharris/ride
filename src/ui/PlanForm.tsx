@@ -56,6 +56,9 @@ export function startingWeek(profile: Profile, hours: number[]): Availability {
   return { hours, outdoor: [0, 1, 2, 3, 4, 5, 6].map((d) => !indoors || d === 0 || d === 6), noBike: [false, false, false, false, false, false, false], equipment: indoors ? ['bodyweight', 'trainer'] : ['bodyweight'], pins: [] };
 }
 
+/** Whether a plan's length in weeks is one no plan has: its box says 4 to 24 (24 Dec 2026: 500 weeks was built). An event's date is checked by eventDateProblem. */
+export const weeksWrong = (goal: Goal): boolean => goal.kind !== 'event' && !(goal.weeks >= 4 && goal.weeks <= 24);
+
 /** One box of the goal's details: its name above, the box (with its unit beside it), and a line of help beneath. */
 function GoalBox({ label, unit, hint, children }: { label: string; unit?: string; hint?: ComponentChildren; children: ComponentChildren }) {
   return <div class="goal-box"><label>{label}</label><div class={`goal-in${unit ? ' has-unit' : ''}`}>{children}{unit && <span class="goal-unit">{unit}</span>}</div>{hint && <small>{hint}</small>}</div>;
@@ -89,8 +92,8 @@ export function GoalFields({ goal, setGoal, profile, equipment, fixedKind = fals
           <GoalBox label="Event name"><input value={goal.name} placeholder="Seagull Century" onInput={(e) => setGoal({ ...goal, name: (e.target as HTMLInputElement).value })} /></GoalBox>
           <GoalBox label="Date" hint={eventDateProblem(goal.date, today(), starts)}><input type="date" min={addDays(today(), 1)} value={goal.date} onInput={(e) => setGoal({ ...goal, date: (e.target as HTMLInputElement).value })} /></GoalBox>
           <GoalBox label="Kind of event"><select value={goal.eventType} onChange={(e) => setGoal(withType(goal, (e.target as HTMLSelectElement).value as EventType))}>{EVENT_TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></GoalBox>
-          <GoalBox label="Distance" unit={imperial ? 'miles' : 'km'} hint={goal.distanceKm == null ? `With no distance here, the plan uses ${Math.round(imperial ? usualKm(goal.eventType) / 1.609 : usualKm(goal.eventType))}.` : undefined}><input type="number" value={goal.distanceKm != null ? Math.round(imperial ? goal.distanceKm / 1.609 : goal.distanceKm) : ''} onInput={(e) => { const v = Number((e.target as HTMLInputElement).value); setGoal({ ...goal, distanceKm: v ? (imperial ? v * 1.609 : v) : undefined }); }} /></GoalBox>
-          <GoalBox label="Climbing" unit={imperial ? 'feet' : 'meters'} hint="Optional."><input type="number" value={goal.climbingM != null ? Math.round(imperial ? goal.climbingM * 3.281 : goal.climbingM) : ''} onInput={(e) => { const v = Number((e.target as HTMLInputElement).value); setGoal({ ...goal, climbingM: v ? (imperial ? v / 3.281 : v) : undefined }); }} /></GoalBox>
+          <GoalBox label="Distance" unit={imperial ? 'miles' : 'km'} hint={goal.distanceKm == null ? `With no distance here, the plan uses ${Math.round(imperial ? usualKm(goal.eventType) / 1.609 : usualKm(goal.eventType))}.` : undefined}><input type="number" value={goal.distanceKm != null ? Math.round(imperial ? goal.distanceKm / 1.609 : goal.distanceKm) : ''} onInput={(e) => { const v = Number((e.target as HTMLInputElement).value); setGoal({ ...goal, distanceKm: v > 0 ? (imperial ? v * 1.609 : v) : undefined }); }} /></GoalBox>
+          <GoalBox label="Climbing" unit={imperial ? 'feet' : 'meters'} hint="Optional."><input type="number" value={goal.climbingM != null ? Math.round(imperial ? goal.climbingM * 3.281 : goal.climbingM) : ''} onInput={(e) => { const v = Number((e.target as HTMLInputElement).value); setGoal({ ...goal, climbingM: v > 0 ? (imperial ? v / 3.281 : v) : undefined }); }} /></GoalBox>
           <GoalBox label="Priority" hint="Your own note of how much the event matters to you, A the most and C the least. The plan is built the same way for all three."><div class="seg">{(['A', 'B', 'C'] as const).map((p) => <button key={p} type="button" class={goal.priority === p ? 'on' : ''} onClick={() => setGoal({ ...goal, priority: p })}>{p}</button>)}</div></GoalBox>
         </>}
         {goal.kind !== 'event' && setEndDate && <GoalBox label="Ends on"><input type="date" min={addDays(today(), 7)} value={endDate} onInput={(e) => setEndDate((e.target as HTMLInputElement).value || endDate!)} /></GoalBox>}
@@ -109,7 +112,8 @@ const NEVER_LABEL = { ride: 'Ride', strength: 'Strength', walk: 'Walk', run: 'Ru
 
 /** The rider's week: hours, where they can ride, standing commitments, equipment, recovery rhythm. */
 export function WeekFields({ av, setAv, masters, setMasters, profile }: { av: Availability; setAv: (a: Availability) => void; masters: boolean; setMasters: (m: boolean) => void; profile: Profile }) {
-  const setHours = (i: number, v: number) => setAv({ ...av, hours: av.hours.map((h, k) => (k === i ? v : h)) });
+  // A day holds from 0 to 12 hours of training, as its box says.
+  const setHours = (i: number, v: number) => setAv({ ...av, hours: av.hours.map((h, k) => (k === i ? Math.min(12, Math.max(0, v)) : h)) });
   const toggleEquipment = (q: Equipment) => setAv(q === 'trainer' ? withTrainer(av, !av.equipment.includes('trainer')) : { ...av, equipment: av.equipment.includes(q) ? av.equipment.filter((e) => e !== q) : [...av.equipment, q] });
   // A day's "Always" and "Never" for the same kind cannot both stand: choosing one clears the other.
   const setPin = (dow: number, kind: SessionKind | 'rest' | '') => setAv({ ...av, pins: [...(av.pins ?? []).filter((p) => p.dow !== dow), ...(kind ? [{ dow, kind }] : [])], never: (av.never ?? []).filter((x) => !(x.dow === dow && x.kind === kind)) });

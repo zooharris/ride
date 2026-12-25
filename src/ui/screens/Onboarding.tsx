@@ -249,7 +249,7 @@ export function Onboarding() {
           <div class="ob-unknown">{unknownPanel()}<button class="btn sm quiet" onClick={() => setBox(k, { ...BLANK }, false)}>I know it after all</button></div>
         ) : (
           <div class="row wrap" style="gap:8px;align-items:flex-start">
-            <NumberBox ariaLabel={label} style="max-width:140px" value={typedOrService ? toShown(k, b.value) : undefined} check={check}
+            <NumberBox ariaLabel={label} style="max-width:140px" value={typedOrService ? toShown(k, b.value) : undefined} check={check} onRefused={() => setBox(k, { ...BLANK }, false)}
               onValue={(v) => setBox(k, v ? { value: fromShown(k, v), source: 'typed' } : { ...BLANK }, !!v)} />
             <button class="btn" onClick={() => setBox(k, { ...BLANK }, true)}>I don't know</button>
             {b.source === 'service' && <span class="faint small" style="align-self:center">from your Intervals.icu settings</span>}
@@ -412,7 +412,7 @@ export function Onboarding() {
             {hints?.weeklyHours ? <p class="small" style="margin:0 0 6px">You have averaged <b>{plural(hints.weeklyHours, 'hour')}</b> a week over the last eight weeks. <button class="btn sm" onClick={() => setHours(hints.weeklyHours)}>Use {hints.weeklyHours}</button></p> : null}
             <div class="chips" role="group" aria-label="Hours a week">
               {[3, 4, 5, 6, 8, 10, 12].map((h) => <button key={h} class={`chip${hours === h ? ' on' : ''}`} aria-pressed={hours === h} onClick={() => setHours(h)}>{h} h</button>)}
-              <span class="row" style="gap:6px;align-items:center"><span class="faint small">or</span><NumberBox decimals ariaLabel="Hours a week, typed" style="width:80px" value={hours && ![3, 4, 5, 6, 8, 10, 12].includes(hours) ? hours : undefined} placeholder="other" check={checks.hours} onValue={(v) => setHours(v)} /></span>
+              <span class="row" style="gap:6px;align-items:center"><span class="faint small">or</span><NumberBox decimals ariaLabel="Hours a week, typed" style="width:80px" value={hours && ![3, 4, 5, 6, 8, 10, 12].includes(hours) ? hours : undefined} placeholder="other" check={checks.hours} onRefused={() => setHours(undefined)} onValue={(v) => setHours(v)} /></span>
             </div>
           </div>
 

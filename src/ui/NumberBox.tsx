@@ -50,9 +50,11 @@ export function showNumber(v: number | undefined, decimals: boolean): string {
  * handed to the owner, the box keeps showing what was typed with the reason
  * beneath it in red, and leaving the box does not throw it away, so the rider
  * can see and correct it. An empty box is not checked; the owner decides what
- * empty means.
+ * empty means. `onRefused` (24 Dec 2026): the numbers on the way to one that fails
+ * have been handed up as they were typed ("250" on the way to "2500"), and the
+ * owner puts back what it had, so that none of them is kept.
  */
-export function NumberBox({ value, onValue, onEmpty, decimals = false, placeholder, title, ariaLabel, id, style, class: cls, check }: {
+export function NumberBox({ value, onValue, onEmpty, decimals = false, placeholder, title, ariaLabel, id, style, class: cls, check, onRefused }: {
   value: number | undefined;
   onValue: (v: number | undefined) => void;
   decimals?: boolean;
@@ -65,6 +67,7 @@ export function NumberBox({ value, onValue, onEmpty, decimals = false, placehold
   check?: (v: number) => string | undefined;
   /** The rider emptied the box and left it: not while they are typing a new number in it. */
   onEmpty?: () => void;
+  onRefused?: () => void;
 }) {
   const [text, setText] = useState<string | null>(null); // null: not being edited, show the owner's value
   const problem = (t: string | null): string | undefined => {
@@ -102,6 +105,7 @@ export function NumberBox({ value, onValue, onEmpty, decimals = false, placehold
         if (told && !problem(t)) setTold(false);
         // A complete number goes up as it is typed; "7." waits for its next digit or for leaving the box.
         if (!t.endsWith('.') && !problem(t)) onValue(parseNumberText(t));
+        else if (problem(t)) onRefused?.();
       }}
       onBlur={settle}
       onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}

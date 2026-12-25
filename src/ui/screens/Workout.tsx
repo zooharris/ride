@@ -268,7 +268,7 @@ function SessionScreen({ w, backHref, planned, recording, history, units, milesO
               return out;
             })}
           </table>
-          <p class="muted small" style="margin-top:10px">Runs go by heart rate, each band a zone on your foot table (threshold {footLthr(hr ?? { lthr })} bpm): your device holds you in it. {thresholdPace ? 'The pace column comes from your threshold pace and is only a guide; on hills, heat or tired legs, follow the heart rate.' : 'Set a threshold run pace in Settings to see the pace each band implies.'} Easy means easy: if the heart rate climbs past the band, slow down or walk.</p>
+          <p class="muted small" style="margin-top:10px">Runs go by heart rate, each band a zone on your foot table{footLthr(hr ?? { lthr }) > 0 ? ` (threshold ${footLthr(hr ?? { lthr })} bpm)` : ''}: your device holds you in it. {thresholdPace ? 'The pace column comes from your threshold pace and is only a guide; on hills, heat or tired legs, follow the heart rate.' : 'Set a threshold run pace in Settings to see the pace each band implies.'} Easy means easy: if the heart rate climbs past the band, slow down or walk.</p>
         </section>
       )}
 

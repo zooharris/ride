@@ -315,7 +315,7 @@ function EditPlan({ data, plan }: { data: AppData; plan: ActivePlan }) {
         <div class="panel"><div class="form">
           {upcoming && <div class="field"><label>Starts on</label><input type="date" value={startDate} min={today()} onInput={(e) => setStartDate((e.target as HTMLInputElement).value || startDate)} /></div>}
           <GoalFields goal={goal} setGoal={setGoal} profile={profile} equipment={av.equipment} fixedKind was={plan.goal.kind} starts={upcoming ? startDate : today()} endDate={endDate} setEndDate={setEndDate} />
-          {willChange && <p class="goal-note">{willChange}</p>}
+          {willChange && <p class="goal-note" style="grid-column:1/-1">{willChange}</p>}
         </div></div>
       </section>
 

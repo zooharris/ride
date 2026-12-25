@@ -24,9 +24,9 @@ const event = (date: string, eventType = 'century'): Goal => ({ kind: 'event', d
 describe('the sentences', () => {
   it('a hard ride: the week’s minutes are the week’s, the ride’s are its own', () => {
     const sully = LIBRARY.find((w) => w.kind === 'ride' && w.name === 'Sully')!;
-    expect(hardReason(sully, { tempo: 34 }, 'power')).toBe('Tempo: this week asks for about 34 minutes at tempo, which is brisk but sustainable, and this ride has 30 minutes.');
+    expect(hardReason(sully, { tempo: 34 }, 'power')).toBe('Tempo: this week asks for about 34 minutes at tempo, which is brisk but sustainable, and this ride has 30 minutes of them.');
     expect(hardReason(sully, {}, 'power')).toBe('Tempo: this week asks for hard riding, and this ride has 30 minutes at tempo, which is brisk but sustainable.');
-    expect(hardReason(by('trail-ss-4x15'), { sweetspot: 40 }, 'hr')).toBe('Sweet spot: this week asks for about 40 minutes just under your threshold, and this ride has 60 minutes.');
+    expect(hardReason(by('trail-ss-4x15'), { sweetspot: 40 }, 'hr')).toBe('Sweet spot: this week asks for hard riding, and this ride has 60 minutes just under your threshold.');
   });
   it('an easy ride: its zone, and the harder part it has', () => {
     expect(easyReason(by('b1-z2-rolling-60'))).toBe('An easy ride with 12 minutes at tempo in it. It is part of the week’s easy riding.');

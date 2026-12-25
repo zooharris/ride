@@ -62,7 +62,10 @@ const amount = (h: RideHolds, a: Hard): string => (a === 'anaerobic' && h.minute
 export function hardReason(w: Workout, week: Partial<Record<Ability, number>>, by: Basis, wanted?: Hard): string {
   const h = holds(w), a = h.top ?? wanted ?? 'tempo', need = Math.round(week[a] ?? 0);
   const own = amount(h, a), counts = !own.startsWith('0 ');
-  if (need > 0 && counts) return `${NAME[a]}: this week asks for about ${minutesWords(need)} ${where(a, by)}, and this ride has ${own}.`;
+  // What the week asks for is said only where the ride gives it, or a part of it (25 Dec 2026): "about 9 minutes, and this
+  // ride has 20" read as though the wrong ride had been chosen.
+  const has = h.minutes[a];
+  if (need > 0 && counts && has <= need * 1.25 + 1) return `${NAME[a]}: this week asks for about ${minutesWords(need)} ${where(a, by)}, and this ride has ${own}${has < need * 0.9 ? ' of them' : ''}.`;
   return `${NAME[a]}: this week asks for hard riding, and this ride has ${own}${a === 'anaerobic' && h.minutes.anaerobic < 1 ? '' : ` ${where(a, by)}`}.`;
 }
 

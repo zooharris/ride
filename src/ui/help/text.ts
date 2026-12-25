@@ -246,6 +246,7 @@ export const TOPICS: Topic[] = [
     'Turn the Digital Crown, or swipe up and down, to go through the watch’s pages. They show your main numbers, the workout step during a workout, and the next turn when you follow a route.',
     'The workout page shows the time left in the step, your power or heart rate now, and the target range beside it. When a step asks for a cadence, the cadence comes before the name of the step.',
     'Swipe right for the Remote. It has Pause, Lap, your lights, and the buttons Previous and Next, which turn the page on your iPhone. While the ride is paused it also has End, which you press and hold. Swipe left for Music, which controls the music that Cockpit plays on your iPhone.',
+    'Small arrows at the edges of the watch’s screen show what is to the side. On the ride pages, the arrow at the left edge stands for the Remote. The arrow at the right edge stands for Music, and it appears only while music is playing. The Remote and Music each have one arrow, on the side where the ride pages are. Swipe left to leave the Remote, and swipe right to leave Music.',
     'On an Apple Watch Ultra, you can use the Action button. In the watch’s Settings, open Action Button, choose Workout, and then choose Cockpit. The first press starts a ride, and each later press pauses or resumes it. On a watch that has double tap, tapping your finger and thumb together twice does the same.',
     'To test the buttons, press and hold the top of the Remote. This opens the button check.',
     h('Changing the watch’s pages'),

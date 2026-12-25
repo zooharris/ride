@@ -1,5 +1,7 @@
 import { rideLoad, fixedNumbers } from '../engine/metrics';
 import { asPlacedThen, CLARKES_GAP, gaveOldUpperville, UPPERVILLE } from '../data/uppervilleMove';
+import { nameNow } from '../library/formerly';
+import { libraryById } from '../library/workouts';
 import { BREATH_TABLE, type BreathPowerTable } from '../player/breathControl';
 import { canSendByBreath, shapedForSend } from '../library/breathSend';
 import { basisFor, defaultWhere, hasTwoVersions, onGarmin, REMEMBERED, remembering, rideOn, sendDefault, setRemembered, type SendChoice } from '../library/sendWhere';
@@ -1003,7 +1005,9 @@ export const changeSig = (c: Change) => `${c.date}|${c.kind}|${c.before ?? ''}>$
 /** Suggestions the rider turned down; each is forgotten once its day has passed. */
 export async function rejectedSigs(): Promise<Set<string>> {
   const t = today();
-  return new Set((await getSetting<string[]>('replanRejected', [])).filter((s) => s.slice(0, 10) >= t));
+  // One turned down under a ride's former name is still turned down.
+  const now = (s: string) => { const [, day, before, after] = /^([^|]*\|[^|]*\|)([^>]*)>(.*)$/.exec(s) ?? []; return day == null ? s : `${day}${nameNow(before, libraryById)}>${nameNow(after, libraryById)}`; };
+  return new Set((await getSetting<string[]>('replanRejected', [])).filter((s) => s.slice(0, 10) >= t).map(now));
 }
 
 /** Turn suggestions down: they disappear and are not offered again. A different suggestion for the same day still can be. */

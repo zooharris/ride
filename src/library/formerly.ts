@@ -1,0 +1,24 @@
+import type { Workout } from '../engine/types';
+
+/**
+ * Names a Library ride has had before (24 Dec 2026). Its id never changes, so calendars, favorites and history follow it
+ * by themselves; but a copy already sent to a device keeps the name it was sent with, and so does the ride recorded from
+ * it. It is matched to its session by either name (sync/syncService, pairRecordings).
+ */
+const FORMER_NAMES: Record<string, string> = {
+  // Rivers whose short names read as people, or as nothing a rider would know.
+  'b1-z2-long-210': 'James', 'b2-dur-thr': 'Dan', 'b2-dur-finish': 'Elizabeth', 'b3-tempo-2x18': 'Jackson', 'b2-tempo-3x20': 'Hughes',
+  'b2-tempo-2x45': 'Tye', 'b2-z2-climbs-80': 'Hardware', 'b2-z2-standing-80': 'Piney', 'b2-z2-tempo-finish-75': 'Mechums', 'b1-ss-long-4x15': 'Clinch',
+};
+
+/** What a ride known by this name is called now: for a change the rider turned down under the old name. */
+export function nameNow(name: string, find: (id: string) => { name: string } | undefined): string {
+  const id = Object.keys(FORMER_NAMES).find((x) => FORMER_NAMES[x] === name);
+  return (id && find(id)?.name) || name;
+}
+
+/** The names a recording of this workout may carry: its own, and the one it had before. */
+export function namesOf(w: { name: string } & Partial<Pick<Workout, 'id' | 'libraryId'>>): string[] {
+  const was = FORMER_NAMES[w.libraryId ?? w.id ?? ''];
+  return was ? [w.name, was] : [w.name];
+}

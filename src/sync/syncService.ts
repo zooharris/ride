@@ -10,6 +10,7 @@ import { fillEffective, setOneLoad } from '../engine/metrics';
 import type { ActivityEdit, DoneRecord, PlannedWorkout, Profile, Ride, Wellness, Workout } from '../engine/types';
 import { buildDoneRecord, mayWriteDescription, recordText, recordTss } from '../engine/record';
 import { LIBRARY } from '../library/workouts';
+import { namesOf } from '../library/formerly';
 import { workoutStats } from '../engine/workout';
 import { footHrZones, footLthr, rideLadders, ridePowerZones } from '../engine/zones';
 import type { IntervalsCredentials } from './intervals';
@@ -867,11 +868,14 @@ export function shownName(recordingName: string, w?: { name: string; subtitle?: 
   return a.length >= CUT_NAME_MIN && full.length > a.length && full.startsWith(a) ? w.name : recordingName;
 }
 
-export function pairRecordings(planned: PlannedWorkout[], rides: Ride[], workoutOf: (id: string) => (Pick<Workout, 'name' | 'subtitle' | 'kind'> & Partial<Pick<Workout, 'minutes' | 'walk' | 'blocks' | 'family' | 'test'>>) | undefined, held?: Map<string, Ride>): Map<string, Ride> {
+export function pairRecordings(planned: PlannedWorkout[], rides: Ride[], workoutOf: (id: string) => (Pick<Workout, 'name' | 'subtitle' | 'kind'> & Partial<Pick<Workout, 'id' | 'libraryId' | 'minutes' | 'walk' | 'blocks' | 'family' | 'test'>>) | undefined, held?: Map<string, Ride>): Map<string, Ride> {
   const taken = new Set<string>();
   const free = (r: Ride) => !taken.has(r.id);
   const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
-  const named = (r: Ride, w: { name: string; subtitle?: string }) => sameName(r.name, w.name) || (!!w.subtitle && sameName(r.name, `${w.name} · ${w.subtitle}`));
+  type Named = Parameters<typeof namesOf>[0] & { subtitle?: string };
+  /** The names a recording may carry: the session's, alone or with its description, and one the ride had before (library/formerly). */
+  const fullNames = (w: Named) => namesOf(w).flatMap((n) => (w.subtitle ? [n, `${n} · ${w.subtitle}`] : [n]));
+  const named = (r: Ride, w: Named) => fullNames(w).some((n) => sameName(r.name, n));
   const matches = new Map<string, Ride>();
   // Every pass, Intervals.icu's own pairing included, needs a believable recording.
   // A session held by a recording that is not among these (`held`) takes only another recording of that same ride.
@@ -902,10 +906,10 @@ export function pairRecordings(planned: PlannedWorkout[], rides: Ride[], workout
   // beginning of the session's. Only long names, which are the ones a watch cuts, and only
   // after the exact names have had their turn. Two sessions starting the same way: the
   // nearer in length wins.
-  const cutFrom = (r: Ride, w: { name: string; subtitle?: string }) => {
+  const cutFrom = (r: Ride, w: Named) => {
     const a = r.name.trim().toLowerCase();
     if (a.length < CUT_NAME_MIN) return false;
-    const full = [w.name, w.subtitle ? `${w.name} · ${w.subtitle}` : ''].filter(Boolean).map((n) => n.trim().toLowerCase());
+    const full = fullNames(w).map((n) => n.trim().toLowerCase());
     return full.some((b) => b.length > a.length && b.startsWith(a));
   };
   for (const r of rides) {

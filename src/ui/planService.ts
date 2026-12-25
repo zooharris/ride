@@ -118,7 +118,7 @@ const round1 = (x: number) => Math.round(x * 10) / 10;
 type PlanRequestKeep = { scores: QualityScores; byWeek: Record<string, SessionType[]> };
 const QUALITY_FAMILIES = new Set(['sweetspot', 'tempo', 'threshold', 'vo2max', 'anaerobic']);
 
-export interface PlanWeekSummary { /** A recovery or taper week given less than its usual share when the plan was built (planner PlanWeek). */ eased?: number; start: string; phase: PlanPhase; label: string; tss: number; /** The week in one sentence, as the plan built it (30 Oct 2026). */ summary?: string;
+export interface PlanWeekSummary { /** A recovery or taper week given less than its usual share when the plan was built (planner PlanWeek). */ eased?: number; /** A taper week built without the FTP check that was due (planner PlanWeek). */ noCheck?: boolean; start: string; phase: PlanPhase; label: string; tss: number; /** The week in one sentence, as the plan built it (30 Oct 2026). */ summary?: string;
   /** The week's load budget as the plan set it; a re-check keeps it while fitness is on the plan's line (30 Oct 2026). */ budget?: number }
 
 /** Every plan on the calendar, oldest first. Plans never overlap in time. */
@@ -400,7 +400,7 @@ export function mergeProjection(previous: Fitness[] | undefined, next: Fitness[]
  * own first week and saved, so every later re-check uses the same layout.
  */
 async function planLayout(data: AppData, active: ActivePlan): Promise<Array<{ start: string; phase: PlanPhase; budget?: number }>> {
-  if (active.weeks?.length && active.weeks.some((w) => w.budget != null)) return active.weeks.map((w) => ({ start: w.start, phase: w.phase, budget: w.budget, ...(w.eased ? { eased: w.eased } : {}) }));
+  if (active.weeks?.length && active.weeks.some((w) => w.budget != null)) return active.weeks.map((w) => ({ start: w.start, phase: w.phase, budget: w.budget, ...(w.eased ? { eased: w.eased } : {}), ...(w.noCheck ? { noCheck: true } : {}) }));
   // A plan saved before its weeks (19 Oct) or its budgets (30 Oct) were kept: worked out once from the plan's own first
   // day, as it was placed, and saved, so every later re-check uses the same layout and budgets.
   const first = weekStart(active.start);
@@ -484,7 +484,7 @@ export async function applyPlan(data: AppData, plan: Plan, goal: Goal, availabil
   await db.planned.bulkAdd(rows);
   added = toAdd.length;
   await pruneOrphanWorkouts();
-  const newWeeks: PlanWeekSummary[] = plan.weeks.map((w) => ({ start: w.start, phase: w.phase, label: w.label, tss: Math.round(w.tss), budget: w.targetTss, ...(w.eased ? { eased: w.eased } : {}), ...(w.summary ? { summary: w.summary.replace(/^Week \d+: /, '') } : {}) }));
+  const newWeeks: PlanWeekSummary[] = plan.weeks.map((w) => ({ start: w.start, phase: w.phase, label: w.label, tss: Math.round(w.tss), budget: w.targetTss, ...(w.eased ? { eased: w.eased } : {}), ...(w.noCheck ? { noCheck: true } : {}), ...(w.summary ? { summary: w.summary.replace(/^Week \d+: /, '') } : {}) }));
   const was = existingPlan && planIn(existingPlan, planScaleNow);
   const weeks = [...(was?.weeks ?? []).filter((w) => w.start < (newWeeks[0]?.start ?? '9999')), ...newWeeks];
   const active: ActivePlan = { id: planId, metrics, name, goal, availability, masters, away: opts.away ?? existingPlan?.away, start: existingPlan?.start ?? planStart, goalDate: plan.goalDate, requiredCtl: plan.requiredCtl, projection: mergeProjection(was?.projection, plan.projection), appliedAt: new Date().toISOString(), lastCheck: from, weeks, qualityScores: existingPlan?.qualityScores ?? plan.qualityScores,

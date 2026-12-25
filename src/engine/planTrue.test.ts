@@ -121,3 +121,15 @@ it('a plan short of its goal says what its training and recovery weeks do to fit
   const at = new Map(plan.projection.map((f) => [f.date, f.ctl])), up = loading(plan).map((w) => at.get(addDays(w.start, 7))! - at.get(w.start)!);
   expect(Number(m![1])).toBeCloseTo(up.reduce((a, b) => a + b, 0) / up.length, 0);
 });
+
+it('a taper placed with an FTP check due in it is checked again as it was built, and a new one stays without it (fault 11)', () => {
+  // No day has the time the check takes, so it is still due when the taper comes.
+  const hr: Profile = { ...known, basis: 'hr' }, assessment: Assessment = { ...riderAssessment('masters'), ftpStatus: { ...riderAssessment('masters').ftpStatus, value: 'stale' } };
+  const goal = event('gran-fondo', 47), availability = week(4, 5, { hours: [.75, .5, .75, 0, .75, 0, .75] }), plan = make({ profile: hr, assessment, goal, availability });
+  expect(plan.weeks.some((w) => w.noCheck)).toBe(true);
+  const all = plan.weeks.flatMap((w) => w.sessions), again = (noCheck: boolean) => make({ profile: hr, assessment, goal, availability, keepBudgets: true, planStart: S, notBefore: S,
+    layout: plan.weeks.map((w) => ({ start: w.start, phase: w.phase, budget: w.targetTss, ...(noCheck && w.noCheck ? { noCheck: true } : {}) })), keepQuality: { scores: plan.qualityScores, byWeek: {} }, onCalendar: all.map((s) => ({ date: s.date, id: s.workout.libraryId ?? s.workout.id })) });
+  const taper = (p: Plan) => p.weeks.filter((w) => w.phase === 'taper' && !w.needs?.eventWeek);
+  expect(taper(again(true)).every((w) => !w.needs!.test)).toBe(true);
+  expect(taper(again(false)).some((w) => w.needs!.test)).toBe(true);
+});

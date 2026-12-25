@@ -85,7 +85,7 @@ export interface PlanRequest {
    * rider's latest data. Without it the plan is laid out afresh, which shifts
    * every phase as the weeks go by.
    */
-  layout?: Array<{ start: string; phase: Phase; budget?: number; eased?: number }>;
+  layout?: Array<{ start: string; phase: Phase; budget?: number; eased?: number; noCheck?: boolean }>;
   /** Re-checking with fitness on the plan's line: keep each week's budget from the layout (the steady re-check). */
   keepBudgets?: boolean;
   /** The rider's own saved workouts, offered to the planner alongside the Library (Batch 6, B1). The plan never adds to them. */
@@ -148,6 +148,8 @@ export interface PlanWeek {
   summary?: string;
   /** A recovery or taper week fitted lighter than its usual share of the training before it (planTrue tooHeavy): how much of that share it was given. */
   eased?: number;
+  /** A taper week that would have held a test of an FTP nothing recent confirms, and does not. */
+  noCheck?: boolean;
   /** What the Library could not supply this week: for the developers' sweep only, never shown or stored. */
   unmet?: Unmet[];
   /** Rides chosen though above the limit on the rider's STC, because none under it meets the need: for the tests only, never shown or stored. */
@@ -380,8 +382,9 @@ function layPlan(req: PlanRequest, lighter?: Map<string, number>): Plan {
     // A test the first week could not hold (a plan starting late in the week) moves to the next.
     const test = testPending && (!testPending.date || (testPending.date >= weekStart && testPending.date < addDays(weekStart, 7))) ? testPending : undefined;
     const byFeel = byFeelIn(weekStart);
-    // An all-out test to see whether an FTP is still right has no place in a taper (25 Dec 2026).
-    const check = checkPending && !isEvent && phase !== 'taper';
+    // An all-out test to see whether an FTP is still right has no place in a taper (25 Dec 2026). A taper placed before is checked again as it was built.
+    const noCheck = checkPending && !isEvent && phase === 'taper' && (!fixed || !!fixed[i]?.noCheck);
+    const check = checkPending && !isEvent && !noCheck;
     const asked = isEvent
       ? eventWeekNeeds({ index: i, start: weekStart, daysBefore: Math.round((Date.parse(goalDate) - Date.parse(weekStart)) / 864e5), taperTss: needs.weeks[i - 1]?.budgetTss ?? 0, kept: fixed?.[i]?.budget, byFeel, mobility: may.mobility })
       : needs.weeks[i];
@@ -426,7 +429,7 @@ function layPlan(req: PlanRequest, lighter?: Map<string, number>): Plan {
     weeks.push({
       index: i + 1, start: weekStart, phase, label: isEvent ? 'Taper, event week' : weekLabel(phase, seq, i), targetTss: Math.round(need.budgetTss), tss: Math.round(total),
       hours: Math.round(sessions.reduce((s, x) => s + x.seconds, 0) / 360) / 10, sessions,
-      note: '', needs: need, ...(eased.has(weekStart) ? { eased: eased.get(weekStart) } : {}), unmet: shop.unmet, ...(shop.overStc ? { overStc: shop.overStc } : {}),
+      note: '', needs: need, ...(eased.has(weekStart) ? { eased: eased.get(weekStart) } : {}), ...(noCheck ? { noCheck } : {}), unmet: shop.unmet, ...(shop.overStc ? { overStc: shop.overStc } : {}),
       summary: weekSummary(i + 1, sessions, restDaysIn(weekStart, sessions, weeks.length || fixed ? planDays : { ...planDays, from: sessions[0]?.date ?? planDays.from }), isEvent && goal.kind === 'event' ? goal.name || 'the event' : undefined),
     });
   });

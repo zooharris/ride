@@ -5,6 +5,7 @@ enum Metric: String, CaseIterable, Codable, Identifiable {
     case none, digitalTime, date
     case temperature, feelsLike, wind, gusts, rain, humidity, uv, daylight
     case rideWindow, rainTiming, daylightLeft
+    case christmas, newYear
     case heartRate, restingHeartRate, hrv, sleep, rings, steps, activeEnergy
     case weekMiles, todayMiles, nextEvent, moon, battery
 
@@ -23,6 +24,8 @@ enum Metric: String, CaseIterable, Codable, Identifiable {
         case .humidity: return "Humidity"
         case .uv: return "UV index"
         case .daylight: return "Sunrise and sunset"
+        case .christmas: return "Days to Christmas"
+        case .newYear: return "New Year countdown"
         case .rideWindow: return "Best ride window"
         case .rainTiming: return "Rain timing"
         case .daylightLeft: return "Daylight left"
@@ -48,7 +51,7 @@ enum Source { case clock, weather, health, calendar }
 extension Metric {
     var source: Source {
         switch self {
-        case .none, .digitalTime, .date, .moon, .battery: return .clock
+        case .none, .digitalTime, .date, .moon, .battery, .christmas, .newYear: return .clock
         case .temperature, .feelsLike, .wind, .gusts, .rain, .humidity, .uv, .daylight, .rideWindow, .rainTiming, .daylightLeft: return .weather
         case .nextEvent: return .calendar
         default: return .health
@@ -173,6 +176,13 @@ extension Metric {
             let next = now < rise ? rise : set
             return Reading(value: Metric.clock(next, calendar), label: now < rise ? "SUNRISE" : "SUNSET",
                            fraction: part(now.timeIntervalSince(rise), of: set.timeIntervalSince(rise), true))
+        case .christmas:
+            let days = Holiday.daysToChristmas(now, calendar)
+            return days == 0 ? Reading(value: "Merry", label: "CHRISTMAS") : Reading(value: String(days), unit: days == 1 ? "DAY" : "DAYS", label: "CHRISTMAS")
+        case .newYear:
+            if calendar.component(.month, from: now) == 1, calendar.component(.day, from: now) == 1 { return Reading(value: "Happy", label: "NEW YEAR") }
+            let m = Int(Holiday.newYear(after: now, calendar).timeIntervalSince(now) / 60)
+            return Reading(value: m >= 1440 ? "\(m / 1440)d \(m % 1440 / 60)h" : String(format: "%d:%02d", m / 60, m % 60), label: "NEW YEAR")
         case .rideWindow:
             guard fresh, let w = Outlook.rideWindow(s.hours ?? [], now: now, calendar: calendar) else { return Reading(value: fresh ? "None" : "--", label: "RIDE") }
             let a = Outlook.hour(w.start, calendar), b = Outlook.hour(w.end, calendar)

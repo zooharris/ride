@@ -71,7 +71,9 @@ struct FaceScreen: View {
                 if isShown {
                     TimelineView(HandSchedule(seconds: model.config.showSeconds)) { tick in
                         Canvas { context, size in
-                            draw.drawHands(CanvasPen(context, size: size), now: tick.date)
+                            let pen = CanvasPen(context, size: size)
+                            draw.drawEffects(pen, now: tick.date)
+                            draw.drawHands(pen, now: tick.date)
                         }
                     }
                     .accessibilityHidden(true)

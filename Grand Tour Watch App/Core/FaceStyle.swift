@@ -1,9 +1,10 @@
 import Foundation
 
 enum FaceStyle: String, CaseIterable, Codable, Identifiable {
-    case touring, classic, horizon, pilot, chrono, diver
+    case touring, classic, horizon, pilot, chrono, diver, christmas, newyear
     var id: String { rawValue }
-    var title: String { rawValue.capitalized }
+    var title: String { self == .newyear ? "New Year's" : rawValue.capitalized }
+    var holiday: Bool { self == .christmas || self == .newyear }
 
     /// The complication positions on this face, in editor order.
     var slots: [Slot] {
@@ -14,12 +15,14 @@ enum FaceStyle: String, CaseIterable, Codable, Identifiable {
         case .pilot: return [.cellLeft, .cellMiddle, .cellRight, .left, .right, .bottom]
         case .chrono: return [.left, .right, .bottom]
         case .diver: return [.cellLeft, .cellMiddle, .cellRight]
+        case .christmas, .newyear: return [.left, .right]
         }
     }
 
     /// Pilot, Chrono and Diver let the wearer choose one, two or three data fields.
-    var choosesFields: Bool { self == .pilot || self == .chrono || self == .diver }
+    var choosesFields: Bool { self == .pilot || self == .chrono || self == .diver || holiday }
     var standardFields: Int { self == .chrono ? 3 : 2 }
+    var mostFields: Int { holiday ? 2 : 3 }
 
     func standard(_ slot: Slot) -> Metric {
         switch (self, slot) {
@@ -27,9 +30,13 @@ enum FaceStyle: String, CaseIterable, Codable, Identifiable {
         case (.pilot, .cellMiddle), (.diver, .cellMiddle), (.pilot, .right): return .wind
         case (.pilot, .cellRight), (.diver, .cellRight), (.pilot, .bottom): return .rainTiming
         case (.chrono, .left): return .wind
+        case (.christmas, .left): return .temperature
+        case (.christmas, .right): return .wind
+        case (.newyear, .left): return .newYear
+        case (.newyear, .right): return .temperature
         case (.chrono, .right): return .temperature
         case (.chrono, .bottom): return .rideWindow
-        case (.pilot, .top), (.chrono, .top), (.diver, .top): return .none
+        case (.pilot, .top), (.chrono, .top), (.diver, .top), (.christmas, .top), (.newyear, .top): return .none
         case (_, .top): return .digitalTime
         case (.touring, .left): return .wind
         case (.touring, .right): return .temperature
@@ -79,7 +86,8 @@ extension FaceStyle {
         switch self {
         case .touring: return [.black, .red, .blue, .green, .silver]
         case .classic: return [.silver, .black, .red, .blue, .green]
-        case .horizon, .diver: return [.blue, .black, .red, .green, .silver]
+        case .horizon, .diver, .newyear: return [.blue, .black, .red, .green, .silver]
+        case .christmas: return [.green, .red, .blue, .black, .silver]
         case .pilot, .chrono: return [.black, .red, .blue, .green, .silver]
         }
     }
@@ -100,6 +108,11 @@ struct FaceConfig: Codable, Equatable {
     var fieldCounts: [String: Int] = [:]
     /// Pilot's three fields: around the center, not in a row.
     var pilotAround = false
+    /// Christmas lights: multi, warm or off.
+    var lights = "multi"
+    var snow = true
+    var fireworks = true
+    var sparkle = true
 
     init() {}
 
@@ -117,6 +130,10 @@ struct FaceConfig: Codable, Equatable {
         moreColors = (try? c.decode([String: DialColor].self, forKey: .moreColors)) ?? [:]
         fieldCounts = (try? c.decode([String: Int].self, forKey: .fieldCounts)) ?? [:]
         pilotAround = (try? c.decode(Bool.self, forKey: .pilotAround)) ?? false
+        lights = (try? c.decode(String.self, forKey: .lights)) ?? "multi"
+        snow = (try? c.decode(Bool.self, forKey: .snow)) ?? true
+        fireworks = (try? c.decode(Bool.self, forKey: .fireworks)) ?? true
+        sparkle = (try? c.decode(Bool.self, forKey: .sparkle)) ?? true
     }
 
     subscript(_ face: FaceStyle, _ slot: Slot) -> Metric {
@@ -144,7 +161,7 @@ struct FaceConfig: Codable, Equatable {
     /// How many data fields a face shows.
     func fields(_ face: FaceStyle) -> Int {
         guard face.choosesFields else { return face.slots.count }
-        return min(max(fieldCounts[face.rawValue] ?? face.standardFields, 1), 3)
+        return min(max(fieldCounts[face.rawValue] ?? face.standardFields, 1), face.mostFields)
     }
     mutating func setFields(_ count: Int, for face: FaceStyle) { fieldCounts[face.rawValue] = count }
     /// The positions in use. A hidden field keeps its choice for when it comes back.
@@ -154,6 +171,7 @@ struct FaceConfig: Codable, Equatable {
         case .chrono: return n == 1 ? [.bottom] : n == 2 ? [.left, .right] : [.left, .right, .bottom]
         case .pilot where n == 3 && pilotAround: return [.left, .right, .bottom]
         case .pilot, .diver: return Array([Slot.cellLeft, .cellMiddle, .cellRight].prefix(n))
+        case .christmas, .newyear: return n == 1 ? [.left] : [.left, .right]
         default: return face.slots
         }
     }

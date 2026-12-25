@@ -74,7 +74,7 @@ jobs:
           xcrun simctl install "$DEV" "$APP"
           xcrun simctl privacy "$DEV" grant location $B || true
           xcrun simctl location "$DEV" set 38.9500,-77.3500 || true
-          for f in touring classic horizon pilot chrono diver; do
+          for f in touring classic horizon pilot chrono diver christmas newyear; do
             xcrun simctl launch --terminate-running-process "$DEV" $B -face $f -chime off 2>&1 | tee -a logs/2-devices.txt
             sleep 14; xcrun simctl io "$DEV" screenshot "logs/$f.png"
           done
@@ -102,7 +102,7 @@ jobs:
             xcrun simctl install "$DEV" "$APP"
             xcrun simctl privacy "$DEV" grant location $B || true
             xcrun simctl location "$DEV" set 38.9500,-77.3500 || true
-            for f in touring classic horizon pilot chrono diver; do
+            for f in touring classic horizon pilot chrono diver christmas newyear; do
               xcrun simctl launch --terminate-running-process "$DEV" $B -face $f -chime off >/dev/null 2>&1
               sleep 12; xcrun simctl io "$DEV" screenshot "logs/$N-$f.png"
             done

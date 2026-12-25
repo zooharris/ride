@@ -42,7 +42,7 @@ struct FaceEditor: View {
                 }
                 if face.choosesFields {
                     Picker("Data fields", selection: Binding(get: { model.config.fields(face) }, set: { model.config.setFields($0, for: face) })) {
-                        ForEach(1...3, id: \.self) { Text(String($0)).tag($0) }
+                        ForEach(1...face.mostFields, id: \.self) { Text(String($0)).tag($0) }
                     }
                     if face == .pilot, model.config.fields(face) == 3 {
                         Picker("Layout", selection: $model.config.pilotAround) {
@@ -50,6 +50,22 @@ struct FaceEditor: View {
                             Text("Around the center").tag(true)
                         }
                     }
+                }
+            }
+            if face == .christmas {
+                Section("Christmas") {
+                    Picker("Lights", selection: $model.config.lights) {
+                        Text("Multicolor").tag("multi")
+                        Text("Warm white").tag("warm")
+                        Text("Off").tag("off")
+                    }
+                    Toggle("Snowfall", isOn: $model.config.snow)
+                }
+            }
+            if face == .newyear {
+                Section("New Year's") {
+                    Toggle("Glinting flecks", isOn: $model.config.sparkle)
+                    Toggle("Fireworks at midnight", isOn: $model.config.fireworks)
                 }
             }
             Section("Complications") {

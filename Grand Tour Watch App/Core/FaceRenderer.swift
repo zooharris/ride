@@ -12,7 +12,7 @@ struct Theme {
                          accent: Ink(0x4C7FC4), gold: Ink(0x9A7A3A), press: Ink(0, 0))
         }
         switch face {
-        case .touring, .horizon, .pilot, .chrono, .diver:
+        case .touring, .horizon, .pilot, .chrono, .diver, .christmas, .newyear:
             return Theme(ink: Ink(0xFBF9F4), inkLow: Ink(0xC9C4BA), soft: Ink(0xE6E2D9), faint: Ink(0x8E8D8A),
                          accent: Ink(0x4A93F5), gold: Ink(0xF3BE57), press: Ink(0, 0.75))
         case .classic:
@@ -84,13 +84,13 @@ struct FaceRenderer {
             if shows(.left) { pen.image(art + "-left", in: CGRect(x: 17, y: 84, width: 68, height: 68)) }
             if shows(.right) { pen.image(art + "-right", in: CGRect(x: 115, y: 84, width: 68, height: 68)) }
             if shows(.bottom) { pen.image(art + "-bottom", in: CGRect(x: 66, y: 133, width: 68, height: 68)) }
-        case .pilot, .diver:
+        case .pilot, .diver, .christmas, .newyear:
             break
         }
         // The rider emblem. On the newer faces it is a raised piece, set as far above the center as the data sits below.
         if config.showEmblem, face.choosesFields {
-            let y: CGFloat = face == .pilot ? 70 : face == .chrono ? 78 : 72
-            pen.image(silver ? "emblem2-navy" : "emblem2-silver", in: CGRect(x: 83.5, y: y - 9.93, width: 33, height: 19.85),
+            let y: CGFloat = face == .pilot ? 70 : face == .chrono ? 78 : face == .newyear ? 74 : 72
+            pen.image(silver ? "emblem2-navy" : face.holiday ? "emblem2-gold" : "emblem2-silver", in: CGRect(x: 83.5, y: y - 9.93, width: 33, height: 19.85),
                       opacity: dimmed ? 0.5 : 1, angle: 0, about: .zero)
         } else if config.showEmblem {
             pen.image(light ? "emblem-navy" : "emblem-silver", in: CGRect(x: 85.5, y: face == .horizon ? 88.6 : 82.6, width: 29, height: 17.8),
@@ -109,6 +109,25 @@ struct FaceRenderer {
             small.inset = dimmed ? false : !silver
             for (slot, o) in Self.dials where slots.contains(slot) {
                 small.subdial(ScaledPen(pen: pen, o: o, k: Self.dialScale), item(slot, now), o)
+            }
+        case .christmas, .newyear:
+            cell(pen, item(.left, now), 54, 114.2, 128.5, 42)
+            if slots.contains(.right) { cell(pen, item(.right, now), 146, 114.2, 128.5, 42) }
+            if face == .christmas {
+                // The countdown dial keeps a cream floor in every color, so its lettering is always dark.
+                var small = self
+                small.inset = !dimmed
+                let days = Holiday.daysToChristmas(now, calendar)
+                small.say(pen, days == 0 ? "MERRY" : days == 1 ? "DAY TO" : "DAYS TO", 100, 163.6, 6, room: 34)
+                small.say(pen, days == 0 ? "25" : String(days), 100, 181, days > 99 ? 15 : 19, .bold, room: 38)
+                small.say(pen, "CHRISTMAS", 100, 189.8, 5.4, room: 34)
+            } else {
+                // The year, one numeral to a panel.
+                let year = String(calendar.component(.year, from: now))
+                for (i, digit) in year.suffix(4).enumerated() {
+                    pen.text(String(digit), at: CGPoint(x: 76.8 + CGFloat(i) * 15.5, y: 180.5), size: 24, cut: .bold,
+                             ink: dimmed ? Ink(0x8E8D8A) : Ink(0xF2D58A), to: nil, angle: 0)
+                }
             }
         case .pilot where slots.contains(.left):
             cell(pen, item(.left, now), 61, 112.2, 126.5, 36)
@@ -420,12 +439,59 @@ struct FaceRenderer {
 
     // MARK: Hands
 
+    /// Where the Christmas lights hang, clockwise from one o'clock.
+    private static let bulbs: [(CGFloat, CGFloat)] = [(128.9, 10.2), (161.2, 11.9), (185.8, 32.2), (190.9, 65.5), (189.9, 93.9), (189.5, 118.0), (189.9, 142.1), (190.9, 170.5), (188.4, 206.4), (165.0, 230.6), (131.0, 233.8), (100.0, 233.5), (69.0, 233.8), (35.0, 230.6), (11.6, 206.4), (9.1, 170.5), (10.1, 142.1), (10.5, 118.0), (10.1, 93.9), (9.1, 65.5), (14.2, 32.2), (38.7, 11.9), (71.1, 10.2)]
+
+    /// Moving decoration, drawn under the hands: Christmas lights and snow, New Year's glints and fireworks.
+    func drawEffects(_ pen: Pen, now: Date) {
+        guard face.holiday else { return }
+        let t = now.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 86_400)
+        if face == .christmas {
+            if config.lights != "off" {
+                let colors = ["red", "gold", "blue", "white", "green"]
+                for (i, p) in Self.bulbs.enumerated() {
+                    let name = config.lights == "warm" ? "warm" : colors[i % colors.count]
+                    let twinkle = 0.74 + 0.26 * sin(t * 1.7 + Double(i) * 2.1)
+                    pen.image("bulb-" + name, in: CGRect(x: p.0 - 8, y: p.1 - 8, width: 16, height: 16), opacity: dimmed ? 0.4 : twinkle, angle: 0, about: .zero)
+                }
+            }
+            if config.snow, !dimmed {
+                for k in 0..<34 {
+                    let a = Double(k)
+                    let x = 22 + (a * 61.8).truncatingRemainder(dividingBy: 156) + 3.5 * sin(t * 0.55 + a)
+                    let speed = 5.5 + (a * 3.7).truncatingRemainder(dividingBy: 6)
+                    let y = (a * 37.3 + t * speed).truncatingRemainder(dividingBy: 236) + 4
+                    let r = 0.45 + (a * 0.37).truncatingRemainder(dividingBy: 0.75)
+                    pen.fill(.circle(CGPoint(x: x, y: y), r), Ink(0xFFFFFF, 0.42 + (a * 0.21).truncatingRemainder(dividingBy: 0.45)))
+                }
+            }
+        } else if !dimmed {
+            if config.sparkle {
+                pen.image("newyear-sparkle", in: CGRect(origin: .zero, size: Self.size), opacity: 0.38 + 0.38 * sin(t * 1.3), angle: 0, about: .zero)
+            }
+            if config.fireworks, let since = Holiday.sinceMidnight(now, calendar) {
+                let inks: [UInt32] = [0xFFD98A, 0xFFFFFF, 0x9CC4FF, 0xFF8A8A]
+                for burst in 0..<24 {
+                    let b = Double(burst), age = since - b * 3.6
+                    guard age > 0, age < 2.6 else { continue }
+                    let u = age / 2.6, reach = 38 * (1 - (1 - u) * (1 - u)), fade = 1 - u * u
+                    let cx = 40 + (b * 73.1).truncatingRemainder(dividingBy: 120), cy = 44 + (b * 41.7).truncatingRemainder(dividingBy: 110)
+                    for spoke in 0..<18 {
+                        let angle = Double(spoke) * 20 + b * 11, rad = angle * .pi / 180
+                        let p = CGPoint(x: cx + sin(rad) * reach, y: cy - cos(rad) * reach + 8 * u * u)
+                        pen.fill(.circle(p, 1.15 - 0.5 * u), Ink(inks[burst % inks.count], fade))
+                    }
+                }
+            }
+        }
+    }
+
     func drawHands(_ pen: Pen, now: Date) {
         let c = calendar.dateComponents([.hour, .minute, .second, .nanosecond], from: now)
         let sec = Double(c.second ?? 0) + Double(c.nanosecond ?? 0) / 1e9
         let minute = Double(c.minute ?? 0) + (dimmed ? 0 : sec / 60)
         let hour = Double((c.hour ?? 0) % 12) + minute / 60
-        let tone = light ? "navy" : "silver", o = Self.center
+        let tone = light ? "navy" : face.holiday && !dimmed ? "gold" : "silver", o = Self.center
         func part(_ name: String, _ w: CGFloat, _ up: CGFloat, _ down: CGFloat, _ angle: Double, _ opacity: Double = 1, drop: CGFloat = 0) {
             // Shadows always fall the same way, down and to the right, whichever way the hand points.
             let p = CGPoint(x: o.x + drop * 0.62, y: o.y + drop)
@@ -451,8 +517,8 @@ struct FaceRenderer {
             let a = (sec * 8).rounded(.down) / 8 * 6
             part("second-shadow", 8, 90, 30, a, light ? 0.6 : 1, drop: 3.8)
             // Blue clashes with the red dial, so its second hand is steel.
-            part(redDial ? "red-second" : "second", 8, 90, 30, a)
-            part(redDial ? "red-cap" : "cap", 12, 6, 6, 0)
+            part(redDial || face.holiday ? "red-second" : "second", 8, 90, 30, a)
+            part(redDial || face.holiday ? "red-cap" : "cap", 12, 6, 6, 0)
         }
     }
 
@@ -463,6 +529,7 @@ struct FaceRenderer {
         func around(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGRect {
             CGRect(x: x - w / 2, y: y - h / 2, width: w, height: h)
         }
+        if face.holiday { return around(slot == .left ? 54 : 146, 120, 46, 36) }
         if face == .chrono, let dial = Self.dials.first(where: { $0.0 == slot }) { return around(dial.1.x, dial.1.y, 46, 46) }
         if face == .pilot, slots.contains(.left) {
             return slot == .left ? around(61, 118, 42, 34) : slot == .right ? around(139, 118, 42, 34) : around(100, 177, 56, 34)

@@ -7,10 +7,10 @@
 @media (pointer: coarse) {
   :where(.btn, .icon-btn, .chip, .ochip, .ph-back, .star-btn, .lnk, .lb-pin, .pc-big, .pc-i, .pc-ask, .plain-link, .link-btn, .th-go, .pp-link, .cal-add, .sort-link,
     .fold-head, .lb-jump, .in-see, .in-rel a, .h-crumbs a, .hx-up, .help-link, .hv-mini button, .rd-row, .seg:not(.wrap) > button, .send-item, 
-    .goal-kind, .bt-item, .rk-groups > button, .test-info, .insert-here-btn, .lc-acts a, summary) { position: relative; }
+    .goal-kind, .bt-item, .rk-groups > button, .test-info, .insert-here-btn, .lc-acts a, .rp-dots button, .pl-switch, summary) { position: relative; }
   .btn::before, .icon-btn::before, .chip::before, .ochip::before, .ph-back::before, .star-btn::before, .lnk::before, .lb-pin::before, .pc-big::before, .pc-i::before, .pc-ask::before,
   .plain-link::before, .link-btn::before, .th-go::before, .pp-link::before, .cal-add::before, .sort-link::before, .fold-head::before, .lb-jump::before, .in-see::before, .in-rel a::before,
-  .h-crumbs a::before, .hx-up::before, .seg:not(.wrap) > button::before, .rk-groups > button::before, .test-info::before, .insert-here-btn::before, .lc-acts a::before,
+  .h-crumbs a::before, .hx-up::before, .seg:not(.wrap) > button::before, .rk-groups > button::before, .test-info::before, .insert-here-btn::before, .lc-acts a::before, .rp-dots button::before, .pl-switch::before,
   details:not(.planned-fold) > summary::before, .planned-fold > summary::after {
     content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%);
   }
@@ -30,5 +30,6 @@
   main .chips { row-gap: 13px; }
   /* A list of links or of parts that open, one under the other: each line is a finger high. */
   .hx-pages a, .hx-pages .hx-secs a { min-height: 44px; box-sizing: border-box; display: flex; align-items: center; }
+  .menu-list button, .pl-pick-it, .pl-pick-find { min-height: 44px; }
   main input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), main select:not([hidden]), .modal input:not([type="checkbox"]):not([type="radio"]), .modal select:not([hidden]) { min-height: 44px; }
 }

@@ -79,9 +79,24 @@ export const powerOnceKnown = (p: Profile): boolean => !knownFtp(p) && p.basis =
 export function targetsNow(p: Profile): string {
   const then = powerOnceKnown(p);
   if (p.basis === 'power') return knownFtp(p) ? 'Targets in power (change in Settings).' : 'No targets yet: they will be in power once your FTP is known.';
+  if (!knownLthr(p) && !knownFtp(p) && !p.hasPower && !p.hasHr) return 'No targets yet: rides go by feel until your FTP or your threshold heart rate is known.';
   if (knownLthr(p)) return then ? 'Targets in heart rate, and in power once your FTP is known (change in Settings).' : 'Targets in heart rate (change in Settings).';
   return then ? 'No targets yet: they will be in power once your FTP is known.' : 'No targets yet: they will be in heart rate once your threshold heart rate is known.';
 }
+
+/**
+ * What finds the numbers a ride's targets wait for, as true of what this rider rides with (25 Dec 2026): "a test finds each
+ * number" was said to riders with nothing to take one with.
+ */
+export function whatFinds(p: Profile): string {
+  const ftp = !knownFtp(p), lthr = !knownLthr(p), power = p.hasPower === true, hr = p.hasHr === true, then = 'and the targets then appear here.';
+  if (ftp && lthr) return power && hr ? `A test finds each number, ${then}` : power ? `The Ramp Test in the Library finds your FTP, ${then}` : hr ? `The threshold heart-rate test in the Library finds your threshold heart rate, ${then}`
+    : 'Finding either one takes a heart-rate sensor or a power meter. If you already know one, type it in Settings, and the targets then appear here.';
+  if (ftp) return p.hasPower ?? !p.hasHr ? `A test finds it, ${then}` : 'Finding it takes a trainer or a power meter.';
+  return p.hasHr ?? p.hasPower ? `A test finds it, ${then}` : 'Finding it takes a heart-rate sensor.';
+}
+/** For a rider with no power meter or trainer, on a ride whose steps give a cadence: how to ride it without a sensor for it (25 Dec 2026). */
+export const CADENCE_BY_FEEL = 'Cadence is how fast you pedal, in turns of the pedals a minute (rpm). If you have no cadence sensor, count how often one knee comes up in 15 seconds and multiply by four. A lower cadence should feel slower and heavier than your usual pedaling, and a higher one quicker and lighter.';
 
 /** The profile with a number set back to not known (24 Dec 2026): the rider says so by emptying its box. */
 export function forget<T extends Profile>(p: T, k: UnsureNumber): T {

@@ -5,7 +5,7 @@
 import { endOpen, stcBlocks, type OpenEnd, type StcSetup } from './stcTest';
 import type { Basis, Profile, Workout, WorkoutStep } from '../engine/types';
 import { flattenStepsWithSets, LET_GO, stepTargets, stepZone } from '../engine/workout';
-import { LEAST_WATTS, middleOf, rideVersion, type Where } from '../engine/ranges';
+import { LEAST_WATTS, middleOf, rideVersion, stepShown, type Where } from '../engine/ranges';
 import { breathTargetOf, breathTargetWords, hrRangeOf, rideHrZones, ridePowerZones, zoneAt } from '../engine/zones';
 
 export interface TimelineStep {
@@ -183,6 +183,19 @@ export function hrZoneOf(s: TimelineStep, profile: Profile): number {
   const b = heldBand(s, 'hr', profile);
   const mid = s.noFloor ? b.high * 0.97 : b.mid;
   return zoneAt(mid, profile.lthr, rideHrZones(profile));
+}
+
+/**
+ * The zone a step is said to be in on a ride's page and in its list of steps (25 Dec 2026): for a rider whose targets are in
+ * beats a minute, the heart-rate zone those beats are in, as the player says it during the ride; a warm-up read "zone 2"
+ * beside beats of zone 1. Otherwise, and for a step with no beats of its own, the zone it was written in. `by`: what the
+ * ride is ridden by, where that has been chosen; left out, heart rate only when it is the one number known.
+ */
+export function zoneSaid(step: WorkoutStep, profile: Profile, by: Basis = profile.ftp > 0 ? 'power' : 'hr'): number {
+  const written = stepZone(step, ridePowerZones(profile));
+  if (by !== 'hr' || !(profile.lthr > 0) || step.noBpm || step.allOut || step.letGo || step.fixedWatts != null) return written;
+  const s = stepShown(step, 0);
+  return hrZoneOf({ step: s, noFloor: !!s.noFloor, low: s.intensity, high: s.intensityHigh ?? s.intensity, zone: written } as TimelineStep, profile);
 }
 
 /** The Ramp Test's first ramp step in watts: 46% of FTP plus one step, or a fixed 100 W with no FTP. */

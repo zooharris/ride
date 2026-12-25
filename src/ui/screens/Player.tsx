@@ -11,16 +11,15 @@ import type { AppData } from '../store';
 import { allWorkouts, findWorkout } from '../store';
 import { hrAlternatives } from '../../player/alternatives';
 import type { Basis, PlannedWorkout, Profile, Workout, WorkoutStep } from '../../engine/types';
-import { cadenceBeside, clock, flattenSteps, formatDuration, stepBreath, stepIntensity, stepTargets, stepZone, workoutStats } from '../../engine/workout';
+import { cadenceBeside, clock, flattenSteps, formatDuration, stepBreath, stepIntensity, stepTargets, workoutStats } from '../../engine/workout';
 import { rideVersion } from '../../engine/ranges';
-import { ridePowerZones } from '../../engine/zones';
 import { addDays, today } from '../../engine/load';
 import { fmtDate } from '../derived';
 import { WorkoutProfile, ZONE_VAR } from '../Profile';
 import { Logo } from '../Brand';
 import { Empty } from '../PageHead';
 import { getSetting, setSetting } from '../../data/db';
-import { buildTimeline, laidOut, rampAbout, RAMP_STEP, rampRef, rampWords, wattsOnly } from '../../player/timeline';
+import { buildTimeline, laidOut, rampAbout, RAMP_STEP, rampRef, rampWords, wattsOnly, zoneSaid } from '../../player/timeline';
 import { RAMP_STEPS, useRampStep } from '../useRampStep';
 import { getRecording, patchRecording, unfinishedRides } from '../../player/rides';
 import type { Recording } from '../../player/types';
@@ -307,13 +306,13 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
   const [sheet, setSheet] = useState(false);
   if (phone || pad) {
     const all = flattenSteps(drawn.blocks);
-    const ladder = ridePowerZones(shownProfile);
+    const zoneIs = (st: WorkoutStep) => zoneSaid(st, shownProfile, byBreath ? 'power' : basis);
     const first = all[0];
     const saved = planned ? 'saved to this session when you finish' : 'saved when you finish';
     const startNote = first && !ramp && !isStc ? `Starts with ${clock(first.seconds)} of ${(first.label ?? 'the first step').toLowerCase()} · ${saved}` : `${saved[0].toUpperCase()}${saved.slice(1)}`;
     const outline = drawn.blocks.map((b) => b.kind === 'step'
-      ? { name: b.label ?? `Zone ${stepZone(b, ladder)}`, time: clock(b.seconds), z: b.fixedWatts != null ? 1 : stepZone(b, ladder) }
-      : { name: `${b.label ?? 'Set'}${b.times > 1 ? ` × ${b.times}` : ''}`, time: `${clock(b.steps.reduce((a, st) => a + st.seconds, 0))}${b.times > 1 ? ' each' : ''}`, z: Math.max(...b.steps.map((st) => stepZone(st, ladder))) });
+      ? { name: b.label ?? `Zone ${zoneIs(b)}`, time: clock(b.seconds), z: b.fixedWatts != null ? 1 : zoneIs(b) }
+      : { name: `${b.label ?? 'Set'}${b.times > 1 ? ` × ${b.times}` : ''}`, time: `${clock(b.steps.reduce((a, st) => a + st.seconds, 0))}${b.times > 1 ? ' each' : ''}`, z: Math.max(...b.steps.map((st) => zoneIs(st))) });
     const says = !startable ? (choice.needsPower ? '' : 'Choices for the trainer appear here once what the ride needs is connected.')
       : isStc ? 'The trainer holds one set power. You ride each effort until you can’t.'
       : isLthr ? LTHR_SAYS
@@ -328,7 +327,7 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
     // An upright iPad has room for every step, named with its length and target (26 Nov 2026).
     const padSteps = pad && !ramp && !isStc ? buildTimeline(drawn, shownProfile).map((st) => {
       const bb = byBreath ? breathBand(st, shownProfile, scale) : undefined;
-      return { index: st.index, name: st.name, cadence: cadenceBeside(st.name, st.cadence), seconds: st.seconds, target: bb?.text ?? targetWords(st, basis, shownProfile, scale), colour: ZONE_VAR[st.zone - 1] };
+      return { index: st.index, name: st.name, cadence: cadenceBeside(st.name, st.cadence), seconds: st.seconds, target: bb?.text ?? targetWords(st, basis, shownProfile, scale), colour: ZONE_VAR[zoneIs(st.step) - 1] };
     }) : [];
     return (
       <>
@@ -602,11 +601,10 @@ function WorkoutChart({ workout, profile, basis, seconds, known = true }: { work
 
 /** The steps, compact: a repeated set once under its heading, each step with its length and the one target that matters on this basis. */
 function StepList({ workout, profile, basis, byBreath }: { workout: Workout; profile: Profile; basis: Basis; byBreath?: boolean }) {
-  const ladder = ridePowerZones(profile);
   // A step without a name of its own: inside a set, the set's name for the work and "Recovery" for the easy part; elsewhere, its zone.
   const nameOf = (st: WorkoutStep, z: number, set?: string) => st.label ?? (set ? (stepIntensity(st) < 0.6 ? 'Recovery' : set) : `Zone ${z}`);
   const row = (st: WorkoutStep, key: string, set?: string, flat = false) => {
-    const z = stepZone(st, ladder);
+    const z = zoneSaid(st, profile, byBreath ? 'power' : basis);
     const t = stepTargets(st, profile);
     const inSet = !!set && !flat;
     return (

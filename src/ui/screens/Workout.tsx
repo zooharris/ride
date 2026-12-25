@@ -15,7 +15,7 @@ import type { ComponentChildren } from 'preact';
 import type { AppData } from '../store';
 import { alreadyText, doneHistory, findWorkout, notify, scheduleWorkout, useSyncState } from '../store';
 import { WorkoutProfile } from '../Profile';
-import { clock } from '../../engine/workout';
+import { clock, flattenSteps } from '../../engine/workout';
 import { sentGroups } from '../sentWords';
 import { addDays, today } from '../../engine/load';
 import { go, goBack, replaceRoute } from '../router';
@@ -51,7 +51,7 @@ import { DownloadWorkout } from '../DownloadSheet';
 import { workoutExportable } from '../../export/formats';
 import { miles, weightSystem } from '../../engine/units';
 import { packWords, sameSessionName } from '../../engine/units';
-import { FEEL_WORDS, knownFtp, knownLthr } from '../../engine/known';
+import { CADENCE_BY_FEEL, FEEL_WORDS, whatFinds, knownFtp, knownLthr } from '../../engine/known';
 import { StcAbout, StcBlocked, StcSteps, UNTIL, useSimulated } from '../StcTest';
 import { proposes, usePracticeSetup, useStcGate } from '../stcService';
 import { StcDemand } from '../StcDemand';
@@ -109,6 +109,8 @@ export function WorkoutScreen({ data, id, params }: { data: AppData; id: string;
   const s = shown(w, profile, where, rampStep), drawn = s.w, isRamp = w.test === 'ramp', words = rampWords(knownFtp(profile), rampStep);
   const outdoorDay = !!plannedEntry && plannedEntry.status !== 'completed' && planSays(plannedEntry, plans) === 'outdoor';
   const neither = !knownFtp(profile) && !knownLthr(profile);
+  // Steps that give a cadence, for a rider who may have nothing that reads it.
+  const byCadence = !knownFtp(profile) && !profile.hasPower && flattenSteps(drawn.blocks).some((st) => st.cadence) ? ` ${CADENCE_BY_FEEL}` : '';
 
   async function schedule(date: string) {
     // This page is a session of the calendar: riding it on another day moves it there, as dragging it on the calendar does (24 Dec 2026). A second copy of it is never placed.
@@ -162,8 +164,8 @@ export function WorkoutScreen({ data, id, params }: { data: AppData; id: string;
         <h2>Steps</h2>
         {isStc ? <StcSteps setup={stcSetup} profile={profile} /> : <>
         {w.test === 'ramp' ? <p class="faint small" style="margin:4px 0 8px">{words.climb} The trainer holds each step. You choose the step size in the ride player. {words.steps}</p>
-        : (knownFtp(profile) || knownLthr(profile)) ? <p class="faint small" style="margin:4px 0 8px">Each step's targets {[knownFtp(profile) && `in watts (FTP ${profile.ftp})`, knownLthr(profile) && `in beats per minute (threshold ${profile.lthr}, through your zone tables)`].filter(Boolean).join(' and ')}{breathZones(profile) && w.bases.includes('hr') ? <>, and as breathing: a share of your second breathing threshold ({Math.round(profile.vt2Ve!)} L/min) and liters a minute, for riding by breathing in the ride player</> : null}.{knownFtp(profile) && knownLthr(profile) && w.bases.includes('hr') && w.bases.includes('power') ? ' When you send the ride to a device, you choose which of the two it shows.' : ''}</p>
-        : <p class="faint small" style="margin:4px 0 8px">Each step shows its zone. Your FTP and threshold heart rate are not known yet, so there are no watts or beats per minute: ride each zone by feel ({FEEL_WORDS}). A test finds each number, and the targets then appear here.</p>}
+        : (knownFtp(profile) || knownLthr(profile)) ? <p class="faint small" style="margin:4px 0 8px">Each step's targets {[knownFtp(profile) && `in watts (FTP ${profile.ftp})`, knownLthr(profile) && `in beats per minute (threshold ${profile.lthr}, through your zone tables)`].filter(Boolean).join(' and ')}{breathZones(profile) && w.bases.includes('hr') ? <>, and as breathing: a share of your second breathing threshold ({Math.round(profile.vt2Ve!)} L/min) and liters a minute, for riding by breathing in the ride player</> : null}.{knownFtp(profile) && knownLthr(profile) && w.bases.includes('hr') && w.bases.includes('power') ? ' When you send the ride to a device, you choose which of the two it shows.' : ''}{byCadence}</p>
+        : <p class="faint small" style="margin:4px 0 8px">Each step shows its zone. Your FTP and threshold heart rate are not known yet, so there are no watts or beats per minute: ride each zone by feel ({FEEL_WORDS}). {whatFinds(profile)}{byCadence}</p>}
         {hasTwoVersions(w) && <VersionPick watts={!!knownFtp(profile)} w={w} where={where} set={setLook} />}
         <StepsTable explained={isRamp || neither} blocks={drawn.blocks} basis={basis} profile={profile} breath={w.bases.includes('hr')} />
         </>}
@@ -349,7 +351,7 @@ function VersionPick({ w, where, set, watts }: { /** The rider has an FTP, so th
   return (
     <div class="send-row" style="margin:0 0 10px">
       <div class="seg" role="group" aria-label="Version">{(['trainer', 'outdoor'] as Where[]).map((x) => <button key={x} class={where === x ? 'on' : ''} aria-pressed={where === x} onClick={() => set(x)}>{WHERE_NAME[x]}</button>)}</div>
-      <span class="faint small" style="flex:1;min-width:200px">{where === 'outdoor' ? `For riding outdoors: wider ranges${watts ? `, at least ${LEAST_WATTS.outdoor} watts` : ''}, and your average over each step is what counts.${road}` : watts ? `For a trainer: each range is at least ${LEAST_WATTS.trainer} watts wide. When the trainer holds the power, it holds the middle.` : 'For riding indoors, where nothing interrupts a step.'}</span>
+      <span class="faint small" style="flex:1;min-width:200px">{where === 'outdoor' ? `For riding outdoors: ${watts ? `wider ranges, at least ${LEAST_WATTS.outdoor} watts, and ` : ''}your average over each step is what counts.${road}` : watts ? `For a trainer: each range is at least ${LEAST_WATTS.trainer} watts wide. When the trainer holds the power, it holds the middle.` : 'For riding indoors, where nothing interrupts a step.'}</span>
     </div>
   );
 }

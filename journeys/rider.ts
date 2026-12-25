@@ -220,7 +220,7 @@ export async function readFolderWhole<T>(read: () => Promise<FolderRead<T>>): Pr
 }
 
 /** What a rider says at setup (24 Dec 2026): what they ride with, and the numbers they know. A number left out is "I don't know". */
-export interface Answers { power?: boolean; hr?: boolean; ftp?: number; lthr?: number; maxHr?: number; weightLb?: number }
+export interface Answers { power?: boolean; hr?: boolean; ftp?: number; lthr?: number; maxHr?: number; weightLb?: number; /** Hours a week, as its button says; 5 when left out. */ hours?: 5 | 8 }
 /** First-run setup answered by hand, with nothing connected, through to Today. */
 export async function setUpByHand(page: Page, a: Answers, opts?: StandInOptions): Promise<Session> {
   const s = await open(page, 'new', undefined, opts);
@@ -233,7 +233,7 @@ export async function setUpByHand(page: Page, a: Answers, opts?: StandInOptions)
     if (v == null) await boxes.nth(i).getByRole('button', { name: "I don't know" }).click();
     else { await boxes.nth(i).locator('input').fill(String(v)); await boxes.nth(i).locator('input').blur(); }
   }
-  await page.getByRole('button', { name: '5 h', exact: true }).click();
+  await page.getByRole('button', { name: `${a.hours ?? 5} h`, exact: true }).click();
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(page).toHaveURL(/#\/today/);
   await expect(page.locator('main')).toBeVisible();

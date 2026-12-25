@@ -3,7 +3,7 @@
 .fig { display: block; width: 100%; height: 100%; }
 .fig path { paint-order: stroke; stroke-linejoin: round; stroke-linecap: round; }
 .fig {
-  --f-ink: #20242D;  --f-skin: #E9B08C;  --f-skinFar: #CE9371;  --f-top: #3F7FC6;  --f-topFar: #336BAA;  --f-shorts: #3A4050;
+  --f-ink: #20242D;  --f-skin: #F4BE98;  --f-skinFar: #DBA27C;  --f-top: #3F7FC6;  --f-topFar: #336BAA;  --f-shorts: #3A4050;
   --f-shortsFar: #2C313E;  --f-hair: #4B3028;  --f-shoe: #F7F9FB;  --f-shoeFar: #DADFE7;  --f-sole: #9AA4B4;  --f-shadow: #20242D;
   --f-pad1: #596072;  --f-pad2: #434A5A;  --f-pad3: #343A48;  --f-steel1: #C3CAD6;  --f-steel2: #A3ACBB;  --f-steel3: #828C9D;
   --f-iron1: #6A7284;  --f-iron2: #474D5C;  --f-iron3: #353A47;  --f-mat1: #8FB4E0;  --f-mat2: #7199CB;  --f-mat3: #5F86B8;
@@ -18,7 +18,7 @@
 .s-ink{stroke:var(--f-ink)}.s-mark{stroke:var(--f-mark)}.s-band{stroke:var(--f-band)}.s-cable{stroke:var(--f-cable)}.s-ballLine{stroke:var(--f-ballLine)}.s-iron2{stroke:var(--f-iron2)}
 .fig .f-shadow{fill-opacity:.16}
 .ex-tile > .fig { width: 100%; height: 100%; }
-.fig-moving { max-width: 380px; margin: 0 auto; }
+.fig-moving { width: 380px; max-width: 100%; margin: 0 auto; }
 .ex-tile.fig-large { position: relative; width: 100%; height: auto; aspect-ratio: 1; }
 .fig-pause { position: absolute; right: 8px; bottom: 8px; width: 44px; height: 44px; border: 0; border-radius: 22px; background: rgba(20, 24, 31, .10); color: #14181F; display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .fig-pause:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

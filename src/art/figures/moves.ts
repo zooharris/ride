@@ -158,7 +158,7 @@ export const MOVES: Move[] = [
     says: 'From straight arms with the hands under the shoulders, the figure lowers a straight body until the chest is just above the floor, then presses back up.',
   },
   {
-    id: 'pull-up', who: 'short', camera: [66, 4], start: 0, finish: 2.4, keys: rep(hang, hangTop, { go: 1.2, hold: 0.5, back: 2.1 }), noFloor: true,
+    id: 'pull-up', who: 'short', camera: [66, 4], start: 0, finish: 2.4, keys: rep(hang, hangTop, { go: 1.2, hold: 0.5, back: 2.1 }), noFloor: true, bias: { head: 0.25 },
     gear: [{ k: 'bar', at: [0, BAR, 0], half: 0.62, color: 'iron' }],
     marks: [{ k: 'arrow', a: 'elbowR', b: [-0.1, 1.72, 0.36], from: 0.16, to: 0.36 }],
     watch: 'The elbows drive down until the chin clears the bar; the way down is slow, to straight arms.',
@@ -166,7 +166,7 @@ export const MOVES: Move[] = [
   },
   {
     id: 'one-arm-row', who: 'long', camera: [22, 12], start: 0, finish: 2.3, keys: rep(rowA, rowB, { go: 1.1, hold: 0.5, back: 1.8 }),
-    gear: [{ k: 'box', at: [-0.1, 0.405, -0.12], half: [0.68, 0.035, 0.15], color: 'pad', z: -0.8 }, { k: 'box', at: [-0.58, 0.185, -0.12], half: [0.03, 0.185, 0.12], color: 'steel', z: -0.9 }, { k: 'box', at: [0.4, 0.185, -0.12], half: [0.03, 0.185, 0.12], color: 'steel', z: -0.9 }, { k: 'dumbbell', at: 'R', axis: [1, 0, 0] }],
+    gear: [{ k: 'box', at: [-0.1, 0.405, -0.12], half: [0.68, 0.035, 0.15], color: 'pad', z: -0.8 }, { k: 'box', at: [-0.58, 0.185, -0.12], half: [0.022, 0.185, 0.1], color: 'steel', z: -0.9 }, { k: 'box', at: [0.4, 0.185, -0.12], half: [0.022, 0.185, 0.1], color: 'steel', z: -0.9 }, { k: 'dumbbell', at: 'R', axis: [1, 0, 0] }],
     marks: [{ k: 'arrow', a: [0.08, 1.12, 0.2], b: [-0.2, 1.18, 0.2], bow: 0.05, from: 0.14, to: 0.5 }],
     watch: 'The elbow travels back toward the hip, close to the side, while the back stays level.',
     says: 'With one hand and one knee on a bench and the back level, the figure pulls a dumbbell from a straight arm up to the hip, keeping the elbow close, then lowers it slowly.',
@@ -193,7 +193,7 @@ export const MOVES: Move[] = [
   },
   {
     id: 'split-squat', who: 'long', camera: [24, 9], start: 0, finish: 3.1, keys: rep(splitA, splitB, { go: 2, hold: 0.4, back: 1.3 }),
-    gear: [{ k: 'box', at: [-0.8, 0.4, -0.05], half: [0.16, 0.035, 0.3], color: 'pad', z: -0.75 }, { k: 'box', at: [-0.8, 0.185, -0.28], half: [0.12, 0.185, 0.025], color: 'steel', z: -0.8 }, { k: 'box', at: [-0.8, 0.185, 0.18], half: [0.12, 0.185, 0.025], color: 'steel', z: -0.78 }, { k: 'dumbbell', at: 'R', axis: [1, 0, 0] }, { k: 'dumbbell', at: 'L', axis: [1, 0, 0] }],
+    gear: [{ k: 'box', at: [-0.8, 0.4, -0.05], half: [0.16, 0.035, 0.3], color: 'pad', z: -0.75 }, { k: 'box', at: [-0.8, 0.185, -0.28], half: [0.1, 0.185, 0.02], color: 'steel', z: -0.8 }, { k: 'box', at: [-0.8, 0.185, 0.18], half: [0.1, 0.185, 0.02], color: 'steel', z: -0.78 }, { k: 'dumbbell', at: 'R', axis: [1, 0, 0] }, { k: 'dumbbell', at: 'L', axis: [1, 0, 0] }],
     marks: [{ k: 'arrow', a: [0.32, 0.95, 0], b: [0.32, 0.62, 0], from: 0.18, to: 0.6 }],
     watch: 'The body goes straight down, the front shin stays upright, and the back knee nearly touches the floor.',
     says: 'With the rear foot on a bench and a dumbbell in each hand, the figure lowers straight down until the rear knee nearly touches the floor, then drives up through the front foot.',

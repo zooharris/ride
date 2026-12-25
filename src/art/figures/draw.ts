@@ -171,22 +171,22 @@ function slices(c: Cam, b: Body, list: Slice[], k: number, breath: number, shrin
   return rings.slice(1).map((r, i) => hull([...rings[i], ...r])).join('');
 }
 function headShapes(c: Cam, b: Body, long: boolean): Shape[] {
-  const { f, u, r } = b.headB, h = b.head, q = (x: number, y: number, z: number): V => add(h, add(add(mul(f, x), mul(u, y)), mul(r, z)));
+  const { f, u, r } = b.headB, K = 1.07, h = along(b.head, u, 0.006), q = (x: number, y: number, z: number): V => add(h, add(add(mul(f, x * K), mul(u, y * K)), mul(r, z * K)));
   const facing = dot(f, c.d);
-  const hair = roundHull([at2(c, q(-0.022, 0.022, 0), 0.098), at2(c, q(0.02, 0.05, 0), 0.078), at2(c, q(-0.03, -0.03, 0), 0.075)]);
-  const face = roundHull([at2(c, q(0.03, -0.005, 0), 0.08), at2(c, q(0.042, -0.062, 0), 0.047), at2(c, q(0.01, -0.05, 0), 0.05)]) + circle(at2(c, q(0.108, -0.022, 0), 0.016));
+  const hair = roundHull([at2(c, q(-0.022, 0.022, 0), 0.098 * K), at2(c, q(0.02, 0.05, 0), 0.078 * K), at2(c, q(-0.03, -0.03, 0), 0.075 * K)]);
+  const face = roundHull([at2(c, q(0.03, -0.005, 0), 0.08 * K), at2(c, q(0.042, -0.062, 0), 0.047 * K), at2(c, q(0.01, -0.05, 0), 0.05 * K)]) + circle(at2(c, q(0.108, -0.022, 0), 0.016 * K));
   const out: Shape[] = [];
   const tail = (): Shape[] => {
     // The ponytail hangs: it leaves the back of the head and falls.
     const root = q(-0.1, 0.045, 0), down: V = [0, -1, 0], back = mul(f, -1);
     const lay = (v: V): V => [v[0] - Math.max(0, 0.045 - v[1]) * 0.9, Math.max(0.045, v[1]), v[2]];
-    const m = lay(add(root, add(mul(back, 0.055), mul(down, 0.03)))), e = lay(add(root, add(mul(back, 0.05), mul(down, 0.17))));
-    return joined(tube([at2(c, root, 0.026), at2(c, m, 0.043), at2(c, mix(m, e, 0.55), 0.038), at2(c, e, 0.012)]), 'hair');
+    const m = lay(add(root, add(mul(back, 0.055), mul(down, 0.03)))), e = lay(add(root, add(mul(back, 0.05), mul(down, 0.19))));
+    return joined(tube([at2(c, root, 0.03), at2(c, m, 0.052), at2(c, mix(m, e, 0.55), 0.045), at2(c, e, 0.012)]), 'hair');
   };
   const skull = joined(hair, 'hair'), skin = joined(face, 'skin');
-  const fringe: Shape = { d: roundHull([at2(c, q(0.045, 0.075, 0), 0.034), at2(c, q(0.02, 0.07, 0.045), 0.034), at2(c, q(0.02, 0.07, -0.045), 0.034), at2(c, q(-0.045, 0.06, 0), 0.05)]), fill: 'hair' };
-  const ears = ([1, -1] as const).filter((s) => s * dot(r, c.d) > 0.25).flatMap((s) => [...joined(tube([at2(c, q(-0.014, -0.01, s * 0.08), 0.017), at2(c, q(-0.01, -0.03, s * 0.076), 0.011)]), 'skin', 0.8)]);
-  const eyes = ([1, -1] as const).filter((s) => dot(unit(add(mul(f, 0.9), mul(r, s * 0.45))), c.d) > 0.22).map((s): Shape => ({ d: tube([at2(c, q(0.088, 0.012, s * 0.038), 0.0085), at2(c, q(0.089, -0.004, s * 0.038), 0.0085)]), fill: 'ink' }));
+  const fringe: Shape = { d: roundHull([at2(c, q(0.045, 0.075, 0), 0.034 * K), at2(c, q(0.02, 0.07, 0.045), 0.034 * K), at2(c, q(0.02, 0.07, -0.045), 0.034 * K), at2(c, q(-0.045, 0.06, 0), 0.05 * K)]), fill: 'hair' };
+  const ears = ([1, -1] as const).filter((s) => s * dot(r, c.d) > 0.25).flatMap((s) => [...joined(tube([at2(c, q(-0.014, -0.01, s * 0.08), 0.017 * K), at2(c, q(-0.01, -0.03, s * 0.076), 0.011 * K)]), 'skin', 0.8)]);
+  const eyes = ([1, -1] as const).filter((s) => dot(unit(add(mul(f, 0.9), mul(r, s * 0.45))), c.d) > 0.22).map((s): Shape => ({ d: tube([at2(c, q(0.088, 0.012, s * 0.038), 0.0085 * K), at2(c, q(0.089, -0.004, s * 0.038), 0.0085 * K)]), fill: 'ink' }));
   if (facing < -0.15) out.push(...skin, ...skull, ...(long ? tail() : []));
   else out.push(...(long ? tail() : []), ...skull, ...skin, fringe, ...eyes, ...ears);
   return out;
@@ -235,8 +235,8 @@ function gearParts(c: Cam, b: Body, g: Gear, armZ: { R: number; L: number }): Pa
     }
     case 'kettlebell': {
       const p = where(b, g.at), dir: V = g.hang === 'down' ? [0, -1, 0] : unit(sub(p, mix(b.armR.top, b.armL.top, 0.5)));
-      const o = along(p, dir, 0.15), r = b.chestB.r, side = (s: number, k: number): V => add(along(p, dir, k), mul(r, s));
-      const ring = [side(-0.055, 0.09), side(-0.062, 0.03), side(-0.035, 0), side(0.035, 0), side(0.062, 0.03), side(0.055, 0.09)].map((v) => at2(c, v));
+      const o = along(p, dir, 0.165), r = b.chestB.r, side = (s: number, k: number): V => add(along(p, dir, k), mul(r, s));
+      const ring = [side(-0.06, 0.1), side(-0.062, 0.03), side(-0.035, 0), side(0.035, 0), side(0.062, 0.03), side(0.06, 0.1)].map((v) => at2(c, v));
       const d = `M${ring.map((q) => `${n(q.x)} ${n(q.y)}`).join('L')}`;
       const z = Math.max(armZ.R, armZ.L) - 0.001;
       const ball = at2(c, o, 0.092);

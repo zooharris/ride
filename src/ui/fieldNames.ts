@@ -5,13 +5,15 @@
  * is left as it is.
  */
 let n = 0;
+/** The box each label was tied to. One that has been drawn again as another box is tied again. */
+const tied = new WeakMap<HTMLLabelElement, HTMLElement>();
 
 function tie(label: HTMLLabelElement): void {
-  if (label.htmlFor || label.dataset.tied || label.querySelector('input, select, textarea')) return;
+  if (label.htmlFor || tied.get(label)?.isConnected || label.querySelector('input, select, textarea')) return;
   const field = label.parentElement!;
   const box = field.querySelector<HTMLElement>('input:not([type="hidden"]), select, textarea, .seg, .chips, .goal-kinds, .effort-chips');
   if (!box) return;
-  label.dataset.tied = '1';
+  tied.set(label, box);
   if (box.hasAttribute('aria-label') || box.hasAttribute('aria-labelledby') || (box as HTMLInputElement).labels?.length) return;
   if (!box.matches('input, select, textarea')) { if (box.hasAttribute('role')) return; box.setAttribute('role', 'group'); }
   label.id ||= `field-name-${++n}`;
@@ -19,7 +21,7 @@ function tie(label: HTMLLabelElement): void {
 }
 
 export function nameFields(): void {
-  const all = () => document.querySelectorAll<HTMLLabelElement>('.field > label:not([for]):not([data-tied]), .goal-box > label:not([for]):not([data-tied])').forEach(tie);
+  const all = () => document.querySelectorAll<HTMLLabelElement>('.field > label:not([for]), .goal-box > label:not([for])').forEach(tie);
   let due = 0;
   new MutationObserver(() => { if (!due) due = requestAnimationFrame(() => { due = 0; all(); }); }).observe(document.body, { childList: true, subtree: true });
   all();

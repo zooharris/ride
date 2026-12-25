@@ -1,7 +1,7 @@
 import type { Equipment, StrengthFocus, StrengthQuality, Workout, WorkoutBlock, WorkoutStep } from './types';
 import { family, plannedScoring } from './metrics';
 import { flattenSteps, workoutStats } from './workout';
-import { onOffSets } from '../library/trains';
+import { onOffSets, trainsOf } from '../library/trains';
 import { isMeasured, middleOf } from './ranges';
 import { EXERCISES, type Pattern } from '../library/strength';
 import { MOBILITY, type Target } from '../library/mobility';
@@ -71,7 +71,7 @@ export interface Contribution {
   tss: number;
   /** Ride minutes at each ability; walks and runs carry their aerobic equivalent as easy. */
   at: Minutes;
-  /** The hardest ability with real work in it (five minutes or more); 'easy' for a ride with none. */
+  /** The hardest ability with real work in it (five minutes or more), or the ride's main work where that is only pushes inside it; 'easy' for a ride with none. */
   dominant: Ability;
   /** Minutes above easy, all abilities together. */
   work: number;
@@ -110,7 +110,9 @@ function compute(w: Workout): Contribution {
     // The effort a test measures is ridden evenly, at about threshold: its range is a guide (engine/ranges), and gives no VO2max work.
     const at = rideMinutes(w.family === 'test' ? w.blocks.map((b) => { const even = (s: WorkoutStep) => (isMeasured(w, s) ? { ...s, intensity: 1, intensityHigh: undefined } : s); return b.kind === 'step' ? even(b) : { ...b, steps: b.steps.map(even) }; }) : w.blocks);
     const work = QUALITY_ABILITIES.reduce((s, a) => s + at[a], 0);
-    const dominant = [...QUALITY_ABILITIES].reverse().find((a) => at[a] >= 5) ?? (work >= 5 ? QUALITY_ABILITIES.reduce((b, a) => (at[a] > at[b] ? a : b), 'tempo' as Ability) : 'easy');
+    // A ride whose hardest minutes are only pushes inside longer work is what that work is (library/trains, mainOf).
+    const hardest = w.family === 'test' || w.tags?.purpose === 'mixed' ? undefined : trainsOf(w), moved = hardest && hardest.main !== hardest.counted[0] ? hardest.main as Ability : undefined;
+    const dominant = moved ?? [...QUALITY_ABILITIES].reverse().find((a) => at[a] >= 5) ?? (work >= 5 ? QUALITY_ABILITIES.reduce((b, a) => (at[a] > at[b] ? a : b), 'tempo' as Ability) : 'easy');
     return { kind: 'ride', minutes: st.seconds / 60, tss: st.tss, at, dominant, work, recovery: w.family === 'recovery' && w.subtitle !== 'Openers' && w.name !== 'Openers' };
   }
   const minutes = w.walk?.minutes ?? w.minutes ?? 0;

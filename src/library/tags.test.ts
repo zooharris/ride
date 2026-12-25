@@ -55,6 +55,29 @@ describe('Library tags (9 Nov 2026, Part A)', () => {
     expect([120, 45].map((r) => tagsOf(sprints(r)).intensity)).toEqual(['moderate', 'very-hard']);
   });
 
+  it('pushes inside or after longer work do not decide the label: the main work does (24 Dec 2026)', () => {
+    const label = (id: string) => { const w = libraryById(id)!, t = tagsOf(w); return [t.purpose, t.intensity, w.family]; };
+    expect(label('in-ss-bursts')).toEqual(['sweetspot', 'hard', 'sweetspot']);                              // Cascades
+    expect(label('b2-ss-kicks')).toEqual(['sweetspot', 'hard', 'sweetspot']);                               // Chester Gap
+    expect(label('b2-sprint-tired')).toEqual(['sweetspot', 'hard', 'sweetspot']);                           // The Channels: its sprints come after 40 minutes of it
+    expect(label('b2-thr-surges')).toEqual(['threshold', 'hard', 'threshold']);                             // Thornton Gap
+    expect(label('b2-attack-hold')).toEqual(['threshold', 'hard', 'threshold']);                            // Raven Rocks
+    expect(label('in-vo2-hard-start')).toEqual(['vo2', 'very-hard', 'vo2max']);                             // Route 28
+    expect(label('b2-vo2-surgestart')).toEqual(['vo2', 'very-hard', 'vo2max']);                             // Loft Mountain
+    for (const k of ['goshen-pass', 'thunder-ridge']) for (const n of [1, 2, 3, 4]) expect(label(`g-${k}-${n}`)).toEqual(['threshold', 'hard', 'threshold']);
+    expect(label('d-tempo-sprints')).toEqual(['tempo', 'moderate', 'tempo']);                               // Abingdon
+    // A set of hard efforts that opens the ride is what it is for, and so is hard work as large as the steady work round it.
+    expect(label('c-vo2-thr-75')).toEqual(['vo2', 'very-hard', 'vo2max']);                                  // Neighbor Mountain
+    for (const n of [1, 2, 3, 4]) expect(label(`g-signal-knob-${n}`)).toEqual(['anaerobic', 'very-hard', 'anaerobic']);
+    expect(label('d-flat-then-ramp')).toEqual(['vo2', 'very-hard', 'vo2max']);                              // Catawba: 12 minutes over threshold, 30 of tempo
+    expect(label('c-sprint-ss-70')).toEqual(['anaerobic', 'hard', 'anaerobic']);                            // Kenmore: sprints first
+  });
+  it('a ride labeled VO2max or Anaerobic is filed under it for plans, and one filed under it has its label; race and group rides are labeled as such', () => {
+    const FILED: Record<string, string> = { vo2max: 'vo2' }, high = ['vo2', 'anaerobic'];
+    const differ = LIBRARY.filter((w) => w.kind === 'ride' && !['mixed', 'test'].includes(w.tags!.purpose)).map((w) => ({ name: w.name, filed: FILED[w.family] ?? w.family, label: w.tags!.purpose as string }));
+    expect(differ.filter((x) => x.filed !== x.label && (high.includes(x.filed) || high.includes(x.label)))).toEqual([]);
+  });
+
   it("a rider's own workout gets tags worked out on the spot", () => {
     const mine: Workout = { id: 'm1', name: 'Mine', kind: 'ride', family: 'sweetspot', purpose: '', phases: ['any'], bases: ['power'], setting: 'any', source: 'mine', blocks: [{ kind: 'step', seconds: 3600, intensity: 0.88, intensityHigh: 0.93 }] };
     expect(tagsOf(mine)).toMatchObject({ purpose: 'sweetspot', minutes: 60, outdoor: 'well' });

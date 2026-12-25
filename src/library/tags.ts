@@ -83,15 +83,16 @@ const OVERRIDES: Record<string, Partial<WorkoutTags>> = {
 };
 
 /**
- * A ride's purpose is what it trains (12 Nov 2026, brief B1: one way of describing a ride, not two): the hardest
- * system that counts in its steps (library/trains), sprints filed with anaerobic. A ride where nothing counts keeps
+ * A ride's purpose is what it trains (12 Nov 2026, brief B1: one way of describing a ride, not two): its main work, which
+ * is the hardest system that counts in its steps unless that is only pushes inside longer work (library/trains, mainOf),
+ * sprints filed with anaerobic. A ride where nothing counts keeps
  * its family's purpose (recovery, or easy riding), and so does an easy-day ride whose only work is a few short
  * sprints: they keep the top end awake but do not make it a hard ride. Tests are tests.
  */
 function purposeOf(w: Workout): Purpose {
   if (w.family === 'test') return 'test';
   const t = trainsOf(w);
-  const top = t.counted[0];
+  const top = t.main;
   const easyFamily = w.family === 'endurance' || w.family === 'recovery';
   if (!top || (easyFamily && top === 'sprint')) return RIDE_PURPOSE[w.family];
   return top === 'sprint' || top === 'anaerobic' ? 'anaerobic' : top;
@@ -151,8 +152,8 @@ const FULL_REST_S = 120;
  * planned load says. One with other work above threshold, or with sprints that run into each other, is Very hard as before.
  */
 function sprintFloor(w: Workout): Intensity | undefined {
-  const { counted } = trainsOf(w), s = flatSteps(w);
-  if (counted[0] !== 'sprint' || counted.some((x) => x === 'anaerobic' || x === 'vo2')) return undefined;
+  const { counted, main } = trainsOf(w), s = flatSteps(w);
+  if (main !== 'sprint' || counted.some((x) => x === 'anaerobic' || x === 'vo2')) return undefined;
   if (s.some((x, i) => bandOf(x) === 'sprint' && !(s[i + 1] && isEasy(s[i + 1]) && s[i + 1].seconds >= FULL_REST_S))) return undefined;
   return counted.slice(1).reduce<Intensity>((a, x) => (x === 'sprint' ? a : atLeast(a, PURPOSE_FLOOR[x])), 'moderate');
 }

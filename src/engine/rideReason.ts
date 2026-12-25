@@ -2,7 +2,7 @@ import type { Basis, PlannedWorkout, Workout, WorkoutStep } from './types';
 import type { Ability } from './contribution';
 import { middleOf } from './ranges';
 import { flattenSteps } from './workout';
-import { bandOf, onOffSets, trainsOf, type System } from '../library/trains';
+import { bandOf, onOffSets, workOf, type System } from '../library/trains';
 
 /**
  * Why a ride is on the plan, in words that are true of that ride (24 Dec 2026, the tester's faults 5, 6, 7 and 46). Until
@@ -25,7 +25,7 @@ function eachStep(w: Workout, fn: (s: WorkoutStep, times: number) => void): void
 }
 
 export interface RideHolds {
-  /** The hardest kind of riding it trains; none for an easy ride. */
+  /** The kind of hard riding that is its main work; none for an easy ride. */
   top?: Hard;
   /** Minutes of each hard kind it has, warm-up and cool-down left out, and no rest counted. */
   minutes: Record<Hard, number>;
@@ -51,7 +51,7 @@ export function holds(w: Workout): RideHolds {
     if (sys === 'sprint') sprints += times;
     else if (sys && sys !== 'endurance') minutes[ABILITY[sys]!] += m;
   });
-  const top = trainsOf(w).counted.map((s) => ABILITY[s]).find((a): a is Hard => !!a);
+  const main = workOf(w), top = main && ABILITY[main];
   return { top, minutes, ...(rests ? { rests } : {}), sprints, zone1: all ? z1 / all : 0, zone2: all ? z2 / all : 0 };
 }
 const whole = (m: number) => Math.max(1, Math.round(m));

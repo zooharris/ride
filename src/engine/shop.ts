@@ -9,7 +9,7 @@ import { QUALITY_LABEL } from '../library/strength';
 import { estimateSessionTss } from './sessions';
 import { forTrainerOnly } from './workout';
 import { easyReason, hardReason, longHow, type EasyDay } from './rideReason';
-import { familyFor, trainsOf } from '../library/trains';
+import { familyFor, workOf } from '../library/trains';
 import { tolerance } from './snap';
 import { proposable, withinStc, type RiderStc } from './stcRule';
 
@@ -117,10 +117,10 @@ const W_EASY_IN_HARD = 0.25;
 const HARD_FAMILIES: Family[] = ['tempo', 'sweetspot', 'threshold', 'vo2max', 'anaerobic'];
 const FAMILY_ABILITY: Partial<Record<Family, Ability>> = { tempo: 'tempo', sweetspot: 'sweetspot', threshold: 'threshold', vo2max: 'vo2', anaerobic: 'anaerobic' };
 /**
- * Whether a ride does a hard day's job: it is filed under the kind of day wanted, and that is the hardest thing its own
- * steps train (library/trains). A ride of another kind that touches the effort in passing does not.
+ * Whether a ride does a hard day's job: it is filed under the kind of day wanted, and that is the main work of its own
+ * steps (library/trains). A ride of another kind that touches the effort in passing does not.
  */
-export const doesJob = (w: Workout, want: Ability): boolean => FAMILY_ABILITY[w.family] === want && familyFor(trainsOf(w), 'endurance') === w.family;
+export const doesJob = (w: Workout, want: Ability): boolean => FAMILY_ABILITY[w.family] === want && familyFor({ main: workOf(w) }, 'endurance') === w.family;
 /**
  * A re-check keeps the calendar's hard ride unless the best one of its kind scores better by more than this (24 Dec 2026;
  * the owner). On the scoring's own scale (scoreOf): 4 is under three minutes of the threshold work the week still needs, or

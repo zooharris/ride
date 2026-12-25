@@ -20,6 +20,7 @@ export const WHATS_NEW: NewsEntry[] = [
       { title: 'Colors and heart-rate targets', text: 'A step now has the name and the color of the zone that the middle of its target is in, so most sweet spot steps are gold. No heart-rate target goes above your max heart rate, and a step under three minutes has no heart-rate target unless it is part of a longer effort.' },
       { title: 'Plans that say why', text: 'The reason beside each ride now describes the ride that is there. Rides that need a trainer are no longer chosen for days you ride outdoors, and new plans have more rides written for short days. A plan already on your calendar keeps its sessions.', help: 'plan-how' },
       { title: 'Undo', text: 'After you move a session to another day, or replace it with another, a message offers Undo for a few seconds.' },
+      { title: 'What is sent, and what is kept', text: 'Settings, Connections, Your coach now lists what your coach’s provider receives. If you chose not to share Apple Health with your coach, nothing read from it is sent. When Intervals.icu holds a different number from yours, Antogo asks which to use. You can also make a backup without your keys in it.', help: 'connections' },
     ],
   },
   {

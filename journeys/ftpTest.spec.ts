@@ -90,7 +90,9 @@ test('the player and the page before it on the smallest iPhone', async ({ page }
   expect(card!.y + card!.height).toBeLessThanOrEqual(list!.y + 1);
   await expect(page.locator('.rp-step.next')).toContainText(/Next · \d+–\d+ W/);
   await page.goto('about:blank');
-  await page.goto('./#/play/workout/none');
-  await expect(page.locator('.pl-empty')).toBeVisible();
+  await page.goto('./#/today');
+  await expect(page.locator('.ride-notice')).toBeVisible({ timeout: 30_000 });   // the app is up again, and has found the ride the closing ended
+  await page.evaluate(() => { location.hash = '#/play/workout/none'; });
+  await expect(page.locator('.pl-empty')).toBeVisible({ timeout: 20_000 });
   expect(await past()).toEqual([]);
 });

@@ -25,7 +25,8 @@ test('every ride in the Library: ranges in both versions, wider on the road, the
   for (const r of rides) {
     const at = (v: string) => `${r.name} (${v})`;
     faults.push(...targetFaults(at('Trainer'), r.trainer), ...plusOrMinus(r.body).map((l) => `${r.name}: "${l}"`));
-    if (!r.road) { faults.push(`${r.name}: no road version`); continue; }
+    // A ride for the trainer only has one version, and its page says so.
+    if (!r.road) { if (!/Trainer only:/.test(r.body)) faults.push(`${r.name}: no road version`); continue; }
     faults.push(...targetFaults(at('Road'), r.road));
     const length = clockSeconds(r.clock);
     if (totalOf(r.trainer) !== length || totalOf(r.road) !== length) faults.push(`${r.name}: ${r.clock} at its head, ${totalOf(r.trainer)} s of steps on the trainer, ${totalOf(r.road)} s on the road`);
@@ -45,10 +46,10 @@ test('every ride in the Library: ranges in both versions, wider on the road, the
 
 /** Twenty rides across the kinds: easy, long, tempo, sweet spot, threshold, over-unders, VO2max, short efforts, sprints, races, skills. */
 const TWENTY = ['lib-spin-30', 'lib-z2-90', 'trail-long-150', 'lib-tempo-3x15', 'lib-ss-3x15', 'in-ss-bursts', 'lib-thr-2x20', 'lib-over-under', 'b2-ou-crisscross', 'lib-vo2-4x5', 'b2-vo2-3015', 'b2-vo2-pyramid', 'lib-anaerobic-6x1',
-  'lib-sprints', 'b2-sprint-flying', 'b1-mix-crit-70', 'b2-gravel', 'in-spinups', 'g-back-bay-4', 'g-damascus-3'];
+  'lib-sprints', 'b2-sprint-flying', 'b1-mix-crit-70', 'b2-gravel', 'b2-z2-standing-80', 'g-back-bay-4', 'g-damascus-3'];
 
 test('twenty rides across the kinds, on this size', async ({ page }, info) => {
-  test.skip(info.project.name === 'laptop-day', 'the whole Library is read there');
+  test.skip(info.project.name !== 'phone-night', 'the whole Library is read on a computer; here a phone, once');
   const s = await setUp(page, 'power');
   await readers(page);
   const rides = await ridePages(page, TWENTY);
@@ -58,6 +59,8 @@ test('twenty rides across the kinds, on this size', async ({ page }, info) => {
 });
 
 test('Today, the calendar, the plan, its print and what is sent: every target a range', async ({ page }, info) => {
+  test.skip(info.project.name !== 'laptop-day', 'what is asked for and sent is the same at every size');
+  test.setTimeout(150_000);
   await answers(page);
   const s = await setUp(page, 'power');
   await readers(page);
@@ -89,14 +92,15 @@ test('Today, the calendar, the plan, its print and what is sent: every target a 
     expect(targetFaults(name, await stepLines(page))).toEqual([]);
     // What its page says is sent, line by line, and what the data service was sent.
     await page.getByRole('button', { name: 'Show what is sent to your devices' }).click();
-    const text = await page.locator('main pre').innerText();
+    const text = await page.locator('main .sent-steps').innerText();
     const before = s.ledger.events.length;
     await send.first().click();
     await expect.poll(() => s.ledger.events.length).toBeGreaterThan(before);
-    for (const words of [text, String(s.ledger.events[s.ledger.events.length - 1].description)]) {
-      const steps = words.split('\n').filter((l) => /^\s*- .*\d+(m|s|h)/.test(l));
+    // The page says it in words, the data service gets it in its own: every step a range, "up to", or free, in both.
+    for (const [words, step, target] of [[text, /: \d+ (?:second|minute|hour)/, /, (?:\d+–\d+% of FTP|up to \d+% of FTP|all out, with no target|no target)/], [String(s.ledger.events[s.ledger.events.length - 1].description), /^\s*- .*\d+(?:m|s|h)/, /\d+-\d+%|freeride/]] as Array<[string, RegExp, RegExp]>) {
+      const steps = words.split('\n').filter((l) => step.test(l));
       expect(steps.length, words).toBeGreaterThan(2);
-      for (const l of steps) expect(l, name).toMatch(/\d+-\d+%|freeride/);
+      for (const l of steps) expect(l, name).toMatch(target);
       expect(plusOrMinus(words)).toEqual([]);
     }
     sent++;
@@ -105,6 +109,7 @@ test('Today, the calendar, the plan, its print and what is sent: every target a 
 });
 
 test('the ride player: before the ride, in every step, and in what comes next', async ({ page }, info) => {
+  test.skip(!['laptop-day', 'phone-night'].includes(info.project.name), 'a computer and a phone size');
   test.setTimeout(180_000);
   await answers(page);
   const s = await setUp(page, 'power');
@@ -149,7 +154,8 @@ test('the ride player: before the ride, in every step, and in what comes next', 
   expect(rows.some((t) => /^Sweet spot.*\d%/.test(t))).toBe(true);
 });
 
-test('a step whose only change is its cadence says so, wherever the step is named', async ({ page }) => {
+test('a step whose only change is its cadence says so, wherever the step is named', async ({ page }, info) => {
+  test.skip(!['laptop-day', 'phone-night'].includes(info.project.name), 'a computer and a phone size');
   test.setTimeout(180_000);
   await answers(page);
   await setUp(page, 'power');

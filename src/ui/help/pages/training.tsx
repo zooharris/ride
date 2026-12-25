@@ -622,11 +622,11 @@ export const TRAINING_PAGES: Article[] = [
         <p>The <b>⋯</b> button is in the list, in the month and on Today, on every session not yet done. A session’s own page has the same choices.</p>
         <Table head={['Choice', 'What it does']} rows={[
           ['Move to another day', 'Select Tomorrow or one of the next few days, or enter any later date.'],
-          ['Replace with another session', 'Choose any kind of session. The list has the Library’s search and filters, so you can look for a shorter ride by its length. Once your STC is measured, rides that would use too much of it are not in the list until you search for one.'],
+          ['Replace with another session', 'Choose any kind of session. The list has the Library’s search and filters, so you can look for a shorter ride by its length. Once your STC is measured, rides that would use too much of it are not in the list until you search for one. On a day you ride outdoors, neither are rides for the trainer only.'],
           ['Remove from the calendar', 'The session is taken off after you confirm.'],
         ]} />
         <Sec>Drag a session with a mouse</Sec>
-        <p>In the month or the list, drag the session to another day. The day is outlined in green when it can take the session. Days that have passed cannot. Press Esc to stop without moving it. On a phone, use <b>⋯</b>. On a planned ride’s own page, <b>Ride today</b> and <b>Tomorrow</b> move it too. After a move, a message offers <b>Undo</b> for a few seconds.</p>
+        <p>In the month or the list, drag the session to another day. The day is outlined in green when it can take the session. Days that have passed cannot. Press Esc to stop without moving it. On a phone, use <b>⋯</b>. On a planned ride’s own page, <b>Ride today</b> and <b>Tomorrow</b> move it too. After you move or replace a session, a message offers <b>Undo</b> for a few seconds.</p>
       </>
     ),
   }),

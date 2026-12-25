@@ -9,7 +9,22 @@ import { encodeFitActivity } from '../src/export/activityFiles';
 
 const T = Array.from({ length: 3000 }, (_, i) => i);
 /** A 50-minute ride file; `ftp` is the FTP the device had set that day, when the file is to carry one. */
+/** The file's own check sum, over everything before it. */
+function sum(b: Buffer): number {
+  const T16 = [0x0000, 0xCC01, 0xD801, 0x1400, 0xF001, 0x3C00, 0x2800, 0xE401, 0xA001, 0x6C00, 0x7800, 0xB401, 0x5000, 0x9C01, 0x8801, 0x4400];
+  let c = 0;
+  for (const x of b) for (const n of [x & 15, x >> 4]) c = ((c >> 4) & 0x0FFF) ^ T16[c & 15] ^ T16[n];
+  return c;
+}
+/** An activity as a bike computer writes it. Antogo's own writer makes it, so the name of the device in it is changed: a figure in Antogo's own files is no device's. */
 function fit(startIso: string, ftp?: number): Buffer {
+  const file = antogos(startIso, ftp), at = file.indexOf('Antogo');
+  expect(at).toBeGreaterThan(0);
+  file.write('Edge 5', at, 'latin1');
+  file.writeUInt16LE(sum(file.subarray(0, -2)), file.length - 2);
+  return file;
+}
+function antogos(startIso: string, ftp?: number): Buffer {
   return Buffer.from(encodeFitActivity({ id: 'x', date: startIso.slice(0, 10), startTime: startIso, name: 'R', type: 'Ride', sport: 'ride', seconds: 3000, ...(ftp ? { ftpAtRide: ftp } : {}) } as never,
     { time: T, watts: T.map((i) => 190 + (i % 50)), heartrate: T.map(() => 138), cadence: T.map(() => 88), distance: T.map((i) => i * 8), velocity: T.map(() => 8), altitude: T.map((i) => 100 + (i % 400) / 10) }));
 }

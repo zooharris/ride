@@ -82,6 +82,8 @@ export const widthOf = (t: string): number => { const m = t.match(RANGE); return
 /** The longest step that may be all out, in seconds: the owner's rule, written here and not read from the app. */
 const ALL_OUT = 15;
 
+/** The shortest step heart rate can follow, in seconds: a shorter one is ridden by its watts, and says "by feel" for beats. */
+const HR_LEAST = 180;
 /** What is wrong with a ride's targets as listed, in words. */
 export function targetFaults(where: string, lines: Line[]): string[] {
   const out: string[] = [];
@@ -90,8 +92,11 @@ export function targetFaults(where: string, lines: Line[]): string[] {
     const at = `${where}, ${l.name}`;
     if (!(l.seconds > 0)) out.push(`${at}: no length`);
     if (/all out/i.test(l.by['% of FTP'])) { if (l.seconds > ALL_OUT) out.push(`${at}: all out for ${l.seconds} seconds`); continue; }
-    for (const [head, t] of Object.entries(l.by)) if (/% of FTP|Watts|Heart rate/.test(head) && !isRange(t)) out.push(`${at}: ${head} says "${t}"`);
-    if (/up to/.test(l.cells.slice(3).join()) && !Object.entries(l.by).every(([h, t]) => !/% of FTP|Watts|Heart rate/.test(h) || CEILING.test(t))) out.push(`${at}: "up to" in one column and not in another`);
+    // The effort a test measures: no target at all, in any column.
+    if (l.by['% of FTP'] === 'no target') { if (l.seconds < 1200 || Object.entries(l.by).some(([h, t]) => /Watts|Heart rate/.test(h) && !/no target$/.test(t))) out.push(`${at}: no target for ${l.seconds} seconds`); continue; }
+    const byFeel = (head: string, t: string) => /Heart rate/.test(head) && t === 'by feel' && l.seconds < HR_LEAST;
+    for (const [head, t] of Object.entries(l.by)) if (/% of FTP|Watts|Heart rate/.test(head) && !isRange(t) && !byFeel(head, t)) out.push(`${at}: ${head} says "${t}"`);
+    if (/up to/.test(l.cells.slice(3).join()) && !Object.entries(l.by).every(([h, t]) => !/% of FTP|Watts|Heart rate/.test(h) || CEILING.test(t) || byFeel(h, t))) out.push(`${at}: "up to" in one column and not in another`);
     // Easy riding is named as easy by its ceiling, 55% of FTP, and nothing that is a range starts from nothing.
     if (l.easy && l.by['% of FTP'] !== 'up to 55%') out.push(`${at}: easy, "${l.by['% of FTP']}"`);
     if (/^0–/.test(l.by.Watts ?? '')) out.push(`${at}: "${l.by.Watts}"`);
@@ -186,9 +191,11 @@ export async function measuredStc(page: Page, joules: number): Promise<void> {
   await putRows(page, 'settings', [{ key: 'stcHistory', updatedAt: new Date().toISOString(), value: { entries: [{ from, value: joules, source: 'stc', lo: joules - 1500, hi: joules + 1500, back: 0.6, fast: 0.36, rest: Math.round(p.ftp / 2), ftp: p.ftp, ftpLo: p.ftp - 5, ftpHi: p.ftp + 5, tested: from, rampDate: ramp, rampFtp: p.ftp + 4, at: `${from}T12:00:00.000Z` }] } }]);
   await startAgain(page);
 }
-/** Waits until the rides brought in have been scored second by second: until then their figures still change of themselves. */
+/** Waits until the older rides have come in too and all are scored second by second: until then their figures still change of themselves, with pauses of several seconds between. */
 export async function scored(page: Page): Promise<void> {
-  await expect.poll(async () => { const a = JSON.stringify(await table(page, 'rides')); await new Promise((r) => setTimeout(r, 4000)); return a === JSON.stringify(await table(page, 'rides')); }, { timeout: 120_000 }).toBe(true);
+  const now = async () => JSON.stringify(await table(page, 'rides'));
+  let was = await now(), since = Date.now();
+  for (const t0 = Date.now(); Date.now() - t0 < 120_000 && Date.now() - since < 16_000;) { await new Promise((r) => setTimeout(r, 1000)); const x = await now(); if (x !== was) { was = x; since = Date.now(); } }
 }
 /** How many rides (or sessions) the open sheet or page says it lists. */
 export const listed = async (page: Page, where = 'main'): Promise<number> => Number((await page.locator(where).locator('.sort-line').innerText()).match(/(\d+) (?:rides?|sessions?)/)![1]);

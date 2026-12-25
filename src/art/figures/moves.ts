@@ -23,7 +23,8 @@ const squatB = but(squatA, { hip: [-0.26, 0.5, 0], pel: [36, 0, 0], chest: [40, 
 // ── Dumbbell Romanian deadlift ───────────────────────────────────────────────────────────────────
 // The arms hang: they swing from the shoulder just enough to keep the dumbbells over the feet.
 const rdlA: Pose = { ...STAND, aR: { swing: [11.5, 0.572, 0.19], e: [-1, 0, 0.5] }, aL: { swing: [11.5, 0.572, -0.19], e: [-1, 0, -0.5] } };
-const rdlB = but(rdlA, { hip: [-0.23, 0.85, 0], pel: [72, 0, 0], chest: [74, 0, 0], head: [-14, 0], aR: { swing: [-12.5, 0.565, 0.19] }, aL: { swing: [-12.5, 0.565, -0.19] } });
+const rdlB = but(rdlA, { hip: [-0.23, 0.85, 0], pel: [72, 0, 0], chest: [74, 0, 0], head: [-14, 0], aR: { swing: [-12, 0.565, 0.19] }, aL: { swing: [-12, 0.565, -0.19] } });
+const rdlMid = but(rdlA, { hip: [-0.12, 0.9, 0], pel: [36, 0, 0], chest: [37, 0, 0], head: [-7, 0], aR: { swing: [-5, 0.555, 0.19] }, aL: { swing: [-5, 0.555, -0.19] } });
 
 // ── Push-up and planks: the body turns as one piece about the toes ───────────────────────────────
 const TOES = { x: -0.86, y: 0.145 };
@@ -143,7 +144,8 @@ export const MOVES: Move[] = [
     says: 'Standing with the feet shoulder width apart, the figure sits back and down until the thighs are level, arms reaching forward for balance, then stands up through the whole foot.',
   },
   {
-    id: 'db-rdl', who: 'long', camera: [24, 8], start: 0, finish: 3.3, keys: rep(rdlA, rdlB, { go: 2.2, hold: 0.4, back: 1.4 }),
+    id: 'db-rdl', who: 'long', camera: [24, 8], start: 0, finish: 3.3,
+    keys: [{ at: 0, pose: rdlA }, { at: 0.9, pose: rdlA }, { at: 2, pose: rdlMid, through: true }, { at: 3.1, pose: rdlB }, { at: 3.5, pose: rdlB }, { at: 4.2, pose: rdlMid, through: true }, { at: 4.9, pose: rdlA }],
     gear: [{ k: 'dumbbell', at: 'R', axis: [0, 0, 1] }, { k: 'dumbbell', at: 'L', axis: [0, 0, 1] }],
     marks: [{ k: 'arrow', a: [-0.3, 0.98, 0], b: [-0.56, 0.98, 0], from: 0.18, to: 0.6 }],
     watch: 'The hips move back while the back stays flat, and the dumbbells stay close to the legs.',

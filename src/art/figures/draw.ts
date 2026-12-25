@@ -67,7 +67,7 @@ const seen = (x: number, y: number, r = 0): void => {
   if (x - r < bounds[0]) bounds[0] = x - r; if (y - r < bounds[1]) bounds[1] = y - r;
   if (x + r > bounds[2]) bounds[2] = x + r; if (y + r > bounds[3]) bounds[3] = y + r;
 };
-const n = (x: number): string => String(Math.round(x * 100) / 100);
+const n = (x: number): number => Math.round(x * 100) / 100;
 const at2 = (c: Cam, v: V, r = 0): P2 => ({ x: dot(v, c.s) * U, y: -dot(v, c.t) * U, r: r * U });
 
 // Every outline runs the same way round, so that shapes laid over each other join instead of cutting holes.
@@ -91,7 +91,7 @@ export function tube(p: P2[], cut = false): string {
 }
 /** The outline round a set of points. */
 export function hull(p: P2[], soft = false): string {
-  const s = [...p].sort((a, b) => a.x - b.x || a.y - b.y);
+  const s = p.slice().sort((a, b) => a.x - b.x || a.y - b.y);
   const turn = (o: P2, a: P2, b: P2) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
   const half = (q: P2[]): P2[] => { const h: P2[] = []; for (const x of q) { while (h.length > 1 && turn(h[h.length - 2], h[h.length - 1], x) <= 0) h.pop(); h.push(x); } h.pop(); return h; };
   const h = [...half(s), ...half([...s].reverse())].reverse();
@@ -103,12 +103,13 @@ export function hull(p: P2[], soft = false): string {
   }
   return `M${h.map((q) => `${n(q.x)} ${n(q.y)}`).join('L')}Z`;
 }
-const ringOf = (c: Cam, o: V, a: V, b: V, k = 18): P2[] => Array.from({ length: k }, (_, i) => { const t = (i / k) * 2 * Math.PI; return at2(c, add(o, add(mul(a, Math.cos(t)), mul(b, Math.sin(t))))); });
-const roundHull = (p: P2[]): string => hull(p.flatMap((q) => Array.from({ length: 12 }, (_, i) => ({ x: q.x + q.r * 1.02 * Math.cos((i * Math.PI) / 6), y: q.y + q.r * 1.02 * Math.sin((i * Math.PI) / 6), r: 0 }))), true);
+const ringOf = (c: Cam, o: V, a: V, b: V, k = 14): P2[] => Array.from({ length: k }, (_, i) => { const t = (i / k) * 2 * Math.PI; return at2(c, add(o, add(mul(a, Math.cos(t)), mul(b, Math.sin(t))))); });
+const DOZEN = Array.from({ length: 12 }, (_, i) => [Math.cos((i * Math.PI) / 6), Math.sin((i * Math.PI) / 6)]);
+const roundHull = (p: P2[]): string => hull(p.flatMap((q) => DOZEN.map(([a, b]) => ({ x: q.x + q.r * 1.02 * a, y: q.y + q.r * 1.02 * b, r: 0 }))), true);
 
 const LINE = 1.15;
-/** Shapes joined into one, with a line round the whole. */
-const joined = (d: string, fill: Color, w = LINE): Shape[] => [{ d, fill: 'ink', stroke: 'ink', w: 2 * w }, { d, fill }];
+/** Shapes joined into one, with a line round the whole: the line is painted first and the color over it (paint-order in figures.css). */
+const joined = (d: string, fill: Color, w = LINE): Shape[] => [{ d, fill, stroke: 'ink', w: Math.round(200 * w) / 100 }];
 
 // Each length of limb: how far along, how far toward the front (or, below the knee, the calf at the back), and how thick.
 type Flesh = Array<[t: number, front: number, r: number]>;
@@ -208,7 +209,7 @@ function boxShapes(c: Cam, o: V, h: V, t: Turn, color: string): Shape[] {
   const b = basis(t), ax: V[] = [mul(b.f, h[0]), mul(b.u, h[1]), mul(b.r, h[2])];
   const corner = (i: number, j: number, k: number): P2 => at2(c, add(o, add(add(mul(ax[0], i), mul(ax[1], j)), mul(ax[2], k))));
   const all = [-1, 1].flatMap((i) => [-1, 1].flatMap((j) => [-1, 1].map((k) => corner(i, j, k))));
-  const out: Shape[] = [{ d: hull(all), fill: 'ink', stroke: 'ink', w: 2 * LINE * 0.8 }];
+  const out: Shape[] = [{ d: hull(all), fill: `${color}3` as Color, stroke: 'ink', w: 2 * LINE * 0.8 }];
   const shade = [2, 1, 3];
   [b.f, b.u, b.r].forEach((nrm, a) => {
     const s = dot(nrm, c.d); if (Math.abs(s) < 0.02) return;
@@ -281,13 +282,12 @@ function markShapes(c: Cam, b: Body, m: Mark): Shape[] {
 
 /** Everything in the picture at one moment, back to front. */
 export function shapesAt(m: Move, time: number, marks = true): Shape[] {
-  const c = camera(m.camera), b = pose(poseAt(m.keys, time)), depth = (v: V) => dot(v, c.d), long = m.who === 'long';
+  const c = camera(m.camera), poseNow = poseAt(m.keys, time), b = pose(poseNow), depth = (v: V) => dot(v, c.d), long = m.who === 'long';
   const far = Math.cos(m.camera[0] * RAD) > 0.6 ? 'L' : Math.cos(m.camera[0] * RAD) < -0.6 ? 'R' : '';
   const armW = long ? 0.88 : 1, k = long ? 0.93 : 1, bias = m.bias ?? {};
   const mid = (l: Limb) => (depth(l.top) + 2 * depth(l.mid) + depth(l.end)) / 4;
   const zT = depth(b.spine[9].p) + (bias.torso ?? 0);
   const armZ = { R: mid(b.armR) + 0.03 + (bias.aR ?? 0), L: mid(b.armL) + 0.03 + (bias.aL ?? 0) }, legZ = { R: mid(b.legR) + (bias.lR ?? 0), L: mid(b.legL) + (bias.lL ?? 0) };
-  const poseNow = poseAt(m.keys, time);
   const parts: Part[] = [];
   for (const s of ['R', 'L'] as const) {
     const leg = s === 'R' ? b.legR : b.legL, shapes = legShapes(c, leg, s === 'R' ? b.footR : b.footL, far === s, long);

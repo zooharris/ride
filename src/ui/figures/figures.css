@@ -1,7 +1,7 @@
 /* The exercise figures that the app draws (24 Dec 2026). The colors match the exercise pictures already in the app; the
    mark that says what to watch is the app's own color for strength. */
 .fig { display: block; width: 100%; height: 100%; }
-.fig path { stroke-linejoin: round; stroke-linecap: round; }
+.fig path { paint-order: stroke; stroke-linejoin: round; stroke-linecap: round; }
 .fig {
   --f-ink: #20242D;  --f-skin: #E9B08C;  --f-skinFar: #CE9371;  --f-top: #3F7FC6;  --f-topFar: #336BAA;  --f-shorts: #3A4050;
   --f-shortsFar: #2C313E;  --f-hair: #4B3028;  --f-shoe: #F7F9FB;  --f-shoeFar: #DADFE7;  --f-sole: #9AA4B4;  --f-shadow: #20242D;

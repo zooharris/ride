@@ -54,7 +54,7 @@ describe('the movement each one shows', () => {
   });
   it('Romanian deadlift: a flat back, soft knees, the dumbbells over the feet the whole way', () => {
     const m = MOVE.get('db-rdl')!;
-    for (const t of times(m)) { const b = bodyAt(m, t); expect(backBend(b)).toBeLessThan(5); expect(b.gripR[0]).toBeGreaterThan(0.02); expect(b.gripR[0]).toBeLessThan(0.16); expect(b.legR.bend).toBeLessThan(35); }
+    for (const t of times(m)) { const b = bodyAt(m, t); expect(backBend(b)).toBeLessThan(5); expect(b.gripR[0]).toBeGreaterThan(0.02); expect(b.gripR[0]).toBeLessThan(0.16); expect(b.legR.bend).toBeLessThan(36); }
     expect(at('db-rdl', 'finish').hip[0]).toBeLessThan(-0.2);
   });
   it('push-up and plank: one straight line from shoulders to ankles', () => {

@@ -11,7 +11,7 @@ import { improved } from './improved';
 import type { PowerCurve } from '../data/db';
 import { addDays } from './load';
 import { CURVE_SECONDS, weekStreak, weeklyZones } from './progress';
-import { ftpGoal, zoneMix } from './progressMore';
+import { ftpGoal, MIX_RIDES, zoneMix } from './progressMore';
 import { earlyReadiness, MIN_TRAINING, type Readiness } from './readiness';
 import type { Fitness, Ride, Wellness } from './types';
 
@@ -582,7 +582,7 @@ export function mix(f: InsightFacts): Answer | undefined {
   const weeks = weeklyZones(f.rides, from, t, f.weekStartOf);
   const rides = f.rides.filter((r) => r.sport === 'ride' && r.date >= from && (r.powerZoneSeconds?.length || r.hrZoneSeconds?.length)).length;
   const m = zoneMix(weeks);
-  if (!m || rides < 6) return early('mix', `Antogo needs six rides with time in zones over the last five weeks. You have ${rides}.`, m ? `So far ${m.easy}% of your riding has been easy.` : 'No riding time in zones is on record yet.', ['enough', 'fitter'], m ? { value: `${m.easy}%`, label: 'easy so far' } : undefined);
+  if (!m || rides < MIX_RIDES) return early('mix', `Antogo needs six rides with time in zones over the last five weeks. You have ${rides}.`, m ? `So far ${m.easy}% of your riding has been easy.` : 'No riding time in zones is on record yet.', ['enough', 'fitter'], m ? { value: `${m.easy}%`, label: 'easy so far' } : undefined);
   const pieces: Piece[] = [
     { id: 'easy', points: m.easy >= 75 ? 'yes' : 'no', support: 'good', title: m.easy >= 75 ? 'Most of your riding is easy.' : 'Less of your riding is easy than the usual advice.', text: `${m.easy}% of your riding time is in zones 1 and 2. The mix Antogo calls polarized has three-quarters or more there.`, figure: { value: `${m.easy}%`, label: 'easy' }, see: { chart: 'zones', label: 'time in zones' }, spark: 'easyShare' },
     { id: 'hard', points: m.hard >= 5 ? 'yes' : 'no', support: 'good', title: m.hard >= 5 ? 'You do some hard riding.' : 'You do almost no hard riding.', text: `${m.hard}% is at zone 4 and above. The same rule asks for at least 5%: without some hard riding, the power of your hardest efforts is not trained.`, figure: { value: `${m.hard}%`, label: 'zone 4 and up' }, see: { chart: 'zones', label: 'time in zones' }, spark: 'zoneHard' },

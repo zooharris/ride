@@ -38,7 +38,7 @@ import { lastPlannedDate, projectFitness, weekSummary } from '../week';
 import { aerobicPoints, bestCurve, CURVE_LABELS, dailyLoad, ftpByDay, monthlyTotals, rollingDays, rollingMean, weekStarts, weekStreak, weeklyLoad, weeklyZones, wellnessDays } from '../../engine/progress';
 import {
   BODY_GROUPS, BODY_GROUP_LABEL, BALANCE_MIN_SESSIONS, DURABILITY_MIN_RIDES, durability, enduranceBreathRate, fitnessOnDay, ftpGoal, helpful, lateKj, planDone, ramp,
-  records, sampleDays, sessionsPerWeek, sevenDayLoad, strengthBalance, valueOn, weekMean, zoneMix, type Durability,
+  records, sampleDays, sessionsPerWeek, sevenDayLoad, strengthBalance, valueOn, weekMean, zoneMix, zoneRides, type Durability,
 } from '../../engine/progressMore';
 import { breathHistory } from '../../engine/breathHistory';
 import { buildPowerCurves, curveContext } from '../powerCurves';
@@ -589,7 +589,7 @@ export function pageFacts({ data, from, to, range, series, curves, tests, plan, 
   ].filter(Boolean).join(' · ');
 
   // zones
-  const mix = zoneMix(weeklyZones(data.rides, from, to, (d) => weekStart(d)));
+  const mix = zoneMix(weeklyZones(data.rides, from, to, (d) => weekStart(d)), zoneRides(data.rides, from, to));
   readouts.zones = mix ? `zones 1–2 ${mix.easy}% · zone 3 ${mix.mid}% · zone 4 and up ${mix.hard}% · ${mix.hoursPerWeek} h riding a week${mix.polarized ? ' · polarized' : ''}` : 'no ride time in this range';
 
   // power and records

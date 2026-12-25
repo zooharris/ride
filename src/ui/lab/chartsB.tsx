@@ -4,7 +4,7 @@ import { metricNames, midSentence, rideLoad } from '../../engine/metrics';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { addDays } from '../../engine/load';
 import { dailyLoad, rollingDays, weekStarts, weekStreak, weeklyZones } from '../../engine/progress';
-import { RECORD_EFFORTS, zoneMix } from '../../engine/progressMore';
+import { MIX_RIDES, RECORD_EFFORTS, zoneMix, zoneRides } from '../../engine/progressMore';
 import { CLIMB, carried, climbSeconds, wkgSplit } from '../../engine/weightPower';
 import { morningsAfter } from '../../engine/mornings';
 import { workoutStats } from '../../engine/workout';
@@ -142,7 +142,7 @@ function ZonesPage({ L }: { L: LabData }) {
   }, [L.data.planned, L.data.mine, first, last, weeks.length]);
   const plannedWeeks = planned[7];
   const plannedAll = planned.slice(0, 7).reduce((a, b) => a + b, 0);
-  const mix = zoneMix(weeks);
+  const mixRides = zoneRides(L.rides, weekStart(L.from), L.to), mix = zoneMix(weeks, mixRides);
   const sideMax = Math.max(1, ...done.slice(0, nz));
   const h1 = (s: number) => (s / 3600).toFixed(1);
   const ftp = knownFtp(L.profile);
@@ -208,7 +208,7 @@ function ZonesPage({ L }: { L: LabData }) {
     <ChartShell
       context={<>Zones · every week of {periodWords(L)}, by {basis === 'power' ? 'power' : basis === 'hr' ? 'heart rate' : 'breathing'}; the weeks measured against your plan, your zones against each other, and the rides behind each zone</>}
       lead={gap && Math.abs(gapPts) >= SHARE_GAP ? <>{gapPts < 0 ? 'Less' : 'More'} {gap.name.toLowerCase()} work than your calendar asked: <b style={`color:${gap.color}`}>{Math.abs(gapPts).toFixed(1)} points {gapPts < 0 ? 'short' : 'over'}</b> in the chosen weeks.</>
-        : mix && basis !== 'breath' ? <><b style={`color:${C.end}`}>{mix.easy}%</b> of your riding was easy, {mix.mid}% in zone 3 and <b style={`color:${C.vo2}`}>{mix.hard}%</b> at zone 4 and above, on {mix.hoursPerWeek} hours a week.{mix.polarized ? ' That is a polarized mix: mostly easy, some hard, little in between.' : ''}</> : <>No riding time in zones in {periodWords(L)}.</>}
+        : mix && basis !== 'breath' ? <><b style={`color:${C.end}`}>{mix.easy}%</b> of your riding was easy, {mix.mid}% in zone 3 and <b style={`color:${C.vo2}`}>{mix.hard}%</b> at zone 4 and above, {mixRides < MIX_RIDES ? `from ${plural(mixRides, 'ride')} so far` : `on ${mix.hoursPerWeek} hours a week`}.{mix.polarized ? ' That is a polarized mix: mostly easy, some hard, little in between.' : ''}</> : <>No riding time in zones in {periodWords(L)}.</>}
       readout={w ? <>
         <div class="lc-when">Week of {short(w.start)}</div>
         <div class="lc-big">{hm(w.seconds.reduce((a, b) => a + b, 0) / 3600)} <small>in zones</small></div>

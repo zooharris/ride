@@ -157,12 +157,16 @@ export function ramp(weeklyTotals: number[], n = 6): number | undefined {
 
 // ---------- the zone mix ----------
 
+/** Rides with time in zones before a mix is called by a name: two rides are not a habit (25 Dec 2026). The same number Insights asks for. */
+export const MIX_RIDES = 6;
+/** The rides from `from` to `to` that a mix is worked out from. */
+export const zoneRides = (rides: Ride[], from: string, to: string): number => rides.filter((r) => r.sport === 'ride' && r.date >= from && r.date <= to && !!(r.powerZoneSeconds?.length || r.hrZoneSeconds?.length)).length;
 /**
  * Shares of riding time in zones 1–2, zone 3, and zones 4 and up, from the weekly zone seconds. Polarized
  * (a general rule, stated in the card's explanation): at least 75% in zones 1–2, at least 5% at zone 4 and up,
- * and less time in zone 3 than at zone 4 and up.
+ * and less time in zone 3 than at zone 4 and up. `rides`: how many rides those weeks hold, when known.
  */
-export function zoneMix(weeks: Array<{ seconds: number[] }>): { easy: number; mid: number; hard: number; hoursPerWeek: number; polarized: boolean } | undefined {
+export function zoneMix(weeks: Array<{ seconds: number[] }>, rides = Infinity): { easy: number; mid: number; hard: number; hoursPerWeek: number; polarized: boolean } | undefined {
   const tot = [0, 0, 0, 0, 0, 0, 0];
   for (const w of weeks) w.seconds.forEach((s, z) => { tot[z] += s; });
   const all = tot.reduce((a, b) => a + b, 0);
@@ -171,7 +175,7 @@ export function zoneMix(weeks: Array<{ seconds: number[] }>): { easy: number; mi
   return {
     easy: Math.round(easy * 100), mid: Math.round(mid * 100), hard: Math.round(hard * 100),
     hoursPerWeek: Math.round((all / 3600 / Math.max(1, weeks.length)) * 10) / 10,
-    polarized: easy >= 0.75 && hard >= 0.05 && mid < hard,
+    polarized: rides >= MIX_RIDES && easy >= 0.75 && hard >= 0.05 && mid < hard,
   };
 }
 

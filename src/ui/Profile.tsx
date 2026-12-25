@@ -1,5 +1,6 @@
 import { useRef, useState } from 'preact/hooks';
 import type { Basis, Profile, WorkoutBlock } from '../engine/types';
+import { knownFtp, knownLthr } from '../engine/known';
 import { flattenSteps, flattenStepsWithSets, stepBreath, stepIntensity, stepTip, stepZone } from '../engine/workout';
 import { breathTargetWords } from '../engine/zones';
 
@@ -81,9 +82,9 @@ export function WorkoutProfile({ blocks, height = 72, hero = false, ratio = 6, t
     return (
       <div class="profile-tip" style={style} role="status">
         <div class="pt-title"><span class="z" style={`background:${ZONE_VAR[plain ? 0 : t.zone - 1]}`} />{t.title}</div>
-        <div class="pt-line"><span>{t.time}</span>{!plain && !s.step.allOut && !s.step.letGo && <span>{t.share} of FTP</span>}</div>
+        <div class="pt-line"><span>{t.time}</span>{!plain && !s.step.allOut && !s.step.letGo && <span>{knownFtp(targets.profile) ? `${t.share} of FTP` : `Zone ${t.zone}`}</span>}</div>
         {/* Power and heart rate with equal weight (10 Nov 2026 evening); breathing beneath when the rider has breathing zones (Step 5, 11 Nov). */}
-        <div class="pt-line"><span>{t.watts}</span>{t.bpm && <span>{t.bpm}</span>}</div>
+        <div class="pt-line">{(knownFtp(targets.profile) || plain || s.step.allOut || s.step.letGo) && <span>{t.watts}</span>}{t.bpm && (knownLthr(targets.profile) || s.step.allOut) && <span>{t.bpm}</span>}</div>
         {(() => { const b = targets.breath && !plain ? stepBreath(s.step, targets.profile) : undefined; return b ? <div class="pt-line"><span>Breathing {breathTargetWords(b)}</span></div> : null; })()}
       </div>
     );

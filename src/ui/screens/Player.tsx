@@ -11,7 +11,7 @@ import type { AppData } from '../store';
 import { allWorkouts, findWorkout } from '../store';
 import { hrAlternatives } from '../../player/alternatives';
 import type { Basis, PlannedWorkout, Profile, Workout, WorkoutStep } from '../../engine/types';
-import { clock, flattenSteps, formatDuration, stepBreath, stepIntensity, stepTargets, stepZone, workoutStats } from '../../engine/workout';
+import { cadenceBeside, clock, flattenSteps, formatDuration, stepBreath, stepIntensity, stepTargets, stepZone, workoutStats } from '../../engine/workout';
 import { rideVersion } from '../../engine/ranges';
 import { ridePowerZones } from '../../engine/zones';
 import { addDays, today } from '../../engine/load';
@@ -36,7 +36,7 @@ import { platform, phoneScreen } from '../../player/platform';
 import { usePadUpright } from '../usePad';
 import { TrainerSeg } from '../TrainerSeg';
 import { breathBand } from '../../player/timeline';
-import { targetWords } from '../../player/shown';
+import { bestWords, targetWords } from '../../player/shown';
 const mmss = (sec: number) => clock(Math.max(0, Math.round(sec)));
 import { APP_SHORT_NAME } from '../../appName';
 import { addSensor, addSimulated, breathDetails, connectSaved, disconnect, getSensors, getSlots, knownNow, loadSlots, madeUp, restoreSaved, savedDevices, setRiderNumbers, setSlot, SIM_KEY, subscribe, wakeStrap, WAKE_WORDS, type SensorState, type WakeStep } from '../../player/hub';
@@ -217,7 +217,11 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
   const allowsHr = workout.bases.includes('hr');
   // Power or heart rate (10 Nov 2026 evening): chosen here, on the opening screen, starting on the rider's default
   // whatever page the player was opened from and however the ride was sent.
-  const [basis, setBasis] = useState<Basis>(workout.bases.includes(profile.basis) ? profile.basis : workout.bases[0]);
+  // Where that one's number is not known and the other's is, on the other (24 Dec 2026): it is the one there are targets for.
+  const [basis, setBasis] = useState<Basis>(() => {
+    const has = (b: Basis) => !isUnknown(profile, b === 'power' ? 'ftp' : 'lthr'), first = workout.bases.includes(profile.basis) ? profile.basis : workout.bases[0];
+    return has(first) ? first : workout.bases.find(has) ?? first;
+  });
   const { sensors, now } = useSensors();
   const sources = pickSources(sensors, now, getSlots());
   // Step 5 (11 Nov 2026): Breathing, offered when a breathing strap is connected; it can be pressed when the ride
@@ -290,7 +294,7 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
 
   // The effort a test measures (24 Dec 2026): said before the ride, as the player says it during it.
   const measured = flattenSteps(drawn.blocks).find((st) => st.letGo);
-  const letGoSays = measured && trainerRuns ? `For the ${Math.round(measured.seconds / 60)}-minute test the trainer lets go, so that it measures you: ride the highest power you can hold evenly for the whole ${Math.round(measured.seconds / 60)} minutes, using your gears.` : '';
+  const letGoSays = measured ? `For the ${Math.round(measured.seconds / 60)}-minute test ${trainerRuns ? 'the trainer lets go, so that it measures you: ' : ''}ride the ${bestWords(basis)} you can hold evenly for the whole ${Math.round(measured.seconds / 60)} minutes${trainerRuns ? ', using your gears' : ''}.` : '';
 
   // On a phone, the screen before the ride is one screen (26 Nov 2026): the ride, your devices, how it runs, Start.
   // The steps, the test's own choice and the longer explanations open over it.
@@ -319,7 +323,7 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
     // An upright iPad has room for every step, named with its length and target (26 Nov 2026).
     const padSteps = pad && !ramp && !isStc ? buildTimeline(drawn, shownProfile).map((st) => {
       const bb = byBreath ? breathBand(st, shownProfile, scale) : undefined;
-      return { index: st.index, name: st.name, cadence: st.cadence, seconds: st.seconds, target: bb?.text ?? targetWords(st, basis, shownProfile, scale), colour: ZONE_VAR[st.zone - 1] };
+      return { index: st.index, name: st.name, cadence: cadenceBeside(st.name, st.cadence), seconds: st.seconds, target: bb?.text ?? targetWords(st, basis, shownProfile, scale), colour: ZONE_VAR[st.zone - 1] };
     }) : [];
     return (
       <>
@@ -497,6 +501,7 @@ function PreRide({ workout: given, planned, profile, sim, bt, mine, history, his
               <>
               {startable ? <p class="pl-runs">{choice.mode === 'breath-self' ? <>You ride to each breathing zone with your gears. After 20 seconds outside the zone the screen says <b>Reduce intensity</b> or <b>Increase intensity</b>.</> : choice.mode === 'hr-self' ? <>You ride to each heart-rate zone with your gears. After 20 seconds outside the zone the screen says <b>Reduce intensity</b> or <b>Increase intensity</b>.</> : choice.says.replace(/^Ready\.\s*/, '')}</p>
                 : !choice.needsPower && <p class="pl-runs muted">Choices for the trainer appear here once what the ride needs is connected.</p>}
+              {startable && letGoSays && <p class="pl-runs">{letGoSays}</p>}
               {startable && <div class="pl-runs-row"><span>Beeps before each step</span>
                 <button class={`pl-switch${prefs.sound ? ' on' : ''}`} role="switch" aria-checked={prefs.sound} aria-label="Beeps before each step" onClick={() => setSound(!prefs.sound)}><i /></button></div>}
             {choice.needsPower && alternatives.length > 0 && (
@@ -602,7 +607,7 @@ function StepList({ workout, profile, basis, byBreath }: { workout: Workout; pro
     return (
       <div key={key} class={`pl-step${inSet ? ' in-set' : ''}`}>
         <span class="z" style={`background:${ZONE_VAR[st.fixedWatts != null ? 0 : z - 1]}`} />
-        <span class="pl-step-name">{nameOf(st, z, set)}{st.cadence ? <span class="faint"> · {st.cadence} rpm</span> : null}</span>
+        <span class="pl-step-name">{nameOf(st, z, set)}{cadenceBeside(nameOf(st, z, set), st.cadence) ? <span class="faint"> · {st.cadence} rpm</span> : null}</span>
         <span class="num muted">{formatDuration(st.seconds)}</span>
         <span class="num pl-step-target">{st.allOut || st.letGo ? (st.allOut ? 'all out' : 'your best, no target') : byBreath ? (() => { const b = stepBreath(st, profile); return b ? (b.ceiling ? `up to ${Math.round(b.hi)} L/min` : `${Math.round(b.lo)}–${Math.round(b.hi)} L/min`) : `${t.watts} W`; })() : basis === 'power' ? (isUnknown(profile, 'ftp') ? `zone ${z}` : `${t.watts} W`) : (isUnknown(profile, 'lthr') || !t.bpm ? `zone ${z}, by feel` : `${t.bpm} bpm`)}</span>
       </div>
@@ -755,6 +760,13 @@ function Ready({ sensors, sources, profile, sim, bt, allSet, open, setOpen }: { 
     setAt(below >= 300 || below >= above ? { left, top: r.bottom + gap, maxHeight: below } : { left, bottom: innerHeight - r.top + gap, maxHeight: above });
   }, [open]);
   const done = () => setOpen(null);
+  // Escape closes the list, as it does every other (24 Dec 2026).
+  useEffect(() => {
+    if (!open) return;
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); setOpen(null); } };
+    addEventListener('keydown', key);
+    return () => removeEventListener('keydown', key);
+  }, [open]);
   const pickOption = async (slot: Slot, id: string, connected: boolean) => {
     done();
     if (!connected && !(await connectSaved(id))) return;

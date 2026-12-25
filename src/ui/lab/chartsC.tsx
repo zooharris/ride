@@ -126,7 +126,7 @@ export const heartChart: LabChart = {
   id: 'heart', name: 'Heart rate in full', about: 'Zones by week, every ride, and heart rate at steady power.', question: 'fitter', words: 'hr zones bpm lthr max efficiency',
   ready: (L) => {
     const n = L.rides.filter((r) => r.averageHr).length;
-    return n >= 3 ? { state: 'ok' } : n ? { state: 'some', so: `Your data so far: ${plural(n, 'activity', 'activities')} with heart rate` } : { state: 'none', why: 'Needs a heart-rate sensor or watch' };
+    return n >= 3 ? { state: 'ok' } : n ? { state: 'some', so: `Your data so far: ${plural(n, 'activity', 'activities')} with heart rate` } : { state: 'none', why: 'Needs activities recorded with heart rate' };
   },
   tile: (L) => {
     const weeks = hrWeeks(L), n = Math.max(1, weeks.length), max = Math.max(1, ...weeks.map((w) => w.seconds.reduce((a, b) => a + b, 0)));

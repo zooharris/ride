@@ -6,7 +6,7 @@ import { thisDevice } from '../../shell';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { brShown } from '../../engine/breathThresholds';
 import type { Profile, Workout, PlannedWorkout } from '../../engine/types';
-import { clock, workoutStats } from '../../engine/workout';
+import { cadenceBeside, clock, workoutStats } from '../../engine/workout';
 import { today } from '../../engine/load';
 import { breathZones, rideHrZones, zoneAt } from '../../engine/zones';
 import { Mark } from '../Brand';
@@ -21,7 +21,7 @@ import { TrainerSeg } from '../TrainerSeg';
 import { controlledTrainer, type SensorState } from '../../player/hub';
 import { cleanName } from '../../player/devices';
 import { comingWords, breathBand, cueAt, hasTarget, hrZoneOf, rampRef, rampView, targetBand, totalSeconds, type TimelineStep } from '../../player/timeline';
-import { targetWords } from '../../player/shown';
+import { bestWords, targetWords } from '../../player/shown';
 import { breathTrend } from '../../player/breathControl';
 import { CUE_WORDS, hrSlot, zoneWords } from '../../player/hrCue';
 import { metricNames } from '../../engine/metrics';
@@ -44,7 +44,7 @@ import { plannedSeconds, TRIVIAL_SECONDS } from '../../sync/syncService';
 import type { Recording, Sample } from '../../player/types';
 import type { TrainerMode } from '../../player/engine';
 import { miles } from '../../engine/units';
-import { knownFtp, knownLthr, NOT_KNOWN } from '../../engine/known';
+import { knownFtp, knownLthr, NOT_KNOWN, ZONE_FEEL } from '../../engine/known';
 import {
   answerBreath, answerHr, carryOnWithout, clearRide, refreshRide, nudgeBreath, currentRide, endRide, lapNow, pauseRide, resumeRide, setRideEffort, setRideFreeWatts, setRideLevel, setRideMode, setRideScale, skipStep, stopTest, subscribeRide, type ActiveRide,
 } from '../rideController';
@@ -60,6 +60,8 @@ export function useRide(): ActiveRide | undefined {
 const briefLoad = (name: string) => name.replace(/^Effective /, 'Eff. ');
 const mmss = (s: number) => clock(Math.max(0, Math.round(s)));
 const pct = (x: number) => `${Math.round(x * 100)}%`;
+/** A step's target as a share of FTP, a range like its watts (24 Dec 2026: it was one number beside a range); only a test's set watts are one. */
+const shareOf = (s: TimelineStep, scale: number) => (s.noFloor ? `up to ${pct(s.high * scale)}` : s.step.single ? pct(s.mid * scale) : `${Math.round(s.low * scale * 100)}–${pct(s.high * scale)}`);
 const mph = (kmh: number, p: Profile) => (miles(p) ? `${(kmh / 1.609344).toFixed(1)}` : kmh.toFixed(1));
 const speedUnit = (p: Profile) => (miles(p) ? 'mph' : 'km/h');
 const distText = (m: number, p: Profile) => (miles(p) ? `${(m / 1609.344).toFixed(1)} mi` : `${(m / 1000).toFixed(1)} km`);
@@ -277,7 +279,7 @@ function PhoneSteps({ ride, profile, title }: { ride: ActiveRide; profile: Profi
           return (
             <div key={s.index} role="listitem" class={`rp-step ${state}`}>
               {state === 'done' ? <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="var(--good)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-label="Done"><path d="M2 6.5l2.6 2.6L10 3.4" /></svg> : <i style={`background:${t.colour}`} />}
-              <div class="rp-step-n"><b>{s.name}</b>{s.cadence ? <small class="num rp-step-cad">{s.cadence} rpm</small> : null}{state === 'now' && <small class="num">Now · {t.text}</small>}{state === 'next' && <small>Next</small>}{state === 'done skipped' && <small>Skipped</small>}</div>
+              <div class="rp-step-n"><b>{s.name}</b>{cadenceBeside(s.name, s.cadence) ? <small class="num rp-step-cad">{s.cadence} rpm</small> : null}{state === 'now' && <small class="num">Now · {t.text}</small>}{state === 'next' && <small class="num">Next · {ride.noShares ? t.text : comingWords(e.step, s, t.text)}</small>}{state === 'done skipped' && <small>Skipped</small>}</div>
               <span class="num">{s.open && s.index >= cur ? UNTIL : mmss(s.seconds)}</span>
             </div>
           );
@@ -645,7 +647,7 @@ const ALL_OUT_WORDS = <><b>All out.</b> No number to hit: everything you have un
 function noTargetWords(step: TimelineStep | undefined, basis: 'power' | 'hr', control: boolean) {
   if (!step || hasTarget(step, basis)) return undefined;
   if (step.step.allOut) return ALL_OUT_WORDS;
-  if (step.step.letGo) return <><b>No target.</b> Ride the highest power you can hold evenly for the whole {Math.round(step.seconds / 60)} minutes.{control ? ' The trainer has let go: use your gears.' : ''}</>;
+  if (step.step.letGo) return <><b>No target.</b> Ride the {bestWords(basis)} you can hold evenly for the whole {Math.round(step.seconds / 60)} minutes.{control ? ' The trainer has let go: use your gears.' : ''}</>;
   return <><b>By feel, in zone {step.zone}.</b> This step is too short for heart rate to follow.</>;
 }
 
@@ -681,7 +683,7 @@ function HrHero({ ride, profile, trainerOk, bare }: { ride: ActiveRide; profile:
           </div>
           <div class="rd-band-words"><span>Too easy</span><span>{band && bpm != null ? zoneWords(bpm, band, !adjusting && ride.cueState.closing) : ''}</span><span>Too hard</span></div>
         </>
-      ) : <div class="rd-target"><span class="muted">{e.workoutDone && ride.timeline.length ? 'Workout complete: ride on, or end the ride.' : noTargetWords(step, 'hr', trainerOk && e.mode !== 'self') ?? (noNumber && zone ? `Zone ${zone}, by feel: your threshold heart rate is not known yet.` : 'Free ride: no target.')}</span></div>}
+      ) : <div class="rd-target"><span class="muted">{e.workoutDone && ride.timeline.length ? 'Workout complete: ride on, or end the ride.' : noTargetWords(step, 'hr', trainerOk && e.mode !== 'self') ?? (noNumber && zone ? `Zone ${zone}, by feel: ${ZONE_FEEL[zone - 1]}. Your threshold heart rate is not known yet.` : 'Free ride: no target.')}</span></div>}
       {/* One message slot (10 Nov 2026): an instruction, the trainer's account of itself, or nothing; its space is always kept, so nothing below moves. */}
       {(() => {
         const slot = hrSlot({ adjusting, status: ride.hr?.status, cue: step && band ? ride.cue : undefined });
@@ -865,7 +867,7 @@ function Hero({ ride, profile, trainerOk, bare }: { ride: ActiveRide; profile: P
       <div class="rd-big num">{w ?? '—'}<small>W</small></div>
       {band ? (
         <>
-          <div class="rd-target"><span class="muted">Target</span><b class="num" style={`color:${ZONE_VAR[step!.zone - 1]}`}>{band.text}</b><span class="faint">{ride.noShares ? (ergNow ? 'the trainer holds it' : '') : ergNow && !step!.step.single ? `the trainer holds ${band.mid} W` : `${pct(step!.noFloor ? step!.high * e.scale : step!.mid * e.scale)} of FTP${ergNow ? ' · the trainer holds it' : ''}`}</span></div>
+          <div class="rd-target"><span class="muted">Target</span><b class="num" style={`color:${ZONE_VAR[step!.zone - 1]}`}>{band.text}</b><span class="faint">{ride.noShares ? (ergNow ? 'the trainer holds it' : '') : ergNow && !step!.step.single ? `the trainer holds ${band.mid} W` : `${shareOf(step!, e.scale)} of FTP${ergNow ? ' · the trainer holds it' : ''}`}</span></div>
           <div class="rd-band" aria-hidden="true">
             <div class="rd-band-track" />
             <div class="rd-band-ok" style={`left:${pos(band.low)}%;width:${Math.max(2, pos(band.high) - pos(band.low))}%`} />
@@ -873,7 +875,7 @@ function Hero({ ride, profile, trainerOk, bare }: { ride: ActiveRide; profile: P
           </div>
           <div class="rd-band-words"><span>Too easy</span><span>{w != null ? (w >= band.low && w <= band.high ? 'In the range' : `${w < band.low ? band.low - w : w - band.high} W ${w < band.low ? 'under' : 'over'} the range`) : ''}</span><span>Too hard</span></div>
         </>
-      ) : <div class="rd-target"><span class="muted">{e.workoutDone && ride.timeline.length ? 'Workout complete: ride on, or end the ride.' : noTargetWords(step, 'power', trainerOk && e.mode !== 'self') ?? (noNumber && step ? `Zone ${step.zone}, ${pct(step.mid * e.scale)} of FTP, by feel: your FTP is not known yet.` : 'Free ride: no target.')}</span></div>}
+      ) : <div class="rd-target"><span class="muted">{e.workoutDone && ride.timeline.length ? 'Workout complete: ride on, or end the ride.' : noTargetWords(step, 'power', trainerOk && e.mode !== 'self') ?? (noNumber && step ? `Zone ${step.zone}, by feel: ${ZONE_FEEL[step.zone - 1]}. Your FTP is not known yet.` : 'Free ride: no target.')}</span></div>}
       {!bare && <><div class="rd-grow" /><PowerControls ride={ride} trainerOk={trainerOk} /></>}
     </section>
   );

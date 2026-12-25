@@ -373,7 +373,7 @@ const PROFILE: Array<{ key: 'p1m' | 'p5m' | 'p20m'; seconds: number; name: strin
 ];
 
 export function profile(f: InsightFacts): Answer | NotShown {
-  if (!hasPower(f)) return { id: 'profile', ask: QUESTIONS.profile, reason: 'It needs a power meter: what you are good at, and what holds you back, are read from your best efforts at different lengths.' };
+  if (!hasPower(f)) return { id: 'profile', ask: QUESTIONS.profile, reason: 'It needs rides recorded with power: what you are good at, and what holds you back, are read from your best efforts at different lengths.' };
   const a = f.assessment, pp = a.powerProfile;
   const lengths = PROFILE.filter((p) => pp.value[p.key] > 0).length;
   if (pp.confidence === 'none' || !pos(f.ftp) || lengths < 2) {

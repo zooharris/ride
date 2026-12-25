@@ -150,6 +150,11 @@ export function settledText(p: Profile, settled: UnsureNumber[]): string | undef
   return `Your ${settled.map(one).join(', and your ')}. Sessions from now on use ${settled.length > 1 ? 'them' : 'it'}.`;
 }
 
+/** How each power zone feels, 1 to 7, for a rider with no number to ride to. All out is only for the seconds of a sprint. */
+export const ZONE_FEEL = ['very easy', 'you can talk in full sentences', 'you can speak in short sentences', 'you can say only a few words', 'too hard to talk', 'very hard, for a minute or two', 'a sprint'] as const;
+/** The zones and how they feel, in one line for a ride's page. */
+export const FEEL_WORDS = `zone 1 is very easy; in zone 2 ${ZONE_FEEL[1]}; in zone 3 ${ZONE_FEEL[2]}; in zone 4 ${ZONE_FEEL[3]}; zone 5 and above is ${ZONE_FEEL[4]}`;
+
 /** Shown where a figure would be, while the number it rests on is not known. */
 export const NOT_KNOWN = 'not known yet';
 /** Why an activity has no load yet, and what gives it one (`tssBasis: 'waiting'`). */

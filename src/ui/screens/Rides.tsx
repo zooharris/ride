@@ -53,7 +53,7 @@ import { KindStack } from '../Glance';
 import { hoursLabel, type WeekSummary } from '../week';
 import { ActivityPicture } from '../Thumbs';
 import { MonthDone } from './Calendar';
-import { LIBRARY } from '../../library/workouts';
+import { LIBRARY, testNameFor } from '../../library/workouts';
 import { patchRecording } from '../../player/rides';
 import type { Recording } from '../../player/types';
 import { bestAverage, breathFields, rampBreathingFromStreams, rampResult, readAsTest, resultFromStreams, shapedLikeTest, stcResultKey, testResultKey, TEST_RESULT_VERSION, withActions, type RampContext, type TestResult } from '../../player/tests';
@@ -817,8 +817,7 @@ function ActivityTest({ ride: r, kind, streams, profile, mine }: { ride: Ride; k
   if (rec === undefined || kept === undefined || (kind === 'ramp' && !ctx)) return null;
   // 24 Dec 2026: a ride matched to a test that was not ridden as one, and does not look like one, gives no FTP. What the
   // rider already acted on (kept) stays as it was.
-  const test = LIBRARY.find((x) => x.test === kind)!;
-  if (!kept && !own && (rec || streams?.watts?.length) && !readAsTest(kind, { name: r.name, testName: test.name, rec: rec ?? undefined, recIs: rec?.workoutId ? findWorkout(mine, rec.workoutId)?.test : undefined, watts: streams?.watts, time: streams?.time })) {
+  if (!kept && !own && (rec || streams?.watts?.length) && !readAsTest(kind, { name: r.name, testName: testNameFor(kind, r.name), rec: rec ?? undefined, recIs: rec?.workoutId ? findWorkout(mine, rec.workoutId)?.test : undefined, watts: streams?.watts, time: streams?.time })) {
     return <p class="small" style="margin-top:14px">This ride doesn’t look like {kind === 'ramp' ? 'a ramp test' : 'a 20-minute test'}, so no FTP is taken from it. If it was something else, say so under Correct this activity, below.</p>;
   }
   const stored = own ?? (rec?.test?.breath && !kept?.breath ? rec.test : undefined) ?? kept ?? rec?.test;

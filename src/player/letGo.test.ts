@@ -3,10 +3,10 @@ import type { Profile, Workout } from '../engine/types';
 import { flattenSteps, LET_GO, renderIntervalsText, stepTargets } from '../engine/workout';
 import { isMeasured, rideVersion } from '../engine/ranges';
 import { hasOpenEffort } from '../export/workoutText';
-import { LIBRARY } from '../library/workouts';
+import { LIBRARY, testNameFor } from '../library/workouts';
 import { buildTimeline, hasTarget, targetBand } from './timeline';
 import { RideEngine, type TrainerMode } from './engine';
-import { heldAt, resultFromStreams, twentyMinResult } from './tests';
+import { heldAt, readAsTest, resultFromStreams, twentyMinResult } from './tests';
 import { testFound } from './testFound';
 import { agreed } from './smooth';
 import type { Recording, Sample } from './types';
@@ -72,6 +72,10 @@ describe('a 20-minute test’s result', () => {
     const { tl, samples } = samplesOf(twenties[0], legs(230), 230);
     expect(twentyMinResult({ samples }, tl).ftpEstimate).toBeGreaterThan(210);
     expect(heldAt(Array.from({ length: 1200 }, (_, i) => legs(236)(i)), [230, 236])).toBeUndefined();
+  });
+  it('a ride with either test’s own name is read as the test', () => {
+    for (const w of twenties) expect(readAsTest('20min', { name: w.name, testName: testNameFor('20min', w.name) }), w.name).toBe(true);
+    expect(readAsTest('20min', { name: 'Coffee ride', testName: testNameFor('20min', 'Coffee ride') })).toBe(false);
   });
   it('from a file with the day’s FTP: held or ridden', () => {
     const ride = (f: (i: number) => number) => [...Array(900).fill(120), ...Array.from({ length: 1200 }, (_, i) => Math.round(f(i))), ...Array(300).fill(100)];

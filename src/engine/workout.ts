@@ -205,6 +205,9 @@ export function stepShare(step: WorkoutStep): string {
   return s.single ? `${pct(middleOf(s))}%` : `${pct(s.intensity)}–${pct(s.intensityHigh ?? s.intensity)}%`;
 }
 
+/** The cadence to show beside a step's name: none where the name says it already ("Tempo, 80 rpm"). */
+export const cadenceBeside = (name: string | undefined, cadence: number | undefined): number | undefined => (cadence && !new RegExp(`\\b${cadence} rpm\\b`).test(name ?? '') ? cadence : undefined);
+
 /** Where a step sits in a repeat: its set's label, which repeat it is, and how many there are. */
 export interface StepSet { label: string; rep: number; times: number }
 
@@ -226,7 +229,7 @@ export function flattenStepsWithSets(blocks: WorkoutBlock[]): Array<{ step: Work
 export function stepTip(step: WorkoutStep, set: StepSet | undefined, profile: Profile): { title: string; time: string; share: string; watts: string; bpm: string; zone: number } {
   const zone = stepZone(step, ridePowerZones(profile));
   // A step with no name of its own inside a set takes the set's name: "Sweet spot · set 2 of 3".
-  const title = `${step.label ?? set?.label ?? `Zone ${zone}`}${set ? ` · set ${set.rep} of ${set.times}` : ''}${step.cadence ? ` · ${step.cadence} rpm` : ''}`;
+  const title = `${step.label ?? set?.label ?? `Zone ${zone}`}${set ? ` · set ${set.rep} of ${set.times}` : ''}${cadenceBeside(step.label ?? set?.label, step.cadence) ? ` · ${step.cadence} rpm` : ''}`;
   const t = stepTargets(step, profile);
   return { title, time: formatDuration(step.seconds), share: stepShare(step), watts: step.allOut ? 'All out, no target' : step.letGo ? `${LET_GO}, no target` : `${t.watts} W`, bpm: step.allOut || step.letGo ? 'no target' : t.bpm && `${t.bpm} bpm`, zone };
 }

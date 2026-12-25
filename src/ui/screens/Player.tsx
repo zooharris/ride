@@ -46,7 +46,7 @@ import { BREATH_OPTIONAL, BREATH_QUIET, cleanName, FIND_KIND, FIND_WORDS, KIND_N
 import { toast } from '../Toast';
 import { miles } from '../../engine/units';
 import { sameSessionName } from '../../engine/units';
-import { isUnknown, knownFtp } from '../../engine/known';
+import { isUnknown, knownFtp, numbersToFind } from '../../engine/known';
 import { gateWords, StcSteps } from '../StcTest';
 import { proposes, usePracticeSetup, useStcGate } from '../stcService';
 import { easyWatts, effortWatts } from '../../player/stcTest';
@@ -192,10 +192,15 @@ export function rideHistory(data: AppData, w: Workout): string[] {
 const feelSays = (sources: Partial<Record<Metric, Supplied>>): string => `You ride by feel, with your gears: each step says how hard it should feel.${sources.watts || sources.bpm || sources.speedKmh ? '' : ' Nothing is connected, so the ride records its time and nothing else.'}`;
 const LTHR_SAYS = 'You set the effort yourself, with your gears. The trainer does not hold a target.';
 
-/** What the player opens on: the rider's default where the ride works by it, unless only the other has a number to ride to. */
+/**
+ * What the player opens on: the rider's default where the ride works by it, unless only the other has a number to ride to.
+ * With neither number known, the one that the plan's test finds (25 Dec 2026): a rider with a power meter was told here that
+ * their threshold heart rate was missing, while their plan and the ride's page sent them to the Ramp Test for their FTP.
+ */
 export function startsOn(bases: Basis[], usual: Basis, profile: Profile): Basis {
   const has = (b: Basis) => !isUnknown(profile, b === 'power' ? 'ftp' : 'lthr'), first = bases.includes(usual) ? usual : bases[0];
-  return has(first) ? first : bases.find(has) ?? first;
+  const found = numbersToFind(profile), finds: Basis | undefined = found && 'test' in found ? (found.test === 'ramp' ? 'power' : 'hr') : undefined;
+  return has(first) ? first : bases.find(has) ?? (finds && bases.includes(finds) ? finds : first);
 }
 
 function PreRide({ workout: given, planned, profile, sim, bt, mine, history, historyNoHealth }: { workout: Workout; planned?: PlannedWorkout; profile: Profile; sim: boolean; bt: boolean; mine: Workout[]; history: string[]; historyNoHealth: string[] }) {

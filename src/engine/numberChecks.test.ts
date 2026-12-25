@@ -5,7 +5,7 @@ import { DEFAULT_PROFILE } from '../data/db';
 import { applyAthleteNumbers, type AthleteNumbers } from '../sync/intervals';
 import { cleanNumberText, numberProblem, parseNumberText } from '../ui/NumberBox';
 import { setupProfile } from '../ui/screens/Onboarding';
-import { forget, knownFtp, knownLthr, knownMaxHr, targetsNow, targetsStart } from './known';
+import { forget, knownFtp, knownLthr, knownMaxHr, numbersToFind, targetsNow, targetsStart } from './known';
 import { numberChecks } from './numberChecks';
 import type { Profile } from './types';
 
@@ -81,5 +81,15 @@ describe('what the player opens on', () => {
     expect(startsOn(['power', 'hr'], 'hr', ftpOnly)).toBe('power');
     expect(startsOn(['hr'], 'hr', ftpOnly)).toBe('hr');
     expect(startsOn(['power', 'hr'], 'hr', none)).toBe('hr');
+  });
+  it('with neither number, the one that the plan’s test finds (25 Dec 2026)', async () => {
+    const { startsOn } = await import('../ui/screens/Player');
+    const none = { ftp: {}, lthr: {} };
+    for (const [has, test, on] of [[{ hasPower: true, hasHr: false }, 'ramp', 'power'], [{ hasPower: true, hasHr: true }, 'ramp', 'power'], [{ hasPower: false, hasHr: true }, 'lthr', 'hr']] as const) {
+      const rider = p({ ...has, unsure: none });
+      expect(numbersToFind(rider)).toMatchObject({ test });
+      expect(startsOn(['power', 'hr'], 'hr', rider)).toBe(on);
+    }
+    expect(startsOn(['hr'], 'hr', p({ hasPower: true, unsure: none }))).toBe('hr');
   });
 });

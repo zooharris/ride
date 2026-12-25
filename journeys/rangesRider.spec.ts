@@ -75,11 +75,12 @@ test('a rider who does not know their FTP: zones by feel, no watts made up, and 
   await go(page, `#/play/workout/${RIDE}`);
   await page.locator('.pl-dev', { hasText: /Smart trainer/i }).first().click();
   await page.getByRole('menuitem', { name: /Simulated smart trainer/i }).click();
-  // The player opens this rider's rides by heart rate; by power it says what is missing.
-  await page.getByRole('button', { name: 'Power', exact: true }).first().click();
-  await expect(page.locator('.player')).toContainText('Your FTP is not known yet');
-  await expect(page.locator('.player')).toContainText('This ride\'s watts are percentages of it, so there is nothing to hold you to. The Ramp Test in the Library finds it.');
-  await expect(page.getByRole('button', { name: 'Start ride' })).toHaveCount(0);
+  // The player opens this rider's rides by power, as their plan's test finds the FTP. The ride starts, by feel: no watts, and nothing held (25 Dec 2026).
+  await expect(page.getByRole('button', { name: 'Power', exact: true }).first()).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.player')).toContainText('You ride by feel, with your gears: each step says how hard it should feel.');
+  await expect(page.locator('.player')).not.toContainText(/threshold heart rate/i);
+  expect(await settled(page, '.player')).not.toMatch(number);
+  await expect(page.getByRole('button', { name: 'Start ride' })).toBeVisible();
   await looksRight(s, info, 'The player, no FTP');
   // The rider types the FTP they learn, and the same page has its watts.
   await go(page, '#/settings');

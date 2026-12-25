@@ -3465,7 +3465,8 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
 @media (max-width: 599px) {
   .month-cell { padding-left: 2px; padding-right: 2px; }
   .month-item .mi-top { flex-wrap: wrap; gap: 2px 3px; }
-  .month-item .mi-top .mi-name { flex: 1 0 100%; font-size: 9.5px; }
+  .month-item .mi-top .mi-name { flex: 1 0 100%; font-size: 9px; letter-spacing: -0.02em; }
+  .month-item.has-pic { border-left-width: 0; }
 }
 /* A week of a plan just built: its pictures go under its words where the two do not fit side by side. */
 @media (max-width: 599px) {

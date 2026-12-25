@@ -1,0 +1,8 @@
+# Day and Night of the screens that are drawn alike in every look but Red night (25 Dec).
+key:day,night
+car:day,night
+paused:day,night
+summary:day,night
+ready-loaded:day,night
+music:day,night
+wristdown:day,night

@@ -29,7 +29,8 @@ enum Pictures {
                           "map-hood-far", "map-hood-middle", "map-hood-near", "map-hood-far-route", "map-hood-middle-route", "map-hood-near-route",
                           "map-soap-far", "map-soap-middle", "map-soap-near", "map-soap-far-route", "map-soap-middle-route", "map-soap-near-route",
                           "map-off", "map-back",
-                          "confirmend", "waiting", "wristdown", "remote", "music", "chooser", "summary", "check"]
+                          "confirmend", "waiting", "wristdown", "remote", "music", "chooser", "summary", "check",
+                          "zone1", "zone2", "zone3", "zone4", "zone5", "zone6", "zone7", "nozone", "radarlost", "wristdown-workout", "wristdown-map", "remote-paused"]
 
     struct Sample: Decodable {
         struct Scene: Decodable {
@@ -92,7 +93,7 @@ enum Pictures {
             trail = s.trail
         }
         switch screen {
-        case "workout", "carturn", "turn":
+        case "workout", "carturn", "turn", "wristdown-workout":
             f["wk"] = ["i": 2, "n": 4, "dur": 720, "name": "Sweet spot 3 × 12", "step": "Sweet spot", "low": 232, "high": 248, "unit": "W", "left": 437, "totalLeft": 2140, "standing": "on", "next": "Recovery · 4:00", "held": false, "done": false] as [String: Any]
             f["tn"] = ["id": 3, "kind": "left", "inM": screen == "workout" ? 180 : 320, "road": turnRoad, "words": "Left onto \(turnRoad)", "near": true] as [String: Any]
             page = screen == "turn" ? "w-turn" : "w-workout"
@@ -117,10 +118,18 @@ enum Pictures {
         case "two": page = "w-two"
         case "one": page = "w-one"
         case "key": page = "w-key"
+        // The key numbers in each zone's color, and with none (25 Dec, for the edge beside the clock).
+        case "zone1", "zone2", "zone3", "zone4", "zone5", "zone6", "zone7":
+            let n = Int(String(screen.last!))!
+            f["z"] = ["by": "power", "n": n, "name": ["Recovery", "Endurance", "Tempo", "Threshold", "VO2max", "Anaerobic", "Sprint"][n - 1],
+                      "col": ["#d3dcec", "#3B8FFF", "#2EE6A6", "#FFC53D", "#FF9636", "#FF4D6A", "#D17BFF"][n - 1]] as [String: Any]
+            page = "w-key"
+        case "nozone": f.removeValue(forKey: "z"); page = "w-key"
+        case "wristdown-map": useScene("middle", withRoute: true); page = "w-map"
         default: break
         }
         if screen == "car" || screen == "carturn" { f["car"] = ["eta": 6, "n": 2, "lit": 5] as [String: Any] }
-        if screen == "paused" || screen == "confirmend" { f["st"] = "paused"; f["mv"] = false }
+        if screen == "paused" || screen == "confirmend" || screen == "remote-paused" { f["st"] = "paused"; f["mv"] = false }
         if ["splash", "summary"].contains(screen) || screen.hasPrefix("ready") {
             f["st"] = "idle"
             if screen == "summary" { f["fin"] = ["at": Date().timeIntervalSince1970 * 1000, "how": "saved", "im": true, "rt": 4362, "d": 37980, "asc": 378, "pw": 214, "hr": 141] as [String: Any] }
@@ -179,8 +188,9 @@ struct PictureScreen: View {
         case "paused": PausedView()
         case "confirmend": ConfirmEndView()
         case "waiting": WaitingView()
-        case "wristdown": WristDownView()
-        case "remote": RemoteView()
+        case "wristdown", "wristdown-workout", "wristdown-map": WristDownView()
+        case "radarlost": RadarLostView()
+        case "remote", "remote-paused": RemoteView()
         case "music": MusicView()
         case "chooser": FieldChooserView(slot: RideModel.Slot(page: "w-key", place: 0))
         case "summary": if let e = m.frame?.fin { SummaryView(end: e) }

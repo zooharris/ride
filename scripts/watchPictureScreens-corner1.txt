@@ -1,0 +1,7 @@
+# The clock's corner, quick look (25 Dec): the screens that say most about it.
+key:black,red
+car:black
+paused:black
+summary:black
+remote:black
+map-middle:day

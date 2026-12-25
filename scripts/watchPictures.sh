@@ -23,9 +23,29 @@ def first(c):
     return ''
 s=first(['Apple Watch SE 3 (40mm)','Apple Watch SE (40mm) (2nd generation)','Apple Watch Series 6 (40mm)'])
 l=first(['Apple Watch Ultra 3 (49mm)','Apple Watch Ultra 2 (49mm)'])
-print(s.split('|')[0]+'|small|'+s.split('|')[1]); print(l.split('|')[0]+'|large|'+l.split('|')[1])")
+print(s.split('|')[0]+'|small|'+s.split('|')[1]); print(l.split('|')[0]+'|large|'+l.split('|')[1])
+# Every watch size sold with watchOS 26 (25 Dec), each under its own millimetres: SIZES=all, or SIZES=40,46.
+for mm,c in [('40',['Apple Watch SE 3 (40mm)','Apple Watch SE (40mm) (2nd generation)']),('41',['Apple Watch Series 9 (41mm)','Apple Watch Series 8 (41mm)']),('42',['Apple Watch Series 11 (42mm)','Apple Watch Series 10 (42mm)']),
+             ('44',['Apple Watch SE 3 (44mm)','Apple Watch SE (44mm) (2nd generation)']),('45',['Apple Watch Series 9 (45mm)','Apple Watch Series 8 (45mm)']),('46',['Apple Watch Series 11 (46mm)','Apple Watch Series 10 (46mm)']),('49',['Apple Watch Ultra 3 (49mm)','Apple Watch Ultra 2 (49mm)'])]:
+    x=first(c)
+    if x: print(x.split('|')[0]+'|'+mm+'|'+x.split('|')[1])")
 # SIZES=small or SIZES=large: one watch only (a quick run).
-[ -n "${SIZES:-}" ] && [ "$SIZES" != "both" ] && PICK=$(echo "$PICK" | grep "|$SIZES|")
+case "${SIZES:-}" in
+  ""|both) PICK=$(echo "$PICK" | grep -E '[|](small|large)[|]') ;;
+  all) PICK=$(echo "$PICK" | grep -E '[|][0-9]+[|]') ;;
+  *) PICK=$(echo "$PICK" | grep -E "[|]($(echo "$SIZES" | tr , '|'))[|]") ;;
+esac
+# The watch simulator shows the machine's own time whatever "status_bar" is told, so for the widest clock (four digits)
+# the machine's time zone is set to one where the hour is HOUR (such as 10 or 22) before the simulators start.
+if [ -n "${HOUR:-}" ]; then
+  Z=$(python3 -c "
+import datetime,sys
+d=(int('$HOUR')-datetime.datetime.now(datetime.timezone.utc).hour)%24
+print('Etc/GMT-%d'%d if d<=14 else 'Etc/GMT+%d'%(24-d))")
+  sudo systemsetup -settimezone "$Z" > /dev/null 2>&1 || true
+  sudo ln -sf "/usr/share/zoneinfo/$Z" /etc/localtime || true
+  echo "time zone $Z, now $(date)" | tee "$OUT/time.txt"
+fi
 echo "$PICK" | tee "$OUT/watches.txt"
 echo "$PICK" | while IFS='|' read -r TYPE SIZE NAME; do
   [ -z "$TYPE" ] && continue

@@ -16,7 +16,15 @@ on:
         required: false
         default: ''
       sizes:
-        description: 'small, large, or both (empty)'
+        description: 'small, large, both (empty), all (every watch size), or millimetres such as 40,46'
+        required: false
+        default: ''
+      hour:
+        description: 'The hour the watch clock shows (10 or 22 for its widest); empty for the time it is'
+        required: false
+        default: ''
+      wait:
+        description: 'Seconds to wait before each picture (empty: 5)'
         required: false
         default: ''
 
@@ -64,18 +72,27 @@ jobs:
           echo "APP=$APP" >> $GITHUB_ENV
       - name: The pictures
         if: always()
-        timeout-minutes: 60
+        timeout-minutes: 150
         env:
           MESSAGE: ${{ github.event.head_commit.message }}
           LIST_IN: ${{ github.event.inputs.list }}
           SIZES_IN: ${{ github.event.inputs.sizes }}
+          HOUR: ${{ github.event.inputs.hour }}
+          WAIT: ${{ github.event.inputs.wait }}
         run: |
           LIST="$LIST_IN"; [ -z "$LIST" ] && LIST=$(printf '%s' "$MESSAGE" | grep -o '\[pictures [a-z0-9-]*\]' | head -1 | sed 's/\[pictures \(.*\)\]/\1/')
-          SIZES="$SIZES_IN"; [ -z "$SIZES" ] && SIZES=$(printf '%s' "$MESSAGE" | grep -o '\[sizes [a-z]*\]' | head -1 | sed 's/\[sizes \(.*\)\]/\1/')
+          SIZES="$SIZES_IN"; [ -z "$SIZES" ] && SIZES=$(printf '%s' "$MESSAGE" | grep -o '\[sizes [a-z0-9,]*\]' | head -1 | sed 's/\[sizes \(.*\)\]/\1/')
           FILE=scripts/watchPictureScreens.txt; [ -n "$LIST" ] && [ -f "scripts/watchPictureScreens-$LIST.txt" ] && FILE="scripts/watchPictureScreens-$LIST.txt"
           echo "screens from $FILE, sizes ${SIZES:-both}" | tee pictures/list.txt
           SCREENS=$(grep -v '^#' "$FILE" | tr '\n' ' ')
           SIZES="$SIZES" WAIT=${WAIT:-5} bash scripts/watchPictures.sh "$APP" pictures $SCREENS 2>&1 | tail -40
+      - uses: actions/upload-artifact@v4
+        if: always()
+        continue-on-error: true
+        with:
+          name: watch-pictures
+          path: pictures
+          retention-days: 14
       - name: The pictures, kept where they can be read
         if: always()
         continue-on-error: true

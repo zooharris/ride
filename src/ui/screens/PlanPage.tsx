@@ -8,7 +8,7 @@ import type { AppData } from '../store';
 import { findWorkout, sessionHref, setCurrentEquipment } from '../store';
 import { judgedOn } from '../../engine/eventPriority';
 import { builtAsAWords, priorityWords, willChangeWords } from '../../engine/priorityWords';
-import { applyPlan, builtGoal, cancelPlan, changeSig, redatedName, freshData, getActivePlan, getPlans, giveName, planIn, putPlan, rebuildPlan, rejectChanges, stayWords, renamePlan, replan, type ActivePlan, type PlanWeekSummary, plannedFitness } from '../planService';
+import { applyPlan, builtGoal, cancelPlan, changeSig, redatedName, freshData, AFTER_LABEL, getActivePlan, getPlans, giveName, lastDayOf, planIn, putPlan, rebuildPlan, rejectChanges, stayWords, renamePlan, replan, type ActivePlan, type PlanWeekSummary, plannedFitness } from '../planService';
 import { changeKeys, type Change, type Replan } from '../../engine/adapt';
 import { weekSummary, type Availability, type AwayRange, type Plan as GeneratedPlan, type PlannedSession } from '../../engine/planner';
 import { contribution } from '../../engine/contribution';
@@ -34,7 +34,7 @@ import { AwayFields, GOAL_KIND_LABEL, GoalFields, WeekFields } from '../PlanForm
 import { NameSheet } from '../NameSheet';
 import { ask, useUnsaved } from '../ask';
 
-const statusOfPlan = (p: ActivePlan) => { const t = today(); return p.goalDate < t ? 'finished' : p.start > t ? 'upcoming' : 'current'; };
+const statusOfPlan = (p: ActivePlan) => { const t = today(); return lastDayOf(p) < t ? 'finished' : p.start > t ? 'upcoming' : 'current'; };
 const goalLine = (p: ActivePlan) => p.goal.kind === 'event' ? `${p.goal.name || 'Event'} on ${fmtDate(p.goal.date, { month: 'long', day: 'numeric' })}` : GOAL_KIND_LABEL[p.goal.kind];
 const range = (r: AwayRange) => r.from === r.to ? fmtDate(r.from, { month: 'short', day: 'numeric' }) : `${fmtDate(r.from, { month: 'short', day: 'numeric' })} to ${fmtDate(r.to, { month: 'short', day: 'numeric' })}`;
 
@@ -115,7 +115,7 @@ export function PlanPage({ data, id, editing }: { data: AppData; id: string; edi
         {status !== 'finished' && <button class="btn danger sm" onClick={cancel} disabled={busy}>Cancel plan</button>}
       </div>
 
-      {plan.goal.kind === 'event' && <p class="muted small" style="margin-top:12px">{eventWords(plan)}</p>}
+      {plan.goal.kind === 'event' && <p class="muted small" style="margin-top:12px">{eventWords(plan, sessions)}</p>}
       {plan.away && plan.away.length > 0 && (
         <p class="muted small" style="margin-top:12px">Away: {plan.away.map((r) => `${range(r)}${r.note ? ` (${r.note})` : ''}`).join('; ')}.</p>
       )}
@@ -135,7 +135,7 @@ export function PlanPage({ data, id, editing }: { data: AppData; id: string; edi
         <section class="section">
           <h2 style="margin-bottom:12px">Weekly {midSentence(metricNames().load)}</h2>
           <div class="panel">
-            <PlanTimeline weeks={weeks} goalDate={plan.goalDate} event={plan.goal.kind === 'event' ? (plan.goal.name || 'Event') : undefined} bars />
+            <PlanTimeline weeks={weeks.filter((w) => w.start <= plan.goalDate)} goalDate={plan.goalDate} event={plan.goal.kind === 'event' ? (plan.goal.name || 'Event') : undefined} bars />
             <How>{metricNames().load} planned for each week as it stands on your calendar now, colored by phase. Tap or hover over a week for its name and figure.</How>
           </div>
         </section>
@@ -194,11 +194,11 @@ export function PlanPage({ data, id, editing }: { data: AppData; id: string; edi
 }
 
 /** What the event's priority did to this plan, from its own weeks; for a plan built before priorities counted, that it did nothing. */
-function eventWords(plan: ActivePlan): string {
+function eventWords(plan: ActivePlan, after: PlannedWorkout[]): string {
   const goal = plan.goal, built = builtGoal(plan);
   if (goal.kind !== 'event' || built.kind !== 'event') return '';
   if (!plan.builtFor && goal.priority !== 'A') return builtAsAWords(goal.priority);
-  return priorityWords({ priority: built.priority, date: goal.date, weeks: plan.weeks ?? [], from: plan.start, eventMinutes: plan.eventMinutes });
+  return priorityWords({ priority: built.priority, date: goal.date, weeks: plan.weeks ?? [], from: plan.start, eventMinutes: plan.eventMinutes, ...(plan.easyAfter ? { after: after.filter((p) => p.date > goal.date).map((p) => ({ date: p.date, kind: 'any' })) } : {}) });
 }
 
 /** The plan's weeks with each week's load as it stands on the calendar now (moves and swaps included). */
@@ -216,7 +216,7 @@ function weeksOf(plan: ActivePlan, sessions: PlannedWorkout[], mine: Workout[], 
   return starts.map((ws) => {
     const st = stored.get(ws);
     const lab = st?.label || label.get(ws) || '';
-    const phase = st?.phase ?? ((['recovery', 'taper', 'peak', 'build', 'base'] as const).find((ph) => lab.toLowerCase().startsWith(ph)) ?? 'base');
+    const phase = st?.phase ?? ((['recovery', 'taper', 'peak', 'build', 'base'] as const).find((ph) => lab.toLowerCase().startsWith(ph)) ?? (lab === AFTER_LABEL ? 'recovery' : 'base'));
     // The week's sentence is read from the calendar as it stands, so a plan placed before the sentences existed, and a week rearranged by hand, both read true.
     const inWeek = sessions.filter((s) => weekStart(s.date) === ws);
     const summary = inWeek.length ? calendarWeekSummary(inWeek, mine, ws, plan, plan.goal.kind === 'event' ? plan.goal : undefined) : st?.summary;
@@ -381,7 +381,7 @@ function EditPlan({ data, plan }: { data: AppData; plan: ActivePlan }) {
 
 /** "3½ hours easy, a 3-hour long ride, two hard days (threshold), one strength session, mobility, two rest days." from what is on the calendar. */
 function calendarWeekSummary(entries: PlannedWorkout[], mine: Workout[], ws: string, plan: Pick<ActivePlan, 'start' | 'goalDate' | 'away'>, event?: { date: string; name: string }): string {
-  const items = entries.map((p) => ({ p, w: findWorkout(mine, p.workoutId) })).filter((x): x is { p: PlannedWorkout; w: Workout } => !!x.w);
+  const items = entries.filter((p) => !event || p.date <= event.date || weekStart(event.date) !== ws).map((p) => ({ p, w: findWorkout(mine, p.workoutId) })).filter((x): x is { p: PlannedWorkout; w: Workout } => !!x.w);
   const rides = items.filter((x) => x.w.kind === 'ride');
   const minutesOf = (w: Workout) => contribution(w).minutes;
   // The long ride: the week's longest mostly-easy ride of an hour and a half or more, and a second of two hours or more.

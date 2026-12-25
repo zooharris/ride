@@ -144,7 +144,7 @@ const isOpeners = (w: Workout) => w.name === 'Openers' || w.subtitle === 'Opener
 /** How much longer than one of the short-day rides a day may be and still be one it is for, minutes. */
 const SHORT_DAY_SLACK = 10;
 /** A day ridden outdoors takes no ride that is for the trainer only (24 Dec 2026), unless a plan already placed has it on that day: a placed plan keeps its sessions. */
-const fitsSetting = (w: Workout, s: Pick<Slot, 'outdoor' | 'has' | 'minutes'>) => !s.outdoor || (w.setting !== 'indoor' && !forTrainerOnly(w) && (!OUTDOORS_ON_SHORT_DAYS.has(w.id) || s.minutes <= contribution(w).minutes + SHORT_DAY_SLACK || !!s.has?.has(w.id))) || (!!w.indoorWhy && w.setting !== 'indoor' && !!s.has?.has(w.libraryId ?? w.id));
+export const fitsSetting = (w: Workout, s: Pick<Slot, 'outdoor' | 'has' | 'minutes'>) => !s.outdoor || (w.setting !== 'indoor' && !forTrainerOnly(w) && (!OUTDOORS_ON_SHORT_DAYS.has(w.id) || s.minutes <= contribution(w).minutes + SHORT_DAY_SLACK || !!s.has?.has(w.id))) || (!!w.indoorWhy && w.setting !== 'indoor' && !!s.has?.has(w.libraryId ?? w.id));
 /** The day a ride is wanted for, as far as choosing one goes. */
 export type Day = Pick<Slot, 'minutes' | 'outdoor' | 'has'>;
 /** The rides a hard day can choose from. */

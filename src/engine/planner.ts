@@ -6,9 +6,9 @@ import type { SessionType } from './generate';
 import { addDays, carryForward, fitnessSeries } from './load';
 import type { Basis, Equipment, Family, Fitness, Profile, SessionKind, Workout } from './types';
 import { eventWeekNeeds, planNeeds, type WeekNeeds } from './needs';
-import { B_EASE_DAYS, cutWeek, easesFrom, easingNeeds, joinNeeds, judgedOn, LONG_EVENT_MINUTES, priorityOf, type Priority } from './eventPriority';
+import { B_EASE_DAYS, B_EASY_AFTER, cutWeek, EASY_AFTER_MINUTES, easyDaysFollow, easesFrom, easingNeeds, joinNeeds, judgedOn, LONG_EVENT_MINUTES, priorityOf, type Priority } from './eventPriority';
 import { formWords, noTargetWords, priorityWords } from './priorityWords';
-import { DEFAULT_PREFS, easyRides, hoursWords, LTHR_TEST, longWords, shopWeek, type Prefs, type ShopContext, type ShopLibrary, type ShopResult, type Slot, type Unmet } from './shop';
+import { DEFAULT_PREFS, easyRides, fitsSetting, hoursWords, LTHR_TEST, longWords, shopWeek, type Prefs, type ShopContext, type ShopLibrary, type ShopResult, type Slot, type Unmet } from './shop';
 import { alreadyFitWords, closeGap, fewerHardWords, fitnessWords, forDate, noStrengthWords, phaseNote, whenWords, type Eases } from './planWords';
 import { contribution } from './contribution';
 import { withinStc, type RiderStc } from './stcRule';
@@ -121,6 +121,8 @@ export interface PlanRequest {
   stc?: Stc;
   /** The test's length on its own card for this rider, in minutes (24 Dec 2026), for the sentence that says no day can hold it. Absent: as the Library writes it. */
   testMinutes?: number;
+  /** Two easy days after a B event (26 Dec 2026). A new plan has them; one checked again has them only when it was built with them. */
+  easyAfter?: boolean;
   /** What the rider has actually done this week up to today, planned or not, so the days left can respond to it. */
   done?: Array<{ date: string; tss: number; seconds: number; intensity?: number; kind?: SessionKind }>;
 }
@@ -185,6 +187,8 @@ export interface Plan {
   /** An event's plan: the priority it was built for, and what that did, in words. */
   priority?: Priority;
   priorityWords?: string;
+  /** The easy rides of the two days after a B event, which are not part of its weeks. Absent: the plan was not built with those days; empty: both are rest. */
+  after?: PlannedSession[];
   /** Whether it chose from the rides added for short days (24 Dec 2026). Absent: it did not. */
   shortDays?: boolean;
 }
@@ -532,7 +536,28 @@ function layPlan(req: PlanRequest, lighter?: Map<string, number>): Plan {
   if (over) decisions.push(over);
   const days = Math.max(1, Math.round((Date.parse(peakPoint?.date ?? goalDate) - Date.parse(projFrom)) / 864e5));
   const { advice, fix } = buildAdvice({ v: verdict, d, projected: projectedCtl, longest: longestPlanned, form: formOnDay, goal, given: daysWithTime.reduce((t, i) => t + av.hours[i], 0), weeks, fitness: a.fitness.ctl, days, bigSlot: (bigSlots[0] ?? 0) * 60, usual: a.longestRide.confidence === 'none' ? 0 : a.longestRide.value, eases });
-  return { weeks, demand: { ...d, why: goalWhy(goal, d.why, weeks, projectedCtl > Math.round(a.fitness.ctl)) }, projection, goalDate, requiredCtl: required, ...(goal.kind === 'event' ? { priority, priorityWords: priorityWords({ priority, date: goalDate, weeks, eventMinutes: d.eventHours * 60 }) } : {}), projectedCtl, formOnDay, longestPlanned, verdict, advice, ...(fix ? { fix } : {}), decisions, qualityScores, limiters: a.limiters, family: family(), scoring: plannedScoring(), ...(family() === 'effective' && numbersSet() !== 1 ? { numbers: numbersSet() } : {}), ...(shortDayRides() ? { shortDays: true } : {}) };
+  // After a B event: a short easy ride on each of two days that the rider can ride, and otherwise rest.
+  const after = priority === 'B' && easyDaysFollow(goal) && (req.easyAfter ?? !fixed) ? easyAfterDays(goalDate, (date) => {
+    const dw = dow(date), free = !(req.away ?? []).some((r) => date >= r.from && date <= r.to) && slotsAll.includes(dw);
+    return free ? { minutes: Math.min(EASY_AFTER_MINUTES, av.hours[dw] * 60), outdoor: av.outdoor[dw] ?? false } : undefined;
+  }, library.rides, picks) : undefined;
+  return { weeks, ...(after ? { after } : {}), demand: { ...d, why: goalWhy(goal, d.why, weeks, projectedCtl > Math.round(a.fitness.ctl)) }, projection, goalDate, requiredCtl: required, ...(goal.kind === 'event' ? { priority, priorityWords: priorityWords({ priority, date: goalDate, weeks, ...(after ? { after: after.map((s) => ({ date: s.date, kind: s.kind })) } : {}), eventMinutes: d.eventHours * 60 }) } : {}), projectedCtl, formOnDay, longestPlanned, verdict, advice, ...(fix ? { fix } : {}), decisions, qualityScores, limiters: a.limiters, family: family(), scoring: plannedScoring(), ...(family() === 'effective' && numbersSet() !== 1 ? { numbers: numbersSet() } : {}), ...(shortDayRides() ? { shortDays: true } : {}) };
+}
+
+/** The days after a B event: on each one the longest recovery ride of the Library that fits it, and not one ridden just before. */
+function easyAfterDays(event: string, slot: (date: string) => { minutes: number; outdoor: boolean } | undefined, rides: Workout[], picks: Array<{ date: string; id: string }>): PlannedSession[] {
+  const out: PlannedSession[] = [], used = new Set(picks.filter((p) => p.date >= addDays(event, -7)).map((p) => p.id));
+  for (let k = 1; k <= B_EASY_AFTER; k++) {
+    const date = addDays(event, k), day = slot(date);
+    if (!day) continue;
+    const fit = rides.filter((w) => w.family === 'recovery' && !harderPart(w) && fitsSetting(w, day) && contribution(w).minutes <= day.minutes)
+      .sort((a, b) => Number(used.has(a.id)) - Number(used.has(b.id)) || contribution(b).minutes - contribution(a).minutes || (a.id < b.id ? -1 : 1))[0];
+    if (!fit) continue;
+    used.add(fit.id);
+    const c = contribution(fit);
+    out.push({ date, kind: 'ride', type: 'recovery', workout: fit, seconds: Math.round(c.minutes * 60), tss: Math.round(c.tss), reason: `An easy ride, because the event ${k === 1 ? 'was the day before' : 'was two days before'}.` });
+  }
+  return out;
 }
 
 /**

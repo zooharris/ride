@@ -15,7 +15,7 @@ import { allWorkouts, findWorkout, setCurrentEquipment, subscribe } from '../sto
 
 import { assess, LIMITER_LABEL, type Assessment } from '../../engine/assessment';
 import { changedSince, findingsOf, limiterChanged, pastTense, type Finding, type PlanFindings } from '../../engine/findings';
-import { applyPlan, buildPlan, cancelPlan, changeSig, datedPlanName, defaultPlanName, ensureFindings, type Recommended, freshData, getActivePlan, getPlans, markChecked, planIn, planScale, overlapping, rejectChanges, renamePlan, replan, type ActivePlan } from '../planService';
+import { applyPlan, buildPlan, cancelPlan, changeSig, datedPlanName, defaultPlanName, ensureFindings, type Recommended, freshData, getActivePlan, getPlans, lastDayOf, markChecked, planIn, planScale, overlapping, rejectChanges, renamePlan, replan, type ActivePlan } from '../planService';
 import { changeKey, type Change, type Replan } from '../../engine/adapt';
 import type { Availability, Plan as GeneratedPlan } from '../../engine/planner';
 import { judgedOn } from '../../engine/eventPriority';
@@ -138,7 +138,7 @@ export function Plan({ data }: { data: AppData }) {
   // As it is read here: the Ramp Test as this rider would ride it. What goes on the calendar is `plan` itself.
   const seen = plan && shownPlan(plan, profile, av.outdoor);
   const planStart = plan ? (plan.weeks[0]?.sessions[0]?.date ?? plan.weeks[0]?.start) : startDate;
-  const clash = plan ? overlapping(plans, planStart, plan.goalDate) : undefined;
+  const clash = plan ? overlapping(plans, planStart, lastDayOf({ goalDate: plan.goalDate, ...(plan.after ? { easyAfter: true as const } : {}) })) : undefined;
   async function apply() {
     if (!plan || clash) return;
     setBusy(true);
@@ -199,7 +199,7 @@ export function Plan({ data }: { data: AppData }) {
           <div class="stack">
             {plans.map((p) => {
               const t = today();
-              const status = p.goalDate < t ? 'finished' : p.start > t ? 'upcoming' : 'current';
+              const status = lastDayOf(p) < t ? 'finished' : p.start > t ? 'upcoming' : 'current';
               const isActive = active?.id === p.id;
               return (
                 <div class={`panel${isActive ? ' accent' : ''}`} key={p.id}>
@@ -314,7 +314,7 @@ export function Plan({ data }: { data: AppData }) {
                     <div style="margin-top:10px">
                       <p class="faint small" style="margin-bottom:8px">{w.note}</p>
                       <div class="stack">
-                        {w.sessions.map((s) => (
+                        {[...w.sessions, ...(w === seen!.weeks[seen!.weeks.length - 1] ? seen!.after ?? [] : [])].map((s) => (
                           <div class="cal-item" key={s.date + s.kind + s.workout.id} style="cursor:default">
                             {s.kind === 'ride' ? <WorkoutProfile blocks={s.workout.blocks} height={28} ratio={2.2} /> : <KindDot kind={s.kind} big />}
                             <div class="t">

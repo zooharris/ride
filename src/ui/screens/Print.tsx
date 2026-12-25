@@ -6,7 +6,7 @@ import { BackLink } from '../BackLink';
 import { useEffect, useState } from 'preact/hooks';
 import type { AppData } from '../store';
 import { findWorkout } from '../store';
-import { getPlans, type ActivePlan } from '../planService';
+import { getPlans, lastDayOf, type ActivePlan } from '../planService';
 import { addDays, today } from '../../engine/load';
 import { DAY_SHORT, dayOrder, weekStart } from '../derived';
 import { APP_NAME } from '../../appName';
@@ -34,7 +34,7 @@ export function PrintView({ data, planId, params }: { data: AppData; planId?: st
 
   // Every session in the plan's date range, plan-made or added by hand, grouped by week from the plan's first week day (the rider's choice of Monday or Sunday).
   const first = weekStart(plan.start);
-  const last = plan.goalDate;
+  const last = lastDayOf(plan);
   const sessions = data.planned.filter((p) => p.date >= first && p.date <= last);
   const workoutOf = (p: PlannedWorkout) => findWorkout(data.mine, p.workoutId);
   const weeks: Array<{ index: number; start: string; days: PlannedWorkout[][]; hours: number; tss: number; phase?: string }> = [];

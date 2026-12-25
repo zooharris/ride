@@ -3,7 +3,7 @@ import { metricNames, midSentence } from '../../../engine/metrics';
 import type { Article } from '../articles';
 import { Facts, Note, Sec, Step, Steps, Table } from '../parts';
 import { Shot } from '../Shot';
-import { EASE_DAYS, EASY_MIDDLE, EASY_RIDDEN_PCT, EASY_TOP_PCT, EXAMPLE_FTP, LEAST_ROAD, LEAST_TRAINER, points, RANGE_KINDS, REAL_RPM, REAL_STEP_POINTS, SPRINT_SECONDS, STC_MOST, SWEET_MIDDLE, wattsAt } from '../figures';
+import { EASE_DAYS, EASY_AFTER, EASY_AFTER_WORDS, EASY_MIDDLE, EASY_RIDDEN_PCT, EASY_TOP_PCT, EXAMPLE_FTP, LEAST_ROAD, LEAST_TRAINER, points, RANGE_KINDS, REAL_RPM, REAL_STEP_POINTS, SPRINT_SECONDS, STC_MOST, SWEET_MIDDLE, wattsAt } from '../figures';
 import { COACH_KEEPS, keyWords } from '../../dataWords';
 
 /**
@@ -342,16 +342,16 @@ export const TRAINING_PAGES: Article[] = [
     ),
   }),
   page('plan', P_HOW, {
-    id: 'plan-priority', title: 'An event’s priority: A, B or C', summary: 'The priority you give an event decides how much the plan eases before it.', related: ['plan-goal', 'plan-shape', 'changing-edit'],
+    id: 'plan-priority', title: 'An event’s priority: A, B or C', summary: 'The priority you give an event decides how much the plan eases for it.', related: ['plan-goal', 'plan-shape', 'changing-edit'],
     body: () => (
       <>
         <p class="h-lead">Fresh legs take days or weeks of easier training. An event’s priority says how much training you are willing to give up for them.</p>
-        <Table head={['Priority', 'What the plan does before the event', 'How the plan is judged']} rows={[
+        <Table head={['Priority', 'What the plan does for the event', 'How the plan is judged']} rows={[
           ['A, your main goal', 'The plan builds toward it and tapers fully: one easier week, or two in a plan of ten weeks or more, and then only short, easy rides in the days before it.', 'The plan says whether your fitness is expected to reach what the event needs when the taper starts.'],
-          ['B, it matters, but not most', `Training goes on as usual until the last ${EASE_DAYS} days. Those days have rides of an hour at most.`, 'The plan says whether your fitness is expected to reach what the event needs when those days begin. You will be less fresh than for an A event.'],
-          ['C, hard training', 'Nothing eases. The event counts as one of its week’s hard days, and it takes the place of the week’s longest ride if it lasts an hour and a half or more.', 'The plan is not judged against the event.'],
+          ['B, it matters, but not most', `Training goes on as usual until the last ${EASE_DAYS} days. Those days have rides of an hour at most. The ${EASY_AFTER} days after the event have a recovery ride of up to ${EASY_AFTER_WORDS}, or rest. After a multi-day tour they are left to you.`, 'The plan says whether your fitness is expected to reach what the event needs when those days begin. You will be less fresh than for an A event.'],
+          ['C, hard training', 'Nothing eases, before the event or after it. The event counts as one of its week’s hard days, and it takes the place of the week’s longest ride if it lasts an hour and a half or more.', 'The plan is not judged against the event.'],
         ]} />
-        <p>Before a B or C event the recovery weeks stay where they would have been, so one can fall just before the event. Every plan ends on the day of its event. Make the day after it easy, or rest.</p>
+        <p>Before a B or C event the recovery weeks stay where they would have been, so one can fall just before the event. After an A event, make the next day easy, or rest.</p>
         <Sec>Changing the priority</Sec>
         <p>Select <b>Edit plan</b> and choose another. <b>Preview changes</b> lists each session before anything moves. A plan made before 25 December 2026 has the full taper of an A event, whatever its priority says, until you edit it.</p>
         <Sec>Two events in one season</Sec>

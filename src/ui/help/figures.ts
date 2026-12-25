@@ -1,5 +1,5 @@
 import { ALL_OUT_MAX_S, EASY_TOP, LEAST_WATTS, REAL_CADENCE, REAL_STEP, stepShown, widthOf, type EffortKind, type Where } from '../../engine/ranges';
-import { B_EASE_DAYS } from '../../engine/eventPriority';
+import { B_EASE_DAYS, B_EASY_AFTER, EASY_AFTER_MINUTES } from '../../engine/eventPriority';
 import { wordOf } from '../../engine/priorityWords';
 import { PLAN_STC_MOST } from '../../engine/stcRule';
 import { EASY } from '../../library/write';
@@ -14,6 +14,9 @@ const pct = (x: number) => `${Math.round(x * 100)}%`;
 export const STC_MOST = pct(PLAN_STC_MOST);
 /** How many days ease before a B event, in words. */
 export const EASE_DAYS = wordOf(B_EASE_DAYS);
+/** How many easy days follow a B event, in words, and the longest ride on one of them. */
+export const EASY_AFTER = wordOf(B_EASY_AFTER);
+export const EASY_AFTER_WORDS = EASY_AFTER_MINUTES === 60 ? 'an hour' : `${EASY_AFTER_MINUTES} minutes`;
 export const EASY_TOP_PCT = pct(EASY_TOP);
 /** What the trainer holds for an easy step. */
 export const EASY_RIDDEN_PCT = pct(EASY);

@@ -50,4 +50,47 @@ describe('a plan and its event\'s priority', () => {
     const at = (p: Priority, d: string) => S.restBefore([{ ...c, builtFor: p }], [], d);
     expect((['A', 'B', 'C'] as const).map((p) => [at(p, '2026-12-13'), at(p, '2026-12-15'), at(p, '2026-12-16'), at(p, '2026-12-18')])).toEqual([[true, true, true, true], [false, false, true, true], [false, false, false, false]]);
   }, 120_000);
+
+  it('the two easy days after a B event go on the calendar with the plan, stay through its checks, and an older plan gets them only when it is edited', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-02T07:00:00'));
+    await db.delete(); await db.open();
+    await db.profile.put({ ...DEFAULT_PROFILE, id: 'me' } as never);
+    const { loadAppData } = await import('../ui/store');
+    const S = await import('../ui/planService');
+    const place = async (easy: boolean) => {
+      const data = await loadAppData(), plan = await S.buildPlan(data, goal('B'), av, true);
+      if (!easy) delete plan.after;   // as the version before built it
+      await S.applyPlan(data, plan, goal('B'), av, true);
+      return (await S.getPlans())[0];
+    };
+    const later = async () => (await db.planned.toArray()).filter((p) => p.date > '2026-12-19').sort((a, b) => a.date.localeCompare(b.date));
+    // Saturday December 19: Sunday has three hours and Monday one.
+    let p = await place(true);
+    expect((await later()).map((x) => [x.date, x.note])).toEqual([['2026-12-20', S.AFTER_LABEL], ['2026-12-21', S.AFTER_LABEL]]);
+    expect([p.easyAfter, p.goalDate, S.lastDayOf(p)]).toEqual([true, '2026-12-19', '2026-12-21']);
+    expect(S.overlapping([p], '2026-12-21', '2027-02-01')).toBe(p); expect(S.overlapping([p], '2026-12-22', '2027-02-01')).toBeUndefined();
+    const check = (await S.replan(await loadAppData()))!;
+    expect([...check.changes, ...(check.later ?? [])].filter((c) => c.date > '2026-12-18')).toEqual([]);
+    const kept = (await later()).map((x) => x.id);
+    await S.applyPlan(await loadAppData(), check.plan, p.goal, av, true, new Set(check.changes.map((c) => `${c.date}|${c.kind}`)), { planId: p.id });
+    expect((await later()).map((x) => x.id)).toEqual(kept);
+    expect((await S.getPlans())[0].easyAfter).toBe(true);
+    await S.cancelPlan(await loadAppData(), p.id);
+    expect(await later()).toEqual([]);
+
+    // Placed by the version before: nothing is offered, and nothing changes, until the rider edits the plan.
+    p = await place(false);
+    const old = (await S.replan(await loadAppData()))!;
+    expect([p.easyAfter, old.plan.after]).toEqual([undefined, undefined]);
+    expect([...old.changes, ...(old.later ?? [])].filter((c) => c.date > '2026-12-19')).toEqual([]);
+    expect(await later()).toEqual([]);
+    const { built, changes } = await S.rebuildPlan(await loadAppData(), p, { goal: p.goal, availability: av, masters: true, away: [], startDate: p.start, endDate: p.goalDate });
+    expect(changes.filter((c) => c.date > '2026-12-19').map((c) => [c.date, c.note])).toEqual([['2026-12-20', 'added'], ['2026-12-21', 'added']]);
+    await S.applyPlan(await loadAppData(), built, p.goal, av, true, undefined, { planId: p.id });
+    expect((await later()).length).toBe(2);
+    // Rest is said of an empty one of the two.
+    const [now] = await S.getPlans();
+    expect(['2026-12-20', '2026-12-21', '2026-12-22'].map((d) => S.restBefore([now], [], d))).toEqual([true, true, false]);
+  }, 120_000);
 });

@@ -96,7 +96,7 @@ export function diffPlan(current: PlannedWorkout[], workouts: Map<string, Workou
     before.set(k, [...(before.get(k) ?? []), w]);
   }
   const after = new Map<string, PlannedSession[]>();
-  for (const w of plan.weeks) for (const s of w.sessions) {
+  for (const s of [...plan.weeks.flatMap((w) => w.sessions), ...(plan.after ?? [])]) {
     if (s.date < from) continue;
     const k = key(s.date, s.kind);
     after.set(k, [...(after.get(k) ?? []), s]);

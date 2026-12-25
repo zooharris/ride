@@ -18,7 +18,7 @@ import { changeKeys, diffPlan, QUALITY_FAMILIES, reviewLastWeek, splitByHorizon,
 import { missedTest, missedTestWords, reviewDay, type DayLine } from '../engine/review';
 import { knownLthr } from '../engine/known';
 import type { Goal } from '../engine/goals';
-import { B_EASE_DAYS, judgedOn, priorityOf, type Priority } from '../engine/eventPriority';
+import { B_EASE_DAYS, B_EASY_AFTER, judgedOn, priorityOf, type Priority } from '../engine/eventPriority';
 import { priorityForCoach } from '../engine/priorityWords';
 import type { SessionType } from '../engine/generate';
 import { addDays, isoDate, rideIntensity, today } from '../engine/load';
@@ -62,6 +62,8 @@ export interface ActivePlan {
   metrics?: PlanMetrics;
   /** The priority its event was built for (25 Dec 2026). Absent: A, as every plan was built until then, whatever the rider had chosen: it is checked again so, and only the rider building it again changes it. */
   builtFor?: Priority;
+  /** Built with two easy days after its B event (26 Dec 2026). Absent: without them, and it stays so until the rider builds it again. */
+  easyAfter?: true;
   /** How long its event was expected to take when it was built. */
   eventMinutes?: number;
   id: string;
@@ -109,6 +111,8 @@ export function planFamily(p: Pick<ActivePlan, 'metrics'>): MetricFamily | undef
   return FAMILIES.includes(p.metrics.family) ? p.metrics.family : undefined;
 }
 /** A plan's goal as the plan was built for it: its event with the priority that was used, which for a plan from before 25 Dec 2026 is A. */
+/** The last day a plan has anything on: its goal's day, or the second easy day after a B event. */
+export const lastDayOf = (p: Pick<ActivePlan, 'goalDate' | 'easyAfter'>): string => (p.easyAfter ? addDays(p.goalDate, B_EASY_AFTER) : p.goalDate);
 export const builtGoal = (p: Pick<ActivePlan, 'goal' | 'builtFor'>): Goal => (p.goal.kind === 'event' ? { ...p.goal, priority: p.builtFor ?? 'A' } : p.goal);
 /** The scale a plan is checked again on: its own family, and its rides scored as they were when it was built. */
 export const ownScale = (p: Pick<ActivePlan, 'metrics'>): PlanScale => ({ family: planFamily(p) ?? 'conventional', scoring: p.metrics?.scoring ?? 'steps', numbers: p.metrics?.numbers ?? 1, ...(p.metrics?.shortDays ? { shortDays: true } : {}) });
@@ -178,7 +182,7 @@ async function withRatios(plans: ActivePlan[]): Promise<ActivePlan[]> {
 async function dropGhostPlans(plans: ActivePlan[]): Promise<ActivePlan[]> {
   if (plans.length < 2) return plans;
   const owners = new Set((await db.planned.toArray()).map((p) => p.planId).filter(Boolean));
-  const overlaps = (a: ActivePlan, b: ActivePlan) => a.id !== b.id && a.start <= b.goalDate && b.start <= a.goalDate;
+  const overlaps = (a: ActivePlan, b: ActivePlan) => a.id !== b.id && a.start <= lastDayOf(b) && b.start <= lastDayOf(a);
   const ghosts = plans.filter((p) => !owners.has(p.id) && plans.some((q) => overlaps(p, q) && owners.has(q.id)));
   for (const g of ghosts) await db.plans.delete(g.id);
   return plans.filter((p) => !ghosts.includes(p));
@@ -254,7 +258,8 @@ async function recoverPlans(plans: ActivePlan[]): Promise<ActivePlan[]> {
     const last = sessions[sessions.length - 1].date;
     const goal: Goal = req?.goal ?? { kind: 'general', weeks: Math.max(1, Math.round((Date.parse(last) - Date.parse(start)) / (7 * 864e5)) + 1) };
     const availability: Availability = req?.availability?.equipment ? req.availability : { hours: [0, 0, 0, 0, 0, 0, 0], outdoor: [false, false, false, false, false, false, false], noBike: [false, false, false, false, false, false, false], equipment: ['bodyweight'], pins: [] };
-    const goalDate = goal.kind === 'event' && goal.date > last ? goal.date : last;
+    // The easy days after a B event are its plan's, and not its goal's day.
+    const easyAfter = goal.kind === 'event' && last > goal.date && last <= addDays(goal.date, B_EASY_AFTER), goalDate = goal.kind === 'event' && (goal.date > last || easyAfter) ? goal.date : last;
     const byWeek = new Map<string, PlanWeekSummary>();
     for (const s of sessions) {
       const ws = weekStart(s.date);
@@ -266,7 +271,7 @@ async function recoverPlans(plans: ActivePlan[]): Promise<ActivePlan[]> {
       byWeek.get(ws)!.tss += sessionTss(s);
     }
     const name = sessions.find((s) => s.planName)?.planName ?? defaultPlanName(goal);
-    const plan: ActivePlan = { id, name, goal, availability, masters: req?.masters ?? true, start, goalDate, ...(goal.kind === 'event' ? { builtFor: sessions.some((s) => /^taper/i.test(s.note ?? '')) ? 'A' as const : priorityOf(goal) } : {}), requiredCtl: 0, projection: [], appliedAt: new Date().toISOString(), lastCheck: t, weeks: [...byWeek.values()], metrics: { family: family(), scoring: 'simulated', ...(sessions.some((s) => SHORT_DAYS.has(s.workoutId)) ? { shortDays: true } : {}) } };
+    const plan: ActivePlan = { id, name, goal, availability, masters: req?.masters ?? true, start, goalDate, ...(goal.kind === 'event' ? { builtFor: sessions.some((s) => /^taper/i.test(s.note ?? '')) ? 'A' as const : priorityOf(goal) } : {}), ...(easyAfter ? { easyAfter: true as const } : {}), requiredCtl: 0, projection: [], appliedAt: new Date().toISOString(), lastCheck: t, weeks: [...byWeek.values()], metrics: { family: family(), scoring: 'simulated', ...(sessions.some((s) => SHORT_DAYS.has(s.workoutId)) ? { shortDays: true } : {}) } };
     // A plan being placed at this moment has its sessions on the calendar a little before its record: the record that has
     // arrived meanwhile is the plan, and is never replaced by one rebuilt from its sessions (22 Dec 2026).
     out.push(await db.transaction('rw', db.plans, async () => { const have = await db.plans.get(id); if (have) return have; await db.plans.put(plan); return plan; }));
@@ -329,13 +334,13 @@ export const eventOn = (plans: ActivePlan[], date: string): ActivePlan | undefin
 export const eventName = (p: ActivePlan): string => (p.goal.kind === 'event' && p.goal.name) || p.name;
 /** What stands under an event's name on the Calendar: what the day is to its plan. */
 export const eventNote = (p: ActivePlan): string => (priorityOf(builtGoal(p)) === 'C' ? 'Event · hard training in your plan' : 'Event · the day your plan leads to');
-/** A day with nothing on it in the days that ease for a plan's event (the week before an A event, three days before a B event, none before a C): rest, and said to be. */
+/** A day with nothing on it in the days that ease for a plan's event (the week before an A event, three days before a B event and two after it, none before a C): rest, and said to be. */
 export const restBefore = (plans: ActivePlan[], planned: Array<{ date: string }>, date: string): boolean =>
-  plans.some((p) => p.goal.kind === 'event' && date < p.goal.date && date >= addDays(p.goal.date, -{ A: 6, B: B_EASE_DAYS, C: 0 }[priorityOf(builtGoal(p))]) && date >= p.start) && !planned.some((x) => x.date === date);
+  plans.some((p) => p.goal.kind === 'event' && ((p.easyAfter && date > p.goal.date && date <= lastDayOf(p)) || date < p.goal.date && date >= addDays(p.goal.date, -{ A: 6, B: B_EASE_DAYS, C: 0 }[priorityOf(builtGoal(p))]) && date >= p.start)) && !planned.some((x) => x.date === date);
 
 /** The plan whose dates collide with [start, end], if any. */
 export function overlapping(plans: ActivePlan[], start: string, end: string, exceptId?: string): ActivePlan | undefined {
-  return plans.find((p) => p.id !== exceptId && p.start <= end && p.goalDate >= start);
+  return plans.find((p) => p.id !== exceptId && p.start <= end && lastDayOf(p) >= start);
 }
 
 /** What holds the rider back as it was worked out before Antogo read the best efforts of every ride itself (25 Dec 2026): from what Intervals.icu sends, if anything. */
@@ -343,7 +348,7 @@ const AS_BEFORE = 'as before';
 /** What a placed plan is checked again against. */
 const heldBackOf = (p: Pick<ActivePlan, 'limiters'>): Limiter[] | typeof AS_BEFORE => p.limiters ?? AS_BEFORE;
 
-export async function buildPlan(data: AppData, goal: Goal, availability: Availability, masters: boolean, startDate?: string, endDate?: string, away?: AwayRange[], layout?: Array<{ start: string; phase: PlanPhase; budget?: number }>, keepQuality?: PlanRequestKeep, keepBudgets = false, scale: PlanScale = scaleNow(), heldBack?: Limiter[] | typeof AS_BEFORE): Promise<Plan> {
+export async function buildPlan(data: AppData, goal: Goal, availability: Availability, masters: boolean, startDate?: string, endDate?: string, away?: AwayRange[], layout?: Array<{ start: string; phase: PlanPhase; budget?: number }>, keepQuality?: PlanRequestKeep, keepBudgets = false, scale: PlanScale = scaleNow(), heldBack?: Limiter[] | typeof AS_BEFORE, easyAfter?: boolean): Promise<Plan> {
   const profile = data.profile as Profile;
   const bests = await bestsForPlan(data);
   // Once the rider's STC is measured, the plan proposes no ride that asks too much of it (engine/stcRule).
@@ -373,7 +378,7 @@ export async function buildPlan(data: AppData, goal: Goal, availability: Availab
         .map((r) => ({ date: r.date, tss: rideLoad(r) ?? 0, seconds: r.seconds, intensity: rideIntensity(r, profile.lthr, rideLadders(profile)), kind: r.sport }));
       // The plan's sessions from its first day until today stand as they are (the steady re-check, 30 Oct 2026).
       const planStart = startDate && startDate < t ? startDate : undefined;
-      return generatePlan({ start: layout[0].start, notBefore: t, goal, availability, basis: profile.basis, masters, profile, assessment, longRideKmh, away, layout, done, ...(stc ? { stc } : {}), ownWorkouts: ownWorkouts(data.mine), keepQuality, keepBudgets, recentPicks: recentPicks(data, t), onCalendar: upcomingPlanIds(data, t),
+      return generatePlan({ start: layout[0].start, notBefore: t, goal, availability, basis: profile.basis, masters, profile, assessment, longRideKmh, away, layout, done, easyAfter: !!easyAfter, ...(stc ? { stc } : {}), ownWorkouts: ownWorkouts(data.mine), keepQuality, keepBudgets, recentPicks: recentPicks(data, t), onCalendar: upcomingPlanIds(data, t),
         doneToday: data.planned.filter((p) => p.planId && p.date === t && p.status === 'completed').map((p) => findWorkout(data.mine, p.workoutId)?.kind).filter((k): k is SessionKind => !!k),
         planStart: startDate, pastSessions: planStart ? pastPlanSessions(data, planStart, t) : [] });
     }
@@ -475,6 +480,9 @@ export async function changed(c: IntervalsCredentials | null, plan = false): Pro
   await finishLeaving(c).catch(() => undefined);   // tried again at the next start
 }
 
+/** What the sessions of the days after a B event carry in place of a week's name. */
+export const AFTER_LABEL = 'After the event';
+
 /** Everything applyPlan reads and works out, and `write`, which makes the change within one step and waits for nothing else. */
 export async function planChange(data: AppData, plan: Plan, goal: Goal, availability: Availability, masters: boolean, accept?: Set<string>, opts: { name?: string; planId?: string; away?: AwayRange[]; /** Built or rebuilt by the rider: keep today's findings with it (B3). */ saveFindings?: boolean; /** What else is written in the same step, once the plan is. */ also?: (plan: ActivePlan) => Promise<unknown> } = {}): Promise<{ c: IntervalsCredentials | null; write: () => Promise<{ added: number; removed: number; kept: number }> }> {
   const from = today();
@@ -489,7 +497,7 @@ export async function planChange(data: AppData, plan: Plan, goal: Goal, availabi
   const metrics: PlanMetrics = { family: planScaleNow, ...scoringMark(plan.scoring ?? 'steps'), ...(plan.numbers ? { numbers: plan.numbers } : {}), ...(plan.shortDays ? { shortDays: true } : {}), ratio: existingPlan?.metrics?.ratio ?? ((await effectiveReady()) ? ratioFrom(data.rides) : undefined) };
   // Only this plan's own sessions are replaced; anything added by hand, or by another plan, stays.
   const future = data.planned.filter((p) => p.date >= from && p.status !== 'completed' && (existingPlan ? p.planId === planId : (p.planId ? p.planId === planId : isPlanSession(p, data) && !plans.length)));
-  const incoming = plan.weeks.flatMap((w) => w.sessions.filter((s) => s.date >= from).map((s) => ({ s, label: w.label })));
+  const incoming = [...plan.weeks.flatMap((w) => w.sessions.map((s) => ({ s, label: w.label }))), ...(plan.after ?? []).map((s) => ({ s, label: AFTER_LABEL }))].filter((x) => x.s.date >= from);
   const key = (date: string, kind: string) => `${date}|${kind}`;
   const sig = (date: string, kind: string, name: string) => `${date}|${kind}|${name}`;
   // Which date-and-kind slots may change. Without an explicit list, every slot the rider has not edited.
@@ -534,7 +542,7 @@ export async function planChange(data: AppData, plan: Plan, goal: Goal, availabi
   const newWeeks: PlanWeekSummary[] = plan.weeks.map((w) => ({ start: w.start, phase: w.phase, label: w.label, tss: Math.round(w.tss), budget: w.targetTss, ...(w.eased ? { eased: w.eased } : {}), ...(w.noCheck ? { noCheck: true } : {}), ...(w.summary ? { summary: w.summary.replace(/^Week \d+: /, '') } : {}) }));
   const was = existingPlan && planIn(existingPlan, planScaleNow);
   const weeks = [...(was?.weeks ?? []).filter((w) => w.start < (newWeeks[0]?.start ?? '9999')), ...newWeeks];
-  const active: ActivePlan = { id: planId, metrics, ...(plan.priority ? { builtFor: plan.priority, eventMinutes: Math.round(plan.demand.eventHours * 60) } : {}), name, goal, availability, masters, away: opts.away ?? existingPlan?.away, start: existingPlan?.start ?? planStart, goalDate: plan.goalDate, requiredCtl: plan.requiredCtl, projection: mergeProjection(was?.projection, plan.projection), appliedAt: new Date().toISOString(), lastCheck: from, weeks, qualityScores: (opts.saveFindings ? undefined : existingPlan?.qualityScores) ?? plan.qualityScores, ...(existingPlan && !opts.saveFindings ? (existingPlan.limiters ? { limiters: existingPlan.limiters } : {}) : { limiters: plan.limiters }),
+  const active: ActivePlan = { id: planId, metrics, ...(plan.priority ? { builtFor: plan.priority, eventMinutes: Math.round(plan.demand.eventHours * 60) } : {}), ...(plan.after ? { easyAfter: true as const } : {}), name, goal, availability, masters, away: opts.away ?? existingPlan?.away, start: existingPlan?.start ?? planStart, goalDate: plan.goalDate, requiredCtl: plan.requiredCtl, projection: mergeProjection(was?.projection, plan.projection), appliedAt: new Date().toISOString(), lastCheck: from, weeks, qualityScores: (opts.saveFindings ? undefined : existingPlan?.qualityScores) ?? plan.qualityScores, ...(existingPlan && !opts.saveFindings ? (existingPlan.limiters ? { limiters: existingPlan.limiters } : {}) : { limiters: plan.limiters }),
     ...(opts.saveFindings ? { findings: await currentFindings(data) } : existingPlan?.findings ? { findings: existingPlan.findings } : {}) };
   const write = async () => {
     for (const r of reasons) await db.planned.update(r.id, { reason: r.reason });
@@ -962,7 +970,7 @@ export async function replan(data: AppData): Promise<Replan | null> {
     const now = fitnessOn(fitnessFromRides(data.rides), today())?.ctl ?? 0, planned = plannedFitness(data, active, today());
     return [now, planned, planned == null || Math.abs(now - planned) <= fixedNumbers().fitness.offLine] as const;
   });
-  const plan = await buildPlan(data, builtGoal(active), active.availability, active.masters, active.start, active.goalDate, active.away, layout, { scores, byWeek }, onLine, scale, heldBackOf(active));
+  const plan = await buildPlan(data, builtGoal(active), active.availability, active.masters, active.start, active.goalDate, active.away, layout, { scores, byWeek }, onLine, scale, heldBackOf(active), active.easyAfter);
   const mine = data.planned.filter((p) => !p.planId || p.planId === active.id);   // this plan's sessions and hand-added ones; other plans are left alone
   const review = onScale(scale, () => reviewLastWeek(mine, workouts, data.rides));
   const rejected = await rejectedSigs();
@@ -1032,7 +1040,7 @@ export async function cancelPlan(data: AppData, planId?: string): Promise<{ remo
    * back too. One that had been sent waits to be sent again. Refused when another plan has taken those days since.
    */
   const undo = async (): Promise<boolean> => {
-    if (stored && overlapping(await getPlans(), stored.start, stored.goalDate, stored.id)) return false;
+    if (stored && overlapping(await getPlans(), stored.start, lastDayOf(stored), stored.id)) return false;
     const restoredAt = new Date().toISOString(), back = <T extends object>(r: T): T => { const { updatedAt: _u, ...rest } = r as T & { updatedAt?: string }; return { ...rest, restoredAt } as unknown as T; };
     await inOneStep(async () => {
       const gone = await db.workouts.bulkGet(copies.map((w) => w.id));
@@ -1068,7 +1076,7 @@ export async function rebuildPlan(data: AppData, plan: ActivePlan, e: PlanEdit):
   const start = upcoming ? e.startDate : plan.start, end = goal.kind === 'event' ? undefined : e.endDate;
   const sameWeeks = !upcoming && JSON.stringify(goal) === JSON.stringify(plan.goal) && (goal.kind !== 'event' || priorityOf(goal) === priorityOf(builtGoal(plan))) && e.masters === plan.masters && (goal.kind === 'event' || e.endDate === plan.goalDate);
   const shape = sameWeeks ? (await planLayout(data, plan)).map((w) => ({ start: w.start, phase: w.phase })) : undefined;
-  let built = await buildPlan(data, goal, e.availability, e.masters, start, end, e.away, shape, undefined, false, scale);
+  let built = await buildPlan(data, goal, e.availability, e.masters, start, end, e.away, shape, undefined, false, scale, undefined, true);
   const mine = data.planned.filter((p) => !p.planId || p.planId === plan.id), ownToCome = (p: PlannedWorkout) => p.planId === plan.id && p.date >= t && p.status !== 'completed';
   // A session added by hand is never taken off by an edit, and it does not keep the plan's own session on its day either.
   const slotOf = (p: PlannedWorkout) => `${p.date}|${workouts.get(p.workoutId)?.kind}`, ownSlots = new Set(mine.filter((p) => p.planId).map(slotOf));
@@ -1077,7 +1085,7 @@ export async function rebuildPlan(data: AppData, plan: ActivePlan, e: PlanEdit):
   for (let pass = 0; pass < 6 && !upcoming; pass++) {
     // The calendar as it will be: what changes is the new plan's, and all else is what is there now.
     const slots = new Set(changes.filter((c) => !c.userEdited).flatMap(changeKeys)), copies: Workout[] = [];
-    const placed = built.weeks.flatMap((w) => w.sessions).filter((s) => s.date >= t && slots.has(`${s.date}|${s.kind}`)).map((s, i): PlannedWorkout => {
+    const placed = [...built.weeks.flatMap((w) => w.sessions), ...(built.after ?? [])].filter((s) => s.date >= t && slots.has(`${s.date}|${s.kind}`)).map((s, i): PlannedWorkout => {
       const w = s.workout.kind === 'ride' ? s.workout : { ...s.workout, id: `paper-${pass}-${i}`, source: 'generated' as const, libraryId: s.workout.libraryId ?? s.workout.id };
       if (w !== s.workout) copies.push(w);
       return { id: `paper-${pass}-${i}`, date: s.date, workoutId: w.id, basis: (data.profile as Profile).basis, status: 'planned', planId: plan.id, reason: s.reason };
@@ -1086,12 +1094,12 @@ export async function rebuildPlan(data: AppData, plan: ActivePlan, e: PlanEdit):
     const layout = [...(plan.weeks ?? []).filter((w) => w.start < first).map((w) => ({ start: w.start, phase: w.phase, budget: w.budget, eased: w.eased, noCheck: w.noCheck })), ...built.weeks.map((w) => ({ start: w.start, phase: w.phase, budget: w.targetTss, eased: w.eased, noCheck: w.noCheck }))];
     const byWeek: Record<string, SessionType[]> = {}, onPaper = calendarWorkouts(paper);
     for (const p of paper.planned.filter(ownToCome)) { const w = onPaper.get(p.workoutId), wk = layout.find((l) => p.date >= l.start && p.date < addDays(l.start, 7))?.start; if (wk && w?.kind === 'ride' && QUALITY_FAMILIES.has(w.family)) (byWeek[wk] ??= []).push(w.family as SessionType); }
-    const again = await buildPlan(paper, goal, e.availability, e.masters, start, built.goalDate, e.away, layout, { scores: built.qualityScores, byWeek }, true, scale, built.limiters);
+    const again = await buildPlan(paper, goal, e.availability, e.masters, start, built.goalDate, e.away, layout, { scores: built.qualityScores, byWeek }, true, scale, built.limiters, true);
     if (!onScale(scale, () => diffPlan(paper.planned.filter((p) => !p.planId || p.planId === plan.id), onPaper, again, t)).length) break;
     built = again; changes = changesOf(built);
   }
   const rest = (d: string) => { const k = new Date(d + 'T00:00:00').getDay(); return !(e.availability.hours[k] > 0) || (e.availability.pins ?? []).some((p) => p.dow === k && p.kind === 'rest'); };
-  return { built, changes, stay: mine.filter((p) => p.date >= t && p.date <= built.goalDate && p.status !== 'completed' && (p.userEdited || !p.planId) && rest(p.date)).sort((a, b) => a.date.localeCompare(b.date)) };
+  return { built, changes, stay: mine.filter((p) => p.date >= t && p.date <= addDays(built.goalDate, built.after ? B_EASY_AFTER : 0) && p.status !== 'completed' && (p.userEdited || !p.planId) && rest(p.date)).sort((a, b) => a.date.localeCompare(b.date)) };
 }
 
 /** What the rider is told of the sessions of their own that an edit leaves on days now set to rest. */
@@ -1172,9 +1180,9 @@ export function withTimeout<T>(p: Promise<T>, ms: number): Promise<T | null> {
 const EVENT_WORDS: Record<string, string> = { century: 'a century', 'gran-fondo': 'a gran fondo', climbing: 'a climbing event', 'time-trial': 'a time trial', 'group-ride': 'a group ride', 'multi-day': 'a multi-day event', other: 'an event' };
 
 /** The plan's goal in words, for the coach. */
-export function goalWords(goal: Goal, builtFor?: Priority): string {
+export function goalWords(goal: Goal, builtFor?: Priority, easyAfter = false): string {
   switch (goal.kind) {
-    case 'event': return `${goal.name || 'an event'} on ${goal.date} (${EVENT_WORDS[goal.eventType] ?? 'an event'}${goal.distanceKm ? `, ${Math.round(goal.distanceKm)} km` : ''}; ${priorityForCoach(goal, builtFor)})`;
+    case 'event': return `${goal.name || 'an event'} on ${goal.date} (${EVENT_WORDS[goal.eventType] ?? 'an event'}${goal.distanceKm ? `, ${Math.round(goal.distanceKm)} km` : ''}; ${priorityForCoach(goal, builtFor, easyAfter)})`;
     case 'ftp': return goal.targetWatts > 0 ? `raise FTP to ${goal.targetWatts} W in ${goal.weeks} weeks` : `raise FTP in ${goal.weeks} weeks`;
     case 'vo2max': return `raise VO2max over ${goal.weeks} weeks`;
     case 'endurance': return `ride ${goal.targetHours} h comfortably within ${goal.weeks} weeks`;
@@ -1190,7 +1198,7 @@ export function coachPlan(active: ActivePlan | null, date: string): CoachPlan | 
   const week = weeks.filter((w) => w.start <= date).pop();
   const days = Math.round((new Date(active.goalDate + 'T00:00:00').getTime() - new Date(date + 'T00:00:00').getTime()) / 86_400_000);
   return {
-    name: active.name, goal: goalWords(active.goal, active.builtFor),
+    name: active.name, goal: goalWords(active.goal, active.builtFor, active.easyAfter),
     phase: week?.label, recoveryWeek: week?.phase === 'recovery',
     daysToGo: Math.max(0, days), eventName: active.goal.kind === 'event' ? active.goal.name || undefined : undefined,
   };

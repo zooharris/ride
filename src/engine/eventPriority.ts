@@ -9,7 +9,8 @@ import { QUALITY_ABILITIES } from './contribution';
  *
  * A: the main goal. The plan tapers for it: one or two easier weeks, then the days before it in its own week.
  * B: it matters, but the training is not given up for it. No taper weeks: only the last few days ease.
- * C: hard training. No taper and no easing: the event is one of its week's hard days.
+ *    Two easy days follow it (26 Dec 2026; the owner).
+ * C: hard training. No taper and no easing: the event is one of its week's hard days, and nothing follows it.
  *
  * For B and C the weeks before keep the plan's ordinary rhythm of training and recovery to the last.
  */
@@ -19,6 +20,12 @@ export const priorityOf = (goal: Goal): Priority => (goal.kind === 'event' ? goa
 
 /** Days that ease before a B event. Long enough for the fatigue of the last hard days to fall, too short to lose training: the middle of the two to four that coaches use. */
 export const B_EASE_DAYS = 3;
+/** Easy days after a B event, in its plan. An A event's plan ends with the event, and a C event is training like any other. */
+export const B_EASY_AFTER = 2;
+/** A tour of several days has only its date here, not its length, so the days after that date may be the tour itself: they are left to the rider. */
+export const easyDaysFollow = (goal: Goal): boolean => goal.kind === 'event' && goal.eventType !== 'multi-day';
+/** The longest ride on one of them, in minutes: as on the days that ease before the event. */
+export const EASY_AFTER_MINUTES = 60;
 /** The load of those days, as a share of an ordinary training day's: that of the last taper week before an A event (needs.ts), held for days, not weeks. */
 export const B_EASE_LOAD = 0.45;
 /**
@@ -39,8 +46,8 @@ export const easesFrom = (goal: Goal): string | undefined => (goal.kind !== 'eve
  */
 export const judgedOn = (goal: Goal, weeks: Array<{ start: string; phase: string }> = []): string | undefined => weeks.find((w) => w.phase === 'taper')?.start ?? (priorityOf(goal) === 'B' ? easesFrom(goal) : undefined);
 
-/** The days that take no hard ride of their own for the plan's event: a B event's easing, and an event's own day. Both ends count. */
-export const noHardDays = (goal: Goal): { from: string; to: string } | undefined => { const from = easesFrom(goal); return from && goal.kind === 'event' ? { from, to: goal.date } : undefined; };
+/** The days that take no hard ride of their own for the plan's event: a B event's easing, and an event's own day. `easyAfter`: the plan was built with the easy days after a B event. Both ends count. */
+export const noHardDays = (goal: Goal, easyAfter = false): { from: string; to: string } | undefined => { const from = easesFrom(goal); return from && goal.kind === 'event' ? { from, to: easyAfter ? addDays(goal.date, B_EASY_AFTER) : goal.date } : undefined; };
 
 /**
  * A training week that a B or C event cuts short, for the days before the easing (B) or the event (C). `days`: how many.

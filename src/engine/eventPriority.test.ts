@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { B_EASE_DAYS, B_EASE_LOAD, C_LEAST_LOAD, cutWeek, easesFrom, LONG_EVENT_MINUTES, noHardDays, type Priority } from './eventPriority';
-import { cutNote, PRIORITY_MEANS, priorityForCoach, priorityWords, willChangeWords } from './priorityWords';
+import { cutNote, PRIORITY_MEANS, priorityForCoach, priorityMeans, priorityWords, willChangeWords } from './priorityWords';
 import { generatePlan, type Plan, type PlannedSession, type PlanRequest } from './planner';
 import { diffPlan } from './adapt';
 import { judgeTheDay } from './dayJudge';
@@ -8,6 +8,7 @@ import { checkChanges, type CheckContext } from '../coach/judge';
 import { availabilityOf, EVENT_TYPES, riderAssessment } from './sweep';
 import { addDays } from './load';
 import { contribution } from './contribution';
+import { isPlansOwn } from './rideReason';
 import { onScale, scaleNow, setFamily, type MetricFamily } from './metrics';
 import type { Goal } from './goals';
 import type { PlannedWorkout, Profile, Workout } from './types';
@@ -43,6 +44,7 @@ describe('the rule, on plans', () => {
         expect(p.weeks[p.weeks.length - 1].label).toMatch(/^(Base|Build|Peak), event week$/);
         expect(p.goalDate).toBe(goalOf(c, 'B').date);
         expect(all(p).every((s) => s.date < p.goalDate)).toBe(true);
+        expect(p.after != null).toBe(p === b && c.type !== 'multi-day');
       }
     }
   });
@@ -51,6 +53,40 @@ describe('the rule, on plans', () => {
       const full = p.weeks.filter((w) => w.index <= c.weeks), every = c.masters ? 3 : 4;
       for (const w of full) expect(w.phase === 'recovery', `${said(c, p.priority!)}, week ${w.index}`).toBe(w.index % every === 0);
     }
+  });
+  it('two easy days follow a B event, and none an A or a C event (26 Dec 2026)', () => {
+    let rides = 0;
+    for (const { c, a, b, t } of built.filter((x) => x.c.type !== 'multi-day')) {
+      expect([a.after, t.after], said(c, 'B')).toEqual([undefined, undefined]);
+      const on = [1, 2].map((n) => addDays(b.goalDate, n)), av = availabilityOf(c.hours, c.days, ['bodyweight'], { walk: false, run: false });
+      for (const d of on) {
+        const here = b.after!.filter((s) => s.date === d), dow = new Date(`${d}T12:00:00`).getDay();
+        // A short recovery ride where the rider's week has a ride day, and otherwise nothing.
+        expect(here.length, `${said(c, 'B')} ${d}`).toBe(av.hours[dow] * 60 >= 30 && !av.noBike?.[dow] ? 1 : 0);
+        for (const s of here) {
+          rides++;
+          expect([s.kind, s.workout.family], s.workout.name).toEqual(['ride', 'recovery']);
+          expect(contribution(s.workout).minutes).toBeLessThanOrEqual(Math.min(60, av.hours[dow] * 60));
+          expect(isPlansOwn(s.reason)).toBe(true);
+        }
+      }
+      expect(b.after!.every((s) => on.includes(s.date))).toBe(true);
+      if (b.after!.length === 2) expect(id(b.after![0])).not.toBe(id(b.after![1]));
+      expect(b.priorityWords).toMatch(/The two days after it are easy: /);
+      expect(`${a.priorityWords} ${t.priorityWords}`).not.toMatch(/after it/);
+    }
+    expect(rides).toBeGreaterThan(20);
+    // A tour of several days: its length is not known, so nothing is planned after its date, and nothing says that it is.
+    for (const { c, b } of built.filter((x) => x.c.type === 'multi-day')) { expect(b.priorityWords).not.toMatch(/after it/); expect(priorityMeans(goalOf(c, 'B'))).not.toMatch(/after it/); }
+    expect(priorityMeans(goalOf({ ...cases[0], type: 'century' }, 'B'))).toMatch(/two days after it are easy/);
+  });
+  it('a B plan checked again has them only when it was built with them', () => {
+    const c = cases.find((x) => x.weeks === 6)!, b = build(c, 'B'), layout = b.weeks.map((w) => ({ start: w.start, phase: w.phase, budget: w.targetTss })), r = { ...request(c, 'B'), layout, notBefore: START };
+    expect(run(c, r).after).toBeUndefined();
+    expect(run(c, { ...r, easyAfter: true }).after).toHaveLength(b.after!.length);
+    expect(noHardDays(goalOf(c, 'B'))!.to).toBe(goalOf(c, 'B').date);
+    expect(noHardDays(goalOf(c, 'B'), true)!.to).toBe(addDays(goalOf(c, 'B').date, 2));
+    expect(noHardDays(goalOf(c, 'C'))!.to).toBe(goalOf(c, 'C').date);
   });
   it('B and C are the same plan until the B event\'s easing begins', () => {
     for (const { c, b, t } of built) {

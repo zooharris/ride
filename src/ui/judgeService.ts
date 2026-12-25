@@ -226,7 +226,7 @@ export async function judgeInputs(data: AppData, check?: Replan | null, date = t
   // 7. The plan.
   const plan: string[] = [];
   if (active) {
-    plan.push(`Plan "${active.name}": ${goalWords(active.goal, active.builtFor)}; runs ${active.start} to ${active.goalDate} (${plural(Math.max(0, Math.round((Date.parse(active.goalDate) - Date.parse(date)) / 864e5)), 'day')} left).`);
+    plan.push(`Plan "${active.name}": ${goalWords(active.goal, active.builtFor, active.easyAfter)}; runs ${active.start} to ${active.goalDate} (${plural(Math.max(0, Math.round((Date.parse(active.goalDate) - Date.parse(date)) / 864e5)), 'day')} left).`);
     const weeks = [...(active.weeks ?? [])].sort((a, b) => a.start.localeCompare(b.start));
     const cur = weeks.filter((w) => w.start <= date).pop();
     const next = weeks.find((w) => w.start > date);
@@ -304,7 +304,7 @@ export async function judgeInputs(data: AppData, check?: Replan | null, date = t
   const appView = check ? check.changes.map(changeWords) : [];
 
   const packet: PacketInput = { date, rider, morning, notes, activities, week, calendar: sessions, plan, params, days, catalogue, appView, ...(stc ? { stc: true } : {}) };
-  return { packet, check: { today: date, horizon: HORIZON, availability: av, away, ...(active && noHardDays(builtGoal(active)) ? { noHard: noHardDays(builtGoal(active)) } : {}), sessions: checkSessions, workouts: checkWorkouts, ...(ceilings ? { ceilingMinutes: ceilings } : {}) }, sig: signatureOf(data, date), active };
+  return { packet, check: { today: date, horizon: HORIZON, availability: av, away, ...(active && noHardDays(builtGoal(active), active.easyAfter) ? { noHard: noHardDays(builtGoal(active), active.easyAfter) } : {}), sessions: checkSessions, workouts: checkWorkouts, ...(ceilings ? { ceilingMinutes: ceilings } : {}) }, sig: signatureOf(data, date), active };
 }
 
 // ---- asking ------------------------------------------------------------------
@@ -562,7 +562,7 @@ export async function dayJudgment(data: AppData, date = today()): Promise<DayJud
   return judgeTheDay({
     date, readiness: ready, setAside, loads: loadsOf(data.rides),
     yesterdayKind, morningAfterCost, performance, week,
-    hours: av?.hours, rideAllowed: (d) => !kindAllowed('ride', d, { availability: av, away }), outdoor: (d) => !!av?.outdoor[dowOf(d)], rides, ...(active && noHardDays(builtGoal(active)) ? { noHard: noHardDays(builtGoal(active)) } : {}),
+    hours: av?.hours, rideAllowed: (d) => !kindAllowed('ride', d, { availability: av, away }), outdoor: (d) => !!av?.outdoor[dowOf(d)], rides, ...(active && noHardDays(builtGoal(active), active.easyAfter) ? { noHard: noHardDays(builtGoal(active), active.easyAfter) } : {}),
   });
 }
 

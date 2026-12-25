@@ -8,12 +8,13 @@ import { applyAthleteNumbers, type AthleteNumbers } from './intervals';
  * The rider's numbers as Intervals.icu holds them, against Antogo's (24 Dec 2026). They used to replace the rider's own
  * at every sync, without a word; Antogo always asks before changing a rider's number. A sync now only notes what
  * Intervals.icu holds. Where something differs the rider is asked (ui/serviceNumbers), once for each new figure: one
- * they turned down is not offered again until Intervals.icu holds another.
+ * they turned down, or one that was the same here before they changed theirs, is not offered until Intervals.icu holds
+ * another.
  */
 export type NumberKey = Exclude<keyof AthleteNumbers, 'name'>;
-/** What Intervals.icu held at the last sync here (this device's own note), and the figures the rider has turned down (all their devices'). */
+/** What Intervals.icu held at the last sync here (this device's own note), and the figures of its already settled with the rider (all their devices'). */
 export const SERVICE_NUMBERS = 'serviceNumbers';
-export const SERVICE_DECLINED = 'serviceNumbersDeclined';
+export const SERVICE_SETTLED = 'serviceNumbersSettled';
 
 export interface NumberDiff { key: NumberKey; name: string; /** What Antogo has, or undefined when it has none. */ here?: string; there: string }
 
@@ -59,17 +60,23 @@ export const numbersMissing = (p: Profile, a: AthleteNumbers): NumberKey[] => {
   return [...missing, ...own('powerZoneMode', 'powerZonePcts', 'ftp'), ...own('hrZoneMode', 'hrZoneTops', 'lthr'), ...own('footHrZoneMode', 'footHrZoneTops', 'lthr')];
 };
 
-/** Note what Intervals.icu holds, for the question. */
-export const noteServiceNumbers = (a: AthleteNumbers): Promise<void> => setSetting(SERVICE_NUMBERS, a);
+/** Note what Intervals.icu holds, for the question. A figure that is the same here is settled: if the rider then changes theirs, the old one is not offered back. */
+export async function noteServiceNumbers(a: AthleteNumbers, p: Profile | undefined): Promise<void> {
+  await setSetting(SERVICE_NUMBERS, a);
+  const differ = new Set<string>(p ? numberDiffs(p, a).map((d) => d.key) : Object.keys(a));
+  await settleNumbers(a, (Object.keys(a) as Array<keyof AthleteNumbers>).filter((k): k is NumberKey => k !== 'name' && a[k] != null && !differ.has(k)));
+}
 
-/** What to ask about now: the figures that differ and have not been turned down. */
+/** What to ask about now: the figures that differ and have not been settled. */
 export async function numbersToOffer(p: Profile, inPounds = false): Promise<{ numbers: AthleteNumbers; diffs: NumberDiff[] } | undefined> {
   const numbers = await getSetting<AthleteNumbers | null>(SERVICE_NUMBERS, null);
   if (!numbers) return undefined;
-  const no = await getSetting<Partial<Record<NumberKey, unknown>>>(SERVICE_DECLINED, {});
-  const diffs = numberDiffs(p, numbers, inPounds).filter((d) => JSON.stringify(no[d.key] ?? null) !== JSON.stringify(numbers[d.key]));
+  const settled = await getSetting<Partial<Record<NumberKey, unknown>>>(SERVICE_SETTLED, {});
+  const diffs = numberDiffs(p, numbers, inPounds).filter((d) => JSON.stringify(settled[d.key] ?? null) !== JSON.stringify(numbers[d.key]));
   return diffs.length ? { numbers, diffs } : undefined;
 }
-export async function declineNumbers(a: AthleteNumbers, keys: NumberKey[]): Promise<void> {
-  await setSetting(SERVICE_DECLINED, { ...(await getSetting<Record<string, unknown>>(SERVICE_DECLINED, {})), ...Object.fromEntries(keys.map((k) => [k, a[k]])) });
+/** The rider has answered for these figures (turned down, or the same here): not offered again while Intervals.icu holds them. */
+export async function settleNumbers(a: AthleteNumbers, keys: NumberKey[]): Promise<void> {
+  const cur = await getSetting<Record<string, unknown>>(SERVICE_SETTLED, {}), next = { ...cur, ...Object.fromEntries(keys.map((k) => [k, a[k]])) };
+  if (JSON.stringify(next) !== JSON.stringify(cur)) await setSetting(SERVICE_SETTLED, next);
 }

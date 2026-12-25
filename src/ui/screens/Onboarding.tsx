@@ -9,7 +9,7 @@ import { notify } from '../store';
 import { StackedLogo } from '../Brand';
 import { NumberBox } from '../NumberBox';
 import { COPYRIGHT, TAGLINE } from '../../appName';
-import { declineNumbers, numberDiffs } from '../../sync/serviceNumbers';
+import { settleNumbers, numberDiffs } from '../../sync/serviceNumbers';
 import { applyAthleteNumbers, fetchRides, testConnection, type AthleteNumbers, type IntervalsCredentials } from '../../sync/intervals';
 import { syncAll } from '../../sync/syncService';
 import { backupSummaryOf, fetchAutoBackup, restoreBackup, restoreBackupFile } from '../../data/backup';
@@ -217,7 +217,7 @@ export function Onboarding() {
     // Masters recovery from the birth year: on from 40, off when younger or not given.
     await saveProfile({ ...prof, masters: mastersFor(prof.birthYear, today()) });
     // What the rider corrected on this screen, or said they do not know, is their answer: the same figures are not offered again.
-    if (found) await declineNumbers(found, numberDiffs(prof, found).map((d) => d.key));
+    if (found) await settleNumbers(found, numberDiffs(prof, found).map((d) => d.key));
     // The app's start-up ran before there was a rider: what it sets up for one (the threshold histories) is set up now.
     if (!found) await ensureHistories();
     notify();

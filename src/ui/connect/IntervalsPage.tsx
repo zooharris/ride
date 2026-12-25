@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { APP_SHORT_NAME } from '../../appName';
-import { db, getSetting, loadProfile, saveProfile, setSetting } from '../../data/db';
+import { db, getSetting, loadProfile, riderProfile, saveProfile, setSetting } from '../../data/db';
 import { deviceStanding, syncDevices, type DeviceSyncState } from '../../data/devicesync';
 import { noteServiceNumbers, numbersMissing, takeNumbers } from '../../sync/serviceNumbers';
 import { testConnection, type IntervalsCredentials } from '../../sync/intervals';
@@ -43,7 +43,7 @@ export function IntervalsPage() {
       // Numbers Antogo has none of are filled in, as the page says; one that differs is asked about (ui/serviceNumbers).
       const fill = p ? numbersMissing(p, a) : [];
       if (p) await saveProfile(takeNumbers({ ...p, name: p.name || a.name }, a, fill), { from: 'service' }, p);
-      await noteServiceNumbers(a);
+      await noteServiceNumbers(a, await riderProfile());
       notify();
       // A saved copy from the rider's other devices, if there is one, is found now; the choice about it is on Your devices.
       const st: DeviceSyncState = await syncDevices(c);

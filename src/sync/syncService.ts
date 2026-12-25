@@ -121,7 +121,7 @@ async function pullAll(): Promise<SyncResult> {
   const newest = addDays(today(), 1);
   // The rider's numbers as Intervals.icu holds them are noted, never taken: where they differ the rider is asked (24 Dec 2026).
   const profile = await riderProfile();
-  await noteServiceNumbers(await testConnection(c));
+  await noteServiceNumbers(await testConnection(c), profile);
   // Antogo's histories and the rider's corrections, as they stand now, are what the activities are scored with.
   await refreshThresholds();
 

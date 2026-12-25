@@ -13,7 +13,7 @@ vi.mock('./intervals', async (orig) => ({
 vi.mock('../data/devicesync', async (orig) => ({ ...(await orig<typeof import('../data/devicesync')>()), schedulePush: vi.fn(), syncDevices: vi.fn(async () => {}) }));
 (globalThis as { navigator?: unknown }).navigator ??= { userAgent: 'test' };
 
-const { db, riderProfile, setSetting } = await import('../data/db');
+const { db, riderProfile, saveProfile, setSetting } = await import('../data/db');
 const { refreshThresholds, readHistory } = await import('../data/thresholds');
 const { FTP_HISTORY } = await import('../engine/thresholdCtx');
 const { matchHistory, syncAll } = await import('./syncService');
@@ -71,6 +71,17 @@ describe('a sync with Intervals.icu', () => {
     expect(asked).toContain('270 W'); expect(asked).not.toContain('166 bpm');
   });
 
+  it('a number the rider changes here is not answered with the old one, sent on or not', async () => {
+    there = { name: 'Sam', ftp: 250, lthr: 160 };
+    await syncAll();
+    const p = (await riderProfile())!;
+    await saveProfile({ ...p, ftp: 265 }, {}, p);
+    const never = async () => { throw new Error('asked'); };
+    expect(await offerServiceNumbers(never)).toBe(false);
+    await syncAll();
+    expect(await offerServiceNumbers(never)).toBe(false);
+    expect((await numbers()).ftp).toBe(265);
+  });
   it('leaves the small daily movement of weight and resting heart rate alone', () => {
     expect(numberDiffs(mine as never, { name: 'Sam', weight: 75.6, restingHr: 52 })).toEqual([]);
   });

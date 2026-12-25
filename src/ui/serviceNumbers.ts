@@ -2,7 +2,7 @@ import { riderProfile, saveProfile } from '../data/db';
 import { APP_SHORT_NAME } from '../appName';
 import { pounds } from '../engine/units';
 import { credentials, startChangeOver } from '../sync/syncService';
-import { declineNumbers, numbersToOffer, takeNumbers, type NumberDiff } from '../sync/serviceNumbers';
+import { settleNumbers, numbersToOffer, takeNumbers, type NumberDiff } from '../sync/serviceNumbers';
 import { ask } from './ask';
 import { notify } from './store';
 import { toast } from './Toast';
@@ -29,7 +29,7 @@ export async function offerServiceNumbers(put: typeof ask = ask): Promise<boolea
     const o = await numbersToOffer(p, pounds(p));
     if (!o) return false;
     const keys = o.diffs.map((d) => d.key);
-    if (!(await put(numbersQuestion(o.diffs), { ok: 'Use these', cancel: 'Keep mine' }))) { await declineNumbers(o.numbers, keys); return false; }
+    if (!(await put(numbersQuestion(o.diffs), { ok: 'Use these', cancel: 'Keep mine' }))) { await settleNumbers(o.numbers, keys); return false; }
     const now = (await riderProfile()) ?? p;
     await saveProfile(takeNumbers(now, o.numbers, keys), { from: 'service' }, now);
     void startChangeOver().catch(() => {});

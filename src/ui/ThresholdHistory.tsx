@@ -52,12 +52,14 @@ export function ThresholdHistoryPanel({ kind, stamp, onChanged, open }: { kind: 
   const box = useRef<HTMLDetailsElement>(null);
   useEffect(() => { if (open && h !== null) box.current?.scrollIntoView({ block: 'start' }); }, [open, h === null]);
   const load = async () => {
-    const cur = await readHistory(K.key);
+    // The setting comes with the list, before anything slower is worked out: until 25 Dec 2026 the list came first, with the usual setting marked, and a press on it in that moment did nothing.
+    const [cur, by] = await Promise.all([readHistory(K.key), kind === 'ftp' ? ftpScoring() : undefined]);
+    if (by) setScoring(by);
     setH(cur);
     const p = await riderProfile();
     setRates({ maxHr: p && knownMaxHr(p), restingHr: p && knownRestingHr(p) });
     if (kind === 'ftp') { setWaiting(await waitingCount()); const none = (await db.rides.toArray()).filter((r) => ftpNotKnownForDay(r, p)); setNoFtp({ n: none.length, from: none.reduce((m, r) => (!m || r.date < m ? r.date : m), '') }); }
-    if (kind === 'ftp') { setSugg(suggestions(cur, await devicePeriods(), today())); setScoring(await ftpScoring()); }
+    if (kind === 'ftp') setSugg(suggestions(cur, await devicePeriods(), today()));
   };
   useEffect(() => { void load(); }, [stamp]);
   useEffect(() => watchChangeOver((s) => { setWork(s); if (!s.running) void load(); }), []);

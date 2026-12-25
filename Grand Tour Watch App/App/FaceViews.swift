@@ -1,4 +1,5 @@
 import SwiftUI
+import WatchKit
 
 /// Swipe sideways between faces. Press and hold to change what is shown.
 struct FacePager: View {
@@ -22,6 +23,10 @@ struct FacePager: View {
         ._statusBarHidden(true)
         .sheet(item: $editing) { target in
             EditorSheet(target: target)
+        }
+        // A tap on the wrist when settings open, so a long press is felt to have worked.
+        .onChange(of: editing?.id) { _, opened in
+            if let opened, opened != "forecast" { WKInterfaceDevice.current().play(.click) }
         }
     }
 }

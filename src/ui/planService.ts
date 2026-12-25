@@ -140,7 +140,7 @@ const round1 = (x: number) => Math.round(x * 10) / 10;
 type PlanRequestKeep = { scores: QualityScores; byWeek: Record<string, SessionType[]> };
 const QUALITY_FAMILIES = new Set(['sweetspot', 'tempo', 'threshold', 'vo2max', 'anaerobic']);
 
-export interface PlanWeekSummary { start: string; phase: PlanPhase; label: string; tss: number; /** The week in one sentence, as the plan built it (30 Oct 2026). */ summary?: string;
+export interface PlanWeekSummary { /** A recovery or taper week given less than its usual share when the plan was built (planner PlanWeek). */ eased?: number; /** A taper week built without the FTP check that was due (planner PlanWeek). */ noCheck?: boolean; start: string; phase: PlanPhase; label: string; tss: number; /** The week in one sentence, as the plan built it (30 Oct 2026). */ summary?: string;
   /** The week's load budget as the plan set it; a re-check keeps it while fitness is on the plan's line (30 Oct 2026). */ budget?: number }
 
 /** Every plan on the calendar, oldest first. Plans never overlap in time. */
@@ -308,6 +308,17 @@ export function defaultPlanName(goal: Goal): string {
   return { ftp: 'FTP block', vo2max: 'VO2max block', endurance: 'Endurance block', weight: 'Weight block', general: 'General fitness' }[goal.kind] ?? 'Training plan';
 }
 
+const named = (d: string) => fmtDate(d, { month: 'short', day: 'numeric' });
+/** The name the app fills in for a plan the rider has not named: what it is for, and its dates. */
+export const datedPlanName = (goal: Goal, from: string, to: string): string => `${defaultPlanName(goal)}, ${named(from)} to ${named(to)}`;
+/** That name for a plan given other dates, or another event's name (25 Dec 2026): a plan moved to April 3 was still "Club Century, Dec 26 to Mar 20". Undefined for a name the rider typed. */
+export function redatedName(plan: Pick<ActivePlan, 'name' | 'goal' | 'goalDate'>, goal: Goal, to: string, from?: string): string | undefined {
+  const head = `${defaultPlanName(plan.goal)}, `, tail = ` to ${named(plan.goalDate)}`;
+  if (!plan.name.startsWith(head) || !plan.name.endsWith(tail)) return undefined;
+  const next = `${defaultPlanName(goal)}, ${from ? named(from) : plan.name.slice(head.length, -tail.length)} to ${named(to)}`;
+  return next === plan.name ? undefined : next;
+}
+
 /** The plan whose event is on this day: the Calendar shows it there, though it is no session (24 Dec 2026). */
 export const eventOn = (plans: ActivePlan[], date: string): ActivePlan | undefined => plans.find((p) => p.goal.kind === 'event' && p.goal.date === date);
 export const eventName = (p: ActivePlan): string => (p.goal.kind === 'event' && p.goal.name) || p.name;
@@ -420,7 +431,7 @@ export function mergeProjection(previous: Fitness[] | undefined, next: Fitness[]
  * own first week and saved, so every later re-check uses the same layout.
  */
 async function planLayout(data: AppData, active: ActivePlan): Promise<Array<{ start: string; phase: PlanPhase; budget?: number }>> {
-  if (active.weeks?.length && active.weeks.some((w) => w.budget != null)) return active.weeks.map((w) => ({ start: w.start, phase: w.phase, budget: w.budget }));
+  if (active.weeks?.length && active.weeks.some((w) => w.budget != null)) return active.weeks.map((w) => ({ start: w.start, phase: w.phase, budget: w.budget, ...(w.eased ? { eased: w.eased } : {}), ...(w.noCheck ? { noCheck: true } : {}) }));
   // A plan saved before its weeks (19 Oct) or its budgets (30 Oct) were kept: worked out once from the plan's own first
   // day, as it was placed, and saved, so every later re-check uses the same layout and budgets.
   const first = weekStart(active.start);
@@ -430,7 +441,7 @@ async function planLayout(data: AppData, active: ActivePlan): Promise<Array<{ st
   const bests = await readBests();
   const original = onScale(ownScale(active), () => generatePlan({ start: first, notBefore: active.start, goal: g, availability: active.availability, basis: profile.basis, masters: active.masters, profile, away: active.away,
     assessment: assess({ today: today(), profile, rides: data.rides, wellness: data.wellness, planned: data.planned, ...bests }) }));
-  const budgetOf = new Map(original.weeks.map((w) => [w.start, w.targetTss]));
+  const budgetOf = new Map(original.weeks.map((w) => [w.start, w.eased ? Math.round(w.targetTss / w.eased) : w.targetTss]));   // as it was placed: before a week could be eased
   const weeks: PlanWeekSummary[] = active.weeks?.length
     ? active.weeks.map((w) => ({ ...w, budget: budgetOf.get(w.start) }))
     : original.weeks.map((w) => ({ start: w.start, phase: w.phase, label: w.label, tss: Math.round(w.tss), budget: w.targetTss }));
@@ -504,7 +515,7 @@ export async function applyPlan(data: AppData, plan: Plan, goal: Goal, availabil
   await db.planned.bulkAdd(rows);
   added = toAdd.length;
   await pruneOrphanWorkouts();
-  const newWeeks: PlanWeekSummary[] = plan.weeks.map((w) => ({ start: w.start, phase: w.phase, label: w.label, tss: Math.round(w.tss), budget: w.targetTss, ...(w.summary ? { summary: w.summary.replace(/^Week \d+: /, '') } : {}) }));
+  const newWeeks: PlanWeekSummary[] = plan.weeks.map((w) => ({ start: w.start, phase: w.phase, label: w.label, tss: Math.round(w.tss), budget: w.targetTss, ...(w.eased ? { eased: w.eased } : {}), ...(w.noCheck ? { noCheck: true } : {}), ...(w.summary ? { summary: w.summary.replace(/^Week \d+: /, '') } : {}) }));
   const was = existingPlan && planIn(existingPlan, planScaleNow);
   const weeks = [...(was?.weeks ?? []).filter((w) => w.start < (newWeeks[0]?.start ?? '9999')), ...newWeeks];
   const active: ActivePlan = { id: planId, metrics, ...(plan.priority ? { builtFor: plan.priority, eventMinutes: Math.round(plan.demand.eventHours * 60) } : {}), name, goal, availability, masters, away: opts.away ?? existingPlan?.away, start: existingPlan?.start ?? planStart, goalDate: plan.goalDate, requiredCtl: plan.requiredCtl, projection: mergeProjection(was?.projection, plan.projection), appliedAt: new Date().toISOString(), lastCheck: from, weeks, qualityScores: (opts.saveFindings ? undefined : existingPlan?.qualityScores) ?? plan.qualityScores, ...(existingPlan && !opts.saveFindings ? (existingPlan.limiters ? { limiters: existingPlan.limiters } : {}) : { limiters: plan.limiters }),
@@ -1012,7 +1023,7 @@ export async function rebuildPlan(data: AppData, plan: ActivePlan, e: PlanEdit):
       return { id: `paper-${pass}-${i}`, date: s.date, workoutId: w.id, basis: (data.profile as Profile).basis, status: 'planned', planId: plan.id, reason: s.reason };
     });
     const paper: AppData = { ...data, planned: [...data.planned.filter((p) => !ownToCome(p) || !slots.has(slotOf(p))), ...placed], mine: [...data.mine, ...copies] }, first = built.weeks[0]?.start ?? '9999';
-    const layout = [...(plan.weeks ?? []).filter((w) => w.start < first).map((w) => ({ start: w.start, phase: w.phase, budget: w.budget })), ...built.weeks.map((w) => ({ start: w.start, phase: w.phase, budget: w.targetTss }))];
+    const layout = [...(plan.weeks ?? []).filter((w) => w.start < first).map((w) => ({ start: w.start, phase: w.phase, budget: w.budget, eased: w.eased, noCheck: w.noCheck })), ...built.weeks.map((w) => ({ start: w.start, phase: w.phase, budget: w.targetTss, eased: w.eased, noCheck: w.noCheck }))];
     const byWeek: Record<string, SessionType[]> = {}, onPaper = calendarWorkouts(paper);
     for (const p of paper.planned.filter(ownToCome)) { const w = onPaper.get(p.workoutId), wk = layout.find((l) => p.date >= l.start && p.date < addDays(l.start, 7))?.start; if (wk && w?.kind === 'ride' && QUALITY_FAMILIES.has(w.family)) (byWeek[wk] ??= []).push(w.family as SessionType); }
     const again = await buildPlan(paper, goal, e.availability, e.masters, start, built.goalDate, e.away, layout, { scores: built.qualityScores, byWeek }, true, scale, built.limiters);
@@ -1243,7 +1254,7 @@ export async function moveSessionsToLibrary(opts: { dryRun?: boolean } = {}): Pr
     avoid.add(lib.id); usedInWeek.set(ws, avoid);
     out.moves.push({ date: p.date, from: w.name, to: `${lib.name} (${lib.subtitle ?? ''})`, sent: p.status === 'sent' });
     if (opts.dryRun) continue;
-    const reason = strengthReason(lib.strength!.quality, lib.strength!.focus, dose);
+    const reason = strengthReason(lib.strength!.quality, lib.strength!.focus, dose, !!lib.strength!.needs.length);
     const workoutId = await storeSessionWorkout(lib, `gen-library-${p.id}`);
     await deviceMade('planned', [p.id], () => db.planned.update(p.id, { workoutId, reason }));
     left.add(w.id);

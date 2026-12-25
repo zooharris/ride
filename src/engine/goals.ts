@@ -1,3 +1,4 @@
+import { hoursShort } from './sixty';
 import { family, FIXED, fixedNumbers, metricNames, midSentence } from './metrics';
 import type { Assessment } from './assessment';
 import type { Profile } from './types';
@@ -97,8 +98,4 @@ export function demand(goal: Goal, profile: Profile, a: Assessment, recentLongRi
   }
 }
 
-export function hoursText(h: number): string {
-  const hh = Math.floor(h);
-  const mm = Math.round((h - hh) * 60);
-  return hh ? `${hh}h${mm ? String(mm).padStart(2, '0') : ''}` : `${mm} min`;
-}
+export const hoursText = (h: number): string => hoursShort(h);

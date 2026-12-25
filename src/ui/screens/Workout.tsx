@@ -147,7 +147,7 @@ export function WorkoutScreen({ data, id, params }: { data: AppData; id: string;
         <button class="btn" onClick={() => schedule(addDays(today(), 1))}>Tomorrow</button>
         {!w.trainerOnly && playerOffered() && <a class="btn" href={plannedEntry && plannedEntry.status !== 'completed' ? `#/play/planned/${plannedEntry.id}` : `#/play/workout/${w.id}`}>Ride indoors on the trainer</a>}
         {w.source === 'mine' ? <a class="btn" href={`#/build/${w.id}`}>Edit</a> : !isStc && <a class="btn" href={`#/build?copy=${w.id}`}>Copy and edit</a>}
-        {w.source === 'generated' && <span class="faint small" style="align-self:center">built by the plan</span>}
+        {byPlan(plannedEntry) && <span class="faint small" style="align-self:center">built by the plan</span>}
         {/* The same Add to a date sheet as every other page (10 Nov 2026): a hidden date box over a label opened nothing on a laptop. */}
         <button class="btn" onClick={() => setAdding(true)}>Pick a date</button>
         {canDownload && !(plannedEntry && plannedEntry.status !== 'completed') && <button class="btn" onClick={() => setDownloading(true)}>Download workout file</button>}
@@ -333,7 +333,7 @@ function SessionScreen({ w, backHref, planned, recording, history, units, milesO
         {!planned && <button class="btn primary" onClick={() => setAdding(true)}>Add to a date</button>}
         {w.source === 'mine' ? <a class="btn" href={`#/build/${w.id}`}>Edit</a> : <a class="btn" href={`#/build?copy=${w.id}`}>Copy and edit</a>}
         {onDownload && !(planned && planned.status !== 'completed') && <button class="btn" onClick={onDownload}>Download</button>}
-        {w.source === 'generated' && <span class="faint small" style="align-self:center">built by the plan</span>}
+        {byPlan(planned) && <span class="faint small" style="align-self:center">built by the plan</span>}
       </div>
       {adding && <AddToDate w={w} basis={basis} onClose={() => setAdding(false)} />}
       {changeSheet}
@@ -355,6 +355,9 @@ function VersionPick({ w, where, set, watts }: { /** The rider has an FTP, so th
     </div>
   );
 }
+
+/** Whether a plan put this session on the calendar, and the rider has not put it there or changed it themselves (25 Dec 2026): how the workout is stored does not say. */
+const byPlan = (p?: Pick<PlannedWorkout, 'planId' | 'replacedAt'> | null): boolean => !!p?.planId && !p.replacedAt;
 
 /**
  * A word on a ride that is best indoors (9 Nov 2026, Part C): why, or the nearest Library ride of the same purpose that

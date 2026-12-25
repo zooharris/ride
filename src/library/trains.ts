@@ -1,3 +1,4 @@
+import { sixties } from '../engine/sixty';
 import type { Workout, WorkoutBlock, WorkoutStep } from '../engine/types';
 import { middleOf } from '../engine/ranges';
 
@@ -197,7 +198,7 @@ export function workOf(w: Pick<Workout, 'blocks' | 'family' | 'skills' | 'tags'>
 /** "4 efforts", "12 min", "3 min 20". */
 export function amountWords(p: Pick<TrainsPart, 'sys' | 'amount'>): string {
   if (p.sys === 'sprint') return `${p.amount} effort${p.amount === 1 ? '' : 's'}`;
-  const m = Math.floor(p.amount / 60), s = Math.round(p.amount % 60);
+  const [m, s] = sixties(p.amount);
   if (m === 0) return `${s} sec`;
   return s ? `${m} min ${String(s).padStart(2, '0')}` : `${m} min`;
 }

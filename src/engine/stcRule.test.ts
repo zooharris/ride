@@ -101,7 +101,9 @@ describe('a rider with a small STC', () => {
     let swaps = 0, same = 0, was = 0, is = 0, weeks = 0, fewer = 0;
     for (const c of some) {
       const a = build(c), b = build(c, { stc: small.stc });
-      expect(b.weeks.map((w) => [w.start, w.phase, w.targetTss])).toEqual(a.weeks.map((w) => [w.start, w.phase, w.targetTss]));
+      // A recovery or taper week fitted to what the training week before it really holds has its own load in each (planTrue, tooHeavy).
+      const eased = new Set([...a.weeks, ...b.weeks].filter((w) => w.eased).map((w) => w.start)), asked = (p: Plan) => p.weeks.map((w) => [w.start, w.phase, eased.has(w.start) || p.weeks.some((x) => eased.has(x.start) && x.phase === 'taper') && w.needs?.eventWeek ? 0 : w.targetTss]);
+      expect(asked(b)).toEqual(asked(a));
       expect(b.weeks.every((w) => !w.overStc)).toBe(true);
       for (const s of all(b)) if (s.kind === 'ride') { expect(share(s.workout, small, rideIn(c, s)), s.workout.name).toBeLessThanOrEqual(PLAN_STC_MOST); expect(NOT_PROPOSED.has(id(s)), s.workout.name).toBe(false); }
       b.weeks.forEach((w, i) => { weeks++; was += a.weeks[i].tss; is += w.tss; expect(w.tss).toBe(w.sessions.reduce((t, s) => t + s.tss, 0));

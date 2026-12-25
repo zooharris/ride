@@ -1,4 +1,5 @@
 import { APP_SHORT_NAME } from '../appName';
+import { hoursShort } from './sixty';
 import { bestsAllOut } from './cpFit';
 import type { Fitness, PlannedWorkout, Profile, Ride, Wellness } from './types';
 import { addDays, fitnessSeries, historyStart, reachesIntensity, ridingRatio } from './load';
@@ -113,13 +114,16 @@ export function assess(inp: AssessmentInput): Assessment {
   const longest = last8.reduce((m, r) => Math.max(m, r.seconds), 0);
   const longestRide = ev(longest, last8.length, 4, longest ? `Longest ride in eight weeks: ${hm(longest)}.` : 'No long rides on record yet.');
 
+  // A rider with no power meter and no ride with power is told what is missing, not that more rides would show it (25 Dec 2026).
+  const byPower = inp.profile.hasPower !== false || rides.some(hasRidePower);
   // Aerobic decoupling on steady rides of two hours or more (the same rule as the Progress page; see isSteadyAerobicRide).
   const steady = last8.filter((r) => isSteadyAerobicRide(r, inp.profile.lthr, undefined, rideHrZones(inp.profile)));
   const longOnes = steady.filter((r) => r.seconds >= 7200 && r.decoupling != null);
   const dec = longOnes.length ? longOnes.reduce((s, r) => s + (r.decoupling ?? 0), 0) / longOnes.length : 0;
   const decoupling = ev(round1(dec), longOnes.length, 3, longOnes.length
     ? `Heart-rate drift on steady long rides averages ${round1(dec)}%${dec <= 5 ? ', which means that your heart rate holds steady on them' : dec <= 8 ? ', so there is some basic endurance still to build' : ', so long, easy rides will help you most'}.`
-    : 'There is no steady ride of two hours or more with heart rate and power yet, so how well you last on long rides is not known.');
+    : byPower ? 'There is no steady ride of two hours or more with heart rate and power yet, so how well you last on long rides is not known.'
+      : 'How well you last on long rides is not known. Working it out takes long, steady rides with both power and heart rate.');
 
   // Efficiency factor trend on steady endurance rides, first half of the window vs second.
   const endRides = steady.filter((r) => rideWattsPerBeat(r));
@@ -130,7 +134,7 @@ export function assess(inp: AssessmentInput): Assessment {
   const efTrend = efA && efB ? Math.round(((efB - efA) / efA) * 100) || 0 : 0;
   const efficiencyTrend = ev(efTrend, Math.min(endRides.filter((r) => r.date < mid).length, endRides.filter((r) => r.date >= mid).length), 3, efA && efB
     ? `Watts per heartbeat on endurance rides ${efTrend === 0 ? 'is level' : `${efTrend > 0 ? 'up' : 'down'} ${Math.abs(efTrend)}%`} over the last month.`
-    : 'There are not enough endurance rides yet to see whether your heart does less work for the same power.');
+    : byPower ? 'There are not enough endurance rides yet to see whether your heart does less work for the same power.' : 'Watts per heartbeat on endurance rides are not known, because none of your rides has power on record.');
 
   // Power profile from the power curve, as multiples of FTP.
   const record = inp.record ?? [], own = bestEfforts(rides, record, today), service = inp.powerCurve ?? [];
@@ -207,6 +211,8 @@ export function assess(inp: AssessmentInput): Assessment {
   if (forPlan.length && planHours < 5) limiters.push('base');
   const seen = limiters[0];
   const limiterFrom: Assessment['limiterFrom'] = !seen || (seen === 'base' && coveredDays < 28) ? 'none' : (seen === 'vo2max' || seen === 'anaerobic' || seen === 'threshold') && !bestsAllOut(curve, inp.profile.ftp) ? 'bests' : 'data';
+  // Nothing else on record says it either: then it is not judged at all, and the page says so once (25 Dec 2026).
+  if (limiterFrom === 'none') powerProfile.note = powerProfile.note.replace(/(?:, so w|\. W)hat holds you back is judged from your other ride data\.$/, '.');
   if (limiters.length === 0) limiters.push(decoupling.confidence === 'none' ? 'base' : 'threshold');
 
   const summary = [weeklyHours, longestRide, decoupling, efficiencyTrend, powerProfile, ftpStatus, afterStrength, afterLongRide, afterHardRide, compliance, rampRate].map((e) => e.note);
@@ -229,8 +235,4 @@ function clamp(n: number, lo: number, hi: number) { return Math.max(lo, Math.min
 function round1(n: number) { return Math.round(n * 10) / 10; }
 function round2(n: number) { return Math.round(n * 100) / 100; }
 function fmtSigned(n: number) { return (n > 0 ? '+' : '') + n; }
-export function hm(seconds: number): string {
-  const h = Math.floor(seconds / 3600);
-  const m = Math.round((seconds % 3600) / 60);
-  return h ? `${h}h${m ? String(m).padStart(2, '0') : ''}` : `${m} min`;
-}
+export const hm = (seconds: number): string => hoursShort(seconds / 3600);

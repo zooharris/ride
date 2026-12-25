@@ -1,3 +1,4 @@
+import { hoursSpaced } from './sixty';
 import { plural } from './plural';
 import { fixedNumbers, hasRidePower } from './metrics';
 import type { Assessment } from './assessment';
@@ -10,7 +11,7 @@ import { improved } from './improved';
 import type { PowerCurve } from '../data/db';
 import { addDays, FILLING_DAYS } from './load';
 import { CURVE_SECONDS, weekStreak, weeklyZones } from './progress';
-import { ftpGoal, zoneMix } from './progressMore';
+import { ftpGoal, MIX_RIDES, zoneMix } from './progressMore';
 import { earlyReadiness, MIN_TRAINING, type Readiness } from './readiness';
 import type { Fitness, Ride, Wellness } from './types';
 
@@ -198,7 +199,7 @@ export interface InsightFacts {
 const pos = (v: unknown): v is number => typeof v === 'number' && isFinite(v) && v > 0;
 const r0 = (v: number) => Math.round(v);
 const sgn = (v: number, d = 0) => { const r = Math.round(v * 10 ** d) / 10 ** d; return r > 0 ? `+${r.toFixed(d)}` : r < 0 ? `−${Math.abs(r).toFixed(d)}` : '0'; };
-const hm = (h: number) => `${Math.floor(h)} h ${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
+const hm = hoursSpaced;
 const day = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 const daysApart = (a: string, b: string) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 864e5);
 const hasPower = (f: InsightFacts) => f.rides.some((r) => r.sport === 'ride' && hasRidePower(r));
@@ -612,7 +613,7 @@ export function mix(f: InsightFacts): Answer | undefined {
   const weeks = weeklyZones(f.rides, from, t, f.weekStartOf);
   const rides = f.rides.filter((r) => r.sport === 'ride' && r.date >= from && (r.powerZoneSeconds?.length || r.hrZoneSeconds?.length)).length;
   const m = zoneMix(weeks);
-  if (!m || rides < 6) return early('mix', `Antogo needs six rides with time in zones over the last five weeks. You have ${rides}.`, m ? `So far ${m.easy}% of your riding has been easy.` : 'No riding time in zones is on record yet.', ['enough', 'fitter'], m ? { value: `${m.easy}%`, label: 'easy so far' } : undefined);
+  if (!m || rides < MIX_RIDES) return early('mix', `Antogo needs six rides with time in zones over the last five weeks. You have ${rides}.`, m ? `So far ${m.easy}% of your riding has been easy.` : 'No riding time in zones is on record yet.', ['enough', 'fitter'], m ? { value: `${m.easy}%`, label: 'easy so far' } : undefined);
   const pieces: Piece[] = [
     { id: 'easy', points: m.easy >= 75 ? 'yes' : 'no', support: 'good', title: m.easy >= 75 ? 'Most of your riding is easy.' : 'Less of your riding is easy than the usual advice.', text: `${m.easy}% of your riding time is in zones 1 and 2. The mix Antogo calls polarized has three-quarters or more there.`, figure: { value: `${m.easy}%`, label: 'easy' }, see: { chart: 'zones', label: 'time in zones' }, spark: 'easyShare' },
     { id: 'hard', points: m.hard >= 5 ? 'yes' : 'no', support: 'good', title: m.hard >= 5 ? 'You do some hard riding.' : 'You do almost no hard riding.', text: `${m.hard}% is at zone 4 and above. The same rule asks for at least 5%: without some hard riding, the power of your hardest efforts is not trained.`, figure: { value: `${m.hard}%`, label: 'zone 4 and up' }, see: { chart: 'zones', label: 'time in zones' }, spark: 'zoneHard' },

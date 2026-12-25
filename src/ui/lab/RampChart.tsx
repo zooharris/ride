@@ -6,6 +6,7 @@
  * air the rider has set has a dashed one. The test is the controlled case, so this leads the Breathing page.
  */
 import { useEffect, useMemo, useState } from 'preact/hooks';
+import { sixties } from '../../engine/sixty';
 import type { StreamSet } from '../../data/db';
 import { breathAcross, breathAcrossHr, reaches, suggestTops } from '../../engine/breathAcross';
 import { rampSeries, valueAt, whenBreathing, whenReached, type RampSeries } from '../../engine/rampChart';
@@ -100,7 +101,7 @@ export function RampChart({ L, onNone }: { L: LabData; onNone?: () => void }) {
   const say = (m: Mark) => `${m.watts != null ? `${m.watts} W` : ''}${m.watts != null && m.hr != null ? ' · ' : ''}${m.hr != null ? `${m.hr} bpm` : ''}`;
   return (
     <div class="bz rt">
-      <h3 class="lc-sub">Your ramp test <em>{longDay(test.date)} · {Math.floor(S.seconds / 60)} min {String(Math.round(S.seconds % 60)).padStart(2, '0')} s</em></h3>
+      <h3 class="lc-sub">Your ramp test <em>{longDay(test.date)} · {sixties(S.seconds)[0]} min {String(sixties(S.seconds)[1]).padStart(2, '0')} s</em></h3>
       <div class="bz-top">
         <p class="ba-lead">{m2 ? <>Your second threshold came at <b>{m2.watts} W</b>{m2.hr != null ? <> and <b>{m2.hr} bpm</b></> : null}{m2.read ? '' : ', placed from the rate of air you set'}.</> : m1 ? <>Your first threshold came at <b>{m1.watts} W</b>{m1.hr != null ? <> and <b>{m1.hr} bpm</b></> : null}.</> : 'This test placed neither breathing threshold.'}{basis === 'power' && d4 != null ? <> By this test the top of <b style={`color:${colors[3]}`}>zone 4</b> {d4 === 0 ? 'is where it is set' : `sits ${Math.abs(d4)} W ${d4 < 0 ? 'below' : 'above'} where it is set`}.</> : null}</p>
         <div class="rt-ctl">

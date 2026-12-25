@@ -168,7 +168,7 @@ describe('a set of short efforts and short rests counts whole, and says so (24 D
       expect([c.at.anaerobic, c.dominant, w.family], w.name).toEqual([0, 'vo2', 'vo2max']);
       expect(doesJob(w, 'vo2'), w.name).toBe(true);
     }
-    expect(hardReason(libraryById('b2-tabata')!, { vo2: 14 }, 'power')).toBe('VO2max work: this week asks for about 14 minutes above your FTP, and this ride has 12 minutes, counting the short rests.');
+    expect(hardReason(libraryById('b2-tabata')!, { vo2: 14 }, 'power')).toBe('VO2max work: this week asks for about 14 minutes above your FTP, and this ride has 12 minutes of them, counting the short rests.');
     expect(hardReason(libraryById('lib-vo2-5x3')!, { vo2: 14 }, 'power')).toMatch(/this ride has 15 minutes\.$/);
   });
 });

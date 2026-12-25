@@ -2,6 +2,7 @@ import type { Equipment, Exercise, StrengthDose, StrengthFocus, StrengthQuality,
 import { EXERCISES, firstFirst, lightLoad, type ExerciseDef } from './strength';
 import { STRENGTH_D1 } from './strengthD1';
 import { STRENGTH_D2 } from './strengthD2';
+import { NOT_HEAVY, withoutWeights } from './noWeights';
 
 /**
  * The Library's strength sessions by quality and focus (30 Oct 2026, the plan
@@ -178,8 +179,8 @@ export function strengthWorkout(d: StrengthSessionDef, dose: StrengthDose, estim
   const effort = DOSE_EFFORT[dose];
   return {
     id: `lib-sq-${d.id}`, name: d.name, subtitle: doseLine(d.quality, dose), kind: 'strength', family: 'recovery', purpose: d.purpose,
-    physiology: QUALITY_PHYSIOLOGY[d.quality], phases: ['any'], bases: ['power', 'hr'], setting: 'any', blocks: [],
-    exercises: firstFirst(exercises), minutes, effort, estimatedTss: estimate(minutes, effort), source: 'library',
+    physiology: d.quality === 'heavy' && (!d.needs.length || dose === 'foundation') ? NOT_HEAVY : QUALITY_PHYSIOLOGY[d.quality], phases: ['any'], bases: ['power', 'hr'], setting: 'any', blocks: [],
+    exercises: firstFirst(d.needs.length ? exercises : exercises.map(withoutWeights)), minutes, effort, estimatedTss: estimate(minutes, effort), source: 'library',
     strength: { quality: d.quality, focus: d.focus, needs: d.needs },
   };
 }

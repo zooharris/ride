@@ -5,6 +5,7 @@
  * scoreboard where there is room (a Mac, an iPad, a phone on its side), in its place on an upright phone, where a
  * line says which group and record it is. Nothing here needs a switch or a month chosen first.
  */
+import { hoursFull } from '../../engine/sixty';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { addDays } from '../../engine/load';
 import { PERIOD_LABEL, PERIOD_SPAN } from '../../engine/lab';
@@ -20,7 +21,7 @@ import { dayN, leftOutWords, plural, short } from './util';
 
 const GROUPS: RecordGroup[] = ['power', 'rides', 'weeks', 'heart'];
 const thousands = (n: number) => Math.round(n).toLocaleString('en-US');
-const hmm = (sec: number) => `${Math.floor(sec / 3600)}h${String(Math.round((sec % 3600) / 60)).padStart(2, '0')}`;
+const hmm = (sec: number) => hoursFull(sec / 3600);
 
 /** A record's value in the rider's units: the figure, and its unit apart so it can be set smaller. */
 export function recordValue(v: number, unit: RecordUnit, imperial: boolean): [string, string] {

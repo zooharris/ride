@@ -15,7 +15,7 @@ import { allWorkouts, findWorkout, setCurrentEquipment, subscribe } from '../sto
 
 import { assess, LIMITER_LABEL, type Assessment } from '../../engine/assessment';
 import { changedSince, findingsOf, limiterChanged, pastTense, type Finding, type PlanFindings } from '../../engine/findings';
-import { applyPlan, buildPlan, cancelPlan, changeSig, defaultPlanName, ensureFindings, type Recommended, freshData, getActivePlan, getPlans, markChecked, planIn, planScale, overlapping, rejectChanges, renamePlan, replan, type ActivePlan } from '../planService';
+import { applyPlan, buildPlan, cancelPlan, changeSig, datedPlanName, defaultPlanName, ensureFindings, type Recommended, freshData, getActivePlan, getPlans, markChecked, planIn, planScale, overlapping, rejectChanges, renamePlan, replan, type ActivePlan } from '../planService';
 import { changeKey, type Change, type Replan } from '../../engine/adapt';
 import type { Availability, Plan as GeneratedPlan } from '../../engine/planner';
 import { judgedOn } from '../../engine/eventPriority';
@@ -49,7 +49,14 @@ interface Saved { goal: Goal; availability: Availability; masters: boolean }
 export function weekShape(hours: number | undefined): number[] {
   const shape = [3, 0.5, 1, 0.5, 1, 0, 3];
   const k = (hours && hours > 0 ? hours : 9) / 9;
-  return shape.map((h) => Math.round(h * k * 4) / 4);
+  const week = shape.map((h) => Math.round(h * k * 4) / 4), total = Math.round(9 * k * 4) / 4;
+  // The days are rounded one by one, which gave 8 hours in setup a week of 8½ (25 Dec 2026): the quarter hours over or
+  // short are taken from, or given to, the days that the rounding moved most.
+  for (let off = Math.round((week.reduce((a, b) => a + b, 0) - total) * 4); off !== 0; off -= Math.sign(off)) {
+    const s = Math.sign(off), day = [0, 1, 2, 3, 4, 5, 6].filter((d) => shape[d] && week[d] - s * 0.25 > 0).sort((a, b) => s * ((week[b] - shape[b] * k) - (week[a] - shape[a] * k)))[0];
+    week[day] -= s * 0.25;
+  }
+  return week;
 }
 
 const DEFAULT_GOAL: Goal = { kind: 'event', date: addDays(today(), 84), name: '', eventType: 'century', distanceKm: usualKm('century'), priority: 'A' };
@@ -110,7 +117,7 @@ export function Plan({ data }: { data: AppData }) {
     setPlan(p);
     if (!nameTouched) {
       const from = p.weeks[0]?.sessions[0]?.date ?? p.weeks[0]?.start ?? startDate;
-      setName(`${defaultPlanName(goal)}, ${fmtDate(from, { month: 'short', day: 'numeric' })} to ${fmtDate(p.goalDate, { month: 'short', day: 'numeric' })}`);
+      setName(datedPlanName(goal, from, p.goalDate));
     }
     setOpenWeek(1);
     setSetting('planRequest', { goal, availability: av, masters } as Saved);

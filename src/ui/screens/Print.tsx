@@ -67,9 +67,10 @@ export function PrintView({ data, planId, params }: { data: AppData; planId?: st
   );
   // The event's own day, and the days that are not part of the plan at all, are never called rest (24 Dec 2026).
   const eventDay = plan.goal.kind === 'event' ? plan.goal.date : undefined, eventSays = (plan.goal.kind === 'event' && plan.goal.name) || 'The event', inPlan = (d: string) => d >= plan.start && d <= last;
+  const runs = sessions.some((p) => workoutOf(p)?.kind === 'run');
   const Legend = () => (
     <div class="p-legend">
-      <span><i class="sw k-ride" />Ride</span><span><i class="sw k-strength" />Strength</span><span><i class="sw k-walk" />Walk</span><span><i class="sw k-mobility" />Mobility</span><span class="p-ph">Recovery week</span>
+      <span><i class="sw k-ride" />Ride</span><span><i class="sw k-strength" />Strength</span><span><i class="sw k-walk" />Walk</span>{runs && <span><i class="sw k-run" />Run</span>}<span><i class="sw k-mobility" />Mobility</span><span class="p-ph">Recovery week</span>
       <span class="p-done">✓ done · ✗ missed</span>
       <span style="margin-left:auto">The steps of each session are on its page in {APP_NAME}.</span>
     </div>

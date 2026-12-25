@@ -1,3 +1,4 @@
+import { hoursFull } from '../engine/sixty';
 import { loadsOf, metricNames, midSentence } from '../engine/metrics';
 import type { HrNumbers } from '../engine/mornings';
 import type { Fitness, PlannedWorkout, Profile, Ride, Wellness, Workout } from '../engine/types';
@@ -68,7 +69,7 @@ export interface OverlayData {
   rider?: Profile;
 }
 
-export const hm = (h: number) => { const m = Math.round(h * 60); return `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}`; };
+export const hm = hoursFull;
 const dur = (sec: number) => { const m = Math.round(sec / 60); return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`; };
 
 /**

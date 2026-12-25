@@ -1,3 +1,4 @@
+import { sixties } from './sixty';
 import type { Profile, RunSpec, RunStep, Workout } from './types';
 import { FOOT_BANDS, bandWords, footBand, hasNoFloor, recoveryBand, stepBand, type FootBandKey } from './foot';
 
@@ -31,7 +32,7 @@ export function runMinutes(spec: RunSpec | undefined): number {
 
 /** Time in words: "8 min", "20 s", "1 min 30 s". */
 export function timeWords(sec: number): string {
-  const m = Math.floor(sec / 60), s = Math.round(sec % 60);
+  const [m, s] = sixties(sec);
   return m && s ? `${m} min ${s} s` : m ? `${m} min` : `${s} s`;
 }
 /** One step in words: "3 × 8 min at upper zone 3 to threshold (142–158 bpm) (tempo), 3 min easy between". */

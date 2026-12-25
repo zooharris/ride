@@ -65,7 +65,8 @@ test('Settings: FTP, heart rates, weight, hours and birth year refuse what canno
   await go(page, '#/settings');
   await expect(field(page, 'Resting heart rate').locator('input')).toHaveValue('48');
   const now = await profileOf(page);
-  for (const k of ['ftp', 'lthr', 'maxHr', 'weightKg', 'restingHr', 'hoursPerWeek', 'birthYear', 'powerZonePcts', 'hrZoneTops']) expect(now[k], k).toEqual(before[k]);
+  expect(Math.abs((now.weightKg as number) - (before.weightKg as number)), 'the same weight, typed again in whole pounds').toBeLessThan(0.25);
+  for (const k of ['ftp', 'lthr', 'maxHr', 'restingHr', 'hoursPerWeek', 'birthYear', 'powerZonePcts', 'hrZoneTops']) expect(now[k], k).toEqual(before[k]);
   expect(s.problems).toEqual([]);
 });
 

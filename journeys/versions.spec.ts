@@ -16,9 +16,10 @@ function fitSteps(path: string): FileStep[] {
   const d = new Decoder(Stream.fromByteArray(Array.from(readFileSync(path))));
   expect(d.checkIntegrity()).toBe(true);
   const { messages } = d.read();
-  const out: FileStep[] = [];
+  const out: FileStep[] = [], at: number[] = [];   // where each message's step is among the steps: a set's repeat is a message too
   for (const s of (messages.workoutStepMesgs ?? []) as unknown as Array<Record<string, unknown>>) {
-    if (s.durationType === 'repeatUntilStepsCmplt') { for (const x of out.slice(Number(s.durationStep ?? s.durationValue))) x.times = Number(s.repeatSteps ?? s.targetValue); continue; }
+    if (s.durationType === 'repeatUntilStepsCmplt') { at.push(out.length); for (const x of out.slice(at[Number(s.durationStep ?? s.durationValue)])) x.times = Number(s.repeatSteps ?? s.targetValue); continue; }
+    at.push(out.length);
     out.push({ name: String(s.wktStepName ?? ''), seconds: Number(s.durationTime ?? s.durationValue), low: s.customTargetPowerLow as number | undefined, high: s.customTargetPowerHigh as number | undefined, times: 1, rpm: s.secondaryCustomTargetCadenceLow as number | undefined });
   }
   return out;

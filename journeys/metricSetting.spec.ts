@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { answers, go, makePlan, setUp } from './rider';
-import { oneLine, settled, table } from './says';
+import { oneLine, scored, settled, table } from './says';
 
 /**
  * The metric setting (24 Dec 2026): Antogo's metrics or the conventional ones lead on every page at once, names and
@@ -15,11 +15,11 @@ const lead = async (page: Page, name: "Antogo's metrics" | 'Conventional metrics
   await b.click();
   await expect(b).toHaveAttribute('aria-checked', 'true');
 };
-/** A page's words, without the time of the last sync and with the side panel's own copy left in: it must change too. */
+/** A page's words, without the time of the last sync, without the plan's check (worked out in its own time after a change of metrics) and with the side panel's own copy left in: it must change too. */
 const words = async (page: Page, at: string): Promise<string> => {
   await go(page, at);
   await settled(page);
-  return (await settled(page)).split('\n').map(oneLine).filter((l) => l && !/^Last synced|ago$/.test(l)).join('\n');
+  return (await settled(page)).split('\n').map(oneLine).filter((l) => l && !/^Last synced|ago$|^\d+ recommended changes? to your plan\.$|^Review$/.test(l)).join('\n');
 };
 
 test('the names and the figures change together on every page, and change back exactly', async ({ page }, info) => {
@@ -39,8 +39,7 @@ test('the names and the figures change together on every page, and change back e
   };
   const all = async () => { const out: Record<string, string> = {}; for (const [name, at] of Object.entries(pages)) out[name] = await words(page, at); return out; };
   await lead(page, "Antogo's metrics");
-  // Rides still being scored second by second when the first pages are read would change figures of themselves.
-  await expect.poll(async () => { const a = JSON.stringify(await table(page, 'rides')); await page.waitForTimeout(4000); return a === JSON.stringify(await table(page, 'rides')); }, { timeout: 120_000 }).toBe(true);
+  await scored(page);
   await all();                       // Read once first, so what is worked out on a first visit is there both times.
   const antogo = await all();
   await lead(page, 'Conventional metrics');

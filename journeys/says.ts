@@ -186,6 +186,10 @@ export async function measuredStc(page: Page, joules: number): Promise<void> {
   await putRows(page, 'settings', [{ key: 'stcHistory', updatedAt: new Date().toISOString(), value: { entries: [{ from, value: joules, source: 'stc', lo: joules - 1500, hi: joules + 1500, back: 0.6, fast: 0.36, rest: Math.round(p.ftp / 2), ftp: p.ftp, ftpLo: p.ftp - 5, ftpHi: p.ftp + 5, tested: from, rampDate: ramp, rampFtp: p.ftp + 4, at: `${from}T12:00:00.000Z` }] } }]);
   await startAgain(page);
 }
+/** Waits until the rides brought in have been scored second by second: until then their figures still change of themselves. */
+export async function scored(page: Page): Promise<void> {
+  await expect.poll(async () => { const a = JSON.stringify(await table(page, 'rides')); await new Promise((r) => setTimeout(r, 4000)); return a === JSON.stringify(await table(page, 'rides')); }, { timeout: 120_000 }).toBe(true);
+}
 /** How many rides (or sessions) the open sheet or page says it lists. */
 export const listed = async (page: Page, where = 'main'): Promise<number> => Number((await page.locator(where).locator('.sort-line').innerText()).match(/(\d+) (?:rides?|sessions?)/)![1]);
 /**

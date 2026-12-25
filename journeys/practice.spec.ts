@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { answers, go, looksRight, makePlan, openFirstRide, setUp, simulatedTrainer } from './rider';
-import { oneLine, settled, table } from './says';
+import { oneLine, scored, settled, table } from './says';
 
 /**
  * A practice ride on the simulated trainer (24 Dec 2026): named as one wherever it is shown, left out of load, fitness,
@@ -25,6 +25,7 @@ test('a planned ride ridden for practice: kept and named, counted toward nothing
   await page.clock.install({ time: noon });
   const s = await setUp(page, 'power');
   await expect.poll(async () => (await table<{ key: string; value: unknown }>(page, 'settings')).find((x) => x.key === 'effectiveReady')?.value, { timeout: 60_000 }).toBe(true);
+  await scored(page);
   await makePlan(page);
   await simulatedTrainer(page, 'practice');
   await whatCounts(page);

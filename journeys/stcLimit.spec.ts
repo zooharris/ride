@@ -11,8 +11,8 @@ import { dayFrom, dayOnCalendar, libraryRides, listed, measuredStc, startAgain }
  */
 const MOST = 75;
 const STAYS = 'Your plan placed this ride before your STC was measured, or you chose it yourself. It stays unless you change it.';
-/** Four efforts of eight minutes at VO2max: more than all of this rider's STC. */
-const HARD = 'b2-vo2-4x8', HARD_NAME = 'Apple Orchard';
+/** Hard efforts that would use four fifths of this rider's STC, in either version. */
+const HARD = 'lib-vo2-hr-45', HARD_NAME = 'Jones Point';
 
 const replace = (page: Page) => page.getByRole('dialog', { name: /^Replace / });
 async function openReplace(page: Page): Promise<void> {

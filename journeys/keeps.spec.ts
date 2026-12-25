@@ -7,7 +7,7 @@ import { dayFrom, dayOnCalendar, measuredStc, oneLine, putRows, settled, startAg
  * tables, their STC, the plan and its sessions, which rides were practice, the metric setting, and an old Upperville that
  * has already become Clarke's Gap. Compared as the pages show them.
  */
-const lines = (t: string) => t.split('\n').map(oneLine).filter((l) => l && !/^Last synced|ago$|Sync$/.test(l));
+const lines = (t: string) => t.split('\n').map(oneLine).filter((l) => l && !/^Last synced|ago$|Sync$|^▾$|^Send this week|^Intervals\.icu will pass this|^Your .+ is connected in Intervals\.icu/.test(l));   // where a week can be sent is asked of Intervals.icu each time
 /** The section headed "Thresholds and zones". */
 const SECTION = 'section:has(> #thresholds), section:has(#thresholds)';
 async function pages(page: Page, plan: string): Promise<Record<string, string[]>> {
@@ -38,8 +38,10 @@ test('backed up on one device and restored on a new one: thresholds, zones, STC,
   const at = '2026-12-01T08:00:00.000Z';
   await putRows(page, 'planned', [{ id: 'old-easy', date: dayFrom(9), workoutId: 'trail-ss-4x15', basis: 'power', status: 'planned', planId: plan.id, planName: plan.name, note: 'Base 2', reason: 'The second long day of the week: this week asks for 2½ hours. Steady zone 2, fuel from the first half hour.', updatedAt: at }]);
   const day = dayFrom(-1);
-  await putRows(page, 'rides', [{ id: 'file-practice', date: day, startTime: `${day}T09:00:00`, name: 'Made-up spin', type: 'VirtualRide', sport: 'ride', seconds: 1800, source: 'file', notTraining: 'practice', averagePower: 150 }]);
+  // The mark first, and read by the app, as when a practice ride is saved: scoring goes by it.
   await putRows(page, 'activityEdits', [{ id: 'file-practice', date: day, practice: true, updatedAt: new Date().toISOString() }]);
+  await startAgain(page);
+  await putRows(page, 'rides', [{ id: 'file-practice', date: day, startTime: `${day}T09:00:00`, name: 'Made-up spin', type: 'VirtualRide', sport: 'ride', seconds: 1800, source: 'file', notTraining: 'practice', averagePower: 150 }]);
   await measuredStc(page, 14_000);
   await expect.poll(async () => (await table<{ id: string; workoutId: string }>(page, 'planned')).find((x) => x.id === 'old-easy')?.workoutId).toBe('trail-long-150');
   await go(page, '#/settings');

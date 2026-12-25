@@ -375,7 +375,7 @@ export const BATCH2: Workout[] = [
     purpose: 'Two twenty-minute efforts at sweet spot, a firm effort just below your threshold, with four minutes easy between, in under an hour. The warm-up is short, so take the first two minutes gently.',
     physiology: 'Your ability to stay at a firm, steady effort for twenty minutes, twice.',
     blocks: [warm(7), rep(2, 'Sweet spot', st(20, 0.905, { label: 'Sweet spot', cues: [say('Sweet spot. Settle in for twenty.'), at(600, 'Halfway.'), lastMinute('Last minute.')] }), rec(4)), cool(4)] }),
-  ride({ id: 'b2-ss-hr-1x40', name: 'Lake Anna', subtitle: 'Sweet spot 1 × 40', family: 'sweetspot', bases: BOTH, tag: { series: { id: 'sweetspot-hr', rung: 3 } },
+  ride({ id: 'b2-ss-hr-1x40', name: 'Whiteoak Canyon', subtitle: 'Sweet spot 1 × 40', family: 'sweetspot', bases: BOTH, tag: { series: { id: 'sweetspot-hr', rung: 3 } },
     purpose: 'Forty minutes at sweet spot, a firm effort just below your threshold, without a break. Start at the bottom of the range. The effort is easy to hold at first and needs concentration later.',
     physiology: 'How long you can hold a firm effort without a rest, and your ability to stay focused on it.',
     blocks: [warm(8), st(40, 0.9, { label: 'Sweet spot', cues: [say('Forty minutes at sweet spot. Start at the bottom of the range.'), at(600, 'Ten minutes. Find a rhythm.'), at(1200, 'Halfway. Drink.'), at(1800, 'Ten minutes to go.'), lastMinute('Last minute.')] }), cool(7)] }),

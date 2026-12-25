@@ -9,6 +9,8 @@ const FORMER_NAMES: Record<string, string> = {
   // Rivers whose short names read as people, or as nothing a rider would know.
   'b1-z2-long-210': 'James', 'b2-dur-thr': 'Dan', 'b2-dur-finish': 'Elizabeth', 'b3-tempo-2x18': 'Jackson', 'b2-tempo-3x20': 'Hughes',
   'b2-tempo-2x45': 'Tye', 'b2-z2-climbs-80': 'Hardware', 'b2-z2-standing-80': 'Piney', 'b2-z2-tempo-finish-75': 'Mechums', 'b1-ss-long-4x15': 'Clinch',
+  // One letter from Lake Anne, the ride before an event. Whiteoak Canyon is in Shenandoah National Park (nps.gov/places/upper-whiteoak-falls.htm).
+  'b2-ss-hr-1x40': 'Lake Anna',
 };
 
 /** What a ride known by this name is called now: for a change the rider turned down under the old name. */

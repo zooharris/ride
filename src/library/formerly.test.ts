@@ -8,7 +8,7 @@ import type { PlannedWorkout, Ride } from '../engine/types';
 const RENAMED: Array<[id: string, now: string, was: string]> = [
   ['b1-z2-long-210', 'James River', 'James'], ['b2-dur-thr', 'Dan River', 'Dan'], ['b2-dur-finish', 'Elizabeth River', 'Elizabeth'], ['b3-tempo-2x18', 'Jackson River', 'Jackson'],
   ['b2-tempo-3x20', 'Hughes River', 'Hughes'], ['b2-tempo-2x45', 'Tye River', 'Tye'], ['b2-z2-climbs-80', 'Hardware River', 'Hardware'], ['b2-z2-standing-80', 'Piney River', 'Piney'],
-  ['b2-z2-tempo-finish-75', 'Mechums River', 'Mechums'], ['b1-ss-long-4x15', 'Clinch River', 'Clinch'],
+  ['b2-z2-tempo-finish-75', 'Mechums River', 'Mechums'], ['b1-ss-long-4x15', 'Clinch River', 'Clinch'], ['b2-ss-hr-1x40', 'Whiteoak Canyon', 'Lake Anna'],
 ];
 describe('a ride with a new name', () => {
   it('keeps its id, and no ride has the old name', () => {

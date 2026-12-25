@@ -15,7 +15,7 @@ import { setFamily } from '../engine/metrics';
 /** What the rider does to a planned session, and the week's figures beside it (24 Dec 2026, the tester's faults 6, 11, 17, 21, 26, 27 and 28). */
 (globalThis as { navigator?: unknown }).navigator ??= { userAgent: 'test' };
 const T = today();
-const lake = LIBRARY.find((w) => w.kind === 'ride' && w.name === 'Lake Anna')!, sully = LIBRARY.find((w) => w.kind === 'ride' && w.name === 'Sully')!;
+const lake = LIBRARY.find((w) => w.kind === 'ride' && w.name === 'Whiteoak Canyon')!, sully = LIBRARY.find((w) => w.kind === 'ride' && w.name === 'Sully')!;
 const entry: PlannedWorkout = { id: 'p', date: addDays(T, 5), workoutId: lake.id, basis: 'power', status: 'planned', planId: 'plan', note: 'Base 1', reason: 'Sweet spot: this week asks for 37 minutes just under FTP.' };
 const ride = (id: string, date: string, over: Partial<Ride> = {}): Ride => ({ id, date, startTime: date, name: id, type: 'Ride', sport: 'ride', seconds: 3600, tss: 60, ...over } as Ride);
 beforeEach(async () => { await db.delete(); await db.open(); setFamily('conventional'); });

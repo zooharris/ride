@@ -225,7 +225,7 @@ export function Plan({ data }: { data: AppData }) {
         <div class="panel"><div class="form">
           <div class="field"><label>Plan name</label><input value={name} placeholder={defaultPlanName(goal)} onInput={(e) => { setName((e.target as HTMLInputElement).value); setNameTouched(true); }} /></div>
           <div class="field"><label>Starts on</label><input type="date" value={startDate} min={today()} onInput={(e) => setStartDate((e.target as HTMLInputElement).value || today())} /></div>
-          <GoalFields goal={goal} setGoal={setGoal} profile={profile} equipment={av.equipment} starts={startDate} />
+          <GoalFields goal={goal} setGoal={(g) => { if (g.kind !== goal.kind && !nameTouched) setName(''); setGoal(g); }} profile={profile} equipment={av.equipment} starts={startDate} />
         </div></div>
       </section>
 
@@ -320,7 +320,7 @@ export function Plan({ data }: { data: AppData }) {
           <p class="small" style="margin:20px 0 0"><b>{name.trim() || defaultPlanName(goal)}</b></p>
           <div class="row" style="margin-top:8px;gap:8px">
             <button class="btn primary" style="flex:1" onClick={apply} disabled={busy || !!clash}>{busy ? 'Placing…' : 'Put it on the calendar'}</button>
-            <button class="btn quiet" onClick={() => { setPlan(null); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Discard</button>
+            <button class="btn quiet" onClick={() => { setPlan(null); setName(''); setNameTouched(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Discard</button>
           </div>
           <p class="faint small" style="margin-top:10px">Sessions this plan places go on the calendar from {fmtDate(planStart, { month: 'short', day: 'numeric' })}; anything you added by hand stays. The plan is re-checked as rides and wellness arrive.</p>
         </div>

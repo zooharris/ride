@@ -40,6 +40,14 @@ export interface WorkoutTags {
   series?: { id: string; rung: number };
 }
 
+/**
+ * The groups of different rides whose levels follow what a coach would call harder to finish, not how much work a ride
+ * adds up to (the owner, 24 Dec 2026): longer efforts without a break and more minutes of effort come later, so that forty
+ * minutes without a rest is above the same forty in two halves (library/batch2.test holds the rule). The levels of every
+ * other group rise with planned load.
+ */
+export const BY_HARDNESS = new Set(['sweetspot-hr', 'threshold-long', 'threshold-short', 'durability']);
+
 /** The tags a workout carries as data. A ride's hardness is left out unless the ride states it (see tagsOf). */
 export type StoredTags = Omit<WorkoutTags, 'intensity'> & { intensity?: Intensity };
 

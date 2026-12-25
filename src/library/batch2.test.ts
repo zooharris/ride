@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { BATCH2 } from './batch2';
 import { LIBRARY } from './workouts';
-import { tagsOf } from './tags';
+import { BY_HARDNESS, tagsOf } from './tags';
+import { middleOf } from '../engine/ranges';
+import { familyOrder } from '../ui/RideTrains';
 import { bandOf } from '../engine/depth';
 import { flattenStepsWithSets, plannedPower, workoutSeconds } from '../engine/workout';
 import { fastShare, stcDemand } from '../engine/stc';
@@ -84,10 +86,47 @@ describe('the Library grows up, Part C, batch 2 (10 Nov 2026)', () => {
       const demand = (w: (typeof LIBRARY)[number], [ftp, joules, back]: number[]) => stcDemand(w.blocks, ftp, { joules, fast: fastShare(back, ftp * 0.5, ftp) })?.peak ?? 0;
       for (let i = 1; i < levels.length; i++) {
         const [a, b] = [levels[i - 1], levels[i]];
+        if (BY_HARDNESS.has(id)) continue;                       // by the rule of their own, below
         for (const f of ['conventional', 'effective'] as const) expect(load(b, f), `${b.name} after ${a.name}, ${f}`).toBeGreaterThan(load(a, f));
         for (const r of RIDERS) if (demand(b, r) > 0 || demand(a, r) > 0) expect(demand(b, r), `${b.name} after ${a.name}, STC at ${r[0]} W`).toBeGreaterThan(demand(a, r));
       }
     }
+  });
+
+  /**
+   * The four groups whose levels follow what a coach would call harder to finish (the owner, 24 Dec 2026). Each ride has a
+   * longest effort without a break, or minutes of effort in all, at least a fifth above the ride before it; and of its longest effort, its minutes
+   * and its power, two are no lower, unless the minutes are half as many again.
+   */
+  it('in four groups levels rise by how hard a ride is to finish, not by its load', () => {
+    const asks = (w: (typeof LIBRARY)[number]) => {
+      const s = steps(w).filter((x) => !/^warm/i.test(x.label ?? '') && middleOf(x) >= 0.85), minutes = s.reduce((a, x) => a + x.seconds, 0) / 60;
+      return { longest: Math.max(...s.map((x) => x.seconds)) / 60, minutes, power: s.reduce((a, x) => a + middleOf(x) * x.seconds, 0) / 60 / minutes };
+    };
+    const harder = (b: ReturnType<typeof asks>, a: ReturnType<typeof asks>) => (b.longest >= a.longest * 1.2 - 1e-9 || b.minutes >= a.minutes * 1.2 - 1e-9)
+      && ([b.longest >= a.longest, b.minutes >= a.minutes, b.power >= a.power - 0.0101].filter(Boolean).length >= 2 || b.minutes >= a.minutes * 1.5);
+    const order: Record<string, string[]> = {
+      'sweetspot-hr': ['Burke Lake', 'Scott’s Run', 'Banshee Reeks', 'Whiteoak Canyon'], 'threshold-long': ['Douthat', 'Stony Man', 'Afton', 'Massanutten'],
+      'threshold-short': ['Wintergreen', 'Vesuvius', 'The Priest', 'Tinker Cliffs'], durability: ['Meherrin', 'Elizabeth River', 'Dan River'],
+    };
+    expect(Object.keys(order).sort()).toEqual([...BY_HARDNESS].sort());
+    for (const id of BY_HARDNESS) {
+      const levels = LIBRARY.filter((w) => w.tags?.series?.id === id).sort((a, b) => a.tags!.series!.rung - b.tags!.series!.rung);
+      expect(levels.map((w) => w.name)).toEqual(order[id]);
+      for (let i = 1; i < levels.length; i++) {
+        const [a, b] = [asks(levels[i - 1]), asks(levels[i])];
+        expect(harder(b, a), `${levels[i].name} after ${levels[i - 1].name}: ${JSON.stringify([a, b])}`).toBe(true);
+        // Where that could be said both ways round, the ride with more minutes of effort comes later.
+        if (harder(a, b)) expect(b.minutes, `${levels[i].name} after ${levels[i - 1].name}`).toBeGreaterThan(a.minutes);
+      }
+    }
+  });
+  it('the page says what the order means', () => {
+    const says = (id: string) => familyOrder(id, LIBRARY.filter((w) => w.tags?.series?.id === id));
+    expect(says('g-goshen-pass')).toMatch(/^The same ride at 4 levels/);
+    expect(says('d-smooth')).toMatch(/^The same ride at 2 levels/);
+    expect(says('threshold-long')).toMatch(/^4 rides of the same kind, from the easiest to finish to the hardest/);
+    expect(says('recovery')).toMatch(/in order of how much work they add up to/);
   });
 });
 

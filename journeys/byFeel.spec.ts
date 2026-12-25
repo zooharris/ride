@@ -54,6 +54,7 @@ test('sessions logged by hand are activities, and count', async ({ page }, info)
   const s = await setUp(page, 'new');
   await go(page, '#/workout/lib-z2-60?from=library');
   await page.getByRole('button', { name: 'Ride today' }).click();
+  await expect(page).toHaveURL(/#\/calendar/);
   // A ride's page promises nothing that this rider does not have (faults 20, 35 and 39).
   await go(page, '#/workout/lib-ss-3x15?from=library');
   await page.getByRole('button', { name: /^Road/ }).click();
